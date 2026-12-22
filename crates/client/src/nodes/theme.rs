@@ -1,10 +1,10 @@
 //! The UI skin: the ONE place that decides how menus and the HUD look.
 //!
 //! Every screen calls [`apply`] on its root control, and the few per-widget looks (item slot
-//! frames by rarity, text colours) come from the helpers here. Today the skin is built from flat
-//! colours; when pixel-art UI assets land under `godot/assets/ui/`, they are picked up
-//! automatically (see the `UI_*` paths) — or drop a complete `theme.tres` there to override
-//! everything.
+//! frames by rarity, text colours) come from the helpers here. The frames are the nine-slices of
+//! `tools/artgen/redraw/ui_frames.py` (style: `docs/art/UI_STYLE.md`), listed in [`PIECES`] with
+//! their margins; each has a flat fallback. A complete `theme.tres` under `godot/assets/ui/`
+//! overrides everything.
 
 use std::cell::RefCell;
 
@@ -26,26 +26,13 @@ const UI_FONTS: [&str; 4] = [
     "res://assets/ui/font.otf",
     "res://assets/fonts/pixel_font_regular.png",
 ];
-/// 9-slice textures (6 px margins) for panels, buttons and item slots.
-const UI_PANEL: &str = "res://assets/ui/panel.png";
-const UI_BUTTON: &str = "res://assets/ui/button_normal.png";
-const UI_BUTTON_HOVER: &str = "res://assets/ui/button_hover.png";
-const UI_BUTTON_PRESSED: &str = "res://assets/ui/button_pressed.png";
-const UI_BUTTON_FOCUS: &str = "res://assets/ui/button_focus.png";
 /// Item icon atlas + its manifest (`icons.items[].id` -> atlas cell).
 const UI_ICONS: &str = "res://assets/ui/icons.png";
 const UI_MANIFEST: &str = "res://assets/ui/ui.json";
-const BUTTON_MARGIN: f32 = 5.0;
-const UI_SLOT: &str = "res://assets/ui/slot.png";
 /// Front-end / HUD pieces (`tools/artgen/frontend_art.py`, described in `ui/frontend.json`).
 const UI_HUD_ICONS: &str = "res://assets/ui/hud_icons.png";
 const UI_EMOTES: &str = "res://assets/ui/emotes.png";
-const UI_CARD: &str = "res://assets/ui/card.png";
-const UI_CARD_SELECTED: &str = "res://assets/ui/card_selected.png";
 pub const UI_CHAT_BUBBLE: &str = "res://assets/ui/chat_bubble.png";
-const UI_LEVEL_BADGE: &str = "res://assets/ui/level_badge.png";
-const UI_HUD_PLATE: &str = "res://assets/ui/hud_plate.png";
-const UI_BAR_FRAME: &str = "res://assets/ui/bar_frame.png";
 pub const UI_PORTRAIT: &str = "res://assets/ui/hud_portrait.png";
 pub const UI_PORTRAIT_BACK: &str = "res://assets/ui/hud_portrait_back.png";
 pub const UI_ABILITY_SLOT: &str = "res://assets/ui/ability_slot.png";
@@ -68,26 +55,94 @@ const FONT_REGULAR: &str = "res://assets/fonts/pixel_font_regular.png";
 /// High-contrast text colours (Settings -> Access -> High contrast).
 pub const HC_TEXT: Color = rgb(0xffffff);
 pub const HC_DIM: Color = rgb(0xdcdce8);
-const NINE_SLICE_MARGIN: f32 = 6.0;
+/// High-contrast surfaces: flat, near black, with a pale rim.
+const HC_FACE: Color = rgb(0x08080d);
+const HC_PIT: Color = rgb(0x000000);
+const HC_RIM: Color = rgb(0xdcdce8);
+const HC_RIM_DIM: Color = rgb(0x8c8f9e);
 
-/// The UI kit (`tools/artgen/ui_kit.py`, `assets/ui/kit/kit.json`): 9-slice pieces with their
-/// `[left, top, right, bottom]` margins. Rules for using them: `docs/UI.md`.
-const KIT: [(&str, [f32; 4]); 11] = [
-    ("row_normal", [4.0; 4]),
-    ("row_hover", [4.0; 4]),
-    ("row_selected", [4.0; 4]),
-    ("inset", [4.0; 4]),
-    ("hud_strip", [3.0; 4]),
-    ("toast", [5.0; 4]),
-    ("hint", [6.0; 4]),
-    ("scroll_track", [2.0, 3.0, 2.0, 3.0]),
-    ("scroll_grabber", [2.0, 3.0, 2.0, 3.0]),
-    ("scroll_grabber_hover", [2.0, 3.0, 2.0, 3.0]),
-    ("focus", [4.0; 4]),
+/// Patch margin of the window frame (`panel.png`), for `nodes/display.rs`' letterbox border.
+pub const PANEL_MARGIN: i32 = 8;
+
+/// One nine-slice of the interface art: the margins the engine keeps unstretched, the room it
+/// leaves around the content, and how far it is drawn outside the control.
+struct Piece {
+    /// Under `assets/ui/`, without `.png`.
+    name: &'static str,
+    /// Left, top, right, bottom (the same as in `ui.json` / `kit/kit.json`; a test compares them).
+    margins: [f32; 4],
+    content: [f32; 4],
+    expand: f32,
+}
+
+const fn piece(name: &'static str, margins: [f32; 4], content: [f32; 4]) -> Piece {
+    Piece {
+        name,
+        margins,
+        content,
+        expand: 0.0,
+    }
+}
+
+const PIECES: [Piece; 40] = [
+    piece("panel", [8.0; 4], [6.0; 4]),
+    piece("button_normal", [5.0, 5.0, 5.0, 6.0], [5.0, 3.0, 5.0, 3.0]),
+    piece("button_hover", [5.0, 5.0, 5.0, 6.0], [5.0, 3.0, 5.0, 3.0]),
+    // The label sinks with the button.
+    piece("button_pressed", [5.0, 5.0, 5.0, 6.0], [5.0, 4.0, 5.0, 2.0]),
+    piece(
+        "button_disabled",
+        [5.0, 5.0, 5.0, 6.0],
+        [5.0, 3.0, 5.0, 3.0],
+    ),
+    piece("tab_active", [5.0, 5.0, 5.0, 2.0], [5.0, 3.0, 5.0, 2.0]),
+    // Closed tabs start 2 px lower, and so do their labels.
+    piece("tab_inactive", [5.0, 5.0, 5.0, 2.0], [5.0, 4.0, 5.0, 1.0]),
+    piece("tab_hover", [5.0, 5.0, 5.0, 2.0], [5.0, 4.0, 5.0, 1.0]),
+    piece("tooltip", [4.0; 4], [4.0; 4]),
+    piece("nameplate", [4.0; 4], [3.0, 2.0, 3.0, 2.0]),
+    piece("card", [6.0; 4], [6.0, 4.0, 6.0, 4.0]),
+    piece("card_selected", [6.0; 4], [6.0, 4.0, 6.0, 4.0]),
+    piece("hud_plate", [6.0; 4], [4.0; 4]),
+    piece("level_badge", [4.0; 4], [2.0; 4]),
+    piece("slot", [6.0; 4], [4.0; 4]),
+    piece("slot_hover", [6.0; 4], [4.0; 4]),
+    piece("slot_selected", [6.0; 4], [4.0; 4]),
+    piece("slot_common", [6.0; 4], [4.0; 4]),
+    piece("slot_uncommon", [6.0; 4], [4.0; 4]),
+    piece("slot_rare", [6.0; 4], [4.0; 4]),
+    piece("slot_epic", [6.0; 4], [4.0; 4]),
+    piece("slot_legendary", [6.0; 4], [4.0; 4]),
+    piece("bar_frame", [3.0; 4], [0.0; 4]),
+    piece("keycap", [4.0, 4.0, 4.0, 5.0], [3.0, 2.0, 3.0, 3.0]),
+    piece("kit/row_normal", [6.0, 4.0, 4.0, 4.0], [6.0, 2.0, 4.0, 2.0]),
+    piece("kit/row_hover", [6.0, 4.0, 4.0, 4.0], [6.0, 2.0, 4.0, 2.0]),
+    piece(
+        "kit/row_selected",
+        [6.0, 4.0, 4.0, 4.0],
+        [6.0, 2.0, 4.0, 2.0],
+    ),
+    piece("kit/inset", [4.0; 4], [4.0; 4]),
+    piece("kit/hud_strip", [3.0; 4], [3.0, 2.0, 3.0, 2.0]),
+    piece("kit/prompt", [5.0; 4], [5.0, 2.0, 5.0, 2.0]),
+    piece("kit/toast", [5.0; 4], [6.0, 4.0, 6.0, 4.0]),
+    piece("kit/hint", [6.0; 4], [7.0, 5.0, 6.0, 5.0]),
+    piece("kit/scroll_track", [2.0, 3.0, 2.0, 3.0], [2.0; 4]),
+    piece("kit/scroll_grabber", [2.0, 3.0, 2.0, 3.0], [2.0; 4]),
+    piece("kit/scroll_grabber_hover", [2.0, 3.0, 2.0, 3.0], [2.0; 4]),
+    piece("kit/edit", [4.0; 4], [4.0, 3.0, 4.0, 3.0]),
+    piece("kit/edit_focus", [4.0; 4], [4.0, 3.0, 4.0, 3.0]),
+    piece("kit/boss_frame", [6.0; 4], [0.0; 4]),
+    piece("kit/slider", [3.0; 4], [3.0; 4]),
+    piece("kit/slider_fill", [3.0; 4], [3.0; 4]),
 ];
-const UI_TAB_ACTIVE: &str = "res://assets/ui/tab_active.png";
-const UI_TAB_INACTIVE: &str = "res://assets/ui/tab_inactive.png";
-const UI_TOOLTIP: &str = "res://assets/ui/tooltip.png";
+/// The focus ring: drawn over the control and 3 px outside it.
+const FOCUS: Piece = Piece {
+    name: "kit/focus",
+    margins: [7.0; 4],
+    content: [0.0; 4],
+    expand: 3.0,
+};
 
 /// Spacing scale (pixels at 640x360): every margin and separation is one of these.
 pub const SP_XS: i32 = 1;
@@ -157,11 +212,6 @@ pub const COL_HP_OK: Color = rgb(0x659a3c);
 pub const COL_HP_LOW: Color = rgb(0xe3a83c);
 pub const COL_HP_CRIT: Color = rgb(0xcf4e30);
 
-const COL_PANEL: Color = rgb(0x261b2e);
-const COL_PANEL_BORDER: Color = rgb(0x787086);
-const COL_BUTTON: Color = rgb(0x4a3340);
-const COL_BUTTON_HOVER: Color = rgb(0x6b4a4a);
-const COL_SLOT: Color = rgb(0x1b1324);
 pub const COL_INK: Color = rgb(0x150f22);
 pub const COL_RES: Color = rgb(0x4470ac);
 pub const COL_KINDLE: Color = rgb(0xf28a34);
@@ -229,6 +279,7 @@ fn apply_access(t: &mut Gd<Theme>) {
         }
         t.set_font("normal_font", "RichTextLabel", &big);
     }
+    // High contrast: opaque dark panels and strips with the same margins, white text, a thicker ring.
     if hc {
         for ty in ["Label", "BodyLabel", "FeedLabel", "TooltipLabel"] {
             t.set_color("font_color", ty, HC_TEXT);
@@ -238,73 +289,59 @@ fn apply_access(t: &mut Gd<Theme>) {
         t.set_color("font_disabled_color", "Button", HC_DIM);
         t.set_color("font_color", "TabButton", HC_DIM);
         t.set_color("default_color", "RichTextLabel", HC_TEXT);
-        let solid = |bg: Color, border: Color, w: i32, m: f32| -> Gd<StyleBox> {
-            let mut f = flat(bg, border, w, m);
+        let solid = |bg: Color, border: Color, w: i32, m: [f32; 4]| -> Gd<StyleBox> {
+            let mut f = flat(bg, border, w, 0.0);
             f.set_corner_radius_all(0);
+            for (side, v) in SIDES.into_iter().zip(m) {
+                f.set_content_margin(side, v);
+            }
             f.upcast()
         };
-        let panel = solid(
-            Color::from_rgb(0.03, 0.03, 0.05),
-            Color::from_rgb(0.85, 0.86, 0.92),
-            1,
-            6.0,
-        );
-        t.set_stylebox("panel", "PanelContainer", &panel);
-        t.set_stylebox("panel", "Panel", &panel);
-        let inset = solid(
-            Color::from_rgb(0.0, 0.0, 0.0),
-            Color::from_rgb(0.55, 0.56, 0.62),
-            1,
-            4.0,
-        );
-        t.set_stylebox("panel", "InsetPanel", &inset);
-        let strip = solid(
-            Color::from_rgba(0.0, 0.0, 0.02, 0.92),
-            Color::TRANSPARENT_BLACK,
-            0,
-            3.0,
-        );
-        t.set_stylebox("panel", "HudPanel", &strip);
-        t.set_stylebox("panel", "HudStrip", &strip);
-        let feed = solid(
-            Color::from_rgba(0.0, 0.0, 0.02, 0.92),
-            Color::TRANSPARENT_BLACK,
-            0,
-            1.0,
-        );
-        t.set_stylebox("normal", "FeedLabel", &feed);
-        t.set_stylebox("normal", "MapLabel", &feed);
-        let toast = solid(Color::from_rgb(0.04, 0.03, 0.06), COL_ACCENT, 1, 4.0);
-        t.set_stylebox("panel", "ToastPanel", &toast);
-        let hint = solid(Color::from_rgb(0.02, 0.04, 0.05), COL_HINT, 1, 5.0);
-        t.set_stylebox("panel", "HintPanel", &hint);
-        let tip = solid(
-            Color::from_rgb(0.03, 0.03, 0.05),
-            Color::from_rgb(0.85, 0.86, 0.92),
-            1,
-            4.0,
-        );
-        t.set_stylebox("panel", "TooltipPanel", &tip);
-        let mut plate = StyleBoxFlat::new_gd();
-        plate.set_bg_color(Color::from_rgba(0.0, 0.0, 0.02, 0.9));
-        plate.set_content_margin(godot::builtin::Side::LEFT, 1.0);
-        plate.set_content_margin(godot::builtin::Side::RIGHT, 1.0);
-        plate.set_content_margin(godot::builtin::Side::TOP, 0.0);
-        plate.set_content_margin(godot::builtin::Side::BOTTOM, 0.0);
-        t.set_stylebox("normal", "NameplateLabel", &plate);
-        // A thick, bright focus ring.
-        let mut focus = flat(Color::TRANSPARENT_BLACK, COL_ACCENT, 2, 3.0);
+        // The same room inside as the art leaves, so nothing moves when the option is switched.
+        let room = |name: &str| {
+            PIECES
+                .iter()
+                .find(|p| p.name == name)
+                .map_or([4.0; 4], |p| p.content)
+        };
+        let strip = alpha(HC_PIT, 0.92);
+        for (ty, name, bg, rim) in [
+            ("PanelContainer", "panel", HC_FACE, HC_RIM),
+            ("Panel", "panel", HC_FACE, HC_RIM),
+            ("InsetPanel", "kit/inset", HC_PIT, HC_RIM_DIM),
+            ("ToastPanel", "kit/toast", HC_FACE, COL_ACCENT),
+            ("HintPanel", "kit/hint", HC_FACE, COL_HINT),
+            ("PromptPanel", "kit/prompt", HC_FACE, HC_RIM_DIM),
+            ("TooltipPanel", "tooltip", HC_FACE, HC_RIM),
+        ] {
+            t.set_stylebox("panel", ty, &solid(bg, rim, 1, room(name)));
+        }
+        for ty in ["HudPanel", "HudStrip"] {
+            t.set_stylebox("panel", ty, &solid(strip, strip, 0, room("kit/hud_strip")));
+        }
+        for ty in ["FeedLabel", "MapLabel"] {
+            t.set_stylebox("normal", ty, &solid(strip, strip, 0, [3.0, 1.0, 3.0, 1.0]));
+        }
+        t.set_stylebox("normal", "NameplateLabel", &name_strip(strip));
+        // The ring, thicker.
+        let mut focus = flat(Color::TRANSPARENT_BLACK, COL_ACCENT, 2, 0.0);
         focus.set_draw_center(false);
-        focus.set_expand_margin_all(1.0);
+        focus.set_corner_radius_all(0);
+        focus.set_expand_margin_all(3.0);
         for ty in [
             "Button",
             "TabButton",
             "TabButtonActive",
             "RowButton",
             "RowButtonSelected",
+            "SlotButton",
+            "OptionButton",
+            "CheckBox",
+            "CheckButton",
         ] {
             t.set_stylebox("focus", ty, &focus);
         }
+        t.set_stylebox("panel", "FocusRing", &focus);
     }
 }
 
@@ -485,75 +522,84 @@ pub fn emote_icon(id: u8) -> Option<Gd<Texture2D>> {
     atlas_cell(UI_EMOTES, Vector2::new(18.0, 18.0), i32::from(id))
 }
 
+const SIDES: [godot::builtin::Side; 4] = [
+    godot::builtin::Side::LEFT,
+    godot::builtin::Side::TOP,
+    godot::builtin::Side::RIGHT,
+    godot::builtin::Side::BOTTOM,
+];
+
 /// 9-slice style box from a texture with per-side margins `[left, top, right, bottom]`.
 pub fn nine_slice_margins(path: &str, m: [f32; 4]) -> Option<Gd<StyleBox>> {
     let tex = try_load::<Texture2D>(path)?;
     let mut s = StyleBoxTexture::new_gd();
     s.set_texture(&tex);
-    for (side, v) in [
-        godot::builtin::Side::LEFT,
-        godot::builtin::Side::TOP,
-        godot::builtin::Side::RIGHT,
-        godot::builtin::Side::BOTTOM,
-    ]
-    .into_iter()
-    .zip(m)
-    {
+    for (side, v) in SIDES.into_iter().zip(m) {
         s.set_texture_margin(side, v);
         s.set_content_margin(side, (v - 2.0).max(2.0));
     }
     Some(s.upcast())
 }
 
-/// Style box for a named piece of the front-end art (flat fallback when missing).
-pub fn piece_style(name: &str) -> Gd<StyleBox> {
-    let (path, m, fallback): (&str, f32, (Color, Color)) = match name {
-        "card" => (UI_CARD, 6.0, (COL_PANEL, COL_PANEL_BORDER)),
-        "card_selected" => (UI_CARD_SELECTED, 6.0, (COL_BUTTON_HOVER, COL_ACCENT)),
-        "bubble" => (
-            UI_CHAT_BUBBLE,
-            4.0,
-            (Color::from_rgb(0.94, 0.90, 0.86), COL_INK),
-        ),
-        "level_badge" => (
-            UI_LEVEL_BADGE,
-            4.0,
-            (Color::from_rgb(0.35, 0.15, 0.2), COL_INK),
-        ),
-        _ => (UI_HUD_PLATE, 6.0, (COL_PANEL, COL_PANEL_BORDER)),
-    };
-    nine_slice_m(path, Color::WHITE, m)
-        .unwrap_or_else(|| flat(fallback.0, fallback.1, 1, 3.0).upcast())
-}
-
-/// A UI-kit piece as a 9-slice style box (see [`KIT`]); `None` when the art is missing.
-pub fn kit(name: &str) -> Option<Gd<StyleBox>> {
-    let (_, m) = KIT.iter().find(|(n, _)| *n == name)?;
-    let mut s = nine_slice_margins(&format!("res://assets/ui/kit/{name}.png"), *m)?;
-    if name == "focus" {
-        // Drawn over the control: no content margin of its own.
-        s.set_content_margin_all(0.0);
+fn piece_box(p: &Piece) -> Option<Gd<StyleBox>> {
+    let mut s = nine_slice_margins(&format!("res://assets/ui/{}.png", p.name), p.margins)?;
+    for (side, v) in SIDES.into_iter().zip(p.content) {
+        s.set_content_margin(side, v);
+    }
+    if p.expand > 0.0 {
+        s.clone()
+            .cast::<StyleBoxTexture>()
+            .set_expand_margin_all(p.expand);
     }
     Some(s)
 }
 
-/// Kit piece with a flat fallback.
-fn kit_or(name: &str, bg: Color, border: Color, margin: f32) -> Gd<StyleBox> {
-    kit(name).unwrap_or_else(|| flat(bg, border, 1, margin).upcast())
+/// Style box for a named piece of the interface art (see [`PIECES`]; flat fallback when the art
+/// is missing). `"bubble"` is the chat bubble.
+pub fn piece_style(name: &str) -> Gd<StyleBox> {
+    if name == "bubble" {
+        return nine_slice_margins(UI_CHAT_BUBBLE, [4.0; 4])
+            .unwrap_or_else(|| flat(COL_TEXT, COL_INK, 1, 2.0).upcast());
+    }
+    let p = PIECES.iter().find(|p| p.name == name);
+    p.and_then(piece_box).unwrap_or_else(|| {
+        let lit = ["hover", "selected", "active", "focus"]
+            .iter()
+            .any(|w| name.contains(w));
+        let (bg, rim) = if lit {
+            (COL_RAISED, COL_ACCENT)
+        } else {
+            (COL_FACE, COL_IRON)
+        };
+        flat(bg, rim, 1, p.map_or(3.0, |p| p.content[1])).upcast()
+    })
 }
 
-fn nine_slice(path: &str, modulate: Color) -> Option<Gd<StyleBox>> {
-    nine_slice_m(path, modulate, NINE_SLICE_MARGIN)
+/// The focus ring as a style box.
+fn focus_style() -> Gd<StyleBox> {
+    piece_box(&FOCUS).unwrap_or_else(|| {
+        let mut f = flat(Color::TRANSPARENT_BLACK, COL_ACCENT, 1, 0.0);
+        f.set_draw_center(false);
+        f.upcast()
+    })
 }
 
-fn nine_slice_m(path: &str, modulate: Color, margin: f32) -> Option<Gd<StyleBox>> {
-    let tex = try_load::<Texture2D>(path)?;
-    let mut s = StyleBoxTexture::new_gd();
-    s.set_texture(&tex);
-    s.set_texture_margin_all(margin);
-    s.set_content_margin_all((margin - 2.0).max(2.0));
-    s.set_modulate(modulate);
-    Some(s.upcast())
+/// Draws the focus ring around a control whose type has no focus look of its own (sliders).
+pub fn show_focus<T: Inherits<godot::classes::Control>>(c: &Gd<T>) {
+    let mut c = c.clone().upcast::<godot::classes::Control>();
+    let mut ring = godot::classes::Panel::new_alloc();
+    ring.set_theme_type_variation("FocusRing");
+    ring.set_mouse_filter(godot::classes::control::MouseFilter::IGNORE);
+    ring.set_anchors_preset(godot::classes::control::LayoutPreset::FULL_RECT);
+    ring.set_visible(false);
+    c.add_child(&ring);
+    let mut on = ring.clone();
+    c.signals()
+        .focus_entered()
+        .connect(move || on.set_visible(true));
+    c.signals()
+        .focus_exited()
+        .connect(move || ring.set_visible(false));
 }
 
 fn build_theme() -> Gd<Theme> {
@@ -563,217 +609,220 @@ fn build_theme() -> Gd<Theme> {
         t.set_default_font(&font);
     }
 
-    let panel = nine_slice(UI_PANEL, Color::WHITE)
-        .unwrap_or_else(|| flat(COL_PANEL, COL_PANEL_BORDER, 1, 6.0).upcast());
+    let panel = piece_style("panel");
     t.set_stylebox("panel", "PanelContainer", &panel);
     t.set_stylebox("panel", "Panel", &panel);
-    // Tooltip/detail box: slightly lighter.
-    t.set_type_variation("InsetPanel", "PanelContainer");
-    let inset = kit_or(
-        "inset",
-        Color::from_rgba(0.05, 0.06, 0.09, 0.9),
-        COL_PANEL_BORDER,
-        4.0,
-    );
-    t.set_stylebox("panel", "InsetPanel", &inset);
-    // HUD backing: translucent, borderless.
-    t.set_type_variation("HudPanel", "PanelContainer");
-    let hud = kit_or(
-        "hud_strip",
-        Color::from_rgba(0.04, 0.05, 0.08, 0.6),
-        Color::TRANSPARENT_BLACK,
-        3.0,
-    );
-    t.set_stylebox("panel", "HudPanel", &hud);
+    // Boxes: details inside a window, HUD backings, "this happened", "learn this", the
+    // interaction prompt.
+    for (ty, name) in [
+        ("InsetPanel", "kit/inset"),
+        ("HudPanel", "kit/hud_strip"),
+        ("HudStrip", "kit/hud_strip"),
+        ("ToastPanel", "kit/toast"),
+        ("HintPanel", "kit/hint"),
+        ("PromptPanel", "kit/prompt"),
+    ] {
+        t.set_type_variation(ty, "PanelContainer");
+        t.set_stylebox("panel", ty, &piece_style(name));
+    }
 
     // Nameplates over the world (`world_text_backing`): a dark strip as wide as the text.
     t.set_type_variation("NameplateLabel", "Label");
-    let mut plate = StyleBoxFlat::new_gd();
-    plate.set_bg_color(Color::from_rgba(0.02, 0.02, 0.06, 0.55));
-    plate.set_corner_radius_all(0);
-    plate.set_content_margin(godot::builtin::Side::LEFT, 1.0);
-    plate.set_content_margin(godot::builtin::Side::RIGHT, 1.0);
-    plate.set_content_margin(godot::builtin::Side::TOP, 0.0);
-    plate.set_content_margin(godot::builtin::Side::BOTTOM, 0.0);
-    plate.set_anti_aliased(false);
-    t.set_stylebox("normal", "NameplateLabel", &plate);
+    t.set_stylebox(
+        "normal",
+        "NameplateLabel",
+        &name_strip(alpha(COL_PIT, 0.68)),
+    );
 
-    // Buttons.
-    let normal = nine_slice_m(UI_BUTTON, Color::WHITE, BUTTON_MARGIN)
-        .unwrap_or_else(|| flat(COL_BUTTON, COL_PANEL_BORDER, 1, 3.0).upcast());
-    let hover = nine_slice_m(UI_BUTTON_HOVER, Color::WHITE, BUTTON_MARGIN)
-        .unwrap_or_else(|| flat(COL_BUTTON_HOVER, COL_PANEL_BORDER, 1, 3.0).upcast());
-    let pressed = nine_slice_m(UI_BUTTON_PRESSED, Color::WHITE, BUTTON_MARGIN)
-        .unwrap_or_else(|| flat(COL_SLOT, COL_ACCENT, 1, 3.0).upcast());
-    let focus = kit("focus")
-        .or_else(|| nine_slice(UI_BUTTON_FOCUS, Color::WHITE))
-        .unwrap_or_else(|| {
-            let mut f = flat(Color::TRANSPARENT_BLACK, COL_ACCENT, 1, 3.0);
-            f.set_draw_center(false);
-            f.upcast()
-        });
-    // Disabled: the same button art, dimmed and flattened (was a near-invisible flat box, so
-    // a disabled button such as the skill tree's Respec read as loose text).
-    let disabled = nine_slice_m(
-        UI_BUTTON,
-        Color::from_rgba(0.5, 0.5, 0.58, 0.85),
-        BUTTON_MARGIN,
-    )
-    .unwrap_or_else(|| flat(Color::from_rgba(0.12, 0.12, 0.15, 0.8), COL_BUTTON, 1, 3.0).upcast());
-    for (name, sb) in [
-        ("normal", &normal),
-        ("hover", &hover),
-        ("pressed", &pressed),
-        ("focus", &focus),
-        ("disabled", &disabled),
-    ] {
-        t.set_stylebox(name, "Button", sb);
+    // Buttons. The focus ring is drawn over any of the other states.
+    let focus = focus_style();
+    t.set_type_variation("FocusRing", "Panel");
+    t.set_stylebox("panel", "FocusRing", &focus);
+    let button = |t: &mut Gd<Theme>, ty: &str, states: [&str; 4]| {
+        for (state, name) in ["normal", "hover", "pressed", "disabled"]
+            .into_iter()
+            .zip(states)
+        {
+            t.set_stylebox(state, ty, &piece_style(name));
+        }
+        t.set_stylebox("focus", ty, &focus);
+    };
+    for ty in ["Button", "OptionButton"] {
+        button(
+            &mut t,
+            ty,
+            [
+                "button_normal",
+                "button_hover",
+                "button_pressed",
+                "button_disabled",
+            ],
+        );
+        t.set_color("font_color", ty, COL_TEXT);
+        t.set_color("font_hover_color", ty, COL_HOT);
+        t.set_color("font_pressed_color", ty, COL_ACCENT);
+        t.set_color("font_hover_pressed_color", ty, COL_ACCENT);
+        t.set_color("font_focus_color", ty, COL_ACCENT);
+        t.set_color("font_disabled_color", ty, COL_DIM);
+        t.set_font_size("font_size", ty, FONT);
     }
-    t.set_color("font_color", "Button", COL_TEXT);
-    t.set_color("font_hover_color", "Button", Color::WHITE);
-    t.set_color("font_focus_color", "Button", COL_ACCENT);
-    t.set_color("font_disabled_color", "Button", COL_DIM);
-    t.set_font_size("font_size", "Button", FONT);
 
-    // Tab buttons: the tab art (`tab_inactive` / `tab_active`); `TabButtonActive` is the open
-    // tab (gold text). Shape tells them apart too: the open tab is taller and joins the panel.
+    // Tab buttons: `TabButtonActive` is the open tab (gold text). Shape tells them apart too: the
+    // open tab is taller, joins the panel and has lit rivets.
     t.set_type_variation("TabButton", "Button");
     t.set_type_variation("TabButtonActive", "Button");
-    let tab_m = [4.0, 4.0, 4.0, 2.0];
-    if let (Some(off), Some(on)) = (
-        nine_slice_margins(UI_TAB_INACTIVE, tab_m),
-        nine_slice_margins(UI_TAB_ACTIVE, tab_m),
-    ) {
-        for (name, sb) in [
-            ("normal", &off),
-            ("hover", &on),
-            ("pressed", &on),
-            ("disabled", &off),
-        ] {
-            t.set_stylebox(name, "TabButton", sb);
-        }
-        for name in ["normal", "hover", "pressed", "disabled"] {
-            t.set_stylebox(name, "TabButtonActive", &on);
-        }
-        t.set_stylebox("focus", "TabButtonActive", &focus);
-        t.set_stylebox("focus", "TabButton", &focus);
-    }
+    button(
+        &mut t,
+        "TabButton",
+        ["tab_inactive", "tab_hover", "tab_active", "tab_inactive"],
+    );
+    button(&mut t, "TabButtonActive", ["tab_active"; 4]);
     t.set_color("font_color", "TabButton", COL_DIM);
     t.set_color("font_hover_color", "TabButton", COL_TEXT);
     t.set_color("font_focus_color", "TabButton", COL_ACCENT);
-    t.set_color("font_color", "TabButtonActive", COL_ACCENT);
-    t.set_color("font_hover_color", "TabButtonActive", COL_ACCENT);
-    t.set_color("font_focus_color", "TabButtonActive", COL_ACCENT);
-    t.set_color("font_pressed_color", "TabButtonActive", COL_ACCENT);
+    for c in [
+        "font_color",
+        "font_hover_color",
+        "font_focus_color",
+        "font_pressed_color",
+    ] {
+        t.set_color(c, "TabButtonActive", COL_ACCENT);
+    }
     // List rows (stations, lists): a quiet plate; `RowButtonSelected` is the chosen one.
     t.set_type_variation("RowButton", "Button");
     t.set_type_variation("RowButtonSelected", "Button");
-    let row = kit_or("row_normal", COL_SLOT, COL_BUTTON, 3.0);
-    let row_hover = kit_or("row_hover", COL_BUTTON, COL_PANEL_BORDER, 3.0);
-    let row_sel = kit_or("row_selected", COL_BUTTON_HOVER, COL_ACCENT, 3.0);
-    for (name, sb) in [
-        ("normal", &row),
-        ("hover", &row_hover),
-        ("pressed", &row_sel),
-        ("focus", &focus),
-        ("disabled", &row),
-    ] {
-        t.set_stylebox(name, "RowButton", sb);
-    }
-    for (name, sb) in [
-        ("normal", &row_sel),
-        ("hover", &row_sel),
-        ("pressed", &row_sel),
-        ("focus", &focus),
-        ("disabled", &row_sel),
-    ] {
-        t.set_stylebox(name, "RowButtonSelected", sb);
-    }
-    t.set_color("font_color", "RowButtonSelected", COL_ACCENT);
-    // Scrollbars.
-    let track = kit_or(
-        "scroll_track",
-        Color::from_rgba(0.0, 0.0, 0.0, 0.5),
-        COL_BUTTON,
-        0.0,
+    button(
+        &mut t,
+        "RowButton",
+        [
+            "kit/row_normal",
+            "kit/row_hover",
+            "kit/row_selected",
+            "kit/row_normal",
+        ],
     );
-    let grab = kit_or("scroll_grabber", COL_BUTTON_HOVER, COL_PANEL_BORDER, 0.0);
-    let grab_hi = kit_or("scroll_grabber_hover", COL_PANEL_BORDER, COL_TEXT, 0.0);
+    button(&mut t, "RowButtonSelected", ["kit/row_selected"; 4]);
+    t.set_color("font_color", "RowButtonSelected", COL_ACCENT);
+    // Item slots.
+    t.set_type_variation("SlotButton", "Button");
+    button(
+        &mut t,
+        "SlotButton",
+        ["slot", "slot_hover", "slot_selected", "slot"],
+    );
+    t.set_font_size("font_size", "SlotButton", FONT_SMALL);
+
+    // Scrollbars.
     for ty in ["VScrollBar", "HScrollBar"] {
-        t.set_stylebox("scroll", ty, &track);
-        t.set_stylebox("scroll_focus", ty, &track);
-        t.set_stylebox("grabber", ty, &grab);
-        t.set_stylebox("grabber_highlight", ty, &grab_hi);
-        t.set_stylebox("grabber_pressed", ty, &grab_hi);
+        for (state, name) in [
+            ("scroll", "kit/scroll_track"),
+            ("scroll_focus", "kit/scroll_track"),
+            ("grabber", "kit/scroll_grabber"),
+            ("grabber_highlight", "kit/scroll_grabber_hover"),
+            ("grabber_pressed", "kit/scroll_grabber_hover"),
+        ] {
+            let mut s = piece_style(name);
+            s.set_content_margin_all(2.0);
+            t.set_stylebox(state, ty, &s);
+        }
+    }
+    // Sliders: a little lantern on a groove that burns up to the value.
+    for ty in ["HSlider", "VSlider"] {
+        t.set_stylebox("slider", ty, &piece_style("kit/slider"));
+        t.set_stylebox("grabber_area", ty, &piece_style("kit/slider_fill"));
+        t.set_stylebox(
+            "grabber_area_highlight",
+            ty,
+            &piece_style("kit/slider_fill"),
+        );
+    }
+    // Symbols of the engine's own widgets.
+    for (ty, icon, art) in [
+        ("HSlider", "grabber", "slider_grabber"),
+        ("HSlider", "grabber_highlight", "slider_grabber_hover"),
+        ("HSlider", "grabber_disabled", "slider_grabber"),
+        ("VSlider", "grabber", "slider_grabber"),
+        ("VSlider", "grabber_highlight", "slider_grabber_hover"),
+        ("VSlider", "grabber_disabled", "slider_grabber"),
+        ("CheckBox", "checked", "check_on"),
+        ("CheckBox", "checked_disabled", "check_on"),
+        ("CheckBox", "radio_checked", "check_on"),
+        ("CheckBox", "unchecked", "check_off"),
+        ("CheckBox", "unchecked_disabled", "check_off"),
+        ("CheckBox", "radio_unchecked", "check_off"),
+        ("CheckButton", "checked", "check_on"),
+        ("CheckButton", "checked_disabled", "check_on"),
+        ("CheckButton", "unchecked", "check_off"),
+        ("CheckButton", "unchecked_disabled", "check_off"),
+        ("PopupMenu", "checked", "check_on"),
+        ("PopupMenu", "unchecked", "check_off"),
+        ("OptionButton", "arrow", "arrow"),
+    ] {
+        if let Some(tex) = texture(&format!("res://assets/ui/kit/{art}.png")) {
+            t.set_icon(icon, ty, &tex);
+        }
+    }
+    for ty in ["CheckBox", "CheckButton"] {
+        for state in ["normal", "hover", "pressed", "hover_pressed", "disabled"] {
+            t.set_stylebox(
+                state,
+                ty,
+                &flat(Color::TRANSPARENT_BLACK, Color::TRANSPARENT_BLACK, 0, 2.0),
+            );
+        }
+        t.set_stylebox("focus", ty, &focus);
+        t.set_color("font_color", ty, COL_TEXT);
+        t.set_color("font_hover_color", ty, COL_HOT);
+        t.set_color("font_focus_color", ty, COL_ACCENT);
+        t.set_color("font_pressed_color", ty, COL_TEXT);
+        t.set_color("font_disabled_color", ty, COL_DIM);
+        t.set_font_size("font_size", ty, FONT);
+    }
+    // Lists the engine opens or draws by itself.
+    for ty in ["PopupMenu", "PopupPanel", "ItemList", "Tree", "TextEdit"] {
+        let name = match ty {
+            "PopupMenu" | "PopupPanel" => "tooltip",
+            _ => "kit/inset",
+        };
+        let state = if ty == "TextEdit" { "normal" } else { "panel" };
+        t.set_stylebox(state, ty, &piece_style(name));
+        t.set_color("font_color", ty, COL_TEXT);
+        t.set_font_size("font_size", ty, FONT_SMALL);
+    }
+    for (state, name) in [
+        ("hovered", "kit/row_hover"),
+        ("selected", "kit/row_selected"),
+        ("selected_focus", "kit/row_selected"),
+    ] {
+        t.set_stylebox(state, "ItemList", &piece_style(name));
+        t.set_stylebox(state, "Tree", &piece_style(name));
+    }
+    t.set_stylebox("hover", "PopupMenu", &piece_style("kit/row_hover"));
+    for (ty, vertical) in [("HSeparator", false), ("VSeparator", true)] {
+        let mut line = godot::classes::StyleBoxLine::new_gd();
+        line.set_color(COL_IRON_DARK);
+        line.set_thickness(1);
+        line.set_vertical(vertical);
+        t.set_stylebox("separator", ty, &line);
+        t.set_constant("separation", ty, 4);
     }
     // Tooltips (mouse hover).
-    let tip = nine_slice_margins(UI_TOOLTIP, [4.0; 4])
-        .unwrap_or_else(|| flat(COL_PANEL, COL_PANEL_BORDER, 1, 4.0).upcast());
-    t.set_stylebox("panel", "TooltipPanel", &tip);
+    t.set_stylebox("panel", "TooltipPanel", &piece_style("tooltip"));
     t.set_color("font_color", "TooltipLabel", COL_TEXT);
     t.set_font_size("font_size", "TooltipLabel", FONT_SMALL);
-    // Framed panels of the kit: a toast / tracker (gold), the onboarding hint (teal), a
-    // translucent HUD strip.
-    for (name, piece, bg, border, m) in [
-        (
-            "ToastPanel",
-            "toast",
-            Color::from_rgba(0.1, 0.07, 0.14, 0.92),
-            COL_ACCENT,
-            4.0,
-        ),
-        (
-            "HintPanel",
-            "hint",
-            Color::from_rgba(0.08, 0.08, 0.14, 0.94),
-            COL_HINT,
-            5.0,
-        ),
-        (
-            "HudStrip",
-            "hud_strip",
-            Color::from_rgba(0.03, 0.02, 0.06, 0.55),
-            Color::TRANSPARENT_BLACK,
-            2.0,
-        ),
-    ] {
-        t.set_type_variation(name, "PanelContainer");
-        t.set_stylebox("panel", name, &kit_or(piece, bg, border, m));
+    // A label on the HUD strip (feed lines), and the same strip for the world map's names
+    // (dense: keeps the small font with Larger text).
+    for ty in ["FeedLabel", "MapLabel"] {
+        t.set_type_variation(ty, "Label");
+        let mut strip = piece_style("kit/hud_strip");
+        strip.set_content_margin(godot::builtin::Side::TOP, 1.0);
+        strip.set_content_margin(godot::builtin::Side::BOTTOM, 1.0);
+        t.set_stylebox("normal", ty, &strip);
+        t.set_font_size("font_size", ty, FONT_SMALL);
     }
-    // A label on the HUD strip (feed lines).
-    t.set_type_variation("FeedLabel", "Label");
-    t.set_stylebox(
-        "normal",
-        "FeedLabel",
-        &kit_or(
-            "hud_strip",
-            Color::from_rgba(0.03, 0.02, 0.06, 0.55),
-            Color::TRANSPARENT_BLACK,
-            1.0,
-        ),
-    );
-    t.set_font_size("font_size", "FeedLabel", FONT_SMALL);
-    // The same strip for the world map's names (dense: keeps the small font with Larger text).
-    t.set_type_variation("MapLabel", "Label");
-    t.set_stylebox(
-        "normal",
-        "MapLabel",
-        &kit_or(
-            "hud_strip",
-            Color::from_rgba(0.03, 0.02, 0.06, 0.55),
-            Color::TRANSPARENT_BLACK,
-            1.0,
-        ),
-    );
-    t.set_font_size("font_size", "MapLabel", FONT_SMALL);
     t.set_type_variation("HintLabel", "Label");
     t.set_color("font_color", "HintLabel", COL_HINT);
     t.set_font_size("font_size", "HintLabel", FONT);
-    // Item slots.
-    t.set_type_variation("SlotButton", "Button");
-    t.set_stylebox("normal", "SlotButton", &slot_style(None));
-    t.set_stylebox("hover", "SlotButton", &slot_style(None));
-    t.set_font_size("font_size", "SlotButton", FONT_SMALL);
 
     // Labels.
     t.set_color("font_color", "Label", COL_TEXT);
@@ -792,43 +841,29 @@ fn build_theme() -> Gd<Theme> {
     t.set_color("default_color", "RichTextLabel", COL_TEXT);
     t.set_font_size("normal_font_size", "RichTextLabel", FONT_SMALL);
 
-    let edit = flat(COL_SLOT, COL_PANEL_BORDER, 1, 3.0);
-    t.set_stylebox("normal", "LineEdit", &edit);
-    t.set_stylebox("focus", "LineEdit", &flat(COL_SLOT, COL_ACCENT, 1, 3.0));
+    t.set_stylebox("normal", "LineEdit", &piece_style("kit/edit"));
+    t.set_stylebox("read_only", "LineEdit", &piece_style("kit/edit"));
+    t.set_stylebox("focus", "LineEdit", &piece_style("kit/edit_focus"));
+    t.set_color("font_color", "LineEdit", COL_TEXT);
+    t.set_color("font_placeholder_color", "LineEdit", COL_DIM);
+    t.set_color("caret_color", "LineEdit", COL_ACCENT);
+    t.set_color("selection_color", "LineEdit", COL_BRASS);
     t.set_font_size("font_size", "LineEdit", FONT);
 
-    // Bars.
-    let bar_bg = flat(
-        Color::from_rgba(0.0, 0.0, 0.0, 0.6),
-        COL_PANEL_BORDER,
-        1,
-        0.0,
-    );
-    // HUD bars: the generated frame + tiled fills (`bar_frame.png`, `bar_fill_*.png`).
-    let frame = nine_slice_m(UI_BAR_FRAME, Color::WHITE, 3.0);
-    for (name, fill_path, fill_col) in [
-        ("HudHpBar", "res://assets/ui/bar_fill_hp.png", COL_HP),
-        ("HudXpBar", "res://assets/ui/bar_fill_xp.png", COL_XP),
-        ("HudResBar", "res://assets/ui/bar_fill_mana.png", COL_RES),
-        // Kindle (ability resource): flat ember fill unless a texture is added.
-        (
-            "HudKindleBar",
-            "res://assets/ui/bar_fill_kindle.png",
-            COL_KINDLE,
-        ),
+    // Bars: a groove with a tiled fill (`bar_frame.png`, `bar_fill_*.png`). The `Hud*` ones
+    // carry the art; the thin ones (party list, casts) are flat.
+    let thin = flat(alpha(COL_PIT, 0.8), COL_PIT, 0, 0.0);
+    for (name, fill, col) in [
+        ("HudHpBar", "hp", COL_HP),
+        ("HudXpBar", "xp", COL_PROGRESS),
+        ("HudResBar", "mana", COL_RES),
+        ("HudKindleBar", "kindle", COL_KINDLE),
     ] {
         t.set_type_variation(name, "ProgressBar");
-        let bg = frame.clone().map_or_else(
-            || bar_bg.clone().upcast(),
-            |mut f| {
-                f.set_content_margin_all(0.0);
-                f
-            },
-        );
-        t.set_stylebox("background", name, &bg);
-        let fill = try_load::<Texture2D>(fill_path).map_or_else(
+        t.set_stylebox("background", name, &piece_style("bar_frame"));
+        let fill = texture(&format!("res://assets/ui/bar_fill_{fill}.png")).map_or_else(
             || {
-                let mut f = flat(fill_col, Color::TRANSPARENT_BLACK, 0, 0.0);
+                let mut f = flat(col, Color::TRANSPARENT_BLACK, 0, 0.0);
                 f.set_expand_margin_all(-2.0);
                 f.upcast::<StyleBox>()
             },
@@ -839,42 +874,43 @@ fn build_theme() -> Gd<Theme> {
                 s.set_v_axis_stretch_mode(
                     godot::classes::style_box_texture::AxisStretchMode::STRETCH,
                 );
-                s.set_expand_margin(godot::builtin::Side::TOP, -2.0);
-                s.set_expand_margin(godot::builtin::Side::BOTTOM, -2.0);
-                s.set_expand_margin(godot::builtin::Side::LEFT, -2.0);
-                s.set_expand_margin(godot::builtin::Side::RIGHT, -2.0);
+                s.set_expand_margin_all(-2.0);
                 s.upcast()
             },
         );
         t.set_stylebox("fill", name, &fill);
     }
-    for (name, fill) in [("HpBar", COL_HP), ("XpBar", COL_XP), ("CdBar", COL_ACCENT)] {
+    t.set_stylebox("background", "ProgressBar", &piece_style("bar_frame"));
+    for (name, fill) in [
+        ("HpBar", COL_HP),
+        ("XpBar", COL_XP),
+        ("CdBar", COL_ACCENT),
+        ("KindleBar", COL_KINDLE),
+    ] {
         t.set_type_variation(name, "ProgressBar");
-        t.set_stylebox("background", name, &bar_bg);
+        t.set_stylebox("background", name, &thin);
         t.set_stylebox("fill", name, &flat(fill, Color::TRANSPARENT_BLACK, 0, 0.0));
         t.set_font_size("font_size", name, FONT_SMALL);
     }
     t
 }
 
-/// Frame for an item slot; border coloured by the rarity of the item in it.
+/// A flat strip as wide as its text.
+pub fn name_strip(bg: Color) -> Gd<StyleBoxFlat> {
+    let mut plate = flat(bg, Color::TRANSPARENT_BLACK, 0, 0.0);
+    plate.set_corner_radius_all(0);
+    plate.set_content_margin(godot::builtin::Side::LEFT, 1.0);
+    plate.set_content_margin(godot::builtin::Side::RIGHT, 1.0);
+    plate
+}
+
+/// Frame for an item slot by the rarity of the item in it: rim, tint and one more corner stud
+/// per grade.
 pub fn slot_style(rarity: Option<Rarity>) -> Gd<StyleBox> {
-    // Per-rarity frames from the UI art (`slot_<rarity>.png`), else a tinted plain slot.
-    if let Some(r) = rarity {
-        let name = format!("{r:?}").to_lowercase();
-        if let Some(s) = nine_slice(&format!("res://assets/ui/slot_{name}.png"), Color::WHITE) {
-            return s;
-        }
+    match rarity {
+        Some(r) => piece_style(&format!("slot_{r:?}").to_lowercase()),
+        None => piece_style("slot"),
     }
-    let border = rarity.map_or(COL_PANEL_BORDER, rarity_color);
-    if let Some(s) = nine_slice(UI_SLOT, border) {
-        return s;
-    }
-    let mut s = flat(COL_SLOT, border, 1, 1.0);
-    if rarity.is_some_and(|r| r >= Rarity::Rare) {
-        s.set_border_width_all(2);
-    }
-    s.upcast()
 }
 
 pub fn rarity_color(r: Rarity) -> Color {
@@ -1044,4 +1080,31 @@ pub fn details_text(min_width: f32, line_separation: i32) -> Gd<godot::classes::
     rt.set_autowrap_mode(godot::classes::text_server::AutowrapMode::WORD_SMART);
     rt.add_theme_constant_override("line_separation", line_separation);
     rt
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// The margins here are the ones the art was drawn for.
+    #[test]
+    fn nine_slice_margins_match_the_art() {
+        let ui: serde_json::Value =
+            serde_json::from_str(include_str!("../../../../godot/assets/ui/ui.json")).unwrap();
+        let kit: serde_json::Value =
+            serde_json::from_str(include_str!("../../../../godot/assets/ui/kit/kit.json")).unwrap();
+        for p in PIECES.iter().chain([&FOCUS]) {
+            let entry = match p.name.strip_prefix("kit/") {
+                Some(n) => &kit["nine_slice"][n],
+                None => &ui["nine_slice"][p.name],
+            };
+            let m: Vec<f64> = entry["margins"]
+                .as_array()
+                .unwrap_or_else(|| panic!("{}: not in the manifest", p.name))
+                .iter()
+                .filter_map(serde_json::Value::as_f64)
+                .collect();
+            assert_eq!(m, p.margins.map(f64::from), "{}", p.name);
+        }
+    }
 }

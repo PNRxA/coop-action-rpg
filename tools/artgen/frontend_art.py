@@ -58,21 +58,6 @@ def rounded(p, x0, y0, x1, y1):
 # Input glyphs
 # ---------------------------------------------------------------------------
 
-def keycap():
-    """12x13 9-slice key cap (margins 4,4,4,5): light top face, darker front lip."""
-    p = Painter(12, 13)
-    body = rounded(p, 1, 1, 10, 11)
-    p.put(R.dilate(body) & ~body, INK)
-    p.put(body, STONE_L)
-    face = rounded(p, 2, 1, 9, 9)
-    p.put(face, STONE_LL)
-    p.put(p.rect(3, 1, 8, 1), MIST)
-    p.put(p.rect(2, 10, 9, 11), STONE)
-    for (x, y) in ((0, 0), (11, 0), (0, 12), (11, 12)):
-        p.rgba[y, x] = 0
-    return p.rgba
-
-
 PAD_GLYPHS = [
     # (key, label, kind, colour ramp)
     ("a", "A", "round", LEAF_R),
@@ -150,94 +135,6 @@ def pad_glyph(label, kind, rm):
 # ---------------------------------------------------------------------------
 # HUD
 # ---------------------------------------------------------------------------
-
-def hud_portrait():
-    """30x30 portrait frame; interior (4..25) left transparent for the live paper-doll head."""
-    p = Painter(30, 30)
-    outer = rounded(p, 1, 1, 28, 28)
-    inner = p.rect(4, 4, 25, 25)
-    ring = outer & ~inner
-    p.put(R.dilate(outer) & ~outer, INK)
-    p.put(ring, GOLD_D)
-    p.put(ring & ~R.shift(ring, 0, 1), GOLD_L)          # top highlight
-    p.put(ring & ~R.shift(ring, 1, 0), GOLD)            # left light
-    p.put(R.dilate(inner) & ~inner, INK)                 # inner bevel
-    for (x, y) in ((2, 2), (27, 2), (2, 27), (27, 27)):
-        p.put(p.px(x, y), CREAM)
-    for (x, y) in ((0, 0), (29, 0), (0, 29), (29, 29)):
-        p.rgba[y, x] = 0
-    return p.rgba
-
-
-def hud_portrait_back():
-    """22x22 backdrop drawn behind the portrait (night sky with a lantern glow)."""
-    p = Painter(22, 22)
-    p.put(p.rect(0, 0, 21, 21), NIGHT)
-    p.put(p.ell(11, 14, 10, 8), DUSK)
-    p.put(p.ell(11, 15, 6, 5), PLUM)
-    p.put(p.rect(0, 19, 21, 21), STONE_D)
-    return p.rgba
-
-
-def level_badge():
-    """16x10 9-slice level badge (margins 4)."""
-    p = Painter(16, 10)
-    b = rounded(p, 1, 1, 14, 8)
-    p.put(R.dilate(b) & ~b, INK)
-    p.put(b, EMBER_D)
-    p.put(b & ~R.shift(b, 0, 1), RUST)
-    p.put(p.rect(2, 8, 13, 8), hx("3a1820"))
-    for (x, y) in ((0, 0), (15, 0), (0, 9), (15, 9)):
-        p.rgba[y, x] = 0
-    return p.rgba
-
-
-def hud_plate():
-    """24x24 9-slice backing plate for HUD clusters (margins 6): dark, gold-trimmed."""
-    p = Painter(24, 24)
-    b = rounded(p, 1, 1, 22, 22)
-    p.put(R.dilate(b) & ~b, INK)
-    p.put(b, hx("191325"))
-    edge = b & ~R.erode(b)
-    p.put(edge, DUSK)
-    p.put(edge & ~R.shift(edge, 0, 1), PLUM)
-    p.put(p.rect(3, 1, 20, 1), GOLD_D)
-    for (x, y) in ((0, 0), (23, 0), (0, 23), (23, 23)):
-        p.rgba[y, x] = 0
-    return p.rgba
-
-
-def ability_slot():
-    """22x22 quick-slot frame; 16x16 icon area at (3,3)."""
-    p = Painter(22, 22)
-    outer = rounded(p, 1, 1, 20, 20)
-    inner = p.rect(3, 3, 18, 18)
-    p.put(R.dilate(outer) & ~outer, INK)
-    p.put(outer & ~inner, STONE)
-    p.put((outer & ~inner) & ~R.shift(outer, 0, 1), STONE_LL)
-    p.put(inner, hx("120e1c"))
-    p.put(p.rect(3, 3, 18, 3), NIGHT)
-    for (x, y) in ((0, 0), (21, 0), (0, 21), (21, 21)):
-        p.rgba[y, x] = 0
-    return p.rgba
-
-
-def cooldown_mask():
-    """16x16 solid shade used as a radial TextureProgressBar over a slot icon (modulated)."""
-    p = Painter(16, 16)
-    p.put(p.rect(0, 0, 15, 15), WHITE)
-    return p.rgba
-
-
-def status_frame():
-    """14x14 frame for buff/status icons."""
-    p = Painter(14, 14)
-    b = rounded(p, 0, 0, 13, 13)
-    p.put(b, INK)
-    p.put(p.rect(1, 1, 12, 12), DUSK)
-    p.put(p.rect(1, 1, 12, 1), PLUM)
-    return p.rgba
-
 
 def _icon(fn):
     p = Painter(10, 10)
@@ -501,23 +398,6 @@ def wheel_slot(active):
 # Front-end
 # ---------------------------------------------------------------------------
 
-def card(selected):
-    """24x24 9-slice save-slot card (margins 6)."""
-    p = Painter(24, 24)
-    b = rounded(p, 1, 1, 22, 22)
-    p.put(R.dilate(b) & ~b, INK)
-    p.put(b, hx("1d1729") if not selected else DUSK)
-    edge = b & ~R.erode(b)
-    p.put(edge, GOLD if selected else PLUM)
-    p.put(edge & ~R.shift(edge, 0, 1), CREAM if selected else MAUVE)
-    if selected:
-        for (x, y) in ((3, 3), (20, 3), (3, 20), (20, 20)):
-            p.put(p.px(x, y), AMBER)
-    for (x, y) in ((0, 0), (23, 0), (0, 23), (23, 23)):
-        p.rgba[y, x] = 0
-    return p.rgba
-
-
 def title_emblem():
     """48x40 emblem above the title: a hanging lantern between two moss-hung crystal shards."""
     p = Painter(48, 40)
@@ -571,7 +451,6 @@ def build(out_root):
         Image.fromarray(rgba, "RGBA").save(os.path.join(d, name + ".png"))
 
     meta = {"note": "Front-end / HUD art (tools/artgen/frontend_art.py). Read by nodes/theme.rs."}
-    save("keycap", keycap())
     meta["keycap"] = {"path": "res://assets/ui/keycap.png", "margins": [4, 4, 4, 5],
                       "note": "key label drawn by the engine with the 5x7 font, dark ink"}
 
@@ -583,24 +462,16 @@ def build(out_root):
                           "order": [k for k, *_ in PAD_GLYPHS]}
 
     singles = {
-        "hud_portrait": hud_portrait(), "hud_portrait_back": hud_portrait_back(),
-        "level_badge": level_badge(), "hud_plate": hud_plate(), "ability_slot": ability_slot(),
-        "cooldown_mask": cooldown_mask(), "status_frame": status_frame(),
         "chat_bubble": chat_bubble(), "chat_tail": chat_tail(),
         "wheel_slot": wheel_slot(False), "wheel_slot_active": wheel_slot(True),
-        "card": card(False), "card_selected": card(True),
         "title_emblem": title_emblem(), "title_divider": divider(),
     }
     for k, v in singles.items():
         save(k, v)
     meta["singles"] = {k: {"path": f"res://assets/ui/{k}.png", "size": [v.shape[1], v.shape[0]]}
                        for k, v in singles.items()}
-    meta["nine_slice"] = {
-        "level_badge": {"path": "res://assets/ui/level_badge.png", "margins": [4, 4, 4, 4]},
-        "hud_plate": {"path": "res://assets/ui/hud_plate.png", "margins": [6, 6, 6, 6]},
+    meta["nine_slice"] = {      # frames of the interface: ui.json and kit/kit.json (redraw/ui_frames.py)
         "chat_bubble": {"path": "res://assets/ui/chat_bubble.png", "margins": [4, 4, 4, 4]},
-        "card": {"path": "res://assets/ui/card.png", "margins": [6, 6, 6, 6]},
-        "card_selected": {"path": "res://assets/ui/card_selected.png", "margins": [6, 6, 6, 6]},
     }
 
     icons = np.zeros((10, 10 * len(HUD_ICONS), 4), dtype=np.uint8)

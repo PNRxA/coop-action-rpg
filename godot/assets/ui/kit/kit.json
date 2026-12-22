@@ -1,13 +1,43 @@
 {
  "nine_slice": {
-  "focus": {
+  "boss_frame": {
+   "margins": [
+    6,
+    6,
+    6,
+    6
+   ],
+   "note": "boss bar trough, fill 3 px inside",
+   "path": "res://assets/ui/kit/boss_frame.png"
+  },
+  "edit": {
    "margins": [
     4,
     4,
     4,
     4
    ],
-   "note": "focus ring (no fill)",
+   "note": "text field",
+   "path": "res://assets/ui/kit/edit.png"
+  },
+  "edit_focus": {
+   "margins": [
+    4,
+    4,
+    4,
+    4
+   ],
+   "note": "text field with the cursor",
+   "path": "res://assets/ui/kit/edit_focus.png"
+  },
+  "focus": {
+   "margins": [
+    7,
+    7,
+    7,
+    7
+   ],
+   "note": "focus ring, 3 px outside the control",
    "path": "res://assets/ui/kit/focus.png"
   },
   "hint": {
@@ -40,19 +70,29 @@
    "note": "details / description box",
    "path": "res://assets/ui/kit/inset.png"
   },
+  "prompt": {
+   "margins": [
+    5,
+    5,
+    5,
+    5
+   ],
+   "note": "interaction prompt over the world",
+   "path": "res://assets/ui/kit/prompt.png"
+  },
   "row_hover": {
    "margins": [
-    4,
+    6,
     4,
     4,
     4
    ],
-   "note": "list row under the mouse / focus",
+   "note": "list row under the mouse",
    "path": "res://assets/ui/kit/row_hover.png"
   },
   "row_normal": {
    "margins": [
-    4,
+    6,
     4,
     4,
     4
@@ -62,12 +102,12 @@
   },
   "row_selected": {
    "margins": [
-    4,
+    6,
     4,
     4,
     4
    ],
-   "note": "the chosen row (gold rule + tick)",
+   "note": "the chosen row (brass tick)",
    "path": "res://assets/ui/kit/row_selected.png"
   },
   "scroll_grabber": {
@@ -99,6 +139,36 @@
    ],
    "note": "scrollbar track",
    "path": "res://assets/ui/kit/scroll_track.png"
+  },
+  "separator": {
+   "margins": [
+    1,
+    1,
+    1,
+    1
+   ],
+   "note": "rule between groups",
+   "path": "res://assets/ui/kit/separator.png"
+  },
+  "slider": {
+   "margins": [
+    3,
+    3,
+    3,
+    3
+   ],
+   "note": "slider groove",
+   "path": "res://assets/ui/kit/slider.png"
+  },
+  "slider_fill": {
+   "margins": [
+    3,
+    3,
+    3,
+    3
+   ],
+   "note": "slider, the part below the value",
+   "path": "res://assets/ui/kit/slider_fill.png"
   },
   "toast": {
    "margins": [

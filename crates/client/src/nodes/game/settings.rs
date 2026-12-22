@@ -326,6 +326,7 @@ impl Game {
             pct2.set_text(&format!("{:.0}%", v * 100.0));
             on_change(v);
         });
+        theme::show_focus(&slider);
         row.add_child(&slider);
         row.add_child(&pct);
         body.add_child(&row);
@@ -859,6 +860,7 @@ impl Game {
             dz_pct2.set_text(&format!("{:.0}%", v * 100.0));
             prefs::update(|s| s.input.deadzone = v as f32);
         });
+        theme::show_focus(&dz);
         pad.add_child(&dz);
         pad.add_child(&dz_pct);
         self.settings_widget("deadzone".into(), dz.upcast());
@@ -878,6 +880,7 @@ impl Game {
             // A short buzz so the strength can be felt.
             prefs::rumble(0.5, 0.5, 0.2);
         });
+        theme::show_focus(&vib);
         pad.add_child(&vib);
         pad.add_child(&vib_pct);
         self.settings_widget("vibration".into(), vib.upcast());

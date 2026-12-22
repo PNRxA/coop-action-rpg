@@ -39,55 +39,6 @@
     ]
   },
   "singles": {
-    "hud_portrait": {
-      "path": "res://assets/ui/hud_portrait.png",
-      "size": [
-        30,
-        30
-      ]
-    },
-    "hud_portrait_back": {
-      "path": "res://assets/ui/hud_portrait_back.png",
-      "size": [
-        22,
-        22
-      ]
-    },
-    "level_badge": {
-      "path": "res://assets/ui/level_badge.png",
-      "size": [
-        16,
-        10
-      ]
-    },
-    "hud_plate": {
-      "path": "res://assets/ui/hud_plate.png",
-      "size": [
-        24,
-        24
-      ]
-    },
-    "ability_slot": {
-      "path": "res://assets/ui/ability_slot.png",
-      "size": [
-        22,
-        22
-      ]
-    },
-    "cooldown_mask": {
-      "path": "res://assets/ui/cooldown_mask.png",
-      "size": [
-        16,
-        16
-      ]
-    },
-    "status_frame": {
-      "path": "res://assets/ui/status_frame.png",
-      "size": [
-        14,
-        14
-      ]
-    },
     "chat_bubble": {
       "path": "res://assets/ui/chat_bubble.png",
       "size": [
@@ -116,20 +67,6 @@
         24
       ]
     },
-    "card": {
-      "path": "res://assets/ui/card.png",
-      "size": [
-        24,
-        24
-      ]
-    },
-    "card_selected": {
-      "path": "res://assets/ui/card_selected.png",
-      "size": [
-        24,
-        24
-      ]
-    },
     "title_emblem": {
       "path": "res://assets/ui/title_emblem.png",
       "size": [
@@ -146,24 +83,6 @@
     }
   },
   "nine_slice": {
-    "level_badge": {
-      "path": "res://assets/ui/level_badge.png",
-      "margins": [
-        4,
-        4,
-        4,
-        4
-      ]
-    },
-    "hud_plate": {
-      "path": "res://assets/ui/hud_plate.png",
-      "margins": [
-        6,
-        6,
-        6,
-        6
-      ]
-    },
     "chat_bubble": {
       "path": "res://assets/ui/chat_bubble.png",
       "margins": [
@@ -171,24 +90,6 @@
         4,
         4,
         4
-      ]
-    },
-    "card": {
-      "path": "res://assets/ui/card.png",
-      "margins": [
-        6,
-        6,
-        6,
-        6
-      ]
-    },
-    "card_selected": {
-      "path": "res://assets/ui/card_selected.png",
-      "margins": [
-        6,
-        6,
-        6,
-        6
       ]
     }
   },

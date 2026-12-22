@@ -8,8 +8,9 @@
 //! fall back to the bottom-right corner on their own.
 
 use godot::classes::control::{LayoutPreset, MouseFilter};
-use godot::classes::{CanvasLayer, Control, HBoxContainer, Label, Node, ProgressBar, TextureRect};
-use godot::global::HorizontalAlignment;
+use godot::classes::{
+    CanvasLayer, CenterContainer, Control, HBoxContainer, Label, Node, ProgressBar, TextureRect,
+};
 use godot::prelude::*;
 
 use super::hud::{ABILITY_HOST, QuickSlot, RESOURCE_HOST, STATUS_HOST};
@@ -79,15 +80,18 @@ impl AbilityHud {
         bar.set_custom_minimum_size(Vector2::new(BAR_W, 7.0));
         bar.set_mouse_filter(MouseFilter::IGNORE);
         meter.add_child(&bar);
-        // Small (regular 5x7) value inside the 7 px meter so it doesn't cover the HP bar.
+        // Small (regular 5x7) value inside the 7 px meter so it doesn't cover the HP bar, on a
+        // dark plate: the fill behind it is bright when full and black when empty.
+        let mut plate = CenterContainer::new_alloc();
+        plate.set_size(Vector2::new(BAR_W, 7.0));
+        plate.set_mouse_filter(MouseFilter::IGNORE);
         let mut text = Label::new_alloc();
         text.set_theme_type_variation("DimLabel");
-        text.add_theme_color_override("font_color", theme::COL_INK);
+        text.add_theme_color_override("font_color", theme::COL_TEXT);
+        text.add_theme_stylebox_override("normal", &theme::name_strip(theme::COL_PIT));
         text.set_mouse_filter(MouseFilter::IGNORE);
-        text.set_position(Vector2::new(0.0, -1.0));
-        text.set_size(Vector2::new(BAR_W, 8.0));
-        text.set_horizontal_alignment(HorizontalAlignment::CENTER);
-        meter.add_child(&text);
+        plate.add_child(&text);
+        meter.add_child(&plate);
 
         // Hearthmend channel progress (centre of the screen, under the player).
         let mut channel = ProgressBar::new_alloc();

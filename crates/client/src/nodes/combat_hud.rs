@@ -61,9 +61,9 @@ fn label(text: &str, variation: &str) -> Gd<Label> {
     let mut l = Label::new_alloc();
     l.set_text(text);
     l.set_theme_type_variation(variation);
-    l.add_theme_color_override("font_outline_color", Color::from_rgba8(0, 0, 0, 255));
+    l.add_theme_color_override("font_outline_color", theme::COL_PIT);
     l.add_theme_constant_override("outline_size", 2);
-    crate::nodes::theme::text_shadow(&mut l);
+    theme::text_shadow(&mut l);
     l
 }
 
@@ -198,8 +198,7 @@ impl CombatHud {
                 line.add_child(&label);
                 line.add_child(&status);
                 let b = bar("HpBar", BAR_W, 3.0);
-                let mut k = bar("CdBar", BAR_W, 1.0);
-                k.set_modulate(Color::from_rgba8(255, 170, 70, 255));
+                let k = bar("KindleBar", BAR_W, 1.0);
                 row.add_child(&line);
                 row.add_child(&b);
                 row.add_child(&k);

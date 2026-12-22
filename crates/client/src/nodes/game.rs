@@ -755,7 +755,7 @@ impl Game {
                 .or(s.trials.tracker_bottom())
                 .map_or(30.0, |b| (b + 2.0).max(30.0));
             s.skills.toasts.set_top(top);
-            let y = if s.rpg.hud.res_shown() { 38.0 } else { 30.0 };
+            let y = if s.rpg.hud.res_shown() { 36.0 } else { 30.0 };
             s.skills.toasts.set_current_y(y);
             // (The inspect panel sits over the toast column: a skill toast under it read as
             // overlapping text, `ui-audit`.)

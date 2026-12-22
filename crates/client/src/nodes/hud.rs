@@ -176,7 +176,7 @@ impl QuickSlot {
             sweep.set_progress_texture(&t);
         }
         sweep.set_fill_mode(FillMode::COUNTER_CLOCKWISE);
-        sweep.set_tint_progress(Color::from_rgba(0.02, 0.01, 0.06, 0.72));
+        sweep.set_tint_progress(theme::alpha(theme::COL_PIT, 0.76));
         sweep.set_position(Vector2::new(3.0, 3.0));
         sweep.set_size(Vector2::new(16.0, 16.0));
         sweep.set_max(1.0);
@@ -186,7 +186,7 @@ impl QuickSlot {
         let mut count = outlined("", theme::COL_TEXT);
         // Small dark badge so the number reads over any icon (placed by `set_count`).
         let mut badge = godot::classes::StyleBoxFlat::new_gd();
-        badge.set_bg_color(Color::from_rgba(0.06, 0.04, 0.1, 0.85));
+        badge.set_bg_color(theme::alpha(theme::COL_PIT, 0.86));
         badge.set_content_margin_all(0.0);
         count.add_theme_stylebox_override("normal", &badge);
         count.set_horizontal_alignment(HorizontalAlignment::RIGHT);
@@ -316,15 +316,14 @@ impl Hud {
         frame.add_child(&badge);
 
         let mut name = outlined("", theme::COL_TEXT);
-        name.set_position(Vector2::new(36.0, 2.0));
+        name.set_position(Vector2::new(36.0, 1.0));
         name.set_size(Vector2::new(BAR_W, 10.0));
         name.set_clip_text(true);
         frame.add_child(&name);
-        let hp_bar = bar("HudHpBar", BAR_W, 9.0);
-        let mut hp_bar = hp_bar;
-        hp_bar.set_position(Vector2::new(36.0, 13.0));
+        let mut hp_bar = bar("HudHpBar", BAR_W, 10.0);
+        hp_bar.set_position(Vector2::new(36.0, 12.0));
         frame.add_child(&hp_bar);
-        let mut hp_text = outlined("", Color::WHITE);
+        let mut hp_text = outlined("", theme::COL_HOT);
         hp_text.set_position(Vector2::new(36.0, 12.0));
         hp_text.set_size(Vector2::new(BAR_W, 10.0));
         hp_text.set_horizontal_alignment(HorizontalAlignment::CENTER);
@@ -616,7 +615,7 @@ impl Hud {
 
     fn layout_meters(&mut self, res: bool) {
         self.xp_bar
-            .set_position(Vector2::new(36.0, if res { 31.0 } else { 24.0 }));
+            .set_position(Vector2::new(36.0, if res { 30.0 } else { 24.0 }));
         self.plate
             .set_size(Vector2::new(170.0, if res { 46.0 } else { 40.0 }));
         self.status_row
@@ -650,11 +649,7 @@ impl Hud {
 
     /// A chat line.
     pub fn chat(&mut self, who: &str, text: &str) {
-        self.feed_line(
-            &format!("{who}: {text}"),
-            Color::from_rgb(0.75, 0.88, 1.0),
-            CHAT_TIME,
-        );
+        self.feed_line(&format!("{who}: {text}"), theme::COL_CHAT, CHAT_TIME);
     }
 
     fn tick_feed(&mut self, dt: f32) {
