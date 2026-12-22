@@ -1302,7 +1302,11 @@ def _saint_sleeve(p, root, ang, l, far=False, w=6.4, sag=5.0, curl=0.0):
     d = ang + curl
     up = [pol(q, ang + curl * i / n - 90, 3.4 + (w - 3.4) * i / n) for i, q in enumerate(pts)]
     lo = [pol(q, ang + curl * i / n + 90, 3.4 + (w - 3.4) * i / n) for i, q in enumerate(pts)]
-    lo = [(x, y + sag * (i / n) ** 1.5) for i, (x, y) in enumerate(lo)]
+    drop = lambda e: [(x, y + sag * (i / n) ** 1.5) for i, (x, y) in enumerate(e)]
+    if K.cos(math.radians(d)) >= -0.05:                    # the lower edge hangs, whichever way the arm points
+        lo = drop(lo)
+    else:
+        up = drop(up)
     m = p.poly(up + lo[::-1])
     b = -0.24 if far else 0.02
     p.cloth(m, PAPER, b, folds=[(((up[1][0] + lo[1][0]) / 2, (up[1][1] + lo[1][1]) / 2), ((up[3][0] + lo[3][0] * 2) / 3, (up[3][1] + lo[3][1] * 2) / 3))], radius=4)
@@ -1321,7 +1325,7 @@ def _saint_sleeve(p, root, ang, l, far=False, w=6.4, sag=5.0, curl=0.0):
     return cx, cy
 
 
-def saint(sh=(40, 32), hem=(40, 15.5), floor=78.0, lean=0.0, halo=(1.0, -16.5, 10.5), lit=0.5, hdeg=0.0, hflat=1.0, near=(112, 20), far=(70, 19), gap=3.0, glow=0.0, ncurl=0.0, fcurl=0.0,
+def saint(sh=(40, 32), hem=(40, 17), floor=78.0, lean=0.0, halo=(1.0, -18, 10.5), lit=0.5, hdeg=0.0, hflat=1.0, near=(112, 20), far=(70, 19), gap=3.0, glow=0.0, ncurl=0.0, fcurl=0.0,
           folds=0, sag=(5.0, 5.0), slump=0.0, clasp=True, extra=None, order="near", sw=6.4, tag="saintnobody"):
     """sh: middle of the shoulders; hem: (middle, half width); near, far: (direction, length) of the sleeves;
     gap: how far the front stands open at the hem; glow: light inside."""
@@ -1334,11 +1338,11 @@ def saint(sh=(40, 32), hem=(40, 15.5), floor=78.0, lean=0.0, halo=(1.0, -16.5, 1
         c = q((halo[0], halo[1]))[0]
         _halo(p, c, halo[2], lit, hdeg, hflat)
     # collar: a stiff fan behind the place where a neck would be
-    m = p.blob(q((-7.6, 1), (-10.4, -7.0), (-6.0, -9.2), (0.5, -7.6), (7.2, -9.8), (11.0, -7.0), (8.4, 1.4), (0, 4)))
+    m = p.blob(q((-7.6, 1), (-11.6, -8.6), (-7.4, -13.4), (0.5, -10.4), (8.4, -14.0), (12.2, -8.8), (8.4, 1.4), (0, 4)))
     p.cloth(m, PAPER, -0.02, radius=3)
     ed = m & ~R.shift(m, 0, 1)
     p.put(ed | R.shift(ed, 0, 1) & m, BRASS[5])
-    m = p.blob(q((-6.6, 0), (-7.8, -5.0), (-4.0, -6.2), (0.5, -4.8), (5.2, -6.6), (8.4, -4.8), (7.0, 1), (0.4, 3.4)))
+    m = p.blob(q((-5.4, 0), (-8.4, -6.6), (-6.0, -10.0), (0.5, -7.4), (6.8, -10.4), (9.2, -6.8), (6.0, 1), (0.4, 3.8)))
     p.put(m, VOID)
     p.put(m & ~R.shift(m, 1, 0) | m & ~R.shift(m, -1, 0), ROSE[2])
     if glow > 0:
@@ -1352,8 +1356,8 @@ def saint(sh=(40, 32), hem=(40, 15.5), floor=78.0, lean=0.0, halo=(1.0, -16.5, 1
     f = floor
     my = y + (f - y) * 0.5
     mid = (x + hx) / 2
-    body = p.blob(q((-9.4, 2.6), (-4, -0.6), (0.6, 1.4), (5.0, -0.8), (10.6, 3.0)) + [(mid + hw * 0.80 + slump, my), (hx + hw * 0.97 + slump, f - 6), (hx + hw + 1 + slump, f + 0.4), (hx, f + 1.4),
-                                                                                    (hx - hw - 1 - slump, f + 0.4), (hx - hw * 0.97 - slump, f - 6), (mid - hw * 0.80 - slump, my)])
+    body = p.blob(q((-9.4, 2.6), (-4, -0.6), (0.6, 1.4), (5.0, -0.8), (10.6, 3.0)) + [(mid + hw * 0.86 + slump, my), (hx + hw * 0.97 + slump, f - 6), (hx + hw + 1 + slump, f + 0.4), (hx, f + 1.4),
+                                                                                    (hx - hw - 1 - slump, f + 0.4), (hx - hw * 0.97 - slump, f - 6), (mid - hw * 0.86 - slump, my)])
     body &= p.rect(0, 0, 79, int(f))
     top = q((2.0, 1.0))[0]
     fo = [((mid - hw * 0.45, my - 6), (hx - hw * 0.62, f - 5)), ((mid - hw * 0.08, my + 1), (hx - hw * 0.20, f - 5)), ((mid + hw * 0.62, my - 4), (hx + hw * 0.80, f - 5))]
@@ -1384,7 +1388,7 @@ def saint(sh=(40, 32), hem=(40, 15.5), floor=78.0, lean=0.0, halo=(1.0, -16.5, 1
         if glow > 0.5:
             p.put(i1 & R.erode(i1), A_C)
         if glow >= 1:
-            p.put(R.erode(R.erode(i1)), A_W)
+            p.put(R.erode(R.erode(R.erode(i1))), A_W)
     if clasp:
         c = q((2.0, 5.6))[0]
         d = p.poly(((c[0], c[1] - 3.6), (c[0] + 3.8, c[1]), (c[0], c[1] + 3.6), (c[0] - 3.8, c[1])))
@@ -1425,13 +1429,13 @@ def saint_frames():
     B = saint
     w4 = lambda f, ph=0.0, a=1.0: K.wave(f, 4, ph, a)
     rest = [B(sh=(37, 49 + (0, 0, 1, 1)[f]), hem=(38, 18), lean=10, halo=(3, -17 - (0, 1, 1, 0)[f], 10), lit=0.0, near=(38, 17), far=(100, 11), ncurl=-14, sag=(3, 2), gap=1.0, slump=1, sw=5.4) for f in range(4)]
-    idle = [B(sh=(40, 32 + (0, 0, 1, 1)[f]), hem=(40 + w4(f, 0.3, 0.5), 15.5), halo=(1, -16.5 + (0, -1, -1, 0)[f], 10.5), near=(114 + w4(f, 0.2, 3), 20), far=(68 + w4(f, 0.35, 3), 19), gap=3 + w4(f, 0.2, 0.6)) for f in range(4)]
-    walk = [B(sh=(42, 32 + (0, 1, 1, 0, 1, 1)[f]), lean=6, hem=(38.4 + K.wave(f, 6, 0.1, 1.4), 15.5 + K.wave(f, 6, 0.35, 0.8)), halo=(0.4 + K.wave(f, 6, 0.4, 0.8), -16.5, 10.5), near=(122 + K.wave(f, 6, 0.2, 12), 19),
+    idle = [B(sh=(40, 32 + (0, 0, 1, 1)[f]), hem=(40 + w4(f, 0.3, 0.5), 17), halo=(1, -18 + (0, -1, -1, 0)[f], 10.5), near=(114 + w4(f, 0.2, 3), 20), far=(68 + w4(f, 0.35, 3), 19), gap=3 + w4(f, 0.2, 0.6)) for f in range(4)]
+    walk = [B(sh=(42, 32 + (0, 1, 1, 0, 1, 1)[f]), lean=6, hem=(38.4 + K.wave(f, 6, 0.1, 1.4), 17 + K.wave(f, 6, 0.35, 0.8)), halo=(0.4 + K.wave(f, 6, 0.4, 0.8), -18, 10.5), near=(122 + K.wave(f, 6, 0.2, 12), 19),
               far=(84 - K.wave(f, 6, 0.2, 12), 18), gap=2.6 + K.wave(f, 6, 0.3)) for f in range(6)]
     # a: both sleeves wound back behind it, then a whip of cloth and gold
     aw = [B(sh=(39, 32), lean=-3, near=(130, 21), far=(110, 18), hem=(41, 15.5), lit=0.6),
           B(sh=(36, 34), lean=-9, near=(160, 23), far=(140, 20), ncurl=16, hem=(42, 16), lit=0.6, glow=0.4),
-          B(sh=(33, 37), lean=-15, near=(186, 25), far=(170, 22), ncurl=30, fcurl=20, hem=(43, 17), lit=1.0, glow=1.0, sag=(7, 6), halo=(-1, -16, 10.5))]
+          B(sh=(33, 37), lean=-15, near=(186, 25), far=(170, 22), ncurl=30, fcurl=20, hem=(43, 17), lit=1.0, glow=1.0, sag=(7, 6), halo=(-1, -17.5, 10.5))]
 
     def lash(k):
         def ex(p, z):
@@ -1466,7 +1470,7 @@ def saint_frames():
          B(sh=(40, 29), near=(166, 27), far=(14, 26), ncurl=-14, fcurl=14, lit=1.0, gap=8, glow=0.6, floor=74, halo=(1, -10, 14), clasp=False, hem=(40, 18), sw=8, sag=(8, 8)),
          B(sh=(40, 32), near=(130, 21), far=(52, 20), lit=0.6, gap=4, glow=0.2)]
     # tired: sunk to its knees, dark, the ring slipped down askew round its collar
-    tired = [B(sh=(40, 56 + (0, 0, 1, 1)[f]), lean=16, hem=(37, 19), halo=(6, -8.6 + (0, 0, 1, 0)[f], 9.6), lit=0.0, hdeg=-24, hflat=0.52, near=(118 + w4(f, 0.2, 2), 17), far=(66, 15), ncurl=30, sag=(2, 2), gap=6.5, folds=1, slump=1.6, clasp=True,
+    tired = [B(sh=(40, 56 + (0, 0, 1, 1)[f]), lean=16, hem=(37, 19), halo=(6, -12.6 + (0, 0, 1, 0)[f], 9.6), lit=0.0, hdeg=-24, hflat=0.52, near=(118 + w4(f, 0.2, 2), 17), far=(66, 15), ncurl=30, sag=(2, 2), gap=6.5, folds=1, slump=1.6, clasp=True,
                sw=5.6) for f in range(4)]
     hurt = [B(sh=(35, 33), lean=-16, hem=(42, 16), near=(60, 20), far=(24, 21), lit=0.0, halo=(-6, -18, 10), hdeg=-30, hflat=0.7, gap=5),
             B(sh=(37, 32), lean=-9, hem=(41, 16), near=(90, 20), far=(46, 20), lit=0.0, halo=(-2, -17, 10.5), hdeg=-14, hflat=0.86, gap=4)]
