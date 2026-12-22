@@ -1,0 +1,19 @@
+# Smoke stage "stuck-coop": the world runs on behind the menu, so the row refused after a blow
+# comes back by itself. Then to the shrine in the other zone, and home from there.
+wait 6.5
+key Escape
+wait 0.5
+check stuck_coop_refused
+wait 7.0
+check stuck_coop
+clickon I'm stuck
+wait 3.0
+state back
+key Escape
+wait 0.5
+clickon I'm stuck
+wait 2.0
+state home
+wait 3.0
+log done
+quit

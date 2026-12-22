@@ -142,6 +142,8 @@ struct Fade {
     to: String,
     arrival: Arrival,
     swapped: bool,
+    /// "I'm stuck" (`Game::start_return`).
+    back: bool,
 }
 
 enum Overlay {
@@ -240,6 +242,8 @@ pub(super) struct ZoneFlow {
     pub(super) banner: Gd<Label>,
     banner_t: f32,
     fade: Option<Fade>,
+    /// "I'm stuck" brought us here, to this place: arriving earns and heals nothing.
+    returned_to: Option<V2>,
     overlay: Option<Overlay>,
     /// Everyone in the world and their zone (`ServerMsg::Party`), including us.
     pub party: BTreeMap<PlayerId, PartyMember>,
@@ -476,6 +480,7 @@ impl ZoneFlow {
             banner,
             banner_t: 0.0,
             fade: None,
+            returned_to: None,
             overlay: None,
             party: BTreeMap::new(),
             awaiting_welcome: false,
@@ -912,7 +917,7 @@ impl Game {
             // Sounding rooms are not places on the map (and not saved as where you are).
         } else if new {
             self.on_discovery(s, Discovery::Zone, id);
-        } else {
+        } else if s.zone.returned_to.is_none() {
             // Wayfaring: a known zone is worth a little (a new one a lot, `on_discovery`).
             let x = crate::logic::skills::skills().xp.zone_enter;
             self.skills_flat(s, crate::logic::skills::xp::ids::WAYFARING, x);
@@ -1911,7 +1916,34 @@ impl Game {
             to: zone.to_owned(),
             arrival,
             swapped: false,
+            back: false,
         });
+    }
+
+    /// The same for "I'm stuck": it earns nothing, and within a zone only the player moves.
+    pub(super) fn start_return(&mut self, s: &mut Session, zone: &str, arrival: Arrival) {
+        self.start_travel(s, zone, arrival);
+        if let Some(f) = &mut s.zone.fade {
+            f.back = true;
+        }
+    }
+
+    /// The fade is dark: to the other zone, or across this one.
+    fn fade_swap(&mut self, s: &mut Session, f: &Fade) {
+        s.zone.returned_to = f
+            .back
+            .then(|| match (&f.arrival, s.zone.world.zone(&f.to)) {
+                (Arrival::Pos(p), _) => *p,
+                (_, z) => z.map_or(V2::ZERO, |z| z.spawn),
+            });
+        match s.zone.returned_to {
+            Some(at) if f.to == s.zone.zone_id => {
+                s.player.bind_mut().teleport(at);
+                s.combat.camera.bind_mut().snap(at);
+                godot_print!("[zone] back at ({:.0},{:.0}) in {}", at.x, at.y, f.to);
+            }
+            _ => self.enter_zone(s, &f.to, f.arrival.clone(), true),
+        }
     }
 
     /// Per-tick zone update, right after the local player moved.
@@ -1971,9 +2003,7 @@ impl Game {
             if !f.swapped && f.t >= FADE_OUT {
                 f.swapped = true;
                 f.t = 0.0;
-                let arrival = f.arrival.clone();
-                let to = f.to.clone();
-                self.enter_zone(s, &to, arrival, true);
+                self.fade_swap(s, &f);
             }
             let a = if f.swapped {
                 1.0 - (f.t / FADE_IN).min(1.0)
@@ -2204,6 +2234,11 @@ impl Game {
                 let zone = s.zone.zone_id.clone();
                 s.zone.progress.checkpoint = Some((zone.clone(), pos.arr()));
                 s.zone.save_progress();
+                if s.zone.returned_to == Some(pos) {
+                    // ("I'm stuck" is no rest, and we have been here before.)
+                    s.player.bind_mut().spawn = pos;
+                    return;
+                }
                 {
                     let mut p = s.player.bind_mut();
                     p.spawn = pos;

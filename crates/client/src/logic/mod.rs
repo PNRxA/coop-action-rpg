@@ -69,6 +69,7 @@ pub mod social;
 mod soft_light;
 pub mod sounding;
 pub mod stats;
+pub mod stuck;
 pub mod telegraph_look;
 pub mod text_lint;
 pub mod tide;

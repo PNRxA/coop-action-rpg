@@ -48,6 +48,7 @@ mod skills_menu;
 mod social;
 mod sounding;
 mod station;
+mod stuck;
 mod travel;
 mod trials;
 mod ui_tour;
@@ -128,6 +129,8 @@ struct Session {
     coop: coop::CoopSession,
     /// The one thing Up acts on this tick (`game/interact.rs`, `logic::interact`).
     interact: crate::logic::interact::Verdict,
+    /// Whether a press of Up means "use" or was aim.
+    interact_up: crate::logic::interact::UpPress,
     /// The Sounding, the endgame (see `game/sounding.rs`).
     sounding: sounding::SoundingSession,
     /// Lantern Trials, the co-op challenge rooms (see `game/trials.rs`).
@@ -1074,6 +1077,7 @@ impl Game {
             prof,
             coop,
             interact: Default::default(),
+            interact_up: Default::default(),
             // Test hooks `--sounding-bot=<depth>`, `--sounding-seed=<week>:<run>`.
             sounding: {
                 let args = Os::singleton().get_cmdline_user_args();
