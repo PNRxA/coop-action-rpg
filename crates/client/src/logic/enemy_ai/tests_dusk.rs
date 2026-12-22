@@ -36,6 +36,7 @@ struct World {
     platforms: Vec<Rect>,
     gates: Vec<Rect>,
     allies: Vec<(u32, V2)>,
+    partner: Option<V2>,
     players: u32,
     shots: Vec<Projectile>,
 }
@@ -53,6 +54,7 @@ impl World {
             platforms: Vec::new(),
             gates: Vec::new(),
             allies: Vec::new(),
+            partner: None,
             players: 1,
             shots: Vec::new(),
         }
@@ -91,6 +93,7 @@ impl World {
             s.ledge = self.on_floor && f.floor_below(ahead, 8.0).is_none();
             s.players = self.players;
             s.allies = &self.allies;
+            s.partner = self.partner;
             s.footing = b.def.needs_footing().then_some(f);
             b.tick(&s)
         };
@@ -885,6 +888,115 @@ fn distance_or_death_ends_the_line() {
     assert!(splicer::link(&b).is_none());
 }
 
+/// Floor from -400 to 0, nothing beyond.
+fn on_a_ledge(x: f32) -> World {
+    let mut w = World::at(V2::new(x, 0.0));
+    w.solids = vec![Rect::new(-400.0, 0.0, 400.0, 64.0)];
+    w
+}
+
+#[test]
+fn backing_away_never_walks_a_splicer_or_a_choir_off_its_ledge() {
+    for key in ["splicer", "brinechoir"] {
+        for friend in [None, Some(V2::new(-12.0, 0.0))] {
+            for x in [-20.0, -60.0] {
+                let mut b = brain(key);
+                b.home = V2::new(x, 0.0);
+                let mut w = on_a_ledge(x);
+                w.partner = friend;
+                w.allies = friend.map(|p| (3, p)).into_iter().collect();
+                let (mut turns, mut facing) = (0, b.facing);
+                for _ in 0..600 {
+                    w.step(&mut b, &[V2::new(-75.0, 0.0)]);
+                    assert!(w.on_floor && w.pos.x < 1.0, "{key} from {x}: {:?}", w.pos);
+                    turns += u32::from(b.facing != facing);
+                    facing = b.facing;
+                }
+                assert!(turns < 40, "{key} from {x}: {turns} turns in 10 s");
+            }
+        }
+    }
+}
+
+/// Far from home on an island: it goes round there, and doesn't tremble at the edge.
+#[test]
+fn whoever_cannot_get_home_keeps_its_rounds_where_it_is() {
+    for key in ["thudkin", "lacuna", "assayer", "splicer"] {
+        let mut b = brain(key);
+        b.home = V2::new(300.0, 0.0);
+        let mut w = on_a_ledge(-150.0);
+        let (mut turns, mut facing) = (0, b.facing);
+        let (mut lo, mut hi) = (f32::MAX, f32::MIN);
+        for i in 0..(60 * 40) {
+            w.step(&mut b, &[]);
+            assert!(w.on_floor, "{key} fell");
+            if i > 60 * 20 {
+                turns += u32::from(b.facing != facing);
+                (lo, hi) = (lo.min(w.pos.x), hi.max(w.pos.x));
+            }
+            facing = b.facing;
+        }
+        assert!((1..16).contains(&turns), "{key}: {turns} turns in 20 s");
+        assert!(hi - lo > 30.0, "{key}: walks its rounds ({lo} to {hi})");
+        // Sent somewhere else (a world event) it goes there.
+        b.home = V2::new(-350.0, 0.0);
+        for _ in 0..(60 * 25) {
+            w.step(&mut b, &[]);
+        }
+        assert!((w.pos.x + 350.0).abs() < 60.0, "{key}: {:?}", w.pos);
+    }
+}
+
+#[test]
+fn a_shot_at_splicer_stays_by_its_thread() {
+    let from = V2::new(220.0, 0.0);
+    let mut b = brain("splicer");
+    b.max_hp = 100_000;
+    b.hp = b.max_hp;
+    let mut w = World::at(V2::ZERO);
+    w.allies = vec![(9, V2::new(40.0, 0.0))];
+    w.step(&mut b, &[from]);
+    b.take_shot(1, side(-1.0), w.pos, from);
+    w.until(&mut b, &[from], 8.0, |b| splicer::link(b).is_some());
+    assert!(b.roused());
+    let mut covered = false;
+    for _ in 0..(60 * 8) {
+        // (Shots nearby keep it roused without hitting it.)
+        b.rouse();
+        w.step(&mut b, &[from]);
+        covered |= b.guarding();
+        assert_eq!(splicer::link(&b), Some(9), "{:?}", w.pos);
+    }
+    assert!(covered);
+}
+
+#[test]
+fn what_is_not_there_gives_no_footing() {
+    let t = [V2::new(150.0, 0.0)];
+    let mut b = brain("lacuna");
+    let mut w = World::at(V2::ZERO);
+    assert!(b.touchable());
+    w.until(&mut b, &t, 4.0, blinker::folded);
+    assert!(!b.touchable());
+    w.until(&mut b, &t, 2.0, |b| b.n == AttackId::Reave);
+    assert!(b.touchable());
+    // The Slagworm: only while it is up.
+    let mut b = brain("slagworm");
+    for (mode, up) in [
+        (Mode::Idle, false),
+        (Mode::Windup, false),
+        (Mode::Attack, true),
+        (Mode::Recover, true),
+        (Mode::Burrow, false),
+    ] {
+        b.mode = mode;
+        assert_eq!(b.touchable(), up, "{mode:?}");
+    }
+    b.take_hit(b.max_hp * 2);
+    b.mark_dead();
+    assert!(!b.touchable());
+}
+
 #[test]
 fn a_tied_foe_takes_less_than_a_third() {
     let mut b = brain("lodehulk");
@@ -1188,6 +1300,81 @@ fn weights_and_bobs_miss_whoever_moves() {
 }
 
 #[test]
+fn its_body_stays_harmless_until_the_arena_is_level() {
+    type Hit = fn(&mut EnemyBrain);
+    let cases: [(Hit, Mode); 2] = [
+        (
+            |b| {
+                b.hp = b.max_hp * 67 / 100;
+                b.take_hit(b.max_hp / 50);
+            },
+            Mode::PhaseShift,
+        ),
+        (
+            |b| {
+                b.meter = 250;
+                b.take_hit(1);
+            },
+            Mode::Stunned,
+        ),
+    ];
+    for (hit, mode) in cases {
+        let t = V2::new(60.0, 0.0);
+        let (mut b, mut w) = boss_at(1, AttackId::Tip, t);
+        w.until(&mut b, &[t], 4.0, |b| tipped(b) >= 1.0);
+        hit(&mut b);
+        assert_eq!(b.mode, mode);
+        while tipped(&b) != 0.0 {
+            assert!(b.contact_damage().is_none(), "{mode:?} at {}", tipped(&b));
+            w.step(&mut b, &[t]);
+        }
+    }
+    // Staggered at any other time it hurts to walk into.
+    let (mut b, _) = boss_at(1, AttackId::Pan, V2::new(60.0, 0.0));
+    b.meter = 250;
+    b.take_hit(1);
+    assert!(b.mode == Mode::Stunned && b.contact_damage().is_some());
+}
+
+#[test]
+fn a_pan_by_the_wall_still_sends_its_waves() {
+    let half = boss().def.ai.boss.arena_half;
+    for (x, dir) in [(279.0, 1.0f32), (306.0, 1.0), (306.0, -1.0)] {
+        let mut b = boss();
+        let mut w = World::arena();
+        b.phase = 3;
+        b.r = (0..)
+            .find(|r| boss::pattern_attack(&b.def.ai.boss, 3, *r) == AttackId::Pan)
+            .unwrap();
+        w.pos.x = x * dir;
+        // Its victim is pressed into the corner.
+        let t = [V2::new((half - 5.0) * dir, 0.0)];
+        w.until(&mut b, &t, 4.0, |b| b.winding_up());
+        assert_eq!(b.n, AttackId::Pan);
+        let mark = scales::marked(&b).unwrap();
+        assert!(mark.x.abs() <= half - 18.0, "in the open: {mark:?}");
+        assert!((w.pos.x - x * dir).abs() < 60.0);
+        let ev = w.until(&mut b, &t, 2.0, |b| b.strike(V2::ZERO).is_some());
+        let (r, ..) = b.strike(w.pos).unwrap();
+        assert!((r.center().x - mark.x).abs() < 1.0, "the blow on the mark");
+        // Under the drawn pan, or nearly.
+        let drawn = w.pos.x + f32::from(b.facing) * b.def.ai.boss.pan_at;
+        assert!((drawn - mark.x).abs() <= 12.0, "{drawn} vs {}", mark.x);
+        let waves = fired(&ev, "pan_wave");
+        assert_eq!(waves.len(), 2);
+        for (at, vel) in waves {
+            let p = projectile_def(projectile_id("pan_wave")).unwrap();
+            let mut p = Projectile::new(p, at, vel, 0.0);
+            let walls = [
+                Rect::new(-half - 32.0, -200.0, 32.0, 200.0),
+                Rect::new(half, -200.0, 32.0, 200.0),
+            ];
+            assert_eq!(p.step(DT, &walls), Step::Flying, "{at:?}");
+        }
+    }
+}
+
+#[test]
 fn the_low_side_is_heavy_and_the_other_light() {
     for dir in [1.0f32, -1.0] {
         let t = V2::new(100.0 * dir, 0.0);
@@ -1341,6 +1528,21 @@ fn the_tilt_is_smooth_over_staggers_phase_changes_and_death() {
             }
         }
     }
+}
+
+#[test]
+fn between_phases_blows_ring_off_it() {
+    let (mut b, mut w) = boss_at(1, AttackId::Pan, V2::new(60.0, 0.0));
+    b.hp = b.max_hp * 67 / 100;
+    b.take_hit_from(b.max_hp / 50, side(1.0));
+    assert_eq!((b.mode, b.phase), (Mode::PhaseShift, 2));
+    let hp = b.hp;
+    for k in [side(1.0), UP, DOWN] {
+        assert_eq!(b.take_hit_from(500, k), HitResult::Blocked);
+    }
+    assert_eq!(b.hp, hp);
+    w.until(&mut b, &[V2::new(60.0, 0.0)], 6.0, |b| b.mode == Mode::Idle);
+    assert_eq!(b.take_hit_from(500, side(1.0)), HitResult::Damaged);
 }
 
 #[test]

@@ -342,14 +342,16 @@ fn walk(b: &EnemyBrain, s: &Sense, go: bool) -> Drive {
     })
 }
 
-/// Behind its guard: shield-bearers hold their ground facing the shooter, others back away.
+/// Behind its guard: shield-bearers (and a splicer with a friend on its line) hold their ground facing the shooter, others back away.
 fn take_cover(b: &mut EnemyBrain, s: &Sense, t: V2) -> Drive {
     take_over(b);
     if b.def.archetype == Archetype::Warden {
         warden::link(b, s);
     }
     b.face_toward(t.x, s.pos.x);
-    if matches!(b.def.archetype, Archetype::Guard | Archetype::Warden) {
+    // (A splicer holding a line would walk out of its own thread.)
+    if matches!(b.def.archetype, Archetype::Guard | Archetype::Warden) || splicer::link(b).is_some()
+    {
         return walk(b, s, false);
     }
     b.facing = -b.facing;

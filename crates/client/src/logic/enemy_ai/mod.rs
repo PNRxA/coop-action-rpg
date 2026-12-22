@@ -666,6 +666,9 @@ pub struct EnemyBrain {
     rested: bool,
     flash_t: f32,
     lonely_t: f32,
+    /// Where it patrols since it couldn't get home from where it went: (the home that was, x).
+    /// Not replicated: a new authority finds out the same way.
+    post: Option<(V2, f32)>,
 }
 
 impl EnemyBrain {
@@ -707,6 +710,7 @@ impl EnemyBrain {
             rested: false,
             flash_t: 0.0,
             lonely_t: 0.0,
+            post: None,
         };
         b.max_hp = b.base_max_hp();
         b.hp = b.max_hp;
@@ -967,14 +971,17 @@ impl EnemyBrain {
             return None;
         }
         let ap = &self.def.ai;
+        let dmg = self.scale_damage(self.def.attack);
+        if let Some(r) = scales::pan_rect(self) {
+            return Some((r, dmg, self.def.knockback));
+        }
         let b = match self.n {
             AttackId::Snap | AttackId::Sweep | AttackId::Reave | AttackId::Stoop => ap.strike,
             AttackId::Overhead => ap.strike_over,
             AttackId::Pincer => ap.boss.pincer_box,
-            AttackId::Pan | AttackId::Swing => scales::strike_box(self)?,
+            AttackId::Swing => scales::swing_box(self)?,
             _ => return None,
         };
-        let dmg = self.scale_damage(self.def.attack);
         Some((self.front_box(b, feet), dmg, self.def.knockback))
     }
 
@@ -1095,6 +1102,12 @@ impl EnemyBrain {
             || blinker::folded(self)
     }
 
+    /// Whether a blade or an ability can meet it at all (what isn't there gives no footing for a
+    /// pogo either).
+    pub fn touchable(&self) -> bool {
+        self.alive() && !self.untouchable()
+    }
+
     /// Whether a guard's shield turns aside a hit that pushes it by `knock`: a sideways hit
     /// from the side it faces, while its guard is up (not recovering from a bash or stunned).
     /// Up/down slashes (mostly vertical knockback) always get through.
@@ -1113,6 +1126,8 @@ impl EnemyBrain {
             Archetype::Roller => {
                 roller::rolling(self) && knock != V2::ZERO && !roller::from_above(knock)
             }
+            // As its chain frays or its line snaps: everything rings off the pillar.
+            Archetype::Boss => scales::ringing(self) && knock != V2::ZERO,
             // The keystone on its back, until a butt has made it slip.
             Archetype::Bearer => {
                 self.alive()
@@ -1255,6 +1270,7 @@ impl EnemyBrain {
         self.meter = 0;
         self.stun_t = 0.0;
         self.lonely_t = 0.0;
+        self.post = None;
         self.rouse_t = 0.0;
         self.rouse_wait = 0.0;
         self.haste = 1.0;
@@ -1362,9 +1378,14 @@ impl EnemyBrain {
         self.events.push(BrainEvent::Respawned);
     }
 
-    /// Developer tools: the next hit lands (no elite shield, not under the floor).
+    /// Developer tools: the next hit lands (no elite shield, not under the floor, no boss between
+    /// two phases).
     pub fn expose(&mut self) {
         self.shield = 0;
+        if scales::ringing(self) {
+            self.mode = Mode::Idle;
+            self.t = 0.0;
+        }
         if self.untouchable() {
             self.mode = Mode::Recover;
             self.t = 1.0;
@@ -1497,6 +1518,45 @@ impl EnemyBrain {
     /// A wall or a ledge right in front (walkers turn / stop there).
     fn blocked_ahead(&self, s: &Sense) -> bool {
         (s.wall != 0 && s.wall == self.facing) || (s.on_floor && s.ledge)
+    }
+
+    /// Nobody in sight: up and down around its home. One that went where there is no way back from
+    /// (another ledge, across a gap) keeps its rounds there.
+    fn patrol(&mut self, s: &Sense) -> Drive {
+        let ap = &self.def.ai;
+        let post = match self.post {
+            Some((home, x)) if home == self.home => x,
+            _ => self.home.x,
+        };
+        let far = (s.pos.x - post).abs() > ap.patrol_radius;
+        if self.blocked_ahead(s) {
+            let homeward = (post - s.pos.x) * f32::from(self.facing) > 0.0;
+            self.facing = -self.facing;
+            if far && homeward {
+                let x = s.pos.x + f32::from(self.facing) * ap.patrol_radius;
+                self.post = Some((self.home, x));
+            }
+        } else if far {
+            self.facing = if s.pos.x > post { -1 } else { 1 };
+        }
+        Drive::ground(f32::from(self.facing) * self.def.speed * self.speed_mul())
+    }
+
+    /// Walks to `x` whichever way it faced (`None`: it is there). The wall and the ledge it senses
+    /// are those on the side it faced, so it turns first and goes on the next tick; at an edge it
+    /// waits, still facing that way.
+    fn walk_to(&mut self, s: &Sense, x: f32) -> Option<Drive> {
+        if (x - s.pos.x).abs() <= 8.0 {
+            return None;
+        }
+        let way = if x > s.pos.x { 1 } else { -1 };
+        let turned = way != self.facing;
+        self.facing = way;
+        Some(if turned || self.blocked_ahead(s) {
+            Drive::ground(approach(s.vel.x, 0.0, 900.0 * s.dt))
+        } else {
+            Drive::ground(f32::from(way) * self.chase_speed() * self.speed_mul())
+        })
     }
 
     fn face_toward(&mut self, x: f32, from: f32) {
