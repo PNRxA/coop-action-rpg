@@ -318,12 +318,18 @@ is skipped with a warning). The drawings are the `VFX` tables of `tools/artgen/r
 | `enemy_spawn`, `hostile_blast`, `hostile_slam` (`fuse`, `burst`), `landing_mark`, `warn_mark` | foes: arriving, area hits, falling rocks, the alert mark (tinted by the telegraph colour) |
 | `status_marks`, `hunt_mark`, `ping_marks` | marks over heads and places: one silhouette per kind |
 | `loot_drop`, `loot_beam`, `pickup_sparkle` | drops (`nodes/loot_visuals.rs`; coins and potions use the props) |
+| `shot_arrow`, `shot_bolt` and their `_full` (rows `a0 a22 a45 a67 a90`), `shot_stone`, `_hot`, `_full`, `shot_shard` | the players' shots ([RANGED.md](RANGED.md), `redraw/fx_ranged.py`); anchor = middle of the hit circle, never rotated, only mirrored |
+| `loose_bow`, `loose_arbalest`, `loose_sling` (rows `a0 a45 a90`), `sling_whirl` | release at the weapon (cell centre = weapon); the cord winding up (anchor = raised hand) |
+| `shot_hit` (`flesh`, `stone`, `shield`), `shot_stuck` (`arrow`, `bolt`), `stone_skip` (`one`, `two`, `three`), `stone_burst` | where a shot ends (drawn for one flying right; the stuck shaft's anchor is the hole), a bounce, the Shatterstone's 26 px circle |
+| `aim_dot` (`line`, `end`, `lock`) | flight preview, the 24 px bracket on an assisted target |
 | `tether_bead`, `plate_latch` | trials (`nodes/bead_line.rs`, `game/trials.rs`) |
 | `damage_digits` | numbers: rows `damage`, `crit`, `heal`, `player_hurt`, `mana` |
 
 The act 4 relics, Sough Vortex and the Galeborn gear have their own icons
 (gear icons through the `icon` field of `professions.json` gear);
 so do the Slackwater's (act 5) materials, goods, meals, tonic, bomb, relics and Tidewrought gear.
+Bows, arbalests and slings have one icon per look instead (`weapon_33`-`weapon_53`, `redraw/icons_ranged.py`), all
+tiers included, so their gear entries need no `icon` field.
 
 Shaders (`godot/shaders/`): `hit_flash.gdshader` (white/red flash on enemies and characters, one
 material per object with children inheriting it; it also applies the readability lift of the
@@ -348,6 +354,8 @@ when present (missing ones fall back to flat colours):
   of `ui/icons.png` named in `ui.json` (gear by its look `<slot>_<NN>`, potions/materials by
   name). The atlas: list of cells `tools/artgen/icon_names.py`, drawings `redraw/icons_*.py`, rules
   [ART_STYLE.md](ART_STYLE.md) section 15.
+- `ui/hud_quiver.png` (`redraw/ui_quiver.py`, `ui.json` entry `hud_quiver` with `cell`, `rows`, `columns`): the
+  quiver of the ranged weapons, 8x12 cells, rows `arrow bolt stone`, columns `full empty last filling`.
 - HUD bars: `bar_frame.png` (9-slice, margins 3) with tiled `bar_fill_hp|xp|mana|kindle.png`
   (theme variations `HudHpBar`, `HudXpBar`, `HudResBar`, `HudKindleBar`); the older flat `HpBar`/`XpBar`/`CdBar`
   styles remain for the party list and menus.
@@ -402,6 +410,11 @@ gates), `trial_tether_snap`, `trial_plate` (generated, not hooked up: no clean p
 music `exploration_tide` and `boss_falselight`, the bed `ambience_tide_loop`, world `tide_bell`,
 `tide_rise`, `water_splash`, `water_kick`, and enemies `wicklure_*`, `ballast_*`, `knell_*`,
 `cuttle_*`, `oar_*` / `oarsman_death`, `choir_*`, `ferrymaster_throw`, `false_*` (the Falselight).
+Ranged combat (31 files in `player/`, 14 events, names in [RANGED.md](RANGED.md); 637 ElevenLabs credits;
+measured with `measure.py`, not auditioned): `bow_draw` (2), `bow_loose` (3), `arbalest_crank` (2),
+`arbalest_ready`, `arbalest_loose` (3), `sling_whirl_loop` (event `sling_whirl`), `sling_throw` (3), `stone_skip` (3),
+`stone_shatter` (2), `shot_hit_flesh` (3), `shot_hit_stone` (3), `shot_hit_shield` (2), `quiver_empty`,
+`quiver_refill` (2). Captioned: arbalest ready, quiver empty, a shot turned aside.
 The director picks music and ambience by the zone's
 biome (`audio::biome`), crossfading both; footsteps follow the surface under the player (town
 paving in the hub, planks/grating on one-way platforms, else the biome's ground). The `Audio` autoload reads the SFX manifest at startup and

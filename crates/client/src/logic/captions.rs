@@ -27,6 +27,10 @@ pub fn caption(event: &str) -> Option<&'static str> {
         ev::JOINED => "[a player joins]",
         ev::LEFT => "[a player leaves]",
         ev::TRADE_REQUEST => "[a trade request]",
+        // Ranged combat: what the weapon tells you (looses and plain hits have none).
+        ev::ARBALEST_READY => "[a clunk: the arbalest is ready]",
+        ev::QUIVER_EMPTY => "[a dry click: the quiver is empty]",
+        ev::SHOT_HIT_SHIELD => "[a clank: a shot is turned aside]",
         // (The Slackwater: the bell before the water rises.)
         "tide_bell" => "[a harbour bell: the tide turns]",
         _ if event.ends_with("_roar") => "[a boss roars]",
@@ -64,10 +68,20 @@ mod tests {
             "kilnwraith_roar",
             "false_roar",
             "tide_bell",
+            ev::ARBALEST_READY,
+            ev::QUIVER_EMPTY,
+            ev::SHOT_HIT_SHIELD,
         ] {
             assert!(caption(e).is_some(), "{e}");
         }
-        for e in [ev::FOOTSTEP, ev::SWING, ev::UI_MOVE] {
+        for e in [
+            ev::FOOTSTEP,
+            ev::SWING,
+            ev::UI_MOVE,
+            ev::BOW_LOOSE,
+            ev::SHOT_HIT_FLESH,
+            ev::QUIVER_REFILL,
+        ] {
             assert!(caption(e).is_none(), "{e}");
         }
         assert_eq!(side(-300.0), "< ");

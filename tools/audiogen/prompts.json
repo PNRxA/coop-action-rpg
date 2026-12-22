@@ -1367,6 +1367,193 @@
    "influence": 0.4,
    "loop": true,
    "text": "Vast sunless underground sea in a cave: slow black water lapping at stone and wooden piles, far dripping echoes, a very distant harbour bell, deep hollow air, calm seamless loop, no music"
+  },
+  "player/bow_draw_01": {
+   "event": "bow_draw",
+   "duration": 0.6,
+   "influence": 0.6,
+   "text": "Small wooden bow being drawn, short soft creak of wood and taut string stretching, quiet, close, game sfx, dry"
+  },
+  "player/bow_draw_02": {
+   "event": "bow_draw",
+   "duration": 0.6,
+   "influence": 0.6,
+   "text": "Small wooden bow being drawn, short soft creak of wood and taut string stretching, quiet, close, game sfx, dry"
+  },
+  "player/bow_loose_01": {
+   "event": "bow_loose",
+   "duration": 0.5,
+   "influence": 0.6,
+   "text": "Light wooden bow releasing an arrow, short low bowstring twang and a soft feathered whisper of air, quick, game sfx, dry, no impact"
+  },
+  "player/bow_loose_02": {
+   "event": "bow_loose",
+   "duration": 0.5,
+   "influence": 0.6,
+   "text": "Light wooden bow releasing an arrow, short low bowstring twang and a soft feathered whisper of air, quick, game sfx, dry, no impact"
+  },
+  "player/bow_loose_03": {
+   "event": "bow_loose",
+   "duration": 0.5,
+   "influence": 0.6,
+   "text": "Light wooden bow releasing an arrow, short low bowstring twang and a soft feathered whisper of air, quick, game sfx, dry, no impact"
+  },
+  "player/arbalest_crank_01": {
+   "event": "arbalest_crank",
+   "duration": 0.7,
+   "influence": 0.6,
+   "text": "Large wooden winch turned by hand, three slow heavy low pawl clunks, thick wood and iron, deep ratchet, game sfx, dry"
+  },
+  "player/arbalest_crank_02": {
+   "event": "arbalest_crank",
+   "duration": 0.7,
+   "influence": 0.6,
+   "text": "Large wooden winch turned by hand, three slow heavy low pawl clunks, thick wood and iron, deep ratchet, game sfx, dry"
+  },
+  "player/arbalest_ready": {
+   "event": "arbalest_ready",
+   "duration": 0.5,
+   "influence": 0.6,
+   "text": "Heavy crossbow string locking into its catch, one firm low metal and wood click-clunk, game sfx, dry"
+  },
+  "player/arbalest_loose_01": {
+   "event": "arbalest_loose",
+   "duration": 0.6,
+   "influence": 0.6,
+   "text": "Heavy crossbow fired, deep wooden thunk with a weighty iron clack and thick string snap, powerful, short, game sfx, dry, no impact"
+  },
+  "player/arbalest_loose_02": {
+   "event": "arbalest_loose",
+   "duration": 0.6,
+   "influence": 0.6,
+   "text": "Heavy crossbow fired, deep wooden thunk with a weighty iron clack and thick string snap, powerful, short, game sfx, dry, no impact"
+  },
+  "player/arbalest_loose_03": {
+   "event": "arbalest_loose",
+   "duration": 0.6,
+   "influence": 0.6,
+   "text": "Heavy crossbow fired, deep wooden thunk with a weighty iron clack and thick string snap, powerful, short, game sfx, dry, no impact"
+  },
+  "player/sling_whirl_loop": {
+   "event": "sling_whirl",
+   "duration": 1.6,
+   "influence": 0.5,
+   "loop": true,
+   "text": "Rope swung fast overhead in circles, steady airy swish, swish, swish, even rhythm, mid-pitched wind of a thin cord, seamless loop, game sfx, dry"
+  },
+  "player/sling_throw_01": {
+   "event": "sling_throw",
+   "duration": 0.5,
+   "influence": 0.6,
+   "text": "Thin leather cord cracking like a small towel snap, followed by a light airy swish, high and dry, close, game sfx"
+  },
+  "player/sling_throw_02": {
+   "event": "sling_throw",
+   "duration": 0.5,
+   "influence": 0.6,
+   "text": "Thin leather cord cracking like a small towel snap, followed by a light airy swish, high and dry, close, game sfx"
+  },
+  "player/sling_throw_03": {
+   "event": "sling_throw",
+   "duration": 0.5,
+   "influence": 0.6,
+   "text": "Leather whip-like cord snap with a quick airy swish, throwing a stone, light and fast, no bass, game sfx, dry"
+  },
+  "player/stone_skip_01": {
+   "event": "stone_skip",
+   "duration": 0.5,
+   "influence": 0.6,
+   "text": "Two pebbles struck together once, bright clean hollow stone clack, loud, punchy, game sfx, dry"
+  },
+  "player/stone_skip_02": {
+   "event": "stone_skip",
+   "duration": 0.5,
+   "influence": 0.6,
+   "text": "Two pebbles struck together once, bright clean hollow stone clack, loud, punchy, game sfx, dry"
+  },
+  "player/stone_skip_03": {
+   "event": "stone_skip",
+   "duration": 0.5,
+   "influence": 0.6,
+   "text": "Two pebbles struck together once, bright clean hollow stone clack, loud, punchy, game sfx, dry"
+  },
+  "player/stone_shatter_01": {
+   "event": "stone_shatter",
+   "duration": 0.7,
+   "influence": 0.6,
+   "text": "Rock smashed with a hammer, loud crunchy crack and a burst of rubble and gravel debris, punchy, game sfx, dry"
+  },
+  "player/stone_shatter_02": {
+   "event": "stone_shatter",
+   "duration": 0.7,
+   "influence": 0.6,
+   "text": "Rock smashed with a hammer, loud crunchy crack and a burst of rubble and gravel debris, punchy, game sfx, dry"
+  },
+  "player/shot_hit_flesh_01": {
+   "event": "shot_hit_flesh",
+   "duration": 0.5,
+   "influence": 0.6,
+   "text": "Arrow striking a creature, short punchy meaty thud, tight, no voice, game sfx, dry"
+  },
+  "player/shot_hit_flesh_02": {
+   "event": "shot_hit_flesh",
+   "duration": 0.5,
+   "influence": 0.6,
+   "text": "Arrow striking a creature, short punchy meaty thud, tight, no voice, game sfx, dry"
+  },
+  "player/shot_hit_flesh_03": {
+   "event": "shot_hit_flesh",
+   "duration": 0.5,
+   "influence": 0.6,
+   "text": "Arrow striking a creature, short punchy meaty thud, tight, no voice, game sfx, dry"
+  },
+  "player/shot_hit_stone_01": {
+   "event": "shot_hit_stone",
+   "duration": 0.5,
+   "influence": 0.6,
+   "text": "Wooden arrow hitting a rock wall and snapping, loud short crack of wood on stone, punchy, game sfx, dry"
+  },
+  "player/shot_hit_stone_02": {
+   "event": "shot_hit_stone",
+   "duration": 0.5,
+   "influence": 0.6,
+   "text": "Wooden arrow hitting a rock wall and snapping, loud short crack of wood on stone, punchy, game sfx, dry"
+  },
+  "player/shot_hit_stone_03": {
+   "event": "shot_hit_stone",
+   "duration": 0.5,
+   "influence": 0.6,
+   "text": "Wooden arrow hitting a rock wall and snapping, loud short crack of wood on stone, punchy, game sfx, dry"
+  },
+  "player/shot_hit_shield_01": {
+   "event": "shot_hit_shield",
+   "duration": 0.5,
+   "influence": 0.6,
+   "text": "Metal clang of a projectile deflected by an iron shield, loud, short, solid low-mid clank with a brief ring, game sfx, dry"
+  },
+  "player/shot_hit_shield_02": {
+   "event": "shot_hit_shield",
+   "duration": 0.5,
+   "influence": 0.6,
+   "text": "Metal clang of a projectile deflected by an iron shield, loud, short, solid low-mid clank with a brief ring, game sfx, dry"
+  },
+  "player/quiver_empty": {
+   "event": "quiver_empty",
+   "duration": 0.5,
+   "influence": 0.6,
+   "text": "Empty weapon, one small dry hollow wooden click, nothing fires, quiet, game sfx, dry"
+  },
+  "player/quiver_refill_01": {
+   "event": "quiver_refill",
+   "duration": 0.5,
+   "influence": 0.6,
+   "text": "One arrow slipped into a leather quiver, soft light wooden tap and leather rustle, subtle, game sfx, dry"
+  },
+  "player/quiver_refill_02": {
+   "event": "quiver_refill",
+   "duration": 0.5,
+   "influence": 0.6,
+   "text": "One arrow slipped into a leather quiver, soft light wooden tap and leather rustle, subtle, game sfx, dry"
   }
  }
 }

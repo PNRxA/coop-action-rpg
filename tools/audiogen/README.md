@@ -7,6 +7,11 @@
 - `measure.py` — objective checks against per-category targets: duration, peak, loudness (LUFS / RMS), leading silence, loop seams (sample jump and level change at the loop point; music as the game loops it: its 0.6 s crossfade from `suggested_loop_end_s` into `loop_start_s`, failing if the level dips more than 4 dB below the track's own dips). `--fix` trims leading silence, crossfades bad loop seams and pulls over-full-scale peaks to -1 dBFS (keeping the format and bit rate). `python3 -m unittest tools/audiogen/test_measure.py` fails on any outlier not listed in `ACCEPTED`.
 - `check.py` — mechanical sanity stats (format, duration, peak/RMS, active fraction, spectral centroid). Not a substitute for listening.
 
+The ranged sounds (`player/bow_*`, `arbalest_*`, `sling_*`, `stone_*`, `shot_hit_*`, `quiver_*`) were picked from several takes
+per prompt and edited further than `process.sh` does: tails cut short with a fade, a high-pass (60 Hz, 130 Hz on one throw),
+the treble of the brightest ones lowered 6 dB above 5 kHz, takes of one event evened out in level. `stone_shatter_*` are layers of
+three or four takes (crack, debris, a low thump). `sling_whirl_loop` is slowed to 82 % and starts in a lull.
+
 Auth: the scripts send no API key. In the Claude Code cloud environment the network proxy injects it.
 Elsewhere the caller must supply an `xi-api-key` header — set `ELEVENLABS_API_KEY` and the scripts send it.
 Never commit a key.

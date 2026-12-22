@@ -138,6 +138,21 @@ pub mod ev {
     pub const LODGE_FLIP: &str = "lodge_flip";
     pub const LODGE_STORE: &str = "lodge_store";
     pub const LODGE_DOOR: &str = "lodge_door";
+    // Ranged combat (docs/RANGED.md). `SLING_WHIRL` loops.
+    pub const BOW_DRAW: &str = "bow_draw";
+    pub const BOW_LOOSE: &str = "bow_loose";
+    pub const ARBALEST_CRANK: &str = "arbalest_crank";
+    pub const ARBALEST_READY: &str = "arbalest_ready";
+    pub const ARBALEST_LOOSE: &str = "arbalest_loose";
+    pub const SLING_WHIRL: &str = "sling_whirl";
+    pub const SLING_THROW: &str = "sling_throw";
+    pub const STONE_SKIP: &str = "stone_skip";
+    pub const STONE_SHATTER: &str = "stone_shatter";
+    pub const SHOT_HIT_FLESH: &str = "shot_hit_flesh";
+    pub const SHOT_HIT_STONE: &str = "shot_hit_stone";
+    pub const SHOT_HIT_SHIELD: &str = "shot_hit_shield";
+    pub const QUIVER_EMPTY: &str = "quiver_empty";
+    pub const QUIVER_REFILL: &str = "quiver_refill";
     // Lantern Trials (`game/trials.rs`).
     pub const TRIAL_BELL: &str = "trial_bell";
     pub const TRIAL_PLATE: &str = "trial_plate";
@@ -302,6 +317,34 @@ pub fn event_mix(event: &str, category: &str) -> EventMix {
             ..EventMix::sfx(-14.0, 2, 1.0)
         },
         "skill_node_learned" => EventMix::ui(-6.0, 0.1),
+        // Ranged combat: looses and impacts come several times a second, so they sit under the
+        // melee swings and hits; the cooldowns make one sound of a three-arrow fan.
+        ev::BOW_DRAW => EventMix::sfx(-10.0, 1, 0.1),
+        ev::BOW_LOOSE => EventMix::sfx(-4.0, 3, 0.05),
+        ev::ARBALEST_CRANK => EventMix::sfx(-9.0, 1, 0.15),
+        ev::ARBALEST_READY => EventMix {
+            pitch_jitter: 0.02,
+            volume_jitter_db: 0.0,
+            ..EventMix::sfx(-5.0, 1, 0.2)
+        },
+        ev::ARBALEST_LOOSE => EventMix::sfx(-1.0, 2, 0.08),
+        ev::SLING_WHIRL => EventMix {
+            pitch_jitter: 0.0,
+            volume_jitter_db: 0.0,
+            ..EventMix::sfx(-14.0, 2, 0.0)
+        },
+        ev::SLING_THROW => EventMix::sfx(-5.0, 3, 0.05),
+        ev::STONE_SKIP => EventMix::sfx(-3.0, 3, 0.04),
+        ev::STONE_SHATTER => EventMix::sfx(0.0, 2, 0.08),
+        ev::SHOT_HIT_FLESH => EventMix::sfx(-1.0, 4, 0.04),
+        ev::SHOT_HIT_STONE => EventMix::sfx(-6.0, 3, 0.05),
+        ev::SHOT_HIT_SHIELD => EventMix::sfx(-5.0, 2, 0.08),
+        ev::QUIVER_EMPTY => EventMix {
+            pitch_jitter: 0.03,
+            volume_jitter_db: 0.0,
+            ..EventMix::sfx(-5.0, 1, 0.2)
+        },
+        ev::QUIVER_REFILL => EventMix::sfx(-12.0, 1, 0.12),
         _ => default_mix(category),
     }
 }
@@ -875,6 +918,21 @@ mod tests {
             ev::TRAVEL_HUM,
             ev::KINDRED_STRIKE,
             ev::SHARED_HEARTH,
+            // Ranged combat.
+            ev::BOW_DRAW,
+            ev::BOW_LOOSE,
+            ev::ARBALEST_CRANK,
+            ev::ARBALEST_READY,
+            ev::ARBALEST_LOOSE,
+            ev::SLING_WHIRL,
+            ev::SLING_THROW,
+            ev::STONE_SKIP,
+            ev::STONE_SHATTER,
+            ev::SHOT_HIT_FLESH,
+            ev::SHOT_HIT_STONE,
+            ev::SHOT_HIT_SHIELD,
+            ev::QUIVER_EMPTY,
+            ev::QUIVER_REFILL,
         ] {
             assert!(bank.get(e).is_some(), "manifest lacks event {e}");
         }
@@ -906,6 +964,19 @@ mod tests {
             }
         }
         assert_eq!(bank.get(ev::SWING).unwrap().paths.len(), 3);
+        // The ranged sounds heard most have three takes; only the whirl loops.
+        for e in [
+            ev::BOW_LOOSE,
+            ev::ARBALEST_LOOSE,
+            ev::SLING_THROW,
+            ev::STONE_SKIP,
+            ev::SHOT_HIT_FLESH,
+            ev::SHOT_HIT_STONE,
+        ] {
+            assert_eq!(bank.get(e).unwrap().paths.len(), 3, "{e}");
+            assert!(!bank.get(e).unwrap().looping, "{e}");
+        }
+        assert!(bank.get(ev::SLING_WHIRL).unwrap().looping);
         assert!(bank.get(ev::AMBIENCE_CAVE).unwrap().looping);
         assert_eq!(bank.get(ev::AMBIENCE_CAVE).unwrap().mix.bus, Bus::Ambience);
         let music = include_str!("../../../../godot/assets/audio/music/manifest.json");
