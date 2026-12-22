@@ -1069,8 +1069,14 @@ impl Outcome {
         (500.0 * (1.0 - over).clamp(0.0, 1.0)).round() as u32
     }
 
+    /// 5 x bonus + the time score weighted by the bonus (40 % of it with no bonus, all of it
+    /// at 100) - falls. (Measured: with the full time score for anyone, two players who ran the
+    /// lantern past every foe in 45 s with the flame at 10 took Silver, while a party that
+    /// guarded it took Bronze: ignoring the mechanic paid. Speed counts most when the mechanic
+    /// was played well.)
     pub fn score(&self) -> u32 {
-        let s = u32::from(self.bonus.min(100)) * 5 + self.time_score();
+        let bonus = u32::from(self.bonus.min(100));
+        let s = bonus * 5 + self.time_score() * (40 + 60 * bonus / 100) / 100;
         s.saturating_sub(u32::from(self.falls) * FALL_COST)
     }
 
@@ -1767,6 +1773,10 @@ mod tests {
         assert_eq!(o(par * 1.15, 0, 80, 1).time_score(), 500);
         assert_eq!(o(par * 1.3, 0, 70, 2).rank(), Rank::Silver);
         assert_eq!(o(10.0, 20, 100, 2).score(), 0, "never below zero");
+        // Rushing past the mechanic (bonus 10 at par) is no better than Bronze, and a careful
+        // run a little slower beats it.
+        assert_eq!(o(par * 0.2, 0, 10, 2).rank(), Rank::Bronze);
+        assert!(o(par * 1.3, 0, 90, 2).score() > o(par * 0.2, 0, 10, 2).score());
     }
 
     #[test]
