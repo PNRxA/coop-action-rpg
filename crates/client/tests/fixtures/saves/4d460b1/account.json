@@ -1,0 +1,105 @@
+{
+  "version": 1,
+  "account": {
+    "stash": [
+      {
+        "def": 301,
+        "rarity": "Common",
+        "ilvl": 1,
+        "count": 1
+      },
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+    ],
+    "stash_coins": 777,
+    "dyes": [],
+    "looks": [],
+    "titles": [
+      "curio_seeker",
+      "newcomer"
+    ],
+    "compendium": {
+      "items": [],
+      "looks": [],
+      "kills": {},
+      "zones": [],
+      "chests": 0,
+      "crafts": 0,
+      "bounties": 0,
+      "best_total": 0,
+      "best_skill": 0,
+      "best_combat": 0,
+      "recipes": []
+    },
+    "milestones": [],
+    "cosmetics": [
+      "companion/potlid_crab",
+      "companion/wickling"
+    ],
+    "outfits": [
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+    ],
+    "wishlist": [],
+    "favourites": [],
+    "companions": {
+      "potlid_crab": {
+        "xp": 7,
+        "name": "",
+        "colour": 0,
+        "wears": 0
+      },
+      "wickling": {
+        "xp": 500,
+        "name": "Pip",
+        "colour": 2,
+        "wears": 1
+      }
+    }
+  }
+}

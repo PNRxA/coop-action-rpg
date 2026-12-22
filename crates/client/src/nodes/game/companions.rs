@@ -49,6 +49,8 @@ pub(super) struct CompanionSession {
     ask_way: bool,
     /// Seconds after arriving somewhere until it greets its owner.
     greet_t: f32,
+    /// It was asleep last tick (logged when that changes).
+    asleep: bool,
     /// Pettings so far.
     pub pets: u32,
     /// Counters for tests (`[companion] ...` lines carry them).
@@ -337,6 +339,12 @@ impl Game {
                 let who = self.companion_called(self.character.appearance.style.companion);
                 s.companions.prompt = Some(format!("Up: pet {who}"));
             }
+        }
+        let asleep = c.bind().row() == Row::Sleep;
+        if std::mem::replace(&mut s.companions.asleep, asleep) != asleep {
+            let what = if asleep { "lies down" } else { "wakes" };
+            let feet = s.player.bind().feet();
+            godot_print!("[companion] {what}: {}", c.bind().describe(feet));
         }
         // It greets its owner after a journey.
         if s.companions.greet_t > 0.0 {

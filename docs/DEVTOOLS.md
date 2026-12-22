@@ -92,6 +92,20 @@ Skill points come from levels, one each: raise the skill to get more.
 `quest <id> active <step>` finishes what the story has before that quest and undoes what the
 main story has after it, with the flags that decide who stands where. It pays no rewards.
 
+## Companions
+
+`companion` ([COMPANIONS.md](COMPANIONS.md)) meets them, takes one out and changes the one that is
+out: `companion grant all; companion out wickling; companion bond 7; companion colour 2; companion
+wear bow; companion name Pip`. The Character tab has a row for each (picking it meets it and takes
+it out), bond +1 and bond to the top. Bond is kept for every companion on the account; lowering it
+takes back the colour and accessory that came later. `companion where` prints how far yours is from
+you and what it does, the drops lying around, and everyone else's companion as you see it.
+`companion pet` and `companion call` are the real things, seen by others. `drop_coins <n> [px]` lays
+something out for a fetcher.
+
+Smoke stages: `companion-quest`, `companion-travel`, `companion-coop`, `companion-fetch`,
+`companion-pilot`.
+
 ## Snapshots and backups
 
 A snapshot is a copy of your save files, byte for byte: the character, the account (stash and
@@ -360,6 +374,6 @@ character gets up, a trial's lantern is set down.
 | `bind [key] [line]` | Runs a line of commands when a key is pressed in play. Keys by Godot name (F5, KP 1, H). `bind <key>` alone removes it, `bind` lists them. | local: only you |
 | `exec <file>` | Runs the commands of a file (one per line, # comments). A path, or a file in the game's user folder. Zone changes finish before the next command. | local: only you |
 | `wait <seconds>` | In a script: waits this many seconds of game time | local: only you |
-| `waitfor <what> [seconds]` | In a script: waits until something is so. clear: no enemy stands; boss / noboss: a boss fight runs / doesn't; event / noevent: a world event runs here / doesn't; alive: you do; welcome: the server answered; bots: every local bot is in your zone; reach: the reach check is done. Gives up after 30 s unless told otherwise. | local: only you |
+| `waitfor <what> [seconds]` | In a script: waits until something is so. clear: no enemy stands; boss / noboss: a boss fight runs / doesn't; event / noevent: a world event runs here / doesn't; alive: you do; welcome: the server answered; friend: another player is in your zone; bots: every local bot is in your zone; reach: the reach check is done. Gives up after 30 s unless told otherwise. | local: only you |
 
 <!-- /commands -->

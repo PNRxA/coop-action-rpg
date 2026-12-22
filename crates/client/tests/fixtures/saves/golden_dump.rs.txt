@@ -24,11 +24,12 @@ fn dump() {
     c.equipment.insert(EquipSlot::Weapon, w);
     c.record_boss_defeat("lantern_colossus");
     EXTRA_CHARACTER(&mut c);
-    std::fs::write(out.join("character.json"), c.to_json()).unwrap();
     let mut a = Account::default();
     a.stash_coins = 777;
     a.titles.insert("curio_seeker".to_owned());
     let _ = a.stash.add(Item::new(301, 1));
+    COMPANIONS(&mut c, &mut a);
+    std::fs::write(out.join("character.json"), c.to_json()).unwrap();
     std::fs::write(out.join("account.json"), a.to_json()).unwrap();
     let p: WorldProgress = serde_json::from_value(serde_json::json!({
         "last_zone": "mossgate_walk",
@@ -47,4 +48,23 @@ fn dump() {
             "play": {"address": "ws://golden:7777", "world": "goldworld"}}"#,
     );
     std::fs::write(out.join("settings.json"), SETTINGS_JSON(&s)).unwrap();
+}
+
+// (Only for commits that have companions with bonds: make.sh drops the rest of the file for others.)
+#[allow(non_snake_case)]
+fn COMPANIONS(c: &mut Character, a: &mut Account) {
+    use coop_client::logic::companion::bond;
+    use coop_client::logic::cosmetic_catalog::{Extra, catalog};
+    // Two met: one well known, named, coloured and dressed, and out; one just met.
+    for (id, xp, name, colour, wears) in [("wickling", 500, "Pip", 2, "bow"), ("potlid_crab", 7, "", 0, "")] {
+        assert!(bond::grant(a, id));
+        let b = a.companions.entry(id.to_owned()).or_default();
+        b.add(xp);
+        b.name = name.to_owned();
+        b.colour = colour;
+        b.wears = catalog().accessory_by_id(wears).map_or(0, |w| w.num);
+    }
+    bond::sanitize(a);
+    let num = catalog().extras(Extra::Companion).iter().find(|e| e.id == "wickling").unwrap().num;
+    bond::dress(a, &mut c.appearance.style, num);
 }
