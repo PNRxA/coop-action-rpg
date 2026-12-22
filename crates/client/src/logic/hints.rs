@@ -52,7 +52,7 @@ pub const HINTS: &[Hint] = &[
         "tonic",
         "Basics",
         "Tonics",
-        "{use_potion} drinks a tonic. Rest at a shrine or waypoint ({move_up}) to heal and refill; fallen foes return too.",
+        "{use_potion} drinks a tonic. Rest at a shrine or waypoint ({move_up}) to refill health and kindle; fallen foes return too.",
         false,
     ),
     h(

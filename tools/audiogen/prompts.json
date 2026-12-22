@@ -402,6 +402,18 @@
    "influence": 0.5,
    "text": "Magical teleport whoosh, rising shimmering swirl then a soft airy pop, fantasy fast travel sfx, dry"
   },
+  "world/rest": {
+   "event": "world_rested",
+   "duration": 1.6,
+   "influence": 0.5,
+   "text": "Settling down to rest by a warm brass lantern: one soft low bell chime with a slow gentle exhale of air and a faint ember crackle, calm, comforting, fantasy game sfx, dry"
+  },
+  "world/rest_far": {
+   "event": "world_rested_far",
+   "duration": 1.8,
+   "influence": 0.5,
+   "text": "Distant muffled low bell chime far away underground, a faint hollow breath of wind answers it, quiet and slightly uneasy, fantasy game sfx"
+  },
   "enemies/bulwark_bash": {
    "event": "bulwark_bash",
    "duration": 0.9,

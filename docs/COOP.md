@@ -23,7 +23,8 @@ extend them.
 ## Resting together
 
 Fallen enemies return only when someone rests at a shrine or waypoint, and one player's rest
-counts for the whole world (everyone sees who rested). It never drops foes on top of anyone: in
+counts for the whole world (everyone reads who rested
+and hears it: the bell itself nearby, a distant one elsewhere). It never drops foes on top of anyone: in
 a zone with other players in it, only the fallen off everyone's screen come back at once; the
 others return once nobody can see the spot, or when the zone has emptied. Details:
 [LEVELS.md](LEVELS.md). Smoke stages: `rest-rule`, `rest-coop`, `memory`.

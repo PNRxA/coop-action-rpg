@@ -796,6 +796,30 @@
    "prompt_influence": 0.5
   },
   {
+   "name": "rest",
+   "path": "res://assets/audio/sfx/world/rest.wav",
+   "category": "world",
+   "duration_s": 0.701,
+   "format": "wav pcm16 mono 44.1kHz",
+   "loop": false,
+   "event": "world_rested",
+   "prompt": "Settling down to rest by a warm brass lantern: one soft low bell chime with a slow gentle exhale of air and a faint ember crackle, calm, comforting, fantasy game sfx, dry",
+   "requested_duration_s": 1.6,
+   "prompt_influence": 0.5
+  },
+  {
+   "name": "rest_far",
+   "path": "res://assets/audio/sfx/world/rest_far.wav",
+   "category": "world",
+   "duration_s": 1.392,
+   "format": "wav pcm16 mono 44.1kHz",
+   "loop": false,
+   "event": "world_rested_far",
+   "prompt": "Distant muffled low bell chime far away underground, a faint hollow breath of wind answers it, quiet and slightly uneasy, fantasy game sfx",
+   "requested_duration_s": 1.8,
+   "prompt_influence": 0.5
+  },
+  {
    "name": "bulwark_bash",
    "path": "res://assets/audio/sfx/enemies/bulwark_bash.wav",
    "category": "enemies",

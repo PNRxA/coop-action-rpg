@@ -233,6 +233,10 @@ pub(super) struct ZoneFlow {
     pub events: Gd<ZoneEvents>,
     layer: Gd<CanvasLayer>,
     fade_rect: Gd<ColorRect>,
+    /// Our rest under way (sit, dim, refill).
+    resting: Option<crate::logic::rest::Moment>,
+    /// When a rest last filled the kindle (session time).
+    kindled_t: f32,
     pub(super) banner: Gd<Label>,
     banner_t: f32,
     fade: Option<Fade>,
@@ -467,6 +471,8 @@ impl ZoneFlow {
             events,
             layer,
             fade_rect,
+            resting: None,
+            kindled_t: f32::NEG_INFINITY,
             banner,
             banner_t: 0.0,
             fade: None,
@@ -1355,7 +1361,7 @@ impl Game {
     /// A shrine / waypoint menu choice.
     fn menu_pick(&mut self, s: &mut Session, pick: MenuOpt) {
         match pick {
-            MenuOpt::Rest => self.world_rest(s),
+            MenuOpt::Rest => self.sit_down_to_rest(s),
             MenuOpt::Waypoint(zone) => {
                 godot_print!("[zone] waypoint travel -> {zone}");
                 crate::nodes::audio::play(crate::logic::audio::ev::WAYPOINT_TRAVEL);
@@ -1407,18 +1413,152 @@ impl Game {
             .push(crate::logic::quests::QuestEvent::Discover { what, zone });
     }
 
-    /// Rest: heal, and every fallen regular enemy in the world comes back, where other players
-    /// are only out of their sight (online: `WorldRested` to the whole world; the server forgets empty zones'
-    /// snapshots). The only thing that brings them back in ordinary play.
-    pub(super) fn world_rest(&mut self, s: &mut Session) {
-        {
-            let mut p = s.player.bind_mut();
-            p.hp = p.max_hp;
+    /// Rest chosen in the menu: not in the middle of a fight (it would be a free heal).
+    fn sit_down_to_rest(&mut self, s: &mut Session) {
+        if s.time - s.combat.last_fight_t < crate::logic::rest::CALM_SECS {
+            crate::nodes::audio::play(crate::logic::audio::ev::UI_LOCKED);
+            s.toast("Too soon after a fight to rest");
+            godot_print!("[rest] refused: fighting");
+            return;
         }
+        self.world_rest(s);
+    }
+
+    /// Our rest begins: sit, light, sound, dim, and health and kindle fill up over a second
+    /// (`logic::rest::Moment`). Nothing holds the player: moving gets them up at once.
+    fn rest_moment(&mut self, s: &mut Session) {
+        let (feet, hp, max) = {
+            let mut p = s.player.bind_mut();
+            p.set_pose(
+                Some(coop_protocol::AnimState::Sit),
+                Some(crate::logic::rest::MOMENT_SECS),
+            );
+            (p.feet(), p.hp, p.max_hp)
+        };
+        let at = {
+            let zone = s.zone.zone();
+            [zone.shrine(), zone.waypoint()]
+                .into_iter()
+                .flatten()
+                .map(|o| o.feet())
+                .find(|p| (*p - feet).length() < 64.0)
+        };
+        let kindle = s.time - s.zone.kindled_t >= crate::logic::rest::KINDLE_EVERY_SECS;
+        if kindle {
+            s.zone.kindled_t = s.time;
+        }
+        s.zone.resting = Some(crate::logic::rest::Moment::new(hp, kindle));
+        if let Some(p) = at {
+            Self::rest_light(s, p);
+        }
+        Self::rest_glow(s, feet);
+        crate::nodes::audio::play(crate::logic::audio::ev::REST);
+        s.toast(if at.is_some() {
+            "Rested: healed, checkpoint set, the fallen return"
+        } else {
+            "Rested: healed, the fallen return"
+        });
+        godot_print!(
+            "[rest] sits down at ({:.0},{:.0}) shrine={} hp={hp}/{max} kindle={:.0}",
+            feet.x,
+            feet.y,
+            at.is_some(),
+            s.kit.kindle.cur
+        );
+    }
+
+    /// The light of a rest around whoever sits there.
+    fn rest_glow(s: &mut Session, feet: V2) {
+        s.combat.fx.bind_mut().play("rest", "", feet, 1.0);
+        Self::rest_light(s, feet);
+    }
+
+    /// The shrine's (or sitter's) glow swells and fades.
+    fn rest_light(s: &mut Session, feet: V2) {
+        s.combat.fx.bind_mut().light_pop(
+            feet - V2::new(0.0, 18.0),
+            Color::from_rgba(1.0, 0.8, 0.45, 1.0),
+            1.1,
+            crate::logic::rest::MOMENT_SECS,
+        );
+    }
+
+    /// Per tick: our rest under way.
+    fn rest_tick(&mut self, s: &mut Session, dt: f32) {
+        let Some(mut m) = s.zone.resting.take() else {
+            return;
+        };
+        let (hp, max) = {
+            let p = s.player.bind();
+            (p.hp, p.max_hp)
+        };
+        // Walking out ends the show; the health is ours all the same.
+        let leaving = s.zone.fade.is_some();
+        let t = m.tick(if leaving { 9.0 } else { dt }, hp, max);
+        s.player.bind_mut().hp = t.hp;
+        let k = s.kit.kindle.max * t.kindle;
+        s.kit.kindle.gain(k);
+        // (Given, not earned: resting is no training.)
+        s.skills.last_kindle = s.skills.last_kindle.max(s.kit.kindle.cur);
+        if t.broken {
+            s.player.bind_mut().set_pose(None, None);
+        }
+        if !leaving {
+            s.zone
+                .fade_rect
+                .set_color(Color::from_rgba(0.05, 0.02, 0.0, t.dim));
+            s.zone.fade_rect.set_visible(!t.done);
+        }
+        if t.done {
+            godot_print!(
+                "[rest] {} hp={}/{max} kindle={:.0}",
+                if t.broken { "broken off" } else { "done" },
+                t.hp,
+                s.kit.kindle.cur
+            );
+        } else {
+            s.zone.resting = Some(m);
+        }
+    }
+
+    /// Someone else rested: seen and heard if they sit near us, else a bell far away. Either
+    /// way a notice, for it is also a warning.
+    pub(super) fn rest_of_other(&mut self, s: &mut Session, from: PlayerId) {
+        use crate::logic::audio::ev;
+        // (They may be in another zone.)
+        let who = s
+            .zone
+            .party
+            .get(&from)
+            .map_or_else(|| s.remote_name(from), |m| m.name.clone());
+        s.toast(format!("{who} rested: the world's fallen return"));
+        let me = s.player.bind().feet();
+        let at = s
+            .remotes
+            .get(&from)
+            .map(|r| r.bind().feet())
+            .filter(|p| (*p - me).length() < 400.0);
+        if let Some(p) = at {
+            Self::rest_glow(s, p);
+            crate::nodes::audio::play_at(ev::REST, p);
+        } else {
+            crate::nodes::audio::play(ev::REST_FAR);
+        }
+        godot_print!(
+            "[rest] {who} rested {}",
+            if at.is_some() { "near us" } else { "far away" }
+        );
+        self.zone_rest(s, false);
+    }
+
+    /// Rest: heal, and every fallen regular enemy in the world comes back, where other players
+    /// are only out of their sight (online: `WorldRested` to the whole world; the server
+    /// forgets empty zones' snapshots). The only thing that brings them back in ordinary play.
+    pub(super) fn world_rest(&mut self, s: &mut Session) {
+        self.rest_moment(s);
         s.zone.memory.retain(|z, _| coop_protocol::is_run_zone(z));
         self.zone_rest(s, true);
         s.send(ClientMsg::Event(GameEvent::WorldRested));
-        s.toast("You rest. Fallen foes stir again across the world.");
         s.quests.push(crate::logic::quests::QuestEvent::Action(
             crate::logic::quests::data::Action::Rest,
         ));
@@ -1811,6 +1951,8 @@ impl Game {
             self.tick_tour(s, dt);
         }
 
+        self.rest_tick(s, dt);
+
         // Fade / zone swap.
         if let Some(mut f) = s.zone.fade.take() {
             f.t += dt;
@@ -2061,10 +2203,8 @@ impl Game {
                     .emit(&GString::from(&zone), gv(pos));
             }
             PropEvent::ShrineUsed { pos, .. } => {
-                let mut p = s.player.bind_mut();
-                p.hp = p.max_hp;
-                p.spawn = pos;
-                drop(p);
+                // (Resting heals, not just asking.)
+                s.player.bind_mut().spawn = pos;
                 self.open_shrine_menu(s, false);
             }
             PropEvent::WaypointTouched { pos, .. } => {
@@ -2085,10 +2225,8 @@ impl Game {
                 }
             }
             PropEvent::WaypointUsed { pos, .. } => {
-                let mut p = s.player.bind_mut();
-                p.hp = p.max_hp;
-                p.spawn = pos;
-                drop(p);
+                // (Resting heals, not just asking.)
+                s.player.bind_mut().spawn = pos;
                 self.open_shrine_menu(s, true);
             }
             PropEvent::HazardTriggered { id } => {

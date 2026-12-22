@@ -70,7 +70,7 @@ per biome needs its own sheets and a lookup by biome in `nodes/props.rs`, like t
 | Paper doll | 14 | 14 |
 | Icons | 32 | 32 |
 | Title screen | 1 | 1 |
-| Effects | 67 | 67 |
+| Effects | 68 | 68 |
 | Companions | 12 | 12 |
 | Lodgings | 5 | 5 |
 
@@ -373,6 +373,7 @@ per biome needs its own sheets and a lookup by biome in `nodes/props.rs`, like t
 | ping_marks | 16 frames | **done** | effects |
 | plate_latch | 9 frames | **done** | effects |
 | projectile_impact | 4 frames | **done** | effects |
+| rest | 14 frames | **done** | effects |
 | revive | 8 frames | **done** | effects |
 | skill_up | 6 frames | **done** | effects |
 | slash_arc | 12 frames | **done** | effects |

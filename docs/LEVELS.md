@@ -318,8 +318,8 @@ load with none lit). `--zone=<id>` overrides the entry zone.
 ## Waypoints and fast travel
 
 A zone may have one `waypoint` (`W`). Touching it lights it for this character (saved) and
-sets the checkpoint there. Up at a waypoint opens a menu over the world map: **Rest** (heal,
-respawn point, and `WorldRested`: the world's fallen enemies return, see above), **Travel: <zone>** for
+sets the checkpoint there. Up at a waypoint opens a menu over the world map: **Rest** (health and
+kindle, respawn point, and `WorldRested`: the world's fallen enemies return, see above), **Travel: <zone>** for
 every lit waypoint (the start zone's is always lit), and **Travel to <ally> (<zone>)** for party
 members in other zones — you arrive at that zone's waypoint (or shrine) and, once the
 `ZoneWelcome` tells where they stand, right next to them. Shrines offer Rest and the ally

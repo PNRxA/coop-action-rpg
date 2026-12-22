@@ -51,6 +51,13 @@ conveyors, breakables and moving platforms.
   right away, the others once nobody can see the spot (or when the zone has emptied). Beaten
   bosses follow their own rule: 30 s later they wait in their arena again, asleep until someone
   walks in. A new session (solo, or a world everyone had left) starts with everyone standing.
+- **Resting takes about a second**: you sit down, the shrine's light swells, a bell sounds, the
+  screen dims and returns while health and kindle fill up (kindle once a minute at
+  most). Opening the shrine's menu no longer
+  heals; resting does. It isn't a way out of a fight: not within 4 s of dealing or taking a blow,
+  and nothing protects you while you sit; a blow ends the refill where it is. Nothing holds you
+  either: move and you are up. Friends nearby see and hear it; everyone else in the world hears a
+  distant bell and reads who rested, which is also their warning.
 - When a quest or bounty wants more of a kind and the last one here is down, a message says that
   resting brings them back.
 - **Zone memory**: an empty zone is remembered (the server keeps its last enemy snapshot for an

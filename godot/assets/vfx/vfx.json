@@ -685,6 +685,20 @@
     "loop": false,
     "note": "a friendly shot ends"
   },
+  "rest": {
+    "cell": [
+      64,
+      72
+    ],
+    "anchor": [
+      32,
+      60
+    ],
+    "frames": 14,
+    "fps": 12,
+    "loop": false,
+    "note": "Someone rests at a shrine or waypoint, at their feet."
+  },
   "revive": {
     "cell": [
       64,

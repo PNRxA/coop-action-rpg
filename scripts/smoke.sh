@@ -83,6 +83,7 @@ version-mismatch|90||a relay one network version older, then one newer: the conn
 reconnect|90|core|server unreachable -> clear message, solo; server drops mid-session -> offline, pause menu Reconnect rejoins
 memory|420||zone memory across leave/re-enter with two clients; a rest revives
 rest-rule|180||a cleared zone stays cleared: well past the old 150 s timer, after leaving and coming back, after dying; the quest that wants more says to rest; a rest brings everyone back
+rest-moment|60||the rest itself with real keys at the hub's shrine: refused right after a hit; then sit, light, bell, and health and kindle fill within 1.5 s
 rest-coop|240||a rest with others in the zone: only the fallen off every screen return at once, the rest once nobody sees them, also after the authority left
 boss2|360||Kilnwraith solo
 boss2-coop|420||Kilnwraith co-op: late joiner, authority quits mid-fight
@@ -1833,6 +1834,22 @@ DEV
   no_errors "$L" || fail "errors in the log"
 }
 
+stage_rest-moment() {
+  local L="$D/moment.log" from
+  gd --quit-after 2400 -- --solo --zone=hub --quest-at=26,24 --hurt-self=4 \
+    --console="wait 2; spawn shellgrub 1 normal here 440 400; wait 4.6; kill all; goto 424 400" --input-script="$ROOT/scripts/input/rest.txt" --profile=rest-moment >"$L" 2>&1
+  grep -q "\[rest\] refused: fighting" "$L" || fail "a rest right after a hit was not refused"
+  from=$(grep -oE "\[rest\] sits down at .* shrine=true hp=[0-9]+/[0-9]+" "$L" | grep -oE "[0-9]+/[0-9]+$")
+  [ -n "$from" ] || fail "no rest at the shrine"
+  [ "${from%/*}" -lt "${from#*/}" ] || fail "nothing to refill ($from): asking healed"
+  grep -qE "\[rest\] done hp=${from#*/}/${from#*/} kindle=[1-9]" "$L" || fail "health or kindle did not fill"
+  grep -q "\[game\] Rested: healed, checkpoint set, the fallen return" "$L" || fail "no line on the HUD"
+  grep -qE "\[audio\].*world_rested=1" "$L" || fail "no sound"
+  grep -qE "\[fx\].* rest=1" "$L" || fail "no light"
+  grep -E "\[ui-check\]" "$L"
+  no_errors "$L" || fail "errors in the log"
+}
+
 stage_rest-coop() {
   start_server
   # Slag Galleries, 1664 px wide. Alpha (the authority) clears it and stands at its east end,
@@ -1872,6 +1889,7 @@ DEV
   stop_client "$A"; stop_client "$B"
   W=$(grep -oE "\[zone\] [0-9]+ fallen enemies return in slag_galleries: [0-9]+ now, [0-9]+ once out of sight" "$D/a.log" | head -1)
   echo "   $W"
+  grep -qE "\[rest\] Bravo rested (near us|far away)" "$D/a.log" || fail "Alpha was not told of the rest"
   local all now later
   read -r all now later <<<"$(echo "$W" | sed -E 's/.* ([0-9]+) fallen .*: ([0-9]+) now, ([0-9]+) once.*/\1 \2 \3/')"
   [ "${now:-0}" -ge 1 ] || fail "nobody off screen came back at once"

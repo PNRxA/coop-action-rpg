@@ -1943,14 +1943,7 @@ impl Game {
             }
             GameEvent::HazardTriggered { id } => self.zone_remote_hazard(s, &id),
             GameEvent::WorldRested => {
-                // (They may be in another zone.)
-                let who = s
-                    .zone
-                    .party
-                    .get(&from)
-                    .map_or_else(|| s.remote_name(from), |m| m.name.clone());
-                s.toast(format!("{who} rested: fallen foes stir again"));
-                self.zone_rest(s, false);
+                self.rest_of_other(s, from);
             }
             // Pre-existing variants are handled by `Game::handle_event`.
             _ => {}
