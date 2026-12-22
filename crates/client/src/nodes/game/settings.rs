@@ -62,6 +62,11 @@ impl SettingsTab {
 /// Seconds a window change waits for "Keep" before it is undone.
 const REVERT_SECS: f64 = 10.0;
 
+/// Game seconds (physics frames at 60 / s: the same under `--fixed-fps` tests).
+fn game_secs() -> f64 {
+    godot::classes::Engine::singleton().get_physics_frames() as f64 / 60.0
+}
+
 /// Settings screen state on `Game`.
 #[derive(Default)]
 pub(super) struct SettingsState {
@@ -79,6 +84,8 @@ pub(super) struct SettingsState {
     revert: Option<(Video, f64)>,
     /// Whole seconds left shown last (the bar is rebuilt when it changes).
     revert_shown: i64,
+    /// The first row's control (Down from a tab goes there).
+    first_row: Option<String>,
 }
 
 fn label(text: &str, variation: &str) -> Gd<Label> {
@@ -130,12 +137,16 @@ impl Game {
         w.signals()
             .focus_entered()
             .connect_other(&gd, move |g: &mut Self| g.settings.focus = k.clone());
+        if self.settings.first_row.is_none() && !key.starts_with("tab:") && key != "back" {
+            self.settings.first_row = Some(key.clone());
+        }
         self.settings.widgets.insert(key, w);
     }
 
     pub(super) fn settings_rebuild(&mut self) {
         let gd = self.to_gd();
         self.settings.widgets.clear();
+        self.settings.first_row = None;
         let from_title = self.settings.from_title;
         let mut root = Control::new_alloc();
         root.set_name("Settings");
@@ -236,6 +247,21 @@ impl Game {
         panel.add_child(&col);
         root.add_child(&panel);
         self.set_ui(root);
+        // Down from any tab goes to the first row (not whatever control is nearest below).
+        if let Some(first) = self
+            .settings
+            .first_row
+            .as_ref()
+            .and_then(|k| self.settings.widgets.get(k))
+            .cloned()
+        {
+            for tab in SettingsTab::ALL {
+                if let Some(mut t) = self.settings.widgets.get(&format!("tab:{tab:?}")).cloned() {
+                    let path = t.get_path_to(&first);
+                    t.set_focus_neighbor(godot::builtin::Side::BOTTOM, &path);
+                }
+            }
+        }
         if self.settings.from_title {
             self.fe.screen = FrontScreen::Settings;
         }
@@ -329,8 +355,15 @@ impl Game {
             b.signals()
                 .pressed()
                 .connect_other(&gd, move |g: &mut Self| {
+                    let pending = g.settings.revert.as_ref().map(|r| r.1);
                     f(g, d);
-                    g.settings_focus(key2.clone());
+                    // A new window change asks "keep?": focus goes to Keep.
+                    let asked = g.settings.revert.as_ref().map(|r| r.1);
+                    if asked.is_some() && asked != pending {
+                        g.settings_focus("keep");
+                    } else {
+                        g.settings_focus(key2.clone());
+                    }
                     g.settings_rebuild();
                 });
         }
@@ -338,8 +371,8 @@ impl Game {
         row.add_child(&val);
         row.add_child(&next);
         body.add_child(&row);
-        self.settings_widget(format!("{key}:prev"), prev.upcast());
         self.settings_widget(format!("{key}:val"), val.upcast());
+        self.settings_widget(format!("{key}:prev"), prev.upcast());
         self.settings_widget(format!("{key}:next"), next.upcast());
     }
 
@@ -379,7 +412,7 @@ impl Game {
         }
         let keep_from = self.settings.revert.take().map_or(before, |(old, _)| old);
         prefs::update_unsaved(|s| s.video = v);
-        let now = godot::classes::Time::singleton().get_ticks_msec() as f64 / 1000.0;
+        let now = game_secs();
         self.settings.revert = Some((keep_from, now + REVERT_SECS));
         self.settings.revert_shown = -1;
         godot_print!("[settings] display change: keep or revert within {REVERT_SECS:.0} s");
@@ -388,7 +421,7 @@ impl Game {
 
     /// UI tour: the "keep these settings?" bar, for a change that changes nothing.
     pub(super) fn settings_tour_pending_change(&mut self) {
-        let now = godot::classes::Time::singleton().get_ticks_msec() as f64 / 1000.0;
+        let now = game_secs();
         self.settings.revert = Some((prefs::get().video, now + REVERT_SECS));
         self.settings_focus("keep");
         self.settings_rebuild();
@@ -419,7 +452,7 @@ impl Game {
         let gd = self.to_gd();
         let v = prefs::get().video;
         if let Some((_, at)) = self.settings.revert {
-            let now = godot::classes::Time::singleton().get_ticks_msec() as f64 / 1000.0;
+            let now = game_secs();
             let left = (at - now).ceil().max(0.0) as i64;
             self.settings.revert_shown = left;
             let mut bar = hbox(6);
@@ -986,7 +1019,7 @@ impl Game {
     pub(super) fn settings_poll(&mut self) {
         prefs::settle_window();
         if let Some((_, at)) = self.settings.revert {
-            let now = godot::classes::Time::singleton().get_ticks_msec() as f64 / 1000.0;
+            let now = game_secs();
             if now >= at {
                 godot_print!("[settings] no answer: reverting the display change");
                 self.settings_keep(false);

@@ -1090,6 +1090,36 @@ impl Game {
                 super::theme::bad().to_html_without_alpha(),
                 p::revive_toggle()
             );
+            // The display, graphics, accessibility and gamepad options as the engine has them
+            // (smoke stage `options` checks they survive a restart).
+            let all = p::get();
+            let l = super::display::current();
+            let t = super::theme::ui_theme();
+            let large_font = t
+                .get_font("font", "BodyLabel")
+                .is_some_and(|f| f.get_path().to_string().contains("large"));
+            let hc = t.get_color("font_color", "DimLabel") == super::theme::HC_DIM;
+            let dz = godot::classes::InputMap::singleton().action_get_deadzone("move_left");
+            godot_print!(
+                "[options] in effect: max_fps={} ui_scale={:.2} integer={} filter={} vsync={} large_font={} high_contrast={} captions={} reel={:?} deadzone={:.2} vibration={:.2} preset={:?} lighting={:?} particles={:.2} parallax={:?} ambient={} detail={}",
+                godot::classes::Engine::singleton().get_max_fps(),
+                l.ui_scale,
+                all.video.pixel_perfect,
+                all.video.fit_filter.label(),
+                all.video.vsync,
+                large_font,
+                hc,
+                p::captions(),
+                all.access.reel,
+                dz,
+                p::vibration(),
+                all.graphics.preset,
+                p::lighting(),
+                p::particles(),
+                p::parallax(),
+                p::ambient(),
+                p::detail()
+            );
         }
         s.toast(format!(
             "Session started ({mode}) as {}",
