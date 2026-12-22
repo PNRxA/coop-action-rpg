@@ -457,7 +457,7 @@ impl Game {
                 damage
             };
             // The Counterpoise's open eye: a slash that meets it does more.
-            let damage = self.enc_weak_spot(s, eid, damage, |eye| {
+            let damage = self.enc_weak_spot(s, eid, damage, false, |eye| {
                 s.player
                     .bind()
                     .attack_hitbox()

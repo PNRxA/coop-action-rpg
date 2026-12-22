@@ -1015,7 +1015,7 @@ impl Game {
         let damage = self.test_hit_mul(damage.max(1));
         // The Counterpoise's open eye: a shot on its way through it does more.
         let on = f.pos + push.normalized() * 48.0;
-        let damage = self.enc_weak_spot(s, eid, damage, |eye| {
+        let damage = self.enc_weak_spot(s, eid, damage, true, |eye| {
             crate::logic::enemy_ai::footing::segment_hits(f.pos, on, 4.0, eye)
         });
         // Pushed along the flight: a guard's side decides like a slash from there.

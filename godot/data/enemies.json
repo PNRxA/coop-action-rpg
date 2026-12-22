@@ -366,7 +366,7 @@
         11
       ],
       "gravity": 0.0,
-      "damage": 5,
+      "damage": 4,
       "life": 0.45,
       "strikable": false,
       "ground": true,
@@ -381,7 +381,7 @@
         7
       ],
       "gravity": 0.0,
-      "damage": 8,
+      "damage": 5,
       "life": 1.5,
       "strikable": true
     },
@@ -394,7 +394,7 @@
         128
       ],
       "gravity": 0.0,
-      "damage": 9,
+      "damage": 7,
       "life": 0.34,
       "strikable": false,
       "pierce": true,
@@ -410,7 +410,7 @@
         12
       ],
       "gravity": 420.0,
-      "damage": 8,
+      "damage": 6,
       "life": 4.0,
       "strikable": true
     },
@@ -2566,7 +2566,7 @@
           ],
           "phase_shift_time": 2.0,
           "recover_time": 1.2,
-          "stagger_hits": 24,
+          "stagger_hits": 32,
           "stagger_hits_per_player": 4,
           "stagger_time": 2.6,
           "stagger_damage_mul": 1.5,
@@ -2663,7 +2663,8 @@
             0,
             -82
           ],
-          "eye_pct": 160,
+          "eye_pct": 300,
+          "eye_shot_pct": 160,
           "patterns": [
             [
               "pan",

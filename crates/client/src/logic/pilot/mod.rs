@@ -1123,7 +1123,8 @@ impl Pilot {
         if v.on_floor {
             k.jump = to.abs() < 24.0 && !self.last.jump;
         } else {
-            k.jump = self.last.jump && v.vel.y < 0.0;
+            // No higher than the eye: the way down is slow here.
+            k.jump = self.last.jump && v.vel.y < 0.0 && up > 52.0;
         }
         // (An up-slash reaches from 28 px over the feet to a blade's length further.)
         if dx.abs() < 26.0 && (24.0..30.0 + v.reach + 10.0).contains(&up) && self.swing_t <= 0.0 {
@@ -2052,6 +2053,95 @@ mod tests {
         assert!(jumps(shell(90.0, -205.0)), "coming");
         assert!(!jumps(shell(90.0, 205.0)), "rolling away");
         assert!(!jumps(shell(190.0, -205.0)), "still far off");
+    }
+
+    #[test]
+    fn it_leaves_marks_and_rings_but_only_when_they_are_for_it() {
+        let marked = |x: f32| Foe {
+            threat: Threat::Mark(V2::new(x, 160.0), 17.0),
+            ..foe_at(120.0)
+        };
+        // A little left of the middle: off to the left, on foot, after a reaction.
+        let keys = reads(marked(205.0), 0.6);
+        let (at, k) = keys.iter().find(|(_, k)| k.left || k.right).expect("goes");
+        assert!((0.15..0.4).contains(at) && k.left, "{at}");
+        assert!(keys.iter().all(|(_, k)| !k.right));
+        assert!(reads(marked(280.0), 0.6).iter().all(|(_, k)| !k.left));
+        // Out of a press ring; too late for walking: with a dash.
+        let ring = |left: f32| {
+            let f = Foe {
+                threat: Threat::Ring(64.0),
+                wind_left: left,
+                ..foe_at(26.0)
+            };
+            reads(f, left)
+        };
+        let slow = ring(0.9);
+        assert!(slow.iter().any(|(_, k)| k.left) && slow.iter().all(|(_, k)| !k.right));
+        assert!(ring(0.6).iter().any(|(_, k)| k.left && k.dash));
+        // Nothing to answer: nothing done.
+        let wait = Foe {
+            threat: Threat::Wait,
+            ..foe_at(34.0)
+        };
+        assert!(reads(wait, 0.6).iter().all(|(_, k)| !k.jump && !k.dash));
+    }
+
+    fn poise(dx: f32, attack: AttackId, facing: i8) -> Foe {
+        let f = foe_at(dx);
+        Foe {
+            boss: true,
+            half_w: 28.0,
+            center: f.feet - V2::new(0.0, 42.0),
+            attack,
+            facing,
+            threat: Threat::Wait,
+            ..f
+        }
+    }
+
+    #[test]
+    fn it_answers_the_counterpoise() {
+        // The low sweep: a jump as it comes, in front of it only.
+        let swing = |facing: i8, left: f32| {
+            let f = Foe {
+                mode_left: left,
+                ..poise(60.0, AttackId::Swing, facing)
+            };
+            reads(f, 0.5).iter().any(|(_, k)| k.jump)
+        };
+        assert!(swing(-1, 0.1) && !swing(-1, 0.5), "just before it");
+        assert!(!swing(1, 0.1), "behind it");
+        // The whirl: over it as it arrives, whichever way it comes.
+        let whirl = |dx: f32, speed: f32| {
+            let f = Foe {
+                winding: false,
+                attacking: true,
+                half_w: 44.0,
+                threat: Threat::Roll(speed),
+                ..poise(dx, AttackId::Whirl, speed.signum() as i8)
+            };
+            reads(f, 0.5).iter().any(|(_, k)| k.jump)
+        };
+        assert!(whirl(90.0, -380.0) && whirl(-90.0, 380.0));
+        assert!(!whirl(90.0, 380.0) && !whirl(260.0, -380.0));
+        // Tipped: from the heavy side past it to the light one, and up at the eye there.
+        let tip = |dx: f32| {
+            let f = poise(dx, AttackId::Tip, 1);
+            let f = Foe {
+                winding: false,
+                attacking: true,
+                eye: Some(f.feet + V2::new(5.0, -98.0)),
+                ..f
+            };
+            reads(f, 0.6)
+        };
+        let heavy = tip(-50.0);
+        assert!(heavy.iter().any(|(_, k)| k.left) && heavy.iter().all(|(_, k)| !k.right));
+        assert!(
+            tip(20.0).iter().any(|(_, k)| k.jump),
+            "beside the pillar: up"
+        );
     }
 
     #[test]
