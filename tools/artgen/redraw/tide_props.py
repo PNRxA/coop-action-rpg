@@ -18,8 +18,9 @@ from painter import Painter
 from palette import WHITE, hx
 import artkit as K
 import backdrop_kit as BK
-import tide_tiles as TT
-from tide_tiles import OUT
+
+from . import tide_tiles as TT
+from .tide_tiles import OUT
 
 
 def _r(six):
@@ -520,47 +521,26 @@ def lock_gate_wheel(ang=0.0):
 
 _WHEEL = math.radians(-60)
 
-PROPS = {
-    "water_surface": dict(cell=(16, 8), anchor=[0, 2], collision=None, rows=lambda: [
-        ("idle", [water_surface(f) for f in range(6)], 8, True)],
-        note="one tile of the Slackwater's water line, seamless in x and looping: put row 2 of the cell on the "
-             "surface height, repeat it across the basin, and fill below the cell with body colour (31,82,70,140) "
-             "fading to (14,47,42,180) over the first 60 px"),
-    "water_bubble": dict(cell=(8, 8), anchor=[4, 4], collision=None, rows=lambda: [
-        ("rise", [water_bubble(f) for f in range(4)], 6, False)],
-        note="rising bubble before the tide turns: grows for 3 frames, pops on the last"),
-    "tide_gauge": dict(cell=(16, 64), anchor=[8, 63], collision=None, rows=lambda: [
-        ("low", [tide_gauge("low", f) for f in range(2)], 2, True),
-        ("turning", [tide_gauge("turning", f) for f in range(6)], 8, True),
-        ("high", [tide_gauge("high", f) for f in range(2)], 2, True)],
-        note="tide post: its light stands at the foot (low), climbs with a blinking lamp (turning), or stands at the "
-             "top with the lamp lit (high)"),
-    "tide_bell": dict(cell=(16, 32), anchor=[2, 31], collision=None, rows=lambda: [
-        ("idle", [tide_bell()], 1, False),
-        ("ring", [tide_bell(f) for f in range(6)], 12, True)],
-        note="bell on a bracket post (post at the left); rings while the tide turns"),
-    "drowned_light": dict(cell=(16, 16), anchor=[8, 8], collision=None, rows=lambda: [
-        ("idle", [drowned_light(f) for f in range(6)], 7, True)],
-        note="a spent light adrift (float it over water; light colour e6ff80)"),
-    "ferry_boat": dict(cell=(96, 48), anchor=[48, 47], collision=None, rows=lambda: [
-        ("idle", [ferry_boat(f) for f in range(4)], 4, True)],
-        note="moored lantern-boat, prow to the right; lamp at (78, 17)"),
-    "harbour_lamp": dict(cell=(16, 48), anchor=[8, 47], collision=None, rows=lambda: [
-        ("idle", [harbour_lamp(f) for f in range(4)], 6, True)],
-        note="salt-crusted lantern on a post (what the Wicklure imitates); lamp at (7, 13)"),
-    "wreck_rib": dict(cell=(48, 64), anchor=[24, 63], collision=None, rows=lambda: [
-        ("idle", [wreck_rib()], 1, False)]),
-    "mooring_post": dict(cell=(16, 32), anchor=[8, 31], collision=None, rows=lambda: [
-        ("idle", [mooring_post()], 1, False)]),
-    "diving_bell": dict(cell=(48, 64), anchor=[24, 63], collision=None, rows=lambda: [
-        ("idle", [diving_bell(f) for f in range(4)], 3, True)],
-        note="lit porthole at (24, 34)"),
-    "net_rack": dict(cell=(32, 48), anchor=[16, 47], collision=None, rows=lambda: [
-        ("idle", [net_rack(f) for f in range(4)], 3, True)]),
-    "lock_gate_wheel": dict(cell=(32, 32), anchor=[16, 31], collision=None, rows=lambda: [
-        ("idle", [lock_gate_wheel(_WHEEL)], 1, False),
-        ("turn", [lock_gate_wheel(_WHEEL + k * math.pi / 6) for k in range(12)], 12, True)],
-        note="hand-wheel of a lock gate"),
+PROPS = {        # cells, anchors, speeds and notes are in layout.json
+    "water_surface": lambda: {"idle": [water_surface(f) for f in range(6)]},
+    "water_bubble": lambda: {"rise": [water_bubble(f) for f in range(4)]},
+    "tide_gauge": lambda: {
+        "low": [tide_gauge("low", f) for f in range(2)],
+        "turning": [tide_gauge("turning", f) for f in range(6)],
+        "high": [tide_gauge("high", f) for f in range(2)],
+    },
+    "tide_bell": lambda: {"idle": [tide_bell()], "ring": [tide_bell(f) for f in range(6)]},
+    "drowned_light": lambda: {"idle": [drowned_light(f) for f in range(6)]},
+    "ferry_boat": lambda: {"idle": [ferry_boat(f) for f in range(4)]},
+    "harbour_lamp": lambda: {"idle": [harbour_lamp(f) for f in range(4)]},
+    "wreck_rib": lambda: {"idle": [wreck_rib()]},
+    "mooring_post": lambda: {"idle": [mooring_post()]},
+    "diving_bell": lambda: {"idle": [diving_bell(f) for f in range(4)]},
+    "net_rack": lambda: {"idle": [net_rack(f) for f in range(4)]},
+    "lock_gate_wheel": lambda: {
+        "idle": [lock_gate_wheel(_WHEEL)],
+        "turn": [lock_gate_wheel(_WHEEL + k * math.pi / 6) for k in range(12)],
+    },
 }
 
 EDGE_OK = {k: ("bottom",) for k in PROPS}

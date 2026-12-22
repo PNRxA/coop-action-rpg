@@ -9,9 +9,9 @@ sides. One tone apart at most, no lit lip, so nobody takes it for something to s
 from __future__ import annotations
 
 import artkit as kit
-import tide_tiles as tide
 from artkit import EMBER, GOLD, INK, MOSS, WOOD, Spr, hx
 
+from . import tide_tiles as tide
 from .ruins_props import calm
 
 R = kit.R

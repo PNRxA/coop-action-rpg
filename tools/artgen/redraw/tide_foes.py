@@ -3,7 +3,7 @@
 Brinechoir (singing shells that mend their allies) and the Falselight boss (a hermit leviathan
 wearing a drowned lighthouse), plus their projectile / effect sheets.
 
-Same conventions as enemies.py - enemies4.py: facing right, feet on the bottom row for ground
+Conventions: facing right, feet on the bottom row for ground
 kinds. Cells may be non-square here. The Slackwater look: salt-cream shell, verdigris brass and
 wine shadows inside a near-black wine outline, lit from within by "drowned light" (lime-gold).
 Every exact lime-gold tone (`LIGHT`) goes into the emissive overlay, nothing else does.
@@ -22,6 +22,8 @@ import raster as R
 import artkit as K
 from painter import Painter
 from palette import hx
+
+from . import pixels
 
 OUT = hx("16080f")
 
@@ -2199,65 +2201,33 @@ def brinechoir_puff_fx():
     return [("puff", out)]
 
 
+def _rows(fn):
+    """{animation: frames} of a drawing function that returns [(animation, frames, ...)]."""
+    return lambda: {row[0]: [pixels(f) for f in row[1]] for row in fn()}
+
+
+# Cells, anchors, speeds, hitboxes and the boss's lamp points are in layout.json.
 ENEMIES = {
-    "wicklure": (wicklure_frames, [18, 47], "Wicklure", "lantern mimic (ambusher)"),
-    "ballastback": (ballastback_frames, [20, 39], "Ballastback", "rolling crab"),
-    "knelljelly": (knelljelly_frames, [20, 20], "Knelljelly", "bell jelly, floating (anchor = cell centre)"),
-    "inkcuttle": (inkcuttle_frames, [24, 24], "Inkcuttle", "ink spitter, swimming (anchor = cell centre)"),
-    "oarsman": (oarsman_frames, [26, 63], "Drowned Oarsman", "duelist"),
-    "brinechoir": (brinechoir_frames, [23, 47], "Brinechoir", "mender"),
-    "ferrymaster": (ferrymaster_frames, [26, 63], "The Ferrymaster", "elite duelist"),
-    "falselight": (falselight_frames, [96, 159], "The Falselight", "boss (beacon)"),
+    "wicklure": _rows(wicklure_frames),
+    "ballastback": _rows(ballastback_frames),
+    "knelljelly": _rows(knelljelly_frames),
+    "inkcuttle": _rows(inkcuttle_frames),
+    "oarsman": _rows(oarsman_frames),
+    "brinechoir": _rows(brinechoir_frames),
+    "ferrymaster": _rows(ferrymaster_frames),
+    "falselight": _rows(falselight_frames),
 }
-
-PACKED = {"falselight": 8}
-
-FX = {
-    "knelljelly_ring": (knelljelly_ring_fx, (96, 96), [48, 48], {"toll": {"fps": 14, "loop": False}}),
-    "inkcuttle_bolt": (inkcuttle_bolt_fx, (16, 16), [8, 8], {"fly": {"fps": 10, "loop": True}}),
-    "inkcuttle_cloud": (inkcuttle_cloud_fx, (48, 32), [24, 16], {"linger": {"fps": 6, "loop": True}}),
-    "oarsman_wave": (oarsman_wave_fx, (24, 16), [12, 15], {"roll": {"fps": 12, "loop": True}}),
-    "ferrymaster_lamp": (ferrymaster_lamp_fx, (16, 16), [8, 8], {"fly": {"fps": 12, "loop": True}}),
-    "brinechoir_note": (brinechoir_note_fx, (16, 16), [8, 8], {"float": {"fps": 8, "loop": True}}),
-    "brinechoir_puff": (brinechoir_puff_fx, (24, 24), [12, 12], {"puff": {"fps": 12, "loop": False}}),
-    "falselight_barnacle": (falselight_barnacle_fx, (16, 16), [8, 8],
-                            {"fly": {"fps": 10, "loop": True}, "burst": {"fps": 14, "loop": False}}),
-    "falselight_flare": (falselight_flare_fx, (16, 24), [8, 18], {"fall": {"fps": 12, "loop": True}}),
-    "falselight_wave": (falselight_wave_fx, (32, 24), [16, 23], {"wave": {"fps": 12, "loop": True}}),
-    "falselight_beam_flash": (falselight_beam_flash_fx, (48, 48), [24, 24], {"flash": {"fps": 14, "loop": False}}),
+ENEMY_FX = {
+    "knelljelly_ring": _rows(knelljelly_ring_fx),
+    "inkcuttle_bolt": _rows(inkcuttle_bolt_fx),
+    "inkcuttle_cloud": _rows(inkcuttle_cloud_fx),
+    "oarsman_wave": _rows(oarsman_wave_fx),
+    "ferrymaster_lamp": _rows(ferrymaster_lamp_fx),
+    "brinechoir_note": _rows(brinechoir_note_fx),
+    "brinechoir_puff": _rows(brinechoir_puff_fx),
+    "falselight_barnacle": _rows(falselight_barnacle_fx),
+    "falselight_flare": _rows(falselight_flare_fx),
+    "falselight_wave": _rows(falselight_wave_fx),
+    "falselight_beam_flash": _rows(falselight_beam_flash_fx),
 }
-
-META = {
-    "wicklure": {"hitbox": [12, 3, 12, 44], "hp_tier": "low", "contact_damage": True,
-                 "behaviour": "disguise until a player is near; windup (reared S neck, jaws open, white flame) -> snap "
-                              "(reaches 44 px ahead of the post) -> recover (stretched on the floor: the opening)"},
-    "ballastback": {"hitbox": [6, 13, 28, 26], "hp_tier": "mid", "contact_damage": True,
-                    "behaviour": "tuck -> roll (loop) -> dizzy (on its back: the opening)"},
-    "knelljelly": {"hitbox": [10, 8, 20, 20], "hp_tier": "low", "contact_damage": True,
-                   "behaviour": "drifts; charge (swells, stiff arms) -> toll (knelljelly_ring) -> recover (limp)"},
-    "inkcuttle": {"hitbox": [10, 16, 26, 15], "hp_tier": "low", "contact_damage": True, "projectile": "inkcuttle_bolt",
-                  "projectile_spawn": [43, 24],
-                  "behaviour": "aim (swollen, arms drawn to a point) -> spit; jet backward leaves inkcuttle_cloud"},
-    "oarsman": {"hitbox": [17, 27, 18, 36], "hp_tier": "mid", "contact_damage": True,
-                "behaviour": "sweep_windup (low, oar behind) -> sweep; over_windup (tall, oar overhead) -> overhead "
-                             "(oarsman_wave); recover (leaning on the oar)"},
-    "brinechoir": {"hitbox": [11, 17, 24, 30], "hp_tier": "mid", "contact_damage": True,
-                   "behaviour": "chant (loop, breakable) -> sing (heals allies); puff when cornered"},
-    "ferrymaster": {"hitbox": [16, 23, 20, 40], "hp_tier": "elite", "contact_damage": True, "projectile": "ferrymaster_lamp",
-                    "projectile_spawn": [45, 27],
-                    "behaviour": "the oarsman's moves, and throw_windup (lamp held up behind) -> throw"},
-    "falselight": {"hitbox": [54, 95, 84, 64], "hp_tier": "boss", "contact_damage": True,
-                   "behaviour": "beacon boss; rows carry _2 / _3 for its phases: whole, cracked, out of the tower"},
-}
-
-
-def points():
-    """Sheet pixels of the lamp (drawn poses, so call after falselight_frames): `lamp`, `lamp_2`,
-    `lamp_3` in idle, and per pose where the lamp moves (first frame of the row)."""
-    out = {"feet": [96, 159]}
-    for (ph, pose), c in LAMPS.items():
-        if c is None or pose not in ("idle", "beam", "surge", "cast", "rest"):
-            continue
-        key = "lamp" + ("" if pose == "idle" else "_" + pose) + ("" if ph == 1 else f"_{ph}")
-        out[key] = [int(c[0]), int(c[1])]
-    return out
+ENEMY_GLOW = dict.fromkeys(ENEMIES, glow_overlay)

@@ -16,7 +16,7 @@ from PIL import Image
 
 import raster as R
 import redraw
-import tide_tiles
+from redraw import tide_tiles
 from painter import Painter, ramp
 from palette import *  # noqa: F401,F403
 
@@ -63,7 +63,7 @@ BIOMES = {
         # rope-and-slat bridges: weathered grey wood, rose bindings
         plank=ramp(hx("2e2a2c"), hx("5e5652"), hx("8e8276"), hx("bcae9c"), hx("e8dcc8")), plank_moss=hx("c06478"),
         fleck=(hx("7a9a96"), AQUA)),
-    # The Slackwater: coral limestone under salt crust (drawn by tide_tiles.py).
+    # The Slackwater: coral limestone under salt crust (drawn by redraw/tide_tiles.py).
     "tide": tide_tiles.BIOME,
 }
 

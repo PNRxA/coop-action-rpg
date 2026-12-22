@@ -5,7 +5,7 @@ from __future__ import annotations
 
 import artkit as kit
 from artkit import INK, Spr, ramp
-from tide_tiles import BRASS, CORAL, KELP, LAV, LIGHT, SALT, TAR
+from .tide_tiles import BRASS, CORAL, KELP, LAV, LIGHT, SALT, TAR
 
 from .resource_nodes import JOINTS, LATE, SWAY, basin, done, edge, glint, leaf, piece, rim, rock, soil, tidy
 

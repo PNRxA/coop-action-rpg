@@ -9,7 +9,7 @@ import numpy as np
 import raster as R
 from painter import Painter, ramp
 from palette import *  # noqa: F401,F403
-from tide_tiles import BRASS_R as TBRASS_R, CORAL_R, KELP_R, LAV_R, LIGHT_R, OUT as TIDE_OUT, REED_R, SALT_R, TAR_R, VERD_R
+from redraw.tide_tiles import BRASS_R as TBRASS_R, CORAL_R, KELP_R, LAV_R, LIGHT_R, OUT as TIDE_OUT, REED_R, SALT_R, TAR_R, VERD_R
 from skill_art import dot, plaque
 
 STEEL_R = ramp(STEEL_D, STEEL_D, STEEL, STEEL_L, WHITE)

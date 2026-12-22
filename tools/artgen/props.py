@@ -89,8 +89,6 @@ import trials_art as _trials  # noqa: E402
 PROPS.update(_trials.PROPS)
 import lodgings_art as _lodgings  # noqa: E402
 PROPS.update(_lodgings.PROPS)
-import tide_art as _tide  # noqa: E402
-PROPS.update(_tide.PROPS)
 
 
 def _legacy(key, spec):

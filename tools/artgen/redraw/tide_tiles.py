@@ -645,3 +645,18 @@ EXTRA_TERRAIN = [
     ("c_alt9", (6, 8), _nb(), 9, "centre fill variant: pale lens"),
     ("c_alt10", (7, 8), _nb(), 10, "centre fill variant: dissolved pits"),
 ]
+
+
+def _tile(t):
+    """One cell of the sheet by its manifest entry (names and neighbours: tiles.py)."""
+    import tiles
+    kind, name = t["kind"], t["name"]
+    if kind == "terrain":
+        nb, variant = next((nb, var) for n, _, nb, var, _ in tiles.TERRAIN + EXTRA_TERRAIN if n == name)
+        return terrain(nb, variant)
+    if kind == "one_way_platform":
+        return platform(next(k for n, _, k in tiles.PLATFORMS if n == name))
+    return tiles.detail_cell("tide", name) if kind == "detail" else decor(name)
+
+
+TILES = {"tide": _tile}

@@ -27,7 +27,7 @@ import rig
 from compose import over, tint
 from painter import Painter, ramp
 from palette import *  # noqa: F401,F403
-from tide_tiles import BRASS_R as TBRASS_R, GLASS_R, LIGHT_R, OUT as TIDE_OUT, ROPE_R, SALT_R, TAR_R, VERD_R
+from redraw.tide_tiles import BRASS_R as TBRASS_R, GLASS_R, LIGHT_R, OUT as TIDE_OUT, ROPE_R, SALT_R, TAR_R, VERD_R
 
 CELL = rig.CELL
 

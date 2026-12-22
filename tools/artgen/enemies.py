@@ -112,7 +112,6 @@ def _legacy_fx(key, spec):
 def build(out_root):
     import enemies3
     import enemies4
-    import enemies5
     d = os.path.join(out_root, "enemies")
     os.makedirs(d, exist_ok=True)
 

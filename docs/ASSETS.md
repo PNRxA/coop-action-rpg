@@ -184,7 +184,7 @@ fall back to the table above. Names must match the table.
   `soughmother_lance`, `soughmother_debris`, `soughmother_wave` (ground: `shockwave`)). The
   Galewell look: pale bone and slate bodies, rose cloth streamers and teal eyes / gills (kept
   bright by the glow overlays), read by value and silhouette against the pale chasm.
-- Act 5 (`tools/artgen/enemies5.py` with the shared kit `artkit.py`; cells may be non-square;
+- Act 5 (`tools/artgen/redraw/tide_foes.py` with the shared kit `artkit.py`; cells may be non-square;
   the last frame of every windup row is meant to be held; deaths end in a settled heap): `wicklure` (64x48, post at x = 18;
   its `disguise` copies `props/harbour_lamp.png` pixel for pixel in `LAMP_ROWS`:
   `disguise`, `windup`, `snap`, `recover`, `hurt`, `death`), `ballastback` (40x40: `idle`, `walk`,
@@ -202,7 +202,7 @@ fall back to the table above. Names must match the table.
   `meta.points` holds the sheet pixel of the lamp per phase (`lamp`, `lamp_2`, `lamp_3`) and for
   the poses that move it (`lamp_beam*`, `lamp_surge*`, `lamp_cast_3`, `lamp_rest`). The look:
   salt-cream shell, verdigris brass, wine shadows, lime-gold drowned light; the glow overlay is
-  exactly the three `enemies5.LIGHT` tones.
+  exactly the three `tide_foes.LIGHT` tones.
 - The **Kilnwraith** is drawn at boss scale: 96x96 cells, anchor (48, 95), same rows as above
   (`sprite_feet` [48, 95] in `godot/data/enemies.json`; its hurtbox is unchanged, 26x40).
 - **Emissive overlays**: `enemies.build` derives a `<kind>_glow.png` for every kind without a
@@ -271,12 +271,12 @@ fall back to the table above. Names must match the table.
   the scene mood tints them.
 - **Slackwater drawing**: made to the redraw's standard with the shared `artkit.py` and `backdrop_kit.py` (form
   shading in flat hue-shifted tones, one light from the upper right, the 640-periodic parallax
-  canvas). `tide_tiles.py` draws the tileset; its sheet has a ninth row (`t_alt1-3`, `b_alt1`,
+  canvas). `redraw/tide_tiles.py` draws the tileset; its sheet has a ninth row (`t_alt1-3`, `b_alt1`,
   `l_alt1`, `r_alt1`, `c_alt9-10`): variants with the same neighbours as `t`, `b`, `l`, `r` and
   `c`, which the autotiler picks at random by `centre_weight`, so the lip does not repeat every
-  tile. `tide_backdrop.py` draws `tide_bg_*`: three cave mouths opening on a black sea with a
+  tile. `redraw/tide_backdrop.py` draws `tide_bg_*`: three cave mouths opening on a black sea with a
   drowned harbour's lights; a wreck, a jetty and a leaning lighthouse; nets and kelp.
-- **Slackwater props (`tools/artgen/tide_art.py`)**: `water_surface` (16x8, 6 frames, seamless in
+- **Slackwater props (`tools/artgen/redraw/tide_props.py`)**: `water_surface` (16x8, 6 frames, seamless in
   x; row 2 of the cell is the surface height, repeat it across a basin and fill below it with
   (31,82,70,140) fading to (14,47,42,180)), `water_bubble` (8x8, `rise`), `tide_gauge` (16x64:
   `low`, `turning`, `high`; the light in its tube stands at the foot, climbs, or stands at the

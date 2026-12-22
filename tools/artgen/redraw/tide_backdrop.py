@@ -443,4 +443,4 @@ def near():
     return c.a
 
 
-BACKGROUNDS = ("tide", [("tide_bg_far", far, 0.15), ("tide_bg_mid", mid, 0.4), ("tide_bg_near", near, 1.25)])
+BACKGROUNDS = {"tide_bg_far": far, "tide_bg_mid": mid, "tide_bg_near": near}
