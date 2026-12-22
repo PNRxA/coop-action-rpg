@@ -334,7 +334,8 @@ so do the Slackwater's (act 5) materials, goods, meals, tonic, bomb, relics and 
 Shaders (`godot/shaders/`): `hit_flash.gdshader` (white/red flash on enemies and characters, one
 material per object with children inheriting it; it also applies the readability lift of the
 lighting model through the global uniform `lantern_lift`, declared in `project.godot`
-`[shader_globals]`), `enemy_rim.gdshader` (the telegraph / stun outline, a copy of the enemy's
+`[shader_globals]`; `keep_lines` holds the flash off a sprite's dark tones: the Soughmother, too large
+to go all white), `enemy_rim.gdshader` (the telegraph / stun outline, a copy of the enemy's
 frame above its glow; parameters from `logic/telegraph_look.rs`), `soft_light.gdshader` (lit tiles
 and props, see *Lighting*) and `low_health_vignette.gdshader`. Every VFX sheet is drawn unshaded
 (emissive) under the lighting.
