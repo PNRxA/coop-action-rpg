@@ -234,7 +234,7 @@ fall back to the table above. Names must match the table.
   `group`/`part`/`depth` for 2x2 and 1x1 buried features, `backwall` levels 1-2, `foreground`)
   plus `debris_1/2` floor clutter.
 - **Rock materials** (`tiles._material`, per biome `material`): packed earth in wavy strata
-  (ruins), a toroidal Voronoi of cracked crystal facets (caverns) and soot-brick courses
+  (old ruins sheet) and soot-brick courses
   (foundry) — big, flat-valued structure instead of per-pixel speckle. The foundry's top
   surface is a brass edge plate with rivets and slag drips (`lip: "plate"`); its back wall is
   cool slate so the warm rock and brass read in front of it. `shade_1-3` are flat translucent

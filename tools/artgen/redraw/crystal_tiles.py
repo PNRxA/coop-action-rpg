@@ -188,7 +188,9 @@ def terrain(solid, variant=0):
 
 
 # --- platforms -------------------------------------------------------------------------------
-PK = {"K": INK, "1": QUARTZ[0], "2": QUARTZ[1], "3": QUARTZ[2], "4": hx("8b9dc8"), "5": QUARTZ[3], "6": hx("bccbdb"),
+# milky quartz, warmer and paler than all rock and ice: the caverns' blue ambient takes half of it away
+# and the slab must still stand off the blue air when no lantern is near
+PK = {"K": INK, "1": QUARTZ[0], "2": QUARTZ[1], "3": hx("8583a8"), "4": hx("bdb4c0"), "5": hx("e2d8cc"), "6": hx("f8f0dc"),
       "r": ROCK[1], "s": ROCK[3], "t": ROCK[4], "u": ROCK[5], "c": FROST[2], "d": FROST[3]}
 SLABS = [                           # 16-periodic: two slabs of different length, split on the slant
     "6666656666666666",
