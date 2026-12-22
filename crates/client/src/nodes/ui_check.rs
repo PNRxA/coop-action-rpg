@@ -24,6 +24,57 @@ use godot::classes::{
 };
 use godot::prelude::*;
 
+/// Pixels of the 640x360 view under anything the UI layers draw (frames, strips, bars, pictures,
+/// text; not full-view overlays), as a share of the view. The UI tour logs it for the HUD screens:
+/// a restyle must not cover more of the play area.
+pub fn coverage(root: Gd<Node>) -> f32 {
+    fn walk(n: &Gd<Node>, on: bool, grid: &mut [bool]) {
+        let mut on = on;
+        if let Ok(l) = n.clone().try_cast::<CanvasLayer>() {
+            // Layers under the UI show the world itself, those above are debug overlays.
+            on = l.is_visible() && (0..100).contains(&l.get_layer()) && !l.is_following_viewport();
+        }
+        if let Ok(c) = n.clone().try_cast::<Control>() {
+            if !c.is_visible() || c.get_modulate().a < 0.05 {
+                return;
+            }
+            let frame = c.clone().try_cast::<PanelContainer>().is_ok()
+                || c.clone().try_cast::<Panel>().is_ok()
+                || c.clone().try_cast::<TextureRect>().is_ok()
+                || c.clone().try_cast::<godot::classes::Range>().is_ok()
+                || c.clone()
+                    .try_cast::<ColorRect>()
+                    .is_ok_and(|r| r.get_color().a > 0.05);
+            let text = text_of(&c).map(|t| ink_rect(&c, &t));
+            let strip = c.clone().try_cast::<Label>().is_ok()
+                && c.get_theme_stylebox("normal")
+                    .is_some_and(|s| s.get_class() != "StyleBoxEmpty");
+            let r = match text {
+                Some(_) if strip => Some(c.get_global_rect()),
+                Some(t) => Some(t),
+                None if frame => Some(c.get_global_rect()),
+                None => None,
+            };
+            if on
+                && let Some(r) = r.and_then(|r| intersect(r, VIEW))
+                && r.size.x * r.size.y < VIEW.size.x * VIEW.size.y * 0.6
+            {
+                for y in r.position.y as usize..(r.end().y.ceil() as usize).min(360) {
+                    for x in r.position.x as usize..(r.end().x.ceil() as usize).min(640) {
+                        grid[y * 640 + x] = true;
+                    }
+                }
+            }
+        }
+        for ch in n.get_children().iter_shared() {
+            walk(&ch, on, grid);
+        }
+    }
+    let mut grid = vec![false; 640 * 360];
+    walk(&root, false, &mut grid);
+    grid.iter().filter(|b| **b).count() as f32 / grid.len() as f32
+}
+
 /// One finding.
 #[derive(Debug, Clone)]
 pub struct Issue {

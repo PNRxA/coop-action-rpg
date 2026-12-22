@@ -512,6 +512,11 @@ impl Game {
         if let Some(name) = t.pending.take() {
             let root = self.base().get_tree().get_root().upcast::<Node>();
             t.issues += crate::nodes::ui_check::check_and_log(root, name);
+            if name.starts_with("hud_") {
+                let root = self.base().get_tree().get_root().upcast::<Node>();
+                let c = crate::nodes::ui_check::coverage(root) * 100.0;
+                godot_print!("[ui-tour] {name}: the HUD covers {c:.2}% of the view");
+            }
             let (full, all) = crate::nodes::display::scaled_counts();
             if crate::nodes::display::ui_scale() > 1.0 {
                 godot_print!("[ui-tour] {name}: {full} of {all} pieces at the asked UI scale");

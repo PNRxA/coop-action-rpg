@@ -58,7 +58,7 @@ fn label(text: &str, color: Color) -> Gd<Label> {
     );
     l.add_theme_constant_override("outline_size", 2);
     crate::nodes::theme::text_shadow(&mut l);
-    l.add_theme_constant_override("line_spacing", 0);
+    l.add_theme_constant_override("line_spacing", 1);
     l.set_mouse_filter(MouseFilter::IGNORE);
     l
 }
@@ -76,7 +76,7 @@ impl QuestHud {
         panel.set_mouse_filter(MouseFilter::IGNORE);
         let mut list = VBoxContainer::new_alloc();
         list.set_custom_minimum_size(Vector2::new(WIDTH, 0.0));
-        list.add_theme_constant_override("separation", 0);
+        list.add_theme_constant_override("separation", 1);
         list.set_mouse_filter(MouseFilter::IGNORE);
         panel.add_child(&list);
         root.add_child(&panel);

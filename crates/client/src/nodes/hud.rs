@@ -304,8 +304,8 @@ impl Hud {
         ));
         let mut badge = PanelContainer::new_alloc();
         let mut badge_style = theme::piece_style("level_badge");
-        badge_style.set_content_margin(godot::builtin::Side::TOP, 0.0);
-        badge_style.set_content_margin(godot::builtin::Side::BOTTOM, 2.0);
+        badge_style.set_content_margin(godot::builtin::Side::TOP, 1.0);
+        badge_style.set_content_margin(godot::builtin::Side::BOTTOM, 1.0);
         badge.add_theme_stylebox_override("panel", &badge_style);
         badge.set_position(Vector2::new(5.0, 27.0));
         badge.set_custom_minimum_size(Vector2::new(24.0, 11.0));
@@ -316,7 +316,7 @@ impl Hud {
         frame.add_child(&badge);
 
         let mut name = outlined("", theme::COL_TEXT);
-        name.set_position(Vector2::new(36.0, 1.0));
+        name.set_position(Vector2::new(36.0, 2.0));
         name.set_size(Vector2::new(BAR_W, 10.0));
         name.set_clip_text(true);
         frame.add_child(&name);

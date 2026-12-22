@@ -222,14 +222,14 @@ impl Game {
             b.set_custom_minimum_size(Vector2::new(136.0, 27.0));
             b.add_child(&icon(&def.icon_key(), Vector2::new(4.0, 5.0)));
             let mut name = label(&def.name, "");
-            name.set_position(Vector2::new(23.0, 1.0));
+            name.set_position(Vector2::new(23.0, 5.0));
             name.set_size(Vector2::new(80.0, 12.0));
             name.set_clip_text(true);
             b.add_child(&name);
             let mut lv = label(&lvl.to_string(), "");
             lv.add_theme_color_override("font_color", theme::COL_ACCENT);
             lv.set_horizontal_alignment(godot::global::HorizontalAlignment::RIGHT);
-            lv.set_position(Vector2::new(100.0, 1.0));
+            lv.set_position(Vector2::new(100.0, 5.0));
             lv.set_size(Vector2::new(32.0, 12.0));
             b.add_child(&lv);
             let mut bar = xp_bar(frac, 108.0, 3.0);
@@ -238,7 +238,7 @@ impl Game {
             let unspent = c.skills.unspent(&def.id);
             if unspent > 0 {
                 let mut u = small(&format!("+{unspent}"), theme::COL_GOOD);
-                u.set_position(Vector2::new(104.0, 10.0));
+                u.set_position(Vector2::new(104.0, 11.0));
                 u.set_size(Vector2::new(28.0, 8.0));
                 u.set_horizontal_alignment(godot::global::HorizontalAlignment::RIGHT);
                 b.add_child(&u);

@@ -187,9 +187,8 @@ impl CombatHud {
                 // panel (it used to run past the screen edge).
                 let mut line = godot::classes::HBoxContainer::new_alloc();
                 line.add_theme_constant_override("separation", theme::SP_M);
-                line.set_custom_minimum_size(Vector2::new(BAR_W, 11.0));
+                line.set_custom_minimum_size(Vector2::new(BAR_W, 9.0));
                 let mut label = label("", "DimLabel");
-                // (At 0 px the HP bar was drawn over the bottom of the name's letters.)
                 label.set_vertical_alignment(godot::global::VerticalAlignment::TOP);
                 label.set_h_size_flags(godot::classes::control::SizeFlags::EXPAND_FILL);
                 let mut status = self::label("", "DimLabel");
@@ -214,9 +213,8 @@ impl CombatHud {
         }
         for (r, e) in self.rows.iter_mut().zip(entries) {
             let mark = if e.authority { "*" } else { "" };
-            // 20 characters fit the row at the small font: the status gets what it needs
-            // (at most 11), the name the rest. "C12" is the Combat level; the state is a word,
-            // never colour alone.
+            // The status gets what it needs (at most 11 characters), the name the rest of the
+            // row. "C12" is the Combat level; the state is a word, never colour alone.
             let status = if let Some(z) = &e.elsewhere {
                 short(z, 11)
             } else if e.dead {
@@ -227,8 +225,8 @@ impl CombatHud {
                 format!("C{} {}", e.level, e.bearing)
             };
             let status = short(status.trim_end(), 11);
-            let room = 20usize.saturating_sub(status.chars().count() + 1);
-            let name = short(&format!("{mark}{}", e.name), room.max(5));
+            let room = BAR_W - text_width(&r.status, &status) - theme::SP_M as f32;
+            let name = fit(&r.label, &format!("{mark}{}", e.name), room);
             if r.label.get_text() != name.as_str() {
                 r.label.set_text(&name);
             }
@@ -281,4 +279,25 @@ fn short(text: &str, max: usize) -> String {
         let head: String = text.chars().take(max.saturating_sub(1)).collect();
         format!("{head}~")
     }
+}
+
+/// Width of `text` in the font of `l`.
+fn text_width(l: &Gd<Label>, text: &str) -> f32 {
+    l.get_theme_font("font").map_or(0.0, |f| {
+        f.get_string_size_ex(text)
+            .font_size(l.get_theme_font_size("font_size"))
+            .done()
+            .x
+    })
+}
+
+/// `text` cut to `width` pixels in the font of `l`.
+fn fit(l: &Gd<Label>, text: &str, width: f32) -> String {
+    let mut n = text.chars().count();
+    let mut out = text.to_owned();
+    while n > 5 && text_width(l, &out) > width {
+        n -= 1;
+        out = short(text, n);
+    }
+    out
 }
