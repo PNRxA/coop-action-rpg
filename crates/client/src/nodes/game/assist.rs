@@ -25,9 +25,19 @@ pub(super) fn shares() -> Shares {
     }
 }
 
+/// A wind-up as it began.
+#[derive(Clone, Copy)]
+struct Seen {
+    attack: AttackId,
+    at: f32,
+    /// The length it was given (on a puppet: what was left when it was first seen).
+    set: f32,
+    others: usize,
+}
+
 thread_local! {
-    /// `--assist-log`: wind-ups under way (attack, when it began). `None`: not asked for.
-    static WINDUPS: RefCell<Option<BTreeMap<EntityId, (AttackId, f32)>>> =
+    /// `--assist-log`: wind-ups under way. `None`: not asked for.
+    static WINDUPS: RefCell<Option<BTreeMap<EntityId, Seen>>> =
         RefCell::new(asked("--assist-log").then(BTreeMap::new));
 }
 
@@ -69,34 +79,42 @@ impl Game {
         }
     }
 
-    /// `--assist-log`: how long each wind-up really was on this screen, authority or not.
+    /// `--assist-log`: how long each wind-up really was on this screen (with every hit-stop in
+    /// it) and how long it was set to be, authority or not.
     pub(super) fn assist_log(&self, s: &Session) {
-        WINDUPS.with_borrow_mut(|w| {
-            let Some(open) = w else { return };
+        WINDUPS.with_borrow_mut(|open| {
+            let Some(open) = open else { return };
             for (id, e) in &s.enemies {
                 let e = e.bind();
                 let b = e.brain();
                 let now = b.winding_up().then_some(b.n);
                 let was = open.get(id).copied();
-                if was.map(|(n, _)| n) == now {
+                if was.map(|w| w.attack) == now {
                     continue;
                 }
-                if let Some((n, t)) = was {
+                if let Some(w) = was {
                     // (Cut short by a hit: not a measure.)
                     let whole = matches!(b.mode, Mode::Attack | Mode::Fall);
                     godot_print!(
-                        "[assist] windup e={} k={} {} {:.2}s{} others={}",
+                        "[assist] windup e={} k={} {} {:.2}s{} set={:.2} others={}",
                         id.0,
                         b.def.key,
-                        n.name(),
-                        s.time - t,
+                        w.attack.name(),
+                        s.time - w.at,
                         if whole { "" } else { " cut" },
-                        s.remotes.len()
+                        w.set,
+                        w.others
                     );
                     open.remove(id);
                 }
                 if let Some(n) = now {
-                    open.insert(*id, (n, s.time));
+                    let seen = Seen {
+                        attack: n,
+                        at: s.time,
+                        set: b.t,
+                        others: s.remotes.len(),
+                    };
+                    open.insert(*id, seen);
                 }
             }
         });
