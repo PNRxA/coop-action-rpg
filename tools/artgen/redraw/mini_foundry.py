@@ -858,7 +858,7 @@ def gantry(x=40, y=60, lean=0.0, sway=(0, 14), spread=0.35, eye=1, heat=1.0, loo
     for a in puff:
         p.steam(*a, soft=True)
     q0 = local((x, y), lean)
-    q = lambda *pts: q0(*[(u, -v) for u, v in pts])                  # noqa: E731
+    q = lambda *pts: q0(*[(u, -v * 0.88) for u, v in pts])           # noqa: E731
     # chain and claw below
     kn = (x + sway[0], y + sway[1])
     if not tuck:
@@ -869,23 +869,27 @@ def gantry(x=40, y=60, lean=0.0, sway=(0, 14), spread=0.35, eye=1, heat=1.0, loo
         p.put(g, E[4 if hold == 1 else 5])
         p.put(g & ~R.shift(g, 0, 1), E[5 if hold == 1 else 6])
         p.put(g & ~R.shift(g, 0, -1), E[3])
-    grab(p, kn, spread, IRON, claw_heat, 1.0, cdeg)
+    grab(p, kn, spread, IRON, claw_heat, 1.22, cdeg)
     # the trolley: a yoke and two flanged wheels
     tq0 = local((q((0, 28))[0][0] + trolley[0], q((0, 28))[0][1] + trolley[1]), lean * 0.4 + trolley[2])
     tq = lambda *pts: tq0(*[(u, -v) for u, v in pts])                # noqa: E731
-    yk = p.poly(tq((-4, -3), (-7, 4), (-14, 6), (-14, 9.6), (14, 9.6), (14, 6), (7, 4), (4, -3)))
-    p.plate(yk, IRON, 3, 1, 1)
-    for u in (-10, 10):
-        c = tq((u, 11.5))[0]
-        w = p.ell(c[0], c[1], 5.4, 5.4)
+    for u in (-12.5, 12.5):                                          # flanged wheels, half sunk in the beam
+        c = tq((u, 10.5))[0]
+        w = p.ell(c[0], c[1], 6.0, 6.0)
         p.ring(w, IRON[1])
-        p.tone(w, IRON, p.ball_t(c[0], c[1], 5.4, 5.4), outline=False, th=(0.2, 0.42, 0.72, 2))
-        h = p.ell(c[0], c[1], 3.4, 3.4)
+        p.tone(w, IRON, p.ball_t(c[0], c[1], 6, 6), outline=False, th=(0.2, 0.42, 0.72, 2))
+        h = p.ell(c[0], c[1], 3.8, 3.8)
         p.put(h, SOOT[2])
         for j in range(2):
-            a, b = K.polar(*c, 3, spin + j * 90), K.polar(*c, 3, spin + 180 + j * 90)
+            a, b = K.polar(*c, 3.4, spin + j * 90), K.polar(*c, 3.4, spin + 180 + j * 90)
             p.put(p.line((a[0] - 0.5, a[1] - 0.5), (b[0] - 0.5, b[1] - 0.5)) & h, IRON[5])
         p.put(p.ell(c[0], c[1], 1.4, 1.4), BRASS[5])
+    p.plate(p.poly(tq((-6, -3), (-8, 5), (8, 5), (6, -3))), IRON, 3, 1, 0)
+    bm = p.poly(tq((-22, 3.6), (-22, 8.4), (22, 8.4), (22, 3.6), (18, 2.4), (-18, 2.4)))
+    p.plate(bm, SOOT, 5, 1, 2)
+    for u in (-19, -6, 5, 18):
+        c = tq((u, 6.4))[0]
+        p.put(p.rect(c[0], c[1], c[0] + 1, c[1] + 1) & bm, BRASS[5])
     # counterweight behind, winch drum in front: the shoulders of the thing
     cw = p.poly(q((-22, 21), (-15, 22), (-15, 6), (-20, 5), (-23, 9)))
     p.plate(cw, SOOT, 4, 1, 1)
@@ -908,26 +912,27 @@ def gantry(x=40, y=60, lean=0.0, sway=(0, 14), spread=0.35, eye=1, heat=1.0, loo
     p.put(seam_, IRON[1])
     # a roof lip like a cap's brim, over the eye
     # the furnace eye
-    c = q((4.6, 12.6))[0]
-    d = p.ell(c[0], c[1], 9.4, 8.8)
+    c = q((5.4, 11.6))[0]
+    d = p.ell(c[0], c[1], 8.0, 7.6)
     p.ring(d & m | d, IRON[1])
-    p.tone(d, BRASS, p.ball_t(c[0], c[1], 9.4, 8.8), outline=False, th=(0.2, 0.42, 0.72, 2))
-    g = p.ell(c[0], c[1], 7.0, 6.4)
+    p.tone(d, BRASS, p.ball_t(c[0], c[1], 8.0, 7.6), outline=False, th=(0.2, 0.42, 0.72, 2))
+    g = p.ell(c[0], c[1], 5.8, 5.4)
     p.put(R.dilate(g) & d, BRASS[1])
     p.fire(g, heat if eye else 0.1, f)
     if not eye:
-        p.put(g, SOOT[1])
-        p.put(g & p.poly([(c[0] - 9, c[1] + 3), (c[0] + 9, c[1] + 3), (c[0] + 9, c[1] + 9), (c[0] - 9, c[1] + 9)]), E[2])
+        p.put(g, IRON[3])
+        p.put(g & p.rect(c[0] - 9, c[1] + 2, c[0] + 9, c[1] + 2), IRON[1])
+        p.put(g & p.rect(c[0] - 3, c[1] + 3, c[0] + 3, c[1] + 3), E[2])
     else:
-        i = p.ell(c[0] + look[0], c[1] + look[1], 3.3 if eye == 1 else 2.6, 4.2 if eye == 1 else 5.0) & g
+        i = p.ell(c[0] + look[0], c[1] + look[1], 2.7 if eye == 1 else 1.9, 3.4 if eye == 1 else 4.4) & g
         p.put(i, E[1])
         p.put(p.ell(c[0] + look[0] + 0.6, c[1] + look[1] - 1.2, 1.2, 1.2) & i, E[6])
     if lid > 0:
         X, Y = R.grid(80, 80)
-        l = g & (Y < c[1] - 6.4 + 12.8 * lid)
+        l = g & (Y < c[1] - 5.4 + 10.8 * lid)
         p.put(l, IRON[3])
         p.put(l & ~R.shift(l, 0, -1), IRON[1])
-    br = p.poly(q((-6.6, 21.6), (-6.0, 19.0 - (1.0 if eye == 2 else 0)), (4, 18.4 - (2.0 if eye == 2 else 0)), (16.6, 17.0), (17.4, 20.4), (12, 22)))
+    br = p.poly(q((-5.0, 22), (-5.4, 19.4), (4, 17.6 - (1.6 if eye == 2 else 0)), (17.6, 15.0 - (1.0 if eye == 2 else 0)), (19, 19.4), (13, 22.4)))
     p.plate(br, IRON, 5, 1, 2)
     # its fairlead: the lip the chain runs through
     fl = p.poly(q((-6, 2), (-4.4, -2.6), (4.4, -2.6), (6, 2)))
@@ -940,32 +945,33 @@ def gantry(x=40, y=60, lean=0.0, sway=(0, 14), spread=0.35, eye=1, heat=1.0, loo
 def gantry_frames():
     G = gantry
     H = (0, 1, 2, 1)
-    rest = [G(y=46 + (H[f] > 1), sway=(0, 5), tuck=True, spread=0.0, eye=0, lid=0.0, f=f, tag="gantry.rest") for f in range(4)]
-    idle = [G(y=56 + (H[f] > 0), sway=((-3, -1, 3, 1)[f], 8 - (H[f] > 0)), cdeg=(6, 2, -6, -2)[f], spread=0.3 + 0.06 * H[f], look=((0, 0), (1, 0), (2, 0), (1, 0))[f], f=f, tag="gantry.idle") for f in range(4)]
-    aw = [G(y=54, sway=(0, 9), spread=0.6, look=(0, 2), f=0, tag="gantry.aw"),
-          G(y=49, sway=(0, 7), tuck=True, spread=0.9, eye=2, look=(0, 2), heat=1.4, f=1, puff=((14, 28, 2.4), (66, 28, 2.4)), tag="gantry.aw"),
-          G(y=46, sway=(0, 6), tuck=True, spread=1.15, eye=2, look=(0, 2.4), heat=1.9, claw_heat=1, f=2, puff=((10, 24, 3), (70, 24, 3), (6, 18, 2), (74, 18, 2)), tag="gantry.aw")]
-    a = [G(y=42, sway=(0, 5), tuck=True, spread=0.75, eye=2, heat=1.9, look=(0, 3), claw_heat=1, f=0, trolley=(0, -3, 0), tag="gantry.a"),
-         G(y=48, sway=(0, 2), tuck=True, spread=1.1, eye=2, heat=1.6, look=(0, 3), f=1, trolley=(0, 1, 0), sparks=((14, 54), (64, 53), (10, 47), (68, 46), (20, 57), (58, 57)), tag="gantry.a"),
-         G(y=46, sway=(0, 4), tuck=True, spread=0.95, heat=1.0, look=(0, 2), lean=3, f=2, tag="gantry.a")]
-    bw = [G(y=55, sway=(3, 9), cdeg=-10, spread=0.2, hold=1, look=(1, 1), f=0, tag="gantry.bw"),
+    rest = [G(y=54 + (H[f] > 1), sway=(0, 4), tuck=True, spread=0.0, eye=0, lid=0.0, f=f, tag="gantry.rest") for f in range(4)]
+    idle = [G(y=53 + (H[f] > 0), sway=((-3, -1, 3, 1)[f], 6 - (H[f] > 0)), cdeg=(6, 2, -6, -2)[f], spread=0.3 + 0.06 * H[f], look=((0, 0), (1, 0), (2, 0), (1, 0))[f], f=f, tag="gantry.idle") for f in range(4)]
+    aw = [G(y=53, sway=(0, 6), spread=0.6, look=(0, 2), f=0, tag="gantry.aw"),
+          G(y=49, sway=(0, 5), tuck=True, spread=0.9, eye=2, look=(0, 2), heat=1.4, f=1, puff=((14, 28, 2.4), (66, 28, 2.4)), tag="gantry.aw"),
+          G(y=45, sway=(0, 4), tuck=True, spread=1.15, eye=2, look=(0, 2.4), heat=1.9, claw_heat=1, f=2, puff=((10, 24, 3), (70, 24, 3), (6, 18, 2), (74, 18, 2)), tag="gantry.aw")]
+    a = [G(y=41, sway=(0, 2), tuck=True, spread=0.75, eye=2, heat=1.9, look=(0, 3), claw_heat=1, f=0, tag="gantry.a"),
+         G(y=44, sway=(0, 1), tuck=True, spread=1.1, eye=2, heat=1.6, look=(0, 3), f=1, trolley=(0, 1, 0), sparks=((14, 54), (64, 53), (10, 47), (68, 46), (20, 57), (58, 57)), tag="gantry.a"),
+         G(y=42, sway=(0, 2), tuck=True, spread=0.95, heat=1.0, look=(0, 2), lean=3, f=2, tag="gantry.a")]
+    bw = [G(y=54, sway=(3, 6), cdeg=-10, spread=0.2, hold=1, look=(1, 1), f=0, tag="gantry.bw"),
           G(y=54, lean=7, sway=(12, 6), cdeg=-38, spread=0.2, hold=1, eye=2, heat=1.4, look=(2, 1), f=1, tag="gantry.bw"),
           G(y=53, lean=12, sway=(19, 1), cdeg=-62, spread=0.2, hold=2, eye=2, heat=1.9, look=(3, 1), claw_heat=0.5, f=2, tag="gantry.bw")]
-    b = [G(y=55, lean=-9, sway=(-9, 8), cdeg=36, spread=1.0, eye=2, heat=1.8, look=(-1, 0), f=0, tag="gantry.b"),
-         G(y=55, lean=-4, sway=(-12, 6), cdeg=44, spread=0.9, eye=2, heat=1.4, f=1, tag="gantry.b"),
-         G(y=56, lean=2, sway=(3, 9), cdeg=-10, spread=0.5, f=2, tag="gantry.b")]
-    cw = [G(x=39, y=56, lean=-6, sway=(-6, 8), cdeg=18, spread=0.15, hold=1, spin=20, look=(1, 0), f=0, tag="gantry.cw"),
-          G(x=38, y=56, lean=-14, sway=(-12, 6), cdeg=34, spread=0.15, hold=1, spin=50, eye=2, heat=1.4, look=(2, 0), f=1, puff=((67, 17, 2.4),), tag="gantry.cw"),
-          G(x=37, y=56, lean=-20, sway=(-15, 3), cdeg=46, spread=0.15, hold=2, spin=80, eye=2, heat=1.9, look=(3, 0), f=2, puff=((66, 14, 3), (72, 10, 2.4)), tag="gantry.cw")]
-    c = [G(x=40, y=56, lean=13, sway=((-13, 6), (-10, 8), (-13, 6), (-8, 8))[f], cdeg=(34, 24, 34, 20)[f], spread=(0.9, 0.2, 0.9, 0.3)[f], hold=(0, 1, 0, 1)[f], spin=30 * f, eye=2, heat=1.7, look=(3, 0),
+    b = [G(y=52, lean=-9, sway=(-8, 6), cdeg=36, spread=1.0, eye=2, heat=1.8, look=(-1, 0), f=0, tag="gantry.b"),
+         G(y=52, lean=-4, sway=(-11, 5), cdeg=44, spread=0.9, eye=2, heat=1.4, f=1, tag="gantry.b"),
+         G(y=54, lean=2, sway=(3, 5), cdeg=-10, spread=0.5, f=2, tag="gantry.b")]
+    cw = [G(x=39, y=54, lean=-6, sway=(-5, 5), cdeg=18, spread=0.15, hold=1, spin=20, look=(1, 0), f=0, tag="gantry.cw"),
+          G(x=38, y=54, lean=-14, sway=(-12, 6), cdeg=34, spread=0.15, hold=1, spin=50, eye=2, heat=1.4, look=(2, 0), f=1, puff=((67, 17, 2.4),), tag="gantry.cw"),
+          G(x=37, y=54, lean=-20, sway=(-15, 3), cdeg=46, spread=0.15, hold=2, spin=80, eye=2, heat=1.9, look=(3, 0), f=2, puff=((66, 14, 3), (72, 10, 2.4)), tag="gantry.cw")]
+    c = [G(x=40, y=53, lean=13, sway=((-12, 5), (-9, 5), (-12, 5), (-8, 5))[f], cdeg=(34, 24, 34, 20)[f], spread=(0.9, 0.2, 0.9, 0.3)[f], hold=(0, 1, 0, 1)[f], spin=30 * f, eye=2, heat=1.7, look=(3, 0),
            sparks=(((18, 12), (12, 15)), ((15, 13),), ((19, 13), (11, 11)), ((14, 15),))[f], f=f, tag="gantry.c") for f in range(4)]
-    tired = [G(y=47, lean=9 + H[f], sway=(-2, 2), tuck=True, spread=0.95, heat=0.35 + 0.1 * H[f], lid=0.55, look=(1, 3), trolley=(2, 0, -14), f=f,
+    tired = [G(y=43, lean=9 + H[f], sway=(-2, 1), tuck=True, spread=0.95, heat=0.35 + 0.1 * H[f], lid=0.55, look=(1, 3), trolley=(1, 0, -12), f=f,
                puff=((60 + f, 14 - f * 2, 1.6 + 0.4 * f),), tag="gantry.tired") for f in range(4)]
-    hurt = [G(y=55, lean=-15, sway=(9, 9), cdeg=-24, spread=1.0, heat=0.7, lid=0.4, look=(-2, -1), trolley=(0, 0, 12), sparks=((60, 30), (64, 24)), tag="gantry.hurt"),
-            G(y=56, lean=-7, sway=(4, 9), cdeg=-12, spread=0.7, heat=0.9, lid=0.2, look=(-1, 0), trolley=(0, 0, 5), tag="gantry.hurt")]
-    last = G(y=47, lean=14, sway=(-3, 2), tuck=True, spread=1.1, heat=0.9, lid=0.3, trolley=(4, -1, -20), tag="gantry.death")
-    parts = ((None, 0, 0, 0),)
-    death = [G(y=50, lean=-19, sway=(9, 6), cdeg=-20, spread=1.2, eye=2, heat=2.0, trolley=(-2, -2, 16), sparks=((60, 20), (66, 26), (57, 14)), tag="gantry.death"),
+    hurt = [G(y=52, lean=-15, sway=(8, 6), cdeg=-24, spread=1.0, heat=0.7, lid=0.4, look=(-2, -1), trolley=(0, 0, 12), sparks=((60, 30), (64, 24)), tag="gantry.hurt"),
+            G(y=54, lean=-7, sway=(4, 5), cdeg=-12, spread=0.7, heat=0.9, lid=0.2, look=(-1, 0), trolley=(0, 0, 5), tag="gantry.hurt")]
+    last = G(y=43, lean=14, sway=(-3, 1), tuck=True, spread=1.1, heat=0.9, lid=0.3, trolley=(3, 0, -18), tag="gantry.death")
+    parts = ((None, 5, 16, 0), (last.poly([(0, 44), (31, 44), (31, 80), (0, 80)]), -9, -58, 0), (last.poly([(31, 45), (42, 43), (42, 80), (31, 80)]), -13, 88, 0),
+             (last.poly([(42, 43), (80, 40), (80, 80), (42, 80)]), 12, 64, 0), (last.poly([(0, 0), (80, 0), (80, 9), (50, 17), (16, 23), (0, 23)]), -10, 26, 0))
+    death = [G(y=48, lean=-19, sway=(9, 6), cdeg=-20, spread=1.2, eye=2, heat=2.0, trolley=(-2, -2, 16), sparks=((60, 20), (66, 26), (57, 14)), tag="gantry.death"),
              last, *fall_apart(last, parts, 60, tag="gantry", ground=False)]
     return dict(rest=rest, idle=idle, a_windup=aw, a=a, b_windup=bw, b=b, c_windup=cw, c=c, tired=tired, hurt=hurt, death=death)
 
