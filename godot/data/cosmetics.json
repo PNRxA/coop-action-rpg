@@ -473,6 +473,25 @@
    ]
   },
   {
+   "id": "cape_29",
+   "slot": "Cape",
+   "variant": 29,
+   "name": "Tallykeeper's Mantle",
+   "category": "back",
+   "source": {
+    "kind": "challenge",
+    "price": 180
+   },
+   "hint": "Challenges: the glint shelf, 180 glints",
+   "thumb": 304,
+   "set": "tallykeeper",
+   "dyes": [
+    "lampblack_rose",
+    "tallowlight",
+    "sough_breath"
+   ]
+  },
+  {
    "id": "body_01",
    "slot": "Body",
    "variant": 1,
@@ -1081,7 +1100,7 @@
     "per_mille": 6
    },
    "hint": "Rare find in the Slackwater",
-   "thumb": 304,
+   "thumb": 305,
    "set": "saltworn",
    "dyes": [
     "wine",
@@ -1809,7 +1828,7 @@
     "boss": "falselight"
    },
    "hint": "First victory over the Falselight",
-   "thumb": 305,
+   "thumb": 306,
    "set": "falselight",
    "dyes": [
     "shell_bone",
@@ -1829,7 +1848,7 @@
     "per_mille": 6
    },
    "hint": "Rare find in the Slackwater",
-   "thumb": 306,
+   "thumb": 307,
    "set": "saltworn",
    "dyes": [
     "wine",
@@ -1848,7 +1867,7 @@
     "quest": "the_last_crossing"
    },
    "hint": "Quest reward",
-   "thumb": 307,
+   "thumb": 308,
    "set": "ferryfolk",
    "dyes": [
     "slate",
@@ -2119,7 +2138,7 @@
     "per_mille": 6
    },
    "hint": "Rare find in the Slackwater",
-   "thumb": 308,
+   "thumb": 309,
    "set": "saltworn",
    "dyes": [
     "wine",
@@ -2140,12 +2159,31 @@
     "level": 48
    },
    "hint": "Craft it (Anvilwork 48)",
-   "thumb": 309,
+   "thumb": 310,
    "set": "ferryfolk",
    "dyes": [
     "chalk",
     "drowned_light",
     "lantern_gold"
+   ]
+  },
+  {
+   "id": "hip_17",
+   "slot": "Hip",
+   "variant": 17,
+   "name": "Pocket Almanac",
+   "category": "accessory",
+   "source": {
+    "kind": "challenge",
+    "price": 100
+   },
+   "hint": "Challenges: the glint shelf, 100 glints",
+   "thumb": 311,
+   "set": "tallykeeper",
+   "dyes": [
+    "tanbark",
+    "shell_bone",
+    "sough_breath"
    ]
   },
   {
@@ -3045,7 +3083,7 @@
     "per_mille": 6
    },
    "hint": "Rare find in the Slackwater",
-   "thumb": 310,
+   "thumb": 312,
    "set": "saltworn",
    "dyes": [
     "wine",
@@ -4188,7 +4226,7 @@
     "boss": "falselight"
    },
    "hint": "First victory over the Falselight",
-   "thumb": 311,
+   "thumb": 313,
    "set": "falselight",
    "dyes": [
     "shell_bone",
@@ -4208,7 +4246,7 @@
     "per_mille": 6
    },
    "hint": "Rare find in the Slackwater",
-   "thumb": 312,
+   "thumb": 314,
    "set": "saltworn",
    "dyes": [
     "wine",
@@ -4227,12 +4265,31 @@
     "quest": "lantern_quay"
    },
    "hint": "Quest reward",
-   "thumb": 313,
+   "thumb": 315,
    "set": "ferryfolk",
    "dyes": [
     "slate",
     "straw",
     "lantern_gold"
+   ]
+  },
+  {
+   "id": "headgear_48",
+   "slot": "Headgear",
+   "variant": 48,
+   "name": "Glintglass Visor",
+   "category": "head",
+   "source": {
+    "kind": "challenge",
+    "price": 150
+   },
+   "hint": "Challenges: the glint shelf, 150 glints",
+   "thumb": 316,
+   "set": "tallykeeper",
+   "dyes": [
+    "straw",
+    "cocoa",
+    "sough_breath"
    ]
   },
   {
@@ -4709,7 +4766,7 @@
     "kind": "gear"
    },
    "hint": "Own the matching gear, or buy the look from the merchant",
-   "thumb": 314,
+   "thumb": 317,
    "weapon_class": "bow"
   },
   {
@@ -4722,7 +4779,7 @@
     "kind": "gear"
    },
    "hint": "Own the matching gear, or buy the look from the merchant",
-   "thumb": 315,
+   "thumb": 318,
    "weapon_class": "arbalest"
   },
   {
@@ -4735,7 +4792,7 @@
     "kind": "gear"
    },
    "hint": "Own the matching gear, or buy the look from the merchant",
-   "thumb": 316,
+   "thumb": 319,
    "weapon_class": "sling"
   },
   {
@@ -4748,7 +4805,7 @@
     "kind": "gear"
    },
    "hint": "Own the matching gear, or buy the look from the merchant",
-   "thumb": 317,
+   "thumb": 320,
    "weapon_class": "bow"
   },
   {
@@ -4761,7 +4818,7 @@
     "kind": "gear"
    },
    "hint": "Own the matching gear, or buy the look from the merchant",
-   "thumb": 318,
+   "thumb": 321,
    "weapon_class": "arbalest"
   },
   {
@@ -4774,7 +4831,7 @@
     "kind": "gear"
    },
    "hint": "Own the matching gear, or buy the look from the merchant",
-   "thumb": 319,
+   "thumb": 322,
    "weapon_class": "sling"
   },
   {
@@ -4787,7 +4844,7 @@
     "kind": "gear"
    },
    "hint": "Own the matching gear, or buy the look from the merchant",
-   "thumb": 320,
+   "thumb": 323,
    "weapon_class": "bow"
   },
   {
@@ -4800,7 +4857,7 @@
     "kind": "gear"
    },
    "hint": "Own the matching gear, or buy the look from the merchant",
-   "thumb": 321,
+   "thumb": 324,
    "weapon_class": "arbalest"
   },
   {
@@ -4813,7 +4870,7 @@
     "kind": "gear"
    },
    "hint": "Own the matching gear, or buy the look from the merchant",
-   "thumb": 322,
+   "thumb": 325,
    "weapon_class": "sling"
   },
   {
@@ -4826,7 +4883,7 @@
     "kind": "gear"
    },
    "hint": "Own the matching gear, or buy the look from the merchant",
-   "thumb": 323,
+   "thumb": 326,
    "weapon_class": "bow"
   },
   {
@@ -4839,7 +4896,7 @@
     "kind": "gear"
    },
    "hint": "Own the matching gear, or buy the look from the merchant",
-   "thumb": 324,
+   "thumb": 327,
    "weapon_class": "arbalest"
   },
   {
@@ -4852,7 +4909,7 @@
     "kind": "gear"
    },
    "hint": "Own the matching gear, or buy the look from the merchant",
-   "thumb": 325,
+   "thumb": 328,
    "weapon_class": "sling"
   },
   {
@@ -4865,7 +4922,7 @@
     "kind": "gear"
    },
    "hint": "Own the matching gear, or buy the look from the merchant",
-   "thumb": 326,
+   "thumb": 329,
    "weapon_class": "bow"
   },
   {
@@ -4878,7 +4935,7 @@
     "kind": "gear"
    },
    "hint": "Own the matching gear, or buy the look from the merchant",
-   "thumb": 327,
+   "thumb": 330,
    "weapon_class": "arbalest"
   },
   {
@@ -4891,7 +4948,7 @@
     "kind": "gear"
    },
    "hint": "Own the matching gear, or buy the look from the merchant",
-   "thumb": 328,
+   "thumb": 331,
    "weapon_class": "sling"
   },
   {
@@ -4906,7 +4963,7 @@
     "level": 25
    },
    "hint": "Reach Quickstring 25",
-   "thumb": 329,
+   "thumb": 332,
    "weapon_class": "bow"
   },
   {
@@ -4921,7 +4978,7 @@
     "level": 25
    },
    "hint": "Reach Windlass 25",
-   "thumb": 330,
+   "thumb": 333,
    "weapon_class": "arbalest"
   },
   {
@@ -4936,7 +4993,7 @@
     "level": 25
    },
    "hint": "Reach Skipstone 25",
-   "thumb": 331,
+   "thumb": 334,
    "weapon_class": "sling"
   },
   {
@@ -4951,7 +5008,7 @@
     "level": 40
    },
    "hint": "Reach Quickstring 40",
-   "thumb": 332,
+   "thumb": 335,
    "weapon_class": "bow"
   },
   {
@@ -4966,7 +5023,7 @@
     "level": 40
    },
    "hint": "Reach Windlass 40",
-   "thumb": 333,
+   "thumb": 336,
    "weapon_class": "arbalest"
   },
   {
@@ -4981,7 +5038,7 @@
     "level": 40
    },
    "hint": "Reach Skipstone 40",
-   "thumb": 334,
+   "thumb": 337,
    "weapon_class": "sling"
   }
  ],
@@ -5262,6 +5319,16 @@
     "headgear_36",
     "top_36",
     "face_acc_04"
+   ]
+  },
+  {
+   "id": "tallykeeper",
+   "name": "Tallykeeper",
+   "theme": "endgame:challenges",
+   "pieces": [
+    "headgear_48",
+    "cape_29",
+    "hip_17"
    ]
   }
  ],
@@ -6787,6 +6854,17 @@
     "level": 10
    },
    "hint": "Reach Skipstone 10"
+  },
+  {
+   "id": "tally",
+   "num": 25,
+   "name": "Tally Lamp",
+   "atlas": 24,
+   "source": {
+    "kind": "challenge",
+    "price": 90
+   },
+   "hint": "Challenges: the glint shelf, 90 glints"
   }
  ],
  "plates": [
@@ -6952,6 +7030,22 @@
     "level": 50
    },
    "hint": "Reach Skipstone 50"
+  },
+  {
+   "id": "glintworked",
+   "num": 10,
+   "name": "Glintworked",
+   "rgb": [
+    206,
+    250,
+    226
+   ],
+   "glow": true,
+   "source": {
+    "kind": "challenge",
+    "price": 120
+   },
+   "hint": "Challenges: the glint shelf, 120 glints"
   }
  ],
  "stances": [

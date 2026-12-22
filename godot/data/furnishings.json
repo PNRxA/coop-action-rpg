@@ -2325,6 +2325,57 @@
     24,
     24
    ]
+  },
+  {
+   "id": 84,
+   "key": "almanac_board",
+   "name": "Almanac Board",
+   "cat": "Wall",
+   "w": 4,
+   "h": 4,
+   "mount": "wall",
+   "cost": 1,
+   "func": null,
+   "light": null,
+   "source": {
+    "kind": "glints"
+   },
+   "price": 90,
+   "blurb": "Seven pegs to a week. A lit chip for every night somebody kept the lamp.",
+   "atlas": [
+    393,
+    181,
+    32,
+    32
+   ]
+  },
+  {
+   "id": 85,
+   "key": "jar_of_glints",
+   "name": "Jar of Glints",
+   "cat": "Lights",
+   "w": 2,
+   "h": 2,
+   "mount": "small",
+   "cost": 1,
+   "func": null,
+   "light": [
+    190,
+    236,
+    208,
+    1
+   ],
+   "source": {
+    "kind": "glints"
+   },
+   "price": 70,
+   "blurb": "Loose change of the lamp keepers. It hums if you count it aloud.",
+   "atlas": [
+    426,
+    181,
+    16,
+    16
+   ]
   }
  ]
 }

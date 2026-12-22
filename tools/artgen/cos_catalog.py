@@ -42,7 +42,7 @@ def dye_table():
     """Dye id -> rgb, read from the game's catalogue so thumbnails use the real colours."""
     src = open(os.path.join(REPO, "crates", "client", "src", "logic", "cosmetics.rs")).read()
     out = {}
-    for m in re.finditer(r'mk_dye\("([a-z_]+)", "[^"]*", (\d+), (\d+), (\d+)', src):
+    for m in re.finditer(r'mk_dye\(\s*"([a-z_]+)",\s*"[^"]*",\s*(\d+),\s*(\d+),\s*(\d+)', src):
         out[m.group(1)] = (int(m.group(2)), int(m.group(3)), int(m.group(4)))
     # the Slackwater's dyes, in case the art is built before the game's list has them
     out.setdefault("drowned_light", (230, 255, 128))
@@ -157,12 +157,17 @@ SETS = [
     ("foundry_hand", "Foundry Hand", "faction:foundry",
      [("headgear", "Foundry Soot Cap"), ("top", "Foundry Overalls"), ("face_acc", "Neck Scarf")],
      ["cornflower", "rust", "charcoal"]),
+    ("tallykeeper", "Tallykeeper", "endgame:challenges",
+     [("headgear", "Glintglass Visor"), ("cape", "Tallykeeper's Mantle"), ("hip", "Pocket Almanac")],
+     ["straw", "cocoa", "sough_breath"]),
 ]
 
 # Pieces that wear their own dyes rather than their set's.
 ITEM_DYES = {
     ("cape", "Tide-Net Cape"): ["seafoam", "straw", "drowned_light"],
     ("hip", "Pearl String"): ["chalk", "drowned_light", "lantern_gold"],
+    ("cape", "Tallykeeper's Mantle"): ["lampblack_rose", "tallowlight", "sough_breath"],
+    ("hip", "Pocket Almanac"): ["tanbark", "shell_bone", "sough_breath"],
 }
 
 # ---------------------------------------------------------------------------
@@ -238,6 +243,10 @@ SOUNDING_REWARDS = {   # deepest fathom of the Sounding ever cleared (character)
 TRIAL_SHOP = {   # the Lantern Trials' shop (docs/TRIALS.md): price in trial seals
     ("badge", "seal"): 20, ("plate", "sealbound"): 25, ("headgear", "Seal-Bearer's Circlet"): 30,
     ("cape", "Twinlock Mantle"): 40, ("top", "Gloamwalker Coat"): 45,
+}
+CHALLENGE_SHOP = {   # the glint shelf of the daily and weekly challenges: price in glints
+    ("badge", "tally"): 90, ("hip", "Pocket Almanac"): 100, ("plate", "glintworked"): 120,
+    ("headgear", "Glintglass Visor"): 150, ("cape", "Tallykeeper's Mantle"): 180,
 }
 QUEST_REWARDS = {
     "kindred_flames": [("headgear", "Lamplighter's Peaked Hat")],
@@ -338,19 +347,21 @@ PLATES = [   # nameplate / title styles: id, num, name, rgb, outline glow. Appen
     ("sealbound", 6, "Sealbound", (120, 232, 214), True),
     ("fletched", 7, "Fletched", (255, 140, 165), True), ("arbalester", 8, "Arbalester", (186, 156, 255), True),
     ("rippled", 9, "Rippled", (112, 178, 255), True),
+    ("glintworked", 10, "Glintworked", (206, 250, 226), True),
 ]
 STANCES = [("steady", 0, "Steady", "idle"), ("relaxed", 1, "Hand on Hip", "idle_b"),
            ("proud", 2, "Arms Folded", "idle_c")]
 # Append only: the number (index + 1) is saved and sent, and outfit codes hold at most 31.
 BADGES = ["lantern", "blade", "hammer", "staff", "boot", "shield", "heart", "anvil", "key", "coin", "compass",
           "star", "crown", "flame", "moth", "camera", "leaf", "gale", "fathom", "seal", "beacon",
-          "bow", "arbalest", "sling"]
+          "bow", "arbalest", "sling", "tally"]
 BADGE_NAMES = {"lantern": "Lantern", "blade": "Crossed Blades", "hammer": "Hammer", "staff": "Staff",
                "boot": "Winged Boot", "shield": "Bark Shield", "heart": "Heart", "anvil": "Anvil", "key": "Key",
                "coin": "Coin", "compass": "Compass", "star": "Star", "crown": "Crown", "flame": "Flame",
                "moth": "Moth", "camera": "Snapshot", "leaf": "Leaf", "gale": "Gale Plume",
                "fathom": "Fathom Line", "seal": "Trial Seal", "beacon": "Falselight Beam",
-               "bow": "Drawn Bow", "arbalest": "Arbalest", "sling": "Loaded Sling"}
+               "bow": "Drawn Bow", "arbalest": "Arbalest", "sling": "Loaded Sling",
+               "tally": "Tally Lamp"}
 
 COMPANION_HINTS = {   # where to find them, for the Companions tab (the rest: `hint`)
     "wickling": "Something is at Odile's candles in Lanternrest. Ask her",
@@ -424,6 +435,8 @@ def sources():
             put(ref, src("secret", secret=sid))
     for ref, price in TRIAL_SHOP.items():
         put(ref, src("trial", price=price))
+    for ref, price in CHALLENGE_SHOP.items():
+        put(ref, src("challenge", price=price))
     for (layer, name), price in SHOP.items():
         if price:
             put((layer, name), src("shop", price=price))
@@ -460,6 +473,8 @@ def hint(s):
         return f"The Sounding: clear fathom {s['level']}"
     if k == "trial":
         return f"Lantern Trials: the trial shop at the Trial Gate, {s['price']} seals"
+    if k == "challenge":
+        return f"Challenges: the glint shelf, {s['price']} glints"
     if k == "secret":
         return "A secret"
     if k == "catch":
