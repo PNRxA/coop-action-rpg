@@ -39,19 +39,7 @@ BIOMES = {
         brick=ramp(hx("1e2648"), hx("33427a"), hx("4f63a0"), hx("7f98c8"), hx("b5cdea")),
         plank=ramp(hx("223064"), hx("5070b0"), hx("88a8e0"), hx("c4dcff"), WHITE), plank_moss=hx("aef2ff"),
         fleck=(hx("2a6f9a"), hx("4fb8d8"))),
-    # Cinderworks: an abandoned foundry - soot-black iron, brass edging, ember glints.
-    "foundry": dict(
-        name="Cinderworks", file="foundry_tiles", material="brick",
-        earth=(hx("170f13"), hx("241a1e"), hx("3a2a2a")),
-        stone=ramp(hx("170f13"), hx("3a2a2c"), hx("54403a"), hx("74584a"), hx("9a7458")),
-        cover=(GOLD, hx("f2d48a"), hx("6a4a26")), outline=hx("0d080b"), rim=(hx("170f13"), hx("4a3230")),
-        lip="plate", rivet=hx("fff2c0"), slag=hx("c4502a"),
-        relic=ramp(EMBER_D, RUST, RED, ORANGE, AMBER), glow=ORANGE,
-        brick=ramp(hx("241c24"), STEEL_D, hx("59607a"), STEEL, STEEL_L),
-        # brass grating: warm and bright against the cool backdrop
-        plank=ramp(hx("2a1c18"), GOLD_D, hx("b08a48"), GOLD_L, CREAM), plank_moss=ORANGE,
-        fleck=(RUST, ORANGE)),
-    # The Galewell: pale wind-carved sandstone and bone, cold teal, rose prayer-cloth.
+    "foundry": dict(name="Cinderworks", file="foundry_tiles"),        # redraw/foundry_tiles.py
     "gale": dict(
         name="The Galewell", file="gale_tiles", material="wind",
         earth=(hx("3a3c4a"), hx("6a6c78"), hx("9a9aa2")),
@@ -68,10 +56,6 @@ BIOMES = {
 DETAIL = {
     "crystal": dict(shade=hx("0b0f22"), back=hx("121a3a"), seam=hx("0d1430"), accent=hx("1d2a5a"),
                     fg=ramp(TEAL_D, TEAL, CYAN, AQUA, WHITE)),
-    # Foundry back wall: cool slate iron like the backdrop, so the warm rock and brass edges
-    # stand out in front of it (hot accents against cool darks).
-    "foundry": dict(shade=hx("0d080b"), back=hx("1a1b2c"), seam=hx("111220"), accent=hx("2a2c42"),
-                    fg=ramp(hx("241c24"), STEEL_D, STEEL, STEEL_L, WHITE)),
     # Galewell back wall: deep slate-blue (the cold sky-glow of the chasm) so the pale rock
     # stands out by value.
     "gale": dict(shade=hx("14161f"), back=hx("1c2230"), seam=hx("151a26"), accent=hx("2a3346"),
@@ -152,21 +136,6 @@ def _material(B):
         v = (Y % 16)
         scour = ((u * 3 + v * 7) % 16 == 0) & ((v % 5) == 2)
         p.rgba[scour] = S[3]
-    else:
-        # Soot brick masonry: two 8-px courses per tile, joints offset by half a brick.
-        u = (X % 16)
-        v = (Y % 16)
-        course = v // 8
-        joint_x = np.where(course == 0, 0, 8)
-        mortar = (v % 8 == 0) | (u == joint_x)
-        p.rgba[...] = em
-        p.rgba[(v % 8 == 1) & ~mortar] = el            # lit top row of each brick
-        p.rgba[(v % 8 == 7) & ~mortar] = S[2]           # shaded bottom row
-        # one brick of each course slightly hotter / sootier for variety
-        hot = (course == 0) & (u >= 1) & (u <= 7)
-        p.rgba[hot & (v % 8 >= 2) & (v % 8 <= 6)] = S[3]
-        p.rgba[mortar] = ed
-        p.rgba[(v % 8 == 0) & (u % 8 == 4)] = S[2]      # mortar chips
     return p
 
 
@@ -240,8 +209,7 @@ def terrain_tile(nb, variant=0, B=None):
     for y in range(T):
         for x in range(T):
             if N:
-                plate = B.get("lip") == "plate"
-                gl = 3 if plate else 3 + (1 if _h(x, 1) > 0.55 else 0) + (1 if _h(x, 2) > 0.85 else 0)
+                gl = 3 + (1 if _h(x, 1) > 0.55 else 0) + (1 if _h(x, 2) > 0.85 else 0)
                 if y == 0:
                     setc(y, x, 5)
                 elif y == 1:
@@ -316,22 +284,6 @@ def terrain_tile(nb, variant=0, B=None):
         for y in range(1, T):
             if cls[y, x] == 3 and (y == T - 1 or cls[y + 1, x] in (0, 1, 2)):
                 out[y, x] = cov_d
-    if B.get("lip") == "plate" and N:
-        # Brass edge plate: bright top row, body, a dark lower seam, rivets every 8 px, and
-        # a few slag drips hanging under the plate.
-        for x in range(T):
-            if cls[1, x] in (3, 4):
-                out[1, x] = cov_hi
-            if cls[2, x] in (3, 4):
-                out[2, x] = cov
-            if cls[3, x] in (3, 4):
-                out[3, x] = cov_d
-            if x % 8 == 4 and cls[2, x] in (3, 4):
-                out[2, x] = B["rivet"]
-            if _h(x, 7) > 0.8 and cls[4, x] in (0, 1) and not (W and x < 2) and not (E and x > T - 3):
-                out[4, x] = B["slag"]
-                if _h(x, 8) > 0.5 and cls[5, x] in (0, 1):
-                    out[5, x] = B["slag"]
     out[cls == 9] = 0
     return out
 
@@ -394,91 +346,6 @@ def _vine(p, vr, y1, seed, leafy=True):
                 side = 1 if R.hash01(vx, j, seed) > 0.5 else -1
                 leaf = p.ell(lx + side * 1.5, y + 0.5, 1.4, 0.8, side * 0.6)
                 p.seg(leaf, vr, top=1, bottom=1, back=1, outline=False)
-
-
-def foundry_decor(name):
-    """Cinderworks decorations (same names as the other biomes, foundry art)."""
-    p = Painter(T, T)
-    IRON = ramp(hx("241c24"), STEEL_D, STEEL, STEEL_L, WHITE)
-    SLAG = ramp(hx("170f13"), hx("3a2a2c"), hx("54403a"), hx("74584a"), hx("9a7458"))
-    EMB = ramp(EMBER_D, RUST, RED, ORANGE, AMBER)
-    BRASS = ramp(GOLD_D, GOLD_D, GOLD, GOLD_L, CREAM)
-    if name.startswith("grass"):      # ash tufts with ember glints
-        k = int(name[-1])
-        for i, (x, r) in enumerate(((4, 2.4), (8.5, 3.0), (12, 2.0)) if k != 3 else ((7, 2.6), (11, 1.8))):
-            p.seg(p.ell(x, 15.5, r, 1.6 + 0.3 * k) & p.rect(0, 0, 15, 15), SLAG, top=1, bottom=0, back=1)
-            if (i + k) % 2 == 0:
-                p.put(p.px(int(x), 14), ORANGE)
-        if k == 3:
-            p.seg(p.ell(8.5, 11.5, 1.4, 1.4), EMB, top=1, bottom=1, back=1, outline_color=EMBER_D)
-            p.put(p.px(8, 11), CREAM)
-    elif name.startswith("vine"):     # hanging chains
-        part = name.split("_")[1]
-        y1 = 16 if part != "end" else 10
-        for vx in (5, 11):
-            for y in range(0, y1, 3):
-                p.put(p.rect(vx - 1, y, vx + 1, y + 1) & ~p.px(vx, y), IRON[4] if y % 6 else IRON[3])
-                p.put(p.px(vx, y + 2), IRON[2])
-        if part == "end":
-            p.seg(p.poly([(9.5, 10), (12.5, 10), (12.5, 12.5), (11, 14), (9.5, 12.5)]), IRON)
-            p.seg(p.rect(4, 10, 6, 12), IRON)
-        if part == "top":
-            p.put(p.rect(2, 0, 13, 0), IRON[2])
-    elif name.startswith("rocks"):    # slag lumps with molten cracks
-        if name.endswith("1"):
-            m = p.ell(6.5, 13, 4.2, 2.8) & p.rect(0, 0, 15, 15)
-            p.seg(m, SLAG)
-            p.put(p.line((4, 13), (7, 12)) & m, ORANGE)
-            p.seg(p.ell(12, 14, 2.4, 1.6), SLAG)
-        else:
-            shape = p.poly([(3, 15.5), (5, 10), (9, 8.5), (12, 11), (13, 15.5)])
-            p.seg(shape, SLAG, top=1, back=1)
-            p.put(p.line((6, 11), (8, 13)) & shape, RED)
-            p.put(p.px(7, 12) & shape, AMBER)
-    elif name == "lantern":           # caged furnace lamp
-        p.put(p.line((8, 0), (8, 3)), IRON[2])
-        glow = p.ell(8, 9, 6.5, 6.5) & ~p.ell(8, 9, 4.5, 4.5)
-        p.rgba[glow] = (239, 141, 60, 52)
-        p.seg(p.rect(5, 5, 11, 12), IRON)
-        p.put(p.rect(6, 6, 10, 11), RED)
-        p.put(p.rect(7, 7, 9, 10), ORANGE)
-        p.put(p.rect(7, 8, 9, 9), AMBER)
-        p.put(p.line((6, 6), (6, 11)) | p.line((10, 6), (10, 11)) | p.line((8, 6), (8, 11)), IRON[3])
-        p.seg(p.rect(6, 3, 10, 4), BRASS)
-    elif name == "mushrooms":         # bubbling slag puddle
-        pool = p.ell(8, 15, 6.5, 2.2) & p.rect(0, 0, 15, 15)
-        p.seg(pool, EMB, top=1, bottom=0, back=1, outline_color=hx("170f13"))
-        for x, y in ((5, 14), (10, 14), (8, 15)):
-            p.put(p.px(x, y), AMBER)
-        p.seg(p.ell(6, 11.5, 1.2, 1.2), EMB, outline_color=EMBER_D)
-        p.seg(p.ell(10.5, 10, 0.9, 0.9), EMB, outline_color=EMBER_D)
-    elif name == "crystal":           # ember crystals
-        for pts in ([(4, 15.5), (5, 9), (7, 6), (8, 15.5)], [(7, 15.5), (9.5, 4), (12, 15.5)],
-                    [(11, 15.5), (13, 10), (14.5, 15.5)]):
-            p.seg(p.poly(pts), EMB, top=1, bottom=0, back=1, front=1, outline_color=hx("170f13"))
-        p.put(p.line((9, 7), (9, 12)), CREAM)
-    elif name == "roots":             # dripping pipes from the ceiling
-        for x, ln in ((4, 9), (10, 13)):
-            p.seg(p.rect(x - 1.5, 0, x + 1.5, ln), IRON, top=0, bottom=1, back=1)
-            p.seg(p.rect(x - 2.5, ln - 2, x + 2.5, ln), BRASS)
-            p.put(p.px(x, ln + 2), ORANGE)
-        p.seg(p.rect(13, 0, 14, 5), IRON)
-    elif name == "skull":             # broken cog
-        cog = p.ell(8, 12, 4.6, 4.6) | p.rect(7, 6, 9, 16) | p.rect(2, 11, 14, 13)
-        cog &= ~p.ell(8, 12, 1.6, 1.6) & p.rect(0, 0, 15, 15) & ~p.poly([(10, 6), (15, 6), (15, 11)])
-        p.seg(cog, BRASS, top=1, bottom=1, back=1)
-        p.put(p.ell(3, 15, 2.2, 1.0) & p.rect(0, 14, 15, 15), ORANGE)
-    elif name.startswith("debris"):   # scrap: bolts, plate, gear tooth
-        if name.endswith("1"):
-            p.seg(p.poly([(2, 15.5), (3, 12), (9, 11), (10, 15.5)]), IRON, top=1, back=1)
-            p.put(p.px(4, 13) | p.px(8, 13), IRON[5])
-            p.seg(p.rect(11, 13, 14, 15), BRASS)
-        else:
-            p.seg(p.ell(6, 14, 3, 2) & p.rect(0, 0, 15, 15), SLAG)
-            p.seg(p.rect(9, 12, 10, 15), IRON)
-            p.seg(p.rect(12, 14, 14, 15), IRON)
-            p.put(p.px(5, 13), ORANGE)
-    return p.rgba
 
 
 def debris(name, biome):
@@ -582,8 +449,6 @@ def gale_decor(name):
 
 
 def decor(name, biome="ruins"):
-    if biome == "foundry":
-        return foundry_decor(name)
     if biome == "gale":
         return gale_decor(name)
     if name.startswith("debris"):
@@ -758,11 +623,6 @@ def backwall_tile(biome, level):
             p.put(p.line((x0, 0), (x0 + 2, 15)), D["seam"])
         p.put(p.line((5, 0), (7, 15)), D["accent"])
         p.put(p.line((12, 3), (13, 12)), D["accent"])
-    else:                       # riveted iron plates
-        p.put(p.rect(0, 0, 15, 0) | p.rect(0, 0, 0, 15), D["seam"])
-        p.put(p.rect(0, 8, 15, 8), D["seam"])
-        for x, y in ((3, 3), (12, 3), (3, 12), (12, 12)):
-            p.put(p.px(x, y), D["accent"])
     if level == 2:
         for y in range(T):
             for x in range(T):
@@ -787,14 +647,6 @@ def foreground_tile(biome, k):
             p.seg(p.rect(4, 6, 5, 15), F)
             p.seg(p.poly([(6, 6), (13, 7), (11, 8.5), (13, 10), (6, 10)]),
                   ramp(hx("4a2433"), hx("8a3c52"), hx("c06478"), hx("e8a0ae"), hx("ffd8dc")), top=1, back=1)
-    else:
-        if k == 1:      # chain-link fence post
-            p.seg(p.rect(3, 8, 4, 15), F)
-            p.put(p.line((5, 10), (12, 13)) | p.line((5, 13), (12, 10)), F[3])
-            p.seg(p.rect(12, 9, 13, 15), F)
-        else:           # scrap heap edge
-            p.seg(p.poly([(1, 15.5), (4, 11), (8, 12), (11, 10), (15, 15.5)]), F, top=1, back=1)
-            p.put(p.px(6, 13) | p.px(10, 12), ORANGE)
     return p.rgba
 
 
@@ -843,34 +695,6 @@ def inlay(biome, which):
             p.put(R.dilate(v) & ~v, ed)
             p.put(v, CYAN)
             p.put(p.px(8, 7), AQUA)
-    else:
-        IRON = ramp(hx("241c24"), STEEL_D, hx("59607a"), STEEL, STEEL_L)
-        BRASS = ramp(GOLD_D, GOLD_D, GOLD, GOLD_L, CREAM)
-        if which == "a":        # buried pipe junction
-            p.seg(p.rect(0, 11, 31, 18), IRON, top=1, bottom=1, back=0, outline_color=ed)
-            p.seg(p.rect(13, 0, 20, 31), IRON, top=0, bottom=0, back=1, front=1, outline_color=ed)
-            p.seg(p.rect(10, 8, 23, 21), BRASS, outline_color=ed)
-            p.put(p.ell(16.5, 14.5, 3, 3), hx("170f13"))
-            p.put(p.ell(16.5, 14.5, 1.6, 1.6), ORANGE)
-            for x, y in ((11, 9), (22, 9), (11, 20), (22, 20)):
-                p.put(p.px(x, y), BRASS[5])
-        elif which == "b":      # half-buried cog
-            cog = p.ell(16, 16, 11, 11)
-            for a in range(0, 360, 45):
-                c, s_ = math.cos(math.radians(a)), math.sin(math.radians(a))
-                cog |= p.cap((16 + 10 * c, 16 + 10 * s_), (16 + 14 * c, 16 + 14 * s_), 2.2)
-            cog &= ~p.ell(16, 16, 4, 4)
-            p.seg(cog & p.rect(0, 0, 31, 31), IRON, outline_color=ed)
-            p.put(p.ell(16, 16, 7.5, 7.5) & ~p.ell(16, 16, 6.5, 6.5), IRON[2])
-        elif which == "c":      # riveted plate
-            p.seg(p.rect(2, 3, 13, 12), IRON, outline_color=ed)
-            for x, y in ((4, 5), (11, 5), (4, 10), (11, 10)):
-                p.put(p.px(x, y), IRON[6])
-        else:                   # ember vein
-            v = p.cap((2, 12), (8, 7), 1.0) | p.cap((8, 7), (14, 4), 0.8)
-            p.put(R.dilate(v) & ~v, ed)
-            p.put(v, ORANGE)
-            p.put(p.px(8, 7), AMBER)
     return p.rgba
 
 
@@ -927,7 +751,8 @@ def build_biome(out_root, key):
                              "variants all share the same peering bits; use 'probability' = centre_weight."),
             "tiles": []}
     for name, (c, r), nb, var, desc in TERRAIN:
-        sheet[r * T:(r + 1) * T, c * T:(c + 1) * T] = terrain_tile(nb, var, B)
+        if not draw:
+            sheet[r * T:(r + 1) * T, c * T:(c + 1) * T] = terrain_tile(nb, var, B)
         e = {"name": name, "atlas": [c, r], "kind": "terrain", "collision": "full",
              "solid_neighbours": [k.upper() for k in ("n", "ne", "e", "se", "s", "sw", "w", "nw") if nb[k]],
              "desc": desc}
@@ -935,7 +760,8 @@ def build_biome(out_root, key):
             e["centre_weight"] = CENTRE_WEIGHTS[name]
         meta["tiles"].append(e)
     for name, (c, r), kind in PLATFORMS:
-        sheet[r * T:(r + 1) * T, c * T:(c + 1) * T] = platform(kind, B)
+        if not draw:
+            sheet[r * T:(r + 1) * T, c * T:(c + 1) * T] = platform(kind, B)
         meta["tiles"].append({"name": name, "atlas": [c, r], "kind": "one_way_platform",
                               "collision": "one_way_top", "collision_rect": [0, 0, 16, 6],
                               "desc": f"one-way platform ({kind})"})
@@ -947,7 +773,8 @@ def build_biome(out_root, key):
             e.update(group=group, part=list(part), depth=depth)
         meta["tiles"].append(e)
     for name, (c, r) in DECOR + EXTRA_DECOR:
-        sheet[r * T:(r + 1) * T, c * T:(c + 1) * T] = decor(name, key)
+        if not draw:
+            sheet[r * T:(r + 1) * T, c * T:(c + 1) * T] = decor(name, key)
         attach = "ceiling" if name in ("vine_top", "lantern", "roots") else (
             "below vine" if name.startswith("vine") else "floor")
         meta["tiles"].append({"name": name, "atlas": [c, r], "kind": "decoration", "collision": "none",
