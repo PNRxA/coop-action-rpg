@@ -8,7 +8,8 @@ from __future__ import annotations
 COLOURS = 4             # colours of every companion; the first is the one it comes in
 ROWS = [("idle", 4, 6), ("move", 4, 10), ("happy", 4, 9), ("sleep", 4, 2)]     # name, frames, fps
 
-# id, num, name, where it sits on the companion ("head" or "neck" anchor of each frame)
+# id, num, name, where it sits on the companion ("head" or "neck" anchor of each frame). The first six come with
+# bonding (`wears` below); those in FOUND come from a rare foe (docs/MINIBOSSES.md) and fit any companion.
 ACCESSORIES = [
     ("bow", 1, "Ribbon Bow", "head"),
     ("bell", 2, "Little Bell", "neck"),
@@ -16,7 +17,16 @@ ACCESSORIES = [
     ("scarf", 4, "Knit Scarf", "neck"),
     ("sprig", 5, "Glowmoss Sprig", "head"),
     ("crown", 6, "Paper Crown", "head"),
+    ("moss_monocle", 7, "Moss Monocle", "head"),
+    ("shard_pin", 8, "Shard Pin", "head"),
+    ("ember_stud", 9, "Ember Stud", "head"),
+    ("prayer_tag", 10, "Prayer Tag", "neck"),
+    ("pearl_drop", 11, "Pearl Drop", "neck"),
+    ("latch_key", 12, "Latch Key", "neck"),
 ]
+# Found, not given by a bond level: `"found": true` in the catalogue. No companion's `wears` may name one.
+FOUND = ("moss_monocle", "shard_pin", "ember_stud", "prayer_tag", "pearl_drop", "latch_key")
+LIT = ("lantern", "sprig", "ember_stud")          # those with pixels in accessories_glow.png
 
 # id, num, name, biome, act, flies, size, perk, [(colour, light rgb or None) x4], accessories (in the order
 # bonding brings them), what it is
@@ -112,7 +122,7 @@ COMPANIONS = [
 def entry(row):
     """The part of a companion's catalogue entry that comes from this table."""
     cid, num, name, biome, act, flies, size, perk, colours, wears, blurb = row
-    assert len(colours) == COLOURS and len(wears) == 3
+    assert len(colours) == COLOURS and len(wears) == 3 and not set(wears) & set(FOUND)
     light = colours[0][1]
     return {"id": cid, "num": num, "name": name, "sheet": f"res://assets/companions/{cid}.png",
             "glow": f"res://assets/companions/{cid}_glow.png", "light": list(light) if light else None,
@@ -122,4 +132,5 @@ def entry(row):
 
 
 def accessories():
-    return [{"id": aid, "num": num, "name": name, "at": at} for aid, num, name, at in ACCESSORIES]
+    return [{"id": aid, "num": num, "name": name, "at": at} | ({"found": True} if aid in FOUND else {})
+            for aid, num, name, at in ACCESSORIES]

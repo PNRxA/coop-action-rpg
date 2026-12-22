@@ -6866,6 +6866,48 @@
    "num": 6,
    "name": "Paper Crown",
    "at": "head"
+  },
+  {
+   "id": "moss_monocle",
+   "num": 7,
+   "name": "Moss Monocle",
+   "at": "head",
+   "found": true
+  },
+  {
+   "id": "shard_pin",
+   "num": 8,
+   "name": "Shard Pin",
+   "at": "head",
+   "found": true
+  },
+  {
+   "id": "ember_stud",
+   "num": 9,
+   "name": "Ember Stud",
+   "at": "head",
+   "found": true
+  },
+  {
+   "id": "prayer_tag",
+   "num": 10,
+   "name": "Prayer Tag",
+   "at": "neck",
+   "found": true
+  },
+  {
+   "id": "pearl_drop",
+   "num": 11,
+   "name": "Pearl Drop",
+   "at": "neck",
+   "found": true
+  },
+  {
+   "id": "latch_key",
+   "num": 12,
+   "name": "Latch Key",
+   "at": "neck",
+   "found": true
   }
  ],
  "badges": [

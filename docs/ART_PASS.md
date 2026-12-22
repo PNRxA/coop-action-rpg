@@ -460,7 +460,7 @@ like the gates (`biome_sheet` in `nodes/props.rs`). A new biome shows the ruins'
 
 | Asset | Amount | Status | Session |
 | --- | --- | --- | --- |
-| accessories (bow, bell, lantern, scarf, sprig, crown) | 6 x 4 frames + glow | **done** | effects |
+| accessories (bow, bell, lantern, scarf, sprig, crown, moss_monocle, shard_pin, ember_stud, prayer_tag, pearl_drop, latch_key) | 12 x 4 frames + glow | **done** | effects |
 | breath_wisp | 16 frames x 4 colours + glow | **done** | effects |
 | crumb_mouse | 16 frames x 4 colours + glow | **done** | effects |
 | drowned_wisp | 16 frames x 4 colours + glow | **done** | effects |
