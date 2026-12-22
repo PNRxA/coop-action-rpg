@@ -1,0 +1,125 @@
+# Mini-bosses and rare foes
+
+The one place where their names, ids, moves and rules are fixed. The world has a named mini-boss in every
+story zone where one fights (not in the hub, the rest stops without foes, the main bosses' arenas, trials and
+lodgings), and three rare creatures per biome.
+
+## Rules
+
+- **A mini-boss never starts a fight.** It keeps to its own place, off the way, asleep or busy, harmless to touch,
+  until somebody strikes it (`ai.mini.wakes_at` px, 0 for all: change it to have one notice whoever comes that close). So nobody
+  stumbles into one, and a new character can walk by. No gate shuts. The Ferrymaster and the Assayer, who were
+  here before, stand in secret rooms of their own and still go for whoever comes in.
+- **Anyone can leave.** It doesn't follow further than `leash` px from its place. With nobody standing within that for
+  3 s it goes home, falls asleep and is whole again.
+- **Between an elite and an act boss**: about a minute alone in the usual gear of the zone's level; HP grows with
+  the number of players as for every foe. Its bar with its name stands at the foot of the screen for everyone near it.
+- **Two or three moves**, each with its own wind-up row held until the blow, the danger drawn on the ground in the warm warning
+  colour, 0.55 s at least. Then a pause to strike back (`tired`, drawn open in gold).
+- **One thing that is only its own** (the third move, or how it is hurt), from code of its own.
+- **They come back when somebody rests**, like everything else that isn't an act boss. The signature reward comes once per character,
+  with the first win; every later win is worth an elite's loot and less XP a minute than the ordinary foes round it, so rest and repeat
+  is never the best way to earn (`a_repeat_mini_boss_is_no_farm`).
+- They stand on the map from the first time a character has met (struck) one: a mark, greyed once beaten.
+- **Rare foes** stand in for an ordinary one. The zone's authority rolls when it starts the zone afresh (a new session, or after a rest) and
+  when a rest brings an ordinary foe back: at most one rare in a zone. What it is travels in the snapshot (`EntityState::kind`), so late
+  joiners and a new authority have the same. It glints, and makes a sound of its own every few seconds.
+  - *flee*: runs from whoever comes near, faster than a run but not than a dash, along the floor and up ledges; it tires. After 25 s in
+    sight it is gone (no reward).
+  - *hide*: looks like scenery; opens up now and then to peek and shuts when someone looks its way close by; only open it can be hurt
+    properly (shut: 10 %). It bites when prodded.
+  - *call*: calls every foe within 400 px to it, and keeps behind them.
+- First of each kind: a dye, a companion accessory or a title for the account. Every one: coins, a gem, good materials.
+
+## Mini-bosses
+
+
+### Mossy Ruins
+
+| Id | Key | Name | Zone (level) | Moves | Only its own | Reward |
+| --- | --- | --- | --- | --- | --- | --- |
+| 40 | `tollbar` | Old Tollbar | `mossgate_walk` (3) | a `cleave` 0.60 s, b `hail` 0.65 s, c `own` 0.80 s | Takes toll: a blow of its raised bar (move c, an overhead smash) also knocks coins out of your purse (2 %, at most 4 x zone level). It keeps them in its slot and pays every one back, doubled, when it falls (kept per player, locally). | Bent Toll Penny (relic) |
+| 41 | `tangle` | Mother Tangle | `rootwound` (5) | a `cleave` 0.65 s, b `downpour` 0.80 s, c `own` 0.70 s | Drinks deep: her roots glow and she gets back 4 % of Max HP every half second for 2.6 s, unless three blows land meanwhile: then she chokes and lies open (stun). | Tangleroot Switch (gear) |
+| 42 | `clapper` | The Cracked Bell | `sunken_belfry` (8) | a `vault` 0.60 s, b `nova` 0.80 s, c `own` 0.60 s | A bell rings: side hits on its bronze do 40 %, but a down-slash (or a shot from above) on its crown rings it silly: stunned for 2.2 s, once in 7 s. Move c: it spins on its rim across the floor. | Cracked Clapper (relic) |
+| 43 | `siphon` | Old Siphon | `ivy_cistern` (10) | a `barrage` 0.60 s, b `quake` 0.70 s, c `own` 0.80 s | Draught: sucks air in for 1.8 s and pulls everyone in front of it towards its mouth, then bites. Run or dash against it, or be behind it. It hiccups afterwards (open). | Siphon Waders (gear) |
+| 44 | `eavesdrop` | The Eavesdropper | `whisper_nook` (11) | a `vault` 0.60 s, b `barrage` 0.65 s, c `own` 0.70 s | It has no eyes: it aims at whoever moved or struck last, at the spot where it heard them. Stand still for 0.6 s and its next blow goes to where you were. When nobody has made a sound for 1.2 s it cups its ears, leaning in: open. | Eavesdropper's Hood (gear) |
+| 45 | `wickweaver` | Wickweaver | `hollow_drop` (14) | a `plunge` 0.70 s, b `hail` 0.60 s, c `own` 0.80 s | Hangs from its thread, out of easy reach. Each plunge leaves it at floor height for a moment; three blows while it is down cut the thread: it falls on its back, lamp up, open for 3 s. Move c: it swings on the thread from side to side, dripping burning wax. | Wick Spinneret (relic) |
+
+### Crystal Caverns
+
+| Id | Key | Name | Zone (level) | Moves | Only its own | Reward |
+| --- | --- | --- | --- | --- | --- | --- |
+| 46 | `sevenfold` | Sevenfold | `prism_chimney` (18) | a `cleave` 0.55 s, b `barrage` 0.60 s, c `own` 0.70 s | Mirror images: two false Sevenfolds stand either side of the real one and copy every move, harmless. Only the true one casts a shadow on the floor and wears the warning mark. Move c: it folds shut and the three change places. | Seventh Face (gear) |
+| 47 | `echoheron` | The Twice-Heard | `echo_pools` (22) | a `cleave` 0.60 s, b `quake` 0.70 s, c `own` 0.75 s | Everything it does happens twice: 0.9 s after each blow the same blow falls again where the first one fell, as a pale ring of sound (a marked area). Step in after the second, not the first. | Second Tone (relic) |
+| 48 | `clutchstone` | Clutchstone | `geode_hollow` (24) | a `rush` 0.70 s, b `hail` 0.65 s, c `own` 0.80 s | A geode on legs: while its shell is whole a blow does 35 %. Ten blows crack it: the halves fall open on a blazing heart (open, extra damage) for 6 s, then close again. | Geode Coat (gear) |
+| 49 | `snuffer` | The Snuffer | `glimmer_hall` (26) | a `cleave` 0.60 s, b `quake` 0.75 s, c `own` 0.90 s | Puts out the lights: for 5 s the hall goes dark, save its own two eyes, the warnings and a small pool round every player. It steps up to someone while it is dark. Struck three times in the dark, the lights come back at once and it reels. | Snuffer's Cone (relic) |
+
+### Cinderworks
+
+| Id | Key | Name | Zone (level) | Moves | Only its own | Reward |
+| --- | --- | --- | --- | --- | --- | --- |
+| 50 | `grist` | Foreman Grist | `cinder_gate` (32) | a `cleave` 0.70 s, b `hail` 0.70 s, c `own` 1.00 s | Pressure: every blow it strikes makes the next come faster (wind-ups x1, 0.85, 0.7), steam rising from its hat, until after the third it must let off: a great burst all round (move c), then it sits down cold and open for 2.6 s. | Foreman's Shovel (gear) |
+| 51 | `slagwife` | The Slagwife | `slag_galleries` (34) | a `cleave` 0.65 s, b `hail` 0.70 s, c `own` 0.80 s | Pours: her ladle leaves pools of slag on the floor (up to 4, 7 s each) that burn whoever stands in them. They cool from the edges in; fight her where the floor is still black. | Slag Ladle (relic) |
+| 52 | `wheeze` | Wheeze | `bellows_shaft` (36) | a `cleave` 0.60 s, b `barrage` 0.65 s, c `own` 0.80 s | Blows: a blast of hot wind for 1.6 s shoves everyone in front of it away, sparks flying with it. Walk or dash into it, or be behind. Then it lies flat and empty (open). | Bellows Cloak (gear) |
+| 53 | `strongbox` | The Strongbox | `ember_vault` (38) | a `cleave` 0.60 s, b `vault` 0.65 s, c `own` 0.70 s | Locked: with its door shut blows ring off it (10 %). The door is open only while it snaps (move a), spits (move c) and catches its breath after either: strike then. Coins fly out with every blow that lands inside. | Vault Key (relic) |
+| 54 | `gantry` | Old Gantry | `crucible_hall` (38) | a `plunge` 0.75 s, b `downpour` 0.70 s, c `own` 0.80 s | Rides a rail under the roof and never walks. Its claw drops on a marked spot and bites into the floor: until it has pulled it out it hangs low and open. Move c: it runs along the rail letting hot ingots fall one after another; the marks run ahead of them. | Gantry Hook (gear) |
+
+### Galewell
+
+| Id | Key | Name | Zone (level) | Moves | Only its own | Reward |
+| --- | --- | --- | --- | --- | --- | --- |
+| 55 | `kiteabbot` | The Kite-Abbot | `gale_stair` (44) | a `plunge` 0.70 s, b `barrage` 0.60 s, c `own` 0.70 s | Flies on a string from a peg where it slept, 170 px long, and can reach nobody beyond it. Bait it: if a plunge or a sweep would carry it past the end, the string snaps taut, jerks it back and it hangs tangled and open for 3 s. | Abbot's Kite (gear) |
+| 56 | `weathercock` | The Weathercock | `windbreak_gallery` (45) | a `cleave` 0.55 s, b `barrage` 0.65 s, c `own` 0.80 s | Turns with the wind: every 5 s its pennant swings round, and blows from the side the wind comes from ring off its iron plumage (15 %); from the sheltered side they land in full. The pennant shows the wind and flutters for 1 s before it turns. | Cob's Tail-feather (relic) |
+| 57 | `cantor` | Cantor Nine | `chime_spires` (46) | a `cleave` 0.60 s, b `nova` 0.75 s, c `own` 0.50 s | Sings a phrase of three notes: three spots light up one after another; then the same spots burst in the same order, half a second apart. Remember it, and dance between. | Ninth Chime (gear) |
+| 58 | `standard` | The Last Standard | `banner_bridges` (47) | a `cleave` 0.60 s, b `vault` 0.65 s, c `own` 0.70 s | Plants its banner: within 80 px of it, it stands its ground and takes 30 %. Lure it away with a leap (it always lands beside you), or strike it eight times by the banner to make it take it up again. | Last to Stand (title) |
+| 59 | `heldbreath` | The Held Breath | `breathing_hall` (48) | a `rush` 0.65 s, b `quake` 0.70 s, c `own` 1.00 s | Holds its breath: it swells all the time, and its burst (move c) is as wide as it is full, from 44 to 120 px. Every blow lets a little out: keep at it and the burst stays small. After it, it is a flat empty skin: open. | Held Breath (relic) |
+| 60 | `saintnobody` | Saint Nobody | `hollow_reliquary` (49) | a `cleave` 0.60 s, b `barrage` 0.60 s, c `own` 0.80 s | Six gold hands float round it: each one takes a blow for it, and each one it throws is gone. Without hands it kneels, empty and open, for 4 s until they come back. Strike a thrown hand back and it does not return. | Nobody's Halo (gear) |
+
+### Slackwater
+
+| Id | Key | Name | Zone (level) | Moves | Only its own | Reward |
+| --- | --- | --- | --- | --- | --- | --- |
+| 61 | `saltwidow` | The Salt Widow | `weeping_steps` (51) | a `cleave` 0.60 s, b `hail` 0.65 s, c `own` 0.80 s | Leaves herself behind: up to three statues of salt stand on the steps. She turns to salt in one place and steps out of another with a blow all round. The statue she is about to leave by cracks and leaks light first. | Widow's Veil (gear) |
+| 62 | `sluicejaw` | Sluicejaw | `tidelocks` (53) | a `cleave` 0.65 s, b `barrage` 0.65 s, c `own` 0.80 s | Goes with the tide: at high water it is quick and its shell-gates are shut (60 % damage); at low water it is stranded, slow, its gates hanging open on a soft belly (150 %). Listen for the harbour bell. Move c: it opens its gates and rides out on a rush of water. | Sluice Plate (gear) |
+| 63 | `figurehead` | The Figurehead | `wreckers_row` (54) | a `cleave` 0.65 s, b `quake` 0.75 s, c `own` 0.80 s | Throws its anchor to a marked spot, then hauls itself there along the chain through whoever stands between. Jump the chain, or strike the anchor while it is stuck: it hauls itself into nothing and falls on its face (stun). | Prow Nail (relic) |
+| 64 | `divernought` | Diver Nought | `bell_deeps` (56) | a `cleave` 0.70 s, b `quake` 0.75 s, c `own` 0.70 s | Lets slow bubbles rise from its helmet towards everyone. A bubble closes round whoever it touches and carries them up for 1.6 s, helpless in the way of its next blow; a slash bursts a bubble, before or from inside. | Lead Boots (gear) |
+| 24 | `ferrymaster` | The Ferrymaster | `pearl_cellar` (55) | sweep, overhead, lamp | throws the ferry's lamp (strike it back) | Ferryman's Due (title) |
+
+### Plumbless
+
+| Id | Key | Name | Zone (level) | Moves | Only its own | Reward |
+| --- | --- | --- | --- | --- | --- | --- |
+| 65 | `stairwright` | The Stairwright | `loose_stair` (59) | a `cleave` 0.65 s, b `downpour` 0.80 s, c `own` 0.80 s | Mixes heavy mortar: whoever its trowel hits (move c) is heavy for 4 s: short jumps, slow feet. A dash shakes it off. Then its steps come up out of the floor in a row (move b), and those want jumping. | Riser (gear) |
+| 66 | `upstairs` | The Upstairs Neighbour | `upside_row` (61) | a `cleave` 0.60 s, b `downpour` 0.70 s, c `own` 0.80 s | Lives on the ceiling: falls *up*, stamps about overhead (plaster comes down on marked spots, three stamps), then falls back down onto a marked spot next to someone, broom first. While it is up there jump-slashes and shots still reach it, and one knocks it down. | Broom-End (relic) |
+| 67 | `linewalker` | The Linewalker | `slack_lines` (62) | a `cleave` 0.55 s, b `barrage` 0.60 s, c `own` 0.70 s | Keeps its balance: blows from one side tip it further that way and blows from the other set it straight. Five more from one side than from the other and it goes over: down for 3.5 s. It leans to show how far. With a friend, stand on the same side. | Balancing Pole (gear) |
+| 68 | `deadweight` | Deadweight | `long_plumb` (64) | a `plunge` 0.80 s, b `nova` 0.80 s, c `own` 0.90 s | Swings: a great pendulum across the hall, three passes, low enough to hit and to be jumped over, fastest in the middle, hanging still for a moment at each end: that is when it is open. | Dead Weight (relic) |
+| 32 | `assayer` | The Assayer | `assay_room` (63) | cut, weight | steps twice through the dusk | Weighed and Found (title) |
+
+## Rare foes
+
+| Id | Key | Name | Biome | Way | What gives it away | First one |
+| --- | --- | --- | --- | --- | --- | --- |
+| 80 | `cutpurse` | Cutpurse Newt | Mossy Ruins | flee | jingles when it thinks nobody looks | dye:cutpurse_gold |
+| 81 | `mosswink` | Mosswink | Mossy Ruins | hide | a tuft that breathes | wear:moss_monocle |
+| 82 | `crumbcaller` | Crumbcaller | Mossy Ruins | call | whistles, and is never alone | title:crumb_trail |
+| 83 | `glasshare` | Glass Hare | Crystal Caverns | flee | a clear ping, twice | dye:hare_glass |
+| 84 | `stillshard` | Stillshard | Crystal Caverns | hide | one crystal that hums off key | wear:shard_pin |
+| 85 | `tuningtoad` | Tuning Toad | Crystal Caverns | call | croaks one note, and is answered | title:perfect_pitch |
+| 86 | `cinderstoat` | Cinder Stoat | Cinderworks | flee | a scurry and a hot smell | dye:stoat_ember |
+| 87 | `coldcoal` | Cold Coal | Cinderworks | hide | coal that sighs | wear:ember_stud |
+| 88 | `ratchethen` | Ratchet Hen | Cinderworks | call | ticks, clucks, and lays something hot | title:mother_hen |
+| 89 | `windhopper` | Windhopper | Galewell | flee | a flutter with no wind | dye:hopper_rose |
+| 90 | `prayerleaf` | Prayerleaf | Galewell | hide | a slip that hangs against the wind | wear:prayer_tag |
+| 91 | `loftling` | Loftling | Galewell | call | a small horn with a big opinion | title:small_horn |
+| 92 | `brassshrimp` | Brass Shrimp | Slackwater | flee | clicks like a purse shutting | dye:shrimp_brass |
+| 93 | `mockpearl` | Mock Pearl | Slackwater | hide | an oyster that giggles | wear:pearl_drop |
+| 94 | `shoalmother` | Shoalmother | Slackwater | call | rings for supper | title:called_to_supper |
+| 95 | `strayounce` | Stray Ounce | Plumbless | flee | ticks along the floor, lighter each step | dye:stray_pewter |
+| 96 | `keyhole` | Keyhole | Plumbless | hide | a lock with no door | wear:latch_key |
+| 97 | `threadbare` | Threadbare | Plumbless | call | a tug on a red thread | title:hanging_by_a_thread |
+
+## Sheets
+
+One sheet each (`tools/artgen/redraw/mini_<biome>.py`, `rare_<biome>.py`), facing right, feet on the anchor row; names, cells, rows and effect sheets are in `tools/artgen/layout.json`.
+Rows of a mini-boss: `rest` (as it is found), `idle`, `walk` (not those that hang, fly or are rooted), `a_windup a b_windup b c_windup c` (a wind-up row's last frame is held; the blow lands in the first two frames of the attack row), `tired` (open), some a row of their own (`bare`, `lean`), `hurt`, `death`.
+Rows of a rare foe: `hidden` (those that hide), `idle`, `move`, `act` (startled / opening / calling), `hurt`, `death`.
