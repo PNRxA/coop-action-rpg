@@ -274,6 +274,9 @@ impl InputScript {
 
     /// View (640x360) point -> window point (the root viewport's stretch transform).
     fn to_window(&self, p: Vector2) -> Vector2 {
+        // View point -> the UI layers' place in the window (letterbox, fit: `nodes/display.rs`).
+        let l = super::display::current();
+        let p = Vector2::new(l.ui_origin.0, l.ui_origin.1) + p * l.ui_layer_scale;
         match self.base().get_viewport() {
             Some(v) => v.get_final_transform() * p,
             None => p,

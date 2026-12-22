@@ -205,6 +205,8 @@ pub struct Game {
     cos: cosmetics_play::CosPlay,
     /// `--ui-tour`: every screen, checked and captured (see `game/ui_tour.rs`).
     tour: Option<ui_tour::UiTour>,
+    /// Sound captions of the session (Settings -> Access).
+    captions: Option<super::captions::Captions>,
     /// Onboarding hint cards and the Help screen (see `game/hints.rs`).
     hint: hints::HintState,
 }
@@ -251,6 +253,8 @@ impl INode for Game {
             .unwrap_or_else(|| coop_protocol::DEFAULT_WORLD.to_owned());
 
         super::prefs::load();
+        // The world view, letterbox and UI scaling (`nodes/display.rs`).
+        super::display::install(&mut self.base_mut().clone().upcast());
         let mut watcher = super::prefs::InputWatcher::new_alloc();
         watcher.set_name("InputWatcher");
         self.base_mut().add_child(&watcher);
@@ -325,6 +329,7 @@ impl INode for Game {
         // Every background save is on disk before the game goes.
         crate::logic::savefile::flush();
         super::theme::release();
+        super::display::release();
         super::zone_view::release();
         super::sheet_sprite::release();
         super::lighting::release();
@@ -703,6 +708,10 @@ impl Game {
         }
         let t0 = godot::classes::Time::singleton().get_ticks_usec();
         let keep = !quit && (paused || self.tick_session(&mut s, delta as f32));
+        let covered = self.menu_is_open() || self.pause_is_open();
+        if let Some(c) = &mut self.captions {
+            c.tick(delta as f32, covered);
+        }
         perf_sample(&s, godot::classes::Time::singleton().get_ticks_usec() - t0);
         if keep {
             self.session = Some(s);
@@ -944,6 +953,9 @@ impl Game {
         let mut world_root = Node2D::new_alloc();
         world_root.set_name("World");
         self.base_mut().add_child(&world_root);
+        super::display::adopt_world(&mut world_root);
+        let mut host = self.base().clone().upcast::<Node>();
+        self.captions = Some(super::captions::Captions::new(&mut host));
         let zone = travel::ZoneFlow::new(&mut world_root, &world, &self.save_path);
         let level = zone.level();
 
@@ -1078,6 +1090,36 @@ impl Game {
                 super::theme::bad().to_html_without_alpha(),
                 p::revive_toggle()
             );
+            // The display, graphics, accessibility and gamepad options as the engine has them
+            // (smoke stage `options` checks they survive a restart).
+            let all = p::get();
+            let l = super::display::current();
+            let t = super::theme::ui_theme();
+            let large_font = t
+                .get_font("font", "BodyLabel")
+                .is_some_and(|f| f.get_path().to_string().contains("large"));
+            let hc = t.get_color("font_color", "DimLabel") == super::theme::HC_DIM;
+            let dz = godot::classes::InputMap::singleton().action_get_deadzone("move_left");
+            godot_print!(
+                "[options] in effect: max_fps={} ui_scale={:.2} integer={} filter={} vsync={} large_font={} high_contrast={} captions={} reel={:?} deadzone={:.2} vibration={:.2} preset={:?} lighting={:?} particles={:.2} parallax={:?} ambient={} detail={}",
+                godot::classes::Engine::singleton().get_max_fps(),
+                l.ui_scale,
+                all.video.pixel_perfect,
+                all.video.fit_filter.label(),
+                all.video.vsync,
+                large_font,
+                hc,
+                p::captions(),
+                all.access.reel,
+                dz,
+                p::vibration(),
+                all.graphics.preset,
+                p::lighting(),
+                p::particles(),
+                p::parallax(),
+                p::ambient(),
+                p::detail()
+            );
         }
         s.toast(format!(
             "Session started ({mode}) as {}",
@@ -1087,6 +1129,9 @@ impl Game {
     }
 
     fn end_session(&mut self, mut s: Session) {
+        if let Some(mut c) = self.captions.take() {
+            c.free();
+        }
         self.combat_end(&mut s);
         self.close_menu();
         self.close_pause();

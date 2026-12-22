@@ -386,6 +386,7 @@ impl ZoneFlow {
         let mut fade_rect = ColorRect::new_alloc();
         fade_rect.set_anchors_preset(LayoutPreset::FULL_RECT);
         fade_rect.set_color(Color::from_rgba(0.0, 0.0, 0.0, 0.0));
+        fade_rect.set_visible(false);
         fade_rect.set_mouse_filter(godot::classes::control::MouseFilter::IGNORE);
         let mut banner = Label::new_alloc();
         // Absolute position in the 640x360 base viewport (a CENTER_TOP anchor shifted it right).
@@ -1642,6 +1643,8 @@ impl Game {
             s.zone
                 .fade_rect
                 .set_color(Color::from_rgba(0.0, 0.0, 0.0, a));
+            // (Not drawn at all while clear: a full-view rect costs fill at screen resolution.)
+            s.zone.fade_rect.set_visible(a > 0.001);
             if !(f.swapped && f.t >= FADE_IN) {
                 s.zone.fade = Some(f);
             }
@@ -1661,6 +1664,7 @@ impl Game {
 
         // Camera-following backdrop, lights and ambient particles.
         let view = s.combat.camera.get_screen_center_position();
+        crate::nodes::captions::set_view(crate::nodes::lv(view));
         self.tick_lighting(s, view, dt);
         let tint = s.zone.lighting.backdrop_tint();
         if let Some(b) = &mut s.zone.backdrop {

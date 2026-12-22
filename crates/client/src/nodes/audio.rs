@@ -52,6 +52,7 @@ fn with<R>(f: impl FnOnce(&mut AudioDirector) -> R) -> Option<R> {
 
 /// Plays a non-positional event (local player, UI).
 pub fn play(event: &str) {
+    super::captions::cue(event, None);
     with(|d| d.play_event(event, None, 0.0));
 }
 
@@ -62,6 +63,7 @@ pub fn play_db(event: &str, volume_db: f32) {
 
 /// Plays a world event at `pos` (other players, enemies): attenuated by distance to the camera.
 pub fn play_at(event: &str, pos: V2) {
+    super::captions::cue(event, Some(pos));
     with(|d| d.play_event(event, Some(pos), 0.0));
 }
 

@@ -1,0 +1,13 @@
+# Smoke stage "options", second launch: into a session; the options are logged at session
+# start ("[options] in effect: ..."), then the larger text and contrast are checked on the
+# HUD with the layout check.
+wait 2.0
+key Enter
+wait 0.8
+key Enter
+wait 0.8
+key Enter
+wait 4.0
+check hud
+log end
+quit

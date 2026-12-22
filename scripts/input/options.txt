@@ -1,0 +1,82 @@
+# Smoke stage "options": the display, graphics, accessibility and gamepad options set with
+# real keys and clicks (Settings from the pause menu); a second launch (options_check.txt)
+# checks each is in effect.
+wait 2.0
+key Enter            # Play
+wait 0.8
+key Enter
+wait 0.8
+key Enter            # Solo
+wait 3.0
+key Escape           # pause
+wait 0.6
+key Down
+key Down
+wait 0.2
+key Enter            # Settings
+wait 0.8
+clickon Video
+wait 0.4
+clickon Uncapped     # Frame cap: 30 fps
+wait 0.3
+focus
+key Enter            # 60 fps
+wait 0.3
+key Down             # UI scale
+wait 0.2
+focus
+key Enter            # 125 %
+wait 0.3
+key Enter            # 150 %
+wait 0.3
+clickon On           # Vsync: off
+wait 0.3
+clickon Sharp bilinear  # Fit filter: nearest
+wait 0.3
+clickon Whole pixels # Scaling: fit (asks to keep it)
+wait 0.4
+focus
+check keep
+key Enter            # Keep
+wait 0.4
+clickon 2x  (1280x720)  # Window size 3x, then no answer: reverted after 10 s
+wait 11.0
+log after the revert
+clickon Graphics
+wait 0.4
+key Down             # Preset
+wait 0.2
+focus
+key Enter            # High -> Low
+wait 0.4
+clickon Access
+wait 0.4
+key Down             # High contrast
+wait 0.2
+key Enter            # On
+wait 0.3
+key Down             # Text size
+wait 0.2
+key Enter            # Large
+wait 0.3
+key Down             # Status colours
+key Down             # Sound captions
+wait 0.2
+focus
+key Enter            # On
+wait 0.3
+key Down             # Revive
+key Down             # Fishing reel
+wait 0.2
+focus
+key Enter            # Tap to toggle
+wait 0.3
+clickon Controls
+wait 0.4
+click 150 51         # Stick dead zone: down from 30 %
+wait 0.3
+click 369 51         # Vibration: down from 60 %
+wait 0.3
+check options
+log end
+quit
