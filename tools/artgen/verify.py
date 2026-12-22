@@ -109,11 +109,11 @@ for layer in P.LAYERS:
             ys = np.where(a[0:48, 0:48, 3] > 0)[0]
             if ys.max() != 46:
                 errs.append(f"body idle lowest row {ys.max()} != 46")
-        if layer in ("headgear", "top", "bottom", "cape", "weapon") and i < len(P.RARITY.get(layer, [])):
+        if i < len(P.RARITY.get(layer, [])) or layer == "weapon" and i + 1 in P.RANGED_RARITY:
             for k in ("rarity", "slot", "icon"):
                 if k not in v:
                     errs.append(f"parts.json {v['id']}: missing {k}")
-        if layer == "weapon" and i < 8 and ("weapon_class" not in v or "reach_px" not in v):
+        if layer == "weapon" and (i < 8 or i + 1 >= P.doll_ranged.FIRST) and ("weapon_class" not in v or "reach_px" not in v):
             errs.append(f"parts.json {v['id']}: missing weapon_class/reach_px")
 info.append(f"character variants: " + ", ".join(f"{l}={len(P.VARIANTS[l])}" for l in P.LAYERS))
 # registration: garments cover the skin, hats fit every hair style, nothing has a raw edge
@@ -123,7 +123,7 @@ errs += [f"doll: {what}: {n} px ({where})" for what, n, where in doll_check.find
 ui = jload("ui/ui.json")
 icon_ids = {i["id"] for i in ui["icons"]["items"]}
 for layer in ("headgear", "top", "bottom", "cape", "weapon"):
-    for v in parts["layers"][layer]["variants"][:len(P.RARITY[layer])]:
+    for v in (v for v in parts["layers"][layer]["variants"] if "rarity" in v):
         if v["id"] not in icon_ids:
             errs.append(f"no icon for {v['id']}")
 ic = load("ui/icons.png")
