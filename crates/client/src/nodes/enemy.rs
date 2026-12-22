@@ -69,6 +69,9 @@ const BOSS_DEATH_FADE: f32 = 0.6;
 /// Ordinary foes: the last frame of the death row stays this long (s).
 const DEATH_HOLD: f32 = 0.15;
 
+/// A hanging boss's line: its strands, and where it leaves each frame (none: snapped).
+type HungLine = ([Gd<Line2D>; 3], Vec<Option<f32>>);
+
 #[derive(GodotClass)]
 #[class(base = CharacterBody2D, init)]
 pub struct EnemyNode {
@@ -92,7 +95,7 @@ pub struct EnemyNode {
     aura: Option<Gd<Polygon2D>>,
     /// The line a hanging boss (the Counterpoise) is drawn on, from the top of its cell up into the
     /// rock: outline and core, and where it leaves each frame (px from the feet; none: snapped).
-    hung: Option<([Gd<Line2D>; 3], Vec<Option<f32>>)>,
+    hung: Option<HungLine>,
     /// Boss ground warning under the slam.
     ground_warn: Option<SheetSprite>,
     /// Aim line of line attacks (rake, hook, swoop, a squall's drop) during their telegraph.
