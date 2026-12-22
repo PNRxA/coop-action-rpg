@@ -408,7 +408,7 @@ stage_skills() {
   # mid-stage depending on the wall clock, and the weapon skill never levelled.)
   gd --quit-after 3600 -- --solo --bot --fight --zone=mossgate_walk --hit-mul=3 --respawn=12 --skill-bot --skill-xp=stride:470 --world-event=vigil@hub:100000:60 --profile=smoke-skills >"$D/skills.log" 2>&1
   local L="$D/skills.log"
-  grep -q "\[skills\] data: 24 skills" "$L" || fail "skills data not loaded"
+  grep -q "\[skills\] data: 27 skills" "$L" || fail "skills data not loaded"
   for k in stride vaulting thornblade; do
     [ "$(grep -cE "\[skills\] xp .*$k\+[0-9]+" "$L")" -ge 2 ] || fail "no $k XP in play"
   done
@@ -462,8 +462,8 @@ stage_saves() {
 }
 
 stage_prof-migrate() {
-  # A v5 save from before the professions (18 skills, Total 109, no `prof` field): the six new
-  # skills start at 1 (Total 115) and the relic slots stay at 2 (unshifted thresholds give 3).
+  # A v5 save from before the professions (18 skills, Total 109, no `prof` field): the six profession
+  # and three ranged skills start at 1 (Total 118) and the relic slots stay at 2 (unshifted thresholds give 3).
   local UD="$XDG_DATA_HOME/godot/app_userdata/coop-action-rpg"
   mkdir -p "$UD/characters_smoke-v5"
   cat >"$UD/characters_smoke-v5/smith.json" <<'JSON'
@@ -472,7 +472,7 @@ stage_prof-migrate() {
  "equipment": {"Weapon": {"def": 101}}}}
 JSON
   gd --quit-after 300 -- --solo --zone=hub --profile=smoke-v5 >"$D/v5.log" 2>&1
-  grep -qE "\[prof\] professions: delving 1 foraging 1 angling 1 scrounging 1 hearthcraft 1 stillwork 1 total 115 relic_slots=2" "$D/v5.log" || fail "pre-professions save: new skills / relic slots"
+  grep -qE "\[prof\] professions: delving 1 foraging 1 angling 1 scrounging 1 hearthcraft 1 stillwork 1 total 118 relic_slots=2" "$D/v5.log" || fail "pre-professions save: new skills / relic slots"
   grep -q "Session started (solo) as Smith" "$D/v5.log" || fail "pre-professions character did not play"
   no_errors "$D/v5.log" || fail "errors loading a pre-professions save"
   grep -q '"prof"' "$UD/characters_smoke-v5/smith.json" || fail "the professions state was not saved"
@@ -893,7 +893,7 @@ stage_skills-coop() {
   ACOMBAT=$(grep -oE "\[skills\] session: combat [0-9]+" "$D/ska.log" | head -1 | grep -oE "[0-9]+$")
   [ "${ACOMBAT:-1}" -ge 5 ] || fail "Alpha's test skills did not raise combat level ($ACOMBAT)"
   grep -qE "\[skills\] ally Alpha combat $ACOMBAT total [0-9]+" "$D/skb.log" || fail "Bravo did not see Alpha's combat level $ACOMBAT"
-  grep -qE "\[skills\] ally Bravo combat 1 total 24" "$D/ska.log" || fail "Alpha did not see Bravo's combat/total level"
+  grep -qE "\[skills\] ally Bravo combat 1 total 27" "$D/ska.log" || fail "Alpha did not see Bravo's combat/total level"
   grep -qE "\[skills\] kill xp=[0-9]+ lvl=[0-9]+ \((assist|shared)\) -> .*thornblade\+" "$D/skb.log" || fail "no shared kill XP in Bravo's weapon skill"
   grep -qE "\[skills\] kill xp=" "$D/ska.log" || fail "Alpha got no kill XP"
   no_errors "$D/ska.log" && no_errors "$D/skb.log" || fail "errors in the co-op skills run"
