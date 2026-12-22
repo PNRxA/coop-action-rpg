@@ -1838,6 +1838,7 @@ impl Game {
                 .pressed_on(crate::logic::interact::Source::Prop, i)
         });
         let mut used = std::mem::take(&mut s.zone.used);
+        let shots = std::mem::take(&mut s.ranged.swept);
         let flood = self.enc_boss_flood(s);
         // The shared clock everything that cycles runs on. A bot playing alone uses the
         // session's own time instead: under `--fixed-fps` a frame budget then means the same
@@ -1855,6 +1856,7 @@ impl Game {
                 player_feet: feet,
                 player_alive: alive,
                 attack,
+                shots: &shots,
                 interact,
                 target,
                 auto_open: self.opts.bot,
@@ -1866,6 +1868,8 @@ impl Game {
             }),
             None => (Vec::new(), None),
         };
+        s.ranged.swept = shots;
+        s.ranged.swept.clear();
         s.zone.used = used;
         s.zone.prompt = prompt;
         // Galewell air currents (and a boss's inhale) move the player next tick.
@@ -2583,6 +2587,7 @@ fn planned_route_input(s: &mut Session, dt: f32) -> Option<MoveInput> {
         dash_pressed: k.dash && !was.dash,
         attack_pressed: (r.t % 0.5) < dt,
         attack_held: false,
+        ..MoveInput::default()
     })
 }
 
@@ -2645,6 +2650,7 @@ fn route_input(s: &mut Session, dt: f32) -> MoveInput {
         dash_pressed: false,
         attack_pressed: attack,
         attack_held: false,
+        ..MoveInput::default()
     }
 }
 

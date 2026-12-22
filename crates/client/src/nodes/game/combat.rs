@@ -191,6 +191,19 @@ impl Combat {
         }
     }
 
+    /// The fight bot may hop now (and does: the next hop waits).
+    pub(super) fn bot_ready_to_hop(&mut self) -> bool {
+        let ready = self.bot_jump_t <= -0.6;
+        if ready {
+            self.bot_jump_t = 0.8;
+        }
+        ready
+    }
+
+    pub(super) fn bot_hopping(&self) -> bool {
+        self.bot_jump_t > 0.4
+    }
+
     /// Knockback for a hit; `weapon_mul` is the equipped weapon class's knockback multiplier.
     fn knockback(&self, dir: AttackDir, facing: i8, crit: bool, weapon_mul: f32) -> V2 {
         let c = &self.tuning.combat;
@@ -518,6 +531,11 @@ impl Game {
             s.combat.clank_swing = swing;
         }
         let _ = vel;
+    }
+
+    /// The archer's own share of a hit-stop.
+    pub(super) fn combat_shot_stop(&mut self, s: &mut Session, secs: f32) {
+        s.combat.player_stop.add(secs);
     }
 
     /// One of our hits on an enemy: the authority applies it, everyone else asks the authority
@@ -1629,6 +1647,7 @@ impl Game {
         s.combat.scale_players = 1;
         self.enc_zone_reset(s);
         self.kit_zone_reset(s);
+        self.ranged_zone_reset(s);
         if let Some(t) = s.combat.revive.target.take() {
             s.send(coop_protocol::ClientMsg::Event(GameEvent::Reviving {
                 target: t,
@@ -2125,6 +2144,12 @@ impl Game {
             })
             .flatten();
         let target = ally.map(|p| (p, false)).or(target);
+        // A bow, an arbalest, a sling: from a distance (`game/ranged.rs`).
+        if ally.is_none()
+            && let Some(input) = self.ranged_bot(s, dt)
+        {
+            return (input, false);
+        }
         let Some((t, shielded)) = target else {
             return (super::bot_input(s.time, s.time - dt), false);
         };

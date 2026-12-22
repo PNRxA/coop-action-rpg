@@ -23,7 +23,7 @@
     "speed": [210, 380], "gravity": 620, "radius": 4, "range": 900,
     "near": 0, "near_pct": 100, "far": 900, "far_pct": 100,
     "bounces": 3, "bounce_damage_pct": 35, "bounce_keep_pct": 78, "pierce": 0,
-    "refill_secs": 0.9, "refill_delay": 0.3, "assist_deg": 16,
+    "refill_secs": 0.9, "refill_delay": 0.3, "assist_deg": 16, "loft_deg": 14,
     "fleet_pct": 0, "fleet_secs": 0, "dash_refund": 0, "still_refill_pct": 0, "bounce_refund": 1,
     "special": { "count": 1, "spread_deg": 0, "cost": 1, "pierce": 0, "speed_pct": 100, "burst_shards": 5 }
   }

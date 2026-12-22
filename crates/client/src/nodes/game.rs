@@ -39,6 +39,7 @@ mod professions;
 mod quest_log;
 mod quest_selftest;
 mod quests;
+mod ranged;
 mod rpg;
 mod selftest;
 mod skills;
@@ -114,6 +115,8 @@ struct Session {
     zone: travel::ZoneFlow,
     /// Kindle, abilities, relics, statuses (see `game/kit.rs`).
     kit: kit::KitSession,
+    /// Bow, arbalest, sling: aiming, quiver, every shot in the air (see `game/ranged.rs`).
+    ranged: ranged::RangedSession,
     /// Skill XP, toasts, sprint / zone haste, auras (see `game/skills.rs`).
     skills: skills::SkillSession,
     /// NPCs, dialogue, quests, the quest tracker (see `game/quests.rs`).
@@ -657,6 +660,8 @@ fn read_input() -> MoveInput {
         dash_pressed: i.is_action_just_pressed("dash"),
         attack_pressed: i.is_action_just_pressed("attack"),
         attack_held: i.is_action_pressed("attack"),
+        aim: i.is_action_pressed("aim"),
+        stick: None,
     }
 }
 
@@ -675,6 +680,7 @@ fn bot_input(t: f32, prev_t: f32) -> MoveInput {
         dash_pressed: every(3.1, 0.5),
         attack_pressed: every(0.45, 0.2),
         attack_held: false,
+        ..MoveInput::default()
     }
 }
 
@@ -990,6 +996,7 @@ impl Game {
         let mut kit_layer = kit_layer;
         let kit = kit::KitSession::new(&mut world_root, &mut kit_layer);
         let enc = encounter::Encounter::new(&mut world_root);
+        let ranged = ranged::RangedSession::new(&mut world_root, &mut kit_layer);
         // Enemies are spawned per zone by `enter_zone`.
         let enemies = BTreeMap::new();
 
@@ -1055,6 +1062,7 @@ impl Game {
             rpg,
             zone,
             kit,
+            ranged,
             skills,
             quests,
             prof,
@@ -1080,6 +1088,7 @@ impl Game {
             trials,
             lodging,
         };
+        self.ranged_test_weapon(&mut s);
         self.kit_refresh(&mut s);
         self.prof_test_start(&mut s);
         self.quests_session_started(&mut s);
@@ -1151,6 +1160,7 @@ impl Game {
             mut zone,
             mut social,
             mut kit,
+            mut ranged,
             mut skills,
             mut quests,
             mut prof,
@@ -1162,6 +1172,7 @@ impl Game {
         prof.free();
         skills.free();
         kit.free();
+        ranged.free();
         rpg.free();
         zone.free();
         social.free();
@@ -1217,6 +1228,8 @@ impl Game {
         };
         // Lantern Trials: the lantern's bearer can't attack or dash.
         let input = self.trials_input(s, input);
+        // Ranged weapons: attack draws and looses, the aim turns the body.
+        let input = self.ranged_input(s, input);
 
         // 3. Local player.
         let boxes: Vec<_> = s
@@ -1231,6 +1244,7 @@ impl Game {
         self.kit_after_player(s, &out);
         // Swing/hit/move feedback, combat events and hits (authority applies, others send).
         self.combat_after_player(s, &out, dt);
+        self.ranged_after_player(s, &out, dt);
         self.combat_hold_hits_tick(s);
         // Skill XP from moving/fighting, sprint, auras, toasts (`game/skills.rs`).
         self.skills_after_player(s, &out, dt);
@@ -1271,6 +1285,7 @@ impl Game {
         // 5b. Projectiles, elites, the boss fight.
         let span = perf::span(Sys::Encounter);
         self.enc_tick(s, dt);
+        self.ranged_tick(s, dt);
         drop(span);
         // 5c. Abilities, statuses, Hearthmend, kit HUD.
         let span = perf::span(Sys::Kit);
@@ -1282,6 +1297,7 @@ impl Game {
         for r in s.remotes.values_mut() {
             r.bind_mut().update(now, dt);
         }
+        self.ranged_remote_whirl(s);
         if self.opts.interp_log {
             interp_log(s, dt);
         }
@@ -1542,6 +1558,7 @@ impl Game {
                 }
                 self.combat_on_player_left(s, id, elsewhere.is_none());
                 self.kit_on_player_left(s, id);
+                self.ranged_on_player_left(s, id);
                 self.coop_on_player_left(s, id);
                 s.toast(match elsewhere {
                     Some(z) => format!("{name} went to {z}"),
@@ -1659,6 +1676,9 @@ impl Game {
             ev @ (GameEvent::TrialState(_)
             | GameEvent::TrialAct { .. }
             | GameEvent::TrialNotice { .. }) => self.trials_handle_event(s, from, ev),
+            ev @ (GameEvent::ShotLoosed { .. } | GameEvent::ShotEnded { .. }) => {
+                self.ranged_on_event(s, from, ev)
+            }
             GameEvent::Lodging { to, msg } => self.lodging_handle_event(s, from, to, msg),
             GameEvent::Dev { line } => self.dev_on_net(s, from, &line),
             ev @ (GameEvent::Gathering { .. }

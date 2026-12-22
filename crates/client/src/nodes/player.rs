@@ -191,6 +191,16 @@ impl PlayerAvatar {
         self.controller.swing_age()
     }
 
+    /// Wall being touched: -1 left, 1 right, 0 none.
+    pub fn wall(&self) -> i8 {
+        self.contacts.wall
+    }
+
+    /// Launch point of shots: the chest.
+    pub fn chest(&self) -> V2 {
+        self.feet() + V2::new(0.0, -17.0)
+    }
+
     pub fn controller(&self) -> &Controller {
         &self.controller
     }
@@ -448,9 +458,11 @@ impl PlayerAvatar {
         self.blink_t += dt;
         let blink = self.controller.is_recovering();
         let visible = !blink || (self.blink_t * 20.0) as i32 % 2 == 0;
+        let aim = self.aim;
         if let Some(rig) = &mut self.rig {
             let mut r = rig.bind_mut();
             r.set_anim(anim);
+            r.set_aim(aim);
             r.set_facing(facing);
             r.advance(dt);
             drop(r);

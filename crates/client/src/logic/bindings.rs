@@ -280,10 +280,18 @@ pub const ACTIONS: &[ActionDef] = &[
     ),
     act(
         "attack",
-        "Slash",
+        "Attack",
         true,
         &[Bind::key(ch('J')), Bind::key(ch('X'))],
         &[Bind::button(pad::X)],
+    ),
+    // (On a gamepad the right stick aims and shoots by itself, `game/ranged.rs`.)
+    act(
+        "aim",
+        "Aim (hold, ranged)",
+        false,
+        &[Bind::key(ch('L')), Bind::key(ch('F'))],
+        &[],
     ),
     act(
         "dash",

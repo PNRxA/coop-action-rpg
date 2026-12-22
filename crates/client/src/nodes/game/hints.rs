@@ -92,6 +92,9 @@ impl Game {
         {
             due.push("relic_slot");
         }
+        if self.weapon_class().is_some_and(|c| c.is_ranged()) {
+            due.push("ranged");
+        }
         if s.zone.wet.swimming {
             due.push("tide");
         }
