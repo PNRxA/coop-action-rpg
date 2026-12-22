@@ -925,6 +925,13 @@ stage_boss4() {
   done
   poses_held "$D/boss4-solo.log" || fail "the Falselight rests while winding up"
   no_errors "$D/boss4-solo.log" || fail "errors in the solo Falselight fight"
+  # Come from the Bell Deeps, as players do: it stands on the harbour floor (feet at y=480; the
+  # zone just left once pushed it 48 px into it).
+  gd --quit-after 1200 -- --solo --bot --fight --zone=bell_deeps --enter-zone-after=4:false_harbour --invulnerable --profile=boss4-in >"$D/boss4-in.log" 2>&1
+  local at
+  at=$(sed -n '/entered false_harbour from bell_deeps/,$p' "$D/boss4-in.log" | grep -o "/50880:[A-Za-z]*@[0-9]*,[0-9]*" | sed 's/.*,//' | sort -u | paste -sd' ')
+  [ "$at" = 480 ] || fail "the Falselight does not stand on its floor (feet at y: $at)"
+  no_errors "$D/boss4-in.log" || fail "errors on the way into the False Harbour"
 }
 
 stage_tide-walk() {
