@@ -27,7 +27,7 @@ use super::menus::Tab;
 use super::station::Screen;
 use crate::nodes::combat_hud::PartyEntry;
 
-/// Made-up HUD content for the busy-HUD shot (read by the combat HUD and the boss bar).
+/// Made-up HUD content for the busy-HUD shots (read by the combat HUD and the boss bar).
 #[derive(Default)]
 pub(crate) struct Fake {
     pub party: Vec<PartyEntry>,
@@ -82,6 +82,11 @@ fn close_all(g: &mut Game) {
         crate::nodes::prefs::update(|s| s.access.captions = false);
         crate::nodes::captions::clear();
     }
+    g.hints_clear();
+    fake(|f| {
+        f.party.clear();
+        f.boss = None;
+    });
     g.dev_close();
     g.close_menu();
     g.close_station();
@@ -125,6 +130,19 @@ fn party_row(i: u32, name: &str, elsewhere: Option<&str>) -> PartyEntry {
             String::new()
         },
     }
+}
+
+/// The rows of a party of eight besides us.
+fn full_party() -> Vec<PartyEntry> {
+    vec![
+        party_row(1, "Bramblewick", None),
+        party_row(2, "Odessa", None),
+        party_row(3, "Tamsin-the-Bold", None),
+        party_row(4, "Quill", None),
+        party_row(5, "Marrow", Some("Cinder Gate")),
+        party_row(6, "Ysolde", Some("The Sough Arena")),
+        party_row(7, "Pip", Some("Rootwound Hollows")),
+    ]
 }
 
 /// Runs `f` with every zone discovered, every waypoint lit and a made-up party in other zones,
@@ -246,7 +264,7 @@ fn steps() -> Vec<Step> {
             with_session(g, |_, s| {
                 s.skills
                     .toasts
-                    .level_up("stride", "Stride", "stride", 7, "Tree point");
+                    .level_up("Stride", "stride", 7, "Tree point");
             });
         }),
         ("menu_inventory", 30, |g| {
@@ -442,10 +460,24 @@ fn steps() -> Vec<Step> {
         ("hud_dev_marker_off", 10, |g| g.dev_tour_marker(false)),
         ("hud_hint", 60, |g| {
             close_all(g);
-            g.hints_show("player_near");
+            g.hints_show("player_near", true);
         }),
-        ("hud_hint_tide", 30, |g| g.hints_show("tide")),
-        ("hud_hint_tide_bell", 30, |g| g.hints_show("tide_bell")),
+        ("hud_hint_tide", 30, |g| g.hints_show("tide", true)),
+        ("hud_hint_tide_bell", 30, |g| {
+            g.hints_show("tide_bell", true)
+        }),
+        ("hud_hint_skill", 30, |g| g.hints_show("skill_point", true)),
+        ("hud_hint_event", 30, |g| g.hints_show("world_event", true)),
+        // The tallest card with the least room: a full party, a boss, a trial's tracker.
+        ("hud_hint_full", 60, |g| {
+            fake(|f| {
+                f.party = full_party();
+                f.boss = Some(("The Lantern Colossus".into(), 3400, 5200, 2, 3));
+                f.trial = true;
+            });
+            with_session(g, |g, s| g.trials_tour_tracker(s));
+            g.hints_show("player_near", true);
+        }),
         ("social_emote_wheel", 20, |g| {
             close_all(g);
             with_session(g, |_, s| Game::open_wheel(s, false));
@@ -482,15 +514,7 @@ fn steps() -> Vec<Step> {
         ("hud_busy", 150, |g| {
             close_all(g);
             fake(|f| {
-                f.party = vec![
-                    party_row(1, "Bramblewick", None),
-                    party_row(2, "Odessa", None),
-                    party_row(3, "Tamsin-the-Bold", None),
-                    party_row(4, "Quill", None),
-                    party_row(5, "Marrow", Some("Cinder Gate")),
-                    party_row(6, "Ysolde", Some("The Sough Arena")),
-                    party_row(7, "Pip", Some("Rootwound Hollows")),
-                ];
+                f.party = full_party();
                 f.boss = Some(("The Lantern Colossus".into(), 3400, 5200, 2, 3));
             });
             with_session(g, |g, s| {
@@ -499,10 +523,7 @@ fn steps() -> Vec<Step> {
                     .banner("New quest", "A Light in Lanternrest", 6.0);
                 s.skills
                     .toasts
-                    .level_up("stride", "Stride", "stride", 7, "Tree point");
-                s.skills
-                    .toasts
-                    .gain("thornblade", "Thornblade", "thornblade", 14);
+                    .level_up("Stride", "stride", 7, "Tree point");
                 s.rpg.hud.chat("Odessa", "on my way, hold the left door");
                 s.rpg
                     .hud
@@ -695,6 +716,12 @@ impl Game {
         if let Some(name) = t.pending.take() {
             let root = self.base().get_tree().get_root().upcast::<Node>();
             t.issues += crate::nodes::ui_check::check_and_log(root, name);
+            if name.starts_with("hud_hint") {
+                for i in crate::nodes::display::tip_issues() {
+                    godot_print!("[ui-check] {name}: place {i}");
+                    t.issues += 1;
+                }
+            }
             if name.starts_with("hud_") {
                 let root = self.base().get_tree().get_root().upcast::<Node>();
                 let c = crate::nodes::ui_check::coverage(root) * 100.0;

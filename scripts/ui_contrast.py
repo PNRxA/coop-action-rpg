@@ -52,7 +52,10 @@ def ratio(a, b):
 
 
 def measure(path):
-    im = np.asarray(Image.open(path).convert("RGB")).astype(np.int16)
+    return measure_image(np.asarray(Image.open(path).convert("RGB")).astype(np.int16))
+
+
+def measure_image(im):
     out = {}
     all_text = np.zeros(im.shape[:2], bool)
     masks = {}
@@ -88,6 +91,23 @@ def measure(path):
     return out
 
 
+def hint_card(path):
+    """The hint card of a `hud_hint*` capture: (its rows as `measure` gives them, what is wrong).
+
+    Its title is the only text in the hint colour on the HUD. It has to be there, right of the
+    middle of the view (x >= 400 of 640), whatever the size of the capture."""
+    im = np.asarray(Image.open(path).convert("RGB")).astype(np.int16)
+    k = im.shape[1] / 640
+    ys, xs = np.nonzero(np.all(np.abs(im - np.array(COLOURS["hint"])) <= 6, axis=-1))
+    if len(xs) < 40:
+        return {}, "no hint card"
+    if xs.min() < 400 * k:
+        return {}, f"hint colour at x = {xs.min() / k:.0f}, left of the card's place"
+    # From the title's first pixel to the edge of the view, as tall as the tallest card.
+    box = (slice(int(ys.min()), int(ys.min() + 170 * k)), slice(int(xs.min() - 2 * k), None))
+    return measure_image(im[box]), None
+
+
 def main():
     d = sys.argv[1]
     files = sorted(f for f in os.listdir(d) if f.endswith(".png"))
@@ -98,6 +118,17 @@ def main():
             flag = "" if med >= TARGET[name] else "  < target"
             fails += bool(flag)
             print(f"{f[:-4]:28} {name:7} {med:7.1f} {p95:6.1f} {worst:6.1f}  {n}{flag}")
+        if f.startswith("hud_hint"):
+            rows, wrong = hint_card(os.path.join(d, f))
+            if wrong:
+                fails += 1
+                print(f"{f[:-4]:28} {wrong}  < target")
+            for name in ("hint", "text", "hc_text", "dim", "hc_dim"):
+                if name in rows:
+                    med, p95, worst, n = rows[name]
+                    flag = "" if med >= TARGET[name] else "  < target"
+                    fails += bool(flag)
+                    print(f"{f[:-4] + ' [card]':28} {name:7} {med:7.1f} {p95:6.1f} {worst:6.1f}  {n}{flag}")
     print(f"{fails} below target (median background)")
 
 

@@ -234,7 +234,7 @@ pub(super) struct ZoneFlow {
     layer: Gd<CanvasLayer>,
     fade_rect: Gd<ColorRect>,
     /// Our rest under way (sit, dim, refill).
-    resting: Option<crate::logic::rest::Moment>,
+    pub(super) resting: Option<crate::logic::rest::Moment>,
     /// When a rest last filled the kindle (session time).
     kindled_t: f32,
     pub(super) banner: Gd<Label>,
@@ -539,6 +539,16 @@ impl ZoneFlow {
 
     pub fn overlay_open(&self) -> bool {
         self.overlay.is_some()
+    }
+
+    /// The list of a waypoint (rest, travel) is open.
+    pub fn waypoint_menu_open(&self) -> bool {
+        matches!(self.overlay, Some(Overlay::Shrine { waypoint: true, .. }))
+    }
+
+    /// A list with a title of its own is open (the Trial Gate's, the Sounding's).
+    pub fn titled_menu_open(&self) -> bool {
+        matches!(self.overlay, Some(Overlay::Shrine { title: Some(_), .. }))
     }
 
     /// The scripted route (if any) has been walked to its end.

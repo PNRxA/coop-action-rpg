@@ -29,8 +29,8 @@ const LAYER: i32 = 110;
 /// The marker is part of the HUD.
 const MARKER_LAYER: i32 = 8;
 const VIEW: Vector2 = Vector2::new(640.0, 360.0);
-/// Widest the pieces above the quick bar get (the marker, the debug view's panel): what the
-/// hint card in the middle leaves beside it.
+/// Widest the pieces above the quick bar get (the marker, the debug view's panel): a
+/// quarter of the view, so the middle stays free.
 pub(super) const SIDE_W: f32 = VIEW.x / 4.0;
 /// Room under them, and beside them to the edge of the view.
 pub(super) const SIDE_EDGE: f32 = VIEW.x - theme::SP_M as f32;

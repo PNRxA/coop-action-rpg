@@ -1,6 +1,6 @@
 //! Skills in a play session: turns what the player does into skill XP (through the pure
-//! `logic::skills::xp::Trainer`), grants it, announces gains and level-ups (toast, jingle,
-//! burst, `GameEvent::SkillLevelUp` for everyone else), applies the live tree effects that are
+//! `logic::skills::xp::Trainer`), grants it, announces level-ups (toast, jingle, burst,
+//! `GameEvent::SkillLevelUp` for everyone else), applies the live tree effects that are
 //! not plain stats (sprint, zone haste, auras given and received) and runs the skills test
 //! hooks (`--skill-xp`, `--skill-bot`).
 //!
@@ -44,6 +44,8 @@ pub(super) struct AuraIn {
 pub(super) struct SkillSession {
     pub trainer: Trainer,
     pub toasts: SkillToasts,
+    /// Which skill the strip under the health bars shows.
+    pub strip: crate::logic::social::Strip,
     last_feet: Option<V2>,
     pub(super) last_kindle: f32,
     /// Seconds of zone haste left.
@@ -53,10 +55,9 @@ pub(super) struct SkillSession {
     pub speed_factor: f32,
     pub aura_in: AuraIn,
     regen_acc: f32,
-    /// XP gained since the last log line / toast, per skill.
+    /// XP gained since the last log line, per skill.
     log: BTreeMap<String, u32>,
     log_t: f32,
-    toast_acc: BTreeMap<String, (u32, f32)>,
     setup_done: bool,
     bot_t: f32,
     /// Allies' (combat, total) level last logged.
@@ -68,6 +69,7 @@ impl SkillSession {
         Self {
             trainer: Trainer::new(),
             toasts: SkillToasts::new(layer),
+            strip: Default::default(),
             last_feet: None,
             last_kindle: 0.0,
             zone_haste_t: 0.0,
@@ -77,7 +79,6 @@ impl SkillSession {
             regen_acc: 0.0,
             log: BTreeMap::new(),
             log_t: 0.0,
-            toast_acc: BTreeMap::new(),
             setup_done: false,
             bot_t: 0.0,
             seen_allies: BTreeMap::new(),
@@ -95,14 +96,6 @@ impl SkillSession {
     }
 }
 
-/// Skills that show a toast only in larger batches (they tick constantly).
-fn trickles(skill: &str) -> bool {
-    matches!(
-        skill,
-        ids::STRIDE | ids::VAULTING | ids::EMBERLORE | ids::KINSHIP
-    )
-}
-
 impl Game {
     /// Skill id trained by the wielded weapon (none unarmed).
     pub(super) fn weapon_skill_id(&self) -> Option<String> {
@@ -111,7 +104,7 @@ impl Game {
             .map(|c| skills().weapon_skill(c).id.clone())
     }
 
-    /// Grants `xp` to `skill` now: toasts, level-up flourish, network, save on level-up.
+    /// Grants `xp` to `skill` now: level-up toast and flourish, network, save on level-up.
     pub(super) fn skills_grant(&mut self, s: &mut Session, skill: &str, xp: u32) {
         if xp == 0 {
             return;
@@ -123,14 +116,13 @@ impl Game {
             return;
         }
         *s.skills.log.entry(skill.to_owned()).or_default() += got;
-        let e = s.skills.toast_acc.entry(skill.to_owned()).or_default();
-        e.0 += got;
+        s.skills.strip.gain(skill, up.is_some());
         if let Some(up) = up {
             self.skills_level_up(s, &up);
         }
     }
 
-    /// Grants XP with or without a session (menus, stations): the session path shows toasts.
+    /// Grants XP with or without a session (menus, stations): the session path announces level-ups.
     pub(super) fn skills_grant_now(&mut self, skill: &str, xp: u32) {
         if let Some(mut s) = self.session.take() {
             self.skills_grant(&mut s, skill, xp);
@@ -180,8 +172,7 @@ impl Game {
         };
         s.skills
             .toasts
-            .level_up(&def.id, &def.name, &def.icon_key(), up.to, &extra);
-        s.skills.toast_acc.remove(&def.id);
+            .level_up(&def.name, &def.icon_key(), up.to, &extra);
         s.send(ClientMsg::Event(GameEvent::SkillLevelUp {
             skill: def.num,
             level: up.to,
@@ -431,34 +422,18 @@ impl Game {
         for (skill, n) in drained {
             self.skills_grant(s, &skill, n);
         }
-        self.skills_toasts_and_log(s, dt);
+        self.skills_hud_and_log(s, dt);
         self.skills_bot(s, dt);
     }
 
-    fn skills_toasts_and_log(&mut self, s: &mut Session, dt: f32) {
-        let cat = skills();
+    fn skills_hud_and_log(&mut self, s: &mut Session, dt: f32) {
         let sk = &mut s.skills;
-        // Batch toasts: trickling skills show every few seconds, others at once.
-        let mut show = Vec::new();
-        for (skill, (amount, t)) in &mut sk.toast_acc {
-            *t += dt;
-            if *amount > 0 && (!trickles(skill) || *t >= 4.0) {
-                show.push((skill.clone(), *amount));
-                *amount = 0;
-                *t = 0.0;
-            }
-        }
-        for (skill, amount) in show {
-            if let Some(d) = cat.skill(&skill) {
-                sk.toasts.gain(&d.id, &d.name, &d.icon_key(), amount);
-            }
-        }
         sk.toasts.tick(dt);
+        sk.strip.tick(dt);
         // The bar itself shows the progress; the name has to fit the player frame.
-        let (label, _, _) = crate::logic::social::shown_progress(&self.character);
-        let last = self.character.skills.last.clone().unwrap_or_default();
-        let lvl = self.character.skill_level(&last);
-        sk.toasts.set_current(&format!("{label} {lvl}"));
+        let shown = crate::logic::social::shown_skill(&self.character, &sk.strip);
+        let lvl = self.character.skill_level(&shown.id);
+        sk.toasts.set_current(&format!("{} {lvl}", shown.name));
         sk.log_t += dt;
         if sk.log_t >= LOG_EVERY && !sk.log.is_empty() {
             sk.log_t = 0.0;
