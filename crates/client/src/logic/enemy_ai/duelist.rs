@@ -97,7 +97,7 @@ pub(super) fn tick(b: &mut EnemyBrain, s: &Sense) -> Drive {
         }
         _ => {}
     }
-    let target = b.nearest(s, def.aggro, 56.0);
+    let target = b.nearest(s, b.sight(), b.sight_y(56.0));
     b.aggro = target.is_some();
     let blocked = b.blocked_ahead(s);
     let Some(t) = target else {
@@ -122,8 +122,17 @@ pub(super) fn tick(b: &mut EnemyBrain, s: &Sense) -> Drive {
             b.t = 0.0;
         }
     }
+    // Out of his oar's reach up on a ledge, or shot from afar: only the lamp gets there.
+    let level = (t.y - s.pos.y).abs() < 56.0;
+    let a = choose(ap, if level { dx } else { f32::INFINITY }, b.r).or_else(|| {
+        (b.roused()
+            && ap.lamp != 0
+            && (!level || dx > ap.over_range)
+            && (t - s.pos).length() <= b.reach())
+        .then_some(AttackId::Throw)
+    });
     if b.cd <= 0.0
-        && let Some(a) = choose(ap, dx, b.r)
+        && let Some(a) = a
     {
         let w = match a {
             AttackId::Overhead => ap.over_windup,
@@ -135,7 +144,7 @@ pub(super) fn tick(b: &mut EnemyBrain, s: &Sense) -> Drive {
     }
     // Walk up to where the sweep reaches.
     if dx > ap.sweep_range * 0.8 && !b.blocked_ahead(s) {
-        return Drive::ground(f32::from(b.facing) * def.chase_speed * fast);
+        return Drive::ground(f32::from(b.facing) * b.chase_speed() * fast);
     }
     brake
 }

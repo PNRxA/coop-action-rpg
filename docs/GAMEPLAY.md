@@ -207,6 +207,13 @@ keyboard and gamepad navigable (Esc / B backs out), and pause the game only in s
     lamp (strike it down or deflect it).
 - Every attack is telegraphed (red pulse + warning mark, at least 0.35 s) with fixed timings;
   down-slash pogo works on all of them.
+- **Shot from afar** (bow, arbalest, sling) a foe is roused: walkers come running, Shellgrubs and
+  Driplurks spring up to a ledge, spitters, Cinderpots, Inkcuttles and the Ferrymaster answer at
+  two to three times their range. Who can't get to you backs off behind a pale ward (far shots do a
+  quarter) and tries again. Shots flatter than 45 degrees ring off an Anvilback's slab, lobbed stones
+  drop over it; a folded Wicklure's glass and a rolling Ballastback turn every far shot. Bosses that
+  are only shot at from high ledges pick the attacks that get there; asleep they can't be hit.
+  Details and numbers: [RANGED.md](RANGED.md), "Foes at range".
 - **The Soughmother** (the Soughing Throat, the Galewell): a vast wind-ray that glides above
   the floor, just in reach of a jump and an up-slash (the throat's two updrafts carry you up to
   her). Swoop (a dipping sweep marked by a line), Lances (a wind-lance marked on every player,

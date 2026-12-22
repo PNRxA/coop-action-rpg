@@ -28,7 +28,7 @@ use super::super::math::{Rect, V2, approach};
 use super::super::projectile::lob_velocity;
 use super::boss::{self, pattern_attack, per_phase, phase_speed, start_fight};
 use super::defs::{projectile_def, projectile_id};
-use super::{AttackId, BrainEvent, Cue, Drive, EnemyBrain, Mode, Sense};
+use super::{AttackId, BrainEvent, Cue, Drive, EnemyBrain, Mode, Sense, rouse};
 
 /// Shortest telegraph the phase speed-ups may produce, and the beam's.
 const MIN_WINDUP: f32 = 0.45;
@@ -357,6 +357,7 @@ pub(super) fn tick(b: &mut EnemyBrain, s: &Sense) -> Drive {
                 if a == AttackId::Pincer && dx.abs() > bp.pincer_range || a == AttackId::None {
                     a = AttackId::Barnacles;
                 }
+                let a = rouse::boss_answer(b, a, t);
                 b.k = match a {
                     AttackId::Beam => per_phase(&bp.beam_count, b.phase).max(1),
                     _ => 1,
@@ -366,7 +367,7 @@ pub(super) fn tick(b: &mut EnemyBrain, s: &Sense) -> Drive {
                 return stop;
             }
             if dx.abs() > bp.near && s.wall != b.facing {
-                Drive::ground(dx.signum() * def.speed * sp)
+                Drive::ground(dx.signum() * def.speed * sp * b.haste)
             } else {
                 stop
             }
@@ -555,7 +556,7 @@ fn flares(b: &mut EnemyBrain, s: &Sense) {
             let x = (t.x + off).clamp(b.home.x - half, b.home.x + half);
             b.events.push(BrainEvent::Fire {
                 kind,
-                pos: V2::new(x, b.home.y - bp.shard_height),
+                pos: V2::new(x, rouse::drop_from(b, b.home.y - bp.shard_height, *t)),
                 vel: V2::ZERO,
                 delay: bp.shard_delay + i as f32 * 0.07,
             });

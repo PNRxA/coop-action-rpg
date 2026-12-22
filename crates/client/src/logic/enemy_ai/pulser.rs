@@ -57,7 +57,7 @@ pub(super) fn tick(b: &mut EnemyBrain, s: &Sense) -> Drive {
         .targets
         .iter()
         .map(|t| *t - V2::new(0.0, CHEST))
-        .filter(|t| (*t - center).length() <= def.aggro)
+        .filter(|t| (*t - center).length() <= b.sight())
         .min_by(|a, c| (*a - center).length().total_cmp(&(*c - center).length()));
     b.aggro = target.is_some();
     let Some(t) = target else {
@@ -95,5 +95,5 @@ pub(super) fn tick(b: &mut EnemyBrain, s: &Sense) -> Drive {
     if to.length() < 12.0 {
         return Drive::hold();
     }
-    Drive::fly(to.normalized() * (def.chase_speed * 2.0 * push * push * fast))
+    Drive::fly(to.normalized() * (b.chase_speed() * 2.0 * push * push * fast))
 }

@@ -36,7 +36,7 @@ pub(super) fn tick_crawler(b: &mut EnemyBrain, s: &Sense) -> Drive {
         _ => {}
     }
     let blocked = b.blocked_ahead(s);
-    let target = b.nearest(s, b.def.aggro, 40.0);
+    let target = b.nearest(s, b.sight(), 40.0);
     b.aggro = target.is_some();
     if let Some(t) = target
         && (t.x - s.pos.x).abs() <= ap.range
@@ -51,7 +51,7 @@ pub(super) fn tick_crawler(b: &mut EnemyBrain, s: &Sense) -> Drive {
         Some(t) if (t.x - s.pos.x).abs() > 4.0 => {
             b.mode = Mode::Chase;
             b.face_toward(t.x, s.pos.x);
-            b.def.chase_speed
+            b.chase_speed()
         }
         Some(_) => 0.0,
         None => {
@@ -130,7 +130,7 @@ pub(super) fn tick_brute(b: &mut EnemyBrain, s: &Sense) -> Drive {
         _ => {}
     }
     let blocked = b.blocked_ahead(s);
-    let target = b.nearest(s, b.def.aggro, 36.0);
+    let target = b.nearest(s, b.sight(), 36.0);
     b.aggro = target.is_some();
     if let Some(t) = target {
         b.face_toward(t.x, s.pos.x);
@@ -142,7 +142,7 @@ pub(super) fn tick_brute(b: &mut EnemyBrain, s: &Sense) -> Drive {
         // Keep a little distance while recovering its breath.
         let dx = t.x - s.pos.x;
         let v = if dx.abs() > 60.0 && !blocked {
-            f32::from(b.facing) * b.def.chase_speed * fast
+            f32::from(b.facing) * b.chase_speed() * fast
         } else {
             0.0
         };

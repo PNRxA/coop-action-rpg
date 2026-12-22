@@ -191,6 +191,24 @@ pub fn pose(dir: V2, phase: u8, class: WeaponClass) -> u8 {
     d | (phase & 3) << 3 | throw
 }
 
+/// Where a shot leaves the drawn weapon, from the feet, for an aim direction (the grip in the
+/// doll's aim rows). `facing` decides the side when aiming straight up or down.
+pub fn muzzle(dir: V2, facing: i8) -> V2 {
+    let (x, y) = match pose(dir, 0, WeaponClass::Bow) {
+        2 => (11.0, -24.0),
+        3 => (6.0, -26.0),
+        4 => (11.0, -10.0),
+        5 => (9.0, -7.0),
+        _ => (12.0, -15.0),
+    };
+    let side = if dir.x.abs() > 0.05 {
+        dir.x.signum()
+    } else {
+        f32::from(facing.signum())
+    };
+    V2::new(x * side, y)
+}
+
 /// The doll row (and its frame, `None` = by time) an aiming pose shows over `anim`; `None`: the
 /// pose has no say (dashing, hurt, down). `slash`: the row to use while the first one has no art.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
