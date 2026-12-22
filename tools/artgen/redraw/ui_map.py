@@ -12,7 +12,7 @@ entry in PLATES and one line in `biome_art` (world_map.rs); without them it gets
 from __future__ import annotations
 
 import artkit as kit
-from artkit import BOARD, BONE, BRASS, EMBER, INK, IRON, LEATHER, MOSS, NAVY, SLATE, STONE, TEAL, Spr
+from artkit import BOARD, BONE, BRASS, EMBER, INK, IRON, LEATHER, MOSS, NAVY, STONE, TEAL, Spr
 
 R = kit.R
 M, TILE, N = 6, 16, 28          # plate margin, repeat, size

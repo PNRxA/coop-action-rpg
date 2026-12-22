@@ -923,6 +923,7 @@ impl Game {
                     let bind = b.slots(dev)[slot];
                     let capturing = self.settings.capture == Some((d.id, dev, slot));
                     let mut btn = Button::new_alloc();
+                    btn.set_theme_type_variation("GridButton");
                     ui::add_sounds(&btn);
                     btn.set_custom_minimum_size(Vector2::new(56.0, 16.0));
                     btn.set_clip_text(true);
@@ -951,7 +952,8 @@ impl Game {
                     self.settings_widget(format!("bind:{}:{dev:?}:{slot}", d.id), btn.upcast());
                 }
             }
-            let reset = ui::button("Reset");
+            let mut reset = ui::button("Reset");
+            reset.set_theme_type_variation("GridButton");
             let id = d.id;
             reset
                 .signals()

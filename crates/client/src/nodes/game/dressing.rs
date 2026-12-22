@@ -787,6 +787,7 @@ impl Game {
         });
         for (v, text) in entries {
             let mut b = button(&text);
+            b.set_theme_type_variation("GridButton");
             b.set_custom_minimum_size(Vector2::new(34.0, 34.0));
             let selected = (v == 0 && current == 0)
                 || (v == u16::MAX && gear && !d.draft.wardrobe.contains_key(&slot));
@@ -804,7 +805,7 @@ impl Game {
                 item_unlocked(acct, Some(&d.draft), it) || d.draft.owns_look(slot, it.variant);
             let mut b = Button::new_alloc();
             crate::nodes::ui::add_sounds(&b);
-            b.set_theme_type_variation("SlotButton");
+            b.set_theme_type_variation("GridSlot");
             b.set_custom_minimum_size(Vector2::new(34.0, 34.0));
             // A lighter cell than the bag's: dark pieces on the dark slot frame were hard to
             // tell apart at 640x360.

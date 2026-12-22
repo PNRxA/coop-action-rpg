@@ -1057,6 +1057,7 @@ impl Game {
             .map(|z| (z.id.clone(), false))
             .collect();
         let mut c = world_map::build(&s.zone.world, &shown, &s.zone.zone_id, feet, &party, &lit);
+        world_map::add_close_hint(&mut c);
         self.quests_map_marks(s, &mut c);
         if s.net.is_some() {
             // The Party window is one press away (the gamepad has no free button of its own).

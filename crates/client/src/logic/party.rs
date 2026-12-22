@@ -176,7 +176,6 @@ pub struct TravelCheck {
     pub target_boss_arena: bool,
 }
 
-/// Why "travel to player" isn't possible right now (a short reason for the toast), or Ok.
 /// In a fight: a boss encounter runs in our zone, or we took or landed a hit moments ago.
 pub fn in_fight(boss_fight: bool, since_combat: f32) -> bool {
     boss_fight || since_combat < TRAVEL_COMBAT_LOCK
@@ -195,6 +194,7 @@ pub fn trade_wait(trial_running: bool, in_fight: bool) -> Option<&'static str> {
     }
 }
 
+/// Why "travel to player" isn't possible right now (a short reason for the toast), or Ok.
 /// Waypoint rules, sensibly: anywhere outside a fight, to wherever a party member is (you land
 /// next to them, like the waypoint menu's "travel to ally"), but not out of a sealed boss
 /// arena, not while down, not straight out of combat, and with a cooldown.

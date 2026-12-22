@@ -134,8 +134,8 @@ const PIECES: [Piece; 42] = [
     piece("kit/edit", [4.0; 4], [4.0, 3.0, 4.0, 3.0]),
     piece("kit/edit_focus", [4.0; 4], [4.0, 3.0, 4.0, 3.0]),
     piece("kit/boss_frame", [6.0; 4], [0.0; 4]),
-    piece("kit/slider", [3.0; 4], [3.0; 4]),
-    piece("kit/slider_fill", [3.0; 4], [3.0; 4]),
+    piece("kit/slider", [3.0, 2.0, 3.0, 2.0], [3.0; 4]),
+    piece("kit/slider_fill", [3.0, 2.0, 3.0, 2.0], [3.0; 4]),
 ];
 /// The focus ring: drawn over the control and 3 px outside it.
 const FOCUS: Piece = Piece {
@@ -347,9 +347,11 @@ fn apply_access(t: &mut Gd<Theme>) {
         }
         let mut inner = focus.duplicate_resource();
         inner.set_expand_margin_all(0.0);
-        for ty in ["RowButton", "RowButtonSelected"] {
+        for ty in ["RowButton", "RowButtonSelected", "GridButton", "GridSlot"] {
             t.set_stylebox("focus", ty, &inner);
         }
+        let field = solid(HC_PIT, COL_ACCENT, 2, room("kit/edit_focus"));
+        t.set_stylebox("focus", "LineEdit", &field);
         t.set_stylebox("panel", "FocusRing", &focus);
     }
 }
@@ -717,7 +719,10 @@ fn build_theme() -> Gd<Theme> {
         s.set_expand_margin_all(0.0);
     }
     inner.set_content_margin_all(0.0);
-    for ty in ["RowButton", "RowButtonSelected"] {
+    // The same for buttons and slots packed into a scrolling grid.
+    t.set_type_variation("GridButton", "Button");
+    t.set_type_variation("GridSlot", "SlotButton");
+    for ty in ["RowButton", "RowButtonSelected", "GridButton", "GridSlot"] {
         t.set_stylebox("focus", ty, &inner);
     }
     t.set_color("font_color", "RowButtonSelected", COL_ACCENT);
@@ -1062,6 +1067,16 @@ fn load_icon_cells() -> std::collections::HashMap<String, [i32; 2]> {
         }
     }
     out
+}
+
+/// Width of `text` in the font of `l`.
+pub fn text_width(l: &Gd<godot::classes::Label>, text: &str) -> f32 {
+    l.get_theme_font("font").map_or(0.0, |f| {
+        f.get_string_size_ex(text)
+            .font_size(l.get_theme_font_size("font_size"))
+            .done()
+            .x
+    })
 }
 
 /// Styles a tab button: the open tab (`active`) uses the raised tab art and gold text, the

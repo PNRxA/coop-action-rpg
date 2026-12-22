@@ -316,6 +316,8 @@ info.append(f"props: {len(pm)}")
 
 # --- fonts -------------------------------------------------------------------
 import font as FO  # noqa: E402
+import redraw  # noqa: E402
+from redraw import ui_frames  # noqa: E402
 FULL = {k: FO.STYLES[k][0] for k in FO.STYLES}  # the old fixed advance: layouts are sized for it
 fm = jload("fonts/fonts.json")
 for k, v in fm.items():
@@ -357,6 +359,20 @@ for k, v in ui["nine_slice"].items():
 mb = load("ui/menu_background.png")
 if mb.shape[:2] != (360, 640) or (mb[..., 3] < 255).any():
     errs.append("menu_background must be opaque 640x360")
+
+# --- every piece of the interface is drawn: the right size, not empty ----------
+FIXED = {"hud_portrait": (30, 30), "hud_portrait_back": (22, 22), "ability_slot": (22, 22), "status_frame": (14, 14),
+         "cooldown_mask": (16, 16)}
+for rel in sorted(k for k in redraw.tables()["FILES"] if k.startswith("ui/")):
+    name = rel[3:-4]
+    a = load(rel)
+    if not a[..., 3].any():
+        errs.append(f"{rel}: empty")
+    if name in FIXED and (a.shape[1], a.shape[0]) != FIXED[name]:
+        errs.append(f"{rel}: size {a.shape[1]}x{a.shape[0]}, the engine expects {FIXED[name]}")
+    margins = ui_frames.PIECES.get(name, (None, None))[1]
+    if margins and (a.shape[1] <= margins[0] + margins[2] or a.shape[0] <= margins[1] + margins[3]):
+        errs.append(f"{rel}: 9-slice margins too big")
 
 # --- front-end / HUD art (frontend_art.py) ------------------------------------
 fe = jload("ui/frontend.json")

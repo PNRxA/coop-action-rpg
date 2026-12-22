@@ -252,9 +252,15 @@ fn emote_bubble(id: u8) -> (Gd<Node2D>, Option<Gd<Sprite2D>>) {
 
 fn chat_bubble(text: &str) -> Gd<Node2D> {
     let lines = wrap(text, BUBBLE_COLS, BUBBLE_LINES);
-    let cols = lines.iter().map(String::len).max().unwrap_or(1) as f32;
-    // 5x7 font in 6x8 cells; 3 px padding, 1 px between lines.
-    let w = (cols * 6.0 + 7.0).max(18.0).round();
+    let mut l = Label::new_alloc();
+    theme::apply(&mut l);
+    l.add_theme_font_size_override("font_size", theme::FONT_SMALL);
+    // As wide as its longest line; 4 px padding, 1 px between lines.
+    let text_w = lines
+        .iter()
+        .map(|t| theme::text_width(&l, t))
+        .fold(0.0, f32::max);
+    let w = (text_w + 8.0).max(18.0).round();
     let h = lines.len() as f32 * 9.0 + 7.0;
     let mut node = Node2D::new_alloc();
     node.set_name("ChatBubble");
@@ -275,10 +281,7 @@ fn chat_bubble(text: &str) -> Gd<Node2D> {
     bg.set_size(Vector2::new(w, h));
     bg.set_mouse_filter(MouseFilter::IGNORE);
     node.add_child(&bg);
-    let mut l = Label::new_alloc();
-    theme::apply(&mut l);
     l.set_text(&lines.join("\n"));
-    l.add_theme_font_size_override("font_size", theme::FONT_SMALL);
     l.add_theme_color_override("font_color", theme::COL_INK);
     l.add_theme_constant_override("line_spacing", 1);
     l.set_position(Vector2::new(x0 + 4.0, -h - 4.0 + 3.0));

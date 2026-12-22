@@ -1,5 +1,4 @@
-"""Round-2 UI: icons for every new equippable part + more loot, rarity
-frames, XP/HP bars, tabs, tooltip, menu background."""
+"""Item icons for the round-2 equippable parts and loot (the interface is in `redraw/ui_*.py`)."""
 from __future__ import annotations
 
 import math

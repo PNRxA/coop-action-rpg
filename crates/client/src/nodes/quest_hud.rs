@@ -43,6 +43,8 @@ pub struct QuestHud {
     folded: bool,
     suppressed: bool,
     mode: crate::logic::prefs::TrackerMode,
+    /// Colour of finished lines (Settings -> Status colours) in the list as built.
+    good: Color,
 }
 
 fn label(text: &str, color: Color) -> Gd<Label> {
@@ -105,6 +107,7 @@ impl QuestHud {
             folded: false,
             suppressed: false,
             mode: crate::logic::prefs::TrackerMode::Auto,
+            good: theme::good(),
         }
     }
 
@@ -202,6 +205,10 @@ impl QuestHud {
         if mode != self.mode {
             self.mode = mode;
             self.folded = false;
+            self.rebuild();
+        }
+        if self.good != theme::good() {
+            self.good = theme::good();
             self.rebuild();
         }
         self.idle += dt;

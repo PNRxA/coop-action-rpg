@@ -591,6 +591,7 @@ impl Game {
             })
             .collect();
         let mut c = world_map::build(world, &zones, &s.zone.zone_id, feet, &party, &lit);
+        world_map::add_close_hint(&mut c);
         world_map::add_quest_marks(&mut c, world, &marks);
         world_map::add_hint(&mut c, "use_potion", "party: travel, trade");
         s.zone.show_map(c);

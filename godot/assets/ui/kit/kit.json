@@ -153,9 +153,9 @@
   "slider": {
    "margins": [
     3,
+    2,
     3,
-    3,
-    3
+    2
    ],
    "note": "slider groove",
    "path": "res://assets/ui/kit/slider.png"
@@ -163,9 +163,9 @@
   "slider_fill": {
    "margins": [
     3,
+    2,
     3,
-    3,
-    3
+    2
    ],
    "note": "slider, the part below the value",
    "path": "res://assets/ui/kit/slider_fill.png"

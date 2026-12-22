@@ -229,16 +229,65 @@ fn run(a: Vector2, b: Vector2, half: f32) -> Rect2 {
     Rect2::new(lo.floor(), hi.floor() - lo.floor())
 }
 
-/// The runs of a passage between two mouths: straight, or with one jog halfway.
-fn passage(a: Vector2, b: Vector2, side: Side) -> Vec<(Vector2, Vector2)> {
-    let (m, n) = if matches!(side, Side::Left | Side::Right) {
-        let x = ((a.x + b.x) / 2.0).round();
-        (Vector2::new(x, a.y), Vector2::new(x, b.y))
-    } else {
-        let y = ((a.y + b.y) / 2.0).round();
-        (Vector2::new(a.x, y), Vector2::new(b.x, y))
-    };
-    vec![(a, m), (m, n), (n, b)]
+/// The runs of a passage between two mouths: straight, or with one jog - halfway, or where the
+/// passage stays clear of `others` (the plates it does not belong to).
+fn passage(a: Vector2, b: Vector2, side: Side, others: &[Rect2]) -> Vec<(Vector2, Vector2)> {
+    let across = matches!(side, Side::Left | Side::Right);
+    let (from, to) = if across { (a.x, b.x) } else { (a.y, b.y) };
+    let mid = ((from + to) / 2.0).round();
+    let (lo, hi) = (from.min(to) - 12.0, from.max(to) + 12.0);
+    let mut best: Option<(f32, Vec<(Vector2, Vector2)>)> = None;
+    let mut at = lo.round();
+    while at <= hi {
+        let (m, n) = if across {
+            (Vector2::new(at, a.y), Vector2::new(at, b.y))
+        } else {
+            (Vector2::new(a.x, at), Vector2::new(b.x, at))
+        };
+        let runs = vec![(a, m), (m, n), (n, b)];
+        let hidden: f32 = runs
+            .iter()
+            .map(|(p, q)| run(*p, *q, PASSAGE).grow(1.0))
+            .flat_map(|r| others.iter().map(move |o| overlap(r, *o)))
+            .sum();
+        // A jog past a mouth would run through its own plate.
+        let outside = if (from.min(to)..=from.max(to)).contains(&at) {
+            0.0
+        } else {
+            400.0
+        };
+        let cost = hidden * 10.0 + outside + (at - mid).abs();
+        if best.as_ref().is_none_or(|b| cost < b.0) {
+            best = Some((cost, runs));
+        }
+        at += 1.0;
+    }
+    best.map_or_else(Vec::new, |b| b.1)
+}
+
+/// Dashes along the part of the run `p`-`q` that lies under `plate`: a passage with no free way
+/// shows through the zone it passes, so it does not seem to end there.
+fn dashes(p: Vector2, q: Vector2, plate: Rect2) -> Vec<Rect2> {
+    let r = run(p, q, PASSAGE);
+    let lo = r.position.coord_max(plate.position);
+    let hi = r.end().coord_min(plate.end());
+    if hi.x <= lo.x || hi.y <= lo.y {
+        return Vec::new();
+    }
+    let along_x = (q.x - p.x).abs() >= (q.y - p.y).abs();
+    let (from, to) = if along_x { (lo.x, hi.x) } else { (lo.y, hi.y) };
+    let mut out = Vec::new();
+    let mut at = from + 2.0;
+    while at < to {
+        let len = (to - at).min(3.0);
+        out.push(if along_x {
+            Rect2::new(Vector2::new(at, lo.y), Vector2::new(len, hi.y - lo.y))
+        } else {
+            Rect2::new(Vector2::new(lo.x, at), Vector2::new(hi.x - lo.x, len))
+        });
+        at += 6.0;
+    }
+    out
 }
 
 fn overlap(a: Rect2, b: Rect2) -> f32 {
@@ -580,8 +629,16 @@ fn draw_exits(
                 continue;
             };
             let b = chart.mouth(t, te.side, &te.cells);
-            for (p, q) in passage(a, b, e.side) {
+            let others: Vec<Rect2> = shown
+                .iter()
+                .filter(|o| o.id != z.id && o.id != t.id)
+                .map(|o| chart.plate(o))
+                .collect();
+            for (p, q) in passage(a, b, e.side, &others) {
                 let r = run(p, q, PASSAGE);
+                for o in &others {
+                    mouths.extend(dashes(p, q, *o).into_iter().map(|d| (d, COL_PASSAGE)));
+                }
                 edges.push(r.grow(1.0));
                 floors.push((r, COL_PASSAGE));
             }
@@ -759,9 +816,7 @@ pub fn build_in(
     let shown: Vec<&ZoneDef> = world
         .zones
         .values()
-        .filter(|z| {
-            !crate::logic::sounding::is_room(&z.id) && !crate::logic::lodging::is_lodge(&z.id)
-        })
+        .filter(|z| crate::logic::world::on_map(&z.id))
         .filter(|z| discovered.contains(&z.id) || z.id == current)
         .collect();
     let mouths = draw_exits(&mut sheet, world, &chart, &shown);
@@ -880,18 +935,20 @@ pub fn build_in(
     );
     draw_title(&mut sheet, &title, &ty, footer, area);
     root.add_child(&sheet);
-    if footer {
-        // The current bindings (the map key is rebindable).
-        let mut h = hint_row(&mut root, true);
-        h.add_child(&glyphs::action_glyph("world_map"));
-        hint_text(&mut h, "/");
-        h.add_child(&glyphs::glyph(match prefs::prompt_device() {
-            Device::Keyboard => Bind::key(keys::ESCAPE),
-            Device::Gamepad => Bind::button(pad::B),
-        }));
-        hint_text(&mut h, "close");
-    }
     root
+}
+
+/// How to close the map (not when it is the backdrop of the waypoint menu, which has its own
+/// keys): the current bindings, since the map key is rebindable.
+pub fn add_close_hint(root: &mut Gd<Control>) {
+    let mut h = hint_row(root, true);
+    h.add_child(&glyphs::action_glyph("world_map"));
+    hint_text(&mut h, "/");
+    h.add_child(&glyphs::glyph(match prefs::prompt_device() {
+        Device::Keyboard => Bind::key(keys::ESCAPE),
+        Device::Gamepad => Bind::button(pad::B),
+    }));
+    hint_text(&mut h, "close");
 }
 
 /// The board, the neatline around the view and the compass rose: in the free half of the legend

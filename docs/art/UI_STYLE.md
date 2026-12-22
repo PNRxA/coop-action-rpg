@@ -75,5 +75,6 @@ loudest thing in it. Text over the world always has a strip or an outline behind
 
 ## Accessibility
 
-High contrast swaps the art for flat black surfaces with a white rim and keeps every shape rule above.
+High contrast makes windows, boxes, HUD strips and tooltips flat and black with a pale rim, the text white
+and the focus ring thicker; buttons, tabs, rows and slots keep their art, so every shape rule above holds.
 Larger text swaps the font of body text and is measured by the same layout check.

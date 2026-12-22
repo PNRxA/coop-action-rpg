@@ -142,11 +142,8 @@ screens (door, cart, room, ledger, edit mode, trophies, guest book); the quest t
   `--skills-shot`, ...) runs it on each capture with `--ui-check`.
 - `scripts/ui_contrast.py <dir>` (colours read from `theme.rs`) measures text contrast on captures (median and worst
   background around each text colour, WCAG ratio; 4.5:1 body, 3:1 secondary), including key
-  names, the XP blue and the high-contrast colours. It matches exact colours, so art that
-  happens to use a text colour (the title emblem's crystals and lantern, white sparkles)
-  shows up as a false "below target": check the flagged captures by eye.
-  Every screen of the tour, normal and high contrast: all text above target except those art
-  matches (title emblem: teal / key colour / white; white highlights on the lodging door,
-  vendor and the emote wheel's and inspect panel's character art).
+  names, the XP blue, chat and the high-contrast colours. It matches exact colours, so art that
+  happens to use one can show up as a false "below target": check flagged captures by eye.
+  Every screen of the tour at 100 % and 150 %, and with larger text + high contrast: 0 below target.
 
 Gallery (outside the repository): `coop-action-rpg-previews/ui/{before,after}/`.

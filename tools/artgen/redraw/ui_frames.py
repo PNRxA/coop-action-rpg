@@ -11,7 +11,7 @@ from __future__ import annotations
 
 import numpy as np
 
-from artkit import BOARD, BONE, BRASS, CRIMSON, EMBER, INK, IRON, MOSS, NAVY, TEAL, VIOLET, Spr, hx
+from artkit import BOARD, BRASS, CRIMSON, EMBER, INK, IRON, MOSS, NAVY, TEAL, VIOLET, Spr, hx
 
 PIT, WELL, FACE, LIT, RAISED, EDGE = BOARD
 CLEAR = (0, 0, 0, 0)
@@ -363,7 +363,7 @@ def slider_grabber(hover):
     return s
 
 
-def check(on, radio=False):
+def check(on):
     """12x12 check box: an empty pane, or one with a flame in it."""
     s = frame(12, 12, "k3v" if on else "kl", "k2" if on else "kj", "k1" if on else "ki", "v", tl=(".k",), bl=("k_", ".k"))
     if on:
@@ -437,8 +437,8 @@ PIECES = {
     "kit/focus": (focus, [7, 7, 7, 7], "focus ring, 3 px outside the control"),
     "kit/edit": (lambda: edit(False), [4, 4, 4, 4], "text field"),
     "kit/edit_focus": (lambda: edit(True), [4, 4, 4, 4], "text field with the cursor"),
-    "kit/slider": (lambda: slider_track(False), [3, 3, 3, 3], "slider groove"),
-    "kit/slider_fill": (lambda: slider_track(True), [3, 3, 3, 3], "slider, the part below the value"),
+    "kit/slider": (lambda: slider_track(False), [3, 2, 3, 2], "slider groove"),
+    "kit/slider_fill": (lambda: slider_track(True), [3, 2, 3, 2], "slider, the part below the value"),
     "kit/slider_grabber": (lambda: slider_grabber(False), None, "11x13"),
     "kit/slider_grabber_hover": (lambda: slider_grabber(True), None, "11x13"),
     "kit/check_off": (lambda: check(False), None, "12x12"),

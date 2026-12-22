@@ -784,7 +784,11 @@ impl Game {
 
     /// Test hook: start a trade with the nearest player (lower id asks).
     pub(super) fn trade_test_start(&mut self, s: &mut Session) {
-        if !s.coop.trade.test || s.coop.trade.trade.is_some() || s.coop.trade.test_step > 0 {
+        if !s.coop.trade.test
+            || s.coop.trade.trade.is_some()
+            || s.coop.trade.test_step > 0
+            || s.trade_wait().is_some()
+        {
             return;
         }
         let Some(me) = s.my_id else { return };

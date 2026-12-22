@@ -225,7 +225,7 @@ impl CombatHud {
                 format!("C{} {}", e.level, e.bearing)
             };
             let status = short(status.trim_end(), 11);
-            let room = BAR_W - text_width(&r.status, &status) - theme::SP_M as f32;
+            let room = BAR_W - theme::text_width(&r.status, &status) - theme::SP_M as f32;
             let name = fit(&r.label, &format!("{mark}{}", e.name), room);
             if r.label.get_text() != name.as_str() {
                 r.label.set_text(&name);
@@ -281,21 +281,11 @@ fn short(text: &str, max: usize) -> String {
     }
 }
 
-/// Width of `text` in the font of `l`.
-fn text_width(l: &Gd<Label>, text: &str) -> f32 {
-    l.get_theme_font("font").map_or(0.0, |f| {
-        f.get_string_size_ex(text)
-            .font_size(l.get_theme_font_size("font_size"))
-            .done()
-            .x
-    })
-}
-
 /// `text` cut to `width` pixels in the font of `l`.
 fn fit(l: &Gd<Label>, text: &str, width: f32) -> String {
     let mut n = text.chars().count();
     let mut out = text.to_owned();
-    while n > 5 && text_width(l, &out) > width {
+    while n > 5 && theme::text_width(l, &out) > width {
         n -= 1;
         out = short(text, n);
     }
