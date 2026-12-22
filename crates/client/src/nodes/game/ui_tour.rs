@@ -47,8 +47,13 @@ pub(crate) struct Fake {
     pub companions: Option<Real>,
     /// A made-up world event tracker is on screen (the event tick leaves it alone).
     pub event: bool,
-    /// The real music and coins while the tour shows made-up ones.
-    pub music: Option<(crate::logic::music::MusicSave, u32)>,
+    /// The real music, coins and lodging (it is given stands for instruments) while the tour
+    /// shows made-up ones.
+    pub music: Option<(
+        crate::logic::music::MusicSave,
+        u32,
+        crate::logic::lodging::LodgingSave,
+    )>,
 }
 
 /// The account's cosmetics and companions and the character's style.
@@ -297,7 +302,8 @@ pub(crate) fn made_up_companions() -> bool {
 fn music_made_up(g: &mut Game, coins: u32) {
     use crate::logic::music::wire::Stroke;
     use crate::logic::music::{Instrument, MusicSave, tunes};
-    let real = (g.character.music.clone(), g.character.coins);
+    let c = &g.character;
+    let real = (c.music.clone(), c.coins, c.lodging.clone());
     fake(|f| {
         f.music.get_or_insert(real);
     });
@@ -362,8 +368,9 @@ fn music_back(g: &mut Game) {
             r.queue_free();
         }
     });
-    if let Some((music, coins)) = fake(|f| f.music.take()) {
-        (g.character.music, g.character.coins) = (music, coins);
+    if let Some((music, coins, lodging)) = fake(|f| f.music.take()) {
+        let c = &mut g.character;
+        (c.music, c.coins, c.lodging) = (music, coins, lodging);
     }
 }
 

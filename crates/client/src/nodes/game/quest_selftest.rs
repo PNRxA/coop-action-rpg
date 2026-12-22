@@ -518,7 +518,9 @@ impl Game {
                 self.start_travel(s, z, Arrival::Spawn);
             }
             other => {
-                if let ObjKind::Emote { near: Some(n), .. } = other {
+                if let ObjKind::Emote { near: Some(n), .. }
+                | ObjKind::Music { near: Some(n), .. } = other
+                {
                     let zone = s.zone.zone();
                     let at = match n.as_str() {
                         "shrine" => zone.shrine().map(|o| o.feet()),

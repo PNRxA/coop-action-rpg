@@ -798,6 +798,8 @@ pub enum Prompt {
     Hold(Bind, Bind),
     /// The first opens the world map, the second does it there.
     ViaMap(Bind, Bind),
+    /// The first opens the emote wheel, the second does it there.
+    ViaWheel(Bind, Bind),
     /// The right stick aims by itself (`nodes/game/ranged.rs`).
     RightStick,
     /// Nothing does it on this device.
@@ -811,6 +813,7 @@ impl Prompt {
             Prompt::Press(b) => format!("[{}]", b.label()),
             Prompt::Hold(a, b) => format!("[{}+{}]", a.label(), b.label()),
             Prompt::ViaMap(a, b) => format!("[{} map, then {}]", a.label(), b.label()),
+            Prompt::ViaWheel(a, b) => format!("[{} wheel, then {}]", a.label(), b.label()),
             Prompt::RightStick => "[right stick]".to_owned(),
             Prompt::None => "-".to_owned(),
         }
@@ -861,6 +864,13 @@ impl Bindings {
             && let Some(then) = self.prompt("use_potion", device)
         {
             return Prompt::ViaMap(map, then);
+        }
+        // The emote wheel takes an instrument out with the tonic's button (`game/social.rs`).
+        if action == "instrument"
+            && let Some(wheel) = self.prompt("emote", device)
+            && let Some(then) = self.prompt("use_potion", device)
+        {
+            return Prompt::ViaWheel(wheel, then);
         }
         if action == "aim" {
             return Prompt::RightStick;
@@ -1127,6 +1137,7 @@ mod tests {
         ] {
             assert_eq!(text(&b, a), t, "{a}");
         }
+        assert_eq!(text(&b, "instrument"), "[L3 wheel, then Y]");
         assert_eq!(b.how("mend", Device::Keyboard).text(), "[R]");
         assert_eq!(b.how("ability_mod", Device::Keyboard).text(), "-");
         // Rebinding: another modifier, another map button, a button of its own.

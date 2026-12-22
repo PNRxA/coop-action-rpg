@@ -1666,9 +1666,10 @@ music_timing() {
 import re, statistics, sys
 def notes(f, what):
     return [(int(m[1]), float(m[2])) for m in
-            re.finditer(r"\[music-test\] %s .*?note=(\d+) unix=([\d.]+)" % what, open(f).read())]
+            re.finditer(r"\[music-test\] %s.*?note=(\d+) unix=([\d.]+)" % what, open(f).read())]
 want, spread, least = map(float, sys.argv[3:6])
-played, heard = notes(sys.argv[1], "play"), notes(sys.argv[2], "hear")
+me = re.search(r"welcome: id=(\d+)", open(sys.argv[1]).read())[1]
+played, heard = notes(sys.argv[1], "play"), notes(sys.argv[2], f"hear from=#{me} ")
 off = []
 for note, at in heard:
     # The press of this note nearest to when it should have been (a late joiner misses the first).

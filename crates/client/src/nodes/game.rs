@@ -819,8 +819,11 @@ impl Game {
                 || s.trials.running()
                 || s.coop.window_on_screen()
                 || s.lodging.captures_input()
-                || s.social.captures_input()
-                || s.music.playing().is_some()
+                // (An instrument in hand has the keys, but leaves the screen to them.)
+                || s.social.wheel_is_open()
+                || s.social.chat_is_open()
+                || s.social.dev_hold
+                || s.music.book_open()
                 || s.social.inspect_open();
             s.quests.hud.set_suppressed(busy);
             let title = (s.zone.banner.is_visible() && !s.zone.banner.get_text().is_empty())

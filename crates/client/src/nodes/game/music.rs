@@ -806,12 +806,12 @@ impl Game {
     /// Good company: a companion likes it (as much as being petted, and no more often), another
     /// musician is Kinship once a session, and quests may ask for it.
     fn music_heard_by(&mut self, s: &mut Session, notes: u32) {
-        if notes % 8 == 0 {
+        if notes % 4 == 0 {
             s.quests.push(QuestEvent::Music {
                 what: crate::logic::quests::data::MusicDeed::Notes,
                 tune: String::new(),
                 near: Vec::new(),
-                count: 8,
+                count: 4,
             });
         }
         if notes % ENOUGH != 0 {

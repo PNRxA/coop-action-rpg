@@ -477,7 +477,7 @@ but starts no playback (a stream still playing when the engine quits is reported
 
 ## Lodgings (`tools/artgen/lodgings_art.py`, `redraw/furnish_*.py`, `redraw/lodge_*.py`)
 
-`lodgings/furnishings.png`: an atlas of 83 furnishings drawn at their grid size (8 px cells), packed
+`lodgings/furnishings.png`: an atlas of 89 furnishings drawn at their grid size (8 px cells), packed
 in catalogue order; rectangles in `data/furnishings.json`. The catalogue is `lodgings_art.py`, the
 drawings are the `FURNISH` tables. Around them: `shell.png` (768x368: ceiling, walls and foundation
 over the zone's rock), `trim.png` (skirting, cornice, posts on the wallpaper), `walls.png` (six 32x32

@@ -35,7 +35,7 @@ const STAGGER: f32 = 5.0;
 const MARK: f32 = 34.0;
 const SPREAD: f32 = 16.0;
 /// Lane pixels per beat (keys, gamepad: its glyphs are wider than letters).
-const BEAT_W: [f32; 2] = [34.0, 42.0];
+const BEAT_W: [f32; 2] = [34.0, 48.0];
 /// Beats behind the mark that are still looked at (the longest note).
 const BACK: f64 = 6.0;
 
@@ -181,9 +181,9 @@ impl IControl for StripPaint {
                         .done();
                 }
                 Op::Arrow(at, up, c) => {
-                    for i in 0..3 {
-                        let w = if *up { 1 + 2 * i } else { 5 - 2 * i } as f32;
-                        let y = at.y - 1.5 + i as f32;
+                    for i in 0..4 {
+                        let w = if *up { 1 + 2 * i } else { 7 - 2 * i } as f32;
+                        let y = at.y - 2.0 + i as f32;
                         b.draw_rect(Rect2::from_components(at.x - w / 2.0, y, w, 1.0), *c);
                     }
                 }
@@ -269,6 +269,7 @@ enum Bit {
     Tex(Gd<Texture2D>),
     Lamps,
     Dot(Color),
+    Arrow(bool, Color),
     Text(String, Color),
 }
 
@@ -393,7 +394,7 @@ impl MusicHud {
         let next = v.guide.and_then(next_note);
         let scale = display::ui_scale();
         let now = Still {
-            aside: covers(v.feet, scale),
+            aside: covers(v.feet, scale, prefs::large_text()),
             inst: v.inst,
             mode: v.mode,
             shift: v.shift,
@@ -487,7 +488,7 @@ impl MusicHud {
         self.lamps = None;
         self.lane = None;
         let mut ops = Vec::new();
-        let mut y = 0.0;
+        let mut y;
         let (text, dim, lit) = (theme::text(), theme::dim(), theme::COL_ACCENT);
 
         let mut head = vec![vec![
@@ -508,7 +509,7 @@ impl MusicHud {
                 Bit::Text(s.mode.label().into(), text),
             ]);
         }
-        y = self.lines(&mut ops, head, y, true);
+        y = self.lines(&mut ops, head, 0.0, true);
 
         let mut news: Vec<Group> = Vec::new();
         if let Some(r) = s.recording {
@@ -615,6 +616,9 @@ impl MusicHud {
         let h = y.ceil();
         self.still.set_custom_minimum_size(Vector2::new(W, h));
         self.live.set_size(Vector2::new(W, h));
+        // (Names and signs of the world showed through the strip.)
+        let back = Rect2::from_components(-2.0, -1.0, W + 4.0, h + 2.0);
+        ops.insert(0, Op::Fill(back, theme::alpha(theme::COL_PIT, 0.6)));
         self.root.reset_size();
         let size = self.root.get_combined_minimum_size();
         self.root.set_size(size);
@@ -638,6 +642,7 @@ impl MusicHud {
             Bit::Tex(_) => Vector2::new(14.0, 14.0),
             Bit::Lamps => Vector2::new(LAMP_W * BAR as f32 + 4.0, 16.0),
             Bit::Dot(_) => Vector2::new(6.0, 6.0),
+            Bit::Arrow(..) => Vector2::new(7.0, 4.0),
             Bit::Text(t, _) => Vector2::new(self.face.width(t), self.face.h),
         }
     }
@@ -709,6 +714,9 @@ impl MusicHud {
                 ops.push(v(1.0, 0.0, 4.0, 6.0));
                 ops.push(v(0.0, 1.0, 6.0, 4.0));
             }
+            Bit::Arrow(up, c) => {
+                ops.push(Op::Arrow(at + Vector2::new(3.5, 2.0), up, c));
+            }
             Bit::Text(t, c) => ops.push(Op::Text(at, (&t).into(), c, s.x)),
         }
     }
@@ -743,6 +751,7 @@ impl MusicHud {
             let c = if on { theme::COL_ACCENT } else { theme::dim() };
             out.push(vec![
                 picture(b).map_or_else(|| Bit::Text(b.label(), theme::COL_KEY), Bit::Tex),
+                Bit::Arrow(oct > 0, c),
                 Bit::Text(word.into(), c),
             ]);
         }
@@ -1101,8 +1110,8 @@ impl MusicHud {
                 match &c.glyph {
                     Some(t) => {
                         ops.push(whole(t.clone(), Vector2::new(lx, y)));
-                        if c.octave != 0 && lx + w + 6.0 < right {
-                            let p = Vector2::new(lx + w + 2.5, y + ch / 2.0 - 0.5);
+                        if c.octave != 0 && lx + w + 7.0 < right {
+                            let p = Vector2::new(lx + w + 3.5, y + (ch / 2.0).floor());
                             ops.push(Op::Arrow(p, c.octave > 0, ink));
                         }
                     }
@@ -1120,10 +1129,9 @@ impl MusicHud {
 
 /// Would the strip (with a tune on it, so that opening one moves nothing) lie over somebody
 /// standing at `feet`, and not at the right edge?
-fn covers(feet: Vector2, scale: f32) -> bool {
-    const TALLEST: f32 = 126.0;
+fn covers(feet: Vector2, scale: f32, large: bool) -> bool {
     const BODY: f32 = 18.0;
-    let top = 360.0 - BOTTOM - TALLEST * scale;
+    let top = 360.0 - BOTTOM - if large { 165.0 } else { 126.0 } * scale;
     let right = display_w() - EDGE - OUTER_W * scale;
     let half = display_w() / 2.0;
     feet.y > top && (feet.x - half).abs() < OUTER_W / 2.0 * scale + BODY && feet.x + BODY < right
@@ -1155,7 +1163,7 @@ mod tests {
 
     #[test]
     fn it_steps_aside_only_where_that_helps() {
-        let at = |x, y, f| covers(Vector2::new(x, y), f);
+        let at = |x, y, f| covers(Vector2::new(x, y), f, false);
         assert!(at(310.0, 285.0, 1.0), "in the middle, low in the view");
         assert!(!at(310.0, 200.0, 1.0), "above it");
         assert!(!at(500.0, 285.0, 1.0), "beside it");

@@ -3487,7 +3487,7 @@
      "objectives": [
       {
        "type": "music",
-       "text": "Play some notes by the shrine ({instrument}, or the emote wheel {emote})",
+       "text": "Play some notes by the shrine ({instrument} takes the whistle out)",
        "what": "notes",
        "near": "shrine",
        "count": 12

@@ -90,7 +90,14 @@ Eight short pieces, composed for this game (`tunes.json`; all in the easy scale)
 
 | Tune | Level | From |
 | --- | --- | --- |
-SHEETROWS
+| Wick Trims the Flame | 1 | *Nobody Came Back For It* |
+| Mossgate Step | 1 | Jory's pack, 30 coins |
+| Fen's Evening Count | 1 | lies in the Echo Pools |
+| Slack Before the Turn | 2 | lies in Lantern Quay |
+| Galewell Rope | 2 | lies in the Sighing Stair |
+| Bran's Second Hammer | 2 | *A Smaller Bellows* |
+| Glimmer Hall, Both Ways | 3 | lies in Glimmer Hall |
+| Pell's Last Price | 3 | Jory's pack, 120 coins |
 
 The **guide** shows the notes to come with the key each is on. Without a beat it waits for every note;
 with one it runs with the bars and goes round. Any octave counts, and on a drum any stroke. Six notes
@@ -117,7 +124,17 @@ temperament (A = 440), checked by `test_measure.py` with the loops, starts and l
 
 ## Measured
 
-MEASURED
+| | |
+| --- | --- |
+| Key to sound, end to end (a key pressed in the game's window by the window system until the sound card's stream moves; 60 fps, software rendering, 24 presses) | median 33 ms, 22 to 58 for the middle eight in ten |
+| of which the game | the sound is asked for inside the key's event; then up to a frame until the event is handled and Godot's mix step and buffer (15 ms asked for) |
+| Others hear a note, no beat (wanted 250 ms) | 250 to 268 ms, nine in ten within 5 to 13 ms of the middle |
+| Others hear a note, to a beat of 120 (wanted 2000 ms) | 1987 to 2015 ms, nine in ten within 5 to 12 ms |
+| The same behind 60 ms and 0 to 80 ms of jitter each way | the same: 1997 to 2015 ms |
+| Traffic | about 100 bytes a second for a lively player |
+
+(Two to three clients and the relay on one machine, which gives them one clock to be measured with. The
+spread is mostly frames: 17 ms each.)
 
 ## Tests
 
