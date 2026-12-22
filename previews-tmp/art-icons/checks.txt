@@ -1,0 +1,295 @@
+tools/artgen/icon_check.py
+
+== the redrawn atlas
+
+252 icons: 0 build, 0 contrast, 0 twins
+
+== the atlas before (e39ac65)
+build: top_03: ink ring not closed
+build: headgear_09: ink ring not closed
+build: top_06: ink ring not closed
+build: weapon_04: thin: 19 px
+build: weapon_05: thin: 22 px
+build: weapon_07: ink ring not closed
+build: weapon_08: thin: 32 px
+build: drop_horn: ink ring not closed
+build: mat_fibre: ink ring not closed
+build: mat_ember: ink ring not closed
+build: trinket_01: ink ring not closed
+build: relic_ember_wick: ink ring not closed
+build: relic_gale_plume: ink ring not closed
+build: relic_brimming_lantern: ink ring not closed
+build: relic_thornbark_husk: ink ring not closed
+build: relic_magpie_charm: ink ring not closed
+build: relic_stillwater_bead: ink ring not closed
+build: relic_skyborn_feather: ink ring not closed
+build: relic_kinship_knot: ink ring not closed
+build: relic_frostmoss_charm: ink ring not closed
+build: relic_quickstep_anklet: ink ring not closed
+build: relic_kindle_flask: ink ring not closed
+build: relic_warden_shell: ink ring not closed
+build: relic_wildfire_fuse: ink ring not closed
+build: relic_second_wind_locket: ink ring not closed
+build: unlock_double_jump: ink ring not closed
+build: herb_hearthleaf: ink ring not closed
+build: herb_prismbloom: ink ring not closed
+build: mat_trinket: ink ring not closed
+build: mat_spring: ink ring not closed
+build: mat_haft: ink ring not closed
+build: mat_paste: ink ring not closed
+build: mat_spores: ink ring not closed
+build: mat_oil: ink ring not closed
+build: meal_fish: ink ring not closed
+build: meal_stew: ink ring not closed
+build: meal_skewer: ink ring not closed
+build: meal_broth: ink ring not closed
+build: meal_fillet: ink ring not closed
+build: meal_curry: ink ring not closed
+build: meal_eel: ink ring not closed
+build: meal_mix: ink ring not closed
+build: feast_stew: ink ring not closed
+build: feast_ember: ink ring not closed
+build: tonic_glimmer: ink ring not closed
+build: tonic_ashen: ink ring not closed
+build: coat_venom: ink ring not closed
+build: coat_rime: ink ring not closed
+build: coat_ember: ink ring not closed
+build: bomb_spore: ink ring not closed
+build: bomb_flash: ink ring not closed
+build: bomb_cinder: ink ring not closed
+build: recipe_note: ink ring not closed
+build: mat_galefeather: ink ring not closed
+build: mat_ward_shard: ink ring not closed
+build: mat_hush_reed: ink ring not closed
+build: herb_windthistle: ink ring not closed
+build: meal_skyskate: ink ring not closed
+build: bomb_gust: ink ring not closed
+build: relic_stormcrest_quill: ink ring not closed
+build: relic_soughing_gill: ink ring not closed
+build: relic_galeglass_lens: ink ring not closed
+build: relic_cairn_heart: ink ring not closed
+build: relic_shrike_talon: ink ring not closed
+build: relic_lantern_line_knot: ink ring not closed
+build: gear_galeborn_shortblade: ink ring not closed
+build: gear_galeborn_longblade: ink ring not closed
+build: gear_galeborn_maul: ink ring not closed
+build: gear_galeborn_pike: ink ring not closed; thin: 26 px
+build: gear_galeborn_dagger: ink ring not closed
+build: gear_galeborn_staff: ink ring not closed
+build: gear_galeborn_scythe: ink ring not closed
+build: gear_galeborn_hood: ink ring not closed
+build: gear_galeborn_coat: ink ring not closed
+build: gear_galeborn_leggings: ink ring not closed
+build: gear_galeborn_streamer: ink ring not closed
+contrast: weapon_01: 44% of the edge visible on row, mean ratio 3.5
+contrast: weapon_03: 22% of the edge visible on row, mean ratio 1.9
+contrast: headgear_02: 19% of the edge visible on row, mean ratio 1.47
+contrast: top_01: 31% of the edge visible on brown frame, mean ratio 1.8
+contrast: top_02: 43% of the edge visible on brown frame, mean ratio 2.26
+contrast: top_03: 40% of the edge visible on brown frame, mean ratio 2.47
+contrast: bottom_01: 38% of the edge visible on brown frame, mean ratio 1.53
+contrast: bottom_02: 33% of the edge visible on row, mean ratio 1.79
+contrast: bottom_03: 39% of the edge visible on brown frame, mean ratio 1.97
+contrast: cape_01: 47% of the edge visible on row, mean ratio 2.38
+contrast: cape_02: 21% of the edge visible on row, mean ratio 1.27
+contrast: coin: 39% of the edge visible on row, mean ratio 3.58
+contrast: mat_moss: 35% of the edge visible on brown frame, mean ratio 2.48
+contrast: mat_crystal: 39% of the edge visible on row, mean ratio 3.56
+contrast: mat_shell: 34% of the edge visible on row, mean ratio 1.52
+contrast: mat_wing: 23% of the edge visible on row, mean ratio 3.57
+contrast: headgear_04: 38% of the edge visible on brown frame, mean ratio 1.85
+contrast: headgear_08: 34% of the edge visible on row, mean ratio 2.84
+contrast: headgear_10: 25% of the edge visible on brown frame, mean ratio 1.62
+contrast: top_04: 24% of the edge visible on row, mean ratio 1.39
+contrast: top_05: 17% of the edge visible on row, mean ratio 1.31
+contrast: top_07: 39% of the edge visible on row, mean ratio 1.91
+contrast: top_08: 42% of the edge visible on row, mean ratio 2.38
+contrast: top_10: 39% of the edge visible on brown frame, mean ratio 2.02
+contrast: bottom_04: 30% of the edge visible on brown frame, mean ratio 1.5
+contrast: bottom_06: 38% of the edge visible on row, mean ratio 1.34
+contrast: bottom_07: 15% of the edge visible on row, mean ratio 1.03
+contrast: cape_04: 39% of the edge visible on brown frame, mean ratio 2.15
+contrast: weapon_04: 28% of the edge visible on row, mean ratio 2.56
+contrast: weapon_05: 28% of the edge visible on row, mean ratio 2.65
+contrast: weapon_06: 21% of the edge visible on row, mean ratio 2.24
+contrast: weapon_07: 16% of the edge visible on row, mean ratio 2.36
+contrast: weapon_08: 21% of the edge visible on brown frame, mean ratio 2.62
+contrast: ore_copper: 24% of the edge visible on row, mean ratio 1.61
+contrast: ore_iron: 24% of the edge visible on row, mean ratio 1.58
+contrast: ore_mythril: 24% of the edge visible on row, mean ratio 1.87
+contrast: gem_ruby: 40% of the edge visible on row, mean ratio 2.52
+contrast: gem_sapphire: 40% of the edge visible on brown frame, mean ratio 2.23
+contrast: gem_emerald: 40% of the edge visible on brown frame, mean ratio 2.62
+contrast: gem_amethyst: 40% of the edge visible on ability_slot, mean ratio 1.66
+contrast: drop_moth_dust: 22% of the edge visible on row, mean ratio 1.73
+contrast: drop_spitter_seed: 12% of the edge visible on row, mean ratio 1.62
+contrast: drop_colossus_core: 38% of the edge visible on row, mean ratio 3.88
+contrast: key_bronze: 40% of the edge visible on row, mean ratio 2.52
+contrast: key_silver: 40% of the edge visible on brass frame, mean ratio 2.47
+contrast: key_boss: 39% of the edge visible on row, mean ratio 3.42
+contrast: scroll_return: 42% of the edge visible on row, mean ratio 3.36
+contrast: scroll_ember: 42% of the edge visible on row, mean ratio 3.39
+contrast: mat_fibre: 25% of the edge visible on brown frame, mean ratio 1.64
+contrast: mat_scrap: 42% of the edge visible on brown frame, mean ratio 2.11
+contrast: mat_ember: 39% of the edge visible on ability_slot, mean ratio 2.15
+contrast: trinket_01: 31% of the edge visible on row, mean ratio 2.46
+contrast: trinket_02: 36% of the edge visible on row, mean ratio 2.38
+contrast: trinket_03: 30% of the edge visible on row, mean ratio 2.79
+contrast: ability_rootquake: 34% of the edge visible on its backing, mean ratio 1.75
+contrast: ability_barkward: 62% of the edge visible on its backing, mean ratio 1.84
+contrast: ability_lantern_pulse: 40% of the edge visible on its backing, mean ratio 2.82
+contrast: ability_quickening_chime: 48% of the edge visible on its backing, mean ratio 2.27
+contrast: status_poison: 32% of the edge visible on row, mean ratio 4.01
+contrast: status_stagger: 37% of the edge visible on row, mean ratio 3.55
+contrast: status_shielded: 48% of the edge visible on brown frame, mean ratio 2.16
+contrast: status_haste: 45% of the edge visible on row, mean ratio 4.24
+contrast: relic_brimming_lantern: 30% of the edge visible on row, mean ratio 5.08
+contrast: relic_stillwater_bead: 34% of the edge visible on row, mean ratio 3.92
+contrast: relic_bloodmoss_sigil: 25% of the edge visible on row, mean ratio 2.1
+contrast: relic_kinship_knot: 45% of the edge visible on brown frame, mean ratio 2.31
+contrast: relic_cinder_heart: 35% of the edge visible on row, mean ratio 2.61
+contrast: relic_venom_gland: 35% of the edge visible on row, mean ratio 3.93
+contrast: relic_quickstep_anklet: 35% of the edge visible on row, mean ratio 3.65
+contrast: relic_hollow_bell: 20% of the edge visible on row, mean ratio 1.78
+contrast: relic_warden_shell: 31% of the edge visible on brown frame, mean ratio 1.68
+contrast: relic_lastlight_ember: 33% of the edge visible on row, mean ratio 3.45
+contrast: relic_pogo_spur: 45% of the edge visible on row, mean ratio 3.52
+contrast: relic_gloom_lens: 38% of the edge visible on brown frame, mean ratio 1.73
+contrast: relic_moss_mantle: 45% of the edge visible on brown frame, mean ratio 2.48
+contrast: relic_echo_shard: 14% of the edge visible on row, mean ratio 1.95
+contrast: relic_rampart_stone: 27% of the edge visible on row, mean ratio 1.63
+contrast: relic_wildfire_fuse: 44% of the edge visible on row, mean ratio 2.16
+contrast: relic_second_wind_locket: 47% of the edge visible on row, mean ratio 3.59
+contrast: lorestone: 22% of the edge visible on row, mean ratio 2.37
+contrast: unlock_wall_jump: 34% of the edge visible on brown frame, mean ratio 2.08
+contrast: skill_longedge: 47% of the edge visible on its backing, mean ratio 4.15
+contrast: skill_stonebreak: 24% of the edge visible on its backing, mean ratio 1.5
+contrast: skill_reedlance: 25% of the edge visible on its backing, mean ratio 1.34
+contrast: skill_fangwork: 45% of the edge visible on its backing, mean ratio 2.89
+contrast: skill_hewing: 25% of the edge visible on its backing, mean ratio 2.77
+contrast: skill_rootstaff: 37% of the edge visible on its backing, mean ratio 1.74
+contrast: skill_reaping: 0% of the edge visible on its backing, mean ratio 1.18
+contrast: skill_stride: 41% of the edge visible on its backing, mean ratio 2.08
+contrast: skill_barkhide: 30% of the edge visible on its backing, mean ratio 1.62
+contrast: skill_tending: 35% of the edge visible on its backing, mean ratio 3.19
+contrast: skill_anvilwork: 48% of the edge visible on its backing, mean ratio 3.09
+contrast: skill_gleaning: 18% of the edge visible on its backing, mean ratio 1.37
+contrast: node_attack: 23% of the edge visible on its backing, mean ratio 3.2
+contrast: node_defence: 45% of the edge visible on its backing, mean ratio 4.89
+contrast: node_heal: 39% of the edge visible on its backing, mean ratio 2.86
+contrast: node_forge: 23% of the edge visible on its backing, mean ratio 2.73
+contrast: node_map: 95% of the edge visible on its backing, mean ratio 1.38
+contrast: node_xp: 25% of the edge visible on its backing, mean ratio 2.0
+contrast: skill_delving: 14% of the edge visible on its backing, mean ratio 1.26
+contrast: skill_foraging: 32% of the edge visible on its backing, mean ratio 1.94
+contrast: skill_scrounging: 43% of the edge visible on its backing, mean ratio 2.55
+contrast: node_regrow: 26% of the edge visible on its backing, mean ratio 3.25
+contrast: mat_glowquartz: 35% of the edge visible on row, mean ratio 2.08
+contrast: ore_cinderite: 0% of the edge visible on brown frame, mean ratio 1.56
+contrast: herb_hearthleaf: 39% of the edge visible on brown frame, mean ratio 2.23
+contrast: herb_ashmoss: 48% of the edge visible on brown frame, mean ratio 2.18
+contrast: herb_emberroot: 26% of the edge visible on row, mean ratio 2.9
+contrast: fish_mudskip: 14% of the edge visible on brown frame, mean ratio 1.1
+contrast: fish_bellfin: 42% of the edge visible on row, mean ratio 2.27
+contrast: fish_lanternray: 25% of the edge visible on row, mean ratio 2.07
+contrast: fish_slagkoi: 42% of the edge visible on row, mean ratio 3.64
+contrast: fish_cindereel: 11% of the edge visible on brown frame, mean ratio 1.41
+contrast: mat_trinket: 44% of the edge visible on row, mean ratio 2.97
+contrast: mat_rootwood: 26% of the edge visible on row, mean ratio 1.35
+contrast: mat_cog: 31% of the edge visible on row, mean ratio 3.3
+contrast: mat_spring: 49% of the edge visible on brown frame, mean ratio 3.75
+contrast: bar_copper: 46% of the edge visible on row, mean ratio 3.36
+contrast: bar_iron: 46% of the edge visible on brown frame, mean ratio 3.04
+contrast: bar_cinderite: 4% of the edge visible on brown frame, mean ratio 1.02
+contrast: bar_starsteel: 46% of the edge visible on row, mean ratio 4.44
+contrast: mat_haft: 25% of the edge visible on row, mean ratio 1.63
+contrast: mat_lens: 36% of the edge visible on row, mean ratio 4.78
+contrast: mat_fittings: 37% of the edge visible on row, mean ratio 2.78
+contrast: mat_paste: 13% of the edge visible on row, mean ratio 1.41
+contrast: meal_fish: 35% of the edge visible on brown frame, mean ratio 1.23
+contrast: meal_stew: 46% of the edge visible on brown frame, mean ratio 2.55
+contrast: meal_skewer: 38% of the edge visible on row, mean ratio 3.24
+contrast: meal_broth: 46% of the edge visible on brown frame, mean ratio 2.42
+contrast: meal_fillet: 35% of the edge visible on row, mean ratio 1.43
+contrast: meal_curry: 46% of the edge visible on row, mean ratio 2.79
+contrast: meal_eel: 18% of the edge visible on brown frame, mean ratio 1.59
+contrast: meal_mix: 38% of the edge visible on brown frame, mean ratio 2.05
+contrast: feast_stew: 46% of the edge visible on brown frame, mean ratio 1.82
+contrast: bomb_spore: 49% of the edge visible on brown frame, mean ratio 2.36
+contrast: bomb_cinder: 22% of the edge visible on brown frame, mean ratio 1.18
+contrast: fish_skyskate: 42% of the edge visible on row, mean ratio 2.91
+contrast: mat_chime_brass: 46% of the edge visible on row, mean ratio 4.47
+contrast: meal_skyskate: 38% of the edge visible on brown frame, mean ratio 2.52
+contrast: gear_galeborn_coat: 37% of the edge visible on row, mean ratio 2.26
+twins: meal_pie / feast_hunter: look 2.9 (colour-blind 2.1), shape 1.0
+twins: scroll_return / scroll_ember: look 3.1 (colour-blind 2.9), shape 1.0
+twins: ore_iron / ore_mythril: look 4.9 (colour-blind 2.5), shape 1.0
+twins: coat_venom / coat_rime: look 6.5 (colour-blind 6.4), shape 1.0
+twins: coat_venom / coat_ember: look 6.6 (colour-blind 1.0), shape 1.0
+twins: coat_rime / coat_ember: look 6.6 (colour-blind 6.4), shape 1.0
+twins: ore_copper / ore_iron: look 7.2 (colour-blind 6.1), shape 1.0
+twins: relic_gale_plume / unlock_double_jump: look 7.7 (colour-blind 7.4), shape 0.92
+twins: bomb_flash / bomb_gust: look 7.8 (colour-blind 4.1), shape 1.0
+twins: ore_copper / ore_mythril: look 8.9 (colour-blind 6.4), shape 1.0
+twins: meal_mix / feast_stew: look 9.3 (colour-blind 8.2), shape 0.95
+twins: tonic_glimmer / tonic_ashen: look 9.8 (colour-blind 3.1), shape 1.0
+twins: meal_eel / feast_stew: look 9.8 (colour-blind 5.3), shape 1.0
+twins: herb_prismbloom / herb_windthistle: look 10.8 (colour-blind 9.2), shape 1.0
+twins: bar_copper / mat_chime_brass: look 11.3 (colour-blind 7.1), shape 1.0
+twins: weapon_01 / weapon_02: look 11.5 (colour-blind 11.1), shape 0.91
+twins: key_bronze / key_boss: look 11.9 (colour-blind 8.0), shape 0.96
+twins: meal_curry / feast_ember: look 12.2 (colour-blind 10.0), shape 1.0
+twins: mat_ember / relic_echo_shard: look 12.8 (colour-blind 12.2), shape 0.94
+twins: bar_iron / bar_starsteel: look 12.9 (colour-blind 12.8), shape 1.0
+twins: mat_glowquartz / mat_galeglass: look 13.1 (colour-blind 12.1), shape 1.0
+twins: fish_glassperch / fish_skyskate: look 13.4 (colour-blind 11.0), shape 1.0
+twins: fish_bellfin / fish_skyskate: look 13.5 (colour-blind 11.7), shape 1.0
+twins: relic_gale_plume / mat_galefeather: look 13.7 (colour-blind 5.7), shape 1.0
+twins: fish_bellfin / fish_lanternray: look 14.4 (colour-blind 5.5), shape 1.0
+twins: meal_broth / feast_stew: look 14.5 (colour-blind 12.1), shape 1.0
+twins: status_poison / relic_venom_gland: look 14.7 (colour-blind 14.2), shape 0.91
+twins: meal_stew / feast_stew: look 15.3 (colour-blind 8.1), shape 1.0
+twins: bar_starsteel / bar_galeglass: look 15.5 (colour-blind 12.4), shape 1.0
+twins: potion_mana / potion_swift: look 15.9 (colour-blind 15.5), shape 1.0
+twins: meal_broth / meal_eel: look 16.0 (colour-blind 12.2), shape 1.0
+twins: meal_eel / meal_mix: look 16.0 (colour-blind 13.5), shape 0.95
+twins: potion_health / potion_swift: look 16.2 (colour-blind 3.7), shape 1.0
+twins: potion_health / potion_mana: look 16.2 (colour-blind 15.4), shape 1.0
+twins: weapon_01 / gear_galeborn_shortblade: look 16.3 (colour-blind 15.2), shape 0.91
+twins: gem_sapphire / gem_amethyst: look 17.1 (colour-blind 10.2), shape 1.0
+twins: meal_fillet / meal_skyskate: look 17.8 (colour-blind 9.2), shape 1.0
+twins: meal_fish / meal_skyskate: look 17.8 (colour-blind 17.0), shape 1.0
+twins: meal_stew / meal_broth: look 17.9 (colour-blind 16.9), shape 1.0
+twins: meal_stew / meal_mix: look 18.7 (colour-blind 6.5), shape 0.95
+twins: bar_iron / bar_galeglass: look 18.7 (colour-blind 16.6), shape 1.0
+twins: cape_02 / bottom_06: look 18.8 (colour-blind 17.1), shape 0.93
+twins: meal_curry / meal_mix: look 18.9 (colour-blind 13.7), shape 0.95
+twins: meal_stew / meal_eel: look 19.2 (colour-blind 11.6), shape 1.0
+twins: unlock_double_jump / mat_galefeather: look 19.5 (colour-blind 12.6), shape 0.92
+twins: meal_broth / meal_mix: look 20.0 (colour-blind 15.3), shape 0.95
+twins: meal_curry / feast_stew: look 20.4 (colour-blind 13.8), shape 1.0
+twins: bottom_01 / bottom_07: look 20.4 (colour-blind 19.6), shape 0.93
+twins: meal_curry / meal_eel: look 20.5 (colour-blind 17.8), shape 1.0
+twins: meal_stew / feast_ember: look 20.8 (colour-blind 15.1), shape 1.0
+twins: meal_fish / meal_skewer: look 21.3 (colour-blind 19.6), shape 1.0
+twins: meal_stew / meal_curry: look 21.6 (colour-blind 5.5), shape 1.0
+twins: fish_mudskip / fish_cindereel: look 21.9 (colour-blind 19.0), shape 0.91
+twins: meal_fish / meal_fillet: look 22.1 (colour-blind 20.6), shape 1.0
+twins: relic_bloodmoss_sigil / lorestone: look 22.2 (colour-blind 17.6), shape 0.93
+twins: meal_eel / feast_ember: look 22.3 (colour-blind 21.9), shape 1.0
+twins: feast_stew / feast_ember: look 22.4 (colour-blind 20.6), shape 1.0
+twins: meal_mix / feast_ember: look 22.5 (colour-blind 20.3), shape 0.95
+twins: coin / relic_second_wind_locket: look 22.7 (colour-blind 21.0), shape 0.9
+twins: fish_mudskip / fish_skyskate: look 22.7 (colour-blind 21.1), shape 1.0
+twins: fish_bellfin / fish_glassperch: look 23.2 (colour-blind 21.2), shape 1.0
+twins: meal_broth / meal_curry: look 23.5 (colour-blind 19.0), shape 1.0
+twins: meal_broth / feast_ember: look 23.5 (colour-blind 22.3), shape 1.0
+twins: ore_iron / mat_glowquartz: look 23.5 (colour-blind 23.4), shape 0.91
+twins: fish_lanternray / fish_skyskate: look 24.4 (colour-blind 15.7), shape 1.0
+twins: mat_glowquartz / ore_cinderite: look 24.6 (colour-blind 23.1), shape 1.0
+twins: ore_mythril / mat_glowquartz: look 25.0 (colour-blind 23.7), shape 0.91
+twins: gear_galeborn_coat / gear_galeborn_leggings: look 25.2 (colour-blind 21.4), shape 0.9
+twins: fish_mudskip / fish_bellfin: look 25.5 (colour-blind 24.7), shape 1.0
+twins: fish_lanternray / fish_cindereel: look 25.7 (colour-blind 24.2), shape 0.91
+twins: gem_ruby / gem_emerald: look 38.6 (colour-blind 8.5), shape 1.0
+252 icons: 76 build, 140 contrast, 71 twins
