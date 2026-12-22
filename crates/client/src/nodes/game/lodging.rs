@@ -19,7 +19,7 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use coop_protocol::{Appearance, ClientMsg, GameEvent, LodgingLayout, LodgingMsg, PlayerId, Slot};
+use coop_protocol::{ClientMsg, GameEvent, LodgingLayout, LodgingMsg, PlayerId};
 use godot::classes::control::{LayoutPreset, MouseFilter};
 use godot::classes::text_server::AutowrapMode;
 use godot::classes::{
@@ -245,21 +245,6 @@ thread_local! {
 /// nothing outlives the engine at exit).
 pub(super) fn tex(path: &'static str) -> Option<Gd<Texture2D>> {
     godot::tools::try_load::<Texture2D>(path).ok()
-}
-
-/// An outfit as a dress form wears it: the clothes and the weapon, no body, face or hair.
-fn clothes_only(mut look: Appearance) -> Appearance {
-    for slot in [
-        Slot::Body,
-        Slot::Face,
-        Slot::Mouth,
-        Slot::Brows,
-        Slot::FaceAcc,
-        Slot::Hair,
-    ] {
-        look.set(slot, None);
-    }
-    look
 }
 
 /// The atlas region of a furnishing, as a texture (palette buttons, the vendor).
@@ -649,7 +634,8 @@ impl Game {
                 let mut rig = AppearanceRig::new_alloc();
                 rig.set_position(Vector2::new(w * 0.5, h - 2.0));
                 node.add_child(&rig);
-                rig.bind_mut().set_appearance_async(&clothes_only(look));
+                rig.bind_mut().show_clothes_only();
+                rig.bind_mut().set_appearance_async(&look);
                 rig.bind_mut().set_facing(if p.flipped() { -1 } else { 1 });
                 v.rigs.push(rig);
             }
