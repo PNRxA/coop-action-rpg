@@ -167,12 +167,23 @@ not cleared). `scripts/trial_measure.sh` + `scripts/trial_report.py`; raw runs i
 `coop-action-rpg-previews/qa3/runs/`.
 
 What the pilot does not do (so the numbers lean hard): no double or wall jumps in its routes
-(they slipped too often when executed as key events: the planner takes off from the exact middle
-of a cell and many of its two-jump hops miss from 4 px beside it), no riding of moving platforms, no
+(double jumps came after these tables, see below), no riding of moving platforms, no
 learning between runs, and its tether play (wear every member down, then fell them) loses
 time to members on ledges and to flyers. Since round 4 it sees projectiles in flight and jumps
 or steps out of their way (half the time, like telegraphs). Changes to the pilot between rounds are
 named: the tables of one round all use one pilot.
+
+Since these tables the pilot double-jumps, once its character can, where single jumps find no
+way. (8-24 % of the planned two-jump hops used to slip even from the exact spot: they worked by
+the last pixel or frame of the planner's simulation. Now a hop is only planned if it also lands
+from 4 px to either side and with the second press two frames early or late.) It also no longer
+takes a moving platform's whole path for floor, and goes round it. Riding one is still missing:
+it needs a planner that knows when the platform is where, so the ways up that only a lift opens
+(Cinder Lift, Prism Chimney) stay closed to it.
+The boss tables are not touched (no platforms, no double jump planned in any arena). Trials from
+level 10 up may differ a little: 9 solo runs at level 20 before and after were all cleared, too few
+to tell more. Sweeps of zones with platforms do change (Glimmer Hall, 4 minutes, 4 seeds: 3 foes
+left instead of 7, but 2-3 downs instead of 1, as it now reaches the fights).
 
 ### Before: the trials as they were (c34a630), pilot round 2
 
