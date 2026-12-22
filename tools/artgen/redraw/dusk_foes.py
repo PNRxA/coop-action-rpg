@@ -216,9 +216,13 @@ def _hole(p, m, lights=(), glow=1.0):
     e2 = R.erode(m) & ~R.erode(R.erode(m))
     p.put(e2, VOID[4])
     lit = m & (~R.shift(m, -1, 0) | ~R.shift(m, 0, 1))              # open to the right or above
+    lit &= e1                                                       # whole runs, no pixel-by-pixel alternation
+    around = [(dx, dy) for dx in (-1, 0, 1) for dy in (-1, 0, 1)]
+    share = sum(R.shift(lit, *d).astype(int) for d in around) * 2 - sum(R.shift(e1, *d).astype(int) for d in around)
+    lit = e1 & ((share > 0) | ((share == 0) & lit))
     p.put(e1, RIM_D)
     if glow > 0:
-        p.put(lit & e1, RIM)
+        p.put(lit, RIM)
     inner = R.erode(m)
     for x, y, r, hot in lights:
         x, y = math.floor(x), math.floor(y)
@@ -364,7 +368,7 @@ def _hole_rows(B, kit):
     reave = [B(x=x, hip=(3, -11), lean=7, feet=((-9, 0), (10, 0)), near=(8.5, 3), far=(-6, 4), blade=(-14, 13), hem=4, gather=1.0, hot=1.0, smear=sm[0]),
              B(x=x, hip=(3.5, -10.5), lean=7.5, feet=((-9, 0), (11, 0)), near=(8, 7), far=(-7, 3), blade=(-40, 13), hem=5, gather=0.8, smear=sm[1]),
              B(x=x, hip=(3, -10.5), lean=7, feet=((-9, 0), (11, 0)), near=(7, 10), far=(-6, 5), blade=(-54, 13), hem=3, gather=0.5)]
-    recover = [B(f=f, hip=(1.5, -10 + s4[f] * 0.4), lean=7, head=(2.5, 3.0 + s4[f] * 0.4), feet=((-7, 0), (7, 0)), near=(3, 12 + s4[f] * 0.2), far=(0, 12), hem=1, hem_w=1.1, eyes=False) for f in range(4)]
+    recover = [B(f=f, x=kit["bow_x"], hip=(1.5, -10.5 + s4[f] * 0.4), lean=5.5, head=(2.5, 3.0 + s4[f] * 0.4), feet=((-7, 0), (7, 0)), near=(3, 12 + s4[f] * 0.2), far=(0, 12), hem=1, hem_w=1.1, eyes=False) for f in range(4)]
     hurt = [B(hip=(-2, -13), lean=-5, head=(-1.5, 1), feet=((-4, 0), (6, 2)), near=(7, -2), far=(-7, -1), bend=(1, -1), hem=-3, dim=True),
             B(hip=(-1, -13), lean=-3, head=(-0.5, 1), feet=((-4, 0), (5, 0)), near=(6, 4), far=(-6, 4), hem=-1, dim=True)]
     d0 = B(hip=(-2, -14), lean=-6, head=(-2, 0), feet=((-4, 0), (5, 3)), near=(7, -6), far=(-7, -5), bend=(1, -1), hem=-3, hot=1.0)
@@ -374,7 +378,7 @@ def _hole_rows(B, kit):
 
 def lacuna_frames():
     reach = (((20, 27), 25.0, 23.0, 134, -8, 6.0, RIM), ((20, 27), 22.0, 20.0, 128, 10, 3.0, RIM_D)), (((20, 27), 25.0, 20.0, 40, -36, 3.6, RIM),)
-    idle, walk, fold, out, windup, reave, recover, hurt, d0, last = _hole_rows(lacuna, dict(ln=19, hands=((4, -5), (-1, -9), (-3, -9.5)), angles=(100, 112, 118), draw_x=20, cut_x=14, reach=reach))
+    idle, walk, fold, out, windup, reave, recover, hurt, d0, last = _hole_rows(lacuna, dict(ln=19, hands=((4, -5), (-1, -9), (-3, -9.5)), angles=(100, 112, 118), draw_x=20, cut_x=14, bow_x=14, reach=reach))
     seeds = ((13, 44, -5, -30, 0), (24, 44, 5, 40, 0), (18, 38, 0, 60, 1), (13, 30, -6, -80, 1), (24, 30, 6, 70, 1), (20, 18, 3, 140, 3))
     death = [d0, last, *fall_apart(last, seeds, 46, tag="lacuna.death", motes=(((16, 24), (24, 18)), ((15, 13), (26, 7))))]
     return [("idle", idle), ("walk", walk), ("fade", fold), ("appear", out), ("windup", windup), ("reave", reave), ("recover", recover), ("hurt", hurt), ("death", death)]
@@ -452,7 +456,7 @@ def _weight(p, x, y, r, hot=False, deg=0.0):
 def assayer_frames():
     reach = (((29, 36), 32.0, 30.0, 150, -8, 7.0, RIM), ((29, 36), 28.0, 26.0, 146, 10, 3.0, RIM_D)), (((29, 36), 32.0, 25.0, 40, -36, 4.0, RIM),)
     B = lambda **k: assayer(**{"sling": (0, 4) if k.get("hot", 0) < 1 else (-1, 4), **k})  # noqa: E731
-    idle, walk, fold, out, windup, reave, recover, hurt, d0, last = _hole_rows(B, dict(ln=15, hands=((-2, 8), (-6, 5), (-6.5, 1)), angles=(215, 185, 165), draw_x=33, cut_x=24, reach=reach))
+    idle, walk, fold, out, windup, reave, recover, hurt, d0, last = _hole_rows(B, dict(ln=15, hands=((-2, 8), (-6, 5), (-6.5, 1)), angles=(215, 185, 165), draw_x=33, cut_x=24, bow_x=25, reach=reach))
     # the weight is swung up over its hat on a long chain, then let go
     tw = [B(hip=(-1, -13), lean=-1, feet=((-5, 0), (5, 0)), near=(5, 6), far=(-6, 2), sling=(-7, 6), gather=0.3),
           B(x=30, hip=(-2, -12.5), lean=-3, feet=((-7, 0), (6, 0)), near=(8, 3), far=(-6, -5), bend=(1, -1), sling=(-10, -8), gather=0.6),
