@@ -669,7 +669,9 @@ impl Game {
         let id = s.zone.zone_id.clone();
         let arrival = match &s.zone.progress.checkpoint {
             Some((z, p)) if *z == id => Arrival::Pos(V2::from_arr(*p)),
-            _ => Arrival::Spawn,
+            // (`--zone=` always means the zone's spawn.)
+            _ if zone_args().zone.is_some() => Arrival::Spawn,
+            _ => (s.zone.progress.resume_exit(s.zone.zone())).map_or(Arrival::Spawn, Arrival::Exit),
         };
         // Online, this also sends the first `SetZone` (queued right behind the `Hello`).
         self.enter_zone(s, &id, arrival, true);

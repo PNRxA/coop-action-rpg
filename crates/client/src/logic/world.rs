@@ -91,6 +91,14 @@ impl WorldDef {
                     ));
                 }
             }
+            if let Some((d, until)) = &z.resume
+                && (z.exit(*d).is_none() || !self.zones.contains_key(until))
+            {
+                errs.push(format!(
+                    "{}: `resume {d} until {until}` needs an exit and a zone that exist",
+                    z.id
+                ));
+            }
             for e in &z.exits {
                 let Some(t) = self.zones.get(&e.target_zone) else {
                     errs.push(format!(
@@ -278,6 +286,13 @@ impl WorldProgress {
             _ => &world.start,
         }
     }
+
+    /// Where a session that starts in `zone` without a checkpoint there puts the character:
+    /// the exit whose arrival it is, or `None` for the zone's spawn.
+    pub fn resume_exit(&self, zone: &ZoneDef) -> Option<char> {
+        let (d, until) = zone.resume.as_ref()?;
+        (!self.discovered.contains(until)).then_some(*d)
+    }
 }
 
 #[cfg(test)]
@@ -422,6 +437,25 @@ mod tests {
             WorldProgress::from_json("garbage"),
             WorldProgress::default()
         );
+    }
+
+    /// Quitting on the hub's side of the Cinder Lift's gate and coming back is no way past it.
+    #[test]
+    fn resuming_on_the_cinder_lift_landing_stays_on_the_landing() {
+        let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../godot/levels");
+        let w = WorldDef::load_dir(&dir).unwrap();
+        let lift = w.zone("cinder_lift").unwrap();
+        let mut p = WorldProgress::default();
+        p.discovered
+            .extend(["hub".to_owned(), "cinder_lift".to_owned()]);
+        assert_eq!(p.resume_exit(lift), Some('2'));
+        assert_eq!(lift.exit('2').unwrap().target_zone, "hub");
+        // A look into the Great Kiln doesn't open the lift...
+        p.discovered.insert("wraith_arena".into());
+        assert_eq!(p.resume_exit(lift), Some('2'));
+        // ...having been down the shaft past it does.
+        p.discovered.insert("gale_stair".into());
+        assert_eq!(p.resume_exit(lift), None);
     }
 
     /// The real game levels: everything parses, links are two-way, all reachable.
