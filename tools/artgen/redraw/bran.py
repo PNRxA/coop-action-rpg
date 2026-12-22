@@ -7,7 +7,7 @@ a copper ring, leather apron, bare forearms and the big hammer resting on its he
 from __future__ import annotations
 
 import artkit as kit
-from artkit import INK, STEEL, Spr
+from artkit import INK, Spr
 from redraw import people_kit as P
 
 R = kit.R

@@ -100,12 +100,7 @@ def _tail(s, x, y, f, n, w, tones, amp=1.6, phase=0.0):
                 s.put(s.rect(x - i, top, x - i, top), SCARF[tones[2] if fold > -0.2 else tones[1]])
 
 
-def _hair(s, art, x, y):
-    """Hair on the head: ink only on the outside, so no line cuts it off from the face."""
-    p = Spr(48)
-    p.stamp(art, x, y, {"a": HAIR[1], "b": HAIR[2], "c": HAIR[3], "d": HAIR[4]})
-    s.put(R.dilate(p.alpha) & ~s.alpha, INK)
-    s.over(p)
+HAIR_KEY = {"a": HAIR[1], "b": HAIR[2], "c": HAIR[3], "d": HAIR[4]}
 
 
 def frame(kind, f):
@@ -131,7 +126,7 @@ def frame(kind, f):
         _rope(s, [(18 + dx, 27 + dy + 4 * k), (24 + dx, 30 + dy + 4 * k), (31 + dx, 36 + dy + 4 * k)], 1.5, 4, clip)
     x, y = 21 + hx, 14 + hy
     P.head(s, x, y, SKIN, b["mouth"], b["blink"])
-    _hair(s, HAIR_ART[f % 2], x - 5, y - 3)
+    P.hair(s, HAIR_ART[f % 2], x - 5, y - 3, HAIR_KEY)
     _tail(s, x - 1, 23 + hy, f, 17, 4, (1, 2, 3))
     P.layer(s, lambda p: p.stamp([".bcccddd.", "abbcccddd", ".abbbccc."], x + 1, y + 9,
                                  {"a": SCARF[1], "b": SCARF[2], "c": SCARF[2], "d": SCARF[3]}))

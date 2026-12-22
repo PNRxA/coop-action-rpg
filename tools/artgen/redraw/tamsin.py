@@ -21,7 +21,6 @@ CLOTH = kit.ramp("2a1830", "5c3a40", "8c6450", "b08a62")
 BOOT = kit.ramp("1f1428", "3a2230", "633c3a", "8c5a42")
 STRAP = kit.ramp("2e1830", "5a3036", "8a4f3c", "b87a4c")
 PENCIL = kit.hx("d9a441")
-OCT = ((-1, 0), (-.7, -.76), (0, -1), (.7, -.76), (1, 0), (.7, .76), (0, 1), (-.7, .76))   # round goggle cups
 
 
 # --- portrait --------------------------------------------------------------------------------
@@ -89,7 +88,7 @@ def portrait(talk):
     strap = d.h((9.6, 13.4), (14, 10.4), (21, 8), (21, 10.6), (15, 13), (10, 16))
     d.shape(strap, STRAP[2], [(d.h((8, 10), (13, 9), (14, 17), (8, 18)), STRAP[1])])
     for cx, rx in ((32.6, 3.6), (24, 4.8)):
-        cup, lens = (d.h(*[(cx + a * r, 9 + c * k) for a, c in OCT]) for r, k in ((rx, 5.2), (rx - 1.7, 3.3)))
+        cup, lens = (d.h(*[(cx + a * r, 9 + c * k) for a, c in P.OCT]) for r, k in ((rx, 5.2), (rx - 1.7, 3.3)))
         d.shape(cup, BRASS[2], [(d.h((cx - 1, 3), (cx + 7, 2), (cx + 7, 9), (cx + 1, 7)), BRASS[3]),
                                 (d.h((cx - 7, 9), (cx, 12.4), (cx + 6, 12), (cx, 16), (cx - 7, 15)), BRASS[1])])
         s.put(lens, GLASS[1])

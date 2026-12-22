@@ -49,6 +49,10 @@ def shape(s, mask, base, planes=(), line=INK):
         s.put(mask & m, col)
 
 
+# Round goggle cups: unit outline, scaled by the wearer.
+OCT = ((-1, 0), (-.7, -.76), (0, -1), (.7, -.76), (1, 0), (.7, .76), (0, 1), (-.7, .76))
+
+
 # --- portraits -------------------------------------------------------------------------------
 class Bust:
     """One portrait cell. Head points go through a small tilt (the talking head lifts), so both
@@ -248,6 +252,14 @@ def layer(s, draw, *args, **kw):
     p.outline()
     s.over(p)
     return p
+
+
+def hair(s, art, x, y, key):
+    """Hair on a drawn head: ink only on the outside, so no line cuts it off from the face."""
+    p = Spr(s.w, s.h)
+    p.stamp(art, x, y, key)
+    s.put(R.dilate(p.alpha) & ~s.alpha, INK)
+    s.over(p)
 
 
 def boots(s, ramp_, xs=(18, 25), top=39, y=45, trousers=None):

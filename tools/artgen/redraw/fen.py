@@ -56,7 +56,7 @@ def portrait(talk):
     collar = d.b((13, 41), (15, 37), (22, 40.4), (29, 37.6), (31.6, 40), (28, 44), (22, 46), (16, 44.6))
     d.shape(collar, ROBE[3], [(d.b((11, 42), (14, 36), (19, 41), (19, 48)), ROBE[2]),
         (d.b((24, 41), (30, 37), (33, 40), (27, 44)), ROBE[4])], ROBE[0])
-    face = P.face(d, SKIN, "slim", blush=None)
+    P.face(d, SKIN, "slim")
     P.nose(d, SKIN, "small")
     P.eyes(d, SKIN, (kit.hx("c39a48"), kit.hx("7a5a40")), "soft", white=kit.hx("f4f2dc"))
     P.mouth(d, SKIN, "smile", "small", 25, 30.4, lip=kit.hx("7d8a78"))

@@ -118,12 +118,7 @@ def _gown(s, dx, dy, lag):
         (s.rect(10, 35 + dy, 40, 35 + dy), GOWN[0])])
 
 
-def _hair(s, art, x, y):
-    """Hair on the head: ink only on the outside, so no line cuts it off from the face."""
-    p = Spr(48)
-    p.stamp(art, x, y, {"a": HAIR[1], "b": HAIR[2], "c": HAIR[3], "d": HAIR[4], "B": BRASS[3]})
-    s.put(R.dilate(p.alpha) & ~s.alpha, INK)
-    s.over(p)
+HAIR_KEY = {"a": HAIR[1], "b": HAIR[2], "c": HAIR[3], "d": HAIR[4], "B": BRASS[3]}
 
 
 def frame(kind, f):
@@ -143,7 +138,7 @@ def frame(kind, f):
                                  {"b": GOWN[1], "c": GOWN[2], "d": GOWN[3]}))
     P.head(s, x, y, SKIN, b["mouth"], b["blink"], lip=kit.hx("b85a5c"))
     s.put(s.rect(x + 4, y + 4, x + 6, y + 4) | s.px((x + 8, y + 4)), BRASS[2])
-    _hair(s, HAIR_ART, x - 5, y - 10)
+    P.hair(s, HAIR_ART, x - 5, y - 10, HAIR_KEY)
     # ledger against her chest; talking the far hand lifts a pencil or a finger
     if talk:
         far, pose, elbow = (((36, 30), "point", (32, 34)), ((36, 25), "up", (33, 33)), ((36, 26), "up", (33, 33)),

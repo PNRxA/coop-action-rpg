@@ -19,7 +19,6 @@ GLOVE = kit.ramp("2a1830", "5e3034", "98553a", "c88850", "e6b478")
 GLASS = kit.ramp("1c2f4c", "2c5a74", "5a97a4", "aedcd0")
 BOOT = kit.ramp("1c1a30", "38303c", "5c4a4c", "84706a")
 SOOT = kit.hx("a47a74")
-OCT = ((-1, 0), (-.7, -.76), (0, -1), (.7, -.76), (1, 0), (.7, .76), (0, 1), (-.7, .76))   # round goggle cups
 
 
 # --- portrait --------------------------------------------------------------------------------
@@ -84,7 +83,7 @@ def portrait(talk):
     band = d.h((7.2, 14.6), (7.6, 11.4), (15, 9.4), (24, 8.4), (35, 8.4), (35, 11.6), (24, 12), (14, 13.4))
     d.shape(band, STEEL[2], [(d.h((5, 12), (13, 11), (13, 19), (5, 19)), STEEL[1])])
     for cx, rx in ((32.6, 4.2), (22.6, 5.6)):
-        cup, lens = (d.h(*[(cx + a * r, 8.6 + c * k) for a, c in OCT]) for r, k in ((rx, 5.8), (rx - 2, 3.8)))
+        cup, lens = (d.h(*[(cx + a * r, 8.6 + c * k) for a, c in P.OCT]) for r, k in ((rx, 5.8), (rx - 2, 3.8)))
         d.shape(cup, STEEL[2], [(d.h((cx - 1, 1), (cx + 8, 1), (cx + 8, 8.6), (cx + 1, 7)), STEEL[4]),
                                 (d.h((cx - 8, 9), (cx, 12), (cx + 8, 12), (cx, 17), (cx - 8, 15)), STEEL[1])])
         s.put(R.dilate(lens) & ~lens & cup, INK)
