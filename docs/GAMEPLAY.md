@@ -405,9 +405,9 @@ runs over the wins, so runs cut off without a win count.
 | Falselight (58) | 5 of 5 | 4, 4, 4, 3, 1 | 3.2 | 4:57-5:31 | 1:35-2:56, mean 2:19 |
 
 What changed for the Kilnwraith and the Falselight: a longer health bar and lighter blows, so that
-a forged set still meets a fight (before, one beat the Falselight in 0:52-0:54 and the Kilnwraith
+a forged set still meets a fight (with the new gear stats but their old numbers, one beat the Falselight in 0:52-0:54 and the Kilnwraith
 in 1:19-1:29) while a typical character's odds stay the same or better. On main the typical character
-beat the Falselight in 3 of 10 fifteen-minute runs (66 attempts, 22 a win) and the Kilnwraith in 7 of
+beat the Falselight in 3 of 10 fifteen-minute runs (59 attempts, 20 a win) and the Kilnwraith in 7 of
 10; the Colossus is untouched and measures the same (10 of 10 before and after).
 
 | | Before | After |
@@ -416,7 +416,9 @@ beat the Falselight in 3 of 10 fifteen-minute runs (66 attempts, 22 a win) and t
 | Falselight | HP 3000, contact 2, attack 7, beam 7, barnacle 6, flare 8, wave 8; cooldown and recover 0.9 s; helpers 2 / 3 (phase 2 / 3) | HP 5400, contact 1, attack 2, beam 2, barnacle 2, flare 3, wave 2; cooldown 1.35 s, recover 1.2 s; helpers 1 / 2 |
 
 In forged gear (`GEAR=forged`: the level's best tier as forged, no upgrades) every run is won at the
-first attempt; fully upgraded Epic sets are about 1.8 times as fast again.
+first attempt; fully upgraded Epic sets are about
+1.8 times as fast again in the balance model. (The typical character of level 30 happens to roll
+Attack on its gear, a third above the average roll, which is why Cinderforged gear hardly shortens the Colossus.)
 
 
 ## The Sounding (endgame)
