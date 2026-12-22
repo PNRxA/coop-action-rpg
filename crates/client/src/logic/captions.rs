@@ -38,6 +38,55 @@ pub fn caption(event: &str) -> Option<&'static str> {
         "tide_bell" => "[a harbour bell: the tide turns]",
         // (The Plumbless: the chime before a turning hollow changes.)
         ev::HOLLOW_TURN => "[a music box chime: weight is about to turn]",
+        // Mini-bosses: who has just woken.
+        "tollbar_wake" => "[Old Tollbar wakes]",
+        "tangle_wake" => "[Mother Tangle wakes]",
+        "clapper_wake" => "[The Cracked Bell wakes]",
+        "siphon_wake" => "[Old Siphon wakes]",
+        "eavesdrop_wake" => "[The Eavesdropper wakes]",
+        "wickweaver_wake" => "[Wickweaver wakes]",
+        "sevenfold_wake" => "[Sevenfold wakes]",
+        "echoheron_wake" => "[The Twice-Heard wakes]",
+        "clutchstone_wake" => "[Clutchstone wakes]",
+        "snuffer_wake" => "[The Snuffer wakes]",
+        "grist_wake" => "[Foreman Grist wakes]",
+        "slagwife_wake" => "[The Slagwife wakes]",
+        "wheeze_wake" => "[Wheeze wakes]",
+        "strongbox_wake" => "[The Strongbox wakes]",
+        "gantry_wake" => "[Old Gantry wakes]",
+        "kiteabbot_wake" => "[The Kite-Abbot wakes]",
+        "weathercock_wake" => "[The Weathercock wakes]",
+        "cantor_wake" => "[Cantor Nine wakes]",
+        "standard_wake" => "[The Last Standard wakes]",
+        "heldbreath_wake" => "[The Held Breath wakes]",
+        "saintnobody_wake" => "[Saint Nobody wakes]",
+        "saltwidow_wake" => "[The Salt Widow wakes]",
+        "sluicejaw_wake" => "[Sluicejaw wakes]",
+        "figurehead_wake" => "[The Figurehead wakes]",
+        "divernought_wake" => "[Diver Nought wakes]",
+        "stairwright_wake" => "[The Stairwright wakes]",
+        "upstairs_wake" => "[The Upstairs Neighbour wakes]",
+        "linewalker_wake" => "[The Linewalker wakes]",
+        "deadweight_wake" => "[Deadweight wakes]",
+        // Rare foes: the sound that gives one away, in words that do not name it.
+        "cutpurse_idle" => "[a strange jingle]",
+        "mosswink_idle" => "[a tuft of moss breathing]",
+        "crumbcaller_idle" => "[a small wooden whistle]",
+        "glasshare_idle" => "[a clear ping, twice]",
+        "stillshard_idle" => "[a crystal humming off key]",
+        "tuningtoad_idle" => "[a croak like a tuning fork]",
+        "cinderstoat_idle" => "[a scurry of tiny claws]",
+        "coldcoal_idle" => "[a piece of coal sighing]",
+        "ratchethen_idle" => "[ticking, and a tinny cluck]",
+        "windhopper_idle" => "[a flutter with no wind]",
+        "prayerleaf_idle" => "[paper folding itself]",
+        "loftling_idle" => "[a very small horn]",
+        "brassshrimp_idle" => "[a purse snapping shut]",
+        "mockpearl_idle" => "[a giggle from a shell]",
+        "shoalmother_idle" => "[a dinner bell]",
+        "strayounce_idle" => "[light ticks along the floor]",
+        "keyhole_idle" => "[a key turning in no door]",
+        "threadbare_idle" => "[a tug on a thread]",
         _ if event.ends_with("_roar") => "[a boss roars]",
         _ => return None,
     })
@@ -81,6 +130,17 @@ mod tests {
             ev::COMPANION_NOSE,
         ] {
             assert!(caption(e).is_some(), "{e}");
+        }
+        assert_eq!(caption("tollbar_wake"), Some("[Old Tollbar wakes]"));
+        // Every mini-boss's wake and every rare foe's idle sound in the roster has a caption.
+        for k in &crate::logic::enemy_ai::catalog().kinds {
+            for e in [&k.sounds.roar, &k.sounds.idle].into_iter().flatten() {
+                if e.ends_with("_wake") {
+                    assert_eq!(caption(e), Some(format!("[{} wakes]", k.name).as_str()));
+                } else if e.ends_with("_idle") && e != ev::ENEMY_IDLE {
+                    assert!(caption(e).is_some(), "{e}");
+                }
+            }
         }
         for e in [
             ev::FOOTSTEP,

@@ -26,21 +26,26 @@ def gen(name, spec):
     req = urllib.request.Request(URL, json.dumps(body).encode(), headers)
     with urllib.request.urlopen(req, timeout=120) as r:
         data = r.read()
+        cost = int(r.headers.get("character-cost") or 0)
     out = os.path.join(ROOT, "raw", name + ".mp3")
     os.makedirs(os.path.dirname(out), exist_ok=True)
     with open(out, "wb") as f:
         f.write(data)
-    print(f"{name}: {len(data)} bytes -> {out}")
+    print(f"{name}: {len(data)} bytes, {cost} credits -> {out}", flush=True)
+    return cost
 
 def main():
-    spec = json.load(open(os.path.join(HERE, "prompts.json")))["sounds"]
+    book = json.load(open(os.path.join(HERE, "prompts.json")))
+    spec = book["sounds"] | book.get("parts", {})
     names = list(spec) if sys.argv[1:] == ["--all"] else sys.argv[1:]
     if not names:
         sys.exit(__doc__)
+    total = 0
     for n in names:
         if n not in spec:
             sys.exit(f"unknown sound: {n}")
-        gen(n, spec[n])
+        total += gen(n, spec[n])
+    print(f"total: {total} credits")
 
 if __name__ == "__main__":
     main()
