@@ -1,0 +1,96 @@
+#!/usr/bin/env bash
+# Measures the boss fights with the human-like player bot (`--pilot`, logic/pilot): the typical
+# character of the arena's level, real damage and real key events. One line per run on stdout
+# (and in $OUT/runs.tsv), made by scripts/boss_report.py from the run's log:
+#
+#   boss party seed won attempts win_secs best_left_pct downs end_secs
+#
+#   scripts/boss_measure.sh                              # all four bosses, solo, 5 seeds
+#   BOSSES=soughmother PARTIES=1 RUNS=2 scripts/boss_measure.sh
+#   BOSSES=soughmother PARTIES=2,4 RUNS=3 JOBS=1 scripts/boss_measure.sh
+#   scripts/boss_report.py --table "$OUT/runs.tsv"       # the table of docs/GAMEPLAY.md
+#
+# Env: GODOT, OUT (log dir, default a temp dir), JOBS (parallel runs, default 2), SECS (game
+# seconds per run, default 900), RUNS / SEED0 (seeds SEED0..SEED0+RUNS-1), SKILL (competent |
+# good | novice), DEBUG=1 (pilot decisions in the log), SERVER (relay binary). Solo runs use
+# --fixed-fps 60 (as fast as the CPU allows); parties run in real time against their own relay
+# server, so give those a machine that is not busy.
+set -uo pipefail
+ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+cd "$ROOT" || exit 1
+GODOT="${GODOT:-godot}"
+BOSSES="${BOSSES:-colossus,kilnwraith,soughmother,falselight}"
+PARTIES="${PARTIES:-1}"
+RUNS="${RUNS:-5}"
+SEED0="${SEED0:-1}"
+SECS="${SECS:-900}"
+SKILL="${SKILL:-competent}"
+JOBS="${JOBS:-2}"
+OUT="${OUT:-$(mktemp -d "${TMPDIR:-/tmp}/bosses.XXXXXX")}"
+mkdir -p "$OUT"
+SERVER="${SERVER:-}"
+for c in target/debug/coop-server target/release/coop-server; do
+  [ -z "$SERVER" ] && [ -x "$c" ] && SERVER="$ROOT/$c"
+done
+PORT_BASE="${PORT_BASE:-$((30000 + RANDOM % 20000))}"
+"$GODOT" --headless --path godot --import >/dev/null 2>&1 || true
+
+arena() { # boss -> "zone level" (the character's level: the skill cap above 50)
+  case "$1" in
+    colossus) echo "shardcrown_arena 30" ;;
+    kilnwraith) echo "wraith_arena 42" ;;
+    soughmother) echo "sough_arena 50" ;;
+    falselight) echo "false_harbour ${FALSELIGHT_LEVEL:-58}" ;;
+    *) echo "unknown boss $1" >&2; exit 2 ;;
+  esac
+}
+
+# One run: boss party seed port.
+one() {
+  local B="$1" N="$2" SEED="$3" PORT="$4"
+  local ZONE LV
+  read -r ZONE LV <<<"$(arena "$B")"
+  local D="$OUT/$B-$N-s$SEED"
+  rm -rf "$D"; mkdir -p "$D"
+  local P=(--pilot="$SKILL" --pilot-level="$LV" --pilot-sweep="$SECS")
+  [ -n "${DEBUG:-}" ] && P+=(--pilot-debug)
+  if [ "$N" = 1 ]; then
+    XDG_DATA_HOME="$D/xdg/data" XDG_CONFIG_HOME="$D/xdg/config" XDG_CACHE_HOME="$D/xdg/cache" \
+      timeout $((SECS * 2 + 300)) "$GODOT" --headless --fixed-fps 60 --path godot -- \
+      --solo --zone="$ZONE" "${P[@]}" --pilot-seed="$SEED" --profile=m >"$D/c0.log" 2>&1
+  else
+    "$SERVER" --bind 127.0.0.1 --port "$PORT" >"$D/server.log" 2>&1 &
+    local SPID=$!
+    for _ in $(seq 50); do (exec 3<>"/dev/tcp/127.0.0.1/$PORT") 2>/dev/null && break; sleep 0.1; done
+    local pids=() i
+    for i in $(seq 0 $((N - 1))); do
+      XDG_DATA_HOME="$D/x$i/data" XDG_CONFIG_HOME="$D/x$i/config" XDG_CACHE_HOME="$D/x$i/cache" \
+        timeout $((SECS + 180)) "$GODOT" --headless --path godot -- \
+        --connect="ws://127.0.0.1:$PORT" --world="b$SEED" --name="P$i" --zone="$ZONE" "${P[@]}" \
+        --pilot-seed=$((SEED * 10 + i)) --profile="m$i" >"$D/c$i.log" 2>&1 &
+      pids+=($!)
+    done
+    for i in "${pids[@]}"; do wait "$i"; done
+    kill "$SPID" 2>/dev/null; wait "$SPID" 2>/dev/null
+  fi
+  python3 scripts/boss_report.py "$B" "$N" "$SEED" "$D"/c*.log | tee -a "$OUT/runs.tsv"
+  rm -rf "$D"/xdg "$D"/x[0-9]*
+}
+
+jobs_running() { jobs -rp | wc -l; }
+IFS=, read -ra BS <<<"$BOSSES"
+IFS=, read -ra NS <<<"$PARTIES"
+port="$PORT_BASE"
+for N in "${NS[@]}"; do
+  for B in "${BS[@]}"; do
+    arena "$B" >/dev/null || exit 2
+    for S in $(seq "$SEED0" $((SEED0 + RUNS - 1))); do
+      while [ "$(jobs_running)" -ge "$JOBS" ]; do sleep 1; done
+      port=$((port + 1))
+      one "$B" "$N" "$S" "$port" &
+      sleep 1
+    done
+  done
+done
+wait
+echo "runs: $OUT/runs.tsv"
