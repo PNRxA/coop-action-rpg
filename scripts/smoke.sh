@@ -1473,12 +1473,13 @@ stage_challenges-rollover() {
 stage_challenges-coop() {
   start_server
   # Ada fights; Bea stands by, out of harm's way, and hits nothing.
-  local ALL=(--connect="$URL" --world=chal --zone=rootwound --bot --invulnerable --challenge-day=20812
+  # (The authority, Bea, brings the fallen back.)
+  local ALL=(--connect="$URL" --world=chal --zone=rootwound --bot --invulnerable --enemies=shellgrub --respawn=6 --challenge-day=20812
     --challenge-set=kind/shellgrub:2,style/thornblade:3,ability:50)
-  gd --quit-after 6600 -- "${ALL[@]}" --name=Bea --route= --profile=chc-b >"$D/b.log" 2>&1 &
+  gd --quit-after 11000 -- "${ALL[@]}" --name=Bea --route= --profile=chc-b >"$D/b.log" 2>&1 &
   local B=$!
   for _ in $(seq 100); do grep -q "zone welcome" "$D/b.log" && break; sleep 0.2; done
-  gd --quit-after 4800 -- "${ALL[@]}" --name=Ada --fight --hit-mul=9 --respawn=6 --wait-for-party=2 --profile=chc-a >"$D/a.log" 2>&1 &
+  gd --quit-after 8500 -- "${ALL[@]}" --name=Ada --fight --hit-mul=9 --wait-for-party=2 --profile=chc-a >"$D/a.log" 2>&1 &
   local A=$!
   wait "$A" "$B"
   for l in a b; do
@@ -1493,7 +1494,7 @@ stage_challenges-coop() {
 
 stage_challenges-input() {
   local K="$D/kb.log" R="$D/again.log" P="$D/pad.log"
-  local AT=(--zone=hub --quest-at=37,19 --challenge-day=20812)
+  local AT=(--zone=hub --quest-at=36,19 --challenge-day=20812)
   gd --quit-after 12000 -- --input-script="$ROOT/scripts/input/challenges.txt" "${AT[@]}" --challenge-glints=130 --challenge-turn=20 --console="unlock map" --profile=chi >"$K" 2>&1
   grep -q "\[input\] end" "$K" || fail "keys: the script did not finish"
   grep -q "\[ui\] station opened: Challenges" "$K" || fail "keys: the menu's button did not open the page"

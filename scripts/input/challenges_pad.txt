@@ -45,7 +45,9 @@ pad 0                # buy it
 wait 0.6
 pad 1                # B: back to the game
 wait 0.6
-pad 11               # D-pad up at the notice board
+pad 11               # D-pad up at the notice board: its keeper greets who is new
+wait 4.0
+pad 0                # "Read the bounty board."
 wait 0.8
 pad 10
 wait 0.5

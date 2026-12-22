@@ -596,8 +596,15 @@ fn steps() -> Vec<Step> {
             challenges(g, Screen::Challenges, 1, "Everlit")
         }),
         ("station_shelf_buy", 30, |g| {
-            challenges(g, Screen::Challenges, 1, "Day-Keeper");
+            challenges(g, Screen::Challenges, 1, "Pocket Almanac");
             g.station_tour_choose();
+        }),
+        // The last rows: the badge, the title style, the furnishings.
+        ("station_shelf_badge", 30, |g| {
+            challenges(g, Screen::Challenges, 1, "badge")
+        }),
+        ("station_shelf_furnishing", 30, |g| {
+            challenges(g, Screen::Challenges, 1, "furnishing")
         }),
         ("station_board_challenges", 30, |g| {
             challenges(g, Screen::Board, 1, "Defeat")

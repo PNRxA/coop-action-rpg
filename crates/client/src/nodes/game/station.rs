@@ -15,9 +15,10 @@ use godot::classes::control::{LayoutPreset, MouseFilter, SizeFlags};
 use godot::classes::image::Format;
 use godot::classes::scroll_container::ScrollMode;
 use godot::classes::text_server::OverrunBehavior;
+use godot::classes::texture_rect::{ExpandMode, StretchMode};
 use godot::classes::{
     Button, CanvasLayer, ColorRect, Control, HBoxContainer, Image, ImageTexture, Input, Label,
-    PanelContainer, RichTextLabel, ScrollContainer, Texture2D, VBoxContainer,
+    PanelContainer, RichTextLabel, ScrollContainer, Texture2D, TextureRect, VBoxContainer,
 };
 use godot::prelude::*;
 
@@ -43,6 +44,8 @@ const PANEL_W: f32 = 608.0;
 const PANEL_H: f32 = 332.0;
 const LIST_W: f32 = 300.0;
 const ROW_H: f32 = 20.0;
+/// Room for the picture over the details: a paper doll's thumbnail at twice its size.
+const PICTURE_H: f32 = 64.0;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Screen {
@@ -261,6 +264,8 @@ pub(crate) struct Station {
     focus: SFocus,
     widgets: HashMap<SFocus, Gd<Control>>,
     details: Option<Gd<RichTextLabel>>,
+    /// What the row in focus looks like, over the details (the glint shelf).
+    picture: Option<Gd<TextureRect>>,
     root: Option<Gd<Control>>,
     message: String,
     world: String,
@@ -270,6 +275,28 @@ pub(crate) struct Station {
     entries: Vec<Entry>,
     /// The section titles on screen, by row.
     headers: Vec<(usize, Gd<Label>)>,
+}
+
+impl Station {
+    /// The picture of the chosen row, else of the one in focus.
+    fn show_picture(&mut self) {
+        let at = self.sel.or(match self.focus {
+            SFocus::Entry(i) => Some(i),
+            _ => None,
+        });
+        let icon = at.and_then(|i| self.entries.get(i)).map(|e| &e.icon);
+        let Some(p) = &mut self.picture else { return };
+        if let Some(Icon::Picture(t)) = icon {
+            p.set_texture(t);
+            // (Whole pixels: twice or three times its size, once if it is tall.)
+            let h = t.get_height().max(1) as f32;
+            let size = h * (PICTURE_H / h).floor().clamp(1.0, 3.0);
+            p.set_custom_minimum_size(Vector2::new(0.0, size));
+            p.set_visible(true);
+        } else {
+            p.set_visible(false);
+        }
+    }
 }
 
 fn label(text: &str, variation: &str) -> Gd<Label> {
@@ -451,6 +478,7 @@ impl Game {
             focus: SFocus::Entry(0),
             widgets: HashMap::new(),
             details: None,
+            picture: None,
             root: None,
             message: String::new(),
             world,
@@ -600,6 +628,9 @@ impl Game {
             .and_then(|st| st.details.as_mut())
         {
             write_lines(rt, &lines);
+        }
+        if let Some(st) = &mut self.rpg.econ.station {
+            st.show_picture();
         }
     }
 
@@ -2085,6 +2116,7 @@ impl Game {
         st.widgets.clear();
         st.headers.clear();
         st.details = None;
+        st.picture = None;
         st.entries = self.station_entries(&st);
         // The selection may have moved (item sold, list changed).
         if st
@@ -2150,6 +2182,14 @@ impl Game {
             Some(_) => self.challenges_purse(),
             None => format!("{} coins", self.character.coins),
         };
+        if challenges::page(screen, tab).is_some()
+            && let Some(t) = theme::icon_by_key("glint")
+        {
+            let mut icon = TextureRect::new_alloc();
+            icon.set_texture(&t);
+            icon.set_stretch_mode(StretchMode::KEEP_CENTERED);
+            header.add_child(&icon);
+        }
         let mut coins = label(&purse, "");
         coins.add_theme_color_override("font_color", theme::COL_COIN);
         header.add_child(&coins);
@@ -2218,6 +2258,10 @@ impl Game {
             };
             if let Some(icon) = icon {
                 b.set_button_icon(&icon);
+                if matches!(e.icon, Icon::Picture(_)) {
+                    // (Rows stay one height; the details show it large.)
+                    b.add_theme_constant_override("icon_max_width", 16);
+                }
             }
             if !e.right.is_empty() {
                 let mut r = label(&e.right, "DimLabel");
@@ -2251,6 +2295,12 @@ impl Game {
         side.set_theme_type_variation("InsetPanel");
         side.set_h_size_flags(SizeFlags::EXPAND_FILL);
         let mut dcol = vbox(4);
+        let mut picture = TextureRect::new_alloc();
+        picture.set_expand_mode(ExpandMode::IGNORE_SIZE);
+        picture.set_stretch_mode(StretchMode::KEEP_ASPECT_CENTERED);
+        picture.set_visible(false);
+        dcol.add_child(&picture);
+        st.picture = Some(picture);
         let mut rt = theme::details_text(250.0, 2);
         dcol.add_child(&rt);
         if st.sel.is_some() {
@@ -2346,6 +2396,7 @@ impl Game {
         };
         write_lines(&mut rt, &lines);
         st.details = Some(rt);
+        st.show_picture();
         self.rpg.econ.station = Some(st);
     }
 }

@@ -19,7 +19,7 @@
 
 use std::collections::{BTreeSet, HashMap};
 
-use coop_protocol::EntityId;
+use coop_protocol::{EntityId, Rgba8};
 use godot::prelude::*;
 
 use super::econ::{now_day, server_now, ui_event};
@@ -31,7 +31,7 @@ use crate::logic::challenges::{
     self as rules, Challenge, Deed, Done, FRIENDS_TEXT, Goal, Kill, Known, NOT_OPEN,
     OPENS_AT_ZONES, Row, SLOTS, Set, week_of_day,
 };
-use crate::logic::cosmetic_catalog::catalog;
+use crate::logic::cosmetic_catalog::{Extra, catalog};
 use crate::logic::cosmetics;
 use crate::logic::items::item_def;
 use crate::logic::quests::QuestEvent;
@@ -333,7 +333,13 @@ impl Game {
             return;
         }
         self.chal.seen = Some(sig);
+        let t0 = std::time::Instant::now();
         self.chal.known = Known::of(&self.character, &s.zone.progress, &s.zone.world);
+        godot_print!(
+            "[challenge] TIMING known {:?} zones {}",
+            t0.elapsed(),
+            self.chal.known.zones.len()
+        );
         let mut zones = s.zone.world.zones.values();
         self.chal.well = zones
             .find(|z| z.objects.iter().any(|o| o.kind == ObjKind::Sounding))
@@ -1114,7 +1120,7 @@ pub(crate) type Real = (rules::CharChallenges, rules::AcctChallenges, Hooks);
 
 impl Game {
     /// Shows made-up challenges (`open`: rows of every kind; else none are open yet) and a purse
-    /// of 75 glints. Returns the real ones, for [`Self::challenges_tour_end`]; nothing is saved
+    /// of 115 glints. Returns the real ones, for [`Self::challenges_tour_end`]; nothing is saved
     /// or counted in between (`ui_tour::made_up`).
     pub(super) fn challenges_tour(&mut self, open: bool) -> Real {
         /// The first day of a week: last week's begun ones are still there.
@@ -1123,7 +1129,7 @@ impl Game {
         let me = self.character.name.clone();
         let mut sets = rules::CharChallenges::default();
         let mut acct = rules::AcctChallenges {
-            glints: 75,
+            glints: 115,
             ..Default::default()
         };
         self.chal.known = Known::default();
@@ -1239,6 +1245,13 @@ fn piece_icon(p: &shelf::Piece) -> Icon {
                 .and_then(|b| crate::nodes::nameplate::badge_icon(b.num))
         }
         What::Furnishing => super::lodging::piece_icon(&p.id),
+        What::Extra("plate") => {
+            let mut e = catalog().extras(Extra::Plate).iter();
+            let rgb = e.find(|e| e.id == p.id).and_then(|e| e.rgb);
+            return rgb.map_or(Icon::None, |[r, g, b]| {
+                Icon::Swatch(Rgba8 { r, g, b, a: 255 })
+            });
+        }
         What::Title | What::Extra(_) => None,
     };
     pic.map_or(Icon::None, |t| Icon::Picture(t.upcast()))
