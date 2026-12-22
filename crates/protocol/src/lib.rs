@@ -44,7 +44,8 @@ pub use messages::{
 /// `GameEvent::Companion` (zone).
 /// v20: act 6 content, no message changed: the Sounding's room pool and rosters, which every
 /// client builds from the room's id alone, so mixed builds would stand in different rooms.
-pub const PROTOCOL_VERSION: u16 = 20;
+/// v21: magic: `PlayerState::{glow, wisp}`, `GameEvent::{FocusCast, FocusLit}` (zone).
+pub const PROTOCOL_VERSION: u16 = 21;
 
 /// Default TCP port the relay server listens on.
 pub const DEFAULT_PORT: u16 = 7777;

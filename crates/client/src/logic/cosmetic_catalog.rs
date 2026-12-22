@@ -330,12 +330,17 @@ pub fn catalog() -> &'static Catalog {
 
 /// First ranged weapon look: from here on skins of a class share `(variant - 33) % 3`.
 pub const RANGED_LOOKS: u16 = 33;
+/// First look of a focus: from here on skins of a class share `(variant - 57) % 3`.
+pub const MAGIC_LOOKS: u16 = 57;
 
 /// Weapon class of a weapon variant (melee skins of a class share `(variant - 1) % 8`).
 pub fn weapon_variant_class(variant: u16) -> Option<WeaponClass> {
     use WeaponClass::*;
     if variant == 0 {
         return None;
+    }
+    if variant >= MAGIC_LOOKS {
+        return Some(WeaponClass::MAGIC[usize::from((variant - MAGIC_LOOKS) % 3)]);
     }
     if variant >= RANGED_LOOKS {
         return Some(WeaponClass::RANGED[usize::from((variant - RANGED_LOOKS) % 3)]);
@@ -899,7 +904,9 @@ mod tests {
             "scythe",
         ];
         for it in catalog().slot_items(Slot::Weapon) {
-            let name = if it.variant >= RANGED_LOOKS {
+            let name = if it.variant >= MAGIC_LOOKS {
+                ["wisplamp", "spindle", "censer"][usize::from((it.variant - MAGIC_LOOKS) % 3)]
+            } else if it.variant >= RANGED_LOOKS {
                 ["bow", "arbalest", "sling"][usize::from((it.variant - RANGED_LOOKS) % 3)]
             } else {
                 names[usize::from((it.variant - 1) % 8)]

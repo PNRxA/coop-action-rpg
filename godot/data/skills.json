@@ -717,6 +717,78 @@
         {"id": "skipstone_tempered", "name": "Read the Ground", "pos": [3, 5], "ranks": 2, "cost": 2, "req": 34, "effects": [{"kind": "sweet_spot_pct", "value": 6}], "parents": ["skipstone_spark", "skipstone_form"]},
         {"id": "skipstone_cap", "name": "Ninefold Skip", "pos": [2, 6], "ranks": 1, "cost": 5, "req": 45, "effects": [{"kind": "weapon_damage_pct", "value": 8}, {"kind": "bounce_extra", "value": 1}, {"kind": "combo_extra", "value": 1}], "parents": ["skipstone_hands", "skipstone_tempered"], "blurb": "Capstone: the stone goes where you meant, by way of everywhere else."}
       ]
+    },
+    {
+      "id": "mothlight",
+      "num": 28,
+      "name": "Mothlight",
+      "weapon": "wisplamp",
+      "blurb": "Let it out, lead it round, bring it home. Trained by the wisp's passes and foes it finishes.",
+      "sources": "Hits and kills with a wisplamp",
+      "tree": [
+        {"id": "mothlight_grip", "name": "Steady Lamp", "pos": [2, 0], "ranks": 3, "cost": 1, "req": 1, "effects": [{"kind": "stat", "value": 2, "stat": "Attack"}]},
+        {"id": "mothlight_edge", "name": "Hot Wick", "pos": [1, 1], "ranks": 3, "cost": 1, "req": 5, "effects": [{"kind": "weapon_damage_pct", "value": 4}], "parents": ["mothlight_grip"]},
+        {"id": "mothlight_eye", "name": "Moth's Eye", "pos": [3, 1], "ranks": 3, "cost": 1, "req": 5, "effects": [{"kind": "stat", "value": 2, "stat": "Crit"}], "parents": ["mothlight_grip"]},
+        {"id": "mothlight_combo", "name": "Cool Glass", "pos": [2, 2], "ranks": 1, "cost": 2, "req": 10, "effects": [{"kind": "glow_cool_pct", "value": 15}], "parents": ["mothlight_edge", "mothlight_eye"], "blurb": "Thicker glass. It takes the heat, and gives it back slowly."},
+        {"id": "mothlight_reach", "name": "Long Leash", "pos": [0, 2], "ranks": 4, "cost": 1, "req": 10, "effects": [{"kind": "reach_pct", "value": 5}], "parents": ["mothlight_edge"], "blurb": "The wisp strays further from its lamp before it feels the pull."},
+        {"id": "mothlight_speed", "name": "Quick Wings", "pos": [4, 2], "ranks": 4, "cost": 1, "req": 10, "effects": [{"kind": "swing_speed_pct", "value": 3}], "parents": ["mothlight_eye"]},
+        {"id": "mothlight_xa", "name": "Wispburst Mastery", "pos": [1, 3], "ranks": 1, "cost": 3, "req": 18, "effects": [{"kind": "special_power_pct", "value": 25}], "parents": ["mothlight_combo", "mothlight_reach"], "group": "x"},
+        {"id": "mothlight_xb", "name": "Night Flight", "pos": [3, 3], "ranks": 1, "cost": 3, "req": 18, "effects": [{"kind": "light_secs_pct", "value": 25}], "parents": ["mothlight_combo", "mothlight_speed"], "group": "x", "blurb": "Slower to heat: more passes before the lamp has had enough."},
+        {"id": "mothlight_form", "name": "Mothlight Form", "pos": [2, 4], "ranks": 5, "cost": 1, "req": 26, "effects": [{"kind": "stat", "value": 3, "stat": "Attack"}], "parents": ["mothlight_xa", "mothlight_xb"]},
+        {"id": "mothlight_crits", "name": "Flicker", "pos": [0, 4], "ranks": 3, "cost": 1, "req": 26, "effects": [{"kind": "crit_damage_pct", "value": 10}], "parents": ["mothlight_reach"]},
+        {"id": "mothlight_spark", "name": "Trimmed Wick", "pos": [4, 4], "ranks": 3, "cost": 1, "req": 26, "effects": [{"kind": "glow_cool_pct", "value": 6}], "parents": ["mothlight_speed"]},
+        {"id": "mothlight_hands", "name": "White Heat", "pos": [1, 5], "ranks": 2, "cost": 2, "req": 34, "effects": [{"kind": "weapon_damage_pct", "value": 5}], "parents": ["mothlight_crits", "mothlight_form"]},
+        {"id": "mothlight_tempered", "name": "Gold Rim", "pos": [3, 5], "ranks": 2, "cost": 2, "req": 34, "effects": [{"kind": "bright_pct", "value": 5}], "parents": ["mothlight_spark", "mothlight_form"], "blurb": "The gold part of the glow is worth more."},
+        {"id": "mothlight_cap", "name": "Swarm of One", "pos": [2, 6], "ranks": 1, "cost": 5, "req": 45, "effects": [{"kind": "weapon_damage_pct", "value": 8}, {"kind": "swing_speed_pct", "value": 8}, {"kind": "bright_early", "value": 10}], "parents": ["mothlight_hands", "mothlight_tempered"], "blurb": "Capstone: faster, fiercer, and bright sooner."}
+      ]
+    },
+    {
+      "id": "threadwork",
+      "num": 29,
+      "name": "Threadwork",
+      "weapon": "spindle",
+      "blurb": "Tie them up, then pull. Trained by needles that land and foes the thread finishes.",
+      "sources": "Hits and kills with a spindle",
+      "tree": [
+        {"id": "threadwork_grip", "name": "Even Spin", "pos": [2, 0], "ranks": 3, "cost": 1, "req": 1, "effects": [{"kind": "stat", "value": 2, "stat": "Attack"}]},
+        {"id": "threadwork_edge", "name": "Sharp Needles", "pos": [1, 1], "ranks": 3, "cost": 1, "req": 5, "effects": [{"kind": "weapon_damage_pct", "value": 4}], "parents": ["threadwork_grip"]},
+        {"id": "threadwork_eye", "name": "Threader's Eye", "pos": [3, 1], "ranks": 3, "cost": 1, "req": 5, "effects": [{"kind": "stat", "value": 2, "stat": "Crit"}], "parents": ["threadwork_grip"]},
+        {"id": "threadwork_combo", "name": "Fifth Knot", "pos": [2, 2], "ranks": 1, "cost": 2, "req": 10, "effects": [{"kind": "combo_extra", "value": 1}], "parents": ["threadwork_edge", "threadwork_eye"], "blurb": "One more knot before the thread runs out."},
+        {"id": "threadwork_reach", "name": "Long Thread", "pos": [0, 2], "ranks": 4, "cost": 1, "req": 10, "effects": [{"kind": "reach_pct", "value": 5}], "parents": ["threadwork_edge"]},
+        {"id": "threadwork_speed", "name": "Nimble Fingers", "pos": [4, 2], "ranks": 4, "cost": 1, "req": 10, "effects": [{"kind": "swing_speed_pct", "value": 3}], "parents": ["threadwork_eye"]},
+        {"id": "threadwork_xa", "name": "Drawtight Mastery", "pos": [1, 3], "ranks": 1, "cost": 3, "req": 18, "effects": [{"kind": "special_power_pct", "value": 25}], "parents": ["threadwork_combo", "threadwork_reach"], "group": "x"},
+        {"id": "threadwork_xb", "name": "Waxed Thread", "pos": [3, 3], "ranks": 1, "cost": 3, "req": 18, "effects": [{"kind": "light_secs_pct", "value": 30}], "parents": ["threadwork_combo", "threadwork_speed"], "group": "x", "blurb": "Knots hold longer: time to stitch another foe in before you pull."},
+        {"id": "threadwork_form", "name": "Threadwork Form", "pos": [2, 4], "ranks": 5, "cost": 1, "req": 26, "effects": [{"kind": "stat", "value": 3, "stat": "Attack"}], "parents": ["threadwork_xa", "threadwork_xb"]},
+        {"id": "threadwork_crits", "name": "Snagging Barbs", "pos": [0, 4], "ranks": 3, "cost": 1, "req": 26, "effects": [{"kind": "crit_damage_pct", "value": 10}], "parents": ["threadwork_reach"]},
+        {"id": "threadwork_spark", "name": "Wet Thumb", "pos": [4, 4], "ranks": 3, "cost": 1, "req": 26, "effects": [{"kind": "glow_cool_pct", "value": 6}], "parents": ["threadwork_speed"]},
+        {"id": "threadwork_hands", "name": "Wire Core", "pos": [1, 5], "ranks": 2, "cost": 2, "req": 34, "effects": [{"kind": "weapon_damage_pct", "value": 5}], "parents": ["threadwork_crits", "threadwork_form"]},
+        {"id": "threadwork_tempered", "name": "Gilt Thread", "pos": [3, 5], "ranks": 2, "cost": 2, "req": 34, "effects": [{"kind": "bright_pct", "value": 5}], "parents": ["threadwork_spark", "threadwork_form"]},
+        {"id": "threadwork_cap", "name": "Whole Cloth", "pos": [2, 6], "ranks": 1, "cost": 5, "req": 45, "effects": [{"kind": "weapon_damage_pct", "value": 8}, {"kind": "swing_speed_pct", "value": 8}, {"kind": "combo_extra", "value": 1}], "parents": ["threadwork_hands", "threadwork_tempered"], "blurb": "Capstone: quicker hands and a knot more to pull."}
+      ]
+    },
+    {
+      "id": "smoulder",
+      "num": 30,
+      "name": "Smoulder",
+      "weapon": "censer",
+      "blurb": "Choose the ground and make it regret it. Trained by burning ground and foes it finishes.",
+      "sources": "Hits and kills with a censer",
+      "tree": [
+        {"id": "smoulder_grip", "name": "Heavy Chain", "pos": [2, 0], "ranks": 3, "cost": 1, "req": 1, "effects": [{"kind": "stat", "value": 2, "stat": "Attack"}]},
+        {"id": "smoulder_edge", "name": "Red Coals", "pos": [1, 1], "ranks": 3, "cost": 1, "req": 5, "effects": [{"kind": "weapon_damage_pct", "value": 4}], "parents": ["smoulder_grip"]},
+        {"id": "smoulder_eye", "name": "Good Aim", "pos": [3, 1], "ranks": 3, "cost": 1, "req": 5, "effects": [{"kind": "stat", "value": 2, "stat": "Crit"}], "parents": ["smoulder_grip"]},
+        {"id": "smoulder_combo", "name": "Fourth Coal", "pos": [2, 2], "ranks": 1, "cost": 2, "req": 10, "effects": [{"kind": "combo_extra", "value": 1}], "parents": ["smoulder_edge", "smoulder_eye"], "blurb": "Room in the pot for one more patch of burning ground."},
+        {"id": "smoulder_reach", "name": "Long Swing", "pos": [0, 2], "ranks": 4, "cost": 1, "req": 10, "effects": [{"kind": "reach_pct", "value": 5}], "parents": ["smoulder_edge"]},
+        {"id": "smoulder_speed", "name": "Quick Wrist", "pos": [4, 2], "ranks": 4, "cost": 1, "req": 10, "effects": [{"kind": "swing_speed_pct", "value": 3}], "parents": ["smoulder_eye"]},
+        {"id": "smoulder_xa", "name": "Flare-up Mastery", "pos": [1, 3], "ranks": 1, "cost": 3, "req": 18, "effects": [{"kind": "special_power_pct", "value": 25}], "parents": ["smoulder_combo", "smoulder_reach"], "group": "x"},
+        {"id": "smoulder_xb", "name": "Slow Resin", "pos": [3, 3], "ranks": 1, "cost": 3, "req": 18, "effects": [{"kind": "light_secs_pct", "value": 30}], "parents": ["smoulder_combo", "smoulder_speed"], "group": "x", "blurb": "The ground burns longer. Foes are slow learners."},
+        {"id": "smoulder_form", "name": "Smoulder Form", "pos": [2, 4], "ranks": 5, "cost": 1, "req": 26, "effects": [{"kind": "stat", "value": 3, "stat": "Attack"}], "parents": ["smoulder_xa", "smoulder_xb"]},
+        {"id": "smoulder_crits", "name": "Spitting Fat", "pos": [0, 4], "ranks": 3, "cost": 1, "req": 26, "effects": [{"kind": "crit_damage_pct", "value": 10}], "parents": ["smoulder_reach"]},
+        {"id": "smoulder_spark", "name": "Pierced Lid", "pos": [4, 4], "ranks": 3, "cost": 1, "req": 26, "effects": [{"kind": "glow_cool_pct", "value": 6}], "parents": ["smoulder_speed"]},
+        {"id": "smoulder_hands", "name": "Sea Coal", "pos": [1, 5], "ranks": 2, "cost": 2, "req": 34, "effects": [{"kind": "weapon_damage_pct", "value": 5}], "parents": ["smoulder_crits", "smoulder_form"]},
+        {"id": "smoulder_tempered", "name": "Bellows", "pos": [3, 5], "ranks": 2, "cost": 2, "req": 34, "effects": [{"kind": "bright_pct", "value": 5}], "parents": ["smoulder_spark", "smoulder_form"]},
+        {"id": "smoulder_cap", "name": "The Ground Remembers", "pos": [2, 6], "ranks": 1, "cost": 5, "req": 45, "effects": [{"kind": "weapon_damage_pct", "value": 8}, {"kind": "swing_speed_pct", "value": 8}, {"kind": "combo_extra", "value": 1}], "parents": ["smoulder_hands", "smoulder_tempered"], "blurb": "Capstone: quicker coals and one more patch of ground."}
+      ]
     }
   ]
 }

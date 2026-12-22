@@ -1,0 +1,147 @@
+//! The glow of a wielded focus on the HUD: a meter with its gold band, and a pip for every light
+//! that is up. It sits where the quiver does (a character wields one or the other).
+
+use godot::classes::control::{LayoutPreset, MouseFilter};
+use godot::classes::{CanvasLayer, Control, FileAccess, IControl, Texture2D};
+use godot::prelude::*;
+
+use super::theme;
+
+const POS: Vector2 = Vector2::new(6.0, 62.0);
+const UI_MANIFEST: &str = "res://assets/ui/ui.json";
+const GAP: f32 = 2.0;
+
+#[derive(Debug, Clone, Copy, PartialEq, Default)]
+pub struct GlowView {
+    /// 0..1.
+    pub glow: f32,
+    /// Where the gold band begins.
+    pub from: f32,
+    pub bright: bool,
+    pub out: bool,
+    /// Row of the pips (`wisp`, `knot`, `coal`).
+    pub row: &'static str,
+    pub lights: u8,
+    pub cap: u8,
+}
+
+/// Where the pieces are (`ui.json` entry `hud_glow`): [x, y, w, h] in the sheet.
+#[derive(Debug, Clone, serde::Deserialize)]
+struct Sheet {
+    path: String,
+    /// Meter pieces: `frame`, `fill`, `fill_bright`, `fill_out`.
+    meter: std::collections::HashMap<String, [f32; 4]>,
+    /// Where the fill goes inside the frame.
+    inner: [f32; 4],
+    /// Pips: row -> [on, off].
+    lights: std::collections::HashMap<String, [[f32; 4]; 2]>,
+}
+
+fn sheet(text: &str) -> Option<Sheet> {
+    let v: serde_json::Value = serde_json::from_str(text).ok()?;
+    serde_json::from_value(v.get("hud_glow")?.clone()).ok()
+}
+
+#[derive(GodotClass)]
+#[class(base = Control, init)]
+pub struct GlowMeter {
+    base: Base<Control>,
+    view: GlowView,
+    art: Option<(Gd<Texture2D>, Sheet)>,
+}
+
+#[godot_api]
+impl IControl for GlowMeter {
+    fn ready(&mut self) {
+        if FileAccess::file_exists(UI_MANIFEST) {
+            let text = FileAccess::get_file_as_string(UI_MANIFEST).to_string();
+            self.art = sheet(&text).and_then(|s| Some((theme::texture(&s.path)?, s)));
+        }
+    }
+
+    fn draw(&mut self) {
+        let Some((tex, s)) = self.art.clone() else {
+            return;
+        };
+        let v = self.view;
+        let mut b = self.base_mut();
+        let mut piece = |r: [f32; 4], x: f32, y: f32, w: f32| {
+            let size = Vector2::new(w.min(r[2]), r[3]);
+            b.draw_texture_rect_region(
+                &tex,
+                Rect2::new(Vector2::new(x, y), size),
+                Rect2::new(Vector2::new(r[0], r[1]), size),
+            );
+        };
+        let Some(frame) = s.meter.get("frame").copied() else {
+            return;
+        };
+        piece(frame, 0.0, 0.0, frame[2]);
+        let fill = match (v.out, v.bright) {
+            (true, _) => "fill_out",
+            (_, true) => "fill_bright",
+            _ => "fill",
+        };
+        if let Some(r) = s.meter.get(fill) {
+            let w = (v.glow.clamp(0.0, 1.0) * s.inner[2]).round();
+            piece(*r, s.inner[0], s.inner[1], w);
+        }
+        if let Some([on, off]) = s.lights.get(v.row) {
+            for i in 0..v.cap {
+                let r = if i < v.lights { *on } else { *off };
+                let x = frame[2] + GAP + f32::from(i) * r[2];
+                piece(r, x, (frame[3] - r[3]) / 2.0, r[2]);
+            }
+        }
+    }
+}
+
+pub struct GlowHud {
+    root: Gd<Control>,
+    meter: Gd<GlowMeter>,
+}
+
+impl GlowHud {
+    pub fn new(layer: &mut Gd<CanvasLayer>) -> Self {
+        let mut root = Control::new_alloc();
+        root.set_name("GlowHud");
+        root.set_anchors_preset(LayoutPreset::FULL_RECT);
+        root.set_mouse_filter(MouseFilter::IGNORE);
+        root.set_visible(false);
+        let mut meter = GlowMeter::new_alloc();
+        meter.set_position(POS);
+        meter.set_mouse_filter(MouseFilter::IGNORE);
+        super::display::hang(&mut meter.clone().upcast(), true);
+        root.add_child(&meter);
+        layer.add_child(&root);
+        Self { root, meter }
+    }
+
+    /// `None` hides it.
+    pub fn set(&mut self, v: Option<GlowView>) {
+        let shown = self.root.is_visible();
+        let Some(mut v) = v else {
+            if shown {
+                self.root.set_visible(false);
+            }
+            return;
+        };
+        // (Whole pixels: a redraw only when one changes.)
+        v.glow = (v.glow * 50.0).ceil() / 50.0;
+        if self.meter.bind().view != v {
+            let size = Vector2::new(56.0 + GAP + f32::from(v.cap) * 8.0, 10.0);
+            self.meter.bind_mut().view = v;
+            self.meter.set_size(size);
+            self.meter.queue_redraw();
+        }
+        if !shown {
+            self.root.set_visible(true);
+        }
+    }
+
+    pub fn free(&mut self) {
+        if self.root.is_instance_valid() {
+            self.root.queue_free();
+        }
+    }
+}

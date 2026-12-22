@@ -436,6 +436,7 @@ impl Game {
             let max = s.kit.kindle.max;
             s.kit.kindle.gain(max);
             s.ranged.refill();
+            s.magic.refill();
         }
         if self.dev.cheats.no_cooldown {
             ready(s);

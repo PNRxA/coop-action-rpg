@@ -51,6 +51,10 @@ pub struct PlayerAvatar {
     pub kindle_pct: u8,
     /// Aiming pose (`PlayerState::aim`, set by `game/ranged.rs`; 0 = none).
     pub aim: u8,
+    /// Glow of the wielded focus and where its wisp is (`PlayerState::{glow, wisp}`, set by
+    /// `game/magic.rs`).
+    pub glow: u8,
+    pub wisp: Option<V2>,
     pub spawn: V2,
     blink_t: f32,
     /// Hit-stop: while set, the avatar holds its pose and velocity (the caller times it).
@@ -532,6 +536,12 @@ impl PlayerAvatar {
             aura: self.aura,
             kindle: self.kindle_pct,
             aim: self.aim,
+            glow: self.glow,
+            // (From where we stand, so it can't get lost on the way.)
+            wisp: self.wisp.map(|w| {
+                let d = w - self.feet();
+                [d.x, d.y].map(|v| v.clamp(-2000.0, 2000.0) as i16)
+            }),
         }
     }
 }

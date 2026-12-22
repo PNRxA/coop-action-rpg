@@ -378,6 +378,7 @@ impl Game {
         ctl.refresh_air();
         drop(pl);
         s.ranged.retune(c.wielded(), &relics);
+        s.magic.retune(c.wielded(), &relics);
         s.kit.relics = relics;
     }
 
@@ -841,6 +842,22 @@ impl Game {
         heavy: bool,
         finisher: bool,
     ) -> (i32, f32, Option<HitStatus>) {
+        self.kit_blow_worth(s, damage, crit, pogo, heavy, finisher, 1.0)
+    }
+
+    /// [`Self::kit_blow`] for one that is only `worth` part of a blow in kindle and relics'
+    /// chances (burning ground bites often).
+    #[allow(clippy::too_many_arguments)]
+    pub(super) fn kit_blow_worth(
+        &mut self,
+        s: &mut Session,
+        damage: i32,
+        crit: bool,
+        pogo: bool,
+        heavy: bool,
+        finisher: bool,
+        worth: f32,
+    ) -> (i32, f32, Option<HitStatus>) {
         let p = self.character.combat();
         let (airborne, hp, max_hp, water, loose) = {
             let pl = s.player.bind();
@@ -881,7 +898,7 @@ impl Game {
             s.kit.relics.kindle_on_hit_pct,
             s.kit.relics.pogo_kindle as f32,
         );
-        s.kit.kindle.gain(gain);
+        s.kit.kindle.gain(gain * worth);
         // Crits heal (relic).
         if crit && s.kit.relics.crit_heal_pct > 0 {
             let amount = (max_hp * s.kit.relics.crit_heal_pct / 100).max(1);
@@ -904,7 +921,7 @@ impl Game {
                 self.kit_heal_self(s, amount, None);
             }
         }
-        if status.is_none() {
+        if status.is_none() && (worth >= 1.0 || s.rng.chance((worth * 100.0) as u32)) {
             status = self.kit_roll_on_hit(s);
         }
         let knock = if finisher { 1.35 } else { 1.0 };
@@ -1020,6 +1037,7 @@ impl Game {
         let (caster, relics) = (s.kit.caster, s.kit.relics.clone());
         let mut e = ability::cast_effects(def, &caster, &relics, feet, facing, airborne);
         self.kit_cast_sound(def);
+        s.magic.ability_cast();
         if e.plunge {
             s.player.bind_mut().controller_mut().plunge(0.8);
             s.kit.plunge_area = e.areas.pop();

@@ -283,6 +283,9 @@ pub fn class_key(c: WeaponClass) -> &'static str {
         WeaponClass::Bow => "bow",
         WeaponClass::Arbalest => "arbalest",
         WeaponClass::Sling => "sling",
+        WeaponClass::Wisplamp => "wisplamp",
+        WeaponClass::Spindle => "spindle",
+        WeaponClass::Censer => "censer",
     }
 }
 

@@ -9,7 +9,7 @@
 use coop_protocol::{Rgba8, Slot};
 
 use super::character::GEAR_LOOK_SLOTS;
-use super::items::{def_for_part, part_variants, ranged_gear_looks};
+use super::items::{def_for_part, magic_gear_looks, part_variants, ranged_gear_looks};
 
 /// How a dye is obtained.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -170,7 +170,11 @@ pub fn all_looks() -> Vec<(Slot, u16)> {
     GEAR_LOOK_SLOTS
         .iter()
         .flat_map(|&s| (1..=part_variants(s)).map(move |v| (s, v)))
-        .chain(ranged_gear_looks().map(|v| (Slot::Weapon, v)))
+        .chain(
+            ranged_gear_looks()
+                .chain(magic_gear_looks())
+                .map(|v| (Slot::Weapon, v)),
+        )
         .collect()
 }
 

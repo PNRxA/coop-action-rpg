@@ -38,6 +38,8 @@ pub mod kit;
 pub mod level;
 pub mod lodging;
 pub mod loot;
+pub mod magic;
+pub mod magic_build;
 pub mod math;
 pub mod monkey;
 pub mod movement;

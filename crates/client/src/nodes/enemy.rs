@@ -595,6 +595,26 @@ impl EnemyNode {
         }
     }
 
+    /// The light a focus left on it: seconds left, and how much more (percent) the blow that
+    /// strikes it out does.
+    pub fn limned(&self) -> Option<(f32, i32)> {
+        use crate::logic::kit::data::StatusKind;
+        if !self.puppet_mode {
+            return self
+                .statuses
+                .get(StatusKind::Limned)
+                .map(|st| (st.secs, st.power));
+        }
+        let d = crate::logic::kit::kit().status_by_kind(StatusKind::Limned)?;
+        let i = usize::from(d.num);
+        (self.shown_status & (1 << d.num) != 0).then(|| {
+            (
+                f32::from(self.shown_status_secs[i]) / 10.0,
+                i32::from(self.shown_status_power[i]),
+            )
+        })
+    }
+
     pub fn kind_key(&self) -> &'static str {
         self.brain.def.key.as_str()
     }
@@ -787,8 +807,10 @@ impl EnemyNode {
             self.brain.roused() && shooter.is_some_and(|(p, _)| self.brain.far_from(feet, p));
         let (r, damage) = match shooter {
             Some((from, class)) => {
-                self.brain.blow_pct =
-                    crate::logic::ranged::ranged(class).map_or(100, |d| d.stagger_pct);
+                self.brain.blow_pct = crate::logic::ranged::ranged(class).map_or_else(
+                    || crate::logic::magic::magic(class).map_or(100, |d| d.focus.stagger_pct),
+                    |d| d.stagger_pct,
+                );
                 let worth = self.brain.shot_damage(damage, feet, from);
                 (self.brain.take_shot(damage, knockback, feet, from), worth)
             }

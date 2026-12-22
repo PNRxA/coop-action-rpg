@@ -185,7 +185,7 @@ pub fn pose(dir: V2, phase: u8, class: WeaponClass) -> u8 {
     } else {
         5
     };
-    let throw = if class == WeaponClass::Sling {
+    let throw = if matches!(class, WeaponClass::Sling | WeaponClass::Censer) {
         POSE_THROW
     } else {
         0
@@ -325,11 +325,21 @@ pub fn ballistic(from: V2, to: V2, speed: f32, gravity: f32) -> Option<[V2; 2]> 
 /// Bends `dir` to the nearest foe inside the family's cone that a shot at `speed` would reach
 /// without meeting anything solid.
 pub fn assist(shot: &Flight, dir: V2, targets: &[Target], solids: &[Rect]) -> Option<Assist> {
-    let def = ranged(shot.class)?;
+    assist_in(shot, dir, ranged(shot.class)?.assist_deg, targets, solids)
+}
+
+/// [`assist`] with a cone of `deg` to either side.
+pub fn assist_in(
+    shot: &Flight,
+    dir: V2,
+    deg: f32,
+    targets: &[Target],
+    solids: &[Rect],
+) -> Option<Assist> {
     let speed = shot.vel.length();
     let from = shot.pos;
     // A lobbed stone is thrown above what it is aimed at.
-    let bend = def.assist_deg + if def.gravity > 300.0 { 30.0 } else { 6.0 };
+    let bend = deg + if shot.gravity > 300.0 { 30.0 } else { 6.0 };
     let mut best: Option<(f32, Assist)> = None;
     for t in targets {
         let dist = (t.center - from).length();
@@ -338,12 +348,12 @@ pub fn assist(shot: &Flight, dir: V2, targets: &[Target], solids: &[Rect]) -> Op
         }
         let at = t.center + t.vel * (dist / speed.max(1.0)).min(0.4);
         if dist > 14.0
-            && angle_between(dir, at - from) > def.assist_deg
-            && angle_between(dir, t.center - from) > def.assist_deg
+            && angle_between(dir, at - from) > deg
+            && angle_between(dir, t.center - from) > deg
         {
             continue;
         }
-        let Some(ways) = ballistic(from, at, speed, def.gravity) else {
+        let Some(ways) = ballistic(from, at, speed, shot.gravity) else {
             continue;
         };
         let clear = ways.into_iter().find(|w| {
@@ -736,6 +746,33 @@ impl Flight {
             age: 0.0,
             left: 0.0,
         })
+    }
+
+    /// Something else that flies like a shot (`logic/magic.rs`): never bounces.
+    pub fn plain(
+        class: WeaponClass,
+        pos: V2,
+        vel: V2,
+        gravity: f32,
+        radius: f32,
+        range: f32,
+    ) -> Self {
+        Self {
+            class,
+            full: false,
+            shard: false,
+            pos,
+            vel,
+            gravity,
+            radius,
+            range,
+            max_bounces: 0,
+            keep: 0.0,
+            travelled: 0.0,
+            bounces: 0,
+            age: 0.0,
+            left: 0.0,
+        }
     }
 
     /// Another client's shot; `None` for anything no honest client sends.
