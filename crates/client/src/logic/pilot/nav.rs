@@ -15,6 +15,7 @@ use std::collections::{BTreeMap, BTreeSet, BinaryHeap};
 use super::super::math::V2;
 use super::super::movement::MoveParams;
 use super::super::reach::{BODY_W, Collider, Pattern, Spot, hop, patterns};
+use super::super::tide::{self, Tide};
 use super::super::zone::{TILE, ZoneDef};
 
 /// One step of a route: from `from` (standing at `x`, `feet`), run `pat` until standing on `to`.
@@ -45,6 +46,8 @@ pub struct Nav {
     c: Collider,
     /// The zone without its water floors (`None`: a zone without water).
     dry: Option<Collider>,
+    /// The basins, by their x range and highest surface (px).
+    basins: Vec<Tide>,
     params: MoveParams,
     pats: Vec<Pattern>,
     edges: BTreeMap<Spot, Vec<Edge>>,
@@ -69,6 +72,7 @@ impl Nav {
         Self {
             c,
             dry,
+            basins: tide::tides(z),
             params,
             pats: patterns(params),
             edges: BTreeMap::new(),
@@ -91,6 +95,15 @@ impl Nav {
     pub fn afloat(&self, s: Spot) -> bool {
         let f = spot_feet(s);
         self.dry.as_ref().is_some_and(|d| !d.on_floor(f.x, f.y))
+    }
+
+    /// Are both spots in the same basin's water (so that swimming and waiting is all it takes)?
+    pub fn same_water(&self, a: Spot, b: Spot) -> bool {
+        let (a, b) = (spot_feet(a), spot_feet(b));
+        let inside = |t: &Tide, p: V2| {
+            p.x >= t.x && p.x <= t.x + t.w && p.y >= t.floor_y - t.high && p.y <= t.floor_y + 1.0
+        };
+        self.basins.iter().any(|t| inside(t, a) && inside(t, b))
     }
 
     /// The spot of a swimmer at `feet`: the nearest height the planner lets one float at.

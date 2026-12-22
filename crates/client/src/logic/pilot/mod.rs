@@ -911,8 +911,14 @@ impl Pilot {
                 self.mover.no_route = self.mover.plan.is_empty();
             }
         }
-        // The first floor out of the water on the way, and where the route leaves for it.
-        let ashore = self.mover.plan.iter().find(|e| !nav.afloat(e.to)).copied();
+        // The first floor out of this water on the way (or the next basin over a sill), and
+        // where the route leaves for it.
+        let ashore = self
+            .mover
+            .plan
+            .iter()
+            .find(|e| !nav.afloat(e.to) || !nav.same_water(e.from, e.to))
+            .copied();
         let aim = ashore.map_or(to, |e| nav::spot_feet(e.to));
         let (dx, up) = (aim.x - v.feet.x, v.feet.y - aim.y);
         let mut k = Keys::default();
@@ -1135,6 +1141,35 @@ mod tests {
         let bed = V2::new(2.5 * 16.0, 160.0);
         let (ok, at, st) = walk(&z, ledge, bed, 45.0);
         assert!(ok, "down: stuck at {at:?}, {st:?}");
+    }
+
+    /// The Tidelocks the way the smoke test's route bot goes: up both locks to the lever, back
+    /// to the lock gate's side.
+    #[test]
+    fn the_pilot_rides_the_tidelocks() {
+        let path = concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../../godot/levels/tidelocks.zone"
+        );
+        let z = ZoneDef::parse(&std::fs::read_to_string(path).unwrap()).unwrap();
+        let lever = z
+            .objects
+            .iter()
+            .filter(|o| o.kind == crate::logic::zone::ObjKind::Lever)
+            .map(|o| o.feet())
+            .max_by(|a, b| a.x.total_cmp(&b.x))
+            .unwrap();
+        let (ok, at, st) = walk(&z, z.exit('1').unwrap().arrival, lever, 120.0);
+        assert!(
+            ok,
+            "to the lever: stuck at {at:?} (wanted {lever:?}), {st:?}"
+        );
+        let out = z.exit('2').unwrap().arrival;
+        let (ok, at, st) = walk(&z, lever, out, 120.0);
+        assert!(
+            ok,
+            "to the way out: stuck at {at:?} (wanted {out:?}), {st:?}"
+        );
     }
 
     #[test]
