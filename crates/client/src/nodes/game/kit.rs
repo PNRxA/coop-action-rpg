@@ -1386,7 +1386,8 @@ impl Game {
         for num in &t.expired {
             godot_print!("[effect] me -{}", status_id(*num));
         }
-        if t.dot > 0 && alive && !self.opts.invulnerable && !self.rpg.peaceful {
+        let safe = self.opts.invulnerable || self.dev.cheats.untouchable();
+        if t.dot > 0 && alive && !safe && !self.rpg.peaceful {
             let dealt = s.player.bind_mut().take_dot(t.dot);
             if dealt > 0 {
                 let (feet, hp) = {
@@ -1442,7 +1443,7 @@ impl Game {
         }
         let mask = s.kit.status.mask();
         // Statuses (haste, chill) times skill movement (sprint, zone haste: `game/skills.rs`).
-        let speed = s.kit.status.speed_mul() * s.skills.speed_factor;
+        let speed = s.kit.status.speed_mul() * s.skills.speed_factor * self.dev.cheats.speed;
         let atk = s.kit.status.attack_time_mul();
         let tint = s.kit.status.iter().next().and_then(|st| {
             kit()

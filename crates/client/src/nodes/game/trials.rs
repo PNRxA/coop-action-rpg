@@ -186,6 +186,10 @@ pub(super) struct TrialSession {
     last_results: Option<Vec<(String, Color)>>,
     log_t: f32,
     bot: TrialBot,
+    /// Developer tools: the next run opened / this run goes by the rules for so many players,
+    /// however many are there (on its authority).
+    pub(super) dev_next_rules: Option<u32>,
+    pub(super) dev_rules: Option<u32>,
 }
 
 impl TrialSession {
@@ -286,6 +290,8 @@ impl TrialSession {
             results: None,
             last_results: None,
             log_t: 0.0,
+            dev_next_rules: None,
+            dev_rules: None,
             bot: TrialBot {
                 on: has_arg("--trial-bot"),
                 open,
@@ -405,9 +411,14 @@ fn floor_y(z: &ZoneDef, x: f32) -> Option<f32> {
 /// Test hook `--trial-week-turns`: the clock's week moves on by one once a run is running.
 static WEEK_SHIFT: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
 
-fn week_now() -> u32 {
+pub(super) fn week_now() -> u32 {
     tr::week_of(super::econ::server_now() as f64)
-        + WEEK_SHIFT.load(std::sync::atomic::Ordering::Relaxed)
+        .wrapping_add(WEEK_SHIFT.load(std::sync::atomic::Ordering::Relaxed))
+}
+
+/// Developer tools (`week`): the clock's week is `shift` weeks on (wrapping; 0: the real one).
+pub(super) fn set_week_shift(shift: u32) {
+    WEEK_SHIFT.store(shift, std::sync::atomic::Ordering::Relaxed);
 }
 
 impl Game {
@@ -447,6 +458,7 @@ impl Game {
             s.trials.my_plates.clear();
             s.trials.notice_phase = None;
             s.trials.close_results();
+            s.trials.dev_rules = s.trials.dev_next_rules.take().filter(|_| room.is_some());
         }
         s.trials.room = room;
         s.trials.pending = None;
@@ -821,7 +833,7 @@ impl Game {
     // -----------------------------------------------------------------------------------------
 
     /// Asks the authority (or does it, as the authority).
-    fn trials_request(&mut self, s: &mut Session, act: Act, arg: u32) {
+    pub(super) fn trials_request(&mut self, s: &mut Session, act: Act, arg: u32) {
         let pos = s.player.bind().feet();
         let me = s.me();
         if s.is_authority() {
@@ -1244,7 +1256,7 @@ impl Game {
 
     /// The zone's authority runs the trial.
     fn trials_authority(&mut self, s: &mut Session, room: RunId, dt: f32) {
-        let players = s.remotes.len() as u32 + 1;
+        let players = s.trials.dev_rules.unwrap_or(s.remotes.len() as u32 + 1);
         let me = s.me();
         let Some(mut run) = s.trials.run.take() else {
             return;

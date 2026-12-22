@@ -149,7 +149,7 @@ pub(super) struct LodgingSession {
     pub dirty: bool,
     send_t: f32,
     /// The last layout heard from each owner (a knock's answer), by player id.
-    heard: BTreeMap<u32, LodgingLayout>,
+    pub(super) heard: BTreeMap<u32, LodgingLayout>,
     knock: Option<Knock>,
     /// Players who shared a zone with us this session ("party only" doors).
     pub met: BTreeSet<PlayerId>,

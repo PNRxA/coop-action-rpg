@@ -541,6 +541,16 @@ impl EnemyNode {
         self.brain.respawn_soon();
     }
 
+    /// Developer tools (authority): the next hit lands.
+    pub fn expose(&mut self) {
+        self.brain.expose();
+    }
+
+    /// Developer tools (authority): a boss just before phase `n`: the next hit starts it.
+    pub fn before_phase(&mut self, n: u8) {
+        self.brain.before_phase(n);
+    }
+
     /// Authority: silently remove a boss minion.
     pub fn despawn(&mut self) {
         self.brain.despawn();

@@ -239,9 +239,11 @@ impl Game {
             .bag
             .get(slot)
             .is_some_and(|it| it.rarity > Rarity::Common);
+        let used = self.character.bag.get(slot).cloned();
         let Some(effect) = self.character.use_item(slot) else {
             return false;
         };
+        self.dev_put_back(slot, used);
         match effect {
             PotionEffect::Heal(pct) => {
                 // Tending: tonics heal more.
