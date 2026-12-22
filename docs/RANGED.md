@@ -11,7 +11,7 @@ tree, gear tiers I-V, looks, special), built on the same stat system. All number
 | Class key; `class as u8`; id on the wire (`coop::weapon_class`) | `bow` 8, 9 | `arbalest` 9, 10 | `sling` 10, 11 |
 | Skill (id, num) | Quickstring (`quickstring`, 25) | Windlass (`windlass`, 26) | Skipstone (`skipstone`, 27) |
 | Plays as | fast, light, keep moving | slow, heavy, pick your spot | lobbed stones that skip off the terrain |
-| Attack | press looses at once; hold repeats | hold to draw, release to loose | hold to wind up (further), release to throw |
+| Attack | every press is an arrow; keep holding to draw the special, let go to loose it | hold to draw, release to loose | hold to wind up (further), release to throw |
 | Full draw (class special) | **Fantail**: three arrows in a fan | **Throughbolt**: pierces everything, staggers | **Shatterstone**: bursts into shards where it ends |
 | Quiver (`combo` in the params) | 5 arrows | 1 bolt | 3 stones |
 | Comes back | 1 arrow at a time, sooner while you don't shoot; **every dash hands you one** | cranking after each shot; **standing still cranks faster** | one by one; **a hit after a bounce hands the stone back** |
@@ -22,26 +22,91 @@ tree, gear tiers I-V, looks, special), built on the same stat system. All number
 
 No arrows are bought or carried. Every ranged weapon has a small quiver that refills by itself
 (`refill_secs` per shot after `refill_delay` without shooting) and faster by the family's own
-habit above. The **last shot in the quiver** is the finisher (melee's combo finisher rule:
-`finisher_pct`). Empty: the button clicks, nothing flies.
+habit above. The **last shot of a quiver that has been
+full** since it was last empty is the finisher (melee's combo finisher rule: `finisher_pct`; its pip
+turns gold). Shooting every arrow as it comes back never earns one, and a rack of one bolt has none. Empty: the button clicks, nothing flies.
+
+The bow shoots on the press like a slash swings on it, and holding on charges its special like a
+heavy swing: tap to shoot, hold for the Fantail. Holding never repeats (the right stick does: it
+has no taps). The Fantail takes up to three arrows and is as many arrows as it got. For the other
+two a tap is the weakest shot and a full draw *is* the special; held right through the cranking,
+the next draw starts by itself. A press up to 0.15 s early waits for the weapon. A hit taken, a
+stagger, a dash or an open menu lets the string down without a shot; still holding, the draw
+starts over. Putting the weapon away ends the shots in the air.
+
+Damage of a hit = a melee hit's own numbers (`roll_hit`, `kit_blow`: relics, auras, crit heal,
+kindle, statuses, coatings, the finisher) times `ranged::damage_pct`: draw x distance x bounces x
+fleet. A special pays its kindle once, however many arrows land (the others pay as ordinary hits).
+The special multiplies that by its `power` (`abilities.json` `weapon_specials`, percent of
+**such a hit**, not of Attack) and `special_power_pct`. A Shatterstone hits a foe once: the stone,
+its 26 px burst or one of its splinters (half damage, 62 px further). It bounces like any stone and
+breaks on a foe or where its last bounce ends.
+
+Shots count as what slashes count as: the tutorial's "attack", the "special" quests, weapon skill XP,
+Kindred Strike, the full-health wave relic (once per attack, not per arrow). Never pogo, no
+deflecting, no recoil.
 
 Tree and relic effects keep one meaning each: `combo_extra` = +1 quiver, `reach_pct` = range,
 `swing_speed_pct` = cadence, draw and refill, `special_power_pct` = the full-draw special,
 `weapon_damage_pct`, `knockback_pct`, crit and on-hit statuses as in melee. Pogo bonuses never
 apply (a downward shot doesn't bounce you).
 
+Hands that draw don't refill: nothing comes back into the arbalest's rack or the sling's pouch
+during a draw (a second bolt is a quicker volley, not twice the bolts). The bow does refill while
+its Fantail is drawn.
+
+Three effects belong to ranged trees only (`Bonuses` fields, applied by `ranged_build::tuned`,
+whose `RangedDef` is what the game shoots with):
+
+| Effect | Does |
+| --- | --- |
+| `quiver_refill_pct` | shots come back that much faster (on top of `swing_speed_pct`) |
+| `sweet_spot_pct` | points on the family's own habit: bow `fleet_pct`, arbalest `sweet_pct`, sling `bounce_damage_pct` |
+| `bounce_extra` | stones skip this many more times |
+
+Relics: everything that speaks of hits, crits, kills, damage in the air, in deep water or at low
+health works for shots; so does the full-health wave (one per attack). Only the pogo bonuses don't.
+
+## Specials (`abilities.json`, `weapon_specials`)
+
+`power` is percent **of the family's ordinary shot** (weapon damage and sweet spots included), not
+of Attack as for melee specials. Fantail: 100 per arrow, up to three arrows. Throughbolt: 150 and
+a stagger, on everything in line. Shatterstone: 144 to whoever it strikes or its burst catches
+(26 px); splinters do half of that to others.
+
+## Balance
+
+`cargo test -p coop-client ranged_keeps_pace -- --nocapture` plays a minute with the real quiver
+and draw (`ranged::Shooter`) for the typical character of each class (`balance_model::typical_with`)
+and compares times to kill: within 15% of the short blade and of the mean of the melee classes at
+every tier, bosses shot from the greatest distance 5-20% slower. What it assumes about the person
+(`balance_model::Play`), one target at a time:
+
+| | Bow | Arbalest | Sling |
+| --- | --- | --- | --- |
+| Shots that land (ordinary / boss from afar; melee 65%) | 72 / 68% | 78 / 64% | 64 / 58%, a quarter of missed Shatterstones still catch |
+| Sweet spot | fleet 45 / 60% | far 30 / 80% | one skip 40 / 35% |
+| Dashes, standing still | every 3.5 s, 20% | every 4 / 3 s, 40 / 25% | every 4 s, 20% |
+
+These are estimates, not measurements: check them with the pilot (`pilot/preset.rs`
+`typical_with`) before moving the bounds. What a throughbolt or a fan does to a crowd comes on top.
+
 ## Aiming
 
 Eight directions from the movement keys / left stick (neutral = the way you face), on the ground
 and in the air. The shot then bends to the nearest foe with a clear line inside a narrow cone
 (`assist_deg`). Extra: **Aim** (hold: `aim`, L / F on the keyboard) plants your feet so the
-direction keys only aim, and shows the flight line. On a gamepad the **right stick** aims freely
+direction keys only aim, and shows the flight line (a sling shows its arc whenever it is wound up).
+Straight down on the ground means down ahead. The aim leads a moving foe, and a lobbed stone is thrown
+above its target at the arc its power allows; without a target a level throw leaves `loft_deg` upwards.
+While anything of this is going on, Up is a direction: it opens nothing. On a gamepad the **right stick** aims freely
 at any angle and shoots while it is pushed (for draw weapons: push to draw, let go to loose).
 
 ## Shots in the world
 
-Shots stop at solid tiles, closed gates and boss gates; stones bounce off them. They break
-breakables, strike down strikable enemy projectiles (both are spent), never touch players
+Shots stop at solid tiles, closed gates and sealed boss gates; stones bounce off them. They fly
+through one-way platforms, doors standing open, moving platforms and crumbling ledges, as enemy shots
+do, and water doesn't slow them. They break what they fly through that breaks (and fly on), strike down strikable enemy projectiles (both are spent; a Throughbolt goes on), never touch players
 (no friendly fire) or resource nodes or levers. Guarded sides turn them like a slash from there.
 
 ## Network (protocol v18)
@@ -51,7 +116,16 @@ breakables, strike down strikable enemy projectiles (both are spent), never touc
   `shot`: class id, top bit = full-draw special.
 - `GameEvent::ShotEnded { seq, pos, how }`: the shooter's client is the only one that tests its shots
   against foes (as with slashes); its hits go through `EntityHit` -> `HitResolved`. This tells the
-  others where it stopped and on what.
+  others where it stopped and on what (0 spent, 1 rock, 2 foe, 3 shield, 4 projectile). Sent for every
+  shot; one the receiver doesn't know (it hit the wall there first, or was loosed before they came) is
+  ignored.
+- One `ShotLoosed` per arrow, the Fantail's too. The Shatterstone's splinters are not sent: every
+  client makes the same ones where the stone ended.
+- A flight is flown in fixed steps of 1/240 s whatever the frame rate (under 3 px at top speed), so it is
+  the same everywhere and can't skip a thin wall.
+- Receivers refuse NaN, absurd positions and speeds over 1200 px/s and keep at most 24 shots per friend,
+  160 in all. A friend's stone may skip up to three times more than the plain sling
+  (`bounce_extra`); `ShotEnded` says when it really stopped.
 - `PlayerState::aim` (u8, 0 = not aiming): bits 0-2 direction (1 side, 2 up-diagonal, 3 up,
   4 down-diagonal, 5 down), bits 3-4 phase (0 raising, 1 full draw, 2 loose, 3 follow-through),
   bit 5 = throwing (sling: the slash rows). `AnimState` stays what the legs do.
@@ -96,6 +170,17 @@ columns `full empty last filling`.
 
 `bow_draw bow_loose arbalest_crank arbalest_ready arbalest_loose sling_whirl` (loop) `sling_throw
 stone_skip stone_shatter shot_hit_flesh shot_hit_stone shot_hit_shield quiver_empty quiver_refill`
+
+## Code and tests
+
+`logic/ranged.rs` (pure: aim, quiver, shooter, flight, damage), `nodes/game/ranged.rs` (input, hits,
+network, poses, sounds, the test bot), `nodes/ranged_fx.rs` (all world art in one canvas item),
+`nodes/quiver_hud.rs`. `--weapon=bow|arbalest|sling|<item id>[:item level]` wields one from the start;
+`--bot --fight` then fights with it. Log lines: `[ranged] loosed seq= shot= aim= draw= [full] [at e=]`,
+`hit e= seq= dist= bounces= dmg=`, `ended seq= how= at=`, `remote shot by #`, `remote ended by #`. Smoke
+stages `ranged-bow`, `-arbalest`, `-sling`, `-gate`, `-coop`. The dev cheat `infinite` keeps the quiver
+full; the debug view's hitbox layer shows shots. For the pilot: `View::ranged` (quiver, draw, ready) and
+`Keys::aim`.
 
 ## Foes at range
 

@@ -92,7 +92,7 @@ Spacing scale: `SP_XS` 1, `SP_S` 2, `SP_M` 4, `SP_L` 6, `SP_XL` 10; windows keep
    world-event tracker, the party list, toasts, the quest tracker, the feed. Fixed homes so they
    never collide: player frame top left, quest tracker under it, event tracker top centre with
    the toast column below it (`SkillToasts::set_top`), quest banners under the toasts, party
-   list top right, boss bar bottom centre, feed bottom left, quick bar bottom right
+   list top right, boss bar bottom centre, feed bottom left, the quiver of a ranged weapon between the player frame's status row and the quest tracker, quick bar bottom right
    (the DEV marker above it), the interaction prompt bottom centre with the hint card above it. The quest tracker folds to the
    quest and its next step after 12 s without a change (Settings -> Quest tracker: Auto) and
    steps aside during a boss fight, a world event in the zone, a co-op window, the emote wheel

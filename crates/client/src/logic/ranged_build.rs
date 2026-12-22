@@ -25,7 +25,9 @@ pub fn tuned(class: WeaponClass, b: &Bonuses) -> Option<RangedDef> {
         _ => d.bounce_damage_pct += sweet,
     }
     if d.bounces > 0 {
-        d.bounces += b.bounce_extra.clamp(0, 3) as u8;
+        d.bounces += b
+            .bounce_extra
+            .clamp(0, i32::from(super::ranged::MAX_BOUNCE_EXTRA)) as u8;
     }
     Some(d)
 }

@@ -165,9 +165,10 @@ pub enum Stance {
 struct Play {
     /// Share of loosed shots that land.
     accuracy: f64,
-    /// Shots of a full Fantail (or splinters of a Shatterstone, on top of the stone) that find
-    /// the same target.
+    /// Shots of a full Fantail that find the same target.
     fan_lands: f64,
+    /// Share of missed Shatterstones whose burst still catches the target.
+    burst_catches: f64,
     /// Where the targets are: (share of shots, distance flown).
     distances: &'static [(f64, f32)],
     /// Share of shots loosed fleet (in the air, just out of a dash).
@@ -192,6 +193,7 @@ impl Play {
             WeaponClass::Bow => Self {
                 accuracy: if safe { 0.68 } else { 0.72 },
                 fan_lands: if safe { 1.0 } else { 1.7 },
+                burst_catches: 0.0,
                 distances: if safe {
                     &[(1.0, 190.0)]
                 } else {
@@ -208,6 +210,7 @@ impl Play {
             WeaponClass::Arbalest => Self {
                 accuracy: if safe { 0.64 } else { 0.78 },
                 fan_lands: 1.0,
+                burst_catches: 0.0,
                 distances: if safe {
                     &[(0.2, 120.0), (0.8, 280.0)]
                 } else {
@@ -222,7 +225,8 @@ impl Play {
             // Arcs miss more, and a stone that skips first is half luck.
             _ => Self {
                 accuracy: if safe { 0.58 } else { 0.64 },
-                fan_lands: 0.6,
+                fan_lands: 1.0,
+                burst_catches: 0.25,
                 distances: &[(1.0, 120.0)],
                 fleet: 0.0,
                 skipped: if safe { 0.35 } else { 0.4 },
@@ -341,14 +345,16 @@ fn habit(
             } else {
                 1.0
             };
-            let splinters = if d.special.burst_shards > 0 {
-                play.fan_lands * f64::from(super::ranged::SHARD_PCT) / 100.0
+            // A burst reaches some of those the stone itself missed (its splinters spare
+            // whoever the stone struck, so they add nothing on one target).
+            let caught = if d.special.burst_shards > 0 {
+                1.0 + play.burst_catches * (1.0 - play.accuracy) / play.accuracy
             } else {
-                0.0
+                1.0
             };
-            out.damage += one * power * (fan + splinters);
-            out.hits += play.accuracy * fan;
-            out.heavy += play.accuracy;
+            out.damage += one * power * fan * caught;
+            out.hits += play.accuracy * fan * caught;
+            out.heavy += play.accuracy * caught;
         } else {
             let finisher = if l.last { p.weapon.finisher_pct } else { 100 };
             out.damage += one * f64::from(finisher) / 100.0;

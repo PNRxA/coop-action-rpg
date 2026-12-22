@@ -89,6 +89,6 @@
     "scythe": { "name": "Reaping Arc", "power": 0, "lifesteal_pct": 30 },
     "bow": { "name": "Fantail", "power": 100 },
     "arbalest": { "name": "Throughbolt", "power": 150, "status": ["stagger", 0.6, 0] },
-    "sling": { "name": "Shatterstone", "power": 130, "radius": 26 }
+    "sling": { "name": "Shatterstone", "power": 144, "radius": 26 }
   }
 }

@@ -156,6 +156,11 @@ dev-coop|300||developer tools with friends: a non-authority's spawn runs on the 
 options|150|core|Settings with real keys and clicks: frame cap, UI scale, vsync, fit filter, fit scaling (kept), a window size left unanswered (reverted after 10 s), graphics preset Low, high contrast, large text, captions, reel toggle, dead zone, vibration; after a restart each is in effect
 dev-debug|240|core|developer tools: every layer of the debug view in the hub, a fight, a boss arena and a trial, free camera, HUD off and on, engine warnings in the console; all off again leaves no nodes
 dev-net|240|core|developer tools: two clients fight, one behind simulated latency, jitter and loss: both agree on every kill; reconnect, two local bots join and are gone again, no process left
+ranged-bow|120|core|solo bot with a bow: arrows and Fantails loosed, hits, kills, quiver runs dry and refills
+ranged-arbalest|120||solo bot with an arbalest: Throughbolts through more than one foe, kills
+ranged-sling|120||solo bot with a sling: hits off a bounce, Shatterstone splinters, kills
+ranged-gate|120||real keys: shots stop at a closed gate and fly through once it is open; they pass a sleeping boss and stop at its sealed gate
+ranged-coop|180|core|a bow and a blade in one zone: both screens agree on every hit and kill, the archer's shots are seen and ended on the other one
 "
 STAGE_GROUPS="core nightly full export perf measure"
 
@@ -683,6 +688,98 @@ stage_combat() {
   grep -q "revived by #$AID" "$D/fb.log" || fail "Alpha never revived Bravo"
   kills_consistent "$D/fa.log" && kills_consistent "$D/fb.log" || fail "kill numbering"
   no_errors "$D/fa.log" && no_errors "$D/fb.log" || fail "errors in combat logs"
+}
+
+# A fight bot with ranged weapon $1 in Rootwound.
+ranged_solo() { # weapon
+  local L="$D/$1.log"
+  gd --quit-after 5400 -- --solo --bot --fight --zone=rootwound --weapon="$1" --hit-mul=5 --invulnerable --respawn=12 --profile="ranged-$1" >"$L" 2>&1
+  local loosed hits kills
+  loosed=$(grep -c "\[ranged\] loosed" "$L"); hits=$(grep -c "\[ranged\] hit e=" "$L"); kills=$(grep -c "\[combat\] kill e=" "$L")
+  echo "   $1: loosed $loosed, hits $hits, kills $kills"
+  [ "$loosed" -ge 20 ] || fail "only $loosed shots loosed"
+  [ "$hits" -ge 10 ] || fail "only $hits hits"
+  [ "$kills" -ge 2 ] || fail "only $kills kills"
+  grep -q "\[ranged\] loosed .* full" "$L" || fail "the special was never loosed"
+  # Every shot ends (but the few in the air at the end).
+  [ $((loosed - $(grep -c "\[ranged\] ended" "$L"))) -le 4 ] || fail "shots that never ended"
+  no_errors "$L" || fail "errors fighting with a $1"
+}
+stage_ranged-bow() {
+  ranged_solo bow
+  grep -q "\[ranged\] hit e=.* full" "$D/bow.log" || fail "no Fantail arrow hit"
+}
+stage_ranged-arbalest() { ranged_solo arbalest; }
+stage_ranged-sling() {
+  ranged_solo sling
+  grep -qE "\[ranged\] hit e=.* bounces=[1-9]" "$D/sling.log" || fail "no stone hit off a bounce"
+}
+
+# Where shots of a log's part (between two echoes) ended: "how x" lines.
+shot_ends() { # log from to
+  sed -n "/^\[dev\] $2/,/^\[dev\] $3/p" "$1" | grep "\[ranged\] ended" | sed -E 's/.*how=([a-z]+) at=\((-?[0-9]+),.*/\1 \2/'
+}
+stage_ranged-gate() {
+  # Mossgate's old gate is the cell x 176-192; the archer stands right of it.
+  local L="$D/lever.log" n
+  gd --quit-after 1500 -- --solo --weapon=bow --zone=mossgate_walk --pull-levers-after=8 --profile=ranged-gate \
+    --console="god; freeze on; goto 240 336; echo closed; wait 9; echo open; wait 6; echo done" \
+    --input-script="$ROOT/scripts/input/ranged_gate.txt" >"$L" 2>&1
+  shot_ends "$L" closed open >"$D/closed"; shot_ends "$L" open "done" >"$D/open"
+  echo "   closed gate: $(paste -sd, "$D/closed")  open: $(paste -sd, "$D/open")"
+  [ -s "$D/closed" ] || fail "no shot at the closed gate"
+  awk '$1 != "solid" || $2 < 190 || $2 > 200 { bad=1 } END { exit bad }' "$D/closed" || fail "a shot did not stop at the closed gate"
+  # (The Fantail's lowest arrow may meet the floor on the way.)
+  awk '$2 < 170 { n++ } END { exit n < 2 }' "$D/open" || fail "no shots through the open gate"
+  no_errors "$L" || fail "errors at the lever gate"
+  # The arena: the sleeping Colossus stands at x 304, its gate is the cell x 704-720.
+  L="$D/boss.log"
+  gd --quit-after 1500 -- --solo --weapon=arbalest --zone=shardcrown_arena --profile=ranged-boss \
+    --console="god; goto 690 368; echo asleep; wait 9; boss colossus; waitfor boss; freeze on; goto 640 368; echo sealed; wait 6; echo done" \
+    --input-script="$ROOT/scripts/input/ranged_boss.txt" >"$L" 2>&1
+  shot_ends "$L" asleep sealed >"$D/asleep"; shot_ends "$L" sealed "done" >"$D/sealed"
+  echo "   sleeping boss: $(paste -sd, "$D/asleep")  sealed gate: $(paste -sd, "$D/sealed")"
+  awk '$1 == "spent" && $2 < 290 { ok=1 } $1 == "foe" { bad=1 } END { exit bad || !ok }' "$D/asleep" || fail "no shot flew past the sleeping boss"
+  grep -q "arena gate sealed" "$L" || fail "the arena never sealed"
+  n=$(awk '$1 == "solid" && $2 >= 695 && $2 <= 706' "$D/sealed" | wc -l)
+  [ "$n" -ge 1 ] && [ "$n" = "$(wc -l <"$D/sealed")" ] || fail "a shot did not stop at the sealed gate"
+  no_errors "$L" || fail "errors at the boss gate"
+}
+
+stage_ranged-coop() {
+  start_server
+  gd --quit-after 4500 -- --connect="$URL" --world=ranged --zone=rootwound --name=Blade --bot --fight --hit-mul=9 --invulnerable --respawn=6 --profile=ranged-a >"$D/ra.log" 2>&1 &
+  local A=$!
+  sleep 1
+  gd --quit-after 3600 -- --connect="$URL" --world=ranged --zone=rootwound --name=Archer --bot --fight --weapon=bow --hit-mul=9 --invulnerable --respawn=6 --profile=ranged-b >"$D/rb.log" 2>&1 &
+  local B=$!
+  wait "$A" "$B"
+  local AID BID MAXES
+  AID=$(wid "$D/ra.log"); BID=$(wid "$D/rb.log")
+  # The same hits and kills on both screens while both were there (as in `combat`).
+  MAXES=$(grep -oE "\[combat\] (hit|kill) e=.*auth=#$AID" "$D/rb.log" | grep -oE "(/|max=)[0-9]+ " | grep -oE "[0-9]+" | sort -u | paste -sd'|')
+  pick() { grep -o "\[combat\] $2 e=.*auth=#$AID" "$1" | grep -E "(/|max=)($MAXES) " | sort -u; }
+  for k in hit kill; do pick "$D/ra.log" $k >"$D/ra.$k"; pick "$D/rb.log" $k >"$D/rb.$k"; done
+  echo "   hits: blade's screen $(wc -l <"$D/ra.hit"), archer's $(wc -l <"$D/rb.hit"); kills $(wc -l <"$D/ra.kill"), $(wc -l <"$D/rb.kill")"
+  [ "$(grep -c "by=#$BID:" "$D/rb.hit")" -ge 5 ] || fail "too few hits by the archer"
+  [ "$(wc -l <"$D/rb.kill")" -ge 1 ] || fail "no shared kill"
+  for k in hit kill; do
+    [ -z "$(comm -13 "$D/ra.$k" "$D/rb.$k")" ] || fail "the archer saw a $k the authority never made"
+    [ "$(comm -23 "$D/ra.$k" "$D/rb.$k" | wc -l)" -le 1 ] || fail "the archer missed a $k"
+  done
+  # Every shot loosed was seen on the other screen, and its end.
+  grep -oE "\[ranged\] loosed seq=[0-9]+" "$D/rb.log" | grep -oE "[0-9]+$" | sort >"$D/loosed"
+  grep -oE "remote shot by #$BID seq=[0-9]+" "$D/ra.log" | grep -oE "[0-9]+$" | sort >"$D/seen"
+  grep -oE "remote ended by #$BID seq=[0-9]+ how=[a-z]+" "$D/ra.log" | sed 's/.*seq=//' | sort >"$D/seen_end"
+  grep -oE "\[ranged\] ended seq=[0-9]+ how=[a-z]+" "$D/rb.log" | sed 's/.*seq=//' | sort >"$D/ended"
+  echo "   shots: loosed $(wc -l <"$D/loosed"), seen by the other $(wc -l <"$D/seen"); ended $(wc -l <"$D/ended"), seen $(wc -l <"$D/seen_end")"
+  [ "$(wc -l <"$D/loosed")" -ge 10 ] || fail "too few shots"
+  [ -z "$(comm -13 "$D/loosed" "$D/seen")" ] || fail "a shot nobody loosed"
+  [ "$(comm -23 "$D/loosed" "$D/seen" | wc -l)" -le 1 ] || fail "shots the other screen never saw"
+  [ -z "$(comm -13 "$D/ended" "$D/seen_end")" ] || fail "the screens disagree how a shot ended"
+  [ "$(comm -23 "$D/ended" "$D/seen_end" | wc -l)" -le 1 ] || fail "ends the other screen never saw"
+  kills_consistent "$D/ra.log" && kills_consistent "$D/rb.log" || fail "kill numbering"
+  no_errors "$D/ra.log" && no_errors "$D/rb.log" || fail "errors in the logs"
 }
 
 stage_authority-quits() {

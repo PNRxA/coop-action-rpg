@@ -697,9 +697,13 @@ pub fn icon_hint(id: DefId) -> Option<&'static str> {
     })
 }
 
-/// Equippable item showing appearance part `variant` in `slot`, if any.
+/// Equippable item showing appearance part `variant` in `slot`, if any (the plain one first;
+/// the higher ranged tiers' looks belong to forged gear).
 pub fn def_for_part(slot: Slot, variant: u16) -> Option<&'static ItemDef> {
-    ITEM_DB.iter().find(|d| d.visual == Some((slot, variant)))
+    ITEM_DB
+        .iter()
+        .chain(super::prof::prof().defs())
+        .find(|d| d.visual == Some((slot, variant)))
 }
 
 /// Weapon looks that ranged gear shows (33-47: three families, tiers I to V). Unlike melee's
@@ -1211,8 +1215,12 @@ mod tests {
             Slot::Cape,
             Slot::Weapon,
         ] {
-            for v in 1..=part_variants(slot) {
-                assert!(def_for_part(slot, v).is_some(), "{slot:?} {v}");
+            for v in (1..=100).filter(|v| is_gear_look(slot, *v)) {
+                let d = def_for_part(slot, v).unwrap_or_else(|| panic!("{slot:?} {v}"));
+                if RANGED_GEAR_LOOKS.contains(&v) {
+                    let look = super::super::cosmetic_catalog::weapon_variant_class(v);
+                    assert_eq!(d.weapon_class(), look, "{}", d.name);
+                }
             }
         }
         // Tier I looks cover every class exactly once.

@@ -409,6 +409,9 @@ pub struct Quiver {
     pub cap: u8,
     /// 0..1 of the next shot coming back.
     pub progress: f32,
+    /// It has been full since it was last empty: its last shot is the finisher. (Shooting each
+    /// arrow as it comes back never earns one.)
+    pub armed: bool,
     delay: f32,
 }
 
@@ -418,6 +421,7 @@ impl Quiver {
             cur: cap,
             cap,
             progress: 0.0,
+            armed: true,
             delay: 0.0,
         }
     }
@@ -426,6 +430,7 @@ impl Quiver {
     pub fn take(&mut self, n: u8, def: &RangedDef) -> u8 {
         let n = n.min(self.cur);
         self.cur -= n;
+        self.armed &= self.cur > 0;
         self.delay = def.refill_delay;
         n
     }
@@ -434,6 +439,7 @@ impl Quiver {
     pub fn give(&mut self, n: u8) -> u8 {
         let n = n.min(self.cap - self.cur);
         self.cur += n;
+        self.armed |= self.cur == self.cap;
         n
     }
 
@@ -444,6 +450,7 @@ impl Quiver {
         self.delay = (self.delay - dt).max(0.0);
         if self.cur == self.cap {
             self.progress = 0.0;
+            self.armed |= self.cap > 0;
             return false;
         }
         if self.delay > 0.0 {
@@ -456,6 +463,7 @@ impl Quiver {
         }
         self.progress = 0.0;
         self.cur += 1;
+        self.armed |= self.cur == self.cap;
         true
     }
 }
@@ -484,7 +492,7 @@ pub struct Loose {
     pub full: bool,
     /// Shots in it.
     pub count: u8,
-    /// The quiver's last (the finisher).
+    /// The last shot of a quiver that was full (the finisher, [`Quiver::armed`]).
     pub last: bool,
 }
 
@@ -546,7 +554,7 @@ impl Shooter {
 
     fn loose(&mut self, def: &RangedDef, tune: &Tune, draw: f32, full: bool) -> Loose {
         let want = if full { def.special.cost.max(1) } else { 1 };
-        let last = !full && self.quiver.cap > 1 && self.quiver.cur == 1;
+        let last = !full && self.quiver.cap > 1 && self.quiver.cur == 1 && self.quiver.armed;
         let took = self.quiver.take(want, def);
         self.cooldown = tune.cooldown;
         self.buffer = 0.0;
@@ -654,6 +662,8 @@ pub const MAX_SPEED: f32 = 1200.0;
 /// How much further than its plain range a friend's shot may fly before it is dropped (their
 /// reach bonus; the real end arrives as `ShotEnded`).
 const REMOTE_REACH: f32 = 1.7;
+/// The most bounces a build adds (`ranged_build::tuned`).
+pub const MAX_BOUNCE_EXTRA: u8 = 3;
 const SHARD_SPEED: f32 = 230.0;
 const SHARD_RANGE: f32 = 62.0;
 /// Damage of a splinter, percent of the Shatterstone's.
@@ -727,7 +737,12 @@ impl Flight {
         if !(20.0..=MAX_SPEED).contains(&vel.length()) {
             return None;
         }
-        Self::new(class, shot & 0x80 != 0, pos, vel, REMOTE_REACH)
+        let mut f = Self::new(class, shot & 0x80 != 0, pos, vel, REMOTE_REACH)?;
+        // (How often their stones skip is theirs to know: `ShotEnded` says when it is over.)
+        if f.max_bounces > 0 {
+            f.max_bounces += MAX_BOUNCE_EXTRA;
+        }
+        Some(f)
     }
 
     /// Splinter `i` of `n` of a Shatterstone that ended at `at`: a fan opening upwards, the
@@ -1065,6 +1080,40 @@ mod tests {
         }
         assert_eq!((s.quiver.cur, s.quiver.progress), (5, 0.0));
         assert_eq!(s.quiver.give(3), 0, "never over the top");
+    }
+
+    #[test]
+    fn only_a_quiver_that_was_full_ends_in_a_finisher() {
+        let (d, t, mut s) = rig(WeaponClass::Bow);
+        let shoot = |s: &mut Shooter| {
+            s.cooldown = 0.0;
+            press_for(s, d, &t, 0.0)[0].last
+        };
+        let run: Vec<bool> = (0..5).map(|_| shoot(&mut s)).collect();
+        assert_eq!(run, [false, false, false, false, true]);
+        // Each arrow shot as it comes back: the last one there is, but no finisher.
+        for _ in 0..6 {
+            while s.quiver.cur == 0 {
+                s.step(d, &t, IDLE, DT);
+            }
+            assert!(!shoot(&mut s));
+        }
+        // Full again, down to one, two come back, shot again: still that quiver's last.
+        while s.quiver.cur < 5 {
+            s.step(d, &t, IDLE, DT);
+        }
+        assert!((0..4).all(|_| !shoot(&mut s)));
+        s.quiver.give(2);
+        assert!(!shoot(&mut s) && !shoot(&mut s) && shoot(&mut s));
+        // Emptied by the Fantail: that was its end.
+        s.quiver.give(5);
+        assert!(s.quiver.armed);
+        s.quiver.take(5, d);
+        s.quiver.give(1);
+        assert!(!shoot(&mut s));
+        // One shot at a time has none.
+        let (d, t, mut s) = rig(WeaponClass::Arbalest);
+        assert!(!press_for(&mut s, d, &t, 0.0)[0].last);
     }
 
     #[test]

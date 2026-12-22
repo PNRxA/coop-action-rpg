@@ -708,14 +708,14 @@
         {"id": "skipstone_combo", "name": "Fourth Stone", "pos": [2, 2], "ranks": 1, "cost": 2, "req": 10, "effects": [{"kind": "combo_extra", "value": 1}], "parents": ["skipstone_edge", "skipstone_eye"], "blurb": "One more stone in the pouch."},
         {"id": "skipstone_reach", "name": "Long Cord", "pos": [0, 2], "ranks": 4, "cost": 1, "req": 10, "effects": [{"kind": "reach_pct", "value": 4}], "parents": ["skipstone_edge"], "blurb": "A longer cord throws harder and further."},
         {"id": "skipstone_speed", "name": "Loose Wrist", "pos": [4, 2], "ranks": 4, "cost": 1, "req": 10, "effects": [{"kind": "swing_speed_pct", "value": 3}], "parents": ["skipstone_eye"]},
-        {"id": "skipstone_xa", "name": "Shatterstone Mastery", "pos": [1, 3], "ranks": 1, "cost": 3, "req": 18, "effects": [{"kind": "special_power_pct", "value": 40}], "parents": ["skipstone_combo", "skipstone_reach"], "group": "x"},
+        {"id": "skipstone_xa", "name": "Shatterstone Mastery", "pos": [1, 3], "ranks": 1, "cost": 3, "req": 18, "effects": [{"kind": "special_power_pct", "value": 30}], "parents": ["skipstone_combo", "skipstone_reach"], "group": "x"},
         {"id": "skipstone_xb", "name": "Fourth Skip", "pos": [3, 3], "ranks": 1, "cost": 3, "req": 18, "effects": [{"kind": "bounce_extra", "value": 1}, {"kind": "knockback_pct", "value": 15}], "parents": ["skipstone_combo", "skipstone_speed"], "group": "x"},
         {"id": "skipstone_form", "name": "Skipstone Form", "pos": [2, 4], "ranks": 5, "cost": 1, "req": 26, "effects": [{"kind": "stat", "value": 3, "stat": "Attack"}], "parents": ["skipstone_xa", "skipstone_xb"]},
         {"id": "skipstone_crits", "name": "Burr Stones", "pos": [0, 4], "ranks": 3, "cost": 1, "req": 26, "effects": [{"kind": "on_hit_poison", "value": 4}], "parents": ["skipstone_reach"], "blurb": "Rolled in something you shouldn't pick up."},
         {"id": "skipstone_spark", "name": "Deep Pockets", "pos": [4, 4], "ranks": 3, "cost": 1, "req": 26, "effects": [{"kind": "quiver_refill_pct", "value": 6}], "parents": ["skipstone_speed"]},
         {"id": "skipstone_hands", "name": "Drover's Arm", "pos": [1, 5], "ranks": 2, "cost": 2, "req": 34, "effects": [{"kind": "weapon_damage_pct", "value": 4}, {"kind": "knockback_pct", "value": 8}], "parents": ["skipstone_crits", "skipstone_form"]},
         {"id": "skipstone_tempered", "name": "Read the Ground", "pos": [3, 5], "ranks": 2, "cost": 2, "req": 34, "effects": [{"kind": "sweet_spot_pct", "value": 6}], "parents": ["skipstone_spark", "skipstone_form"]},
-        {"id": "skipstone_cap", "name": "Ninefold Skip", "pos": [2, 6], "ranks": 1, "cost": 5, "req": 45, "effects": [{"kind": "weapon_damage_pct", "value": 8}, {"kind": "bounce_extra", "value": 1}, {"kind": "combo_extra", "value": 1}], "parents": ["skipstone_hands", "skipstone_tempered"], "blurb": "Capstone: the stone goes where you meant, by way of everywhere else."}
+        {"id": "skipstone_cap", "name": "Ninefold Skip", "pos": [2, 6], "ranks": 1, "cost": 5, "req": 45, "effects": [{"kind": "weapon_damage_pct", "value": 6}, {"kind": "bounce_extra", "value": 1}, {"kind": "combo_extra", "value": 1}], "parents": ["skipstone_hands", "skipstone_tempered"], "blurb": "Capstone: the stone goes where you meant, by way of everywhere else."}
       ]
     }
   ]

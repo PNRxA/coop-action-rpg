@@ -6,7 +6,7 @@
 //! hits take the same road as slashes (`send_enemy_hit_ex`). Everyone else flies the same shot
 //! from `ShotLoosed` and learns from `ShotEnded` where it stopped.
 
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 
 use coop_protocol::{ClientMsg, EntityId, EquipSlot, GameEvent, PlayerId};
@@ -19,6 +19,7 @@ use crate::logic::audio::ev;
 use crate::logic::coop::weapon_class;
 use crate::logic::kit::ability;
 use crate::logic::kit::kit;
+use crate::logic::kit::relic::Bonuses;
 use crate::logic::math::{Rect, V2};
 use crate::logic::movement::MoveInput;
 use crate::logic::quests::QuestEvent;
@@ -49,6 +50,8 @@ struct Live {
     fleet: bool,
     reach: f32,
     last: bool,
+    /// The attack it belongs to has paid a special's kindle (shared by a Fantail's arrows).
+    paid: Rc<Cell<bool>>,
     /// Foes it has hit (shared with its splinters: one Shatterstone hits a foe once).
     hits: Rc<RefCell<Vec<EntityId>>>,
 }
@@ -82,6 +85,8 @@ struct Scene {
 pub(super) struct RangedSession {
     /// The wielded family (`None`: a melee weapon).
     class: Option<WeaponClass>,
+    /// Its numbers with our skills and relics in them.
+    tuned: Option<Rc<RangedDef>>,
     shooter: Shooter,
     trigger: Trigger,
     /// Where the aim points (unit vector), and whether the keys chose it (a stick aims freely).
@@ -117,6 +122,7 @@ impl RangedSession {
         world_root.add_child(&fx);
         Self {
             class: None,
+            tuned: None,
             shooter: Shooter::default(),
             trigger: Trigger::default(),
             aim: V2::new(1.0, 0.0),
@@ -144,8 +150,15 @@ impl RangedSession {
         self.hud.free();
     }
 
-    fn def(&self) -> Option<&'static RangedDef> {
-        ranged::ranged(self.class?)
+    fn def(&self) -> Option<Rc<RangedDef>> {
+        self.class.and(self.tuned.clone())
+    }
+
+    /// Gear, skills or relics changed (`kit_refresh`).
+    pub(super) fn retune(&mut self, class: Option<WeaponClass>, b: &Bonuses) {
+        self.tuned = class
+            .and_then(|c| crate::logic::ranged_build::tuned(c, b))
+            .map(Rc::new);
     }
 
     /// The weapon is up: aiming, drawing or just loosed (Up is a direction then, not "use").
@@ -154,7 +167,7 @@ impl RangedSession {
             && (self.stance
                 || self.stick
                 || self.since < FOLLOW_SECS
-                || self.def().is_some_and(|d| self.shooter.draw(d).is_some()))
+                || self.def().is_some_and(|d| self.shooter.draw(&d).is_some()))
     }
 
     /// Quiver and draw of the wielded ranged weapon.
@@ -164,7 +177,7 @@ impl RangedSession {
             class,
             quiver: self.shooter.quiver.cur,
             capacity: self.shooter.quiver.cap,
-            draw: self.shooter.draw(def),
+            draw: self.shooter.draw(&def),
             ready: self.shooter.ready(),
         })
     }
@@ -243,6 +256,8 @@ impl Game {
 
     /// Before the player's tick: which weapon, where it points, what the feet may do meanwhile.
     pub(super) fn ranged_input(&mut self, s: &mut Session, mut input: MoveInput) -> MoveInput {
+        // (Friends' slings whirl on every screen, whatever we wield ourselves.)
+        s.ranged.fx.bind_mut().frame.whirls.clear();
         let class = self.weapon_class().filter(|c| c.is_ranged());
         if class != s.ranged.class {
             self.ranged_wield(s, class);
@@ -250,6 +265,7 @@ impl Game {
         let Some(def) = s.ranged.def() else {
             return input;
         };
+        let def = &*def;
         let captured = self.menu_is_open()
             || s.social.captures_input()
             || s.quests.captures_input()
@@ -299,6 +315,8 @@ impl Game {
         let drawn = r.shooter.full(def);
         let mut p = s.player.bind_mut();
         let ctl = p.controller_mut();
+        // (Every tick: getting up again starts a new controller.)
+        ctl.ranged = true;
         ctl.aim_face = face;
         ctl.aim_speed = if drawing {
             def.draw_move_pct / 100.0
@@ -321,6 +339,7 @@ impl Game {
             }
         }
         s.ranged.class = class;
+        s.ranged.retune(class, &self.character.bonuses());
         s.ranged.shooter = Shooter::new(self.character.combat().weapon.combo);
         audio::set_loop("sling_whirl_me", ev::SLING_WHIRL, None, true);
         let mut p = s.player.bind_mut();
@@ -333,9 +352,7 @@ impl Game {
         drop(p);
         if class.is_none() {
             s.ranged.hud.set(None);
-            let mut fx = s.ranged.fx.bind_mut();
-            fx.frame.dots.clear();
-            fx.frame.whirls.clear();
+            s.ranged.fx.bind_mut().frame.dots.clear();
         }
     }
 
@@ -344,6 +361,7 @@ impl Game {
         let (Some(class), Some(def)) = (s.ranged.class, s.ranged.def()) else {
             return;
         };
+        let def = &*def;
         let (free, still, dashing, slow, on_floor) = {
             let p = s.player.bind();
             let c = p.controller();
@@ -417,6 +435,7 @@ impl Game {
             },
             cur: q.cur,
             cap: q.cap,
+            armed: q.armed,
             progress: q.progress,
         }));
     }
@@ -451,10 +470,8 @@ impl Game {
             whirl.then_some(hand),
             true,
         );
-        let mut fx = s.ranged.fx.bind_mut();
-        fx.frame.whirls.clear();
         if whirl {
-            fx.frame.whirls.push(hand);
+            s.ranged.fx.bind_mut().frame.whirls.push(hand);
         }
     }
 
@@ -536,6 +553,7 @@ impl Game {
         let speed = ranged::launch_speed(def, draw, full);
         let grip = scene.feet + ranged::muzzle(aim, scene.facing);
         let mut f = Flight::new(class, full, scene.chest, aim * speed, reach)?;
+        f.max_bounces = def.bounces;
         // Against a wall: from the chest, never from inside the rock or beyond it.
         let blocked = [0.35, 0.7, 1.0].into_iter().any(|k| {
             f.pos = scene.chest.lerp(grip, k);
@@ -630,6 +648,7 @@ impl Game {
         s.ranged.since = 0.0;
         let id = weapon_class(Some(class)) | if l.full { 0x80 } else { 0 };
         let pose = ranged::pose(aim, phase::LOOSE, class);
+        let paid: Rc<Cell<bool>> = Rc::default();
         for i in 0..l.count {
             let mut f = f.clone();
             let off = f32::from(i) - f32::from(l.count - 1) / 2.0;
@@ -660,6 +679,7 @@ impl Game {
                 fleet,
                 reach: tune.reach,
                 last: l.last,
+                paid: paid.clone(),
                 hits: Rc::default(),
             });
         }
@@ -868,7 +888,7 @@ impl Game {
     fn ranged_hit(&mut self, s: &mut Session, l: &Live, eid: EntityId, push: V2) -> bool {
         let me = s.player.bind().feet();
         let (Some(def), Some((center, feet))) = (
-            ranged::ranged(l.f.class),
+            s.ranged.def(),
             s.enemies.get(&eid).map(|e| {
                 let e = e.bind();
                 (e.center(), e.feet())
@@ -876,10 +896,13 @@ impl Game {
         ) else {
             return true;
         };
+        let def = &*def;
         let f = &l.f;
         let class = f.class;
+        // One special, one special's kindle, however many of its arrows land.
+        let heavy = f.full && !l.paid.replace(true);
         let (damage, weapon_knock, crit) = self.roll_hit(s);
-        let (damage, more_knock, status) = self.kit_blow(s, damage, crit, false, f.full, l.last);
+        let (damage, more_knock, status) = self.kit_blow(s, damage, crit, false, heavy, l.last);
         let status = status.or_else(|| self.prof_coating_hit(s));
         let mut pct = ranged::damage_pct(def, l.draw, l.fleet, l.reach, f.travelled, f.bounces);
         let mut status = status;
@@ -1082,6 +1105,7 @@ impl Game {
                     seq: l.seq,
                     f,
                     hits: l.hits.clone(),
+                    paid: l.paid.clone(),
                     ..*l
                 });
             }
@@ -1133,6 +1157,7 @@ impl Game {
                     fleet: false,
                     reach: 1.0,
                     last: false,
+                    paid: Rc::default(),
                     hits: Rc::default(),
                 });
             }
@@ -1191,6 +1216,7 @@ impl Game {
     /// such weapon, or nobody to shoot at.
     pub(super) fn ranged_bot(&self, s: &mut Session, dt: f32) -> Option<MoveInput> {
         let (class, def) = (s.ranged.class?, s.ranged.def()?);
+        let def = &*def;
         let (me, on_floor, wall, vx) = {
             let p = s.player.bind();
             let v = p.velocity();
@@ -1262,7 +1288,9 @@ impl Game {
                 let Some((flight, bent)) = shot else { continue };
                 if bent.is_some() {
                     best = best.or(Some((x, up, down)));
-                } else if def.bounces > 0 && s.ranged.bot_n % 3 != 0 && banks(flight, &scene, id.0)
+                } else if def.bounces > 0
+                    && !s.ranged.bot_n.is_multiple_of(3)
+                    && banks(flight, &scene, id.0)
                 {
                     // Off the floor or a wall: worth more.
                     best = Some((x, up, down));
