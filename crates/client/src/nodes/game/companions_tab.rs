@@ -33,7 +33,7 @@ const TEXT_W: f32 = 312.0;
 const PORTRAIT: Vector2 = Vector2::new(76.0, 76.0);
 const PORTRAIT_SCALE: f32 = 4.0;
 /// An unmet companion's shape.
-const SHADOW: Color = theme::COL_WELL;
+const SHADOW: Color = theme::COL_INK;
 
 /// The tab's part of [`Menu`].
 #[derive(Default)]
@@ -59,6 +59,7 @@ impl CompTab {
 
 /// The large animated picture.
 struct Portrait {
+    /// 0: only a shape, which doesn't move.
     num: u8,
     colour: u8,
     wears: u8,
@@ -124,9 +125,9 @@ fn cell(chosen: bool) -> Gd<Button> {
     b
 }
 
-/// Puts a pixel picture of `px` (twice as large) in the middle of a cell.
-fn picture(b: &mut Gd<Button>, tex: &Gd<Texture2D>, modulate: Color) {
-    let size = tex.get_size() * 2.0;
+/// Puts a pixel picture, `scale` times as large, in the middle of a cell.
+fn picture(b: &mut Gd<Button>, tex: &Gd<Texture2D>, scale: f32, modulate: Color) {
+    let size = tex.get_size() * scale;
     let mut t = TextureRect::new_alloc();
     t.set_texture(tex);
     t.set_expand_mode(ExpandMode::IGNORE_SIZE);
@@ -171,11 +172,11 @@ impl Portrait {
             s
         };
         let sheet_frames = Vector2i::new(4, rows);
-        let mut sheet = add(theme::texture(e.sheet.as_deref()?)?, sheet_frames);
         if !met {
+            let mut sheet = add(Companion::shape_icon(e.num)?.upcast(), Vector2i::ONE);
             sheet.set_modulate(SHADOW);
             return Some(Self {
-                num: e.num,
+                num: 0,
                 colour: 0,
                 wears: 0,
                 sheet,
@@ -183,6 +184,7 @@ impl Portrait {
                 worn: [None, None],
             });
         }
+        let sheet = add(theme::texture(e.sheet.as_deref()?)?, sheet_frames);
         let glow = e.glow_path().and_then(theme::texture);
         let glow = glow.map(|t| add(t, sheet_frames));
         let worn = Companion::wear_sheets().map(|t| {
@@ -202,6 +204,9 @@ impl Portrait {
     }
 
     fn show(&mut self, row: Row, col: i32) {
+        if self.num == 0 {
+            return;
+        }
         let frame = (i32::from(self.colour) * Row::COUNT + row as i32) * 4 + col;
         self.sheet.set_frame(frame);
         if let Some(g) = &mut self.glow {
@@ -245,9 +250,8 @@ impl Game {
                 .map_or(0, |e| e.num);
         }
 
-        let mut left = vbox(1);
-        let mut head = hbox(8);
-        head.add_child(&label(
+        let mut left = vbox(5);
+        left.add_child(&label(
             &format!(
                 "Met {} of {}",
                 bond::met(self.acct()),
@@ -255,21 +259,24 @@ impl Game {
             ),
             "HeaderLabel",
         ));
-        left.add_child(&head);
         for (act, list) in view::by_act() {
             let title = list.first().map_or(String::new(), |e| view::home(act, e));
-            left.add_child(&label(&title, "DimLabel"));
+            let mut group = vbox(1);
+            group.add_child(&label(&title, "DimLabel"));
             let mut cells = hbox(GAP);
             for e in list {
                 let num = e.num;
                 let mut b = cell(num == m.comp.num);
                 let met = self.comp_met(e);
                 let colour = bond::record(self.acct(), num).colour;
-                if let Some(tex) =
-                    Companion::frame_icon(num, if met { colour } else { 0 }, Row::Idle, 0)
-                {
+                let tex: Option<Gd<Texture2D>> = if met {
+                    Companion::frame_icon(num, colour, Row::Idle, 0).map(|t| t.upcast())
+                } else {
+                    Companion::shape_icon(num).map(|t| t.upcast())
+                };
+                if let Some(tex) = tex {
                     let tint = if met { Color::WHITE } else { SHADOW };
-                    picture(&mut b, &tex.upcast(), tint);
+                    picture(&mut b, &tex, 2.0, tint);
                 }
                 if !met {
                     sign(&mut b, "?", 13.0, theme::dim());
@@ -285,11 +292,12 @@ impl Game {
                 cells.add_child(&b);
                 m.widgets.insert(Focus::Comp(num), b.upcast());
             }
-            left.add_child(&cells);
+            group.add_child(&cells);
+            left.add_child(&group);
         }
         row.add_child(&left);
 
-        let mut right = vbox(4);
+        let mut right = vbox(7);
         right.set_h_size_flags(SizeFlags::EXPAND_FILL);
         self.comp_details(m, &mut right);
         row.add_child(&right);
@@ -320,12 +328,18 @@ impl Game {
         // Portrait beside who it is and how well it knows you.
         let mut top = hbox(8);
         let mut frame = PanelContainer::new_alloc();
-        frame.set_theme_type_variation("InsetPanel");
+        // (The pale cell: a dark one like the Ink Bat was lost on the inset's black.)
+        frame.add_theme_stylebox_override("panel", &theme::piece_style("cell"));
         frame.set_v_size_flags(SizeFlags::SHRINK_BEGIN);
         let mut holder = Control::new_alloc();
         holder.set_custom_minimum_size(PORTRAIT);
         holder.set_clip_contents(true);
         m.comp.portrait = Portrait::new(&mut holder, e, met);
+        if !met {
+            let mut l = crate::nodes::hud::outlined("?", theme::COL_TEXT);
+            l.set_position(Vector2::new(PORTRAIT.x / 2.0 - 3.0, 38.0));
+            holder.add_child(&l);
+        }
         frame.add_child(&holder);
         top.add_child(&frame);
         let mut who = vbox(2);
@@ -485,7 +499,7 @@ impl Game {
                 Companion::wear_icon(c.num).map(|t| t.upcast())
             };
             match tex {
-                Some(t) => picture(&mut b, &t, tint),
+                Some(t) => picture(&mut b, &t, if k == 0 { 2.0 } else { 3.0 }, tint),
                 None if c.num == 0 => sign(&mut b, "none", 13.0, theme::dim()),
                 None => {}
             }
@@ -540,7 +554,9 @@ impl Game {
         c.signals()
             .focus_entered()
             .connect_other(&gd, move |g: &mut Self| {
-                if let Some(m) = &mut g.rpg.menu {
+                if let Some(m) = &mut g.rpg.menu
+                    && m.widgets.get(&f).is_some_and(|c| c.has_focus())
+                {
                     m.focus = f;
                 }
                 g.comp_try_on(None);
@@ -593,6 +609,12 @@ impl Game {
         let Some(mut m) = self.rpg.menu.take() else {
             return;
         };
+        // (The focus may still come to a cell of the screen a rebuild just replaced.)
+        let real = m.widgets.get(&Focus::Comp(num));
+        if !real.is_some_and(|c| c.has_focus()) {
+            self.rpg.menu = Some(m);
+            return;
+        }
         m.focus = Focus::Comp(num);
         // (Leaving for another one drops a name half typed.)
         let was = std::mem::replace(&mut m.comp.num, num);

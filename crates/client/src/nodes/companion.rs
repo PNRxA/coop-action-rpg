@@ -10,7 +10,7 @@ use std::collections::HashMap;
 use std::sync::OnceLock;
 
 use coop_protocol::{AnimState, Style};
-use godot::classes::{AtlasTexture, Label, Node, Node2D, Sprite2D, Texture2D};
+use godot::classes::{AtlasTexture, Image, ImageTexture, Label, Node, Node2D, Sprite2D, Texture2D};
 use godot::prelude::*;
 use serde::Deserialize;
 
@@ -520,18 +520,65 @@ impl Companion {
         Some(((i32::from(a.num) - 1) * 4 + col, at - pivot))
     }
 
-    /// Accessory `wears` by itself.
-    pub fn wear_icon(wears: u8) -> Option<Gd<AtlasTexture>> {
-        let row = catalog().accessory(wears)?.num - 1;
-        let [w, h] = manifest().accessory.cell.map(|n| n as f32);
-        let mut a = AtlasTexture::new_gd();
-        a.set_atlas(&load(WEAR_PATH)?);
-        a.set_region(Rect2::new(
-            Vector2::new(0.0, f32::from(row) * h),
-            Vector2::new(w, h),
-        ));
-        Some(a)
+    /// Accessory `wears` by itself, cut to its pixels.
+    pub fn wear_icon(wears: u8) -> Option<Gd<ImageTexture>> {
+        let row = i32::from(catalog().accessory(wears)?.num - 1);
+        let [w, h] = manifest().accessory.cell;
+        made_icon((false, wears), || {
+            let all = pixels(WEAR_PATH)?;
+            let cell =
+                all.get_region(Rect2i::new(Vector2i::new(0, row * h), Vector2i::new(w, h)))?;
+            cell.get_region(cell.get_used_rect())
+        })
     }
+
+    /// The bare shape of companion `num`, for one not met yet (menus).
+    pub fn shape_icon(num: u8) -> Option<Gd<ImageTexture>> {
+        let path = def(num)?.sheet.as_deref()?;
+        made_icon((true, num), || {
+            let cell = Vector2i::new(CELL as i32, CELL as i32);
+            let mut img = pixels(path)?.get_region(Rect2i::new(Vector2i::ZERO, cell))?;
+            for y in 0..cell.y {
+                for x in 0..cell.x {
+                    if img.get_pixel(x, y).a > 0.0 {
+                        img.set_pixel(x, y, Color::WHITE);
+                    }
+                }
+            }
+            Some(img)
+        })
+    }
+}
+
+thread_local! {
+    /// Icons made from the sheets' pixels: accessories (false) and shapes (true) by number.
+    static ICONS: RefCell<HashMap<(bool, u8), Gd<ImageTexture>>> = RefCell::default();
+}
+
+fn made_icon(
+    key: (bool, u8),
+    make: impl FnOnce() -> Option<Gd<Image>>,
+) -> Option<Gd<ImageTexture>> {
+    if let Some(t) = ICONS.with(|c| c.borrow().get(&key).cloned()) {
+        return Some(t);
+    }
+    let t = ImageTexture::create_from_image(&make()?)?;
+    ICONS.with(|c| c.borrow_mut().insert(key, t.clone()));
+    Some(t)
+}
+
+fn pixels(path: &str) -> Option<Gd<Image>> {
+    let mut img = load(path)?.get_image()?;
+    if img.is_compressed() {
+        img.decompress();
+    }
+    img.convert(godot::classes::image::Format::RGBA8);
+    Some(img)
+}
+
+/// Lets go of the made icons (the game quits).
+pub fn release() {
+    ICONS.with(|c| c.borrow_mut().clear());
 }
 
 /// Where an accessory for anchor `at` (`head` / `neck`) sits on a frame: the anchor in the

@@ -52,6 +52,9 @@ pub(super) fn outfit_column(look: &coop_protocol::Appearance) -> Gd<godot::class
     if let Some(who) = crate::logic::companion::view::card(st) {
         let mut l = Label::new_alloc();
         l.set_text(&format!("With {who}"));
+        // (With a long name and colour it is three times as wide as the pieces above.)
+        l.set_autowrap_mode(godot::classes::text_server::AutowrapMode::WORD_SMART);
+        l.set_custom_minimum_size(Vector2::new(110.0, 0.0));
         l.set_theme_type_variation("DimLabel");
         l.add_theme_color_override("font_color", theme::COL_ACCENT);
         col.add_child(&l);

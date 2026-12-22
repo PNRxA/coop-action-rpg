@@ -80,7 +80,7 @@ pub fn next(e: &CosExtra, level: u8) -> String {
         return "It knows you as well as anyone can.".into();
     }
     format!(
-        "Bond {} brings {}",
+        "Next, at bond {}:\n{}",
         level + 1,
         bond::level_brings(e, level + 1).join(", ")
     )
@@ -253,7 +253,10 @@ mod tests {
         let mut b = Bond::default();
         assert_eq!(progress(&b), (0.0, "0/20".into()));
         assert!(!perk_state(b.level()).0);
-        assert_eq!(next(by_id("wickling"), 1), "Bond 2 brings perk: Lamplight");
+        assert_eq!(
+            next(by_id("wickling"), 1),
+            "Next, at bond 2:\nperk: Lamplight"
+        );
         b.add(u32::MAX);
         assert_eq!(progress(&b), (1.0, "full".into()));
         assert!(perk_state(b.level()).0);

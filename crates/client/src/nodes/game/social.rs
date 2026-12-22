@@ -728,7 +728,11 @@ impl Game {
             }
             return;
         }
-        let look = super::cosmetics_test::random_look(7);
+        let mut look = super::cosmetics_test::random_look(7);
+        // (The longest line a companion can make.)
+        look.style.companion = 11;
+        look.style.companion_name = "Marzipan Tuppe".into();
+        (look.style.companion_colour, look.style.companion_bond) = (1, 10);
         let mut r = crate::nodes::remote_player::RemotePlayer::new_alloc();
         r.set_name("TourInspect");
         s.world_root.add_child(&r);

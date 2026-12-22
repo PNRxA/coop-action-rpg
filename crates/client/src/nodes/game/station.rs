@@ -1788,7 +1788,7 @@ impl Game {
                         out.push((view::title(&b.name, &e.name), theme::COL_ACCENT));
                         out.push(dim(view::home(e.act, e)));
                         out.push(norm(e.blurb.clone()));
-                        out.push(dim(format!("Met: {}", e.hint)));
+                        out.push(dim(format!("Where to look: {}.", e.hint)));
                         if let Some(p) = e.perk {
                             out.push(norm(format!("{}: {}", p.name(), p.text())));
                         }
@@ -1796,7 +1796,7 @@ impl Game {
                     } else {
                         out.push(dim("Not met yet".into()));
                         out.push(dim(view::home(e.act, e)));
-                        out.push(norm(format!("Where to look: {}", e.hint)));
+                        out.push(norm(format!("Where to look: {}.", e.hint)));
                     }
                 }
             }
@@ -2034,15 +2034,17 @@ impl Game {
                 Icon::Item(d) => theme::item_icon(*d),
                 Icon::Swatch(c) => swatch(*c),
                 Icon::Companion(n, c) => {
-                    if c.is_none() {
+                    if let Some(c) = c {
+                        Companion::frame_icon(*n, *c, Row::Idle, 0).map(|t| t.upcast())
+                    } else {
                         for k in ["normal", "hover", "pressed", "focus", "hover_pressed"] {
                             b.add_theme_color_override(
                                 &format!("icon_{k}_color"),
                                 theme::COL_IRON_DARK,
                             );
                         }
+                        Companion::shape_icon(*n).map(|t| t.upcast())
                     }
-                    Companion::frame_icon(*n, c.unwrap_or(0), Row::Idle, 0).map(|t| t.upcast())
                 }
                 Icon::None => None,
             };

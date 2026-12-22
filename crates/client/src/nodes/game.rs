@@ -346,6 +346,7 @@ impl INode for Game {
         super::sheet_sprite::release();
         super::lighting::release();
         super::appearance_rig::release();
+        super::companion::release();
     }
 }
 
