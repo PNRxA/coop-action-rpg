@@ -1,23 +1,23 @@
 # Art pass tracker
 
-The whole game is being redrawn in the style of [ART_STYLE.md](ART_STYLE.md). This page lists
-every art asset, what is done and which session owns the rest. The tables are written by
+The whole game has been redrawn in the style of [ART_STYLE.md](ART_STYLE.md). This page lists
+every art asset and which session owns it. The tables are written by
 `python3 tools/artgen/inventory.py` from the shipped manifests and the `redraw/` modules: don't
 edit them by hand, and after a merge run it again.
 
 ## Sessions
 
-| Session | Owns | Ships as |
+| Session | Owns | State |
 | --- | --- | --- |
-| foundation | style guide, art kit, tooling; hub, Mossy Ruins, doors and gates of every biome, the Lantern Colossus | done with this page |
-| caverns | Crystal Caverns tiles and parallax; Lantern Trials room props | one biome |
-| cinderworks | Cinderworks tiles, parallax, props, four enemies, the Kilnwraith | one biome |
-| galewell | Galewell tiles, parallax, props, five enemies, the Soughmother | one biome (the biggest) |
+| foundation | style guide, art kit, tooling; hub, Mossy Ruins, doors and gates of every biome, the Lantern Colossus | done |
+| caverns | Crystal Caverns tiles and parallax; Lantern Trials room props | done |
+| cinderworks | Cinderworks tiles, parallax, props, four enemies, the Kilnwraith | done |
+| galewell | Galewell tiles, parallax, props, five enemies, the Soughmother | done |
 | people | 11 portraits, 10 NPC sprites, the merchant (Pell) | done |
-| doll | all paper-doll variants on the redrawn poses, thumbnails | done, one set |
-| icons | the 252-cell icon atlas | one set |
-| ui | frames, buttons, HUD, glyphs, fonts, badges, quest marks, title screen, world map | one set |
-| effects | effect sheets, lights and fog, companions, lodgings | one set each |
+| doll | all paper-doll variants on the redrawn poses, thumbnails | done |
+| icons | the 252-cell icon atlas | done |
+| ui | frames, buttons, HUD, glyphs, fonts, badges, quest marks, title screen, world map | done |
+| effects | effect sheets, lights and fog, companions, lodgings | done |
 
 A biome added on another branch is owned by the session that adds it.
 
@@ -51,6 +51,9 @@ says how to switch them on once their sheets are on main.
 
 **doll**: done. A piece added later (another biome's cosmetics) is a row in a `redraw/doll_*.py` table; run
 `doll_check.py` on it.
+
+**open**: the shared signpost and waypoint (`redraw/ruins_props.py`) carry green moss in every biome. A version
+per biome needs its own sheets and a lookup by biome in `nodes/props.rs`, like the gates have.
 
 ## Inventory
 
