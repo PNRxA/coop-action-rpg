@@ -945,7 +945,7 @@ def lance():
             w = K.wave(f, 4, 0.0 if sd > 0 else 0.5, 1.6)
             P = lambda pts: [(8 + sd * x, y) for x, y in pts]
             m = s.poly(P([(0.5, 14), (4 + w * 0.5, 11), (4.4 - w, 6),
-                       (6 + w, 1), (2.6 + w, 3), (1.6 - w * 0.5, 7), (0.5, 9)]))
+                       (6 + w, 2.6), (2.6 + w, 3.6), (1.6 - w * 0.5, 7), (0.5, 9)]))
             s.put(m, VEIL[3 if sd > 0 else 2])
             s.put(m & ~R.shift(m, -1, 0), VEIL[4 if sd > 0 else 3])
         s.put(s.rect(7, 2, 8, 16), OSS[3])
@@ -966,7 +966,7 @@ def debris():
         s = K.Spr(16)
         m = s.poly(K.xform([(-6.8, -3.4), (-1, -6.6), (6.4, -4.6), (5, 0.6),
                    (6.4, 4.8), (-0.6, 6.6), (-5.6, 3.6)], (8, 8), f * 90 + 8))
-        m &= s.rect(1, 1, 14, 14)
+        m &= s.rect(2, 2, 13, 13)
         G.part(s, m, G.SAND, tones=(2, 3, 4), radius=2.6, cuts=(0.42, 0.72))
         a, b, c = K.xform([(-3, -5), (0, 0), (-2, 5)], (8, 8), f * 90 + 8)
         s.put((s.line(a, b) | s.line(b, c)) & m, G.SAND[1])
@@ -978,9 +978,9 @@ def debris():
             s.put(s.blob([(1, 8), (4, 3), (8, 1), (12, 3), (15, 8), (12, 13), (8, 15), (4, 12)]), G.SAND[5])
             s.put(s.blob([(4, 8), (6, 5), (9, 4), (12, 8), (9, 12), (6, 11)]), WHITE)
         else:
-            z, d = (0, 3.0, 2.4, 1.6)[f], (0, 3.4, 4.8, 5.8)[f]
+            z, d = (0, 3.0, 2.4, 1.6)[f], (0, 3.4, 4.6, 5.2)[f]
             for k in range(5):
-                x, y = K.polar(8, 8 + f * 0.5, d, k * 72 + 20)
+                x, y = K.polar(8, 8, d, k * 72 + 20)
                 m = s.poly(K.xform([(-1, -0.5), (0.3, -1), (1, 0.2), (-0.2, 1)], (x, y), k * 50 + f * 30, z, z))
                 s.put(m, G.SAND[4 if k % 2 else 3])
                 s.put(m & ~R.shift(m, 0, -1), G.SAND[2])
@@ -990,22 +990,26 @@ def debris():
 
 def squall():
     """32x24, runs right along the floor: a breaking roll of dust and torn rose rags. The game draws
-    it at 0.6 x 0.85 and tints it warm, so 24x16 hurting pixels are more than the cell is wide."""
+    it at 0.8 x 0.85 (`ground_look` in nodes/projectiles.rs): 30 px are the 24 that hurt."""
     out = []
+
+    def P(pts):
+        return [(2 + x * 0.87, 24 + (y - 24) * 0.92) for x, y in pts]
+
     for f in range(4):
         s = K.Spr(32, 24)
         b = (0, 1, 2, 1)[f]
-        body = s.poly([(0, 24), (1, 19), (6, 17 - b), (10, 10), (16, 4), (23, 1 + b), (30, 4), (31.6, 10), (28, 8.6),
+        body = s.poly(P([(0, 24), (1, 19), (6, 17 - b), (10, 10), (16, 4), (23, 1 + b), (30, 4), (31.6, 10), (28, 8.6),
                        (24, 10),
-                       (23, 15), (26, 19), (32, 21), (32, 24)])
+                       (23, 15), (26, 19), (32, 21), (32, 24)]))
         s.put(body, OSS[2])
-        s.put(body & s.poly([(3, 24), (8, 17), (13, 10), (19, 6),
-              (26, 5), (21, 9), (20, 16), (24, 21), (30, 24)]), VEIL[2])
+        s.put(body & s.poly(P([(3, 24), (8, 17), (13, 10), (19, 6),
+              (26, 5), (21, 9), (20, 16), (24, 21), (30, 24)])), VEIL[2])
         for k in range(3):                                              # rags rolled up in it
             x = 6 + (k * 7 + f * 2) % 14
-            s.put(body & s.poly([(x, 24), (x + 2, 17), (x + 8, 11), (x + 6, 17), (x + 6, 24)]), VEIL[3 if k % 2 else 1])
+            s.put(body & s.poly(P([(x, 24), (x + 2, 17), (x + 8, 11), (x + 6, 17), (x + 6, 24)])), VEIL[3 if k % 2 else 1])
         s.put(body & ~R.shift(body, 0, 2), OSS[4])
-        s.put(body & ~R.shift(body, 0, 1) | body & ~R.shift(body, -1, 0) & s.rect(24, 0, 31, 23), OSS[5])
+        s.put(body & ~R.shift(body, 0, 1) | body & ~R.shift(body, -1, 0) & s.rect(23, 0, 31, 23), OSS[5])
         s.put(R.dilate(body) & ~body, INK)
         out.append(s)
     return out

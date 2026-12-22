@@ -387,9 +387,10 @@ def flying():
         m = R.empty(16, 16)
         for k in range(2):
             a = 45 * i + 180 * k
-            c = K.spline([K.polar(8, 8, d, a + b) for d, b in ((0, 0), (3.8, 0), (6.0, 20), (6.2, 56),
-                                                               (4.4, 88))], False, 4)
-            m |= s.limb(c, 1.6, 0.8)
+            c = K.spline([K.polar(8, 8, d, a + b) for d, b in ((0, 0), (3.4, 0), (5.2, 20), (5.3, 56),
+                                                               (3.8, 88))], False, 4)
+            m |= s.limb(c, 1.6, 0.7)
+        m &= s.rect(2, 2, 13, 13)
         G.add(s, m)
         s.put(m, K.STEEL[4])
         s.put(m & ~R.shift(m, 0, -1), K.STEEL[3])

@@ -77,8 +77,8 @@ def mote(art, x, y, *tongues):
 def deaths():
     """The shell cracks and pops into four curved shards."""
     out = [mote(CRACKED, 2, 3)]
-    for art, at in zip(SHARDS, (((2, 2), (10, 2), (10, 9), (2, 9)), ((1, 2), (12, 2), (12, 10), (1, 10)),
-                                ((1, 5), (13, 5), (12, 12), (2, 12)))):
+    for art, at in zip(SHARDS, (((2, 2), (10, 2), (10, 9), (2, 9)), ((2, 2), (11, 2), (11, 10), (2, 10)),
+                                ((2, 5), (12, 5), (11, 11), (3, 11)))):
         s = K.Spr(CELL)
         for piece, (x, y) in zip(art, at):
             s.stamp(piece, x, y, KEY)

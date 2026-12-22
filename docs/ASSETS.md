@@ -182,8 +182,8 @@ fall back to the table above. Names must match the table.
   row, held on its last frame, then its attack row), `hurt`; plus `rest`, `roar` and an
   8-frame `death` that a boss now plays out before it vanishes (`nodes/enemy.rs`); fx
   `soughmother_lance`, `soughmother_debris`, `soughmother_wave` (ground: `shockwave`)). The
-  Galewell look: pale bone and slate bodies, rose cloth streamers and teal eyes / gills (kept
-  bright by the glow overlays), read by value and silhouette against the pale chasm.
+  Galewell look: storm-blue, sandstone and rose bodies with bone and lamp-light accents in front of
+  quiet teal air; dark middle tones, because lanterns bleach pale ones.
 - The **Kilnwraith** is drawn at boss scale: 96x96 cells, anchor (48, 95), same rows as above
   (`sprite_feet` [48, 95] in `godot/data/enemies.json`; its hurtbox is unchanged, 26x40).
 - **Emissive overlays**: `enemies.build` derives a `<kind>_glow.png` for every kind without a

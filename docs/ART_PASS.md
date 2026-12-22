@@ -59,11 +59,11 @@ at every hat with every hair style.
 <!-- inventory:begin -->
 | Group | Done | Of |
 | --- | --- | --- |
-| Tilesets | 1 | 4 |
-| Parallax | 3 | 12 |
-| Enemies | 5 | 14 |
-| Bosses | 1 | 3 |
-| Props | 32 | 54 |
+| Tilesets | 2 | 4 |
+| Parallax | 6 | 12 |
+| Enemies | 10 | 14 |
+| Bosses | 2 | 3 |
+| Props | 40 | 54 |
 | NPC sprites | 0 | 10 |
 | Portraits | 0 | 11 |
 | UI kit | 0 | 10 |
@@ -80,7 +80,7 @@ at every hat with every hair style.
 | --- | --- | --- | --- |
 | crystal_tiles | 64 tiles | todo | caverns |
 | foundry_tiles | 64 tiles | todo | cinderworks |
-| gale_tiles | 64 tiles | todo | galewell |
+| gale_tiles | 64 tiles | **done** | galewell |
 | ruins_tiles | 64 tiles | **done** | foundation |
 
 ### Parallax
@@ -96,9 +96,9 @@ at every hat with every hair style.
 | foundry_bg_far | 640x360 | todo | cinderworks |
 | foundry_bg_mid | 640x360 | todo | cinderworks |
 | foundry_bg_near | 640x360 | todo | cinderworks |
-| gale_bg_far | 640x360 | todo | galewell |
-| gale_bg_mid | 640x360 | todo | galewell |
-| gale_bg_near | 640x360 | todo | galewell |
+| gale_bg_far | 640x360 | **done** | galewell |
+| gale_bg_mid | 640x360 | **done** | galewell |
+| gale_bg_near | 640x360 | **done** | galewell |
 
 ### Enemies
 
@@ -113,11 +113,11 @@ at every hat with every hair style.
 | slagworm | 25 frames | todo | cinderworks |
 | cinderpot, cinderpot_bomb | 22 frames + 8 fx | todo | cinderworks |
 | sparkmite | 13 frames | todo | cinderworks |
-| galeshrike | 21 frames | todo | galewell |
-| reelhook, reelhook_hook | 29 frames + 4 fx | todo | galewell |
-| cairnwarden, cairnwarden_gust | 24 frames + 4 fx | todo | galewell |
-| hushpiper | 25 frames | todo | galewell |
-| hushmote | 13 frames | todo | galewell |
+| galeshrike | 21 frames | **done** | galewell |
+| reelhook, reelhook_hook | 29 frames + 4 fx | **done** | galewell |
+| cairnwarden, cairnwarden_gust | 24 frames + 4 fx | **done** | galewell |
+| hushpiper | 25 frames | **done** | galewell |
+| hushmote | 13 frames | **done** | galewell |
 
 ### Bosses
 
@@ -125,7 +125,7 @@ at every hat with every hair style.
 | --- | --- | --- | --- |
 | colossus, colossus_orb, colossus_slam_fx | 24 frames + 16 fx | **done** | foundation |
 | kilnwraith, kilnwraith_bolt, kilnwraith_flame | 43 frames + 12 fx | todo | cinderworks |
-| soughmother, soughmother_lance, soughmother_debris, soughmother_wave | 122 frames + 16 fx | todo | galewell |
+| soughmother, soughmother_lance, soughmother_debris, soughmother_wave | 122 frames + 16 fx | **done** | galewell |
 
 ### Props
 
@@ -163,14 +163,14 @@ at every hat with every hair style.
 | copper_still | 4 frames | **done** | foundation |
 | campfire | 4 frames | **done** | foundation |
 | event_beacon | 13 frames | **done** | foundation |
-| gust_vane | 9 frames | todo | galewell |
-| gust_streak | 1 frames | todo | galewell |
-| updraft_grate | 5 frames | todo | galewell |
-| updraft_column | 6 frames | todo | galewell |
-| sounding_well | 8 frames | todo | galewell |
-| windbanner | 6 frames | todo | galewell |
-| chime_post | 4 frames | todo | galewell |
-| rope_post | 1 frames | todo | galewell |
+| gust_vane | 9 frames | **done** | galewell |
+| gust_streak | 1 frames | **done** | galewell |
+| updraft_grate | 5 frames | **done** | galewell |
+| updraft_column | 6 frames | **done** | galewell |
+| sounding_well | 8 frames | **done** | galewell |
+| windbanner | 6 frames | **done** | galewell |
+| chime_post | 4 frames | **done** | galewell |
+| rope_post | 1 frames | **done** | galewell |
 | trial_gate | 6 frames | **done** | foundation |
 | trial_bell | 5 frames | todo | caverns |
 | trial_plate | 6 frames | todo | caverns |
