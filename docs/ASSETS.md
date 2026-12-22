@@ -424,6 +424,13 @@ gates), `trial_tether_snap`, `trial_plate` (generated, not hooked up: no clean p
 music `exploration_tide` and `boss_falselight`, the bed `ambience_tide_loop`, world `tide_bell`,
 `tide_rise`, `water_splash`, `water_kick`, and enemies `wicklure_*`, `ballast_*`, `knell_*`,
 `cuttle_*`, `oar_*` / `oarsman_death`, `choir_*`, `ferrymaster_throw`, `false_*` (the Falselight).
+Round 5 (act 6, the Plumbless, [PLUMBLESS.md](PLUMBLESS.md): about 3,700 ElevenLabs credits; measured with
+`measure.py` and spectrograms, not auditioned): music `exploration_dusk` and `boss_counterpoise`, the bed
+`ambience_dusk_loop` (event `ambience_dusk`), world `hollow_turn` (captioned), `hollow_light`, `hollow_heavy`, and enemies
+`thudkin_*`, `glintwing_*`, `lacuna_*`, `lintelhob_*`, `lodehulk_*`, `splicer_*`, `assayer_*`, `poise_*` (the
+Counterpoise); `thudkin_land` and `glintwing_shot` have two takes. Three hold wind-up and blow in one file, with the
+blow at a fixed time: `poise_pan` 0.78 s, `poise_tip` 1.32 s, `poise_swing` about 0.65 s. Several are layered from takes
+(`tools/audiogen/README.md`).
 Ranged combat (31 files in `player/`, 14 events, names in [RANGED.md](RANGED.md); 637 ElevenLabs credits;
 measured with `measure.py`, not auditioned): `bow_draw` (2), `bow_loose` (3), `arbalest_crank` (2),
 `arbalest_ready`, `arbalest_loose` (3), `sling_whirl_loop` (event `sling_whirl`), `sling_throw` (3), `stone_skip` (3),
@@ -441,7 +448,7 @@ same twice in a row). Per-event volume, jitter, polyphony, cooldown and audible 
 ends come from the manifest's `suggested_loop_end_s` (the director crossfades back to the start,
 or to `loop_start_s` past a quiet intro, before the fade-out; `measure.py` simulates that seam
 and fails on a dip). Import settings that matter, committed in the `.import` files: music and
-`cave_ambience_loop.ogg` have `loop=true`; `wall_slide_loop.wav` has `edit/loop_mode=2`
+the `ambience_*_loop.ogg` / `cave_ambience_loop.ogg` beds have `loop=true`; `wall_slide_loop.wav` has `edit/loop_mode=2`
 (forward). Buses: `godot/default_bus_layout.tres` (Master, Music, SFX, UI, Ambience).
 
 Ability and movement sounds (`audio/sfx/abilities/`, generated in world round 2): casts per
