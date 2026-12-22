@@ -90,6 +90,8 @@ pub(in crate::nodes::game) struct MusicSession {
     record: Option<Recording>,
     playback: Option<Playback>,
     pub(super) others: BTreeMap<PlayerId, Musician>,
+    /// What our character was last shown with, and at which note.
+    posed: (Option<Instrument>, u32),
     /// Our notes this time, and when the last was.
     notes: u32,
     last: f64,
@@ -135,6 +137,7 @@ impl MusicSession {
             record: None,
             playback: None,
             others: BTreeMap::new(),
+            posed: (None, 0),
             notes: 0,
             last: f64::MIN,
             down: BTreeSet::new(),
@@ -328,6 +331,7 @@ impl Game {
         }
         let look = self.character.effective_appearance();
         s.player.bind_mut().set_instrument(None, 0, &look);
+        s.music.posed = (None, 0);
         say(s, MusicMsg::Hold { instrument: 0 });
         godot_print!(
             "[music] put away {} notes={}{}",
@@ -344,6 +348,10 @@ impl Game {
     }
 
     fn music_pose(&mut self, s: &mut Session, step: u32) {
+        if s.music.posed == (s.music.out, step) {
+            return;
+        }
+        s.music.posed = (s.music.out, step);
         let look = self.character.effective_appearance();
         let out = s.music.out;
         s.player.bind_mut().set_instrument(out, step, &look);
@@ -934,10 +942,12 @@ impl Game {
         let covered = self.menu_is_open()
             || self.pause_is_open()
             || s.social.chat_is_open()
-            || s.music.book.is_some()
-            || self.dev_ui_open();
+            || s.music.book.is_some();
+        let tools = self.dev_ui_open();
         let active = s.music.input.bind().active();
-        if covered && active {
+        if tools {
+            s.music.input.bind_mut().step_aside();
+        } else if covered && active {
             self.music_keys(s, false);
         } else if !covered && (!active || !prefs::input_blanked()) {
             self.music_keys(s, true);

@@ -28,7 +28,7 @@ const OTHERS: usize = 32;
 /// How far an instrument carries (px); a screen is 640 wide.
 pub const CARRY: f32 = 560.0;
 /// Everything a little down: up to a dozen notes ring at once.
-const LEVEL_DB: f32 = -9.0;
+const LEVEL_DB: f32 = -7.0;
 const PULSE_DB: f32 = -14.0;
 /// The same note struck again: the old one makes way in this time.
 const CUT: f32 = 0.05;

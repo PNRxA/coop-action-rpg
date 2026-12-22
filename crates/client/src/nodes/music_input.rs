@@ -74,6 +74,8 @@ pub struct MusicInput {
     mods: Vec<(Bind, Does)>,
     strokes: Vec<Stroke>,
     acts: Vec<Act>,
+    /// The developer tools are over it: they keep the input map blank themselves.
+    aside: bool,
     /// Put away, but the key that did it is still down (its echoes must not open the pause menu).
     closing: Option<Bind>,
 }
@@ -91,8 +93,7 @@ impl INode for MusicInput {
             return;
         }
         let Some(inst) = self.inst else { return };
-        // The developer tools were opened over it, or a key is being picked.
-        if prefs::capture_guard() {
+        if self.aside || prefs::capture_guard() {
             return;
         }
         let Some((bind, pressed)) = prefs::bind_event(&ev) else {
@@ -125,7 +126,8 @@ impl INode for MusicInput {
     }
 
     fn exit_tree(&mut self) {
-        if self.inst.take().is_some() || self.closing.take().is_some() {
+        let had = self.inst.take().is_some() && !self.aside;
+        if had || self.closing.take().is_some() {
             prefs::restore_input();
         }
     }
@@ -156,6 +158,7 @@ impl MusicInput {
         self.inst = Some(inst);
         self.mode = mode;
         self.closing = None;
+        self.aside = false;
         self.epoch = prefs::epoch().wrapping_sub(1);
         prefs::blank_input();
     }
@@ -163,12 +166,19 @@ impl MusicInput {
     /// The game gets its input back (once `after`, the key that ended it, is up).
     pub fn end(&mut self, after: Option<Bind>) {
         self.let_go();
-        if self.inst.take().is_none() {
+        if self.inst.take().is_none() || std::mem::take(&mut self.aside) {
             return;
         }
         self.closing = after.filter(|b| is_down(*b));
         if self.closing.is_none() {
             prefs::restore_input();
+        }
+    }
+
+    /// Out of the developer tools' way: they have the input now, blank map and all.
+    pub fn step_aside(&mut self) {
+        if !std::mem::replace(&mut self.aside, true) {
+            self.let_go();
         }
     }
 

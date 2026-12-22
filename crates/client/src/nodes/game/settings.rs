@@ -422,7 +422,10 @@ impl Game {
         if !m.muted.is_empty() {
             let gd = self.to_gd();
             let mut row = hbox(4);
-            row.add_child(&caption(&format!("Muted players: {}", m.muted.len()), 150.0));
+            row.add_child(&caption(
+                &format!("Muted players: {}", m.muted.len()),
+                150.0,
+            ));
             let b = ui::button("Unmute all");
             b.signals().pressed().connect_other(&gd, |g: &mut Self| {
                 prefs::update(|s| s.music.muted.clear());

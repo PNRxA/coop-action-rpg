@@ -1084,7 +1084,7 @@ mod tests {
     fn inputs(p: Prompt) -> Vec<Bind> {
         match p {
             Prompt::Press(b) => vec![b],
-            Prompt::Hold(a, b) | Prompt::ViaMap(a, b) => vec![a, b],
+            Prompt::Hold(a, b) | Prompt::ViaMap(a, b) | Prompt::ViaWheel(a, b) => vec![a, b],
             Prompt::RightStick | Prompt::None => Vec::new(),
         }
     }

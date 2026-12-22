@@ -10,7 +10,7 @@ use godot::classes::text_server::AutowrapMode;
 use godot::classes::texture_rect::StretchMode;
 use godot::classes::{
     AtlasTexture, Button, ColorRect, Control, HBoxContainer, HSlider, Image, ImageTexture, Input,
-    Label, PanelContainer, ScrollContainer, Texture2D, TextureRect, VBoxContainer,
+    Label, MarginContainer, PanelContainer, ScrollContainer, Texture2D, TextureRect, VBoxContainer,
 };
 use godot::global::{HorizontalAlignment, VerticalAlignment};
 use godot::prelude::*;
@@ -250,12 +250,10 @@ fn stars(n: u8) -> Option<Gd<Texture2D>> {
 fn whence(s: &Session, src: Option<&Source>) -> String {
     match src {
         Some(Source::Shelf { price }) => format!("Jory Pocketts sells it for {price} coins."),
-        Some(Source::Quest { quest, .. }) => {
-            match crate::logic::quests::quests().quest(quest) {
-                Some(q) => format!("Comes with the quest \"{}\".", q.name),
-                None => "Comes with a quest.".to_owned(),
-            }
-        }
+        Some(Source::Quest { quest, .. }) => match crate::logic::quests::quests().quest(quest) {
+            Some(q) => format!("Comes with the quest \"{}\".", q.name),
+            None => "Comes with a quest.".to_owned(),
+        },
         Some(Source::Found { zone, .. }) => {
             format!("Lies somewhere in {}.", super::travel::zone_label(s, zone))
         }
@@ -381,7 +379,11 @@ impl Game {
                         .about(format!(
                             "{}\n{word}{}. {paced}",
                             t.line,
-                            if known { ", and you have it by heart" } else { "" }
+                            if known {
+                                ", and you have it by heart"
+                            } else {
+                                ""
+                            }
                         ))
                         .act("Play along", Do::PlayAlong(t))
                         .act("Listen", Do::Listen(t)),
@@ -469,9 +471,7 @@ impl Game {
                 Some(t) => t.1,
                 None => "Off",
             })
-            .about(
-                "One beat for everyone here. Others hear your notes a bar later, right on it.",
-            );
+            .about("One beat for everyone here. Others hear your notes a bar later, right on it.");
         for (i, (bpm, name)) in TEMPI.iter().enumerate() {
             let n = i as u8 + 1;
             if n != tempo {
@@ -605,6 +605,8 @@ impl Game {
         }
         col.add_child(&head);
 
+        // (A page just closed may still get the focus it asked for: that is not for this one.)
+        let id = root.instance_id();
         let rows = self.music_rows(s, page);
         let mut list = VBoxContainer::new_alloc();
         list.add_theme_constant_override("separation", 1);
@@ -623,7 +625,7 @@ impl Game {
             };
             c.signals()
                 .focus_entered()
-                .connect_other(&gd, move |g: &mut Self| g.music_book_select(i));
+                .connect_other(&gd, move |g: &mut Self| g.music_book_select(id, i));
             controls.push(c);
         }
         let mut scroll = ScrollContainer::new_alloc();
@@ -654,7 +656,13 @@ impl Game {
         side_col.add_child(&about);
         let mut side = VBoxContainer::new_alloc();
         side.add_theme_constant_override("separation", 2);
-        side_col.add_child(&side);
+        // (Room for the focus ring, which the scrolling box would cut.)
+        let mut room = MarginContainer::new_alloc();
+        for m in ["margin_left", "margin_right", "margin_bottom"] {
+            room.add_theme_constant_override(m, 4);
+        }
+        room.add_child(&side);
+        side_col.add_child(&room);
         side_scroll.add_child(&side_col);
         inset.add_child(&side_scroll);
         body.add_child(&inset);
@@ -891,12 +899,14 @@ impl Game {
         }
     }
 
-    fn music_book_select(&mut self, i: usize) {
+    fn music_book_select(&mut self, id: InstanceId, i: usize) {
         let Some(mut s) = self.session.take() else {
             return;
         };
         let mut other = false;
-        if let Some(w) = &mut s.music.book {
+        if let Some(w) = &mut s.music.book
+            && w.root.instance_id() == id
+        {
             other = w.sel != i || w.ask.is_some();
             let mouse = godot::global::MouseButton::LEFT;
             w.fresh = w.sel != i && Input::singleton().is_mouse_button_pressed(mouse);
@@ -957,8 +967,13 @@ impl Game {
                 w.ask = a;
             }
         };
-        // The same row and the same action again.
-        let mut again = At::Act(sel, 0);
+        // The focus stays where it is: on the row, or on the action.
+        let on = s
+            .music
+            .book
+            .as_ref()
+            .and_then(|w| w.acts.iter().position(|a| a.0.has_focus()));
+        let mut again = on.map_or(At::Row(sel), |k| At::Act(sel, k));
         match d {
             Do::TakeOut(i) => {
                 self.music_book_close(s);
@@ -973,8 +988,14 @@ impl Game {
                 return;
             }
             Do::Listen(t) => {
-                self.music_listen(s, t);
-                Self::music_book_say(s, &format!("Listen: {}", t.name));
+                if s.music.playing_back() {
+                    self.music_stop_playback(s);
+                    Self::music_book_say(s, "");
+                } else {
+                    self.music_listen(s, t);
+                    let text = format!("Plays {} for you (press again to stop)", t.name);
+                    Self::music_book_say(s, &text);
+                }
                 return;
             }
             Do::PlayOwn(i) => {
@@ -1019,7 +1040,6 @@ impl Game {
                     self.character.music.own[i].name = n;
                     self.save_character_soon();
                 }
-                again = At::Act(sel, 2);
             }
             Do::Drop(i, waiting) => {
                 let m = &mut self.character.music;
@@ -1155,11 +1175,7 @@ impl Game {
     /// Page `page` with row `row` chosen (`give`: asking who gets a copy of the first tune).
     pub(super) fn music_book_tour(&mut self, s: &mut Session, page: Page, row: usize, give: bool) {
         self.music_open_page(s, page);
-        let at = if give {
-            At::Act(row, 1)
-        } else {
-            At::Row(row)
-        };
+        let at = if give { At::Act(row, 1) } else { At::Row(row) };
         self.music_book_build(s, page, at);
         if give {
             self.music_book_do(s, Do::AskGive(0));
