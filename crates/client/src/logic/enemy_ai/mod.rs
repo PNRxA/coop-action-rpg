@@ -877,6 +877,7 @@ impl EnemyBrain {
                             | AttackId::Inhale
                             | AttackId::Scuttle
                     )
+                    || sough::dropping(self)
                 {
                     (d.attack, d.knockback)
                 } else {

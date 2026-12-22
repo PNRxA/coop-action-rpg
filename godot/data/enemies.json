@@ -195,7 +195,7 @@
         22
       ],
       "gravity": 900.0,
-      "damage": 8,
+      "damage": 6,
       "life": 3.0,
       "strikable": false,
       "pierce": true
@@ -222,7 +222,7 @@
         16
       ],
       "gravity": 0.0,
-      "damage": 7,
+      "damage": 5,
       "life": 2.6,
       "strikable": false,
       "ground": true,
@@ -1222,9 +1222,9 @@
         104
       ],
       "contact_inset": 8.0,
-      "hp": 2600,
-      "contact": 3,
-      "attack": 9,
+      "hp": 2150,
+      "contact": 2,
+      "attack": 7,
       "knockback": 1.5,
       "xp": 640,
       "respawn": 30.0,
@@ -1247,7 +1247,7 @@
         }
       },
       "ai": {
-        "cooldown": 1.1,
+        "cooldown": 0.8,
         "muzzle": [
           20,
           -20
@@ -1267,8 +1267,8 @@
           ],
           "phase_shift_time": 1.8,
           "wave_speed": 150.0,
-          "recover_time": 0.9,
-          "stagger_hits": 12,
+          "recover_time": 0.7,
+          "stagger_hits": 18,
           "stagger_hits_per_player": 3,
           "stagger_time": 2.6,
           "stagger_damage_mul": 1.5,
@@ -1279,6 +1279,12 @@
           "hover": 62.0,
           "swoop_windup": 0.85,
           "swoop_speed": 300.0,
+          "swoop_passes": [
+            1,
+            2,
+            2
+          ],
+          "swoop_return": 0.7,
           "lance_windup": 0.6,
           "lance_count": [
             1,
@@ -1287,17 +1293,23 @@
           ],
           "lance_delay": 1.0,
           "lance_spread": 44.0,
+          "lance_volleys": [
+            1,
+            2,
+            2
+          ],
+          "lance_gap": 0.9,
           "inhale_windup": 0.95,
           "inhale_time": 2.3,
-          "inhale_pull": 110.0,
+          "inhale_pull": 110,
           "inhale_range": 380.0,
-          "squall_windup": 0.7,
+          "squall_windup": 0.95,
           "squall_waves": [
-            1,
+            2,
             2,
             3
           ],
-          "squall_gap": 0.6,
+          "squall_gap": 0.75,
           "summon_windup": 0.9,
           "summon_count": [
             0,
