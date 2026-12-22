@@ -823,6 +823,18 @@ impl AppearanceRig {
             let node: Gd<godot::classes::Node> = self.base().clone().upcast();
             super::fx::inherit_material(&node);
         }
+        // Under what is in the hands.
+        if self.held.is_some() {
+            let body = [&self.sprite, &self.glow];
+            let body: Vec<Gd<Sprite2D>> = body.into_iter().flatten().cloned().collect();
+            for (i, s) in body.iter().enumerate() {
+                self.base_mut().move_child(s, i as i32);
+            }
+            let skin = self.skin();
+            if let Some(h) = &mut self.held {
+                h.refresh(skin);
+            }
+        }
         self.apply_frame();
     }
 
@@ -858,23 +870,28 @@ impl AppearanceRig {
         look: &Appearance,
     ) {
         let had = self.held.is_some();
-        let skin = self
-            .specs
-            .iter()
-            .find(|s| s.layer == RenderLayer::Body)
-            .map_or(Color::WHITE, |s| color(s.tint));
+        let skin = self.skin();
         let rig = self.base().clone().upcast::<Node2D>();
         let changed = super::music_fx::hold(&rig, &mut self.held, inst, step, skin);
         if had != self.held.is_some() {
-            self.set_appearance(look);
+            // (Never composed on this thread: it may be somebody just coming into view.)
+            self.set_appearance_async(look);
         }
         if changed {
             self.apply_frame();
         }
     }
 
+    fn skin(&self) -> Color {
+        let body = self.specs.iter().find(|s| s.layer == RenderLayer::Body);
+        body.map_or(Color::WHITE, |s| color(s.tint))
+    }
+
     /// The frame of an instrument's pose, unless the body does something else.
     fn held_frame(&self) -> Option<u32> {
+        if self.anim != AnimState::Idle {
+            return None;
+        }
         let (row, frame) = self.held.as_ref()?.pose();
         let a = self.sheet.get(row)?;
         Some(a.row * self.sheet.columns + frame.min(a.frames.saturating_sub(1)))
@@ -932,6 +949,10 @@ impl AppearanceRig {
     }
 
     fn apply_frame(&mut self) {
+        let playing = self.anim == AnimState::Idle;
+        if let Some(h) = &mut self.held {
+            h.set_shown(playing);
+        }
         let frame = self
             .held_frame()
             .or_else(|| self.aim_frame())

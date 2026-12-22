@@ -153,7 +153,7 @@ impl MusicSession {
     }
 
     pub fn free(&mut self) {
-        audio::duck_music(false);
+        audio::duck_music(f64::MIN);
         if let Some(mut h) = self.hud.take() {
             h.free();
         }
@@ -188,9 +188,11 @@ impl MusicSession {
         self.out.is_some() || self.book.is_some()
     }
 
-    /// A menu or a pause comes over it: held notes end.
-    pub fn let_go(&mut self) {
-        if self.input.bind().active() {
+    /// A menu or a pause comes over it: held notes end. `tools`: the developer tools have the keys.
+    pub fn let_go(&mut self, tools: bool) {
+        if tools {
+            self.input.bind_mut().step_aside();
+        } else if self.input.bind().active() {
             self.input.bind_mut().let_go();
         }
     }
@@ -260,8 +262,11 @@ impl Game {
             }
             godot_print!("[music] took out {}", inst.key());
         } else {
+            // (A recording is on one instrument, and so is what is still to be sent.)
+            self.music_stop_record(s);
             music_voices::silence(Who::Me);
             Self::music_all_up(s);
+            self.music_send_batch(s, true);
         }
         s.music.out = Some(inst);
         self.character.music.last = inst.key().to_owned();
@@ -289,6 +294,27 @@ impl Game {
         match s.music.out.filter(|_| on) {
             Some(inst) => i.begin(inst, mode),
             None => i.end(None),
+        }
+    }
+
+    /// Drops what plays by itself, and ends what it holds (not what the hands do).
+    fn music_cut_playback(s: &mut Session) {
+        if s.music.playback.take().is_none() {
+            return;
+        }
+        let hands = s.music.input.bind().held();
+        let at = now_secs();
+        for note in std::mem::take(&mut s.music.down) {
+            if hands.contains(&note) {
+                s.music.down.insert(note);
+                continue;
+            }
+            music_voices::end(Who::Me, note);
+            s.music.outbox.play(Stroke {
+                at,
+                note,
+                on: false,
+            });
         }
     }
 
@@ -362,11 +388,7 @@ impl Game {
     /// Sets the zone's beat (0 = off) for everyone.
     pub(super) fn music_set_beat(&mut self, s: &mut Session, tempo: u8) {
         let now = s.music.clock.at(now_secs());
-        s.music.beat = BeatState {
-            tempo,
-            set: beat::short(now).max(1),
-            by: s.my_id.map_or(0, |i| i.0),
-        };
+        s.music.beat = s.music.beat.next(tempo, now, s.my_id.map_or(0, |i| i.0));
         Self::music_say_beat(s);
         self.music_beat_changed(s);
     }
@@ -444,7 +466,7 @@ impl Game {
     /// Opens a sheet: to the zone's beat if one is on (with whoever plays it already), else it
     /// waits for each note.
     pub(super) fn music_start_tune(&mut self, s: &mut Session, tune: &'static Tune) {
-        s.music.playback = None;
+        Self::music_cut_playback(s);
         s.music.result = None;
         let pace = match s.music.beat.bpm() {
             Some(bpm) => {
@@ -555,6 +577,7 @@ impl Game {
         if s.music.out != Some(inst) {
             return;
         }
+        Self::music_cut_playback(s);
         self.music_stop_tune(s);
         let now = now_secs();
         let start = match s.music.beat.bpm() {
@@ -619,7 +642,7 @@ impl Game {
             to: Some(to),
             msg: MusicMsg::Give(t.to_wire()),
         }));
-        let text = format!("{} given to {}", t.name, s.remote_name(to));
+        let text = format!("{} sent to {}", t.name, s.remote_name(to));
         godot_print!("[music] gave '{}' to #{}", t.name, to.0);
         s.toast(text);
     }
@@ -663,6 +686,10 @@ impl Game {
         }
         s.music.beat = BeatState::default();
         s.music.outbox.clear();
+        // (No beat any more: a sheet that ran with it waits for its notes again.)
+        if let Some(g) = &mut s.music.guide {
+            *g = Guide::new(g.tune, Pace::Waiting);
+        }
     }
 
     pub(super) fn music_on_event(&mut self, s: &mut Session, from: PlayerId, msg: MusicMsg) {
@@ -712,15 +739,20 @@ impl Game {
                     return;
                 }
                 if let Some(m) = s.music.others.get_mut(&from) {
-                    m.inbox.hear(now, &s.music.clock, at, beat, &notes);
+                    let inst = m.inst.num();
+                    m.inbox.hear(now, &s.music.clock, at, beat, inst, &notes);
                 }
             }
             MusicMsg::Beat { tempo, set, by } => {
-                if s.music.beat.hear(BeatState {
-                    tempo,
-                    set,
-                    by: by.0,
-                }) {
+                let now_ms = s.music.clock.at(now_secs());
+                if s.music.beat.hear(
+                    BeatState {
+                        tempo,
+                        set,
+                        by: by.0,
+                    },
+                    now_ms,
+                ) {
                     self.music_beat_changed(s);
                 }
             }
@@ -748,6 +780,11 @@ impl Game {
                     ));
                     audio::play(ev::ITEM);
                     self.save_character_soon();
+                } else {
+                    s.toast(format!(
+                        "{name} has a tune for you, but {} wait in your tune book: keep or drop one",
+                        save::WAITING
+                    ));
                 }
             }
         }
@@ -837,16 +874,16 @@ impl Game {
             .map(|(id, _)| s.remote_name(*id))
             .collect();
         for name in with {
+            s.quests.push(QuestEvent::Music {
+                what: crate::logic::quests::data::MusicDeed::Together,
+                tune: String::new(),
+                near: Vec::new(),
+                count: 1,
+            });
             if s.music.together.insert(name.clone()) {
                 godot_print!("[music] played together with {name}");
                 s.toast(format!("You and {name} play together"));
                 self.skills_grant(s, "kinship", KINSHIP_XP);
-                s.quests.push(QuestEvent::Music {
-                    what: crate::logic::quests::data::MusicDeed::Together,
-                    tune: String::new(),
-                    near: Vec::new(),
-                    count: 1,
-                });
             }
         }
     }
@@ -867,7 +904,7 @@ impl Game {
         self.music_book_tick(s, dt);
         self.music_found_tick(s, dt);
         s.music.air.tick(dt);
-        audio::duck_music(now_secs() - s.music.heard < DUCK_SECS);
+        audio::duck_music(s.music.heard + DUCK_SECS);
         s.social.music_hold = s.music.captures_input();
         self.music_hud_tick(s, dt);
         self.music_test_tick(s, dt);
@@ -942,6 +979,8 @@ impl Game {
         let covered = self.menu_is_open()
             || self.pause_is_open()
             || s.social.chat_is_open()
+            // (A trade asked for, its window, the Party window.)
+            || s.coop.captures_input()
             || s.music.book.is_some();
         let tools = self.dev_ui_open();
         let active = s.music.input.bind().active();
@@ -956,8 +995,8 @@ impl Game {
         let (strokes, acts) = s.music.input.bind_mut().drain();
         for k in strokes {
             // (Playing over a playback ends it; both at once would sound like neither.)
-            if k.on && s.music.playback.is_some() {
-                s.music.playback = None;
+            if k.on {
+                Self::music_cut_playback(s);
             }
             s.music.outbox.play(k);
             s.music.test.played(k);
@@ -987,6 +1026,7 @@ impl Game {
                 }
                 Act::Beat => self.music_next_beat(s),
                 Act::Book => {
+                    self.music_stop_record(s);
                     self.music_open_book(s);
                     return;
                 }
@@ -1059,13 +1099,14 @@ impl Game {
                 m.down.clear();
                 music_voices::silence(who);
             }
-            for k in m.inbox.take(now + HALF_TICK) {
+            for (k, inst) in m.inbox.take(now + HALF_TICK) {
+                let inst = Instrument::from_num(inst).unwrap_or(m.inst);
                 if k.on {
-                    music_voices::start(who, m.inst, k.note, Some(feet));
+                    music_voices::start(who, inst, k.note, Some(feet));
                     m.down.insert(k.note);
                     m.played += 1;
                     m.last = now;
-                    s.music.air.rise(m.inst, k.note, feet, facing);
+                    s.music.air.rise(inst, k.note, feet, facing);
                     let far = (feet - s.player.bind().feet()).length();
                     if far < music_voices::CARRY {
                         s.music.heard = now;
@@ -1082,9 +1123,13 @@ impl Game {
             } else {
                 0
             };
+            // (Put away and off already: what is on the way is only heard.)
+            let off = m.away && r.bind().anim() != coop_protocol::AnimState::Idle;
             if m.away && m.inbox.is_empty() {
                 s.music.others.remove(&id);
                 music_voices::silence(who);
+                r.bind_mut().set_instrument(None, 0);
+            } else if off {
                 r.bind_mut().set_instrument(None, 0);
             } else {
                 r.bind_mut().set_instrument(Some(m.inst), step);

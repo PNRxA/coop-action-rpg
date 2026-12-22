@@ -733,7 +733,7 @@ impl Game {
         };
         let quit = std::mem::take(&mut self.rpg.quit_requested);
         if paused || self.pause_is_open() {
-            s.music.let_go();
+            s.music.let_go(self.dev_ui_open());
             s.social.note_ui_had_keys();
             // (An Up just before the pause opens nothing after it.)
             s.interact_up.drop_press();

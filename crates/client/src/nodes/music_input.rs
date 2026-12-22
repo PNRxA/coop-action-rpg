@@ -301,7 +301,13 @@ impl MusicInput {
                     self.mods.push((bind, does));
                 }
             }
-            Does::Act(a) => self.acts.push(a),
+            Does::Act(a) => {
+                // (A trigger reports itself many times on its way down.)
+                if !self.mods.iter().any(|m| m.0 == bind) {
+                    self.mods.push((bind, does));
+                    self.acts.push(a);
+                }
+            }
         }
         true
     }

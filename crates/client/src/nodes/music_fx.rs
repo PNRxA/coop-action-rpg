@@ -73,6 +73,21 @@ impl Held {
         (&p.anim, p.frame)
     }
 
+    /// Shown, or out of sight while the body does something else.
+    pub fn set_shown(&mut self, on: bool) {
+        for (s, _) in &mut self.layers {
+            s.set_visible(on);
+        }
+    }
+
+    /// Another look: over the body again, hands in its skin, the glow unlit.
+    pub fn refresh(&mut self, skin: Color) {
+        self.show(skin);
+        if let Some((g, _)) = self.layers.last_mut() {
+            g.set_use_parent_material(false);
+        }
+    }
+
     fn show(&mut self, skin: Color) {
         let a = art();
         let p = poses(self.inst);

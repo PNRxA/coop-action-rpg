@@ -136,7 +136,11 @@ impl Outbox {
 /// One other player's notes, waiting for their time.
 #[derive(Debug, Clone)]
 pub struct Inbox {
-    due: Vec<Stroke>,
+    /// With the instrument each was played on.
+    due: Vec<(Stroke, u8)>,
+    /// Per note, how much later than played its last press sounds: its release keeps to that, also
+    /// when the beat changed in between.
+    after: Vec<(u8, f64)>,
     /// Local time minus the sender's stamp of the quickest batch (seconds): how their times read
     /// here. Kept through a phrase, so the rhythm never shifts within one.
     anchor: Option<f64>,
@@ -151,6 +155,7 @@ impl Default for Inbox {
     fn default() -> Self {
         Self {
             due: Vec::new(),
+            after: Vec::new(),
             anchor: None,
             last: f64::MIN,
             bucket: Bucket::new(),
@@ -162,7 +167,15 @@ impl Default for Inbox {
 
 impl Inbox {
     /// A batch that arrived at `now`.
-    pub fn hear(&mut self, now: f64, clock: &SharedClock, at: u32, tempo: u8, notes: &[MusicNote]) {
+    pub fn hear(
+        &mut self,
+        now: f64,
+        clock: &SharedClock,
+        at: u32,
+        tempo: u8,
+        inst: u8,
+        notes: &[MusicNote],
+    ) {
         // When it was sent, by our own clock (as far as the two agree).
         let sent = clock.local(beat::long(at, clock.at(now)));
         let transit = now - sent;
@@ -172,21 +185,27 @@ impl Inbox {
         let bar = tempo_bpm(tempo).map(|b| bar_ms(b) / 1000.0);
         // By the shared clock a bar later; if the clocks are worlds apart (not asked yet), as
         // without a beat.
-        let (base, delay) = match bar.filter(|_| clock.ready() && (-0.1..5.0).contains(&transit)) {
-            Some(bar) => (sent, bar),
-            None => {
-                let a = match self.anchor.filter(|a| !pause && (transit - a).abs() < 2.0) {
-                    Some(a) => a,
-                    None => transit,
-                };
-                self.anchor = Some(a);
-                (sent + a, DELAY)
-            }
-        };
+        let (sent, base, delay) =
+            match bar.filter(|_| clock.ready() && (-0.1..5.0).contains(&transit)) {
+                Some(bar) => (sent, sent, bar),
+                None => {
+                    let a = match self.anchor.filter(|a| !pause && (transit - a).abs() < 2.0) {
+                        Some(a) => a,
+                        None => transit,
+                    };
+                    self.anchor = Some(a);
+                    (sent, sent + a, DELAY)
+                }
+            };
         for n in notes.iter().take(MUSIC_MAX_NOTES) {
             let on = n.key & RELEASE == 0;
             let note = n.key & !RELEASE;
-            let at = base - f64::from(n.ago) / 1000.0 + delay;
+            let played = sent - f64::from(n.ago) / 1000.0;
+            let mut after = base - sent + delay;
+            if !on && let Some(a) = self.after.iter().find(|a| a.0 == note) {
+                after = a.1;
+            }
+            let at = played + after;
             if note >= NOTES {
                 continue;
             }
@@ -199,18 +218,20 @@ impl Inbox {
                     self.dropped += 1;
                     continue;
                 }
+                self.after.retain(|a| a.0 != note);
+                self.after.push((note, after));
             } else if self.due.len() >= 2 * QUEUE {
                 continue;
             }
-            let i = self.due.partition_point(|d| d.at <= at);
-            self.due.insert(i, Stroke { at, note, on });
+            let i = self.due.partition_point(|d| d.0.at <= at);
+            self.due.insert(i, (Stroke { at, note, on }, inst));
         }
     }
 
     /// What is due until `now` (seconds; ask for half a frame ahead, so notes start as close to
     /// their time as frames allow).
-    pub fn take(&mut self, now: f64) -> Vec<Stroke> {
-        let n = self.due.partition_point(|d| d.at <= now);
+    pub fn take(&mut self, now: f64) -> Vec<(Stroke, u8)> {
+        let n = self.due.partition_point(|d| d.0.at <= now);
         self.due.drain(..n).collect()
     }
 
@@ -283,9 +304,9 @@ mod tests {
             // B's clock reads 895 s more.
             while air.first().is_some_and(|a| a.0 <= t) {
                 let (_, at, b) = air.remove(0);
-                inbox.hear(t + 895.0, &cb, at, tempo, &b);
+                inbox.hear(t + 895.0, &cb, at, tempo, 1, &b);
             }
-            for s in inbox.take(t + 895.0 + 1.0 / 120.0) {
+            for (s, _) in inbox.take(t + 895.0 + 1.0 / 120.0) {
                 if s.on {
                     heard.push((s.note, t));
                 }
@@ -330,13 +351,43 @@ mod tests {
         let c = clock(0.0, 0.0);
         let mut i = Inbox::default();
         let n = |ago, key| MusicNote { ago, key };
-        i.hear(1.0, &c, beat::short(c.at(1.0)), 0, &[n(0, 5)]);
+        i.hear(1.0, &c, beat::short(c.at(1.0)), 0, 1, &[n(0, 5)]);
         // Half a second on the way: past its time.
         let at = beat::short(c.at(1.1));
-        i.hear(1.6, &c, at, 0, &[n(0, 6), n(0, 5 | RELEASE)]);
-        let got: Vec<(u8, bool)> = i.take(9.0).iter().map(|s| (s.note, s.on)).collect();
+        i.hear(1.6, &c, at, 0, 1, &[n(0, 6), n(0, 5 | RELEASE)]);
+        let got: Vec<(u8, bool)> = i.take(9.0).iter().map(|(s, _)| (s.note, s.on)).collect();
         assert_eq!(got, [(5, true), (5, false)]);
         assert_eq!(i.late, 1);
+    }
+
+    /// The beat changed while a note was held, or the instrument right after: the note keeps its length
+    /// and its sound.
+    #[test]
+    fn a_note_ends_as_long_after_it_began_as_it_was_held() {
+        for (first, then) in [(1, 0), (1, 3), (0, 1), (3, 1)] {
+            let c = clock(0.0, 0.0);
+            let mut i = Inbox::default();
+            let n = |key| [MusicNote { ago: 0, key }];
+            i.hear(1.01, &c, beat::short(c.at(1.0)), first, 3, &n(5));
+            i.hear(2.01, &c, beat::short(c.at(2.0)), then, 5, &n(5 | RELEASE));
+            i.hear(2.02, &c, beat::short(c.at(2.0)), then, 5, &n(6));
+            let got = i.take(99.0);
+            let at = |on| {
+                got.iter()
+                    .find(|g| g.0.note == 5 && g.0.on == on)
+                    .unwrap()
+                    .0
+                    .at
+            };
+            assert!(
+                (at(false) - at(true) - 1.0).abs() < 0.02,
+                "{first} -> {then}"
+            );
+            assert!(
+                got.iter()
+                    .all(|g| g.1 == if g.0.on && g.0.note == 5 { 3 } else { 5 })
+            );
+        }
     }
 
     #[test]
@@ -361,6 +412,7 @@ mod tests {
                 &c,
                 beat::short(c.at(1.0)),
                 0,
+                1,
                 &flood,
             );
         }
@@ -372,6 +424,7 @@ mod tests {
                 &c,
                 at,
                 200,
+                1,
                 &[MusicNote {
                     ago: 255,
                     key: 0x7f,

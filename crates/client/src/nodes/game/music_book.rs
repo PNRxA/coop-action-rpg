@@ -96,6 +96,8 @@ enum Ask {
 }
 
 struct Row {
+    /// What it stands for, however the rows around it change.
+    key: String,
     icon: Option<usize>,
     text: String,
     right: String,
@@ -112,9 +114,11 @@ struct Row {
 
 impl Row {
     fn new(icon: impl Into<Option<usize>>, text: impl Into<String>) -> Self {
+        let text = text.into();
         Self {
+            key: text.clone(),
             icon: icon.into(),
-            text: text.into(),
+            text,
             right: String::new(),
             stars: 0,
             coin: false,
@@ -123,6 +127,10 @@ impl Row {
             acts: Vec::new(),
             slider: false,
         }
+    }
+    fn key(mut self, k: impl Into<String>) -> Self {
+        self.key = k.into();
+        self
     }
     fn right(mut self, t: impl Into<String>) -> Self {
         self.right = t.into();
@@ -175,10 +183,28 @@ struct Seen {
 }
 
 /// Where the focus goes after a page is made anew.
-#[derive(Clone, Copy)]
 enum At {
     Row(usize),
     Act(usize, usize),
+    /// It was made anew by itself: the row with this key and the action called this. A row that is
+    /// gone leaves its neighbour, and never an action.
+    Same(usize, String, Option<String>),
+}
+
+/// Row and action to go to among `rows`.
+fn place(rows: &[Row], at: At) -> (usize, Option<usize>) {
+    let last = rows.len().saturating_sub(1);
+    match at {
+        At::Row(i) => (i.min(last), None),
+        At::Act(i, k) => (i.min(last), Some(k)),
+        At::Same(was, key, act) => match rows.iter().position(|r| r.key == key) {
+            Some(i) => {
+                let acts = &rows[i].acts;
+                (i, act.and_then(|a| acts.iter().position(|x| x.0 == a)))
+            }
+            None => (was.min(last), None),
+        },
+    }
 }
 
 impl Book {
@@ -333,7 +359,7 @@ impl Game {
         Instrument::ALL
             .into_iter()
             .map(|i| {
-                let row = Row::new(i.index(), i.name());
+                let row = Row::new(i.index(), i.name()).key(i.key());
                 if mine.has(i) {
                     let out = s.music.playing() == Some(i);
                     row.right(if out { "in hand" } else { "" })
@@ -356,6 +382,7 @@ impl Game {
             let who = s.remote_name(id);
             rows.push(
                 Row::new(ICON_PLAY, format!("Join {who}"))
+                    .key(format!("join {} {}", id.0, t.id))
                     .about(format!(
                         "{who} plays {} right now. Come in at the next bar: the lane shows you \
                          every note.",
@@ -375,6 +402,7 @@ impl Game {
                 let known = mine.learned.contains(&t.id);
                 rows.push(
                     Row::new(ICON_TUNE, t.name.as_str())
+                        .key(t.id.as_str())
                         .stars(t.level)
                         .about(format!(
                             "{}\n{word}{}. {paced}",
@@ -391,6 +419,7 @@ impl Game {
             } else {
                 rows.push(
                     Row::new(ICON_TUNE, "?")
+                        .key(t.id.as_str())
                         .stars(t.level)
                         .about(format!(
                             "A sheet you don't have yet. {}",
@@ -409,6 +438,7 @@ impl Game {
         for (i, t) in m.waiting.iter().enumerate() {
             let full = m.own.len() >= save::KEEP;
             let row = Row::new(ICON_OWN, t.name.as_str())
+                .key(format!("waiting {i} {} {}", t.by, t.name))
                 .right("new")
                 .about(format!(
                     "{} gives you this tune, {} long.{}",
@@ -431,6 +461,7 @@ impl Game {
             let inst = t.inst().map_or("?", Instrument::name);
             rows.push(
                 Row::new(ICON_OWN, t.name.as_str())
+                    .key(format!("own {i} {}", t.name))
                     .right(clock(t.secs()))
                     .about(format!(
                         "By {}, on the {inst}. {} notes. Everyone near you hears it.",
@@ -506,6 +537,7 @@ impl Game {
             };
             rows.push(
                 Row::new(inst.map_or(ICON_PLAY, Instrument::index), name.as_str())
+                    .key(format!("player {}", id.0))
                     .right(if muted { "muted" } else { "" })
                     .about(if muted {
                         format!("{what} You don't hear them.")
@@ -673,16 +705,12 @@ impl Game {
         col.add_child(&small(&Self::music_book_hint(page), theme::COL_DIM));
         panel.add_child(&col);
         panel.set_custom_minimum_size(SIZE);
-        let place = (Vector2::new(640.0, 360.0) - SIZE) / 2.0;
-        panel.set_position(place.floor());
+        let corner = (Vector2::new(640.0, 360.0) - SIZE) / 2.0;
+        panel.set_position(corner.floor());
         root.add_child(&panel);
         s.music.layer().add_child(&root);
 
-        let (sel, act) = match at {
-            At::Row(i) => (i, None),
-            At::Act(i, k) => (i, Some(k)),
-        };
-        let sel = sel.min(rows.len().saturating_sub(1));
+        let (sel, act) = place(&rows, at);
         s.music.book = Some(Book {
             root,
             page,
@@ -1028,11 +1056,18 @@ impl Game {
                 return;
             }
             Do::Give(i, to) => {
+                ask(s, None);
+                if !s.remotes.contains_key(&to) {
+                    audio::play(ev::UI_LOCKED);
+                    Self::music_book_say(s, "They have left");
+                    self.music_book_build(s, page, At::Row(sel));
+                    return;
+                }
                 let name = s.remote_name(to);
                 self.music_give(s, i, to);
-                ask(s, None);
                 self.music_book_side(s, Some(1));
-                Self::music_book_say(s, &format!("{name} has a copy now"));
+                // (Their book may be full: they are told.)
+                Self::music_book_say(s, &format!("Sent to {name}"));
                 return;
             }
             Do::Rename(i) => {
@@ -1158,15 +1193,35 @@ impl Game {
                 w.fresh = false;
                 if let Some(mut b) = focused {
                     // Deferred: the handler needs the game, which is busy with this tick.
+                    // (And the page stays as it is until then.)
                     b.call_deferred("emit_signal", &["pressed".to_variant()]);
+                    return;
                 }
             }
         }
         // Somebody came, left, began to play or gave a tune; other prompts.
-        if !asking && seen.as_ref() != Some(&w.seen) {
-            let k = w.acts.iter().position(|a| a.0.has_focus());
-            let at = k.map_or(At::Row(sel), |k| At::Act(sel, k));
-            self.music_book_build(s, page, at);
+        let Some(seen) = seen.filter(|n| *n != w.seen) else {
+            return;
+        };
+        let focused = w.acts.iter().find(|a| a.0.has_focus());
+        match w.ask {
+            // Who can get a copy: the same player stays chosen, else "Back" is.
+            Some(Ask::Give(_)) if seen.here != w.seen.here => {
+                let to = focused.and_then(|a| match &a.1 {
+                    Do::Give(_, id) => Some(*id),
+                    _ => None,
+                });
+                let ids: Vec<PlayerId> = seen.here.iter().map(|h| h.0).collect();
+                let k = to.and_then(|id| ids.iter().position(|x| *x == id));
+                w.seen.here = seen.here;
+                self.music_book_side(s, Some(k.unwrap_or(ids.len())));
+            }
+            Some(_) => {}
+            None => {
+                let act = focused.map(|a| a.0.get_text().to_string());
+                let key = w.rows.get(sel).map(|r| r.key.clone()).unwrap_or_default();
+                self.music_book_build(s, page, At::Same(sel, key, act));
+            }
         }
     }
 
@@ -1186,6 +1241,24 @@ impl Game {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_page_made_anew_keeps_its_row() {
+        let row = |k: &str| {
+            Row::new(None, "Slow Drip")
+                .key(k)
+                .act("Play", Do::Never)
+                .act("Drop", Do::Never)
+        };
+        let same = |k: &str, a: &str| At::Same(1, k.into(), Some(a.into()));
+        // A gift came in on top.
+        let rows = [row("waiting 0"), row("own 0"), row("own 1")];
+        assert_eq!(place(&rows, same("own 1", "Drop")), (2, Some(1)));
+        // The action is no longer offered, the row is gone, the last row is gone.
+        assert_eq!(place(&rows, same("own 0", "Mute")), (1, None));
+        assert_eq!(place(&rows, same("own 7", "Drop")), (1, None));
+        assert_eq!(place(&rows[..1], same("own 0", "Drop")), (0, None));
+    }
 
     #[test]
     fn another_name_is_one_nobody_has() {

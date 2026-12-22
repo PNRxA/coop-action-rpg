@@ -108,9 +108,10 @@ pub fn volumes() -> VolumeSettings {
     with(|d| d.volumes.clone()).unwrap_or_default()
 }
 
-/// Somebody plays an instrument here: the game's own music steps back (eased) until it is `false`.
-pub fn duck_music(on: bool) {
-    with(|d| d.duck = on);
+/// Somebody plays an instrument here: the game's own music steps back (eased) until then
+/// (`now_secs`; a pause doesn't stop this clock).
+pub fn duck_music(until: f64) {
+    with(|d| d.duck = until);
 }
 
 /// Sets a bus volume (linear 0..1), applies it and persists the settings.
@@ -174,8 +175,8 @@ pub struct AudioDirector {
     /// Manifest name of the music playing (a biome change re-picks `Track::Explore`).
     music_name: Option<&'static str>,
     listener: V2,
-    /// Players make the music now, and how far the game's own has stepped back (0..1).
-    duck: bool,
+    /// Players make the music until then, and how far the game's own has stepped back (0..1).
+    duck: f64,
     ducked: f32,
     volumes: VolumeSettings,
     played: BTreeMap<String, u32>,
@@ -420,7 +421,11 @@ impl AudioDirector {
 
     fn update_duck(&mut self, dt: f32) {
         // Away within a second, back slowly: a short rest in the playing shouldn't bring it up.
-        let (goal, secs) = if self.duck { (1.0, 0.8) } else { (0.0, 4.0) };
+        let (goal, secs) = if now_secs() < self.duck {
+            (1.0, 0.8)
+        } else {
+            (0.0, 4.0)
+        };
         if self.ducked == goal {
             return;
         }

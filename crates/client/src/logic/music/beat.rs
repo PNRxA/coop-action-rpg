@@ -22,6 +22,9 @@ const SLEW_MS: f64 = 1.5;
 /// Further off than this it is set at once.
 const JUMP_MS: f64 = 60.0;
 
+/// A beat set further in the future than this is not believed (ms).
+const AHEAD_MS: i32 = 10_000;
+
 /// The server's clock as this client knows it. Local times are seconds of `nodes::now_secs`,
 /// server times milliseconds since 1970.
 #[derive(Debug, Clone, Default)]
@@ -126,9 +129,24 @@ pub struct BeatState {
 }
 
 impl BeatState {
+    /// A new beat, set now: newer than the one before whatever that says.
+    pub fn next(&self, tempo: u8, now_ms: f64, by: u32) -> Self {
+        let now = short(now_ms).max(1);
+        let set = if self.set != 0 && (now.wrapping_sub(self.set) as i32) <= 0 {
+            self.set.wrapping_add(1).max(1)
+        } else {
+            now
+        };
+        Self { tempo, set, by }
+    }
+
     /// Another player's word for it. The newest wins (the higher id on a tie). True if it changed
     /// what we go by.
-    pub fn hear(&mut self, other: BeatState) -> bool {
+    pub fn hear(&mut self, other: BeatState, now_ms: f64) -> bool {
+        // (From a clock that is far off: nobody could ever set another.)
+        if other.set.wrapping_sub(short(now_ms)) as i32 > AHEAD_MS {
+            return false;
+        }
         let other = BeatState {
             tempo: if usize::from(other.tempo) <= TEMPI.len() {
                 other.tempo
@@ -260,20 +278,42 @@ mod tests {
         for order in [[0, 1, 2], [2, 1, 0], [1, 0, 2], [2, 0, 1]] {
             let mut b = BeatState::default();
             for i in order {
-                b.hear(set[i]);
+                b.hear(set[i], 5.0);
             }
             assert_eq!(b, set[2]);
         }
         let mut b = set[1];
         assert!(
-            !b.hear(BeatState::default()),
+            !b.hear(BeatState::default(), 5.0),
             "somebody who knows of none says nothing"
         );
-        b.hear(BeatState {
-            tempo: 77,
-            set: 9,
-            by: 9,
-        });
+        b.hear(
+            BeatState {
+                tempo: 77,
+                set: 9,
+                by: 9,
+            },
+            9.0,
+        );
         assert_eq!(b.bpm(), None);
+        // One from the far future is not believed, and what we set next counts for everyone.
+        let mut b = set[1];
+        assert!(!b.hear(
+            BeatState {
+                tempo: 3,
+                set: 90_000,
+                by: 9
+            },
+            5.0
+        ));
+        let odd = BeatState {
+            tempo: 3,
+            set: 9_000,
+            by: 9,
+        };
+        assert!(b.hear(odd, 5.0));
+        let mine = b.next(1, 6.0, 2);
+        let mut other = odd;
+        assert!(other.hear(mine, 6.0) && other == mine);
     }
 }
