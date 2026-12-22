@@ -45,6 +45,8 @@ pub fn sound(was: Look, b: &EnemyBrain) -> Option<&'static str> {
                 "lacuna_step"
             }
         }
+        Archetype::Blinker if began(Mode::Attack) && now.n == AttackId::Reave => "lacuna_reave",
+        Archetype::Bearer if began(Mode::Attack) => "lintelhob_butt",
         Archetype::Crusher if began(Mode::Attack) => "lodehulk_press",
         Archetype::Boss if super::scales::is(b) => {
             if now.phase == 3 && was.phase == 2 {

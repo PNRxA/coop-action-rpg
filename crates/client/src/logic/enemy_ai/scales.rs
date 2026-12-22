@@ -37,15 +37,18 @@ const MIN_WINDUP: f32 = 0.45;
 const DEATH_LEVEL: f32 = 1.2;
 /// How far above its home the arena reaches.
 const ARENA_HEIGHT: f32 = 400.0;
-/// Half the side of the open eye's box.
-const EYE_HALF: f32 = 13.0;
+/// Half the open eye's box: its glow is wide, but no ordinary blade is long enough from below.
+const EYE_HALF: V2 = V2::new(13.0, 9.0);
+/// Someone standing higher than this over the floor is out of reach of pan, sweep and whirl.
+const LEDGE: f32 = 40.0;
 /// Weights during a tip come this far apart.
 const TIP_LOB_GAP: f32 = 1.7;
 /// It tips the arena only within this share of `arena_half` of its middle: neither side is ever a
 /// corner.
 const TIP_WITHIN: f32 = 0.4;
-/// The box that hurts, and the one that can be hit, while it whirls.
-const WHIRL_HURTS: V2 = V2::new(88.0, 32.0);
+/// The box that hurts, and the one that can be hit, while it whirls. (Its pans reach 84 px out, but
+/// at this height and speed that much could not be jumped: they are light, the drum is what hits.)
+const WHIRL_HURTS: V2 = V2::new(60.0, 38.0);
 const WHIRL_BODY: V2 = V2::new(88.0, 44.0);
 /// Waves leave the beam's middle this far out.
 const WAVE_AT: f32 = 40.0;
@@ -64,7 +67,8 @@ fn windup_for(b: &EnemyBrain, attack: AttackId) -> f32 {
     let w = match attack {
         AttackId::Pan => bp.pan_windup,
         AttackId::Swing => bp.swing_windup,
-        AttackId::Tip => bp.tip_windup,
+        // (Always the same: its clunk falls on the moment the arena goes.)
+        AttackId::Tip => return bp.tip_windup,
         AttackId::Summon => bp.summon_windup,
         AttackId::Plumbfall => bp.plumb_windup,
         AttackId::Whirl => bp.whirl_windup,
@@ -153,10 +157,10 @@ pub fn eye_box(b: &EnemyBrain, feet: V2) -> Option<Rect> {
     eye_open(b).then(|| {
         let e = eye(b, feet);
         Rect::new(
-            e.x - EYE_HALF,
-            e.y - EYE_HALF,
-            2.0 * EYE_HALF,
-            2.0 * EYE_HALF,
+            e.x - EYE_HALF.x,
+            e.y - EYE_HALF.y,
+            2.0 * EYE_HALF.x,
+            2.0 * EYE_HALF.y,
         )
     })
 }
@@ -221,7 +225,12 @@ pub(super) fn strike_box(b: &EnemyBrain) -> Option<[f32; 4]> {
                 .contains(&since)
                 .then_some(bp.pan_box)
         }
-        AttackId::Swing => (b.t > bp.swing_time - bp.swing_live).then_some(bp.swing_box),
+        AttackId::Swing => {
+            let since = bp.swing_time - b.t;
+            (bp.swing_from..bp.swing_from + bp.swing_live)
+                .contains(&since)
+                .then_some(bp.swing_box)
+        }
         _ => None,
     }
 }
@@ -321,7 +330,12 @@ pub(super) fn tick(b: &mut EnemyBrain, s: &Sense) -> Drive {
                 if a == AttackId::Swing && dx.abs() > bp.swing_range || a == AttackId::None {
                     a = AttackId::Weights;
                 }
-                let a = rouse::boss_answer(b, a, t);
+                let mut a = rouse::boss_answer(b, a, t);
+                if on_ledge(b, s, t)
+                    && matches!(a, AttackId::Pan | AttackId::Swing | AttackId::Whirl)
+                {
+                    a = AttackId::Weights;
+                }
                 b.k = match a {
                     AttackId::Pan => per_phase(&bp.pan_drops, b.phase).max(1),
                     _ => 1,
@@ -337,6 +351,13 @@ pub(super) fn tick(b: &mut EnemyBrain, s: &Sense) -> Drive {
             }
         }
     }
+}
+
+/// Whether `t` stands up on something (not just jumping).
+fn on_ledge(b: &EnemyBrain, s: &Sense, t: V2) -> bool {
+    let i = s.targets.iter().position(|p| *p == t);
+    let jumps = i.and_then(|i| s.airborne.get(i)).is_some_and(|a| *a);
+    b.home.y - t.y > LEDGE && !jumps
 }
 
 fn start(b: &mut EnemyBrain, s: &Sense, a: AttackId, t: V2) {

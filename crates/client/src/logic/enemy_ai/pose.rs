@@ -120,9 +120,12 @@ pub fn pre_impact(b: &EnemyBrain) -> bool {
     }
     let ai = &b.def.ai;
     match (b.def.archetype, b.n) {
-        (Archetype::Turret, _) => b.t > ai.attack_time - ai.fire_at,
+        (Archetype::Turret, _) | (Archetype::Blinker, AttackId::Throw) => {
+            b.t > ai.attack_time - ai.fire_at
+        }
         (Archetype::Boss, AttackId::Slam) => b.t > ai.boss.slam_time - ai.boss.slam_impact_at,
         (Archetype::Boss, AttackId::Perch) => b.cd > 0.0,
+        (Archetype::Boss, AttackId::Swing) => b.t > ai.boss.swing_time - ai.boss.swing_from,
         (Archetype::Boss, AttackId::Pan) => b.t > ai.boss.pan_time - ai.boss.pan_impact,
         _ => false,
     }

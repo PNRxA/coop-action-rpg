@@ -59,16 +59,18 @@ pub(super) fn tick(b: &mut EnemyBrain, s: &Sense) -> Drive {
                     }
                     b.k = 0;
                 }
-                AttackId::Throw => {
-                    b.t = ap.attack_time;
-                    throw(b, s.pos);
-                }
                 _ => b.t = ap.attack_time,
             }
             return brake;
         }
         Mode::Attack => {
+            let before = b.t;
             b.t -= dt;
+            // (The weight leaves its hand a moment into the throw.)
+            let release = ap.attack_time - ap.fire_at;
+            if b.n == AttackId::Throw && before > release && b.t <= release {
+                throw(b, s.pos);
+            }
             if b.t > 0.0 {
                 return brake;
             }
@@ -177,6 +179,11 @@ fn spot(b: &EnemyBrain, s: &Sense, t: V2) -> Option<V2> {
         .iter()
         .map(|o| V2::new(t.x + side * o, y))
         .find(|p| f.holds(*p, b.size()) && f.clear(*p - V2::new(0.0, CHEST), chest))
+}
+
+/// Roused by a shooter at `t`: whether it has a way to answer him (every other kind: yes).
+pub(super) fn gets_to(b: &EnemyBrain, s: &Sense, t: V2) -> bool {
+    b.def.archetype != super::Archetype::Blinker || b.def.ai.lamp != 0 || spot(b, s, t).is_some()
 }
 
 fn throw(b: &mut EnemyBrain, feet: V2) {

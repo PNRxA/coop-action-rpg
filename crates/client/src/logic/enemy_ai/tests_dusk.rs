@@ -483,7 +483,8 @@ fn its_line_follows_then_stands_still_and_stepping_off_it_is_enough() {
             assert_eq!(b.aim, at, "locked");
         }
         let go = still.is_some() && (b.t < SNIPER_LOCK - LATE || !b.winding_up());
-        h.step(&b, &w, if go { -1.0 } else { 0.0 }, false);
+        let run = if go && h.feet.x > 110.0 { -1.0 } else { 0.0 };
+        h.step(&b, &w, run, false);
         hit |= w.hurts(&b, h.feet);
     }
     assert!(still.is_some() && !hit);
@@ -650,7 +651,7 @@ fn the_assayer_steps_twice_and_slings_a_weight_in_between() {
     let mut w = World::at(V2::ZERO);
     let mut order = Vec::new();
     for i in 0..(60 * 40) {
-        let t = [V2::new(if i % 600 < 300 { 170.0 } else { -170.0 }, 0.0)];
+        let t = [V2::new(if i % 600 < 300 { 100.0 } else { -100.0 }, 0.0)];
         order.extend(telegraphs(&w.step(&mut b, &t)).iter().map(|(a, _)| *a));
     }
     let twice = order
@@ -693,11 +694,17 @@ fn a_lintelhob_is_armoured_above_and_behind_until_its_stone_slips() {
     let t = [V2::new(30.0, 0.0)];
     let ev = w.until(&mut b, &t, 4.0, LIVE);
     assert_eq!(telegraphs(&ev)[0].0, AttackId::Stoop);
-    let (r, _, knock) = b.strike(w.pos).unwrap();
-    assert!(r.intersects(&player(t[0])) && knock >= 1.8);
-    assert!(!r.intersects(&player(V2::new(56.0, 0.0))), "step back");
-    assert!(!r.intersects(&player(V2::new(30.0, -30.0))), "or hop");
-    w.until(&mut b, &t, 1.0, OVER);
+    let mut hit = [false; 3];
+    while let Some((r, _, knock)) = b.strike(w.pos) {
+        assert!(knock >= 1.8);
+        // (Stood there; a step back; a hop.)
+        for (i, at) in [(30.0, 0.0), (58.0, 0.0), (30.0, -30.0)].iter().enumerate() {
+            hit[i] |= r.intersects(&player(V2::new(at.0, at.1)));
+        }
+        w.step(&mut b, &t);
+    }
+    assert_eq!(hit, [true, false, false]);
+    assert_eq!(b.mode, Mode::Recover);
     for k in [side(1.0), side(-1.0), DOWN, UP] {
         assert!(!b.blocks(k), "{k:?}");
     }
@@ -1129,12 +1136,12 @@ fn a_whirl_crosses_the_arena_low_enough_to_jump() {
     w.pos.x = 200.0;
     w.until(&mut b, &[t], 2.0, LIVE);
     let body = b.contact_rect(w.pos);
-    assert!(body.size.y <= 38.0 && body.size.x > b.size().x, "{body:?}");
+    assert!(body.size.y <= 40.0 && body.size.x >= 60.0, "{body:?}");
     assert_eq!(b.contact_damage().unwrap().0, b.scale_damage(b.def.attack));
     assert!(b.hurt_rect(w.pos).size.y < 60.0, "folded: hit it low");
     let n = window(&good_jumps(&b, &w, t.x, 1.0));
     println!("whirl: {n} frames");
-    assert!(n >= 6, "{n}");
+    assert!(n >= 8, "{n}");
     w.until(&mut b, &[t], 4.0, OVER);
     assert!(w.pos.x < -200.0, "to the far side: {}", w.pos.x);
 }
@@ -1149,13 +1156,12 @@ fn weights_and_bobs_miss_whoever_moves() {
         assert!(ev.is_empty());
         for i in 0..200 {
             w.step(&mut b, &[h.feet]);
-            // Strolling back and forth, never still.
-            h.step(&b, &w, if i % 100 < 50 { -1.0 } else { 1.0 }, false);
+            // Strolling on, out from under each.
+            h.step(&b, &w, f32::from(u8::from(i > 14)), false);
             hit |= w.hurts(&b, h.feet);
             stood |= w.hurts(&b, t);
         }
-        assert!(!hit, "phase {phase}");
-        let _ = stood;
+        assert!(!hit && stood, "phase {phase}");
     }
     // Bobs: each has its mark for 0.9 s, and there is room between them.
     let t = V2::new(100.0, 0.0);
@@ -1243,14 +1249,18 @@ fn only_a_light_jump_puts_a_blade_on_the_eye() {
         for i in 0..200 {
             h.step(&b, &w, 0.0, true);
             let up = Rect::new(h.feet.x - 15.0, h.feet.y - 58.0, 30.0, 30.0);
-            frames += u32::from(i > 0 && up.intersects(&eye) && h.feet.y < 0.0);
+            let aside = Rect::new(h.feet.x + 2.0, h.feet.y - 30.0, 30.0, 24.0);
+            let meets = up.intersects(&eye) || aside.intersects(&eye);
+            frames += u32::from(i > 0 && meets && h.feet.y < 0.0);
         }
         frames
     };
     let (light, heavy) = (reaches(-20.0), reaches(24.0));
+    // Standing under it no blade is long enough.
+    assert!(eye.pos.y + eye.size.y < -58.0 - 12.0);
     println!("eye in reach: light {light} frames, heavy {heavy}");
-    assert!(light >= 45, "{light}");
-    assert!(heavy * 4 <= light, "{heavy} vs {light}");
+    assert!(light >= 30, "{light}");
+    assert!(heavy * 6 <= light, "{heavy} vs {light}");
     // From afar a level or a climbing shot gets there.
     let from = V2::new(180.0, -17.0);
     let to = eye.center();
@@ -1469,6 +1479,86 @@ fn the_fight_resets_only_once_the_arena_is_level() {
     assert_eq!((b.phase, b.hp, b.mode), (0, b.max_hp, Mode::Idle));
     assert_eq!(b.sprite_anim(V2::ZERO), "rest");
     assert!(b.contact_damage().is_none(), "dormant: harmless");
+}
+
+/// The boss's sounds hold the wind-up and the blow: the blow falls where they crash.
+#[test]
+fn the_blows_fall_on_their_sounds() {
+    for phase in 1..=3 {
+        for (attack, crash) in [
+            (AttackId::Pan, 0.78),
+            (AttackId::Swing, 0.65),
+            (AttackId::Tip, 1.32),
+        ] {
+            let mut b = boss();
+            let mut w = World::arena();
+            b.phase = phase;
+            b.r = (0..)
+                .find(|r| boss::pattern_attack(&b.def.ai.boss, phase, *r) == attack)
+                .unwrap();
+            let t = [V2::new(70.0, 0.0)];
+            w.until(&mut b, &t, 1.0, |b| b.winding_up());
+            assert_eq!(b.n, attack);
+            let mut secs = 0.0;
+            loop {
+                w.step(&mut b, &t);
+                secs += DT;
+                let blow = match attack {
+                    AttackId::Tip => b.mode == Mode::Attack,
+                    _ => b.strike(w.pos).is_some(),
+                };
+                if blow {
+                    break;
+                }
+            }
+            assert!((secs - crash).abs() <= 0.1, "{attack:?} p{phase}: {secs}");
+        }
+    }
+}
+
+#[test]
+fn what_happens_is_heard_on_puppets_too() {
+    use super::cues::{Look, sound};
+    let cases: [(&str, V2, &[&str]); 7] = [
+        ("thudkin", V2::new(90.0, 0.0), &["thudkin_land"]),
+        ("glintwing", V2::new(150.0, 0.0), &["glintwing_shot"]),
+        ("lacuna", V2::new(150.0, 0.0), &["lacuna_step", "lacuna_reave"]),
+        ("assayer", V2::new(150.0, 0.0), &["assayer_step", "lacuna_reave"]),
+        ("lintelhob", V2::new(26.0, 0.0), &["lintelhob_butt"]),
+        ("lodehulk", V2::new(26.0, 0.0), &["lodehulk_press"]),
+        ("splicer", V2::new(150.0, 0.0), &["splicer_snap"]),
+    ];
+    for (key, t, want) in cases {
+        let mut b = brain(key);
+        let mut w = World::at(V2::new(0.0, if key == "glintwing" { -70.0 } else { 0.0 }));
+        w.allies = vec![(9, V2::new(-40.0, 0.0))];
+        // It sees a snapshot every sixth tick.
+        let mut p = brain(key);
+        let (mut was, mut heard) = (Look::of(&p), Vec::new());
+        for i in 0..(60 * 6) {
+            w.step(&mut b, &[t]);
+            if i == 200 && key == "splicer" {
+                b.take_hit_from(1, side(1.0));
+            }
+            if i % 6 == 0 {
+                p.restore(&b.wire());
+            }
+            heard.extend(sound(was, &p));
+            was = Look::of(&p);
+        }
+        for s in want {
+            assert!(heard.contains(s), "{key}: {s} in {heard:?}");
+        }
+    }
+    let t = V2::new(60.0, 0.0);
+    let (mut b, mut w) = boss_at(2, AttackId::Tip, t);
+    w.until(&mut b, &[t], 2.0, LIVE);
+    let was = Look::of(&b);
+    w.until(&mut b, &[t], 9.0, OVER);
+    assert_eq!(sound(was, &b), Some("poise_level"));
+    let was = Look::of(&b);
+    b.phase = 3;
+    assert_eq!(sound(was, &b), Some("poise_line_snap"));
 }
 
 /// Every sheet row the Plumbless kinds' states ask for, and the drawn points the roster copies.

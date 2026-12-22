@@ -2204,7 +2204,7 @@
         "bolt_speed": 400.0,
         "projectile": 26,
         "muzzle": [
-          15,
+          12,
           -7
         ],
         "hover_height": 76.0,
@@ -2246,30 +2246,30 @@
       "chase_speed": 36.0,
       "aggro": 200.0,
       "sounds": {
-        "attack": "lacuna_reave",
+        "attack": "lacuna_fade",
         "death": "lacuna_death",
         "attacks": {
           "step": "lacuna_fade",
-          "reave": "lacuna_reave"
+          "reave": "flyer_dive_attack"
         }
       },
       "ai": {
         "windup": 0.55,
         "step_windup": 0.65,
         "step_time": 0.34,
-        "step_beside": 26.0,
+        "step_beside": 22.0,
         "steps": 1,
         "cooldown": 1.2,
-        "range": 30.0,
+        "range": 26.0,
         "keep_away": 70.0,
         "attack_time": 0.2,
         "recover_time": 1.5,
         "stun_damage_mul": 1.3,
         "strike": [
-          0,
-          -34,
-          32,
-          34
+          4,
+          -42,
+          24,
+          30
         ],
         "patrol_radius": 36.0,
         "rouse": {
@@ -2293,7 +2293,7 @@
         26
       ],
       "sprite_feet": [
-        22,
+        24,
         47
       ],
       "hp": 150,
@@ -2307,23 +2307,23 @@
       "poise": true,
       "loot_rolls": 2,
       "sounds": {
-        "attack": "lintelhob_butt",
+        "attack": "flyer_dive_attack",
         "death": "lintelhob_death",
         "block": "lintelhob_clang"
       },
       "ai": {
         "windup": 0.6,
         "cooldown": 1.1,
-        "range": 34.0,
-        "bash_speed": 80.0,
+        "range": 28.0,
+        "bash_speed": 90.0,
         "bash_time": 0.22,
         "recover_time": 1.4,
         "turn_time": 0.4,
         "strike": [
-          4,
-          -22,
-          30,
-          22
+          6,
+          -24,
+          16,
+          24
         ],
         "patrol_radius": 50.0,
         "rouse": {
@@ -2388,7 +2388,7 @@
         22
       ],
       "sprite_feet": [
-        18,
+        17,
         39
       ],
       "hp": 78,
@@ -2428,7 +2428,7 @@
         40
       ],
       "sprite_feet": [
-        26,
+        29,
         63
       ],
       "hp": 162,
@@ -2443,11 +2443,11 @@
       "poise": true,
       "loot_rolls": 4,
       "sounds": {
-        "attack": "lacuna_reave",
+        "attack": "lacuna_fade",
         "death": "assayer_death",
         "attacks": {
-          "step": "assayer_step",
-          "reave": "lacuna_reave",
+          "step": "lacuna_fade",
+          "reave": "flyer_dive_attack",
           "throw": "assayer_throw"
         }
       },
@@ -2455,29 +2455,30 @@
         "windup": 0.55,
         "step_windup": 0.6,
         "step_time": 0.34,
-        "step_beside": 28.0,
+        "step_beside": 24.0,
         "steps": 2,
         "throw_windup": 0.65,
         "throw_range": 230.0,
         "cooldown": 1.0,
-        "range": 36.0,
+        "range": 32.0,
         "keep_away": 78.0,
         "attack_time": 0.2,
         "recover_time": 1.4,
         "stun_damage_mul": 1.3,
         "strike": [
-          0,
-          -40,
-          38,
+          4,
+          -55,
+          30,
           40
         ],
         "lamp": 28,
         "pace": 170.0,
         "flight_min": 0.6,
         "flight_max": 1.2,
+        "fire_at": 0.083,
         "muzzle": [
-          16,
-          -32
+          28,
+          -27
         ],
         "patrol_radius": 40.0,
         "rouse": {
@@ -2535,8 +2536,8 @@
       "ai": {
         "cooldown": 1.3,
         "muzzle": [
-          4,
-          -66
+          10,
+          -118
         ],
         "rouse": {
           "secs": 8.0,
@@ -2580,30 +2581,31 @@
             1,
             2
           ],
-          "pan_windup": 0.85,
+          "pan_windup": 0.7,
           "pan_time": 0.45,
           "pan_impact": 0.08,
           "pan_live": 0.14,
-          "pan_at": 67.0,
+          "pan_at": 68.0,
           "pan_box": [
-            46,
-            -36,
-            42,
-            36
+            49,
+            -20,
+            38,
+            20
           ],
           "pan_drops": [
             1,
             1,
             2
           ],
-          "swing_windup": 0.7,
+          "swing_windup": 0.57,
           "swing_time": 0.4,
-          "swing_live": 0.25,
+          "swing_from": 0.083,
+          "swing_live": 0.167,
           "swing_box": [
-            8,
-            -28,
-            82,
-            28
+            0,
+            -30,
+            88,
+            30
           ],
           "swing_range": 92.0,
           "tip_windup": 1.3,
@@ -2623,7 +2625,7 @@
           "shard_spread": 46.0,
           "shard_height": 170.0,
           "whirl_windup": 0.7,
-          "whirl_speed": 300.0,
+          "whirl_speed": 340.0,
           "eye": [
             [
               -1,

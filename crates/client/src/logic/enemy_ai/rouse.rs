@@ -21,8 +21,8 @@
 
 use super::super::math::{V2, approach};
 use super::{
-    Archetype, AttackId, Drive, EnemyBrain, HitResult, Mode, Sense, ambusher, roller, splicer,
-    warden,
+    Archetype, AttackId, Drive, EnemyBrain, HitResult, Mode, Sense, ambusher, blinker, roller,
+    splicer, warden,
 };
 
 /// A hit from further than this (px from the shooter's chest to the body) is a far one. The
@@ -269,8 +269,11 @@ pub(super) fn tick(b: &mut EnemyBrain, s: &Sense) -> Option<Drive> {
     let d = t - s.pos;
     let level = d.y.abs() < LEVEL;
     // Its longer reach gets to him right now (a roll only along his floor).
-    let shoots =
-        b.cd <= 0.0 && rp.range > 0.0 && (level || rp.height > 0.0) && d.length() <= b.reach();
+    let shoots = b.cd <= 0.0
+        && rp.range > 0.0
+        && (level || rp.height > 0.0)
+        && d.length() <= b.reach()
+        && blinker::gets_to(b, s, t);
     let mends =
         b.def.archetype == Archetype::Mender && b.cd <= 0.0 && s.wounded || splicer::wants(b, s);
     if b.phase == COVER {
