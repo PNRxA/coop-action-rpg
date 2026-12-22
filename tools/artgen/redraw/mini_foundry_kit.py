@@ -109,6 +109,28 @@ class F(T.Q):
         return p
 
 
+def _bulk(m):
+    """The big pieces of a mask: scraps under a quarter of the largest go."""
+    left, found = m.copy(), []
+    while left.any():
+        y, x = (int(v[0]) for v in np.nonzero(left))
+        k = np.zeros_like(m)
+        k[y, x] = True
+        while True:
+            n = R.dilate(k, diag=True) & left
+            if n.sum() == k.sum():
+                break
+            k = n
+        found.append(k)
+        left &= ~k
+    top = max((int(k.sum()) for k in found), default=0)
+    out = np.zeros_like(m)
+    for k in found:
+        if 4 * int(k.sum()) >= top:
+            out |= k
+    return out
+
+
 def fall_apart(src, parts, floor, steps=(0.3, 0.62, 0.88, 1.0), cold_from=2, ground=True, tag="", extra=None):
     """The last frames of a death: whole parts come off, fall and settle, then the fire goes out.
 
@@ -123,6 +145,7 @@ def fall_apart(src, parts, floor, steps=(0.3, 0.62, 0.88, 1.0), cold_from=2, gro
             own[i] = left & (src.ell(g[0], g[1], g[2], g[2]) if isinstance(g, tuple) else g)
             left &= ~own[i]
     own.update({i: left for i, q in enumerate(parts) if q[0] is None})
+    own = {i: _bulk(m) for i, m in own.items()}
     X, Y = R.grid(src.w, src.h)
     out = []
     for k, t in enumerate(steps):

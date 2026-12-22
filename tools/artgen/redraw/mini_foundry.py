@@ -619,34 +619,39 @@ def strongbox(x=32, lift=0.0, lean=0.0, sx=1.0, sy=1.0, ajar=0.0, dial=0.0, eye=
     ft = [(x + a, FL - b) for a, b in feet]
     claw_foot(p, q((-7, 0))[0], ft[1], -1, False, toes[1])
     claw_foot(p, q((9, 0))[0], ft[2], 1, False, toes[2])
-    side, front, whole = q((-17, 0), (-17, 36), (-9, 37), (-9, -1)), q((-9, -1), (-9, 37), (17, 36), (17, 0)), q((-17, 0), (-17, 36), (-9, 37), (17, 36), (17, 0), (-9, -1))
+    side, front, whole = q((-17, 0), (-17, 39), (-9, 40), (-9, -1)), q((-9, -1), (-9, 40), (17, 39), (17, 0)), q((-17, 0), (-17, 39), (-9, 40), (17, 39), (17, 0), (-9, -1))
     m = p.poly(whole)
     p.ring(m)
     p.put(m, ENAMEL[3])
     p.put(p.poly(side) & m, ENAMEL[2])
     p.put(p.poly(front) & m, ENAMEL[4])
-    p.put(p.poly(q((9, 0), (17, 0), (17, 37), (13, 37))) & m, ENAMEL[5])
+    p.put(p.poly(q((9, 0), (17, 0), (17, 40), (13, 40))) & m, ENAMEL[5])
     p.put(p.poly(q((-9, -1), (17, 0), (17, 7), (-9, 12))) & m, ENAMEL[3])
-    e = p.poly(q((-10, -1), (-10, 37), (-7.6, 37), (-7.6, -1))) & m
+    e = p.poly(q((-10, -1), (-10, 40), (-7.6, 40), (-7.6, -1))) & m
     p.put(e, BRASS[3])
     p.put(e & ~R.shift(e, -1, 0), BRASS[5])
-    e = p.poly(q((15, 0), (15, 37), (17.4, 37), (17.4, 0))) & m
+    e = p.poly(q((15, 0), (15, 40), (17.4, 40), (17.4, 0))) & m
     p.put(e, BRASS[5])
-    p.rivets([q((-8.4, v))[0] for v in (5, 13, 21, 29)] + [q((15.8, v))[0] for v in (5, 13, 21, 29)], BRASS)
-    for v in (8, 26):                                                # hinges of an older, honest life
+    p.rivets([q((-8.4, v))[0] for v in (5, 13, 21, 29, 35)] + [q((15.8, v))[0] for v in (5, 13, 21, 29, 35)], BRASS)
+    for v in (8, 28):                                                # hinges of an older, honest life
         h = p.poly(q((-17, v), (-17, v + 3.4), (-11.4, v + 3.6), (-11.4, v))) & m
         p.put(h, IRON[3])
         p.put(h & ~R.shift(h, 0, 1), IRON[4])
-    # plinth and cornice
-    for v0, v1, w in ((-1.6, 2.2, 18.4), (34.6, 38.6, 18.8), (38.4, 41.2, 14.6)):
+    # plinth, cornice, and a pediment with horns
+    for sg in (-1, 1):
+        g = p.blob(q((sg * 12, 40), (sg * 12.4, 45), (sg * 15, 48), (sg * 20, 50.4), (sg * 18.4, 45), (sg * 18, 40)))
+        p.plate(g, BRASS, 4 if sg > 0 else 3, 1, 1)
+    g = p.blob(q((-9, 40), (-7, 45), (0, 47.6), (7, 45), (9, 40)))
+    p.plate(g, IRON, 3, 1, 0)
+    p.plate(p.blob(q((-2.6, 46), (-2.6, 49), (0, 51), (2.6, 49), (2.6, 46))), BRASS, 4, 1, 1)
+    for v0, v1, w in ((-1.6, 2.2, 18.4), (37.6, 42, 18.8)):
         c = p.poly(q((-w, v0 + 0.6), (-w, v1), (w, v1), (w, v0 + 0.6), (-9, v0)))
         p.plate(c, IRON, 4, 1, 1)
         p.put(c & p.poly(q((-20, v0 - 3), (-20, v1 + 3), (-9, v1 + 3), (-9, v0 - 3))), IRON[3])
-        p.put(c & p.poly(q((6, v0 - 3), (6, v1 + 3), (15, v1 + 3), (15, v0 - 3))) & ~R.shift(c, 0, -1) & False, IRON[5])
     claw_foot(p, q((-13, 0))[0], ft[0], -1, True, toes[0])
     claw_foot(p, q((14, 0))[0], ft[3], 1, True, toes[3])
     # the eye: a combination dial
-    c = q((4, 29))[0]
+    c = q((4, 31.6))[0]
     d = p.ell(c[0], c[1], 5.6, 5.4)
     p.ring(d, ENAMEL[1])
     p.tone(d, BRASS, p.ball_t(c[0], c[1], 5.6, 5.4), outline=False, th=(0.2, 0.42, 0.72, 2))
@@ -660,10 +665,12 @@ def strongbox(x=32, lift=0.0, lean=0.0, sx=1.0, sy=1.0, ajar=0.0, dial=0.0, eye=
         z = p.ell(a[0], a[1], 2.1 if eye == 1 else 2.6, 2.1 if eye == 1 else 2.6) & i
         p.put(z, E[4] if eye == 1 else E[5])
         p.put(p.ell(a[0] + 0.3, a[1] - 0.3, 1.1, 1.1) & i, E[5] if eye == 1 else E[6])
-    lid = p.poly(q((-3, 37), (-3, 31.6 - lidded * 5.6), (4, 32.8 - lidded * 5.6), (11, 30.6 - lidded * 5.6), (11, 37))) & R.dilate(d)
-    p.put(lid, IRON[3])
-    lo = lid & ~R.shift(lid, 0, -1)
-    p.put(lo, IRON[1])
+    if lidded > 0:
+        lid = p.ell(c[0], c[1], 4.4, 4.3) & (R.grid(64, 64)[1] < c[1] - 4.4 + 8.8 * lidded)
+        p.put(lid, IRON[4])
+        p.put(lid & ~R.shift(lid, 0, -1), IRON[1])
+    brow = p.poly(q((-3, 38), (-3, 36.2), (4, 34.8), (11, 36.6), (11, 38)))
+    p.put(brow, IRON[2])
     # the mouth: a round hole with bolts for teeth
     c = q((4, 13.4))[0]
     rx, ry = 11.6 * sx + bulge, 11.4 * sy + bulge
@@ -702,6 +709,9 @@ def strongbox(x=32, lift=0.0, lean=0.0, sx=1.0, sy=1.0, ajar=0.0, dial=0.0, eye=
     ring_ = lambda k, t: [(dc[0] + (K.cos(j * math.pi / 14) * ax[0] * rx + K.sin(j * math.pi / 14) * b[0] * ry) * k + nrm[0] * t,   # noqa: E731
                            dc[1] + (K.cos(j * math.pi / 14) * ax[1] * rx + K.sin(j * math.pi / 14) * b[1] * ry) * k + nrm[1] * t) for j in range(28)]
     th = 2.6
+    sink = max(y for t in (0, th) for _, y in ring_(0.96, t)) - (FL - 0.6)
+    if sink > 0:                                                     # it lies on the floor, not in it
+        dc = (dc[0], dc[1] - sink)
     body = R.empty(64, 64)
     for t in (0, 0.9, 1.8, th):
         body |= p.poly(ring_(0.96, t))
@@ -757,35 +767,209 @@ def strongbox_frames():
         a, b = K.sin(f * math.pi / 3), K.cos(f * math.pi / 3)
         walk.append(S(lift=0.8 * abs(b) - 0.4, lean=4.5 * a, dial=f * 30, spin=f * 10, f=f % 4, tag="strongbox.walk",
                       feet=((-14 + 3 * b, max(0, -a) * 5), (-7 - 3 * b, max(0, a) * 3), (8 - 3 * b, max(0, a) * 3), (15 + 3 * b, max(0, -a) * 3))))
-    aw = [S(x=31, lift=0, lean=-7, dial=-30, spin=20, leak=1, feet=((-14, 0), (-7, 0), (8, 0), (15, 1)), f=0, tag="strongbox.aw"),
-          S(x=30, lift=1, lean=-15, dial=-90, eye=2, spin=60, ajar=14, heat=1.4, feet=((-13, 0), (-6, 0), (11, 3), (18, 6)), toes=(0, 0, -14, -14), f=1, tag="strongbox.aw"),
-          S(x=30, lift=2, lean=-21, dial=-150, eye=2, spin=100, ajar=22, heat=1.8, feet=((-12, 0), (-4, 0), (13, 6), (20, 10)), toes=(0, 0, -24, -24), f=2, tag="strongbox.aw")]
-    a = [S(x=33, lift=1, lean=13, dial=0, eye=2, ajar=84, heat=1.8, feet=((-18, 2), (-12, 1), (6, 0), (13, 0)), toes=(16, 16, 0, 0), f=0, tag="strongbox.a"),
-         S(x=35, lift=-1, lean=17, dial=10, eye=2, ajar=0, leak=2, spin=30, feet=((-17, 1), (-11, 0), (6, 0), (12, 0)), toes=(10, 0, 0, 0), coins=((57, 23, 0), (60, 36, 1)), f=1, tag="strongbox.a"),
+    aw = [S(x=32, lift=0, lean=-7, dial=-30, spin=20, leak=1, feet=((-14, 0), (-7, 0), (8, 0), (15, 1)), f=0, tag="strongbox.aw"),
+          S(x=33, lift=1, lean=-13, dial=-90, eye=2, spin=60, ajar=14, heat=1.4, feet=((-13, 0), (-6, 0), (11, 3), (18, 6)), toes=(0, 0, -14, -14), f=1, tag="strongbox.aw"),
+          S(x=35, lift=1, lean=-18, dial=-150, eye=2, spin=100, ajar=22, heat=1.8, feet=((-12, 0), (-4, 0), (13, 6), (19, 9)), toes=(0, 0, -24, -24), f=2, tag="strongbox.aw")]
+    a = [S(x=32, lift=1, lean=12, dial=0, eye=2, ajar=84, heat=1.8, feet=((-18, 2), (-12, 1), (6, 0), (13, 0)), toes=(16, 16, 0, 0), f=0, tag="strongbox.a"),
+         S(x=31, lift=-1, lean=15, dial=10, eye=2, ajar=0, leak=2, spin=30, feet=((-17, 1), (-11, 0), (6, 0), (12, 0)), toes=(10, 0, 0, 0), coins=((58, 34, 0), (60, 44, 1)), f=1, tag="strongbox.a"),
          S(x=33, lift=0, lean=7, dial=20, ajar=50, heat=1.2, feet=((-15, 0), (-9, 0), (7, 0), (14, 0)), f=2, tag="strongbox.a")]
     wide = ((-19, 0), (-11, 0), (12, 0), (20, 0))
     bw = [S(lift=-2, sy=0.92, sx=1.04, dial=60, feet=((-16, 0), (-8, 0), (9, 0), (17, 0)), lidded=0.2, f=0, tag="strongbox.bw"),
           S(lift=-4, sy=0.80, sx=1.12, dial=-60, eye=2, lidded=0.1, feet=wide, f=1, tag="strongbox.bw"),
           S(lift=-5, sy=0.70, sx=1.18, dial=-90, eye=2, lidded=0.1, feet=wide, spin=30, f=2, tag="strongbox.bw")]
-    b = [S(lift=4, sy=1.12, sx=0.92, lean=6, dial=0, eye=2, feet=((-15, 1), (-8, 1), (6, 2), (12, 3)), toes=(24, 24, 24, 24), f=0, tag="strongbox.b"),
-         S(lift=2, sy=1.02, sx=0.98, lean=0, dial=60, eye=2, feet=((-16, 0), (-8, 2), (9, 2), (17, 0)), toes=(10, 0, 0, -10), f=1, tag="strongbox.b"),
+    b = [S(lift=3, sy=1.05, sx=0.94, lean=6, dial=0, eye=2, feet=((-15, 1), (-8, 1), (6, 2), (12, 3)), toes=(24, 24, 24, 24), f=0, tag="strongbox.b"),
+         S(lift=1, sy=1.0, sx=0.98, lean=0, dial=60, eye=2, feet=((-16, 0), (-8, 2), (9, 2), (17, 0)), toes=(10, 0, 0, -10), f=1, tag="strongbox.b"),
          S(lift=-4, sy=0.82, sx=1.10, lean=0, dial=90, eye=1, feet=wide, puff=((6, 58, 3), (58, 58, 3), (11, 60, 2.4), (53, 60, 2.4)), f=2, tag="strongbox.b")]
     cw = [S(lean=6, lift=0, dial=30, leak=1, spin=20, bulge=0.3, feet=((-15, 0), (-8, 0), (8, 0), (15, 0)), puff=((22, 9, 2),), f=0, tag="strongbox.cw"),
           S(x=30, lean=13, lift=0, dial=20, eye=2, leak=2, spin=60, bulge=0.9, sx=1.04, feet=((-17, 1), (-9, 0), (9, 0), (17, 0)), puff=((20, 10, 2.6), (15, 6, 2)), f=1, tag="strongbox.cw"),
-          S(x=29, lean=19, lift=0, dial=10, eye=2, leak=2, spin=100, bulge=1.5, sx=1.06, feet=((-18, 3), (-10, 1), (10, 0), (18, 0)), toes=(18, 10, 0, 0), puff=((17, 13, 3.2), (11, 9, 2.6), (17, 5, 2.2)), f=2, tag="strongbox.cw")]
+          S(x=27, lean=17, lift=0, dial=10, eye=2, leak=2, spin=100, bulge=1.5, sx=1.06, feet=((-18, 3), (-10, 1), (10, 0), (18, 0)), toes=(18, 10, 0, 0), puff=((14, 12, 3.2), (8, 8, 2.6), (14, 4, 2.2)), f=2, tag="strongbox.cw")]
     c = [S(x=(28, 29, 29, 30)[f], lean=(-2, 3, 2, 4)[f], dial=(0, 20, -20, 0)[f], eye=2, ajar=(92, 84, 92, 78)[f], heat=(2.0, 1.7, 2.0, 1.4)[f], feet=((-16, 0), (-9, 0), (9, 0), (17, 0)),
            coins=(((56, 24, 0),), ((58, 32, 1),), ((55, 20, 2),), ())[f], f=f, tag="strongbox.c") for f in range(4)]
     tired = [S(x=30, lift=-4 - H[f] * 0.7, lean=7 + H[f], sy=0.96, dial=80, lidded=0.62, ajar=100 + H[f] * 4, heat=0.8 + 0.2 * H[f], feet=((-17, 0), (-9, 0), (9, 0), (16, 0)),
-               coins=((57, 60, 1),), f=f, tag="strongbox.tired") for f in range(4)]
-    hurt = [S(x=30, lift=1, lean=-13, dial=-90, eye=2, ajar=60, heat=1.2, feet=((-14, 0), (-7, 0), (9, 1), (17, 3)), toes=(0, 0, -10, -10), coins=((56, 18, 0), (50, 8, 1)), tag="strongbox.hurt"),
+               coins=((58, 59, 1),), f=f, tag="strongbox.tired") for f in range(4)]
+    hurt = [S(x=32, lift=1, lean=-12, dial=-90, eye=2, ajar=60, heat=1.2, feet=((-14, 0), (-7, 0), (9, 1), (17, 3)), toes=(0, 0, -10, -10), coins=((56, 18, 0), (50, 8, 1)), tag="strongbox.hurt"),
             S(x=31, lift=0, lean=-6, dial=-40, ajar=36, heat=1.0, tag="strongbox.hurt")]
     last = S(x=30, lift=-6, lean=9, sy=0.96, dial=90, eye=0, lidded=0.4, ajar=104, heat=1.4, feet=((-20, 0), (-11, 0), (10, 0), (18, 0)), tag="strongbox.death")
-    parts = ((None, 0, 0, 0),)
-    death = [S(x=30, lift=2, lean=-17, dial=-120, eye=2, ajar=80, heat=2, feet=((-13, 0), (-6, 0), (11, 3), (19, 6)), toes=(0, 0, -20, -20), coins=((56, 14, 0), (48, 5, 1), (59, 26, 2)), tag="strongbox.death"),
-             last, *fall_apart(last, parts, FL, tag="strongbox")]
+    parts = ((None, 0, 0, 0), (last.poly([(12, 25), (27, 25), (24, 58), (8, 58)]), -7, -82, 0), (last.poly([(26, 24), (56, 30), (52, 41), (40, 35), (24, 39)]), 7, 84, 4),
+             (last.poly([(0, 0), (64, 0), (64, 28), (54, 29), (12, 22), (0, 24)]), -4, -14, 14), (last.poly([(29, 57), (64, 56), (64, 64), (27, 64)]), 0, 0, 0))
+
+    def spill(p, k):
+        for n, (u, v) in enumerate(((54, 61), (59, 61), (57, 58), (8, 61), (61, 58), (50, 61))[:2 * k]):
+            g = p.ell(u, v, 2.4, 1.6)
+            p.ring(g)
+            p.put(g, BRASS[4])
+            p.put(g & ~R.shift(g, 0, 1), BRASS[6])
+    death = [S(x=34, lift=1, lean=-15, dial=-120, eye=2, ajar=80, heat=2, feet=((-13, 0), (-6, 0), (11, 3), (19, 6)), toes=(0, 0, -20, -20), coins=((56, 14, 0), (48, 5, 1), (59, 26, 2)), tag="strongbox.death"),
+             last, *fall_apart(last, parts, FL, tag="strongbox", extra=spill)]
     return dict(rest=rest, idle=idle, walk=walk, a_windup=aw, a=a, b_windup=bw, b=b, c_windup=cw, c=c, tired=tired, hurt=hurt, death=death)
 
 
+# --- Old Gantry (80x80, box 34x28 at x 40, its floor at y 60) -------------------------------------
+def grab(p, c, spread, r, heat=0.0, size=1.0, deg=0.0, bite=False):
+    """The claw: a brass knuckle and three fingers. spread 0 = shut .. 1 = wide; c = the middle of the knuckle."""
+    q = local(c, deg, size, size)
+    for side in (0, -1, 1):                                          # the middle finger hangs behind
+        if side == 0:
+            pts = ((0, 2), (0.6, 8), (0, 13))
+            rr = dim(r)
+        else:
+            o = 3.5 + 7.5 * spread
+            pts = ((side * 3, 1), (side * (o + 3.4), 5.4), (side * (o + 2.4), 10), (side * (1.0 + 7.0 * spread), 15.5))
+            rr = r if side > 0 else r
+        pts = q(*pts)
+        n = len(pts) - 1
+        m = R.empty(p.w, p.h)
+        for i, (a, b) in enumerate(zip(pts, pts[1:])):
+            m |= p.taper(a, b, 2.7 - 1.9 * i / n, 2.7 - 1.9 * (i + 1) / n)
+        p.ring(m, rr[1])
+        p.put(m, rr[4])
+        p.put(m & ~R.shift(m, -1, 1), rr[5])
+        p.put(m & ~R.shift(m, 1, -1), rr[3])
+        if side:
+            j = p.ell(pts[1][0], pts[1][1], 1.5, 1.5)
+            p.put(j, BRASS[5])
+        if heat:
+            p.put(m & p.ell(pts[-1][0], pts[-1][1], 3.0, 3.6), E[3 if heat < 1 else 4])
+    k = p.poly(q((-5, -3), (5, -3), (6.4, 0.6), (4.6, 4), (-4.6, 4), (-6.4, 0.6)))
+    p.plate(k, BRASS, 4, 1, 1)
+    p.put(k & p.poly(q((-7, 1.6), (7, 1.6), (7, 5), (-7, 5))), BRASS[3])
+
+
+def links(p, a, b, r=IRON):
+    """Three or more heavy links from a to b."""
+    d = math.hypot(b[0] - a[0], b[1] - a[1])
+    n = max(1, int(round(d / 4.2)))
+    for i in range(n + 1):
+        t = i / n
+        c = (a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t)
+        m = p.ell(c[0], c[1], 2.4 if i % 2 == 0 else 1.2, 2.7)
+        p.ring(m, INK)
+        p.put(m, r[4])
+        p.put(m & ~R.shift(m, -1, 0), r[5])
+        if i % 2 == 0:
+            p.put(p.rect(c[0] - 0.5, c[1] - 1, c[0] + 0.4, c[1] + 0.6) & m, r[1])
+
+
+def gantry(x=40, y=60, lean=0.0, sway=(0, 14), spread=0.35, eye=1, heat=1.0, look=(0, 0), lid=0.0, spin=0, cheek=0.0, trolley=(0, 0, 0), cdeg=0.0, claw_heat=0.0,
+           tuck=False, puff=(), hold=0, arms=(0, 0), f=0, tag="", ground=False, sparks=()):
+    """y: the cab's floor; sway: the claw's knuckle from the middle of the cab's floor; hold: a hot ingot in it;
+    trolley: (dx, dy, tilt) of the wheels on top; look: where the eye turns; arms: droop of the two side lamps' jibs."""
+    p = F(80, 80)
+    for a in puff:
+        p.steam(*a, soft=True)
+    q0 = local((x, y), lean)
+    q = lambda *pts: q0(*[(u, -v) for u, v in pts])                  # noqa: E731
+    # chain and claw below
+    kn = (x + sway[0], y + sway[1])
+    if not tuck:
+        links(p, q((0, 1))[0], (kn[0], kn[1] - 4))
+    if hold:
+        g = p.poly(local((kn[0], kn[1] + 10), cdeg)((-4.6, 3.6), (-3.4, -3.4), (3.4, -3.4), (4.6, 3.6)))
+        p.ring(g, E[1])
+        p.put(g, E[4 if hold == 1 else 5])
+        p.put(g & ~R.shift(g, 0, 1), E[5 if hold == 1 else 6])
+        p.put(g & ~R.shift(g, 0, -1), E[3])
+    grab(p, kn, spread, IRON, claw_heat, 1.0, cdeg)
+    # the trolley: a yoke and two flanged wheels
+    tq0 = local((q((0, 28))[0][0] + trolley[0], q((0, 28))[0][1] + trolley[1]), lean * 0.4 + trolley[2])
+    tq = lambda *pts: tq0(*[(u, -v) for u, v in pts])                # noqa: E731
+    yk = p.poly(tq((-4, -3), (-7, 4), (-14, 6), (-14, 9.6), (14, 9.6), (14, 6), (7, 4), (4, -3)))
+    p.plate(yk, IRON, 3, 1, 1)
+    for u in (-10, 10):
+        c = tq((u, 11.5))[0]
+        w = p.ell(c[0], c[1], 5.4, 5.4)
+        p.ring(w, IRON[1])
+        p.tone(w, IRON, p.ball_t(c[0], c[1], 5.4, 5.4), outline=False, th=(0.2, 0.42, 0.72, 2))
+        h = p.ell(c[0], c[1], 3.4, 3.4)
+        p.put(h, SOOT[2])
+        for j in range(2):
+            a, b = K.polar(*c, 3, spin + j * 90), K.polar(*c, 3, spin + 180 + j * 90)
+            p.put(p.line((a[0] - 0.5, a[1] - 0.5), (b[0] - 0.5, b[1] - 0.5)) & h, IRON[5])
+        p.put(p.ell(c[0], c[1], 1.4, 1.4), BRASS[5])
+    # counterweight behind, winch drum in front: the shoulders of the thing
+    cw = p.poly(q((-22, 21), (-15, 22), (-15, 6), (-20, 5), (-23, 9)))
+    p.plate(cw, SOOT, 4, 1, 1)
+    p.put(cw & p.poly(q((-30, 13), (-10, 14), (-10, 11.6), (-30, 10.6))), BRASS[4])
+    # the cab
+    whole = q((-17, 3), (-17.6, 23), (-13, 28), (12, 28), (17.6, 22), (18.6, 9), (14, 1), (-13, 0))
+    m = p.poly(whole)
+    p.ring(m)
+    p.put(m, IRON[4])
+    p.put(m & p.poly(q((-19, -2), (-19, 30), (-9, 30), (-10, -2))), IRON[3])
+    p.put(m & p.poly(q((-19, -2), (20, -2), (20, 5.4), (-19, 5.4))), IRON[2])
+    p.put(m & p.poly(q((9, 30), (20, 30), (20, 6), (15, 6), (15, 21))), IRON[5])
+    st = m & p.poly(q((-19, 24.4), (20, 24.4), (20, 21.2), (-19, 21.2)))
+    p.put(st, BRASS[4])
+    p.put(st & ~R.shift(st, 0, -1), BRASS[3])
+    p.put(st & p.poly(q((4, 26), (20, 26), (20, 20), (4, 20))) & R.shift(st, 0, -1), BRASS[5])
+    p.rivets([q((u, 23))[0] for u in (-14, -8, 9, 14)], BRASS, 6)
+    p.rivets([q((-13.4, v))[0] for v in (17, 10)], IRON, 5)
+    seam_ = p.line(*q((-9.6, 20), (-10, 1))) & m
+    p.put(seam_, IRON[1])
+    # a roof lip like a cap's brim, over the eye
+    # the furnace eye
+    c = q((4.6, 12.6))[0]
+    d = p.ell(c[0], c[1], 9.4, 8.8)
+    p.ring(d & m | d, IRON[1])
+    p.tone(d, BRASS, p.ball_t(c[0], c[1], 9.4, 8.8), outline=False, th=(0.2, 0.42, 0.72, 2))
+    g = p.ell(c[0], c[1], 7.0, 6.4)
+    p.put(R.dilate(g) & d, BRASS[1])
+    p.fire(g, heat if eye else 0.1, f)
+    if not eye:
+        p.put(g, SOOT[1])
+        p.put(g & p.poly([(c[0] - 9, c[1] + 3), (c[0] + 9, c[1] + 3), (c[0] + 9, c[1] + 9), (c[0] - 9, c[1] + 9)]), E[2])
+    else:
+        i = p.ell(c[0] + look[0], c[1] + look[1], 3.3 if eye == 1 else 2.6, 4.2 if eye == 1 else 5.0) & g
+        p.put(i, E[1])
+        p.put(p.ell(c[0] + look[0] + 0.6, c[1] + look[1] - 1.2, 1.2, 1.2) & i, E[6])
+    if lid > 0:
+        X, Y = R.grid(80, 80)
+        l = g & (Y < c[1] - 6.4 + 12.8 * lid)
+        p.put(l, IRON[3])
+        p.put(l & ~R.shift(l, 0, -1), IRON[1])
+    br = p.poly(q((-6.6, 21.6), (-6.0, 19.0 - (1.0 if eye == 2 else 0)), (4, 18.4 - (2.0 if eye == 2 else 0)), (16.6, 17.0), (17.4, 20.4), (12, 22)))
+    p.plate(br, IRON, 5, 1, 2)
+    # its fairlead: the lip the chain runs through
+    fl = p.poly(q((-6, 2), (-4.4, -2.6), (4.4, -2.6), (6, 2)))
+    p.plate(fl, BRASS, 4, 1, 1)
+    for u, v in sparks:
+        p.put(p.rect(u, v, u + 1, v + 1), E[5])
+    return p.done(ground, tag)
+
+
+def gantry_frames():
+    G = gantry
+    H = (0, 1, 2, 1)
+    rest = [G(y=46 + (H[f] > 1), sway=(0, 5), tuck=True, spread=0.0, eye=0, lid=0.0, f=f, tag="gantry.rest") for f in range(4)]
+    idle = [G(y=56 + (H[f] > 0), sway=((-3, -1, 3, 1)[f], 8 - (H[f] > 0)), cdeg=(6, 2, -6, -2)[f], spread=0.3 + 0.06 * H[f], look=((0, 0), (1, 0), (2, 0), (1, 0))[f], f=f, tag="gantry.idle") for f in range(4)]
+    aw = [G(y=54, sway=(0, 9), spread=0.6, look=(0, 2), f=0, tag="gantry.aw"),
+          G(y=49, sway=(0, 7), tuck=True, spread=0.9, eye=2, look=(0, 2), heat=1.4, f=1, puff=((14, 28, 2.4), (66, 28, 2.4)), tag="gantry.aw"),
+          G(y=46, sway=(0, 6), tuck=True, spread=1.15, eye=2, look=(0, 2.4), heat=1.9, claw_heat=1, f=2, puff=((10, 24, 3), (70, 24, 3), (6, 18, 2), (74, 18, 2)), tag="gantry.aw")]
+    a = [G(y=42, sway=(0, 5), tuck=True, spread=0.75, eye=2, heat=1.9, look=(0, 3), claw_heat=1, f=0, trolley=(0, -3, 0), tag="gantry.a"),
+         G(y=48, sway=(0, 2), tuck=True, spread=1.1, eye=2, heat=1.6, look=(0, 3), f=1, trolley=(0, 1, 0), sparks=((14, 54), (64, 53), (10, 47), (68, 46), (20, 57), (58, 57)), tag="gantry.a"),
+         G(y=46, sway=(0, 4), tuck=True, spread=0.95, heat=1.0, look=(0, 2), lean=3, f=2, tag="gantry.a")]
+    bw = [G(y=55, sway=(3, 9), cdeg=-10, spread=0.2, hold=1, look=(1, 1), f=0, tag="gantry.bw"),
+          G(y=54, lean=7, sway=(12, 6), cdeg=-38, spread=0.2, hold=1, eye=2, heat=1.4, look=(2, 1), f=1, tag="gantry.bw"),
+          G(y=53, lean=12, sway=(19, 1), cdeg=-62, spread=0.2, hold=2, eye=2, heat=1.9, look=(3, 1), claw_heat=0.5, f=2, tag="gantry.bw")]
+    b = [G(y=55, lean=-9, sway=(-9, 8), cdeg=36, spread=1.0, eye=2, heat=1.8, look=(-1, 0), f=0, tag="gantry.b"),
+         G(y=55, lean=-4, sway=(-12, 6), cdeg=44, spread=0.9, eye=2, heat=1.4, f=1, tag="gantry.b"),
+         G(y=56, lean=2, sway=(3, 9), cdeg=-10, spread=0.5, f=2, tag="gantry.b")]
+    cw = [G(x=39, y=56, lean=-6, sway=(-6, 8), cdeg=18, spread=0.15, hold=1, spin=20, look=(1, 0), f=0, tag="gantry.cw"),
+          G(x=38, y=56, lean=-14, sway=(-12, 6), cdeg=34, spread=0.15, hold=1, spin=50, eye=2, heat=1.4, look=(2, 0), f=1, puff=((67, 17, 2.4),), tag="gantry.cw"),
+          G(x=37, y=56, lean=-20, sway=(-15, 3), cdeg=46, spread=0.15, hold=2, spin=80, eye=2, heat=1.9, look=(3, 0), f=2, puff=((66, 14, 3), (72, 10, 2.4)), tag="gantry.cw")]
+    c = [G(x=40, y=56, lean=13, sway=((-13, 6), (-10, 8), (-13, 6), (-8, 8))[f], cdeg=(34, 24, 34, 20)[f], spread=(0.9, 0.2, 0.9, 0.3)[f], hold=(0, 1, 0, 1)[f], spin=30 * f, eye=2, heat=1.7, look=(3, 0),
+           sparks=(((18, 12), (12, 15)), ((15, 13),), ((19, 13), (11, 11)), ((14, 15),))[f], f=f, tag="gantry.c") for f in range(4)]
+    tired = [G(y=47, lean=9 + H[f], sway=(-2, 2), tuck=True, spread=0.95, heat=0.35 + 0.1 * H[f], lid=0.55, look=(1, 3), trolley=(2, 0, -14), f=f,
+               puff=((60 + f, 14 - f * 2, 1.6 + 0.4 * f),), tag="gantry.tired") for f in range(4)]
+    hurt = [G(y=55, lean=-15, sway=(9, 9), cdeg=-24, spread=1.0, heat=0.7, lid=0.4, look=(-2, -1), trolley=(0, 0, 12), sparks=((60, 30), (64, 24)), tag="gantry.hurt"),
+            G(y=56, lean=-7, sway=(4, 9), cdeg=-12, spread=0.7, heat=0.9, lid=0.2, look=(-1, 0), trolley=(0, 0, 5), tag="gantry.hurt")]
+    last = G(y=47, lean=14, sway=(-3, 2), tuck=True, spread=1.1, heat=0.9, lid=0.3, trolley=(4, -1, -20), tag="gantry.death")
+    parts = ((None, 0, 0, 0),)
+    death = [G(y=50, lean=-19, sway=(9, 6), cdeg=-20, spread=1.2, eye=2, heat=2.0, trolley=(-2, -2, 16), sparks=((60, 20), (66, 26), (57, 14)), tag="gantry.death"),
+             last, *fall_apart(last, parts, 60, tag="gantry", ground=False)]
+    return dict(rest=rest, idle=idle, a_windup=aw, a=a, b_windup=bw, b=b, c_windup=cw, c=c, tired=tired, hurt=hurt, death=death)
+
+
 ENEMIES = {"grist": rows(grist_frames), "slagwife": rows(slagwife_frames), "wheeze": rows(wheeze_frames),
-           "strongbox": rows(strongbox_frames)}
+           "strongbox": rows(strongbox_frames), "gantry": rows(gantry_frames)}
 ENEMY_FX = {}
