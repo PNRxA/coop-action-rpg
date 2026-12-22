@@ -36,6 +36,8 @@ WEAPON_SKILLS = ["thornblade", "longedge", "stonebreak", "reedlance", "fangwork"
                  "reaping"]
 RANGED_SKILLS = ["quickstring", "windlass", "skipstone"]        # bow, arbalest, sling (docs/RANGED.md)
 RANGED_GEAR = (*range(33, 48), *range(54, 57))                  # tiers I to V, then VI: looks of items
+MAGIC_SKILLS = ["mothlight", "threadwork", "smoulder"]          # wisplamp, spindle, censer (docs/MAGIC.md)
+MAGIC_GEAR = range(57, 75)                                      # tiers I to VI
 
 
 def dye_table():
@@ -228,6 +230,9 @@ for ci, sk_id in enumerate(WEAPON_SKILLS):
 for ci, sk_id in enumerate(RANGED_SKILLS):
     SKILL_REWARDS[sk_id] = {10: ("badge", ("bow", "arbalest", "sling")[ci]), 25: ("weapon", 48 + ci),
                             40: ("weapon", 51 + ci), 50: ("plate", ("fletched", "arbalester", "rippled")[ci])}
+for ci, sk_id in enumerate(MAGIC_SKILLS):                       # the same for the magic ones
+    SKILL_REWARDS[sk_id] = {10: ("badge", ("wisplamp", "spindle", "censer")[ci]), 25: ("weapon", 75 + ci),
+                            40: ("weapon", 78 + ci), 50: ("plate", ("mothlit", "threadbound", "smouldering")[ci])}
 
 BOSS_REWARDS = {
     "colossus": [("headgear", "Lantern-Cage Helm"), ("top", "Colossus Plate"), ("cape", "Lantern on a Pole"),
@@ -354,19 +359,22 @@ PLATES = [   # nameplate / title styles: id, num, name, rgb, outline glow. Appen
     ("sealbound", 6, "Sealbound", (120, 232, 214), True),
     ("fletched", 7, "Fletched", (255, 140, 165), True), ("arbalester", 8, "Arbalester", (186, 156, 255), True),
     ("rippled", 9, "Rippled", (112, 178, 255), True),
+    ("mothlit", 10, "Mothlit", (206, 255, 190), True), ("threadbound", 11, "Threadbound", (255, 112, 210), True),
+    ("smouldering", 12, "Smouldering", (255, 104, 84), True),
 ]
 STANCES = [("steady", 0, "Steady", "idle"), ("relaxed", 1, "Hand on Hip", "idle_b"),
            ("proud", 2, "Arms Folded", "idle_c")]
 # Append only: the number (index + 1) is saved and sent, and outfit codes hold at most 31.
 BADGES = ["lantern", "blade", "hammer", "staff", "boot", "shield", "heart", "anvil", "key", "coin", "compass",
           "star", "crown", "flame", "moth", "camera", "leaf", "gale", "fathom", "seal", "beacon",
-          "bow", "arbalest", "sling"]
+          "bow", "arbalest", "sling", "wisplamp", "spindle", "censer"]
 BADGE_NAMES = {"lantern": "Lantern", "blade": "Crossed Blades", "hammer": "Hammer", "staff": "Staff",
                "boot": "Winged Boot", "shield": "Bark Shield", "heart": "Heart", "anvil": "Anvil", "key": "Key",
                "coin": "Coin", "compass": "Compass", "star": "Star", "crown": "Crown", "flame": "Flame",
                "moth": "Moth", "camera": "Snapshot", "leaf": "Leaf", "gale": "Gale Plume",
                "fathom": "Fathom Line", "seal": "Trial Seal", "beacon": "Falselight Beam",
-               "bow": "Drawn Bow", "arbalest": "Arbalest", "sling": "Loaded Sling"}
+               "bow": "Drawn Bow", "arbalest": "Arbalest", "sling": "Loaded Sling",
+               "wisplamp": "Loosed Wisp", "spindle": "Wound Spindle", "censer": "Lit Censer"}
 
 COMPANION_HINTS = {   # where to find them, for the Companions tab (the rest: `hint`)
     "wickling": "Something is at Odile's candles in Lanternrest. Ask her",
@@ -518,7 +526,7 @@ def catalogue():
         for i, entry in enumerate(P.VARIANTS[layer]):
             num = i + 1
             iid = f"{layer}_{num:02d}"
-            if layer in GEAR and num <= LEGACY[layer] or layer == "weapon" and num in RANGED_GEAR:
+            if layer in GEAR and num <= LEGACY[layer] or layer == "weapon" and (num in RANGED_GEAR or num in MAGIC_GEAR):
                 s = src("gear")
             elif ("item", iid) in srcs:
                 s = srcs[("item", iid)]
@@ -638,7 +646,7 @@ def thumbnails(out_root, cat, dyes):
             small = frame[14:30, 17:33]
             crop = np.repeat(np.repeat(small, 2, axis=0), 2, axis=1)
         else:
-            ox, oy = (14, 15) if it.get("weapon_class") == "sling" else THUMB_ORIGIN[layer]     # it hangs low
+            ox, oy = (14, 15) if it.get("weapon_class") in ("sling", "censer") else THUMB_ORIGIN[layer]     # it hangs low
             crop = frame[oy:oy + THUMB, ox:ox + THUMB]
         if crop.shape[:2] != (THUMB, THUMB):
             pad = np.zeros((THUMB, THUMB, 4), dtype=np.uint8)

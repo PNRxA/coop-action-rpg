@@ -87,7 +87,8 @@ the aim, the far arm (`arm_b`) stretched out with the bow, the near one drawing 
 with an elbow set by hand (`Pose.fore`). `Pose.draw` is how far the string is drawn (None = an
 ordinary row), `Pose.nocked` whether an arrow lies on it, `Pose.throw` the phase of a sling in the
 slash rows. Bows, arbalests and slings are `redraw/doll_ranged.py` (weapon 33 and up, in threes):
-new weapon variants go at the end of its `WEAPON`. Strings and cords are `thread`s: outlined against
+the wisplamps, spindles and censers of docs/MAGIC.md are `redraw/doll_magic.py` (57 and up, in threes; lamps and
+pots are hand-placed `Stamp`s): new weapon variants go at the end of its `WEAPON`. Strings and cords are `thread`s: outlined against
 the background, not on the body.
 
 ### Death / hats / ground
