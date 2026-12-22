@@ -157,6 +157,7 @@ impl Game {
                     _ => {}
                 }
             }
+            ServerMsg::ZoneMemo(m) if !s.zone.awaiting_welcome => Self::zone_memo_heard(s, m),
             ServerMsg::WorldPage(page) => s.store.page = Some(page),
             _ => {}
         }

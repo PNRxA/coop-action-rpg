@@ -96,8 +96,9 @@ Operations (`StoreOp`): `Put`, `Take`, `Move`, `Trade` (both sides give, the ser
   one request changes is saved together. Add your operations to `custody/tests.rs`.
 - **Zones**: `ZoneWelcome::seed` is a random number of the zone's current population (renewed by
   a rest nobody is there to see); roll elites and rare foes from it. The zone's authority keeps
-  anything else with `ClientMsg::ZoneMemo { key, value, until_rest }`; it comes back in
-  `ZoneWelcome::memos` and is relayed to the zone.
+  anything else with `Game::zone_memo` (`ClientMsg::ZoneMemo { key, value, until_rest }`); it comes
+  back in `ZoneWelcome::memos` and is relayed to the zone: `s.zone.seed`, `s.zone.memos`. Playing
+  alone there is no server and the seed is 0: roll your own for the session.
 
 ## Files
 
