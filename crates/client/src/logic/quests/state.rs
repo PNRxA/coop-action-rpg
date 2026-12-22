@@ -388,6 +388,23 @@ impl QuestSave {
         notes
     }
 
+    /// Whether another kill like `ev` would still count for an active quest that names its kind
+    /// ("any foe" and "any elite" are found elsewhere too).
+    pub fn wants_kill(&self, cat: &QuestCatalog, ev: &QuestEvent, w: &dyn QuestWorld) -> bool {
+        self.active.iter().any(|(id, p)| {
+            cat.quest(id)
+                .and_then(|q| q.steps.get(p.step))
+                .is_some_and(|step| {
+                    step.objectives.iter().enumerate().any(|(i, o)| {
+                        p.counts.get(i).copied().unwrap_or(0) < o.count
+                            && matches!(o.kind, ObjKind::Kill { kind: Some(_), .. })
+                            && !o.is_state()
+                            && match_event(o, ev, w) > 0
+                    })
+                })
+        })
+    }
+
     /// Periodic check: state objectives (zone, place, items, skill levels, flags, party) and
     /// race timers (`dt` seconds since the last call).
     pub fn tick(&mut self, cat: &QuestCatalog, dt: f32, w: &mut dyn QuestWorld) -> Vec<Note> {

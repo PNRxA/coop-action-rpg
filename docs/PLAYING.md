@@ -34,6 +34,14 @@ game). The builds are not code-signed or notarised:
 3. Players can join and leave at any time; the world code is just a name you agree on. The last
    address and code are remembered. **Solo** needs no server.
 
+## Resting
+
+Foes you beat stay down, whatever you do next, until someone rests at a shrine or waypoint (Up,
+**Rest**). Resting fills your health and kindle (not within a few seconds
+of a fight), sets where you return after a fall, and brings the fallen back all
+over the world, for everyone playing in it. Rest when a quest or bounty needs more of them, or to
+train. Bosses wait in their arenas again by themselves.
+
 ## Menus
 
 - **Title screen** -> **character select**: up to 8 save slots showing Combat / Total level,
@@ -46,8 +54,8 @@ game). The builds are not code-signed or notarised:
 - **Help**: how to play, by topic (basics, growing, world, together, style), and the controls
   for the device you are using, with your current bindings.
 - **Hints**: the first time something new matters (a skill point to spend, a resource node, a
-  relic, a waypoint, the mirror, the Sounding, the Trial Gate, a trial's lantern, a world
-  event, another player nearby) a small
+  relic, a waypoint, foes that stay down, the mirror, the Sounding, the Trial Gate,
+  a trial's lantern, a world event, another player nearby) a small
   "Tip" box shows at the right edge, once per character. It goes by itself, or when you do what it
   says, and never stops play; turn them off in Settings -> Gameplay.
 - **Character menu**: inventory, character, quests, skills, kit and wardrobe tabs; the

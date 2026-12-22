@@ -1667,6 +1667,9 @@ impl Game {
                     if matches!(o.goal, Goal::Collect { .. }) {
                         out.push(dim("The items are taken when you turn it in.".into()));
                     }
+                    if matches!(o.goal, Goal::Defeat { .. }) {
+                        out.push(dim("Resting brings fallen foes back.".into()));
+                    }
                 }
             }
             Key::Active(i) => {
@@ -1677,6 +1680,9 @@ impl Game {
                         a.current(c),
                         a.goal.target()
                     )));
+                    if matches!(a.goal, Goal::Defeat { .. }) {
+                        out.push(dim("Resting brings fallen foes back.".into()));
+                    }
                     out.extend(self.bounty_reward_lines(a.material));
                 }
             }

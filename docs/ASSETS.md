@@ -320,7 +320,7 @@ is skipped with a warning). The drawings are the `VFX` tables of `tools/artgen/r
 | `hit_sparks` (`blade`, `blunt`, `pierce`, `crit`, `clank`), `hit_spark` | our blows landing or turned aside; the small star for tools, bombs and allies' hits |
 | `dash_puff`, `land_dust`, `jump_dust`, `wall_dust` | movement |
 | `ability_*`, `special_*`, `brim_wave`, `cast_gather`, `barkward_shell`, `mend_channel` | abilities, class specials, casts (`nodes/kit_fx.rs`, table `ART`); area cells are as wide as the hit circle |
-| `heal_aura`, `revive`, `level_up` (every tenth level), `skill_up`, `charge_ready`, `kindred_strike`, `discovery`, `glint_rich` | one-shots (`FxLayer::play`) |
+| `heal_aura`, `rest` (someone rests at a shrine), `revive`, `level_up` (every tenth level), `skill_up`, `charge_ready`, `kindred_strike`, `discovery`, `glint_rich` | one-shots (`FxLayer::play`) |
 | `projectile_impact`, `hostile_impact` | a shot ends: ours, theirs |
 | `enemy_spawn`, `hostile_blast`, `hostile_slam` (`fuse`, `burst`), `landing_mark`, `warn_mark` | foes: arriving, area hits, falling rocks, the alert mark (tinted by the telegraph colour) |
 | `status_marks`, `hunt_mark`, `ping_marks` | marks over heads and places: one silhouette per kind |
@@ -398,7 +398,7 @@ Generated audio lives in `audio/sfx/` (78 files) and `audio/music/` (6 loops), e
 (`world/`, events `ambience_crystal` / `ambience_foundry`; the ruins keep `ambience_cave`);
 footsteps per surface `footstep_moss_*`, `footstep_crystal_*`, `footstep_metal_*` (stone keeps
 `player_footstep`); hazards `steam_vent`, `vent_warning`, `platform_crumble`, `conveyor_loop`;
-`waypoint_activate`, `waypoint_travel`; enemies `bulwark_bash`/`bulwark_block` (Anvilback),
+`waypoint_activate`, `waypoint_travel`, `rest`, `rest_far` (someone rested here / elsewhere); enemies `bulwark_bash`/`bulwark_block` (Anvilback),
 `burrower_dig`/`burrower_erupt`, `lobber_launch`/`lobber_burst`, `swarm_buzz`/`swarm_dart`,
 `kilnwraith_roar`/`_dash`/`_dive`/`_fan`. Round 3 (act 4, about 4,900 ElevenLabs credits):
 music `exploration_gale` (the Galewell) and `boss_soughmother` (third boss), the ambience bed

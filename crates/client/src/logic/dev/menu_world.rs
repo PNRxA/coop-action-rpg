@@ -10,7 +10,8 @@ pub fn rows(names: &Names, view: &View) -> Vec<Row> {
         Row::heading("Enemies"),
         Row::action("Kill all", "kill all"),
         Row::action("Kill those near", "kill near"),
-        Row::action("Wake the fallen", "respawn"),
+        Row::action("Wake the fallen here", "respawn"),
+        Row::action("Rest (the world's fallen return)", "rest"),
         Row::toggle("Freeze enemies", "freeze", c.freeze_ai),
         Row::action("Open gates and levers", "open"),
     ];

@@ -1,0 +1,37 @@
+# Smoke stage "rest-moment": resting at the hub's shrine with real keys. Starts at the shrine
+# (--solo --zone=hub --quest-at=26,24): the stage's console lines let a shellgrub bite and kill it at
+# 6.5 s, --hurt-self takes more health. Resting right after is refused, a few seconds later it works: sit, light, dim, the health bar fills.
+wait 7.0
+state hurt
+key W                # Up at the shrine: the menu
+wait 0.5
+shot menu
+check menu
+key Space            # Rest: too soon
+wait 0.3
+shot refused
+wait 5.0
+shot before
+key W
+wait 0.5
+key Space            # Rest
+wait 0.05
+shot rest_1
+wait 0.12
+shot rest_2
+wait 0.12
+shot rest_3
+wait 0.12
+shot rest_4
+wait 0.15
+shot rest_5
+wait 0.2
+shot rest_6
+wait 0.25
+shot rest_7
+wait 0.6
+shot after
+state rested
+key D 0.1            # and up again
+wait 6
+quit

@@ -69,14 +69,24 @@ pub(super) const COMMANDS: &[Command] = &[
     ),
     Command::session(
         Spec::new("respawn", Section::World, "Wakes the zone's fallen enemies, its boss too")
-            .scope(Scope::Authority),
+            .scope(Scope::Authority)
+            .more("At once, in sight or not. In play only a rest brings regular enemies back: `rest` does what a shrine does."),
         |g, s, _| {
-            g.zone_respawn_all(s);
+            g.zone_raise(s);
             let bosses = raise_bosses(s, None);
             say(format!(
                 "the fallen return{}",
                 if bosses > 0 { ", the boss too" } else { "" }
             ))
+        },
+    ),
+    Command::session(
+        Spec::new("rest", Section::World, "Rests as at a shrine: heals you, the world's fallen enemies return")
+            .scope(Scope::Local)
+            .more("Regular enemies stay down until someone rests. Where other players are, those in anyone's sight wait until nobody can see them."),
+        |g, s, _| {
+            g.world_rest(s);
+            say("you rest; the world's fallen return")
         },
     ),
     Command::session(

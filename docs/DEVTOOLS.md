@@ -127,7 +127,7 @@ Layers combine. The nodes that draw them exist only while a layer is on
 | `hitboxes` | your swing (white), what hurts on touch (red), projectiles (orange, hollow while they wait; green once turned around) |
 | `hurtboxes` | you (green), other players (blue), enemies (yellow; orange: takes extra damage; grey: can't be touched) |
 | `tiles` | rock (blue), one-way and moving floors (green), secret walls (pink), spikes and vents (red), gates (orange), wind (yellow); hollow boxes are switched off right now |
-| `ai` | per enemy: id, kind, level, state, time left, cooldown, HP; bosses also phase and stagger hits; a red line to the point an attack is locked on, else a grey one home. Orange text: it hunts someone |
+| `ai` | per enemy: id, kind, level, state, time left, cooldown, HP; bosses also phase and stagger hits; a red line to the point an attack is locked on, else a grey one home. Orange text: it hunts someone. Grey text where a fallen one returns: what it waits for (a rest, being out of sight, a timer) |
 | `net` | who runs the enemies and how often that changed, round trip, traffic, `netsim`, how late each player is shown |
 | `reach` | where a character without unlocks can stand (`logic/reach.rs`), and exits and objects out of reach in red. Worked out in the background once per zone (1 to 10 s in a debug build); the result is also printed |
 | `scene` | nodes, draw calls, lights, particles, enemies, projectiles, orphan nodes |
@@ -294,7 +294,8 @@ character gets up, a trial's lantern is set down.
 | --- | --- | --- |
 | `spawn <enemy> [n] [normal\|elite] [here\|cursor] [x] [y]` | Spawns enemies next to you, or at the mouse cursor. At the zone's level; at most 200 at once. They drop loot and give XP to everyone here but stay down once beaten (a spawned boss doesn't count as beating the real one). x y: an exact position. | the zone's authority runs it (sent there if that isn't you) |
 | `kill [all\|near]` | Kills the zone's enemies, or those near you. Your own hits, big enough: loot, XP and quests count as for any kill. If a friend runs the zone's enemies, burrowed ones may get away. (also `killall`) | local: only you |
-| `respawn` | Wakes the zone's fallen enemies, its boss too | the zone's authority runs it (sent there if that isn't you) |
+| `respawn` | Wakes the zone's fallen enemies, its boss too. At once, in sight or not. In play only a rest brings regular enemies back: `rest` does what a shrine does. | the zone's authority runs it (sent there if that isn't you) |
+| `rest` | Rests as at a shrine: heals you, the world's fallen enemies return. Regular enemies stay down until someone rests. Where other players are, those in anyone's sight wait until nobody can see them. | local: only you |
 | `freeze [on\|off]` | Enemies stand still, or move again. Boss timers stop too; shots already in the air fly on, and touching an enemy still hurts. Ends when you change zones. | the zone's authority runs it (sent there if that isn't you) |
 | `phase <n>` | Skips the zone's boss to a phase (1 starts the fight over) | the zone's authority runs it (sent there if that isn't you) |
 | `event <event> <start\|advance\|end> [zone] [at]` | Starts, advances or ends a world event. start: here, or in the zone named (you travel there), instead of the schedule until it is over; it pays like a real one. advance: a quarter of the goal, credited to everyone here. end: time is up. (at: the start second friends' clients are told.) | every client in the zone runs it |

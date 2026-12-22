@@ -21,7 +21,7 @@
 #
 # Since the skills rebalance enemies have 3x the HP and the bosses ~13x: the --hit-mul values of
 # the fight stages were scaled by the same factors to keep their fight lengths. Regular enemies
-# stay dead for minutes (zone memory); fight stages that need repeated kills pass --respawn.
+# stay dead until someone rests; fight stages that need repeated kills pass --respawn.
 set -uo pipefail
 
 ROOT="${SMOKE_ROOT:-$(cd "$(dirname "$0")/.." && pwd)}"
@@ -82,6 +82,9 @@ conveyor|60||a conveyor belt carries a player standing still on it
 version-mismatch|90||a relay one network version older, then one newer: the connect screen says who must update (no hang, no offline session)
 reconnect|90|core|server unreachable -> clear message, solo; server drops mid-session -> offline, pause menu Reconnect rejoins
 memory|420||zone memory across leave/re-enter with two clients; a rest revives
+rest-rule|180||a cleared zone stays cleared: well past the old 150 s timer, after leaving and coming back, after dying; the quest that wants more says to rest; a rest brings everyone back
+rest-moment|60||the rest itself with real keys at the hub's shrine: refused right after a hit; then sit, light, bell, and health and kindle fill within 1.5 s
+rest-coop|240||a rest with others in the zone: only the fallen off every screen return at once, the rest once nobody sees them, also after the authority left
 boss2|360||Kilnwraith solo
 boss2-coop|420||Kilnwraith co-op: late joiner, authority quits mid-fight
 quest-open|300||quests: a bot plays the opening (tutorial) through dialogue until the main story
@@ -1882,6 +1885,124 @@ stage_memory() {
   grep -q "\[zone\] rested: the world's enemies return" "$D/memb.log" || fail "Bravo did not rest"
   grep -qE "\[zone\] [1-9][0-9]* fallen enemies return in rootwound" "$D/memb.log" || fail "the rest did not bring rootwound's dead back"
   for l in mema memb; do no_errors "$D/$l.log" || fail "errors in $l"; done
+}
+
+# How many of a zone's enemies the last [combat-status] line before `[dev] MARK` shows standing.
+standing_at() { # log mark
+  sed "/^\[dev\] $2\$/q" "$1" | grep "\[combat-status\]" | tail -1 | grep -oE "e[0-9]+:[1-9][0-9]*/" | wc -l
+}
+
+stage_rest-rule() {
+  local L="$D/rest.log" m n
+  cat >"$D/rest.dev" <<'DEV'
+waitfor alive
+quest grub_cull active
+wait 6
+echo START
+kill all
+waitfor clear
+wait 200
+echo WAITED
+tp rootwound
+wait 200
+tp mossgate_walk
+wait 8
+echo BACK
+die
+wait 12
+tp mossgate_walk
+wait 8
+echo DIED
+rest
+wait 8
+echo RESTED
+DEV
+  gd --quit-after 36000 -- --solo --zone=mossgate_walk --exec="$D/rest.dev" --profile=rest-rule >"$L" 2>&1
+  grep -q "^\[dev\] RESTED" "$L" || { grep "\[dev\]" "$L" | tail -5; fail "the script did not finish"; }
+  n=$(standing_at "$L" START)
+  [ "$n" -ge 5 ] || fail "only $n enemies at the start"
+  for m in WAITED BACK DIED; do
+    [ "$(standing_at "$L" $m)" = 0 ] || fail "$m: $(standing_at "$L" $m) enemies came back without a rest"
+  done
+  grep -qE "\[zone\] memory: [0-9]+ enemies, $n still down, 0 back from a rest \(empty (19|2[0-9])[0-9]s\)" "$L" || fail "the cleared zone was not remembered over 200 s"
+  grep -q "\[combat\] respawned" "$L" || fail "the player never died"
+  grep -q "\[quest\] none left here: shellgrub" "$L" || fail "the quest that wants more did not say how"
+  grep -q "\[zone\] $n fallen enemies return in mossgate_walk: $n now, 0 once out of sight" "$L" || fail "the rest did not bring all $n back"
+  [ "$(standing_at "$L" RESTED)" = "$n" ] || fail "after the rest $(standing_at "$L" RESTED) of $n stand"
+  no_errors "$L" || fail "errors in the log"
+}
+
+stage_rest-moment() {
+  local L="$D/moment.log" from
+  gd --quit-after 2400 -- --solo --zone=hub --quest-at=26,24 --hurt-self=4 \
+    --console="wait 2; spawn shellgrub 1 normal here 440 400; wait 4.6; kill all; goto 424 400" --input-script="$ROOT/scripts/input/rest.txt" --profile=rest-moment >"$L" 2>&1
+  grep -q "\[rest\] refused: fighting" "$L" || fail "a rest right after a hit was not refused"
+  from=$(grep -oE "\[rest\] sits down at .* shrine=true hp=[0-9]+/[0-9]+" "$L" | grep -oE "[0-9]+/[0-9]+$")
+  [ -n "$from" ] || fail "no rest at the shrine"
+  [ "${from%/*}" -lt "${from#*/}" ] || fail "nothing to refill ($from): asking healed"
+  grep -qE "\[rest\] done hp=${from#*/}/${from#*/} kindle=[1-9]" "$L" || fail "health or kindle did not fill"
+  grep -q "\[game\] Rested: healed, checkpoint set, the fallen return" "$L" || fail "no line on the HUD"
+  grep -qE "\[audio\].*world_rested=1" "$L" || fail "no sound"
+  grep -qE "\[fx\].* rest=1" "$L" || fail "no light"
+  grep -E "\[ui-check\]" "$L"
+  no_errors "$L" || fail "errors in the log"
+}
+
+stage_rest-coop() {
+  start_server
+  # Slag Galleries, 1664 px wide. Alpha (the authority) clears it and stands at its east end,
+  # Bravo at the west end; Bravo rests. Foes in the middle return at once, those near either of
+  # them don't; when Alpha has left, Bravo's side still waits for Bravo to look away.
+  local C=(--connect="$URL" --world=restc --zone=slag_galleries --invulnerable) W
+  cat >"$D/a.dev" <<'DEV'
+waitfor welcome
+wait 3
+kill all
+waitfor clear 60
+goto 1600 460
+echo CLEARED
+wait 30
+echo LEAVING
+tp hub
+wait 30
+DEV
+  cat >"$D/b.dev" <<'DEV'
+waitfor welcome
+goto 60 460
+wait 6
+echo RESTING
+rest
+wait 34
+echo WATCHED
+goto 1600 460
+wait 8
+echo AWAY
+DEV
+  gd --quit-after 90000 -- "${C[@]}" --name=Alpha --exec="$D/a.dev" --profile=restc-a >"$D/a.log" 2>&1 &
+  local A=$!
+  wait_log "$D/a.log" "^\[dev\] CLEARED" 400 || fail "Alpha did not clear the zone"
+  gd --quit-after 90000 -- "${C[@]}" --name=Bravo --exec="$D/b.dev" --profile=restc-b >"$D/b.log" 2>&1 &
+  local B=$!
+  wait_log "$D/b.log" "^\[dev\] AWAY" 500 || fail "Bravo's script did not finish"
+  stop_client "$A"; stop_client "$B"
+  W=$(grep -oE "\[zone\] [0-9]+ fallen enemies return in slag_galleries: [0-9]+ now, [0-9]+ once out of sight" "$D/a.log" | head -1)
+  echo "   $W"
+  grep -qE "\[rest\] Bravo rested (near us|far away)" "$D/a.log" || fail "Alpha was not told of the rest"
+  local all now later
+  read -r all now later <<<"$(echo "$W" | sed -E 's/.* ([0-9]+) fallen .*: ([0-9]+) now, ([0-9]+) once.*/\1 \2 \3/')"
+  [ "${now:-0}" -ge 1 ] || fail "nobody off screen came back at once"
+  [ "${later:-0}" -ge 1 ] || fail "nobody in sight waited"
+  # While Bravo watches, also under Bravo's own authority, someone still waits.
+  [ "$(standing_at "$D/b.log" WATCHED)" -ge "$now" ] || fail "Bravo never saw the ones that returned"
+  [ "$(standing_at "$D/b.log" WATCHED)" -lt "$all" ] || fail "an enemy came back in Bravo's sight"
+  grep -q "\[combat\] took over: dead=" "$D/b.log" || fail "Bravo never took over"
+  sed '1,/^\[dev\] WATCHED/d' "$D/b.log" | grep -q "returns out of sight" || fail "the waiting ones did not return when Bravo walked off"
+  [ "$(standing_at "$D/b.log" AWAY)" = "$all" ] || fail "only $(standing_at "$D/b.log" AWAY) of $all came back in the end"
+  # Nobody returned on a screen: 180 px up or down plus the margin is the nearest that can be.
+  for W in $(cat "$D/a.log" "$D/b.log" | grep -oE "nearest player [0-9]+" | grep -oE "[0-9]+"); do
+    [ "$W" -ge 276 ] || fail "an enemy returned $W px from a player"
+  done
+  for l in a b; do no_errors "$D/$l.log" || fail "errors in $l"; done
 }
 
 stage_boss2() {

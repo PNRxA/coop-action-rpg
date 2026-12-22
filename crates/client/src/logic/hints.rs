@@ -68,7 +68,7 @@ pub const HINTS: &[Hint] = &[
         "tonic",
         "Basics",
         "Tonics",
-        "{use_potion} drinks a tonic. Rest at a shrine or waypoint ({move_up}) to heal and refill.",
+        "{use_potion} drinks a tonic. Rest at a shrine or waypoint ({move_up}) to refill health and kindle; fallen foes return too.",
         false,
     ),
     h(
@@ -111,6 +111,13 @@ pub const HINTS: &[Hint] = &[
         "World",
         "Waypoints",
         "Press {move_up} to light a waypoint. Lit waypoints rest you and let you travel between them.",
+        true,
+    ),
+    h(
+        "fallen",
+        "World",
+        "The fallen stay down",
+        "Foes you beat don't come back by themselves. Rest at a shrine or waypoint ({move_up}) and they return, all over the world.",
         true,
     ),
     h(

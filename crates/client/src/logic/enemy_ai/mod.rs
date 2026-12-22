@@ -48,8 +48,8 @@ pub use defs::{
 
 use super::math::{Rect, V2, approach};
 
-/// Test hook (`--respawn=<secs>`): respawn delay of regular (non-boss) enemies, as f32 bits
-/// (0 = use the roster's value).
+/// Test hook (`--respawn=<secs>`): timed respawn of regular (non-boss) enemies, as f32 bits
+/// (0 = off: they stay dead until someone rests).
 static RESPAWN_OVERRIDE: AtomicU32 = AtomicU32::new(0);
 
 /// The Sounding's room rules (`logic/sounding.rs`): HP, damage and speed multipliers and the
@@ -557,7 +557,7 @@ pub struct EnemyBrain {
     pub aggro: bool,
     /// Droppers: a ceiling to hang from was found above the spawner.
     pub has_ceiling: bool,
-    /// Boss minion: stays dormant until summoned, never respawns on its own.
+    /// Boss minion: stays dormant until summoned, never respawns on its own or from a rest.
     pub summon_only: bool,
     /// Spawner always spawns an elite.
     pub forced_elite: bool,
@@ -567,7 +567,10 @@ pub struct EnemyBrain {
     players: u32,
     clock: f32,
     stun_t: f32,
+    /// Dead: time until it comes back by itself (infinite: only a rest brings it back).
     respawn_t: f32,
+    /// Dead, and someone rested since: it returns once nobody can see its home.
+    rested: bool,
     flash_t: f32,
     lonely_t: f32,
 }
@@ -607,6 +610,7 @@ impl EnemyBrain {
             clock: home.x * 0.37,
             stun_t: 0.0,
             respawn_t: 0.0,
+            rested: false,
             flash_t: 0.0,
             lonely_t: 0.0,
         };
@@ -1015,11 +1019,7 @@ impl EnemyBrain {
         self.hp -= dmg;
         if self.hp <= 0 {
             self.hp = 0;
-            self.respawn_t = if self.summon_only {
-                f32::INFINITY
-            } else {
-                self.respawn_secs()
-            };
+            self.start_dead();
             self.reset_state();
             return HitResult::Killed;
         }
@@ -1101,22 +1101,30 @@ impl EnemyBrain {
         self.haste = 1.0;
     }
 
-    /// Puppet: the authority reported this enemy dead. Starts the local respawn countdown so a
-    /// client that later takes over authority respawns it on schedule (not instantly).
+    /// It just died: how long it stays dead.
+    fn start_dead(&mut self) {
+        self.rested = false;
+        self.respawn_t = if self.summon_only {
+            f32::INFINITY
+        } else {
+            self.respawn_secs()
+        };
+    }
+
+    /// Puppet: the authority reported this enemy dead. Starts the local countdown (if its kind
+    /// has one) so a client that later takes over authority keeps to the same schedule.
     pub fn mark_dead(&mut self) {
         if self.alive() {
             beacon::on_death(self);
-            self.respawn_t = if self.summon_only {
-                f32::INFINITY
-            } else {
-                self.respawn_secs()
-            };
+            self.start_dead();
         }
         self.hp = 0;
         self.reset_state();
     }
 
-    /// Seconds a dead enemy of this kind stays dead (bosses: their rematch delay).
+    /// Seconds until a dead enemy of this kind comes back by itself. Regular enemies: never
+    /// (infinite; only a rest brings them back), unless `--respawn` or the room's rules say
+    /// otherwise. Bosses: their rematch delay.
     pub fn respawn_secs(&self) -> f32 {
         let o = RESPAWN_OVERRIDE.load(Ordering::Relaxed);
         let room = ROOM_RESPAWN.load(Ordering::Relaxed);
@@ -1125,29 +1133,58 @@ impl EnemyBrain {
             f32::from_bits(room)
         } else if o != 0 && !self.def.is_boss() {
             f32::from_bits(o)
+        } else if self.def.is_boss() {
+            self.def.respawn.unwrap_or(f32::INFINITY)
         } else {
-            self.def.respawn
+            f32::INFINITY
         }
     }
 
-    /// Time until a dead enemy comes back (infinite for dormant boss minions).
+    /// Time until a dead enemy comes back by itself (infinite: it doesn't).
     pub fn respawn_in(&self) -> f32 {
         if self.alive() { 0.0 } else { self.respawn_t }
     }
 
     /// Zone memory: a dead enemy's remaining time, from a snapshot (minions keep sleeping).
     pub fn set_respawn_in(&mut self, secs: f32) {
-        // A negative countdown on the wire means "never" (dormant minions, Sounding rooms).
+        // A negative countdown on the wire means "never by itself" (the usual case).
         if !self.alive() && !self.summon_only && secs.is_finite() && secs >= 0.0 {
             self.respawn_t = secs;
         }
     }
 
-    /// The party rested: dead regular enemies come back on the next tick (not boss minions,
-    /// not a beaten boss).
-    pub fn respawn_soon(&mut self) {
-        if !self.alive() && !self.summon_only && !self.def.is_boss() {
-            self.respawn_t = self.respawn_t.min(0.05);
+    /// Someone in the world rested: a dead regular enemy is called back (not boss minions, not
+    /// a beaten boss, not the foes of a Sounding dive or a Lantern Trial). It returns when
+    /// [`Self::return_now`] says so: at once if nobody can see its home, else once nobody
+    /// does. True if it was called back.
+    pub fn rest(&mut self) -> bool {
+        let room = ROOM_RESPAWN.load(Ordering::Relaxed) != 0;
+        if !self.alive() && !self.summon_only && !self.def.is_boss() && !room {
+            self.rested = true;
+        }
+        self.rested
+    }
+
+    /// Dead, called back by a rest, and not returned yet.
+    pub fn rest_pending(&self) -> bool {
+        !self.alive() && self.rested
+    }
+
+    /// Authority: a dead regular enemy returns on the next tick, whoever is looking (a
+    /// called-back one whose moment has come; the dev command `respawn`). True if it does.
+    pub fn return_now(&mut self) -> bool {
+        let back = !self.alive() && !self.summon_only && !self.def.is_boss();
+        if back {
+            self.respawn_t = 0.0;
+        }
+        back
+    }
+
+    /// Puppet / zone memory: whether a rest already called this dead enemy back.
+    pub fn set_rested(&mut self, ai: &EnemyAi) {
+        self.rested = false;
+        if ai.k == EnemyAi::RESTED {
+            self.rest();
         }
     }
 
@@ -1162,6 +1199,7 @@ impl EnemyBrain {
         self.reset_state();
         self.home = pos;
         self.respawn_t = 0.0;
+        self.rested = false;
         self.events.push(BrainEvent::Respawned);
     }
 
@@ -1207,7 +1245,7 @@ impl EnemyBrain {
         self.clock += dt;
     }
 
-    /// Advances the brain (authority). Respawns at home when the timer runs out.
+    /// Advances the brain (authority). Comes back at home when its timer (if any) runs out.
     pub fn tick(&mut self, s: &Sense) -> Drive {
         let dt = s.dt;
         self.players = s.players.max(1);
@@ -1216,6 +1254,7 @@ impl EnemyBrain {
             self.respawn_t -= dt;
             if self.respawn_t <= 0.0 && !self.summon_only {
                 self.hp = self.max_hp;
+                self.rested = false;
                 self.reset_state();
                 self.lives += 1;
                 self.events.push(BrainEvent::Respawned);
@@ -1299,8 +1338,9 @@ impl EnemyBrain {
     pub fn wire(&self) -> EnemyAi {
         EnemyAi {
             mode: self.mode as u8,
-            // A dead enemy has no state machine running: `t` carries its respawn countdown, so
-            // a later authority (or the zone's retained snapshot) keeps it dead on schedule.
+            // A dead enemy has no state machine running: `t` carries its countdown (negative:
+            // none, it stays dead until a rest) and `k` whether a rest called it back, so a
+            // later authority (or the zone's retained snapshot) continues the same way.
             t: if self.alive() {
                 self.t
             } else if self.respawn_t.is_finite() {
@@ -1311,7 +1351,11 @@ impl EnemyBrain {
             cd: self.cd,
             aim: self.aim.arr(),
             n: self.n as u8,
-            k: self.k,
+            k: if self.rest_pending() {
+                EnemyAi::RESTED
+            } else {
+                self.k
+            },
             r: self.r,
             phase: self.phase,
             meter: rouse::wire(self),

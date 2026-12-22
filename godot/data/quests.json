@@ -903,7 +903,7 @@
    "available": {
     "done": "first_light"
    },
-   "summary": "A stonehorn charged Jory's pack off the terrace. The horn chips would pay for a new one.",
+   "summary": "A stonehorn charged Jory's pack off the terrace. The horn chips would pay for a new one. Fallen stonehorns return when you rest.",
    "steps": [
     {
      "text": "Bring Jory horn chips",
@@ -2057,7 +2057,7 @@
    "act": 4,
    "order": 19,
    "giver": "corra",
-   "summary": "Beyond the Banner Bridges the chasm narrows and breathes. Cross it, silence the pipers, and find the Soughing Throat.",
+   "summary": "Beyond the Banner Bridges the chasm narrows and breathes. Cross it, silence the pipers, and find the Soughing Throat. Rest at a shrine if you need fallen foes back.",
    "steps": [
     {
      "text": "Cross the Banner Bridges",
@@ -2352,7 +2352,7 @@
    "available": {
     "flag": "corra_met"
    },
-   "summary": "Hask has heard about the stone wardens that guard each other's backs. He wants proof they fall.",
+   "summary": "Hask has heard about the stone wardens that guard each other's backs. He wants proof they fall. Resting raises the ones you already broke.",
    "steps": [
     {
      "text": "Break the wards",
@@ -2402,7 +2402,7 @@
    "available": {
     "done": "the_breathing_hall"
    },
-   "summary": "Pipers calling motes out of the dark. Hask doesn't like the tune.",
+   "summary": "Pipers calling motes out of the dark. Hask doesn't like the tune. The ones you silenced play again once you rest.",
    "steps": [
     {
      "text": "Silence the pipers",
@@ -2842,7 +2842,7 @@
    "act": 5,
    "order": 25,
    "giver": "dregs",
-   "summary": "The drowned oarsmen still walk the wrecks and still ask for the toll. They have not taken anyone across in years. Marl will want to know what they carry.",
+   "summary": "The drowned oarsmen still walk the wrecks and still ask for the toll. They have not taken anyone across in years. Marl will want to know what they carry. Those laid low get up again when you rest.",
    "steps": [
     {
      "text": "Collect from the collectors",
@@ -3187,7 +3187,7 @@
    "available": {
     "done": "the_ferrymans_toll"
    },
-   "summary": "The quay bell has lost its rope, and the knelljellies toll whatever hour they like. The lights don't know when to come in.",
+   "summary": "The quay bell has lost its rope, and the knelljellies toll whatever hour they like. The lights don't know when to come in. Resting sets silenced bells tolling again.",
    "steps": [
     {
      "text": "One bell at a time",
@@ -3377,7 +3377,7 @@
    "available": {
     "done": "names_on_the_water"
    },
-   "summary": "Hask wants the brinechoirs quiet. One of you to keep the crowd busy, one of you to find the singer. It can be done alone. It is just ruder.",
+   "summary": "Hask wants the brinechoirs quiet. One of you to keep the crowd busy, one of you to find the singer. It can be done alone. It is just ruder. A choir gathers again once you rest.",
    "steps": [
     {
      "text": "Break up the choir",

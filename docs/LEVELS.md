@@ -313,14 +313,32 @@ each zone, steps into each exit and checks it arrives in the named zone, standin
 - **Zone memory** (protocol v7). A zone nobody is in keeps the last enemy snapshot its
   authority sent, and the server notes when it emptied (kept for up to an hour). The next
   player in becomes its authority and gets both in `ZoneWelcome { entities, empty_secs }`: it
-  continues from the snapshot — wounded enemies stay wounded, the dead stay dead. A dead
-  enemy's snapshot carries its respawn countdown (`EnemyAi::t` while dead), and the countdown
-  keeps running while the zone is empty (`empty_secs` is subtracted). Regular enemies stay dead
-  for `respawn` = 150 s (`enemies.json`; bosses keep their rematch delay; `--respawn=<s>` test
-  hook). **Resting** at a shrine or waypoint sends `GameEvent::WorldRested` to the whole world:
-  every zone's authority brings its dead back at once, and the server forgets the snapshots of
-  empty zones. Offline, the same memory is kept locally per zone. Gates and levers already
-  persist (shared prop state, below); chests stay per player for the session.
+  continues from the snapshot — wounded enemies stay wounded, the dead stay dead. Offline,
+  the same memory is kept locally per zone, for the session. After an hour empty a zone starts
+  fresh; a world everyone has left is forgotten at once. Gates and levers already persist
+  (shared prop state, below); chests stay per player for the session.
+- **Who comes back, and when.** Regular enemies have no timer: they stay dead until someone
+  **rests** at a shrine or waypoint (dying, zone changes and empty zones don't count). A rest
+  sends `GameEvent::WorldRested` to the whole world. The server forgets the snapshots of empty
+  zones, so they start fresh. In an occupied zone every client marks the fallen as called back
+  and the zone's authority returns them (`logic/rest.rs`): if the player who rested is alone
+  there, all at once; else each one as soon as its home is outside every player's possible view
+  (screen, camera look-ahead and 96 px around, clamped to the zone like the camera). Downed and
+  dead players count as looking. Homes in sight from everywhere in a small zone (all of Ivy
+  Cistern) wait until the zone has emptied: whoever enters next finds them back. The mark rides
+  in the snapshot (`EnemyAi::k` = `EnemyAi::RESTED` while dead; the server sets it in its copy
+  too), so it survives a hand-over.
+- **What has its own rule.** Bosses: `respawn` in `enemies.json` (30 s; only bosses may have it),
+  then dormant in the arena; a rest doesn't hurry them in an occupied arena. Boss and piper
+  minions, world-event creatures, Tethered Hall foes and the dev menu's `spawn`: woken only by
+  their owner, never by a rest. Sounding and trial rooms: the fallen stay down (Pack Hunters:
+  25 s), and a rest elsewhere in the world changes nothing in there. `--respawn=<s>` (test hook):
+  regular enemies get a timer, sent as `EnemyAi::t` while dead (negative: none) and running on
+  while the zone is empty (`empty_secs` is subtracted).
+- **What a rest leaves alone.** Resource nodes (own timers per player), chests (one per player and
+  session), levers and lit shrines, things lying on the floor. A gate once open stays open for the session,
+  room gates too, though the room's foes return: a rest never shuts anyone in. Pots and crates are whole
+  again whenever you re-enter the zone, rest or not.
 - **Party roster**: `ServerMsg::Party { members: [{ id, name, zone }] }` goes to the whole world
   whenever someone joins, leaves or changes zone. It feeds the party panel (members elsewhere
   are listed with their zone), the world map and the shrine's *travel to ally*. Chat is
@@ -355,8 +373,8 @@ load with none lit). `--zone=<id>` overrides the entry zone.
 ## Waypoints and fast travel
 
 A zone may have one `waypoint` (`W`). Touching it lights it for this character (saved) and
-sets the checkpoint there. Up at a waypoint opens a menu over the world map: **Rest** (heal,
-respawn point, and `WorldRested`: the world's fallen enemies return), **Travel: <zone>** for
+sets the checkpoint there. Up at a waypoint opens a menu over the world map: **Rest** (health and
+kindle, respawn point, and `WorldRested`: the world's fallen enemies return, see above), **Travel: <zone>** for
 every lit waypoint (the start zone's is always lit), and **Travel to <ally> (<zone>)** for party
 members in other zones — you arrive at that zone's waypoint (or shrine) and, once the
 `ZoneWelcome` tells where they stand, right next to them. Shrines offer Rest and the ally

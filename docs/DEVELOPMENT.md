@@ -106,8 +106,8 @@ menus.
 | `--hurt-self=6` | Drop to 40% HP N seconds in (tests heals, Hearthmend). |
 | `--enemies=stonehorn` | Every spawner spawns that kind. |
 | `--all-elite` | Every enemy is an elite. |
-| `--respawn=12` | Regular enemies respawn after N seconds. |
-| `--rest-after=30` | Rest (revive the world's enemies) after N seconds. |
+| `--respawn=12` | Regular enemies respawn after N seconds (without it: only when someone rests). |
+| `--rest-after=30` | Rest (the world's fallen enemies return) after N seconds. |
 | `--learn-all` | Every ability and both movement unlocks. |
 | `--bar=cinder_bolt,rootquake,spore_veil` | Set the ability bar. |
 | `--relics=venom_gland` | Wear these relics. |

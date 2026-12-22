@@ -47,7 +47,7 @@ pub(super) struct SkillSession {
     /// Which skill the strip under the health bars shows.
     pub strip: crate::logic::social::Strip,
     last_feet: Option<V2>,
-    last_kindle: f32,
+    pub(super) last_kindle: f32,
     /// Seconds of zone haste left.
     pub zone_haste_t: f32,
     run_t: f32,

@@ -194,6 +194,7 @@ fn kill_objectives_optional_and_chain() {
         elite: false,
         boss: false,
     };
+    assert!(s.wants_kill(&cat, &grub, &w) && !s.wants_kill(&cat, &other, &w));
     s.on_event(&cat, &other, &mut w);
     assert_eq!(count(&s, "kill", 0), 0, "other kinds don't count");
     s.on_event(&cat, &grub, &mut w);
@@ -202,6 +203,7 @@ fn kill_objectives_optional_and_chain() {
     let notes = s.on_event(&cat, &grub, &mut w);
     assert!(notes.contains(&Note::Completed("kill".into())), "{notes:?}");
     assert!(notes.contains(&Note::Started("boss".into())));
+    assert!(!s.wants_kill(&cat, &grub, &w), "done: no more wanted");
     assert!(s.is_done("kill") && s.is_active("boss"));
     assert_eq!(s.tracked.as_deref(), Some("boss"));
     // Boss kills are state: a boss already beaten counts at once.

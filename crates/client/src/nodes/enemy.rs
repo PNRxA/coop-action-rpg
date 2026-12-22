@@ -724,14 +724,19 @@ impl EnemyNode {
         self.telegraph_len = secs.max(0.01);
     }
 
-    /// Zone memory: a dead enemy's remaining respawn countdown.
+    /// Zone memory: a dead enemy's remaining countdown (if its kind has one).
     pub fn set_respawn_in(&mut self, secs: f32) {
         self.brain.set_respawn_in(secs);
     }
 
-    /// The party rested: a dead regular enemy comes back on the next tick.
-    pub fn respawn_soon(&mut self) {
-        self.brain.respawn_soon();
+    /// Someone rested: a dead regular enemy is called back (true if so).
+    pub fn rest(&mut self) -> bool {
+        self.brain.rest()
+    }
+
+    /// Authority: a dead regular enemy returns on the next tick (true if it does).
+    pub fn return_now(&mut self) -> bool {
+        self.brain.return_now()
     }
 
     /// Developer tools (authority): the next hit lands.
@@ -923,10 +928,14 @@ impl EnemyNode {
                     self.brain.mark_dead();
                     out.died = true;
                 }
-                // The authority's respawn countdown (zone memory / hand-over).
-                if s.ai.t >= 0.0 {
+                // The authority's countdown, if any, and whether a rest called it back (zone
+                // memory / hand-over).
+                // (A regular enemy without `--respawn` or a room's timer has none, whatever an
+                // older client says.)
+                if s.ai.t >= 0.0 && self.brain.respawn_secs().is_finite() {
                     self.brain.set_respawn_in(s.ai.t);
                 }
+                self.brain.set_rested(&s.ai);
             } else {
                 if was_dead {
                     out.respawned = true;

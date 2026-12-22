@@ -63,8 +63,8 @@ All rates are in `skills.json` `xp` / `kill`:
   dashing in place gives nothing); a teleport doesn't count.
 - **Flat sources** (chests, discoveries, forge work, revives) grow with the skill's level
   (`level_scale_pct`) so they stay meaningful.
-- **Respawn loop** (resting revives every enemy): farming the same enemies is ordinary play at
-  matched level; once a skill outgrows the zone, diminishing returns cut kill and hit XP to
+- **Respawn loop** (resting, and only resting, revives fallen enemies): rest, clear, rest is
+  ordinary play at matched level; once a skill outgrows the zone, diminishing returns cut kill and hit XP to
   `dim_min_pct`, so resting next to a low zone is not an XP engine.
 - The balance simulation (below) asserts that the capped trickles alone need many hours
   (`min_idle_hours`) to max a skill.

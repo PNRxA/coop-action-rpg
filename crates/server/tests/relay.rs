@@ -775,6 +775,9 @@ async fn zone_memory_survives_an_empty_zone_until_a_rest() {
     assert_eq!(zb.authority, wb.your_id, "first one back simulates it");
     assert_eq!(zb.entities, vec![dead], "the dead stay dead");
     assert!(zb.empty_secs >= 0.25, "empty for {}", zb.empty_secs);
+    // A trial run someone left half cleared: a rest changes nothing in there.
+    set_zone(&mut b, "trial-l-1-5-0").await;
+    b.send(ClientMsg::EntityStates(vec![dead])).await;
     // B leaves again; A rests in the hub: every empty zone forgets its snapshot.
     set_zone(&mut b, "hub").await;
     a.send(ClientMsg::Event(GameEvent::WorldRested)).await;
@@ -792,6 +795,55 @@ async fn zone_memory_survives_an_empty_zone_until_a_rest() {
     let zc = set_zone(&mut c, "pit").await;
     assert!(zc.entities.is_empty(), "fresh after a rest");
     assert_eq!(zc.empty_secs, 0.0);
+    let zt = set_zone(&mut c, "trial-l-1-5-0").await;
+    assert_eq!(zt.entities, vec![dead], "a run keeps its fallen");
+    assert!(zt.empty_secs > 0.0);
+}
+
+/// A rest while a zone is occupied marks its remembered fallen as called back
+/// (`EnemyAi::RESTED`): if its authority drops out before acting on the rest, the next one
+/// still knows. The living and the snapshot itself stay.
+#[tokio::test]
+async fn a_rest_is_remembered_for_an_occupied_zone() {
+    let (addr, _stop) = start_server().await;
+    let (mut a, _wa) = TestClient::join(&addr, "A", "resting").await;
+    set_zone(&mut a, "pit").await;
+    let e = |id, hp, t, k| EntityState {
+        id: EntityId(id),
+        hp,
+        ai: EnemyAi {
+            t,
+            k,
+            ..Default::default()
+        },
+        ..Default::default()
+    };
+    a.send(ClientMsg::EntityStates(vec![
+        e(1, 0, -1.0, 0),
+        e(2, 30, 0.5, 2),
+    ]))
+    .await;
+    let (mut b, _wb) = TestClient::join(&addr, "B", "resting").await;
+    set_zone(&mut b, "hub").await;
+    tokio::time::sleep(Duration::from_millis(100)).await;
+    b.send(ClientMsg::Event(GameEvent::WorldRested)).await;
+    a.recv_until(|m| {
+        matches!(
+            m,
+            ServerMsg::Event {
+                event: GameEvent::WorldRested,
+                ..
+            }
+        )
+    })
+    .await;
+    // A leaves without another snapshot; B walks in.
+    set_zone(&mut a, "hub").await;
+    let zb = set_zone(&mut b, "pit").await;
+    assert_eq!(
+        zb.entities,
+        vec![e(1, 0, -1.0, EnemyAi::RESTED), e(2, 30, 0.5, 2)]
+    );
 }
 
 /// Protocol v5: ability casts, support pulses, heals and status hits are relayed in order

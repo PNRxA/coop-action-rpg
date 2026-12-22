@@ -100,7 +100,7 @@ non-authority enemies are rendered ~100 ms in the past and interpolated
 | Zone memory (an empty zone's enemies) | the last authority's snapshot, kept by the server | `ZoneWelcome { entities, empty_secs }` (v7) |
 | Crumbling ledges | whoever stands on one | `Event::HazardTriggered { id }` (v7, not stored) |
 | Steam vents, moving platforms, conveyors | nobody (wall clock / static) | — |
-| Rest (world's dead enemies return) | the player resting | `Event::WorldRested` (v7, world-wide; the server forgets empty zones' snapshots) |
+| Rest (world's dead enemies return) | the player resting; each zone's authority returns its own, out of the players' sight | `Event::WorldRested` (v7, world-wide; the server forgets empty zones' snapshots) |
 | Waypoints lit, world progress | each player, locally (world progress file) | — |
 | Quests, story flags, rescued NPCs, dialogue choices | each player, locally (character save `quests`) | — |
 | Quest kill objectives | every client counts the kills it sees in its zone | `EntityDied` (existing) |
@@ -166,8 +166,8 @@ leaving authority's last messages before `PlayerLeft`/`AuthorityChanged` (it pro
 socket's frames before the disconnect). So when a client becomes authority, its ledger holds
 exactly the hits the old authority never processed: it replays them (oldest first) — nothing
 lost, nothing applied twice (the applied-set guards duplicates). Enemies keep their displayed
-position, replicated velocity, HP and the respawn countdown (puppets run the countdown locally from
-the death they observed), so nothing teleports, resets or respawns early. A client that loses its
+position, replicated velocity, HP and, if dead, whether a rest called them back (and a boss's
+rematch countdown), so nothing teleports, resets or comes back early. A client that loses its
 connection does the same and continues solo.
 
 **Scaling.** Enemy max HP and contact damage scale with the number of players in the zone
@@ -283,12 +283,13 @@ drawing `nodes/kit_fx.rs`, the small HUD `nodes/ability_hud.rs`.
 - **Zone memory**: `ZoneWelcome` gained `empty_secs` (how long the zone sat empty). The server
   no longer clears a zone's entity snapshot when its last player leaves; it records when it
   emptied and hands both to the next player in (who becomes the authority). Enemy snapshots of
-  dead enemies carry the remaining respawn countdown in `EnemyAi::t`, so a new authority keeps
-  them dead on schedule (minus `empty_secs`). This is the only server change besides relaying
-  the two new events.
+  dead enemies carry the countdown of those that have one in `EnemyAi::t` (bosses, `--respawn`;
+  negative: none, dead until a rest) and in `EnemyAi::k` whether a rest called them back
+  ([LEVELS.md](LEVELS.md)). This is the only server change besides relaying the two new
+  events.
 - **New events** (appended): `HazardTriggered { id }` (relayed in the zone, not stored) and
   `WorldRested` (relayed to the whole world like chat; on receipt the server drops the
-  snapshots of zones nobody is in).
+  snapshots of zones nobody is in and marks the fallen in the others as called back).
 - **Second boss** (`archetype: boss` with `ai.boss.style: "wraith"`): same framework (dormant,
   intro, phases at HP thresholds, stagger, wipe reset, player scaling, arena gate, `EnemyCue`s,
   replicated AI state so a hand-over mid-dash or mid-dive continues), its own move set in

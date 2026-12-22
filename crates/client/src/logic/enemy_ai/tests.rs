@@ -93,8 +93,10 @@ fn crawler_dies_and_respawns_at_scaled_max() {
     assert_eq!(b.take_hit(1000), HitResult::Killed);
     assert_eq!(b.take_hit(1), HitResult::Ignored);
     let mut sim = Sim::at(V2::new(30.0, 0.0));
+    assert!(b.rest(), "a rest calls it back");
+    b.return_now();
     let mut respawned_at = None;
-    for _ in 0..((b.respawn_secs() + 1.0) * 60.0) as usize {
+    for _ in 0..60 {
         let ev = sim.step(&mut b, &[], 1);
         if ev.contains(&BrainEvent::Respawned) {
             respawned_at = Some(sim.pos);
@@ -950,34 +952,115 @@ fn every_new_kind_keeps_its_telegraphs_readable() {
     }
 }
 
+/// Seconds of game time a cleared room is watched for: far beyond the old 150 s timer.
+const LONG: usize = 3600;
+
 #[test]
-fn dead_enemies_carry_their_respawn_countdown_on_the_wire() {
+fn the_dead_stay_dead_until_a_rest() {
+    for k in catalog().kinds.iter().filter(|k| !k.is_boss()) {
+        assert_eq!(k.respawn, None, "{}: only bosses have a timer", k.key);
+        let mut b = brain(&k.key);
+        b.mark_dead();
+        let mut sim = Sim::at(V2::ZERO);
+        for _ in 0..LONG {
+            // (1 s steps: an hour.)
+            let d = b.tick(&Sense::new(1.0, V2::ZERO, &[]));
+            assert!(d.snap.is_none() && !b.alive(), "{} came back", k.key);
+        }
+        assert!(b.respawn_in().is_infinite());
+        // Called back, it still waits for its moment (someone may be looking).
+        assert!(b.rest() && b.rest_pending());
+        for _ in 0..600 {
+            sim.step(&mut b, &[], 1);
+        }
+        assert!(!b.alive() && b.rest_pending());
+        assert!(b.return_now());
+        let ev = sim.step(&mut b, &[], 1);
+        assert!(
+            ev.contains(&BrainEvent::Respawned) && b.alive(),
+            "{}",
+            k.key
+        );
+        assert!(!b.rest_pending());
+        // The next death needs a new rest.
+        b.mark_dead();
+        assert!(!b.rest_pending() && b.respawn_in().is_infinite());
+    }
+}
+
+/// A client taking over from a snapshot (`apply_state` in nodes/enemy.rs does this).
+fn adopt(key: &str, w: &EnemyAi) -> EnemyBrain {
+    let mut b = brain(key);
+    b.mark_dead();
+    if w.t >= 0.0 {
+        b.set_respawn_in(w.t);
+    }
+    b.set_rested(w);
+    b
+}
+
+#[test]
+fn dead_and_called_back_survive_hand_over_and_zone_memory() {
     let mut a = brain("anvilback");
     a.take_hit(10_000);
     assert!(!a.alive());
-    let left = a.respawn_in();
-    assert!(
-        left > 100.0,
-        "regular enemies stay dead for minutes: {left}"
-    );
     let w = a.wire();
-    assert!((w.t - left).abs() < 0.01);
-    // A new authority adopting the snapshot keeps it dead with the remaining time.
-    let mut b = brain("anvilback");
-    b.mark_dead();
-    b.set_respawn_in(w.t - 60.0);
-    assert!((b.respawn_in() - (left - 60.0)).abs() < 0.01);
-    // A rest brings it back right away.
-    b.respawn_soon();
+    assert!(w.t < 0.0 && w.k == 0, "no countdown on the wire: {w:?}");
+    // The next authority, after the zone sat empty for far longer than the old timer.
+    let mut b = adopt("anvilback", &w);
+    let empty = 50.0 * 60.0;
+    b.set_respawn_in((b.respawn_in() - empty).max(0.0));
     let mut sim = Sim::at(V2::ZERO);
-    let ev = run(&mut b, &mut sim, &[], 10);
-    assert!(ev.contains(&BrainEvent::Respawned) && b.alive());
-    // Dormant boss minions never wake from a rest or a snapshot.
+    let ev = run(&mut b, &mut sim, &[], 60 * 200);
+    assert!(!ev.contains(&BrainEvent::Respawned) && !b.alive());
+    // A puppet counts nothing down either.
+    b.tick_puppet(1000.0);
+    assert!(b.respawn_in().is_infinite());
+    // Called back but not returned yet: the next authority knows, through two hand-overs.
+    b.rest();
+    let w = b.wire();
+    assert_eq!(w.k, EnemyAi::RESTED);
+    let mut c = adopt("anvilback", &adopt("anvilback", &w).wire());
+    assert!(c.rest_pending());
+    c.return_now();
+    let ev = run(&mut c, &mut sim, &[], 2);
+    assert!(ev.contains(&BrainEvent::Respawned) && c.alive());
+    // A living enemy's `k` never reads as a mark, and resting does nothing to it.
+    assert!(!c.rest() && !c.rest_pending());
+    // Dormant boss minions and beaten bosses don't answer a rest or a snapshot.
     let mut m = brain("gloam_moth");
     m.make_summon_only();
     m.set_respawn_in(1.0);
-    m.respawn_soon();
-    assert!(m.respawn_in().is_infinite());
+    assert!(!m.rest() && !m.return_now());
+    m.set_rested(&w);
+    assert!(!m.rest_pending() && m.respawn_in().is_infinite());
+    let mut boss = brain("lantern_colossus");
+    boss.mark_dead();
+    assert!(!boss.rest() && !boss.return_now());
+}
+
+#[test]
+fn bosses_keep_their_rematch_delay() {
+    for k in catalog().kinds.iter().filter(|k| k.is_boss()) {
+        let secs = k.respawn.expect("a rematch delay");
+        let mut b = brain(&k.key);
+        b.mark_dead();
+        assert_eq!(b.respawn_in(), secs, "{}", k.key);
+        assert_eq!(b.wire().t, secs);
+    }
+}
+
+#[test]
+fn a_finite_countdown_keeps_running_on_the_wire() {
+    // `--respawn=<s>`, Pack Hunters: the snapshot carries the time left.
+    let mut a = brain("anvilback");
+    a.mark_dead();
+    a.set_respawn_in(12.0);
+    let mut b = adopt("anvilback", &a.wire());
+    assert_eq!(b.respawn_in(), 12.0);
+    let mut sim = Sim::at(V2::ZERO);
+    assert!(!run(&mut b, &mut sim, &[], 60 * 11).contains(&BrainEvent::Respawned));
+    assert!(run(&mut b, &mut sim, &[], 60 * 2).contains(&BrainEvent::Respawned));
 }
 
 #[test]

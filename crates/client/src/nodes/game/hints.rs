@@ -136,6 +136,14 @@ impl Game {
         if prompt.contains("waypoint") {
             due.push("waypoint");
         }
+        // Several foes down here: what brings them back (and what doesn't).
+        let fallen = s.enemies.values().filter(|e| {
+            let e = e.bind();
+            !e.alive() && !e.brain().summon_only && !e.is_boss()
+        });
+        if s.sounding.room.is_none() && s.trials.room.is_none() && fallen.count() >= 4 {
+            due.push("fallen");
+        }
         if prompt.contains("mirror") {
             due.push("mirror");
         }
@@ -172,6 +180,7 @@ impl Game {
             "waypoint" => {
                 s.zone.progress.waypoints.len() as u32 + any(&[s.zone.waypoint_menu_open()])
             }
+            "fallen" => any(&[s.zone.resting.is_some()]),
             "mirror" => any(&[self.dressing_is_open()]),
             "sounding" => any(&[s.zone.titled_menu_open()]),
             "trials" => any(&[s.zone.titled_menu_open(), s.trials.room.is_some()]),

@@ -836,6 +836,7 @@ impl Game {
                 })
                 .map(|(id, e)| (*id, e.bind().feet()))
                 .collect();
+            self.zone_return_rested(s);
             // Menders: every living foe they can heal, and whether it is hurt.
             let patients: Vec<(V2, bool)> = s
                 .enemies
@@ -914,6 +915,8 @@ impl Game {
             for (id, t) in ticks {
                 if t.respawned {
                     let feet = s.enemies[&id].bind().feet();
+                    // Its next death is a new kill.
+                    s.combat.rewarded.remove(&id);
                     self.enc_on_respawn(s, id);
                     audio::play_at(ev::ENEMY_SPAWNED, feet);
                     s.combat.fx.bind_mut().enemy_spawn(feet);
@@ -1986,9 +1989,7 @@ impl Game {
             }
             GameEvent::HazardTriggered { id } => self.zone_remote_hazard(s, &id),
             GameEvent::WorldRested => {
-                let who = s.remote_name(from);
-                s.toast(format!("{who} rested: foes stir again"));
-                self.zone_respawn_all(s);
+                self.rest_of_other(s, from);
             }
             // Pre-existing variants are handled by `Game::handle_event`.
             _ => {}

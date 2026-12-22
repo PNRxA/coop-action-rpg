@@ -15,7 +15,7 @@ use godot::prelude::*;
 use super::super::{Game, Session};
 use super::ui::{SIDE_EDGE, SIDE_W};
 use crate::logic::dev::debugview::{
-    Layers, ReachView, enemy_lines, enemy_target, prop_name, settle, tile_runs,
+    Layers, ReachView, enemy_lines, enemy_target, prop_name, return_line, settle, tile_runs,
 };
 use crate::logic::math::{Rect, V2};
 use crate::logic::perf;
@@ -526,10 +526,15 @@ impl Game {
     fn draw_ai(s: &Session, pen: &mut Pen) {
         for (id, e) in &s.enemies {
             let e = e.bind();
+            let b = e.brain();
             if !e.alive() {
+                // Where a fallen one returns, and what it waits for.
+                if !b.summon_only {
+                    let why = return_line(b);
+                    pen.label(b.home, &[&format!("#{} {}", id.0, b.def.key), &why], GREY);
+                }
                 continue;
             }
-            let b = e.brain();
             let at = e.center();
             if let Some(aim) = enemy_target(b) {
                 pen.line(at, aim, RED);

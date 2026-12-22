@@ -131,7 +131,9 @@ pub struct EnemyAi {
     pub aim: [f32; 2],
     /// Attack id of the current windup/attack.
     pub n: u8,
-    /// Per-state counter (shots left in a volley, pounces left, slams left...).
+    /// Per-state counter (shots left in a volley, pounces left, slams left...). While dead:
+    /// [`EnemyAi::RESTED`] if a rest already called this enemy back and it only waits to be
+    /// out of every player's sight.
     pub k: u8,
     /// Pattern position (which attack comes next).
     pub r: u8,
@@ -139,6 +141,11 @@ pub struct EnemyAi {
     pub phase: u8,
     /// Boss stagger meter (hits taken towards the next stagger).
     pub meter: u8,
+}
+
+impl EnemyAi {
+    /// `k` of a dead enemy that returns as soon as nobody in its zone can see its home.
+    pub const RESTED: u8 = 1;
 }
 
 /// Public information about a player in a world.
@@ -695,8 +702,8 @@ pub struct ZoneWelcome {
     // ---- Protocol v7: zone memory ----
     /// How long the zone sat empty before this entry (seconds; 0 if someone was there or it
     /// was never visited). `entities` is then the snapshot it was left with: the new
-    /// authority continues from it (dead enemies stay dead until their respawn countdown,
-    /// which kept running meanwhile, runs out).
+    /// authority continues from it (the dead stay dead until someone rests; an enemy with a
+    /// finite countdown in `EnemyAi::t` had it running meanwhile).
     pub empty_secs: f32,
 }
 

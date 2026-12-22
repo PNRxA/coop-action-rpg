@@ -25,6 +25,8 @@ pub fn caption(event: &str) -> Option<&'static str> {
         ev::EVENT_FANFARE => "[fanfare: the world event is won]",
         ev::LOW_HEALTH => "[heartbeat: low health]",
         ev::JOINED => "[a player joins]",
+        ev::REST => "[a bell and a slow breath: rest]",
+        ev::REST_FAR => "[a distant bell: the fallen return]",
         ev::LEFT => "[a player leaves]",
         ev::TRADE_REQUEST => "[a trade request]",
         // Ranged combat: what the weapon tells you (looses and plain hits have none).

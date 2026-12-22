@@ -74,6 +74,10 @@ pub mod ev {
     pub const INVENTORY_CLOSE: &str = "inventory_closed";
     pub const WAYPOINT: &str = "waypoint_activated";
     pub const WAYPOINT_TRAVEL: &str = "waypoint_travel";
+    /// Someone rests at a shrine or waypoint, here.
+    pub const REST: &str = "world_rested";
+    /// Someone rested elsewhere in the world: the fallen return here too.
+    pub const REST_FAR: &str = "world_rested_far";
     pub const FOOTSTEP_MOSS: &str = "footstep_moss";
     pub const FOOTSTEP_CRYSTAL: &str = "footstep_crystal";
     pub const FOOTSTEP_METAL: &str = "footstep_metal";
@@ -223,6 +227,15 @@ pub fn event_mix(event: &str, category: &str) -> EventMix {
         HURT => EventMix::sfx(-2.0, 2, 0.1),
         DIED => EventMix::sfx(-2.0, 1, 0.5),
         HEAL => EventMix::sfx(-4.0, 1, 0.2),
+        REST => EventMix {
+            pitch_jitter: 0.0,
+            max_distance: 420.0,
+            ..EventMix::sfx(-4.0, 2, 0.5)
+        },
+        REST_FAR => EventMix {
+            pitch_jitter: 0.0,
+            ..EventMix::ui(-11.0, 1.0)
+        },
         LOW_HEALTH => EventMix {
             pitch_jitter: 0.0,
             volume_jitter_db: 0.0,
@@ -867,6 +880,8 @@ mod tests {
             ev::FOOTSTEP_METAL,
             ev::WAYPOINT,
             ev::WAYPOINT_TRAVEL,
+            ev::REST,
+            ev::REST_FAR,
             "hazard_steam_vent",
             "hazard_vent_warning",
             "hazard_crumble",

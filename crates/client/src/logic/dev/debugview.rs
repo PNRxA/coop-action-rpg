@@ -75,6 +75,18 @@ pub fn enemy_lines(id: u32, b: &EnemyBrain) -> [String; 2] {
     [head, state]
 }
 
+/// What a fallen enemy waits for before it comes back.
+pub fn return_line(b: &EnemyBrain) -> String {
+    let t = b.respawn_in();
+    if b.rest_pending() {
+        "rested: back once out of sight".into()
+    } else if t.is_finite() {
+        format!("back in {t:.0} s")
+    } else {
+        "down until a rest".into()
+    }
+}
+
 /// The point an attack is locked on, while it is.
 pub fn enemy_target(b: &EnemyBrain) -> Option<V2> {
     (matches!(b.mode, Mode::Windup | Mode::Attack) && b.aim != V2::ZERO).then_some(b.aim)

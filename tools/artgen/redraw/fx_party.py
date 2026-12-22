@@ -94,6 +94,55 @@ def heal_aura():
     return out
 
 
+def rest():
+    """A rest at a shrine or waypoint: a low ring of lantern light opens round the feet, two warm breaths curl up
+    beside the sitter, embers rise and go out. The middle stays open: the player sits in it."""
+    cx, cy = 32, 60
+    n = 14
+    rise = [(-22, 0, 1), (20, 1, 0), (-13, 3, 1), (24, 4, 1), (12, 5, 0), (-25, 6, 0), (-17, 7, 1), (17, 8, 1)]
+    out = []
+    for f in range(n):
+        s = Spr(64, 72)
+        t = f / (n - 1)
+        # The ring on the ground: swells, then breaks up into short arcs.
+        r = 9 + 20 * kit.ease_out(min(1, t * 1.7))
+        if f < 9:
+            for a0 in (-20, 100, 220):
+                s.put(arc(s, cx, cy, r, a0 + f * 4, a0 + 128 + f * 4, 9 if f in (2, 3, 4, 5) else 6, 0.5, 0.3),
+                      a(EMBER[3], SMEAR))
+                s.put(arc(s, cx, cy, r, a0 + f * 4, a0 + 122 + f * 4, 4.5, 0.5, 0.3), GOLD[4])
+        elif f < 12:
+            for a0 in range(0, 360, 60):
+                s.put(arc(s, cx, cy, r, a0 + f * 5, a0 + (13 - f) * 12 + f * 4, 4, 0.5, 0.3), a(GOLD[3], SMEAR))
+        # Two breaths of warm air, one a little behind the other.
+        for side, late in ((-1, 0), (1, 1)):
+            g = f - 1 - late
+            if not 0 <= g <= 9:
+                continue
+            y = cy - 6 - 4.3 * g
+            size = min(1, (g + 1) / 3, (10 - g) / 4)
+            x = cx + side * (17 + 2.5 * kit.sin(g * 0.8))
+            pts = [(x, y + 11), (x + side * 4, y + 5), (x + side * 1, y - 1), (x - side * 5, y - 6), (x - side * 3, y - 11)]
+            m = ribbon(s, pts, 1.4 + 3.4 * size, lead=0.45)
+            m &= s.rect(1, 1, 62, 70)
+            s.put(m, a(EMBER[4], SOLID if g < 7 else SMEAR))
+            if g < 7:
+                s.put(shell(m), GOLD[5])
+        # Embers rise all the way; the late ones end as glints.
+        for dx, born, big in rise:
+            g = f - born
+            if not 0 <= g <= 7:
+                continue
+            x = round(cx + dx + 2 * kit.sin(g * 0.9 + dx))
+            y = round(cy - 4 - 6.2 * g + 0.2 * g * g)
+            if g in (3, 4) and big:
+                glint(s, x, y, 2, GOLD)
+            else:
+                mote(s, x, y, GOLD, 5 if g < 5 else 3, g < 5)
+        out.append(s)
+    return out
+
+
 def level_up():
     """A flower of lantern light opens at the feet, shoots up as a crown of five uneven rays, falls to motes."""
     cx, cy = 32, 52
@@ -531,6 +580,8 @@ def plate_latch():
 VFX = {
     "heal_aura": dict(cell=(32, 48), anchor=(16, 45), fps=10, loop=True, draw=heal_aura,
                       note="Healing at the feet; one round or looped."),
+    "rest": dict(cell=(64, 72), anchor=(32, 60), fps=12, loop=False, draw=rest,
+                 note="Someone rests at a shrine or waypoint, at their feet."),
     "level_up": dict(cell=(64, 64), anchor=(32, 52), fps=12, loop=False, draw=level_up,
                      note="Level gained, at the feet."),
     "skill_up": dict(cell=(48, 56), anchor=(24, 50), fps=12, loop=False, draw=skill_up,

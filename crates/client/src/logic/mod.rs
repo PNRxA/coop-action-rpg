@@ -57,6 +57,7 @@ pub mod quests;
 pub mod ranged;
 pub mod ranged_build;
 pub mod reach;
+pub mod rest;
 pub mod savefile;
 pub mod sheet;
 pub mod shop;
