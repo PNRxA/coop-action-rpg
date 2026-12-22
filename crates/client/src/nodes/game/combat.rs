@@ -114,6 +114,8 @@ pub(super) struct Combat {
     status_t: f32,
     bot_attack_t: f32,
     bot_jump_t: f32,
+    /// Bot walking off a ledge to a downed ally under it (direction).
+    bot_step_off: Option<f32>,
     run_fps: f32,
     run_frames: u32,
 }
@@ -180,6 +182,7 @@ impl Combat {
             status_t: 0.0,
             bot_attack_t: 0.0,
             bot_jump_t: 0.0,
+            bot_step_off: None,
             run_fps,
             run_frames,
         }
@@ -864,6 +867,8 @@ impl Game {
                 e.bind_mut().puppet(now, dt);
             }
         }
+        let active = s.enemies.values().filter(|e| e.bind().alive()).count() as u32;
+        crate::logic::perf::update_scene(|sc| sc.enemies_active = active);
     }
 
     /// Applies an entity snapshot from the authority (puppets only).
@@ -1924,7 +1929,6 @@ impl Game {
         crate::logic::audio::footstep_event(surface)
     }
 
-    /// Scripted fighter for headless tests: seek the nearest enemy, slash it, revive allies.
     /// The boss arena while its gate is sealed (`None` when there is none or it is open).
     pub(super) fn sealed_arena(s: &Session) -> Option<crate::logic::coop::Arena> {
         let props = s.zone.props.as_ref()?;
@@ -1937,6 +1941,7 @@ impl Game {
         Some(crate::logic::coop::Arena::new(gate.x, home.x))
     }
 
+    /// Scripted fighter for headless tests: seek the nearest enemy, slash it, revive allies.
     fn fight_bot(&mut self, s: &mut Session, dt: f32) -> (MoveInput, bool) {
         let me = s.player.bind().feet();
         let on_floor = s.player.bind().on_floor();
@@ -1963,6 +1968,19 @@ impl Game {
         {
             let dx = d.x - me.x;
             let reach = s.combat.tuning.coop.revive_radius * 0.6;
+            let near = s.combat.tuning.coop.revive_radius * 0.8;
+            // On a ledge right over them (nothing drops through one): walk off its nearer end,
+            // and on in the air until it is overhead. (Standing there in reach by x alone, the
+            // bot watched its ally bleed out 48 px below.)
+            if d.y - me.y <= near {
+                s.combat.bot_step_off = None;
+            } else if on_floor && (dx.abs() <= reach || s.combat.bot_step_off.is_some()) {
+                s.combat.bot_step_off = s.level.step_off(me);
+            }
+            if let Some(dir) = s.combat.bot_step_off {
+                input.x = dir;
+                return (input, false);
+            }
             if dx.abs() > reach {
                 input.x = dx.signum();
             }
@@ -1971,9 +1989,10 @@ impl Game {
                 input.jump_pressed = true;
             }
             input.jump_held = d.y < me.y - 8.0;
-            let close = (d - me).length() < s.combat.tuning.coop.revive_radius * 0.8;
+            let close = (d - me).length() < near;
             return (input, close);
         }
+        s.combat.bot_step_off = None;
 
         // `--walk-to=SECS:X`: stop fighting and walk over there (network tests).
         if let Some((after, x)) = self.opts.walk_to

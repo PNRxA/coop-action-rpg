@@ -65,6 +65,48 @@ impl Level {
             .min_by(f32::total_cmp)
     }
 
+    /// Standing at `feet`: which way (-1 / 1) leads off the nearer open end of this floor or
+    /// ledge, `None` where both ends run into a wall. Ledges have no drop-through, so someone
+    /// who wants to get below one has to walk off it.
+    pub fn step_off(&self, feet: V2) -> Option<f32> {
+        // Half a body, and the room it needs past the end.
+        const HALF: f32 = 6.0;
+        const TALL: f32 = 24.0;
+        let same_top = |r: &&Rect| (r.pos.y - feet.y).abs() < 2.0;
+        let (mut l, mut r) = (feet.x - HALF, feet.x + HALF);
+        let floor: Vec<&Rect> = self
+            .solids
+            .iter()
+            .chain(&self.platforms)
+            .filter(same_top)
+            .collect();
+        // Runs that touch (rock beside a ledge) are one floor.
+        let mut under = false;
+        while let Some(f) = floor.iter().find(|f| {
+            let (a, b) = (f.pos.x, f.pos.x + f.size.x);
+            a <= r && b >= l && (a < l || b > r)
+        }) {
+            // The first run found sets the ends: a body over an edge stands past them.
+            let (a, b) = (f.pos.x, f.pos.x + f.size.x);
+            (l, r) = if under { (l.min(a), r.max(b)) } else { (a, b) };
+            under = true;
+        }
+        if !under {
+            return None;
+        }
+        // Nothing in the way from here to just past the end.
+        let open = |x: f32| {
+            let (a, b) = (feet.x.min(x) - HALF, feet.x.max(x) + HALF);
+            let way = Rect::new(a, feet.y - TALL, b - a, TALL - 2.0);
+            !self.solids.iter().any(|s| s.intersects(&way))
+        };
+        [(-1.0, feet.x - l, l - HALF), (1.0, r - feet.x, r + HALF)]
+            .into_iter()
+            .filter(|(_, _, past)| open(*past))
+            .min_by(|a, b| a.1.total_cmp(&b.1))
+            .map(|(dir, ..)| dir)
+    }
+
     pub fn pixel_size(&self) -> V2 {
         V2::new(self.width as f32 * TILE, self.height as f32 * TILE)
     }
@@ -87,5 +129,27 @@ mod tests {
         assert_eq!(l.solids.len(), 7);
         assert!(l.ground_below(V2::new(24.0, 0.0)).is_some());
         assert_eq!(l.platforms, vec![Rect::new(32.0, 48.0, 32.0, 16.0)]);
+    }
+
+    #[test]
+    fn steps_off_the_nearer_open_end() {
+        let z = ZoneDef::parse(
+            "zone t\nbiome ruins\nmap 0 0\ngrid\n############\n#..........#\n#..........#\n\
+             #..==##==..#\n#..........#\n#..........#\n#====......#\n#P.E.......#\n############\nend\n",
+        )
+        .unwrap();
+        let l = Level::from_zone(&z);
+        let at = |x: f32, row: f32| V2::new(x * TILE, row * TILE);
+        // Ledge, rock and ledge side by side are one floor from column 3 to 9.
+        assert_eq!(l.step_off(at(4.0, 3.0)), Some(-1.0));
+        assert_eq!(l.step_off(at(7.5, 3.0)), Some(1.0));
+        // Standing over the edge itself (feet past the last tile, half the body still on it).
+        assert_eq!(l.step_off(at(2.8, 3.0)), Some(-1.0));
+        assert_eq!(l.step_off(at(9.2, 3.0)), Some(1.0));
+        // A ledge against the wall: only the far end is open, however near the wall is.
+        assert_eq!(l.step_off(at(1.5, 6.0)), Some(1.0));
+        // The zone's floor runs from wall to wall; in the air there is nothing to step off.
+        assert_eq!(l.step_off(at(5.0, 8.0)), None);
+        assert_eq!(l.step_off(at(5.0, 1.5)), None);
     }
 }
