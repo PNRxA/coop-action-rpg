@@ -135,25 +135,26 @@ fn menu_keys(c: &Bindings) {
     // Whatever opens the pause menu also goes back.
     add.extend(keys("menu").into_iter().map(|b| ("ui_cancel", b)));
     let mut drop: Vec<(&str, Bind)> = Vec::new();
-    match c.pad_half() {
-        Some(Layout::LeftPad) => {
+    if let Some(half) = c.pad_half() {
+        // (On the left half Back goes back, not the trigger: it attacks, and Attack confirms in
+        // talk and trades.)
+        let ((ok, back), (prev, next)) = (c.menu_pad(), c.menu_pad_tabs());
+        if half == Layout::LeftPad {
             drop.push(("ui_tab_prev", Bind::button(pad::LB)));
+        } else {
             add.extend([
-                ("ui_accept", Bind::button(pad::LB)),
-                // (Not the trigger: it attacks, and Attack confirms in talk and trades.)
-                ("ui_cancel", Bind::button(pad::BACK)),
-                ("ui_tab_prev", Bind::button(pad::LSTICK)),
-                ("ui_tab_next", Bind::axis(pad::LT, true)),
+                ("ui_left", Bind::axis(pad::RX, false)),
+                ("ui_right", Bind::axis(pad::RX, true)),
+                ("ui_up", Bind::axis(pad::RY, false)),
+                ("ui_down", Bind::axis(pad::RY, true)),
             ]);
         }
-        Some(_) => add.extend([
-            ("ui_left", Bind::axis(pad::RX, false)),
-            ("ui_right", Bind::axis(pad::RX, true)),
-            ("ui_up", Bind::axis(pad::RY, false)),
-            ("ui_down", Bind::axis(pad::RY, true)),
-            ("ui_tab_prev", Bind::axis(pad::RT, true)),
-        ]),
-        None => {}
+        add.extend([
+            ("ui_accept", ok),
+            ("ui_cancel", back),
+            ("ui_tab_prev", prev),
+            ("ui_tab_next", next),
+        ]);
     }
     STATE.with_borrow_mut(|s| {
         for (a, b) in drop {

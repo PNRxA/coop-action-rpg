@@ -422,6 +422,28 @@ stage_one-hand() {
   done
   return 0
 }
+stage_osk() {
+  local A="$D/name.log" B="$D/world.log"
+  settings_for osk '{"access":{"asked":true}}'
+  gd --quit-after 6000 -- --input-script="$ROOT/scripts/input/osk.txt" --profile=osk >"$A" 2>&1
+  grep -q "\[input\] quit" "$A" || fail "the script did not finish"
+  [ "$(grep -c "\[osk\] opened" "$A")" = 2 ] || fail "A on the name did not open the keyboard twice"
+  grep -q "\[osk\] Cancel: 'g'" "$A" || fail "B did not cancel"
+  grep -A1 "\[osk\] Cancel" "$A" | grep -q "LineEdit) ''" || fail "cancel changed the field"
+  grep -q "created character 'Gda'" "$A" || fail "no character named by gamepad"
+  settings_for osk2 '{"access":{"asked":true,"largest_text":true},"video":{"ui_scale":150,"large_text":true}}'
+  gd --quit-after 6000 -- --input-script="$ROOT/scripts/input/osk_world.txt" --profile=osk2 >"$B" 2>&1
+  grep -q "\[input\] quit" "$B" || fail "the second script did not finish"
+  grep -q "focus: .*LineEdit) 'go7'" "$B" || fail "no world code by gamepad and mouse"
+  grep -q "\[osk\] Done: 'ws://.*h'" "$B" || fail "the left half of a gamepad did not type"
+  grep -B1 "state end" "$B" | grep -q "LineEdit) 'ws://[^g]*h'" || fail "Back did not cancel"
+  for l in "$A" "$B"; do
+    grep -q "Session started" "$l" && fail "a press went through to the screen behind"
+    grep "\[ui-check\]" "$l" | grep -v " 0 issue" && fail "layout issues"
+    no_errors "$l" || fail "errors in $(basename "$l")"
+  done
+  return 0
+}
 st_swings() { grep "\[input\] state $2:" "$1" | grep -o "swings=[0-9]*" | cut -d= -f2; }
 # x of the player at `state $2` of log $1.
 st_x() { grep "\[input\] state $2:" "$1" | grep -o "pos=[0-9-]*"; }

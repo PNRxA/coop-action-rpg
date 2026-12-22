@@ -298,9 +298,9 @@ pub(super) fn hint_line(parts: &[(&str, &str)]) -> String {
         .map(|(action, text)| {
             let key = match (*action, pad) {
                 ("confirm", false) => "[Enter]".to_owned(),
-                ("confirm", true) => "(A)".to_owned(),
+                ("confirm", true) => format!("({})", crate::nodes::prefs::menu_pad().0.label()),
                 ("back", false) => "[Esc]".to_owned(),
-                ("back", true) => "(B)".to_owned(),
+                ("back", true) => format!("({})", crate::nodes::prefs::menu_pad().1.label()),
                 ("updown", false) => "[Up/Down]".to_owned(),
                 ("updown", true) => "(D-pad)".to_owned(),
                 ("leftright", false) => "[Left/Right]".to_owned(),

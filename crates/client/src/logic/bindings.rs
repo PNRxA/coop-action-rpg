@@ -636,6 +636,23 @@ impl Bindings {
         })
     }
 
+    /// The buttons that confirm and go back in menus.
+    pub fn menu_pad(&self) -> (Bind, Bind) {
+        match self.pad_half() {
+            Some(Layout::LeftPad) => (Bind::button(pad::LB), Bind::button(pad::BACK)),
+            _ => (Bind::button(pad::A), Bind::button(pad::B)),
+        }
+    }
+
+    /// The buttons for the previous and the next tab.
+    pub fn menu_pad_tabs(&self) -> (Bind, Bind) {
+        match self.pad_half() {
+            Some(Layout::LeftPad) => (Bind::button(pad::LSTICK), Bind::axis(pad::LT, true)),
+            Some(_) => (Bind::axis(pad::RT, true), Bind::button(pad::RB)),
+            None => (Bind::button(pad::LB), Bind::button(pad::RB)),
+        }
+    }
+
     /// No arrow key moves: the keys that do have to work in menus too.
     pub fn moves_without_arrows(&self) -> bool {
         let arrows = [keys::LEFT, keys::RIGHT, keys::UP, keys::DOWN];

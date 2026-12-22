@@ -72,7 +72,10 @@ struct Portrait {
 pub(super) fn name_hint() -> String {
     match prefs::prompt_device() {
         Device::Keyboard => "Enter keep the name  Esc cancel".into(),
-        Device::Gamepad => "(A) select  (B) cancel".into(),
+        Device::Gamepad => {
+            let (ok, back) = crate::nodes::prefs::menu_pad();
+            format!("({}) select  ({}) cancel", ok.label(), back.label())
+        }
     }
 }
 

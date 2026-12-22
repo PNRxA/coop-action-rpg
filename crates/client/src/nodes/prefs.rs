@@ -510,6 +510,11 @@ pub fn prompt_how(action: &str) -> Prompt {
     with(|s| s.controls.how(action, dev))
 }
 
+/// The buttons of a gamepad that confirm and go back in menus.
+pub fn menu_pad() -> (Bind, Bind) {
+    with(|s| s.controls.menu_pad())
+}
+
 /// Footer hint for menus and station screens, for the device used last: confirm, back,
 /// switch tabs (shoulder buttons / Page Up-Down) when `tabs`, close.
 pub fn menu_hint(tabs: bool) -> String {
@@ -522,8 +527,19 @@ pub fn menu_hint(tabs: bool) -> String {
             )
         }
         Device::Gamepad => {
-            let t = if tabs { "  (LB)/(RB) tabs" } else { "" };
-            format!("(A) select  (B) back{t}  {} close", bind_text("inventory"))
+            let (prev, next) = with(|s| s.controls.menu_pad_tabs());
+            let t = if tabs {
+                format!("  ({})/({}) tabs", prev.label(), next.label())
+            } else {
+                String::new()
+            };
+            let (ok, back) = menu_pad();
+            format!(
+                "({}) select  ({}) back{t}  {} close",
+                ok.label(),
+                back.label(),
+                bind_text("inventory")
+            )
         }
     }
 }

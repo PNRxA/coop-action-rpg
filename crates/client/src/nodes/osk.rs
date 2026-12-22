@@ -8,10 +8,10 @@
 
 use std::cell::{Cell as StdCell, RefCell};
 
-use godot::classes::control::{FocusMode, LayoutPreset, MouseFilter};
+use godot::classes::control::{FocusMode, GrowDirection, LayoutPreset, MouseFilter};
 use godot::classes::text_server::OverrunBehavior;
 use godot::classes::{
-    Button, CanvasLayer, CenterContainer, ColorRect, Control, HBoxContainer, INode, InputEvent,
+    Button, CanvasLayer, ColorRect, Control, HBoxContainer, INode, InputEvent,
     InputEventJoypadButton, InputEventJoypadMotion, InputEventKey, Label, LineEdit, PanelContainer,
     VBoxContainer,
 };
@@ -25,8 +25,8 @@ use crate::logic::osk::{COLS, Cell, End, Osk, ROWS, Shift, TOOLS};
 
 /// Over every screen, under the developer tools.
 const LAYER: i32 = 60;
-const KEY_W: f32 = 26.0;
-const KEY_H: f32 = 16.0;
+const KEY_W: f32 = 31.0;
+const KEY_H: f32 = 17.0;
 /// A held direction repeats after this long, then this often (seconds).
 const REPEAT: (f64, f64) = (0.4, 0.09);
 
@@ -189,9 +189,6 @@ impl OnScreenKeyboard {
         shade.set_size(Vector2::new(640.0, 360.0));
         shade.set_mouse_filter(MouseFilter::STOP);
         root.add_child(&shade);
-        let mut center = CenterContainer::new_alloc();
-        center.set_size(Vector2::new(640.0, 360.0));
-        center.set_mouse_filter(MouseFilter::IGNORE);
         let mut panel = PanelContainer::new_alloc();
         let mut col = VBoxContainer::new_alloc();
         col.add_theme_constant_override("separation", 2);
@@ -233,8 +230,11 @@ impl OnScreenKeyboard {
         hint.set_horizontal_alignment(godot::global::HorizontalAlignment::CENTER);
         col.add_child(&hint);
         panel.add_child(&col);
-        center.add_child(&panel);
-        root.add_child(&center);
+        // (By itself, not in a container over the whole view: those don't grow with the UI scale.)
+        panel.set_anchors_preset(LayoutPreset::CENTER);
+        panel.set_h_grow_direction(GrowDirection::BOTH);
+        panel.set_v_grow_direction(GrowDirection::BOTH);
+        root.add_child(&panel);
         layer.add_child(&root);
         self.base_mut().add_child(&layer);
         OUTCOME.set(None);
