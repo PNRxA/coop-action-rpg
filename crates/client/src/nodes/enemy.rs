@@ -961,7 +961,11 @@ impl EnemyNode {
         if let Some(w) = &mut self.warn {
             w.sprite.set_visible(telegraph);
             if telegraph {
-                let top = if hanging { 12.0 } else { -size.y * scale - 11.0 };
+                let top = if hanging {
+                    12.0
+                } else {
+                    -size.y * scale - 11.0
+                };
                 w.sprite.set_position(Vector2::new(0.0, top.round()));
                 w.advance(dt);
             }
