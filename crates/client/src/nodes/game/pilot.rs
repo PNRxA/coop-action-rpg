@@ -321,9 +321,31 @@ impl Game {
         let Some((_, _, nav)) = run.nav.as_mut() else {
             return;
         };
-        let keys = run.pilot.tick(&view, nav, &order);
+        let mut keys = run.pilot.tick(&view, nav, &order);
         for n in std::mem::take(&mut run.pilot.notes) {
             godot_print!("[pilot] {n}");
+        }
+        // A sweep measures one zone: no walking (or dashing) into a side exit while chasing.
+        if run.opts.sweep.is_some() {
+            let z = s.zone.zone();
+            let tile = crate::logic::zone::TILE;
+            for e in &z.exits {
+                let near = e.cells.iter().any(|&(cx, cy)| {
+                    let c = V2::new((cx as f32 + 0.5) * tile, (cy as f32 + 0.5) * tile);
+                    (c.x - view.feet.x).abs() < 3.0 * tile && (c.y - view.feet.y).abs() < 3.0 * tile
+                });
+                match e.side {
+                    crate::logic::zone::Side::Left if near && keys.left => {
+                        keys.left = false;
+                        keys.dash = false;
+                    }
+                    crate::logic::zone::Side::Right if near && keys.right => {
+                        keys.right = false;
+                        keys.dash = false;
+                    }
+                    _ => {}
+                }
+            }
         }
         run.apply(keys);
         self.pilot_report(s, run, dt);
