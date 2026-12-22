@@ -562,33 +562,31 @@ def waypoint_dusk(f=None):
 
 
 def signpost_dusk():
-    """The board hangs from an iron arm on two short lines, level to a hair; a square slate post."""
+    """A slate notice, hung level on two short lines from the bar of a square post; two rows of cut
+    writing and the riggers' seal under them. The same from either side: it points nowhere."""
     s = Spr(32)
     s.stamp([
-        ".KKKK.",
-        "KqrssK",
         "KKKKKK",
-        *["K2344K"] * 23,
+        *["K2344K"] * 22,
         "KdeefK",
         "K2344K",
         "K2334K",
         "K1223K",
-        "KKKKKK"], 3, 1, SQUARE)
-    s.stamp(["KKKKKKKKKKKKKKKKKKKKK.", "KsssssssssssssssssssrK", "KqqqqqqqqqqqqqqqqqqqqK", "KKKKKKKKKKKKKKKKKKKKK."], 7, 3, SQUARE)
-    s.put(s.line((9, 12), (14, 7)), PEWTER[2])
-    for x in (12, 24):
-        s.put(s.rect(x - 1, 7, x + 1, 11), INK)
-        s.put(s.rect(x, 6, x, 11), LINE[4])
-    board = s.poly([(5, 11), (24, 11), (30.4, 16.5), (24, 22), (5, 22)])
+        "KKKKKK"], 13, 2, SQUARE)
+    s.stamp(["KKKKKKKKKKKKKKKKKKKKKKKKKK", "KsssssssssssssssssssssssrK", "KqqqqqqqqqqqqqqqqqqqqqqqqK", "KKKKKKKKKKKKKKKKKKKKKKKKKK"], 3, 2, SQUARE)
+    for x in (7, 24):
+        s.put(s.rect(x - 1, 6, x + 1, 9), INK)
+        s.put(s.rect(x, 5, x, 9), LINE[4])
+    board = s.rect(4, 10, 27, 23)
     ring(s, board)
     s.put(board, NIGHT[3])
-    s.put(board & s.rect(0, 0, 31, 15), NIGHT[4])
-    s.put(board & s.rect(0, 0, 31, 11), EDGE[4])
-    s.put(board & s.rect(0, 12, 31, 12), EDGE[2])
-    s.put(board & s.rect(0, 21, 31, 22), NIGHT[2])
-    s.put(s.rect(11, 15, 22, 15) | s.rect(11, 18, 18, 18), NIGHT[1])
-    seal(s, 8, 17, 2.0)
-    s.stamp(["KKKKKKKKKK", "KeeeeeeffK", "K22233333K"], 1, 29, SQUARE)
+    s.put(s.rect(4, 10, 27, 15), NIGHT[4])
+    s.put(s.rect(4, 10, 27, 10), EDGE[4])
+    s.put(s.rect(4, 11, 27, 11), EDGE[2])
+    s.put(s.rect(4, 22, 27, 23), NIGHT[2])
+    s.put(s.rect(7, 14, 24, 14) | s.rect(7, 17, 11, 17) | s.rect(20, 17, 24, 17), NIGHT[1])
+    seal(s, 15.5, 18.5, 2.4)
+    s.stamp(["KKKKKKKKKK", "KeeeeeeffK", "K22233333K"], 11, 29, SQUARE)
     return calm(s)
 
 
