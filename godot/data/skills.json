@@ -660,7 +660,7 @@
         {"id": "quickstring_combo", "name": "Sixth Arrow", "pos": [2, 2], "ranks": 1, "cost": 2, "req": 10, "effects": [{"kind": "combo_extra", "value": 1}], "parents": ["quickstring_edge", "quickstring_eye"], "blurb": "One more arrow in the quiver. It is always the one you needed."},
         {"id": "quickstring_reach", "name": "Long Flight", "pos": [0, 2], "ranks": 4, "cost": 1, "req": 10, "effects": [{"kind": "reach_pct", "value": 5}], "parents": ["quickstring_edge"], "blurb": "Arrows fly further before they start to fall off."},
         {"id": "quickstring_speed", "name": "Quick Nock", "pos": [4, 2], "ranks": 4, "cost": 1, "req": 10, "effects": [{"kind": "swing_speed_pct", "value": 3}], "parents": ["quickstring_eye"]},
-        {"id": "quickstring_xa", "name": "Fantail Mastery", "pos": [1, 3], "ranks": 1, "cost": 3, "req": 18, "effects": [{"kind": "special_power_pct", "value": 30}], "parents": ["quickstring_combo", "quickstring_reach"], "group": "x"},
+        {"id": "quickstring_xa", "name": "Fantail Mastery", "pos": [1, 3], "ranks": 1, "cost": 3, "req": 18, "effects": [{"kind": "special_power_pct", "value": 25}], "parents": ["quickstring_combo", "quickstring_reach"], "group": "x"},
         {"id": "quickstring_xb", "name": "Light Feet", "pos": [3, 3], "ranks": 1, "cost": 3, "req": 18, "effects": [{"kind": "sweet_spot_pct", "value": 15}], "parents": ["quickstring_combo", "quickstring_speed"], "group": "x", "blurb": "Fleet is in the air, or just out of a dash."},
         {"id": "quickstring_form", "name": "Quickstring Form", "pos": [2, 4], "ranks": 5, "cost": 1, "req": 26, "effects": [{"kind": "stat", "value": 3, "stat": "Attack"}], "parents": ["quickstring_xa", "quickstring_xb"]},
         {"id": "quickstring_crits", "name": "Heartseeker", "pos": [0, 4], "ranks": 3, "cost": 1, "req": 26, "effects": [{"kind": "crit_damage_pct", "value": 10}], "parents": ["quickstring_reach"]},
@@ -715,7 +715,7 @@
         {"id": "skipstone_spark", "name": "Deep Pockets", "pos": [4, 4], "ranks": 3, "cost": 1, "req": 26, "effects": [{"kind": "quiver_refill_pct", "value": 6}], "parents": ["skipstone_speed"]},
         {"id": "skipstone_hands", "name": "Drover's Arm", "pos": [1, 5], "ranks": 2, "cost": 2, "req": 34, "effects": [{"kind": "weapon_damage_pct", "value": 4}, {"kind": "knockback_pct", "value": 8}], "parents": ["skipstone_crits", "skipstone_form"]},
         {"id": "skipstone_tempered", "name": "Read the Ground", "pos": [3, 5], "ranks": 2, "cost": 2, "req": 34, "effects": [{"kind": "sweet_spot_pct", "value": 6}], "parents": ["skipstone_spark", "skipstone_form"]},
-        {"id": "skipstone_cap", "name": "Ninefold Skip", "pos": [2, 6], "ranks": 1, "cost": 5, "req": 45, "effects": [{"kind": "weapon_damage_pct", "value": 6}, {"kind": "bounce_extra", "value": 1}, {"kind": "combo_extra", "value": 1}], "parents": ["skipstone_hands", "skipstone_tempered"], "blurb": "Capstone: the stone goes where you meant, by way of everywhere else."}
+        {"id": "skipstone_cap", "name": "Ninefold Skip", "pos": [2, 6], "ranks": 1, "cost": 5, "req": 45, "effects": [{"kind": "weapon_damage_pct", "value": 8}, {"kind": "bounce_extra", "value": 1}, {"kind": "combo_extra", "value": 1}], "parents": ["skipstone_hands", "skipstone_tempered"], "blurb": "Capstone: the stone goes where you meant, by way of everywhere else."}
       ]
     }
   ]

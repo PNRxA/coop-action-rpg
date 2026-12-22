@@ -1356,7 +1356,7 @@ mod tests {
         assert_eq!(pct(Bow, 1.0, false, bow.range, 0), bow.far_pct);
         assert_eq!(pct(Arbalest, 1.0, false, 30.0, 0), arb.near_pct);
         assert_eq!(pct(Arbalest, 1.0, false, 100.0, 0), 100);
-        assert_eq!(pct(Arbalest, 1.0, false, 200.0, 0), arb.sweet_pct);
+        assert_eq!(pct(Arbalest, 1.0, false, arb.far, 0), arb.sweet_pct);
         assert_eq!(pct(Arbalest, 0.0, false, 100.0, 0), arb.min_power_pct);
         assert_eq!(
             pct(Sling, 1.0, false, 100.0, 2),

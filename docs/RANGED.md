@@ -16,7 +16,7 @@ tree, gear tiers I-V, looks, special), built on the same stat system. All number
 | Quiver (`combo` in the params) | 5 arrows | 1 bolt | 3 stones |
 | Comes back | 1 arrow at a time, sooner while you don't shoot; **every dash hands you one** | cranking after each shot; **standing still cranks faster** | one by one; **a hit after a bounce hands the stone back** |
 | Gives up | falls off past its short range | slow feet while drawing; weak up close | arcs, weak without a bounce |
-| Sweet spot | airborne or just out of a dash ("fleet"): more damage | far targets: more damage | each bounce adds damage |
+| Sweet spot | airborne or just out of a dash ("fleet"): more damage | far targets: more damage (it tires again towards the edge of the screen) | each bounce adds damage |
 
 ## The resource: the quiver
 
@@ -70,7 +70,7 @@ health works for shots; so does the full-health wave (one per attack). Only the 
 ## Specials (`abilities.json`, `weapon_specials`)
 
 `power` is percent **of the family's ordinary shot** (weapon damage and sweet spots included), not
-of Attack as for melee specials. Fantail: 100 per arrow, up to three arrows. Throughbolt: 150 and
+of Attack as for melee specials. Fantail: 80 per arrow, up to three arrows. Throughbolt: 150 and
 a stagger, on everything in line. Shatterstone: 144 to whoever it strikes or its burst catches
 (26 px); splinters do half of that to others.
 
@@ -79,17 +79,25 @@ a stagger, on everything in line. Shatterstone: 144 to whoever it strikes or its
 `cargo test -p coop-client ranged_keeps_pace -- --nocapture` plays a minute with the real quiver
 and draw (`ranged::Shooter`) for the typical character of each class (`balance_model::typical_with`)
 and compares times to kill: within 15% of the short blade and of the mean of the melee classes at
-every tier, bosses shot from the greatest distance 5-20% slower. What it assumes about the person
-(`balance_model::Play`), one target at a time:
+every tier, bosses shot from the greatest distance 5-20% slower. Damage is the best a competent player keeps up out of
+six ways to shoot (taps, specials, a special then taps; each as shots return or in volleys from a
+full quiver). Volleys win: `volleys_beat_trickling` holds the best volley at least 5% above the
+best trickle (the arbalest gains only from its second bolt on). The refill delay is what does it:
+it is longer than the gap between two shots and paid once per volley.
 
-| | Bow | Arbalest | Sling |
+What it assumes about the person is one table, `balance_model::PLAY`, one target at a time; the
+reason for each number is next to it. Estimates, to be replaced by the pilot's measurements:
+
+| Ordinary fight / boss from afar | Bow | Arbalest | Sling |
 | --- | --- | --- | --- |
-| Shots that land (ordinary / boss from afar; melee 65%) | 72 / 68% | 78 / 64% | 64 / 58%, a quarter of missed Shatterstones still catch |
-| Sweet spot | fleet 45 / 60% | far 30 / 80% | one skip 40 / 35% |
-| Dashes, standing still | every 3.5 s, 20% | every 4 / 3 s, 40 / 25% | every 4 s, 20% |
+| Shots that land (melee 65%) | 70 / 65% | 75 / 70% | 60 / 55% |
+| Distance (px) | 80-180 / 195 | 45-190 / 270 | any |
+| Loosed in the air | 30 / 30% | 15 / 15% | 20 / 20% |
+| A dash every | 4 / 3 s | 4 / 3 s | 4 / 3 s |
+| Standing still | 20 / 20% | 40 / 25% | 20 / 20% |
+| Else | Fantail: 1.7 / 1.2 arrows of 3 land | | 35 / 30% skip once; 25% of missed Shatterstones catch |
 
-These are estimates, not measurements: check them with the pilot (`pilot/preset.rs`
-`typical_with`) before moving the bounds. What a throughbolt or a fan does to a crowd comes on top.
+What a throughbolt or a fan does to a crowd comes on top.
 
 ## Aiming
 

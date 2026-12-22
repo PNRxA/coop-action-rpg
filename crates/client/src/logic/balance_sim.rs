@@ -912,3 +912,45 @@ fn ranged_keeps_pace_with_melee() {
     }
     assert!(out.is_empty(), "{}", out.join("\n"));
 }
+
+/// The rhythm a quiver is for: empty it, move while it fills, come back. For every family, at
+/// the start and with a full tree, volleys beat loosing each shot as it returns, and the bow
+/// and the sling (more than one shot from the start) gain by it clearly.
+#[test]
+fn volleys_beat_trickling() {
+    use model::{Rhythm, Stance};
+    let mut out = Vec::new();
+    for class in super::stats::WeaponClass::RANGED {
+        for (level, tier) in [(5, 1), (30, 3), (50, 5)] {
+            for stance in [Stance::Ordinary, Stance::Safe] {
+                let c = armed(level, tier, class);
+                let ways = model::ways(&c, &c.bonuses(), stance);
+                let best = |w| {
+                    ways.iter()
+                        .filter(|x| x.1 == w)
+                        .map(|x| x.2)
+                        .fold(0.0, f64::max)
+                };
+                let (trickle, volleys) = (best(Rhythm::Trickle), best(Rhythm::Volleys));
+                eprintln!(
+                    "{class:?} level {level} {stance:?}: volleys x{:.2}",
+                    volleys / trickle
+                );
+                for (s, w, d) in &ways {
+                    eprintln!("    {s:?} {w:?} {d:.2}");
+                }
+                let least = if c.combat().weapon.combo > 2 {
+                    1.05
+                } else {
+                    0.999
+                };
+                if volleys < trickle * least {
+                    out.push(format!(
+                        "{class:?} level {level} {stance:?}: {volleys:.2} / {trickle:.2}"
+                    ));
+                }
+            }
+        }
+    }
+    assert!(out.is_empty(), "{}", out.join("\n"));
+}
