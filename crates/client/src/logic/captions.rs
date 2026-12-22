@@ -36,6 +36,8 @@ pub fn caption(event: &str) -> Option<&'static str> {
         ev::COMPANION_NOSE => "[a soft chime: something hidden is near]",
         // (The Slackwater: the bell before the water rises.)
         "tide_bell" => "[a harbour bell: the tide turns]",
+        // (The Plumbless: the chime before a hollow turns.)
+        ev::HOLLOW_TURN => "[a glass chime: weight is turning]",
         _ if event.ends_with("_roar") => "[a boss roars]",
         _ => return None,
     })
@@ -71,6 +73,7 @@ mod tests {
             "kilnwraith_roar",
             "false_roar",
             "tide_bell",
+            ev::HOLLOW_TURN,
             ev::ARBALEST_READY,
             ev::QUIVER_EMPTY,
             ev::SHOT_HIT_SHIELD,

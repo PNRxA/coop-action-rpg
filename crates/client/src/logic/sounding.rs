@@ -64,6 +64,9 @@ pub const ROOM_POOL: &[&str] = &[
     "tidelocks",
     "wreckers_row",
     "bell_deeps",
+    "upside_row",
+    "slack_lines",
+    "long_plumb",
 ];
 /// Kinds that hover: they take a room's air slots, come to you, and need no floor.
 const AIR: &[&str] = &[
@@ -72,6 +75,7 @@ const AIR: &[&str] = &[
     "galeshrike",
     "knelljelly",
     "inkcuttle",
+    "glintwing",
 ];
 /// The landing every fifth fathom (a small, quiet room).
 pub const LANDING_BASE: &str = "hollow_reliquary";

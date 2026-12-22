@@ -132,6 +132,10 @@ pub mod ev {
     pub const TIDE_RISE: &str = "tide_rise";
     pub const WATER_SPLASH: &str = "water_splash";
     pub const WATER_KICK: &str = "water_kick";
+    // The Plumbless' hollows (`nodes/hollow.rs`).
+    pub const HOLLOW_TURN: &str = "hollow_turn";
+    pub const HOLLOW_LIGHT: &str = "hollow_light";
+    pub const HOLLOW_HEAVY: &str = "hollow_heavy";
     pub const AMBIENCE_TIDE: &str = "ambience_tide";
     // Polish round: cues that had no sound or borrowed an unrelated one.
     pub const TRADE_OPEN: &str = "trade_open";
@@ -296,6 +300,11 @@ pub fn event_mix(event: &str, category: &str) -> EventMix {
             max_distance: 420.0,
             ..EventMix::sfx(-8.0, 2, 0.4)
         },
+        ev::HOLLOW_TURN => EventMix {
+            max_distance: 420.0,
+            ..EventMix::sfx(-8.0, 2, 0.4)
+        },
+        ev::HOLLOW_LIGHT | ev::HOLLOW_HEAVY => EventMix::sfx(-16.0, 1, 0.6),
         ev::WATER_SPLASH => EventMix::sfx(-8.0, 3, 0.12),
         ev::WATER_KICK => EventMix::sfx(-11.0, 2, 0.1),
         "swarm_buzz" | "burrower_dig" => EventMix {

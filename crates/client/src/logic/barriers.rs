@@ -468,16 +468,23 @@ fn lever_worked(z: &ZoneDef, s: &Space, f: &Flood, ch: char) -> Option<usize> {
 }
 
 /// The bosses in the order of the acts they close.
-const BOSSES: [&str; 4] = ["colossus", "kilnwraith", "soughmother", "falselight"];
+const BOSSES: [&str; 5] = [
+    "colossus",
+    "kilnwraith",
+    "soughmother",
+    "falselight",
+    "counterpoise",
+];
 
 /// What each boss opens up: the zones before the first one falls, then those after each.
-const ACTS: [&str; 4] = [
+const ACTS: [&str; 5] = [
     "hub mossgate_walk sunken_belfry whisper_nook ivy_cistern rootwound hollow_drop \
      prism_chimney echo_pools geode_hollow glimmer_hall shardcrown_arena",
     "cinder_gate slag_galleries bellows_shaft ember_vault crucible_hall wraith_arena",
     "cinder_lift gale_stair windbreak_gallery chime_spires hollow_reliquary banner_bridges \
      breathing_hall sough_arena",
     "weeping_steps lantern_quay tidelocks wreckers_row pearl_cellar bell_deeps false_harbour",
+    "loose_stair riggers_rest upside_row slack_lines assay_room long_plumb great_balance",
 ];
 
 /// Zones entered before their act on purpose, never as far as their waypoint: (zone, reason).
@@ -640,7 +647,7 @@ fn chain(seen: &BTreeMap<String, Visit>, id: &str, n: usize) -> String {
 #[test]
 fn the_world_opens_act_by_act() {
     let w = world();
-    let mut bad: Vec<String> = par_map(&[0, 1, 2, 3], |k: &usize| {
+    let mut bad: Vec<String> = par_map(&[0, 1, 2, 3, 4], |k: &usize| {
         let mut bad = Vec::new();
         let seen = walk(w, Some(&BOSSES[..*k]));
         let due: BTreeSet<&str> = ACTS[..=*k]
