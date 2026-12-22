@@ -1077,7 +1077,7 @@ stage_boss-coop() { boss_coop shardcrown_arena 45 colossus boss; }
 stage_boss2-coop() { boss_coop wraith_arena 68 kilnwraith boss2; }
 stage_boss3-coop() { boss_coop sough_arena 70 soughmother boss3; }
 stage_boss4-coop() { boss_coop false_harbour 94 falselight boss4; }
-stage_boss5-coop() { boss_coop great_balance 94 counterpoise boss5; }
+stage_boss5-coop() { boss_coop great_balance 100 counterpoise boss5; }
 
 stage_boss3() {
   # (At --hit-mul=90 she fell in some 35 blows, now and then before her first summon in every fight.)
