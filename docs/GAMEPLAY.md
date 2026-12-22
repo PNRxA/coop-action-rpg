@@ -6,8 +6,8 @@ them. Networking details are in [ARCHITECTURE.md](ARCHITECTURE.md), zones in
 
 ## World
 
-A world of thirty-three tile-based zones across five biomes: mossy ruins, crystal caverns, the
-Cinderworks foundry, the Galewell and the Slackwater. There is a hub town (Lanternrest) with a merchant and signposts, branching
+A world of forty tile-based zones across six biomes: mossy ruins, crystal caverns, the
+Cinderworks foundry, the Galewell, the Slackwater and the Plumbless. There is a hub town (Lanternrest) with a merchant and signposts, branching
 paths, vertical shafts, secret walls and nooks, two boss arenas and a shortcut lift, plus
 checkpoint shrines, waypoints, chests, gates and levers, spikes, steam vents, crumbling ledges,
 conveyors, breakables and moving platforms.
@@ -35,6 +35,11 @@ conveyors, breakables and moving platforms.
   sink while holding Down and kick up with Jump; a jump from the surface is a full jump, so high
   water is a lift to ledges and low water opens the passages under it. Nobody drowns, water breaks
   a fall and refreshes the air dash, and foes ignore it.
+- **The Plumbless** (act 6, through the False Harbour's west door, which opens once the Falselight is
+  down): streets and stairs hung over an open dusk with no floor, seven zones: the Loose Stair, Riggers' Rest
+  (waypoint, shrine, camp-fire, Edda Trice), Upside Row, the Slack Lines, the secret Assay, the Long Plumb and the Great Balance
+  (boss). Its movement is **weight**: in a light hollow a jump rises 7.9 tiles and you fall slowly, in a heavy one 2
+  tiles; some turn from one to the other on the wall clock, with a chime 1.6 s before ([LEVELS.md](LEVELS.md)).
 - **Hazards**: steam vents (hiss, then a scalding column; on the wall clock, so every player
   sees the same cycle), crumbling ledges (give way under whoever stands on them, for everyone
   in the zone; re-form a few seconds later) and conveyor belts.
@@ -61,7 +66,7 @@ conveyors, breakables and moving platforms.
 - When a quest or bounty wants more of a kind and the last one here is down, a message says that
   resting brings them back, and the quest tracker's line keeps saying it. (One shut in behind a gate
   doesn't count as standing.)
-- **Dangerous ground**: arriving where the foes are more than 8 levels above your Combat level, a red
+- **Dangerous ground**: arriving where the foes are more than 8 levels above your Combat level (foes past level 50 count as 50: nobody trains further), a red
   line says so, once a session for each zone; the Party window says it before you travel there.
 - **Zone memory**: an empty zone is remembered (the server keeps its last enemy snapshot for an
   hour, a solo game for the session), so the next player in continues from it: the wounded stay
@@ -78,7 +83,7 @@ conveyors, breakables and moving platforms.
 - **Weapons** come in 8 melee classes (short blade, long blade, hammer, spear, dagger, axe, staff,
   scythe) that change hitbox reach, swing speed, damage and knockback, and 3 ranged ones (bow,
   arbalest, sling: [RANGED.md](RANGED.md)). Pell sells a training weapon of every class from
-  level 1; all classes drop, are forged in five tiers and train a skill of their own.
+  level 1; all classes drop, are forged in six tiers and train a skill of their own.
 - **Loot** is rolled per player (instanced): kills and treasure chests pop out coins, gear,
   tonics and materials that are pulled in by a magnet. Rarity (common to epic) decides how many
   rolled affixes an item gets and how strong they are. Nothing is auto-equipped. The item
@@ -105,7 +110,7 @@ keyboard and gamepad navigable (Esc / B backs out), and pause the game only in s
   in the same world see the same stock (base item and item level adapt to each viewer's level);
   sell anything (a share of its value, by rarity and item level); buy back the last 6 things you
   sold at the price you got. **Cosmetics**: 28 merchant dyes and every gear look as an
-  appearance-only unlock, shared by all your characters (58 dyes in total; the rest come from
+  appearance-only unlock, shared by all your characters (65 dyes in total; the rest come from
   forge recipes, compendium milestones and quests).
 - **Forge**: data-driven recipes (`crates/client/data/recipes.json`: brews, refined materials,
   gear made at your level, gem dyes); **upgrade** gear +1 to +10 (each +1 raises the item level;
@@ -134,7 +139,8 @@ A piece of gear gives **base x rarity x level curve + affixes** (`Item::stats`,
 
 - **Base** is the item's table; `ItemDef::base_level` says which item level it is written for: 1
   for looted gear (`ITEM_DB`), the level it is worn at for forged gear (`req` in
-  `godot/data/professions.json`).
+  `godot/data/professions.json`), or the level it is made at where that is higher (`level`: Starhung,
+  worn at 50, made at 58; `ItemDef::made_at`).
 - **Level curve**: 1 + 6% per item level, *relative to the base level*: `(100 + 6 x (ilvl - 1)) /
   (100 + 6 x (base_level - 1))`. So a level counts once. A forged piece gives exactly its table
   at its own level; new gear (weapons too) should follow the same rule.
@@ -182,6 +188,33 @@ and Defence without a ceiling.
 | 55 | Galeborn, best | 0.7 | 1.1 | 245.3 | 21.9 | 4.80 | 3.35 | 34.30 | 3.41 |
 | 55 | Tidewrought | 1.0 | 1.8 | 158.5 | 16.1 | 3.58 | 1.94 | 22.17 | 2.51 |
 | 55 | Tidewrought, best | 0.7 | 1.0 | 291.7 | 22.8 | 5.39 | 3.46 | 40.79 | 3.56 |
+| 60 | typical | - | 3.5 | - | 6.7 | - | 1.00 | - | 1.00 |
+| 60 | best loot | - | 2.1 | - | 13.5 | - | 1.68 | - | 2.01 |
+| 60 | Tempered | - | 2.4 | - | 13.8 | - | 1.45 | - | 2.05 |
+| 60 | Tempered, best | - | 1.3 | - | 19.8 | - | 2.80 | - | 2.95 |
+| 60 | Cinderforged | - | 2.2 | - | 14.2 | - | 1.59 | - | 2.11 |
+| 60 | Cinderforged, best | - | 1.2 | - | 20.1 | - | 3.01 | - | 2.99 |
+| 60 | Galeborn | - | 2.1 | - | 14.7 | - | 1.70 | - | 2.19 |
+| 60 | Galeborn, best | - | 1.1 | - | 20.8 | - | 3.08 | - | 3.10 |
+| 60 | Tidewrought | - | 2.0 | - | 15.4 | - | 1.77 | - | 2.30 |
+| 60 | Tidewrought, best | - | 1.1 | - | 21.5 | - | 3.17 | - | 3.21 |
+| 60 | Starhung | - | 1.8 | - | 17.0 | - | 1.96 | - | 2.53 |
+| 60 | Starhung, best | - | 1.0 | - | 23.6 | - | 3.46 | - | 3.52 |
+| 65 | typical | - | 4.0 | - | 6.4 | - | 1.00 | - | 1.00 |
+| 65 | best loot | - | 2.3 | - | 13.1 | - | 1.71 | - | 2.06 |
+| 65 | Tempered | - | 2.9 | - | 12.7 | - | 1.39 | - | 2.00 |
+| 65 | Tempered, best | - | 1.5 | - | 18.2 | - | 2.67 | - | 2.87 |
+| 65 | Cinderforged | - | 2.6 | - | 13.2 | - | 1.52 | - | 2.07 |
+| 65 | Cinderforged, best | - | 1.4 | - | 18.5 | - | 2.87 | - | 2.92 |
+| 65 | Galeborn | - | 2.5 | - | 13.6 | - | 1.62 | - | 2.15 |
+| 65 | Galeborn, best | - | 1.4 | - | 19.3 | - | 2.94 | - | 3.04 |
+| 65 | Tidewrought | - | 2.4 | - | 14.3 | - | 1.69 | - | 2.25 |
+| 65 | Tidewrought, best | - | 1.3 | - | 20.0 | - | 3.03 | - | 3.15 |
+| 65 | Starhung | - | 2.1 | - | 15.7 | - | 1.87 | - | 2.46 |
+| 65 | Starhung, best | - | 1.2 | - | 22.1 | - | 3.30 | - | 3.48 |
+
+Levels 60 and 65 came later (no "before"): there a forged set counts as new, tiers II to V at item level 50 (the most a
+Combat level makes), Starhung at 58, "best" ten levels over that.
 
 `forged_gear_is_strong_not_invincible` (`logic/balance_sim.rs`) holds every tier, weapon class
 and level to it: a current tier kills 1.35-2 times as fast as typical gear of the level and
@@ -220,7 +253,7 @@ tables to the rule.
   and floors, harder each time, and come back if they skipped before they hit; full draw
   **Shatterstone** (bursts). They kill about as fast as melee weapons; a boss's thick
   hide takes only part of a shot; nothing bounces you off a down-shot.
-- **Relics** (`godot/data/relics.json`, 37; the Galewell's six: Stormcrest Quill (a second air
+- **Relics** (`godot/data/relics.json`, 43; the Galewell's six: Stormcrest Quill (a second air
   dash and +30% airborne damage for less Max HP), Soughing Gill (kindle while airborne), Galeglass
   Lens (gusts and inhales barely move you), Cairn Heart (Defence and thorns, slower), Shrike Talon
   (haste after kills, harder crits), Lantern-Line Knot (a co-op aura of Defence and regen, fast
@@ -228,7 +261,10 @@ tables to the rule.
   Drowned Wick (harder hits when nearly out, crits heal), Barnacle Heart (Defence and shells that
   regrow, a slower dash), Ferryman's Coin (survive a lethal blow, more coins), Choir Pearl
   (stronger healing and a co-op regen aura), Falselight Shard (stronger abilities and more kindle
-  for less Defence)): passive equippables in relic slots that grow with
+  for less Defence); the Plumbless' six: Plumb Bob (far more damage while light in a hollow or falling fast in a heavy one),
+  Loose Thread (hollows and Lodehulks hardly weigh you down), Lead Heart (Defence and shove, slower), Star-Glass
+  Loupe (more gems, materials and gear), Even Scale (a little of everything), Eye of the Counterpoise (harder hits when nearly
+  out, shells, a lethal-blow save)): passive equippables in relic slots that grow with
   Total level (1 at the start, 5 at Total 240): more kindle per hit, a second air dash,
   full-health waves, thorns, coin magnet, longer i-frames, crit heals, airborne damage, faster
   revives, on-hit burn / chill / poison, shells, a lethal-blow save and more. Copies stack per
@@ -285,6 +321,22 @@ tables to the rule.
     unbroken one mends every other foe nearby. Kill it first.
   - The Ferrymaster (Slackwater): the elite oarsman of the Pearl Cellar; also throws his ferry
     lamp (strike it down or deflect it).
+  - Thudkin (Plumbless): a plumb-bob on two stone feet. Squats, marks a spot and springs onto it in
+    an arc; a short thud wave leaves both ways. Off the mark, over the wave, then hit it while it is
+    stuck in the floor (harmless, a little extra damage).
+  - Glintwing (Plumbless): hangs high and looks at the *farthest* player it can see: a thin line
+    follows them, stands still, then one fast star-bolt (strike it back). It never shoots anyone
+    within 88 px; spent, it sinks to head height.
+  - Lacuna (Plumbless): a person-shaped hole. From afar it folds away (a hit before it is gone keeps
+    it here) and a ring shows where it steps out beside you; one posed cut, then it stands open.
+  - Lintelhob (Plumbless): a keystone on its back turns slashes from behind, down-slashes and lobbed
+    shots. Its face is soft, and that is where it butts; then the stone has slipped, open all round.
+  - Lodehulk (Plumbless): within 60 px of it you are heavy (short jumps, slow feet). It raises both
+    fists, a circle shows how far, then a burst 64 px round, in the air too: hit and step out.
+  - Splicer (Plumbless): hides behind its friends and ties a red thread to the nearest: hits on that
+    foe do 30 %. Any hit on the splicer, or 180 px between them, snaps it and leaves it tangled.
+  - The Assayer (Plumbless): the elite lacuna of the Assay: steps twice, and slings a weight
+    (strike it down).
 - Every attack is telegraphed (red pulse + warning mark, at least 0.35 s) with fixed timings;
   down-slash pogo works on all of them.
 - **Shot from afar** (bow, arbalest, sling) a foe is roused: walkers come running, Shellgrubs and
@@ -316,6 +368,18 @@ tables to the rule.
   lamp, which takes extra damage; waves leave both ways as the water drops), from phase 2 Summon
   (knelljellies and inkcuttles), and in phase 3, out of its shell, Scuttle (a dash across the
   arena) and Flares (falling lights on marked spots). Same boss framework, its own theme.
+- **The Counterpoise** (the Great Balance, the Plumbless): the Underways' own scale, a pillar with
+  a beam for shoulders, a pan for each hand and one white eye at the pivot. Pan (one pan hauled up
+  over a marked spot, then dropped; waves both ways), Swing (a low sweep in front: jump it or be
+  behind), Weights (lobbed one player after another, can be struck down), Tip (the beam tilts and
+  holds, then for about 6 s the side of the low pan is heavy and the other light; its body is
+  harmless meanwhile, so run past it to the light side, where a jump reaches the open eye: slashes on
+  the eye do 300 %, shots get there from anywhere and do 160 %; as it levels a wave leaves both ways), from phase 2
+  Summon (glintwings, thudkins) and Plumbfall (bobs on marked spots), and it lobs weights while the
+  arena is tipped; in phase 3, off its plinth, Whirl (spinning across the arena, low enough to jump),
+  and the pans fall twice. A player up on a ledge gets weights and bobs instead of what can't reach
+  them. Every client works out its own player's weight from the boss's replicated state
+  (`scales::tilt`), without a step when it is staggered, changes phase or falls mid-tip.
 - **Elites** (tinted, larger, tougher) carry one modifier (shielded: absorbs hits; swift; or
   volatile: a fused blast where it dies), appear more often with more players, guard chests and
   drop better loot. Enemy level = the zone's level (HP, damage, XP, loot).
@@ -458,6 +522,34 @@ first attempt; fully upgraded Epic sets are about
 Attack on its gear and hits about half again as hard as the average roll, which is why Cinderforged gear hardly shortens the Colossus.)
 
 
+#### The Counterpoise
+
+Same commands (`BOSSES=counterpoise`), the typical character of level 66 in the gear of act 6, runs of
+up to 25 minutes; parties in real time over a relay, 10 minutes each.
+
+| Players | Runs | Won | Attempts to the win (per run) | Winning fight |
+|---|---|---|---|---|
+| 1 | 6 | 5 | 1, 4, - (5, best 3 % left), 2, 1, 4: 3.4 a win | 4:51-5:29 |
+| 1, forged (Starhung) | 5 | 5 | 1, 1, 1, 1, 1 | 1:39-2:49, mean 2:04 |
+| 2 | 3 | 3 | 1, 1, 1 (no falls) | 4:08-4:22 |
+| 4 | 3 | 3 | 1, 1, 1 (no falls) | 3:38-3:56 |
+
+How it got there (solo; "a win" = all attempts over the wins):
+
+| Numbers | Typical | Forged |
+|---|---|---|
+| HP 5600, staggers at 24, then 32 hits | 0 wins in 11 attempts of 4-6 minutes, 11-44 % left | |
+| HP 4500 | 0 in 8, 0-23 % left after 4:00-5:00 | |
+| HP 4000 | 5 of 6 runs, 4.4 a win, 4:27-4:59 | 1:19-2:15 (4 runs) |
+| HP 4300, cooldown 1.5 s, recover 1.35 s, blows ring off it between phases (4 s) | 4 of 6, 5.8 a win, 4:45-5:02 | 1:33-2:33 |
+| HP 4400, cooldown 1.75 s, recover 1.5 s | 4 of 6, 4.5 a win, 5:04-5:33; again 6 of 6, 1.8 a win, 5:06-5:27 | 1:45-2:27; again 1:35-2:09 |
+| **HP 4500** | the table above | |
+
+(The gear and the numbers of its helpers changed once on the way.) What hurts most: its floor waves,
+the star-bolts of its glintwings and its weights. The pilot crosses to the light side in every tip and
+lands some six slashes on the open eye; a slash there does 300 % because each takes a jump (at 160 %
+staying on the floor was worth more), and no blow counts towards a stagger while the eye is open.
+
 ## The Sounding (endgame)
 
 The Galewell's wardens measured the deep with a lantern line. From the well in the Windbreak
@@ -475,6 +567,11 @@ windthistle and Galewell trophies), the scythe from a recipe note the Soughmothe
 brass, saltlavender and Slackwater trophies), the scythe from the note the story pays for the
 Falselight. Skills still stop at 50; the Slackwater's zones run to level 58, so from here on
 strength comes from gear (its drops reach item level 60).
+
+**Act 6 gear**: Starhung arms and armour (Combat 50, Anvilwork 50, forge; starlead, plumbwright's pewter, duskbell and
+Plumbless trophies), made at item level 58, the scythe from the note the story pays for the Counterpoise. The
+Plumbless' zones run to level 66, its drops to item level 68, and upgrades from item level 59 take Starlead Bars. The last levels
+before the cap pay far more for a bounty (`reward_coins_late`): they stand for every zone beyond it.
 
 ## Shared co-op combat
 
@@ -513,9 +610,9 @@ strength comes from gear (its drops reach item level 60).
   `assets/audio/sfx/manifest.json` with variation, pitch / volume jitter, polyphony limits and
   cooldowns; other players' and enemies' sounds are positional. Buses Master / Music / SFX / UI /
   Ambience (`default_bus_layout.tres`), volumes in Settings.
-- **Music**: exploration themes per biome (ruins, caverns, Cinderworks) crossfading to combat
-  music (enemies near / recent fighting), boss themes for all four bosses, and a
-  title theme.
+- **Music**: exploration themes per biome (ruins, caverns, Cinderworks, Galewell, Slackwater,
+  Plumbless) crossfading to combat music (enemies near / recent fighting), boss themes for all five
+  bosses, and a title theme.
 - **Ambience and effects**: ambience beds per biome (crossfaded when you change biome), a
   wall-slide loop, per-surface footsteps (stone, moss, crystal, iron) synced to the run cycle,
   and sounds for every enemy, hazard, boss move and the waypoints.

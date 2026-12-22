@@ -2,7 +2,7 @@
 zone whisper_nook
 name Whisper Nook
 biome ruins
-map -330 -240
+map -346 -237
 exit 1 sunken_belfry 1
 legend a sign Carved in the stone: "the bells still listen".
 legend K enemy driplurk elite

@@ -53,5 +53,15 @@
   "use": "Fourth boss fight BGM (the Falselight, the Slackwater) (loop)",
   "length_ms": 70000,
   "prompt": "Original instrumental video game boss battle theme against a colossal hermit crab carrying a drowned lighthouse on its back. Heavy, stormy and relentless but melodic; stomping low drums and clanking anchor-chain percussion, surging low brass and cellos in a fast six-eight sea-shanty drive, tolling bells, a bold retro synth lead with light chiptune flavour, wordless choir-like pad swells. Fast tempo around 140 BPM, sustained intensity throughout with no fade-out so it can loop. No vocals."
+ },
+ "exploration_dusk": {
+  "use": "Exploration BGM for the Plumbless, a sky under the world (loop)",
+  "length_ms": 70000,
+  "prompt": "Original instrumental video game exploration theme for a vast open dusk sky at the very bottom of the world, where stone streets hang upside down from long taut lines. Weightless, wistful and kind, a little sad; a slow, slightly detuned music box plays a long singable melody that keeps developing over a changing minor chord progression, answered by glass harmonica phrases, with single plucked wire notes left to ring, a continuous soft warm synth pad underneath and very low bowed metal far away, light retro synth undertone. Room between the notes, slow tempo around 66 BPM, no drums, no bells, full arrangement from the first second, steady mood throughout with no intro and no ending so it can loop. No vocals."
+ },
+ "boss_counterpoise": {
+  "use": "Fifth boss fight BGM (the Counterpoise, the Plumbless) (loop)",
+  "length_ms": 70000,
+  "prompt": "Original instrumental video game boss battle theme against a colossal walking balance scale of dark stone and lead. Heavy, tense and swinging from side to side but melodic; a pendulum-like tick-tock pulse, big low drums and struck iron, chain percussion, driving low strings, a frantic detuned music box and glass melody answered by a bold retro synth lead with light chiptune flavour. Fast tempo around 144 BPM, sustained intensity throughout with no intro and no fade-out so it can loop. No vocals, no church bells."
  }
 }

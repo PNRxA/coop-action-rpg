@@ -80,6 +80,7 @@ pub mod tuning;
 pub mod vfx;
 #[cfg(test)]
 mod way_out;
+pub mod weight;
 pub mod wind;
 pub mod world;
 pub mod world_events;

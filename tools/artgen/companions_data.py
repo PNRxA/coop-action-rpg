@@ -97,6 +97,15 @@ COMPANIONS = [
     ("thistle_wren", 20, "Thistle Wren", "gale", 4, True, "small", "guide",
      [("Thistle", None), ("Straw", None), ("Slate", None), ("Heath", None)], ("sprig", "scarf", "bow"),
      "Nests in shrikes' leavings and comes out scolding."),
+    # the Plumbless (act 6)
+    ("pennyweight", 21, "Pennyweight", "dusk", 6, False, "mid", "nose",
+     [("Pewter", (250, 230, 170)), ("Night Slate", (250, 230, 170)), ("Sealing Wax", (250, 230, 170)),
+      ("Moonstone", (222, 196, 255))], ("bow", "bell", "crown"),
+     "The Counterpoise's smallest weight, grown legs. It leans towards anything worth having."),
+    ("kiteling", 22, "Kiteling", "dusk", 6, True, "mid", "guide",
+     [("Letter Paper", (250, 230, 170)), ("Dusk", (250, 230, 170)), ("Rose Tissue", (250, 230, 170)),
+      ("Newsprint", (250, 230, 170))], ("scarf", "bow", "bell"),
+     "Farthing let the line out and it kept going. It has come back to show you where."),
 ]
 
 

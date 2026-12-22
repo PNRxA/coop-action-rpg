@@ -629,11 +629,13 @@ fn every_entrance_leads_home() {
 
 /// Exits a new character can't walk to from another entrance of their zone: (zone, from, to). All of
 /// them are gates on purpose; everywhere else one can turn round and walk back.
-const ONE_WAY: [(&str, char, char); 8] = [
+const ONE_WAY: [(&str, char, char); 10] = [
     // The gate at the top only opens from below.
     ("cinder_lift", '2', '1'),
     ("cinder_lift", '2', '3'),
     // The way on opens when the boss falls (and stays open for whoever has beaten it).
+    ("false_harbour", '1', '2'),
+    ("false_harbour", '2', '1'),
     ("shardcrown_arena", '1', '2'),
     ("shardcrown_arena", '2', '1'),
     ("sough_arena", '1', '2'),
@@ -737,6 +739,14 @@ fn the_way_out_check_finds_traps() {
     }
     let pool = shaft("legend u deco lantern\nlegend v tide 9 1 6 14").replace("####.u", "####vu");
     assert_eq!(found(&pool), [""; 0], "the tide lifts one out");
+    // Hollows: a light one is a way out, a turning one too (one can wait), a heavy one is none.
+    for (pull, traps) in [("light", 0), ("turn 16", 0), ("heavy", 1)] {
+        assert_eq!(
+            found(&shaft(&format!("legend u hollow 8 9 {pull}"))).len(),
+            traps,
+            "{pull}"
+        );
+    }
 
     // A closet with a shrine behind a gate: one comes back to life in there with the gate shut.
     let closet = |gate: &str, inside: &str, outside: &str| {

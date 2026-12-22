@@ -75,6 +75,17 @@ boss4         allocs_per_frame.p50     <= 120    # 31
 boss4         nodes_max                <= 600    # 354
 boss4         orphans                  <= 0
 
+# The Plumbless: hollows, threads and foes that look around them (the Long Plumb is its busiest
+# zone); the Counterpoise with its tilted arena.
+combat-dusk   sys_ms.tick.avg          <= 2.5    # 0.65
+combat-dusk   allocs_per_frame.p50     <= 150    # 60
+combat-dusk   nodes_max                <= 800    # 513
+combat-dusk   orphans                  <= 0
+boss5         sys_ms.tick.avg          <= 2.5    # 0.50
+boss5         allocs_per_frame.p50     <= 120    # 47
+boss5         nodes_max                <= 800    # 556
+boss5         orphans                  <= 0
+
 # Ninety-six ranged shots in the air at all times (`--shot-storm=96`: arrows, bolts, bouncing
 # stones, splinters; ours against 21 foes, a third of them friends' that came in as events) while
 # the bot fights with a sling. A party of eight emptying its quivers has about forty.
