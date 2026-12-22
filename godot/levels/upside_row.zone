@@ -30,6 +30,10 @@ legend F hollow 7 36 light
 legend O hollow 15 16 light
 legend M hollow 5 38 turn 16
 legend R hollow 18 6 heavy
+place 43 42 node fallen_counterweight
+place 85 20 node duskbell
+place 71 45 node starlead_seam
+place 79 13 npc farthing
 grid
 ######################################################################################################################################
 ######################################################################################################################################

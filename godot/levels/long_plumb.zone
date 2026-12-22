@@ -34,6 +34,10 @@ legend a hollow 23 29 turn 18
 legend b hollow 12 7 heavy
 legend c hollow 7 30 light
 legend d hollow 22 11 turn 16
+place 13 84 node starlead_seam
+place 56 84 node fallen_counterweight
+place 38 108 node dusk_pool
+place 90 108 node duskbell
 grid
 ########################################################################################################
 ########################################################################################################

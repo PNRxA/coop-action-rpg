@@ -2198,6 +2198,8 @@ impl Game {
             .as_ref()
             .map_or(1.0, |p| p.weight_at(feet, clock, tilt));
         let weight = hollow.max(self.enc_foe_weight(s, feet));
+        // Loose Thread: heavy places let go of you a little.
+        let weight = crate::logic::weight::eased(weight, s.kit.relics.weight_ward_pct);
         s.player.bind_mut().set_weight(weight);
         Self::feel_weight(s, hollow, feet, dt);
         for ev in events {

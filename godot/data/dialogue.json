@@ -300,6 +300,27 @@
       },
       {
        "when": {
+        "flag": "keel_even"
+       },
+       "say": "Tea's on the hook. I still look, mind. Every time I put it down."
+      },
+      {
+       "when": {
+        "all": [
+         {
+          "flag": "kettle_up"
+         },
+         {
+          "not": {
+           "flag": "balance_level"
+          }
+         }
+        ]
+       },
+       "say": "I've tied the kettle to the hook. Then I tied the hook to the wall. Then I sat down and held the wall."
+      },
+      {
+       "when": {
         "flag": "lights_crossed"
        },
        "say": "Two more on the right-hand page this week. I've had to sharpen the pencil."
@@ -505,6 +526,21 @@
       },
       {
        "when": {
+        "all": [
+         {
+          "flag": "kettle_up"
+         },
+         {
+          "not": {
+           "flag": "balance_level"
+          }
+         }
+        ]
+       },
+       "say": "Prices are up, friend! So is the stock! So am I, but I've got wings. Mind your head."
+      },
+      {
+       "when": {
         "skill": {
          "id": "haggling",
          "level": 20
@@ -654,6 +690,18 @@
       },
       {
        "when": {
+        "flag": "keel_even"
+       },
+       "say": "Knocked at nine. Got two back. Then three. She's started a tune, spark. I'm a smith. I don't know any tunes. What'll it be?"
+      },
+      {
+       "when": {
+        "done": "what_holds_it_up"
+       },
+       "say": "I'm hitting it softer. Don't tell anybody. What'll it be?"
+      },
+      {
+       "when": {
         "done": "hammer_proof"
        },
        "say": "Forgehand. Anvil's warm. Help yourself."
@@ -758,6 +806,21 @@
         }
        },
        "say": "Odile Fairweather, Keeper of the Stash. Everything you put in, every character of yours can take out."
+      },
+      {
+       "when": {
+        "all": [
+         {
+          "flag": "kettle_up"
+         },
+         {
+          "not": {
+           "flag": "balance_level"
+          }
+         }
+        ]
+       },
+       "say": "Deposits on the left, withdrawals on the ceiling. We are aware. There is a ladder."
       }
      ],
      "choices": [
@@ -910,6 +973,27 @@
         }
        },
        "say": "Warden Hask. I keep the board. You keep the grubs off the board. We'll get on."
+      },
+      {
+       "when": {
+        "flag": "keel_even"
+       },
+       "say": "Board's hanging straight. Nobody straightened it. I don't like it, but I'll take it. Pick a notice."
+      },
+      {
+       "when": {
+        "all": [
+         {
+          "flag": "kettle_up"
+         },
+         {
+          "not": {
+           "flag": "balance_level"
+          }
+         }
+        ]
+       },
+       "say": "Board's up. So is everything else. Grab a notice before it goes."
       }
      ],
      "choices": [
@@ -1060,6 +1144,20 @@
         ]
        },
        "goto": "offer_choir_practice"
+      },
+      {
+       "say": "Something down there won't fall over.",
+       "when": {
+        "all": [
+         {
+          "new": "cut_the_cord"
+         },
+         {
+          "done": "half_a_farthing"
+         }
+        ]
+       },
+       "goto": "offer_cut_the_cord"
       },
       {
        "say": "Goodbye."
@@ -1235,6 +1333,23 @@
        "say": "Later."
       }
      ]
+    },
+    {
+     "say": "Splicers. They tie a red line to a friend, and the friend stops bleeding. Three. Hit the one holding the string. Better with company; so are they.",
+     "id": "offer_cut_the_cord",
+     "choices": [
+      {
+       "say": "Three splicers.",
+       "do": [
+        {
+         "start": "cut_the_cord"
+        }
+       ]
+      },
+      {
+       "say": "Later."
+      }
+     ]
     }
    ]
   },
@@ -1375,6 +1490,14 @@
       {
        "say": "Goodbye."
       }
+     ],
+     "alt": [
+      {
+       "when": {
+        "flag": "keel_even"
+       },
+       "say": "North is wherever I say it is. Down is wherever Edda says it is. We've agreed to write. What do you need?"
+      }
      ]
     },
     {
@@ -1382,6 +1505,12 @@
      "id": "lore",
      "end": true,
      "alt": [
+      {
+       "when": {
+        "done": "what_holds_it_up"
+       },
+       "say": "Ruins, caverns, foundry, chasm, sea. And then sky. I've redrawn it the right way up, and now I have to sit down to look at it."
+      },
       {
        "when": {
         "flag": "lights_crossed"
@@ -1585,7 +1714,29 @@
        "goto": "offer_salt_and_sleep"
       },
       {
+       "say": "How is everyone sleeping?",
+       "when": {
+        "all": [
+         {
+          "new": "night_bells"
+         },
+         {
+          "flag": "edda_met"
+         }
+        ]
+       },
+       "goto": "offer_night_bells"
+      },
+      {
        "say": "Goodbye."
+      }
+     ],
+     "alt": [
+      {
+       "when": {
+        "flag": "keel_even"
+       },
+       "say": "They slept. All of them, all night, lying down. I hardly knew what to do with myself. So sit, if you're hurt. Or just sit."
       }
      ]
     },
@@ -1678,6 +1829,23 @@
        "say": "Later."
       }
      ]
+    },
+    {
+     "say": "They're asleep. They're just not touching the beds. There's a flower for it, duskbell, so heavy it hangs its head. It grows where you've been. Three.",
+     "id": "offer_night_bells",
+     "choices": [
+      {
+       "say": "Three duskbells.",
+       "do": [
+        {
+         "start": "night_bells"
+        }
+       ]
+      },
+      {
+       "say": "Later."
+      }
+     ]
     }
    ]
   },
@@ -1735,6 +1903,12 @@
         }
        },
        "say": "Jory Pocketts, traveller in goods! Lost goods, mostly, since that stonehorn."
+      },
+      {
+       "when": {
+        "flag": "keel_even"
+       },
+       "say": "Sold forty bags of ballast last week. This week nobody wants one. Ruined, I am, by other people's peace of mind."
       },
       {
        "when": {
@@ -2001,6 +2175,27 @@
     {
      "say": "Warm one. Warm, warm one. Mind the jars.",
      "alt": [
+      {
+       "when": {
+        "flag": "keel_even"
+       },
+       "say": "The small one asked what an empty jar weighs. I said, nothing. They held it a long time. They said, no, it weighs a jar. ...Oh, warm one."
+      },
+      {
+       "when": {
+        "all": [
+         {
+          "flag": "kettle_up"
+         },
+         {
+          "not": {
+           "flag": "balance_level"
+          }
+         }
+        ]
+       },
+       "say": "The jars are floating. I've tied the lids down. I used to do that for other reasons."
+      },
       {
        "when": {
         "all": [
@@ -2349,6 +2544,27 @@
      "alt": [
       {
        "when": {
+        "flag": "keel_even"
+       },
+       "say": "Did you know we're HANGING? All of us? I've told everyone! Nobody's even screaming!"
+      },
+      {
+       "when": {
+        "all": [
+         {
+          "flag": "kettle_up"
+         },
+         {
+          "not": {
+           "flag": "balance_level"
+          }
+         }
+        ]
+       },
+       "say": "Everything I drop goes up! I've got nine screws on the ceiling! Ten!"
+      },
+      {
+       "when": {
         "flag": "lanterns_relit"
        },
        "say": "All the lamps are on! I fixed three. Bran fixed one. Bran says he fixed four."
@@ -2405,6 +2621,20 @@
        "goto": "offer_galeglass_samples"
       },
       {
+       "say": "What happened to your hammer?",
+       "when": {
+        "all": [
+         {
+          "new": "line_and_sinker"
+         },
+         {
+          "flag": "edda_met"
+         }
+        ]
+       },
+       "goto": "offer_line_and_sinker"
+      },
+      {
        "say": "Goodbye."
       }
      ]
@@ -2457,6 +2687,23 @@
        "do": [
         {
          "start": "galeglass_samples"
+        }
+       ]
+      },
+      {
+       "say": "Later."
+      }
+     ]
+    },
+    {
+     "say": "It fell UP. So I'm making boots. I need starlead, four lumps, from down where nothing falls. That kind has to try harder.",
+     "id": "offer_line_and_sinker",
+     "choices": [
+      {
+       "say": "Four lumps.",
+       "do": [
+        {
+         "start": "line_and_sinker"
         }
        ]
       },
@@ -2753,6 +3000,27 @@
     {
      "say": "The wind's steady today.",
      "alt": [
+      {
+       "when": {
+        "flag": "keel_even"
+       },
+       "say": "The Sounding line hangs straight again. I'd been walking round the lean so long I bumped into it."
+      },
+      {
+       "when": {
+        "all": [
+         {
+          "flag": "kettle_up"
+         },
+         {
+          "not": {
+           "flag": "balance_level"
+          }
+         }
+        ]
+       },
+       "say": "My line's hanging crooked. I've checked the line, and I've checked the well. That leaves 'down'."
+      },
       {
        "when": {
         "flag": "lights_crossed"
@@ -3341,6 +3609,49 @@
      "alt": [
       {
        "when": {
+        "flag": "keel_even"
+       },
+       "say": "They go over one at a time now, and somebody down there weighs them and says thank you. Takes twice as long. Nobody's complained."
+      },
+      {
+       "when": {
+        "all": [
+         {
+          "all": [
+           {
+            "flag": "kettle_up"
+           },
+           {
+            "not": {
+             "flag": "balance_level"
+            }
+           }
+          ]
+         },
+         {
+          "flag": "edda_met"
+         }
+        ]
+       },
+       "say": "Edda Trice? With the eyebrow? She sent my mother a bill once. To the ounce. What do you need, child?"
+      },
+      {
+       "when": {
+        "all": [
+         {
+          "flag": "kettle_up"
+         },
+         {
+          "not": {
+           "flag": "balance_level"
+          }
+         }
+        ]
+       },
+       "say": "I've put stones in the boat. Stones, to keep a boat DOWN. My mother would've had words. What do you need?"
+      },
+      {
+       "when": {
         "flag": "lights_crossed"
        },
        "say": "Forty over since breakfast, and one that wanted to go round again. What do you need, child?"
@@ -3559,6 +3870,27 @@
      "alt": [
       {
        "when": {
+        "flag": "keel_even"
+       },
+       "say": "Found a sock, floating! Then it stopped floating! Best sock I've ever had! What do you need?"
+      },
+      {
+       "when": {
+        "all": [
+         {
+          "flag": "kettle_up"
+         },
+         {
+          "not": {
+           "flag": "balance_level"
+          }
+         }
+        ]
+       },
+       "say": "The wrecks are coming up by themselves! All of them! I'll be out of work by Friday!"
+      },
+      {
+       "when": {
         "flag": "lights_crossed"
        },
        "say": "Found the other boot! Gave the pair to a light that was going over. It hasn't got feet yet, but it was thrilled."
@@ -3702,6 +4034,1017 @@
    "lines": [
     {
      "say": "Quiet down there. Good. You found the singer first. Most don't. Paid, and a little over."
+    }
+   ]
+  },
+  "wick_kettle": {
+   "npc": "wick",
+   "lines": [
+    {
+     "say": "Don't sit down, spark. Look at the kettle and tell me what it's doing."
+    },
+    {
+     "say": "It's... floating.",
+     "who": "player"
+    },
+    {
+     "say": "Two feet over the hook. I can reach it with the lamp-pole, but it won't pour downwards."
+    },
+    {
+     "say": "That's not what's worrying me. You remember the new one went to find a crate? They found one. They broke it. Then they didn't come down."
+    },
+    {
+     "say": "Farthing, they're called now. Pell offered a farthing for their thoughts, and they said yes please and kept it."
+    },
+    {
+     "say": "Up over the lamps, across the square, and down the old shaft like a leaf over a weir. Waving. I thought it was high spirits."
+    },
+    {
+     "say": "Down where?",
+     "who": "player"
+    },
+    {
+     "say": "Ask Marl. Nothing goes over that water without her counting it. And take a coat. I don't know what for."
+    }
+   ]
+  },
+  "marl_drifted": {
+   "npc": "marl",
+   "lines": [
+    {
+     "say": "A small one, all hair and coat? Went right over my head. Didn't sink, didn't pay, said good morning."
+    },
+    {
+     "say": "Things that come to this sea go down in it, child. That one couldn't manage it. There wasn't enough of them to make a ripple."
+    },
+    {
+     "say": "Where did they go?",
+     "who": "player"
+    },
+    {
+     "say": "West, and out the back. There's a door behind the False Harbour. It was shut all my life. It's been open since you put that lamp out."
+    },
+    {
+     "say": "My mother called what's behind it the Plumbless. She said it's where down stops. I asked what's under it. She said, eat your supper."
+    },
+    {
+     "say": "And the boat's riding high. Three planks higher, every crossing. I've had to start shouting at it."
+    }
+   ]
+  },
+  "edda_meet": {
+   "npc": "edda",
+   "lines": [
+    {
+     "say": "Stand still. ...Eleven stone two, with a light on. First thing through that door in nine years that weighs what it looks."
+    },
+    {
+     "say": "You can tell by looking?",
+     "who": "player"
+    },
+    {
+     "say": "I can tell by the floor. Edda Trice. Rigger. There were sixty-one of us. I'm the one."
+    },
+    {
+     "say": "Rigger of what?",
+     "who": "player"
+    },
+    {
+     "say": "Of this. Somebody has to mind the lines. ...You've no idea what I'm talking about. Nobody's told you. Fine. Smallest thing first."
+    },
+    {
+     "say": "Light my beacon. It's been out four years and I'm saving the oil. And there's a glintwing on the Stair that shoots out my lamps. Discourage it.",
+     "do": [
+      {
+       "xp": {
+        "skill": "kinship",
+        "rate": "small"
+       }
+      }
+     ]
+    }
+   ]
+  },
+  "edda_beacon_done": {
+   "npc": "edda",
+   "lines": [
+    {
+     "say": "Four hundred candles, near enough. I don't say 'near enough' often, so enjoy it."
+    },
+    {
+     "say": "I'm looking for a spark. New. About this high.",
+     "who": "player"
+    },
+    {
+     "say": "Three foot one, two pounds four ounces, waving. Went past that window at a quarter to four."
+    },
+    {
+     "say": "Two pounds four. Wet. Nobody should weigh that. A cat weighs more, and complains about it."
+    },
+    {
+     "say": "They'll have fetched up under Upside Row. Everything light does. It's a nice street, if you don't mind walking on the ceilings."
+    },
+    {
+     "say": "Go and get them. If you meet a hole in the shape of a person, don't be polite to it."
+    }
+   ]
+  },
+  "farthing_waiting": {
+   "npc": "farthing",
+   "lines": [
+    {
+     "say": "I'm all right! I'm on a ceiling! There's only the one, I counted!"
+    }
+   ]
+  },
+  "farthing_meet": {
+   "npc": "farthing",
+   "lines": [
+    {
+     "say": "It's you! You waved! I waved back and fell over! Did you see me fall over?"
+    },
+    {
+     "say": "I saw. Are you all right?",
+     "who": "player"
+    },
+    {
+     "say": "I went to break a crate, and my feet came off the floor, and I thought, oh, so that's how it's done. Is it not how it's done?"
+    },
+    {
+     "say": "Not usually.",
+     "who": "player"
+    },
+    {
+     "say": "There was a hole here shaped like a person. I said good evening. It wasn't one. Are you heavy on purpose? How do you come down?"
+    },
+    {
+     "say": "I'd like to come down now, please. I've finished being up.",
+     "choices": [
+      {
+       "say": "Take my hand.",
+       "do": [
+        {
+         "flag": "farthing_hand"
+        }
+       ],
+       "goto": "hand"
+      },
+      {
+       "say": "Put this stone in your pocket.",
+       "do": [
+        {
+         "flag": "farthing_stone"
+        }
+       ],
+       "goto": "stone"
+      }
+     ]
+    },
+    {
+     "say": "Oh. That works. That's much better than a ceiling. Don't let go until I say. I might not say.",
+     "id": "hand",
+     "goto": "on"
+    },
+    {
+     "say": "For me? To keep? It's got a stripe! ...Oh, look. The floor. Hello, floor. Have you got any more stones?",
+     "id": "stone"
+    },
+    {
+     "say": "There's a lady with a winch. She said two numbers at me and shut the window. I'm going to go and ask her everything.",
+     "id": "on"
+    }
+   ]
+  },
+  "edda_ballast": {
+   "npc": "edda",
+   "lines": [
+    {
+     "say": "Two pounds four. And forty-one questions. They've been here twenty minutes."
+    },
+    {
+     "say": "I've put a line round them and ballast in the pockets. That'll hold. It isn't a cure."
+    },
+    {
+     "say": "What's wrong with them?",
+     "who": "player"
+    },
+    {
+     "say": "With them? Nothing. They came up light because nobody weighed them on the way over. Something down there has stopped doing its job."
+    },
+    {
+     "say": "I'd like it to be a small something. It's never a small something. I'll need a line that tells the truth, and for that I need lead."
+    },
+    {
+     "say": "Thudkins are made of little else. They were our plumb bobs once. Nobody's needed one in years, and they've taken it badly."
+    }
+   ]
+  },
+  "edda_lead_done": {
+   "npc": "edda",
+   "lines": [
+    {
+     "say": "Three pieces. Good lead. It used to know which way was down. You can feel it trying to remember."
+    },
+    {
+     "say": "Now watch. I hang it on the long line, and... there. See that?"
+    },
+    {
+     "say": "It's leaning.",
+     "who": "player"
+    },
+    {
+     "say": "A plumb line doesn't lean. It's the only honest thing there is. So either the lead's wrong or the world is, and I've weighed the lead."
+    },
+    {
+     "say": "I know what I think. I want somebody else to think it first. Go home. Ask whoever keeps your oldest map, and whoever minds your biggest piece of iron."
+    },
+    {
+     "say": "Ask them what?",
+     "who": "player"
+    },
+    {
+     "say": "What holds it up."
+    },
+    {
+     "say": "Holds what up?",
+     "who": "player"
+    },
+    {
+     "say": "Exactly."
+    }
+   ]
+  },
+  "tamsin_upside": {
+   "npc": "tamsin",
+   "lines": [
+    {
+     "say": "My oldest map? That one. I wrap the others in it. It's somebody's joke: every street on the end of a string, like a balloon."
+    },
+    {
+     "say": "And over them a great big sky with stars in. I always thought it was for a child."
+    },
+    {
+     "say": "What holds it up?",
+     "who": "player"
+    },
+    {
+     "say": "Nothing, they're ballo... Give me that. The writing's upside down. I thought that was just his writing."
+    },
+    {
+     "say": "Turn it over, and it fits. Every stair I ever measured. The strings go up. The sky's at the bottom."
+    },
+    {
+     "say": "Nobody dug the Underways. Somebody hung them. I've walked about on this for thirty years, stamping."
+    },
+    {
+     "say": "I'm going to go and lie on a floor. Any floor. While there's one going."
+    }
+   ]
+  },
+  "bran_anchor": {
+   "npc": "bran",
+   "lines": [
+    {
+     "say": "What holds it up? The anvil? The block holds it up. The block? ...Huh."
+    },
+    {
+     "say": "There's a pin under the block. Thick as my leg and older than the town. Goes straight down. My master said, never shift it and never ask. So I never."
+    },
+    {
+     "say": "Does it ever move?",
+     "who": "player"
+    },
+    {
+     "say": "It ticks. Every night, once the fire's down. Tick, tick. Iron does that when it cools."
+    },
+    {
+     "say": "...Twice, though. Same time every night. Iron's not that tidy."
+    },
+    {
+     "say": "If that's the top of something, I've been hitting it with a hammer for thirty years. I owe somebody an apology."
+    }
+   ]
+  },
+  "edda_truth": {
+   "npc": "edda",
+   "lines": [
+    {
+     "say": "Well? Say it out loud. I've only ever said it to a winch."
+    },
+    {
+     "say": "Nobody dug it. It's hung.",
+     "who": "player"
+    },
+    {
+     "say": "Street by street, off one pin, over nothing at all. And kept level by the Great Balance, which weighs every light that crosses, and evens it up."
+    },
+    {
+     "say": "For years there were no lights, because that lamp had them. Then one evening, all of them. Every light there ever was, in one pan."
+    },
+    {
+     "say": "Somebody let them go at once. I don't suppose you'd know who.",
+     "choices": [
+      {
+       "say": "I did. I didn't think.",
+       "do": [
+        {
+         "flag": "owned_tilt"
+        }
+       ],
+       "goto": "owned"
+      },
+      {
+       "say": "I did. I'd do it again.",
+       "do": [
+        {
+         "flag": "stood_by_lights"
+        }
+       ],
+       "goto": "stood"
+      }
+     ]
+    },
+    {
+     "say": "No. But you came down here and said so, and that's rarer than thinking. I'll write it up as a load. Not as a fault.",
+     "id": "owned",
+     "goto": "pin"
+    },
+    {
+     "say": "Good. So would I. It wanted doing. It also wanted somebody at the other end to catch it, and there used to be sixty-one of us.",
+     "id": "stood"
+    },
+    {
+     "say": "There's a smith on the pin. He hears it tick. Twice, every night.",
+     "id": "pin",
+     "who": "player"
+    },
+    {
+     "say": "That's me. I knock. Two knocks at nine o'clock: 'still here'. It's rigger's manners. The smith's meant to knock back."
+    },
+    {
+     "say": "Thirty years ago he stopped. We thought he'd died. We drank to him."
+    },
+    {
+     "say": "There was a new smith. Nobody told him.",
+     "who": "player"
+    },
+    {
+     "say": "...And he's heard it. Every night. Well. There's something in my eye. It's lead, it gets everywhere. Go down the Long Plumb, would you?"
+    }
+   ]
+  },
+  "edda_after": {
+   "npc": "edda",
+   "lines": [
+    {
+     "say": "Hush a minute. Feel that? No. That's what it's supposed to feel like."
+    },
+    {
+     "say": "It was a scale. It was alive.",
+     "who": "player"
+    },
+    {
+     "say": "It weighed lights since before there were clocks, and nobody ever told it 'that's right, thank you'. So it started keeping them until it came out even."
+    },
+    {
+     "say": "It never comes out even. That isn't what a scale's for."
+    },
+    {
+     "say": "What did the lights want?",
+     "who": "player"
+    },
+    {
+     "say": "Weighing. One at a time, fairly, by somebody who's looking at them. That's all anybody wants."
+    },
+    {
+     "say": "So that's what I'll do. The beam's back on its pin. Farthing went first. 'What do I weigh?' they said. One, I said. 'One what?'"
+    },
+    {
+     "say": "One Farthing. Exactly. They've been unbearable ever since."
+    },
+    {
+     "say": "Take them home. They know which way is down now. And tell that smith of yours..."
+    },
+    {
+     "say": "...Tell him nine o'clock."
+    }
+   ]
+  },
+  "farthing_ready": {
+   "npc": "farthing",
+   "lines": [
+    {
+     "say": "I weigh one! I'm allowed to go home! I'm going to use the stairs. I've never used stairs on purpose."
+    },
+    {
+     "say": "I gave Edda her ballast back. I just walk now. Look. Look at this foot. Now look at this one.",
+     "alt": [
+      {
+       "when": {
+        "flag": "farthing_stone"
+       },
+       "say": "I gave Edda her ballast back. I kept your stone. That's not ballast. That's mine."
+      },
+      {
+       "when": {
+        "flag": "farthing_hand"
+       },
+       "say": "You can let go of my hand now. I mean it. ...In a minute."
+      }
+     ]
+    },
+    {
+     "say": "Edda says I can come back and hold the other end of the tape. She said 'if you must'. That's a yes. I asked."
+    },
+    {
+     "say": "I'll race you! Which way's home? Is it up? It's up, isn't it? It's ALL up!"
+    }
+   ]
+  },
+  "bran_knock": {
+   "npc": "bran",
+   "lines": [
+    {
+     "say": "Nine o'clock, she said? Stand there. Don't breathe so loud."
+    },
+    {
+     "say": "...Tick. Tick."
+    },
+    {
+     "say": "Thirty years I've gone to bed on that. I thought it was iron."
+    },
+    {
+     "say": "What do I hit it with? What's the right hammer for this?",
+     "choices": [
+      {
+       "say": "The small one.",
+       "goto": "small"
+      },
+      {
+       "say": "The big one. She's a long way down.",
+       "goto": "big"
+      }
+     ]
+    },
+    {
+     "say": "Aye. The small one. There... and there.",
+     "id": "small",
+     "goto": "back"
+    },
+    {
+     "say": "Aye. She is. Mind your ears. THERE. And THERE.",
+     "id": "big"
+    },
+    {
+     "say": "That's all it takes? That's all it ever took?",
+     "id": "back"
+    },
+    {
+     "say": "...It's gone again. Two, and then one more. There isn't a third one. She's made that up."
+    },
+    {
+     "say": "That's not manners. That's cheek. Go and see your lamplighter. I'm stopping here a bit."
+    }
+   ]
+  },
+  "wick_kettle_down": {
+   "npc": "wick",
+   "lines": [
+    {
+     "say": "It's on the hook! I put it on the hook, and it stayed on the hook. I've boiled it four times, just to watch it sit there."
+    },
+    {
+     "say": "Farthing's told me everything. Twice, with arms. So we're hung, are we? Not dug. And nothing under us but evening."
+    },
+    {
+     "say": "Does it worry you?",
+     "who": "player"
+    },
+    {
+     "say": "I'll tell you a thing about lamps. Every one I ever lit was hanging from something. It never made the light any worse."
+    },
+    {
+     "say": "There's a new column in the ledger. Right-hand page: 'Weight'. Edda's sent word that I'm to fill it in honestly. For Farthing I put one.",
+     "alt": [
+      {
+       "when": {
+        "flag": "asked_name"
+       },
+       "say": "There's a new column in the ledger, 'Weight'. For Farthing I put one. And one for you, on the line above, next to Tuppence."
+      }
+     ]
+    },
+    {
+     "say": "Then I went back and put one for everybody. All the way up to my grandmother's handwriting. It took all night. It came out right.",
+     "alt": [
+      {
+       "when": {
+        "flag": "owned_tilt"
+       },
+       "say": "She sent her report too. Your name's in it. 'Load, one, unusual. Carried.' I think that's a compliment. I've pinned it up."
+      },
+      {
+       "when": {
+        "flag": "stood_by_lights"
+       },
+       "say": "She sent her report too. Your name's in it. 'Would do it again. So would I.' It's signed twice. I've pinned it up."
+      }
+     ]
+    },
+    {
+     "say": "Sit down now, spark. There's tea. It's very hot, and it's exactly where I left it."
+    }
+   ]
+  },
+  "edda_greet": {
+   "npc": "edda",
+   "lines": [
+    {
+     "say": "You're two ounces up on yesterday. I only report. What is it?",
+     "alt": [
+      {
+       "when": {
+        "flag": "keel_even"
+       },
+       "say": "Level. I check it four times a day, for the pleasure. What do you need?"
+      },
+      {
+       "when": {
+        "flag": "balance_level"
+       },
+       "say": "One at a time, no pushing, and nobody gets in the pan with wet feet. ...Not you. What do you need?"
+      },
+      {
+       "when": {
+        "active": "the_counterpoise"
+       },
+       "say": "It's a degree and a half worse than this morning. No hurry. That's a lie. What do you need?"
+      },
+      {
+       "when": {
+        "active": "the_long_plumb"
+       },
+       "say": "Mind the edge. You know what's under it now, so you'll look. Everyone looks. What do you need?"
+      },
+      {
+       "when": {
+        "all": [
+         {
+          "flag": "farthing_met"
+         },
+         {
+          "not": {
+           "flag": "farthing_home"
+          }
+         }
+        ]
+       },
+       "say": "Sixty-three questions. I've started a second page. What do you need?"
+      }
+     ],
+     "choices": [
+      {
+       "say": "What happened to that arch?",
+       "when": {
+        "all": [
+         {
+          "new": "true_vertical"
+         },
+         {
+          "done": "riggers_rest"
+         }
+        ]
+       },
+       "goto": "offer_true_vertical"
+      },
+      {
+       "say": "Where did they weigh things?",
+       "when": {
+        "all": [
+         {
+          "new": "the_assay"
+         },
+         {
+          "done": "true_vertical"
+         },
+         {
+          "done": "loose_change"
+         },
+         {
+          "done": "night_bells"
+         },
+         {
+          "done": "line_and_sinker"
+         },
+         {
+          "done": "cut_the_cord"
+         }
+        ]
+       },
+       "goto": "offer_the_assay"
+      },
+      {
+       "say": "Did he knock back?",
+       "when": {
+        "flag": "keel_even"
+       },
+       "goto": "knocked"
+      },
+      {
+       "say": "Which way now?",
+       "when": {
+        "any": [
+         {
+          "active": "half_a_farthing"
+         },
+         {
+          "active": "dead_weight"
+         },
+         {
+          "active": "the_long_plumb"
+         },
+         {
+          "active": "the_counterpoise"
+         }
+        ]
+       },
+       "goto": "way"
+      },
+      {
+       "say": "How do I fight it?",
+       "when": {
+        "any": [
+         {
+          "active": "the_long_plumb"
+         },
+         {
+          "active": "the_counterpoise"
+         }
+        ]
+       },
+       "goto": "fight"
+      },
+      {
+       "say": "Why do I weigh less over there?",
+       "goto": "hollows"
+      },
+      {
+       "say": "What lives down here?",
+       "goto": "foes"
+      },
+      {
+       "say": "Where are the other sixty?",
+       "goto": "others"
+      },
+      {
+       "say": "What is this place?",
+       "goto": "place"
+      },
+      {
+       "say": "Goodbye."
+      }
+     ]
+    },
+    {
+     "say": "Lintelhobs. They pull the keystones out of my arches and wear them. Three hobs, and two stones back. Hard on top, soft in front. Like my foreman.",
+     "id": "offer_true_vertical",
+     "choices": [
+      {
+       "say": "Three hobs, two stones.",
+       "do": [
+        {
+         "start": "true_vertical"
+        }
+       ]
+      },
+      {
+       "say": "Later."
+      }
+     ]
+    },
+    {
+     "say": "There's a room under the Slack Lines, behind a stone that's a bit too tidy. The Assay. Everything that crossed was weighed in there, once.",
+     "id": "offer_the_assay"
+    },
+    {
+     "say": "Something's still on shift. I can hear it counting. You've put five things straight for us without dropping one, so you'll do. Tell it it can stop.",
+     "choices": [
+      {
+       "say": "I'll tell it.",
+       "do": [
+        {
+         "start": "the_assay"
+        }
+       ]
+      },
+      {
+       "say": "Later."
+      }
+     ]
+    },
+    {
+     "say": "Every night. Last night he did it early, and then again at nine, in case I'd missed it. I hadn't. ...I hadn't missed it at all.",
+     "id": "knocked",
+     "end": true
+    },
+    {
+     "say": "Down. Upside Row, the Slack Lines, the Long Plumb, and at the bottom of that, the Balance. You can't miss it. That's rather the trouble with it.",
+     "id": "way",
+     "end": true
+    },
+    {
+     "say": "It hauls a pan up over a mark. Don't be on the mark, and jump what comes along the floor. Both chains to one side, it's a sweep: jump, or be behind.",
+     "id": "fight"
+    },
+    {
+     "say": "When it tips, half the floor goes heavy and half goes light. Get to the light half. You can reach the eye from there, and that's where it hurts."
+    },
+    {
+     "say": "Late on, its line will go, and it'll spin at you. It spins low. Jump. And don't laugh, it's had a hard time.",
+     "end": true
+    },
+    {
+     "say": "The line's gone slack, so the weight's come loose. Motes going up: you're light, and you'll jump the height of a house. Motes going down: don't.",
+     "id": "hollows"
+    },
+    {
+     "say": "Some of them turn. There's a chime, and the lines shiver, and you've one and six tenths seconds to be standing on something. I timed it.",
+     "end": true
+    },
+    {
+     "say": "Thudkins land where they looked. Lodehulks make you heavy, so hit and step out. Glintwings shoot whoever's furthest off. Lacunas fold up beside you.",
+     "id": "foes"
+    },
+    {
+     "say": "Hobs want fighting from the front. And if something won't fall down, there's a splicer behind it with a bit of red string.",
+     "end": true
+    },
+    {
+     "say": "When the lights stopped, there was nothing to weigh, so nothing moved, so nothing broke. You can't keep sixty people for that.",
+     "id": "others"
+    },
+    {
+     "say": "They went up, one at a time. I said I'd lock up after them. I've not got round to it.",
+     "end": true,
+     "alt": [
+      {
+       "when": {
+        "flag": "keel_even"
+       },
+       "say": "They went up, one at a time. I said I'd lock up after them. I've thrown the key off the edge. It should be along in a year or two."
+      }
+     ]
+    },
+    {
+     "say": "The Plumbless. A plumb line shows you where down is. There isn't one here. I've had nine years to find a better name, and I've been busy.",
+     "id": "place",
+     "end": true
+    }
+   ]
+  },
+  "farthing_greet": {
+   "npc": "farthing",
+   "lines": [
+    {
+     "say": "Hello! I'm on a line! I can go eleven feet! I've been all of them!",
+     "alt": [
+      {
+       "when": {
+        "all": [
+         {
+          "flag": "keel_even"
+         },
+         {
+          "flag": "asked_name"
+         }
+        ]
+       },
+       "say": "Eight farthings make a tuppence! Edda told me! So I'm an eighth of you. Which bit?"
+      },
+      {
+       "when": {
+        "flag": "keel_even"
+       },
+       "say": "I broke another crate! I came down again after! Pell clapped! I think it was clapping."
+      },
+      {
+       "when": {
+        "flag": "farthing_home"
+       },
+       "say": "I came up the stairs! There were nine hundred and four! Edda said nine hundred and three, so I'm going back to check!"
+      },
+      {
+       "when": {
+        "flag": "balance_level"
+       },
+       "say": "I weigh one! Ask me what I weigh! Go on!"
+      },
+      {
+       "when": {
+        "active": "the_counterpoise"
+       },
+       "say": "The floor's gone slopey. Edda says it hasn't. Edda's holding the table."
+      }
+     ],
+     "choices": [
+      {
+       "say": "What are you folding?",
+       "when": {
+        "all": [
+         {
+          "new": "loose_change"
+         },
+         {
+          "flag": "farthing_met"
+         }
+        ]
+       },
+       "goto": "offer_loose_change"
+      },
+      {
+       "say": "What do you weigh?",
+       "when": {
+        "flag": "balance_level"
+       },
+       "goto": "weigh"
+      },
+      {
+       "say": "What do you remember?",
+       "goto": "remember"
+      },
+      {
+       "say": "What have you found out today?",
+       "goto": "learned"
+      },
+      {
+       "say": "How's the stone?",
+       "when": {
+        "flag": "farthing_stone"
+       },
+       "goto": "stone"
+      },
+      {
+       "say": "Want a hand?",
+       "when": {
+        "flag": "farthing_hand"
+       },
+       "goto": "hand"
+      },
+      {
+       "say": "Goodbye."
+      }
+     ]
+    },
+    {
+     "say": "A kite! It's one of Edda's dockets. I let go of it, and it didn't fall and it didn't leave. It just sort of looked at me.",
+     "id": "offer_loose_change"
+    },
+    {
+     "say": "It needs a weight, or it'll go where I went. There's pewter in the fallen counterweights. Four bits? I'd go, but I'm on a line.",
+     "alt": [
+      {
+       "when": {
+        "flag": "farthing_home"
+       },
+       "say": "It needs a weight, or it'll go where I went. There's pewter in the fallen counterweights. Four bits? I'd go, but I promised Wick a whole week of floor."
+      }
+     ],
+     "choices": [
+      {
+       "say": "Four bits of pewter.",
+       "do": [
+        {
+         "start": "loose_change"
+        }
+       ]
+      },
+      {
+       "say": "Later."
+      }
+     ]
+    },
+    {
+     "say": "One! One Farthing! Exactly! Edda wrote it down, and it was the only thing on the page!",
+     "id": "weigh",
+     "end": true
+    },
+    {
+     "say": "A queue. It was a nice queue. Before that it was very bright, and we were all very sure about it. Then you put it out, and we weren't. Thank you.",
+     "id": "remember",
+     "end": true
+    },
+    {
+     "say": "If you drop a spoon in a light bit it takes four seconds, and Edda takes one. To catch it. She says that's enough spoons.",
+     "id": "learned",
+     "end": true,
+     "alt": [
+      {
+       "when": {
+        "flag": "farthing_home"
+       },
+       "say": "Bran's anvil goes tick, tick! And then he goes knock, knock! And then he says 'dust in here', and there isn't any!"
+      }
+     ]
+    },
+    {
+     "say": "It's called Stripe. It sleeps under the pillow. That way the pillow stays down too.",
+     "id": "stone",
+     "end": true
+    },
+    {
+     "say": "Yes! ...I don't need one. I just like the way it works.",
+     "id": "hand",
+     "end": true
+    }
+   ]
+  },
+  "edda_vertical_done": {
+   "npc": "edda",
+   "lines": [
+    {
+     "say": "Two keystones. So now that arch can stand up without me holding it, which I've been doing, on and off, since Thursday."
+    },
+    {
+     "say": "True. That's a proper word, in rigging. It means straight up and down, with nobody lying about it."
+    },
+    {
+     "say": "Here. The riggers' supper. We'd one level table in the whole place, so everybody came to it. Sixty-one bowls. Halve it, if you like. I never have."
+    }
+   ]
+  },
+  "edda_assay_done": {
+   "npc": "edda",
+   "lines": [
+    {
+     "say": "So it's stopped. I'd got used to the counting. Four million and something. It never lost its place, I'll say that."
+    },
+    {
+     "say": "What was it?",
+     "who": "player"
+    },
+    {
+     "say": "The Assayer. It weighed everything that came through. When nothing came through, it weighed the room. Then itself. After that there wasn't much left."
+    },
+    {
+     "say": "It's the job that does it. You start out weighing things, and you end up wanting them to come out. I keep a window open."
+    },
+    {
+     "say": "This was on its bench. The Even Scale. It's right. I checked it against you."
+    }
+   ]
+  },
+  "farthing_change_done": {
+   "npc": "farthing",
+   "lines": [
+    {
+     "say": "Four! You melt it, and it goes in the tail, and you don't touch it, and I touched it, and... there! It weighs one. Everybody should weigh one."
+    },
+    {
+     "say": "It's looking at you. ...It wants to go with you. That's all right. I know what that's like."
+    },
+    {
+     "say": "If it gets frightened, hold the string. Not tight. Just so it knows."
+    }
+   ]
+  },
+  "fen_bells_done": {
+   "npc": "fen",
+   "lines": [
+    {
+     "say": "Three. A petal under every pillow, and one for me. I've been tying myself down with bandages.",
+     "alt": [
+      {
+       "when": {
+        "flag": "balance_level"
+       },
+       "say": "Three. They've come down by themselves now, but some of them still hold on to the bedposts. It's for that."
+      }
+     ]
+    },
+    {
+     "say": "Listen. Forty people snoring, and every one of them on a mattress. That's the best sound there is. I'd not tell them."
+    }
+   ]
+  },
+  "nell_boots_done": {
+   "npc": "nell",
+   "lines": [
+    {
+     "say": "It's so heavy! It's brilliant! Look, I can't lift my foot!"
+    },
+    {
+     "say": "...I can't lift my foot. Could you get Bran? Don't tell him why. Tell him it's going very well."
+    }
+   ]
+  },
+  "hask_cord_done": {
+   "npc": "hask",
+   "lines": [
+    {
+     "say": "Cut clean. Good. I had a partner once who stood behind me and held the line. Never made a fuss about it."
+    },
+    {
+     "say": "I took the credit for eleven years. Then the line went, and I found out who'd been doing the work. ...Say thank you to whoever's behind you. That's all."
     }
    ]
   }

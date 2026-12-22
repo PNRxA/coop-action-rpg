@@ -195,6 +195,38 @@
      "start": "wick_skyskate_done"
     },
     {
+     "when": {
+      "all": [
+       {
+        "step": [
+         "loose_ends",
+         0
+        ]
+       },
+       {
+        "ready": "loose_ends"
+       }
+      ]
+     },
+     "start": "wick_kettle"
+    },
+    {
+     "when": {
+      "all": [
+       {
+        "step": [
+         "even_keel",
+         3
+        ]
+       },
+       {
+        "ready": "even_keel"
+       }
+      ]
+     },
+     "start": "wick_kettle_down"
+    },
+    {
      "start": "wick_greet"
     }
    ]
@@ -258,6 +290,38 @@
      "start": "bran_rock_done"
     },
     {
+     "when": {
+      "all": [
+       {
+        "step": [
+         "what_holds_it_up",
+         0
+        ]
+       },
+       {
+        "ready": "what_holds_it_up"
+       }
+      ]
+     },
+     "start": "bran_anchor"
+    },
+    {
+     "when": {
+      "all": [
+       {
+        "step": [
+         "even_keel",
+         2
+        ]
+       },
+       {
+        "ready": "even_keel"
+       }
+      ]
+     },
+     "start": "bran_knock"
+    },
+    {
      "start": "bran_greet"
     }
    ]
@@ -276,7 +340,12 @@
    ],
    "station": "stash",
    "dialogue": [
-    {"when": {"ready": "candle_ends"}, "start": "odile_candles_done"},
+    {
+     "when": {
+      "ready": "candle_ends"
+     },
+     "start": "odile_candles_done"
+    },
     {
      "when": {
       "ready": "odile_ledger"
@@ -367,6 +436,12 @@
       "ready": "choir_practice"
      },
      "start": "hask_choir_done"
+    },
+    {
+     "when": {
+      "ready": "cut_the_cord"
+     },
+     "start": "hask_cord_done"
     },
     {
      "start": "hask_greet"
@@ -466,6 +541,22 @@
      "start": "tamsin_water"
     },
     {
+     "when": {
+      "all": [
+       {
+        "step": [
+         "what_holds_it_up",
+         0
+        ]
+       },
+       {
+        "ready": "what_holds_it_up"
+       }
+      ]
+     },
+     "start": "tamsin_upside"
+    },
+    {
      "start": "tamsin_greet"
     }
    ]
@@ -557,6 +648,12 @@
       "ready": "salt_and_sleep"
      },
      "start": "fen_salt_done"
+    },
+    {
+     "when": {
+      "ready": "night_bells"
+     },
+     "start": "fen_bells_done"
     },
     {
      "start": "fen_greet"
@@ -885,6 +982,12 @@
      "start": "nell_glass_done"
     },
     {
+     "when": {
+      "ready": "line_and_sinker"
+     },
+     "start": "nell_boots_done"
+    },
+    {
      "start": "nell_greet"
     }
    ]
@@ -1107,6 +1210,22 @@
      "start": "marl_supper_done"
     },
     {
+     "when": {
+      "all": [
+       {
+        "step": [
+         "loose_ends",
+         1
+        ]
+       },
+       {
+        "ready": "loose_ends"
+       }
+      ]
+     },
+     "start": "marl_drifted"
+    },
+    {
      "start": "marl_greet"
     }
    ]
@@ -1177,6 +1296,220 @@
     },
     {
      "start": "dregs_greet"
+    }
+   ]
+  },
+  {
+   "id": "edda",
+   "name": "Edda Trice",
+   "role": "Last rigger of the Plumbless",
+   "sprite": "edda",
+   "portrait": "edda",
+   "voice": "mid",
+   "color": [
+    214,
+    200,
+    236
+   ],
+   "barks": [
+    "Level. Level. ...Level.",
+    "That's eleven pounds of noise.",
+    "Don't lean on that. Or that.",
+    "Nine years, four months."
+   ],
+   "dialogue": [
+    {
+     "when": {
+      "all": [
+       {
+        "step": [
+         "riggers_rest",
+         0
+        ]
+       },
+       {
+        "ready": "riggers_rest"
+       }
+      ]
+     },
+     "start": "edda_meet"
+    },
+    {
+     "when": {
+      "all": [
+       {
+        "step": [
+         "riggers_rest",
+         2
+        ]
+       },
+       {
+        "ready": "riggers_rest"
+       }
+      ]
+     },
+     "start": "edda_beacon_done"
+    },
+    {
+     "when": {
+      "all": [
+       {
+        "step": [
+         "half_a_farthing",
+         1
+        ]
+       },
+       {
+        "ready": "half_a_farthing"
+       }
+      ]
+     },
+     "start": "edda_ballast"
+    },
+    {
+     "when": {
+      "ready": "dead_weight"
+     },
+     "start": "edda_lead_done"
+    },
+    {
+     "when": {
+      "all": [
+       {
+        "step": [
+         "what_holds_it_up",
+         1
+        ]
+       },
+       {
+        "ready": "what_holds_it_up"
+       }
+      ]
+     },
+     "start": "edda_truth"
+    },
+    {
+     "when": {
+      "all": [
+       {
+        "step": [
+         "even_keel",
+         0
+        ]
+       },
+       {
+        "ready": "even_keel"
+       }
+      ]
+     },
+     "start": "edda_after"
+    },
+    {
+     "when": {
+      "ready": "true_vertical"
+     },
+     "start": "edda_vertical_done"
+    },
+    {
+     "when": {
+      "ready": "the_assay"
+     },
+     "start": "edda_assay_done"
+    },
+    {
+     "start": "edda_greet"
+    }
+   ]
+  },
+  {
+   "id": "farthing",
+   "name": "Farthing",
+   "role": "a new spark",
+   "sprite": "farthing",
+   "portrait": "farthing",
+   "voice": "chirp",
+   "color": [
+    255,
+    232,
+    176
+   ],
+   "appear": {
+    "upside_row": {
+     "not": {
+      "flag": "farthing_met"
+     }
+    },
+    "riggers_rest": {
+     "all": [
+      {
+       "flag": "farthing_met"
+      },
+      {
+       "not": {
+        "flag": "farthing_home"
+       }
+      }
+     ]
+    },
+    "hub": {
+     "flag": "farthing_home"
+    }
+   },
+   "barks": [
+    "What's that? What's THAT?",
+    "Is this floor on purpose?",
+    "Do lamps get tired?",
+    "I weigh one. Do you weigh one?"
+   ],
+   "dialogue": [
+    {
+     "when": {
+      "all": [
+       {
+        "step": [
+         "half_a_farthing",
+         0
+        ]
+       },
+       {
+        "ready": "half_a_farthing"
+       }
+      ]
+     },
+     "start": "farthing_meet"
+    },
+    {
+     "when": {
+      "not": {
+       "flag": "farthing_met"
+      }
+     },
+     "start": "farthing_waiting"
+    },
+    {
+     "when": {
+      "all": [
+       {
+        "step": [
+         "even_keel",
+         1
+        ]
+       },
+       {
+        "ready": "even_keel"
+       }
+      ]
+     },
+     "start": "farthing_ready"
+    },
+    {
+     "when": {
+      "ready": "loose_change"
+     },
+     "start": "farthing_change_done"
+    },
+    {
+     "start": "farthing_greet"
     }
    ]
   }

@@ -125,6 +125,7 @@ pub fn boss_name(key: &str) -> &str {
         "kilnwraith" => "Kilnwraith",
         "soughmother" => "Soughmother",
         "falselight" => "Falselight",
+        "counterpoise" => "Counterpoise",
         other => other,
     }
 }
@@ -322,8 +323,14 @@ mod tests {
                 ),
                 Source::Boss { boss } => {
                     assert!(
-                        ["colossus", "kilnwraith", "soughmother", "falselight"]
-                            .contains(&boss.as_str())
+                        [
+                            "colossus",
+                            "kilnwraith",
+                            "soughmother",
+                            "falselight",
+                            "counterpoise"
+                        ]
+                        .contains(&boss.as_str())
                     )
                 }
                 Source::Event { event } => {

@@ -135,6 +135,8 @@ pub fn describe_for(e: &RelicEffect, ranks: u8, class: Option<WeaponClass>) -> S
         EffectKind::WindWardPct => format!("-{v}% push from gusts and great breaths"),
         EffectKind::AirborneKindle => format!("{v:+} kindle per second in the air"),
         EffectKind::WaterDamagePct => pct("damage in deep water"),
+        EffectKind::WeightDamagePct => pct("damage while light, or falling heavy, in a hollow"),
+        EffectKind::WeightWardPct => format!("-{v}% extra weight where it's heavy"),
         EffectKind::KillHaste => format!("Haste for {:.1} s after a kill", v as f32 / 10.0),
         EffectKind::WeaponDamagePct => pct("weapon damage"),
         EffectKind::ComboExtra => format!("{v:+} swing per combo"),
@@ -265,8 +267,9 @@ pub fn node_icon(n: &NodeDef) -> String {
         EffectKind::AirborneDamagePct
         | EffectKind::PogoDamagePct
         | EffectKind::WindWardPct
+        | EffectKind::WeightWardPct
         | EffectKind::AirborneKindle => "air",
-        EffectKind::WaterDamagePct => "attack",
+        EffectKind::WaterDamagePct | EffectKind::WeightDamagePct => "attack",
         EffectKind::KillHaste => return "status_haste".into(),
         EffectKind::SkillXpPct => "xp",
         EffectKind::YieldPct | EffectKind::RichChancePct => "yield",

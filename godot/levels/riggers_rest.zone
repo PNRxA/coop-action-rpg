@@ -25,6 +25,9 @@ legend B hollow 6 18 light
 legend D hollow 7 20 light
 legend E hollow 6 15 light
 place 26 25 station campfire
+place 75 36 node dusk_pool
+place 48 25 npc edda
+place 52 25 npc farthing
 grid
 ######11111#########################################################################
 ######11111#########################################################################
