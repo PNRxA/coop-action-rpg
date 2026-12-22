@@ -59,11 +59,11 @@ at every hat with every hair style.
 <!-- inventory:begin -->
 | Group | Done | Of |
 | --- | --- | --- |
-| Tilesets | 1 | 4 |
-| Parallax | 3 | 12 |
+| Tilesets | 2 | 4 |
+| Parallax | 6 | 12 |
 | Enemies | 5 | 14 |
 | Bosses | 1 | 3 |
-| Props | 32 | 54 |
+| Props | 36 | 54 |
 | NPC sprites | 0 | 10 |
 | Portraits | 0 | 11 |
 | UI kit | 0 | 10 |
@@ -78,7 +78,7 @@ at every hat with every hair style.
 
 | Asset | Amount | Status | Session |
 | --- | --- | --- | --- |
-| crystal_tiles | 64 tiles | todo | caverns |
+| crystal_tiles | 64 tiles | **done** | caverns |
 | foundry_tiles | 64 tiles | todo | cinderworks |
 | gale_tiles | 64 tiles | todo | galewell |
 | ruins_tiles | 64 tiles | **done** | foundation |
@@ -90,9 +90,9 @@ at every hat with every hair style.
 | ruins_bg_far | 640x360 | **done** | foundation |
 | ruins_bg_mid | 640x360 | **done** | foundation |
 | ruins_bg_near | 640x360 | **done** | foundation |
-| crystal_bg_far | 640x360 | todo | caverns |
-| crystal_bg_mid | 640x360 | todo | caverns |
-| crystal_bg_near | 640x360 | todo | caverns |
+| crystal_bg_far | 640x360 | **done** | caverns |
+| crystal_bg_mid | 640x360 | **done** | caverns |
+| crystal_bg_near | 640x360 | **done** | caverns |
 | foundry_bg_far | 640x360 | todo | cinderworks |
 | foundry_bg_mid | 640x360 | todo | cinderworks |
 | foundry_bg_near | 640x360 | todo | cinderworks |
@@ -172,10 +172,10 @@ at every hat with every hair style.
 | chime_post | 4 frames | todo | galewell |
 | rope_post | 1 frames | todo | galewell |
 | trial_gate | 6 frames | **done** | foundation |
-| trial_bell | 5 frames | todo | caverns |
-| trial_plate | 6 frames | todo | caverns |
-| trial_lantern | 12 frames | todo | caverns |
-| trial_altar | 7 frames | todo | caverns |
+| trial_bell | 5 frames | **done** | caverns |
+| trial_plate | 6 frames | **done** | caverns |
+| trial_lantern | 12 frames | **done** | caverns |
+| trial_altar | 7 frames | **done** | caverns |
 | lodge_door | 4 frames | **done** | foundation |
 | lodge_cart | 2 frames | **done** | foundation |
 | lodge_ledger | 2 frames | todo | effects |

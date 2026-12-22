@@ -7,7 +7,7 @@ pays seals for a shop of trial-only looks.
 
 Code: rules `crates/client/src/logic/trials.rs` (pure, unit-tested), play
 `crates/client/src/nodes/game/trials.rs`, rooms `godot/levels/trials/*.zone`, art
-`tools/artgen/trials_art.py`, shop pieces in `tools/artgen/cos_catalog.py` (`TRIAL_SHOP`).
+`tools/artgen/redraw/trial_props.py`, shop pieces in `tools/artgen/cos_catalog.py` (`TRIAL_SHOP`).
 
 ## Playing
 

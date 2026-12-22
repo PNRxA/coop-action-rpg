@@ -233,9 +233,9 @@ fall back to the table above. Names must match the table.
   the **detail tiles** (`kind: "detail"`, `role`: `shade` levels 1-3, `inlay` with
   `group`/`part`/`depth` for 2x2 and 1x1 buried features, `backwall` levels 1-2, `foreground`)
   plus `debris_1/2` floor clutter.
-- **Rock materials** (`tiles._material`, per biome `material`): packed earth in wavy strata
-  (ruins), a toroidal Voronoi of cracked crystal facets (caverns) and soot-brick courses
-  (foundry) — big, flat-valued structure instead of per-pixel speckle. The foundry's top
+- **Rock materials**: the redrawn biomes (`redraw/ruins_tiles.py`, `redraw/crystal_tiles.py`) use one
+  flat fill up to every tile border and put the contrast on the edges (moss lip, frost lip). The others
+  still come from `tiles._material`: soot-brick courses (foundry), wind-carved strata (gale). The foundry's top
   surface is a brass edge plate with rivets and slag drips (`lip: "plate"`); its back wall is
   cool slate so the warm rock and brass read in front of it. `shade_1-3` are flat translucent
   ink (alpha 80/135/185), not dither, so big masses get a dark core and keep their material. `verify.py` checks every biome's sheet, seams, centre
