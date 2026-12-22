@@ -2310,6 +2310,198 @@
           7,
           35
         ]
+      },
+      {
+        "id": "weapon_33",
+        "name": "Withy Bow",
+        "atlas": [
+          0,
+          36
+        ]
+      },
+      {
+        "id": "weapon_34",
+        "name": "Millwright's Arbalest",
+        "atlas": [
+          1,
+          36
+        ]
+      },
+      {
+        "id": "weapon_35",
+        "name": "Drover's Sling",
+        "atlas": [
+          2,
+          36
+        ]
+      },
+      {
+        "id": "weapon_36",
+        "name": "Tempered Bow",
+        "atlas": [
+          3,
+          36
+        ]
+      },
+      {
+        "id": "weapon_37",
+        "name": "Tempered Arbalest",
+        "atlas": [
+          4,
+          36
+        ]
+      },
+      {
+        "id": "weapon_38",
+        "name": "Tempered Sling",
+        "atlas": [
+          5,
+          36
+        ]
+      },
+      {
+        "id": "weapon_39",
+        "name": "Cinderforged Bow",
+        "atlas": [
+          6,
+          36
+        ]
+      },
+      {
+        "id": "weapon_40",
+        "name": "Cinderforged Arbalest",
+        "atlas": [
+          7,
+          36
+        ]
+      },
+      {
+        "id": "weapon_41",
+        "name": "Cinderforged Sling",
+        "atlas": [
+          0,
+          37
+        ]
+      },
+      {
+        "id": "weapon_42",
+        "name": "Galeborn Bow",
+        "atlas": [
+          1,
+          37
+        ]
+      },
+      {
+        "id": "weapon_43",
+        "name": "Galeborn Arbalest",
+        "atlas": [
+          2,
+          37
+        ]
+      },
+      {
+        "id": "weapon_44",
+        "name": "Galeborn Sling",
+        "atlas": [
+          3,
+          37
+        ]
+      },
+      {
+        "id": "weapon_45",
+        "name": "Tidewrought Bow",
+        "atlas": [
+          4,
+          37
+        ]
+      },
+      {
+        "id": "weapon_46",
+        "name": "Tidewrought Arbalest",
+        "atlas": [
+          5,
+          37
+        ]
+      },
+      {
+        "id": "weapon_47",
+        "name": "Tidewrought Sling",
+        "atlas": [
+          6,
+          37
+        ]
+      },
+      {
+        "id": "weapon_48",
+        "name": "Mossbound Bow",
+        "atlas": [
+          7,
+          37
+        ]
+      },
+      {
+        "id": "weapon_49",
+        "name": "Mossbound Arbalest",
+        "atlas": [
+          0,
+          38
+        ]
+      },
+      {
+        "id": "weapon_50",
+        "name": "Mossbound Sling",
+        "atlas": [
+          1,
+          38
+        ]
+      },
+      {
+        "id": "weapon_51",
+        "name": "Geode Bow",
+        "atlas": [
+          2,
+          38
+        ]
+      },
+      {
+        "id": "weapon_52",
+        "name": "Geode Arbalest",
+        "atlas": [
+          3,
+          38
+        ]
+      },
+      {
+        "id": "weapon_53",
+        "name": "Geode Sling",
+        "atlas": [
+          4,
+          38
+        ]
+      },
+      {
+        "id": "skill_quickstring",
+        "name": "Quickstring",
+        "atlas": [
+          5,
+          38
+        ]
+      },
+      {
+        "id": "skill_windlass",
+        "name": "Windlass",
+        "atlas": [
+          6,
+          38
+        ]
+      },
+      {
+        "id": "skill_skipstone",
+        "name": "Skipstone",
+        "atlas": [
+          7,
+          38
+        ]
       }
     ]
   },
@@ -2650,6 +2842,24 @@
       52,
       4
     ]
+  },
+  "hud_quiver": {
+    "path": "res://assets/ui/hud_quiver.png",
+    "cell": [
+      8,
+      12
+    ],
+    "rows": {
+      "arrow": 0,
+      "bolt": 1,
+      "stone": 2
+    },
+    "columns": {
+      "full": 0,
+      "empty": 1,
+      "last": 2,
+      "filling": 3
+    }
   },
   "menu_background": {
     "path": "res://assets/ui/menu_background.png",

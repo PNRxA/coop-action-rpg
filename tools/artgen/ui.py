@@ -11,7 +11,7 @@ from PIL import Image
 
 import redraw
 from icon_names import ICONS
-from redraw import ui_frames
+from redraw import ui_frames, ui_quiver
 
 
 def build(out_root):
@@ -40,6 +40,7 @@ def build(out_root):
                     "fills": {k: f"res://assets/ui/bar_fill_{k}.png" for k in ui_frames.FILLS}, "fill_tile": [8, 4]}
     meta["party_frame"] = {"path": "res://assets/ui/party_frame.png", "size": [80, 24], "portrait_rect": [3, 3, 18, 18],
                            "name_rect": [24, 4, 52, 6], "hp_rect": [24, 12, 52, 4], "mana_rect": [24, 17, 52, 4]}
+    meta["hud_quiver"] = ui_quiver.manifest()
     meta["menu_background"] = {"path": "res://assets/ui/menu_background.png", "size": [640, 360],
                                "note": "left ~260px kept dark for the menu; both side edges end in the same dark, so it tiles; no logo"}
     meta["icon_note"] = "Icons are full colour in a default dye; engine may modulate cloth items to match dye."
