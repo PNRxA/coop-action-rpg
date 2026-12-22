@@ -84,7 +84,7 @@ arrow, bolt and stone: `shot_pct` of its entry in `enemies.json` (100 when left 
 
 | | Colossus | Kilnwraith | Soughmother | Falselight | Counterpoise | Ferrymaster | Assayer |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| A shot does | 60% | 54% | 54% | 45% | 45% (not measured yet) | 60% | 60% |
+| A shot does | 60% | 54% | 54% | 45% | 62% | 60% | 60% |
 
 It counts for shots alone (specials and splinters too), from any distance. Abilities, burns, poison
 and blades do their full harm. The shooter's client takes it off with the rest of its damage sum
@@ -113,7 +113,12 @@ minutes; from afar 1 seed). DPS is the boss's lost HP per second over every atte
 | Kilnwraith (42) | 160 | 143 | 148 | 151 | 0.92 | 0.82 |
 | Soughmother (50) | 127 | 121 | 123 | 109 | 0.93 | 0.86 |
 | Falselight (58) | 192 | 199 | 186 | 180 | 0.98 | 0.91 |
-| Won (of 3 each) / attempts per run | 8 of 12 / 2.4 | 2 of 12 / 4.0 | 6 of 12 / 3.2 | 2 of 12 / 3.8 | | |
+| Counterpoise (66) | 264 | 235 | 242 | 208 | 0.87 | - |
+| Won (of 3 each, the first four) / attempts per run | 8 of 12 / 2.4 | 2 of 12 / 4.0 | 6 of 12 / 3.2 | 2 of 12 / 3.8 | | |
+
+The Counterpoise was measured later, in the gear of act 6 (means of 3 seeds; not from afar). A blade
+won 2 of its 3 runs there, the arbalest 2, bow and sling none (3 attempts each, 14.7 and 15 % left on
+average). With the first `shot_pct` of 45 the three did 0.72 of melee: its open eye is worth more to a blade.
 
 At equal DPS the pilot falls more often with a ranged weapon than with a blade: raise `shot_pct`, not
 the damage, if people find the same.

@@ -519,6 +519,34 @@ first attempt; fully upgraded Epic sets are about
 Attack on its gear and hits about half again as hard as the average roll, which is why Cinderforged gear hardly shortens the Colossus.)
 
 
+#### The Counterpoise
+
+Same commands (`BOSSES=counterpoise`), the typical character of level 66 in the gear of act 6, runs of
+up to 25 minutes; parties in real time over a relay, 10 minutes each.
+
+| Players | Runs | Won | Attempts to the win (per run) | Winning fight |
+|---|---|---|---|---|
+| 1 | 6 | 5 | 1, 4, - (5, best 3 % left), 2, 1, 4: 3.4 a win | 4:51-5:29 |
+| 1, forged (Starhung) | 5 | 5 | 1, 1, 1, 1, 1 | 1:39-2:49, mean 2:04 |
+| 2 | 3 | 3 | 1, 1, 1 (no falls) | 4:08-4:22 |
+| 4 | 3 | 3 | 1, 1, 1 (no falls) | 3:38-3:56 |
+
+How it got there (solo; "a win" = all attempts over the wins):
+
+| Numbers | Typical | Forged |
+|---|---|---|
+| HP 5600, staggers at 24, then 32 hits | 0 wins in 11 attempts of 4-6 minutes, 11-44 % left | |
+| HP 4500 | 0 in 8, 0-23 % left after 4:00-5:00 | |
+| HP 4000 | 5 of 6 runs, 4.4 a win, 4:27-4:59 | 1:19-2:15 (4 runs) |
+| HP 4300, cooldown 1.5 s, recover 1.35 s, blows ring off it between phases (4 s) | 4 of 6, 5.8 a win, 4:45-5:02 | 1:33-2:33 |
+| HP 4400, cooldown 1.75 s, recover 1.5 s | 4 of 6, 4.5 a win, 5:04-5:33; again 6 of 6, 1.8 a win, 5:06-5:27 | 1:45-2:27; again 1:35-2:09 |
+| **HP 4500** | the table above | |
+
+(The gear and the numbers of its helpers changed once on the way.) What hurts most: its floor waves,
+the star-bolts of its glintwings and its weights. The pilot crosses to the light side in every tip and
+lands some six slashes on the open eye; a slash there does 300 % because each takes a jump (at 160 %
+staying on the floor was worth more), and no blow counts towards a stagger while the eye is open.
+
 ## The Sounding (endgame)
 
 The Galewell's wardens measured the deep with a lantern line. From the well in the Windbreak

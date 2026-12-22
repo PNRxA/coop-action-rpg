@@ -1120,11 +1120,12 @@ fn shooting_a_boss_is_no_shortcut() {
 /// apart: measure again (docs/RANGED.md, "Measuring again").
 #[test]
 fn the_model_says_what_the_pilot_measured() {
-    const MEASURED: [(&str, [f64; 3]); 4] = [
+    const MEASURED: [(&str, [f64; 3]); 5] = [
         ("colossus", [1.11, 0.84, 0.93]),
         ("kilnwraith", [0.89, 0.93, 0.94]),
         ("soughmother", [0.95, 0.97, 0.86]),
         ("falselight", [1.04, 0.97, 0.94]),
+        ("counterpoise", [0.89, 0.92, 0.79]),
     ];
     let shares = boss_shares();
     let mean = |v: &[f64]| v.iter().sum::<f64>() / v.len() as f64;
