@@ -7,7 +7,8 @@
 //! Only cells that look open are painted, so water never washes over rock. Nothing is
 //! allocated per frame, and a view only redraws when what it shows changed: the fill when the
 //! level moved half a pixel, the front a few times a second (every frame while the tide turns)
-//! and only near the player.
+//! and only near the player. Bubbles and the ripple follow the graphics settings (particles,
+//! ambient motion); the fill and the surface line are always drawn: they are information.
 
 use godot::classes::{INode2D, Node2D, Texture2D};
 use godot::prelude::*;
@@ -123,6 +124,8 @@ pub struct WaterView {
     clock: f64,
     /// Bubbles to draw now.
     bubbles: usize,
+    /// The surface line ripples (Settings: ambient motion; it is drawn either way).
+    ripple: bool,
     surface: Option<Strip>,
     bubble: Option<Strip>,
 }
@@ -140,6 +143,7 @@ impl INode2D for WaterView {
         let surface = self.surface.clone();
         let bubble = self.bubble.clone();
         let (area, n) = (self.area, self.bubbles);
+        let swell = if self.ripple { clock } else { 0.0 };
         let mut b = self.base_mut();
         for (r, spans) in rows.iter().enumerate() {
             let bottom = floor_y - r as f32 * TILE;
@@ -217,7 +221,7 @@ impl INode2D for WaterView {
         for s in spans {
             match &surface {
                 Some(t) => {
-                    let f = (clock * f64::from(t.fps)) as u32;
+                    let f = (swell * f64::from(t.fps)) as u32;
                     let mut x = s.x0;
                     while x < s.x1 {
                         let w = (s.x1 - x).min(t.cell.x);
@@ -238,7 +242,7 @@ impl INode2D for WaterView {
                     let foam = mix(FOAM, SHALLOW, 0.0, 0.85);
                     let under = mix(FOAM, SHALLOW, 0.55, 0.5);
                     let mut x = s.x0;
-                    let f = (clock * 3.0) as i64;
+                    let f = (swell * 3.0) as i64;
                     while x < s.x1 {
                         let w = (s.x1 - x).min(8.0);
                         let up = ((x / 8.0) as i64 + f).rem_euclid(4) == 0;
@@ -365,7 +369,14 @@ impl WaterBody {
         }
         let half = (level * 2.0).round() as i32;
         let lively = matches!(stage, Stage::Turning | Stage::Rising);
-        let step = (clock * if lively { 60.0 } else { 10.0 }) as i64;
+        let ambient = super::prefs::ambient();
+        let step = if lively {
+            (clock * 60.0) as i64
+        } else if ambient {
+            (clock * 10.0) as i64
+        } else {
+            0
+        };
         if half != self.shown.0 {
             let mut b = self.back.bind_mut();
             b.level = level;
@@ -376,7 +387,17 @@ impl WaterBody {
             let mut f = self.front.bind_mut();
             f.level = level;
             f.clock = clock;
-            f.bubbles = if lively { few * 5 } else { few };
+            // Bubbles follow the graphics settings; a pair always rises before a turn (the
+            // warning for whoever plays without sound).
+            let k = super::prefs::particles();
+            let some = |n: usize| (n as f32 * k).round() as usize;
+            f.bubbles = match (lively, ambient) {
+                (true, true) => some(few * 5).max(2),
+                (true, false) => 2,
+                (false, true) => some(few),
+                (false, false) => 0,
+            };
+            f.ripple = ambient;
             f.base_mut().queue_redraw();
             self.shown = (half, step);
         }
