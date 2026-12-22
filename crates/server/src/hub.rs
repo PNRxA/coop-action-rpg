@@ -32,6 +32,10 @@ use crate::outbox::Outbox;
 /// Max shared prop states remembered per zone (ids are short level-defined strings).
 const MAX_PROPS_PER_ZONE: usize = 1024;
 const MAX_PROP_ID_LEN: usize = 64;
+/// The prop that holds which of a zone's enemies are elites (its id is this and the seed in hex;
+/// the client's `defs::ELITE_SEED_PROP`). Unlike gates and levers it goes with the enemies: a
+/// rest that makes an empty zone start fresh drops it. Everything else keeps it.
+const ELITE_SEED_PROP: &str = "@elite/";
 /// An empty zone's snapshot is kept this long (zone memory); after that it starts fresh.
 const ZONE_MEMORY: Duration = Duration::from_secs(60 * 60);
 
@@ -412,6 +416,7 @@ impl Hub {
                             }
                             if !occupied.contains(name) {
                                 z.entities.clear();
+                                z.props.retain(|id, _| !id.starts_with(ELITE_SEED_PROP));
                                 z.emptied_at = None;
                             } else {
                                 for e in z.entities.iter_mut().filter(|e| e.hp <= 0) {

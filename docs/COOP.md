@@ -29,6 +29,13 @@ a zone with other players in it, only the fallen off everyone's screen come back
 others return once nobody can see the spot, or when the zone has emptied. Details:
 [LEVELS.md](LEVELS.md). Smoke stages: `rest-rule`, `rest-coop`, `memory`.
 
+Everyone in a zone sees the same elites: its authority rolls them, the relay remembers them and
+the seed they came from for late joiners, the next authority and whoever comes back (stage
+`elite-session`). A rest brings other elites to the zones nobody is in; when the last player leaves
+the world all of it is forgotten, and the next session draws its own. The bounty board's
+notices are the same for the whole party except for hunts, which go by the places each character
+has been (stage `bounty-board`).
+
 ## Party HUD
 
 - Party list rows (top right) also show the **Kindle** meter (thin orange bar; replicated in

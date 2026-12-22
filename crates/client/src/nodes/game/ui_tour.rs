@@ -552,7 +552,16 @@ fn steps() -> Vec<Step> {
         ("station_rack_bow", 20, |g| g.station_tour_focus(0, "Bow")),
         ("station_board", 30, |g| {
             close_all(g);
+            // (A day whose board has a hunt: a new character's says why there is none yet.)
+            let day = g.opts.shop_day.replace(20_001);
             g.open_station_here(Screen::Board);
+            g.opts.shop_day = day;
+        }),
+        ("station_board_far", 30, |g| {
+            close_all(g);
+            with_session(g, |g, s| {
+                with_full_world(s, |s| g.open_station(s, Screen::Board));
+            });
         }),
         ("station_compendium", 30, |g| {
             close_all(g);

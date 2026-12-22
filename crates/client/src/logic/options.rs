@@ -41,6 +41,11 @@ pub struct LaunchOptions {
     pub invulnerable: bool,
     /// Testing: every (re)spawn is an elite.
     pub all_elite: bool,
+    /// Testing: this session's number in the elite rolls, instead of `--seed` or the clock's.
+    /// 0: the same foes roll elite in every session.
+    pub elite_seed: Option<u32>,
+    /// Testing: the station screens show the stock and notices of this day (days since 1970).
+    pub shop_day: Option<u32>,
     /// With `--fight --shots`: seconds between combat screenshots (default 0.45, up to 40 shots;
     /// with this set, up to 150).
     pub shot_every: Option<f32>,
@@ -187,6 +192,8 @@ impl LaunchOptions {
                 "--hit-mul" => o.hit_mul = val.and_then(|v| v.parse().ok()).filter(|v| *v > 0.0),
                 "--invulnerable" => o.invulnerable = true,
                 "--all-elite" => o.all_elite = true,
+                "--elite-seed" => o.elite_seed = val.and_then(|v| v.parse().ok()),
+                "--shop-day" => o.shop_day = val.and_then(|v| v.parse().ok()),
                 "--frontend-test" => o.frontend_test = true,
                 "--social-test" => o.social_test = true,
                 "--cosmetics-test" => o.cosmetics_test = val.filter(|v| !v.is_empty()),
@@ -330,6 +337,13 @@ mod tests {
         assert_eq!(t.enemies.as_deref(), Some("stonehorn"));
         assert_eq!(t.hit_mul, Some(8.0));
         assert!(t.invulnerable && !t.all_elite);
+        assert_eq!((t.elite_seed, t.shop_day), (None, None));
+        let e = LaunchOptions::parse(["--elite-seed=0", "--shop-day=20000"]);
+        assert_eq!((e.elite_seed, e.shop_day), (Some(0), Some(20_000)));
+        assert_eq!(
+            LaunchOptions::parse(["--elite-seed=clock"]).elite_seed,
+            None
+        );
         let f = LaunchOptions::parse(["--frontend-test", "--social-test"]);
         assert!(f.frontend_test && f.social_test && !f.solo);
         assert_eq!(o.shots.as_deref(), Some("/tmp/x"));
