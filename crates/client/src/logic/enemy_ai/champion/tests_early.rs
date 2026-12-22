@@ -250,6 +250,10 @@ fn three_blows_while_it_hangs_low_cut_the_thread() {
         "low, legs clear: {}",
         pos.y
     );
+    (b.mode, b.k) = (Mode::Windup, 0);
+    let floor = danger(&puppet(&b), pos);
+    assert_eq!(floor, [Danger::Spot(V2::new(b.aim.x, 0.0))]);
+    b.mode = Mode::Recover;
     play(&mut b, &mut pos, t, 0.6);
     assert!(pos.y < -10.0, "it hangs there");
     b.take_hit_from(1, SIDE);
