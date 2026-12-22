@@ -17,7 +17,8 @@ any time, with no lobby and no player cap.
 - Lantern Trials: short co-op challenge rooms (carry a lantern, paired plates, tethered foes) with ranks, a weekly featured trial and a seal shop ([docs/TRIALS.md](docs/TRIALS.md)).
 - Drop-in co-op through a small relay server: shared combat, revives, emotes and chat.
 - Co-op extras: party markers and a ping wheel, travel to a friend, face-to-face trading and timed world events anyone can join.
-- A dressing room with ~290 looks, dye channels, patterns, poses, companions and shareable outfit codes, earned across the game.
+- A dressing room with ~290 looks, dye channels, patterns, poses and shareable outfit codes, earned across the game.
+- Twenty [companions](docs/COMPANIONS.md) to find, name, dress and grow close to.
 - Every binding can be remapped; keyboard and gamepad are both supported. Display, graphics and accessibility options: [docs/SETTINGS.md](docs/SETTINGS.md).
 
 ## Play
