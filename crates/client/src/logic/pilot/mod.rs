@@ -370,6 +370,8 @@ pub struct Pilot {
     pub stats: Stats,
     pub params: MoveParams,
     /// Debug notes (`--pilot-debug` prints them).
+    /// With a ranged weapon: plays it safe, from the greatest distance (`--pilot-afar`).
+    pub afar: bool,
     pub debug: bool,
     pub notes: Vec<String>,
 }
@@ -411,6 +413,7 @@ impl Pilot {
             archer: archer::Archer::default(),
             stats: Stats::default(),
             params,
+            afar: false,
             debug: false,
             notes: Vec::new(),
         }

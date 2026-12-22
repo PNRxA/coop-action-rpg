@@ -87,7 +87,7 @@
     "axe": { "name": "Cleaving Whirl", "power": 85, "radius": 40, "ticks": 1, "interval": 0.1 },
     "staff": { "name": "Ember Burst", "power": 70, "radius": 46, "ticks": 1, "interval": 0.1, "status": ["burn", 3.0, 15] },
     "scythe": { "name": "Reaping Arc", "power": 0, "lifesteal_pct": 30 },
-    "bow": { "name": "Fantail", "power": 80 },
+    "bow": { "name": "Fantail", "power": 75 },
     "arbalest": { "name": "Throughbolt", "power": 150, "status": ["stagger", 0.6, 0] },
     "sling": { "name": "Shatterstone", "power": 144, "radius": 26 }
   }

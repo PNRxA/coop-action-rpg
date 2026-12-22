@@ -138,8 +138,8 @@ keyboard and gamepad navigable (Esc / B backs out), and pause the game only in s
   draw **Fantail** (three at once). Arbalest: one heavy bolt, better from afar, cranked faster
   standing still; full draw **Throughbolt** (pierces, staggers). Sling: stones that skip off walls
   and floors, harder each time, and come back if they skipped before they hit; full draw
-  **Shatterstone** (bursts). They kill as fast as melee weapons in ordinary fights and take a
-  little longer on bosses played from safety; nothing bounces you off a down-shot.
+  **Shatterstone** (bursts). They kill about as fast as melee weapons; a boss's thick
+  hide takes only part of a shot; nothing bounces you off a down-shot.
 - **Relics** (`godot/data/relics.json`, 37; the Galewell's six: Stormcrest Quill (a second air
   dash and +30% airborne damage for less Max HP), Soughing Gill (kindle while airborne), Galeglass
   Lens (gusts and inhales barely move you), Cairn Heart (Defence and thorns, slower), Shrike Talon

@@ -183,7 +183,8 @@ the scripts the smoke stages use; run one windowed under `xvfb-run -a godot
 
 Ranged weapons against melee: `scripts/ranged_measure.sh` plays zones, bosses and trials with
 the pilot and every weapon (`PLACES`, `WEAPONS`, `RUNS`; a TSV line per run),
-`scripts/ranged_report.py table runs.tsv` makes tables of it.
+`scripts/ranged_report.py table runs.tsv` makes tables of it. `EXTRA=--pilot-afar` makes the
+pilot keep as far off as its shots carry. How to retune from it: [RANGED.md](RANGED.md#measuring-again).
 
 Trial measurements: `scripts/trial_measure.sh` runs the trials with the pilot (solo with
 `--fixed-fps`, parties against their own relay) and writes one line per run;

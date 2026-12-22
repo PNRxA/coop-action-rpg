@@ -146,6 +146,7 @@ impl PilotRun {
     pub fn new(opts: PilotOpts) -> Self {
         let mut pilot = Pilot::new(opts.skill, opts.seed, Default::default());
         pilot.debug = has_flag("--pilot-debug");
+        pilot.afar = has_flag("--pilot-afar");
         Self {
             opts,
             pilot,

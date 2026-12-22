@@ -70,34 +70,60 @@ health works for shots; so does the full-health wave (one per attack). Only the 
 ## Specials (`abilities.json`, `weapon_specials`)
 
 `power` is percent **of the family's ordinary shot** (weapon damage and sweet spots included), not
-of Attack as for melee specials. Fantail: 80 per arrow, up to three arrows. Throughbolt: 150 and
+of Attack as for melee specials. Fantail: 75 per arrow, up to three arrows. Throughbolt: 150 and
 a stagger, on everything in line. Shatterstone: 144 to whoever it strikes or its burst catches
 (26 px); splinters do half of that to others.
 
+## Thick hides
+
+A boss is large, slow and in sight: the pilot landed 80-97% of its shots on them and never had to
+wait, while a blade reaches it less than half the time. So a boss's hide takes only part of every
+arrow, bolt and stone: `shot_pct` of its entry in `enemies.json` (100 when left out).
+
+| | Colossus | Kilnwraith | Soughmother | Falselight | Ferrymaster |
+| --- | --- | --- | --- | --- | --- |
+| A shot does | 55% | 50% | 45% | 60% | 60% |
+
+It counts for shots alone (specials and splinters too), from any distance. Abilities, burns, poison
+and blades do their full harm. The shooter's client takes it off with the rest of its damage sum
+(`game/ranged.rs`), so the damage number is what the boss lost. Players read about it in Help,
+"Thick hides". Ordinary foes and elites have no hide.
+
 ## Balance
 
-`cargo test -p coop-client ranged_keeps_pace -- --nocapture` plays a minute with the real quiver
-and draw (`ranged::Shooter`) for the typical character of each class (`balance_model::typical_with`)
-and compares times to kill: within 15% of the short blade and of the mean of the melee classes at
-every tier, bosses shot from the greatest distance 5-20% slower. Damage is the best a competent player keeps up out of
-six ways to shoot (taps, specials, a special then taps; each as shots return or in volleys from a
-full quiver). Volleys win: `volleys_beat_trickling` holds the best volley at least 5% above the
-best trickle (the arbalest gains only from its second bolt on). The refill delay is what does it:
-it is longer than the gap between two shots and paid once per volley.
+Judged by the pilot (`scripts/ranged_measure.sh`), solo, as the typical character of the place:
 
-What it assumes about the person is one table, `balance_model::PLAY`, one target at a time; the
-reason for each number is next to it. Estimates, to be replaced by the pilot's measurements:
+- a boss from the distance a family likes: 85-100% of the short blade's DPS on average over the
+  three; from as far off as the weapon carries (`EXTRA=--pilot-afar`) 80-95%;
+- zones: kills per minute and time to kill within about 15% of melee;
+- the families within about 12% of each other.
 
-| Ordinary fight / boss from afar | Bow | Arbalest | Sling |
-| --- | --- | --- | --- |
-| Shots that land (melee 65%) | 70 / 65% | 75 / 70% | 60 / 55% |
-| Distance (px) | 80-180 / 195 | 45-190 / 270 | any |
-| Loosed in the air | 30 / 30% | 15 / 15% | 20 / 20% |
-| A dash every | 4 / 3 s | 4 / 3 s | 4 / 3 s |
-| Standing still | 20 / 20% | 40 / 25% | 20 / 20% |
-| Else | Fantail: 1.7 / 1.2 arrows of 3 land | | 35 / 30% skip once; 25% of missed Shatterstones catch |
+MEASURED_TABLE
 
-What a throughbolt or a fan does to a crowd comes on top.
+The model follows: `balance_model::played` is the character on paper (the best a competent player
+keeps up out of taps, specials and both, trickled or in volleys, with the real quiver and draw)
+times what the pilot measured: `PLAY` (habits by family: zones, bosses, bosses from afar),
+`BOSS_FIGHTS` (the share of a fight each side gets to use), `ZONE_SHOTS` and `ZONE_KIT`.
+`cargo test -p coop-client --lib balance_sim -- --nocapture` holds it to the goals above
+(`ranged_keeps_pace_with_melee`, `shooting_a_boss_is_no_shortcut`), to the measurements
+(`the_model_says_what_the_pilot_measured`), and the rhythm to its purpose
+(`volleys_beat_trickling`: the best volley beats shooting each shot as it returns).
+
+### Measuring again
+
+After a change to gear, trees or a boss (or when `the_model_says_what_the_pilot_measured` fails):
+
+1. `cargo build -p coop-client`, then with `B=shardcrown_arena:30,wraith_arena:42,sough_arena:50,false_harbour:58`:
+   `OUT=m PLACES=$B WEAPONS=melee,bow,arbalest,sling RUNS=3 JOBS=3 scripts/ranged_measure.sh`; the
+   same with `OUT=a WEAPONS=bow,arbalest,sling EXTRA=--pilot-afar`; and `OUT=z
+   PLACES=rootwound:5,glimmer_hall:26,chime_spires:46` with all four. About 25 minutes on four cores.
+   (Don't rebuild or edit `godot/data` meanwhile: measure in a copy of the worktree.)
+2. `scripts/ranged_report.py table m/runs.tsv`. Compare `dps_all`; a single run is worth +-20%.
+3. Off by the same factor for all three families on one boss: that boss's `shot_pct`. One family off
+   everywhere: its `damage_pct` (`WeaponClass::params`) or refill. All of ranged off in zones: the
+   three `damage_pct`, then the hides the other way.
+4. Bring the model along: `PLAY` from the columns named in its comments; `BOSS_FIGHTS` = `by_weapon`
+   and `by_ability + by_status` over what the model has for them; the shares in the test's `MEASURED`.
 
 ## Aiming
 

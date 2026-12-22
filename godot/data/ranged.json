@@ -22,8 +22,8 @@
     "draw_secs": 0.5, "draw_to_loose": true, "min_power_pct": 70, "draw_move_pct": 80,
     "speed": [210, 380], "gravity": 620, "radius": 4, "range": 900,
     "near": 0, "near_pct": 100, "far": 900, "far_pct": 100,
-    "bounces": 3, "bounce_damage_pct": 35, "bounce_keep_pct": 78, "pierce": 0,
-    "refill_secs": 0.4, "refill_delay": 0.5, "assist_deg": 16, "loft_deg": 14,
+    "bounces": 3, "bounce_damage_pct": 25, "bounce_keep_pct": 78, "pierce": 0,
+    "refill_secs": 0.4, "refill_delay": 0.55, "assist_deg": 16, "loft_deg": 14,
     "fleet_pct": 0, "fleet_secs": 0, "dash_refund": 0, "still_refill_pct": 0, "bounce_refund": 1,
     "special": { "count": 1, "spread_deg": 0, "cost": 1, "pierce": 0, "speed_pct": 100, "burst_shards": 5 }
   }

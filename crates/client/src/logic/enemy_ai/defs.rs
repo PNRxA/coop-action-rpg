@@ -549,6 +549,9 @@ impl Default for AiParams {
     }
 }
 
+fn hundred() -> i32 {
+    100
+}
 fn one() -> f32 {
     1.0
 }
@@ -599,6 +602,10 @@ pub struct EnemyDef {
     /// Hits don't interrupt its attacks (heavy enemies).
     #[serde(default)]
     pub poise: bool,
+    /// What a ranged weapon's shot does to it, percent: the hides of bosses are thick, and
+    /// something that large is never missed (docs/RANGED.md, "Thick hides").
+    #[serde(default = "hundred")]
+    pub shot_pct: i32,
     #[serde(default = "hit_stun")]
     pub hit_stun: f32,
     /// Loot rolls on a kill (the boss bursts).

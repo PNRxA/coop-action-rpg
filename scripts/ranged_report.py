@@ -18,6 +18,11 @@ COLS = (
     # the air or out of a dash), seconds between dashes, share of the fight standing still, share
     # of hits after a bounce, Fantail arrows that hit per Fantail.
     " d25 d50 d75 air fleet dash_every still skipped fan_lands"
+    # The boss's lost HP per second over every try (until it last lost any); of that by weapon hits, by abilities and by
+    # statuses; weapon hits per second and the share of swings or shots that hit (all runs).
+    " dps_all by_weapon by_ability by_status hits_s swing_hit"
+    # Per kill, first hit to last breath: all harm done to it over all that time (a zone's DPS).
+    " foe_dps"
 ).split()
 
 
@@ -49,6 +54,27 @@ def read(path):
     return list(zip(times, lines))
 
 
+def damage_by_kind(lines, foe):
+    """What our hits on `foe` (None: on anyone) were: kind -> [damage, hits]. An ability's or a
+    status's own line stands next to the hit's; the rest is the weapon."""
+    out = {k: [0, 0] for k in ("weapon", "ability", "dot")}
+    who = rf"e={foe or r'(?:\d+)'} "
+    for i, l in enumerate(lines):
+        if not (m := re.match(rf"\[combat\] hit {who}by=#0:\d+ dmg=(\d+)", l)):
+            continue
+        near = lines[max(i - 4, 0) : i] + lines[i + 1 : i + 2]
+        dmg = f"dmg={m.group(1)}"
+        if any(n.startswith("[effect] dot") and n.endswith(dmg) for n in near):
+            k = "dot"
+        elif any(n.startswith("[ability] hit") and dmg in n.split() for n in near):
+            k = "ability"
+        else:
+            k = "weapon"
+        out[k][0] += int(m.group(1))
+        out[k][1] += 1
+    return out
+
+
 def row(place, level, weapon, seed, path):
     log = read(path)
     text = "\n".join(l for _, l in log)
@@ -72,13 +98,16 @@ def row(place, level, weapon, seed, path):
     if secs:
         r["kpm"] = f"{kills * 60 / secs:.1f}"
     # First hit to kill, per foe.
-    first, took = {}, []
+    first, took, harm, done = {}, [], defaultdict(int), 0
     for t, l in log:
-        if m := re.match(r"\[combat\] hit e=(\d+) ", l):
+        if m := re.match(r"\[combat\] hit e=(\d+) by=#0:\d+ dmg=(\d+)", l):
             first.setdefault(m.group(1), t)
+            harm[m.group(1)] += int(m.group(2))
         elif (m := re.match(r"\[combat\] kill e=(\d+) ", l)) and m.group(1) in first:
             took.append(t - first.pop(m.group(1)))
+            done += harm.pop(m.group(1))
     if took:
+        r["foe_dps"] = f"{done / max(sum(took), 1.0):.0f}"
         r["ttk"] = f"{statistics.median(took):.1f}"
     loosed = len(re.findall(r"^\[ranged\] loosed", text, re.M))
     if loosed:
@@ -120,6 +149,8 @@ def row(place, level, weapon, seed, path):
                     cur = None
                 elif 0 < hp < top:
                     cur = cur or {"from": t, "top": top}
+                    if hp < cur.get("hp", top):  # (After our fall it stands there unhurt.)
+                        cur["fought"] = t
                     cur["hp"], cur["end"] = hp, t
             elif cur and re.match(rf"\[combat\] kill e={boss} ", l):
                 tries.append(cur | {"end": t, "hp": 0})
@@ -133,7 +164,19 @@ def row(place, level, weapon, seed, path):
             r["boss_secs"] = f"{took:.0f}"
             r["boss_left_pct"] = f"{min(100 * t['hp'] / t['top'] for t in tries):.0f}"
             r["boss_dps"] = f"{(last['top'] - last['hp']) / took:.0f}"
+            span = sum((t["end"] if t["hp"] <= 0 else t["fought"]) - t["from"] for t in tries)
+            span = max(span, 1.0)
+            lost = sum(t["top"] - t["hp"] for t in tries)
+            r["dps_all"] = f"{lost / span:.0f}"
+            kinds = damage_by_kind([l for _, l in log], boss)
+            whole = max(sum(d for d, _ in kinds.values()), 1)
+            for c, k in (("by_weapon", "weapon"), ("by_ability", "ability"), ("by_status", "dot")):
+                r[c] = f"{lost / span * kinds[k][0] / whole:.0f}"
+            r["hits_s"] = f"{kinds['weapon'][1] / span:.2f}"
         r["staggers"] = len(re.findall(rf"^\[boss\] stagger \d+ e={boss} ", text, re.M))
+    if swings := num(r" swings=(\d+)", over):
+        n = sum(damage_by_kind([l for _, l in log], None)["weapon"][1:])
+        r["swing_hit"] = f"{n / swings:.2f}"
     r["errors"] = len(re.findall(r"ERROR|panicked", text))
     return "\t".join(str(r[c]) for c in COLS)
 
