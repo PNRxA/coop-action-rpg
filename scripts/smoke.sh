@@ -1796,8 +1796,10 @@ stage_world-event() {
   wait_log "$D/ea.log" "\\[event\\] joined slot=[0-9]* kind=vigil zone=mossgate_walk players=1 t+[0-9]s" 800 || fail "the event never started for Alpha"
   local SLOT
   SLOT=$(grep -o "joined slot=[0-9]* kind=vigil zone=mossgate_walk players=1 t+[0-9]s" "$D/ea.log" | tail -1 | grep -o "slot=[0-9]*")
-  # Some progress in that event before the others come.
-  wait_log "$D/ea.log" "\\[event\\] status $SLOT [1-9]" 300 || fail "Alpha made no progress in $SLOT"
+  # Some progress in that event before the others come, and a few seconds of it: a join
+  # within the event's first second reads t+0s (whole seconds, each client's clock offset to
+  # the relay), which is not late.
+  wait_log "$D/ea.log" "\\[event\\] status $SLOT [1-9].* present=\\([3-9]\\|[1-9][0-9]\\+\\)s" 300 || fail "Alpha made no progress in $SLOT"
   gd --quit-after 90000 -- "${C[@]}" --name=Bravo --profile=ev-b >"$D/eb.log" 2>&1 &
   local B=$!
   wait_log "$D/eb.log" "\\[event\\] state from" 300 || fail "Bravo never got the event state"

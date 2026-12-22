@@ -210,17 +210,13 @@ impl Game {
             return;
         }
         let zone_id = s.zone.zone_id.clone();
-        // A sweep stays in its zone: back there after a respawn at a shrine elsewhere, or a
-        // step through an exit mid-fight (a player walks back in).
-        // (Boss arenas only: a fall there respawns at a shrine outside. Elsewhere leaving
-        // the zone is part of the run and its downs are logged with the zone they were in.)
+        // A sweep measures its zone and stays there: back after a respawn at a shrine
+        // elsewhere, a step through an exit while chasing a foe, or a fall down a shaft into
+        // the zone below (a player walks back in; the downs elsewhere are logged with the
+        // zone they were in).
         if run.opts.sweep.is_some() {
             match &run.sweep_zone {
-                None => {
-                    if s.enemies.values().any(|e| e.bind().is_boss()) {
-                        run.sweep_zone = Some(zone_id.clone());
-                    }
-                }
+                None => run.sweep_zone = Some(zone_id.clone()),
                 Some(z) if *z != zone_id => {
                     let z = z.clone();
                     godot_print!("[pilot] back to {z} (from {zone_id})");
