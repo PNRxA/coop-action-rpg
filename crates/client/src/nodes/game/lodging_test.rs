@@ -131,7 +131,7 @@ impl LodgeBot {
 }
 
 /// A decoration plan: (key, x, y, flipped). Pieces not bought at the cart are granted (test).
-fn plan(name: &str) -> Vec<(&'static str, u8, u8, bool)> {
+pub(super) fn plan(name: &str) -> Vec<(&'static str, u8, u8, bool)> {
     match name {
         "sparse" => vec![
             ("pine_bed", 22, 0, false),
