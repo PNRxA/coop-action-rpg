@@ -458,7 +458,18 @@ impl QuestSave {
             if failed {
                 notes.push(Note::RaceFailed(id.clone()));
             }
-            if changed {
+            // (A save from before a count was lowered has all it needs without any change.)
+            let met = self.active.get(&id).is_some_and(|p| {
+                q.steps.get(p.step).is_some_and(|st| {
+                    !p.failed
+                        && st
+                            .objectives
+                            .iter()
+                            .zip(&p.counts)
+                            .all(|(o, n)| o.optional || *n >= o.count)
+                })
+            });
+            if changed || met {
                 self.settle(cat, &id, w, &mut notes);
             }
         }

@@ -291,8 +291,11 @@ impl HintSave {
     }
 }
 
-/// Seconds between two cards: with the time a card stays, two a minute at most.
+/// Seconds between two cards.
 pub const CARD_GAP: f32 = 18.0;
+/// Seconds from one card coming up to the next, however early the first one left: two a minute at
+/// most.
+pub const CARD_EVERY: f32 = 31.0;
 
 /// How long a card with `text` stays (seconds): a moment to notice it, then slow reading speed,
 /// since the player is busy playing.

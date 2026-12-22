@@ -2268,7 +2268,7 @@ stage_first-minutes() {
   for w in blade bow; do
     (
       export XDG_DATA_HOME="$D/$w" XDG_CONFIG_HOME="$D/$w" XDG_CACHE_HOME="$D/$w"
-      gd --quit-after 48000 -- --input-script="$ROOT/scripts/input/first_minutes.txt" --pilot-story=600 \
+      gd --quit-after 48000 -- --input-script="$ROOT/scripts/input/first_minutes.txt" --pilot-story=600 --seed=7 \
         $([ $w = bow ] && echo --weapon=bow) >"$D/$w.log" 2>&1
     ) &
   done

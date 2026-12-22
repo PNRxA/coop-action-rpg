@@ -140,6 +140,9 @@ pub(super) struct QuestSession {
     pub(super) fallen: std::collections::BTreeSet<&'static str>,
     /// Kinds a quest or bounty wants more of, none of which stand in this zone any more.
     pub(super) dry: std::collections::BTreeSet<String>,
+    /// Kinds with fallen ones in the zone we just came (back) to, to be looked at once we stand
+    /// in it.
+    pub(super) arrived: Vec<&'static str>,
     npcs: Vec<NpcView>,
     talk: Option<Talk>,
     pub(super) hud: QuestHud,
@@ -169,6 +172,7 @@ impl QuestSession {
             events: Vec::new(),
             fallen: Default::default(),
             dry: Default::default(),
+            arrived: Vec::new(),
             npcs: Vec::new(),
             talk: None,
             hud: QuestHud::new(layer),
@@ -520,6 +524,7 @@ impl Game {
     pub(super) fn quests_zone_built(&mut self, s: &mut Session, root: &mut Gd<Node2D>) {
         s.quests.clear_npcs();
         s.quests.dry.clear();
+        s.quests.arrived.clear();
         for (_, mut b) in std::mem::take(&mut s.quests.talking) {
             b.queue_free();
         }
@@ -751,24 +756,20 @@ impl Game {
                 notes.extend(self.with_quests(s, |q, w| q.on_event(cat, &ev, w)));
             }
             self.quests_notes(s, notes);
-            for kind in std::mem::take(&mut s.quests.fallen) {
-                self.quests_none_left(s, kind);
-            }
+            let fallen: Vec<_> = std::mem::take(&mut s.quests.fallen).into_iter().collect();
+            self.quests_none_left(s, &fallen);
         }
         s.quests.check_t -= dt;
         if s.quests.check_t <= 0.0 {
             s.quests.check_t = CHECK_EVERY;
             // Somebody rested, or they are back on their own: no longer empty.
             if !s.quests.dry.is_empty() {
-                let up: std::collections::BTreeSet<&str> = s
-                    .enemies
-                    .values()
-                    .filter(|e| e.bind().alive())
-                    .map(|e| e.bind().kind_key())
-                    .collect();
+                let up = Self::quests_standing(s).0;
                 let rested = s.zone.resting.is_some();
                 s.quests.dry.retain(|k| !rested && !up.contains(k.as_str()));
             }
+            let arrived = std::mem::take(&mut s.quests.arrived);
+            self.quests_none_left(s, &arrived);
             let cat = quests();
             let notes = self.with_quests(s, |q, w| q.tick(cat, CHECK_EVERY, w));
             self.quests_notes(s, notes);
@@ -776,51 +777,73 @@ impl Game {
         }
     }
 
-    /// Every foe of `kind` here is down (the last just fell, or we came back to a cleared zone)
-    /// while a quest or bounty wants more of them: say that a rest brings them back, for they
-    /// don't return by themselves. True if it said so.
-    pub(super) fn quests_none_left(&mut self, s: &mut Session, kind: &str) -> bool {
-        // (Dives and trials have their own rules: a rest changes nothing there.)
-        if s.sounding.room.is_some() || s.trials.room.is_some() {
-            return false;
-        }
-        let (mut standing, mut down) = (false, false);
-        // One behind a shut gate doesn't count: nobody looking for more can see a way to it.
+    /// Which kinds of the zone's own foes still stand where one can get at them, and which have
+    /// fallen. One behind a shut gate doesn't stand: nobody looking for more can see a way to it.
+    fn quests_standing(
+        s: &Session,
+    ) -> (
+        std::collections::BTreeSet<&'static str>,
+        std::collections::BTreeSet<&'static str>,
+    ) {
         let shut = s.zone.props.as_ref().map(|p| p.closed_gate_cells());
         let near = shut
             .filter(|g| !g.is_empty())
-            .map(|g| s.zone.zone().open_from(s.player.bind().feet(), &g));
+            .map(|g| s.zone.zone().open_from(s.player.bind().feet(), &g))
+            .filter(|n| !n.is_empty());
+        let mut standing = std::collections::BTreeSet::new();
+        let mut down = std::collections::BTreeSet::new();
         for e in s.enemies.values() {
             let e = e.bind();
-            if e.brain().summon_only || e.kind_key() != kind {
+            if e.brain().summon_only || e.is_boss() {
                 continue;
+            }
+            if !e.alive() {
+                down.insert(e.kind_key());
             }
             let shut_in = near.as_ref().is_some_and(|n| {
                 let c = e.center();
                 !n.contains(&((c.x / TILE).floor() as i32, (c.y / TILE).floor() as i32))
             });
-            standing |= (e.alive() || e.brain().rest_pending()) && !shut_in;
-            down |= !e.alive();
+            if (e.alive() || e.brain().rest_pending()) && !shut_in {
+                standing.insert(e.kind_key());
+            }
         }
-        if standing || !down {
-            return false;
+        (standing, down)
+    }
+
+    /// Every foe of one of `kinds` here is down (the last just fell, or we came back to a cleared
+    /// zone) while a quest or bounty wants more of them: say that a rest brings them back, for they
+    /// don't return by themselves (once, for the first), and keep it in the tracker.
+    fn quests_none_left(&mut self, s: &mut Session, kinds: &[&'static str]) {
+        // (Dives and trials have their own rules: a rest changes nothing there.)
+        if kinds.is_empty() || s.sounding.room.is_some() || s.trials.room.is_some() {
+            return;
         }
-        let ev = QuestEvent::Kill {
-            kind: kind.to_owned(),
-            elite: false,
-            boss: false,
-        };
-        let wanted = crate::logic::bounties::wants_kill(&self.character, kind)
-            || self.with_quests(s, |q, w| q.wants_kill(quests(), &ev, w));
-        if wanted {
+        let (standing, down) = Self::quests_standing(s);
+        let mut said = false;
+        for kind in kinds {
+            if standing.contains(kind) || !down.contains(kind) {
+                continue;
+            }
+            let ev = QuestEvent::Kill {
+                kind: (*kind).to_owned(),
+                elite: false,
+                boss: false,
+            };
+            let wanted = crate::logic::bounties::wants_kill(&self.character, kind)
+                || self.with_quests(s, |q, w| q.wants_kill(quests(), &ev, w));
+            if !wanted || !s.quests.dry.insert((*kind).to_owned()) {
+                continue;
+            }
             godot_print!("[quest] none left here: {kind}");
-            s.quests.dry.insert(kind.to_owned());
-            s.toast(format!(
-                "No {} left standing here. Rest at a shrine or waypoint to bring them back.",
-                crate::logic::bounties::kind_plural(kind)
-            ));
+            if !said {
+                said = true;
+                s.toast(format!(
+                    "No {} left standing here. Rest at a shrine or waypoint to bring them back.",
+                    crate::logic::bounties::kind_plural(kind)
+                ));
+            }
         }
-        wanted
     }
 
     /// What the player stands next to, for emote objectives.

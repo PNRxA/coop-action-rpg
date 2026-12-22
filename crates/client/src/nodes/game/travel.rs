@@ -1731,11 +1731,8 @@ impl Game {
             .filter(|e| !e.bind().alive() && !e.bind().is_boss())
             .map(|e| e.bind().kind_key())
             .collect();
-        for k in kinds {
-            if self.quests_none_left(s, k) {
-                break;
-            }
-        }
+        // (At the next look: this runs before the player stands in the zone.)
+        s.quests.arrived = kinds.into_iter().collect();
     }
 
     /// Another player in our zone set off a hazard (`HazardTriggered`).

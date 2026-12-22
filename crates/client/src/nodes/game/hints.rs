@@ -21,7 +21,7 @@ use godot::prelude::*;
 
 use super::{Game, Session};
 use crate::logic::bindings::{ACTIONS, Device};
-use crate::logic::hints::{self, CARD_GAP, Duck, HINTS, Hint};
+use crate::logic::hints::{self, CARD_EVERY, CARD_GAP, Duck, HINTS, Hint};
 use crate::nodes::{display, glyphs, prefs, theme, ui};
 
 /// Card width: room for four or five words a line, and at 150 % still clear of the middle.
@@ -66,6 +66,8 @@ pub(super) struct HintState {
     gap: f32,
     /// Seconds the player has been standing still.
     stood: f32,
+    /// Seconds since the last card came up.
+    since: f32,
     /// The Help screen is open (from the pause menu).
     pub help_open: bool,
     help_topic: usize,
@@ -228,6 +230,7 @@ impl Game {
 
     /// Every physics tick of a session (after the HUD visibility is decided).
     pub(super) fn hints_tick(&mut self, s: &mut Session, busy: bool, dt: f32) {
+        self.hint.since += dt;
         self.hint.stood = if s.player.bind().velocity().x.abs() < 5.0 {
             self.hint.stood + dt
         } else {
@@ -286,7 +289,7 @@ impl Game {
             self.hint.card = Some(c);
             if over {
                 self.hints_clear();
-                self.hint.gap = CARD_GAP;
+                self.hint.gap = CARD_GAP.max(CARD_EVERY - self.hint.since);
             }
             return;
         }
@@ -312,6 +315,7 @@ impl Game {
         self.save_character();
         godot_print!("[hint] {}", h.id);
         let deeds = self.hint_deeds(s, h.id);
+        self.hint.since = 0.0;
         self.hint_card(h, deeds, false);
     }
 

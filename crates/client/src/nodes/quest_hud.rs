@@ -40,6 +40,8 @@ pub struct QuestHud {
     banner: Gd<Label>,
     sub: Gd<Label>,
     banner_t: f32,
+    /// Ticks left in which the box is fitted to its new rows.
+    settling: u8,
     /// Banners still to be shown.
     waiting: std::collections::VecDeque<(String, String, f32)>,
     shown: Option<Tracked>,
@@ -111,6 +113,7 @@ impl QuestHud {
             banner,
             sub,
             banner_t: 0.0,
+            settling: 0,
             waiting: Default::default(),
             shown: None,
             visible: true,
@@ -178,6 +181,7 @@ impl QuestHud {
         self.update_panel_visibility();
         // Shrink back to the content.
         self.panel.set_size(Vector2::ZERO);
+        self.settling = 8;
         let folded = self.folded;
         if let Some(t) = &self.shown {
             let tag = if t.main { "" } else { "(side) " };
@@ -244,6 +248,15 @@ impl QuestHud {
         if self.good != theme::good() {
             self.good = theme::good();
             self.rebuild();
+        }
+        // Wrapped rows know their height a frame or two after they are added; the box, made small
+        // for them, doesn't always hear of it.
+        if self.settling > 0 {
+            self.settling -= 1;
+            let want = self.panel.get_combined_minimum_size();
+            if (self.panel.get_size() - want).length() > 0.5 {
+                self.panel.set_size(want);
+            }
         }
         // (What changed is still to be read once it is back.)
         if self.panel.get_modulate().a > 0.5 {

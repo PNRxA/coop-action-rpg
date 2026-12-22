@@ -1725,3 +1725,19 @@ fn the_first_kill_quest_is_on_the_road() {
             < catalog().elite.min_zone_level
     );
 }
+
+/// Saves from when the first kill quest wanted three Shellgrubs: two felled are enough now, even
+/// with nothing left to change.
+#[test]
+fn a_lowered_count_lets_old_saves_go_on() {
+    let cat = quests();
+    for counts in [[1, 2, 0, 0], [1, 2, 1, 1]] {
+        let mut w = Mock::new();
+        w.zone = "mossgate_walk".into();
+        let mut s = QuestSave::default();
+        s.start(cat, "moss_and_teeth", &mut w);
+        s.active.get_mut("moss_and_teeth").unwrap().counts = counts.to_vec();
+        s.tick(cat, 0.25, &mut w);
+        assert_eq!(s.active["moss_and_teeth"].step, 1, "{counts:?}");
+    }
+}

@@ -990,7 +990,9 @@ impl Game {
             || s.quests.dialogue_open()
             || s.lodging.captures_input()
             || s.zone.overlay_open()
-            || s.coop.window_on_screen()
+            || s.coop.captures_input()
+            // (An event's results panel only keeps its closing Enter from opening the chat.)
+            || s.coop.wev.results_open() && s.social.chat.is_none() && !s.social.wheel_is_open()
             || self.prof_busy(s);
         let ui_had_keys = std::mem::replace(&mut s.social.ui_had_keys, ui_now);
         if self.menu_is_open() || self.opts.bot {

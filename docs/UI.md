@@ -146,7 +146,7 @@ off.
 3. Optional: what counts as done, an arm in `Game::hint_deeds` that returns a count or 0 / 1; when it
    rises while the card is up, the card goes. Without one the card stays for its time.
 
-The rest is the card's own doing: once per character, one at a time with 18 s between (two a minute at most), the time it
+The rest is the card's own doing: once per character, one at a time with 18 s between and 31 s from one to the next (two a minute at most), the time it
 stays, the fade, waiting and stepping aside, its place and size, the keys of the device in use.
 
 **What is said when.** New players read one thing at a time:

@@ -418,9 +418,9 @@ impl Game {
             .quests
             .onboarding(crate::logic::quests::quests());
         let known = s.zone.progress.discovered.contains(&ev.zone) || s.zone.party.len() > 1;
-        let told = own || ev.zone == s.zone.zone_id || !learning && known;
         // Nor does one start around somebody alone in the tutorial.
-        let spared = !own && learning && s.net.is_none();
+        let in_it = ev.zone == s.zone.zone_id;
+        let (told, spared) = we::news(own, learning, known, in_it, s.net.is_none());
         // Announcements (everyone in every zone).
         let stage = match when {
             When::Soon(_) => 1,
@@ -618,12 +618,12 @@ impl Game {
                 },
             }),
             (Some(a), _) if a.finished && !a.away => Some(TrackerKey::Complete(a.kind)),
-            (_, When::Running(left)) if !paid && told && !spared => Some(TrackerKey::Elsewhere {
+            (_, When::Running(left)) if !paid && told => Some(TrackerKey::Elsewhere {
                 slot: ev.slot,
                 left,
                 away: away_progress,
             }),
-            (_, When::Soon(secs)) if told && !spared => Some(TrackerKey::Soon {
+            (_, When::Soon(secs)) if told => Some(TrackerKey::Soon {
                 slot: ev.slot,
                 secs,
             }),

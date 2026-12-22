@@ -1067,7 +1067,13 @@ impl Game {
             )
         });
 
-        let seed = (now_secs() * 1000.0) as u32 ^ std::process::id();
+        // (`--seed=N`: the same loot and dice every time, for tests.)
+        let seed = godot::classes::Os::singleton()
+            .get_cmdline_user_args()
+            .as_slice()
+            .iter()
+            .find_map(|a| a.to_string().strip_prefix("--seed=")?.parse().ok())
+            .unwrap_or_else(|| (now_secs() * 1000.0) as u32 ^ std::process::id());
         let mut s = Session {
             world_root,
             level,

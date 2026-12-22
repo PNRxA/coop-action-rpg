@@ -737,7 +737,7 @@ impl ZoneDef {
 
     /// Something you can stand on (solid or one-way).
     /// Every open cell there is a way to from `feet` with the gate cells `shut` closed, for
-    /// something that flies (a rough "is it on this side of the gate").
+    /// something that flies (a rough "is it on this side of the gate"). Empty from inside rock.
     pub fn open_from(
         &self,
         feet: V2,
@@ -747,6 +747,9 @@ impl ZoneDef {
             (feet.x / TILE).floor() as i32,
             ((feet.y - 8.0) / TILE).floor() as i32,
         );
+        if self.solid(start.0, start.1) {
+            return Default::default();
+        }
         let mut seen = std::collections::HashSet::from([start]);
         let mut todo = vec![start];
         while let Some((x, y)) = todo.pop() {
