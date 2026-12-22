@@ -29,12 +29,22 @@ pub struct GlowView {
 #[derive(Debug, Clone, serde::Deserialize)]
 struct Sheet {
     path: String,
-    /// Meter pieces: `frame`, `fill`, `fill_bright`, `fill_out`.
-    meter: std::collections::HashMap<String, [f32; 4]>,
-    /// Where the fill goes inside the frame.
+    /// The meter's own cells: `frame`, `fill`, `fill_bright`, `fill_out`.
+    rects: std::collections::HashMap<String, [f32; 4]>,
+    /// The part of a cell that fills up.
     inner: [f32; 4],
-    /// Pips: row -> [on, off].
-    lights: std::collections::HashMap<String, [[f32; 4]; 2]>,
+    lights: Lights,
+}
+
+#[derive(Debug, Clone, serde::Deserialize)]
+struct Lights {
+    rects: std::collections::HashMap<String, Pip>,
+}
+
+#[derive(Debug, Clone, Copy, serde::Deserialize)]
+struct Pip {
+    on: [f32; 4],
+    off: [f32; 4],
 }
 
 fn sheet(text: &str) -> Option<Sheet> {
@@ -73,7 +83,7 @@ impl IControl for GlowMeter {
                 Rect2::new(Vector2::new(r[0], r[1]), size),
             );
         };
-        let Some(frame) = s.meter.get("frame").copied() else {
+        let Some(frame) = s.rects.get("frame").copied() else {
             return;
         };
         piece(frame, 0.0, 0.0, frame[2]);
@@ -82,11 +92,12 @@ impl IControl for GlowMeter {
             (_, true) => "fill_bright",
             _ => "fill",
         };
-        if let Some(r) = s.meter.get(fill) {
-            let w = (v.glow.clamp(0.0, 1.0) * s.inner[2]).round();
-            piece(*r, s.inner[0], s.inner[1], w);
+        if let Some(r) = s.rects.get(fill) {
+            let [x, y, w, h] = s.inner;
+            let w = (v.glow.clamp(0.0, 1.0) * w).round();
+            piece([r[0] + x, r[1] + y, w, h], x, y, w);
         }
-        if let Some([on, off]) = s.lights.get(v.row) {
+        if let Some(Pip { on, off }) = s.lights.rects.get(v.row) {
             for i in 0..v.cap {
                 let r = if i < v.lights { *on } else { *off };
                 let x = frame[2] + GAP + f32::from(i) * r[2];
@@ -143,5 +154,20 @@ impl GlowHud {
         if self.root.is_instance_valid() {
             self.root.queue_free();
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn the_manifest_names_every_piece() {
+        let s = super::sheet(include_str!("../../../../godot/assets/ui/ui.json")).unwrap();
+        for r in ["frame", "fill", "fill_bright", "fill_out"] {
+            assert!(s.rects.contains_key(r), "{r}");
+        }
+        for r in ["wisp", "knot", "coal"] {
+            assert!(s.lights.rects.contains_key(r), "{r}");
+        }
+        assert_eq!(s.inner[2], 50.0);
     }
 }

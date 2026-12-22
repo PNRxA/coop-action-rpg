@@ -274,3 +274,42 @@ impl INode2D for MagicFx {
         self.view = view;
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::logic::vfx::parse_manifest;
+
+    #[test]
+    fn every_sheet_has_the_rows_it_is_drawn_with() {
+        let src = include_str!("../../../../godot/assets/vfx/vfx.json");
+        let (m, _) = parse_manifest(src).unwrap();
+        let two: &[&str] = &["calm", "bright"];
+        for (art, rows) in [
+            ("wisp", two),
+            ("wisp_trail", &[]),
+            ("wisp_burst", &[]),
+            ("wisp_out", &[]),
+            ("needle", &NEEDLE_ROWS),
+            ("knot", two),
+            ("knot_snap", &[]),
+            ("coal", &[]),
+            ("smoulder", &["fresh", "low"]),
+            ("smoulder_light", &[]),
+            ("smoulder_out", &[]),
+            ("smoulder_flare", &[]),
+            ("cast_focus", &["wisplamp", "spindle", "censer"]),
+            ("glow_gutter", &[]),
+            ("glow_bright", &[]),
+            ("limn_mark", &[]),
+            ("limn_strike", &[]),
+        ] {
+            let d = m.get(art).unwrap_or_else(|| panic!("no sheet {art}"));
+            for r in rows {
+                assert!(d.rows.contains_key(*r), "{art}: no row {r}");
+            }
+        }
+        // Bursts are drawn as big as they hit.
+        assert!(m["wisp_burst"].cell[0] >= 80 && m["smoulder_flare"].cell[0] >= 72);
+    }
+}
