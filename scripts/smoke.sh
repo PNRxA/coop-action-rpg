@@ -854,7 +854,7 @@ stage_ranged-coop() {
 # A fight bot with focus $1 in Rootwound; every cast logs "$2".
 magic_solo() { # weapon cast-line
   local L="$D/$1.log" casts hits kills lit
-  gd --quit-after 5400 -- --solo --bot --fight --zone=rootwound --weapon="$1" --hit-mul=5 --invulnerable --respawn=12 --profile="magic-$1" >"$L" 2>&1
+  gd --quit-after 5400 -- --solo --bot --fight --zone=rootwound --weapon="$1" --hit-mul=2 --invulnerable --respawn=12 --profile="magic-$1" >"$L" 2>&1
   casts=$(grep -c "\[magic\] $2" "$L"); hits=$(grep -c "\[magic\] hit e=" "$L"); kills=$(grep -c "\[combat\] kill e=" "$L")
   lit=$(grep -c "\[effect\] e=.* +limned" "$L")
   echo "   $1: casts $casts, hits $hits, kills $kills, limned $lit"
@@ -883,6 +883,7 @@ stage_magic-censer() {
   local L="$D/censer.log"
   grep -q "\[magic\] smoulder at=" "$L" || fail "no coal came to rest"
   grep -q "\[magic\] hit e=.* smoulder" "$L" || fail "the burning ground bit nobody"
+  grep -q "\[effect\] e=.* +burn" "$L" || fail "Flare-up set nobody alight"
   [ $(($(grep -c "\[magic\] cast seq=" "$L") - $(grep -c "\[magic\] ended" "$L"))) -le 2 ] || fail "coals that never ended"
 }
 

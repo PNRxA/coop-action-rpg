@@ -31,9 +31,9 @@ pub fn caption(event: &str) -> Option<&'static str> {
         ev::TRADE_REQUEST => "[a trade request]",
         // Ranged combat: what the weapon tells you (looses and plain hits have none).
         ev::ARBALEST_READY => "[a clunk: the arbalest is ready]",
-        ev::QUIVER_EMPTY => "[a dry click: the quiver is empty]",
+        ev::QUIVER_EMPTY => "[a dry click: the weapon isn't ready]",
         ev::SHOT_HIT_SHIELD => "[a clank: a shot is turned aside]",
-        // Magic: the gold of the glow, and past it.
+        // (A dark focus clicks like an empty quiver.) Magic: the gold of the glow, and past it.
         ev::GLOW_BRIGHT => "[a rising ring: the focus is bright]",
         ev::GLOW_GUTTER => "[a sputter: the focus goes dark]",
         ev::COMPANION_NOSE => "[a soft chime: something hidden is near]",

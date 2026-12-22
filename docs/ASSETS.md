@@ -484,7 +484,7 @@ measured with `measure.py`, not auditioned): `bow_draw` (2), `bow_loose` (3), `a
 Magic (19 files in `player/`, 14 events, [MAGIC.md](MAGIC.md); 1,056 ElevenLabs credits; measured with
 `measure.py` and spectrograms, not auditioned): `wisp_out`, `wisp_hum_loop` (event `wisp_hum`), `wisp_home`, `wisp_burst`,
 `needle_throw` (3), `knot_tie` (2), `threads_snap`, `coal_lob` (2), `smoulder_light`, `smoulder_flare`, `cast_hit` (2),
-`glow_bright`, `glow_gutter`, `limn_strike`. Not captioned yet.
+`glow_bright`, `glow_gutter`, `limn_strike`. Captioned: `glow_bright`, `glow_gutter`; a dark focus clicks with `quiver_empty`.
 Companions (7 files, about 400 ElevenLabs credits; measured with `measure.py`, not auditioned): `world/`
 `companion_chirp_small` (2), `companion_chirp_mid` (2), `companion_pet`, `companion_nose` (something hidden is
 near; captioned), and `ui/companion_found`. `companion_chirp` (event `companion_idle`) stays.
