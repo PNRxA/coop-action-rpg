@@ -6,7 +6,7 @@
 zone slack_lines
 name The Slack Lines
 biome dusk
-map -940 330
+map -896 268
 seed 62
 exit 1 upside_row 2
 exit 2 long_plumb 1

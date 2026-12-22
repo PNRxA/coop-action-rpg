@@ -8,7 +8,7 @@
 zone upside_row
 name Upside Row
 biome dusk
-map -1110 300
+map -1056 262
 seed 61
 exit 1 riggers_rest 2
 exit 2 slack_lines 1

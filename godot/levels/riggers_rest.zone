@@ -6,7 +6,7 @@
 zone riggers_rest
 name Riggers' Rest
 biome dusk
-map -1230 286
+map -1196 304
 seed 60
 exit 1 loose_stair 2
 exit 2 upside_row 1
