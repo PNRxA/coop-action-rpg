@@ -396,6 +396,26 @@ pub fn aim_toggle() -> bool {
     with(|s| s.access.aim == HoldMode::Toggle)
 }
 
+/// The options about holding and pressing, for `logic::hands`.
+pub fn hands() -> crate::logic::hands::Opts {
+    crate::logic::hands::Opts {
+        hold_attack: hold_attack(),
+        auto_run: auto_run(),
+        full_jumps: full_jumps(),
+        aim_toggle: aim_toggle(),
+    }
+}
+
+/// The half of a gamepad that everything is on.
+pub fn pad_half() -> Option<crate::logic::bindings::Layout> {
+    with(|s| s.controls.pad_half())
+}
+
+/// The right stick walks (a layout for one half of a gamepad), so it doesn't aim.
+pub fn right_stick_moves() -> bool {
+    with(|s| s.controls.right_stick_moves())
+}
+
 pub fn ability_mod_toggle() -> bool {
     with(|s| s.access.ability_mod == HoldMode::Toggle)
 }
@@ -554,7 +574,7 @@ pub fn force_device(d: Device) {
 
 // -- input map ------------------------------------------------------------------------------
 
-fn gd_event(b: Bind) -> Gd<InputEvent> {
+pub fn gd_event(b: Bind) -> Gd<InputEvent> {
     match b {
         Bind::Key { code } => {
             let mut k = InputEventKey::new_gd();
@@ -580,6 +600,7 @@ pub fn apply_bindings() {
     // Under the developer tools: the new bindings count once the map comes back.
     let blanked = input_blanked();
     restore_input();
+    super::game::ensure_pad_ui_actions();
     let mut map = InputMap::singleton();
     let s = get();
     for d in ACTIONS {
@@ -595,6 +616,7 @@ pub fn apply_bindings() {
             }
         }
     }
+    super::hands::rebind(&s.controls, s.input.deadzone);
     if blanked {
         blank_input();
     }

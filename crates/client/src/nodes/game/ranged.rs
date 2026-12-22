@@ -193,6 +193,11 @@ impl RangedSession {
                 || self.def().is_some_and(|d| self.shooter.draw(&d).is_some()))
     }
 
+    /// The wielded weapon is drawn and let go (not a shot at each press).
+    pub(super) fn draws(&self) -> bool {
+        self.def().is_some_and(|d| d.draw_to_loose)
+    }
+
     /// Quiver and draw of the wielded ranged weapon.
     pub(super) fn state(&self) -> Option<ranged::Wielded> {
         let (class, def) = (self.class?, self.def()?);
@@ -338,7 +343,8 @@ impl Game {
             || s.zone.overlay_open()
             || self.prof_busy(s);
         let bearer = Self::trials_blocks_casts(s);
-        if !self.opts.bot && !captured && !bearer {
+        // (A stick that walks doesn't aim: a layout for the right half of a gamepad.)
+        if !self.opts.bot && !captured && !bearer && !crate::nodes::prefs::right_stick_moves() {
             input.stick = ranged::stick_aim(right_stick(), s.ranged.stick);
         }
         let (on_floor, facing) = {

@@ -102,6 +102,13 @@ impl Game {
                     g.session = Some(s);
                 }
             }));
+            // (A gamepad has no button left for it.)
+            items.push(("Chat", |g| {
+                g.close_pause();
+                if let Some(s) = &mut g.session {
+                    Self::open_chat(s);
+                }
+            }));
         }
         items.extend::<[Item; 7]>([
             ("Character", |g| {

@@ -27,6 +27,7 @@ use crate::logic::social::{
     wheel_slot, wrap,
 };
 use crate::nodes::appearance_rig::AppearanceRig;
+use crate::nodes::hands;
 use crate::nodes::{glyphs, theme};
 
 const WHEEL_R: f32 = 48.0;
@@ -675,6 +676,7 @@ impl Game {
         e.set_position(Vector2::new(4.0, 360.0 - 4.0 - h));
         s.social.layer.add_child(&e);
         e.call_deferred("grab_focus", &[]);
+        crate::nodes::osk::request(&e);
         s.social.chat = Some(e);
         s.social.chat_enter_held = true;
     }
@@ -682,6 +684,14 @@ impl Game {
     fn tick_chat(&mut self, s: &mut Session) {
         let input = Input::singleton();
         let Some(e) = &s.social.chat else { return };
+        if let Some(end) = crate::nodes::osk::outcome(e) {
+            let text = e.get_text().to_string();
+            s.social.close_chat();
+            if end == crate::logic::osk::End::Done {
+                self.send_chat(s, &text);
+            }
+            return;
+        }
         if crate::nodes::prefs::input_blanked() {
             // The console's Enter must not send the line (nor the one that closes the tools).
             s.social.chat_enter_held = true;
@@ -1010,7 +1020,7 @@ impl Game {
         }
         let cooldown = s.social.chat_cooldown;
         if cooldown {
-            s.social.chat_cooldown = input.is_action_pressed("chat");
+            s.social.chat_cooldown = hands::pressed("chat");
         }
         if s.social.wheel.is_some() {
             if let Some(id) = self.tick_wheel(s) {
@@ -1020,6 +1030,8 @@ impl Game {
         }
         if let Some(target) = s.social.inspect.as_ref().map(|i| i.target)
             && input.is_action_just_pressed("interact")
+            // (The button that goes back goes back.)
+            && !input.is_action_just_pressed("ui_cancel")
         {
             self.wishlist_save(s, target);
             return;
@@ -1032,11 +1044,11 @@ impl Game {
             s.social.close_inspect();
             return;
         }
-        if input.is_action_just_pressed("emote") {
+        if hands::just_pressed("emote") {
             Self::open_wheel(s, true);
-        } else if !cooldown && input.is_action_just_pressed("chat") {
+        } else if !cooldown && hands::just_pressed("chat") {
             Self::open_chat(s);
-        } else if input.is_action_just_pressed("inspect") {
+        } else if hands::just_pressed("inspect") {
             match Self::nearest_remote(s) {
                 Some(id) => self.open_inspect(s, id),
                 None => s.rpg.hud.message("Nobody close enough to inspect"),

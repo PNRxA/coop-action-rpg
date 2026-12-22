@@ -198,7 +198,7 @@ impl Game {
     /// card has done its job. (0 for hints without such a thing: deep water, the tide bell.)
     fn hint_deeds(&self, s: &Session, id: &str) -> u32 {
         let any = |on: &[bool]| u32::from(on.iter().any(|b| *b));
-        let pressed = |a: &str| godot::classes::Input::singleton().is_action_pressed(a);
+        let pressed = crate::nodes::hands::pressed;
         match id {
             // Falls with every point earned, rises with every point spent.
             "skill_point" => u32::MAX - self.character.skills.unspent_total(),

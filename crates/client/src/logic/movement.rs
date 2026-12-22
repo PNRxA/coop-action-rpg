@@ -700,6 +700,11 @@ impl Controller {
         self.heavy && self.attack_t > 0.0
     }
 
+    /// The pause after the last swing is over.
+    pub fn attack_ready(&self) -> bool {
+        self.attack_cd <= 0.0
+    }
+
     /// A heavy swing is charged and waiting for the release.
     pub fn charged(&self) -> bool {
         self.charge_t >= self.params.charge_time || self.drawn
