@@ -90,7 +90,31 @@ Up/Down and Jump, Left/Right for coins, by 100 with Ctrl / LT; or click rows and
 `[-10]` / `[+10]` buttons), then presses **Ready**, which locks that offer. Any change of the
 other side's offer withdraws your readiness.
 
-**Crash-safe commit (journal, v14).** When both sides are ready on exactly the same pair of
+**Settled by the server (v21).** In a world the server keeps
+([WORLD_STORE.md](WORLD_STORE.md#custody)) nobody has to wait for the other player:
+
+1. A side that can use the server gets ready with `TradeStep::ReadyByServer { rev, peer_rev,
+   nonce }` instead of `Ready`: the server keeps the world, and both players are known to it.
+   Only if both sides said so for the agreed offers does the server settle the trade. Both
+   sides decide by these two messages alone, so they decide alike.
+2. Each side moves its offer into its saved custody journal and sends it as `StoreOp::Trade`,
+   with the other's offer, exactly as it came, as what it wants. The two nonces make the trade's
+   number, so it is the same on both sides and new for every trade.
+3. The server swaps both halves, or gives each back its own: when they don't match, when
+   somebody cancels in time, or when the other half doesn't come within 30 s.
+
+The window says "Settling with the server..." meanwhile. It can be cancelled (`TradeCancel`; too
+late if the trade has happened), and closes by itself when no answer can come now. The goods don't
+depend on the window: a player who lost the connection or closed the game gets the outcome with
+the next join, and the other one has theirs without them. A side that can't send its half after
+all sends `Cancel`, and the other calls its half off.
+
+The news ("Traded with ...", quest, Kinship XP) come once, with the server's answer and the other's
+goods. After a restart in between they come with the answer.
+
+**Without a store: a journal between the two (v14).** On a server that keeps nothing, and with a
+player the server doesn't know, the two clients settle it themselves, as do trades still open in
+older saves. When both sides are ready on exactly the same pair of
 offers (`rev` numbers), each side first **prepares**: it moves what it gives out of the bag into
 a `PendingTrade` saved with the character (`Character::coop.trades`, escrow) and sends
 `TradeStep::Prepared { nonce }`. A side **commits** (takes what it gets, saves, a "trade done"
@@ -117,7 +141,7 @@ offered, room for what you get); anything that still doesn't fit pops out at you
 - Cheating is out of scope (a modified client can always give itself items).
 - Kinship XP for the first trade with each partner per session only (no back-and-forth farming;
   `logic/exploits.rs` test). Coins and items are conserved.
-- A peer who never comes back leaves your escrow pending (shown in the log, resolved when they
+- Without a store, a peer who never comes back leaves your escrow pending (shown in the log, resolved when they
   return); there is deliberately no time-out, since giving up unilaterally could duplicate.
 
 ## World events
@@ -305,7 +329,8 @@ in one zone.
 
 - Unit tests: `logic::world_events` (schedule, scaling, contribution and reward maths, every host
   zone has reachable event ground, paid once and contribution saved), `logic::trade` (state
-  machine, commit, no loss, a client killed at every step of the journal, save round trip),
+  machine, commit, no loss, a client killed at every step of the journal, save round trip, both
+  sides choosing the same way), `logic::custody` (trades by the server, anyone killed at any step),
   `logic::party` (markers, travel rules, combos), `logic::interp` (5 Hz smoothness, bursts,
   hit-stop), `logic::interact` (players only when nothing else is in reach), `logic::exploits`
   (trading mints nothing), `interest` and `hub` in the relay, relay tests for the hand-over
@@ -314,7 +339,9 @@ in one zone.
   `world-event` (a vigil to its goal with late joiners; a client killed mid-event resumes and is
   paid once; a paid client that restarts isn't paid again), `world-event-hunt` (the quarry
   roams; the authority quits mid-hunt), `world-event-rush` (Glowfall with three gatherers),
-  `world-event-solo` (each kind completed alone), `trade-crash`, `net-interest`, `coop-eight`,
+  `world-event-solo` (each kind completed alone), `trade-crash` (no store), `trade-server` (a client dies
+  before its half is sent, while it waits at the server, and with the goods just saved),
+  `net-interest`, `coop-eight`,
   `coop-input` (real keyboard, mouse and gamepad on the co-op screens), `coop-crowd`; plus the
   existing `boss-coop`, and for act 4 `boss3-coop` and `sounding-coop` (a third player drops
   into a running dive).

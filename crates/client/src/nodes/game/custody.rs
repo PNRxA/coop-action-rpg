@@ -194,6 +194,9 @@ impl Game {
             req.give.items.len(),
             req.give.coins
         );
+        if matches!(req.op, StoreOp::Trade { .. }) {
+            s.coop.trade.crash_test("prepared");
+        }
         s.send(ClientMsg::Store(req));
         Ok(id)
     }
@@ -247,6 +250,9 @@ impl Game {
         }
         s.store.waiting.retain(|w| w.id != id);
         if self.store_save(s) {
+            if d.tag == custody::TRADE_TAG {
+                s.coop.trade.crash_test("committed");
+            }
             s.send(ClientMsg::StoreConfirm { ids: vec![id] });
         } else {
             // In memory but not on the disk: say so later (`receive` then answers `Again`).
@@ -331,8 +337,10 @@ impl Game {
     /// A request has its final answer (saved). If refused, `give` is back in the bag (or owed
     /// until there is room).
     fn store_answered(&mut self, s: &mut Session, op: &StoreOp, give: &Goods, a: &StoreAnswer) {
-        let _ = give;
         match (op, a) {
+            (StoreOp::Trade { trade, peer, want }, _) => {
+                self.trade_answered(s, *trade, *peer, give, want, a);
+            }
             (StoreOp::Put { .. }, StoreAnswer::Refused(_)) => {
                 s.toast("The server had no place for it: it is back in your bag");
             }
@@ -347,14 +355,20 @@ impl Game {
 
     /// A delivery is in the character (not saved yet: that follows, with whatever changes here).
     fn store_received(&mut self, s: &mut Session, d: &Delivery, items: &[Item]) {
-        if d.tag == "gift" && d.from != s.store.who {
-            let what = match (items.len(), d.goods.coins) {
-                (0, c) => format!("{c} coins"),
-                (1, 0) => items[0].display_name(),
-                (n, 0) => format!("{n} things"),
-                (n, c) => format!("{n} things and {c} coins"),
-            };
-            s.toast(format!("From {}: {what}", d.from_name));
-        }
+        let from = match d.tag.as_str() {
+            "gift" if d.from != s.store.who => format!("From {}", d.from_name),
+            // (The trade's own news says it all, if it was agreed in this session.)
+            custody::TRADE_TAG if !self.trade_received(s, d) => {
+                format!("From your trade with {}", d.from_name)
+            }
+            _ => return,
+        };
+        let what = match (items.len(), d.goods.coins) {
+            (0, c) => format!("{c} coins"),
+            (1, 0) => items[0].display_name(),
+            (n, 0) => format!("{n} things"),
+            (n, c) => format!("{n} things and {c} coins"),
+        };
+        s.toast(format!("{from}: {what}"));
     }
 }
