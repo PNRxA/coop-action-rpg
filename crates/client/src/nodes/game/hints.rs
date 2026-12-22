@@ -192,9 +192,10 @@ impl Game {
             // player is where it sits (it stays laid out then, to know when they left).
             c.root.set_visible(!busy || c.forced);
             let body = s.player.bind().hurtbox();
-            let ducked = display::tip_and(body)
-                .is_some_and(|[card, body]| c.duck.tick(&body, &card, dt))
-                && !c.forced;
+            // (Its place and size are right from the third tick on.)
+            let ducked = c.shown > 0.03
+                && !c.forced
+                && display::tip_and(body).is_some_and(|[card, body]| c.duck.tick(&body, &card, dt));
             if ducked != c.ducked {
                 c.ducked = ducked;
                 godot_print!(
@@ -235,6 +236,11 @@ impl Game {
         self.hint.gap -= dt;
         if busy || self.hint.gap > 0.0 || !prefs::hints_on() || self.opts.bot || self.tour.is_some()
         {
+            return;
+        }
+        // A level-up is announced first: its banner reaches into the card's column at 150 %, and
+        // "a skill point!" comes with every one.
+        if !s.skills.toasts.texts().is_empty() {
             return;
         }
         let due = self.hints_due(s);

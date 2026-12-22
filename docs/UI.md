@@ -113,7 +113,7 @@ Spacing scale: `SP_XS` 1, `SP_S` 2, `SP_M` 4, `SP_L` 6, `SP_XL` 10; windows keep
 and `nodes/game/hints.rs` shows a card the first time each becomes relevant (a skill point, a
 resource node in reach, a relic in the bag, a waypoint, the mirror, the Sounding well, deep
 water, a tide bell, a world event announced, another player nearby): once per character (`Character::hints`, a defaulted
-save field), one at a time, never during a boss fight, dialogue, menu or window (a card that is up
+save field), one at a time, after a level-up's banner, never during a boss fight, dialogue, menu or window (a card that is up
 hides then, and its time stops). It stays 6 s plus 0.06 s per character (`hints::card_secs`, 11 to
 16 s), or goes as soon as the player does what it says (`Game::hint_deeds`: the point is spent, the
 waypoint lit, the check started...). The key names follow the device in use while it is up. The
