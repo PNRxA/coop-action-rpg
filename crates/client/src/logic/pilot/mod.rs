@@ -1124,4 +1124,144 @@ mod tests {
             assert!(ok, "{k:?}: stuck at {at:?} (wanted {to:?}), {st:?}");
         }
     }
+
+    /// A pilot that always dodges what it reads, on an open floor at x = 200, facing one foe.
+    fn reads(foe: Foe, secs: f32) -> Vec<(f32, Keys)> {
+        let z = room(TrialKind::ALL[0]);
+        let mut nav = Nav::new(&z, MoveParams::default(), &[]);
+        let skill = Skill {
+            dodge: 1.0,
+            ..Skill::COMPETENT
+        };
+        let mut p = Pilot::new(skill, 3, MoveParams::default());
+        let mut out = Vec::new();
+        let calm = Foe {
+            winding: false,
+            threat: Threat::Strike,
+            ..foe
+        };
+        for i in 0..((secs + 0.5) * 60.0) as u32 {
+            let t = i as f32 / 60.0;
+            // The telegraph starts half a second in.
+            let seen = if t < 0.5 {
+                calm
+            } else {
+                Foe {
+                    wind_left: (foe.wind_left - (t - 0.5)).max(0.0),
+                    ..foe
+                }
+            };
+            let v = View {
+                t,
+                dt: 1.0 / 60.0,
+                feet: V2::new(200.0, 160.0),
+                on_floor: true,
+                facing: 1,
+                hp: 100,
+                max_hp: 100,
+                alive: true,
+                reach: 30.0,
+                foes: vec![seen],
+                ..Default::default()
+            };
+            let k = p.tick(&v, &mut nav, &Order::default());
+            if t >= 0.5 {
+                out.push((t - 0.5, k));
+            }
+        }
+        out
+    }
+
+    fn foe_at(dx: f32) -> Foe {
+        let feet = V2::new(200.0 + dx, 160.0);
+        Foe {
+            id: 1,
+            feet,
+            center: feet - V2::new(0.0, 14.0),
+            half_w: 10.0,
+            alive: true,
+            aggro: true,
+            winding: true,
+            wind_left: 0.55,
+            hp: 50,
+            max_hp: 50,
+            ..Default::default()
+        }
+    }
+
+    #[test]
+    fn it_jumps_a_sweep_late_and_dashes_from_an_overhead_early() {
+        let low = reads(
+            Foe {
+                threat: Threat::Low,
+                ..foe_at(34.0)
+            },
+            0.6,
+        );
+        let (at, k) = low.iter().find(|(_, k)| k.jump).expect("jumps the sweep");
+        assert!((0.35..0.56).contains(at) && !k.dash, "as it comes: {at}");
+        let high = reads(
+            Foe {
+                threat: Threat::High,
+                ..foe_at(34.0)
+            },
+            0.6,
+        );
+        let (at, k) = high.iter().find(|(_, k)| k.dash).expect("dashes away");
+        assert!(k.left && !k.right, "away from it");
+        // Never sooner than it can see it.
+        assert!((0.15..0.4).contains(at), "{at}");
+    }
+
+    #[test]
+    fn it_runs_in_under_a_beam() {
+        let foe = Foe {
+            threat: Threat::Beam(320.0),
+            wind_left: 1.0,
+            half_w: 42.0,
+            ..foe_at(130.0)
+        };
+        let keys = reads(foe, 1.0);
+        let (at, _) = keys.iter().find(|(_, k)| k.right).expect("runs in");
+        assert!((0.15..0.4).contains(at), "after a reaction: {at}");
+        assert!(keys.iter().all(|(_, k)| !k.left));
+        assert!(keys.last().unwrap().1.right, "and keeps going");
+    }
+
+    #[test]
+    fn it_hops_a_rolling_shell_only_as_it_arrives() {
+        let shell = |dx: f32, sp: f32| Foe {
+            winding: false,
+            shielded: true,
+            aggro: false,
+            threat: Threat::Roll(sp),
+            ..foe_at(dx)
+        };
+        let jumps = |f| reads(f, 0.6).iter().any(|(_, k)| k.jump);
+        assert!(jumps(shell(90.0, -205.0)), "coming");
+        assert!(!jumps(shell(90.0, 205.0)), "rolling away");
+        assert!(!jumps(shell(190.0, -205.0)), "still far off");
+    }
+
+    #[test]
+    fn a_singing_choir_is_fought_first() {
+        let p = Pilot::new(Skill::COMPETENT, 1, MoveParams::default());
+        let v = View {
+            feet: V2::new(200.0, 160.0),
+            ..Default::default()
+        };
+        let calm = |id, dx| Foe {
+            id,
+            winding: false,
+            ..foe_at(dx)
+        };
+        let far = calm(2, 110.0);
+        let pick = |foes: &[Foe]| p.pick_target(&v, foes, &Fight::Around(150.0)).unwrap().id;
+        assert_eq!(pick(&[calm(1, 30.0), far]), 1, "the nearest");
+        let sings = Foe {
+            chanting: true,
+            ..far
+        };
+        assert_eq!(pick(&[calm(1, 30.0), sings]), 2);
+    }
 }

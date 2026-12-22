@@ -162,8 +162,12 @@ pub struct BossParams {
     pub squall_waves: Vec<u8>,
     pub squall_gap: f32,
     // Beacon style (the Falselight).
-    /// The lamp's centre by phase, relative to the feet, facing right (sheet: `meta.points`).
+    /// The lamp's centre by phase, relative to the feet, facing right: standing, aiming its
+    /// beam, during a surge, and dormant (the sheet's `meta.points`, minus its feet pixel).
     pub lamp: Vec<[f32; 2]>,
+    pub lamp_beam: Vec<[f32; 2]>,
+    pub lamp_surge: Vec<[f32; 2]>,
+    pub lamp_rest: [f32; 2],
     pub pincer_windup: f32,
     pub pincer_time: f32,
     /// Lunge speed over the first half of the snap.
@@ -271,7 +275,10 @@ impl Default for BossParams {
             squall_windup: 0.7,
             squall_waves: vec![1, 2, 3],
             squall_gap: 0.55,
-            lamp: vec![[6.0, -126.0], [6.0, -120.0], [44.0, -78.0]],
+            lamp: vec![[-21.0, -121.0], [-28.0, -120.0], [8.0, -113.0]],
+            lamp_beam: vec![[14.0, -107.0], [14.0, -107.0], [27.0, -100.0]],
+            lamp_surge: vec![[-15.0, -106.0], [-22.0, -106.0], [-6.0, -94.0]],
+            lamp_rest: [-19.0, -91.0],
             pincer_windup: 0.65,
             pincer_time: 0.4,
             pincer_speed: 220.0,

@@ -83,9 +83,15 @@ fn in_arena(b: &EnemyBrain, t: V2) -> bool {
 // The lamp and its beam
 // ---------------------------------------------------------------------------------------------
 
-/// The lamp's centre for a boss standing at `feet` (it sits elsewhere in every phase).
+/// The lamp's centre for a boss standing at `feet` (every phase and pose holds it elsewhere).
 pub fn lamp(b: &EnemyBrain, feet: V2) -> V2 {
-    let o = per_phase(&b.def.ai.boss.lamp, b.phase);
+    let bp = &b.def.ai.boss;
+    let o = match b.n {
+        _ if b.phase == 0 => bp.lamp_rest,
+        AttackId::Beam if b.attacking() => per_phase(&bp.lamp_beam, b.phase),
+        AttackId::Surge if b.attacking() => per_phase(&bp.lamp_surge, b.phase),
+        _ => per_phase(&bp.lamp, b.phase),
+    };
     V2::new(feet.x + o[0] * f32::from(b.facing), feet.y + o[1])
 }
 

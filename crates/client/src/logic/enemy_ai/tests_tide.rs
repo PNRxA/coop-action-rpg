@@ -930,4 +930,26 @@ fn slackwater_sheets_have_every_row() {
         assert!(boss.animations.contains_key(*row), "falselight: {row}");
     }
     assert!(!boss.animations["death"].looping);
+    // The beam starts at the drawn lamp: the roster's offsets are the sheet's anchor points.
+    let points = &boss.extra["meta"]["points"];
+    let at = |k: &str| {
+        let p = |i: usize| {
+            points[k][i]
+                .as_f64()
+                .unwrap_or_else(|| panic!("no point {k}")) as f32
+        };
+        [p(0) - boss.anchor[0], p(1) - boss.anchor[1]]
+    };
+    let bp = &catalog().by_name("falselight").unwrap().ai.boss;
+    for (i, sfx) in ["", "_2", "_3"].iter().enumerate() {
+        for (name, data) in [
+            ("lamp", &bp.lamp),
+            ("lamp_beam", &bp.lamp_beam),
+            ("lamp_surge", &bp.lamp_surge),
+        ] {
+            let (want, got) = (at(&format!("{name}{sfx}")), data[i]);
+            let off = (want[0] - got[0]).abs().max((want[1] - got[1]).abs());
+            assert!(off <= 3.0, "{name}{sfx}: sheet {want:?}, roster {got:?}");
+        }
+    }
 }

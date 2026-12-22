@@ -275,7 +275,7 @@
     {
       "id": 19,
       "key": "oar_wave",
-      "sprite": "falselight_wave",
+      "sprite": "oarsman_wave",
       "size": [
         18,
         13
@@ -303,6 +303,7 @@
     {
       "id": 21,
       "key": "salt_puff",
+      "sprite": "brinechoir_puff",
       "size": [
         30,
         24
@@ -1347,11 +1348,11 @@
       "archetype": "ambusher",
       "sprite": "wicklure",
       "size": [
-        16,
-        38
+        14,
+        40
       ],
       "sprite_feet": [
-        32,
+        18,
         47
       ],
       "hp": 105,
@@ -1367,15 +1368,15 @@
       },
       "ai": {
         "windup": 0.55,
-        "range": 58.0,
+        "range": 50.0,
         "attack_time": 0.24,
         "recover_time": 1.4,
         "cooldown": 1.3,
         "stun_damage_mul": 1.4,
         "strike": [
-          6,
+          4,
           -16,
-          50,
+          42,
           16
         ]
       }
@@ -1390,8 +1391,8 @@
       "archetype": "roller",
       "sprite": "ballastback",
       "size": [
-        26,
-        22
+        28,
+        24
       ],
       "sprite_feet": [
         20,
@@ -1435,12 +1436,12 @@
       "archetype": "pulser",
       "sprite": "knelljelly",
       "size": [
-        22,
-        24
+        20,
+        20
       ],
       "sprite_feet": [
         20,
-        32
+        28
       ],
       "hp": 88,
       "contact": 3,
@@ -1478,11 +1479,11 @@
       "sprite": "inkcuttle",
       "size": [
         26,
-        18
+        16
       ],
       "sprite_feet": [
-        24,
-        33
+        23,
+        31
       ],
       "hp": 80,
       "contact": 3,
@@ -1519,8 +1520,8 @@
         "patrol_radius": 30.0,
         "hover_amp": 6.0,
         "muzzle": [
-          14,
-          -10
+          20,
+          -7
         ]
       }
     },
@@ -1538,7 +1539,7 @@
         36
       ],
       "sprite_feet": [
-        32,
+        26,
         63
       ],
       "hp": 145,
@@ -1568,18 +1569,18 @@
         "attack_time": 0.22,
         "recover_time": 1.5,
         "range": 78.0,
-        "sweep_range": 42.0,
-        "over_range": 74.0,
+        "sweep_range": 38.0,
+        "over_range": 68.0,
         "strike": [
           -6,
           -14,
-          56,
+          45,
           14
         ],
         "strike_over": [
           4,
           -46,
-          42,
+          36,
           46
         ],
         "projectile": 19,
@@ -1597,11 +1598,11 @@
       "archetype": "mender",
       "sprite": "brinechoir",
       "size": [
-        22,
-        26
+        24,
+        30
       ],
       "sprite_feet": [
-        24,
+        23,
         47
       ],
       "hp": 96,
@@ -1622,7 +1623,7 @@
       },
       "ai": {
         "windup": 1.7,
-        "cooldown": 5.0,
+        "cooldown": 6.0,
         "attack_time": 0.5,
         "recover_time": 0.9,
         "heal_range": 110.0,
@@ -1648,7 +1649,7 @@
         38
       ],
       "sprite_feet": [
-        32,
+        26,
         63
       ],
       "hp": 152,
@@ -1685,13 +1686,13 @@
         "strike": [
           -6,
           -14,
-          58,
+          45,
           14
         ],
         "strike_over": [
           4,
           -46,
-          44,
+          36,
           46
         ],
         "projectile": 19,
@@ -1701,8 +1702,8 @@
         "flight_min": 0.6,
         "flight_max": 1.2,
         "muzzle": [
-          14,
-          -40
+          19,
+          -36
         ],
         "patrol_radius": 44.0
       }
@@ -1771,8 +1772,8 @@
           ],
           "phase_shift_time": 2.0,
           "recover_time": 0.9,
-          "stagger_hits": 13,
-          "stagger_hits_per_player": 3,
+          "stagger_hits": 16,
+          "stagger_hits_per_player": 4,
           "stagger_time": 2.6,
           "stagger_damage_mul": 1.5,
           "reset_after": 3.5,
@@ -1781,17 +1782,49 @@
           "near": 70.0,
           "lamp": [
             [
-              6,
-              -126
+              -21,
+              -121
             ],
             [
-              6,
+              -28,
               -120
             ],
             [
-              44,
-              -78
+              8,
+              -113
             ]
+          ],
+          "lamp_beam": [
+            [
+              14,
+              -107
+            ],
+            [
+              14,
+              -107
+            ],
+            [
+              27,
+              -100
+            ]
+          ],
+          "lamp_surge": [
+            [
+              -15,
+              -106
+            ],
+            [
+              -22,
+              -106
+            ],
+            [
+              -6,
+              -94
+            ]
+          ],
+          "lamp_rest": [
+            -19,
+            -91
           ],
           "pincer_windup": 0.65,
           "pincer_time": 0.4,
