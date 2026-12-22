@@ -7,6 +7,11 @@ key Enter
 wait 0.8
 key Enter
 wait 4.0
+down J               # Up while attacking at the gate: an up-slash, not the board
+key W
+up J
+wait 0.6
+log after-slash
 key W                # the board (seals and records survive the restart)
 wait 0.8
 key K

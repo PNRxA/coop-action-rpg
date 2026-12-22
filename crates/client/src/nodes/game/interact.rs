@@ -52,9 +52,12 @@ impl Game {
             }
         }
         let target = interact::pick(feet, facing, &cands);
-        let pressed = target.is_some()
-            && !self.opts.bot
-            && Input::singleton().is_action_just_pressed("move_up");
+        // Up is also the up-slash's aim: Up pressed with Attack (or mid-swing) is a slash, not
+        // "open the camp-fire" (a fight next to a station used to open its screen).
+        let i = Input::singleton();
+        let slashing = i.is_action_pressed("attack") || s.player.bind().swing_age().is_some();
+        let pressed =
+            target.is_some() && !self.opts.bot && !slashing && i.is_action_just_pressed("move_up");
         if pressed && let Some(t) = target {
             godot_print!("[interact] {:?} #{}", t.source, t.index);
         }

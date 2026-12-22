@@ -1110,6 +1110,7 @@ stage_trials-input() {
   gd --quit-after 6000 -- --input-script="$ROOT/scripts/input/trials_again.txt" "${AT[@]}" --profile=tin >"$R" 2>&1
   grep -q "\[input\] end" "$R" || fail "restart: the script did not finish"
   grep -q "\[trial\] board: seals=40 " "$R" || fail "restart: the seals were not saved"
+  sed '/\[input\] after-slash/q' "$R" | grep -q "\[trial\] board:" && fail "Up with Attack held (an up-slash) opened the board"
   ! grep -q "\[hint\]" "$R" || fail "restart: a hint card showed again: $(grep "\[hint\]" "$R" | head -2)"
   # Gamepad only.
   gd --quit-after 12000 -- --input-script="$ROOT/scripts/input/trials_pad.txt" "${AT[@]}" --trial-seals=60 --profile=tin-pad >"$P" 2>&1
@@ -1186,7 +1187,8 @@ stage_critical-path() {
     over=$(grep -a "\[pilot\] sweep over" "$L" | tail -1)
     res=ok
     [ -n "$over" ] || res="no sweep (crash or hang)"
-    [ "$(grep -c "\[combat\] kill" "$L")" -ge 1 ] || res="${res/ok/}no kills"
+    # (A zone without foes, like the Cinder Lift's shaft, reports left=0 at once.)
+    [ "$(grep -c "\[combat\] kill" "$L")" -ge 1 ] || echo "$over" | grep -q "left=0 " || res="${res/ok/}no kills"
     case "$z" in *arena) echo "$over" | grep -q "boss_down=true" || res="${res/ok/}boss not beaten" ;; esac
     no_errors "$L" >/dev/null || res="${res/ok/}errors"
     echo "   $z $lv $(echo "$over" | grep -o "downs=[0-9]*" | cut -d= -f2) $(echo "$over" | grep -o "hits=[0-9]*" | cut -d= -f2) $(grep -c "\[combat\] kill" "$L") $res"
