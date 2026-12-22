@@ -23,6 +23,8 @@ pub enum DyeSource {
     Reward,
     /// A quest reward (`data/quests.json`, dialogue `dye` effects).
     Quest,
+    /// The challenge shop, for this many glints (`logic/challenges/shop.rs`).
+    Challenge(u32),
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -49,7 +51,7 @@ const fn mk_dye(
     }
 }
 
-use DyeSource::{Craft, Free, Quest, Reward, Shop};
+use DyeSource::{Challenge, Craft, Free, Quest, Reward, Shop};
 
 /// Every dye. Append only: ids are saved.
 pub const DYE_CATALOG: &[Dye] = &[
@@ -125,6 +127,17 @@ pub const DYE_CATALOG: &[Dye] = &[
     // The Slackwater (act 5): the act's quest dye and a still-brewed one.
     mk_dye("drowned_light", "Drowned Light", 230, 255, 128, Quest),
     mk_dye("coral_rust", "Coral Rust", 208, 110, 88, Craft),
+    // The challenge shop.
+    mk_dye("tallowlight", "Tallowlight", 250, 232, 178, Challenge(60)),
+    mk_dye("wickblue", "Wickblue", 86, 132, 214, Challenge(60)),
+    mk_dye(
+        "lampblack_rose",
+        "Lampblack Rose",
+        92,
+        44,
+        62,
+        Challenge(80),
+    ),
 ];
 
 pub fn dye(id: &str) -> Option<&'static Dye> {

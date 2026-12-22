@@ -51,6 +51,8 @@ pub enum SourceKind {
     Sounding,
     /// The Lantern Trials' shop: bought with trial seals (`price`).
     Trial,
+    /// The challenge shop: bought with glints (`price`).
+    Challenge,
     /// Hooked while fishing in a biome (`per_mille` per catch).
     Catch,
     /// World events seen through to their goal (`count`).

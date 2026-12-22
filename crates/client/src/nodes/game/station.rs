@@ -2231,5 +2231,6 @@ fn dye_source(s: DyeSource) -> &'static str {
         DyeSource::Craft => "forge",
         DyeSource::Reward => "milestone",
         DyeSource::Quest => "quest",
+        DyeSource::Challenge(_) => "challenges",
     }
 }

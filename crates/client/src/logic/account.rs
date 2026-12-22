@@ -159,6 +159,9 @@ pub struct Account {
     /// The companions met (`companion::bond`): how close, what they are called and wear, by
     /// catalogue id. Added within account version 1 (older files load with none).
     pub companions: BTreeMap<String, super::companion::Bond>,
+    /// Glints and which challenge slots were paid. Added within account version 1 (older files
+    /// load with none).
+    pub challenges: super::challenges::AcctChallenges,
 }
 
 impl Default for Account {
@@ -176,6 +179,7 @@ impl Default for Account {
             wishlist: Vec::new(),
             favourites: BTreeSet::new(),
             companions: BTreeMap::new(),
+            challenges: super::challenges::AcctChallenges::default(),
         };
         a.sanitize();
         a

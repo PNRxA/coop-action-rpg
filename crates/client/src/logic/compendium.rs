@@ -211,6 +211,10 @@ pub const TITLES: &[(&str, &str)] = &[
     ("lanternbearer", "Lanternbearer"),
     ("windwarden", "Windwarden"),
     ("harbourmaster", "Harbourmaster"),
+    // The challenge shop (`logic/challenges/shop.rs`).
+    ("day_keeper", "Day-Keeper"),
+    ("wick_trimmer", "Wick-Trimmer"),
+    ("the_everlit", "the Everlit"),
 ];
 
 /// Title everyone starts with.
