@@ -183,6 +183,11 @@ impl Glow {
         true
     }
 
+    /// Sets it (UI tour): this much, dark for so long; it doesn't cool for a good while.
+    pub fn pretend(&mut self, cur: f32, dark: f32) {
+        (self.cur, self.dark, self.delay) = (cur, dark, 60.0);
+    }
+
     /// Draws some of it off. (A dark focus has nothing to give.)
     pub fn vent(&mut self, n: f32) {
         if !self.out() {
@@ -313,6 +318,13 @@ impl Focus {
     /// An ability was cast, or a light struck out: glow is drawn off.
     pub fn vent(&mut self, n: f32) {
         self.glow.vent(n);
+    }
+
+    /// The wisp ended without being called home (too far from its lamp, or what it ate was too
+    /// much): the lamp is empty-handed and stops heating; still held, the next one leaves.
+    pub fn wisp_lost(&mut self, tune: &Tune) {
+        self.out = None;
+        self.cooldown = tune.cooldown;
     }
 
     fn pour(&mut self, d: &GlowDef) -> (f32, bool) {
@@ -977,6 +989,26 @@ mod tests {
         assert!((3..=10).contains(&near), "{near}");
         w.home = true;
         assert!((0..120).any(|_| !w.step(None, V2::ZERO, &[], &wall, &d, &tu, DT)));
+    }
+
+    #[test]
+    fn a_lamp_whose_wisp_is_gone_stops_heating() {
+        let c = WeaponClass::Wisplamp;
+        let (d, t) = (magic(c).unwrap(), tune(c));
+        let mut f = Focus::default();
+        assert!(f.step(c, d, &t, held(), DT).cast);
+        for _ in 0..60 {
+            f.step(c, d, &t, held(), DT);
+        }
+        let hot = f.glow.cur;
+        assert!(hot > 10.0);
+        f.wisp_lost(&t);
+        assert!(!f.wisp_out());
+        let e = f.step(c, d, &t, held(), DT);
+        assert!(!e.cast && !e.recall && e.special.is_none());
+        assert!(f.glow.cur <= hot);
+        // Held on, another one leaves once the lamp is ready.
+        assert!((0..60).any(|_| f.step(c, d, &t, held(), DT).cast));
     }
 
     #[test]

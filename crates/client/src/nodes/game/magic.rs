@@ -244,6 +244,11 @@ impl MagicSession {
         }
     }
 
+    /// A made-up glow for the UI tour, which stays as it is.
+    pub(super) fn tour_glow(&mut self, cur: f32, dark: f32) {
+        self.focus.glow.pretend(cur, dark);
+    }
+
     /// The developer cheat `infinite`: it never goes out.
     pub(super) fn refill(&mut self) {
         let g = &mut self.focus.glow;
@@ -473,6 +478,7 @@ impl Game {
             && let Some(w) = &mut s.magic.wisp
         {
             w.home = true;
+            godot_print!("[magic] wisp home from=({:.0},{:.0})", w.pos.x, w.pos.y);
         }
         if let Some((strength, bright)) = e.special {
             self.magic_special(s, class, def, strength, bright);
@@ -739,10 +745,9 @@ impl Game {
                 s.magic.wisp = None;
                 Self::magic_burst_look(s, at);
                 let r = sp.radius.max(8.0);
+                let solids = Self::magic_solids(s, at, r + 8.0);
                 for (id, body) in self.magic_bodies(s) {
-                    if ability::circle_hits_rect(at, r, &body)
-                        && magic::sees(at, &body, &s.level.solids)
-                    {
+                    if ability::circle_hits_rect(at, r, &body) && magic::sees(at, &body, &solids) {
                         hit(self, s, id, pct, body.center() - at, body.center(), None);
                     }
                 }
@@ -786,13 +791,19 @@ impl Game {
                     Self::magic_flare_look(s, sm.pos);
                 }
                 let r = sp.radius.max(8.0);
+                let solids: Vec<Vec<Rect>> = lit
+                    .iter()
+                    .map(|sm| Self::magic_solids(s, sm.pos, r + 24.0))
+                    .collect();
                 for (id, body) in self.magic_bodies(s) {
                     let under: Vec<&Smoulder> = lit
                         .iter()
-                        .filter(|sm| {
+                        .zip(&solids)
+                        .filter(|(sm, near)| {
                             ability::circle_hits_rect(sm.pos - V2::new(0.0, 10.0), r, &body)
-                                && sm.sees(&body, &s.level.solids)
+                                && sm.sees(&body, near)
                         })
+                        .map(|(sm, _)| sm)
                         .collect();
                     let Some(first) = under.first() else {
                         continue;
@@ -924,6 +935,9 @@ impl Game {
         let from = w.pos;
         if !w.step(s.magic.steer, lamp, &noses, &solids, f, tune, dt) {
             audio::play_at(ev::WISP_HOME, w.pos);
+            if s.magic.focus.wisp_out() {
+                s.magic.focus.wisp_lost(tune);
+            }
             return;
         }
         let (a, b, m) = (from, w.pos, f.radius);
@@ -947,8 +961,12 @@ impl Game {
                 && self.enc_shoot_down(s, id)
                 && s.magic.focus.glow.add(EATEN, &def.glow)
             {
+                godot_print!("[magic] guttered");
+                s.magic.focus.wisp_lost(tune);
                 audio::play(ev::GLOW_GUTTER);
-                s.magic.fx.bind_mut().once("wisp_out", "", w.pos);
+                let mut fx = s.magic.fx.bind_mut();
+                fx.once("glow_gutter", "", lamp);
+                fx.once("wisp_out", "", w.pos);
                 return;
             }
             let pct = f.cast_pct * s.magic.focus.glow.damage_pct(&def.glow) / 100;
@@ -1103,6 +1121,12 @@ impl Game {
             };
             let at = l.b.f.pos;
             if l.mine {
+                godot_print!(
+                    "[magic] ended seq={} {how:?} at=({:.0},{:.0})",
+                    l.seq,
+                    at.x,
+                    at.y
+                );
                 Self::magic_send_lit(s, l.seq, at, foe, how);
                 if how == Lit::Smoulder {
                     self.magic_kindle_ground(s, def, tune, at);
