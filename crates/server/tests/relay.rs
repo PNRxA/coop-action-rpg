@@ -775,6 +775,9 @@ async fn zone_memory_survives_an_empty_zone_until_a_rest() {
     assert_eq!(zb.authority, wb.your_id, "first one back simulates it");
     assert_eq!(zb.entities, vec![dead], "the dead stay dead");
     assert!(zb.empty_secs >= 0.25, "empty for {}", zb.empty_secs);
+    // A trial run someone left half cleared: a rest changes nothing in there.
+    set_zone(&mut b, "trial-l-1-5-0").await;
+    b.send(ClientMsg::EntityStates(vec![dead])).await;
     // B leaves again; A rests in the hub: every empty zone forgets its snapshot.
     set_zone(&mut b, "hub").await;
     a.send(ClientMsg::Event(GameEvent::WorldRested)).await;
@@ -792,6 +795,9 @@ async fn zone_memory_survives_an_empty_zone_until_a_rest() {
     let zc = set_zone(&mut c, "pit").await;
     assert!(zc.entities.is_empty(), "fresh after a rest");
     assert_eq!(zc.empty_secs, 0.0);
+    let zt = set_zone(&mut c, "trial-l-1-5-0").await;
+    assert_eq!(zt.entities, vec![dead], "a run keeps its fallen");
+    assert!(zt.empty_secs > 0.0);
 }
 
 /// A rest while a zone is occupied marks its remembered fallen as called back

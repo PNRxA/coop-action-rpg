@@ -437,6 +437,10 @@ impl Game {
 
     /// An enemy died (authority): volatile blast, boss clean-up.
     pub(super) fn enc_on_kill(&mut self, s: &mut Session, eid: EntityId) {
+        // The relay's copy of the zone hears of it now, not with the next full snapshot up to a
+        // second later: we may walk out before that, and the fallen must stay down.
+        s.entity_sends = 0;
+        s.entity_timer = super::ENTITY_RATE;
         self.wev_authority_kill(s, eid);
         let Some(e) = s.enemies.get(&eid) else {
             return;
@@ -899,7 +903,7 @@ impl Game {
     /// mark the defeat in the character save and give a first-kill reward.
     pub(super) fn enc_kill_rewards(&mut self, s: &mut Session, eid: EntityId, xp: u32, pos: V2) {
         // One reward per death: a duplicate report of the same kill within a few seconds
-        // (enemies stay dead far longer) would count it twice.
+        // would count it twice. (One that came back since is forgotten: `combat.rs`.)
         let now = s.time;
         s.combat
             .rewarded
@@ -921,9 +925,10 @@ impl Game {
                 // (Beating a spawned boss, developer tools, isn't beating the arena's.)
                 e.is_boss() && !super::dev::is_dev_enemy(eid),
                 e.brain().def.name.clone(),
+                e.brain().summon_only,
             )
         });
-        let Some((kind, level, elite, rolls, boss, name)) = info else {
+        let Some((kind, level, elite, rolls, boss, name, summoned)) = info else {
             self.grant_kill_rewards_for(s, Some(eid), xp, None, 1, false, pos);
             return;
         };
@@ -934,6 +939,9 @@ impl Game {
             elite,
             boss,
         });
+        if !boss && !summoned {
+            s.quests.fallen.insert(kind);
+        }
         // Extra loot rolls (bosses, heavy kinds): same tables, no extra bounty/compendium count.
         for i in 1..rolls {
             let mut ctx = Self::kill_ctx(s, pos);

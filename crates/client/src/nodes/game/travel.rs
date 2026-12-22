@@ -1415,7 +1415,7 @@ impl Game {
             let mut p = s.player.bind_mut();
             p.hp = p.max_hp;
         }
-        s.zone.memory.clear();
+        s.zone.memory.retain(|z, _| coop_protocol::is_run_zone(z));
         self.zone_rest(s, true);
         s.send(ClientMsg::Event(GameEvent::WorldRested));
         s.toast("You rest. Fallen foes stir again across the world.");

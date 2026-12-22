@@ -907,7 +907,9 @@ impl EnemyNode {
                 }
                 // The authority's countdown, if any, and whether a rest called it back (zone
                 // memory / hand-over).
-                if s.ai.t >= 0.0 {
+                // (A regular enemy without `--respawn` or a room's timer has none, whatever an
+                // older client says.)
+                if s.ai.t >= 0.0 && self.brain.respawn_secs().is_finite() {
                     self.brain.set_respawn_in(s.ai.t);
                 }
                 self.brain.set_rested(&s.ai);

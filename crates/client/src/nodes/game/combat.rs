@@ -897,6 +897,8 @@ impl Game {
             for (id, t) in ticks {
                 if t.respawned {
                     let feet = s.enemies[&id].bind().feet();
+                    // Its next death is a new kill.
+                    s.combat.rewarded.remove(&id);
                     self.enc_on_respawn(s, id);
                     audio::play_at(ev::ENEMY_SPAWNED, feet);
                     s.combat.fx.bind_mut().enemy_spawn(feet);
@@ -1941,7 +1943,12 @@ impl Game {
             }
             GameEvent::HazardTriggered { id } => self.zone_remote_hazard(s, &id),
             GameEvent::WorldRested => {
-                let who = s.remote_name(from);
+                // (They may be in another zone.)
+                let who = s
+                    .zone
+                    .party
+                    .get(&from)
+                    .map_or_else(|| s.remote_name(from), |m| m.name.clone());
                 s.toast(format!("{who} rested: fallen foes stir again"));
                 self.zone_rest(s, false);
             }

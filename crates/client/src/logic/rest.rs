@@ -51,6 +51,14 @@ mod tests {
     use super::super::feel::CameraFollow;
     use super::*;
 
+    #[test]
+    fn dives_and_trials_are_run_zones() {
+        for p in [super::super::trials::PREFIX, super::super::sounding::PREFIX] {
+            assert!(coop_protocol::is_run_zone(&format!("{p}x")), "{p}");
+        }
+        assert!(!coop_protocol::is_run_zone("rootwound"));
+    }
+
     const ZONE: V2 = V2::new(4000.0, 720.0);
 
     fn cam() -> CameraTuning {

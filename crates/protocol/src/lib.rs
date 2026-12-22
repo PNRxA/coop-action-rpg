@@ -53,6 +53,12 @@ pub const MAX_WORLD_LEN: usize = 32;
 /// Maximum length of a zone id, in characters.
 pub const MAX_ZONE_LEN: usize = 32;
 
+/// Zones of one Sounding dive or Lantern Trial run (instances with their own rules: the fallen
+/// there don't answer a rest).
+pub fn is_run_zone(zone: &str) -> bool {
+    zone.starts_with("trial-") || zone.starts_with("sounding-")
+}
+
 /// Normalises a zone id like a world code (`[a-z0-9_-]`, truncated), but an empty id stays
 /// empty (the default zone a client is in before its first `SetZone`).
 pub fn normalize_zone(raw: &str) -> String {

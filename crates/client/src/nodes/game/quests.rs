@@ -76,6 +76,8 @@ struct Talk {
 
 pub(super) struct QuestSession {
     events: Vec<QuestEvent>,
+    /// Kinds of the zone's own regular foes felled since the last tick.
+    pub(super) fallen: std::collections::BTreeSet<&'static str>,
     npcs: Vec<NpcView>,
     talk: Option<Talk>,
     pub(super) hud: QuestHud,
@@ -103,6 +105,7 @@ impl QuestSession {
     pub fn new(layer: &mut Gd<CanvasLayer>) -> Self {
         Self {
             events: Vec::new(),
+            fallen: Default::default(),
             npcs: Vec::new(),
             talk: None,
             hud: QuestHud::new(layer),
@@ -612,11 +615,6 @@ impl Game {
             let cat = quests();
             let near = self.quests_near_things(s);
             let mut notes = Vec::new();
-            let fallen: Vec<QuestEvent> = events
-                .iter()
-                .filter(|e| matches!(e, QuestEvent::Kill { boss: false, .. }))
-                .cloned()
-                .collect();
             for mut ev in events {
                 if let QuestEvent::Emote { near: n, .. } = &mut ev {
                     *n = near.clone();
@@ -624,10 +622,8 @@ impl Game {
                 notes.extend(self.with_quests(s, |q, w| q.on_event(cat, &ev, w)));
             }
             self.quests_notes(s, notes);
-            for ev in &fallen {
-                if let QuestEvent::Kill { kind, .. } = ev {
-                    self.quests_none_left(s, kind);
-                }
+            for kind in std::mem::take(&mut s.quests.fallen) {
+                self.quests_none_left(s, kind);
             }
         }
         s.quests.check_t -= dt;

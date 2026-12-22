@@ -21,7 +21,7 @@ use std::time::{Duration, Instant};
 
 use coop_protocol::{
     Appearance, ClientMsg, EnemyAi, EntityId, EntityState, GameEvent, PartyMember, PlayerId,
-    PlayerInfo, ServerMsg, Welcome, ZoneWelcome, normalize_zone,
+    PlayerInfo, ServerMsg, Welcome, ZoneWelcome, is_run_zone, normalize_zone,
 };
 use tokio_tungstenite::tungstenite::Bytes;
 use tracing::info;
@@ -406,6 +406,10 @@ impl Hub {
                         let occupied: std::collections::HashSet<String> =
                             world.members.values().map(|m| m.zone.clone()).collect();
                         for (name, z) in &mut world.zones {
+                            // (A dive's or a trial's fallen don't answer a rest.)
+                            if is_run_zone(name) {
+                                continue;
+                            }
                             if !occupied.contains(name) {
                                 z.entities.clear();
                                 z.emptied_at = None;
