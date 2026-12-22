@@ -37,7 +37,21 @@ impl std::fmt::Display for BuyError {
             BuyError::LevelTooLow(l) => write!(f, "needs skill level {l}"),
             BuyError::NeedsParent(p) => write!(f, "learn {p} first"),
             BuyError::Excluded(o) => write!(f, "you chose {o} instead (respec to switch)"),
-            BuyError::NoPoints(c) => write!(f, "needs {c} unspent point(s)"),
+            BuyError::NoPoints(c) => write!(f, "needs {c} point(s) of this skill"),
+        }
+    }
+}
+
+impl BuyError {
+    /// Why not, in the tree of the skill called `skill` (every skill has points of its own).
+    pub fn in_tree(&self, skill: &str) -> String {
+        match self {
+            BuyError::NoPoints(1) => {
+                let an = skill.starts_with(['A', 'E', 'I', 'O', 'U']);
+                format!("needs {} {skill} point", if an { "an" } else { "a" })
+            }
+            BuyError::NoPoints(c) => format!("needs {c} {skill} points"),
+            other => other.to_string(),
         }
     }
 }
@@ -126,6 +140,28 @@ impl SkillSave {
     /// Unspent points over every tree (the HUD hint).
     pub fn unspent_total(&self) -> u32 {
         skills().skills.iter().map(|s| self.unspent(&s.id)).sum()
+    }
+
+    /// The first skill (index in the catalog) whose tree has something to buy now.
+    pub fn first_to_spend(&self) -> Option<usize> {
+        let buys =
+            |s: &super::data::SkillDef| s.tree.iter().any(|n| self.can_buy(&s.id, &n.id).is_ok());
+        skills().skills.iter().position(buys)
+    }
+
+    /// Whose points wait: `Point to spend: Stride`, `Points to spend in 3 skills` (a point
+    /// only buys in its own skill's tree).
+    pub fn to_spend_line(&self) -> String {
+        let with: Vec<_> = (skills().skills.iter())
+            .map(|s| (s, self.unspent(&s.id)))
+            .filter(|(_, n)| *n > 0)
+            .collect();
+        match with.as_slice() {
+            [] => "No points to spend".to_owned(),
+            [(s, 1)] => format!("Point to spend: {}", s.name),
+            [(s, n)] => format!("Points to spend: {} {n}", s.name),
+            many => format!("Points to spend in {} skills", many.len()),
+        }
     }
 
     /// Sum of every skill's level.
@@ -316,6 +352,27 @@ mod tests {
 
     fn at(level: u16) -> u32 {
         skills().xp_for_level(level)
+    }
+
+    #[test]
+    fn a_point_is_named_by_its_skill() {
+        let mut s = SkillSave::default();
+        assert_eq!(s.first_to_spend(), None);
+        assert_eq!(s.to_spend_line(), "No points to spend");
+        let cat = skills();
+        let xp = cat.xp_for_level(2);
+        s.xp.insert("stride".into(), xp);
+        assert_eq!(s.unspent("stride"), 1);
+        assert_eq!(cat.skills[s.first_to_spend().unwrap()].id, "stride");
+        assert_eq!(s.to_spend_line(), "Point to spend: Stride");
+        s.xp.insert("stonebreak".into(), xp);
+        assert_eq!(s.to_spend_line(), "Points to spend in 2 skills");
+        let no = BuyError::NoPoints(1);
+        assert_eq!(no.in_tree("Stonebreak"), "needs a Stonebreak point");
+        assert_eq!(no.in_tree("Emberlore"), "needs an Emberlore point");
+        let two = BuyError::NoPoints(2).in_tree("Stride");
+        assert_eq!(two, "needs 2 Stride points");
+        assert_eq!(BuyError::MaxRank.in_tree("Stride"), "already at max rank");
     }
 
     #[test]
