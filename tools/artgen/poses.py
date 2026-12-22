@@ -2,7 +2,7 @@
 
 `rig.all_frames()` reads it and everything uses that: `parts.py`, `characters.py`, previews and
 `verify.py`. After a change here every variant has to be regenerated together
-(`generate.py characters npc_art cos_catalog`) and checked (`doll_check.py`).
+(`generate.py characters cos_catalog`) and checked (`doll_check.py`).
 
 Every pose goes through `pose()`, which nudges the head by less than half a pixel so that its
 centre always lies on a pixel centre: hats, hair and faces keep exactly the same pixels from frame

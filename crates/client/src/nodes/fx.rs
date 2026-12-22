@@ -29,6 +29,8 @@ const VFX_MANIFEST: &str = "res://assets/vfx/vfx.json";
 const FLASH_SHADER: &str = "res://shaders/hit_flash.gdshader";
 const RIM_SHADER: &str = "res://shaders/enemy_rim.gdshader";
 
+const PERSON_LAMP_SHARE: f32 = 0.1;
+
 thread_local! {
     static SHEETS: RefCell<Option<HashMap<String, SheetDef>>> = const { RefCell::new(None) };
 }
@@ -36,6 +38,14 @@ thread_local! {
 /// A fresh material instance of the hit-flash shader (one per flashing object).
 pub fn flash_material() -> Gd<ShaderMaterial> {
     shader_material(FLASH_SHADER)
+}
+
+/// The hit-flash shader for named people (NPCs and the merchant): lifted out of the dark like
+/// players, but taking less of the lamps they stand between, so their colours survive.
+pub fn person_material() -> Gd<ShaderMaterial> {
+    let mut m = flash_material();
+    m.set_shader_parameter("lamp_share", &PERSON_LAMP_SHARE.to_variant());
+    m
 }
 
 /// A fresh material instance of the telegraph / stun rim (one per enemy).

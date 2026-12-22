@@ -13,7 +13,7 @@ edit them by hand, and after a merge run it again.
 | caverns | Crystal Caverns tiles and parallax; Lantern Trials room props | one biome |
 | cinderworks | Cinderworks tiles, parallax, props, four enemies, the Kilnwraith | one biome |
 | galewell | Galewell tiles, parallax, props, five enemies, the Soughmother | one biome (the biggest) |
-| people | 11 portraits, 10 NPC sprites, the merchant (Pell) | one set |
+| people | 11 portraits, 10 NPC sprites, the merchant (Pell) | done |
 | doll | all paper-doll variants on the redrawn poses, thumbnails | done, one set |
 | icons | the 252-cell icon atlas | one set |
 | ui | frames, buttons, HUD, glyphs, fonts, badges, quest marks, title screen, world map | one set |
@@ -29,7 +29,7 @@ A biome added on another branch is owned by the session that adds it.
 - Delete the old drawing code of what you replaced (not of shared helpers others still call).
 - Report with `compare.py` sheets, and look at the result in the real game.
 - Starting points from the bake-off that this pass has not used yet are on the branch
-  `claude/art-bakeoff` under `tools/artgen/bakeoff/`: `wick.py` and `wick_portrait.py` (people), `icons_ui.py` (18 icons, used),
+  `claude/art-bakeoff` under `tools/artgen/bakeoff/`:
   `icons_ui_frames.py` (brass UI set). Its report names their weak points.
 
 ## Notes for single sessions
@@ -44,11 +44,13 @@ y = 226 and are 260 px wide.
 of the sheet. The Shellgrub, Gloam Moth, Bloomspitter, Driplurk and Stonehorn also appear in the
 caverns: they are done. The resource node sheets are done for every biome.
 
-**people**: `npcs/stalls.png` is done (hub furniture). NPCs stand beside the redrawn stations: check
-them there (`scene.py hub`).
+**people**: done, on `redraw/people_kit.py`. A new NPC gets a module of its own on that kit
+([ART_STYLE.md](ART_STYLE.md), "People") and a row at the end of `PORTRAIT_ROWS`.
+Marl and Dregs (fifth biome) are drawn in `redraw/marl.py` and `redraw/dregs.py`; the comment at the end of each
+says how to switch them on once their sheets are on main.
 
 **doll**: done. A piece added later (another biome's cosmetics) is a row in a `redraw/doll_*.py` table; run
-`doll_check.py` on it. Humanoid NPCs are composed from the doll's parts until their own sprites land.
+`doll_check.py` on it.
 
 ## Inventory
 
@@ -59,9 +61,9 @@ them there (`scene.py hub`).
 | Parallax | 12 | 12 |
 | Enemies | 14 | 14 |
 | Bosses | 3 | 3 |
-| Props | 53 | 54 |
-| NPC sprites | 0 | 10 |
-| Portraits | 0 | 11 |
+| Props | 54 | 54 |
+| NPC sprites | 10 | 10 |
+| Portraits | 11 | 11 |
 | UI kit | 11 | 11 |
 | Paper doll | 14 | 14 |
 | Icons | 32 | 32 |
@@ -135,7 +137,7 @@ them there (`scene.py hub`).
 | moving_platform | 2 frames | **done** | foundation |
 | coin_drop | 6 frames | **done** | foundation |
 | potion_drop | 12 frames | **done** | foundation |
-| merchant | 4 frames | todo | people |
+| merchant | 4 frames | **done** | people |
 | signpost | 1 frames | **done** | foundation |
 | lever | 5 frames | **done** | foundation |
 | forge | 4 frames | **done** | foundation |
@@ -186,32 +188,32 @@ them there (`scene.py hub`).
 
 | Asset | Amount | Status | Session |
 | --- | --- | --- | --- |
-| wick | 8 frames | todo | people |
-| bran | 8 frames | todo | people |
-| odile | 8 frames | todo | people |
-| hask | 8 frames | todo | people |
-| tamsin | 8 frames | todo | people |
-| fen | 8 frames | todo | people |
-| jory | 8 frames | todo | people |
-| nell | 8 frames | todo | people |
-| corra | 8 frames | todo | people |
-| mott | 8 frames | todo | people |
+| wick | 8 frames | **done** | people |
+| bran | 8 frames | **done** | people |
+| odile | 8 frames | **done** | people |
+| hask | 8 frames | **done** | people |
+| tamsin | 8 frames | **done** | people |
+| fen | 8 frames | **done** | people |
+| jory | 8 frames | **done** | people |
+| nell | 8 frames | **done** | people |
+| corra | 8 frames | **done** | people |
+| mott | 8 frames | **done** | people |
 
 ### Portraits
 
 | Asset | Amount | Status | Session |
 | --- | --- | --- | --- |
-| bran | 2 cells | todo | people |
-| corra | 2 cells | todo | people |
-| fen | 2 cells | todo | people |
-| hask | 2 cells | todo | people |
-| jory | 2 cells | todo | people |
-| mott | 2 cells | todo | people |
-| nell | 2 cells | todo | people |
-| odile | 2 cells | todo | people |
-| pell | 2 cells | todo | people |
-| tamsin | 2 cells | todo | people |
-| wick | 2 cells | todo | people |
+| bran | 2 cells | **done** | people |
+| corra | 2 cells | **done** | people |
+| fen | 2 cells | **done** | people |
+| hask | 2 cells | **done** | people |
+| jory | 2 cells | **done** | people |
+| mott | 2 cells | **done** | people |
+| nell | 2 cells | **done** | people |
+| odile | 2 cells | **done** | people |
+| pell | 2 cells | **done** | people |
+| tamsin | 2 cells | **done** | people |
+| wick | 2 cells | **done** | people |
 
 ### UI kit
 

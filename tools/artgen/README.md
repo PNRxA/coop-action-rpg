@@ -44,14 +44,14 @@ The art pass: rules in [docs/ART_STYLE.md](../../docs/ART_STYLE.md), what is lef
 | `enemies.py` | builds the enemy sheets, glow overlays and `enemies.json`; the kinds are in `redraw/` |
 | `tiles.py` | biome tilesets (`BIOMES`): one atlas layout + JSON schema; the tiles are in `redraw/<biome>_tiles.py` |
 | `backgrounds.py` | builds the 3 parallax layers per biome, 640-periodic (drawn in `redraw/<biome>_bg.py`) |
-| `props.py` | builds the prop sheets and `props.json`; still draws the merchant. Hub and ruins props are in `redraw/` |
+| `props.py` | builds the prop sheets and `props.json`; the drawings are in `redraw/` |
 | `vfx.py` | lays out the effect sheets and `vfx.json`; drawings: `redraw/fx_*.py` (tables `VFX`) |
 | `font.py`, `redraw/ui_font.py` | ASCII pixel fonts (5x7 regular / bold / outline, 7x10 large): the letters as text, and their spacing and kerning, written into the sheets' `.import` files |
 | `ui.py` | packs the item icon atlas (`redraw/icons_*.py`) and writes `ui/ui.json` |
 | `ui_kit.py`, `frontend_art.py` | the manifests `ui/kit/kit.json` and `ui/frontend.json` |
 | `redraw/ui_*.py` | the interface (docs/art/UI_STYLE.md): `ui_frames` every nine-slice, bar and fitting, `ui_font` the letters, `ui_glyphs` gamepad buttons, `ui_icons` HUD icons and emotes, `ui_marks` quest marks and badges, `ui_small` cursor, bubbles and slot silhouettes, `ui_title` title screen and logo, `ui_map` the world map |
 | `ui_sheet.py` | all frames at a realistic size on one sheet (`docs/art/ui_pieces.png`) |
-| `npc_art.py` | NPCs (composed paper-doll looks + accessories; Mott freehand), dialogue portraits, hub stalls, quest marks (`npcs/npcs.json`) |
+| `npc_art.py` | manifest of the named people (`npcs/npcs.json`) with the stalls and quest marks; the people themselves: `redraw/people_kit.py`, `redraw/portraits.py` and one module per person |
 | `icon.py` | application icon (hanging lantern in an arch, 32x32 scaled 8x to 256x256); standalone |
 | `compose.py`, `preview.py`, `preview_all.py` | tinting/stacking helpers + preview output |
 

@@ -307,7 +307,7 @@ when present (missing ones fall back to flat colours):
 - `ui/items/item_<id>.png` — 16×16 item icons by item id (e.g. `item_103.png`), else the cell
   of `ui/icons.png` named in `ui.json` (gear by its look `<slot>_<NN>`, potions/materials by
   name). The atlas: list of cells `tools/artgen/icon_names.py`, drawings `redraw/icons_*.py`, rules
-  [ART_STYLE.md](ART_STYLE.md) section 13.
+  [ART_STYLE.md](ART_STYLE.md) section 15.
 - HUD bars: `bar_frame.png` (9-slice, margins 3) with tiled `bar_fill_hp|xp|mana|kindle.png`
   (theme variations `HudHpBar`, `HudXpBar`, `HudResBar`, `HudKindleBar`); the older flat `HpBar`/`XpBar`/`CdBar`
   styles remain for the party list and menus.
@@ -385,12 +385,11 @@ but starts no playback (a stream still playing when the engine quits is reported
 
 ## NPCs and quest audio
 
-- `npcs/` (`tools/artgen/npc_art.py`): one sheet per NPC (48x48, Mott 48x64: rows `idle` 4 and
-  `talk` 4, feet at the anchor; humanoids are composed from the paper-doll parts with fixed tints
-  plus a hand-drawn accessory), `portraits.png` (48x48, one row per NPC: neutral, talking),
+- `npcs/` (`tools/artgen/redraw/<name>.py` on `redraw/people_kit.py`; the manifest and marks: `npc_art.py`): one sheet per NPC (48x48, Mott 48x64: rows `idle` 4 and
+  `talk` 4, feet at the anchor), `portraits.png` (48x48, one row per NPC: neutral, talking),
   `stalls.png` (32x32 hub furniture of rescued NPCs), `marks.png` (12x12 quest markers and the
-  "talking" bubble). NPC sprites use the hit-flash shader (lifted out of the biome darkness like
-  players) and carry a small warm light; marks, bubbles and barks are unshaded.
+  "talking" bubble). NPC sprites and the merchant use `fx::person_material()` (the hit-flash
+  shader, lifted out of the biome darkness like players, taking less lamp light); NPCs carry a small warm light; marks, bubbles and barks are unshaded.
 - Audio: `sfx/dialogue/` blips per voice group (`dialogue_blip_low|mid|high|chirp|player`,
   trimmed to ~0.13 s), `dialogue_open`; `sfx/ui/` `quest_accepted`, `quest_updated`,
   `quest_complete`, `skill_level_up` (the skill jingle) and `skill_node_learned` (a tree rank);

@@ -203,7 +203,26 @@ four-player fight, so it is one clear shape that ends quickly.
 - **No flash**: at most 220 near-white pixels in a frame (`verify.py` counts them), so no sheet
   depends on the Flashes setting to be safe.
 
-## 13. How to draw and ship a sheet
+## 13. People
+
+`redraw/people_kit.py` holds what all named people share; one module per person draws the rest
+(`wick.py` and `bran.py` are the ones to copy from).
+
+- **One idea per person**, readable in solid black: the smith's iron shoulder, the trader's pack,
+  the keeper's hair knot. Nobody is a stock wizard, knight or witch: hats, armour and tools are
+  made of this world's things (candle stubs, boiler plate, lamp housings, jars).
+- **Portrait**: 48x48 bust in three-quarter view, facing right. Eyes at y 21-24, chin at y 34-39, the
+  shoulders cut by the frame, one signature item in view. The panel is one hue in three flat steps; the
+  brass frame is the same for everyone. Skin shadows go to plum, never to grey.
+- **Talking cell**: open mouth, brows up, a tilt of 3 degrees. Body and item stand still, because
+  the game swaps the two cells several times a second.
+- **Sprite**: the player's proportions (head 11 px wide, two dark 1x2 eyes, big hands and boots).
+  `idle` breathes by 1 px with the head a beat late (`beat`), `talk` has a gesture of its own.
+- People use `fx::person_material()`: the hit-flash shader lifts them out of the dark, and they take
+  only a share of the lamps around them (`lamp_share`), or the hub's overlapping lights bleach
+  them. Still keep most of a person in the middle tones.
+
+## 14. How to draw and ship a sheet
 
 1. `pip install -r tools/artgen/requirements.txt` (pinned: the art is compared byte for byte).
 2. Add a module to `tools/artgen/redraw/` that fills one of the tables described in its
@@ -220,7 +239,7 @@ four-player fight, so it is one clear shape that ends quickly.
 Determinism: use `artkit.sin` / `cos` / `polar` instead of `math`, `raster.hash01` instead of a
 random generator, sorted lists instead of sets, and round before comparing.
 
-## 13. Icons
+## 15. Icons
 
 Every cell of `ui/icons.png` (16x16) is a hand-placed stamp drawn through `tools/artgen/icon_kit.py`;
 one module per family, `redraw/icons_*.py`. They are seen at 1x on a dark slot 20 px wide, forty

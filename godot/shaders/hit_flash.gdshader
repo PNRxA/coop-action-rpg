@@ -15,6 +15,9 @@ global uniform vec3 lantern_lift;
 uniform vec4 flash_color : source_color = vec4(1.0, 1.0, 1.0, 1.0);
 uniform float flash : hint_range(0.0, 1.0) = 0.0;
 uniform float self_lit : hint_range(0.0, 1.0) = 0.45;
+// How much of the light around it a sprite takes. The townspeople stand all day where several
+// lamps overlap and carry one themselves: at full strength their colours all end near white.
+uniform float lamp_share : hint_range(0.0, 1.0) = 1.0;
 
 varying vec3 albedo;
 
@@ -26,5 +29,5 @@ void fragment() {
 }
 
 void light() {
-	LIGHT = soft_light(COLOR.rgb / lantern_lift, albedo, LIGHT_COLOR.rgb, LIGHT_COLOR.a * LIGHT_ENERGY);
+	LIGHT = soft_light(COLOR.rgb / lantern_lift, albedo, LIGHT_COLOR.rgb, LIGHT_COLOR.a * LIGHT_ENERGY * lamp_share);
 }
