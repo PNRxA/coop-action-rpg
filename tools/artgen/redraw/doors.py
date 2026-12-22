@@ -11,6 +11,8 @@ from __future__ import annotations
 import artkit as kit
 from artkit import EMBER, GOLD, INK, MOSS, WOOD, Spr, hx
 
+from .crystal_palette import BACK as CAVE_WALL
+from .crystal_palette import FROST, ROCK
 from .ruins_props import calm
 
 R = kit.R
@@ -133,40 +135,33 @@ def frame_ruins(s, door):
     s.stamp(["....d.", ".d.cd.", "cddccb", "ccdbcb"], 26, 44, RUIN)
 
 
-ICE = {"k": hx("0c0f20"), "p": hx("141a33"), "q": hx("1e2648"), "r": hx("2d3a66"), "t": hx("3a4d86"),
-       "f": hx("2a6f9a"), "g": hx("4fb8d8"), "h": hx("a5e4ec")}
-
-
-def facet(s, pts, split, lo, mid, hi, clip):
-    """A shard: lit plane right of the ridge `split`, dark plane left of it."""
-    m = s.poly(pts) & clip
-    s.put(m, mid)
-    s.put(m & s.poly(split), hi)
-    s.put(m & ~R.shift(m, 1, 0), lo)
-    return m
+ICE = {"k": ROCK[0], "p": ROCK[1], "q": ROCK[2], "r": ROCK[3], "t": ROCK[4], "u": hx("425589"),
+       "e": FROST[0], "f": FROST[1], "c": FROST[2], "g": FROST[3], "h": FROST[4]}
 
 
 def frame_crystal(s, door):
-    """Ink-blue rock in tall facets, two shards leaning together for a lintel, frost where it lies flat."""
+    """The rock of the terrain's sides in tall split facets, two shards leaning together for a lintel, the
+    frost crust of the ground wherever it lies flat."""
     o = ~door
     base = top_edge(s, [14, 12, 10, 9, 8, 7, 6, 5, 4, 4, 3, 3, 2, 2, 1, 1, 2, 3, 3, 2, 2, 3, 4, 4, 5, 6, 7, 7, 8, 10, 13, 16], 47)
-    base &= ~(s.poly([(-1, 26), (1.6, 32), (-1, 37)]) | s.poly([(33, 21), (30, 26), (33, 33)]))
-    s.put(base & o, ICE["q"])
+    base &= ~(s.poly([(-1, 25), (1.2, 32), (-1, 38)]) | s.poly([(33, 20), (30.4, 26), (33, 33)]))
+    s.put(base & o, ICE["r"])
     for pts, tone in (
-            ([(0, 13), (3, 9), (5, 14), (3, 27), (0, 24)], "r"), ([(3, 27), (5, 14), (5, 34), (2, 36)], "p"),
-            ([(0, 36), (3, 33), (5, 48), (0, 48)], "r"), ([(3, 33), (5, 30), (5, 48), (4, 48)], "p"),
-            ([(27, 13), (29, 8), (32, 17), (30, 25), (28, 22)], "r"), ([(27, 14), (28, 22), (30, 26), (27, 35)], "p"),
-            ([(28, 34), (31, 31), (32, 48), (29, 48)], "r"), ([(27, 35), (28, 34), (29, 48), (27, 48)], "p"),
-            ([(2, 11), (13, 1), (17, 3), (10, 9), (5, 13)], "r"), ([(5, 13), (10, 8), (17, 3), (17, 8), (9, 9)], "p"),
-            ([(17, 4), (20, 1.5), (30, 9), (27, 12)], "r"), ([(17, 4), (27, 12), (25, 9), (17, 8)], "p")):
+            ([(0, 13), (3, 9), (5, 13), (5, 19), (1, 31), (0, 30)], "t"), ([(5, 19), (5, 34), (2, 33)], "q"),
+            ([(0, 37), (2, 33), (5, 45), (5, 48), (0, 48)], "t"), ([(2, 33), (5, 34), (5, 45)], "r"),
+            ([(29, 8), (32, 15), (32, 23), (30, 27), (28, 15)], "u"), ([(27, 13), (28, 15), (30, 27), (27, 33)], "q"),
+            ([(30, 29), (32, 33), (32, 48), (29, 48)], "u"), ([(27, 33), (30, 29), (29, 48), (27, 48)], "r"),
+            ([(2, 11), (13, 1), (17, 3), (10, 9), (5, 13)], "t"), ([(5, 13), (10, 8), (17, 3), (17, 8), (9, 9)], "q"),
+            ([(17, 4), (20, 1.5), (30, 9), (27, 12)], "t"), ([(17, 4), (27, 12), (25, 9), (17, 8)], "q")):
         s.put(s.poly(pts) & base & o, ICE[tone])
-    s.put((s.line((13, 2), (6, 9)) | s.line((21, 3), (27, 8))) & base & o, ICE["t"])
     s.put(s.line((17, 3), (17, 8)) & base & o, ICE["k"])
-    for x, y, art in ((8, 1, [".....gg", "...gffff", "ffff..f.", "ff......"]), (19, 2, ["gg.....", "ffgg...", ".fffff.", "...f.ff"]),
-                      (0, 12, ["gg.", "ffg", "f.f"])):
+    s.put(base & o & R.dilate(door), ICE["k"])
+    for x, y, art in ((7, 1, ["......hgg", "....hggcc", "..hggccfc", ".ggccf.f.", "ccf......"]),
+                      (18, 1, [".hgg.....", "hggcgg...", "cccfccgg.", ".f..f.ccg", "......f.c"]),
+                      (0, 12, ["hgg", "gcc", "cfc", "f.f"]), (29, 10, ["g..", "cg.", "fcg", ".fc"])):
         s.stamp(art, x, y, ICE, clip=base & o)
-    s.stamp(["g...", "hg..", "ggg.", "fggg", "gggg"], 0, 43, ICE)
-    s.stamp(["...g.", "g.gg.", "ggggg", "ggfgg"], 27, 44, ICE)
+    s.stamp(["g...", "gc..", "cgc.", "fcgc", "fcgc"], 0, 43, ICE)
+    s.stamp(["...g.", "g.gc.", "cgcgc", "fcfcf"], 27, 44, ICE)
 
 
 SOOTY = {"k": hx("1c1319"), "p": hx("3b292b"), "q": hx("4c3431"), "r": hx("6a4a3a"), "f": hx("56342e"), "g": hx("885432"),
@@ -324,7 +319,7 @@ def surround_ruins():
     return calm(s)
 
 
-CAVE = {"b": hx("121a3a"), "s": hx("0d1430"), "l": hx("18224a"), "v": hx("1d2a5a"), "o": hx("080c1e"), "f": hx("1c3f66")}
+CAVE = {"b": hx("141b41"), "s": CAVE_WALL[1], "l": CAVE_WALL[2], "v": CAVE_WALL[3], "o": hx("090c20"), "f": hx("1c3a5c")}
 
 
 def surround_crystal():
