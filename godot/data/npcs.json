@@ -96,6 +96,38 @@
     },
     {
      "when": {
+      "all": [
+       {
+        "step": [
+         "names_on_the_water",
+         0
+        ]
+       },
+       {
+        "ready": "names_on_the_water"
+       }
+      ]
+     },
+     "start": "wick_ledger"
+    },
+    {
+     "when": {
+      "all": [
+       {
+        "step": [
+         "the_last_crossing",
+         2
+        ]
+       },
+       {
+        "ready": "the_last_crossing"
+       }
+      ]
+     },
+     "start": "wick_new_spark"
+    },
+    {
+     "when": {
       "failed": "lamplighters_dash"
      },
      "start": "wick_dash_retry"
@@ -161,38 +193,6 @@
       "ready": "sky_fishing"
      },
      "start": "wick_skyskate_done"
-    },
-    {
-     "when": {
-      "all": [
-       {
-        "step": [
-         "names_on_the_water",
-         0
-        ]
-       },
-       {
-        "ready": "names_on_the_water"
-       }
-      ]
-     },
-     "start": "wick_ledger"
-    },
-    {
-     "when": {
-      "all": [
-       {
-        "step": [
-         "the_last_crossing",
-         2
-        ]
-       },
-       {
-        "ready": "the_last_crossing"
-       }
-      ]
-     },
-     "start": "wick_new_spark"
     },
     {
      "start": "wick_greet"

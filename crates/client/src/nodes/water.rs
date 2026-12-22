@@ -221,7 +221,9 @@ impl INode2D for WaterView {
         for s in spans {
             match &surface {
                 Some(t) => {
-                    let f = (swell * f64::from(t.fps)) as u32;
+                    // (Unix time: far past u32 in frames.)
+                    let f = ((swell * f64::from(t.fps)) as i64)
+                        .rem_euclid(i64::from(t.frames.max(1))) as u32;
                     let mut x = s.x0;
                     while x < s.x1 {
                         let w = (s.x1 - x).min(t.cell.x);

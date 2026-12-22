@@ -229,7 +229,7 @@ pub const MOODS: [&str; 4] = ["Lanternlight", "Moonlit", "Bright Morning", "Cand
 
 /// Music-box tracks (index = `LodgingLayout::music`; 0 = the room's own quiet hub theme). The
 /// names are music manifest names.
-pub const MUSIC: [(&str, &str); 7] = [
+pub const MUSIC: [(&str, &str); 8] = [
     ("Lanternrest (no music box)", "exploration_hub"),
     ("Lanternrest", "exploration_hub"),
     ("The Mossy Ruins", "exploration_ruins"),
@@ -237,6 +237,8 @@ pub const MUSIC: [(&str, &str); 7] = [
     ("The Cinderworks", "exploration_foundry"),
     ("The Galewell", "exploration_gale"),
     ("The Title Theme", "title_menu"),
+    // (Append only: rooms save the index.)
+    ("The Slackwater", "exploration_tide"),
 ];
 
 #[cfg(test)]

@@ -15,11 +15,11 @@ legend T prop tide_bell
 legend c enemy brinechoir
 legend j enemy knelljelly
 legend O enemy oarsman
-legend f gate room=20
+legend f gate room=20 latch
 legend h tide 16 3 14 20 7
 legend i enemy inkcuttle
 legend b enemy ballastback
-legend t gate room=36
+legend t gate room=36 latch
 legend y sign A light, out on the water.\nDon't.
 legend s enemy galeshrike
 legend K prop wreck_rib

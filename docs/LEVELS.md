@@ -62,7 +62,7 @@ through it). The validator fails if no floor is found.
 | `E` | enemy spawner, Shellgrub crawler | `enemy <kind> [elite] [summon]` (kind key from `data/enemies.json`) |
 | `S` | checkpoint shrine (respawn point, heals; Up = rest / travel to ally) | `shrine` |
 | `C` | treasure chest (Up opens; loot via the chest hook) | `chest [id]` |
-| `G` | gate, opens when every enemy in the zone is down | `gate clear` / `gate room=<tiles>` / `gate lever=<char>` / `gate boss` / `gate trial=<n>` (a trial's start gate 0 / lock n) |
+| `G` | gate, opens when every enemy in the zone is down | `gate clear` / `gate room=<tiles> [latch]` / `gate lever=<char>` / `gate boss` / `gate trial=<n>` (a trial's start gate 0 / lock n) |
 | `L` | lever (Up or a slash pulls it; opens gates bound to its char) | `lever` |
 | `o` / `x` | breakable pot / crate (slash it) | `pot` / `crate` |
 | `^` | floor spikes (damage + knockback) | `spikes` / `spikes down` (ceiling) |
@@ -139,6 +139,9 @@ row-major grid order (boss minions included), so keep spawners stable once a zon
   encounter; `gate boss` is a boss arena gate: open, sealed while the zone's boss fight runs
   (players outside are pulled in), open again after victory or a wipe. Put it between the
   entrance (exit, shrine) and the arena so late joiners and respawns arrive outside the fight.
+  `gate room=N latch` also opens for a player standing at it on the side away from its foes: use
+  it when a shrine or an exit lies behind the gate (gates shut again in a new session).
+  `gate clear` in a boss's zone starts open for a character who has beaten that boss.
 - **Encounter design** (difficulty rises with the zone level, away from the hub):
   Mossgate Walk (3) crawlers + spitter + moth, an elite crawler in the lever alcove; Rootwound
   Terrace (5) adds a stonehorn and a room gate (crawler + spitter), elite spitter on the chest

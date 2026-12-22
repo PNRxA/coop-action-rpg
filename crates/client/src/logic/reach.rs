@@ -1105,7 +1105,7 @@ mod tests {
                 .objects
                 .iter()
                 .filter_map(|o| match o.kind {
-                    ObjKind::Gate(GateTrigger::Room(n)) => Some((o, n)),
+                    ObjKind::Gate(GateTrigger::Room(n) | GateTrigger::RoomLatch(n)) => Some((o, n)),
                     _ => None,
                 })
                 .collect();

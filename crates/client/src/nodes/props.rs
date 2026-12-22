@@ -1080,9 +1080,18 @@ impl ZoneProps {
                     if !p.done && *trigger == GateTrigger::Clear && ctx.enemies_cleared {
                         p.done = true;
                     }
-                    if let GateTrigger::Room(tiles) = trigger
+                    let latch = matches!(trigger, GateTrigger::RoomLatch(_));
+                    if let GateTrigger::Room(tiles) | GateTrigger::RoomLatch(tiles) = trigger
                         && !p.done
-                        && crate::logic::zone::room_cleared(p.pos, *tiles, ctx.enemies)
+                        && (crate::logic::zone::room_cleared(p.pos, *tiles, ctx.enemies)
+                            || (latch
+                                && ctx.player_alive
+                                && crate::logic::zone::latch_opens(
+                                    p.pos,
+                                    ctx.player_feet,
+                                    *tiles,
+                                    ctx.enemies,
+                                )))
                     {
                         p.done = true;
                     }

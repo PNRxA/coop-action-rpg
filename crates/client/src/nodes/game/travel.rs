@@ -727,6 +727,20 @@ impl Game {
         {
             used.insert(w.id.clone());
         }
+        // The way on past a boss this character has already beaten stays open.
+        let beaten = zone.enemy_spawns().iter().any(|(k, _)| {
+            crate::nodes::sheet_sprite::enemy_kind_id(k).is_some_and(|k| {
+                let d = crate::logic::enemy_ai::enemy_def(k);
+                d.is_boss() && self.character.bosses_defeated.contains(&d.key)
+            })
+        });
+        if beaten {
+            for o in &zone.objects {
+                if o.kind == ObjKind::Gate(crate::logic::zone::GateTrigger::Clear) {
+                    used.insert(o.id.clone());
+                }
+            }
+        }
         s.zone.props = Some(ZoneProps::new(zone, &mut root, &used));
         load_marks.push(("props", load_t0.elapsed()));
         let prop_lights = s
@@ -1783,7 +1797,7 @@ impl Game {
         let clock = if self.opts.bot && s.net.is_none() {
             f64::from(s.time)
         } else {
-            Time::singleton().get_unix_time_from_system()
+            super::econ::cycle_clock()
         };
         let (events, prompt) = match &mut s.zone.props {
             Some(props) => props.tick(&mut PropCtx {

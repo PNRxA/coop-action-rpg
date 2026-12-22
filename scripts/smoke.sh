@@ -890,7 +890,7 @@ stage_boss3() {
 stage_boss4() {
   gd --quit-after 24000 -- --solo --bot --fight --zone=false_harbour --hit-mul=90 --invulnerable --profile=boss4-solo >"$D/boss4-solo.log" 2>&1
   for want in "\[boss\] intro 1 e=[0-9]* (The Falselight)" "\[boss\] arena gate sealed" "\[boss\] phase 2" "\[boss\] phase 3" \
-      "\[boss\] summoned [1-9]" "\[boss\] victory over falselight e=[0-9]* first=" "\[boss\] arena gate opened" "music -> Some(Boss4)"; do
+      "\[boss\] summoned [1-9]" "\[boss\] beam burns e=" "\[boss\] the harbour floods" "\[boss\] the harbour drains" "\[boss\] victory over falselight e=[0-9]* first=" "\[boss\] arena gate opened" "music -> Some(Boss4)"; do
     grep -q -- "$want" "$D/boss4-solo.log" || fail "solo Falselight: missing '$want'"
   done
   no_errors "$D/boss4-solo.log" || fail "errors in the solo Falselight fight"

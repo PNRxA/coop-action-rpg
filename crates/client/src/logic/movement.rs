@@ -464,7 +464,7 @@ impl Controller {
             && (contacts.on_floor || self.air_dashes_left > 0)
         {
             self.dash_t = p.dash_time;
-            self.dash_cd = if contacts.on_floor || self.air_dashes_left <= 1 {
+            self.dash_cd = if contacts.on_floor || swimming || self.air_dashes_left <= 1 {
                 p.dash_cooldown
             } else {
                 // Chained air dashes (relic) need only a short gap.
@@ -591,7 +591,11 @@ impl Controller {
         if self.hang_t > 0.0 && vel.y > 0.0 {
             vel.y = vel.y.min(30.0);
         }
-        // Water: float up to the surface, sink while holding Down, fall softly.
+        // Water: float up to the surface, sink while holding Down, fall softly. A jump ends in
+        // it once the body stops rising (also with Jump still held).
+        if swimming && vel.y >= 0.0 {
+            self.jumping = false;
+        }
         if swimming && !self.jumping {
             let want = if input.down {
                 tide::SINK
@@ -961,6 +965,36 @@ mod tests {
             top = top.min(y);
         }
         assert!(FLOAT_DEPTH - top >= 48.0, "rose {}", FLOAT_DEPTH - top);
+        // Held through its apex, a jump that falls back into the water floats again.
+        let mut c = Controller::default();
+        let (mut y, mut v) = (FLOAT_DEPTH, V2::ZERO);
+        for i in 0..360 {
+            c.water = Water { depth: y.max(0.0) };
+            let input = MoveInput {
+                jump_pressed: i == 0,
+                jump_held: true,
+                ..Default::default()
+            };
+            v = c.step(DT, &input, AIR, v).0;
+            y += v.y * DT;
+        }
+        assert!((y - FLOAT_DEPTH).abs() < 6.0, "floats after a jump: {y}");
+        // Water is no way round the dash cooldown, also with a second air dash.
+        let mut c = Controller::new(MoveParams {
+            air_dashes: 2,
+            ..Default::default()
+        });
+        let mut dashes = 0;
+        for _ in 0..120 {
+            c.water = Water { depth: 60.0 };
+            let dash = MoveInput {
+                dash_pressed: true,
+                x: 1.0,
+                ..Default::default()
+            };
+            dashes += usize::from(c.step(DT, &dash, AIR, V2::ZERO).1.dashed);
+        }
+        assert!(dashes <= 5, "{dashes} dashes in 2 s");
         // Wading (standing on the bed) is ordinary ground movement.
         let mut c = Controller {
             water: Water { depth: 60.0 },

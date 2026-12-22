@@ -130,6 +130,9 @@ pub enum GateTrigger {
     Boss,
     /// "Clear the room": every enemy that spawns within this many tiles of the gate is down.
     Room(u8),
+    /// [`GateTrigger::Room`] that also opens for a player standing at it on the side away from
+    /// its foes (`gate room=<tiles> latch`): whoever starts a session behind it gets out.
+    RoomLatch(u8),
     /// Lantern Trials (`logic/trials.rs`): opened by the trial's shared state: 0 = the start
     /// gate (opens when the run begins), n = lock n of the Twinlock Vault.
     Trial(u8),
@@ -314,11 +317,17 @@ impl ObjKind {
                         .filter(|n| *n < 16)
                         .ok_or("gate: `trial=<lock 0-15>` needs a number")?,
                 )),
-                Some(a) if a.starts_with("room") => ObjKind::Gate(GateTrigger::Room(
-                    a.strip_prefix("room=")
+                Some(a) if a.starts_with("room") => {
+                    let tiles = a
+                        .strip_prefix("room=")
                         .map_or(Ok(10), str::parse::<u8>)
-                        .map_err(|_| "gate: `room=<tiles>` needs a number")?,
-                )),
+                        .map_err(|_| "gate: `room=<tiles>` needs a number")?;
+                    ObjKind::Gate(match args.get(1).copied() {
+                        None => GateTrigger::Room(tiles),
+                        Some("latch") => GateTrigger::RoomLatch(tiles),
+                        Some(other) => return Err(format!("gate: unknown flag `{other}`")),
+                    })
+                }
                 Some(a) => {
                     let c = a
                         .strip_prefix("lever=")
@@ -533,6 +542,19 @@ pub fn room_cleared(gate: V2, tiles: u8, enemies: &[(V2, bool)]) -> bool {
     any
 }
 
+/// A latched room gate opens for a player standing right at it with every foe it counts on the
+/// other side.
+pub fn latch_opens(gate: V2, player: V2, tiles: u8, enemies: &[(V2, bool)]) -> bool {
+    if (player.x - gate.x).abs() > 26.0 || (player.y - gate.y).abs() > 20.0 {
+        return false;
+    }
+    let mut foes = enemies
+        .iter()
+        .filter(|(home, _)| room_cleared(gate, tiles, &[(*home, false)]))
+        .peekable();
+    foes.peek().is_some() && foes.all(|(h, _)| (h.x - gate.x) * (player.x - gate.x) < 0.0)
+}
+
 /// Built-in legend; zone files can add/override with `legend <char> <kind> [args]`.
 pub fn default_legend() -> BTreeMap<char, ObjKind> {
     let mut m = BTreeMap::new();
@@ -674,6 +696,23 @@ impl ZoneDef {
     /// rooms, `logic/sounding.rs`).
     pub fn walled_copy(&self, id: &str, name: &str) -> ZoneDef {
         let mut z = self.clone();
+        // A floor exit's shaft is filled up to the floor it leads out of: with its exit walled
+        // it would be a pit nobody gets out of.
+        for e in self.exits.iter().filter(|e| e.side == Side::Bottom) {
+            let Some(x0) = e.cells.iter().map(|c| c.0).min() else {
+                continue;
+            };
+            let x1 = e.cells.iter().map(|c| c.0).max().unwrap_or(x0);
+            let top = e.cells.iter().map(|c| c.1).min().unwrap_or(0);
+            for y in (0..top).rev() {
+                if self.cell(x0 - 1, y) != Cell::Solid || self.cell(x1 + 1, y) != Cell::Solid {
+                    break;
+                }
+                for x in x0..=x1 {
+                    z.cells[(y * z.width + x) as usize] = Cell::Solid;
+                }
+            }
+        }
         for i in 0..z.cells.len() {
             if z.exit_cells[i] != 0 {
                 z.cells[i] = Cell::Solid;
@@ -1496,5 +1535,31 @@ end
         assert!(!room_cleared(gate, 12, &[]), "an empty room stays shut");
         assert!(!room_cleared(gate, 12, &[(near, true), (far, true)]));
         assert!(room_cleared(gate, 12, &[(near, false), (far, true)]));
+    }
+
+    #[test]
+    fn a_latched_gate_opens_from_behind_only() {
+        let g = V2::new(400.0, 100.0);
+        let foes = [(V2::new(500.0, 100.0), true), (V2::new(560.0, 100.0), true)];
+        assert!(latch_opens(g, V2::new(384.0, 100.0), 12, &foes));
+        assert!(
+            !latch_opens(g, V2::new(416.0, 100.0), 12, &foes),
+            "their side"
+        );
+        assert!(!latch_opens(g, V2::new(340.0, 100.0), 12, &foes), "too far");
+        assert!(
+            !latch_opens(g, V2::new(384.0, 100.0), 2, &foes),
+            "counts nobody"
+        );
+        let both = [
+            (V2::new(500.0, 100.0), true),
+            (V2::new(300.0, 100.0), false),
+        ];
+        assert!(!latch_opens(g, V2::new(384.0, 100.0), 12, &both));
+        assert_eq!(
+            ObjKind::parse("gate room=12 latch").unwrap(),
+            ObjKind::Gate(GateTrigger::RoomLatch(12))
+        );
+        assert!(ObjKind::parse("gate room=12 what").is_err());
     }
 }

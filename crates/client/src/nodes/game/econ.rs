@@ -94,6 +94,21 @@ pub(super) fn server_now() -> u64 {
         as u64
 }
 
+/// Now for everything that cycles on the wall clock (tides, vents, gusts, platforms): Unix
+/// seconds, moved onto the server's clock online when this machine's is off by more than the
+/// second the offset is rounded to.
+pub(super) fn cycle_clock() -> f64 {
+    let now = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map_or(0.0, |d| d.as_secs_f64());
+    let offset = CLOCK_OFFSET.load(std::sync::atomic::Ordering::Relaxed);
+    if offset.abs() <= 1 {
+        now
+    } else {
+        now + offset as f64
+    }
+}
+
 /// Today's shop / bounty day. Online it follows the server's clock, so a party near
 /// midnight UTC (or with a wrong local clock) still sees the same stock and notices.
 pub(super) fn now_day() -> u32 {

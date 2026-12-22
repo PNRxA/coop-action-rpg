@@ -48,6 +48,9 @@ pub(super) fn choose(ap: &AiParams, dx: f32, r: u8) -> Option<AttackId> {
     (ap.lamp != 0 && dx <= ap.range && last != code(AttackId::Throw)).then_some(AttackId::Throw)
 }
 
+/// Seconds out of reach (after the cooldown) before the lamp may be thrown again.
+const THROW_AGAIN: f32 = 2.5;
+
 pub(super) fn tick(b: &mut EnemyBrain, s: &Sense) -> Drive {
     let dt = s.dt;
     let def = b.def;
@@ -110,6 +113,15 @@ pub(super) fn tick(b: &mut EnemyBrain, s: &Sense) -> Drive {
     b.mode = Mode::Chase;
     b.face_toward(t.x, s.pos.x);
     let dx = (t.x - s.pos.x).abs();
+    // Two throws never follow each other at once, but a player who keeps away gets another
+    // after a while (`t` runs below zero as the wait).
+    if b.r & 3 == code(AttackId::Throw) && b.cd <= 0.0 {
+        b.t = b.t.min(0.0) - dt;
+        if b.t <= -THROW_AGAIN {
+            b.r = 0;
+            b.t = 0.0;
+        }
+    }
     if b.cd <= 0.0
         && let Some(a) = choose(ap, dx, b.r)
     {

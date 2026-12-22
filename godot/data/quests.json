@@ -2644,7 +2644,8 @@
       {
        "type": "talk",
        "text": "Talk to Corra at the Sounding well (Windbreak Gallery)",
-       "npc": "corra"
+       "npc": "corra",
+       "dialogue": "corra_tide"
       }
      ],
      "do": [
@@ -2706,7 +2707,8 @@
       {
        "type": "talk",
        "text": "Talk to the ferrykeeper",
-       "npc": "marl"
+       "npc": "marl",
+       "dialogue": "marl_meet"
       }
      ],
      "do": [
@@ -2738,7 +2740,8 @@
       {
        "type": "talk",
        "text": "Tell Marl the beacon is lit",
-       "npc": "marl"
+       "npc": "marl",
+       "dialogue": "marl_beacon_done"
       }
      ]
     }
@@ -2801,7 +2804,8 @@
       {
        "type": "talk",
        "text": "Find whoever is shouting in Wreckers' Row",
-       "npc": "dregs"
+       "npc": "dregs",
+       "dialogue": "dregs_meet"
       }
      ],
      "do": [
@@ -2895,7 +2899,8 @@
       {
        "type": "talk",
        "text": "Ask Wick about his lamp ledger (Lanternrest)",
-       "npc": "wick"
+       "npc": "wick",
+       "dialogue": "wick_ledger"
       }
      ],
      "do": [
@@ -2910,12 +2915,14 @@
       {
        "type": "talk",
        "text": "Ask Mott what the little lights follow",
-       "npc": "mott"
+       "npc": "mott",
+       "dialogue": "mott_water"
       },
       {
        "type": "talk",
        "text": "Ask Tamsin about the lighthouse in the trench",
-       "npc": "tamsin"
+       "npc": "tamsin",
+       "dialogue": "tamsin_water"
       }
      ]
     },
@@ -2925,7 +2932,8 @@
       {
        "type": "talk",
        "text": "Tell Marl what the ledger says",
-       "npc": "marl"
+       "npc": "marl",
+       "dialogue": "marl_names"
       }
      ]
     }
@@ -3067,7 +3075,8 @@
       {
        "type": "talk",
        "text": "Talk to Marl at Lantern Quay",
-       "npc": "marl"
+       "npc": "marl",
+       "dialogue": "marl_after"
       }
      ],
      "do": [
@@ -3099,7 +3108,8 @@
       {
        "type": "talk",
        "text": "Talk to Wick",
-       "npc": "wick"
+       "npc": "wick",
+       "dialogue": "wick_new_spark"
       }
      ],
      "do": [

@@ -630,7 +630,10 @@ impl EnemyNode {
             HitResult::Damaged | HitResult::Killed | HitResult::Shielded
         ) {
             let def = self.brain.def;
-            let k = if def.is_boss() || self.brain.hanging() {
+            let k = if def.is_boss()
+                || self.brain.hanging()
+                || def.archetype == crate::logic::enemy_ai::Archetype::Ambusher
+            {
                 0.0
             } else if def.poise {
                 0.25
