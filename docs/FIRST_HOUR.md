@@ -1,16 +1,18 @@
 # The first hour
 
 What a new player meets, minute by minute, what was wrong with it when eight changes had just landed
-together, and what is still to be decided. Played by the human-like pilot with real key events after
+together, and what is still to be decided. Five of the seven decisions have since been taken and
+built ([below](#decided-and-built)). Played by the human-like pilot with real key events after
 real menu keys (`--pilot-story`), and by scripted keys, consoles and two clients over a relay for the
 rest; nobody human has played it yet.
 
 ## Check it again
 
 ```sh
-scripts/smoke.sh first-minutes                 # ten minutes with a blade, ten with a bow
+scripts/smoke.sh first-minutes                 # ten minutes with a blade, ten with Wick's bow
+scripts/smoke.sh first-play join-fails weapon-gift elite-session bounty-board
 godot --headless --fixed-fps 60 --path godot -- --input-script=scripts/input/first_minutes.txt \
-  --pilot-story=600 --seed=7 > run.log         # one run (about 90 s); add --weapon=sling
+  --pilot-story=600 --seed=7 > run.log         # one run (about 90 s); add --story-gift=sling
 scripts/first_hour_report.py run.log           # what was said, minute by minute
 ```
 
@@ -28,10 +30,10 @@ planner, not the level: `cargo test reach` walks both) and is helped on after a 
 
 | Time | What happens | What is said |
 | --- | --- | --- |
-| 0:00 | Title, character select, name, look, Solo | A ready-made "Wanderer" stands first; a line says how to make one's own |
+| 0:00 | Title, Play: name, look, Solo | A name and a look are there already, by chance: type over them, roll again, or press on |
 | 0:08 | Lanternrest. Wick, four lines and a choice (skip the tutorial) | tracker |
 | 0:36 | Run, jump, dash, slash, break a crate | "Wayfaring 2" |
-| 0:53 | Wick: tonics, Shellgrubs west of town | Quest complete, then New quest |
+| 0:53 | Wick: a training weapon off his rack, now or later; tonics, Shellgrubs west of town | Quest complete, then New quest |
 | 0:56 | Mossgate Walk: two Shellgrubs, a Bloomspitter between them | "Thornblade 2" |
 | 1:30 | Skills page, first points, back to Wick | Quest complete, New quest |
 | 2:00 | Pell, Bran, Odile (her candles), Hask; the first rest | New quest: Candle Ends |
@@ -41,7 +43,8 @@ planner, not the level: `cargo test reach` walks both) and is helped on after a 
 | 5:00 | Sunken Belfry (foes level 8, player Combat 1): Mott | |
 | 5:40 | Wick; then the Whisper Nook, above the belfry (level 11) | |
 
-With a bow the "Shooting" tip comes in the first second; everything else is the same.
+Whoever takes a bow does so before the first fight, about six seconds longer at Wick's, and gets the
+"Shooting" tip then; everything else is the same.
 
 ## What was wrong, worst first, and fixed
 
@@ -116,23 +119,36 @@ fraction of that (an estimate of twenty minutes on foot; the pilot didn't get th
 Resting: 145 tiles and 7 foes to the first shrine past town (`cargo test rest_walk`), within the rule of
 [LEVELS.md](LEVELS.md#rest-points); no change needed.
 
+## Decided and built
+
+1. **A starting weapon.** Handing in the first quest, Wick offers one training weapon, free: ten kinds, a
+   line each on how it plays and which skill it trains. A beginner has it in hand at once. It can wait: a `!` over
+   Wick and (in the tutorial) a tracker line say so, and every talk offers it, also to a character who skipped the
+   tutorial or comes from an older save. Once per character; training weapons sell for a coin
+   ([QUESTS.md](QUESTS.md), `weapon-gift`).
+2. **The ready-made Wanderer.** A first Play opens "Your first character": a name and a look by chance, so that Enter
+   all the way gives everyone their own. Nothing is saved before Done
+   ([PLAYING.md](PLAYING.md), `first-play`).
+3. **A wrong server address** leads back to the connect screen: what failed, what to try, the address still there,
+   "Play solo instead". The game starts only once the server has answered (10 s at most, with Cancel). A connection
+   lost while playing goes on solo, as before ([COOP.md](COOP.md), `join-fails`, `reconnect`).
+4. **Fixed elites.** Each zone's elites come from a seed drawn once and kept with the zone, so they differ from
+   session to session and are the same for everyone there. A rest rolls anew for the fallen it brings back, and
+   for the zones nobody is in; foes still standing next to a player stay what they are. Mossgate Walk still rolls
+   none, no main quest up to level 26 wants a foe that can (a test holds that for every kill quest), and trials and
+   the Sounding keep their fixed rolls ([ARCHITECTURE.md](ARCHITECTURE.md), `elite-session`).
+5. **The board** posts hunts only for kinds of which at least two live where the character has been: after Mossgate
+   Walk Shellgrubs, after Rootwound also Bloomspitters and Gloam Moths. Before one has left town the hunt's place says
+   how to get one; the two other notices are always there. Everywhere visited, it is the board of old
+   ([GAMEPLAY.md](GAMEPLAY.md), `bounty-board`).
+
 ## Open decisions
 
 1. **The story outruns the character.** Combat 1-4 where foes are 8 to 26. Recommended: each main quest from *The
    Dimming* on names a Combat level ("Wick thinks you want Combat 8 for this"), and side quests and bounties
    fill the way there; or lower the levels of the first two acts' zones. Now there is only the warning.
-2. **A starting weapon.** There is no choice: everyone starts with a short blade and a training weapon costs 67
-   coins, affordable after the second quest. Recommended: Wick hands over one training weapon of the player's
-   choice after the first quest.
-3. **The ready-made Wanderer.** Pressing Enter through the menus skips name and look, and two new friends
-   look the same and stand on the same spot. Recommended: a first Play opens "New character".
-4. **A friend's kills.** Next to a level-15 friend a newcomer went from Combat 1 to 4 in nine kills they hardly
+2. **A friend's kills.** Next to a level-15 friend a newcomer went from Combat 1 to 4 in nine kills they hardly
    touched. Recommended: count a foe as at most 5 levels above you for shared XP.
-5. **A wrong server address** ends in a solo game with a grey line. Recommended: back to the connect screen, as a
-   refused join does (the smoke stage `reconnect` holds the present way).
-6. **Fixed elites.** Every new character meets the same rolled elites (Rootwound: a
-   Bloomspitter with 802 HP; the belfry: a Shellgrub with 895). Recommended: seed the roll by session too; the world's authority already tells the others.
-7. **The board offers foes from later acts** (14 of 19 kinds). Recommended: only kinds of zones one has been to.
 
 ## Known, not fixed
 
