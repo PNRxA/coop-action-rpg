@@ -20,6 +20,7 @@ use super::menus::Tab;
 use super::{Game, Session};
 use crate::logic::items::ItemKind;
 use crate::logic::math::V2;
+use crate::logic::pilot::nav::Nav;
 use crate::logic::pilot::{Fight, Keys, Order, View};
 use crate::logic::quests::data::{Action, DiscoverWhat, ObjKind, OpenScreen};
 use crate::logic::quests::quests;
@@ -70,6 +71,15 @@ pub(super) struct Story {
     ui_seen: BTreeSet<String>,
     /// Quests wanted a rest: on the way to a rest point.
     resting: bool,
+    /// Where to stand under an exit overhead (zone, exit), and the planner that found it.
+    perch: Option<((String, char), V2)>,
+    nav: Option<(String, Nav)>,
+    /// Points left after the last look into the menu (some can't be spent yet).
+    kept: u32,
+    /// Seconds stood still on the way somewhere.
+    halt: f32,
+    /// Seconds spent under an exit overhead of this zone.
+    climb: (String, f32),
     last_zone: String,
     over: bool,
 }
@@ -121,6 +131,11 @@ impl Story {
             ui_t: 0.0,
             ui_seen: BTreeSet::new(),
             resting: false,
+            perch: None,
+            nav: None,
+            kept: 0,
+            halt: 0.0,
+            climb: (String::new(), 0.0),
             last_zone: String::new(),
             over: false,
         })
@@ -179,13 +194,38 @@ impl Game {
             && Self::list_menu_state(s).is_none()
             && self.quests_started()
             && st.t - st.last_menu > 45.0
-            && (self.character.skills.unspent_total() > 0 || self.story_better_gear().is_some())
+            && (self.character.skills.unspent_total() > st.kept
+                || self.story_better_gear().is_some())
         {
             st.last_menu = st.t;
             st.tap("inventory");
             return Act::Keys(Keys::default());
         }
-        self.story_goal(s, st, view, dt)
+        let act = self.story_goal(s, st, view, dt);
+        // Come to a halt with one foot over an edge, the planner knows no way on: a step back
+        // onto the ledge, as anyone would.
+        let going = matches!(&act, Act::Order(o) if o.go.is_some_and(|(p, _)| {
+            (p - view.feet).length() > 24.0
+        }));
+        st.halt = if going && view.on_floor && view.vel.length() < 4.0 && !foe_near {
+            st.halt + dt
+        } else if st.halt > 1.0 && st.halt < 1.2 {
+            st.halt + dt
+        } else {
+            0.0
+        };
+        if st.halt > 1.0 {
+            let z = s.zone.zone();
+            let (x, y) = (view.feet.x / TILE, (view.feet.y / TILE).round() as i32);
+            let right = !z.standable(x.floor() as i32, y) && z.standable(x.floor() as i32 + 1, y);
+            let left = !right && (st.t as i32 % 2 == 0 || z.standable(x.floor() as i32 - 1, y));
+            return Act::Keys(Keys {
+                left,
+                right: !left,
+                ..Default::default()
+            });
+        }
+        act
     }
 
     /// The tutorial has got to the Skills page (before it, a player doesn't know of the menu).
@@ -588,14 +628,61 @@ impl Game {
                 None => Act::Fight,
             };
         };
+        // A climb it can't get up in good time (its planner is sloppy on stacked planks): through
+        // the exit all the same, and said so in the log.
+        if e.side == Side::Top && st.climb.0 != z.id {
+            st.climb = (z.id.clone(), 0.0);
+        }
+        if e.side == Side::Top && (view.feet.x - e.arrival.x).abs() < 200.0 {
+            st.climb.1 += view.dt;
+            if st.climb.1 > 45.0 {
+                let (to, by) = (e.target_zone.clone(), e.target_exit);
+                godot_print!("[story] {:.0} helped up to {to}", notices::clock());
+                st.climb = (String::new(), 0.0);
+                self.start_travel(s, &to, super::travel::Arrival::Exit(by));
+                return Act::Keys(Keys::default());
+            }
+        }
         let (x, mut y) = ((e.arrival.x / TILE) as i32, (e.arrival.y / TILE) as i32 - 1);
         while y + 1 < z.height && !z.standable(x, y + 1) {
             y += 1;
         }
-        let at = V2::new(e.arrival.x, (y + 1) as f32 * TILE);
+        let mut at = V2::new(e.arrival.x, (y + 1) as f32 * TILE);
+        // An exit overhead: the highest place to stand under it that there is a way to.
+        if e.side == Side::Top {
+            let key = (z.id.clone(), e.digit);
+            if st.perch.as_ref().is_none_or(|(k, _)| *k != key) && view.on_floor {
+                let bottom = e.cells.iter().map(|c| c.1).max().unwrap_or(0);
+                let (x0, x1) = (
+                    e.cells.iter().map(|c| c.0).min().unwrap_or(x) - 1,
+                    e.cells.iter().map(|c| c.0).max().unwrap_or(x) + 1,
+                );
+                let nav = st.nav.get_or_insert_with(|| {
+                    let mut params = s.player.bind().controller().params;
+                    params.wall_jump = false;
+                    (z.id.clone(), Nav::new(z, params, &[]))
+                });
+                if nav.0 != z.id {
+                    let mut params = s.player.bind().controller().params;
+                    params.wall_jump = false;
+                    *nav = (z.id.clone(), Nav::new(z, params, &[]));
+                }
+                let best = (bottom + 1..bottom + 14)
+                    .flat_map(|y| (x0..=x1).map(move |x| (x, y)))
+                    .filter(|&(x, y)| !z.standable(x, y) && z.standable(x, y + 1))
+                    .map(|(x, y)| V2::new((x as f32 + 0.5) * TILE, (y + 1) as f32 * TILE))
+                    .find(|p| nav.1.reaches(view.feet, *p));
+                if let Some(p) = best {
+                    st.perch = Some((key, p));
+                }
+            }
+            if let Some((_, p)) = &st.perch {
+                at = *p;
+            }
+        }
         let feet = view.feet;
         let near = (feet - at).length() < 24.0
-            || (e.side == Side::Top && (feet.x - at.x).abs() < 40.0 && feet.y < at.y + 8.0)
+            || (e.side == Side::Top && (feet.x - at.x).abs() < 40.0 && feet.y < at.y - 8.0)
             || (e.side == Side::Bottom && (feet.x - at.x).abs() < 40.0 && feet.y > at.y - 8.0);
         if !near {
             return Act::Order(go(at, 10.0, None));
@@ -742,6 +829,7 @@ impl Game {
                         .iter()
                         .map(|id| self.character.skills.auto_spend(id))
                         .sum();
+                    st.kept = self.character.skills.unspent_total();
                     self.character.sync_kit();
                     self.after_change();
                     godot_print!("[story] {:.0} spent {n} points", notices::clock());
