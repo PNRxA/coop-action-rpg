@@ -10,6 +10,8 @@ sessions never touch the same line) and may define any of these tables:
 | TILES | {biome: fn} | fn(tile) -> 16x16 cell; tile = its entry in <biome>_tiles.json |
 | BACKGROUNDS | {layer: fn} | fn() -> 640x360 |
 | ICONS | {icon id: fn} | fn() -> 16x16 |
+| VFX | {effect: entry} | dict(cell, anchor, fps, loop, note, draw); draw() -> [frames] or {row: [frames]} |
+| FURNISH | {furnishing key: fn} | fn() -> the piece at its grid size (8 px cells, lodgings_art.py) |
 | FILES | {path under godot/assets: fn} | fn() -> whole sheet; everything else |
 
 Frames are `artkit.Spr` or (h, w, 4) uint8 arrays. Names, frame counts and cells come from
@@ -26,7 +28,7 @@ import pkgutil
 import numpy as np
 from PIL import Image
 
-KINDS = ("ENEMIES", "ENEMY_FX", "ENEMY_GLOW", "PROPS", "TILES", "BACKGROUNDS", "ICONS", "FILES")
+KINDS = ("ENEMIES", "ENEMY_FX", "ENEMY_GLOW", "PROPS", "TILES", "BACKGROUNDS", "ICONS", "VFX", "FURNISH", "FILES")
 
 
 @functools.lru_cache(maxsize=None)

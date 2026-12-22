@@ -112,7 +112,7 @@ def rows():
     add("UI kit", "app icon (godot/icon.png, icon.py)", "1 file", False, "ui")
     for key, v in load("vfx/vfx.json").items():
         n = v.get("frames", 0) * len(v.get("rows", {"a": 0})) or len(v.get("glyphs", ""))
-        add("Effects", key, f"{n} frames", f"vfx/{key}.png" in files, "effects")
+        add("Effects", key, f"{n} frames", key in new["VFX"], "effects")
     lights = pngs("lights")
     add("Effects", "lights and fog: " + ", ".join(lights), f"{len(lights)} files", all(f"lights/{m}.png" in files for m in lights),
         "effects")
@@ -123,7 +123,8 @@ def rows():
         fd = json.load(f)
     for key, n in (("furnishings", len(fd["furnishings"])), ("walls", len(fd["walls"])), ("floors", len(fd["floors"])),
                    ("trophies", len(fd["plaques"])), ("trophy_board", 1)):
-        add("Lodgings", key, f"{n} drawings", f"lodgings/{key}.png" in files, "effects")
+        add("Lodgings", key, f"{n} drawings", f"lodgings/{key}.png" in files or key == "furnishings" and len(new["FURNISH"]) == n,
+            "effects")
     return out
 
 

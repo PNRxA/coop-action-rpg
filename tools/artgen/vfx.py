@@ -164,6 +164,30 @@ def _sheet(frames, rows=1):
     return out
 
 
+def build_redrawn(d, meta):
+    """Sheets of the redraw modules' VFX tables, and their vfx.json entries."""
+    import redraw
+    for name, e in redraw.tables()["VFX"].items():
+        art = e["draw"]()
+        rows = art if isinstance(art, dict) else {"": art}
+        cw, ch = e["cell"]
+        n = len(next(iter(rows.values())))
+        sheet = np.zeros((ch * len(rows), cw * n, 4), dtype=np.uint8)
+        for r, (row, frames) in enumerate(rows.items()):
+            assert len(frames) == n, f"{name}/{row}: {len(frames)} frames, not {n}"
+            for c, f in enumerate(frames):
+                f = redraw.pixels(f)
+                assert f.shape == (ch, cw, 4), f"{name}/{row}/{c}: {f.shape[1]}x{f.shape[0]}, cell {cw}x{ch}"
+                sheet[r * ch:(r + 1) * ch, c * cw:(c + 1) * cw] = f
+        Image.fromarray(sheet, "RGBA").save(os.path.join(d, name + ".png"))
+        meta[name] = {"cell": [cw, ch], "anchor": list(e["anchor"]), "frames": n, "fps": e["fps"], "loop": e["loop"]}
+        if isinstance(art, dict):
+            meta[name]["rows"] = {row: r for r, row in enumerate(rows)}
+        for k in ("glyphs", "advance", "note"):
+            if k in e:
+                meta[name][k] = e[k]
+
+
 def build(out_root):
     d = os.path.join(out_root, "vfx")
     os.makedirs(d, exist_ok=True)
@@ -182,6 +206,7 @@ def build(out_root):
         meta[name] = {"cell": cell, "anchor": anchor, "frames": 4, "fps": fps, "loop": name == "pickup_sparkle"}
     build_round2(d, meta)
     build_gale_abilities(d, meta)
+    build_redrawn(d, meta)
     with open(os.path.join(d, "vfx.json"), "w") as f:
         json.dump(meta, f, indent=2)
 

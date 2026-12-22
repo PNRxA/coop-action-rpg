@@ -1161,9 +1161,11 @@ def build(out_root):
     _check()
     d = os.path.join(out_root, "lodgings")
     os.makedirs(d, exist_ok=True)
+    import redraw
+    new = redraw.tables()["FURNISH"]
     images = []
     for f in FURNISHINGS:
-        im = f[12]()
+        im = redraw.pixels(new[f[0]]()) if f[0] in new else f[12]()
         assert im.shape[:2] == (f[4] * CELL, f[3] * CELL), f"{f[0]}: size {im.shape} for {f[3]}x{f[4]}"
         images.append(im)
     rects, h = _pack(images)
