@@ -419,24 +419,21 @@ def mushrooms():
 
 
 def crystal():
-    """Clinker grown into blunt ember prisms."""
+    """Clinker: blunt burnt prisms, black outside, still hot in the seams. Low and dull, no pickup."""
     s = Spr(T)
     s.stamp([
-        "........KKK.....",
-        ".......KoyyK....",
-        "......KnoyyK....",
-        "......KnoyoK....",
-        "..KKK.KnooK.....",
-        ".KooyKmnooK.KKK.",
-        ".KnooKmnooKKoyyK",
-        ".KmnooKnooKnooyK",
-        "..KmnoKnoKKnooK.",
-        "..KmnoKnoKmnooK.",
-        "...KmnKnoKmnoK..",
-        "..KKmnKnnKmnK...",
-        ".K3KKmKmnKmKKKK.",
-        "K2333KKmmK3344K.",
-        "K11222233322223K"], 0, 1, HOT)
+        ".......KK.......",
+        "......K34K......",
+        ".....K2n34K.....",
+        ".....K2n33K.KK..",
+        ".KKK.K2no3KK34K.",
+        "K344KK2no3K2n34K",
+        "K2n33K2no3K2n33K",
+        "K2no3K22o3K2no3K",
+        ".K2n33K2n32K2n3K",
+        ".K22n3K2n33K2n2K",
+        "K122m22m1212m21K",
+        "1112211122111211"], 0, 4, HOT)
     return s.rgba
 
 
