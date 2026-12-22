@@ -644,6 +644,7 @@ impl Game {
                 match b.def.ai.boss.style.as_str() {
                     "wraith" => Track::Boss2,
                     "sough" => Track::Boss3,
+                    "beacon" => Track::Boss4,
                     _ => Track::Boss,
                 },
             )

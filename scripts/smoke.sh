@@ -112,6 +112,16 @@ kind-cairnwarden|120||solo bot fights cairnwardens (linked pairs)
 kind-hushpiper|120||solo bot fights hushpipers (summoned motes)
 boss3|360||the Soughmother solo: intro, three phases, inhale pull, victory, gate
 boss3-coop|420||the Soughmother co-op: late joiner, authority quits mid-fight, phases agree
+tide-walk|300||route bot down the Weeping Steps and through the Tidelocks (it swims, rides the tide up) into Wreckers' Row; the Soughing Throat's west door opens on the kill and leads down
+kind-wicklure|120||solo bot fights wicklures (disguised lanterns)
+kind-ballastback|120||solo bot fights ballastbacks (ricochet rolls)
+kind-knelljelly|120||solo bot fights knelljellies (toll rings)
+kind-inkcuttle|120||solo bot fights inkcuttles (ink bolts, ink clouds)
+kind-oarsman|120||solo bot fights drowned oarsmen (sweep / overhead)
+kind-brinechoir|120||solo bot fights brinechoirs
+kind-ferrymaster|120||solo bot fights the Ferrymaster (the elite oarsman)
+boss4|360||the Falselight solo: intro, three phases, beam, flood, summons, victory, gate
+boss4-coop|420||the Falselight co-op: late joiner, authority quits mid-fight, phases agree
 sounding|300||the Sounding solo: three fixed-seed dives (Pack Hunters, a shaft room, Squalls) from the well to a cleared fathom 6
 sounding-coop|420||the Sounding co-op: two divers, a third drops in mid-run by travel-to-ally; the landing vote is shared
 trials-solo|120|core|Lantern Trials solo: the Trial Gate opens each trial and a bot clears all three (lantern, plates, tethers); full rewards once each; a shop piece bought with seals
@@ -786,7 +796,8 @@ kind_stage() {
   no_errors "$D/kind-$k.log" || fail "errors fighting $k"
   echo "   $k: $(grep -c "\[combat\] kill e=" "$D/kind-$k.log") kill(s), hurt $(grep -c "hurt by e=" "$D/kind-$k.log")x"
 }
-for k in shellgrub gloam_moth bloomspitter stonehorn driplurk anvilback slagworm cinderpot sparkmite galeshrike reelhook cairnwarden hushpiper; do
+for k in shellgrub gloam_moth bloomspitter stonehorn driplurk anvilback slagworm cinderpot sparkmite galeshrike reelhook cairnwarden hushpiper \
+    wicklure ballastback knelljelly inkcuttle oarsman brinechoir ferrymaster; do
   eval "stage_kind-$k() { kind_stage $k; }"
 done
 
@@ -855,6 +866,7 @@ boss_coop() { # zone hit-mul boss-id label
 stage_boss-coop() { boss_coop shardcrown_arena 45 colossus boss; }
 stage_boss2-coop() { boss_coop wraith_arena 78 kilnwraith boss2; }
 stage_boss3-coop() { boss_coop sough_arena 70 soughmother boss3; }
+stage_boss4-coop() { boss_coop false_harbour 70 falselight boss4; }
 
 stage_boss3() {
   gd --quit-after 24000 -- --solo --bot --fight --zone=sough_arena --hit-mul=90 --invulnerable --profile=boss3-solo >"$D/boss3-solo.log" 2>&1
@@ -863,6 +875,15 @@ stage_boss3() {
     grep -q -- "$want" "$D/boss3-solo.log" || fail "solo Soughmother: missing '$want'"
   done
   no_errors "$D/boss3-solo.log" || fail "errors in the solo Soughmother fight"
+}
+
+stage_boss4() {
+  gd --quit-after 24000 -- --solo --bot --fight --zone=false_harbour --hit-mul=90 --invulnerable --profile=boss4-solo >"$D/boss4-solo.log" 2>&1
+  for want in "\[boss\] intro 1 e=[0-9]* (The Falselight)" "\[boss\] arena gate sealed" "\[boss\] phase 2" "\[boss\] phase 3" \
+      "\[boss\] summoned [1-9]" "\[boss\] victory over falselight e=[0-9]* first=" "\[boss\] arena gate opened" "music -> Some(Boss4)"; do
+    grep -q -- "$want" "$D/boss4-solo.log" || fail "solo Falselight: missing '$want'"
+  done
+  no_errors "$D/boss4-solo.log" || fail "errors in the solo Falselight fight"
 }
 
 stage_gale-walk() {
