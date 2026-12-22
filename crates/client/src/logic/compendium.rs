@@ -31,7 +31,7 @@ pub struct Compendium {
 }
 
 /// Enemy kinds tracked by the compendium: (kind id, display name).
-pub const ENEMY_KINDS: [(&str, &str); 11] = [
+pub const ENEMY_KINDS: [(&str, &str); 25] = [
     ("shellgrub", "Shellgrub"),
     ("gloam_moth", "Gloam Moth"),
     ("bloomspitter", "Bloomspitter"),
@@ -43,10 +43,29 @@ pub const ENEMY_KINDS: [(&str, &str); 11] = [
     ("cinderpot", "Cinderpot"),
     ("sparkmite", "Sparkmite"),
     ("kilnwraith", "Kilnwraith"),
+    // The Galewell (act 4).
+    ("galeshrike", "Galeshrike"),
+    ("reelhook", "Reelhook"),
+    ("cairnwarden", "Cairnwarden"),
+    ("hushpiper", "Hushpiper"),
+    ("hushmote", "Hushmote"),
+    ("soughmother", "Soughmother"),
+    // The Slackwater (act 5).
+    ("wicklure", "Wicklure"),
+    ("ballastback", "Ballastback"),
+    ("knelljelly", "Knelljelly"),
+    ("inkcuttle", "Inkcuttle"),
+    ("oarsman", "Drowned Oarsman"),
+    ("brinechoir", "Brinechoir"),
+    ("ferrymaster", "Ferrymaster"),
+    ("falselight", "Falselight"),
 ];
+/// How many of [`ENEMY_KINDS`] the first three acts have (the Bestiary trophy; the kinds added
+/// later have their own, so nobody loses a plaque they earned).
+pub const FIRST_KINDS: usize = 11;
 
 /// Number of zones in the world (for "x / N" display; the game passes the real count).
-pub const ZONE_COUNT_HINT: usize = 19;
+pub const ZONE_COUNT_HINT: usize = 33;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Metric {
@@ -137,6 +156,8 @@ pub const MILESTONES: &[Milestone] = &[
     ms("kinds_1", EnemyKinds, 1, Coins(25)),
     ms("kinds_3", EnemyKinds, 3, Title("beastwise")),
     ms("kinds_6", EnemyKinds, 6, Title("lantern_warden")),
+    ms("kinds_16", EnemyKinds, 16, Coins(400)),
+    ms("kinds_24", EnemyKinds, 24, StashRow),
     ms("kills_25", Kills, 25, Title("grub_squasher")),
     ms("kills_150", Kills, 150, Dye("rootheart")),
     ms("kills_600", Kills, 600, Title("relentless")),
@@ -144,6 +165,8 @@ pub const MILESTONES: &[Milestone] = &[
     ms("zones_6", Zones, 6, Title("wayfinder")),
     ms("zones_8", Zones, 8, Dye("prism")),
     ms("zones_10", Zones, 10, Title("cartographer")),
+    ms("zones_20", Zones, 20, Coins(400)),
+    ms("zones_30", Zones, 30, StashRow),
     ms("chests_3", Chests, 3, Coins(60)),
     ms("chests_8", Chests, 8, Title("treasure_nose")),
     ms("chests_15", Chests, 15, StashRow),
@@ -187,6 +210,7 @@ pub const TITLES: &[(&str, &str)] = &[
     ("lampbreaker", "Lampbreaker"),
     ("lanternbearer", "Lanternbearer"),
     ("windwarden", "Windwarden"),
+    ("harbourmaster", "Harbourmaster"),
 ];
 
 /// Title everyone starts with.

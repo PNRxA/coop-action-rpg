@@ -1,10 +1,15 @@
-// STUB (foundation): replaced by the real layout.
+// STUB: replaced by the real layout. The placements are what the act 5 content tests need.
 zone weeping_steps
 name The Weeping Steps
 biome tide
 map -480 150
 exit 1 sough_arena 2
 exit 2 lantern_quay 1
+legend a enemy wicklure
+legend b enemy ballastback
+legend c enemy knelljelly
+place 9 13 node saltlavender
+place 13 13 node pearlstone_reef
 grid
 ##############################
 ##############################
@@ -19,7 +24,7 @@ grid
 ##..........................##
 22..........................11
 22..........................11
-22...S..................P...11
+22...S.a...b..a..c..a...P...11
 ##############################
 ##############################
 end

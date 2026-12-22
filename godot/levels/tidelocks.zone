@@ -1,10 +1,15 @@
-// STUB (foundation): replaced by the real layout.
+// STUB: replaced by the real layout. The placements are what the act 5 content tests need.
 zone tidelocks
 name The Tidelocks
 biome tide
 map -680 150
 exit 1 lantern_quay 2
 exit 2 wreckers_row 1
+legend a enemy knelljelly
+legend b enemy ballastback
+legend c enemy inkcuttle
+place 9 13 node black_pool
+place 13 13 node saltlavender
 grid
 ##############################
 ##############################
@@ -19,7 +24,7 @@ grid
 ##..........................##
 22..........................11
 22..........................11
-22...S..................P...11
+22...S.a...b..a..c..b...P...11
 ##############################
 ##############################
 end

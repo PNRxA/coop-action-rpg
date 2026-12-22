@@ -1,10 +1,15 @@
-// STUB (foundation): replaced by the real layout.
+// STUB: replaced by the real layout. The placements are what the act 5 content tests need.
 zone lantern_quay
 name Lantern Quay
 biome tide
 map -600 150
 exit 1 weeping_steps 2
 exit 2 tidelocks 1
+legend w waypoint
+legend s shrine
+place 12 13 station campfire
+place 19 13 npc marl
+place 22 13 npc dregs
 grid
 ##############################
 ##############################
@@ -19,7 +24,7 @@ grid
 ##..........................##
 22..........................11
 22..........................11
-22...S..................P...11
+22...S..w......s........P...11
 ##############################
 ##############################
 end
