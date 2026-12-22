@@ -196,6 +196,14 @@ disconnects mid-carry (the lantern drops where they were last seen) are covered 
 stages `trials-handover`, `trials-latejoin` and `trials-eight`. Kinship trains on the trials'
 co-op moments. Everything else: [TRIALS.md](TRIALS.md).
 
+## Lodgings (protocol v16)
+
+Every character has a room friends can visit: knock at Lanternrest's lodging door (or travel to
+a friend who is home from the Party window), see the room as its owner arranged it, live while
+they edit, sign the guest book and admire it once a day (Kinship for both). The owner's door is
+open, party only (players who shared a zone with them this session) or closed. Details:
+[LODGINGS.md](LODGINGS.md).
+
 ## The Galewell and the Sounding (act 4)
 
 - Gusts and updrafts run on the wall clock like the vents: every client sees the same cycle and

@@ -128,6 +128,9 @@ pub struct Character {
     /// Lantern Trials: seals, best runs, runs paid, today's and this week's first clears. A
     /// defaulted field within save v5 (older saves load with none).
     pub trials: crate::logic::trials::TrialSave,
+    /// Lodgings: furnishings owned, the room's arrangement, the door, the guest book. A
+    /// defaulted field within save v5 (older saves load with the starter room).
+    pub lodging: crate::logic::lodging::LodgingSave,
 }
 
 /// Result of using a kit item (Lorestone, movement unlock) from the bag.
@@ -172,6 +175,7 @@ impl Character {
             sounding: crate::logic::sounding::SoundingSave::default(),
             hints: crate::logic::hints::HintSave::default(),
             trials: crate::logic::trials::TrialSave::default(),
+            lodging: crate::logic::lodging::LodgingSave::default(),
         };
         for def in [101, 301, 401] {
             let it = Item::new(def, 1);

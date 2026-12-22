@@ -37,6 +37,9 @@ pub struct RecipeOut {
     /// A camp-fire feast (`professions.json` consumable): eaten at once by everyone nearby.
     #[serde(default)]
     pub feast: Option<DefId>,
+    /// A lodging furnishing (`logic::lodging::catalog` key): one more for the crafter's room.
+    #[serde(default)]
+    pub furnishing: Option<String>,
 }
 
 fn forge_skill() -> String {
@@ -107,6 +110,8 @@ pub enum Crafted {
     Cosmetic(String),
     /// A camp-fire feast (consumable id) to share with everyone nearby.
     Feast(DefId),
+    /// A lodging furnishing (catalogue key), into the crafter's storage.
+    Furnishing(String),
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -150,6 +155,11 @@ impl std::fmt::Display for ForgeError {
 impl Recipe {
     /// Display name (from the output).
     pub fn name(&self) -> String {
+        if let Some(k) = &self.out.furnishing {
+            return crate::logic::lodging::catalog::catalog()
+                .get(k)
+                .map_or_else(|| k.clone(), |d| d.name.clone());
+        }
         if let Some(k) = &self.out.cosmetic {
             return crate::logic::cosmetic_catalog::key_name(k).unwrap_or_else(|| k.clone());
         }
@@ -178,6 +188,9 @@ impl Recipe {
 
     /// The item this recipe makes for a crafter of `level` (gear rarity/affixes from `rng`).
     fn make(&self, level: u16, rng: &mut Rng) -> Option<Crafted> {
+        if let Some(k) = &self.out.furnishing {
+            return Some(Crafted::Furnishing(k.clone()));
+        }
         if let Some(k) = &self.out.cosmetic {
             return Some(Crafted::Cosmetic(k.clone()));
         }
@@ -311,6 +324,15 @@ pub fn can_craft(c: &Character, acct: &Account, r: &Recipe) -> Result<(), ForgeE
     {
         return Err(ForgeError::AlreadyOwned);
     }
+    if let Some(k) = &r.out.furnishing {
+        let cat = crate::logic::lodging::catalog::catalog();
+        if cat.get(k).is_none() {
+            return Err(ForgeError::NoItem);
+        }
+        if c.lodging.owned_count(cat, k) >= usize::from(crate::logic::lodging::MAX_OWNED) {
+            return Err(ForgeError::AlreadyOwned);
+        }
+    }
     let cost = craft_cost(c, r);
     if !c.can_afford(cost.coins, &cost.items) {
         return Err(ForgeError::Missing(cost));
@@ -382,6 +404,10 @@ pub fn craft_ex(
         }
         Crafted::Cosmetic(k) => {
             acct.cosmetics.insert(k.clone());
+        }
+        Crafted::Furnishing(k) => {
+            c.lodging
+                .grant(crate::logic::lodging::catalog::catalog(), k);
         }
         Crafted::Feast(_) => {}
     }
@@ -481,6 +507,7 @@ mod tests {
                 r.out.dye.is_some(),
                 r.out.feast.is_some(),
                 r.out.cosmetic.is_some(),
+                r.out.furnishing.is_some(),
             ];
             assert_eq!(
                 outs.iter().filter(|x| **x).count(),
@@ -490,6 +517,27 @@ mod tests {
             );
             if let Some(d) = r.out.item.or(r.out.gear) {
                 assert!(item_def(d).is_some(), "{}", r.id);
+            }
+            // Furnishing recipes match the catalogue's craft source (`furn_<key>`).
+            if let Some(k) = &r.out.furnishing {
+                let d = crate::logic::lodging::catalog::catalog().get(k);
+                let Some(crate::logic::lodging::catalog::Source::Craft {
+                    skill,
+                    station,
+                    level,
+                    inputs,
+                    coins,
+                }) = d.map(|d| &d.source)
+                else {
+                    panic!("{}: {k} is not a crafted furnishing", r.id);
+                };
+                assert_eq!(r.id, format!("furn_{k}"));
+                assert_eq!(
+                    (&r.skill, &r.stations, r.level, &r.inputs, r.coins),
+                    (skill, &vec![station.clone()], *level, inputs, *coins),
+                    "{}",
+                    r.id
+                );
             }
             if let Some(g) = r.out.gear {
                 assert!(item_def(g).unwrap().equip_slot().is_some(), "{}", r.id);

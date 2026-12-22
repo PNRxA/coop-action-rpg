@@ -2282,6 +2282,66 @@
    "prompt": "Lantern flame catching and swelling, a soft whoosh of fire with a warm glassy hum, game sfx, dry",
    "requested_duration_s": 0.9,
    "prompt_influence": 0.55
+  },
+  {
+   "name": "lodge_place",
+   "path": "res://assets/audio/sfx/ui/lodge_place.wav",
+   "category": "ui",
+   "duration_s": 0.29,
+   "format": "wav pcm16 mono 44.1kHz",
+   "loop": false,
+   "event": "lodge_place",
+   "prompt": "Small wooden furniture set down on a plank floor, a soft solid thunk with a tiny wobble, cozy game sfx, dry",
+   "requested_duration_s": 0.5,
+   "prompt_influence": 0.6
+  },
+  {
+   "name": "lodge_pickup",
+   "path": "res://assets/audio/sfx/ui/lodge_pickup.wav",
+   "category": "ui",
+   "duration_s": 0.24,
+   "format": "wav pcm16 mono 44.1kHz",
+   "loop": false,
+   "event": "lodge_pickup",
+   "prompt": "Light wooden object lifted off a floor, a quick soft scrape and lift, cozy game sfx, dry",
+   "requested_duration_s": 0.5,
+   "prompt_influence": 0.6
+  },
+  {
+   "name": "lodge_flip",
+   "path": "res://assets/audio/sfx/ui/lodge_flip.wav",
+   "category": "ui",
+   "duration_s": 0.34,
+   "format": "wav pcm16 mono 44.1kHz",
+   "loop": false,
+   "event": "lodge_flip",
+   "prompt": "Small piece of furniture swivelled around, a short creak and quick swish, cozy game sfx, dry",
+   "requested_duration_s": 0.5,
+   "prompt_influence": 0.6
+  },
+  {
+   "name": "lodge_store",
+   "path": "res://assets/audio/sfx/ui/lodge_store.wav",
+   "category": "ui",
+   "duration_s": 0.33,
+   "format": "wav pcm16 mono 44.1kHz",
+   "loop": false,
+   "event": "lodge_store",
+   "prompt": "Object tucked into a wooden storage chest, a soft rustle and a gentle lid tap, cozy game sfx, dry",
+   "requested_duration_s": 0.5,
+   "prompt_influence": 0.6
+  },
+  {
+   "name": "lodge_door",
+   "path": "res://assets/audio/sfx/world/lodge_door.wav",
+   "category": "world",
+   "duration_s": 0.73,
+   "format": "wav pcm16 mono 44.1kHz",
+   "loop": false,
+   "event": "lodge_door",
+   "prompt": "Old wooden cottage door opening with a gentle creak, then the latch clicking shut, cozy fantasy game sfx, dry",
+   "requested_duration_s": 1.2,
+   "prompt_influence": 0.55
   }
  ]
 }

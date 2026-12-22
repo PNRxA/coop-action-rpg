@@ -116,6 +116,10 @@ prof_craft_per_level x recipe level` (scaled with the skill like flat sources), 
   Skyskate Fillet (Hearthcraft), the Gust Flask bomb and the Galeglass dye (Stillwork). Upgrades from item level 30 take
   Cinderite Bars.
 
+**Furnishings** (category *Furnishings*, `furn_<key>`): 17 lodging furnishings from existing
+materials, 6 at the forge (Anvilwork), 6 at the kitchen (Hearthcraft), 5 at the still
+(Stillwork); they go into the crafter's lodging storage, never the bag ([LODGINGS.md](LODGINGS.md)).
+
 **Discovery**: recipes marked `note` are taught by Recipe Notes (enemy drops: 0.6%, elites and
 bosses 6%; two are sold by Pell); `experiment` recipes are found by experimenting at their
 station while carrying one of each ingredient (a hint names one). Discovered recipes live in

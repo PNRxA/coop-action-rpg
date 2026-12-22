@@ -140,6 +140,20 @@ pub const HINTS: &[Hint] = &[
         true,
     ),
     h(
+        "lodging",
+        "World",
+        "Your lodging",
+        "The lodging door ({move_up}) above the Trial Gate leads to your own room, or a friend's. Bram's cart beside it sells furnishings.",
+        true,
+    ),
+    h(
+        "decorating",
+        "World",
+        "Decorating",
+        "{move_up} at the ledger by the door: Decorate. {jump} places or picks up, {attack} flips, {use_potion} stores. Trophies hang themselves.",
+        true,
+    ),
+    h(
         "revive",
         "Together",
         "Reviving",

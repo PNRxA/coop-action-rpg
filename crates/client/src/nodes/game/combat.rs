@@ -867,11 +867,13 @@ impl Game {
         };
         // (The screenshot tour drives the camera itself.)
         if !s.zone.tour_active() {
-            let listener = s
-                .combat
-                .camera
-                .bind_mut()
-                .update(dt, feet, vel, facing, on_floor);
+            let listener = s.combat.camera.bind_mut().update(
+                dt,
+                s.lodging.camera_focus().unwrap_or(feet),
+                vel,
+                facing,
+                on_floor,
+            );
             audio::set_listener(listener);
         }
 

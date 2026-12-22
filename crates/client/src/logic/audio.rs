@@ -126,6 +126,12 @@ pub mod ev {
     pub const UI_LOCKED: &str = "ui_locked";
     pub const SOUNDING_CLEAR: &str = "sounding_clear";
     pub const SOUNDING_VOTE: &str = "sounding_vote";
+    // Lodgings (`game/lodging.rs`, `game/lodging_edit.rs`).
+    pub const LODGE_PLACE: &str = "lodge_place";
+    pub const LODGE_PICKUP: &str = "lodge_pickup";
+    pub const LODGE_FLIP: &str = "lodge_flip";
+    pub const LODGE_STORE: &str = "lodge_store";
+    pub const LODGE_DOOR: &str = "lodge_door";
     // Lantern Trials (`game/trials.rs`).
     pub const TRIAL_BELL: &str = "trial_bell";
     pub const TRIAL_PLATE: &str = "trial_plate";
@@ -466,6 +472,13 @@ impl Track {
 
 /// Exploration theme per biome (`zone.biome` ids).
 pub fn explore_track(biome: &str) -> &'static str {
+    // A lodging (`lodge<n>`): its music box's tune (`logic::lodging::catalog::MUSIC`).
+    if let Some(n) = biome.strip_prefix("lodge") {
+        let i: usize = n.parse().unwrap_or(0);
+        return super::lodging::catalog::MUSIC
+            .get(i)
+            .map_or("exploration_hub", |m| m.1);
+    }
     match biome {
         "crystal" => "exploration_caverns",
         "foundry" => "exploration_foundry",

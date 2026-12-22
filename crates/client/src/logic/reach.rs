@@ -575,6 +575,7 @@ pub fn targets(z: &ZoneDef) -> Vec<(String, Target)> {
             ObjKind::Plate(_) => "plate",
             ObjKind::TrialLantern => "lantern",
             ObjKind::TrialAltar => "altar",
+            ObjKind::Lodge(o) => o.tag(),
             _ => continue,
         };
         out.push((

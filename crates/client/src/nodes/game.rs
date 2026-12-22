@@ -13,6 +13,9 @@ mod coop_trade;
 mod encounter;
 mod kit;
 mod kit_menu;
+mod lodging;
+mod lodging_edit;
+mod lodging_test;
 mod settings;
 
 mod characters;
@@ -124,6 +127,8 @@ struct Session {
     sounding: sounding::SoundingSession,
     /// Lantern Trials, the co-op challenge rooms (see `game/trials.rs`).
     trials: trials::TrialSession,
+    /// Lodgings, every character's own room (see `game/lodging.rs`).
+    lodging: lodging::LodgingSession,
 }
 
 impl Session {
@@ -725,7 +730,9 @@ impl Game {
                 || self.pause.as_ref().is_some_and(|p| p.in_settings || p.in_help)
                 || menu_cover
                 // (The HUD's potion count, name and ability slots drew over its footer.)
-                || self.dress.is_some();
+                || self.dress.is_some()
+                // Lodging windows and edit mode (the edit panel sits where the quick bar is).
+                || s.lodging.captures_input();
             s.rpg.hud.set_visible(!covered);
             s.coop.wev.set_covered(covered);
             s.trials.set_covered(covered);
@@ -753,6 +760,7 @@ impl Game {
                 || s.coop.wev.running_here()
                 || s.trials.running()
                 || s.coop.window_on_screen()
+                || s.lodging.captures_input()
                 || s.social.captures_input()
                 || s.social.inspect_open();
             s.quests.hud.set_suppressed(busy);
@@ -981,6 +989,7 @@ impl Game {
 
         let coop = coop::CoopSession::new(&mut world_root);
         let trials = trials::TrialSession::new(&mut world_root);
+        let lodging = lodging::LodgingSession::new(&mut world_root);
         let world_code = normalize_world_code(&world);
         let net = url.as_ref().map(|u| {
             godot_print!(
@@ -1046,6 +1055,7 @@ impl Game {
                 sd
             },
             trials,
+            lodging,
         };
         self.kit_refresh(&mut s);
         self.prof_test_start(&mut s);
@@ -1127,6 +1137,7 @@ impl Game {
             || s.social.captures_input()
             || s.quests.captures_input()
             || s.coop.captures_input()
+            || s.lodging.captures_input()
             || coop_input.is_some()
         {
             MoveInput::default()
@@ -1179,6 +1190,7 @@ impl Game {
         self.tick_zone(s, dt);
         self.sounding_tick(s, dt);
         self.trials_tick(s, dt);
+        self.lodging_tick(s, dt);
         drop(span);
         // `--pilot`: the keys for the next frame (`game/pilot.rs`).
         self.pilot_tick(s, dt);
@@ -1231,6 +1243,7 @@ impl Game {
             && !s.social.captures_input()
             && !s.quests.captures_input()
             && !s.coop.captures_input()
+            && !s.lodging.captures_input()
             && !s.zone.overlay_open();
         let span = perf::span(Sys::Hud);
         self.rpg_tick(s, dt, accept);
@@ -1395,7 +1408,9 @@ impl Game {
             | ServerMsg::AuthorityChanged { .. } => true,
             ServerMsg::Event { event, .. } => !matches!(
                 event,
-                GameEvent::Chat { .. } | GameEvent::TrialNotice { .. }
+                GameEvent::Chat { .. }
+                    | GameEvent::TrialNotice { .. }
+                    | GameEvent::Lodging { to: Some(_), .. }
             ),
             _ => false,
         };
@@ -1448,6 +1463,7 @@ impl Game {
                 s.social.resend_profile();
                 if let Some(id) = s.remotes.keys().next_back().copied() {
                     self.coop_on_player_joined(s, id);
+                    self.lodging_on_player_joined(s, id);
                 }
                 s.toast(format!("{name} dropped in"));
             }
@@ -1581,6 +1597,7 @@ impl Game {
             ev @ (GameEvent::TrialState(_)
             | GameEvent::TrialAct { .. }
             | GameEvent::TrialNotice { .. }) => self.trials_handle_event(s, from, ev),
+            GameEvent::Lodging { to, msg } => self.lodging_handle_event(s, from, to, msg),
             ev @ (GameEvent::Gathering { .. }
             | GameEvent::Gathered { .. }
             | GameEvent::CampFeast { .. }) => self.prof_on_event(s, from, ev),

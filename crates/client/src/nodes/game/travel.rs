@@ -133,6 +133,8 @@ pub(super) enum MenuOpt {
     TrialShop,
     TrialBuy(String),
     TrialResults,
+    /// Lodgings (`game/lodging.rs`): the door, the ledger and their pickers.
+    Lodge(super::lodging::LodgeAct),
 }
 
 struct Fade {
@@ -351,6 +353,7 @@ impl ZoneFlow {
                 world.zones.contains_key(z)
                     || crate::logic::sounding::is_room(z)
                     || super::trials::build_zone(z).is_some()
+                    || crate::logic::lodging::is_lodge(z)
             })
             .unwrap_or_else(|| progress.entry_zone(&world).to_owned());
         if let Some(r) = crate::logic::sounding::RoomId::parse(&zone_id)
@@ -362,6 +365,11 @@ impl ZoneFlow {
                 .insert(room.id.clone(), room);
         }
         if let Some(room) = super::trials::build_zone(&zone_id) {
+            std::rc::Rc::make_mut(&mut world)
+                .zones
+                .insert(room.id.clone(), room);
+        }
+        if let Some(room) = super::lodging::build_zone(&zone_id) {
             std::rc::Rc::make_mut(&mut world)
                 .zones
                 .insert(room.id.clone(), room);
@@ -613,6 +621,7 @@ impl Game {
         let _load_span = crate::logic::perf::span(crate::logic::perf::Sys::ZoneLoad);
         self.sounding_ensure(s, id);
         self.trials_ensure(s, id);
+        self.lodging_ensure(s, id);
         let world = s.zone.world.clone();
         let Some(zone) = world.zone(id) else {
             godot_error!("[zone] unknown zone `{id}`");
@@ -622,6 +631,7 @@ impl Game {
         // after it (its run state, its modifiers).
         self.sounding_entered(s, id);
         self.trials_entered(s, id);
+        self.lodging_entered(s, id);
         let prev_for_memory = s.zone.zone_id.clone();
         let prev = std::mem::replace(&mut s.zone.zone_id, id.to_owned());
         let from = if s.zone.root.is_some() {
@@ -727,6 +737,8 @@ impl Game {
         self.wev_build_pool(s, &mut root);
         // Lantern Trials: the lantern, the altar, plates, tethers (`game/trials.rs`).
         self.trials_build_visuals(s, &mut root);
+        // Lodgings: the room's furnishings, styles and trophy board (`game/lodging.rs`).
+        self.lodging_build_visuals(s, &mut root);
         load_marks.push(("enemies", load_t0.elapsed()));
         // NPCs (who is there depends on this character's story).
         self.quests_zone_built(s, &mut root);
@@ -791,7 +803,9 @@ impl Game {
             s.entity_timer = 0.0;
         }
 
-        let room = crate::logic::sounding::is_room(id) || Self::trials_is_room(id);
+        let room = crate::logic::sounding::is_room(id)
+            || Self::trials_is_room(id)
+            || crate::logic::lodging::is_lodge(id);
         if !room {
             s.zone.progress.last_zone = Some(id.to_owned());
         }
@@ -922,12 +936,7 @@ impl Game {
     /// Zone name of a party member, if they are in another zone of the world.
     pub(super) fn party_elsewhere(s: &Session, id: PlayerId) -> Option<String> {
         let m = s.zone.party.get(&id)?;
-        (!m.zone.is_empty() && m.zone != s.zone.zone_id).then(|| {
-            s.zone
-                .world
-                .zone(&m.zone)
-                .map_or_else(|| m.zone.clone(), |z| z.name.clone())
-        })
+        (!m.zone.is_empty() && m.zone != s.zone.zone_id).then(|| zone_label(s, &m.zone))
     }
 
     /// A shared prop (gate/lever) changed locally: tell the zone once.
@@ -979,7 +988,11 @@ impl Game {
             return Some(MoveInput::default());
         }
         // (Not while typing a chat line / using the emote wheel.)
-        if !self.opts.bot && !s.social.captures_input() && just("world_map") {
+        if !self.opts.bot
+            && !s.social.captures_input()
+            && !s.lodging.captures_input()
+            && just("world_map")
+        {
             self.open_map(s);
             return Some(MoveInput::default());
         }
@@ -1270,6 +1283,7 @@ impl Game {
             MenuOpt::TrialShop => self.trials_shop(s, 0),
             MenuOpt::TrialBuy(key) => self.trials_buy(s, &key),
             MenuOpt::TrialResults => self.trials_results_again(s),
+            MenuOpt::Lodge(act) => self.lodging_menu_pick(s, act),
         }
     }
 
@@ -1548,6 +1562,7 @@ impl Game {
     pub(super) fn start_travel(&mut self, s: &mut Session, zone: &str, arrival: Arrival) {
         self.sounding_ensure(s, zone);
         self.trials_ensure(s, zone);
+        self.lodging_ensure(s, zone);
         if s.zone.fade.is_some() || s.zone.world.zone(zone).is_none() {
             return;
         }
@@ -1848,6 +1863,7 @@ impl Game {
             }
             PropEvent::TrialGateUsed { .. } => self.trials_gate_menu(s),
             PropEvent::TrialBellUsed { .. } => self.trials_bell_menu(s),
+            PropEvent::LodgeUsed { obj, .. } => self.lodging_prop(s, obj),
             PropEvent::Scald { damage, pos } => {
                 // Scalded: knocked up and away from the column's centre.
                 let feet = s.player.bind().feet();
@@ -1966,9 +1982,11 @@ impl Game {
     fn tick_lighting(&mut self, s: &mut Session, view: Vector2, dt: f32) {
         // Lantern Trials: the lantern and the altar; the gloom darkens the crossing.
         let (trial_lights, gloam) = Self::trials_lights(s);
+        let lodge_lights = Self::lodging_lights(s);
+        let lodge_mood = s.lodging.mood();
         let l = &mut s.zone.lighting;
         l.begin();
-        for t in trial_lights {
+        for t in trial_lights.into_iter().chain(lodge_lights) {
             l.push(t);
         }
         {
@@ -2071,6 +2089,9 @@ impl Game {
         s.prof.push_lights(l);
         if gloam && mood == Mood::Calm {
             mood = Mood::Gloam;
+        }
+        if let Some(m) = lodge_mood {
+            mood = Mood::Lodge(m);
         }
         l.set_mood(mood);
         let props = s.zone.props.as_ref();
@@ -2220,6 +2241,20 @@ impl Game {
     }
 }
 
+/// A zone's name for lists (party rows, travel): a lodging is "<owner>'s Lodging".
+pub(super) fn zone_label(s: &Session, zone: &str) -> String {
+    if let Some(o) = crate::logic::lodging::owner_of(zone) {
+        return match s.zone.party.get(&PlayerId(o)) {
+            Some(m) => format!("{}'s Lodging", m.name),
+            None => "a Lodging".to_owned(),
+        };
+    }
+    s.zone
+        .world
+        .zone(zone)
+        .map_or_else(|| zone.to_owned(), |z| z.name.clone())
+}
+
 /// "Travel to <ally> (<zone name>)" entries: party members currently in other zones.
 /// Party members in other zones (label, zone, who), for the Sounding's well menu.
 pub(super) fn ally_targets_pub(s: &Session) -> Vec<(String, String, PlayerId)> {
@@ -2239,7 +2274,8 @@ fn ally_targets(s: &Session) -> Vec<(String, String, PlayerId)> {
             .world
             .zone(z)
             .map(|d| d.name.clone())
-            .or_else(|| crate::logic::sounding::RoomId::parse(z).map(|r| r.name()));
+            .or_else(|| crate::logic::sounding::RoomId::parse(z).map(|r| r.name()))
+            .or_else(|| crate::logic::lodging::is_lodge(z).then(|| zone_label(s, z)));
         if *z != s.zone.zone_id
             && let Some(name) = name
             && seen.insert((m.name.clone(), z.clone()))

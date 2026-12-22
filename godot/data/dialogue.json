@@ -778,6 +778,20 @@
        "goto": "offer_odile_ledger"
       },
       {
+       "goto": "offer_place",
+       "say": "Is there a room for me?",
+       "when": {
+        "all": [
+         {
+          "new": "a_place_of_your_own"
+         },
+         {
+          "done": "kindred_flames"
+         }
+        ]
+       }
+      },
+      {
        "say": "Goodbye."
       }
      ]
@@ -793,6 +807,23 @@
          "start": "odile_ledger"
         }
        ]
+      },
+      {
+       "say": "Later."
+      }
+     ]
+    },
+    {
+     "id": "offer_place",
+     "say": "There is! Every lamp-keeper gets a door. Yours is on the ledge above the Trial Gate. Go and see; the ledger by the door lets you arrange things.",
+     "choices": [
+      {
+       "do": [
+        {
+         "start": "a_place_of_your_own"
+        }
+       ],
+       "say": "Show me."
       },
       {
        "say": "Later."
@@ -2787,6 +2818,17 @@
    "lines": [
     {
      "say": "A sighting from the high ledge! The Galewell's twice as deep as I'd drawn it. Back to the drawing board. Literally."
+    }
+   ]
+  },
+  "odile_place_done": {
+   "npc": "odile",
+   "lines": [
+    {
+     "say": "Settled in? Good. A room is only a room until you put something of yours in it."
+    },
+    {
+     "say": "Take these from the old storeroom: a table, a chair, a rug, a lantern, some books. Bram sells more, and the stations can make them."
     }
    ]
   }

@@ -125,19 +125,26 @@ trials-eight|300||eight players start the Tethered Hall together: tethers of fou
 trials-pilot-lantern|420||Gloam Crossing with two human-like pilots (real keys, real damage, no teamwork): the gloom bites whoever leaves the light, hits on the bearer dim the flame on both clients, no trade prompt mid-run
 trials-week|150||trials solo: the week turns while the featured trial runs; the bonus it began with is still paid
 trials-abandon|180||a run everyone left mid-way, entered again by its id while the relay remembers it: no stale lobby, back to the Trial Gate
-critical-path|3000|nightly|the main path's fights with the human-like pilot (real keys, real damage) at each zone's level: every story zone from Mossgate to the Breathing Hall swept for 4 min, the three bosses fought to the end; prints downs per zone (difficulty spikes); fails on a zone that can't be played or a boss that can't be beaten
+critical-path|3000|nightly measure|the main path's fights with the human-like pilot (real keys, real damage) at each zone's level: every story zone from Mossgate to the Breathing Hall swept for 4 min, the three bosses fought to the end; prints downs per zone (difficulty spikes); fails on a zone that can't be played or a boss that can't be beaten
+lodge-solo|90|core|lodgings solo: the hub door into your own room, a sparse room bought and placed through the room rules; after a restart the room is the same (hash); Odile's quest counts it and pays its five furnishings
+lodge-visit|240||lodgings co-op: a visitor knocks at the hub door, is let in, sees the owner's room and every live edit (same layout hash as the owner)
+lodge-owner-leaves|240||lodgings co-op: the owner walks out while a visitor is inside, then disconnects: the visitor keeps the last layout, read-only, without errors
+lodge-door|240||lodgings co-op: a party-only door admits a player who met the owner and refuses one who didn't; a closed door refuses everyone
+lodge-guestbook|240||lodgings co-op: a visitor signs the guest book and admires the room (Kinship for both, once a day); the note survives the owner's restart; a second admire the same day is refused
+lodge-eight|300||lodgings co-op: eight players in one room (five knock at the door, two follow the owner in from the Party window); all seven end on the owner's layout after live edits
+lodge-hostile|240||lodgings co-op: an owner's client sends hostile layouts (thousands of pieces, junk ids and text) and an oversized note: the visitor clamps them, keeps running, and follows the next real edit
 monkey|240|nightly|30 min of random input solo (keys, menus, dialogue, stations): no errors, no stuck player, no bad numbers, the save loads
 monkey-coop|300|nightly|four clients of random input in one world for 2.5 min: no errors, no stuck player, no bad numbers, saves load
 perf|1800|perf|release build: perf harness budget scenes (scripts/perf.sh --check budget, 3 runs each) within scripts/perf-budgets.txt
 "
-STAGE_GROUPS="core nightly full export perf"
+STAGE_GROUPS="core nightly full export perf measure"
 
 stage_names() { echo "$STAGES" | awk -F'|' 'NF>2{print $1}'; }
 stage_field() { echo "$STAGES" | awk -F'|' -v s="$1" -v f="$2" '$1==s{print $f}'; }
 in_group() { # stage group
   # `full` is every stage except the perf budgets (they want the machine to themselves).
   if [ "$2" = full ]; then
-    case " $(stage_field "$1" 3) " in *" perf "*) return 1 ;; esac
+    case " $(stage_field "$1" 3) " in *" perf "* | *" measure "*) return 1 ;; esac
     return 0
   fi
   case " $(stage_field "$1" 3) " in *" $2 "*) return 0 ;; esac
@@ -1229,6 +1236,208 @@ stage_trials-abandon() {
   stop_client "$A"; stop_client "$B"
   ! grep -q "\[trial\] bell rung" "$D/b.log" || fail "Bravo rang the bell of an abandoned run"
   for l in a b; do no_errors "$D/$l.log" || fail "errors in $l"; done
+}
+
+# ---- Lodgings (docs/LODGINGS.md) --------------------------------------------------------------
+# Hash of the room a log last showed (`hash=XXXXXXXX` of the last matching line).
+lodge_hash() { grep -o "$2.*hash=[0-9a-f]*" "$1" | tail -1 | sed 's/.*hash=//'; }
+
+stage_lodge-solo() {
+  local L1="$D/decorate.log" L2="$D/check.log"
+  # Odile's quest is active: going home and placing a piece are its first two objectives.
+  gd --quit-after 3000 -- --solo --zone=hub --lodge-decorate=sparse --lodge-quit --quest-done=first_light,moss_and_teeth,kindred_flames --quest-start=a_place_of_your_own --profile=lodge-solo >"$L1" 2>&1
+  grep -q "\[quest\] progress a_place_of_your_own #1 1/1" "$L1" || fail "placing a furnishing did not count for Odile's quest"
+  grep -q "\[lodge\] entered lodge-0 (owner #0, mine" "$L1" || fail "never entered the own lodging"
+  grep -qE "\[lodge\] decorated sparse: bought=[0-9]+ placed=6 refused=0" "$L1" || { grep "\[lodge\]" "$L1" | tail -5; fail "the sparse plan was not placed"; }
+  grep -q "\[lodge\] bot done" "$L1" || fail "the decorating bot did not finish"
+  local H
+  H=$(lodge_hash "$L1" "\[lodge\] decorated")
+  [ -n "$H" ] || fail "no layout hash"
+  gd --quit-after 1500 -- --solo --zone=hub --lodge-check --profile=lodge-solo >"$L2" 2>&1
+  grep -qE "\[lodge\] room check: items=6 wall=0 floor=0 .* hash=$H" "$L2" || { grep "\[lodge\]" "$L2" | tail -3; fail "the room changed after a restart (want hash $H)"; }
+  # Tell Odile: the quest completes and its five furnishings are earned.
+  local L3="$D/odile.log"
+  gd --quit-after 1500 -- --solo --zone=hub --bot --route= --quest-talk=odile@2 --profile=lodge-solo >"$L3" 2>&1
+  grep -q "\[quest\] complete a_place_of_your_own" "$L3" || fail "Odile's quest did not complete"
+  [ "$(grep -c "\[lodge\] earned furnishing" "$L3")" -eq 5 ] || fail "the quest's five furnishings were not earned"
+  for l in "$L1" "$L2" "$L3"; do no_errors "$l" || fail "errors in $(basename "$l")"; done
+  echo "   room hash $H after a restart; Odile's quest done"
+}
+
+# Alpha owns the room and edits it live; visitors knock at the hub door.
+lodge_owner() { # tag log extra-flags...
+  local T="$1" LOG="$2"; shift 2
+  gd --quit-after 40000 -- --connect="$URL" --world="lodge$T" --zone=hub --name=Alpha --bot --route= --invulnerable "$@" --profile="lodge$T-a" >"$LOG" 2>&1 &
+  LODGE_A=$!
+}
+lodge_visitor() { # tag name log extra-flags...
+  local T="$1" N="$2" LOG="$3"; shift 3
+  gd --quit-after 40000 -- --connect="$URL" --world="lodge$T" --zone=hub --name="$N" --bot --route= --invulnerable "$@" --profile="lodge$T-$N" >"$LOG" 2>&1 &
+  LODGE_V=$!
+}
+
+stage_lodge-visit() {
+  start_server
+  lodge_owner v "$D/a.log" --lodge-home --lodge-wait=2 --lodge-edits=6
+  local A=$LODGE_A
+  wait_log "$D/a.log" "\[lodge\] entered lodge-" 300 || fail "Alpha never went home"
+  lodge_visitor v Bravo "$D/b.log" --lodge-visit=Alpha
+  local B=$LODGE_V
+  wait_log "$D/b.log" "\[lodge\] knocking on Alpha's door" 300 || fail "Bravo never knocked"
+  wait_log "$D/b.log" "\[lodge\] Alpha opened the door" 300 || fail "Alpha never let Bravo in"
+  wait_log "$D/b.log" "\[lodge\] entered lodge-.*(owner #" 300 || fail "Bravo never entered the room"
+  wait_log "$D/a.log" "\[lodge\] edits done" 600 || fail "Alpha's edits did not finish"
+  local H
+  H=$(lodge_hash "$D/a.log" "\[lodge\] edits done")
+  wait_log "$D/b.log" "\[lodge\] layout from #[0-9]*: .*hash=$H" 300 || { grep "\[lodge\] layout from" "$D/b.log" | tail -3; fail "Bravo never saw Alpha's last edit ($H)"; }
+  local N
+  N=$(grep -c "\[lodge\] layout from #" "$D/b.log")
+  [ "$N" -ge 4 ] || fail "Bravo saw only $N layouts (live edits not followed)"
+  stop_client "$A"; stop_client "$B"
+  for l in a b; do no_errors "$D/$l.log" || fail "errors in $l"; done
+  echo "   Bravo followed $N layouts to hash $H"
+}
+
+stage_lodge-owner-leaves() {
+  start_server
+  lodge_owner l "$D/a.log" --lodge-home --lodge-wait=2 --lodge-edits=2 --lodge-leave-after=2
+  local A=$LODGE_A
+  wait_log "$D/a.log" "\[lodge\] entered lodge-" 300 || fail "Alpha never went home"
+  lodge_visitor l Bravo "$D/b.log" --lodge-visit=Alpha
+  local B=$LODGE_V
+  wait_log "$D/a.log" "\[lodge\] edits done" 600 || fail "Alpha's edits did not finish"
+  local H
+  H=$(lodge_hash "$D/a.log" "\[lodge\] edits done")
+  wait_log "$D/a.log" "\[lodge\] owner walks out" 300 || fail "Alpha never walked out"
+  wait_log "$D/b.log" "\[lodge\] the owner #[0-9]* is not in the room (elsewhere): keeping layout rev=[0-9]* hash=$H" 300 || { grep "\[lodge\]" "$D/b.log" | tail -4; fail "Bravo did not keep the last layout ($H) when Alpha walked out"; }
+  wait_log "$D/a.log" "\[zone\] entered hub" 300 || fail "Alpha never got back to the hub"
+  # Then Alpha's client drops: Bravo stays, read-only, without errors.
+  stop_client "$A" KILL
+  wait_log "$D/server.log" "left.*player.*1" 300 || fail "the relay never saw Alpha drop"
+  # Bravo keeps running in the room (two more status lines, no zone change).
+  local Z S
+  Z=$(grep -c "\[zone\] entered" "$D/b.log")
+  S=$(grep -c "\[status\]" "$D/b.log")
+  for _ in $(seq 100); do [ "$(grep -c "\[status\]" "$D/b.log")" -ge $((S + 2)) ] && break; sleep 0.2; done
+  [ "$(grep -c "\[status\]" "$D/b.log")" -ge $((S + 2)) ] || fail "Bravo stopped running after Alpha dropped"
+  [ "$(grep -c "\[zone\] entered" "$D/b.log")" -eq "$Z" ] || fail "Bravo was moved out of the room"
+  stop_client "$B"
+  no_errors "$D/b.log" || fail "errors in b"
+  echo "   Bravo kept hash $H after Alpha walked out and dropped"
+}
+
+stage_lodge-door() {
+  start_server
+  # Alpha (party only) waits in the hub for Charlie, then goes home; Echo's door is closed.
+  lodge_owner d "$D/a.log" --lodge-home --lodge-home-wait=2 --lodge-door=party
+  local A=$LODGE_A
+  lodge_visitor d Charlie "$D/c.log" --lodge-visit=Alpha
+  local C=$LODGE_V
+  wait_log "$D/c.log" "\[lodge\] Alpha opened the door" 300 || { grep "\[lodge\]" "$D/c.log" | tail -3; fail "Charlie (met Alpha) was not let in"; }
+  wait_log "$D/a.log" "\[lodge\] door set to Party only" 300 || fail "Alpha's door was not set"
+  gd --quit-after 40000 -- --connect="$URL" --world=lodged --zone=hub --name=Echo --bot --route= --invulnerable --lodge-home --lodge-door=closed --profile=lodged-e >"$D/e.log" 2>&1 &
+  local E=$!
+  wait_log "$D/e.log" "\[lodge\] door set to Closed" 300 || fail "Echo's door was not closed"
+  # Bravo never shared a zone with Alpha: refused by the party-only door.
+  lodge_visitor d Bravo "$D/b.log" --lodge-visit=Alpha
+  local B=$LODGE_V
+  wait_log "$D/b.log" "\[lodge\] refused by Alpha: The door is open to party members only" 300 || { grep "\[lodge\]" "$D/b.log" | tail -3; fail "Bravo was not refused by the party-only door"; }
+  lodge_visitor d Foxtrot "$D/f.log" --lodge-visit=Echo
+  local F=$LODGE_V
+  wait_log "$D/f.log" "\[lodge\] refused by Echo: The door is closed" 300 || fail "Foxtrot was not refused by the closed door"
+  grep -q "\[lodge\] entered lodge-" "$D/b.log" && fail "Bravo got into Alpha's room"
+  grep -q "\[lodge\] entered lodge-" "$D/f.log" && fail "Foxtrot got into Echo's room"
+  stop_client "$A"; stop_client "$B"; stop_client "$C"; stop_client "$E"; stop_client "$F"
+  for l in a b c e f; do no_errors "$D/$l.log" || fail "errors in $l"; done
+}
+
+stage_lodge-guestbook() {
+  start_server
+  lodge_owner g "$D/a.log" --lodge-home
+  local A=$LODGE_A
+  wait_log "$D/a.log" "\[lodge\] entered lodge-" 300 || fail "Alpha never went home"
+  lodge_visitor g Bravo "$D/b.log" --lodge-visit=Alpha "--lodge-sign=Lovely room, Alpha!" --lodge-admire
+  local B=$LODGE_V
+  wait_log "$D/a.log" "\[lodge\] note from Bravo: Lovely room, Alpha!" 300 || fail "Alpha never got Bravo's note"
+  wait_log "$D/a.log" "\[lodge\] admired by Bravo (counted)" 300 || fail "Alpha's room was not admired"
+  wait_log "$D/a.log" "\[lodge\] kinship for an admire (owner)" 50 || fail "no Kinship for the owner"
+  wait_log "$D/b.log" "\[lodge\] kinship for an admire (visitor)" 300 || fail "no Kinship for the visitor"
+  stop_client "$B"
+  # Bravo comes back the same day: a second admire is refused before anything is sent.
+  lodge_visitor g Bravo "$D/b2.log" --lodge-visit=Alpha --lodge-admire
+  local B2=$LODGE_V
+  wait_log "$D/b2.log" "\[lodge\] already admired Alpha's room today" 300 || fail "a second admire the same day was not refused"
+  stop_client "$B2"
+  stop_client "$A"
+  [ "$(grep -c "\[lodge\] admired by Bravo" "$D/a.log")" -eq 1 ] || fail "Alpha counted more than one admire"
+  # The note is in Alpha's save.
+  gd --quit-after 2000 -- --connect="$URL" --world=lodgeg --zone=hub --name=Alpha --bot --route= --lodge-check --profile=lodgeg-a >"$D/a2.log" 2>&1
+  grep -qE "\[lodge\] room check: .* book=1 " "$D/a2.log" || { grep "room check" "$D/a2.log"; fail "the guest book note was not saved"; }
+  for l in a b b2 a2; do no_errors "$D/$l.log" || fail "errors in $l"; done
+}
+
+stage_lodge-eight() {
+  start_server
+  lodge_owner 8 "$D/a.log" --lodge-home --lodge-wait=8 --lodge-edits=3
+  local A=$LODGE_A pids=() i
+  wait_log "$D/a.log" "\[lodge\] entered lodge-" 300 || fail "Alpha never went home"
+  # Five knock at the hub door; two follow Alpha in from the Party window (travel to player,
+  # knocking on arrival).
+  for i in 2 3 4 5 6; do
+    lodge_visitor 8 "V$i" "$D/v$i.log" --lodge-visit=Alpha
+    pids+=("$LODGE_V")
+  done
+  for i in 7 8; do
+    lodge_visitor 8 "V$i" "$D/v$i.log" --travel-to-player=6
+    pids+=("$LODGE_V")
+  done
+  for i in 2 3 4 5 6 7 8; do
+    wait_log "$D/v$i.log" "\[lodge\] entered lodge-" 600 || fail "V$i never got in"
+  done
+  for i in 7 8; do
+    grep -q "\[party\] travel channel to Alpha" "$D/v$i.log" || fail "V$i did not come by the Party window"
+  done
+  wait_log "$D/a.log" "\[lodge\] edits done: rev=[0-9]* visitors=7" 900 || { grep "\[lodge\]" "$D/a.log" | tail -3; fail "Alpha's edits with seven visitors did not finish"; }
+  local H
+  H=$(lodge_hash "$D/a.log" "\[lodge\] edits done")
+  for i in 2 3 4 5 6 7 8; do
+    wait_log "$D/v$i.log" "\[lodge\] layout from #[0-9]*: .*hash=$H" 300 || fail "V$i did not end on Alpha's layout ($H)"
+  done
+  stop_client "$A"
+  for i in "${pids[@]}"; do stop_client "$i"; done
+  no_errors "$D/a.log" || fail "errors in a"
+  for i in 2 3 4 5 6 7 8; do no_errors "$D/v$i.log" || fail "errors in V$i"; done
+  echo "   eight in one room, all on hash $H"
+}
+
+stage_lodge-hostile() {
+  start_server
+  lodge_owner h "$D/a.log" --lodge-home --lodge-wait=2 --lodge-hostile --lodge-edits=1
+  local A=$LODGE_A
+  wait_log "$D/a.log" "\[lodge\] entered lodge-" 300 || fail "Alpha never went home"
+  lodge_visitor h Bravo "$D/b.log" --lodge-visit=Alpha
+  local B=$LODGE_V
+  wait_log "$D/a.log" "\[lodge\] hostile layout 3 sent" 600 || fail "the hostile layouts were not sent"
+  wait_log "$D/b.log" "\[lodge\] layout from #[0-9]*: rev=[0-9]*000 items=[0-9]* dropped=[0-9][0-9][0-9][0-9]" 300 || { grep "\[lodge\]" "$D/b.log" | tail -4; fail "Bravo did not clamp a hostile layout"; }
+  grep -E "\[lodge\] layout from #[0-9]*: rev=[0-9]*000 items=([0-9]+)" "$D/b.log" | grep -qE "items=([0-9]|[1-5][0-9]|6[0-4]) " || fail "a hostile layout kept too many pieces"
+  wait_log "$D/a.log" "\[lodge\] edits done" 600 || fail "Alpha's edit after the hostile layouts did not happen"
+  local H
+  H=$(lodge_hash "$D/a.log" "\[lodge\] edits done")
+  wait_log "$D/b.log" "\[lodge\] layout from #[0-9]*: .*hash=$H" 300 || fail "Bravo did not follow the real edit after the hostile layouts ($H)"
+  grep -q "\[lodge\] note from Alpha: xxxx" "$D/b.log" || fail "the oversized note was not cut and kept"
+  grep -qE "\[lodge\] note from Alpha: x{81}" "$D/b.log" && fail "an oversized note was kept whole"
+  # Last, a layout over the relay's message limit: the relay drops Alpha, Bravo carries on.
+  wait_log "$D/a.log" "\[lodge\] hostile layout 4 sent .*over" 300 || fail "the oversized layout was not sent"
+  wait_log "$D/b.log" "\[lodge\] the owner #[0-9]* is not in the room (offline)" 300 || fail "Bravo did not notice the relay dropping Alpha"
+  local S
+  S=$(grep -c "\[status\]" "$D/b.log")
+  for _ in $(seq 100); do [ "$(grep -c "\[status\]" "$D/b.log")" -ge $((S + 2)) ] && break; sleep 0.2; done
+  [ "$(grep -c "\[status\]" "$D/b.log")" -ge $((S + 2)) ] || fail "Bravo stopped running"
+  grep -q "\[lodge\] layout from #[0-9]*: rev=[0-9]*4000 " "$D/b.log" && fail "the oversized layout got through"
+  stop_client "$A"; stop_client "$B"
+  no_errors "$D/b.log" || fail "errors in b"
+  grep -q "panicked" "$D/a.log" && fail "Alpha panicked"
+  echo "   $(grep -o "layout from #[0-9]*: rev=[0-9]*000 items=[0-9]* dropped=[0-9]*" "$D/b.log" | head -1)"
 }
 
 stage_kit-coop() {

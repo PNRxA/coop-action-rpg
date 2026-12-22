@@ -1150,6 +1150,36 @@
    "duration": 0.9,
    "influence": 0.55,
    "text": "Lantern flame catching and swelling, a soft whoosh of fire with a warm glassy hum, game sfx, dry"
+  },
+  "ui/lodge_place": {
+   "event": "lodge_place",
+   "duration": 0.5,
+   "influence": 0.6,
+   "text": "Small wooden furniture set down on a plank floor, a soft solid thunk with a tiny wobble, cozy game sfx, dry"
+  },
+  "ui/lodge_pickup": {
+   "event": "lodge_pickup",
+   "duration": 0.5,
+   "influence": 0.6,
+   "text": "Light wooden object lifted off a floor, a quick soft scrape and lift, cozy game sfx, dry"
+  },
+  "ui/lodge_flip": {
+   "event": "lodge_flip",
+   "duration": 0.5,
+   "influence": 0.6,
+   "text": "Small piece of furniture swivelled around, a short creak and quick swish, cozy game sfx, dry"
+  },
+  "ui/lodge_store": {
+   "event": "lodge_store",
+   "duration": 0.5,
+   "influence": 0.6,
+   "text": "Object tucked into a wooden storage chest, a soft rustle and a gentle lid tap, cozy game sfx, dry"
+  },
+  "world/lodge_door": {
+   "event": "lodge_door",
+   "duration": 1.2,
+   "influence": 0.55,
+   "text": "Old wooden cottage door opening with a gentle creak, then the latch clicking shut, cozy fantasy game sfx, dry"
   }
  }
 }

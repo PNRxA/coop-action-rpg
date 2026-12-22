@@ -125,6 +125,30 @@ pub enum GateTrigger {
     Trial(u8),
 }
 
+/// Lodging objects (`ObjKind::Lodge`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum LodgeObj {
+    /// Lanternrest's lodging door (Up: your room, or visit a friend's).
+    Door,
+    /// A room's door out (Up: leave to Lanternrest).
+    Exit,
+    /// Bram's furnishing cart (Up: buy furnishings).
+    Cart,
+    /// A room's ledger (Up: decorate, styles, the door, the guest book; visitors: sign, admire).
+    Ledger,
+}
+
+impl LodgeObj {
+    pub fn tag(self) -> &'static str {
+        match self {
+            LodgeObj::Door => "lodgings",
+            LodgeObj::Exit => "lodge_exit",
+            LodgeObj::Cart => "furnisher",
+            LodgeObj::Ledger => "ledger",
+        }
+    }
+}
+
 #[derive(Debug, Clone, PartialEq)]
 pub enum ObjKind {
     /// Player spawn (exactly one per zone): where you appear when entering without an exit.
@@ -220,6 +244,9 @@ pub enum ObjKind {
     TrialLantern,
     /// The altar the lantern is carried to (Gloam Crossing).
     TrialAltar,
+    /// Lodgings (`logic/lodging`): the hub's door, a room's way out, Bram's furnishing cart,
+    /// a room's ledger.
+    Lodge(LodgeObj),
 }
 
 impl ObjKind {
@@ -365,6 +392,10 @@ impl ObjKind {
             "trial_bell" => ObjKind::TrialBell,
             "trial_lantern" => ObjKind::TrialLantern,
             "trial_altar" => ObjKind::TrialAltar,
+            "lodgings" => ObjKind::Lodge(LodgeObj::Door),
+            "lodge_exit" => ObjKind::Lodge(LodgeObj::Exit),
+            "furnisher" => ObjKind::Lodge(LodgeObj::Cart),
+            "ledger" => ObjKind::Lodge(LodgeObj::Ledger),
             "plate" => ObjKind::Plate(
                 args.first()
                     .and_then(|n| n.parse::<u8>().ok())
@@ -804,9 +835,11 @@ impl ZoneDef {
                             | ObjKind::Npc(_)
                             | ObjKind::Station(Station::Mirror)
                             | ObjKind::TrialGate
+                            | ObjKind::Lodge(_)
                     ) {
                         return Err(err(
-                            "place: only `node`, `station`, `npc`, `mirror` and `trials` objects"
+                            "place: only `node`, `station`, `npc`, `mirror`, `trials` and lodging \
+                             objects"
                                 .into(),
                         ));
                     }
@@ -906,6 +939,7 @@ impl ZoneDef {
                             ObjKind::Plate(_) => "plate",
                             ObjKind::TrialLantern => "lantern",
                             ObjKind::TrialAltar => "altar",
+                            ObjKind::Lodge(o) => o.tag(),
                             ObjKind::Conveyor { .. } => "conveyor",
                             ObjKind::Hidden => "hidden",
                             ObjKind::Npc(_) => "npc",
@@ -959,6 +993,7 @@ impl ZoneDef {
                 ObjKind::Node { .. } => "node",
                 ObjKind::Npc(_) => "npc",
                 ObjKind::TrialGate => "trials",
+                ObjKind::Lodge(o) => o.tag(),
                 _ => "station",
             };
             let n = counters.entry(tag).or_default();

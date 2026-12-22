@@ -812,7 +812,9 @@ impl Game {
                         Crafted::Dye(d) => {
                             format!("{} dye", cosmetics::dye(&d).map_or("?", |d| d.name))
                         }
-                        Crafted::Feast(_) | Crafted::Cosmetic(_) => r.name(),
+                        Crafted::Feast(_) | Crafted::Cosmetic(_) | Crafted::Furnishing(_) => {
+                            r.name()
+                        }
                     };
                     ("forge_craft", format!("Crafted {what}"))
                 })

@@ -30,6 +30,7 @@ pub mod inventory;
 pub mod items;
 pub mod kit;
 pub mod level;
+pub mod lodging;
 pub mod loot;
 pub mod math;
 pub mod monkey;

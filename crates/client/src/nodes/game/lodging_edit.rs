@@ -1,0 +1,717 @@
+//! Decorating a lodging (the owner, in their own room): a cursor on the room's grid, the
+//! pieces in storage along a palette, place / pick up / flip / store, with the keyboard, the
+//! mouse or a gamepad. Every change goes through `logic::lodging::layout` (the same rules a
+//! visitor's client checks), is saved and sent to the room (rate-limited).
+//!
+//! | | keyboard | gamepad | mouse |
+//! | --- | --- | --- | --- |
+//! | move the cursor | arrows / WASD | D-pad / stick | move |
+//! | place / pick up | Space / Enter | (A) | left click |
+//! | flip | J / X | (X) | right click |
+//! | put back into storage | Q | (Y) | - |
+//! | previous / next piece | G / Shift | LB / RB | click the palette |
+//! | done | Esc | (B) / Start | the Done button |
+
+use godot::classes::control::{LayoutPreset, MouseFilter};
+use godot::classes::text_server::AutowrapMode;
+use godot::classes::{
+    Button, Control, HBoxContainer, Input, Label, Line2D, PanelContainer, Sprite2D, VBoxContainer,
+};
+use godot::global::MouseButton;
+use godot::prelude::*;
+
+use super::lodging::{CELL, cell_px, px_cell, tex};
+use super::{Game, Session};
+use crate::logic::lodging::catalog::catalog;
+use crate::logic::lodging::layout::{self, GRID_H, GRID_W, PlaceError, Placed};
+use crate::logic::math::V2;
+use crate::nodes::{audio, gv, theme};
+
+/// Palette buttons shown at once.
+const PAL_SHOWN: usize = 9;
+/// The panel's top edge at the bottom of the screen, and at the top: it moves out of the way of
+/// the cursor (low while working on the upper half of the room, high for the floor).
+const PANEL_LOW: f32 = 360.0 - 92.0;
+const PANEL_HIGH: f32 = 4.0;
+
+/// What the cursor carries: a piece from storage (`from: None`) or one picked up from the room.
+#[derive(Clone)]
+struct Held {
+    placed: Placed,
+    from: Option<(u8, u8)>,
+}
+
+pub(super) struct Edit {
+    cx: i32,
+    cy: i32,
+    held: Option<Held>,
+    /// Palette selection (index into the stored pieces).
+    pal: usize,
+    panel: Gd<Control>,
+    budget: Gd<Label>,
+    info: Gd<Label>,
+    pal_row: Gd<HBoxContainer>,
+    cursor: Gd<Line2D>,
+    ghost: Gd<Sprite2D>,
+    repeat: f32,
+    mouse: Vector2,
+    buttons_prev: (bool, bool),
+    msg: Option<(String, f32)>,
+}
+
+impl Edit {
+    pub fn focus(&self) -> V2 {
+        cell_px(self.cx as f32 + 0.5, self.cy as f32 + 2.0)
+    }
+}
+
+fn just(a: &str) -> bool {
+    Input::singleton().is_action_just_pressed(a)
+}
+
+impl Game {
+    pub(super) fn lodging_open_edit(&mut self, s: &mut Session) {
+        if !s.lodging.in_own() || s.lodging.edit.is_some() {
+            return;
+        }
+        let mut panel = Control::new_alloc();
+        panel.set_anchors_preset(LayoutPreset::FULL_RECT);
+        panel.set_mouse_filter(MouseFilter::IGNORE);
+        theme::apply(&mut panel);
+        let mut frame = PanelContainer::new_alloc();
+        let mut col = VBoxContainer::new_alloc();
+        col.add_theme_constant_override("separation", 2);
+        let mut top = HBoxContainer::new_alloc();
+        let mut title = Label::new_alloc();
+        title.set_text("Decorating");
+        title.add_theme_color_override("font_color", theme::COL_ACCENT);
+        top.add_child(&title);
+        let mut budget = Label::new_alloc();
+        budget.add_theme_font_size_override("font_size", theme::FONT_SMALL);
+        budget.add_theme_color_override("font_color", theme::COL_DIM);
+        budget.set_h_size_flags(godot::classes::control::SizeFlags::EXPAND_FILL);
+        budget.set_horizontal_alignment(godot::global::HorizontalAlignment::RIGHT);
+        top.add_child(&budget);
+        let gd = self.to_gd();
+        let mut done = crate::nodes::ui::button("Done");
+        done.add_theme_font_size_override("font_size", theme::FONT_SMALL);
+        done.set_focus_mode(godot::classes::control::FocusMode::NONE);
+        done.signals()
+            .pressed()
+            .connect_other(&gd, |g: &mut Self| g.lodging_edit_done_clicked());
+        top.add_child(&done);
+        col.add_child(&top);
+        let mut pal_row = HBoxContainer::new_alloc();
+        pal_row.add_theme_constant_override("separation", 2);
+        pal_row.set_custom_minimum_size(Vector2::new(0.0, 30.0));
+        col.add_child(&pal_row);
+        let mut info = Label::new_alloc();
+        info.add_theme_font_size_override("font_size", theme::FONT_SMALL);
+        info.set_autowrap_mode(AutowrapMode::WORD_SMART);
+        info.set_custom_minimum_size(Vector2::new(600.0, 10.0));
+        col.add_child(&info);
+        let mut hint = Label::new_alloc();
+        hint.add_theme_font_size_override("font_size", theme::FONT_SMALL);
+        hint.add_theme_color_override("font_color", theme::COL_DIM);
+        hint.set_autowrap_mode(AutowrapMode::WORD_SMART);
+        hint.set_custom_minimum_size(Vector2::new(600.0, 0.0));
+        hint.set_text(&super::coop::hint_line(&[
+            ("leftright", ""),
+            ("updown", "move"),
+            ("jump", "place / pick up"),
+            ("attack", "flip"),
+            ("use_potion", "store"),
+            ("ping", "prev"),
+            ("dash", "next piece"),
+            ("back", "done"),
+        ]));
+        col.add_child(&hint);
+        frame.add_child(&col);
+        frame.set_position(Vector2::new(theme::SCREEN_MARGIN, PANEL_LOW));
+        frame.set_custom_minimum_size(Vector2::new(640.0 - 2.0 * theme::SCREEN_MARGIN, 0.0));
+        panel.add_child(&frame);
+        s.lodging.layer.add_child(&panel);
+        let mut cursor = Line2D::new_alloc();
+        cursor.set_width(1.0);
+        cursor.set_default_color(Color::from_rgba8(255, 230, 150, 230));
+        cursor.set_z_index(40);
+        cursor.set_material(&crate::nodes::lighting::unshaded_material());
+        let mut ghost = Sprite2D::new_alloc();
+        ghost.set_centered(false);
+        ghost.set_z_index(39);
+        ghost.set_material(&crate::nodes::lighting::unshaded_material());
+        if let Some(t) = tex("res://assets/lodgings/furnishings.png") {
+            ghost.set_texture(&t);
+        }
+        ghost.set_region_enabled(true);
+        ghost.set_visible(false);
+        if let Some(r) = &mut s.zone.root {
+            r.add_child(&cursor);
+            r.add_child(&ghost);
+        }
+        let feet = s.player.bind().feet();
+        let (cx, _) = px_cell(feet);
+        s.lodging.edit = Some(Edit {
+            cx: cx.clamp(0, i32::from(GRID_W) - 1),
+            cy: 0,
+            held: None,
+            pal: 0,
+            panel,
+            budget,
+            info,
+            pal_row,
+            cursor,
+            ghost,
+            repeat: 0.0,
+            mouse: Vector2::ZERO,
+            buttons_prev: (true, true),
+            msg: None,
+        });
+        audio::play(crate::logic::audio::ev::INVENTORY_OPEN);
+        godot_print!("[lodge] edit mode on");
+        self.lodging_edit_refresh(s);
+    }
+
+    /// Leaves edit mode (a held piece goes back where it was, or into storage).
+    pub(super) fn lodging_close_edit(&mut self, s: &mut Session, sound: bool) {
+        let Some(mut e) = s.lodging.edit.take() else {
+            return;
+        };
+        if let Some(h) = e.held.take()
+            && let Some((x, y)) = h.from
+        {
+            let cat = catalog();
+            let mut p = h.placed;
+            p.x = x;
+            p.y = y;
+            if cat.get(&p.key).is_some() {
+                self.character.lodging.room.items.push(p);
+                self.lodging_changed(s);
+            }
+        }
+        e.panel.queue_free();
+        e.cursor.queue_free();
+        e.ghost.queue_free();
+        if sound {
+            audio::play(crate::logic::audio::ev::INVENTORY_CLOSE);
+        }
+        godot_print!(
+            "[lodge] edit mode off: {} pieces, {} points, hash={:08x}",
+            self.character.lodging.room.items.len(),
+            self.character.lodging.room.budget_used(catalog()),
+            s.lodging.hash
+        );
+    }
+
+    fn lodging_edit_done_clicked(&mut self) {
+        let Some(mut s) = self.session.take() else {
+            return;
+        };
+        self.lodging_close_edit(&mut s, true);
+        self.session = Some(s);
+    }
+
+    fn lodging_edit_palette_clicked(&mut self, i: usize) {
+        let Some(mut s) = self.session.take() else {
+            return;
+        };
+        if let Some(e) = &mut s.lodging.edit {
+            e.pal = i;
+        }
+        self.lodging_edit_take_selected(&mut s);
+        self.session = Some(s);
+    }
+
+    /// Pieces in storage, in catalogue order.
+    fn lodging_stored(&self) -> Vec<(String, usize)> {
+        self.character.lodging.stored(catalog())
+    }
+
+    /// Rebuilds the palette and the labels.
+    pub(super) fn lodging_edit_refresh(&mut self, s: &mut Session) {
+        let cat = catalog();
+        let stored = self.lodging_stored();
+        let room = &self.character.lodging.room;
+        let gd = self.to_gd();
+        let Some(e) = &mut s.lodging.edit else { return };
+        if !stored.is_empty() {
+            e.pal = e.pal.min(stored.len() - 1);
+        }
+        e.budget.set_text(&format!(
+            "budget {}/{}  pieces {}/{}  lights {}/{}",
+            room.budget_used(cat),
+            layout::BUDGET,
+            room.items.len(),
+            layout::MAX_PIECES,
+            room.lights(cat),
+            layout::MAX_LIGHTS
+        ));
+        for mut c in e.pal_row.get_children().iter_shared() {
+            c.queue_free();
+        }
+        let start = e.pal.saturating_sub(PAL_SHOWN / 2);
+        let start = start.min(stored.len().saturating_sub(PAL_SHOWN));
+        for (i, (key, n)) in stored.iter().enumerate().skip(start).take(PAL_SHOWN) {
+            let mut b = Button::new_alloc();
+            b.set_custom_minimum_size(Vector2::new(56.0, 28.0));
+            b.set_focus_mode(godot::classes::control::FocusMode::NONE);
+            if let Some(icon) = super::lodging::piece_icon(key) {
+                b.set_button_icon(&icon);
+                b.set_expand_icon(true);
+                b.set_icon_alignment(godot::global::HorizontalAlignment::CENTER);
+            }
+            b.set_text(&format!("x{n}"));
+            b.add_theme_font_size_override("font_size", theme::FONT_SMALL);
+            if i == e.pal {
+                theme::set_row(&mut b, true);
+            }
+            b.set_tooltip_text(&cat.get(key).map_or(key.clone(), |d| d.name.clone()));
+            b.signals()
+                .pressed()
+                .connect_other(&gd, move |g: &mut Self| g.lodging_edit_palette_clicked(i));
+            e.pal_row.add_child(&b);
+        }
+        if stored.is_empty() {
+            let mut l = Label::new_alloc();
+            l.set_text("Storage is empty: buy pieces at Bram's cart, craft them, or earn them");
+            l.add_theme_font_size_override("font_size", theme::FONT_SMALL);
+            l.add_theme_color_override("font_color", theme::COL_DIM);
+            e.pal_row.add_child(&l);
+        }
+    }
+
+    fn lodging_edit_msg(s: &mut Session, msg: String) {
+        if let Some(e) = &mut s.lodging.edit {
+            e.msg = Some((msg, 2.5));
+        }
+    }
+
+    /// Takes the selected palette piece onto the cursor.
+    fn lodging_edit_take_selected(&mut self, s: &mut Session) {
+        let stored = self.lodging_stored();
+        let Some(e) = &mut s.lodging.edit else { return };
+        let Some((key, _)) = stored.get(e.pal) else {
+            return;
+        };
+        if let Some(h) = &e.held
+            && h.from.is_some()
+        {
+            return;
+        }
+        e.held = Some(Held {
+            placed: Placed::new(key, 0, 0),
+            from: None,
+        });
+        audio::play(crate::logic::audio::ev::UI_MOVE);
+        self.lodging_edit_refresh(s);
+    }
+
+    /// Where the held piece would go (snapped), and whether it may.
+    fn lodging_edit_target(&self, e: &Edit) -> Option<(u8, u8, Result<(), PlaceError>)> {
+        let cat = catalog();
+        let h = e.held.as_ref()?;
+        let d = cat.get(&h.placed.key)?;
+        let room = &self.character.lodging.room;
+        let x = (e.cx - i32::from(d.w) / 2).clamp(0, i32::from(GRID_W - d.w.min(GRID_W))) as u8;
+        let y = e.cy.clamp(0, i32::from(GRID_H) - 1) as u8;
+        let (x, y) = room.snap(cat, d, x, y, None);
+        let owned = self.character.lodging.owned_count(cat, &d.key);
+        let ok = if h.from.is_none() && room.count_of(&d.key) >= owned {
+            Err(PlaceError::NotOwned)
+        } else {
+            room.check(cat, d, x, y, None)
+        };
+        Some((x, y, ok))
+    }
+
+    pub(super) fn lodging_edit_tick(&mut self, s: &mut Session, dt: f32) {
+        if s.lodging.edit.is_none() {
+            return;
+        }
+        if !s.lodging.in_own() {
+            self.lodging_close_edit(s, false);
+            return;
+        }
+        let input = Input::singleton();
+        // Done / cancel.
+        if just("menu") || just("ui_cancel") {
+            let holding = s.lodging.edit.as_ref().is_some_and(|e| e.held.is_some());
+            if holding {
+                self.lodging_edit_drop_held(s);
+            } else {
+                self.lodging_close_edit(s, true);
+                return;
+            }
+        }
+        // Cursor: keys (with repeat) and the mouse.
+        {
+            let Some(e) = &mut s.lodging.edit else { return };
+            let dirs = [
+                ("move_left", -1, 0),
+                ("move_right", 1, 0),
+                ("move_up", 0, 1),
+                ("move_down", 0, -1),
+            ];
+            let held_any = dirs.iter().any(|(a, _, _)| input.is_action_pressed(*a));
+            let mut step = false;
+            if dirs.iter().any(|(a, _, _)| just(a)) {
+                step = true;
+                e.repeat = 0.3;
+            } else if held_any {
+                e.repeat -= dt;
+                if e.repeat <= 0.0 {
+                    step = true;
+                    e.repeat = 0.05;
+                }
+            }
+            if step {
+                for (a, dx, dy) in dirs {
+                    if input.is_action_pressed(a) {
+                        e.cx += dx;
+                        e.cy += dy;
+                    }
+                }
+            }
+            if let Some(r) = &s.zone.root {
+                let m = r.get_global_mouse_position();
+                let screen = r
+                    .get_viewport()
+                    .map_or(Vector2::ZERO, |v| v.get_mouse_position());
+                let over_panel = e
+                    .panel
+                    .get_child(0)
+                    .and_then(|c| c.try_cast::<Control>().ok())
+                    .is_some_and(|f| f.get_global_rect().contains_point(screen));
+                if (m - e.mouse).length() > 0.5 && !over_panel {
+                    let (cx, cy) = px_cell(V2::new(m.x, m.y));
+                    e.cx = cx;
+                    e.cy = cy;
+                }
+                e.mouse = m;
+            }
+            e.cx = e.cx.clamp(0, i32::from(GRID_W) - 1);
+            e.cy = e.cy.clamp(0, i32::from(GRID_H) - 1);
+            let y = if e.cy < i32::from(GRID_H) / 2 {
+                PANEL_HIGH
+            } else {
+                PANEL_LOW
+            };
+            if let Some(mut f) = e
+                .panel
+                .get_child(0)
+                .and_then(|c| c.try_cast::<Control>().ok())
+                && (f.get_position().y - y).abs() > 0.5
+            {
+                f.set_position(Vector2::new(theme::SCREEN_MARGIN, y));
+            }
+        }
+        // Mouse buttons (edges), over the room only.
+        let (left, right) = (
+            input.is_mouse_button_pressed(MouseButton::LEFT),
+            input.is_mouse_button_pressed(MouseButton::RIGHT),
+        );
+        let over_room = match (&s.zone.root, &s.lodging.edit) {
+            (Some(r), Some(e)) => {
+                let screen = r
+                    .get_viewport()
+                    .map_or(Vector2::ZERO, |v| v.get_mouse_position());
+                !e.panel
+                    .get_child(0)
+                    .and_then(|c| c.try_cast::<Control>().ok())
+                    .is_some_and(|f| f.get_global_rect().contains_point(screen))
+            }
+            _ => false,
+        };
+        let (click_l, click_r) = {
+            let e = s.lodging.edit.as_mut().expect("edit");
+            let c = (
+                left && !e.buttons_prev.0 && over_room,
+                right && !e.buttons_prev.1 && over_room,
+            );
+            e.buttons_prev = (left, right);
+            c
+        };
+        if just("ping") || just("dash") {
+            let n = self.lodging_stored().len().max(1);
+            if let Some(e) = &mut s.lodging.edit {
+                e.pal = if just("ping") {
+                    (e.pal + n - 1) % n
+                } else {
+                    (e.pal + 1) % n
+                };
+                if e.held.as_ref().is_some_and(|h| h.from.is_none()) {
+                    e.held = None;
+                }
+            }
+            self.lodging_edit_refresh(s);
+            self.lodging_edit_take_selected(s);
+        }
+        if just("jump") || just("ui_accept") || click_l {
+            self.lodging_edit_primary(s);
+        }
+        if just("attack") || click_r {
+            self.lodging_edit_flip(s);
+        }
+        if just("use_potion") {
+            self.lodging_edit_store(s);
+        }
+        self.lodging_edit_draw(s, dt);
+    }
+
+    /// Place what is held, or pick up what is under the cursor, or take the selected piece.
+    fn lodging_edit_primary(&mut self, s: &mut Session) {
+        let cat = catalog();
+        let Some(e) = &s.lodging.edit else { return };
+        if e.held.is_some() {
+            let Some((x, y, ok)) = self.lodging_edit_target(e) else {
+                return;
+            };
+            if let Err(err) = ok {
+                audio::play(crate::logic::audio::ev::UI_CANCEL);
+                Self::lodging_edit_msg(s, format!("Can't place it: {err}"));
+                return;
+            }
+            let h = s
+                .lodging
+                .edit
+                .as_mut()
+                .and_then(|e| e.held.take())
+                .expect("held");
+            let mut p = h.placed;
+            p.x = x;
+            p.y = y;
+            // Supports first: a small piece on a surface goes after it (it already is: last).
+            self.character.lodging.room.items.push(p.clone());
+            godot_print!(
+                "[lodge] placed {} at {x},{y}{}",
+                p.key,
+                if h.from.is_some() { " (moved)" } else { "" }
+            );
+            audio::play(crate::logic::audio::ev::LODGE_PLACE);
+            s.quests.push(crate::logic::quests::QuestEvent::Action(
+                crate::logic::quests::data::Action::PlaceFurnishing,
+            ));
+            self.lodging_changed(s);
+            self.lodging_edit_refresh(s);
+            return;
+        }
+        let (cx, cy) = (e.cx, e.cy);
+        let room = &self.character.lodging.room;
+        if let Some(i) = room.at(cat, cx as u8, cy as u8) {
+            match self.character.lodging.room.remove(cat, i) {
+                Ok(p) => {
+                    let from = Some((p.x, p.y));
+                    godot_print!("[lodge] picked up {}", p.key);
+                    if let Some(e) = &mut s.lodging.edit {
+                        e.held = Some(Held { placed: p, from });
+                    }
+                    audio::play(crate::logic::audio::ev::LODGE_PICKUP);
+                    self.lodging_changed(s);
+                    self.lodging_edit_refresh(s);
+                }
+                Err(err) => {
+                    audio::play(crate::logic::audio::ev::UI_CANCEL);
+                    Self::lodging_edit_msg(s, format!("Can't pick it up: {err}"));
+                }
+            }
+        } else {
+            self.lodging_edit_take_selected(s);
+        }
+    }
+
+    fn lodging_edit_flip(&mut self, s: &mut Session) {
+        let cat = catalog();
+        let Some(e) = &mut s.lodging.edit else { return };
+        if let Some(h) = &mut e.held {
+            h.placed.flags ^= 1;
+            audio::play(crate::logic::audio::ev::LODGE_FLIP);
+            return;
+        }
+        let (cx, cy) = (e.cx as u8, e.cy as u8);
+        if let Some(i) = self.character.lodging.room.at(cat, cx, cy) {
+            self.character.lodging.room.flip(i);
+            godot_print!(
+                "[lodge] flipped {}",
+                self.character.lodging.room.items[i].key
+            );
+            audio::play(crate::logic::audio::ev::UI_MOVE);
+            self.lodging_changed(s);
+        }
+    }
+
+    /// Back into storage: what is held, else what is under the cursor.
+    fn lodging_edit_store(&mut self, s: &mut Session) {
+        let cat = catalog();
+        let Some(e) = &mut s.lodging.edit else { return };
+        if let Some(h) = e.held.take() {
+            godot_print!("[lodge] stored {}", h.placed.key);
+            audio::play(crate::logic::audio::ev::LODGE_STORE);
+            self.lodging_edit_refresh(s);
+            return;
+        }
+        let (cx, cy) = (e.cx as u8, e.cy as u8);
+        if let Some(i) = self.character.lodging.room.at(cat, cx, cy) {
+            match self.character.lodging.room.remove(cat, i) {
+                Ok(p) => {
+                    godot_print!("[lodge] stored {}", p.key);
+                    audio::play(crate::logic::audio::ev::LODGE_STORE);
+                    self.lodging_changed(s);
+                    self.lodging_edit_refresh(s);
+                }
+                Err(err) => Self::lodging_edit_msg(s, format!("Can't store it: {err}")),
+            }
+        }
+    }
+
+    /// Esc while holding: a moved piece goes back where it was; a new one back to storage.
+    fn lodging_edit_drop_held(&mut self, s: &mut Session) {
+        let Some(e) = &mut s.lodging.edit else { return };
+        let Some(h) = e.held.take() else { return };
+        if let Some((x, y)) = h.from {
+            let mut p = h.placed;
+            p.x = x;
+            p.y = y;
+            self.character.lodging.room.items.push(p);
+            self.lodging_changed(s);
+        }
+        self.lodging_edit_refresh(s);
+    }
+
+    fn lodging_edit_draw(&mut self, s: &mut Session, dt: f32) {
+        let cat = catalog();
+        let target = s
+            .lodging
+            .edit
+            .as_ref()
+            .and_then(|e| self.lodging_edit_target(e));
+        let room = self.character.lodging.room.clone();
+        let Some(e) = &mut s.lodging.edit else { return };
+        // The cursor: the held piece's outline, else the piece under it, else its cell.
+        let (x0, y0, w, h) = match (&e.held, target) {
+            (Some(hd), Some((x, y, _))) => {
+                let d = cat.get(&hd.placed.key);
+                (
+                    f32::from(x),
+                    f32::from(y),
+                    d.map_or(1.0, |d| f32::from(d.w)),
+                    d.map_or(1.0, |d| f32::from(d.h)),
+                )
+            }
+            _ => match room
+                .at(cat, e.cx as u8, e.cy as u8)
+                .and_then(|i| room.rect(cat, i))
+            {
+                Some(r) => (
+                    f32::from(r.x0),
+                    f32::from(r.y0),
+                    f32::from(r.x1 - r.x0),
+                    f32::from(r.y1 - r.y0),
+                ),
+                None => (e.cx as f32, e.cy as f32, 1.0, 1.0),
+            },
+        };
+        let bl = cell_px(x0, y0);
+        let (pw, ph) = (w * CELL, h * CELL);
+        let pts = PackedVector2Array::from(&[
+            Vector2::new(bl.x, bl.y),
+            Vector2::new(bl.x + pw, bl.y),
+            Vector2::new(bl.x + pw, bl.y - ph),
+            Vector2::new(bl.x, bl.y - ph),
+            Vector2::new(bl.x, bl.y),
+        ]);
+        e.cursor.set_points(&pts);
+        let mut text = String::new();
+        match (&e.held, target) {
+            (Some(hd), Some((_, _, ok))) => {
+                if let Some(d) = cat.get(&hd.placed.key) {
+                    let [ax, ay, aw, ah] = d.atlas;
+                    e.ghost.set_region_rect(Rect2::new(
+                        Vector2::new(f32::from(ax), f32::from(ay)),
+                        Vector2::new(f32::from(aw), f32::from(ah)),
+                    ));
+                    e.ghost.set_flip_h(hd.placed.flipped());
+                    e.ghost.set_position(Vector2::new(bl.x, bl.y - ph));
+                    e.ghost.set_visible(true);
+                    let good = ok.is_ok();
+                    e.ghost.set_modulate(if good {
+                        Color::from_rgba(0.8, 1.0, 0.8, 0.85)
+                    } else {
+                        Color::from_rgba(1.0, 0.5, 0.5, 0.7)
+                    });
+                    e.cursor.set_default_color(if good {
+                        Color::from_rgba8(150, 240, 150, 230)
+                    } else {
+                        Color::from_rgba8(255, 110, 110, 230)
+                    });
+                    text = match ok {
+                        Ok(()) => format!("{}: OK to place here", d.name),
+                        Err(err) => format!("{}: NO, {err}", d.name),
+                    };
+                }
+            }
+            _ => {
+                e.ghost.set_visible(false);
+                e.cursor
+                    .set_default_color(Color::from_rgba8(255, 230, 150, 230));
+                text = match room.at(cat, e.cx as u8, e.cy as u8) {
+                    Some(i) => {
+                        let k = &room.items[i].key;
+                        format!(
+                            "{}: pick up to move, flip, or store",
+                            cat.get(k).map_or(k.as_str(), |d| d.name.as_str())
+                        )
+                    }
+                    None => {
+                        let stored = self.character.lodging.stored(cat);
+                        match stored.get(e.pal) {
+                            Some((k, n)) => format!(
+                                "Selected: {} ({n} in storage). Place picks it up.",
+                                cat.get(k).map_or(k.as_str(), |d| d.name.as_str())
+                            ),
+                            None => "Nothing in storage".to_owned(),
+                        }
+                    }
+                };
+            }
+        }
+        if let Some((m, t)) = &mut e.msg {
+            *t -= dt;
+            if *t > 0.0 {
+                text = m.clone();
+            } else {
+                e.msg = None;
+            }
+        }
+        if e.info.get_text().to_string() != text {
+            e.info.set_text(&text);
+        }
+        let _ = gv(V2::ZERO);
+    }
+
+    /// Test hooks: place a piece through the same rules as the cursor (None when refused).
+    pub(super) fn lodging_edit_place(
+        &mut self,
+        s: &mut Session,
+        key: &str,
+        x: u8,
+        y: u8,
+        flags: u8,
+    ) -> Result<usize, PlaceError> {
+        let cat = catalog();
+        let owned = self.character.lodging.owned_count(cat, key);
+        let r = self
+            .character
+            .lodging
+            .room
+            .place(cat, key, x, y, flags, owned);
+        if r.is_ok() {
+            godot_print!("[lodge] placed {key} at {x},{y}");
+            s.quests.push(crate::logic::quests::QuestEvent::Action(
+                crate::logic::quests::data::Action::PlaceFurnishing,
+            ));
+            self.lodging_changed(s);
+            self.lodging_edit_refresh(s);
+        }
+        r
+    }
+}

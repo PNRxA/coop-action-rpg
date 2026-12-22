@@ -173,7 +173,7 @@ impl WorldDef {
         for z in self
             .zones
             .values()
-            .filter(|z| !super::sounding::is_room(&z.id))
+            .filter(|z| !super::sounding::is_room(&z.id) && !super::lodging::is_lodge(&z.id))
         {
             let r = map_rect(z);
             b.0 = b.0.min(r.x0);
