@@ -246,6 +246,23 @@ impl PlayerAvatar {
         self.controller.params.dash_iframes = dash_iframes;
     }
 
+    /// Assist option: factor on the player's own timing windows.
+    pub fn set_timing(&mut self, timing: f32) {
+        self.controller.params.timing = timing;
+    }
+
+    /// A hazard that costs nothing (assist option): thrown back and safe for a moment like any
+    /// hit, without losing HP. False if it didn't land.
+    pub fn shoved(&mut self, from_x: f32, knock: f32) -> bool {
+        let mut vel = lv(self.base().get_velocity());
+        let my_x = self.feet().x;
+        if !self.controller.hurt_scaled(from_x, my_x, &mut vel, knock) {
+            return false;
+        }
+        self.base_mut().set_velocity(gv(vel));
+        true
+    }
+
     /// Drops straight to 0 HP (test hook / instant-death hazards).
     pub fn kill_now(&mut self) {
         self.hp = 0;
@@ -385,12 +402,20 @@ impl PlayerAvatar {
         let (mut vel, events) = self.controller.step(dt, input, self.contacts, vel);
         out.events = events;
 
-        // Melee hits.
+        // Melee hits. (Shots in flight can be struck for longer with the timing option.)
         let feet = self.feet();
-        if let Some((hitbox, dir)) = self.controller.attack_hitbox(feet) {
+        let blade = self.controller.attack_hitbox(feet);
+        if let Some((strike, dir)) = self.controller.strike_hitbox(feet) {
             let swing = self.controller.swing_id();
             let mut landed = false;
             for (id, hurt) in enemies {
+                let hitbox = if id.0 >= super::projectiles::PROJ_ENTITY_BASE {
+                    strike
+                } else if let Some((r, _)) = blade {
+                    r
+                } else {
+                    continue;
+                };
                 if hitbox.intersects(hurt) && self.swing_hits.insert((swing, *id)) {
                     out.hits.push((*id, dir));
                     landed = true;

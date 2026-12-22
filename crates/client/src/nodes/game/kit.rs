@@ -21,6 +21,7 @@ use godot::global::{JoyAxis, JoyButton, Key};
 use godot::prelude::*;
 
 use super::{Game, Session};
+use crate::logic::assist::{DotPart, Harm};
 use crate::logic::audio::ev;
 use crate::logic::coop::HitStatus;
 use crate::logic::kit::ability::{
@@ -166,6 +167,17 @@ struct Pending {
     dir: f32,
 }
 
+/// A hit on our character after shells, the assist options and relics.
+pub(super) struct Hit {
+    pub amount: i32,
+    /// Before the assist options.
+    pub after_shell: i32,
+    /// An assist option took part of it.
+    pub eased: bool,
+    /// It costs nothing at all (hazards at 0%).
+    pub free: bool,
+}
+
 /// Per-session kit state.
 pub(super) struct KitSession {
     pub kindle: Kindle,
@@ -173,6 +185,9 @@ pub(super) struct KitSession {
     pub cds: Cooldowns,
     /// The local player's statuses.
     pub status: StatusSet,
+    /// What lit the burn on us, and the part of a tick below 1 HP (assist options).
+    burn_from: Harm,
+    dot_part: DotPart,
     pub relics: RelicBonuses,
     pub caster: Caster,
     shots: Vec<LiveShot>,
@@ -224,6 +239,8 @@ impl KitSession {
             mend: Mend::default(),
             cds: Cooldowns::default(),
             status: StatusSet::default(),
+            burn_from: Harm::default(),
+            dot_part: DotPart::default(),
             relics: RelicBonuses::default(),
             caster: Caster {
                 attack: 1,
@@ -1408,7 +1425,15 @@ impl Game {
         }
         let safe = self.opts.invulnerable || self.dev.cheats.untouchable();
         if t.dot > 0 && alive && !safe && !self.rpg.peaceful {
-            let dealt = s.player.bind_mut().take_dot(t.dot);
+            // The assist options: by what lit the burn (poison only ever comes from foes).
+            let harm = if s.kit.status.has(StatusKind::Poison) {
+                Harm::Blow
+            } else {
+                s.kit.burn_from
+            };
+            let pct = super::assist::shares().pct(harm);
+            let dot = s.kit.dot_part.tick(t.dot, pct);
+            let dealt = s.player.bind_mut().take_dot(dot);
             if dealt > 0 {
                 let (feet, hp) = {
                     let p = s.player.bind();
@@ -1601,9 +1626,15 @@ impl Game {
     }
 
     /// Damage about to hit the local player: Shielded absorbs, the locket saves a lethal blow.
-    pub(super) fn kit_before_damage(&mut self, s: &mut Session, amount: i32) -> i32 {
+    pub(super) fn kit_before_damage(&mut self, s: &mut Session, amount: i32, harm: Harm) -> Hit {
         if s.player.bind().controller().is_invulnerable() {
-            return amount;
+            // (It won't land.)
+            return Hit {
+                amount,
+                after_shell: amount,
+                eased: false,
+                free: false,
+            };
         }
         let (mut amount, absorbed) = s.kit.status.absorb(amount);
         if absorbed {
@@ -1615,6 +1646,11 @@ impl Game {
                 .bind_mut()
                 .hit_spark(feet - V2::new(0.0, 16.0), V2::new(0.0, -30.0), false);
         }
+        // The assist options come last, on what would really have hit (`logic/assist.rs`); only
+        // then is it known whether it kills.
+        let after_shell = amount.max(if absorbed { 0 } else { 1 });
+        let shares = super::assist::shares();
+        amount = shares.hit(harm, after_shell);
         let hp = s.player.bind().hp;
         if s.kit.relics.cheat_death > 0 && s.kit.cheat_cd <= 0.0 && amount >= hp && hp > 1 {
             amount = hp - 1;
@@ -1622,7 +1658,12 @@ impl Game {
             s.toast("Second Wind!");
             godot_print!("[effect] lethal blow survived (relic)");
         }
-        amount.max(if absorbed { 0 } else { 1 })
+        Hit {
+            amount,
+            after_shell,
+            eased: shares.pct(harm) < 100,
+            free: shares.pct(harm) == 0,
+        }
     }
 
     /// The local player was hurt (after the damage landed): breaks Hearthmend, thorns,
@@ -1661,6 +1702,13 @@ impl Game {
             _ => src.2,
         };
         s.kit.status.apply(def, src.1, power, false);
+        if def.kind == StatusKind::Burn {
+            s.kit.burn_from = if key == "steam_vent" {
+                Harm::Hazard
+            } else {
+                Harm::Blow
+            };
+        }
         if def.kind == StatusKind::Stagger {
             s.player.bind_mut().controller_mut().stun(src.1);
             self.kit_break_mend(s, "staggered");

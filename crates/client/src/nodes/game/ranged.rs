@@ -31,6 +31,7 @@ use crate::logic::stats::WeaponClass;
 use crate::nodes::audio;
 use crate::nodes::lv;
 use crate::nodes::player::TickOut;
+use crate::nodes::prefs;
 use crate::nodes::quiver_hud::{QuiverHud, QuiverView};
 use crate::nodes::ranged_fx::{Dot, RangedFx, ShotView};
 
@@ -441,7 +442,7 @@ impl Game {
             class,
             &self.character.combat(),
             slow,
-            s.combat.tuning.combat.attack_buffer,
+            s.combat.tuning.combat.attack_buffer * prefs::timing(),
         );
         let r = &mut s.ranged;
         r.since += dt;
@@ -637,7 +638,7 @@ impl Game {
             f.touches(&scene.solids)
         });
         f.pos = if blocked { scene.chest } else { grip };
-        let bent = ranged::assist(&f, aim, &scene.targets, &scene.solids);
+        let bent = ranged::assist(&f, aim, &scene.targets, &scene.solids, prefs::aim_assist());
         let dir = match bent {
             Some(a) => a.dir,
             // A level throw leaves a little upwards.

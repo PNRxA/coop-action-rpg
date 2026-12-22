@@ -780,6 +780,11 @@ impl EnemyNode {
         base.set_velocity(Vector2::ZERO);
     }
 
+    /// Authority: factor on the wind-ups that start from now on (assist option).
+    pub fn set_windups(&mut self, mul: f32) {
+        self.brain.windup_mul = mul;
+    }
+
     /// Authority: AI + physics.
     pub fn simulate(
         &mut self,

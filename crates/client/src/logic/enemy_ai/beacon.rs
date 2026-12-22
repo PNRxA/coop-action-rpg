@@ -175,7 +175,7 @@ pub fn beam(b: &EnemyBrain, feet: V2) -> Option<Beam> {
     }
     let bp = &b.def.ai.boss;
     let (live, total) = match b.mode {
-        Mode::Windup => (false, windup_for(b, AttackId::Beam)),
+        Mode::Windup => (false, windup_for(b, AttackId::Beam) * b.stretch),
         Mode::Attack => (true, beam_secs(b)),
         _ => return None,
     };

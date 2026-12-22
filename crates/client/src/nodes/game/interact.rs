@@ -67,6 +67,7 @@ impl Game {
                 || s.player.bind().swing_age().is_some()
                 || s.ranged.aiming(),
             ranged: s.ranged.wielded(),
+            timing: crate::nodes::prefs::timing(),
         };
         let used = s.interact_up.step(s.time, keys, target);
         if let Some(t) = used {

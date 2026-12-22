@@ -414,7 +414,7 @@ impl Game {
                 s.coop.ping_down = None;
                 let kind = if s.combat.vitals.is_downed() { 1 } else { 0 };
                 self.coop_send_ping(s, kind);
-            } else if *t >= PING_HOLD {
+            } else if *t >= PING_HOLD * crate::nodes::prefs::timing() {
                 s.coop.ping_down = None;
                 // Not over a trade or party window (it drew under / into it); a tap still
                 // pings.

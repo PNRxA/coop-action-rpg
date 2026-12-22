@@ -28,6 +28,7 @@ use crate::logic::movement::AttackDir;
 use crate::logic::projectile::FRIENDLY_BIT;
 use crate::nodes::audio;
 use crate::nodes::boss_hud::BossHud;
+use crate::nodes::prefs;
 use crate::nodes::projectiles::ProjectileLayer;
 
 /// Owner id of projectiles deflected by players.
@@ -607,7 +608,7 @@ impl Game {
         let Some(key) = s.enc.shots.key_for(eid) else {
             return false;
         };
-        let window = s.combat.tuning.combat.parry_window;
+        let window = s.combat.tuning.combat.parry_window * prefs::timing();
         let age = s.player.bind().swing_age().unwrap_or(f32::MAX);
         let Some(shot) = s.enc.shots.get(&key) else {
             return false;
