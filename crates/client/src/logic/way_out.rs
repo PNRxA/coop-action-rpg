@@ -603,7 +603,7 @@ fn every_entrance_leads_home() {
 
 /// Exits a new character can't walk to from another entrance of their zone: (zone, from, to). All of
 /// them are gates on purpose; everywhere else one can turn round and walk back.
-const ONE_WAY: [(&str, char, char); 9] = [
+const ONE_WAY: [(&str, char, char); 8] = [
     // The gate at the top only opens from below.
     ("cinder_lift", '2', '1'),
     ("cinder_lift", '2', '3'),
@@ -614,7 +614,6 @@ const ONE_WAY: [(&str, char, char); 9] = [
     ("sough_arena", '2', '1'),
     ("wraith_arena", '1', '2'),
     ("wraith_arena", '2', '1'),
-    ("false_harbour", '1', '1'),
 ];
 
 #[test]
@@ -698,15 +697,19 @@ fn the_way_out_check_finds_traps() {
                 "####.........#",
                 "####.........#",
                 "####.........#",
-                "####.....u...#",
+                "####.u.......#",
             ],
         )
     };
     assert_eq!(found(&shaft("legend u deco lantern")).len(), 1);
     for help in ["platform 0 -6 40", "updraft 8", "updraft 8 7 0 3"] {
-        assert_eq!(found(&shaft(&format!("legend u {help}"))), [""; 0], "{help}");
+        assert_eq!(
+            found(&shaft(&format!("legend u {help}"))),
+            [""; 0],
+            "{help}"
+        );
     }
-    let pool = shaft("legend u deco lantern\nlegend v tide 9 1 6 14").replace("####.....u", "####v....u");
+    let pool = shaft("legend u deco lantern\nlegend v tide 9 1 6 14").replace("####.u", "####vu");
     assert_eq!(found(&pool), [""; 0], "the tide lifts one out");
 
     // A gate shut behind whoever falls in from above: only a lever on their side opens it.
