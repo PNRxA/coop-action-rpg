@@ -1719,6 +1719,7 @@ impl Game {
     ) {
         let now = Time::singleton().get_ticks_msec() as f64 / 1000.0;
         let (mut dead, mut back) = (0, 0);
+        let mut abandoned = false;
         for st in snap {
             self.dev_adopt_enemy(s, st);
             if let Some(e) = s.enemies.get_mut(&st.id) {
@@ -1733,8 +1734,14 @@ impl Game {
                     e.set_respawn_in((left - empty_secs).max(0.0));
                     // (Dormant minions and event creatures aren't fallen.)
                     dead += usize::from(!e.brain().summon_only);
+                } else if e.left_alone(empty_secs) {
+                    godot_print!("[boss] the fight nobody was left in is over: e={}", st.id.0);
+                    abandoned = true;
                 }
             }
+        }
+        if abandoned {
+            Self::enc_clear_minions(s);
         }
         godot_print!(
             "[zone] memory: {} enemies, {dead} still down, {back} back from a rest (empty {:.0}s)",

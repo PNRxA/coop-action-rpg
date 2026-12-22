@@ -33,9 +33,9 @@ struct Args {
     /// Folder the worlds are kept in [default: this user's data folder, see docs/HOSTING.md].
     /// The server doesn't start if it can't write there.
     #[arg(long, env = "COOP_DATA", value_name = "FOLDER")]
-    data: Option<PathBuf>,
+    data: Option<std::ffi::OsString>,
     /// Keep nothing on disk: a world is gone when its last player leaves.
-    #[arg(long, env = "COOP_NO_STORE", conflicts_with = "data")]
+    #[arg(long, env = "COOP_NO_STORE")]
     no_store: bool,
     /// Most worlds kept; further ones are played but not kept.
     #[arg(long, env = "COOP_MAX_WORLDS", default_value_t = 1000)]
@@ -83,7 +83,11 @@ fn open_store(args: &Args) -> anyhow::Result<Option<Store>> {
         info!("--no-store: worlds are not kept");
         return Ok(None);
     }
-    let named = args.data.clone().filter(|d| !d.as_os_str().is_empty());
+    let named = args
+        .data
+        .clone()
+        .filter(|d| !d.is_empty())
+        .map(PathBuf::from);
     let config = |dir: PathBuf| Config {
         max_worlds: args.max_worlds,
         expire_days: args.expire_days,

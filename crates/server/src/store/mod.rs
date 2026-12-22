@@ -450,6 +450,11 @@ impl Store {
                         continue;
                     }
                     z.settle();
+                    if is_run_zone(&z.zone) {
+                        // A dive's votes are cast by connections of a server that is gone.
+                        // (Its gates open again by themselves: the fallen stay down.)
+                        z.props.clear();
+                    }
                     out.zones.push(z);
                 }
                 Err(e @ (ReadError::Newer(_) | ReadError::Io(_))) => {

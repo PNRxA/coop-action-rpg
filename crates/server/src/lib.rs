@@ -1,7 +1,7 @@
 //! Relay server for coop-action-rpg.
 //!
 //! The server knows about *worlds* (keyed by a normalised join code, created on first join and
-//! dropped when the last player leaves) and the players in them. It:
+//! kept in a [`store`], or dropped when the last player leaves) and the players in them. It:
 //! - hands each newcomer a snapshot of the world (players + last entity states),
 //! - relays player/entity snapshots latest-wins and gameplay events reliably,
 //! - designates one client per world as the entity *authority* and migrates that role when the

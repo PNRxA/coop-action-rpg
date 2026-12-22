@@ -20,6 +20,11 @@ an ally from shrine / waypoint menus, emotes, chat, inspect, nameplates, group p
 camp-fire feasts, co-op side quests, shared kill XP. Those are unchanged; the features below
 extend them.
 
+## The world goes on
+
+The server keeps the world: a zone is as it was left when somebody comes back, days later or after a
+restart ([WORLD_STORE.md](WORLD_STORE.md)).
+
 ## Resting together
 
 Fallen enemies return only when someone rests at a shrine or waypoint, and one player's rest
