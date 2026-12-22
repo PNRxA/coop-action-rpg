@@ -14,7 +14,7 @@ from PIL import Image
 
 import raster as R
 import redraw
-from redraw import tide_tiles
+from redraw import dusk_tiles, tide_tiles
 
 T = 16
 COLS = 8
@@ -26,7 +26,9 @@ BIOMES = {
     "foundry": dict(name="Cinderworks", file="foundry_tiles"),
     "gale": dict(name="The Galewell", file="gale_tiles"),
     "tide": tide_tiles.BIOME,       # a ninth row with variants of the edges
+    "dusk": dusk_tiles.BIOME,       # the same
 }
+EXTRA_TERRAIN = {"tide": tide_tiles.EXTRA_TERRAIN, "dusk": dusk_tiles.EXTRA_TERRAIN}
 
 
 def neigh(**solid):
@@ -119,7 +121,7 @@ def build_biome(out_root, key):
                              "'Match Corners and Sides' (peering bits = solid neighbours). Centre-fill "
                              "variants all share the same peering bits; use 'probability' = centre_weight."),
             "tiles": []}
-    for name, (c, r), nb, _, desc in TERRAIN + (tide_tiles.EXTRA_TERRAIN if key == "tide" else []):
+    for name, (c, r), nb, _, desc in TERRAIN + EXTRA_TERRAIN.get(key, []):
         e = {"name": name, "atlas": [c, r], "kind": "terrain", "collision": "full",
              "solid_neighbours": [k.upper() for k in ("n", "ne", "e", "se", "s", "sw", "w", "nw") if nb[k]],
              "desc": desc}

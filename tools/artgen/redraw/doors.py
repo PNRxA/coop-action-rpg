@@ -11,6 +11,7 @@ from __future__ import annotations
 import artkit as kit
 from artkit import EMBER, GOLD, INK, MOSS, WOOD, Spr, hx
 
+from . import dusk_tiles as dusk
 from . import tide_tiles as tide
 from .crystal_palette import BACK as CAVE_WALL
 from .crystal_palette import FROST, ROCK
@@ -266,9 +267,44 @@ def frame_tide(s, door):
     s.stamp(["..gg.", ".gkkg", "ggkkg", "fgffg"], 27, 44, REEF)
 
 
+MASON = {"k": dusk.BED, "K": dusk.OUT, "p": dusk.DEEP, "q": dusk.FILL, "r": dusk.COPE_LO, "t": dusk.COPE, "u": hx("414c78"),
+         "e": dusk.EDGE[1], "f": dusk.EDGE[2], "g": dusk.EDGE[3], "h": dusk.EDGE[4], "m": dusk.PEWTER[1], "n": dusk.PEWTER[3],
+         "x": dusk.BLOOD[2], "y": dusk.BLOOD[3], "z": dusk.BLOOD[4]}
+
+
+def frame_dusk(s, door):
+    """Dressed stone, square to the pixel: long and short quoins, a flat lintel with a keystone that hangs
+    a hand too low, the silver edge along the top. A wax seal on the keystone."""
+    o = ~door
+    s.put(s.rect(0, 1, 31, 47) & o, MASON["q"])
+    for i, y in enumerate(range(15, 47, 8)):
+        for x0, x1 in ((0, 4 if i % 2 else 2), (27 if i % 2 else 29, 31)):
+            m = s.rect(x0, y, x1, min(y + 7, 47)) & o
+            s.put(m, MASON["r" if x0 == 0 else "t"])
+            s.put(m & s.rect(0, y, 31, y), MASON["t" if x0 == 0 else "u"])
+            s.put(m & s.rect(0, y + 7, 31, y + 7), MASON["K"])
+    s.put(o & s.rect(0, 15, 0, 47), MASON["e"])
+    s.put(o & s.rect(31, 15, 31, 47), MASON["f"])
+    # the lintel: blocks cut to the arch, one course
+    s.put(s.rect(0, 4, 31, 14) & o, MASON["t"])
+    s.put(s.rect(0, 10, 31, 14) & o, MASON["r"])
+    s.put(s.rect(0, 14, 31, 14) & o, MASON["K"])
+    s.put((s.line((6, 4), (8, 9)) | s.line((25, 4), (23, 9))) & o, MASON["k"])
+    key = s.poly([(11, 3), (21, 3), (19.4, 11), (12.6, 11)])
+    s.put(R.dilate(key), MASON["K"])
+    s.put(key, MASON["t"])
+    s.put(key & s.rect(17, 0, 31, 47), MASON["u"])
+    s.stamp([".yy.", "yyzz", "yyzz", "xyyy", ".xx."], 14, 4, MASON)
+    # the edge, thin and even, one pixel proud of the wall
+    for y, tone in ((1, "h"), (2, "g"), (3, "e")):
+        s.put(s.rect(0, y, 31, y), MASON[tone])
+    s.put(s.px((0, 1), (31, 1)), (0, 0, 0, 0))
+    s.put(o & R.dilate(door), MASON["K"])
+
+
 FRAMES = {"ruins": (frame_ruins, (RUIN["q"], RUIN["r"])), "crystal": (frame_crystal, (ICE["r"], ICE["f"])),
           "foundry": (frame_foundry, (SOOTY["s"], SOOTY["u"])), "gale": (frame_gale, (SAND["q"], SAND["r"])),
-          "tide": (frame_tide, (REEF["e"], REEF["f"]))}
+          "tide": (frame_tide, (REEF["e"], REEF["f"])), "dusk": (frame_dusk, (MASON["e"], MASON["f"]))}
 
 
 def gate(biome, lift=0, step=None):
@@ -296,9 +332,9 @@ def gate_rows(biome):
 CX, FLOOR = 48, 79
 
 
-def masonry(s, reach, tones, course=8, joints=((9, 25), (3, 19)), period=16, x0=8, clip=None):
+def masonry(s, reach, tones, course=8, joints=((9, 25), (3, 19)), period=16, x0=8, clip=None, worn=True):
     """Courses of blocks upwards from the ground, in step with the 16 px back wall tiles. reach:
-    (left, right) of every course from the bottom; a block stands when its middle is inside."""
+    (left, right) of every course from the bottom; a block stands when its middle is inside. worn: end blocks lose a corner."""
     for i, (lo, hi) in enumerate(reach):
         y1 = FLOOR - 1 - course * i + course * 2
         js = joints[i % 2]
@@ -307,7 +343,7 @@ def masonry(s, reach, tones, course=8, joints=((9, 25), (3, 19)), period=16, x0=
         for a, b in row:
             m = s.rect(max(a + 1, 1), y1 - course + 1, min(b, 94), y1)
             # the last block of a course has lost a corner, so the edge is no staircase
-            bite = 2 + int(R.hash01(i, a, 3) * 4)
+            bite = 2 + int(R.hash01(i, a, 3) * 4) if worn else -9
             for end, x, d in ((row[0][0], max(a + 1, 1), 1), (row[-1][0], min(b, 94), -1)):
                 if a == end:
                     m &= ~s.poly([(x + (d < 0) - d, y1 - course), (x + (d < 0) + d * (bite + 1), y1 - course),
@@ -478,6 +514,41 @@ def surround_tide():
     return calm(s)
 
 
+HUNG = {"b": dusk.DETAIL["back"], "s": dusk.DETAIL["seam"], "l": dusk.DETAIL["accent"], "v": hx("35224a"), "d": hx("1c1129"),
+        "o": hx("0e0817"), "c": hx("3d2a50")}
+
+
+def surround_dusk():
+    """A plain house front in the courses of the back wall, turned over: two walled windows with their
+    arches at the bottom, and a pair of lines that go straight up out of it."""
+    s = Spr(96)
+    for x in (22, 73):
+        s.put(s.rect(x, 1, x, 40), HUNG["c"])
+        s.put(s.rect(x - 1, 1, x - 1, 40), HUNG["s"])
+    masonry(s, [(-40, 40), (-40, 40), (-42, 42), (-42, 42), (-42, 42), (-34, 42), (-34, 34), (-34, 34), (-34, 34), (-26, 34)],
+            HUNG, joints=((12,), (4,)), worn=False)
+    for x in (22, 73):                      # what the lines are made fast to
+        s.put(s.rect(x - 3, 30, x + 2, 33), HUNG["v"])
+        s.put(s.rect(x - 3, 33, x + 2, 33), HUNG["s"])
+    for x in (13, 73):
+        frame = s.rect(x - 1, 46, x + 10, 58) | s.ell(x + 5, 58.5, 6, 6.6)
+        s.put(frame, HUNG["v"])
+        s.put(edge_of(frame, 0, 1), HUNG["s"])
+        s.put(s.rect(x + 1, 48, x + 8, 58) | s.ell(x + 5, 58.5, 4, 4.6), HUNG["o"])
+        for y in (51, 55, 59):
+            s.put(s.rect(x + 2, y, x + 7, y + 2), HUNG["d"])
+    ring = s.rect(26, 38, 69, FLOOR) | s.rect(30, 30, 65, 38)
+    s.put(ring, HUNG["l"])
+    for y in range(38, FLOOR, 8):
+        s.put(s.rect(26, y + 7, 69, y + 7), HUNG["s"])
+        s.put(s.rect(26, y, 69, y), HUNG["v"])
+    s.put(s.rect(30, 30, 65, 30), HUNG["v"])
+    for x in (41, 54):
+        s.put(s.rect(x, 30, x, 37), HUNG["s"])
+    recess(s, HUNG["o"], HUNG["s"])
+    return calm(s)
+
+
 def surround_trial():
     """What is left of the temple wall the Trial Gate was built into, with its carved band."""
     s = Spr(96)
@@ -541,7 +612,7 @@ def surround_lodge():
     return calm(s)
 
 
-PROPS = {"gate": gate_rows("ruins"), **{f"gate_{b}": gate_rows(b) for b in ("crystal", "foundry", "gale", "tide")},
+PROPS = {"gate": gate_rows("ruins"), **{f"gate_{b}": gate_rows(b) for b in ("crystal", "foundry", "gale", "tide", "dusk")},
          "door_surround": lambda: {"ruins": [surround_ruins()], "crystal": [surround_crystal()], "foundry": [surround_foundry()],
                                    "gale": [surround_gale()], "trial": [surround_trial()], "lodge": [surround_lodge()],
-                                   "tide": [surround_tide()]}}
+                                   "tide": [surround_tide()], "dusk": [surround_dusk()]}}

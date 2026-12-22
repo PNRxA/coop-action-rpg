@@ -2,3 +2,13 @@
 
 importer="image"
 type="Image"
+uid="uid://cc1csdx0gempl"
+path="res://.godot/imported/weapon_54.png-78be4e0f4866fe8f037e0f0f2b9a29b6.image"
+
+[deps]
+
+source_file="res://assets/characters/weapon/weapon_54.png"
+dest_files=["res://.godot/imported/weapon_54.png-78be4e0f4866fe8f037e0f0f2b9a29b6.image"]
+
+[params]
+

@@ -161,7 +161,7 @@ SETS = [
     ("counterpoise", "Counterpoise", "boss:counterpoise",
      [("headgear", "Balance Crown"), ("top", "Coursed Stone Coat"), ("cape", "Plumb-Line Mantle"),
       ("face_acc", "Level Mask")],
-     ["slate", "inkwash", "shell_bone"]),
+     ["slate", "starsteel", "shell_bone"]),
     ("foundry_hand", "Foundry Hand", "faction:foundry",
      [("headgear", "Foundry Soot Cap"), ("top", "Foundry Overalls"), ("face_acc", "Neck Scarf")],
      ["cornflower", "rust", "charcoal"]),

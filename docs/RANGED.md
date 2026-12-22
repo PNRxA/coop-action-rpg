@@ -260,7 +260,7 @@ Code: `logic/enemy_ai/rouse.rs`; data: `ai.rouse` per kind in `enemies.json` (de
 - A hit is **far** when more than 90 px lie between the attacker's chest and the foe's body
   (`rouse::FAR`; the longest charged slash the controller allows reaches 83 px from the feet)
   **and** the attacker wields a ranged weapon (the authority sees its own class, other players'
-  weapon look 33-53 or `PlayerState::aim`). Damage over time is never far. Melee players never
+  weapon look 33-56 or `PlayerState::aim`). Damage over time is never far. Melee players never
   trigger any of this.
 - An ordinary foe hit from afar is **roused** for `secs` (6) after the last such hit. It sees
   `sight` px (460), chases `haste` times faster while the shooter is far, no longer flinches at far

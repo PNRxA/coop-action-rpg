@@ -76,7 +76,11 @@ def glow_overlay(sheet):
 
 
 class Q(Painter):
-    """Painter with tone shading, rotated local coordinates and a clip check."""
+    """Painter with tone shading, rotated local coordinates and a clip check. `ink`, `seam` and `keep`
+    (tones a lone pixel may have) are the biome's: redraw/dusk_foes_kit.py has its own."""
+    ink = OUT
+    seam = hx("260f22")
+    keep = (*LIGHT, FOAM, SHELL_R[6], BRASS_R[6])
 
     def xf(self, ox, oy, ang=0.0):
         """Local coordinates (u right, v up) of a frame at (ox, oy) leaning `ang` degrees clockwise."""
@@ -90,8 +94,8 @@ class Q(Painter):
         """Outline of a new part: ink against the background, a dark tinted seam over the body."""
         r = R.dilate(mask) & ~mask
         old = self.rgba[..., 3] > 0
-        self.put(r & ~old, OUT)
-        self.put(r & old, seam or hx("260f22"))
+        self.put(r & ~old, self.ink)
+        self.put(r & old, seam or self.seam)
 
     def tone(self, mask, rmp, t, outline=True, th=(0.16, 0.38, 0.64, 0.87), bound=None):
         if bound is not None:
@@ -179,7 +183,7 @@ class Q(Painter):
         for m in ms:
             al |= m
         if outline:
-            self.put(R.dilate(al) & ~al, OUT)
+            self.put(R.dilate(al) & ~al, self.ink)
         up = al & ~R.shift(al, 0, 1)
         lo = al & ~R.shift(al, 0, -1)
         self.put(al, rmp[4])
@@ -223,8 +227,8 @@ class Q(Painter):
         p = np.pad(v, 1, constant_values=-1)
         h, w = v.shape
         near = np.stack([p[1 + dy:1 + dy + h, 1 + dx:1 + dx + w] for dy in (-1, 0, 1) for dx in (-1, 0, 1) if dx or dy])
-        keep = np.isin(v, [(c[0] << 16) | (c[1] << 8) | c[2] for c in (*LIGHT, FOAM, SHELL_R[6], BRASS_R[6])])
-        ink = (OUT[0] << 16) | (OUT[1] << 8) | OUT[2]
+        keep = np.isin(v, [(c[0] << 16) | (c[1] << 8) | c[2] for c in self.keep])
+        ink = (self.ink[0] << 16) | (self.ink[1] << 8) | self.ink[2]
         lone = (v >= 0) & (v != ink) & ~keep & ~(near == v).any(axis=0)
         n4 = near[[1, 3, 4, 6]]
         for y, x in zip(*np.nonzero(lone)):
@@ -265,7 +269,7 @@ def shatter(p, src, seeds, t, floor):
     seeds: (x, y, drift, turn in degrees, height it finally lies above the floor), back first;
     t: 0 still whole .. 1 settled."""
     a = src[..., 3] > 0
-    rim = np.all(src == np.array(OUT, np.uint8), axis=-1) & R.dilate(~a, diag=True)
+    rim = np.all(src == np.array(p.ink, np.uint8), axis=-1) & R.dilate(~a, diag=True)
     X, Y = R.grid(p.w, p.h)
     jag = np.vectorize(lambda x, y: R.hash01(int(x) // 3, int(y) // 2, 91))(X, Y) * 2.0
     own = np.argmin(np.stack([np.hypot(X - s[0], (Y - s[1]) * 1.15) + jag * (1 if i % 2 else -1)
