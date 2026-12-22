@@ -27,7 +27,7 @@ const VFX_MANIFEST: &str = "res://assets/vfx/vfx.json";
 const FLASH_SHADER: &str = "res://shaders/hit_flash.gdshader";
 const RIM_SHADER: &str = "res://shaders/enemy_rim.gdshader";
 
-const PERSON_LAMP_SHARE: f32 = 0.22;
+const PERSON_LAMP_SHARE: f32 = 0.1;
 
 thread_local! {
     static SHEETS: RefCell<Option<HashMap<String, SheetDef>>> = const { RefCell::new(None) };
