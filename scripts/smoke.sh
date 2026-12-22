@@ -632,13 +632,16 @@ stage_combat() {
   start_server
   # Alpha is invulnerable so it is always up to revive Bravo (rootwound's stonehorn knocks
   # bots into the thorn pit); hits on players are covered by Bravo and the kind stages.
+  # After 14 s Bravo walks to Alpha and goes down beside it (24 s at the latest): the
+  # terrace has a pit both can cross now, and with a fixed time Bravo could go down a screen
+  # away, behind a stonehorn, with 15 s to bleed out.
   # (World events pinned to the hub: a scheduled vigil in Rootwound spawned mid-stage
   # depending on the wall clock.)
   local EV=--world-event=vigil@hub:100000:60
-  gd --quit-after 4500 -- --connect="$URL" --world=fight --zone=rootwound --name=Alpha --bot --fight --hit-mul=9 --invulnerable --respawn=6 "$EV" --profile=fight-a >"$D/fa.log" 2>&1 &
+  gd --quit-after 5700 -- --connect="$URL" --world=fight --zone=rootwound --name=Alpha --bot --fight --hit-mul=9 --invulnerable --respawn=6 "$EV" --profile=fight-a >"$D/fa.log" 2>&1 &
   local A=$!
   sleep 1
-  gd --quit-after 5000 -- --connect="$URL" --world=fight --zone=rootwound --name=Bravo --bot --fight --hit-mul=9 --down-after=14 --respawn=6 "$EV" --profile=fight-b >"$D/fb.log" 2>&1 &
+  gd --quit-after 6200 -- --connect="$URL" --world=fight --zone=rootwound --name=Bravo --bot --fight --hit-mul=9 --down-after=14 --respawn=6 "$EV" --profile=fight-b >"$D/fb.log" 2>&1 &
   local B=$!
   wait "$A" "$B"
   local AID BID MAXES

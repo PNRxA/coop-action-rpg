@@ -72,6 +72,9 @@ pub(super) fn ensure_combat_actions() {
     }
 }
 
+/// `--down-after` waits this long (s) for an ally to be beside us.
+const DOWN_WAIT: f32 = 10.0;
+
 /// Per-session combat state.
 pub(super) struct Combat {
     /// What the next `[combat] hurt` line names as the blow (a projectile kind, a touch and
@@ -267,6 +270,7 @@ impl Game {
             && !s.combat.forced_down
             && s.allies_present()
             && s.combat.vitals.is_alive()
+            && (s.time >= at + DOWN_WAIT || self.ally_beside(s))
         {
             s.combat.forced_down = true;
             godot_print!("[combat] test hook: dropping to 0 HP");
@@ -1929,6 +1933,17 @@ impl Game {
         crate::logic::audio::footstep_event(surface)
     }
 
+    /// `--down-after`: on a floor with an ally on the same one, a few steps away.
+    fn ally_beside(&self, s: &Session) -> bool {
+        let p = s.player.bind();
+        let me = p.feet();
+        p.on_floor()
+            && s.remotes.values().any(|r| {
+                let d = r.bind().feet() - me;
+                d.x.abs() < 120.0 && d.y.abs() < 8.0
+            })
+    }
+
     /// The boss arena while its gate is sealed (`None` when there is none or it is open).
     pub(super) fn sealed_arena(s: &Session) -> Option<crate::logic::coop::Arena> {
         let props = s.zone.props.as_ref()?;
@@ -1981,14 +1996,20 @@ impl Game {
                 input.x = dir;
                 return (input, false);
             }
-            if dx.abs() > reach {
+            // In reach only once it stands on their floor: stopping in the air beside a pit
+            // drops it back in (an ally down on the lip: the channel began again with every
+            // jump and never finished).
+            let level = on_floor && (d.y - me.y).abs() <= 8.0;
+            if dx.abs() > if level { reach } else { 2.0 } {
                 input.x = dx.signum();
             }
             if d.y < me.y - 24.0 && on_floor && s.combat.bot_jump_t <= 0.0 {
                 s.combat.bot_jump_t = 0.6;
                 input.jump_pressed = true;
             }
-            input.jump_held = d.y < me.y - 8.0;
+            // Held until well over their floor (let go below it, the hop was cut short under
+            // the ledge they lay on: up and back into the pit, over and over).
+            input.jump_held = input.jump_pressed || (!on_floor && d.y < me.y + 16.0);
             let close = (d - me).length() < near;
             return (input, close);
         }
@@ -2032,6 +2053,15 @@ impl Game {
                 da.total_cmp(&db)
             })
             .or(objective.map(|(p, _)| (p, false)));
+        // `--down-after` is due: over to the ally who is to revive us.
+        let due = self.opts.down_after.is_some_and(|at| s.time >= at) && !s.combat.forced_down;
+        let ally = due
+            .then(|| {
+                let feet = s.remotes.values().map(|r| r.bind().feet());
+                feet.min_by(|a, b| (*a - me).length().total_cmp(&(*b - me).length()))
+            })
+            .flatten();
+        let target = ally.map(|p| (p, false)).or(target);
         let Some((t, shielded)) = target else {
             return (super::bot_input(s.time, s.time - dt), false);
         };

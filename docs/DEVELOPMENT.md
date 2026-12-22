@@ -100,7 +100,7 @@ menus.
 | `--hit-mul=6` | Multiply your damage. |
 | `--invulnerable` | Take no damage. |
 | `--max-hp=6` | Cap max HP. |
-| `--down-after=14` | Drop to 0 HP once, N seconds in (co-op). |
+| `--down-after=14` | Drop to 0 HP once (co-op): after N seconds the fight bot walks to an ally and drops once the two stand on the same floor a few steps apart, 10 s later at the latest. |
 | `--hurt-self=6` | Drop to 40% HP N seconds in (tests heals, Hearthmend). |
 | `--enemies=stonehorn` | Every spawner spawns that kind. |
 | `--all-elite` | Every enemy is an elite. |
