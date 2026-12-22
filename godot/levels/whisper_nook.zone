@@ -11,6 +11,8 @@ place 8 10 node iron_lode
 place 17 8 node bellcap_cluster
 // NPCs (quests; who is there depends on the character's story, see docs/QUESTS.md).
 place 21 8 npc tamsin
+// Under the nook: something down here heard everything that was whispered in it.
+place 18 19 miniboss eavesdrop
 grid
 ########################
 ########################
@@ -22,7 +24,16 @@ grid
 #......................1
 #..................P...1
 #................#######
-#.o.C..k..m.E.a..#######
+#.okC.....m.E.a..#######
+#####...################
+#####.....##############
+##...............v..v.##
+##.....===............##
+##....................##
+##....................##
+##........===.........##
+##....................##
+##..m.......k.l.....m.##
 ########################
 ########################
 ########################

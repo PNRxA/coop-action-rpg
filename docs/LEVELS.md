@@ -88,6 +88,7 @@ through it). The validator fails if no floor is found.
 | — | production station: `kitchen`, `still` or `campfire` (Up = its station screen) | `station <id>` |
 | — | signpost with text (`\n` = new line); it is drawn as a plain notice that points nowhere, so name the way in the text | `sign <text>` |
 | — | named NPC (`data/npcs.json` id), standing on the bottom of its cell; shown when its `appear` condition for this zone holds for the character (rescued NPCs move into the hub); Up = talk ([QUESTS.md](QUESTS.md)) | `npc <id>` (usually `place <x> <y> npc <id>`) |
+| — | the zone's named mini-boss ([MINIBOSSES.md](MINIBOSSES.md)), its feet on the bottom of the cell (one that flies hangs there); at most one per zone, no spawner: gates, quests and enemy ids don't know it. See [Mini-bosses' places](#mini-bosses-places) | `place <x> <y> miniboss <key>` |
 | `"` `,` `v` `l` `m` `*` `r` `k` | decorations: grass, rocks, vine, lantern, mushrooms, crystal, roots, skull | `deco <name>` |
 
 **Designing with water.** From the surface a jump is a full jump, but a floating body hangs
@@ -294,6 +295,66 @@ Side zones, which no main quest needs:
 (The Pearl Cellar and Assay trips are optional and stay long. The Ember
 Vault and the Hushed Reliquary are on the main quests, so they are in the first table. The Ivy
 Cistern has its own waypoint.)
+
+### Mini-bosses' places
+
+Every zone of the story where ordinary foes fight has one named mini-boss, and nobody has to pass it:
+it sleeps in a side room or on a shelf of its own until somebody strikes it. `cargo test -p
+coop-client --lib mini_places -- --nocapture` takes the zones from the data (any with foes and no main
+boss), checks each place and prints the table below:
+
+- **Off the way**: its body is at least **80 px** (5 tiles) from every way through the zone, planned
+  as for [Rest points](#rest-points): from each entrance to every exit, quest objective, NPC,
+  station, node, lever, shrine and waypoint, and from each of those to every exit. Chests are no
+  such goal: some lie beside one.
+- **Room to fight**: at least 14 tiles of level floor (18 for one that rushes), 5 tiles of height
+  over all of it (7 for one that flies, more for a high leaper), and nobody else's spawner within
+  96 px. One that hangs is at most 72 px over the floor: a jump and a slash wake it.
+- **There and back**: reached from every entrance with starting movement, and left again (`way_out`
+  covers every cell of it too).
+- **No shrine or waypoint within its leash** (300 px): whoever falls gets up there, and by the time
+  they are back it has gone home and is whole.
+
+A new shelf must not become a short cut: the planner takes it, and the way then leads past the sleeper.
+A dead end does it (a wall behind, one way up), and steps on the side the ways don't come from.
+`MINI_ZONE=<id> cargo test -p coop-client --lib dbg_ways -- --ignored --nocapture` draws a zone with its
+ways and says how far each level floor is from them.
+
+| Zone (level) | Mini-boss | Cell | Where | Level floor (tiles) | From the ways (px) |
+| --- | --- | --- | --- | --- | --- |
+| Mossgate Walk (3) | Old Tollbar | (5,11) | the old high road over the west end; up from the scaffold | 17 | 262 |
+| Rootwound Terrace (5) | Mother Tangle | (76,12) | behind the chest ledge | 16 | 140 |
+| Sunken Belfry (8) | The Cracked Bell | (25,53) | the cellar under the tower, off the shaft down | 14 | 87 |
+| Ivy Cistern (10) | Old Siphon | (28,31) | the sump under the gauge room | 20 | 190 |
+| Whisper Nook (11) | The Eavesdropper | (18,19) | a cellar under the nook | 20 | 108 |
+| Hollow Drop (14) | Wickweaver | (3,47) | a ledge half-way down, west | 14 | 128 |
+| Prism Chimney (18) | Sevenfold | (3,21) | the pocket under the top ledge, west | 15 | 107 |
+| Echoing Pools (22) | The Twice-Heard | (7,14) | the terrace over the pools, west | 19 | 134 |
+| Geode Hollow (24) | Clutchstone | (6,11) | a shelf under the roof, west | 18 | 154 |
+| Glimmerdeep Hall (26) | The Snuffer | (91,10) | the lamp loft over the east door | 14 | 86 |
+| Cinderworks Gate (32) | Foreman Grist | (51,8) | the catwalk under the roof | 16 | 86 |
+| Slag Galleries (34) | The Slagwife | (97,10) | the pouring shelf, top east | 16 | 104 |
+| Bellows Shaft (36) | Wheeze | (4,64) | a ledge beside the flue, west | 14 | 116 |
+| Crucible Hall (38) | Old Gantry | (94,12) | the crane shed, up the east wall | 18 | 246 |
+| Ember Vault (38) | The Strongbox | (18,21) | the vault under the vault | 21 | 104 |
+| The Sighing Stair (44) | The Kite-Abbot | (40,12) | a cell in the cliff, east | 29 | 237 |
+| Windbreak Gallery (45) | The Weathercock | (88,10) | the high sill, east | 18 | 214 |
+| The Chime Spires (46) | Cantor Nine | (15,69) | the crypt under the spires | 22 | 94 |
+| Banner Bridges (47) | The Last Standard | (6,11) | the bridgehead, top west | 17 | 166 |
+| The Breathing Hall (48) | The Held Breath | (82,13) | a shelf over the second room, east | 18 | 198 |
+| The Hushed Reliquary (49) | Saint Nobody | (41,13) | the niche behind the chest | 21 | 288 |
+| The Weeping Steps (51) | The Salt Widow | (51,40) | the dry cellar beside the drying loft's chest | 15 | 88 |
+| The Tidelocks (53) | Sluicejaw | (16,56) | the deep end of the lock basin | 23 | 88 |
+| Wreckers' Row (54) | The Figurehead | (6,12) | the cliff over the west shore | 16 | 86 |
+| The Pearl Cellar (55) | The Ferrymaster | (24,35) | the cellar itself | 36 | its own room |
+| The Bell Deeps (56) | Diver Nought | (99,12) | the diving-loft over the gallery | 16 | 86 |
+| The Loose Stair (59) | The Stairwright | (61,33) | a landing off the west cave | 19 | 262 |
+| Upside Row (61) | The Upstairs Neighbour | (126,13) | the attic at the end of the upper street | 19 | 361 |
+| The Slack Lines (62) | The Linewalker | (9,51) | the practice cellar, west | 26 | 351 |
+| The Assay (63) | The Assayer | (45,33) | the hall itself | 51 | its own room |
+| The Long Plumb (64) | Deadweight | (56,14) | the winding room off the first shaft | 23 | 325 |
+
+(The Ferrymaster and the Assayer are the ordinary foes of rooms made for them.)
 
 NPC placements (`npc`): Lanternrest has Wick by the shrine, Hask / Odile / Bran beside their
 stations, and spots for Tamsin, Fen, Nell and Mott that fill as the story goes; Tamsin waits in

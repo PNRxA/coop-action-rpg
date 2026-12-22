@@ -39,6 +39,8 @@ pub mod level;
 pub mod lodging;
 pub mod loot;
 pub mod math;
+#[cfg(test)]
+mod mini_places;
 pub mod minis;
 pub mod monkey;
 pub mod movement;

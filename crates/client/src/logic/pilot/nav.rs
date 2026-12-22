@@ -302,6 +302,29 @@ impl Nav {
         all.flatten().copied().collect()
     }
 
+    /// The quickest way from `from` to everywhere: the last hop to each spot (without water sinks'
+    /// or turning hollows' waits, which change no way's place).
+    #[cfg(test)]
+    pub fn ways_from(&mut self, from: Spot) -> BTreeMap<Spot, Edge> {
+        let mut secs: BTreeMap<Spot, f32> = BTreeMap::from([(from, 0.0)]);
+        let mut came: BTreeMap<Spot, Edge> = BTreeMap::new();
+        let mut open = BTreeSet::from([(0u32, from)]);
+        // (Whole hundredths of a second: an ordered queue.)
+        let key = |s: f32| (s * 100.0) as u32;
+        while let Some((_, s)) = open.pop_first() {
+            let g = secs[&s];
+            for e in self.succ(s, false) {
+                let to = g + e.secs;
+                if secs.get(&e.to).is_none_or(|o| to < o - 0.005) {
+                    secs.insert(e.to, to);
+                    came.insert(e.to, e);
+                    open.insert((key(to), e.to));
+                }
+            }
+        }
+        came
+    }
+
     /// Does the two-jump hop `p` from (x, f) end at `to` with a little to spare every way?
     fn sturdy(&self, x: f32, f: f32, p: Pattern, to: Spot) -> bool {
         [
