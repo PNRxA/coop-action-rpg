@@ -122,9 +122,9 @@ other screens.
   current / next rank, cost, requirement and why it can't be bought yet. Esc goes back to the
   list. The **Kit** tab is the former "Skills" tab (ability bar, relics).
 - Character tab: Combat / Total level, unspent points, best skills.
-- In play: small "+N Skill" toasts (movement trickles batch every few seconds), a brighter
-  level-up line with the level-up jingle and burst; the HUD badge shows Combat level and the
-  bar under HP the most recently trained skill (named under it).
+- In play: a gain only moves the bar under HP, which shows the most recently trained skill (its
+  name and level are under it). A level-up gets a toast, the level-up jingle and a burst. The HUD
+  badge shows Combat level.
 
 ## Adding a skill
 

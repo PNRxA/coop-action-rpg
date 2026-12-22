@@ -1,7 +1,7 @@
-//! Skill XP toasts in play: small, non-intrusive lines under the top edge ("+12 Stonebreak",
-//! merged while the same skill keeps gaining) and a brighter level-up line that pulses for a
-//! moment ("Stonebreak 12!"); plus the name of the most recently trained skill under the HUD's
-//! progress bar. Its own widget (canvas layer of the HUD), fed by `game/skills.rs`.
+//! Skill level-up toasts in play: a line under the top edge that pulses for a moment
+//! ("Stonebreak 12!"); plus the name and level of the most recently trained skill under the
+//! HUD's progress bar. That strip is all a plain XP gain shows: it never pops up a line. Its own
+//! widget (canvas layer of the HUD), fed by `game/skills.rs`.
 
 use godot::classes::control::MouseFilter;
 use godot::classes::{CanvasLayer, Control, HBoxContainer, Label, PanelContainer, VBoxContainer};
@@ -10,7 +10,6 @@ use godot::prelude::*;
 use super::hud::{outlined, tex_rect};
 use super::theme;
 
-const GAIN_SECS: f32 = 2.2;
 const LEVEL_SECS: f32 = 4.0;
 const MAX_ROWS: usize = 4;
 /// Width of the toast column, centred on the 640 px screen.
@@ -26,13 +25,10 @@ fn mix(a: Color, b: Color, t: f32) -> Color {
 }
 
 struct Row {
-    skill: String,
     root: Gd<PanelContainer>,
     label: Gd<Label>,
-    amount: u32,
+    /// Seconds left.
     t: f32,
-    total: f32,
-    level_up: bool,
 }
 
 pub struct SkillToasts {
@@ -43,15 +39,6 @@ pub struct SkillToasts {
     current_text: String,
     /// Seconds of the HUD highlight after a level-up.
     pub highlight: f32,
-}
-
-fn strip(level_up: bool) -> Gd<PanelContainer> {
-    let mut p = PanelContainer::new_alloc();
-    // The UI kit: a level-up is a toast (gold frame), a gain a quiet HUD strip.
-    p.set_theme_type_variation(if level_up { "ToastPanel" } else { "HudStrip" });
-    p.set_mouse_filter(MouseFilter::IGNORE);
-    p.set_h_size_flags(godot::classes::control::SizeFlags::SHRINK_CENTER);
-    p
 }
 
 impl SkillToasts {
@@ -94,8 +81,17 @@ impl SkillToasts {
         }
     }
 
-    fn make_row(&mut self, skill: &str, icon: &str, text: &str, level_up: bool) -> Row {
-        let mut p = strip(level_up);
+    /// The skill called `name` reached `level` (`extra`: e.g. "+1 point").
+    pub fn level_up(&mut self, name: &str, icon: &str, level: u16, extra: &str) {
+        let text = if extra.is_empty() {
+            format!("{name} {level}!")
+        } else {
+            format!("{name} {level}!  {extra}")
+        };
+        let mut p = PanelContainer::new_alloc();
+        p.set_theme_type_variation("ToastPanel");
+        p.set_mouse_filter(MouseFilter::IGNORE);
+        p.set_h_size_flags(godot::classes::control::SizeFlags::SHRINK_CENTER);
         let mut h = HBoxContainer::new_alloc();
         h.add_theme_constant_override("separation", 3);
         h.set_mouse_filter(MouseFilter::IGNORE);
@@ -103,69 +99,22 @@ impl SkillToasts {
         i.set_custom_minimum_size(Vector2::new(16.0, 16.0));
         i.set_stretch_mode(godot::classes::texture_rect::StretchMode::KEEP_CENTERED);
         h.add_child(&i);
-        let mut l = outlined(
-            text,
-            if level_up {
-                theme::COL_ACCENT
-            } else {
-                theme::COL_TEXT
-            },
-        );
+        let mut l = outlined(&text, theme::COL_ACCENT);
         l.set_vertical_alignment(godot::global::VerticalAlignment::CENTER);
         theme::body_text(&mut l);
         h.add_child(&l);
         p.add_child(&h);
         self.col.add_child(&p);
-        let total = if level_up { LEVEL_SECS } else { GAIN_SECS };
-        Row {
-            skill: skill.to_owned(),
+        self.rows.push(Row {
             root: p,
             label: l,
-            amount: 0,
-            t: total,
-            total,
-            level_up,
-        }
-    }
-
-    fn trim(&mut self) {
+            t: LEVEL_SECS,
+        });
+        self.highlight = 1.6;
         while self.rows.len() > MAX_ROWS {
-            // Drop the oldest plain gain first, else the oldest row.
-            let i = self.rows.iter().position(|r| !r.level_up).unwrap_or(0);
-            let mut r = self.rows.remove(i);
+            let mut r = self.rows.remove(0);
             r.root.queue_free();
         }
-    }
-
-    /// `xp` gained in `skill` (merged into its line while that is still up).
-    pub fn gain(&mut self, skill: &str, name: &str, icon: &str, xp: u32) {
-        if let Some(r) = self
-            .rows
-            .iter_mut()
-            .find(|r| r.skill == skill && !r.level_up && r.t > 0.4)
-        {
-            r.amount += xp;
-            r.t = r.total;
-            r.label.set_text(&format!("+{} {name}", r.amount));
-            return;
-        }
-        let mut r = self.make_row(skill, icon, &format!("+{xp} {name}"), false);
-        r.amount = xp;
-        self.rows.push(r);
-        self.trim();
-    }
-
-    /// `skill` reached `level` (`extra`: e.g. "+1 point").
-    pub fn level_up(&mut self, skill: &str, name: &str, icon: &str, level: u16, extra: &str) {
-        let text = if extra.is_empty() {
-            format!("{name} {level}!")
-        } else {
-            format!("{name} {level}!  {extra}")
-        };
-        let r = self.make_row(skill, icon, &text, true);
-        self.rows.push(r);
-        self.highlight = 1.6;
-        self.trim();
     }
 
     /// Moves the skill name under the HUD's progress bar (it moves down when the kindle meter
@@ -198,9 +147,10 @@ impl SkillToasts {
             r.t -= dt;
             let a = (r.t / 0.5).clamp(0.0, 1.0);
             let mut m = Color::from_rgba(1.0, 1.0, 1.0, a);
-            if r.level_up && r.total - r.t < 1.2 {
+            let age = LEVEL_SECS - r.t;
+            if age < 1.2 {
                 // Brief flash when it appears.
-                let k = ((r.total - r.t) * 10.0).sin().abs() * 0.35;
+                let k = (age * 10.0).sin().abs() * 0.35;
                 m = Color::from_rgba(1.0 + k, 1.0 + k, 1.0, a);
             }
             r.root.set_modulate(m);

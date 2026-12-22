@@ -168,19 +168,23 @@ pub fn shown_level(c: &super::character::Character) -> u16 {
 /// The progress bar under the HP bar: `(label, current, max)`: the most recently trained
 /// skill's XP into its level (a full bar at max level).
 pub fn shown_progress(c: &super::character::Character) -> (&'static str, u32, u32) {
+    let def = shown_skill(c);
+    match c.skills.progress(&def.id) {
+        (_, 0) => (def.name.as_str(), 1, 1),
+        (cur, need) => (def.name.as_str(), cur, need),
+    }
+}
+
+/// The skill named on the HUD: the last one trained, else the wielded weapon's.
+pub fn shown_skill(c: &super::character::Character) -> &'static super::skills::data::SkillDef {
     let cat = super::skills::skills();
-    let def = c
-        .skills
+    c.skills
         .last
         .as_deref()
         .and_then(|id| cat.skill(id))
         .unwrap_or_else(|| {
             cat.weapon_skill(c.wielded().unwrap_or(super::stats::WeaponClass::ShortBlade))
-        });
-    match c.skills.progress(&def.id) {
-        (_, 0) => (def.name.as_str(), 1, 1),
-        (cur, need) => (def.name.as_str(), cur, need),
-    }
+        })
 }
 
 /// Compact counter for the HUD: `999`, `12.3k`, `1.2M`.
@@ -245,6 +249,22 @@ mod tests {
         assert!(w.iter().all(|l| l.len() <= 9));
         assert!(wrap("", 10, 2).is_empty());
         assert!(chat_secs("hi") < chat_secs(&"x".repeat(80)));
+    }
+
+    /// The HUD strip is the only sign of a plain XP gain: every gain, however small, moves it.
+    #[test]
+    fn hud_strip_follows_every_gain() {
+        let mut c = super::super::character::Character::default();
+        let weapon = shown_skill(&c).id.clone();
+        for id in ["stride", "vaulting", "wayfaring", "stride", weapon.as_str()] {
+            let before = c.skills.progress(id).0;
+            assert!(c.add_skill_xp(id, 1).is_none());
+            assert_eq!(shown_skill(&c).id, id);
+            let (name, cur, need) = shown_progress(&c);
+            assert_eq!(name, shown_skill(&c).name);
+            assert_eq!(cur, before + 1);
+            assert!(need > cur);
+        }
     }
 
     #[test]

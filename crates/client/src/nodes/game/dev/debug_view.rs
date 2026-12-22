@@ -29,7 +29,7 @@ use crate::nodes::{gv, theme};
 pub(super) const PANEL_LAYER: &str = "DevViewPanel";
 const FONT: i32 = theme::FONT_SMALL;
 /// Lines of the panel. It stands at the right edge between the party list (top right) and the
-/// quick bar (bottom right), beside the hint card: where the HUD has no text.
+/// quick bar (bottom right), where the HUD has no text (a hint card docks above it).
 const PANEL_LINES: usize = 13;
 
 /// What the shapes over the world are drawn in: told apart from each other and from the game's
