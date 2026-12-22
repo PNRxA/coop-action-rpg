@@ -263,8 +263,10 @@ pub fn build_zone_tiles(zone: &ZoneDef, parent: &mut Gd<Node2D>) -> SecretWalls 
     let open = |x: i32, y: i32| {
         zone.view_cell(x, y) == Cell::Air && !zone.hidden(x, y) && zone.exit_at(x, y).is_none()
     };
+    // (`decor none` zones, like a lodging's room, get no floor accents either.)
     let floor_free = |x: i32, y: i32| {
-        x >= 0
+        zone.auto_decor
+            && x >= 0
             && y >= 0
             && x < zone.width
             && y + 1 < zone.height
