@@ -82,6 +82,10 @@ impl ProjectileLayer {
             .map(|s| (s.p.pos, s.p.friendly))
     }
 
+    pub fn iter(&self) -> impl Iterator<Item = &Shot> {
+        self.shots.values()
+    }
+
     pub fn len(&self) -> usize {
         self.shots.len()
     }

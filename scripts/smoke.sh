@@ -140,6 +140,8 @@ dev-character|180|core|developer tools: levels, items, kit, unlocks and quests s
 dev-character-coop|180||developer tools with two players: the other one sees a changed level; loading a snapshot online reconnects with the old values
 dev-ui|150|core|developer tools with real keys, mouse and gamepad: the console on the title screen, the dev menu (search, run a row), Tab completion and history, a key bound to a command; no key, stick or click reaches the game while they are open and it takes input again after; rebinding; the pause-menu entry; switched off in Settings the keys are dead
 options|150|core|Settings with real keys and clicks: frame cap, UI scale, vsync, fit filter, fit scaling (kept), a window size left unanswered (reverted after 10 s), graphics preset Low, high contrast, large text, captions, reel toggle, dead zone, vibration; after a restart each is in effect
+dev-debug|240|core|developer tools: every layer of the debug view in the hub, a fight, a boss arena and a trial, free camera, HUD off and on, engine warnings in the console; all off again leaves no nodes
+dev-net|240|core|developer tools: two clients fight, one behind simulated latency, jitter and loss: both agree on every kill; reconnect, two local bots join and are gone again, no process left
 "
 STAGE_GROUPS="core nightly full export perf measure"
 
@@ -1657,6 +1659,93 @@ stage_quest-open() {
     grep -q -- "$want" "$L" || { grep -E "quest" "$L" | tail -15; fail "quest opening: missing '$want'"; }
   done
   no_errors "$L" || fail "errors in the quest opening"
+}
+
+stage_dev-debug() {
+  # The console cannot save its settings here (a folder has its file's name): two warnings.
+  # (A user folder each: the engine's log file is in it.)
+  local U="$D/xdg/hub/godot/app_userdata/coop-action-rpg" z L
+  mkdir -p "$U/dev_console.json"
+  local ALL="view all on; waitfor reach 600; view net off; view net on; wait 3"
+  local OFF="view all off; freecam off; hud on; wait 0.2; view; echo stage done"
+  XDG_DATA_HOME="$D/xdg/hub" gd --quit-after 60000 -- --solo --zone=hub --perf-soak=5 --profile=dbg-hub --console="where; alias a echo; alias a echo; wait 1.2; log; $ALL; shot x; freecam on; hud off; wait 2; $OFF" >"$D/hub.log" 2>&1 &
+  local pids=($!)
+  XDG_DATA_HOME="$D/xdg/fight" gd --quit-after 40000 -- --solo --zone=rootwound --bot --fight --profile=dbg-fight --console="$ALL; wait 10; $OFF" >"$D/fight.log" 2>&1 &
+  pids+=($!)
+  XDG_DATA_HOME="$D/xdg/boss" gd --quit-after 40000 -- --solo --zone=shardcrown_arena --bot --fight --invulnerable --profile=dbg-boss --console="$ALL; waitfor boss 60; wait 15; $OFF" >"$D/boss.log" 2>&1 &
+  pids+=($!)
+  XDG_DATA_HOME="$D/xdg/trial" gd --quit-after 40000 -- --solo --zone=trial-l-1-5-0 --profile=dbg-trial --console="$ALL; $OFF" >"$D/trial.log" 2>&1 &
+  pids+=($!)
+  for z in hub fight boss trial; do
+    L="$D/$z.log"
+    for _ in $(seq 2000); do grep -q "^\[dev\] stage done" "$L" 2>/dev/null && break; sleep 0.1; done
+    grep -q "^\[dev\] stage done" "$L" || { grep "\[dev\]" "$L" | tail; fail "$z: the script did not finish"; }
+  done
+  sleep 1
+  kill "${pids[@]}" 2>/dev/null; wait "${pids[@]}" 2>/dev/null
+  for z in hub fight boss trial; do
+    L="$D/$z.log"
+    grep -q "\[dev\] reach of .*in reach" "$L" || fail "$z: no reach check"
+    grep -q "\[dev\] nothing is on (0 nodes left)" "$L" || fail "$z: nodes of the debug view stayed behind"
+    no_errors "$L" || fail "errors in $z"
+  done
+  L="$D/hub.log"
+  grep -q "\[dev\] error: shot: there is no picture without a window" "$L" || fail "shot without a window: no clear message"
+  grep -q "\[dev\] WARNING: .*could not save the console's settings.* (x2)" "$L" || { grep "\[dev\]" "$L" | head -20; fail "the engine's warnings did not reach the console (once, counted)"; }
+  grep "\[perf-soak\]" "$L" | tail -1 | grep -q "orphans=0 " || fail "orphan nodes"
+  for z in fight boss trial; do ! grep "\[dev\] error" "$D/$z.log" || fail "$z: a command failed"; done
+}
+
+stage_dev-net() {
+  start_server
+  local A="$D/ada.log" B="$D/bea.log" EV=--world-event=vigil@hub:100000:60 p i
+  gd -- --connect="$URL" --world=dev --zone=rootwound --name=Ada --bot --fight --hit-mul=9 --invulnerable --respawn=6 "$EV" --profile=dev-a >"$A" 2>&1 &
+  local PA=$!
+  for _ in $(seq 300); do grep -q "\[net\] zone welcome" "$A" && break; sleep 0.1; done
+  # Bea is not the authority: her hits and everyone's kills cross the bad connection.
+  gd -- --connect="$URL" --world=dev --zone=rootwound --name=Bea --bot --fight --hit-mul=9 --invulnerable --respawn=6 "$EV" --profile=dev-b \
+    --console="netsim 150 30 5; view net on; echo fight" >"$B" 2>&1 &
+  local PB=$! AID KA KB
+  for _ in $(seq 900); do
+    [ "$(grep -c "\[combat\] kill e=" "$B")" -ge 4 ] && break
+    sleep 0.1
+  done
+  AID=$(wid "$A")
+  sleep 2 # (what is still on its way)
+  kill "$PA"; wait "$PA" 2>/dev/null
+  grep -q "\[dev\] netsim: 150 ms +0-30, 5 % loss each way" "$B" || fail "netsim did not start"
+  # Every kill Ada resolved while Bea was there, Bea saw, the same and once.
+  grep -oE "\[combat\] kill e=.*auth=#$AID" "$B" | sort >"$D/b.kills"
+  grep -oE "\[combat\] kill e=.*auth=#$AID" "$A" | sort >"$D/a.kills"
+  echo "   kills: Ada $(wc -l <"$D/a.kills"), Bea $(wc -l <"$D/b.kills")"
+  [ "$(wc -l <"$D/b.kills")" -ge 3 ] || fail "too few shared kills"
+  [ -z "$(uniq -d "$D/b.kills")" ] || fail "Bea saw a kill twice"
+  [ -z "$(comm -13 "$D/a.kills" "$D/b.kills")" ] || fail "Bea saw kills the authority never made"
+  kills_consistent "$A" && kills_consistent "$B" || fail "kill numbering"
+  kill "$PB"; wait "$PB" 2>/dev/null
+
+  # Reconnect, then bots.
+  local C="$D/cyd.log"
+  gd -- --connect="$URL" --world=dev2 --zone=hub --name=Cyd --profile=dev-c \
+    --console="waitfor welcome; reconnect; where; bots 2 wander; waitfor bots 120; echo bots in; wait 2; bots 0; wait 2; where; disconnect; wait 0.5; bots 1; echo stage done" >"$C" 2>&1 &
+  local PC=$!
+  for _ in $(seq 1500); do grep -q "^\[dev\] stage done" "$C" && break; sleep 0.1; done
+  grep -q "^\[dev\] stage done" "$C" || { grep "\[dev\]" "$C" | tail; fail "the script did not finish"; }
+  for p in $(grep -o "starts (process [0-9]*" "$C" | grep -o "[0-9]*$"); do
+    i=$((${i:-0} + 1))
+    ! kill -0 "$p" 2>/dev/null || fail "bot process $p still runs"
+  done
+  [ "${i:-0}" -eq 2 ] || fail "two bots should have started, not ${i:-0}"
+  kill "$PC"; wait "$PC" 2>/dev/null
+  [ "$(grep -c "\[net\] zone welcome" "$C")" -eq 2 ] || fail "reconnect did not join again"
+  grep -q "\[dev\] bots: yes" "$C" || fail "the bots never showed up as players"
+  for p in 1 2; do
+    grep -q "\[net\] player joined: Devbot$p#" "$C" || fail "Devbot$p did not join"
+    grep -q "\[net\] player left: Devbot$p#" "$C" || fail "Devbot$p did not leave"
+  done
+  [ -z "$(ls "$D/xdg/data/godot/app_userdata/coop-action-rpg/devbots" 2>/dev/null)" ] || fail "the bots' files stayed behind"
+  grep -q "\[dev\] error: bots: the connection is gone" "$C" || fail "bots without a connection: no clear message"
+  no_errors "$A" && no_errors "$B" && no_errors "$C" || fail "errors in the logs"
 }
 
 stage_quest-ff() {

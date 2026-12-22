@@ -9,6 +9,7 @@
 mod character;
 mod console_cmds;
 mod debug;
+mod debug_view;
 mod items;
 mod network;
 mod quests;
@@ -349,7 +350,7 @@ impl Game {
 
     /// May the next queued command run (nothing waited for, no zone change under way)?
     fn dev_ready(&mut self, dt: f32) -> bool {
-        if self.dev.queue.is_empty() && self.dev.wait.is_none() {
+        if (self.dev.queue.is_empty() && self.dev.wait.is_none()) || self.dev.debug.busy() {
             return false;
         }
         if self.dev.save.restart.is_some() {
@@ -358,6 +359,8 @@ impl Game {
         let busy = self.session.as_ref().is_some_and(|s| {
             s.zone.fade_active()
                 || s.zone.awaiting_welcome
+                // The session ends this tick (`reconnect`, `serve`): the rest is for the next.
+                || self.rpg.quit_requested
                 || (s.net.is_some() && s.my_id.is_none())
         });
         if busy {
@@ -569,7 +572,9 @@ impl Game {
     /// The session ended: what belonged to it goes.
     pub(super) fn dev_session_ended(&mut self) {
         self.dev_world_ended();
+        self.dev_debug_ended();
         self.dev.cheats = Cheats::default();
+        self.dev_net_ended();
         self.dev.steps = 0;
     }
 }
