@@ -715,7 +715,10 @@ mod tests {
         let now = ev.start + 60;
         let running = matches!(ev.when(now, &cfg), When::Running(_));
         assert!(running);
-        let k = EventKey { period: cfg.period, slot: ev.slot };
+        let k = EventKey {
+            period: cfg.period,
+            slot: ev.slot,
+        };
         // Paid at the finish, then the game restarts inside the same event's window: the
         // save alone decides, on the first tick in the zone (nothing waits for a log cadence
         // or the bot to stay in the zone).

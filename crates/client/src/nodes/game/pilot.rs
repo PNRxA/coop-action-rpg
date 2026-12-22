@@ -384,7 +384,8 @@ impl Game {
             .into_iter()
             .filter_map(|key| {
                 let sh = s.enc.shots.get(&key)?;
-                (!sh.p.friendly).then(|| ((u64::from(key.0.0) << 32) | u64::from(key.1), sh.p.clone()))
+                (!sh.p.friendly)
+                    .then(|| ((u64::from(key.0.0) << 32) | u64::from(key.1), sh.p.clone()))
             })
             .collect();
         View {

@@ -83,7 +83,11 @@ mod tests {
             typical(&mut c, l);
             let worn = c.kit.relic_nums();
             assert_eq!(worn, model::best_relics(&c), "level {l}");
-            assert_eq!(worn.len(), c.relic_slots(), "level {l}: every relic slot filled");
+            assert_eq!(
+                worn.len(),
+                c.relic_slots(),
+                "level {l}: every relic slot filled"
+            );
             let bar: Vec<String> = c.kit.bar.iter().flatten().cloned().collect();
             assert_eq!(bar, model::best_bar(&c, &worn), "level {l}");
             assert!(!bar.is_empty());

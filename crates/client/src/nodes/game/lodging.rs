@@ -789,9 +789,7 @@ impl Game {
                     .zone
                     .party
                     .iter()
-                    .find(|(id, m)| {
-                        Some(**id) != s.my_id && id.0 != here.owner && m.name == name
-                    })
+                    .find(|(id, m)| Some(**id) != s.my_id && id.0 != here.owner && m.name == name)
                     .map(|(id, _)| *id)
                 && s.lodging.followed != Some(new_id)
                 && s.lodging.knock.is_none()

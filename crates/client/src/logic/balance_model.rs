@@ -83,8 +83,7 @@ pub fn basic(c: &Character, r: &Bonuses) -> (f64, f64) {
     } else {
         0.0
     };
-    let hit =
-        f64::from(p.hit_damage(false)) * (1.0 - crit) + f64::from(p.hit_damage(true)) * crit;
+    let hit = f64::from(p.hit_damage(false)) * (1.0 - crit) + f64::from(p.hit_damage(true)) * crit;
     let hit = hit * (1.0 + finisher);
     let rate = ACCURACY / f64::from(p.weapon.cooldown);
     let relic = 1.0
@@ -278,8 +277,8 @@ pub fn hits_to_die(c: &Character, kinds: &[String], level: u16) -> f64 {
     let dmg: f64 = kinds
         .iter()
         .map(|k| {
-            let raw = kind_id_for_key(k)
-                .map_or(6, |id| enemy_def(id).contact.max(enemy_def(id).attack));
+            let raw =
+                kind_id_for_key(k).map_or(6, |id| enemy_def(id).contact.max(enemy_def(id).attack));
             f64::from(p.damage_taken(ls.damage(raw, level)))
         })
         .sum::<f64>()

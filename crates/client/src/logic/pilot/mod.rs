@@ -23,9 +23,9 @@ pub mod trial;
 
 use std::collections::VecDeque;
 
+use super::enemy_ai::AttackId;
 use super::math::{Rect, V2};
 use super::movement::MoveParams;
-use super::enemy_ai::AttackId;
 use super::projectile::Projectile;
 use nav::{Edge, Nav};
 
@@ -627,15 +627,13 @@ impl Pilot {
         // A jump over something: held to its full height (a short hop is cut low).
         if self.evade_jump {
             if !v.on_floor && v.vel.y < 0.0 {
-                let mut k = Keys::default();
-                k.jump = true;
-                return Some(k);
+                return Some(Keys {
+                    jump: true,
+                    ..Default::default()
+                });
             }
-            if !v.on_floor || self.last.jump {
-                self.evade_jump = v.on_floor && self.last.jump;
-            } else {
-                self.evade_jump = false;
-            }
+            // (Still on the floor the frame the press goes out: keep waiting for take-off.)
+            self.evade_jump = v.on_floor && self.last.jump;
         }
         self.shots_seen
             .retain(|(key, _, _)| v.shots.iter().any(|(k, _)| k == key));
@@ -661,10 +659,23 @@ impl Pilot {
         }
         if let Some((eta, i)) = threat {
             let (key, p) = &v.shots[i];
-            if self.debug && self.shots_seen.iter().any(|(k, _, d)| k == key && d.is_none()) {
+            if self.debug
+                && self
+                    .shots_seen
+                    .iter()
+                    .any(|(k, _, d)| k == key && d.is_none())
+            {
                 let n = format!(
                     "threat kind={} eta={eta:.2} at ({:.0},{:.0}) vel ({:.0},{:.0}) ground={} me ({:.0},{:.0}) floor={}",
-                    p.kind, p.pos.x, p.pos.y, p.vel.x, p.vel.y, p.ground, v.feet.x, v.feet.y, v.on_floor
+                    p.kind,
+                    p.pos.x,
+                    p.pos.y,
+                    p.vel.x,
+                    p.vel.y,
+                    p.ground,
+                    v.feet.x,
+                    v.feet.y,
+                    v.on_floor
                 );
                 self.note(n);
             }
@@ -718,9 +729,9 @@ impl Pilot {
                 let w = v.body.x.max(8.0);
                 let clear = |x: f32| {
                     let me = Rect::from_feet(V2::new(x, v.feet.y), w + 4.0, v.body.y.max(16.0));
-                    !v.shots.iter().any(|(_, s)| {
-                        s.ground && s.vel.x.abs() < 20.0 && s.rect().intersects(&me)
-                    })
+                    !v.shots
+                        .iter()
+                        .any(|(_, s)| s.ground && s.vel.x.abs() < 20.0 && s.rect().intersects(&me))
                 };
                 let to = (1..=24)
                     .flat_map(|i| [i as f32 * 4.0, -(i as f32) * 4.0])
@@ -734,13 +745,13 @@ impl Pilot {
             } else {
                 // From above or lobbed (a marked spot, an orb's arc): step out from under it.
                 let mut q = p.clone();
-            for _ in 0..30 {
-                if q.step(1.0 / 30.0, &[]) == super::projectile::Step::Expired
-                    || q.pos.y >= v.feet.y - 4.0
-                {
-                    break;
+                for _ in 0..30 {
+                    if q.step(1.0 / 30.0, &[]) == super::projectile::Step::Expired
+                        || q.pos.y >= v.feet.y - 4.0
+                    {
+                        break;
+                    }
                 }
-            }
                 let dir = if q.pos.x > v.feet.x { -1.0 } else { 1.0 };
                 if self.sidestep.is_none() {
                     self.stats.evades += 1;
@@ -765,9 +776,7 @@ impl Pilot {
     /// Against a boss: answer the move it telegraphs (rolled once per move, a better chance
     /// than an ordinary foe's telegraph: a boss's moves are few, big and soon learned).
     fn boss_move(&mut self, v: &View, foes: &[Foe]) -> Option<Keys> {
-        let f = foes
-            .iter()
-            .find(|f| f.boss && (f.winding || f.attacking));
+        let f = foes.iter().find(|f| f.boss && (f.winding || f.attacking));
         let Some(f) = f else {
             self.boss_judged = None;
             return None;
