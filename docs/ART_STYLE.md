@@ -48,6 +48,7 @@ Colours come from the ramps in `artkit.py`, dark to light, six tones each.
 | Cinderworks | soot black, warm brown brick | brass plate | cool slate | ember orange |
 | Galewell | pale bone sandstone | frosted sage | dawn teal | rose cloth |
 | Slackwater | coral red limestone | salt crust, cream | green black | drowned light, lime gold |
+| Plumbless | night-blue dressed slate | silver-lilac, thin and even | orchid and plum dusk | starlight primrose, a little oxblood |
 
 ## 3. Light
 

@@ -41,7 +41,7 @@ def _drum(p, o, deg, v0, v1, w0, w1, k, crack=0, shift=0.0):
     t = (V - v0) / max(v1 - v0, 0.1)
     hw = w0 + (w1 - w0) * t
     m = (V >= v0) & (V < v1) & (np.abs(U) < hw)
-    p.tone(m, STONE, _shaft_tone(U, hw), th=(0.18, 0.36, 0.53, 0.9))
+    p.tone(m, STONE, _shaft_tone(U, hw), th=(0.18, 0.36, 0.565, 0.9))
     h = v1 - v0
     if h > 5:
         lip = m & (V > v1 - 1.2)
@@ -59,8 +59,8 @@ def _drum(p, o, deg, v0, v1, w0, w1, k, crack=0, shift=0.0):
 def _crack(p, m, pts, lit):
     for a, b in zip(pts, pts[1:]):
         ln = p.line(a, b) & m
-        p.put(R.shift(ln, 1, 0) & m, STONE[1])
-        p.put(ln, lit or STONE[1])
+        p.put((R.shift(ln, 1, 0) | R.shift(ln, -1, 0)) & m, STONE[1])
+        p.put(ln, lit or INK)
 
 
 def _plinth(p, x, lift, spread=0.0, deg=0.0):
@@ -117,7 +117,7 @@ def _arm(p, o, ang, s, ln=ARM, back=False):
     return e[0], e[1] + 1.6
 
 
-def _pan(p, hook, c, turn=None, frayed=False, glow=1.0, n=6, f=0, flat=1.0, yoke=21.0):
+def _pan(p, hook, c, turn=None, frayed=False, glow=1.0, burn=False, n=6, f=0, flat=1.0, yoke=21.0):
     """A pan on its chains: hook -> ring -> three chains -> bowl with its lights. c: middle of the rim.
     turn: how the bowl is tilted (None: it hangs square to its chain)."""
     dx, dy = hook[0] - c[0], hook[1] - c[1]
@@ -137,6 +137,13 @@ def _pan(p, hook, c, turn=None, frayed=False, glow=1.0, n=6, f=0, flat=1.0, yoke
     p.put(inside, PEWTER[2])
     if glow > 0:
         spots = ((-9, -0.6, 2.8), (9.5, -0.4, 2.6), (-3.5, -1.8, 3.4), (4.2, -2.0, 3.2), (0.4, -5.6, 2.9), (-13, 0.4, 1.8), (13.4, 0.4, 1.8), (6.4, -5.4, 1.9), (-5.6, -5.8, 2.1))[:n]
+        if burn:                                                 # phase 3: the heap stands in flame
+            for k, (u, h) in enumerate(((-9, 9), (-4, 14), (1.5, 18), (6.5, 13), (11, 8))):
+                h += (0, 2.4, -1, 1.6)[(k + f) % 4]
+                b, t = q((u, -1))[0], q((u, -h))[0]
+                t = (t[0] + (-1.5, 0.5, 1.5, 0)[(k * 2 + f) % 4], t[1])
+                p.put(p.taper(b, t, 3.0, 0.4), S_M)
+                p.put(p.taper(b, ((b[0] + t[0]) / 2, (b[1] + t[1]) / 2), 1.8, 0.4), S_C)
         for k, (u, v, r) in enumerate(spots):
             a = q((u, v - (0.7 if (k + f) % 4 == 0 else 0)))[0]
             m = p.ell(a[0], a[1], r, r)
@@ -229,7 +236,7 @@ def counterpoise(phase=1, pose="idle", f=0, x=0.0, up=0.0, lean=0.0, eye_h=None,
     top = at(0, E + 17)
     line = line or ("snapped" if p3 else "taut")
     if line == "taut":
-        p.cord([(top[0], top[1]), (top[0] + (CX - top[0]) * 0.3, 2)], CORD, 1.0)
+        p.cord([(top[0], top[1]), (top[0] + (CX - top[0]) * 0.3, 3)], CORD, 1.0)
         if phase == 2:                                           # strands springing off it
             for k, (v, s) in enumerate(((9, 1), (15, -1))):
                 p.cord([(top[0], top[1] - v), (top[0] + s * 4, top[1] - v - 3), (top[0] + s * 5, top[1] - v)], CORD, tone=4)
@@ -247,16 +254,18 @@ def counterpoise(phase=1, pose="idle", f=0, x=0.0, up=0.0, lean=0.0, eye_h=None,
             a = k * 30 + f * 7
             p.put(p.poly([pol(pivot, a - 4, 15), pol(pivot, a, 17 + rays * (18 if k % 2 else 11)), pol(pivot, a + 4, 15)]), S_M if k % 2 else S_D)
 
-    def side(s, front):
+    def side(s):
         i = 0 if s < 0 else 1
         hook = _arm(p, pivot, (al, ar)[i], s, ln[i])
         want = (left, right)[i]
-        c = (CX + x + want[0], FL - want[1]) if want else (hook[0] + drift, hook[1] + HANG)
+        c = (hook[0] + drift, hook[1] + HANG)
+        if want:
+            c = (hook[0] if want[0] is None else CX + x + want[0], FL - want[1])
         fr = phase >= 2 and s < 0
         t = turns[i]
         if t is None and fr:
             t = math.degrees(math.atan2(hook[0] - c[0], c[1] - hook[1])) - 13
-        _pan(p, hook, c, t, fr, glow, load[i], f)
+        _pan(p, hook, c, t, fr, glow, p3 and glow > 0.6 and load[i] > 2, load[i], f)
         return hook, c
 
     whirl_pans = None
@@ -268,15 +277,12 @@ def counterpoise(phase=1, pose="idle", f=0, x=0.0, up=0.0, lean=0.0, eye_h=None,
             ends.append((d, s, u))
         ends.sort()
         whirl_pans = ends
-        for k, (rx, ry, a0, a1, c) in enumerate(((88, 13, 20, 165, 4), (74, 10, 200, 340, 5))):
-            pass
         _ring_smear(p, (pivot[0], pivot[1] + 6), 84, 12, whirl, True)
         d, s, u = ends[0]
         _spun(p, pivot, s, u, d, f)
     else:
         if order == "right_front":
-            side(-1, False)
-        # behind the pillar: nothing; the beam lies in front of it
+            side(-1)
     # base
     if p3:
         _rubble(p, CX + x, f, rub)
@@ -289,7 +295,7 @@ def counterpoise(phase=1, pose="idle", f=0, x=0.0, up=0.0, lean=0.0, eye_h=None,
     if whirl is not None:
         lo, hi, cap_h = base, base + 4, 7.0
     n = 4 if hi - lo > 26 else 2 if hi - lo > 9 else 1
-    gap = 2.6 if p3 and n > 1 else 0.0
+    gap = 3.6 if p3 and n > 1 else 0.0
     dh = (hi - lo) / n
     if p3 and n > 1:                                             # the light inside
         U, V = p.xf(o[0], o[1], lean)
@@ -301,13 +307,23 @@ def counterpoise(phase=1, pose="idle", f=0, x=0.0, up=0.0, lean=0.0, eye_h=None,
     for k in range(n):
         t0, t1 = k / n, (k + 1) / n
         w0, w1 = 21.5 - 3.0 * t0, 21.5 - 3.0 * t1
-        sh = (0, 1.4, -1.6, 0.8)[k] * (1.0 if p3 and n > 1 else 0.0)
+        sh = (0.5, 2.2, -2.4, 1.2)[k] * (1.0 if p3 and n > 1 else 0.0)
         m = _drum(p, o, lean, lo + dh * k + gap / 2, lo + dh * (k + 1) - gap / 2, w0, w1, k, shift=sh)
         drums.append(m)
+        v = lo + dh * k
         if ck and dh > 8:
-            v = lo + dh * k
             c = (((-16, 0.95), (-11, 0.6), (-13, 0.35), (-7, 0.05)), ((9, 0.95), (6, 0.5), (12, 0.1)), ((-4, 0.95), (-9, 0.62), (-5, 0.3), (-8, 0.05)), ((15, 0.9), (10, 0.55), (13, 0.1)))[k]
-            _crack(p, m, [at(u, v + dh * t) for u, t in c], S_M if ck >= 2 else S_D if k == 2 else None)
+            _crack(p, m, [at(u, v + dh * t) for u, t in c], S_M if ck >= 2 else S_D if k % 2 else None)
+        if ck and k == 1 and dh > 8:                              # a bite out of the corner
+            bite = m & p.poly([at(-30, v + dh), at(-14, v + dh), at(-16, v + dh * 0.7), at(-30, v + dh * 0.35)])
+            p.rgba[bite] = 0
+            p.put(m & ~bite & R.dilate(bite), INK if not p3 else S_M)
+        if k == 2 and ck < 2 and dh > 8:                         # sealed once, by whoever last checked it
+            c = at(10.5, v + dh * 0.45)
+            for a, b in (((-1, 1), (-3, 7)), ((1, 1), (2, 7))):
+                p.put(p.cap((c[0] + a[0], c[1] + a[1]), (c[0] + b[0], c[1] + b[1]), 0.8), OXBLOOD[2])
+            p.ball(c[0], c[1], 3.4, 3.2, OXBLOOD)
+            p.put(p.ell(c[0], c[1], 1.3, 1.3), OXBLOOD[2])
     # lead collar and capital
     U, V = p.xf(o[0], o[1], lean)
     c0 = hi if whirl is None else hi
@@ -356,10 +372,10 @@ def counterpoise(phase=1, pose="idle", f=0, x=0.0, up=0.0, lean=0.0, eye_h=None,
         p.form(p.poly(q((-4.6, -E - 11), (-3, -E - 17.5), (3, -E - 17.5), (4.6, -E - 11))), PEWTER, 0.05, radius=3)
         p.ball(kn[0], kn[1] - 3, 3.0, 3.0, PEWTER)
         if order == "right_front":
-            side(1, True)
+            side(1)
         else:
-            side(-1, True)
-            side(1, True)
+            side(-1)
+            side(1)
         _eye(p, pivot, lean, phase, open_, hot, look, f)
     if held:                                                     # a counterweight between the pans
         big_weight(p, CX + x + held[0], FL - held[1], held[2], held[3] if len(held) > 3 else 0.0)
@@ -378,7 +394,7 @@ def counterpoise(phase=1, pose="idle", f=0, x=0.0, up=0.0, lean=0.0, eye_h=None,
             xx = CX + x + a * (24 + (k // 2) * 6 + dust * 6)
             r = (4.6 - dust * 1.6) * (0.6 + 0.5 * R.hash01(k, f, 3))
             p.under(p.ell(xx, FL - r * 0.5 - dust * 5 * R.hash01(k, 5), r, r * 0.8) & p.rect(3, 3, W - 4, H - 2), STONE[4 if k % 3 else 5])
-    EYES[phase, pose] = (round(pivot[0]), round(pivot[1]))
+    EYES.setdefault((phase, pose), (math.floor(pivot[0]), math.floor(pivot[1])))
     p.done(True, f"{pose}_{phase}.{f}")
     return p
 
@@ -477,8 +493,8 @@ def _phase(ph):
     out["walk"] = walk
     # one arm straight up, its pan hauled to the top of the cell; the other sags to the floor
     out["pan_windup"] = [B("pan_windup", 0, lean=-3, arms=(-10, -24), open_=0.7, hot=0.3, look=(3, -1)),
-                         B("pan_windup", 1, lean=-6, eye_h=95, arms=(-20, -48), right=(46, 106), open_=0.8, hot=0.6, look=(3, -2)),
-                         B("pan_windup", 2, lean=-9, eye_h=93, arms=(-27, -62), right=(50, 126), left=(-70, 20), open_=0.95, hot=1.0, look=(3, -3), turns=(None, -10), arm_len=(1.0, 0.95))]
+                         B("pan_windup", 1, lean=-6, eye_h=95, arms=(-20, -40), right=(None, 106), open_=0.8, hot=0.6, look=(3, -2)),
+                         B("pan_windup", 2, lean=-9, eye_h=93, arms=(-27, -54), right=(None, 124), left=(-70, 20), open_=0.95, hot=1.0, look=(3, -3))]
     out["pan"] = [B("pan", 0, lean=5, eye_h=94, arms=(16, 10), right=(66, 48), turns=(None, 0), open_=0.8, hot=0.6, look=(3, 2)),
                   B("pan", 1, lean=8, eye_h=90, arms=(24, 28), right=(68, 11), turns=(None, 0), open_=0.8, hot=0.6, look=(3, 4), dust=0.4),
                   B("pan", 2, lean=5, eye_h=92, arms=(16, 22), right=(68, 12), turns=(None, 6), open_=0.7, look=(3, 3), dust=0.9)]
@@ -488,8 +504,8 @@ def _phase(ph):
                            B("swing_windup", 2, x=2, lean=-13, eye_h=92, tilt=-15, left=(-73, 58), right=(-44, 28), open_=0.95, hot=1.0, look=(4, 1), turns=(42, 58))]
     out["swing"] = [B("swing", 0, lean=2, eye_h=92, tilt=4, left=(-20, 14), right=(30, 14), turns=(-10, -22), open_=0.9, hot=1.0, look=(4, 2), order="right_front",
                       sweep=((0, 60, 62, 48, 215, 300, 8),)),
-                    B("swing", 1, x=2, lean=9, eye_h=90, tilt=9, left=(36, 15), right=(70, 17), turns=(-30, -40), open_=0.9, hot=1.0, look=(4, 2), sweep=((4, 62, 82, 54, 232, 316, 12),)),
-                    B("swing", 2, x=2, lean=10, eye_h=90, tilt=5, left=(42, 22), right=(71, 32), turns=(-38, -56), open_=0.8, look=(4, 1), sweep=((4, 62, 82, 54, 288, 330, 5),)),
+                    B("swing", 1, x=2, lean=9, eye_h=90, tilt=9, left=(36, 15), right=(70, 17), turns=(-30, -40), open_=0.9, hot=1.0, look=(4, 2), sweep=((4, 62, 84, 58, 232, 309, 13),)),
+                    B("swing", 2, x=2, lean=10, eye_h=90, tilt=5, left=(42, 22), right=(71, 32), turns=(-38, -56), open_=0.8, look=(4, 1), sweep=((4, 62, 84, 58, 285, 328, 5),)),
                     B("swing", 3, x=1, lean=5, eye_h=93, tilt=2, left=(-20, 38), right=(68, 42), open_=0.7, look=(3, 1))]
     # the beam goes over, straight as a rule, and stays there; the eye opens
     out["tip_windup"] = [B("tip_windup", 0, lean=1, tilt=9, open_=0.75, hot=0.3, look=(1, 0)),

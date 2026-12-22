@@ -29,7 +29,7 @@ def _sole(p, x, y, rmp, w=4.6, h=4.6, deg=0.0, bias=0.0):
 
 
 def thudkin(x=20.0, y=26.0, deg=0.0, sx=1.0, sy=1.0, feet=((-6.5, 0.0, 0.0), (6.5, 0.0, 0.0)), line="limp", f=0, hot=0.0, eye="open",
-            sunk=False, dust=0.0, streak=False, tag="thudkin"):
+            dust=0.0, streak=False, tag="thudkin"):
     """(x, y): middle of the bob's widest ring; feet: (x from the middle, height off the floor, turn);
     line: how the cut line on its eyelet hangs."""
     p = D(40, 40)
@@ -61,22 +61,17 @@ def thudkin(x=20.0, y=26.0, deg=0.0, sx=1.0, sy=1.0, feet=((-6.5, 0.0, 0.0), (6.
     p.ring(p.ell(e[0], e[1], 2.9, 2.7))
     p.put(p.ell(e[0], e[1], 2.9, 2.7), PEWTER[5])
     p.put(p.ell(e[0], e[1], 1.2, 1.1), INK)
-    body = p.blob(q((-9.5, -5), (-11.2, -0.5), (-9.0, 4.5), (-4.6, 8.8), (-1.3, 12.4), (0, 13.2), (1.3, 12.4), (4.6, 8.8), (9.0, 4.5), (11.2, -0.5), (9.5, -5), (0, -6.5)))
+    body = p.blob(q((-9.5, -5), (-11.2, -1.5), (-9.4, 3.0), (-4.6, 6.4), (-2.0, 10.0), (0, 14.2), (2.0, 10.0), (4.6, 6.4), (9.4, 3.0), (11.2, -1.5), (9.5, -5), (0, -6.5)))
     p.form(body, LEAD, 0.02)
     cap = p.poly(q((-9.8, -3.6), (-9.0, -6.6), (-4.8, -9.8), (4.8, -9.8), (9.0, -6.6), (9.8, -3.6), (5, -2.6), (-5, -2.6)))
     p.form(cap, PEWTER, 0.02, radius=5)
-    for a, b in (((-5.5, 4.2), (6, 4.4)), ((-2.6, 8.6), (3, 8.8))):          # turned rings round the taper
+    for a, b in (((-8, 4.0), (8, 4.0)), ((-3, 8.2), (3, 8.2))):          # turned rings round the taper
         g = p.line(*q(a, b)) & body
         p.put(g, LEAD[2])
     tip = body & p.ell(*q((0, 12.6))[0], 3.2, 3.4)
     p.put(tip & p.ell(*q((1, 11.5))[0], 1.4, 2.0), PEWTER[6])
-    if not sunk:
-        # the face: a sight slot cut under the cap, two star eyes in it
-        slot = p.poly(q((-2.6, -1.8), (9.4, -1.8), (9.8, 0.6), (8.6, 2.6), (-1.6, 2.6)))
-        p.put(slot & body, INK)
-    else:
-        slot = p.poly(q((-2.6, -1.8), (9.4, -1.8), (9.8, 0.6), (8.6, 2.6), (-1.6, 2.6)))
-        p.put(slot & body, INK)
+    # the face: a sight slot cut under the cap, two star eyes in it
+    p.put(p.poly(q((-2.6, -1.8), (9.4, -1.8), (9.8, 0.6), (8.6, 2.6), (-1.6, 2.6))) & body, INK)
     for u in (0.4, 6.2):
         ex, ey = q((u, 0.4))[0]
         if eye == "x":
@@ -113,14 +108,14 @@ def thudkin_frames():
             B(y=21, deg=4, feet=((-9, 13, 24), (9, 13, -24)), line="trail", f=1, hot=0.6),
             B(y=23, sx=0.88, sy=1.16, deg=-4, feet=((-8, 17, 40), (9, 18, -40)), line="trail", hot=1.0, streak=True)]
     up = ((-9.5, 14, 60), (9.5, 14, -60))
-    recover = [B(y=29.5, sx=1.08, sy=0.92, feet=((-11, 9, 50), (11, 9, -50)), line="flop", eye="shut", sunk=True, dust=0.2),
-               B(y=30, deg=-6, feet=up, line="flop", f=1, eye="shut", sunk=True, dust=0.7),
-               B(y=30, deg=6, feet=((-10, 16, 70), (10, 12, -50)), line="flop", f=2, eye="shut", sunk=True),
-               B(y=30, deg=-6, feet=((-10, 12, 50), (10, 16, -70)), line="flop", f=3, eye="shut", sunk=True)]
+    recover = [B(y=29.5, sx=1.08, sy=0.92, feet=((-11, 9, 50), (11, 9, -50)), line="flop", eye="shut", dust=0.2),
+               B(y=30, deg=-6, feet=up, line="flop", f=1, eye="shut", dust=0.7),
+               B(y=30, deg=6, feet=((-10, 16, 70), (10, 12, -50)), line="flop", f=2, eye="shut"),
+               B(y=30, deg=-6, feet=((-10, 12, 50), (10, 16, -70)), line="flop", f=3, eye="shut")]
     hurt = [B(x=18, y=24, deg=-20, feet=((-5, 0, 0), (8, 5, -30)), line="trail", eye="x"),
             B(x=19, y=25, deg=-10, feet=((-6, 0, 0), (7, 2, -14)), f=2, eye="x")]
     last = B(y=27, deg=-6, feet=((-7, 0, 0), (7, 0, 0)), line="flop", eye="x")
-    seeds = ((13.5, 36, -4, -20, 0), (26.5, 36, 4, 18, 0), (20, 36, 1, 80, 0), (14, 24, -6, -60, 1), (27, 27, 6, 50, 1), (20, 15, 9, 120, 4))
+    seeds = ((13.5, 36, -4, -20, 0), (26.5, 36, 4, 18, 0), (20, 36, 1, 80, 0), (14, 24, -6, -60, 1), (27, 27, 6, 50, 1), (20, 15, 6, 120, 4))
     death = [B(x=18, y=22, deg=-26, feet=((-4, 1, 0), (8, 7, -40)), line="trail", eye="x", hot=1), last,
              *fall_apart(last, seeds, 38, tag="thudkin.death", motes=(((20, 16),), ((21, 9),)))]
     return [("idle", idle), ("walk", walk), ("windup", windup), ("leap", leap), ("recover", recover), ("hurt", hurt), ("death", death)]
@@ -147,13 +142,14 @@ def _wing(p, root, ang, spread, l, far=False, bias=0.0, ragged=0.0):
     p.ball(root[0], root[1], 2.4, 2.4, PEWTER if not far else LEAD)
 
 
-def glintwing(cx=22.0, cy=24.0, deg=0.0, wing=20.0, spread=16.0, far=None, tube=0.0, lens=0.5, lid=0.0, tail=0.0, f=0, wl=19.0, ragged=0.0,
+def glintwing(cx=24.0, cy=25.0, deg=0.0, wing=(130.0, 112.0), spread=15.0, tube=0.0, lens=0.5, lid=0.0, tail=0.0, f=0, wl=21.0, ragged=0.0,
               flash=0.0, tag="glintwing"):
     """A spyglass that grew wings. tube: how far it is drawn out; lens: 0 dark .. 1 white hot; lid: 0 open .. 1 shut;
-    tail: how the plumb weight on its tail cord swings."""
+    tail: how the plumb weight on its tail cord swings; wing: where the near and the far wing point
+    (0 = ahead, 90 = up, 180 = back), spread: how the blades fan out from there, towards the tail."""
     p = D(48, 48)
     q = local((cx, cy), deg)
-    _wing(p, q((-1, -3))[0], (180 - wing if far is None else far) - deg, -spread if far is None else spread, wl * 0.9, True, -0.06, ragged)
+    _wing(p, q((1, -3))[0], wing[1] - deg, spread, wl * 0.92, True, -0.06, ragged)
     # tail: cord and a tiny bob
     a = q((-9, 1))[0]
     b = (a[0] - 5 - tail * 0.4, a[1] + 5 + tail)
@@ -187,25 +183,26 @@ def glintwing(cx=22.0, cy=24.0, deg=0.0, wing=20.0, spread=16.0, far=None, tube=
             c = (lx + 1, ly)
             p.put(p.taper(pol(c, an - deg, 2), pol(c, an - deg, 2 + l * flash), 1.0, 0.5) & p.rect(2, 2, 45, 45), S_C)
         p.put(p.ell(lx + 1.5, ly, 3.4, 3.4), S_W)
-    _wing(p, q((-2, -3))[0], wing - deg + 180 - 2 * wing if far is None else far - 18 - deg, -spread if far is None else spread, wl, False, 0.06, ragged)
+    _wing(p, q((-2, -3))[0], wing[0] - deg, spread, wl, False, 0.06, ragged)
     return p.done(False, tag)
 
 
 def glintwing_frames():
     B = glintwing
-    glide = [B(cy=24 + (0, 1, 1, 0)[f], wing=(24, 14, 2, 14)[f], spread=(15, 13, 12, 14)[f], tail=(0, 1, 2, 1)[f], f=f) for f in range(4)]
-    # the wings clap up over its back, the tube draws out, the lens burns
-    windup = [B(cx=20, deg=2, far=128, spread=14, tube=0.35, lens=0.5, tail=1),
-              B(cx=18, deg=1, far=108, spread=11, tube=0.7, lens=0.7, tail=2, wl=20),
-              B(cx=17, deg=0, far=92, spread=9, tube=1.0, lens=1.0, tail=3, wl=21)]
-    shoot = [B(cx=14, deg=-4, far=138, spread=16, tube=0.4, lens=1.0, flash=1.0, tail=-1),
-             B(cx=16, deg=-7, far=152, spread=17, tube=0.1, lens=0.6, flash=0.4, tail=0),
-             B(cx=19, deg=-3, wing=16, tube=0.0, lens=0.3, tail=1)]
-    recover = [B(cy=23 + BEAT[f] * 0.7, deg=24 + BEAT[f] * 2, wing=(-52, -56, -60, -56)[f], spread=9, lens=0.0, lid=0.62, tail=3, f=f) for f in range(4)]
-    hurt = [B(cx=20, cy=23, deg=-26, wing=42, spread=20, lens=0.0, lid=0.4, tail=-3), B(cx=21, cy=24, deg=-12, wing=30, spread=18, lens=0.0, lid=0.4, tail=0)]
-    last = B(cx=22, cy=23, deg=30, wing=-20, spread=14, lens=0.0, lid=0.5, tail=1, ragged=0.3)
-    seeds = ((8, 28, -5, -30, 0), (14, 24, -3, 40, 0), (22, 24, 0, -34, 0), (28, 26, 3, 30, 1), (32, 29, 5, 60, 0), (12, 18, -2, 90, 3))
-    death = [B(cx=20, cy=21, deg=-34, wing=54, spread=22, lens=1.0, tail=-4), last,
+    beat = ((142, 118), (160, 142), (188, 200), (164, 148))
+    glide = [B(cy=25 + (0, 0, -1, -1)[f], wing=beat[f], spread=(17, 15, 11, 14)[f], tail=(0, 1, 2, 1)[f], f=f) for f in range(4)]
+    # the wings clap together straight up, the tube draws out, the lens burns
+    windup = [B(cx=22, deg=2, wing=(112, 96), spread=13, tube=0.35, lens=0.5, tail=1),
+              B(cx=20, deg=1, wing=(100, 88), spread=9, tube=0.7, lens=0.7, tail=2),
+              B(cx=19, cy=26, wing=(91, 80), spread=7, tube=1.0, lens=1.0, tail=3, wl=22)]
+    shoot = [B(cx=18, deg=-5, wing=(124, 108), spread=19, tube=0.35, lens=1.0, flash=1.0, tail=-1, wl=17),
+             B(cx=20, deg=-8, wing=(140, 122), spread=18, tube=0.1, lens=0.6, flash=0.4, tail=0, wl=18),
+             B(cx=22, deg=-3, wing=(148, 128), tube=0.0, lens=0.3, tail=1)]
+    recover = [B(cy=22 + BEAT[f] * 0.7, deg=24 + BEAT[f] * 2, wing=((236, 262), (240, 266), (244, 270), (240, 266))[f], spread=-13, lens=0.0, lid=0.62, tail=1, f=f, wl=18) for f in range(4)]
+    hurt = [B(cx=24, cy=24, deg=-26, wing=(170, 70), spread=16, lens=0.0, lid=0.4, tail=-3, wl=19), B(cx=24, cy=25, deg=-12, wing=(158, 88), spread=16, lens=0.0, lid=0.4, tail=0, wl=20)]
+    last = B(cx=24, cy=23, deg=30, wing=(196, 150), spread=14, lens=0.0, lid=0.5, tail=1, ragged=0.3, wl=17)
+    seeds = ((8, 28, -5, -30, 0), (14, 24, -3, 40, 0), (22, 24, 0, -34, 0), (28, 26, 3, 30, 1), (32, 29, 5, 60, 0), (12, 14, -2, 90, 3))
+    death = [B(cx=24, cy=23, deg=-34, wing=(176, 60), spread=20, lens=1.0, tail=-4, wl=18), last,
              *fall_apart(last, seeds, 30, ground=False, tag="glintwing.death", motes=(((31, 16),), ((32, 9),)))]
     return [("glide", glide), ("windup", windup), ("shoot", shoot), ("recover", recover), ("hurt", hurt), ("death", death)]
 
@@ -219,9 +216,13 @@ def _hole(p, m, lights=(), glow=1.0):
     e2 = R.erode(m) & ~R.erode(R.erode(m))
     p.put(e2, VOID[4])
     lit = m & (~R.shift(m, -1, 0) | ~R.shift(m, 0, 1))              # open to the right or above
+    lit &= e1                                                       # whole runs, no pixel-by-pixel alternation
+    around = [(dx, dy) for dx in (-1, 0, 1) for dy in (-1, 0, 1)]
+    share = sum(R.shift(lit, *d).astype(int) for d in around) * 2 - sum(R.shift(e1, *d).astype(int) for d in around)
+    lit = e1 & ((share > 0) | ((share == 0) & lit))
     p.put(e1, RIM_D)
     if glow > 0:
-        p.put(lit & e1, RIM)
+        p.put(lit, RIM)
     inner = R.erode(m)
     for x, y, r, hot in lights:
         x, y = math.floor(x), math.floor(y)
@@ -242,7 +243,7 @@ def _fold(m, cx, s, lean=0.0, y0=0.0):
     return ok & m[np.floor(Y).astype(int), np.clip(xi, 0, w - 1)]
 
 
-def person(p, x, fl, s=1.0, hip=(0.0, -14.0), lean=2.0, head=(1.5, 0.0), feet=((-3.0, 0.0), (3.5, 0.0)), near=(5.0, 10.0), far=(-4.0, 10.0),
+def person(p, x, fl, s=1.0, hip=(0.0, -14.0), lean=2.0, head=(1.5, 0.0), feet=((-3.0, 0.0), (3.5, 0.0)), near=(3.4, 13.0), far=(-3.4, 13.0),
            bend=(1, 1), hem=0.0, hem_w=1.0, blade=None, hat=False):
     """The outline of someone in a long torn coat. x, fl: where they stand; near / far: hands relative
     to the shoulders; hem: how the coat tails blow back; blade: (angle, length) of the cut in its near
@@ -254,7 +255,8 @@ def person(p, x, fl, s=1.0, hip=(0.0, -14.0), lean=2.0, head=(1.5, 0.0), feet=((
     hd = P(hx_ + lean + head[0], hy - 17.0 + head[1])
     m = p.ell(hd[0], hd[1], 3.5 * s, 4.2 * s) | p.taper(hd, sh, 1.6 * s, 2.0 * s)
     # torn hair blown back
-    m |= p.poly([(hd[0] - 1 * s, hd[1] - 4 * s), (hd[0] - 6.5 * s, hd[1] - 2.6 * s + hem * 0.2), (hd[0] - 3.4 * s, hd[1] - 0.6 * s), (hd[0] - 5.6 * s, hd[1] + 2 * s), (hd[0] - 1.5 * s, hd[1] + 2.4 * s)])
+    m |= p.poly([(hd[0] + a * s - hem * b, hd[1] + c * s - hem * b * 0.5) for a, b, c in (
+        (0.5, 0, -4.4), (-3.2, 0, -3.6), (-4.8, 0.2, 0), (-7.6, 1.0, 5.4), (-4.6, 0.5, 4.6), (-5.0, 0.7, 9.0), (-2.4, 0, 5.2), (0, 0, 2))])
     for i, (fx, fy) in enumerate(feet):
         ft = P(fx, -fy)
         a = (hp[0] + (-1.2 if i == 0 else 1.2) * s, hp[1])
@@ -264,8 +266,8 @@ def person(p, x, fl, s=1.0, hip=(0.0, -14.0), lean=2.0, head=(1.5, 0.0), feet=((
     # coat: narrow shoulders, waist, tails torn into three points
     w = hem_w
     m |= p.poly([(sh[0] - 3.8 * s, sh[1] - 0.6 * s), (sh[0] + 3.6 * s, sh[1] - 0.8 * s), (sh[0] + 4.0 * s, sh[1] + 3 * s), (hp[0] + 2.8 * s, hp[1] - 1 * s),
-                 (hp[0] + 4.6 * s * w, hp[1] + 5.5 * s), (hp[0] + 1.6 * s, hp[1] + 4.2 * s), (hp[0] - 0.8 * s - hem * 0.4, hp[1] + 8.5 * s),
-                 (hp[0] - 2.8 * s - hem * 0.5, hp[1] + 5.4 * s), (hp[0] - 7.0 * s * w - hem, hp[1] + 8.0 * s - hem * 0.5),
+                 (hp[0] + 5.0 * s * w, hp[1] + 9.0 * s), (hp[0] + 2.4 * s, hp[1] + 7.4 * s), (hp[0] + 0.4 * s - hem * 0.4, hp[1] + 11.0 * s),
+                 (hp[0] - 2.4 * s - hem * 0.5, hp[1] + 7.6 * s), (hp[0] - 6.4 * s * w - hem, hp[1] + 11.0 * s - hem * 0.7),
                  (hp[0] - 3.4 * s, hp[1] - 0.5 * s), (sh[0] - 4.4 * s, sh[1] + 3 * s)])
     hands = []
     for (u, v), dx, bd in ((far, -2.8, bend[0]), (near, 2.6, bend[1])):
@@ -348,24 +350,25 @@ def _walk_pose(f, n=6, stride=5.5, lift=3.0):
 def _hole_rows(B, kit):
     """The rows the Lacuna and the Assayer share; `kit` = what differs."""
     s4 = BEAT
-    idle = [B(f=f, hip=(0, -14 + (0, 0.5, 1, 0.5)[f]), lean=2.0, head=(1.5, (0, 0, 0.6, 0.6)[f]), near=(4.6, 11.5 + s4[f] * 0.3), far=(-4.4, 11.5 - s4[f] * 0.3), hem=s4[f] * 0.9)
+    idle = [B(f=f, hip=(0, -14 + (0, 0.5, 1, 0.5)[f]), lean=2.0, head=(1.5, (0, 0, 0.6, 0.6)[f]), near=(3.6, 13 + s4[f] * 0.2), far=(-3.4, 13 - s4[f] * 0.2), hem=s4[f] * 0.9)
             for f in range(4)]
     walk = []
     for f in range(6):
         a, feet = _walk_pose(f)
-        walk.append(B(f=f, hip=(0, -14 + abs(K.sin(a)) * -0.8), lean=4, feet=feet, near=(3 - 5 * K.cos(a), 10.5), far=(-1 + 5 * K.cos(a), 10.5), hem=2.5 + K.sin(a * 2)))
+        walk.append(B(f=f, hip=(0, -14 + abs(K.sin(a)) * -0.8), lean=4, feet=feet, near=(3 - 6 * K.cos(a), 11.5), far=(-1 + 6 * K.cos(a), 11.5), hem=2.5 + K.sin(a * 2)))
     fold = [B(fold=(0.72, 0.0, 6), hip=(0, -14)), B(fold=(0.42, 0.05, 6), hip=(0, -14)), B(fold=(0.2, 0.0, 9), hip=(0, -14)), B(fold=(0.1, 0.0, 16), hip=(0, -14))]
     out = [B(fold=(0.1, 0.0, 14), hip=(0, -14)), B(fold=(0.3, 0.0, 6), hip=(0, -14)), B(fold=(0.7, -0.04, 4), lean=3, hip=(0, -14))]
     out.append(B(hip=(0.5, -13), lean=4, feet=((-5, 0), (6, 0)), near=(8, 7), far=(-7, 8), hem=4))
-    # the cut goes up behind it, the lights run together, the feet plant wide
-    windup = [B(hip=(-1, -13), lean=0, feet=((-5, 0), (4, 0)), near=(4, -5), far=(5, 7), bend=(-1, -1), blade=(100, 8), hem=1, gather=0.3),
-              B(hip=(-2, -12), lean=-2, feet=((-7, 0), (6, 0)), near=(-1, -9), far=(8, 4), bend=(-1, -1), blade=(112, 14), hem=-1, gather=0.7),
-              B(hip=(-2.5, -11.4), lean=-3, feet=((-8, 0), (7, 0)), near=(-3, -9.5), far=(9.5, 2), bend=(-1, -1), blade=(118, kit["ln"]), hem=-2, gather=1.0, hot=1.0)]
-    R_ = kit["reach"]
-    reave = [B(hip=(3, -11), lean=7, feet=((-9, 0), (10, 0)), near=(10, 3), far=(-6, 4), blade=(-14, kit["ln"]), hem=5, gather=1.0, hot=1.0, smear=R_[0]),
-             B(hip=(3.5, -10.5), lean=8, feet=((-9, 0), (11, 0)), near=(10, 8), far=(-7, 3), blade=(-38, kit["ln"]), hem=6, gather=0.8, smear=R_[1]),
-             B(hip=(3, -10.5), lean=7, feet=((-9, 0), (11, 0)), near=(8, 11), far=(-6, 5), blade=(-48, kit["ln"] * 0.8), hem=3, gather=0.5)]
-    recover = [B(f=f, hip=(1.5, -10 + s4[f] * 0.4), lean=7, head=(2.5, 3.0 + s4[f] * 0.4), feet=((-7, 0), (7, 0)), near=(3, 12 + s4[f] * 0.2), far=(0, 12), hem=1, hem_w=1.1, eyes=False) for f in range(4)]
+    # the cut goes back behind it, the lights run together, the feet plant wide
+    x, (h0, h1, h2), (a0, a1, a2) = kit["draw_x"], kit["hands"], kit["angles"]
+    windup = [B(x=x, hip=(-1, -13), lean=0, feet=((-5, 0), (4, 0)), near=h0, far=(5, 7), bend=(-1, -1), blade=(a0, 8), hem=1, gather=0.3),
+              B(x=x, hip=(-2, -12), lean=-2, feet=((-7, 0), (6, 0)), near=h1, far=(8, 4), bend=(-1, -1), blade=(a1, 13), hem=-1, gather=0.7),
+              B(x=x, hip=(-2.5, -11.4), lean=-3, feet=((-8, 0), (7, 0)), near=h2, far=(9.5, 2), bend=(-1, -1), blade=(a2, kit["ln"]), hem=-2, gather=1.0, hot=1.0)]
+    x, sm = kit["cut_x"], kit["reach"]
+    reave = [B(x=x, hip=(3, -11), lean=7, feet=((-9, 0), (10, 0)), near=(8.5, 3), far=(-6, 4), blade=(-14, 13), hem=4, gather=1.0, hot=1.0, smear=sm[0]),
+             B(x=x, hip=(3.5, -10.5), lean=7.5, feet=((-9, 0), (11, 0)), near=(8, 7), far=(-7, 3), blade=(-40, 13), hem=5, gather=0.8, smear=sm[1]),
+             B(x=x, hip=(3, -10.5), lean=7, feet=((-9, 0), (11, 0)), near=(7, 10), far=(-6, 5), blade=(-54, 13), hem=3, gather=0.5)]
+    recover = [B(f=f, x=kit["bow_x"], hip=(1.5, -10.5 + s4[f] * 0.4), lean=5.5, head=(2.5, 3.0 + s4[f] * 0.4), feet=((-7, 0), (7, 0)), near=(3, 12 + s4[f] * 0.2), far=(0, 12), hem=1, hem_w=1.1, eyes=False) for f in range(4)]
     hurt = [B(hip=(-2, -13), lean=-5, head=(-1.5, 1), feet=((-4, 0), (6, 2)), near=(7, -2), far=(-7, -1), bend=(1, -1), hem=-3, dim=True),
             B(hip=(-1, -13), lean=-3, head=(-0.5, 1), feet=((-4, 0), (5, 0)), near=(6, 4), far=(-6, 4), hem=-1, dim=True)]
     d0 = B(hip=(-2, -14), lean=-6, head=(-2, 0), feet=((-4, 0), (5, 3)), near=(7, -6), far=(-7, -5), bend=(1, -1), hem=-3, hot=1.0)
@@ -374,15 +377,15 @@ def _hole_rows(B, kit):
 
 
 def lacuna_frames():
-    reach = (((18, 27), 27.0, 23.0, 108, -8, 6.0, RIM), ((18, 27), 24.0, 20.0, 104, 10, 3.0, RIM_D)), (((18, 27), 27.5, 20.0, 40, -36, 3.6, RIM),)
-    idle, walk, fold, out, windup, reave, recover, hurt, d0, last = _hole_rows(lacuna, dict(ln=17, reach=reach))
+    reach = (((20, 27), 25.0, 23.0, 134, -8, 6.0, RIM), ((20, 27), 22.0, 20.0, 128, 10, 3.0, RIM_D)), (((20, 27), 25.0, 20.0, 40, -36, 3.6, RIM),)
+    idle, walk, fold, out, windup, reave, recover, hurt, d0, last = _hole_rows(lacuna, dict(ln=19, hands=((4, -5), (-1, -9), (-3, -9.5)), angles=(100, 112, 118), draw_x=20, cut_x=14, bow_x=14, reach=reach))
     seeds = ((13, 44, -5, -30, 0), (24, 44, 5, 40, 0), (18, 38, 0, 60, 1), (13, 30, -6, -80, 1), (24, 30, 6, 70, 1), (20, 18, 3, 140, 3))
     death = [d0, last, *fall_apart(last, seeds, 46, tag="lacuna.death", motes=(((16, 24), (24, 18)), ((15, 13), (26, 7))))]
     return [("idle", idle), ("walk", walk), ("fade", fold), ("appear", out), ("windup", windup), ("reave", reave), ("recover", recover), ("hurt", hurt), ("death", death)]
 
 
-def assayer(x=26.0, f=0, fold=None, gather=0.0, hot=0.0, smear=None, eyes=True, dim=False, sling=None, pan=0.0, tag="assayer", **pose):
-    """The elite: the same hole, taller, wearing what it weighed: a scale pan for a hat, lead on its
+def assayer(x=29.0, f=0, fold=None, gather=0.0, hot=0.0, smear=None, eyes=True, dim=False, sling=None, pan=0.0, tag="assayer", **pose):
+    """The elite: the same hole, taller, burdened with what it weighed: a scale pan on its head, lead on its
     shoulders, a weight on a chain (sling: where the weight hangs from its far hand)."""
     p = D(64, 64)
     fl, s = 63.0, 1.2
@@ -396,7 +399,7 @@ def assayer(x=26.0, f=0, fold=None, gather=0.0, hot=0.0, smear=None, eyes=True, 
         _hole(p, m)
         p.put(p.rect(x + 1, top + 5, x + 1, 57) & m, S_C if sx < 0.5 else S_M)
         if sx > 0.35:
-            _pan_hat(p, (x + 1 + (hd[0] - x - 1) * sx, hd[1] - 3.4), sx, 0)
+            _carried_pan(p, (x + 1 + (hd[0] - x - 1) * sx, hd[1] - 3.4), sx, 0)
         return p.done(True, tag)
     fh = (sh[0] + pose.get("far", (-4, 10))[0] * s, sh[1] + pose.get("far", (-4, 10))[1] * s)
     if smear:
@@ -411,7 +414,7 @@ def assayer(x=26.0, f=0, fold=None, gather=0.0, hot=0.0, smear=None, eyes=True, 
         for u in (0.6, 3.0):
             c = (math.floor(hd[0] + u), math.floor(hd[1]))
             p.put(p.rect(c[0], c[1], c[0], c[1] + 1), S_W if hot >= 1 else S_D if dim else S_M)
-    _pan_hat(p, (hd[0] + 0.2, hd[1] - 3.2), 1.0, pan)
+    _carried_pan(p, (hd[0] + 0.2, hd[1] - 4.0), 1.0, pan)
     if sling is not None:
         wx, wy = fh[0] + sling[0], fh[1] + sling[1]
         p.chain(fh, (wx, wy))
@@ -419,15 +422,23 @@ def assayer(x=26.0, f=0, fold=None, gather=0.0, hot=0.0, smear=None, eyes=True, 
     return p.done(True, tag)
 
 
-def _pan_hat(p, o, sx, deg):
-    """An upturned scale pan worn as a hat, its three chain rings still on."""
-    q = local(o, deg, max(sx, 0.4))
-    m = p.blob(q((-10.5, 0.6), (-9.0, -1.8), (-5.5, -4.6), (0, -5.8), (5.5, -4.6), (9.0, -1.8), (10.5, 0.6), (5, 1.8), (-5, 1.8)))
-    p.form(m, PEWTER, 0.02, radius=5)
-    p.put(m & ~R.shift(m, 0, -1), PEWTER[2])
-    a = q((0, -7))[0]
-    p.ring(p.ell(a[0], a[1], 1.6, 1.6))
-    p.put(p.ell(a[0], a[1], 1.6, 1.6), PEWTER[5])
+def _carried_pan(p, o, sx, deg, chains=True):
+    """The scale pan it carries on its head, two weights and a caught light in it, cut chains swinging."""
+    q = local(o, deg, max(sx, 0.35))
+    for u, r, h in ((-4.2, 2.6, 4.6), (3.6, 2.0, 3.4)):
+        m = p.poly(q((u - r, -4), (u - r, -4 - h), (u - 0.8, -5 - h), (u - 0.8, -7 - h), (u + 0.8, -7 - h), (u + 0.8, -5 - h), (u + r, -4 - h), (u + r, -4)))
+        p.form(m, LEAD, 0.08, radius=2)
+    if sx > 0.9:
+        a = q((-0.2, -6.2))[0]
+        p.put(p.ell(a[0], a[1], 1.9, 1.9), S_M)
+        p.put(p.ell(a[0], a[1], 1.0, 1.0), S_W)
+    m = p.blob(q((-11.4, -5.2), (-9.6, -1.6), (-5, 1.0), (0, 1.6), (5, 1.0), (9.6, -1.6), (11.4, -5.2), (0, -4.6)))
+    p.form(m, PEWTER, 0.04, radius=5)
+    p.put(p.line(*q((-11, -5), (11, -5))), PEWTER[6])
+    if chains and sx > 0.5:
+        for u, l in ((-10.6, 7), (10.6, 5)):
+            a, b = q((u, -3.6), (u * 1.08, -3.6 + l))
+            p.chain(a, (b[0], a[1] + l), PEWTER)
 
 
 def _weight(p, x, y, r, hot=False, deg=0.0):
@@ -443,18 +454,18 @@ def _weight(p, x, y, r, hot=False, deg=0.0):
 
 
 def assayer_frames():
-    reach = (((26, 36), 34.0, 29.0, 108, -8, 7.0, RIM), ((26, 36), 30.0, 25.0, 104, 10, 3.0, RIM_D)), (((26, 36), 34.5, 25.0, 40, -36, 4.0, RIM),)
+    reach = (((29, 36), 32.0, 30.0, 150, -8, 7.0, RIM), ((29, 36), 28.0, 26.0, 146, 10, 3.0, RIM_D)), (((29, 36), 32.0, 25.0, 40, -36, 4.0, RIM),)
     B = lambda **k: assayer(**{"sling": (0, 4) if k.get("hot", 0) < 1 else (-1, 4), **k})  # noqa: E731
-    idle, walk, fold, out, windup, reave, recover, hurt, d0, last = _hole_rows(B, dict(ln=19, reach=reach))
+    idle, walk, fold, out, windup, reave, recover, hurt, d0, last = _hole_rows(B, dict(ln=15, hands=((-2, 8), (-6, 5), (-6.5, 1)), angles=(215, 185, 165), draw_x=33, cut_x=24, bow_x=25, reach=reach))
     # the weight is swung up over its hat on a long chain, then let go
     tw = [B(hip=(-1, -13), lean=-1, feet=((-5, 0), (5, 0)), near=(5, 6), far=(-6, 2), sling=(-7, 6), gather=0.3),
-          B(hip=(-2, -12.5), lean=-3, feet=((-7, 0), (6, 0)), near=(8, 3), far=(-5, -8), bend=(1, -1), sling=(-11, -5), gather=0.6),
-          B(hip=(-2.5, -12), lean=-4, feet=((-8, 0), (7, 0)), near=(9, 0), far=(-3, -11), bend=(1, -1), sling=(-12, -9), gather=0.9, hot=1.0)]
-    th = [B(hip=(2, -12), lean=6, feet=((-8, 0), (8, 0)), near=(-4, 7), far=(11, -2), sling=(9, -1), gather=0.9, hot=1.0),
-          B(hip=(2.5, -11.5), lean=7, feet=((-8, 0), (9, 0)), near=(-6, 5), far=(12, 3), sling=None, gather=0.5),
-          B(hip=(2, -12), lean=5, feet=((-7, 0), (8, 0)), near=(-4, 9), far=(8, 9), sling=None, gather=0.2)]
-    seeds = ((19, 59, -6, -30, 0), (33, 59, 6, 40, 0), (26, 51, 0, 60, 1), (19, 43, -8, -80, 1), (33, 43, 8, 70, 1), (27, 27, 12, 16, 0))
-    death = [d0, last, *fall_apart(last, seeds, 62, tag="assayer.death", motes=(((22, 32), (34, 24)), ((21, 17), (36, 10))))]
+          B(x=30, hip=(-2, -12.5), lean=-3, feet=((-7, 0), (6, 0)), near=(8, 3), far=(-6, -5), bend=(1, -1), sling=(-10, -8), gather=0.6),
+          B(x=32, hip=(-2.5, -12), lean=-4, feet=((-8, 0), (7, 0)), near=(9, 0), far=(-6, -7), bend=(1, -1), sling=(-10, -17), gather=0.9, hot=1.0)]
+    th = [B(x=25, hip=(2, -12), lean=6, feet=((-8, 0), (8, 0)), near=(-4, 7), far=(11, -2), sling=(9, -1), gather=0.9, hot=1.0),
+          B(x=26, hip=(2.5, -11.5), lean=7, feet=((-8, 0), (9, 0)), near=(-6, 5), far=(12, 3), sling=None, gather=0.5),
+          B(x=27, hip=(2, -12), lean=5, feet=((-7, 0), (8, 0)), near=(-4, 9), far=(8, 9), sling=None, gather=0.2)]
+    seeds = ((22, 59, -6, -30, 0), (36, 59, 5, 40, 0), (29, 51, 0, 60, 1), (22, 43, -8, -80, 1), (36, 43, 7, 70, 1), (30, 25, 9, 16, 0))
+    death = [d0, last, *fall_apart(last, seeds, 62, tag="assayer.death", motes=(((25, 32), (37, 24)), ((24, 17), (39, 10))))]
     return [("idle", idle), ("walk", walk), ("fade", fold), ("appear", out), ("windup", windup), ("reave", reave),
             ("throw_windup", tw), ("throw", th), ("recover", recover), ("hurt", hurt), ("death", death)]
 
@@ -480,7 +491,7 @@ def _keystone(p, o, deg, crack=False):
     return m
 
 
-def lintelhob(x=22.0, y=0.0, ph=None, stone=(-2.5, -11.0, -7.0), head=(9.0, -10.0, 0.0), brace=0.0, hot=0.0, eye="open", f=0, dust=0.0, streak=False,
+def lintelhob(x=24.0, y=0.0, ph=None, stone=(-2.5, -11.0, -7.0), head=(9.0, -10.0, 0.0), brace=0.0, hot=0.0, eye="open", f=0, dust=0.0, streak=False,
               feet=None, crouch=0.0, loose=False, arm=None, tag="lintelhob"):
     """stone: (x, y, turn) of the keystone's lower face relative to where it stands; head: (x, y, turn)."""
     p = D(48, 48)
@@ -505,9 +516,13 @@ def lintelhob(x=22.0, y=0.0, ph=None, stone=(-2.5, -11.0, -7.0), head=(9.0, -10.
     leg(1, False)
     leg(3, False)
     body = p.blob([P(-12, -9 + crouch), P(-10.5, -14 + crouch), P(-2, -16 + crouch), P(7, -15.5 + crouch), P(11, -10 + crouch), P(8, -5 + crouch * 0.6), P(-2, -4 + crouch * 0.4), P(-10, -5 + crouch * 0.6)])
-    p.form(body, PLUM, -0.04)
     sx, sy, sd = stone
-    _keystone(p, P(sx, sy + crouch * 0.6), sd)
+    if loose and sd < -60:                                       # slid off: it stands on edge behind it
+        _keystone(p, P(sx, sy), sd)
+        p.form(body, PLUM, -0.04)
+    else:
+        p.form(body, PLUM, -0.04)
+        _keystone(p, P(sx, sy + crouch * 0.6), sd)
     # two straps over the shoulder hold the stone (or don't any more)
     if loose:
         a = P(4, -13 + crouch)
@@ -528,7 +543,7 @@ def lintelhob(x=22.0, y=0.0, ph=None, stone=(-2.5, -11.0, -7.0), head=(9.0, -10.
     brow = p.blob(q((-2.5, -5.4), (2.0, -7.4), (7.0, -5.4), (8.6, -1.6), (4.4, -2.6), (0, -2.6)))
     p.form(brow, PLUM, 0.24, outline=False)
     p.put(R.dilate(brow) & m & ~brow, PLUM[2])
-    for u in (2.0, 6.0):
+    for u in (1.4, 6.0):
         ex, ey = q((u, 0.0))[0]
         if eye == "x":
             c = (math.floor(ex), math.floor(ey))
@@ -551,27 +566,28 @@ def lintelhob_frames():
     B = lintelhob
     idle = [B(f=f, stone=(-2.5, -11 + (0, 0, 1, 1)[f], -7), head=(9, -10 + (0, 1, 1, 0)[f], 0)) for f in range(4)]
     walk = [B(f=f, ph=f / 6, stone=(-2.5, -11 + (f % 3 == 1), -7 + 3 * K.sin(2 * math.pi * f / 6)), head=(9.5, -10 + (f % 3 == 2), 2)) for f in range(6)]
-    # rocks back on its haunches, brow tucked down, the stone tipped over it like a ram
-    windup = [B(x=20, stone=(-3, -11, -14), head=(8, -10, 8), crouch=1, hot=0.4),
-              B(x=17, stone=(-4, -10, -26), head=(7, -10, 18), crouch=2, hot=0.6, feet=((-9, 0), (-3, 0), (7, 2), (3, 0)), dust=0.3),
-              B(x=16, stone=(-4.5, -9, -35), head=(6.5, -8, 30), crouch=3, hot=1.0, feet=((-10, 0), (-4, 0), (8, 0), (3, 0)), dust=0.6)]
-    stoop = [B(x=26, stone=(0, -12, 26), head=(11, -9, 24), crouch=1, hot=1.0, feet=((-14, 0), (-9, 1), (4, 1), (0, 0)), streak=True),
-             B(x=28, stone=(1, -11, 36), head=(10.5, -7, 28), crouch=2, hot=1.0, feet=((-15, 0), (-10, 0), (5, 0), (1, 0)), dust=0.6),
+    # rocks back on its haunches, brow tucked to the floor, the stone riding up behind it
+    windup = [B(x=23, stone=(-3, -11, -14), head=(8, -10, 8), crouch=1, hot=0.4),
+              B(x=23, stone=(-3, -11, -22), head=(6, -9, 22), crouch=2, hot=0.6, feet=((-8, 0), (-2, 0), (8, 5), (3, 0)), dust=0.3),
+              B(x=24, stone=(-3.5, -9, -27), head=(4.5, -6.5, 42), crouch=4, hot=1.0, feet=((-9, 0), (-3, 0), (10, 0), (4, 0)), dust=0.6)]
+    stoop = [B(x=25, stone=(0, -12, 24), head=(11, -9, 24), crouch=1, hot=1.0, feet=((-14, 0), (-9, 1), (4, 1), (0, 0)), streak=True),
+             B(x=27, stone=(-1, -11, 34), head=(10.5, -7, 28), crouch=2, hot=1.0, feet=((-15, 0), (-10, 0), (5, 0), (1, 0)), dust=0.6),
              B(x=26, stone=(-2, -11, 10), head=(10, -8, 12), crouch=2, feet=((-12, 0), (-7, 0), (6, 0), (2, 0)))]
-    recover = [B(x=24, stone=(-10, -9, -40), head=(9, -9, 6), crouch=2, eye="shut", loose=True),
-               B(x=24, stone=(-12.5, -7.0, -62), head=(10, -8, 10), crouch=2, eye="shut", loose=True, dust=0.5),
-               B(x=24, stone=(-12.5, -7.0, -62), head=(10, -7, 12), crouch=3, eye="shut", loose=True),
-               B(x=24, stone=(-12.5, -7.0, -62), head=(10, -8, 10), crouch=2, eye="shut", loose=True)]
-    hurt = [B(x=19, stone=(-4, -12, -18), head=(8, -13, -24), eye="x", feet=((-8, 0), (-2, 0), (9, 3), (4, 0))), B(x=20, stone=(-3, -11, -12), head=(9, -11, -12), eye="x")]
-    last = B(x=22, stone=(-1, -10, 8), head=(10, -6, 16), crouch=4, eye="x", feet=((-10, 0), (-4, 0), (9, 0), (3, 0)))
-    seeds = ((12, 43, -4, -20, 0), (28, 43, 4, 20, 0), (22, 38, 0, 12, 0), (33, 39, 5, 50, 0), (13, 27, -3, -26, 4), (27, 27, 4, 32, 5))
-    death = [B(x=18, stone=(-5, -13, -24), head=(8, -14, -34), eye="x", hot=1, feet=((-8, 0), (-2, 0), (10, 5), (5, 2))), last,
+    slip = (-4.5, -13.5, -80)
+    recover = [B(x=26, stone=(-4.5, -12, -40), head=(9, -9, 6), crouch=2, eye="shut", loose=True),
+               B(x=26, stone=slip, head=(10, -8, 10), crouch=2, eye="shut", loose=True, dust=0.5),
+               B(x=26, stone=slip, head=(10, -7, 12), crouch=3, eye="shut", loose=True),
+               B(x=26, stone=slip, head=(10, -8, 10), crouch=2, eye="shut", loose=True)]
+    hurt = [B(x=23, stone=(-3, -12, -18), head=(8, -13, -24), eye="x", feet=((-8, 0), (-2, 0), (9, 3), (4, 0))), B(x=24, stone=(-3, -11, -12), head=(9, -11, -12), eye="x")]
+    last = B(x=24, stone=(-1, -10, 8), head=(10, -6, 16), crouch=4, eye="x", feet=((-10, 0), (-4, 0), (9, 0), (3, 0)))
+    seeds = ((12, 43, -4, -20, 0), (28, 43, 4, 20, 0), (22, 38, 0, 12, 0), (33, 39, 3, 50, 0), (13, 27, -3, -26, 4), (27, 27, 4, 32, 5))
+    death = [B(x=23, stone=(-3, -13, -24), head=(8, -14, -34), eye="x", hot=1, feet=((-8, 0), (-2, 0), (10, 5), (5, 2))), last,
              *fall_apart(last, seeds, 46, tag="lintelhob.death", motes=(((34, 28),), ((35, 18),)))]
     return [("idle", idle), ("walk", walk), ("windup", windup), ("stoop", stoop), ("recover", recover), ("hurt", hurt), ("death", death)]
 
 
 # --- Lodehulk (64x64, box 32x42) -----------------------------------------------------------------
-def _pig(p, c, deg, s=1.0, bias=0.0, hot=0.0):
+def _pig(p, c, deg, s=1.0, bias=0.0):
     """A fist: a cast lead pig (ingot), trapezoid, with a stamped mark."""
     q = local(c, deg, s, s)
     m = p.poly(q((-8.2, 5.6), (-6.4, -5.0), (6.4, -5.0), (8.2, 5.6)))
@@ -581,8 +597,6 @@ def _pig(p, c, deg, s=1.0, bias=0.0, hot=0.0):
     a = q((-3, 0.2), (3, 0.2), (3, 3), (-3, 3))
     r = p.poly(a)
     p.put(r & m, LEAD[2])
-    if hot:
-        p.put(r & R.erode(r), S_M if hot < 1 else S_W)
     return m
 
 
@@ -608,14 +622,14 @@ def lodehulk(x=32.0, crouch=0.0, lean=0.0, near=(13.0, 17.0, 0.0), far=(-12.0, 1
                 p.put(m & ~R.shift(m, 0, -1), LEAD[3])
 
     def arm(g, i, far_):
-        a = (sh[0] + (-8 if far_ else 9), sh[1] + 1)
+        a = (sh[0] + (-8 if far_ else 11), sh[1] + 1)
         w = (sh[0] + g[0], sh[1] + g[1])
         el = ik(a, (w[0], w[1] - 3 * (1 if g[1] > 0 else -1)), 10.5, 10.5, bend[i])
         rm = NIGHT if far_ else LEAD
         b = -0.12 if far_ else 0.0
         p.segment(a, el, (4.6, 5.0, 4.0), rm, 0.6, b)
         p.segment(el, (w[0], w[1]), (3.8, 4.6, 5.0), rm, 0.4, b)
-        _pig(p, w, g[2], 0.92 if far_ else 1.0, -0.16 if far_ else 0.0, hot if hot >= 1 else 0)
+        _pig(p, w, g[2], 0.92 if far_ else 1.0, -0.16 if far_ else 0.0)
     if front or far[1] > 0:
         arm(far, 0, True)
     for i, (u, up) in enumerate(feet):
@@ -624,11 +638,10 @@ def lodehulk(x=32.0, crouch=0.0, lean=0.0, near=(13.0, 17.0, 0.0), far=(-12.0, 1
         p.limb((hp[0] + u * 0.8, hp[1]), (fo[0], fo[1] - 5), 5.2, 5.0, rm)
         p.block([(fo[0] - 6.6, fo[1]), (fo[0] - 6.0, fo[1] - 5.4), (fo[0] + 5.0, fo[1] - 5.4), (fo[0] + 7.0, fo[1] - 2), (fo[0] + 7.0, fo[1])], rm, lip=i == 1, radius=3)
     # the torso: lead that slumped while it set, folds hanging over the belt
-    L = local((x, 0))
     top = sh[1]
     tr = p.blob([(sh[0] - 14.5, top + 2), (sh[0] - 11, top - 6.5), (sh[0] - 1, top - 8.5), (sh[0] + 10, top - 6.0), (sh[0] + 14.5, top + 2), (sh[0] + 12.5, top + 11),
                  (hp[0] + 12.5, hp[1] + 1), (hp[0] + 8, hp[1] + 5), (hp[0] - 2, hp[1] + 4), (hp[0] - 10, hp[1] + 5.5), (hp[0] - 13, hp[1] - 1), (sh[0] - 13, top + 11)])
-    p.form(tr, LEAD, 0.0)
+    p.form(tr, LEAD, 0.07)
     for pts, w in (([(-13, 8), (-6, 11), (0, 10)], 0), ([(-11, 14), (-4, 17.5), (6, 16.5), (12, 13)], 0)):
         a = [(sh[0] + u - lean * v / 18, top + v + crouch * -0.1) for u, v in pts]
         for u, v in zip(a, a[1:]):
@@ -636,11 +649,11 @@ def lodehulk(x=32.0, crouch=0.0, lean=0.0, near=(13.0, 17.0, 0.0), far=(-12.0, 1
             p.put(ln, LEAD[2])
             p.put(R.shift(ln, 0, 1) & tr, LEAD[5])
     # the lode heart: a star lump grown over with lead
-    hc = (sh[0] + 3, top + 8)
-    r = 3.0 + heart * 1.4
+    hc = (sh[0] - 3.5, top + 7.5)
+    r = 2.0 + heart * 2.6
     p.put(p.ell(hc[0], hc[1], r + 1.6, r + 1.8), LEAD[1])
-    p.put(p.ell(hc[0], hc[1], r, r + 0.4), S_D if heart <= 0 else S_M)
-    if heart > 0:
+    p.put(p.ell(hc[0], hc[1], r, r + 0.4), S_D if heart < 0.2 else S_M)
+    if heart >= 0.2:
         p.put(p.ell(hc[0], hc[1], r * 0.66, r * 0.75), S_C)
         if heart > 0.7:
             p.put(p.ell(hc[0], hc[1], r * 0.45, r * 0.5), S_W)
@@ -650,14 +663,14 @@ def lodehulk(x=32.0, crouch=0.0, lean=0.0, near=(13.0, 17.0, 0.0), far=(-12.0, 1
         for u, v in zip(c, c[1:]):
             p.put(p.line(u, v) & tr, S_M)
     # shoulders: two boulders of slag lead
-    for u, r_, b in ((-10.5, 7.0, -0.12), (11.0, 7.4, 0.08)):
+    for u, r_, b in ((-10.5, 7.0, -0.12), (12.5, 7.0, 0.04)):
         c = (sh[0] + u, top - 1.5)
         m = p.blob([(c[0] - r_, c[1] + 2), (c[0] - r_ * 0.8, c[1] - r_ * 0.6), (c[0], c[1] - r_ * 0.9), (c[0] + r_ * 0.8, c[1] - r_ * 0.5), (c[0] + r_, c[1] + 2), (c[0], c[1] + r_ * 0.7)])
-        p.form(m, NIGHT if b < 0 else STONE, b)
+        p.form(m, NIGHT if b < 0 else LEAD, b)
     # a small head sunk between them
-    h = (sh[0] + head[0], top - 5 + head[1])
+    h = (sh[0] + head[0] - 2, top - 7 + head[1])
     m = p.blob([(h[0] - 5.4, h[1] + 3), (h[0] - 5, h[1] - 3), (h[0] - 0.5, h[1] - 5.2), (h[0] + 4.6, h[1] - 3), (h[0] + 6, h[1] + 1.5), (h[0] + 3.6, h[1] + 5), (h[0] - 2, h[1] + 5)])
-    p.form(m, PEWTER, 0.0)
+    p.form(m, PEWTER, 0.05)
     slot = p.poly([(h[0] - 1.5, h[1] - 1.2), (h[0] + 5.6, h[1] - 0.4), (h[0] + 5.6, h[1] + 2.4), (h[0] - 1.5, h[1] + 2.4)]) & m
     p.put(slot, INK)
     for u in (0.0, 3.6):
@@ -685,24 +698,24 @@ def lodehulk_frames():
         a = 2 * math.pi * f / 6
         walk.append(B(f=f, ph=f / 6, crouch=1.2 * abs(K.cos(a)), lean=2, near=(13 - 4 * K.cos(a + math.pi), 17, 6 * K.cos(a)), far=(-12 + 4 * K.cos(a), 16, 0)))
     # both pigs go up over its head, the pebbles are sucked in, the heart burns
-    windup = [B(crouch=3, near=(17, 5, 30), far=(-16, 5, -30), heart=0.6, orbit=0.85, bend=(1, -1), hot=0.4),
-              B(crouch=1, lean=-1, near=(14, -11, 12), far=(-12, -12, -12), heart=0.85, orbit=0.7, bend=(1, -1), hot=0.6, head=(5, 0)),
-              B(crouch=0, lean=-1.5, near=(9.5, -20, 4), far=(-7.5, -20, -4), heart=1.0, orbit=0.55, bend=(1, -1), hot=1.0, head=(5, -1))]
+    windup = [B(crouch=3, near=(21, 4, 30), far=(-19, 4, -30), heart=0.6, orbit=0.85, bend=(1, -1), hot=0.4),
+              B(crouch=1, lean=-1, near=(19, -11, 14), far=(-16, -12, -14), heart=0.85, orbit=0.7, bend=(-1, 1), hot=0.6, head=(5, 0)),
+              B(crouch=0, lean=-1.5, near=(13, -21, 5), far=(-11, -21, -5), heart=1.0, orbit=0.55, bend=(-1, 1), hot=1.0, head=(3, 1))]
     press = [B(crouch=7, lean=1, near=(15, 16.5, 0), far=(-15, 16.5, 0), heart=1.0, hot=1.0, orbit=0, dust=0.1, bend=(-1, 1), head=(6, 3)),
              B(crouch=8.5, lean=1, near=(16, 14.6, 0), far=(-16, 14.6, 0), heart=0.8, orbit=0, dust=0.6, bend=(-1, 1), head=(6, 4)),
              B(crouch=7, lean=1, near=(16, 16.5, 0), far=(-16, 16.5, 0), heart=0.5, orbit=0, dust=1.0, bend=(-1, 1), head=(6, 4))]
     recover = [B(f=f, crouch=8 + BEAT[f] * 0.5, lean=5, near=(14, 14.6 - BEAT[f] * 0.6, 0), far=(-13, 14.6 - BEAT[f] * 0.6, 0), heart=0.1, orbit=0, eye="shut", head=(9, 6 + BEAT[f] * 0.4)) for f in range(4)]
-    hurt = [B(x=30, crouch=1, lean=-5, near=(17, 7, -30), far=(-16, 9, 24), heart=0.2, eye="x", head=(3, -1), orbit=1.05, bend=(-1, 1)),
-            B(x=31, crouch=1, lean=-2.5, near=(16, 13, -14), far=(-14, 13, 12), heart=0.2, eye="x", head=(5, 0))]
+    hurt = [B(x=32, crouch=1, lean=-5, near=(17, 7, -30), far=(-16, 9, 24), heart=0.2, eye="x", head=(3, -1), orbit=1.05, bend=(-1, 1)),
+            B(x=32, crouch=1, lean=-2.5, near=(16, 13, -14), far=(-14, 13, 12), heart=0.2, eye="x", head=(5, 0))]
     last = B(crouch=9, lean=3, near=(15, 13.6, 0), far=(-15, 13.6, 0), heart=0.6, orbit=0, eye="x", head=(8, 6), cracks=1)
-    seeds = ((18, 58, -4, -10, 0), (46, 58, 4, 12, 0), (26, 58, -2, 0, 0), (39, 59, 2, 0, 0), (24, 48, -3, -20, 4), (41, 48, 3, 22, 5), (22, 38, -10, -50, 6), (44, 38, 10, 46, 7), (34, 38, 1, 30, 11))
-    death = [B(x=30, crouch=0, lean=-6, near=(18, 2, -40), far=(-17, 4, 30), heart=1.0, eye="x", head=(2, -2), orbit=1.1, cracks=1, bend=(1, -1)), last,
+    seeds = ((18, 58, -4, -10, 0), (46, 58, 4, 12, 0), (26, 58, -2, 0, 0), (39, 59, 2, 0, 0), (24, 48, -3, -20, 4), (41, 48, 3, 22, 5), (22, 38, -9, -50, 6), (44, 38, 7, 46, 7), (34, 38, 1, 30, 11))
+    death = [B(x=33, crouch=0, lean=-6, near=(18, 2, -40), far=(-17, 4, 30), heart=1.0, eye="x", head=(2, -2), orbit=1.1, cracks=1, bend=(1, -1)), last,
              *fall_apart(last, seeds, 62, tag="lodehulk.death", dull_from=2, motes=(((36, 26),), ((34, 14), (40, 24))))]
     return [("idle", idle), ("walk", walk), ("windup", windup), ("press", press), ("recover", recover), ("hurt", hurt), ("death", death)]
 
 
 # --- Splicer (40x40, box 16x22) ------------------------------------------------------------------
-def splicer(x=18.0, y=0.0, deg=0.0, ph=None, feet=((-3.5, 0.0), (4.0, 0.0)), needle=(9.0, -8.0, 60.0), off=(6.0, -8.0), f=0, hot=0.0, eye="open", loops=None, fling=0.0,
+def splicer(x=17.0, y=0.0, deg=0.0, ph=None, feet=((-3.5, 0.0), (4.0, 0.0)), needle=(9.0, -8.0, 60.0), off=(6.0, -8.0), f=0, hot=0.0, eye="open", loops=None, fling=0.0,
             slack=0, wound=1.0, tag="splicer"):
     """A bobbin on thin legs. needle: (x, y, angle) of the hand that holds it; off: the other hand;
     loops: radius of the thread whirled overhead; fling: the thread shot out ahead."""
@@ -739,9 +752,9 @@ def splicer(x=18.0, y=0.0, deg=0.0, ph=None, feet=((-3.5, 0.0), (4.0, 0.0)), nee
     p.put(core & R.erode(core) & (band == 0), OXBLOOD[2])
     p.put(core & R.erode(core) & (band == 1) & (U > 0.5) & (U < w - 1.5), OXBLOOD[5])
     # face: it looks out between the turns
-    sl = p.poly(q((-0.8, -8.8), (6.6, -8.8), (6.6, -5.2), (-0.8, -5.2)))
+    sl = p.poly(q((-3.6, -8.8), (4.6, -8.8), (4.6, -5.2), (-3.6, -5.2)))
     p.put(sl, INK)
-    for u in (0.8, 4.4):
+    for u in (-2.0, 1.8):
         e = q((u, -7.0))[0]
         if eye == "x":
             p.put(p.rect(e[0] - 0.5, e[1], e[0] + 0.5, e[1]), S_D)
@@ -753,7 +766,7 @@ def splicer(x=18.0, y=0.0, deg=0.0, ph=None, feet=((-3.5, 0.0), (4.0, 0.0)), nee
     p.form(p.ell(k_[0], k_[1], 2.0, 1.7), PEWTER, 0.1)
     # near arm and the needle, as long as itself
     nh = q((needle[0], needle[1]))[0]
-    a = q((4.6, -10))[0]
+    a = q((6.4, -9))[0]
     el = ik(a, nh, 5.8, 5.8, -1 if needle[1] < -14 else 1)
     p.limb(a, el, 1.5, 1.3, PEWTER)
     p.limb(el, nh, 1.3, 1.1, PEWTER)
@@ -775,9 +788,9 @@ def splicer(x=18.0, y=0.0, deg=0.0, ph=None, feet=((-3.5, 0.0), (4.0, 0.0)), nee
     p.put(p.px(*pol(nh, an + 180, 4.6)), OXBLOOD[2])
     p.ball(nh[0], nh[1], 1.8, 1.8, PLUM)
     if fling:
-        e = (min(37.0, nh[0] + 18 * fling), nh[1] - 1)
+        e = (min(35.0, nh[0] + 18 * fling), nh[1] - 1)
         p.cord([t, ((t[0] + e[0]) / 2, t[1] - 2), e], OXBLOOD, tone=5)
-        p.star(math.floor(min(36, e[0])), math.floor(e[1]), 1, S_W, S_C)
+        p.star(math.floor(min(35, e[0])), math.floor(e[1]), 1, S_W, S_C)
     elif not loops:
         e = q((6.5, -3))[0]
         s = BEAT[f % 4] * 0.5
@@ -791,8 +804,8 @@ def splicer(x=18.0, y=0.0, deg=0.0, ph=None, feet=((-3.5, 0.0), (4.0, 0.0)), nee
 
 def splicer_frames():
     B = splicer
-    idle = [B(f=f, y=(0, 0, 1, 1)[f], needle=(9.5, -7 + BEAT[f] * 0.4, 66), off=(6, -5 + BEAT[f] * 0.5)) for f in range(4)]
-    walk = [B(f=f, ph=f / 6, y=(f % 3 == 1), deg=5, needle=(9.5, -8 + (f % 3 == 2), 58), off=(4, -4)) for f in range(6)]
+    idle = [B(f=f, y=(0, 0, 1, 1)[f], needle=(12.5, -6 + BEAT[f] * 0.4, 72), off=(6, -5 + BEAT[f] * 0.5)) for f in range(4)]
+    walk = [B(f=f, ph=f / 6, y=(f % 3 == 1), deg=5, needle=(12.5, -7 + (f % 3 == 2), 58), off=(4, -4)) for f in range(6)]
     windup = [B(y=1, deg=-4, needle=(9, -15, 78), off=(-8, -9), loops=(20, 11, 6), hot=0.4),
               B(y=0, deg=-8, needle=(7, -19, 88), off=(-10, -12), loops=(18, 7, 10), feet=((-6, 0), (5, 0)), hot=0.6),
               B(y=-1, deg=-10, needle=(6, -21, 96), off=(-11, -15), loops=(17, 6.5, 14), feet=((-7, 0), (6, 0)), hot=1.0)]
@@ -800,10 +813,10 @@ def splicer_frames():
               B(x=17, y=1, deg=10, needle=(10, -10, 2), off=(-9, -7), feet=((-7, 0), (7, 0)), fling=1.0),
               B(x=17, y=0, deg=5, needle=(9, -11, 24), off=(-7, -6), feet=((-6, 0), (6, 0)), fling=0.6)]
     recover = [B(f=f, y=2 + BEAT[f] * 0.3, deg=9, needle=(10, -4, -30), off=(8, -3), feet=((-5, 0), (5, 0)), eye="shut", slack=3, wound=0.62) for f in range(4)]
-    hurt = [B(x=16, deg=-20, needle=(10, -12, 30), off=(-9, -14), feet=((-3, 0), (7, 3)), eye="x", slack=1), B(x=17, deg=-10, needle=(10, -9, 46), off=(-7, -9), eye="x", slack=1)]
+    hurt = [B(x=17, deg=-20, needle=(10, -12, 30), off=(-9, -14), feet=((-3, 0), (7, 3)), eye="x", slack=1), B(x=17, deg=-10, needle=(10, -9, 46), off=(-7, -9), eye="x", slack=1)]
     last = B(y=3, deg=8, needle=(10, -4, -20), off=(-7, -3), feet=((-6, 0), (6, 0)), eye="x", slack=2, wound=0.75)
     seeds = ((13, 36, -4, -20, 0), (24, 36, 4, 20, 0), (18, 30, 0, 70, 0), (14, 21, -5, -30, 2), (24, 22, 5, 38, 1), (30, 30, 3, 10, 0))
-    death = [B(x=16, y=-1, deg=-28, needle=(11, -14, 40), off=(-9, -16), feet=((-3, 1), (7, 6)), eye="x", hot=1, slack=1), last,
+    death = [B(x=18, y=-1, deg=-28, needle=(11, -14, 40), off=(-9, -16), feet=((-3, 1), (7, 6)), eye="x", hot=1, slack=1), last,
              *fall_apart(last, seeds, 38, tag="splicer.death", motes=(((22, 19),), ((23, 11),)),
                          extra=lambda p, k: p.put((p.line((5, 36), (11, 38)) | p.line((11, 38), (19, 36)) | p.line((19, 36), (27, 38)) | p.line((27, 38), (35, 36))), OXBLOOD[4 if k < 2 else 5]) if k else None)]
     return [("idle", idle), ("walk", walk), ("windup", windup), ("splice", splice), ("recover", recover), ("hurt", hurt), ("death", death)]

@@ -14,26 +14,27 @@ import artkit as K
 import raster as R
 from palette import hx
 
+from . import dusk_kit as kit
 from . import tide_foes as T
 from .tide_foes import bez, ik, pol, ramp, shatter   # noqa: F401  (the kinds take them from here)
 
 INK = K.INK
 
-PEWTER = ramp("1f1833", "372d4c", "5a5270", "878199", "b8b3bf", "e6e1d8")
-LEAD = ramp("17132b", "282440", "3e3c5c", "5b5c7c", "8486a0", "b3b6c2")
-NIGHT = ramp("12102a", "201d40", "31315c", "484c7e", "6d75a4", "a3a9cc")
-PLUM = ramp("1e0f2a", "3b1c44", "602f60", "8d4c7c", "bb7898", "e2b0b6")
-STONE = ramp("1d1834", "322c50", "4f4a72", "787498", "aaa6c0", "dcd8e4")     # dressed blocks, silver-lilac lip
-CORD = ramp("2a1f38", "4d4058", "7a6a7c", "a8979c", "d2c4b8", "efe6d2")
-OXBLOOD = ramp("2a0a1e", "520f28", "861c30", "b83a3c", "dc6a54", "f2ac88")
-VOID = ramp("07050f", "0c0918", "120e24", "1b1534", "281f4a", "3a2d62")
+
+def shared(r):
+    """A ramp of redraw/dusk_kit.py as this painter wants it: 1 the seam, 2..6 the shades."""
+    return dict(zip(range(1, 7), r))
+
+
+PEWTER, NIGHT, PLUM, OXBLOOD, CORD = (shared(r) for r in (kit.PEWTER, kit.NIGHT, kit.PLUM, kit.BLOOD, kit.LINE))
+LEAD = ramp("17132b", "282440", "3e3c5c", "5b5c7c", "8486a0", "b3b6c2")      # bluer and darker than pewter
+STONE = ramp("1d1834", "322c50", "4f4a72", "787498", "aaa6c0", "dcd8e4")     # dressed blocks with the mason's edge
+VOID = ramp("07050f", "0c0918", "120e24", "1b1534", "281f4a", "3a2d62")      # what a Lacuna is made of
 
 S_D = hx("8d7c86")            # a light gone out
-S_M = hx("ecd98c")
-S_C = hx("fff3b4")
-S_W = hx("fffcea")
+S_M, S_C, S_W = kit.STAR[3:]
 RIM = hx("cdb8f6")            # the edge of a hole in the dusk, lit
-RIM_D = hx("7a63ae")          # and in shadow
+RIM_D = hx("6b569c")          # and in shadow
 STAR = (S_M, S_C, S_W)
 GLOWING = (*STAR, RIM)
 
