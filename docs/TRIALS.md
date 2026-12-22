@@ -137,6 +137,130 @@ Gloamwalker Coat (45), together the Seal-Bearer set. They can't be earned any ot
 - Everything works the same at 1, 2, 4 and 8 players; more players also mean the usual enemy
   HP / damage scaling.
 
+## Measured
+
+Every number here comes from the human-like player bot (`--pilot`, `logic/pilot`): real key
+events through the input map, normal damage and vulnerability, no teleports, a reaction delay of
+about a quarter second, range misjudged by -25 %..+20 %, half of the telegraphs dodged, potions
+below 35 % HP, the bar cast now and then; the typical character of each level
+(`--pilot-level`: the balance simulation's character, its abilities found by then, 4 potions).
+Solo runs: `--fixed-fps 60`, run limit 20 minutes of game time (a run still going then counts as
+not cleared). `scripts/trial_measure.sh` + `scripts/trial_report.py`; raw runs in
+`coop-action-rpg-previews/qa3/runs/`.
+
+What the pilot does not do (so the numbers lean hard): no double or wall jumps in its routes
+(they slipped too often when executed as key events), no learning between runs, it doesn't dodge
+projectiles it can't see wound up, and its tether play (wear every member down, then fell them)
+loses a lot of time to members on ledges and to flyers. Changes to the pilot between rounds are
+named: the tables of one round all use one pilot.
+
+### Before: the trials as they were (c34a630), pilot round 2
+
+| Trial | Players | Level | Teamwork | Runs | Cleared | Clear time median (range) | Falls (mean) | Bonus (mean) | Ranks G/S/B | Score (mean) |
+|---|---|---|---|---|---|---|---|---|---|---|
+| Gloam Crossing | 1 | 5 | yes | 5 | 5 | 7:34 (6:02-12:10) | 2.8 | 90 | 2/2/1 | 696 |
+| Gloam Crossing | 1 | 20 | yes | 5 | 5 | 8:45 (6:46-10:32) | 3.0 | 84 | 0/4/1 | 646 |
+| Gloam Crossing | 1 | 40 | yes | 5 | 5 | 5:24 (3:47-11:45) | 0.0 | 88 | 4/1/0 | 888 |
+| Twinlock Vault | 1 | 5 | yes | 5 | 5 | 3:38 (2:56-5:45) | 0.0 | 6 | 0/1/4 | 528 |
+| Twinlock Vault | 1 | 20 | yes | 5 | 5 | 9:09 (2:20-18:13) | 0.0 | 6 | 0/1/4 | 330 |
+| Twinlock Vault | 1 | 40 | yes | 5 | 0 | - | 0.0 | 0 | 0/0/0 | 0 |
+| Tethered Hall | 1 | 5 | yes | 5 | 0 | - | 0.0 | 100 | 0/0/0 | 0 |
+| Tethered Hall | 1 | 20 | yes | 5 | 0 | - | 8.2 | 0 | 0/0/0 | 0 |
+| Tethered Hall | 1 | 40 | yes | 5 | 2 | 17:31 (16:50-18:12) | 12.2 | 0 | 0/0/2 | 0 |
+
+- The vault alone: every lock's 8 s latch ran out at least once on every run (bonus 6 on
+  average; level 40: never cleared within 20 minutes, the last hall's four plates).
+- The hall alone: 0 of 10 clears at levels 5 and 20; level 40 2 of 5 in 17-18 minutes. With the
+  pilot of round 1 it was 0 of 15 at every level: the first wave's moths never came down to
+  the floor (defect 1).
+
+### After round 1: gloom 2 %/s after 3 s, solo latch 12 s (16 s at four plates), solo tether window 12 s, the hall reachable without a double jump; same pilot
+
+| Trial | Players | Level | Teamwork | Runs | Cleared | Clear time median (range) | Falls (mean) | Bonus (mean) | Ranks G/S/B | Score (mean) |
+|---|---|---|---|---|---|---|---|---|---|---|
+| Gloam Crossing | 1 | 5 | yes | 5 | 5 | 12:29 (4:53-14:02) | 3.4 | 89 | 1/1/3 | 539 |
+| Gloam Crossing | 1 | 20 | yes | 5 | 5 | 9:42 (7:55-12:08) | 4.0 | 84 | 1/1/3 | 518 |
+| Gloam Crossing | 1 | 40 | yes | 5 | 5 | 4:56 (3:23-6:11) | 0.2 | 90 | 5/0/0 | 940 |
+| Twinlock Vault | 1 | 5 | yes | 5 | 5 | 2:49 (2:40-3:04) | 0.0 | 45 | 0/5/0 | 724 |
+| Twinlock Vault | 1 | 20 | yes | 5 | 5 | 2:39 (2:20-3:19) | 0.0 | 54 | 3/2/0 | 772 |
+| Twinlock Vault | 1 | 40 | yes | 5 | 4 | 2:06 (1:44-2:21) | 0.0 | 61 | 4/0/0 | 880 |
+| Tethered Hall | 1 | 5 | yes | 5 | 0 | - | 1.6 | 45 | 0/0/0 | 0 |
+| Tethered Hall | 1 | 20 | yes | 5 | 3 | 15:30 (14:56-15:58) | 13.6 | 13 | 0/0/3 | 0 |
+| Tethered Hall | 1 | 40 | yes | 5 | 5 | 10:58 (8:56-12:49) | 5.0 | 27 | 0/0/5 | 204 |
+
+### After round 2 (final): Gold from 850, five more foes in the vault, three waves alone in the hall; pilot round 3 (single jumps only, fights foes on a ledge from the ledge)
+
+| Trial | Players | Level | Teamwork | Runs | Cleared | Clear time median (range) | Falls (mean) | Bonus (mean) | Ranks G/S/B | Score (mean) |
+|---|---|---|---|---|---|---|---|---|---|---|
+| Twinlock Vault | 1 | 5 | yes | 3 | 3 | 2:35 (2:30-3:06) | 0.0 | 52 | 0/3/0 | 760 |
+| Twinlock Vault | 1 | 20 | yes | 3 | 3 | 3:05 (3:01-3:11) | 0.0 | 44 | 0/3/0 | 720 |
+| Twinlock Vault | 1 | 40 | yes | 3 | 3 | 2:10 (2:04-7:17) | 0.0 | 47 | 1/1/1 | 710 |
+| Tethered Hall | 1 | 5 | yes | 2 | 1 | 14:10 (14:10-14:10) | 3.5 | 0 | 0/0/1 | 0 |
+| Tethered Hall | 1 | 20 | yes | 2 | 0 | - | 3.0 | 0 | 0/0/0 | 0 |
+| Tethered Hall | 1 | 40 | yes | 2 | 2 | 10:39 (8:00-13:18) | 0.0 | 5 | 0/0/2 | 320 |
+
+For comparison, the hall with four waves alone under pilot round 3 (before the three-wave
+change):
+
+| Trial | Players | Level | Teamwork | Runs | Cleared | Clear time median (range) | Falls (mean) | Bonus (mean) | Ranks G/S/B | Score (mean) |
+|---|---|---|---|---|---|---|---|---|---|---|
+| Tethered Hall | 1 | 5 | yes | 5 | 4 | 13:42 (10:58-18:35) | 6.8 | 27 | 0/0/4 | 122 |
+| Tethered Hall | 1 | 20 | yes | 5 | 0 | - | 1.6 | 13 | 0/0/0 | 0 |
+| Tethered Hall | 1 | 40 | yes | 5 | 1 | 15:51 (15:51-15:51) | 1.2 | 0 | 0/0/1 | 33 |
+
+Note: the tables above keep the ranks and scores the game gave at the time. Under the final
+score formula (time score weighted by the bonus, Gold from 850: `scripts/trial_report.py
+--rescore`), round 1's Gloam Crossing alone reads: level 5 1/1/3 (G/S/B), level 20 0/2/3,
+level 40 4/1/0.
+
+### Parties (final rules except where noted; level 20; pilot round 3; 2 runs per row, run limit 15 minutes, ranks rescored)
+
+Measured while other work loaded the machine (real-time clients; load average 3-9). 4-player
+runs without teamwork were not measured (stopped for machine time), 4-player runs with
+teamwork are 2 per trial.
+
+| Trial | Players | Level | Teamwork | Runs | Cleared | Clear time median (range) | Falls (mean) | Bonus (mean) | Ranks G/S/B | Score (mean) |
+|---|---|---|---|---|---|---|---|---|---|---|
+| Gloam Crossing | 2 | 20 | no | 4 | 4 | 0:42 (0:34-0:54) | 0.0 | 22 | 0/0/4 | 375 |
+| Gloam Crossing | 2 | 20 | yes | 2 | 2 | 11:53 (8:59-14:47) | 7.5 | 10 | 0/0/2 | 0 |
+| Gloam Crossing | 4 | 20 | yes | 2 | 1 | 6:43 (6:43-6:43) | 12.5 | 10 | 0/0/1 | 0 |
+| Twinlock Vault | 2 | 20 | no | 4 | 3 | 7:47 (3:22-10:06) | 0.2 | 0 | 0/0/3 | 130 |
+| Twinlock Vault | 2 | 20 | yes | 2 | 2 | 1:26 (1:19-1:32) | 0.0 | 94 | 2/0/0 | 950 |
+| Twinlock Vault | 4 | 20 | yes | 2 | 2 | 1:37 (1:36-1:39) | 1.5 | 0 | 0/0/2 | 110 |
+| Tethered Hall | 2 | 20 | no | 2 | 0 | - | 1.0 | 0 | 0/0/0 | 0 |
+| Tethered Hall | 2 | 20 | yes | 2 | 0 | - | 4.0 | 28 | 0/0/0 | 0 |
+| Tethered Hall | 4 | 20 | yes | 2 | 0 | - | 6.5 | 0 | 0/0/0 | 0 |
+
+### What this says (measured vs inferred)
+
+Measured:
+- Alone, the **Gloam Crossing** takes a competent player 8-12 minutes at levels 5-20 with 3-4
+  falls and ends Bronze or Silver; at level 40 about 5 minutes, mostly Gold (over-levelled). In
+  the target range.
+- Alone, the **Twinlock Vault** was the trial nobody could do cleanly: the 8 s latch ran out on
+  every run (bonus about 6) and at level 40 it was never finished in 20 minutes. With a 12 s
+  latch (16 s at four plates) a competent player is Silver every time at levels 5-20 and Gold
+  needs a near-clean run. It is short: 2:30-3:10 (open: defect 12).
+- Alone, the **Tethered Hall** could not be finished before the room changes (0 of 15 runs at
+  any level with pilot round 1; 0 of 10 at levels 5-20 with round 2). After them it is
+  finishable but long and punishing: round 2 pilot 3/5 at level 20 (15:30), 5/5 at 40 (11
+  min); final rules 1/2 at level 5 (14 min), 0/2 at 20, 2/2 at 40 (8-13 min). Still open
+  (defect 11).
+- Parties: in the vault two players who each hold a plate clear in under 1:40 with Gold; two
+  who don't coordinate take 3-10 minutes and end Bronze (teamwork visibly pays). In the
+  crossing, two pilots who rush the lantern past everything finish in under a minute with the
+  flame at 10-20 (Bronze under the final formula; Silver before it), while guarding pilots took
+  9-15 minutes with 7 falls; four guarding pilots 1 of 2 within 15 minutes. The hall was not
+  finished by any party within 15 minutes.
+
+Inferred (not measured):
+- The pilot's co-op play is its weakest part (it guards badly and dies a lot), so the party
+  numbers say more about the pilot than about the trials; the vault comparison is the one
+  that clearly shows teamwork paying.
+- The crossing's original scoring rewarded ignoring its mechanic (rushing scored Silver over
+  guarding's Bronze); the final formula fixes the incentive on paper (a rush is now Bronze), but
+  whether guarding feels worth it needs people playing it.
+
 ## Rooms
 
 Hand-made zone files in `godot/levels/trials/` (not part of the world graph: `just levels`
