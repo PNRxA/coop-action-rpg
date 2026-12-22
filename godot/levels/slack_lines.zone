@@ -6,7 +6,7 @@
 zone slack_lines
 name The Slack Lines
 biome dusk
-map -896 268
+map -944 262
 seed 62
 exit 1 upside_row 2
 exit 2 long_plumb 1
@@ -29,7 +29,7 @@ legend F sign Set down to be weighed:\none master, one apprentice, one door.
 legend O hollow 20 41 turn 16
 legend M hollow 22 40 turn 16 8
 legend R hollow 25 41 light
-place 14 22 node duskbell
+place 15 22 node duskbell
 place 35 49 node dusk_pool
 place 109 49 node starlead_seam
 place 123 28 node fallen_counterweight

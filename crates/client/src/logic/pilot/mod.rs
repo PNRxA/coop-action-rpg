@@ -1879,6 +1879,22 @@ mod tests {
         assert!(!ok, "seven tiles up out of plain weight: {at:?}, {st:?}");
     }
 
+    /// The Plumbless the way the smoke test's route bot goes: light shafts, long floats, turning
+    /// hollows waited for, from each zone's way in to its way on.
+    #[test]
+    fn the_pilot_crosses_the_plumbless() {
+        for id in ["loose_stair", "riggers_rest", "upside_row", "slack_lines"] {
+            let path = format!(
+                "{}/../../godot/levels/{id}.zone",
+                env!("CARGO_MANIFEST_DIR")
+            );
+            let z = ZoneDef::parse(&std::fs::read_to_string(path).unwrap()).unwrap();
+            let (from, to) = (z.exit('1').unwrap().arrival, z.exit('2').unwrap().arrival);
+            let (ok, at, st) = walk(&z, from, to, 200.0);
+            assert!(ok, "{id}: stuck at {at:?} (wanted {to:?}), {st:?}");
+        }
+    }
+
     /// The Tidelocks the way the smoke test's route bot goes: up both locks to the lever, back
     /// to the lock gate's side.
     #[test]
