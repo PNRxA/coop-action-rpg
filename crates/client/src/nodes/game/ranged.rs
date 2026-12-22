@@ -71,7 +71,10 @@ impl Live {
 
 /// The surroundings an aim is worked out in.
 struct Scene {
-    from: V2,
+    /// Feet and chest of the shooter, and the side they face.
+    feet: V2,
+    chest: V2,
+    facing: i8,
     targets: Vec<Target>,
     solids: Vec<Rect>,
 }
@@ -481,7 +484,10 @@ impl Game {
 
     /// Foes that can be hit and what stands in the way, around the weapon.
     fn ranged_scene(s: &Session, def: &RangedDef, reach: f32) -> Scene {
-        let from = s.player.bind().chest();
+        let (feet, from, facing) = {
+            let p = s.player.bind();
+            (p.feet(), p.chest(), p.facing())
+        };
         let r = (def.range * reach).min(480.0);
         let area = Rect::new(from.x - r, from.y - r, r * 2.0, r * 2.0);
         let targets = s
@@ -490,7 +496,7 @@ impl Game {
             .filter_map(|(id, e)| {
                 let vel = lv(e.get_velocity());
                 let e = e.bind();
-                (e.alive() && !e.brain().untouchable())
+                (e.brain().shootable(e.feet(), feet) && e.brain().shows_itself())
                     .then(|| (id, e.hurtbox(), vel))
                     .filter(|(_, hb, _)| hb.intersects(&area))
                     .map(|(id, hb, vel)| Target {
@@ -509,7 +515,9 @@ impl Game {
             .copied()
             .collect();
         Scene {
-            from,
+            feet,
+            chest: from,
+            facing,
             targets,
             solids,
         }
@@ -526,11 +534,14 @@ impl Game {
         reach: f32,
     ) -> Option<(Flight, Option<Assist>)> {
         let speed = ranged::launch_speed(def, draw, full);
-        let mut f = Flight::new(class, full, scene.from + aim * 9.0, aim * speed, reach)?;
-        if f.touches(&scene.solids) {
-            // Against a wall: from the chest, never from inside the rock.
-            f.pos = scene.from;
-        }
+        let grip = scene.feet + ranged::muzzle(aim, scene.facing);
+        let mut f = Flight::new(class, full, scene.chest, aim * speed, reach)?;
+        // Against a wall: from the chest, never from inside the rock or beyond it.
+        let blocked = [0.35, 0.7, 1.0].into_iter().any(|k| {
+            f.pos = scene.chest.lerp(grip, k);
+            f.touches(&scene.solids)
+        });
+        f.pos = if blocked { scene.chest } else { grip };
         let bent = ranged::assist(&f, aim, &scene.targets, &scene.solids);
         let dir = match bent {
             Some(a) => a.dir,
@@ -739,13 +750,16 @@ impl Game {
 
     fn ranged_fly(&mut self, s: &mut Session, dt: f32) {
         let gates = gates(s);
+        let me = s.player.bind().feet();
         let any_mine = s.ranged.shots.iter().any(|l| l.mine);
         let foes: Vec<(EntityId, Rect)> = if any_mine {
             s.enemies
                 .iter()
                 .filter_map(|(id, e)| {
                     let e = e.bind();
-                    (e.alive() && !e.brain().untouchable()).then(|| (*id, e.hurtbox()))
+                    e.brain()
+                        .shootable(e.feet(), me)
+                        .then(|| (*id, e.hurtbox()))
                 })
                 .collect()
         } else {
@@ -852,9 +866,13 @@ impl Game {
 
     /// One of our shots hits a foe, pushing it along `push`. False: a guard turned it.
     fn ranged_hit(&mut self, s: &mut Session, l: &Live, eid: EntityId, push: V2) -> bool {
-        let (Some(def), Some(center)) = (
+        let me = s.player.bind().feet();
+        let (Some(def), Some((center, feet))) = (
             ranged::ranged(l.f.class),
-            s.enemies.get(&eid).map(|e| e.bind().center()),
+            s.enemies.get(&eid).map(|e| {
+                let e = e.bind();
+                (e.center(), e.feet())
+            }),
         ) else {
             return true;
         };
@@ -899,7 +917,7 @@ impl Game {
         s.combat.last_fight_t = s.time;
         let blocked = s.enemies.get(&eid).and_then(|e| {
             let e = e.bind();
-            e.brain().blocks(knock).then(|| {
+            e.brain().blocks_shot(knock, feet, me).then(|| {
                 e.brain()
                     .def
                     .sounds
@@ -940,6 +958,11 @@ impl Game {
             .impact("shot_hit", "flesh", f.pos, push);
         let fb = s.combat.tuning.feedback.clone();
         let shown = self.coop_kindred_preview(s, eid, damage);
+        // (Less behind a guard; the full damage is sent, the authority takes off the same.)
+        let shown = s
+            .enemies
+            .get(&eid)
+            .map_or(shown, |e| e.bind().brain().shot_damage(shown, feet, me));
         {
             let mut fx = s.combat.fx.bind_mut();
             if crit {
@@ -1028,6 +1051,7 @@ impl Game {
         s.ranged.fx.bind_mut().puff("stone_burst", "", at);
         audio::play_at(ev::STONE_SHATTER, at);
         if l.mine {
+            let me = s.player.bind().feet();
             let radius = kit().special(l.f.class).radius.max(8.0);
             let caught: Vec<(EntityId, V2)> = s
                 .enemies
@@ -1035,8 +1059,7 @@ impl Game {
                 .filter_map(|(id, e)| {
                     let e = e.bind();
                     let hb = e.hurtbox();
-                    (e.alive()
-                        && !e.brain().untouchable()
+                    (e.brain().shootable(e.feet(), me)
                         && !l.hits.borrow().contains(id)
                         && ability::circle_hits_rect(at, radius, &hb))
                     .then(|| (*id, hb.center() - at))
@@ -1186,8 +1209,8 @@ impl Game {
             .iter()
             .filter(|(id, e)| {
                 let e = e.bind();
-                e.alive()
-                    && !e.brain().untouchable()
+                e.brain().shootable(e.feet(), me)
+                    && e.brain().shows_itself()
                     && !s.ranged.bot_skip.iter().any(|(b, _)| b == *id)
             })
             .map(|(id, e)| (*id, e.bind().feet()))
@@ -1234,14 +1257,12 @@ impl Game {
                 (0.0, true, false),
                 (0.0, false, true),
             ] {
-                let aim = ranged::keys_aim(x, up, down, on_floor, 1);
+                let aim = ranged::keys_aim(x, up, down, on_floor, scene.facing);
                 let shot = Self::ranged_launch(class, def, &scene, aim, true, power, tune.reach);
                 let Some((flight, bent)) = shot else { continue };
                 if bent.is_some() {
                     best = best.or(Some((x, up, down)));
-                } else if def.bounces > 0
-                    && s.ranged.bot_n % 3 != 0
-                    && banks(flight, &scene, id.0)
+                } else if def.bounces > 0 && s.ranged.bot_n % 3 != 0 && banks(flight, &scene, id.0)
                 {
                     // Off the floor or a wall: worth more.
                     best = Some((x, up, down));
