@@ -109,8 +109,8 @@ Ranged, one run each (foes / falls):
 One run is worth +-30 %. At their own level the early zones play as intended; a ranged start is no harder.
 
 **The first boss is not in the first hour.** The Lantern Colossus is level 30; the balance simulation puts Combat
-5 at 0.14 h of fighting, 10 at 0.46 h, 20 at 2.3 h and 30 at 5.8 h, while the quests lead to its door in about
-twenty minutes of walking. A pilot at level 30 beats it in 1-4 attempts
+5 at 0.14 h of fighting, 10 at 0.46 h, 20 at 2.3 h and 30 at 5.8 h, while the quests lead to its door in a
+fraction of that (an estimate of twenty minutes on foot; the pilot didn't get there). A pilot at level 30 beats it in 1-4 attempts
 ([GAMEPLAY.md](GAMEPLAY.md#bosses-measured)); a fresh one was not measured to the win.
 
 Resting: 145 tiles and 7 foes to the first shrine past town (`cargo test rest_walk`), within the rule of
@@ -130,8 +130,8 @@ Resting: 145 tiles and 7 foes to the first shrine past town (`cargo test rest_wa
    touched. Recommended: count a foe as at most 5 levels above you for shared XP.
 5. **A wrong server address** ends in a solo game with a grey line. Recommended: back to the connect screen, as a
    refused join does (the smoke stage `reconnect` holds the present way).
-6. **Fixed elites.** Every new character meets the same rolled elites (Rootwound: two with 802 HP; the belfry: one
-   with 895). Recommended: seed the roll by session too; the world's authority already tells the others.
+6. **Fixed elites.** Every new character meets the same rolled elites (Rootwound: a
+   Bloomspitter with 802 HP; the belfry: a Shellgrub with 895). Recommended: seed the roll by session too; the world's authority already tells the others.
 7. **The board offers foes from later acts** (14 of 19 kinds). Recommended: only kinds of zones one has been to.
 
 ## Known, not fixed
