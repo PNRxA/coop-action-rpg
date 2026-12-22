@@ -1,6 +1,6 @@
 //! Sound captions on screen (Settings -> Access -> Sound captions; `logic/captions.rs` says
 //! which sounds have one): up to three subtitle lines, low in the middle of the view above
-//! the hint card's place, each for a few seconds, with `<` / `>` when the sound is off to
+//! the interaction prompt, each for a few seconds, with `<` / `>` when the sound is off to
 //! one side. Body text (the larger font with Settings -> Access -> Text size).
 
 use std::cell::RefCell;
@@ -97,7 +97,7 @@ impl Captions {
         col.set_mouse_filter(MouseFilter::IGNORE);
         col.set_alignment(godot::classes::box_container::AlignmentMode::END);
         col.add_theme_constant_override("separation", 1);
-        // Bottom of the column at y = 226: above the hint card and the interaction prompt.
+        // Bottom of the column at y = 226: above the interaction prompt.
         col.set_position(Vector2::new((640.0 - W) / 2.0, 226.0));
         col.set_size(Vector2::new(W, 0.0));
         root.add_child(&col);

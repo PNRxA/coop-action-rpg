@@ -279,6 +279,39 @@ pub fn plan_each(
     (0..n).map(|i| (options[i][at[i]], pivots[i])).collect()
 }
 
+/// Where a piece of `size` (at 100 %) docks against the right edge of the view: right under
+/// whatever stands in the upper half of its column, clear of what stands in the lower half,
+/// at the largest scale up to `want` that has the room. `others`: the rectangles of the other
+/// pieces as drawn. Returns (scale, top-left), or `None` when there is no room even at 100 %.
+pub fn dock_right(
+    size: (f32, f32),
+    others: &[(f32, f32, f32, f32)],
+    want: f32,
+    whole: f32,
+) -> Option<(f32, (f32, f32))> {
+    steps(want, f32::MAX, whole).into_iter().find_map(|f| {
+        let (w, h) = (size.0 * f, size.1 * f);
+        let x = VIEW_W - EDGE - w;
+        let (mut top, mut limit) = (EDGE, VIEW_H - EDGE);
+        for o in others.iter().filter(|o| o.0 + o.2 > x - EDGE) {
+            if o.1 + o.3 / 2.0 < VIEW_H / 2.0 {
+                top = top.max(o.1 + o.3 + EDGE);
+            } else {
+                limit = limit.min(o.1 - EDGE);
+            }
+        }
+        // On whole screen pixels, or the bitmap font smears.
+        let snap = |v: f32| (v * whole).ceil() / whole;
+        let y = snap(top);
+        (y + h <= limit + 0.01).then_some((f, (snap(x), y)))
+    })
+}
+
+/// The next even scale step below `f` (at least 1).
+pub fn step_down(f: f32, whole: f32) -> f32 {
+    crisp_floor(f - 1e-3, whole)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -369,5 +402,37 @@ mod tests {
         let text = (12.0, 302.0, 90.0, 10.0);
         let p = plan(&[back, text], 1.5, 2.0);
         assert_eq!((p[0].0, p[1].0), (1.5, 1.5));
+    }
+
+    #[test]
+    fn a_tip_docks_under_the_top_right_corner() {
+        let zone = (560.0, 4.0, 76.0, 22.0);
+        let bar = (520.0, 326.0, 114.0, 30.0);
+        let tip = (148.0, 100.0);
+        assert_eq!(
+            dock_right(tip, &[zone, bar], 1.0, 2.0),
+            Some((1.0, (488.0, 30.0)))
+        );
+        // Grows with the UI scale, about its corner.
+        assert_eq!(
+            dock_right(tip, &[zone, bar], 1.5, 2.0),
+            Some((1.5, (414.0, 30.0)))
+        );
+        // Under a party list; pieces outside its column don't matter.
+        let party = (504.0, 30.0, 132.0, 150.0);
+        let boss = (164.0, 100.0, 312.0, 200.0);
+        assert_eq!(
+            dock_right(tip, &[zone, party, bar, boss], 1.0, 2.0),
+            Some((1.0, (488.0, 184.0)))
+        );
+        // At 150 % there is only room for 100 % (2x: no step between).
+        assert_eq!(
+            dock_right(tip, &[zone, party, bar], 1.5, 2.0),
+            Some((1.0, (488.0, 184.0)))
+        );
+        // A list grown to 150 % leaves none.
+        let grown = (438.0, 30.0, 198.0, 225.0);
+        assert_eq!(dock_right(tip, &[zone, grown, bar], 1.5, 2.0), None);
+        assert_eq!(step_down(1.5, 2.0), 1.0);
     }
 }
