@@ -89,6 +89,10 @@ and blades do their full harm. The shooter's client takes it off with the rest o
 (`game/ranged.rs`), so the damage number is what the boss lost. Players read about it in Help,
 "Thick hides". Ordinary foes and elites have no hide.
 
+**Stagger.** A boss counts the hits it takes and staggers at its `stagger_hits`. A hit of someone
+with a ranged weapon counts `stagger_pct` (`ranged.json`) of a blow: bolts and stones 100, arrows
+35, so three arrows (or one Fantail) are a blow. The authority keeps the fraction.
+
 ## Balance
 
 Judged by the pilot (`scripts/ranged_measure.sh`), solo, as the typical character of the place:
