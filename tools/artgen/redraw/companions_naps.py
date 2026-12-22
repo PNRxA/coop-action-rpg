@@ -224,5 +224,24 @@ NAPS = {
         "1222bbbb4ee.",
         "12222bbccc..",
         ".1122bbbbc.."], 3, 8, (7, 12), (12, 3), skip="pqr"),
+    # the beam laid across its knees, one pan for a pillow
+    "pennyweight": nap([
+        "......F.....",
+        ".....fFf....",
+        "....2334....",
+        "...223444...",
+        "...233334...",
+        "q..23KK4KK..",
+        "bbbccccccddd",
+        "tuv.12233tuv"], 3, (8, 8), (8, 13), (13, 2), LOW | {"F": "X", "f": "x"}),
+    # come down flat with the line wound round it
+    "kiteling": nap([
+        "......55....",
+        "....34P55...",
+        "..3334P4555.",
+        ".33334P44KK5",
+        "ppppppPKKPPP",
+        ".bbbbbpccxd.",
+        "...bbqqqqR..",
+        "rRqqq.pc.rq."], 2, 9, (8, 12), (12, 2)),
 }
-

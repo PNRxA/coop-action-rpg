@@ -205,12 +205,13 @@ do, and water doesn't slow them. They break what they fly through that breaks (a
 Bow and arbalest use them (front hand holds the weapon, back hand draws). The sling reuses the
 `slash_side` / `slash_up` / `slash_down` rows: frame 0 is the wind-up, 1-3 the throw.
 
-Weapon looks: variants 33-53 of the `weapon` layer, class = `[bow, arbalest, sling][(v - 33) % 3]`;
+Weapon looks: variants 33-56 of the `weapon` layer, class = `[bow, arbalest, sling][(v - 33) % 3]`;
 33-35 plain (tier I), 36-38 Tempered (II), 39-41 Cinderforged (III), 42-44 Galeborn (IV), 45-47
-Tidewrought (V), 48-50 Mossbound, 51-53 Geode (cosmetic skins).
+Tidewrought (V), 48-50 Mossbound, 51-53 Geode (cosmetic skins),
+54-56 Starhung (VI).
 
 Items: 131-133 tier I (Withy Bow, Millwright's Arbalest, Drover's Sling), 134-136 training weapons,
-1451-1453 Tempered, 1454-1456 Cinderforged, 1457-1459 Galeborn, 1460-1462 Tidewrought (order bow,
+1451-1453 Tempered, 1454-1456 Cinderforged, 1457-1459 Galeborn, 1460-1462 Tidewrought, 1463-1465 Starhung (order bow,
 arbalest, sling).
 
 ## Effect sheets
