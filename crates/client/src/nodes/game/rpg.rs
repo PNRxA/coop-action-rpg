@@ -430,7 +430,7 @@ impl Game {
             hp: p.hp,
             max_hp: p.max_hp,
             level: crate::logic::social::shown_level(c),
-            progress: crate::logic::social::shown_progress(c),
+            progress: crate::logic::social::shown_progress(c, &s.skills.strip),
             coins: c.coins,
             potions: c.healing_potions(),
             potion_cd: s.rpg.potion_cd / POTION_COOLDOWN,

@@ -10,6 +10,8 @@ use std::collections::BTreeSet;
 
 use serde::{Deserialize, Serialize};
 
+use super::math::Rect;
+
 /// One hint / help page.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Hint {
@@ -248,9 +250,48 @@ impl HintSave {
     }
 }
 
-/// Spacing between two cards, and how long one stays (seconds).
+/// Seconds between two cards.
 pub const CARD_GAP: f32 = 6.0;
-pub const CARD_SECS: f32 = 11.0;
+
+/// How long a card with `text` stays (seconds): a moment to notice it, then slow reading speed,
+/// since the player is busy playing.
+pub fn card_secs(text: &str) -> f32 {
+    6.0 + 0.06 * text.chars().count() as f32
+}
+
+/// Keeps the card off the player: at a zone's edge the camera stops and they can walk or climb
+/// under it. Out of the way from [`Duck::NEAR`] px on, back once they were [`Duck::CLEAR`] px
+/// away for [`Duck::BACK_SECS`], so a jump beside it does not make it flicker.
+#[derive(Debug, Clone, Copy, Default, PartialEq)]
+pub struct Duck {
+    /// Seconds until it comes back (0: it is up).
+    wait: f32,
+}
+
+impl Duck {
+    pub const NEAR: f32 = 12.0;
+    pub const CLEAR: f32 = 24.0;
+    pub const BACK_SECS: f32 = 0.6;
+
+    /// One tick; `body` and `card` in the same coordinates. True: out of the way.
+    pub fn tick(&mut self, body: &Rect, card: &Rect, dt: f32) -> bool {
+        let within = |by: f32| {
+            Rect::new(
+                body.pos.x - by,
+                body.pos.y - by,
+                body.size.x + 2.0 * by,
+                body.size.y + 2.0 * by,
+            )
+            .intersects(card)
+        };
+        if within(Self::NEAR) || (self.wait > 0.0 && within(Self::CLEAR)) {
+            self.wait = Self::BACK_SECS;
+        } else {
+            self.wait = (self.wait - dt).max(0.0);
+        }
+        self.wait > 0.0
+    }
+}
 
 /// Picks the next card to show from the hints whose moment has come (`due`, in priority
 /// order): the first one not seen yet.
@@ -284,7 +325,7 @@ mod tests {
                 );
                 rest = &rest[j + 1..];
             }
-            // Short enough for the card (two or three lines at the small font).
+            // Short enough for the card (it has to fit under a full party list).
             assert!(h.text.len() <= 160, "hint {} is too long", h.id);
         }
     }
@@ -312,6 +353,37 @@ mod tests {
         // Old saves: the field is missing.
         let old: HintSave = serde_json::from_str("{}").unwrap();
         assert!(old.seen.is_empty());
+    }
+
+    #[test]
+    fn longer_cards_stay_longer() {
+        assert_eq!(card_secs(""), 6.0);
+        assert!((card_secs(&"x".repeat(100)) - 12.0).abs() < 1e-3);
+        for h in HINTS.iter().filter(|h| h.card) {
+            let t = card_secs(h.text);
+            assert!((8.0..=16.0).contains(&t), "{}: {t} s", h.id);
+        }
+    }
+
+    #[test]
+    fn the_card_keeps_off_the_player() {
+        let card = Rect::new(488.0, 30.0, 148.0, 80.0);
+        let at = |x: f32| Rect::new(x, 60.0, 10.0, 26.0);
+        let mut d = Duck::default();
+        // 20 px to the left of it: it stays. 10 px, or under it: it goes.
+        assert!(!d.tick(&at(458.0), &card, 0.1));
+        assert!(d.tick(&at(468.0), &card, 0.1));
+        assert!(d.tick(&at(550.0), &card, 0.1));
+        // 20 px away again is not enough, however long.
+        for _ in 0..50 {
+            assert!(d.tick(&at(458.0), &card, 0.1));
+        }
+        // Clear: back after a moment; a hop back near it starts the wait again.
+        assert!(d.tick(&at(400.0), &card, 0.4));
+        assert!(d.tick(&at(470.0), &card, 0.1));
+        assert!(d.tick(&at(400.0), &card, 0.4));
+        assert!(!d.tick(&at(400.0), &card, 0.3));
+        assert!(!d.tick(&at(458.0), &card, 0.1));
     }
 
     #[test]
