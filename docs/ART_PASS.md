@@ -224,7 +224,7 @@ at every hat with every hair style.
 | panels, buttons, slots, tabs: button_hover, button_normal, button_pressed, panel, slot, slot_common, slot_epic, slot_legendary, slot_placeholder_accessory, slot_placeholder_bottom, slot_placeholder_cape, slot_placeholder_headgear, slot_placeholder_top, slot_placeholder_weapon, slot_rare, slot_selected, slot_uncommon, tab_active, tab_inactive, tooltip | 20 files | todo | ui |
 | ui/kit: focus, hint, hud_strip, inset, row_hover, row_normal, row_selected, scroll_grabber, scroll_grabber_hover, scroll_track, toast | 11 files | todo | ui |
 | ui/cosmetics badges | 20 cells | todo | ui |
-| fonts: pixel_font_bold, pixel_font_outline, pixel_font_regular | 3 x 95 glyphs | todo | ui |
+| fonts: pixel_font_bold, pixel_font_large, pixel_font_large_outline, pixel_font_outline, pixel_font_regular | 5 x 95 glyphs | todo | ui |
 | world map (drawn in nodes/world_map.rs, no sheet) | code | todo | ui |
 | app icon (godot/icon.png, icon.py) | 1 file | todo | ui |
 
