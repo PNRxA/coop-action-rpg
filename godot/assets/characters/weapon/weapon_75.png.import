@@ -2,3 +2,13 @@
 
 importer="image"
 type="Image"
+uid="uid://6el228skft7x"
+path="res://.godot/imported/weapon_75.png-52882abae5425e18b4e8a0d22629c930.image"
+
+[deps]
+
+source_file="res://assets/characters/weapon/weapon_75.png"
+dest_files=["res://.godot/imported/weapon_75.png-52882abae5425e18b4e8a0d22629c930.image"]
+
+[params]
+

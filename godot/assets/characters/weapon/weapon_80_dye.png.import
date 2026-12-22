@@ -2,3 +2,13 @@
 
 importer="image"
 type="Image"
+uid="uid://6j7klkh2aice"
+path="res://.godot/imported/weapon_80_dye.png-8ec3186e939ce6ed8c2b38d962971fe7.image"
+
+[deps]
+
+source_file="res://assets/characters/weapon/weapon_80_dye.png"
+dest_files=["res://.godot/imported/weapon_80_dye.png-8ec3186e939ce6ed8c2b38d962971fe7.image"]
+
+[params]
+
