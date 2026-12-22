@@ -13,8 +13,6 @@ sys.path.insert(0, HERE)
 ROOT = os.path.join(HERE, "..", "..", "godot", "assets")
 import rig  # noqa: E402
 import parts as P  # noqa: E402
-import parts_extra as PX  # noqa: E402
-from raster import erode  # noqa: E402
 
 errs = []
 info = []
@@ -111,28 +109,21 @@ for layer in P.LAYERS:
             ys = np.where(a[0:48, 0:48, 3] > 0)[0]
             if ys.max() != 46:
                 errs.append(f"body idle lowest row {ys.max()} != 46")
-        if layer in ("headgear", "top", "bottom", "cape", "weapon") and i < len(PX.RARITY.get(layer, [])):
+        if layer in ("headgear", "top", "bottom", "cape", "weapon") and i < len(P.RARITY.get(layer, [])):
             for k in ("rarity", "slot", "icon"):
                 if k not in v:
                     errs.append(f"parts.json {v['id']}: missing {k}")
         if layer == "weapon" and i < 8 and ("weapon_class" not in v or "reach_px" not in v):
             errs.append(f"parts.json {v['id']}: missing weapon_class/reach_px")
 info.append(f"character variants: " + ", ".join(f"{l}={len(P.VARIANTS[l])}" for l in P.LAYERS))
-# registration: body torso never shows through any top
-_torso = [(row, col, erode(erode(P.body_slot_map(sk).slot == 3))) for row, col, name, fi, sk in rig.all_frames()]
-for ti in range(len(P.VARIANTS["top"])):
-    leaks = 0
-    ts = load(f"characters/top/top_{ti + 1:02d}.png")
-    for row, col, inner in _torso:
-        cell = ts[row * 48:(row + 1) * 48, col * 48:(col + 1) * 48, 3]
-        leaks += int((inner & (cell == 0)).sum())
-    if leaks:
-        errs.append(f"top_{ti + 1:02d}: {leaks} uncovered interior torso px over all frames")
+# registration: garments cover the skin, hats fit every hair style, nothing has a raw edge
+import doll_check  # noqa: E402
+errs += [f"doll: {what}: {n} px ({where})" for what, n, where in doll_check.findings(files=True)]
 # icons cover every equippable variant
 ui = jload("ui/ui.json")
 icon_ids = {i["id"] for i in ui["icons"]["items"]}
 for layer in ("headgear", "top", "bottom", "cape", "weapon"):
-    for v in parts["layers"][layer]["variants"][:len(PX.RARITY[layer])]:
+    for v in parts["layers"][layer]["variants"][:len(P.RARITY[layer])]:
         if v["id"] not in icon_ids:
             errs.append(f"no icon for {v['id']}")
 ic = load("ui/icons.png")
