@@ -39,7 +39,8 @@ pub struct Style {
 pub fn style(c: WeaponClass) -> Style {
     let (crowd, lo, hi, far) = match c {
         WeaponClass::Bow => (52.0, 90.0, 130.0, 190.0),
-        WeaponClass::Arbalest => (72.0, 150.0, 250.0, 380.0),
+        // (Its bolts bite hardest at 150-180 px and fade beyond.)
+        WeaponClass::Arbalest => (72.0, 135.0, 180.0, 270.0),
         _ => (56.0, 100.0, 200.0, 225.0),
     };
     Style { crowd, lo, hi, far }
@@ -401,6 +402,13 @@ impl Pilot {
         if let Some(c) = self.cast_from_afar(v, t, gap, side) {
             return c;
         }
+        // Shoot the quiver empty, then let all of it come back: it does so in one go, and the
+        // last of a full one hits hardest.
+        if w.quiver == 0 {
+            self.archer.reload = true;
+        } else if w.quiver >= w.capacity {
+            self.archer.reload = false;
+        }
         // Look for a line, as often as a person glances.
         self.archer.look_t -= dt;
         if self.archer.look_t <= 0.0 {
@@ -519,13 +527,9 @@ impl Pilot {
             }
             return k;
         }
-        if w.quiver == 0 {
-            self.archer.reload = true;
-        } else if w.quiver >= 3.min(w.capacity) {
-            self.archer.reload = false;
-        }
-        // Few arrows: a dash hands one back (away if there is room, or in to a better distance).
-        if w.quiver <= 2
+        // (Nearly spent: a dash hands an arrow back; away if there is room, or in to a
+        // better distance.)
+        if w.quiver <= 1
             && w.quiver < w.capacity
             && self.archer.dash_cd <= 0.0
             && v.on_floor
@@ -682,7 +686,7 @@ impl Pilot {
             return k;
         }
         self.archer.drawing = false;
-        let ready = w.ready && w.quiver > 0;
+        let ready = w.ready && w.quiver > 0 && !(self.archer.reload && gap > st.crowd);
         // A moment to draw in: nobody winding up at us close by.
         let safe = !(level
             && t.aggro

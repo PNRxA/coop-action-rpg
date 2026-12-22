@@ -14,6 +14,10 @@ from collections import defaultdict
 COLS = (
     "place level weapon seed result secs downs hurts kills kpm ttk shots hit_pct shield_pct dist"
     " boss_tries boss_secs boss_left_pct boss_dps staggers gave_up errors"
+    # What balance_model::PLAY assumes: distances flown, shares of shots loosed in the air (and in
+    # the air or out of a dash), seconds between dashes, share of the fight standing still, share
+    # of hits after a bounce, Fantail arrows that hit per Fantail.
+    " d25 d50 d75 air fleet dash_every still skipped fan_lands"
 ).split()
 
 
@@ -86,6 +90,17 @@ def row(place, level, weapon, seed, path):
         r["shield_pct"] = f"{100 * ends.count('shield') / loosed:.0f}"
         if hits:
             r["dist"] = f"{statistics.mean(int(h[1]) for h in hits):.0f}"
+            d = sorted(int(h[1]) for h in hits)
+            for c, q in (("d25", 0.25), ("d50", 0.5), ("d75", 0.75)):
+                r[c] = d[int(q * (len(d) - 1))]
+            r["skipped"] = f"{sum('bounces=0' not in h[2] for h in hits) / len(hits):.2f}"
+        fans = len(re.findall(r"^\[ranged\] loosed .*Bow.* full", text, re.M)) / 3
+        if fans:
+            r["fan_lands"] = f"{sum(' full' in h[2] for h in hits) / fans:.1f}"
+        told = next((l for _, l in reversed(log) if l.startswith("[pilot] ranged:")), "")
+        for c, k in (("air", "airborne"), ("fleet",) * 2, ("dash_every",) * 2, ("still",) * 2):
+            if m := re.search(rf" {k}=([\d.]+)", told):
+                r[c] = m.group(1)
         r["gave_up"] = f"{num(r'pilot. ranged:.* gave_up=(\d+)', text):.0f}"
     # A boss (or the Ferrymaster): every try from its first lost HP to its fall or its reset.
     boss = None

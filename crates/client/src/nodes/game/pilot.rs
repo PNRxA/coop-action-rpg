@@ -134,6 +134,8 @@ pub(super) struct PilotRun {
     /// Walks back so far, and whether it was last seen beside a side exit of `sweep_zone`.
     backs: u32,
     by_side_exit: bool,
+    /// How it fights with a ranged weapon.
+    habits: super::pilot_ranged::Habits,
 }
 
 /// Walks back into a sweep's zone after being knocked out of its side exits, at most (a foe
@@ -163,6 +165,7 @@ impl PilotRun {
             back_at: None,
             backs: 0,
             by_side_exit: false,
+            habits: Default::default(),
         }
     }
 
@@ -392,6 +395,7 @@ impl Game {
                 }
             }
         }
+        run.habits.watch(s, &view, &run.pilot.stats);
         run.apply(keys);
         self.pilot_report(s, run, dt);
     }
@@ -619,7 +623,7 @@ impl Game {
                     st.potions,
                     st.slips
                 );
-                self.pilot_ranged_report(s, st);
+                run.habits.report(s, st);
                 run.apply(Keys::default());
                 self.base().get_tree().quit();
             }
@@ -693,6 +697,7 @@ impl Game {
                 st.slips,
                 self.character.combat_level()
             );
+            run.habits.report(s, st);
             if run.opts.quit {
                 run.apply(Keys::default());
                 self.save_character_now();
