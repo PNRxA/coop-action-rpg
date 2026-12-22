@@ -476,6 +476,10 @@ measured with `measure.py`, not auditioned): `bow_draw` (2), `bow_loose` (3), `a
 Companions (7 files, about 400 ElevenLabs credits; measured with `measure.py`, not auditioned): `world/`
 `companion_chirp_small` (2), `companion_chirp_mid` (2), `companion_pet`, `companion_nose` (something hidden is
 near; captioned), and `ui/companion_found`. `companion_chirp` (event `companion_idle`) stays.
+Mini-bosses and rare foes ([MINIBOSSES.md](MINIBOSSES.md); 102 files in `enemies/`, 1,254 ElevenLabs credits; measured with `measure.py`
+and spectrograms, not auditioned; layered by `tools/audiogen/build_minis.py`): per mini-boss `<key>_wake` (captioned
+"<Name> wakes") and `<key>_own` (its own thing starting), per rare foe `<key>_idle` (what gives it away; captioned without naming it), per
+biome `mini_<biome>_swing` / `_fall` and `rare_<biome>_act` / `_fall`, and `mini_reward`, `rare_glint`.
 The director picks music and ambience by the zone's
 biome (`audio::biome`), crossfading both; footsteps follow the surface under the player (town
 paving in the hub, planks/grating on one-way platforms, else the biome's ground). The `Audio` autoload reads the SFX manifest at startup and
