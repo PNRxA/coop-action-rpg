@@ -30,6 +30,46 @@ Tree and relic effects keep one meaning each: `combo_extra` = +1 quiver, `reach_
 `weapon_damage_pct`, `knockback_pct`, crit and on-hit statuses as in melee. Pogo bonuses never
 apply (a downward shot doesn't bounce you).
 
+Hands that draw don't refill: nothing comes back into the arbalest's rack or the sling's pouch
+during a draw (a second bolt is a quicker volley, not twice the bolts). The bow does refill while
+its Fantail is drawn.
+
+Three effects belong to ranged trees only (`Bonuses` fields, applied by `ranged_build::tuned`,
+whose `RangedDef` is what the game shoots with):
+
+| Effect | Does |
+| --- | --- |
+| `quiver_refill_pct` | shots come back that much faster (on top of `swing_speed_pct`) |
+| `sweet_spot_pct` | points on the family's own habit: bow `fleet_pct`, arbalest `sweet_pct`, sling `bounce_damage_pct` |
+| `bounce_extra` | stones skip this many more times |
+
+Relics: everything that speaks of hits, crits, kills, damage in the air, in deep water or at low
+health works for shots; so does the full-health wave (one per attack). Only the pogo bonuses don't.
+
+## Specials (`abilities.json`, `weapon_specials`)
+
+`power` is percent **of the family's ordinary shot** (weapon damage and sweet spots included), not
+of Attack as for melee specials. Fantail: 100 per arrow, up to three arrows. Throughbolt: 150 and
+a stagger, on everything in line. Shatterstone: 144 to whoever it strikes or its burst catches
+(26 px); splinters do half of that to others.
+
+## Balance
+
+`cargo test -p coop-client ranged_keeps_pace -- --nocapture` plays a minute with the real quiver
+and draw (`ranged::Shooter`) for the typical character of each class (`balance_model::typical_with`)
+and compares times to kill: within 15% of the short blade and of the mean of the melee classes at
+every tier, bosses shot from the greatest distance 5-20% slower. What it assumes about the person
+(`balance_model::Play`), one target at a time:
+
+| | Bow | Arbalest | Sling |
+| --- | --- | --- | --- |
+| Shots that land (ordinary / boss from afar; melee 65%) | 72 / 68% | 78 / 64% | 64 / 58%, a quarter of missed Shatterstones still catch |
+| Sweet spot | fleet 45 / 60% | far 30 / 80% | one skip 40 / 35% |
+| Dashes, standing still | every 3.5 s, 20% | every 4 / 3 s, 40 / 25% | every 4 s, 20% |
+
+These are estimates, not measurements: check them with the pilot (`pilot/preset.rs`
+`typical_with`) before moving the bounds. What a throughbolt or a fan does to a crowd comes on top.
+
 ## Aiming
 
 Eight directions from the movement keys / left stick (neutral = the way you face), on the ground

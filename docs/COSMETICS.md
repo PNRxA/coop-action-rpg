@@ -73,7 +73,7 @@ catalogue entry has a `source`.
 | `source.kind` | How |
 | --- | --- |
 | `free` | always available (the creator's set: most hair, faces, bodies, a few basics) |
-| `gear` | the original gear looks: own the item, or buy the look in Pell's shop (as before) |
+| `gear` | the original gear looks and the 15 of the forged ranged tiers (weapon 33-47): own the item, or buy the look in Pell's shop (as before) |
 | `skill` | every skill grants themed cosmetics at levels 10 / 25 / 40 / 50 (weapon skills: a badge, then the Mossbound, Geode and Cinderforged skins of their class; professions: their set; Kinship: companions...) |
 | `boss` | first victory over the Lantern Colossus / the Kilnwraith / the Soughmother / the Falselight: their set pieces, a badge, a pattern, a companion |
 | `quest` | story and side quests (Lamplighter, Mender, Cartographer and Foundry Hand pieces, the stripes pattern, the glow-moth) |
