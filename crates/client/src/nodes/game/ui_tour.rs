@@ -8,6 +8,7 @@
 //! `--ui-tour-pad` shows gamepad prompts instead of keys (the gallery's pad variant);
 //! `--ui-tour-ui=125|150` runs it at that UI scale, `--ui-tour-large-text` with the larger
 //! font and `--ui-tour-contrast` with the high-contrast UI (each saved in the run's profile);
+//! `--ui-tour-only=a,b` runs only the named steps (and the ones they build on, [`needs`]);
 //! `--ui-tour-scale=N` captures the whole window (N x 640x360, set by the caller with
 //! `--resolution` and the saved window size) instead of the 640x360 view, through X11's
 //! `import` (the gallery's window-size variants under xvfb).
@@ -118,6 +119,36 @@ fn party_row(i: u32, name: &str, elsewhere: Option<&str>) -> PartyEntry {
             String::new()
         },
     }
+}
+
+/// Earlier steps a step builds on (it only turns a page of their screen).
+fn needs(name: &str) -> &'static [&'static str] {
+    match name {
+        n if n.starts_with("front_") || n == "settings_audio" => &[],
+        n if n.starts_with("settings_") => &["settings_audio"],
+        "menu_skill_tree" => &["hud_hub", "menu_inventory", "menu_skills"],
+        n if n.starts_with("menu_") => &["hud_hub", "menu_inventory"],
+        n if n.starts_with("dressing_") => &["hud_hub", "dressing_room"],
+        "pause_settings" => &["hud_hub", "pause_menu"],
+        n if n.starts_with("pause_help_") => &["hud_hub", "pause_help"],
+        "social_inspect_done" => &["hud_hub", "social_inspect"],
+        "lodge_trophies" => &["hud_hub", "lodge_room", "lodge_edit"],
+        "lodge_ledger" | "lodge_edit" | "lodge_book" | "lodge_sign" => &["hud_hub", "lodge_room"],
+        _ => &["hud_hub"],
+    }
+}
+
+/// `--ui-tour-only=a,b`: the named steps and what they need, in tour order.
+fn only(steps: Vec<Step>, names: &str) -> Vec<Step> {
+    let mut keep: Vec<&str> = Vec::new();
+    for n in names.split(',').map(str::trim).filter(|n| !n.is_empty()) {
+        if !steps.iter().any(|s| s.0 == n) {
+            godot_error!("[ui-tour] no step `{n}`");
+        }
+        keep.push(n);
+        keep.extend(needs(n));
+    }
+    steps.into_iter().filter(|s| keep.contains(&s.0)).collect()
 }
 
 fn steps() -> Vec<Step> {
@@ -417,7 +448,10 @@ impl UiTour {
         let dir = arg("--ui-tour=").filter(|d| !d.is_empty());
         Some(Self {
             dir,
-            steps: steps(),
+            steps: match arg("--ui-tour-only=") {
+                Some(names) => only(steps(), &names),
+                None => steps(),
+            },
             next: 0,
             wait: 0,
             pending: None,

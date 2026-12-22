@@ -31,6 +31,12 @@ def glyph(ch, style="regular"):
     return g if g[7:].any() else g[:7]
 
 
+def lift(style):
+    """Godot hangs an image glyph half its height above the baseline instead of its ascent, which drew
+    all text 3 or 4 px too low (into the lip of a button, out of a tight box). This puts it back."""
+    return STYLES[style][1] // 2 - METRICS[style][0]
+
+
 def character_ranges(style):
     """Neighbours in the sheet with the same advance share an entry: "first-last extra x y"."""
     adv, runs = ui_font.advances(style), []
@@ -41,7 +47,7 @@ def character_ranges(style):
         else:
             runs.append([ord(ch), ord(ch), extra])
     # Always with both ends: Godot 4.7 misreads the short form "33 -4 0 0".
-    return [f"{a}-{b} {extra} 0 0" if extra else f"{a}-{b}" for a, b, extra in runs]
+    return [f"{a}-{b} {extra} 0 {lift(style)}" for a, b, extra in runs]
 
 
 def kerning_pairs(style):

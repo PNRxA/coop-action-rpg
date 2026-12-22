@@ -332,14 +332,17 @@ fn apply_access(t: &mut Gd<Theme>) {
             "Button",
             "TabButton",
             "TabButtonActive",
-            "RowButton",
-            "RowButtonSelected",
             "SlotButton",
             "OptionButton",
             "CheckBox",
             "CheckButton",
         ] {
             t.set_stylebox("focus", ty, &focus);
+        }
+        let mut inner = focus.duplicate_resource();
+        inner.set_expand_margin_all(0.0);
+        for ty in ["RowButton", "RowButtonSelected"] {
+            t.set_stylebox("focus", ty, &inner);
         }
         t.set_stylebox("panel", "FocusRing", &focus);
     }
@@ -702,6 +705,15 @@ fn build_theme() -> Gd<Theme> {
         ],
     );
     button(&mut t, "RowButtonSelected", ["kit/row_selected"; 4]);
+    // Rows fill a scroll list to its clipped edge: their ring stays inside them.
+    let mut inner = focus.duplicate_resource();
+    if let Ok(mut s) = inner.clone().try_cast::<StyleBoxTexture>() {
+        s.set_expand_margin_all(0.0);
+    }
+    inner.set_content_margin_all(0.0);
+    for ty in ["RowButton", "RowButtonSelected"] {
+        t.set_stylebox("focus", ty, &inner);
+    }
     t.set_color("font_color", "RowButtonSelected", COL_ACCENT);
     // Item slots.
     t.set_type_variation("SlotButton", "Button");
