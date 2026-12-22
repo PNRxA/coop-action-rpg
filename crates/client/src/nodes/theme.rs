@@ -47,7 +47,7 @@ pub const UI_MENU_BACKGROUND: &str = "res://assets/ui/menu_background.png";
 /// Bold and outlined variants of the bitmap font (titles, HUD numbers over art).
 pub const FONT_BOLD: &str = "res://assets/fonts/pixel_font_bold.png";
 pub const FONT_OUTLINE: &str = "res://assets/fonts/pixel_font_outline.png";
-/// Settings -> Access -> Text size: Large (`tools/artgen/font.py`: 7x10 glyphs).
+/// Settings -> Access -> Text size: Large (`tools/artgen/redraw/ui_font.py`: 7x10 glyphs).
 pub const FONT_LARGE: &str = "res://assets/fonts/pixel_font_large.png";
 pub const FONT_LARGE_OUTLINE: &str = "res://assets/fonts/pixel_font_large_outline.png";
 const FONT_REGULAR: &str = "res://assets/fonts/pixel_font_regular.png";
