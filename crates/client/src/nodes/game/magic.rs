@@ -294,7 +294,11 @@ impl Game {
         }
         // The left mouse button casts at the pointer.
         let was_mouse = s.magic.mouse;
-        let mouse = live && Input::singleton().is_mouse_button_pressed(MouseButton::LEFT);
+        // (Not a click on a developer tool, which leaves the game running, nor during a fade.)
+        let mouse = live
+            && !self.dev_tool_open()
+            && !s.zone.fade_active()
+            && Input::singleton().is_mouse_button_pressed(MouseButton::LEFT);
         let (on_floor, facing, chest, pointer) = {
             let p = s.player.bind();
             let pointer = mouse.then(|| lv(s.player.get_global_mouse_position()));
