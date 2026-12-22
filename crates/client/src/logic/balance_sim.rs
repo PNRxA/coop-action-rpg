@@ -790,3 +790,78 @@ fn forged_sets_at_the_cap() {
         assert!((1.02..=1.25).contains(&hp), "max hp x{hp:.2}");
     }
 }
+
+// ---------------------------------------------------------------------------------------------
+// Ranged weapons against melee (docs/RANGED.md, "Balance")
+// ---------------------------------------------------------------------------------------------
+
+/// A forged weapon of a class by tier (I: the plain one).
+fn weapon_of(class: super::stats::WeaponClass, tier: usize) -> u16 {
+    if tier == 1 {
+        return model::plain_weapon(class);
+    }
+    let key = super::skills::data::class_key(class);
+    let mut ids: Vec<u16> = super::prof::data::prof()
+        .gear
+        .iter()
+        .filter(|g| g.class.as_deref() == Some(key))
+        .map(|g| g.id)
+        .collect();
+    ids.sort_unstable();
+    ids[tier - 2]
+}
+
+/// The typical character of `level` with its class's weapon of `tier` (item level = level).
+fn armed(level: u16, tier: usize, class: super::stats::WeaponClass) -> super::character::Character {
+    let mut c = model::typical_with(level, class);
+    let w = weapon_of(class, tier);
+    model::wear(
+        &mut c,
+        coop_protocol::EquipSlot::Weapon,
+        w,
+        Rarity::Uncommon,
+        level,
+    );
+    c.sync_kit();
+    c
+}
+
+/// DPS of every class at a level and tier: (short blade, mean of the melee classes, ranged).
+fn class_dps(level: u16, tier: usize, stance: model::Stance) -> (f64, f64, [f64; 3]) {
+    use super::stats::WeaponClass as W;
+    let dps = |class| {
+        let c = armed(level, tier, class);
+        let (b, a) = model::dps_in(&c, &model::best_relics(&c), stance);
+        b + a
+    };
+    let melee: Vec<f64> = W::ALL
+        .into_iter()
+        .filter(|c| !c.is_ranged())
+        .map(dps)
+        .collect();
+    // (The mean of the times to kill, not of the DPS.)
+    let mean = melee.len() as f64 / melee.iter().map(|d| 1.0 / d).sum::<f64>();
+    (melee[0], mean, W::RANGED.map(dps))
+}
+#[test]
+fn ranged_print() {
+    for (level, tier) in [(5, 1), (10, 1), (15, 2), (30, 3), (42, 3), (44, 4), (50, 5), (56, 5)] {
+        for st in [model::Stance::Ordinary, model::Stance::Safe] {
+        let (sb, mean, r) = class_dps(level, tier, st);
+        eprintln!("L{level} T{tier} {st:?}: sb {sb:.0} mean/sb {:.2} | vs sb {:?} | vs mean {:?}", mean / sb,
+            r.map(|d| (100.0 * sb / d).round()), r.map(|d| (100.0 * mean / d).round()));
+        }
+    }
+}
+#[test]
+fn habit_print() {
+    for class in super::stats::WeaponClass::RANGED {
+        for l in [5, 50] {
+            eprintln!("H level {l}");
+            let c = armed(l, 1, class);
+            for st in [model::Stance::Ordinary, model::Stance::Safe] {
+                model::basic_in(&c, &c.bonuses(), st);
+            }
+        }
+    }
+}

@@ -168,6 +168,8 @@ pub fn all_looks() -> Vec<(Slot, u16)> {
     GEAR_LOOK_SLOTS
         .iter()
         .flat_map(|&s| (1..=part_variants(s)).map(move |v| (s, v)))
+        // Ranged weapons' plain looks; the tiers' own come only with the forged weapon.
+        .chain((33..=35).map(|v| (Slot::Weapon, v)))
         .collect()
 }
 
@@ -208,7 +210,7 @@ mod tests {
     #[test]
     fn looks_have_prices() {
         let all = all_looks();
-        assert_eq!(all.len(), 10 + 10 + 8 + 5 + 8);
+        assert_eq!(all.len(), 10 + 10 + 8 + 5 + 8 + 3);
         assert!(look_price(Slot::Weapon, 8) > look_price(Slot::Weapon, 1));
     }
 }

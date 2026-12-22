@@ -53,8 +53,48 @@ pub fn tree_bonuses(save: &SkillSave, wielded: Option<WeaponClass>) -> Bonuses {
 
 /// Player-facing text of one effect at `ranks` ranks (`+6 Max HP`, `Wall jump`...).
 pub fn describe(e: &RelicEffect, ranks: u8) -> String {
+    describe_for(e, ranks, None)
+}
+
+/// What the weapon effects are called for a ranged family (its quiver has a name of its own);
+/// `None`: the general wording fits.
+fn describe_ranged(kind: EffectKind, v: i32, class: WeaponClass) -> Option<String> {
+    let (shot, quiver, special) = match class {
+        WeaponClass::Bow => ("arrow", "in the quiver", "Fantail"),
+        WeaponClass::Arbalest => ("bolt", "in the rack", "Throughbolt"),
+        WeaponClass::Sling => ("stone", "in the pouch", "Shatterstone"),
+        _ => return None,
+    };
+    let s = if v == 1 { "" } else { "s" };
+    Some(match kind {
+        EffectKind::ComboExtra => format!("{v:+} {shot}{s} {quiver}"),
+        EffectKind::ReachPct => format!("{v:+}% range"),
+        EffectKind::SwingSpeedPct => format!("{v:+}% shooting, draw and refill speed"),
+        EffectKind::SpecialPowerPct => format!("{v:+}% {special} damage"),
+        EffectKind::QuiverRefillPct => match class {
+            WeaponClass::Arbalest => format!("{v:+}% cranking speed"),
+            _ => format!("{shot}s come back {v}% faster"),
+        },
+        EffectKind::SweetSpotPct => match class {
+            WeaponClass::Bow => format!("{v:+}% damage while fleet"),
+            WeaponClass::Arbalest => format!("{v:+}% damage to far targets"),
+            _ => format!("{v:+}% damage per bounce"),
+        },
+        _ => return None,
+    })
+}
+
+/// [`describe`] in the words of the weapon class whose tree holds the effect.
+pub fn describe_for(e: &RelicEffect, ranks: u8, class: Option<WeaponClass>) -> String {
     let v = e.value * i32::from(ranks.max(1));
     let pct = |what: &str| format!("{v:+}% {what}");
+    if let Some(t) = class.and_then(|c| describe_ranged(e.kind, v, c)) {
+        // (Sentences start with a capital: "Arrows come back 6% faster".)
+        let mut c = t.chars();
+        return c
+            .next()
+            .map_or_else(String::new, |f| f.to_uppercase().chain(c).collect());
+    }
     match e.kind {
         EffectKind::Stat => e.stat.map_or_else(String::new, |s| s.format_mod(v)),
         EffectKind::WallJump => "Wall jump".into(),
@@ -68,7 +108,7 @@ pub fn describe(e: &RelicEffect, ranks: u8) -> String {
         }
         EffectKind::KindleOnHitPct => pct("kindle per hit"),
         EffectKind::AirDashes => format!("{v:+} air dash"),
-        EffectKind::FullHpWave => format!("Swings at full HP throw a wave ({v}%)"),
+        EffectKind::FullHpWave => format!("Melee swings at full HP throw a wave ({v}%)"),
         EffectKind::ThornsPct => format!("Thorns: {v}% of contact damage back"),
         EffectKind::MagnetPct => pct("pickup reach"),
         EffectKind::CoinPct => pct("coins"),
@@ -103,6 +143,11 @@ pub fn describe(e: &RelicEffect, ranks: u8) -> String {
         EffectKind::KnockbackPct => pct("knockback"),
         EffectKind::SpecialPowerPct => pct("charged special damage"),
         EffectKind::CritDamagePct => pct("crit damage"),
+        EffectKind::QuiverRefillPct => pct("quiver refill speed (ranged)"),
+        EffectKind::SweetSpotPct => pct("sweet-spot damage (ranged)"),
+        EffectKind::BounceExtra => {
+            format!("{v:+} bounce{}", if v == 1 { "" } else { "s" })
+        }
         EffectKind::SprintPct => pct("speed while sprinting"),
         EffectKind::ZoneHastePct => format!(
             "{v:+}% speed for {:.0} s after entering a zone",
@@ -144,9 +189,12 @@ pub fn describe(e: &RelicEffect, ranks: u8) -> String {
     }
 }
 
-/// All effect lines of a node at `ranks` ranks.
-pub fn describe_node(n: &NodeDef, ranks: u8) -> Vec<String> {
-    n.effects.iter().map(|e| describe(e, ranks)).collect()
+/// All effect lines of a node at `ranks` ranks; `class`: the weapon class of its tree.
+pub fn describe_node(n: &NodeDef, ranks: u8, class: Option<WeaponClass>) -> Vec<String> {
+    n.effects
+        .iter()
+        .map(|e| describe_for(e, ranks, class))
+        .collect()
 }
 
 /// Icon atlas key for a node: ability / unlock / status icons where they exist, else a node
@@ -174,10 +222,14 @@ pub fn node_icon(n: &NodeDef) -> String {
             Some(Stat::Crit) => "crit",
             Some(Stat::DashCooldown) | None => "dash",
         },
-        EffectKind::WeaponDamagePct | EffectKind::LowHpDamagePct => "attack",
+        EffectKind::WeaponDamagePct
+        | EffectKind::LowHpDamagePct
+        | EffectKind::SweetSpotPct => "attack",
         EffectKind::CritDamagePct | EffectKind::CritHealPct => "crit",
-        EffectKind::ComboExtra | EffectKind::SwingSpeedPct => "combo",
-        EffectKind::ReachPct | EffectKind::KnockbackPct => "reach",
+        EffectKind::ComboExtra | EffectKind::SwingSpeedPct | EffectKind::QuiverRefillPct => {
+            "combo"
+        },
+        EffectKind::ReachPct | EffectKind::KnockbackPct | EffectKind::BounceExtra => "reach",
         EffectKind::SpecialPowerPct | EffectKind::FullHpWave => "special",
         EffectKind::SprintPct | EffectKind::ZoneHastePct => "speed",
         EffectKind::AirDashes | EffectKind::IframesPct => "dash",
@@ -296,11 +348,55 @@ mod tests {
         assert!(b.skill_xp_pct.get("wayfaring").is_some_and(|v| *v > 0));
     }
 
+    /// Ranged trees never talk of swings, combos or reach, nor do melee trees of quivers.
+    #[test]
+    fn weapon_trees_use_their_own_words() {
+        for def in skills().skills.iter().filter(|s| s.class.is_some()) {
+            let ranged = def.class.is_some_and(WeaponClass::is_ranged);
+            let words: &[&str] = if ranged {
+                &["swing", "combo", "reach", "slash", "(ranged)"]
+            } else {
+                &["quiver", "arrow", "bolt", "stone ", "range", "bounce"]
+            };
+            for n in &def.tree {
+                let mut lines = describe_node(n, 1, def.class);
+                lines.extend(describe_node(n, n.ranks, def.class));
+                lines.push(n.blurb.clone());
+                for l in lines {
+                    let low = l.to_lowercase();
+                    for w in words {
+                        assert!(!low.contains(w), "{} / {}: {l}", def.id, n.id);
+                    }
+                    assert!(!ranged || l.is_empty() || l.len() <= 90, "{l}");
+                }
+            }
+        }
+        let e = |kind, value| RelicEffect {
+            kind,
+            value,
+            stat: None,
+            ability: None,
+        };
+        let bow = Some(WeaponClass::Bow);
+        assert_eq!(
+            describe_for(&e(EffectKind::ComboExtra, 1), 1, bow),
+            "+1 arrow in the quiver"
+        );
+        assert_eq!(
+            describe_for(&e(EffectKind::QuiverRefillPct, 6), 2, bow),
+            "Arrows come back 12% faster"
+        );
+        assert_eq!(
+            describe_for(&e(EffectKind::ComboExtra, 1), 1, None),
+            "+1 swing per combo"
+        );
+    }
+
     #[test]
     fn every_effect_has_text_and_icon() {
         for def in &skills().skills {
             for n in &def.tree {
-                for line in describe_node(n, n.ranks) {
+                for line in describe_node(n, n.ranks, def.class) {
                     assert!(!line.is_empty(), "{} / {}", def.id, n.id);
                 }
                 let icon = node_icon(n);

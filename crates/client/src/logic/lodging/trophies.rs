@@ -318,7 +318,10 @@ mod tests {
     #[test]
     fn every_skill_has_a_mastery_trophy() {
         let cat = crate::logic::skills::skills();
-        assert_eq!(cat.skills.len(), 24);
+        assert_eq!(cat.skills.len(), 27);
+        // Every trophy there is fits on the board (7 x 10 plaques) and in a layout.
+        let all = (0..=u16::MAX).filter(|id| info(*id).is_some()).count();
+        assert!(all <= 70 && all <= coop_protocol::LODGING_MAX_TROPHIES, "{all}");
         for s in &cat.skills {
             let t = info(100 + u16::from(s.num)).unwrap();
             assert!(t.name.contains(&s.name));

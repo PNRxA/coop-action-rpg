@@ -552,11 +552,11 @@ mod tests {
         assert!(has("vaulting", EffectKind::WallJump));
         assert!(has("vaulting", EffectKind::DoubleJump));
         assert!(has("emberlore", EffectKind::Ability));
-        assert_eq!(c.min_total(), 24);
+        assert_eq!(c.min_total(), 27);
         assert_eq!(
             c.total_shift(),
-            6,
-            "the professions were added after 18 skills"
+            9,
+            "6 professions and 3 ranged skills were added after 18 skills"
         );
     }
 

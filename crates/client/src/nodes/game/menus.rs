@@ -1137,16 +1137,28 @@ impl Game {
             mid.add_child(&label(&l, ""));
         }
         mid.add_child(&label("Weapon", "HeaderLabel"));
-        mid.add_child(&label(
-            &format!(
-                "{weapon}\nDamage {}%  Reach {:.0}%\nSwing {:.2}s  Knockback {:.0}%",
-                p.weapon.damage_pct,
-                p.weapon.reach * 100.0,
-                p.weapon.cooldown,
-                p.weapon.knockback * 100.0
+        let w = &p.weapon;
+        let ranged = c
+            .wielded()
+            .and_then(|k| crate::logic::ranged_build::tuned(k, &c.bonuses()));
+        let numbers = match ranged {
+            // Range in tiles; how many shots there are and how fast they come back.
+            Some(d) => format!(
+                "Damage {}%  Range {:.0}\nShots {}  Refill {:.2}s",
+                w.damage_pct,
+                d.range / 16.0,
+                w.combo,
+                d.refill_secs
             ),
-            "",
-        ));
+            None => format!(
+                "Damage {}%  Reach {:.0}%\nSwing {:.2}s  Knockback {:.0}%",
+                w.damage_pct,
+                w.reach * 100.0,
+                w.cooldown,
+                w.knockback * 100.0
+            ),
+        };
+        mid.add_child(&label(&format!("{weapon}\n{numbers}"), ""));
         body.add_child(&mid);
         body.add_child(&preview(c, Vector2::new(140.0, 200.0), 3.0));
     }

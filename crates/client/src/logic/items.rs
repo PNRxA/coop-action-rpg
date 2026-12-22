@@ -1,7 +1,8 @@
 //! Item database (game content) and item instances.
 //!
 //! Definitions are static data; ids are stable because they are saved. The id scheme groups
-//! them: weapons `100 + variant`, headgear `200 + v`, tops `300 + v`, bottoms `400 + v`, capes
+//! them: weapons `100 + variant` (training
+//! weapons `110 + v`; ranged weapons 131-133, their training versions 134-136: looks 33-35), headgear `200 + v`, tops `300 + v`, bottoms `400 + v`, capes
 //! `500 + v`, trinkets `600 + n`, relics `700 + n` and Lorestones `800 + n` (kit data), movement
 //! unlocks `850 + n`, potions `900 + n`, materials `950 + n`; professions (`godot/data/
 //! professions.json`): gathered materials `1000-1099`, refined `1100-1199`, meals `1200-1299`,
@@ -701,7 +702,18 @@ pub fn def_for_part(slot: Slot, variant: u16) -> Option<&'static ItemDef> {
     ITEM_DB.iter().find(|d| d.visual == Some((slot, variant)))
 }
 
-/// Number of art variants per appearance slot (the asset spec's target set).
+/// Weapon looks that ranged gear shows (33-47: three families, tiers I to V). Unlike melee's
+/// (every tier shows the look of its family), each tier has its own.
+pub const RANGED_GEAR_LOOKS: std::ops::RangeInclusive<u16> = 33..=47;
+
+/// Whether some gear shows this look (so it can be owned as a gear look).
+pub fn is_gear_look(slot: Slot, variant: u16) -> bool {
+    (1..=part_variants(slot)).contains(&variant)
+        || (slot == Slot::Weapon && RANGED_GEAR_LOOKS.contains(&variant))
+}
+
+/// Number of art variants per appearance slot (the asset spec's target set; ranged weapons'
+/// looks come on top, see [`RANGED_GEAR_LOOKS`]).
 pub const fn part_variants(slot: Slot) -> u16 {
     match slot {
         Slot::Hair | Slot::Headgear | Slot::Top => 10,
@@ -970,16 +982,20 @@ pub fn tooltip(item: &Item, equipped: Option<&Item>, combat_level: u16) -> Vec<(
             out.push((format!("{kind}  (ilvl {})", item.ilvl), Tone::Dim));
             if let Some(c) = class {
                 let p = c.params();
-                out.push((
-                    format!(
-                        "Dmg {}%  Reach {:.0}%  Swing {:.2}s  Knock {:.0}%",
-                        p.damage_pct,
-                        p.reach * 100.0,
-                        p.cooldown,
-                        p.knockback * 100.0
-                    ),
-                    Tone::Dim,
-                ));
+                if let Some(lines) = super::ranged_build::describe(c) {
+                    out.extend(lines.map(|l| (l, Tone::Dim)));
+                } else {
+                    out.push((
+                        format!(
+                            "Dmg {}%  Reach {:.0}%  Swing {:.2}s  Knock {:.0}%",
+                            p.damage_pct,
+                            p.reach * 100.0,
+                            p.cooldown,
+                            p.knockback * 100.0
+                        ),
+                        Tone::Dim,
+                    ));
+                }
             }
             let req_tone = if combat_level >= def.level_req {
                 Tone::Dim
@@ -1162,10 +1178,26 @@ mod tests {
         assert_eq!(ids.len(), ITEM_DB.len());
         for d in ITEM_DB {
             if let Some((slot, v)) = d.visual {
-                // Training weapons are 110 + v (a second item per weapon look).
-                let base = if d.is_starter() { d.id - 10 } else { d.id };
+                assert!(is_gear_look(slot, v), "{}", d.name);
+                let base = match d.id {
+                    // Training weapons are 110 + v (a second item per weapon look).
+                    112..=118 => d.id - 10,
+                    // Ranged weapons: 131-133 show looks 33-35, so do their training versions.
+                    131..=133 => d.id + 2,
+                    134..=136 => d.id - 1,
+                    id => id,
+                };
                 assert_eq!(base % 100, v, "{}", d.name);
-                assert!(v >= 1 && v <= part_variants(slot), "{}", d.name);
+                assert_eq!(
+                    d.is_starter(),
+                    matches!(d.id, 112..=118 | 134..=136),
+                    "{}",
+                    d.name
+                );
+                if let Some(c) = d.weapon_class() {
+                    let look = super::super::cosmetic_catalog::weapon_variant_class(v);
+                    assert_eq!(look, Some(c), "{}: a look of its class", d.name);
+                }
             }
         }
     }
@@ -1183,8 +1215,9 @@ mod tests {
                 assert!(def_for_part(slot, v).is_some(), "{slot:?} {v}");
             }
         }
-        // Weapon variants cover every class exactly once.
+        // Tier I looks cover every class exactly once.
         let classes: Vec<_> = (1..=8)
+            .chain(33..=35)
             .filter_map(|v| def_for_part(Slot::Weapon, v).and_then(ItemDef::weapon_class))
             .collect();
         for c in WeaponClass::ALL {
@@ -1255,6 +1288,12 @@ mod tests {
                 .iter()
                 .any(|(t, tone)| t.contains("Requires Combat level 3") && *tone == Tone::Bad)
         );
+        // Ranged weapons show a quiver, not a reach.
+        let bow = tooltip(&Item::new(131, 1), Some(&old), 5);
+        assert!(bow.iter().any(|(t, _)| t.contains("Quiver 5")));
+        assert!(bow.iter().any(|(t, _)| t.contains("after a dash")));
+        assert!(!bow.iter().any(|(t, _)| t.contains("Reach") || t.contains("Swing")));
+        assert!(!lines.iter().any(|(t, _)| t.contains("Quiver")));
         let pot = tooltip(&Item::new(RED_TONIC, 3), None, 1);
         assert!(pot.iter().any(|(t, _)| t.contains("35%")));
     }
