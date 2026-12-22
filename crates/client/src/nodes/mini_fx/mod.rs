@@ -9,6 +9,7 @@
 mod deep;
 mod early;
 mod middle;
+pub mod pips;
 mod swipe;
 
 use godot::classes::{Line2D, Node2D, Polygon2D};

@@ -531,7 +531,18 @@ pub struct Lighting {
     ambience: Option<Ambience>,
     /// Ambient brightness dip (boss intro), 0 = none.
     dip: f32,
+    /// Somebody has put out the lights (the Snuffer): whether, and how far it has come, 0 to 1.
+    dark: bool,
+    darkness: f32,
 }
+
+/// The lights go out, and come back, over this long (no flash).
+const DARK_EASE: f32 = 0.4;
+/// What is left of the ambient light in the dark, and with the lighting turned off.
+const DARK_AMBIENT: f32 = 0.16;
+const DARK_FLAT: f32 = 0.5;
+/// How far a player's lantern reaches in it.
+const DARK_POOL: f32 = 0.55;
 
 impl Lighting {
     pub fn new(world_root: &mut Gd<Node2D>) -> Self {
@@ -582,6 +593,8 @@ impl Lighting {
             ambient_on: true,
             ambience: None,
             dip: 0.0,
+            dark: false,
+            darkness: 0.0,
         }
     }
 
@@ -597,6 +610,7 @@ impl Lighting {
         self.statics.clear();
         self.mood = Mood::Calm;
         self.dip = 0.0;
+        (self.dark, self.darkness) = (false, 0.0);
         if let Some(bt) = super::zone_view::biome_tiles(zone.biome) {
             for ((x, y), name) in zone.decorations(&bt.catalog) {
                 let lit = bt.catalog.decorations.get(&name).is_some_and(|d| d.light);
@@ -644,11 +658,12 @@ impl Lighting {
     /// scenery follows boss phases and quality but keeps its own authored values.
     pub fn backdrop_tint(&self) -> Color {
         if self.quality == LightingQuality::Off {
-            return Color::WHITE;
+            let k = self.dimmed(DARK_FLAT);
+            return Color::from_rgb(k, k, k);
         }
         let t = mood_tint(self.mood, self.time);
         let d = 1.0 - 0.3 * self.dip;
-        let k = 0.82 * d;
+        let k = 0.82 * d * self.dimmed(DARK_AMBIENT);
         Color::from_rgba(t.r * k, t.g * k, t.b * k, 1.0)
     }
 
@@ -659,6 +674,17 @@ impl Lighting {
 
     pub fn push(&mut self, s: Source) {
         self.dynamics.push(s);
+    }
+
+    /// The lights go out (or come back): only the players' lanterns burn on, smaller. What is drawn
+    /// unshaded (warnings, eyes, shots) stays as bright as ever.
+    pub fn set_dark(&mut self, dark: bool) {
+        self.dark = dark;
+    }
+
+    /// 1 with the lights on, `least` in full darkness.
+    fn dimmed(&self, least: f32) -> f32 {
+        1.0 - (1.0 - least) * self.darkness
     }
 
     pub fn set_mood(&mut self, mood: Mood) {
@@ -721,7 +747,14 @@ impl Lighting {
         if let Some(a) = &mut self.ambience {
             a.follow(view, self.time);
         }
+        let was = self.darkness;
+        let to = f32::from(u8::from(self.dark));
+        self.darkness += (to - was).clamp(-dt / DARK_EASE, dt / DARK_EASE);
         if self.quality == LightingQuality::Off {
+            if self.darkness != was {
+                let k = self.dimmed(DARK_FLAT);
+                self.canvas.set_color(Color::from_rgb(k, k, k));
+            }
             return;
         }
         self.dip = (self.dip - dt / 1.4).max(0.0);
@@ -733,8 +766,12 @@ impl Lighting {
             self.ambient.b + (target.b - self.ambient.b) * k,
             1.0,
         );
-        self.canvas.set_color(self.ambient);
-        set_lift(self.ambient);
+        let k = self.dimmed(DARK_AMBIENT);
+        let a = self.ambient;
+        self.canvas
+            .set_color(Color::from_rgb(a.r * k, a.g * k, a.b * k));
+        // (Bodies aren't lifted out of that darkness: only out of the ordinary dusk.)
+        set_lift(a);
 
         // Candidates: everything whose light reaches the view (+ margin), sorted by tier then
         // distance to the view centre.
@@ -801,6 +838,13 @@ impl Lighting {
                 let w = (t * 7.3 + s.seed).sin() * 0.6 + (t * 12.9 + s.seed * 1.7).sin() * 0.4;
                 energy *= 1.0 + s.flicker * w;
             }
+            // Players sort first: theirs is the light that is left.
+            let mut reach = 1.0;
+            if s.tier == 0 {
+                reach = 1.0 - (1.0 - DARK_POOL) * self.darkness;
+            } else {
+                energy *= 1.0 - self.darkness;
+            }
             let ti = s.size.index();
             if self.shown[slot] != Some(ti) {
                 if let Some(tex) = &self.textures[ti] {
@@ -817,10 +861,12 @@ impl Lighting {
             light.set_position(at);
             light.set_color(s.color);
             light.set_energy(energy * ENERGY_SCALE);
+            light.set_texture_scale(reach);
             let h = s.halo * energy;
             halo.set_visible(h > 0.01);
             if h > 0.01 {
                 halo.set_position(at);
+                halo.set_scale(Vector2::new(reach, reach));
                 halo.set_modulate(Color::from_rgba(
                     s.color.r * h,
                     s.color.g * h,

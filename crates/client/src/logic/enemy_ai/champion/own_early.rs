@@ -180,7 +180,8 @@ impl Hooks for Ring {
 /// Its own move is the pull (`time` s), then the bite.
 struct Draught;
 const BITE: f32 = 0.25;
-const NO_NEED: f32 = 64.0;
+/// Its belly is full of air for so long.
+const BREATH: f32 = 7.0;
 /// It pulls from this far.
 pub const DRAUGHT_REACH: f32 = 190.0;
 /// And this fast at its mouth, px/s: a run (120) gets away from it, slowly.
@@ -202,14 +203,14 @@ pub fn draught_pull(b: &EnemyBrain, feet: V2, at: V2) -> f32 {
 }
 
 impl Hooks for Draught {
-    fn may(&self, b: &EnemyBrain, s: &Sense, i: usize, t: V2) -> bool {
-        // (No use drawing in somebody who is there already.)
-        let own = super::params(b).moves[i].pattern == Pattern::Own;
-        !own || (t.x - s.pos.x).abs() > NO_NEED
-    }
     fn begin(&self, b: &mut EnemyBrain, _s: &Sense, m: &MoveDef, _foes: &[V2]) {
         if m.pattern == Pattern::Own {
             b.t = m.time + BITE;
+        }
+    }
+    fn finish(&self, b: &mut EnemyBrain, _s: &Sense, m: &MoveDef) {
+        if m.pattern == Pattern::Own {
+            b.mini.ready[usize::from(b.k)] = BREATH;
         }
     }
     fn strike(&self, b: &EnemyBrain, feet: V2, m: &MoveDef) -> Option<Rect> {
@@ -421,6 +422,10 @@ impl Hooks for Thread {
     }
     fn sinks(&self, b: &EnemyBrain) -> bool {
         b.mode == Mode::Stunned
+    }
+    fn row(&self, b: &EnemyBrain, _moving: bool) -> Option<&'static str> {
+        // (`tired` lies on its back: that is for when the thread is cut.)
+        (b.mode == Mode::Recover).then_some("idle")
     }
     fn danger(&self, b: &EnemyBrain, _feet: V2, _m: &MoveDef) -> Vec<Danger> {
         let spot = |x: f32| Danger::Spot(V2::new(b.aim.x + x * SWING, b.aim.y));
