@@ -16,7 +16,7 @@ use godot::classes::{
 use godot::global::{JoyAxis, JoyButton, Key, MouseButton};
 use godot::prelude::*;
 
-use crate::logic::bindings::{ACTIONS, Bind, Device};
+use crate::logic::bindings::{ACTIONS, Bind, Device, Prompt};
 use crate::logic::prefs::{PromptStyle, Settings, WindowMode};
 
 pub const SETTINGS_PATH: &str = "user://settings.json";
@@ -338,10 +338,16 @@ fn bump() {
     EPOCH.with(|e| e.set(e.get().wrapping_add(1)));
 }
 
-/// The binding a prompt for `action` shows.
+/// The binding of `action` on the prompt device.
 pub fn prompt_bind(action: &str) -> Option<Bind> {
     let dev = prompt_device();
     with(|s| s.controls.prompt(action, dev))
+}
+
+/// How `action` is done on the prompt device.
+pub fn prompt_how(action: &str) -> Prompt {
+    let dev = prompt_device();
+    with(|s| s.controls.how(action, dev))
 }
 
 /// Footer hint for menus and station screens, for the device used last: confirm, back,
@@ -386,31 +392,13 @@ fn bind_text(action: &str) -> String {
 
 /// Prompts are for a gamepad and Aim has no button there: the right stick aims.
 pub fn stick_aims() -> bool {
-    let bound = |b: Option<Bind>| matches!(b, Some(Bind::Button { .. } | Bind::Axis { .. }));
-    prompt_device() == Device::Gamepad && !bound(prompt_bind("aim"))
+    prompt_how("aim") == Prompt::RightStick
 }
 
-/// The prompt binding of `action` as text: `[E]`, `[B]` (for text-only prompts and toasts).
+/// How `action` is done, as text: `[E]`, `[B]`, `[LT+X]`, `-` when nothing does it on this device
+/// (for text-only prompts and toasts).
 pub fn key_label(action: &str) -> String {
-    match prompt_bind(action) {
-        _ if action == "aim" && stick_aims() => "[right stick]".to_owned(),
-        Some(b) => format!("[{}]", b.label()),
-        None => {
-            // On a gamepad the bar and Hearthmend are the ability modifier plus a face button
-            // (`game/kit.rs`, `PAD_CASTS`).
-            let face = match action {
-                "ability_1" => Some("X"),
-                "ability_2" => Some("Y"),
-                "ability_3" => Some("B"),
-                "mend" => Some("A"),
-                _ => None,
-            };
-            match (face, prompt_device(), prompt_bind("ability_mod")) {
-                (Some(f), Device::Gamepad, Some(m)) => format!("[{}+{f}]", m.label()),
-                _ => format!("[{action}]"),
-            }
-        }
-    }
+    prompt_how(action).text()
 }
 
 fn set_device(d: Device) {

@@ -307,7 +307,7 @@ pub(super) fn hint_line(parts: &[(&str, &str)]) -> String {
                 // No button of its own on a gamepad: through the world map.
                 ("party", true) => "(R3) map, (Y) Party:".to_owned(),
                 (a, true) => crate::nodes::prefs::prompt_bind(a)
-                    .map_or_else(|| format!("[{a}]"), |b| b.label()),
+                    .map_or_else(|| "-".to_owned(), |b| b.label()),
                 (a, false) => crate::nodes::prefs::key_label(a),
             };
             format!("{key} {text}")

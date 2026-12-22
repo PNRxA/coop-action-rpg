@@ -338,7 +338,7 @@ impl Game {
     /// Our companion as something Up can act on: only when we stand still, out of a fight.
     /// (`logic::interact`: it only wins when nothing else is in reach.)
     pub(super) fn companion_candidates(&self, s: &Session, cands: &mut Vec<Candidate>) {
-        if self.opts.bot || s.time - s.combat.last_fight_t < 4.0 {
+        if self.opts.bot || s.enc.boss_active || s.time - s.combat.last_fight_t < 4.0 {
             return;
         }
         let Some(c) = s.player.bind().companion() else {
@@ -348,6 +348,9 @@ impl Game {
         if c.base().is_visible() && c.owner_still() > PET_AFTER && !c.on_errand() {
             // (Its place beside us is near enough; a flier hovers above it.)
             let feet = s.player.bind().feet();
+            if s.enemies.values().any(|e| e.bind().threatens(feet)) {
+                return;
+            }
             cands.push(Candidate::new(Source::Companion, 0, feet, 24.0));
         }
     }

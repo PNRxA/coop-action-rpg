@@ -345,12 +345,13 @@ impl Game {
             return;
         }
         self.close_menu();
+        let focus = self.tab_focus(tab);
         self.rpg.menu = Some(Menu {
             root: Control::new_alloc(),
             tab,
             sel: None,
             confirm_destroy: false,
-            focus: Focus::Tab(tab),
+            focus,
             widgets: HashMap::new(),
             details: None,
             message: String::new(),
@@ -536,15 +537,25 @@ impl Game {
         self.menu_rebuild();
     }
 
+    /// Where the focus goes on opening `tab`: the tab, or the first skill with a point to spend.
+    fn tab_focus(&self, tab: Tab) -> Focus {
+        let open = self.rpg.menu.as_ref().and_then(|m| m.skill_open);
+        match self.character.skills.first_to_spend() {
+            Some(i) if tab == Tab::Skills && open.is_none() => Focus::Skill(i),
+            _ => Focus::Tab(tab),
+        }
+    }
+
     pub(super) fn menu_set_tab(&mut self, tab: Tab) {
         if self.rpg.menu.as_ref().is_some_and(|m| m.tab != tab) {
             crate::nodes::audio::play(crate::logic::audio::ev::UI_TAB);
         }
+        let focus = self.tab_focus(tab);
         if let Some(m) = &mut self.rpg.menu {
             m.tab = tab;
             m.sel = None;
             m.confirm_destroy = false;
-            m.focus = Focus::Tab(tab);
+            m.focus = focus;
             m.comp = Default::default();
         }
         self.menu_rebuild();
@@ -867,10 +878,22 @@ impl Game {
             Focus::Skill(_) | Focus::Node(_) | Focus::SkillButton(_) => self.skills_details(f),
             Focus::Quest(k) => self.quest_details(k),
             Focus::Tab(Tab::Quests) => self.quest_details(0),
-            _ => vec![(
-                "Point at an item for its stats and how it compares to what you wear.".to_owned(),
-                theme::COL_DIM,
-            )],
+            _ => {
+                let tab = match f {
+                    Focus::Tab(t) => Some(t),
+                    _ => self.rpg.menu.as_ref().map(|m| m.tab),
+                };
+                let text = match tab {
+                    Some(Tab::Skills) => {
+                        "Every skill has its own points and tree: a level in it gives a point for it."
+                    }
+                    Some(Tab::Abilities) => {
+                        "Pick a slot of the bar, then a learned ability to put on it."
+                    }
+                    _ => "Point at an item for its stats and how it compares to what you wear.",
+                };
+                vec![(text.to_owned(), theme::COL_DIM)]
+            }
         }
     }
 

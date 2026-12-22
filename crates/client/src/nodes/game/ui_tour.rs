@@ -369,6 +369,10 @@ fn steps() -> Vec<Step> {
         ("front_characters", 30, |g| g.show_character_select()),
         ("front_play_menu", 30, |g| g.show_play_menu()),
         ("front_creator", 40, |g| g.show_creator()),
+        ("front_creator_weapon", 30, |g| {
+            g.show_creator();
+            g.dressing_set_tab(super::dressing::DTab::Weapon, 0);
+        }),
         ("settings_audio", 30, |g| {
             close_all(g);
             g.show_title();

@@ -171,6 +171,8 @@ impl QuestHud {
 
     fn rebuild(&mut self) {
         for mut c in self.list.get_children().iter_shared() {
+            // Out of the box at once: rows still in it would keep it as tall as they were.
+            self.list.remove_child(&c);
             c.queue_free();
         }
         self.update_panel_visibility();

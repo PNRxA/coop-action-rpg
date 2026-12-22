@@ -530,6 +530,18 @@ impl EnemyNode {
         self.brain.aggro
     }
 
+    /// Alive, near `at` and after someone (whom it hunts is only known where it is simulated;
+    /// elsewhere: close enough to notice `at`).
+    pub fn threatens(&self, at: V2) -> bool {
+        let d = (self.feet() - at).length();
+        self.alive()
+            && if self.puppet_mode {
+                d < self.brain.def.aggro
+            } else {
+                self.brain.aggro && d < 260.0
+            }
+    }
+
     pub fn elite(&self) -> Elite {
         self.brain.elite
     }
