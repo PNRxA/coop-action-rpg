@@ -249,11 +249,12 @@ fall back to the table above. Names must match the table.
   row per biome (gates) plus `trial` and `lodge` (the hub's doors): scenery without collision, behind
   the terrain, in back wall values. A biome without a row gets none.
 - **Signposts and waypoints** (`redraw/markers.py`): `signpost_<biome>.png` (32x32: `idle`) and
-  `waypoint_<biome>.png` (32x48: `dormant`, `lit`) for `crystal`, `foundry`, `gale` and `tide`, else `signpost.png`
+  `waypoint_<biome>.png` (32x48: `dormant`, `lit`) for `crystal`, `foundry`, `gale`, `tide` and `dusk`, else `signpost.png`
   and `waypoint.png` (ruins, `redraw/ruins_props.py`); same cell, rows, frames and anchor. What must stay in each:
   the board that ends in an arrow; the cage with the flame in the same place (the light sits there) and the
   eye rune. Crystal: quartz, frost, shards; foundry: iron, brass, soot and ash; gale: worn sandstone, bleached wood,
-  rose cloth (limp until the waypoint is lit); tide: coral, tarred wood, salt, barnacles, weed.
+  rose cloth (limp until the waypoint is lit); tide: coral, tarred wood, salt, barnacles, weed; dusk:
+  dressed blocks, pewter, a street lamp turned over whose plumb bob lies slack until the waypoint is lit.
 - **Biomes**: `ruins` (Mossy Ruins), `crystal` (Crystal Caverns), `foundry` (Cinderworks:
   soot-black brick under a brass edge plate, slotted iron gratings; decorations as ash tufts and bent
   wire, chains with hooks, slag lumps, furnace lamps, slag blisters, clinker, drip pipes, broken cogs), `gale` (the
@@ -266,8 +267,13 @@ fall back to the table above. Names must match the table.
   (the Slackwater: calm wine-red coral limestone under a thick dripping lip of cream salt, coral
   heads down the walls, a cold green-black back wall, tarred deck-plank platforms with brass
   ends; decorations as salt-reeds and sea-lavender, hanging kelp, a glass net-float holding a
-  drowned light, glowing anemones, cubes of halite, net rags, a fish skull, shells).
-  All five share the 8x8 atlas layout (`tools/artgen/tiles.py`); rows 6-7 and the last cells of row 5 are
+  drowned light, glowing anemones, cubes of halite, net rags, a fish skull, shells), `dusk` (the Plumbless:
+  night-blue masonry in dead straight 8 px courses under a thin even silver-lilac edge, quoins down the
+  sides, a cornice of dentils under every ceiling, a plum back wall in the same courses, polished slate slabs in
+  pewter shoes as platforms; decorations as sedge that stands bolt upright, plumb lines instead of vines, a slack
+  line between staples instead of roots, a pewter star lamp, oxblood wax stubs with pale flames, a splinter of
+  star, a stone that floats, trade weights, a carved face lying head-down).
+  All six share the 8x8 atlas layout (`tools/artgen/tiles.py`); rows 6-7 and the last cells of row 5 are
   the **detail tiles** (`kind: "detail"`, `role`: `shade` levels 1-3, `inlay` with
   `group`/`part`/`depth` for 2x2 and 1x1 buried features, `backwall` levels 1-2, `foreground`)
   plus `debris_1/2` floor clutter.
@@ -299,6 +305,19 @@ fall back to the table above. Names must match the table.
   `wreck_rib` and `diving_bell` (48x64), `mooring_post` (16x32), `net_rack` (32x48) and
   `lock_gate_wheel` (32x32: `idle`, `turn`). Resource node rows `pearlstone`, `saltlavender`,
   `black` and `hull` sit below `spent` on their sheets, so older rows never move.
+- **Plumbless drawing**: ramps and shared shapes (plumb line, bob, chain, wax seal, star) are in
+  `redraw/dusk_kit.py`. `redraw/dusk_tiles.py` draws the tileset, with a ninth row of variants like the
+  Slackwater's. Its fill is not flat: bed joints on rows 7 and 15 of every tile, upright joints only inside a tile
+  and elsewhere in each variant. `redraw/dusk_bg.py` draws `dusk_bg_*`: an evening that is darkest overhead and has
+  its lights below, head-down towns, a bell tower, a stair and a winch-house on lines. Undersides are the
+  lit sides there. `fog_dusk` is in `redraw/lights.py`.
+- **Plumbless props (`tools/artgen/redraw/dusk_props.py`)**. These hang, like `chain_hoist`: place them in the air
+  cell under a ceiling (anchor y 16, the top of the sheet is the top of that cell): `plumb_line` (16x64: `light` slack
+  with the lead lolling, `turning` trembling, `heavy` dead straight and longer), `hung_lamp` (16x48, lamp at
+  (8,35)), `inverted_door` (32x48), `scale_pan` (48x64), `slab_chain` (16x48, repeats downwards every 48 px). These stand
+  on the floor: `turn_chime` (16x32: `idle`, `ring`), `rigger_winch` (48x48), `lead_stack` (32x32), `star_jar` (16x16, star at
+  (8,10)). Lamps shine in `fbf2c4`. Resource node rows `starlead`, `duskbell`, `dusk` and `counterweight`
+  (`redraw/dusk_nodes.py`) are the last row of each sheet.
 - **Props of the Cinderworks (`tools/artgen/redraw/foundry_props.py`) and its round**: `waypoint` (32x48: `dormant`, `lit`),
   `steam_vent` (16x16: `idle`, `warn`, `blast`) + `steam_column` (16x64, stretched to the vent
   height), `crumble_ledge` (16x16, anchor = walk surface: `solid`, `shake`, `fall`, `gone`,

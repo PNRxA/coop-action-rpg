@@ -761,6 +761,12 @@
         "frames": 4,
         "fps": 4,
         "loop": true
+      },
+      "starlead": {
+        "row": 9,
+        "frames": 4,
+        "fps": 4,
+        "loop": true
       }
     },
     "note": "ore vein / crystal seam (Delving); one row per kind, `spent` while it regrows"
@@ -837,6 +843,12 @@
         "frames": 4,
         "fps": 3,
         "loop": true
+      },
+      "duskbell": {
+        "row": 10,
+        "frames": 4,
+        "fps": 3,
+        "loop": true
       }
     },
     "note": "herbs, fungi and mosses (Foraging)"
@@ -892,6 +904,12 @@
       },
       "black": {
         "row": 6,
+        "frames": 4,
+        "fps": 4,
+        "loop": true
+      },
+      "dusk": {
+        "row": 7,
         "frames": 4,
         "fps": 4,
         "loop": true
@@ -956,6 +974,12 @@
       },
       "hull": {
         "row": 7,
+        "frames": 2,
+        "fps": 3,
+        "loop": true
+      },
+      "counterweight": {
+        "row": 8,
         "frames": 2,
         "fps": 3,
         "loop": true
@@ -1694,6 +1718,12 @@
         "frames": 1,
         "fps": 1,
         "loop": false
+      },
+      "dusk": {
+        "row": 7,
+        "frames": 1,
+        "fps": 1,
+        "loop": false
       }
     },
     "note": "Background wall behind a door: a row per biome (gates), the Trial Gate and the lodging door"
@@ -2182,5 +2212,307 @@
       }
     },
     "note": "`waypoint` of the Slackwater: same cell, rows and anchor"
+  },
+  "gate_dusk": {
+    "sheet": "res://assets/props/gate_dusk.png",
+    "cell": [
+      32,
+      48
+    ],
+    "columns": 5,
+    "anchor": [
+      16,
+      47
+    ],
+    "collision": [
+      5,
+      5,
+      22,
+      42
+    ],
+    "animations": {
+      "closed": {
+        "row": 0,
+        "frames": 1,
+        "fps": 1,
+        "loop": false
+      },
+      "opening": {
+        "row": 1,
+        "frames": 5,
+        "fps": 10,
+        "loop": false
+      },
+      "open": {
+        "row": 2,
+        "frames": 1,
+        "fps": 1,
+        "loop": false
+      }
+    }
+  },
+  "plumb_line": {
+    "sheet": "res://assets/props/plumb_line.png",
+    "cell": [
+      16,
+      64
+    ],
+    "columns": 6,
+    "anchor": [
+      8,
+      16
+    ],
+    "collision": null,
+    "animations": {
+      "light": {
+        "row": 0,
+        "frames": 6,
+        "fps": 5,
+        "loop": true
+      },
+      "turning": {
+        "row": 1,
+        "frames": 4,
+        "fps": 14,
+        "loop": true
+      },
+      "heavy": {
+        "row": 2,
+        "frames": 1,
+        "fps": 1,
+        "loop": false
+      }
+    },
+    "note": "hangs: place it in the air cell under the ceiling. The state of its hollow: slack (light), trembling (turning), dead straight (heavy)"
+  },
+  "turn_chime": {
+    "sheet": "res://assets/props/turn_chime.png",
+    "cell": [
+      16,
+      32
+    ],
+    "columns": 6,
+    "anchor": [
+      8,
+      31
+    ],
+    "collision": null,
+    "animations": {
+      "idle": {
+        "row": 0,
+        "frames": 1,
+        "fps": 1,
+        "loop": false
+      },
+      "ring": {
+        "row": 1,
+        "frames": 6,
+        "fps": 12,
+        "loop": true
+      }
+    },
+    "note": "stands on the floor; rings before a hollow turns"
+  },
+  "hung_lamp": {
+    "sheet": "res://assets/props/hung_lamp.png",
+    "cell": [
+      16,
+      48
+    ],
+    "columns": 4,
+    "anchor": [
+      8,
+      16
+    ],
+    "collision": null,
+    "animations": {
+      "idle": {
+        "row": 0,
+        "frames": 4,
+        "fps": 4,
+        "loop": true
+      }
+    },
+    "note": "hangs: place it in the air cell under the ceiling; lamp at (8, 35), light colour fbf2c4"
+  },
+  "rigger_winch": {
+    "sheet": "res://assets/props/rigger_winch.png",
+    "cell": [
+      48,
+      48
+    ],
+    "columns": 1,
+    "anchor": [
+      24,
+      47
+    ],
+    "collision": null,
+    "animations": {
+      "idle": {
+        "row": 0,
+        "frames": 1,
+        "fps": 1,
+        "loop": false
+      }
+    }
+  },
+  "lead_stack": {
+    "sheet": "res://assets/props/lead_stack.png",
+    "cell": [
+      32,
+      32
+    ],
+    "columns": 1,
+    "anchor": [
+      16,
+      31
+    ],
+    "collision": null,
+    "animations": {
+      "idle": {
+        "row": 0,
+        "frames": 1,
+        "fps": 1,
+        "loop": false
+      }
+    }
+  },
+  "inverted_door": {
+    "sheet": "res://assets/props/inverted_door.png",
+    "cell": [
+      32,
+      48
+    ],
+    "columns": 1,
+    "anchor": [
+      16,
+      16
+    ],
+    "collision": null,
+    "animations": {
+      "idle": {
+        "row": 0,
+        "frames": 1,
+        "fps": 1,
+        "loop": false
+      }
+    },
+    "note": "hangs: place it in the air cell under the ceiling"
+  },
+  "star_jar": {
+    "sheet": "res://assets/props/star_jar.png",
+    "cell": [
+      16,
+      16
+    ],
+    "columns": 4,
+    "anchor": [
+      8,
+      15
+    ],
+    "collision": null,
+    "animations": {
+      "idle": {
+        "row": 0,
+        "frames": 4,
+        "fps": 4,
+        "loop": true
+      }
+    },
+    "note": "star at (8, 10), light colour fbf2c4"
+  },
+  "scale_pan": {
+    "sheet": "res://assets/props/scale_pan.png",
+    "cell": [
+      48,
+      64
+    ],
+    "columns": 1,
+    "anchor": [
+      24,
+      16
+    ],
+    "collision": null,
+    "animations": {
+      "idle": {
+        "row": 0,
+        "frames": 1,
+        "fps": 1,
+        "loop": false
+      }
+    },
+    "note": "hangs: place it in the air cell under the ceiling"
+  },
+  "slab_chain": {
+    "sheet": "res://assets/props/slab_chain.png",
+    "cell": [
+      16,
+      48
+    ],
+    "columns": 1,
+    "anchor": [
+      8,
+      16
+    ],
+    "collision": null,
+    "animations": {
+      "idle": {
+        "row": 0,
+        "frames": 1,
+        "fps": 1,
+        "loop": false
+      }
+    },
+    "note": "hangs: place it in the air cell under the ceiling; repeats every 48 px downwards"
+  },
+  "signpost_dusk": {
+    "sheet": "res://assets/props/signpost_dusk.png",
+    "cell": [
+      32,
+      32
+    ],
+    "columns": 1,
+    "anchor": [
+      16,
+      31
+    ],
+    "collision": null,
+    "animations": {
+      "idle": {
+        "row": 0,
+        "frames": 1,
+        "fps": 1,
+        "loop": false
+      }
+    },
+    "note": "`signpost` of the Plumbless: same cell, rows and anchor"
+  },
+  "waypoint_dusk": {
+    "sheet": "res://assets/props/waypoint_dusk.png",
+    "cell": [
+      32,
+      48
+    ],
+    "columns": 6,
+    "anchor": [
+      16,
+      47
+    ],
+    "collision": null,
+    "animations": {
+      "dormant": {
+        "row": 0,
+        "frames": 1,
+        "fps": 1,
+        "loop": false
+      },
+      "lit": {
+        "row": 1,
+        "frames": 6,
+        "fps": 10,
+        "loop": true
+      }
+    },
+    "note": "`waypoint` of the Plumbless: same cell, rows and anchor"
   }
 }

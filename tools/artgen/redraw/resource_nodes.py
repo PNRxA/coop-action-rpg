@@ -806,23 +806,24 @@ def scrap_spent(_f=0):
 
 
 # --- tables ------------------------------------------------------------------------------------
-def rows(kinds, spent, n, tide):
-    """tide: the Slackwater's kind, drawn in tide_nodes.py (which uses the helpers above, so it is
-    imported late). Its row comes after `spent`."""
+def rows(kinds, spent, n, tide, dusk):
+    """tide, dusk: the kinds of the Slackwater and the Plumbless, drawn in tide_nodes.py and dusk_nodes.py
+    (which use the helpers above, so they are imported late). Their rows come after `spent`."""
     def draw():
-        from . import tide_nodes
+        from . import dusk_nodes, tide_nodes
         return {**{k: [fn(f) for f in range(n)] for k, fn in kinds.items()}, "spent": [spent()],
-                tide: [getattr(tide_nodes, tide)(f) for f in range(n)]}
+                tide: [getattr(tide_nodes, tide)(f) for f in range(n)],
+                dusk: [getattr(dusk_nodes, dusk)(f) for f in range(n)]}
     return draw
 
 
 PROPS = {
     "node_vein": rows({"copper": copper, "iron": iron, "prism": prism, "glowquartz": glowquartz, "cinderite": cinderite,
-                       "starsteel": starsteel, "galeglass": galeglass}, vein_spent, 4, "pearlstone"),
+                       "starsteel": starsteel, "galeglass": galeglass}, vein_spent, 4, "pearlstone", "starlead"),
     "node_plant": rows({"moss": moss, "hearthleaf": hearthleaf, "bellcap": bellcap, "glimmercap": glimmercap,
                         "prismbloom": prismbloom, "ashmoss": ashmoss, "emberroot": emberroot,
-                        "windthistle": windthistle}, plant_spent, 4, "saltlavender"),
-    "node_pool": rows({"mud": mud, "deep": deep, "glow": glow, "slag": slag, "sky": sky}, pool_spent, 4, "black"),
+                        "windthistle": windthistle}, plant_spent, 4, "saltlavender", "duskbell"),
+    "node_pool": rows({"mud": mud, "deep": deep, "glow": glow, "slag": slag, "sky": sky}, pool_spent, 4, "black", "dusk"),
     "node_scrap": rows({"roots": roots, "wagon": wagon, "fossil": fossil, "engine": engine, "boiler": boiler,
-                        "chime": chime}, scrap_spent, 2, "hull"),
+                        "chime": chime}, scrap_spent, 2, "hull", "counterweight"),
 }
