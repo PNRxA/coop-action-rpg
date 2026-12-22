@@ -233,12 +233,14 @@ pub fn claim_earned(c: &mut Character, event_kinds_done: &BTreeSet<String>) -> V
 }
 
 /// World event kinds this character has been paid for (from the paid-events log and the
-/// schedule, a pure function of the slot).
+/// schedule, a pure function of the slot). Only events of the real schedule count (a test
+/// schedule, `--world-event=`, has another period and its own kinds).
 pub fn event_kinds_done(c: &Character) -> BTreeSet<String> {
     let cfg = crate::logic::world_events::ScheduleCfg::default();
     c.coop
         .events_paid()
         .iter()
+        .filter(|k| k.period == cfg.period)
         .map(|k| {
             let s = crate::logic::world_events::event_of_slot(k.slot, &cfg);
             event_key(s.kind).to_owned()
@@ -444,6 +446,27 @@ mod tests {
         c.lodging.room.remove(cat, i).unwrap();
         assert!(claim_earned(&mut c, &kinds).is_empty());
         assert_eq!(c.lodging.owned_count(cat, "colossus_core"), 1);
+    }
+
+    #[test]
+    fn event_kinds_come_from_real_schedule_slots_only() {
+        use crate::logic::world_events::{EventKey, ScheduleCfg, event_of_slot};
+        let cfg = ScheduleCfg::default();
+        let mut c = Character::new("Eventful");
+        c.coop.events.paid.push(EventKey {
+            period: cfg.period,
+            slot: 1234,
+        });
+        // A test schedule's event (another period) says nothing about real kinds.
+        c.coop.events.paid.push(EventKey {
+            period: 60,
+            slot: 99,
+        });
+        let want = event_key(event_of_slot(1234, &cfg).kind).to_owned();
+        assert_eq!(
+            event_kinds_done(&c).into_iter().collect::<Vec<_>>(),
+            vec![want]
+        );
     }
 
     #[test]
