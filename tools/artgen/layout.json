@@ -1,0 +1,4166 @@
+{
+ "enemies": {
+  "shellgrub": {
+   "name": "Shellgrub",
+   "kind": "ground crawler",
+   "sheet": "res://assets/enemies/shellgrub.png",
+   "cell": [
+    32,
+    32
+   ],
+   "columns": 6,
+   "anchor": [
+    16,
+    31
+   ],
+   "facing": "right",
+   "animations": {
+    "idle": {
+     "row": 0,
+     "frames": 4,
+     "fps": 5,
+     "loop": true
+    },
+    "walk": {
+     "row": 1,
+     "frames": 6,
+     "fps": 8,
+     "loop": true
+    },
+    "hurt": {
+     "row": 2,
+     "frames": 1,
+     "fps": 1,
+     "loop": false
+    },
+    "death": {
+     "row": 3,
+     "frames": 4,
+     "fps": 8,
+     "loop": false
+    }
+   },
+   "hitbox": [
+    6,
+    13,
+    21,
+    18
+   ],
+   "hp_tier": "low",
+   "contact_damage": true,
+   "behaviour": "patrols ground, turns at ledges/walls",
+   "fx": {
+    "shellgrub_glow": {
+     "sheet": "res://assets/enemies/shellgrub_glow.png",
+     "cell": [
+      32,
+      32
+     ],
+     "anchor": [
+      16,
+      31
+     ],
+     "columns": 6,
+     "animations": {
+      "idle": {
+       "row": 0,
+       "frames": 4,
+       "fps": 5,
+       "loop": true
+      },
+      "walk": {
+       "row": 1,
+       "frames": 6,
+       "fps": 8,
+       "loop": true
+      },
+      "hurt": {
+       "row": 2,
+       "frames": 1,
+       "fps": 1,
+       "loop": false
+      },
+      "death": {
+       "row": 3,
+       "frames": 4,
+       "fps": 8,
+       "loop": false
+      }
+     },
+     "note": "emissive overlay (eyes, cores, flames)"
+    }
+   }
+  },
+  "gloam_moth": {
+   "name": "Gloam Moth",
+   "kind": "flyer (anchor = body centre)",
+   "sheet": "res://assets/enemies/gloam_moth.png",
+   "cell": [
+    32,
+    32
+   ],
+   "columns": 4,
+   "anchor": [
+    18,
+    17
+   ],
+   "facing": "right",
+   "animations": {
+    "hover": {
+     "row": 0,
+     "frames": 4,
+     "fps": 10,
+     "loop": true
+    },
+    "dive": {
+     "row": 1,
+     "frames": 4,
+     "fps": 12,
+     "loop": false
+    },
+    "hurt": {
+     "row": 2,
+     "frames": 1,
+     "fps": 1,
+     "loop": false
+    },
+    "death": {
+     "row": 3,
+     "frames": 4,
+     "fps": 10,
+     "loop": false
+    }
+   },
+   "hitbox": [
+    10,
+    8,
+    16,
+    16
+   ],
+   "hp_tier": "low",
+   "contact_damage": true,
+   "behaviour": "hovers, then dives at player (dive row)",
+   "fx": {
+    "gloam_moth_glow": {
+     "sheet": "res://assets/enemies/gloam_moth_glow.png",
+     "cell": [
+      32,
+      32
+     ],
+     "anchor": [
+      18,
+      17
+     ],
+     "columns": 4,
+     "animations": {
+      "hover": {
+       "row": 0,
+       "frames": 4,
+       "fps": 10,
+       "loop": true
+      },
+      "dive": {
+       "row": 1,
+       "frames": 4,
+       "fps": 12,
+       "loop": false
+      },
+      "hurt": {
+       "row": 2,
+       "frames": 1,
+       "fps": 1,
+       "loop": false
+      },
+      "death": {
+       "row": 3,
+       "frames": 4,
+       "fps": 10,
+       "loop": false
+      }
+     },
+     "note": "emissive overlay (eyes, cores, flames)"
+    }
+   }
+  },
+  "bloomspitter": {
+   "name": "Bloomspitter",
+   "kind": "ranged turret (rooted)",
+   "sheet": "res://assets/enemies/bloomspitter.png",
+   "cell": [
+    32,
+    32
+   ],
+   "columns": 6,
+   "anchor": [
+    16,
+    31
+   ],
+   "facing": "right",
+   "animations": {
+    "idle": {
+     "row": 0,
+     "frames": 4,
+     "fps": 6,
+     "loop": true
+    },
+    "attack": {
+     "row": 1,
+     "frames": 6,
+     "fps": 12,
+     "loop": false
+    },
+    "hurt": {
+     "row": 2,
+     "frames": 1,
+     "fps": 1,
+     "loop": false
+    },
+    "death": {
+     "row": 3,
+     "frames": 4,
+     "fps": 8,
+     "loop": false
+    }
+   },
+   "hitbox": [
+    9,
+    8,
+    15,
+    23
+   ],
+   "hp_tier": "mid",
+   "contact_damage": false,
+   "behaviour": "stationary; attack row fires bloomspitter_glob on frame 2",
+   "projectile": "bloomspitter_glob",
+   "projectile_spawn": [
+    26,
+    14
+   ],
+   "projectile_frame": 2,
+   "fx": {
+    "bloomspitter_glow": {
+     "sheet": "res://assets/enemies/bloomspitter_glow.png",
+     "cell": [
+      32,
+      32
+     ],
+     "anchor": [
+      16,
+      31
+     ],
+     "columns": 6,
+     "animations": {
+      "idle": {
+       "row": 0,
+       "frames": 4,
+       "fps": 6,
+       "loop": true
+      },
+      "attack": {
+       "row": 1,
+       "frames": 6,
+       "fps": 12,
+       "loop": false
+      },
+      "hurt": {
+       "row": 2,
+       "frames": 1,
+       "fps": 1,
+       "loop": false
+      },
+      "death": {
+       "row": 3,
+       "frames": 4,
+       "fps": 8,
+       "loop": false
+      }
+     },
+     "note": "emissive overlay (eyes, cores, flames)"
+    },
+    "bloomspitter_glob": {
+     "sheet": "res://assets/enemies/bloomspitter_glob.png",
+     "cell": [
+      16,
+      16
+     ],
+     "anchor": [
+      8,
+      8
+     ],
+     "columns": 4,
+     "animations": {
+      "fly": {
+       "row": 0,
+       "frames": 4,
+       "fps": 12,
+       "loop": true
+      },
+      "burst": {
+       "row": 1,
+       "frames": 4,
+       "fps": 14,
+       "loop": false
+      }
+     }
+    }
+   }
+  },
+  "stonehorn": {
+   "name": "Stonehorn",
+   "kind": "charging brute",
+   "sheet": "res://assets/enemies/stonehorn.png",
+   "cell": [
+    48,
+    48
+   ],
+   "columns": 6,
+   "anchor": [
+    24,
+    47
+   ],
+   "facing": "right",
+   "animations": {
+    "idle": {
+     "row": 0,
+     "frames": 4,
+     "fps": 5,
+     "loop": true
+    },
+    "walk": {
+     "row": 1,
+     "frames": 6,
+     "fps": 8,
+     "loop": true
+    },
+    "windup": {
+     "row": 2,
+     "frames": 3,
+     "fps": 8,
+     "loop": false
+    },
+    "charge": {
+     "row": 3,
+     "frames": 4,
+     "fps": 14,
+     "loop": true
+    },
+    "stun": {
+     "row": 4,
+     "frames": 4,
+     "fps": 8,
+     "loop": true
+    },
+    "hurt": {
+     "row": 5,
+     "frames": 1,
+     "fps": 1,
+     "loop": false
+    },
+    "death": {
+     "row": 6,
+     "frames": 5,
+     "fps": 8,
+     "loop": false
+    }
+   },
+   "hitbox": [
+    8,
+    20,
+    34,
+    27
+   ],
+   "hp_tier": "high",
+   "contact_damage": true,
+   "behaviour": "walks; on sight plays windup then charge (loop) until it hits a wall -> stun",
+   "weak_point": "stun state takes extra damage",
+   "fx": {
+    "stonehorn_glow": {
+     "sheet": "res://assets/enemies/stonehorn_glow.png",
+     "cell": [
+      48,
+      48
+     ],
+     "anchor": [
+      24,
+      47
+     ],
+     "columns": 6,
+     "animations": {
+      "idle": {
+       "row": 0,
+       "frames": 4,
+       "fps": 5,
+       "loop": true
+      },
+      "walk": {
+       "row": 1,
+       "frames": 6,
+       "fps": 8,
+       "loop": true
+      },
+      "windup": {
+       "row": 2,
+       "frames": 3,
+       "fps": 8,
+       "loop": false
+      },
+      "charge": {
+       "row": 3,
+       "frames": 4,
+       "fps": 14,
+       "loop": true
+      },
+      "stun": {
+       "row": 4,
+       "frames": 4,
+       "fps": 8,
+       "loop": true
+      },
+      "hurt": {
+       "row": 5,
+       "frames": 1,
+       "fps": 1,
+       "loop": false
+      },
+      "death": {
+       "row": 6,
+       "frames": 5,
+       "fps": 8,
+       "loop": false
+      }
+     },
+     "note": "emissive overlay (eyes, cores, flames)"
+    }
+   }
+  },
+  "driplurk": {
+   "name": "Driplurk",
+   "kind": "ceiling clinger / dropper",
+   "sheet": "res://assets/enemies/driplurk.png",
+   "cell": [
+    32,
+    32
+   ],
+   "columns": 4,
+   "anchor": [
+    16,
+    16
+   ],
+   "facing": "right",
+   "animations": {
+    "cling": {
+     "row": 0,
+     "frames": 4,
+     "fps": 4,
+     "loop": true
+    },
+    "crawl": {
+     "row": 1,
+     "frames": 4,
+     "fps": 8,
+     "loop": true
+    },
+    "drop": {
+     "row": 2,
+     "frames": 2,
+     "fps": 8,
+     "loop": false
+    },
+    "pounce": {
+     "row": 3,
+     "frames": 3,
+     "fps": 10,
+     "loop": false
+    },
+    "hurt": {
+     "row": 4,
+     "frames": 1,
+     "fps": 1,
+     "loop": false
+    },
+    "death": {
+     "row": 5,
+     "frames": 4,
+     "fps": 8,
+     "loop": false
+    }
+   },
+   "hitbox": [
+    8,
+    14,
+    18,
+    12
+   ],
+   "hp_tier": "low",
+   "contact_damage": true,
+   "behaviour": "cling/crawl rows are drawn upside-down hanging from a ceiling (surface at y=0); drop when player passes below, then pounce on the ground (ground rows: feet at y=31)",
+   "surface": {
+    "cling": "ceiling",
+    "crawl": "ceiling",
+    "drop": "ceiling->air",
+    "pounce": "ground",
+    "hurt": "ground",
+    "death": "ground"
+   },
+   "fx": {
+    "driplurk_glow": {
+     "sheet": "res://assets/enemies/driplurk_glow.png",
+     "cell": [
+      32,
+      32
+     ],
+     "anchor": [
+      16,
+      16
+     ],
+     "columns": 4,
+     "animations": {
+      "cling": {
+       "row": 0,
+       "frames": 4,
+       "fps": 4,
+       "loop": true
+      },
+      "crawl": {
+       "row": 1,
+       "frames": 4,
+       "fps": 8,
+       "loop": true
+      },
+      "drop": {
+       "row": 2,
+       "frames": 2,
+       "fps": 8,
+       "loop": false
+      },
+      "pounce": {
+       "row": 3,
+       "frames": 3,
+       "fps": 10,
+       "loop": false
+      },
+      "hurt": {
+       "row": 4,
+       "frames": 1,
+       "fps": 1,
+       "loop": false
+      },
+      "death": {
+       "row": 5,
+       "frames": 4,
+       "fps": 8,
+       "loop": false
+      }
+     }
+    }
+   }
+  },
+  "colossus": {
+   "name": "Lantern Colossus",
+   "kind": "boss",
+   "sheet": "res://assets/enemies/colossus.png",
+   "cell": [
+    96,
+    96
+   ],
+   "columns": 6,
+   "anchor": [
+    48,
+    95
+   ],
+   "facing": "right",
+   "animations": {
+    "idle": {
+     "row": 0,
+     "frames": 4,
+     "fps": 5,
+     "loop": true
+    },
+    "slam": {
+     "row": 1,
+     "frames": 6,
+     "fps": 10,
+     "loop": false
+    },
+    "volley": {
+     "row": 2,
+     "frames": 6,
+     "fps": 10,
+     "loop": false
+    },
+    "hurt": {
+     "row": 3,
+     "frames": 2,
+     "fps": 10,
+     "loop": false
+    },
+    "death": {
+     "row": 4,
+     "frames": 6,
+     "fps": 6,
+     "loop": false
+    }
+   },
+   "hitbox": [
+    22,
+    20,
+    52,
+    75
+   ],
+   "hp_tier": "boss",
+   "contact_damage": true,
+   "weak_point": {
+    "rect": [
+     37,
+     37,
+     18,
+     18
+    ],
+    "note": "lantern core; glows brighter (core>=2) when vulnerable"
+   },
+   "behaviour": "alternates slam (impact on frame 3; spawn colossus_slam_fx shockwave at feet, telegraph shown before) and volley (fires colossus_orb from core on frames 2-3)",
+   "projectile": "colossus_orb",
+   "projectile_spawn": [
+    45,
+    47
+   ],
+   "fx": {
+    "colossus_glow": {
+     "sheet": "res://assets/enemies/colossus_glow.png",
+     "cell": [
+      96,
+      96
+     ],
+     "anchor": [
+      48,
+      95
+     ],
+     "columns": 6,
+     "animations": {
+      "idle": {
+       "row": 0,
+       "frames": 4,
+       "fps": 5,
+       "loop": true
+      },
+      "slam": {
+       "row": 1,
+       "frames": 6,
+       "fps": 10,
+       "loop": false
+      },
+      "volley": {
+       "row": 2,
+       "frames": 6,
+       "fps": 10,
+       "loop": false
+      },
+      "hurt": {
+       "row": 3,
+       "frames": 2,
+       "fps": 10,
+       "loop": false
+      },
+      "death": {
+       "row": 4,
+       "frames": 6,
+       "fps": 6,
+       "loop": false
+      }
+     },
+     "note": "emissive overlay (eyes, cores, flames)"
+    },
+    "colossus_orb": {
+     "sheet": "res://assets/enemies/colossus_orb.png",
+     "cell": [
+      16,
+      16
+     ],
+     "anchor": [
+      8,
+      8
+     ],
+     "columns": 4,
+     "animations": {
+      "fly": {
+       "row": 0,
+       "frames": 4,
+       "fps": 12,
+       "loop": true
+      },
+      "burst": {
+       "row": 1,
+       "frames": 4,
+       "fps": 14,
+       "loop": false
+      }
+     }
+    },
+    "colossus_slam_fx": {
+     "sheet": "res://assets/enemies/colossus_slam_fx.png",
+     "cell": [
+      96,
+      32
+     ],
+     "anchor": [
+      48,
+      31
+     ],
+     "columns": 4,
+     "animations": {
+      "telegraph": {
+       "row": 0,
+       "frames": 4,
+       "fps": 8,
+       "loop": true,
+       "note": "ground warning under the boss before slam lands"
+      },
+      "shockwave": {
+       "row": 1,
+       "frames": 4,
+       "fps": 12,
+       "loop": false
+      }
+     }
+    }
+   }
+  },
+  "anvilback": {
+   "name": "Anvilback",
+   "kind": "shield-bearer",
+   "sheet": "res://assets/enemies/anvilback.png",
+   "cell": [
+    48,
+    48
+   ],
+   "columns": 6,
+   "anchor": [
+    24,
+    47
+   ],
+   "facing": "right",
+   "animations": {
+    "idle": {
+     "row": 0,
+     "frames": 4,
+     "fps": 4,
+     "loop": true
+    },
+    "walk": {
+     "row": 1,
+     "frames": 6,
+     "fps": 8,
+     "loop": true
+    },
+    "windup": {
+     "row": 2,
+     "frames": 3,
+     "fps": 8,
+     "loop": false
+    },
+    "bash": {
+     "row": 3,
+     "frames": 2,
+     "fps": 10,
+     "loop": false
+    },
+    "recover": {
+     "row": 4,
+     "frames": 3,
+     "fps": 5,
+     "loop": false
+    },
+    "hurt": {
+     "row": 5,
+     "frames": 1,
+     "fps": 1,
+     "loop": false
+    },
+    "death": {
+     "row": 6,
+     "frames": 5,
+     "fps": 8,
+     "loop": false
+    }
+   },
+   "hitbox": [
+    11,
+    23,
+    26,
+    24
+   ],
+   "hp_tier": "mid",
+   "contact_damage": true,
+   "behaviour": "walks behind a riveted slab that blocks side hits from the front; turns slowly; windup (slab raised) -> bash (slab thrust) -> recover (slab lowered: guard down)",
+   "weak_point": "its back, or from above/below (pogo / up-slash)",
+   "fx": {
+    "anvilback_glow": {
+     "sheet": "res://assets/enemies/anvilback_glow.png",
+     "cell": [
+      48,
+      48
+     ],
+     "anchor": [
+      24,
+      47
+     ],
+     "columns": 6,
+     "animations": {
+      "idle": {
+       "row": 0,
+       "frames": 4,
+       "fps": 4,
+       "loop": true
+      },
+      "walk": {
+       "row": 1,
+       "frames": 6,
+       "fps": 8,
+       "loop": true
+      },
+      "windup": {
+       "row": 2,
+       "frames": 3,
+       "fps": 8,
+       "loop": false
+      },
+      "bash": {
+       "row": 3,
+       "frames": 2,
+       "fps": 10,
+       "loop": false
+      },
+      "recover": {
+       "row": 4,
+       "frames": 3,
+       "fps": 5,
+       "loop": false
+      },
+      "hurt": {
+       "row": 5,
+       "frames": 1,
+       "fps": 1,
+       "loop": false
+      },
+      "death": {
+       "row": 6,
+       "frames": 5,
+       "fps": 8,
+       "loop": false
+      }
+     },
+     "note": "emissive overlay (eyes, cores, flames)"
+    }
+   }
+  },
+  "slagworm": {
+   "name": "Slagworm",
+   "kind": "burrower",
+   "sheet": "res://assets/enemies/slagworm.png",
+   "cell": [
+    48,
+    48
+   ],
+   "columns": 5,
+   "anchor": [
+    24,
+    47
+   ],
+   "facing": "right",
+   "animations": {
+    "burrow": {
+     "row": 0,
+     "frames": 4,
+     "fps": 8,
+     "loop": true
+    },
+    "rumble": {
+     "row": 1,
+     "frames": 4,
+     "fps": 12,
+     "loop": true
+    },
+    "erupt": {
+     "row": 2,
+     "frames": 4,
+     "fps": 12,
+     "loop": false
+    },
+    "exposed": {
+     "row": 3,
+     "frames": 4,
+     "fps": 6,
+     "loop": true
+    },
+    "dive": {
+     "row": 4,
+     "frames": 3,
+     "fps": 8,
+     "loop": false
+    },
+    "hurt": {
+     "row": 5,
+     "frames": 1,
+     "fps": 1,
+     "loop": false
+    },
+    "death": {
+     "row": 6,
+     "frames": 5,
+     "fps": 8,
+     "loop": false
+    }
+   },
+   "hitbox": [
+    15,
+    25,
+    18,
+    22
+   ],
+   "hp_tier": "mid",
+   "contact_damage": true,
+   "behaviour": "burrow row = ash trail while under the floor (untouchable); rumble = telegraph mound; erupt -> exposed (vulnerable) -> dive",
+   "fx": {
+    "slagworm_glow": {
+     "sheet": "res://assets/enemies/slagworm_glow.png",
+     "cell": [
+      48,
+      48
+     ],
+     "anchor": [
+      24,
+      47
+     ],
+     "columns": 5,
+     "animations": {
+      "burrow": {
+       "row": 0,
+       "frames": 4,
+       "fps": 8,
+       "loop": true
+      },
+      "rumble": {
+       "row": 1,
+       "frames": 4,
+       "fps": 12,
+       "loop": true
+      },
+      "erupt": {
+       "row": 2,
+       "frames": 4,
+       "fps": 12,
+       "loop": false
+      },
+      "exposed": {
+       "row": 3,
+       "frames": 4,
+       "fps": 6,
+       "loop": true
+      },
+      "dive": {
+       "row": 4,
+       "frames": 3,
+       "fps": 8,
+       "loop": false
+      },
+      "hurt": {
+       "row": 5,
+       "frames": 1,
+       "fps": 1,
+       "loop": false
+      },
+      "death": {
+       "row": 6,
+       "frames": 5,
+       "fps": 8,
+       "loop": false
+      }
+     },
+     "note": "emissive overlay (eyes, cores, flames)"
+    }
+   }
+  },
+  "cinderpot": {
+   "name": "Cinderpot",
+   "kind": "mobile mortar (lobber)",
+   "sheet": "res://assets/enemies/cinderpot.png",
+   "cell": [
+    32,
+    32
+   ],
+   "columns": 6,
+   "anchor": [
+    16,
+    31
+   ],
+   "facing": "right",
+   "animations": {
+    "idle": {
+     "row": 0,
+     "frames": 4,
+     "fps": 4,
+     "loop": true
+    },
+    "walk": {
+     "row": 1,
+     "frames": 6,
+     "fps": 8,
+     "loop": true
+    },
+    "windup": {
+     "row": 2,
+     "frames": 3,
+     "fps": 6,
+     "loop": false
+    },
+    "attack": {
+     "row": 3,
+     "frames": 3,
+     "fps": 10,
+     "loop": false
+    },
+    "hurt": {
+     "row": 4,
+     "frames": 1,
+     "fps": 1,
+     "loop": false
+    },
+    "death": {
+     "row": 5,
+     "frames": 5,
+     "fps": 8,
+     "loop": false
+    }
+   },
+   "hitbox": [
+    7,
+    11,
+    18,
+    20
+   ],
+   "hp_tier": "mid",
+   "contact_damage": true,
+   "behaviour": "keeps its distance; windup (heats up) then attack fires cinderpot_bomb x3 in a spread",
+   "projectile": "cinderpot_bomb",
+   "projectile_spawn": [
+    20,
+    11
+   ],
+   "fx": {
+    "cinderpot_glow": {
+     "sheet": "res://assets/enemies/cinderpot_glow.png",
+     "cell": [
+      32,
+      32
+     ],
+     "anchor": [
+      16,
+      31
+     ],
+     "columns": 6,
+     "animations": {
+      "idle": {
+       "row": 0,
+       "frames": 4,
+       "fps": 4,
+       "loop": true
+      },
+      "walk": {
+       "row": 1,
+       "frames": 6,
+       "fps": 8,
+       "loop": true
+      },
+      "windup": {
+       "row": 2,
+       "frames": 3,
+       "fps": 6,
+       "loop": false
+      },
+      "attack": {
+       "row": 3,
+       "frames": 3,
+       "fps": 10,
+       "loop": false
+      },
+      "hurt": {
+       "row": 4,
+       "frames": 1,
+       "fps": 1,
+       "loop": false
+      },
+      "death": {
+       "row": 5,
+       "frames": 5,
+       "fps": 8,
+       "loop": false
+      }
+     },
+     "note": "emissive overlay (eyes, cores, flames)"
+    },
+    "cinderpot_bomb": {
+     "sheet": "res://assets/enemies/cinderpot_bomb.png",
+     "cell": [
+      16,
+      16
+     ],
+     "anchor": [
+      8,
+      8
+     ],
+     "columns": 4,
+     "animations": {
+      "fly": {
+       "row": 0,
+       "frames": 4,
+       "fps": 12,
+       "loop": true
+      },
+      "burst": {
+       "row": 1,
+       "frames": 4,
+       "fps": 14,
+       "loop": false
+      }
+     }
+    }
+   }
+  },
+  "sparkmite": {
+   "name": "Sparkmite",
+   "kind": "swarm flyer (anchor = body centre)",
+   "sheet": "res://assets/enemies/sparkmite.png",
+   "cell": [
+    16,
+    16
+   ],
+   "columns": 4,
+   "anchor": [
+    8,
+    8
+   ],
+   "facing": "right",
+   "animations": {
+    "fly": {
+     "row": 0,
+     "frames": 4,
+     "fps": 14,
+     "loop": true
+    },
+    "windup": {
+     "row": 1,
+     "frames": 2,
+     "fps": 12,
+     "loop": true
+    },
+    "dart": {
+     "row": 2,
+     "frames": 2,
+     "fps": 14,
+     "loop": true
+    },
+    "hurt": {
+     "row": 3,
+     "frames": 1,
+     "fps": 1,
+     "loop": false
+    },
+    "death": {
+     "row": 4,
+     "frames": 4,
+     "fps": 10,
+     "loop": false
+    }
+   },
+   "hitbox": [
+    4,
+    4,
+    8,
+    8
+   ],
+   "hp_tier": "minion",
+   "contact_damage": true,
+   "behaviour": "circles its target with its group; windup (flash) then dart",
+   "fx": {
+    "sparkmite_glow": {
+     "sheet": "res://assets/enemies/sparkmite_glow.png",
+     "cell": [
+      16,
+      16
+     ],
+     "anchor": [
+      8,
+      8
+     ],
+     "columns": 4,
+     "animations": {
+      "fly": {
+       "row": 0,
+       "frames": 4,
+       "fps": 14,
+       "loop": true
+      },
+      "windup": {
+       "row": 1,
+       "frames": 2,
+       "fps": 12,
+       "loop": true
+      },
+      "dart": {
+       "row": 2,
+       "frames": 2,
+       "fps": 14,
+       "loop": true
+      },
+      "hurt": {
+       "row": 3,
+       "frames": 1,
+       "fps": 1,
+       "loop": false
+      },
+      "death": {
+       "row": 4,
+       "frames": 4,
+       "fps": 10,
+       "loop": false
+      }
+     },
+     "note": "emissive overlay (eyes, cores, flames)"
+    }
+   }
+  },
+  "kilnwraith": {
+   "name": "Kilnwraith",
+   "kind": "boss (agile)",
+   "sheet": "res://assets/enemies/kilnwraith.png",
+   "cell": [
+    96,
+    96
+   ],
+   "columns": 6,
+   "anchor": [
+    48,
+    95
+   ],
+   "facing": "right",
+   "animations": {
+    "idle": {
+     "row": 0,
+     "frames": 4,
+     "fps": 8,
+     "loop": true
+    },
+    "run": {
+     "row": 1,
+     "frames": 6,
+     "fps": 12,
+     "loop": true
+    },
+    "crouch": {
+     "row": 2,
+     "frames": 3,
+     "fps": 10,
+     "loop": false
+    },
+    "dash": {
+     "row": 3,
+     "frames": 4,
+     "fps": 14,
+     "loop": true
+    },
+    "rise": {
+     "row": 4,
+     "frames": 3,
+     "fps": 10,
+     "loop": false
+    },
+    "dive": {
+     "row": 5,
+     "frames": 3,
+     "fps": 12,
+     "loop": true
+    },
+    "perch": {
+     "row": 6,
+     "frames": 4,
+     "fps": 8,
+     "loop": true
+    },
+    "cast": {
+     "row": 7,
+     "frames": 4,
+     "fps": 10,
+     "loop": true
+    },
+    "roar": {
+     "row": 8,
+     "frames": 4,
+     "fps": 8,
+     "loop": true
+    },
+    "hurt": {
+     "row": 9,
+     "frames": 2,
+     "fps": 6,
+     "loop": false
+    },
+    "death": {
+     "row": 10,
+     "frames": 6,
+     "fps": 8,
+     "loop": false
+    }
+   },
+   "hitbox": [
+    35,
+    55,
+    26,
+    40
+   ],
+   "hp_tier": "boss",
+   "contact_damage": true,
+   "behaviour": "agile boss: crouch->dash (leaves kilnwraith_flame), rise->dive (marked spot), cast (kilnwraith_bolt fan), perch (wall, shoots down)",
+   "projectile": "kilnwraith_bolt",
+   "projectile_spawn": [
+    58,
+    67
+   ],
+   "fx": {
+    "kilnwraith_glow": {
+     "sheet": "res://assets/enemies/kilnwraith_glow.png",
+     "cell": [
+      96,
+      96
+     ],
+     "anchor": [
+      48,
+      95
+     ],
+     "columns": 6,
+     "animations": {
+      "idle": {
+       "row": 0,
+       "frames": 4,
+       "fps": 8,
+       "loop": true
+      },
+      "run": {
+       "row": 1,
+       "frames": 6,
+       "fps": 12,
+       "loop": true
+      },
+      "crouch": {
+       "row": 2,
+       "frames": 3,
+       "fps": 10,
+       "loop": false
+      },
+      "dash": {
+       "row": 3,
+       "frames": 4,
+       "fps": 14,
+       "loop": true
+      },
+      "rise": {
+       "row": 4,
+       "frames": 3,
+       "fps": 10,
+       "loop": false
+      },
+      "dive": {
+       "row": 5,
+       "frames": 3,
+       "fps": 12,
+       "loop": true
+      },
+      "perch": {
+       "row": 6,
+       "frames": 4,
+       "fps": 8,
+       "loop": true
+      },
+      "cast": {
+       "row": 7,
+       "frames": 4,
+       "fps": 10,
+       "loop": true
+      },
+      "roar": {
+       "row": 8,
+       "frames": 4,
+       "fps": 8,
+       "loop": true
+      },
+      "hurt": {
+       "row": 9,
+       "frames": 2,
+       "fps": 6,
+       "loop": false
+      },
+      "death": {
+       "row": 10,
+       "frames": 6,
+       "fps": 8,
+       "loop": false
+      }
+     },
+     "note": "emissive overlay (eyes, cores, flames)"
+    },
+    "kilnwraith_bolt": {
+     "sheet": "res://assets/enemies/kilnwraith_bolt.png",
+     "cell": [
+      16,
+      16
+     ],
+     "anchor": [
+      8,
+      8
+     ],
+     "columns": 4,
+     "animations": {
+      "fly": {
+       "row": 0,
+       "frames": 4,
+       "fps": 14,
+       "loop": true
+      },
+      "burst": {
+       "row": 1,
+       "frames": 4,
+       "fps": 14,
+       "loop": false
+      }
+     }
+    },
+    "kilnwraith_flame": {
+     "sheet": "res://assets/enemies/kilnwraith_flame.png",
+     "cell": [
+      16,
+      16
+     ],
+     "anchor": [
+      8,
+      15
+     ],
+     "columns": 4,
+     "animations": {
+      "shockwave": {
+       "row": 0,
+       "frames": 4,
+       "fps": 10,
+       "loop": true
+      }
+     }
+    }
+   }
+  },
+  "galeshrike": {
+   "name": "Galeshrike",
+   "kind": "anti-air raptor (anchor = under the body)",
+   "sheet": "res://assets/enemies/galeshrike.png",
+   "cell": [
+    48,
+    48
+   ],
+   "columns": 6,
+   "anchor": [
+    24,
+    27
+   ],
+   "facing": "right",
+   "animations": {
+    "glide": {
+     "row": 0,
+     "frames": 6,
+     "fps": 8,
+     "loop": true
+    },
+    "windup": {
+     "row": 1,
+     "frames": 3,
+     "fps": 8,
+     "loop": false
+    },
+    "rake": {
+     "row": 2,
+     "frames": 2,
+     "fps": 14,
+     "loop": true
+    },
+    "recover": {
+     "row": 3,
+     "frames": 4,
+     "fps": 6,
+     "loop": true
+    },
+    "hurt": {
+     "row": 4,
+     "frames": 1,
+     "fps": 1,
+     "loop": false
+    },
+    "death": {
+     "row": 5,
+     "frames": 5,
+     "fps": 8,
+     "loop": false
+    }
+   },
+   "hitbox": [
+    13,
+    13,
+    22,
+    14
+   ],
+   "hp_tier": "low",
+   "contact_damage": true,
+   "behaviour": "glides high; rakes flat across the altitude of airborne players (windup: wings back + aim line), then labours back up (recover: the opening)",
+   "fx": {
+    "galeshrike_glow": {
+     "sheet": "res://assets/enemies/galeshrike_glow.png",
+     "cell": [
+      48,
+      48
+     ],
+     "anchor": [
+      24,
+      27
+     ],
+     "columns": 6,
+     "animations": {
+      "glide": {
+       "row": 0,
+       "frames": 6,
+       "fps": 8,
+       "loop": true
+      },
+      "windup": {
+       "row": 1,
+       "frames": 3,
+       "fps": 8,
+       "loop": false
+      },
+      "rake": {
+       "row": 2,
+       "frames": 2,
+       "fps": 14,
+       "loop": true
+      },
+      "recover": {
+       "row": 3,
+       "frames": 4,
+       "fps": 6,
+       "loop": true
+      },
+      "hurt": {
+       "row": 4,
+       "frames": 1,
+       "fps": 1,
+       "loop": false
+      },
+      "death": {
+       "row": 5,
+       "frames": 5,
+       "fps": 8,
+       "loop": false
+      }
+     },
+     "note": "emissive overlay (eyes, cores, flames)"
+    }
+   }
+  },
+  "reelhook": {
+   "name": "Reelhook",
+   "kind": "grappler",
+   "sheet": "res://assets/enemies/reelhook.png",
+   "cell": [
+    40,
+    40
+   ],
+   "columns": 6,
+   "anchor": [
+    20,
+    39
+   ],
+   "facing": "right",
+   "animations": {
+    "idle": {
+     "row": 0,
+     "frames": 4,
+     "fps": 4,
+     "loop": true
+    },
+    "walk": {
+     "row": 1,
+     "frames": 6,
+     "fps": 8,
+     "loop": true
+    },
+    "windup": {
+     "row": 2,
+     "frames": 3,
+     "fps": 6,
+     "loop": false
+    },
+    "reel": {
+     "row": 3,
+     "frames": 2,
+     "fps": 8,
+     "loop": true
+    },
+    "snap_windup": {
+     "row": 4,
+     "frames": 3,
+     "fps": 10,
+     "loop": false
+    },
+    "bite": {
+     "row": 5,
+     "frames": 2,
+     "fps": 12,
+     "loop": false
+    },
+    "recover": {
+     "row": 6,
+     "frames": 3,
+     "fps": 5,
+     "loop": false
+    },
+    "hurt": {
+     "row": 7,
+     "frames": 1,
+     "fps": 1,
+     "loop": false
+    },
+    "death": {
+     "row": 8,
+     "frames": 5,
+     "fps": 8,
+     "loop": false
+    }
+   },
+   "hitbox": [
+    10,
+    21,
+    20,
+    18
+   ],
+   "hp_tier": "mid",
+   "contact_damage": true,
+   "behaviour": "throws reelhook_hook (reels the player in), then snaps at close range",
+   "projectile": "reelhook_hook",
+   "projectile_spawn": [
+    28,
+    25
+   ],
+   "fx": {
+    "reelhook_glow": {
+     "sheet": "res://assets/enemies/reelhook_glow.png",
+     "cell": [
+      40,
+      40
+     ],
+     "anchor": [
+      20,
+      39
+     ],
+     "columns": 6,
+     "animations": {
+      "idle": {
+       "row": 0,
+       "frames": 4,
+       "fps": 4,
+       "loop": true
+      },
+      "walk": {
+       "row": 1,
+       "frames": 6,
+       "fps": 8,
+       "loop": true
+      },
+      "windup": {
+       "row": 2,
+       "frames": 3,
+       "fps": 6,
+       "loop": false
+      },
+      "reel": {
+       "row": 3,
+       "frames": 2,
+       "fps": 8,
+       "loop": true
+      },
+      "snap_windup": {
+       "row": 4,
+       "frames": 3,
+       "fps": 10,
+       "loop": false
+      },
+      "bite": {
+       "row": 5,
+       "frames": 2,
+       "fps": 12,
+       "loop": false
+      },
+      "recover": {
+       "row": 6,
+       "frames": 3,
+       "fps": 5,
+       "loop": false
+      },
+      "hurt": {
+       "row": 7,
+       "frames": 1,
+       "fps": 1,
+       "loop": false
+      },
+      "death": {
+       "row": 8,
+       "frames": 5,
+       "fps": 8,
+       "loop": false
+      }
+     },
+     "note": "emissive overlay (eyes, cores, flames)"
+    },
+    "reelhook_hook": {
+     "sheet": "res://assets/enemies/reelhook_hook.png",
+     "cell": [
+      16,
+      16
+     ],
+     "anchor": [
+      8,
+      8
+     ],
+     "columns": 4,
+     "animations": {
+      "fly": {
+       "row": 0,
+       "frames": 4,
+       "fps": 12,
+       "loop": true
+      }
+     }
+    }
+   }
+  },
+  "cairnwarden": {
+   "name": "Cairnwarden",
+   "kind": "paired ward-bearer",
+   "sheet": "res://assets/enemies/cairnwarden.png",
+   "cell": [
+    48,
+    48
+   ],
+   "columns": 6,
+   "anchor": [
+    24,
+    47
+   ],
+   "facing": "right",
+   "animations": {
+    "idle": {
+     "row": 0,
+     "frames": 4,
+     "fps": 4,
+     "loop": true
+    },
+    "walk": {
+     "row": 1,
+     "frames": 6,
+     "fps": 6,
+     "loop": true
+    },
+    "windup": {
+     "row": 2,
+     "frames": 3,
+     "fps": 6,
+     "loop": false
+    },
+    "shove": {
+     "row": 3,
+     "frames": 2,
+     "fps": 10,
+     "loop": false
+    },
+    "recover": {
+     "row": 4,
+     "frames": 3,
+     "fps": 4,
+     "loop": false
+    },
+    "hurt": {
+     "row": 5,
+     "frames": 1,
+     "fps": 1,
+     "loop": false
+    },
+    "death": {
+     "row": 6,
+     "frames": 5,
+     "fps": 8,
+     "loop": false
+    }
+   },
+   "hitbox": [
+    13,
+    19,
+    22,
+    28
+   ],
+   "hp_tier": "mid",
+   "contact_damage": true,
+   "behaviour": "ward blocks side hits from the front; linked with a partner it blocks both sides; windup (ward raised) -> shove (cairnwarden_gust) -> recover (guard down)",
+   "weak_point": "split the pair; from above/below; after a shove",
+   "fx": {
+    "cairnwarden_glow": {
+     "sheet": "res://assets/enemies/cairnwarden_glow.png",
+     "cell": [
+      48,
+      48
+     ],
+     "anchor": [
+      24,
+      47
+     ],
+     "columns": 6,
+     "animations": {
+      "idle": {
+       "row": 0,
+       "frames": 4,
+       "fps": 4,
+       "loop": true
+      },
+      "walk": {
+       "row": 1,
+       "frames": 6,
+       "fps": 6,
+       "loop": true
+      },
+      "windup": {
+       "row": 2,
+       "frames": 3,
+       "fps": 6,
+       "loop": false
+      },
+      "shove": {
+       "row": 3,
+       "frames": 2,
+       "fps": 10,
+       "loop": false
+      },
+      "recover": {
+       "row": 4,
+       "frames": 3,
+       "fps": 4,
+       "loop": false
+      },
+      "hurt": {
+       "row": 5,
+       "frames": 1,
+       "fps": 1,
+       "loop": false
+      },
+      "death": {
+       "row": 6,
+       "frames": 5,
+       "fps": 8,
+       "loop": false
+      }
+     },
+     "note": "emissive overlay (eyes, cores, flames)"
+    },
+    "cairnwarden_gust": {
+     "sheet": "res://assets/enemies/cairnwarden_gust.png",
+     "cell": [
+      32,
+      32
+     ],
+     "anchor": [
+      16,
+      31
+     ],
+     "columns": 4,
+     "animations": {
+      "roll": {
+       "row": 0,
+       "frames": 4,
+       "fps": 12,
+       "loop": true
+      }
+     }
+    }
+   }
+  },
+  "hushpiper": {
+   "name": "Hushpiper",
+   "kind": "summoner",
+   "sheet": "res://assets/enemies/hushpiper.png",
+   "cell": [
+    40,
+    40
+   ],
+   "columns": 6,
+   "anchor": [
+    20,
+    39
+   ],
+   "facing": "right",
+   "animations": {
+    "idle": {
+     "row": 0,
+     "frames": 4,
+     "fps": 4,
+     "loop": true
+    },
+    "walk": {
+     "row": 1,
+     "frames": 6,
+     "fps": 7,
+     "loop": true
+    },
+    "play": {
+     "row": 2,
+     "frames": 4,
+     "fps": 8,
+     "loop": true
+    },
+    "hush": {
+     "row": 3,
+     "frames": 3,
+     "fps": 10,
+     "loop": false
+    },
+    "recover": {
+     "row": 4,
+     "frames": 2,
+     "fps": 4,
+     "loop": false
+    },
+    "hurt": {
+     "row": 5,
+     "frames": 1,
+     "fps": 1,
+     "loop": false
+    },
+    "death": {
+     "row": 6,
+     "frames": 5,
+     "fps": 8,
+     "loop": false
+    }
+   },
+   "hitbox": [
+    12,
+    13,
+    16,
+    26
+   ],
+   "hp_tier": "low",
+   "contact_damage": true,
+   "behaviour": "keeps away; play = calls dormant hushmotes; hush = burst when cornered",
+   "fx": {
+    "hushpiper_glow": {
+     "sheet": "res://assets/enemies/hushpiper_glow.png",
+     "cell": [
+      40,
+      40
+     ],
+     "anchor": [
+      20,
+      39
+     ],
+     "columns": 6,
+     "animations": {
+      "idle": {
+       "row": 0,
+       "frames": 4,
+       "fps": 4,
+       "loop": true
+      },
+      "walk": {
+       "row": 1,
+       "frames": 6,
+       "fps": 7,
+       "loop": true
+      },
+      "play": {
+       "row": 2,
+       "frames": 4,
+       "fps": 8,
+       "loop": true
+      },
+      "hush": {
+       "row": 3,
+       "frames": 3,
+       "fps": 10,
+       "loop": false
+      },
+      "recover": {
+       "row": 4,
+       "frames": 2,
+       "fps": 4,
+       "loop": false
+      },
+      "hurt": {
+       "row": 5,
+       "frames": 1,
+       "fps": 1,
+       "loop": false
+      },
+      "death": {
+       "row": 6,
+       "frames": 5,
+       "fps": 8,
+       "loop": false
+      }
+     },
+     "note": "emissive overlay (eyes, cores, flames)"
+    }
+   }
+  },
+  "hushmote": {
+   "name": "Hushmote",
+   "kind": "summoned wisp (swarm)",
+   "sheet": "res://assets/enemies/hushmote.png",
+   "cell": [
+    16,
+    16
+   ],
+   "columns": 4,
+   "anchor": [
+    8,
+    13
+   ],
+   "facing": "right",
+   "animations": {
+    "fly": {
+     "row": 0,
+     "frames": 4,
+     "fps": 12,
+     "loop": true
+    },
+    "windup": {
+     "row": 1,
+     "frames": 2,
+     "fps": 12,
+     "loop": true
+    },
+    "dart": {
+     "row": 2,
+     "frames": 2,
+     "fps": 14,
+     "loop": true
+    },
+    "hurt": {
+     "row": 3,
+     "frames": 1,
+     "fps": 1,
+     "loop": false
+    },
+    "death": {
+     "row": 4,
+     "frames": 4,
+     "fps": 10,
+     "loop": false
+    }
+   },
+   "hitbox": [
+    3,
+    3,
+    10,
+    10
+   ],
+   "hp_tier": "minion",
+   "contact_damage": true,
+   "behaviour": "summoned swarm wisp: circles and darts",
+   "fx": {
+    "hushmote_glow": {
+     "sheet": "res://assets/enemies/hushmote_glow.png",
+     "cell": [
+      16,
+      16
+     ],
+     "anchor": [
+      8,
+      13
+     ],
+     "columns": 4,
+     "animations": {
+      "fly": {
+       "row": 0,
+       "frames": 4,
+       "fps": 12,
+       "loop": true
+      },
+      "windup": {
+       "row": 1,
+       "frames": 2,
+       "fps": 12,
+       "loop": true
+      },
+      "dart": {
+       "row": 2,
+       "frames": 2,
+       "fps": 14,
+       "loop": true
+      },
+      "hurt": {
+       "row": 3,
+       "frames": 1,
+       "fps": 1,
+       "loop": false
+      },
+      "death": {
+       "row": 4,
+       "frames": 4,
+       "fps": 10,
+       "loop": false
+      }
+     },
+     "note": "emissive overlay (eyes, cores, flames)"
+    }
+   }
+  },
+  "soughmother": {
+   "name": "The Soughmother",
+   "kind": "boss (gale)",
+   "sheet": "res://assets/enemies/soughmother.png",
+   "cell": [
+    160,
+    160
+   ],
+   "columns": 6,
+   "anchor": [
+    76,
+    104
+   ],
+   "facing": "right",
+   "animations": {
+    "glide": {
+     "row": 0,
+     "col": 0,
+     "frames": 6,
+     "fps": 8,
+     "loop": true
+    },
+    "bank": {
+     "row": 1,
+     "col": 0,
+     "frames": 3,
+     "fps": 8,
+     "loop": false
+    },
+    "swoop": {
+     "row": 1,
+     "col": 3,
+     "frames": 4,
+     "fps": 12,
+     "loop": true
+    },
+    "draw": {
+     "row": 2,
+     "col": 1,
+     "frames": 3,
+     "fps": 8,
+     "loop": false
+    },
+    "inhale": {
+     "row": 2,
+     "col": 4,
+     "frames": 4,
+     "fps": 8,
+     "loop": true
+    },
+    "rear": {
+     "row": 3,
+     "col": 2,
+     "frames": 3,
+     "fps": 8,
+     "loop": false
+    },
+    "beat": {
+     "row": 3,
+     "col": 5,
+     "frames": 4,
+     "fps": 10,
+     "loop": true
+    },
+    "gather": {
+     "row": 4,
+     "col": 3,
+     "frames": 3,
+     "fps": 8,
+     "loop": false
+    },
+    "cast": {
+     "row": 5,
+     "col": 0,
+     "frames": 4,
+     "fps": 8,
+     "loop": true
+    },
+    "hurt": {
+     "row": 5,
+     "col": 4,
+     "frames": 2,
+     "fps": 6,
+     "loop": false
+    },
+    "glide_2": {
+     "row": 6,
+     "col": 0,
+     "frames": 6,
+     "fps": 8,
+     "loop": true
+    },
+    "bank_2": {
+     "row": 7,
+     "col": 0,
+     "frames": 3,
+     "fps": 8,
+     "loop": false
+    },
+    "swoop_2": {
+     "row": 7,
+     "col": 3,
+     "frames": 4,
+     "fps": 12,
+     "loop": true
+    },
+    "draw_2": {
+     "row": 8,
+     "col": 1,
+     "frames": 3,
+     "fps": 8,
+     "loop": false
+    },
+    "inhale_2": {
+     "row": 8,
+     "col": 4,
+     "frames": 4,
+     "fps": 8,
+     "loop": true
+    },
+    "rear_2": {
+     "row": 9,
+     "col": 2,
+     "frames": 3,
+     "fps": 8,
+     "loop": false
+    },
+    "beat_2": {
+     "row": 9,
+     "col": 5,
+     "frames": 4,
+     "fps": 10,
+     "loop": true
+    },
+    "gather_2": {
+     "row": 10,
+     "col": 3,
+     "frames": 3,
+     "fps": 8,
+     "loop": false
+    },
+    "cast_2": {
+     "row": 11,
+     "col": 0,
+     "frames": 4,
+     "fps": 8,
+     "loop": true
+    },
+    "hurt_2": {
+     "row": 11,
+     "col": 4,
+     "frames": 2,
+     "fps": 6,
+     "loop": false
+    },
+    "glide_3": {
+     "row": 12,
+     "col": 0,
+     "frames": 6,
+     "fps": 8,
+     "loop": true
+    },
+    "bank_3": {
+     "row": 13,
+     "col": 0,
+     "frames": 3,
+     "fps": 8,
+     "loop": false
+    },
+    "swoop_3": {
+     "row": 13,
+     "col": 3,
+     "frames": 4,
+     "fps": 12,
+     "loop": true
+    },
+    "draw_3": {
+     "row": 14,
+     "col": 1,
+     "frames": 3,
+     "fps": 8,
+     "loop": false
+    },
+    "inhale_3": {
+     "row": 14,
+     "col": 4,
+     "frames": 4,
+     "fps": 8,
+     "loop": true
+    },
+    "rear_3": {
+     "row": 15,
+     "col": 2,
+     "frames": 3,
+     "fps": 8,
+     "loop": false
+    },
+    "beat_3": {
+     "row": 15,
+     "col": 5,
+     "frames": 4,
+     "fps": 10,
+     "loop": true
+    },
+    "gather_3": {
+     "row": 16,
+     "col": 3,
+     "frames": 3,
+     "fps": 8,
+     "loop": false
+    },
+    "cast_3": {
+     "row": 17,
+     "col": 0,
+     "frames": 4,
+     "fps": 8,
+     "loop": true
+    },
+    "hurt_3": {
+     "row": 17,
+     "col": 4,
+     "frames": 2,
+     "fps": 6,
+     "loop": false
+    },
+    "rest": {
+     "row": 18,
+     "col": 0,
+     "frames": 2,
+     "fps": 2,
+     "loop": true
+    },
+    "roar": {
+     "row": 18,
+     "col": 2,
+     "frames": 4,
+     "fps": 8,
+     "loop": true
+    },
+    "death": {
+     "row": 19,
+     "col": 0,
+     "frames": 8,
+     "fps": 8,
+     "loop": false
+    }
+   },
+   "hitbox": [
+    26,
+    56,
+    104,
+    40
+   ],
+   "hp_tier": "boss",
+   "contact_damage": true,
+   "behaviour": "gale boss: glide, bank->swoop, cast (lances per player), inhale (pull; gills open = vulnerable), beat (squall waves), roar (intro/summon)",
+   "fx": {
+    "soughmother_glow": {
+     "sheet": "res://assets/enemies/soughmother_glow.png",
+     "cell": [
+      160,
+      160
+     ],
+     "anchor": [
+      76,
+      104
+     ],
+     "columns": 6,
+     "animations": {
+      "glide": {
+       "row": 0,
+       "col": 0,
+       "frames": 6,
+       "fps": 8,
+       "loop": true
+      },
+      "bank": {
+       "row": 1,
+       "col": 0,
+       "frames": 3,
+       "fps": 8,
+       "loop": false
+      },
+      "swoop": {
+       "row": 1,
+       "col": 3,
+       "frames": 4,
+       "fps": 12,
+       "loop": true
+      },
+      "draw": {
+       "row": 2,
+       "col": 1,
+       "frames": 3,
+       "fps": 8,
+       "loop": false
+      },
+      "inhale": {
+       "row": 2,
+       "col": 4,
+       "frames": 4,
+       "fps": 8,
+       "loop": true
+      },
+      "rear": {
+       "row": 3,
+       "col": 2,
+       "frames": 3,
+       "fps": 8,
+       "loop": false
+      },
+      "beat": {
+       "row": 3,
+       "col": 5,
+       "frames": 4,
+       "fps": 10,
+       "loop": true
+      },
+      "gather": {
+       "row": 4,
+       "col": 3,
+       "frames": 3,
+       "fps": 8,
+       "loop": false
+      },
+      "cast": {
+       "row": 5,
+       "col": 0,
+       "frames": 4,
+       "fps": 8,
+       "loop": true
+      },
+      "hurt": {
+       "row": 5,
+       "col": 4,
+       "frames": 2,
+       "fps": 6,
+       "loop": false
+      },
+      "glide_2": {
+       "row": 6,
+       "col": 0,
+       "frames": 6,
+       "fps": 8,
+       "loop": true
+      },
+      "bank_2": {
+       "row": 7,
+       "col": 0,
+       "frames": 3,
+       "fps": 8,
+       "loop": false
+      },
+      "swoop_2": {
+       "row": 7,
+       "col": 3,
+       "frames": 4,
+       "fps": 12,
+       "loop": true
+      },
+      "draw_2": {
+       "row": 8,
+       "col": 1,
+       "frames": 3,
+       "fps": 8,
+       "loop": false
+      },
+      "inhale_2": {
+       "row": 8,
+       "col": 4,
+       "frames": 4,
+       "fps": 8,
+       "loop": true
+      },
+      "rear_2": {
+       "row": 9,
+       "col": 2,
+       "frames": 3,
+       "fps": 8,
+       "loop": false
+      },
+      "beat_2": {
+       "row": 9,
+       "col": 5,
+       "frames": 4,
+       "fps": 10,
+       "loop": true
+      },
+      "gather_2": {
+       "row": 10,
+       "col": 3,
+       "frames": 3,
+       "fps": 8,
+       "loop": false
+      },
+      "cast_2": {
+       "row": 11,
+       "col": 0,
+       "frames": 4,
+       "fps": 8,
+       "loop": true
+      },
+      "hurt_2": {
+       "row": 11,
+       "col": 4,
+       "frames": 2,
+       "fps": 6,
+       "loop": false
+      },
+      "glide_3": {
+       "row": 12,
+       "col": 0,
+       "frames": 6,
+       "fps": 8,
+       "loop": true
+      },
+      "bank_3": {
+       "row": 13,
+       "col": 0,
+       "frames": 3,
+       "fps": 8,
+       "loop": false
+      },
+      "swoop_3": {
+       "row": 13,
+       "col": 3,
+       "frames": 4,
+       "fps": 12,
+       "loop": true
+      },
+      "draw_3": {
+       "row": 14,
+       "col": 1,
+       "frames": 3,
+       "fps": 8,
+       "loop": false
+      },
+      "inhale_3": {
+       "row": 14,
+       "col": 4,
+       "frames": 4,
+       "fps": 8,
+       "loop": true
+      },
+      "rear_3": {
+       "row": 15,
+       "col": 2,
+       "frames": 3,
+       "fps": 8,
+       "loop": false
+      },
+      "beat_3": {
+       "row": 15,
+       "col": 5,
+       "frames": 4,
+       "fps": 10,
+       "loop": true
+      },
+      "gather_3": {
+       "row": 16,
+       "col": 3,
+       "frames": 3,
+       "fps": 8,
+       "loop": false
+      },
+      "cast_3": {
+       "row": 17,
+       "col": 0,
+       "frames": 4,
+       "fps": 8,
+       "loop": true
+      },
+      "hurt_3": {
+       "row": 17,
+       "col": 4,
+       "frames": 2,
+       "fps": 6,
+       "loop": false
+      },
+      "rest": {
+       "row": 18,
+       "col": 0,
+       "frames": 2,
+       "fps": 2,
+       "loop": true
+      },
+      "roar": {
+       "row": 18,
+       "col": 2,
+       "frames": 4,
+       "fps": 8,
+       "loop": true
+      },
+      "death": {
+       "row": 19,
+       "col": 0,
+       "frames": 8,
+       "fps": 8,
+       "loop": false
+      }
+     },
+     "note": "emissive overlay (eyes, cores, flames)"
+    },
+    "soughmother_lance": {
+     "sheet": "res://assets/enemies/soughmother_lance.png",
+     "cell": [
+      16,
+      32
+     ],
+     "anchor": [
+      8,
+      16
+     ],
+     "columns": 4,
+     "animations": {
+      "fly": {
+       "row": 0,
+       "frames": 4,
+       "fps": 12,
+       "loop": true
+      }
+     }
+    },
+    "soughmother_debris": {
+     "sheet": "res://assets/enemies/soughmother_debris.png",
+     "cell": [
+      16,
+      16
+     ],
+     "anchor": [
+      8,
+      8
+     ],
+     "columns": 4,
+     "animations": {
+      "fly": {
+       "row": 0,
+       "frames": 4,
+       "fps": 8,
+       "loop": true
+      },
+      "burst": {
+       "row": 1,
+       "frames": 4,
+       "fps": 14,
+       "loop": false
+      }
+     }
+    },
+    "soughmother_wave": {
+     "sheet": "res://assets/enemies/soughmother_wave.png",
+     "cell": [
+      32,
+      24
+     ],
+     "anchor": [
+      16,
+      23
+     ],
+     "columns": 4,
+     "animations": {
+      "shockwave": {
+       "row": 0,
+       "frames": 4,
+       "fps": 12,
+       "loop": true
+      }
+     }
+    }
+   }
+  }
+ },
+ "props": {
+  "chest": {
+   "sheet": "res://assets/props/chest.png",
+   "cell": [
+    32,
+    32
+   ],
+   "columns": 4,
+   "anchor": [
+    16,
+    31
+   ],
+   "collision": [
+    6,
+    12,
+    20,
+    19
+   ],
+   "animations": {
+    "closed": {
+     "row": 0,
+     "frames": 1,
+     "fps": 1,
+     "loop": false
+    },
+    "opening": {
+     "row": 1,
+     "frames": 4,
+     "fps": 12,
+     "loop": false
+    },
+    "open": {
+     "row": 2,
+     "frames": 1,
+     "fps": 1,
+     "loop": false
+    }
+   }
+  },
+  "checkpoint_shrine": {
+   "sheet": "res://assets/props/checkpoint_shrine.png",
+   "cell": [
+    32,
+    48
+   ],
+   "columns": 6,
+   "anchor": [
+    16,
+    47
+   ],
+   "collision": null,
+   "animations": {
+    "inactive": {
+     "row": 0,
+     "frames": 1,
+     "fps": 1,
+     "loop": false
+    },
+    "active": {
+     "row": 1,
+     "frames": 6,
+     "fps": 10,
+     "loop": true
+    }
+   }
+  },
+  "gate": {
+   "sheet": "res://assets/props/gate.png",
+   "cell": [
+    32,
+    48
+   ],
+   "columns": 5,
+   "anchor": [
+    16,
+    47
+   ],
+   "collision": [
+    5,
+    5,
+    22,
+    42
+   ],
+   "animations": {
+    "closed": {
+     "row": 0,
+     "frames": 1,
+     "fps": 1,
+     "loop": false
+    },
+    "opening": {
+     "row": 1,
+     "frames": 5,
+     "fps": 10,
+     "loop": false
+    },
+    "open": {
+     "row": 2,
+     "frames": 1,
+     "fps": 1,
+     "loop": false
+    }
+   }
+  },
+  "breakables": {
+   "sheet": "res://assets/props/breakables.png",
+   "cell": [
+    32,
+    32
+   ],
+   "columns": 5,
+   "anchor": [
+    16,
+    31
+   ],
+   "collision": {
+    "pot": [
+     10,
+     16,
+     12,
+     15
+    ],
+    "crate": [
+     8,
+     16,
+     16,
+     15
+    ]
+   },
+   "animations": {
+    "pot": {
+     "row": 0,
+     "frames": 1,
+     "fps": 1,
+     "loop": false
+    },
+    "pot_break": {
+     "row": 1,
+     "frames": 5,
+     "fps": 14,
+     "loop": false
+    },
+    "crate": {
+     "row": 2,
+     "frames": 1,
+     "fps": 1,
+     "loop": false
+    },
+    "crate_break": {
+     "row": 3,
+     "frames": 5,
+     "fps": 14,
+     "loop": false
+    }
+   }
+  },
+  "spikes": {
+   "sheet": "res://assets/props/spikes.png",
+   "cell": [
+    16,
+    16
+   ],
+   "columns": 6,
+   "anchor": [
+    8,
+    15
+   ],
+   "collision": [
+    0,
+    6,
+    16,
+    10
+   ],
+   "animations": {
+    "static": {
+     "row": 0,
+     "frames": 1,
+     "fps": 1,
+     "loop": false
+    },
+    "retract_cycle": {
+     "row": 1,
+     "frames": 6,
+     "fps": 8,
+     "loop": true
+    }
+   },
+   "note": "floor spikes; rotate the node for wall/ceiling. Damage only while t>=0.6 (frames 0-1 of cycle)."
+  },
+  "moving_platform": {
+   "sheet": "res://assets/props/moving_platform.png",
+   "cell": [
+    48,
+    16
+   ],
+   "columns": 2,
+   "anchor": [
+    24,
+    3
+   ],
+   "collision": [
+    1,
+    3,
+    46,
+    6
+   ],
+   "animations": {
+    "idle": {
+     "row": 0,
+     "frames": 2,
+     "fps": 4,
+     "loop": true
+    }
+   },
+   "note": "solid or one-way; anchor = top surface centre"
+  },
+  "coin_drop": {
+   "sheet": "res://assets/props/coin_drop.png",
+   "cell": [
+    16,
+    16
+   ],
+   "columns": 6,
+   "anchor": [
+    8,
+    13
+   ],
+   "collision": [
+    3,
+    3,
+    10,
+    11
+   ],
+   "animations": {
+    "spin": {
+     "row": 0,
+     "frames": 6,
+     "fps": 12,
+     "loop": true
+    }
+   }
+  },
+  "potion_drop": {
+   "sheet": "res://assets/props/potion_drop.png",
+   "cell": [
+    16,
+    16
+   ],
+   "columns": 4,
+   "anchor": [
+    8,
+    14
+   ],
+   "collision": [
+    4,
+    4,
+    9,
+    11
+   ],
+   "animations": {
+    "health": {
+     "row": 0,
+     "frames": 4,
+     "fps": 6,
+     "loop": true
+    },
+    "mana": {
+     "row": 1,
+     "frames": 4,
+     "fps": 6,
+     "loop": true
+    },
+    "swift": {
+     "row": 2,
+     "frames": 4,
+     "fps": 6,
+     "loop": true
+    }
+   }
+  },
+  "merchant": {
+   "sheet": "res://assets/props/merchant.png",
+   "cell": [
+    48,
+    48
+   ],
+   "columns": 4,
+   "anchor": [
+    24,
+    46
+   ],
+   "collision": null,
+   "animations": {
+    "idle": {
+     "row": 0,
+     "frames": 4,
+     "fps": 4,
+     "loop": true
+    }
+   },
+   "note": "NPC 'Pell the Wandering Moth' - talk/shop trigger"
+  },
+  "signpost": {
+   "sheet": "res://assets/props/signpost.png",
+   "cell": [
+    32,
+    32
+   ],
+   "columns": 1,
+   "anchor": [
+    16,
+    31
+   ],
+   "collision": null,
+   "animations": {
+    "idle": {
+     "row": 0,
+     "frames": 1,
+     "fps": 1,
+     "loop": false
+    }
+   }
+  },
+  "lever": {
+   "sheet": "res://assets/props/lever.png",
+   "cell": [
+    16,
+    16
+   ],
+   "columns": 3,
+   "anchor": [
+    8,
+    14
+   ],
+   "collision": null,
+   "animations": {
+    "off": {
+     "row": 0,
+     "frames": 1,
+     "fps": 1,
+     "loop": false
+    },
+    "pull": {
+     "row": 1,
+     "frames": 3,
+     "fps": 12,
+     "loop": false
+    },
+    "on": {
+     "row": 2,
+     "frames": 1,
+     "fps": 1,
+     "loop": false
+    }
+   },
+   "note": "floor switch that opens gates; interact (up) or strike it"
+  },
+  "forge": {
+   "sheet": "res://assets/props/forge.png",
+   "cell": [
+    48,
+    48
+   ],
+   "columns": 4,
+   "anchor": [
+    24,
+    46
+   ],
+   "collision": null,
+   "animations": {
+    "idle": {
+     "row": 0,
+     "frames": 4,
+     "fps": 8,
+     "loop": true
+    }
+   },
+   "note": "hub forge + anvil: crafting, upgrades, rerolls, salvage"
+  },
+  "stash_chest": {
+   "sheet": "res://assets/props/stash_chest.png",
+   "cell": [
+    32,
+    32
+   ],
+   "columns": 1,
+   "anchor": [
+    16,
+    31
+   ],
+   "collision": null,
+   "animations": {
+    "closed": {
+     "row": 0,
+     "frames": 1,
+     "fps": 1,
+     "loop": false
+    },
+    "open": {
+     "row": 1,
+     "frames": 1,
+     "fps": 1,
+     "loop": false
+    }
+   },
+   "note": "personal stash: shared by all of a player's characters"
+  },
+  "notice_board": {
+   "sheet": "res://assets/props/notice_board.png",
+   "cell": [
+    32,
+    48
+   ],
+   "columns": 4,
+   "anchor": [
+    16,
+    46
+   ],
+   "collision": null,
+   "animations": {
+    "idle": {
+     "row": 0,
+     "frames": 4,
+     "fps": 3,
+     "loop": true
+    }
+   },
+   "note": "bounty notice board"
+  },
+  "waypoint": {
+   "sheet": "res://assets/props/waypoint.png",
+   "cell": [
+    32,
+    48
+   ],
+   "columns": 6,
+   "anchor": [
+    16,
+    47
+   ],
+   "collision": null,
+   "animations": {
+    "dormant": {
+     "row": 0,
+     "frames": 1,
+     "fps": 1,
+     "loop": false
+    },
+    "lit": {
+     "row": 1,
+     "frames": 6,
+     "fps": 10,
+     "loop": true
+    }
+   },
+   "note": "fast-travel beacon: touch to light (per character), Up = rest / travel menu"
+  },
+  "steam_vent": {
+   "sheet": "res://assets/props/steam_vent.png",
+   "cell": [
+    16,
+    16
+   ],
+   "columns": 4,
+   "anchor": [
+    8,
+    15
+   ],
+   "collision": null,
+   "animations": {
+    "idle": {
+     "row": 0,
+     "frames": 1,
+     "fps": 1,
+     "loop": false
+    },
+    "warn": {
+     "row": 1,
+     "frames": 4,
+     "fps": 12,
+     "loop": true
+    },
+    "blast": {
+     "row": 2,
+     "frames": 2,
+     "fps": 12,
+     "loop": true
+    }
+   },
+   "note": "floor vent; warn 0.8 s before each blast (wall-clock cycle, shared by every player)"
+  },
+  "steam_column": {
+   "sheet": "res://assets/props/steam_column.png",
+   "cell": [
+    16,
+    64
+   ],
+   "columns": 4,
+   "anchor": [
+    8,
+    63
+   ],
+   "collision": null,
+   "animations": {
+    "blast": {
+     "row": 0,
+     "frames": 4,
+     "fps": 12,
+     "loop": true
+    }
+   },
+   "note": "scalding steam column (4 tiles), scaled to the vent's height"
+  },
+  "crumble_ledge": {
+   "sheet": "res://assets/props/crumble_ledge.png",
+   "cell": [
+    16,
+    16
+   ],
+   "columns": 3,
+   "anchor": [
+    8,
+    0
+   ],
+   "collision": [
+    0,
+    0,
+    16,
+    6
+   ],
+   "animations": {
+    "solid": {
+     "row": 0,
+     "frames": 1,
+     "fps": 1,
+     "loop": false
+    },
+    "shake": {
+     "row": 1,
+     "frames": 2,
+     "fps": 16,
+     "loop": true
+    },
+    "fall": {
+     "row": 2,
+     "frames": 3,
+     "fps": 12,
+     "loop": false
+    },
+    "gone": {
+     "row": 3,
+     "frames": 1,
+     "fps": 1,
+     "loop": false
+    },
+    "reform": {
+     "row": 4,
+     "frames": 3,
+     "fps": 8,
+     "loop": false
+    }
+   },
+   "note": "one-way ledge (top 6 px); anchor = walk surface centre"
+  },
+  "conveyor": {
+   "sheet": "res://assets/props/conveyor.png",
+   "cell": [
+    16,
+    16
+   ],
+   "columns": 4,
+   "anchor": [
+    8,
+    15
+   ],
+   "collision": [
+    0,
+    8,
+    16,
+    8
+   ],
+   "animations": {
+    "run": {
+     "row": 0,
+     "frames": 4,
+     "fps": 12,
+     "loop": true
+    }
+   },
+   "note": "solid belt (bottom half of the cell); flipped for left-running belts"
+  },
+  "furnace": {
+   "sheet": "res://assets/props/furnace.png",
+   "cell": [
+    48,
+    48
+   ],
+   "columns": 4,
+   "anchor": [
+    24,
+    47
+   ],
+   "collision": null,
+   "animations": {
+    "idle": {
+     "row": 0,
+     "frames": 4,
+     "fps": 6,
+     "loop": true
+    }
+   }
+  },
+  "anvil_stack": {
+   "sheet": "res://assets/props/anvil_stack.png",
+   "cell": [
+    32,
+    32
+   ],
+   "columns": 1,
+   "anchor": [
+    16,
+    31
+   ],
+   "collision": null,
+   "animations": {
+    "idle": {
+     "row": 0,
+     "frames": 1,
+     "fps": 1,
+     "loop": false
+    }
+   }
+  },
+  "crucible": {
+   "sheet": "res://assets/props/crucible.png",
+   "cell": [
+    32,
+    32
+   ],
+   "columns": 4,
+   "anchor": [
+    16,
+    31
+   ],
+   "collision": null,
+   "animations": {
+    "idle": {
+     "row": 0,
+     "frames": 4,
+     "fps": 5,
+     "loop": true
+    }
+   }
+  },
+  "chain_hoist": {
+   "sheet": "res://assets/props/chain_hoist.png",
+   "cell": [
+    32,
+    48
+   ],
+   "columns": 4,
+   "anchor": [
+    16,
+    -16
+   ],
+   "collision": null,
+   "animations": {
+    "idle": {
+     "row": 0,
+     "frames": 4,
+     "fps": 3,
+     "loop": true
+    }
+   },
+   "note": "hangs from the ceiling: place it in the air cell under the ceiling (anchor 16 px above the cell top = the ceiling)"
+  },
+  "pipe_valve": {
+   "sheet": "res://assets/props/pipe_valve.png",
+   "cell": [
+    32,
+    32
+   ],
+   "columns": 4,
+   "anchor": [
+    16,
+    31
+   ],
+   "collision": null,
+   "animations": {
+    "idle": {
+     "row": 0,
+     "frames": 4,
+     "fps": 4,
+     "loop": true
+    }
+   }
+  },
+  "node_vein": {
+   "sheet": "res://assets/props/node_vein.png",
+   "cell": [
+    32,
+    32
+   ],
+   "columns": 4,
+   "anchor": [
+    16,
+    31
+   ],
+   "collision": null,
+   "animations": {
+    "copper": {
+     "row": 0,
+     "frames": 4,
+     "fps": 4,
+     "loop": true
+    },
+    "iron": {
+     "row": 1,
+     "frames": 4,
+     "fps": 4,
+     "loop": true
+    },
+    "prism": {
+     "row": 2,
+     "frames": 4,
+     "fps": 4,
+     "loop": true
+    },
+    "glowquartz": {
+     "row": 3,
+     "frames": 4,
+     "fps": 4,
+     "loop": true
+    },
+    "cinderite": {
+     "row": 4,
+     "frames": 4,
+     "fps": 4,
+     "loop": true
+    },
+    "starsteel": {
+     "row": 5,
+     "frames": 4,
+     "fps": 4,
+     "loop": true
+    },
+    "galeglass": {
+     "row": 6,
+     "frames": 4,
+     "fps": 4,
+     "loop": true
+    },
+    "spent": {
+     "row": 7,
+     "frames": 1,
+     "fps": 1,
+     "loop": false
+    }
+   },
+   "note": "ore vein / crystal seam (Delving); one row per kind, `spent` while it regrows"
+  },
+  "node_plant": {
+   "sheet": "res://assets/props/node_plant.png",
+   "cell": [
+    24,
+    24
+   ],
+   "columns": 4,
+   "anchor": [
+    12,
+    23
+   ],
+   "collision": null,
+   "animations": {
+    "moss": {
+     "row": 0,
+     "frames": 4,
+     "fps": 3,
+     "loop": true
+    },
+    "hearthleaf": {
+     "row": 1,
+     "frames": 4,
+     "fps": 3,
+     "loop": true
+    },
+    "bellcap": {
+     "row": 2,
+     "frames": 4,
+     "fps": 3,
+     "loop": true
+    },
+    "glimmercap": {
+     "row": 3,
+     "frames": 4,
+     "fps": 3,
+     "loop": true
+    },
+    "prismbloom": {
+     "row": 4,
+     "frames": 4,
+     "fps": 3,
+     "loop": true
+    },
+    "ashmoss": {
+     "row": 5,
+     "frames": 4,
+     "fps": 3,
+     "loop": true
+    },
+    "emberroot": {
+     "row": 6,
+     "frames": 4,
+     "fps": 3,
+     "loop": true
+    },
+    "windthistle": {
+     "row": 7,
+     "frames": 4,
+     "fps": 3,
+     "loop": true
+    },
+    "spent": {
+     "row": 8,
+     "frames": 1,
+     "fps": 1,
+     "loop": false
+    }
+   },
+   "note": "herbs, fungi and mosses (Foraging)"
+  },
+  "node_pool": {
+   "sheet": "res://assets/props/node_pool.png",
+   "cell": [
+    48,
+    16
+   ],
+   "columns": 4,
+   "anchor": [
+    24,
+    15
+   ],
+   "collision": null,
+   "animations": {
+    "mud": {
+     "row": 0,
+     "frames": 4,
+     "fps": 4,
+     "loop": true
+    },
+    "deep": {
+     "row": 1,
+     "frames": 4,
+     "fps": 4,
+     "loop": true
+    },
+    "glow": {
+     "row": 2,
+     "frames": 4,
+     "fps": 4,
+     "loop": true
+    },
+    "slag": {
+     "row": 3,
+     "frames": 4,
+     "fps": 4,
+     "loop": true
+    },
+    "sky": {
+     "row": 4,
+     "frames": 4,
+     "fps": 4,
+     "loop": true
+    },
+    "spent": {
+     "row": 5,
+     "frames": 1,
+     "fps": 1,
+     "loop": false
+    }
+   },
+   "note": "fishing pool (Angling): a basin on the floor, 3 tiles wide"
+  },
+  "node_scrap": {
+   "sheet": "res://assets/props/node_scrap.png",
+   "cell": [
+    32,
+    24
+   ],
+   "columns": 2,
+   "anchor": [
+    16,
+    23
+   ],
+   "collision": null,
+   "animations": {
+    "roots": {
+     "row": 0,
+     "frames": 2,
+     "fps": 3,
+     "loop": true
+    },
+    "wagon": {
+     "row": 1,
+     "frames": 2,
+     "fps": 3,
+     "loop": true
+    },
+    "fossil": {
+     "row": 2,
+     "frames": 2,
+     "fps": 3,
+     "loop": true
+    },
+    "engine": {
+     "row": 3,
+     "frames": 2,
+     "fps": 3,
+     "loop": true
+    },
+    "boiler": {
+     "row": 4,
+     "frames": 2,
+     "fps": 3,
+     "loop": true
+    },
+    "chime": {
+     "row": 5,
+     "frames": 2,
+     "fps": 3,
+     "loop": true
+    },
+    "spent": {
+     "row": 6,
+     "frames": 1,
+     "fps": 1,
+     "loop": false
+    }
+   },
+   "note": "roots, wrecks and machinery (Scrounging)"
+  },
+  "kitchen_hearth": {
+   "sheet": "res://assets/props/kitchen_hearth.png",
+   "cell": [
+    48,
+    48
+   ],
+   "columns": 4,
+   "anchor": [
+    24,
+    47
+   ],
+   "collision": null,
+   "animations": {
+    "idle": {
+     "row": 0,
+     "frames": 4,
+     "fps": 6,
+     "loop": true
+    }
+   },
+   "note": "hub kitchen (Hearthcraft station)"
+  },
+  "copper_still": {
+   "sheet": "res://assets/props/copper_still.png",
+   "cell": [
+    32,
+    40
+   ],
+   "columns": 4,
+   "anchor": [
+    16,
+    39
+   ],
+   "collision": null,
+   "animations": {
+    "idle": {
+     "row": 0,
+     "frames": 4,
+     "fps": 5,
+     "loop": true
+    }
+   },
+   "note": "the still (Stillwork station)"
+  },
+  "campfire": {
+   "sheet": "res://assets/props/campfire.png",
+   "cell": [
+    32,
+    24
+   ],
+   "columns": 4,
+   "anchor": [
+    16,
+    23
+   ],
+   "collision": null,
+   "animations": {
+    "idle": {
+     "row": 0,
+     "frames": 4,
+     "fps": 8,
+     "loop": true
+    }
+   },
+   "note": "camp-fire at rest spots (Hearthcraft, feasts)"
+  },
+  "event_beacon": {
+   "sheet": "res://assets/props/event_beacon.png",
+   "cell": [
+    32,
+    64
+   ],
+   "columns": 6,
+   "anchor": [
+    16,
+    63
+   ],
+   "collision": null,
+   "animations": {
+    "dormant": {
+     "row": 0,
+     "frames": 1,
+     "fps": 1,
+     "loop": false
+    },
+    "lit": {
+     "row": 1,
+     "frames": 6,
+     "fps": 9,
+     "loop": true
+    },
+    "triumph": {
+     "row": 2,
+     "frames": 6,
+     "fps": 12,
+     "loop": true
+    }
+   },
+   "note": "world-event beacon (Lantern Vigil / Elite Hunt ground); creatures converge on it"
+  },
+  "gust_vane": {
+   "sheet": "res://assets/props/gust_vane.png",
+   "cell": [
+    16,
+    48
+   ],
+   "columns": 4,
+   "anchor": [
+    8,
+    47
+   ],
+   "collision": null,
+   "animations": {
+    "idle": {
+     "row": 0,
+     "frames": 1,
+     "fps": 1,
+     "loop": false
+    },
+    "warn": {
+     "row": 1,
+     "frames": 4,
+     "fps": 14,
+     "loop": true
+    },
+    "blow": {
+     "row": 2,
+     "frames": 4,
+     "fps": 14,
+     "loop": true
+    }
+   },
+   "note": "Galewell gust lane marker at the lane's bottom-left cell: limp, flutters (warning), streams (blowing)"
+  },
+  "gust_streak": {
+   "sheet": "res://assets/props/gust_streak.png",
+   "cell": [
+    24,
+    6
+   ],
+   "columns": 1,
+   "anchor": [
+    12,
+    3
+   ],
+   "collision": null,
+   "animations": {
+    "idle": {
+     "row": 0,
+     "frames": 1,
+     "fps": 1,
+     "loop": false
+    }
+   },
+   "note": "additive wind streak scattered over gust lanes"
+  },
+  "updraft_grate": {
+   "sheet": "res://assets/props/updraft_grate.png",
+   "cell": [
+    32,
+    16
+   ],
+   "columns": 4,
+   "anchor": [
+    8,
+    15
+   ],
+   "collision": null,
+   "animations": {
+    "idle": {
+     "row": 0,
+     "frames": 1,
+     "fps": 1,
+     "loop": false
+    },
+    "on": {
+     "row": 1,
+     "frames": 4,
+     "fps": 10,
+     "loop": true
+    }
+   },
+   "note": "updraft base (2 tiles wide from the object's cell)"
+  },
+  "updraft_column": {
+   "sheet": "res://assets/props/updraft_column.png",
+   "cell": [
+    32,
+    64
+   ],
+   "columns": 6,
+   "anchor": [
+    16,
+    63
+   ],
+   "collision": null,
+   "animations": {
+    "rise": {
+     "row": 0,
+     "frames": 6,
+     "fps": 12,
+     "loop": true
+    }
+   },
+   "note": "rising wind column (4 tiles), stretched to the updraft's height; additive"
+  },
+  "sounding_well": {
+   "sheet": "res://assets/props/sounding_well.png",
+   "cell": [
+    48,
+    48
+   ],
+   "columns": 4,
+   "anchor": [
+    24,
+    47
+   ],
+   "collision": null,
+   "animations": {
+    "idle": {
+     "row": 0,
+     "frames": 4,
+     "fps": 3,
+     "loop": true
+    },
+    "active": {
+     "row": 1,
+     "frames": 4,
+     "fps": 8,
+     "loop": true
+    }
+   },
+   "note": "the Sounding (endgame entrance): Up = start / join a run"
+  },
+  "windbanner": {
+   "sheet": "res://assets/props/windbanner.png",
+   "cell": [
+    32,
+    64
+   ],
+   "columns": 6,
+   "anchor": [
+    6,
+    63
+   ],
+   "collision": null,
+   "animations": {
+    "idle": {
+     "row": 0,
+     "frames": 6,
+     "fps": 8,
+     "loop": true
+    }
+   }
+  },
+  "chime_post": {
+   "sheet": "res://assets/props/chime_post.png",
+   "cell": [
+    32,
+    48
+   ],
+   "columns": 4,
+   "anchor": [
+    16,
+    47
+   ],
+   "collision": null,
+   "animations": {
+    "idle": {
+     "row": 0,
+     "frames": 4,
+     "fps": 4,
+     "loop": true
+    }
+   }
+  },
+  "rope_post": {
+   "sheet": "res://assets/props/rope_post.png",
+   "cell": [
+    16,
+    32
+   ],
+   "columns": 1,
+   "anchor": [
+    8,
+    31
+   ],
+   "collision": null,
+   "animations": {
+    "idle": {
+     "row": 0,
+     "frames": 1,
+     "fps": 1,
+     "loop": false
+    }
+   }
+  },
+  "trial_gate": {
+   "sheet": "res://assets/props/trial_gate.png",
+   "cell": [
+    48,
+    64
+   ],
+   "columns": 6,
+   "anchor": [
+    24,
+    63
+   ],
+   "collision": null,
+   "animations": {
+    "idle": {
+     "row": 0,
+     "frames": 6,
+     "fps": 6,
+     "loop": true
+    }
+   },
+   "note": "the Trial Gate (Lanternrest): Up = the trial board"
+  },
+  "trial_bell": {
+   "sheet": "res://assets/props/trial_bell.png",
+   "cell": [
+    32,
+    48
+   ],
+   "columns": 4,
+   "anchor": [
+    16,
+    47
+   ],
+   "collision": null,
+   "animations": {
+    "idle": {
+     "row": 0,
+     "frames": 1,
+     "fps": 1,
+     "loop": false
+    },
+    "ring": {
+     "row": 1,
+     "frames": 4,
+     "fps": 10,
+     "loop": true
+    }
+   },
+   "note": "a trial room's bell: Up = begin / leave"
+  },
+  "trial_plate": {
+   "sheet": "res://assets/props/trial_plate.png",
+   "cell": [
+    16,
+    16
+   ],
+   "columns": 4,
+   "anchor": [
+    8,
+    15
+   ],
+   "collision": null,
+   "animations": {
+    "off": {
+     "row": 0,
+     "frames": 1,
+     "fps": 1,
+     "loop": false
+    },
+    "held": {
+     "row": 1,
+     "frames": 4,
+     "fps": 10,
+     "loop": true
+    },
+    "open": {
+     "row": 2,
+     "frames": 1,
+     "fps": 1,
+     "loop": false
+    }
+   },
+   "note": "Twinlock Vault pressure plate (off / held / its lock open)"
+  },
+  "trial_lantern": {
+   "sheet": "res://assets/props/trial_lantern.png",
+   "cell": [
+    16,
+    24
+   ],
+   "columns": 6,
+   "anchor": [
+    8,
+    23
+   ],
+   "collision": null,
+   "animations": {
+    "lit": {
+     "row": 0,
+     "frames": 6,
+     "fps": 9,
+     "loop": true
+    },
+    "held": {
+     "row": 1,
+     "frames": 6,
+     "fps": 9,
+     "loop": true
+    }
+   },
+   "note": "Gloam Crossing's lantern (on the ground / carried)"
+  },
+  "trial_altar": {
+   "sheet": "res://assets/props/trial_altar.png",
+   "cell": [
+    32,
+    32
+   ],
+   "columns": 6,
+   "anchor": [
+    16,
+    31
+   ],
+   "collision": null,
+   "animations": {
+    "idle": {
+     "row": 0,
+     "frames": 1,
+     "fps": 1,
+     "loop": false
+    },
+    "lit": {
+     "row": 1,
+     "frames": 6,
+     "fps": 9,
+     "loop": true
+    }
+   },
+   "note": "Gloam Crossing's altar (the lantern's goal)"
+  },
+  "lodge_door": {
+   "sheet": "res://assets/props/lodge_door.png",
+   "cell": [
+    32,
+    48
+   ],
+   "columns": 4,
+   "anchor": [
+    16,
+    47
+   ],
+   "collision": null,
+   "animations": {
+    "idle": {
+     "row": 0,
+     "frames": 4,
+     "fps": 4,
+     "loop": true
+    }
+   },
+   "note": "a lodging door: in the hub Up = your lodging / visit; in a room Up = leave"
+  },
+  "lodge_cart": {
+   "sheet": "res://assets/props/lodge_cart.png",
+   "cell": [
+    48,
+    40
+   ],
+   "columns": 2,
+   "anchor": [
+    24,
+    39
+   ],
+   "collision": null,
+   "animations": {
+    "idle": {
+     "row": 0,
+     "frames": 2,
+     "fps": 2,
+     "loop": true
+    }
+   },
+   "note": "the furnisher's cart (Lanternrest): Up = buy furnishings"
+  },
+  "lodge_ledger": {
+   "sheet": "res://assets/props/lodge_ledger.png",
+   "cell": [
+    32,
+    32
+   ],
+   "columns": 2,
+   "anchor": [
+    16,
+    31
+   ],
+   "collision": null,
+   "animations": {
+    "idle": {
+     "row": 0,
+     "frames": 2,
+     "fps": 1,
+     "loop": true
+    }
+   },
+   "note": "a lodging's ledger: decorate, styles, the door, the guest book"
+  },
+  "dressing_mirror": {
+   "sheet": "res://assets/props/dressing_mirror.png",
+   "cell": [
+    32,
+    48
+   ],
+   "columns": 4,
+   "anchor": [
+    16,
+    46
+   ],
+   "collision": null,
+   "animations": {
+    "idle": {
+     "row": 0,
+     "frames": 4,
+     "fps": 4,
+     "loop": true
+    }
+   },
+   "note": "hub dressing mirror: opens the dressing room (tools/artgen/cos_catalog.py)"
+  }
+ }
+}

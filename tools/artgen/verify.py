@@ -1,5 +1,6 @@
 """Mechanical checks on generated assets. Run: python tools/artgen/verify.py
-Exits non-zero if anything fails."""
+Exits non-zero if anything fails. `--reproduce` also regenerates everything into a temporary
+folder and compares it with the committed files byte for byte (reproduce.py, about a minute)."""
 import json
 import os
 import sys
@@ -429,6 +430,20 @@ for name, n, cw, ch in (("walls", len(fd["walls"]), 32, 32), ("floors", len(fd["
         if not a[:, k * cw:(k + 1) * cw, 3].any():
             errs.append(f"lodgings/{name}.png: empty cell {k}")
 info.append(f"lodgings: {len(fd['furnishings'])} furnishings, {len(fd['walls'])} walls, {len(fd['floors'])} floors")
+
+# --- layouts, shared code, reproducibility -------------------------------------
+import layout  # noqa: E402
+errs += layout.differences()
+import test_artkit  # noqa: E402
+errs += test_artkit.failures()
+for base, _, files in os.walk(ROOT):
+    for f in files:
+        if f.endswith(".png") and f + ".import" not in files:
+            errs.append(f"{os.path.relpath(os.path.join(base, f), ROOT)}: no .import file (run godot --import)")
+if "--reproduce" in sys.argv:
+    import reproduce
+    errs += reproduce.differences()
+    info.append("reproduce: compared a full generate with the committed files")
 
 print("\n".join(info))
 print("\n".join(errs) if errs else "ALL CHECKS PASSED")

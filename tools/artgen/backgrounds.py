@@ -9,6 +9,7 @@ import numpy as np
 from PIL import Image
 
 import raster as R
+import redraw
 from palette import *  # noqa: F401,F403
 
 BW, BH = 640, 360
@@ -325,7 +326,8 @@ def build(out_root):
     meta = {"size": [BW, BH], "tile_x": True, "layers": []}
     for biome, layers in sets:
         for name, fn, f in layers:
-            Image.fromarray(fn(), "RGBA").save(os.path.join(d, name + ".png"))
+            fn = redraw.tables()["BACKGROUNDS"].get(name, fn)
+            Image.fromarray(redraw.pixels(fn()), "RGBA").save(os.path.join(d, name + ".png"))
             meta["layers"].append({"name": name, "biome": biome, "path": f"res://assets/backgrounds/{name}.png",
                                    "suggested_motion_scale": f,
                                    "note": "draw in front of gameplay" if f > 1 else "behind gameplay"})

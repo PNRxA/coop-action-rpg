@@ -15,6 +15,7 @@ import numpy as np
 from PIL import Image
 
 import raster as R
+import redraw
 from painter import Painter, ramp
 from palette import *  # noqa: F401,F403
 
@@ -980,6 +981,11 @@ def build_biome(out_root, key):
             "below vine" if name.startswith("vine") else "floor")
         meta["tiles"].append({"name": name, "atlas": [c, r], "kind": "decoration", "collision": "none",
                               "attach": attach, "light": name in ("lantern", "mushrooms", "crystal")})
+    draw = redraw.tables()["TILES"].get(key)
+    if draw:
+        for t in meta["tiles"]:
+            c, r = t["atlas"]
+            sheet[r * T:(r + 1) * T, c * T:(c + 1) * T] = redraw.pixels(draw(t))
     Image.fromarray(sheet, "RGBA").save(os.path.join(d, f"{B['file']}.png"))
     with open(os.path.join(d, f"{B['file']}.json"), "w") as f:
         json.dump(meta, f, indent=2)

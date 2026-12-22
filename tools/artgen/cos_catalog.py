@@ -24,7 +24,6 @@ from palette import hx
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.abspath(os.path.join(HERE, "..", ".."))
-DATA = os.path.join(REPO, "godot", "data", "cosmetics.json")
 
 SLOT = {"cape": "Cape", "body": "Body", "bottom": "Bottom", "top": "Top", "face": "Face",
         "hair": "Hair", "headgear": "Headgear", "weapon": "Weapon", "brows": "Brows",
@@ -541,9 +540,7 @@ def thumbnails(out_root, cat, dyes):
             look[layer] = (num, (255, 255, 255), dyes["tanbark"], d[2], 0)
         if layer == "weapon":
             look[layer] = (num, (255, 255, 255))
-        sheet, glow = C.compose(look)
-        r0, c0 = (1, 1) if layer == "cape" else (0, 0)
-        frame = C.over(C.cell(sheet, r0, c0), C.cell(glow, r0, c0))
+        frame = C.over(*C.compose(look, (1, 1) if layer == "cape" else (0, 0)))
         if layer in ("face", "mouth", "brows"):
             small = frame[9:25, 18:34]
             crop = np.repeat(np.repeat(small, 2, axis=0), 2, axis=1)
@@ -717,9 +714,11 @@ def mirror(out_root):
 
 def build(out_root):
     import companions_art
-    mirror(out_root)
+    import redraw
+    if "dressing_mirror" not in redraw.tables()["PROPS"]:
+        mirror(out_root)
     cat = catalogue()
-    with open(DATA, "w") as f:
+    with open(os.path.join(out_root, "..", "data", "cosmetics.json"), "w") as f:
         json.dump(cat, f, indent=1)
         f.write("\n")
     thumbnails(out_root, cat, dye_table())

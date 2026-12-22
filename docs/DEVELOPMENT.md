@@ -234,7 +234,10 @@ The relay server Docker image: `just docker`, or `docker compose up -d` ([HOSTIN
 ## Art and audio
 
 - `tools/artgen/`: procedural pixel art for every sprite, tile and UI element, plus the app
-  icon ([its README](../tools/artgen/README.md)).
+  icon ([its README](../tools/artgen/README.md)). Style rules: [ART_STYLE.md](ART_STYLE.md); what
+  the art pass has done and what is left: [ART_PASS.md](ART_PASS.md). `python3
+  tools/artgen/verify.py --reproduce` checks the sheets and that a full generate gives the
+  committed files byte for byte (CI runs it; Pillow and numpy are pinned in `requirements.txt`).
 - `tools/audiogen/`: regenerates sound effects and music from prompts
   ([its README](../tools/audiogen/README.md)).
 - The asset specification is [ASSETS.md](ASSETS.md).

@@ -154,12 +154,13 @@ def write_image_import(png_path):
         f.write(IMPORT_TEMPLATE.format(uid=uid))
 
 
-def build(out_root):
+def write_sheets(out_root, only=None, frames=None):
+    """Renders the sheets (and masks) of `layer_files()[i]` for i in `only`; returns the paths."""
     croot = os.path.join(out_root, "characters")
-    frames = _frames()
-    sheets = {}
+    frames = frames or _frames()
     written = set()
-    for layer, stem, vi in layer_files():
+    files = layer_files()
+    for layer, stem, vi in files if only is None else [files[i] for i in only]:
         sheet, mask = render_sheet(layer, vi, frames)
         d = os.path.join(croot, layer)
         os.makedirs(d, exist_ok=True)
@@ -172,7 +173,6 @@ def build(out_root):
             Image.fromarray(mask, "RGBA").save(mpath)
             write_image_import(mpath)
             written.add(mpath)
-        sheets[stem] = sheet
         if layer == "headgear" and P.VARIANTS[layer][vi][0] not in HAIR_KEEP:
             cut = hair_cut_sheet(sheet, frames)
             if cut is not None:
@@ -180,6 +180,14 @@ def build(out_root):
                 Image.fromarray(cut, "RGBA").save(cpath)
                 write_image_import(cpath)
                 written.add(cpath)
+    return written
+
+
+def build(out_root, written=None):
+    """All sheets and manifests. `written`: the sheets are already drawn (`generate.py -j`)."""
+    croot = os.path.join(out_root, "characters")
+    if written is None:
+        written = write_sheets(out_root)
     # stale files (renumbered hair_back, masks of parts that lost their channels)
     for layer in P.LAYERS:
         d = os.path.join(croot, layer)
@@ -248,4 +256,3 @@ def build(out_root):
     parts["hair_back_rule"] = "hair_back_NN belongs to hair_NN and is shown only with it."
     with open(os.path.join(croot, "parts.json"), "w") as f:
         json.dump(parts, f, indent=2)
-    return sheets

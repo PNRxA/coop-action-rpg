@@ -1,7 +1,7 @@
 # Checks.
 #
 # - every push to main / pull request: Rust (fmt, clippy, tests) and, in parallel, the "core"
-#   smoke stages (scripts/smoke.sh core). Docs-only changes skip both.
+#   smoke stages (scripts/smoke.sh core); the art checks (tools/artgen/verify.py --reproduce). Docs-only changes skip them.
 # - nightly (and manual runs): the full smoke suite, split over two runners, and the perf
 #   budgets (release build, scripts/perf.sh --check budget) on a runner of their own.
 #
@@ -51,6 +51,20 @@ jobs:
         run: cargo clippy --workspace --all-targets -- -D warnings
       - name: test
         run: cargo test --workspace
+
+  art:
+    name: art (verify, reproduce)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      # Pinned Pillow and numpy: a full generate has to give the committed files byte for byte.
+      - name: Install Pillow and numpy
+        run: |
+          python3 -m venv "$RUNNER_TEMP/art"
+          "$RUNNER_TEMP/art/bin/pip" install -q -r tools/artgen/requirements.txt
+      - name: Checks and reproducibility
+        run: '"$RUNNER_TEMP/art/bin/python" tools/artgen/verify.py --reproduce'
 
   smoke:
     name: smoke (${{ matrix.shard.name }})
