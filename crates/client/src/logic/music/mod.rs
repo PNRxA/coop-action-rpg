@@ -16,3 +16,11 @@ pub mod wire;
 pub use catalog::Instrument;
 pub use save::{MusicSave, OwnTune};
 pub use scale::Mode;
+
+/// The machine's clock (Unix ms) at local second `at`, when it is `now` (timing logs of tests).
+pub fn music_unix_ms(at: f64, now: f64) -> f64 {
+    let unix = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_or(0.0, |d| d.as_secs_f64() * 1000.0);
+    unix + (at - now) * 1000.0
+}

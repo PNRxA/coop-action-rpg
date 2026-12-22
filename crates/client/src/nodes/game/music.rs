@@ -78,7 +78,7 @@ pub(in crate::nodes::game) struct MusicSession {
     pub(super) book: Option<super::music_book::Book>,
     out: Option<Instrument>,
     outbox: Outbox,
-    clock: SharedClock,
+    pub(super) clock: SharedClock,
     asked: u32,
     ask_t: f32,
     pub(super) beat: BeatState,
@@ -104,7 +104,7 @@ pub(in crate::nodes::game) struct MusicSession {
     together: BTreeSet<String>,
     /// Asked for from the emote wheel.
     pub ask: bool,
-    test: super::music_test::MusicTest,
+    pub(super) test: super::music_test::MusicTest,
     pub(super) found: super::music_found::Found,
 }
 
@@ -940,6 +940,7 @@ impl Game {
                 s.music.playback = None;
             }
             s.music.outbox.play(k);
+            s.music.test.played(k);
             self.music_stroke(s, inst, k, true);
         }
         for a in acts {

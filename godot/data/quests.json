@@ -3472,6 +3472,138 @@
      }
     ]
    }
+  },
+  "nobody_came_back": {
+   "name": "Nobody Came Back For It",
+   "kind": "side",
+   "giver": "odile",
+   "available": {
+    "done": "kindred_flames"
+   },
+   "summary": "Odile's shelf of things nobody collected holds a reed whistle, eleven years unclaimed, and a sheet of Wick's tune. She would like to hear it once.",
+   "steps": [
+    {
+     "text": "Give it some air",
+     "objectives": [
+      {
+       "type": "music",
+       "text": "Play some notes by the shrine ({instrument}, or the emote wheel {emote})",
+       "what": "notes",
+       "near": "shrine",
+       "count": 12
+      },
+      {
+       "type": "music",
+       "text": "Play Wick's tune through, from the tune book {music_book} (optional)",
+       "what": "tune",
+       "tune": "wick_trims_the_flame",
+       "optional": true
+      },
+      {
+       "type": "talk",
+       "text": "Ask Odile if anybody came",
+       "npc": "odile"
+      }
+     ]
+    }
+   ],
+   "rewards": {
+    "coins": 60,
+    "xp": [
+     {
+      "skill": "kinship",
+      "rate": "small"
+     }
+    ]
+   }
+  },
+  "three_tunes": {
+   "name": "Three Tunes",
+   "kind": "side",
+   "giver": "odile",
+   "available": {
+    "done": "nobody_came_back"
+   },
+   "summary": "A box on Odile's shelf, left 'for whoever learns to read it'. She takes that to mean music, and she would like proof.",
+   "steps": [
+    {
+     "text": "Learn to read it",
+     "objectives": [
+      {
+       "type": "music",
+       "text": "Play written tunes through, from the tune book {music_book}",
+       "what": "tune",
+       "count": 3
+      },
+      {
+       "type": "music",
+       "text": "Play together with another player (optional)",
+       "what": "together",
+       "optional": true
+      },
+      {
+       "type": "talk",
+       "text": "Go back to Odile for the box",
+       "npc": "odile"
+      }
+     ]
+    }
+   ],
+   "rewards": {
+    "coins": 90,
+    "xp": [
+     {
+      "skill": "kinship",
+      "rate": "medium"
+     }
+    ]
+   }
+  },
+  "a_smaller_bellows": {
+   "name": "A Smaller Bellows",
+   "kind": "side",
+   "giver": "nell",
+   "available": {
+    "flag": "nell_rescued"
+   },
+   "summary": "Nell misses the bellows, though not the teeth. She is building one small enough to sing.",
+   "steps": [
+    {
+     "text": "Bring Nell the makings",
+     "objectives": [
+      {
+       "type": "deliver",
+       "text": "Bring Nell Rootwood for the frame (root tangles, wagons)",
+       "item": 1031,
+       "npc": "nell",
+       "count": 3
+      },
+      {
+       "type": "deliver",
+       "text": "Bring Nell Lurk Silk for the folds (Driplurks drop it)",
+       "item": 962,
+       "npc": "nell",
+       "count": 2
+      },
+      {
+       "type": "deliver",
+       "text": "Bring Nell Scrap Bundles for the straps (salvage gear)",
+       "item": 969,
+       "npc": "nell",
+       "count": 2
+      }
+     ]
+    }
+   ],
+   "rewards": {
+    "coins": 120,
+    "xp": [
+     {
+      "skill": "anvilwork",
+      "rate": "medium"
+     }
+    ]
+   }
   }
  }
 }

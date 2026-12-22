@@ -76,8 +76,11 @@ Ride the Breath (Tamsin, Vaulting: the high east ledge of the Chime Spires; the 
 Saves that finished Embers Home before act 4 existed start The Draught Below on load
 (`QuestSave::continue_chains`), and saves that finished First Breath start The Tide Turns;
 returning characters who already beat the Soughmother are placed at First Breath, those who beat
-the Falselight at The Last Crossing. **Side quests before act 4** (26), at least one per non-combat skill: Proof of the Hammer, Small
-Repairs (Anvilwork), Odile's Ledger (Gleaning), Candle Ends (Odile: the first companion), A Coin Well Spent, Jory's Dropped Pack, Jory's
+the Falselight at The Last Crossing. **Side quests before act 4** (30), at least one per non-combat skill: Proof of the Hammer, Small
+Repairs (Anvilwork), Odile's Ledger (Gleaning), Candle Ends (Odile: the first companion), A Place
+of Your Own (Odile: [LODGINGS.md](LODGINGS.md)), Nobody Came Back For It and Three Tunes (Odile: the
+Reed Whistle, then the Glowbars), A Smaller Bellows (Nell: the Bellowbox; instruments:
+[INSTRUMENTS.md](INSTRUMENTS.md)), A Coin Well Spent, Jory's Dropped Pack, Jory's
 Hot Goods (Haggling), Blank Spaces, Beacon Run (Wayfaring), Shoulder to Shoulder, Signal Fires
 (Kinship), Warm Hands (Tending), The Lamplighter's Dash (Stride, a timed run), Up the Flue
 (Vaulting, reach a ledge), Practice Makes Steady (tree nodes), Bottled Sparks (Emberlore), Grub
@@ -170,7 +173,8 @@ choice `when`s, and quest `available`:
 On dialogue lines (`do`, when shown), choices (`do`, when picked) and quest steps (`do`, when
 the step completes): `{"start": "q"}`, `{"retry": "q"}` (re-arm a failed race), `{"flag": "f"}`,
 `{"unflag": "f"}`, `{"give": {"item": 901, "n": 2}}`, `{"take": {...}}`, `{"coins": 50}`,
-`{"pay": 20}`, `{"open": "shop|forge|stash|board"}` (after the dialogue ends),
+`{"pay": 20}`, `{"open": "shop|forge|stash|board|instruments"}` (after the dialogue ends; `instruments` is what
+Jory sells),
 `{"waypoint": "zone"}`, `{"xp": {"skill": "stride", "rate": "medium", "mul": 1.5}}`,
 `{"title": "id"}`, `{"dye": "id"}`, `{"companion": "id"}`, `"skip_onboarding"`.
 
@@ -262,6 +266,7 @@ key tokens):
 | `feast` | `with_ally` | a camp-fire feast cooked (someone else ate it too) |
 | `combo` | | Kindred Strikes (hitting a foe an ally put a status on; [COOP.md](COOP.md)) |
 | `trade` | | a finished face-to-face trade |
+| `music` | `what` (`notes`/`tune`/`together`), `tune` (a tune id), `near` (as for `emote`) | playing an instrument: notes (they count in eights), a written tune played through well, playing together with another player |
 | `world_event` | `kind` (`vigil`/`hunt`/`rush`), `with_ally` | world events completed (goal reached; with another player there) |
 
 ### Skill XP (`skills.json` `quest_xp`)
@@ -270,7 +275,7 @@ key tokens):
 skill's level like other flat sources) used by quest `rewards.xp` and dialogue `xp` effects.
 Every finished objective pays `objective` to the skill `objective_skill` maps its type to
 (discoveries → Wayfaring, trading and hand-ins → Haggling, chests → Gleaning, forge work →
-Anvilwork, abilities → Emberlore, revives / emotes / co-op kills / talks → Kinship, races →
+Anvilwork, abilities → Emberlore, revives / emotes / co-op kills / talks / music → Kinship, races →
 Stride, ledges → Vaulting). Meeting someone for the first time pays `met` to `met_skill`.
 
 ## Adding an NPC
@@ -310,8 +315,8 @@ Stride, ledges → Vaulting). Meeting someone for the first time pays `met` to `
 - The main path for a new character, by what checks it (a break anywhere fails a stage):
   - the opening: `quest-open` (the fight bot plays the tutorial through real dialogue);
   - the story's logic, travel and every talk: `quest-ff` (stand-ins for kills and bosses);
-  - getting there: `exits` (every exit walked), `cargo test reach` (every exit, NPC and quest
-    objective reachable without double / wall jumps), `gale-walk`, `waypoints`;
+  - getting there: `exits` (every exit walked), `cargo test reach` (every exit, NPC, quest
+    objective and sheet of music lying about reachable without double / wall jumps), `gale-walk`, `waypoints`;
   - the fights at the strength the story expects: `critical-path` (nightly): the human-like
     pilot (real keys, real damage, the typical character of the zone's level) sweeps every story
     zone from Mossgate Walk to the Bell Deeps for 4 minutes and fights the four bosses to

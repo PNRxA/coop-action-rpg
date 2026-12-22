@@ -13,9 +13,9 @@
   "mossgate_step": {"kind": "shelf", "price": 30},
   "pells_last_price": {"kind": "shelf", "price": 120},
   "brans_second_hammer": {"kind": "quest", "quest": "a_smaller_bellows"},
-  "fens_evening_count": {"kind": "found", "zone": "echo_pools", "x": 10, "y": 10},
-  "glimmer_hall_both_ways": {"kind": "found", "zone": "glimmer_hall", "x": 10, "y": 10},
-  "galewell_rope": {"kind": "found", "zone": "gale_stair", "x": 10, "y": 10},
-  "slack_before_the_turn": {"kind": "found", "zone": "lantern_quay", "x": 10, "y": 10}
+  "fens_evening_count": {"kind": "found", "zone": "echo_pools", "x": 14, "y": 26},
+  "glimmer_hall_both_ways": {"kind": "found", "zone": "glimmer_hall", "x": 36, "y": 25},
+  "galewell_rope": {"kind": "found", "zone": "gale_stair", "x": 4, "y": 21},
+  "slack_before_the_turn": {"kind": "found", "zone": "lantern_quay", "x": 42, "y": 23}
  }
 }

@@ -7,6 +7,8 @@ use std::sync::OnceLock;
 
 use serde::Deserialize;
 
+use crate::logic::music::Instrument;
+
 /// The catalogue, compiled in (the art tool writes the file and the atlas together).
 pub const FURNISHINGS_EMBEDDED: &str = include_str!("../../../../../godot/data/furnishings.json");
 
@@ -50,7 +52,7 @@ pub enum Func {
     MusicBox,
     /// The owner's account stash (the same storage Odile keeps).
     Stash,
-    /// Up: play it (its owner), like the one in the hands.
+    /// Up: play it (whoever owns that instrument).
     Instrument,
 }
 
@@ -121,8 +123,7 @@ impl Source {
             Source::Sounding { depth } => format!("The Sounding, fathom {depth}"),
             Source::Instrument { instrument } => format!(
                 "Comes with your {}",
-                crate::logic::music::Instrument::from_key(instrument)
-                    .map_or("instrument", |i| i.name())
+                Instrument::from_key(instrument).map_or("instrument", |i| i.name())
             ),
         }
     }
@@ -180,6 +181,14 @@ pub struct FurnDef {
 impl FurnDef {
     pub fn is(&self, f: Func) -> bool {
         self.func == Some(f)
+    }
+
+    /// The instrument on this stand.
+    pub fn instrument(&self) -> Option<Instrument> {
+        match &self.source {
+            Source::Instrument { instrument } => Instrument::from_key(instrument),
+            _ => None,
+        }
     }
 
     pub fn seat(&self) -> bool {
@@ -271,6 +280,12 @@ mod tests {
                 Source::Seals => assert!((15..=60).contains(&f.price), "{}", f.key),
                 _ => assert_eq!(f.price, 0, "{} has a price but no shop", f.key),
             }
+            assert_eq!(
+                f.is(Func::Instrument),
+                f.instrument().is_some(),
+                "{}",
+                f.key
+            );
             if f.func.is_some_and(Func::displays) {
                 assert_eq!(f.mount, Mount::Wall, "{}", f.key);
             }
@@ -292,11 +307,25 @@ mod tests {
             "CompanionBed",
             "MusicBox",
             "Stash",
+            "Instrument",
         ] {
             assert!(funcs.contains(want), "no {want}");
         }
         assert_eq!(c.walls.len(), 6);
         assert_eq!(c.floors.len(), 6);
+    }
+
+    #[test]
+    fn every_instrument_has_one_stand() {
+        let on: Vec<Instrument> = catalog()
+            .all()
+            .iter()
+            .filter_map(FurnDef::instrument)
+            .collect();
+        assert_eq!(on.len(), Instrument::ALL.len());
+        for i in Instrument::ALL {
+            assert!(on.contains(&i), "no stand for the {}", i.name());
+        }
     }
 
     #[test]

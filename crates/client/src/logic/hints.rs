@@ -211,6 +211,20 @@ pub const HINTS: &[Hint] = &[
         "It grows fond of you as you play. Menu > Companions: name it, dress it. {move_up} pets it when you stand still; {emote} > Call companion brings it.",
         true,
     ),
+    h(
+        "instrument",
+        "Together",
+        "Your instrument",
+        "{instrument} takes it out. Press any letter keys: in the easy scale they all sound right. {music_book} then opens the tune book.",
+        true,
+    ),
+    h(
+        "music_beat",
+        "Together",
+        "Playing together",
+        "Instrument in hand, {music_beat} sets a beat for everyone here. You hear each other a bar later, in time. Without it, play freely.",
+        true,
+    ),
 ];
 
 /// The hint with this id.
@@ -219,17 +233,20 @@ pub fn hint(id: &str) -> Option<&'static Hint> {
 }
 
 impl Hint {
-    /// Its text for the device in use (`stick_aims`: a gamepad with no button on Aim, where the
-    /// right stick does it).
-    pub fn text_for(&self, stick_aims: bool) -> &'static str {
+    /// Its text for the device in use (`pad`: a gamepad; `stick_aims`: one with no button on Aim,
+    /// where the right stick does it).
+    pub fn text_for(&self, pad: bool, stick_aims: bool) -> &'static str {
         match self.id {
             "ranged" if stick_aims => RANGED_ON_PAD,
+            "instrument" if pad => INSTRUMENT_ON_PAD,
             _ => self.text,
         }
     }
 }
 
 const RANGED_ON_PAD: &str = "{attack} shoots where you steer, eight ways; held, it draws the special. The right stick aims any way and shoots. The quiver refills by itself.";
+
+const INSTRUMENT_ON_PAD: &str = "{emote}, then {use_potion} takes it out. The D-pad and face buttons are notes: in the easy scale all sound right. {music_book}: the tune book.";
 
 /// Help topics in order, each once.
 pub fn topics() -> Vec<&'static str> {
@@ -356,9 +373,10 @@ mod tests {
     #[test]
     fn ids_unique_and_placeholders_are_actions() {
         let mut ids = BTreeSet::new();
-        let texts = HINTS
-            .iter()
-            .flat_map(|h| [false, true].map(|pad| (h, h.text_for(pad))));
+        let texts = HINTS.iter().flat_map(|h| {
+            [(false, false), (true, false), (true, true)]
+                .map(|(pad, stick)| (h, h.text_for(pad, stick)))
+        });
         for (h, text) in texts {
             ids.insert(h.id);
             let mut rest = text;

@@ -419,6 +419,16 @@ mod tests {
     }
 
     #[test]
+    fn an_instrument_brings_its_stand() {
+        let mut c = Character::new("Fiddler");
+        let none = BTreeSet::new();
+        assert!(claim_earned(&mut c, &none).is_empty());
+        c.music.give(crate::logic::music::Instrument::Fiddle);
+        assert_eq!(claim_earned(&mut c, &none), ["stand_fiddle"]);
+        assert!(claim_earned(&mut c, &none).is_empty());
+    }
+
+    #[test]
     fn earned_furnishings_are_granted_once_even_retroactively() {
         let mut c = Character::new("Vet");
         c.bosses_defeated.insert("colossus".into());

@@ -807,6 +807,34 @@
        "goto": "offer_candle_ends"
       },
       {
+       "say": "What's on that shelf?",
+       "when": {
+        "all": [
+         {
+          "new": "nobody_came_back"
+         },
+         {
+          "done": "kindred_flames"
+         }
+        ]
+       },
+       "goto": "offer_nobody_came_back"
+      },
+      {
+       "say": "Anything else on the shelf?",
+       "when": {
+        "all": [
+         {
+          "new": "three_tunes"
+         },
+         {
+          "done": "nobody_came_back"
+         }
+        ]
+       },
+       "goto": "offer_three_tunes"
+      },
+      {
        "say": "Goodbye."
       }
      ]
@@ -856,6 +884,40 @@
         }
        ],
        "say": "Show me."
+      },
+      {
+       "say": "Later."
+      }
+     ]
+    },
+    {
+     "id": "offer_nobody_came_back",
+     "say": "Things nobody came back for. That whistle has waited eleven years. Take it, and the sheet. Play it by the shrine, where somebody might know it.",
+     "choices": [
+      {
+       "say": "I'll give it some air.",
+       "do": [
+        {
+         "start": "nobody_came_back"
+        }
+       ]
+      },
+      {
+       "say": "Later."
+      }
+     ]
+    },
+    {
+     "id": "offer_three_tunes",
+     "say": "A box. The note says 'for whoever learns to read it'. Play three written tunes through and I'll believe that's you. One tune three times will do.",
+     "choices": [
+      {
+       "say": "Three tunes.",
+       "do": [
+        {
+         "start": "three_tunes"
+        }
+       ]
       },
       {
        "say": "Later."
@@ -1790,6 +1852,14 @@
        "goto": "offer_treasure_in_rubbish"
       },
       {
+       "say": "Anything that makes a noise?",
+       "do": [
+        {
+         "open": "instruments"
+        }
+       ]
+      },
+      {
        "say": "Goodbye."
       }
      ]
@@ -2400,6 +2470,20 @@
        "goto": "offer_galeglass_samples"
       },
       {
+       "say": "What are you building?",
+       "when": {
+        "all": [
+         {
+          "new": "a_smaller_bellows"
+         },
+         {
+          "flag": "nell_rescued"
+         }
+        ]
+       },
+       "goto": "offer_a_smaller_bellows"
+      },
+      {
        "say": "Goodbye."
       }
      ]
@@ -2452,6 +2536,23 @@
        "do": [
         {
          "start": "galeglass_samples"
+        }
+       ]
+      },
+      {
+       "say": "Later."
+      }
+     ]
+    },
+    {
+     "id": "offer_a_smaller_bellows",
+     "say": "A bellows! But small. Small enough to sing and too small to bite. I need rootwood, lurk silk and straps. You get the first one that works.",
+     "choices": [
+      {
+       "say": "I'll find the makings.",
+       "do": [
+        {
+         "start": "a_smaller_bellows"
         }
        ]
       },
@@ -3697,6 +3798,39 @@
    "lines": [
     {
      "say": "Quiet down there. Good. You found the singer first. Most don't. Paid, and a little over."
+    }
+   ]
+  },
+  "odile_whistle_done": {
+   "npc": "odile",
+   "lines": [
+    {
+     "say": "I heard it from here. So did the candles. Nobody came running, and I did look at the door. Twice."
+    },
+    {
+     "say": "That settles it, then. I've crossed out 'unclaimed' and written your name. Neatly."
+    }
+   ]
+  },
+  "odile_tunes_done": {
+   "npc": "odile",
+   "lines": [
+    {
+     "say": "Three, start to finish. I kept a tally. I always keep a tally."
+    },
+    {
+     "say": "Then the box is yours. Glowbars, all in a row. No name on it, only the note. Whoever left it was in no hurry to be thanked."
+    }
+   ]
+  },
+  "nell_bellows_done": {
+   "npc": "nell",
+   "lines": [
+    {
+     "say": "Listen! It breathes in, it breathes out, and it doesn't cough. I looked inside for teeth. None! It's called a Bellowbox. I called it that."
+    },
+    {
+     "say": "Bran wrote down his hammering for you to play on it. The dots are notes. The big dots are soot."
     }
    ]
   }
