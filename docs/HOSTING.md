@@ -31,7 +31,8 @@ address; there are no accounts.
   `--plain-relay` (`COOP_PLAIN_RELAY`) turns that off for comparisons.
 - **Security:** the server trusts clients (it is a relay, not a referee). Anyone who knows the
   address and a world code can join that world, unless it has a password: whoever makes a world
-  sets one by joining as `code#password` the first time, or later if it has none. Players are recognised
+  sets one by joining as `code#password`, the first time or later (not for `public`, the world of
+  those who name none). Players are recognised
   by a private key their game sends, so use `wss://` (section 3) on the internet.
 
 ## Worlds on disk
@@ -228,7 +229,7 @@ messages up to 256 KiB, a client that sends more than 64 undecodable messages or
 8192 messages / 8 MiB behind on reliable traffic is disconnected, and a connection must say
 hello within 10 s.
 
-What a stranger can make it store is limited too: per world 256 known players, 256 zones, 2 MB of
+What a stranger can make it store is limited too: per world 256 known players, 256 zones (8 MB), 2 MB of
 items, 200 parcels in a chest, 100 waiting for one player (20 of them from the same sender), and
 `--max-worlds` worlds. World codes become folder names of `a-z 0-9 _ -` only.
 

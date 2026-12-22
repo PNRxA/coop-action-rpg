@@ -119,7 +119,7 @@ Operations (`StoreOp`): `Put`, `Take`, `Move`, `Trade` (both sides give, the ser
 - If the disk refuses, the server keeps relaying, tells the players (`StoreChanged`), takes no new
   goods, and tries again every 5 s.
 - Limits: 256 known players (then the one away longest who has nothing here is forgotten), 256
-  zones, 512 foes and 1024 props per zone, 2 MB of goods, 32 containers of 200 parcels, 100
+  zones (8 MB together), 256 foes and 1024 props per zone, 2 MB of goods, 32 containers of 200 parcels, 100
   parcels per letter box and 20 of them from one sender, 16 items of 1 KB per parcel, 16 requests
   per second and player.
 
