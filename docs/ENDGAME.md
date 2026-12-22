@@ -75,6 +75,8 @@ the same landing offers: compare depths with friends. Pool: 21 combat zones from
 - **Milestones** (deepest fathom ever): 5 the Fathom Cloak, 10 the Line-Walker's Lamp Hood and
   the title *Deep-Sounded*, 15 the Fathom Ray companion, 20 the Deep-Sounded Coat and the Fathom
   Line badge (cosmetics source `sounding`, `tools/artgen/cos_catalog.py`).
+- Fathoms cleared also count for [challenges](CHALLENGES.md) (3 for a daily, 10 for a weekly), from
+  Combat 40.
 
 ## Co-op and the netcode
 

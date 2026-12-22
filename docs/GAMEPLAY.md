@@ -105,8 +105,8 @@ keyboard and gamepad navigable (Esc / B backs out), and pause the game only in s
   in the same world see the same stock (base item and item level adapt to each viewer's level);
   sell anything (a share of its value, by rarity and item level); buy back the last 6 things you
   sold at the price you got. **Cosmetics**: 28 merchant dyes and every gear look as an
-  appearance-only unlock, shared by all your characters (58 dyes in total; the rest come from
-  forge recipes, compendium milestones and quests).
+  appearance-only unlock, shared by all your characters (67 dyes in total; the rest come from
+  forge recipes, compendium milestones, quests and the glint shelf).
 - **Forge**: data-driven recipes (`crates/client/data/recipes.json`: brews, refined materials,
   gear made at your level, gem dyes); **upgrade** gear +1 to +10 (each +1 raises the item level;
   coins + tier ore, rising cost); **reroll** one affix into a different stat; **salvage** gear
@@ -115,10 +115,13 @@ keyboard and gamepad navigable (Esc / B backs out), and pause the game only in s
   (`user://characters.account.json`); grows by 8 slots with some milestones.
 - **Bounty board**: three daily notices (defeat N of a kind, party kills count; bring N of a
   material; open N chests), seeded like the shop; up to 3 active; rewards coins, XP and a
-  material.
+  material. Its other tabs are the [daily and weekly challenges](CHALLENGES.md) and the glint shelf.
 - **Compendium** (character menu -> Compendium): companions met, items found, gear looks and dyes, foes
   defeated, zones found, milestones with permanent rewards (dyes, titles, stash rows, coins) and
   **titles** (pick one on the character sheet; they show under your nameplate).
+- **Challenges** (character menu -> Challenges, or the Bounty Board): three small goals a day and three
+  bigger ones a week, picked to suit the character, for coins, a material and glints, which buy looks:
+  [CHALLENGES.md](CHALLENGES.md).
 - **Materials** drop by enemy kind (`enemies.json` ids, with tables for every kind including
   those not yet in the game), by zone biome, plus rare gems; zone levels scale kill XP and loot
   level.
