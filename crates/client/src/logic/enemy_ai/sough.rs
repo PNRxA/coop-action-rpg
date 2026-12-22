@@ -5,22 +5,28 @@
 //! arena's updrafts carry players up to it. Its moves (the phase's pattern):
 //!
 //! - **Swoop**: banks out to one side (`Windup`, a line along its path), then sweeps down
-//!   across the arena through the target's height and back up (`Attack`, body hits).
+//!   across the arena through the target's height and back up (`Attack`, body hits). From
+//!   phase 2 she banks round and comes back (`swoop_passes`, `k` = passes left), each pass with
+//!   its own line and wind-up.
 //! - **Lances**: per-player targeting: a wind-lance marked on every player (one more per phase),
 //!   falling a moment later (`gale_lance` projectiles with a delay; each marker = telegraph).
+//!   From phase 2 a second volley (`lance_volleys`) is marked where the players are by then.
 //! - **Inhale**: sinks low and draws breath (`Windup`), then *inhales* (`Attack`): every player
 //!   is pulled toward its mouth (each client applies it to its own player from the replicated
 //!   state, `logic/wind.rs` `inhale_pull`) while its gills are open — it takes extra damage
-//!   (`EnemyBrain::vulnerable`) but its mouth bites hard. It ends with an exhale: a gust wave
-//!   rolling out both ways along the floor (jump it).
-//! - **Squall**: lands with a beat of its wings (`Windup`), then sends `squall_waves` gust waves
-//!   along the floor, alternating sides (`k` = waves left; jump them). It stays on the floor
-//!   a moment after: the easiest opening.
+//!   (`EnemyBrain::vulnerable`) but its mouth bites hard. From phase 2 the draught also drags a
+//!   gust wave in along the floor from each side (marked before it moves; jump it). It ends with
+//!   an exhale: a gust wave rolling out both ways along the floor (jump it).
+//! - **Squall**: rears up over its target (`Windup`, the spot marked on the floor), *drops* on
+//!   it (a hard hit for whoever stayed underneath, [`dropping`]) and sends `squall_waves` gust
+//!   waves along the floor, alternating sides, both ways from phase 2 (`k` = waves left; jump
+//!   them). It stays on the floor a moment after: the easiest opening.
 //! - **Summon** (phase 2+): wakes the arena's dormant minions (`summon` spawners: galeshrikes and
 //!   hushmotes), more with more players.
 //! - **Shards** (phase 3, "the roof gives"): debris falls on marked spots around every player.
 //!
-//! After each move it `Recover`s (rising back to its glide), then the cooldown.
+//! After each move it `Recover`s (rising back to its glide), then the cooldown. From phase 2 a
+//! summon, and in phase 3 the falling roof, runs straight into the next move ([`chains`]).
 
 use super::super::math::{V2, approach};
 use super::boss::{pattern_attack, per_phase, phase_speed, start_fight};
@@ -31,6 +37,29 @@ use super::{AttackId, BrainEvent, Cue, Drive, EnemyBrain, Mode, Sense};
 const MIN_WINDUP: f32 = 0.45;
 /// Swoop: how far beyond the target it starts and ends.
 const SWOOP_LEAD: f32 = 170.0;
+
+/// A squall's drop: the speed it starts with, and the seconds from there to the floor.
+const DROP_SPEED: f32 = 120.0;
+const DROP_SECS: f32 = 0.4;
+/// The draught's waves start this far to either side of her, marked for this long first.
+const DRAUGHT_FROM: f32 = 230.0;
+const DRAUGHT_DELAY: f32 = 0.7;
+
+/// Falling onto the marked spot at the start of a squall (no wave sent yet): hits hard.
+pub fn dropping(b: &EnemyBrain) -> bool {
+    b.mode == Mode::Attack
+        && b.n == AttackId::Squall
+        && b.k == per_phase(&b.def.ai.boss.squall_waves, b.phase).max(1)
+}
+
+/// Moves that leave the player something to dodge while the next one winds up.
+fn chains(b: &EnemyBrain) -> bool {
+    match b.n {
+        AttackId::Summon => b.phase >= 2,
+        AttackId::Shards => b.phase >= 3,
+        _ => false,
+    }
+}
 
 fn windup_for(b: &EnemyBrain, attack: AttackId, sp: f32) -> f32 {
     let bp = &b.def.ai.boss;
@@ -80,12 +109,7 @@ pub(super) fn tick(b: &mut EnemyBrain, s: &Sense) -> Drive {
     let def = b.def;
     let bp = &def.ai.boss;
     let sp = phase_speed(b);
-    let nearest = s
-        .targets
-        .iter()
-        .copied()
-        .filter(|t| in_arena(b, *t))
-        .min_by(|a, c| (a.x - s.pos.x).abs().total_cmp(&(c.x - s.pos.x).abs()));
+    let nearest = nearest_to(b, s);
     b.aggro = nearest.is_some();
 
     if b.phase == 0 {
@@ -144,7 +168,11 @@ pub(super) fn tick(b: &mut EnemyBrain, s: &Sense) -> Drive {
                 b.mode = Mode::Idle;
                 let per = (1.0 - bp.cooldown_per_player * b.players.saturating_sub(1) as f32)
                     .clamp(0.6, 1.0);
-                b.cd = def.ai.cooldown / sp * per;
+                b.cd = if chains(b) {
+                    0.0
+                } else {
+                    def.ai.cooldown / sp * per
+                };
             }
             glide(s, hover, 0.5, 160.0)
         }
@@ -163,6 +191,8 @@ pub(super) fn tick(b: &mut EnemyBrain, s: &Sense) -> Drive {
                 b.r = b.r.wrapping_add(1);
                 b.k = match attack {
                     AttackId::Squall => per_phase(&bp.squall_waves, b.phase).max(1),
+                    AttackId::Swoop => per_phase(&bp.swoop_passes, b.phase).max(1),
+                    AttackId::Lances => per_phase(&bp.lance_volleys, b.phase).max(1),
                     _ => 1,
                 };
                 let w = windup_for(b, attack, sp);
@@ -204,6 +234,9 @@ fn windup(b: &mut EnemyBrain, s: &Sense, sp: f32) -> Drive {
             if done {
                 b.mode = Mode::Attack;
                 b.t = bp.inhale_time;
+                if b.phase >= 2 {
+                    draught(b, s, sp);
+                }
             }
             // Sink low over the floor, mouth open.
             let low = V2::new(clamp_x(b, s.pos.x), b.home.y - bp.hover * 0.45);
@@ -212,18 +245,29 @@ fn windup(b: &mut EnemyBrain, s: &Sense, sp: f32) -> Drive {
         AttackId::Squall => {
             if done {
                 b.mode = Mode::Attack;
-                b.cd = 0.0;
-                b.t = f32::from(b.k) * bp.squall_gap + 0.4;
+                // (The first wave leaves as she lands.)
+                b.cd = DROP_SECS;
+                b.t = DROP_SECS + f32::from(b.k) * bp.squall_gap + 0.4;
+                return Drive {
+                    vy: Some(DROP_SPEED),
+                    ..Drive::ground(0.0)
+                };
             }
-            // Down onto the floor.
-            Drive::ground(approach(s.vel.x, 0.0, 900.0 * dt))
+            // Up over the marked spot, there well before she drops.
+            let over = V2::new(clamp_x(b, b.aim.x), glide_y(b) - 26.0);
+            glide(s, over, (b.t - 0.25).max(0.1), 420.0)
         }
         _ => {
             if done {
                 b.mode = Mode::Attack;
                 b.t = 0.5;
                 match b.n {
-                    AttackId::Lances => lances(b, s),
+                    AttackId::Lances => {
+                        lances(b, s);
+                        b.k = b.k.saturating_sub(1);
+                        b.cd = bp.lance_gap;
+                        b.t += f32::from(b.k) * bp.lance_gap;
+                    }
                     AttackId::Shards => debris(b, s),
                     AttackId::Summon => {
                         let n = per_phase(&bp.summon_count, b.phase);
@@ -259,6 +303,15 @@ fn attack(b: &mut EnemyBrain, s: &Sense, sp: f32) -> Drive {
             let past = (s.pos.x - b.aim.x) * f;
             let hit_wall = s.wall != 0 && s.wall == b.facing;
             if b.t <= 0.0 || past > SWOOP_LEAD || hit_wall {
+                if b.k > 1
+                    && let Some(t) = nearest_to(b, s)
+                {
+                    // Round again: the line is drawn anew, through where they are now.
+                    b.k -= 1;
+                    let w = (bp.swoop_return / sp.sqrt()).max(MIN_WINDUP);
+                    b.begin_windup(AttackId::Swoop, w, t);
+                    return Drive::fly(V2::new(f * 60.0, -40.0));
+                }
                 b.mode = Mode::Recover;
                 b.t = bp.recover_time;
                 return Drive::fly(V2::new(f * 60.0, -40.0));
@@ -283,11 +336,11 @@ fn attack(b: &mut EnemyBrain, s: &Sense, sp: f32) -> Drive {
             Drive::fly(V2::new(0.0, (glide_y(b) + bp.hover * 0.55 - s.pos.y) * 2.0))
         }
         AttackId::Squall => {
-            b.cd -= dt;
+            // (`EnemyBrain::tick` counts `cd` down.)
             if b.k > 0 && b.cd <= 0.0 {
                 let dir = if b.k.is_multiple_of(2) { -1.0 } else { 1.0 };
                 wave(b, V2::new(s.pos.x + dir * 34.0, b.home.y), dir, sp);
-                if b.phase >= 3 {
+                if b.phase >= 2 {
                     wave(b, V2::new(s.pos.x - dir * 34.0, b.home.y), -dir, sp);
                 }
                 b.k -= 1;
@@ -300,12 +353,39 @@ fn attack(b: &mut EnemyBrain, s: &Sense, sp: f32) -> Drive {
             Drive::ground(0.0)
         }
         _ => {
+            if b.n == AttackId::Lances && b.k > 0 && b.cd <= 0.0 {
+                lances(b, s);
+                b.k -= 1;
+                b.cd = bp.lance_gap;
+            }
             if b.t <= 0.0 {
+                b.t = if chains(b) { 0.15 } else { bp.recover_time };
                 b.mode = Mode::Recover;
-                b.t = bp.recover_time;
             }
             Drive::fly(V2::ZERO)
         }
+    }
+}
+
+/// The nearest player in her arena.
+fn nearest_to(b: &EnemyBrain, s: &Sense) -> Option<V2> {
+    s.targets
+        .iter()
+        .copied()
+        .filter(|t| in_arena(b, *t))
+        .min_by(|a, c| (a.x - s.pos.x).abs().total_cmp(&(c.x - s.pos.x).abs()))
+}
+
+/// Phase 2+: her breath drags a gust in along the floor from either side, marked first.
+fn draught(b: &mut EnemyBrain, s: &Sense, sp: f32) {
+    let speed = b.def.ai.boss.wave_speed * sp.sqrt();
+    for side in [-1.0f32, 1.0] {
+        b.events.push(BrainEvent::Fire {
+            kind: projectile_id("squall_wave"),
+            pos: V2::new(clamp_x(b, s.pos.x + side * DRAUGHT_FROM), b.home.y),
+            vel: V2::new(-side * speed, 0.0),
+            delay: DRAUGHT_DELAY,
+        });
     }
 }
 

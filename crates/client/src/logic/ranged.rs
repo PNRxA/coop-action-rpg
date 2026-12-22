@@ -81,6 +81,8 @@ pub struct RangedDef {
     pub still_refill_pct: i32,
     /// Shots a hit after a bounce hands back.
     pub bounce_refund: u8,
+    /// What one of its hits counts towards a boss's stagger, percent of a melee blow.
+    pub stagger_pct: u8,
     pub special: SpecialShot,
 }
 
@@ -207,6 +209,16 @@ pub fn muzzle(dir: V2, facing: i8) -> V2 {
         f32::from(facing.signum())
     };
     V2::new(x * side, y)
+}
+
+/// The family an aiming pose tells of, as far as it does (their weapon's look is hidden): a
+/// throw is a sling's, the rest counts as the lightest.
+pub fn pose_class(aim: u8) -> WeaponClass {
+    if aim & POSE_THROW != 0 {
+        WeaponClass::Sling
+    } else {
+        WeaponClass::Bow
+    }
 }
 
 /// The doll row (and its frame, `None` = by time) an aiming pose shows over `anim`; `None`: the

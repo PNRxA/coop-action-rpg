@@ -90,7 +90,7 @@ pub struct EnemyNode {
     aura: Option<Gd<Polygon2D>>,
     /// Boss ground warning under the slam.
     ground_warn: Option<SheetSprite>,
-    /// Aim line of line attacks (rake, hook, swoop) during their telegraph.
+    /// Aim line of line attacks (rake, hook, swoop, a squall's drop) during their telegraph.
     aim_line: Option<Gd<Line2D>>,
     /// The Falselight's beam (telegraph line, then the burning beam).
     beam: Option<BeamFx>,
@@ -399,7 +399,7 @@ impl EnemyNode {
             }
         }
 
-        // Line attacks: a red line shows where the rake / hook / swoop will go.
+        // Line attacks: a red line shows where the rake / hook / swoop / drop will go.
         let lined = matches!(
             def.archetype,
             Archetype::Skimmer | Archetype::Grappler | Archetype::Jetter
@@ -640,19 +640,22 @@ impl EnemyNode {
         changed
     }
 
-    /// Authority only: apply a hit. `shooter`: where the attacker stands if they wield a ranged
-    /// weapon. Returns the outcome and the damage it was worth (less behind a guard).
+    /// Authority only: apply a hit. `shooter`: where the attacker stands and with what, if
+    /// they wield a ranged weapon. Returns the outcome and the damage it was worth (less behind a guard).
     pub fn take_hit(
         &mut self,
         damage: i32,
         knockback: V2,
-        shooter: Option<V2>,
+        shooter: Option<(V2, crate::logic::stats::WeaponClass)>,
     ) -> (HitResult, i32) {
         let feet = self.feet();
         // On its way to a far shooter: arrows don't push it back.
-        let steady = self.brain.roused() && shooter.is_some_and(|p| self.brain.far_from(feet, p));
+        let steady =
+            self.brain.roused() && shooter.is_some_and(|(p, _)| self.brain.far_from(feet, p));
         let (r, damage) = match shooter {
-            Some(from) => {
+            Some((from, class)) => {
+                self.brain.blow_pct =
+                    crate::logic::ranged::ranged(class).map_or(100, |d| d.stagger_pct);
                 let worth = self.brain.shot_damage(damage, feet, from);
                 (self.brain.take_shot(damage, knockback, feet, from), worth)
             }
@@ -1207,7 +1210,11 @@ impl EnemyNode {
                 && self.brain.winding_up()
                 && matches!(
                     n,
-                    AttackId::Rake | AttackId::Hook | AttackId::Swoop | AttackId::InkSpit
+                    AttackId::Rake
+                        | AttackId::Hook
+                        | AttackId::Swoop
+                        | AttackId::Squall
+                        | AttackId::InkSpit
                 );
             l.set_visible(show);
             if show {
@@ -1230,6 +1237,15 @@ impl EnemyNode {
                         let to = rel(aim);
                         vec![from, from + (to - from) * 1.3]
                     }
+                    // The spot she drops on: the floor under it, turned up at both ends.
+                    AttackId::Squall => {
+                        let half = self.brain.size().x / 2.0 - self.brain.def.contact_inset;
+                        let y = self.brain.home.y - 2.0;
+                        [(-half, -8.0), (-half, 0.0), (half, 0.0), (half, -8.0)]
+                            .iter()
+                            .map(|(x, up)| rel(V2::new(aim.x + x, y + up)))
+                            .collect()
+                    }
                     // Its dipping path through the target.
                     _ => (0..=8)
                         .map(|i| {
@@ -1240,6 +1256,8 @@ impl EnemyNode {
                         .collect(),
                 };
                 l.set_points(&PackedVector2Array::from(pts.as_slice()));
+                // (A spot to leave, on the busy floor: bolder than a path.)
+                l.set_width(if n == AttackId::Squall { 4.0 } else { 2.0 });
                 let left = (self.telegraph_t / self.telegraph_len.max(0.01)).clamp(0.0, 1.0);
                 let a = 0.35 + 0.5 * (1.0 - left);
                 l.set_default_color(Color::from_rgba(1.0, 0.32, 0.24, a));

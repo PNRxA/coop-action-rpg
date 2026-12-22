@@ -64,6 +64,8 @@ pub(super) struct PilotOpts {
     pub skill_name: String,
     pub seed: u64,
     pub level: Option<u16>,
+    /// `--pilot-gear=forged`: the best forged set of the level instead of typical gear.
+    pub forged: bool,
     pub coordinated: bool,
     pub wait: usize,
     pub limit: Option<f32>,
@@ -94,6 +96,7 @@ impl PilotOpts {
                 .and_then(|v| v.parse().ok())
                 .unwrap_or(1),
             level: arg("--pilot-level=").and_then(|v| v.parse().ok()),
+            forged: a.iter().any(|x| x == "--pilot-gear=forged"),
             coordinated: !a.iter().any(|x| x == "--pilot-solo-minded"),
             wait: arg("--pilot-wait=")
                 .and_then(|v| v.parse().ok())
@@ -204,6 +207,11 @@ impl Game {
             return;
         };
         self.pilot_typical(l);
+        let forged = self.pilot.as_ref().filter(|p| p.opts.forged);
+        if let Some(seed) = forged.map(|p| p.opts.seed as u32) {
+            let set = crate::logic::pilot::preset::forge(&mut self.character, l, seed);
+            godot_print!("[pilot] wears {}", set.unwrap_or("no forged gear"));
+        }
         godot_print!(
             "[pilot] typical character of level {l}: combat {} potions {} bar {:?} relics {:?}",
             self.character.combat_level(),

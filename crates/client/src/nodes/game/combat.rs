@@ -1486,23 +1486,29 @@ impl Game {
         }
     }
 
-    /// Where a player stands who wields a ranged weapon (`None`: any other weapon, unknown).
-    fn shooter_at(&self, s: &Session, id: PlayerId) -> Option<V2> {
+    /// Where a player stands who wields a ranged weapon, and which (`None`: any other weapon,
+    /// unknown).
+    fn shooter_at(
+        &self,
+        s: &Session,
+        id: PlayerId,
+    ) -> Option<(V2, crate::logic::stats::WeaponClass)> {
         if id == s.me() {
-            let shoots = self.weapon_class().is_some_and(|c| c.is_ranged());
-            return shoots.then(|| s.player.bind().feet());
+            let class = self.weapon_class().filter(|c| c.is_ranged())?;
+            return Some((s.player.bind().feet(), class));
         }
         let r = s.remotes.get(&id)?.bind();
         // (By the look in their hand; one they hide shows while it aims.)
-        let looks = |p: &coop_protocol::PartRef| {
-            crate::logic::enemy_ai::rouse::RANGED_LOOKS.contains(&p.id)
-        };
-        let shoots = r
+        let look = r
             .appearance
             .get(coop_protocol::Slot::Weapon)
-            .is_some_and(|p| looks(&p))
-            || r.last_state().is_some_and(|st| st.aim != 0);
-        shoots.then(|| r.feet())
+            .and_then(|p| crate::logic::cosmetic_catalog::weapon_variant_class(p.id))
+            .filter(|c| c.is_ranged());
+        let class = look.or_else(|| {
+            let aim = r.last_state().map_or(0, |st| st.aim);
+            (aim != 0).then(|| crate::logic::ranged::pose_class(aim))
+        })?;
+        Some((r.feet(), class))
     }
 
     fn enemy_death_feedback(

@@ -242,10 +242,10 @@ pub(super) fn on_death(b: &mut EnemyBrain) {
 }
 
 /// After damage was applied (alive): the framework's wake-up, phases and stagger.
-pub(super) fn on_hit(b: &mut EnemyBrain) {
+pub(super) fn on_hit(b: &mut EnemyBrain, blow: u8) {
     let level = flood(b);
     let before = b.mode;
-    boss::on_hit(b);
+    boss::on_hit(b, blow);
     if b.mode != before && matches!(b.mode, Mode::Stunned | Mode::PhaseShift) {
         b.k = 0;
         b.n = if level > 0.0 {

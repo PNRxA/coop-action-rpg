@@ -6,7 +6,7 @@
     "near": 0, "near_pct": 100, "far": 130, "far_pct": 90,
     "bounces": 0, "bounce_damage_pct": 0, "bounce_keep_pct": 0, "pierce": 0,
     "refill_secs": 0.15, "refill_delay": 0.45, "assist_deg": 14,
-    "fleet_pct": 30, "fleet_secs": 0.5, "dash_refund": 1, "still_refill_pct": 0, "bounce_refund": 0,
+    "fleet_pct": 30, "fleet_secs": 0.5, "dash_refund": 1, "still_refill_pct": 0, "bounce_refund": 0, "stagger_pct": 35,
     "special": { "count": 3, "spread_deg": 11, "cost": 3, "pierce": 0, "speed_pct": 105 }
   },
   "arbalest": {
@@ -15,7 +15,7 @@
     "near": 60, "near_pct": 70, "far": 180, "far_pct": 35, "sweet_from": 150, "sweet_pct": 125,
     "bounces": 0, "bounce_damage_pct": 0, "bounce_keep_pct": 0, "pierce": 1,
     "refill_secs": 0.62, "refill_delay": 0.6, "assist_deg": 9,
-    "fleet_pct": 0, "fleet_secs": 0, "dash_refund": 0, "still_refill_pct": 100, "bounce_refund": 0,
+    "fleet_pct": 0, "fleet_secs": 0, "dash_refund": 0, "still_refill_pct": 100, "bounce_refund": 0, "stagger_pct": 100,
     "special": { "count": 1, "spread_deg": 0, "cost": 1, "pierce": 99, "speed_pct": 115 }
   },
   "sling": {
@@ -24,7 +24,7 @@
     "near": 0, "near_pct": 100, "far": 900, "far_pct": 100,
     "bounces": 3, "bounce_damage_pct": 25, "bounce_keep_pct": 78, "pierce": 0,
     "refill_secs": 0.4, "refill_delay": 0.55, "assist_deg": 16, "loft_deg": 14,
-    "fleet_pct": 0, "fleet_secs": 0, "dash_refund": 0, "still_refill_pct": 0, "bounce_refund": 1,
+    "fleet_pct": 0, "fleet_secs": 0, "dash_refund": 0, "still_refill_pct": 0, "bounce_refund": 1, "stagger_pct": 100,
     "special": { "count": 1, "spread_deg": 0, "cost": 1, "pierce": 0, "speed_pct": 100, "burst_shards": 5 }
   }
 }

@@ -415,6 +415,7 @@ impl ProfCatalog {
                 kind: ItemKind::Material,
                 level_req: 1,
                 base: &[],
+                base_level: 1,
                 visual: None,
                 max_stack: 99,
                 blurb: leak(&m.blurb),
@@ -434,6 +435,7 @@ impl ProfCatalog {
                 kind: ItemKind::Potion(effect),
                 level_req: 1,
                 base: &[],
+                base_level: 1,
                 visual: None,
                 max_stack: if c.kind == ConsumableKind::Note {
                     5
@@ -462,6 +464,7 @@ impl ProfCatalog {
                 },
                 level_req: g.req,
                 base: leak_stats(&g.base),
+                base_level: g.req,
                 visual: visual_slot(g.slot).map(|s| (s, g.visual)),
                 max_stack: 1,
                 blurb: leak(&g.blurb),

@@ -7,7 +7,7 @@
 //! | --- | --- |
 //! | Max HP | health pool |
 //! | Attack | damage per hit (scaled by the weapon class) |
-//! | Defence | reduces contact damage taken (`raw * 20 / (20 + def)`) |
+//! | Defence | reduces the damage of a hit, never by more than 60% ([`mitigation`]) |
 //! | Move speed | run speed, percent (capped) |
 //! | Crit chance | chance for a double-damage hit, percent (capped) |
 //! | Dash cooldown | reduction of the dash cooldown, percent (capped) |
@@ -103,11 +103,16 @@ impl StatBlock {
     /// Scales every value by `percent / 100`, rounding to nearest, keeping non-zero values
     /// non-zero.
     pub fn scaled(self, percent: i32) -> Self {
+        self.scaled_ratio(percent, 100)
+    }
+
+    /// [`Self::scaled`] by `num / den`.
+    pub fn scaled_ratio(self, num: i32, den: i32) -> Self {
         Self(self.0.map(|v| {
             if v == 0 {
                 0
             } else {
-                let s = (v * percent + 50 * v.signum()) / 100;
+                let s = (v * num + den / 2 * v.signum()) / den;
                 if s == 0 { v.signum() } else { s }
             }
         }))
@@ -265,6 +270,27 @@ pub const MAX_SPEED_BONUS: i32 = 60;
 pub const MAX_DASH_REDUCTION: i32 = 60;
 pub const MAX_CRIT: i32 = 75;
 
+/// Defence up to here works in full; more of it has diminishing returns.
+pub const DEFENCE_KNEE: i32 = 10;
+/// Share of a hit no amount of Defence goes beyond.
+pub const MAX_MITIGATION: f32 = 0.6;
+
+/// Share of a hit Defence takes away: `def / (def + 20)` up to [`DEFENCE_KNEE`] (a third), then
+/// the same slope bending towards [`MAX_MITIGATION`] (20: 45%, 40: 52%, 70: 56%).
+pub fn mitigation(defence: i32) -> f32 {
+    let knee = DEFENCE_KNEE as f32;
+    let full = |d: f32| d / (d + 20.0);
+    let d = defence.max(0) as f32;
+    if d <= knee {
+        return full(d);
+    }
+    let room = MAX_MITIGATION - full(knee);
+    // The curve's slope at the knee is 20 / (knee + 20)^2: carry on with it.
+    let k = room * (knee + 20.0).powi(2) / 20.0;
+    let over = d - knee;
+    full(knee) + room * over / (over + k)
+}
+
 /// Everything combat/movement needs, derived from stats + weapon.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct CombatProfile {
@@ -347,7 +373,7 @@ impl CombatProfile {
         if raw <= 0 {
             return 0;
         }
-        ((raw * 20 + (20 + self.defence) / 2) / (20 + self.defence)).max(1)
+        ((raw as f32 * (1.0 - mitigation(self.defence))).round() as i32).max(1)
     }
 }
 
@@ -441,16 +467,35 @@ mod tests {
             (Stat::MoveSpeed, 500),
             (Stat::DashCooldown, 500),
             (Stat::Crit, 500),
-            (Stat::Defence, 20),
+            (Stat::Defence, 10),
         ]);
         let p = CombatProfile::new(&s, None);
         assert!((p.speed_mul - 1.6).abs() < 1e-4);
         assert!(p.dash_cooldown > 0.1);
         assert_eq!(p.crit_pct, 75);
-        assert_eq!(p.damage_taken(10), 5);
+        assert_eq!(p.damage_taken(9), 6);
         assert_eq!(p.damage_taken(1), 1);
         let naked = CombatProfile::new(&StatBlock::default(), None);
         assert_eq!(naked.damage_taken(4), 4);
+    }
+
+    /// Defence: as it always was while there is little of it, never a wall however much.
+    #[test]
+    fn defence_has_a_ceiling() {
+        let taken = |def: i32, raw: i32| {
+            CombatProfile::new(&StatBlock::of(&[(Stat::Defence, def)]), None).damage_taken(raw)
+        };
+        for d in 0..=DEFENCE_KNEE {
+            assert_eq!(taken(d, 100), (100 * 20 + (20 + d) / 2) / (20 + d), "{d}");
+        }
+        // More is always better, each point is worth less than the last, no step at the knee.
+        for d in 0..400 {
+            let (a, b, c) = (mitigation(d), mitigation(d + 1), mitigation(d + 2));
+            assert!(b > a && c - b <= b - a + 1e-6, "{d}: {a} {b} {c}");
+        }
+        assert!((mitigation(20) - 0.454).abs() < 0.01, "{}", mitigation(20));
+        assert!(mitigation(100_000) <= MAX_MITIGATION);
+        assert!(taken(100_000, 100) >= 40);
     }
 
     #[test]

@@ -15,6 +15,7 @@ use super::kit::RELIC_ITEM_BASE;
 use super::kit::ability::{Caster, ability_damage, cooldown, cost};
 use super::kit::data::{AbilityKind, StatusKind, kit};
 use super::kit::relic::{Bonuses, can_wear};
+use super::loot::Rng;
 use super::skills::SkillSave;
 use super::skills::migrate::{Legacy, migrate};
 use super::stats::{Stat, WeaponClass};
@@ -59,6 +60,141 @@ pub fn wear(c: &mut Character, slot: EquipSlot, def: u16, rarity: Rarity, ilvl: 
         k % n
     });
     c.equipment.insert(slot, it);
+}
+
+/// A whole set of equipment: item ids (`weapon` is the short blade's; the other classes':
+/// [`GearSet::weapon_of`]) and what it comes as.
+#[derive(Debug, Clone, Copy)]
+pub struct GearSet {
+    pub name: &'static str,
+    /// The level it can be worn from.
+    pub level: u16,
+    pub rarity: Rarity,
+    pub weapon: u16,
+    pub head: u16,
+    pub body: u16,
+    pub legs: u16,
+    pub back: Option<u16>,
+    pub trinket: Option<u16>,
+}
+
+impl GearSet {
+    /// The set's weapon for a class: melee follow the short blade's id, ranged have their own
+    /// (plain weapons 131-133, forged 1451-1462, three to a tier).
+    pub fn weapon_of(&self, class: WeaponClass) -> u16 {
+        if let Some(n) = WeaponClass::RANGED.iter().position(|c| *c == class) {
+            return match self.weapon.checked_sub(1401) {
+                Some(tier) => 1451 + tier / 10 * 3,
+                None => 131,
+            } + n as u16;
+        }
+        let n = WeaponClass::ALL.iter().position(|c| *c == class);
+        self.weapon + n.unwrap_or(0) as u16
+    }
+}
+
+/// What [`gear`] wears.
+pub const TYPICAL_SET: GearSet = GearSet {
+    name: "typical",
+    level: 1,
+    rarity: Rarity::Uncommon,
+    weapon: 101,
+    head: 201,
+    body: 301,
+    legs: 401,
+    back: None,
+    trinket: None,
+};
+
+/// The strongest looted piece of every slot.
+pub const LOOT_SET: GearSet = GearSet {
+    name: "best loot",
+    level: 12,
+    rarity: Rarity::Uncommon,
+    weapon: 101,
+    head: 207,
+    body: 310,
+    legs: 407,
+    back: Some(505),
+    trinket: Some(603),
+};
+
+const fn forged(name: &'static str, level: u16, rarity: Rarity, tier: u16) -> GearSet {
+    GearSet {
+        name,
+        level,
+        rarity,
+        weapon: 1401 + tier * 10,
+        head: 1501 + tier * 10,
+        body: 1502 + tier * 10,
+        legs: 1503 + tier * 10,
+        back: Some(1504 + tier * 10),
+        trinket: None,
+    }
+}
+
+/// Every forged tier as its recipes make it.
+pub const FORGED_SETS: [GearSet; 4] = [
+    forged("Tempered", 14, Rarity::Rare, 0),
+    forged("Cinderforged", 30, Rarity::Rare, 1),
+    forged("Galeborn", 44, Rarity::Rare, 2),
+    forged("Tidewrought", 50, Rarity::Rare, 3),
+];
+
+/// The best forged tier a character of `level` can wear.
+pub fn forged_for(level: u16) -> Option<&'static GearSet> {
+    FORGED_SETS.iter().rev().find(|s| s.level <= level)
+}
+
+/// Puts `set` on: made at item level `ilvl` with affixes from `roll`, then upgraded.
+pub fn wear_set(
+    c: &mut Character,
+    set: &GearSet,
+    class: WeaponClass,
+    ilvl: u16,
+    upgrades: u16,
+    mut roll: impl FnMut(u32) -> u32,
+) {
+    let weapon = set.weapon_of(class);
+    for (slot, def) in [
+        (EquipSlot::Weapon, Some(weapon)),
+        (EquipSlot::Head, Some(set.head)),
+        (EquipSlot::Body, Some(set.body)),
+        (EquipSlot::Legs, Some(set.legs)),
+        (EquipSlot::Back, set.back),
+        (EquipSlot::Trinket, set.trinket),
+    ] {
+        let Some(def) = def else {
+            c.equipment.remove(&slot);
+            continue;
+        };
+        let mut it = Item::new(def, 1);
+        it.rarity = set.rarity;
+        it.affixes = roll_affixes(set.rarity, ilvl, &mut roll);
+        it.ilvl = ilvl + upgrades;
+        it.upgrades = upgrades as u8;
+        c.equipment.insert(slot, it);
+    }
+}
+
+/// [`typical`] with weapon class `class` and gear `set` (affix rolls from `seed`).
+pub fn geared(
+    set: &GearSet,
+    class: WeaponClass,
+    level: u16,
+    upgrades: u16,
+    seed: u32,
+) -> Character {
+    let mut c = Character::new("Sim");
+    c.skills = migrate(&Legacy {
+        level: level.min(LEVEL_CAP),
+        weapon: Some(class),
+        ..Default::default()
+    });
+    let mut rng = Rng::new(seed * 77 + 5);
+    wear_set(&mut c, set, class, level, upgrades, |n| rng.below(n));
+    c.sync_kit();
+    c
 }
 
 /// A typical character for a zone of `level`: its core skills at that level (at most the
@@ -718,7 +854,7 @@ pub fn uptime(key: &str) -> f64 {
         // keeps its distance). Measured with the pilot (docs/GAMEPLAY.md, "Bosses, measured"):
         // both take hits a good deal less of the time than the Colossus.
         return match key {
-            "soughmother" => 0.6,
+            "soughmother" => 0.5,
             "kilnwraith" => 0.65,
             // It walks the floor, but its surges lift everyone off it.
             "falselight" => 0.8,

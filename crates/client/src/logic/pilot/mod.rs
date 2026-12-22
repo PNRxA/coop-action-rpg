@@ -963,8 +963,10 @@ impl Pilot {
             // A dive onto a marked spot, a slam around its fists: away from the spot.
             // (Through the blow too: walking back in as it lands meets the shockwaves where
             // they rise.)
-            AttackId::Leap | AttackId::Slam => {
-                let spot = if f.attack == AttackId::Leap {
+            // (A squall is only a drop on a marked spot until its waves leave: those are shots.)
+            AttackId::Squall if !f.winding => None,
+            AttackId::Leap | AttackId::Slam | AttackId::Squall => {
+                let spot = if f.attack != AttackId::Slam {
                     f.aim
                 } else {
                     f.center

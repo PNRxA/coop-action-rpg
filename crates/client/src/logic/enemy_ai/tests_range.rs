@@ -598,3 +598,30 @@ fn bosses_only_change_their_ways_when_kept_at_range() {
     let level = pick("colossus", V2::new(300.0, 0.0), true, None);
     assert!(!level.contains(&AttackId::Shards), "waves get there");
 }
+
+/// Light shots stagger a boss by their share of a blow: three arrows (a Fantail) are one.
+#[test]
+fn arrows_count_a_third_towards_a_stagger() {
+    let hits = |pct: u8| {
+        let mut b = brain("colossus");
+        let def = b.def;
+        b.phase = 1;
+        b.mode = Mode::Idle;
+        let mut n = 0;
+        while b.mode != Mode::Stunned {
+            b.blow_pct = pct;
+            b.take_hit_from(1, V2::ZERO);
+            n += 1;
+            assert!(n < 200);
+        }
+        (n, def.ai.boss.stagger_hits)
+    };
+    let (blows, need) = hits(100);
+    assert_eq!(blows, i32::from(need));
+    let bow = super::super::ranged::ranged(crate::logic::stats::WeaponClass::Bow).unwrap();
+    let (arrows, _) = hits(bow.stagger_pct);
+    assert!(
+        (blows * 5 / 2..=blows * 7 / 2).contains(&arrows),
+        "{arrows}"
+    );
+}
