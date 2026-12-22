@@ -205,6 +205,8 @@ pub struct Game {
     cos: cosmetics_play::CosPlay,
     /// `--ui-tour`: every screen, checked and captured (see `game/ui_tour.rs`).
     tour: Option<ui_tour::UiTour>,
+    /// Sound captions of the session (Settings -> Access).
+    captions: Option<super::captions::Captions>,
     /// Onboarding hint cards and the Help screen (see `game/hints.rs`).
     hint: hints::HintState,
 }
@@ -706,6 +708,10 @@ impl Game {
         }
         let t0 = godot::classes::Time::singleton().get_ticks_usec();
         let keep = !quit && (paused || self.tick_session(&mut s, delta as f32));
+        let covered = self.menu_is_open() || self.pause_is_open();
+        if let Some(c) = &mut self.captions {
+            c.tick(delta as f32, covered);
+        }
         perf_sample(&s, godot::classes::Time::singleton().get_ticks_usec() - t0);
         if keep {
             self.session = Some(s);
@@ -948,6 +954,8 @@ impl Game {
         world_root.set_name("World");
         self.base_mut().add_child(&world_root);
         super::display::adopt_world(&mut world_root);
+        let mut host = self.base().clone().upcast::<Node>();
+        self.captions = Some(super::captions::Captions::new(&mut host));
         let zone = travel::ZoneFlow::new(&mut world_root, &world, &self.save_path);
         let level = zone.level();
 
@@ -1091,6 +1099,9 @@ impl Game {
     }
 
     fn end_session(&mut self, mut s: Session) {
+        if let Some(mut c) = self.captions.take() {
+            c.free();
+        }
         self.combat_end(&mut s);
         self.close_menu();
         self.close_pause();

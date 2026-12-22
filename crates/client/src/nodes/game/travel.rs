@@ -1661,6 +1661,7 @@ impl Game {
 
         // Camera-following backdrop, lights and ambient particles.
         let view = s.combat.camera.get_screen_center_position();
+        crate::nodes::captions::set_view(crate::nodes::lv(view));
         self.tick_lighting(s, view, dt);
         let tint = s.zone.lighting.backdrop_tint();
         if let Some(b) = &mut s.zone.backdrop {

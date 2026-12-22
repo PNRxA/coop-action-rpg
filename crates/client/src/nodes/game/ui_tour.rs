@@ -75,6 +75,10 @@ fn with_session(g: &mut Game, f: impl FnOnce(&mut Game, &mut super::Session)) {
 }
 
 fn close_all(g: &mut Game) {
+    if crate::nodes::prefs::captions() {
+        crate::nodes::prefs::update(|s| s.access.captions = false);
+        crate::nodes::captions::clear();
+    }
     g.close_menu();
     g.close_station();
     g.close_pause();
@@ -299,6 +303,14 @@ fn steps() -> Vec<Step> {
         ("hud_event_results", 40, |g| {
             close_all(g);
             with_session(g, |_, s| Game::wev_results_sample(s));
+        }),
+        ("hud_captions", 20, |g| {
+            close_all(g);
+            // Settings -> Access -> Sound captions, three cues at once.
+            crate::nodes::prefs::update(|s| s.access.captions = true);
+            crate::nodes::captions::boss_telegraph("The Lantern Colossus", "slam");
+            crate::nodes::captions::ally_down("Odessa");
+            crate::nodes::captions::cue(crate::logic::audio::ev::TRIAL_BELL, None);
         }),
         ("hud_busy", 150, |g| {
             close_all(g);

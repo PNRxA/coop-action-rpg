@@ -60,6 +60,12 @@ impl GameCamera {
     }
 
     pub fn add_trauma(&mut self, amount: f32) {
+        // Gamepad rumble follows every camera kick (Settings -> Controls -> Vibration).
+        super::prefs::rumble(
+            amount.clamp(0.0, 1.0),
+            (amount * 0.8).clamp(0.0, 1.0),
+            0.08 + 0.25 * amount.clamp(0.0, 1.0),
+        );
         self.trauma.add(amount);
     }
 
