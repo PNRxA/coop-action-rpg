@@ -91,7 +91,8 @@ rest-coop|240||a rest with others in the zone: only the fallen off every screen 
 boss2|360||Kilnwraith solo
 boss2-coop|420||Kilnwraith co-op: late joiner, authority quits mid-fight
 quest-open|300||quests: a bot plays the opening (tutorial) through dialogue until the main story
-first-minutes|420||a fresh install played for ten minutes by the human-like pilot after real menu keys (new character, Wick, the tutorial, the first companion, the belfry), once with a blade and once with a bow: at most 2 tips and 10 notices in any minute, nothing said twice, no HUD piece on another, no key name that doesn't exist, the first kill quest done within two minutes, few falls
+first-minutes|420||a fresh install played for ten minutes by the human-like pilot after real menu keys (new character, Wick, the tutorial, the first companion, the belfry), once with the blade (Wick's training weapon declined) and once with the bow taken from Wick: at most 2 tips and 10 notices in any minute, nothing said twice, no HUD piece on another, no key name that doesn't exist, the first kill quest done within two minutes, few falls
+weapon-gift|240|core|Wick's free training weapon: with real keys declined, looked at, the bow taken off his rack (in hand and in the save together), with a gamepad after a restart not offered again; a skipper picks with the mouse; a character from an old save takes one into the bag; two clients: a friend's choice leaves one's own
 quest-ff|600||quests: the main chain fast-forwarded to its end (real travel and dialogue)
 quest-coop|150||quests co-op: shared kills count for both, hand-ins are individual
 trials-input|240||real keys, then a gamepad: Trial Gate board, trial shop (buy the badge, wear it from the dressing room), open a trial, ring the bell, leave from the bell, Help and its topics; a restart keeps the seals and shows no hint card twice
@@ -2261,6 +2262,80 @@ stage_dev-net() {
   no_errors "$A" && no_errors "$B" && no_errors "$C" || fail "errors in the logs"
 }
 
+# A saved character: which training weapon it took ("None": can still choose), what it holds ("any")
+# and that it has the one it took once.
+gift_saved() { # data-dir characters-folder/name taken held (the name may be *)
+  python3 - "$1/godot/app_userdata/coop-action-rpg/$2.json" "$3" "$4" <<'PY'
+import glob, json, sys
+files = glob.glob(sys.argv[1])
+assert len(files) == 1, files
+c = json.load(open(files[0]))["character"]
+taken, held = c["quests"].get("training_weapon"), c["equipment"]["Weapon"]["def"]
+have = [it["def"] for it in list(c["equipment"].values()) + [s for s in c["bag"] if s]]
+print("  ", files[0].rsplit("/", 1)[1], "took", taken, "holds", held)
+assert str(taken) == sys.argv[2], taken
+assert sys.argv[3] in ("any", str(held)), held
+assert taken is None or have.count(taken) == 1, have
+PY
+}
+
+stage_weapon-gift() {
+  local I="$ROOT/scripts/input" H=(--solo --zone=hub --quest-at=22,24) L UD="$XDG_DATA_HOME/godot/app_userdata/coop-action-rpg"
+  # Keys: handed in and declined, the rack looked at, then the bow.
+  L="$D/keys.log"
+  gd --quit-after 9000 -- "${H[@]}" --profile=gift --console="quest first_light active 3" --input-script="$I/gift.txt" >"$L" 2>&1
+  grep -q "\[input\] quit" "$L" || fail "the keyboard script did not finish"
+  sed '/\[input\] declined/q' "$L" >"$D/declined.part"
+  grep -q "\[dialogue\] chose: Let me think" "$D/declined.part" || fail "Wick did not offer, or was not declined"
+  grep -q "\[quest\] started moss_and_teeth" "$D/declined.part" || fail "declining held up the next quest"
+  ! grep -q "Training Rack" "$D/declined.part" || fail "the rack opened although declined"
+  sed '/\[input\] state looked/q' "$L" | grep -q "\[ui\] station closed: Wick's Training Rack" || fail "the rack did not open from the second talk, or not close"
+  ! sed '/\[input\] state looked/q' "$L" | grep -q "^\[gift\]" || fail "looking took a weapon"
+  grep -q "\[input\] focus: .*'Take the Training Bow'" "$L" || fail "the bow could not be chosen with the keys"
+  [ "$(grep -c "^\[gift\] took" "$L")" = 1 ] && grep -q "^\[gift\] took Training Bow (134) in_hand=true" "$L" || fail "not the bow, once, into the hand"
+  ! sed '1,/\[input\] state taken/d' "$L" | grep -q "chose:" || fail "still offered after the choice"
+  grep "\[ui-check\]" "$L" | grep -v " 0 issue" && fail "layout issues"
+  gift_saved "$XDG_DATA_HOME" "characters_gift/*" 134 134 || fail "item and choice are not both saved"
+  # The same character after a restart, with a gamepad: Wick has nothing to choose.
+  gd --quit-after 3000 -- "${H[@]}" --profile=gift --input-script="$I/gift_pad.txt" >"$D/again.log" 2>&1
+  grep -q "\[dialogue\] wick: wick_moss_hint" "$D/again.log" || fail "the gamepad did not talk to Wick"
+  ! grep -qE "chose:|Training Rack|^\[gift\]" "$D/again.log" || fail "offered again after a restart"
+  gift_saved "$XDG_DATA_HOME" "characters_gift/*" 134 134 || fail "the restart lost the weapon or the choice"
+  # Skips the tutorial, picks with the mouse.
+  gd --quit-after 6000 -- "${H[@]}" --profile=gift-skip --input-script="$I/gift_skip.txt" >"$D/skip.log" 2>&1
+  grep -q "\[quest\] tutorial skipped" "$D/skip.log" || fail "the tutorial was not skipped"
+  grep -q "^\[gift\] took Training Sling (136) in_hand=true" "$D/skip.log" || fail "a skipper got no sling with the mouse"
+  gift_saved "$XDG_DATA_HOME" "characters_gift-skip/*" 136 136 || fail "the skipper's weapon is not saved"
+  # An old save from before the rack (and before quests), with a gamepad: its own weapon stays in hand.
+  mkdir -p "$UD/characters_gift-old"
+  cp "$ROOT/crates/client/tests/fixtures/saves/4d460b1/character.json" "$UD/characters_gift-old/golden-hand.json"
+  gd --quit-after 3000 -- "${H[@]}" --profile=gift-old --input-script="$I/gift_pad.txt" >"$D/old.log" 2>&1
+  grep -q "\[quest\] bootstrap: returning character" "$D/old.log" || fail "the old save did not load as a returning character"
+  grep -q "\[dialogue\] chose: About that training weapon" "$D/old.log" || fail "an old character was offered nothing"
+  grep -q "^\[gift\] took Training Maul (113) in_hand=false" "$D/old.log" || fail "an old character got no maul with the gamepad, or lost the weapon in its hand"
+  gift_saved "$XDG_DATA_HOME" "characters_gift-old/*" 113 102 || fail "the old character's weapon is not saved"
+  for L in keys again skip old; do no_errors "$D/$L.log" || fail "errors in $L"; done
+  # Two friends at Wick's: Ann takes hers, Bea's is still there afterwards.
+  start_server
+  local C=(--connect="$URL" --world=gift --zone=hub --quest-at=22,24 --quest-done=first_light) A B
+  gd --quit-after 60000 -- "${C[@]}" --name=Bea --profile=gift-b >"$D/bea.log" 2>&1 &
+  B=$!
+  wait_log "$D/bea.log" "zone welcome: zone=hub" || fail "Bea did not get in"
+  gd --quit-after 60000 -- "${C[@]}" --name=Ann --profile=gift-a --input-script="$I/gift_pad.txt" >"$D/ann.log" 2>&1 &
+  A=$!
+  wait_log "$D/ann.log" "^\[gift\] took" || fail "Ann got no weapon: $(tail -3 "$D/ann.log")"
+  wait "$A"
+  grep -q "\[quest\] #$(wid "$D/ann.log") is talking" "$D/bea.log" || fail "Bea was not there when Ann chose"
+  stop_client "$B"
+  ! grep -q "^\[gift\]" "$D/bea.log" || fail "Ann's choice gave Bea a weapon"
+  gift_saved "$XDG_DATA_HOME" "characters_gift-a/*" 113 113 || fail "Ann's weapon is not saved"
+  gift_saved "$XDG_DATA_HOME" "characters_gift-b/*" None 101 || fail "Ann's choice used up Bea's"
+  gd --quit-after 60000 -- "${C[@]}" --name=Bea --profile=gift-b --input-script="$I/gift_pad.txt" >"$D/bea2.log" 2>&1
+  grep -q "^\[gift\] took" "$D/bea2.log" || fail "Bea could not take her own"
+  gift_saved "$XDG_DATA_HOME" "characters_gift-b/*" 113 113 || fail "Bea's weapon is not saved"
+  for L in ann bea bea2; do no_errors "$D/$L.log" || fail "errors in $L"; done
+}
+
 stage_first-minutes() {
   # What a new player sees and is told (docs/FIRST_HOUR.md). The menus with a script's keys, the
   # play by the pilot following the quest tracker (--pilot-story), also with real key events.
@@ -2269,7 +2344,7 @@ stage_first-minutes() {
     (
       export XDG_DATA_HOME="$D/$w" XDG_CONFIG_HOME="$D/$w" XDG_CACHE_HOME="$D/$w"
       gd --quit-after 48000 -- --input-script="$ROOT/scripts/input/first_minutes.txt" --pilot-story=600 --seed=7 \
-        $([ $w = bow ] && echo --weapon=bow) >"$D/$w.log" 2>&1
+        $([ $w = bow ] && echo --story-gift=bow) >"$D/$w.log" 2>&1
     ) &
   done
   wait
@@ -2283,6 +2358,18 @@ stage_first-minutes() {
     awk '/^\[story\] [0-9]+ goal: moss_and_teeth #0 Defeat/ && !a { a = $2 } /^\[story\] [0-9]+ goal: moss_and_teeth #1/ && !b { b = $2 }
          END { exit !(a && b && b - a <= 120) }' "$L" || fail "$w: the first kill quest took longer than two minutes"
     [ "$(grep -c "\[pilot\] down" "$L")" -le 4 ] || fail "$w: fell $(grep -c "\[pilot\] down" "$L") times in ten minutes"
+    # Wick offers a training weapon with the first quest; the next one starts either way.
+    grep -q "^\[dialogue\] wick: Now. I keep a rack of training weapons" "$L" || fail "$w: Wick offered no training weapon"
+    if [ $w = bow ]; then
+      sed '/\[quest\] started moss_and_teeth/q' "$L" | grep -q "\[dialogue\] chose: Show me the rack" || fail "bow: the pilot did not ask for the rack"
+      sed '/goal: moss_and_teeth #0 Defeat/q' "$L" | grep -q "^\[gift\] took Training Bow (134) in_hand=true" || fail "bow: no bow in hand before the first fight"
+      [ "$(grep -c "^\[gift\] took" "$L")" = 1 ] || fail "bow: not exactly one weapon taken"
+      gift_saved "$D/bow" characters/ash 134 134 || fail "bow: the save does not hold the bow and the choice"
+    else
+      grep -q "^\[dialogue\] chose: Let me think" "$L" || fail "blade: the pilot did not decline"
+      ! grep -q "^\[gift\] took" "$L" || fail "blade: took a weapon it declined"
+      gift_saved "$D/blade" characters/ash None any || fail "blade: declining used up the choice"
+    fi
     python3 "$ROOT/scripts/first_hour_report.py" "$L" --check >"$D/$w.report" || { cat "$D/$w.report"; bad="$bad $w"; }
     no_errors "$L" || fail "$w: errors in the run"
   done

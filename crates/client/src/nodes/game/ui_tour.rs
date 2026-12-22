@@ -514,6 +514,11 @@ fn steps() -> Vec<Step> {
             close_all(g);
             g.open_station_here(Screen::Stash);
         }),
+        ("station_rack", 30, |g| {
+            close_all(g);
+            g.open_station_here(Screen::Rack);
+        }),
+        ("station_rack_bow", 20, |g| g.station_tour_focus(0, "Bow")),
         ("station_board", 30, |g| {
             close_all(g);
             g.open_station_here(Screen::Board);

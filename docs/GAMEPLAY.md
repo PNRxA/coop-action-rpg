@@ -77,8 +77,9 @@ conveyors, breakables and moving platforms.
   skill trees (no automatic growth). How gear adds up: [Gear stats](#gear-stats).
 - **Weapons** come in 8 melee classes (short blade, long blade, hammer, spear, dagger, axe, staff,
   scythe) that change hitbox reach, swing speed, damage and knockback, and 3 ranged ones (bow,
-  arbalest, sling: [RANGED.md](RANGED.md)). Pell sells a training weapon of every class from
-  level 1; all classes drop, are forged in five tiers and train a skill of their own.
+  arbalest, sling: [RANGED.md](RANGED.md)). Wick gives everyone one training
+  weapon of their choice after the first quest ([QUESTS.md](QUESTS.md#wicks-training-rack)), Pell sells
+  every class from level 1 (they sell back for a coin or two and salvage into one scrap bundle); all classes drop, are forged in five tiers and train a skill of their own.
 - **Loot** is rolled per player (instanced): kills and treasure chests pop out coins, gear,
   tonics and materials that are pulled in by a magnet. Rarity (common to epic) decides how many
   rolled affixes an item gets and how strong they are. Nothing is auto-equipped. The item

@@ -34,6 +34,14 @@ game). The builds are not code-signed or notarised:
 3. Players can join and leave at any time; the world code is just a name you agree on. The last
    address and code are remembered. **Solo** needs no server.
 
+## Your first weapon
+
+Everyone starts with a short blade. After the first quest Wick shows you his training rack: pick one
+weapon of any kind (melee, bow, arbalest, sling), free, and it goes straight into your hand, the blade
+into your bag. Each kind says how it plays and which skill it trains. No hurry: *Let me think* leaves
+the offer open (the `!` over Wick), also for characters from before there was a rack and for those who
+skipped the tutorial. It is one each; Pell sells every kind for a few coins.
+
 ## Resting
 
 Foes you beat stay down, for as long as you play, until someone rests at a shrine or waypoint (Up,

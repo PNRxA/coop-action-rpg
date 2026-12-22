@@ -218,8 +218,8 @@ fn label(text: &str, variation: &str) -> Gd<Label> {
     l
 }
 
-const CREATOR_WEAPON_NOTE: &str = "Only a look: everyone starts with a short blade. Pell, the \
-    merchant in Lanternrest, sells training weapons of every kind.";
+const CREATOR_WEAPON_NOTE: &str = "Only a look: everyone starts with a short blade. Wick, who \
+    you meet first, soon gives you a training weapon of the kind you like.";
 
 fn small(text: &str) -> Gd<Label> {
     let mut l = label(text, "");

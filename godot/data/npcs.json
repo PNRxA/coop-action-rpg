@@ -18,6 +18,7 @@
     "Every lamp has a name. That one's Gus.",
     "Light travels. So should you."
    ],
+   "offers": "gift_waiting",
    "dialogue": [
     {
      "when": {

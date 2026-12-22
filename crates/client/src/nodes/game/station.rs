@@ -53,6 +53,8 @@ pub(crate) enum Screen {
     Kitchen,
     Still,
     Camp,
+    /// Wick's free training weapon (`logic/gift.rs`), opened from his dialogue.
+    Rack,
 }
 
 impl From<zone::Station> for Screen {
@@ -78,6 +80,7 @@ impl Screen {
             Screen::Kitchen => "Hearth Kitchen",
             Screen::Still => "Copper Still",
             Screen::Camp => "Camp-fire",
+            Screen::Rack => "Wick's Training Rack",
         }
     }
 
@@ -99,6 +102,7 @@ impl Screen {
             Screen::Kitchen => &["Cook", "Experiment"],
             Screen::Still => &["Brew", "Experiment"],
             Screen::Camp => &["Cook", "Feasts"],
+            Screen::Rack => &["Training weapons"],
         }
     }
 
@@ -144,6 +148,8 @@ pub(crate) enum Key {
     Companion(u8),
     /// Professions: try something new with what you carry.
     Experiment,
+    /// A training weapon on Wick's rack.
+    Gift(DefId),
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -170,6 +176,8 @@ pub(crate) enum Act {
     /// Professions: the focus hit for a fine batch, then craft as many as you can.
     MakeFocus,
     Experiment,
+    /// The free training weapon.
+    Take,
 }
 
 #[derive(Clone)]
@@ -331,6 +339,17 @@ fn price_line(price: u32, coins: u32, each: &str) -> (String, Color) {
     (text, theme::bad())
 }
 
+/// How a training weapon plays, under its name.
+fn training_line(d: DefId, out: &mut Vec<(String, Color)>) {
+    if let Some(class) = item_def(d)
+        .filter(|d| d.is_starter())
+        .and_then(|d| d.weapon_class())
+    {
+        let line = crate::logic::gift::plays(class).to_owned();
+        out.insert(1.min(out.len()), (line, theme::COL_ACCENT));
+    }
+}
+
 fn is_gear(it: &Item) -> bool {
     it.def().is_some_and(|d| d.equip_slot().is_some())
 }
@@ -462,7 +481,8 @@ impl Game {
         };
         let has_sel = st.sel.is_some();
         // The test pilot has no business in one, and isn't ticked while it pauses the game.
-        if self.pilot.is_some() {
+        // (`pilot_story.rs` takes a weapon off the rack with a player's keys.)
+        if self.pilot.is_some() && !(st.screen == Screen::Rack && self.story_wants_rack()) {
             godot_print!("[pilot] leaves a station");
             self.close_station();
             return true;
@@ -595,6 +615,24 @@ impl Game {
         self.station_act(act)
     }
 
+    /// The story pilot's look at Wick's rack: the weapon in focus, and whether it is chosen (its
+    /// "Take" has the focus). `None`: the rack isn't open.
+    pub(super) fn station_rack_view(&self) -> Option<(Option<DefId>, bool)> {
+        let st = self.rpg.econ.station.as_ref()?;
+        if st.screen != Screen::Rack {
+            return None;
+        }
+        let at = match (st.sel, st.focus) {
+            (Some(i), _) | (None, SFocus::Entry(i)) => st.entries.get(i),
+            _ => None,
+        };
+        let def = at.and_then(|e| match e.key {
+            Key::Gift(d) => Some(d),
+            _ => None,
+        });
+        Some((def, st.sel.is_some()))
+    }
+
     /// Row keys of the current tab (self-test helper).
     pub(super) fn station_keys(&self) -> Vec<Key> {
         self.rpg
@@ -679,6 +717,9 @@ impl Game {
             (sc, _, k @ (Key::Recipe(_) | Key::Experiment)) if sc.is_prof() => {
                 self.prof_station_actions(k)
             }
+            (Screen::Rack, _, Key::Gift(d)) => {
+                vec![(format!("Take the {}", item_name(*d)), Act::Take)]
+            }
             _ => Vec::new(),
         };
         if !v.is_empty() {
@@ -750,6 +791,19 @@ impl Game {
             }
         };
         godot_print!("[ui] {}: {msg}", screen.title());
+        // One each: nothing more to do here. (Closing saves the item and the claim together.)
+        if ok && act == Act::Take {
+            if let Some(mut s) = self.session.take() {
+                self.apply_character(&mut s);
+                self.quests_refresh(&mut s);
+                s.toast(msg);
+                self.session = Some(s);
+            }
+            self.econ_sync();
+            self.econ_mark_dirty();
+            self.close_station();
+            return true;
+        }
         self.econ_mark_dirty();
         self.econ_save();
         self.save_character();
@@ -988,6 +1042,12 @@ impl Game {
                     Err("Can't: title not unlocked yet".to_owned())
                 }
             }
+            (Act::Take, Key::Gift(d)) => crate::logic::gift::take(&mut self.character, *d)
+                .map(|t| {
+                    godot_print!("[gift] took {} ({d}) in_hand={}", t.name, t.in_hand);
+                    ("gift_take", t.text())
+                })
+                .map_err(|x| e(&x)),
             _ => Err(format!("Can't do that here ({screen:?} tab {tab})")),
         }
     }
@@ -1432,6 +1492,25 @@ impl Game {
                     }
                 }
             }
+            (Screen::Rack, _) => {
+                let mut ranged = None;
+                for d in crate::logic::gift::rack() {
+                    let Some(class) = d.weapon_class() else {
+                        continue;
+                    };
+                    if ranged != Some(class.is_ranged()) {
+                        ranged = Some(class.is_ranged());
+                        out.push(Entry::header(if class.is_ranged() {
+                            "Ranged - shoots, arrows and all included"
+                        } else {
+                            "Melee - swings"
+                        }));
+                    }
+                    let row =
+                        Entry::new(Key::Gift(d.id), d.name, crate::logic::gift::trains(class));
+                    out.push(row.icon(Icon::Item(d.id)));
+                }
+            }
             (Screen::Compendium, _) => {
                 out.push(Entry::header("Titles - shown on your character sheet"));
                 for (id, text) in TITLES {
@@ -1474,6 +1553,9 @@ impl Game {
             Screen::Board => "New notices every day. Defeats by your party count.",
             Screen::Compendium => {
                 "Everything you've found, across all your characters.\nMilestones grant dyes, titles and stash space."
+            }
+            Screen::Rack => {
+                "One is yours, for nothing.\nPell sells every kind if you want another later."
             }
             Screen::Kitchen | Screen::Still | Screen::Camp => {
                 return self.prof_station_hint(st.screen);
@@ -1547,6 +1629,7 @@ impl Game {
             Key::Staple(d) => {
                 let it = Item::new(*d, 1);
                 out = self.item_lines(&it);
+                training_line(*d, &mut out);
                 out.push(price_line(shop::price_for(c, &it), c.coins, " each"));
                 out.push(dim(format!("You have {}", c.bag.count_of(*d))));
             }
@@ -1716,6 +1799,15 @@ impl Game {
                     if st.screen.is_prof() {
                         out.extend(self.prof_recipe_extra(r));
                     }
+                }
+            }
+            Key::Gift(d) => {
+                out = self.item_lines(&Item::new(*d, 1));
+                training_line(*d, &mut out);
+                if let Some(class) = item_def(*d).and_then(|d| d.weapon_class()) {
+                    let kind = if class.is_ranged() { "ranged" } else { "melee" };
+                    let skill = crate::logic::gift::trains(class);
+                    out.insert(2, norm(format!("Trains {skill}, a {kind} skill")));
                 }
             }
             Key::Experiment => out = self.prof_experiment_lines(),
@@ -2015,9 +2107,12 @@ impl Game {
             }
         }
         header.add_child(&spacer());
-        let mut coins = label(&format!("{} coins", self.character.coins), "");
-        coins.add_theme_color_override("font_color", theme::COL_COIN);
-        header.add_child(&coins);
+        // (Nothing on the rack costs anything.)
+        if screen != Screen::Rack {
+            let mut coins = label(&format!("{} coins", self.character.coins), "");
+            coins.add_theme_color_override("font_color", theme::COL_COIN);
+            header.add_child(&coins);
+        }
         let close = button("Close");
         close
             .signals()
@@ -2143,6 +2238,10 @@ impl Game {
             Screen::Shop => format!("New stock daily.  {}", crate::nodes::prefs::menu_hint(tabs)),
             Screen::Board => format!(
                 "New notices daily.  {}",
+                crate::nodes::prefs::menu_hint(tabs)
+            ),
+            Screen::Rack => format!(
+                "One is yours, free. No hurry, it waits for you.  {}",
                 crate::nodes::prefs::menu_hint(tabs)
             ),
             _ => crate::nodes::prefs::menu_hint(tabs),

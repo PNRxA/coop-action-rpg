@@ -1,0 +1,85 @@
+# Smoke stage "weapon-gift": Wick's training rack with real keys, from handing in the first quest
+# (--console sets it to its last step, --quest-at stands us beside him). Declined, looked at and
+# left, then the bow taken. Windowed for screenshots:
+#   xvfb-run -a godot --rendering-driver opengl3 --path godot -- --solo --zone=hub --quest-at=22,24 \
+#     --console="quest first_light active 3" --input-script=scripts/input/gift.txt --input-shots=/tmp/gift
+wait 3.0
+key W                # Wick
+wait 0.4
+key Enter            # the whole line
+wait 0.3
+key Enter
+wait 0.4
+key Enter
+wait 0.4
+shot offer
+check offer
+key S                # Let me think
+wait 0.2
+key Enter
+wait 0.4
+key Enter
+wait 0.3
+key Enter
+wait 0.4
+key Enter
+wait 0.3
+key Enter            # the end: the quest is handed in, the next one starts
+wait 1.0
+log declined
+wait 7.0             # (the banners)
+shot waiting
+check waiting
+key W                # again: it is still there
+wait 0.4
+key Enter
+wait 0.4
+shot again
+key Enter            # About that training weapon...
+wait 0.6
+focus
+shot rack
+check rack
+key Escape           # only looked
+wait 0.6
+state looked
+key W
+wait 0.4
+key Enter
+wait 0.4
+key Enter
+wait 0.6
+key Down
+key Down
+key Down
+key Down
+key Down
+key Down
+key Down
+wait 0.3
+focus
+shot bow
+key Enter
+wait 0.3
+focus
+key Escape           # back to the list, nothing taken
+wait 0.3
+focus
+key Enter
+wait 0.3
+shot take
+key Enter            # Take the Training Bow
+wait 0.5
+state taken
+shot taken
+check taken
+wait 1.0
+key W                # nothing more to choose
+wait 0.4
+key Enter
+wait 0.4
+shot after
+key Enter
+wait 0.6
+state end
+quit
