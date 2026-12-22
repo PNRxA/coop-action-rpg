@@ -2747,10 +2747,10 @@
       }
     },
     "hitbox": [
-      11,
-      6,
-      14,
-      41
+      12,
+      3,
+      12,
+      44
     ],
     "hp_tier": "low",
     "contact_damage": true,

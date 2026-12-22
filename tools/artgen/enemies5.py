@@ -19,18 +19,37 @@ import math
 import numpy as np
 
 import raster as R
-from painter import Painter, ramp
+import tide_foe_kit as K
+from painter import Painter
 from palette import hx
-from enemies2 import _noise
 
 OUT = hx("16080f")
-SHELL_R = ramp(hx("6b4148"), hx("a5806e"), hx("d6c09c"), hx("efe2c4"), hx("fff6de"))
-BRASS_R = ramp(hx("16403a"), hx("2f6a5a"), hx("5aa78a"), hx("8ccfa8"), hx("c9f0d2"))
-WINE_R = ramp(hx("2c101d"), hx("4e1c2e"), hx("7c3246"), hx("ab5260"), hx("d98a88"))
-FLESH_R = ramp(hx("5a2338"), hx("95455a"), hx("cc7a80"), hx("eeb0a4"), hx("ffdcc8"))
-TAR_R = ramp(hx("101f22"), hx("1d3638"), hx("315354"), hx("4f7a76"), hx("7fa9a0"))
-INK_R = ramp(hx("1a0f2a"), hx("321d4c"), hx("553476"), hx("8458a4"), hx("c094d6"))
-WOOD5_R = ramp(hx("3a2226"), hx("6a4640"), hx("9a7058"), hx("c8a07a"), hx("ecd0a4"))
+
+
+def ramp(*cols):
+    """Six hue-shifted tones, dark to light: 1 is the seam between parts of one material, 2..6 the
+    shades (shadows lean to indigo, lights to lantern yellow)."""
+    cols = [hx(c) if isinstance(c, str) else c for c in cols]
+    if len(cols) == 5:
+        cols = [cols[0]] + cols
+    return dict(zip(range(1, 7), cols))
+
+
+SHELL_R = ramp("35192e", "683f50", "a57a6e", "d8bf9a", "f2e4c2", "fffbe2")
+BRASS_R = ramp("0e2430", "17474c", "2f6f62", "57a884", "93d6a2", "dcf5c4")
+WINE_R = ramp("1f0a20", "3b1430", "692742", "9b4250", "ca7260", "efb088")
+FLESH_R = ramp("35163a", "653054", "a4526a", "d98484", "f6b89c", "ffe6c0")
+TAR_R = ramp("0c1826", "16303a", "234a4c", "3a6a62", "5f937c", "98c4a0")
+INK_R = ramp("120a22", "221440", "3e2468", "643f94", "9468ba", "caa0dc")
+WOOD5_R = ramp("251328", "4e2c36", "845244", "b67e54", "dfb074", "fbe0a4")
+GOLD_R = ramp("33182a", "5c3430", "8a5a2a", "d49a3a", "f3c862", "fdeaa0")
+POST_R = ramp("1c1018", "33211f", "543a30", "80604a", "a8866a", "f4e8cc")
+
+
+def dim(r, k=1):
+    """The same material further back: every tone k steps darker."""
+    return {i: r[max(1, i - k)] for i in range(1, 7)}
+
 
 L_D = hx("6c9a2c")
 L_M = hx("b8e04a")
@@ -65,20 +84,66 @@ class Q(Painter):
         dx, dy = X - ox, Y - oy
         return dx * c + dy * s, dx * s - dy * c
 
+    def ring(self, mask, seam=None):
+        """Outline of a new part: ink against the background, a dark tinted seam over the body."""
+        r = R.dilate(mask) & ~mask
+        old = self.rgba[..., 3] > 0
+        self.put(r & ~old, OUT)
+        self.put(r & old, seam or hx("260f22"))
+
     def tone(self, mask, rmp, t, outline=True, th=(0.16, 0.38, 0.64, 0.87), bound=None):
         if bound is not None:
             mask = mask & bound
         if not mask.any():
             return mask
         if outline:
-            self.put(R.dilate(mask) & ~mask, OUT)
+            self.ring(mask, rmp[1])
         t = np.broadcast_to(t, mask.shape)
         idx = 2 + (t >= th[0]).astype(int) + (t >= th[1]) + (t >= th[2]) + (t >= th[3])
+        idx = _despeck(idx, mask)
         for k in range(2, 7):
             m = mask & (idx == k)
             if m.any():
                 self.put(m, rmp[k])
         return mask
+
+    def form(self, mask, rmp, bias=0.0, radius=None, outline=True, cuts=(0.24, 0.45, 0.70, 0.92), roundness=1.0):
+        """Fill a free-form mask, shaded as an inflated solid (kit light)."""
+        if not mask.any():
+            return mask
+        ys, xs = np.nonzero(mask)
+        y0, y1, x0, x1 = max(0, ys.min() - 2), ys.max() + 3, max(0, xs.min() - 2), xs.max() + 3
+        v = np.zeros(mask.shape)
+        v[y0:y1, x0:x1] = K.form(mask[y0:y1, x0:x1], roundness, radius)
+        return self.tone(mask, rmp, v + bias, outline, th=cuts)
+
+    def poly(self, pts):
+        """raster.polygon, tested only inside the shape's own box (splines have many edges)."""
+        out = R.empty(self.w, self.h)
+        xs, ys = [q[0] for q in pts], [q[1] for q in pts]
+        x0, x1 = max(0, math.floor(min(xs))), min(self.w, math.ceil(max(xs)) + 1)
+        y0, y1 = max(0, math.floor(min(ys))), min(self.h, math.ceil(max(ys)) + 1)
+        if x1 > x0 and y1 > y0:
+            out[y0:y1, x0:x1] = R.polygon(x1 - x0, y1 - y0, [(x - x0, y - y0) for x, y in pts])
+        return out
+
+    def blob(self, pts, closed=True):
+        return self.poly(K.spline(pts, closed))
+
+    def segment(self, a, b, ws, rmp, bow=0.0, bias=0.0, outline=True):
+        """A jointed piece of limb: half-widths `ws` along a -> b, the centre line bowed sideways."""
+        dx, dy = b[0] - a[0], b[1] - a[1]
+        d = math.hypot(dx, dy) or 1.0
+        nx, ny = dy / d, -dx / d
+        n = len(ws) - 1
+        up, lo = [], []
+        for i, w in enumerate(ws):
+            t = i / n
+            c = bow * math.sin(math.pi * t)
+            x, y = a[0] + dx * t + nx * c, a[1] + dy * t + ny * c
+            up.append((x + nx * w, y + ny * w))
+            lo.append((x - nx * w, y - ny * w))
+        return self.form(self.blob(up + lo[::-1]), rmp, bias, outline=outline)
 
     def ball_t(self, cx, cy, rx, ry, lx=0.38, ly=-0.72):
         X, Y = R.grid(self.w, self.h)
@@ -127,8 +192,10 @@ class Q(Painter):
         """Paint only where nothing is drawn yet."""
         self.put(mask & (self.rgba[..., 3] == 0), col)
 
-    def done(self, ground=True, tag="", fade=0.0, seed=51, light=None):
-        dissolve(self, fade, seed)
+    def done(self, ground=True, tag="", light=None, dark=False):
+        if dark:
+            for c, d in ((L_M, L_D), (L_C, L_D), (L_W, L_M)):
+                self.rgba[np.all(self.rgba == np.array(c, np.uint8), axis=-1)] = d
         if light is not None:
             soul(self, *light)
         a = self.rgba[..., 3] > 0
@@ -140,22 +207,106 @@ class Q(Painter):
         self.rgba[:, -1] = 0
         if not ground:
             self.rgba[-1] = 0
+        self.tidy()
         return self
 
+    def tidy(self):
+        """No stray pixels: a lone opaque pixel goes, a lone dull tone joins its neighbours."""
+        a = self.rgba[..., 3] > 0
+        n4 = [R.shift(a, *d) for d in ((1, 0), (-1, 0), (0, 1), (0, -1), (1, 1), (-1, -1), (1, -1), (-1, 1))]
+        self.rgba[a & ~np.any(n4, axis=0)] = 0
+        v = self.rgba.astype(np.int64)
+        v = (v[..., 0] << 16) | (v[..., 1] << 8) | v[..., 2]
+        v = np.where(self.rgba[..., 3] > 0, v, -1)
+        p = np.pad(v, 1, constant_values=-1)
+        h, w = v.shape
+        near = np.stack([p[1 + dy:1 + dy + h, 1 + dx:1 + dx + w] for dy in (-1, 0, 1) for dx in (-1, 0, 1) if dx or dy])
+        keep = np.isin(v, [(c[0] << 16) | (c[1] << 8) | c[2] for c in (*LIGHT, FOAM, SHELL_R[6], BRASS_R[6])])
+        ink = (OUT[0] << 16) | (OUT[1] << 8) | OUT[2]
+        lone = (v >= 0) & (v != ink) & ~keep & ~(near == v).any(axis=0)
+        n4 = near[[1, 3, 4, 6]]
+        for y, x in zip(*np.nonzero(lone)):
+            c = [int(q) for q in n4[:, y, x] if q >= 0 and q != ink]
+            if len(c) >= 2:
+                q = max(sorted(set(c)), key=c.count)
+                self.rgba[y, x] = (q >> 16, (q >> 8) & 255, q & 255, 255)
 
-def dissolve(p, amt, seed):
-    """Death fade: crumbles away in small flakes from the top down, a few of them still lit."""
-    if amt <= 0:
-        return
-    a = p.rgba[..., 3] > 0
-    n = np.repeat(np.repeat(_noise(p.w // 2 + 1, p.h // 2 + 1, seed), 2, 0), 2, 1)[:p.h, :p.w]
-    n = 0.7 * n + 0.3 * _noise(p.w, p.h, seed + 1)
-    ys = np.where(a.any(axis=1))[0]
-    if len(ys):
-        grad = np.clip((np.arange(p.h) - ys[0]) / max(1, ys[-1] - ys[0]), 0, 1)[:, None]
-        n = n * 0.75 + 0.25 * grad
-    p.rgba[a & (n < amt)] = 0
-    p.rgba[a & (n >= amt) & (n < amt + 0.025)] = L_M
+
+def _despeck(idx, mask):
+    """kit.merge_specks for one-pixel clusters, vectorised."""
+    for _ in range(2):
+        same = np.zeros(mask.shape, bool)
+        near = []
+        for d in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+            m, i = R.shift(mask, *d), np.zeros_like(idx)
+            h, w = idx.shape
+            i[max(0, d[1]):h + min(0, d[1]), max(0, d[0]):w + min(0, d[0])] = \
+                idx[max(0, -d[1]):h - max(0, d[1]), max(0, -d[0]):w - max(0, d[0])]
+            same |= m & (i == idx)
+            near.append(np.where(m, i, -1))
+        lone = mask & ~same
+        if not lone.any():
+            break
+        idx = idx.copy()
+        nb = np.stack(near)
+        for y, x in zip(*np.nonzero(lone)):
+            c = [int(q) for q in nb[:, y, x] if q >= 0]
+            if c:
+                idx[y, x] = max(sorted(set(c)), key=c.count)
+    return idx
+
+
+def shatter(p, src, seeds, t, floor):
+    """A body coming apart: every pixel of `src` belongs to its nearest seed; each piece turns
+    about its own middle, drifts sideways and drops until it lies on the floor.
+
+    seeds: (x, y, drift, turn in degrees, height it finally lies above the floor), back first;
+    t: 0 still whole .. 1 settled."""
+    a = src[..., 3] > 0
+    rim = np.all(src == np.array(OUT, np.uint8), axis=-1) & R.dilate(~a, diag=True)
+    X, Y = R.grid(p.w, p.h)
+    jag = np.vectorize(lambda x, y: R.hash01(int(x) // 3, int(y) // 2, 91))(X, Y) * 2.0
+    own = np.argmin(np.stack([np.hypot(X - s[0], (Y - s[1]) * 1.15) + jag * (1 if i % 2 else -1)
+                              for i, s in enumerate(seeds)]), axis=0)
+    for i, (sx, sy, drift, turn, rest) in enumerate(seeds):
+        m = a & (own == i) & ~rim
+        if m.sum() < 4:
+            continue
+        ys, xs = np.nonzero(m)
+        cx, cy = xs.mean() + 0.5, ys.mean() + 0.5
+        g = math.radians(turn * t)
+        c, s = math.cos(g), math.sin(g)
+        low = ((xs + 0.5 - cx) * s + (ys + 0.5 - cy) * c).max()
+        nx = cx + drift * (1 - (1 - t) ** 1.6)
+        ny = cy + (floor - rest - low - cy) * t ** 1.7 - 5.0 * math.sin(math.pi * min(1.0, t * 1.15)) * (1 if drift else 0)
+        ny = min(ny, floor - low - rest * t)
+        dx, dy = X - nx, Y - ny
+        ux, uy = np.floor(cx + dx * c + dy * s).astype(int), np.floor(cy - dx * s + dy * c).astype(int)
+        ok = (ux >= 0) & (ux < p.w) & (uy >= 0) & (uy < p.h)
+        ux, uy = np.clip(ux, 0, p.w - 1), np.clip(uy, 0, p.h - 1)
+        hit = ok & m[uy, ux]
+        p.ring(hit)
+        p.rgba[hit] = src[uy, ux][hit]
+
+
+def collapse(src, seeds, ground=True, floor=None, tag="", lights=()):
+    """The last three frames of a death: breaking, falling, a settled heap with its light gone up."""
+    out = []
+    for k, t in enumerate((0.4, 0.78, 1.0)):
+        p = Q(src.w, src.h)
+        shatter(p, src.rgba, seeds, t, (src.h - 1) if floor is None else floor)
+        out.append(p.done(ground, tag, lights[k], dark=k > 0))
+    return out
+
+
+def bez(p0, p1, p2, p3, n=14):
+    out = []
+    for i in range(n + 1):
+        t = i / n
+        a, b, c, d = (1 - t) ** 3, 3 * t * (1 - t) ** 2, 3 * t * t * (1 - t), t ** 3
+        out.append((a * p0[0] + b * p1[0] + c * p2[0] + d * p3[0],
+                    a * p0[1] + b * p1[1] + c * p2[1] + d * p3[1]))
+    return out
 
 
 def bez(p0, p1, p2, p3, n=14):
@@ -213,137 +364,162 @@ def soul(p, x, y, k=0):
 # Wicklure (64x48, ground; the post stands at x = 18 so the strike has room)
 # ---------------------------------------------------------------------------
 #
-# A harbour lantern on a post, crusted with salt. On a second look: the post is a ringed neck,
-# the plinth has toes, the glass has a seam down the middle and an eye sits under the eave.
-# The lantern splits along that seam into two toothed jaws.
+# In disguise it is the quay's own harbour lamp (props/harbour_lamp.png, copied pixel for pixel in
+# LAMP_ROWS), give or take: a hair-thin seam splits the hood, an eye peeks out from under the brim
+# and the rock it stands on has two toes too many. The lantern splits along that seam into two
+# toothed jaws; the post is a ringed neck.
+
+# LAMP>
+LAMP_KEY = {"a": "5aa78a", "b": "16080f", "c": "f4e8c6", "d": "98d6b0", "e": "2f6a5a", "f": "21463f", "g":
+            "dcc9a0", "h": "14242e", "i": "e0a23c", "j": "4c7a26", "k": "86b434", "l": "bce04c", "m": "e6ff80",
+            "n": "fbffdc", "o": "3a1c2c", "p": "74402c", "q": "b3712c", "r": "33212b", "s": "523630", "t":
+            "a67e54", "u": "b89c7a", "v": "280f1f", "w": "a84c4a", "x": "d07a62", "y": "6e2c38", "z": "fffbe8",
+            "A": "481a2a", "B": "482b3a"}
+LAMP_ROWS = (
+    "................", "......aaa.......", "......aaa.......", "....bcccccb.....", "...bccccdddb....", "..baaaaaaaaab...",
+    ".beeeffffffffb..", "bfffffffffffffb.", ".bghhhhhhhhhgb..", "..gijkklkkjig...", "..gijklllkjib...", "..bikklllkkib...",
+    "..bikklmlkkib...", "..biklmmmlkib...", "..biklmmmlkib...", "..biklmnmlkib...", "..bijllnlljib...", "..bijklllkjib...",
+    "..booooooooob...", "...bppqqqqqb....", "....bpppppb.....", ".....ooooo......", ".....brstb......", ".....brstb......",
+    ".....brstb......", ".....brstb......", ".....brstb......", ".....brstb......", ".....brstb......", ".....brstb......",
+    ".....qqqqq......", ".....brstb......", ".....brstb......", ".....brscb......", ".....brccb......", ".....brccb......",
+    ".....buccb......", ".....buccb......", ".....buccb......", ".....buccb......", ".....buccb......", "....bvuuuvb.....",
+    "...bcccccccb....", "...bgggwxggb....", "..byyywwwczwb...", "..bAyyyygBBzb...", "..bAAAAAuugcb...", "..bAAAAAAAywwb..",
+)
+# <LAMP
+
+
+def _lamp_stamp(p, rows, flick=0):
+    """Rows of the harbour lamp at its place in the cell (foot at x = 18). flick: flame frame."""
+    for y in rows:
+        for x, ch in enumerate(LAMP_ROWS[y]):
+            if ch != ".":
+                p.rgba[y, x + 10] = hx(LAMP_KEY[ch])
+    if flick in (1, 3):                              # the flame leans and swells a little
+        room = p.rgba[8:18, 13:23].copy()
+        lit = np.any([np.all(room == np.array(c, np.uint8), axis=-1) for c in (L_C, L_W, L_M)], axis=0)
+        grown = (R.shift(lit, 1 if flick == 1 else -1, 0) | R.shift(lit, 0, -1)) & ~lit
+        glass = np.all(room == np.array(L_D, np.uint8), axis=-1)
+        room[grown & glass] = L_M
+        p.rgba[8:18, 13:23] = room
+
 
 def _lantern_jaws(p, h, ang, jaw, fl, hot, eye, f):
-    prof_v = [0, 1.9, 2, 3.4, 3.5, 10.4, 10.5, 12.4, 12.5, 16.5, 16.6, 19]
-    prof_w = [3.2, 3.2, 5.6, 5.6, 4.8, 4.8, 7.6, 7.0, 5.8, 1.6, 1.0, 1.0]
+    prof_v = [0, 2.9, 3.0, 13.2, 13.3, 14.6, 16.4, 18.2, 18.3, 20.2]
+    prof_w = [3.4, 4.6, 5.6, 5.6, 7.7, 7.7, 5.6, 2.6, 1.6, 1.6]
     halves = []
     for sgn in (-1, 1):
         U, V = p.xf(h[0], h[1], ang + sgn * jaw)
         W = np.interp(V, prof_v, prof_w)
         U = U * sgn
-        halves.append((sgn, U, V, W, (V >= 0) & (V <= 19) & (U >= 0) & (U <= W)))
+        halves.append((sgn, U, V, W, (V >= 0) & (V <= 20.2) & (U >= 0) & (U <= W)))
     whole = halves[0][4] | halves[1][4]
     if jaw > 0:                              # the throat between the jaws, teeth along both edges
-        th = p.poly([h, pol(h, 90 - ang + jaw, 13), pol(h, 90 - ang, 8), pol(h, 90 - ang - jaw, 13)])
-        whole |= th
-        p.put(R.dilate(whole) & ~whole, OUT)
+        th = p.poly([h, pol(h, 90 - ang + jaw, 14), pol(h, 90 - ang, 7), pol(h, 90 - ang - jaw, 14)]) & ~whole
+        p.ring(whole | th)
         p.put(th, WINE_R[2])
-        p.put(th & p.ell(h[0], h[1], 7, 7), WINE_R[4])
+        p.put(th & p.ell(h[0], h[1], 8.5, 8.5), WINE_R[4])
     else:
-        p.put(R.dilate(whole) & ~whole, OUT)
+        p.ring(whole)
     for sgn, U, V, W, half in halves:
-        t = 0.6 + 0.4 * (U * sgn / 7.0) - (V < 3.4) * 0.12 + ((V > 12.4) & (V < 13.6)) * 0.3
-        p.tone(half, BRASS_R, t, outline=False)
-        crust = half & (((V > 10.4) & (V < 12.0)) | ((V > 1.9) & (V < 2.9)))
-        p.put(crust, SHELL_R[5])
-        p.put(crust & (U > W - 1.4), SHELL_R[4])
-        glass = half & (V > 3.4) & (V < 10.4) & (U < 3.9)
+        hood = half & (V > 13.2)
+        up = sgn * math.sin(math.radians(ang))        # which side of the hood faces the light
+        t = 0.62 + 0.05 * U * sgn * math.cos(math.radians(ang)) - 0.35 * max(0.0, up) + 0.18 * max(0.0, -up)
+        p.tone(hood, BRASS_R, t - 0.14 * (V < 14.6) + 0.12 * (V > 16), outline=False)
+        p.put(hood & (V > 16.6) & (V < 18.2), SHELL_R[5])
+        frame = half & (V <= 13.2)
+        p.tone(frame, GOLD_R, t - 0.12 * (V < 3), outline=False)
+        room = half & (V > 3.8) & (V < 12.6)
         if jaw == 0:
-            dim = fl < 0.4
-            p.put(glass, hx("2c4a20") if dim else hx("41661f"))
-            if not dim:
-                p.put(glass & (U < 3.2) & (V < 9.6) & (V > 4), L_D)
-                p.put(glass & (U < 2.4) & (V < 9) & (V > 4), L_M)
-        else:                                # open: the panes are only a slot in each jaw
-            p.put(glass & (U > 1.6) & (V > 4.4) & (V < 9.6), L_M if fl > 0 else hx("2c4a20"))
-            p.put(glass & (U > 1.6) & (np.abs(V - 7) < 0.6), BRASS_R[2])
-            tri = 2.7 * (1 - np.abs(((V - 2.6) / 4.0) % 1 * 2 - 1)) - 0.3
+            glass = room & (U < 4.2)
+            p.put(glass, hx("3a5a1a"))
+            if fl >= 0.4:
+                p.put(glass & (U < 3.4) & (V > 4.6) & (V < 11.8), L_D)
+                p.put(glass & ((U / 2.8) ** 2 + ((V - 7.4) / 3.6) ** 2 < 1), L_M)
+        else:                                # open: each jaw keeps one lit pane, teeth on its edge
+            pane = room & (U > 1.4) & (U < 4.4)
+            p.put(pane, L_M if fl > 0 else hx("3a5a1a"))
+            p.put(pane & (U > 3.2) & (fl > 0), L_D)
+            p.put(room & ((np.abs(V - 8.2) < 0.7) | (U <= 1.4)), GOLD_R[2])
             if jaw > 12:
-                p.put((V > 5.6) & (V < 14.6) & (U < 1.0) & (U > -tri), SHELL_R[6])
-        if jaw == 0:
-            p.put(half & (V > 3.4) & (V < 10.4) & (U >= 3.9), SHELL_R[4] if sgn < 0 else SHELL_R[5])
+                k = ((V - 4.2) / 4.0) % 1
+                tooth = (V > 4.2) & (V < 16.2) & (U < 0.8) & (U > -(3.4 * (1 - np.abs(k * 2 - 1)) - 0.9)) & (k > 0.14) & (k < 0.86)
+                p.put(tooth, SHELL_R[6])
     if fl > 0:
-        c = pol(h, 90 - ang, 6.0 if jaw == 0 else 6.5)
+        c = pol(h, 90 - ang, 7.2 if jaw == 0 else 6.5)
         if abs(ang) < 50 and jaw == 0:
-            flame(p, c[0], c[1] + 0.6, fl * 2.0, 1, f)
+            flame(p, c[0], c[1] + 0.6, fl * 1.9, 1, f)
         else:
-            p.put(p.ell(c[0], c[1], fl * 2.1, fl * 2.0), L_C)
-            p.put(p.ell(c[0], c[1], fl * 1.4, fl * 1.3), L_W if hot >= 0.5 else L_C)
-    if jaw == 0:                             # the seam: on a second look the lantern is two halves
-        U, V = halves[1][1], halves[1][2]
-        p.put(whole & (np.abs(U) < 0.5) & ((V > 11) & (V < 17)), BRASS_R[3])
-    # the eye under the eave: a slit, open only when it means it
-    e = pol(pol(h, 90 - ang + jaw, 13.2), 180 - ang + jaw, 2.6) if jaw > 0 else pol(pol(h, 90 - ang, 13.3), -ang, 2.4)
-    if eye == "open":
-        p.put(p.ell(e[0], e[1], 1.7, 1.5), OUT)
-        p.put(p.px(*e) | p.px(e[0] + 1, e[1]), L_C)
-    elif eye == "peek":
-        p.put(p.px(*e) | p.px(e[0] + 1, e[1]), L_C)
-    elif eye == "shut":
-        p.put(p.px(*e) | p.px(e[0] + 1, e[1]), BRASS_R[3])
+            p.put(p.ell(c[0], c[1], fl * 2.2, fl * 2.1), L_C)
+            p.put(p.ell(c[0], c[1], fl * 1.5, fl * 1.4), L_W if hot >= 0.5 else L_C)
+    e = pol(pol(h, 90 - ang + jaw, 15.0), 180 - ang + jaw, 3.6)
+    if eye in ("open", "peek"):
+        p.put(p.ell(e[0], e[1], 2.0, 1.7), OUT)
+        p.put(p.rect(int(e[0]) - 1, int(e[1]), int(e[0]) + (1 if eye == "open" else 0), int(e[1])), L_C)
     elif eye == "x":
-        p.put(p.line((e[0] - 1, e[1] - 1), (e[0] + 1, e[1] + 1)) | p.line((e[0] - 1, e[1] + 1), (e[0] + 1, e[1] - 1)), OUT)
+        p.put(p.ell(e[0], e[1], 1.8, 1.6), OUT)
 
 
-def wicklure(h=(18, 25), c1=None, c2=None, ang=0.0, jaw=0.0, fl=1.0, hot=0.0, eye="shut", f=0,
-             stretch=0.0, fade=0.0, streak=False, light=None, tag="wicklure"):
+def wicklure_still(f):
+    """The disguise: the lamp itself, and its tells."""
     p = Q(64, 48)
-    b = (18.0, 44.0)
-    c1 = c1 or (18, 38)
-    c2 = c2 or (18, 31)
+    _lamp_stamp(p, range(48), f)
+    p.put(p.rect(10, 47, 12, 47) | p.rect(23, 47, 25, 47), SHELL_R[4])     # toes
+    p.put(p.rect(11, 46, 12, 46) | p.rect(23, 46, 24, 46), SHELL_R[5])
+    if f == 2:
+        p.put(p.rect(20, 7, 21, 7), L_C)                              # looks out ...
+    elif f == 3:
+        p.put(p.rect(20, 7, 21, 7), BRASS_R[2])                       # ... and shuts again
+    return p.done(True, "wicklure")
+
+
+def wicklure(h=(18, 21), c1=None, c2=None, ang=0.0, jaw=0.0, fl=1.0, hot=0.0, eye="shut", f=0,
+             stretch=0.0, streak=False, light=None, tag="wicklure"):
+    p = Q(64, 48)
+    b = (18.0, 43.0)
+    c1 = c1 or (18, 36)
+    c2 = c2 or (18, 28)
     if streak:
-        for y, x0, x1 in ((24, 14, 30), (29, 20, 38), (41, 24, 40)):
-            p.under(p.line((x0, y), (x1, y)), FOAM)
+        for y, x0, x1 in ((22, 14, 28), (27, 20, 36), (43, 28, 42)):
+            p.under(p.line((x0, y), (x1, y)) | p.line((x0 + 4, y + 1), (x1 - 2, y + 1)), FOAM)
     pts = bez(b, c1, c2, h, 20)
-    # neck: wine flesh with brass rings that part as it stretches
-    p.path(pts, 2.4, 2.0, FLESH_R if stretch > 0.2 else BRASS_R)
+    # neck: post wood in rings that part as it stretches, wine flesh between them
+    p.path(pts, 2.6, 2.3, FLESH_R if stretch > 0.2 else POST_R)
     n = 6
+    X, Y = R.grid(64, 48)
     for i in range(n):
-        t = (i + 0.5) / n
-        q = pts[int(t * 20)]
-        q2 = pts[min(20, int(t * 20) + 1)]
+        k = int((i + 0.5) / n * 20)
+        q, q2 = pts[k], pts[min(20, k + 1)]
         d = math.hypot(q2[0] - q[0], q2[1] - q[1]) or 1
         ux, uy = (q2[0] - q[0]) / d, (q2[1] - q[1]) / d
-        half = 1.7
-        r = 2.9 if i % 2 else 2.6
-        m = p.taper((q[0] - ux * half, q[1] - uy * half), (q[0] + ux * half, q[1] + uy * half), r, r)
-        U = (R.grid(64, 48)[0] - q[0]) * ux + (R.grid(64, 48)[1] - q[1]) * uy
-        m &= np.abs(U) <= half
-        if stretch > 0.2:
-            p.tone(m, BRASS_R, p.ball_t(q[0], q[1], 3, 3), outline=False)
+        U, W = (X - q[0]) * ux + (Y - q[1]) * uy, -(X - q[0]) * uy + (Y - q[1]) * ux
+        m = (np.abs(U) <= 1.9) & (np.abs(W) <= 3.1)
+        lit = 0.5 + 0.09 * ((X - q[0]) * 0.6 - (Y - q[1]))
+        p.tone(m, WOOD5_R if i != 3 else GOLD_R, lit - 0.05, outline=stretch > 0.2)
         if i in (1, 4):
-            p.put(m & (np.abs(U) <= 1.0), SHELL_R[5] if i == 4 else SHELL_R[4])
-        else:
-            p.put(m & (U < -0.7), BRASS_R[3])
-    # plinth: a stepped block, if blocks had toes
-    for tx in (-6.5, -2, 2.5, 7):
-        p.limb((18 + tx * 0.7, 43.0), (18 + tx * 1.25, 45.3), 1.9, 1.1, SHELL_R)
-    p.tone(p.rect(13, 40, 22, 43) | p.rect(12, 42, 23, 43), SHELL_R, 0.62 + 0.03 * (R.grid(64, 48)[0] - 18))
-    p.put(p.rect(13, 40, 22, 40), SHELL_R[6])
-    p.dot(15, 42, WINE_R[4])
-    p.dot(20, 41, SHELL_R[3])
-    p.dot(21, 43, WINE_R[4])
+            p.put(m & (np.abs(U) < 0.9) & (W < 1.2), SHELL_R[5])
+    _lamp_stamp(p, range(41, 48))
+    p.put(p.rect(10, 47, 12, 47) | p.rect(23, 47, 25, 47), SHELL_R[4])
+    p.put(p.rect(11, 46, 12, 46) | p.rect(23, 46, 24, 46), SHELL_R[5])
     _lantern_jaws(p, h, ang, jaw, fl, hot, eye, f)
-    # a rag of weed hangs from the neck joint
-    w = (0, 1, 0, -1)[f % 4]
-    if stretch < 0.5:
-        p.put(p.line((h[0] - 4, h[1] - 1), (h[0] - 5 + w, h[1] + 5)), SEA)
-        p.dot(h[0] - 5 + w, h[1] + 6, BRASS_R[4])
-    return p.done(True, tag, fade, 51, light)
+    return p.done(True, tag, light)
 
 
 def wicklure_frames():
-    disguise = [wicklure(fl=s, f=i, eye=e) for i, (s, e) in
-                enumerate(((1.0, "shut"), (1.12, "shut"), (0.95, "shut"), (1.05, "peek")))]
-    windup = [wicklure((14, 27), (22, 40), (20, 33), -14, 0, 0.45, 0, "open", 1),
-              wicklure((11, 29), (28, 41), (24, 25), 24, 18, 0.7, 1, "open", 2, stretch=0.3),
-              wicklure((11, 27), (33, 42), (26, 20), 66, 36, 1.0, 1, "open", 3, stretch=0.4)]
-    snap = [wicklure((30, 29), (18, 34), (22, 26), 72, 40, 1.0, 1, "open", 0, stretch=0.8, streak=True),
-            wicklure((42, 35), (20, 34), (30, 32), 93, 34, 1.0, 1, "open", 1, stretch=1.0, streak=True),
-            wicklure((42.5, 37), (20, 36), (30, 35), 91, 0, 0.8, 1, "open", 2, stretch=1.0)]
-    recover = [wicklure((42, 39.2), (20, 37), (30, 46), 92, 0, 0.35, 0, "peek", 0, stretch=1.0),
-               wicklure((38, 39.2), (18, 34), (28, 47), 92, 0, 0.3, 0, "peek", 1, stretch=0.9),
-               wicklure((25, 32), (14, 37), (18, 27), 42, 0, 0.6, 0, "peek", 2, stretch=0.4)]
-    hurt = [wicklure((15, 27), (22, 38), (20, 30), -16, 16, 0.6, 1, "x", 0, stretch=0.3)]
-    death = [wicklure((16, 28), (23, 38), (21, 29), -14, 20, 0.8, 1, "x", 0, stretch=0.4),
-             wicklure((28, 26), (16, 36), (18, 20), 58, 16, 0.6, 0, "x", 1, stretch=0.6),
-             wicklure((36, 37), (18, 32), (30, 29), 94, 24, 0.0, 0, "x", 2, stretch=0.8, light=(47, 20)),
-             wicklure((36, 39), (18, 38), (28, 44), 92, 16, 0.0, 0, "x", 0, stretch=0.8, light=(48, 13), fade=0.35),
-             wicklure((36, 39.4), (18, 40), (28, 45), 92, 12, 0.0, 0, "x", 0, stretch=0.8, light=(47, 6), fade=0.62)]
+    disguise = [wicklure_still(f) for f in range(4)]
+    windup = [wicklure((15, 23), (22, 37), (20, 29), -12, 0, 0.6, 0, "open", 1),
+              wicklure((11.5, 27), (28, 41), (24, 23), 18, 24, 0.8, 1, "open", 2, stretch=0.3),
+              wicklure((10, 27), (35, 43), (25, 15), 56, 42, 1.1, 1, "open", 3, stretch=0.5)]
+    snap = [wicklure((30, 28), (18, 32), (22, 24), 72, 46, 1.0, 1, "open", 0, stretch=0.8, streak=True),
+            wicklure((40, 34), (20, 32), (30, 30), 90, 38, 1.0, 1, "open", 1, stretch=1.0, streak=True),
+            wicklure((41, 37), (20, 34), (30, 34), 90, 0, 0.8, 1, "open", 2, stretch=1.0)]
+    recover = [wicklure((41, 39), (20, 34), (30, 46), 92, 0, 0.3, 0, "peek", 0, stretch=1.0),
+               wicklure((38, 39.4), (18, 32), (28, 47), 92, 0, 0.3, 0, "shut", 1, stretch=0.9),
+               wicklure((26, 29), (13, 36), (18, 23), 42, 0, 0.6, 0, "peek", 2, stretch=0.4)]
+    hurt = [wicklure((16, 24), (23, 38), (21, 28), -16, 20, 0.6, 1, "x", 0, stretch=0.3)]
+    fall = wicklure((37, 36), (18, 30), (30, 27), 92, 24, 0.7, 0, "x", 2, stretch=0.9)
+    death = [wicklure((16, 25), (23, 38), (21, 27), -14, 26, 0.8, 1, "x", 0, stretch=0.4),
+             wicklure((29, 26), (15, 34), (18, 18), 58, 18, 0.7, 0, "x", 1, stretch=0.7)]
+    death += collapse(fall, ((18, 44, 0, 0, 0), (27, 30, -1, -24, 0), (46, 42, 3, 10, 0), (46, 30, -3, -22, 3)), lights=((42, 22), (43, 13), (42, 5)))
     return [("disguise", disguise, 4, True), ("windup", windup, 5, False), ("snap", snap, 14, False),
             ("recover", recover, 3, False), ("hurt", hurt, 1, False), ("death", death, 8, False)]
 
@@ -363,7 +539,7 @@ def _plates(p, cx, cy, rx, ry, cut, flip=False):
     g = np.arcsin(np.clip(k, -1, 1)) / math.pi * 4.6 + 0.5 * (row % 2)
     fu, fv = g - np.floor(g), v - row
     base = p.ball_t(cx, cy, rx, ry, 0.34, -0.8)
-    p.put(R.dilate(dome) & ~dome, OUT)
+    p.ring(dome)
     var = np.sin(np.floor(g) * 12.9 + row * 7.7) * 0.07
     p.tone(dome, SHELL_R, base + var - 0.1 + 0.18 * (fv if not flip else 1 - fv), outline=False)
     p.put(dome & ((fv < 0.16) | (fu < 0.13)) & (v < 3.0), SHELL_R[2])
@@ -375,71 +551,114 @@ def _plates(p, cx, cy, rx, ry, cut, flip=False):
     return dome
 
 
-def _crab_eye(p, x, y, lx, state, bob=0.0, up=0.0):
-    p.path([(x, y), (x + lx, y - 5 + bob - up)], 0.8, 0.8, FLESH_R)
-    y -= up
-    if state == "x":
-        p.ball(x + lx, y - 6 + bob, 1.8, 1.8, SHELL_R)
-        p.dot(x + lx, y - 6 + bob, OUT)
-        return
-    ex, ey = math.floor(x + lx) + 0.5, math.floor(y - 6 + bob) + 0.5
-    m = p.ell(ex, ey, 1.6, 1.6)
-    p.put(R.dilate(m) & ~m, OUT)
-    p.put(m, L_M)
-    p.dot(ex - 1, ey - 1, L_C)
-    p.dot(ex, ey, OUT)
+def claw_shape(p, o, ang, s, op, rmp=SHELL_R, tip=WINE_R, flip=1, bias=0.0, hollow=True):
+    """A crusher claw as two solid shapes: palm and upper finger in one, the thumb hinged below.
+    o: wrist; ang: pointing (0 right, 90 up); s: size; op 0..1; flip -1 puts the thumb on top."""
+    a = ang + op * 12 * flip
+    t = lambda o_, an, *q: [(o_[0] + s * (u * math.cos(math.radians(an)) - v * flip * math.sin(math.radians(an))),  # noqa: E731
+                             o_[1] - s * (u * math.sin(math.radians(an)) + v * flip * math.cos(math.radians(an)))) for u, v in q]
+    hinge = t(o, a, (0.95, -0.34))[0]
+    b = a + (13 - op * 62) * flip
+    thumb = p.blob(t(hinge, b, (-0.30, 0.10), (0.22, 0.16), (0.62, 0.12), (1.02, 0.26), (1.42, 0.62), (1.50, 0.30), (1.22, -0.10),
+                     (0.72, -0.36), (0.15, -0.42), (-0.25, -0.24)))
+    p.form(thumb, rmp, bias - 0.10)
+    if tip:
+        q = t(hinge, b, (1.44, 0.42))[0]
+        p.tone(thumb & p.ell(q[0], q[1], s * 0.34, s * 0.42), tip, 0.62 + bias, outline=False)
+    if s > 7:
+        for u, v in ((0.44, 0.13), (0.80, 0.15)):      # blunt molars, same shell as the finger
+            q = t(hinge, b, (u, v))[0]
+            p.put(p.ell(q[0], q[1], s * 0.10, s * 0.10), rmp[4])
+    palm = p.blob(t(o, a, (0.02, -0.30), (-0.10, 0.12), (0.16, 0.58), (0.62, 0.88), (1.16, 0.96), (1.72, 0.84), (2.18, 0.48), (2.42, -0.06),
+                    (2.22, -0.10), (1.92, 0.22), (1.56, 0.30), (1.28, 0.14), (1.12, -0.18), (0.94, -0.56), (0.50, -0.66)))
+    p.form(palm, rmp, bias + 0.02)
+    if tip:
+        q = t(o, a, (2.36, 0.08))[0]
+        p.tone(palm & p.ell(q[0], q[1], s * 0.42, s * 0.42), tip, 0.7 + bias, outline=False)
+    if s > 7:
+        for u, v in ((1.46, 0.24), (1.78, 0.24)):
+            q = t(o, a, (u, v))[0]
+            p.put(p.ell(q[0], q[1], s * 0.10, s * 0.09), rmp[4])
+        # a ridge along the back of the hand, two warts in its shade
+        rd = t(o, a, (0.30, 0.30), (0.72, 0.52), (1.24, 0.60))
+        for x, y in zip(rd, rd[1:]):
+            p.put(p.line(x, y) & palm, rmp[3])
+            p.put(R.shift(p.line(x, y), 0, 1) & palm, rmp[5 if bias > -0.1 else 4])
+        for u, v in ((0.42, -0.12), (0.74, 0.04)):
+            q = t(o, a, (u, v))[0]
+            p.put(p.ell(q[0], q[1], 1.3, 1.0) & palm, rmp[3])
+    return t(o, a, (2.4, 0.0))[0]
 
 
-def _claw(p, o, ang, s, op, rmp=SHELL_R):
-    """A pincer: knuckle at o, pointing along ang (0 = right, 90 = up), op 0..1 open."""
-    lo, up = pol(o, ang - 20 - op * 30, s * 2.05), pol(o, ang + 16 + op * 34, s * 2.3)
-    p.limb(pol(o, ang - 40, s * 0.45), lo, s * 0.55, 0.5, rmp)
-    p.limb(pol(o, ang + 40, s * 0.45), up, s * 0.72, 0.6, rmp)
-    p.ball(o[0], o[1], s, s * 0.9, rmp)
-
-
-def ballastback(ph=0.0, walk=False, bob=0.0, tuck=0.0, eye="open", claw=0.2, fade=0.0, light=None, lean=0.0,
-                squash=0.0):
+def ballastback(ph=0.0, walk=False, bob=0.0, tuck=0.0, eye="open", claw=0.2, light=None, lean=0.0, squash=0.0, reach=0.0):
+    """A low broad crab under three overlapping ballast slabs, strapped down with brass."""
     p = Q(40, 40)
-    cy = 28.5 + bob + tuck * 3.5
-    cx = 18.0 + lean
     r = 1 - tuck
-    # legs: far row dark, near row pale, stepping in two sets
-    for near in (False, True):
-        for i, dx in enumerate((-9, -3.5, 4)):
-            q = ph + (0.5 if (i % 2) ^ near else 0.0)
+    cx, cy = 17.0 + lean + tuck * 2.0, 27.0 + bob + tuck * 5.0
+    near = ((-7.0, -11.6), (-1.6, -3.4), (4.4, 6.4))
+    for front in (False, True):                          # far legs in shadow, then the near ones
+        if tuck > 0.75:
+            break
+        for i, (hu, fu) in enumerate(near):
+            q = ph + (0.5 if (i % 2) ^ front else 0.0)
             sx = 2.6 * math.cos(2 * math.pi * q) if walk else 0.0
-            lift = max(0.0, math.sin(2 * math.pi * q)) * 2.6 if walk else 0.0
-            if tuck > 0.75:
-                continue
-            o = 0 if near else 2.5
-            hip = (cx + dx * 0.7 + o, cy + 1)
-            foot = (cx + dx * (1.0 + 0.32 * r) + sx * r + o, 38.2 - lift)
-            knee = (hip[0] + (foot[0] - hip[0]) * 0.7 + (-2.5 if dx < 0 else 2.5) * r, cy + 2.5)
-            p.path([hip, knee, foot], 1.8, 0.9, SHELL_R if near else WINE_R)
-    # face, eyes on stalks
-    fx = cx + 9 - tuck * 4
-    p.tone(p.ell(fx, cy + 1, 6, 4.4), FLESH_R, p.ball_t(fx, cy + 1, 6, 5) - 0.05)
-    if tuck < 0.9:
-        _crab_eye(p, fx - 0.5, cy - 2 + tuck * 5, 1.5, eye, tuck * 3, 6.5 * (1 - tuck))
-        _crab_eye(p, fx + 3.5, cy - 1 + tuck * 5, 2.0, eye, tuck * 3, 5.0 * (1 - tuck))
-    # the dome
-    rx, ry = 11.4 + tuck * 1.4 + squash * 1.5, 15.5 + tuck * 0.5 - squash * 4
-    Y = R.grid(40, 40)[1]
-    low = cy + 2.0 + tuck * 4.0
-    dome = _plates(p, cx - 3 + tuck * 3, cy + tuck, rx, ry, Y < low)
-    rim = dome & (Y > low - 2.2)
-    p.put(rim, SHELL_R[6])
-    p.put(rim & (Y > low - 1.2), SHELL_R[3])
-    top = cy - ry + tuck
-    barnacle(p, cx - 9 + tuck * 3, top + 6, 2.1)
-    barnacle(p, cx - 5.2 + tuck * 3, top + 2.4, 1.7)
-    # near claw: the big one
-    o = (cx + 13.0 - tuck * 6, cy + 5 - claw * 6 - tuck * 1)
+            lift = max(0.0, math.sin(2 * math.pi * q)) * 3.0 if walk else 0.0
+            o = 0 if front else 3.6
+            hip = (cx + hu + o, cy + 0.5)
+            foot = (max(3.2, cx + fu * (1 - tuck * 0.35) + o + sx), 38.6 - lift)
+            kn = ((hip[0] * 0.45 + foot[0] * 0.55) + (-2.6 if fu < 2 else 2.4) * r, cy + 2.6 - lift * 0.6)
+            rm, bi = (SHELL_R, 0.0) if front else (WINE_R, -0.12)
+            p.segment(hip, kn, (1.6, 2.4, 2.0), rm, 0, bi)
+            p.segment(kn, foot, (2.1, 1.7, 0.7), rm, -0.8 if fu < 2 else 0.8, bi)
+    if tuck < 0.6:                                       # far claw
+        claw_shape(p, (cx + 13.0 - tuck * 4 + reach, cy + 0.5 - claw * 3), 62 + claw * 30, 4.2, 0.4 + claw, FLESH_R, None, bias=-0.12)
+    # face, tucked under the brow slab
+    fx = cx + 8.6 - tuck * 4
+    p.form(p.blob([(fx - 5, cy + 3), (fx - 4, cy - 3), (fx + 1, cy - 4), (fx + 4.5, cy - 1), (fx + 4, cy + 3.5), (fx, cy + 5)]), FLESH_R, -0.05)
+    if tuck < 0.8:
+        for k, (du, hgt) in enumerate(((-2.0, 13.0), (2.4, 11.4))):
+            hgt = hgt * (0.45 if eye == "x" else 1.0) * (1 - tuck * 0.6)
+            ex, ey = math.floor(fx + du + 2.5) + 0.5, math.floor(cy - 3 - hgt) + 0.5
+            p.path([(fx + du - 0.5, cy - 2), (fx + du + 1.4, cy - 3 - hgt * 0.5), (ex, ey + 1)], 1.0, 0.8, FLESH_R)
+            m = p.ell(ex, ey, 1.6, 1.6)
+            p.ring(m)
+            p.put(m, L_M if eye == "open" else SHELL_R[4])
+            p.put(p.px(ex, ey), OUT)
+            if eye == "open":
+                p.put(p.px(ex, ey - 1), L_C)
+    # three slabs, the front one lowest: rear, crown, brow
+    q = squash
+    T = lambda *v: [(cx + x * 0.88 * (1 + 0.12 * q) * (1 + 0.10 * tuck), cy + y * 0.92 * (1 - 0.22 * q) + (4.0 * tuck if y > 0 else 0)) for x, y in v]  # noqa: E731
+    rear = p.blob(T((-14.8, 1.6), (-14.8, -4.0), (-12.6, -9.4), (-8.0, -11.4), (-4.0, -8.0), (-4.0, 2.4), (-10, 3.0)))
+    crown = p.blob(T((-9.4, 2.6), (-10.0, -6.0), (-7.4, -13.0), (-1.4, -15.8), (5.0, -13.8), (7.6, -7.0), (5.0, 2.6), (-2, 3.2)))
+    brow = p.blob(T((0.6, 2.6), (0.4, -5.0), (3.0, -11.2), (7.4, -11.4), (11.6, -7.0), (13.6, -0.6), (11.0, 1.8), (6, 3.0)))
+    for m, bi in ((rear, 0.08), (brow, 0.12), (crown, 0.16)):
+        p.form(m, SHELL_R, bi)
+        p.put(m & ~R.shift(m, 0, -1), SHELL_R[2])                    # worn lower lip
+        p.put(m & ~R.shift(m, 0, -2) & R.shift(m, 0, -1), SHELL_R[4])
+    # chips and joints in the slabs
+    for a, b in (((-6.5, -8), (-3.5, -5.6)), ((-3.5, -5.6), (-4.4, -2)), ((9, -6), (10.6, -3.4)), ((-12.6, -5), (-10.6, -2.8))):
+        (x0, y0), (x1, y1) = T(a, b)
+        p.put(p.line((x0, y0), (x1, y1)), SHELL_R[3])
+    # a brass strap over the crown, riveted
+    U = (R.grid(40, 40)[0] - cx + 1.0) + (R.grid(40, 40)[1] - cy + 7) * 0.16
+    strap = crown & (np.abs(U - 1.4) < 1.7)
+    p.put(R.dilate(strap) & crown & ~strap, SHELL_R[1])
+    p.tone(strap, BRASS_R, 0.36 - (R.grid(40, 40)[1] - cy) * 0.034, outline=False)
+    for y in (-12.0, -6.5, -1.0):
+        (x0, y0), = T((0.6, y))
+        p.put(p.rect(x0, y0, x0 + 1, y0) & strap, BRASS_R[6])
+    (x0, y0), (x1, y1) = T((-12.0, -10.0), (-9.4, -12.4))
+    barnacle(p, x0, y0, 2.3)
+    barnacle(p, x1, y1, 1.8)
+    # the big near claw
+    o = (cx + 10.4 - tuck * 6 + reach, cy + 6.4 - claw * 8)
     if tuck < 0.6:
-        p.limb((cx + 7, cy + 2), o, 2.0, 1.8, SHELL_R)
-    _claw(p, o, 62 + claw * 40 + tuck * 50, 3.5, 0.45 + claw * (1 - tuck))
-    return p.done(True, "ballastback", fade, 53, light)
+        p.segment((cx + 6, cy + 2), o, (1.8, 2.4, 1.9), SHELL_R, 0.5)
+        claw_shape(p, o, 22 + claw * 55, 5.6, 0.45 + claw * 0.7, bias=0.08)
+    else:
+        claw_shape(p, (cx + 4, cy + 4), 40, 4.4, 0.0)
+    return p.done(True, "ballastback", light)
 
 
 def ballast_roll(k, r=14.0, cy=24.2, dust=True, spin=True):
@@ -457,7 +676,7 @@ def ballast_roll(k, r=14.0, cy=24.2, dust=True, spin=True):
         for j, (x, y, rr) in enumerate(((5, 36, 2.2), (9, 37, 1.6), (4, 31, 1.2))):
             q = (k + j) % 4
             p.put(p.ell(x - q * 0.4 + 1, y - q * 0.7, rr * (1 - q * 0.12), rr * 0.8), FOAM if j != 1 else SHELL_R[4])
-    p.put(R.dilate(ball) & ~ball, OUT)
+    p.ring(ball)
     base = p.ball_t(cx, cy, r, r)
     odd = sec % 2 == 1
     p.tone(ball, SHELL_R, base - 0.08 + 0.14 * loc, outline=False)
@@ -482,7 +701,7 @@ def ballast_roll(k, r=14.0, cy=24.2, dust=True, spin=True):
     return p.done(True, "ballast_roll")
 
 
-def ballast_dizzy(f, wave=1.0, fade=0.0, stars=True, eye="spin", crack=0, light=None):
+def ballast_dizzy(f, wave=1.0, stars=True, eye="spin", crack=0, light=None):
     """On its back: the dome is a bowl, the soft belly shows, legs row in the air."""
     p = Q(40, 40)
     X, Y = R.grid(40, 40)
@@ -516,21 +735,22 @@ def ballast_dizzy(f, wave=1.0, fade=0.0, stars=True, eye="spin", crack=0, light=
             x, y = cx + 2 + 9 * math.cos(a), 7.5 + 2.8 * math.sin(a)
             p.put((p.line((x - 1, y), (x + 1, y)) | p.line((x, y - 1), (x, y + 1))), L_C)
             p.dot(x, y, L_W)
-    return p.done(True, "ballast_dizzy", fade, 53, light)
+    return p.done(True, "ballast_dizzy", light)
 
 
 def ballastback_frames():
     idle = [ballastback(bob=b, claw=c) for b, c in ((0, 0.2), (0.5, 0.25), (1, 0.35), (0.5, 0.25))]
-    walk = [ballastback(i / 6, True, bob=(0, -0.6, 0, 0, -0.6, 0)[i], claw=0.3) for i in range(6)]
-    tuck = [ballastback(tuck=0.3, claw=0.7, bob=-1.5, lean=-1), ballastback(tuck=0.7, claw=0.2, squash=0.8, bob=1),
+    walk = [ballastback(i / 6, True, bob=(0, -0.8, 0.2, 0, -0.8, 0.2)[i], claw=(0.3, 0.25, 0.2, 0.3, 0.35, 0.4)[i]) for i in range(6)]
+    # rears up on its toes, slams down, and is a ball: the last frame is held
+    tuck = [ballastback(tuck=0.2, claw=0.9, bob=-3.0, lean=-1), ballastback(tuck=0.7, claw=0.2, squash=1.0, bob=1),
             ballast_roll(0, 13.4, 24.8, False, False)]
     roll = [ballast_roll(k) for k in range(4)]
     dizzy = [ballast_dizzy(f) for f in range(4)]
-    hurt = [ballastback(tuck=0.25, claw=0.9, eye="x", bob=1, lean=-1, squash=0.4)]
-    death = [ballastback(tuck=0.1, claw=1.0, eye="x", bob=-1.5, lean=-1),
-             ballast_dizzy(1, 1.0, stars=False, crack=1), ballast_dizzy(2, 0.5, stars=False, crack=2, light=(20, 14)),
-             ballast_dizzy(0, 0.0, stars=False, crack=2, fade=0.35, light=(21, 9)),
-             ballast_dizzy(0, 0.0, stars=False, crack=2, fade=0.75, light=(20, 5))]
+    hurt = [ballastback(tuck=0.2, claw=0.9, eye="x", bob=1, lean=-1.5, squash=0.5)]
+    death = [ballastback(tuck=0.1, claw=1.0, eye="x", bob=-2.0, lean=-1), ballast_dizzy(1, 1.0, stars=False, crack=2)]
+    death += collapse(ballast_dizzy(2, 0.4, stars=False, crack=2),
+                      ((19, 20, 0, 0, 0), (12, 16, -5, -70, 0), (27, 16, 4, 60, 0), (9, 31, -3, -35, 0), (30, 31, 3, 40, 0), (19, 34, 0, 12, 0)),
+                      lights=((20, 12), (21, 8), (20, 4)))
     return [("idle", idle, 4, True), ("walk", walk, 9, True), ("tuck", tuck, 5, False), ("roll", roll, 16, True),
             ("dizzy", dizzy, 6, True), ("hurt", hurt, 1, False), ("death", death, 8, False)]
 
@@ -540,7 +760,7 @@ def ballastback_frames():
 # ---------------------------------------------------------------------------
 
 def knelljelly(ph=0.0, w=9.5, h=13.0, cy=15.0, lit=0.3, swing=0.0, spread=0.0, limp=0.0, tilt=0.0, eye="open",
-               fade=0.0, ring=0.0, light=None, clap=True, tl=1.0):
+               ring=0.0, light=None, clap=True, tl=1.0):
     """w/h: bell size; spread: tentacles flung out stiff (charge); limp: hanging dead straight."""
     p = Q(40, 40)
     cx = 20.0
@@ -576,7 +796,7 @@ def knelljelly(ph=0.0, w=9.5, h=13.0, cy=15.0, lit=0.3, swing=0.0, spread=0.0, l
         c = inv(swing * 5, -2.6)
         rr = 2.3 + lit * 1.5
         p.put(p.line(inv(0, 3), c), SHELL_R[4])
-        p.put(R.dilate(p.ell(c[0], c[1], rr, rr)), OUT)
+        p.ring(p.ell(c[0], c[1], rr, rr))
         p.put(p.ell(c[0], c[1], rr, rr), L_M)
         p.put(p.ell(c[0], c[1] - 0.2, rr * 0.7, rr * 0.7), L_C)
         if lit > 0.5:
@@ -609,7 +829,7 @@ def knelljelly(ph=0.0, w=9.5, h=13.0, cy=15.0, lit=0.3, swing=0.0, spread=0.0, l
             p.put(p.line((e[0] - 1, e[1]), (e[0] + 1, e[1])) | p.line((e[0], e[1] - 1), (e[0], e[1] + 1)), OUT)
         else:
             p.put(p.line((e[0] - 1, e[1]), (e[0] + 1, e[1])), OUT)
-    return p.done(False, "knelljelly", fade, 55, light)
+    return p.done(False, "knelljelly", light)
 
 
 def knelljelly_frames():
@@ -628,9 +848,10 @@ def knelljelly_frames():
     hurt = [knelljelly(0.4, 11.0, 9.5, 16, 0.3, tilt=-18, eye="x", spread=0.4)]
     death = [knelljelly(0.4, 11.5, 9.0, 16, 0.6, tilt=-20, eye="x", spread=0.6),
              knelljelly(0.6, 9.0, 11.0, 18, 0.2, tilt=30, eye="x", limp=0.6),
-             knelljelly(0.6, 9.0, 8.0, 22, 0.0, tilt=62, eye="x", limp=1.0, clap=False, light=(20, 14), tl=0.8),
-             knelljelly(0.6, 9.0, 7.0, 24, 0.0, tilt=80, eye="x", limp=1.0, clap=False, light=(21, 9), fade=0.35, tl=0.7),
-             knelljelly(0.6, 9.0, 6.0, 25, 0.0, tilt=88, eye="x", limp=1.0, clap=False, light=(20, 5), fade=0.75, tl=0.6)]
+             ]
+    death += collapse(knelljelly(0.6, 9.5, 11.0, 20, 0.0, tilt=48, eye="x", limp=1.0, clap=False, tl=0.8),
+                      ((22, 32, 0, 0, 0), (13, 27, -3, -30, 0), (28, 29, 4, 30, 0), (18, 21, -2, -40, 0), (27, 20, 3, 34, 0)), False, 38,
+                      lights=((20, 11), (21, 8), (20, 5)))
     return [("drift", drift, 6, True), ("charge", charge, 4, False), ("toll", toll, 12, False),
             ("recover", recover, 3, False), ("hurt", hurt, 1, False), ("death", death, 8, False)]
 
@@ -639,7 +860,7 @@ def knelljelly_frames():
 # Inkcuttle (48x48, centred): mantle behind, arms and one large eye to the front
 # ---------------------------------------------------------------------------
 
-def inkcuttle(ph=0.0, mode="swim", swell=0.0, long=0.0, dx=0.0, cy=23.5, tilt=0.0, bead=0.0, eye="open", fade=0.0,
+def inkcuttle(ph=0.0, mode="swim", swell=0.0, long=0.0, dx=0.0, cy=23.5, tilt=0.0, bead=0.0, eye="open",
               light=None, limp=0.0, stripes=0.5):
     p = Q(48, 48)
     hx_ = 28.5 + dx                                       # head centre
@@ -713,7 +934,7 @@ def inkcuttle(ph=0.0, mode="swim", swell=0.0, long=0.0, dx=0.0, cy=23.5, tilt=0.
             p.tone(p.ell(q[0], q[1], r, r * 0.8) & (p.rgba[..., 3] == 0) & p.rect(2, 2, 45, 45), INK_R, 0.5, outline=False)
         for y, x0, x1 in ((cy - 9, 18, 30), (cy + 9, 16, 28), (cy - 12, 26, 36)):
             p.under(p.line((x0 + dx, y), (x1 + dx, y)), FOAM)
-    return p.done(False, "inkcuttle", fade, 57, light)
+    return p.done(False, "inkcuttle", light)
 
 
 def inkcuttle_frames():
@@ -726,9 +947,10 @@ def inkcuttle_frames():
     hurt = [inkcuttle(0.3, "spit", 0.3, dx=-2, eye="x", tilt=-14)]
     death = [inkcuttle(0.3, "spit", 0.5, dx=-2, eye="x", tilt=-18),
              inkcuttle(0.4, "limp", -0.3, dx=-1, eye="x", tilt=24, cy=24),
-             inkcuttle(0.4, "limp", -0.8, dx=-3, eye="x", tilt=52, cy=28, light=(27, 13)),
-             inkcuttle(0.4, "limp", -1.2, dx=-4, eye="x", tilt=70, cy=30, light=(28, 9), fade=0.35),
-             inkcuttle(0.4, "limp", -1.4, dx=-4, eye="x", tilt=78, cy=31, light=(27, 5), fade=0.75)]
+             ]
+    death += collapse(inkcuttle(0.4, "limp", -0.8, dx=-3, eye="x", tilt=40, cy=27),
+                      ((34, 38, 2, 30, 0), (26, 27, 1, 24, 0), (19, 22, -1, 30, 0), (12, 15, -3, 50, 0)), False, 44,
+                      lights=((27, 15), (28, 10), (27, 5)))
     return [("swim", swim, 8, True), ("aim", aim, 5, False), ("spit", spit, 10, False), ("jet", jet, 10, True),
             ("hurt", hurt, 1, False), ("death", death, 8, False)]
 
@@ -792,7 +1014,7 @@ def _sweep_arc(p, c, rx, ry, a0, a1, w, col=FOAM):
 
 
 def ferryman(master=False, hip=(25, 45), lean=6, feet=((21, 0), (30, 0)), grip=(35, 44), ang=88, front=29, back=17,
-             hold=(0, 7), nod=0.0, f=0, oar_behind=False, eye="open", smear=None, fade=0.0, light=None, arm2=None,
+             hold=(0, 7), nod=0.0, f=0, oar_behind=False, eye="open", smear=None, light=None, arm2=None,
              lamp=True, splash=0, toss=None, loose=False, cape=0.0, tag=None):
     p = Q(64, 64)
     big = 1.0 if master else 0.0
@@ -938,7 +1160,7 @@ def ferryman(master=False, hip=(25, 45), lean=6, feet=((21, 0), (30, 0)), grip=(
             if x < 62:
                 p.put(p.ell(x, y, 1.3, 1.3), FOAM if k % 2 else SHELL_R[5])
         p.put(p.line((49 - splash, 62), (62, 62)), FOAM)
-    return p.done(True, tag or ("ferrymaster" if master else "oarsman"), fade, 59, light)
+    return p.done(True, tag or ("ferrymaster" if master else "oarsman"), light)
 
 
 def _ferry_rows(master):
@@ -981,9 +1203,11 @@ def _ferry_rows(master):
     flat = dict(grip=(34, 60), ang=2, front=26, back=16, loose=True, eye="x", lamp=False)
     death = [F(hip=(22, 46), lean=-24, nod=-14, feet=((20, 0), (31, 2)), grip=(34, 36), ang=48, front=24, back=14, hold=(0, 6), f=0, eye="x"),
              F(hip=(24, 53), lean=8, nod=26, feet=((14, 0), (31, 0)), grip=(35, 47), ang=80, front=27, back=14, hold=(0, 3), f=1, eye="x"),
-             F(hip=(25, 57), lean=38, nod=30, feet=((13, 0), (30, 0)), f=2, light=(33, 27), **flat),
-             F(hip=(25, 59), lean=66, nod=16, feet=((13, 0), (29, 0)), f=0, light=(34, 17), fade=0.35, **flat),
-             F(hip=(25, 59.5), lean=74, nod=10, feet=((13, 0), (29, 0)), f=0, light=(33, 7), fade=0.66, **flat)]
+             ]
+    # the coat empties: hood, sleeves and oar come down in a heap
+    sag = F(hip=(25, 57), lean=30, nod=24, feet=((13, 0), (30, 0)), f=2, **flat)
+    death += collapse(sag, ((44, 60, 0, 0, 0), (17, 60, -1, 0, 0), (23, 55, -2, 8, 1), (30, 48, 2, 30, 2), (37, 40, 5, 62, 1)),
+                      lights=((33, 27), (34, 17), (33, 7)), tag="ferry")
     rows = [("idle", idle, 4, True), ("walk", walk, 8, True), ("sweep_windup", sw_w, 5, False), ("sweep", sw, 12, False),
             ("over_windup", ov_w, 4, False), ("overhead", ov, 12, False), ("recover", rec, 3, False), ("hurt", hurt, 1, False),
             ("death", death, 8, False)]
@@ -1038,7 +1262,7 @@ def _clam(p, o, ang, s, op, eye="shut", sing=False, dull=False, kind="shell"):
     if op > 0.3:                                       # the pearl
         c = pol(o, ang, s * 0.95)
         rr = s * (0.24 + 0.16 * op)
-        p.put(R.dilate(p.ell(c[0], c[1], rr, rr)), OUT)
+        p.ring(p.ell(c[0], c[1], rr, rr))
         p.put(p.ell(c[0], c[1], rr, rr), L_M if not sing else L_C)
         p.put(p.ell(c[0] - 0.3, c[1] - 0.5, rr * 0.55, rr * 0.55), L_C if not sing else L_W)
     e = pol(o, ang - sp * 0.9 - 9, s * 0.95)            # one eye on the near valve
@@ -1057,7 +1281,7 @@ def _note(p, x, y, c=None):
     p.put(p.ell(x, y, 1.5, 1.2), c)
 
 
-def brinechoir(ph=0.0, walk=False, bob=0.0, ops=(0.1, 0.1, 0.1, 0.1), sway=0.0, eye="open", sing=False, fade=0.0,
+def brinechoir(ph=0.0, walk=False, bob=0.0, ops=(0.1, 0.1, 0.1, 0.1), sway=0.0, eye="open", sing=False,
                light=None, sag=0.0, puff=0.0, notes=(), rays=0.0, spread=0.0, dull=False, lean=0.0):
     p = Q(48, 48)
     cx, cy = 23.0 + lean, 35.5 + bob
@@ -1099,7 +1323,7 @@ def brinechoir(ph=0.0, walk=False, bob=0.0, ops=(0.1, 0.1, 0.1, 0.1), sway=0.0, 
             x, y = cx + 14 + puff * k * 1.5, cy - 5 + math.sin(k * 2.3) * (2 + puff * 2.4)
             if x + r < 46.5:
                 p.put(p.ell(x, y, r, r * 0.85), (SHELL_R[6], FOAM, SHELL_R[5])[k % 3])
-    return p.done(True, "brinechoir", fade, 61, light)
+    return p.done(True, "brinechoir", light)
 
 
 def brinechoir_frames():
@@ -1119,9 +1343,10 @@ def brinechoir_frames():
     hurt = [brinechoir(bob=1, lean=-2, sag=0.25, ops=(0.6, 0.5, 0.6, 0.5), eye="x", sway=2.5)]
     death = [brinechoir(bob=0, lean=-2, ops=(0.9, 0.8, 0.9, 0.8), eye="x", sway=3),
              brinechoir(bob=3, sag=0.6, ops=(0.5, 0.4, 0.5, 0.4), eye="x"),
-             brinechoir(bob=5, sag=1.0, ops=(0.25, 0.2, 0.25, 0.2), eye="x", dull=True, light=(23, 14)),
-             brinechoir(bob=6, sag=1.2, ops=(c, c, c, c), eye="x", dull=True, light=(24, 9), fade=0.35),
-             brinechoir(bob=6, sag=1.3, ops=(c, c, c, c), eye="x", dull=True, light=(23, 5), fade=0.68)]
+             ]
+    death += collapse(brinechoir(bob=4, sag=0.7, ops=(0.4, 0.3, 0.4, 0.3), eye="x"),
+                      ((23, 42, 0, 0, 0), (22, 28, 1, 28, 7), (12, 33, -5, -70, 0), (35, 32, 5, 64, 0), (32, 41, 3, 25, 0)),
+                      lights=((23, 14), (24, 9), (23, 5)))
     return [("idle", idle, 4, True), ("walk", walk, 9, True), ("chant", chant, 6, True), ("sing", sing, 8, False),
             ("puff", puff, 7, False), ("recover", recover, 3, False), ("hurt", hurt, 1, False), ("death", death, 8, False)]
 
@@ -1149,39 +1374,48 @@ def _tube(p, pts, r0, r1, rmp, outline=True):
     for m in ms:
         al |= m
     if outline:
-        p.put(R.dilate(al) & ~al, OUT)
+        p.ring(al)
     for i, (a, b) in enumerate(zip(pts, pts[1:])):
         p.limb(a, b, rs[i], rs[i + 1], rmp, outline=False)
     return al
 
 
-def _great_claw(p, sh, wr, ang, op, s, rmp=SHELL_R, tip=WINE_R, bend=1):
-    """Arm from sh to the wrist wr, then a pincer pointing along ang (0 right, 90 up)."""
+def _great_claw(p, sh, wr, ang, op, s, rmp=SHELL_R, tip=WINE_R, bend=1, bias=0.0):
+    """Arm from sh to the wrist wr (two bulging joints), then the crusher, pointing along ang."""
     el = ik(sh, wr, 19, 19, bend)
-    _tube(p, [sh, el, wr], s * 0.42, s * 0.34, LEG_R)
-    p.ball(el[0], el[1], s * 0.46, s * 0.46, rmp)
-    c = pol(wr, ang, s * 0.9)
-    # lower (moving) finger behind, upper (fixed) one in front; both curve toward each other
-    for up, a0, r in ((False, -28 - op * 22, 0.46), (True, 26 + op * 13, 0.60)):
-        k = 1 if up else -1
-        b = pol(c, ang + a0 * 1.1, s * 0.72)
-        m1 = pol(b, ang + a0 + k * 10, s * 0.75)
-        t = pol(m1, ang + a0 - k * 34, s * 0.85)
-        pts = bez(b, pol(b, ang + a0 + k * 18, s * 0.5), m1, t, 7)
-        al = _tube(p, pts, s * r, s * 0.12 + 0.6, rmp)
-        far = al & p.ell(t[0], t[1], s * 0.5, s * 0.5)
-        p.tone(far, tip, p.ball_t(t[0], t[1], s * 0.5, s * 0.5) + 0.12, outline=False)
-        for j in (2, 4):                             # teeth on the inner edge
-            q = pol(pts[j], ang + a0 - k * 90, s * r * (1 - j * 0.09))
-            p.put(p.ell(q[0], q[1], 1.3, 1.3), rmp[6])
-    m = p.ell(c[0], c[1], s * 0.98, s * 0.76, -math.radians(ang))
-    p.tone(m, rmp, p.ball_t(c[0], c[1], s, s * 0.85))
-    for k, (u, v) in enumerate(((-0.35, 0.25), (0.1, 0.4), (-0.05, -0.05), (0.42, 0.1))):
-        a = math.radians(ang)
-        x = c[0] + s * (u * math.cos(a) - v * math.sin(a))
-        y = c[1] - s * (u * math.sin(a) + v * math.cos(a))
-        p.put(p.ell(x, y, 1.2, 1.0), rmp[3])
-    return c
+    k = min(1.05, s / 13.0)
+    arm = LEG_R if bias > -0.1 else dim(LEG_R)
+    p.segment(sh, el, (3.6 * k, 5.2 * k, 5.6 * k, 4.2 * k), arm, 1.0 * bend, bias)
+    p.segment(el, wr, (3.8 * k, 5.8 * k, 5.4 * k, 4.0 * k), arm, -1.0 * bend, bias)
+    _knee(p, el, math.degrees(math.atan2(el[1] - sh[1], el[0] - sh[0])), 4.6 * k, rmp, bias)
+    claw_shape(p, wr, ang, s, op, rmp, tip, bias=bias)
+
+
+def _knee(p, at_, deg, r, rmp, bias=0.0):
+    """A horny cap over a joint with one blunt spike."""
+    m = p.blob(K.xform([(-1.0, 0.75), (-1.15, -0.35), (-0.55, -1.05), (0.1, -1.0), (0.5, -1.75), (0.85, -0.8), (1.15, 0.0), (0.7, 0.8), (-0.2, 0.55)],
+                       at_, deg, r, r))
+    p.form(m, rmp, bias + 0.04)
+
+
+def _rock(p, x, y, rx, ry, k, rmp=WINE_R, crust=True, cut_=None):
+    """A faceted lump of coral rock with salt lying on its top planes."""
+    pts = []
+    for i in range(7):
+        a = i / 7 * 2 * math.pi + 0.35 * (R.hash01(k, i, 5) - 0.5)
+        q = 0.86 + 0.26 * R.hash01(k, i, 9)
+        pts.append((x + rx * q * math.cos(a), y + ry * q * math.sin(a)))
+    m = p.poly(pts)
+    if cut_ is not None:
+        m &= cut_
+    p.form(m, rmp, 0.0, radius=min(rx, ry) * 0.55)
+    a, b, c = pts[k % 7], (x + rx * 0.1, y - ry * 0.05), pts[(k + 3) % 7]
+    p.put((p.line(a, b) | p.line(b, c)) & R.erode(m), rmp[3])
+    if crust:
+        top = m & (~R.shift(m, 0, 2) | (~R.shift(m, 0, 4) & (R.grid(p.w, p.h)[0] > x - rx * 0.3)))
+        p.put(top, SHELL_R[5])
+        p.put(top & R.shift(m, 0, 1) & ~R.shift(top, 0, -1), SHELL_R[4])
+    return m
 
 
 def _brick(p, x, y, r, k):
@@ -1200,7 +1434,7 @@ def _masonry(p, o, lean, v0, v1, w0, w1, stripes, jag=None, cut=None):
     m = (V >= v0) & (V <= top) & (np.abs(U) <= W)
     if cut is not None:
         m &= ~cut(U, V)
-    p.put(R.dilate(m) & ~m, OUT)
+    p.ring(m)
     q = U / W
     t = 0.54 + 0.44 * np.sin(np.clip(q, -1, 1) * 1.35)
     row = np.floor(V / 5.0)
@@ -1251,7 +1485,7 @@ def _tower(p, o, lean, phase, lit, f, lift=0.0, flare=0.0, hot=False, glowing=0.
                            ((U > 8.5 + np.abs(V - 19) * 0.5 + 1.2 * np.sin(V * 1.7)) & (V > 11) & (V < 27))  # noqa: E731
         IU, IV = p.xf(o[0], o[1], lean)
         ins = (IV > 8) & (IV < 55) & (np.abs(IU) < 14.5 - IV * 0.09)
-        p.put(R.dilate(ins) & ~ins, OUT)
+        p.ring(ins)
         p.tone(ins, GLOW_R, 0.5 + 0.03 * IU + 0.16 * np.sin(IV * 0.5 + f * 1.57), outline=False)
     m, U, V, W = _masonry(p, o, lean, -4, 58, 18.5, 11.5, ((10, 22), (34, 46)), cut=cut)
     # windows, arched, and a door the sea has silted up
@@ -1367,12 +1601,31 @@ def _held_lamp(p, c, lit, f, flare=0.0):
     p.tone(p.rect(c[0] - 6, c[1] + 8, c[0] + 5, c[1] + 11), BRASS_R, 0.45)
 
 
+def _column(p, cx, cy, amt, f):
+    """Hoarded light standing up out of the broken tower, four flat tones wide."""
+    X, Y = R.grid(p.w, p.h)
+    for k, (w, c) in enumerate(((13, L_D), (10, L_M), (6, L_C), (2.6, L_W))):
+        ww = w * amt * (0.78 + 0.22 * np.sin(Y * 0.16 + f * 2 + k * 0.5))
+        p.put((np.abs(X - cx - 2 * np.sin(Y * 0.05 + f)) < ww) & (Y < cy + 8) & (Y > 2), c)
+
+
+def _lights(p, spots):
+    """Freed drowned lights, each with a short tail."""
+    for x, y in spots:
+        if 5 < x < p.w - 5 and 5 < y < p.h - 12:
+            tail = p.taper((x, y + 3), (x + math.sin(y) * 1.5, y + 11), 1.6, 0.6)
+            p.under(tail, L_D)
+            p.put(p.ell(x, y, 3.0, 3.4), L_M)
+            p.put(p.ell(x, y, 2.1, 2.5), L_C)
+            p.put(p.ell(x, y - 0.5, 1.2, 1.4), L_W)
+
+
 LAMPS = {}         # (phase, pose) -> lamp centre of the first frame, for the manifest
 
 
 def falselight(phase=1, pose="idle", f=0, ph=None, crouch=0.0, dx=0.0, rear=0.0, lean=None, claw=None, far=None, mouth=0.0,
                lit=None, flare=0.0, lift=0.0, eye="open", glowing=0.0, legs="stand", water=0.0, motes=0.0, streak=False,
-               dust=0.0, fade=0.0, lamp=None, chunks=0.0, stump=None, souls=(), column=0.0, cracked=0, abdomen=True,
+               dust=0.0, lamp=None, chunks=0.0, stump=None, souls=(), column=0.0, cracked=0, abdomen=True,
                no_lamp=False, rest=0.0, held_flare=None,
                stump_h=31):
     """claw: near claw (x, y, ang, open) relative to the body; far: the same for the far claw;
@@ -1385,12 +1638,7 @@ def falselight(phase=1, pose="idle", f=0, ph=None, crouch=0.0, dx=0.0, rear=0.0,
     a = math.radians(-rear)
     at = lambda u, v: (bx + u * math.cos(a) - v * math.sin(a), by + u * math.sin(a) + v * math.cos(a))  # noqa: E731
     if column > 0:                       # the light let go: a column standing out of the stump
-        cx, cy = at(-31 - (stump_h + 1) * 0.72, -(stump_h + 1) * 0.70)
-        for k, (w, c) in enumerate(((13, L_D), (9, L_M), (5, L_C), (2.2, L_W))):
-            X, Y = R.grid(FW, FH)
-            ww = w * column * (0.75 + 0.25 * np.sin(Y * 0.16 + f * 2 + k))
-            dith = ((X.astype(int) + Y.astype(int)) % 2 == 0) if k == 0 else True
-            p.put((np.abs(X - cx - 2 * np.sin(Y * 0.05 + f)) < ww) & (Y < cy + 8) & (Y > 2) & dith, c)
+        _column(p, *at(-31 - (stump_h + 1) * 0.72, -(stump_h + 1) * 0.70), column, f)
     # legs: three pairs, knees above the hips
     def leg(i, u, near):
         q = (0 if ph is None else ph) + (i % 2) * 0.5 + (0.5 if near else 0)
@@ -1408,13 +1656,17 @@ def falselight(phase=1, pose="idle", f=0, ph=None, crouch=0.0, dx=0.0, rear=0.0,
         fo = (bx + u * 1.42 * spread + sx + (0 if near else 9), FG - 2.6 - lf)
         kn = (hip[0] * 0.38 + fo[0] * 0.62 + (4 if u > 0 else -4), min(hip[1], by + 6) - (13 if not p3 else 19) + crouch * 0.25 -
               lf * 0.8 + (14 if legs == "buckle" else 0))
-        rm = LEG_R if near else ramp(LEG_R[2], LEG_R[2], LEG_R[3], LEG_R[3], LEG_R[4])
-        w = 1.0 if near else 0.82
-        _tube(p, [hip, kn], 5.2 * w, 4.0 * w, rm)
-        _tube(p, [kn, (fo[0] * 0.8 + kn[0] * 0.2, fo[1] * 0.75 + kn[1] * 0.25), fo], 4.0 * w, 1.6 * w, rm)
-        sh = SHELL_R if near else ramp(SHELL_R[2], SHELL_R[2], SHELL_R[3], SHELL_R[4], SHELL_R[4])
-        p.ball(kn[0], kn[1], 4.6 * w, 4.2 * w, sh)
-        p.tone(p.taper((fo[0] * 0.75 + kn[0] * 0.25, fo[1] * 0.75 + kn[1] * 0.25), fo, 2.8 * w, 1.2), sh, 0.55 if near else 0.4)
+        rm = LEG_R if near else dim(LEG_R)
+        w = 1.0 if near else 0.84
+        bi = 0.0 if near else -0.16
+        side = 1 if u > 0 else -1
+        sh = SHELL_R if near else dim(SHELL_R)
+        an = (fo[0] * 0.70 + kn[0] * 0.30, fo[1] * 0.70 + kn[1] * 0.30)
+        an = (an[0] + side * 1.2, an[1])
+        p.segment(hip, kn, (3.6 * w, 5.8 * w, 6.0 * w, 3.8 * w), rm, 1.6 * side, bi)
+        p.segment(kn, an, (3.8 * w, 5.0 * w, 3.8 * w, 2.6 * w), rm, 1.0 * side, bi)
+        p.segment(an, (fo[0], fo[1] + 1.0), (3.4 * w, 3.6 * w, 2.4 * w, 0.5), sh, 1.5 * side, bi)
+        _knee(p, kn, 12 * side, 4.8 * w, sh, bi)
     lg = (-42, -24, 18)
     if rest < 0.5:
         for i, u in enumerate(lg):
@@ -1427,16 +1679,19 @@ def falselight(phase=1, pose="idle", f=0, ph=None, crouch=0.0, dx=0.0, rear=0.0,
         lamp_c = at(lx, ly)
         wr = (lamp_c[0] + 1, lamp_c[1] + 24)
         el = ik(sh2, wr, 21, 21, -1)
-        _tube(p, [sh2, el, wr], 4.6, 3.8, LEG_R)
-        p.ball(el[0], el[1], 5.0, 5.0, SHELL_R)
-        for k in (-1, 1):
-            _tube(p, bez((wr[0] + k * 2, wr[1] - 2), (wr[0] + k * 12, wr[1] - 5), (wr[0] + k * 14, wr[1] - 16), (wr[0] + k * 9, wr[1] - 23), 7),
-                  3.6, 1.4, SHELL_R)
-        p.ball(wr[0], wr[1] - 1, 6.4, 5.6, SHELL_R)
+        p.segment(sh2, el, (3.6, 5.4, 5.2, 3.8), LEG_R, -1.0)
+        p.segment(el, wr, (3.8, 5.4, 4.8, 3.6), LEG_R, 1.0)
+        _knee(p, el, 200, 4.6, SHELL_R)
+        for k in (-1, 1):                              # two fingers cradle it
+            q = lambda *v: [(wr[0] + k * x, wr[1] + y) for x, y in v]  # noqa: E731
+            m = p.blob(q((-2, 4), (6, 3), (12.5, -3), (15.5, -11), (13.5, -20), (9, -26), (9.6, -19), (10.4, -12), (7.5, -7), (2, -5), (-2, -3)))
+            p.form(m, SHELL_R, 0.04 if k > 0 else -0.05)
+            tpp = q((9.4, -24))[0]
+            p.tone(m & p.ell(tpp[0], tpp[1], 3.6, 4.6), WINE_R, 0.66, outline=False)
         _held_lamp(p, lamp_c, lit, f, flare if held_flare is None else held_flare)
     elif rest < 0.5:
         u, v, ag, op = far or (46, 2, 12, 0.25)
-        _great_claw(p, sh2, at(u, v), ag + rear, op, 8.5, ramp(SHELL_R[2], SHELL_R[3], SHELL_R[3], SHELL_R[4], SHELL_R[5]))
+        _great_claw(p, sh2, at(u, v), ag + rear, op, 8.5, dim(SHELL_R), bias=-0.08)
     # the shell
     if not p3:
         to = at(-14, -4 + rest * 2)
@@ -1446,25 +1701,33 @@ def falselight(phase=1, pose="idle", f=0, ph=None, crouch=0.0, dx=0.0, rear=0.0,
         _stump(p, o, lean, f, 0.0 if no_lamp and column == 0 and not cracked else 0.8, cracked, stump_h)
         # soft, segmented abdomen, curling out of the broken shell
         pts = bez(at(-2, 2), at(-12, -4), at(-22, 2), (o[0] + 4, o[1] + 2), 8)
-        al = _tube(p, pts, 14, 13, FLESH_R)
-        for j in (2, 4, 6):
-            q = pts[j]
-            p.put(p.ell(q[0], q[1], 1.4, 13) & al, FLESH_R[3])
-            p.put(p.ell(q[0] + 2, q[1] - 6, 1.2, 4) & al, FLESH_R[6])
+        al = np.zeros((FH, FW), bool)
+        for k in (0, 2, 4, 6, 8):                      # five soft folds, each its own bulge
+            q = pts[k]
+            m = p.blob([(q[0] - 7, q[1] + 12), (q[0] - 8, q[1] - 6), (q[0] - 2, q[1] - 14 + k * 0.3), (q[0] + 7, q[1] - 10),
+                        (q[0] + 8, q[1] + 6), (q[0] + 3, q[1] + 13)])
+            p.form(m, FLESH_R, -0.02)
+            al |= m
     # carapace: a broad ridged shield, crusted with the rock it slept in
     if rest >= 0.5:
-        mound = p.ell(92, 158, 58, 25) | p.ell(62, 156, 26, 16) | p.ell(126, 156, 30, 19)
-        mound &= p.rect(0, 0, FW - 1, 158)
+        floor = p.rect(0, 0, FW - 1, 158)
+        mound = p.blob([(34, 160), (38, 150), (50, 143), (62, 137), (76, 134), (92, 132.5), (108, 134), (122, 139), (136, 141),
+                        (147, 147), (153, 160), (92, 172)]) & floor
         X, Y = R.grid(FW, FH)
-        t = 0.62 - 0.012 * (Y - 134) + 0.10 * np.sin(X * 0.21 + np.floor(Y / 6) * 1.7) + 0.003 * (X - 92)
-        p.tone(mound, WINE_R, t)
-        edge = mound & (~R.shift(mound, 0, 1) | ~R.shift(mound, 0, 2))
-        p.put(edge, SHELL_R[5])
-        p.put(mound & ~edge & ~R.shift(mound, 0, 3) & (np.sin(X * 0.9) > -0.2), SHELL_R[4])
-        # what might be boulders are folded claws and knees
-        for x, y, rx, ry in ((58, 150, 11, 8), (76, 152, 9, 7), (118, 148, 15, 10)):
-            p.ball(x, y, rx, ry, SHELL_R, cut=p.rect(0, 0, FW - 1, 158))
-            p.put(p.line((x - rx * 0.5, y + 1), (x + rx * 0.6, y - 1)), SHELL_R[3])
+        p.form(mound, WINE_R, -0.06, radius=11)
+        for a, b, c_ in (((52, 143), (60, 150), (56, 158)), ((84, 134), (92, 142), (86, 150)), ((112, 136), (106, 143), (112, 148)),
+                         ((134, 142), (140, 149), (137, 158))):
+            p.put((p.line(a, b) | p.line(b, c_)) & mound, WINE_R[2])
+            p.put(R.shift(p.line(a, b) | p.line(b, c_), 1, 0) & mound, WINE_R[5])
+        top = mound & (~R.shift(mound, 0, 2) | (~R.shift(mound, 0, 5) & (np.sin(X * 0.33) + np.sin(X * 0.13) > 0.3)))
+        p.put(top, SHELL_R[5])
+        p.put(top & ~R.shift(top, 0, -1), SHELL_R[4])
+        # what might be boulders are folded knees and a shut claw
+        for k, (x, y, rx, ry) in enumerate(((54, 152, 11, 8), (72, 154, 10, 7), (92, 155, 8, 5))):
+            _rock(p, x, y, rx, ry, k + 2, SHELL_R, False, floor)
+        n0 = p.rgba.copy()
+        claw_shape(p, (104, 154), -6, 13.0, 0.0, SHELL_R, None, bias=-0.04)
+        p.rgba[159] = n0[159]
         for x, y, r in ((92, 145, 3), (98, 147, 2.4), (87, 149, 2.2), (138, 146, 2.6), (44, 152, 2.4)):
             barnacle(p, x, y, r)
         # the eyes, shut to a slit: one lit pixel-pair when it breathes in
@@ -1477,31 +1740,39 @@ def falselight(phase=1, pose="idle", f=0, ph=None, crouch=0.0, dx=0.0, rear=0.0,
             p.put(p.line((x, 139 + k * 3), (x - w, 133 + k * 3)) | p.line((x - w, 133 + k * 3), (x + w, 128 + k * 3)), BRASS_R[4])
         lp = lamp_c
         LAMPS.setdefault((phase, pose), lp)
-        return p.done(True, "falselight", 0.0, 63)
-    c = at(6, 2)
-    body = p.ell(c[0], c[1], 37 if not p3 else 31, 16.5, a) | p.ell(*at(24, 4), 19, 14.5, a)
-    bt = p.ball_t(c[0], c[1], 40, 18)
-    p.tone(body, LEG_R, bt)
-    U = (R.grid(FW, FH)[0] - c[0]) * math.cos(a) + (R.grid(FW, FH)[1] - c[1]) * math.sin(a)
-    Vv = -(R.grid(FW, FH)[0] - c[0]) * math.sin(a) + (R.grid(FW, FH)[1] - c[1]) * math.cos(a)
-    plate = body & (Vv < 1 + 3.4 * np.sin(U * 0.24))
-    p.tone(plate, SHELL_R, bt - 0.02 + 0.05 * np.sin(U * 0.24 + 1.5), outline=False)
-    p.put((R.dilate(plate) & ~plate) & body, OUT)
-    for u in (-20, -7, 6, 19):
-        p.put(plate & (np.abs(U - u - Vv * 0.25) < 0.6), SHELL_R[3])
+        return p.done(True, "falselight")
+    L_ = lambda *v: [at(x, y) for x, y in v]  # noqa: E731
+    w = 1.0 if not p3 else 0.86
+    under = p.blob(L_((-30 * w, 1), (-25 * w, 13), (-8, 19), (14, 18.5), (32, 15), (42, 6), (36, -2), (0, -4)))
+    p.form(under, LEG_R, -0.10, radius=9)
+    for u in (-14, 0, 14):                             # belly plates
+        a_, b_, c_ = L_((u - 3, 6), (u, 13), (u + 4, 18))
+        ln = p.line(a_, b_) | p.line(b_, c_)
+        p.put(ln & under, LEG_R[2])
+        p.put(R.shift(ln, 1, 0) & under, LEG_R[5])
+    # four overlapping back plates, the front one a brow over the face
+    plates = (((-36 * w, 5), (-37 * w, -3), (-30 * w, -11), (-20 * w, -14), (-14 * w, -6), (-15 * w, 6), (-25 * w, 9)),
+              ((-24 * w, 8), (-24 * w, -5), (-17 * w, -14), (-5, -16.5), (2, -8), (0, 6), (-10, 10.5)),
+              ((-8, 9.5), (-9, -5), (-2, -15), (11, -16.5), (18, -8), (16, 5), (5, 10)),
+              ((8, 8), (8, -5), (14, -14), (26, -13), (36, -8.5), (44, -0.5), (40, 3.5), (30, 2.0), (20, 7)))
+    for i, pl in enumerate(plates):
+        m = p.form(p.blob(L_(*pl)), SHELL_R, 0.02 * i, radius=9)
+        p.put(m & ~R.shift(m, 0, -1), SHELL_R[2])
+    for a_, b_ in (((28, -9), (33, -5)), ((-3, -9), (-1, -2)), ((-1, -2), (-3, 3)), ((20, -6), (23, 0)), ((-20, -6), (-18, 1))):
+        p.put(p.line(at(*a_), at(*b_)), SHELL_R[3])
+    for u, v, r in ((37, -6.5, 1.0), (28, -11.5, 1.2)):  # brow horns
+        p.form(p.poly(L_((u - 4 * r, v + 2.5), (u - 0.5, v - 6.5 * r), (u + 1.2, v - 5.5 * r), (u + 3.6 * r, v + 3))), SHELL_R, 0.10)
     if not p3:                                         # rock crust gripping the foot of the tower
-        for u, v, rx, ry in ((-32, -9, 9, 7), (-20, -12, 10, 8), (-6, -13, 9, 7), (5, -11, 7, 6)):
+        for k, (u, v, rx, ry) in enumerate(((-35, -7, 8, 6), (1, -12, 8, 6), (-27, -12, 10, 8), (-8, -14, 10, 8), (-18, -10, 9, 6.5))):
             x, y = at(u, v)
-            m = p.ball(x, y, rx, ry, WINE_R)
-            p.put(m & ~R.shift(m, 0, 2), SHELL_R[5])
+            _rock(p, x, y, rx, ry, k + 3)
     else:
-        for u, v in ((-10, -14), (2, -15), (14, -14)):     # spines, now that it is bare
-            q = at(u, v)
-            p.tone(p.poly([(q[0] - 4, q[1] + 4), (q[0] - 5, q[1] - 7), (q[0] + 4, q[1] + 3)]), SHELL_R, 0.75)
+        for u, v, r in ((-20, -12, 0.8), (-7, -15, 1.0), (9, -15.5, 1.15)):     # spines, now that it is bare
+            p.form(p.poly(L_((u - 4.5 * r, v + 4), (u - 6 * r, v - 8 * r), (u - 4 * r, v - 8 * r), (u + 5 * r, v + 3))), SHELL_R, 0.12)
     for u, v, r in ((18, -9, 2.6), (13, -7, 2.0), (30, -4, 2.0)):
         barnacle(p, *at(u, v), r)
     # antennae
-    for k, (l, h) in enumerate(((34, 26), (30, 15))):
+    for k, (l, h) in enumerate(((34, 26), (30, 15)) if pose != "still" else ()):
         w = math.sin(f * 1.3 + k) * 3
         r_ = at(38, -4 + k * 3)
         pts = bez(r_, (r_[0] + 10, r_[1] - h * 0.8), (r_[0] + l * 0.8, r_[1] - h + w), (r_[0] + l, r_[1] - h * 0.4 + w), 10)
@@ -1532,7 +1803,7 @@ def falselight(phase=1, pose="idle", f=0, ph=None, crouch=0.0, dx=0.0, rear=0.0,
             p.put(p.line((ex - 2, ey - 2), (ex + 2, ey + 2)) | p.line((ex - 2, ey + 2), (ex + 2, ey - 2)), OUT)
             continue
         m = p.ell(ex, ey, r, r)
-        p.put(R.dilate(m) & ~m, OUT)
+        p.ring(m)
         p.put(m, L_M)
         p.put(p.ell(ex + 0.6, ey - 0.4, r * 0.7, r * 0.7), L_C if phase < 3 else L_W)
         p.put(p.ell(ex + 1.6, ey, 1.1, 2.4), OUT)
@@ -1549,7 +1820,7 @@ def falselight(phase=1, pose="idle", f=0, ph=None, crouch=0.0, dx=0.0, rear=0.0,
     u, v, ag, op = claw or (44, 14, 8, 0.2)
     sh = at(24, 8)
     wr = at(u, v)
-    _great_claw(p, sh, wr, ag + rear, op, 13.0, bend=1 if v > -10 else -1)
+    _great_claw(p, sh, wr, ag + rear, op, 15.5, bend=1 if v > -10 else -1)
     # pose effects
     if pose == "pincer" and f == 1:
         q = pol(wr, ag + rear, 38)
@@ -1591,14 +1862,8 @@ def falselight(phase=1, pose="idle", f=0, ph=None, crouch=0.0, dx=0.0, rear=0.0,
             if 10 < x < FW - 10 and y > 10:
                 _brick(p, x, y, 3.6 + 3.2 * R.hash01(k, 8), k + f)
     LAMPS.setdefault((phase, pose), lamp_c)
-    p.done(True, f"{pose}_{phase}.{f}", fade, 63)
-    for x, y in souls:                                 # freed lights are never dimmed by the fade
-        if 4 < x < FW - 4 and 4 < y < FH - 10:
-            for k, r in ((L_D, 0),):
-                p.under(p.line((x, y + 4), (x + math.sin(y) * 1.5, y + 11)), k)
-            p.put(p.ell(x, y, 3.0, 3.4), L_M)
-            p.put(p.ell(x, y, 2.1, 2.5), L_C)
-            p.put(p.ell(x, y - 0.5, 1.1, 1.3), L_W)
+    p.done(True, f"{pose}_{phase}.{f}")
+    _lights(p, souls)
     return p
 
 
@@ -1616,9 +1881,9 @@ def _false_phase(ph):
     ey = "open" if ph == 1 else "angry"
     s4 = (0, 1, 2, 1)
     rows = {
-        "idle": [B("idle", f, crouch=s4[f] * 0.9, eye="open", claw=(35, 17 + s4[f] * 0.6, 14, 0.15 + 0.1 * s4[f]),
+        "idle": [B("idle", f, crouch=s4[f] * 0.9, eye="open", claw=(35, 17 + s4[f] * 0.6, 14, 0.32 + 0.1 * s4[f]),
                    far=(38, -9 + s4[f] * 0.5, 44, 0.2), **L(s4[f] * 0.5), **H(6, -62 + s4[f] * 0.5)) for f in range(4)],
-        "walk": [B("walk", f, legs="walk", ph=f / 6, crouch=(0, 1.6, 0.6, 0, 1.6, 0.6)[f], claw=(36, 15 + (f % 3), 14, 0.2), eye=ey, far=(38, -8 + (f % 3), 42, 0.2),
+        "walk": [B("walk", f, legs="walk", ph=f / 6, crouch=(0, 1.6, 0.6, 0, 1.6, 0.6)[f], claw=(36, 15 + (f % 3), 14, 0.35), eye=ey, far=(38, -8 + (f % 3), 42, 0.2),
                    **L((0, 1.4, 1, -0.4, -1.4, -1)[f]), **H(8 + (f % 3), -61 + (f % 3))) for f in range(6)],
         # claw hauled up over its head, wide open
         "pincer_windup": [B("pincer_windup", f, dx=-3 - 3 * f, rear=3 + 3 * f, crouch=2, eye=ey, claw=((40, -8, 50, 0.6), (38, -26, 62, 0.9), (34, -34, 68, 1.15))[f],
@@ -1678,11 +1943,24 @@ def falselight_frames():
         D(0, dx=-3, rear=12, mouth=1.0, claw=(44, -20, 60, 1.1), lamp=(-4, -62), flare=1.25, lit=1.0, crouch=-2, cracked=1),
         D(1, dx=-3, rear=4, mouth=0.6, claw=(44, -4, 40, 0.9), lamp=(20, -36), lit=0.1, held_flare=0.0, crouch=6, cracked=1, chunks=0.18, column=0.35),
         D(2, rear=-3, mouth=0.4, claw=(46, 10, 10, 0.6), no_lamp=True, crouch=14, legs="buckle", cracked=1, chunks=0.5, column=0.8, souls=su(0.22, 6)),
-        D(3, rear=-6, mouth=0.2, claw=(46, 6, 0, 0.4), no_lamp=True, stump_h=24, crouch=22, legs="buckle", cracked=1, chunks=0.85, column=1.1, souls=su(0.42, 10)),
-        D(4, rear=-7, claw=(46, 2, -2, 0.3), no_lamp=True, stump_h=16, crouch=24, legs="buckle", cracked=1, chunks=1.05, column=0.9, souls=su(0.6, 14)),
-        D(5, rear=-7, claw=(46, -1, -2, 0.2), no_lamp=True, stump_h=11, crouch=26, legs="buckle", cracked=1, chunks=1.2, column=0.35, souls=su(0.78, 17)),
-        D(6, rear=-7, claw=(46, -1, -2, 0.2), no_lamp=True, stump_h=11, crouch=27, legs="buckle", cracked=1, chunks=1.3, souls=su(0.95, 20), fade=0.45),
-        D(7, rear=-7, claw=(46, -1, -2, 0.2), no_lamp=True, stump_h=11, crouch=27, legs="buckle", cracked=1, chunks=1.35, souls=su(1.12, 24), fade=0.74)], 6, False))
+        D(3, rear=-6, mouth=0.2, claw=(46, 6, 0, 0.4), no_lamp=True, stump_h=24, crouch=22, legs="buckle", cracked=1, chunks=0.85, column=1.1, souls=su(0.42, 10))], 6, False))
+    # the husk comes apart: tower ring, back plates, legs, brow and claw roll out into a reef of pieces
+    husk = falselight(3, "still", 0, dx=2, eye="x", rear=-7, claw=(45, 0, -2, 0.25), no_lamp=True, stump_h=20, crouch=24,
+                      legs="buckle", cracked=1).rgba
+    LAMPS.pop((3, "still"), None)
+    seeds = ((28, 150, -4, -14, 0), (62, 152, 2, 8, 0), (104, 148, 0, 4, 0), (126, 150, 3, 0, 0), (84, 122, -6, -26, 7),
+             (112, 124, 3, 12, 8), (58, 116, -10, -58, 5), (138, 122, 5, 34, 9), (166, 140, 3, 10, 0))
+    for f, (t, col, st, br) in enumerate(((0.35, 0.95, 0.6, 1.0), (0.66, 0.6, 0.78, 1.2), (0.9, 0.28, 0.95, 1.35), (1.0, 0.0, 1.12, 1.42)), 4):
+        p = Q(FW, FH)
+        if col:
+            _column(p, 52 - f, 98 + 4 * f, col, f)
+        shatter(p, husk, seeds, t, FH - 2)
+        for k in range(10):
+            an, r = 12 + k * 17 + 9 * R.hash01(k, 3), min(1.25, br) * (30 + 34 * R.hash01(k, 5))
+            x, y = pol((56, 108), an, r)
+            _brick(p, min(max(x, 11), FW - 11), min(y + br * br * 44, FG - 3), 3.4 + 2.8 * R.hash01(k, 8), k + min(f, 6))
+        out[-1][1].append(p.done(True, f"death.{f}", dark=f == 7))
+        _lights(p, su(st, 14 + 3 * (f - 4)))
     return out
 
 
@@ -1727,7 +2005,7 @@ def inkcuttle_bolt_fx():
     for f in range(2):
         p = Q(16, 16)
         body = p.taper((4, 8), (11, 8), 1.4, 3.0)
-        p.put(R.dilate(body) & ~body, OUT)
+        p.ring(body)
         p.tone(body, INK_R, p.ball_t(10, 8, 5, 3.4) + 0.12, outline=False)
         p.dot(11, 6, L_W)
         p.dot(12, 7, L_C)
@@ -1771,7 +2049,7 @@ def ferrymaster_lamp_fx():
         body = (np.abs(U) < 3.6) & (np.abs(V) < 3.9)
         cap = ((np.abs(U) < 2.6) & (V >= 3.9) & (V < 5.1)) | ((np.abs(U) < 1.1) & (V >= 5.0) & (V < 6.4))
         al = body | cap
-        p.put(R.dilate(al) & ~al, OUT)
+        p.ring(al)
         p.put(al, BRASS_R[5])
         p.put(cap | (body & (V < -2.7)), BRASS_R[6])
         p.put((np.abs(U) < 2.4) & (np.abs(V) < 2.6), L_M)
@@ -1787,7 +2065,7 @@ def brinechoir_note_fx():
         p = Q(16, 16)
         y = 11.5 - (0, 0.6, 1.2, 0.6)[f]
         m = p.ell(5.5, y, 2.6, 2.0) | p.rect(7, int(y - 8), 7, int(y)) | p.poly([(7, y - 8), (12, y - 5.4 + f % 2), (12, y - 2.6), (7, y - 5)])
-        p.put(R.dilate(m) & ~m, OUT)
+        p.ring(m)
         p.put(m, L_M)
         p.put(m & (R.grid(16, 16)[1] < y - 4), L_C)
         p.put(p.ell(5.2, y - 0.4, 1.3, 0.9), L_W)
@@ -1854,7 +2132,7 @@ def falselight_wave_fx():
         X, Y = R.grid(32, 24)
         b = (0, 0.7, 1.2, 0.5)[f]
         body = p.poly([(2, 24), (6, 18), (11, 9 - b), (17, 4 - b * 0.6), (24, 4.5), (28.5, 9), (28, 11), (24, 9.5), (21, 11.5), (21.5, 16), (25, 20), (30, 24)])
-        p.put(R.dilate(body) & ~body, OUT)
+        p.ring(body)
         p.put(body, SEA)
         p.put(body & (Y > 15 + np.sin(X * 0.5 + f * 1.57)), hx("245046"))
         p.put(body & (Y > 20), hx("14352e"))
@@ -1895,7 +2173,7 @@ def oarsman_wave_fx():
         p = Q(24, 16)
         b = (0, 1.2, 2.0, 1.0)[f]
         m = p.poly([(2, 16), (7, 11), (12, 6 - b), (17, 5 - b * 0.5), (20.5, 8), (17.5, 9), (17, 12), (21.5, 16)])
-        p.put(R.dilate(m) & ~m, OUT)
+        p.ring(m)
         p.put(m, SEA)
         p.put(m & ~R.shift(R.shift(m, 0, 1), 0, 1), FOAM)
         p.put(p.rect(3, 14, 20, 14) & m, BRASS_R[4])
@@ -1950,7 +2228,7 @@ FX = {
 }
 
 META = {
-    "wicklure": {"hitbox": [11, 6, 14, 41], "hp_tier": "low", "contact_damage": True,
+    "wicklure": {"hitbox": [12, 3, 12, 44], "hp_tier": "low", "contact_damage": True,
                  "behaviour": "disguise until a player is near; windup (reared S neck, jaws open, white flame) -> snap "
                               "(reaches 44 px ahead of the post) -> recover (stretched on the floor: the opening)"},
     "ballastback": {"hitbox": [6, 13, 28, 26], "hp_tier": "mid", "contact_damage": True,

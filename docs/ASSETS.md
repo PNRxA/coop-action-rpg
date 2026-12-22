@@ -178,7 +178,9 @@ fall back to the table above. Names must match the table.
   `soughmother_lance`, `soughmother_debris`, `soughmother_wave` (ground: `shockwave`)). The
   Galewell look: pale bone and slate bodies, rose cloth streamers and teal eyes / gills (kept
   bright by the glow overlays), read by value and silhouette against the pale chasm.
-- Act 5 (`tools/artgen/enemies5.py`, cells may be non-square): `wicklure` (64x48, post at x = 18:
+- Act 5 (`tools/artgen/enemies5.py` with the drawing kit `tide_foe_kit.py`; cells may be non-square;
+  the last frame of every windup row is meant to be held; deaths end in a settled heap): `wicklure` (64x48, post at x = 18;
+  its `disguise` copies `props/harbour_lamp.png` pixel for pixel in `LAMP_ROWS`:
   `disguise`, `windup`, `snap`, `recover`, `hurt`, `death`), `ballastback` (40x40: `idle`, `walk`,
   `tuck`, `roll`, `dizzy`, `hurt`, `death`), `knelljelly` (40x40, centred: `drift`, `charge`, `toll`,
   `recover`, `hurt`, `death`; fx `knelljelly_ring`), `inkcuttle` (48x48, centred: `swim`, `aim`,
