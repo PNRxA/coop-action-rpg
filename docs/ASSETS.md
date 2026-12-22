@@ -161,14 +161,16 @@ fall back to the table above. Names must match the table.
 - `enemies/driplurk_glow.png` (added through `tools/artgen/redraw/driplurk.py`, `driplurk_glow` under
   the Driplurk's `fx`): a cyan rim + bright eyes overlay, frame-for-frame with `driplurk.png`.
   Any kind gets such an overlay drawn on top automatically if a `<sprite>_glow` sheet exists.
-- Act 3 (`tools/artgen/enemies3.py`): `anvilback` (48x48: `idle`, `walk`, `windup` slab raised,
-  `bash`, `recover` slab lowered, `hurt`, `death`), `slagworm` (48x48: `burrow` ash trail,
-  `rumble` telegraph mound, `erupt`, `exposed`, `dive`, `hurt`, `death`), `cinderpot` (32x32:
-  `idle`, `walk`, `windup`, `attack`, `hurt`, `death`; fx `cinderpot_bomb`), `sparkmite`
-  (16x16, centred: `fly`, `windup`, `dart`, `hurt`, `death`), `kilnwraith` (64x64 boss: `idle`,
-  `run`, `crouch`, `dash`, `rise`, `dive`, `perch`, `cast`, `roar`, `hurt`, `death`; fx
-  `kilnwraith_bolt`, `kilnwraith_flame` (ground: `shockwave`)). Each has a bright accent
-  (amber eyes, ember cores) to read against dark foundry rock.
+- Act 3 (`tools/artgen/redraw/anvilback.py`, `slagworm.py`, `cinderpot.py`, `sparkmite.py`,
+  `kilnwraith.py`): `anvilback` (48x48: `idle`, `walk`, `windup` reared up, slab hauled high,
+  `bash`, `recover` slab flat on the floor, `hurt`, `death`), `slagworm` (48x48: `burrow` travelling
+  ridge, `rumble` cracking mound, `erupt`, `exposed` on its back, `dive`, `hurt`, `death`),
+  `cinderpot` (32x32: `idle`, `walk`, `windup`, `attack`, `hurt`, `death`; fx `cinderpot_bomb`),
+  `sparkmite` (16x16, centred: `fly`, `windup`, `dart`, `hurt`, `death`), `kilnwraith` (96x96 boss:
+  `idle`, `run`, `crouch`, `dash`, `rise`, `dive`, `perch`, `cast`, `roar`, `hurt`, `death`; fx
+  `kilnwraith_bolt`, `kilnwraith_flame` (ground: `shockwave`)). They share the ramps of
+  `redraw/cinder_kit.py`. `python3 tools/artgen/boxes.py <kind>` measures how much of a sheet lies
+  outside its hurtbox and how much of the box is drawn.
 - Act 4 (`tools/artgen/enemies4.py`): `galeshrike` (48x48: `glide`, `windup`, `rake`,
   `recover`, `hurt`, `death`), `reelhook` (40x40: `idle`, `walk`, `windup`, `reel`, `snap_windup`,
   `bite`, `recover`, `hurt`, `death`; fx `reelhook_hook`), `cairnwarden` (48x48: `idle`, `walk`,
@@ -185,7 +187,7 @@ fall back to the table above. Names must match the table.
   Galewell look: pale bone and slate bodies, rose cloth streamers and teal eyes / gills (kept
   bright by the glow overlays), read by value and silhouette against the pale chasm.
 - The **Kilnwraith** is drawn at boss scale: 96x96 cells, anchor (48, 95), same rows as above
-  (`sprite_feet` [48, 95] in `godot/data/enemies.json`; its hurtbox is unchanged, 26x40).
+  (`sprite_feet` [48, 95] in `godot/data/enemies.json`; its hurtbox there is 36x64).
 - **Emissive overlays**: `enemies.build` derives a `<kind>_glow.png` for every kind without a
   hand-made one (its hot amber/orange and bright cyan pixels, plus cream and white hearts
   surrounded by them, frame-for-frame, listed
@@ -221,8 +223,8 @@ fall back to the table above. Names must match the table.
   row per biome (gates) plus `trial` and `lodge` (the hub's doors): scenery without collision, behind
   the terrain, in back wall values. A biome without a row gets none.
 - **Biomes**: `ruins` (Mossy Ruins), `crystal` (Crystal Caverns), `foundry` (Cinderworks:
-  soot-black iron with brass edging and ember glints; decorations re-drawn as ash tufts, chains,
-  slag lumps, furnace lamps, slag puddles, ember crystals, drip pipes, broken cogs), `gale` (the
+  soot-black brick under a brass edge plate, slotted iron gratings; decorations as ash tufts and bent
+  wire, chains with hooks, slag lumps, furnace lamps, slag blisters, clinker, drip pipes, broken cogs), `gale` (the
   Galewell: pale wind-carved sandstone in undulating layers under a frosted sage lip, a deep
   slate-blue back wall; decorations as wind-bent grass, prayer-flag strings, polished pebbles,
   teal wind-chime lanterns, rose lichen, wind-glass, frayed ropes, a bird skull; backdrop
@@ -234,19 +236,18 @@ fall back to the table above. Names must match the table.
   `group`/`part`/`depth` for 2x2 and 1x1 buried features, `backwall` levels 1-2, `foreground`)
   plus `debris_1/2` floor clutter.
 - **Rock materials** (`tiles._material`, per biome `material`): packed earth in wavy strata
-  (ruins), a toroidal Voronoi of cracked crystal facets (caverns) and soot-brick courses
-  (foundry) — big, flat-valued structure instead of per-pixel speckle. The foundry's top
-  surface is a brass edge plate with rivets and slag drips (`lip: "plate"`); its back wall is
+  (ruins), a toroidal Voronoi of cracked crystal facets (caverns) — big, flat-valued structure
+  instead of per-pixel speckle. The foundry (`redraw/foundry_tiles.py`) is one flat soot-brown fill
+  under a worn brass edge plate, with burnt brick ends at the sides; its back wall is
   cool slate so the warm rock and brass read in front of it. `shade_1-3` are flat translucent
   ink (alpha 80/135/185), not dither, so big masses get a dark core and keep their material. `verify.py` checks every biome's sheet, seams, centre
   variants and that each inlay group is complete.
-- **Backgrounds**: `backgrounds/foundry_bg_{far,mid,near}.png` from
-  `tools/artgen/world2_art.py`, in cool slate darks with hot accents (value steps: hazy far
-  halls with sawtooth roofs, lit windows and ember-mouthed stacks over a warm horizon glow;
-  darker mid gantries, pipes, a cog and molten ladles; black near layer), so the warm playfield
-  and enemies pop. Backdrop layers are drawn unshaded and unlit (their values are authored);
-  the scene mood tints them.
-- **Props (round 2, `tools/artgen/world2_art.py`)**: `waypoint` (32x48: `dormant`, `lit`),
+- **Backgrounds**: `backgrounds/foundry_bg_{far,mid,near}.png` from `tools/artgen/redraw/foundry_bg.py`,
+  in cool slate: a cavern full of dead kilns and stacks with one thin slag pour as its only light
+  (far), a crane, half a blast furnace and a split bellows (mid), black scrap at the edges (near), so
+  the warm playfield and enemies pop. Backdrop layers are drawn unshaded and unlit (their values are
+  authored); the scene mood tints them.
+- **Props of the Cinderworks (`tools/artgen/redraw/foundry_props.py`) and its round**: `waypoint` (32x48: `dormant`, `lit`),
   `steam_vent` (16x16: `idle`, `warn`, `blast`) + `steam_column` (16x64, stretched to the vent
   height), `crumble_ledge` (16x16, anchor = walk surface: `solid`, `shake`, `fall`, `gone`,
   `reform`), `conveyor` (16x16 belt in the top half, `run`; flipped for left), decorative
