@@ -167,7 +167,7 @@
     {"id": 1461, "name": "Tidewrought Arbalest", "slot": "Weapon", "class": "arbalest", "req": 50, "visual": 46, "base": [["Attack", 60], ["Crit", 3]], "blurb": "It used to haul anchors. Now it sends them back."},
     {"id": 1462, "name": "Tidewrought Sling", "slot": "Weapon", "class": "sling", "req": 50, "visual": 47, "base": [["Attack", 33], ["MaxHp", 8]], "blurb": "For skipping stones across a sea that isn't there."},
     {"id": 1463, "name": "Starhung Bow", "slot": "Weapon", "class": "bow", "req": 50, "level": 58, "visual": 54, "base": [["Attack", 21], ["Crit", 9]], "blurb": "The arrow flies level. It thinks arcs are for other people."},
-    {"id": 1464, "name": "Starhung Arbalest", "slot": "Weapon", "class": "arbalest", "req": 50, "level": 58, "visual": 55, "base": [["Attack", 72], ["Crit", 4]], "blurb": "Cranked by a falling weight. You only have to catch it."},
+    {"id": 1464, "name": "Starhung Arbalest", "slot": "Weapon", "class": "arbalest", "req": 50, "level": 58, "visual": 55, "base": [["Attack", 71], ["Crit", 4]], "blurb": "Cranked by a falling weight. You only have to catch it."},
     {"id": 1465, "name": "Starhung Sling", "slot": "Weapon", "class": "sling", "req": 50, "level": 58, "visual": 56, "base": [["Attack", 40], ["MaxHp", 9]], "blurb": "The stone comes back to you, given time and somewhere to be."},
     {"id": 1501, "name": "Tempered Helm", "slot": "Head", "req": 14, "visual": 9, "base": [["Defence", 7], ["MaxHp", 13], ["Attack", 1]], "blurb": "Iron bands over a padded cap."},
     {"id": 1502, "name": "Tempered Cuirass", "slot": "Body", "req": 14, "visual": 8, "base": [["MaxHp", 21], ["Defence", 7]], "blurb": "Iron plates on boiled leather."},
