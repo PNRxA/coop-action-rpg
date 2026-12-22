@@ -198,6 +198,8 @@ ticks them; the **whole state machine is in the snapshot** (`EntityState::ai`: m
 left, cooldown, locked aim, attack id, counters, boss phase/pattern position/stagger meter),
 so puppets animate and telegraph from it and a client that takes over authority simply
 continues it — a hand-over mid-windup, mid-charge or mid-boss-phase doesn't reset anything.
+Ordinary foes use `phase` and `meter` for being roused by a far shot (stage, tenths of a second
+left; `enemy_ai/rouse.rs`, [RANGED.md](RANGED.md)).
 
 - **Telegraphs**: every attack starts with a windup (>= 0.35 s; the boss's slam 0.9 s plus
   its arm raise) shown as a red pulse, a warning mark and a shiver, plus the boss's ground

@@ -265,7 +265,10 @@ pub(super) fn tick(b: &mut EnemyBrain, s: &Sense) -> Option<Drive> {
     }
     b.rouse_wait += dt;
     let d = t - s.pos;
-    let shoots = b.cd <= 0.0 && rp.range > 0.0 && d.length() <= b.reach();
+    let level = d.y.abs() < LEVEL;
+    // Its longer reach gets to him right now (a roll only along his floor).
+    let shoots =
+        b.cd <= 0.0 && rp.range > 0.0 && (level || rp.height > 0.0) && d.length() <= b.reach();
     let mends = b.def.archetype == Archetype::Mender && b.cd <= 0.0 && s.wounded;
     if b.phase == COVER {
         if b.rouse_wait >= COVER_SECS {
@@ -277,7 +280,6 @@ pub(super) fn tick(b: &mut EnemyBrain, s: &Sense) -> Option<Drive> {
             Some(take_cover(b, s, t))
         };
     }
-    let level = d.y.abs() < LEVEL;
     let stopped = s.vel.x.abs() < 6.0;
     let grounded = s.on_floor && !s.airborne.get(i).copied().unwrap_or(false);
     if grounded
@@ -345,7 +347,8 @@ fn take_cover(b: &mut EnemyBrain, s: &Sense, t: V2) -> Drive {
         return walk(b, s, false);
     }
     b.facing = -b.facing;
-    let go = !b.blocked_ahead(s);
+    // (No further than it can still see him: there it stands behind its guard.)
+    let go = !b.blocked_ahead(s) && (t - s.pos).length() < b.sight() * 0.9;
     walk(b, s, go)
 }
 

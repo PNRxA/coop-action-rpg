@@ -342,7 +342,7 @@ impl Default for RouseParams {
             haste: 1.8,
             leap: 0.0,
             patience: 1.2,
-            cover: 40,
+            cover: 25,
             swap: Default::default(),
         }
     }
