@@ -13,7 +13,7 @@ edit them by hand, and after a merge run it again.
 | caverns | Crystal Caverns tiles and parallax; Lantern Trials room props | one biome |
 | cinderworks | Cinderworks tiles, parallax, props, four enemies, the Kilnwraith | one biome |
 | galewell | Galewell tiles, parallax, props, five enemies, the Soughmother | one biome (the biggest) |
-| people | 11 portraits, 10 NPC sprites, the merchant (Pell) | one set |
+| people | 11 portraits, 10 NPC sprites, the merchant (Pell) | done |
 | doll | all paper-doll variants on the redrawn poses, thumbnails | one set, never in part |
 | icons | the 252-cell icon atlas | one set |
 | ui | frames, buttons, HUD, glyphs, fonts, badges, quest marks, title screen, world map | one set |
@@ -30,7 +30,7 @@ A biome added on another branch is owned by the session that adds it.
 - Report with `compare.py` sheets, and look at the result in the real game.
 - Starting points from the bake-off that this pass has not used yet are on the branch
   `claude/art-bakeoff` under `tools/artgen/bakeoff/`: `player.py` (doll: body, face, hair, cap, tunic,
-  trousers, cloak, two blades), `wick.py` and `wick_portrait.py` (people), `icons_ui.py` (18 icons),
+  trousers, cloak, two blades), `icons_ui.py` (18 icons),
   `icons_ui_frames.py` (brass UI set). Its report names their weak points.
 
 ## Notes for single sessions
@@ -48,8 +48,8 @@ A biome added on another branch is owned by the session that adds it.
 of the sheet. The Shellgrub, Gloam Moth, Bloomspitter, Driplurk and Stonehorn also appear in the
 caverns: they are done. The resource node sheets are done for every biome.
 
-**people**: `npcs/stalls.png` is done (hub furniture). NPCs stand beside the redrawn stations: check
-them there (`scene.py hub`).
+**people**: done, on `redraw/people_kit.py`. A new NPC gets a module of its own on that kit
+([ART_STYLE.md](ART_STYLE.md), "People") and a row at the end of `PORTRAIT_ROWS`.
 
 **doll**: set `ACTIVE = "redrawn"` in `tools/artgen/poses.py`, regenerate all variants together, and look
 at every hat with every hair style.
@@ -63,9 +63,9 @@ at every hat with every hair style.
 | Parallax | 3 | 12 |
 | Enemies | 5 | 14 |
 | Bosses | 1 | 3 |
-| Props | 32 | 54 |
-| NPC sprites | 0 | 10 |
-| Portraits | 0 | 11 |
+| Props | 33 | 54 |
+| NPC sprites | 10 | 10 |
+| Portraits | 11 | 11 |
 | UI kit | 0 | 10 |
 | Paper doll | 0 | 14 |
 | Icons | 0 | 32 |
@@ -139,7 +139,7 @@ at every hat with every hair style.
 | moving_platform | 2 frames | **done** | foundation |
 | coin_drop | 6 frames | **done** | foundation |
 | potion_drop | 12 frames | **done** | foundation |
-| merchant | 4 frames | todo | people |
+| merchant | 4 frames | **done** | people |
 | signpost | 1 frames | **done** | foundation |
 | lever | 5 frames | **done** | foundation |
 | forge | 4 frames | **done** | foundation |
@@ -190,32 +190,32 @@ at every hat with every hair style.
 
 | Asset | Amount | Status | Session |
 | --- | --- | --- | --- |
-| wick | 8 frames | todo | people |
-| bran | 8 frames | todo | people |
-| odile | 8 frames | todo | people |
-| hask | 8 frames | todo | people |
-| tamsin | 8 frames | todo | people |
-| fen | 8 frames | todo | people |
-| jory | 8 frames | todo | people |
-| nell | 8 frames | todo | people |
-| corra | 8 frames | todo | people |
-| mott | 8 frames | todo | people |
+| wick | 8 frames | **done** | people |
+| bran | 8 frames | **done** | people |
+| odile | 8 frames | **done** | people |
+| hask | 8 frames | **done** | people |
+| tamsin | 8 frames | **done** | people |
+| fen | 8 frames | **done** | people |
+| jory | 8 frames | **done** | people |
+| nell | 8 frames | **done** | people |
+| corra | 8 frames | **done** | people |
+| mott | 8 frames | **done** | people |
 
 ### Portraits
 
 | Asset | Amount | Status | Session |
 | --- | --- | --- | --- |
-| bran | 2 cells | todo | people |
-| corra | 2 cells | todo | people |
-| fen | 2 cells | todo | people |
-| hask | 2 cells | todo | people |
-| jory | 2 cells | todo | people |
-| mott | 2 cells | todo | people |
-| nell | 2 cells | todo | people |
-| odile | 2 cells | todo | people |
-| pell | 2 cells | todo | people |
-| tamsin | 2 cells | todo | people |
-| wick | 2 cells | todo | people |
+| bran | 2 cells | **done** | people |
+| corra | 2 cells | **done** | people |
+| fen | 2 cells | **done** | people |
+| hask | 2 cells | **done** | people |
+| jory | 2 cells | **done** | people |
+| mott | 2 cells | **done** | people |
+| nell | 2 cells | **done** | people |
+| odile | 2 cells | **done** | people |
+| pell | 2 cells | **done** | people |
+| tamsin | 2 cells | **done** | people |
+| wick | 2 cells | **done** | people |
 
 ### UI kit
 
