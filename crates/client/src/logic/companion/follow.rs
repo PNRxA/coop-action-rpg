@@ -120,13 +120,13 @@ impl Follow {
     pub fn target(o: &Owner, flying: bool) -> V2 {
         let side = if o.facing < 0 { 1.0 } else { -1.0 };
         let (back, up) = match (o.mood, flying) {
-            (Mood::Calm, true) => (16.0, -30.0),
-            (Mood::Calm, false) => (15.0, 0.0),
-            (Mood::Fight, true) => (32.0, -40.0),
-            (Mood::Fight, false) => (34.0, 0.0),
+            (Mood::Calm, true) => (20.0, -30.0),
+            (Mood::Calm, false) => (22.0, 0.0),
+            (Mood::Fight, true) => (38.0, -40.0),
+            (Mood::Fight, false) => (40.0, 0.0),
             // Lying down, everyone lies on the floor.
-            (Mood::Rest, _) => (17.0, 0.0),
-            (Mood::Hide, _) => (12.0, 0.0),
+            (Mood::Rest, _) => (22.0, 0.0),
+            (Mood::Hide, _) => (16.0, 0.0),
         };
         o.feet + V2::new(back * side, up)
     }
@@ -163,6 +163,11 @@ impl Follow {
     pub fn recall(&mut self) {
         self.errand = None;
         self.still = 0.0;
+    }
+
+    /// Height of the floor its owner stands on (or left last).
+    pub fn floor_y(&self) -> f32 {
+        self.floor
     }
 
     /// Seconds its owner has stood still.
@@ -216,7 +221,7 @@ impl Follow {
             target.y = self.floor;
             // Nothing under that spot (a ledge's end): stand closer to the owner instead.
             if !floor(target) {
-                target.x = o.feet.x + (home.x - o.feet.x) * 0.25;
+                target.x = o.feet.x + (home.x - o.feet.x) * 0.15;
             }
         } else {
             target.y += (self.t * 3.0).sin() * 2.0;

@@ -222,15 +222,9 @@ impl RemotePlayer {
         self.companion.clone()
     }
 
-    /// Every tick: whether other players' companions are wanted at all, and its name only while
-    /// this player's own is up (a crowd would be a wall of names).
-    pub fn companion_shown(&mut self, show: bool) {
-        let named = self.plate.shown;
-        if let Some(c) = &mut self.companion {
-            let mut c = c.bind_mut();
-            c.set_wanted(show);
-            c.set_named(named);
-        }
+    /// Whether this player's own name is up (their companion's goes with it).
+    pub fn plate_shown(&self) -> bool {
+        self.plate.shown
     }
 
     /// Hides the companion (it naps on its owner's companion bed meanwhile).
