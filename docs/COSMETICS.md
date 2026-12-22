@@ -106,7 +106,7 @@ toast. Code: `crates/client/src/logic/cosmetic_catalog.rs` (rules, keys such as 
 
 ## Art and format
 
-- Sheets: 48x48 cells, 6 columns x **22 rows**: the 11 action rows plus `idle_b`, `idle_c` (stances),
+- Sheets: 48x48 cells, 6 columns x **33 rows**: the 11 action rows, 11 ranged rows (last; [RANGED.md](RANGED.md)) and `idle_b`, `idle_c` (stances),
   `sit`, `lean`, `cheer`, `wave`, `dance`, `mine`, `forage`, `fish`, `craft`. During emote rows the
   weapon rests on the back; in `mine`, `fish` and `craft` it is replaced by the tool.
 - Layers, back to front: `cape, hair_back, body, bottom, top, hip, face, mouth, brows, face_acc,

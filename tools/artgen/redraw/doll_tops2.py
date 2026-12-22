@@ -671,7 +671,10 @@ def puff(sk, cv, front):
     slot, base = (5, 4) if front else (1, 3)
     low = D.cap(lerp(sh, el, 0.6), lerp(el, hd, 0.2), 1.9)
     m = D.disc(lerp(sh, el, 0.5), 3.3, 3.0) | D.cap(sh, el, 1.9)
-    m &= ~D.cap(lerp(el, hd, 0.45), hd, 1.6)
+    bare = D.cap(lerp(el, hd, 0.45), hd, 1.6)
+    if sk.pose.draw is not None:                                   # a drawing arm folds back over its own shoulder
+        bare &= ~D.cap(sh, lerp(sh, el, 0.9), 1.6)
+    m &= ~bare
     band = low & D.disc(lerp(el, hd, 0.1), 2.3) & ~D.disc(lerp(sh, el, 0.4), 2.2)
     with cv.channel(SECONDARY):
         cv.part(low, slot, base + 1, inner=D.flesh(sk) | cv.fill)

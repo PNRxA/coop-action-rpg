@@ -1,0 +1,14 @@
+[remap]
+
+importer="image"
+type="Image"
+uid="uid://clwi7mnnbmopm"
+path="res://.godot/imported/weapon_40.png-d3a87747a6b9232c3102edb5820d50bc.image"
+
+[deps]
+
+source_file="res://assets/characters/weapon/weapon_40.png"
+dest_files=["res://.godot/imported/weapon_40.png-d3a87747a6b9232c3102edb5820d50bc.image"]
+
+[params]
+
