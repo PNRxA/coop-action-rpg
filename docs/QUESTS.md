@@ -189,7 +189,8 @@ the step completes): `{"start": "q"}`, `{"retry": "q"}` (re-arm a failed race), 
 
 `sprite` / `portrait` / `stall` are keys in `assets/npcs/npcs.json`; `voice` picks the dialogue
 blip (`low`, `mid`, `high`, `chirp`); `station` (`shop` / `forge` / `stash` / `board`) makes the
-NPC the keeper of that hub station (their sprite isn't itself interactive). An NPC stands where
+NPC the keeper of that hub station (their sprite isn't itself interactive: they must stand in the
+station's reach, `station_reach` in `nodes/props.rs`). An NPC stands where
 a zone places it (`legend N npc tamsin`, see [LEVELS.md](LEVELS.md)); `appear` lists, per zone,
 when it is there (zones not listed: always).
 
