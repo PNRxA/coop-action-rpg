@@ -1,0 +1,16 @@
+wait 1.0
+key A 0.55
+wait 0.15
+shot m0
+key J
+wait 0.05
+shot m1
+wait 0.5
+key J
+wait 0.1
+shot m2
+wait 0.5
+shot m3
+wait 0.8
+shot m4
+quit

@@ -1,0 +1,27 @@
+wait 1.0
+key A 0.5
+wait 0.25
+shot s00
+wait 0.25
+shot s01
+wait 0.25
+shot s02
+wait 0.25
+shot s03
+wait 0.25
+shot s04
+wait 0.25
+shot s05
+wait 0.25
+shot s06
+wait 0.25
+shot s07
+wait 0.25
+shot s08
+wait 0.25
+shot s09
+wait 0.25
+shot s10
+wait 0.25
+shot s11
+quit
