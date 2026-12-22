@@ -365,7 +365,11 @@ and the falling roof had borrowed the roar and the lances); co-op `trade_open` (
 sound), `trade_ready`, `event_fail` (a lost world event played the quest jingle); UI `ui_tab`
 (tab switch), `ui_locked` (not enough seals); the Sounding `sounding_clear` (was the waypoint
 chime), `sounding_vote`; Lantern Trials `trial_bell`, `trial_lantern`, `trial_lock` (locks and
-gates), `trial_tether_snap`, `trial_plate` (generated, not hooked up: no clean press event). The director picks music and ambience by the zone's
+gates), `trial_tether_snap`, `trial_plate` (generated, not hooked up: no clean press event). Round 4 (act 5, the Slackwater: 4,667 ElevenLabs credits; measured with `measure.py`, not auditioned):
+music `exploration_tide` and `boss_falselight`, the bed `ambience_tide_loop`, world `tide_bell`,
+`tide_rise`, `water_splash`, `water_kick`, and enemies `wicklure_*`, `ballast_*`, `knell_*`,
+`cuttle_*`, `oar_*` / `oarsman_death`, `choir_*`, `ferrymaster_throw`, `false_*` (the Falselight).
+The director picks music and ambience by the zone's
 biome (`audio::biome`), crossfading both; footsteps follow the surface under the player (town
 paving in the hub, planks/grating on one-way platforms, else the biome's ground). The `Audio` autoload reads the SFX manifest at startup and
 groups files by their `event` name, so variants (`_01/_02/_03`) are picked at random (never the

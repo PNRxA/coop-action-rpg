@@ -220,6 +220,16 @@ open, party only (players who shared a zone with them this session) or closed. D
   modifiers, so drop-in mid-run is travel-to-ally into that zone; landing votes are shared prop
   state. Details: [ENDGAME.md](ENDGAME.md).
 
+## The Slackwater (act 5)
+
+- Tides run on the wall clock: every client sees the same water without a message and floats its
+  own player. The Falselight's flood and its beam are functions of its replicated state, so late
+  joiners and a new authority see the same water and the same light; each client checks the beam
+  against its own player.
+- A Brinechoir's chord is applied by the zone's authority; the HP reaches the others in the
+  snapshots. The Falselight throws more barnacles and flares and calls more helpers with more
+  players, and its stagger meter grows (smoke `boss4-coop`).
+
 ## Scale
 
 Measured on the shared 4-core development machine (debug game builds, release relay).
