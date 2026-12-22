@@ -259,6 +259,8 @@ pub(super) const COMMANDS: &[Command] = &[
             "reset",
             "Starts this character over: only name and look stay",
         )
+        // (It makes its own backup each time: `dev_replace_character`.)
+        .harmless()
         .args(&[req("confirm", Kind::Word(&["confirm"]))])
         .more("Map and quests start over too. The account (stash, unlocks) stays."),
         |g, _| {
@@ -444,7 +446,7 @@ impl Game {
 
     /// Flying follows `noclip`: keeps the player inside the level, and lands them somewhere
     /// free when it ends. Returns where, if that was somewhere else.
-    fn dev_fly_tick(&mut self, s: &mut Session) -> Option<V2> {
+    pub(super) fn dev_fly_tick(&mut self, s: &mut Session) -> Option<V2> {
         let size = s.level.pixel_size();
         let mut p = s.player.bind_mut();
         let feet = p.feet();

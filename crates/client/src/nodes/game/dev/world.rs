@@ -225,11 +225,11 @@ pub(super) fn view(g: &Game, v: &mut crate::logic::dev::menu::View) {
     }
 }
 
-/// The boss `phase` means: the one that fights, else the zone's own.
+/// The boss `phase` means (standing): the one that fights, else the zone's own.
 fn the_boss(s: &Session) -> Option<EntityId> {
     s.enemies
         .iter()
-        .filter(|(_, e)| e.bind().is_boss())
+        .filter(|(_, e)| e.bind().is_boss() && e.bind().alive())
         .min_by_key(|(id, e)| (!e.bind().brain().fight_active(), **id))
         .map(|(id, _)| *id)
 }
@@ -299,11 +299,7 @@ impl Game {
         if let Some((zone, kind)) = w.wake.take()
             && zone == s.zone.zone_id
         {
-            if s.is_authority() {
-                raise_bosses(s, Some(kind));
-            } else if zone_boss_down(s, kind) {
-                send(s, "respawn".into());
-            }
+            wake_boss(s, kind);
         }
         if self.dev.cheats.freeze_ai && !first {
             self.dev.cheats.freeze_ai = false;
@@ -349,6 +345,14 @@ impl Game {
         {
             send(s, line);
         }
+    }
+
+    /// The tools were switched off.
+    pub(super) fn dev_world_off(&mut self) {
+        // (Before the cheats are cleared: they say whether the engine's speed is changed.)
+        set_time(self, 1.0);
+        trials::set_week_shift(0);
+        self.dev.world.tour = None;
     }
 
     pub(super) fn dev_world_ended(&mut self) {
@@ -526,6 +530,15 @@ fn raise_bosses(s: &mut Session, kind: Option<u16>) -> usize {
     n
 }
 
+/// The boss `boss` took us to gets up if it is down (the authority's console does it).
+pub(super) fn wake_boss(s: &mut Session, kind: u16) {
+    if s.is_authority() {
+        raise_bosses(s, Some(kind));
+    } else if zone_boss_down(s, kind) {
+        send(s, "respawn".into());
+    }
+}
+
 fn zone_boss_down(s: &Session, kind: u16) -> bool {
     s.enemies
         .iter()
@@ -656,7 +669,7 @@ fn kill(g: &mut Game, s: &mut Session, a: &Args) -> Out {
 fn phase(g: &mut Game, s: &mut Session, a: &Args) -> Out {
     let n = a.int("n").unwrap_or(1) as u8;
     let boss = the_boss(s).and_then(|id| Some((id, s.enemies.get_mut(&id)?)));
-    let Some((id, e)) = boss.filter(|(_, e)| e.bind().alive()) else {
+    let Some((id, e)) = boss else {
         return Err("phase: no boss stands here (`boss <id>` takes you to one)".into());
     };
     let (phases, name) = {
@@ -678,7 +691,8 @@ fn phase(g: &mut Game, s: &mut Session, a: &Args) -> Out {
 
 /// The line that tells another client of the event started by hand that runs in this zone.
 fn running_event_line(s: &Session) -> Option<String> {
-    let (kind, zone, at) = Game::wev_dev_running(s)?;
+    // (Not one that is over: they would join it for its whole length.)
+    let (kind, zone, at) = Game::wev_dev_running(s).filter(|_| !Game::wev_dev_over(s))?;
     (zone == s.zone.zone_id).then(|| format!("event {} start {zone} {at}", kind.id()))
 }
 
@@ -699,6 +713,9 @@ fn event(g: &mut Game, s: &mut Session, a: &Args) -> Out {
     match a.need("do") {
         "start" => {}
         "advance" => {
+            if let Some(k) = s.coop.wev.kind_here().filter(|k| *k != kind) {
+                return Err(format!("event: the one running is {}", k.id()));
+            }
             return match g.wev_dev_advance(s) {
                 Some(p) => say(format!("{}: {} of {}", kind.name(), p.progress, p.goal)),
                 None => Err("event: none runs in this zone (`event <id> start`)".into()),

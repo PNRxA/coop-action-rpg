@@ -3,7 +3,9 @@
 Two ways to the same commands: a menu to pick from and a console to type into. Everything the
 menu does is a command line it shows, so what was found by clicking can be typed, bound to a key
 or put in a script. **Settings -> Gameplay -> Developer tools** switches both off (On by default);
-`--no-dev-tools` does so for one run.
+`--no-dev-tools` does so for one run. Switching them off while playing also ends what they hold:
+cheats, `pause`, `timescale`, `week`, the free camera, `hud off`, the debug view, `netsim`, bots and
+waiting scripts.
 
 | | Keyboard | Gamepad |
 | --- | --- | --- |
@@ -101,13 +103,17 @@ unlocks, shared by all your characters) and the character's map. They are folder
   then starts the session again: solo in place, online by reconnecting. You start where the map
   says you were last (a zone, its checkpoint), not on the exact spot. Cheats on you stay on.
 - **Automatic backups** (`auto-<time>`): the first command that changes a character in a run of
-  the game saves one first, and says so. The newest 10 are kept; snapshots you named are never
-  cleaned up.
+  the game saves one first, and says so. `reset confirm`, `snapshot load` and `testsave` (for the
+  character you leave) make a fresh one every time. If a backup can't be written, the command does
+  nothing. The newest 10 of each character are kept; snapshots you named are never cleaned up.
 - `export <name> [file]` writes one JSON file, `import <file> [name]` reads it, also on another
   machine. A file this build can't load (damaged, too large, from a newer version) is refused
   before anything is written. Importing only adds a snapshot; loading it is up to you.
 - `testsave fresh|mid|veteran` plays a ready-made character in a slot of its own ("Dev Fresh"...),
-  which starts over each time. Your characters are not touched; the account is shared, as always.
+  which starts over each time. Your characters are not touched, but the account is shared, as
+  always: what a test character unlocks, stashes or reaches counts on it, also milestones that pay
+  only once. To take that back, load the automatic backup made before the switch. On the character
+  screen test characters only fill the rows yours leave free.
 - `reset confirm` starts the character over, keeping name and look.
 
 ## Debug view
@@ -181,7 +187,8 @@ Every command has a co-op scope (`help <command>` and the list below say which):
 - **only while nobody else is in your zone**.
 
 A client only takes lines for world commands of the second and third kind, one command at a time,
-at most 200 characters and 32 waiting. Anything else a friend's client sends is dropped with
+at most 200 characters and 32 waiting. They don't wait for that client's own scripts, and are
+dropped if it has left the zone meanwhile. Anything else a friend's client sends is dropped with
 `[dev] ignored a line from #n`: no line touches your character's items, skills or save. With
 developer tools off (Settings -> Gameplay, or `--no-dev-tools`) all lines are dropped. So `spawn`,
 `freeze`, `phase` and events need the tools on where the enemies run.
@@ -325,7 +332,7 @@ character gets up, a trial's lantern is set down.
 | Command | What it does | Co-op |
 | --- | --- | --- |
 | `snapshot <save\|load\|delete\|list> [name]` | Keeps or brings back your character, account and map. save without a name uses the time, and writes over the name you give. load replaces this character, the account all your characters share and the map, then starts the session again where they were saved (online: reconnects). | local: only you |
-| `testsave <save>` | Plays a ready-made character in a slot of its own. Your characters stay as they are; the slot starts over every time. The account (stash, unlocks) is the one you have. | local: only you |
+| `testsave <save>` | Plays a ready-made character in a slot of its own. Your characters stay as they are; the slot starts over every time. The account (stash, unlocks) is the one you have, and what a test character earns counts on it: your own save is backed up first. | local: only you |
 | `export <name> [file]` | Writes a snapshot into one file, to read on another machine. Without a file: <name>.snapshot.json in the game's user folder. | local: only you |
 | `import <file> [name]` | Reads an exported file as a snapshot (`snapshot load` plays it). A path, or a file in the game's user folder. A file this build can't load is refused. | local: only you |
 

@@ -1,6 +1,7 @@
 //! Snapshots of a character: its save, the account and the world progress, copied as they are
 //! into `dev_snapshots/<name>/` with a small `meta.json`, or into one JSON file (`export`).
 
+use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
@@ -10,7 +11,7 @@ use crate::logic::character::Character;
 use crate::logic::savefile;
 use crate::logic::world::WorldProgress;
 
-/// Automatic backups are called `auto-...`; only the newest ones are kept.
+/// Automatic backups are called `auto-...`; only the newest ones of each character are kept.
 pub const AUTO: &str = "auto-";
 pub const KEEP_AUTOS: usize = 10;
 /// Largest file `import` reads (a real one is well under 200 KB).
@@ -35,6 +36,8 @@ pub struct Files {
 pub struct Meta {
     /// Unix seconds.
     pub when: u64,
+    /// The slot (profile id) it was made of; empty: an import, or made before this was kept.
+    pub slot: String,
     pub character: String,
     pub level: u16,
     pub zone: String,
@@ -233,14 +236,19 @@ pub fn free_name(root: &Path, base: &str) -> String {
     name
 }
 
-/// Deletes all but the newest [`KEEP_AUTOS`] automatic backups; never a named snapshot.
+/// Deletes all but the newest [`KEEP_AUTOS`] automatic backups of each slot; never a named
+/// snapshot.
 pub fn prune_autos(root: &Path) {
-    for (name, _) in list(root)
-        .into_iter()
-        .filter(|(n, _)| n.starts_with(AUTO))
-        .skip(KEEP_AUTOS)
-    {
-        let _ = delete(root, &name);
+    let mut kept: BTreeMap<String, usize> = BTreeMap::new();
+    for (name, m) in list(root) {
+        if !name.starts_with(AUTO) {
+            continue;
+        }
+        let n = kept.entry(m.slot).or_default();
+        *n += 1;
+        if *n > KEEP_AUTOS {
+            let _ = delete(root, &name);
+        }
     }
 }
 
@@ -279,6 +287,7 @@ pub fn import(text: &str) -> Result<(String, Files, Meta), String> {
         character: c.name.clone(),
         level: c.combat_level(),
         when: b.meta.when.min(253_402_300_799),
+        slot: String::new(),
         zone: short(&b.meta.zone),
         game: short(&b.meta.game),
         ..b.meta
@@ -310,10 +319,15 @@ pub struct Slot {
 pub fn read_slot(s: &Slot) -> Result<Files, String> {
     savefile::flush();
     let read = |p: &Path| std::fs::read_to_string(p);
+    let opt = |p: &Path| match read(p) {
+        Ok(t) => Ok(Some(t)),
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(None),
+        Err(e) => Err(format!("{}: {e}", p.display())),
+    };
     Ok(Files {
         character: read(&s.character).map_err(|e| format!("{}: {e}", s.character.display()))?,
-        account: read(&s.account).ok(),
-        world: read(&s.world).ok(),
+        account: opt(&s.account)?,
+        world: opt(&s.world)?,
     })
 }
 
@@ -434,6 +448,41 @@ mod tests {
         assert_eq!(names[KEEP_AUTOS], "mine");
         assert_eq!(free_name(&d.0, "mine"), "mine-2");
         assert_eq!(free_name(&d.0, "new"), "new");
+    }
+
+    #[test]
+    fn one_characters_backups_never_push_out_anothers() {
+        let d = Dir::new("slots");
+        let of = |slot: &str, when: u64| Meta {
+            slot: slot.into(),
+            ..at(when)
+        };
+        // Oldest of all: the real character's, and ones from before slots were noted.
+        for (i, slot) in ["ada", ""].into_iter().enumerate() {
+            for k in 0..2 {
+                let when = 10 * i as u64 + k;
+                save(
+                    &d.0,
+                    &format!("auto-a{when:02}"),
+                    &files(1),
+                    &of(slot, when),
+                )
+                .unwrap();
+            }
+        }
+        for i in 0..14 {
+            let m = of("dev_mid", 100 + i);
+            save(&d.0, &format!("auto-t{i:02}"), &files(1), &m).unwrap();
+        }
+        prune_autos(&d.0);
+        let left = list(&d.0);
+        let count = |slot: &str| left.iter().filter(|(_, m)| m.slot == slot).count();
+        assert_eq!((count("ada"), count("")), (2, 2));
+        assert_eq!(count("dev_mid"), KEEP_AUTOS);
+        assert!(left.iter().all(|(n, _)| n != "auto-t03"));
+        // A meta file without the slot still loads.
+        let old: Meta = serde_json::from_str(r#"{"when":5,"character":"Ada"}"#).unwrap();
+        assert_eq!((old.when, old.slot.as_str()), (5, ""));
     }
 
     #[test]

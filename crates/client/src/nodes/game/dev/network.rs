@@ -477,6 +477,12 @@ impl Game {
         }
     }
 
+    /// The tools were switched off: a clean connection, no bots.
+    pub(super) fn dev_net_off(&mut self) {
+        set_conditions(Conditions::default());
+        self.dev.net.bots.stop(0);
+    }
+
     pub(super) fn dev_net_ended(&mut self) {
         // The simulated connection outlives a session: the next one has it too.
         self.dev.cheats.net = conditions();

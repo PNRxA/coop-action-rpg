@@ -286,7 +286,13 @@ impl Game {
         head.set_horizontal_alignment(HorizontalAlignment::CENTER);
         root.add_child(&head);
 
-        let profiles = self.profiles();
+        // Test characters (`testsave`) only get the rows the player's own leave free.
+        let (mut profiles, tests): (Vec<_>, Vec<_>) = self
+            .profiles()
+            .into_iter()
+            .partition(|p| !crate::logic::dev::test_saves::is_test_slot(&p.id));
+        let own = profiles.len();
+        profiles.extend(tests);
         let current = self.rpg.profile_id.clone();
         let mut list = vbox(3);
         list.set_position(Vector2::new(20.0, 44.0));
@@ -365,7 +371,7 @@ impl Game {
             }
         }
         let mut new_b = wide_button("+ New character", 200.0);
-        new_b.set_disabled(profiles.len() >= MAX_SLOTS);
+        new_b.set_disabled(own >= MAX_SLOTS);
         new_b
             .signals()
             .pressed()
@@ -375,7 +381,7 @@ impl Game {
             });
         list.add_child(&new_b);
         let mut slots = outlined(
-            &format!("{}/{MAX_SLOTS} slots", profiles.len().min(MAX_SLOTS)),
+            &format!("{}/{MAX_SLOTS} slots", own.min(MAX_SLOTS)),
             theme::COL_DIM,
             8,
         );
@@ -708,7 +714,7 @@ impl Game {
         s.call_deferred("grab_focus", &[]);
     }
 
-    fn read_play_fields(&mut self) {
+    pub(super) fn read_play_fields(&mut self) {
         if let Some(e) = &self.address_edit {
             self.last_address = e.get_text().to_string().trim().to_owned();
         }

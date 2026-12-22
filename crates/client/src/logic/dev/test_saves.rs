@@ -36,6 +36,11 @@ pub const TESTS: &[TestSave] = &[
     },
 ];
 
+/// Is this the slot of a test character (not one of the player's own)?
+pub fn is_test_slot(id: &str) -> bool {
+    TESTS.iter().any(|t| t.slot == id)
+}
+
 const VETERAN: &str = include_str!("../../../tests/fixtures/saves/a836e30/character.json");
 const VETERAN_WORLD: &str = include_str!("../../../tests/fixtures/saves/a836e30/world.json");
 
@@ -74,6 +79,7 @@ mod tests {
             assert_eq!(WorldProgress::from_json(&w.to_json()), w);
             assert_ne!(crate::logic::profiles::slug(t.name), t.slot);
             assert!(t.slot.contains('_'));
+            assert!(is_test_slot(t.slot) && !is_test_slot(&crate::logic::profiles::slug(t.name)));
         }
         let level = |i: usize| build(&TESTS[i]).unwrap().0.combat_level();
         assert_eq!(level(0), 1);

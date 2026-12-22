@@ -19,7 +19,7 @@ mod ui;
 mod world;
 
 use std::cell::RefCell;
-use std::collections::VecDeque;
+use std::collections::{BTreeMap, VecDeque};
 use std::path::PathBuf;
 use std::rc::Rc;
 
@@ -119,6 +119,43 @@ pub(super) enum Origin {
 struct Job {
     line: String,
     origin: Origin,
+    /// Aliases are already replaced ([`expand_front`]).
+    expanded: bool,
+}
+
+impl Job {
+    fn typed(line: String, origin: Origin) -> Self {
+        Self {
+            line,
+            origin,
+            expanded: false,
+        }
+    }
+}
+
+/// A line of another player's console. It doesn't wait for our own scripts, and only counts in
+/// the zone it was sent in.
+struct NetJob {
+    line: String,
+    from: PlayerId,
+    zone: String,
+}
+
+/// Replaces the aliases of the command that is next. Only then: the commands before it in the
+/// same script may have defined them.
+fn expand_front(queue: &mut VecDeque<Job>, aliases: &BTreeMap<String, String>) {
+    while queue.front().is_some_and(|j| !j.expanded) {
+        let Some(job) = queue.pop_front() else {
+            return;
+        };
+        for line in parse::expand(&job.line, aliases).into_iter().rev() {
+            queue.push_front(Job {
+                line,
+                origin: job.origin,
+                expanded: true,
+            });
+        }
+    }
 }
 
 /// What a script waits for (`wait`, `waitfor`).
@@ -159,7 +196,10 @@ pub(super) struct DevState {
     pub cheats: Cheats,
     /// `--no-dev-tools`.
     pub forced_off: bool,
+    /// The tools were on last tick.
+    was_on: bool,
     queue: VecDeque<Job>,
+    net_queue: VecDeque<NetJob>,
     pub wait: Option<Wait>,
     /// How long a script has waited for a session to start.
     starting: f32,
@@ -246,28 +286,17 @@ impl Game {
         }
     }
 
-    /// Queues the commands of a line (after aliases); they run from the next tick on, in order.
+    /// Queues the commands of a line; they run from the next tick on, in order.
     pub(super) fn dev_submit(&mut self, text: &str, origin: Origin) {
         for cmd in parse::split_commands(text) {
-            for line in parse::expand(&cmd, &self.dev.store.aliases) {
-                self.dev.queue.push_back(Job { line, origin });
-            }
+            self.dev.queue.push_back(Job::typed(cmd, origin));
         }
     }
 
     /// Puts commands in front of what is queued (a script inside a script).
     pub(super) fn dev_submit_next(&mut self, text: &str) {
-        let mut jobs = Vec::new();
-        for cmd in parse::split_commands(text) {
-            for line in parse::expand(&cmd, &self.dev.store.aliases) {
-                jobs.push(Job {
-                    line,
-                    origin: Origin::Script,
-                });
-            }
-        }
-        for j in jobs.into_iter().rev() {
-            self.dev.queue.push_front(j);
+        for cmd in parse::split_commands(text).into_iter().rev() {
+            self.dev.queue.push_front(Job::typed(cmd, Origin::Script));
         }
     }
 
@@ -334,19 +363,72 @@ impl Game {
         if self.dev.forced_off {
             return;
         }
+        let on = self.dev_enabled();
+        if std::mem::replace(&mut self.dev.was_on, on) && !on {
+            self.dev_switched_off();
+        }
         self.dev_restart_tick();
         self.dev_ui_tick(dt);
         self.dev_debug_tick(dt);
         self.dev_net_tick(dt);
+        self.dev_net_lines();
         // A script can't hold up the frame: a bounded number of commands per tick.
         for _ in 0..50 {
+            expand_front(&mut self.dev.queue, &self.dev.store.aliases);
             if !self.dev_ready(dt) {
                 break;
             }
             let Some(job) = self.dev.queue.pop_front() else {
                 break;
             };
-            self.dev_run(job);
+            self.dev_run(&job.line, job.origin);
+        }
+    }
+
+    /// The tools were switched off while playing: whatever they hold ends, because nothing could
+    /// end it any more.
+    fn dev_switched_off(&mut self) {
+        self.dev_close();
+        self.dev.queue.clear();
+        self.dev.net_queue.clear();
+        self.dev.wait = None;
+        self.dev.steps = 0;
+        self.dev_world_off();
+        self.dev_net_off();
+        self.dev.cheats = Cheats::default();
+        let mut s = self.session.take();
+        self.dev_debug_off(s.as_mut());
+        if let Some(s) = &mut s {
+            // (Out of the wall, if they flew.)
+            self.dev_fly_tick(s);
+        }
+        self.session = s;
+        godot_print!("[dev] switched off: cheats and views are off too");
+    }
+
+    /// Runs what other players' consoles sent, as soon as we are in the zone.
+    fn dev_net_lines(&mut self) {
+        if self.dev.net_queue.is_empty() || self.dev.save.restart.is_some() {
+            return;
+        }
+        for _ in 0..NET_QUEUE {
+            let Some(s) = &self.session else {
+                return;
+            };
+            if s.zone.fade_active()
+                || s.zone.awaiting_welcome
+                || self.rpg.quit_requested
+                || s.my_id.is_none()
+            {
+                return;
+            }
+            let here = s.zone.zone_id.clone();
+            let Some(job) = self.dev.net_queue.pop_front() else {
+                return;
+            };
+            if job.zone == here {
+                self.dev_run(&job.line, Origin::Net(job.from));
+            }
         }
     }
 
@@ -415,12 +497,11 @@ impl Game {
         true
     }
 
-    fn dev_run(&mut self, job: Job) {
-        let Job { line, origin } = job;
+    fn dev_run(&mut self, line: &str, origin: Origin) {
         if !matches!(origin, Origin::Net(_)) {
-            self.dev.print(Tone::Input, line.clone());
+            self.dev.print(Tone::Input, line);
         }
-        match self.dev_try(&line, origin) {
+        match self.dev_try(line, origin) {
             Ok(lines) => {
                 for l in lines {
                     self.dev.print(Tone::Output, l);
@@ -483,7 +564,7 @@ impl Game {
             }
         }
         if spec.cheat && !from_net {
-            self.dev_backup_once();
+            self.dev_backup_once()?;
         }
         match cmd.run {
             Run::Game(f) => f(self, &args),
@@ -506,14 +587,8 @@ impl Game {
     /// A line from another player's console (`GameEvent::Dev`). Only commands about the zone's
     /// enemies and events are accepted: nothing a friend sends touches our character or save.
     pub(super) fn dev_on_net(&mut self, s: &Session, from: PlayerId, line: &str) {
-        let waiting = self
-            .dev
-            .queue
-            .iter()
-            .filter(|j| matches!(j.origin, Origin::Net(_)))
-            .count();
         let ok = line.len() <= MAX_NET_LINE
-            && waiting < NET_QUEUE
+            && self.dev.net_queue.len() < NET_QUEUE
             && parse::split_commands(line).len() == 1
             && parse::words(line)
                 .first()
@@ -525,27 +600,35 @@ impl Game {
         }
         let who = s.remote_name(from);
         self.dev.print(Tone::Output, format!("{who}: {line}"));
-        self.dev.queue.push_back(Job {
+        self.dev.net_queue.push_back(NetJob {
             line: line.to_owned(),
-            origin: Origin::Net(from),
+            from,
+            zone: s.zone.zone_id.clone(),
         });
     }
 
-    /// The first cheat on a character makes a backup of its save.
-    fn dev_backup_once(&mut self) {
+    /// The first cheat on a character makes a backup of its save; without one, no cheat.
+    fn dev_backup_once(&mut self) -> Result<(), String> {
         if self.dev.backed_up.as_ref() == Some(&self.save_path)
             || self.save_path.as_os_str().is_empty()
         {
-            return;
+            return Ok(());
         }
+        self.dev_backup_now()
+    }
+
+    /// Backs the save up as it is now, whatever was kept before (something is about to replace
+    /// it).
+    fn dev_backup_now(&mut self) -> Result<(), String> {
+        let name = self
+            .dev_backup()
+            .map_err(|e| format!("nothing done, your save could not be backed up: {e}"))?;
         self.dev.backed_up = Some(self.save_path.clone());
-        match self.dev_backup() {
-            Ok(name) => self.dev.print(
-                Tone::Output,
-                format!("your save is backed up: `snapshot load {name}` brings it back"),
-            ),
-            Err(e) => self.dev.print(Tone::Error, format!("backup failed: {e}")),
-        }
+        self.dev.print(
+            Tone::Output,
+            format!("your save is backed up: `snapshot load {name}` brings it back"),
+        );
+        Ok(())
     }
 
     /// The world stands still for the developer tools (`pause`, the dev menu when solo).
@@ -577,6 +660,7 @@ impl Game {
         self.dev_debug_ended();
         self.dev.cheats = Cheats::default();
         self.dev_net_ended();
+        self.dev.net_queue.clear();
         self.dev.steps = 0;
     }
 }
@@ -589,6 +673,28 @@ mod tests {
     #[test]
     fn the_command_table_is_sound() {
         assert_eq!(registry::lint(&specs()), Vec::<String>::new());
+    }
+
+    #[test]
+    fn a_script_can_use_the_alias_it_defines() {
+        let lines = |q: &VecDeque<Job>| q.iter().map(|j| j.line.clone()).collect::<Vec<_>>();
+        let mut q: VecDeque<Job> = ["alias two \"echo a; echo b\"", "two c", "echo d"]
+            .map(|l| Job::typed(l.into(), Origin::Script))
+            .into();
+        let mut aliases = BTreeMap::new();
+        expand_front(&mut q, &aliases);
+        assert_eq!(q.len(), 3, "the alias is not known yet: {:?}", lines(&q));
+        q.pop_front();
+        aliases.insert("two".to_owned(), "echo a; echo b".to_owned());
+        expand_front(&mut q, &aliases);
+        assert_eq!(lines(&q), ["echo a", "echo b c", "echo d"]);
+        // What was replaced stays as it is; an alias for nothing just goes.
+        aliases.insert("echo".to_owned(), String::new());
+        expand_front(&mut q, &aliases);
+        assert_eq!(lines(&q), ["echo a", "echo b c", "echo d"]);
+        q.drain(..2);
+        expand_front(&mut q, &aliases);
+        assert!(q.is_empty());
     }
 
     #[test]

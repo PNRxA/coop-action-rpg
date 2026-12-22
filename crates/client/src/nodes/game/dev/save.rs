@@ -14,6 +14,7 @@ use crate::logic::dev::registry::{opt, req};
 use crate::logic::dev::snapshot::{self as snap, Files, Meta, Slot};
 use crate::logic::dev::{Args, Cheats, Domain, Kind, Names, Section, Spec, test_saves};
 use crate::logic::world::WorldProgress;
+use crate::nodes::game::frontend::FrontScreen;
 use crate::nodes::game::{Game, travel};
 
 const fn spec(name: &'static str, about: &'static str) -> Spec {
@@ -35,7 +36,7 @@ pub(super) const COMMANDS: &[Command] = &[
     Command::game(
         spec("testsave", "Plays a ready-made character in a slot of its own")
             .args(&[req("save", Kind::Name(Domain::TestSave))])
-            .more("Your characters stay as they are; the slot starts over every time. The account (stash, unlocks) is the one you have."),
+            .more("Your characters stay as they are; the slot starts over every time. The account (stash, unlocks) is the one you have, and what a test character earns counts on it: your own save is backed up first."),
         test_save,
     ),
     Command::game(
@@ -124,12 +125,9 @@ fn snapshot(g: &mut Game, a: &Args) -> Out {
     }
     let files = snap::load(&root, &name)?;
     let c = snap::check(&files).map_err(|e| format!("snapshot `{name}`: {e}"))?;
-    // Someone else's save over this character: keep it as it is now, whatever was kept before.
-    if c.name != g.character.name {
-        g.dev.backed_up = None;
-    }
+    g.dev_can_swap()?;
     // Only now: the backup may clean up the very automatic one asked for.
-    g.dev_backup_once();
+    g.dev_backup_now()?;
     g.dev_replace(&files)?;
     say(format!(
         "loaded `{name}`: {}, Combat {}",
@@ -157,7 +155,16 @@ fn test_save(g: &mut Game, a: &Args) -> Out {
         account: None,
         world: Some(world.to_json()),
     };
+    g.dev_can_swap()?;
+    // The test character shares the account and may claim what counts once on it.
+    let own = (g.rpg.profile_id.as_deref()).is_some_and(|id| !test_saves::is_test_slot(id));
+    if own {
+        g.dev_backup_now()?;
+    }
     g.dev_swap_save(t.slot, |_| snap::write_slot(&slot, &files))?;
+    if g.dev.save.restart.is_none() {
+        g.dev_start_solo();
+    }
     say(format!("playing {}, Combat {}", c.name, c.combat_level()))
 }
 
@@ -252,7 +259,9 @@ impl Game {
         if self.save_path.as_os_str().is_empty() {
             return Err("there is no character to save".into());
         }
-        self.save_character();
+        self.character
+            .save_to(&self.save_path)
+            .map_err(|e| format!("{}: {e}", self.save_path.display()))?;
         if let Some(s) = &self.session {
             s.zone.save_progress();
         }
@@ -271,6 +280,7 @@ impl Game {
         };
         let meta = Meta {
             when: now(),
+            slot: self.rpg.profile_id.clone().unwrap_or_default(),
             character: self.character.name.clone(),
             level: self.character.combat_level(),
             zone,
@@ -294,17 +304,33 @@ impl Game {
         self.dev_swap_save(&id, |_| snap::write_slot(&slot, files))
     }
 
-    /// Plays `c` with `world` in the slot being played; the account stays.
+    /// Plays `c` with `world` in the slot being played, after a backup; the account stays.
     pub(super) fn dev_replace_character(
         &mut self,
         c: &Character,
         world: &WorldProgress,
     ) -> Result<(), String> {
+        self.dev_can_swap()?;
+        self.dev_backup_now()?;
         self.dev_replace(&Files {
             character: c.to_json(),
             account: None,
             world: Some(world.to_json()),
         })
+    }
+
+    /// Is there anything in the way of [`Self::dev_swap_save`]? (Asked before the backup too.)
+    fn dev_can_swap(&self) -> Result<(), String> {
+        if self.dressing_is_open() && self.session.is_none() {
+            return Err("finish the character you are creating first".into());
+        }
+        Ok(())
+    }
+
+    /// A solo game with the selected character, next frame.
+    pub(super) fn dev_start_solo(&mut self) {
+        self.fe.screen = FrontScreen::None;
+        self.dev.save.restart = Some(None);
     }
 
     /// Ends the session, lets `change` write saves, reads character `id` and the account from
@@ -315,10 +341,8 @@ impl Game {
         id: &str,
         change: impl FnOnce(&mut Self) -> Result<(), String>,
     ) -> Result<(), String> {
+        self.dev_can_swap()?;
         if self.dressing_is_open() {
-            if self.session.is_none() {
-                return Err("finish the character you are creating first".into());
-            }
             self.close_dressing(false);
         }
         let cheats = self.dev.cheats.clone();
@@ -349,7 +373,7 @@ impl Game {
         changed
     }
 
-    /// Starts the session [`Self::dev_swap_save`] left to start.
+    /// Starts the session a command left to start.
     pub(super) fn dev_restart_tick(&mut self) {
         match self.dev.save.restart.take() {
             Some(Some((url, world))) => self.start_session(Some(url), world),

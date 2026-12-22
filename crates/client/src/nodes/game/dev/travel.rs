@@ -124,7 +124,10 @@ pub(super) const COMMANDS: &[Command] = &[
             if g.dressing_is_open() {
                 return Err("play: finish the character first".into());
             }
-            g.fe_solo();
+            g.read_play_fields();
+            g.save_character();
+            // (Not now: a session that `title` just ended is still in the tree.)
+            g.dev_start_solo();
             say(format!("playing as {}", g.character.name))
         },
     ),
@@ -340,10 +343,11 @@ fn boss(g: &mut Game, a: &Args) -> Out {
         .map(|o| o.feet());
     let feet = places::beside_boss(z, home, gate);
     go(g, |g, s| {
-        g.dev.world.wake = Some((z.id.clone(), kind));
         if s.zone.zone_id == z.id {
             put(s, feet);
+            super::world::wake_boss(s, kind);
         } else {
+            g.dev.world.wake = Some((z.id.clone(), kind));
             g.start_travel(s, &z.id, Arrival::Pos(feet));
         }
         say(format!("{} waits in {}", catalog_name(kind), z.name))

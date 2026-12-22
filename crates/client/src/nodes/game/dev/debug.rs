@@ -572,10 +572,16 @@ impl Game {
     pub(in crate::nodes::game) fn dev_hud_hidden(&self) -> bool {
         self.dev.debug.hud_off
             && !self.menu_is_open()
-            && self
-                .session
-                .as_ref()
-                .is_none_or(|s| !s.zone.overlay_open() && !s.quests.dialogue_open())
+            && self.session.as_ref().is_none_or(|s| {
+                !(s.zone.overlay_open()
+                    || s.quests.dialogue_open()
+                    // (Not `captures_input`: the free camera counts there.)
+                    || s.social.blocks_hotkeys()
+                    || s.coop.captures_input()
+                    || s.coop.wev.results_open()
+                    || s.lodging.captures_input()
+                    || s.trials.results_up())
+            })
     }
 
     fn dev_shot_tick(&mut self) {
@@ -614,6 +620,20 @@ impl Game {
         self.dev.debug.view.watch_authority(s);
         if self.dev.debug.view.layers.any() {
             self.dev_debug_draw(s);
+        }
+    }
+
+    /// The tools were switched off: no view, no free camera, the HUD back.
+    pub(super) fn dev_debug_off(&mut self, s: Option<&mut Session>) {
+        let d = &mut self.dev.debug;
+        d.view.layers.set("all", false);
+        d.view.free();
+        // (`dev_hud_tick` shows the layers again.)
+        d.hud_off = false;
+        if d.free.take().is_some()
+            && let Some(s) = s
+        {
+            end_freecam(s);
         }
     }
 
