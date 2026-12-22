@@ -51,8 +51,8 @@ caverns: they are done. The resource node sheets are done for every biome.
 **doll**: done. A piece added later (another biome's cosmetics) is a row in a `redraw/doll_*.py` table; run
 `doll_check.py` on it.
 
-**open**: the shared signpost and waypoint (`redraw/ruins_props.py`) carry green moss in every biome. A version
-per biome needs its own sheets and a lookup by biome in `nodes/props.rs`, like the gates have.
+**signposts and waypoints**: each biome has its own (`redraw/markers.py`; the ruins' in `ruins_props.py`), looked up
+like the gates (`biome_sheet` in `nodes/props.rs`). A new biome shows the ruins' until it has sheets.
 
 ## Inventory
 
@@ -63,7 +63,7 @@ per biome needs its own sheets and a lookup by biome in `nodes/props.rs`, like t
 | Parallax | 15 | 15 |
 | Enemies | 21 | 21 |
 | Bosses | 4 | 4 |
-| Props | 67 | 67 |
+| Props | 75 | 75 |
 | NPC sprites | 12 | 12 |
 | Portraits | 13 | 13 |
 | UI kit | 11 | 11 |
@@ -209,6 +209,14 @@ per biome needs its own sheets and a lookup by biome in `nodes/props.rs`, like t
 | diving_bell | 4 frames | **done** | slackwater |
 | net_rack | 4 frames | **done** | slackwater |
 | lock_gate_wheel | 13 frames | **done** | slackwater |
+| signpost_crystal | 1 frames | **done** | foundation |
+| waypoint_crystal | 7 frames | **done** | foundation |
+| signpost_foundry | 1 frames | **done** | foundation |
+| waypoint_foundry | 7 frames | **done** | foundation |
+| signpost_gale | 1 frames | **done** | foundation |
+| waypoint_gale | 7 frames | **done** | foundation |
+| signpost_tide | 1 frames | **done** | foundation |
+| waypoint_tide | 7 frames | **done** | foundation |
 | stalls | 6 frames | **done** | foundation |
 
 ### NPC sprites

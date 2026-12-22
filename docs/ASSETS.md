@@ -241,6 +241,12 @@ fall back to the table above. Names must match the table.
   (ruins); same cell, rows and collision. `door_surround.png` is the piece of wall behind a door, one
   row per biome (gates) plus `trial` and `lodge` (the hub's doors): scenery without collision, behind
   the terrain, in back wall values. A biome without a row gets none.
+- **Signposts and waypoints** (`redraw/markers.py`): `signpost_<biome>.png` (32x32: `idle`) and
+  `waypoint_<biome>.png` (32x48: `dormant`, `lit`) for `crystal`, `foundry`, `gale` and `tide`, else `signpost.png`
+  and `waypoint.png` (ruins, `redraw/ruins_props.py`); same cell, rows, frames and anchor. What must stay in each:
+  the board that ends in an arrow; the cage with the flame in the same place (the light sits there) and the
+  eye rune. Crystal: quartz, frost, shards; foundry: iron, brass, soot and ash; gale: worn sandstone, bleached wood,
+  rose cloth (limp until the waypoint is lit); tide: coral, tarred wood, salt, barnacles, weed.
 - **Biomes**: `ruins` (Mossy Ruins), `crystal` (Crystal Caverns), `foundry` (Cinderworks:
   soot-black brick under a brass edge plate, slotted iron gratings; decorations as ash tufts and bent
   wire, chains with hooks, slag lumps, furnace lamps, slag blisters, clinker, drip pipes, broken cogs), `gale` (the

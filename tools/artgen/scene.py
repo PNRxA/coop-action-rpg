@@ -276,8 +276,9 @@ def _json(rel):
 def _sprite(spec, man, biome="ruins"):
     """The first frame's manifest entry and animation of a legend spec, or None."""
     head, *rest = spec.split()
-    if head == "gate":
-        return man["props"].get(f"gate_{biome}", man["props"]["gate"]), "closed"
+    if head in ("gate", "sign", "waypoint"):
+        sheet, anim = SHEET[head]
+        return man["props"].get(f"{sheet}_{biome}", man["props"][sheet]), anim
     if head == "enemy":
         e = man["enemies"][rest[0]]
         return e, next(iter(e["animations"]))

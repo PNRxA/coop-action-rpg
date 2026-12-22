@@ -317,10 +317,11 @@ fn sheet_for(kind: &ObjKind) -> Option<(&'static str, &'static str)> {
     })
 }
 
-/// Sheet of a gate: the biome's own `gate_<biome>` if the manifest has it, else `gate` (ruins).
-fn gate_sheet(biome: &str, has: impl Fn(&str) -> bool) -> String {
-    let own = format!("gate_{biome}");
-    if has(&own) { own } else { "gate".into() }
+/// Sheet of a prop that looks different per biome (gate, signpost, waypoint): the biome's own
+/// `<sheet>_<biome>` if the manifest has it, else the plain one (ruins).
+fn biome_sheet(sheet: &str, biome: &str, has: impl Fn(&str) -> bool) -> String {
+    let own = format!("{sheet}_{biome}");
+    if has(&own) { own } else { sheet.into() }
 }
 
 /// Row of `door_surround` (the piece of wall a door stands in) for a prop; a biome without a row
@@ -474,7 +475,9 @@ impl ZoneProps {
         let (key, anim) = sheet_for(&o.kind)?;
         let sheets = manifest(PROPS_MANIFEST);
         let key = match &o.kind {
-            ObjKind::Gate(_) => gate_sheet(biome, |k| sheets.contains_key(k)),
+            ObjKind::Gate(_) | ObjKind::Sign(_) | ObjKind::Waypoint => {
+                biome_sheet(key, biome, |k| sheets.contains_key(k))
+            }
             _ => key.to_owned(),
         };
         let mut node = Node2D::new_alloc();
@@ -1634,11 +1637,30 @@ mod tests {
     use crate::logic::zone::{Biome, LodgeObj};
 
     #[test]
-    fn a_gate_takes_its_biomes_sheet_or_the_plain_one() {
+    fn a_prop_takes_its_biomes_sheet_or_the_plain_one() {
         let has = |k: &str| ["gate", "gate_crystal"].contains(&k);
-        assert_eq!(gate_sheet("crystal", has), "gate_crystal");
-        assert_eq!(gate_sheet("ruins", has), "gate");
-        assert_eq!(gate_sheet("a_new_biome", has), "gate");
+        assert_eq!(biome_sheet("gate", "crystal", has), "gate_crystal");
+        assert_eq!(biome_sheet("gate", "ruins", has), "gate");
+        assert_eq!(biome_sheet("gate", "a_new_biome", has), "gate");
+    }
+
+    #[test]
+    fn shipped_signposts_and_waypoints_share_one_layout() {
+        let text = include_str!("../../../../godot/assets/props/props.json");
+        let (sheets, _) = parse_manifest(text).unwrap();
+        for name in ["signpost", "waypoint"] {
+            let plain = &sheets[name];
+            for biome in Biome::ALL {
+                let key = biome_sheet(name, biome.id(), |k| sheets.contains_key(k));
+                assert_eq!(key == name, biome == Biome::Ruins, "{key}");
+                let own = &sheets[key.as_str()];
+                assert_eq!((own.cell, own.anchor), (plain.cell, plain.anchor));
+                for (anim, a) in &plain.animations {
+                    let b = &own.animations[anim];
+                    assert_eq!((a.row, a.frames, a.fps), (b.row, b.frames, b.fps));
+                }
+            }
+        }
     }
 
     #[test]
@@ -1647,7 +1669,7 @@ mod tests {
         let (sheets, _) = parse_manifest(text).unwrap();
         let plain = &sheets["gate"];
         for biome in Biome::ALL {
-            let g = &sheets[gate_sheet(biome.id(), |k| sheets.contains_key(k)).as_str()];
+            let g = &sheets[biome_sheet("gate", biome.id(), |k| sheets.contains_key(k)).as_str()];
             assert_eq!((g.cell, g.anchor), (plain.cell, plain.anchor));
             assert_eq!(g.rect("collision"), plain.rect("collision"));
         }
