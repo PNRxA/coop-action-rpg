@@ -15,6 +15,13 @@ use crate::logic::access::Outline;
 use crate::logic::marker::{self, Point};
 use crate::logic::math::V2;
 
+thread_local! {
+    static SAID: std::cell::RefCell<std::collections::BTreeSet<u32>> = const {
+        std::cell::RefCell::new(std::collections::BTreeSet::new())
+    };
+}
+
+/// `0xRRGGBB`, opaque.
 pub fn rgb(hex: u32) -> Color {
     Color::from_rgba8((hex >> 16) as u8, (hex >> 8) as u8, hex as u8, 255)
 }
@@ -55,6 +62,11 @@ impl SpriteOutline {
             s.set_z_index(src.get_z_index());
             parent.add_child(&s);
             parent.move_child(&s, src.get_index());
+            let around = parent.get_path().to_string();
+            // (The first of each colour: a pit of spikes would fill the log.)
+            if SAID.with(|s| s.borrow_mut().insert(hex)) {
+                godot_print!("[look] outline {hex:06x} around {around}");
+            }
             self.made = Some((s, m));
         }
         let Some((s, m)) = &mut self.made else {
@@ -121,6 +133,7 @@ impl PlayerMarker {
         let on = prefs::marker();
         if self.base().is_visible() != on {
             self.base_mut().set_visible(on);
+            godot_print!("[look] marker {}", if on { "on" } else { "off" });
         }
         if !on {
             return;

@@ -287,16 +287,19 @@ fn apply_access(t: &mut Gd<Theme>) {
     if let Some(regular) = try_load::<Font>(FONT_REGULAR) {
         t.set_font("font", "TitleLabel", &regular);
     }
-    let body = match super::prefs::text_size() {
+    t.set_type_variation("TipLabel", "Label");
+    let large = |n: u8| match n {
         0 => None,
         1 => try_load::<Font>(FONT_LARGE),
         _ => try_load::<Font>(FONT_LARGEST),
     };
-    if let Some(big) = &body {
-        for ty in BODY_TYPES {
-            t.set_font("font", ty, big);
+    for ty in BODY_TYPES {
+        if let Some(big) = large(size_of(ty)) {
+            t.set_font("font", ty, &big);
         }
-        t.set_font("normal_font", "RichTextLabel", big);
+    }
+    if let Some(big) = large(super::prefs::text_size()) {
+        t.set_font("normal_font", "RichTextLabel", &big);
     }
     if plain() {
         apply_plain(t);
@@ -375,11 +378,39 @@ fn apply_access(t: &mut Gd<Theme>) {
 }
 
 /// Theme types of body text: the ones that grow with Settings -> Access -> Text size.
-const BODY_TYPES: [&str; 4] = ["BodyLabel", "HintLabel", "FeedLabel", "TooltipLabel"];
+const BODY_TYPES: [&str; 5] = [
+    "BodyLabel",
+    "HintLabel",
+    "TipLabel",
+    "FeedLabel",
+    "TooltipLabel",
+];
+
+/// Text size of a hint card (`HintLabel`, `TipLabel`). With the UI scale over 100 % the largest
+/// letters stop at large: scaled, those are larger still, and the card has to fit under a full
+/// party list.
+fn tip_size() -> u8 {
+    let n = super::prefs::text_size();
+    if SCALED.with(std::cell::Cell::get) {
+        n.min(1)
+    } else {
+        n
+    }
+}
+
+/// Text size of a theme type of body text.
+fn size_of(ty: &str) -> u8 {
+    match ty {
+        "HintLabel" | "TipLabel" => tip_size(),
+        _ => super::prefs::text_size(),
+    }
+}
 
 thread_local! {
     /// The window is large enough for the smooth font (`nodes/display.rs`).
     static ROOMY: std::cell::Cell<bool> = const { std::cell::Cell::new(true) };
+    /// The UI is drawn larger than 100 %.
+    static SCALED: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
     static PLAIN_FONTS: RefCell<std::collections::HashMap<Cut, Gd<Font>>> = RefCell::default();
 }
 
@@ -388,10 +419,14 @@ pub fn plain() -> bool {
     super::prefs::plain_font() && ROOMY.with(std::cell::Cell::get)
 }
 
-/// The window's size changed: below 1280x720 the pixel fonts stay.
-pub fn set_window(w: f32, h: f32) {
+/// The window's size or the UI scale changed: below 1280x720 the pixel fonts stay, and see
+/// [`tip_size`].
+pub fn set_window(w: f32, h: f32, ui_scale: f32) {
     let ok = w >= typeface::MIN_WINDOW.0 && h >= typeface::MIN_WINDOW.1;
-    if ROOMY.with(|r| r.replace(ok)) != ok && super::prefs::plain_font() {
+    let scaled = ui_scale > 1.0;
+    let font = ROOMY.with(|r| r.replace(ok)) != ok && super::prefs::plain_font();
+    let tips = SCALED.with(|r| r.replace(scaled)) != scaled && super::prefs::text_size() > 1;
+    if font || tips {
         refresh();
         super::prefs::redraw_prompts();
     }
@@ -420,7 +455,6 @@ fn plain_cut(cut: Cut) -> Gd<Font> {
 
 /// Every font and size of the theme in the smooth font.
 fn apply_plain(t: &mut Gd<Theme>) {
-    let size = super::prefs::text_size();
     let px = |cut| typeface::setting(cut).px;
     t.set_default_font(&plain_cut(Cut::Regular));
     t.set_default_font_size(px(Cut::Regular));
@@ -429,15 +463,16 @@ fn apply_plain(t: &mut Gd<Theme>) {
         let body = BODY_TYPES.contains(&ty.as_str()) || ty == "RichTextLabel";
         for item in t.get_font_size_list(&ty).as_slice() {
             let item = item.to_string();
-            let cut = typeface::cut_of(t.get_font_size(&item, &ty), body, size);
+            let cut = typeface::cut_of(t.get_font_size(&item, &ty), body, size_of(&ty));
             t.set_font_size(&item, &ty, px(cut));
             t.set_font(&item.replace("_size", ""), &ty, &plain_cut(cut));
         }
     }
     // (These have no size of their own in the theme.)
-    for ty in ["BodyLabel", "HintLabel", "FeedLabel"] {
-        t.set_font("font", ty, &plain_cut(Cut::Body(size)));
-        t.set_font_size("font_size", ty, px(Cut::Body(size)));
+    for ty in ["BodyLabel", "HintLabel", "TipLabel", "FeedLabel"] {
+        let cut = Cut::Body(size_of(ty));
+        t.set_font("font", ty, &plain_cut(cut));
+        t.set_font_size("font_size", ty, px(cut));
     }
 }
 
@@ -564,7 +599,7 @@ fn adapt_font(c: &mut Gd<godot::classes::Control>, plain: bool) {
         return;
     } else {
         let body = rich || BODY_TYPES.contains(&ty.as_str());
-        typeface::cut_of(px, body, super::prefs::text_size())
+        typeface::cut_of(px, body, size_of(&ty))
     };
     let s = typeface::setting(cut);
     c.set_meta("given_px", &s.px.to_variant());
@@ -647,6 +682,17 @@ pub fn use_outline_font(l: &mut Gd<godot::classes::Label>) {
 /// larger font with Settings -> Access -> Text size (theme type `BodyLabel`).
 pub fn body_text(l: &mut Gd<godot::classes::Label>) {
     l.set_theme_type_variation("BodyLabel");
+}
+
+/// The text of a hint card: body text whose largest size waits for room ([`tip_size`]).
+pub fn tip_text(l: &mut Gd<godot::classes::Label>) {
+    l.set_theme_type_variation("TipLabel");
+}
+
+/// Height of a row of small text that cuts what is too long: a clipping label needs two pixels
+/// more than its font.
+pub fn clipping_row_h() -> f32 {
+    font_px(FONT_SMALL) as f32 + 2.0
 }
 
 /// A real backing for text drawn over the game world: image fonts ignore `outline_size`, so

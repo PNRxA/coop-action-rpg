@@ -604,6 +604,7 @@ impl Backdrop {
         let dim = super::prefs::dim_background();
         if self.dim != dim {
             self.dim = dim;
+            godot_print!("[look] background dimmed by {:.0} %", dim * 100.0);
             let far = self.layers.iter_mut().filter(|(_, scale, _)| *scale <= 1.0);
             for s in far
                 .map(|(s, _, _)| s)

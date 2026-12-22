@@ -107,7 +107,16 @@ pub fn flash_share() -> f32 {
     if !super::prefs::flash_limit() {
         return 1.0;
     }
-    LIMIT.with(|l| l.borrow_mut().ask(flash_clock()))
+    held_back(LIMIT.with(|l| l.borrow_mut().ask(flash_clock())))
+}
+
+/// Says once that the limit is at work.
+fn held_back(share: f32) -> f32 {
+    static SAID: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+    if share < 1.0 && !SAID.swap(true, std::sync::atomic::Ordering::Relaxed) {
+        godot_print!("[fx] flash limit: first flash held back");
+    }
+    share
 }
 
 /// The same for light that is drawn anew every frame; `key` says which.
@@ -115,7 +124,7 @@ pub fn flash_share_held(key: i64) -> f32 {
     if !super::prefs::flash_limit() {
         return 1.0;
     }
-    LIMIT.with(|l| l.borrow_mut().hold(key, flash_clock()))
+    held_back(LIMIT.with(|l| l.borrow_mut().hold(key, flash_clock())))
 }
 
 /// How far a drawn burst fades when it is over the limit: its reach must still be seen.

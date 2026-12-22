@@ -760,9 +760,9 @@ impl Display {
         } else {
             (size.x as f32, size.y as f32)
         };
-        super::theme::set_window(w.0, w.1);
         let base = layout::compute(w, integer, 1.0);
         let ui = crate::logic::prefs::effective_ui_scale(percent, base.whole);
+        super::theme::set_window(w.0, w.1, ui);
         let l = layout::compute(w, integer, ui);
         LAYOUT.with(|c| c.set(Some(l)));
         if headless {
