@@ -414,12 +414,38 @@ fn deco_light(biome: Biome, name: &str, at: Vector2) -> Option<Source> {
     })
 }
 
-fn prop_light(kind: PropLight, feet: Vector2) -> Source {
+/// A shrine's fire takes a little of the air it burns in, so the stone under it keeps its colours.
+fn shrine_glow(biome: Biome) -> Color {
+    let (r, g, b) = match biome {
+        Biome::Ruins => (0.6, 0.9, 1.0),
+        Biome::Crystal => (0.62, 0.8, 1.0),
+        Biome::Foundry => (0.72, 0.82, 0.76),
+        Biome::Gale => (0.66, 0.82, 0.76),
+        Biome::Tide => (0.72, 1.0, 0.78),
+        Biome::Dusk => (0.82, 0.84, 1.0),
+    };
+    Color::from_rgb(r, g, b)
+}
+
+/// The lantern gold that swells around a rest, leaning to the biome's own warm light.
+pub fn rest_glow(biome: Biome) -> Color {
+    let (r, g, b) = match biome {
+        Biome::Ruins => (1.0, 0.8, 0.45),
+        Biome::Crystal => (1.0, 0.8, 0.72),
+        Biome::Foundry => (1.0, 0.7, 0.34),
+        Biome::Gale => (1.0, 0.82, 0.62),
+        Biome::Tide => (0.95, 0.95, 0.48),
+        Biome::Dusk => (1.0, 0.9, 0.66),
+    };
+    Color::from_rgb(r, g, b)
+}
+
+fn prop_light(kind: PropLight, biome: Biome, feet: Vector2) -> Source {
     let ember = Color::from_rgba(1.0, 0.52, 0.22, 1.0);
     let (off, color, energy, dim, size, flicker) = match kind {
         PropLight::Shrine => (
             -22.0,
-            Color::from_rgba(0.6, 0.9, 1.0, 1.0),
+            shrine_glow(biome),
             0.95,
             0.35,
             LightSize::Medium,
@@ -577,7 +603,7 @@ impl Lighting {
             }
         }
         for (i, feet, kind) in props {
-            let mut s = prop_light(*kind, Vector2::new(feet.x, feet.y));
+            let mut s = prop_light(*kind, zone.biome, Vector2::new(feet.x, feet.y));
             if matches!(kind, PropLight::Shrine | PropLight::Waypoint) {
                 s.prop = Some(*i);
             }

@@ -142,6 +142,8 @@ struct Fade {
     to: String,
     arrival: Arrival,
     swapped: bool,
+    /// "I'm stuck" (`Game::start_return`).
+    back: bool,
 }
 
 enum Overlay {
@@ -194,6 +196,8 @@ struct RouteBot {
     /// Zones with water: planned with the player bot's navigation (`logic/pilot`), because
     /// walking straight at an exit ends in a lock's bed.
     planned: Option<Box<PlannedRoute>>,
+    /// `--route-planned`: plan like that in every zone.
+    plan_all: bool,
     exits: Vec<char>,
     next: usize,
     stuck_t: f32,
@@ -240,6 +244,8 @@ pub(super) struct ZoneFlow {
     pub(super) banner: Gd<Label>,
     banner_t: f32,
     fade: Option<Fade>,
+    /// "I'm stuck" brought us here, to this place: arriving earns and heals nothing.
+    returned_to: Option<V2>,
     overlay: Option<Overlay>,
     /// Everyone in the world and their zone (`ServerMsg::Party`), including us.
     pub party: BTreeMap<PlayerId, PartyMember>,
@@ -286,6 +292,7 @@ struct ExitTour {
 struct ZoneArgs {
     zone: Option<String>,
     route: Option<Vec<char>>,
+    route_planned: bool,
     shots: Option<PathBuf>,
     detail: bool,
     /// `--world-shots-zones=a,b`: only these zones.
@@ -321,6 +328,8 @@ fn zone_args() -> ZoneArgs {
                     .filter_map(|d| d.trim().chars().next())
                     .collect(),
             );
+        } else if arg == "--route-planned" {
+            a.route_planned = true;
         } else if let Some(v) = arg.strip_prefix("--zone-hop-after=") {
             a.hop_after = v.parse().ok();
         } else if let Some(v) = arg.strip_prefix("--pull-levers-after=") {
@@ -476,6 +485,7 @@ impl ZoneFlow {
             banner,
             banner_t: 0.0,
             fade: None,
+            returned_to: None,
             overlay: None,
             party: BTreeMap::new(),
             awaiting_welcome: false,
@@ -484,6 +494,7 @@ impl ZoneFlow {
             wet: Wet::default(),
             route: args.route.map(|exits| RouteBot {
                 exits,
+                plan_all: args.route_planned,
                 ..Default::default()
             }),
             tour,
@@ -913,7 +924,7 @@ impl Game {
             // Sounding rooms are not places on the map (and not saved as where you are).
         } else if new {
             self.on_discovery(s, Discovery::Zone, id);
-        } else {
+        } else if s.zone.returned_to.is_none() {
             // Wayfaring: a known zone is worth a little (a new one a lot, `on_discovery`).
             let x = crate::logic::skills::skills().xp.zone_enter;
             self.skills_flat(s, crate::logic::skills::xp::ids::WAYFARING, x);
@@ -1491,9 +1502,10 @@ impl Game {
 
     /// The shrine's (or sitter's) glow swells and fades.
     fn rest_light(s: &mut Session, feet: V2) {
+        let color = crate::nodes::lighting::rest_glow(s.zone.zone().biome);
         s.combat.fx.bind_mut().light_pop(
             feet - V2::new(0.0, 18.0),
-            Color::from_rgba(1.0, 0.8, 0.45, 1.0),
+            color,
             1.1,
             crate::logic::rest::MOMENT_SECS,
         );
@@ -1916,7 +1928,34 @@ impl Game {
             to: zone.to_owned(),
             arrival,
             swapped: false,
+            back: false,
         });
+    }
+
+    /// The same for "I'm stuck": it earns nothing, and within a zone only the player moves.
+    pub(super) fn start_return(&mut self, s: &mut Session, zone: &str, arrival: Arrival) {
+        self.start_travel(s, zone, arrival);
+        if let Some(f) = &mut s.zone.fade {
+            f.back = true;
+        }
+    }
+
+    /// The fade is dark: to the other zone, or across this one.
+    fn fade_swap(&mut self, s: &mut Session, f: &Fade) {
+        s.zone.returned_to = f
+            .back
+            .then(|| match (&f.arrival, s.zone.world.zone(&f.to)) {
+                (Arrival::Pos(p), _) => *p,
+                (_, z) => z.map_or(V2::ZERO, |z| z.spawn),
+            });
+        match s.zone.returned_to {
+            Some(at) if f.to == s.zone.zone_id => {
+                s.player.bind_mut().teleport(at);
+                s.combat.camera.bind_mut().snap(at);
+                godot_print!("[zone] back at ({:.0},{:.0}) in {}", at.x, at.y, f.to);
+            }
+            _ => self.enter_zone(s, &f.to, f.arrival.clone(), true),
+        }
     }
 
     /// Per-tick zone update, right after the local player moved.
@@ -1976,9 +2015,7 @@ impl Game {
             if !f.swapped && f.t >= FADE_OUT {
                 f.swapped = true;
                 f.t = 0.0;
-                let arrival = f.arrival.clone();
-                let to = f.to.clone();
-                self.enter_zone(s, &to, arrival, true);
+                self.fade_swap(s, &f);
             }
             let a = if f.swapped {
                 1.0 - (f.t / FADE_IN).min(1.0)
@@ -2217,6 +2254,11 @@ impl Game {
                 let zone = s.zone.zone_id.clone();
                 s.zone.progress.checkpoint = Some((zone.clone(), pos.arr()));
                 s.zone.save_progress();
+                if s.zone.returned_to == Some(pos) {
+                    // ("I'm stuck" is no rest, and we have been here before.)
+                    s.player.bind_mut().spawn = pos;
+                    return;
+                }
                 {
                     let mut p = s.player.bind_mut();
                     p.spawn = pos;
@@ -2232,7 +2274,13 @@ impl Game {
                     .emit(&GString::from(&zone), gv(pos));
             }
             PropEvent::ShrineUsed { pos, .. } => {
-                // (Resting heals, not just asking.)
+                // (Resting heals, not just asking.) It is the last rest point again, also if it was
+                // lit before another one.
+                let here = Some((s.zone.zone_id.clone(), pos.arr()));
+                if s.zone.progress.checkpoint != here {
+                    s.zone.progress.checkpoint = here;
+                    s.zone.save_progress();
+                }
                 s.player.bind_mut().spawn = pos;
                 self.open_shrine_menu(s, false);
             }
@@ -2752,14 +2800,15 @@ fn ally_targets(s: &Session) -> Vec<(String, String, PlayerId)> {
     out
 }
 
-/// The route bot in a zone with water: to the exit's arrival point (over a lever, if a gate it
+/// The route bot in a zone with water (`--route-planned`: in any): to the exit's arrival point (over a lever, if a gate it
 /// opens bars the way) as the pilot would go, riding the tides. `None`: not such a zone, or
 /// already at the exit (the simple walk does the last steps).
 fn planned_route_input(s: &mut Session, dt: f32) -> Option<MoveInput> {
     use crate::logic::pilot::{Keys, Order, Pilot, Skill, View, nav::Nav};
     let world = s.zone.world.clone();
     let zone = world.zone(&s.zone.zone_id)?;
-    let props = s.zone.props.as_ref().filter(|p| p.has_water())?;
+    let plan = s.zone.route.as_ref()?.plan_all;
+    let props = s.zone.props.as_ref().filter(|p| plan || p.has_water())?;
     let closed = props.closed_gate_cells();
     let (feet, vel, on_floor, swimming, facing, params) = {
         let p = s.player.bind();
@@ -2778,7 +2827,16 @@ fn planned_route_input(s: &mut Session, dt: f32) -> Option<MoveInput> {
     let time = s.time;
     let r = s.zone.route.as_mut()?;
     let exit = r.exits.get(r.next).and_then(|d| zone.exit(*d))?;
-    if (feet - exit.arrival).length() < 20.0 {
+    // (One falls in from an exit overhead: the way back starts on the floor under it.)
+    let (x, mut y) = (
+        (exit.arrival.x / 16.0) as i32,
+        (exit.arrival.y / 16.0) as i32 - 1,
+    );
+    while y + 1 < zone.height && !zone.standable(x, y + 1) {
+        y += 1;
+    }
+    let goal = V2::new(exit.arrival.x, (y + 1) as f32 * 16.0);
+    if (feet - goal).length() < 20.0 || feet.y < goal.y && exit.side == Side::Top {
         return None;
     }
     if r.planned
@@ -2798,7 +2856,7 @@ fn planned_route_input(s: &mut Session, dt: f32) -> Option<MoveInput> {
     let p = r.planned.as_mut()?;
     if !p.looked && on_floor {
         p.looked = true;
-        if !p.nav.reaches(feet, exit.arrival) {
+        if !p.nav.reaches(feet, goal) {
             p.lever = props.levers_left().find(|l| p.nav.reaches(feet, *l));
             godot_print!(
                 "[zone] route bot: {} needs a lever first: {:?}",
@@ -2822,7 +2880,7 @@ fn planned_route_input(s: &mut Session, dt: f32) -> Option<MoveInput> {
         ..Default::default()
     };
     let order = Order {
-        go: Some((p.lever.unwrap_or(exit.arrival), 8.0)),
+        go: Some((p.lever.unwrap_or(goal), 8.0)),
         ..Default::default()
     };
     let k = p.pilot.tick(&view, &mut p.nav, &order);
@@ -2835,7 +2893,8 @@ fn planned_route_input(s: &mut Session, dt: f32) -> Option<MoveInput> {
         jump_pressed: k.jump && !was.jump,
         jump_held: k.jump,
         dash_pressed: k.dash && !was.dash,
-        attack_pressed: (r.t % 0.5) < dt,
+        // (A swing at a wall throws one back: not on a way of close jumps.)
+        attack_pressed: !plan && (r.t % 0.5) < dt,
         attack_held: false,
         ..MoveInput::default()
     })

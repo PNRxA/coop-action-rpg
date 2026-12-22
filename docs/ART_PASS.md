@@ -52,7 +52,7 @@ caverns: they are done. The resource node sheets are done for every biome.
 **doll**: done. A piece added later (another biome's cosmetics) is a row in a `redraw/doll_*.py` table; run
 `doll_check.py` on it.
 
-**signposts and waypoints**: each biome has its own (`redraw/markers.py`; the ruins' in `ruins_props.py`), looked up
+**signposts, waypoints and shrines**: each biome has its own (`redraw/markers.py`; the ruins' in `ruins_props.py`), looked up
 like the gates (`biome_sheet` in `nodes/props.rs`). A new biome shows the ruins' until it has sheets.
 
 ## Inventory
@@ -64,7 +64,7 @@ like the gates (`biome_sheet` in `nodes/props.rs`). A new biome shows the ruins'
 | Parallax | 18 | 18 |
 | Enemies | 28 | 28 |
 | Bosses | 5 | 5 |
-| Props | 87 | 87 |
+| Props | 92 | 92 |
 | NPC sprites | 14 | 14 |
 | Portraits | 15 | 15 |
 | UI kit | 11 | 11 |
@@ -242,6 +242,11 @@ like the gates (`biome_sheet` in `nodes/props.rs`). A new biome shows the ruins'
 | slab_chain | 1 frames | **done** | plumbless |
 | signpost_dusk | 1 frames | **done** | foundation |
 | waypoint_dusk | 7 frames | **done** | foundation |
+| checkpoint_shrine_crystal | 7 frames | **done** | foundation |
+| checkpoint_shrine_foundry | 7 frames | **done** | foundation |
+| checkpoint_shrine_gale | 7 frames | **done** | foundation |
+| checkpoint_shrine_tide | 7 frames | **done** | foundation |
+| checkpoint_shrine_dusk | 7 frames | **done** | foundation |
 | stalls | 6 frames | **done** | foundation |
 
 ### NPC sprites

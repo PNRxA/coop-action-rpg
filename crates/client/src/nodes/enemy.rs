@@ -354,9 +354,9 @@ impl EnemyNode {
         // Enemies take less of the readability lift than players: lanterns light them too, and
         // big bright bodies would wash out (see `hit_flash.gdshader`).
         mat.set_shader_parameter("self_lit", &0.3f32.to_variant());
-        // The Soughmother is drawn on more than twice the pixels of the Colossus: all white she is a
-        // blank shape and glares, so her outline and seams stay out of the flash.
-        if def.is_boss() && def.ai.boss.style == "sough" {
+        // A boss is large and struck without a pause by a whole party: all white it is a blank shape
+        // and glares, so its outline and seams stay out of the flash.
+        if def.is_boss() {
             mat.set_shader_parameter("keep_lines", &1.0f32.to_variant());
         }
         visual.set_material(&mat);

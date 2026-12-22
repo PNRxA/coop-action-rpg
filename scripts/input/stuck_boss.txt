@@ -1,0 +1,16 @@
+# Smoke stage "stuck", second part: refused in the sealed arena (gamepad).
+wait 14.0
+pad 6
+wait 0.4
+pad 12
+pad 12
+pad 12
+pad 12
+wait 0.1
+focus
+pad 0
+wait 0.5
+check stuck_boss
+shot boss
+state sealed
+quit

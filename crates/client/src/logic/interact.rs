@@ -17,6 +17,10 @@
 //! Other players (Up: trade) are candidates too, but only win when nothing else is in reach,
 //! so a friend standing at the merchant never takes the merchant's Up press. Your own companion
 //! (Up: pet it) comes after even them.
+//!
+//! Up is also where slashes and shots are aimed, so [`UpPress`] decides whether a press of it
+//! means "use this": never during or right after an attack, and one that an attack follows
+//! within a moment was aim too.
 
 use super::math::V2;
 
@@ -156,9 +160,155 @@ impl Verdict {
     }
 }
 
+/// Up acts this long after it went down (5 frames; an attack until then makes it aim). Short
+/// enough that a talk still seems to open on the press.
+pub const UP_GRACE: f32 = 0.075;
+/// With a ranged weapon Up is held to aim before the shot: there it acts when let go, or after
+/// this long.
+pub const UP_GRACE_RANGED: f32 = 0.25;
+/// Up pressed this soon after an attack still belongs to it (between two slashes).
+pub const AFTER_ATTACK: f32 = 0.12;
+
+/// The keys and the weapon this tick, for [`UpPress::step`].
+#[derive(Debug, Clone, Copy, Default, PartialEq)]
+pub struct UpKeys {
+    pub pressed: bool,
+    pub held: bool,
+    /// Attack is down, a swing runs, or a ranged weapon is up.
+    pub attacking: bool,
+    /// A ranged weapon is wielded.
+    pub ranged: bool,
+}
+
+/// Tells an Up that uses something from one that aims.
+#[derive(Debug, Clone, Copy, Default, PartialEq)]
+pub struct UpPress {
+    /// The press that waits: what it was for, and when.
+    waiting: Option<(Target, f32)>,
+    attacked: Option<f32>,
+}
+
+impl UpPress {
+    /// One tick at time `now` (s) with `target` in reach. Returns what Up uses now.
+    pub fn step(&mut self, now: f32, k: UpKeys, target: Option<Target>) -> Option<Target> {
+        if k.attacking {
+            self.attacked = Some(now);
+            self.waiting = None;
+            return None;
+        }
+        // (A second press while one waits doesn't start the wait anew.)
+        if k.pressed
+            && self.waiting.is_none()
+            && self.attacked.is_none_or(|t| now - t >= AFTER_ATTACK)
+        {
+            // (A companion waits for the end of the tap itself: `companion::Tap`.)
+            if target.is_some_and(|t| t.source == Source::Companion) {
+                return target;
+            }
+            self.waiting = target.map(|t| (t, now));
+        }
+        let (t, since) = self.waiting?;
+        let aims = k.ranged && k.held;
+        let grace = if aims { UP_GRACE_RANGED } else { UP_GRACE };
+        if now - since < grace {
+            return None;
+        }
+        self.waiting = None;
+        // What was in reach at the press, also a step past it. (Players come and go: only one
+        // still in reach.)
+        (t.source != Source::Player || target == Some(t)).then_some(t)
+    }
+
+    /// Something else has the keys (a menu, a talk): the press that waits is void.
+    pub fn drop_press(&mut self) {
+        self.waiting = None;
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    const NPC: Target = Target {
+        source: Source::Npc,
+        index: 0,
+    };
+
+    /// Plays frames at 60 Hz: Up is down in `up`, attack in `attack` (frame ranges). Returns
+    /// the frame something was used in.
+    fn play(up: &[(i32, i32)], attack: &[(i32, i32)], ranged: bool) -> Option<i32> {
+        let down = |r: &[(i32, i32)], f: i32| r.iter().any(|(a, b)| (*a..*b).contains(&f));
+        let mut u = UpPress::default();
+        (0..120).find(|&f| {
+            let k = UpKeys {
+                pressed: down(up, f) && !down(up, f - 1),
+                held: down(up, f),
+                attacking: down(attack, f),
+                ranged,
+            };
+            u.step(10.0 + f as f32 / 60.0, k, Some(NPC)).is_some()
+        })
+    }
+
+    #[test]
+    fn up_alone_uses_within_a_few_frames() {
+        assert_eq!(play(&[(5, 9)], &[], false), Some(10));
+        assert_eq!(play(&[(5, 100)], &[], false), Some(10), "held on");
+        // With a bow: a tap as promptly, a long one when let go, a hold in the end.
+        assert_eq!(play(&[(5, 9)], &[], true), Some(10));
+        assert_eq!(play(&[(5, 13)], &[], true), Some(13));
+        assert_eq!(play(&[(5, 100)], &[], true), Some(20));
+        // Tapped twice in a hurry: once, and no later.
+        assert_eq!(play(&[(5, 7), (8, 10)], &[], false), Some(10));
+    }
+
+    #[test]
+    fn up_with_an_attack_uses_nothing() {
+        for ranged in [false, true] {
+            // Attack held, then Up; both at once; Up a few frames ahead.
+            assert_eq!(play(&[(10, 30)], &[(5, 20)], ranged), None);
+            assert_eq!(play(&[(5, 30)], &[(5, 20)], ranged), None);
+            for lead in 1..5 {
+                assert_eq!(play(&[(5, 30)], &[(5 + lead, 20)], ranged), None, "{lead}");
+                // (Up let go before the attack, too.)
+                assert_eq!(play(&[(5, 6)], &[(5 + lead, 20)], ranged), None, "{lead}");
+            }
+            // Between two slashes, and right after the last.
+            assert_eq!(play(&[(22, 40)], &[(5, 20), (30, 45)], ranged), None);
+            assert_eq!(play(&[(25, 40)], &[(5, 20)], ranged), None);
+            // A moment later Up is "use" again.
+            assert!(play(&[(33, 36)], &[(5, 20)], ranged).is_some());
+        }
+        // An archer looks up for longer before shooting.
+        assert_eq!(play(&[(5, 40)], &[(18, 30)], true), None);
+    }
+
+    #[test]
+    fn the_press_keeps_its_target() {
+        let up = UpKeys {
+            pressed: true,
+            held: true,
+            ..UpKeys::default()
+        };
+        let friend = Target {
+            source: Source::Player,
+            index: 0,
+        };
+        // Running past the townsperson: the press was for them.
+        let mut u = UpPress::default();
+        assert_eq!(u.step(1.0, up, Some(NPC)), None);
+        assert_eq!(u.step(1.1, UpKeys::default(), None), Some(NPC));
+        assert_eq!(u.step(1.2, UpKeys::default(), Some(NPC)), None, "once");
+        // A friend who walked off isn't asked to trade.
+        assert_eq!(u.step(2.0, up, Some(friend)), None);
+        assert_eq!(u.step(2.1, UpKeys::default(), None), None);
+        // Nothing in reach at the press: nothing later. A menu voids it.
+        assert_eq!(u.step(3.0, up, None), None);
+        assert_eq!(u.step(3.1, UpKeys::default(), Some(NPC)), None);
+        assert_eq!(u.step(4.0, up, Some(NPC)), None);
+        u.drop_press();
+        assert_eq!(u.step(4.1, UpKeys::default(), Some(NPC)), None);
+    }
 
     fn c(source: Source, index: usize, x: f32, reach: f32) -> Candidate {
         Candidate::new(source, index, V2::new(x, 100.0), reach)
@@ -300,5 +450,28 @@ mod tests {
             pick(me, 1.0, &[far, friend]).map(|t| t.source),
             Some(Source::Player)
         );
+    }
+
+    /// Petting has a tap rule of its own, measured from the press: Up reaches it at once.
+    #[test]
+    fn a_companion_hears_of_up_at_once_but_not_in_a_fight() {
+        let pet = Some(Target {
+            source: Source::Companion,
+            index: 0,
+        });
+        let up = UpKeys {
+            pressed: true,
+            held: true,
+            ranged: true,
+            ..UpKeys::default()
+        };
+        let mut u = UpPress::default();
+        assert_eq!(u.step(1.0, up, pet), pet);
+        let shot = UpKeys {
+            attacking: true,
+            ..up
+        };
+        assert_eq!(u.step(2.0, shot, pet), None);
+        assert_eq!(u.step(2.05, up, pet), None, "right after a shot");
     }
 }

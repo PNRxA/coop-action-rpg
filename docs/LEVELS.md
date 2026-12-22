@@ -201,7 +201,7 @@ adds the side zones).
 - A rest point up to 24 tiles there and back off the way counts as on it.
 
 **The rule**: a stretch gets a shrine when it is more than about half as long again as the longest
-one that plays well without (Glimmerdeep Hall to the Geode Hollow, 207 tiles): **310 tiles**, or
+one that plays well without (Glimmerdeep Hall to the Geode Hollow, 206 tiles): **310 tiles**, or
 when it has more foes than the busiest of those (**14**, the Banner Bridges). The test fails past
 either. Mossgate Walk stays as it is: 145 tiles and 7 foes to the belfry's shrine. Put a shrine
 where no foe's aggro range reaches from its rounds (the test checks this too), on a ledge off the
@@ -216,7 +216,7 @@ Wreckers' Row (130,31). Stretches under 100 tiles are left out:
 | --- | --- | --- |
 | Lanternrest, Mott in the belfry and back | 132 / 2 | same |
 | Lanternrest to the Sunken Belfry | 145 / 7 | same |
-| Glimmerdeep Hall, Sister Fen, Geode Hollow | 207 / 13 | same |
+| Glimmerdeep Hall, Sister Fen, Geode Hollow | 206 / 14 | same |
 | Cinderworks Gate, Slag Galleries (lever), Bellows Shaft, Ember Vault and back | 643 / 16 | 309 / 11 + 135 / 3 + 199 / 5 |
 | Cinderworks Gate, Slag Galleries, Bellows Shaft, Crucible Hall, Great Kiln | 452 / 19 | 222 / 7 + 230 / 12 |
 | Windbreak Gallery, over the Chime Spires' bridge and back | 310 / 5 | 156 / 5 + 176 / 5 |
@@ -298,6 +298,80 @@ reward's waypoint (each is granted in the act it stands in or later), the develo
 and lodgings start and end in the hub, a Sounding dive at the Windbreak Gallery's well; world
 events have no travel of their own. No exit is locked by level or quest.
 
+## Ways out
+
+Whoever gets into a place gets out of it again, with what every character starts with.
+`cargo test -p coop-client --lib way_out` (`logic/way_out.rs`) checks every level file, trials,
+lodgings and the Sounding's rooms included.
+
+**What a player is sure to have.** Nothing in the story hands out movement: wall jump and double
+jump are picks in the Vaulting tree or boss drops, and may be left lying. So the sure set is the
+same all the way, also for a new character who travels to a friend in the last act:
+
+| Act | Sure to have | May have by then |
+| --- | --- | --- |
+| 1-2: up to the Shardcrown Arena | run, jump (3 tiles up, about 5 across), one air dash, slash, pogo | wall jump (Vaulting 1), double jump (Vaulting 10), Gale Plume (second air dash) |
+| 3: Cinderworks | the same | also Mossgrip Claws and Updraft Plume, by luck of the bosses |
+| 4: Galewell | the same; updrafts are part of the place | the same, Stormcrest Quill (another second air dash) |
+| 5: Slackwater | the same; everyone floats and rides the tide | the same |
+| Co-op travel, any zone | the same | nothing: it may be a character minutes old |
+| Trials, lodgings, the Sounding | the same | nothing |
+
+**What the test does.** *Into* a place counts however it happened: every floor in the space the body
+fits in, the same flood as for [Barriers](#barriers), so also by a friend, a blow, a gust, a double
+jump. *Out* counts only by the real movement controller with that sure set (8 % slower, as
+with a Rampart Stone; whoever wears more weight can take it off), over floors, planks, moving platforms, tides and updrafts. There is no dropping
+through a plank. A gate is shut wherever one can be with it shut, and opens only if its lever or its
+foes are reached from in there; a boss is no key. *Out* is an exit, a shrine or a waypoint; in a
+trial its bell, altar or last plates, in a lodging the door, in a Sounding room the line. More tests:
+
+- `every_entrance_leads_home`: following the exits, every arrival, shrine and `P` comes to a waypoint.
+- `every_way_can_be_walked_back`: from every entrance to every other exit of the zone. The only ones
+  that can't are the boss doors of the Shardcrown Arena, the Great Kiln and the Soughing Throat, and
+  the Cinder Lift's gate from the hub's side.
+
+A failure names the zone, a cell of the pocket, how far one gets and the gates that stay shut.
+`STUCK_ZONE=<id>` checks one zone (levels are read at run time: no rebuild);
+`STUCK_ZONE=<id> STUCK_FROM=<x>,<y> cargo test -p coop-client --lib dbg_from -- --ignored
+--nocapture` draws all one gets to from a cell.
+
+**What it doesn't prove.** That a jump is comfortable: one that lands by its last pixel counts. Foes
+in the way are ignored, spikes only hurt, a moving platform is taken to be wherever it passes, and
+crumbling ledges to hold for one jump. What it can't see, *I'm stuck* below is for.
+
+**Exceptions.** A pocket that is meant to hold somebody is marked in the level's header by one of its
+cells, `// stuck-ok: <zone> <x>,<y> <reason>`. There are none today.
+
+**Making a way out**: a 4-tile rise needs a step. Put a 3-tile plank two rows *under* the next ledge,
+at its near end: one hop across, one straight up. (A full jump that rises 2 tiles carries 4-5
+across, so steps in the gap between are jumped over.) A plank that closes a hole over its whole
+width, or sits in a shaft from wall to wall, is a floor: leave two tiles open.
+
+Found and fixed when the test was made (starting movement; smoke stage `way-out` walks them):
+
+| Where | What was wrong | Now |
+| --- | --- | --- |
+| Ivy Cistern, floor under the entrance | 4 tiles below the ledge with the waypoint and the only exit | a plank half-way |
+| Ivy Cistern, right side | 4-tile wall back to the platform | a plank against it |
+| Ivy Cistern, bramble pit | 5 tiles deep: only death led out | a ledge at both ends |
+| Bell Deeps, the gallery with the chest | closed off by a plank over the whole hole: nobody got out, whatever their unlocks | three tiles open |
+| Bellows Shaft, from the Crucible Hall | arrivals stood boxed in on a plank in the shaft: no way back down, so no waypoint from the Crucible Hall and the Great Kiln | the plank leaves two tiles open |
+| Glimmerdeep Hall, from the Echoing Pools | 5-tile pillar between the east corridor and the hall | a plank against it |
+| Hollow Drop, Prism Chimney, Glimmerdeep's top exit | ledges 4 and more apart: down only | climbable both ways; exits 3-5 cells deep |
+| Sounding rooms made of those zones | the same pockets; in those of the Hollow Drop and the Prism Chimney the line was out of reach once one had dropped down | the same fixes; the line stands on the floor one lands on |
+
+## Getting unstuck
+
+Pause menu, **I'm stuck** (`logic/stuck.rs`, `nodes/game/stuck.rs`) takes the player back to their
+last rest point, in whatever zone it is, alone or online. Without one, or within three tiles of it
+(it may lie in the dead end itself), it takes them home to Lanternrest's spawn, which is their rest
+point from then on (or it would be a free trip to town and back). It is no rest and no
+death: no healing, no XP, nothing lost, and the fallen stay down. A trial and a Sounding dive are
+left the way their bell or line does it, because a player may be unable to get back to that. The
+line under the row says where it leads, or why not now: within 6 s of a blow dealt or taken, while
+down, during a boss fight, a trade, a travel or a quest's race, and in a lodging (its door leads
+out). Smoke stages `stuck` and `stuck-coop`.
+
 ## Adding a zone
 
 1. Write `godot/levels/<id>.zone` (copy a similar zone). Pick a free `map` rectangle
@@ -314,7 +388,7 @@ double jump are skill-tree unlocks (Vaulting), so required routes (every exit, c
 waypoint, lever, station and resource node) must not need them: climbs use one-way platforms and
 ledges at most 3 tiles apart. Rises of 3 tiles leave little margin: keep a free column above
 the take-off. A top exit should be 2-3 cells deep, and never put a one-way platform inside a
-shaft under a top exit (arrivals land on it, boxed in by rock). `cargo test -p coop-client
+shaft under a top exit that leaves less than two tiles open (arrivals land on it, boxed in by rock). `cargo test -p coop-client
 --lib reach` checks all of this with the real movement controller (see DEVELOPMENT.md).
 
 Walk every exit for real: `godot --path godot -- --solo --bot --route= --exit-tour` enters

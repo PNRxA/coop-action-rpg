@@ -84,6 +84,9 @@ reconnect|90|core|server unreachable -> clear message, solo; server drops mid-se
 memory|420||zone memory across leave/re-enter with two clients; a rest revives
 rest-rule|180||a cleared zone stays cleared: well past the old 150 s timer, after leaving and coming back, after dying; the quest that wants more says to rest; a rest brings everyone back
 rest-moment|60||the rest itself with real keys at the hub's shrine: refused right after a hit; then sit, light, bell, and health and kindle fill within 1.5 s
+stuck|60||I'm stuck in the pause menu, with keys, gamepad and mouse: refused right after a blow and in a sealed arena; back to the shrine in another zone without healing or XP, from there home
+way-out|120||Former traps, left with starting movement: keys up the Hollow Drop and the Prism Chimney; the planning bot out of the Ivy Cistern, the Bell Deeps' gallery, the Bellows Shaft and Glimmerdeep's east corridor
+stuck-coop|150||I'm stuck online: refused after a blow until calm, then to the rest point in another zone while a friend stays, then home; the server puts the player there
 rest-coop|240||a rest with others in the zone: only the fallen off every screen return at once, the rest once nobody sees them, also after the authority left
 boss2|360||Kilnwraith solo
 boss2-coop|420||Kilnwraith co-op: late joiner, authority quits mid-fight
@@ -164,6 +167,7 @@ ranged-bow|120|core|solo bot with a bow: arrows and Fantails loosed, hits, kills
 ranged-arbalest|120||solo bot with an arbalest: Throughbolts through more than one foe, kills
 ranged-sling|120||solo bot with a sling: hits off a bounce, Shatterstone splinters, kills
 ranged-gate|120||real keys: shots stop at a closed gate and fly through once it is open; they pass a sleeping boss and stop at its sealed gate
+aim-up|90||real keys, then a gamepad: a bow and a blade beside a townsperson and a shrine; Up with an attack (before, with or after it) opens nothing, Up alone does
 ranged-coop|180|core|a bow and a blade in one zone: both screens agree on every hit and kill, the archer's shots are seen and ended on the other one
 ranged-pilot|150|core|the human-like pilot with a bow (real keys, real damage) clears foes in Rootwound: shots, hits, kills, no errors
 companion-quest|150|core|companions: a character that did the first quest hears of the candle ends from Odile (real dialogue), follows the wax along the Mossgate Walk, the wickling comes along at once and home to Odile; account and character are saved with it, after a restart it is out
@@ -742,6 +746,32 @@ stage_ranged-sling() {
 shot_ends() { # log from to
   sed -n "/^\[dev\] $2/,/^\[dev\] $3/p" "$1" | grep "\[ranged\] ended" | sed -E 's/.*how=([a-z]+) at=\((-?[0-9]+),.*/\1 \2/'
 }
+stage_aim-up() {
+  # Wick stands at x 376, the shrine at x 440. Before: Up a few frames ahead of the attack
+  # opened both.
+  local w at L n
+  for w in bow blade; do
+    for at in 24,24:Npc 27,24:Prop; do
+      L="$D/$w-${at#*:}.log"
+      gd --quit-after 1800 -- --solo $([ "$w" = bow ] && echo --weapon=bow) --zone=hub --quest-at="${at%:*}" --profile="aim-$w" \
+        --input-script="$ROOT/scripts/input/aim_up.txt" >"$L" 2>&1
+      n=$(sed -n '/\[input\] aims/,/\[input\] uses/p' "$L" | grep -c "\[interact\]")
+      [ "$n" = 0 ] || fail "$w: Up with an attack used the ${at#*:} $n time(s)"
+      if [ "$w" = bow ]; then
+        n=$(grep -c "\[ranged\] loosed" "$L")
+      else
+        n=$(grep "\[input\] state aimed" "$L" | grep -oE "swings=[0-9]+" | cut -d= -f2)
+      fi
+      [ "${n:-0}" -ge 6 ] || fail "$w: only ${n:-0} attacks beside the ${at#*:}"
+      grep "\[input\] state aimed" "$L" | grep -q "screen=none" || fail "$w: a screen is open after aiming"
+      for k in key dpad stick; do
+        grep "\[input\] state $k:" "$L" | grep -q "screen=overlay" || fail "$w: Up alone ($k) did not use the ${at#*:}"
+      done
+      no_errors "$L" || fail "errors in $L"
+    done
+  done
+}
+
 stage_ranged-gate() {
   # Mossgate's old gate is the cell x 176-192; the archer stands right of it.
   local L="$D/lever.log" n
@@ -1968,6 +1998,100 @@ stage_rest-moment() {
   grep -qE "\[fx\].* rest=1" "$L" || fail "no light"
   grep -E "\[ui-check\]" "$L"
   no_errors "$L" || fail "errors in the log"
+}
+
+# From cell $3,$4 of zone $2 to zone $5, by an input script ($6) or the route bot ($6 = its exit).
+way_out() {
+  local n="$1" zone="$2" x=$(($3 * 16 + 8)) y=$((($4 + 1) * 16)) how
+  if [[ "$6" == *.txt ]]; then how=(--input-script="$ROOT/scripts/input/$6"); else how=(--bot --route-planned --route="$6"); fi
+  # (By way of the hub: a bot that starts in the zone is out before the console puts it there.)
+  gd --quit-after 3000 -- --solo --zone=hub --profile="out-$n" "${how[@]}" \
+    --console="god; tp $zone; goto $x $y; kill all; wait 0.5; kill all; goto $x $y" >"$D/$n.log" 2>&1
+  no_errors "$D/$n.log" || fail "$n: errors in the log"
+  [ "$(grep -c "\[dev\] moved to $x $y" "$D/$n.log")" = 2 ] || fail "$n: never stood at $3,$4 of $zone"
+  [ -z "$5" ] || grep -q "\[zone\] entered $5 from $zone" "$D/$n.log" || fail "$n: no way out of $zone from $3,$4"
+}
+
+stage_way-out() {
+  way_out hollow hollow_drop 12 59 hub climb_hollow.txt &
+  local jobs=($!)
+  way_out prism prism_chimney 21 23 rootwound climb_prism_high.txt &
+  jobs+=($!)
+  # (To the lift's foot; no exit there.)
+  way_out prism-low prism_chimney 14 55 "" climb_prism_low.txt &
+  jobs+=($!)
+  local j
+  for j in "${jobs[@]}"; do wait "$j" || fail "a climb failed"; done
+  grep "\[input\] state end" "$D/prism-low.log" | grep -q "pos=[0-9]*,480 " || fail "not up at the lift"
+  jobs=()
+  way_out ivy-right ivy_cistern 38 21 sunken_belfry 1 &
+  jobs+=($!)
+  way_out ivy-pit ivy_cistern 22 21 sunken_belfry 1 &
+  jobs+=($!)
+  way_out ivy-floor ivy_cistern 15 17 sunken_belfry 1 &
+  jobs+=($!)
+  for j in "${jobs[@]}"; do wait "$j" || fail "a way out failed"; done
+  jobs=()
+  way_out bells bell_deeps 74 19 wreckers_row 1 &
+  jobs+=($!)
+  way_out bellows bellows_shaft 14 3 slag_galleries 2 &
+  jobs+=($!)
+  way_out glimmer glimmer_hall 72 24 hollow_drop 1 &
+  jobs+=($!)
+  for j in "${jobs[@]}"; do wait "$j" || fail "a way out failed"; done
+}
+
+stage_stuck() {
+  local L="$D/stuck.log" hp xp
+  # (The hub's shrine is at x 424, its spawn at x 360.)
+  gd --quit-after 3000 -- --solo --zone=hub --quest-at=22,24 \
+    --console="wait 1; goto 440 400; wait 1; tp rootwound; wait 1; spawn shellgrub 2 normal here 110 368; wait 2.5; kill all" \
+    --input-script="$ROOT/scripts/input/stuck.txt" --input-shots="$D/shots" --profile=stuck >"$L" 2>&1
+  [ "$(grep -c "focus: .*'I'm stuck'" "$L")" = 2 ] || fail "the row is not where the script looks"
+  grep -q "\[stuck\] row: Err(\"Too soon after a fight\")" "$L" || fail "not refused right after a blow"
+  grep "\[input\] state refused" "$L" | grep -q "screen=pause" || fail "a refused row did something"
+  grep -q "\[stuck\] row: Ok(\"Back to your last rest point: Lanternrest\")" "$L" || fail "no way back when calm"
+  grep "\[input\] state back" "$L" | grep -q "pos=424,400 .*screen=none" || fail "not back at the shrine"
+  grep -q "\[zone\] entered hub from rootwound" "$L" || fail "not through the zone change"
+  grep "\[input\] state home" "$L" | grep -q "pos=360,400" || fail "from the rest point: not home"
+  grep "\[input\] state again" "$L" | grep -q "pos=360,400" || fail "by mouse: not home"
+  hp=$(grep -oE "me=[0-9]+/[0-9]+" "$L" | tail -1)
+  [ "${hp%/*}" != "me=${hp#*/}" ] || fail "it healed ($hp)"
+  xp=$(sed -n '/\[stuck\] RestPoint/,/\[input\] state back/p' "$L" | grep "\[skills\] xp")
+  [ -z "$xp" ] || fail "it paid XP: $xp"
+  ! grep -E "\[ui-check\]" "$L" | grep -v " 0 issue" || fail "layout issues"
+  no_errors "$L" || fail "errors in the log"
+  L="$D/boss.log"
+  gd --quit-after 2400 -- --solo --zone=shardcrown_arena --profile=stuck-boss \
+    --console="god; wait 1; boss colossus; waitfor boss; freeze on; goto 640 368" \
+    --input-script="$ROOT/scripts/input/stuck_boss.txt" --input-shots="$D/shots" >"$L" 2>&1
+  grep -q "arena gate sealed" "$L" || fail "the arena never sealed"
+  grep -q "focus: .*'I'm stuck'" "$L" || fail "boss: the row is not where the script looks"
+  grep -q "\[stuck\] row: Err(\"Not during a boss fight\")" "$L" || fail "not refused in the arena"
+  grep "\[input\] state sealed" "$L" | grep -q "screen=pause" || fail "the refused row did something in the arena"
+  no_errors "$L" || fail "errors in the arena"
+}
+
+stage_stuck-coop() {
+  start_server
+  local L="$D/a.log" C=(--connect="$URL" --world=stuckc)
+  gd --quit-after 9000 -- "${C[@]}" --zone=rootwound --name=Bravo --bot --route= --invulnerable --profile=stuck-b >"$D/b.log" 2>&1 &
+  local B=$!
+  wait_log "$D/b.log" "zone welcome: zone=rootwound" || fail "Bravo did not get in"
+  gd --quit-after 9000 -- "${C[@]}" --zone=hub --quest-at=22,24 --name=Pat --profile=stuck-a \
+    --console="waitfor welcome; goto 440 400; wait 1; tp rootwound; wait 1; goto 240 368; spawn shellgrub 2 normal here 246 368; wait 2.5; kill all" \
+    --input-script="$ROOT/scripts/input/stuck_coop.txt" >"$L" 2>&1
+  stop_client "$B"
+  grep -q "\[input\] done" "$L" || fail "the script did not finish"
+  grep -qE "zone welcome: zone=rootwound .*present=\[Bravo" "$L" || fail "Pat never met Bravo"
+  sed -n '/Err("Too soon after a fight")/,$p' "$L" | grep -q "row: Ok(\"Back to your last rest point: Lanternrest\")" || fail "refused after a blow, then free: not seen"
+  grep "\[input\] state back" "$L" | grep -q "pos=424,400" || fail "not back at the shrine"
+  [ "$(grep -c "zone welcome: zone=hub" "$L")" = 2 ] || fail "the server should have moved Pat to the hub once"
+  grep "\[input\] state home" "$L" | grep -q "pos=360,400" || fail "from the rest point: not home"
+  grep -q "\[party\] Pat is in hub" "$D/b.log" || fail "Bravo did not hear of it"
+  ! grep -E "\[ui-check\]" "$L" | grep -v " 0 issue" || fail "layout issues"
+  no_errors "$L" || fail "errors in Pat's log"
+  no_errors "$D/b.log" || fail "errors in Bravo's log"
 }
 
 stage_rest-coop() {
