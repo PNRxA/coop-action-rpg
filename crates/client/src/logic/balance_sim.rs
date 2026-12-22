@@ -988,8 +988,8 @@ fn armed(level: u16, tier: usize, class: super::stats::WeaponClass) -> super::ch
 }
 
 /// Zone DPS as played of every class at a level and tier: (short blade, mean of the melee
-/// classes, ranged).
-fn class_dps(level: u16, tier: usize) -> (f64, f64, [f64; 3]) {
+/// classes, those of `family`).
+fn class_dps(level: u16, tier: usize, family: [WeaponClass; 3]) -> (f64, f64, [f64; 3]) {
     use super::stats::WeaponClass as W;
     let dps = |class| {
         let c = armed(level, tier, class);
@@ -997,12 +997,12 @@ fn class_dps(level: u16, tier: usize) -> (f64, f64, [f64; 3]) {
     };
     let melee: Vec<f64> = W::ALL
         .into_iter()
-        .filter(|c| !c.is_ranged())
+        .filter(|c| !c.is_far())
         .map(dps)
         .collect();
     // (The mean of the times to kill, not of the DPS.)
     let mean = melee.len() as f64 / melee.iter().map(|d| 1.0 / d).sum::<f64>();
-    (melee[0], mean, W::RANGED.map(dps))
+    (melee[0], mean, family.map(dps))
 }
 
 /// Ranged weapons kill about as fast as melee ones, as played ([`model::played`], calibrated on
@@ -1012,9 +1012,23 @@ fn class_dps(level: u16, tier: usize) -> (f64, f64, [f64; 3]) {
 /// is worth.
 #[test]
 fn ranged_keeps_pace_with_melee() {
+    // (A lone arbalest bolt before the first tree nodes is slow: the pilot got 0.6 of
+    // melee's harm per second out of it at level 5, and as many kills per minute.)
+    let slowest = |i, level| if i == 1 && level < 10 { 1.35 } else { 1.2 };
+    keeps_pace("ranged", WeaponClass::RANGED, slowest);
+}
+
+/// The focuses do too, within the same bounds.
+#[test]
+fn magic_keeps_pace_with_melee() {
+    keeps_pace("magic", WeaponClass::MAGIC, |_, _| 1.2);
+}
+
+fn keeps_pace(what: &str, family: [WeaponClass; 3], slowest: impl Fn(usize, u16) -> f64) {
     let pct = |r: f64| (r * 100.0).round();
+    let names = family.map(WeaponClass::name).join(" ");
     eprintln!("zones: time to kill, melee = 100     vs short blade        vs melee mean");
-    eprintln!("lvl tier                     bow arbalest sling      bow arbalest sling");
+    eprintln!("lvl tier                     {names}      {names}");
     let mut out = Vec::new();
     for (level, tier) in [
         (5, 1),
@@ -1026,7 +1040,7 @@ fn ranged_keeps_pace_with_melee() {
         (56, 5),
         (62, 6),
     ] {
-        let (blade, mean, ranged) = class_dps(level, tier);
+        let (blade, mean, ranged) = class_dps(level, tier, family);
         let vs = |m: f64| ranged.map(|d| m / d);
         let (a, b) = (vs(blade), vs(mean));
         eprintln!(
@@ -1043,14 +1057,11 @@ fn ranged_keeps_pace_with_melee() {
         let half = [0, 1, 2].map(|i| (a[i] + b[i]) / 2.0);
         let all = half.iter().sum::<f64>() / 3.0;
         if !(0.85..=1.15).contains(&all) {
-            out.push(format!("level {level}: ranged x{all:.2}"));
+            out.push(format!("level {level}: {what} x{all:.2}"));
         }
         for (i, r) in half.into_iter().enumerate() {
-            // (A lone arbalest bolt before the first tree nodes is slow: the pilot got 0.6 of
-            // melee's harm per second out of it at level 5, and as many kills per minute.)
-            let slowest = if i == 1 && level < 10 { 1.35 } else { 1.2 };
-            if !(0.8..=slowest).contains(&r) {
-                out.push(format!("level {level}: ranged {i} x{r:.2}"));
+            if !(0.8..=slowest(i, level)).contains(&r) {
+                out.push(format!("level {level}: {what} {i} x{r:.2}"));
             }
         }
     }
@@ -1058,8 +1069,8 @@ fn ranged_keeps_pace_with_melee() {
 }
 
 /// DPS on each boss as a share of the short blade's: (from the liked distance, from afar), by
-/// ranged class, for the character the pilot plays (`pilot/preset.rs`).
-fn boss_shares() -> Vec<(String, [[f64; 3]; 2])> {
+/// class of `family`, for the character the pilot plays (`pilot/preset.rs`).
+fn boss_shares(family: [WeaponClass; 3]) -> Vec<(String, [[f64; 3]; 2])> {
     use super::stats::WeaponClass as W;
     use model::Stance;
     model::bosses()
@@ -1070,7 +1081,7 @@ fn boss_shares() -> Vec<(String, [[f64; 3]; 2])> {
                 model::played(&c, &model::best_relics(&c), Some(&key), stance)
             };
             let blade = dps(W::ShortBlade, Stance::Boss);
-            let of = |stance| W::RANGED.map(|c| dps(c, stance) / blade);
+            let of = |stance| family.map(|c| dps(c, stance) / blade);
             let shares = [of(Stance::Boss), of(Stance::Safe)];
             (key, shares)
         })
@@ -1082,10 +1093,21 @@ fn boss_shares() -> Vec<(String, [[f64; 3]; 2])> {
 /// and over the four bosses they are within 12% of each other.
 #[test]
 fn shooting_a_boss_is_no_shortcut() {
-    let shares = boss_shares();
+    no_shortcut(WeaponClass::RANGED);
+}
+
+/// Nor is casting at one, within the same bounds.
+#[test]
+fn casting_at_a_boss_is_no_shortcut() {
+    no_shortcut(WeaponClass::MAGIC);
+}
+
+fn no_shortcut(family: [WeaponClass; 3]) {
+    let shares = boss_shares(family);
     let mean = |v: &[f64]| v.iter().sum::<f64>() / v.len() as f64;
     let mut out = Vec::new();
-    eprintln!("DPS, melee = 1      bow arbalest sling   from afar: bow arbalest sling");
+    let names = family.map(WeaponClass::name).join(" ");
+    eprintln!("DPS, melee = 1      {names}   from afar: {names}");
     for (key, [liked, afar]) in &shares {
         eprintln!("{key:<12} {liked:>8.2?} {afar:>8.2?}");
         for (what, r, lo, hi) in [("liked", liked, 0.85, 1.0), ("afar", afar, 0.8, 0.95)] {
@@ -1127,23 +1149,27 @@ fn the_model_says_what_the_pilot_measured() {
         ("falselight", [1.04, 0.97, 0.94]),
         ("counterpoise", [0.89, 0.92, 0.79]),
     ];
-    let shares = boss_shares();
+    says_what_was_measured(WeaponClass::RANGED, MEASURED);
+}
+
+fn says_what_was_measured(family: [WeaponClass; 3], measured_shares: [(&str, [f64; 3]); 5]) {
+    let shares = boss_shares(family);
     let mean = |v: &[f64]| v.iter().sum::<f64>() / v.len() as f64;
     let near = |a: f64, b: f64, what: &str| {
         eprintln!("{what}: model {a:.2}, pilot {b:.2}");
         assert!((0.85..=1.15).contains(&(a / b)), "{what}: {a:.2} / {b:.2}");
     };
-    let measured = MEASURED.map(|(key, _)| {
+    let measured = measured_shares.map(|(key, _)| {
         let s = shares.iter().find(|s| s.0 == key).expect("simulated");
         s.1[0]
     });
-    for (s, (key, m)) in measured.iter().zip(MEASURED) {
+    for (s, (key, m)) in measured.iter().zip(measured_shares) {
         near(mean(s), mean(&m), key);
     }
     for i in 0..3 {
         let model = mean(&measured.iter().map(|s| s[i]).collect::<Vec<_>>());
-        let pilot = mean(&MEASURED.map(|m| m.1[i]));
-        near(model, pilot, ["bow", "arbalest", "sling"][i]);
+        let pilot = mean(&measured_shares.map(|m| m.1[i]));
+        near(model, pilot, family[i].name());
     }
 }
 
@@ -1183,6 +1209,43 @@ fn volleys_beat_trickling() {
                         "{class:?} level {level} {stance:?}: {volleys:.2} / {trickle:.2}"
                     ));
                 }
+            }
+        }
+    }
+    assert!(out.is_empty(), "{}", out.join("\n"));
+}
+
+/// What the glow is for: with a focus whose owner knows what they do, up into the gold and the
+/// special before the top beats everything else; the gold alone beats both staying out of it and
+/// not looking at the meter; and the special is a good part of the harm, not most of it.
+#[test]
+fn the_gold_is_where_to_be() {
+    use model::{Glowing as G, Stance};
+    let mut out = Vec::new();
+    for class in WeaponClass::MAGIC {
+        for (level, tier) in [(5, 1), (30, 3), (50, 5)] {
+            let c = armed(level, tier, class);
+            let ways = model::glowings(&c, &c.bonuses(), Stance::Boss);
+            let of = |g| ways.iter().find(|w| w.0 == g).expect("a way").1;
+            eprintln!("{class:?} level {level}:");
+            for (g, d, special) in &ways {
+                eprintln!("    {g:?} {d:.2} (special {:.0}%)", special * 100.0);
+            }
+            let mut least = |a: G, b: G, by: f64| {
+                if of(a) < of(b) * by {
+                    out.push(format!("{class:?} level {level}: {a:?} against {b:?}"));
+                }
+            };
+            least(G::Pour, G::Steady, 1.2);
+            // (Four coals are in the gold already: there it is nearly the same.)
+            least(G::Pour, G::Early, 0.98);
+            least(G::Pour, G::Gutter, 1.12);
+            least(G::Pour, G::Ride, 1.0);
+            least(G::Ride, G::Steady, 1.1);
+            least(G::Ride, G::Gutter, 1.01);
+            let special = ways.iter().find(|w| w.0 == G::Pour).expect("a way").2;
+            if !(0.12..=0.45).contains(&special) {
+                out.push(format!("{class:?} level {level}: special {special:.2}"));
             }
         }
     }

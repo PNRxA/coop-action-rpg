@@ -145,8 +145,10 @@ impl Pilot {
         let dx = t.center.x - v.feet.x;
         let gap = dx.abs() - t.half_w;
         let side = if dx < 0.0 { -1.0 } else { 1.0 };
-        // An ability now and then: it cools the focus, and strikes out the light on a foe.
-        if let Some(mut c) = self.cast_from_afar(v, t, gap, side) {
+        // An ability now and then: it strikes out the light on a foe. It cools the focus, so
+        // rather after a pour than on the way up, or to stay under the top; but not for ever.
+        let cool = w.glow < 40.0 || w.glow > 88.0 || w.dark || self.cast_t < -2.0;
+        if cool && let Some(mut c) = self.cast_from_afar(v, t, gap, side) {
             self.keep_lit(v, &mut c);
             return c;
         }

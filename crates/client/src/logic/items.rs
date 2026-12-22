@@ -721,7 +721,7 @@ pub const ITEM_DB: &[ItemDef] = &[
         "Fenlight Lamp",
         Wisplamp,
         2,
-        &[(ATK, 4)],
+        &[(ATK, 5)],
         "Something lives in it. It likes to be let out.",
     ),
     ranged_weapon(
@@ -739,7 +739,7 @@ pub const ITEM_DB: &[ItemDef] = &[
         "Chandler's Censer",
         Censer,
         5,
-        &[(ATK, 6), (HP, 4)],
+        &[(ATK, 5), (HP, 4)],
         "Smells of tallow. Everything near it does, afterwards.",
     ),
     ranged_weapon(

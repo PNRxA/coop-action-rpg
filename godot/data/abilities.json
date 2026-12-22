@@ -91,7 +91,7 @@
     "arbalest": { "name": "Throughbolt", "power": 150, "status": ["stagger", 0.6, 0] },
     "sling": { "name": "Shatterstone", "power": 144, "radius": 26 },
     "wisplamp": { "name": "Wispburst", "power": 330, "radius": 40 },
-    "spindle": { "name": "Drawtight", "power": 95 },
-    "censer": { "name": "Flare-up", "power": 130, "radius": 36, "status": ["burn", 3.0, 12] }
+    "spindle": { "name": "Drawtight", "power": 80 },
+    "censer": { "name": "Flare-up", "power": 150, "radius": 36, "status": ["burn", 3.0, 12] }
   }
 }

@@ -81,14 +81,19 @@ pub struct GearSet {
 }
 
 impl GearSet {
-    /// The set's weapon for a class: melee follow the short blade's id, ranged have their own
-    /// (plain weapons 131-133, forged 1451-1465, three to a tier).
+    /// The set's weapon for a class: melee follow the short blade's id, the others have their own,
+    /// three to a tier: ranged 131-133 and 1451-1465 (forged), focuses 141-143 and 1466-1480.
     pub fn weapon_of(&self, class: WeaponClass) -> u16 {
-        if let Some(n) = WeaponClass::RANGED.iter().position(|c| *c == class) {
-            return match self.weapon.checked_sub(1401) {
-                Some(tier) => 1451 + tier / 10 * 3,
-                None => 131,
-            } + n as u16;
+        for (family, plain, made) in [
+            (WeaponClass::RANGED, 131, 1451),
+            (WeaponClass::MAGIC, 141, 1466),
+        ] {
+            if let Some(n) = family.iter().position(|c| *c == class) {
+                return match self.weapon.checked_sub(1401) {
+                    Some(tier) => made + tier / 10 * 3,
+                    None => plain,
+                } + n as u16;
+            }
         }
         let n = WeaponClass::ALL.iter().position(|c| *c == class);
         self.weapon + n.unwrap_or(0) as u16
@@ -277,6 +282,20 @@ pub fn basic_in(c: &Character, r: &Bonuses, stance: Stance) -> Output {
             dot,
         };
     }
+    if let Some(class) = c.wielded().filter(|k| k.is_magic()) {
+        let v = casting(class, &p, r, stance);
+        let one =
+            f64::from(p.hit_damage(false)) * (1.0 - crit) + f64::from(p.hit_damage(true)) * crit;
+        let play = CastPlay::of(class, stance);
+        let relic = 1.0 + play.airborne * f64::from(r.airborne_damage_pct) / 100.0;
+        let dot = on_hit_dot(f64::from(p.attack), r) * v.hits;
+        return Output {
+            dps: one * v.damage * relic + dot,
+            hits: v.hits,
+            heavy: v.heavy,
+            dot,
+        };
+    }
     let combo = f64::from(p.weapon.combo.max(1));
     let finisher = if p.weapon.combo > 1 {
         (f64::from(p.weapon.finisher_pct) / 100.0 - 1.0) / combo
@@ -304,7 +323,7 @@ fn on_hit_dot(attack: f64, r: &Bonuses) -> f64 {
         + f64::from(r.on_hit_poison) / 100.0 * attack * 0.10 * 5.0
 }
 
-/// How a fight is fought with a ranged weapon.
+/// How a fight is fought with a ranged weapon or a focus.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Stance {
     /// Zones: foes at every distance, some of them on top of you.
@@ -475,6 +494,10 @@ pub struct BossFight {
     /// Abilities, burns and poisons against [`abilities`]' perfect bar.
     pub swing_kit: f64,
     pub shot_kit: f64,
+    /// A focus against casting without a pause at [`CASTS`]' habits, before the hide
+    /// (`EnemyDef::cast_hide`), and its abilities.
+    pub casts: f64,
+    pub cast_kit: f64,
 }
 
 pub const BOSS_FIGHTS: [BossFight; 5] = [
@@ -484,6 +507,8 @@ pub const BOSS_FIGHTS: [BossFight; 5] = [
         shots: 1.03,
         swing_kit: 0.33,
         shot_kit: 0.34,
+        casts: 1.03,
+        cast_kit: 0.34,
     },
     BossFight {
         key: "kilnwraith",
@@ -491,6 +516,8 @@ pub const BOSS_FIGHTS: [BossFight; 5] = [
         shots: 0.8,
         swing_kit: 0.23,
         shot_kit: 0.28,
+        casts: 0.80,
+        cast_kit: 0.28,
     },
     BossFight {
         key: "soughmother",
@@ -498,6 +525,8 @@ pub const BOSS_FIGHTS: [BossFight; 5] = [
         shots: 0.63,
         swing_kit: 0.17,
         shot_kit: 0.09,
+        casts: 0.63,
+        cast_kit: 0.09,
     },
     BossFight {
         key: "falselight",
@@ -505,6 +534,8 @@ pub const BOSS_FIGHTS: [BossFight; 5] = [
         shots: 0.90,
         swing_kit: 0.23,
         shot_kit: 0.27,
+        casts: 0.90,
+        cast_kit: 0.27,
     },
     // (Its open eye is in it: a blade is at it three times as hard now and then.)
     BossFight {
@@ -513,13 +544,321 @@ pub const BOSS_FIGHTS: [BossFight; 5] = [
         shots: 0.89,
         swing_kit: 0.24,
         shot_kit: 0.26,
+        casts: 0.89,
+        cast_kit: 0.26,
     },
 ];
+
+/// What a person with a focus does, measured with the pilot as [`Play`] is (the columns of the
+/// report are named). One target: what else a wisp flies through, the echoes of a stitch, the
+/// pull's gain for several tied foes and others standing in the fire are not counted. (In zones
+/// the pilot had two or more within reach about a third of the time; what they add there is
+/// in [`ZONE_CASTS`].)
+#[derive(Debug, Clone, Copy)]
+struct CastPlay {
+    /// Needles and coals that strike per cast, a wisp's strikes per second it is out (`lands`).
+    lands: f64,
+    /// Seconds a hand needs beyond the focus's own cadence.
+    lag: f32,
+    /// Share of the smoulders its foe stands in.
+    stands: f64,
+    /// Share of the lights a special still has the foe in.
+    catches: f64,
+    /// Share of the casts made in the air (`air`).
+    airborne: f64,
+    /// Glow at which it cashes in.
+    pour: f32,
+}
+
+/// The measured habits, by class: zones, bosses, bosses from afar.
+const CASTS: [(WeaponClass, [CastPlay; 3]); 3] = [
+    (
+        WeaponClass::Wisplamp,
+        [
+            CastPlay {
+                lands: 1.45,
+                lag: 0.2,
+                stands: 1.0,
+                catches: 0.8,
+                airborne: 0.18,
+                pour: 86.0,
+            },
+            CastPlay {
+                lands: 2.1,
+                lag: 0.2,
+                stands: 1.0,
+                catches: 0.95,
+                airborne: 0.08,
+                pour: 86.0,
+            },
+            CastPlay {
+                lands: 2.0,
+                lag: 0.2,
+                stands: 1.0,
+                catches: 0.9,
+                airborne: 0.08,
+                pour: 86.0,
+            },
+        ],
+    ),
+    (
+        WeaponClass::Spindle,
+        [
+            CastPlay {
+                lands: 0.75,
+                lag: 0.12,
+                stands: 1.0,
+                catches: 0.8,
+                airborne: 0.4,
+                pour: 86.0,
+            },
+            CastPlay {
+                lands: 0.96,
+                lag: 0.12,
+                stands: 1.0,
+                catches: 1.0,
+                airborne: 0.08,
+                pour: 86.0,
+            },
+            CastPlay {
+                lands: 0.93,
+                lag: 0.12,
+                stands: 1.0,
+                catches: 1.0,
+                airborne: 0.08,
+                pour: 86.0,
+            },
+        ],
+    ),
+    (
+        WeaponClass::Censer,
+        [
+            CastPlay {
+                lands: 0.7,
+                lag: 0.1,
+                stands: 0.6,
+                catches: 0.6,
+                airborne: 0.25,
+                pour: 80.0,
+            },
+            CastPlay {
+                lands: 0.88,
+                lag: 0.1,
+                stands: 0.75,
+                catches: 0.75,
+                airborne: 0.08,
+                pour: 80.0,
+            },
+            CastPlay {
+                lands: 0.8,
+                lag: 0.1,
+                stands: 0.7,
+                catches: 0.7,
+                airborne: 0.08,
+                pour: 80.0,
+            },
+        ],
+    ),
+];
+
+impl CastPlay {
+    fn of(class: WeaponClass, stance: Stance) -> Self {
+        let (_, p) = CASTS.iter().find(|(c, _)| *c == class).expect("a focus");
+        p[stance as usize]
+    }
+}
+
+/// What is done with the glow. (A lamp let go in the gold bursts: there [`Glowing::Ride`] is
+/// letting go as soon as it is bright.)
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Glowing {
+    /// Never into the gold, no special.
+    Steady,
+    /// The special as soon as everything is lit, gold or not.
+    Early,
+    /// Up into the gold and held there, no special.
+    Ride,
+    /// Up to near the top, then the special.
+    Pour,
+    /// Without a look at the meter: it goes out again and again.
+    Gutter,
+}
+
+pub const GLOWINGS: [Glowing; 5] = [
+    Glowing::Steady,
+    Glowing::Early,
+    Glowing::Ride,
+    Glowing::Pour,
+    Glowing::Gutter,
+];
+
+/// Every way to deal with the glow and its sustained damage (in plain hits per second), and the
+/// share of it the special does.
+pub fn glowings(c: &Character, r: &Bonuses, stance: Stance) -> Vec<(Glowing, f64, f64)> {
+    let Some(class) = c.wielded().filter(|k| k.is_magic()) else {
+        return Vec::new();
+    };
+    let p = c.combat();
+    GLOWINGS
+        .into_iter()
+        .map(|g| {
+            let (v, special) = tended(class, &p, r, stance, g);
+            (g, v.damage, special / v.damage.max(1e-9))
+        })
+        .collect()
+}
+
+/// Sustained casting with the game's own glow (`magic::Focus`); a competent player finds the best
+/// of the [`Glowing`]s.
+fn casting(
+    class: WeaponClass,
+    p: &super::stats::CombatProfile,
+    r: &Bonuses,
+    stance: Stance,
+) -> Volley {
+    // (The other two are only there to be worse: `the_gold_is_where_to_be`.)
+    [Glowing::Early, Glowing::Ride, Glowing::Pour]
+        .into_iter()
+        .map(|g| tended(class, p, r, stance, g).0)
+        .max_by(|a, b| a.damage.total_cmp(&b.damage))
+        .unwrap_or_default()
+}
+
+fn tended(
+    class: WeaponClass,
+    p: &super::stats::CombatProfile,
+    r: &Bonuses,
+    stance: Stance,
+    way: Glowing,
+) -> (Volley, f64) {
+    use super::magic::{Focus, Trigger, Tune, pull_pct};
+    // (Coarse and short: relic choices ask for this hundreds of times.)
+    const DT: f32 = 1.0 / 30.0;
+    const TICKS: u32 = 30 * 60;
+    let d = super::magic_build::tuned(class, r).expect("a focus");
+    let f = &d.focus;
+    let play = CastPlay::of(class, stance);
+    let tune = Tune::new(class, p, 1.0, 0.0);
+    let lamp = class == WeaponClass::Wisplamp;
+    let power = f64::from(kit().special(class).power * p.special_pct) / 10_000.0;
+    let own = f64::from(f.cast_pct) / 100.0;
+    let cap = f64::from(tune.lights);
+    let brink = super::magic::MAX_GLOW - 3.0;
+    let mut s = Focus::default();
+    let mut out = Volley::default();
+    let mut poured = 0.0;
+    // Lights: (seconds left, how much of one it is: casts that miss light nothing).
+    let mut lit: Vec<(f32, f64)> = Vec::new();
+    let (mut wait, mut bite, mut held) = (0.0f32, 0.0f32, false);
+    let mut resting = false;
+    for _ in 0..TICKS {
+        wait -= DT;
+        lit.iter_mut().for_each(|l| l.0 -= DT);
+        lit.retain(|l| l.0 > 0.0);
+        let lights: f64 = lit.iter().map(|l| l.1).sum();
+        let glow = s.glow.cur;
+        let gold = d.glow.bright_from;
+        let mut t = Trigger {
+            free: true,
+            lit: lights > 0.3 || s.wisp_out(),
+            ..Trigger::default()
+        };
+        if lamp {
+            let home = match way {
+                Glowing::Steady | Glowing::Early => glow >= gold - 4.0,
+                Glowing::Ride => glow >= gold + 1.0,
+                Glowing::Pour => glow >= play.pour,
+                Glowing::Gutter => false,
+            };
+            if s.wisp_out() {
+                t.held = !home;
+                resting = home;
+            } else {
+                // (Called home warm, it waits until the lamp has cooled.)
+                resting &= glow > 15.0;
+                wait = if s.ready() { wait } else { play.lag };
+                t.held = !resting && wait <= 0.0;
+            }
+        } else {
+            wait = if s.ready() { wait } else { play.lag };
+            let next = glow + f.glow;
+            let special = match way {
+                Glowing::Early => lights + play.lands >= cap - 0.5,
+                Glowing::Pour => next >= play.pour && lights >= 1.0,
+                _ => false,
+            };
+            let cast = match way {
+                Glowing::Steady => next < gold,
+                Glowing::Gutter => true,
+                _ => next < brink,
+            };
+            t.pressed = !held && wait <= 0.0 && s.ready() && cast;
+            held = if held { !s.charged(f) } else { t.pressed && special };
+            t.held = held;
+        }
+        let bright = f64::from(s.glow.damage_pct(&d.glow)) / 100.0;
+        let e = s.step(class, &d, &tune, t, DT);
+        if e.cast && !lamp {
+            out.damage += own * bright * play.lands;
+            out.hits += play.lands;
+            // A new knot holds the whole thread anew; a coal lies wherever it fell.
+            let weight = if class == WeaponClass::Spindle {
+                lit.iter_mut().for_each(|l| l.0 = f.light_secs);
+                play.lands
+            } else {
+                play.stands
+            };
+            if lit.len() >= usize::from(tune.lights) {
+                lit.remove(0);
+            }
+            lit.push((f.light_secs, weight));
+        }
+        if s.wisp_out() {
+            let strikes = play.lands * f64::from(tune.rate * DT);
+            out.damage += own * bright * strikes;
+            out.hits += strikes;
+        }
+        // (`n` whole lights under one foe: `magic::stacked_pct`.)
+        let stacked = |n: f64| n.min(1.0) + f64::from(f.more_pct) / 100.0 * (n - 1.0).max(0.0);
+        bite -= DT;
+        if class == WeaponClass::Censer && bite <= 0.0 && !lit.is_empty() {
+            bite = f.tick_secs;
+            let n = lit.iter().map(|l| l.1).sum();
+            out.damage += f64::from(f.tick_pct) / 100.0 * bright * stacked(n);
+            out.hits += 0.35 * lights.min(1.0);
+        }
+        if let Some((strength, gold)) = e.special {
+            let glow = 1.0 + if gold { f64::from(d.glow.bright_pct) / 100.0 } else { 0.0 };
+            let caught = match class {
+                WeaponClass::Wisplamp => play.catches,
+                WeaponClass::Spindle => {
+                    lights * play.catches * f64::from(pull_pct(1, 1)) / 100.0
+                }
+                _ => stacked(lights * play.catches / play.stands),
+            };
+            let burst = power * f64::from(strength) * glow * caught;
+            poured += burst;
+            out.damage += burst;
+            out.hits += play.catches;
+            out.heavy += play.catches;
+            lit.clear();
+        }
+    }
+    let secs = f64::from(TICKS as f32 * DT);
+    let v = Volley {
+        damage: out.damage / secs,
+        hits: out.hits / secs,
+        heavy: out.heavy / secs,
+    };
+    (v, poured / secs)
+}
 
 /// Zones: harm done to a foe per second from the first hit to its last breath, ranged over melee
 /// for the same weapon damage on paper (`foe_dps`). (What a shooter saves on the way from foe to
 /// foe is not in it, see docs/RANGED.md.)
 const ZONE_SHOTS: f64 = 1.15;
+/// The same for the focuses (with what they do to others nearby in it).
+const ZONE_CASTS: f64 = 1.0;
 /// Abilities and statuses in zones against the perfect bar (as on bosses; not measured apart).
 const ZONE_KIT: f64 = 0.33;
 
@@ -535,10 +874,16 @@ pub fn played(c: &Character, worn: &[u16], key: Option<&str>, stance: Stance) ->
     let b = c.bonuses();
     let o = basic_in(&c, &b, stance);
     let ranged = c.wielded().is_some_and(WeaponClass::is_ranged);
+    let magic = c.wielded().is_some_and(WeaponClass::is_magic);
     let weapon = o.dps - o.dot;
     let kit = abilities(&c, &b, &o) + o.dot;
     let Some(key) = key else {
-        return weapon * if ranged { ZONE_SHOTS } else { 1.0 } + kit * ZONE_KIT;
+        let share = match (ranged, magic) {
+            (true, _) => ZONE_SHOTS,
+            (_, true) => ZONE_CASTS,
+            _ => 1.0,
+        };
+        return weapon * share + kit * ZONE_KIT;
     };
     let f = BOSS_FIGHTS
         .iter()
@@ -547,6 +892,9 @@ pub fn played(c: &Character, worn: &[u16], key: Option<&str>, stance: Stance) ->
     if ranged {
         let hide = kind_id_for_key(key).map_or(100, |id| enemy_def(id).shot_pct);
         weapon * f.shots * f64::from(hide) / 100.0 + kit * f.shot_kit
+    } else if magic {
+        let hide = kind_id_for_key(key).map_or(100, |id| enemy_def(id).cast_hide());
+        weapon * f.casts * f64::from(hide) / 100.0 + kit * f.cast_kit
     } else {
         weapon / ACCURACY * f.swings + kit * f.swing_kit
     }
@@ -786,7 +1134,7 @@ pub fn ability_options(c: &Character, r: &Bonuses) -> Vec<(String, f64, f64, f64
 /// (A down-shot bounces nobody: pogo kindle is melee's.)
 pub fn abilities(c: &Character, r: &Bonuses, o: &Output) -> f64 {
     let k = &kit().kindle;
-    let pogo = if c.wielded().is_some_and(WeaponClass::is_ranged) {
+    let pogo = if c.wielded().is_some_and(WeaponClass::is_far) {
         0.0
     } else {
         POGO * f64::from(k.per_pogo + r.pogo_kindle as f32)
@@ -795,11 +1143,19 @@ pub fn abilities(c: &Character, r: &Bonuses, o: &Output) -> f64 {
         + o.heavy * f64::from(k.per_heavy - k.per_hit))
         * f64::from(100 + r.kindle_on_hit_pct)
         / 100.0;
+    // A focus's hits limn: the ability strikes the light out and does more (nearly every time:
+    // the light lasts longer than it takes to come back).
+    let struck = c.wielded().is_some_and(WeaponClass::is_magic);
+    let limned = kit().status_by_kind(StatusKind::Limned);
+    let light = match limned.filter(|_| struck) {
+        Some(d) => 1.0 + 0.9 * f64::from(d.magnitude + r.limn_pct) / 100.0,
+        None => 1.0,
+    };
     let mut dps = 0.0;
     for (_, dmg, cost, cd) in ability_options(c, r).into_iter().take(3) {
         let casts = (1.0 / cd).min(kindle / cost.max(1.0));
         kindle -= casts * cost;
-        dps += casts * dmg;
+        dps += casts * dmg * light;
         kindle += casts * f64::from(k.per_ability_hit);
     }
     dps

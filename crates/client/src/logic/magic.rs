@@ -387,7 +387,8 @@ impl Focus {
             let full = was;
             self.charge = None;
             if full {
-                if t.lit {
+                // (Out is out: there is nothing left to pour.)
+                if t.lit && !self.glow.out() {
                     ev.special = Some(self.pour(&d.glow));
                     self.cooldown = tune.cooldown;
                     self.buffer = 0.0;
@@ -926,6 +927,29 @@ mod tests {
             };
             let e = f.step(c, d, &tu, dark, DT);
             assert!(e.empty && e.special.is_none());
+        }
+    }
+
+    #[test]
+    fn a_cast_that_puts_it_out_takes_the_special_with_it() {
+        for c in [WeaponClass::Spindle, WeaponClass::Censer] {
+            let (d, tu) = (magic(c).unwrap(), tune(c));
+            let mut f = Focus::default();
+            f.glow.cur = 95.0;
+            let press = Trigger {
+                pressed: true,
+                ..held()
+            };
+            assert!(f.step(c, d, &tu, press, DT).guttered, "{c:?}");
+            for _ in 0..40 {
+                f.step(c, d, &tu, held(), DT);
+            }
+            let let_go = Trigger {
+                held: false,
+                ..held()
+            };
+            let e = f.step(c, d, &tu, let_go, DT);
+            assert!(e.empty && e.special.is_none() && f.glow.out(), "{c:?}");
         }
     }
 

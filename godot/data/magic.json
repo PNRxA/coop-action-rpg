@@ -1,8 +1,8 @@
 {
   "_doc": "Focuses: magic weapon families (logic/magic.rs, docs/MAGIC.md). Damage, casting speed and how many lights are WeaponClass::params; what the specials do per hit is abilities.json weapon_specials; everything about glow, flight and lights is here. Lengths px, speeds px/s, times s, *_pct percent.",
   "glow": {
-    "cool": 24, "cool_delay": 0.45, "bright_from": 60, "bright_pct": 25, "gutter_secs": 2.0,
-    "ability_vent": 20, "strike_vent": 15, "special_floor_pct": 35
+    "cool": 48, "cool_delay": 0.5, "bright_from": 60, "bright_pct": 35, "gutter_secs": 2.0,
+    "ability_vent": 12, "strike_vent": 8, "special_floor_pct": 20
   },
   "limn": { "secs": 4.0, "again_secs": 1.5 },
   "wisplamp": {
@@ -11,13 +11,13 @@
     "turn_deg": 430, "again_secs": 0.4, "least_secs": 0.25, "stagger_pct": 60
   },
   "spindle": {
-    "glow": 9, "charge_secs": 0.4, "cast_pct": 100,
+    "glow": 10, "charge_secs": 0.4, "cast_pct": 100,
     "speed": 470, "gravity": 0, "radius": 3, "range": 200, "assist_deg": 14,
     "light_secs": 6.0, "echo_pct": 40, "stagger_pct": 50
   },
   "censer": {
     "glow": 17, "charge_secs": 0.4, "cast_pct": 60,
     "speed": 320, "gravity": 620, "radius": 5, "range": 700, "assist_deg": 16, "loft_deg": 24,
-    "light_secs": 4.5, "light_radius": 26, "tick_secs": 0.5, "tick_pct": 38, "more_pct": 50, "stagger_pct": 40
+    "light_secs": 4.5, "light_radius": 26, "tick_secs": 0.5, "tick_pct": 32, "more_pct": 50, "stagger_pct": 40
   }
 }
