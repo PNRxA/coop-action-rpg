@@ -558,7 +558,8 @@ impl Game {
         }
         left.add_child(&stage);
         let mut prow = hbox(2);
-        let pp = button("<");
+        let mut pp = button("<");
+        crate::nodes::speech::name(&mut pp, "Pose, previous");
         pp.signals()
             .pressed()
             .connect_other(&gd, |g: &mut Self| g.dressing_pose(-1));
@@ -576,7 +577,8 @@ impl Game {
         pl.set_custom_minimum_size(Vector2::new(62.0, 0.0));
         pl.set_horizontal_alignment(godot::global::HorizontalAlignment::CENTER);
         prow.add_child(&pl);
-        let pn = button(">");
+        let mut pn = button(">");
+        crate::nodes::speech::name(&mut pn, "Pose, next");
         pn.signals()
             .pressed()
             .connect_other(&gd, |g: &mut Self| g.dressing_pose(1));

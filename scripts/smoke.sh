@@ -161,6 +161,8 @@ dev-ui|150|core|developer tools with real keys, mouse and gamepad: the console o
 dev-zones|300|core|developer tools travel, and every area loads: tp into every zone, a trial of each kind (solo and party rules, a modifier), the Sounding (shallow, landing, deep), the lodging and its samples; no error or warning from any of them
 dev-world|300|core|developer tools solo: spawn and kill (elites too), a boss fight started, skipped through its phases and won, each world event started, advanced and ended, freeze, time scale, pause and step
 dev-coop|300||developer tools with friends: a non-authority's spawn runs on the authority and is seen by all, late joiners and the next authority have the same enemies, an event started by one is joined by the others, time scale only while alone, hostile lines are ignored
+speech|120|core|Read aloud with real keys (its log, no voice needed): title, settings, character select, creator, character menu, a dialogue and the pause menu say something sensible at every focus change; no control without a name
+sound-cues|120|core|captions and signs for sounds: an ordinary foe's wind-up beside the player and a boss's out of sight are told by name with their direction, the boss gets a sign at the edge; nothing with the options off
 options|150|core|Settings with real keys and clicks: frame cap, UI scale, vsync, fit filter, fit scaling (kept), a window size left unanswered (reverted after 10 s), graphics preset Low, high contrast, large text, captions, reel toggle, dead zone, vibration; after a restart each is in effect
 dev-debug|240|core|developer tools: every layer of the debug view in the hub, a fight, a boss arena and a trial, free camera, HUD off and on, engine warnings in the console; all off again leaves no nodes
 dev-net|240|core|developer tools: two clients fight, one behind simulated latency, jitter and loss: both agree on every kill; reconnect, two local bots join and are gone again, no process left
@@ -1477,6 +1479,57 @@ stage_options() {
   grep -q "\[display\] .*(fit).* UI 150%" "$B" || fail "the display did not apply fit scaling and 150 % UI: $(grep "\[display\]" "$B")"
   grep "\[ui-check\]" "$B" | grep -qv " 0 issue" && fail "layout issues on the HUD with the options on"
   for l in "$A" "$B"; do no_errors "$l" || fail "errors in $(basename "$l")"; done
+  return 0
+}
+
+stage_speech() {
+  # What a player with Settings -> Access -> Read aloud hears, from `--speech-log`.
+  local A="$D/front.log" B="$D/play.log" l
+  gd --quit-after 9000 -- --speech-log --input-script="$ROOT/scripts/input/speech.txt" --profile=speech >"$A" 2>&1
+  gd --quit-after 9000 -- --solo --zone=hub --speech-log --input-script="$ROOT/scripts/input/speech_play.txt" --profile=speech >"$B" 2>&1
+  for l in "$A" "$B"; do
+    grep -q "\[input\] script done\|\[input\] quit" "$l" || fail "$(basename "$l"): the script did not finish"
+    grep "unnamed focusable control" "$l" && fail "a control without a name (nodes/speech.rs: speech::name)"
+    no_errors "$l" || fail "errors in $(basename "$l")"
+  done
+  heard() { grep -qE "\[speech\] $2" "$1" || fail "not said: $2"; }
+  heard "$A" "focus \| (.*\. )?Play, button"
+  heard "$A" "focus \| (.*\. )?Settings, button"
+  heard "$A" "focus \| Settings\. Audio, tab, selected"
+  heard "$A" "focus \| Master, [0-9]+%, slider"
+  heard "$A" "value \| [0-9]+%"
+  heard "$A" "focus \| (High contrast|Text size), (Off|Normal), button"
+  heard "$A" "focus \| Choose your character\. Wanderer"
+  heard "$A" "focus \| .*text field"
+  heard "$A" "focus \| .*Hair, tab"
+  heard "$B" "focus \| (.*\. )?Inventory, tab, selected"
+  heard "$B" "focus \| .*(Weapon:|Empty slot|Draught)"
+  heard "$B" "dialogue \| Wick Amberly: "
+  heard "$B" "prompt \| talk to Wick Amberly: W key"
+  heard "$B" "zone \| Lanternrest"
+  heard "$B" "focus \| Paused\. Resume, button"
+  echo "   said: $(cat "$A" "$B" | grep -c "\[speech\] ") lines"
+}
+
+stage_sound-cues() {
+  # scripts/input/sound_cues.txt spawns a Stonehorn beside the player, then walks away from a boss.
+  local UD="$XDG_DATA_HOME/godot/app_userdata/coop-action-rpg" A="$D/on.log" B="$D/off.log" l
+  mkdir -p "$UD"
+  echo '{"access":{"captions":true,"captions_all":true,"sound_cues":true}}' >"$UD/settings_cues.json"
+  gd --quit-after 9000 -- --solo --invulnerable --exec="$ROOT/scripts/input/sound_cues.txt" --profile=cues >"$A" 2>&1
+  gd --quit-after 9000 -- --solo --invulnerable --exec="$ROOT/scripts/input/sound_cues.txt" --profile=nocues >"$B" 2>&1
+  for l in "$A" "$B"; do
+    grep -q "\[dev\] finished" "$l" || fail "$(basename "$l"): the script did not finish"
+    no_errors "$l" || fail "errors in $(basename "$l")"
+  done
+  grep -qE "\[caption\] \[Stonehorn: charge, (left|right)\]" "$A" || fail "no caption of an ordinary foe's wind-up with its direction"
+  sed -n '/^\[dev\] foe/,/^\[dev\] boss$/p' "$A" | sed '/colossus/,$d' >"$D/foe.log"
+  grep -q "boss roars" "$D/foe.log" && fail "a Stonehorn was told as a boss"
+  sed -n '/^\[dev\] boss$/,$p' "$A" >"$D/boss.log"
+  grep -qE "\[caption\] \[the Lantern Colossus roars, (left|right)" "$A" || fail "no caption of the boss's roar by name"
+  grep -qE "\[caption\] \[Lantern Colossus winds up: [a-z ]+, right, far\]" "$D/boss.log" || fail "no caption of the boss's wind-up out of sight"
+  grep -q "\[sign\] boss right" "$D/boss.log" || fail "no sign for a boss winding up out of sight"
+  grep -E "\[caption\]|\[sign\]" "$B" && fail "captions or signs with the options off"
   return 0
 }
 

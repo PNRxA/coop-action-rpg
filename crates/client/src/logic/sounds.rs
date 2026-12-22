@@ -165,7 +165,7 @@ pub const TELLS: &[Tell] = &[
     // -- chests, doors, finds
     tell("chest_opened", "a chest is open", "its lid, what falls out", All("a chest opens", Small)),
     tell("door_opened", "a door is open", "the door", All("a door opens", Small)),
-    tell("rare_item_dropped", "something rare", "its beam of light, the feed", All("a chime: something rare", Small)),
+    tell("rare_item_dropped", "something rare", "its beam of light, the feed", Words("the feed, or the screen it is bought on")),
     tell("companion_nose", "the companion found something hidden", "sparkles there", Always("a soft chime: something hidden is near", Main)),
     tell("companion_found", "a new companion", "a message", Words("a message")),
     tell("cosmetic_unlock", "a new look", "a message", Words("a message")),

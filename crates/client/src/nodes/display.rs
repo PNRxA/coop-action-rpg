@@ -934,7 +934,7 @@ pub fn drawn_pieces() -> Vec<crate::logic::math::Rect> {
         if !c.is_visible() || is_backdrop(c) {
             return;
         }
-        if let Some(r) = visual_rect(c, 0) {
+        if let Some(r) = visual_rect(c, 0).map(|r| ink(c, r)) {
             let local = Rect2::new(r.position - c.get_position(), r.size);
             let r = c.get_transform() * local;
             out.push(crate::logic::math::Rect::new(
