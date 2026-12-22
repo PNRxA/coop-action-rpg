@@ -15,7 +15,7 @@ Code: `crates/client/src/logic/quests/` (engine-free, unit-tested: `data` the fo
 the per-character save and the quest engine, `dialogue` the dialogue runner, `text` log /
 tracker text), session glue `nodes/game/quests.rs`, the quest log tab `nodes/game/quest_log.rs`,
 the dialogue box `nodes/dialogue_box.rs`, the HUD tracker `nodes/quest_hud.rs`, test drivers
-`nodes/game/quest_selftest.rs`. Art: `tools/artgen/npc_art.py` (`assets/npcs/`).
+`nodes/game/quest_selftest.rs`. Art: `tools/artgen/redraw/<name>.py` (`assets/npcs/`).
 
 ## The story (spoilers)
 
@@ -254,9 +254,11 @@ Stride, ledges → Vaulting). Meeting someone for the first time pays `met` to `
 
 1. Add the entry to `npcs.json` and its dialogues to `dialogue.json` (a greeting with no
    `when` last in its `dialogue` rules).
-2. Art: a look in `tools/artgen/npc_art.py` (`LOOKS` + an accessory, or a freehand function
-   like Mott's) and its `PORTRAIT_BG`; `python tools/artgen/generate.py npc_art`, then
-   `python tools/artgen/verify.py` (checks every NPC has its sprite, portrait and stall).
+2. Art: a module `tools/artgen/redraw/<name>.py` with `frame` and `portrait` (copy `bran.py`; rules:
+   [ART_STYLE.md](ART_STYLE.md), "People"), its id in `PEOPLE` (`npc_art.py`) and at the end of
+   `PORTRAIT_ROWS` (`redraw/people_kit.py`). Put empty sheets of the right size in place once,
+   then `python tools/artgen/generate.py npc_art` and `python tools/artgen/verify.py` (checks
+   every NPC has its sprite, portrait and stall).
 3. Place it: a header line `place <x> <y> npc <id>` in a zone file (a free air cell over a
    floor; `legend X npc <id>` + a grid char works too); list the zone in
    `appear` if it should only be there sometimes.

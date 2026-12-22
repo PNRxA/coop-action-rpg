@@ -184,7 +184,25 @@ So keep `EMBER` / `GOLD` top tones **off** things that must not glow (brass in s
 `GOLD[1..2]`), and give a glowing heart a hot rim. Props are lit by the engine's light sources
 instead. Glow shapes are flat tones; halos are drawn by the engine.
 
-## 12. How to draw and ship a sheet
+## 12. People
+
+`redraw/people_kit.py` holds what all named people share; one module per person draws the rest
+(`wick.py` and `bran.py` are the ones to copy from).
+
+- **One idea per person**, readable in solid black: the smith's iron shoulder, the trader's pack,
+  the keeper's hair knot. Nobody is a stock wizard, knight or witch: hats, armour and tools are
+  made of this world's things (candle stubs, boiler plate, lamp housings, jars).
+- **Portrait**: 48x48 bust in three-quarter view, facing right. Eyes at y 21-24, chin at y 34-39, the
+  shoulders cut by the frame, one signature item in view. The panel is one hue in three flat steps; the
+  brass frame is the same for everyone. Skin shadows go to plum, never to grey.
+- **Talking cell**: open mouth, brows up, a tilt of 3 degrees. Body and item stand still, because
+  the game swaps the two cells several times a second.
+- **Sprite**: the player's proportions (head 11 px wide, two dark 1x2 eyes, big hands and boots).
+  `idle` breathes by 1 px with the head a beat late (`beat`), `talk` has a gesture of its own.
+- World sprites are lifted out of the dark by the hit-flash shader and stand in lantern light: keep
+  most of a person in the middle tones, or they wash out beside the shrine.
+
+## 13. How to draw and ship a sheet
 
 1. `pip install -r tools/artgen/requirements.txt` (pinned: the art is compared byte for byte).
 2. Add a module to `tools/artgen/redraw/` that fills one of the tables described in its

@@ -40,13 +40,13 @@ The art pass: rules in [docs/ART_STYLE.md](../../docs/ART_STYLE.md), what is lef
 | `enemies.py` | builds the enemy sheets, glow overlays and `enemies.json`; `enemies2.py` holds the helpers the old act 3 / 4 kinds share, `enemies3.py` / `enemies4.py` those kinds |
 | `tiles.py` | biome tilesets (`BIOMES`: ruins, crystal) - same atlas layout + JSON schema; add a biome = add a palette dict |
 | `backgrounds.py` | builds the 3 parallax layers per biome, 640-periodic (ruins: `redraw/ruins_bg.py`) |
-| `props.py` | builds the prop sheets and `props.json`; still draws the merchant. Hub and ruins props are in `redraw/` |
+| `props.py` | builds the prop sheets and `props.json`. The merchant, hub and ruins props are in `redraw/` |
 | `vfx.py` | slashes, sparks, dust, poof, heal, level-up, loot beams, impacts, damage digits |
 | `font.py` | 5x7 ASCII bitmap font (regular / bold / outline) for Godot image-font import |
 | `ui.py`, `ui2.py` | icons, 9-slice panels, slots, rarity frames, bars, tabs, tooltip, party frame, menu bg |
 | `ui_kit.py` | the UI kit: list rows, inset panel, HUD strip, toast, hint card, scrollbar, focus ring (`ui/kit/`, see docs/UI.md) |
 | `frontend_art.py` | input glyphs (key cap, gamepad buttons), HUD frame/portrait/badge, ability slot + cooldown mask, HUD icons, emote bubbles, chat bubble, save-slot cards, title emblem (`ui/frontend.json`) |
-| `npc_art.py` | NPCs (composed paper-doll looks + accessories; Mott freehand), dialogue portraits, hub stalls, quest marks (`npcs/npcs.json`) |
+| `npc_art.py` | manifest of the named people (`npcs/npcs.json`) and the quest marks; the people themselves: `redraw/people_kit.py`, `redraw/portraits.py` and one module per person |
 | `icon.py` | application icon (lantern + crossed blades, 32x32 scaled 8x to 256x256); standalone |
 | `compose.py`, `preview.py`, `preview_all.py` | tinting/stacking helpers + preview output |
 
