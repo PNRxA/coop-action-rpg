@@ -108,7 +108,7 @@ pub fn describe_for(e: &RelicEffect, ranks: u8, class: Option<WeaponClass>) -> S
         }
         EffectKind::KindleOnHitPct => pct("kindle per hit"),
         EffectKind::AirDashes => format!("{v:+} air dash"),
-        EffectKind::FullHpWave => format!("Melee swings at full HP throw a wave ({v}%)"),
+        EffectKind::FullHpWave => format!("Attacks at full HP throw a wave ({v}%)"),
         EffectKind::ThornsPct => format!("Thorns: {v}% of contact damage back"),
         EffectKind::MagnetPct => pct("pickup reach"),
         EffectKind::CoinPct => pct("coins"),
@@ -222,13 +222,11 @@ pub fn node_icon(n: &NodeDef) -> String {
             Some(Stat::Crit) => "crit",
             Some(Stat::DashCooldown) | None => "dash",
         },
-        EffectKind::WeaponDamagePct
-        | EffectKind::LowHpDamagePct
-        | EffectKind::SweetSpotPct => "attack",
+        EffectKind::WeaponDamagePct | EffectKind::LowHpDamagePct | EffectKind::SweetSpotPct => {
+            "attack"
+        }
         EffectKind::CritDamagePct | EffectKind::CritHealPct => "crit",
-        EffectKind::ComboExtra | EffectKind::SwingSpeedPct | EffectKind::QuiverRefillPct => {
-            "combo"
-        },
+        EffectKind::ComboExtra | EffectKind::SwingSpeedPct | EffectKind::QuiverRefillPct => "combo",
         EffectKind::ReachPct | EffectKind::KnockbackPct | EffectKind::BounceExtra => "reach",
         EffectKind::SpecialPowerPct | EffectKind::FullHpWave => "special",
         EffectKind::SprintPct | EffectKind::ZoneHastePct => "speed",

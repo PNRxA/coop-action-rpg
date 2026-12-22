@@ -245,9 +245,9 @@ impl WeaponClass {
             WeaponClass::Scythe => (125, 1.45, 0.50, 1.0, 2, 145),
             // Reach scales the range; the cooldown is the shortest gap between two shots (how
             // often there is one to shoot: the quiver, `ranged.json`).
-            WeaponClass::Bow => (105, 1.0, 0.30, 0.6, 5, 130),
-            WeaponClass::Arbalest => (185, 1.0, 0.50, 1.7, 1, 100),
-            WeaponClass::Sling => (150, 1.0, 0.42, 1.1, 3, 120),
+            WeaponClass::Bow => (130, 1.0, 0.30, 0.6, 5, 125),
+            WeaponClass::Arbalest => (245, 1.0, 0.50, 1.7, 1, 100),
+            WeaponClass::Sling => (190, 1.0, 0.42, 1.1, 3, 120),
         };
         WeaponParams {
             damage_pct,

@@ -867,7 +867,10 @@ mod tests {
                 !e.shots.is_empty() || !e.areas.is_empty() || status.is_some() || steal > 0;
             // A ranged class's special is the full-draw shot itself (`ranged.json`).
             if let Some(d) = crate::logic::ranged::ranged(class) {
-                assert!(!something && sp.power > 0 && !sp.name.is_empty(), "{class:?}");
+                assert!(
+                    !something && sp.power > 0 && !sp.name.is_empty(),
+                    "{class:?}"
+                );
                 let s = d.special;
                 assert!(s.count > 1 || s.pierce > d.pierce || s.burst_shards > 0);
                 continue;

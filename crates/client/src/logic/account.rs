@@ -207,8 +207,7 @@ impl Account {
         self.titles.insert(DEFAULT_TITLE.to_owned());
         self.dyes.retain(|d| cosmetics::dye(d).is_some());
         self.looks.retain(|(s, v)| {
-            super::character::GEAR_LOOK_SLOTS.contains(s)
-                && super::items::is_gear_look(*s, *v)
+            super::character::GEAR_LOOK_SLOTS.contains(s) && super::items::is_gear_look(*s, *v)
         });
         self.titles
             .retain(|t| super::compendium::title_name(t).is_some());

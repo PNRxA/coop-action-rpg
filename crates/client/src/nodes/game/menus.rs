@@ -1138,17 +1138,21 @@ impl Game {
         }
         mid.add_child(&label("Weapon", "HeaderLabel"));
         let w = &p.weapon;
-        let ranged = c
-            .wielded()
-            .and_then(|k| crate::logic::ranged_build::tuned(k, &c.bonuses()));
+        let ranged = c.wielded().and_then(|k| {
+            Some((
+                crate::logic::ranged_build::tuned(k, &c.bonuses())?,
+                k.params(),
+            ))
+        });
         let numbers = match ranged {
             // Range in tiles; how many shots there are and how fast they come back.
-            Some(d) => format!(
+            Some((d, plain)) => format!(
                 "Damage {}%  Range {:.0}\nShots {}  Refill {:.2}s",
                 w.damage_pct,
-                d.range / 16.0,
+                d.range * w.reach / 16.0,
                 w.combo,
-                d.refill_secs
+                // (Faster hands refill as much faster as they shoot.)
+                d.refill_secs * w.cooldown / plain.cooldown
             ),
             None => format!(
                 "Damage {}%  Reach {:.0}%\nSwing {:.2}s  Knockback {:.0}%",

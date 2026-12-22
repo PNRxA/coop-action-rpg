@@ -10,7 +10,7 @@
       "blurb": "A feather that remembers the wind: a second dash in the air." },
     { "id": "brimming_lantern", "num": 3, "name": "Brimming Lantern", "rarity": "Rare", "stack": "unique", "excludes": ["lastlight_ember"],
       "effects": [{ "kind": "full_hp_wave", "value": 60 }], "drop": 6, "min_level": 5, "value": 170,
-      "blurb": "At full health, your melee swings throw a short wave of light. Shots carry none." },
+      "blurb": "At full health, every blow you strike or shot you loose throws a short wave of light." },
     { "id": "thornbark_husk", "num": 4, "name": "Thornbark Husk", "rarity": "Uncommon", "stack": "add", "max_copies": 2,
       "effects": [{ "kind": "thorns_pct", "value": 120 }], "drop": 10, "min_level": 3, "value": 90,
       "blurb": "Whatever strikes you is pricked back." },

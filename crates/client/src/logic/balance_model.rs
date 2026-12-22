@@ -115,8 +115,8 @@ pub fn basic_in(c: &Character, r: &Bonuses, stance: Stance) -> Output {
     let crit = f64::from(p.crit_pct.min(75)) / 100.0;
     if let Some(class) = c.wielded().filter(|k| k.is_ranged()) {
         let v = shooting(class, &p, r, stance);
-        let one = f64::from(p.hit_damage(false)) * (1.0 - crit)
-            + f64::from(p.hit_damage(true)) * crit;
+        let one =
+            f64::from(p.hit_damage(false)) * (1.0 - crit) + f64::from(p.hit_damage(true)) * crit;
         let play = Play::of(class, stance);
         let relic = 1.0 + play.airborne * f64::from(r.airborne_damage_pct) / 100.0;
         return Output {
@@ -159,72 +159,99 @@ pub enum Stance {
     Safe,
 }
 
-/// Assumptions about the person shooting: one target at a time (what an arrow pierces, a
-/// fan's outer arrows or a burst's bystanders add is not counted), nobody plays the family's
-/// habit all the time.
+/// Assumptions about the person shooting. One target at a time: what an arrow pierces, a
+/// fan's outer arrows or splinters add on others is not counted, and nobody plays the
+/// family's habit all the time.
 struct Play {
     /// Share of loosed shots that land.
     accuracy: f64,
-    /// Shots of one full-draw special that land on the target, given it is aimed true.
-    special_lands: f64,
-    /// Share of shots with the family's sweet spot (fleet, far away, one bounce).
-    sweet: f64,
-    /// Damage left to distance (falloff, too close), averaged over the shots.
-    distance: f64,
-    dashes_per_sec: f64,
+    /// Shots of a full Fantail (or splinters of a Shatterstone, on top of the stone) that find
+    /// the same target.
+    fan_lands: f64,
+    /// Where the targets are: (share of shots, distance flown).
+    distances: &'static [(f64, f32)],
+    /// Share of shots loosed fleet (in the air, just out of a dash).
+    fleet: f64,
+    /// Share of landed shots that skipped (once) on the way.
+    skipped: f64,
+    /// Seconds between dashes (each also breaks a draw, so they fall between the shots).
+    dash_every: f64,
     /// Share of the time spent standing still.
     still: f64,
+    /// Share of shots loosed in the air (the relics' airborne damage).
     airborne: f64,
 }
 
 impl Play {
     fn of(class: WeaponClass, stance: Stance) -> Self {
         let safe = stance == Stance::Safe;
-        let d = super::ranged::ranged(class).expect("a ranged class");
         match class {
-            // Straight, quick, helped by the widest assist but one; most dashes are for the
-            // legs, not the quiver. From safety every arrow flies well into its falloff.
-            WeaponClass::Bow => {
-                let falloff = 1.0 - f64::from(d.far_pct) / 100.0;
-                Self {
-                    accuracy: if safe { 0.62 } else { 0.72 },
-                    special_lands: if safe { 1.0 } else { 1.7 },
-                    sweet: 0.45,
-                    distance: 1.0 - falloff * if safe { 0.5 } else { 0.1 },
-                    dashes_per_sec: if safe { 0.25 } else { 0.3 },
-                    still: 0.2,
-                    airborne: AIRBORNE,
-                }
-            }
-            // Aimed shots; rooms are rarely long enough for the far mark unless you make them.
-            // A safe player hurries: shots are pushed or put off by what flies back.
-            WeaponClass::Arbalest => {
-                let near = 1.0 - f64::from(d.near_pct) / 100.0;
-                Self {
-                    accuracy: if safe { 0.62 } else { 0.78 },
-                    special_lands: 1.0,
-                    sweet: if safe { 0.7 } else { 0.3 },
-                    distance: 1.0 - near * if safe { 0.0 } else { 0.2 },
-                    dashes_per_sec: 0.2,
-                    still: if safe { 0.25 } else { 0.4 },
-                    airborne: 0.1,
-                }
-            }
+            // Straight and quick; most dashes are for the legs, not the quiver. From safety
+            // every arrow flies deep into its falloff, but dodging keeps you fleet. (`Safe`
+            // is for bosses: wide targets, hence no family misses very much more.)
+            WeaponClass::Bow => Self {
+                accuracy: if safe { 0.68 } else { 0.72 },
+                fan_lands: if safe { 1.0 } else { 1.7 },
+                distances: if safe {
+                    &[(1.0, 190.0)]
+                } else {
+                    &[(0.6, 80.0), (0.25, 140.0), (0.15, 180.0)]
+                },
+                fleet: if safe { 0.6 } else { 0.45 },
+                skipped: 0.0,
+                dash_every: 3.5,
+                still: 0.2,
+                airborne: AIRBORNE,
+            },
+            // Aimed shots; rooms are rarely long enough for the far mark. A safe player has
+            // it nearly always, but hurries: shots are pushed or put off by what flies back.
+            WeaponClass::Arbalest => Self {
+                accuracy: if safe { 0.64 } else { 0.78 },
+                fan_lands: 1.0,
+                distances: if safe {
+                    &[(0.2, 120.0), (0.8, 280.0)]
+                } else {
+                    &[(0.2, 45.0), (0.5, 110.0), (0.3, 190.0)]
+                },
+                fleet: 0.0,
+                skipped: 0.0,
+                dash_every: if safe { 3.0 } else { 4.0 },
+                still: if safe { 0.25 } else { 0.4 },
+                airborne: 0.1,
+            },
             // Arcs miss more, and a stone that skips first is half luck.
             _ => Self {
-                accuracy: if safe { 0.55 } else { 0.64 },
-                special_lands: 1.0,
-                sweet: if safe { 0.3 } else { 0.4 },
-                distance: 1.0,
-                dashes_per_sec: 0.2,
+                accuracy: if safe { 0.58 } else { 0.64 },
+                fan_lands: 0.6,
+                distances: &[(1.0, 120.0)],
+                fleet: 0.0,
+                skipped: if safe { 0.35 } else { 0.4 },
+                dash_every: 4.0,
                 still: 0.2,
                 airborne: 0.2,
             },
         }
     }
+
+    /// Average damage of a landed shot at `draw`, 1 = the weapon's plain hit.
+    fn worth(&self, d: &super::ranged::RangedDef, draw: f32, reach: f32) -> f64 {
+        let at = |fleet, travelled, bounces| {
+            let pct = super::ranged::damage_pct(d, draw, fleet, reach, travelled, bounces);
+            f64::from(pct) / 100.0
+        };
+        let mix = |share: f64, yes: f64, no: f64| share * yes + (1.0 - share) * no;
+        self.distances
+            .iter()
+            .map(|&(share, x)| {
+                let plain = mix(self.skipped, at(false, x, 1), at(false, x, 0));
+                let fleet = mix(self.skipped, at(true, x, 1), at(true, x, 0));
+                share * mix(self.fleet, fleet, plain)
+            })
+            .sum()
+    }
 }
 
-/// Damage per second in units of one ordinary hit, hits and heavy hits per second.
+/// Damage per second in units of one plain hit, hits and heavy hits per second.
 #[derive(Debug, Clone, Copy, Default)]
 struct Volley {
     damage: f64,
@@ -232,23 +259,19 @@ struct Volley {
     heavy: f64,
 }
 
-/// Sustained shooting: a minute of loosing, drawing and refilling with the wielder's own
-/// numbers (`ranged_build::tuned`), the best of the simple habits: tap or full draw, as
-/// soon as there is a shot or only with a full quiver.
+/// Sustained shooting: a minute with the game's own quiver and draw (`ranged::Shooter`), the
+/// best of the simple habits: tap or full draw, as soon as there is a shot or in volleys from
+/// a full quiver.
 fn shooting(
     class: WeaponClass,
     p: &super::stats::CombatProfile,
     r: &Bonuses,
     stance: Stance,
 ) -> Volley {
-    let full = p.weapon.combo.max(1);
     let mut best = Volley::default();
     for draw in [false, true] {
-        for wait_for in [1, full] {
-            let v = habit(class, p, r, stance, draw, wait_for);
-            if std::env::var_os("HABIT").is_some() {
-                eprintln!("  {class:?} {stance:?} draw={draw} wait={wait_for}: {v:.2?}");
-            }
+        for volleys in [false, true] {
+            let v = habit(class, p, r, stance, draw, volleys);
             if v.damage > best.damage {
                 best = v;
             }
@@ -263,73 +286,85 @@ fn habit(
     r: &Bonuses,
     stance: Stance,
     draw: bool,
-    wait_for: u8,
+    volleys: bool,
 ) -> Volley {
-    const DT: f64 = 0.01;
-    const SECS: f64 = 60.0;
+    use super::ranged::{Shooter, Trigger, Tune};
+    const DT: f32 = 1.0 / 60.0;
+    const TICKS: u32 = 60 * 120;
+    /// A dash and getting back on aim.
+    const DASH: f32 = 0.25;
     let d = super::ranged_build::tuned(class, r).expect("a ranged class");
     let play = Play::of(class, stance);
-    let power = f64::from(kit().special(class).power) / 100.0 * f64::from(p.special_pct) / 100.0;
-    let sweet = match class {
-        WeaponClass::Bow => d.fleet_pct,
-        WeaponClass::Arbalest => d.sweet_pct - 100,
-        _ => d.bounce_damage_pct,
-    };
-    let mult = play.accuracy * play.distance * (1.0 + play.sweet * f64::from(sweet) / 100.0);
-    let quiver = f64::from(p.weapon.combo.max(1));
-    let refill = f64::from(d.refill_secs) / (1.0 + play.still * f64::from(d.still_refill_pct) / 100.0);
+    let tune = Tune::new(class, p, 1.0, 0.0);
+    let power = f64::from(kit().special(class).power * p.special_pct) / 10_000.0;
+    let mut s = Shooter::new(tune.capacity);
     let mut out = Volley::default();
-    // (Fractions of a shot from refunds add up in `q` like the refill's own progress.)
-    let (mut q, mut since, mut busy, mut waiting) = (quiver, 0.0, 0.0, false);
-    let mut t = 0.0;
-    while t < SECS {
-        t += DT;
-        since += DT;
-        busy -= DT;
-        if since >= f64::from(d.refill_delay) {
-            q += DT / refill;
+    let (mut dashing, mut to_dash, mut refunds) = (0.0f32, play.dash_every, 0.0f64);
+    let (mut holding, mut shooting) = (false, true);
+    for tick in 0..TICKS {
+        to_dash -= f64::from(DT);
+        dashing -= DT;
+        let dashed = to_dash <= 0.0 && !holding;
+        if dashed {
+            to_dash = play.dash_every;
+            dashing = DASH;
         }
-        q = (q + DT * play.dashes_per_sec * f64::from(d.dash_refund)).min(quiver);
-        waiting &= q + 1e-6 < f64::from(wait_for);
-        if busy > 0.0 || waiting || q + 1e-6 < 1.0 {
-            continue;
+        if s.quiver.cur == s.quiver.cap {
+            shooting = true;
         }
-        if draw {
-            // (The draw is part of the time to the next one; the shot is worth the same.)
-            let cost = f64::from(d.special.cost).min(q.floor());
-            let share = if d.special.count > 1 {
-                (cost / f64::from(d.special.count)).min(1.0)
-            } else {
-                1.0
-            };
-            let lands = play.special_lands * share;
-            out.damage += mult * power * lands;
-            out.hits += play.accuracy * lands;
-            out.heavy += play.accuracy;
-            q -= cost;
-            busy = f64::from(p.weapon.cooldown.max(d.draw_secs));
+        let act = shooting && dashing <= 0.0;
+        let pressed = act && !holding && s.ready();
+        holding = if draw {
+            (holding || pressed) && !s.full(&d)
         } else {
-            let last = p.weapon.combo > 1 && q < 2.0;
-            let finisher = if last {
-                f64::from(p.weapon.finisher_pct) / 100.0
+            false
+        };
+        let t = Trigger {
+            pressed,
+            held: holding,
+            free: dashing <= 0.0,
+            dashed,
+            // (Spread evenly: one tick in so many.)
+            still: f64::from(tick % 20) < play.still * 20.0,
+            ..Trigger::default()
+        };
+        let Some(l) = s.step(&d, &tune, t, DT).loose else {
+            continue;
+        };
+        if s.quiver.cur == 0 {
+            shooting = !volleys;
+        }
+        let one = play.accuracy * play.worth(&d, l.draw, tune.reach);
+        if l.full {
+            let fan = if l.count > 1 {
+                play.fan_lands * f64::from(l.count) / f64::from(d.special.count)
             } else {
                 1.0
             };
-            out.damage += mult * finisher * f64::from(d.min_power_pct) / 100.0;
+            let splinters = if d.special.burst_shards > 0 {
+                play.fan_lands * f64::from(super::ranged::SHARD_PCT) / 100.0
+            } else {
+                0.0
+            };
+            out.damage += one * power * (fan + splinters);
+            out.hits += play.accuracy * fan;
+            out.heavy += play.accuracy;
+        } else {
+            let finisher = if l.last { p.weapon.finisher_pct } else { 100 };
+            out.damage += one * f64::from(finisher) / 100.0;
             out.hits += play.accuracy;
-            q -= 1.0;
-            busy = f64::from(p.weapon.cooldown);
         }
-        q += play.accuracy * play.sweet * f64::from(d.bounce_refund);
-        since = 0.0;
-        if q < 1.0 {
-            waiting = true;
+        refunds += play.accuracy * play.skipped * f64::from(d.bounce_refund);
+        if refunds >= 1.0 {
+            refunds -= 1.0;
+            s.quiver.give(1);
         }
     }
+    let secs = f64::from(TICKS) / 60.0;
     Volley {
-        damage: out.damage / SECS,
-        hits: out.hits / SECS,
-        heavy: out.heavy / SECS,
+        damage: out.damage / secs,
+        hits: out.hits / secs,
+        heavy: out.heavy / secs,
     }
 }
 

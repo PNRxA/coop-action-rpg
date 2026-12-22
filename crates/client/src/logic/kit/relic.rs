@@ -15,8 +15,7 @@ use crate::logic::stats::StatBlock;
 pub struct RelicBonuses {
     pub kindle_on_hit_pct: i32,
     pub air_dashes: i32,
-    /// Power (percent of Attack) of the wave melee swings throw at full HP (shots never do);
-    /// 0 = off.
+    /// Power (percent of Attack) of the wave every swing or shot throws at full HP; 0 = off.
     pub full_hp_wave: i32,
     pub thorns_pct: i32,
     pub magnet_pct: i32,
@@ -485,7 +484,7 @@ pub fn describe(def: &RelicDef) -> Vec<String> {
             match e.kind {
                 EffectKind::KindleOnHitPct => format!("+{v}% kindle from hits"),
                 EffectKind::AirDashes => format!("+{v} air dash"),
-                EffectKind::FullHpWave => format!("Full HP: melee swings throw a wave ({v}% ATK)"),
+                EffectKind::FullHpWave => format!("Full HP: attacks throw a wave ({v}% ATK)"),
                 EffectKind::ThornsPct => format!("Thorns: {v}% of damage taken"),
                 EffectKind::MagnetPct => format!("+{v}% pickup reach"),
                 EffectKind::CoinPct => format!("+{v}% coins"),

@@ -773,20 +773,29 @@ fn forged_sets_at_the_cap() {
         let secs = boss_hp / total(&set(level, w, a));
         eprintln!("falselight in {name}: {secs:.0} s");
     }
-    for i in 0..8u16 {
-        let (four, five) = (set(SIM_MAX, 1421 + i, 1521), set(SIM_MAX, 1431 + i, 1531));
+    for class in super::stats::WeaponClass::ALL {
+        let (w4, w5) = (weapon_of(class, 4), weapon_of(class, 5));
+        let armed = |weapon, armour| {
+            let mut c = model::typical_with(SIM_MAX, class);
+            for (slot, def) in [
+                (EquipSlot::Weapon, weapon),
+                (EquipSlot::Head, armour),
+                (EquipSlot::Body, armour + 1),
+                (EquipSlot::Legs, armour + 2),
+            ] {
+                model::wear(&mut c, slot, def, Rarity::Rare, SIM_MAX);
+            }
+            c
+        };
+        let (four, five) = (armed(w4, 1521), armed(w5, 1531));
         let dps = total(&five) / total(&four);
         let (p4, p5) = (four.combat(), five.combat());
         let hp = f64::from(p5.max_hp) / f64::from(p4.max_hp);
         eprintln!(
             "{:<24} dps x{dps:.2}, max hp x{hp:.2}",
-            Item::new(1431 + i, 1).display_name()
+            Item::new(w5, 1).display_name()
         );
-        assert!(
-            (1.05..=1.35).contains(&dps),
-            "weapon {}: x{dps:.2}",
-            1431 + i
-        );
+        assert!((1.05..=1.35).contains(&dps), "weapon {w5}: x{dps:.2}");
         assert!((1.02..=1.25).contains(&hp), "max hp x{hp:.2}");
     }
 }
@@ -843,25 +852,63 @@ fn class_dps(level: u16, tier: usize, stance: model::Stance) -> (f64, f64, [f64;
     let mean = melee.len() as f64 / melee.iter().map(|d| 1.0 / d).sum::<f64>();
     (melee[0], mean, W::RANGED.map(dps))
 }
+/// Ranged weapons kill as fast as melee ones, give or take: within 15% of the short blade the
+/// model plays and of the mean of the eight melee classes, at every tier; bosses played from
+/// the greatest distance take 5-20% longer than the melee average. Ratios only: the bounds hold
+/// whatever a point of Attack is worth.
 #[test]
-fn ranged_print() {
-    for (level, tier) in [(5, 1), (10, 1), (15, 2), (30, 3), (42, 3), (44, 4), (50, 5), (56, 5)] {
-        for st in [model::Stance::Ordinary, model::Stance::Safe] {
-        let (sb, mean, r) = class_dps(level, tier, st);
-        eprintln!("L{level} T{tier} {st:?}: sb {sb:.0} mean/sb {:.2} | vs sb {:?} | vs mean {:?}", mean / sb,
-            r.map(|d| (100.0 * sb / d).round()), r.map(|d| (100.0 * mean / d).round()));
-        }
-    }
-}
-#[test]
-fn habit_print() {
-    for class in super::stats::WeaponClass::RANGED {
-        for l in [5, 50] {
-            eprintln!("H level {l}");
-            let c = armed(l, 1, class);
-            for st in [model::Stance::Ordinary, model::Stance::Safe] {
-                model::basic_in(&c, &c.bonuses(), st);
+fn ranged_keeps_pace_with_melee() {
+    use model::Stance;
+    let pct = |r: f64| (r * 100.0).round();
+    eprintln!("time to kill, melee = 100       vs short blade           vs melee mean");
+    eprintln!("lvl tier                     bow arbalest sling      bow arbalest sling");
+    let mut out = Vec::new();
+    for (level, tier) in [(5, 1), (15, 2), (30, 3), (42, 3), (44, 4), (50, 5), (56, 5)] {
+        let (blade, mean, ranged) = class_dps(level, tier, Stance::Ordinary);
+        let vs = |m: f64| ranged.map(|d| m / d);
+        let (a, b) = (vs(blade), vs(mean));
+        eprintln!(
+            "{level:>3} {tier:<4} {:>24} {:>6} {:>6} {:>10} {:>6} {:>6}",
+            pct(a[0]),
+            pct(a[1]),
+            pct(a[2]),
+            pct(b[0]),
+            pct(b[1]),
+            pct(b[2])
+        );
+        for (who, r) in [("short blade", a), ("melee mean", b)] {
+            for (i, r) in r.into_iter().enumerate() {
+                if !(0.85..=1.15).contains(&r) {
+                    out.push(format!("level {level}: ranged {i} x{r:.2} of the {who}"));
+                }
             }
         }
     }
+    eprintln!("bosses, from safety          bow arbalest sling");
+    for (key, _, level) in model::bosses() {
+        let tier = match level {
+            0..=13 => 1,
+            14..=29 => 2,
+            30..=43 => 3,
+            44..=49 => 4,
+            _ => 5,
+        };
+        let (blade, mean, ranged) = class_dps(level, tier, Stance::Safe);
+        // The reference is halfway between the two (in seconds). Their hittable share of the
+        // fight is taken as the melee one: what a shooter gains on a gliding boss goes into
+        // keeping away.
+        let r = ranged.map(|d| d.recip() / ((blade.recip() + mean.recip()) / 2.0));
+        eprintln!(
+            "{key:<12} {level:>3} {:>15} {:>6} {:>6}",
+            pct(r[0]),
+            pct(r[1]),
+            pct(r[2])
+        );
+        for (i, r) in r.into_iter().enumerate() {
+            if !(1.05..=1.20).contains(&r) {
+                out.push(format!("{key}: ranged {i} x{r:.2} from safety"));
+            }
+        }
+    }
+    assert!(out.is_empty(), "{}", out.join("\n"));
 }

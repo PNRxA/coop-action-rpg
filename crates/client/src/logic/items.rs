@@ -604,7 +604,7 @@ pub const ITEM_DB: &[ItemDef] = &[
         "Millwright's Arbalest",
         Arbalest,
         5,
-        &[(ATK, 7)],
+        &[(ATK, 8)],
         "Built to lift grain. It lifts most things.",
     ),
     ranged_weapon(
@@ -1292,7 +1292,10 @@ mod tests {
         let bow = tooltip(&Item::new(131, 1), Some(&old), 5);
         assert!(bow.iter().any(|(t, _)| t.contains("Quiver 5")));
         assert!(bow.iter().any(|(t, _)| t.contains("after a dash")));
-        assert!(!bow.iter().any(|(t, _)| t.contains("Reach") || t.contains("Swing")));
+        assert!(
+            !bow.iter()
+                .any(|(t, _)| t.contains("Reach") || t.contains("Swing"))
+        );
         assert!(!lines.iter().any(|(t, _)| t.contains("Quiver")));
         let pot = tooltip(&Item::new(RED_TONIC, 3), None, 1);
         assert!(pot.iter().any(|(t, _)| t.contains("35%")));
