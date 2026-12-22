@@ -90,6 +90,9 @@ pub struct EnemyNode {
     warn: Option<LoopSprite>,
     shield: Option<Gd<Polygon2D>>,
     aura: Option<Gd<Polygon2D>>,
+    /// The line a hanging boss (the Counterpoise) is drawn on, from the top of its cell up into the
+    /// rock: outline and core, and where it leaves each frame (px from the feet; none: snapped).
+    hung: Option<([Gd<Line2D>; 2], Vec<Option<f32>>)>,
     /// Boss ground warning under the slam.
     ground_warn: Option<SheetSprite>,
     /// Aim line of line attacks (rake, hook, swoop, a squall's drop) during their telegraph.
@@ -429,6 +432,22 @@ impl EnemyNode {
             self.aim_line = Some(l);
         }
 
+        if def.is_boss() && def.ai.boss.style == "scales" {
+            let tops = self.sprite.as_ref().map(line_tops).unwrap_or_default();
+            let lines = [(4.0, [21, 15, 34]), (2.0, [220, 210, 196])].map(|(w, [r, g, b])| {
+                let mut l = Line2D::new_alloc();
+                l.set_width(w);
+                l.set_default_color(Color::from_rgba8(r, g, b, 255));
+                l.set_material(&super::lighting::soft_material());
+                // (Behind the rock, so the ceiling hides where it ends.)
+                l.set_z_as_relative(false);
+                l.set_z_index(super::zone_view::z::TERRAIN - 1);
+                l.set_visible(false);
+                l
+            });
+            self.hung = Some((lines, tops));
+        }
+
         // Marked spots: where a thudkin comes down, where a hole steps out.
         match def.archetype {
             Archetype::Leaper => {
@@ -502,6 +521,11 @@ impl EnemyNode {
         if let Some(l) = &self.aim_line {
             let l = l.clone();
             self.base_mut().add_child(&l);
+        }
+        if let Some((lines, _)) = &self.hung {
+            for l in lines.clone() {
+                self.base_mut().add_child(&l);
+            }
         }
         let marks = [
             self.mark.as_ref().map(|m| m.sprite.clone().upcast()),
@@ -1276,16 +1300,14 @@ impl EnemyNode {
             v.set_scale(Vector2::new(facing * sx * scale, sy * scale));
             v.set_position(Vector2::new(shake, 0.0));
         }
-        let size = self.brain.size();
         if let Some(w) = &mut self.warn {
             w.sprite.set_visible(telegraph);
             if telegraph {
-                let top = if hanging {
-                    12.0
-                } else {
-                    -size.y * scale - 11.0
-                };
-                w.sprite.set_position(Vector2::new(0.0, top.round()));
+                // Over what is drawn, not over the hurtbox: raised fists, wings and lines go higher.
+                let [x, y] = self.brain.warn_at();
+                let top = if hanging { 12.0 } else { y * scale - 11.0 };
+                w.sprite
+                    .set_position(Vector2::new((x * facing * scale).round(), top.round()));
                 w.advance(dt);
             }
         }
@@ -1304,6 +1326,24 @@ impl EnemyNode {
                 // Linked wardens, and foes in cover from far shots: a pale ward, breathing.
                 let a = 0.16 + 0.08 * (self.clock * 3.0).sin().abs();
                 sh.set_color(Color::from_rgba(0.7, 1.0, 0.92, a));
+            }
+        }
+        if let Some((lines, tops)) = &mut self.hung {
+            let frame = self.sprite.as_ref().map_or(0, |s| s.sprite.get_frame());
+            let top = tops
+                .get(frame as usize)
+                .copied()
+                .flatten()
+                .filter(|_| alive);
+            for l in lines {
+                l.set_visible(top.is_some());
+                if let Some(x) = top {
+                    let x = x * facing + shake;
+                    l.set_points(&PackedVector2Array::from([
+                        Vector2::new(x, -157.0),
+                        Vector2::new(x, -620.0),
+                    ]));
+                }
             }
         }
         let feet_line = self.feet();
@@ -1484,6 +1524,26 @@ impl EnemyNode {
             }
         }
     }
+}
+
+/// Where the line a boss hangs on leaves the top of every frame (px from the feet, facing right).
+fn line_tops(s: &SheetSprite) -> Vec<Option<f32>> {
+    let d = &s.def;
+    let (w, h) = (d.cell[0] as i32, d.cell[1] as i32);
+    let Some(img) = s.sprite.get_texture().and_then(|t| t.get_image()) else {
+        return Vec::new();
+    };
+    (0..(d.columns * d.rows()) as i32)
+        .map(|f| {
+            let (x0, y) = (f % d.columns as i32 * w, f / d.columns as i32 * h + 1);
+            let (mut n, mut sum) = (0, 0);
+            for x in (0..w).filter(|x| img.get_pixel(x0 + x, y).a > 0.5) {
+                n += 1;
+                sum += x;
+            }
+            (n > 0).then(|| (sum as f32 / n as f32 + 0.5) - d.anchor[0])
+        })
+        .collect()
 }
 
 #[cfg(test)]

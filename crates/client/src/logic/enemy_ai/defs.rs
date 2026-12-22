@@ -706,6 +706,10 @@ pub struct EnemyDef {
     /// Same while hanging from a ceiling (droppers).
     #[serde(default)]
     pub sprite_feet_hanging: Option<[f32; 2]>,
+    /// Where its warning mark stands while it winds up, over the feet, facing right (none: on top of the
+    /// hurtbox; for poses drawn higher than that).
+    #[serde(default)]
+    pub warn_at: Option<[f32; 2]>,
     /// Contact box = hurtbox shrunk by this much on each side (big bodies).
     #[serde(default)]
     pub contact_inset: f32,

@@ -2129,6 +2129,7 @@
       "name": "Thudkin",
       "archetype": "leaper",
       "sprite": "thudkin",
+      "warn_at": [10, -36],
       "size": [
         22,
         22
@@ -2175,6 +2176,7 @@
       "name": "Glintwing",
       "archetype": "sniper",
       "sprite": "glintwing",
+      "warn_at": [0, -32],
       "size": [
         22,
         14
@@ -2229,6 +2231,7 @@
       "name": "Lacuna",
       "archetype": "blinker",
       "sprite": "lacuna",
+      "warn_at": [0, -46],
       "size": [
         14,
         34
@@ -2288,6 +2291,7 @@
       "name": "Lintelhob",
       "archetype": "bearer",
       "sprite": "lintelhob",
+      "warn_at": [0, -40],
       "size": [
         28,
         26
@@ -2340,6 +2344,7 @@
       "name": "Lodehulk",
       "archetype": "crusher",
       "sprite": "lodehulk",
+      "warn_at": [0, -62],
       "size": [
         32,
         42
@@ -2383,6 +2388,7 @@
       "name": "Splicer",
       "archetype": "splicer",
       "sprite": "splicer",
+      "warn_at": [0, -38],
       "size": [
         16,
         22
@@ -2424,6 +2430,7 @@
       "name": "The Assayer",
       "archetype": "blinker",
       "sprite": "assayer",
+      "warn_at": [0, -60],
       "size": [
         18,
         40
@@ -2499,6 +2506,7 @@
       "name": "The Counterpoise",
       "archetype": "boss",
       "sprite": "counterpoise",
+      "warn_at": [-26, -132],
       "size": [
         56,
         84

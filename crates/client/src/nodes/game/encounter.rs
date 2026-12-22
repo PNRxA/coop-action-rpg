@@ -431,7 +431,9 @@ impl Game {
             if held.is_some() {
                 tied.push(to);
             }
-            lines.push((*id, e.center(), friend.bind().center(), k));
+            // (Out of its hand, so the thread never lies over its face.)
+            let hand = e.feet() + V2::new(12.0 * f32::from(b.facing), -9.0);
+            lines.push((*id, hand, friend.bind().center(), k));
         }
         for (id, e) in s.enemies.iter_mut() {
             let on = tied.contains(&id.0);
@@ -458,7 +460,7 @@ impl Game {
             };
             // Oxblood; thin and reaching while it is being tied.
             let a = if k >= 1.0 { 1.0 } else { 0.55 };
-            l.set_modulate(Color::from_rgba(0.85, 0.16, 0.24, a));
+            l.set_modulate(Color::from_rgba(1.0, 0.45, 0.45, a));
             let end = from.lerp(to, k);
             let pts = vec![crate::nodes::gv(from), crate::nodes::gv(end)];
             l.bind_mut().set_line(pts, false, dt);

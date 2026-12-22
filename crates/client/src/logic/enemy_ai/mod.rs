@@ -833,6 +833,15 @@ impl EnemyBrain {
         }
     }
 
+    /// Where its warning mark stands (unscaled px from the feet, facing right).
+    pub fn warn_at(&self) -> [f32; 2] {
+        // (Spinning low, the Counterpoise is a third of its height.)
+        if self.n == AttackId::Whirl {
+            return [0.0, -64.0];
+        }
+        self.def.warn_at.unwrap_or([0.0, -self.def.size[1]])
+    }
+
     /// Visual scale.
     pub fn visual_scale(&self) -> f32 {
         if self.elite.is_elite() {
