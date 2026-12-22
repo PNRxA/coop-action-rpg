@@ -91,8 +91,8 @@ def rows():
         else:
             add(name, key if key != "marks" else "npcs/marks (quest marks)", f"{frames(e)} frames", rel in files, owner)
     for layer, v in load("characters/parts.json")["layers"].items():
-        add("Paper doll", layer, f"{len(v['variants'])} variants x 80 frames", False, "doll")
-    add("Paper doll", "ui/cosmetics thumbs (derived)", "302 cells", False, "doll")
+        add("Paper doll", layer, f"{len(v['variants'])} variants x 80 frames", True, "doll")
+    add("Paper doll", "ui/cosmetics thumbs (derived)", "302 cells", True, "doll")
     kinds = {}
     for it in load("ui/ui.json")["icons"]["items"]:
         kinds.setdefault(it["id"].split("_")[0], []).append(it["id"])

@@ -59,7 +59,7 @@ LOOKS = {
     # Hesper Marl, Ferrykeeper of Lantern Quay: elderly, tarred longcoat, brass half-moon
     # spectacles, a silver bun and the ferry pole with its lamp.
     "marl": {"body": (1, hx("d8a888")), "face": (5, None), "mouth": (1, None), "brows": (1, hx("d8dce0")),
-             "hair": (21, hx("e4e6ea")),
+             "hair": (21, hx("e4e6ea")), "face_acc": (11, TBRASS_R[5]),
              "top": (31, hx("5a4644")), "bottom": (26, hx("3a3034"))},
     # Dregs, wreck-diver: young, freckled, a patched diving helmet pushed back, a bulging net bag.
     "dregs": {"body": (1, hx("a86a48")), "face": (8, None), "hair": (20, hx("d8743c")),
@@ -222,27 +222,17 @@ def _acc_corra(p, sk, f, talk):
 
 
 def _acc_marl(p, sk, f, talk):
-    # Brass half-moon spectacles low on the nose, a pinned bun, a coral scarf, and the ferry
-    # pole, taller than its keeper, its crook hung with a drowned light.
+    # A pinned bun, a coral scarf, and the ferry pole, taller than its keeper, its crook hung with a
+    # drowned light. (The half-moon spectacles are the doll's own.)
     nx, ny = sk.neck
-    hf = P.head_frame(sk)
-    q = hf.p(1.2, 0.9)
-    ax, ay = int(math.floor(q[0])), int(math.floor(q[1]))
-    skin = p.rect(ax, ay - 1, ax + 4, ay + 1) & (p.rgba[..., 3] > 0)
-    p.put(skin, hx("d8a888"))
-    p.put(p.rect(ax, ay - 1, ax + 4, ay - 1) & skin, hx("b08468"))          # lined brow
-    for x in (1, 3):                                                       # eyes over the rims
-        p.put(p.px(ax + x, ay) & skin, INK)
-        p.put(p.px(ax + x, ay + 1) & skin, TBRASS_R[5])
-    for x in (0, 2, 4):
-        p.put(p.px(ax + x, ay) & skin, TBRASS_R[4])
-    p.put(p.px(ax - 1, ay), TBRASS_R[3])
-    bun = p.ell(sk.head[0] - 3.6, sk.head[1] - 8.0, 2.9, 2.5)
+    hx0, hy0 = int(sk.head[0]), int(sk.head[1])
+    bun = p.ell(hx0 - 3.0, hy0 - 8.5, 2.9, 2.6)
     p.seg(bun, ramp(hx("7c7f8a"), hx("a4a8b2"), hx("cfd2d8"), hx("eef0f2"), WHITE), outline_color=TIDE_OUT)
-    p.put(p.line((sk.head[0] - 6, sk.head[1] - 10), (sk.head[0] - 1, sk.head[1] - 7)), TBRASS_R[4])
-    p.put(p.rect(nx - 2, ny - 1, nx + 3, ny), hx("a84c4a"))
-    p.put(p.rect(nx - 1, ny - 1, nx + 3, ny - 1), hx("d07a62"))
-    p.put(p.px(nx - 3, ny) | p.px(nx - 4, ny + 1) | p.px(nx - 4, ny + 2) | p.px(nx - 3, ny + 3), hx("a84c4a"))
+    p.put(p.line((hx0 - 5, hy0 - 8), (hx0 + 1, hy0 - 6)), TBRASS_R[4])
+    scarf = p.ell(hx0 - 0.5, hy0 + 6.5, 4.2, 1.6) | p.rect(hx0 - 5, hy0 + 7, hx0 - 4, hy0 + 11)
+    p.put(scarf, hx("a84c4a"))
+    p.put(scarf & R.shift(~scarf, 0, 1), hx("d07a62"))
+    p.put(p.rect(hx0 - 5, hy0 + 11, hx0 - 4, hy0 + 11), hx("7a3440"))
     # coat buttons
     for k in (4, 7, 10):
         p.put(p.px(nx + 2, ny + k), TBRASS_R[5])

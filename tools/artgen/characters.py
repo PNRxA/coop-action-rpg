@@ -25,7 +25,6 @@ import numpy as np
 from PIL import Image
 
 import parts as P
-import parts_extra as PX
 import rig
 
 SLOT = {"body": "appearance", "face": "appearance", "hair": "appearance", "hair_back": "appearance",
@@ -70,64 +69,73 @@ def _pattern_codes(cv, anchor):
 PATTERNED = ("top", "bottom", "cape", "headgear", "hip", "face_acc")
 
 
+def render_cell(layer, vi, sk, bcv=None):
+    """(RGBA, dye mask) of one frame."""
+    cv = P.render_part(layer, vi, sk, bcv)
+    m = np.zeros((rig.CELL, rig.CELL, 4), dtype=np.uint8)
+    m[..., :3] = cv.dye
+    if layer in PATTERNED:
+        m[..., 3] = _pattern_codes(cv, sk.head if layer == "headgear" else sk.hip)
+    m[~cv.drawn] = 0
+    return cv.rgba, m
+
+
 def render_sheet(layer, vi, frames=None):
     """(sheet RGBA, dye mask RGBA or None) for one variant."""
     frames = frames or _frames()
     sheet = np.zeros((SHEET_H, SHEET_W, 4), dtype=np.uint8)
     mask = np.zeros((SHEET_H, SHEET_W, 4), dtype=np.uint8)
     for row, col, sk, bcv in frames:
-        cv = P.render_part(layer, vi, sk, bcv)
         y, x = row * rig.CELL, col * rig.CELL
-        sheet[y:y + rig.CELL, x:x + rig.CELL] = cv.rgba
-        opaque = cv.rgba[..., 3] > 0
-        m = np.zeros((rig.CELL, rig.CELL, 4), dtype=np.uint8)
-        m[..., :3] = cv.dye
-        anchor = sk.head if layer == "headgear" else sk.hip
-        if layer in PATTERNED:
-            m[..., 3] = _pattern_codes(cv, anchor)
-        m[~opaque] = 0
-        mask[y:y + rig.CELL, x:x + rig.CELL] = m
-    if not mask.any():
-        mask = None
-    return sheet, mask
+        sheet[y:y + rig.CELL, x:x + rig.CELL], mask[y:y + rig.CELL, x:x + rig.CELL] = render_cell(layer, vi, sk, bcv)
+    return sheet, mask if mask.any() else None
 
 
-# Headgear that sits on the hair instead of over it (bands, circlets, crowns, goggles): the
-# hair stays whole. Every other hat gets a hair mask (`headgear_NN_hair.png`).
-HAIR_KEEP = {"Headband", "Silver Circlet", "Leaf Crown", "Delver Goggles", "Flower Crown",
-             "Geode Circlet", "Emberlore Circlet", "Barkhide Antler Crown", "Paper Party Crown",
-             "Seal-Bearer's Circlet", "Beacon Crown"}
+def hair_cut(entry, hat, sk):
+    """Where the hat of table row `entry` hides the hair in one frame (bool mask, or None): `hat` is
+    its RGBA cell. How a hat treats the hair is the row's third field:
+
+    - "press" (default): the hat sits on the hair. Hair above the hat's lower edge is hidden, also
+      beside a small hat, where the edge is carried on level.
+    - "keep": bands, circlets, crowns, goggles: the hair stays whole.
+    - "tuck": hoods and closed helms: all hair is inside, except what shows in the face opening.
+
+    A hat knocked off the head cuts nothing."""
+    mode = entry[2] if len(entry) > 2 else "press"
+    a = hat[..., 3] > 0
+    if mode == "keep" or sk.pose.hat is not None or not a.any():
+        return None
+    C = rig.CELL
+    hx_, hy_ = int(sk.head[0]), int(sk.head[1])
+    ys, xs = np.nonzero(a)
+    cut = np.zeros((C, C), dtype=bool)
+    if mode == "tuck":
+        cut[:] = True
+        for y in range(hy_ - 5, min(C, hy_ + 6)):         # the opening: in front of the hat's edge
+            row = np.nonzero(a[y, :hx_ + 6])[0]
+            row = row[row <= hx_ + 3]
+            if len(row):
+                cut[y, row.max() + 1:] = a[:y, row.max() + 1:].sum(axis=0) == 0
+        return cut
+    edge = {int(x): int(ys[xs == x].max()) for x in np.unique(xs)}
+    left, right = min(edge), max(edge)
+    for x in range(C):
+        if x < left or x > right:                         # beside the hat: its lower edge near there
+            near = [v for k, v in edge.items() if abs(k - min(max(x, left), right)) <= 3]
+        else:
+            near = [edge[min(edge, key=lambda k: (abs(k - x), k))]]
+        cut[:max(near) + 1, x] = True
+    return cut
 
 
-def hair_cut_sheet(sheet, frames):
-    """Per-hat hair mask (alpha 255 = hide hair / hair_back there), frame by frame, from the
-    hat's own pixels: in every column the hat covers, hair above the hat's lowest pixel is
-    under (or poking through) it; near the head, hair rising above the hat's top is cut too.
-    Only around the head and only while the hat is on it (a hat knocked off in the death row
-    cuts nothing)."""
+def hair_cut_sheet(entry, sheet, frames):
     out = np.zeros_like(sheet)
     C = rig.CELL
     for row, col, sk, _ in frames:
-        y0, x0 = row * C, col * C
-        hat = sheet[y0:y0 + C, x0:x0 + C, 3] > 0
-        if not hat.any():
-            continue
-        hx_, hy_ = sk.head
-        ys, xs = np.nonzero(hat)
-        if abs(xs.mean() - hx_) > 9 or abs(ys.mean() - hy_) > 11:
-            continue                       # knocked off: lying away from the head
-        cut = np.zeros((C, C), dtype=bool)
-        near = np.zeros((C, C), dtype=bool)
-        near[max(0, int(hy_) - 18):min(C, int(hy_) + 10), max(0, int(hx_) - 13):min(C, int(hx_) + 14)] = True
-        top = ys.min()
-        for x in np.unique(xs):
-            bottom = ys[xs == x].max()
-            cut[:bottom + 1, x] = True
-        cut[:top, :] |= True
-        cut &= near & ~hat
-        m = np.zeros((C, C, 4), dtype=np.uint8)
-        m[cut] = (255, 255, 255, 255)
-        out[y0:y0 + C, x0:x0 + C] = m
+        box = np.s_[row * C:(row + 1) * C, col * C:(col + 1) * C]
+        cut = hair_cut(entry, sheet[box], sk)
+        if cut is not None:
+            out[box][cut] = 255
     return out if out[..., 3].any() else None
 
 
@@ -173,8 +181,8 @@ def write_sheets(out_root, only=None, frames=None):
             Image.fromarray(mask, "RGBA").save(mpath)
             write_image_import(mpath)
             written.add(mpath)
-        if layer == "headgear" and P.VARIANTS[layer][vi][0] not in HAIR_KEEP:
-            cut = hair_cut_sheet(sheet, frames)
+        if layer == "headgear":
+            cut = hair_cut_sheet(P.VARIANTS[layer][vi], sheet, frames)
             if cut is not None:
                 cpath = os.path.join(d, stem + "_hair.png")
                 Image.fromarray(cut, "RGBA").save(cpath)
@@ -229,11 +237,11 @@ def build(out_root, written=None):
                 backs = {e[2] for e in P.VARIANTS["hair_back"]}
                 item["hair_back"] = f"hair_back_{i + 1:02d}" if i + 1 in backs else None
             item["slot"] = SLOT[layer]
-            if layer in PX.RARITY and i < len(PX.RARITY[layer]):
-                item["rarity"] = PX.RARITY[layer][i]
+            if layer in P.RARITY and i < len(P.RARITY[layer]):
+                item["rarity"] = P.RARITY[layer][i]
                 item["icon"] = {"sheet": "res://assets/ui/icons.png", "id": item["id"]}
-            if layer == "weapon" and i < len(PX.WEAPON_INFO):
-                cls, reach, feel = PX.WEAPON_INFO[i]
+            if layer == "weapon" and i < len(P.WEAPON_INFO):
+                cls, reach, feel = P.WEAPON_INFO[i]
                 item["weapon_class"] = cls
                 item["reach_px"] = reach
                 item["feel"] = feel

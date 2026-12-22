@@ -630,7 +630,7 @@ impl ProfCatalog {
             .or_else(|| self.consumable(id).map(|c| c.value))
     }
 
-    /// Icon atlas key (`assets/ui/ui.json`, tools/artgen `prof_art.py`).
+    /// Icon atlas key (`assets/ui/ui.json`, tools/artgen `icon_names.py`).
     pub fn icon(&self, id: DefId) -> Option<&str> {
         self.material(id)
             .map(|m| m.icon.as_str())
