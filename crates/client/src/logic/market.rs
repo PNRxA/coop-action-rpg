@@ -169,15 +169,30 @@ pub fn can_buy(c: &Character, g: &Good, coming: &[Item]) -> Result<(), MarketErr
     if c.coins < g.price {
         return Err(MarketError::NotEnoughCoins(g.price));
     }
+    has_room(c, std::slice::from_ref(&g.item), coming)
+}
+
+/// Whether the bag holds `items` too once everything `coming` is there. (What the server hands
+/// over is this character's; without room it would lie where nobody can reach it.)
+pub fn has_room(c: &Character, items: &[Item], coming: &[Item]) -> Result<(), MarketError> {
     let mut bag = c.bag.clone();
-    let fits = coming
+    if coming
         .iter()
-        .chain(std::iter::once(&g.item))
-        .all(|it| bag.add(it.clone()).is_ok());
-    if fits {
+        .chain(items)
+        .all(|it| bag.add(it.clone()).is_ok())
+    {
         Ok(())
     } else {
         Err(MarketError::BagFull)
+    }
+}
+
+/// How far the amount buttons move for coins.
+pub fn coin_steps(purse: u32) -> [u32; 3] {
+    match purse {
+        0..=1000 => [1, 10, 100],
+        1001..=20_000 => [10, 100, 1000],
+        _ => [100, 1000, 10_000],
     }
 }
 

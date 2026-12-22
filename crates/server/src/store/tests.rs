@@ -732,3 +732,94 @@ fn records_without_a_market_load() {
     assert_eq!(old.places, c.places);
     assert!(old.market == Default::default() && old.chest_log.is_empty());
 }
+
+/// A request belongs to a character's save. However much the same player asks with another
+/// character meanwhile, it is still answered, not carried out again.
+#[test]
+fn another_characters_requests_dont_push_an_answer_out() {
+    use super::core::{ANSWERING_CHARACTERS, ANSWERS};
+    let mut c = world_of(&[1]);
+    let l = ask(1, thing("ore"), StoreOp::MarketList { price: 80 });
+    c.request(who(1), "P1", l.clone(), 5);
+    let alt = Who {
+        character: 7,
+        ..who(1)
+    };
+    for n in 0..ANSWERS as u64 + 50 {
+        c.request(alt, "P1", put(100 + n, 0, chest()), 6);
+    }
+    let again = c.request(who(1), "P1", l, 7);
+    assert!(!again.changed && answer(&again) == StoreAnswer::Done);
+    assert_eq!(c.market.listings.len(), 1);
+    // Made-up characters don't fill the record.
+    for n in 0..200 {
+        let odd = Who {
+            character: 1000 + n,
+            ..who(1)
+        };
+        c.request(odd, "P1", put(9000 + n, 0, chest()), 8);
+    }
+    let kept = &c.players[&who(1).player].answers;
+    assert_eq!(kept.len(), ANSWERING_CHARACTERS);
+}
+
+#[test]
+fn history_gives_way_and_one_player_cannot_fill_the_chest() {
+    use super::core::{MAX_SHARED_BYTES, MAX_SHARED_FROM_ONE};
+    use super::market::MAX_SALE_BYTES;
+    let mut c = world_of(&(1..=20).collect::<Vec<u8>>());
+    let big = "x".repeat(1000);
+    let mut id = 0;
+    for round in 0..30 {
+        for n in 1..=19 {
+            id += 2;
+            let l = ask(id, thing(&big), StoreOp::MarketList { price: 1 });
+            c.request(who(n), "S", l, 5 + round);
+            let listing = c.market.listings[0].id;
+            let b = ask(id + 1, coins(1), StoreOp::MarketBuy { listing });
+            assert_eq!(
+                answer(&c.request(who(20), "B", b, 5 + round)),
+                StoreAnswer::Done
+            );
+            let got: Vec<u64> = c.undelivered(who(20)).iter().map(|d| d.id).collect();
+            c.confirm(who(20), &got);
+        }
+    }
+    let sales: Vec<_> = c.market.tills.values().flat_map(|t| &t.sales).collect();
+    let bytes: usize = sales.iter().map(|s| s.item.len()).sum();
+    assert!(
+        bytes <= MAX_SALE_BYTES && bytes > MAX_SALE_BYTES / 2,
+        "{bytes}"
+    );
+    assert!(sales.iter().all(|s| s.at > 5), "the oldest went");
+    let full = StoreAnswer::Refused(StoreRefusal::Full);
+    for n in 0..MAX_SHARED_FROM_ONE as u64 {
+        assert_eq!(
+            answer(&c.request(who(1), "P1", put(9000 + n, 1, chest()), 90)),
+            StoreAnswer::Done
+        );
+    }
+    assert_eq!(
+        answer(&c.request(who(1), "P1", put(9900, 1, chest()), 90)),
+        full
+    );
+    let heap = |id| {
+        let give = Goods {
+            items: vec![big.clone(); 16],
+            coins: 0,
+        };
+        let op = StoreOp::Put {
+            to: chest(),
+            tag: "chest".into(),
+            note: String::new(),
+        };
+        ask(id, give, op)
+    };
+    let mut taken = 0;
+    for n in 0..40u64 {
+        let p = 2 + (n % 10) as u8;
+        taken +=
+            usize::from(answer(&c.request(who(p), "P", heap(9950 + n), 91)) == StoreAnswer::Done);
+    }
+    assert!((10..=MAX_SHARED_BYTES / 16_000).contains(&taken), "{taken}");
+}

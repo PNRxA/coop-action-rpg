@@ -440,6 +440,13 @@ impl Game {
     /// the chosen one are found again wherever they are now, so that nothing slides under the
     /// player's finger.
     pub(super) fn station_refresh(&mut self) {
+        // Where the focus really is: on a button of the box, a tab, Close (these don't report
+        // it), so that a press meant for Cancel never lands on Buy.
+        if let Some(st) = &mut self.rpg.econ.station
+            && let Some((f, _)) = st.widgets.iter().find(|(_, w)| w.has_focus())
+        {
+            st.focus = *f;
+        }
         let Some(st) = &self.rpg.econ.station else {
             return;
         };

@@ -40,15 +40,31 @@ pub struct Till {
     pub sales: VecDeque<MarketSale>,
 }
 
+/// Bytes of listings (everybody at the market is sent all of them), and of the sales written
+/// down: history, so the oldest give way instead of taking room from goods.
+pub const MAX_LISTING_BYTES: usize = 192 * 1024;
+pub const MAX_SALE_BYTES: usize = 256 * 1024;
+
 impl Market {
+    /// Drops the oldest sales while they take too much room.
+    fn trim_sales(&mut self) {
+        let size = |s: &MarketSale| s.item.len() + s.buyer_name.len() + 32;
+        let mut all: usize = self.tills.values().flat_map(|t| &t.sales).map(size).sum();
+        while all > MAX_SALE_BYTES {
+            let oldest = self
+                .tills
+                .values_mut()
+                .filter(|t| !t.sales.is_empty())
+                .min_by_key(|t| t.sales.back().map_or(0, |s| s.at));
+            let Some(s) = oldest.and_then(|t| t.sales.pop_back()) else {
+                return;
+            };
+            all -= size(&s);
+        }
+    }
+
     pub fn bytes(&self) -> usize {
-        let sales = self.tills.values().flat_map(|t| &t.sales);
-        self.listings
-            .iter()
-            .map(|l| &l.item)
-            .chain(sales.map(|s| &s.item))
-            .map(|i| i.len() + 64)
-            .sum()
+        self.listings.iter().map(|l| l.item.len() + 64).sum()
     }
 
     /// Has something here that would be lost with the player.
@@ -113,6 +129,7 @@ impl Core {
         let all = &self.market.listings;
         if all.len() >= MAX_LISTINGS
             || all.iter().filter(|l| l.seller == who.player).count() >= MAX_LISTINGS_EACH
+            || self.market.bytes() + item.len() + 64 > MAX_LISTING_BYTES
             || self.goods_bytes() + item.len() + 64 > MAX_GOODS_BYTES
         {
             return Err(StoreRefusal::Full);
@@ -168,6 +185,7 @@ impl Core {
         till.sales.push_front(sale.clone());
         till.sales.truncate(MAX_SALES);
         done.sold.push((seller, sale));
+        m.trim_sales();
         self.market_out(who, l, "market/bought", now, done);
         Ok(())
     }

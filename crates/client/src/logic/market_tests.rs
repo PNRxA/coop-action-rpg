@@ -252,3 +252,11 @@ fn what_arrives_unlocks_its_look() {
     assert!(b.owned_looks.contains(&hat.def().unwrap().visual.unwrap()));
     assert!(super::super::shop::bought_here(&b, &hat));
 }
+
+#[test]
+fn coins_move_in_steps_that_suit_the_purse() {
+    for (purse, last) in [(50, 100), (5000, 1000), (90_000, 10_000)] {
+        let s = coin_steps(purse);
+        assert!(s[0] < s[1] && s[1] < s[2] && s[2] == last);
+    }
+}

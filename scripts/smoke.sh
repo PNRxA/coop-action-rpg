@@ -3001,7 +3001,7 @@ stage_market() {
   # Alpha is told on coming back, and collects.
   gd --quit-after 9000 -- --connect="$URL" "${C[@]}" --zone=rootwound --name=Alpha --market-collect --profile=mk-a >"$D/a2.log" 2>&1 &
   A=$!
-  wait_log "$D/a2.log" "Sold while you were away: 1 thing. 80 coins wait at the market" 300 || fail "Alpha was not told"
+  wait_log "$D/a2.log" "Sold at the market: 1 thing. 80 coins wait for you there" 300 || fail "Alpha was not told"
   wait_log "$D/a2.log" "got \`market/coins\`: 80 coins, coins=80" 300 || fail "Alpha did not get the coins"
   wait_log "$D/a2.log" "on offer 1 (ours 1), 0 coins wait" 100 || fail "the rest is not on offer any more"
   sleep 1

@@ -272,7 +272,10 @@ impl Game {
 
     fn store_no_room(&mut self, s: &mut Session) {
         if !std::mem::replace(&mut s.store.told_no_room, true) {
-            s.toast("Something is waiting for you: make room in your bag");
+            self.market_tell(
+                s,
+                "Something is waiting for you: make room in your bag".into(),
+            );
         }
     }
 

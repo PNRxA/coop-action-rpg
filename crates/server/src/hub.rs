@@ -19,7 +19,7 @@
 //! pre-encoded frames into outboxes (no I/O, no awaits), so this is fine for a relay. If it ever
 //! shows up in profiles, shard by world.
 
-use std::collections::{BTreeMap, HashMap, HashSet, VecDeque};
+use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet, VecDeque};
 use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
@@ -51,6 +51,9 @@ const REQUESTS: f32 = 64.0;
 const REQUESTS_PER_SEC: f32 = 16.0;
 /// Without a store, an empty zone's snapshot is kept this long; after that it starts fresh.
 const ZONE_MEMORY: Duration = Duration::from_secs(60 * 60);
+
+/// Shared places and the market are shown to their watchers at most this often.
+const VIEW_EVERY: Duration = Duration::from_millis(300);
 
 struct Member {
     info: PlayerInfo,
@@ -201,6 +204,11 @@ struct World {
     members: BTreeMap<PlayerId, Member>,
     zones: HashMap<String, Zone>,
     keeping: Keeping,
+    /// What its watchers haven't been shown yet, and when they last were ([`Self::send_views`]).
+    stale: BTreeSet<Place>,
+    stale_market: bool,
+    stale_chest: bool,
+    views_at: Option<Instant>,
 }
 
 impl World {
@@ -215,6 +223,10 @@ impl World {
             }
         };
         Self {
+            stale: BTreeSet::new(),
+            stale_market: false,
+            stale_chest: false,
+            views_at: None,
             members: BTreeMap::new(),
             zones: loaded
                 .zones
@@ -328,15 +340,37 @@ impl World {
         }
         self.send_waiting();
         for place in done.places {
-            self.send_shelf(&place);
+            match place {
+                // (Everything in it, to everybody who looks: soon, but not for every change.)
+                Place::Shared(_) => {
+                    self.stale.insert(place);
+                }
+                _ => self.send_shelf(&place),
+            }
         }
-        if done.market {
-            self.send_market(None);
-        }
+        self.stale_market |= done.market;
+        self.stale_chest |= done.chest;
+        self.send_views();
         for (seller, sale) in done.sold {
             self.send_market_news(seller, Some(sale));
         }
-        if done.chest {
+    }
+
+    /// Shows the watchers of shared places and the market what has changed, at most every
+    /// [`VIEW_EVERY`]; what comes in between goes out with the next upkeep.
+    fn send_views(&mut self) {
+        let nothing = self.stale.is_empty() && !self.stale_market && !self.stale_chest;
+        if nothing || self.views_at.is_some_and(|t| t.elapsed() < VIEW_EVERY) {
+            return;
+        }
+        self.views_at = Some(Instant::now());
+        for place in std::mem::take(&mut self.stale) {
+            self.send_shelf(&place);
+        }
+        if std::mem::take(&mut self.stale_market) {
+            self.send_market(None);
+        }
+        if std::mem::take(&mut self.stale_chest) {
             self.send_chest_log(None);
         }
     }
@@ -1371,6 +1405,7 @@ impl Hub {
                 for z in zones {
                     world.keep_zone(Some(store), code, &z);
                 }
+                world.send_views();
                 let now = store::now();
                 if let Some(k) = world.kept()
                     && k.core
