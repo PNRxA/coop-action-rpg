@@ -794,6 +794,12 @@ impl Game {
                 for sm in &lit {
                     Self::magic_flare_look(s, sm.pos);
                 }
+                // Everyone it catches burns (`abilities.json`).
+                let burn = sp
+                    .status
+                    .as_ref()
+                    .and_then(|st| ability::resolve_status(st, s.kit.caster.attack, &s.kit.relics))
+                    .map(|st| super::kit::to_hit_status(st, 1));
                 let r = sp.radius.max(8.0);
                 let solids: Vec<Vec<Rect>> = lit
                     .iter()
@@ -814,7 +820,7 @@ impl Game {
                     let p = pct * magic::stacked_pct(under.len() as u8, &def.focus) / 100;
                     let x = body.center().x - first.pos.x;
                     let push = V2::new(x.clamp(-20.0, 20.0), -40.0);
-                    hit(self, s, id, p, push, body.center(), None);
+                    hit(self, s, id, p, push, body.center(), burn);
                 }
             }
         }
