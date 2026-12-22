@@ -124,7 +124,18 @@ pub(super) struct PilotRun {
     hits_taken: u32,
     last_hp: i32,
     sweep_t: f32,
+    /// The zone a sweep hunts (a fall that respawns elsewhere walks back to it).
+    sweep_zone: Option<String>,
+    /// Sweep time of the last walk back into `sweep_zone`.
+    back_at: Option<f32>,
+    /// Walks back so far, and whether it was last seen beside a side exit of `sweep_zone`.
+    backs: u32,
+    by_side_exit: bool,
 }
+
+/// Walks back into a sweep's zone after being knocked out of its side exits, at most (a foe
+/// camping the way in must not keep the sweep travelling for its whole time).
+const MAX_BACKS: u32 = 12;
 
 impl PilotRun {
     pub fn new(opts: PilotOpts) -> Self {
@@ -145,6 +156,10 @@ impl PilotRun {
             hits_taken: 0,
             last_hp: 0,
             sweep_t: 0.0,
+            sweep_zone: None,
+            back_at: None,
+            backs: 0,
+            by_side_exit: false,
         }
     }
 
@@ -182,10 +197,16 @@ impl Game {
         };
         crate::logic::pilot::preset::typical(&mut self.character, l);
         godot_print!(
-            "[pilot] typical character of level {l}: combat {} potions {} bar {:?}",
+            "[pilot] typical character of level {l}: combat {} potions {} bar {:?} relics {:?}",
             self.character.combat_level(),
             self.character.healing_potions(),
-            self.character.kit.bar
+            self.character.kit.bar,
+            self.character
+                .kit
+                .relics
+                .iter()
+                .map(crate::logic::items::Item::display_name)
+                .collect::<Vec<_>>()
         );
     }
 
@@ -218,6 +239,38 @@ impl Game {
             return;
         }
         let zone_id = s.zone.zone_id.clone();
+        // A sweep measures its zone and stays there: back after a respawn at a shrine
+        // elsewhere, a step through an exit while chasing a foe, or a fall down a shaft into
+        // the zone below (a player walks back in; the downs elsewhere are logged with the
+        // zone they were in).
+        if run.opts.sweep.is_some() {
+            match &run.sweep_zone {
+                None => run.sweep_zone = Some(zone_id.clone()),
+                Some(z)
+                    if *z != zone_id
+                        && run.back_at.is_some_and(|t| run.sweep_t - t < 20.0)
+                        && (!run.by_side_exit || run.backs >= MAX_BACKS) =>
+                {
+                    // Out again at once (the way back in drops it straight down the same
+                    // shaft): it stays where it is, as a player would. Not after a blow that
+                    // threw it out of a side exit (Cinder Gate's start is four tiles from
+                    // one): a player steps back in.
+                    godot_print!("[pilot] stays in {zone_id} (left {z} again at once)");
+                    run.sweep_zone = Some(zone_id.clone());
+                    run.back_at = None;
+                }
+                Some(z) if *z != zone_id => {
+                    run.back_at = Some(run.sweep_t);
+                    run.backs += 1;
+                    let z = z.clone();
+                    godot_print!("[pilot] back to {z} (from {zone_id})");
+                    run.apply(Keys::default());
+                    self.start_travel(s, &z, super::travel::Arrival::Spawn);
+                    return;
+                }
+                _ => {}
+            }
+        }
         // Deaths and hits (for the report).
         let (alive, hp) = {
             let p = s.player.bind();
@@ -226,6 +279,19 @@ impl Game {
         if run.was_alive && !alive {
             run.deaths += 1;
             godot_print!("[pilot] down ({} so far) in {zone_id}", run.deaths);
+        }
+        // Back on its feet after a fall: a player tops up potions before the next attempt
+        // (the typical character's count; only for `--pilot-level` measurement runs).
+        if !run.was_alive && alive && run.opts.level.is_some() {
+            let have = self.character.healing_potions();
+            let want = u32::from(crate::logic::pilot::preset::POTIONS);
+            if have < want {
+                let _ = self.character.bag.add(crate::logic::items::Item::new(
+                    crate::logic::items::RED_TONIC,
+                    (want - have) as u16,
+                ));
+                godot_print!("[pilot] restocked potions: {have} -> {want}");
+            }
         }
         if alive && hp < run.last_hp {
             run.hits_taken += 1;
@@ -288,9 +354,39 @@ impl Game {
         let Some((_, _, nav)) = run.nav.as_mut() else {
             return;
         };
-        let keys = run.pilot.tick(&view, nav, &order);
+        let mut keys = run.pilot.tick(&view, nav, &order);
         for n in std::mem::take(&mut run.pilot.notes) {
             godot_print!("[pilot] {n}");
+        }
+        // A sweep measures one zone: no walking (or dashing) into a side exit while chasing.
+        if run.opts.sweep.is_some() {
+            let z = s.zone.zone();
+            let tile = crate::logic::zone::TILE;
+            run.by_side_exit = z.exits.iter().any(|e| {
+                use crate::logic::zone::Side;
+                matches!(e.side, Side::Left | Side::Right)
+                    && e.cells.iter().any(|&(cx, cy)| {
+                        let c = V2::new((cx as f32 + 0.5) * tile, (cy as f32 + 0.5) * tile);
+                        (c - view.feet).length() < 5.0 * tile
+                    })
+            });
+            for e in &z.exits {
+                let near = e.cells.iter().any(|&(cx, cy)| {
+                    let c = V2::new((cx as f32 + 0.5) * tile, (cy as f32 + 0.5) * tile);
+                    (c.x - view.feet.x).abs() < 3.0 * tile && (c.y - view.feet.y).abs() < 3.0 * tile
+                });
+                match e.side {
+                    crate::logic::zone::Side::Left if near && keys.left => {
+                        keys.left = false;
+                        keys.dash = false;
+                    }
+                    crate::logic::zone::Side::Right if near && keys.right => {
+                        keys.right = false;
+                        keys.dash = false;
+                    }
+                    _ => {}
+                }
+            }
         }
         run.apply(keys);
         self.pilot_report(s, run, dt);
@@ -315,6 +411,8 @@ impl Game {
                     alive: true,
                     aggro: e.aggro(),
                     winding: b.winding_up(),
+                    attacking: b.attacking() && !b.winding_up(),
+                    facing: b.facing,
                     flyer: matches!(
                         b.def.archetype,
                         Archetype::Flyer | Archetype::Pulser | Archetype::Jetter
@@ -323,6 +421,10 @@ impl Game {
                     untouchable: b.untouchable(),
                     hp: e.hp(),
                     max_hp: e.max_hp(),
+                    boss: e.is_boss(),
+                    attack: b.n,
+                    mode_left: b.t,
+                    aim: b.aim,
                     ranged: matches!(
                         b.def.archetype,
                         Archetype::Turret | Archetype::Lobber | Archetype::Jetter
@@ -347,6 +449,17 @@ impl Game {
             })
             .collect();
         let params = p.controller().params;
+        let shots = s
+            .enc
+            .shots
+            .keys()
+            .into_iter()
+            .filter_map(|key| {
+                let sh = s.enc.shots.get(&key)?;
+                (!sh.p.friendly)
+                    .then(|| ((u64::from(key.0.0) << 32) | u64::from(key.1), sh.p.clone()))
+            })
+            .collect();
         View {
             t: s.time,
             dt,
@@ -371,6 +484,8 @@ impl Game {
                 .iter()
                 .take_while(|b| b.is_some())
                 .count() as u8,
+            body: p.hurtbox().size,
+            shots,
         }
     }
 
@@ -382,6 +497,26 @@ impl Game {
             } else {
                 AROUND
             };
+            // In a boss fight a player keeps to the boss: minions only when they are on us
+            // (chasing a summoned flyer up an updraft left the fight, which then reset).
+            if let Some(boss) = view.foes.iter().find(|f| f.boss && f.aggro) {
+                let mut near: Vec<&Foe> = view
+                    .foes
+                    .iter()
+                    .filter(|f| !f.boss && (f.center - view.feet).length() < 70.0)
+                    .collect();
+                near.sort_by(|a, b| {
+                    (a.center - view.feet)
+                        .length()
+                        .total_cmp(&(b.center - view.feet).length())
+                });
+                let mut ids: Vec<u32> = near.into_iter().map(|f| f.id).collect();
+                ids.push(boss.id);
+                return Order {
+                    fight: Fight::Only(ids),
+                    ..Default::default()
+                };
+            }
             return Order {
                 fight: Fight::Around(r),
                 ..Default::default()

@@ -692,7 +692,17 @@ impl Hud {
         self.root.set_visible(v);
     }
 
+    /// Whether the HUD (and its message feed) is on screen.
+    pub fn is_visible(&self) -> bool {
+        self.root.is_visible()
+    }
+
     pub fn free(&mut self) {
+        // Out of the layer at once: a session started in this same tick looks its hosts up by
+        // name, and would mount its kit HUD in this one and lose it when the tick ends.
+        if let Some(mut parent) = self.root.get_parent() {
+            parent.remove_child(&self.root);
+        }
         self.root.queue_free();
     }
 }

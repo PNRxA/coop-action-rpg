@@ -1,6 +1,6 @@
 // The False Harbour: a round of still black water and a lighthouse that was never built here. The
-// gate seals while the Falselight is awake; when it bellows the whole harbour floods. The walls
-// stand 300 px from its rock (`ai.boss.arena_half` in enemies.json).
+// gate seals while the Falselight is awake (rock above it: no shot goes over); when it bellows
+// the whole harbour floods. The walls stand 300 px from its rock (`ai.boss.arena_half` in enemies.json).
 zone false_harbour
 name The False Harbour
 biome tide
@@ -42,7 +42,7 @@ grid
 ########.......l.....................l........####..................##
 ########.....=====.................=====......####..................##
 ########......................................####..................##
-########............................................................11
+########........................................#...................11
 ########.====............................====.......................11
 ########............................................................11
 ########e.M...............X................M....Y...H..a....S..P..l.11

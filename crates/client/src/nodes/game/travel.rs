@@ -707,7 +707,11 @@ impl Game {
         }
 
         // Tear down the previous zone (its enemies are children of the zone root).
+        // Out of the tree at once: freed at the end of the tick only, its rock still pushed the
+        // new zone's foes about in their first one (the Falselight, met by way of the Bell
+        // Deeps, fought its whole fight 48 px inside the floor).
         if let Some(mut r) = s.zone.root.take() {
+            s.world_root.remove_child(&r);
             r.queue_free();
         }
         s.zone.props = None;

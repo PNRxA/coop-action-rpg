@@ -13,7 +13,7 @@ use godot::classes::{
     DisplayServer, INode, InputEvent, InputEventJoypadButton, InputEventJoypadMotion,
     InputEventKey, InputEventMouseButton, InputEventMouseMotion, InputMap, ProjectSettings,
 };
-use godot::global::{JoyAxis, JoyButton, Key};
+use godot::global::{JoyAxis, JoyButton, Key, MouseButton};
 use godot::prelude::*;
 
 use crate::logic::bindings::{ACTIONS, Bind, Device};
@@ -23,6 +23,14 @@ pub const SETTINGS_PATH: &str = "user://settings.json";
 
 thread_local! {
     static PATH: RefCell<String> = RefCell::new(SETTINGS_PATH.to_owned());
+    /// Mouse wheel steps seen since the last [`take_wheel`] (down positive).
+    static WHEEL: Cell<i32> = const { Cell::new(0) };
+}
+
+/// Mouse wheel steps since the last call (down / right positive, up / left negative).
+/// The wheel comes as momentary button events, so it is counted as they pass, not polled.
+pub fn take_wheel() -> i32 {
+    WHEEL.with(|w| w.replace(0))
 }
 
 /// `user://settings.json`, or `user://settings_<profile>.json` with `--profile=<name>` (so
@@ -744,6 +752,18 @@ impl INode for InputWatcher {
             // Nothing else sees input while capturing (no button presses, no menu actions).
             if let Some(mut vp) = self.base().get_viewport() {
                 vp.set_input_as_handled();
+            }
+        }
+        if let Ok(m) = ev.clone().try_cast::<InputEventMouseButton>()
+            && m.is_pressed()
+        {
+            let step = match m.get_button_index() {
+                MouseButton::WHEEL_UP | MouseButton::WHEEL_LEFT => -1,
+                MouseButton::WHEEL_DOWN | MouseButton::WHEEL_RIGHT => 1,
+                _ => 0,
+            };
+            if step != 0 {
+                WHEEL.with(|w| w.set((w.get() + step).clamp(-16, 16)));
             }
         }
         if let Some(d) = device {

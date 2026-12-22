@@ -1,0 +1,15 @@
+# Smoke stage "lodge-input": a visitor signs the guest book with real keys (typing a note).
+# Starts in the owner's room (--connect ... --zone=lodge-<owner>).
+wait 4.0
+key A 0.25           # to the ledger
+wait 0.5
+key W                # Up at the ledger
+wait 0.8
+key Space            # Sign the guest book
+wait 0.8
+focus
+type Lovely lanterns
+wait 0.3
+key Enter            # send what was typed
+wait 1.0
+quit

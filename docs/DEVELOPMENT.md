@@ -82,7 +82,7 @@ menus.
 | `--prof-test` / `--prof-test=coop [--prof-feast]` / `--prof-test=gather` | Professions check: work every node of the zone, cook / brew / smelt, eat, coat, throw (see [PROFESSIONS.md](PROFESSIONS.md)). |
 | `--prof-bot` | The bot plays any professions skill check that's started. |
 | `--trial-bot` `--trial-open=l,p,k` `--trial-join` `--trial-wait=N` `--trial-bearer` `--trial-leave` `--trial-buy` `--trial-quit` `--trial-board` `--trial-shots=DIR` | Lantern Trials test hooks: open trials at the Trial Gate (`f` = the featured one), join a friend's from the board, play any trial (bell once N players are in, the lantern, plates, tethers), leave, buy from the shop, quit, screenshots ([TRIALS.md](TRIALS.md#tests)). `--zone=trial-l-1-5-0` starts inside a run. |
-| `--lodge-home` `--lodge-decorate=sparse\|themed\|full` `--lodge-quit` `--lodge-check` `--lodge-door=open\|party\|closed` `--lodge-wait=N` `--lodge-edits=N` `--lodge-leave-after=SECS` `--lodge-hostile` `--lodge-visit[=Name]` `--lodge-sign=TEXT` `--lodge-admire` `--lodge-shots=DIR` | Lodgings test hooks: go home, decorate a plan, check the saved room, door setting, live edits once N are in, walk out, hostile layouts, knock on a door, sign, admire, screenshots ([LODGINGS.md](LODGINGS.md#tests)). |
+| `--lodge-give=key:n,...` `--lodge-home` `--lodge-decorate=sparse\|themed\|full` `--lodge-quit` `--lodge-check` `--lodge-door=open\|party\|closed` `--lodge-wait=N` `--lodge-edits=N` `--lodge-leave-after=SECS` `--lodge-hostile` `--lodge-visit[=Name]` `--lodge-sign=TEXT` `--lodge-admire` `--lodge-shots=DIR` | Lodgings test hooks: pieces into storage, go home, decorate a plan, check the saved room, door setting, live edits once N are in, walk out, hostile layouts, knock on a door, sign, admire, screenshots ([LODGINGS.md](LODGINGS.md#tests)). |
 | `--dev-hostile` | Developer tools test hook: on entering a zone with others in it, sends them console lines no honest client sends (smoke stage `dev-coop`, [DEVTOOLS.md](DEVTOOLS.md)). |
 | `--sounding-seed=2963:1` | The Sounding dive's week and run instead of the clock's (reproducible rooms). |
 | `--sounding-bot=6` | Start a Sounding dive at the well and go deeper whenever a fathom is clear (landings: vote the first offer) until that fathom ([ENDGAME.md](ENDGAME.md)); steps next to the nearest standing foe every 4 s. |
@@ -100,7 +100,7 @@ menus.
 | `--hit-mul=6` | Multiply your damage. |
 | `--invulnerable` | Take no damage. |
 | `--max-hp=6` | Cap max HP. |
-| `--down-after=14` | Drop to 0 HP once, N seconds in (co-op). |
+| `--down-after=14` | Drop to 0 HP once (co-op): after N seconds the fight bot walks to an ally and drops once the two stand on the same floor a few steps apart, 10 s later at the latest. |
 | `--hurt-self=6` | Drop to 40% HP N seconds in (tests heals, Hearthmend). |
 | `--enemies=stonehorn` | Every spawner spawns that kind. |
 | `--all-elite` | Every enemy is an elite. |

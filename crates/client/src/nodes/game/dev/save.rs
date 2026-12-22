@@ -333,6 +333,12 @@ impl Game {
         self.dev.save.restart = Some(None);
     }
 
+    /// A solo game with the selected character, now.
+    pub(super) fn dev_play_solo(&mut self) {
+        self.fe.screen = FrontScreen::None;
+        self.start_session(None, String::new());
+    }
+
     /// Ends the session, lets `change` write saves, reads character `id` and the account from
     /// disk again, and starts the session anew (solo in place, online by connecting again).
     /// Nothing that was in memory can reach the changed files afterwards.

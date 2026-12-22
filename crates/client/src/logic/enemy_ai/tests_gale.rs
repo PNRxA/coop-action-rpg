@@ -283,8 +283,9 @@ fn soughmother_goes_through_three_phases_with_her_own_moves() {
     let mut vulnerable = false;
     for i in 0..(60 * 600) {
         let mut ev = w.step(&mut b, &t, &[false, false], None, 2);
+        // (About 1/25 of her HP every 100 frames: long enough a fight to see every move.)
         if i % 100 == 0 && b.alive() {
-            b.take_hit(180);
+            b.take_hit((b.max_hp / 25).max(1));
             ev.append(&mut b.events);
         }
         vulnerable |= b.vulnerable() && b.mode == Mode::Attack;

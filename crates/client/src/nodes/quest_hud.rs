@@ -237,6 +237,11 @@ impl QuestHud {
         }
     }
 
+    /// Whether the tracker panel is on screen (its layer shown and the panel not suppressed).
+    pub fn tracker_on_screen(&self) -> bool {
+        self.visible && self.panel.is_visible()
+    }
+
     pub fn shown(&self) -> Option<&Tracked> {
         self.shown.as_ref()
     }

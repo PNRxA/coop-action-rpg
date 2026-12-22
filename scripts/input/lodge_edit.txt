@@ -1,0 +1,46 @@
+# Smoke stage "lodge-input": decorating with real keys and the mouse wheel. Starts in the own
+# lodging (--zone=lodge-0) with a table and a chair in storage (--lodge-give): Up at the ledger
+# -> Decorate, take pieces from the palette (Shift / G, the wheel), place, flip, pick up and
+# move, put back into storage, done.
+wait 2.0
+key Enter            # Play
+wait 0.8
+key Enter            # the character slot -> play menu
+wait 0.8
+key Enter            # Solo
+wait 4.0
+key A 0.25           # to the ledger
+wait 0.5
+key W                # Up at the ledger
+wait 0.8
+key Space            # Decorate
+wait 1.0
+key Shift            # next piece (takes it onto the cursor)
+wait 0.3
+key G                # previous piece
+wait 0.3
+wheel 1              # the mouse wheel: next piece
+wait 0.3
+wheel -1             # and back
+wait 0.3
+key Left 1.2         # the cursor west, clear of the door's corner
+wait 0.3
+key Space            # place
+wait 0.4
+key J                # flip it
+wait 0.3
+key Space            # pick it up again
+wait 0.3
+key Left 0.4
+wait 0.2
+key Space            # place it there (moved)
+wait 0.3
+key Q                # the table under the cursor back into storage
+wait 0.3
+key Space            # take the selected piece again and place it
+wait 0.3
+key Space
+wait 0.3
+key Escape           # done
+wait 1.0
+quit

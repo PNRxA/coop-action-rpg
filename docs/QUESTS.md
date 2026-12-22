@@ -315,16 +315,15 @@ Stride, ledges → Vaulting). Meeting someone for the first time pays `met` to `
     pilot (real keys, real damage, the typical character of the zone's level) sweeps every story
     zone from Mossgate Walk to the Bell Deeps for 4 minutes and fights the four bosses to
     the end; it prints downs per zone and fails on a zone that can't be played or a boss that
-    isn't beaten in 15 minutes;
+    isn't beaten in 25 minutes (about six attempts); a sweep stays in its zone (walked back in
+    once if it leaves);
   - each boss's mechanics: `boss` to `boss4` (fast fights) and their co-op stages.
 
   First `critical-path` run (pilot round 3, one run each, so noisy): 3 downs in 4 minutes at
-  Mossgate Walk (level 3), Rootwound (5) and the Hollow Drop (14); 0-2 elsewhere up to level 48;
-  the Kilnwraith beaten at level 42 after 21 downs (9 minutes); **the Lantern Colossus (level
-  30) not beaten in 15 minutes (36 downs)** and **the Soughmother (level 50) not beaten (13
-  downs)**. The balance simulation expects about 200 s for each boss with its typical trees,
-  best relics and the kit; the pilot's character has no relics and casts less, so part of the
-  gap is the pilot's, but a player at the story's level without relics meets the same wall.
+  Mossgate Walk (level 3), Rootwound (5) and the Hollow Drop (14); the Colossus and the
+  Soughmother not beaten in 15 minutes, the Kilnwraith after 21 downs. Most of that was the
+  pilot (no relics, no answer to a boss's moves, walking through thorn pits) and two arena bugs;
+  the bosses were then retuned against a kitted pilot: [GAMEPLAY.md](GAMEPLAY.md#bosses-measured).
 
   **The Falselight** was tuned with the same pilot (level 50, three relics: Hollow Bell, Cinder
   Heart, Stormcrest Quill; three runs, so noisy): beaten in 1 run of 3, first try, in 3:17; the

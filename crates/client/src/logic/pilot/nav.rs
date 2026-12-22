@@ -16,7 +16,7 @@ use super::super::math::V2;
 use super::super::movement::MoveParams;
 use super::super::reach::{BODY_W, Collider, Pattern, Spot, hop, patterns};
 use super::super::tide::{self, Tide};
-use super::super::zone::{TILE, ZoneDef};
+use super::super::zone::{ObjKind, TILE, ZoneDef};
 
 /// One step of a route: from `from` (standing at `x`, `feet`), run `pat` until standing on `to`.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -41,6 +41,9 @@ impl Edge {
 /// walk, and a jump can fail).
 const JUMP_COST: f32 = 0.25;
 const DASH_COST: f32 = 0.35;
+/// Extra cost (s) of standing on spikes: a player rides the platform over a thorn pit rather
+/// than walking through it, and only crosses one when there is no other way.
+const SPIKE_COST: f32 = 4.0;
 
 /// Highest climb (px) planned out of still water.
 const SWIM_CLIMB: f32 = 48.0;
@@ -56,6 +59,8 @@ pub struct Nav {
     edges: BTreeMap<Spot, Vec<Edge>>,
     /// Extra cost per edge that failed in play (from, to) -> failures.
     failed: BTreeMap<(Spot, Spot), u32>,
+    /// Standing spots on floor spikes.
+    spikes: BTreeSet<Spot>,
     pub width: f32,
 }
 
@@ -72,6 +77,15 @@ impl Nav {
                 d.block(x, y);
             }
         }
+        let spikes = z
+            .objects
+            .iter()
+            .filter(|o| matches!(o.kind, ObjKind::Spikes { ceiling: false }))
+            .map(|o| {
+                let f = o.feet();
+                c.spot(f.x, f.y)
+            })
+            .collect();
         Self {
             c,
             dry,
@@ -80,6 +94,7 @@ impl Nav {
             pats: patterns(params),
             edges: BTreeMap::new(),
             failed: BTreeMap::new(),
+            spikes,
             width: z.width as f32 * TILE,
         }
     }
@@ -225,6 +240,9 @@ impl Nav {
                     }
                     if p.dash_t.is_some() {
                         cost += DASH_COST;
+                    }
+                    if self.spikes.contains(&to) {
+                        cost += SPIKE_COST;
                     }
                     let e = Edge {
                         from: s,

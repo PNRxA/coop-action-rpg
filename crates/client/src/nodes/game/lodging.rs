@@ -159,6 +159,11 @@ pub(super) struct LodgingSession {
     pending: Option<(PlayerId, LodgingLayout)>,
     /// The owner of the room we visit was seen gone (logged once).
     owner_gone: bool,
+    /// The name of the owner of the room we visit (to know them again after a reconnect,
+    /// which gives them a new player id and so a new room id).
+    owner_name: Option<String>,
+    /// A returned owner (new id) we already knocked on to follow them to their room.
+    followed: Option<PlayerId>,
     pub edit: Option<super::lodging_edit::Edit>,
     pub window: Option<Window>,
     pub layer: Gd<CanvasLayer>,
@@ -192,6 +197,8 @@ impl LodgingSession {
             admitted: BTreeSet::new(),
             pending: None,
             owner_gone: false,
+            owner_name: None,
+            followed: None,
             edit: None,
             window: None,
             layer,
@@ -349,6 +356,10 @@ impl Game {
         s.lodging.spots.clear();
         s.lodging.owner_gone = false;
         s.lodging.away_t = 0.0;
+        s.lodging.followed = None;
+        s.lodging.owner_name = lg::owner_of(zone)
+            .and_then(|o| s.zone.party.get(&PlayerId(o)))
+            .map(|m| m.name.clone());
         let Some(owner) = lg::owner_of(zone) else {
             if s.lodging.here.take().is_some() {
                 s.player.bind_mut().set_companion_hidden(false);
@@ -794,6 +805,37 @@ impl Game {
                 );
             } else if present && s.lodging.owner_gone {
                 s.lodging.owner_gone = false;
+            }
+            if present && s.lodging.owner_name.is_none() {
+                s.lodging.owner_name = s
+                    .zone
+                    .party
+                    .get(&PlayerId(here.owner))
+                    .map(|m| m.name.clone());
+            }
+            // The owner dropped and came back: a reconnect is a new player id, and so a new
+            // room id. Knock on the returned owner (known by name) and follow them to it,
+            // instead of staying in a stale copy nobody can update.
+            if s.lodging.owner_gone
+                && !s.zone.party.contains_key(&PlayerId(here.owner))
+                && let Some(name) = s.lodging.owner_name.clone()
+                && let Some(new_id) = s
+                    .zone
+                    .party
+                    .iter()
+                    .find(|(id, m)| Some(**id) != s.my_id && id.0 != here.owner && m.name == name)
+                    .map(|(id, _)| *id)
+                && s.lodging.followed != Some(new_id)
+                && s.lodging.knock.is_none()
+            {
+                s.lodging.followed = Some(new_id);
+                godot_print!(
+                    "[lodge] the owner {name} is back as #{} (was #{}): following them to {}",
+                    new_id.0,
+                    here.owner,
+                    lg::zone_id(new_id.0)
+                );
+                self.lodging_knock(s, new_id, &name);
             }
         }
         if let Some(v) = &mut s.lodging.visuals {
@@ -1821,7 +1863,11 @@ impl Game {
             return;
         }
         if typing {
-            if i.is_action_just_pressed("ui_accept") {
+            // Enter sends; Space is also "accept" in the input map, but it is a space in a
+            // note (typing "Lovely lanterns" sent "Lovely").
+            let enter = i.is_key_pressed(godot::global::Key::ENTER)
+                || i.is_key_pressed(godot::global::Key::KP_ENTER);
+            if i.is_action_just_pressed("ui_accept") && enter {
                 self.lodging_window_act(s, WinAct::SendTyped);
             }
             return;

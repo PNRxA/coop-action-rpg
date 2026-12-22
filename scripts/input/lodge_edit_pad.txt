@@ -1,0 +1,43 @@
+# Smoke stage "lodge-input" on a gamepad only: the same decorating as lodge_edit.txt.
+wait 2.0
+pad 0                # Play
+wait 0.8
+pad 0
+wait 0.8
+pad 0                # Solo
+wait 4.0
+axis 0 -1.0 0.25     # to the ledger
+wait 0.5
+pad 11               # D-pad up at the ledger
+wait 0.8
+pad 0                # Decorate
+wait 1.0
+pad 10               # RB: next piece
+wait 0.3
+pad 9                # LB: previous piece
+wait 0.3
+pad 13 1.2           # D-pad left: the cursor west
+wait 0.3
+pad 0                # A: place
+wait 0.4
+pad 2                # X: flip
+wait 0.3
+pad 0                # A: pick it up
+wait 0.3
+pad 13 0.4
+wait 0.2
+pad 0                # A: place (moved)
+wait 0.3
+pad 1                # B: nothing held, so B leaves edit mode
+wait 0.8
+pad 11               # Up at the ledger again
+wait 0.8
+pad 0                # Decorate
+wait 1.0
+pad 13 1.4           # D-pad left: back over the table
+wait 0.3
+pad 3                # Y: the piece under the cursor back into storage
+wait 0.3
+pad 6                # Start: done
+wait 1.0
+quit
