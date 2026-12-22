@@ -415,10 +415,13 @@ beat the Falselight in 3 of 10 fifteen-minute runs (59 attempts, 20 a win) and t
 | Kilnwraith | HP 2700, contact 4, attack 9, ember bolt 7, trail flames 3 | HP 3400, contact 3, attack 7, ember bolt 6, trail flames 2 |
 | Falselight | HP 3000, contact 2, attack 7, beam 7, barnacle 6, flare 8, wave 8; cooldown and recover 0.9 s; helpers 2 / 3 (phase 2 / 3) | HP 5400, contact 1, attack 2, beam 2, barnacle 2, flare 3, wave 2; cooldown 1.35 s, recover 1.2 s; helpers 1 / 2 |
 
+Parties (one run each, real time over a relay) won at the first attempt: two players the Kilnwraith in
+3:00, the Soughmother in 3:18, the Falselight in 3:56; four the Soughmother in 2:15.
+
 In forged gear (`GEAR=forged`: the level's best tier as forged, no upgrades) every run is won at the
 first attempt; fully upgraded Epic sets are about
 1.8 times as fast again in the balance model. (The typical character of level 30 happens to roll
-Attack on its gear, a third above the average roll, which is why Cinderforged gear hardly shortens the Colossus.)
+Attack on its gear and hits about half again as hard as the average roll, which is why Cinderforged gear hardly shortens the Colossus.)
 
 
 ## The Sounding (endgame)
