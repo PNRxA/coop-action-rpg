@@ -21,7 +21,7 @@ cd "$ROOT" || exit 1
 GODOT="${GODOT:-godot}"
 ZONES="rootwound:5,glimmer_hall:26,slag_galleries:34,chime_spires:46"
 # (The Ferrymaster walks the Pearl Cellar among ordinary foes.)
-BOSSES="shardcrown_arena:30,wraith_arena:42,sough_arena:50,false_harbour:58,pearl_cellar:55"
+BOSSES="shardcrown_arena:30,wraith_arena:42,sough_arena:50,false_harbour:58,great_balance:66,pearl_cellar:55"
 TRIALS="trial-l:20,trial-p:20,trial-k:20"
 PLACES="${PLACES:-zones,bosses}"
 WEAPONS="${WEAPONS:-melee,bow,arbalest,sling}"
@@ -53,7 +53,7 @@ one() {
       ZONE="$Z-$(printf '%x' $(( (SEED * 7919 + LV * 31 + 1) % 65000 + 16 )))-$(printf '%x' "$LV")-0"
       P+=(--pilot-quit --pilot-limit="$LIMIT" --pilot-wait=1) ;;
     # An arena's own minions keep their pace.
-    *_arena | false_harbour) P+=(--pilot-sweep="$BOSS_SECS") ;;
+    *_arena | false_harbour | great_balance) P+=(--pilot-sweep="$BOSS_SECS") ;;
     # (The Ferrymaster stays down once it is beaten.)
     pearl_cellar) P+=(--pilot-sweep="$SECS" --respawn=600) ;;
     *) P+=(--pilot-sweep="$SECS" --respawn="$RESPAWN") ;;

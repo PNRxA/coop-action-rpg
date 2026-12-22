@@ -10,7 +10,7 @@
 //! A rest point counts as on the way when passing by it costs at most [`DETOUR`] tiles. A foe
 //! counts when the way comes into its aggro range with no rock between, or when a room gate on
 //! the way waits for it; each once per stretch, as it stays down until the next rest. Bosses and
-//! their minions don't count. Waiting for a tide or a platform isn't in the tiles.
+//! their minions don't count. Waiting for a tide, a turning hollow or a platform isn't in the tiles.
 
 use std::cell::RefCell;
 use std::collections::{BTreeMap, BTreeSet};
@@ -41,7 +41,7 @@ const MAX_FOES: usize = 14;
 type Trip = &'static [(&'static str, &'static [&'static str])];
 
 /// The main quests in order. Fast travel (to a lit waypoint) lies between the trips.
-const MAIN: [Trip; 14] = [
+const MAIN: [Trip; 18] = [
     // The Dimming: find Mott, tell Wick.
     &[
         ("hub", &[]),
@@ -134,10 +134,43 @@ const MAIN: [Trip; 14] = [
         ("bell_deeps", &[]),
         ("false_harbour", &[]),
     ],
+    // Loose Ends, Riggers' Rest: down after the spark.
+    &[
+        ("false_harbour", &[]),
+        ("loose_stair", &[]),
+        ("riggers_rest", &[]),
+    ],
+    // Half a Farthing: up to the sill they are stuck on, and back to Edda.
+    &[
+        ("riggers_rest", &[]),
+        ("upside_row", &[FARTHING]),
+        ("riggers_rest", &[]),
+    ],
+    // Dead Weight: the lodehulks of the Long Plumb, and back with the lead.
+    &[
+        ("riggers_rest", &[]),
+        ("upside_row", &[]),
+        ("slack_lines", &[]),
+        ("long_plumb", &[]),
+        ("slack_lines", &[]),
+        ("upside_row", &[]),
+        ("riggers_rest", &[]),
+    ],
+    // The Long Plumb, The Counterpoise.
+    &[
+        ("riggers_rest", &[]),
+        ("upside_row", &[]),
+        ("slack_lines", &[]),
+        ("long_plumb", &[]),
+        ("great_balance", &[]),
+    ],
 ];
 
+/// Where Farthing sits in Upside Row.
+const FARTHING: &str = "79,13";
+
 /// The ways round, and the zones no main quest needs.
-const SIDE: [Trip; 2] = [
+const SIDE: [Trip; 3] = [
     &[
         ("hub", &[]),
         ("rootwound", &[]),
@@ -152,6 +185,12 @@ const SIDE: [Trip; 2] = [
         ("pearl_cellar", &["chest0"]),
         ("wreckers_row", &[]),
         ("bell_deeps", &[]),
+    ],
+    // The Assay.
+    &[
+        ("slack_lines", &[]),
+        ("assay_room", &["chest0"]),
+        ("slack_lines", &[]),
     ],
 ];
 
@@ -242,7 +281,7 @@ impl<'a> Walker<'a> {
             return false;
         }
         let f = spot_feet(s);
-        self.pats.iter().any(|p| {
+        self.c.hops_at(&self.pats, f.x, f.y).iter().any(|p| {
             let h = hop(&self.c, MoveParams::default(), f.x, f.y, *p);
             h.cells.iter().any(|c| e.cells.contains(c))
         })

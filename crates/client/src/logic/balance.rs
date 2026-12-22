@@ -88,6 +88,9 @@ pub struct BountyCfg {
     pub chest_count: (u32, u32),
     pub reward_coins_base: u32,
     pub reward_coins_per_level: u32,
+    /// [from level, coins per level above it]: the last levels before the cap stand for all the
+    /// zones beyond it (51-66), whose kills pay far more.
+    pub reward_coins_late: (u16, u32),
     pub reward_xp_pct: u32,
     pub reward_material_count: (u16, u16),
     /// Professions: gathering / crafting notices (skill ids and counts).
@@ -422,7 +425,9 @@ impl Balance {
     pub fn bounty_reward(&self, level: u16) -> (u32, u32) {
         let b = &self.bounties;
         (
-            b.reward_coins_base + b.reward_coins_per_level * u32::from(level),
+            b.reward_coins_base
+                + b.reward_coins_per_level * u32::from(level)
+                + b.reward_coins_late.1 * u32::from(level.saturating_sub(b.reward_coins_late.0)),
             super::skills::skills().xp_to_next(level) * b.reward_xp_pct / 100,
         )
     }

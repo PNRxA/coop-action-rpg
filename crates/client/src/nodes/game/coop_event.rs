@@ -283,6 +283,18 @@ fn is_pool(eid: EntityId) -> bool {
     (POOL_BASE..POOL_BASE + POOL_SIZE).contains(&eid.0)
 }
 
+/// Whether a creature is sent over the event ground instead of onto it.
+fn event_flyer(a: Archetype) -> bool {
+    matches!(
+        a,
+        Archetype::Flyer
+            | Archetype::Swarm
+            | Archetype::Pulser
+            | Archetype::Jetter
+            | Archetype::Sniper
+    )
+}
+
 /// A world event's dormant pool creature, or one the developer tools spawned (summoners must
 /// never wake these).
 pub(super) fn is_pool_id(eid: EntityId) -> bool {
@@ -348,6 +360,8 @@ impl Game {
                             // (A lantern doesn't walk to the beacon; a choir alone is no foe.)
                             | Archetype::Ambusher
                             | Archetype::Mender
+                            // (A splicer alone neither.)
+                            | Archetype::Splicer
                     ))
                 .then_some((id, home))
             })
@@ -366,6 +380,10 @@ impl Game {
                     | Archetype::Lobber
                     | Archetype::Roller
                     | Archetype::Duelist
+                    | Archetype::Leaper
+                    | Archetype::Blinker
+                    | Archetype::Bearer
+                    | Archetype::Crusher
             )
         }) {
             homes.swap(0, i);
@@ -1129,10 +1147,7 @@ impl Game {
                     }
                 });
                 if let Some(e) = s.enemies.get_mut(&id) {
-                    let flyer = matches!(
-                        e.bind().brain().def.archetype,
-                        Archetype::Flyer | Archetype::Swarm | Archetype::Pulser | Archetype::Jetter
-                    );
+                    let flyer = event_flyer(e.bind().brain().def.archetype);
                     let home = e.bind().brain().home;
                     let pos = at.map_or(home, |p| {
                         if flyer {
@@ -1174,10 +1189,7 @@ impl Game {
                 if !e.bind().alive() {
                     continue;
                 }
-                let flyer = matches!(
-                    e.bind().brain().def.archetype,
-                    Archetype::Flyer | Archetype::Swarm | Archetype::Pulser | Archetype::Jetter
-                );
+                let flyer = event_flyer(e.bind().brain().def.archetype);
                 let target = match kind {
                     EventKind::Hunt if Some(*id) == quarry => we::roam_target(&site, now),
                     EventKind::Hunt => quarry_feet.unwrap_or(site.beacon),

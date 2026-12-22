@@ -21,9 +21,11 @@ use super::fx::{LoopSprite, flash_material, inherit_material, rim_material, set_
 use super::sheet_sprite::{ENEMIES_MANIFEST, SheetSprite};
 use super::{gv, layers, lv, rect_points};
 use crate::logic::enemy_ai::beacon::{self, Beam};
+use crate::logic::enemy_ai::cues;
 use crate::logic::enemy_ai::pose::{self, Clip};
 use crate::logic::enemy_ai::{
-    Archetype, AttackId, BrainEvent, Elite, EnemyBrain, HitResult, Mode, Sense, enemy_def, wraith,
+    Archetype, Around, AttackId, BrainEvent, Elite, EnemyBrain, HitResult, Mode, Sense, blinker,
+    enemy_def, leaper, scales, wraith,
 };
 use crate::logic::feel::HitStop;
 use crate::logic::interp::InterpBuffer;
@@ -67,6 +69,9 @@ const BOSS_DEATH_FADE: f32 = 0.6;
 /// Ordinary foes: the last frame of the death row stays this long (s).
 const DEATH_HOLD: f32 = 0.15;
 
+/// A hanging boss's line: its strands, and where it leaves each frame (none: snapped).
+type HungLine = ([Gd<Line2D>; 3], Vec<Option<f32>>);
+
 #[derive(GodotClass)]
 #[class(base = CharacterBody2D, init)]
 pub struct EnemyNode {
@@ -88,6 +93,9 @@ pub struct EnemyNode {
     warn: Option<LoopSprite>,
     shield: Option<Gd<Polygon2D>>,
     aura: Option<Gd<Polygon2D>>,
+    /// The line a hanging boss (the Counterpoise) is drawn on, from the top of its cell up into the
+    /// rock: outline and core, and where it leaves each frame (px from the feet; none: snapped).
+    hung: Option<HungLine>,
     /// Boss ground warning under the slam.
     ground_warn: Option<SheetSprite>,
     /// Aim line of line attacks (rake, hook, swoop, a squall's drop) during their telegraph.
@@ -98,6 +106,14 @@ pub struct EnemyNode {
     /// derives from the replicated state).
     started: Option<AttackId>,
     was_live: Option<AttackId>,
+    /// How it looked at the last frame, and the sound of what changed since ([`cues`]).
+    was_look: cues::Look,
+    changed: Option<&'static str>,
+    /// The spot a bound or a step is headed for.
+    mark: Option<SheetSprite>,
+    mark_loop: Option<LoopSprite>,
+    /// How far a lodehulk's press reaches, while it winds up.
+    reach_ring: Option<Gd<Line2D>>,
     /// Sprite-sheet visual (placeholder shapes if missing).
     sprite: Option<SheetSprite>,
     /// Readability overlay (`<sprite>_glow`, e.g. the Driplurk's rim light), synced to `sprite`.
@@ -410,7 +426,7 @@ impl EnemyNode {
         // Line attacks: a red line shows where the rake / hook / swoop / drop will go.
         let lined = matches!(
             def.archetype,
-            Archetype::Skimmer | Archetype::Grappler | Archetype::Jetter
+            Archetype::Skimmer | Archetype::Grappler | Archetype::Jetter | Archetype::Sniper
         ) || (def.is_boss() && def.ai.boss.style == "sough");
         if lined {
             let mut l = Line2D::new_alloc();
@@ -420,6 +436,70 @@ impl EnemyNode {
             l.set_visible(false);
             l.set_z_index(3);
             self.aim_line = Some(l);
+        }
+
+        if def.is_boss() && def.ai.boss.style == "scales" {
+            let tops = self.sprite.as_ref().map(line_tops).unwrap_or_default();
+            let lines = [
+                (4.0, [21, 15, 34]),
+                (2.0, [220, 210, 196]),
+                (2.0, [220, 210, 196]),
+            ]
+            .map(|(w, [r, g, b])| {
+                let mut l = Line2D::new_alloc();
+                l.set_width(w);
+                l.set_default_color(Color::from_rgba8(r, g, b, 255));
+                l.set_material(&super::lighting::soft_material());
+                // (Behind the rock, so the ceiling hides where it ends.)
+                l.set_z_as_relative(false);
+                l.set_z_index(super::zone_view::z::TERRAIN - 1);
+                l.set_visible(false);
+                l
+            });
+            // (The last one bridges the outline that closes the drawn line at the top of its cell.)
+            let mut lines = lines;
+            lines[2].set_z_as_relative(true);
+            lines[2].set_z_index(1);
+            self.hung = Some((lines, tops));
+        }
+
+        // Marked spots: where a thudkin comes down, where a hole steps out.
+        match def.archetype {
+            Archetype::Leaper => {
+                self.mark_loop = LoopSprite::new("landing_mark", "");
+                if let Some(m) = &mut self.mark_loop {
+                    m.sprite.set_material(&super::lighting::unshaded_material());
+                    m.sprite.set_visible(false);
+                    m.sprite.set_z_index(2);
+                }
+            }
+            Archetype::Blinker => {
+                self.mark = SheetSprite::new(ENEMIES_MANIFEST, "lacuna_ring", "ring");
+                if let Some(m) = &mut self.mark {
+                    m.sprite.set_material(&super::lighting::unshaded_material());
+                    m.sprite.set_visible(false);
+                    m.sprite.set_z_index(2);
+                }
+            }
+            Archetype::Crusher => {
+                let r = crate::logic::enemy_ai::projectile_def(def.ai.projectile)
+                    .map_or(64.0, |p| p.size[0] / 2.0);
+                let mut l = Line2D::new_alloc();
+                l.set_width(1.0);
+                l.set_closed(true);
+                let pts: PackedVector2Array = (0..40)
+                    .map(|i| {
+                        let a = i as f32 / 40.0 * std::f32::consts::TAU;
+                        Vector2::new(a.cos() * r, a.sin() * r - size.y / 2.0)
+                    })
+                    .collect();
+                l.set_points(&pts);
+                l.set_material(&super::lighting::unshaded_material());
+                l.set_visible(false);
+                l.set_z_index(3);
+                self.reach_ring = Some(l);
+            }
+            _ => {}
         }
 
         // Health bar, shown for a few seconds after taking damage (bosses use the boss bar).
@@ -456,6 +536,20 @@ impl EnemyNode {
         if let Some(l) = &self.aim_line {
             let l = l.clone();
             self.base_mut().add_child(&l);
+        }
+        if let Some((lines, _)) = &self.hung {
+            for l in lines.clone() {
+                self.base_mut().add_child(&l);
+            }
+        }
+        let marks = [
+            self.mark.as_ref().map(|m| m.sprite.clone().upcast()),
+            self.mark_loop.as_ref().map(|m| m.sprite.clone().upcast()),
+            self.reach_ring.as_ref().map(|l| l.clone().upcast()),
+        ];
+        for n in marks.into_iter().flatten() {
+            let n: Gd<Node2D> = n;
+            self.base_mut().add_child(&n);
         }
         if def.is_boss() && def.ai.boss.style == "beacon" {
             let mut me = self.base().clone().upcast::<Node2D>();
@@ -579,6 +673,12 @@ impl EnemyNode {
             Archetype::Jetter => Color::from_rgba8(132, 88, 164, 255),
             Archetype::Duelist => Color::from_rgba8(110, 160, 150, 255),
             Archetype::Mender => Color::from_rgba8(255, 220, 200, 255),
+            Archetype::Leaper => Color::from_rgba8(120, 122, 150, 255),
+            Archetype::Sniper => Color::from_rgba8(240, 232, 190, 255),
+            Archetype::Blinker => Color::from_rgba8(176, 150, 230, 255),
+            Archetype::Bearer => Color::from_rgba8(150, 90, 130, 255),
+            Archetype::Crusher => Color::from_rgba8(100, 104, 130, 255),
+            Archetype::Splicer => Color::from_rgba8(160, 36, 52, 255),
         }
     }
 
@@ -599,6 +699,22 @@ impl EnemyNode {
     /// The Falselight's beam as this client sees it.
     pub fn beam(&self) -> Option<Beam> {
         beacon::beam(&self.brain, self.feet())
+    }
+
+    /// The open weak spot (the Counterpoise's eye): its box and what a slash and a
+    /// shot on it are worth, percent.
+    pub fn weak_spot(&self) -> Option<(Rect, [i32; 2])> {
+        self.brain.weak_spot(self.feet())
+    }
+
+    /// Any client: a splicer's line holds on it (from the splicers' replicated state).
+    pub fn set_tied(&mut self, tied: bool) {
+        self.brain.tied = tied;
+    }
+
+    /// The sound of what it just did, since the last call (any client).
+    pub fn take_changed(&mut self) -> Option<&'static str> {
+        self.changed.take()
     }
 
     /// An attack that went live since the last call (any client).
@@ -681,6 +797,8 @@ impl EnemyNode {
             }
             None => (self.brain.take_hit_from(damage, knockback), damage),
         };
+        // (What a splicer's line takes off it.)
+        let damage = self.brain.tied_damage(damage);
         if matches!(
             r,
             HitResult::Damaged | HitResult::Killed | HitResult::Shielded
@@ -789,8 +907,7 @@ impl EnemyNode {
         dt: f32,
         targets: &[V2],
         airborne: &[bool],
-        partner: Option<V2>,
-        wounded: bool,
+        around: &Around,
         players: u32,
     ) -> EnemyTick {
         let mut out = EnemyTick::default();
@@ -815,8 +932,10 @@ impl EnemyNode {
             targets,
             players,
             airborne,
-            partner,
-            wounded,
+            partner: around.partner,
+            wounded: around.wounded,
+            allies: around.allies,
+            footing: around.footing,
         };
         let drive = self.brain.tick(&sense);
         out.events = std::mem::take(&mut self.brain.events);
@@ -1075,6 +1194,8 @@ impl EnemyNode {
             self.was_live = live;
             self.started = live.or(self.started);
         }
+        self.changed = cues::sound(self.was_look, &self.brain).or(self.changed);
+        self.was_look = cues::Look::of(&self.brain);
         self.telegraph_t = (self.telegraph_t - dt).max(0.0);
         if self.bar_t > 0.0 {
             self.bar_t -= dt;
@@ -1207,29 +1328,55 @@ impl EnemyNode {
             v.set_scale(Vector2::new(facing * sx * scale, sy * scale));
             v.set_position(Vector2::new(shake, 0.0));
         }
-        let size = self.brain.size();
         if let Some(w) = &mut self.warn {
             w.sprite.set_visible(telegraph);
             if telegraph {
-                let top = if hanging {
-                    12.0
-                } else {
-                    -size.y * scale - 11.0
-                };
-                w.sprite.set_position(Vector2::new(0.0, top.round()));
+                // Over what is drawn, not over the hurtbox: raised fists, wings and lines go higher.
+                let [x, y] = self.brain.warn_at();
+                let top = if hanging { 12.0 } else { y * scale - 11.0 };
+                w.sprite
+                    .set_position(Vector2::new((x * facing * scale).round(), top.round()));
                 w.advance(dt);
             }
         }
         if let Some(sh) = &mut self.shield {
             let ward = self.brain.linked() || self.brain.guarding();
-            sh.set_visible(alive && (self.brain.shield > 0 || ward));
+            let tied = self.brain.tied;
+            sh.set_visible(alive && (self.brain.shield > 0 || ward || tied));
             if self.brain.shield > 0 {
                 let a = 0.18 + 0.06 * (self.brain.shield as f32);
                 sh.set_color(Color::from_rgba(0.55, 0.8, 1.0, a.min(0.45)));
+            } else if tied && !ward {
+                // Behind a splicer's thread: an oxblood haze.
+                let a = 0.1 + 0.05 * (self.clock * 3.0).sin().abs();
+                sh.set_color(Color::from_rgba(0.75, 0.16, 0.24, a));
             } else {
                 // Linked wardens, and foes in cover from far shots: a pale ward, breathing.
                 let a = 0.16 + 0.08 * (self.clock * 3.0).sin().abs();
                 sh.set_color(Color::from_rgba(0.7, 1.0, 0.92, a));
+            }
+        }
+        if let Some((lines, tops)) = &mut self.hung {
+            let frame = self.sprite.as_ref().map_or(0, |s| s.sprite.get_frame());
+            let top = tops
+                .get(frame as usize)
+                .copied()
+                .flatten()
+                .filter(|_| alive);
+            // It hangs from one point over its feet: a leaning pose leans the line, not the ceiling.
+            let up = Vector2::new(0.0, -620.0);
+            for (n, l) in lines.iter_mut().enumerate() {
+                l.set_visible(top.is_some());
+                if let Some(x) = top {
+                    let at = Vector2::new(x * facing + shake, -157.0);
+                    let to = if n == 2 { at.lerp(up, 0.02) } else { up };
+                    let from = if n == 2 {
+                        at + Vector2::new(0.0, 4.0)
+                    } else {
+                        at
+                    };
+                    l.set_points(&PackedVector2Array::from([from, to]));
+                }
             }
         }
         let feet_line = self.feet();
@@ -1245,6 +1392,7 @@ impl EnemyNode {
                         | AttackId::Swoop
                         | AttackId::Squall
                         | AttackId::InkSpit
+                        | AttackId::Glint
                 );
             l.set_visible(show);
             if show {
@@ -1267,6 +1415,12 @@ impl EnemyNode {
                         let to = rel(aim);
                         vec![from, from + (to - from) * 1.3]
                     }
+                    // Out of its lens, through your chest and on.
+                    AttackId::Glint => {
+                        let from = Vector2::new(12.0 * facing, -body_h * 0.5);
+                        let to = rel(aim);
+                        vec![from, from + (to - from) * 1.6]
+                    }
                     // The spot she drops on: the floor under it, turned up at both ends.
                     AttackId::Squall => {
                         let half = self.brain.size().x / 2.0 - self.brain.def.contact_inset;
@@ -1287,7 +1441,12 @@ impl EnemyNode {
                 };
                 l.set_points(&PackedVector2Array::from(pts.as_slice()));
                 // (A spot to leave, on the busy floor: bolder than a path.)
-                l.set_width(if n == AttackId::Squall { 4.0 } else { 2.0 });
+                l.set_width(match n {
+                    AttackId::Squall => 4.0,
+                    // A hair until it stands still.
+                    AttackId::Glint if self.brain.t > crate::logic::enemy_ai::SNIPER_LOCK => 1.0,
+                    _ => 2.0,
+                });
                 let left = (self.telegraph_t / self.telegraph_len.max(0.01)).clamp(0.0, 1.0);
                 let a = 0.35 + 0.5 * (1.0 - left);
                 l.set_default_color(Color::from_rgba(1.0, 0.32, 0.24, a));
@@ -1301,16 +1460,43 @@ impl EnemyNode {
                 fx.show(beam, feet_now, clock, dt);
             }
         }
+        let spot = leaper::marked(&self.brain).or_else(|| blinker::marked(&self.brain));
+        if let Some(m) = &mut self.mark {
+            m.sprite.set_visible(spot.is_some());
+            if let Some(p) = spot {
+                m.sprite.set_position(gv(p - feet_now).round());
+                m.advance(dt);
+            }
+        }
+        if let Some(m) = &mut self.mark_loop {
+            m.sprite.set_visible(spot.is_some());
+            if let Some(p) = spot {
+                m.sprite.set_position(gv(p - feet_now).round());
+                m.advance(dt);
+            }
+        }
+        if let Some(l) = &mut self.reach_ring {
+            l.set_visible(telegraph);
+            if telegraph {
+                let left = (self.telegraph_t / self.telegraph_len.max(0.01)).clamp(0.0, 1.0);
+                l.set_width(1.0 + (1.0 - left));
+                l.set_default_color(Color::from_rgba(1.0, 0.32, 0.24, 0.25 + 0.5 * (1.0 - left)));
+            }
+        }
+        let panned = scales::marked(&self.brain);
         if let Some(g) = &mut self.ground_warn {
             let n = self.brain.n;
             let slam = alive
                 && (self.brain.winding_up() || pose::pre_impact(&self.brain))
-                && matches!(n, AttackId::Slam | AttackId::Leap);
+                && matches!(n, AttackId::Slam | AttackId::Leap)
+                || panned.is_some();
             g.sprite.set_visible(slam);
             if slam {
                 g.advance(dt);
                 // The wraith's leap marks the spot it will dive onto, on the floor.
-                let at = if n == AttackId::Leap {
+                let at = if let Some(p) = panned {
+                    gv(p - feet_now)
+                } else if n == AttackId::Leap {
                     Vector2::new(
                         self.brain.aim.x - feet_now.x,
                         wraith::leap_ground(&self.brain) - feet_now.y,
@@ -1327,7 +1513,7 @@ impl EnemyNode {
         } else if self.rim_held && pose::pre_impact(&self.brain) {
             // At full strength until the blow lands.
             Some(Tell::Windup(1.0))
-        } else if alive && self.brain.vulnerable() {
+        } else if alive && self.brain.opening() {
             Some(Tell::Vulnerable)
         } else {
             None
@@ -1353,6 +1539,11 @@ impl EnemyNode {
         if let (Some(m), Some(l)) = (&mut self.rim_mat, &look) {
             set_rim(m, l);
         }
+        if let Some((lines, _)) = &mut self.hung {
+            // (The line's outline tells what the boss's does.)
+            let [r, g, b] = look.as_ref().map_or([0.08, 0.06, 0.13], |l| l.color);
+            lines[0].set_default_color(Color::from_rgb(r, g, b));
+        }
         if telegraph && let (Some(w), Some(l)) = (&mut self.warn, &look) {
             let [r, g, b] = l.color;
             w.sprite.set_modulate(Color::from_rgb(r, g, b));
@@ -1371,6 +1562,26 @@ impl EnemyNode {
             }
         }
     }
+}
+
+/// Where the line a boss hangs on leaves the top of every frame (px from the feet, facing right).
+fn line_tops(s: &SheetSprite) -> Vec<Option<f32>> {
+    let d = &s.def;
+    let (w, h) = (d.cell[0] as i32, d.cell[1] as i32);
+    let Some(img) = s.sprite.get_texture().and_then(|t| t.get_image()) else {
+        return Vec::new();
+    };
+    (0..(d.columns * d.rows()) as i32)
+        .map(|f| {
+            let (x0, y) = (f % d.columns as i32 * w, f / d.columns as i32 * h + 1);
+            let (mut n, mut sum) = (0, 0);
+            for x in (0..w).filter(|x| img.get_pixel(x0 + x, y).a > 0.5) {
+                n += 1;
+                sum += x;
+            }
+            (n > 0).then(|| (sum as f32 / n as f32 + 0.5) - d.anchor[0])
+        })
+        .collect()
 }
 
 #[cfg(test)]

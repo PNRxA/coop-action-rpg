@@ -132,6 +132,20 @@ def tide():
                  (BONE[4], BONE[3], kit.hx("a84c4a"), kit.hx("280f1f")))
 
 
+def dusk():
+    """Dressed slate: square corners, straight courses, one thin silver edge, dentils underneath."""
+    def cut(t, d, side):
+        return side == "bottom" and d < 2 and t is not None and t % 8 in (6, 7)
+
+    def courses(u, v):
+        if v in (7, 15) or u == (10 if v < 7 else 3):
+            return 0
+        return 2 if v == 0 and 2 <= u <= 6 or v == 8 and 7 <= u <= 12 else 1
+
+    return plate(cut, courses, (kit.hx("191c3a"), kit.hx("272d54"), kit.hx("3a4270")),
+                 (kit.hx("d6d2e4"), kit.hx("7b769e"), kit.hx("3a4270"), kit.hx("0d0b20")))
+
+
 def default():
     """Rough-hewn rock, for a place nobody has drawn a plate for yet."""
     def cut(t, d, side):
@@ -150,7 +164,7 @@ def default():
     return plate(cut, chips, (STONE[0], STONE[1], STONE[2]), (STONE[4], STONE[3], STONE[2], STONE[0]))
 
 
-PLATES = {"ruins": ruins, "crystal": crystal, "foundry": foundry, "gale": gale, "tide": tide, "default": default}
+PLATES = {"ruins": ruins, "crystal": crystal, "foundry": foundry, "gale": gale, "tide": tide, "dusk": dusk, "default": default}
 
 
 # --- the chart -------------------------------------------------------------------------------

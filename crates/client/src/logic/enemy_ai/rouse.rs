@@ -21,14 +21,15 @@
 
 use super::super::math::{V2, approach};
 use super::{
-    Archetype, AttackId, Drive, EnemyBrain, HitResult, Mode, Sense, ambusher, roller, warden,
+    Archetype, AttackId, Drive, EnemyBrain, HitResult, Mode, Sense, ambusher, blinker, roller,
+    splicer, warden,
 };
 
 /// A hit from further than this (px from the shooter's chest to the body) is a far one. The
 /// longest charged slash there can be reaches 83 px from the feet.
 pub const FAR: f32 = 90.0;
 /// Weapon looks (`Slot::Weapon` variants) of the ranged families (docs/RANGED.md).
-pub const RANGED_LOOKS: std::ops::RangeInclusive<u16> = 33..=53;
+pub const RANGED_LOOKS: std::ops::RangeInclusive<u16> = 33..=56;
 
 /// Stages (`EnemyBrain::phase` of an ordinary foe; 0 = calm).
 pub const HUNT: u8 = 1;
@@ -110,8 +111,9 @@ impl EnemyBrain {
         if !self.shootable(feet, from) {
             return HitResult::Ignored;
         }
-        // (A chant breaks at any hit.)
-        let steady = self.roused() && self.def.archetype != Archetype::Mender;
+        // (A chant breaks at any hit, and so does a splicer's line.)
+        let steady =
+            self.roused() && !matches!(self.def.archetype, Archetype::Mender | Archetype::Splicer);
         let result = if self.blocks_shot(knock, feet, from) {
             self.flash();
             HitResult::Blocked
@@ -267,9 +269,13 @@ pub(super) fn tick(b: &mut EnemyBrain, s: &Sense) -> Option<Drive> {
     let d = t - s.pos;
     let level = d.y.abs() < LEVEL;
     // Its longer reach gets to him right now (a roll only along his floor).
-    let shoots =
-        b.cd <= 0.0 && rp.range > 0.0 && (level || rp.height > 0.0) && d.length() <= b.reach();
-    let mends = b.def.archetype == Archetype::Mender && b.cd <= 0.0 && s.wounded;
+    let shoots = b.cd <= 0.0
+        && rp.range > 0.0
+        && (level || rp.height > 0.0)
+        && d.length() <= b.reach()
+        && blinker::gets_to(b, s, t);
+    let mends =
+        b.def.archetype == Archetype::Mender && b.cd <= 0.0 && s.wounded || splicer::wants(b, s);
     if b.phase == COVER {
         if b.rouse_wait >= COVER_SECS {
             stage(b, HUNT);
@@ -336,14 +342,16 @@ fn walk(b: &EnemyBrain, s: &Sense, go: bool) -> Drive {
     })
 }
 
-/// Behind its guard: shield-bearers hold their ground facing the shooter, others back away.
+/// Behind its guard: shield-bearers (and a splicer with a friend on its line) hold their ground facing the shooter, others back away.
 fn take_cover(b: &mut EnemyBrain, s: &Sense, t: V2) -> Drive {
     take_over(b);
     if b.def.archetype == Archetype::Warden {
         warden::link(b, s);
     }
     b.face_toward(t.x, s.pos.x);
-    if matches!(b.def.archetype, Archetype::Guard | Archetype::Warden) {
+    // (A splicer holding a line would walk out of its own thread.)
+    if matches!(b.def.archetype, Archetype::Guard | Archetype::Warden) || splicer::link(b).is_some()
+    {
         return walk(b, s, false);
     }
     b.facing = -b.facing;

@@ -59,6 +59,18 @@ pub enum Archetype {
     Duelist,
     /// Keeps behind its allies and heals them with a chant any hit breaks.
     Mender,
+    /// Springs in an arc onto a marked spot, a short wave both ways, then stuck.
+    Leaper,
+    /// Hangs high and shoots the farthest player it sees; never someone close.
+    Sniper,
+    /// Steps out beside distant players and cuts (the elite steps twice, slings a weight).
+    Blinker,
+    /// Armoured above and behind; butts in front.
+    Bearer,
+    /// Makes whoever is close heavy, then a ring all round.
+    Crusher,
+    /// Ties a line to an ally that softens every hit on it, until it is hit itself.
+    Splicer,
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Deserialize)]
@@ -205,6 +217,49 @@ pub struct BossParams {
     pub flare_windup: f32,
     /// Flares per player.
     pub flare_count: u8,
+    // Scales style (the Counterpoise).
+    pub pan_windup: f32,
+    pub pan_time: f32,
+    /// Into the attack the pan hits the floor, and it hurts for `pan_live` from then on.
+    pub pan_impact: f32,
+    pub pan_live: f32,
+    /// How far in front of it the pan comes down, and the box it hits (from the feet, facing right).
+    pub pan_at: f32,
+    pub pan_box: [f32; 4],
+    /// Drops in a row by phase.
+    pub pan_drops: Vec<u8>,
+    pub swing_windup: f32,
+    pub swing_time: f32,
+    /// The sweep hurts from this far into the attack, for this long.
+    pub swing_from: f32,
+    pub swing_live: f32,
+    pub swing_box: [f32; 4],
+    /// Targets further away than this get weights instead.
+    pub swing_range: f32,
+    pub tip_windup: f32,
+    /// The arena tips, stays and levels over these (s).
+    pub tip_rise: f32,
+    pub tip_hold: f32,
+    pub tip_level: f32,
+    pub weight_windup: f32,
+    /// Weights per volley by phase (+1 per extra player).
+    pub weight_count: Vec<u8>,
+    pub weight_gap: f32,
+    pub plumb_windup: f32,
+    /// Bobs per player.
+    pub plumb_count: u8,
+    pub whirl_windup: f32,
+    pub whirl_speed: f32,
+    /// The eye's centre by phase, relative to the feet, facing right: standing, during a tip,
+    /// whirling, and dormant (the sheet's `meta.points`, minus its feet pixel).
+    pub eye: Vec<[f32; 2]>,
+    pub eye_tip: Vec<[f32; 2]>,
+    pub eye_whirl: [f32; 2],
+    pub eye_rest: [f32; 2],
+    /// What a slash on the open eye is worth, percent (it takes a jump each time), and a shot
+    /// through it.
+    pub eye_pct: i32,
+    pub eye_shot_pct: i32,
 }
 
 impl Default for BossParams {
@@ -311,6 +366,36 @@ impl Default for BossParams {
             scuttle_speed: 270.0,
             flare_windup: 0.7,
             flare_count: 3,
+            pan_windup: 0.8,
+            pan_time: 0.4,
+            pan_impact: 0.08,
+            pan_live: 0.14,
+            pan_at: 68.0,
+            pan_box: [49.0, -20.0, 38.0, 20.0],
+            pan_drops: vec![1, 1, 2],
+            swing_windup: 0.7,
+            swing_time: 0.4,
+            swing_from: 0.083,
+            swing_live: 0.167,
+            swing_box: [0.0, -30.0, 88.0, 30.0],
+            swing_range: 92.0,
+            tip_windup: 1.3,
+            tip_rise: 0.9,
+            tip_hold: 5.0,
+            tip_level: 0.9,
+            weight_windup: 0.65,
+            weight_count: vec![3, 4, 5],
+            weight_gap: 0.28,
+            plumb_windup: 0.75,
+            plumb_count: 3,
+            whirl_windup: 0.7,
+            whirl_speed: 340.0,
+            eye: vec![[-1.0, -97.0], [-1.0, -97.0], [-1.0, -99.0]],
+            eye_tip: vec![[5.0, -98.0]],
+            eye_whirl: [0.0, -30.0],
+            eye_rest: [0.0, -82.0],
+            eye_pct: 300,
+            eye_shot_pct: 160,
         }
     }
 }
@@ -473,6 +558,28 @@ pub struct AiParams {
     pub heal_range: f32,
     /// Percent of Max HP its chord gives back.
     pub heal_pct: u8,
+    // Leaper (`shove_speed` = its waves).
+    /// How high over the higher end of a bound its arc goes.
+    pub arc: f32,
+    // Sniper (`keep_away` = closer than this is point blank).
+    /// Sinking to head height, spent.
+    pub sink_speed: f32,
+    // Blinker (`strike` = the cut, `lamp` = what the elite slings, `keep_away` = far enough to step).
+    pub step_windup: f32,
+    /// Stepping out takes this long.
+    pub step_time: f32,
+    /// Steps in a row.
+    pub steps: u8,
+    /// How far beside its target it steps out.
+    pub step_beside: f32,
+    /// It slings its weight this far.
+    pub throw_range: f32,
+    // Crusher.
+    /// Whoever is this close to its middle is heavy.
+    pub heft: f32,
+    // Splicer (`link_range` = how far it can tie).
+    /// Further apart than this the line snaps.
+    pub snap_range: f32,
     pub rouse: RouseParams,
     pub boss: BossParams,
 }
@@ -553,6 +660,15 @@ impl Default for AiParams {
             lamp: 0,
             heal_range: 110.0,
             heal_pct: 20,
+            arc: 44.0,
+            sink_speed: 80.0,
+            step_windup: 0.65,
+            step_time: 0.34,
+            steps: 1,
+            step_beside: 26.0,
+            throw_range: 200.0,
+            heft: 60.0,
+            snap_range: 180.0,
             rouse: RouseParams::default(),
             boss: BossParams::default(),
         }
@@ -590,6 +706,10 @@ pub struct EnemyDef {
     /// Same while hanging from a ceiling (droppers).
     #[serde(default)]
     pub sprite_feet_hanging: Option<[f32; 2]>,
+    /// Where its warning mark stands while it winds up, over the feet, facing right (none: on top of the
+    /// hurtbox; for poses drawn higher than that).
+    #[serde(default)]
+    pub warn_at: Option<[f32; 2]>,
     /// Contact box = hurtbox shrunk by this much on each side (big bodies).
     #[serde(default)]
     pub contact_inset: f32,
@@ -639,6 +759,27 @@ impl EnemyDef {
         self.archetype == Archetype::Boss
     }
 
+    /// Looks along lines of sight or for places to stand ([`super::Sense::footing`]).
+    pub fn needs_footing(&self) -> bool {
+        matches!(
+            self.archetype,
+            Archetype::Leaper | Archetype::Sniper | Archetype::Blinker
+        )
+    }
+
+    /// Hangs in the air by itself (where it is placed, how it is reached).
+    pub fn flies(&self) -> bool {
+        matches!(
+            self.archetype,
+            Archetype::Flyer
+                | Archetype::Swarm
+                | Archetype::Skimmer
+                | Archetype::Pulser
+                | Archetype::Jetter
+                | Archetype::Sniper
+        )
+    }
+
     pub fn matches(&self, name: &str) -> bool {
         self.key == name || self.aliases.iter().any(|a| a == name)
     }
@@ -673,6 +814,9 @@ pub struct ProjectileDef {
     /// Knockback multiplier on players (gust walls push hard).
     #[serde(default = "one")]
     pub knock: f32,
+    /// Its hit area is a disc as wide as `size`, not a box.
+    #[serde(default)]
+    pub round: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Deserialize)]
@@ -907,6 +1051,9 @@ impl EnemyCatalog {
                     | Archetype::Jetter
                     | Archetype::Duelist
                     | Archetype::Mender
+                    | Archetype::Leaper
+                    | Archetype::Sniper
+                    | Archetype::Crusher
             );
             if shoots && self.projectile(k.ai.projectile).is_none() {
                 return Err(format!("{}: unknown projectile {}", k.key, k.ai.projectile));
@@ -1005,6 +1152,14 @@ mod tests {
             ("brinechoir", Archetype::Mender),
             ("ferrymaster", Archetype::Duelist),
             ("falselight", Archetype::Boss),
+            ("thudkin", Archetype::Leaper),
+            ("glintwing", Archetype::Sniper),
+            ("lacuna", Archetype::Blinker),
+            ("lintelhob", Archetype::Bearer),
+            ("lodehulk", Archetype::Crusher),
+            ("splicer", Archetype::Splicer),
+            ("assayer", Archetype::Blinker),
+            ("counterpoise", Archetype::Boss),
         ] {
             let k = c.by_name(key).unwrap_or_else(|| panic!("{key} missing"));
             assert_eq!(k.archetype, arch);
@@ -1054,6 +1209,18 @@ mod tests {
         assert!(s.damage(4, 5) > 4);
         assert_eq!(s.damage(0, 9), 0);
         assert!(s.xp(10, 4) > 10);
+    }
+
+    /// A placed elite (a chest's guard, the Ferrymaster, the Assayer) is one in every session.
+    #[test]
+    fn placed_elites_do_not_depend_on_the_session() {
+        let t = EliteTuning::default();
+        for session in 0..500 {
+            let seed = draw_elite_seed(session, session % 3);
+            for players in [1, 4] {
+                assert!(t.roll(elite_roll(seed, 7, 12, 1), players, true).is_elite());
+            }
+        }
     }
 
     #[test]

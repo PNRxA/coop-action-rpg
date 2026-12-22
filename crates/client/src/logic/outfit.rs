@@ -1,17 +1,25 @@
 //! Outfit codes: a whole look (every slot, its dyes and pattern, skin, stance, companion, badge,
-//! title style) packed into a short text code friends can paste (`LB1-...`), and saved outfit
+//! title style) packed into a short text code friends can paste (`LB2-...`), and saved outfit
 //! slots.
 //!
-//! Bit-packed (6-bit variants and dye indices into the dye catalogue, 3-bit patterns), then
+//! Bit-packed (6-bit variants, 7-bit indices into the dye catalogue, 3-bit patterns), then
 //! written in a 64-letter URL-safe alphabet with a checksum, so a typo is caught instead of
 //! dressing you in something else. Colours that are not catalogue dyes snap to the nearest dye.
+//!
+//! Older codes (`LB1-...`: 6-bit dye indices, from when the catalogue had 64 dyes) are still read:
+//! they are in saved slots, wishlists, on mannequins and in friends' messages.
 
 use coop_protocol::{Appearance, PartRef, Rgba8, Slot, Style};
 
 use super::cosmetics::DYE_CATALOG;
 use super::paperdoll::SKIN_TONES;
 
-pub const CODE_PREFIX: &str = "LB1-";
+/// What new codes start with.
+pub const CODE_PREFIX: &str = "LB2-";
+/// Bits of a dye index in a new code.
+const DYE_BITS: u32 = 7;
+/// Every version that can be read, with the bits of its dye indices.
+const VERSIONS: [(&str, u32); 2] = [(CODE_PREFIX, DYE_BITS), ("LB1-", 6)];
 /// Saved outfit slots on the account.
 pub const OUTFIT_SLOTS: usize = 10;
 const ALPHABET: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_";
@@ -115,13 +123,13 @@ pub fn encode(look: &Appearance) -> String {
     for s in Slot::DRAW_ORDER {
         let Some(p) = look.get(s) else { continue };
         b.put(u32::from(p.id.min(63)), 6);
-        b.put(dye_index(p.tint), 6);
+        b.put(dye_index(p.tint), DYE_BITS);
         b.put(u32::from(p.pattern.min(7)), 3);
         for d in [p.dye2, p.dye3] {
             match d {
                 Some(c) => {
                     b.put(1, 1);
-                    b.put(dye_index(c), 6);
+                    b.put(dye_index(c), DYE_BITS);
                 }
                 None => b.put(0, 1),
             }
@@ -155,9 +163,10 @@ pub enum CodeError {
 
 /// Decodes a code into a look (parts sanitised; the companion name is not part of a code).
 pub fn decode(code: &str) -> Result<Appearance, CodeError> {
-    let body = code
-        .trim()
-        .strip_prefix(CODE_PREFIX)
+    let code = code.trim();
+    let (body, dye_bits) = VERSIONS
+        .iter()
+        .find_map(|(prefix, bits)| Some((code.strip_prefix(prefix)?, *bits)))
         .ok_or(CodeError::Format)?;
     let six: Vec<u8> = body
         .bytes()
@@ -185,15 +194,15 @@ pub fn decode(code: &str) -> Result<Appearance, CodeError> {
             continue;
         }
         let id = r.get(6).ok_or(CodeError::Format)? as u16;
-        let tint = dye(r.get(6).ok_or(CodeError::Format)?);
+        let tint = dye(r.get(dye_bits).ok_or(CodeError::Format)?);
         let pattern = r.get(3).ok_or(CodeError::Format)? as u8;
         let mut p = PartRef::new(id.max(1), tint);
         p.pattern = pattern;
         if r.get(1).ok_or(CodeError::Format)? == 1 {
-            p.dye2 = Some(dye(r.get(6).ok_or(CodeError::Format)?));
+            p.dye2 = Some(dye(r.get(dye_bits).ok_or(CodeError::Format)?));
         }
         if r.get(1).ok_or(CodeError::Format)? == 1 {
-            p.dye3 = Some(dye(r.get(6).ok_or(CodeError::Format)?));
+            p.dye3 = Some(dye(r.get(dye_bits).ok_or(CodeError::Format)?));
         }
         look.set(*s, Some(p));
     }
@@ -254,6 +263,59 @@ mod tests {
         );
     }
 
+    /// Every dye survives a code as main, second and trim colour.
+    #[test]
+    fn every_dye_round_trips() {
+        for d in DYE_CATALOG {
+            let mut a = Appearance::default();
+            let mut p = a.get(Slot::Top).unwrap();
+            (p.tint, p.dye2, p.dye3) = (d.rgb, Some(d.rgb), Some(d.rgb));
+            a.set(Slot::Top, Some(p));
+            let back = decode(&encode(&a)).unwrap().get(Slot::Top).unwrap();
+            assert_eq!(
+                (back.tint, back.dye2, back.dye3),
+                (d.rgb, Some(d.rgb), Some(d.rgb)),
+                "{}",
+                d.id
+            );
+        }
+    }
+
+    /// A dye the field can't hold would come back as another one: a new code version is due then.
+    #[test]
+    fn the_dye_catalogue_fits_the_code() {
+        assert!(DYE_CATALOG.len() <= 1 << DYE_BITS, "{}", DYE_CATALOG.len());
+    }
+
+    /// The longest code there is still fits a mannequin's text on the wire.
+    #[test]
+    fn the_longest_code_fits_a_mannequin() {
+        let mut a = Appearance::default();
+        let last = DYE_CATALOG[DYE_CATALOG.len() - 1].rgb;
+        for s in Slot::DRAW_ORDER {
+            let mut p = PartRef::new(1, last);
+            (p.dye2, p.dye3) = (Some(last), Some(last));
+            a.set(s, Some(p));
+        }
+        let code = encode(&a);
+        assert_eq!(code.len(), 76);
+        assert!(code.len() <= coop_protocol::LODGING_MAX_TEXT);
+        assert_eq!(decode(&code).unwrap(), a);
+    }
+
+    /// Codes as version 1 wrote them (saved outfits, friends' messages) mean what they meant.
+    #[test]
+    fn old_codes_still_decode() {
+        let old = "LB1-f3-CAINQQUA5Qhij2rmqCKQZAm9o9paMDlqXX8hLRbgRUmx4";
+        assert_eq!(decode(old).unwrap(), dressed());
+        // (A default look's trousers are no catalogue dye, so it comes back as its code says.)
+        let plain = decode("LB1-FTcDAAF8AJAAYAAwABCACWAAAAF0");
+        assert_eq!(plain, decode(&encode(&Appearance::default())));
+        assert!(plain.is_ok());
+        // The body of one version is not read as the other's.
+        assert_ne!(decode(&old.replace("LB1-", "LB2-")), decode(old));
+    }
+
     #[test]
     fn colours_snap_to_dyes() {
         let mut a = Appearance::default();
@@ -275,6 +337,9 @@ mod tests {
         assert_eq!(decode("hello"), Err(CodeError::Format));
         assert_eq!(decode("LB1-***"), Err(CodeError::Format));
         assert_eq!(decode("LB1-"), Err(CodeError::Format));
+        assert_eq!(decode("LB2-***"), Err(CodeError::Format));
+        assert_eq!(decode("LB2-"), Err(CodeError::Format));
+        assert_eq!(decode("LB3-AAAAAA"), Err(CodeError::Format));
         assert!(decode(&code[..code.len() - 4]).is_err());
     }
 }

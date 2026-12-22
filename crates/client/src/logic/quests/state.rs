@@ -174,6 +174,8 @@ pub const AFTER_KILNWRAITH: &str = "embers_home";
 pub const AFTER_SOUGHMOTHER: &str = "first_breath";
 /// Where a returning character who already beat the Falselight picks up the story.
 pub const AFTER_FALSELIGHT: &str = "the_last_crossing";
+/// Where a returning character who already beat the Counterpoise picks up the story.
+pub const AFTER_COUNTERPOISE: &str = "even_keel";
 /// Where an old character without quests starts the story.
 pub const VETERAN_START: &str = "the_dimming";
 /// The first quest of a new character.
@@ -204,7 +206,9 @@ impl QuestSave {
             self.start(cat, FIRST_QUEST, w);
             return;
         }
-        let start = if w.boss_defeated("falselight") {
+        let start = if w.boss_defeated("counterpoise") {
+            AFTER_COUNTERPOISE
+        } else if w.boss_defeated("falselight") {
             AFTER_FALSELIGHT
         } else if w.boss_defeated("soughmother") {
             AFTER_SOUGHMOTHER
@@ -229,8 +233,8 @@ impl QuestSave {
     }
 
     /// Content added after a save was made: a finished main quest whose `next` was added later
-    /// (act 4 after Embers Home, act 5 after First Breath) starts that quest now. Runs every session; returns the ids
-    /// started.
+    /// (act 4 after Embers Home, act 5 after First Breath, act 6 after The Last Crossing) starts
+    /// that quest now. Runs every session; returns the ids started.
     pub fn continue_chains(&mut self, cat: &QuestCatalog, w: &mut dyn QuestWorld) -> Vec<String> {
         if !self.started {
             return Vec::new();
