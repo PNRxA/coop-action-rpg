@@ -126,6 +126,15 @@ kind-brinechoir|120||solo bot fights brinechoirs
 kind-ferrymaster|120||solo bot fights the Ferrymaster (the elite oarsman)
 boss4|360||the Falselight solo: intro, three phases, beam, flood, summons, victory, gate
 boss4-coop|420||the Falselight co-op: late joiner, authority quits mid-fight, phases agree
+kind-thudkin|120||solo bot fights thudkins (arcs onto a marked spot)
+kind-glintwing|120||solo bot fights glintwings (star-bolts at the farthest)
+kind-lacuna|120||solo bot fights lacunas (steps out beside it, cuts)
+kind-lintelhob|120||solo bot fights lintelhobs (armoured above and behind)
+kind-lodehulk|120||solo bot fights lodehulks (heavy feet, press rings)
+kind-splicer|120||solo bot fights splicers
+kind-assayer|120||solo bot fights the Assayer (the elite lacuna)
+boss5|360||the Counterpoise solo: intro, three phases, the arena tips and levels, summons, victory, gate
+boss5-coop|420||the Counterpoise co-op: late joiner, authority quits mid-fight, phases agree
 sounding|300||the Sounding solo: three fixed-seed dives (Pack Hunters, a shaft room, Squalls) from the well to a cleared fathom 6
 sounding-coop|420||the Sounding co-op: two divers, a third drops in mid-run by travel-to-ally; the landing vote is shared
 trials-solo|120|core|Lantern Trials solo: the Trial Gate opens each trial and a bot clears all three (lantern, plates, tethers); full rewards once each; a shop piece bought with seals
@@ -959,7 +968,8 @@ kind_stage() {
   echo "   $k: $(grep -c "\[combat\] kill e=" "$D/kind-$k.log") kill(s), hurt $(grep -c "hurt by e=" "$D/kind-$k.log")x"
 }
 for k in shellgrub gloam_moth bloomspitter stonehorn driplurk anvilback slagworm cinderpot sparkmite galeshrike reelhook cairnwarden hushpiper \
-    wicklure ballastback knelljelly inkcuttle oarsman brinechoir ferrymaster; do
+    wicklure ballastback knelljelly inkcuttle oarsman brinechoir ferrymaster \
+    thudkin glintwing lacuna lintelhob lodehulk splicer assayer; do
   eval "stage_kind-$k() { kind_stage $k; }"
 done
 
@@ -1036,6 +1046,7 @@ stage_boss-coop() { boss_coop shardcrown_arena 45 colossus boss; }
 stage_boss2-coop() { boss_coop wraith_arena 68 kilnwraith boss2; }
 stage_boss3-coop() { boss_coop sough_arena 70 soughmother boss3; }
 stage_boss4-coop() { boss_coop false_harbour 94 falselight boss4; }
+stage_boss5-coop() { boss_coop great_balance 94 counterpoise boss5; }
 
 stage_boss3() {
   # (At --hit-mul=90 she fell in some 35 blows, now and then before her first summon in every fight.)
@@ -1062,6 +1073,16 @@ stage_boss4() {
   at=$(sed -n '/entered false_harbour from bell_deeps/,$p' "$D/boss4-in.log" | grep -o "/91584:[A-Za-z]*@[0-9]*,[0-9]*" | sed 's/.*,//' | sort -u | paste -sd' ')
   [ "$at" = 480 ] || fail "the Falselight does not stand on its floor (feet at y: $at)"
   no_errors "$D/boss4-in.log" || fail "errors on the way into the False Harbour"
+}
+
+stage_boss5() {
+  gd --quit-after 24000 -- --solo --bot --fight --zone=great_balance --hit-mul=99 --invulnerable --profile=boss5-solo >"$D/boss5-solo.log" 2>&1
+  for want in "\[boss\] intro 1 e=[0-9]* (The Counterpoise)" "\[boss\] arena gate sealed" "\[boss\] phase 2" "\[boss\] phase 3" \
+      "\[boss\] summoned [1-9]" "\[boss\] the balance tips: " "\[boss\] the balance is level" "\[boss\] victory over counterpoise e=[0-9]* first=" "\[boss\] arena gate opened" "music -> Some(Boss5)"; do
+    grep -q -- "$want" "$D/boss5-solo.log" || fail "solo Counterpoise: missing '$want'"
+  done
+  poses_held "$D/boss5-solo.log" || fail "the Counterpoise rests while winding up"
+  no_errors "$D/boss5-solo.log" || fail "errors in the solo Counterpoise fight"
 }
 
 stage_tide-walk() {

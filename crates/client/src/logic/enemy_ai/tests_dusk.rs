@@ -197,11 +197,12 @@ impl Hero {
 
     /// One frame: run (`x`), and whether jump is held.
     fn step(&mut self, b: &EnemyBrain, w: &World, x: f32, jump: bool) {
-        self.c.weight = self.weight.unwrap_or_else(|| {
-            tilt(b, w.pos)
-                .map_or(1.0, |t| t.weight_at(self.feet.x))
-                .max(crusher::weight_near(b, w.pos, self.feet))
-        });
+        self.c.weight =
+            self.weight
+                .unwrap_or_else(|| match crusher::weight_near(b, w.pos, self.feet) {
+                    heavy if heavy > 1.0 => heavy,
+                    _ => tilt(b, w.pos).map_or(1.0, |t| t.weight_at(self.feet.x)),
+                });
         let input = MoveInput {
             x,
             jump_pressed: jump && !self.jumped,
@@ -1522,8 +1523,16 @@ fn what_happens_is_heard_on_puppets_too() {
     let cases: [(&str, V2, &[&str]); 7] = [
         ("thudkin", V2::new(90.0, 0.0), &["thudkin_land"]),
         ("glintwing", V2::new(150.0, 0.0), &["glintwing_shot"]),
-        ("lacuna", V2::new(150.0, 0.0), &["lacuna_step", "lacuna_reave"]),
-        ("assayer", V2::new(150.0, 0.0), &["assayer_step", "lacuna_reave"]),
+        (
+            "lacuna",
+            V2::new(150.0, 0.0),
+            &["lacuna_step", "lacuna_reave"],
+        ),
+        (
+            "assayer",
+            V2::new(150.0, 0.0),
+            &["assayer_step", "lacuna_reave"],
+        ),
         ("lintelhob", V2::new(26.0, 0.0), &["lintelhob_butt"]),
         ("lodehulk", V2::new(26.0, 0.0), &["lodehulk_press"]),
         ("splicer", V2::new(150.0, 0.0), &["splicer_snap"]),

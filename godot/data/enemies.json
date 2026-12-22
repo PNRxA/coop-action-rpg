@@ -2412,7 +2412,8 @@
         "keep_away": 84.0,
         "patrol_radius": 34.0,
         "rouse": {
-          "height": 260.0
+          "height": 260.0,
+          "patience": 0.8
         }
       }
     },

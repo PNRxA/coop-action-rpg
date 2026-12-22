@@ -5,7 +5,7 @@
 #
 #   boss party seed won attempts win_secs best_left_pct downs end_secs
 #
-#   scripts/boss_measure.sh                              # all four bosses, solo, 5 seeds
+#   scripts/boss_measure.sh                              # all five bosses, solo, 5 seeds
 #   BOSSES=soughmother PARTIES=1 RUNS=2 scripts/boss_measure.sh
 #   BOSSES=soughmother PARTIES=2,4 RUNS=3 JOBS=1 scripts/boss_measure.sh
 #   MIX=melee,bow PARTIES=2 scripts/boss_measure.sh      # a blade and an archer
@@ -21,7 +21,7 @@ set -uo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$ROOT" || exit 1
 GODOT="${GODOT:-godot}"
-BOSSES="${BOSSES:-colossus,kilnwraith,soughmother,falselight}"
+BOSSES="${BOSSES:-colossus,kilnwraith,soughmother,falselight,counterpoise}"
 PARTIES="${PARTIES:-1}"
 RUNS="${RUNS:-5}"
 SEED0="${SEED0:-1}"
@@ -43,6 +43,7 @@ arena() { # boss -> "zone level" (the character's level: the skill cap above 50)
     kilnwraith) echo "wraith_arena 42" ;;
     soughmother) echo "sough_arena 50" ;;
     falselight) echo "false_harbour ${FALSELIGHT_LEVEL:-58}" ;;
+    counterpoise) echo "great_balance ${COUNTERPOISE_LEVEL:-66}" ;;
     *) echo "unknown boss $1" >&2; exit 2 ;;
   esac
 }
