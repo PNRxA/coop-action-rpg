@@ -16,8 +16,7 @@
 use std::collections::BTreeMap;
 
 use coop_protocol::{ClientMsg, EntityId, EquipSlot, GameEvent, PlayerId};
-use godot::classes::{CanvasLayer, Input, InputEventJoypadMotion, InputEventKey, InputMap, Node2D};
-use godot::global::{JoyAxis, JoyButton, Key};
+use godot::classes::{CanvasLayer, Node2D};
 use godot::prelude::*;
 
 use super::{Game, Session};
@@ -36,6 +35,7 @@ use crate::logic::movement::{AttackDir, MoveInput};
 use crate::logic::stats::{Stat, WeaponClass};
 use crate::nodes::ability_hud::{AbilityHud, AbilityView};
 use crate::nodes::audio;
+use crate::nodes::hands;
 use crate::nodes::kit_fx::{self, FxArea, FxRing, FxShot, KitFrame, KitFx};
 use crate::nodes::player::TickOut;
 
@@ -44,40 +44,6 @@ const ABILITY_ACTIONS: [&str; SLOTS] = ["ability_1", "ability_2", "ability_3"];
 const NO_STATUS: u8 = 255;
 /// Seconds without being hurt / fighting before relic regeneration starts.
 const REGEN_DELAY: f32 = 4.0;
-
-/// Adds the kit's input actions if `project.godot` doesn't define them: ability slots on 1/2/3,
-/// Hearthmend on R; on a gamepad, hold the left trigger (`ability_mod`) and press
-/// X/Y/B for the slots or A for Hearthmend.
-pub(super) fn ensure_kit_actions() {
-    let mut map = InputMap::singleton();
-    let keys: [(&str, &[Key]); 4] = [
-        ("ability_1", &[Key::KEY_1]),
-        ("ability_2", &[Key::KEY_2]),
-        ("ability_3", &[Key::KEY_3]),
-        ("mend", &[Key::R]),
-    ];
-    for (action, ks) in keys {
-        if map.has_action(action) {
-            continue;
-        }
-        map.add_action(action);
-        for k in ks {
-            let mut e = InputEventKey::new_gd();
-            e.set_physical_keycode(*k);
-            map.action_add_event(action, &e);
-        }
-    }
-    if !map.has_action("ability_mod") {
-        map.add_action("ability_mod");
-        let mut m = InputEventJoypadMotion::new_gd();
-        m.set_axis(JoyAxis::TRIGGER_LEFT);
-        m.set_axis_value(1.0);
-        map.action_add_event("ability_mod", &m);
-    }
-}
-
-/// Gamepad buttons that cast while `ability_mod` is held: slots 1-3, then Hearthmend.
-const PAD_CASTS: [JoyButton; 4] = [JoyButton::X, JoyButton::Y, JoyButton::B, JoyButton::A];
 
 struct LiveShot {
     shot: Shot,
@@ -210,7 +176,6 @@ pub(super) struct KitSession {
 
 impl KitSession {
     pub(super) fn new(world_root: &mut Gd<Node2D>, layer: &mut Gd<CanvasLayer>) -> Self {
-        ensure_kit_actions();
         let mut fx = KitFx::new_alloc();
         fx.set_name("KitFx");
         world_root.add_child(&fx);
@@ -458,8 +423,7 @@ impl Game {
     // Input
     // -----------------------------------------------------------------------------------------
 
-    /// Ability / Hearthmend presses (or the kit bot). May swallow gamepad presses used with the
-    /// ability modifier.
+    /// Ability / Hearthmend presses (or the kit bot).
     pub(super) fn kit_input(
         &mut self,
         s: &mut Session,
@@ -516,24 +480,11 @@ impl Game {
         {
             // (Not while typing a chat line or picking an emote with the number row, in a
             // dialogue, or while a skill check has the buttons.)
-            let i = Input::singleton();
+            // (On a gamepad also with the ability modifier: `nodes/hands.rs`.)
             for (n, a) in ABILITY_ACTIONS.iter().enumerate() {
-                casts[n] = i.is_action_just_pressed(*a);
+                casts[n] = hands::just_pressed(a);
             }
-            mend = i.is_action_just_pressed("mend");
-            let held = i.is_action_pressed("ability_mod");
-            if held {
-                // Gamepad: modifier + face buttons cast; the buttons' own actions are muted.
-                let pressed = |b: JoyButton| (0..4).any(|d| i.is_joy_button_pressed(d, b));
-                let now: Vec<bool> = PAD_CASTS.iter().map(|b| pressed(*b)).collect();
-                for (n, down) in now.iter().enumerate().take(SLOTS) {
-                    casts[n] |= *down && i.is_action_just_pressed(pad_action(n));
-                }
-                mend |= now[3] && i.is_action_just_pressed("jump");
-                input.attack_pressed = false;
-                input.attack_held = false;
-                input.jump_pressed = false;
-            }
+            mend = hands::just_pressed("mend");
         }
         for (slot, go) in casts.iter().enumerate() {
             if *go {
@@ -1943,17 +1894,9 @@ impl Game {
             .filter_map(|st| kit().status_by_num(st.num).map(|d| (d.num, d.icon.clone())))
             .collect();
         k.hud.set_statuses(&list);
+        k.hud.set_armed(hands::armed());
         let hidden = self.menu_is_open();
         k.hud.set_visible(!hidden);
-    }
-}
-
-/// Input action name of the face button paired with slot `n` while the modifier is held.
-fn pad_action(n: usize) -> &'static str {
-    match n {
-        0 => "attack",
-        1 => "use_potion",
-        _ => "interact",
     }
 }
 

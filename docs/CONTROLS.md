@@ -9,6 +9,7 @@ Default bindings. Every binding can be changed in **Settings -> Controls**.
 | Jump (hold for higher) | Space or Z | A / Cross |
 | Attack (slash; shoot with a bow, arbalest or sling) | J or X | X / Square |
 | Charged class special (ranged: full draw) | hold Attack, release | hold X, release |
+| Charged attack with one press: winds up, lets go when full; again: early | not bound | not bound |
 | Aim (ranged weapons): feet planted, the direction keys only aim, flight line | hold L or F | - |
 | Aim freely and shoot (ranged weapons; draw by pushing, loose by letting go) | - | Right stick |
 | Dash | K, C or Shift | RB / RT |
@@ -27,7 +28,8 @@ Default bindings. Every binding can be changed in **Settings -> Controls**.
 | World map | M | Right stick press |
 | Pause / system menu | Esc | Start |
 | Emote wheel (aim + confirm, or 1-0) | T | Left stick press |
-| Chat (Enter sends, Esc cancels) | Enter | - |
+| Chat (Enter sends, Esc cancels) | Enter | Pause menu -> Chat, with the on-screen keyboard |
+| Type into a text field | click it, or go to it with the arrows | A on it: the on-screen keyboard |
 | Inspect the nearest player | V | - |
 | Developer menu ([DEVTOOLS.md](DEVTOOLS.md)) | F1 | Pause menu -> Developer tools |
 | Developer console | ~ (the key left of 1) or F2 | Y in the developer menu |
@@ -40,9 +42,16 @@ device you are using.
 ## Rebinding
 
 - Every gameplay action is rebindable; menu navigation (arrows / Enter / Esc, D-pad / A / B,
-  Page Up / Down, LB / RB) is fixed, and so are the face buttons that, with the ability
-  modifier held, cast the bar (X / Y / B) and Hearthmend (A).
-- Keyboard has three slots per action, gamepad two.
+  Page Up / Down, LB / RB) is fixed, with additions when the bindings leave it out of reach
+  ([below](#menus)).
+- **The ability modifier (LT) goes by place**: while it is on, X / Y / B cast abilities 1 / 2 / 3
+  and A starts Hearthmend, whatever those buttons are bound to, and they do nothing else until let
+  go. Other buttons work as usual. If the modifier itself goes on a face button, that cast moves
+  to the button the modifier left. Prompts say what is true now (`[LT+X]`).
+- Abilities and Hearthmend can also have gamepad buttons of their own (no modifier needed), like
+  every other action.
+- Keyboard has three slots per action, gamepad two. The right, middle and side mouse buttons can go
+  in keyboard slots (`RMB`, `MMB`, `M4`, `M5`); the left one stays the click.
 - Binding an input that another action already uses swaps the two.
 - Backspace clears a slot; reset one action or all of them.
 - Esc is reserved for the pause menu.
@@ -53,6 +62,78 @@ device you are using.
 - Settings -> Controls also has the stick dead zone (5-60 %) and vibration strength (0-100 %);
   Settings -> Access makes reviving and the fishing reel tap-to-toggle
   ([SETTINGS.md](SETTINGS.md#controls-input-controls)).
+
+## Playing with one hand
+
+A layout (`Layout` in `logic/bindings.rs`) replaces the bindings of one device and leaves the other
+alone. It also turns on the options it needs, so that one input at a time is enough (all of
+[Taps in place of holds](#taps-in-place-of-holds)). Standard brings the usual bindings back and
+leaves the options. Single bindings can still be changed after.
+
+| | Left hand (keys) | Right hand (keys) | Left half (gamepad) | Right half (gamepad) |
+| --- | --- | --- | --- | --- |
+| Move, Up / Down | W A S D | arrows | left stick | right stick |
+| Jump | Space | / or Num0 | LB | A |
+| Attack | F | . or Num. | LT | X |
+| Charged attack | R | ; or Num3 | D-Down | RT |
+| Dash | Shift or Caps | , or Num1 | D-Right | RB |
+| Tonic | Q | ' or Del | D-Up | Y |
+| Revive | E | - or End | D-Left | B |
+| Ability modifier | - | - | L3 | R3 |
+| Ability 1 / 2 / 3 | 1 / 2 / 3 | [ ] \ or Num4-6 | L3, then D-Left / D-Up / D-Right | R3, then X / Y / B |
+| Hearthmend | 4 | = or Num7 | L3, then D-Down | R3, then A |
+| Ping | G | O | L3, then LB | R3, then RB |
+| World map | Z | M or Ins | L3, then LT | R3, then RT |
+| Inventory | Tab | I or Home | L3, then Back | R3, then Start |
+| Pause | Esc | Backspace or Esc | Back | Start |
+| Aim (ranged) | C | L or Num2 | - | - |
+| Emotes / chat / party / inspect | T / V / X / 5 | K / Enter / P / J | Pause menu: Chat, Party | Pause menu: Chat, Party |
+| Menus: move | W A S D | arrows | left stick, D-pad | right stick |
+| Menus: select / back | Space / Esc | Enter / Backspace | LB / Back | A / B |
+| Menus: previous / next tab | Q / E | [ / ] | L3 / LT | RT / RB |
+
+Not on a half of a gamepad: the emote wheel, the aiming stance and free aim (shots go where the
+stick points). Up or Down tapped just before Attack still aims it.
+
+### Menus
+
+Menus follow the bindings: when no arrow key moves, the keys that do also move
+in menus, Jump selects, and Tonic / Revive change the tab; a key that opens the pause menu also
+goes back; when everything on the gamepad is on one half, the menu buttons above are added. In a
+text field letters are only letters.
+
+## Taps in place of holds
+
+Settings -> Access -> Hands. All off by default; rules in `logic/hands.rs`.
+
+| Option | With it |
+| --- | --- |
+| Hold to keep attacking | Holding Attack repeats swings and shots as fast as pressing. Arbalest and sling draw almost full each time. The special is on **Charged attack** then. |
+| Keep running | A tap of a direction (under 0.25 s) runs on. The same one again, the other one, Down on the ground, a blow, a menu, talk, another zone, or spikes right ahead stop it. A direction kept down walks as usual. Up / Down count for an attack up to 0.4 s after a tap. |
+| Jump: always full | Every jump has its full height. |
+| Aim: tap | Tap Aim to plant the feet, again to stop. |
+| Ability modifier: tap | A tap arms it (gold frames around the abilities), the next button casts. Another tap or 3 s end it. Holding works too. |
+| Ping wheel: tap | A tap opens it: a direction, then Jump / Attack / select. Ping again or select without a direction: "here" ("help" when down). Back closes it. |
+| Revive, Fishing reel: tap | Tap to start, tap to stop. |
+
+**Charged attack** works without any option for whoever binds it: one press winds up and lets go
+when full; a second press lets go early (a melee swing is called off, a draw is loosed as it is).
+
+## On-screen keyboard
+
+A gamepad's select on a text field opens it (character and companion names, server, world code,
+outfit code, lodging notes); chat opens it by itself. `logic/osk.rs`, `nodes/osk.rs`.
+
+| | Gamepad | Left half |
+| --- | --- | --- |
+| Choose a key / press it | D-pad or a stick / A | same / LB |
+| Delete / space | X / Y | LT / the Space key |
+| Caret left / right | LB / RB | the < > keys |
+| Shift (once, lock, off) / symbols | LT / RT | their keys |
+| Done (an Enter in the field) / cancel (the old text) | Start / B | L3 / Back |
+
+The mouse can click the keys. A real keyboard types as usual meanwhile; after arrow keys Enter
+presses the chosen key, after typing it is Done.
 
 Implementation: `crates/client/src/logic/bindings.rs` (the action table; defaults mirror
 `godot/project.godot`) and `nodes/prefs.rs` ([ARCHITECTURE.md](ARCHITECTURE.md#front-end-settings-hud-client)).

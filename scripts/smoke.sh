@@ -171,6 +171,11 @@ dev-ui|150|core|developer tools with real keys, mouse and gamepad: the console o
 dev-zones|300|core|developer tools travel, and every area loads: tp into every zone, a trial of each kind (solo and party rules, a modifier), the Sounding (shallow, landing, deep), the lodging and its samples; no error or warning from any of them
 dev-world|300|core|developer tools solo: spawn and kill (elites too), a boss fight started, skipped through its phases and won, each world event started, advanced and ended, freeze, time scale, pause and step
 dev-coop|300||developer tools with friends: a non-authority's spawn runs on the authority and is seen by all, late joiners and the next authority have the same enemies, an event started by one is joined by the others, time scale only while alone, hostile lines are ignored
+pad-remap|120|core|gamepad only, with Attack, Jump, the tonic, Interact, Dash and Ping on other buttons: LT + X / Y / B / A cast the three abilities and Hearthmend and do nothing else; an ability on a button of its own; without LT each button does what it is bound to; the tap-to-toggle modifier casts once and gives up after 3 s
+one-hand|150|core|the left-hand keyboard layout and both halves of a gamepad, each from the title into play with that hand's inputs only: runs on after a tap, jumps, repeats attacks while held, charges with one press, casts, opens the menu, changes its tab, closes it, pauses and resumes
+taps|120|core|taps in place of holds with real keys and a bow: the ping wheel (pick, "here" on the second tap, cancel), aiming, shots while Attack is held, the charged attack with one press, running on and stopping for a menu
+osk-chat|120|core|a line of chat by gamepad in co-op: Pause -> Chat, the on-screen keyboard, Done sends, Cancel does not; the character walks again after
+osk|120|core|the on-screen keyboard by gamepad: names a character, types a world code, cancels; by the left half of a gamepad and with the mouse; nothing reaches the screen behind; no layout issue at 100 and 150 % UI
 options|150|core|Settings with real keys and clicks: frame cap, UI scale, vsync, fit filter, fit scaling (kept), a window size left unanswered (reverted after 10 s), graphics preset Low, high contrast, large text, captions, reel toggle, dead zone, vibration; after a restart each is in effect
 access-options|150|core|the Access page with real keys: every preset turned on, one option on its own, one page reset, Back to where one came from; a restart has them all in effect; then the pause menu's entry with a gamepad
 first-launch|120|core|a fresh profile gets the accessibility step before the title: presets by keys, More options and back, Continue; not again after a restart; another fresh profile leaves it with one press on a gamepad
@@ -379,6 +384,124 @@ stage_pad() {
   grep -q "\[ui\] menu opened" "$L" && grep -q "\[ui\] menu closed" "$L" || fail "LB / B did not open and close the character menu"
   no_errors "$L" || fail "errors in the gamepad run"
 }
+
+# A character's settings for a stage: $1 the profile, $2 the JSON.
+settings_for() {
+  local UD="$XDG_DATA_HOME/godot/app_userdata/coop-action-rpg"
+  mkdir -p "$UD"
+  echo "$2" >"$UD/settings_$1.json"
+}
+
+stage_pad-remap() {
+  local L="$D/remap.log" b
+  btn() { printf '{"pad":[{"t":"button","index":%s},null],"keys":[{"t":"key","code":%s},null,null]}' "$1" "$2"; }
+  settings_for remap "{\"access\":{\"asked\":true},\"controls\":{\"attack\":$(btn 10 74),\"jump\":$(btn 9 32),\"use_potion\":$(btn 13 81),\"interact\":$(btn 0 69),\"dash\":$(btn 2 75),\"ping\":$(btn 3 71),\"world_map\":$(btn 1 77),\"ability_1\":$(btn 7 49),\"emote\":$(btn 8 84)}}"
+  gd --quit-after 9000 -- --solo --zone=hub --learn-all --kindle-full --bar=cinder_bolt,rootquake,spore_veil --input-script="$ROOT/scripts/input/pad_remap.txt" --profile=remap >"$L" 2>&1
+  grep -q "\[input\] quit" "$L" || fail "the script did not finish"
+  sed -n '/state before/,/state after/p' "$L" >"$D/held.log"
+  for b in "cast Cinder Bolt (slot 1)" "cast Rootquake (slot 2)" "cast Spore Veil (slot 3)" "mend started"; do
+    [ "$(grep -cF "$b" "$D/held.log")" = 1 ] || fail "with LT: '$b' not exactly once"
+  done
+  [ "$(st_x "$L" before)" = "$(st_x "$L" after)" ] || fail "a cast also dashed"
+  ! grep -q "ping sent\|world map opened" "$D/held.log" || fail "a cast also did what its button is bound to"
+  sed -n '/state after/,/tap the modifier/p' "$L" >"$D/alone.log"
+  grep -qF "cast Cinder Bolt (slot 1)" "$D/alone.log" || fail "an ability bound to L3 did not cast by itself"
+  grep -q "ping sent" "$D/alone.log" || fail "Ping on Y does not ping without LT"
+  grep -q "world map opened" "$D/alone.log" || fail "World map on B does not open without LT"
+  [ "$(st_x "$L" before)" != "$(st_x "$L" map)" ] || fail "Dash on X did not dash without LT"
+  sed -n '/tap the modifier/,$p' "$L" >"$D/tap.log"
+  [ "$(grep -c "cast Rootquake" "$D/tap.log")" = 1 ] || fail "a tapped modifier did not cast exactly once"
+  grep -q "ping sent" "$D/tap.log" || fail "the tapped modifier never gave up"
+  no_errors "$L" || fail "errors in the run"
+}
+stage_one-hand() {
+  local h L n
+  for h in left_keys right_keys left_pad right_pad; do
+    L="$D/$h.log"
+    settings_for "$h" '{"access":{"asked":true}}'
+    gd --quit-after 9000 -- --learn-all --kindle-full --bar=cinder_bolt,rootquake,spore_veil --input-script="$ROOT/scripts/input/one_hand_$h.txt" --profile="$h" >"$L" 2>&1
+    grep -q "\[input\] quit" "$L" || fail "$h: the script did not finish"
+    grep -q "Session started (solo)" "$L" || fail "$h: no way through the title and the play menu"
+    [ "$(st_x "$L" start)" != "$(st_x "$L" running)" ] || fail "$h: a tap did not run on"
+    grep -q "\[hands\] runs on: 0" "$L" || fail "$h: the same way again did not stop"
+    n=$(st_swings "$L" stopped); n=$(($(st_swings "$L" attacked) - n))
+    [ "$n" -ge 3 ] || fail "$h: holding Attack swung $n times"
+    [ "$(st_swings "$L" charged)" -gt "$(st_swings "$L" attacked)" ] || fail "$h: one press did not charge and let go"
+    grep -qF "cast Cinder Bolt (slot 1)" "$L" || fail "$h: no ability cast"
+    grep "state map:" "$L" | grep -q "screen=overlay" || fail "$h: the map did not open"
+    grep "state map-closed:" "$L" | grep -q "screen=none" || fail "$h: the map did not close"
+    grep "state menu:" "$L" | grep -q "screen=menu" || fail "$h: the character menu did not open"
+    grep "state menu-closed:" "$L" | grep -q "screen=none" || fail "$h: the character menu did not close"
+    # The focus moved: another tab, another widget, down the pause menu to Settings.
+    grep -q "focus: .*'Settings'" "$L" || fail "$h: the pause menu's choice did not move"
+    grep "state settings:" "$L" | grep -q "screen=pause" || fail "$h: the pause menu is not open"
+    grep "state end:" "$L" | grep -q "screen=none" || fail "$h: the pause menu did not close"
+    grep "\[ui-check\]" "$L" | grep -qv " 0 issue" && fail "$h: layout issues"
+    no_errors "$L" || fail "$h: errors in the run"
+  done
+  return 0
+}
+stage_osk() {
+  local A="$D/name.log" B="$D/world.log"
+  settings_for osk '{"access":{"asked":true}}'
+  gd --quit-after 6000 -- --input-script="$ROOT/scripts/input/osk.txt" --profile=osk >"$A" 2>&1
+  grep -q "\[input\] quit" "$A" || fail "the script did not finish"
+  [ "$(grep -c "\[osk\] opened" "$A")" = 2 ] || fail "A on the name did not open the keyboard twice"
+  grep -q "\[osk\] Cancel: 'g'" "$A" || fail "B did not cancel"
+  grep -A1 "\[osk\] Cancel" "$A" | grep -q "LineEdit) ''" || fail "cancel changed the field"
+  grep -q "created character 'Gda'" "$A" || fail "no character named by gamepad"
+  settings_for osk2 '{"access":{"asked":true,"largest_text":true},"video":{"ui_scale":150,"large_text":true}}'
+  gd --quit-after 6000 -- --input-script="$ROOT/scripts/input/osk_world.txt" --profile=osk2 >"$B" 2>&1
+  grep -q "\[input\] quit" "$B" || fail "the second script did not finish"
+  grep -q "focus: .*LineEdit) 'go7'" "$B" || fail "no world code by gamepad and mouse"
+  grep -q "\[osk\] Done: 'ws://.*h'" "$B" || fail "the left half of a gamepad did not type"
+  grep -B1 "state end" "$B" | grep -q "LineEdit) 'ws://[^g]*h'" || fail "Back did not cancel"
+  for l in "$A" "$B"; do
+    grep -q "Session started" "$l" && fail "a press went through to the screen behind"
+    grep "\[ui-check\]" "$l" | grep -v " 0 issue" && fail "layout issues"
+    no_errors "$l" || fail "errors in $(basename "$l")"
+  done
+  return 0
+}
+stage_taps() {
+  local L="$D/taps.log"
+  settings_for taps '{"access":{"asked":true},"controls":{"charge":{"keys":[{"t":"key","code":72},null,null],"pad":[null,null]}}}'
+  gd --quit-after 9000 -- --solo --zone=hub --weapon=bow --input-script="$ROOT/scripts/input/taps.txt" --profile=taps >"$L" 2>&1
+  grep -q "\[input\] quit" "$L" || fail "the script did not finish"
+  grep "state wheel:" "$L" | grep -q "screen=overlay" || fail "a tap of Ping did not open the wheel"
+  grep "state picked:" "$L" | grep -q "screen=none" || fail "Jump did not pick from the wheel"
+  grep "state cancelled:" "$L" | grep -q "screen=none" || fail "Esc did not close the wheel"
+  [ "$(grep -o "ping sent kind=.*" "$L" | tr '\n' ',')" = "ping sent kind=Help!,ping sent kind=Here," ] || fail "pings: $(grep "ping sent" "$L" | tr '\n' ',')"
+  [ "$(st_x "$L" aim)" = "$(st_x "$L" aim-held)" ] || fail "the aim was not on after a tap"
+  [ "$(st_x "$L" aim-held)" != "$(st_x "$L" aim-off)" ] || fail "the second tap did not end the aim"
+  local n f
+  n=$(sed -n '/holding Attack/,/one press/p' "$L" | grep -c "\[ranged\] loose")
+  f=$(sed -n '/one press/,/a tap runs/p' "$L" | grep -c "\[ranged\] loosed .*full")
+  [ "$n" -ge 3 ] || fail "holding Attack loosed $n arrows"
+  [ "$f" = 3 ] || fail "one press of the charged attack loosed $f arrows, not one volley of 3"
+  [ "$(st_x "$L" aim-off)" != "$(st_x "$L" runs)" ] || fail "a tap did not run on"
+  [ "$(st_x "$L" after-menu)" = "$(st_x "$L" still)" ] || fail "still running after a menu"
+  no_errors "$L" || fail "errors in the run"
+}
+
+stage_osk-chat() {
+  local L="$D/chat.log"
+  start_server
+  settings_for oskchat '{"access":{"asked":true}}'
+  gd -- --connect="$URL" --world=oskchat --zone=hub --name=Pad --input-script="$ROOT/scripts/input/osk_chat.txt" --profile=oskchat >"$L" 2>&1
+  grep -q "\[input\] quit" "$L" || fail "the script did not finish"
+  grep -q "\[osk\] Done: 'g g'" "$L" || fail "nothing typed"
+  [ "$(grep -c "sent chat:" "$L")" = 1 ] || fail "not exactly one line sent"
+  grep "state chat:" "$L" | grep -q "screen=overlay" || fail "no chat line"
+  grep "state sent:" "$L" | grep -q "screen=none" || fail "the chat line stayed"
+  [ "$(st_x "$L" sent)" != "$(st_x "$L" walked)" ] || fail "the game did not get its input back"
+  grep "state cancelled:" "$L" | grep -q "screen=none" || fail "cancel left the chat line open"
+  grep "\[ui-check\]" "$L" | grep -v " 0 issue" && fail "layout issues"
+  no_errors "$L" || fail "errors in the run"
+}
+st_swings() { grep "\[input\] state $2:" "$1" | grep -o "swings=[0-9]*" | cut -d= -f2; }
+# x of the player at `state $2` of log $1.
+st_x() { grep "\[input\] state $2:" "$1" | grep -o "pos=[0-9-]*"; }
 
 stage_ui-audit() {
   # The UI tour opens every screen it can reach solo and runs the layout check on each

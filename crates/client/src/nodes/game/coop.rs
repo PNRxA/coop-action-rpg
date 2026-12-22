@@ -25,6 +25,7 @@ use crate::logic::party::{
     self, PING_COOLDOWN, PING_SECS, PINGS, TRAVEL_CHANNEL, TRAVEL_COOLDOWN, TravelCheck,
 };
 use crate::nodes::audio;
+use crate::nodes::hands;
 use crate::nodes::theme;
 
 /// Held this long, the ping input opens the wheel instead of a quick "here" ping.
@@ -297,9 +298,9 @@ pub(super) fn hint_line(parts: &[(&str, &str)]) -> String {
         .map(|(action, text)| {
             let key = match (*action, pad) {
                 ("confirm", false) => "[Enter]".to_owned(),
-                ("confirm", true) => "(A)".to_owned(),
+                ("confirm", true) => format!("({})", crate::nodes::prefs::menu_pad().0.label()),
                 ("back", false) => "[Esc]".to_owned(),
-                ("back", true) => "(B)".to_owned(),
+                ("back", true) => format!("({})", crate::nodes::prefs::menu_pad().1.label()),
                 ("updown", false) => "[Up/Down]".to_owned(),
                 ("updown", true) => "(D-pad)".to_owned(),
                 ("leftright", false) => "[Left/Right]".to_owned(),
@@ -358,7 +359,7 @@ impl Game {
             || s.social.captures_input()
             || s.quests.captures_input()
             || s.lodging.captures_input();
-        if !blocked && just("party") && !s.zone.overlay_open() {
+        if !blocked && hands::just_pressed("party") && !s.zone.overlay_open() {
             self.party_window_open(s);
             return Some(MoveInput::default());
         }
@@ -369,7 +370,8 @@ impl Game {
     pub(super) fn coop_ping_input(&mut self, s: &mut Session, dt: f32) {
         let i = Input::singleton();
         s.coop.ping_cd = (s.coop.ping_cd - dt).max(0.0);
-        let down = i.is_action_pressed("ping");
+        let down = hands::pressed("ping");
+        let toggle = crate::nodes::prefs::wheel_toggle();
         if let Some(w) = &mut s.coop.wheel {
             let v = i.get_vector("move_left", "move_right", "move_up", "move_down");
             let mut sel = party::ping_slot(v.x, v.y, 0.5).or(w.sel);
@@ -394,8 +396,21 @@ impl Game {
                 }
                 audio::play(crate::logic::audio::ev::UI_MOVE);
             }
-            if !down {
-                let pick = w.sel;
+            // Held: letting go picks. Tapped open: a button does, or the ping input again, and
+            // without a direction it is an ordinary ping.
+            let just = |a: &str| i.is_action_just_pressed(a);
+            let mut pick = w.sel;
+            let mut done = !down;
+            if toggle {
+                let again = just("ping");
+                done = again || just("jump") || just("attack") || just("ui_accept");
+                pick = pick.or(done.then_some(usize::from(s.combat.vitals.is_downed())));
+                if !again && !just("ui_accept") && hands::back() {
+                    (done, pick) = (true, None);
+                    audio::play(crate::logic::audio::ev::UI_CANCEL);
+                }
+            }
+            if done {
                 if let Some(mut w) = s.coop.wheel.take() {
                     w.root.queue_free();
                 }
@@ -405,7 +420,11 @@ impl Game {
             }
             return;
         }
-        if i.is_action_just_pressed("ping") {
+        if hands::just_pressed("ping") {
+            if toggle && !s.coop.trade.window_open() && s.coop.window.is_none() {
+                Self::open_ping_wheel(s);
+                return;
+            }
             s.coop.ping_down = Some(0.0);
         }
         if let Some(t) = &mut s.coop.ping_down {
@@ -910,7 +929,7 @@ impl Game {
 
     fn party_window_keys(&mut self, s: &mut Session) {
         let Some(w) = &s.coop.window else { return };
-        let back = just("menu") || just("ui_cancel") || just("dash") || just("party");
+        let back = hands::back() || just("party");
         if back {
             if let Some(mut w) = s.coop.window.take() {
                 w.root.queue_free();

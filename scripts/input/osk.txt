@@ -1,0 +1,41 @@
+# Smoke stage "osk": the on-screen keyboard with a gamepad only (then once with a click).
+wait 2.0
+pad 0                # Play
+wait 0.8
+pad 12
+wait 0.2
+focus
+pad 0                # New character
+wait 0.6
+focus
+pad 0                # the name: opens the keyboard
+wait 0.5
+check osk
+shot osk
+log cancel
+pad 9
+pad 0
+pad 1
+wait 0.4
+focus
+pad 0
+wait 0.4
+log type Gde, take the e back, put an a
+axis 4 1.0 0.1       # shift
+pad 0                # G
+pad 13
+pad 13
+pad 0                # d
+pad 11
+pad 0                # e
+pad 2                # delete
+pad 12
+pad 13
+pad 13
+pad 0                # a
+wait 0.2
+shot typed
+pad 6                # done: like Enter, creates the character
+wait 1.5
+state created
+quit

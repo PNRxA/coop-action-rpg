@@ -1090,7 +1090,7 @@ impl Game {
         } else {
             (
                 just("jump") || just("attack") || just("ui_accept"),
-                just("dash") || just("menu") || just("ui_cancel"),
+                crate::nodes::hands::back(),
                 just("move_up") || just("ui_up"),
                 just("move_down") || just("ui_down"),
             )

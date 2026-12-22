@@ -25,6 +25,7 @@ use crate::logic::paperdoll::SKIN_TONES;
 use crate::logic::profiles::ProfileStore;
 use crate::logic::stats::{MAX_CRIT, Stat};
 use crate::nodes::appearance_rig::{AppearanceRig, variant_count};
+use crate::nodes::hands;
 use crate::nodes::theme::{self, SLOT_SIZE};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -475,9 +476,9 @@ impl Game {
                 crate::nodes::audio::play(crate::logic::audio::ev::UI_MOVE);
                 self.menu_set_tab(tab);
             }
-        } else if i.is_action_just_pressed("inventory") {
+        } else if hands::just_pressed("inventory") {
             self.open_menu(Tab::Inventory);
-        } else if i.is_action_just_pressed("menu") {
+        } else if hands::just_pressed("menu") {
             self.open_pause();
         }
     }

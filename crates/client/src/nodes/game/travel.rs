@@ -1135,7 +1135,7 @@ impl Game {
         if !self.opts.bot
             && !s.social.captures_input()
             && !s.lodging.captures_input()
-            && just("world_map")
+            && crate::nodes::hands::just_pressed("world_map")
         {
             self.open_map(s);
             return Some(MoveInput::default());
@@ -1198,7 +1198,7 @@ impl Game {
     }
 
     fn overlay_keys(&mut self, s: &mut Session) {
-        let back = just("menu") || just("ui_cancel") || just("dash");
+        let back = crate::nodes::hands::back();
         match &mut s.zone.overlay {
             Some(Overlay::Map(_)) => {
                 if back || just("world_map") {
@@ -1222,14 +1222,9 @@ impl Game {
                 ..
             }) => {
                 let n = options.len();
-                let mut moved = false;
-                if just("move_down") {
-                    *sel = (*sel + 1) % n;
-                    moved = true;
-                } else if just("move_up") {
-                    *sel = (*sel + n - 1) % n;
-                    moved = true;
-                }
+                let step = crate::nodes::hands::list_step();
+                let moved = step != 0;
+                *sel = (*sel as i32 + step).rem_euclid(n as i32) as usize;
                 if back {
                     s.zone.close_overlay();
                 } else if just("jump") || just("attack") || just("ui_accept") {

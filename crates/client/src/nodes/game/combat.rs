@@ -31,6 +31,7 @@ use crate::nodes::audio;
 use crate::nodes::camera::GameCamera;
 use crate::nodes::combat_hud::{CombatHud, PartyEntry};
 use crate::nodes::fx::{Dust, FxLayer};
+use crate::nodes::hands;
 use crate::nodes::player::{PlayerAvatar, TickOut};
 
 /// Reads `res://data/tuning.json` (defaults for anything missing), with the player's
@@ -303,28 +304,25 @@ impl Game {
         } else if !self.opts.bot && !s.social.captures_input() {
             let i = Input::singleton();
             // Hold Interact revives; not while it means something else: Back in a menu or a
-            // dialogue, ability slot 3 with the modifier, or a skill check in progress.
+            // dialogue, an ability with the modifier, or a skill check in progress.
             let held = if crate::nodes::prefs::revive_toggle() {
                 // Toggle: a tap starts reviving, a tap or moving stops it.
-                if i.is_action_just_pressed("interact") {
+                if hands::just_pressed("interact") {
                     s.combat.revive_latch = !s.combat.revive_latch;
                     godot_print!("[combat] revive toggled: {}", s.combat.revive_latch);
                 }
                 if i.is_action_pressed("move_left")
                     || i.is_action_pressed("move_right")
-                    || i.is_action_pressed("jump")
+                    || hands::pressed("jump")
                 {
                     s.combat.revive_latch = false;
                 }
                 s.combat.revive_latch
             } else {
-                i.is_action_pressed("interact")
+                hands::pressed("interact")
             };
-            interact = held
-                && !self.menu_is_open()
-                && !s.quests.dialogue_open()
-                && !i.is_action_pressed("ability_mod")
-                && !self.prof_busy(s);
+            interact =
+                held && !self.menu_is_open() && !s.quests.dialogue_open() && !self.prof_busy(s);
             // Tap: "here" ("help" while down); hold: the ping wheel (`game/coop.rs`).
             self.coop_ping_input(s, dt);
         }

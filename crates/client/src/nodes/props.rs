@@ -925,6 +925,13 @@ impl ZoneProps {
         out
     }
 
+    /// Something in `area` hurts whoever walks into it.
+    pub fn spikes_in(&self, area: &Rect) -> bool {
+        self.props
+            .iter()
+            .any(|p| matches!(&p.kind, Kind::Spikes { hitbox } if hitbox.intersects(area)))
+    }
+
     /// Where hazards and moving floors are right now, for the debug view: (box, what, live).
     pub fn debug_boxes(&self, clock: f64, mut f: impl FnMut(Rect, &'static str, bool)) {
         use crate::logic::wind::Stage;
