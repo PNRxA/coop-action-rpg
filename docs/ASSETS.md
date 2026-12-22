@@ -8,6 +8,12 @@ Generated art is produced by a script under `tools/artgen/` (Python + Pillow) an
 `godot/assets/`. Audio is generated with the scripts under `tools/audiogen/` and exported to the
 paths below.
 
+**Art pass.** The game is being redrawn in one style: the rules are in [ART_STYLE.md](ART_STYLE.md),
+the state of every sheet in [ART_PASS.md](ART_PASS.md). Redrawn sheets live in
+`tools/artgen/redraw/` and keep the sizes, rows and frame counts described here
+(`tools/artgen/layout.json`). Done so far: hub, Mossy Ruins, their six enemies and the Lantern
+Colossus.
+
 ## Global rendering setup (in `godot/project.godot`)
 
 - Base viewport **640×360**, stretch mode `viewport`, scale mode `integer` (window 1280×720 by
@@ -181,7 +187,8 @@ fall back to the table above. Names must match the table.
 - The **Kilnwraith** is drawn at boss scale: 96x96 cells, anchor (48, 95), same rows as above
   (`sprite_feet` [48, 95] in `godot/data/enemies.json`; its hurtbox is unchanged, 26x40).
 - **Emissive overlays**: `enemies.build` derives a `<kind>_glow.png` for every kind without a
-  hand-made one (its hot amber/orange/cream and bright cyan pixels, frame-for-frame, listed
+  hand-made one (its hot amber/orange and bright cyan pixels, plus cream and white hearts
+  surrounded by them, frame-for-frame, listed
   under the kind's `fx`). The game draws it unshaded over the enemy, so eyes, cores and flames
   stay bright under the lighting model. Frames with nothing hot in them may be empty.
 
@@ -199,7 +206,7 @@ fall back to the table above. Names must match the table.
 
 - `tiles/<biome>_tiles.json` drives the TileSets, collision and autotiling; `props/props.json`
   drives every prop (see [LEVELS.md](LEVELS.md)). `props/lever.png` (floor switch: `off`,
-  `pull`, `on`) was added through `tools/artgen/props.py` for lever-operated gates.
+  `pull`, `on`) is the switch of lever-operated gates.
 - **Biomes**: `ruins` (Mossy Ruins), `crystal` (Crystal Caverns), `foundry` (Cinderworks:
   soot-black iron with brass edging and ember glints; decorations re-drawn as ash tufts, chains,
   slag lumps, furnace lamps, slag puddles, ember crystals, drip pipes, broken cogs), `gale` (the
