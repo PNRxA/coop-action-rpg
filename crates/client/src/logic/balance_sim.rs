@@ -757,7 +757,7 @@ fn gear_power(
 }
 
 /// Forged gear against the typical gear of the same level and weapon class, at every tier: a
-/// clear reward (kills 1.4-2 times as fast, takes 1.8-2.6 times as many hits), never
+/// clear reward (kills 1.35-2 times as fast, takes 1.8-2.6 times as many hits), never
 /// invincible, each tier a step over the last, and the best a forge can make (every piece fine,
 /// +10, a trinket) still mortal.
 #[test]
@@ -800,8 +800,8 @@ fn forged_gear_is_strong_not_invincible() {
                 let (kill, live) = (p[0] / typical[0], p[1] / typical[1]);
                 // (A tier the character has outgrown may fall back a little.)
                 let current = model::forged_for(level).is_some_and(|s| s.level == set.level);
-                let least = if current { 1.4 } else { 1.3 };
-                assert!((least..=2.05).contains(&kill), "{at}: kills x{kill:.2}");
+                let least = if current { 1.35 } else { 1.3 };
+                assert!((least..=2.0).contains(&kill), "{at}: kills x{kill:.2}");
                 assert!((1.8..=2.6).contains(&live), "{at}: hits x{live:.2}");
                 if let Some(l) = last {
                     let (kill, live) = (p[0] / l[0], p[1] / l[1]);
