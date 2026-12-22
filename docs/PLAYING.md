@@ -42,6 +42,15 @@ of a fight), sets where you return after a fall, and brings the fallen back all
 over the world, for everyone playing in it. Rest when a quest or bounty needs more of them, or to
 train. Bosses wait in their arenas again by themselves.
 
+## Companions
+
+Twenty small creatures can keep you company. Odile in Lanternrest knows about the first (ask her once
+you have met Wick); the rest turn up all over: quests, bosses, rare foes, a fishing line, the forge, a
+world event. The character menu's **Companions** tab shows who you have met and hints at who you
+haven't. Name yours, and take it along: it grows fond of you as you play, and brings colours, small
+things to wear and one modest talent (fetching coins, sniffing out chests, showing the way...). It
+never fights and nothing can hurt it. More: [COMPANIONS.md](COMPANIONS.md).
+
 ## Menus
 
 - **Title screen** -> **character select**: up to 8 save slots showing Combat / Total level,
@@ -58,7 +67,7 @@ train. Bosses wait in their arenas again by themselves.
   a trial's lantern, a world event, another player nearby) a small
   "Tip" box shows at the right edge, once per character. It goes by itself, or when you do what it
   says, and never stops play; turn them off in Settings -> Gameplay.
-- **Character menu**: inventory, character, quests, skills, kit and wardrobe tabs; the
+- **Character menu**: inventory, character, quests, skills, kit, wardrobe and companions tabs; the
   Compendium button sits in its footer. Point at (or select) an item for its stats, the
   difference to what you wear and where to find it.
 

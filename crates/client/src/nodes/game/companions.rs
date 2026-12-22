@@ -318,7 +318,7 @@ impl Game {
             return;
         };
         match perk {
-            Perk::Fetch => Self::companion_fetch(s, &mut c, keen),
+            Perk::Fetch => self.companion_fetch(s, &mut c, keen),
             Perk::Nose => Self::companion_nose(s, &mut c, keen),
             Perk::Guide => self.companion_guide(s, &mut c),
             Perk::Forage | Perk::Lamp => {}
@@ -373,7 +373,7 @@ impl Game {
         }
     }
 
-    fn companion_fetch(s: &mut Session, c: &mut Gd<Companion>, keen: bool) {
+    fn companion_fetch(&self, s: &mut Session, c: &mut Gd<Companion>, keen: bool) {
         if s.companions.fetching.is_some() || s.time - s.combat.last_fight_t < 2.0 {
             return;
         }
@@ -383,6 +383,11 @@ impl Game {
             .pickups
             .iter()
             .filter(|p| p.body.delay <= 0.0 && p.body.grounded && !p.body.magnetised)
+            // (With a full bag it would bring the same thing for ever.)
+            .filter(|p| match &p.drop {
+                crate::logic::loot::Drop::Item(it) => self.character.bag.can_fit(it),
+                _ => true,
+            })
             .map(|p| p.body.pos)
             .collect();
         let magnet = s

@@ -24,6 +24,7 @@ view, UI scale), `nodes/theme.rs` (larger text, high contrast), `nodes/captions.
 | Vsync | On / Off | `DisplayServer.window_set_vsync_mode`; the log says what the driver accepted. |
 | Frame cap | 30 / 60 / 120 / 144 fps / Uncapped | `Engine.max_fps` (works headless too). |
 | UI scale | 100 / 125 / 150 % | Needs a window of at least 1280x720 (at 640x360 a non-whole scale turns the 5x7 font to mush); see below. |
+| Other players' companions | Show / Hide | Hides them with their names, voices and lights (saved as `gameplay.others_companions`). |
 
 **How the picture is built** (`nodes/display.rs`). The play world is drawn into a 640x360
 sub-viewport that shares the root's `World2D` (same physics, same canvas), exactly as Godot's

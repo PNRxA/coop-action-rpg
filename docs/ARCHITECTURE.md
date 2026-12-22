@@ -452,6 +452,14 @@ everyone in the sender's zone. The relay routes it like any zone event. Receiver
 line, only of the world commands, and only with their developer tools on. See
 [DEVTOOLS.md](DEVTOOLS.md#playing-with-friends).
 
+## Companions (protocol v19)
+
+Three fields were appended to `Style` (the end of `Appearance`): the companion's colour, accessory and
+bond level, and one event: `Companion { act }` (petted, called, cheer), relayed in the zone. A v18
+message is a prefix of its v19 form, but as with every version the server only takes clients of its
+own. What a companion does otherwise follows from its owner's replicated animation. See
+[COMPANIONS.md](COMPANIONS.md#co-op).
+
 ## Scaling notes / future work
 
 - The hub uses one mutex for all worlds; critical sections are short and I/O-free. Shard by world

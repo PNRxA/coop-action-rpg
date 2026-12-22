@@ -19,7 +19,7 @@ pub(super) const POTION_COOLDOWN: f32 = 4.0;
 
 pub(super) struct Pickup {
     pub(super) body: PickupBody,
-    drop: Drop,
+    pub(super) drop: Drop,
     node: Gd<Node2D>,
     look: vis::PickupLook,
 }

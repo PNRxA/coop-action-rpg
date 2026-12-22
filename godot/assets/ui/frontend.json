@@ -130,7 +130,8 @@
       "sit",
       "lean",
       "dance",
-      "photo"
+      "photo",
+      "call"
     ],
     "note": "index = emote id (crates/client/src/logic/social.rs EMOTES)"
   }
