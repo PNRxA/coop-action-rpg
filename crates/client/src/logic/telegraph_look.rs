@@ -7,6 +7,8 @@
 //!   (it still ramps up once per wind-up, which is information, not a flash).
 //! - Settings -> Status colours (colour-blind): other hues *and* patterns: a wide orange / dark
 //!   hazard-striped rim for wind-ups, a plain thin blue one for the opening.
+//! - Settings -> High contrast: every rim a texel wider, solid on the outline, never fainter
+//!   than full, with a dark edge around it.
 
 /// The strongest body tint a wind-up reaches (at the strike).
 pub const MAX_TINT: f32 = 0.15;
@@ -33,6 +35,8 @@ pub struct Look {
     pub inner: f32,
     /// Texels outside the outline.
     pub ring_px: f32,
+    /// Dark band outside the ring, in texels.
+    pub edge: f32,
     /// Stripe period in texels (0 = solid).
     pub dash: f32,
     pub march: f32,
@@ -41,19 +45,39 @@ pub struct Look {
 }
 
 /// The rim shader's uniforms, in the order `nodes/fx.rs` `set_rim` sets them.
-pub const PARAMS: [&str; 7] = [
+pub const PARAMS: [&str; 8] = [
     "rim_color",
     "stripe_color",
     "strength",
     "inner",
     "ring_px",
+    "edge",
     "dash",
     "march",
 ];
 
-/// The look at `clock` seconds, with the Flashes setting (0..1) and the colour-blind option.
-pub fn look(tell: Tell, clock: f32, flashes: f32, colorblind: bool) -> Look {
-    let flashes = flashes.clamp(0.0, 1.0);
+/// The settings that change the look.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Options {
+    /// Flashes, 0..1.
+    pub flashes: f32,
+    pub colorblind: bool,
+    pub high_contrast: bool,
+}
+
+/// The look at `clock` seconds.
+pub fn look(tell: Tell, clock: f32, o: Options) -> Look {
+    let mut l = base_look(tell, clock, o.flashes.clamp(0.0, 1.0), o.colorblind);
+    if o.high_contrast {
+        l.strength = 1.0;
+        l.inner = 1.0;
+        l.ring_px += 1.0;
+        l.edge = 1.0;
+    }
+    l
+}
+
+fn base_look(tell: Tell, clock: f32, flashes: f32, colorblind: bool) -> Look {
     // 1 at the start of a beat, dipping by `depth`.
     let beat = |hz: f32, depth: f32| {
         1.0 - depth * flashes * (0.5 - 0.5 * (clock * hz * std::f32::consts::TAU).cos())
@@ -72,6 +96,7 @@ pub fn look(tell: Tell, clock: f32, flashes: f32, colorblind: bool) -> Look {
                 strength: (0.9 + 0.1 * p) * beat(BEAT_HZ, 0.25 * (1.0 - p)),
                 inner: 0.35 + 0.4 * p,
                 ring_px: if colorblind || p >= NOW { 2.0 } else { 1.0 },
+                edge: 0.0,
                 dash: if colorblind { 8.0 } else { 0.0 },
                 march: 0.0,
                 tint: MAX_TINT * (0.25 + 0.75 * p),
@@ -87,6 +112,7 @@ pub fn look(tell: Tell, clock: f32, flashes: f32, colorblind: bool) -> Look {
             strength: beat(1.0, 0.25),
             inner: 0.5,
             ring_px: 1.0,
+            edge: 0.0,
             dash: if colorblind { 0.0 } else { 8.0 },
             march: (clock * 14.0 * flashes).floor(),
             tint: 0.06,
@@ -96,7 +122,43 @@ pub fn look(tell: Tell, clock: f32, flashes: f32, colorblind: bool) -> Look {
 
 #[cfg(test)]
 mod tests {
-    use super::*;
+    use super::{look as look_with, *};
+
+    fn look(tell: Tell, clock: f32, flashes: f32, colorblind: bool) -> Look {
+        let o = Options {
+            flashes,
+            colorblind,
+            high_contrast: false,
+        };
+        look_with(tell, clock, o)
+    }
+
+    #[test]
+    fn high_contrast_is_wider_and_steady_in_every_combination() {
+        for tell in [Tell::Windup(0.0), Tell::Windup(1.0), Tell::Vulnerable] {
+            for colorblind in [false, true] {
+                for flashes in [0.0, 1.0] {
+                    for i in 0..60 {
+                        let clock = i as f32 / 30.0;
+                        let plain = look(tell, clock, flashes, colorblind);
+                        let hc = Options {
+                            flashes,
+                            colorblind,
+                            high_contrast: true,
+                        };
+                        let l = look_with(tell, clock, hc);
+                        assert_eq!((l.strength, l.inner, l.edge), (1.0, 1.0, 1.0));
+                        assert_eq!(l.ring_px, plain.ring_px + 1.0);
+                        // Hue, pattern and tint stay those of the other options.
+                        assert_eq!((l.color, l.dash), (plain.color, plain.dash));
+                        assert_eq!(l.tint, plain.tint);
+                        // The shader looks at most 4 texels far.
+                        assert!(l.ring_px + l.edge <= 4.0);
+                    }
+                }
+            }
+        }
+    }
 
     #[test]
     fn rim_shader_has_every_parameter() {

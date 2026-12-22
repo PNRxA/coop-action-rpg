@@ -84,6 +84,22 @@ pub fn windup(def: &EnemyDef, attack: AttackId, phase: u8) -> Option<(&'static s
     })
 }
 
+/// The strike has begun but nothing has been dealt yet: the slam before its impact, a glob or
+/// bolt before it leaves. The rim of the wind-up stays on until then. (Every other attack is
+/// live, or fires, the moment its wind-up ends.)
+pub fn pre_impact(b: &EnemyBrain) -> bool {
+    if !b.alive() || b.mode != Mode::Attack {
+        return false;
+    }
+    let ai = &b.def.ai;
+    match (b.def.archetype, b.n) {
+        (Archetype::Turret, _) => b.t > ai.attack_time - ai.fire_at,
+        (Archetype::Boss, AttackId::Slam) => b.t > ai.boss.slam_time - ai.boss.slam_impact_at,
+        (Archetype::Boss, AttackId::Perch) => b.cd > 0.0,
+        _ => false,
+    }
+}
+
 /// The clip of the row [`EnemyBrain::sprite_anim`] names, for the current state.
 pub fn clip(b: &EnemyBrain) -> Clip {
     if !b.alive() || (b.stun_t > 0.0 && !b.def.is_boss()) {
@@ -270,6 +286,37 @@ mod tests {
         let a = &sheets()["bloomspitter"].animations["attack"];
         let c = clip(&brain(def, Mode::Attack, AttackId::Spit, 0));
         assert_eq!(c.frame(a, def.ai.fire_at + 0.01), 2);
+    }
+
+    /// The rim lasts exactly until the hit: the frame the brain fires is the first without it.
+    #[test]
+    fn pre_impact_ends_when_the_strike_lands() {
+        use super::super::{BrainEvent, Sense};
+        let dt = 1.0 / 60.0;
+        for (key, n) in [
+            ("colossus", AttackId::Slam),
+            ("bloomspitter", AttackId::Spit),
+            ("kilnwraith", AttackId::Perch),
+        ] {
+            let def = enemy_def(super::super::kind_id(key).unwrap());
+            let mut b = brain(def, Mode::Windup, n, 1);
+            b.t = dt * 0.5;
+            let targets = [V2::new(60.0, 0.0)];
+            let (mut held, mut fired) = (0, false);
+            for _ in 0..120 {
+                b.tick(&Sense::new(dt, V2::ZERO, &targets));
+                let ev = std::mem::take(&mut b.events);
+                if ev.iter().any(|e| matches!(e, BrainEvent::Fire { .. })) {
+                    fired = true;
+                    break;
+                }
+                assert!(pre_impact(&b), "{key}: rim off before the hit");
+                held += 1;
+            }
+            assert!(fired && held >= 5, "{key}: held {held}, fired {fired}");
+            // (The perch re-arms per shot; `EnemyNode` only carries a wind-up's rim on.)
+            assert!(!pre_impact(&b) || n == AttackId::Perch, "{key}");
+        }
     }
 
     /// A puppet (state from the wire) shows what the authority shows.

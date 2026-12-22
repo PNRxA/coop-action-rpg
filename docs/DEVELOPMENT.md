@@ -184,6 +184,9 @@ Trial measurements: `scripts/trial_measure.sh` runs the trials with the pilot (s
 Save compatibility: `cargo test -p coop-client --test save_compat` loads the golden saves of
 five older builds (`crates/client/tests/fixtures/saves/`, how they were made in its README).
 
+Wind-ups: every client logs `[pose] e=<id> k=<kind> authority|puppet <attack>: row <row> <clip>`
+once per wind-up; the `boss*` and `kind-*` stages fail if one rests in an idle or walk row.
+
 Other checks: `cargo test -p coop-client --lib reach` walks every zone with the real movement
 controller (no double jump, no wall jump) and fails if an exit, chest, shrine, waypoint, lever,
 station, resource node or NPC can't be reached; `quest_objectives_npcs_and_node_tiers_are_reachable`

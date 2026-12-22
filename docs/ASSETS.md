@@ -201,6 +201,15 @@ fall back to the table above. Names must match the table.
 - `fog_<biome>.png` (640x120, tiles horizontally): the low haze band of the backdrop.
 - `shaft.png` (64x240): a slanted god ray, additive, in the backdrop and on the title screen.
 - How the game uses them: `crates/client/src/nodes/lighting.rs` (see README, *Lighting*).
+- **Soft light**: lit art has a material with a `light()` function
+  (`godot/shaders/soft_light.gdshaderinc`) and the lights use the MIX blend: a light takes a pixel
+  towards a ceiling below white, with a shoulder for bright tones, however many lights overlap.
+  So draw the full ramp; don't darken art to survive a lantern. The Low graphics preset has no
+  lights and shows the sheet's own colours.
+- **Rule for new lit sprites in the world**: they need `lighting::soft_material()`
+  (`SheetSprite` and the tile layers set it; `lighting::soften(root)` gives it to a whole
+  subtree) or the hit-flash shader. With Godot's default material a weak light can darken what a
+  stronger one lit. Emissive things use `unshaded_material()` / `additive_material()`.
 
 ## Tiles and props (in use)
 
@@ -267,7 +276,9 @@ gear icons through the `icon` field of `professions.json` gear).
 Shaders (`godot/shaders/`): `hit_flash.gdshader` (white/red flash on enemies and characters, one
 material per object with children inheriting it; it also applies the readability lift of the
 lighting model through the global uniform `lantern_lift`, declared in `project.godot`
-`[shader_globals]`) and `low_health_vignette.gdshader`. Every VFX sheet is drawn unshaded
+`[shader_globals]`), `enemy_rim.gdshader` (the telegraph / stun outline, a copy of the enemy's
+frame above its glow; parameters from `logic/telegraph_look.rs`), `soft_light.gdshader` (lit tiles
+and props, see *Lighting*) and `low_health_vignette.gdshader`. Every VFX sheet is drawn unshaded
 (emissive) under the lighting; `slash_arc` frames 1-2 carry a translucent motion smear.
 
 ## UI (suggested)

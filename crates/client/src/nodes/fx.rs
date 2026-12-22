@@ -60,6 +60,7 @@ pub fn set_rim(mat: &mut Gd<ShaderMaterial>, l: &Look) {
         l.strength.to_variant(),
         l.inner.to_variant(),
         l.ring_px.to_variant(),
+        l.edge.to_variant(),
         l.dash.to_variant(),
         l.march.to_variant(),
     ];

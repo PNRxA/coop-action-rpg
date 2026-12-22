@@ -161,8 +161,15 @@ The frame counts are fixed (`layout.json`), so every frame has to do work.
 - Eyes and cores go from amber to white-hot in the last wind-up frame.
 - Ground telegraphs are warm (`EMBER`) shapes on the floor line, as wide as the danger, brightest
   at the edges. Teal and green never mean danger.
-- Don't draw the red warning rim into the sheet: the engine owns it (and its colour-blind and
-  reduced-flash versions).
+- Don't draw the red warning rim into the sheet: the engine owns it (`logic/telegraph_look.rs`:
+  red for a wind-up, gold for an opening, and the colour-blind, reduced-flash and high-contrast
+  versions). It recolours the outline and adds 1-2 px outside, so leave 2 px free around a wind-up
+  pose inside its cell. It stays on until the blow lands, not just until the strike starts.
+- Which row and frames are held is decided in `logic/enemy_ai/pose.rs` (`windup`, `clip`): a
+  `windup`-type row plays once and holds its last frame; an attack row without one holds its
+  frame 0 or 1 and the strike goes on from there. A test walks every kind and attack: add new
+  ones there.
+- Every kind's `death` row is played (the body falls to the floor if it died in the air).
 
 ## 11. Glow
 

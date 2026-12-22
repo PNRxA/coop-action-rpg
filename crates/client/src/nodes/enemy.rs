@@ -27,7 +27,7 @@ use crate::logic::enemy_ai::{
 use crate::logic::feel::HitStop;
 use crate::logic::interp::InterpBuffer;
 use crate::logic::math::{Rect, V2};
-use crate::logic::telegraph_look::{Tell, look};
+use crate::logic::telegraph_look::{Options, Tell, look};
 
 const GRAVITY: f32 = 900.0;
 /// After a reliable HP update, snapshot HP is ignored for this long (seconds).
@@ -94,6 +94,8 @@ pub struct EnemyNode {
     /// Telegraph / stun outline: the same frame again, above the glow, only its rim drawn.
     rim: Option<SheetSprite>,
     rim_mat: Option<Gd<ShaderMaterial>>,
+    /// The rim shows a wind-up (it stays on through the strike's frames before the hit).
+    rim_held: bool,
     /// Last wind-up logged (`[pose]`, one line per row and clip).
     logged_pose: Option<(&'static str, Clip)>,
     /// Set while following snapshots (non-authority).
@@ -657,6 +659,14 @@ impl EnemyNode {
             self.wall = wall;
             self.on_floor = floor;
             self.on_ceiling = ceiling;
+        } else if self.seen_alive && !self.on_floor {
+            // Killed in the air: the body drops while its death row plays (puppets follow).
+            let mut base = self.base_mut();
+            base.set_velocity(Vector2::new(0.0, (vel.y + GRAVITY * dt).clamp(0.0, 400.0)));
+            base.move_and_slide();
+            let floor = base.is_on_floor();
+            drop(base);
+            self.on_floor = floor;
         }
         self.refresh_visual(dt);
         out
@@ -1019,8 +1029,9 @@ impl EnemyNode {
         let feet_now = self.feet();
         if let Some(g) = &mut self.ground_warn {
             let n = self.brain.n;
-            let slam =
-                alive && self.brain.winding_up() && matches!(n, AttackId::Slam | AttackId::Leap);
+            let slam = alive
+                && (self.brain.winding_up() || pose::pre_impact(&self.brain))
+                && matches!(n, AttackId::Slam | AttackId::Leap);
             g.sprite.set_visible(slam);
             if slam {
                 g.advance(dt);
@@ -1039,11 +1050,15 @@ impl EnemyNode {
         let tell = if telegraph {
             let left = (self.telegraph_t / self.telegraph_len.max(0.01)).clamp(0.0, 1.0);
             Some(Tell::Windup(1.0 - left))
+        } else if self.rim_held && pose::pre_impact(&self.brain) {
+            // At full strength until the blow lands.
+            Some(Tell::Windup(1.0))
         } else if alive && self.brain.vulnerable() {
             Some(Tell::Vulnerable)
         } else {
             None
         };
+        self.rim_held = matches!(tell, Some(Tell::Windup(_)));
         // Beats start with the wind-up.
         let clock = if telegraph {
             self.telegraph_len - self.telegraph_t
@@ -1051,8 +1066,12 @@ impl EnemyNode {
             self.clock
         };
         let look = tell.map(|t| {
-            let (flashes, cb) = (super::prefs::flash_scale(), super::prefs::colorblind());
-            look(t, clock, flashes, cb)
+            let o = Options {
+                flashes: super::prefs::flash_scale(),
+                colorblind: super::prefs::colorblind(),
+                high_contrast: super::prefs::high_contrast(),
+            };
+            look(t, clock, o)
         });
         if let Some(r) = &mut self.rim {
             r.sprite.set_visible(look.is_some());

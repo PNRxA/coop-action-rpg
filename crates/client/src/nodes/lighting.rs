@@ -577,6 +577,10 @@ impl Lighting {
                 l.set_visible(false);
                 *shown = None;
             }
+            // Their glow in the air too: nothing dark is left for it to light.
+            for h in &mut self.halos {
+                h.set_visible(false);
+            }
         }
         if changed && let Some(a) = &mut self.ambience {
             a.set_quality(if ambient { q } else { LightingQuality::Off });
