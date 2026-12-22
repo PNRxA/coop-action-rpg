@@ -9,6 +9,7 @@ import numpy as np
 import artkit as K
 import raster as R
 
+from . import pixels
 from .mini_foundry_kit import (ASH, BEAT, BONE, BRASS, CLAY, CLOTH, COAL, E, HIDE, INK, IRON, SOOT, F, dim, fall_apart, ik, local,
                                pol, rows)
 
@@ -393,8 +394,8 @@ def slagwife_frames():
          S(squash=0.90, wide=1.06, lean=20, sway=4, head=(2, 0, -6), grip=(12, 12), deg=6, fwd=23, back=14, hands=(-4, 6), tilt=18, lheat=1, heat=2, eye=2, mouth=1, f=1, tag="slagwife.a"),
          S(squash=0.94, lean=12, sway=2, head=(1, 0, 0), grip=(14, 15), deg=14, fwd=20, back=14, hands=(-6, 5), load=0.6, f=2, tag="slagwife.a")]
     bw = [S(lean=-2, squash=0.95, head=(0, 0, 0), grip=(17, 28), deg=-76, fwd=19, back=14, hands=(0, -8), lheat=1, f=0, tag="slagwife.bw"),
-          S(squash=0.89, lean=-7, head=(-1, 0, -6), grip=(15, 31), deg=-88, fwd=20, back=16, hands=(0, -8), lheat=2, load=1.5, eye=2, f=1, tag="slagwife.bw"),
-          S(squash=0.85, lean=-10, head=(-1, 0, -10), grip=(13, 31), deg=-98, fwd=21, back=18, hands=(0, -9), lheat=2, load=2.0, heat=2, eye=2, mouth=1, f=2, tag="slagwife.bw")]
+          S(squash=0.84, wide=1.03, lean=-9, head=(-1, 0, -6), grip=(14, 30), deg=-88, fwd=20, back=16, hands=(0, -8), lheat=2, load=1.5, eye=2, f=1, tag="slagwife.bw"),
+          S(squash=0.76, wide=1.06, lean=-15, head=(-1, 0, -8), grip=(11, 28), deg=-100, fwd=23, back=18, hands=(0, -9), lheat=2, load=2.0, heat=2, eye=2, mouth=1, f=2, tag="slagwife.bw")]
     b = [S(lean=10, sway=2, head=(1, 0, -6), grip=(17, 28), deg=-42, fwd=22, back=16, hands=(0, -9), tilt=62, load=0.5, lheat=2, heat=2, eye=2, mouth=2, f=0, tag="slagwife.b"),
          S(squash=0.95, lean=15, sway=3, head=(2, 0, -4), grip=(18, 22), deg=-6, fwd=19, back=16, hands=(0, -9), tilt=86, load=0, heat=1, eye=2, mouth=2, f=1, tag="slagwife.b"),
          S(squash=0.98, lean=8, sway=1, head=(1, 0, 0), grip=(17, 21), deg=2, fwd=18, back=16, hands=(0, -9), tilt=20, load=0, f=2, tag="slagwife.b")]
@@ -777,7 +778,7 @@ def strongbox_frames():
     bw = [S(lift=-2, sy=0.92, sx=1.04, dial=60, feet=((-16, 0), (-8, 0), (9, 0), (17, 0)), lidded=0.2, f=0, tag="strongbox.bw"),
           S(lift=-4, sy=0.80, sx=1.12, dial=-60, eye=2, lidded=0.1, feet=wide, f=1, tag="strongbox.bw"),
           S(lift=-5, sy=0.70, sx=1.18, dial=-90, eye=2, lidded=0.1, feet=wide, spin=30, f=2, tag="strongbox.bw")]
-    b = [S(lift=3, sy=1.05, sx=0.94, lean=6, dial=0, eye=2, feet=((-15, 1), (-8, 1), (6, 2), (12, 3)), toes=(24, 24, 24, 24), f=0, tag="strongbox.b"),
+    b = [S(lift=2, sy=1.0, sx=0.95, lean=5, dial=0, eye=2, feet=((-15, 1), (-8, 1), (6, 2), (12, 3)), toes=(24, 24, 24, 24), f=0, tag="strongbox.b"),
          S(lift=1, sy=1.0, sx=0.98, lean=0, dial=60, eye=2, feet=((-16, 0), (-8, 2), (9, 2), (17, 0)), toes=(10, 0, 0, -10), f=1, tag="strongbox.b"),
          S(lift=-4, sy=0.82, sx=1.10, lean=0, dial=90, eye=1, feet=wide, puff=((6, 58, 3), (58, 58, 3), (11, 60, 2.4), (53, 60, 2.4)), f=2, tag="strongbox.b")]
     cw = [S(lean=6, lift=0, dial=30, leak=1, spin=20, bulge=0.3, feet=((-15, 0), (-8, 0), (8, 0), (15, 0)), puff=((22, 9, 2),), f=0, tag="strongbox.cw"),
@@ -950,7 +951,7 @@ def gantry_frames():
     aw = [G(y=53, sway=(0, 6), spread=0.6, look=(0, 2), f=0, tag="gantry.aw"),
           G(y=49, sway=(0, 5), tuck=True, spread=0.9, eye=2, look=(0, 2), heat=1.4, f=1, puff=((14, 28, 2.4), (66, 28, 2.4)), tag="gantry.aw"),
           G(y=45, sway=(0, 4), tuck=True, spread=1.15, eye=2, look=(0, 2.4), heat=1.9, claw_heat=1, f=2, puff=((10, 24, 3), (70, 24, 3), (6, 18, 2), (74, 18, 2)), tag="gantry.aw")]
-    a = [G(y=41, sway=(0, 2), tuck=True, spread=0.75, eye=2, heat=1.9, look=(0, 3), claw_heat=1, f=0, tag="gantry.a"),
+    a = [G(y=44, sway=(0, 0), tuck=True, spread=0.75, eye=2, heat=1.9, look=(0, 3), claw_heat=1, f=0, tag="gantry.a"),
          G(y=44, sway=(0, 1), tuck=True, spread=1.1, eye=2, heat=1.6, look=(0, 3), f=1, trolley=(0, 1, 0), sparks=((14, 54), (64, 53), (10, 47), (68, 46), (20, 57), (58, 57)), tag="gantry.a"),
          G(y=42, sway=(0, 2), tuck=True, spread=0.95, heat=1.0, look=(0, 2), lean=3, f=2, tag="gantry.a")]
     bw = [G(y=54, sway=(3, 6), cdeg=-10, spread=0.2, hold=1, look=(1, 1), f=0, tag="gantry.bw"),
@@ -964,7 +965,7 @@ def gantry_frames():
           G(x=37, y=54, lean=-20, sway=(-15, 3), cdeg=46, spread=0.15, hold=2, spin=80, eye=2, heat=1.9, look=(3, 0), f=2, puff=((66, 14, 3), (72, 10, 2.4)), tag="gantry.cw")]
     c = [G(x=40, y=53, lean=13, sway=((-12, 5), (-9, 5), (-12, 5), (-8, 5))[f], cdeg=(34, 24, 34, 20)[f], spread=(0.9, 0.2, 0.9, 0.3)[f], hold=(0, 1, 0, 1)[f], spin=30 * f, eye=2, heat=1.7, look=(3, 0),
            sparks=(((18, 12), (12, 15)), ((15, 13),), ((19, 13), (11, 11)), ((14, 15),))[f], f=f, tag="gantry.c") for f in range(4)]
-    tired = [G(y=43, lean=9 + H[f], sway=(-2, 1), tuck=True, spread=0.95, heat=0.35 + 0.1 * H[f], lid=0.55, look=(1, 3), trolley=(1, 0, -12), f=f,
+    tired = [G(y=44, lean=9 + H[f], sway=(-2, 1), tuck=True, spread=0.95, heat=0.35 + 0.1 * H[f], lid=0.55, look=(1, 3), trolley=(1, 0, -12), f=f,
                puff=((60 + f, 14 - f * 2, 1.6 + 0.4 * f),), tag="gantry.tired") for f in range(4)]
     hurt = [G(y=52, lean=-15, sway=(8, 6), cdeg=-24, spread=1.0, heat=0.7, lid=0.4, look=(-2, -1), trolley=(0, 0, 12), sparks=((60, 30), (64, 24)), tag="gantry.hurt"),
             G(y=54, lean=-7, sway=(4, 5), cdeg=-12, spread=0.7, heat=0.9, lid=0.2, look=(-1, 0), trolley=(0, 0, 5), tag="gantry.hurt")]
@@ -976,6 +977,161 @@ def gantry_frames():
     return dict(rest=rest, idle=idle, a_windup=aw, a=a, b_windup=bw, b=b, c_windup=cw, c=c, tired=tired, hurt=hurt, death=death)
 
 
+# --- what they throw, drop and leave -------------------------------------------------------------
+def _clinker(f):
+    p = F(16, 16)
+    q = local((8, 8), f * 90)
+    m = p.poly(q((-5.6, -1.4), (-3.4, -5.0), (1.2, -5.6), (5.2, -3.0), (5.6, 1.6), (2.8, 5.2), (-2.4, 5.0), (-5.2, 2.6)))
+    p.form(m, COAL, 0.12, radius=3, cuts=(0.2, 0.42, 0.7, 0.98))
+    for a, b in (((-3.4, -1.6), (0.2, 0.4)), ((0.2, 0.4), (1.4, -3.4)), ((0.2, 0.4), (2.6, 3.0))):
+        a, b = q(a, b)
+        p.put(p.line((a[0] - 0.5, a[1] - 0.5), (b[0] - 0.5, b[1] - 0.5)) & m, E[4])
+    c = q((0.2, 0.4))[0]
+    p.put(p.rect(c[0] - 1, c[1] - 1, c[0], c[1]) & m, E[5])
+    return p.done(False, "clinker")
+
+
+def _gob(f):
+    p = F(16, 16)
+    w, h = ((5.4, 5.0), (4.9, 5.6), (5.4, 5.0), (5.9, 4.6))[f]
+    m = p.ell(8, 8, w, h) | p.ell(*((4, 11), (4.4, 4.2), (11.6, 4.4), (11.8, 11.4))[f], 1.9, 1.9)
+    p.ring(m, SOOT[1])
+    p.put(m, E[3])
+    p.put(p.ell(8.5, 7.5, w - 1.2, h - 1.2), E[4])
+    p.put(p.ell(9, 6.8, w - 2.6, h - 2.8), E[5])
+    p.put(p.ell(9.6, 6.2, 1.5, 1.3), E[6])
+    c = ((5, 5), (10, 11), (6, 11), (4, 8))[f]                       # a scrap of crust turning on it
+    p.put(p.rect(c[0], c[1], c[0] + 2, c[1] + 1) & m, SOOT[3])
+    return p.done(False, "gob")
+
+
+def warn_line(p, x0, x1, floor, k, h=3):
+    """The warm mark on the floor: as wide as the danger, brightest at its ends."""
+    n = x1 - x0
+    p.put(p.poly([(x0, floor), (x0 + 3, floor - h), (x1 - 3, floor - h), (x1, floor)]), E[2 + k])
+    p.put(p.rect(x0 + 1, floor - 1, x1 - 2, floor - 1), E[3 + k])
+    for a, b in ((x0, x0 + n // 6), (x1 - 1 - n // 6, x1 - 1)):
+        p.put(p.rect(a, floor - 1, b, floor - 1) | p.rect(a + (2 if a == x0 else 1), floor - 2, b - (1 if a == x0 else 2), floor - 2), E[4 + k])
+
+
+def _pool_warn(f):
+    p = F(48, 16)
+    warn_line(p, 2, 46, 15, f, 3)
+    for x in ((13, 24, 34), (15, 23, 32))[f]:                        # the first drops
+        p.put(p.poly([(x - 1.5, 11), (x, 6 - f), (x + 1.5, 11)]), E[4 + f])
+    return p.rgba
+
+
+def _pool(f):
+    p = F(48, 16)
+    m = p.blob([(2, 15), (4, 12.4), (11, 11.2), (19, 10.4), (29, 10.2), (37, 11.2), (44, 12.6), (46, 15)]) & p.rect(0, 0, 47, 14)
+    p.ring(m, SOOT[1])
+    p.put(m, E[3])
+    p.put(p.blob([(8, 15), (12, 12.4), (24, 11.2), (36, 12.6), (40, 15)]) & m, E[4])
+    p.put(p.blob([(15 + f % 2, 14.4), (20, 12.4), (28, 12.2), (33 - f % 2, 14.4)]) & m, E[5])
+    for x0, x1 in ((3, 8), (40, 45), (12 + f, 15 + f), (31 - f, 35 - f)):    # crust drifting in from the edges
+        p.put(p.rect(x0, 13, x1, 14) & m, SOOT[3])
+        p.put(p.rect(x0, 13, x1, 13) & m, SOOT[4])
+    for x, k in ((14, 0), (25, 2), (35, 1)):                         # bubbles and little flames
+        t = (f + k) % 4
+        if t < 3:
+            h = (3, 5, 3)[t]
+            fl = p.poly([(x - 2, 12), (x - 0.4 + t * 0.4, 11 - h), (x + 2, 12)])
+            p.ring(fl & ~m, E[2])
+            p.put(fl, E[4])
+            p.put(p.rect(x - 1, 10, x, 11), E[5])
+        else:
+            p.put(p.ell(x, 11, 2, 1.8), E[5])
+    return p.done(False, "pool")
+
+
+def _spark(f):
+    p = F(16, 16)
+    r = (6.4, 5.4, 6.4, 5.8)[f]
+    pts = []
+    for i in range(8):
+        pts.append(K.polar(8, 8, r if i % 2 == 0 else 2.6, i * 45 + (0, 22, 45, 68)[f]))
+    m = p.poly(pts)
+    p.ring(m, E[1])
+    p.put(m, E[4])
+    p.put(p.ell(8, 8, 3.2, 3.2) & m, E[5])
+    p.put(p.ell(8, 8, 1.9, 1.9) & m, E[6])
+    return p.done(False, "spark")
+
+
+def _hot_coin(f):
+    p = F(16, 16)
+    w = (5.4, 3.8, 1.6, 3.8)[f]
+    m = p.ell(8, 8, w, 5.4)
+    p.ring(m, E[1])
+    p.put(m, E[4])
+    p.put(p.ell(8.4, 7.6, w - 1, 4.4) & m, E[5])
+    if w > 3:
+        p.put(p.rect(8 - (1 if f == 0 else 0), 6, 8, 9), E[3])
+        p.put(p.rect(8 + w * 0.4, 4, 8 + w * 0.4 + 0.9, 5) & m, E[6])
+    else:
+        p.put(p.rect(8, 4, 8, 11) & m, E[6])
+    return p.done(False, "hot_coin")
+
+
+def _wave(f, kind):
+    """A low wave running to the right: a curling crest of dust with what broke loose riding on it."""
+    p = F(24, 16)
+    h = (9, 10.4, 11, 10)[f]
+    m = p.blob([(1, 15.6), (6, 12.4), (11, 15 - h * 0.8), (17, 15 - h), (21, 16 - h), (20, 19 - h), (22.4, 15.6)]) & p.rect(0, 0, 23, 14)
+    r = SOOT if kind == "coins" else IRON
+    p.ring(m)
+    p.put(m, r[3])
+    p.put(m & ~p.blob([(1, 17), (8, 13.6), (13, 17 - h * 0.7), (18, 18 - h), (19, 22 - h), (20, 17)]), E[4])
+    p.put(m & ~R.shift(m, -1, 1), E[5])
+    p.put(m & p.rect(0, 14, 23, 14), r[2])
+    for i in range(3):
+        t = (f + i * 1.4) % 4 / 4
+        x, y = 5 + i * 5.4 + t * 2, 12.4 - i * 1.4 - 2.4 * K.sin(math.pi * t)
+        if kind == "coins":
+            g = p.ell(x, y, 2.3, (2.3, 1.5, 0.9, 1.5)[(f + i) % 4])
+            p.ring(g, SOOT[1])
+            p.put(g, BRASS[5])
+            p.put(g & ~R.shift(g, 0, 1), BRASS[6])
+        else:
+            q = local((x, y), f * 45 + i * 60)
+            g = p.poly(q((-2.4, -1), (0.6, -2.4), (2.6, 0.4), (0, 2.2)))
+            p.ring(g, IRON[1])
+            p.put(g, IRON[5])
+            p.put(g & ~R.shift(g, 0, -1), IRON[4])
+    return p.done(False, "wave")
+
+
+def _ingot_warn(f):
+    p = F(16, 24)
+    warn_line(p, 1, 15, 23, f, 3)
+    y = 13 + f
+    p.put(p.poly([(4, y), (12, y), (8, y + 5)]), E[4 + f])           # it comes from above
+    p.put(p.poly([(6, y), (10, y), (8, y + 2.6)]), E[2])
+    return p.rgba
+
+
+def _ingot(f):
+    p = F(16, 24)
+    for x, a, b in (((4, 3, 12), (8, 1, 12), (12, 5, 12)), ((5, 5, 12), (8, 3, 12), (11, 1, 12)))[f]:
+        p.put(p.poly([(x - 1.2, b), (x, a), (x + 1.2, b)]), E[3])
+        p.put(p.rect(x - 0.6, (a + b) / 2, x, b), E[4])
+    m = p.poly([(3.4, 12), (12.6, 12), (14.4, 21.6), (1.6, 21.6)])
+    p.ring(m, SOOT[1])
+    p.put(m, E[4])
+    p.put(m & p.rect(0, 12, 15, 14), E[5])
+    p.put(m & p.rect(6, 12, 11, 12), E[6])
+    p.put(m & p.rect(0, 20, 15, 22), E[3])
+    p.put(p.poly([(5.6, 16), (10.4, 16), (11, 19), (5, 19)]), E[3 if f else 5])
+    return p.done(False, "ingot")
+
+
+def fx(**kinds):
+    return lambda: {name: [pixels(getattr(d(f), "rgba", d(f))) for f in range(n)] for name, (d, n) in kinds.items()}
+
+
 ENEMIES = {"grist": rows(grist_frames), "slagwife": rows(slagwife_frames), "wheeze": rows(wheeze_frames),
            "strongbox": rows(strongbox_frames), "gantry": rows(gantry_frames)}
-ENEMY_FX = {}
+ENEMY_FX = {"grist_clinker": fx(fly=(_clinker, 4)), "slagwife_gob": fx(fly=(_gob, 4)), "slagwife_pool": fx(warn=(_pool_warn, 2), burn=(_pool, 4)),
+            "wheeze_spark": fx(fly=(_spark, 4)), "strongbox_wave": fx(roll=(lambda f: _wave(f, "coins"), 4)), "strongbox_ember": fx(fly=(_hot_coin, 4)),
+            "gantry_wave": fx(roll=(lambda f: _wave(f, "iron"), 4)), "gantry_ingot": fx(warn=(_ingot_warn, 2), fall=(_ingot, 2))}
