@@ -76,6 +76,8 @@ pub mod trade;
 pub mod trials;
 pub mod tuning;
 pub mod vfx;
+#[cfg(test)]
+mod way_out;
 pub mod wind;
 pub mod world;
 pub mod world_events;

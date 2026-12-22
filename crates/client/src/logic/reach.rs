@@ -61,6 +61,7 @@ fn float_heights(t: &Tide) -> impl Iterator<Item = f32> {
 }
 
 /// The zone as collision geometry.
+#[derive(Clone)]
 pub struct Collider {
     w: i32,
     h: i32,
@@ -482,6 +483,7 @@ type Edges = (Vec<Spot>, Vec<(i32, i32)>);
 
 /// A zone's movement graph, built lazily (each spot's hops are simulated once and reused
 /// for every entry point).
+#[derive(Clone)]
 pub struct ZoneGraph<'a> {
     zone: &'a ZoneDef,
     c: Collider,
@@ -543,10 +545,8 @@ impl<'a> ZoneGraph<'a> {
         }
     }
 
-    fn succ(&mut self, s: Spot) -> Edges {
-        if let Some(e) = self.edges.get(&s) {
-            return e.clone();
-        }
+    /// Where a hop from spot `s` starts: the places in its cell where the body stands.
+    fn starts(&self, s: Spot) -> Vec<(f32, f32)> {
         let mut starts: Vec<(f32, f32)> = Vec::new();
         let cx = s.0 as f32 * TILE;
         let feet_grid = (s.1 + 1) as f32 * TILE;
@@ -577,6 +577,15 @@ impl<'a> ZoneGraph<'a> {
                 }
             }
         }
+        starts
+    }
+
+    fn succ(&mut self, s: Spot) -> Edges {
+        if let Some(e) = self.edges.get(&s) {
+            return e.clone();
+        }
+        let starts = self.starts(s);
+        let cx = s.0 as f32 * TILE;
         let mut next = BTreeSet::new();
         let mut cells = BTreeSet::new();
         let mut hops = Vec::new();
@@ -691,6 +700,122 @@ impl<'a> ZoneGraph<'a> {
 
     pub fn zone(&self) -> &ZoneDef {
         self.zone
+    }
+}
+
+/// For the way-out check (`logic/way_out.rs`), which starts anywhere instead of at an entrance.
+#[cfg(test)]
+impl ZoneGraph<'_> {
+    /// Shuts a gate: its three cells are rock.
+    pub(crate) fn shut(&mut self, (x, y): (i32, i32)) {
+        self.wall_up(&[(x, y - 2), (x, y - 1), (x, y)]);
+    }
+
+    /// Makes cells rock. What has been worked out and stays clear of them is kept.
+    fn wall_up(&mut self, cells: &[(i32, i32)]) {
+        for &(x, y) in cells {
+            self.c.block(x, y);
+            if let Some(wet) = &mut self.wet {
+                wet.block(x, y);
+            }
+        }
+        // (Cells are crossed with the body's middle: its feet and head are within two of it.)
+        let by = |c: &(i32, i32)| {
+            cells
+                .iter()
+                .any(|(x, y)| (c.0 - x).abs() <= 1 && (c.1 - y).abs() <= 2)
+        };
+        self.edges
+            .retain(|s, (_, cells)| !by(s) && !cells.iter().any(by));
+    }
+
+    /// The same graph for a copy of the zone with its exits walled up (a Sounding room).
+    pub(crate) fn walled<'b>(&self, zone: &'b ZoneDef) -> ZoneGraph<'b> {
+        let mut g = ZoneGraph {
+            zone,
+            c: self.c.clone(),
+            wet: self.wet.clone(),
+            basins: self.basins.clone(),
+            params: self.params,
+            pats: self.pats.clone(),
+            pos: self.pos.clone(),
+            edges: self.edges.clone(),
+        };
+        let new = Collider::new(zone);
+        let filled: Vec<(i32, i32)> = (0..new.solid.len())
+            .filter(|i| new.solid[*i] && !g.c.solid[*i])
+            .map(|i| (i as i32 % new.w, i as i32 / new.w))
+            .collect();
+        g.wall_up(&filled);
+        assert!(g.c.solid == new.solid, "{}: rock taken away", zone.id);
+        // (Planks in a filled shaft are gone.)
+        g.c = new;
+        g.wet = Collider::wet(zone);
+        g
+    }
+
+    /// One more thing to try: stepping off an edge and letting go. (Whoever keeps pushing into
+    /// the far wall of a shaft slides down it slowly, longer than a hop is followed.)
+    pub(crate) fn step_off_too(&mut self) {
+        for d in [-1.0, 1.0] {
+            for turn_t in [0.1, 0.2] {
+                self.pats.push(Pattern {
+                    dir0: d,
+                    turn_t,
+                    running: true,
+                    ..IDLE
+                });
+            }
+        }
+    }
+
+    pub(crate) fn ground(&self) -> &Collider {
+        &self.c
+    }
+
+    /// The body stands at (x, feet): takes note of it and gives its spot, if hops start there.
+    pub(crate) fn stand(&mut self, x: f32, feet: f32) -> Option<Spot> {
+        if self.c.hits_solid(Collider::body(x, feet)) || !self.c.on_floor(x, feet) {
+            return None;
+        }
+        let s = self.c.spot(x, feet);
+        let v = self.pos.entry(s).or_default();
+        if v.len() < 2 && !v.iter().any(|&(_, pf)| (pf - feet).abs() < 0.5) {
+            v.push((x, feet));
+        }
+        (!self.starts(s).is_empty()).then_some(s)
+    }
+
+    /// Spots one hop from `s` and the cells crossed on the way. On the outermost lip of a floor or
+    /// a basin (the body's middle is past it) no hop starts: one moves a cell in first.
+    pub(crate) fn hops(&mut self, s: Spot) -> (Vec<Spot>, Vec<(i32, i32)>) {
+        if !self.starts(s).is_empty() {
+            return self.succ(s);
+        }
+        let mut out = self.succ(s);
+        let feet: Vec<f32> = self
+            .pos
+            .get(&s)
+            .into_iter()
+            .flatten()
+            .map(|p| p.1)
+            .collect();
+        for n in [(s.0 - 1, s.1), (s.0 + 1, s.1)] {
+            let x = (n.0 as f32 + 0.5) * TILE;
+            let mut there = !self.starts(n).is_empty();
+            for f in &feet {
+                let holds =
+                    |c: &Collider| c.on_floor(x, *f) && !c.hits_solid(Collider::body(x, *f));
+                if holds(&self.c) || self.wet.as_ref().is_some_and(holds) {
+                    self.pos.entry(n).or_default().push((x, *f));
+                    there = true;
+                }
+            }
+            if there && !out.0.contains(&n) {
+                out.0.push(n);
+            }
+        }
+        out
     }
 }
 
@@ -1125,12 +1250,7 @@ mod tests {
                 loop {
                     let mut g = ZoneGraph::new(z, MoveParams::default());
                     for (o, _) in &left {
-                        for dy in 0..3 {
-                            g.c.block(o.cell.0, o.cell.1 - dy);
-                            if let Some(wet) = &mut g.wet {
-                                wet.block(o.cell.0, o.cell.1 - dy);
-                            }
-                        }
+                        g.shut(o.cell);
                     }
                     let r = g.explore(&[entry.arrival]);
                     let foes: Vec<&ZoneObject> = z
