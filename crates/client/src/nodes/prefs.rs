@@ -90,7 +90,27 @@ pub fn load() {
         return;
     }
     pick_path();
-    let s = Settings::from_json(&read_settings_text());
+    let mut s = Settings::from_json(&read_settings_text());
+    // `--graphics=low|medium|high`: a preset for this run only (perf harness scenes).
+    let args = godot::classes::Os::singleton().get_cmdline_user_args();
+    if let Some(p) = args
+        .as_slice()
+        .iter()
+        .find_map(|a| a.to_string().strip_prefix("--graphics=").map(str::to_owned))
+    {
+        use crate::logic::prefs::{Graphics, GraphicsPreset};
+        let preset = match p.as_str() {
+            "low" => Some(GraphicsPreset::Low),
+            "medium" => Some(GraphicsPreset::Medium),
+            "high" => Some(GraphicsPreset::High),
+            _ => None,
+        };
+        if let Some(preset) = preset {
+            s.graphics = Graphics::preset(preset);
+            s.video.lighting = Graphics::preset_lighting(preset);
+            godot_print!("[settings] graphics preset {preset:?} for this run (--graphics)");
+        }
+    }
     SETTINGS.with(|c| *c.borrow_mut() = Some(s));
     apply_bindings();
     apply_video();

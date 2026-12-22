@@ -231,11 +231,11 @@ impl CombatHud {
                 if e.downed || e.dead {
                     theme::bad()
                 } else if e.elsewhere.is_some() {
-                    theme::COL_DIM
+                    theme::dim()
                 } else if e.is_me {
                     theme::COL_ACCENT
                 } else {
-                    theme::COL_TEXT
+                    theme::text()
                 },
             );
             r.status.add_theme_color_override(
@@ -243,7 +243,7 @@ impl CombatHud {
                 if e.downed || e.dead {
                     theme::bad()
                 } else {
-                    theme::COL_DIM
+                    theme::dim()
                 },
             );
             r.bar.set_visible(e.elsewhere.is_none());

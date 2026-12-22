@@ -856,19 +856,39 @@ pub fn tone_color(t: Tone) -> Color {
 /// "Better / ready" colour: green, or blue with Settings -> Status colours (colour-blind safe).
 /// Text using it always carries a sign or a word too (`+3`, `READY`, `DOWN`).
 pub fn good() -> Color {
-    if super::prefs::colorblind() {
-        Color::from_rgb(0.40, 0.70, 1.0)
+    match (super::prefs::colorblind(), super::prefs::high_contrast()) {
+        (true, false) => Color::from_rgb(0.40, 0.70, 1.0),
+        (true, true) => Color::from_rgb(0.55, 0.80, 1.0),
+        (false, false) => COL_GOOD,
+        (false, true) => Color::from_rgb(0.55, 1.0, 0.55),
+    }
+}
+
+/// Body text colour (white with Settings -> Access -> High contrast).
+pub fn text() -> Color {
+    if super::prefs::high_contrast() {
+        HC_TEXT
     } else {
-        COL_GOOD
+        COL_TEXT
+    }
+}
+
+/// Secondary text colour (brighter with Settings -> Access -> High contrast).
+pub fn dim() -> Color {
+    if super::prefs::high_contrast() {
+        HC_DIM
+    } else {
+        COL_DIM
     }
 }
 
 /// "Worse / danger" colour: red, or orange with the colour-blind setting.
 pub fn bad() -> Color {
-    if super::prefs::colorblind() {
-        Color::from_rgb(1.0, 0.62, 0.15)
-    } else {
-        COL_BAD
+    match (super::prefs::colorblind(), super::prefs::high_contrast()) {
+        (true, false) => Color::from_rgb(1.0, 0.62, 0.15),
+        (true, true) => Color::from_rgb(1.0, 0.72, 0.35),
+        (false, false) => COL_BAD,
+        (false, true) => Color::from_rgb(1.0, 0.58, 0.55),
     }
 }
 

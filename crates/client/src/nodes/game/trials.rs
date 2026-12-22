@@ -1476,6 +1476,8 @@ impl Game {
                 } else {
                     Color::from_rgba8(150, 235, 255, 200)
                 });
+                // Not colour alone: an urgent tether is thicker too.
+                line.set_width(if urgent { 2.5 } else { 1.5 });
                 line.set_points(&PackedVector2Array::from(pts.as_slice()));
             }
         }
