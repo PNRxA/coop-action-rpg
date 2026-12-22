@@ -26,16 +26,16 @@ The art pass: rules in [docs/ART_STYLE.md](../../docs/ART_STYLE.md), what is lef
 | `artkit.py`, `backdrop_kit.py` | **the shared kit**: ramps, form shading, clusters, outline, dither, animation helpers; 640-periodic backdrop canvas |
 | `redraw/` | redrawn sheets, one module per subject, found by themselves (tables in `redraw/__init__.py`) |
 | `layout.py`, `layout.json` | the frozen cells / rows / frame counts of every enemy and prop sheet |
-| `poses.py`, `poses_current.py`, `poses_redrawn.py` | the pose tables of the paper doll and which one is active |
+| `poses.py` | the pose table of the paper doll: 80 frames |
 | `compare.py`, `scene.py`, `style_refs.py`, `inventory.py` | comparison sheets, zone stills, the images of ART_STYLE.md, the tracker |
 | `reproduce.py`, `test_artkit.py` | byte-for-byte check, unit tests (both through `verify.py`) |
 | `palette.py` | master palette + greyscale ramp for tintable parts + suggested tints |
 | `raster.py` | mask primitives (ellipse/capsule/polygon/line), outline, auto-shading |
 | `rig.py` | character skeleton (FK arms, IK legs); `ANIMS` = row order |
-| `parts.py` | paper-doll layer drawing; `VARIANTS` registry |
+| `parts.py` | paper-doll layers: the `VARIANTS` registry, occlusion, item data (rarity, weapon class) |
 | `characters.py` | writes `characters/<layer>/<layer>_NN.png`, `anim.json`, `parts.json` |
-| `parts_extra.py` | round-2 variants (hair 5-10, faces 4-8, headgear 4-10, tops 4-10, bottoms 4-8, capes 3-5, weapons 4-8) + rarity/weapon metadata |
-| `cos_face.py`, `cos_hair.py`, `cos_wear.py`, `cos_head.py`, `cos_back.py`, `cos_weapons.py` | round-3 cosmetics: eyes / mouths / brows / body features, hairstyles, parametric tops / bottoms / headgear, back / hip / face accessories, weapon skins (dye channels, glow, patterns; see docs/COSMETICS.md) |
+| `redraw/doll_kit.py`, `redraw/doll_*.py` | the paper doll: canvas, depth slots, hand-placed `Art` grids; then one module per kind of part (body, face, hair, hats, tops, bottoms, capes, hip, face accessories, weapons), each with its table of variants |
+| `doll_look.py`, `doll_check.py` | outfits straight from the part functions as a picture; the alignment check (every hat x every hair style, garments, a sample of outfits; also run by `verify.py`) |
 | `companions_art.py`, `cos_catalog.py`, `cos_preview.py` | companion sheets; the cosmetics catalogue `godot/data/cosmetics.json` (sets, sources), thumbnails, badges, the hub mirror; contact sheets composed like the game |
 | `enemies.py` | builds the enemy sheets, glow overlays and `enemies.json`; `enemies2.py` holds the helpers the old act 3 / 4 kinds share, `enemies3.py` / `enemies4.py` those kinds |
 | `tiles.py` | biome tilesets (`BIOMES`: ruins, crystal) - same atlas layout + JSON schema; add a biome = add a palette dict |
@@ -65,10 +65,11 @@ drawn, its pixels are erased wherever the body has a higher slot — that is wha
 front forearm show over a jacket while the engine just stacks PNGs in a fixed order.
 
 ### Adding a variant
-Write `def top_robe(sk, cv): ...` in `parts.py` using `cv.seg(mask, slot, ...)` and the
-skeleton points (`sk.hip`, `sk.neck`, `sk.sh_f`, `sk.hand_f`, `torso_frame(sk)`, `head_frame(sk)`),
-append `("Robe", _wrap(top_robe))` to `VARIANTS["top"]`, regenerate. Add a matching icon in `ui.py`.
-New animation: add to `rig.ANIMS` + its poses in both pose tables (max 6 frames per row).
+Write `def robe(sk, cv): ...` in the part's `redraw/doll_*.py` (garments: `doll_garment.py`, cloth:
+`doll_cloth.py`, head pieces: an `Art` grid in the head frame, rules in `doll_kit.py`) and append a row
+to the module's table: numbers are saved, so append only. Look at it with `doll_look.py`, run
+`doll_check.py <layer>`, regenerate. Add a matching icon if it is an item.
+New animation: add to `rig.ANIMS` + its poses in `poses.py` (max 6 frames per row).
 
 ### Death / hats / ground
-`Pose.hat` can knock headgear off (`(x, y, rot, 'air'|'ground')`); `ground_clip` keeps every layer above row 47.
+`Pose.hat` can knock headgear off (`(x, y, rot, 'air'|'ground')`); `parts.trim_cell` keeps every layer above row 47.
