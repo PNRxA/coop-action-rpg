@@ -88,6 +88,27 @@
       "path": "res://assets/backgrounds/gale_bg_near.png",
       "suggested_motion_scale": 1.25,
       "note": "draw in front of gameplay"
+    },
+    {
+      "name": "tide_bg_far",
+      "biome": "tide",
+      "path": "res://assets/backgrounds/tide_bg_far.png",
+      "suggested_motion_scale": 0.15,
+      "note": "behind gameplay"
+    },
+    {
+      "name": "tide_bg_mid",
+      "biome": "tide",
+      "path": "res://assets/backgrounds/tide_bg_mid.png",
+      "suggested_motion_scale": 0.4,
+      "note": "behind gameplay"
+    },
+    {
+      "name": "tide_bg_near",
+      "biome": "tide",
+      "path": "res://assets/backgrounds/tide_bg_near.png",
+      "suggested_motion_scale": 1.25,
+      "note": "draw in front of gameplay"
     }
   ]
 }

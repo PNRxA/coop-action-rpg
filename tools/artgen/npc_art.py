@@ -27,6 +27,7 @@ import rig
 from compose import over, tint
 from painter import Painter, ramp
 from palette import *  # noqa: F401,F403
+from tide_tiles import BRASS_R as TBRASS_R, GLASS_R, LIGHT_R, OUT as TIDE_OUT, ROPE_R, SALT_R, TAR_R, VERD_R
 
 CELL = rig.CELL
 
@@ -55,6 +56,14 @@ LOOKS = {
     # Corra Windlass, the last warden of the Galewell: weathered, wind-burnt, rope and prayer cloth.
     "corra": {"body": (1, hx("8a5a40")), "face": (7, None), "hair": (5, hx("d8dce0")),
               "top": (7, hx("6a7a8a")), "bottom": (4, hx("3a4450")), "cape": (2, hx("c06478"))},
+    # Hesper Marl, Ferrykeeper of Lantern Quay: elderly, tarred longcoat, brass half-moon
+    # spectacles, a silver bun and the ferry pole with its lamp.
+    "marl": {"body": (1, hx("d8a888")), "face": (5, None), "mouth": (1, None), "brows": (1, hx("d8dce0")),
+             "hair": (21, hx("e4e6ea")),
+             "top": (31, hx("5a4644")), "bottom": (26, hx("3a3034"))},
+    # Dregs, wreck-diver: young, freckled, a patched diving helmet pushed back, a bulging net bag.
+    "dregs": {"body": (1, hx("a86a48")), "face": (8, None), "hair": (20, hx("d8743c")),
+              "top": (18, hx("e4d4b0")), "bottom": (21, hx("3f7a6c"))},
 }
 
 PAIR_BACK = {3: 1, 4: 2, 7: 3, 10: 4}   # hair variant -> hair_back variant
@@ -212,7 +221,94 @@ def _acc_corra(p, sk, f, talk):
     p.put(p.px(hx_ + 3 + sway, hy + 6) | p.px(hx_ + 3 + sway, hy + 7), AQUA)
 
 
-ACCESSORY = {"corra": _acc_corra, "wick": _acc_wick, "bran": _acc_bran, "odile": _acc_odile, "hask": _acc_hask,
+def _acc_marl(p, sk, f, talk):
+    # Brass half-moon spectacles low on the nose, a pinned bun, a coral scarf, and the ferry
+    # pole, taller than its keeper, its crook hung with a drowned light.
+    nx, ny = sk.neck
+    hf = P.head_frame(sk)
+    q = hf.p(1.2, 0.9)
+    ax, ay = int(math.floor(q[0])), int(math.floor(q[1]))
+    skin = p.rect(ax, ay - 1, ax + 4, ay + 1) & (p.rgba[..., 3] > 0)
+    p.put(skin, hx("d8a888"))
+    p.put(p.rect(ax, ay - 1, ax + 4, ay - 1) & skin, hx("b08468"))          # lined brow
+    for x in (1, 3):                                                       # eyes over the rims
+        p.put(p.px(ax + x, ay) & skin, INK)
+        p.put(p.px(ax + x, ay + 1) & skin, TBRASS_R[5])
+    for x in (0, 2, 4):
+        p.put(p.px(ax + x, ay) & skin, TBRASS_R[4])
+    p.put(p.px(ax - 1, ay), TBRASS_R[3])
+    bun = p.ell(sk.head[0] - 3.6, sk.head[1] - 8.0, 2.9, 2.5)
+    p.seg(bun, ramp(hx("7c7f8a"), hx("a4a8b2"), hx("cfd2d8"), hx("eef0f2"), WHITE), outline_color=TIDE_OUT)
+    p.put(p.line((sk.head[0] - 6, sk.head[1] - 10), (sk.head[0] - 1, sk.head[1] - 7)), TBRASS_R[4])
+    p.put(p.rect(nx - 2, ny - 1, nx + 3, ny), hx("a84c4a"))
+    p.put(p.rect(nx - 1, ny - 1, nx + 3, ny - 1), hx("d07a62"))
+    p.put(p.px(nx - 3, ny) | p.px(nx - 4, ny + 1) | p.px(nx - 4, ny + 2) | p.px(nx - 3, ny + 3), hx("a84c4a"))
+    # coat buttons
+    for k in (4, 7, 10):
+        p.put(p.px(nx + 2, ny + k), TBRASS_R[5])
+    hx_, hy = sk.hand_b
+    x = int(round(hx_)) - 7
+    pole = p.rect(x, 5, x + 1, 46)
+    p.put(R.dilate(pole) & ~pole & (p.rgba[..., 3] == 0) & p.rect(1, 1, 46, 46), TIDE_OUT)
+    p.put(pole, TAR_R[4])
+    p.put(p.rect(x + 1, 5, x + 1, 46), TAR_R[5])
+    for y in (14, 30, 45):
+        p.put(p.rect(x, y, x + 1, y), TBRASS_R[4])
+    # back arm out to the pole, and the hand on it
+    arm = p.cap((nx - 2, ny + 4), (x + 2, int(hy) - 3), 1.1)
+    p.seg(arm, ramp(hx("241c1e"), hx("3a2c2c"), hx("4e3c3a"), hx("6a5450")), top=1, bottom=0, back=0, outline_color=TIDE_OUT)
+    p.seg(p.ell(x + 1, int(hy) - 3, 1.5, 1.5), ramp(hx("8a6250"), hx("b08468"), hx("d8a888"), hx("f0c8a8")), outline_color=TIDE_OUT)
+    # crook and lamp, swinging a little
+    sway = [0, 0, 1, 0][f % 4]
+    crook = p.line((x, 5), (x - 1, 3)) | p.line((x - 1, 3), (x - 3, 2)) | p.line((x - 3, 2), (x - 5, 3)) | p.px(x - 5, 4)
+    p.put(crook, TBRASS_R[4])
+    lx = x - 5 + sway
+    halo = p.ell(lx + 0.5, 8.5, 5.4, 5.4) & (p.rgba[..., 3] == 0) & p.rect(1, 1, 46, 46)
+    p.put(halo, (*LIGHT_R[4][:3], 60))
+    lamp = p.rect(lx - 1, 7, lx + 1, 10)
+    p.seg(lamp, TBRASS_R, top=0, bottom=0, back=0, outline_color=TIDE_OUT)
+    p.put(lamp, LIGHT_R[4])
+    p.put(p.rect(lx, 8, lx, 10), LIGHT_R[6 if f % 2 else 5])
+    p.put(p.rect(lx - 1, 5, lx + 1, 6), TBRASS_R[4])
+    p.put(p.px(lx, 5) | p.px(lx + 1, 5), TBRASS_R[6])
+    p.put(p.rect(lx - 1, 11, lx + 1, 11), TBRASS_R[3])
+
+
+def _acc_dregs(p, sk, f, talk):
+    # A copper diving helmet tipped back off the head like a hood, porthole to the sky.
+    cx, cy = sk.head[0] - 4.2, sk.head[1] - 3.6
+    face = p.ell(sk.head[0] + 2.6, sk.head[1] + 1.6, 4.6, 4.6)
+    dome = (p.ell(cx, cy, 7.4, 6.8) & ~face)
+    p.seg(dome & p.rect(1, 1, 46, 46), TBRASS_R, top=1, bottom=1, back=1, outline_color=TIDE_OUT)
+    # open rim resting on the hair
+    rim = p.ell(cx + 4.4, cy + 2.6, 3.2, 6.4, 0.62) & ~p.ell(cx + 5.4, cy + 3.2, 3.2, 6.0, 0.62) & ~face
+    p.put(rim & p.rect(1, 1, 46, 46), TBRASS_R[6])
+    # porthole on top, one patched pane
+    port = p.ell(cx - 1.4, cy - 2.0, 2.9, 2.7)
+    p.seg(port, VERD_R, top=1, bottom=1, back=0, outline_color=TBRASS_R[2])
+    p.put(p.ell(cx - 1.4, cy - 2.0, 1.6, 1.5), GLASS_R[2])
+    p.put(p.px(cx - 2, cy - 3), GLASS_R[6])
+    p.put(p.rect(cx - 5, cy + 2, cx - 3, cy + 4) & dome, VERD_R[4])                     # a verdigris patch, riveted
+    p.put((p.px(cx - 5, cy + 2) | p.px(cx - 3, cy + 4)) & dome, SALT_R[6])
+    # net bag of finds on the back hip
+    hx_, hy = sk.hip
+    sw = [0, 0, 1, 1][f % 4]
+    bx, by = hx_ - 7 - sw * 0.5, hy + 1.5
+    p.put(p.line((hx_ + 1, hy - 8), (bx + 2, by - 3)), ROPE_R[5])                         # strap
+    bag = p.ell(bx, by, 4.6, 4.8)
+    p.seg(bag, ramp(hx("241c1c"), hx("3a2e2a"), hx("4c3e36"), hx("6a5444")), top=0, bottom=1, back=1, outline_color=TIDE_OUT)
+    for x, y, c in ((-2, 1, SALT_R[5]), (-1, 1, SALT_R[6]), (1, -1, TBRASS_R[5]), (2, -1, TBRASS_R[4]), (0, 3, hx("d07a62")),
+                    (1, 2, hx("a84c4a")), (-2, -2, GLASS_R[5])):
+        p.put(p.px(bx + x, by + y) & bag, c)
+    yy, xx = np.indices((CELL, CELL))
+    p.put(bag & ((xx + yy) % 4 == 0), ROPE_R[4])
+    p.put(p.px(bx + 2 * (f % 2), by - 4), LIGHT_R[5])
+    # waders' brass buckles and a jersey stripe or two
+    nx, ny = sk.neck
+    p.put(p.px(nx + 1, ny + 7) | p.px(nx - 1, ny + 7), TBRASS_R[5])
+
+
+ACCESSORY = {"marl": _acc_marl, "dregs": _acc_dregs, "corra": _acc_corra, "wick": _acc_wick, "bran": _acc_bran, "odile": _acc_odile, "hask": _acc_hask,
              "tamsin": _acc_tamsin, "fen": _acc_fen, "jory": _acc_jory, "nell": _acc_nell}
 
 
@@ -303,7 +399,10 @@ PORTRAIT_BG = {
     "wick": hx("4a3a28"), "pell": hx("23304f"), "bran": hx("4a2a22"), "odile": hx("3a2c4a"),
     "hask": hx("3a2a2a"), "tamsin": hx("1f3a44"), "fen": hx("243a2c"), "jory": hx("4a3a1e"),
     "mott": hx("1a2630"), "nell": hx("44302a"), "corra": hx("22303a"),
+    "marl": hx("16302a"), "dregs": hx("3c1c26"),
 }
+# Portrait rows added after the first set was published: appended, so existing rows never move.
+PORTRAIT_LATER = ("marl", "dregs")
 
 
 def _frame_portrait(bg, crop, scale):
@@ -498,7 +597,7 @@ def build(out_root):
          note="Mott the Jarkeeper: stilts and a tall hat, taller than the rig")
 
     pr = portraits(humanoids, mrows)
-    order = sorted(pr)
+    order = sorted(k for k in pr if k not in PORTRAIT_LATER) + list(PORTRAIT_LATER)
     save("portraits", [pr[k] for k in order], (48, 48), [24, 24],
          {k: {"row": i, "frames": 2, "fps": 6, "loop": True} for i, k in enumerate(order)},
          note="dialogue portraits: one row per NPC, frame 0 neutral, frame 1 talking")
