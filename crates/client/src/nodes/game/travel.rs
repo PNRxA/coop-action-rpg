@@ -2142,6 +2142,8 @@ impl Game {
             .as_ref()
             .map_or(1.0, |p| p.weight_at(feet, clock, tilt))
             .max(self.enc_foe_weight(s, feet));
+        // Loose Thread: heavy places let go of you a little.
+        let weight = crate::logic::weight::eased(weight, s.kit.relics.weight_ward_pct);
         s.player.bind_mut().set_weight(weight);
         for ev in events {
             self.on_prop_event(s, ev);

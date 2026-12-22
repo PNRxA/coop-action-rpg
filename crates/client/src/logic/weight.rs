@@ -37,6 +37,24 @@ pub fn run_share(w: f32) -> f32 {
     1.0 - (w - 1.0).max(0.0) * 0.25
 }
 
+/// Falling at least this fast in a heavy hollow is falling hard (px/s; a jump's own way down).
+const HARD_FALL: f32 = 240.0;
+
+/// Whether loose weight works for a swing (the Plumb Bob): light as a feather, or coming down
+/// hard where everything is heavy.
+pub fn swings(w: f32, fall: f32) -> bool {
+    w < 0.8 || (w > 1.2 && fall >= HARD_FALL)
+}
+
+/// What is left of a heavy weight with `pct` % of the excess taken off (the Loose Thread).
+pub fn eased(w: f32, pct: i32) -> f32 {
+    if w > 1.0 {
+        1.0 + (w - 1.0) * (100 - pct.clamp(0, 100)) as f32 / 100.0
+    } else {
+        w
+    }
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Pull {
     Light,
@@ -257,6 +275,15 @@ mod tests {
         let at = V2::new(150.0, 100.0);
         assert_eq!(weight_at(&[h], at, 0.0, None), 1.0);
         assert_eq!(weight_at(&[h], at, 0.0, Some(t)), HEAVY);
+    }
+
+    #[test]
+    fn relics_swing_with_it_and_ease_it() {
+        assert!(swings(LIGHT, 0.0) && swings(HEAVY, 300.0));
+        assert!(!swings(1.0, 380.0) && !swings(HEAVY, 0.0));
+        assert_eq!((eased(LIGHT, 70), eased(1.0, 70)), (LIGHT, 1.0));
+        assert!((eased(HEAVY, 70) - 1.18).abs() < 1e-5);
+        assert_eq!(eased(HEAVY, 0), HEAVY);
     }
 
     #[test]

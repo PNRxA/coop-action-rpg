@@ -183,7 +183,7 @@ mod tests {
         let acts = by_act();
         assert_eq!(
             acts.iter().map(|(a, _)| *a).collect::<Vec<_>>(),
-            [1, 2, 3, 4, 5]
+            [1, 2, 3, 4, 5, 6]
         );
         let n: usize = acts.iter().map(|(_, l)| l.len()).sum();
         assert_eq!(n, catalog().companions.len());

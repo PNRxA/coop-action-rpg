@@ -1,5 +1,5 @@
 {
-  "_doc": "Gathering and production professions (logic/prof/). Loaded from res://data/professions.json at startup; the build embeds this file as the fallback. Item id ranges: 1000-1099 gathered materials, 1100-1199 refined materials, 1200-1299 meals (Hearthcraft), 1300-1349 tonics / coatings / bombs (Stillwork), 1350-1399 recipe notes, 1400-1499 crafted weapons, 1500-1599 crafted armour. Ids are saved: never renumber. `nodes`: resource nodes placed in zone files (`node <id> [rich]`); `game` is the skill check (strike = delving, cut = foraging, reel = angling, pry = scrounging); `level` gates it, `xp` is the base XP per harvest (grows with the skill like other flat sources), `yield` = [item, min, max], `extra` / `rare` = [[item, per mille]], `respawn` seconds (per player), `catches` (pools) = [[item, min level, weight]]. `fish` sets how hard each catch fights. `consumables`: meals / tonics / coatings / bombs / recipe notes; `effects` of meals: max_hp_pct, attack_pct, defence_pct, speed_pct, crit_pct, regen_pct (Max HP per 3 s), gather_xp_pct, ward_pct (hazard and heat damage). `gear`: crafted weapons and armour. `stations`: production stations (`station <id>` in zone files).",
+  "_doc": "Gathering and production professions (logic/prof/). Loaded from res://data/professions.json at startup; the build embeds this file as the fallback. Item id ranges: 1000-1099 gathered materials, 1100-1199 refined materials, 1200-1299 meals (Hearthcraft), 1300-1349 tonics / coatings / bombs (Stillwork), 1350-1399 recipe notes, 1400-1499 crafted weapons, 1500-1599 crafted armour. Ids are saved: never renumber. `nodes`: resource nodes placed in zone files (`node <id> [rich]`); `game` is the skill check (strike = delving, cut = foraging, reel = angling, pry = scrounging); `level` gates it, `xp` is the base XP per harvest (grows with the skill like other flat sources), `yield` = [item, min, max], `extra` / `rare` = [[item, per mille]], `respawn` seconds (per player), `catches` (pools) = [[item, min level, weight]]. `fish` sets how hard each catch fights. `consumables`: meals / tonics / coatings / bombs / recipe notes; `effects` of meals: max_hp_pct, attack_pct, defence_pct, speed_pct, crit_pct, regen_pct (Max HP per 3 s), gather_xp_pct, ward_pct (hazard and heat damage). `gear`: crafted weapons and armour; `base` is the table at the item level it is made at: `level` if given, else `req` (the Combat level it is worn from). `stations`: production stations (`station <id>` in zone files).",
   "rich_pct": 8,
   "rich_yield_mul": 2,
   "rich_xp_pct": 150,
@@ -49,6 +49,11 @@
     {"id": 1029, "name": "Lampsole", "value": 175, "icon": "fish_lampsole", "blurb": "A flat fish with a wick. It has been following the wrong light."},
     {"id": 1030, "name": "Drowned Moonfin", "value": 260, "icon": "fish_moonfin", "blurb": "Nobody down here has seen the moon. The fish insists."},
     {"id": 1036, "name": "Ferry Brass", "value": 115, "icon": "mat_ferry_brass", "blurb": "Fittings off a sunken ferry. Green outside, gold inside."},
+    {"id": 1005, "name": "Starlead", "value": 120, "icon": "ore_starlead", "blurb": "Lead with a glint in it. Drop some and it takes a moment to agree."},
+    {"id": 1019, "name": "Duskbell", "value": 145, "icon": "herb_duskbell", "blurb": "So heavy it hangs its own head. Everything near it wants a lie-down."},
+    {"id": 1041, "name": "Glass Loach", "value": 200, "icon": "fish_glass_loach", "blurb": "You can see what it had for supper. It was a smaller loach."},
+    {"id": 1042, "name": "Lanternless", "value": 290, "icon": "fish_lanternless", "blurb": "An anglerfish that gave up the lamp. It says it sees better now."},
+    {"id": 1037, "name": "Plumbwright's Pewter", "value": 130, "icon": "mat_pewter", "blurb": "Off a fallen counterweight. Stamped with a weight, and still exactly that."},
     {"id": 1101, "name": "Copper Bar", "value": 36, "icon": "bar_copper", "blurb": "Smelted copper, ready for the anvil."},
     {"id": 1102, "name": "Iron Bar", "value": 56, "icon": "bar_iron", "blurb": "Smelted iron, ready for the anvil."},
     {"id": 1103, "name": "Cinderite Bar", "value": 140, "icon": "bar_cinderite", "blurb": "Holds heat for days."},
@@ -60,7 +65,8 @@
     {"id": 1109, "name": "Spore Powder", "value": 70, "icon": "mat_spores", "blurb": "Choking spores. Do not sneeze."},
     {"id": 1110, "name": "Ember Oil", "value": 170, "icon": "mat_oil", "blurb": "Thick oil that catches at a spark."},
     {"id": 1111, "name": "Galeglass Bar", "value": 230, "icon": "bar_galeglass", "blurb": "Glass and brass fused in the wind. Light as a feather, hard as a bell."},
-    {"id": 1112, "name": "Pearlsteel Bar", "value": 300, "icon": "bar_pearlsteel", "blurb": "Starsteel's quieter cousin. It never rusts and it never warms."}
+    {"id": 1112, "name": "Pearlsteel Bar", "value": 300, "icon": "bar_pearlsteel", "blurb": "Starsteel's quieter cousin. It never rusts and it never warms."},
+    {"id": 1113, "name": "Starlead Bar", "value": 350, "icon": "bar_starlead", "blurb": "Hang it on a line and it points at the truth."}
   ],
   "consumables": [
     {"id": 1201, "name": "Grilled Mudskip", "kind": "meal", "skill": "hearthcraft", "secs": 240, "value": 30, "icon": "meal_fish", "effects": {"max_hp_pct": 8}, "blurb": "Simple and filling."},
@@ -74,14 +80,18 @@
     {"id": 1210, "name": "Skyskate Fillet", "kind": "meal", "skill": "hearthcraft", "secs": 420, "value": 380, "icon": "meal_skyskate", "effects": {"speed_pct": 8, "crit_pct": 6, "max_hp_pct": 8}, "blurb": "Light as air. You feel lighter too."},
     {"id": 1211, "name": "Lampsole Chowder", "kind": "meal", "skill": "hearthcraft", "secs": 480, "value": 400, "icon": "meal_lampsole_chowder", "effects": {"max_hp_pct": 16, "defence_pct": 8, "regen_pct": 1}, "blurb": "Marl's recipe. It says 'serves two' and means it."},
     {"id": 1212, "name": "Moonfin Supper", "kind": "meal", "skill": "hearthcraft", "secs": 480, "value": 520, "icon": "meal_moonfin_supper", "effects": {"attack_pct": 10, "crit_pct": 5, "max_hp_pct": 10}, "blurb": "Silver, salt and very good butter."},
+    {"id": 1213, "name": "Loach Broth", "kind": "meal", "skill": "hearthcraft", "secs": 480, "value": 450, "icon": "meal_loach_broth", "effects": {"max_hp_pct": 18, "defence_pct": 10, "regen_pct": 1}, "blurb": "Perfectly clear. It looks like an empty bowl until you lift it."},
+    {"id": 1214, "name": "Lanternless Pie", "kind": "meal", "skill": "hearthcraft", "secs": 480, "value": 600, "icon": "meal_lanternless_pie", "effects": {"attack_pct": 10, "crit_pct": 7, "max_hp_pct": 12}, "blurb": "Eaten in the dark, out of respect."},
     {"id": 1209, "name": "Trail Mix", "kind": "meal", "skill": "hearthcraft", "secs": 600, "value": 45, "icon": "meal_mix", "effects": {"gather_xp_pct": 15, "speed_pct": 5}, "blurb": "Nuts, leaves and resin crumbs. For long days out."},
     {"id": 1221, "name": "Camp Stew", "kind": "feast", "skill": "hearthcraft", "secs": 300, "value": 0, "icon": "feast_stew", "effects": {"max_hp_pct": 8, "regen_pct": 1}, "blurb": "Cooked at a camp-fire for everyone nearby."},
     {"id": 1222, "name": "Hunter's Feast", "kind": "feast", "skill": "hearthcraft", "secs": 360, "value": 0, "icon": "feast_hunter", "effects": {"attack_pct": 6, "max_hp_pct": 8}, "blurb": "Cooked at a camp-fire for everyone nearby."},
     {"id": 1223, "name": "Emberfeast", "kind": "feast", "skill": "hearthcraft", "secs": 420, "value": 0, "icon": "feast_ember", "effects": {"attack_pct": 8, "max_hp_pct": 12, "ward_pct": 30}, "blurb": "Cooked at a camp-fire for everyone nearby."},
     {"id": 1224, "name": "Ferryfolk's Table", "kind": "feast", "skill": "hearthcraft", "secs": 480, "value": 0, "icon": "feast_ferryfolk", "effects": {"max_hp_pct": 14, "attack_pct": 8, "defence_pct": 8, "regen_pct": 1}, "blurb": "Cooked at a camp-fire for everyone nearby. There is always one bowl too many."},
+    {"id": 1225, "name": "The Level Table", "kind": "feast", "skill": "hearthcraft", "secs": 540, "value": 0, "icon": "feast_level_table", "effects": {"max_hp_pct": 16, "attack_pct": 8, "defence_pct": 10, "crit_pct": 3, "regen_pct": 1}, "blurb": "Cooked at a camp-fire for everyone nearby. Everybody gets the same, to the ounce."},
     {"id": 1301, "name": "Glimmer Draught", "kind": "tonic", "skill": "stillwork", "heal": 55, "value": 120, "icon": "tonic_glimmer", "blurb": "Restores 55% of max HP."},
     {"id": 1302, "name": "Ashen Restorative", "kind": "tonic", "skill": "stillwork", "heal": 85, "value": 260, "icon": "tonic_ashen", "blurb": "Restores 85% of max HP."},
     {"id": 1303, "name": "Slackwater Cordial", "kind": "tonic", "skill": "stillwork", "heal": 100, "value": 360, "icon": "tonic_slackwater", "blurb": "Restores all of your HP. Tastes of high tide."},
+    {"id": 1304, "name": "Plumbline Bitters", "kind": "tonic", "skill": "stillwork", "heal": 100, "value": 300, "icon": "tonic_plumbline", "blurb": "Restores all of your HP. Sets you upright, and says so."},
     {"id": 1311, "name": "Venom Coating", "kind": "coating", "skill": "stillwork", "status": "poison", "chance": 25, "secs": 120, "value": 80, "icon": "coat_venom", "blurb": "Weapon hits may poison for 2 minutes."},
     {"id": 1312, "name": "Rime Coating", "kind": "coating", "skill": "stillwork", "status": "chill", "chance": 25, "secs": 120, "value": 140, "icon": "coat_rime", "blurb": "Weapon hits may chill for 2 minutes."},
     {"id": 1313, "name": "Ember Coating", "kind": "coating", "skill": "stillwork", "status": "burn", "chance": 25, "secs": 120, "value": 260, "icon": "coat_ember", "blurb": "Weapon hits may burn for 2 minutes."},
@@ -90,6 +100,7 @@
     {"id": 1323, "name": "Cinder Bomb", "kind": "bomb", "skill": "stillwork", "status": "burn", "power": 140, "radius": 48, "value": 240, "icon": "bomb_cinder", "blurb": "Thrown ahead: a burst of fire that keeps burning."},
     {"id": 1324, "name": "Gust Flask", "kind": "bomb", "skill": "stillwork", "status": "stagger", "power": 110, "radius": 56, "value": 260, "icon": "bomb_gust", "blurb": "Thrown ahead: a burst of trapped wind that staggers everything it catches."},
     {"id": 1325, "name": "Brine Bomb", "kind": "bomb", "skill": "stillwork", "status": "chill", "power": 170, "radius": 60, "value": 310, "icon": "bomb_brine", "blurb": "Thrown ahead: a burst of deep water, cold enough to slow what it soaks."},
+    {"id": 1326, "name": "Lead Bomb", "kind": "bomb", "skill": "stillwork", "status": "stagger", "power": 200, "radius": 60, "value": 350, "icon": "bomb_lead", "blurb": "Thrown ahead: it lands harder than it was thrown, and staggers everything round it."},
     {"id": 1351, "name": "Recipe Note: Bellcap Pie", "kind": "note", "recipe": "cook_bellcap_pie", "value": 40, "icon": "recipe_note", "blurb": "Use to learn the recipe."},
     {"id": 1352, "name": "Recipe Note: Lanternray Fillet", "kind": "note", "recipe": "cook_lanternray_fillet", "value": 90, "icon": "recipe_note", "blurb": "Use to learn the recipe."},
     {"id": 1353, "name": "Recipe Note: Rime Coating", "kind": "note", "recipe": "brew_rime_coating", "value": 70, "icon": "recipe_note", "blurb": "Use to learn the recipe."},
@@ -98,7 +109,9 @@
     {"id": 1356, "name": "Recipe Note: Cinderforged Arms", "kind": "note", "recipe": "forge_cinder_scythe", "value": 150, "icon": "recipe_note", "blurb": "Use to learn the recipe."},
     {"id": 1357, "name": "Recipe Note: Galeborn Arms", "kind": "note", "recipe": "forge_gale_scythe", "value": 220, "icon": "recipe_note", "blurb": "Use to learn the recipe."},
     {"id": 1358, "name": "Recipe Note: Tidewrought Arms", "kind": "note", "recipe": "forge_tide_scythe", "value": 260, "icon": "recipe_note", "blurb": "Use to learn the recipe."},
-    {"id": 1359, "name": "Recipe Note: Ferryfolk's Table", "kind": "note", "recipe": "feast_ferryfolk", "value": 240, "icon": "recipe_note", "blurb": "Use to learn the recipe."}
+    {"id": 1359, "name": "Recipe Note: Ferryfolk's Table", "kind": "note", "recipe": "feast_ferryfolk", "value": 240, "icon": "recipe_note", "blurb": "Use to learn the recipe."},
+    {"id": 1360, "name": "Recipe Note: Starhung Arms", "kind": "note", "recipe": "forge_starhung_scythe", "value": 300, "icon": "recipe_note", "blurb": "Use to learn the recipe."},
+    {"id": 1361, "name": "Recipe Note: The Level Table", "kind": "note", "recipe": "feast_level_table", "value": 280, "icon": "recipe_note", "blurb": "Use to learn the recipe."}
   ],
   "gear": [
     {"id": 1401, "name": "Tempered Shortblade", "slot": "Weapon", "class": "short_blade", "req": 14, "visual": 1, "base": [["Attack", 6], ["Crit", 2]], "blurb": "Iron folded over a rootwood core."},
@@ -133,6 +146,14 @@
     {"id": 1436, "icon": "gear_tidewrought_hatchet", "name": "Tidewrought Hatchet", "slot": "Weapon", "class": "axe", "req": 50, "visual": 6, "base": [["Attack", 39], ["MaxHp", 8]], "blurb": "Splits wreck-oak, ballast shell and arguments."},
     {"id": 1437, "icon": "gear_tidewrought_staff", "name": "Tidewrought Staff", "slot": "Weapon", "class": "staff", "req": 50, "visual": 7, "base": [["Attack", 33], ["MaxHp", 39]], "blurb": "A ferry pole with a drowned light in the knot."},
     {"id": 1438, "icon": "gear_tidewrought_scythe", "name": "Tidewrought Scythe", "slot": "Weapon", "class": "scythe", "req": 50, "visual": 8, "base": [["Attack", 52], ["Crit", 15]], "blurb": "A lens-bright crescent. It comes back like the sea does."},
+    {"id": 1441, "icon": "gear_starhung_shortblade", "name": "Starhung Shortblade", "slot": "Weapon", "class": "short_blade", "req": 50, "level": 58, "visual": 1, "base": [["Attack", 24], ["Crit", 6]], "blurb": "It weighs nothing until it lands."},
+    {"id": 1442, "icon": "gear_starhung_longblade", "name": "Starhung Longblade", "slot": "Weapon", "class": "long_blade", "req": 50, "level": 58, "visual": 2, "base": [["Attack", 40], ["Crit", 4]], "blurb": "Dead straight. It was checked against the longest line there is."},
+    {"id": 1443, "icon": "gear_starhung_maul", "name": "Starhung Maul", "slot": "Weapon", "class": "hammer", "req": 50, "level": 58, "visual": 3, "base": [["Attack", 56], ["Defence", 8]], "blurb": "A plumb bob with a grudge and a handle."},
+    {"id": 1444, "icon": "gear_starhung_pike", "name": "Starhung Pike", "slot": "Weapon", "class": "spear", "req": 50, "level": 58, "visual": 4, "base": [["Attack", 40], ["MoveSpeed", 4]], "blurb": "Let go of it and it points down. Even here."},
+    {"id": 1445, "icon": "gear_starhung_dagger", "name": "Starhung Dagger", "slot": "Weapon", "class": "dagger", "req": 50, "level": 58, "visual": 5, "base": [["Attack", 24], ["Crit", 32]], "blurb": "For cutting slack."},
+    {"id": 1446, "icon": "gear_starhung_hatchet", "name": "Starhung Hatchet", "slot": "Weapon", "class": "axe", "req": 50, "level": 58, "visual": 6, "base": [["Attack", 48], ["MaxHp", 10]], "blurb": "It wants to be where it's going. You hold on."},
+    {"id": 1447, "icon": "gear_starhung_staff", "name": "Starhung Staff", "slot": "Weapon", "class": "staff", "req": 50, "level": 58, "visual": 7, "base": [["Attack", 40], ["MaxHp", 48]], "blurb": "A bob of starlead swings in its crook. It stops when you're right."},
+    {"id": 1448, "icon": "gear_starhung_scythe", "name": "Starhung Scythe", "slot": "Weapon", "class": "scythe", "req": 50, "level": 58, "visual": 8, "base": [["Attack", 64], ["Crit", 18]], "blurb": "It has an eye at the pivot. It is only looking."},
     {"id": 1451, "name": "Tempered Bow", "slot": "Weapon", "class": "bow", "req": 14, "visual": 36, "base": [["Attack", 6], ["Crit", 3]], "blurb": "Rootwood backed with iron. It creaks in the damp, and shoots anyway."},
     {"id": 1452, "name": "Tempered Arbalest", "slot": "Weapon", "class": "arbalest", "req": 14, "visual": 37, "base": [["Attack", 18]], "blurb": "An iron prod and a patient ratchet."},
     {"id": 1453, "name": "Tempered Sling", "slot": "Weapon", "class": "sling", "req": 14, "visual": 38, "base": [["Attack", 10]], "blurb": "Iron-ringed cord. The ring is mostly for the noise."},
@@ -145,6 +166,9 @@
     {"id": 1460, "name": "Tidewrought Bow", "slot": "Weapon", "class": "bow", "req": 50, "visual": 45, "base": [["Attack", 18], ["Crit", 9]], "blurb": "Strung with sting thread. Mind your fingers."},
     {"id": 1461, "name": "Tidewrought Arbalest", "slot": "Weapon", "class": "arbalest", "req": 50, "visual": 46, "base": [["Attack", 60], ["Crit", 3]], "blurb": "It used to haul anchors. Now it sends them back."},
     {"id": 1462, "name": "Tidewrought Sling", "slot": "Weapon", "class": "sling", "req": 50, "visual": 47, "base": [["Attack", 33], ["MaxHp", 8]], "blurb": "For skipping stones across a sea that isn't there."},
+    {"id": 1463, "name": "Starhung Bow", "slot": "Weapon", "class": "bow", "req": 50, "level": 58, "visual": 54, "base": [["Attack", 22], ["Crit", 10]], "blurb": "The arrow flies level. It thinks arcs are for other people."},
+    {"id": 1464, "name": "Starhung Arbalest", "slot": "Weapon", "class": "arbalest", "req": 50, "level": 58, "visual": 55, "base": [["Attack", 72], ["Crit", 4]], "blurb": "Cranked by a falling weight. You only have to catch it."},
+    {"id": 1465, "name": "Starhung Sling", "slot": "Weapon", "class": "sling", "req": 50, "level": 58, "visual": 56, "base": [["Attack", 40], ["MaxHp", 10]], "blurb": "The stone comes back to you, given time and somewhere to be."},
     {"id": 1501, "name": "Tempered Helm", "slot": "Head", "req": 14, "visual": 9, "base": [["Defence", 7], ["MaxHp", 13], ["Attack", 1]], "blurb": "Iron bands over a padded cap."},
     {"id": 1502, "name": "Tempered Cuirass", "slot": "Body", "req": 14, "visual": 8, "base": [["MaxHp", 21], ["Defence", 7]], "blurb": "Iron plates on boiled leather."},
     {"id": 1503, "name": "Tempered Greaves", "slot": "Legs", "req": 14, "visual": 7, "base": [["Defence", 6], ["MaxHp", 10]], "blurb": "They clank, but they hold."},
@@ -160,7 +184,11 @@
     {"id": 1531, "icon": "gear_tidewrought_hood", "name": "Tidewrought Hood", "slot": "Head", "req": 50, "visual": 6, "base": [["Defence", 24], ["MaxHp", 41], ["Crit", 3], ["Attack", 2]], "blurb": "Tarred wool with a pearlsteel brim. Sheds water and advice."},
     {"id": 1532, "icon": "gear_tidewrought_coat", "name": "Tidewrought Coat", "slot": "Body", "req": 50, "visual": 5, "base": [["MaxHp", 70], ["Defence", 23], ["MoveSpeed", 4]], "blurb": "A ferryman's coat, plated where the oars rub."},
     {"id": 1533, "icon": "gear_tidewrought_leggings", "name": "Tidewrought Leggings", "slot": "Legs", "req": 50, "visual": 5, "base": [["Defence", 20], ["MaxHp", 31], ["MoveSpeed", 6]], "blurb": "Waders, technically. Very good waders."},
-    {"id": 1534, "icon": "gear_tidewrought_cloak", "name": "Tidewrought Cloak", "slot": "Back", "req": 50, "visual": 3, "base": [["DashCooldown", 39], ["Attack", 5], ["MoveSpeed", 13]], "blurb": "It moves a moment after you do, like the swell behind a boat."}
+    {"id": 1534, "icon": "gear_tidewrought_cloak", "name": "Tidewrought Cloak", "slot": "Back", "req": 50, "visual": 3, "base": [["DashCooldown", 39], ["Attack", 5], ["MoveSpeed", 13]], "blurb": "It moves a moment after you do, like the swell behind a boat."},
+    {"id": 1541, "icon": "gear_starhung_hood", "name": "Starhung Hood", "slot": "Head", "req": 50, "level": 58, "visual": 3, "base": [["Defence", 28], ["MaxHp", 48], ["Crit", 4], ["Attack", 3]], "blurb": "A rigger's hood with a lead hem. The wind has given up on it."},
+    {"id": 1542, "icon": "gear_starhung_coat", "name": "Starhung Coat", "slot": "Body", "req": 50, "level": 58, "visual": 9, "base": [["MaxHp", 82], ["Defence", 27], ["MoveSpeed", 5]], "blurb": "Quilted night-blue, a small weight in every corner. It hangs beautifully."},
+    {"id": 1543, "icon": "gear_starhung_leggings", "name": "Starhung Leggings", "slot": "Legs", "req": 50, "level": 58, "visual": 8, "base": [["Defence", 23], ["MaxHp", 36], ["MoveSpeed", 7]], "blurb": "Weighted at the cuffs, so both feet arrive together."},
+    {"id": 1544, "icon": "gear_starhung_cloak", "name": "Starhung Cloak", "slot": "Back", "req": 50, "level": 58, "visual": 5, "base": [["DashCooldown", 46], ["Attack", 6], ["MoveSpeed", 15]], "blurb": "It falls the right way whichever way you do."}
   ],
   "fish": [
     {"item": 1021, "pull": 0.45, "band": 0.36, "fight": 1.0},
@@ -176,6 +204,9 @@
     {"item": 1003, "pull": 0.45, "band": 0.34, "fight": 1.0},
     {"item": 1029, "pull": 0.92, "band": 0.235, "fight": 1.95},
     {"item": 1030, "pull": 0.93, "band": 0.23, "fight": 2.05},
+    {"item": 1041, "pull": 0.93, "band": 0.23, "fight": 2.0},
+    {"item": 1042, "pull": 0.94, "band": 0.225, "fight": 2.1},
+    {"item": 1005, "pull": 0.5, "band": 0.33, "fight": 1.05},
     {"item": 1004, "pull": 0.5, "band": 0.33, "fight": 1.05}
   ],
   "nodes": [
@@ -208,6 +239,10 @@
     {"id": "pearlstone_reef", "name": "Pearlstone Reef", "skill": "delving", "game": "strike", "tier": 8, "level": 48, "xp": 255, "respawn": 140, "yield": [1004, 1, 2], "extra": [[964, 200]], "rare": [[966, 30], [968, 15]], "sprite": ["node_vein", "pearlstone"]},
     {"id": "saltlavender", "name": "Saltlavender", "skill": "foraging", "game": "cut", "tier": 8, "level": 48, "xp": 260, "respawn": 140, "yield": [1018, 1, 2], "extra": [[1017, 120]], "rare": [[966, 25]], "sprite": ["node_plant", "saltlavender"]},
     {"id": "black_pool", "name": "Black Pool", "skill": "angling", "game": "reel", "tier": 8, "level": 48, "xp": 370, "respawn": 105, "catches": [[1029, 48, 66], [1030, 49, 20], [1028, 44, 8], [1004, 48, 6]], "sprite": ["node_pool", "black"]},
-    {"id": "sunken_hull", "name": "Sunken Hull", "skill": "scrounging", "game": "pry", "tier": 8, "level": 48, "xp": 255, "respawn": 140, "yield": [1036, 1, 2], "extra": [[1034, 200], [1031, 300]], "rare": [[980, 60], [1027, 30]], "sprite": ["node_scrap", "hull"]}
+    {"id": "sunken_hull", "name": "Sunken Hull", "skill": "scrounging", "game": "pry", "tier": 8, "level": 48, "xp": 255, "respawn": 140, "yield": [1036, 1, 2], "extra": [[1034, 200], [1031, 300]], "rare": [[980, 60], [1027, 30]], "sprite": ["node_scrap", "hull"]},
+    {"id": "starlead_seam", "name": "Starlead Seam", "skill": "delving", "game": "strike", "tier": 9, "level": 50, "xp": 280, "respawn": 150, "yield": [1005, 1, 2], "extra": [[964, 220]], "rare": [[968, 30], [965, 15]], "sprite": ["node_vein", "starlead"]},
+    {"id": "duskbell", "name": "Duskbell", "skill": "foraging", "game": "cut", "tier": 9, "level": 50, "xp": 285, "respawn": 150, "yield": [1019, 1, 2], "extra": [[1018, 120]], "rare": [[968, 25]], "sprite": ["node_plant", "duskbell"]},
+    {"id": "dusk_pool", "name": "Dusk Pool", "skill": "angling", "game": "reel", "tier": 9, "level": 50, "xp": 400, "respawn": 110, "catches": [[1041, 50, 64], [1042, 50, 20], [1030, 49, 10], [1005, 50, 6]], "sprite": ["node_pool", "dusk"]},
+    {"id": "fallen_counterweight", "name": "Fallen Counterweight", "skill": "scrounging", "game": "pry", "tier": 9, "level": 50, "xp": 280, "respawn": 150, "yield": [1037, 1, 2], "extra": [[969, 300], [1036, 150]], "rare": [[983, 60], [988, 30]], "sprite": ["node_scrap", "counterweight"]}
   ]
 }

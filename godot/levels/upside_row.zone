@@ -8,6 +8,7 @@ exit 1 riggers_rest 2
 exit 2 slack_lines 1
 legend l enemy lacuna
 legend p enemy splicer
+place 40 23 npc farthing
 grid
 ######################################################################
 ######################################################################

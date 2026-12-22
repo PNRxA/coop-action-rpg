@@ -842,9 +842,11 @@ impl Game {
         finisher: bool,
     ) -> (i32, f32, Option<HitStatus>) {
         let p = self.character.combat();
-        let (airborne, hp, max_hp, water) = {
+        let (airborne, hp, max_hp, water, loose) = {
             let pl = s.player.bind();
-            (!pl.on_floor(), pl.hp, pl.max_hp, pl.controller().water)
+            let c = pl.controller();
+            let loose = crate::logic::weight::swings(c.weight, pl.velocity().y);
+            (!pl.on_floor(), pl.hp, pl.max_hp, c.water, loose)
         };
         let mut damage = if finisher {
             (damage * p.weapon.finisher_pct / 100).max(1)
@@ -852,7 +854,11 @@ impl Game {
             damage
         };
         let frac = hp as f32 / max_hp.max(1) as f32;
-        damage = (damage * s.kit.relics.damage_pct_in(airborne, frac, pogo, water) / 100).max(1);
+        let relics = s
+            .kit
+            .relics
+            .damage_pct_in(airborne, frac, pogo, water, loose);
+        damage = (damage * relics / 100).max(1);
         // An ally's battle aura (Kinship).
         damage = (damage * (100 + s.skills.aura_in.damage_pct) / 100).max(1);
         if pogo {
@@ -1315,9 +1321,11 @@ impl Game {
         };
         let crit_pct = self.character.combat().crit_pct;
         let crit = s.rng.chance(crit_pct);
-        let (hp, max_hp, airborne, water) = {
+        let (hp, max_hp, airborne, water, loose) = {
             let p = s.player.bind();
-            (p.hp, p.max_hp, !p.on_floor(), p.controller().water)
+            let c = p.controller();
+            let loose = crate::logic::weight::swings(c.weight, p.velocity().y);
+            (p.hp, p.max_hp, !p.on_floor(), c.water, loose)
         };
         let mut damage = if info.power > 0 {
             ability::ability_damage(info.power, s.kit.caster.attack, crit)
@@ -1334,7 +1342,11 @@ impl Game {
         };
         damage = damage * tree_pct / 100;
         let frac = hp as f32 / max_hp.max(1) as f32;
-        damage = damage * s.kit.relics.damage_pct_in(airborne, frac, false, water) / 100;
+        let relics = s
+            .kit
+            .relics
+            .damage_pct_in(airborne, frac, false, water, loose);
+        damage = damage * relics / 100;
         damage = damage * (100 + s.skills.aura_in.damage_pct) / 100;
         let damage = self.test_hit_mul(damage.max(1));
         if weapon_hit {

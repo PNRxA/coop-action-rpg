@@ -28,7 +28,7 @@ use super::{
 /// longest charged slash there can be reaches 83 px from the feet.
 pub const FAR: f32 = 90.0;
 /// Weapon looks (`Slot::Weapon` variants) of the ranged families (docs/RANGED.md).
-pub const RANGED_LOOKS: std::ops::RangeInclusive<u16> = 33..=53;
+pub const RANGED_LOOKS: std::ops::RangeInclusive<u16> = 33..=56;
 
 /// Stages (`EnemyBrain::phase` of an ordinary foe; 0 = calm).
 pub const HUNT: u8 = 1;

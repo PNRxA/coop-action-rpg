@@ -830,6 +830,34 @@ fn act_five_continues_old_saves_and_bootstraps_after_the_falselight() {
 }
 
 #[test]
+fn act_six_continues_old_saves_and_bootstraps_after_the_counterpoise() {
+    let cat = quests();
+    // A save from act 5 that finished The Last Crossing: the kettle floats on the next load.
+    let mut w = Mock::new();
+    for b in ["colossus", "kilnwraith", "soughmother", "falselight"] {
+        w.bosses.insert(b.into());
+    }
+    let mut q = QuestSave::default();
+    q.bootstrap(cat, true, &mut w);
+    q.mark_done(cat, AFTER_FALSELIGHT);
+    let json = serde_json::to_string(&q).unwrap();
+    let mut old: QuestSave = serde_json::from_str(&json).unwrap();
+    assert_eq!(
+        old.continue_chains(cat, &mut w),
+        vec!["loose_ends".to_owned()]
+    );
+    assert!(old.continue_chains(cat, &mut w).is_empty());
+    // A returning character who already beat the Counterpoise lands on the epilogue, with
+    // Farthing safe in Riggers' Rest.
+    w.bosses.insert("counterpoise".into());
+    let mut q = QuestSave::default();
+    q.bootstrap(cat, true, &mut w);
+    assert!(q.is_active(AFTER_COUNTERPOISE));
+    assert!(q.is_done("the_counterpoise") && q.flag("farthing_met") && q.flag("knows_hung"));
+    assert!(!q.flag("balance_level") && !q.flag("farthing_home"));
+}
+
+#[test]
 fn skipping_the_tutorial() {
     let cat = quests();
     let mut q = QuestSave::default();
@@ -960,8 +988,8 @@ fn content_size() {
     assert!(cat.npcs.len() >= 8, "at least 8 NPCs");
     let main = cat.main_chain();
     assert!(
-        (12..=32).contains(&main.len()),
-        "main chain 12-32 ({})",
+        (12..=40).contains(&main.len()),
+        "main chain 12-40 ({})",
         main.len()
     );
     let side = cat.quests.values().filter(|q| !q.is_main()).count();
@@ -1554,12 +1582,17 @@ fn main_chain_plays_through_without_dead_ends() {
         "knows_sparks",
         "crossing_open",
         "lights_crossed",
+        "edda_met",
+        "knows_hung",
+        "balance_level",
+        "keel_even",
     ] {
         assert!(sim.s.flag(f), "{f}");
     }
     assert_eq!(sim.where_is("dregs").as_deref(), Some("lantern_quay"));
+    assert_eq!(sim.where_is("edda").as_deref(), Some("riggers_rest"));
     // Everyone rescued lives in the hub now.
-    for npc in ["tamsin", "fen", "nell", "mott"] {
+    for npc in ["tamsin", "fen", "nell", "mott", "farthing"] {
         assert_eq!(sim.where_is(npc).as_deref(), Some("hub"), "{npc}");
     }
 }
@@ -1652,6 +1685,33 @@ fn choices_change_rewards_and_lines() {
         sim.play("names_on_the_water", prefer);
         assert!(sim.s.flag(flag), "{flag}");
     }
+    // How Farthing came down, and what you said to Edda: each is remembered in a later line.
+    let line = |sim: &Sim, id: &str, at: usize| {
+        let l = &cat.dialogues[id].lines[at];
+        let hit = l.alt.iter().find(|a| sim.s.check(cat, &a.when, &sim.w));
+        hit.map_or(&l.say, |a| &a.say).clone()
+    };
+    let mut told = BTreeSet::new();
+    for (prefer, flags) in [
+        (0usize, ["farthing_hand", "owned_tilt"]),
+        (1, ["farthing_stone", "stood_by_lights"]),
+    ] {
+        let mut sim = Sim::new(cat);
+        for f in ["edda_met", "tamsin_rescued", "lanterns_relit"] {
+            sim.s.flags.insert(f.into());
+        }
+        for (q, flag) in ["half_a_farthing", "what_holds_it_up"]
+            .into_iter()
+            .zip(flags)
+        {
+            sim.s.start(cat, q, &mut sim.w);
+            sim.play(q, prefer);
+            assert!(sim.s.flag(flag), "{flag}");
+        }
+        told.insert(line(&sim, "farthing_ready", 1));
+        told.insert(line(&sim, "wick_kettle_down", 5));
+    }
+    assert_eq!(told.len(), 4, "{told:?}");
     s.flags.insert("mott_has_spark".into());
     let spark = run.view(cat, &s, &w).unwrap().text;
     assert_ne!(plain, spark);
