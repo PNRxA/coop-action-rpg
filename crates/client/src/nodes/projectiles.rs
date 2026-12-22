@@ -13,6 +13,7 @@ use godot::prelude::*;
 
 use super::gv;
 use super::sheet_sprite::{ENEMIES_MANIFEST, SheetSprite};
+use crate::logic::enemy_ai::defs::ProjectileDef;
 use crate::logic::enemy_ai::pose::Clip;
 use crate::logic::enemy_ai::projectile_def;
 use crate::logic::level::Level;
@@ -45,6 +46,16 @@ pub struct ProjectileLayer {
     root: Gd<Node2D>,
     shots: BTreeMap<ShotKey, Shot>,
     next_handle: u32,
+}
+
+/// Shots that run along the floor: their sheet row and the scale it is drawn at, so that the
+/// picture is as wide as the hit area. `None`: it flies.
+fn ground_look(def: &ProjectileDef) -> Option<(&'static str, [f32; 2])> {
+    def.ground.then_some(match def.key.as_str() {
+        "gust_shove" => ("roll", [1.0, 1.0]),
+        "squall_wave" => ("shockwave", [0.75, 0.85]),
+        _ => ("shockwave", [0.6, 0.85]),
+    })
 }
 
 fn circle(r: f32, color: Color, n: usize) -> Gd<Polygon2D> {
@@ -130,21 +141,17 @@ impl ProjectileLayer {
         let mut node = Node2D::new_alloc();
         node.set_position(gv(pos));
         let mut sprite = def.sprite.as_deref().and_then(|key| {
-            let anim = if def.ground { "shockwave" } else { "fly" };
+            let anim = ground_look(def).map_or("fly", |(row, _)| row);
             SheetSprite::new(ENEMIES_MANIFEST, key, anim)
         });
         if let Some(s) = &mut sprite {
-            if def.ground {
+            if let Some((row, [w, h])) = ground_look(def) {
                 // It travels longer than its row: keep it moving.
-                let last = s
-                    .def
-                    .animations
-                    .get("shockwave")
-                    .map_or(0, |a| a.frames.max(1) - 1);
-                s.play_clip("shockwave", Clip::Loop(0, last));
+                let last = s.def.animations.get(row).map_or(0, |a| a.frames.max(1) - 1);
+                s.play_clip(row, Clip::Loop(0, last));
                 // Bottom-centre on the floor; face the travel direction.
                 s.sprite
-                    .set_scale(Vector2::new(if vel.x < 0.0 { -0.6 } else { 0.6 }, 0.85));
+                    .set_scale(Vector2::new(if vel.x < 0.0 { -w } else { w }, h));
                 s.sprite.set_modulate(Color::from_rgba(1.5, 1.2, 1.0, 1.0));
             }
             if def.key == "shard" {
@@ -242,7 +249,9 @@ impl ProjectileLayer {
             let live = s.p.live();
             if let Some(sp) = &mut s.sprite {
                 sp.advance(dt);
-                if !s.p.ground && s.p.vel.length() > 1.0 {
+                // Shots lean into their flight; what drops straight down stays upright, as its hit
+                // area does.
+                if !s.p.ground && s.p.vel.x.abs() > 1.0 {
                     sp.sprite.set_rotation(s.p.vel.y.atan2(s.p.vel.x) * 0.3);
                 }
             }
