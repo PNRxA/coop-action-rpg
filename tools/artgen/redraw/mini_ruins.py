@@ -15,8 +15,8 @@ import numpy as np
 import artkit as K
 import raster as R
 
-from .mini_ruins_kit import (BEAT, BRONZE, CLOTH, CREAM, F_C, F_D, F_M, F_R, F_W, GOLD, INK, IRON, LEECH, LILAC, M, MOSS, PETAL, RED, ROOT,
-                             STONE, VERD, WATER, WOOD, bez, fade, fall_apart, ik, local, pol, rows)
+from .mini_ruins_kit import (BEAT, BRONZE, CLOTH, CREAM, F_C, F_D, F_M, F_R, F_W, GOLD, INK, IRON, LEECH, LILAC, M, MOSS, PETAL, RED,
+                             ROOT, STONE, VERD, WATER, WOOD, bez, fall_apart, ik, local, pol, rows)
 
 
 # --- Old Tollbar (80x64, feet at 32, box 24x40) --------------------------------------------------
@@ -1056,14 +1056,14 @@ def _lantern(p, o, deg, rx, ry, lit, f=0, torn=0.0):
     return m
 
 
-def wickweaver(x=32.0, y=22.0, deg=0.0, rx=11.0, ry=9.6, lit=0.6, legs=LEGS, swing=0.0, lift=0.0, reach=1.0, fold=False, eye="open", hot=0.0, f=0, tips=0.0, wax=(), torn=0.0, floor=None, ripple=0.0,
+def wickweaver(x=32.0, y=18.5, deg=0.0, rx=11.0, ry=9.6, lit=0.6, legs=LEGS, swing=0.0, lift=0.0, reach=1.0, fold=False, eye="open", hot=0.0, f=0, tips=0.0, wax=(), torn=0.0, floor=None, ripple=0.0,
                legs2=None, tag="wickweaver"):
     """(x, y): the middle of the lantern; deg: how the whole beast tilts; lift: degrees every leg is
     raised; legs / legs2: near (right) and far (left) legs; fold: legs drawn in round the lantern."""
     p = M(64, 64)
     o = (x, y)
     q = local(o, deg)
-    th = q((0, ry + 6.0))[0]                                            # the chest hangs under the lantern
+    th = q((0, ry + 4.8))[0]                                            # the chest hangs under the lantern
     ends = []
 
     def leg(side, k, L):
@@ -1090,8 +1090,10 @@ def wickweaver(x=32.0, y=22.0, deg=0.0, rx=11.0, ry=9.6, lit=0.6, legs=LEGS, swi
             leg(1, k, legs)
     _lantern(p, o, deg, rx, ry, lit, f, torn)
     if fold:                                                            # the frame of a lantern, if you don't look twice
+        p.put(p.ell(x, y + 2, 2.2, 2.8), F_R)
+        p.put(p.ell(x, y + 2.4 - 0.5 * (f % 2), 1.2, 1.8), F_M)
         for u in (-1.0, -0.42, 0.42, 1.0):
-            c = bez(*q((u * 2, ry + 4), (u * (rx + 5), ry + 1), (u * (rx + 6.5), -ry * 0.8), (u * 3.6, -ry - 2.4)), n=12)
+            c = bez(*q((u * 2, ry + 3), (u * (rx + 5), ry + 1), (u * (rx + 6.5), -ry * 0.8), (u * 3.6, -ry - 2.4)), n=12)
             m = np.zeros((64, 64), bool)
             for a, b in zip(c, c[1:]):
                 m |= p.taper(a, b, 0.8, 0.8)
@@ -1101,7 +1103,7 @@ def wickweaver(x=32.0, y=22.0, deg=0.0, rx=11.0, ry=9.6, lit=0.6, legs=LEGS, swi
             p.put(p.rect(kn[0] - 0.5, kn[1], kn[0] + 0.5, kn[1] + 1), WICK[5])
     # chest and head: a knot of tarred string, four eyes, two hooked jaws
     p.form(p.ell(th[0], th[1], 6.0, 4.6, math.radians(deg)), WICK, 0.02)
-    hd = q((0.8, ry + 10.4))[0]
+    hd = q((0.8, ry + 8.2))[0]
     hq = local(hd, deg)
     if not fold:
         for s in (-1, 1):
@@ -1136,12 +1138,12 @@ def wickweaver_frames():
     up = ((84, 15, 24, 14), (70, 16, 26, 14), (54, 16, 24, 13), (36, 13, 10, 12))                       # all trailing over its back
     wide = ((40, 15, 96, 13), (22, 17, 92, 13), (4, 16, 74, 10), (-10, 12, 40, 10))                    # braced on the floor
     # as found: a dim lantern
-    rest = [B(y=21 + (0, 0, 0.6, 0.6)[f], fold=True, lit=0.0 if f != 2 else 0.0, eye="shut", deg=(-2, 0, 2, 0)[f]) for f in range(4)]
-    idle = [B(y=21 + 0.6 * BEAT[f], f=f, lit=(0.55, 0.6, 0.68, 0.6)[f], ripple=5) for f in range(4)]
+    rest = [B(y=18 + (0, 0, 0.6, 0.6)[f], f=f, fold=True, lit=0.0, eye="shut", deg=(-2, 0, 2, 0)[f]) for f in range(4)]
+    idle = [B(y=18.4 + 0.6 * BEAT[f], f=f, lit=(0.55, 0.6, 0.68, 0.6)[f], ripple=5) for f in range(4)]
     # a: hauls itself up tight, legs cocked over its back, the lamp flaring
-    aw = [B(y=20, lift=10, lit=0.7, hot=0.4), B(y=18.5, rx=12, ry=9, legs=((78, 14, 60, 14), (56, 15, 66, 14), (34, 15, 66, 13), (6, 12, 40, 12)), lit=0.85, hot=0.6),
-          B(y=17.5, rx=13.2, ry=8.2, legs=((96, 13, 150, 12), (74, 15, 144, 12), (50, 16, 136, 12), (24, 15, 122, 11)), lit=1.0, hot=1.0, tips=0.5)]
-    a_ = [B(y=23, rx=9, ry=12, legs=up, lit=1.0, hot=1.0, tips=0.5, f=0), B(y=23, rx=8.6, ry=12.4, legs=up, lift=6, lit=1.0, hot=1.0, tips=0.5, f=2), B(y=20.4, rx=12.6, ry=8.4, legs=wide, lit=0.8, hot=0.6, floor=38.5, f=1)]
+    aw = [B(y=18, lift=10, lit=0.7, hot=0.4), B(y=17.5, rx=12, ry=9, legs=((78, 14, 60, 14), (56, 15, 66, 14), (34, 15, 66, 13), (6, 12, 40, 12)), lit=0.85, hot=0.6),
+          B(y=16.5, rx=13.2, ry=8.2, legs=((96, 13, 150, 12), (74, 15, 144, 12), (50, 16, 136, 12), (24, 15, 122, 11)), lit=1.0, hot=1.0, tips=0.5)]
+    a_ = [B(y=20, rx=9, ry=12, legs=up, lit=1.0, hot=1.0, tips=0.5, f=0), B(y=20.4, rx=8.6, ry=12.4, legs=up, lift=6, lit=1.0, hot=1.0, tips=0.5, f=2), B(y=19.2, rx=12.6, ry=8.4, legs=wide, lit=0.8, hot=0.6, floor=38.5, f=1)]
     # b: swells sideways and lifts three gobs of wax on its raised legs
     thr = ((80, 15, -14, 13), (52, 16, 0, 12), (10, 16, 70, 13), (-30, 12, 44, 12))
     bw = [B(deg=-10, rx=12, lit=0.7, hot=0.4, legs=LEGS, lift=6), B(deg=-22, x=33, rx=13, ry=10.4, lit=0.85, hot=0.6, legs=thr, legs2=LEGS, wax=((49, 10, 1.6),)),
@@ -1150,20 +1152,20 @@ def wickweaver_frames():
           B(deg=4, lit=0.55, f=2)]
     # c: pulls itself far out to one side, all legs gathered into a fist
     ball = ((30, 10, 120, 11), (6, 11, 110, 11), (-20, 10, 100, 10), (-46, 8, 80, 10))
-    cw = [B(deg=14, x=29, lit=0.7, hot=0.4), B(deg=28, x=27, lit=0.85, hot=0.6, legs=ball), B(deg=42, x=27, y=20, rx=10.4, ry=10.6, lit=1.0, hot=1.0, legs=ball, tips=0.6)]
-    c_ = [B(deg=(26, 0, -26, 0)[f], x=(29, 32, 35, 32)[f], y=(21, 21.6, 21, 21.6)[f], ry=(9.6, 10.6, 9.6, 10.6)[f], f=f, lit=1.0, hot=1.0, legs=((58, 15, 60, 13), (30, 16, 64, 13), (2, 15, 56, 13), (-30, 12, 40, 12)),
+    cw = [B(deg=14, x=29, lit=0.7, hot=0.4), B(deg=28, x=27, lit=0.85, hot=0.6, legs=ball), B(deg=42, x=27, y=18.6, rx=10.4, ry=10.6, lit=1.0, hot=1.0, legs=ball, tips=0.6)]
+    c_ = [B(deg=(26, 0, -26, 0)[f], x=(29, 32, 35, 32)[f], y=(18.4, 19, 18.4, 19)[f], ry=(9.6, 10.4, 9.6, 10.4)[f], f=f, lit=1.0, hot=1.0, legs=((58, 15, 60, 13), (30, 16, 64, 13), (2, 15, 56, 13), (-30, 12, 40, 12)),
             wax=(((22, 44, 1.6), (30, 52, 2.0)), ((32, 48, 2.0), (35, 56, 1.4)), ((44, 44, 1.6), (36, 53, 2.0)), ((32, 46, 1.4), (30, 55, 2.0)))[f]) for f in range(4)]
     # cut down: on its back on the boards, lamp up, legs in the air
     tired = [_on_its_back(f) for f in range(4)]
-    hurt = [B(deg=-24, x=34, y=20, lit=0.4, eye="x", legs=((86, 14, 40, 12), (60, 15, 20, 12), (30, 15, 10, 12), (-10, 12, 10, 12)), legs2=((60, 14, 90, 12), (30, 15, 90, 12), (0, 14, 80, 12), (-30, 11, 60, 12))),
+    hurt = [B(deg=-24, x=34, y=18.5, lit=0.4, eye="x", legs=((86, 14, 40, 12), (60, 15, 20, 12), (30, 15, 10, 12), (-10, 12, 10, 12)), legs2=((60, 14, 90, 12), (30, 15, 90, 12), (0, 14, 80, 12), (-30, 11, 60, 12))),
             B(deg=-12, x=33, lit=0.5, eye="x", lift=12)]
-    last = B(y=21, deg=14, lit=0.4, eye="x", torn=0.9, legs=((40, 15, 116, 12), (18, 15, 104, 12), (-8, 14, 80, 10), (-34, 10, 50, 9)), floor=38.5)
+    last = B(y=19, deg=10, lit=0.4, eye="x", torn=0.9, legs=((40, 15, 116, 12), (18, 15, 104, 12), (-8, 14, 80, 10), (-34, 10, 50, 9)), floor=38.5)
     seeds = ((13, 32, -4, -30, 0), (51, 32, 4, 30, 0), (32, 36, 0, 14, 0), (25, 20, -6, -40, 0), (39, 18, 6, 50, 0))
 
     def smoke(p, k):
-        for u, v, r in (((32, 12, 2.6), (35, 7, 1.8)), ((31, 18, 2.4), (34, 12, 2.0)), ((33, 22, 2.0), (31, 17, 1.4)), ())[k]:
+        for u, v, r in (((32, 9, 3.0), (36, 4, 2.0)), ((31, 13, 2.8), (35, 7, 2.2)), ((33, 16, 2.4), (30, 10, 1.8)), ())[k]:
             p.under(p.ell(u, v, r, r), STONE[4])
-    death = [B(deg=-34, x=34, y=20, lit=1.0, hot=1.0, eye="x", torn=0.6, legs=((92, 14, 10, 12), (62, 15, -10, 12), (30, 15, -10, 12), (0, 12, 0, 12))), last,
+    death = [B(deg=-34, x=34, y=18.5, lit=1.0, hot=1.0, eye="x", legs=((92, 14, 10, 12), (62, 15, -10, 12), (30, 15, -10, 12), (0, 12, 0, 12))), last,
              *fall_apart(last, seeds, 39, ground=False, tag="wickweaver.death", dull_from=1, steps=(0.3, 0.62, 0.9, 1.0), extra=smoke)]
     return [("rest", rest), ("idle", idle), ("a_windup", aw), ("a", a_), ("b_windup", bw), ("b", b_), ("c_windup", cw), ("c", c_), ("tired", tired), ("hurt", hurt), ("death", death)]
 
@@ -1177,11 +1179,11 @@ def _on_its_back(f):
     p.form(p.blob([(24, fl - 7), (31, fl - 8.4), (42, fl - 7), (45, fl - 2), (40, fl), (26, fl), (22, fl - 2.6)]), WICK, 0.02)
     for side in (-1, 1):                                                # legs in the air, knees out
         for k in range(4):
-            a = (32 + side * (3 + k * 2.6), fl - 6)
-            kn = (a[0] + side * (7 + k * 3.0), a[1] - 11 + k * 3.6 - (s if k % 2 else 2 - s) * 0.7)
-            e = (kn[0] + side * (1 + k * 1.6) - side * (6 if k < 2 else 0), kn[1] - 9 + k * 4.2 + (s if k % 2 else -s) * 1.0)
+            a = (32 + side * (9 + k * 1.6), fl - 5)
+            kn = (a[0] + side * (5 + k * 2.2), a[1] - 14 + k * 4.0 - (s if k % 2 else 2 - s) * 0.6)
+            e = (kn[0] - side * (3.4 - k * 2.4), kn[1] - 9 + k * 2.0 + (s if k % 2 else 2 - s) * 1.0)
             if k == 3:
-                kn, e = (a[0] + side * 9, fl - 7 - s * 0.5), (a[0] + side * 15.5, fl - 1)
+                kn, e = (a[0] + side * 6, fl - 5 - s * 0.5), (a[0] + side * 13, fl - 1)
             p.limb(a, kn, 1.7, 1.3, WICK)
             p.limb(kn, e, 1.4, 0.7, WICK)
             p.form(p.ell(kn[0], kn[1], 1.9, 1.8), WICK, 0.12)
