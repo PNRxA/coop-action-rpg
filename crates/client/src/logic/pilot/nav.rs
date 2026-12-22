@@ -42,6 +42,9 @@ impl Edge {
 const JUMP_COST: f32 = 0.25;
 const DASH_COST: f32 = 0.35;
 
+/// Highest climb (px) planned out of still water.
+const SWIM_CLIMB: f32 = 48.0;
+
 pub struct Nav {
     c: Collider,
     /// The zone without its water floors (`None`: a zone without water).
@@ -104,6 +107,18 @@ impl Nav {
             p.x >= t.x && p.x <= t.x + t.w && p.y >= t.floor_y - t.high && p.y <= t.floor_y + 1.0
         };
         self.basins.iter().any(|t| inside(t, a) && inside(t, b))
+    }
+
+    /// Is the water at `feet` a pool whose surface never moves?
+    pub fn still_water(&self, feet: V2) -> bool {
+        let here = |t: &&Tide| feet.x >= t.x && feet.x <= t.x + t.w && feet.y <= t.floor_y + 1.0;
+        let mut at = self
+            .basins
+            .iter()
+            .filter(here)
+            .filter(|t| feet.y >= t.floor_y - t.high)
+            .peekable();
+        at.peek().is_some() && at.all(Tide::is_still)
     }
 
     /// The spot of a swimmer at `feet`: the nearest height the planner lets one float at.
@@ -174,6 +189,9 @@ impl Nav {
                 xs.push(edge);
             }
         }
+        // Out of a pool that never rises, only climbs with room to spare (the very last pixels
+        // of a jump are no route; on a tide the swimmer waits for the water to help).
+        let swim = self.afloat(s) && self.still_water(V2::new(cx + TILE / 2.0, f));
         // Best edge to each reachable spot.
         let mut best: BTreeMap<Spot, Edge> = BTreeMap::new();
         for x in xs {
@@ -193,7 +211,7 @@ impl Nav {
                 }
                 let h = hop(&self.c, self.params, x, f, *p);
                 for &(to, _, _, t) in &h.spots {
-                    if to == s {
+                    if to == s || swim && f - spot_feet(to).y > SWIM_CLIMB {
                         continue;
                     }
                     // (Spots before leaving the ground are on this floor's row; a landing

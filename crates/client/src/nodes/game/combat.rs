@@ -1969,6 +1969,12 @@ impl Game {
             let dx = x - me.x;
             if dx.abs() > 8.0 {
                 input.x = dx.signum();
+                // Pressed against a wall above the way out: step back now and then, and sink
+                // through updrafts instead of riding them up there again.
+                if (s.time - after) % 10.0 > 8.8 {
+                    input.x = -input.x;
+                }
+                input.down = !on_floor;
             }
             if dx.abs() > 8.0 && on_floor && s.combat.bot_jump_t <= -1.0 {
                 s.combat.bot_jump_t = 0.8;

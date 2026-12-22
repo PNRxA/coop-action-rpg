@@ -995,6 +995,10 @@ impl Pilot {
         let aim = ashore.map_or(to, |e| nav::spot_feet(e.to));
         let (dx, up) = (aim.x - v.feet.x, v.feet.y - aim.y);
         let mut k = Keys::default();
+        if self.mover.plan.is_empty() {
+            // No route yet: float (the next plan is made on the surface), don't leap at walls.
+            return (k, false);
+        }
         if up > LEAP {
             // Too high yet: wait under the take-off for the tide (keep clear of ledges above).
             let wait_x = ashore.map_or(aim.x, |e| e.x);
@@ -1395,5 +1399,20 @@ mod tests {
             ..far
         };
         assert_eq!(pick(&[calm(1, 30.0), sings]), 2);
+    }
+
+    /// The Weeping Steps' still pools: out over the planks, pillar by pillar, to the quay.
+    #[test]
+    fn the_pilot_gets_out_of_still_pools() {
+        let path = format!(
+            "{}/../../godot/levels/weeping_steps.zone",
+            env!("CARGO_MANIFEST_DIR")
+        );
+        let z = ZoneDef::parse(&std::fs::read_to_string(path).unwrap()).unwrap();
+        let exit = z.exit('2').unwrap().arrival;
+        for x in [560.0, 677.0, 725.0, 830.0] {
+            let (ok, at, _) = walk(&z, V2::new(x, 818.0), exit, 60.0);
+            assert!(ok, "from the pool at {x}: stuck at {at:?}");
+        }
     }
 }

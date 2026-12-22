@@ -259,8 +259,10 @@ no_errors() { ! grep -E "ERROR|panicked|SCRIPT ERROR" "$1"; }
 # Kill lines "[combat] kill e=E n=N by=#P max=M auth=#A" -> fails on duplicated or skipped kill
 # numbers for any entity (lost/duplicated kills).
 kills_consistent() {
-  { grep -o "\[combat\] kill e=[0-9]* n=[0-9]*" "$1" || true; } | sed 's/.*e=\([0-9]*\) n=\([0-9]*\)/\1 \2/' |
-    awk '{ if (($1 in last) && $2 != last[$1] + 1) { print "kill numbering broken: e=" $1 " " last[$1] " -> " $2; bad=1 } last[$1]=$2 } END { exit bad }'
+  # (Entity ids repeat across zones: a new zone welcome starts a new count for that zone.)
+  { grep -oE "\[combat\] kill e=[0-9]+ n=[0-9]+|\[net\] zone welcome: zone=[a-z0-9_-]+" "$1" || true; } |
+    sed -E 's/.*zone=(.*)/zone \1/; s/.*e=([0-9]+) n=([0-9]+)/\1 \2/' |
+    awk '$1 == "zone" { z = $2; next } { $1 = z ":" $1; if (($1 in last) && $2 != last[$1] + 1) { print "kill numbering broken: e=" $1 " " last[$1] " -> " $2; bad=1 } last[$1]=$2 } END { exit bad }'
 }
 wid() { grep -o "welcome: id=[0-9]*" "$1" | head -1 | cut -d= -f2; }
 start_server() {
@@ -902,7 +904,7 @@ stage_tide-walk() {
   # the way in: the Throat's west door opens on the Soughmother's fall.
   gd --quit-after 18000 -- --solo --bot --route=2,2,2 --invulnerable --zone=weeping_steps --profile=smoke-tide >"$L.log" 2>&1 &
   local A=$!
-  gd --quit-after 24000 -- --solo --bot --fight --zone=sough_arena --hit-mul=400 --invulnerable --walk-to=30:10 --profile=smoke-tide2 >"$L-door.log" 2>&1 &
+  gd --quit-after 24000 -- --solo --bot --fight --zone=sough_arena --hit-mul=400 --invulnerable --walk-to=90:10 --profile=smoke-tide2 >"$L-door.log" 2>&1 &
   wait "$A" $!
   local want
   for want in "entered lantern_quay from weeping_steps" "entered tidelocks from lantern_quay" "entered wreckers_row from tidelocks"; do
