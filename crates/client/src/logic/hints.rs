@@ -195,6 +195,19 @@ pub fn hint(id: &str) -> Option<&'static Hint> {
     HINTS.iter().find(|h| h.id == id)
 }
 
+impl Hint {
+    /// Its text for the device in use (`stick_aims`: a gamepad with no button on Aim, where the
+    /// right stick does it).
+    pub fn text_for(&self, stick_aims: bool) -> &'static str {
+        match self.id {
+            "ranged" if stick_aims => RANGED_ON_PAD,
+            _ => self.text,
+        }
+    }
+}
+
+const RANGED_ON_PAD: &str = "{attack} shoots where you steer, eight ways; held, it draws the special. The right stick aims any way and shoots. The quiver refills by itself.";
+
 /// Help topics in order, each once.
 pub fn topics() -> Vec<&'static str> {
     let mut out: Vec<&'static str> = Vec::new();
@@ -278,9 +291,12 @@ mod tests {
     #[test]
     fn ids_unique_and_placeholders_are_actions() {
         let mut ids = BTreeSet::new();
-        for h in HINTS {
-            assert!(ids.insert(h.id), "duplicate hint id {}", h.id);
-            let mut rest = h.text;
+        let texts = HINTS
+            .iter()
+            .flat_map(|h| [false, true].map(|pad| (h, h.text_for(pad))));
+        for (h, text) in texts {
+            ids.insert(h.id);
+            let mut rest = text;
             while let Some(i) = rest.find('{') {
                 let j = rest[i..].find('}').expect("closed placeholder") + i;
                 let name = &rest[i + 1..j];
@@ -292,8 +308,9 @@ mod tests {
                 rest = &rest[j + 1..];
             }
             // Short enough for the card (two or three lines at the small font).
-            assert!(h.text.len() <= 160, "hint {} is too long", h.id);
+            assert!(text.len() <= 160, "hint {} is too long", h.id);
         }
+        assert_eq!(ids.len(), HINTS.len(), "duplicate hint id");
     }
 
     #[test]

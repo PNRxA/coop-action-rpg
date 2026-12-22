@@ -219,7 +219,8 @@ impl Game {
             };
             let mut b = Button::new_alloc();
             crate::nodes::ui::add_sounds(&b);
-            b.set_custom_minimum_size(Vector2::new(136.0, 27.0));
+            // (Nine rows and the line under them just fit.)
+            b.set_custom_minimum_size(Vector2::new(136.0, 26.0));
             b.add_child(&icon(&def.icon_key(), Vector2::new(4.0, 5.0)));
             let mut name = label(&def.name, "");
             name.set_position(Vector2::new(23.0, 5.0));

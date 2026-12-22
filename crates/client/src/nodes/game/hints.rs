@@ -47,6 +47,11 @@ pub(super) fn render(text: &str) -> String {
     })
 }
 
+/// The hint's text for the device in use.
+fn text(h: &Hint) -> &'static str {
+    h.text_for(prefs::stick_aims())
+}
+
 /// `rrggbb` for BBCode colours.
 fn hex(c: Color) -> String {
     let b = |v: f32| (v.clamp(0.0, 1.0) * 255.0).round() as u8;
@@ -170,7 +175,7 @@ impl Game {
         let mut title = label(h.title, "HintLabel");
         title.set_mouse_filter(MouseFilter::IGNORE);
         col.add_child(&title);
-        let mut body = label(&render(h.text), "");
+        let mut body = label(&render(text(h)), "");
         body.add_theme_font_size_override("font_size", theme::FONT_SMALL);
         body.set_autowrap_mode(godot::classes::text_server::AutowrapMode::WORD_SMART);
         body.set_custom_minimum_size(Vector2::new(CARD_W - 12.0, 0.0));
@@ -282,7 +287,7 @@ impl Game {
                 "[color=#{}]{}[/color]\n{}\n\n",
                 hex(theme::COL_HINT),
                 h.title,
-                render(h.text)
+                render(text(h))
             ));
         }
         out
