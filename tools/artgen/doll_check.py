@@ -20,6 +20,7 @@ Checks (pixels over all 80 frames):
 """
 from __future__ import annotations
 
+import multiprocessing as mp
 import os
 import sys
 from concurrent.futures import ProcessPoolExecutor
@@ -238,7 +239,9 @@ def findings(layers=(), files=False):
     """[(what, pixels, worst frames)], most pixels first, without the accepted EXCEPTIONS."""
     jobs = [(l, i) for l in P.LAYERS for i in range(len(P.VARIANTS[l])) if not layers or l in layers]
     hats = range(1, len(P.VARIANTS["headgear"]) + 1) if not layers or {"headgear", "hair", "hair_back"} & set(layers) else ()
-    with ProcessPoolExecutor(os.cpu_count(), initializer=_init, initargs=(files,)) as pool:
+    # Fork: verify.py runs at import, a spawned worker would run it again (see generate.py).
+    fork = mp.get_context("fork") if "fork" in mp.get_all_start_methods() else None
+    with ProcessPoolExecutor(os.cpu_count(), mp_context=fork, initializer=_init, initargs=(files,)) as pool:
         got = list(pool.map(part_findings, jobs, chunksize=4)) + list(pool.map(hat_findings, hats, chunksize=2))
         if not layers:
             got += list(pool.map(outfit_findings, outfits(), chunksize=10))
