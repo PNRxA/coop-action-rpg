@@ -161,6 +161,9 @@ dev-ui|150|core|developer tools with real keys, mouse and gamepad: the console o
 dev-zones|300|core|developer tools travel, and every area loads: tp into every zone, a trial of each kind (solo and party rules, a modifier), the Sounding (shallow, landing, deep), the lodging and its samples; no error or warning from any of them
 dev-world|300|core|developer tools solo: spawn and kill (elites too), a boss fight started, skipped through its phases and won, each world event started, advanced and ended, freeze, time scale, pause and step
 dev-coop|300||developer tools with friends: a non-authority's spawn runs on the authority and is seen by all, late joiners and the next authority have the same enemies, an event started by one is joined by the others, time scale only while alone, hostile lines are ignored
+pad-remap|120|core|gamepad only, with Attack, Jump, the tonic, Interact, Dash and Ping on other buttons: LT + X / Y / B / A cast the three abilities and Hearthmend and do nothing else; an ability on a button of its own; without LT each button does what it is bound to; the tap-to-toggle modifier casts once and gives up after 3 s
+one-hand|150|core|the left-hand keyboard layout and both halves of a gamepad, each from the title into play with that hand's inputs only: runs on after a tap, jumps, repeats attacks while held, charges with one press, casts, opens the menu, changes its tab, closes it, pauses and resumes
+osk|120|core|the on-screen keyboard by gamepad: names a character, types a world code, cancels; by the left half of a gamepad and with the mouse; nothing reaches the screen behind; no layout issue at 100 and 150 % UI
 options|150|core|Settings with real keys and clicks: frame cap, UI scale, vsync, fit filter, fit scaling (kept), a window size left unanswered (reverted after 10 s), graphics preset Low, high contrast, large text, captions, reel toggle, dead zone, vibration; after a restart each is in effect
 dev-debug|240|core|developer tools: every layer of the debug view in the hub, a fight, a boss arena and a trial, free camera, HUD off and on, engine warnings in the console; all off again leaves no nodes
 dev-net|240|core|developer tools: two clients fight, one behind simulated latency, jitter and loss: both agree on every kill; reconnect, two local bots join and are gone again, no process left
@@ -362,6 +365,37 @@ stage_pad() {
   grep -q "\[ui\] menu opened" "$L" && grep -q "\[ui\] menu closed" "$L" || fail "LB / B did not open and close the character menu"
   no_errors "$L" || fail "errors in the gamepad run"
 }
+
+# A character's settings for a stage: $1 the profile, $2 the JSON.
+settings_for() {
+  local UD="$XDG_DATA_HOME/godot/app_userdata/coop-action-rpg"
+  mkdir -p "$UD"
+  echo "$2" >"$UD/settings_$1.json"
+}
+
+stage_pad-remap() {
+  local L="$D/remap.log" b
+  btn() { printf '{"pad":[{"t":"button","index":%s},null],"keys":[{"t":"key","code":%s},null,null]}' "$1" "$2"; }
+  settings_for remap "{\"access\":{\"asked\":true},\"controls\":{\"attack\":$(btn 10 74),\"jump\":$(btn 9 32),\"use_potion\":$(btn 13 81),\"interact\":$(btn 0 69),\"dash\":$(btn 2 75),\"ping\":$(btn 3 71),\"world_map\":$(btn 1 77),\"ability_1\":$(btn 7 49),\"emote\":$(btn 8 84)}}"
+  gd --quit-after 9000 -- --solo --zone=hub --learn-all --kindle-full --bar=cinder_bolt,rootquake,spore_veil --input-script="$ROOT/scripts/input/pad_remap.txt" --profile=remap >"$L" 2>&1
+  grep -q "\[input\] quit" "$L" || fail "the script did not finish"
+  sed -n '/state before/,/state after/p' "$L" >"$D/held.log"
+  for b in "cast Cinder Bolt (slot 1)" "cast Rootquake (slot 2)" "cast Spore Veil (slot 3)" "mend started"; do
+    [ "$(grep -cF "$b" "$D/held.log")" = 1 ] || fail "with LT: '$b' not exactly once"
+  done
+  ! grep -q "ping sent\|world map opened\|player_dash=" "$D/held.log" || fail "a cast also did what its button is bound to"
+  sed -n '/state after/,/tap the modifier/p' "$L" >"$D/alone.log"
+  grep -qF "cast Cinder Bolt (slot 1)" "$D/alone.log" || fail "an ability bound to L3 did not cast by itself"
+  grep -q "ping sent" "$D/alone.log" || fail "Ping on Y does not ping without LT"
+  grep -q "world map opened" "$D/alone.log" || fail "World map on B does not open without LT"
+  [ "$(st_x "$L" before)" != "$(st_x "$L" map)" ] || fail "Dash on X did not dash without LT"
+  sed -n '/tap the modifier/,$p' "$L" >"$D/tap.log"
+  [ "$(grep -c "cast Rootquake" "$D/tap.log")" = 1 ] || fail "a tapped modifier did not cast exactly once"
+  grep -q "ping sent" "$D/tap.log" || fail "the tapped modifier never gave up"
+  no_errors "$L" || fail "errors in the run"
+}
+# x of the player at `state $2` of log $1.
+st_x() { grep "\[input\] state $2:" "$1" | grep -o "pos=[0-9-]*"; }
 
 stage_ui-audit() {
   # The UI tour opens every screen it can reach solo and runs the layout check on each
