@@ -16,49 +16,47 @@ from artkit import BONE, EARTH, EMBER, GOLD, INK, MOSS, STEEL, STONE, TEAL, WOOD
 
 T = 16
 FILL = hx("36242e")
-GRASS_HI = hx("c2dc62")             # brightest moss, below the emissive threshold
+GRASS_HI = hx("a4bc5e")             # brightest moss: corners only, a repeating glint would be counted
 KEY = {
     "K": INK, "1": hx("1d1423"), "2": hx("2d1d29"), "3": FILL, "4": hx("462f36"), "5": hx("654440"),
     "p": hx("292338"), "q": hx("3d3550"), "r": hx("544a68"), "t": hx("766c84"), "u": hx("9a9096"),
-    "a": MOSS[1], "A": MOSS[0], "b": MOSS[2], "c": hx("5a8f3b"), "d": hx("8fbb45"), "e": GRASS_HI,
+    "a": MOSS[1], "A": MOSS[0], "b": MOSS[2], "c": hx("4c7c40"), "d": hx("749c4a"), "e": GRASS_HI,
 }
 
 # --- terrain edges ---------------------------------------------------------------------------
 # '0' cuts the pixel out, '.' leaves the fill.
-LIP = [
-    "cddddccbbccddccb",
-    "ddeedddccddeedcc",
-    "deeedddccddddccd",
-    "ddddcdccbccddccd",
-    "cddccdcbbbcccbbc",
-    "bccbccdbabbccbab",
-    "abcbbcdba1abb1a1",
-    "1ab1acdb1.1ab1..",
-    ".1a1.bcb...1a...",
-    "..1..abb....1...",
-    ".....1ba........",
-    "......a1........",
+LIP = [                             # no highlight and no gap that stands alone: the tile repeats
+    "cdddddcdddddddcc",
+    "dddddddddddcdddd",
+    "dddccdddddcccddd",
+    "cddcccdcdccbcddc",
+    "ccccbcccccbbcccc",
+    "bccbccbbccbabccb",
+    "bbcbbcb1bbba1bbb",
+    "abbbcba.abb11aba",
+    "1abbba1.1ba..1a1",
+    ".1aba1...1....1.",
+    "..1A1...........",
 ]
-LIP_L = [                           # drapes over the left corner
+LIP_L = [
     "00aaccdd",
-    "0acddeed",
-    "acdeeedd",
-    "acddddcc",
+    "0accdddd",
+    "acddeedd",
+    "abddddcc",
     "abccdccb",
     "abccccbb",
     "aabccba1",
     "0abccb1.",
-    "0abbca1.",
-    "0aabb1..",
+    "0aabba1.",
     "K1abb1..",
     "K.1ab1..",
     "K..1a1..",
     "K...1...",
 ]
 LIP_R = [
-    "dcddca00",
-    "eedcdca0",
-    "deeedccb",
+    "ddcdca00",
+    "dddddcc0",
+    "dddeedcb",
     "cddddccb",
     "ccdccccb",
     "bbccbccb",
@@ -71,53 +69,53 @@ LIP_R = [
     ".....11K",
 ]
 FACE_L = [
-    "K2......",
-    "K2......",
-    "0K1.....",
-    "0Kqq1...",
-    "Kqrrrq1.",
-    "Kqqrqq1.",
-    "Kpqqqp1.",
-    "K11111..",
-    "K22.....",
-    "K222....",
-    "K22.....",
     "K1111...",
     "Kqrrq1..",
+    "Kqqqrq1.",
+    "Kpqqqq1.",
+    "Kpqqqq1.",
+    "Kpqqqp1.",
+    "Kppqqp1.",
+    "Kpppp11.",
+    "K11111..",
+    "Kqqq1...",
+    "Kqqqq1..",
     "Kpqqp1..",
+    "Kppp11..",
     "K1111...",
-    "K22.....",
+    "Kpqqp1..",
+    "Kppp1...",
 ]
 FACE_R = [
-    "......4K",
-    ".....55K",
-    "..11111K",
-    ".1qrrttK",
-    ".1qqrrtK",
-    ".1pqqrrK",
-    "..1pqqqK",
     "...1111K",
-    ".....44K",
-    "....45K0",
-    "....11K0",
-    "...1rtK0",
-    "...1qrtK",
-    "...1pqrK",
-    "....111K",
-    ".....44K",
+    "..1qqrrK",
+    ".1qqqqrK",
+    ".1pqqqrK",
+    ".1pqqqrK",
+    ".1ppqqqK",
+    ".1ppqqqK",
+    ".11ppppK",
+    "..11111K",
+    "...1qqrK",
+    "..1qqqrK",
+    "..1pqqqK",
+    "..11pppK",
+    "...1111K",
+    "..1pqqrK",
+    "...1ppqK",
 ]
 UNDER = [                           # rows 10..15
     "................",
-    "..222......222..",
-    "2222111222221122",
-    "221qqqq12211rr11",
-    "11pqqpp1K11qqqp1",
-    "KKKKKKKK0KKKKKKK",
+    "...2222......2..",
+    "2222112222222221",
+    "21111qqqqqqq1122",
+    "1qqp1pqqqqpp1qp1",
+    "KKKKKKKKKK0KKKKK",
 ]
 CORNER_BL = ["K1..", "K11.", "0K11", "00KK"]
 CORNER_BR = ["..1K", ".11K", "11K0", "KK00"]
-INNER_TL = ["cdcb1.", "ddcba1", "ccbb1.", "bcba1.", "bba1..", "aa1...", "a1....", "1....."]
-INNER_TR = [".1bcdd", "1abcde", ".1bcdc", ".1abcc", "..1abb", "...1ab", "...11a", ".....1"]
+INNER_TL = ["cccb1.", "cdcba1", "ccbb1.", "bcba1.", "bba1..", "aa1...", "a1....", "1....."]
+INNER_TR = [".1bccc", "1abcdc", ".1bccc", ".1abcc", "..1abb", "...1ab", "...11a", ".....1"]
 INNER_BL = [".....", "2....", "211..", "111..", "K2..."]
 INNER_BR = [".....", "....2", "..112", "..111", "...4K"]
 
@@ -131,73 +129,63 @@ def lay(px, art, x, y, key=KEY):
                 px[y + j, x + i] = key[ch]
 
 
-# Buried stone inside the earth: barely lighter than the fill, so nothing in there pops.
-DEEP = {**KEY, "1": hx("2a1a27"), "p": hx("332535"), "q": hx("3e2f3e"), "r": hx("4a3947"), "t": hx("5a4852"),
-        "f": hx("32202b"), "5": hx("573a3b"), "4": hx("422c35")}
+# Buried stone inside the earth: barely lighter than the fill, so nothing in there pops. The common
+# variants (0, 3, 4) are bare earth; every stone sits at its own height in the cell, so two that
+# meet in a row never line up into a course.
+DEEP = {**KEY, "1": hx("30202b"), "p": hx("35262f"), "q": hx("392933"), "r": hx("3f2e37"), "t": hx("48373e"),
+        "f": hx("33212c"), "5": hx("452f34"), "4": hx("3c2831")}
 FILLS = {
-    0: (1, 2, ["......ffffff.",
-               "....fffffffff",
-               "...ffffffff..",
-               ".....ffff...."]),
-    3: (2, 9, ["......44....",
-               "..4444444...",
-               "....444....."]),
+    0: (0, 0, []),
+    3: (3, 9, ["....444...",
+               ".44444444.",
+               "...4444..."]),
     4: (1, 1, ["...fffff......",
                ".ffffffffff...",
                "fffffffffffff.",
                "ffffffffffffff",
                ".fffffffffffff",
                "...ffffffffff.",
-               ".....fffff....",
-               "..............",
-               "......44......",
-               "....44444....."]),
-    1: (1, 2, ["....11111111..",       # courses of a buried wall
-               "...1rrrrr1rr1.",
-               "...1qqqqq1qqq1",
-               "...1qqqpp1qpp1",
-               ".111111111111.",
-               "1rrrr1rrrrrr1.",
-               "1qqqq1qqqqqqq1",
-               "1qqpp1qqqqppp1",
-               ".111111111111.",
-               "...1qqqqq1....",
-               "...1ppppp1....",
-               "....11111....."]),
-    6: (1, 3, ["..11111111111.",       # one worked slab, a corner broken off
-               ".1rrrrrrrrrrr1",
-               "1rqqqqqqqqqqp1",
-               "1rqqqqqqqqqqp1",
-               "1rqqqqqqq1qqp1",
-               "1rqqqqqq1qqqp1",
-               "1rqqqqqqq1pp1.",
-               "1rqqqqqqqp11..",
-               "1ppppppppp1...",
-               ".111111111...."]),
-    7: (2, 3, ["......1111..",         # stones of clearly different size
-               "....11qrrq1.",
-               "...1qqqqqqq1",
-               "...1qqqqqpp1",
-               "....1pppp11.",
-               ".11..1111...",
-               "1qq1........",
-               "1pp1........",
-               ".11........."]),
-    5: (1, 4, ["44............",       # an old root
-               ".5444.........",
-               "..15544....44.",
-               "....11554444..",
-               ".......1551...",
-               "........154...",
-               ".........1544.",
+               ".....fffff...."]),
+    1: (1, 1, [".....111111...",       # the corner of a buried wall
+               "...11rrrrr1...",
+               "...1qqqqqq111.",
+               "...1qqqqpp1rr1",
+               "..1111111111q1",
+               ".1rrrr1rrrr111",
+               ".1qqqq1qqqqq1.",
+               ".1qqpp1qqppp1.",
+               "..1111111111..",
+               ".....1qqq1....",
+               ".....1ppp1....",
+               "......111....."]),
+    6: (5, 1, ["..1111111.",           # one worked slab, a corner broken off, sunk askew
+               ".1rrrrr1..",
+               "1rqqqqqr11",
+               "1qqqqqqqq1",
+               "1pqqqqqpp1",
+               ".11ppppp1.",
+               "...11111.."]),
+    7: (1, 8, ["..111.....",           # two stones of clearly different size
+               ".1rqq1....",
+               "1qqqqq1...",
+               "1qqqpp1.11",
+               ".1ppp1.1q1",
+               "..111...1."]),
+    5: (1, 3, ["44............",       # an old root
+               ".4544.........",
+               "..11544....4..",
+               "....115544444.",
+               ".......1144...",
+               "........114...",
+               "..........144.",
                "...........11."]),
-    2: (2, 5, [".......1tt1.",         # a bone
-               ".......1rtt1",
-               "...11111rr1.",
-               ".11rrrrr11..",
-               "1rrr1111....",
-               "1ttr1.......",
-               ".111........"]),
+    2: (3, 6, ["......1tt1",           # a bone
+               "......1rt1",
+               "..1111rr1.",
+               ".1rrrr11..",
+               "1trr1.....",
+               "1rt1......",
+               ".11......."]),
     8: (2, 3, ["....fffff...",         # a trace of lantern dust
                "..fffffffff.",
                ".ffffGffffff",
@@ -206,7 +194,7 @@ FILLS = {
                "...fffffffff",
                ".....ffff..."]),
 }
-DEEP.update(G=hx("74402c"), H=hx("a4622c"))
+DEEP.update(G=hx("643830"), H=hx("8c542e"))
 
 
 def fill(variant=0):
@@ -221,11 +209,8 @@ def fill(variant=0):
 def terrain(solid, variant=0):
     px = fill(variant)
     n, e, s, w = (d in solid for d in "NESW")
-    if not n and not (e and s and w) or not s or not (e and w):
+    if not (n and e and s and w):
         px[...] = FILL
-    elif not n:
-        px[...] = FILL
-        lay(px, ["22222...", ".222222."], 5, 12)
     if not w:
         lay(px, FACE_L, 0, 0)
     if not e:
@@ -240,7 +225,7 @@ def terrain(solid, variant=0):
         half = [("." * 8 if not w else r[:8]) + ("." * 8 if not e else r[8:]) for r in LIP]
         lay(px, half, 0, 0)
         if not w:
-            lay(px, LIP_L if s else LIP_L[:10], 0, 0)
+            lay(px, LIP_L if s else LIP_L[:9], 0, 0)
         if not e:
             lay(px, LIP_R if s else LIP_R[:9], 8, 0)
     if n and w and "NW" not in solid:
@@ -566,7 +551,7 @@ def backwall(level):
     s = Spr(T)
     s.stamp(full, 0, 0, BACK)
     if level == 2:
-        s.rgba[..., 3] = 120
+        s.rgba[..., 3] = 100
     return s.rgba
 
 
@@ -637,7 +622,27 @@ def inlay(which):
     return s.rgba
 
 
+def settle(px):
+    """Gives a lone pixel the closest colour among its neighbours. One that stands out by more than
+    a tone step (a glint, a flame, a nail) was put there on purpose and stays."""
+    out = px.copy()
+    for y in range(T):
+        for x in range(T):
+            if not px[y, x, 3]:
+                continue
+            near = [px[j, i] for j in range(max(0, y - 1), min(T, y + 2)) for i in range(max(0, x - 1), min(T, x + 2))
+                    if (i, j) != (x, y) and px[j, i, 3]]
+            gap = [int(np.abs(q.astype(int) - px[y, x]).sum()) for q in near]
+            if gap and 0 < min(gap) <= 110:
+                out[y, x] = near[gap.index(min(gap))]
+    return out
+
+
 def cell(t):
+    return draw(t) if t["name"] == "grass_3" else settle(draw(t))      # the bell flower is all glints
+
+
+def draw(t):
     name = t["name"]
     if t["kind"] == "terrain":
         variant = int(name[5:]) if name.startswith("c_alt") else 0

@@ -14,13 +14,13 @@ from backdrop_kit import (H, W, X, Y, Canvas, Frame, blob, contour, down, interp
 from palette import hx
 
 # --- far palette: air from dark to light, then each plane as shade / body / light -------------
-AIR = [hx(c) for c in ("231e3a", "2a2747", "323457", "404b6e", "4c5979")]
-P1 = [hx(c) for c in ("323a5c", "394365", "4c5979")]      # farthest, haziest
-P2 = [hx(c) for c in ("2d2d50", "343659", "474a6e")]
-P3 = [hx(c) for c in ("262041", "2f294b", "463e64")]      # nearest city
+AIR = [hx(c) for c in ("272240", "2c294a", "313455", "394263", "414c6b")]
+P1 = [hx(c) for c in ("323959", "363f60", "414c6b")]      # farthest, haziest
+P2 = [hx(c) for c in ("2d2e4f", "323557", "3e4264")]
+P3 = [hx(c) for c in ("272243", "2d284a", "3b3558")]      # nearest city
 GROUND = hx("1d1932")
-GLOW = [hx(c) for c in ("443b5c", "51455f", "5f5066")]              # warm air round the lanterns
-LAMP = [hx(c) for c in ("8f5f4c", "c89156")]
+GLOW = [hx(c) for c in ("40385a", "4a405d", "544862")]              # warm air round the lanterns
+LAMP = [hx(c) for c in ("80564b", "b58352")]
 
 
 HAZE_ROOFS = [(18, 232, 16, 12, "g"), (84, 236, 14, 9, "l"), (98, 236, 18, 16, "g"), (134, 234, 20, 11, "f"),
@@ -338,8 +338,8 @@ def far():
 
 
 # --- mid palette: nearer, so darker and more violet; only the top edges catch light ------------
-M = [hx(c) for c in ("1c1630", "282040", "33294b", "463a5f", "5d5074")]    # deep shade body plane edge
-MO = [hx(c) for c in ("1c3336", "29493f", "3c6447")]                          # moss
+M = [hx(c) for c in ("1c1630", "261f3d", "2e2645", "3a3052", "4b4061")]    # deep shade body plane edge
+MO = [hx(c) for c in ("1c3036", "25413c", "335442")]                          # moss
 LEAF = {"d": MO[0], "m": MO[1], "l": MO[2]}
 LEAVES = ((".mml.", "dmmll", "ddmm.", ".d..."), (".ll..", "mmll.", "dmmml", ".ddm.", "..d.."),
           ("lm...", "mmlm.", ".dmmm", "..dd."), (".ml", "dmm", ".d."), (".m", "dm", "d."))
@@ -513,67 +513,109 @@ def mid():
 
 
 # --- near palette: silhouettes, drawn half transparent over the play field --------------------
-N = [hx(c) for c in ("110d1b", "1b1628", "17262a", "233638")]                 # dark plane leaf lit-leaf
+N = [hx(c) for c in ("0f0b18", "1b1628", "142226", "1d2e31")]                 # dark plane leaf lit-leaf
 
 
-def frond(c, pts, reach, col, back):
-    """Fern frond: an arching stem and leaflets that shorten towards the tip and lean with it."""
-    p = np.array(K.spline(pts, closed=False, steps=24))
-    seg = np.hypot(*np.diff(p, axis=0).T)
-    dist = np.concatenate([[0], np.cumsum(seg)])
-    total = dist[-1]
-    at = np.arange(total * 0.2, total - 1, 4.0)
-    for k, d in enumerate(at):
-        t = d / total
-        x, y = (np.interp(d, dist, p[:, i]) for i in (0, 1))
-        x2, y2 = (np.interp(min(d + 2, total), dist, p[:, i]) for i in (0, 1))
-        dx, dy = x2 - x, y2 - y
-        n = max(np.hypot(dx, dy), 1e-6)
-        dx, dy = dx / n, dy / n
-        ln = reach * min(1.0, (t - 0.1) * 4) * (1 - t) ** 0.7 + 1
-        for sd in (-1, 1):
-            ex, ey = x + ln * (dx * 0.55 - sd * dy * 0.83), y + ln * (dy * 0.55 + sd * dx * 0.83) + ln * 0.12
-            upper = (sd * dx) < 0
-            c.put(path([(x, y), (ex, ey)], 2 if ln > 4 else 1, 1, smooth=False), col if upper else back)
-    c.put(path(pts, 2, 1), back)
+def tongue(c, x, y, dx, rise, sag, w, col, back):
+    """One broad arching leaf from (x, y): widest a third of the way up, the upper half lit."""
+    p = np.array(K.spline([(x, y), (x + dx * 0.25, y - rise * 0.8), (x + dx * 0.68, y - rise), (x + dx, y - rise + sag)],
+                          closed=False, steps=10))
+    t = np.linspace(0, 1, len(p))
+    half = w * np.interp(t, [0, 0.35, 0.75, 1], [0.45, 1, 0.75, 0])
+    d = np.gradient(p, axis=0)
+    n = np.stack([d[:, 1], -d[:, 0]], 1) / np.maximum(np.hypot(*d.T), 1e-6)[:, None] * (1 if dx > 0 else -1)
+    lo, hi = p - n * half[:, None], p + n * half[:, None]
+    c.put(poly([*map(tuple, lo), *map(tuple, p[::-1])]), back)
+    c.put(poly([*map(tuple, p), *map(tuple, hi[::-1])]), col)
+
+
+def rubble(c, x, y, w, h, deg):
+    """A worked stone as a silhouette: only its upper edge is told apart. (x, y): middle of its base."""
+    m = poly(K.xform([(-w / 2, -h), (w * 0.3, -h), (w / 2, -h * 0.7), (w / 2, 4), (-w / 2, 4)], (x, y), deg))
+    c.put(m, N[0])
+    edges(c, m, N[1])
 
 
 def near():
     c = Canvas()
-    # top edge: broken rock, thick in two places and almost absent between them
+    # top edge: broken vault. Dressed stones step down where it is thick; almost nothing between.
     y = contour([(0, 17), (14, 21), (19, 14), (40, 11), (46, 15), (58, 8), (84, 5), (120, 2), (170, 1), (214, 2), (246, 5),
                  (252, 10), (270, 13), (276, 20), (292, 22), (297, 15), (318, 12), (324, 7), (350, 4), (398, 1), (470, 1),
                  (512, 3), (540, 8), (546, 13), (566, 12), (572, 19), (590, 24), (612, 26), (618, 20)], smooth=False)
     c.put(Y < y[None, :], N[0])
-    # hanging roots: a thick one, its forks, and thin feeders
-    for pts, w in (([(604, 10), (600, 28), (606, 42), (601, 56), (604, 70)], 6), ([(603, 34), (612, 46), (611, 58)], 3),
-                   ([(602, 46), (595, 56), (596, 66)], 2), ([(584, 10), (588, 26), (583, 38), (586, 50)], 4),
-                   ([(622, 10), (618, 26), (624, 38), (622, 46)], 3), ([(564, 6), (566, 20), (562, 30)], 2),
-                   ([(8, 10), (12, 26), (8, 38), (10, 48)], 4), ([(10, 28), (18, 36), (18, 44)], 2),
-                   ([(34, 6), (31, 18), (34, 28)], 2), ([(284, 10), (288, 28), (282, 42), (285, 58)], 5),
-                   ([(285, 30), (293, 40), (292, 50)], 2), ([(272, 8), (269, 22), (273, 34)], 3), ([(304, 6), (307, 20), (304, 30)], 2),
-                   ([(80, 0), (82, 12), (79, 20)], 2), ([(530, 0), (528, 14), (531, 22)], 2)):
+    for x0, x1, d, k in ((20, 40, 20, 3), (42, 57, 14, -2), (252, 269, 17, 2), (296, 317, 21, -4), (319, 331, 12, 2),
+                         (150, 167, 7, -2), (420, 445, 10, 2), (447, 476, 17, -4), (478, 493, 9, -3), (546, 569, 21, 4)):
+        # one dressed stone each, hanging askew: the lower edge runs k pixels down to the right
+        lo = d - max(k, 0), d - max(-k, 0)
+        c.put(poly([(x0, -2), (x1, -2), (x1, lo[1] - 3 + max(k, 0)), (x1 - 3, lo[1] + max(k, 0)), (x0 + 2, lo[0] + max(-k, 0)),
+                    (x0, lo[0] - 2 + max(-k, 0))]), N[0])
+    # hanging roots: thick at the vault, forked, thin at the end
+    for pts, w in (([(604, 10), (600, 28), (606, 42), (601, 56), (604, 74)], 8), ([(603, 34), (612, 46), (611, 60)], 4),
+                   ([(602, 44), (595, 54), (596, 66)], 3), ([(584, 10), (588, 26), (583, 38), (586, 50)], 5),
+                   ([(622, 10), (618, 26), (624, 38), (622, 46)], 4), ([(8, 10), (12, 26), (8, 38), (10, 52)], 6),
+                   ([(10, 26), (18, 34), (18, 44)], 3), ([(284, 10), (288, 28), (282, 42), (285, 62)], 7),
+                   ([(285, 30), (293, 40), (292, 50)], 3), ([(272, 8), (269, 22), (273, 34)], 4),
+                   ([(80, 0), (82, 12), (79, 20)], 3), ([(530, 0), (528, 14), (531, 24)], 3)):
         c.put(path(pts, w, 1), N[0])
-    # bottom edge: rubble, then ferns in three groups with open ground between
+    # two leafy trailers off the lintel and the vault
+    for pts, leaves in (([(462, 10), (459, 24), (463, 38), (460, 52)], ((0.25, 1, 1), (0.42, -1, 0), (0.62, 1, 2), (0.8, -1, 3), (0.97, 1, 3))),
+                        ([(312, 12), (315, 24), (311, 36)], ((0.3, -1, 1), (0.55, 1, 2), (0.95, -1, 3))),
+                        ([(50, 10), (47, 22), (51, 34)], ((0.3, 1, 2), (0.6, -1, 1), (0.95, 1, 3)))):
+        c.put(path(pts, 2, 1), N[0])
+        p = K.spline(pts, closed=False, steps=16)
+        for t, sd, k in leaves:
+            x, yy = p[int(t * (len(p) - 1))]
+            art = LEAVES[k] if sd > 0 else [r[::-1] for r in LEAVES[k]]
+            c.stamp(art, round(x) + (0 if sd > 0 else 1 - len(art[0])), round(yy) - 1, {"d": N[0], "m": N[2], "l": N[3]})
+    # bottom edge: three groups of fallen masonry and leaves with open ground between them
     y = contour([(0, 350), (10, 349), (14, 345), (32, 343), (38, 349), (70, 352), (100, 353), (106, 349), (122, 350), (126, 355),
                  (190, 357), (250, 357), (262, 353), (268, 349), (286, 347), (294, 351), (318, 350), (324, 345), (340, 346),
                  (346, 352), (380, 355), (440, 357), (500, 356), (508, 352), (524, 353), (530, 350), (548, 347), (552, 342), (572, 341),
                  (580, 347), (606, 348), (612, 344), (628, 345)], smooth=False)
-    ferns = (  # (root x, root y, [(tip dx, tip rise, sag, leaflet reach)])
-        (20, 355, [(-36, 10, 14, 7), (-20, 23, 8, 8), (8, 26, 5, 8), (32, 16, 12, 8)]),
-        (304, 358, [(-32, 12, 12, 7), (-14, 25, 6, 8), (14, 27, 6, 8), (36, 10, 13, 7)]),
-        (566, 355, [(-42, 8, 15, 7), (-24, 22, 9, 8), (-3, 28, 5, 8), (22, 23, 9, 8), (42, 8, 14, 7)]),
-        (106, 360, [(-21, 12, 8, 6), (-9, 20, 6, 6), (12, 20, 7, 6), (25, 9, 9, 6)]),
-        (430, 362, [(-22, 9, 8, 6), (-10, 19, 6, 6), (11, 18, 7, 6), (23, 10, 8, 6)]))
-    for fx, fy, fr in ferns:
-        for i, (dx, rise, sag, reach) in enumerate(fr):
-            pts = [(fx, fy), (fx + dx * 0.3, fy - rise * 0.75 - sag * 0.4), (fx + dx * 0.7, fy - rise - sag * 0.3), (fx + dx, fy - rise + sag * 0.4)]
-            frond(c, pts, reach, N[3] if dx > 0 else N[2], N[0] if i == 1 else N[2])
+    for s in ((58, 356, 26, 13, -9), (84, 358, 15, 8, 14), (336, 354, 30, 15, 7), (356, 358, 16, 9, -16), (518, 358, 24, 12, -12),
+              (606, 354, 26, 14, 8), (232, 361, 22, 8, 5), (438, 361, 18, 7, -6)):
+        rubble(c, *s)
+    # a column drum on its side, a toppled capital and the foot of a wall
+    for q in (((338, 334), (378, 341), (376, 360), (334, 352)), ((492, 341), (520, 333), (524, 338), (518, 341), (522, 349), (500, 358)),
+              ((164, 347), (178, 346), (178, 351), (191, 350), (192, 354), (206, 354), (206, 362), (160, 362))):
+        m = poly(q)
+        c.put(m, N[0])
+        edges(c, m, N[1])
+    for fx, fy, leaves in (   # dark leaves behind the lit ones
+            (26, 358, ((-38, 11, 13, 2.8), (-19, 24, 7, 2.6), (20, 25, 7, 2.6), (39, 11, 13, 2.6))),
+            (304, 360, ((-36, 12, 13, 2.8), (-16, 24, 6, 2.6), (20, 21, 8, 2.6))),
+            (564, 358, ((-46, 11, 15, 2.8), (-25, 23, 9, 2.8), (27, 25, 8, 2.8), (46, 12, 14, 2.8)))):
+        for q in leaves:
+            tongue(c, fx, fy, *q, N[1], N[0])
     m = Y >= y[None, :]
     c.put(m, N[0])
     edges(c, m, N[1])
+    for fx, fy, leaves in (   # in front: broad leaves, (tip dx, rise, sag, half width)
+            (30, 358, ((-26, 17, 9, 2.6), (-11, 25, 4, 2.8), (9, 27, 4, 2.8), (25, 18, 10, 2.6))),
+            (112, 361, ((-20, 13, 7, 2.3), (-6, 20, 3, 2.4), (15, 16, 6, 2.4))),
+            (312, 360, ((-22, 16, 9, 2.6), (-7, 24, 3, 2.8), (12, 25, 5, 2.8), (27, 15, 10, 2.5))),
+            (416, 362, ((-14, 15, 6, 2.3), (6, 19, 3, 2.4), (20, 12, 7, 2.2))),
+            (556, 358, ((-30, 14, 10, 2.6), (-14, 24, 6, 2.8), (3, 29, 3, 3.0), (18, 22, 7, 2.8), (32, 12, 10, 2.4)))):
+        for i, q in enumerate(leaves):
+            tongue(c, fx + (i - len(leaves) // 2) * 2, fy, *q, N[3] if q[0] > 0 else N[2], N[2] if q[0] > 0 else N[0])
     c.a[..., 3] = np.where(c.a[..., 3] > 0, 255, 0)
     return c.a
 
 
+def fog():
+    """The haze band before the colonnade (640x120): sheets of mist with long wavy tops in the air's own
+    slate blue. Flat steps of alpha, joined by a two-pixel ordered edge, never a field of dots."""
+    y, x = np.mgrid[0:120, 0:W]
+    t = 2 * np.pi * x / W
+    a = np.zeros((120, W))
+    for k, (top, amp, n, ph) in enumerate(((34, 13, 2, 0.4), (55, 11, 3, 2.3), (74, 8, 2, 4.0), (92, 6, 3, 5.4), (108, 4, 4, 1.0))):
+        edge = top + np.round(amp * (0.7 * np.sin(n * t + ph) + 0.3 * np.sin((2 * n + 1) * t + 2.1 * ph)), 6)
+        a = np.where((y >= edge) & ((y >= edge + 3) | ((x + y) % 2 == 0)), 16 * (k + 1), a)
+    out = np.zeros((120, W, 4), np.uint8)
+    out[..., :3] = hx("666e9a")[:3]
+    out[..., 3] = a
+    return out
+
+
 BACKGROUNDS = {"ruins_bg_far": far, "ruins_bg_mid": mid, "ruins_bg_near": near}
+FILES = {"lights/fog_ruins.png": fog}
