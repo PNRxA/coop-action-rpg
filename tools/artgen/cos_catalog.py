@@ -498,7 +498,7 @@ def catalogue():
 
 THUMB = 32
 THUMB_ORIGIN = {"hair": (8, 2), "face": (12, 6), "mouth": (12, 6), "brows": (12, 6), "face_acc": (10, 4),
-                "headgear": (8, 0), "body": (8, 6), "top": (8, 12), "bottom": (8, 16), "cape": (0, 8),
+                "headgear": (8, 0), "body": (8, 6), "top": (8, 12), "bottom": (8, 16), "cape": (0, 6),
                 "hip": (8, 14), "weapon": (14, 10)}
 
 
@@ -542,7 +542,7 @@ def thumbnails(out_root, cat, dyes):
             look[layer] = (num, (255, 255, 255))
         frame = C.over(*C.compose(look, (1, 1) if layer == "cape" else (0, 0)))
         if layer in ("face", "mouth", "brows"):
-            small = frame[9:25, 18:34]
+            small = frame[14:30, 17:33]
             crop = np.repeat(np.repeat(small, 2, axis=0), 2, axis=1)
         else:
             ox, oy = THUMB_ORIGIN[layer]

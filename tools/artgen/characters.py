@@ -111,7 +111,7 @@ def hair_cut(entry, hat, sk):
     cut = np.zeros((C, C), dtype=bool)
     if mode == "tuck":
         cut[:] = True
-        for y in range(hy_ - 5, min(C, hy_ + 7)):         # the opening: in front of the hat's edge
+        for y in range(hy_ - 5, min(C, hy_ + 6)):         # the opening: in front of the hat's edge
             row = np.nonzero(a[y, :hx_ + 6])[0]
             row = row[row <= hx_ + 3]
             if len(row):

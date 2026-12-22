@@ -128,8 +128,8 @@ def _slash_up():
     return [
         pose(hip=(-0.5, 3), lean=20, arm_f=(-34, -6), arm_b=(30, 66), foot_f=(4.5, 0),
              foot_b=(-4.0, 0), weapon=-62, hair=(0, 1.0), cape=0.12),
-        pose(hip=(0, 0), lean=0, arm_f=(84, 112), arm_b=(-46, -20), foot_f=(4.0, 0),
-             foot_b=(-3.5, 0), weapon=134, hair=(0.5, -1.0), cape=0.10,
+        pose(hip=(0, 0), lean=0, arm_f=(96, 142), arm_b=(-46, -20), foot_f=(4.0, 0),
+             foot_b=(-3.5, 0), weapon=153, hair=(0.5, -1.0), cape=0.10,
              cape_lift=-0.2, smear=True),
         pose(hip=(0.5, -1), lean=-10, arm_f=(118, 150), arm_b=(-64, -44), foot_f=(3.5, -0.8),
              foot_b=(-3.0, -0.8), toe_f=56, toe_b=56, weapon=186, hair=(0.5, -1.5), cape=0.16,

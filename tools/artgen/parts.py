@@ -143,5 +143,5 @@ def render_part(layer, vidx, sk, body_cv=None):
         return cv
     cv.erase((body_cv.slot > cv.slot) & (cv.slot > -99))
     if layer == "hip":
-        cv.erase(R.dilate(near))                                  # leaves the sleeve its outline
+        cut_out(cv, R.dilate(near))                               # leaves the sleeve its outline
     return cv

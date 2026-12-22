@@ -195,7 +195,7 @@ def hat_findings(hat):
     return out
 
 
-def outfits(n=160):
+def outfits(n=600):
     """A broad fixed sample: every part of every layer turns up, in many mixes."""
     sizes = {l: len(P.VARIANTS[l]) for l in P.LAYERS if l != "hair_back"}
     step = {"cape": 7, "body": 3, "bottom": 11, "top": 17, "hip": 5, "face": 1, "mouth": 1, "brows": 1,

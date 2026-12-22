@@ -14,7 +14,7 @@ edit them by hand, and after a merge run it again.
 | cinderworks | Cinderworks tiles, parallax, props, four enemies, the Kilnwraith | one biome |
 | galewell | Galewell tiles, parallax, props, five enemies, the Soughmother | one biome (the biggest) |
 | people | 11 portraits, 10 NPC sprites, the merchant (Pell) | one set |
-| doll | all paper-doll variants on the redrawn poses, thumbnails | one set, never in part |
+| doll | all paper-doll variants on the redrawn poses, thumbnails | done, one set |
 | icons | the 252-cell icon atlas | one set |
 | ui | frames, buttons, HUD, glyphs, fonts, badges, quest marks, title screen, world map | one set |
 | effects | effect sheets, lights and fog, companions, lodgings | one set each |
@@ -29,8 +29,7 @@ A biome added on another branch is owned by the session that adds it.
 - Delete the old drawing code of what you replaced (not of shared helpers others still call).
 - Report with `compare.py` sheets, and look at the result in the real game.
 - Starting points from the bake-off that this pass has not used yet are on the branch
-  `claude/art-bakeoff` under `tools/artgen/bakeoff/`: `player.py` (doll: body, face, hair, cap, tunic,
-  trousers, cloak, two blades), `wick.py` and `wick_portrait.py` (people), `icons_ui.py` (18 icons),
+  `claude/art-bakeoff` under `tools/artgen/bakeoff/`: `wick.py` and `wick_portrait.py` (people), `icons_ui.py` (18 icons),
   `icons_ui_frames.py` (brass UI set). Its report names their weak points.
 
 ## Notes for single sessions
@@ -51,8 +50,8 @@ caverns: they are done. The resource node sheets are done for every biome.
 **people**: `npcs/stalls.png` is done (hub furniture). NPCs stand beside the redrawn stations: check
 them there (`scene.py hub`).
 
-**doll**: set `ACTIVE = "redrawn"` in `tools/artgen/poses.py`, regenerate all variants together, and look
-at every hat with every hair style.
+**doll**: done. A piece added later (another biome's cosmetics) is a row in a `redraw/doll_*.py` table; run
+`doll_check.py` on it. Humanoid NPCs are composed from the doll's parts until their own sprites land.
 
 ## Inventory
 
@@ -67,7 +66,7 @@ at every hat with every hair style.
 | NPC sprites | 0 | 10 |
 | Portraits | 0 | 11 |
 | UI kit | 0 | 10 |
-| Paper doll | 0 | 14 |
+| Paper doll | 14 | 14 |
 | Icons | 0 | 32 |
 | Title screen | 0 | 1 |
 | Effects | 0 | 15 |
@@ -236,20 +235,20 @@ at every hat with every hair style.
 
 | Asset | Amount | Status | Session |
 | --- | --- | --- | --- |
-| cape | 26 variants x 80 frames | todo | doll |
-| hair_back | 15 variants x 80 frames | todo | doll |
-| body | 10 variants x 80 frames | todo | doll |
-| bottom | 30 variants x 80 frames | todo | doll |
-| top | 44 variants x 80 frames | todo | doll |
-| hip | 14 variants x 80 frames | todo | doll |
-| face | 21 variants x 80 frames | todo | doll |
-| mouth | 20 variants x 80 frames | todo | doll |
-| brows | 10 variants x 80 frames | todo | doll |
-| face_acc | 17 variants x 80 frames | todo | doll |
-| hair | 34 variants x 80 frames | todo | doll |
-| headgear | 44 variants x 80 frames | todo | doll |
-| weapon | 32 variants x 80 frames | todo | doll |
-| ui/cosmetics thumbs (derived) | 302 cells | todo | doll |
+| cape | 26 variants x 80 frames | **done** | doll |
+| hair_back | 15 variants x 80 frames | **done** | doll |
+| body | 10 variants x 80 frames | **done** | doll |
+| bottom | 30 variants x 80 frames | **done** | doll |
+| top | 44 variants x 80 frames | **done** | doll |
+| hip | 14 variants x 80 frames | **done** | doll |
+| face | 21 variants x 80 frames | **done** | doll |
+| mouth | 20 variants x 80 frames | **done** | doll |
+| brows | 10 variants x 80 frames | **done** | doll |
+| face_acc | 17 variants x 80 frames | **done** | doll |
+| hair | 34 variants x 80 frames | **done** | doll |
+| headgear | 44 variants x 80 frames | **done** | doll |
+| weapon | 32 variants x 80 frames | **done** | doll |
+| ui/cosmetics thumbs (derived) | 302 cells | **done** | doll |
 
 ### Icons
 
