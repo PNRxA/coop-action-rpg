@@ -178,6 +178,23 @@ fall back to the table above. Names must match the table.
   `soughmother_lance`, `soughmother_debris`, `soughmother_wave` (ground: `shockwave`)). The
   Galewell look: pale bone and slate bodies, rose cloth streamers and teal eyes / gills (kept
   bright by the glow overlays), read by value and silhouette against the pale chasm.
+- Act 5 (`tools/artgen/enemies5.py`, cells may be non-square): `wicklure` (64x48, post at x = 18:
+  `disguise`, `windup`, `snap`, `recover`, `hurt`, `death`), `ballastback` (40x40: `idle`, `walk`,
+  `tuck`, `roll`, `dizzy`, `hurt`, `death`), `knelljelly` (40x40, centred: `drift`, `charge`, `toll`,
+  `recover`, `hurt`, `death`; fx `knelljelly_ring`), `inkcuttle` (48x48, centred: `swim`, `aim`,
+  `spit`, `jet`, `hurt`, `death`; fx `inkcuttle_bolt`, `inkcuttle_cloud`), `oarsman` and
+  `ferrymaster` (64x64, standing at x = 26: `idle`, `walk`, `sweep_windup`, `sweep`, `over_windup`,
+  `overhead`, `recover`, `hurt`, `death`; the Ferrymaster also `throw_windup`, `throw`; fx
+  `oarsman_wave`, `ferrymaster_lamp`), `brinechoir` (48x48: `idle`, `walk`, `chant`, `sing`, `puff`,
+  `recover`, `hurt`, `death`; fx `brinechoir_note`, `brinechoir_puff`), `falselight` (192x160 boss,
+  feet (96, 159), packed in 8 columns: per phase `idle`, `walk`, `pincer_windup` / `pincer`,
+  `beam_windup` / `beam`, `hunch` / `lob`, `bellow` / `surge`, `hurt`, phase 3 also
+  `scuttle_windup` / `scuttle`, `gather` / `cast`; plus `rest`, `roar`, 8-frame `death`; fx
+  `falselight_barnacle` (`fly`, `burst`), `_flare`, `_wave`, `_beam_flash`). Its entry's
+  `meta.points` holds the sheet pixel of the lamp per phase (`lamp`, `lamp_2`, `lamp_3`) and for
+  the poses that move it (`lamp_beam*`, `lamp_surge*`, `lamp_cast_3`, `lamp_rest`). The look:
+  salt-cream shell, verdigris brass, wine shadows, lime-gold drowned light; the glow overlay is
+  exactly the three `enemies5.LIGHT` tones.
 - The **Kilnwraith** is drawn at boss scale: 96x96 cells, anchor (48, 95), same rows as above
   (`sprite_feet` [48, 95] in `godot/data/enemies.json`; its hurtbox is unchanged, 26x40).
 - **Emissive overlays**: `enemies.build` derives a `<kind>_glow.png` for every kind without a
