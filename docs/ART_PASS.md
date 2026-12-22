@@ -42,7 +42,7 @@ A biome added on another branch is owned by the session that adds it.
 | Parallax | 3 | 12 |
 | Enemies | 5 | 14 |
 | Bosses | 1 | 3 |
-| Props | 24 | 50 |
+| Props | 28 | 50 |
 | NPC sprites | 0 | 10 |
 | Portraits | 0 | 11 |
 | UI kit | 0 | 10 |
@@ -134,10 +134,10 @@ A biome added on another branch is owned by the session that adds it.
 | crucible | 4 frames | todo | cinderworks |
 | chain_hoist | 4 frames | todo | cinderworks |
 | pipe_valve | 4 frames | todo | cinderworks |
-| node_vein | 29 frames | todo | foundation |
-| node_plant | 33 frames | todo | foundation |
-| node_pool | 21 frames | todo | foundation |
-| node_scrap | 13 frames | todo | foundation |
+| node_vein | 29 frames | **done** | foundation |
+| node_plant | 33 frames | **done** | foundation |
+| node_pool | 21 frames | **done** | foundation |
+| node_scrap | 13 frames | **done** | foundation |
 | kitchen_hearth | 4 frames | **done** | foundation |
 | copper_still | 4 frames | **done** | foundation |
 | campfire | 4 frames | **done** | foundation |

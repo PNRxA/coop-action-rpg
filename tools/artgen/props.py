@@ -83,8 +83,6 @@ PROPS = {
 
 import world2_art as _w2  # noqa: E402
 PROPS.update(_w2.PROPS)
-import prof_art as _prof  # noqa: E402
-PROPS.update(_prof.PROPS)
 import gale_art as _gale  # noqa: E402
 PROPS.update(_gale.PROPS)
 import trials_art as _trials  # noqa: E402

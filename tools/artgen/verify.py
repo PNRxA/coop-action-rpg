@@ -301,8 +301,6 @@ edge_ok_props = {"gate": ("top", "bottom", "left", "right"), "moving_platform": 
                  "coin_drop": (), "potion_drop": ()}
 import world2_art as W2  # noqa: E402
 edge_ok_props.update(W2.EDGE_OK)
-import prof_art as PA  # noqa: E402
-edge_ok_props.update(PA.EDGE_OK)
 import gale_art as GA  # noqa: E402
 edge_ok_props.update(GA.EDGE_OK)
 import trials_art as TA  # noqa: E402
