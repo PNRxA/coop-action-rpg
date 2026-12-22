@@ -185,7 +185,7 @@ magic-wisplamp|120|core|solo bot with a wisplamp: the wisp is let out and steere
 magic-spindle|120||solo bot with a spindle: needles tie knots, knotted foes echo, Drawtight, kills
 magic-censer|120||solo bot with a censer: coals smoulder where they land and bite, Flare-up, kills
 magic-gate|180||real keys: wisp, needle and coal pull no lever, stop at a closed gate and pass once it is open; a needle stops at a sealed boss gate; a wisp kept out too long gutters the lamp
-magic-coop|180|core|a spindle and a blade in one zone: both screens agree on every hit and kill, the caster's needles are seen and ended on the other one, the blade strikes out lights the caster limned
+magic-coop|180|core|a censer and a blade in one zone: both screens agree on every hit and kill, the caster's coals are seen and ended on the other one, the blade strikes out lights the caster limned
 companion-quest|150|core|companions: a character that did the first quest hears of the candle ends from Odile (real dialogue), follows the wax along the Mossgate Walk, the wickling comes along at once and home to Odile; account and character are saved with it, after a restart it is out
 companion-travel|150|core|a companion is beside its owner after walking through a zone's exit, after waypoint travel both ways and after a respawn; asleep while its owner rests at the shrine; Up pets it when nothing else is in reach
 companion-coop|180||two clients see each other's companion with name, colour, accessory and bond; a new name and colour arrive live; a late joiner sees both as they are now; petting and calling reach the others
@@ -924,10 +924,10 @@ stage_magic-gate() {
 
 stage_magic-coop() {
   start_server
-  gd --quit-after 4500 -- --connect="$URL" --world=magic --zone=rootwound --name=Blade --bot --fight --hit-mul=4 --invulnerable --respawn=6 --profile=magic-a >"$D/ma.log" 2>&1 &
+  gd --quit-after 6900 -- --connect="$URL" --world=magic --zone=rootwound --name=Blade --bot --fight --hit-mul=2 --invulnerable --respawn=6 --profile=magic-a >"$D/ma.log" 2>&1 &
   local A=$!
   sleep 1
-  gd --quit-after 3600 -- --connect="$URL" --world=magic --zone=rootwound --name=Caster --bot --fight --weapon=spindle --hit-mul=4 --invulnerable --respawn=6 --profile=magic-b >"$D/mb.log" 2>&1 &
+  gd --quit-after 6000 -- --connect="$URL" --world=magic --zone=rootwound --name=Caster --bot --fight --weapon=censer --hit-mul=2 --invulnerable --respawn=6 --profile=magic-b >"$D/mb.log" 2>&1 &
   local B=$!
   wait "$A" "$B"
   local AID BID MAXES k
@@ -943,18 +943,18 @@ stage_magic-coop() {
     [ -z "$(comm -13 "$D/ma.$k" "$D/mb.$k")" ] || fail "the caster saw a $k the authority never made"
     [ "$(comm -23 "$D/ma.$k" "$D/mb.$k" | wc -l)" -le 1 ] || fail "the caster missed a $k"
   done
-  # Every needle was seen on the other screen, and what became of it.
+  # Every coal was seen on the other screen, and what became of it.
   grep -oE "\[magic\] cast seq=[0-9]+" "$D/mb.log" | grep -oE "[0-9]+$" | sort >"$D/cast"
-  grep -oE "\[magic\] remote cast by #$BID seq=[0-9]+ Spindle$" "$D/ma.log" | grep -oE "seq=[0-9]+" | cut -d= -f2 | sort >"$D/seen"
+  grep -oE "\[magic\] remote cast by #$BID seq=[0-9]+ Censer$" "$D/ma.log" | grep -oE "seq=[0-9]+" | cut -d= -f2 | sort >"$D/seen"
   grep -oE "\[magic\] ended seq=[0-9]+ [A-Z][a-z]+" "$D/mb.log" | sed 's/.*seq=//' | sort >"$D/ended"
   grep -oE "\[magic\] remote lit by #$BID seq=[0-9]+ [A-Z][a-z]+" "$D/ma.log" | sed 's/.*seq=//' | sort >"$D/seen_end"
-  echo "   needles: cast $(wc -l <"$D/cast"), seen by the other $(wc -l <"$D/seen"); ended $(wc -l <"$D/ended"), seen $(wc -l <"$D/seen_end")"
+  echo "   coals: cast $(wc -l <"$D/cast"), seen by the other $(wc -l <"$D/seen"); ended $(wc -l <"$D/ended"), seen $(wc -l <"$D/seen_end")"
   [ "$(wc -l <"$D/cast")" -ge 10 ] || fail "too few casts"
-  [ -z "$(comm -13 "$D/cast" "$D/seen")" ] || fail "a needle nobody cast"
-  [ "$(comm -23 "$D/cast" "$D/seen" | wc -l)" -le 1 ] || fail "needles the other screen never saw"
-  [ -z "$(comm -13 "$D/ended" "$D/seen_end")" ] || fail "the screens disagree what became of a needle"
+  [ -z "$(comm -13 "$D/cast" "$D/seen")" ] || fail "a coal nobody cast"
+  [ "$(comm -23 "$D/cast" "$D/seen" | wc -l)" -le 1 ] || fail "coals the other screen never saw"
+  [ -z "$(comm -13 "$D/ended" "$D/seen_end")" ] || fail "the screens disagree what became of a coal"
   [ "$(comm -23 "$D/ended" "$D/seen_end" | wc -l)" -le 1 ] || fail "ends the other screen never saw"
-  grep -q "\[magic\] remote cast by #$BID seq=[0-9]* Spindle special" "$D/ma.log" || fail "no Drawtight seen on the other screen"
+  grep -q "\[magic\] remote cast by #$BID seq=[0-9]* Censer special" "$D/ma.log" || fail "no Flare-up seen on the other screen"
   # The caster limns, the blade strikes the light out, and the caster hears of it.
   echo "   lights: limned $(grep -c "+limned by #$BID" "$D/ma.log"), struck out by the blade $(grep -c "\[magic\] light of e=.* struck out by #$AID" "$D/ma.log"), noticed by the caster $(grep -c "\[magic\] our light on e=" "$D/mb.log")"
   grep -q "+limned by #$BID" "$D/ma.log" || fail "the caster limned nobody"
