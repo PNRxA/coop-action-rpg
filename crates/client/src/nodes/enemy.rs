@@ -650,8 +650,9 @@ impl EnemyNode {
         beacon::beam(&self.brain, self.feet())
     }
 
-    /// The open weak spot (the Counterpoise's eye): its box and what a hit on it is worth, percent.
-    pub fn weak_spot(&self) -> Option<(Rect, i32)> {
+    /// The open weak spot (the Counterpoise's eye): its box and what a slash and a
+    /// shot on it are worth, percent.
+    pub fn weak_spot(&self) -> Option<(Rect, [i32; 2])> {
         self.brain.weak_spot(self.feet())
     }
 

@@ -1123,7 +1123,8 @@ impl Pilot {
         if v.on_floor {
             k.jump = to.abs() < 24.0 && !self.last.jump;
         } else {
-            k.jump = self.last.jump && v.vel.y < 0.0;
+            // No higher than the eye: the way down is slow here.
+            k.jump = self.last.jump && v.vel.y < 0.0 && up > 52.0;
         }
         // (An up-slash reaches from 28 px over the feet to a blade's length further.)
         if dx.abs() < 26.0 && (24.0..30.0 + v.reach + 10.0).contains(&up) && self.swing_t <= 0.0 {

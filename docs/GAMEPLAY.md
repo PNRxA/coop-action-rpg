@@ -334,8 +334,8 @@ tables to the rule.
   over a marked spot, then dropped; waves both ways), Swing (a low sweep in front: jump it or be
   behind), Weights (lobbed one player after another, can be struck down), Tip (the beam tilts and
   holds, then for about 6 s the side of the low pan is heavy and the other light; its body is
-  harmless meanwhile, so run past it to the light side, where a jump reaches the open eye: hits on the
-  eye do 160 %, shots get there from anywhere; as it levels a wave leaves both ways), from phase 2
+  harmless meanwhile, so run past it to the light side, where a jump reaches the open eye: slashes on
+  the eye do 300 %, shots get there from anywhere and do 160 %; as it levels a wave leaves both ways), from phase 2
   Summon (glintwings, thudkins) and Plumbfall (bobs on marked spots), and it lobs weights while the
   arena is tipped; in phase 3, off its plinth, Whirl (spinning across the arena, low enough to jump),
   and the pans fall twice. A player up on a ledge gets weights and bobs instead of what can't reach

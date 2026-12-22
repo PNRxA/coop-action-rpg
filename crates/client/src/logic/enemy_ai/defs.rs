@@ -256,8 +256,10 @@ pub struct BossParams {
     pub eye_tip: Vec<[f32; 2]>,
     pub eye_whirl: [f32; 2],
     pub eye_rest: [f32; 2],
-    /// What a hit on the open eye is worth, percent.
+    /// What a slash on the open eye is worth, percent (it takes a jump each time), and a shot
+    /// through it.
     pub eye_pct: i32,
+    pub eye_shot_pct: i32,
 }
 
 impl Default for BossParams {
@@ -392,7 +394,8 @@ impl Default for BossParams {
             eye_tip: vec![[5.0, -98.0]],
             eye_whirl: [0.0, -30.0],
             eye_rest: [0.0, -82.0],
-            eye_pct: 160,
+            eye_pct: 300,
+            eye_shot_pct: 160,
         }
     }
 }

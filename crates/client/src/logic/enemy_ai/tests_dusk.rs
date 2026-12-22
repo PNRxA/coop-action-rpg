@@ -1240,7 +1240,8 @@ fn only_a_light_jump_puts_a_blade_on_the_eye() {
     assert!(b.weak_spot(w.pos).is_none());
     w.until(&mut b, &[t], 5.0, |b| tipped(b).abs() >= 1.0);
     let (eye, pct) = b.weak_spot(w.pos).unwrap();
-    assert!(pct > 130 && b.opening());
+    // (Worth the jumps it takes: a blade on the ground lands about twice as often.)
+    assert!(pct[0] >= 250 && pct[1] > 130 && b.opening());
     assert_eq!(eye_box(&b, w.pos), Some(eye));
     assert!(b.hurt_rect(w.pos).contains(eye.center()), "it can be hit");
     // The up-slash and the side slash (`movement.rs`) at the top of a jump from `x`.
@@ -1270,6 +1271,11 @@ fn only_a_light_jump_puts_a_blade_on_the_eye() {
     let hp = b.hp;
     b.take_hit(100);
     assert_eq!(hp - b.hp, 100);
+    // Nothing cuts the opening short: these blows don't count towards a stagger.
+    for _ in 0..100 {
+        b.take_hit(1);
+    }
+    assert!(eye_open(&b) && b.meter == 0);
 }
 
 #[test]

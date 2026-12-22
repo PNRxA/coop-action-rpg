@@ -928,10 +928,11 @@ impl EnemyBrain {
     }
 
     /// An open weak spot (the scales boss's eye while its arena is tipped): its box, and what a
-    /// hit on it is worth, percent. The attacker's client looks and puts it in the hit's damage
+    /// slash on it and a shot through it are worth, percent. The attacker's client looks and puts it in the hit's damage
     /// (the authority doesn't know where on the body a hit landed).
-    pub fn weak_spot(&self, feet: V2) -> Option<(Rect, i32)> {
-        scales::eye_box(self, feet).map(|r| (r, self.def.ai.boss.eye_pct))
+    pub fn weak_spot(&self, feet: V2) -> Option<(Rect, [i32; 2])> {
+        let bp = &self.def.ai.boss;
+        scales::eye_box(self, feet).map(|r| (r, [bp.eye_pct, bp.eye_shot_pct]))
     }
 
     /// What `damage` is worth on it while it is tied to a splicer.
