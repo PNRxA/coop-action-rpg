@@ -109,6 +109,8 @@ pub(super) struct PilotRun {
     sweep_t: f32,
     /// The zone a sweep hunts (a fall that respawns elsewhere walks back to it).
     sweep_zone: Option<String>,
+    /// Sweep time of the last walk back into `sweep_zone`.
+    back_at: Option<f32>,
 }
 
 impl PilotRun {
@@ -131,6 +133,7 @@ impl PilotRun {
             last_hp: 0,
             sweep_t: 0.0,
             sweep_zone: None,
+            back_at: None,
         }
     }
 
@@ -217,7 +220,15 @@ impl Game {
         if run.opts.sweep.is_some() {
             match &run.sweep_zone {
                 None => run.sweep_zone = Some(zone_id.clone()),
+                Some(z) if *z != zone_id && run.back_at.is_some_and(|t| run.sweep_t - t < 20.0) => {
+                    // Out again at once (the way back in drops it straight down the same
+                    // shaft): it stays where it is, as a player would.
+                    godot_print!("[pilot] stays in {zone_id} (left {z} again at once)");
+                    run.sweep_zone = Some(zone_id.clone());
+                    run.back_at = None;
+                }
                 Some(z) if *z != zone_id => {
+                    run.back_at = Some(run.sweep_t);
                     let z = z.clone();
                     godot_print!("[pilot] back to {z} (from {zone_id})");
                     run.apply(Keys::default());
