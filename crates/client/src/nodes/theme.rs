@@ -54,8 +54,7 @@ pub const UI_STATUS_FRAME: &str = "res://assets/ui/status_frame.png";
 pub const UI_CHAT_TAIL: &str = "res://assets/ui/chat_tail.png";
 pub const UI_WHEEL_SLOT: &str = "res://assets/ui/wheel_slot.png";
 pub const UI_WHEEL_SLOT_ACTIVE: &str = "res://assets/ui/wheel_slot_active.png";
-pub const UI_TITLE_EMBLEM: &str = "res://assets/ui/title_emblem.png";
-pub const UI_TITLE_DIVIDER: &str = "res://assets/ui/title_divider.png";
+pub const UI_TITLE_LOGO: &str = "res://assets/ui/title_logo.png";
 pub const UI_MENU_BACKGROUND: &str = "res://assets/ui/menu_background.png";
 /// Bold and outlined variants of the bitmap font (titles, HUD numbers over art).
 pub const FONT_BOLD: &str = "res://assets/fonts/pixel_font_bold.png";

@@ -130,18 +130,11 @@
         24
       ]
     },
-    "title_emblem": {
-      "path": "res://assets/ui/title_emblem.png",
+    "title_logo": {
+      "path": "res://assets/ui/title_logo.png",
       "size": [
-        48,
-        40
-      ]
-    },
-    "title_divider": {
-      "path": "res://assets/ui/title_divider.png",
-      "size": [
-        64,
-        5
+        236,
+        84
       ]
     }
   },

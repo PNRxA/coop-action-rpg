@@ -33,7 +33,7 @@ PROP = {**dict.fromkeys(("steam_vent", "steam_column", "conveyor", "furnace", "a
         **dict.fromkeys(("trial_bell", "trial_plate", "trial_lantern", "trial_altar"), "caverns"),
         "merchant": "people", "lodge_ledger": "effects"}
 # Drawn in the first place by the art pass or a set that has one owner.
-UI = {"title": ("menu_background", "title_emblem", "title_divider", "card", "card_selected"),
+UI = {"title": ("menu_background", "title_logo"), "save slots": ("card", "card_selected"),
       "HUD": ("bar_fill_hp", "bar_fill_mana", "bar_fill_xp", "bar_frame", "health_pip_empty", "health_pip_full",
               "hud_plate", "hud_portrait", "hud_portrait_back", "hud_icons", "level_badge", "ability_slot",
               "cooldown_mask", "status_frame", "party_frame", "nameplate"),

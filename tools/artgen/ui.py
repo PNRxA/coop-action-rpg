@@ -281,7 +281,6 @@ def build(out_root):
     singles["tooltip"] = _ui2.tooltip()
     singles["nameplate"] = _ui2.nameplate()
     singles["party_frame"] = _ui2.party_frame()
-    singles["menu_background"] = _ui2.menu_background(out_root)
     for k in list(singles)[11:]:
         Image.fromarray(singles[k], "RGBA").save(os.path.join(d, k + ".png"))
     meta["nine_slice"] = {"panel": {"path": "res://assets/ui/panel.png", "margins": [6, 6, 6, 6]},
@@ -308,7 +307,7 @@ def build(out_root):
     meta["party_frame"] = {"path": "res://assets/ui/party_frame.png", "size": [80, 24], "portrait_rect": [3, 3, 18, 18],
                            "name_rect": [24, 4, 52, 6], "hp_rect": [24, 12, 52, 4], "mana_rect": [24, 17, 52, 4]}
     meta["menu_background"] = {"path": "res://assets/ui/menu_background.png", "size": [640, 360],
-                               "note": "left ~260px kept dark for menu buttons; no logo"}
+                               "note": "left ~260px kept dark for the menu; both side edges end in the same dark, so it tiles; no logo"}
     meta["icon_note"] = "Icons are full colour in a default dye; engine may modulate cloth items to match dye."
     with open(os.path.join(d, "ui.json"), "w") as f:
         json.dump(meta, f, indent=2)

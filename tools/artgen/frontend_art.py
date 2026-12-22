@@ -518,51 +518,6 @@ def card(selected):
     return p.rgba
 
 
-def title_emblem():
-    """48x40 emblem above the title: a hanging lantern between two moss-hung crystal shards."""
-    p = Painter(48, 40)
-    # shards
-    for (x, lean) in ((9, -1), (39, 1)):
-        s = p.poly([(x - 4, 38), (x + 4, 38), (x + 2 + lean * 2, 14), (x + lean * 3, 6),
-                    (x - 2 + lean * 2, 14)])
-        p.seg(s, TEAL_R, top=1, bottom=1, back=1, back_dir=-lean)
-        p.put(p.line((x + lean, 12), (x + lean * 2, 30)) & s, AQUA)
-        moss = p.ell(x, 37, 5, 2.5)
-        p.seg(moss, LEAF_R, top=1, bottom=0, back=0)
-    # chain + lantern
-    p.put(p.rect(23, 0, 24, 7), STEEL_D)
-    for y in (1, 4):
-        p.put(p.px(23, y) | p.px(24, y + 1), STEEL_L)
-    cap = p.poly([(17, 13), (31, 13), (27, 8), (21, 8)])
-    p.seg(cap, GOLD_R, top=1, bottom=0, back=1)
-    glass = p.rect(18, 14, 29, 28)
-    p.put(R.dilate(glass) & ~glass, INK)
-    p.put(glass, AMBER)
-    p.put(p.ell(23.5, 22, 4.5, 6), CREAM)
-    p.put(p.ell(23.5, 23, 2, 3), WHITE)
-    for x in (18, 29):
-        p.put(p.rect(x, 14, x, 28), GOLD_D)
-    p.put(p.rect(23, 14, 24, 28) & ~p.ell(23.5, 22, 4.5, 6), GOLD)
-    base = p.rect(16, 29, 31, 31)
-    p.seg(base, GOLD_R, top=1, bottom=1, back=1)
-    p.put(p.rect(21, 32, 26, 33), GOLD_D)
-    return p.rgba
-
-
-def divider():
-    """64x5 ornamental rule under the title."""
-    p = Painter(64, 5)
-    line = p.rect(2, 2, 61, 2)
-    p.put(line, GOLD_D)
-    p.put(p.rect(10, 2, 53, 2), GOLD)
-    d = p.poly([(32, 0), (34.5, 2.5), (32, 5), (29.5, 2.5)])
-    p.put(R.dilate(d) & ~d & p.rect(0, 0, 63, 4), INK)
-    p.put(d, AMBER)
-    for x in (2, 61):
-        p.put(p.px(x, 1) | p.px(x, 3), GOLD_D)
-    return p.rgba
-
-
 def build(out_root):
     d = os.path.join(out_root, "ui")
     os.makedirs(d, exist_ok=True)
@@ -589,12 +544,12 @@ def build(out_root):
         "chat_bubble": chat_bubble(), "chat_tail": chat_tail(),
         "wheel_slot": wheel_slot(False), "wheel_slot_active": wheel_slot(True),
         "card": card(False), "card_selected": card(True),
-        "title_emblem": title_emblem(), "title_divider": divider(),
     }
     for k, v in singles.items():
         save(k, v)
     meta["singles"] = {k: {"path": f"res://assets/ui/{k}.png", "size": [v.shape[1], v.shape[0]]}
                        for k, v in singles.items()}
+    meta["singles"]["title_logo"] = {"path": "res://assets/ui/title_logo.png", "size": [236, 84]}      # redraw/ui_title.py
     meta["nine_slice"] = {
         "level_badge": {"path": "res://assets/ui/level_badge.png", "margins": [4, 4, 4, 4]},
         "hud_plate": {"path": "res://assets/ui/hud_plate.png", "margins": [6, 6, 6, 6]},

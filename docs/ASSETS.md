@@ -311,8 +311,10 @@ when present (missing ones fall back to flat colours):
   `cooldown_mask.png` (radial sweep), `status_frame.png`, `hud_icons.png` (10x10: coin, points,
   fury, solo, online, connecting, host, zone, offline, chat, potion), `emotes.png` (18x18 speech
   bubbles, index = emote id in `logic/social.rs`), `chat_bubble.png` + `chat_tail.png`,
-  `wheel_slot(_active).png`, `card(_selected).png` (save slots), `title_emblem.png`,
-  `title_divider.png`. The title screen and character select reuse `menu_background.png`.
+  `wheel_slot(_active).png`, `card(_selected).png` (save slots), `title_logo.png`
+  (236x84 wordmark, `redraw/ui_title.py`). Every front-end screen and the letterbox border use
+  `menu_background.png` (same file; left 260 px dark for the menu, light spots mirrored in
+  `nodes/title_fx.rs`).
 - Fonts: `pixel_font_bold.png` and `pixel_font_outline.png` are imported as image fonts too
   (`font_data_image`, like the regular one).
 - Kit icons (`tools/artgen/kit_art.py`, appended to the atlas): `ability_<id>` badges (one per

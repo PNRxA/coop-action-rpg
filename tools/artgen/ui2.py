@@ -1,8 +1,6 @@
 """Round-2 UI: icons for every new equippable part + more loot, slot placeholders,
-rarity frames, XP/HP bars, tabs, tooltip, party frame, menu background."""
+rarity frames, XP/HP bars, tabs, tooltip, party frame."""
 from __future__ import annotations
-
-import math
 
 import numpy as np
 
@@ -455,50 +453,3 @@ def party_frame():
         p.put(bar, NIGHT)
     p.put(p.rect(24, 4, 75, 9), hx("2a2140"))
     return p.rgba
-
-
-def menu_background(root):
-    """640x360 title/menu backdrop (no logo): ruins far+mid layers, a ledge with a lit shrine,
-    heavy vignette leaving the centre-left clear for menu buttons."""
-    import os
-    from PIL import Image
-    from redraw import ruins_props
-    far = np.array(Image.open(os.path.join(root, "backgrounds", "ruins_bg_far.png")).convert("RGBA")).astype(np.float32)
-    mid = np.array(Image.open(os.path.join(root, "backgrounds", "ruins_bg_mid.png")).convert("RGBA")).astype(np.float32)
-    img = far.copy()
-    a = mid[..., 3:4] / 255.0
-    img[..., :3] = mid[..., :3] * a + img[..., :3] * (1 - a)
-    H, W = 360, 640
-    Y, X = np.mgrid[0:H, 0:W].astype(np.float32)
-    # foreground ledge silhouette on the right, running out to the left
-    ledge = Y > 270 + 20 * np.sin(X / 47.0) - np.clip((X - 360) * 0.25, 0, 60) + np.clip(430 - X, 0, None) ** 2 * 0.004
-    ledge |= Y > 330 + 6 * np.sin(X / 23.0)
-    img[ledge, :3] = np.array(hx("120e1c")[:3])
-    # its edge catches the shrine's light: moss, thinning out with the distance
-    rim = ledge & ~np.roll(ledge, 1, axis=0) & (Y > 0)
-    for reach, thick, col in ((150, 2, "1a2c30"), (84, 2, "23463c"), (40, 1, "3a6e4c")):
-        m = np.abs(X - 536) < reach
-        for k in range(thick):
-            img[np.roll(rim, k, axis=0) & m, :3] = np.array(hx(col)[:3])
-    shrine = ruins_props.shrine(2).rgba.astype(np.float32)
-    sx, sy = 520, int(270 + 20 * np.sin(520 / 47.0) - 40) - 46
-    sh = shrine[..., 3:4] / 255.0
-    img[sy:sy + 48, sx:sx + 32, :3] = shrine[..., :3] * sh + img[sy:sy + 48, sx:sx + 32, :3] * (1 - sh)
-    # soft teal light pool from the shrine (dithered, banded)
-    d = np.hypot(X - (sx + 16), (Y - (sy + 14)) * 1.3)
-    for r, k in ((110, 0.06), (75, 0.10), (42, 0.16)):
-        m = (d < r) & (((X.astype(int) + Y.astype(int)) % 2 == 0) | (d < r * 0.8)) & ~ledge
-        img[m, :3] = img[m, :3] * (1 - k) + np.array(AQUA[:3]) * k
-    # vignette in 4 dithered bands
-    vx = (X - W * 0.55) / (W * 0.62)
-    vy = (Y - H * 0.5) / (H * 0.62)
-    v = np.hypot(vx, vy)
-    bayer = np.array([[0, 2], [3, 1]], dtype=np.float32)[(Y.astype(int) % 2), (X.astype(int) % 2)] / 4.0
-    for lvl, k in ((0.75, 0.25), (0.9, 0.45), (1.05, 0.65), (1.2, 0.8)):
-        m = v + bayer * 0.08 > lvl
-        img[m, :3] = img[m, :3] * (1 - k) + np.array(NIGHT[:3]) * k
-    # left-side menu-safe zone darkening
-    t = np.clip((300 - X) / 160.0, 0, 1)            # an even fade: a dither here cuts vertical stripes
-    img[..., :3] *= 1 - 0.28 * np.floor(t * 16)[..., None] / 16
-    img[..., 3] = 255
-    return img.clip(0, 255).astype(np.uint8)
