@@ -738,6 +738,54 @@ impl ZoneProps {
         out
     }
 
+    /// Where hazards and moving floors are right now, for the debug view: (box, what, live).
+    pub fn debug_boxes(&self, clock: f64, mut f: impl FnMut(Rect, &'static str, bool)) {
+        use crate::logic::wind::Stage;
+        for p in &self.props {
+            let left = p.pos.x - TILE / 2.0;
+            match &p.kind {
+                Kind::Gate { .. } => f(Rect::from_feet(p.pos, 22.0, 42.0), "gate", !p.done),
+                Kind::Spikes { hitbox } => f(*hitbox, "spikes", true),
+                Kind::Vent {
+                    period,
+                    phase,
+                    height,
+                    ..
+                } => f(
+                    Rect::from_feet(p.pos, 12.0, *height * TILE),
+                    "vent",
+                    vent_stage(clock, *period, *phase) == 2,
+                ),
+                Kind::Crumble { stage, .. } => f(
+                    Rect::new(left, p.pos.y, TILE, 6.0),
+                    "crumble",
+                    *stage != CrumbleStage::Gone,
+                ),
+                Kind::Conveyor => f(Rect::new(left, p.pos.y - 7.0, TILE, 8.0), "conveyor", true),
+                Kind::Platform { body, .. } => {
+                    let at = super::lv(body.get_global_position());
+                    f(Rect::new(at.x - 23.0, at.y, 46.0, 6.0), "platform", true);
+                }
+                Kind::Gust { current, .. } => {
+                    f(current.area, "gust", current.stage(clock) == Stage::Blowing);
+                }
+                Kind::Updraft { current, .. } => {
+                    f(
+                        current.area,
+                        "updraft",
+                        current.stage(clock) == Stage::Blowing,
+                    );
+                }
+                _ => {}
+            }
+        }
+    }
+
+    /// Opened, pulled, broken or lit already? (By id; false for props without a state.)
+    pub fn is_done(&self, id: &str) -> bool {
+        self.props.iter().any(|p| p.id == id && p.done)
+    }
+
     /// Feet of the Trial Gate / a trial bell, if the zone has one.
     pub fn trial_spot(&self, bell: bool) -> Option<V2> {
         self.props
@@ -847,6 +895,19 @@ impl ZoneProps {
         self.props
             .iter()
             .filter(|p| matches!(p.kind, Kind::Lever { .. }))
+            .map(|p| p.id.as_str())
+    }
+
+    /// Ids of the closed gates a player can open (levers, cleared rooms), not a boss arena's or a
+    /// trial's.
+    pub fn closed_gate_ids(&self) -> impl Iterator<Item = &str> {
+        self.props
+            .iter()
+            .filter(|p| {
+                !p.done
+                    && matches!(&p.kind, Kind::Gate { trigger, .. }
+                        if !matches!(trigger, GateTrigger::Boss | GateTrigger::Trial(_)))
+            })
             .map(|p| p.id.as_str())
     }
 

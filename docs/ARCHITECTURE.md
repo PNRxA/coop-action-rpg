@@ -427,6 +427,13 @@ Rooms are instanced zones built from their id (`lodge-<owner id>`); the owner's 
 authority for the layout, and receivers validate every layout. See
 [LODGINGS.md](LODGINGS.md#networking-and-saves-protocol-v16).
 
+## Developer tools (protocol v17)
+
+One event was appended: `Dev { line }`, a console command for the zone's enemy authority or for
+everyone in the sender's zone. The relay routes it like any zone event. Receivers accept one short
+line, only of the world commands, and only with their developer tools on. See
+[DEVTOOLS.md](DEVTOOLS.md#playing-with-friends).
+
 ## Scaling notes / future work
 
 - The hub uses one mutex for all worlds; critical sections are short and I/O-free. Shard by world

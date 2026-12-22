@@ -76,6 +76,19 @@ pub(super) fn start_fight(b: &mut EnemyBrain) {
     });
 }
 
+/// Developer tools: puts a boss just before phase `n`, so that the next hit starts it with all
+/// its cues (`1`: asleep at full health, the hit starts the fight). `n` must exist.
+pub(super) fn before_phase(b: &mut EnemyBrain, n: u8) {
+    b.reset_state();
+    b.hp = b.max_hp;
+    if n >= 2 {
+        let t = &b.def.ai.boss.phase_thresholds;
+        let frac = t.get(usize::from(n) - 2).copied().unwrap_or(1.0);
+        b.phase = n - 1;
+        b.hp = ((b.max_hp as f32 * frac).floor() as i32).max(3);
+    }
+}
+
 /// After damage was applied (alive): wake up, stagger meter, phase changes.
 pub(super) fn on_hit(b: &mut EnemyBrain) {
     let def = b.def;
