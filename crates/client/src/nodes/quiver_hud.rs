@@ -101,6 +101,7 @@ impl QuiverHud {
         let mut pips = QuiverPips::new_alloc();
         pips.set_position(POS);
         pips.set_mouse_filter(MouseFilter::IGNORE);
+        super::display::hang(&mut pips.clone().upcast(), true);
         root.add_child(&pips);
         layer.add_child(&root);
         Self { root, pips }

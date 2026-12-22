@@ -6,7 +6,7 @@
 zone shardcrown_arena
 name Shardcrown Arena
 biome crystal
-map -56 94
+map -250 30
 exit 1 cinder_gate 2
 exit 2 glimmer_hall 3
 legend a sign Beyond lies the Shardcrown's rest. Steel yourself.

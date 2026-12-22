@@ -172,8 +172,8 @@ soak. Monkeys: 0 problems (stuck player / bad numbers), 0 errors, saves load.
 
 ### Stages that failed only under load
 
-Three co-op smoke stages failed when the machine was overloaded (load > 12) and passed alone;
-all three were the test, not the game:
+These smoke stages failed in full runs (load > 12) and passed alone; each time it was the test,
+not the game:
 
 - `coop-eight` ("remote players jumped"): the jump metric divided a remote player's on-screen
   step by the *observer's* physics step (1/60 s) while the interpolation follows the wall
@@ -187,6 +187,20 @@ all three were the test, not the game:
   slow client could take them all inside one 18 s roam leg). The authority now logs each roam
   leg it sets (`[event] quarry roams leg=...`); the stage requires two different targets and
   takes the quarry's positions from all three clients.
+- `world-event-hunt` again ("why=time": 728 of 1029 damage in its 150 s): the window follows the
+  wall clock, the fight slows down with the machine, and the escort, which keeps coming, draws
+  the bots' blows. The window is now 600 s, and the stage picks the schedule's period so that a
+  hunt starts seconds after launch instead of up to a whole period later.
+- `dev-character` ("nothing hit the bot without god mode"; chance, not load): a fight bot's blows
+  stagger its foe, so in 25 s it was bitten once or never, and one-hit kills left god mode
+  nothing to prove. God mode is now judged on a player standing still among four grubs, bitten
+  before and after it; one-hit kills keep a fight of their own.
+- `ranged-pilot` ("the sweep never ended"; chance, not load): Up aims a bow, and talks beside a
+  townsperson. The pilot opened Jory's talk, its jump chose "Let's trade" and it stood in the shop
+  until the frames ran out. It now leaves a talk or a station it has opened.
+- `boss3` ("missing summoned", 2 of 27 runs; chance, not load): the bot felled the Soughmother in
+  some 35 blows, now and then before she had summoned in any fight. Its blows are weaker now
+  (`--hit-mul` 25 instead of 90) and the run longer: 2 to 11 summons in each of eight runs.
 
 ## Budgets
 

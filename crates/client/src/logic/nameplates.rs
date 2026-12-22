@@ -42,6 +42,9 @@ pub struct Placed {
 pub struct Buffers {
     order: Vec<usize>,
     taken: Vec<[f32; 4]>,
+    /// Other text over the world (x, y, w, h), e.g. what an NPC says: names climb over it or
+    /// hide, except urgent ones.
+    pub reserved: Vec<[f32; 4]>,
 }
 
 fn overlaps(a: [f32; 4], b: [f32; 4]) -> bool {
@@ -73,7 +76,8 @@ pub fn declutter(plates: &[Plate], max: usize, buf: &mut Buffers, out: &mut Vec<
         }
         for rows in 0..=MAX_STACK {
             let r = [p.x - p.w / 2.0, p.top - f32::from(rows) * ROW_H, p.w, p.h];
-            if buf.taken.iter().all(|t| !overlaps(*t, r)) {
+            let other = !p.urgent && buf.reserved.iter().any(|t| overlaps(*t, r));
+            if !other && buf.taken.iter().all(|t| !overlaps(*t, r)) {
                 buf.taken.push(r);
                 out[i] = Placed { shown: true, rows };
                 if !p.urgent {
@@ -114,6 +118,23 @@ mod tests {
                 shown: true,
                 rows: 0
             }));
+    }
+
+    #[test]
+    fn names_keep_clear_of_a_bark() {
+        let mut out = Vec::new();
+        let mut buf = Buffers::default();
+        // One line over a name's row: the name climbs. Three rows: it hides, unless downed.
+        buf.reserved.push([-40.0, -62.0, 80.0, 9.0]);
+        let mut p = [plate(0.0, 1.0)];
+        declutter(&p, MAX_NAMES, &mut buf, &mut out);
+        assert_eq!((out[0].shown, out[0].rows), (true, 2));
+        buf.reserved[0] = [-40.0, -90.0, 80.0, 40.0];
+        declutter(&p, MAX_NAMES, &mut buf, &mut out);
+        assert!(!out[0].shown);
+        p[0].urgent = true;
+        declutter(&p, MAX_NAMES, &mut buf, &mut out);
+        assert_eq!((out[0].shown, out[0].rows), (true, 0));
     }
 
     #[test]

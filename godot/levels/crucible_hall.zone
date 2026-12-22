@@ -3,7 +3,7 @@
 zone crucible_hall
 name Crucible Hall
 biome foundry
-map -240 36
+map -540 -100
 exit 1 bellows_shaft 1
 exit 2 wraith_arena 1
 legend G gate room=40 latch

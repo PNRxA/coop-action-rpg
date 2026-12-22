@@ -3,7 +3,7 @@
 zone ember_vault
 name Ember Vault
 biome foundry
-map -310 70
+map -740 -6
 exit 1 bellows_shaft 3
 legend E enemy cinderpot elite
 legend D chest

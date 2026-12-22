@@ -208,7 +208,9 @@ controller (no double jump, no wall jump) and fails if an exit, chest, shrine, w
 station, resource node or NPC can't be reached; `quest_objectives_npcs_and_node_tiers_are_reachable`
 also checks every quest objective's place, every NPC placement and that each gathering skill
 has a reachable node of every tier (`REACH_ZONE=<id> cargo test -p coop-client --lib
-dbg_map -- --ignored --nocapture` prints a zone with its reachable spots).
+dbg_map -- --ignored --nocapture` prints a zone with its reachable spots). `--lib rest_walk --
+--nocapture` prints how far it is between rest points along the main quests, and fails when a
+stretch gets too long ([LEVELS.md](LEVELS.md#rest-points)).
 `cargo run --release -p coop-server --example soak -- ws://127.0.0.1:<port> 100 4 30 <pid>`
 runs 100 fake clients against a server and reports its CPU and peak memory;
 `cargo run --release -p coop-server --example crowd -- ws://127.0.0.1:<port> 30 20 <pid>` puts

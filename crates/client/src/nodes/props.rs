@@ -26,6 +26,8 @@ const SPIKE_DAMAGE: i32 = 3;
 /// player touching the merchant / a station sprite got no prompt; hub props are 3 tiles apart,
 /// so 20 px never lets two prompts overlap.
 pub(crate) const REACH: f32 = 20.0;
+/// The forge's own reach: Bran, whom you talk to through it, stands two tiles beside it.
+const FORGE_REACH: f32 = 36.0;
 
 /// What the props did this tick; the game reacts (heal, loot, travel menus, signals...).
 #[derive(Debug, Clone, PartialEq)]
@@ -319,10 +321,11 @@ fn sheet_for(kind: &ObjKind) -> Option<(&'static str, &'static str)> {
     })
 }
 
-/// Sheet of a gate: the biome's own `gate_<biome>` if the manifest has it, else `gate` (ruins).
-fn gate_sheet(biome: &str, has: impl Fn(&str) -> bool) -> String {
-    let own = format!("gate_{biome}");
-    if has(&own) { own } else { "gate".into() }
+/// Sheet of a prop that looks different per biome (gate, signpost, waypoint): the biome's own
+/// `<sheet>_<biome>` if the manifest has it, else the plain one (ruins).
+fn biome_sheet(sheet: &str, biome: &str, has: impl Fn(&str) -> bool) -> String {
+    let own = format!("{sheet}_{biome}");
+    if has(&own) { own } else { sheet.into() }
 }
 
 /// Row of `door_surround` (the piece of wall a door stands in) for a prop; a biome without a row
@@ -333,6 +336,21 @@ fn surround_row(kind: &ObjKind, biome: &'static str) -> Option<&'static str> {
         ObjKind::TrialGate => Some("trial"),
         ObjKind::Lodge(crate::logic::zone::LodgeObj::Door) => Some("lodge"),
         _ => None,
+    }
+}
+
+/// How close (px, horizontally) the player must be to use a prop.
+fn reach_of(kind: &Kind) -> f32 {
+    match kind {
+        Kind::Station(st) => station_reach(*st),
+        _ => REACH,
+    }
+}
+
+fn station_reach(st: Station) -> f32 {
+    match st {
+        Station::Forge => FORGE_REACH,
+        Station::Stash | Station::Board | Station::Mirror => REACH,
     }
 }
 
@@ -476,7 +494,9 @@ impl ZoneProps {
         let (key, anim) = sheet_for(&o.kind)?;
         let sheets = manifest(PROPS_MANIFEST);
         let key = match &o.kind {
-            ObjKind::Gate(_) => gate_sheet(biome, |k| sheets.contains_key(k)),
+            ObjKind::Gate(_) | ObjKind::Sign(_) | ObjKind::Waypoint => {
+                biome_sheet(key, biome, |k| sheets.contains_key(k))
+            }
             _ => key.to_owned(),
         };
         let mut node = Node2D::new_alloc();
@@ -1102,7 +1122,7 @@ impl ZoneProps {
                 Kind::Sign(_) => 24.0,
                 _ => continue,
             };
-            let c = Candidate::new(Source::Prop, i, p.pos, REACH).vertical(h, 8.0);
+            let c = Candidate::new(Source::Prop, i, p.pos, reach_of(&p.kind)).vertical(h, 8.0);
             if c.in_reach(feet) {
                 out.push(c);
             }
@@ -1114,9 +1134,10 @@ impl ZoneProps {
         let mut ev = Vec::new();
         let pb = ctx.player_box;
         let feet = ctx.player_feet;
-        let near = |pos: V2, h: f32| {
-            (pos.x - feet.x).abs() <= REACH && feet.y > pos.y - h && feet.y < pos.y + 8.0
+        let within = |pos: V2, reach: f32, h: f32| {
+            (pos.x - feet.x).abs() <= reach && feet.y > pos.y - h && feet.y < pos.y + 8.0
         };
+        let near = |pos: V2, h: f32| within(pos, REACH, h);
         let mut prompt: Option<&'static str> = None;
         let mut pulled: Vec<char> = std::mem::take(&mut self.pending_pulls);
         let alive = ctx.player_alive;
@@ -1574,7 +1595,7 @@ impl ZoneProps {
                     }
                 }
                 Kind::Station(st) => {
-                    let close = alive && near(p.pos, 40.0);
+                    let close = alive && within(p.pos, station_reach(*st), 40.0);
                     if close {
                         my_prompt = Some(match st {
                             Station::Forge => "Up: use the forge",
@@ -1639,11 +1660,56 @@ mod tests {
     use crate::logic::zone::{Biome, LodgeObj};
 
     #[test]
-    fn a_gate_takes_its_biomes_sheet_or_the_plain_one() {
+    fn a_prop_takes_its_biomes_sheet_or_the_plain_one() {
         let has = |k: &str| ["gate", "gate_crystal"].contains(&k);
-        assert_eq!(gate_sheet("crystal", has), "gate_crystal");
-        assert_eq!(gate_sheet("ruins", has), "gate");
-        assert_eq!(gate_sheet("a_new_biome", has), "gate");
+        assert_eq!(biome_sheet("gate", "crystal", has), "gate_crystal");
+        assert_eq!(biome_sheet("gate", "ruins", has), "gate");
+        assert_eq!(biome_sheet("gate", "a_new_biome", has), "gate");
+    }
+
+    #[test]
+    fn a_keeper_stands_in_reach_of_the_station_they_are_talked_to_through() {
+        use crate::logic::quests::data::{OpenScreen, quests};
+        let dir = concat!(env!("CARGO_MANIFEST_DIR"), "/../../godot/levels");
+        let w = crate::logic::world::WorldDef::load_dir(std::path::Path::new(dir)).unwrap();
+        let hub = w.zone("hub").unwrap();
+        let mut seen = 0;
+        for o in &hub.objects {
+            let ObjKind::Npc(id) = &o.kind else { continue };
+            let st = match quests().npc(id).unwrap().station {
+                Some(OpenScreen::Forge) => Station::Forge,
+                Some(OpenScreen::Stash) => Station::Stash,
+                Some(OpenScreen::Board) => Station::Board,
+                Some(OpenScreen::Shop) | None => continue,
+            };
+            let at = hub.objects.iter().find(|s| s.kind == ObjKind::Station(st));
+            let gap = (at.unwrap().feet().x - o.feet().x).abs();
+            assert!(
+                gap <= station_reach(st),
+                "{id}: {gap} px from their station"
+            );
+            seen += 1;
+        }
+        assert_eq!(seen, 3);
+    }
+
+    #[test]
+    fn shipped_signposts_and_waypoints_share_one_layout() {
+        let text = include_str!("../../../../godot/assets/props/props.json");
+        let (sheets, _) = parse_manifest(text).unwrap();
+        for name in ["signpost", "waypoint"] {
+            let plain = &sheets[name];
+            for biome in Biome::ALL {
+                let key = biome_sheet(name, biome.id(), |k| sheets.contains_key(k));
+                assert_eq!(key == name, biome == Biome::Ruins, "{key}");
+                let own = &sheets[key.as_str()];
+                assert_eq!((own.cell, own.anchor), (plain.cell, plain.anchor));
+                for (anim, a) in &plain.animations {
+                    let b = &own.animations[anim];
+                    assert_eq!((a.row, a.frames, a.fps), (b.row, b.frames, b.fps));
+                }
+            }
+        }
     }
 
     #[test]
@@ -1652,7 +1718,7 @@ mod tests {
         let (sheets, _) = parse_manifest(text).unwrap();
         let plain = &sheets["gate"];
         for biome in Biome::ALL {
-            let g = &sheets[gate_sheet(biome.id(), |k| sheets.contains_key(k)).as_str()];
+            let g = &sheets[biome_sheet("gate", biome.id(), |k| sheets.contains_key(k)).as_str()];
             assert_eq!((g.cell, g.anchor), (plain.cell, plain.anchor));
             assert_eq!(g.rect("collision"), plain.rect("collision"));
         }

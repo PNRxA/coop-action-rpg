@@ -3,7 +3,7 @@
 zone prism_chimney
 name Prism Chimney
 biome crystal
-map 128 32
+map 140 -106
 exit 1 rootwound 2
 exit 2 echo_pools 2
 legend q platform 0 -7 26

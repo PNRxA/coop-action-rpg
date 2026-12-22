@@ -16,6 +16,8 @@ use super::theme;
 /// Top-left corner of the tracker (under the player frame and the status row).
 const POS: Vector2 = Vector2::new(6.0, 76.0);
 const WIDTH: f32 = 168.0;
+/// Top of the quest banner, or lower under a tall stack of toasts.
+const BANNER_Y: f32 = 116.0;
 /// Seconds without a change before the tracker folds (Auto mode).
 pub const FOLD_SECS: f32 = 12.0;
 
@@ -81,18 +83,22 @@ impl QuestHud {
         root.add_child(&panel);
         let mut banner = label("", theme::COL_ACCENT);
         banner.add_theme_font_size_override("font_size", theme::FONT);
-        // Below the toast column (30..110) so a level-up and a new quest never stack.
-        banner.set_position(Vector2::new(120.0, 116.0));
+        // Below the toast column, so a level-up and a new quest never stack.
+        banner.set_position(Vector2::new(120.0, BANNER_Y));
         banner.set_size(Vector2::new(400.0, 14.0));
         banner.set_horizontal_alignment(godot::global::HorizontalAlignment::CENTER);
         banner.set_visible(false);
         root.add_child(&banner);
         let mut sub = label("", theme::COL_TEXT);
-        sub.set_position(Vector2::new(120.0, 130.0));
+        sub.set_position(Vector2::new(120.0, BANNER_Y + 14.0));
         sub.set_size(Vector2::new(400.0, 12.0));
         sub.set_horizontal_alignment(godot::global::HorizontalAlignment::CENTER);
         sub.set_visible(false);
         root.add_child(&sub);
+        super::display::yields(&mut panel.clone().upcast());
+        for l in [&banner, &sub] {
+            super::display::hang(&mut l.clone().upcast(), false);
+        }
         layer.add_child(&root);
         Self {
             root,
@@ -116,6 +122,15 @@ impl QuestHud {
         if v != self.suppressed {
             self.suppressed = v;
             self.update_panel_visibility();
+        }
+    }
+
+    /// Keeps the banner under the toasts (their bottom edge at `toasts`).
+    pub fn make_room(&mut self, toasts: Option<f32>) {
+        let y = toasts.map_or(BANNER_Y, |b| BANNER_Y.max(b + 2.0));
+        if self.banner_t > 0.0 && self.banner.get_position().y != y {
+            self.banner.set_position(Vector2::new(120.0, y));
+            self.sub.set_position(Vector2::new(120.0, y + 14.0));
         }
     }
 
@@ -211,7 +226,10 @@ impl QuestHud {
             self.good = theme::good();
             self.rebuild();
         }
-        self.idle += dt;
+        // (What changed is still to be read once it is back.)
+        if self.panel.get_modulate().a > 0.5 {
+            self.idle += dt;
+        }
         let fold = mode == TrackerMode::Auto && self.idle > FOLD_SECS;
         if fold != self.folded {
             self.folded = fold;

@@ -3,7 +3,7 @@
 zone hollow_drop
 name Hollow Drop
 biome crystal
-map 2 30
+map -38 -106
 exit 1 hub 3
 exit 2 glimmer_hall 1
 legend a sign Up: Lanternrest. Down: Glimmerdeep Hall.

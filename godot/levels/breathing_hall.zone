@@ -4,7 +4,7 @@
 zone breathing_hall
 name The Breathing Hall
 biome gale
-map -364 132
+map -343 117
 exit 1 banner_bridges 2
 exit 2 sough_arena 1
 legend s enemy galeshrike

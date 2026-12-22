@@ -3,7 +3,7 @@
 zone echo_pools
 name Echoing Pools
 biome crystal
-map 96 92
+map 110 6
 exit 1 glimmer_hall 2
 exit 2 prism_chimney 2
 exit 3 geode_hollow 1

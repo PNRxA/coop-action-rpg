@@ -14,13 +14,13 @@ conveyors, breakables and moving platforms.
 
 - **Cinderworks** (act 3, past the Lantern Colossus; its arena's west door opens once it is
   down): an abandoned ember-lit foundry of seven zones: the Gate, the Slag Galleries, the
-  Bellows Shaft, the secret Ember Vault, the Crucible Hall, the Great Kiln (boss) and the Cinder
+  Bellows Shaft (a shrine part-way up), the secret Ember Vault, the Crucible Hall, the Great Kiln (boss) and the Cinder
   Lift, a rest stop whose old lift is a shortcut back up to Lanternrest (its gate works from
   below only).
 - **The Galewell** (act 4, down the Cinder Lift's old shaft): a pale, wind-scoured chasm of
   carved spires, rope bridges and prayer cloth under a cold sky-glow, seven zones: the Sighing
   Stair, the Windbreak Gallery (waypoint, shrine, camp-fire, Corra, the Sounding well), the Chime
-  Spires (a vertical climb), the secret Hushed Reliquary, the Banner Bridges (spans over the
+  Spires (a vertical climb, a shrine at the top), the secret Hushed Reliquary, the Banner Bridges (spans over the
   chasm), the Breathing Hall (two room gates) and the Soughing Throat (boss). Its own movement:
   **gust lanes** (a pennant flutters for 0.9 s, then the wind shoves whoever is in the lane
   sideways for a moment; on the wall clock, like the vents; a dash cuts straight through) and
@@ -28,8 +28,8 @@ conveyors, breakables and moving platforms.
   and off). Falling off a bridge is not death: the chasm floor has ledges and updrafts back up.
 - **The Slackwater** (act 5, through the Soughing Throat's west door, which opens once the
   Soughmother is down): a sunless tidal sea of coral rock, salt crust and drowned lights, seven
-  zones: the Weeping Steps, Lantern Quay (waypoint, shrine, camp-fire, Hesper Marl), the Tidelocks
-  (a lock-shaft you ride up on the tide), Wreckers' Row, the secret Pearl Cellar, the Bell Deeps
+  zones: the Weeping Steps (a shrine half-way), Lantern Quay (waypoint, shrine, camp-fire, Hesper Marl), the Tidelocks
+  (a lock-shaft you ride up on the tide), Wreckers' Row (a shrine at the near end), the secret Pearl Cellar, the Bell Deeps
   and the False Harbour (boss). Its movement is **water**: basins rise and fall on the wall clock
   (a harbour bell rings 1.6 s before the tide turns). In deep water you float up to the surface,
   sink while holding Down and kick up with Jump; a jump from the surface is a full jump, so high

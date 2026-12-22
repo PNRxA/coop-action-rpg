@@ -3,7 +3,7 @@
 zone gale_stair
 name The Sighing Stair
 biome gale
-map -50 57
+map -112 -10
 exit 1 cinder_lift 3
 exit 2 windbreak_gallery 1
 legend s enemy galeshrike

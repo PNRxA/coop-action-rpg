@@ -507,6 +507,9 @@ impl Game {
         self.coop_markers(s);
         if !s.remotes.is_empty() {
             let me = s.player.bind().feet();
+            let reserved = &mut s.coop.plates.buf.reserved;
+            reserved.clear();
+            reserved.extend(s.quests.bark_rect());
             declutter_plates(&mut s.coop.plates, dt, me, s.remotes.values());
         }
         self.coop_player_interact(s);
@@ -832,8 +835,7 @@ impl Game {
             feet,
             &party,
             &lit,
-            // Left of the member list, with the legend under it.
-            Rect2::new(Vector2::new(12.0, 34.0), Vector2::new(346.0, 206.0)),
+            crate::nodes::world_map::PARTY_AREA,
             false,
         );
         w.root.add_child(&map);

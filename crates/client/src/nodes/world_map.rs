@@ -40,6 +40,11 @@ const AREA: Rect2 = Rect2 {
 /// Gap between the chart and the legend band; the band ends at `BAND_END`.
 const BAND_GAP: f32 = 6.0;
 const BAND_END: f32 = 350.0;
+/// The chart beside the Party window's member list, with only the symbols under it.
+pub const PARTY_AREA: Rect2 = Rect2 {
+    position: Vector2::new(12.0, 34.0),
+    size: Vector2::new(346.0, 274.0),
+};
 /// Left edge of the marks / quests box of the full-screen map (the party's box is left of it).
 const LEGEND_X: f32 = 298.0;
 /// Padding inside a legend box.
@@ -58,7 +63,7 @@ const INSET: f32 = 2.0;
 const PASSAGE: f32 = 1.5;
 const TITLE_H: f32 = 24.0;
 /// A name moves off its plate rather than cover more of it than this.
-const MAX_HIDDEN: f32 = 0.55;
+const MAX_HIDDEN: f32 = 0.3;
 
 const ART: &str = "res://assets/ui/map/";
 /// Nine-slice margins of the art.
@@ -385,10 +390,10 @@ fn place_names(
                     let on_others: f32 = near.iter().map(|p| overlap(rect, *p)).sum();
                     let on_marks: f32 = marks.iter().map(|m| overlap(rect, *m)).sum();
                     // Beside its plate is fine, away from it is not; nor is hiding it.
-                    let adrift = if touches(rect, *plate) { 0.0 } else { 40.0 };
+                    let adrift = if touches(rect, *plate) { 0.0 } else { 70.0 };
                     let hides = overlap(rect, *plate) / (plate.size.x * plate.size.y);
                     let cost = far
-                        + on_others * 0.08
+                        + on_others * 0.15
                         + on_marks * 100.0
                         + adrift
                         + (hides - MAX_HIDDEN).max(0.0) * 60.0;
@@ -436,6 +441,12 @@ fn place_names(
         out.extend(tag);
     }
     out
+}
+
+/// The order to place names in: the zone we are in, then the smallest plates (they have the
+/// least room).
+fn by_need(zones: &mut [(String, String, Rect2)], current: &str) {
+    zones.sort_by_key(|(id, _, p)| (id != current, (p.size.x * p.size.y) as i32));
 }
 
 /// `rows` cut to `room` lines: the last one says how many are left out.
@@ -710,8 +721,8 @@ fn draw_box(parent: &mut Gd<Control>, r: Rect2) {
     parent.add_child(&p);
 }
 
-/// The symbols with their words, in a grid; returns the y below it.
-fn draw_symbols(parent: &mut Gd<Control>, x: f32, y: f32, width: f32) -> f32 {
+/// The symbols with their words, in a grid.
+fn draw_symbols(parent: &mut Gd<Control>, x: f32, y: f32, width: f32) {
     let col = (width / LEGEND_COLS as f32).floor();
     for (i, m) in Mark::ALL.into_iter().enumerate() {
         let at = Vector2::new(
@@ -735,7 +746,6 @@ fn draw_symbols(parent: &mut Gd<Control>, x: f32, y: f32, width: f32) -> f32 {
             theme::dim(),
         ));
     }
-    y + Mark::ALL.len().div_ceil(LEGEND_COLS) as f32 * LEGEND_ROW
 }
 
 /// A list under the symbols, one line each, that never leaves `r`.
@@ -819,8 +829,8 @@ pub fn build(
 }
 
 /// [`build`] drawing the map into `area` (the Party window keeps the right side for its list);
-/// `footer`: the full-screen legend with the keys that close it. Without it the legend is one
-/// box as wide as `area`.
+/// `footer`: the full-screen legend with the keys that close it. Without it the legend is the
+/// symbols alone, as wide as `area`.
 #[allow(clippy::too_many_arguments)]
 pub fn build_in(
     world: &WorldDef,
@@ -910,12 +920,11 @@ pub fn build_in(
         rows.push(format!("{}  -  {}", m.name, z.name));
     }
 
-    // Names: the zone we are in first, then the smallest plates (they have the least room).
     let mut order: Vec<(String, String, Rect2)> = shown
         .iter()
         .map(|z| (z.id.clone(), z.name.clone(), chart.plate(z)))
         .collect();
-    order.sort_by_key(|(id, _, p)| (id != current, (p.size.x * p.size.y) as i32));
+    by_need(&mut order, current);
     let tags = place_names(&order, &taken, area, &|t| ty.tag(t));
     let mut names = holder("Names");
     for t in &tags {
@@ -952,13 +961,9 @@ pub fn build_in(
             Vector2::new(area.size.x, BAND_END - band_y),
         );
         draw_box(&mut sheet, b);
+        // Who is where stands in the member list beside the chart.
         let r = b.grow(-PAD);
-        let y = draw_symbols(&mut sheet, r.position.x, r.position.y - 1.0, r.size.x) + 1.0;
-        let list = Rect2::new(
-            Vector2::new(r.position.x, y),
-            Vector2::new(r.size.x, r.end().y - y),
-        );
-        draw_list(&mut sheet, list, rows, Mark::Party, theme::COL_CHAT);
+        draw_symbols(&mut sheet, r.position.x, r.position.y - 1.0, r.size.x);
     }
     let title = world.zone(current).map_or_else(
         || "World map".to_owned(),
@@ -1107,8 +1112,7 @@ mod tests {
     #[test]
     fn every_name_has_its_own_place() {
         let w = levels();
-        let small = Rect2::new(Vector2::new(12.0, 34.0), Vector2::new(346.0, 206.0));
-        for area in [AREA, small] {
+        for area in [AREA, PARTY_AREA] {
             let chart = Chart::new(&w, area);
             let zones: Vec<_> = w
                 .zones
@@ -1125,6 +1129,32 @@ mod tests {
             }
             let again = place_names(&zones, &[], area, &size);
             assert!(tags.iter().zip(&again).all(|(a, b)| a.rect == b.rect));
+        }
+    }
+
+    /// The world is laid out with room for its names (`map` lines of the level files): each one
+    /// sits on or beside its own plate and leaves most of every other plate in sight.
+    #[test]
+    fn names_stay_with_their_zones() {
+        let w = levels();
+        for area in [AREA, PARTY_AREA] {
+            let chart = Chart::new(&w, area);
+            let mut zones: Vec<_> = w
+                .zones
+                .values()
+                .map(|z| (z.id.clone(), z.name.clone(), chart.plate(z)))
+                .collect();
+            by_need(&mut zones, "hub");
+            for t in place_names(&zones, &[], area, &size) {
+                for (id, _, plate) in &zones {
+                    if *id == t.zone {
+                        assert!(touches(t.rect, *plate), "{t:?} is away from {plate:?}");
+                        continue;
+                    }
+                    let hidden = overlap(t.rect, *plate) / (plate.size.x * plate.size.y);
+                    assert!(hidden < 0.5, "{t:?} hides {hidden:.2} of {id} {plate:?}");
+                }
+            }
         }
     }
 

@@ -21,7 +21,7 @@ edge), the world-map rectangles don't overlap and every zone is reachable from t
 zone mossgate_walk           id: [a-z0-9_], must match the file name
 name Mossgate Walk           shown on the zone banner and world map
 biome ruins                  tileset + backdrop: ruins | crystal | foundry | gale
-map -80 4                    top-left of the zone in world tiles (world map layout)
+map -250 -164                top-left of the zone in world tiles (world map layout)
 start                        exactly one zone: where new players arrive (the hub)
 seed 7                       optional: decoration randomness (defaults to a hash of the id)
 decor none                   optional: turn off automatic grass/rocks/vines (default auto)
@@ -160,7 +160,7 @@ row-major grid order (boss minions included), so keep spawners stable once a zon
   between the vents and on the gallery, sparkmites over the chest, an anvilback on the floor;
   Slag Galleries (34) slagworms in the ash beds, an anvilback on the shelf, cinderpots,
   sparkmites by the loft; Bellows Shaft (36) slagworms at the bottom, an anvilback on a ledge,
-  cinderpots and sparkmites up the flue; Ember Vault (38) an elite cinderpot; Crucible Hall (38)
+  a shrine a few ledges over it, cinderpots and sparkmites up the flue; Ember Vault (38) an elite cinderpot; Crucible Hall (38)
   a room gate east (anvilbacks, slagworm, cinderpots, sparkmites); The Great Kiln (42) the
   Kilnwraith; Cinder Lift (40) a rest stop (waypoint, shrine), no enemies, whose floor shaft
   leads down to act 4.
@@ -169,21 +169,74 @@ row-major grid order (boss minions included), so keep spawners stable once a zon
   camp-fire, Corra, the Sounding well) a hushpiper with motes on the walkway, a reelhook, a
   galeshrike; Chime Spires (46) a vertical climb on both sides of a central spire (an updraft
   that breathes on the east side), galeshrikes, a hushpiper, a reelhook, a rotten-plank bridge
-  over the top and a secret wall to the Hushed Reliquary (49, an elite cairnwarden, two
+  over the top with a shrine at its east end, and a secret wall to the Hushed Reliquary (49, an elite cairnwarden, two
   chests); Banner Bridges (47) three spans with gust lanes and rotten planks, a cairnwarden pair
   on the middle span, reelhooks, galeshrikes, updrafts back up out of the chasm; Breathing Hall
   (48) two room-gated rooms (wardens, a hushpiper with motes, reelhooks, a galeshrike, a
   breathing updraft by the door, a long floor gust); the Soughing Throat (50) the Soughmother,
   two updrafts, five dormant minions (galeshrikes, hushmotes).
   Round 4, the Slackwater: Weeping Steps (51) a still pool that teaches floating, a tide that
-  lifts you over a wall, wicklures among the harbour lamps, ballastbacks on the long shelves;
+  lifts you over a wall, wicklures among the harbour lamps, ballastbacks on the long shelves, a shrine half-way
+  (on the ledge past that tide);
   Lantern Quay (52, the rest stop: waypoint, shrine, camp-fire, Marl) no fights; the Tidelocks
   (53) two lock-shafts on different phases, knelljellies and inkcuttles in the shafts, a lever
-  gate; Wreckers' Row (54) three hulks in a shallow tidal basin, oarsmen and a brinechoir on the
+  gate; Wreckers' Row (54) a shrine on the shore by the east door, then three hulks in a shallow tidal basin, oarsmen and a brinechoir on the
   middle deck, a secret wall down to the Pearl Cellar (55, the Ferrymaster, two chests); Bell
   Deeps (56) two room-gated halls around a tide, a galeshrike in the gallery over them, a
   shrine before the boss; the False Harbour (58) the Falselight, a flood basin over the whole
   arena, five dormant minions.
+
+### Rest points
+
+Fallen foes return only when someone rests, and a rest is the only free heal, so the walk from one
+shrine or waypoint to the next is one breath of the game. `cargo test -p coop-client --lib
+rest_walk -- --nocapture` walks the main quests in order (errands and the way back included) with
+the player bot's planner, i.e. the real movement controller without double or wall jump, shut
+lever gates solid until their lever is pulled, and prints the table below (`--include-ignored`
+adds the side zones).
+
+- **Tiles**: every hop as a straight line, up and down included. Waiting for a tide isn't in it.
+- **Foes**: regular enemies whose aggro range the way crosses with no rock between, and those a
+  room gate waits for; each once per stretch, since they stay down until the next rest.
+- A rest point up to 24 tiles there and back off the way counts as on it.
+
+**The rule**: a stretch gets a shrine when it is more than about half as long again as the longest
+one that plays well without (Glimmerdeep Hall to the Geode Hollow, 207 tiles): **310 tiles**, or
+when it has more foes than the busiest of those (**14**, the Banner Bridges). The test fails past
+either. Mossgate Walk stays as it is: 145 tiles and 7 foes to the belfry's shrine. Put a shrine
+where no foe's aggro range reaches from its rounds (the test checks this too), on a ledge off the
+fight floor. `travel to ally` arrives there in a zone without a waypoint, and whoever falls comes
+back there, so mind on which side of a gate it stands (none of the four below shares its zone with
+one; the lever gates before the Bellows Shaft and Wreckers' Row open from that side too).
+
+Four shrines came from it: Bellows Shaft (23,66), Chime Spires (23,7), Weeping Steps (7,16) and
+Wreckers' Row (130,31). Stretches under 100 tiles are left out:
+
+| Stretch | Before: tiles / foes | After: tiles / foes |
+| --- | --- | --- |
+| Lanternrest, Mott in the belfry and back | 132 / 2 | same |
+| Lanternrest to the Sunken Belfry | 145 / 7 | same |
+| Glimmerdeep Hall, Sister Fen, Geode Hollow | 207 / 13 | same |
+| Cinderworks Gate, Slag Galleries (lever), Bellows Shaft, Ember Vault and back | 643 / 16 | 309 / 11 + 135 / 3 + 199 / 5 |
+| Cinderworks Gate, Slag Galleries, Bellows Shaft, Crucible Hall, Great Kiln | 452 / 19 | 222 / 7 + 230 / 12 |
+| Windbreak Gallery, over the Chime Spires' bridge and back | 310 / 5 | 156 / 5 + 176 / 5 |
+| Windbreak Gallery, Chime Spires, Hushed Reliquary and back | 388 / 6 | 156 / 5 + 54 / 1 + 178 / 5 |
+| Banner Bridges to the Breathing Hall | 184 / 14 | same |
+| Soughing Throat, Weeping Steps, Lantern Quay | 365 / 8 | 151 / 2 + 230 / 6 |
+| Lantern Quay, Tidelocks (lever), Dregs in Wreckers' Row and back | 503 / 10 | 227 / 7 + 277 / 8 |
+| Lantern Quay, Tidelocks, Wreckers' Row, Bell Deeps | 431 / 18 | 162 / 5 + 268 / 13 |
+
+Side zones, which no main quest needs:
+
+| Stretch | Before: tiles / foes | After: tiles / foes |
+| --- | --- | --- |
+| Lanternrest, Rootwound, Prism Chimney | 106 / 7 | same |
+| Prism Chimney, Echoing Pools, Geode Hollow | 137 / 9 | same |
+| Lantern Quay, Tidelocks, Wreckers' Row, Pearl Cellar, back up, Bell Deeps | 558 / 18 | 162 / 5 + 396 / 13 |
+
+(The Pearl Cellar trip is optional and stays long. The Ember
+Vault and the Hushed Reliquary are on the main quests, so they are in the first table. The Ivy
+Cistern has its own waypoint.)
 
 NPC placements (`npc`): Lanternrest has Wick by the shrine, Hask / Odile / Bran beside their
 stations, and spots for Tamsin, Fen, Nell and Mott that fill as the story goes; Tamsin waits in
@@ -247,7 +300,8 @@ events have no travel of their own. No exit is locked by level or quest.
 
 ## Adding a zone
 
-1. Write `godot/levels/<id>.zone` (copy a similar zone). Pick a free `map` rectangle.
+1. Write `godot/levels/<id>.zone` (copy a similar zone). Pick a free `map` rectangle
+   with room for the name around it ([UI.md](UI.md), "World map").
 2. Add the matching `exit` line on the zone you connect to, and exit cells on both grids.
 3. `just levels`, then `godot --path godot -- --solo --zone=<id>` to walk it.
 4. Screenshots of every zone (needs a display; under CI use `xvfb-run` +
@@ -378,7 +432,8 @@ kindle, respawn point, and `WorldRested`: the world's fallen enemies return, see
 every lit waypoint (the start zone's is always lit), and **Travel to <ally> (<zone>)** for party
 members in other zones — you arrive at that zone's waypoint (or shrine) and, once the
 `ZoneWelcome` tells where they stand, right next to them. Shrines offer Rest and the ally
-travel. Current waypoints: Lanternrest, Glimmerdeep Hall, Ivy Cistern, Geode Hollow,
+travel. A zone has one shrine at most: arriving at an ally, quests and the rest itself look for
+*the* shrine of the zone. Current waypoints: Lanternrest, Glimmerdeep Hall, Ivy Cistern, Geode Hollow,
 Cinderworks Gate, Cinder Lift, Windbreak Gallery.
 
 Exploration moments — first visit to a zone, a secret wall found, a waypoint lit, a lever

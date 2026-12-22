@@ -7,6 +7,9 @@
 //! reachability check's wet world); how to get from one to the next is up to the pilot, which
 //! waits on the surface and lets the tide carry it (`Pilot::swim`).
 //!
+//! Moving platforms are no floor here: the reachability check has one at every place on its path
+//! at once, and the pilot, which can't wait for one, walked out onto the air over the pit.
+//!
 //! The graph is built lazily (a spot's hops are simulated the first time the search reaches
 //! it) and kept for the zone, so planning again after a knock-back is cheap.
 
@@ -42,9 +45,15 @@ impl Edge {
 /// walk, and a jump can fail).
 const JUMP_COST: f32 = 0.25;
 const DASH_COST: f32 = 0.35;
-/// Extra cost (s) of standing on spikes: a player rides the platform over a thorn pit rather
-/// than walking through it, and only crosses one when there is no other way.
+/// Extra cost (s) of standing on spikes: a player only walks through a thorn pit when there is
+/// no other way.
 const SPIKE_COST: f32 = 4.0;
+
+/// A two-jump hop is only planned if it also lands with the take-off this far (px) to either
+/// side and the second press this much (s) early or late: many work by the last pixel or frame
+/// in the simulation and slip when played with keys.
+const JUMP2_SLOP: f32 = 4.0;
+const JUMP2_LATE: f32 = 2.0 / 60.0;
 
 /// Highest climb (px) planned out of still water.
 const SWIM_CLIMB: f32 = 48.0;
@@ -57,11 +66,19 @@ pub struct Nav {
     basins: Vec<Tide>,
     params: MoveParams,
     pats: Vec<Pattern>,
+    /// The hops with a second jump in the air (none without the double jump).
+    pats2: Vec<Pattern>,
     edges: BTreeMap<Spot, Vec<Edge>>,
+    /// Two-jump hops to where no hop of `edges` leads from there.
+    edges2: BTreeMap<Spot, Vec<Edge>>,
     /// Extra cost per edge that failed in play (from, to) -> failures.
     failed: BTreeMap<(Spot, Spot), u32>,
     /// Standing spots on floor spikes.
     spikes: BTreeSet<Spot>,
+    /// Also stand on floors that lie inside a row (water, belts, moving platforms).
+    part_rows: bool,
+    /// Swimmers may sink a row (Down held). The pilot doesn't: it waits for the ebb.
+    sinks: bool,
     pub width: f32,
     /// The dry collider, shared with [`Eyes`].
     walls: Rc<Collider>,
@@ -87,6 +104,13 @@ impl Eyes {
 impl Nav {
     /// The planner for `z` with `blocked` cells solid (closed gates).
     pub fn new(z: &ZoneDef, params: MoveParams, blocked: &[(i32, i32)]) -> Self {
+        let mut z = z.clone();
+        z.objects
+            .retain(|o| !matches!(o.kind, ObjKind::Platform { .. }));
+        Self::build(&z, params, blocked)
+    }
+
+    fn build(z: &ZoneDef, params: MoveParams, blocked: &[(i32, i32)]) -> Self {
         let (mut c, mut dry) = match Collider::wet(z) {
             Some(wet) => (wet, Some(Collider::new(z))),
             None => (Collider::new(z), None),
@@ -97,6 +121,9 @@ impl Nav {
                 d.block(x, y);
             }
         }
+        let (pats2, pats) = patterns(params)
+            .into_iter()
+            .partition(|p| p.jump2_t.is_some());
         let spikes = z
             .objects
             .iter()
@@ -112,16 +139,31 @@ impl Nav {
             walls.block(x, y);
         }
         Self {
+            part_rows: dry.is_some(),
+            sinks: false,
             walls: Rc::new(walls),
             c,
             dry,
             basins: tide::tides(z),
             params,
-            pats: patterns(params),
+            pats,
+            pats2,
             edges: BTreeMap::new(),
+            edges2: BTreeMap::new(),
             failed: BTreeMap::new(),
             spikes,
             width: z.width as f32 * TILE,
+        }
+    }
+
+    /// Plans the way of a player who knows the place: over belts and moving platforms too (as if
+    /// they stood still wherever they pass), and down through water.
+    #[cfg(test)]
+    pub fn thorough(z: &ZoneDef, params: MoveParams, blocked: &[(i32, i32)]) -> Self {
+        Self {
+            part_rows: true,
+            sinks: true,
+            ..Self::build(z, params, blocked)
         }
     }
 
@@ -208,23 +250,71 @@ impl Nav {
         self.failed.clear();
     }
 
-    fn succ(&mut self, s: Spot) -> &[Edge] {
+    /// The hops from `s`, those with two jumps too if `double`.
+    fn succ(&mut self, s: Spot, double: bool) -> Vec<Edge> {
         if !self.edges.contains_key(&s) {
-            let e = self.expand(s);
+            let e = self.expand(s, &self.pats, &[]);
             self.edges.insert(s, e);
         }
-        &self.edges[&s]
+        let mut out = self.edges[&s].clone();
+        if double {
+            if !self.edges2.contains_key(&s) {
+                // (Out of water a jump is `Pilot::swim`'s business.)
+                let e = if self.afloat(s) {
+                    Vec::new()
+                } else {
+                    self.expand(s, &self.pats2, &out)
+                };
+                self.edges2.insert(s, e);
+            }
+            out.extend(&self.edges2[&s]);
+        }
+        out
     }
 
-    fn expand(&self, s: Spot) -> Vec<Edge> {
+    #[cfg(test)]
+    pub fn all_edges(&self) -> Vec<Edge> {
+        let all = self.edges.values().chain(self.edges2.values());
+        all.flatten().copied().collect()
+    }
+
+    /// Does the two-jump hop `p` from (x, f) end at `to` with a little to spare every way?
+    fn sturdy(&self, x: f32, f: f32, p: Pattern, to: Spot) -> bool {
+        [
+            (-JUMP2_SLOP, 0.0),
+            (JUMP2_SLOP, 0.0),
+            (0.0, -JUMP2_LATE),
+            (0.0, JUMP2_LATE),
+        ]
+        .into_iter()
+        .all(|(dx, late)| {
+            let x = x + dx;
+            if self.c.hits_solid(Collider::body(x, f)) || !self.c.on_floor(x, f) {
+                return true; // no take-off from there
+            }
+            let q = Pattern {
+                jump2_t: p.jump2_t.map(|j| j + late),
+                ..p
+            };
+            let h = hop(&self.c, self.params, x, f, q);
+            h.spots
+                .last()
+                .is_some_and(|&(l, _, _, t)| t > 0.0 && lands_at(l, to))
+        })
+    }
+
+    /// The best hop of `pats` to each spot in reach of `s`, but those `known` leads to.
+    fn expand(&self, s: Spot, pats: &[Pattern], known: &[Edge]) -> Vec<Edge> {
         let cx = s.0 as f32 * TILE;
         let mut f = (s.1 + 1) as f32 * TILE;
         // (A swimmer's resting height lies somewhere inside its row.)
-        if self.dry.is_some()
-            && !self.c.on_floor(cx + TILE / 2.0, f)
-            && let Some(y) = (1..16)
-                .map(|d| f - d as f32)
-                .find(|y| self.c.on_floor(cx + TILE / 2.0, *y))
+        let stands = |y: f32| {
+            let x = cx + TILE / 2.0;
+            self.c.on_floor(x, y) && !self.c.hits_solid(Collider::body(x, y))
+        };
+        if self.part_rows
+            && !stands(f)
+            && let Some(y) = (1..16).map(|d| f - d as f32).find(|y| stands(*y))
         {
             f = y;
         }
@@ -256,13 +346,16 @@ impl Nav {
                     !self.c.hits_solid(Collider::body(bx, f)) && self.c.on_floor(bx, f)
                 })
             };
-            for p in &self.pats {
+            for p in pats {
                 if p.running && p.dir0 != 0.0 && !runup(p.dir0) {
                     continue;
                 }
                 let h = hop(&self.c, self.params, x, f, *p);
                 for &(to, _, _, t) in &h.spots {
                     if to == s || swim && f - spot_feet(to).y > SWIM_CLIMB {
+                        continue;
+                    }
+                    if known.iter().any(|e| e.to == to) {
                         continue;
                     }
                     // (Spots before leaving the ground are on this floor's row; a landing
@@ -290,6 +383,7 @@ impl Nav {
                     };
                     match best.get(&to) {
                         Some(o) if o.secs <= e.secs => {}
+                        _ if p.jump2_t.is_some() && !self.sturdy(x, f, *p, to) => {}
                         _ => {
                             best.insert(to, e);
                         }
@@ -297,17 +391,50 @@ impl Nav {
                 }
             }
         }
+        let under = (s.0, s.1 + 1);
+        if self.sinks
+            && self.afloat(s)
+            && self.dry.as_ref().is_some_and(|d| {
+                let x = cx + TILE / 2.0;
+                !d.on_floor(x, f) && !d.hits_solid(Collider::body(x, f + TILE / 2.0))
+            })
+        {
+            best.entry(under).or_insert(Edge {
+                from: s,
+                to: under,
+                x: cx + TILE / 2.0,
+                feet: f,
+                pat: self.pats[0],
+                secs: 0.25,
+            });
+        }
         best.into_values().collect()
     }
 
     /// A* from `from` to the nearest spot where `goal(spot)` holds, guided by `toward` (a
     /// point near the goal). At most `budget` spots are expanded. Returns the edges in order.
+    /// Double jumps are for where there is no way without.
     pub fn plan(
         &mut self,
         from: Spot,
         goal: &dyn Fn(Spot) -> bool,
         toward: V2,
         budget: usize,
+    ) -> Option<Vec<Edge>> {
+        let path = self.search(from, goal, toward, budget, false);
+        if path.is_some() || self.pats2.is_empty() {
+            return path;
+        }
+        self.search(from, goal, toward, budget, true)
+    }
+
+    fn search(
+        &mut self,
+        from: Spot,
+        goal: &dyn Fn(Spot) -> bool,
+        toward: V2,
+        budget: usize,
+        double: bool,
     ) -> Option<Vec<Edge>> {
         if goal(from) {
             return Some(Vec::new());
@@ -350,8 +477,7 @@ impl Nav {
                 break;
             }
             let gs = g[&s];
-            let edges: Vec<Edge> = self.succ(s).to_vec();
-            for e in edges {
+            for e in self.succ(s, double) {
                 let pen = self.failed.get(&(e.from, e.to)).copied().unwrap_or(0);
                 if pen >= 3 {
                     continue;
@@ -374,6 +500,12 @@ impl Nav {
         path.reverse();
         Some(path)
     }
+}
+
+/// Is a hop that ended on `now` as good as one to `to`? (A cell or two off along the same floor
+/// is fine: walk the rest.)
+pub fn lands_at(now: Spot, to: Spot) -> bool {
+    now.1 == to.1 && (now.0 - to.0).abs() <= 3
 }
 
 /// The spot of a standing position (feet) by the grid alone.
@@ -420,6 +552,41 @@ mod tests {
                 assert_eq!(w[0].to, w[1].from);
             }
         }
+    }
+
+    #[test]
+    fn a_double_jump_is_only_for_where_there_is_no_way_without() {
+        let params = MoveParams {
+            air_jumps: 1,
+            ..MoveParams::default()
+        };
+        for k in TrialKind::ALL {
+            let z = room(k);
+            let mut nav = Nav::new(&z, params, &[]);
+            let from = nav.spot_at(z.spawn).unwrap();
+            let goal_x = z.width - 4;
+            let far = V2::new(goal_x as f32 * TILE, z.spawn.y);
+            let path = nav.plan(from, &|s: Spot| s.0 >= goal_x, far, 20_000);
+            assert!(path.unwrap().iter().all(|e| e.pat.jump2_t.is_none()));
+        }
+        // A ledge five tiles up: out of a single jump's reach.
+        let z = ZoneDef::parse(
+            "zone t\nname T\nbiome ruins\nmap 0 0\ngrid\n\
+             ################\n\
+             #..............#\n\
+             #..............#\n\
+             #..............#\n\
+             #........#######\n\
+             #........#######\n\
+             #........#######\n\
+             #........#######\n\
+             #..P.....#######\n\
+             ################\nend\n",
+        )
+        .unwrap();
+        let ledge = V2::new(12.5 * TILE, 4.0 * TILE);
+        assert!(!Nav::new(&z, MoveParams::default(), &[]).reaches(z.spawn, ledge));
+        assert!(Nav::new(&z, params, &[]).reaches(z.spawn, ledge));
     }
 
     #[test]

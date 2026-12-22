@@ -4,7 +4,7 @@
 zone hub
 name Lanternrest
 biome ruins
-map 0 0
+map -40 -169
 start
 exit 1 mossgate_walk 2
 exit 2 rootwound 1
@@ -34,10 +34,11 @@ place 16 11 node hearthleaf_tuft
 // The dressing mirror (cosmetics: opens the dressing room).
 place 32 22 mirror
 // NPCs (quests; who is there depends on the character's story, see docs/QUESTS.md).
+// Bran stands clear of the forge and its anvil, two tiles off: the forge reaches that far (`FORGE_REACH`).
 place 23 24 npc wick
 place 38 22 npc hask
 place 43 22 npc odile
-place 46 22 npc bran
+place 48 22 npc bran
 place 56 24 npc tamsin
 place 67 24 npc fen
 place 7 24 npc nell
@@ -72,8 +73,8 @@ grid
 #........====..........................................................#
 #..................====.............................=================..#
 1......................................................................2
-1...====..........................c..!...$..%..&.W.....................2
-1..............................####################....................2
+1...====..........................c..!...$..%.&...W....................2
+1..............................#####################...................2
 1...a....o........d...P...Sxx########################.................b2
 ##############...#######################################################
 ##############==.#######################################################

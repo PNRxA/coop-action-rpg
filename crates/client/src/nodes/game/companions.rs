@@ -45,6 +45,8 @@ pub(super) struct CompanionSession {
     known: Option<BTreeSet<&'static str>>,
     known_t: f32,
     look_t: f32,
+    /// Up pressed on the companion: a petting if it was only a tap.
+    tap: crate::logic::companion::Tap,
     names_t: f32,
     /// Seconds until a petting counts again.
     pet_t: f32,
@@ -377,10 +379,21 @@ impl Game {
             s.companions.fetching = None;
             return;
         };
-        if s.interact.of(Source::Companion).is_some() {
-            if s.interact.pressed {
-                self.companion_pet(s);
-            }
+        // Up is a direction, too: only a tap of it pets, never aiming or slashing upwards.
+        let mine = s.interact.of(Source::Companion).is_some();
+        let input = godot::classes::Input::singleton();
+        let weapon = input.is_action_pressed("attack")
+            || input.is_action_pressed("aim")
+            || s.ranged.aiming()
+            || s.player.bind().swing_age().is_some();
+        let held = input.is_action_pressed("move_up");
+        if s.companions
+            .tap
+            .tick(mine && s.interact.pressed, held, weapon, dt)
+        {
+            self.companion_pet(s);
+        }
+        if mine {
             if c.bind().owner_still() < PROMPT_UNTIL && c.bind().row() != Row::Happy {
                 let who = self.companion_called(self.character.appearance.style.companion);
                 s.companions.prompt = Some(format!("Up: pet {who}"));

@@ -47,7 +47,9 @@ over the world uses the outlined variant (`theme::use_outline_font`), a
 drop shadow (`theme::text_shadow`, drawn with the same glyphs) or sits on a HUD strip (bitmap
 fonts cannot draw `outline_size` outlines; labels that set one also get the shadow).
 Nameplates sit on a dark strip as wide as the name (`theme::world_text_backing`, type
-`NameplateLabel`). Glyphs are spaced by their width (digits all the same), so never compute a width as
+`NameplateLabel`), and so does what NPCs say in passing (`NpcView::say`: wrapped at 28 characters,
+above the quest markers around it, inside the zone; players' names climb over it or hide). Text in
+the world keeps its size at any UI scale and text size. Glyphs are spaced by their width (digits all the same), so never compute a width as
 characters times a cell: ask the font (`get_string_size`).
 
 **World map** (`nodes/world_map.rs`, art `ui/map/` from `tools/artgen/redraw/ui_map.py`): a chart
@@ -56,7 +58,11 @@ gets `zone_default`; add a `plate()` and a line in `biome_art`); the zone you ar
 ring and a gold name. Passages join known zones, a stub that breaks up leads into an unknown one.
 Marks differ by shape and the legend names them. Names are placed so that none overlaps another or
 a mark: on the plate, else beside it, else with a line to it (`place_names`). Lists in the legend
-end with "+N more" when they are full.
+end with "+N more" when they are full. The `map` lines of the level files are drawn here and nowhere
+else (they also sort the waypoint menu, north to south), so they are laid out for the names, not to
+measure: the zones of a row leave room for their names between them, a long row alternates between
+two heights, and a zone lies on the side its exit leaves by. Look at `map_world_full` and `map_party_full` (the
+narrow chart beside the member list) when you add one; `names_stay_with_their_zones` checks both.
 
 **Developer tools** (`nodes/game/dev/ui.rs`; [DEVTOOLS.md](DEVTOOLS.md)) are windows of the same
 kit on canvas layer 110, above every other one (layers from 100 on keep their size at any UI
@@ -98,7 +104,9 @@ Spacing scale: `SP_XS` 1, `SP_S` 2, `SP_M` 4, `SP_L` 6, `SP_XL` 10; windows keep
    name or the party list (below). The quest tracker folds to the
    quest and its next step after 12 s without a change (Settings -> Quest tracker: Auto) and
    steps aside during a boss fight, a world event in the zone, a co-op window, the emote wheel
-   or the chat line. Hint cards wait while anything more important is on screen. Menus,
+   or the chat line. Hint cards wait while anything more important is on screen. While the
+   dialogue box is open the quest tracker, the quiver and the party list step aside, and whatever
+   it grows into gives way to it. Menus,
    stations, overlays and the dressing room hide the HUD and fade the event tracker.
 6. **Grow with the UI scale**: a HUD piece is a top-level control of its canvas layer (or of a
    full-view holder `Control` on it), never a container's child (containers reset the scale);
@@ -148,9 +156,24 @@ the feed comes and goes, chat lifts it), and the middle is where the player is. 
 player can walk under that corner too: the card fades out, its time stopped, until they are clear
 of it (`hints::Duck`). It takes no input.
 `nodes/display.rs` places it after all other pieces, at the largest step of the UI scale that has
-the room (`logic::display::dock_right`), so nothing else moves or shrinks for it; only when it has
-no room even at 100 % does the piece above it (a full party list at 150 %) step down while the card
-is up.
+the room (`logic::display::dock_right`). Where the asked scale has none, the least important things
+in its column go first, for as long as the card is up (`display::tip_squeeze`): the party members in
+other zones share one row ("+3 in other zones"), then the card drops its "More in Help" line, then
+as many members of this zone as it takes join that row, but never the downed or badly hurt
+(`combat_hud::fold_party`). With so many in trouble that this does not help, the list stays whole and
+the card, last in the HUD priority, takes a smaller step; only when it has no room even at 100 % does
+the party list step down.
+
+**The player frame**, the row under it and the quiver are always at the asked UI scale, like the
+dialogue box (firm pieces, `display::hang`). Above 100 % the event or trial tracker does not fit
+beside them at that scale: it takes the lane between the grown frame and the party list, at the
+largest step that fits or at 100 % and a little narrower (`logic::display::tracker_lane`). Toasts
+start below the frame, one at a time under a dialogue box, and the quest banner goes below them. The
+quest tracker goes out of sight while it is in the way of any of these (`display::yields`).
+
+**The dialogue box** hangs from the top edge at every UI scale (`display::hang`) and grows downwards.
+Above 100 % it is laid out narrower, so that it fills the view's width at the asked scale; lists of
+more than six choices stand in two columns there, read down each column.
 
 ## Checking a layout
 
@@ -159,15 +182,17 @@ is up.
   eight, event, toasts, chat) 24.1 %; before the restyle 10.2, 20.5 and 26.1. The hub with a
   hint card: 12.2 to 13.6 %.
 - For every `hud_hint*` step it also checks the card's place: up, inside the view, right of x = 400
-  (the fight), on top of no other HUD piece as drawn (`display::tip_issues`).
+  (the fight), on top of no other HUD piece as drawn, at the UI scale (`display::tip_issues`). Every
+  `hud_*` step fails if a firm piece is not at the UI scale (`display::firm_issues`).
 - `nodes/ui_check.rs` walks every visible control on the screen-space canvas layers and reports
   text that is **offscreen**, past its **panel**, **clipped** (by its own clipping, a clipping
   parent that does not scroll, a rich text box that cannot scroll, or a clipping label too
   short for its glyphs) or **overlapping** other text (inside one screen, or between two
   non-modal screens such as HUD pieces). It compares where the text is drawn (alignment and
   font metrics), not the control boxes.
-- `--ui-tour[=DIR]` opens every screen reachable solo (front end, settings tabs, HUD, dialogue,
-  every menu tab, the Companions tab with made-up companions (`menu_companions*`: nobody met, some, an unmet one, a locked colour, a name being typed; the save is not touched), a skill tree, everything a ranged weapon shows in (`*ranged*`: quiver, tip, tooltip, trees, stations, looks), the dressing room, every station, the world map, a waypoint
+- `--ui-tour[=DIR]` opens every screen reachable solo (front end, settings tabs, HUD, a bark, dialogue
+  with the longest line and the longest choice list,
+  every menu tab, the Companions tab with made-up companions (`menu_companions*`: nobody met, some, an unmet one, a locked colour, a name being typed; the save is not touched), a skill tree, everything a ranged weapon shows in (`*ranged*`: quiver, world event, dialogue, tip, tooltip, trees, stations, looks), the dressing room, every station, the world map, a waypoint
   menu, both and the party window again with every zone known (`map_world_full`,
   `map_waypoint_full`, `map_party_full`: made-up party and quests, the save is not touched), the Sounding well and a landing vote, the trial board, shop and bell, pause, Help, the
   emote wheel, chat, a hint card, every tab of the dev menu with searches, the console with
@@ -181,14 +206,14 @@ screens (door, cart, room, ledger, edit mode, trophies, guest book); the quest t
   check measures text in each control's own units, so scaled pieces are checked as drawn.
   The smoke stage `ui-audit` (group `core`) runs it headless with key and pad prompts, at 125 %
   and 150 %, with larger text, and with larger text + 150 % + high contrast, and fails on any
-  issue. Result: 0 issues in each of the six runs (112 screens each).
+  issue. Result: 0 issues in each of the six runs (121 screens each).
 - Input scripts can run the check with `check <name>`; any shot flag (`--party-shots`,
   `--skills-shot`, ...) runs it on each capture with `--ui-check`.
 - `scripts/ui_contrast.py <dir>` (colours read from `theme.rs`) measures text contrast on captures (median and worst
   background around each text colour, WCAG ratio; 4.5:1 body, 3:1 secondary), including key
   names, the XP blue, chat and the high-contrast colours. On `hud_hint*` captures it also fails when
   the hint colour is missing or anywhere but in the right part of the view, and measures the card
-  by itself (`[card]`). It matches exact colours, so art that
+  by itself (`[card]`). `--box=x,y,w,h` (in 640x360 units) measures one place, e.g. a bark. It matches exact colours, so art that
   happens to use one can show up as a false "below target": check flagged captures by eye.
   Every screen of the tour at 100 % and 150 %, and with larger text + high contrast: 0 below target.
 

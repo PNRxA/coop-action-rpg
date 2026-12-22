@@ -3,7 +3,7 @@
 zone sunken_belfry
 name Sunken Belfry
 biome ruins
-map -34 -44
+map -210 -250
 exit 1 whisper_nook 1
 exit 2 mossgate_walk 1
 exit 3 ivy_cistern 1

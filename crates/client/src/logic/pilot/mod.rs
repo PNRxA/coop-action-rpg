@@ -1413,9 +1413,7 @@ impl Pilot {
         if landed || walked_off || h.t > 2.8 {
             self.mover.hop = None;
             let now = nav.spot_at(v.feet);
-            // (A landing a cell or two off along the same floor is fine: walk the rest.)
-            let close = now.is_some_and(|n| n.1 == h.edge.to.1 && (n.0 - h.edge.to.0).abs() <= 3);
-            if now != Some(h.edge.to) && !close {
+            if !now.is_some_and(|n| nav::lands_at(n, h.edge.to)) {
                 self.note(format!(
                     "slip {:?} -> {:?}: landed {:?} at ({:.0},{:.0}) after {:.2}s, from x {:.1} (planned {:.1}) {:?}",
                     h.edge.from, h.edge.to, now, v.feet.x, v.feet.y, h.t, h.x0, h.edge.x, h.edge.pat
@@ -1477,9 +1475,16 @@ mod tests {
     /// Plays the pilot's keys through the real controller against the tile collider (one
     /// frame of input lag, like key events), until it stands at `to` or time runs out.
     fn walk(z: &ZoneDef, from: V2, to: V2, secs: f32) -> (bool, V2, Stats) {
-        let c = Collider::new(z);
+        walk_as(z, MoveParams::default(), from, to, secs)
+    }
+
+    /// [`walk`] with these movement skills. Moving platforms are never where they are needed.
+    fn walk_as(z: &ZoneDef, params: MoveParams, from: V2, to: V2, secs: f32) -> (bool, V2, Stats) {
+        let mut bare = z.clone();
+        bare.objects
+            .retain(|o| !matches!(o.kind, crate::logic::zone::ObjKind::Platform { .. }));
+        let c = Collider::new(&bare);
         let tides = crate::logic::tide::tides(z);
-        let params = MoveParams::default();
         let mut nav = Nav::new(z, params, &[]);
         let mut pilot = Pilot::new(Skill::COMPETENT, 7, params);
         let mut ctl = Controller::new(params);
@@ -1536,6 +1541,108 @@ mod tests {
             }
         }
         (false, V2::new(x, feet), pilot.stats)
+    }
+
+    /// With the double jump.
+    fn double_jumper() -> MoveParams {
+        MoveParams {
+            air_jumps: 1,
+            ..MoveParams::default()
+        }
+    }
+
+    /// Does the hop `e` land where it should, played with the pilot's keys (one frame of input
+    /// lag) from `off` px beside its take-off? (`None`: nothing to stand on there.)
+    fn plays(c: &Collider, nav: &mut Nav, e: Edge, off: f32) -> Option<bool> {
+        let (mut x, mut feet) = (e.x + off, e.feet);
+        if !c.on_floor(x, feet) || c.hits_solid(Collider::body(x, feet)) {
+            return None;
+        }
+        let params = double_jumper();
+        let mut pilot = Pilot::new(Skill::COMPETENT, 7, params);
+        let mut ctl = Controller::new(params);
+        let (mut held, mut prev) = (Keys::default(), Keys::default());
+        let mut vel = V2::ZERO;
+        if e.pat.running {
+            vel.x = e.pat.dir0 * params.run_speed;
+            held.x(e.pat.dir0);
+        }
+        pilot.mover.hop = Some(Hop {
+            edge: e,
+            t: 0.0,
+            airborne: false,
+            x0: x,
+        });
+        let dt = 1.0 / 60.0;
+        while pilot.mover.hop.is_some() {
+            let on_floor = c.on_floor(x, feet);
+            let v = View {
+                dt,
+                feet: V2::new(x, feet),
+                vel,
+                on_floor,
+                alive: true,
+                ..Default::default()
+            };
+            let (keys, _) = pilot.go_continue(&v, nav);
+            let input = MoveInput {
+                x: f32::from(i8::from(held.right) - i8::from(held.left)),
+                jump_pressed: held.jump && !prev.jump,
+                jump_held: held.jump,
+                dash_pressed: held.dash && !prev.dash,
+                ..Default::default()
+            };
+            prev = held;
+            held = keys;
+            let contacts = Contacts {
+                on_floor,
+                wall: c.wall(x, feet),
+            };
+            let (nv, _) = ctl.step(dt, &input, contacts, vel);
+            (x, feet, vel) = c.slide(x, feet, nv * dt, nv);
+        }
+        Some(pilot.stats.slips == 0)
+    }
+
+    /// (One in three slipped when the planner took any that worked in its own simulation.)
+    #[test]
+    fn planned_double_jumps_land_when_played_with_keys() {
+        let z = room(TrialKind::Linked);
+        let c = Collider::new(&z);
+        let mut nav = Nav::new(&z, double_jumper(), &[]);
+        let from = nav.spot_at(z.spawn).unwrap();
+        assert!(nav.plan(from, &|_| false, z.spawn, 400).is_none());
+        let double: Vec<Edge> = nav
+            .all_edges()
+            .into_iter()
+            .filter(|e| e.pat.jump2_t.is_some())
+            .collect();
+        assert!(double.len() > 100, "only {}", double.len());
+        let (mut ok, mut n) = (0, 0);
+        for e in double {
+            for off in [-2.0, 0.0, 2.0] {
+                if let Some(landed) = plays(&c, &mut nav, e, off) {
+                    n += 1;
+                    ok += u32::from(landed);
+                }
+            }
+        }
+        assert!(ok * 100 >= n * 98, "{ok} of {n} landed");
+    }
+
+    /// Glimmer Hall's upper way has two moving platforms; none comes, so it double-jumps.
+    #[test]
+    fn the_pilot_crosses_without_waiting_for_a_platform() {
+        let path = concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../../godot/levels/glimmer_hall.zone"
+        );
+        let z = ZoneDef::parse(&std::fs::read_to_string(path).unwrap()).unwrap();
+        let at = |d| z.exit(d).unwrap().arrival;
+        for (a, b) in [('1', '2'), ('2', '3'), ('3', '2')] {
+            let (ok, end, st) = walk_as(&z, double_jumper(), at(a), at(b), 40.0);
+            assert!(ok, "{a} to {b}: stuck at {end:?}, {st:?}");
+        }
     }
 
     #[test]

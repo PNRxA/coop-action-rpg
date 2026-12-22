@@ -3,7 +3,7 @@
 zone windbreak_gallery
 name Windbreak Gallery
 biome gale
-map -150 132
+map -100 128
 exit 1 gale_stair 2
 exit 2 chime_spires 1
 exit 3 banner_bridges 1

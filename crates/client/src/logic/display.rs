@@ -196,35 +196,77 @@ pub fn plan(rects: &[(f32, f32, f32, f32)], want: f32, whole: f32) -> Vec<(f32, 
     plan_each(rects, &wants, whole)
 }
 
-/// [`plan`] with a scale asked per piece (1 = a piece that stays, but others must keep clear
-/// of it).
+/// One piece for [`plan_pieces`].
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Piece {
+    /// Where it is drawn at 100 %.
+    pub rect: (f32, f32, f32, f32),
+    /// The scale asked (1 = a piece that stays, but others must keep clear of it).
+    pub want: f32,
+    pub pivot: (f32, f32),
+    /// Keeps its scale while the pieces in its way can still step down (the dialogue box).
+    pub firm: bool,
+    /// Asks for a scale of its own: never made to follow a piece next to it.
+    pub held: bool,
+}
+
+impl Piece {
+    /// A piece that hugs the point its place says ([`anchor`]).
+    pub fn new(rect: (f32, f32, f32, f32), want: f32) -> Self {
+        Self {
+            rect,
+            want,
+            pivot: anchor(rect),
+            firm: false,
+            held: false,
+        }
+    }
+
+    /// Hangs from the top edge however tall it gets.
+    pub fn hung(mut self) -> Self {
+        self.pivot.1 = 0.0;
+        self
+    }
+}
+
+/// [`plan`] with a scale asked per piece.
 pub fn plan_each(
     rects: &[(f32, f32, f32, f32)],
     wants: &[f32],
     whole: f32,
 ) -> Vec<(f32, (f32, f32))> {
-    let pivots: Vec<(f32, f32)> = rects.iter().map(|r| anchor(*r)).collect();
-    let options: Vec<Vec<f32>> = rects
+    let pieces: Vec<Piece> = rects
         .iter()
-        .zip(&pivots)
         .zip(wants)
-        .map(|((r, p), want)| {
-            if r.2 <= 0.0 || r.3 <= 0.0 {
+        .map(|(r, w)| Piece::new(*r, *w))
+        .collect();
+    plan_pieces(&pieces, whole)
+}
+
+/// [`plan`] over [`Piece`]s.
+pub fn plan_pieces(pieces: &[Piece], whole: f32) -> Vec<(f32, (f32, f32))> {
+    let rects: Vec<_> = pieces.iter().map(|p| p.rect).collect();
+    let pivots: Vec<_> = pieces.iter().map(|p| p.pivot).collect();
+    let options: Vec<Vec<f32>> = pieces
+        .iter()
+        .map(|p| {
+            if p.rect.2 <= 0.0 || p.rect.3 <= 0.0 {
                 vec![1.0]
             } else {
-                steps(*want, fit_limit(*r, *p), whole)
+                steps(p.want, fit_limit(p.rect, p.pivot), whole)
             }
         })
         .collect();
-    let mut at = vec![0usize; rects.len()];
-    let n = rects.len();
+    let n = pieces.len();
+    let mut at = vec![0usize; n];
     for _ in 0..(n * 4 + 8) {
         let mut changed = false;
         for i in 0..n {
             for j in i + 1..n {
                 let same_anchor = pivots[i] == pivots[j];
-                if overlap(rects[i], rects[j])
-                    || (same_anchor && overlap(inflate(rects[i], 4.0), rects[j]))
+                if !(pieces[i].held || pieces[j].held)
+                    && (overlap(rects[i], rects[j])
+                        || (same_anchor && overlap(inflate(rects[i], 4.0), rects[j])))
                 {
                     // Already on top of each other at 100 % (text on its backing): they grow
                     // as one, at the same scale, about the same point; hugging different
@@ -262,6 +304,13 @@ pub fn plan_each(
                     (false, false) => continue,
                     (true, false) => i,
                     (false, true) => j,
+                    _ if pieces[i].firm != pieces[j].firm => {
+                        if pieces[i].firm {
+                            j
+                        } else {
+                            i
+                        }
+                    }
                     _ if fi > fj => i,
                     _ if fj > fi => j,
                     // Same scale: the bigger piece gives way (it moved further).
@@ -305,6 +354,48 @@ pub fn dock_right(
         let y = snap(top);
         (y + h <= limit + 0.01).then_some((f, (snap(x), y)))
     })
+}
+
+/// Right edge of the player frame and left edge of the party list at 100 %.
+const FRAME_END: f32 = 172.0;
+const PARTY_START: f32 = 504.0;
+/// A tracker panel at 100 %: its left edge, the width asked for, and as drawn.
+const TRACKER_X: f32 = 178.0;
+const TRACKER_W: f32 = 196.0;
+const TRACKER_FRAME: f32 = 2.0;
+/// Its lines still read well this narrow.
+const TRACKER_LEAST: f32 = 164.0;
+
+/// The place of the event or trial tracker at the top, between the player frame and the party
+/// list, both grown to `want`: (scale, left edge at 100 %, width asked for). It takes the
+/// largest step at which it is not too narrow there, or 100 % and what width there is.
+pub fn tracker_lane(want: f32, whole: f32) -> (f32, f32, f32) {
+    if want <= 1.0 + 1e-4 {
+        return (1.0, TRACKER_X, TRACKER_W);
+    }
+    let left = FRAME_END * want + EDGE;
+    let right = VIEW_W - (VIEW_W - PARTY_START) * want - EDGE;
+    let room = right - left;
+    let full = TRACKER_W + TRACKER_FRAME;
+    let f = steps(want, room / TRACKER_LEAST, whole)[0];
+    let w = full.min((room / f).floor());
+    // It grows about the middle of the top edge.
+    let x = left + (room - w * f) / 2.0;
+    let x = VIEW_W / 2.0 + (x - VIEW_W / 2.0) / f;
+    (f, x.round(), w - TRACKER_FRAME)
+}
+
+/// The height the party list (top at `y`, drawn at `want`) may have at 100 % so that a piece of
+/// `size` docks under it at `want`, clear of what stands in the lower half of its column.
+pub fn room_above(size: (f32, f32), others: &[(f32, f32, f32, f32)], want: f32, y: f32) -> f32 {
+    let x = VIEW_W - EDGE - size.0 * want;
+    let limit = others
+        .iter()
+        .filter(|o| o.0 + o.2 > x - EDGE && o.1 + o.3 / 2.0 >= VIEW_H / 2.0)
+        .map(|o| o.1 - EDGE)
+        .fold(VIEW_H - EDGE, f32::min);
+    // (One pixel for the snap to whole screen pixels.)
+    (limit - size.1 * want - EDGE - 1.0) / want - y
 }
 
 /// The next even scale step below `f` (at least 1).
@@ -405,6 +496,48 @@ mod tests {
     }
 
     #[test]
+    fn a_firm_piece_hangs_from_the_top_and_the_others_give_way() {
+        // The dialogue box with a long list of choices, 420 wide so that 150 % fits the view;
+        // the quick bar under it steps down, the player frame above it does not have to.
+        let talk = |h: f32| Piece {
+            firm: true,
+            ..Piece::new((110.0, 62.0, 420.0, h), 1.5).hung()
+        };
+        let bar = Piece::new((512.0, 326.0, 122.0, 30.0), 1.5);
+        let frame = Piece::new((3.0, 3.0, 168.0, 45.0), 1.5);
+        let p = plan_pieces(&[bar, talk(150.0), frame], 2.0);
+        assert_eq!(p[1], (1.5, (320.0, 0.0)));
+        assert_eq!((p[0].0, p[2].0), (1.0, 1.5));
+        // A short one leaves the bar alone; one too tall for the view steps down.
+        let p = plan_pieces(&[bar, talk(96.0), frame], 2.0);
+        assert!(p.iter().all(|p| p.0 == 1.5), "{p:?}");
+        assert_eq!(plan_pieces(&[talk(200.0)], 2.0)[0].0, 1.0);
+    }
+
+    #[test]
+    fn a_tracker_stands_between_the_grown_frame_and_party_list() {
+        assert_eq!(tracker_lane(1.0, 2.0), (1.0, 178.0, 196.0));
+        for (want, whole) in [
+            (1.25, 2.0),
+            (1.25, 4.0),
+            (1.5, 2.0),
+            (1.5, 3.0),
+            (4.0 / 3.0, 3.0),
+        ] {
+            let (f, x, w) = tracker_lane(want, whole);
+            let r = scaled((x, 2.0, w + TRACKER_FRAME, 40.0), (VIEW_W / 2.0, 0.0), f);
+            let frame = scaled((2.0, 2.0, 170.0, 46.0), (0.0, 0.0), want);
+            let party = scaled((504.0, 30.0, 132.0, 150.0), (VIEW_W, 0.0), want);
+            assert!(
+                r.0 >= frame.0 + frame.2 && r.0 + r.2 <= party.0,
+                "{want}: {r:?}"
+            );
+            assert!(w >= 160.0, "{want}: {w}");
+            assert!(want > 1.4 || f == want, "{want}: {f}");
+        }
+    }
+
+    #[test]
     fn a_tip_docks_under_the_top_right_corner() {
         let zone = (560.0, 4.0, 76.0, 22.0);
         let bar = (520.0, 326.0, 114.0, 30.0);
@@ -430,6 +563,11 @@ mod tests {
             dock_right(tip, &[zone, party, bar], 1.5, 2.0),
             Some((1.0, (488.0, 184.0)))
         );
+        // How tall the list may be for a tip at 150 %.
+        let h = room_above(tip, &[zone, party, bar], 1.5, 30.0);
+        let fits = (438.0, 45.0, 198.0, h * 1.5);
+        assert!(h > 80.0 && h < 85.0, "{h}");
+        assert!(dock_right(tip, &[zone, fits, bar], 1.5, 2.0).is_some_and(|d| d.0 == 1.5));
         // A list grown to 150 % leaves none.
         let grown = (438.0, 30.0, 198.0, 225.0);
         assert_eq!(dock_right(tip, &[zone, grown, bar], 1.5, 2.0), None);

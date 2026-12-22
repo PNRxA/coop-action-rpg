@@ -3,7 +3,7 @@
 zone hollow_reliquary
 name The Hushed Reliquary
 biome gale
-map -20 128
+map 132 200
 exit 1 chime_spires 2
 legend E enemy cairnwarden elite
 legend D chest
