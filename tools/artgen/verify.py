@@ -178,6 +178,8 @@ for st in _pf["stations"]:
     if st["sprite"] not in _pm:
         errs.append(f"station {st['id']}: no props sheet {st['sprite']}")
 info.append(f"icons: {len(ui['icons']['items'])}")
+import icon_check  # noqa: E402
+errs += icon_check.failures()
 
 # --- enemies -----------------------------------------------------------------
 en = jload("enemies/enemies.json")

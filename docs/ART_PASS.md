@@ -30,7 +30,7 @@ A biome added on another branch is owned by the session that adds it.
 - Report with `compare.py` sheets, and look at the result in the real game.
 - Starting points from the bake-off that this pass has not used yet are on the branch
   `claude/art-bakeoff` under `tools/artgen/bakeoff/`: `player.py` (doll: body, face, hair, cap, tunic,
-  trousers, cloak, two blades), `wick.py` and `wick_portrait.py` (people), `icons_ui.py` (18 icons),
+  trousers, cloak, two blades), `wick.py` and `wick_portrait.py` (people), `icons_ui.py` (18 icons, used),
   `icons_ui_frames.py` (brass UI set). Its report names their weak points.
 
 ## Notes for single sessions
@@ -68,7 +68,7 @@ at every hat with every hair style.
 | Portraits | 0 | 11 |
 | UI kit | 0 | 10 |
 | Paper doll | 0 | 14 |
-| Icons | 0 | 32 |
+| Icons | 32 | 32 |
 | Title screen | 0 | 1 |
 | Effects | 0 | 15 |
 | Companions | 0 | 10 |
@@ -255,38 +255,38 @@ at every hat with every hair style.
 
 | Asset | Amount | Status | Session |
 | --- | --- | --- | --- |
-| weapon_* | 8 cells | todo | icons |
-| headgear_* | 10 cells | todo | icons |
-| top_* | 10 cells | todo | icons |
-| bottom_* | 8 cells | todo | icons |
-| cape_* | 5 cells | todo | icons |
-| coin | 1 cells | todo | icons |
-| potion_* | 5 cells | todo | icons |
-| mat_* | 27 cells | todo | icons |
-| ore_* | 4 cells | todo | icons |
-| gem_* | 4 cells | todo | icons |
-| drop_* | 5 cells | todo | icons |
-| key_* | 3 cells | todo | icons |
-| scroll_* | 2 cells | todo | icons |
-| trinket_* | 3 cells | todo | icons |
-| dye_vial | 1 cells | todo | icons |
-| ability_* | 15 cells | todo | icons |
-| status_* | 6 cells | todo | icons |
-| relic_* | 31 cells | todo | icons |
-| lorestone | 1 cells | todo | icons |
-| unlock_* | 2 cells | todo | icons |
-| skill_* | 24 cells | todo | icons |
-| node_* | 23 cells | todo | icons |
-| herb_* | 7 cells | todo | icons |
-| fish_* | 7 cells | todo | icons |
-| bar_* | 5 cells | todo | icons |
-| meal_* | 10 cells | todo | icons |
-| feast_* | 3 cells | todo | icons |
-| tonic_* | 2 cells | todo | icons |
-| coat_* | 3 cells | todo | icons |
-| bomb_* | 4 cells | todo | icons |
-| recipe_note | 1 cells | todo | icons |
-| gear_* | 12 cells | todo | icons |
+| weapon_* | 8 cells | **done** | icons |
+| headgear_* | 10 cells | **done** | icons |
+| top_* | 10 cells | **done** | icons |
+| bottom_* | 8 cells | **done** | icons |
+| cape_* | 5 cells | **done** | icons |
+| coin | 1 cells | **done** | icons |
+| potion_* | 5 cells | **done** | icons |
+| mat_* | 27 cells | **done** | icons |
+| ore_* | 4 cells | **done** | icons |
+| gem_* | 4 cells | **done** | icons |
+| drop_* | 5 cells | **done** | icons |
+| key_* | 3 cells | **done** | icons |
+| scroll_* | 2 cells | **done** | icons |
+| trinket_* | 3 cells | **done** | icons |
+| dye_vial | 1 cells | **done** | icons |
+| ability_* | 15 cells | **done** | icons |
+| status_* | 6 cells | **done** | icons |
+| relic_* | 31 cells | **done** | icons |
+| lorestone | 1 cells | **done** | icons |
+| unlock_* | 2 cells | **done** | icons |
+| skill_* | 24 cells | **done** | icons |
+| node_* | 23 cells | **done** | icons |
+| herb_* | 7 cells | **done** | icons |
+| fish_* | 7 cells | **done** | icons |
+| bar_* | 5 cells | **done** | icons |
+| meal_* | 10 cells | **done** | icons |
+| feast_* | 3 cells | **done** | icons |
+| tonic_* | 2 cells | **done** | icons |
+| coat_* | 3 cells | **done** | icons |
+| bomb_* | 4 cells | **done** | icons |
+| recipe_note | 1 cells | **done** | icons |
+| gear_* | 12 cells | **done** | icons |
 
 ### Title screen
 
