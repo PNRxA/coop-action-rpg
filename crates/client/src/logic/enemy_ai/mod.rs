@@ -1364,9 +1364,14 @@ impl EnemyBrain {
         self.events.push(BrainEvent::Respawned);
     }
 
-    /// Developer tools: the next hit lands (no elite shield, not under the floor).
+    /// Developer tools: the next hit lands (no elite shield, not under the floor, no boss between
+    /// two phases).
     pub fn expose(&mut self) {
         self.shield = 0;
+        if scales::ringing(self) {
+            self.mode = Mode::Idle;
+            self.t = 0.0;
+        }
         if self.untouchable() {
             self.mode = Mode::Recover;
             self.t = 1.0;

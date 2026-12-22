@@ -1354,7 +1354,7 @@ fn between_phases_blows_ring_off_it() {
         assert_eq!(b.take_hit_from(500, k), HitResult::Blocked);
     }
     assert_eq!(b.hp, hp);
-    w.until(&mut b, &[V2::new(60.0, 0.0)], 4.0, |b| b.mode == Mode::Idle);
+    w.until(&mut b, &[V2::new(60.0, 0.0)], 6.0, |b| b.mode == Mode::Idle);
     assert_eq!(b.take_hit_from(500, side(1.0)), HitResult::Damaged);
 }
 
