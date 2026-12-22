@@ -1873,7 +1873,7 @@ impl Game {
             if mask != 0 && e.alive() {
                 let hb = e.hurtbox();
                 f.statuses
-                    .push((V2::new(hb.center().x, hb.pos.y - 16.0), mask));
+                    .push((V2::new(hb.center().x, hb.pos.y - 29.0), mask));
             }
         }
         f.quarry = self.wev_quarry(s);

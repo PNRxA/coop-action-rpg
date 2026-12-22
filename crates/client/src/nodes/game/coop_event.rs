@@ -786,7 +786,7 @@ impl Game {
         }
         let e = s.enemies.get(&s.coop.wev.quarry?)?.bind();
         let hb = e.hurtbox();
-        e.alive().then(|| V2::new(hb.center().x, hb.pos.y - 26.0))
+        e.alive().then(|| V2::new(hb.center().x, hb.pos.y - 36.0))
     }
 
     /// Where the event wants you (off-screen arrow): the beacon, the quarry, or the nearest
