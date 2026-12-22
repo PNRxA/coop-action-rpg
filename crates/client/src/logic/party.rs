@@ -276,7 +276,8 @@ mod tests {
     #[test]
     fn nobody_at_the_cap_is_told_to_train() {
         assert!(far_above(14, 5) && !far_above(13, 5));
-        assert!(far_above(66, 40) && !far_above(66, 42));
+        // (The Great Balance is level 66: Combat 20 is warned, the cap never is.)
+        assert!(far_above(66, 20) && far_above(66, 40) && !far_above(66, 42));
         assert!(!far_above(66, 50) && !far_above(60, 50));
     }
 
