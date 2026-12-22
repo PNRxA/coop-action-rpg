@@ -22,7 +22,8 @@
   snapshot is ~30 bytes). WebSocket keeps the door open for a browser build later.
 - First client message must be `Hello { version, name, world, appearance }`. A version mismatch
   gets `Rejected(VersionMismatch)` and the socket is closed. Bump `PROTOCOL_VERSION` on any
-  incompatible wire change.
+  incompatible wire change, and on a change of what every client works out for itself from an id
+  (the Sounding's rooms: v20 was the sixth act's, with no message changed).
 
 ### Two delivery classes on one socket
 
