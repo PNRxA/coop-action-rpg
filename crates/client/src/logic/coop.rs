@@ -387,6 +387,28 @@ pub fn in_snapshot(alive: bool, send_no: u32) -> bool {
     alive || send_no.is_multiple_of(FULL_EVERY)
 }
 
+/// A boss arena behind its sealed gate: which side of the gate is inside (where the boss
+/// lives). Enemies inside it only see players inside (`Game::combat_enemies`).
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Arena {
+    pub gate_x: f32,
+    /// -1: the arena is west of the gate, 1: east.
+    pub side: f32,
+}
+
+impl Arena {
+    pub fn new(gate_x: f32, boss_home_x: f32) -> Self {
+        Self {
+            gate_x,
+            side: if boss_home_x < gate_x { -1.0 } else { 1.0 },
+        }
+    }
+
+    pub fn inside(&self, p: V2) -> bool {
+        (p.x - self.gate_x) * self.side > 0.0
+    }
+}
+
 #[cfg(test)]
 mod tests {
     #[test]

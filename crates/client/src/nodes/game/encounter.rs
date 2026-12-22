@@ -536,7 +536,19 @@ impl Game {
     pub(super) fn enc_tick(&mut self, s: &mut Session, dt: f32) {
         // Flights.
         let level = s.level.clone();
-        for (_, at, step, kind) in s.enc.shots.step(dt, &level.solids) {
+        // Closed gates stop shots like walls (a sealed arena's shockwaves stay inside it).
+        let gates = s
+            .zone
+            .props
+            .as_ref()
+            .map(|p| p.closed_gate_rects())
+            .unwrap_or_default();
+        let solids: std::borrow::Cow<[crate::logic::math::Rect]> = if gates.is_empty() {
+            std::borrow::Cow::Borrowed(&level.solids)
+        } else {
+            std::borrow::Cow::Owned([level.solids.as_slice(), &gates].concat())
+        };
+        for (_, at, step, kind) in s.enc.shots.step(dt, &solids) {
             if step == crate::logic::projectile::Step::HitSolid {
                 s.combat
                     .fx
@@ -562,6 +574,7 @@ impl Game {
                     .and_then(|sh| crate::logic::enemy_ai::projectile_def(sh.p.kind & 0x7f));
                 let kind = pdef.map(|d| d.key.clone());
                 let (pull, knock) = pdef.map_or((false, 1.0), |d| (d.pull, d.knock));
+                s.combat.hurt_cause = pdef.map_or("shot", |d| d.key.as_str());
                 let landed =
                     self.combat_damage_player_knock(s, raw, from_x, Some(owner), 1.2 * knock);
                 if landed && let Some(k) = kind {

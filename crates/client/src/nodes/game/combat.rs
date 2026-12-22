@@ -74,6 +74,9 @@ pub(super) fn ensure_combat_actions() {
 
 /// Per-session combat state.
 pub(super) struct Combat {
+    /// What the next `[combat] hurt` line names as the blow (a projectile kind, a touch and
+    /// the attacker's mode): play-test logs, so the pilot's deaths can be read.
+    pub(super) hurt_cause: &'static str,
     /// Enemies whose kill rewards were just granted (entity -> session time): a second death
     /// report for the same enemy (e.g. around an authority hand-over) pays nothing.
     pub(super) rewarded: std::collections::HashMap<coop_protocol::EntityId, f32>,
@@ -142,6 +145,7 @@ impl Combat {
         let sheet = crate::nodes::appearance_rig::anim_sheet();
         let (run_fps, run_frames) = sheet.get("run").map_or((12.0, 6), |a| (a.fps, a.frames));
         Self {
+            hurt_cause: "",
             tuning,
             fx,
             camera,
@@ -599,10 +603,15 @@ impl Game {
                 return None;
             }
             e.contact_damage()
-                .map(|(dmg, knock)| (*id, dmg, knock, e.feet().x, e.kind_key()))
+                .map(|(dmg, knock)| (*id, dmg, knock, e.feet().x, e.kind_key(), e.brain().mode))
         });
-        let Some((source, base, knock, from_x, kind)) = hit else {
+        let Some((source, base, knock, from_x, kind, mode)) = hit else {
             return;
+        };
+        s.combat.hurt_cause = match mode {
+            crate::logic::enemy_ai::Mode::Attack => "touch:attack",
+            crate::logic::enemy_ai::Mode::Windup => "touch:windup",
+            _ => "touch",
         };
         let players = s.combat.scale_players.max(1);
         let amount = scaled_damage(base, players, &s.combat.tuning.coop);
@@ -688,7 +697,8 @@ impl Game {
             source,
         }));
         let by = source.map_or_else(|| "hazard".to_owned(), |e| format!("e={}", e.0));
-        godot_print!("[combat] hurt by {by} dmg={dealt} hp={hp}/{max_hp}");
+        let cause = std::mem::take(&mut s.combat.hurt_cause);
+        godot_print!("[combat] hurt by {by} dmg={dealt} hp={hp}/{max_hp} cause={cause}");
         // Barkhide: damage taken (and survived, or not).
         s.skills
             .trainer
@@ -782,6 +792,17 @@ impl Game {
                 .map(|(id, e)| (*id, e.bind().feet()))
                 .collect();
             let mut ticks = Vec::new();
+            // A sealed boss arena: enemies inside it don't see players outside the gate (a
+            // player who fell and respawned at the shrine outside). Otherwise a solo wipe never
+            // reset the fight: the boss kept its HP and its targets through the gate.
+            let arena = Self::sealed_arena(s);
+            let inside = |p: V2| arena.is_none_or(|a| a.inside(p));
+            let (in_targets, in_air): (Vec<V2>, Vec<bool>) = targets
+                .iter()
+                .zip(airborne.iter())
+                .filter(|(t, _)| inside(**t))
+                .map(|(t, a)| (*t, *a))
+                .unzip();
             // Lures: enemies near a decoy chase it instead of the players.
             let decoys = s.kit.decoys();
             for (id, e) in s.enemies.iter_mut() {
@@ -795,10 +816,12 @@ impl Game {
                     .map(|d| d.pos)
                     .take(1)
                     .collect();
-                let (aim, air): (&[V2], &[bool]) = if lured.is_empty() {
-                    (&targets, &airborne)
-                } else {
+                let (aim, air): (&[V2], &[bool]) = if !lured.is_empty() {
                     (&lured, &[])
+                } else if arena.is_some_and(|a| a.inside(feet)) {
+                    (&in_targets, &in_air)
+                } else {
+                    (&targets, &airborne)
                 };
                 let partner = wardens
                     .iter()
@@ -1882,6 +1905,18 @@ impl Game {
     }
 
     /// Scripted fighter for headless tests: seek the nearest enemy, slash it, revive allies.
+    /// The boss arena while its gate is sealed (`None` when there is none or it is open).
+    pub(super) fn sealed_arena(s: &Session) -> Option<crate::logic::coop::Arena> {
+        let props = s.zone.props.as_ref()?;
+        let (_, gate) = props.sealed_boss_gate()?;
+        let home = s
+            .enemies
+            .values()
+            .find(|e| e.bind().is_boss())
+            .map(|e| e.bind().brain().home)?;
+        Some(crate::logic::coop::Arena::new(gate.x, home.x))
+    }
+
     fn fight_bot(&mut self, s: &mut Session, dt: f32) -> (MoveInput, bool) {
         let me = s.player.bind().feet();
         let on_floor = s.player.bind().on_floor();

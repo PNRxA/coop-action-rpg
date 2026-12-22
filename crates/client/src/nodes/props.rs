@@ -638,6 +638,30 @@ impl ZoneProps {
             .collect()
     }
 
+    /// The first boss arena gate while it is sealed: (id, feet).
+    pub fn sealed_boss_gate(&self) -> Option<(String, V2)> {
+        self.props
+            .iter()
+            .find(|p| {
+                matches!(
+                    p.kind,
+                    Kind::Gate {
+                        trigger: GateTrigger::Boss,
+                        ..
+                    }
+                ) && !p.done
+            })
+            .map(|p| (p.id.clone(), p.pos))
+    }
+
+    /// Closed gates as rects (enemy projectiles stop at them like at a wall).
+    pub fn closed_gate_rects(&self) -> Vec<Rect> {
+        self.closed_gate_cells()
+            .into_iter()
+            .map(|(x, y)| Rect::new(x as f32 * TILE, y as f32 * TILE, TILE, TILE))
+            .collect()
+    }
+
     pub fn is_boss_gate(&self, id: &str) -> bool {
         self.boss_gates().iter().any(|(g, _)| g == id)
     }
