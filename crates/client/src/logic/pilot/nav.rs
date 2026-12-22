@@ -181,6 +181,11 @@ impl Nav {
         Eyes(self.walls.clone())
     }
 
+    /// Nothing solid between two points.
+    pub fn clear(&self, a: V2, b: V2) -> bool {
+        Eyes(self.walls.clone()).clear(a, b)
+    }
+
     /// Is there a route from standing at `from` to about `to`?
     pub fn reaches(&mut self, from: V2, to: V2) -> bool {
         let Some(s) = self.spot_at(from) else {

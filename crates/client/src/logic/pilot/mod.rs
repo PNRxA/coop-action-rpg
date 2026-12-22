@@ -1771,4 +1771,92 @@ mod tests {
             assert!(ok, "from the pool at {x}: stuck at {at:?}");
         }
     }
+
+    /// The pilot with a blade plays key for key what it played before it learned to shoot (the
+    /// boss measurements in docs/GAMEPLAY.md hold): a hash of every key of a scripted minute.
+    #[test]
+    fn a_blade_is_played_as_ever() {
+        let z = room(TrialKind::ALL[0]);
+        let mut hash = 0xcbf2_9ce4_8422_2325u64;
+        for seed in 1..=6u64 {
+            let mut nav = Nav::new(&z, MoveParams::default(), &[]);
+            let mut p = Pilot::new(Skill::COMPETENT, seed, MoveParams::default());
+            let mut x = 200.0f32;
+            for i in 0..3600u32 {
+                let t = i as f32 / 60.0;
+                let wave = (t * 0.7 + seed as f32).sin();
+                let foe = |id: u32, dx: f32, up: f32| {
+                    let feet = V2::new(260.0 + dx, 160.0 - up);
+                    Foe {
+                        id,
+                        feet,
+                        center: feet - V2::new(0.0, 14.0),
+                        half_w: 10.0 + id as f32 * 8.0,
+                        alive: (t as u32 / 9 + id) % 4 != 0,
+                        aggro: true,
+                        facing: if feet.x > x { -1 } else { 1 },
+                        winding: (t * 1.3 + id as f32) % 3.0 < 0.6,
+                        attacking: (t * 1.3 + id as f32) % 3.0 > 2.4,
+                        wind_left: 0.4,
+                        mode_left: 0.3,
+                        flyer: id == 2,
+                        ranged: id == 1,
+                        boss: id == 3 && t > 30.0,
+                        attack: [AttackId::Slam, AttackId::Dash][(t as usize / 5) % 2],
+                        hp: 500 - (t * 4.0) as i32,
+                        max_hp: 500,
+                        ..Default::default()
+                    }
+                };
+                let v = View {
+                    t,
+                    dt: 1.0 / 60.0,
+                    feet: V2::new(x, 160.0),
+                    on_floor: (t * 0.9) % 2.0 < 1.7,
+                    facing: 1,
+                    hp: 100 - (t as i32 % 40) * 2,
+                    max_hp: 100,
+                    potions: 2,
+                    alive: true,
+                    reach: 30.0,
+                    abilities: 3,
+                    foes: vec![
+                        foe(1, wave * 90.0, 0.0),
+                        foe(2, -wave * 70.0, 40.0),
+                        foe(3, wave * 160.0, 0.0),
+                    ],
+                    ..Default::default()
+                };
+                let k = p.tick(
+                    &v,
+                    &mut nav,
+                    &Order {
+                        fight: Fight::Around(400.0),
+                        ..Default::default()
+                    },
+                );
+                x += (f32::from(k.right) - f32::from(k.left)) * 2.0;
+                x = x.clamp(120.0, 420.0);
+                let keys = [
+                    k.left,
+                    k.right,
+                    k.up,
+                    k.down,
+                    k.jump,
+                    k.attack,
+                    k.aim,
+                    k.dash,
+                    k.interact,
+                    k.potion,
+                    k.ability[0],
+                    k.ability[1],
+                    k.ability[2],
+                ];
+                for b in keys {
+                    hash = (hash ^ u64::from(b)).wrapping_mul(0x100_0000_01b3);
+                }
+            }
+        }
+        assert_eq!(hash, 0x0fa6_2b06_5218_cdae, "{hash:#x}");
+    }
 }

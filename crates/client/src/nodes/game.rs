@@ -33,6 +33,7 @@ mod menus;
 mod monkey;
 mod pause;
 mod pilot;
+mod pilot_ranged;
 mod prof_station;
 mod prof_test;
 mod professions;

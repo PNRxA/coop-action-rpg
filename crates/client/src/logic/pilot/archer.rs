@@ -10,7 +10,7 @@ use super::super::enemy_ai::AttackId;
 use super::super::math::{Rect, V2};
 use super::super::ranged::{self, Flight, Step, Target};
 use super::super::stats::WeaponClass;
-use super::nav::Nav;
+use super::nav::{Nav, spot_feet};
 use super::{Foe, Keys, Pilot, View};
 
 /// What a player holding a ranged weapon knows besides the quiver.
@@ -94,6 +94,15 @@ pub(super) struct Archer {
     jump_cd: f32,
     /// Holding the draw on purpose (a dodge in between keeps the button down).
     pub(super) drawing: bool,
+    /// Seconds left for the weapon to answer the press (keys act a moment later).
+    press_t: f32,
+    /// Seconds jump stays down whatever happens (the feet leave the floor a moment later).
+    hop_t: f32,
+    /// The place it goes to for a line (and where the foe was then), next look for one.
+    spot: Option<(V2, V2)>,
+    spot_t: f32,
+    /// Jumps made from here for a line that wasn't there.
+    vain: u8,
     /// Standing places that looked good but had no line: (place, seconds left).
     bad: Vec<(V2, f32)>,
 }
@@ -245,8 +254,10 @@ impl Pilot {
 
     /// Is there floor to walk on for `px` in direction `dir`?
     fn room(nav: &Nav, feet: V2, dir: f32, px: f32) -> bool {
-        (1..=(px / 8.0).ceil() as i32)
-            .all(|i| nav.standing(V2::new(feet.x + dir * 8.0 * i as f32, feet.y)))
+        let chest = feet - V2::new(0.0, 13.0);
+        nav.clear(chest, chest + V2::new(dir * (px + 5.0), 0.0))
+            && (1..=(px / 8.0).ceil() as i32)
+                .all(|i| nav.standing(V2::new(feet.x + dir * 8.0 * i as f32, feet.y)))
     }
 
     /// Keeps a drawn weapon drawn through whatever else the hands do: letting go is a shot.
@@ -280,10 +291,13 @@ impl Pilot {
             self.archer.blind = 0.0;
             self.archer.seen = 0.0;
             self.archer.bad.clear();
+            self.archer.spot = None;
+            self.archer.spot_t = 0.0;
         }
         self.archer.flee_cd -= dt;
         self.archer.dash_cd -= dt;
         self.archer.jump_cd -= dt;
+        self.archer.hop_t -= dt;
         self.archer.pace.1 -= dt;
         for b in &mut self.archer.bad {
             b.1 -= dt;
@@ -298,7 +312,7 @@ impl Pilot {
         }
         // Asleep or in hiding: go and wake it (shots pass a sleeping boss, and nobody shoots at
         // what looks like a lantern).
-        if (t.boss && !t.aggro) || t.hidden {
+        if t.hidden {
             let c = t.center;
             let near = move |p: V2| (p.x - c.x).abs() <= 40.0 && (p.y - c.y).abs() <= 130.0;
             return self.go_where(v, nav, t.feet, 40.0, &near, &near).0;
@@ -373,19 +387,24 @@ impl Pilot {
             self.archer.above = self.archer.line.is_none()
                 && v.on_floor
                 && [30.0, 46.0].into_iter().any(|h| {
-                    self.find_line(v, v.feet - V2::new(0.0, h), false, t, foes)
-                        .is_some()
+                    // (With a roof lower than that there is no such jump.)
+                    let head = v.feet - V2::new(0.0, 24.0);
+                    nav.clear(head, head - V2::new(0.0, h))
+                        && self
+                            .find_line(v, v.feet - V2::new(0.0, h), false, t, foes)
+                            .is_some()
                 });
         }
         if self.archer.line.is_some() {
             self.archer.seen += dt;
+            self.archer.vain = 0;
             self.archer.blind = 0.0;
         } else {
             self.archer.seen = 0.0;
             self.archer.blind += dt;
         }
         // The top of a jump made to shoot: held to its full height.
-        if !v.on_floor && self.last.jump && v.vel.y < 0.0 {
+        if self.last.jump && (self.archer.hop_t > 0.0 || !v.on_floor && v.vel.y < 0.0) {
             k.jump = true;
         }
         if w.class == WeaponClass::Bow {
@@ -515,6 +534,7 @@ impl Pilot {
             if v.on_floor && !rooted && !self.last.jump && self.archer.jump_cd <= 0.0 {
                 self.archer.jump_cd = self.dice.range(0.9, 2.4);
                 if !l.up {
+                    self.archer.hop_t = 0.1;
                     k.jump = true;
                     return k;
                 }
@@ -631,6 +651,16 @@ impl Pilot {
             }
             return k;
         }
+        self.archer.press_t -= v.dt.max(1e-4);
+        if self.archer.drawing && self.archer.press_t > 0.0 && self.last.attack {
+            // Pressed: the draw begins any moment.
+            if let Some(l) = self.archer.line {
+                l.point(&mut k);
+            }
+            k.aim = v.on_floor;
+            k.attack = true;
+            return k;
+        }
         self.archer.drawing = false;
         let ready = w.ready && w.quiver > 0;
         // A moment to draw in: nobody winding up at us close by.
@@ -640,6 +670,15 @@ impl Pilot {
                 || (t.winding || t.attacking)
                     && gap < st.crowd + 40.0
                     && t.attack != AttackId::Throw));
+        // Too far off to be sure of it: closer first.
+        let hi = st.hi * v.arms.as_ref().map_or(1.0, |a| a.reach);
+        if gap > hi * 1.1 && self.archer.line.is_some() && !rooted && v.on_floor {
+            let there = (dx.abs() - hi).min(48.0);
+            if Self::room(nav, v.feet, side, there) {
+                k.x(side);
+                return k;
+            }
+        }
         if ready && self.swing_t <= 0.0 && safe && (self.archer.line.is_some() || self.archer.above)
         {
             if let Some(l) = self.archer.line {
@@ -648,11 +687,12 @@ impl Pilot {
             k.aim = v.on_floor;
             k.attack = !self.last.attack;
             self.archer.drawing = k.attack;
+            self.archer.press_t = 0.12;
             return k;
         }
         if !ready || self.swing_t > 0.0 {
             // Cranking: standing still is quicker, if it is far enough off.
-            if self.archer.line.is_some() || !ready && self.archer.blind < 1.0 {
+            if self.archer.line.is_some() || !ready && self.archer.blind < 1.0 && gap < st.hi {
                 let still = heavy && gap > st.lo * 0.7;
                 if !still {
                     self.pace(v, nav, gap, side, st, rooted, &mut k);
@@ -672,8 +712,18 @@ impl Pilot {
         if rooted || !v.on_floor || self.last.jump || self.archer.jump_cd > 0.0 {
             return false;
         }
+        self.archer.vain += 1;
+        if self.archer.vain > 3 {
+            // Three times nothing: not from here.
+            self.archer.vain = 0;
+            self.archer.above = false;
+            self.archer.bad.push((v.feet, 6.0));
+            self.archer.spot = None;
+            return false;
+        }
         self.archer.jump_cd = 0.9;
         self.archer.look_t = 0.12;
+        self.archer.hop_t = 0.1;
         k.jump = true;
         true
     }
@@ -717,32 +767,502 @@ impl Pilot {
             d >= lo
                 && d <= hi
                 && on_an_aim(eye, c, deg)
-                && !bad.iter().any(|b| (*b - p).length() < 20.0)
+                && !bad
+                    .iter()
+                    .any(|b| (b.x - p.x).abs() < 20.0 && (b.y - p.y).abs() < 60.0)
                 && sight.clear(eye, c)
         };
-        let key = V2::new((c.x / 24.0).round() * 24.0, (c.y / 24.0).round() * 24.0);
-        let (lo, hi) = (st.lo * 0.8, st.hi * reach);
-        if good(v.feet, st.crowd, st.far * reach * 0.85) && self.archer.blind > 0.7 {
-            // Looked right, and yet nothing gets there from here.
-            self.archer.bad.push((v.feet, 6.0));
-            self.mover.target = None;
+        let far = st.far * reach * 0.85;
+        let roof = nav.eyes();
+        // Best the distance it likes; else anywhere with a line, from the top of a jump too.
+        let like = |p: V2| good(p, st.lo * 0.8, st.hi * reach);
+        let any = |p: V2| {
+            good(p, 14.0, far)
+                || [30.0, 44.0].iter().any(|h| {
+                    let (up, head) = (V2::new(0.0, *h), p - V2::new(0.0, 24.0));
+                    good(p - up, 14.0, far) && roof.clear(head, head - up)
+                })
+        };
+        self.archer.spot_t -= v.dt.max(1e-4);
+        if let Some((p, was)) = self.archer.spot {
+            let there = (p.x - v.feet.x).abs() < 6.0 && (p.y - v.feet.y).abs() < 6.0;
+            if there && self.archer.blind > 0.7 && self.archer.jump_cd < 0.3 {
+                // Looked right, and yet nothing gets there from here.
+                self.archer.bad.push((p, 6.0));
+                self.archer.spot = None;
+            } else if (was - c).length() > 32.0 || (!there && self.archer.spot_t < -2.0) {
+                self.archer.spot = None;
+            }
         }
-        let like = |p: V2| good(p, lo, hi);
-        let (mk, _) = self.go_where(v, nav, key, 24.0, &like, &like);
-        if !self.mover.no_route {
+        if self.archer.spot.is_none() && self.archer.spot_t <= 0.0 {
+            self.archer.spot_t = 0.4;
+            if let Some(cur) = nav.spot_at(v.feet) {
+                let mut look = |ok: &dyn Fn(V2) -> bool| {
+                    let plan = nav.plan(cur, &|s| ok(spot_feet(s)), c, 4_000)?;
+                    Some(spot_feet(plan.last().map_or(cur, |e| e.to)))
+                };
+                let to = look(&like).or_else(|| look(&any));
+                self.archer.spot = to.map(|p| (p, c));
+            }
+        }
+        if let Some((p, _)) = self.archer.spot {
+            let (mk, _) = self.go(v, nav, p, 4.0);
             return Self::merge_move(k, mk);
         }
-        // Nowhere at the distance it likes: anywhere it can shoot from (or be come at).
-        self.mover.no_route = false;
-        let any = |p: V2| good(p, 14.0, st.far * reach);
-        let key = key + V2::new(0.0, 1000.0);
-        let (mk, _) = self.go_where(v, nav, key, 24.0, &any, &any);
-        if !self.mover.no_route {
-            return Self::merge_move(k, mk);
-        }
-        if dx.abs() > st.crowd {
+        // Nowhere (a flyer up under the roof): nearer, and wait for it.
+        if dx.abs() > st.crowd && Self::room(nav, v.feet, dx.signum(), 16.0) {
             k.x(dx.signum());
         }
         k
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::super::{Order, Skill};
+    use super::*;
+    use crate::logic::movement::{Contacts, Controller, MoveInput, MoveParams};
+    use crate::logic::pilot::Fight;
+    use crate::logic::ranged::{Shooter, Trigger, Tune, keys_aim, ranged};
+    use crate::logic::reach::Collider;
+    use crate::logic::stats::{CombatProfile, base_stats};
+    use crate::logic::zone::{TILE, ZoneDef};
+
+    const DT: f32 = 1.0 / 60.0;
+
+    /// `#` rows of a zone: a hall 60 wide, its floor at y = 192.
+    fn hall(extra: &[(usize, usize, &str)]) -> ZoneDef {
+        let mut rows = vec![format!("#{}#", ".".repeat(58)); 14];
+        rows[0] = "#".repeat(60);
+        for r in &mut rows[12..] {
+            *r = "#".repeat(60);
+        }
+        rows[11].replace_range(2..3, "P");
+        for (x, y, s) in extra {
+            rows[*y].replace_range(*x..*x + s.len(), s);
+        }
+        let grid = rows.join("\n");
+        ZoneDef::parse(&format!(
+            "zone t\nname T\nbiome tide\nmap 0 0\ngrid\n{grid}\nend\n"
+        ))
+        .unwrap()
+    }
+
+    /// The zone's walls as the game hands them to the shots: one box per solid cell.
+    fn walls(z: &ZoneDef) -> Vec<Rect> {
+        let c = Collider::new(z);
+        let mut out = Vec::new();
+        for y in 0..z.height {
+            for x in 0..z.width {
+                let r = [x as f32, y as f32, x as f32 + 1.0, y as f32 + 1.0].map(|v| v * TILE);
+                if c.hits_solid(r) {
+                    out.push(Rect::new(r[0], r[1], TILE, TILE));
+                }
+            }
+        }
+        out
+    }
+
+    #[derive(Debug, Default)]
+    struct Seen {
+        /// (time, draw, full, distance to the foe) of every shot loosed.
+        loosed: Vec<(f32, f32, bool, f32)>,
+        hits: u32,
+        shielded: u32,
+        bounced: u32,
+        /// (time, gap, feet, speed, quiver, draw) every frame.
+        frames: Vec<(f32, f32, V2, f32, u8, Option<f32>)>,
+        dashes: u32,
+        jumps: u32,
+        empty_presses: u32,
+    }
+
+    /// Plays the pilot with `class` against one foe that `foe(t, my feet)` moves, for `secs`.
+    fn play(
+        z: &ZoneDef,
+        class: WeaponClass,
+        from: V2,
+        secs: f32,
+        foe: impl Fn(f32, V2) -> Foe,
+    ) -> Seen {
+        let c = Collider::new(z);
+        let walls = walls(z);
+        let params = MoveParams::default();
+        let mut nav = Nav::new(z, params, &[]);
+        let mut p = Pilot::new(Skill::COMPETENT, 5, params);
+        let mut ctl = Controller::new(params);
+        ctl.ranged = true;
+        let def = ranged(class).unwrap();
+        let tune = Tune::new(
+            class,
+            &CombatProfile::new(&base_stats(), Some(class)),
+            1.0,
+            0.15,
+        );
+        let mut sh = Shooter::new(tune.capacity);
+        let (mut feet, mut vel, mut facing) = (from, V2::ZERO, 1i8);
+        let mut flights: Vec<Flight> = Vec::new();
+        let (mut held, mut prev) = (Keys::default(), Keys::default());
+        let mut out = Seen::default();
+        let order = Order {
+            fight: Fight::Around(10_000.0),
+            ..Default::default()
+        };
+        for i in 0..(secs / DT) as u32 {
+            let t = i as f32 * DT;
+            let f = foe(t, feet);
+            let on_floor = c.on_floor(feet.x, feet.y);
+            let state = ranged_state(class, &sh);
+            let v = View {
+                t,
+                dt: DT,
+                feet,
+                vel,
+                on_floor,
+                facing,
+                hp: 100,
+                max_hp: 100,
+                alive: true,
+                reach: 30.0,
+                ranged: Some(state),
+                arms: Some(Arms {
+                    reach: 1.0,
+                    walls: walls.clone(),
+                    casts: [0.0; 3],
+                }),
+                foes: vec![f],
+                ..Default::default()
+            };
+            let keys = p.tick(&v, &mut nav, &order);
+            // Last frame's keys act this frame.
+            let mut x = f32::from(i8::from(held.right) - i8::from(held.left));
+            if x != 0.0 {
+                facing = x as i8;
+            }
+            let aim = keys_aim(x, held.up, held.down, on_floor, facing);
+            if held.aim && on_floor {
+                x = 0.0;
+            }
+            let input = MoveInput {
+                x,
+                jump_pressed: held.jump && !prev.jump,
+                jump_held: held.jump,
+                dash_pressed: held.dash && !prev.dash,
+                ..Default::default()
+            };
+            ctl.aim_speed = if state.draw.is_some() {
+                def.draw_move_pct / 100.0
+            } else {
+                1.0
+            };
+            let contacts = Contacts {
+                on_floor,
+                wall: c.wall(feet.x, feet.y),
+            };
+            let (nv, ev) = ctl.step(DT, &input, contacts, vel);
+            let (nx, ny, nv) = c.slide(feet.x, feet.y, nv * DT, nv);
+            (feet, vel) = (V2::new(nx, ny), nv);
+            let e = sh.step(
+                def,
+                &tune,
+                Trigger {
+                    pressed: held.attack && !prev.attack,
+                    held: held.attack,
+                    free: !ctl.is_dashing(),
+                    dashed: ev.dashed,
+                    still: on_floor && vel.x.abs() < 5.0,
+                    ..Default::default()
+                },
+                DT,
+            );
+            out.dashes += u32::from(ev.dashed);
+            out.jumps += u32::from(input.jump_pressed && on_floor);
+            out.empty_presses += u32::from(e.empty);
+            if let Some(l) = e.loose {
+                let speed = crate::logic::ranged::launch_speed(def, l.draw, l.full);
+                let grip = feet + crate::logic::ranged::muzzle(aim, facing);
+                let mut s = Flight::new(class, l.full, grip, aim * speed, 1.0).unwrap();
+                let target = Target {
+                    id: f.id,
+                    center: f.center,
+                    vel: V2::ZERO,
+                };
+                let seen: &[Target] = if f.hidden { &[] } else { &[target] };
+                let dir = match crate::logic::ranged::assist(&s, aim, seen, &walls) {
+                    Some(a) => a.dir,
+                    None if aim.y.abs() < 0.1 => {
+                        crate::logic::ranged::turned(aim, -def.loft_deg * aim.x.signum())
+                    }
+                    None => aim,
+                };
+                s.vel = dir * speed;
+                flights.push(s);
+                out.loosed
+                    .push((t, l.draw, l.full, (f.center - feet).length()));
+            }
+            flights.retain_mut(|s| {
+                for _ in 0..4 {
+                    if s.rect().intersects(&body(&f)) {
+                        if f.shielded && s.vel.x.abs() > s.vel.y.abs() {
+                            out.shielded += 1;
+                        } else {
+                            out.hits += 1;
+                            out.bounced += u32::from(s.bounces > 0);
+                        }
+                        return false;
+                    }
+                    if matches!(s.step(&walls), Step::Hit | Step::Spent) {
+                        return false;
+                    }
+                }
+                true
+            });
+            out.frames.push((
+                t,
+                (f.center.x - feet.x).abs() - f.half_w,
+                feet,
+                vel.x.abs(),
+                sh.quiver.cur,
+                sh.draw(def),
+            ));
+            prev = held;
+            held = keys;
+            if std::env::var("SHOW").is_ok() && i % 12 == 0 {
+                println!(
+                    "{t:.1} gap {:.0} at {feet:?} draw {:?} q {} line {:?} above {} flee {:?} blind {:.1} seen {:.1} pt {:.2} sw {:.2} {keys:?}",
+                    (f.center.x - feet.x).abs() - f.half_w,
+                    sh.draw(def),
+                    sh.quiver.cur,
+                    p.archer.line,
+                    p.archer.above,
+                    p.archer.flee,
+                    p.archer.blind,
+                    p.archer.seen,
+                    p.archer.press_t,
+                    p.swing_t
+                );
+            }
+        }
+        out
+    }
+
+    fn ranged_state(class: WeaponClass, sh: &Shooter) -> crate::logic::ranged::Wielded {
+        crate::logic::ranged::Wielded {
+            class,
+            quiver: sh.quiver.cur,
+            capacity: sh.quiver.cap,
+            draw: sh.draw(ranged(class).unwrap()),
+            ready: sh.ready(),
+        }
+    }
+
+    const FLOOR: f32 = 192.0;
+
+    fn dummy(x: f32, y: f32) -> Foe {
+        Foe {
+            id: 1,
+            feet: V2::new(x, y),
+            center: V2::new(x, y - 10.0),
+            half_w: 10.0,
+            alive: true,
+            aggro: true,
+            facing: -1,
+            // (Losing some all the time, or it would be given up.)
+            hp: 1000,
+            max_hp: 1000,
+            ..Default::default()
+        }
+    }
+
+    /// [`dummy`] with less HP every second.
+    fn worn(t: f32, f: Foe) -> Foe {
+        Foe {
+            hp: 1000 - t as i32,
+            ..f
+        }
+    }
+
+    fn mean(v: impl Iterator<Item = f32>) -> f32 {
+        let v: Vec<f32> = v.collect();
+        v.iter().sum::<f32>() / v.len().max(1) as f32
+    }
+
+    #[test]
+    fn each_family_stands_at_its_own_distance_and_hits() {
+        let z = hall(&[]);
+        for (class, lo, hi, least) in [
+            (WeaponClass::Bow, 70.0, 160.0, 20),
+            (WeaponClass::Arbalest, 130.0, 280.0, 6),
+            (WeaponClass::Sling, 80.0, 220.0, 8),
+        ] {
+            let s = play(&z, class, V2::new(120.0, FLOOR), 20.0, |t, _| {
+                worn(t, dummy(620.0, FLOOR))
+            });
+            let at = mean(s.frames.iter().filter(|f| f.0 > 6.0).map(|f| f.1));
+            assert!((lo..hi).contains(&at), "{class:?} stands at {at:.0}");
+            let shots = s.loosed.len() as u32;
+            assert!(s.hits >= least, "{class:?}: {} hits of {shots}", s.hits);
+            assert!(s.hits * 10 >= shots * 7, "{class:?}: {} of {shots}", s.hits);
+        }
+    }
+
+    #[test]
+    fn the_bow_keeps_moving_and_dashes_for_arrows() {
+        let z = hall(&[]);
+        let s = play(&z, WeaponClass::Bow, V2::new(480.0, FLOOR), 20.0, |t, _| {
+            worn(t, dummy(620.0, FLOOR))
+        });
+        let moving = s.frames.iter().filter(|f| f.3 > 20.0).count();
+        assert!(moving * 2 > s.frames.len(), "{moving} frames on the move");
+        assert!(s.dashes >= 3, "{} dashes", s.dashes);
+        assert!(s.jumps >= 3, "{} jumps", s.jumps);
+        assert!(s.empty_presses <= 1, "{} clicks", s.empty_presses);
+    }
+
+    #[test]
+    fn the_arbalest_plants_its_feet_and_draws_to_the_full() {
+        let z = hall(&[]);
+        let s = play(
+            &z,
+            WeaponClass::Arbalest,
+            V2::new(420.0, FLOOR),
+            20.0,
+            |t, _| worn(t, dummy(620.0, FLOOR)),
+        );
+        let drawn: Vec<_> = s.frames.iter().filter(|f| f.5.is_some()).collect();
+        let still = drawn.iter().filter(|f| f.3 < 10.0).count();
+        assert!(still * 10 >= drawn.len() * 8, "{still} of {}", drawn.len());
+        let full = s.loosed.iter().filter(|l| l.2).count();
+        assert!(full * 3 >= s.loosed.len() * 2, "{:?}", s.loosed);
+    }
+
+    #[test]
+    fn it_gets_away_from_a_foe_that_walks_up_to_it() {
+        let z = hall(&[]);
+        for class in WeaponClass::RANGED {
+            // It walks at us, as fast as a roused one.
+            let at = std::cell::Cell::new(700.0f32);
+            let s = play(&z, class, V2::new(500.0, FLOOR), 20.0, |t, me| {
+                let step = (me.x - at.get()).clamp(-70.0 * DT, 70.0 * DT);
+                at.set(at.get() + step);
+                worn(t, dummy(at.get(), FLOOR))
+            });
+            let touched = s.frames.iter().filter(|f| f.1 < 6.0).count() as f32 * DT;
+            assert!(touched < 1.6, "{class:?}: touched for {touched:.1} s");
+            assert!(s.hits >= 4, "{class:?}: {} hits", s.hits);
+        }
+    }
+
+    #[test]
+    fn a_foe_behind_a_wall_is_gone_round_and_one_on_a_ledge_is_hit_from_below() {
+        // A wall three high between them.
+        let wall: Vec<(usize, usize, &str)> = (9..12).map(|y| (24, y, "##")).collect();
+        let z = hall(&wall);
+        for class in WeaponClass::RANGED {
+            let s = play(&z, class, V2::new(330.0, FLOOR), 25.0, |t, _| {
+                worn(t, dummy(480.0, FLOOR))
+            });
+            assert!(s.hits >= 2, "{class:?}: {} of {:?}", s.hits, s.loosed);
+        }
+        // Up on a ledge 64 px high.
+        let z = hall(&[(36, 8, "########")]);
+        for class in WeaponClass::RANGED {
+            let s = play(&z, class, V2::new(330.0, FLOOR), 25.0, |t, _| {
+                worn(t, dummy(40.0 * TILE, 128.0))
+            });
+            assert!(s.hits >= 4, "{class:?}: {} of {:?}", s.hits, s.loosed);
+        }
+    }
+
+    #[test]
+    fn nothing_is_shot_at_a_lantern_or_a_sleeping_boss_until_it_wakes() {
+        let z = hall(&[]);
+        let hidden = |boss: bool| {
+            play(
+                &z,
+                WeaponClass::Arbalest,
+                V2::new(200.0, FLOOR),
+                12.0,
+                move |t, me| {
+                    let woke = t > 1.0 && (me.x - 620.0).abs() < 60.0;
+                    let f = worn(t, dummy(620.0, FLOOR));
+                    Foe {
+                        hidden: !woke,
+                        boss,
+                        aggro: woke,
+                        ..f
+                    }
+                },
+            )
+        };
+        for boss in [false, true] {
+            let s = hidden(boss);
+            let near = s.frames.iter().any(|f| f.1 < 60.0);
+            assert!(near, "boss {boss}: went to wake it");
+            assert!(
+                s.loosed.iter().all(|l| l.3 < 130.0),
+                "boss {boss}: {:?}",
+                s.loosed
+            );
+        }
+    }
+
+    #[test]
+    fn a_dodge_keeps_the_draw() {
+        let z = hall(&[]);
+        let mut nav = Nav::new(&z, MoveParams::default(), &[]);
+        let skill = Skill {
+            dodge: 1.0,
+            ..Skill::COMPETENT
+        };
+        let mut p = Pilot::new(skill, 3, MoveParams::default());
+        let class = WeaponClass::Arbalest;
+        let mut dodged = false;
+        for i in 0..240u32 {
+            let t = i as f32 * DT;
+            // A shot along the floor comes in at 1.4 s.
+            let mut f = worn(t, dummy(500.0, FLOOR));
+            f.ranged = true;
+            f.winding = t > 1.0;
+            f.center.x = 480.0;
+            let v = View {
+                t,
+                dt: DT,
+                feet: V2::new(320.0, FLOOR),
+                on_floor: true,
+                facing: 1,
+                hp: 9,
+                max_hp: 9,
+                alive: true,
+                ranged: Some(crate::logic::ranged::Wielded {
+                    class,
+                    quiver: 1,
+                    capacity: 1,
+                    draw: (p.last.attack).then_some(0.3),
+                    ready: true,
+                }),
+                arms: Some(Arms {
+                    reach: 1.0,
+                    walls: Vec::new(),
+                    casts: [0.0; 3],
+                }),
+                foes: vec![f],
+                ..Default::default()
+            };
+            let was = p.last;
+            let k = p.tick(
+                &v,
+                &mut nav,
+                &Order {
+                    fight: Fight::Around(1000.0),
+                    ..Default::default()
+                },
+            );
+            if k.jump && was.attack {
+                dodged = true;
+                assert!(k.attack, "the bolt flew off with the jump");
+            }
+        }
+        assert!(dodged, "it jumps the shot");
     }
 }
