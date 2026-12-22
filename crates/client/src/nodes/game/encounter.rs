@@ -274,6 +274,7 @@ impl Game {
         let Some(e) = s.enemies.get_mut(&id) else {
             return;
         };
+        // (`forced` on a summoned one: the developer tools' `spawn ... elite`.)
         let (summon, boss, forced, lives) = {
             let e = e.bind();
             let b = e.brain();
@@ -283,7 +284,7 @@ impl Game {
             return;
         }
         let tuning: &EliteTuning = &catalog().elite;
-        let elite = if summon {
+        let elite = if summon && !forced {
             Elite::None
         } else {
             let roll_seed =
@@ -337,7 +338,7 @@ impl Game {
                 .iter()
                 .filter(|(_, e)| {
                     let e = e.bind();
-                    e.brain().summon_only && e.alive()
+                    e.brain().summon_only && e.alive() && !super::dev::is_dev_enemy(e.id)
                 })
                 .map(|(id, _)| *id)
                 .collect();
@@ -623,7 +624,9 @@ impl Game {
         let boss = s
             .enemies
             .iter()
-            .find(|(_, e)| e.bind().is_boss())
+            .filter(|(_, e)| e.bind().is_boss())
+            // (A spawned one, developer tools, only while the zone's own doesn't fight.)
+            .min_by_key(|(id, e)| (!e.bind().brain().fight_active(), **id))
             .map(|(id, e)| (*id, e.clone()));
         let Some((bid, boss)) = boss else {
             let fake = super::ui_tour::fake(|f| f.boss.clone());
@@ -754,7 +757,8 @@ impl Game {
                 e.kind_level(),
                 e.elite().is_elite(),
                 e.loot_rolls(),
-                e.is_boss(),
+                // (Beating a spawned boss, developer tools, isn't beating the arena's.)
+                e.is_boss() && !super::dev::is_dev_enemy(eid),
                 e.brain().def.name.clone(),
             )
         });

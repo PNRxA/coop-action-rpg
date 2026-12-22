@@ -863,6 +863,19 @@ impl ZoneProps {
             .map(|p| p.id.as_str())
     }
 
+    /// Ids of the closed gates a player can open (levers, cleared rooms), not a boss arena's or a
+    /// trial's.
+    pub fn closed_gate_ids(&self) -> impl Iterator<Item = &str> {
+        self.props
+            .iter()
+            .filter(|p| {
+                !p.done
+                    && matches!(&p.kind, Kind::Gate { trigger, .. }
+                        if !matches!(trigger, GateTrigger::Boss | GateTrigger::Trial(_)))
+            })
+            .map(|p| p.id.as_str())
+    }
+
     /// Feet position of every chest (id, pos, opened).
     pub fn chests(&self) -> impl Iterator<Item = (&str, V2, bool)> {
         self.props

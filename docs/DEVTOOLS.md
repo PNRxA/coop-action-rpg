@@ -68,8 +68,6 @@ A log and a command line over the top of the view. The game goes on, solo too (`
 Input: `nodes/dev_input.rs` sees every event first and `nodes/prefs.rs` (`blank_input`) empties the
 input map meanwhile, because the game polls actions. Smoke stage: `dev-ui`.
 
-## Commands
-
 ## Cheats
 
 `god`, `infinite`, `onehit`, `nocooldown`, `noclip` and `speed <x>` stay on until you turn them
@@ -111,65 +109,6 @@ unlocks, shared by all your characters) and the character's map. They are folder
 - `testsave fresh|mid|veteran` plays a ready-made character in a slot of its own ("Dev Fresh"...),
   which starts over each time. Your characters are not touched; the account is shared, as always.
 - `reset confirm` starts the character over, keeping name and look.
-
-<!-- commands: generated, do not edit -->
-
-### Character
-
-| Command | What it does | Co-op |
-| --- | --- | --- |
-| `level <n>` | Sets your Combat level (weapon, toughness and kindle skills). Gear stays. Trees that no longer fit are refunded; `spend` spends the points. | local: only you |
-| `skill <skill\|all> <n>` | Sets a skill's level, or every skill's | local: only you |
-| `prof <profession\|all> <n>` | Sets a profession's level, or every profession's | local: only you |
-| `spend [skill\|all]` | Spends a skill tree's points in its usual order (all trees if left out). Points come from levels (one each), so raise the skill for more. | local: only you |
-| `respec [skill\|all]` | Takes a skill tree's points back (all trees if left out) | local: only you |
-| `learn <ability\|all>` | Learns an ability, or all of them (and both movement unlocks) | local: only you |
-| `relic <relic\|none>` | Wears a relic (others come off if they must), or takes all off. Relics that come off go to the bag. Slots grow with the total level. | local: only you |
-| `coins <n>` | Sets your coins | local: only you |
-| `seals <n>` | Sets your trial seals | local: only you |
-| `heal` | Fills your HP and clears statuses | local: only you |
-| `revive` | Back on your feet where you are, with full HP | local: only you |
-| `refill` | HP, kindle and healing tonics full, nothing on cooldown | local: only you |
-| `hurt <n>` | Takes this much HP from you (no defence, no shields) | local: only you |
-| `die` | Drops you to 0 HP (downed with friends near, else you respawn) | local: only you |
-| `reset <confirm>` | Starts this character over: only name and look stay. Map and quests start over too. The account (stash, unlocks) stays. | local: only you |
-| `god [on\|off]` | Nothing hurts you. Enemies, projectiles, hazards, damage over time, the trials' gloom. `hurt` and `die` still work. | local: only you |
-| `infinite [on\|off]` | Kindle and consumables never run out | local: only you |
-| `onehit [on\|off]` | Every hit of yours that lands kills. Shields and guards still stop a hit; a boss can't be hit during its intro. | local: only you |
-| `nocooldown [on\|off]` | Abilities and tonics are always ready | local: only you |
-| `noclip [on\|off]` | Fly through walls with the move keys. Nothing hurts you meanwhile and Up uses nothing; exits still take you along. Off inside a wall, you come out at the nearest free place. `speed` makes it faster. | local: only you |
-| `speed <x>` | Multiplies your move speed (1 = normal) | local: only you |
-| `cheats [off]` | Lists the cheats that are on, or turns them all off | local: only you |
-
-### Items
-
-| Command | What it does | Co-op |
-| --- | --- | --- |
-| `give <item> [n] [common\|uncommon\|rare\|epic\|legendary] [level]` | Puts items in your bag, or furnishings in your lodging's storage. Gear is rolled at your level or the zone's (the higher), unless you give one. What the bag can't hold isn't given. | local: only you |
-| `equip <item> [common\|uncommon\|rare\|epic\|legendary] [level]` | Gives a piece of gear and puts it on, whatever level it asks for. What you wore there goes to the bag. Relics: `relic`. | local: only you |
-| `take <item> [n]` | Takes items out of your bag (all of them if no number is given) | local: only you |
-| `empty_bag` | Empties your bag (what you wear stays) | local: only you |
-| `unlock <what\|all\|cosmetics\|recipes\|compendium\|map\|abilities\|titles>` | Unlocks a cosmetic, or everything of a kind. All but map and abilities are shared by every character of the account. The compendium pays its milestones. | local: only you |
-| `kit [level]` | Makes you a typical player of the zone's level: skills, gear, tonics. Name and look stay; skills and the weapon, head, body and leg slots are replaced. In town: your own level. | local: only you |
-
-### Quests
-
-| Command | What it does | Co-op |
-| --- | --- | --- |
-| `quests` | Lists every quest and where you are in it | local: only you |
-| `quest <quest> <none\|active\|done> [step]` | Puts a quest into a state, with the story before it to match. What the story has before it is finished, what comes later in the main story is undone, and who stands where follows at once. No rewards. A step whose goals are already met moves on by itself. | local: only you |
-| `flag [name] [on\|off]` | Sets or clears a story flag; without a name, lists the ones set | local: only you |
-| `hint <hint\|all>` | Shows a hint card again and forgets it was seen, or forgets all of them | local: only you |
-| `talk <npc>` | Talks to someone wherever they are, as if you had never met | local: only you |
-
-### Save
-
-| Command | What it does | Co-op |
-| --- | --- | --- |
-| `snapshot <save\|load\|delete\|list> [name]` | Keeps or brings back your character, account and map. save without a name uses the time, and writes over the name you give. load replaces this character, the account all your characters share and the map, then starts the session again where they were saved (online: reconnects). | local: only you |
-| `testsave <save>` | Plays a ready-made character in a slot of its own. Your characters stay as they are; the slot starts over every time. The account (stash, unlocks) is the one you have. | local: only you |
-| `export <name> [file]` | Writes a snapshot into one file, to read on another machine. Without a file: <name>.snapshot.json in the game's user folder. | local: only you |
-| `import <file> [name]` | Reads an exported file as a snapshot (`snapshot load` plays it). A path, or a file in the game's user folder. A file this build can't load is refused. | local: only you |
 
 ## Debug view
 
@@ -230,7 +169,144 @@ it stays, and the next `serve` joins it.
 
 Smoke stages: `dev-debug`, `dev-net`.
 
+## Playing with friends
+
+Every command has a co-op scope (`help <command>` and the list below say which):
+
+- **local**: only you and your own character. Travel, `kill`, `open` and `week` are local; what they
+  cause (kills, pulled levers) reaches friends the way it does when you play.
+- **the zone's authority runs it**: one client simulates a zone's enemies. Typed anywhere else, the
+  line goes to the zone and that client runs it; its console shows who asked.
+- **every client in the zone runs it**.
+- **only while nobody else is in your zone**.
+
+A client only takes lines for world commands of the second and third kind, one command at a time,
+at most 200 characters and 32 waiting. Anything else a friend's client sends is dropped with
+`[dev] ignored a line from #n`: no line touches your character's items, skills or save. With
+developer tools off (Settings -> Gameplay, or `--no-dev-tools`) all lines are dropped. So `spawn`,
+`freeze`, `phase` and events need the tools on where the enemies run.
+
+What each world command does with friends about:
+
+| Command | Decision |
+| --- | --- |
+| `spawn` | The authority spawns them where *you* stand or point. Everyone sees them, tools on or off: they travel in the usual enemy snapshots. Late joiners, the next authority and someone who leaves and comes back get the ones still alive. At most 200 at once; XP and loot for all, as for any kill. They never respawn (`respawn` doesn't wake them). A ceiling hanger has no ceiling and prowls. |
+| `spawn` a boss | Fights anywhere, without gate and minions. Beating it gives loot, but doesn't count as beating the boss (trophies, first-victory spoils). |
+| `kill` | Your own hits, so everyone is credited as usual. Running the enemies yourself, shields and burrows don't help them; otherwise a burrowed one may get away, and `kill` says so. |
+| `freeze` | Holds while the same client runs the enemies and stays in the zone. A new authority lets them move again. |
+| `phase`, `respawn` | On the authority; cues, banners and health bars follow for everyone. |
+| `boss` | You travel. A beaten boss is woken on whoever runs the arena (their tools must be on). |
+| `event` | All clients in the zone replace their schedule by one event with the same kind, zone and start second, so they share its progress. The authority repeats the line for whoever comes in. It is paid once per character, like a real one, then the schedule returns and the record of it goes: real events' records stay as they were, and a scheduled event you were in goes on with what you had done. Friends in other zones don't hear of it. |
+| `event ... advance` | A quarter of the goal, credited to everyone present. |
+| `trial` | A new run, open to friends as always. Its rules (`solo`, `party`) hold while you run its enemies; after a hand-over they go by the number of players. |
+| `trialtime` | On the authority; the others follow with its next state (within 2 s). |
+| `week` | Only you see the other week. A trial or dive you open then can be joined as usual. |
+| `timescale` | Refused in company, and back to normal the moment somebody comes in, you meet somebody, or the game ends. |
+| `pause`, `step` | Solo only, even if you are alone online: a paused client would not hear its server, nor who joins it. |
+| `lodge` samples | A room with an owner who isn't there: friends can't see it unless they run the same command. Nothing in it is saved. |
+
+Travel in any state: menus, dialogue, windows and a travel channel close, a downed or dead
+character gets up, a trial's lantern is set down.
+
+## Adding a command
+
+1. A `Command` in the `COMMANDS` of the fitting file in `nodes/game/dev/`: its `Spec` (name,
+   arguments, one line of help, co-op scope) beside the function that runs it. Checking the
+   arguments, completion, `help`, the backup before a cheat and sending the line to the zone's
+   authority follow from the `Spec`.
+2. Rules worth a test go in a plain function in `logic/dev/`. A new kind of name (what an argument
+   can be) is a `Domain` filled in that file's `names()` from the game's data.
+3. For the menu, a row in `logic/dev/menu_<tab>.rs` with the command line it runs. A test checks
+   that every row's line parses.
+4. `DEVTOOLS_WRITE=1 cargo test -p coop-client --lib the_docs_list_every_command` rewrites the
+   list below; without the variable the same test fails when the list is out of date.
+
+## Commands
+
 <!-- commands: generated, do not edit -->
+
+### Travel
+
+| Command | What it does | Co-op |
+| --- | --- | --- |
+| `tp <zone> [entry]` | Travels to a zone, or to a place in it. Entries: spawn, an exit's digit, shrine, waypoint, an NPC, a station, chest_1... In the zone you are in, you just move. Menus close, and the fallen get up first. (also `zone`) | local: only you |
+| `goto <x> <y>` | Moves you to a position in this zone (pixels). Inside a wall, you end up at the nearest free spot. `[status]` lines in the log show positions. | local: only you |
+| `shrine <zone>` | Travels to a zone's shrine | local: only you |
+| `boss <boss>` | Travels into a boss's arena: the fight starts at once. A beaten boss gets up again (online: on whoever runs the arena). | local: only you |
+| `trial <trial\|featured> [auto\|solo\|party] [modifier\|none\|featured]` | Opens a new Lantern Trial and walks in. Rules: how long plates hold, tether size and window go by the number of players. auto: who is there; solo: as if alone; party: as if two (alone, most locks are then out of reach). They hold while you run the room's enemies. | local: only you |
+| `trial_begin` | Rings the trial's bell | local: only you |
+| `trial_leave` | Leaves the trial, back to the Trial Gate | local: only you |
+| `sounding <fathom> [seed]` | Dives to a fathom of the Sounding. The seed (week:run, or a run of this week) makes a dive repeatable. Each landing on the way adds the first modifier it offers. Clearing the fathom counts for your records. | local: only you |
+| `lodge [home\|cosy\|sparse\|themed]` | Travels to your lodging, or to a furnished sample. Samples are shown like a friend's room: nothing in your own changes and nothing is saved. | local: only you |
+| `play` | Starts a solo game with the current character | local: only you |
+| `title` | Saves, ends the game and goes to the title screen | local: only you |
+| `quit` | Saves and closes the game | local: only you |
+| `tpall` | Visits every zone once and checks that it was entered. Prints `zone i/n <id> ok` for each: a quick check that every area loads. | local: only you |
+
+### Character
+
+| Command | What it does | Co-op |
+| --- | --- | --- |
+| `level <n>` | Sets your Combat level (weapon, toughness and kindle skills). Gear stays. Trees that no longer fit are refunded; `spend` spends the points. | local: only you |
+| `skill <skill\|all> <n>` | Sets a skill's level, or every skill's | local: only you |
+| `prof <profession\|all> <n>` | Sets a profession's level, or every profession's | local: only you |
+| `spend [skill\|all]` | Spends a skill tree's points in its usual order (all trees if left out). Points come from levels (one each), so raise the skill for more. | local: only you |
+| `respec [skill\|all]` | Takes a skill tree's points back (all trees if left out) | local: only you |
+| `learn <ability\|all>` | Learns an ability, or all of them (and both movement unlocks) | local: only you |
+| `relic <relic\|none>` | Wears a relic (others come off if they must), or takes all off. Relics that come off go to the bag. Slots grow with the total level. | local: only you |
+| `coins <n>` | Sets your coins | local: only you |
+| `seals <n>` | Sets your trial seals | local: only you |
+| `heal` | Fills your HP and clears statuses | local: only you |
+| `revive` | Back on your feet where you are, with full HP | local: only you |
+| `refill` | HP, kindle and healing tonics full, nothing on cooldown | local: only you |
+| `hurt <n>` | Takes this much HP from you (no defence, no shields) | local: only you |
+| `die` | Drops you to 0 HP (downed with friends near, else you respawn) | local: only you |
+| `reset <confirm>` | Starts this character over: only name and look stay. Map and quests start over too. The account (stash, unlocks) stays. | local: only you |
+| `god [on\|off]` | Nothing hurts you. Enemies, projectiles, hazards, damage over time, the trials' gloom. `hurt` and `die` still work. | local: only you |
+| `infinite [on\|off]` | Kindle and consumables never run out | local: only you |
+| `onehit [on\|off]` | Every hit of yours that lands kills. Shields and guards still stop a hit; a boss can't be hit during its intro. | local: only you |
+| `nocooldown [on\|off]` | Abilities and tonics are always ready | local: only you |
+| `noclip [on\|off]` | Fly through walls with the move keys. Nothing hurts you meanwhile and Up uses nothing; exits still take you along. Off inside a wall, you come out at the nearest free place. `speed` makes it faster. | local: only you |
+| `speed <x>` | Multiplies your move speed (1 = normal) | local: only you |
+| `cheats [off]` | Lists the cheats that are on, or turns them all off | local: only you |
+
+### Items
+
+| Command | What it does | Co-op |
+| --- | --- | --- |
+| `give <item> [n] [common\|uncommon\|rare\|epic\|legendary] [level]` | Puts items in your bag, or furnishings in your lodging's storage. Gear is rolled at your level or the zone's (the higher), unless you give one. What the bag can't hold isn't given. | local: only you |
+| `equip <item> [common\|uncommon\|rare\|epic\|legendary] [level]` | Gives a piece of gear and puts it on, whatever level it asks for. What you wore there goes to the bag. Relics: `relic`. | local: only you |
+| `take <item> [n]` | Takes items out of your bag (all of them if no number is given) | local: only you |
+| `empty_bag` | Empties your bag (what you wear stays) | local: only you |
+| `unlock <what\|all\|cosmetics\|recipes\|compendium\|map\|abilities\|titles>` | Unlocks a cosmetic, or everything of a kind. All but map and abilities are shared by every character of the account. The compendium pays its milestones. | local: only you |
+| `kit [level]` | Makes you a typical player of the zone's level: skills, gear, tonics. Name and look stay; skills and the weapon, head, body and leg slots are replaced. In town: your own level. | local: only you |
+
+### World
+
+| Command | What it does | Co-op |
+| --- | --- | --- |
+| `spawn <enemy> [n] [normal\|elite] [here\|cursor] [x] [y]` | Spawns enemies next to you, or at the mouse cursor. At the zone's level; at most 200 at once. They drop loot and give XP to everyone here but stay down once beaten (a spawned boss doesn't count as beating the real one). x y: an exact position. | the zone's authority runs it (sent there if that isn't you) |
+| `kill [all\|near]` | Kills the zone's enemies, or those near you. Your own hits, big enough: loot, XP and quests count as for any kill. If a friend runs the zone's enemies, burrowed ones may get away. (also `killall`) | local: only you |
+| `respawn` | Wakes the zone's fallen enemies, its boss too | the zone's authority runs it (sent there if that isn't you) |
+| `freeze [on\|off]` | Enemies stand still, or move again. Boss timers stop too; shots already in the air fly on, and touching an enemy still hurts. Ends when you change zones. | the zone's authority runs it (sent there if that isn't you) |
+| `phase <n>` | Skips the zone's boss to a phase (1 starts the fight over) | the zone's authority runs it (sent there if that isn't you) |
+| `event <event> <start\|advance\|end> [zone] [at]` | Starts, advances or ends a world event. start: here, or in the zone named (you travel there), instead of the schedule until it is over; it pays like a real one. advance: a quarter of the goal, credited to everyone here. end: time is up. (at: the start second friends' clients are told.) | every client in the zone runs it |
+| `trialtime <seconds>` | Sets the running trial's clock | the zone's authority runs it (sent there if that isn't you) |
+| `week [week]` | Plays another week: the featured trial, the Sounding's rooms. A week number, +1, -1, or now for the real one. Without one, says which it is. Only for you, until the game ends; records made meanwhile count for that week. | local: only you |
+| `open` | Pulls every lever and opens every gate of the zone. For everyone here, as if you had done it. Not a boss arena's gate or a trial's locks. | local: only you |
+| `timescale [speed]` | Game speed: 0.05 to 4 (1 = normal). Without a number: back to normal. Online it only holds while you are alone in the zone. What runs on the real clock (vents, gusts, world events) keeps its pace. | only while nobody else is in your zone |
+| `pause [on\|off]` | Stops the game, or lets it run on (solo only) | only while nobody else is in your zone |
+| `step [frames]` | Runs a paused game for some frames (solo only) | only while nobody else is in your zone |
+
+### Quests
+
+| Command | What it does | Co-op |
+| --- | --- | --- |
+| `quests` | Lists every quest and where you are in it | local: only you |
+| `quest <quest> <none\|active\|done> [step]` | Puts a quest into a state, with the story before it to match. What the story has before it is finished, what comes later in the main story is undone, and who stands where follows at once. No rewards. A step whose goals are already met moves on by itself. | local: only you |
+| `flag [name] [on\|off]` | Sets or clears a story flag; without a name, lists the ones set | local: only you |
+| `hint <hint\|all>` | Shows a hint card again and forgets it was seen, or forgets all of them | local: only you |
+| `talk <npc>` | Talks to someone wherever they are, as if you had never met | local: only you |
 
 ### Debug
 
@@ -243,6 +319,15 @@ Smoke stages: `dev-debug`, `dev-net`.
 | `shot [name]` | Saves a picture of the window, without the menu and the console. Into the folder screenshots of the game's user folder; prints the full path. | local: only you |
 | `where` | Prints zone, position, tile, authority and build | local: only you |
 | `log [n]` | Lists the engine's last warnings and errors, and where the full log is | local: only you |
+
+### Save
+
+| Command | What it does | Co-op |
+| --- | --- | --- |
+| `snapshot <save\|load\|delete\|list> [name]` | Keeps or brings back your character, account and map. save without a name uses the time, and writes over the name you give. load replaces this character, the account all your characters share and the map, then starts the session again where they were saved (online: reconnects). | local: only you |
+| `testsave <save>` | Plays a ready-made character in a slot of its own. Your characters stay as they are; the slot starts over every time. The account (stash, unlocks) is the one you have. | local: only you |
+| `export <name> [file]` | Writes a snapshot into one file, to read on another machine. Without a file: <name>.snapshot.json in the game's user folder. | local: only you |
+| `import <file> [name]` | Reads an exported file as a snapshot (`snapshot load` plays it). A path, or a file in the game's user folder. A file this build can't load is refused. | local: only you |
 
 ### Network
 
@@ -265,6 +350,6 @@ Smoke stages: `dev-debug`, `dev-net`.
 | `bind [key] [line]` | Runs a line of commands when a key is pressed in play. Keys by Godot name (F5, KP 1, H). `bind <key>` alone removes it, `bind` lists them. | local: only you |
 | `exec <file>` | Runs the commands of a file (one per line, # comments). A path, or a file in the game's user folder. Zone changes finish before the next command. | local: only you |
 | `wait <seconds>` | In a script: waits this many seconds of game time | local: only you |
-| `waitfor <what> [seconds]` | In a script: waits until something is so. clear: no enemy stands; boss / noboss: a boss fight runs / doesn't; alive: you do; welcome: the server answered; bots: every local bot is in your zone; reach: the reach check is done. Gives up after 30 s unless told otherwise. | local: only you |
+| `waitfor <what> [seconds]` | In a script: waits until something is so. clear: no enemy stands; boss / noboss: a boss fight runs / doesn't; event / noevent: a world event runs here / doesn't; alive: you do; welcome: the server answered; bots: every local bot is in your zone; reach: the reach check is done. Gives up after 30 s unless told otherwise. | local: only you |
 
 <!-- /commands -->

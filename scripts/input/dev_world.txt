@@ -1,0 +1,80 @@
+# Smoke stage `dev-world`: the world commands, solo. The echo lines are markers for its checks.
+tp rootwound
+kill
+waitfor clear
+spawn shellgrub 3
+spawn anvilback 2
+spawn slagworm 2
+spawn stonehorn 1 elite
+wait 1
+echo frozen
+freeze on
+wait 7
+freeze off
+echo thawed
+kill
+waitfor clear 5
+spawn sparkmite 4
+tp hub
+tp rootwound
+echo back
+wait 2
+kill
+waitfor clear 5
+
+boss colossus
+waitfor boss
+phase 2
+wait 1
+phase 3
+wait 1
+kill
+waitfor noboss
+boss colossus
+waitfor boss
+kill
+waitfor noboss
+tp hub
+spawn kilnwraith
+waitfor boss
+kill
+waitfor noboss
+
+# (Events run on the real clock, which this game outruns: hence the long waits.)
+tp rootwound
+event vigil start
+waitfor event 600
+event vigil advance
+event vigil advance
+event vigil advance
+event vigil advance
+waitfor noevent
+event hunt start
+waitfor event 600
+event hunt advance
+waitfor noevent
+event glowfall start
+waitfor event 600
+event glowfall end
+waitfor noevent 600
+event vigil start echo_pools
+waitfor event 600
+event vigil end
+waitfor noevent 600
+# (The schedule comes back a few seconds later.)
+wait 5
+
+timescale 4
+wait 4
+timescale
+echo stopped
+pause
+wait 10
+echo stepping
+step 300
+wait 10
+echo running
+pause off
+open
+echo finished
+quit

@@ -26,6 +26,8 @@ use std::rc::Rc;
 use coop_protocol::{ClientMsg, GameEvent, PlayerId};
 use godot::prelude::*;
 
+pub(super) use world::is_dev_enemy;
+
 use super::{Game, Session};
 use crate::logic::dev::menu::View;
 use crate::logic::dev::parse::{self, MAX_NET_LINE};

@@ -840,6 +840,7 @@ impl Game {
         now: f64,
     ) {
         for st in states {
+            self.dev_adopt_enemy(s, st);
             let Some(e) = s.enemies.get_mut(&st.id) else {
                 continue;
             };

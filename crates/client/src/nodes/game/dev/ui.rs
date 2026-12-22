@@ -459,11 +459,7 @@ impl Game {
                 freeze_ai: true,
                 time: 0.5,
                 paused: false,
-                net: crate::logic::dev::netsim::Conditions {
-                    latency: 150,
-                    jitter: 30,
-                    loss: 5,
-                },
+                net: crate::logic::dev::netsim::Conditions::new(150, 30, 5),
             }
         } else {
             Cheats::default()
