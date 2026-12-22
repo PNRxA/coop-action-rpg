@@ -89,6 +89,8 @@ pub(super) struct Archer {
     /// Getting away: direction, seconds left.
     flee: Option<(f32, f32)>,
     flee_cd: f32,
+    /// Seconds with a foe close by and no shot made: it is too quick to be got away from.
+    hounded: f32,
     dash_cd: f32,
     /// Waiting for the quiver.
     reload: bool,
@@ -364,6 +366,11 @@ impl Pilot {
         let crowded =
             danger && close.aggro && gap_of(&close) < st.crowd * if t.boss { 1.25 } else { 1.0 };
 
+        // Something small and quick that stays on us: enough running, a snap shot at it.
+        if crowded {
+            self.archer.hounded += dt;
+        }
+        let stand = self.archer.hounded > 1.6;
         // On the way out.
         if let Some((dir, left)) = self.archer.flee {
             self.archer.flee = (left > dt).then_some((dir, left - dt));
@@ -376,7 +383,7 @@ impl Pilot {
                 return k;
             }
         }
-        if crowded && !rooted && v.on_floor && self.archer.flee_cd <= 0.0 {
+        if crowded && !stand && !rooted && v.on_floor && self.archer.flee_cd <= 0.0 {
             // Drawn enough already: into its face, then away.
             let loaded =
                 def.draw_to_loose && w.draw.is_some_and(|d| d >= 0.5) && self.archer.line.is_some();
@@ -455,6 +462,7 @@ impl Pilot {
     /// Rolls how the next shot is made.
     fn plan_shot(&mut self, class: WeaponClass) {
         self.archer.settle = self.dice.range(0.06, 0.22) + self.skill.reaction_jitter;
+        self.archer.hounded = 0.0;
         self.archer.bank = class == WeaponClass::Sling && self.dice.next() < 0.5;
         // Mostly the full draw (nothing lost by it but time); sometimes the finger is quicker.
         let r = self.dice.next();
@@ -575,6 +583,7 @@ impl Pilot {
             let wide = t.half_w >= 20.0 && gap < 110.0;
             self.archer.fan = w.quiver >= 4 && self.dice.next() < if wide { 0.45 } else { 0.15 };
             self.archer.shot = Some((l, 0.09, false));
+            self.archer.hounded = 0.0;
             l.point(&mut k);
             return k;
         }
@@ -638,7 +647,7 @@ impl Pilot {
             k.attack = true;
             if let Some(l) = self.archer.line {
                 // Coming at us: sooner rather than later.
-                let hurry = level && t.aggro && gap < st.crowd * 1.25;
+                let hurry = self.archer.hounded > 1.6 || level && t.aggro && gap < st.crowd * 1.25;
                 let want = if hurry {
                     self.archer.want.min(0.5)
                 } else {
@@ -697,12 +706,13 @@ impl Pilot {
         self.archer.drawing = false;
         let ready = w.ready && w.quiver > 0 && !(self.archer.reload && gap > st.crowd);
         // A moment to draw in: nobody winding up at us close by.
-        let safe = !(level
-            && t.aggro
-            && (gap < st.crowd
-                || (t.winding || t.attacking)
-                    && gap < st.crowd + 40.0
-                    && t.attack != AttackId::Throw));
+        let safe = self.archer.hounded > 1.6
+            || !(level
+                && t.aggro
+                && (gap < st.crowd
+                    || (t.winding || t.attacking)
+                        && gap < st.crowd + 40.0
+                        && t.attack != AttackId::Throw));
         // Too far off to be sure of it: closer first.
         let hi = st.hi * v.arms.as_ref().map_or(1.0, |a| a.reach);
         if gap > hi * 1.1 && self.archer.line.is_some() && !rooted && v.on_floor {
@@ -1205,6 +1215,29 @@ mod tests {
             let touched = s.frames.iter().filter(|f| f.1 < 6.0).count() as f32 * DT;
             assert!(touched < 1.6, "{class:?}: touched for {touched:.1} s");
             assert!(s.hits >= 4, "{class:?}: {} hits", s.hits);
+        }
+    }
+
+    #[test]
+    fn a_quick_little_flyer_is_shot_not_run_from_forever() {
+        let z = hall(&[]);
+        for class in WeaponClass::RANGED {
+            // It hangs about our head wherever we go, faster than we run.
+            let at = std::cell::Cell::new(V2::new(560.0, 150.0));
+            let s = play(&z, class, V2::new(500.0, FLOOR), 20.0, |t, me| {
+                let to = me + V2::new(26.0 * (t * 1.7).sin(), -20.0) - at.get();
+                let step = to.length().min(190.0 * DT);
+                at.set(at.get() + to.normalized() * step);
+                let f = worn(t, dummy(at.get().x, at.get().y));
+                Foe {
+                    center: at.get(),
+                    feet: at.get() + V2::new(0.0, 5.0),
+                    half_w: 5.0,
+                    flyer: true,
+                    ..f
+                }
+            });
+            assert!(s.hits >= 3, "{class:?}: {} of {:?}", s.hits, s.loosed);
         }
     }
 
