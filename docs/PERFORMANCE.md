@@ -198,6 +198,9 @@ not the game:
 - `ranged-pilot` ("the sweep never ended"; chance, not load): Up aims a bow, and talks beside a
   townsperson. The pilot opened Jory's talk, its jump chose "Let's trade" and it stood in the shop
   until the frames ran out. It now leaves a talk or a station it has opened.
+- `boss3` ("missing summoned", 2 of 27 runs; chance, not load): the bot felled the Soughmother in
+  some 35 blows, now and then before she had summoned in any fight. Its blows are weaker now
+  (`--hit-mul` 25 instead of 90) and the run longer: 2 to 11 summons in each of eight runs.
 
 ## Budgets
 

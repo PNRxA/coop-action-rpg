@@ -1017,7 +1017,8 @@ stage_boss3-coop() { boss_coop sough_arena 70 soughmother boss3; }
 stage_boss4-coop() { boss_coop false_harbour 94 falselight boss4; }
 
 stage_boss3() {
-  gd --quit-after 24000 -- --solo --bot --fight --zone=sough_arena --hit-mul=90 --invulnerable --profile=boss3-solo >"$D/boss3-solo.log" 2>&1
+  # (At --hit-mul=90 she fell in some 35 blows, now and then before her first summon in every fight.)
+  gd --quit-after 40000 -- --solo --bot --fight --zone=sough_arena --hit-mul=25 --invulnerable --profile=boss3-solo >"$D/boss3-solo.log" 2>&1
   for want in "\[boss\] intro 1 e=[0-9]* (The Soughmother)" "\[boss\] arena gate sealed" "\[boss\] phase 2" "\[boss\] phase 3" \
       "\[boss\] summoned [1-9]" "\[boss\] victory over soughmother e=[0-9]* first=" "\[boss\] arena gate opened" "music -> Some(Boss3)"; do
     grep -q -- "$want" "$D/boss3-solo.log" || fail "solo Soughmother: missing '$want'"
