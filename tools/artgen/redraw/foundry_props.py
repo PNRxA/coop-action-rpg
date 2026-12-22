@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import artkit as kit
 from artkit import EMBER, INK, Spr, ramp
-from redraw.cinder_kit import ASH, BRASS, CLAY, CLOTH, IRON, SOOT
+from redraw.cinder_kit import AIR, ASH, BRASS, CLAY, CLOTH, IRON, SOOT
 
 R = kit.R
 VOID = kit.hx("120c1a")                                                    # soot-black openings
@@ -459,6 +459,13 @@ def chain_hoist(f=0):
     s.put(edge(hook, 0, 1), IRON[1])
     s.outline()
     s.rgba[47:] = 0
+    # The levels hang it well below the rock: the top links sink into the dark of the vault instead of
+    # ending in a cut.
+    for y0, y1, tone in ((0, 6, 1), (7, 11, 2)):
+        links = s.alpha & s.rect(0, y0, 31, y1)
+        dark = links & (s.rgba[..., :3].sum(axis=-1) < 150)
+        s.put(links, AIR[tone + 1])
+        s.put(dark, AIR[tone])
     return s
 
 
