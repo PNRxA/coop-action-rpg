@@ -171,12 +171,29 @@ class G(D):
         self.under(self.ell(x, y, r, r * 0.75), col or SAND[5])
 
 
+def crumbs(p, least=12):
+    """Bits smaller than `least` pixels go: a heap is made of chunks."""
+    todo = p.rgba[..., 3] > 0
+    while todo.any():
+        y, x = (int(v[0]) for v in np.nonzero(todo))
+        m = p.px(x, y)
+        while True:
+            g = R.dilate(m, diag=True) & todo
+            if (g == m).all():
+                break
+            m = g
+        if m.sum() < least:
+            p.rgba[m] = 0
+        todo &= ~m
+
+
 def broken(src, seeds, floor, ground=True, tag="", steps=(0.38, 0.74, 1.0), dull_from=1, extra=None):
     """The last frames of a death: breaking, falling, a settled heap with its light gone."""
     out = []
     for k, t in enumerate(steps):
         p = G(src.w, src.h)
         shatter(p, src.pixels_(dull=k >= dull_from), seeds, t, floor)
+        crumbs(p)
         if extra:
             extra(p, k)
         out.append(p.done(ground, f"{tag}.{k}"))
