@@ -428,6 +428,11 @@ impl Game {
     }
 
     fn settings_keep(&mut self, keep: bool) {
+        self.settings_keep_quiet(keep, true);
+    }
+
+    /// Keep or revert a pending window change; `rebuild`: the settings screen is up.
+    fn settings_keep_quiet(&mut self, keep: bool, rebuild: bool) {
         let Some((old, _)) = self.settings.revert.take() else {
             return;
         };
@@ -444,8 +449,10 @@ impl Game {
             self.settings.message = "Display settings reverted".into();
         }
         godot_print!("[settings] {}", self.settings.message);
-        self.settings_focus("mode:val");
-        self.settings_rebuild();
+        if rebuild {
+            self.settings_focus("mode:val");
+            self.settings_rebuild();
+        }
     }
 
     fn settings_video(&mut self, body: &mut Gd<VBoxContainer>) {
@@ -1019,11 +1026,16 @@ impl Game {
     pub(super) fn settings_poll(&mut self) {
         prefs::settle_window();
         if let Some((_, at)) = self.settings.revert {
+            let open = self
+                .ui_root
+                .as_ref()
+                .is_some_and(|r| r.is_instance_valid() && r.get_name().to_string() == "Settings");
             let now = game_secs();
             if now >= at {
                 godot_print!("[settings] no answer: reverting the display change");
-                self.settings_keep(false);
-            } else if (at - now).ceil() as i64 != self.settings.revert_shown
+                self.settings_keep_quiet(false, open);
+            } else if open
+                && (at - now).ceil() as i64 != self.settings.revert_shown
                 && self.settings.tab == SettingsTab::Video
             {
                 self.settings_rebuild();
