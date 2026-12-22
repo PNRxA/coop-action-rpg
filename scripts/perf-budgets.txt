@@ -78,7 +78,7 @@ boss4         orphans                  <= 0
 # Ninety-six ranged shots in the air at all times (`--shot-storm=96`: arrows, bolts, bouncing
 # stones, splinters; ours against 21 foes, a third of them friends' that came in as events) while
 # the bot fights with a sling. A party of eight emptying its quivers has about forty.
-ranged-storm  sys_ms.tick.avg          <= 2.5    # 0.54
-ranged-storm  allocs_per_frame.p50     <= 120    # 66
-ranged-storm  nodes_max                <= 1000   # 725 (its damage numbers)
+ranged-storm  sys_ms.tick.avg          <= 2.5    # 0.51
+ranged-storm  allocs_per_frame.p50     <= 120    # 64
+ranged-storm  nodes_max                <= 1000   # 714 (its damage numbers)
 ranged-storm  orphans                  <= 0

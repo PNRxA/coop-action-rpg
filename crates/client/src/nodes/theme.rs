@@ -1079,6 +1079,14 @@ pub fn text_width(l: &Gd<godot::classes::Label>, text: &str) -> f32 {
     })
 }
 
+/// Width of `text` in the UI's own font at the small size, for a label that is not in the tree
+/// yet (it doesn't know its font before).
+pub fn small_text_width(text: &str) -> f32 {
+    ui_theme().get_default_font().map_or(0.0, |f| {
+        f.get_string_size_ex(text).font_size(FONT_SMALL).done().x
+    })
+}
+
 /// Styles a tab button: the open tab (`active`) uses the raised tab art and gold text, the
 /// others the sunken art and dim text (shape and colour both tell them apart).
 pub fn set_tab<T: Inherits<godot::classes::Control>>(b: &mut Gd<T>, active: bool) {

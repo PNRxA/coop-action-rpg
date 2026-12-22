@@ -206,16 +206,16 @@ same machine, back to back (busy: single-digit percents are noise):
 
 | | tick avg ms | frame avg ms | allocs / frame p50 | nodes | RSS MB |
 |---|---|---|---|---|---|
-| combat solo, `main` -> now | 0.35 -> 0.40 | 0.57 -> 0.67 | 43 -> 43 | 581 -> 586 | 162 -> 170 |
-| 8 dressed players, `main` -> now | 0.18 -> 0.20 | 0.41 -> 0.42 | 49 -> 49 | 448 -> 451 | 219 -> 259 |
-| 30 dressed players, `main` -> now | 0.36 -> 0.41 | 0.68 -> 1.00 | 93 -> 93 | 749 -> 752 | 273 -> 336 |
-| `ranged-storm` (96 shots) | 0.54 | 0.91 | 66 | 725 | 177 |
+| combat solo, `main` -> now | 0.35 -> 0.31 | 0.57 -> 0.51 | 43 -> 42 | 581 -> 577 | 162 -> 170 |
+| 8 dressed players, `main` -> now | 0.18 -> 0.17 | 0.41 -> 0.40 | 49 -> 48 | 448 -> 453 | 219 -> 259 |
+| 30 dressed players, `main` -> now | 0.36 -> 0.36 | 0.68 -> 0.76 | 93 -> 92 | 749 -> 752 | 273 -> 340 |
+| `ranged-storm` (96 shots) | 0.51 | 0.85 | 64 | 714 | 177 |
 
 All shots, marks and previews are one canvas item, so a volley adds no nodes; what a flight is
 tested against (solids near it, gates, foes, strikable projectiles) lives in buffers that are
 reused, and friends who don't whirl a sling cost nothing. The doll sheets grew by half (288x1056 ->
-288x1584, the aiming rows): the local player's first look takes 14 -> 20 ms, a friend's look on the
-main thread 1.3 -> 1.3 ms at the median (p95 3.9 -> 7.1), and each distinct look on screen
+288x1584, the aiming rows): the local player's first look takes 12-16 -> 17-19 ms, a friend's look on the
+main thread 1.3 -> 1.2 ms at the median (p95 3.9 -> 6.3), and each distinct look on screen
 0.6 MB more video memory plus its copy.
 
 ## Debug overlay
