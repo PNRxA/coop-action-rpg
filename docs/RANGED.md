@@ -205,12 +205,13 @@ do, and water doesn't slow them. They break what they fly through that breaks (a
 Bow and arbalest use them (front hand holds the weapon, back hand draws). The sling reuses the
 `slash_side` / `slash_up` / `slash_down` rows: frame 0 is the wind-up, 1-3 the throw.
 
-Weapon looks: variants 33-53 of the `weapon` layer, class = `[bow, arbalest, sling][(v - 33) % 3]`;
+Weapon looks: variants 33-56 of the `weapon` layer, class = `[bow, arbalest, sling][(v - 33) % 3]`;
 33-35 plain (tier I), 36-38 Tempered (II), 39-41 Cinderforged (III), 42-44 Galeborn (IV), 45-47
-Tidewrought (V), 48-50 Mossbound, 51-53 Geode (cosmetic skins).
+Tidewrought (V), 48-50 Mossbound, 51-53 Geode (cosmetic skins),
+54-56 Starhung (VI).
 
 Items: 131-133 tier I (Withy Bow, Millwright's Arbalest, Drover's Sling), 134-136 training weapons,
-1451-1453 Tempered, 1454-1456 Cinderforged, 1457-1459 Galeborn, 1460-1462 Tidewrought (order bow,
+1451-1453 Tempered, 1454-1456 Cinderforged, 1457-1459 Galeborn, 1460-1462 Tidewrought, 1463-1465 Starhung (order bow,
 arbalest, sling).
 
 ## Effect sheets
@@ -259,7 +260,7 @@ Code: `logic/enemy_ai/rouse.rs`; data: `ai.rouse` per kind in `enemies.json` (de
 - A hit is **far** when more than 90 px lie between the attacker's chest and the foe's body
   (`rouse::FAR`; the longest charged slash the controller allows reaches 83 px from the feet)
   **and** the attacker wields a ranged weapon (the authority sees its own class, other players'
-  weapon look 33-53 or `PlayerState::aim`). Damage over time is never far. Melee players never
+  weapon look 33-56 or `PlayerState::aim`). Damage over time is never far. Melee players never
   trigger any of this.
 - An ordinary foe hit from afar is **roused** for `secs` (6) after the last such hit. It sees
   `sight` px (460), chases `haste` times faster while the shooter is far, no longer flinches at far
