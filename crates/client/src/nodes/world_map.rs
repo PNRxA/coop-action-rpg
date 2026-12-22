@@ -351,7 +351,7 @@ struct Tag {
 
 /// Places the zone names: on their plate if possible, never on each other, off the marks, and
 /// off other plates where there is a choice. `zones`: (id, name, plate), the most important
-/// first. The same input always gives the same map. A name with no free place is left out.
+/// first. The same input always gives the same map. A name with no free place on the whole chart is left out.
 fn place_names(
     zones: &[(String, String, Rect2)],
     marks: &[Rect2],
@@ -403,7 +403,37 @@ fn place_names(
                 }
             }
         }
-        out.extend(best.map(|b| b.1));
+        // A crowded corner of a small chart: the closest free place anywhere on it.
+        let tag = best.map(|b| b.1).or_else(|| {
+            let rect_of = |s: Vector2, x: i32, y: i32| {
+                Rect2::new(
+                    area.position + Vector2::new(x as f32 * 2.0, y as f32 * 2.0),
+                    s,
+                )
+            };
+            let away = |r: &Rect2| {
+                let d = (r.center() - plate.center()).abs();
+                d.x + d.y * 1.5
+            };
+            [Some(name.clone()), two_lines(name)]
+                .into_iter()
+                .flatten()
+                .flat_map(|text| {
+                    let s = size(&text);
+                    let (nx, ny) = (area.size.x as i32 / 2, area.size.y as i32 / 2);
+                    (0..ny)
+                        .flat_map(move |y| (0..nx).map(move |x| rect_of(s, x, y)))
+                        .map(move |r| (r, text.clone()))
+                })
+                .filter(|(r, _)| within(*r, area) && out.iter().all(|t| overlap(*r, t.rect) == 0.0))
+                .min_by(|a, b| away(&a.0).total_cmp(&away(&b.0)))
+                .map(|(rect, text)| Tag {
+                    zone: id.clone(),
+                    text,
+                    rect,
+                })
+        });
+        out.extend(tag);
     }
     out
 }
