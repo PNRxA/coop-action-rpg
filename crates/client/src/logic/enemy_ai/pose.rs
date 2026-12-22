@@ -142,6 +142,7 @@ pub fn clip(b: &EnemyBrain) -> Clip {
         Mode::Windup => windup(b.def, b.n, b.phase).map_or(Clip::Row, |(_, c)| c),
         Mode::Attack => match (b.def.archetype, b.n) {
             (Archetype::Flyer, _) => Clip::From(1),
+            (Archetype::Champion, _) => super::champion::clip(b),
             // The mouth opens on frame 2, when the glob leaves (`ai.fire_at`).
             (Archetype::Turret, _) => Clip::NotBefore(1),
             // In the air until it lands.

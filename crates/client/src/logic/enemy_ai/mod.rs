@@ -878,7 +878,7 @@ impl EnemyBrain {
         if self.elite.is_elite() {
             s * (1.0 + (Self::catalog_elite().scale - 1.0) * 0.6)
         } else {
-            s
+            s * champion::scale(self)
         }
     }
 
@@ -896,7 +896,7 @@ impl EnemyBrain {
         if self.elite.is_elite() {
             Self::catalog_elite().scale
         } else {
-            1.0
+            champion::scale(self)
         }
     }
 

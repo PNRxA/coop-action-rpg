@@ -843,6 +843,11 @@ impl EnemyNode {
         self.brain.rouse();
     }
 
+    /// Authority: somebody struck one of its shots (its key) out of the air.
+    pub fn shot_struck(&mut self, key: &str) {
+        champion::struck(&mut self.brain, key);
+    }
+
     /// Drains the brain's pending events (hits can cause cues: stagger, phase change).
     pub fn take_events(&mut self) -> Vec<BrainEvent> {
         std::mem::take(&mut self.brain.events)

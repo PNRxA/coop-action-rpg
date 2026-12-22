@@ -17,13 +17,13 @@ pub mod own;
 
 mod own_deep;
 mod own_early;
-mod own_middle;
+pub mod own_middle;
 
 use super::super::math::{Rect, V2, approach};
 use super::defs::{MiniParams, MoveDef, Own, Pattern};
 use super::{
-    Archetype, AttackId, BrainEvent, Cue, Drive, EnemyBrain, EnemyDef, Mode, Sense, projectile_def,
-    projectile_id, rouse::GRAVITY,
+    Archetype, AttackId, BrainEvent, Cue, Drive, EnemyBrain, EnemyDef, Mode, Sense, pose::Clip,
+    projectile_def, projectile_id, rouse::GRAVITY,
 };
 use crate::logic::projectile::lob_velocity;
 
@@ -624,11 +624,30 @@ pub(super) fn rings_off(b: &EnemyBrain, knock: V2) -> bool {
 
 /// Open to blows right now (drawn in gold, extra damage).
 pub(super) fn open(b: &EnemyBrain) -> bool {
-    is(b) && b.phase > 0 && (matches!(b.mode, Mode::Recover | Mode::Stunned) || own::open(b))
+    is(b)
+        && b.phase > 0
+        && (matches!(b.mode, Mode::Recover | Mode::Stunned) && !own::shut(b) || own::open(b))
 }
 
 pub(super) fn untouchable(b: &EnemyBrain) -> bool {
     is(b) && own::untouchable(b)
+}
+
+/// How big it is right now (the Held Breath swells).
+pub fn scale(b: &EnemyBrain) -> f32 {
+    if is(b) { own::scale(b) } else { 1.0 }
+}
+
+/// Authority: somebody struck one of its shots (its key) out of the air.
+pub fn struck(b: &mut EnemyBrain, shot: &str) {
+    if engaged(b) {
+        own::struck(b, shot);
+    }
+}
+
+/// How its current row plays.
+pub(super) fn clip(b: &EnemyBrain) -> Clip {
+    own::clip(b).unwrap_or_default()
 }
 
 /// Damage of touching its body now: only as it leaps, rushes or plunges.
@@ -756,3 +775,6 @@ pub(super) fn sprite_anim(b: &EnemyBrain, moving: bool) -> &'static str {
 
 #[cfg(test)]
 mod tests;
+
+#[cfg(test)]
+mod tests_middle;
