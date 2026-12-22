@@ -67,8 +67,10 @@ pub fn wear(c: &mut Character, slot: EquipSlot, def: u16, rarity: Rarity, ilvl: 
 #[derive(Debug, Clone, Copy)]
 pub struct GearSet {
     pub name: &'static str,
-    /// The level it is met at: worn from, or made at when that is above the skill cap.
+    /// The zone level it is met at (and worn from, as far as Combat goes).
     pub level: u16,
+    /// The item level its tables are written for and it is at least made at.
+    pub made: u16,
     pub rarity: Rarity,
     pub weapon: u16,
     pub head: u16,
@@ -97,6 +99,7 @@ impl GearSet {
 pub const TYPICAL_SET: GearSet = GearSet {
     name: "typical",
     level: 1,
+    made: 1,
     rarity: Rarity::Uncommon,
     weapon: 101,
     head: 201,
@@ -110,6 +113,7 @@ pub const TYPICAL_SET: GearSet = GearSet {
 pub const LOOT_SET: GearSet = GearSet {
     name: "best loot",
     level: 12,
+    made: 1,
     rarity: Rarity::Uncommon,
     weapon: 101,
     head: 207,
@@ -119,10 +123,16 @@ pub const LOOT_SET: GearSet = GearSet {
     trinket: Some(603),
 };
 
-const fn forged(name: &'static str, level: u16, rarity: Rarity, tier: u16) -> GearSet {
+const fn forged(
+    name: &'static str,
+    (level, made): (u16, u16),
+    rarity: Rarity,
+    tier: u16,
+) -> GearSet {
     GearSet {
         name,
         level,
+        made,
         rarity,
         weapon: 1401 + tier * 10,
         head: 1501 + tier * 10,
@@ -135,11 +145,11 @@ const fn forged(name: &'static str, level: u16, rarity: Rarity, tier: u16) -> Ge
 
 /// Every forged tier as its recipes make it.
 pub const FORGED_SETS: [GearSet; 5] = [
-    forged("Tempered", 14, Rarity::Rare, 0),
-    forged("Cinderforged", 30, Rarity::Rare, 1),
-    forged("Galeborn", 44, Rarity::Rare, 2),
-    forged("Tidewrought", 50, Rarity::Rare, 3),
-    forged("Starhung", 58, Rarity::Rare, 4),
+    forged("Tempered", (14, 14), Rarity::Rare, 0),
+    forged("Cinderforged", (30, 30), Rarity::Rare, 1),
+    forged("Galeborn", (44, 44), Rarity::Rare, 2),
+    forged("Tidewrought", (50, 50), Rarity::Rare, 3),
+    forged("Starhung", (59, 58), Rarity::Rare, 4),
 ];
 
 /// The best forged tier a character of `level` can wear.
@@ -178,12 +188,13 @@ pub fn wear_set(
     }
 }
 
-/// [`typical`] with weapon class `class` and gear `set` (affix rolls from `seed`).
+/// [`typical`] with weapon class `class` and gear `set` of item level `ilvl`, upgraded (affix
+/// rolls from `seed`).
 pub fn geared(
     set: &GearSet,
     class: WeaponClass,
     level: u16,
-    upgrades: u16,
+    (ilvl, upgrades): (u16, u16),
     seed: u32,
 ) -> Character {
     let mut c = Character::new("Sim");
@@ -193,7 +204,7 @@ pub fn geared(
         ..Default::default()
     });
     let mut rng = Rng::new(seed * 77 + 5);
-    wear_set(&mut c, set, class, level, upgrades, |n| rng.below(n));
+    wear_set(&mut c, set, class, ilvl, upgrades, |n| rng.below(n));
     c.sync_kit();
     c
 }
@@ -891,12 +902,12 @@ pub fn uptime(key: &str) -> f64 {
         "knelljelly" => 0.75,
         "wicklure" => 0.85,
         // Plumbless: a glintwing hangs high until it has shot, a lacuna folds away, a hob's back
-        // and top turn hits, a hulk's ring wants stepping out of, a splicer hides behind others
+        // and top turn hits (its front is soft), a hulk's ring wants stepping out of, a splicer hides behind others
         // (and what it ties takes less); a thudkin is in the air as often as not.
         "thudkin" => 0.8,
         "glintwing" => 0.65,
         "lacuna" => 0.75,
-        "lintelhob" => 0.65,
+        "lintelhob" => 0.75,
         "lodehulk" => 0.85,
         "splicer" => 0.7,
         "assayer" => 0.8,

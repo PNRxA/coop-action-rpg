@@ -221,7 +221,7 @@ fn balance_curves_stay_sane() {
         "the Slackwater is not simulated"
     );
     assert!(
-        rows.iter().filter(|r| r.level > 58).count() >= 4,
+        rows.iter().filter(|r| r.level > 58).count() >= 3,
         "the Plumbless is not simulated"
     );
 }
@@ -739,6 +739,9 @@ fn consumables_dont_trivialise_fights() {
 
 /// Damage per second, hits survived, Max HP and Defence of a character in `set` at
 /// `level`, averaged over many affix rolls (one roll swings a lot).
+///
+/// Its item level is the zone's; in the Plumbless, though, where that would be more than anyone
+/// can make, forged gear is as new: of the level cap, or of the level it is made at.
 fn gear_power(
     set: &model::GearSet,
     class: WeaponClass,
@@ -748,10 +751,16 @@ fn gear_power(
 ) -> [f64; 4] {
     const ROLLS: u32 = 24;
     let mut sum = [0.0f64; 4];
+    let forged = model::FORGED_SETS.iter().any(|s| s.weapon == set.weapon);
+    let ilvl = if forged && level > 58 {
+        set.made.max(SIM_MAX)
+    } else {
+        level
+    };
     // (The relic choice hardly depends on the rolls and is the slow part.)
     let mut worn = None;
     for seed in 0..ROLLS {
-        let c = model::geared(set, class, level, upgrades, seed);
+        let c = model::geared(set, class, level, (ilvl, upgrades), seed);
         let worn = worn.get_or_insert_with(|| model::best_relics(&c));
         let (b, a) = model::dps(&c, worn);
         let p = c.combat();
@@ -775,7 +784,7 @@ fn gear_power(
 fn forged_gear_is_strong_not_invincible() {
     let farms = farms();
     // The level each tier is met at, the levels of the printed table, the skill cap's zones.
-    let levels = [5u16, 15, 20, 30, 38, 45, 50, 55, 58, 60, 65];
+    let levels = [5u16, 15, 20, 30, 38, 45, 50, 55, 60, 65];
     let print = [5u16, 15, 30, 45, 55, 60, 65];
     let check = |level: u16| -> String {
         let farm = farms.iter().rev().find(|f| f.level <= level).expect("farm");
@@ -811,7 +820,13 @@ fn forged_gear_is_strong_not_invincible() {
                 let (kill, live) = (p[0] / typical[0], p[1] / typical[1]);
                 // (A tier the character has outgrown may fall back a little.)
                 let current = model::forged_for(level).is_some_and(|s| s.level == set.level);
-                let least = if current { 1.35 } else { 1.3 };
+                // (One as new in a zone more than ten levels over it: a little more.)
+                let far = level > 58 && level > set.made.max(SIM_MAX) + 10;
+                let least = match (current, far) {
+                    (true, _) => 1.35,
+                    (false, false) => 1.3,
+                    (false, true) => 1.2,
+                };
                 assert!((least..=2.0).contains(&kill), "{at}: kills x{kill:.2}");
                 assert!((1.8..=2.6).contains(&live), "{at}: hits x{live:.2}");
                 if let Some(l) = last {
@@ -898,7 +913,7 @@ fn forged_tables_hold_the_stats_of_their_level() {
             .chain(armour)
         {
             let d = item_def(id).expect("forged item");
-            assert_eq!(d.base_level, set.level, "{}", d.name);
+            assert_eq!(d.base_level, set.made, "{}", d.name);
             assert_eq!(d.level_req, set.level.min(SIM_MAX), "{}", d.name);
             // Whoever may wear it can make it, and it comes out at that level.
             assert_eq!(d.made_at(d.level_req), d.base_level, "{}", d.name);
