@@ -118,8 +118,8 @@ keyboard and gamepad navigable (Esc / B backs out), and pause the game only in s
   into scrap, ore and resonant embers (rare and above asks to confirm).
 - **Stash**: storage chest + coin vault shared by all characters of a profile directory
   (`user://characters.account.json`); grows by 8 slots with some milestones.
-- **Market**: the players of a world sell each other things from their own stall, also while they are
-  elsewhere ([COOP.md](COOP.md#the-market)). Needs other players; pays no XP.
+- **Market** and **friends' chest**: the players of a world sell to each other and share a chest, also
+  while they are away; the server keeps both ([MARKET.md](MARKET.md)).
 - **Bounty board**: three daily notices (defeat N of a kind, party kills count; bring N of a
   material; open N chests), seeded like the shop; up to 3 active; rewards coins, XP and a
   material.

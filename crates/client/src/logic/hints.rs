@@ -180,7 +180,7 @@ pub const HINTS: &[Hint] = &[
         "market",
         "Together",
         "The market",
-        "At the stall in Lanternrest you sell to the players of your world, wherever you are, and buy what they offer. Their goods leave when they do.",
+        "At the stall in Lanternrest you sell to the players of your world and buy from them. It sells while you are away. The chest there is for all of you.",
         false,
     ),
     h(

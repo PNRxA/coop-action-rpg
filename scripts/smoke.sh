@@ -112,9 +112,10 @@ net-interest|240||interest management: a far client measures a fighter's motion 
 coop-eight|240||eight real clients fighting in one zone: everyone sees everyone, kills agree, smooth motion, traffic per client
 coop-input|150||real keyboard, mouse and gamepad events on the co-op screens: Party window (P, R3+Y, click), trade by mouse, ping wheel, Up on a player
 trade-crash|240||a client killed after saving its escrow / after committing: on restart both sides resolve, nothing lost or duplicated
-market|240|core|the market: a seller in another zone and a buyer, two buyers for one thing (one gets it, the other the coins back), a late joiner sees the shelf, the seller leaves and returns with the rest; coins and items add up in the saves
-market-crash|420||a market sale with a client killed at every step (price aside, asked, sold, told, item saved): after a restart exactly one owner and the price paid once
-market-input|180||the market with real keys, a gamepad and the mouse: alone, put up, another price, filters, buy, record
+market|240|core|the market on the server: the seller leaves, the server is killed and started again, two buyers reach for one thing (one gets it), the seller comes back to the news and collects; saves and the world's record add up
+market-crash|300||a client killed right after asking (putting up, buying, collecting) and right after a delivery was saved, and the server killed while they are away: after a restart exactly one owner and the price paid once
+chest|180||the friends' chest: put in, taken by a friend who joins later, a gift for somebody who is away, the log; a server without storage says so and takes nothing
+market-input|180||the market with real keys, a gamepad and the mouse: filters, buy, put up, another price, the chest
 coop-crowd|180||30 simulated players + 2 game clients in one zone: bandwidth per client and relay CPU; no errors
 gale-walk|240||route bot across the Banner Bridges into the Breathing Hall (wind moves it) and down the Cinder Lift's shaft into the Sighing Stair
 kind-galeshrike|120||solo bot fights galeshrikes (anti-air rakes)
@@ -2934,122 +2935,186 @@ stage_trade-crash() {
   for l in a2 a4 b1 b3; do no_errors "$D/$l.log" || fail "errors in $l"; done
 }
 
-# What a profile's saves hold: coins (put aside ones too), items of a kind, open sales.
-market_holds() {
-  python3 - "$XDG_DATA_HOME/godot/app_userdata/coop-action-rpg/characters_$1" "$2" <<'PY'
+# Everything there is of an item, and all coins, over the saves of these profiles and the record
+# of world $1 (stop the server first): "coins items" (requests and deliveries still open count
+# once). Fails if anything is still open.
+market_total() { # world item profile...
+  python3 - "$D/worlds" "$XDG_DATA_HOME/godot/app_userdata/coop-action-rpg" "$@" <<'PY'
 import glob, json, sys
-c = [json.load(open(f))["character"] for f in glob.glob(sys.argv[1] + "/*.json")]
-assert len(c) == 1, c
-c, item = c[0], int(sys.argv[2])
-m = c["coop"]["market"]
-things = [i for i in c["bag"] if i] + [l["item"] for l in m["listings"]] + m["parcels"]
-n = sum(i.get("count", 1) for i in things if i["def"] == item)
-coins = c["coins"] + sum(b["price"] for b in m["buying"])
-print(coins, n, len(m["buying"]) + sum(not s["settled"] for s in m["sales"]))
+data, users, world, item, *profiles = sys.argv[1:]
+item, coins, n, open_ = int(item), 0, 0, 0
+def add(i):
+    global n
+    i = json.loads(i) if isinstance(i, str) else i
+    if i and i["def"] == item:
+        n += i.get("count", 1)
+for p in profiles:
+    (f,) = glob.glob(f"{users}/characters_{p}/*.json")
+    c = json.load(open(f))["character"]
+    held = c["coop"]["custody"]
+    coins += c["coins"]
+    open_ += len(held["open"])
+    for i in c["bag"] + held["owed"]:
+        add(i)
+(f,) = glob.glob(f"{data}/worlds/w-{world}*/core.json")
+w = json.load(open(f))["data"]
+coins += sum(t["coins"] for t in w["market"]["tills"].values())
+for l in w["market"]["listings"]:
+    add(l["item"])
+for parcels in w["places"].values():
+    for h in parcels:
+        coins += h["goods"]["coins"]
+        for i in h["goods"]["items"]:
+            add(i)
+for p in w["players"].values():
+    open_ += len(p["deliveries"])
+assert open_ == 0, f"{open_} open"
+print(coins, n)
 PY
 }
 
 stage_market() {
   start_server
-  local C=(--connect="$URL" --world=mk --bot --route= --invulnerable)
-  # Alpha sells from another zone: five starsteel (Bravo and Cleo both want it) and a core.
-  gd --quit-after 12000 -- "${C[@]}" --zone=rootwound --name=Alpha --market-sell=964:5:80,963:1:200 --profile=mk-a >"$D/a.log" 2>&1 &
-  local A=$!
-  wait_log "$D/a.log" "\\[market\\] test: put up 963" 300 || fail "Alpha put nothing up"
-  # Both join late, share a name, and go for the cheapest thing at once.
-  gd --quit-after 9000 -- "${C[@]}" --zone=hub --name=Bravo --market-coins=100 --market-buy=1 --profile=mk-b >"$D/b.log" 2>&1 &
-  local B=$!
-  gd --quit-after 9000 -- "${C[@]}" --zone=hub --name=Bravo --market-coins=100 --market-buy=1 --profile=mk-c >"$D/c.log" 2>&1 &
-  local E=$!
-  wait_log "$D/a.log" "\\[market\\] sold Starsteel Ore x5 .* for 80" 300 || fail "Alpha sold nothing"
-  wait_log "$D/a.log" "\\[market\\] settled" 100 || fail "the sale was not settled"
-  sleep 3
-  for l in b c; do
-    grep -q "\[market\] shelf of Alpha#[0-9]*: 2" "$D/$l.log" || fail "$l: a late joiner did not see Alpha's shelf"
-  done
-  [ "$(grep -hc "\[market\] sold " "$D/a.log")" = 1 ] || fail "sold more than once"
-  [ "$(cat "$D/b.log" "$D/c.log" | grep -c "\[market\] bought ")" = 1 ] || fail "not exactly one buyer got it"
-  grep -q "Market: Bravo bought Starsteel Ore x5 for 80 coins" "$D/a.log" || fail "the seller was not told"
-  # Alpha leaves: the shelf goes too; back again: what is left is on show.
-  stop_client "$A"
-  gd --quit-after 9000 -- "${C[@]}" --zone=rootwound --name=Alpha --profile=mk-a >"$D/a2.log" 2>&1 &
+  local C=(--world=mk --bot --route= --invulnerable) A B E
+  # Alpha puts two things up and leaves; then the server dies without a word.
+  gd --quit-after 9000 -- --connect="$URL" "${C[@]}" --zone=rootwound --name=Alpha --market-sell=963:1:200,964:5:80 --profile=mk-a >"$D/a.log" 2>&1 &
   A=$!
-  wait_log "$D/a2.log" "\\[market\\] open: 1 on offer, 0 waiting" 300 || fail "Alpha's stall is not as it was left"
+  wait_log "$D/a.log" "on offer 2 (ours 2)" 300 || fail "Alpha put nothing up"
+  stop_client "$A"
+  kill -KILL "$SERVER_PID"; wait "$SERVER_PID" 2>/dev/null
+  start_server
+  # Two of the same name reach for the cheapest thing at once, with coins for one.
+  gd --quit-after 9000 -- --connect="$URL" "${C[@]}" --zone=hub --name=Bravo --market-coins=100 --market-buy=1 --profile=mk-b >"$D/b.log" 2>&1 &
+  B=$!
+  gd --quit-after 9000 -- --connect="$URL" "${C[@]}" --zone=hub --name=Bravo --market-coins=100 --market-buy=1 --profile=mk-c >"$D/c.log" 2>&1 &
+  E=$!
+  for _ in $(seq 300); do cat "$D/b.log" "$D/c.log" | grep -q "got \`market/bought\`" && break; sleep 0.2; done
   sleep 3
-  grep -q "\[market\] shelf of Alpha#[0-9]*: 1" "$D/b.log" || fail "Bravo did not see the stall come back"
+  [ "$(cat "$D/b.log" "$D/c.log" | grep -c "got \`market/bought\`: Starsteel Ore x5")" = 1 ] || fail "not exactly one buyer got it"
+  echo "   $(cat "$D/b.log" "$D/c.log" | grep -c "Somebody was faster") buyer(s) came too late"
+  # Alpha is told on coming back, and collects.
+  gd --quit-after 9000 -- --connect="$URL" "${C[@]}" --zone=rootwound --name=Alpha --market-collect --profile=mk-a >"$D/a2.log" 2>&1 &
+  A=$!
+  wait_log "$D/a2.log" "Sold while you were away: 1 thing. 80 coins wait at the market" 300 || fail "Alpha was not told"
+  wait_log "$D/a2.log" "got \`market/coins\`: 80 coins, coins=80" 300 || fail "Alpha did not get the coins"
+  wait_log "$D/a2.log" "on offer 1 (ours 1), 0 coins wait" 100 || fail "the rest is not on offer any more"
+  sleep 1
   stop_client "$A"; stop_client "$B"; stop_client "$E"
-  echo "   $(grep -hc "\[market\] refused " "$D/a.log" || true) buyer(s) came too late and were refused"
-  local HA HB HC
-  HA=$(market_holds mk-a 964); HB=$(market_holds mk-b 964); HC=$(market_holds mk-c 964)
-  echo "   coins, starsteel, open: Alpha $HA / Bravo $HB / the other Bravo $HC"
-  python3 - $HA $HB $HC <<'PY' || fail "the saves do not add up"
-import sys
-v = list(map(int, sys.argv[1:]))
-a, b, c = v[0:3], v[3:6], v[6:9]
-assert a[1:] == [0, 0] and b[2] == c[2] == 0, v
-assert sorted([b[1], c[1]]) == [0, 5], v
-won, lost = (b, c) if b[1] else (c, b)
-assert lost[0] - won[0] == 80, v
-PY
+  kill "$SERVER_PID"; wait "$SERVER_PID" 2>/dev/null
+  local T L
+  T=$(market_total mk 964 mk-a mk-b mk-c); L=$(market_total mk 963 mk-a mk-b mk-c)
+  echo "   coins and starsteel: $T; lantern cores: ${L#* }"
+  # (Whoever came too late still filled their purse.)
+  [ "$T" = "200 5" ] && [ "${L#* }" = 1 ] || fail "the saves and the world do not add up"
   for l in a b c a2; do no_errors "$D/$l.log" || fail "errors in $l"; done
 }
 
 stage_market-crash() {
   start_server
-  local step who C A B n=0 HA HB
-  for step in aside asked sold told got; do
-    n=$((n + 1))
-    C=(--connect="$URL" --world="mx$n" --zone=hub --bot --route= --invulnerable)
-    who=buyer; case $step in sold|told) who=seller ;; esac
-    local SX=() BX=()
-    [ $who = seller ] && SX=(--market-crash=$step) || BX=(--market-crash=$step)
-    gd --quit-after 9000 -- "${C[@]}" --name=Sela --market-sell=964:5:80 "${SX[@]}" --profile="mx-s$n" >"$D/s$n.log" 2>&1 &
-    A=$!
-    wait_log "$D/s$n.log" "\\[market\\] test: put up 964" 300 || fail "$step: nothing put up"
-    gd --quit-after 9000 -- "${C[@]}" --name=Bram --market-coins=100 --market-buy=1 "${BX[@]}" --profile="mx-b$n" >"$D/b$n.log" 2>&1 &
-    B=$!
-    if [ $who = seller ]; then
-      wait_log "$D/s$n.log" "\\[market\\] test: crashing ($step)" 300 || fail "$step: the seller did not get there"
-      wait "$A"
-      gd --quit-after 9000 -- "${C[@]}" --name=Sela --profile="mx-s$n" >"$D/s${n}b.log" 2>&1 &
-      A=$!
-      wait_log "$D/s${n}b.log" "\\[market\\] settled" 300 || fail "$step: the sale was never settled"
-    else
-      wait_log "$D/b$n.log" "\\[market\\] test: crashing ($step)" 300 || fail "$step: the buyer did not get there"
-      wait "$B"
-      gd --quit-after 9000 -- "${C[@]}" --name=Bram --profile="mx-b$n" >"$D/b${n}b.log" 2>&1 &
-      B=$!
-      wait_log "$D/s$n.log" "\\[market\\] settled" 300 || fail "$step: the sale was never settled"
-    fi
-    sleep 1
-    stop_client "$A"; stop_client "$B"
-    HA=$(market_holds "mx-s$n" 964); HB=$(market_holds "mx-b$n" 964)
-    echo "   $step: seller $HA, buyer $HB (coins, starsteel, open)"
-    # A new character has no coins: 80 of the buyer's 100 changed hands, and all five pieces.
-    [ "$HA" = "80 0 0" ] && [ "$HB" = "20 5 0" ] || fail "$step: the saves do not add up"
-    [ "$(cat "$D/s$n.log" "$D/s${n}b.log" 2>/dev/null | grep -c "\[market\] sold ")" = 1 ] || fail "$step: not sold exactly once"
+  # who dies where: the seller after asking to put up, the buyer after asking / with the thing
+  # saved, the seller after asking for the coins / with the coins saved. The server dies too,
+  # every other time, while they are away.
+  local n=0 step who at A L T
+  for step in sell:asked buy:asked buy:saved collect:asked collect:saved; do
+    n=$((n + 1)); who=${step%:*}; at=${step#*:}
+    local W="mx$n" S=() B=() K=()
+    case $who in sell) S=(--market-crash="$at") ;; buy) B=(--market-crash="$at") ;; collect) K=(--market-crash="$at") ;; esac
+    local C=(--world="$W" --zone=hub --bot --route= --invulnerable)
+    # One after another: each time alone, each time started again if it died.
+    market_turn "s$n" "$at" "on offer 1 (ours 1)" "${S[*]}" --name=Sela --market-sell=964:5:80 --profile="mx-s$n"
+    market_turn "b$n" "$at" "got \`market/bought\`" "${B[*]}" --name=Bram --market-coins=100 --market-buy=1 --profile="mx-b$n"
+    market_turn "k$n" "$at" "got \`market/coins\`" "${K[*]}" --name=Sela --market-collect --profile="mx-s$n"
+    kill "$SERVER_PID"; wait "$SERVER_PID" 2>/dev/null
+    T=$(market_total "$W" 964 "mx-s$n" "mx-b$n") || fail "$step: something is still open"
+    echo "   $step: $T (coins, starsteel)"
+    [ "$T" = "100 5" ] || fail "$step: the saves and the world do not add up"
+    grep -q '"coins": 80' "$XDG_DATA_HOME/godot/app_userdata/coop-action-rpg/characters_mx-s$n/"*.json || fail "$step: the seller does not have the 80 coins"
+    start_server
   done
+}
+
+# One player's turn at the market of stage market-crash ($C, $W): runs until the log says $3; with
+# a crash flag ($4) first until it dies, then the server is killed as well and both come back.
+market_turn() { # log at pattern "crash flag" client flags...
+  local l=$1 at=$2 want=$3 crash=$4 A; shift 4
+  if [ -n "$crash" ]; then
+    gd --quit-after 9000 -- --connect="$URL" "${C[@]}" "$@" "$crash" >"$D/$l-dies.log" 2>&1 &
+    A=$!
+    wait_log "$D/$l-dies.log" "\\[market\\] test: crashing ($at)" 300 || fail "$l: never got to where it dies"
+    wait "$A"
+    kill -KILL "$SERVER_PID"; wait "$SERVER_PID" 2>/dev/null
+    start_server
+    # (Back without wanting anything new: what it asked for is settled by itself.)
+    local again=() a
+    for a in "$@"; do case $a in --market-*) ;; *) again+=("$a") ;; esac; done
+    gd --quit-after 9000 -- --connect="$URL" "${C[@]}" "${again[@]}" >"$D/$l.log" 2>&1 &
+    A=$!
+    wait_log "$D/$l.log" "\\[store\\] world" 300 || fail "$l: not back"
+    sleep 4
+  else
+    gd --quit-after 9000 -- --connect="$URL" "${C[@]}" "$@" >"$D/$l.log" 2>&1 &
+    A=$!
+    wait_log "$D/$l.log" "$want" 300 || fail "$l: never saw '$want'"
+    sleep 1
+  fi
+  stop_client "$A"
+  no_errors "$D/$l.log" || fail "errors in $l"
+}
+
+stage_chest() {
+  start_server
+  local C=(--world=ch --bot --route= --invulnerable --zone=hub) A B
+  # Bravo has been here once and is away. Alpha puts something in and leaves Bravo a gift.
+  gd --quit-after 400 -- --connect="$URL" "${C[@]}" --name=Bravo --profile=ch-b >"$D/b0.log" 2>&1
+  gd --quit-after 9000 -- --connect="$URL" "${C[@]}" --name=Alpha --chest-put=964:5 --chest-gift=Bravo:963:2 --profile=ch-a >"$D/a.log" 2>&1 &
+  A=$!
+  wait_log "$D/a.log" "Left for them" 300 || fail "no gift left"
+  wait_log "$D/a.log" "It is in the chest" 300 || fail "nothing put in"
+  stop_client "$A"
+  gd --quit-after 9000 -- --connect="$URL" "${C[@]}" --name=Bravo --chest-take=1 --profile=ch-b >"$D/b.log" 2>&1 &
+  B=$!
+  wait_log "$D/b.log" "From Alpha: .*" 300 || fail "Bravo did not get the gift"
+  wait_log "$D/b.log" "Took Starsteel Ore x5 from the chest" 300 || fail "Bravo took nothing"
+  sleep 1
+  stop_client "$B"
+  kill "$SERVER_PID"; wait "$SERVER_PID" 2>/dev/null
+  [ "$(market_total ch 964 ch-a ch-b)" = "0 5" ] && [ "$(market_total ch 963 ch-a ch-b)" = "0 2" ] || fail "the saves and the world do not add up"
+  python3 - "$D"/worlds/worlds/w-ch*/core.json <<'PY' || fail "the log is wrong"
+import json, sys
+log = [(l["name"], l["act"], l["to"]) for l in json.load(open(sys.argv[1]))["data"]["chest_log"]]
+assert log == [("Bravo", "Took", ""), ("Alpha", "Gift", "Bravo"), ("Alpha", "Put", "")] or \
+       log == [("Bravo", "Took", ""), ("Alpha", "Put", ""), ("Alpha", "Gift", "Bravo")], log
+PY
+  # Without storage nothing leaves the bag.
+  start_server --no-store
+  gd --quit-after 900 -- --connect="$URL" "${C[@]}" --name=Alpha --chest-put=964:5 --market-sell=963:1:9 --profile=ch-c >"$D/off.log" 2>&1
+  ! grep -q "\[store\] request" "$D/off.log" || fail "something was handed to a server that keeps nothing"
+  for l in a b off; do no_errors "$D/$l.log" || fail "errors in $l"; done
 }
 
 stage_market-input() {
   start_server
-  local C=(--connect="$URL" --world=mi --invulnerable)
-  gd --quit-after 9000 -- "${C[@]}" --zone=rootwound --name=Bea --bot --route= --market-sell=901:4:30,963:1:70,101:1:90 --profile=mi-b >"$D/mb.log" 2>&1 &
-  local B=$!
-  wait_log "$D/mb.log" "\\[market\\] test: put up 101" 300 || fail "Bea put nothing up"
-  gd --quit-after 9000 -- "${C[@]}" --zone=hub --quest-at=44,17 --name=Pat --market-coins=50 --input-script="$ROOT/scripts/input/market.txt" --profile=mi-a >"$D/ma.log" 2>&1
+  local C=(--connect="$URL" --world=mi --invulnerable) B
+  gd --quit-after 9000 -- "${C[@]}" --zone=rootwound --name=Bea --bot --route= --market-sell=101:1:90,963:1:70,901:4:30 --profile=mi-b >"$D/mb.log" 2>&1 &
+  B=$!
+  wait_log "$D/mb.log" "on offer 3 (ours 3)" 300 || fail "Bea put nothing up"
+  # (She needn't be there.)
   stop_client "$B"
+  gd --quit-after 9000 -- "${C[@]}" --zone=hub --quest-at="$(hub_at market)" --name=Pat --quest-give=955:9 --market-coins=50 --input-script="$ROOT/scripts/input/market.txt" --profile=mi-a >"$D/ma.log" 2>&1
   local L="$D/ma.log"
   grep -q "\[input\] done" "$L" || fail "the input script did not finish"
   grep -q "\[ui\] station opened: Market" "$L" || fail "Up at the stall did not open the market"
-  grep -q "\[market\] bought Red Tonic x4 from Bea for 30" "$L" || fail "the gamepad did not buy the tonics"
-  grep -q "\[market\] listed " "$L" || fail "the keyboard put nothing up"
-  grep -q "\[market\] another price: " "$L" || fail "the mouse did not change the price"
+  grep -q "got \`market/bought\`: Red Tonic x4" "$L" || fail "the gamepad did not buy the tonics"
+  grep -q "On offer now for " "$L" || fail "the keyboard put nothing up"
+  grep -q "\[ui\] Market: Now for " "$L" || fail "the mouse did not change the price"
   grep -q "\[ui\] station closed: Market" "$L" || fail "the gamepad did not close the market"
   ! grep "\[ui-check\]" "$L" | grep -v " 0 issue" || fail "layout issues"
   no_errors "$L" || fail "errors in the scripted client"
   no_errors "$D/mb.log" || fail "errors in Bea"
 }
+
+# Where a thing of the hub's `place` lines stands, as --quest-at takes it.
+hub_at() { awk -v k="$1" '$1=="place" && $4==k {print $2","$3; exit}' "$ROOT/godot/levels/hub.zone"; }
 
 stage_coop-crowd() {
   start_server

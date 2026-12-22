@@ -76,7 +76,8 @@ deploy/           Caddyfile for TLS; Dockerfile and docker-compose.yml are at th
 - [GAMEPLAY.md](docs/GAMEPLAY.md): RPG layer, economy, abilities, enemies, bosses and the world.
 - [SKILLS.md](docs/SKILLS.md): the skill system, trees, XP sources and how to add a skill.
 - [QUESTS.md](docs/QUESTS.md): NPCs, dialogue and quests: story, data formats, co-op rules.
-- [COOP.md](docs/COOP.md): party HUD, pings, travel to player, trading, the market, world events, co-op synergies, scaling.
+- [COOP.md](docs/COOP.md): party HUD, pings, travel to player, trading, world events, co-op synergies, scaling.
+- [MARKET.md](docs/MARKET.md): the market between players and the friends' chest: rules, limits, safety.
 - [TRIALS.md](docs/TRIALS.md): Lantern Trials, the co-op challenge rooms: mechanics, scaling, ranks, rewards, netcode.
 - [LODGINGS.md](docs/LODGINGS.md): every character's own decoratable room, furnishings, trophies and visiting friends.
 - [PROFESSIONS.md](docs/PROFESSIONS.md): gathering nodes, skill checks, stations, recipes and the economy loop.

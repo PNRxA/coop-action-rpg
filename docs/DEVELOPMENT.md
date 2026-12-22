@@ -62,7 +62,7 @@ menus.
 | `--travel-to-player=N` | After N s, travel to a party member in another zone through the Party window's channel. |
 | `--ping-test` / `--trade-test` | Send every ping kind / trade with the nearest player (both bots pass it). |
 | `--trade-crash=prepared\|committed` | Exit right after saving that step of a trade (journal tests, [COOP.md](COOP.md#trading)). |
-| `--market-sell=ITEM:COUNT:PRICE,...` `--market-buy=N` `--market-coins=N` `--market-crash=aside\|asked\|sold\|told\|got` | Put things (given first) up at the market; buy the N cheapest offers, with N coins more in the purse; exit right after that step of a sale ([COOP.md](COOP.md#the-market)). |
+| `--market-sell=ITEM:COUNT:PRICE,...` `--market-buy=N` `--market-collect` `--market-coins=N` `--chest-put=ITEM:COUNT` `--chest-take=N` `--chest-gift=NAME:ITEM:COUNT` `--market-crash=asked\|saved` | Put things (given first) up at the market, buy the N cheapest of others, fetch the coins, with N coins more in the purse; put into and take from the friends' chest, leave a gift; exit right after a request was sent / a delivery was saved ([MARKET.md](MARKET.md#tests)). |
 | `--interp-log` | Every 5 s, how smoothly each remote player moved on screen (`[interp]`: jumps, stalls, delay). |
 | `--walk-to=SECS:X` | The fight bot stops fighting after SECS and walks to x = X. |
 | `--world-event=vigil@mossgate_walk:60:50` | Test schedule for world events: kind, zone, period, duration ([COOP.md](COOP.md#tests)). |

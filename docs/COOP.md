@@ -125,48 +125,10 @@ offered, room for what you get); anything that still doesn't fit pops out at you
 - A peer who never comes back leaves your escrow pending (shown in the log, resolved when they
   return); there is deliberately no time-out, since giving up unilaterally could duplicate.
 
-## The market
+## The market and the friends' chest
 
-The market stall in the hub (Up) is where the players of one world sell to each other (protocol
-v20; `logic/market.rs`, `nodes/game/market.rs`). Four tabs:
-
-- **Browse**: what the others offer. The buttons above the list narrow it by kind, weapon class,
-  rarity and level and sort it (cheapest, dearest, level, rarity); each press is the next choice, with
-  Ctrl / LT the one before. The choices come from what is on offer, so new item kinds and weapon
-  classes need nothing here. Details compare with what you wear. A price over three times the worth is
-  asked twice.
-- **Sell**: bag stacks with a fair price (80 % of the worth: more than Pell pays, less than he asks);
-  choose the amount and the price. What an active quest still needs stays in the bag, and
-  `balance.json` `market.bound` lists items that can't be put up at all (none today).
-- **My stall**: up to 12 listings; take one back or change its price.
-- **Record**: the last 30 sales and purchases, and what is still open.
-
-**Listings live with their seller.** The item leaves the bag and stays in the seller's save
-(`Character::coop.market`); the relay stores nothing. Everyone in the world is told each shelf
-(`MarketMsg::Shelf`): on joining, on every change, and whoever joins asks for the others'. The seller
-can be in any zone, fighting or in a menu; the coins go to their purse with a line in the feed. When
-they leave the world their goods leave with them and are back when they return. Alone or offline the
-stall says that it needs other players; what is put up then waits.
-
-**A sale can be cut off anywhere.** The buyer puts the price aside (saved) and sends `Buy`; the seller
-hands the listing over for the coins in one save and answers `Sold`, or `Refused` when it is gone; the
-buyer takes the item (saved) and answers `Got`. `Buy` and `Sold` are repeated every 5 s until
-answered, across restarts too, and repeating does nothing twice: a listing's id is never used again and
-its price never changes (another price is another listing). So of two buyers one gets it and the other
-gets the coins back, and a crash or a dropped connection leaves exactly one owner and one payment.
-Characters are known by a random id of their own, not by name. The tests in `logic/market_tests.rs`
-stop each of three clients after every message, before and after its save; smoke stage `market-crash`
-kills real clients at every step.
-
-- A buyer whose seller never comes back has the price put aside until they do (in the Record): giving
-  up alone could pay twice or not at all.
-- What doesn't fit the bag when it arrives is kept with the character and handed over when there is
-  room.
-- Prices: 1 coin up to 20 times the worth (at least 1000, at most 500000). Sales between players pay no
-  XP, so passing things back and forth teaches nothing, and two friends can't make coins at Pell's
-  whatever their levels and Haggling (`logic/exploits.rs`).
-- Someone who has nothing on offer and then puts something up is named once in the feed (every ten
-  minutes at most).
+The players of a world sell to each other at the market stall in the hub, and share a chest beside it.
+The server holds both, so nobody has to be online for them: [MARKET.md](MARKET.md).
 
 ## World events
 

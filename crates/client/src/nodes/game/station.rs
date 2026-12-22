@@ -454,7 +454,12 @@ impl Game {
             let k = k.as_ref().filter(|k| **k != Key::Header)?;
             entries.iter().position(|e| e.key == *k)
         };
-        let (sel, at) = (find(&chosen), find(&focused));
+        let (sel, mut at) = (find(&chosen), find(&focused));
+        // The list was empty until now (it comes from the server): start on its first row.
+        let any = |v: &[Entry]| v.iter().position(|e| e.key != Key::Header);
+        if matches!(st.focus, SFocus::Tab(_)) && any(&st.entries).is_none() {
+            at = any(&entries);
+        }
         if let Some(st) = &mut self.rpg.econ.station {
             if chosen.is_some() && sel.is_none() {
                 st.confirm = false;

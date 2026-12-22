@@ -25,6 +25,7 @@ Every row of the table in [ARCHITECTURE.md](ARCHITECTURE.md#authority-model):
 | Lodging: layout, door | **yes**, a copy for visitors while the owner is away. The owner's save is the original |
 | Guest-book notes and admiring for an absent owner | **yes**, until the owner's save has them. The book itself is the owner's |
 | Goods waiting for somebody, shared containers | **yes**, on the disk before anything is promised |
+| The market: listings, coins waiting for sellers, their last sales; the log of the friends' chest | **yes** ([MARKET.md](MARKET.md)) |
 | Trades | **yes**, from the moment a side hands its half over until both have what they get |
 | World password | **yes**, salted and hashed |
 | Characters: skills, items worn and carried, coins, kit, professions, records | no: the player's own save, so a character can go anywhere |
@@ -80,7 +81,8 @@ world's). Three rules make it safe:
 client, the server or a connection dying after every single step, in every order of messages, and
 3000 random stories with several deaths each: nothing is lost, nothing doubled.
 
-Operations (`StoreOp`): `Put`, `Take`, `Move`, `Trade` (both sides give, the server swaps), `TradeCancel`.
+Operations (`StoreOp`): `Put`, `Take`, `Move`, `Trade` (both sides give, the server swaps), `TradeCancel`,
+and the market's ([MARKET.md](MARKET.md)).
 
 ### Building on it
 
