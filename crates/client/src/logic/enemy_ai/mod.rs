@@ -1467,6 +1467,11 @@ impl EnemyBrain {
             self.mode = Mode::Idle;
             self.t = 0.0;
         }
+        // (A mini-boss's shell, bronze or shut door.)
+        if champion::is(self) {
+            self.mode = Mode::Stunned;
+            self.t = 1.0;
+        }
         if self.untouchable() {
             self.mode = Mode::Recover;
             self.t = 1.0;

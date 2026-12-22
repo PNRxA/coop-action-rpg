@@ -142,6 +142,7 @@ pub fn clip(b: &EnemyBrain) -> Clip {
         Mode::Windup => windup(b.def, b.n, b.phase).map_or(Clip::Row, |(_, c)| c),
         Mode::Attack => match (b.def.archetype, b.n) {
             (Archetype::Flyer, _) => Clip::From(1),
+            (Archetype::Champion, _) => super::champion::clip(b),
             // The mouth opens on frame 2, when the glob leaves (`ai.fire_at`).
             (Archetype::Turret, _) => Clip::NotBefore(1),
             // In the air until it lands.
@@ -268,7 +269,12 @@ mod tests {
             let def = enemy_def(k.id);
             let sheet = &sheets[&def.sprite];
             for n in attacks(def) {
-                let phases = if def.is_boss() { 1..=3 } else { 0..=0 };
+                let phases = match def.archetype {
+                    Archetype::Boss => 1..=3,
+                    // (Awake.)
+                    Archetype::Champion => 1..=1,
+                    _ => 0..=0,
+                };
                 for phase in phases {
                     // (An attack only the later phases know has no row for the earlier ones.)
                     let known = def.ai.boss.patterns.get(usize::from(phase).wrapping_sub(1));
