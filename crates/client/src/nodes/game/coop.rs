@@ -740,6 +740,7 @@ impl Game {
                 .and_then(|r| r.bind().last_state())
                 .map(|st| format!("  Combat {}", st.level))
                 .unwrap_or_default();
+            let mut warn = false;
             let what = if *same {
                 match s.remotes.get(id).map(|r| r.bind().feet()) {
                     Some(p) if (p - feet).length() <= crate::logic::trade::RANGE => {
@@ -754,13 +755,27 @@ impl Game {
                 }
             } else {
                 match party::can_travel(&self.travel_check(s, *id)) {
-                    Ok(()) => format!("{zone_name}: Travel to"),
+                    Ok(()) => {
+                        let foes = crate::logic::balance::balance().zone_level(zone);
+                        let far = foes > self.character.combat_level() + party::FAR_ABOVE;
+                        warn = far;
+                        if far {
+                            format!("{zone_name}: Travel to (danger: foes level {foes})")
+                        } else {
+                            format!("{zone_name}: Travel to")
+                        }
+                    }
                     Err(why) => format!("{zone_name}: {why}"),
                 }
             };
             let mut b = crate::nodes::ui::button(&format!("{name}{level}\n  {what}"));
             b.set_text_alignment(godot::global::HorizontalAlignment::LEFT);
             b.set_clip_text(true);
+            if warn {
+                for state in ["font_color", "font_hover_color", "font_focus_color"] {
+                    b.add_theme_color_override(state, theme::bad());
+                }
+            }
             b.set_custom_minimum_size(Vector2::new(240.0, 24.0));
             b.signals()
                 .pressed()

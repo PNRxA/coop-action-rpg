@@ -61,7 +61,7 @@ never fights and nothing can hurt it. More: [COMPANIONS.md](COMPANIONS.md).
 - **Pause menu** (Esc / Start in game): resume, party (co-op), character, settings, **Help**,
   **I'm stuck**, return to title, quit. Menus pause the game only in solo; in co-op the world keeps
   running. *I'm stuck* takes you back to your last rest point (home to Lanternrest if you have none
-  or stand at it); it heals and costs nothing, and waits until a fight is over.
+  or stand at it); it costs nothing and heals nothing, and waits until a fight is over.
 - **Help**: how to play, by topic (basics, growing, world, together, style), and the controls
   for the device you are using, with your current bindings.
 - **Hints**: the first time something new matters (a skill point to spend, a resource node, a

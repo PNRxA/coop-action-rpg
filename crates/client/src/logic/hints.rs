@@ -47,7 +47,7 @@ pub const HINTS: &[Hint] = &[
         "basics",
         "Basics",
         "Moving and fighting",
-        "{jump} jumps (hold for higher), {attack} slashes, {dash} dashes through danger. Hold {move_down} in the air and slash to bounce off foes.",
+        "{jump} jumps (hold for higher), {attack} slashes, {dash} dashes through danger. In the air, {move_down} and a slash bounce you off foes.",
         false,
     ),
     h(
@@ -68,7 +68,7 @@ pub const HINTS: &[Hint] = &[
         "tonic",
         "Basics",
         "Tonics",
-        "{use_potion} drinks a tonic. Rest at a shrine or waypoint ({move_up}) to refill health and kindle; fallen foes return too.",
+        "{use_potion} drinks a tonic. At a shrine or waypoint, {move_up}, then Rest, refills health and kindle; fallen foes return too.",
         false,
     ),
     h(
@@ -110,14 +110,14 @@ pub const HINTS: &[Hint] = &[
         "waypoint",
         "World",
         "Waypoints",
-        "Press {move_up} to light a waypoint. Lit waypoints rest you and let you travel between them.",
+        "This one is lit now. {move_up}: Rest here, or travel to any other waypoint you have lit.",
         true,
     ),
     h(
         "fallen",
         "World",
         "The fallen stay down",
-        "Foes you beat don't come back by themselves. Rest at a shrine or waypoint ({move_up}) and they return, all over the world.",
+        "Foes you beat don't come back by themselves. At a shrine or waypoint, {move_up}, then Rest: they return, all over the world.",
         true,
     ),
     h(
@@ -180,7 +180,7 @@ pub const HINTS: &[Hint] = &[
         "lodging",
         "World",
         "Your lodging",
-        "The lodging door ({move_up}) above the Trial Gate leads to your own room, or a friend's. Bram's cart beside it sells furnishings.",
+        "The lodging door ({move_up}) east of the Trial Gate leads to your own room, or a friend's. Bram's cart beside it sells furnishings.",
         true,
     ),
     h(
@@ -291,8 +291,8 @@ impl HintSave {
     }
 }
 
-/// Seconds between two cards.
-pub const CARD_GAP: f32 = 6.0;
+/// Seconds between two cards: with the time a card stays, two a minute at most.
+pub const CARD_GAP: f32 = 18.0;
 
 /// How long a card with `text` stays (seconds): a moment to notice it, then slow reading speed,
 /// since the player is busy playing.

@@ -69,6 +69,7 @@ pub(super) struct Story {
     tapped: Option<&'static str>,
     ui_t: f32,
     ui_seen: BTreeSet<String>,
+    ui_last: BTreeSet<String>,
     /// Quests wanted a rest: on the way to a rest point.
     resting: bool,
     /// Where to stand under an exit overhead (zone, exit), and the planner that found it.
@@ -130,6 +131,7 @@ impl Story {
             tapped: None,
             ui_t: 0.0,
             ui_seen: BTreeSet::new(),
+            ui_last: BTreeSet::new(),
             resting: false,
             perch: None,
             nav: None,
@@ -740,7 +742,7 @@ impl Game {
             );
         }
         st.ui_t += dt;
-        if st.ui_t >= 1.0 {
+        if st.ui_t >= 0.5 {
             st.ui_t = 0.0;
             if !s.zone.fade_active() {
                 self.story_ui(st, "play");
@@ -765,12 +767,19 @@ impl Game {
     /// The layout check on what is on screen now; each finding once.
     fn story_ui(&self, st: &mut Story, screen: &str) {
         let root = self.base().get_tree().get_root().upcast::<Node>();
-        for i in ui_check::check(root) {
-            let line = i.to_string();
-            if st.ui_seen.insert(format!("{} {}", i.kind, i.what)) {
-                godot_print!("[story-ui] {:.1} {screen}: {line}", notices::clock());
+        let found = ui_check::check(root);
+        // (Only what is still there at the next look: a box is laid out a tick after it opens.)
+        let now: BTreeSet<String> = found
+            .iter()
+            .map(|i| format!("{} {}", i.kind, i.what))
+            .collect();
+        for i in found {
+            let key = format!("{} {}", i.kind, i.what);
+            if st.ui_last.contains(&key) && st.ui_seen.insert(key) {
+                godot_print!("[story-ui] {:.1} {screen}: {i}", notices::clock());
             }
         }
+        st.ui_last = now;
     }
 
     fn story_over(&mut self, s: &Session, st: &mut Story, why: &str) {

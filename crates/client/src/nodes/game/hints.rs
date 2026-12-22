@@ -30,6 +30,10 @@ const FADE_IN: f32 = 0.25;
 const FADE_OUT: f32 = 0.6;
 /// A card stays this long even if the player does what it says at once.
 const MIN_SECS: f32 = 1.5;
+/// Standing still this long is stopping somewhere (hints about places).
+const STAND_SECS: f32 = 0.4;
+/// No new card this soon after a blow given or taken.
+const CALM_SECS: f32 = 3.0;
 
 /// The card on screen.
 struct Card {
@@ -60,6 +64,8 @@ pub(super) struct HintState {
     card: Option<Card>,
     /// Seconds until the next card may come.
     gap: f32,
+    /// Seconds the player has been standing still.
+    stood: f32,
     /// The Help screen is open (from the pause menu).
     pub help_open: bool,
     help_topic: usize,
@@ -100,8 +106,24 @@ impl Game {
     fn hints_due(&self, s: &Session) -> Vec<&'static str> {
         use crate::logic::interact::Source;
         let mut due = Vec::new();
-        if s.coop.wev.announced() {
-            due.push("world_event");
+        let quests = &self.character.quests;
+        // The quest that wants more of them stands still until somebody rests.
+        if !s.quests.dry.is_empty() {
+            due.push("fallen");
+        }
+        if self.weapon_class().is_some_and(|c| c.is_ranged()) {
+            due.push("ranged");
+        }
+        // The first one, just met (or brought along from another character).
+        if s.player.bind().companion().is_some() {
+            due.push("companion_met");
+        }
+        // (The first two quests lead to the Skills page themselves.)
+        let to_skills = ["first_light", "moss_and_teeth"]
+            .iter()
+            .any(|q| quests.is_active(q));
+        if self.character.skills.unspent_total() > 0 && !to_skills {
+            due.push("skill_point");
         }
         let feet = s.player.bind().feet();
         if s.remotes
@@ -109,16 +131,6 @@ impl Game {
             .any(|r| (r.bind().feet() - feet).length() < 96.0)
         {
             due.push("player_near");
-        }
-        // The first one, just met (or brought along from another character).
-        if s.player.bind().companion().is_some() {
-            due.push("companion_met");
-        }
-        if self.character.skills.unspent_total() > 0 {
-            due.push("skill_point");
-        }
-        if s.interact.of(Source::Node).is_some() {
-            due.push("profession_node");
         }
         // A relic in the bag and a slot to wear it in.
         if self.character.relic_slots() > 0
@@ -129,16 +141,21 @@ impl Game {
         {
             due.push("relic_slot");
         }
-        if self.weapon_class().is_some_and(|c| c.is_ranged()) {
-            due.push("ranged");
-        }
         if s.zone.wet.swimming {
             due.push("tide");
         }
         if s.zone.wet.bell_at.is_some_and(|t| s.time - t < 4.0) {
             due.push("tide_bell");
         }
-        let prompt = s.zone.prompt.unwrap_or_default();
+        // Places tell about themselves to whoever stops there, not in passing.
+        let prompt = if self.hint.stood > STAND_SECS {
+            s.zone.prompt.unwrap_or_default()
+        } else {
+            ""
+        };
+        if self.hint.stood > STAND_SECS && s.interact.of(Source::Node).is_some() {
+            due.push("profession_node");
+        }
         if prompt.contains("waypoint") {
             due.push("waypoint");
         }
@@ -167,6 +184,9 @@ impl Game {
         }
         if s.lodging.in_own() {
             due.push("decorating");
+        }
+        if s.coop.wev.announced() {
+            due.push("world_event");
         }
         due
     }
@@ -207,7 +227,16 @@ impl Game {
 
     /// Every physics tick of a session (after the HUD visibility is decided).
     pub(super) fn hints_tick(&mut self, s: &mut Session, busy: bool, dt: f32) {
+        self.hint.stood = if s.player.bind().velocity().x.abs() < 5.0 {
+            self.hint.stood + dt
+        } else {
+            0.0
+        };
         if let Some(mut c) = self.hint.card.take() {
+            // The other player has gone on: nothing to say about them now.
+            if c.hint.id == "player_near" && s.remotes.is_empty() && !c.forced {
+                c.done = true;
+            }
             let deeds = self.hint_deeds(s, c.hint.id);
             if deeds > c.deeds && !c.done && !c.forced {
                 c.done = true;
@@ -270,7 +299,11 @@ impl Game {
         if !s.skills.toasts.texts().is_empty() {
             return;
         }
-        let due = self.hints_due(s);
+        let mut due = self.hints_due(s);
+        // In a fight nobody reads (but for what the water is about to do).
+        if s.time - s.combat.last_fight_t < CALM_SECS {
+            due.retain(|h| matches!(*h, "tide" | "tide_bell"));
+        }
         let Some(h) = hints::next_card(&self.character.hints, due.iter().copied()) else {
             return;
         };

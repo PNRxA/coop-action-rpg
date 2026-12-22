@@ -410,6 +410,17 @@ impl Game {
         }
         let ev = std::rc::Rc::clone(s.coop.wev.sched.as_ref().expect("set above"));
         let when = ev.when(now, &s.coop.wev.cfg);
+        // News of events is for those who can get there: not during the tutorial, and alone only
+        // of zones one has been to. (A test's own schedule is always told.)
+        let own = s.coop.wev.cfg != ScheduleCfg::default();
+        let learning = self
+            .character
+            .quests
+            .onboarding(crate::logic::quests::quests());
+        let known = s.zone.progress.discovered.contains(&ev.zone) || s.zone.party.len() > 1;
+        let told = own || ev.zone == s.zone.zone_id || !learning && known;
+        // Nor does one start around somebody alone in the tutorial.
+        let spared = !own && learning && s.net.is_none();
         // Announcements (everyone in every zone).
         let stage = match when {
             When::Soon(_) => 1,
@@ -436,16 +447,19 @@ impl Game {
                     ev.kind.id(),
                     ev.zone
                 );
-                s.toast(text);
-                audio::play(if stage == 1 {
-                    crate::logic::audio::ev::EVENT_HORN
-                } else {
-                    crate::logic::audio::ev::EVENT_START
-                });
+                if told {
+                    s.toast(text);
+                    audio::play(if stage == 1 {
+                        crate::logic::audio::ev::EVENT_HORN
+                    } else {
+                        crate::logic::audio::ev::EVENT_START
+                    });
+                }
             }
         }
         let here = ev.zone == s.zone.zone_id && s.coop.wev.pool_zone.is_some()
             || (ev.zone == s.zone.zone_id && ev.kind == EventKind::Rush);
+        let here = here && !spared;
         let running = matches!(when, When::Running(_));
         let k = key(&s.coop.wev.cfg, ev.slot);
         let paid = self.character.coop.events.is_paid(k);
@@ -604,12 +618,12 @@ impl Game {
                 },
             }),
             (Some(a), _) if a.finished && !a.away => Some(TrackerKey::Complete(a.kind)),
-            (_, When::Running(left)) if !paid => Some(TrackerKey::Elsewhere {
+            (_, When::Running(left)) if !paid && told && !spared => Some(TrackerKey::Elsewhere {
                 slot: ev.slot,
                 left,
                 away: away_progress,
             }),
-            (_, When::Soon(secs)) => Some(TrackerKey::Soon {
+            (_, When::Soon(secs)) if told && !spared => Some(TrackerKey::Soon {
                 slot: ev.slot,
                 secs,
             }),

@@ -194,6 +194,9 @@ pub fn trade_wait(trial_running: bool, in_fight: bool) -> Option<&'static str> {
     }
 }
 
+/// Foes this many levels above one's Combat level are worth a warning before travelling there.
+pub const FAR_ABOVE: u16 = 6;
+
 /// Why "travel to player" isn't possible right now (a short reason for the toast), or Ok.
 /// Waypoint rules, sensibly: anywhere outside a fight, to wherever a party member is (you land
 /// next to them, like the waypoint menu's "travel to ally"), but not out of a sealed boss

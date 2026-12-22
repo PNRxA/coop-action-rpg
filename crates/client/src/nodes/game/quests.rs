@@ -138,6 +138,8 @@ pub(super) struct QuestSession {
     events: Vec<QuestEvent>,
     /// Kinds of the zone's own regular foes felled since the last tick.
     pub(super) fallen: std::collections::BTreeSet<&'static str>,
+    /// Kinds a quest or bounty wants more of, none of which stand in this zone any more.
+    pub(super) dry: std::collections::BTreeSet<String>,
     npcs: Vec<NpcView>,
     talk: Option<Talk>,
     pub(super) hud: QuestHud,
@@ -166,6 +168,7 @@ impl QuestSession {
         Self {
             events: Vec::new(),
             fallen: Default::default(),
+            dry: Default::default(),
             npcs: Vec::new(),
             talk: None,
             hud: QuestHud::new(layer),
@@ -516,6 +519,7 @@ impl Game {
     /// The zone was (re)built: spawn its NPCs.
     pub(super) fn quests_zone_built(&mut self, s: &mut Session, root: &mut Gd<Node2D>) {
         s.quests.clear_npcs();
+        s.quests.dry.clear();
         for (_, mut b) in std::mem::take(&mut s.quests.talking) {
             b.queue_free();
         }
@@ -613,7 +617,7 @@ impl Game {
                 };
                 marks.push(mark);
             }
-            (vis, marks, tracked_view(cat, q))
+            (vis, marks, tracked_view(cat, q, &s.quests.dry))
         });
         for (i, n) in s.quests.npcs.iter_mut().enumerate() {
             if n.visible != vis[i] {
@@ -754,6 +758,17 @@ impl Game {
         s.quests.check_t -= dt;
         if s.quests.check_t <= 0.0 {
             s.quests.check_t = CHECK_EVERY;
+            // Somebody rested, or they are back on their own: no longer empty.
+            if !s.quests.dry.is_empty() {
+                let up: std::collections::BTreeSet<&str> = s
+                    .enemies
+                    .values()
+                    .filter(|e| e.bind().alive())
+                    .map(|e| e.bind().kind_key())
+                    .collect();
+                let rested = s.zone.resting.is_some();
+                s.quests.dry.retain(|k| !rested && !up.contains(k.as_str()));
+            }
             let cat = quests();
             let notes = self.with_quests(s, |q, w| q.tick(cat, CHECK_EVERY, w));
             self.quests_notes(s, notes);
@@ -799,6 +814,7 @@ impl Game {
             || self.with_quests(s, |q, w| q.wants_kill(quests(), &ev, w));
         if wanted {
             godot_print!("[quest] none left here: {kind}");
+            s.quests.dry.insert(kind.to_owned());
             s.toast(format!(
                 "No {} left standing here. Rest at a shrine or waypoint to bring them back.",
                 crate::logic::bounties::kind_plural(kind)
@@ -1171,7 +1187,7 @@ impl Game {
             Effect::Unflag(f) => {
                 self.character.quests.flags.remove(f);
             }
-            Effect::Give { item, n } => self.quests_give(s, *item, *n),
+            Effect::Give { item, n } => self.quests_give(s, *item, *n, false),
             Effect::Take { item, n } => {
                 self.character.remove_items(*item, *n);
             }
@@ -1232,10 +1248,12 @@ impl Game {
         }
     }
 
-    fn quests_give(&mut self, s: &mut Session, item: u16, n: u16) {
+    /// Into the bag, or at the feet if it is full; `named`: something on screen said what it is.
+    fn quests_give(&mut self, s: &mut Session, item: u16, n: u16, named: bool) {
         let it = Item::new(item, n.max(1));
         let name = it.display_name();
         match self.character.add_item(it) {
+            Ok(()) if named => {}
             Ok(()) => s.rpg.hud.push(&format!("Received {name}"), theme::good()),
             Err(it) => {
                 let feet = s.player.bind().feet();
@@ -1259,9 +1277,6 @@ impl Game {
                     let name = cat.quest(&q).map_or(q.clone(), |d| d.name.clone());
                     godot_print!("[quest] started {q}");
                     s.quests.hud.banner("New quest", &name, 3.0);
-                    s.rpg
-                        .hud
-                        .push(&format!("New quest: {name}"), theme::COL_ACCENT);
                     audio::play("quest_accepted");
                 }
                 Note::Progress {
@@ -1308,11 +1323,17 @@ impl Game {
                     s.quests.hud.banner("Quest complete", &def.name, 3.5);
                     audio::play("quest_complete");
                     let r = def.rewards.clone();
+                    // (A title or dye is announced as it is unlocked.)
+                    let told = crate::logic::quests::data::Rewards {
+                        title: None,
+                        dye: None,
+                        ..r.clone()
+                    };
                     let lines = reward_lines(
-                        &r,
+                        &told,
                         &|i| item_def(i).map_or(format!("#{i}"), |d| d.name.to_owned()),
                         &|sk| skills().skill(sk).map_or(sk.to_owned(), |d| d.name.clone()),
-                        &|_, v| v.to_owned(),
+                        &|_, v| super::travel::zone_label(s, v),
                     );
                     s.rpg.hud.push(
                         &format!("Quest complete: {}  ({})", def.name, lines.join(", ")),
@@ -1321,8 +1342,9 @@ impl Game {
                     if r.coins > 0 {
                         self.character.coins += r.coins;
                     }
+                    // (The line above names them.)
                     for (item, n) in &r.items {
-                        self.quests_give(s, *item, *n);
+                        self.quests_give(s, *item, *n, true);
                     }
                     for x in &r.xp {
                         let base = cat.xp.rate(&x.rate) * x.mul;
@@ -1413,7 +1435,12 @@ fn screen_of(o: OpenScreen) -> super::station::Screen {
 }
 
 /// The tracker's content for the tracked quest.
-fn tracked_view(cat: &QuestCatalog, q: &QuestSave) -> Option<Tracked> {
+/// `dry`: the kinds none of which stand in this zone any more ([`Game::quests_none_left`]).
+fn tracked_view(
+    cat: &QuestCatalog,
+    q: &QuestSave,
+    dry: &std::collections::BTreeSet<String>,
+) -> Option<Tracked> {
     let id = q.tracked.clone().or_else(|| q.pick_tracked(cat))?;
     let def = cat.quest(&id)?;
     let p = q.active.get(&id)?;
@@ -1422,6 +1449,15 @@ fn tracked_view(cat: &QuestCatalog, q: &QuestSave) -> Option<Tracked> {
         .into_iter()
         .map(|(t, d, o)| (fill_keys(&t, &crate::nodes::prefs::key_label), d, o))
         .collect();
+    // (The message that says so is gone after a few seconds; the empty zone isn't.)
+    for ((line, done, _), o) in lines.iter_mut().zip(&step.objectives) {
+        if let crate::logic::quests::data::ObjKind::Kill { kind: Some(k), .. } = &o.kind
+            && !*done
+            && dry.contains(k)
+        {
+            line.push_str(" (none left here: rest)");
+        }
+    }
     if p.failed {
         lines.push(("Out of time - talk to the giver".into(), false, false));
     }

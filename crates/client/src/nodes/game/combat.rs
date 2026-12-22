@@ -1201,7 +1201,10 @@ impl Game {
                 )
             }
             crate::logic::coop::Life::Dead { respawn_in } => (
-                format!("Respawning in {:.0}s", respawn_in.max(0.0).ceil()),
+                format!(
+                    "You fell. Back at your last rest point in {:.0}s",
+                    respawn_in.max(0.0).ceil()
+                ),
                 None,
             ),
             crate::logic::coop::Life::Alive => match s.combat.revive.target {

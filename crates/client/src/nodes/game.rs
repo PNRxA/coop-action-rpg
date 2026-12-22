@@ -808,7 +808,10 @@ impl Game {
                 || s.social.captures_input()
                 || s.social.inspect_open();
             s.quests.hud.set_suppressed(busy);
-            s.quests.hud.make_room(s.skills.toasts.bottom());
+            let title = (s.zone.banner.is_visible() && !s.zone.banner.get_text().is_empty())
+                .then(|| s.zone.banner.get_position().y + 18.0);
+            let over = [s.skills.toasts.bottom(), title].into_iter().flatten();
+            s.quests.hud.make_room(over.reduce(f32::max));
             let hint_busy = busy
                 || s.trials.results_up()
                 || covered
@@ -1495,7 +1498,8 @@ impl Game {
                 s.zone.party.clear();
                 let friendly = crate::net::friendly_reason(&reason);
                 s.toast(format!(
-                    "{friendly}. Playing offline; Esc -> Reconnect to retry"
+                    "{friendly}. Playing offline; {} -> Reconnect to retry",
+                    crate::nodes::prefs::key_label("menu")
                 ));
                 return;
             }
@@ -1643,7 +1647,6 @@ impl Game {
                         e.bind_mut().take_over();
                     }
                     self.combat_on_authority(s);
-                    s.toast("You are now hosting the world simulation");
                 }
             }
         }
