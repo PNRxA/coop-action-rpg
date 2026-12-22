@@ -216,7 +216,9 @@ open, party only (players who shared a zone with them this session) or closed. D
   their animation (jump, fall, dash, down-slash, wall slide). Cairnwardens link with the
   nearest other warden on the authority's side; the link (`r`) is in the wire state, so every
   client shows the ward ring and a new authority continues it.
-- The Soughmother's lances are per player (one on each, more per phase), her summons and
+- The Soughmother's lances are per player (one on each, more per phase; the second volley from
+  phase 2 is marked on everyone anew), her second swoop goes for whoever is nearest then (passes
+  and volleys left are in the wire state, so a new authority finishes them), her summons and
   stagger meter scale with the party like the other bosses; the arena takes late joiners and
   hand-over exactly as the Kilnwraith's (smoke `boss3-coop`).
 - **The Sounding** needs no protocol change: a room's zone id carries its week, run, depth and

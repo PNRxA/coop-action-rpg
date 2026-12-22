@@ -325,9 +325,6 @@ Stride, ledges → Vaulting). Meeting someone for the first time pays `met` to `
   pilot (no relics, no answer to a boss's moves, walking through thorn pits) and two arena bugs;
   the bosses were then retuned against a kitted pilot: [GAMEPLAY.md](GAMEPLAY.md#bosses-measured).
 
-  **The Falselight** was tuned with the same pilot (level 50, three relics: Hollow Bell, Cinder
-  Heart, Stormcrest Quill; three runs, so noisy): beaten in 1 run of 3, first try, in 3:17; the
-  other two brought it to about 42 % on the first try and had not won after 7 minutes (6 and 7
-  downs). The Soughmother with the same relics in the same time: 8 downs, not beaten.
+  The Falselight's first numbers (beaten in 1 run of 3) and its retune are in the same section.
 - `--quest-shots=DIR` (windowed) with `--quest-talk=npc@secs`, `--quest-flags`, `--quest-done`,
   `--quest-start`, `--quest-at=x,y`: screenshots of the dialogue, the log and the tracker.

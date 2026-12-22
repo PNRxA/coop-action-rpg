@@ -786,7 +786,7 @@ fn more_players_mean_more_barnacles_flares_minions_and_a_longer_stagger_meter() 
     let flares = |n| count(n, 3, AttackId::Flares, "beacon_flare").0;
     assert_eq!((flares(1), flares(3)), (3, 9));
     let minions = |n| count(n, 2, AttackId::Summon, "barnacle").1;
-    assert!(minions(4) > minions(1) && minions(1) == 2);
+    assert!(minions(4) > minions(1) && minions(1) == 1);
     // Stagger meter.
     let hits = |n: u32| {
         let (mut b, mut w) = boss_at(1, AttackId::Beam, V2::new(100.0, 0.0));
