@@ -1179,7 +1179,7 @@ impl Game {
         mid.add_child(&grid);
         let mut r = hbox(3);
         r.add_child(&small("Outfit code"));
-        let mut e = crate::nodes::ui::line_edit("", "paste a friend's LB1- code");
+        let mut e = crate::nodes::ui::line_edit("", "paste a friend's LB code");
         e.set_custom_minimum_size(Vector2::new(210.0, 0.0));
         r.add_child(&e);
         d.code_edit = Some(e);

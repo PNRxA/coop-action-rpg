@@ -191,10 +191,12 @@ pipeline) and requires identical pixels ([PERFORMANCE.md](PERFORMANCE.md)).
 
 ## Outfit codes
 
-`LB1-` plus ~20-60 URL-safe characters: every slot's variant, dyes (as catalogue dye indices;
+`LB2-` plus ~20-72 URL-safe characters: every slot's variant, dyes (as catalogue dye indices;
 other colours snap to the nearest dye), pattern, skin tone, stance, companion, badge and title
 style, with a checksum (`logic/outfit.rs`). Wearing a code keeps only what you own and says how
-many pieces were left out.
+many pieces were left out. A dye index has 7 bits (128 dyes; a test fails when the catalogue
+outgrows it). Version 1 (`LB1-`, 6 bits: the first 64 dyes) is still read, so saved outfits,
+wishlists, mannequins and codes sent to friends keep working; saving again writes version 2.
 
 ## Tests
 

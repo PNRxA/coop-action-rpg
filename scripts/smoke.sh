@@ -665,7 +665,7 @@ stage_cosmetics-coop() {
   local B=$!
   wait "$A" "$B"
   grep -q "\[cos-test\] look changed hat=[0-9]* companion=1" "$D/ca.log" || fail "Alpha did not dress up"
-  grep -q "\[net\] appearance changed: Alpha code=LB1-.* companion=1" "$D/cb.log" || fail "Bravo never got Alpha's new look"
+  grep -q "\[net\] appearance changed: Alpha code=LB2-.* companion=1" "$D/cb.log" || fail "Bravo never got Alpha's new look"
   grep -q "\[cos-test\] remote companion seen species=1" "$D/cb.log" || fail "Bravo never saw Alpha's companion"
   grep -q "\[photo\] Alpha called a photo; posing" "$D/cb.log" || fail "Bravo did not pose for Alpha's group photo"
   grep -q "\[wardrobe\] wishlist + Alpha" "$D/cb.log" || fail "Bravo could not save Alpha's look to the wishlist"
