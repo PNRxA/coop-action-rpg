@@ -50,12 +50,7 @@ impl Game {
         root.set_size(Vector2::new(640.0, 360.0));
         theme::apply(&mut root);
         let mut dim = ColorRect::new_alloc();
-        dim.set_color(Color::from_rgba(
-            0.02,
-            0.01,
-            0.05,
-            if solo { 0.6 } else { 0.35 },
-        ));
+        dim.set_color(theme::COL_SHADE.with_alpha(if solo { 0.6 } else { 0.35 }));
         dim.set_size(Vector2::new(640.0, 360.0));
         dim.set_mouse_filter(MouseFilter::IGNORE);
         root.add_child(&dim);

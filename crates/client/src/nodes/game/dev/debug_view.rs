@@ -13,6 +13,7 @@ use godot::classes::{CanvasLayer, Font, INode2D, Node2D, Time};
 use godot::prelude::*;
 
 use super::super::{Game, Session};
+use super::ui::{SIDE_EDGE, SIDE_W};
 use crate::logic::dev::debugview::{
     Layers, ReachView, enemy_lines, enemy_target, prop_name, settle, tile_runs,
 };
@@ -26,18 +27,13 @@ use crate::nodes::{gv, theme};
 
 /// Name of the panel's canvas layer (it stays in screenshots; the menu and the console don't).
 pub(super) const PANEL_LAYER: &str = "DevViewPanel";
-/// The bitmap font: 6 px per character at this size.
 const FONT: i32 = theme::FONT_SMALL;
-const CHAR_W: f32 = 6.0;
-const LINE_H: f32 = 9.0;
-/// The panel's place on the 640x360 view: the right edge between the party list (top right)
-/// and the quick bar (bottom right), beside the hint card: where the HUD has no text.
-const PANEL_W: f32 = 162.0;
-const PANEL_CHARS: usize = 25;
-const PANEL_RIGHT: f32 = 636.0;
-const PANEL_BOTTOM: f32 = 318.0;
+/// Lines of the panel. It stands at the right edge between the party list (top right) and the
+/// quick bar (bottom right), beside the hint card: where the HUD has no text.
 const PANEL_LINES: usize = 13;
 
+/// What the shapes over the world are drawn in: told apart from each other and from the game's
+/// art, so not the theme's colours (text on the panel is).
 const RED: Color = Color::from_rgb(1.0, 0.3, 0.25);
 const ORANGE: Color = Color::from_rgb(1.0, 0.65, 0.2);
 const YELLOW: Color = Color::from_rgb(1.0, 0.95, 0.4);
@@ -51,6 +47,34 @@ enum Shape {
     Box(Rect, Color, f32),
     Line(V2, V2, Color),
     Text(V2, String, Color),
+}
+
+/// The theme's small text, measured.
+struct Type {
+    font: Option<Gd<Font>>,
+    /// From one line to the next.
+    line: f32,
+}
+
+impl Type {
+    fn now() -> Self {
+        let font = theme::ui_theme().get_font("font", "Label");
+        Self {
+            line: font.as_ref().map_or(0.0, line_h),
+            font,
+        }
+    }
+    fn width(&self, text: &str) -> f32 {
+        self.font.as_ref().map_or(0.0, |f| text_w(f, text))
+    }
+}
+
+fn line_h(f: &Gd<Font>) -> f32 {
+    f.get_height_ex().font_size(FONT).done() + theme::SP_XS as f32
+}
+
+fn text_w(f: &Gd<Font>, text: &str) -> f32 {
+    f.get_string_size_ex(text).font_size(FONT).done().x
 }
 
 /// Draws a list of shapes and texts.
@@ -68,13 +92,18 @@ pub struct DevDraw {
 #[godot_api]
 impl INode2D for DevDraw {
     fn ready(&mut self) {
-        self.font = theme::ui_theme().get_font("font", "Label");
+        self.font = Type::now().font;
     }
 
     fn draw(&mut self) {
         let shapes = std::mem::take(&mut self.shapes);
         let font = self.font.clone();
         let k = self.text_scale;
+        let Some(f) = &font else {
+            self.shapes = shapes;
+            return;
+        };
+        let (line, ascent) = (line_h(f), f.get_ascent_ex().font_size(FONT).done());
         let mut b = self.base_mut();
         for s in &shapes {
             match s {
@@ -90,26 +119,20 @@ impl INode2D for DevDraw {
                 }
                 Shape::Text(at, text, _) => {
                     // The backings of every line first: they never cover another line's text.
-                    let w = text.chars().count() as f32 * CHAR_W;
-                    let size = Vector2::new(w + 2.0, LINE_H + 1.0) * k;
+                    let size = Vector2::new(text_w(f, text) + 2.0, line + 1.0) * k;
                     b.draw_rect(
                         Rect2::new(gv(*at) - Vector2::new(k, 0.0), size),
-                        Color::from_rgba(0.03, 0.02, 0.07, 0.72),
+                        theme::COL_SHADE.with_alpha(0.72),
                     );
                 }
             }
         }
-        let Some(f) = &font else {
-            drop(b);
-            self.shapes = shapes;
-            return;
-        };
         for s in &shapes {
             if let Shape::Text(at, text, c) = s {
                 b.draw_set_transform_ex(gv(*at))
                     .scale(Vector2::new(k, k))
                     .done();
-                b.draw_string_ex(f, Vector2::new(0.0, 7.0), text.as_str())
+                b.draw_string_ex(f, Vector2::new(0.0, ascent), text.as_str())
                     .font_size(FONT)
                     .modulate(*c)
                     .done();
@@ -191,6 +214,7 @@ struct Pen {
     labels: Vec<Rect>,
     view: Rect,
     k: f32,
+    text: Type,
 }
 
 impl Pen {
@@ -204,11 +228,9 @@ impl Pen {
     }
     /// Lines of text whose bottom centre is at `at`, moved up where another label is.
     fn label(&mut self, at: V2, lines: &[&str], c: Color) {
-        let n = lines.iter().map(|l| l.chars().count()).max().unwrap_or(0);
-        let (w, h) = (
-            n as f32 * CHAR_W * self.k,
-            lines.len() as f32 * LINE_H * self.k,
-        );
+        let w = lines.iter().map(|l| self.text.width(l)).fold(0.0, f32::max);
+        let step = self.text.line * self.k;
+        let (w, h) = (w * self.k, lines.len() as f32 * step);
         let want = Rect::new((at.x - w / 2.0).round(), (at.y - h).round(), w, h);
         if !want.intersects(&self.view) {
             return;
@@ -219,7 +241,7 @@ impl Pen {
         self.labels.push(r);
         for (i, l) in lines.iter().enumerate() {
             self.shapes.push(Shape::Text(
-                V2::new(r.pos.x, r.pos.y + i as f32 * LINE_H * self.k),
+                V2::new(r.pos.x, r.pos.y + i as f32 * step),
                 (*l).to_owned(),
                 c,
             ));
@@ -331,6 +353,7 @@ impl Game {
                 half.y * 2.0,
             ),
             k,
+            text: Type::now(),
         };
         pen.shapes.clear();
 
@@ -437,7 +460,7 @@ impl Game {
             };
             // Beside the opening, inside the zone, where it can be read.
             let text = format!("exit {} > {}:{}", e.digit, e.target_zone, e.target_exit);
-            let dx = text.len() as f32 * CHAR_W / 2.0 * pen.k + 10.0;
+            let dx = pen.text.width(&text) / 2.0 * pen.k + 10.0;
             let off = match e.side {
                 Side::Left => V2::new(dx, 0.0),
                 Side::Right => V2::new(-dx, 0.0),
@@ -566,9 +589,13 @@ impl Game {
             lines.push(match d.reach.get(&s.zone.zone_id) {
                 Some(r) => (
                     format!("reach {}, missing {}", r.spots.len(), r.missing.len()),
-                    if r.missing.is_empty() { GREEN } else { RED },
+                    if r.missing.is_empty() {
+                        theme::good()
+                    } else {
+                        theme::bad()
+                    },
                 ),
-                None => ("reach: working it out".into(), GREY),
+                None => ("reach: working it out".into(), theme::dim()),
             });
         }
         lines.truncate(PANEL_LINES);
@@ -585,21 +612,27 @@ impl Game {
         let Some((_, node)) = &mut d.panel else {
             return;
         };
-        let h = lines.len() as f32 * LINE_H + 6.0;
-        let (x, y) = (PANEL_RIGHT - PANEL_W, PANEL_BOTTOM - h);
+        let text = Type::now();
+        let (pad_x, pad_y) = (theme::SP_M as f32, (theme::SP_S + theme::SP_XS) as f32);
+        let h = lines.len() as f32 * text.line + 2.0 * pad_y;
+        let bottom = self.dev_marker_top().map_or_else(
+            || s.rpg.hud.quickbar_top() - theme::SCREEN_MARGIN,
+            |y| y - theme::SP_S as f32,
+        );
+        let (x, y) = (SIDE_EDGE - SIDE_W, bottom - h);
         {
             let mut n = node.bind_mut();
             n.shapes.clear();
             n.shapes.push(Shape::Box(
-                Rect::new(x, y, PANEL_W, h),
-                Color::from_rgb(0.03, 0.02, 0.07),
+                Rect::new(x, y, SIDE_W, h),
+                theme::COL_SHADE,
                 0.78,
             ));
-            for (i, (text, c)) in lines.into_iter().enumerate() {
-                let fit: String = text.chars().take(PANEL_CHARS).collect();
+            for (i, (mut l, c)) in lines.into_iter().enumerate() {
+                while text.width(&l) > SIDE_W - 2.0 * pad_x && l.pop().is_some() {}
                 n.shapes.push(Shape::Text(
-                    V2::new(x + 4.0, y + 3.0 + i as f32 * LINE_H),
-                    fit,
+                    V2::new(x + pad_x, y + pad_y + i as f32 * text.line),
+                    l,
                     c,
                 ));
             }
@@ -614,7 +647,7 @@ impl Game {
             } else {
                 "net: solo, no server"
             };
-            out.push((why.into(), GREY));
+            out.push((why.into(), theme::dim()));
             return;
         }
         let me = s.my_id.map_or_else(|| "?".into(), |i| i.0.to_string());
@@ -623,28 +656,34 @@ impl Game {
             Some(a) => format!("{} #{}", s.remote_name(a), a.0),
             None => "?".into(),
         };
-        out.push((format!("you #{me}, enemies: {who}"), WHITE));
+        out.push((format!("you #{me}, enemies: {who}"), theme::text()));
         let mut l = format!("hand-overs {}", d.handovers);
         if d.handovers > 0 {
             l.push_str(&format!(" {}", d.last_handover));
         }
-        out.push((l, WHITE));
+        out.push((l, theme::text()));
         let sim = crate::net::conditions();
         let ms = ping::rtt_ms().map_or_else(|| "...".into(), |p| format!("{p:.0} ms"));
         out.push((
             format!("ping {ms}{}", if sim.off() { "" } else { " + netsim" }),
-            WHITE,
+            theme::text(),
         ));
         let [bi, bo, mi, mo] = d.rates.now;
-        out.push((format!("in  {:.1} KB/s {mi:.0} msg/s", bi / 1000.0), WHITE));
-        out.push((format!("out {:.1} KB/s {mo:.0} msg/s", bo / 1000.0), WHITE));
+        out.push((
+            format!("in  {:.1} KB/s {mi:.0} msg/s", bi / 1000.0),
+            theme::text(),
+        ));
+        out.push((
+            format!("out {:.1} KB/s {mo:.0} msg/s", bo / 1000.0),
+            theme::text(),
+        ));
         if !sim.off() {
             out.push((
                 format!(
                     "netsim {}+{} ms {} %",
                     sim.latency_ms, sim.jitter_ms, sim.loss
                 ),
-                ORANGE,
+                theme::COL_KEY,
             ));
         }
         for (id, r) in s.remotes.iter().take(5) {
@@ -652,7 +691,7 @@ impl Game {
             let name: String = r.player_name.chars().take(10).collect();
             out.push((
                 format!("#{} {name} {:.0} ms late", id.0, r.motion.delay * 1000.0),
-                BLUE,
+                theme::COL_HINT,
             ));
         }
     }
@@ -678,11 +717,11 @@ impl Game {
                 monitor(Monitor::OBJECT_NODE_COUNT),
                 render_info(RenderingInfo::TOTAL_DRAW_CALLS_IN_FRAME)
             ),
-            GREEN,
+            theme::text(),
         ));
         out.push((
             format!("lights {}  particles {}", sc.lights, d.rates.particles),
-            GREEN,
+            theme::text(),
         ));
         out.push((
             format!(
@@ -691,7 +730,7 @@ impl Game {
                 s.enemies.len(),
                 s.enc.shots.len()
             ),
-            GREEN,
+            theme::text(),
         ));
         out.push((
             format!(
@@ -699,7 +738,7 @@ impl Game {
                 sc.remotes,
                 monitor(Monitor::OBJECT_ORPHAN_NODE_COUNT)
             ),
-            GREEN,
+            theme::text(),
         ));
     }
 }

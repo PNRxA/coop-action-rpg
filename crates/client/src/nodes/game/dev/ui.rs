@@ -10,8 +10,9 @@ mod menu;
 use std::cell::RefCell;
 use std::rc::Rc;
 
+use godot::builtin::Side;
 use godot::classes::control::{FocusMode, MouseFilter};
-use godot::classes::{Button, CanvasLayer, ColorRect, Control, Label, LineEdit};
+use godot::classes::{Button, CanvasLayer, ColorRect, Control, Label, LineEdit, PanelContainer};
 use godot::prelude::*;
 
 use super::Origin;
@@ -28,6 +29,11 @@ const LAYER: i32 = 110;
 /// The marker is part of the HUD.
 const MARKER_LAYER: i32 = 8;
 const VIEW: Vector2 = Vector2::new(640.0, 360.0);
+/// Widest the pieces above the quick bar get (the marker, the debug view's panel): what the
+/// hint card in the middle leaves beside it.
+pub(super) const SIDE_W: f32 = VIEW.x / 4.0;
+/// Room under them, and beside them to the edge of the view.
+pub(super) const SIDE_EDGE: f32 = VIEW.x - theme::SP_M as f32;
 
 /// What was clicked in the open tool (handled in the next tick, so no signal ever finds the
 /// game borrowed).
@@ -95,6 +101,51 @@ fn fit(l: &Gd<Label>, text: &str, width: f32) -> String {
     String::new()
 }
 
+// The sizes the tools are laid out by come from the theme, whatever its frames and fonts are.
+// Only once a control is in the tree does it know them.
+
+fn text_w(l: &Gd<Label>, text: &str) -> f32 {
+    let size = l.get_theme_font_size("font_size");
+    l.get_theme_font("font")
+        .map_or(0.0, |f| f.get_string_size_ex(text).font_size(size).done().x)
+}
+
+/// Height of a line of `l`.
+fn line_h(l: &Gd<Label>) -> f32 {
+    let size = l.get_theme_font_size("font_size");
+    l.get_theme_font("font")
+        .map_or(0.0, |f| f.get_height_ex().font_size(size).done())
+}
+
+/// What the frame of a list row takes at its (left, top, right, bottom), chosen or not.
+fn row_frame() -> [f32; 4] {
+    let t = theme::ui_theme();
+    let mut m = [0.0f32; 4];
+    for ty in ["RowButton", "RowButtonSelected"] {
+        if let Some(s) = t.get_stylebox("normal", ty) {
+            for (v, side) in m
+                .iter_mut()
+                .zip([Side::LEFT, Side::TOP, Side::RIGHT, Side::BOTTOM])
+            {
+                *v = v.max(s.get_margin(side));
+            }
+        }
+    }
+    m
+}
+
+/// The size inside a panel of `outer` size.
+fn inside(panel: &Gd<PanelContainer>, outer: Vector2) -> Vector2 {
+    let frame = panel
+        .get_theme_stylebox("panel")
+        .map_or(Vector2::ZERO, |s| s.get_minimum_size());
+    outer - frame
+}
+
+fn px(space: i32) -> f32 {
+    space as f32
+}
+
 fn label(text: &str, variation: &str) -> Gd<Label> {
     let mut l = Label::new_alloc();
     l.set_text(text);
@@ -126,7 +177,7 @@ fn root(name: &str, dim: f32) -> Gd<Control> {
     root.set_mouse_filter(MouseFilter::STOP);
     theme::apply(&mut root);
     let mut shade = ColorRect::new_alloc();
-    shade.set_color(Color::from_rgba(0.02, 0.01, 0.05, dim));
+    shade.set_color(theme::COL_SHADE.with_alpha(dim));
     shade.set_size(VIEW);
     shade.set_mouse_filter(MouseFilter::IGNORE);
     root.add_child(&shade);
@@ -343,10 +394,11 @@ impl Game {
 
     /// The HUD's DEV marker (every frame: does nothing until a cheat changes).
     fn dev_marker(&mut self) {
-        let ui = &mut self.dev.ui;
-        if ui.marked == self.dev.cheats {
+        if self.dev.ui.marked == self.dev.cheats {
             return;
         }
+        let bottom = self.dev_side_bottom();
+        let ui = &mut self.dev.ui;
         ui.marked = self.dev.cheats.clone();
         let text = ui.marked.marker();
         if ui.marker.is_none() {
@@ -370,14 +422,11 @@ impl Game {
             return;
         };
         // Over the quick bar, growing up from it.
-        const RIGHT: f32 = 636.0;
-        const BOTTOM: f32 = 318.0;
-        const WIDTH: f32 = 160.0;
         // (Lines broken here: a wrapping label learns its height a frame late.)
         let mut lines: Vec<String> = Vec::new();
         for word in text.split(", ") {
             match lines.last_mut() {
-                Some(l0) if fit(l, &format!("{l0}, {word},"), WIDTH).ends_with(',') => {
+                Some(l0) if fit(l, &format!("{l0}, {word},"), SIDE_W).ends_with(',') => {
                     l0.push_str(", ");
                     l0.push_str(word);
                 }
@@ -391,7 +440,22 @@ impl Game {
         l.set_text(&lines.join("\n"));
         l.set_size(Vector2::ZERO);
         let size = l.get_combined_minimum_size();
-        l.set_position(Vector2::new(RIGHT, BOTTOM) - size);
+        l.set_position(Vector2::new(SIDE_EDGE, bottom) - size);
+    }
+
+    /// Top edge of the marker while it shows (the debug view's panel goes above it).
+    pub(super) fn dev_marker_top(&self) -> Option<f32> {
+        let (layer, l) = self.dev.ui.marker.as_ref()?;
+        layer.is_visible().then(|| l.get_position().y)
+    }
+
+    /// Where the pieces above the quick bar end.
+    fn dev_side_bottom(&self) -> f32 {
+        let top = self
+            .session
+            .as_ref()
+            .map_or(VIEW.y, |s| s.rpg.hud.quickbar_top());
+        top - theme::SCREEN_MARGIN
     }
 
     /// Input scripts (`state`): where the player is, how often they swung and what is open, to

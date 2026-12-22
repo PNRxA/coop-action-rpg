@@ -11,7 +11,7 @@ use godot::global::VerticalAlignment;
 use godot::prelude::*;
 
 use super::super::{LOG_LINES, LogLine, Origin, Tone, find, specs};
-use super::{Click, button, fit, label, root};
+use super::{Click, VIEW, button, fit, inside, label, line_h, px, root, row_frame};
 use crate::logic::audio::ev;
 use crate::logic::bindings::Device;
 use crate::logic::dev::complete::{Completion, complete};
@@ -22,10 +22,12 @@ use crate::nodes::game::Game;
 use crate::nodes::{audio, prefs, theme};
 
 /// Over the top 55 % of the view; the options hang below it.
-const HEIGHT: f32 = 198.0;
+const HEIGHT: f32 = VIEW.y * 0.55;
+/// Options listed at once, if there is room for them.
 const OPTIONS: usize = 8;
-const OPTION_H: f32 = 14.0;
-const POPUP_W: f32 = 460.0;
+const POPUP_W: f32 = VIEW.x * 0.72;
+/// Of an option's width, its id gets this much, what it is called the rest.
+const ID_PART: f32 = 0.46;
 /// Lines Page Up / Down move the log.
 const PAGE_LINES: i32 = 10;
 
@@ -37,6 +39,9 @@ pub(super) struct ConsoleView {
     popup: Gd<PanelContainer>,
     usage: Gd<Label>,
     options: Vec<(Gd<Button>, Gd<Label>, Gd<Label>)>,
+    /// Options that fit under the console, and the width inside their box (0: not measured).
+    fits: usize,
+    width: f32,
     /// `DevState::logged` and the length of the log it shows (`None`: nothing yet).
     shown: Option<(u64, usize)>,
     /// Lines in the log control (it keeps a few more than the log).
@@ -61,7 +66,12 @@ impl ConsoleView {
     fn scroll(&mut self, lines: i32) {
         self.settle = 0;
         if let Some(mut bar) = self.log.get_v_scroll_bar() {
-            let h = f64::from(self.log.get_theme_font_size("normal_font_size") + 2);
+            let size = self.log.get_theme_font_size("normal_font_size");
+            let line = self
+                .log
+                .get_theme_font("normal_font")
+                .map_or(0.0, |f| f.get_height_ex().font_size(size).done());
+            let h = f64::from(line + px(theme::SP_XS));
             let to = bar.get_value() + h * f64::from(lines);
             bar.set_value(to);
         }
@@ -82,7 +92,7 @@ impl ConsoleView {
 
     /// Index of the first option in view.
     fn top(&self) -> usize {
-        self.sel.map_or(0, |s| (s + 1).saturating_sub(OPTIONS))
+        self.sel.map_or(0, |s| (s + 1).saturating_sub(self.fits))
     }
 
     /// Adds the lines logged since; starts over if older ones went (`clear`, a full log).
@@ -119,7 +129,33 @@ impl ConsoleView {
         self.shown = Some((logged, log.len()));
     }
 
+    /// Measures the theme, once in the tree.
+    fn layout(&mut self) {
+        let frame = row_frame();
+        let line = line_h(&self.usage);
+        let h = frame[1] + frame[3] + line + px(theme::SP_S);
+        let head = line + px(theme::SP_M);
+        self.usage.set_custom_minimum_size(Vector2::new(0.0, head));
+        let outer = Vector2::new(POPUP_W, VIEW.y - self.popup.get_position().y);
+        let inner = inside(&self.popup, outer);
+        let room = inner.y - head - px(theme::SP_XS);
+        self.fits = ((room / (h + px(theme::SP_S))) as usize).clamp(1, OPTIONS);
+        self.width = inner.x;
+        let left = frame[0] + px(theme::SP_L);
+        let id_w = (inner.x * ID_PART).round();
+        for (b, id, about) in &mut self.options {
+            b.set_custom_minimum_size(Vector2::new(0.0, h));
+            id.set_position(Vector2::new(left, 0.0));
+            id.set_size(Vector2::new(id_w - left - px(theme::SP_L), h));
+            about.set_position(Vector2::new(id_w, 0.0));
+            about.set_size(Vector2::new(inner.x - id_w - left, h));
+        }
+    }
+
     fn draw_options(&mut self) {
+        if self.width == 0.0 {
+            self.layout();
+        }
         let any = !self.comp.options.is_empty();
         self.popup.set_visible(any || self.comp.usage.is_some());
         let line = self.line.clone().unwrap_or_default();
@@ -134,23 +170,20 @@ impl ConsoleView {
             (Some(u), _) => format!("{u}   {about}"),
             (None, _) => "Commands".to_owned(),
         };
-        if self.comp.options.len() > OPTIONS {
+        if self.comp.options.len() > self.fits {
             let at = self.sel.map_or(String::new(), |s| format!("{} of ", s + 1));
             head = format!("({at}{})  {head}", self.comp.options.len());
         }
-        let head = fit(&self.usage, &head, POPUP_W - 16.0);
+        let head = fit(&self.usage, &head, self.width);
         self.usage.set_text(&head);
         let top = self.top();
         for (i, (b, id, about)) in self.options.iter_mut().enumerate() {
-            let o = self.comp.options.get(top + i);
+            let o = self.comp.options.get(top + i).filter(|_| i < self.fits);
             b.set_visible(o.is_some());
             let Some(o) = o else { continue };
-            // (In the tree: before, a label is as tall as the engine's own font.)
-            id.set_size(Vector2::new(200.0, OPTION_H));
-            about.set_size(Vector2::new(POPUP_W - 232.0, OPTION_H));
             let on = self.sel == Some(top + i);
             theme::set_row(b, on);
-            let name = fit(id, &o.id, 200.0);
+            let name = fit(id, &o.id, id.get_size().x);
             id.set_text(&name);
             id.add_theme_color_override(
                 "font_color",
@@ -161,7 +194,7 @@ impl ConsoleView {
             } else {
                 o.label.as_str()
             };
-            let text = fit(about, text, POPUP_W - 232.0);
+            let text = fit(about, text, about.get_size().x);
             about.set_text(&text);
         }
         // Shrinks to what it holds.
@@ -174,21 +207,20 @@ impl Game {
         let clicks = self.dev.ui.clicks.clone();
         let mut root = root("DevConsole", 0.3);
         let mut panel = PanelContainer::new_alloc();
-        panel.set_custom_minimum_size(Vector2::new(640.0, HEIGHT));
-        panel.set_size(Vector2::new(640.0, HEIGHT));
+        panel.set_custom_minimum_size(Vector2::new(VIEW.x, HEIGHT));
         let mut col = VBoxContainer::new_alloc();
         col.add_theme_constant_override("separation", theme::SP_M);
 
         let mut inset = PanelContainer::new_alloc();
         inset.set_theme_type_variation("InsetPanel");
         inset.set_v_size_flags(SizeFlags::EXPAND_FILL);
-        let mut log = theme::details_text(100.0, 1);
+        let mut log = theme::details_text(0.0, theme::SP_XS);
         log.set_focus_mode(FocusMode::NONE);
         log.set_scroll_follow(true);
         log.set_selection_enabled(true);
         // The pixel font draws a little below its line: room for the last one.
         let mut room = StyleBoxEmpty::new_gd();
-        room.set_content_margin(Side::BOTTOM, 4.0);
+        room.set_content_margin(Side::BOTTOM, px(theme::SP_M));
         log.add_theme_stylebox_override("normal", &room);
         inset.add_child(&log);
         col.add_child(&inset);
@@ -216,30 +248,30 @@ impl Game {
         root.add_child(&panel);
 
         let mut popup = PanelContainer::new_alloc();
-        popup.set_position(Vector2::new(12.0, HEIGHT - 2.0));
+        popup.set_position(Vector2::new(
+            theme::SCREEN_MARGIN + px(theme::SP_M),
+            HEIGHT - px(theme::SP_S),
+        ));
         popup.set_custom_minimum_size(Vector2::new(POPUP_W, 0.0));
         popup.set_visible(false);
         let mut list = VBoxContainer::new_alloc();
-        list.add_theme_constant_override("separation", 2);
+        list.add_theme_constant_override("separation", theme::SP_S);
         let mut usage = label("", "");
         usage.add_theme_font_size_override("font_size", theme::FONT_SMALL);
         usage.add_theme_color_override("font_color", theme::COL_KEY);
-        usage.set_custom_minimum_size(Vector2::new(0.0, 12.0));
         list.add_child(&usage);
         let mut options = Vec::new();
         for i in 0..OPTIONS {
             let mut b = button("", &clicks, Click::Row(i));
-            b.set_custom_minimum_size(Vector2::new(0.0, OPTION_H));
-            let mut put = |variation: &str, x: f32| {
+            let mut put = |variation: &str| {
                 let mut l = label("", variation);
                 l.add_theme_font_size_override("font_size", theme::FONT_SMALL);
                 l.set_vertical_alignment(VerticalAlignment::CENTER);
-                l.set_position(Vector2::new(x, 0.0));
                 b.add_child(&l);
                 l
             };
-            let id = put("", 8.0);
-            let about = put("DimLabel", 212.0);
+            let id = put("");
+            let about = put("DimLabel");
             list.add_child(&b);
             options.push((b, id, about));
         }
@@ -254,6 +286,8 @@ impl Game {
             popup,
             usage,
             options,
+            fits: OPTIONS,
+            width: 0.0,
             shown: None,
             lines: 0,
             settle: 0,

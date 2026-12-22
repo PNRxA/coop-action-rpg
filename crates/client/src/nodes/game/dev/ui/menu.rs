@@ -11,7 +11,7 @@ use godot::global::{HorizontalAlignment, VerticalAlignment};
 use godot::prelude::*;
 
 use super::super::{Origin, Tone, find, specs};
-use super::{Click, Clicks, button, fit, label, root};
+use super::{Click, Clicks, VIEW, button, fit, inside, label, line_h, px, root, row_frame, text_w};
 use crate::logic::audio::ev;
 use crate::logic::bindings::Device;
 use crate::logic::dev::browse::{Moved, command_rows};
@@ -21,20 +21,39 @@ use crate::nodes::dev_input::{Nav, Tool};
 use crate::nodes::game::Game;
 use crate::nodes::{audio, prefs, theme};
 
-const ROW_H: f32 = 18.0;
-const ROWS: usize = 14;
-const LIST_W: f32 = 376.0;
-const ROW_W: f32 = LIST_W - 8.0;
-/// The `<` and `>` buttons and the value between them.
-const ARROW_W: f32 = 15.0;
-const VALUE_W: f32 = 116.0;
-const PAD: f32 = 8.0;
+/// Of the width inside the window, the list gets this much (the details get the rest), and of
+/// a row's width its value.
+const LIST_PART: f32 = 0.64;
+const VALUE_PART: f32 = 0.315;
 /// Seconds between looks at the running game for values that changed by themselves.
 const REFRESH: f32 = 0.5;
 /// Shift + Left / Right.
 const BIG_STEP: u32 = 10;
 
+/// The list's measures, taken from the theme.
+#[derive(Debug, Clone, Copy, Default)]
+struct Measures {
+    row: Vector2,
+    /// From the row's edges to its text and to its last button.
+    left: f32,
+    right: f32,
+    /// The `<` and `>` buttons and the value between them.
+    arrow_w: f32,
+    value_w: f32,
+}
+
+impl Measures {
+    /// From one row to the next.
+    fn step(&self) -> f32 {
+        self.row.y + px(theme::SP_XS)
+    }
+    fn value_x(&self) -> f32 {
+        self.row.x - self.right - self.arrow_w - self.value_w
+    }
+}
+
 struct Slot {
+    m: Measures,
     row: Gd<Button>,
     name: Gd<Label>,
     note: Gd<Label>,
@@ -47,8 +66,16 @@ struct Slot {
 pub(super) struct MenuView {
     pub root: Gd<Control>,
     pub search: Gd<LineEdit>,
+    panel: Gd<PanelContainer>,
+    title: Gd<Label>,
+    head: Gd<HBoxContainer>,
+    find: Gd<HBoxContainer>,
     tabs: Vec<Gd<Button>>,
+    list: Gd<Control>,
+    /// As many as fit the list, made when its height is known.
     slots: Vec<Slot>,
+    /// Width of a line of text across the window.
+    width: f32,
     bar: Gd<VScrollBar>,
     empty: Gd<Label>,
     details: Gd<RichTextLabel>,
@@ -67,8 +94,8 @@ fn hbox(sep: i32) -> Gd<HBoxContainer> {
     h
 }
 
-fn slot(list: &mut Gd<Control>, i: usize, clicks: &Clicks) -> Slot {
-    let y = i as f32 * ROW_H;
+fn slot(list: &mut Gd<Control>, i: usize, m: Measures, clicks: &Clicks) -> Slot {
+    let y = i as f32 * m.step();
     let mut row = button("", clicks, Click::Row(i));
     row.set_position(Vector2::new(0.0, y));
     let q = clicks.clone();
@@ -85,11 +112,10 @@ fn slot(list: &mut Gd<Control>, i: usize, clicks: &Clicks) -> Slot {
     let name = small("", HorizontalAlignment::LEFT);
     let note = small("DimLabel", HorizontalAlignment::RIGHT);
     let value = small("", HorizontalAlignment::CENTER);
-    let right = ROW_W - PAD / 2.0;
     let arrow = |text: &str, x: f32, dir: i32| {
         let mut b = button(text, clicks, Click::Adjust(i, dir));
         b.add_theme_font_size_override("font_size", theme::FONT_SMALL);
-        b.set_position(Vector2::new(x, 1.0));
+        b.set_position(Vector2::new(x, px(theme::SP_XS)));
         // The pointer going from the row to its arrow stays on the row.
         let q = clicks.clone();
         b.signals()
@@ -97,8 +123,8 @@ fn slot(list: &mut Gd<Control>, i: usize, clicks: &Clicks) -> Slot {
             .connect(move || q.borrow_mut().push(Click::Hover(i)));
         b
     };
-    let prev = arrow("<", right - 2.0 * ARROW_W - VALUE_W, -1);
-    let next = arrow(">", right - ARROW_W, 1);
+    let prev = arrow("<", m.value_x() - m.arrow_w, -1);
+    let next = arrow(">", m.value_x() + m.value_w, 1);
     for c in [&name, &note, &value] {
         row.add_child(c);
     }
@@ -107,9 +133,10 @@ fn slot(list: &mut Gd<Control>, i: usize, clicks: &Clicks) -> Slot {
     list.add_child(&row);
     let mut heading = small("HeaderLabel", HorizontalAlignment::LEFT);
     heading.set_vertical_alignment(VerticalAlignment::BOTTOM);
-    heading.set_position(Vector2::new(2.0, y));
+    heading.set_position(Vector2::new(px(theme::SP_S), y));
     list.add_child(&heading);
-    Slot {
+    let mut s = Slot {
+        m,
         row,
         name,
         note,
@@ -117,36 +144,40 @@ fn slot(list: &mut Gd<Control>, i: usize, clicks: &Clicks) -> Slot {
         value,
         next,
         heading,
-    }
+    };
+    s.layout();
+    s
 }
 
 impl Slot {
     /// Sizes, once in the tree (before, the pieces are as tall as the engine's own font).
     fn layout(&mut self) {
-        let right = ROW_W - PAD / 2.0;
-        self.row.set_size(Vector2::new(ROW_W, ROW_H - 1.0));
+        let m = self.m;
+        self.row.set_size(m.row);
         for (c, x, w) in [
-            (&mut self.name, PAD, ROW_W - 2.0 * PAD),
-            (&mut self.note, PAD, ROW_W - 2.0 * PAD),
-            (&mut self.value, right - ARROW_W - VALUE_W, VALUE_W),
+            (&mut self.name, m.left, m.row.x - 2.0 * m.left),
+            (&mut self.note, m.left, m.row.x - 2.0 * m.left),
+            (&mut self.value, m.value_x(), m.value_w),
         ] {
             c.set_position(Vector2::new(x, 0.0));
-            c.set_size(Vector2::new(w, ROW_H - 1.0));
+            c.set_size(Vector2::new(w, m.row.y));
         }
         for b in [&mut self.prev, &mut self.next] {
-            b.set_size(Vector2::new(ARROW_W, ROW_H - 3.0));
+            b.set_size(Vector2::new(m.arrow_w, m.row.y - 2.0 * px(theme::SP_XS)));
         }
+        let gap = px(theme::SP_S);
         self.heading
-            .set_size(Vector2::new(ROW_W - 4.0, ROW_H - 3.0));
+            .set_size(Vector2::new(m.row.x - 2.0 * gap, m.row.y - gap));
     }
 
     fn show(&mut self, r: Option<&Row>, focused: bool) {
+        let m = self.m;
         let heading = r.is_some_and(|r| r.control == Kind::Heading);
         self.heading.set_visible(heading);
         self.row.set_visible(r.is_some() && !heading);
         let Some(r) = r else { return };
         if heading {
-            let t = fit(&self.heading, &r.label, ROW_W - 4.0);
+            let t = fit(&self.heading, &r.label, m.row.x - 2.0 * px(theme::SP_S));
             self.heading.set_text(&t);
             return;
         }
@@ -160,22 +191,28 @@ impl Slot {
         self.next.set_visible(arrows);
         let (value, color) = value(r);
         self.value.set_visible(!value.is_empty());
-        let value = fit(&self.value, &value, VALUE_W);
+        let value = fit(&self.value, &value, m.value_w);
         self.value.set_text(&value);
         self.value.add_theme_color_override("font_color", color);
-        // What is left of the row: the note as it is, the name cut to the rest.
-        let mut end = ROW_W - PAD;
-        if !value.is_empty() {
-            end -= VALUE_W + 2.0 * ARROW_W + 2.0;
-        }
-        let free = end - PAD;
-        let note = fit(&self.note, &r.note, free * 0.5);
+        // What is left of the row: the note at its end, the name before it. Cut are first the
+        // note, to half the row or what the name leaves, then the name.
+        let gap = px(theme::SP_L);
+        let end = if arrows {
+            m.value_x() - m.arrow_w - px(theme::SP_S)
+        } else if value.is_empty() {
+            m.row.x - m.left
+        } else {
+            m.value_x() + (m.value_w - text_w(&self.value, &value)) / 2.0 - px(theme::SP_XL)
+        };
+        let free = end - m.left;
+        let spare = free - text_w(&self.name, &r.label) - gap;
+        let note = fit(&self.note, &r.note, spare.max(free * 0.5));
         self.note.set_text(&note);
-        self.note.set_size(Vector2::new(free, ROW_H - 1.0));
+        self.note.set_size(Vector2::new(free, m.row.y));
         let used = if note.is_empty() {
             0.0
         } else {
-            text_w(&self.note, &note) + 6.0
+            text_w(&self.note, &note) + gap
         };
         let name = fit(&self.name, &r.label, free - used);
         self.name.set_text(&name);
@@ -188,12 +225,6 @@ impl Slot {
             },
         );
     }
-}
-
-fn text_w(l: &Gd<Label>, text: &str) -> f32 {
-    let size = l.get_theme_font_size("font_size");
-    l.get_theme_font("font")
-        .map_or(0.0, |f| f.get_string_size_ex(text).font_size(size).done().x)
 }
 
 /// The value a row shows and its colour (never colour alone: on / off are words).
@@ -220,13 +251,15 @@ impl Game {
         let clicks = self.dev.ui.clicks.clone();
         let mut root = root("DevMenu", 0.5);
         let mut panel = PanelContainer::new_alloc();
-        panel.set_position(Vector2::new(20.0, 12.0));
-        panel.set_custom_minimum_size(Vector2::new(600.0, 336.0));
-        panel.set_size(Vector2::new(600.0, 336.0));
+        // (The view goes on behind it: a little more than the edge at the sides.)
+        let edge = theme::SCREEN_MARGIN + px(theme::SP_M);
+        let at = Vector2::new(edge + theme::SCREEN_MARGIN, edge);
+        panel.set_position(at);
+        panel.set_custom_minimum_size(VIEW - at * 2.0);
         let mut col = VBoxContainer::new_alloc();
         col.add_theme_constant_override("separation", theme::SP_M);
 
-        let mut head = hbox(2);
+        let mut head = hbox(theme::SP_S);
         let mut title = label("Developer tools", "HeaderLabel");
         title.set_h_size_flags(SizeFlags::EXPAND_FILL);
         head.add_child(&title);
@@ -250,14 +283,9 @@ impl Game {
         col.add_child(&find);
 
         let mut body = hbox(theme::SP_L);
-        let h = ROWS as f32 * ROW_H;
         let mut list = Control::new_alloc();
-        list.set_custom_minimum_size(Vector2::new(LIST_W, h));
         list.set_mouse_filter(MouseFilter::PASS);
-        let slots: Vec<Slot> = (0..ROWS).map(|i| slot(&mut list, i, &clicks)).collect();
         let mut bar = VScrollBar::new_alloc();
-        bar.set_position(Vector2::new(LIST_W - 6.0, 0.0));
-        bar.set_size(Vector2::new(6.0, h));
         bar.set_focus_mode(FocusMode::NONE);
         bar.set_step(1.0);
         let q = clicks.clone();
@@ -265,14 +293,13 @@ impl Game {
             .value_changed()
             .connect(move |v: f64| q.borrow_mut().push(Click::Scroll(v as i32)));
         list.add_child(&bar);
-        let mut empty = label("", "DimLabel");
-        empty.set_position(Vector2::new(PAD, 6.0));
+        let empty = label("", "DimLabel");
         list.add_child(&empty);
         body.add_child(&list);
         let mut inset = PanelContainer::new_alloc();
         inset.set_theme_type_variation("InsetPanel");
         inset.set_h_size_flags(SizeFlags::EXPAND_FILL);
-        let mut details = theme::details_text(180.0, 2);
+        let mut details = theme::details_text(0.0, theme::SP_S);
         details.set_focus_mode(FocusMode::NONE);
         details.set_mouse_filter(MouseFilter::IGNORE);
         inset.add_child(&details);
@@ -286,12 +313,17 @@ impl Game {
         col.add_child(&hint);
         panel.add_child(&col);
         root.add_child(&panel);
-        self.dev.ui.browser.set_page(ROWS);
         MenuView {
             root,
             search,
+            panel,
+            title,
+            head,
+            find,
             tabs,
-            slots,
+            list,
+            slots: Vec::new(),
+            width: 0.0,
             bar,
             empty,
             details,
@@ -315,11 +347,76 @@ impl Game {
         if let Some(m) = self.dev_menu_view() {
             m.search.set_text(&text);
             m.search.set_caret_column(text.chars().count() as i32);
-            m.slots.iter_mut().for_each(Slot::layout);
         }
+        self.dev_menu_layout();
         self.dev_menu_rows();
         self.dev_menu_draw();
         self.dev_menu_tick(0.0);
+    }
+
+    /// Measures the theme and makes the rows, once the window is in the tree.
+    fn dev_menu_layout(&mut self) {
+        let clicks = self.dev.ui.clicks.clone();
+        let Some(m) = self.dev_menu_view() else {
+            return;
+        };
+        if !m.slots.is_empty() {
+            return;
+        }
+        let inner = inside(&m.panel, m.panel.get_custom_minimum_size());
+        // The title has what the tabs leave it (they would widen the window).
+        let tabs: f32 = m
+            .tabs
+            .iter()
+            .map(|t| t.get_combined_minimum_size().x + px(theme::SP_S))
+            .sum();
+        let title = fit(&m.title, &m.title.get_text().to_string(), inner.x - tabs);
+        m.title.set_text(&title);
+        let small = line_h(&m.result);
+        let gap = px(theme::SP_M);
+        // The lines around the list, and what they leave it.
+        // (The pixel font draws a little below its line: room for the last one.)
+        let mut h = inner.y - gap;
+        for c in [&m.head, &m.find] {
+            h -= c.get_combined_minimum_size().y + gap;
+        }
+        for l in [&m.result, &m.hint] {
+            h -= line_h(l) + gap;
+        }
+        let bar_w = m.bar.get_combined_minimum_size().x.max(px(theme::SP_L));
+        let list_w = ((inner.x - px(theme::SP_L)) * LIST_PART).round();
+        let frame = row_frame();
+        // An arrow button as it comes: its frame and one letter.
+        let mut arrow = button("<", &clicks, Click::Close);
+        arrow.add_theme_font_size_override("font_size", theme::FONT_SMALL);
+        m.list.add_child(&arrow);
+        let min = arrow.get_combined_minimum_size();
+        arrow.queue_free();
+        arrow.set_visible(false);
+        let room = px(theme::SP_M + theme::SP_XS);
+        let row = Vector2::new(
+            list_w - bar_w - px(theme::SP_S),
+            (frame[1] + frame[3] + small + room).max(min.y + 2.0 * px(theme::SP_XS)),
+        );
+        let sizes = Measures {
+            row,
+            left: frame[0] + px(theme::SP_L),
+            right: frame[2] + px(theme::SP_S),
+            arrow_w: min.x + px(theme::SP_S + theme::SP_XS),
+            value_w: (row.x * VALUE_PART).round(),
+        };
+        let rows = ((h / sizes.step()) as usize).max(1);
+        let list_h = rows as f32 * sizes.step();
+        m.list.set_custom_minimum_size(Vector2::new(list_w, list_h));
+        m.slots = (0..rows)
+            .map(|i| slot(&mut m.list, i, sizes, &clicks))
+            .collect();
+        m.bar.set_position(Vector2::new(list_w - bar_w, 0.0));
+        m.bar.set_size(Vector2::new(bar_w, list_h));
+        m.empty
+            .set_position(Vector2::new(sizes.left, px(theme::SP_L)));
+        m.width = inner.x;
+        self.dev.ui.browser.set_page(rows);
     }
 
     pub(super) fn dev_menu_goto(&mut self, tab: usize, search: &str) {
@@ -380,14 +477,16 @@ impl Game {
             && m.epoch != Some(epoch)
         {
             m.epoch = Some(epoch);
-            m.hint.set_text(match prefs::prompt_device() {
+            let hint = match prefs::prompt_device() {
                 Device::Keyboard => {
                     "Enter run  Left/Right change (Shift x10)  Tab section  PgUp/PgDn page  Esc close"
                 }
                 Device::Gamepad => {
                     "(A) run  D-pad change  (LB)/(RB) section  (LT)/(RT) page  (Y) console  (B) close"
                 }
-            });
+            };
+            let hint = fit(&m.hint, hint, m.width);
+            m.hint.set_text(&hint);
         }
     }
 
@@ -410,7 +509,7 @@ impl Game {
                 _ => (l.text.trim().to_owned(), theme::text()),
             },
         };
-        let text = fit(&m.result, &text, 584.0);
+        let text = fit(&m.result, &text, m.width);
         m.result.set_text(&text);
         m.result.add_theme_color_override("font_color", color);
     }
@@ -430,9 +529,11 @@ impl Game {
         for (i, s) in m.slots.iter_mut().enumerate() {
             s.show(shown.get(top + i), at == Some(top + i));
         }
-        m.bar.set_visible(shown.len() > ROWS);
+        let rows = m.slots.len();
+        let width = m.slots.first().map_or(0.0, |s| s.m.row.x - 2.0 * s.m.left);
+        m.bar.set_visible(shown.len() > rows);
         m.bar.set_max(shown.len() as f64);
-        m.bar.set_page(ROWS as f64);
+        m.bar.set_page(rows as f64);
         m.bar.set_value_no_signal(top as f64);
         m.empty.set_visible(shown.is_empty());
         if shown.is_empty() {
@@ -442,7 +543,7 @@ impl Game {
                 fit(
                     &m.empty,
                     &format!("Nothing matches \"{}\".", b.search()),
-                    ROW_W - 2.0 * PAD,
+                    width,
                 )
             };
             m.empty.set_text(&text);
