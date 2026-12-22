@@ -18,6 +18,7 @@ mod bearer;
 pub mod blinker;
 mod boss;
 mod burrower;
+pub mod champion;
 pub mod crusher;
 pub mod cues;
 mod dropper;
@@ -33,6 +34,7 @@ mod lobber;
 pub mod mender;
 pub mod pose;
 mod pulser;
+pub mod rare;
 pub mod roller;
 pub mod rouse;
 pub mod scales;
@@ -261,6 +263,19 @@ pub enum AttackId {
     Plumbfall = 56,
     /// Scales boss: spins across the arena, low enough to jump.
     Whirl = 57,
+    // Mini-bosses: one per [`defs::Pattern`].
+    Cleave = 58,
+    Quake = 59,
+    Rush = 60,
+    Vault = 61,
+    Hail = 62,
+    Barrage = 63,
+    Nova = 64,
+    Downpour = 65,
+    Plunge = 66,
+    Own = 67,
+    /// Rare foes: calling others.
+    Call = 68,
 }
 
 impl AttackId {
@@ -323,6 +338,17 @@ impl AttackId {
             55 => AttackId::Weights,
             56 => AttackId::Plumbfall,
             57 => AttackId::Whirl,
+            58 => AttackId::Cleave,
+            59 => AttackId::Quake,
+            60 => AttackId::Rush,
+            61 => AttackId::Vault,
+            62 => AttackId::Hail,
+            63 => AttackId::Barrage,
+            64 => AttackId::Nova,
+            65 => AttackId::Downpour,
+            66 => AttackId::Plunge,
+            67 => AttackId::Own,
+            68 => AttackId::Call,
             _ => AttackId::None,
         }
     }
@@ -418,6 +444,17 @@ impl AttackId {
             AttackId::Weights => "weights",
             AttackId::Plumbfall => "plumbfall",
             AttackId::Whirl => "whirl",
+            AttackId::Cleave => "cleave",
+            AttackId::Quake => "quake",
+            AttackId::Rush => "rush",
+            AttackId::Vault => "vault",
+            AttackId::Hail => "hail",
+            AttackId::Barrage => "barrage",
+            AttackId::Nova => "nova",
+            AttackId::Downpour => "downpour",
+            AttackId::Plunge => "plunge",
+            AttackId::Own => "own",
+            AttackId::Call => "call",
         }
     }
 }
@@ -634,6 +671,12 @@ pub struct EnemyBrain {
     /// Boss phase (0 = dormant / not engaged).
     pub phase: u8,
     pub meter: u8,
+    /// Mini-bosses: which move comes next, and the place of something of theirs that stays.
+    pub w: u8,
+    pub spot: Option<V2>,
+    /// Mini-bosses (authority only): how long until each move may be used again, and what their own
+    /// thing keeps count of between ticks.
+    pub(crate) mini: champion::Local,
     /// Seconds it stays roused by a far shot ([`rouse`]; ordinary foes: replicated in `meter`,
     /// with the stage in `phase`).
     rouse_t: f32,
@@ -692,6 +735,9 @@ impl EnemyBrain {
             r: 0,
             phase: 0,
             meter: 0,
+            w: 0,
+            spot: None,
+            mini: champion::Local::default(),
             rouse_t: 0.0,
             rouse_wait: 0.0,
             blow_pct: 100,
@@ -801,7 +847,10 @@ impl EnemyBrain {
     /// Sets the elite modifier (authority on spawn, puppets from snapshots). Returns true if it
     /// changed (the caller re-applies player scaling via [`Self::rescale`]).
     pub fn set_elite(&mut self, e: Elite) -> bool {
-        if self.def.is_boss() || e == self.elite {
+        if self.def.is_boss()
+            || matches!(self.def.archetype, Archetype::Champion | Archetype::Rare)
+            || e == self.elite
+        {
             return false;
         }
         self.elite = e;
@@ -912,6 +961,7 @@ impl EnemyBrain {
         self.mode == Mode::Stunned
             || (self.def.ai.boss.style == "sough" && sough::inhaling(self))
             || beacon::lamp_open(self)
+            || champion::open(self)
             || (matches!(
                 self.def.archetype,
                 Archetype::Ambusher | Archetype::Leaper | Archetype::Blinker
@@ -957,6 +1007,16 @@ impl EnemyBrain {
         }
     }
 
+    /// What `damage` with this knockback is worth on it: a splicer's line, a mini-boss's shell...
+    pub fn worth(&self, damage: i32, knock: V2) -> i32 {
+        let d = self.tied_damage(damage);
+        match self.def.archetype {
+            Archetype::Champion => (d * champion::damage_pct(self, knock) / 100).max(1),
+            Archetype::Rare => (d * rare::damage_pct(self) / 100).max(1),
+            _ => d,
+        }
+    }
+
     /// The part of the body that hurts on touch.
     pub fn contact_rect(&self, feet: V2) -> Rect {
         let s = self.size();
@@ -981,6 +1041,9 @@ impl EnemyBrain {
         }
         let ap = &self.def.ai;
         let dmg = self.scale_damage(self.def.attack);
+        if self.def.archetype == Archetype::Champion {
+            return champion::strike(self, feet).map(|r| (r, dmg, self.def.knockback));
+        }
         if let Some(r) = scales::pan_rect(self) {
             return Some((r, dmg, self.def.knockback));
         }
@@ -1062,6 +1125,8 @@ impl EnemyBrain {
                 Mode::Recover => (d.contact, 1.0),
                 _ => (0, 1.0),
             },
+            Archetype::Champion => (champion::contact(self), d.knockback),
+            Archetype::Rare => (rare::contact(self), 1.0),
             // A lantern is a lantern until it snaps; stretched out it is harmless.
             Archetype::Ambusher => (0, 1.0),
             Archetype::Roller => match self.mode {
@@ -1109,6 +1174,7 @@ impl EnemyBrain {
                 Mode::Idle | Mode::Chase | Mode::Windup | Mode::Burrow
             )
             || blinker::folded(self)
+            || champion::untouchable(self)
     }
 
     /// Whether a blade or an ability can meet it at all (what isn't there gives no footing for a
@@ -1143,6 +1209,7 @@ impl EnemyBrain {
                     && !matches!(self.mode, Mode::Recover | Mode::Stunned)
                     && bearer::turns_aside(self.facing, knock)
             }
+            Archetype::Champion => champion::rings_off(self, knock),
             _ => false,
         }
     }
@@ -1177,7 +1244,7 @@ impl EnemyBrain {
             return HitResult::Shielded;
         }
         let blow = std::mem::replace(&mut self.blow_pct, 100);
-        let mut dmg = self.tied_damage(damage.max(1)) as f32;
+        let mut dmg = self.worth(damage.max(1), knock) as f32;
         if self.vulnerable() {
             dmg *= match self.def.archetype {
                 Archetype::Boss => self.def.ai.boss.stagger_damage_mul,
@@ -1200,6 +1267,8 @@ impl EnemyBrain {
             Archetype::Boss if scales::is(self) => scales::on_hit(self, blow),
             Archetype::Boss => boss::on_hit(self, blow),
             Archetype::Roller => roller::on_hit(self, knock),
+            Archetype::Champion => champion::on_hit(self, knock),
+            Archetype::Rare => rare::on_hit(self),
             Archetype::Jetter => {
                 if !jetter::on_hit(self) {
                     self.flinch(steady);
@@ -1277,6 +1346,9 @@ impl EnemyBrain {
         self.r = 0;
         self.phase = 0;
         self.meter = 0;
+        self.w = 0;
+        self.spot = None;
+        self.mini = champion::Local::default();
         self.stun_t = 0.0;
         self.lonely_t = 0.0;
         self.post = None;
@@ -1422,7 +1494,13 @@ impl EnemyBrain {
         self.tick_cosmetic(dt);
         if !self.alive() {
             self.respawn_t = (self.respawn_t - dt).max(0.0);
-        } else if beacon::is(self) || scales::is(self) || self.def.archetype == Archetype::Blinker {
+        } else if beacon::is(self)
+            || scales::is(self)
+            || matches!(
+                self.def.archetype,
+                Archetype::Blinker | Archetype::Champion | Archetype::Rare
+            )
+        {
             // The beam, the flood, the tip (and a hole folding shut) are functions of `t`: keep it
             // running between snapshots.
             self.t = (self.t - dt).max(0.0);
@@ -1511,6 +1589,8 @@ impl EnemyBrain {
             Archetype::Bearer => bearer::tick(self, s),
             Archetype::Crusher => crusher::tick(self, s),
             Archetype::Splicer => splicer::tick(self, s),
+            Archetype::Champion => champion::tick(self, s),
+            Archetype::Rare => rare::tick(self, s),
         }
     }
 
@@ -1599,6 +1679,8 @@ impl EnemyBrain {
             r: self.r,
             phase: self.phase,
             meter: rouse::wire(self),
+            w: self.w,
+            spot: self.spot.map(V2::arr),
         }
     }
 
@@ -1613,6 +1695,8 @@ impl EnemyBrain {
         self.r = ai.r;
         self.phase = ai.phase;
         self.meter = ai.meter;
+        self.w = ai.w;
+        self.spot = ai.spot.map(V2::from_arr);
         rouse::restore(self);
     }
 
@@ -1621,7 +1705,8 @@ impl EnemyBrain {
         if !self.alive() {
             return "death";
         }
-        if self.stun_t > 0.0 && self.def.archetype != Archetype::Boss {
+        if self.stun_t > 0.0 && !matches!(self.def.archetype, Archetype::Boss | Archetype::Champion)
+        {
             return "hurt";
         }
         let moving = vel.x.abs() > 4.0;
@@ -1786,6 +1871,8 @@ impl EnemyBrain {
                 _ if moving => "walk",
                 _ => "idle",
             },
+            Archetype::Champion => champion::sprite_anim(self, moving),
+            Archetype::Rare => rare::sprite_anim(self, moving),
             Archetype::Splicer => match self.mode {
                 Mode::Attack => "splice",
                 Mode::Recover => "recover",

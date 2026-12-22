@@ -649,6 +649,18 @@ impl Game {
                 let mode = e.brain().mode;
                 return Some((*id, dmg, knock, e.feet().x, e.kind_key(), mode));
             }
+            // A burst all round (a circle).
+            if let Some((_, _, dmg, knock)) = e.burst().filter(|(c, r, _, _)| {
+                let d = *c
+                    - V2::new(
+                        c.x.clamp(hb.pos.x, hb.pos.x + hb.size.x),
+                        c.y.clamp(hb.pos.y, hb.pos.y + hb.size.y),
+                    );
+                d.length() < *r
+            }) {
+                let mode = e.brain().mode;
+                return Some((*id, dmg, knock, e.center().x, e.kind_key(), mode));
+            }
             if !e.alive() || !e.contact_box().intersects(&hb) {
                 return None;
             }

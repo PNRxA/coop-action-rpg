@@ -1136,6 +1136,7 @@ impl Game {
     /// We left the zone: its projectiles and fight belong to it.
     pub(super) fn enc_zone_reset(&mut self, s: &mut Session) {
         s.enc.shots.clear();
+        self.minis_zone_reset(s);
         s.enc.gate_sent = None;
         s.enc.logged_state = false;
         s.enc.beam_live = false;

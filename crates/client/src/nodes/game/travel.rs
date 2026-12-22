@@ -863,6 +863,21 @@ impl Game {
             e.bind_mut().set_bounds(16.0, w - 16.0);
             s.enemies.insert(eid, e);
         }
+        // The zone's mini-boss, asleep in its place (docs/MINIBOSSES.md).
+        if let Some((kind, home)) = &zone.miniboss
+            && let Some(kind_id) = enemy_kind_id(kind)
+        {
+            let mut e = EnemyNode::new_alloc();
+            root.add_child(&e);
+            let eid = EntityId(crate::logic::minis::MINI_ID);
+            let info = SpawnInfo {
+                level,
+                ..Default::default()
+            };
+            e.bind_mut().setup(eid, kind_id, *home, info);
+            e.bind_mut().set_bounds(16.0, zone.pixel_size().x - 16.0);
+            s.enemies.insert(eid, e);
+        }
         // World events: the zone's dormant event creatures (`game/coop_event.rs`).
         self.wev_build_pool(s, &mut root);
         // Lantern Trials: the lantern, the altar, plates, tethers (`game/trials.rs`).
@@ -2134,12 +2149,19 @@ impl Game {
         }
 
         // Props.
-        let enemies_cleared =
-            !s.enemies.is_empty() && s.enemies.values().all(|e| !e.bind().alive());
+        let enemies_cleared = !s.enemies.is_empty()
+            && s.enemies.values().all(|e| {
+                let e = e.bind();
+                !e.alive() || e.id.0 == crate::logic::minis::MINI_ID
+            });
         let enemy_homes: Vec<(V2, bool)> = s
             .enemies
             .values()
-            .filter(|e| !e.bind().brain().summon_only)
+            .filter(|e| {
+                let e = e.bind();
+                // (A mini-boss is optional: no gate waits for it.)
+                !e.brain().summon_only && e.id.0 != crate::logic::minis::MINI_ID
+            })
             .map(|e| {
                 let e = e.bind();
                 (e.brain().home, e.alive())
@@ -2197,6 +2219,7 @@ impl Game {
             .map(|p| p.air_at(feet, clock))
             .unwrap_or_default();
         air.add(self.enc_boss_air(s, feet));
+        air.add(self.minis_air(s, feet));
         // Galeglass Lens and the like: the wind moves you less.
         air.push *= (100 - s.kit.relics.wind_ward_pct.clamp(0, 80)) as f32 / 100.0;
         // Logged once per zone visit and kind (smoke tests watch for it).
@@ -2216,6 +2239,12 @@ impl Game {
             .as_ref()
             .map_or(1.0, |p| p.weight_at(feet, clock, tilt));
         let weight = hollow.max(self.enc_foe_weight(s, feet));
+        // (A mini-boss's mortar or bubble.)
+        let weight = match self.minis_weight(s) {
+            w if w > 1.0 => weight.max(w),
+            w if w > 0.0 => w,
+            _ => weight,
+        };
         // Loose Thread: heavy places let go of you a little.
         let ward = s.kit.relics.weight_ward_pct;
         s.player.bind_mut().set_weight(weight, ward);

@@ -19,7 +19,7 @@ pub const TIED_PCT: i32 = 30;
 
 /// Whether a splicer ties itself to this kind.
 pub fn can_tie(d: &EnemyDef) -> bool {
-    !d.is_boss() && d.archetype != Archetype::Splicer
+    !d.is_boss() && !d.is_mini() && d.archetype != Archetype::Splicer
 }
 
 /// An entity id in the two numbers of `aim` (each exact as f32).

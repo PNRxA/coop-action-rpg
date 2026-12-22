@@ -15,7 +15,7 @@ use super::{AttackId, BrainEvent, Drive, EnemyBrain, Mode, Sense};
 
 /// Whether a choir's chord mends this kind.
 pub fn can_heal(d: &EnemyDef) -> bool {
-    !d.is_boss() && d.archetype != Archetype::Mender
+    !d.is_boss() && !d.is_mini() && d.archetype != Archetype::Mender
 }
 
 pub(super) fn tick(b: &mut EnemyBrain, s: &Sense) -> Drive {

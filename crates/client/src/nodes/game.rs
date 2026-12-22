@@ -32,6 +32,7 @@ mod frontend_selftest;
 mod hints;
 mod interact;
 mod menus;
+mod minis;
 mod monkey;
 mod pause;
 mod pilot;
@@ -115,6 +116,8 @@ struct Session {
     combat: combat::Combat,
     /// Enemy projectiles, elites, the boss fight (see `game/encounter.rs`).
     enc: encounter::Encounter,
+    /// What mini-bosses do to our player (`game/minis`).
+    minis: minis::Minis,
     rpg: rpg::RpgSession,
     /// Current zone, exits, props, world map, party presence (see `game/travel.rs`).
     zone: travel::ZoneFlow,
@@ -1095,6 +1098,7 @@ impl Game {
             rng: Rng::new(seed),
             combat,
             enc,
+            minis: minis::Minis::default(),
             rpg,
             zone,
             kit,
@@ -1324,6 +1328,7 @@ impl Game {
         // 5b. Projectiles, elites, the boss fight.
         let span = perf::span(Sys::Encounter);
         self.enc_tick(s, dt);
+        self.minis_tick(s, dt);
         self.ranged_tick(s, dt);
         drop(span);
         // 5c. Abilities, statuses, Hearthmend, kit HUD.

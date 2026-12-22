@@ -25,7 +25,7 @@ use crate::logic::enemy_ai::cues;
 use crate::logic::enemy_ai::pose::{self, Clip};
 use crate::logic::enemy_ai::{
     Archetype, Around, AttackId, BrainEvent, Elite, EnemyBrain, HitResult, Mode, Sense, blinker,
-    enemy_def, leaper, scales, wraith,
+    champion, enemy_def, leaper, scales, wraith,
 };
 use crate::logic::feel::HitStop;
 use crate::logic::interp::InterpBuffer;
@@ -112,6 +112,8 @@ pub struct EnemyNode {
     /// The spot a bound or a step is headed for.
     mark: Option<SheetSprite>,
     mark_loop: Option<LoopSprite>,
+    /// Mini-bosses: the marks of their moves and what only they have.
+    mini_fx: Option<super::mini_fx::MiniFx>,
     /// How far a lodehulk's press reaches, while it winds up.
     reach_ring: Option<Gd<Line2D>>,
     /// Sprite-sheet visual (placeholder shapes if missing).
@@ -548,6 +550,10 @@ impl EnemyNode {
             let n: Gd<Node2D> = n;
             self.base_mut().add_child(&n);
         }
+        if def.archetype == Archetype::Champion {
+            let mut me = self.base().clone().upcast::<Node2D>();
+            self.mini_fx = Some(super::mini_fx::MiniFx::new(&mut me, def.own()));
+        }
         if def.is_boss() && def.ai.boss.style == "beacon" {
             let mut me = self.base().clone().upcast::<Node2D>();
             self.beam = Some(BeamFx::new(&mut me));
@@ -676,6 +682,8 @@ impl EnemyNode {
             Archetype::Bearer => Color::from_rgba8(150, 90, 130, 255),
             Archetype::Crusher => Color::from_rgba8(100, 104, 130, 255),
             Archetype::Splicer => Color::from_rgba8(160, 36, 52, 255),
+            Archetype::Champion => Color::from_rgba8(230, 170, 90, 255),
+            Archetype::Rare => Color::from_rgba8(255, 226, 140, 255),
         }
     }
 
@@ -691,6 +699,13 @@ impl EnemyNode {
     /// A live melee strike (oar, claw, snapping neck): box, damage, knockback multiplier.
     pub fn strike(&self) -> Option<(Rect, i32, f32)> {
         self.brain.strike(self.feet())
+    }
+
+    /// A mini-boss's live burst all round: middle, radius, damage, knockback multiplier.
+    pub fn burst(&self) -> Option<(V2, f32, i32, f32)> {
+        let d = self.brain.def;
+        champion::burst(&self.brain, self.feet())
+            .map(|(c, r)| (c, r, self.brain.scale_damage(d.attack), d.knockback))
     }
 
     /// The Falselight's beam as this client sees it.
@@ -790,18 +805,23 @@ impl EnemyNode {
                 self.brain.blow_pct =
                     crate::logic::ranged::ranged(class).map_or(100, |d| d.stagger_pct);
                 let worth = self.brain.shot_damage(damage, feet, from);
+                let worth = self.brain.worth(worth, knockback);
                 (self.brain.take_shot(damage, knockback, feet, from), worth)
             }
-            None => (self.brain.take_hit_from(damage, knockback), damage),
+            None => {
+                // (What a splicer's line or a mini-boss's shell takes off it, as it stands now.)
+                let worth = self.brain.worth(damage, knockback);
+                (self.brain.take_hit_from(damage, knockback), worth)
+            }
         };
-        // (What a splicer's line takes off it.)
-        let damage = self.brain.tied_damage(damage);
+
         if matches!(
             r,
             HitResult::Damaged | HitResult::Killed | HitResult::Shielded
         ) {
             let def = self.brain.def;
             let k = if def.is_boss()
+                || def.archetype == Archetype::Champion
                 || self.brain.hanging()
                 || def.archetype == crate::logic::enemy_ai::Archetype::Ambusher
             {
@@ -1529,6 +1549,18 @@ impl EnemyNode {
             };
             look(t, clock, o)
         });
+        if let Some(fx) = &mut self.mini_fx {
+            let left = (self.brain.t / self.telegraph_len.max(0.01)).clamp(0.0, 1.0);
+            let f = super::mini_fx::Frame {
+                b: &self.brain,
+                feet: feet_now,
+                clock: self.clock,
+                dt,
+                urgency: if telegraph { 1.0 - left } else { 1.0 },
+            };
+            let color = look.as_ref().map_or([1.0, 0.32, 0.24], |l| l.color);
+            fx.update(&f, color, self.sprite.as_mut());
+        }
         if let Some(r) = &mut self.rim {
             r.sprite.set_visible(look.is_some());
         }

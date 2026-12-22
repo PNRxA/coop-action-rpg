@@ -141,6 +141,11 @@ pub struct EnemyAi {
     pub phase: u8,
     /// Boss stagger meter (hits taken towards the next stagger).
     pub meter: u8,
+    // ---- Protocol v21: mini-bosses ----
+    /// Mini-bosses: a second counter (which move comes next).
+    pub w: u8,
+    /// Mini-bosses: the place of something of theirs that stays (a planted banner, an anchor...).
+    pub spot: Option<[f32; 2]>,
 }
 
 impl EnemyAi {

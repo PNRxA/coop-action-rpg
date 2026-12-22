@@ -794,7 +794,7 @@ impl Game {
         let mut down = std::collections::BTreeSet::new();
         for e in s.enemies.values() {
             let e = e.bind();
-            if e.brain().summon_only || e.is_boss() {
+            if e.brain().summon_only || e.is_boss() || e.id.0 == crate::logic::minis::MINI_ID {
                 continue;
             }
             if !e.alive() {

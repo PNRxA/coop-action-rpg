@@ -66,6 +66,8 @@ pub fn windup(def: &EnemyDef, attack: AttackId, phase: u8) -> Option<(&'static s
         Archetype::Grappler => ("snap_windup", Clip::Row),
         Archetype::Summoner if attack == A::Hush => ("hush", Clip::Hold(0)),
         Archetype::Summoner => ("play", Clip::Row),
+        Archetype::Champion => (super::champion::windup_row(def, attack), Clip::Row),
+        Archetype::Rare => ("act", Clip::Row),
         Archetype::Boss => match def.ai.boss.style.as_str() {
             "wraith" => match attack {
                 A::Dash => ("crouch", Clip::Row),
@@ -220,6 +222,14 @@ mod tests {
             Archetype::Bearer => vec![A::Stoop],
             Archetype::Crusher => vec![A::Press],
             Archetype::Splicer => vec![A::Splice],
+            Archetype::Champion => def
+                .ai
+                .mini
+                .iter()
+                .flat_map(|m| &m.moves)
+                .map(|m| super::super::champion::attack_id(m.pattern))
+                .collect(),
+            Archetype::Rare => vec![A::Call],
             Archetype::Boss => {
                 let mut v: Vec<A> = Vec::new();
                 for n in def.ai.boss.patterns.iter().flatten() {
