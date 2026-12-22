@@ -750,7 +750,9 @@ impl Game {
             s.skills.toasts.set_current_y(y);
             // (The inspect panel sits over the toast column: a skill toast under it read as
             // overlapping text, `ui-audit`.)
-            s.skills.toasts.set_visible(!covered && !s.social.inspect_open());
+            s.skills
+                .toasts
+                .set_visible(!covered && !s.social.inspect_open());
             let menu = self.rpg.menu.is_some() || self.rpg.econ.station.is_some();
             s.quests.set_hud_visible(
                 !covered && !menu && !s.quests.dialogue_open() && !s.social.inspect_open(),
