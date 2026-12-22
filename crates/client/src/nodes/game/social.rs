@@ -259,9 +259,10 @@ fn chat_bubble(text: &str) -> Gd<Node2D> {
     theme::apply(&mut l);
     l.add_theme_font_size_override("font_size", theme::FONT_SMALL);
     // As wide as its longest line; 4 px padding, 1 px between lines.
+    // (Outside the tree the label itself doesn't know the UI's font yet.)
     let text_w = lines
         .iter()
-        .map(|t| theme::text_width(&l, t))
+        .map(|t| theme::small_text_width(t))
         .fold(0.0, f32::max);
     let w = (text_w + 8.0).max(18.0).round();
     let h = lines.len() as f32 * 9.0 + 7.0;
