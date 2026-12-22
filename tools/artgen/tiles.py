@@ -51,20 +51,10 @@ BIOMES = {
         # brass grating: warm and bright against the cool backdrop
         plank=ramp(hx("2a1c18"), GOLD_D, hx("b08a48"), GOLD_L, CREAM), plank_moss=ORANGE,
         fleck=(RUST, ORANGE)),
-    # The Galewell: pale wind-carved sandstone and bone, cold teal, rose prayer-cloth.
-    "gale": dict(
-        name="The Galewell", file="gale_tiles", material="wind",
-        earth=(hx("3a3c4a"), hx("6a6c78"), hx("9a9aa2")),
-        stone=ramp(hx("2c2e3a"), hx("5c5e6c"), hx("8a8c96"), hx("b8b8bc"), hx("e4e0d8")),
-        cover=(hx("c8d8d0"), hx("eef6f0"), hx("7a9a96")), outline=hx("181a24"), rim=(hx("2c2e3a"), hx("7a7c88")),
-        relic=ramp(hx("4a2433"), hx("8a3c52"), hx("c06478"), hx("e8a0ae"), hx("ffd8dc")), glow=AQUA,
-        brick=ramp(hx("3a3c4a"), hx("6a6c78"), hx("9aa0a8"), hx("ccd0d0"), WHITE),
-        # rope-and-slat bridges: weathered grey wood, rose bindings
-        plank=ramp(hx("2e2a2c"), hx("5e5652"), hx("8e8276"), hx("bcae9c"), hx("e8dcc8")), plank_moss=hx("c06478"),
-        fleck=(hx("7a9a96"), AQUA)),
+    "gale": dict(name="The Galewell", file="gale_tiles"),      # drawn in redraw/gale_tiles.py
 }
 
-# Interior-detail colours per biome (the ruins are drawn in redraw/ruins_tiles.py): shade (dither ink), back wall base / seam / accent.
+# Interior-detail colours per biome (ruins and Galewell are drawn in redraw/): shade (dither ink), back wall base / seam / accent.
 DETAIL = {
     "crystal": dict(shade=hx("0b0f22"), back=hx("121a3a"), seam=hx("0d1430"), accent=hx("1d2a5a"),
                     fg=ramp(TEAL_D, TEAL, CYAN, AQUA, WHITE)),
@@ -72,10 +62,6 @@ DETAIL = {
     # stand out in front of it (hot accents against cool darks).
     "foundry": dict(shade=hx("0d080b"), back=hx("1a1b2c"), seam=hx("111220"), accent=hx("2a2c42"),
                     fg=ramp(hx("241c24"), STEEL_D, STEEL, STEEL_L, WHITE)),
-    # Galewell back wall: deep slate-blue (the cold sky-glow of the chasm) so the pale rock
-    # stands out by value.
-    "gale": dict(shade=hx("14161f"), back=hx("1c2230"), seam=hx("151a26"), accent=hx("2a3346"),
-                 fg=ramp(hx("3a4a48"), hx("6a8a84"), hx("a0c0b8"), hx("d0e8e0"), WHITE)),
 }
 
 
@@ -135,23 +121,6 @@ def _material(B):
         p.rgba[crack] = ed
         lit = ~crack & np.roll(crack, 1, axis=0) & np.roll(crack, 1, axis=1)
         p.rgba[lit] = S[4]
-    elif kind == "wind":
-        # Wind-carved strata: thin flowing bands (sweeping left to right), a lit lip above
-        # each darker seam, and a few scoured hollows straddling the tile edges.
-        # Sandstone layers: broad bands of alternating value whose boundaries undulate,
-        # a thin dark seam only under the paler bands.
-        yy = (Y % 16) + 1.4 * np.sin(2 * math.pi * (X % 16) / 16.0) + 0.6 * np.sin(4 * math.pi * (X % 16) / 16.0 + 1.0)
-        band = np.floor(yy / 4.0).astype(int) % 4
-        tones = [em, el, em, S[2]]
-        for k, c in enumerate(tones):
-            p.rgba[band == k] = c
-        under = (band == 2) & (np.roll(band, 1, axis=0) == 1)
-        p.rgba[under] = ed
-        # wind scour: short streaks across the bands, on a diagonal (wraps per tile)
-        u = (X % 16)
-        v = (Y % 16)
-        scour = ((u * 3 + v * 7) % 16 == 0) & ((v % 5) == 2)
-        p.rgba[scour] = S[3]
     else:
         # Soot brick masonry: two 8-px courses per tile, joints offset by half a brick.
         u = (X % 16)
@@ -507,85 +476,9 @@ def debris(name, biome):
     return p.rgba
 
 
-def gale_decor(name):
-    """Galewell decorations (same names as the other biomes, wind-worn art)."""
-    p = Painter(T, T)
-    PALE = ramp(hx("3a3c4a"), hx("6a6c78"), hx("9a9aa2"), hx("cfd0d0"), hx("f2f0ea"))
-    GRASS = ramp(hx("3a4a48"), hx("6a8a84"), hx("a0c0b8"), hx("d0e8e0"), WHITE)
-    ROSE = ramp(hx("4a2433"), hx("8a3c52"), hx("c06478"), hx("e8a0ae"), hx("ffd8dc"))
-    SAFF = ramp(hx("5a3a1a"), hx("a0702a"), hx("d8a43a"), hx("f0d080"), CREAM)
-    TEALR = ramp(TEAL_D, TEAL, CYAN, AQUA, WHITE)
-    ROPE = ramp(hx("2e2a2c"), hx("5e5652"), hx("8e8276"), hx("bcae9c"), hx("e8dcc8"))
-    if name.startswith("grass"):      # wind-bent pale grass, all leaning the same way
-        k = int(name[-1])
-        blades = ((3, 6), (5, 8), (8, 5), (10, 7), (13, 5)) if k != 3 else ((6, 7), (9, 9), (11, 6))
-        for x, hgt in blades:
-            m = p.taper((x, 15.5), (x + 3.5, 15.5 - hgt), 1.1, 0.3)
-            p.seg(m, GRASS, top=1, bottom=0, back=1, front=1, outline=False)
-        if k == 3:
-            p.put(p.px(12, 9) | p.px(13, 8), AQUA)
-    elif name.startswith("vine"):     # prayer-flag strings hanging down
-        part = name.split("_")[1]
-        y1 = 16 if part != "end" else 11
-        p.put(p.line((8, 0), (8, y1 - 1)), ROPE[3])
-        for j, y in enumerate(range(2, y1, 5)):
-            col = ROSE if (j + (1 if part == "mid" else 0)) % 2 == 0 else SAFF
-            flag = p.poly([(8, y), (13, y + 1), (12, y + 2.5), (13, y + 4), (8, y + 3)])
-            p.seg(flag, col, top=1, bottom=1, back=1, outline_color=hx("181a24"))
-        if part == "top":
-            p.put(p.rect(3, 0, 13, 0), ROPE[2])
-    elif name.startswith("rocks"):    # wind-polished pebbles
-        if name.endswith("1"):
-            p.seg(p.ell(6, 13.5, 4.0, 2.4) & p.rect(0, 0, 15, 15), PALE)
-            p.seg(p.ell(12, 14.5, 2.2, 1.4), PALE)
-        else:
-            p.seg(p.poly([(2, 15.5), (5, 11), (10, 10), (13, 12.5), (14, 15.5)]), PALE, top=1, back=1)
-            p.put(p.line((5, 12), (11, 11)), PALE[5])
-    elif name == "lantern":           # a wind-chime lantern (cold teal flame)
-        p.put(p.line((8, 0), (8, 3)), ROPE[3])
-        glow = p.ell(8, 9, 6.5, 6.5) & ~p.ell(8, 9, 4.5, 4.5)
-        p.rgba[glow] = (143, 240, 224, 48)
-        p.seg(p.poly([(5, 4), (11, 4), (12, 7), (4, 7)]), PALE)
-        p.seg(p.rect(5, 7, 11, 11), PALE)
-        p.put(p.rect(6, 8, 10, 10), TEAL)
-        p.put(p.rect(7, 8, 9, 10), AQUA)
-        p.put(p.px(8, 9), WHITE)
-        for x in (5, 8, 11):        # chimes
-            p.put(p.line((x, 12), (x, 14)), PALE[5])
-    elif name == "mushrooms":         # rose lichen rosettes
-        for x, y, r in ((5, 13.5, 2.4), (10, 14, 2.0), (12.5, 11.5, 1.4)):
-            p.seg(p.ell(x, y, r, r * 0.7), ROSE, top=1, bottom=0, back=1, outline_color=hx("181a24"))
-            p.put(p.px(x, y - 0.5), ROSE[6])
-    elif name == "crystal":           # wind-glass: pale teal feather shards
-        for pts in ([(4, 15.5), (6, 8), (8, 15.5)], [(7, 15.5), (11, 5), (12, 15.5)]):
-            p.seg(p.poly(pts), TEALR, top=1, bottom=0, back=1, front=1, outline_color=hx("181a24"))
-        p.put(p.line((10, 8), (10, 12)), WHITE)
-    elif name == "roots":             # frayed rope ends hanging from the ceiling
-        for x, ln in ((4, 10), (10, 13), (13, 6)):
-            p.put(p.line((x, 0), (x, ln)), ROPE[4])
-            p.put(p.line((x + 1, 0), (x + 1, ln - 1)), ROPE[2])
-            p.put(p.px(x - 1, ln + 1) | p.px(x + 1, ln + 1), ROPE[3])
-    elif name == "skull":             # a bleached bird skull
-        sk = p.ell(7, 12, 3.6, 3.0) | p.poly([(9, 11), (15, 13), (9, 14)])
-        p.seg(sk & p.rect(0, 0, 15, 15), PALE, top=1, bottom=1, back=1)
-        p.put(p.px(6, 11), hx("181a24"))
-    elif name.startswith("debris"):   # feathers and a coil of rope
-        if name.endswith("1"):
-            for x, y in ((4, 14), (10, 13)):
-                f = p.taper((x, y + 1), (x + 4, y - 1), 1.2, 0.4)
-                p.seg(f, PALE, top=1, back=1, outline=False)
-                p.put(p.line((x, y + 1), (x + 4, y - 1)), PALE[2])
-        else:
-            coil = p.ell(8, 14, 5, 1.8) & ~p.ell(8, 14, 3, 0.8)
-            p.seg(coil & p.rect(0, 0, 15, 15), ROPE, top=1, back=1)
-    return p.rgba
-
-
 def decor(name, biome="ruins"):
     if biome == "foundry":
         return foundry_decor(name)
-    if biome == "gale":
-        return gale_decor(name)
     if name.startswith("debris"):
         return debris(name, biome)
     p = Painter(T, T)
@@ -753,11 +646,6 @@ def backwall_tile(biome, level):
     if biome == "crystal":    # faceted cave wall
         p.put(p.line((0, 11), (7, 3)) | p.line((7, 3), (15, 9)) | p.line((4, 15), (10, 8)), D["seam"])
         p.put(p.line((8, 4), (13, 7)), D["accent"])
-    elif biome == "gale":       # wind-scoured flutes
-        for x0 in (2, 9):
-            p.put(p.line((x0, 0), (x0 + 2, 15)), D["seam"])
-        p.put(p.line((5, 0), (7, 15)), D["accent"])
-        p.put(p.line((12, 3), (13, 12)), D["accent"])
     else:                       # riveted iron plates
         p.put(p.rect(0, 0, 15, 0) | p.rect(0, 0, 0, 15), D["seam"])
         p.put(p.rect(0, 8, 15, 8), D["seam"])
@@ -778,15 +666,6 @@ def foreground_tile(biome, k):
     if biome == "crystal":
         for x, hgt in (((3, 6), (6, 9), (8, 5)) if k == 1 else ((9, 7), (12, 5), (14, 3))):
             p.seg(p.poly([(x - 1.5, 15.5), (x, 15.5 - hgt), (x + 1.5, 15.5)]), F, top=1, bottom=0, back=1, front=1)
-    elif biome == "gale":
-        # wind-bent grass leaning right / a frayed pennant post
-        if k == 1:
-            for x, hgt in ((2, 6), (5, 9), (8, 7), (11, 5)):
-                p.seg(p.taper((x, 15.5), (x + 4, 15.5 - hgt), 1.1, 0.3), F, top=1, bottom=0, back=1, front=1)
-        else:
-            p.seg(p.rect(4, 6, 5, 15), F)
-            p.seg(p.poly([(6, 6), (13, 7), (11, 8.5), (13, 10), (6, 10)]),
-                  ramp(hx("4a2433"), hx("8a3c52"), hx("c06478"), hx("e8a0ae"), hx("ffd8dc")), top=1, back=1)
     else:
         if k == 1:      # chain-link fence post
             p.seg(p.rect(3, 8, 4, 15), F)
@@ -824,25 +703,6 @@ def inlay(biome, which):
             p.put(p.ell(8, 8, 2.6, 1.8), PINK[4])
         else:                   # embedded shard
             p.seg(p.poly([(4, 12), (9, 3), (12, 11)]), ramp(TEAL_D, TEAL, CYAN, AQUA, WHITE), outline_color=ed)
-    elif biome == "gale":
-        if which == "a":        # fossil wing bones (a great flyer, long ago)
-            for k in range(5):
-                a = math.radians(200 + k * 18)
-                p.seg(p.cap((6, 24), (6 + 24 * math.cos(a) * -1, 24 + 20 * math.sin(a)), 1.1) & p.rect(0, 0, 31, 31),
-                      B["brick"], outline_color=ed)
-            p.seg(p.ell(6, 24, 3, 3), B["brick"], outline_color=ed)
-        elif which == "b":      # a buried wind-carved arch with a teal rune
-            arch = p.ell(16, 20, 13, 13) & ~p.ell(16, 21, 8, 9) & p.rect(0, 0, 31, 29)
-            p.seg(arch, B["brick"], top=1, bottom=0, back=1, outline_color=ed)
-            p.put(p.line((16, 8), (16, 12)) | p.line((14, 10), (18, 10)), B["glow"])
-        elif which == "c":      # a buried chime
-            p.seg(p.rect(6, 4, 9, 12), B["brick"], outline_color=ed)
-            p.put(p.px(7, 13), B["glow"])
-        else:                   # teal vein
-            v = p.cap((2, 12), (8, 7), 0.9) | p.cap((8, 7), (14, 4), 0.7)
-            p.put(R.dilate(v) & ~v, ed)
-            p.put(v, CYAN)
-            p.put(p.px(8, 7), AQUA)
     else:
         IRON = ramp(hx("241c24"), STEEL_D, hx("59607a"), STEEL, STEEL_L)
         BRASS = ramp(GOLD_D, GOLD_D, GOLD, GOLD_L, CREAM)
@@ -927,7 +787,8 @@ def build_biome(out_root, key):
                              "variants all share the same peering bits; use 'probability' = centre_weight."),
             "tiles": []}
     for name, (c, r), nb, var, desc in TERRAIN:
-        sheet[r * T:(r + 1) * T, c * T:(c + 1) * T] = terrain_tile(nb, var, B)
+        if not draw:
+            sheet[r * T:(r + 1) * T, c * T:(c + 1) * T] = terrain_tile(nb, var, B)
         e = {"name": name, "atlas": [c, r], "kind": "terrain", "collision": "full",
              "solid_neighbours": [k.upper() for k in ("n", "ne", "e", "se", "s", "sw", "w", "nw") if nb[k]],
              "desc": desc}
@@ -935,7 +796,8 @@ def build_biome(out_root, key):
             e["centre_weight"] = CENTRE_WEIGHTS[name]
         meta["tiles"].append(e)
     for name, (c, r), kind in PLATFORMS:
-        sheet[r * T:(r + 1) * T, c * T:(c + 1) * T] = platform(kind, B)
+        if not draw:
+            sheet[r * T:(r + 1) * T, c * T:(c + 1) * T] = platform(kind, B)
         meta["tiles"].append({"name": name, "atlas": [c, r], "kind": "one_way_platform",
                               "collision": "one_way_top", "collision_rect": [0, 0, 16, 6],
                               "desc": f"one-way platform ({kind})"})
@@ -947,7 +809,8 @@ def build_biome(out_root, key):
             e.update(group=group, part=list(part), depth=depth)
         meta["tiles"].append(e)
     for name, (c, r) in DECOR + EXTRA_DECOR:
-        sheet[r * T:(r + 1) * T, c * T:(c + 1) * T] = decor(name, key)
+        if not draw:
+            sheet[r * T:(r + 1) * T, c * T:(c + 1) * T] = decor(name, key)
         attach = "ceiling" if name in ("vine_top", "lantern", "roots") else (
             "below vine" if name.startswith("vine") else "floor")
         meta["tiles"].append({"name": name, "atlas": [c, r], "kind": "decoration", "collision": "none",

@@ -380,3 +380,9 @@ PROPS = {
     "chime_post": lambda: {"idle": [chime_post(f) for f in range(4)]},
     "rope_post": lambda: {"idle": [rope_post()]},
 }
+
+# Cells whose art may touch the edge (verify.py).
+EDGE_OK = {"gust_vane": ("bottom", "top", "right", "left"), "gust_streak": ("left", "right", "top", "bottom"),
+           "updraft_grate": ("bottom", "left", "right"), "updraft_column": ("top", "bottom", "left", "right"),
+           "sounding_well": ("bottom",), "windbanner": ("bottom", "right", "left"), "chime_post": ("bottom",),
+           "rope_post": ("bottom", "right")}

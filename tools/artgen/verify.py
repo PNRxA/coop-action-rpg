@@ -302,8 +302,8 @@ edge_ok_props = {**dict.fromkeys(("gate", "gate_crystal", "gate_foundry", "gate_
                  "coin_drop": (), "potion_drop": ()}
 import world2_art as W2  # noqa: E402
 edge_ok_props.update(W2.EDGE_OK)
-import gale_art as GA  # noqa: E402
-edge_ok_props.update(GA.EDGE_OK)
+import redraw.gale_props as GP  # noqa: E402
+edge_ok_props.update(GP.EDGE_OK)
 import trials_art as TA  # noqa: E402
 edge_ok_props.update(TA.EDGE_OK)
 import lodgings_art as LA  # noqa: E402

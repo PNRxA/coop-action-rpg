@@ -153,8 +153,7 @@ def build(out_root):
                          ("crystal_bg_near", crystal_near, 1.25)])]
     import world2_art
     sets.append(world2_art.BACKGROUNDS)
-    import gale_art
-    sets.append(gale_art.BACKGROUNDS)
+    sets.append(("gale", [("gale_bg_far", None, 0.15), ("gale_bg_mid", None, 0.4), ("gale_bg_near", None, 1.25)]))  # redraw/gale_bg.py
     meta = {"size": [BW, BH], "tile_x": True, "layers": []}
     for biome, layers in sets:
         for name, fn, f in layers:
