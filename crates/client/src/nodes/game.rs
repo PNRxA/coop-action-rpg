@@ -1025,7 +1025,7 @@ impl Game {
         };
         let mut kit_layer = kit_layer;
         let kit = kit::KitSession::new(&mut world_root, &mut kit_layer);
-        let enc = encounter::Encounter::new(&mut world_root);
+        let mut enc = encounter::Encounter::new(&mut world_root);
         let ranged = ranged::RangedSession::new(&mut world_root, &mut kit_layer);
         // Enemies are spawned per zone by `enter_zone`.
         let enemies = BTreeMap::new();
@@ -1073,7 +1073,16 @@ impl Game {
             .as_slice()
             .iter()
             .find_map(|a| a.to_string().strip_prefix("--seed=")?.parse().ok())
-            .unwrap_or_else(|| (now_secs() * 1000.0) as u32 ^ std::process::id());
+            .unwrap_or_else(|| {
+                // (The wall clock: engine time alone is nearly the same at every start.)
+                let t = std::time::SystemTime::now()
+                    .duration_since(std::time::UNIX_EPOCH)
+                    .map_or(0, |d| d.as_micros() as u64);
+                (t as u32 ^ (t >> 32) as u32 ^ std::process::id()).max(1)
+            });
+        // Which foes roll elite differs from session to session (`logic/enemy_ai/defs.rs`).
+        enc.elite_number = self.opts.elite_seed.unwrap_or(seed);
+        godot_print!("[enemies] elite number {}", enc.elite_number);
         let mut s = Session {
             world_root,
             level,
@@ -1505,6 +1514,7 @@ impl Game {
                 for e in s.enemies.values_mut() {
                     e.bind_mut().take_over();
                 }
+                self.enc_roll_elites(s);
                 self.combat_on_authority(s);
                 s.zone.awaiting_welcome = false;
                 s.zone.party.clear();
@@ -1658,6 +1668,7 @@ impl Game {
                     for e in s.enemies.values_mut() {
                         e.bind_mut().take_over();
                     }
+                    self.enc_roll_elites(s);
                     self.combat_on_authority(s);
                 }
             }

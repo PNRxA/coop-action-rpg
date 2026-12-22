@@ -1719,11 +1719,70 @@ fn the_first_kill_quest_is_on_the_road() {
         .unwrap()
         .count;
     assert!(want <= near, "wants {want}, {near} on the road");
-    // None of them rolls as an elite (the roll is the same for every new character).
-    assert!(
-        crate::logic::balance::balance().zone_level("mossgate_walk")
-            < catalog().elite.min_zone_level
-    );
+    // None of them rolls as an elite, whatever the session.
+    let level = crate::logic::balance::balance().zone_level("mossgate_walk");
+    assert!(!catalog().elite.rolls_at(level));
+}
+
+/// Which foes roll elite differs from session to session: no quest may need a roll to go one way.
+/// Every kill objective has foes that stand in every session; one that asks for elites has placed
+/// ones; and the tutorial's foes are ordinary ones that never roll.
+#[test]
+fn no_kill_quest_hangs_on_an_elite_roll() {
+    use crate::logic::balance::balance;
+    use crate::logic::enemy_ai::{catalog, enemy_def, kind_id};
+    use crate::logic::zone::{EnemySpawn, ObjKind as Z};
+    let world = crate::logic::world::WorldDef::load_dir(std::path::Path::new(concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../../godot/levels"
+    )))
+    .unwrap();
+    let spawners: Vec<(&str, &EnemySpawn)> = world
+        .zones
+        .values()
+        .flat_map(|z| z.objects.iter().map(|o| (z.id.as_str(), &o.kind)))
+        .filter_map(|(z, k)| match k {
+            Z::Enemy(e) if !e.summon => Some((z, e)),
+            _ => None,
+        })
+        .collect();
+    // (Some of a kind always come out ordinary, however many play.)
+    assert!(catalog().elite.max_chance < 1.0);
+    let mut seen = 0;
+    for q in quests().quests.values() {
+        for o in q.steps.iter().flat_map(|s| &s.objectives) {
+            let ObjKind::Kill {
+                kind,
+                elite,
+                boss,
+                zone,
+                ..
+            } = &o.kind
+            else {
+                continue;
+            };
+            seen += 1;
+            let what = format!("{}: {}", q.id, o.text);
+            let prey: Vec<_> = spawners
+                .iter()
+                .filter(|(z, _)| zone.as_deref().is_none_or(|want| want == *z))
+                .filter(|(_, e)| kind.as_ref().is_none_or(|k| *k == e.kind))
+                .filter(|(_, e)| !*boss || kind_id(&e.kind).is_some_and(|k| enemy_def(k).is_boss()))
+                .collect();
+            assert!(!prey.is_empty(), "{what}: nothing to defeat");
+            if *elite {
+                assert!(prey.iter().any(|(_, e)| e.elite), "{what}: needs a roll");
+            }
+            if q.onboarding {
+                let calm = prey
+                    .iter()
+                    .filter(|(z, e)| !e.elite && !catalog().elite.rolls_at(balance().zone_level(z)))
+                    .count() as u32;
+                assert!(calm >= o.count, "{what}: {calm} foes that never roll");
+            }
+        }
+    }
+    assert!(seen > 20, "{seen}");
 }
 
 /// Saves from when the first kill quest wanted three Shellgrubs: two felled are enough now, even
