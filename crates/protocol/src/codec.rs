@@ -153,6 +153,10 @@ mod tests {
             phase: 1,
             players: 4,
         });
+        // Developer tools (v17).
+        roundtrip(GameEvent::Dev {
+            line: "spawn crawler 3".into(),
+        });
         // Lodgings (v16).
         for msg in [
             crate::LodgingMsg::Knock,

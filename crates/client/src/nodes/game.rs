@@ -10,6 +10,7 @@ mod combat;
 mod coop;
 mod coop_event;
 mod coop_trade;
+mod dev;
 mod encounter;
 mod kit;
 mod kit_menu;
@@ -209,6 +210,8 @@ pub struct Game {
     captions: Option<super::captions::Captions>,
     /// Onboarding hint cards and the Help screen (see `game/hints.rs`).
     hint: hints::HintState,
+    /// Developer tools: the dev menu, the console, cheats (see `game/dev/`).
+    dev: dev::DevState,
 }
 
 #[godot_api]
@@ -230,7 +233,7 @@ impl INode for Game {
         let user_dir = ProjectSettings::singleton()
             .globalize_path("user://")
             .to_string();
-        self.init_profiles(PathBuf::from(user_dir));
+        self.init_profiles(PathBuf::from(user_dir.clone()));
         if self.opts.rpg_selftest {
             if self.opts.connect.is_none() {
                 self.create_profile("Selftest");
@@ -290,6 +293,7 @@ impl INode for Game {
             self.save_path.display()
         );
         check_input_map();
+        self.dev_install(PathBuf::from(user_dir));
         self.ui_tour_install();
 
         if self.opts.frontend_test {
@@ -688,6 +692,7 @@ impl Game {
         });
         // Looks composed in the background become textures (a small budget per frame).
         super::appearance_rig::pump();
+        self.dev_tick(delta as f32);
         self.ui_tour_tick();
         self.monkey_tick(delta as f32);
         self.selftest_tick(delta as f32);
@@ -1133,6 +1138,7 @@ impl Game {
             c.free();
         }
         self.combat_end(&mut s);
+        self.dev_session_ended();
         self.close_menu();
         self.close_pause();
         self.hints_clear();
@@ -1240,6 +1246,7 @@ impl Game {
         self.sounding_tick(s, dt);
         self.trials_tick(s, dt);
         self.lodging_tick(s, dt);
+        self.dev_session_tick(s, dt);
         drop(span);
         // `--pilot`: the keys for the next frame (`game/pilot.rs`).
         self.pilot_tick(s, dt);
@@ -1514,6 +1521,7 @@ impl Game {
                     self.coop_on_player_joined(s, id);
                     self.lodging_on_player_joined(s, id);
                 }
+                self.dev_on_player_joined(s);
                 s.toast(format!("{name} dropped in"));
             }
             ServerMsg::PlayerLeft { id } => {
@@ -1647,6 +1655,7 @@ impl Game {
             | GameEvent::TrialAct { .. }
             | GameEvent::TrialNotice { .. }) => self.trials_handle_event(s, from, ev),
             GameEvent::Lodging { to, msg } => self.lodging_handle_event(s, from, to, msg),
+            GameEvent::Dev { line } => self.dev_on_net(s, from, &line),
             ev @ (GameEvent::Gathering { .. }
             | GameEvent::Gathered { .. }
             | GameEvent::CampFeast { .. }) => self.prof_on_event(s, from, ev),
