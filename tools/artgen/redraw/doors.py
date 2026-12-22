@@ -196,8 +196,8 @@ def frame_foundry(s, door):
     s.stamp([".uu..", "usssu", "sssss"], 27, 45, SOOTY)
 
 
-SAND = {"k": hx("2c2e3a"), "p": hx("4e505e"), "q": hx("6a6c78"), "r": hx("85868f"), "t": hx("9a9aa2"), "b": hx("8e8276"),
-        "f": hx("7a9a96"), "g": hx("a9c0b8"), "h": hx("c8d8d0")}
+SAND = {"k": hx("17121f"), "p": hx("41343f"), "q": hx("5c4a50"), "r": hx("7a665e"), "t": hx("8c7868"), "b": hx("97826b"),
+        "f": hx("68897b"), "g": hx("89a489"), "h": hx("a4b99b")}
 
 
 def frame_gale(s, door):
@@ -371,7 +371,7 @@ def surround_foundry():
     return calm(s)
 
 
-BLUFF = {"b": hx("2b3643"), "s": hx("232c39"), "l": hx("33404d"), "v": hx("3d4d59"), "o": hx("141a26")}
+BLUFF = {"b": hx("1f2a37"), "s": hx("161e2a"), "l": hx("263443"), "v": hx("30414e"), "o": hx("0e141d")}
 
 
 def surround_gale():
