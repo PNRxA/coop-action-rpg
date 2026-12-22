@@ -9,7 +9,7 @@ use godot::prelude::*;
 
 use super::prefs;
 use super::theme;
-use crate::logic::bindings::{Bind, pad};
+use crate::logic::bindings::{Bind, Prompt, pad};
 
 const PAD_GLYPHS: &str = "res://assets/ui/pad_glyphs.png";
 const PAD_CELL: f32 = 14.0;
@@ -63,12 +63,26 @@ pub fn keycap(text: &str) -> Gd<Control> {
     p.upcast()
 }
 
-/// Glyph for the current prompt binding of `action` (an empty key cap if unbound).
+/// Glyphs for how `action` is done on the prompt device (a key cap with "-" if nothing does it).
 pub fn action_glyph(action: &str) -> Gd<Control> {
-    match prefs::prompt_bind(action) {
-        Some(b) => glyph(b),
-        None => keycap("-"),
+    match prefs::prompt_how(action) {
+        Prompt::Press(b) => glyph(b),
+        Prompt::Hold(a, b) | Prompt::ViaMap(a, b) => pair(a, b),
+        // (The right stick's own picture.)
+        Prompt::RightStick => glyph(Bind::axis(2, true)),
+        Prompt::None => keycap("-"),
     }
+}
+
+/// Two glyphs close together, the first one held or pressed first.
+fn pair(a: Bind, b: Bind) -> Gd<Control> {
+    let mut h = HBoxContainer::new_alloc();
+    h.add_theme_constant_override("separation", -2);
+    h.set_mouse_filter(godot::classes::control::MouseFilter::IGNORE);
+    for b in [a, b] {
+        h.add_child(&glyph(b));
+    }
+    h.upcast()
 }
 
 /// `[glyph] text` row for a prompt.
