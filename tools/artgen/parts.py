@@ -142,6 +142,8 @@ def render_part(layer, vidx, sk, body_cv=None):
     if layer in ("body", "cape", "hair_back"):
         return cv
     cv.erase((body_cv.slot > cv.slot) & (cv.slot > -99))
+    if layer in ("face", "brows"):
+        cv.erase(~body_cv.fill)                                   # never on the head's outline
     if layer == "hip":
         cut_out(cv, R.dilate(near))                               # leaves the sleeve its outline
     return cv
