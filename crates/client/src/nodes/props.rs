@@ -13,6 +13,7 @@ use godot::classes::{
 };
 use godot::prelude::*;
 
+use super::hollow::HollowBody;
 use super::sheet_sprite::{PROPS_MANIFEST, SheetSprite, manifest};
 use super::water::{Turn, WaterBody};
 use super::zone_view::z;
@@ -100,6 +101,12 @@ pub enum PropEvent {
         turn: super::water::Turn,
         pos: V2,
     },
+    /// A turning hollow near the player (`nodes/hollow.rs`): its chime, or it has turned. `pos`:
+    /// where it sounds from (its `turn_chime` if it has one).
+    Hollow {
+        turn: super::hollow::Turn,
+        pos: V2,
+    },
     /// Interact pressed at the Sounding well (the endgame).
     SoundingUsed {
         pos: V2,
@@ -145,6 +152,8 @@ pub struct PropCtx<'a> {
     pub wide_view: bool,
     /// The zone boss's flood, 0..1 (`flood` basins).
     pub flood: f32,
+    /// How the zone's boss tips its arena (`hollow ... scale`).
+    pub tilt: Option<crate::logic::weight::Tilt>,
     /// Ids of props this player already used (chests, levers, gates, shrines).
     pub used: &'a mut HashSet<String>,
 }
@@ -196,6 +205,13 @@ enum Kind {
     TideBell {
         basin: usize,
     },
+    /// A plumb line (`prop plumb_line`: slack while it is light, dead straight while it is heavy,
+    /// trembling before a turn) or a chime (`prop turn_chime`: rings before a turn). They follow
+    /// the nearest hollow (its index in `ZoneProps::hollows`).
+    Plumb {
+        hollow: usize,
+        chime: bool,
+    },
     /// A moored boat or a light adrift inside a basin: rides its surface, `draft` px deep.
     Afloat {
         name: String,
@@ -236,6 +252,9 @@ pub enum PropLight {
     /// Slackwater: a lantern on a post (or a moored boat's), a light adrift.
     HarbourLamp,
     DrownedLight,
+    /// Plumbless: a lamp hung head-down, a star in a jar.
+    HungLamp,
+    StarJar,
 }
 
 /// Crumbling ledge life cycle.
@@ -282,7 +301,7 @@ pub struct ZoneProps {
     /// The zone's tides and floods (Slackwater).
     water: Vec<WaterBody>,
     /// The zone's hollows (the Plumbless).
-    hollows: Vec<crate::logic::weight::Hollow>,
+    hollows: Vec<HollowBody>,
     /// Lever chars pulled by someone else (shared state); their gates open next tick.
     pending_pulls: Vec<char>,
 }
@@ -323,7 +342,7 @@ fn sheet_for(kind: &ObjKind) -> Option<(&'static str, &'static str)> {
     })
 }
 
-/// Sheet of a prop that looks different per biome (gate, signpost, waypoint): the biome's own
+/// Sheet of a prop that looks different per biome (gate, signpost, waypoint, shrine): the biome's own
 /// `<sheet>_<biome>` if the manifest has it, else the plain one (ruins).
 fn biome_sheet(sheet: &str, biome: &str, has: impl Fn(&str) -> bool) -> String {
     let own = format!("{sheet}_{biome}");
@@ -399,6 +418,19 @@ impl ZoneProps {
                     .map_or(usize::MAX, |(i, _)| i);
             }
         }
+        let hollows = HollowBody::all(zone, parent);
+        // Each plumb line and chime belongs to the nearest hollow (a chime: that turns).
+        for p in &mut props {
+            if let Kind::Plumb { hollow, chime } = &mut p.kind {
+                let gap = |h: &HollowBody| (h.voice(p.pos) - p.pos).length();
+                *hollow = hollows
+                    .iter()
+                    .enumerate()
+                    .filter(|(_, h)| !*chime || h.hollow.turns())
+                    .min_by(|(_, a), (_, b)| gap(a).total_cmp(&gap(b)))
+                    .map_or(usize::MAX, |(i, _)| i);
+            }
+        }
         // Boats and drowned lights placed in a basin ride its surface.
         for p in &mut props {
             let Kind::Decor(name) = &p.kind else {
@@ -430,7 +462,7 @@ impl ZoneProps {
         Self {
             props,
             water,
-            hollows: crate::logic::weight::hollows(zone),
+            hollows,
             pending_pulls: Vec::new(),
         }
     }
@@ -486,6 +518,11 @@ impl ZoneProps {
                 pos: o.feet(),
                 kind: if matches!(name.as_str(), "tide_bell" | "tide_gauge") {
                     Kind::TideBell { basin: usize::MAX }
+                } else if matches!(name.as_str(), "plumb_line" | "turn_chime") {
+                    Kind::Plumb {
+                        hollow: usize::MAX,
+                        chime: name == "turn_chime",
+                    }
                 } else {
                     Kind::Decor(name.clone())
                 },
@@ -497,7 +534,7 @@ impl ZoneProps {
         let (key, anim) = sheet_for(&o.kind)?;
         let sheets = manifest(PROPS_MANIFEST);
         let key = match &o.kind {
-            ObjKind::Gate(_) | ObjKind::Sign(_) | ObjKind::Waypoint => {
+            ObjKind::Gate(_) | ObjKind::Sign(_) | ObjKind::Waypoint | ObjKind::Shrine => {
                 biome_sheet(key, biome, |k| sheets.contains_key(k))
             }
             _ => key.to_owned(),
@@ -920,6 +957,12 @@ impl ZoneProps {
                 _ => {}
             }
         }
+        for h in &self.hollows {
+            let (mut at, tilt) = (h.hollow.area, None);
+            at.pos.x += 1.0;
+            let heavy = h.hollow.weight(at.center().x, clock, tilt) > 1.0;
+            f(h.hollow.area, if heavy { "heavy" } else { "light" }, heavy);
+        }
     }
 
     /// Opened, pulled, broken or lit already? (By id; false for props without a state.)
@@ -978,6 +1021,8 @@ impl ZoneProps {
                     Kind::Decor(name) if name == "furnace" => PropLight::Furnace,
                     Kind::Decor(name) if name == "crucible" => PropLight::Crucible,
                     Kind::Decor(name) if name == "harbour_lamp" => PropLight::HarbourLamp,
+                    Kind::Decor(name) if name == "hung_lamp" => PropLight::HungLamp,
+                    Kind::Decor(name) if name == "star_jar" => PropLight::StarJar,
                     Kind::Decor(name) | Kind::Afloat { name, .. } if name == "drowned_light" => {
                         PropLight::DrownedLight
                     }
@@ -1045,7 +1090,14 @@ impl ZoneProps {
 
     /// How heavy a player at `feet` is (hollows, and a boss that tips its arena).
     pub fn weight_at(&self, feet: V2, clock: f64, tilt: Option<crate::logic::weight::Tilt>) -> f32 {
-        crate::logic::weight::weight_at(&self.hollows, feet, clock, tilt)
+        let all = self.hollows.iter().map(|h| &h.hollow);
+        crate::logic::weight::weight_at(all, feet, clock, tilt)
+    }
+
+    /// Does this zone have hollows? (A boss's doesn't count.)
+    pub fn has_hollows(&self) -> bool {
+        use crate::logic::weight::Pull;
+        self.hollows.iter().any(|h| h.hollow.pull != Pull::Scale)
     }
 
     /// Does this zone have any water? (Nothing to look up otherwise.)
@@ -1168,6 +1220,21 @@ impl ZoneProps {
                 }
             }
             ev.push(PropEvent::Tide { turn, pos });
+        }
+
+        // Hollows: a turn near the player chimes first.
+        for i in 0..self.hollows.len() {
+            let h = &mut self.hollows[i];
+            let Some(turn) = h.tick(ctx.clock, ctx.tilt, feet, ctx.wide_view) else {
+                continue;
+            };
+            let mut pos = h.voice(feet);
+            for p in &self.props {
+                if matches!(p.kind, Kind::Plumb { hollow, chime: true } if hollow == i) {
+                    pos = p.pos + V2::new(0.0, -20.0);
+                }
+            }
+            ev.push(PropEvent::Hollow { turn, pos });
         }
 
         for (idx, p) in self.props.iter_mut().enumerate() {
@@ -1484,6 +1551,24 @@ impl ZoneProps {
                         s.play(a);
                     }
                 }
+                Kind::Plumb { hollow, chime } => {
+                    use crate::logic::weight::Stage;
+                    let stage = self
+                        .hollows
+                        .get(*hollow)
+                        .map(|h| h.hollow.stage_at(p.pos.x, ctx.clock, ctx.tilt));
+                    let warn = matches!(stage, Some(Stage::LightWarn | Stage::HeavyWarn));
+                    let want = match (*chime, stage) {
+                        (true, _) if warn => "ring",
+                        (true, _) => "idle",
+                        (false, _) if warn => "turning",
+                        (false, Some(Stage::Light)) => "light",
+                        (false, _) => "heavy",
+                    };
+                    if let Some(s) = &mut p.sprite {
+                        s.play(want);
+                    }
+                }
                 Kind::Sounding => {
                     if alive && near(p.pos, 40.0) {
                         my_prompt = Some("Up: the Sounding (descend)");
@@ -1702,16 +1787,24 @@ mod tests {
     }
 
     #[test]
-    fn shipped_signposts_and_waypoints_share_one_layout() {
+    fn shipped_signposts_waypoints_and_shrines_share_one_layout() {
         let text = include_str!("../../../../godot/assets/props/props.json");
         let (sheets, _) = parse_manifest(text).unwrap();
-        for name in ["signpost", "waypoint"] {
+        let marks = [
+            ObjKind::Sign(String::new()),
+            ObjKind::Waypoint,
+            ObjKind::Shrine,
+        ];
+        for (name, rest) in marks.iter().map(|k| sheet_for(k).unwrap()) {
             let plain = &sheets[name];
+            assert!(plain.animations.contains_key(rest));
             for biome in Biome::ALL {
                 let key = biome_sheet(name, biome.id(), |k| sheets.contains_key(k));
                 assert_eq!(key == name, biome == Biome::Ruins, "{key}");
                 let own = &sheets[key.as_str()];
                 assert_eq!((own.cell, own.anchor), (plain.cell, plain.anchor));
+                assert_eq!(own.rect("collision"), plain.rect("collision"));
+                assert_eq!(own.animations.len(), plain.animations.len());
                 for (anim, a) in &plain.animations {
                     let b = &own.animations[anim];
                     assert_eq!((a.row, a.frames, a.fps), (b.row, b.frames, b.fps));

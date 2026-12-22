@@ -523,6 +523,7 @@ impl Game {
         View {
             t: s.time,
             dt,
+            clock: s.zone.clock,
             feet: me,
             vel: p.velocity(),
             on_floor: p.on_floor(),

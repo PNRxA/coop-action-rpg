@@ -265,13 +265,14 @@ fall back to the table above. Names must match the table.
   (ruins); same cell, rows and collision. `door_surround.png` is the piece of wall behind a door, one
   row per biome (gates) plus `trial` and `lodge` (the hub's doors): scenery without collision, behind
   the terrain, in back wall values. A biome without a row gets none.
-- **Signposts and waypoints** (`redraw/markers.py`): `signpost_<biome>.png` (32x32: `idle`) and
-  `waypoint_<biome>.png` (32x48: `dormant`, `lit`) for `crystal`, `foundry`, `gale`, `tide` and `dusk`, else `signpost.png`
-  and `waypoint.png` (ruins, `redraw/ruins_props.py`); same cell, rows, frames and anchor. What must stay in each:
-  the board that ends in an arrow; the cage with the flame in the same place (the light sits there) and the
-  eye rune. Crystal: quartz, frost, shards; foundry: iron, brass, soot and ash; gale: worn sandstone, bleached wood,
-  rose cloth (limp until the waypoint is lit); tide: coral, tarred wood, salt, barnacles, weed; dusk:
-  dressed blocks, pewter, a street lamp turned over whose plumb bob lies slack until the waypoint is lit.
+- **Signposts, waypoints and shrines** (`redraw/markers.py`): `signpost_<biome>.png` (32x32: `idle`),
+  `waypoint_<biome>.png` (32x48: `dormant`, `lit`) and `checkpoint_shrine_<biome>.png` (32x48: `inactive`, `active`)
+  for `crystal`, `foundry`, `gale`, `tide` and `dusk`, else the plain sheet (ruins, `redraw/ruins_props.py`); same cell,
+  rows, frames and anchor. What must stay in each: the board that ends in an arrow; the cage with the flame in the
+  same place (the light sits there) and the eye rune; the wide bowl of teal fire on two stones, cup rune over eye.
+  Crystal: quartz, frost, shards; foundry: iron, brass, soot and ash; gale: worn sandstone, bleached wood, rose cloth (limp until the waypoint or shrine is lit); tide: coral, tarred wood, salt, barnacles, weed;
+  dusk: dressed blocks, pewter, a street lamp turned over, plumb bobs that lie slack until the thing is lit. The light
+  of a shrine and the gold that swells in a rest lean to the biome: `shrine_glow`, `rest_glow` in `nodes/lighting.rs`.
 - **Biomes**: `ruins` (Mossy Ruins), `crystal` (Crystal Caverns), `foundry` (Cinderworks:
   soot-black brick under a brass edge plate, slotted iron gratings; decorations as ash tufts and bent
   wire, chains with hooks, slag lumps, furnace lamps, slag blisters, clinker, drip pipes, broken cogs), `gale` (the
@@ -383,8 +384,8 @@ tiers included, so their gear entries need no `icon` field.
 Shaders (`godot/shaders/`): `hit_flash.gdshader` (white/red flash on enemies and characters, one
 material per object with children inheriting it; it also applies the readability lift of the
 lighting model through the global uniform `lantern_lift`, declared in `project.godot`
-`[shader_globals]`; `keep_lines` holds the flash off a sprite's dark tones: the Soughmother, too large
-to go all white), `enemy_rim.gdshader` (the telegraph / stun outline, a copy of the enemy's
+`[shader_globals]`; `keep_lines` holds the flash off a sprite's dark tones: every boss, too large to go
+all white), `enemy_rim.gdshader` (the telegraph / stun outline, a copy of the enemy's
 frame above its glow; parameters from `logic/telegraph_look.rs`), `soft_light.gdshader` (lit tiles
 and props, see *Lighting*) and `low_health_vignette.gdshader`. Every VFX sheet is drawn unshaded
 (emissive) under the lighting.

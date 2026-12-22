@@ -35,11 +35,11 @@ use crate::nodes::props::REACH;
 /// Lattice step (px) of the flood.
 const STEP: f32 = 2.0;
 
-fn godot_dir() -> PathBuf {
+pub(super) fn godot_dir() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../../godot")
 }
 
-fn world() -> &'static WorldDef {
+pub(super) fn world() -> &'static WorldDef {
     static W: OnceLock<WorldDef> = OnceLock::new();
     W.get_or_init(|| {
         WorldDef::load_dir(&godot_dir().join("levels")).unwrap_or_else(|e| panic!("{e:#?}"))
@@ -67,19 +67,19 @@ fn gate_size() -> V2 {
     })
 }
 
-fn gates(z: &ZoneDef) -> Vec<&ZoneObject> {
+pub(super) fn gates(z: &ZoneDef) -> Vec<&ZoneObject> {
     z.objects_of(|k| matches!(k, ObjKind::Gate(_))).collect()
 }
 
 /// Where the body fits: one flag per feet position on the lattice.
 #[derive(Clone)]
-struct Space {
+pub(super) struct Space {
     w: usize,
     fits: Vec<bool>,
 }
 
 impl Space {
-    fn new(z: &ZoneDef) -> Self {
+    pub(super) fn new(z: &ZoneDef) -> Self {
         let size = z.pixel_size();
         let w = (size.x / STEP) as usize + 1;
         // One row more than the map is tall, always blocked, so a flood never leaves the lattice.
@@ -126,7 +126,7 @@ impl Space {
         }
     }
 
-    fn with_shut<'a>(&self, gates: impl IntoIterator<Item = &'a ZoneObject>) -> Self {
+    pub(super) fn with_shut<'a>(&self, gates: impl IntoIterator<Item = &'a ZoneObject>) -> Self {
         let mut s = self.clone();
         for g in gates {
             s.block(Rect::from_feet(g.feet(), gate_size().x, gate_size().y));
@@ -134,11 +134,15 @@ impl Space {
         s
     }
 
-    fn at(&self, i: usize) -> V2 {
+    pub(super) fn len(&self) -> usize {
+        self.fits.len()
+    }
+
+    pub(super) fn at(&self, i: usize) -> V2 {
         V2::new((i % self.w) as f32 * STEP, (i / self.w) as f32 * STEP)
     }
 
-    fn index(&self, p: V2) -> usize {
+    pub(super) fn index(&self, p: V2) -> usize {
         (p.y / STEP) as usize * self.w + (p.x / STEP) as usize
     }
 
@@ -157,7 +161,7 @@ impl Space {
             .collect()
     }
 
-    fn flood(&self, seeds: impl IntoIterator<Item = usize>) -> Flood {
+    pub(super) fn flood(&self, seeds: impl IntoIterator<Item = usize>) -> Flood {
         let mut prev = vec![u32::MAX; self.fits.len()];
         let mut queue = Vec::new();
         for s in seeds {
@@ -182,12 +186,12 @@ impl Space {
 
 /// Every position reached, with the one it was reached from (itself for a seed).
 #[derive(Default)]
-struct Flood {
+pub(super) struct Flood {
     prev: Vec<u32>,
 }
 
 impl Flood {
-    fn has(&self, i: usize) -> bool {
+    pub(super) fn has(&self, i: usize) -> bool {
         self.prev.get(i).is_some_and(|p| *p != u32::MAX)
     }
 
@@ -289,7 +293,7 @@ fn problems(src: &str) -> Vec<String> {
 }
 
 /// Every level file under `dir`, folders included.
-fn level_files(dir: &Path) -> Vec<PathBuf> {
+pub(super) fn level_files(dir: &Path) -> Vec<PathBuf> {
     let mut out = Vec::new();
     for e in std::fs::read_dir(dir).unwrap().flatten() {
         let p = e.path();
@@ -468,16 +472,23 @@ fn lever_worked(z: &ZoneDef, s: &Space, f: &Flood, ch: char) -> Option<usize> {
 }
 
 /// The bosses in the order of the acts they close.
-const BOSSES: [&str; 4] = ["colossus", "kilnwraith", "soughmother", "falselight"];
+const BOSSES: [&str; 5] = [
+    "colossus",
+    "kilnwraith",
+    "soughmother",
+    "falselight",
+    "counterpoise",
+];
 
 /// What each boss opens up: the zones before the first one falls, then those after each.
-const ACTS: [&str; 4] = [
+const ACTS: [&str; 5] = [
     "hub mossgate_walk sunken_belfry whisper_nook ivy_cistern rootwound hollow_drop \
      prism_chimney echo_pools geode_hollow glimmer_hall shardcrown_arena",
     "cinder_gate slag_galleries bellows_shaft ember_vault crucible_hall wraith_arena",
     "cinder_lift gale_stair windbreak_gallery chime_spires hollow_reliquary banner_bridges \
      breathing_hall sough_arena",
     "weeping_steps lantern_quay tidelocks wreckers_row pearl_cellar bell_deeps false_harbour",
+    "loose_stair riggers_rest upside_row slack_lines assay_room long_plumb great_balance",
 ];
 
 /// Zones entered before their act on purpose, never as far as their waypoint: (zone, reason).
@@ -640,7 +651,7 @@ fn chain(seen: &BTreeMap<String, Visit>, id: &str, n: usize) -> String {
 #[test]
 fn the_world_opens_act_by_act() {
     let w = world();
-    let mut bad: Vec<String> = par_map(&[0, 1, 2, 3], |k: &usize| {
+    let mut bad: Vec<String> = par_map(&[0, 1, 2, 3, 4], |k: &usize| {
         let mut bad = Vec::new();
         let seen = walk(w, Some(&BOSSES[..*k]));
         let due: BTreeSet<&str> = ACTS[..=*k]

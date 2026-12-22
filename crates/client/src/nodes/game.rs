@@ -50,6 +50,7 @@ mod skills_menu;
 mod social;
 mod sounding;
 mod station;
+mod stuck;
 mod travel;
 mod trials;
 mod ui_tour;
@@ -130,6 +131,8 @@ struct Session {
     coop: coop::CoopSession,
     /// The one thing Up acts on this tick (`game/interact.rs`, `logic::interact`).
     interact: crate::logic::interact::Verdict,
+    /// Whether a press of Up means "use" or was aim.
+    interact_up: crate::logic::interact::UpPress,
     /// The Sounding, the endgame (see `game/sounding.rs`).
     sounding: sounding::SoundingSession,
     /// Lantern Trials, the co-op challenge rooms (see `game/trials.rs`).
@@ -724,6 +727,8 @@ impl Game {
         let quit = std::mem::take(&mut self.rpg.quit_requested);
         if paused || self.pause_is_open() {
             s.social.note_ui_had_keys();
+            // (An Up just before the pause opens nothing after it.)
+            s.interact_up.drop_press();
         }
         let t0 = godot::classes::Time::singleton().get_ticks_usec();
         let keep = !quit && (paused || self.tick_session(&mut s, delta as f32));
@@ -1083,6 +1088,7 @@ impl Game {
             prof,
             coop,
             interact: Default::default(),
+            interact_up: Default::default(),
             // Test hooks `--sounding-bot=<depth>`, `--sounding-seed=<week>:<run>`.
             sounding: {
                 let args = Os::singleton().get_cmdline_user_args();

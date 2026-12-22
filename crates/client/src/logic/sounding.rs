@@ -64,9 +64,12 @@ pub const ROOM_POOL: &[&str] = &[
     "tidelocks",
     "wreckers_row",
     "bell_deeps",
+    "upside_row",
+    "slack_lines",
+    "long_plumb",
 ];
 /// Kinds that hover: they take a room's air slots, come to you, and need no floor.
-const AIR: &[&str] = &[
+pub(crate) const AIR: &[&str] = &[
     "gloam_moth",
     "sparkmite",
     "galeshrike",
@@ -538,10 +541,14 @@ pub fn build_room(base: &ZoneDef, id: &RoomId) -> ZoneDef {
     }
     // The lantern line: where you arrive (Up at it once the fathom is clear).
     z.spawn = room_entry(base);
-    let spawn_cell = (
+    let mut spawn_cell = (
         (z.spawn.x / TILE).floor() as i32,
         (z.spawn.y / TILE).ceil() as i32 - 1,
     );
+    // On the floor you land on, in a room entered from above.
+    while spawn_cell.1 + 1 < z.height && !z.standable(spawn_cell.0, spawn_cell.1 + 1) {
+        spawn_cell.1 += 1;
+    }
     objects.push(ZoneObject {
         kind: ObjKind::Sounding,
         ch: 'O',

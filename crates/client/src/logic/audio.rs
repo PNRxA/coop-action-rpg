@@ -304,6 +304,7 @@ pub fn event_mix(event: &str, category: &str) -> EventMix {
         ev::HOLLOW_TURN => EventMix {
             pitch_jitter: 0.0,
             volume_jitter_db: 0.0,
+            max_distance: 420.0,
             ..EventMix::sfx(-8.0, 2, 0.4)
         },
         // The light file is about 6 dB hotter than the heavy one.

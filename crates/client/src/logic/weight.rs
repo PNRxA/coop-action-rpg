@@ -108,6 +108,40 @@ impl Hollow {
         }
     }
 
+    /// Two clocks: a moment after it has become light, and after it has become heavy (it stays so
+    /// for the rest of that half).
+    pub fn starts(&self) -> [f64; 2] {
+        let p = self.period.max(MIN_PERIOD);
+        [SHIFT - self.phase, p / 2.0 + SHIFT - self.phase]
+    }
+
+    /// Does a hop planned to start at clock `planned` and to take `secs` go the same way when it
+    /// starts at `now`? (It must be as light or heavy, and stay so as long.)
+    pub fn same_hop(&self, planned: f64, now: f64, secs: f64) -> bool {
+        if !self.turns() {
+            return true;
+        }
+        let ((t0, h, heavy0), (t, _, heavy)) = (self.half(planned), self.half(now));
+        heavy == heavy0 && t + 0.02 >= SHIFT && (t + secs <= h || t <= t0 + 0.25)
+    }
+
+    /// Seconds until [`Self::same_hop`] next holds.
+    pub fn wait(&self, planned: f64, now: f64, secs: f64) -> f64 {
+        if self.same_hop(planned, now, secs) {
+            return 0.0;
+        }
+        let p = self.period.max(MIN_PERIOD);
+        let ((_, h, heavy0), (t, _, heavy)) = (self.half(planned), self.half(now));
+        let left = h - t + SHIFT;
+        if heavy != heavy0 {
+            left
+        } else if t < SHIFT {
+            SHIFT - t
+        } else {
+            (left + h).min(p)
+        }
+    }
+
     /// What it is doing (a boss's hollow: by the tilt at its middle, never a warning).
     pub fn stage(&self, clock: f64, tilt: Option<Tilt>) -> Stage {
         match self.pull {
@@ -129,6 +163,16 @@ impl Hollow {
                     _ => Stage::Light,
                 }
             }
+        }
+    }
+
+    /// What it is doing at `x`, for a line that hangs there: a boss's hollow is light or heavy by
+    /// the side, and heavy (a straight line) while it is level.
+    pub fn stage_at(&self, x: f32, clock: f64, tilt: Option<Tilt>) -> Stage {
+        match (self.pull, tilt) {
+            (Pull::Scale, Some(t)) if t.weight_at(x) < 1.0 => Stage::Light,
+            (Pull::Scale, _) => Stage::Heavy,
+            _ => self.stage(clock, tilt),
         }
     }
 
@@ -187,9 +231,14 @@ pub fn hollows(zone: &ZoneDef) -> Vec<Hollow> {
 
 /// The weight of a player at `feet`: 1 outside every hollow; where two overlap, the one that
 /// pulls furthest from ordinary.
-pub fn weight_at(hollows: &[Hollow], feet: V2, clock: f64, tilt: Option<Tilt>) -> f32 {
+pub fn weight_at<'a>(
+    hollows: impl IntoIterator<Item = &'a Hollow>,
+    feet: V2,
+    clock: f64,
+    tilt: Option<Tilt>,
+) -> f32 {
     hollows
-        .iter()
+        .into_iter()
         .filter(|h| h.holds(feet))
         .map(|h| h.weight(feet.x, clock, tilt))
         .fold(
@@ -234,6 +283,34 @@ mod tests {
             last = w;
         }
         assert!(worst < 0.05, "{worst} in one frame");
+    }
+
+    #[test]
+    fn a_hop_waits_for_the_half_it_was_planned_in() {
+        let h = Hollow {
+            phase: 3.0,
+            ..turning()
+        };
+        let [light, heavy] = h.starts();
+        assert_eq!(h.weight(5.0, light, None), LIGHT);
+        assert_eq!(h.weight(5.0, heavy, None), HEAVY);
+        for (planned, w) in [(light, LIGHT), (heavy, HEAVY)] {
+            for i in 0..320 {
+                let now = 100.0 + f64::from(i) * 0.05;
+                let wait = h.wait(planned, now, 1.8);
+                assert!(wait <= 16.0);
+                let go = now + wait;
+                assert!(h.same_hop(planned, go + 1e-6, 1.8), "at {now}: {wait}");
+                // It weighs the same all the way.
+                assert!((h.weight(5.0, go + 1.7, None) - w).abs() < 0.01);
+            }
+        }
+        // A light one never turns: no waiting.
+        let l = Hollow {
+            pull: Pull::Light,
+            ..h
+        };
+        assert_eq!(l.wait(light, 3.0, 9.0), 0.0);
     }
 
     #[test]

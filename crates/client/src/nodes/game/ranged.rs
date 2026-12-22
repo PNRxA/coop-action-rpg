@@ -179,6 +179,11 @@ impl RangedSession {
             .map(Rc::new);
     }
 
+    /// A ranged weapon is in hand.
+    pub(super) fn wielded(&self) -> bool {
+        self.class.is_some()
+    }
+
     /// The weapon is up: aiming, drawing or just loosed (Up is a direction then, not "use").
     pub(super) fn aiming(&self) -> bool {
         self.class.is_some()

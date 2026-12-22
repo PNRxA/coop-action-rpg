@@ -1,0 +1,49 @@
+# Smoke stage "way-out": up the Prism Chimney from its shrine to the Rootwound,
+# as somebody without unlocks does it: a hop across, a hop up. (`--fixed-fps 60`: the same every time.)
+wait 5
+state start
+down Space
+key A 0.36
+wait 0.02
+up Space
+wait 0.45
+down Space
+key A 0.48
+wait 0.02
+up Space
+wait 0.45
+down Space
+wait 0.36
+up Space
+wait 0.45
+down Space
+key D 0.39
+wait 0.02
+up Space
+wait 0.45
+down Space
+wait 0.36
+up Space
+wait 0.45
+key A 0.09
+wait 0.2
+down Space
+key A 0.53
+wait 0.02
+up Space
+wait 0.45
+down Space
+wait 0.36
+up Space
+wait 0.45
+down Space
+key D 0.20
+wait 0.16
+up Space
+wait 0.45
+down Space
+wait 0.36
+up Space
+wait 1.95
+state end
+quit
