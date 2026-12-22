@@ -1,7 +1,8 @@
 # Checks.
 #
 # - every push to main / pull request: Rust (fmt, clippy, tests) and, in parallel, the "core"
-#   smoke stages (scripts/smoke.sh core); the art checks (tools/artgen/verify.py --reproduce). Docs-only changes skip them.
+#   smoke stages (scripts/smoke.sh core) and the art checks (tools/artgen/verify.py
+#   --reproduce). Docs-only changes skip them.
 # - nightly (and manual runs): the full smoke suite, split over two runners, and the perf
 #   budgets (release build, scripts/perf.sh --check budget) on a runner of their own.
 #
