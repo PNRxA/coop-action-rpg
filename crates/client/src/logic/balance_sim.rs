@@ -1115,7 +1115,8 @@ fn shooting_a_boss_is_no_shortcut() {
 
 /// The model against the pilot: the boss DPS shares it measured (docs/RANGED.md) are what
 /// [`model::played`] says, within 15% per family over the four bosses and per boss over the
-/// three families. Fails after a change to gear, trees or bosses that moves melee and ranged
+/// three families, the same bosses on both sides (the Counterpoise joins once it is measured).
+/// Fails after a change to gear, trees or bosses that moves melee and ranged
 /// apart: measure again (docs/RANGED.md, "Measuring again").
 #[test]
 fn the_model_says_what_the_pilot_measured() {
@@ -1131,12 +1132,15 @@ fn the_model_says_what_the_pilot_measured() {
         eprintln!("{what}: model {a:.2}, pilot {b:.2}");
         assert!((0.85..=1.15).contains(&(a / b)), "{what}: {a:.2} / {b:.2}");
     };
-    for (key, m) in MEASURED {
-        let s = &shares.iter().find(|s| s.0 == key).expect("simulated").1;
-        near(mean(&s[0]), mean(&m), key);
+    let measured = MEASURED.map(|(key, _)| {
+        let s = shares.iter().find(|s| s.0 == key).expect("simulated");
+        s.1[0]
+    });
+    for (s, (key, m)) in measured.iter().zip(MEASURED) {
+        near(mean(s), mean(&m), key);
     }
     for i in 0..3 {
-        let model = mean(&shares.iter().map(|s| s.1[0][i]).collect::<Vec<_>>());
+        let model = mean(&measured.iter().map(|s| s[i]).collect::<Vec<_>>());
         let pilot = mean(&MEASURED.map(|m| m.1[i]));
         near(model, pilot, ["bow", "arbalest", "sling"][i]);
     }
