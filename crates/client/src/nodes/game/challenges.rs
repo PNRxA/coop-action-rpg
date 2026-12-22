@@ -701,6 +701,7 @@ impl Game {
                 )));
             }
             let (right, color) = match (r.done, &r.paid_by) {
+                (true, None) => ("done, not paid".to_owned(), theme::good()),
                 (true, _) => ("done".to_owned(), theme::good()),
                 (_, Some(_)) => (format!("paid  {}/{}", r.progress, r.count), theme::COL_DIM),
                 _ => (format!("{}/{}", r.progress, r.count), theme::COL_TEXT),
@@ -924,14 +925,14 @@ impl Game {
                 });
                 if self.character.combat_level() < rules::pool::TRIALS_LEVEL {
                     let n = rules::pool::TRIALS_LEVEL;
-                    out.push(dim(format!("Best from Combat {n} on.")));
+                    out.push(dim(format!("Meant for Combat {n} and up.")));
                 }
                 out
             }
             Also::Sounding => {
                 let place = self.chal.well.clone().unwrap_or_default();
                 let n = self.challenges_fathom();
-                vec![
+                let mut out = vec![
                     title("This week's Sounding"),
                     norm(format!(
                         "Down the well in {place}. The rooms change every week."
@@ -940,11 +941,12 @@ impl Game {
                         0 => "You haven't cleared a fathom this week.".to_owned(),
                         n => format!("Deepest this week: fathom {n}."),
                     }),
-                    dim(format!(
-                        "Deepest ever: fathom {}.",
-                        self.character.sounding.best
-                    )),
-                ]
+                ];
+                let best = self.character.sounding.best;
+                if best > 0 {
+                    out.push(dim(format!("Deepest ever: fathom {best}.")));
+                }
+                out
             }
             Also::Deeper => vec![
                 title("Something deeper"),
@@ -1136,8 +1138,9 @@ impl Game {
             let zones = world.zones.values();
             let far = zones.max_by_key(|z| z.name.len());
             self.chal.well = far.map(|z| z.name.clone());
-            let kinds = crate::logic::compendium::ENEMY_KINDS.iter();
-            let kind = kinds.max_by_key(|(_, n)| n.len()).map_or("", |(k, _)| k);
+            let foes = self.chal.known.zones.iter().flat_map(|z| z.foes.keys());
+            let kind = foes.max_by_key(|k| bounties::kind_plural(k).len());
+            let kind = kind.cloned().unwrap_or_default();
             let mat = crate::logic::items::ITEM_DB
                 .iter()
                 .filter(|d| d.kind == crate::logic::items::ItemKind::Material)

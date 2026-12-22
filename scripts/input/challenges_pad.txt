@@ -1,0 +1,65 @@
+# Smoke stage "challenges-input" on a gamepad only: character menu -> Challenges -> the glint
+# shelf -> buy a dye, then the Bounty Board's tabs.
+wait 2.0
+pad 0                # Play
+wait 0.8
+pad 0
+wait 0.8
+pad 0                # Solo
+wait 4.0
+pad 4                # Back: the character menu
+wait 0.6
+focus
+pad 12
+wait 0.15
+pad 12
+wait 0.15
+pad 12
+wait 0.15
+pad 12
+wait 0.15
+pad 12
+wait 0.15
+pad 12
+wait 0.15
+pad 12
+wait 0.2
+focus                # the footer's 'Challenges'
+pad 0
+wait 0.8
+shot page
+check page
+pad 10               # RB: the glint shelf
+wait 0.6
+pad 12
+wait 0.2
+pad 12
+wait 0.2
+focus                # the first dye
+pad 0                # its buttons
+wait 0.4
+focus
+shot shelf_buy
+check shelf_buy
+pad 0                # buy it
+wait 0.6
+pad 1                # B: back to the game
+wait 0.6
+pad 11               # D-pad up at the notice board
+wait 0.8
+pad 10
+wait 0.5
+shot board
+check board
+pad 10
+wait 0.5
+shot board_shelf
+check board_shelf
+pad 9                # LB
+wait 0.5
+focus
+pad 1
+wait 0.6
+state closed
+log end
+quit

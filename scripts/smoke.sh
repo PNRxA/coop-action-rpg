@@ -1493,8 +1493,8 @@ stage_challenges-coop() {
 
 stage_challenges-input() {
   local K="$D/kb.log" R="$D/again.log" P="$D/pad.log"
-  local AT=(--zone=hub --challenge-day=20812)
-  gd --quit-after 12000 -- --input-script="$ROOT/scripts/input/challenges.txt" "${AT[@]}" --challenge-glints=130 --challenge-turn=38 --console="unlock map" --profile=chi >"$K" 2>&1
+  local AT=(--zone=hub --quest-at=37,19 --challenge-day=20812)
+  gd --quit-after 12000 -- --input-script="$ROOT/scripts/input/challenges.txt" "${AT[@]}" --challenge-glints=130 --challenge-turn=20 --console="unlock map" --profile=chi >"$K" 2>&1
   grep -q "\[input\] end" "$K" || fail "keys: the script did not finish"
   grep -q "\[ui\] station opened: Challenges" "$K" || fail "keys: the menu's button did not open the page"
   grep -qE "\[challenge\] bought dye/[a-z_]+ for (45|60|80) glints" "$K" || fail "keys: no dye bought"
