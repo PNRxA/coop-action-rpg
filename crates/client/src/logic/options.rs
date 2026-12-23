@@ -254,6 +254,11 @@ impl LaunchOptions {
             || self.ui_tour
     }
 
+    /// Whether a player at the title screen is what comes first (no flag, test or script).
+    pub fn into_menus(&self) -> bool {
+        !self.ready_made() && !self.frontend_test && self.console.is_none() && self.exec.is_none()
+    }
+
     /// File name of the character save for this profile.
     pub fn save_file_name(&self) -> String {
         match &self.profile {

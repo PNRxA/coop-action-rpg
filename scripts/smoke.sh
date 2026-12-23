@@ -132,6 +132,7 @@ market|240|core|the market on the server: the seller leaves, the server is kille
 market-crash|300||a client killed right after asking (putting up, buying, collecting) and right after a delivery was saved, and the server killed while they are away: after a restart exactly one owner and the price paid once
 stash-kill|300||a client killed (-9) at the stash before, between (either file first) and after the two saves of each kind of move, solo and on a server, then at random moments while two characters move things without pause (STASH_ROUNDS=160 of those), now and then with a torn file: after each restart both files together hold exactly what there was; a lost stash file is said and nothing is done again; one of a newer version takes nothing
 glint-kill|240||a client killed (-9) before, between (either file first) and after the two saves while challenges are paid and a dye, a look, a title and a furnishing are bought for glints: after a restart both files are as if nobody had died
+second-window|90||a second game on the same characters says so before it reads or writes anything: Quit (keys), Play anyway (keys, gamepad, mouse); a launch that skips the menus only logs it; after a kill -9 of the first one a new game starts as always
 chest|180||the friends' chest: put in, taken by a friend who joins later, a gift for somebody who is away, the log; a server without storage says so and takes nothing
 market-input|180||the market with real keys, a gamepad and the mouse: filters, buy, put up, another price, the chest
 coop-crowd|180||30 simulated players + 2 game clients in one zone: bandwidth per client and relay CPU; no errors
@@ -4421,6 +4422,41 @@ stash_lost() {
   stop_client "$PID" KILL
   [ "$(cat "$dir.account.json")" = '{"version": 99, "account": {}}' ] || fail "a newer stash file was written over"
   grep -q "$(grep '"coins"' <<<"$was" | head -1)" "$dir/ada.json" || fail "coins went into a stash that can't be saved"
+}
+
+stage_second-window() {
+  local A l again="\[game\] another running game has these characters"
+  gd --quit-after 900000 -- --solo --zone=hub --name=Ann --profile=sw >"$D/first.log" 2>&1 &
+  A=$!
+  wait_log "$D/first.log" "Session started (solo) as Ann" 100 || fail "the first game did not start"
+  ! grep -q "$again" "$D/first.log" || fail "the first game was warned"
+  window() { # script [flags...]
+    printf '%s\n' "wait 1" focus "check in_use" "$2" "wait 1" focus "clickon Quit" "wait 1" >"$D/$1.txt"
+    gd --quit-after 4000 -- --input-script="$D/$1.txt" --profile=sw >"$D/$1.log" 2>&1
+    grep -q "$again" "$D/$1.log" && grep -q "\[frontend\] screen InUse" "$D/$1.log" || fail "$1: the second window was not warned"
+    grep -m1 "\[input\] focus:" "$D/$1.log" | grep -q "'Quit'" || fail "$1: the safe choice is not in focus"
+    ! grep "\[ui-check\]" "$D/$1.log" | grep -v " 0 issue" || fail "$1: layout issues"
+    grep -q "\[frontend\] quit" "$D/$1.log" || fail "$1: did not quit by the button"
+    no_errors "$D/$1.log" || fail "errors in $1"
+  }
+  window quit "key Enter"
+  window back "key Escape"
+  for l in quit back; do
+    ! grep -q "\[frontend\] screen Title\|\[game\] character '\|\[econ\] account loaded" "$D/$l.log" || fail "$l: went on, or read the saves"
+  done
+  window keys "$(printf 'key Right\nkey Enter')"
+  window pad "$(printf 'pad 14\npad 0')"
+  window mouse "clickon Play anyway"
+  for l in keys pad mouse; do
+    grep -q "\[frontend\] plays anyway" "$D/$l.log" && grep -q "\[game\] character 'Ann'" "$D/$l.log" && grep -q "\[frontend\] screen Title" "$D/$l.log" || fail "$l: could not go on"
+  done
+  gd --quit-after 300 -- --solo --zone=hub --profile=sw >"$D/solo.log" 2>&1
+  grep -q "$again" "$D/solo.log" && grep -q "Session started (solo) as Ann" "$D/solo.log" || fail "a launch without menus was held up or not logged"
+  stop_client "$A" KILL
+  printf '%s\n' "wait 1" focus "clickon Quit" "wait 1" >"$D/after.txt"
+  gd --quit-after 4000 -- --input-script="$D/after.txt" --profile=sw >"$D/after.log" 2>&1
+  ! grep -q "$again" "$D/after.log" && grep -q "\[frontend\] screen Title" "$D/after.log" || fail "a killed game still counts as running"
+  for l in solo after; do no_errors "$D/$l.log" || fail "errors in $l"; done
 }
 
 stage_chest() {

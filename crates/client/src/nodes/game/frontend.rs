@@ -42,12 +42,16 @@ pub(super) enum FrontScreen {
     Connecting,
     Creator,
     Settings,
+    /// Another running game has the same characters.
+    InUse,
 }
 
 /// Front-end state on `Game` (outside sessions).
 #[derive(Default)]
 pub(super) struct FrontState {
     pub screen: FrontScreen,
+    /// Another running game has these characters, and the player hasn't said to go on.
+    pub in_use: bool,
     /// Modal over the character select.
     pub modal: Option<Modal>,
     /// The character in the making.
@@ -239,16 +243,52 @@ impl Game {
             FrontScreen::NewCharacter => self.fe_new_cancel(),
             FrontScreen::Connecting => self.cancel_join(),
             FrontScreen::Settings => self.settings_back(),
+            FrontScreen::InUse => self.quit_game(),
             _ => {}
         }
     }
 
     // -- title --------------------------------------------------------------------------------
 
+    /// The game is open twice on the same characters: quit, or go on all the same.
+    fn show_in_use(&mut self) {
+        let gd = self.to_gd();
+        let mut root = backdrop(0.0);
+        let (mut shade, mut col) = modal_frame("The game is already running");
+        for line in [
+            "Another window is open with these characters.",
+            "If you play in both, what you do in one can be lost.",
+        ] {
+            col.add_child(&outlined(line, theme::COL_TEXT, 8));
+        }
+        let quit = wide_button("Quit", 110.0);
+        quit.signals()
+            .pressed()
+            .connect_other(&gd, |g: &mut Self| g.quit_game());
+        let play = wide_button("Play anyway", 110.0);
+        play.signals().pressed().connect_other(&gd, |g: &mut Self| {
+            godot_print!("[frontend] plays anyway");
+            g.fe.in_use = false;
+            g.open_profiles();
+            g.show_title();
+        });
+        let mut row = hbox(4);
+        row.add_child(&quit);
+        row.add_child(&play);
+        col.add_child(&row);
+        footer(&mut shade);
+        root.add_child(&shade);
+        self.fe_set(FrontScreen::InUse, root);
+        quit.clone().call_deferred("grab_focus", &[]);
+    }
+
     pub(super) fn show_title(&mut self) {
         crate::nodes::audio::music(Some(crate::logic::audio::Track::Title));
         crate::nodes::audio::ambience(false);
         crate::nodes::audio::stop_loops();
+        if self.fe.in_use {
+            return self.show_in_use();
+        }
         let gd = self.to_gd();
         let mut root = backdrop(0.0);
         // The backdrop is painted dark behind the menu column. Over it: lantern glow, daylight

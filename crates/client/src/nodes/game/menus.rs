@@ -161,6 +161,10 @@ impl Menu {
 #[derive(Default)]
 pub(super) struct RpgState {
     pub store: Option<ProfileStore>,
+    /// The lock on its directory, held as long as the game runs (`ProfileStore::claim`).
+    pub claim: Option<std::fs::File>,
+    /// The single save of versions without profiles, if it is still there.
+    pub legacy_save: std::path::PathBuf,
     pub profile_id: Option<String>,
     pub menu: Option<Menu>,
     pub quit_requested: bool,
