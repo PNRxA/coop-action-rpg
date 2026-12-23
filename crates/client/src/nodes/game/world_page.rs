@@ -3,7 +3,7 @@
 //! only. What it says is in `logic/world_page.rs`.
 //!
 //! The list has as many row controls as fit and writes other players into them when it scrolls
-//! (a world knows up to 256): arrow keys / D-pad by row, left / right and Page keys by page, the
+//! (a world knows up to 512): arrow keys / D-pad by row, left / right and Page keys by page, the
 //! wheel and the scroll bar.
 //!
 //! Test hooks: `--world-page[=SECS]` opens it that long after joining (then logs `[world] ...`

@@ -664,9 +664,13 @@ impl Game {
 
     /// `--lodge-hostile`: layouts no honest client sends (they must be clamped, never crash).
     fn lodging_send_hostile(&mut self, s: &mut Session, k: u32) {
-        // Within the relay's message limit (k 1-3: the receivers must clamp it), or far over it
-        // (k 4: the relay drops the sender).
-        let (n, shown, text) = if k < 4 { (3000, 8, 2) } else { (6000, 40, 30) };
+        // As big as the relay passes on (k 1-2: the receivers must clamp it), too big for a layout (k 3:
+        // it goes no further), or far over the message limit (k 4: the relay drops the sender).
+        let (n, shown, text) = match k {
+            1 | 2 => (1100, 8, 2),
+            3 => (3000, 8, 2),
+            _ => (6000, 40, 30),
+        };
         let mut items: Vec<LodgingItem> = (0..n)
             .map(|i: u32| LodgingItem {
                 id: (i * 7919 % 70_000) as u16,

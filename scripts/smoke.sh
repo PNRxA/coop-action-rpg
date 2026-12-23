@@ -3454,6 +3454,7 @@ stage_lodge-hostile() {
   local H
   H=$(lodge_hash "$D/a.log" "\[lodge\] edits done")
   wait_log "$D/b.log" "\[lodge\] layout from #[0-9]*: .*hash=$H" 300 || fail "Bravo did not follow the real edit after the hostile layouts ($H)"
+  grep -q "\[lodge\] layout from #[0-9]*: rev=[0-9]*3000 " "$D/b.log" && fail "a layout too big to be one got through"
   grep -q "\[lodge\] note from Alpha: xxxx" "$D/b.log" || fail "the oversized note was not cut and kept"
   grep -qE "\[lodge\] note from Alpha: x{81}" "$D/b.log" && fail "an oversized note was kept whole"
   # Last, a layout over the relay's message limit: the relay drops Alpha, Bravo carries on.
