@@ -458,4 +458,7 @@ ICONS = [
     ("set_call_and_answer", "Call and Answer"),
     ("set_featherweight", "Featherweight"),
     ("set_close_shave", "Close Shave"),
+    ("gear_named_1730", "Candle Thief"),
+    ("gear_named_1731", "Long Shadow"),
+    ("gear_named_1732", "Yesterday's Coat"),
 ]

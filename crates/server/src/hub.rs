@@ -27,9 +27,10 @@ use std::time::{Duration, Instant};
 
 use coop_protocol::secure::{HostProof, Role, Transcript};
 use coop_protocol::{
-    Appearance, ClientMsg, EnemyAi, EntityId, EntityState, GameEvent, LodgingLayout, MarketSale,
-    PartyMember, Place, PlayerId, PlayerInfo, PublicId, RejectReason, ServerMsg, StoreInfo,
-    StoreReq, StoreState, Welcome, WorldPage, ZoneMemo, ZoneWelcome, is_run_zone, normalize_zone,
+    Appearance, ClientMsg, DuskRefusal, EnemyAi, EntityId, EntityState, GameEvent, LodgingLayout,
+    MarketSale, PartyMember, Place, PlayerId, PlayerInfo, PublicId, RejectReason, ServerMsg,
+    StoreInfo, StoreReq, StoreState, Welcome, WorldPage, ZoneMemo, ZoneWelcome, is_run_zone,
+    normalize_zone,
 };
 use tokio_tungstenite::tungstenite::Bytes;
 use tracing::{debug, info, warn};
@@ -84,6 +85,8 @@ struct Member {
     budget: (f32, Instant),
     /// Came in by an entrance for guests.
     guest: bool,
+    /// In a fight, as they say (`ClientMsg::Fighting`).
+    fighting: bool,
 }
 
 impl Member {
@@ -274,6 +277,12 @@ impl World {
         world_code != coop_protocol::DEFAULT_WORLD
             && k.core.password.is_none()
             && who.is_some_and(|w| !w.is_none() && w == k.core.founder)
+    }
+
+    /// How dark this world is (`Welcome::dusk`). One nobody keeps is as usual.
+    fn dusk(&mut self) -> u8 {
+        self.kept()
+            .map_or(0, |k| k.core.dusk.min(coop_protocol::store::MAX_DUSK))
     }
 
     fn kept(&mut self) -> Option<&mut Kept> {
@@ -758,6 +767,8 @@ pub(crate) struct Newcomer {
     pub transcript: Option<Transcript>,
     /// Came in by an entrance for guests, from there.
     pub guest: Option<SocketAddr>,
+    /// See `Identity::dusk`.
+    pub dusk: u8,
 }
 
 /// Why a join didn't happen.
@@ -769,6 +780,8 @@ pub(crate) enum JoinError {
     Password,
     /// Not as a guest: no place left, or removed.
     Guest(RejectReason),
+    /// The world is this dark, and they haven't said that they know.
+    Darker(u8),
 }
 
 fn frame(msg: &ServerMsg) -> Option<Bytes> {
@@ -962,6 +975,10 @@ impl Hub {
             {
                 return Err(JoinError::Password);
             }
+            let dusk = world.dusk();
+            if dusk > who.dusk {
+                return Err(JoinError::Darker(dusk));
+            }
             let id = PlayerId(self.next_id.fetch_add(1, Ordering::Relaxed));
             let me = Who {
                 player: who
@@ -1060,6 +1077,7 @@ impl Hub {
                     watching_market: false,
                     budget: (REQUESTS, Instant::now()),
                     guest: who.guest.is_some(),
+                    fighting: false,
                     level: None,
                     title: String::new(),
                     changed: false,
@@ -1082,6 +1100,7 @@ impl Hub {
                 store: self.store_info(world),
                 who: who_here.player,
                 proof,
+                dusk,
             });
             if let Some(b) = frame(&welcome) {
                 outbox.push_reliable(b);
@@ -1427,6 +1446,12 @@ impl Hub {
             }
             // (`lock_world`: the password has to be hashed first, away from this lock.)
             ClientMsg::LockWorld { .. } => {}
+            ClientMsg::SetDusk { step } => self.set_dusk(world, world_code, from, step),
+            ClientMsg::Fighting(on) => {
+                if let Some(m) = world.members.get_mut(&from) {
+                    m.fighting = on;
+                }
+            }
             ClientMsg::Hello { .. }
             | ClientMsg::WhichWorld { .. }
             | ClientMsg::Proof(_)
@@ -1635,6 +1660,65 @@ impl Hub {
             }
             self.world_page(world, world_code, id);
         });
+    }
+
+    /// The world's founder makes it darker, or lighter again (docs/DUSK.md). Not while anybody fights:
+    /// every foe outside the dives and trials starts over.
+    fn set_dusk(&self, world: &mut World, world_code: &str, from: PlayerId, step: u8) {
+        let step = step.min(coop_protocol::store::MAX_DUSK);
+        let Some(m) = world.members.get_mut(&from) else {
+            return;
+        };
+        if !m.may_ask() {
+            return;
+        }
+        let (me, by, outbox) = (m.who.player, m.info.name.clone(), m.outbox.clone());
+        let fighting = world.members.values().find(|m| m.fighting);
+        let fighting = fighting.map(|m| m.info.name.clone());
+        let trouble = self.trouble.load(Ordering::Relaxed);
+        let no = match world.kept() {
+            None => Some(DuskRefusal::NotKept),
+            Some(k)
+                if world_code == coop_protocol::DEFAULT_WORLD
+                    || me.is_none()
+                    || k.core.founder != me =>
+            {
+                Some(DuskRefusal::NotYours)
+            }
+            Some(_) if trouble => Some(DuskRefusal::NotKept),
+            Some(_) => fighting.map(|name| DuskRefusal::Fight { name }),
+        };
+        if let Some(why) = no {
+            if let Some(b) = frame(&ServerMsg::DuskRefused(why)) {
+                outbox.push_reliable(b);
+            }
+            return;
+        }
+        if world.dusk() != step
+            && let Some(k) = world.kept()
+        {
+            Arc::make_mut(&mut k.core).dusk = step;
+            world.keep_core(self.store(), world_code, Vec::new());
+            let occupied: HashSet<String> =
+                world.members.values().map(|m| m.zone.clone()).collect();
+            for (name, z) in &mut world.zones {
+                if is_run_zone(name) {
+                    continue;
+                }
+                if occupied.contains(name) {
+                    // (Its authority sends the new ones. The rest of the zone is as it was.)
+                    z.entities.clear();
+                } else {
+                    z.renew();
+                }
+            }
+            info!(world = world_code, player = from.0, step, "dusk");
+        }
+        if let Some(b) = frame(&ServerMsg::Dusk { step, by }) {
+            for m in world.members.values() {
+                m.outbox.push_reliable(b.clone());
+            }
+        }
     }
 
     fn world_page(&self, world: &mut World, world_code: &str, from: PlayerId) {
@@ -1900,6 +1984,7 @@ mod tests {
                 character: 0,
                 transcript: None,
                 guest: None,
+                dusk: 0,
             };
             let outbox = Arc::new(Outbox::default());
             let id = hub.join("w", who, outbox.clone(), None, None).unwrap();

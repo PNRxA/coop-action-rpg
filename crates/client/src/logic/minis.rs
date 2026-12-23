@@ -558,25 +558,35 @@ pub struct Spot {
 
 /// What a fresh start or a rest changes: `(spawner, its new kind)`. Rare ones that come back come
 /// back as the ordinary foe, and one of those that come back may be a rare one now, unless a rare one
-/// still stands in the zone.
+/// still stands in the zone. `stray`: in a darker world, another ordinary foe may stand there instead.
 pub fn recast(
     spots: &[Spot],
     roll: impl FnOnce(&[u32]) -> Option<(u32, &'static EnemyDef)>,
+    stray: impl Fn(&Spot) -> Option<&'static EnemyDef>,
 ) -> Vec<(u32, u16)> {
-    let one_stands = spots.iter().any(|s| !s.back && s.kind != s.ordinary);
+    let one_stands = spots.iter().any(|s| {
+        !s.back && s.kind != s.ordinary && catalog().kind(s.kind).is_some_and(EnemyDef::is_rare)
+    });
     let open: Vec<u32> = spots
         .iter()
         .filter(|s| s.back && s.open)
         .map(|s| s.id)
         .collect();
     let rare = if one_stands { None } else { roll(&open) };
+    // (Of every kind one stays: a quest may want it.)
+    let first = |s: &Spot| {
+        let same = spots.iter().filter(|o| o.ordinary == s.ordinary);
+        same.map(|o| o.id).min() == Some(s.id)
+    };
     spots
         .iter()
         .filter(|s| s.back)
         .filter_map(|s| {
             let kind = rare
                 .filter(|(at, _)| *at == s.id)
-                .map_or(s.ordinary, |(_, k)| k.id);
+                .map(|(_, k)| k)
+                .or_else(|| stray(s).filter(|_| s.open && !first(s)))
+                .map_or(s.ordinary, |k| k.id);
             (kind != s.kind).then_some((s.id, kind))
         })
         .collect()
@@ -748,29 +758,59 @@ mod tests {
         let r = rare(0);
         // Killed (or gone): it comes back as the ordinary foe.
         let fallen = [spot(1, r.id, true), spot(2, 1, true), spot(3, 1, false)];
-        assert_eq!(recast(&fallen, |_| None), [(1, 1)]);
+        assert_eq!(recast(&fallen, |_| None, |_| None), [(1, 1)]);
         // Another one's turn, among those that come back only.
         let next = rare(1);
-        let got = recast(&fallen, |open| {
-            assert_eq!(open, [1, 2]);
-            Some((2, next))
-        });
+        let got = recast(
+            &fallen,
+            |open| {
+                assert_eq!(open, [1, 2]);
+                Some((2, next))
+            },
+            |_| None,
+        );
         assert_eq!(got, [(1, 1), (2, next.id)]);
         // The same one again: nothing changes.
-        assert_eq!(recast(&fallen, |_| Some((1, r))), []);
+        assert_eq!(recast(&fallen, |_| Some((1, r)), |_| None), []);
     }
 
     #[test]
     fn at_most_one_rare_one_stands_in_a_zone() {
         let r = rare(2);
         let spots = [spot(1, r.id, false), spot(2, 1, true), spot(3, 1, true)];
-        assert_eq!(recast(&spots, |_| panic!("one stands already")), []);
+        assert_eq!(
+            recast(&spots, |_| panic!("one stands already"), |_| None),
+            []
+        );
         // Nobody stands in for a foe that isn't back yet, or where it may not.
         let spots = [spot(0, 1, true), spot(2, 1, false)];
-        recast(&spots, |open| {
+        let none = |open: &[u32]| {
             assert!(open.is_empty());
             None
-        });
+        };
+        recast(&spots, none, |_| None);
+    }
+
+    /// Darker worlds: strays stand in where a rare one could, beside it, and go again with a rest.
+    #[test]
+    fn strays_leave_room_for_a_rare_one() {
+        let r = rare(1);
+        let stray = catalog().by_name("cinderpot").unwrap();
+        let spots = [spot(0, 1, true), spot(1, 1, true), spot(2, 1, true)];
+        let got = recast(&spots, |_| Some((1, r)), |_| Some(stray));
+        assert_eq!(
+            got,
+            [(1, r.id), (2, stray.id)],
+            "never at 0, which isn't open"
+        );
+        let got = recast(&spots[1..], |_| None, |_| Some(stray));
+        assert_eq!(got, [(2, stray.id)], "one of a kind stays");
+        // One of them still standing is no rare one.
+        let spots = [spot(1, stray.id, false), spot(2, stray.id, true)];
+        let got = recast(&spots, |open| open.first().map(|i| (*i, r)), |_| None);
+        assert_eq!(got, [(2, r.id)]);
+        let spots = [spot(2, stray.id, true)];
+        assert_eq!(recast(&spots, |_| None, |_| None), [(2, 1)]);
     }
 
     #[test]

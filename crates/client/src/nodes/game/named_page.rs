@@ -6,7 +6,6 @@ use godot::prelude::*;
 
 use super::Game;
 use super::station::{Entry, Key};
-use crate::logic::balance::balance;
 use crate::logic::enemy_ai::{EnemyDef, enemy_def};
 use crate::logic::minis;
 use crate::nodes::sheet_sprite::{self, ENEMIES_MANIFEST};
@@ -125,7 +124,7 @@ impl Game {
                     let known = n > 0 || self.acct().compendium.zones.contains(*z);
                     let name = world?.zone(z)?.name.clone();
                     Some(if known {
-                        format!("{name} (level {})", balance().zone_level(z))
+                        format!("{name} (level {})", crate::logic::dusk::foe_level(z))
                     } else {
                         "Somewhere you haven't been".to_owned()
                     })

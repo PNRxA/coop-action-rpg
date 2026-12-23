@@ -1495,6 +1495,7 @@ impl Game {
             self.send_enemy_hit_ex(s, seq, eid, damage, crit, knock, Some(limning(None, 0)));
             return false;
         }
+        Self::named_goes_on(s, eid, damage);
         let light = b.worth < 1.0 && !b.special;
         let weight = if b.special {
             1.1

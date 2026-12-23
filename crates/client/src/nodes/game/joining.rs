@@ -118,6 +118,7 @@ impl Game {
 
     /// Opens our own world for friends, and goes in. (`keep`: see `Game::online_host`.)
     pub(super) fn begin_host(&mut self, keep: bool) {
+        self.online_note_agreed();
         self.ready_to_play();
         self.fe.join_error = None;
         self.online_note_failed(None);
@@ -335,8 +336,14 @@ impl Game {
                 NetEvent::Message(ServerMsg::Rejected(reason)) => {
                     godot_print!("[net] rejected: {reason:?}");
                     let password = matches!(reason, RejectReason::Password { .. });
-                    let text = online::refusal(reason, &j.trip.target, &j.host);
+                    let refused = online::refusal(reason, &j.trip.target, &j.host);
                     let failed = Failed::refused(j.trip.clone(), password);
+                    let dark = self.dusk_refusal(&reason);
+                    let failed = Failed {
+                        dark: dark.as_ref().map(|(step, _)| *step),
+                        ..failed
+                    };
+                    let text = dark.map_or(refused, |(_, text)| text);
                     return self.join_failed(text, Some(failed));
                 }
                 NetEvent::TheWorld { code, host, .. } if code.is_empty() => {

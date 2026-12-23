@@ -2,7 +2,7 @@
 //! (`nodes/game/named.rs`) tells it what happens and carries out what it says; nothing here knows the
 //! engine or the network.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, VecDeque};
 
 use super::{Power, SetId, Worn};
 use crate::logic::math::V2;
@@ -72,6 +72,20 @@ const THROUGH_EVERY: f32 = 1.5;
 pub const STANDIN_SECS: f32 = 2.0;
 pub const STANDIN_EVERY: f32 = 12.0;
 pub const STANDIN_RADIUS: f32 = 160.0;
+
+/// Candle Thief: how long a stolen gift lasts, a stolen shell and fire.
+pub const THEFT_SECS: i32 = 8;
+pub const THEFT_SHELL: i32 = 60;
+pub const THEFT_BURST_PCT: i32 = 160;
+/// Long Shadow: how far a felling blow goes on, and with what.
+pub const REACH: f32 = 80.0;
+pub const REACH_PCT: i32 = 60;
+/// Yesterday's Coat: the share of our health a blow must cost, how far back, how often.
+pub const REWIND_SHARE: i32 = 25;
+pub const REWIND_BACK: i32 = 2;
+pub const REWIND_EVERY: i32 = 20;
+/// Between two looks at where we stand.
+const TRAIL_STEP: f32 = 0.25;
 
 // Sets.
 pub const BELL_EVERY: i32 = 18;
@@ -165,6 +179,10 @@ pub struct Fighter {
     slips: HashMap<u32, (u8, f32)>,
     blows: u32,
     cue_cd: f32,
+    rewind_cd: f32,
+    /// Where we stood, newest last (one every [`TRAIL_STEP`], the last [`REWIND_BACK`] seconds).
+    trail: VecDeque<V2>,
+    trail_t: f32,
     echo_t: f32,
     /// Blows landed without touching the ground.
     pub lift: u8,
@@ -219,6 +237,7 @@ impl Fighter {
 
     /// Another zone: nobody there knows us.
     pub fn new_zone(&mut self) {
+        self.trail.clear();
         self.shade = None;
         self.slips.clear();
         self.through.clear();
@@ -240,6 +259,7 @@ impl Fighter {
             &mut self.standin_cd,
             &mut self.welcome_cd,
             &mut self.cue_cd,
+            &mut self.rewind_cd,
         ] {
             *t = (*t - dt).max(0.0);
         }
@@ -257,6 +277,8 @@ impl Fighter {
         self.rest += dt;
         out.ready =
             w.has(Power::Pause) && before < PAUSE_SECS && self.rest >= PAUSE_SECS && b.fighting;
+
+        self.stood(b, dt);
 
         // Falls.
         if b.held {
@@ -467,6 +489,43 @@ impl Fighter {
         Some((DOOR_BASE + DOOR_PER_TILE * (fall / super::TILE) as i32).min(DOOR_MOST))
     }
 
+    fn stood(&mut self, b: Body, dt: f32) {
+        self.trail_t += dt;
+        if self.trail_t < TRAIL_STEP || !b.on_floor || b.held {
+            return;
+        }
+        self.trail_t = 0.0;
+        // (Carried off by a door, a gate or a friend: what was before is somewhere else.)
+        if self
+            .trail
+            .back()
+            .is_some_and(|p| (*p - b.feet).length() > 120.0)
+        {
+            self.trail.clear();
+        }
+        self.trail.push_back(b.feet);
+        while self.trail.len() > (REWIND_BACK as f32 / TRAIL_STEP) as usize {
+            self.trail.pop_front();
+        }
+    }
+
+    /// A blow is about to cost `cost` of `max` health: where Yesterday's Coat puts us instead.
+    pub fn rewinds(&mut self, w: &Worn, cost: i32, max: i32) -> Option<V2> {
+        let heavy = i64::from(cost) * 100 >= i64::from(max) * i64::from(REWIND_SHARE);
+        if !w.has(Power::Yesterday) || !heavy || self.rewind_cd > 0.0 {
+            return None;
+        }
+        let to = self.trail.front().copied()?;
+        self.trail.clear();
+        self.rewind_cd = REWIND_EVERY as f32;
+        Some(to)
+    }
+
+    /// The Candle Thief covers itself like the elite did.
+    pub fn covered(&mut self) {
+        self.stout_t = self.stout_t.max(THEFT_SECS as f32);
+    }
+
     /// A light of ours was struck out: whether Call and Answer pays for it (not for every foe of a crowd).
     pub fn cued(&mut self) -> bool {
         let pays = self.cue_cd <= 0.0;
@@ -516,6 +575,14 @@ pub mod sign {
     /// The second blow of an echo.
     pub const ECHO: u8 = 114;
 
+    /// Back to where the sender stood (from `pos`, and to there).
+    pub const REWIND: u8 = 115;
+    /// A felling blow goes on.
+    pub const REACH: u8 = 116;
+    /// The Candle Thief at work, and its fire.
+    pub const THEFT: u8 = 117;
+    pub const FIRE: u8 = 118;
+
     pub const LAST: u8 = 139;
 
     pub const fn is(num: u8) -> bool {
@@ -543,6 +610,9 @@ pub mod sign {
             SHAVE => "Close Shave",
             MOTE => "Lamplit Apron",
             ECHO => "Echo",
+            REWIND => "Yesterday's Coat",
+            REACH => "Long Shadow",
+            THEFT | FIRE => "Candle Thief",
             _ => "named gear",
         }
     }
@@ -560,6 +630,10 @@ pub mod sign {
             FEATHERS => "named_feathers",
             SHAVE => "named_glint",
             ECHO => "named_echo",
+            REWIND => "named_rewind",
+            REACH => "named_reach",
+            THEFT => "named_theft",
+            FIRE => "named_shell_burst",
             _ => "",
         }
     }

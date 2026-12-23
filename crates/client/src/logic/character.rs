@@ -152,6 +152,9 @@ pub struct Character {
     /// within save v5 (older saves load with none).
     #[serde(skip_serializing_if = "crate::logic::named::source::NamedSave::is_empty")]
     pub named: crate::logic::named::source::NamedSave,
+    /// How dark this character's own world is, the one played alone (docs/DUSK.md).
+    #[serde(skip_serializing_if = "usual")]
+    pub dusk: u8,
     /// The last moves between this save and the account's. A defaulted field within save v5
     /// (older saves load with none).
     #[serde(skip_serializing_if = "crate::logic::ledger::CharLog::is_empty")]
@@ -171,6 +174,11 @@ impl Default for Character {
     fn default() -> Self {
         Self::new("Wanderer")
     }
+}
+
+/// The usual world, like in every save from before there were others.
+fn usual(dusk: &u8) -> bool {
+    *dusk == 0
 }
 
 impl Character {
@@ -208,6 +216,7 @@ impl Character {
             minis_owed: Vec::new(),
             toll_held: 0,
             named: crate::logic::named::source::NamedSave::default(),
+            dusk: 0,
             ledger: crate::logic::ledger::CharLog::default(),
         };
         for def in [101, 301, 401] {

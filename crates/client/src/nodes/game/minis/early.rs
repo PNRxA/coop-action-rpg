@@ -95,7 +95,7 @@ impl Game {
             let e = e.bind();
             own_early::takes_toll(e.brain()).then(|| (*id, e.center()))
         });
-        let level = crate::logic::balance::balance().zone_level(&s.zone.zone_id);
+        let level = crate::logic::dusk::foe_level(&s.zone.zone_id);
         let n = own_early::toll(self.character.coins, level);
         let Some((id, at)) = taker.filter(|_| n > 0) else {
             return;

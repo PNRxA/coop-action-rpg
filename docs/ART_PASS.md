@@ -69,9 +69,9 @@ like the gates (`biome_sheet` in `nodes/props.rs`). A new biome shows the ruins'
 | Portraits | 15 | 15 |
 | UI kit | 11 | 11 |
 | Paper doll | 14 | 14 |
-| Icons | 33 | 33 |
+| Icons | 34 | 34 |
 | Title screen | 1 | 1 |
-| Effects | 102 | 102 |
+| Effects | 123 | 123 |
 | Companions | 23 | 23 |
 | Lodgings | 5 | 5 |
 
@@ -357,19 +357,19 @@ like the gates (`biome_sheet` in `nodes/props.rs`). A new biome shows the ruins'
 
 | Asset | Amount | Status | Session |
 | --- | --- | --- | --- |
-| cape | 31 variants x 128 frames | **done** | doll |
+| cape | 36 variants x 128 frames | **done** | doll |
 | hair_back | 15 variants x 128 frames | **done** | doll |
 | body | 10 variants x 128 frames | **done** | doll |
-| bottom | 32 variants x 128 frames | **done** | doll |
-| top | 49 variants x 128 frames | **done** | doll |
+| bottom | 35 variants x 128 frames | **done** | doll |
+| top | 54 variants x 128 frames | **done** | doll |
 | hip | 18 variants x 128 frames | **done** | doll |
 | face | 21 variants x 128 frames | **done** | doll |
 | mouth | 20 variants x 128 frames | **done** | doll |
 | brows | 10 variants x 128 frames | **done** | doll |
 | face_acc | 19 variants x 128 frames | **done** | doll |
 | hair | 34 variants x 128 frames | **done** | doll |
-| headgear | 50 variants x 128 frames | **done** | doll |
-| weapon | 80 variants x 128 frames | **done** | doll |
+| headgear | 55 variants x 128 frames | **done** | doll |
+| weapon | 94 variants x 128 frames | **done** | doll |
 | ui/cosmetics thumbs (derived) | 302 cells | **done** | doll |
 
 ### Icons
@@ -407,8 +407,9 @@ like the gates (`biome_sheet` in `nodes/props.rs`). A new biome shows the ruins'
 | coat_* | 3 cells | **done** | icons |
 | bomb_* | 6 cells | **done** | icons |
 | recipe_note | 1 cells | **done** | icons |
-| gear_* | 52 cells | **done** | icons |
+| gear_* | 84 cells | **done** | icons |
 | glint | 1 cells | **done** | icons |
+| set_* | 5 cells | **done** | icons |
 
 ### Title screen
 
@@ -447,6 +448,7 @@ like the gates (`biome_sheet` in `nodes/props.rs`). A new biome shows the ruins'
 | dash_puff | 4 frames | **done** | effects |
 | death_poof | 6 frames | **done** | effects |
 | discovery | 6 frames | **done** | effects |
+| dusk_fall | 8 frames | **done** | effects |
 | enemy_spawn | 6 frames | **done** | effects |
 | glint_rich | 6 frames | **done** | effects |
 | glow_bright | 6 frames | **done** | effects |
@@ -473,6 +475,26 @@ like the gates (`biome_sheet` in `nodes/props.rs`). A new biome shows the ruins'
 | loot_beam | 16 frames | **done** | effects |
 | loot_drop | 24 frames | **done** | effects |
 | mend_channel | 16 frames | **done** | effects |
+| named_axe | 4 frames | **done** | effects |
+| named_brace | 3 frames | **done** | effects |
+| named_drop | 6 frames | **done** | effects |
+| named_echo | 5 frames | **done** | effects |
+| named_feathers | 6 frames | **done** | effects |
+| named_glint | 5 frames | **done** | effects |
+| named_hold | 4 frames | **done** | effects |
+| named_knock | 5 frames | **done** | effects |
+| named_mark | 5 frames | **done** | effects |
+| named_mend | 6 frames | **done** | effects |
+| named_mote | 4 frames | **done** | effects |
+| named_quake | 6 frames | **done** | effects |
+| named_reach | 6 frames | **done** | effects |
+| named_rewind | 8 frames | **done** | effects |
+| named_shade | 4 frames | **done** | effects |
+| named_shade_cut | 5 frames | **done** | effects |
+| named_shell_burst | 6 frames | **done** | effects |
+| named_standin | 4 frames | **done** | effects |
+| named_theft | 7 frames | **done** | effects |
+| named_wings | 4 frames | **done** | effects |
 | needle | 20 frames | **done** | effects |
 | pickup_sparkle | 4 frames | **done** | effects |
 | ping_marks | 16 frames | **done** | effects |

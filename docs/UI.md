@@ -151,6 +151,9 @@ over the list (one row shorter then): Up from Close leads to it, once the list s
 What was typed as the world (`code#password`) is shown only in its field; everything else, logs too,
 uses `Session::world_code`.
 
+**Darker worlds** (`nodes/game/dusk.rs`, words in `logic/dusk.rs`, [DUSK.md](DUSK.md)): a station screen without a station, from the
+pause menu: a row for each step, what it means beside it, one button for whoever may choose.
+
 **Host's window** (`nodes/game/host_window.rs`, words in `logic/online_page.rs`, [HOST_ONLINE.md](HOST_ONLINE.md)): from the last row of the Party
 window, where closing it leads back to. It looks four times a second: pings are written in place, anything else builds it anew with the same control in focus (each has a
 name, `Builder::keep`; *Copy code*, gone while a new code is on its way, gets it back). The Party window's row is kept up to date as often. A question takes the window's place, so the focus can't leave it. **Play menu** (`nodes/game/play_menu.rs`): a chooser with a page behind each way; a

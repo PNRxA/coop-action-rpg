@@ -9,6 +9,7 @@ use super::{made, of, pieces};
 use crate::logic::balance::balance;
 use crate::logic::character::Character;
 use crate::logic::compendium::Compendium;
+use crate::logic::dusk;
 use crate::logic::items::{DefId, Item};
 use crate::logic::loot::Rng;
 use crate::logic::world::WorldDef;
@@ -24,9 +25,11 @@ pub enum Source {
     Zone(&'static str),
     Trials,
     Sounding,
+    /// Any act boss in a world at least this dark (`logic/dusk.rs`).
+    Dusk(u8),
 }
 
-use Source::{Boss, Mini, Rare, Sounding, Trials, Zone};
+use Source::{Boss, Dusk, Mini, Rare, Sounding, Trials, Zone};
 
 /// The odds at a source: a try brings a piece with `per_mille`; after `sure` tries without one the next
 /// comes in any case.
@@ -42,7 +45,7 @@ pub const ELITE_TRIES: u16 = 5;
 pub const SOUNDING_FROM: u16 = 3;
 
 /// Which piece comes from where, and the rumour of it before its source is known.
-pub const SOURCES: [(DefId, Source, &str); 29] = [
+pub const SOURCES: [(DefId, Source, &str); 32] = [
     (
         1701,
         Rare("cutpurse"),
@@ -188,6 +191,21 @@ pub const SOURCES: [(DefId, Source, &str); 29] = [
         Mini("ferrymaster"),
         "The ferryman lets his coat stand in for him when the fare is late.",
     ),
+    (
+        1730,
+        Dusk(1),
+        "Where a world is let go dark, someone collects its candle ends.",
+    ),
+    (
+        1731,
+        Dusk(2),
+        "By night the great ones cast a shadow that gets there before them.",
+    ),
+    (
+        1732,
+        Dusk(3),
+        "On nights without a moon it is hard to say which day it is. A tailor made use of that.",
+    ),
 ];
 
 impl Source {
@@ -206,6 +224,7 @@ impl Source {
             Zone(z) => format!("zone/{z}"),
             Trials => "trials".to_owned(),
             Sounding => "sounding".to_owned(),
+            Dusk(n) => format!("dusk/{n}"),
         }
     }
 
@@ -217,6 +236,7 @@ impl Source {
             Zone(_) => (6, 300),
             Trials => (200, 8),
             Sounding => (60, 30),
+            Dusk(_) => (150, 8),
         };
         Odds { per_mille, sure }
     }
@@ -236,6 +256,7 @@ impl Source {
             Zone(z) => world.zone(z).map_or(z.to_owned(), |z| z.name.clone()),
             Trials => "The Lantern Trials".to_owned(),
             Sounding => "The Sounding".to_owned(),
+            Dusk(n) => format!("{} and darker", dusk::step(n).name),
         }
     }
 
@@ -248,6 +269,10 @@ impl Source {
             Rare(_) => format!("Catch {p}. A rest may bring one out."),
             Zone(_) => format!("Any foe in {p}; an elite counts as {ELITE_TRIES}."),
             Trials => "Finish a trial that pays.".to_owned(),
+            Dusk(n) => format!(
+                "Beat any act\'s boss in a world as dark as {} or darker.",
+                dusk::step(n).name
+            ),
             Sounding => format!("Clear fathoms, from the {SOUNDING_FROM}rd down."),
         }
     }
@@ -262,6 +287,7 @@ impl Source {
             Zone(z) => book.zones.contains(z),
             Trials => !c.trials.bests.is_empty(),
             Sounding => c.sounding.best > 0,
+            Dusk(n) => c.named.dark >= n,
         }
     }
 }
@@ -274,11 +300,13 @@ pub struct NamedSave {
     pub tries: BTreeMap<String, u16>,
     /// What dropped for this character (or came to it): not before the others of its source again.
     pub had: BTreeSet<DefId>,
+    /// The darkest world it has been in.
+    pub dark: u8,
 }
 
 impl NamedSave {
     pub fn is_empty(&self) -> bool {
-        self.tries.is_empty() && self.had.is_empty()
+        self.tries.is_empty() && self.had.is_empty() && self.dark == 0
     }
 
     pub fn tries_at(&self, src: Source) -> u16 {
@@ -395,7 +423,7 @@ pub fn odds_line(src: Source, tries: u16) -> String {
     let o = src.odds();
     let one_in = (1000 + o.per_mille / 2) / o.per_mille.max(1);
     let what = match src {
-        Boss(_) | Mini(_) => ("win", "wins"),
+        Boss(_) | Mini(_) | Dusk(_) => ("win", "wins"),
         Rare(_) => ("catch", "catches"),
         Zone(_) => ("foe", "foes"),
         Trials => ("run", "runs"),

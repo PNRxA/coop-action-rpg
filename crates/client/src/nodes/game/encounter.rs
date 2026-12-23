@@ -202,7 +202,7 @@ impl Game {
     }
 
     /// Launches a projectile owned by enemy `owner` (authority) and tells the zone.
-    fn enc_fire(
+    pub(super) fn enc_fire(
         &mut self,
         s: &mut Session,
         owner: EntityId,
@@ -579,7 +579,12 @@ impl Game {
             let roll_seed = elite_roll(elite_seed, seed, id.0, lives);
             // The Sounding's Elite Tide: every third spawner is an elite.
             let tide = tide_rule && id.0.is_multiple_of(3);
-            tuning.roll(roll_seed, players, forced || all || tide)
+            let dusk = if crate::logic::dusk::reaches(&s.zone.zone_id) {
+                crate::logic::dusk::now()
+            } else {
+                0
+            };
+            tuning.roll(roll_seed, players, forced || all || tide, dusk)
         };
         e.bind_mut().set_elite(elite);
         let base = e.bind().base_max_hp();
@@ -1270,8 +1275,15 @@ impl Game {
             self.grant_kill_rewards_for(s, Some(eid), xp, None, 1, false, pos);
             return;
         };
+        // (What it leaves is never above the usual world's best, however dark this one is.)
+        let level = if crate::logic::dusk::reaches(&s.zone.zone_id) {
+            crate::logic::dusk::loot_cap(level)
+        } else {
+            level
+        };
         if !super::dev::is_dev_enemy(eid) {
-            self.named_foe_fell(s, pos);
+            let what = s.enemies.get(&eid).map(|e| e.bind().elite());
+            self.named_foe_fell(s, what.unwrap_or_default(), pos);
         }
         if self.mini_kill(s, eid, pos) {
             return;
@@ -1316,6 +1328,7 @@ impl Game {
                 "First victory over {}! A rare spoil awaits.",
                 the_name(&name, false)
             ));
+            Self::dusk_story_over(s, kind);
         } else {
             s.toast(format!("{} falls again.", the_name(&name, true)));
         }

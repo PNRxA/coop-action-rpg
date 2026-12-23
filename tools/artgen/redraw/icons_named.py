@@ -1,4 +1,4 @@
-"""Named gear (docs/NAMED_GEAR.md): the 29 pieces, each the same object as its look in doll_named.py, and the
+"""Named gear (docs/NAMED_GEAR.md): the 32 pieces, each the same object as its look in doll_named.py, and the
 marks of the five sets. The keys are the pieces' item ids."""
 from __future__ import annotations
 
@@ -6,6 +6,8 @@ from icon_kit import *  # noqa: F401,F403
 from redraw.icons_dusk import art
 from redraw.icons_minis import IRON, STRAW
 from redraw.icons_ranged import both
+
+INDIGO = ramp("191338", "31246a", "4b3d9a", "6c62c2", "a09ade", "dcdcf8")
 
 WEAPONS = {
     # The Other Hand: it helps.
@@ -376,6 +378,60 @@ ARMOUR = {
 .hi..2333d34.jk
 .....2333#34
 .....2223334
+"""),
+    # Candle Thief: one is still lit.
+    "1730": (key(n0=INDIGO, a=PAPER, g=EMBER), """
+.
+......33344
+....333444445
+....3333.34445
+.c.333..334445
+..c33....33445
+..c.2....3344.k
+.c..b....334#jl
+......ee.334#jk
+......de.334#de
+....d.de#dd##de
+....d#de#de#de
+...bbbccccdddde
+.....2333###
+.....2233344
+"""),
+    # Long Shadow: it goes on by itself.
+    "1731": (key(n0=NAVY, a=STAR, g=GOLD), """
+.
+.....3...44
+....33#de.44
+....32de##34
+....32dd##34
+...3222dee234
+...322#jk#234
+...3221jj1223
+..322122122234
+..321221221223
+..321221221223
+.3221221221223
+.322.22..22.22
+.32..12..12..2
+.2...1....2..2
+"""),
+    # Yesterday's Coat: one half of it has not happened yet.
+    "1732": (key(n0=CLOTH, a=ASH, g=GOLD, A=BONE), """
+.
+.....cc445
+...ccdb3444
+..cccdd34444
+.bccddd344444
+.bccddd344.44
+.bb.ihhi44.34
+.bb.hEFFj4.34
+.33.hEEFj4.34
+.bb.hDEEi4.34
+....3hhi444
+...c33d34444
+...ccdd34444
+...cccd34445
+...b.cd33344
 """),
 }
 

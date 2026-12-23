@@ -24,7 +24,6 @@ use godot::classes::{
 use godot::prelude::*;
 
 use super::{Game, Session};
-use crate::logic::balance::balance;
 use crate::logic::enemy_ai::defs::online_elite_seed;
 use crate::logic::inbound;
 use crate::logic::level::Level;
@@ -426,6 +425,11 @@ pub(super) fn progress_path(character_save: &std::path::Path) -> PathBuf {
 }
 
 impl ZoneFlow {
+    /// Alone: what other zones were left like is no longer true.
+    pub(super) fn forget_zones(&mut self) {
+        self.memory.retain(|z, _| coop_protocol::is_run_zone(z));
+    }
+
     /// Loads the world and picks the entry zone (command line, then the save, then the start).
     pub fn new(world_root: &mut Gd<Node2D>, code: &str, character_save: &std::path::Path) -> Self {
         let mut world = world_def();
@@ -870,7 +874,7 @@ impl Game {
         load_marks.push(("lighting", load_t0.elapsed()));
         let belts = s.zone.props.as_ref().and_then(ZoneProps::conveyor_centre);
         crate::nodes::audio::set_loop("conveyor", "hazard_conveyor", belts, false);
-        let level = balance().zone_level(id);
+        let level = crate::logic::dusk::foe_level(id);
         for (i, (spawn, home)) in zone.enemy_spawners().into_iter().enumerate() {
             // Test hook `--enemies=<kind>`: every (non-minion) spawner spawns that kind.
             let kind = match &self.opts.enemies {
@@ -885,22 +889,7 @@ impl Game {
             let e = spawner_enemy(zone, &mut root, level, eid, kind_id, &spawn, home);
             s.enemies.insert(eid, e);
         }
-        // The zone's mini-boss, asleep in its place (docs/MINIBOSSES.md).
-        let forced = self.mini_forced(zone);
-        if let Some((kind, home)) = forced.as_ref().or(zone.miniboss.as_ref())
-            && let Some(kind_id) = enemy_kind_id(kind)
-        {
-            let mut e = EnemyNode::new_alloc();
-            root.add_child(&e);
-            let eid = EntityId(crate::logic::minis::MINI_ID);
-            let info = SpawnInfo {
-                level,
-                ..Default::default()
-            };
-            e.bind_mut().setup(eid, kind_id, *home, info);
-            e.bind_mut().set_bounds(16.0, zone.pixel_size().x - 16.0);
-            s.enemies.insert(eid, e);
-        }
+        self.mini_place(s, zone, &mut root);
         // World events: the zone's dormant event creatures (`game/coop_event.rs`).
         self.wev_build_pool(s, &mut root);
         // Lantern Trials: the lantern, the altar, plates, tethers (`game/trials.rs`).
@@ -1004,7 +993,10 @@ impl Game {
         crate::nodes::notices::log("zone", &zone.name);
         // Nothing else tells how strong the foes of a place are; the story leads into places far
         // above a new character. (Said once a session for each.)
-        let (foes, mine) = (balance().zone_level(id), self.character.combat_level());
+        let (foes, mine) = (
+            crate::logic::dusk::foe_level(id),
+            self.character.combat_level(),
+        );
         if !room
             && crate::logic::party::far_above(foes, mine)
             && s.zone.warned.insert(id.to_owned())

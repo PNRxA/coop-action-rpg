@@ -71,6 +71,8 @@ static RESPAWN_OVERRIDE: AtomicU32 = AtomicU32::new(0);
 /// id when it enters a zone, so they agree without messages.
 static ROOM_HP: AtomicU32 = AtomicU32::new(0);
 static ROOM_DMG: AtomicU32 = AtomicU32::new(0);
+/// A boss's health, in darker worlds only (no run has one).
+static ROOM_BOSS: AtomicU32 = AtomicU32::new(0);
 static ROOM_SPEED: AtomicU32 = AtomicU32::new(0);
 static ROOM_RESPAWN: AtomicU32 = AtomicU32::new(0);
 
@@ -86,9 +88,19 @@ pub fn set_room_rules(s: Option<&super::sounding::Scaling>) {
         None => (0.0, 0.0, 0.0, 0.0),
     };
     ROOM_HP.store(hp.to_bits(), Ordering::Relaxed);
+    ROOM_BOSS.store(0, Ordering::Relaxed);
     ROOM_DMG.store(dmg.to_bits(), Ordering::Relaxed);
     ROOM_SPEED.store(speed.to_bits(), Ordering::Relaxed);
     ROOM_RESPAWN.store(respawn.to_bits(), Ordering::Relaxed);
+}
+
+/// The rules of a zone of a darker world (docs/DUSK.md): health and harm only. It is no run: the fallen
+/// come back with a rest, as anywhere.
+pub fn set_dusk_rules(hp: f32, harm: f32, boss_hp: f32) {
+    set_room_rules(None);
+    ROOM_BOSS.store(boss_hp.to_bits(), Ordering::Relaxed);
+    ROOM_HP.store(hp.to_bits(), Ordering::Relaxed);
+    ROOM_DMG.store(harm.to_bits(), Ordering::Relaxed);
 }
 
 fn room_mul(a: &AtomicU32) -> f32 {
@@ -666,6 +678,8 @@ pub struct EnemyBrain {
     /// A splicer's line holds on it: hits do [`splicer::TIED_PCT`] % (every client sets it each
     /// frame from the splicers' replicated state; not on the wire itself).
     pub tied: bool,
+    /// A Warding elite stands near ([`crate::logic::dusk::WARD_RADIUS`]).
+    pub warded: bool,
     pub hp: i32,
     /// Current max HP (kind x level x elite, scaled for the number of players).
     pub max_hp: i32,
@@ -741,6 +755,7 @@ impl EnemyBrain {
             elite: Elite::None,
             shield: 0,
             tied: false,
+            warded: false,
             hp: 1,
             max_hp: 1,
             facing: -1,
@@ -820,11 +835,12 @@ impl EnemyBrain {
     /// Unscaled max HP: kind x level x elite.
     pub fn base_max_hp(&self) -> i32 {
         let hp = catalog().level_scaling.hp(self.def.hp, self.level);
-        let hp = if self.def.is_boss() {
-            hp
+        let mul = if self.def.is_boss() {
+            &ROOM_BOSS
         } else {
-            ((hp as f32) * room_mul(&ROOM_HP)).round() as i32
+            &ROOM_HP
         };
+        let hp = ((hp as f32) * room_mul(mul)).round() as i32;
         if self.elite.is_elite() {
             ((hp as f32) * Self::catalog_elite().hp_mul).round() as i32
         } else {
@@ -1037,7 +1053,10 @@ impl EnemyBrain {
 
     /// What `damage` with this knockback is worth on it: a splicer's line, a mini-boss's shell...
     pub fn worth(&self, damage: i32, knock: V2) -> i32 {
-        let d = self.tied_damage(damage);
+        let mut d = self.tied_damage(damage);
+        if self.warded {
+            d = (d * crate::logic::dusk::WARD_PCT / 100).max(1);
+        }
         match self.def.archetype {
             Archetype::Champion => (d * champion::damage_pct(self, knock) / 100).max(1),
             Archetype::Rare => (d * rare::damage_pct(self) / 100).max(1),

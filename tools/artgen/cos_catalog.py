@@ -208,6 +208,9 @@ ITEM_DYES = {
     ("headgear", "Juggler's Cap"): ["teal", "coral", "buttercup"],
     ("bottom", "Quick Goodbyes"): ["pine", "tanbark", "shell_bone"],
     ("cape", "Stand-In"): ["teal", "sand", "marigold"],
+    ("headgear", "Candle Thief"): ["indigo", "sand", "lantern_gold"],
+    ("cape", "Long Shadow"): ["inkwash", "quartzlight", "lantern_gold"],
+    ("top", "Yesterday's Coat"): ["cornflower", "lavender", "lantern_gold"],
 }
 
 # ---------------------------------------------------------------------------
@@ -299,7 +302,9 @@ NAMED_GEAR = [*(("weapon", n) for n in range(81, 95)),
               ("headgear", "Matron's Cap"), ("cape", "Nightwatch Blanket"), ("top", "Lamplit Apron"),
               ("headgear", "Prompter's Hat"), ("top", "Echo Waistcoat"), ("cape", "Cue Cloak"),
               ("bottom", "Stilt Breeches"), ("cape", "Paper Wings"), ("headgear", "Juggler's Cap"),
-              ("top", "Moth-Eaten Duster"), ("bottom", "Quick Goodbyes"), ("cape", "Stand-In")]
+              ("top", "Moth-Eaten Duster"), ("bottom", "Quick Goodbyes"), ("cape", "Stand-In"),
+              ("headgear", "Candle Thief"), ("cape", "Long Shadow"), ("top", "Yesterday's Coat")]
+DUSK_NAMED = 1730       # from this item id on: only from bosses in a darkened world, and in no set
 QUEST_REWARDS = {
     "kindred_flames": [("headgear", "Lamplighter's Peaked Hat")],
     "lamplighters_dash": [("hip", "Belt Lantern")],
@@ -540,6 +545,8 @@ def hint(s):
         return f"Lantern Trials: the trial shop at the Trial Gate, {s['price']} seals"
     if k == "challenge":
         return f"Challenges: the glint shelf, {s['price']} glints"
+    if k == "named" and s["item"] >= DUSK_NAMED:
+        return "Named gear: bosses in a darkened world"
     if k == "named":
         return "Named gear: find the piece itself"
     if k == "secret":
