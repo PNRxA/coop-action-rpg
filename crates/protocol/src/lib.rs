@@ -67,7 +67,9 @@ pub use store::{
 /// MarketPrice, MarketCancel, MarketCollect}`, `ClientMsg::{MarketLook, ChestLook}`,
 /// `ServerMsg::{Market, MarketNews, ChestLog}`.
 /// v24: magic: `PlayerState::{glow, wisp}`, `GameEvent::{FocusCast, FocusLit}` (zone).
-pub const PROTOCOL_VERSION: u16 = 24;
+/// v25: mini-bosses and rare foes: `EnemyAi::{w, spot}`; an entity's `kind` may change when it
+/// comes back (a rare foe in place of an ordinary one), so `GameEvent::EntityDied` says its `kind`.
+pub const PROTOCOL_VERSION: u16 = 25;
 
 /// Default TCP port the relay server listens on.
 pub const DEFAULT_PORT: u16 = 7777;

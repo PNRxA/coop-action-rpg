@@ -249,6 +249,8 @@ pub(super) struct ZoneFlow {
     /// The world code the player picked (online).
     pub code: String,
     pub zone_id: String,
+    /// The mini-boss the open map names (an index of `Game::mini_marks`).
+    map_named: Option<usize>,
     pub(super) root: Option<Gd<Node2D>>,
     pub(super) props: Option<ZoneProps>,
     backdrop: Option<Backdrop>,
@@ -531,6 +533,7 @@ impl ZoneFlow {
             returned_to: None,
             warned: HashSet::new(),
             overlay: None,
+            map_named: None,
             party: BTreeMap::new(),
             awaiting_welcome: false,
             shared: HashSet::new(),
@@ -878,26 +881,24 @@ impl Game {
                 godot_warn!("[zone] {id}: unknown enemy kind `{kind}`; skipped");
                 continue;
             };
-            let def = crate::logic::enemy_ai::enemy_def(kind_id);
-            let ceiling = (def.archetype == crate::logic::enemy_ai::Archetype::Dropper)
-                .then(|| ceiling_above(zone, home, def.ai.ceiling_search, def.size[1]))
-                .flatten();
+            let eid = EntityId(i as u32);
+            let e = spawner_enemy(zone, &mut root, level, eid, kind_id, &spawn, home);
+            s.enemies.insert(eid, e);
+        }
+        // The zone's mini-boss, asleep in its place (docs/MINIBOSSES.md).
+        let forced = self.mini_forced(zone);
+        if let Some((kind, home)) = forced.as_ref().or(zone.miniboss.as_ref())
+            && let Some(kind_id) = enemy_kind_id(kind)
+        {
             let mut e = EnemyNode::new_alloc();
             root.add_child(&e);
-            let eid = EntityId(i as u32);
-            e.bind_mut().setup(
-                eid,
-                kind_id,
-                home,
-                SpawnInfo {
-                    level,
-                    ceiling,
-                    forced_elite: spawn.elite,
-                    summon_only: spawn.summon,
-                },
-            );
-            let w = zone.pixel_size().x;
-            e.bind_mut().set_bounds(16.0, w - 16.0);
+            let eid = EntityId(crate::logic::minis::MINI_ID);
+            let info = SpawnInfo {
+                level,
+                ..Default::default()
+            };
+            e.bind_mut().setup(eid, kind_id, *home, info);
+            e.bind_mut().set_bounds(16.0, zone.pixel_size().x - 16.0);
             s.enemies.insert(eid, e);
         }
         // World events: the zone's dormant event creatures (`game/coop_event.rs`).
@@ -1255,6 +1256,33 @@ impl Game {
     }
 
     pub(super) fn open_map(&mut self, s: &mut Session) {
+        // The mini-boss of the zone we are in is the one named first.
+        let named = self.mini_mark_in(s, &s.zone.zone_id);
+        self.draw_map(s, named, false);
+        s.quests.push(crate::logic::quests::QuestEvent::Action(
+            crate::logic::quests::data::Action::Map,
+        ));
+        godot_print!("[zone] world map opened");
+    }
+
+    /// Left / Right on the map: the next mini-boss one has met is named (and ringed on the chart).
+    fn map_step(&mut self, s: &mut Session, by: i32) {
+        let n = self.mini_marks(s).len() as i32;
+        if n == 0 {
+            return;
+        }
+        let next = match s.zone.map_named {
+            Some(i) => (i as i32 + by).rem_euclid(n),
+            None if by > 0 => 0,
+            None => n - 1,
+        };
+        s.zone.close_overlay();
+        self.draw_map(s, Some(next as usize), true);
+    }
+
+    /// The world map on screen, with mini-boss `named` in its legend.
+    /// `step`: it was open already, only another one is named.
+    fn draw_map(&mut self, s: &mut Session, named: Option<usize>, step: bool) {
         let mut party = Vec::new();
         for r in s.remotes.values() {
             let r = r.bind();
@@ -1290,16 +1318,14 @@ impl Game {
             .collect();
         let mut c = world_map::build(&s.zone.world, &shown, &s.zone.zone_id, feet, &party, &lit);
         world_map::add_close_hint(&mut c);
+        self.mini_map_marks(s, &mut c, named, true);
         self.quests_map_marks(s, &mut c);
         if s.net.is_some() {
             // The Party window is one press away (the gamepad has no free button of its own).
             world_map::add_hint(&mut c, "use_potion", "party: travel, trade");
         }
-        s.quests.push(crate::logic::quests::QuestEvent::Action(
-            crate::logic::quests::data::Action::Map,
-        ));
+        s.zone.map_named = named;
         s.zone.show_map(c);
-        godot_print!("[zone] world map opened");
         if crate::nodes::speech::on() {
             // The chart itself is a picture: where the player is, and who else is where.
             let name = |z: &str| {
@@ -1311,6 +1337,17 @@ impl Game {
             let mut said = format!("World map. You are in {}.", name(&s.zone.zone_id));
             for m in s.zone.party.values() {
                 said.push_str(&format!(" {} is in {}.", m.name, name(&m.zone)));
+            }
+            // (Left / Right goes from one mini-boss to the next: then only that one is said.)
+            let marks = self.mini_marks(s);
+            if let Some(m) = named.and_then(|i| marks.get(i)) {
+                let beaten = if m.beaten { ", beaten" } else { "" };
+                let one = format!("Mini-boss: {} in {}{beaten}.", m.name, name(&m.zone));
+                said = if step {
+                    one
+                } else {
+                    format!("{said} {one} Left and Right: the next.")
+                };
             }
             crate::nodes::speech::choice(&said);
         }
@@ -1325,6 +1362,10 @@ impl Game {
                 } else if just("use_potion") && s.net.is_some() {
                     s.zone.close_overlay();
                     self.party_window_open(s);
+                } else if just("move_left") {
+                    self.map_step(s, -1);
+                } else if just("move_right") {
+                    self.map_step(s, 1);
                 }
             }
             Some(Overlay::Sign(_, pos)) => {
@@ -1472,6 +1513,9 @@ impl Game {
                 &[],
                 &lit,
             );
+            // (The chosen place's mini-boss, once met, is named in the legend.)
+            let at = focus.as_deref().unwrap_or(&s.zone.zone_id);
+            self.mini_map_marks(s, &mut map, self.mini_mark_in(s, at), false);
             map.add_child(&panel);
             map
         } else {
@@ -1759,6 +1803,7 @@ impl Game {
         if !s.is_authority() {
             return;
         }
+        self.rare_rested(s);
         // The next snapshot is a complete one: it carries the marks.
         s.entity_sends = 0;
         let hidden = if mine && s.remotes.is_empty() {
@@ -1841,6 +1886,7 @@ impl Game {
         let mut abandoned = false;
         for st in snap {
             self.dev_adopt_enemy(s, st);
+            self.rare_adopt(s, st);
             if let Some(e) = s.enemies.get_mut(&st.id) {
                 let mut e = e.bind_mut();
                 if e.kind() != st.kind {
@@ -1849,6 +1895,15 @@ impl Game {
                     continue;
                 }
                 e.apply_state(now, st);
+                // A fight nobody was here for is over: mini-bosses sleep again, rare foes are calm.
+                if e.alive() && crate::logic::minis::starts_over(e.brain().def) {
+                    let max = e.base_max_hp();
+                    e.start_over(crate::logic::coop::scaled_max_hp(
+                        max,
+                        s.combat.scale_players.max(1),
+                        &s.combat.tuning.coop,
+                    ));
+                }
                 // The zone's own foes are back at their homes. An event's creature has none:
                 // what it was built with is any spawner's place, a ledge nobody can climb
                 // perhaps. It is where it was left.
@@ -2286,12 +2341,19 @@ impl Game {
         }
 
         // Props.
-        let enemies_cleared =
-            !s.enemies.is_empty() && s.enemies.values().all(|e| !e.bind().alive());
+        let enemies_cleared = !s.enemies.is_empty()
+            && s.enemies.values().all(|e| {
+                let e = e.bind();
+                !e.alive() || crate::logic::minis::optional(e.id.0, e.brain().def)
+            });
         let enemy_homes: Vec<(V2, bool)> = s
             .enemies
             .values()
-            .filter(|e| !e.bind().brain().summon_only)
+            .filter(|e| {
+                let e = e.bind();
+                // (No gate waits for them.)
+                !e.brain().summon_only && !crate::logic::minis::optional(e.id.0, e.brain().def)
+            })
             .map(|e| {
                 let e = e.bind();
                 (e.brain().home, e.alive())
@@ -2349,6 +2411,7 @@ impl Game {
             .map(|p| p.air_at(feet, clock))
             .unwrap_or_default();
         air.add(self.enc_boss_air(s, feet));
+        air.add(self.minis_air(s, feet));
         // Galeglass Lens and the like: the wind moves you less.
         air.push *= (100 - s.kit.relics.wind_ward_pct.clamp(0, 80)) as f32 / 100.0;
         // Logged once per zone visit and kind (smoke tests watch for it).
@@ -2368,6 +2431,12 @@ impl Game {
             .as_ref()
             .map_or(1.0, |p| p.weight_at(feet, clock, tilt));
         let weight = hollow.max(self.enc_foe_weight(s, feet));
+        // (A mini-boss's mortar or bubble.)
+        let weight = match self.minis_weight(s) {
+            w if w > 1.0 => weight.max(w),
+            w if w > 0.0 => w,
+            _ => weight,
+        };
         // Loose Thread: heavy places let go of you a little.
         let ward = s.kit.relics.weight_ward_pct;
         s.player.bind_mut().set_weight(weight, ward);
@@ -3226,6 +3295,33 @@ fn route_input(s: &mut Session, dt: f32) -> MoveInput {
         attack_held: false,
         ..MoveInput::default()
     }
+}
+
+/// The foe of one of the zone's spawners, as `kind` (its own, or a rare one standing in for it).
+pub(super) fn spawner_enemy(
+    zone: &ZoneDef,
+    root: &mut Gd<Node2D>,
+    level: u16,
+    id: EntityId,
+    kind: u16,
+    spawn: &crate::logic::zone::EnemySpawn,
+    home: V2,
+) -> Gd<EnemyNode> {
+    let def = crate::logic::enemy_ai::enemy_def(kind);
+    let ceiling = (def.archetype == crate::logic::enemy_ai::Archetype::Dropper)
+        .then(|| ceiling_above(zone, home, def.ai.ceiling_search, def.size[1]))
+        .flatten();
+    let mut e = EnemyNode::new_alloc();
+    root.add_child(&e);
+    let info = SpawnInfo {
+        level,
+        ceiling,
+        forced_elite: spawn.elite,
+        summon_only: spawn.summon,
+    };
+    e.bind_mut().setup(id, kind, home, info);
+    e.bind_mut().set_bounds(16.0, zone.pixel_size().x - 16.0);
+    e
 }
 
 /// Hanging position (feet) under the ceiling above a spawner, if there is one within `search`

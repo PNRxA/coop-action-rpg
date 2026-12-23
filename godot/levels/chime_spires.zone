@@ -4,7 +4,7 @@
 zone chime_spires
 name The Chime Spires
 biome gale
-map 36 80
+map 36 76
 exit 1 windbreak_gallery 2
 exit 2 hollow_reliquary 1
 legend s enemy galeshrike
@@ -16,6 +16,9 @@ legend g gust right 9 3 5 1 1.6
 legend a sign The Chime Spires. The updraft breathes:\nride it while it blows.
 place 28 48 node galeglass_seam
 place 4 51 node windthistle
+// The crypt under the spires. Eight chimes hang above; the ninth sings down here.
+place 15 69 miniboss cantor
+legend A prop chime_post
 grid
 ##################################
 ##################################
@@ -78,7 +81,14 @@ grid
 11.=====.............=====......##
 11..............................##
 11..P....a............u.........##
-##################################
-##################################
+############################....##
+############################....##
+############################....##
+##########....v...v...........==##
+##########......................##
+##########......................##
+##########................===...##
+##########......................##
+##########.A........A..l........##
 ##################################
 end

@@ -154,6 +154,11 @@ pub struct EnemyAi {
     pub phase: u8,
     /// Boss stagger meter (hits taken towards the next stagger).
     pub meter: u8,
+    // ---- Protocol v25: mini-bosses ----
+    /// Mini-bosses: a second counter (which move comes next).
+    pub w: u8,
+    /// Mini-bosses: the place of something of theirs that stays (a planted banner, an anchor...).
+    pub spot: Option<[f32; 2]>,
 }
 
 impl EnemyAi {
@@ -192,6 +197,8 @@ pub enum GameEvent {
         xp: u32,
         /// Seed so effects/loot tables can be deterministic per kill if desired.
         seed: u32,
+        /// What it was: it may have become another kind out of the recipient's sight.
+        kind: u16,
     },
     /// Cosmetic: a player picked up loot (for a toast/VFX on other screens).
     LootFound {

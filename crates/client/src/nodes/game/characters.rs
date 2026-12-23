@@ -7,7 +7,7 @@ use godot::prelude::*;
 
 use super::Game;
 use crate::logic::character::Character;
-use crate::logic::profiles::ProfileStore;
+use crate::logic::profiles::{Claim, ProfileStore};
 
 impl Game {
     /// Opens the profile directory for this launch, imports a legacy single save, and selects
@@ -25,7 +25,40 @@ impl Game {
             None => user_dir.join("characters"),
         };
         let store = ProfileStore::new(dir);
-        let legacy = user_dir.join(self.opts.save_file_name());
+        self.rpg.legacy_save = user_dir.join(self.opts.save_file_name());
+        self.rpg.store = Some(store.clone());
+        match store.claim() {
+            Claim::Ours(lock) => self.rpg.claim = Some(lock),
+            Claim::Taken => {
+                godot_print!("[game] another running game has these characters");
+                if self.opts.into_menus() {
+                    // Nothing is read or written before the player has said to go on.
+                    self.fe.in_use = true;
+                    return;
+                }
+            }
+            Claim::Unknown => godot_print!("[game] can't tell whether another game is running"),
+        }
+        self.open_profiles();
+    }
+
+    /// Went on beside another game: once that one is gone, the characters are this one's, and
+    /// a further window hears of it.
+    pub(super) fn claim_when_free(&mut self) {
+        if self.rpg.claim.is_none()
+            && let Some(Claim::Ours(lock)) = self.rpg.store.as_ref().map(ProfileStore::claim)
+        {
+            godot_print!("[game] the other game is gone");
+            self.rpg.claim = Some(lock);
+        }
+    }
+
+    /// Imports a legacy save and selects the character (the second half of [`Self::init_profiles`]).
+    pub(super) fn open_profiles(&mut self) {
+        let Some(store) = self.rpg.store.clone() else {
+            return;
+        };
+        let legacy = self.rpg.legacy_save.clone();
         if store.list().is_empty()
             && legacy.exists()
             && let Some(id) = store.import_legacy(&legacy)
@@ -35,7 +68,6 @@ impl Game {
         let pick = store
             .last_used()
             .or_else(|| store.list().into_iter().find(|p| !p.broken).map(|p| p.id));
-        self.rpg.store = Some(store);
         match pick {
             Some(id) => self.select_profile(&id),
             None if self.opts.ready_made() => self.ensure_profile(),
@@ -98,6 +130,7 @@ impl Game {
                 self.save_path = store.path_of(id);
                 self.rpg.profile_id = Some(id.to_owned());
                 store.set_last_used(id);
+                self.stash_settle();
             }
             Err(e) => godot_warn!("could not load profile '{id}': {e}"),
         }

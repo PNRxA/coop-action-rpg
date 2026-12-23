@@ -92,6 +92,30 @@ fn whatever_the_game_makes_is_taken() {
                     seen.drops("kill", v);
                 }
             }
+            // Mini-bosses and rare foes: the first win and what comes after.
+            for k in &crate::logic::enemy_ai::catalog().kinds {
+                use crate::logic::{account::Account, minis};
+                let ctx = KillCtx {
+                    kind: Some(&k.key),
+                    biome: Some("crystal"),
+                    zone_level: level,
+                    elite: false,
+                };
+                if k.is_mini() {
+                    let (mut c, mut a) = (Character::new("Ann"), Account::default());
+                    let won = minis::mini_win(&mut c, &mut a, &k.key, level, &mut rng);
+                    seen.drops("mini-boss, first", won.drops);
+                    if let Some(it) = won.keep {
+                        seen.ok("mini-boss, its own", &it);
+                    }
+                    let v = minis::repeat_loot(&mut rng, k, level, 50, &ctx);
+                    seen.drops("mini-boss, again", v);
+                } else if k.is_rare() {
+                    let mut a = Account::default();
+                    let won = minis::rare_win(&mut a, &k.key, "crystal", level, &mut rng);
+                    seen.drops("rare foe", won.drops);
+                }
+            }
             for _ in 0..20 {
                 let mut v = loot::roll_chest(&mut rng, level);
                 loot::chest_bonus(&mut rng, &mut v, &master_bonuses(), level);

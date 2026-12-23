@@ -49,7 +49,7 @@ impl Kind {
             "ping_help" | "ping_danger" => (Kind::Friend, 4.0),
             "tide_bell" | "trial_bell" | "hollow_turn" => (Kind::Bell, 4.0),
             "hazard_vent_warning" | "hazard_gust_warning" => (Kind::Hazard, 1.5),
-            e if e.ends_with("_roar") => (Kind::Boss, 3.0),
+            e if e.ends_with("_roar") || e.ends_with("_wake") => (Kind::Boss, 3.0),
             _ => return None,
         })
     }

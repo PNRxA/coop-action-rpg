@@ -227,7 +227,9 @@ impl Game {
         if MILESTONES.contains(&r.depth) && best == r.depth {
             s.toast(format!("New depth record: fathom {best}!"));
         }
-        if best >= TITLE.1 && self.account().titles.insert(TITLE.0.to_owned()) {
+        if best >= TITLE.1
+            && self.with_account(|_, a| a.titles.insert(TITLE.0.to_owned())) == Ok(true)
+        {
             let name = crate::logic::compendium::title_name(TITLE.0).unwrap_or(TITLE.0);
             s.toast(format!("Title unlocked: {name}"));
             self.econ_mark_dirty();

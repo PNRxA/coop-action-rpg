@@ -66,6 +66,8 @@ pub fn windup(def: &EnemyDef, attack: AttackId, phase: u8) -> Option<(&'static s
         Archetype::Grappler => ("snap_windup", Clip::Row),
         Archetype::Summoner if attack == A::Hush => ("hush", Clip::Hold(0)),
         Archetype::Summoner => ("play", Clip::Row),
+        Archetype::Champion => (super::champion::windup_row(def, attack), Clip::Row),
+        Archetype::Rare => ("act", Clip::Row),
         Archetype::Boss => match def.ai.boss.style.as_str() {
             "wraith" => match attack {
                 A::Dash => ("crouch", Clip::Row),
@@ -140,6 +142,9 @@ pub fn clip(b: &EnemyBrain) -> Clip {
         Mode::Windup => windup(b.def, b.n, b.phase).map_or(Clip::Row, |(_, c)| c),
         Mode::Attack => match (b.def.archetype, b.n) {
             (Archetype::Flyer, _) => Clip::From(1),
+            (Archetype::Champion, _) => super::champion::clip(b),
+            // (Its call goes on from the pose its wind-up ended in.)
+            (Archetype::Rare, _) => Clip::Hold(2),
             // The mouth opens on frame 2, when the glob leaves (`ai.fire_at`).
             (Archetype::Turret, _) => Clip::NotBefore(1),
             // In the air until it lands.
@@ -220,6 +225,14 @@ mod tests {
             Archetype::Bearer => vec![A::Stoop],
             Archetype::Crusher => vec![A::Press],
             Archetype::Splicer => vec![A::Splice],
+            Archetype::Champion => def
+                .ai
+                .mini
+                .iter()
+                .flat_map(|m| &m.moves)
+                .map(|m| super::super::champion::attack_id(m.pattern))
+                .collect(),
+            Archetype::Rare => vec![A::Call],
             Archetype::Boss => {
                 let mut v: Vec<A> = Vec::new();
                 for n in def.ai.boss.patterns.iter().flatten() {
@@ -283,12 +296,17 @@ mod tests {
     fn every_windup_holds_a_drawn_pose() {
         let sheets = sheets();
         let kinds = &catalog().kinds;
-        assert_eq!(kinds.len(), 33);
+        assert_eq!(kinds.len(), 80);
         for k in kinds {
             let def = enemy_def(k.id);
             let sheet = &sheets[&def.sprite];
             for n in attacks(def) {
-                let phases = if def.is_boss() { 1..=3 } else { 0..=0 };
+                let phases = match def.archetype {
+                    Archetype::Boss => 1..=3,
+                    // (Awake.)
+                    Archetype::Champion => 1..=1,
+                    _ => 0..=0,
+                };
                 for phase in phases {
                     // (An attack only the later phases know has no row for the earlier ones.)
                     let known = def.ai.boss.patterns.get(usize::from(phase).wrapping_sub(1));

@@ -22,7 +22,7 @@ piece, dye, pose and companion live.
 | Hip / held (`hip`) | 18 | pouches, a belt lantern, a tome, a creel, a bottle bandolier... |
 | Weapon skins | 24 (+8 base) melee, 6 (+18 for the six tiers) ranged, 6 (+18) magic | themed skins per weapon class: Mossbound, Geode, and for melee Cinderforged (ranged and magic: the look of tier III) |
 | Dye patterns | 6 | stripes, checks, pinstripes, dots, diamonds, hem band |
-| Companions | 22 | 4 colours each, 6 accessories, bonding: [COMPANIONS.md](COMPANIONS.md) |
+| Companions | 22 | 4 colours each, 6 accessories by bonding and 6 to find, bonding: [COMPANIONS.md](COMPANIONS.md) |
 | Idle stances | 3 | |
 | Nameplate badges | 28 | outfit codes hold numbers up to 31 |
 | Title styles | 13 (+ plain) | colours of the title under your name; outfit codes hold numbers up to 15 |

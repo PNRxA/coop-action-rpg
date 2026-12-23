@@ -62,8 +62,8 @@ like the gates (`biome_sheet` in `nodes/props.rs`). A new biome shows the ruins'
 | --- | --- | --- |
 | Tilesets | 6 | 6 |
 | Parallax | 18 | 18 |
-| Enemies | 28 | 28 |
-| Bosses | 5 | 5 |
+| Enemies | 70 | 70 |
+| Bosses | 10 | 10 |
 | Props | 94 | 94 |
 | NPC sprites | 14 | 14 |
 | Portraits | 15 | 15 |
@@ -141,6 +141,48 @@ like the gates (`biome_sheet` in `nodes/props.rs`). A new biome shows the ruins'
 | lintelhob | 27 frames | **done** | plumbless |
 | lodehulk, lodehulk_ring | 27 frames + 5 fx | **done** | plumbless |
 | splicer | 27 frames | **done** | plumbless |
+| tollbar, tollbar_coin | 45 frames + 4 fx | **done** | its own session |
+| clapper, clapper_wave | 45 frames + 4 fx | **done** | its own session |
+| siphon, siphon_glob, siphon_wash | 45 frames + 8 fx | **done** | its own session |
+| eavesdrop, eavesdrop_shriek | 45 frames + 4 fx | **done** | its own session |
+| wickweaver, wickweaver_wax | 39 frames + 4 fx | **done** | its own session |
+| sevenfold, sevenfold_shard | 45 frames + 3 fx | **done** | its own session |
+| echoheron, echoheron_ripple, echoheron_note | 45 frames + 10 fx | **done** | its own session |
+| clutchstone, clutchstone_chip | 49 frames + 4 fx | **done** | its own session |
+| snuffer, snuffer_smoke | 45 frames + 4 fx | **done** | its own session |
+| grist, grist_clinker | 45 frames + 4 fx | **done** | its own session |
+| slagwife, slagwife_gob, slagwife_pool | 45 frames + 10 fx | **done** | its own session |
+| wheeze, wheeze_spark | 45 frames + 4 fx | **done** | its own session |
+| strongbox, strongbox_wave, strongbox_ember | 45 frames + 8 fx | **done** | its own session |
+| gantry, gantry_wave, gantry_ingot | 39 frames + 8 fx | **done** | its own session |
+| kiteabbot, kiteabbot_slip | 39 frames + 4 fx | **done** | its own session |
+| weathercock, weathercock_quill | 45 frames + 3 fx | **done** | its own session |
+| cantor, cantor_chime | 45 frames + 6 fx | **done** | its own session |
+| standard, standard_wave, standard_banner | 45 frames + 8 fx | **done** | its own session |
+| saintnobody, saintnobody_hand | 45 frames + 8 fx | **done** | its own session |
+| saltwidow, saltwidow_tear, saltwidow_statue | 45 frames + 12 fx | **done** | its own session |
+| divernought, divernought_silt, divernought_bubble | 45 frames + 8 fx | **done** | its own session |
+| stairwright, stairwright_step | 45 frames + 7 fx | **done** | its own session |
+| upstairs, upstairs_plaster | 45 frames + 5 fx | **done** | its own session |
+| deadweight, deadweight_wave | 39 frames + 4 fx | **done** | its own session |
+| cutpurse | 20 frames | **done** | its own session |
+| mosswink | 24 frames | **done** | its own session |
+| crumbcaller | 20 frames | **done** | its own session |
+| glasshare | 20 frames | **done** | its own session |
+| stillshard | 24 frames | **done** | its own session |
+| tuningtoad | 20 frames | **done** | its own session |
+| cinderstoat | 20 frames | **done** | its own session |
+| coldcoal | 24 frames | **done** | its own session |
+| ratchethen | 20 frames | **done** | its own session |
+| windhopper | 20 frames | **done** | its own session |
+| prayerleaf | 24 frames | **done** | its own session |
+| loftling | 20 frames | **done** | its own session |
+| brassshrimp | 20 frames | **done** | its own session |
+| mockpearl | 24 frames | **done** | its own session |
+| shoalmother | 20 frames | **done** | its own session |
+| strayounce | 20 frames | **done** | its own session |
+| keyhole | 24 frames | **done** | its own session |
+| threadbare | 20 frames | **done** | its own session |
 
 ### Bosses
 
@@ -151,6 +193,11 @@ like the gates (`biome_sheet` in `nodes/props.rs`). A new biome shows the ruins'
 | soughmother, soughmother_lance, soughmother_debris, soughmother_wave | 122 frames + 16 fx | **done** | galewell |
 | falselight, falselight_barnacle, falselight_flare, falselight_wave, falselight_beam_flash | 144 frames + 19 fx | **done** | slackwater |
 | counterpoise, counterpoise_weight, counterpoise_plumb, counterpoise_wave | 151 frames + 16 fx | **done** | plumbless |
+| tangle, tangle_root | 39 frames + 7 fx | **done** | its own session |
+| heldbreath, heldbreath_gust | 45 frames + 4 fx | **done** | its own session |
+| sluicejaw, sluicejaw_jet | 49 frames + 4 fx | **done** | its own session |
+| figurehead, figurehead_splinter, figurehead_anchor | 45 frames + 6 fx | **done** | its own session |
+| linewalker, linewalker_bob | 49 frames + 3 fx | **done** | its own session |
 
 ### Props
 
@@ -346,7 +393,7 @@ like the gates (`biome_sheet` in `nodes/props.rs`). A new biome shows the ruins'
 | dye_vial | 1 cells | **done** | icons |
 | ability_* | 15 cells | **done** | icons |
 | status_* | 7 cells | **done** | icons |
-| relic_* | 47 cells | **done** | icons |
+| relic_* | 59 cells | **done** | icons |
 | lorestone | 1 cells | **done** | icons |
 | unlock_* | 2 cells | **done** | icons |
 | skill_* | 30 cells | **done** | icons |
@@ -360,7 +407,7 @@ like the gates (`biome_sheet` in `nodes/props.rs`). A new biome shows the ruins'
 | coat_* | 3 cells | **done** | icons |
 | bomb_* | 6 cells | **done** | icons |
 | recipe_note | 1 cells | **done** | icons |
-| gear_* | 36 cells | **done** | icons |
+| gear_* | 52 cells | **done** | icons |
 | glint | 1 cells | **done** | icons |
 
 ### Title screen
@@ -480,7 +527,7 @@ like the gates (`biome_sheet` in `nodes/props.rs`). A new biome shows the ruins'
 
 | Asset | Amount | Status | Session |
 | --- | --- | --- | --- |
-| accessories (bow, bell, lantern, scarf, sprig, crown) | 6 x 4 frames + glow | **done** | effects |
+| accessories (bow, bell, lantern, scarf, sprig, crown, moss_monocle, shard_pin, ember_stud, prayer_tag, pearl_drop, latch_key) | 12 x 4 frames + glow | **done** | effects |
 | breath_wisp | 16 frames x 4 colours + glow | **done** | effects |
 | crumb_mouse | 16 frames x 4 colours + glow | **done** | effects |
 | drowned_wisp | 16 frames x 4 colours + glow | **done** | effects |

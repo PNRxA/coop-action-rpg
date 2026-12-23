@@ -357,6 +357,7 @@ impl Game {
                 let id = crate::nodes::sheet_sprite::enemy_kind_id(&sp.kind)?;
                 let def = crate::logic::enemy_ai::enemy_def(id);
                 (!def.is_boss()
+                    && !def.is_mini()
                     && !matches!(
                         def.archetype,
                         Archetype::Dropper
@@ -1627,8 +1628,8 @@ impl Game {
         for _ in 0..r.loot_rolls {
             self.on_kill_loot(s, feet, None, level, true);
         }
-        if progress.done && !crate::logic::cosmetic_catalog::grant_event(self.account()).is_empty()
-        {
+        let grant = crate::logic::cosmetic_catalog::grant_event;
+        if progress.done && self.with_account(|_, a| !grant(a).is_empty()) == Ok(true) {
             self.econ_mark_dirty();
         }
         s.quests.push(crate::logic::quests::QuestEvent::WorldEvent {

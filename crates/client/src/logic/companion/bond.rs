@@ -6,7 +6,9 @@ use coop_protocol::{Appearance, Style, normalize_companion_name};
 use serde::{Deserialize, Serialize};
 
 use super::super::account::Account;
-use super::super::cosmetic_catalog::{CosExtra, Extra, catalog, extra_unlocked, key_extra};
+use super::super::cosmetic_catalog::{
+    CosExtra, Extra, catalog, extra_unlocked, key_extra, key_wear,
+};
 use super::perk::Perk;
 
 pub const MAX_LEVEL: u8 = 10;
@@ -96,13 +98,16 @@ impl Bond {
         before + 1..=self.level()
     }
 
-    fn sanitize(&mut self, e: &CosExtra) {
+    /// `found`: the accessories the account has found.
+    fn sanitize(&mut self, e: &CosExtra, found: &[u8]) {
         self.xp = self.xp.min(LEVELS[usize::from(MAX_LEVEL) - 1]);
         self.name = normalize_companion_name(&self.name);
         if !colour_open(self.level(), self.colour) || usize::from(self.colour) >= e.colours.len() {
             self.colour = 0;
         }
-        if self.wears != 0 && !wears_open(self.level(), e).any(|n| n == self.wears) {
+        let may =
+            found.contains(&self.wears) || wears_open(self.level(), e).any(|n| n == self.wears);
+        if self.wears != 0 && !may {
             self.wears = 0;
         }
     }
@@ -130,6 +135,16 @@ pub fn wears_open(level: u8, e: &CosExtra) -> impl Iterator<Item = u8> + '_ {
         .zip(WEAR_LEVELS)
         .filter(move |(_, l)| level >= *l)
         .filter_map(|(id, _)| catalog().accessory_by_id(id).map(|a| a.num))
+}
+
+/// Accessories the account has found, by number: any companion may wear them, however close.
+pub fn wears_found(acct: &Account) -> Vec<u8> {
+    catalog()
+        .accessories
+        .iter()
+        .filter(|a| a.found && acct.cosmetics.contains(&key_wear(&a.id)))
+        .map(|a| a.num)
+        .collect()
 }
 
 /// What reaching `level` brings to `e`, in words (toasts, the Companions tab).
@@ -250,10 +265,11 @@ pub fn active_perk(style: &Style) -> Option<(Perk, bool)> {
 
 /// Account sanitising: only companions there are, with a look they may have.
 pub fn sanitize(acct: &mut Account) {
+    let found = wears_found(acct);
     acct.companions.retain(|id, b| {
         let e = catalog().companions.iter().find(|e| e.id == *id);
         if let Some(e) = e {
-            b.sanitize(e);
+            b.sanitize(e, &found);
         }
         e.is_some()
     });
@@ -411,5 +427,24 @@ mod tests {
         assert_eq!(active_perk(&st), Some((Perk::Lamp, false)));
         st.companion = 250;
         assert_eq!(active_perk(&st), None, "unknown species");
+    }
+
+    #[test]
+    fn a_found_accessory_suits_every_companion_of_the_account() {
+        let pin = catalog().accessory_by_id("shard_pin").unwrap();
+        let mut acct = Account::default();
+        grant(&mut acct, "glow_moth");
+        let worn = Bond {
+            wears: pin.num,
+            ..Bond::default()
+        };
+        acct.companions.insert("glow_moth".into(), worn.clone());
+        sanitize(&mut acct);
+        assert_eq!(acct.companions["glow_moth"].wears, 0, "not found yet");
+        assert!(acct.cosmetics.insert(key_wear("shard_pin")));
+        acct.companions.insert("glow_moth".into(), worn);
+        let back = Account::from_json(&acct.to_json()).unwrap();
+        assert_eq!(back.companions["glow_moth"].wears, pin.num);
+        assert_eq!(wears_found(&back), [pin.num]);
     }
 }

@@ -456,6 +456,404 @@
       "damage": 3,
       "life": 4.0,
       "strikable": false
+    },
+    {
+      "id": 32,
+      "key": "tollbar_coin",
+      "sprite": "tollbar_coin",
+      "size": [10, 10],
+      "gravity": 420.0,
+      "damage": 5,
+      "life": 4.0,
+      "strikable": true
+    },
+    {
+      "id": 33,
+      "key": "tangle_root",
+      "sprite": "tangle_root",
+      "size": [16, 40],
+      "gravity": 0.0,
+      "damage": 5,
+      "life": 0.3,
+      "strikable": false,
+      "pierce": true,
+      "ground": true
+    },
+    {
+      "id": 34,
+      "key": "clapper_wave",
+      "sprite": "clapper_wave",
+      "size": [18, 12],
+      "gravity": 0.0,
+      "damage": 5,
+      "life": 1.0,
+      "strikable": false,
+      "ground": true,
+      "pierce": true
+    },
+    {
+      "id": 35,
+      "key": "siphon_glob",
+      "sprite": "siphon_glob",
+      "size": [10, 10],
+      "gravity": 0.0,
+      "damage": 5,
+      "life": 2.4,
+      "strikable": true
+    },
+    {
+      "id": 36,
+      "key": "siphon_wash",
+      "sprite": "siphon_wash",
+      "size": [18, 12],
+      "gravity": 0.0,
+      "damage": 5,
+      "life": 1.0,
+      "strikable": false,
+      "ground": true,
+      "pierce": true
+    },
+    {
+      "id": 37,
+      "key": "eavesdrop_shriek",
+      "sprite": "eavesdrop_shriek",
+      "size": [14, 14],
+      "gravity": 0.0,
+      "damage": 5,
+      "life": 2.4,
+      "strikable": true
+    },
+    {
+      "id": 38,
+      "key": "wickweaver_wax",
+      "sprite": "wickweaver_wax",
+      "size": [10, 10],
+      "gravity": 420.0,
+      "damage": 5,
+      "life": 4.0,
+      "strikable": true
+    },
+    {
+      "id": 39,
+      "key": "sevenfold_shard",
+      "sprite": "sevenfold_shard",
+      "size": [10, 10],
+      "gravity": 0.0,
+      "damage": 5,
+      "life": 2.4,
+      "strikable": true
+    },
+    {
+      "id": 40,
+      "key": "echoheron_ripple",
+      "sprite": "echoheron_ripple",
+      "size": [18, 12],
+      "gravity": 0.0,
+      "damage": 5,
+      "life": 1.0,
+      "strikable": false,
+      "ground": true,
+      "pierce": true
+    },
+    {
+      "id": 41,
+      "key": "echoheron_note",
+      "sprite": "echoheron_note",
+      "size": [44, 44],
+      "gravity": 0.0,
+      "damage": 5,
+      "life": 0.3,
+      "strikable": false,
+      "pierce": true,
+      "round": true
+    },
+    {
+      "id": 42,
+      "key": "clutchstone_chip",
+      "sprite": "clutchstone_chip",
+      "size": [10, 10],
+      "gravity": 420.0,
+      "damage": 5,
+      "life": 4.0,
+      "strikable": true
+    },
+    {
+      "id": 43,
+      "key": "snuffer_smoke",
+      "sprite": "snuffer_smoke",
+      "size": [18, 12],
+      "gravity": 0.0,
+      "damage": 5,
+      "life": 1.0,
+      "strikable": false,
+      "ground": true,
+      "pierce": true
+    },
+    {
+      "id": 44,
+      "key": "grist_clinker",
+      "sprite": "grist_clinker",
+      "size": [10, 10],
+      "gravity": 420.0,
+      "damage": 5,
+      "life": 4.0,
+      "strikable": true
+    },
+    {
+      "id": 45,
+      "key": "slagwife_gob",
+      "sprite": "slagwife_gob",
+      "size": [10, 10],
+      "gravity": 420.0,
+      "damage": 5,
+      "life": 4.0,
+      "strikable": true
+    },
+    {
+      "id": 46,
+      "key": "slagwife_pool",
+      "sprite": "slagwife_pool",
+      "size": [42, 8],
+      "gravity": 0.0,
+      "damage": 3,
+      "life": 7.0,
+      "strikable": false,
+      "pierce": true,
+      "ground": true
+    },
+    {
+      "id": 47,
+      "key": "wheeze_spark",
+      "sprite": "wheeze_spark",
+      "size": [10, 10],
+      "gravity": 0.0,
+      "damage": 5,
+      "life": 2.4,
+      "strikable": true
+    },
+    {
+      "id": 48,
+      "key": "strongbox_wave",
+      "sprite": "strongbox_wave",
+      "size": [18, 12],
+      "gravity": 0.0,
+      "damage": 5,
+      "life": 1.0,
+      "strikable": false,
+      "ground": true,
+      "pierce": true
+    },
+    {
+      "id": 49,
+      "key": "strongbox_ember",
+      "sprite": "strongbox_ember",
+      "size": [10, 10],
+      "gravity": 0.0,
+      "damage": 5,
+      "life": 2.4,
+      "strikable": true
+    },
+    {
+      "id": 50,
+      "key": "gantry_wave",
+      "sprite": "gantry_wave",
+      "size": [18, 12],
+      "gravity": 0.0,
+      "damage": 5,
+      "life": 1.0,
+      "strikable": false,
+      "ground": true,
+      "pierce": true
+    },
+    {
+      "id": 51,
+      "key": "gantry_ingot",
+      "sprite": "gantry_ingot",
+      "size": [8, 16],
+      "gravity": 0.0,
+      "damage": 5,
+      "life": 0.3,
+      "strikable": false,
+      "pierce": true,
+      "ground": true
+    },
+    {
+      "id": 52,
+      "key": "kiteabbot_slip",
+      "sprite": "kiteabbot_slip",
+      "size": [10, 10],
+      "gravity": 0.0,
+      "damage": 5,
+      "life": 2.4,
+      "strikable": true
+    },
+    {
+      "id": 53,
+      "key": "weathercock_quill",
+      "sprite": "weathercock_quill",
+      "size": [10, 10],
+      "gravity": 0.0,
+      "damage": 5,
+      "life": 2.4,
+      "strikable": true
+    },
+    {
+      "id": 54,
+      "key": "cantor_chime",
+      "sprite": "cantor_chime",
+      "size": [44, 44],
+      "gravity": 0.0,
+      "damage": 5,
+      "life": 0.3,
+      "strikable": false,
+      "pierce": true,
+      "round": true
+    },
+    {
+      "id": 55,
+      "key": "standard_wave",
+      "sprite": "standard_wave",
+      "size": [18, 12],
+      "gravity": 0.0,
+      "damage": 5,
+      "life": 1.0,
+      "strikable": false,
+      "ground": true,
+      "pierce": true
+    },
+    {
+      "id": 56,
+      "key": "heldbreath_gust",
+      "sprite": "heldbreath_gust",
+      "size": [20, 20],
+      "gravity": 0.0,
+      "damage": 4,
+      "life": 1.0,
+      "strikable": false,
+      "ground": true,
+      "pierce": true
+    },
+    {
+      "id": 57,
+      "key": "saintnobody_hand",
+      "sprite": "saintnobody_hand",
+      "size": [10, 10],
+      "gravity": 0.0,
+      "damage": 5,
+      "life": 2.4,
+      "strikable": true
+    },
+    {
+      "id": 58,
+      "key": "saltwidow_tear",
+      "sprite": "saltwidow_tear",
+      "size": [10, 10],
+      "gravity": 420.0,
+      "damage": 5,
+      "life": 4.0,
+      "strikable": true
+    },
+    {
+      "id": 59,
+      "key": "sluicejaw_jet",
+      "sprite": "sluicejaw_jet",
+      "size": [10, 10],
+      "gravity": 0.0,
+      "damage": 4,
+      "life": 2.4,
+      "strikable": true
+    },
+    {
+      "id": 60,
+      "key": "figurehead_splinter",
+      "sprite": "figurehead_splinter",
+      "size": [18, 12],
+      "gravity": 0.0,
+      "damage": 4,
+      "life": 1.0,
+      "strikable": false,
+      "ground": true,
+      "pierce": true
+    },
+    {
+      "id": 61,
+      "key": "figurehead_anchor",
+      "sprite": "figurehead_anchor",
+      "size": [14, 14],
+      "gravity": 0.0,
+      "damage": 5,
+      "life": 2.4,
+      "strikable": true,
+      "pierce": true
+    },
+    {
+      "id": 62,
+      "key": "divernought_silt",
+      "sprite": "divernought_silt",
+      "size": [18, 12],
+      "gravity": 0.0,
+      "damage": 4,
+      "life": 1.0,
+      "strikable": false,
+      "ground": true,
+      "pierce": true
+    },
+    {
+      "id": 63,
+      "key": "divernought_bubble",
+      "sprite": "divernought_bubble",
+      "size": [22, 22],
+      "gravity": 0.0,
+      "damage": 5,
+      "life": 4.0,
+      "strikable": true,
+      "knock": 0.3
+    },
+    {
+      "id": 64,
+      "key": "stairwright_step",
+      "sprite": "stairwright_step",
+      "size": [16, 32],
+      "gravity": 0.0,
+      "damage": 5,
+      "life": 0.3,
+      "strikable": false,
+      "pierce": true,
+      "ground": true
+    },
+    {
+      "id": 65,
+      "key": "upstairs_plaster",
+      "sprite": "upstairs_plaster",
+      "size": [16, 16],
+      "gravity": 0.0,
+      "damage": 5,
+      "life": 0.3,
+      "strikable": false,
+      "pierce": true,
+      "ground": true
+    },
+    {
+      "id": 66,
+      "key": "linewalker_bob",
+      "sprite": "linewalker_bob",
+      "size": [10, 10],
+      "gravity": 0.0,
+      "damage": 5,
+      "life": 2.4,
+      "strikable": true
+    },
+    {
+      "id": 67,
+      "key": "deadweight_wave",
+      "sprite": "deadweight_wave",
+      "size": [18, 12],
+      "gravity": 0.0,
+      "damage": 4,
+      "life": 1.0,
+      "strikable": false,
+      "ground": true,
+      "pierce": true
     }
   ],
   "kinds": [
@@ -1873,7 +2271,7 @@
           "throw": "ferrymaster_throw"
         }
       },
-      "ai": {
+      "ai": {"mini": {"reward": "Ferryman's Due"}, 
         "windup": 0.5,
         "over_windup": 0.65,
         "throw_windup": 0.6,
@@ -2464,7 +2862,7 @@
           "throw": "assayer_throw"
         }
       },
-      "ai": {
+      "ai": {"mini": {"reward": "Weighed and Found"}, 
         "windup": 0.55,
         "step_windup": 0.6,
         "step_time": 0.34,
@@ -2708,6 +3106,2925 @@
               "weights"
             ]
           ]
+        }
+      }
+    },
+    {
+      "id": 40,
+      "key": "tollbar",
+      "aliases": [],
+      "name": "Old Tollbar",
+      "archetype": "champion",
+      "sprite": "tollbar",
+      "size": [24, 40],
+      "sprite_feet": [32, 63],
+      "hp": 760,
+      "shot_pct": 70,
+      "contact": 0,
+      "attack": 9,
+      "knockback": 1.4,
+      "xp": 120,
+      "speed": 20.4,
+      "chase_speed": 34.0,
+      "aggro": 260.0,
+      "poise": true,
+      "loot_rolls": 3,
+      "sounds": {
+        "attack": "mini_ruins_swing",
+        "death": "mini_ruins_fall",
+        "roar": "tollbar_wake",
+        "attacks": {
+          "own": "tollbar_own"
+        }
+      },
+      "ai": {
+        "windup": 0.6,
+        "cooldown": 0.7,
+        "stun_damage_mul": 1.3,
+        "patrol_radius": 0.0,
+        "muzzle": [12, -24],
+        "flight_min": 0.6,
+        "flight_max": 1.2,
+        "pace": 170.0,
+        "mini": {
+          "own": "toll",
+          "flies": false,
+          "rooted": false,
+          "wakes_at": 0.0,
+          "leash": 300.0,
+          "reward": "Bent Toll Penny",
+          "stagger_hits": 0,
+          "moves": [
+            {
+              "anim": "a",
+              "pattern": "cleave",
+              "windup": 0.6,
+              "range": [0, 72],
+              "box": [2, -16, 64, 16],
+              "time": 0.25,
+              "recover": 1.0
+            },
+            {
+              "anim": "b",
+              "pattern": "hail",
+              "windup": 0.65,
+              "range": [50, 220],
+              "proj": "tollbar_coin",
+              "shots": 3,
+              "gap": 0.18,
+              "spread": 26,
+              "recover": 0.9
+            },
+            {
+              "anim": "c",
+              "pattern": "own",
+              "windup": 0.8,
+              "range": [0, 90],
+              "box": [4, -56, 58, 56],
+              "time": 0.3,
+              "recover": 1.5
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": 41,
+      "key": "tangle",
+      "aliases": [],
+      "name": "Mother Tangle",
+      "archetype": "champion",
+      "sprite": "tangle",
+      "size": [40, 44],
+      "sprite_feet": [48, 79],
+      "hp": 900,
+      "shot_pct": 70,
+      "contact": 0,
+      "attack": 9,
+      "knockback": 1.4,
+      "xp": 120,
+      "speed": 0.0,
+      "chase_speed": 0.0,
+      "aggro": 260.0,
+      "poise": true,
+      "loot_rolls": 3,
+      "sounds": {
+        "attack": "mini_ruins_swing",
+        "death": "mini_ruins_fall",
+        "roar": "tangle_wake",
+        "attacks": {
+          "own": "tangle_own"
+        }
+      },
+      "ai": {
+        "windup": 0.6,
+        "cooldown": 0.7,
+        "stun_damage_mul": 1.3,
+        "patrol_radius": 0.0,
+        "muzzle": [20, -26],
+        "flight_min": 0.6,
+        "flight_max": 1.2,
+        "pace": 170.0,
+        "mini": {
+          "own": "drink",
+          "flies": false,
+          "rooted": true,
+          "wakes_at": 0.0,
+          "leash": 300.0,
+          "reward": "Tangleroot Switch",
+          "stagger_hits": 0,
+          "moves": [
+            {
+              "anim": "a",
+              "pattern": "cleave",
+              "windup": 0.65,
+              "range": [0, 86],
+              "box": [8, -26, 78, 26],
+              "time": 0.25,
+              "recover": 0.9
+            },
+            {
+              "anim": "b",
+              "pattern": "downpour",
+              "windup": 0.8,
+              "range": [0, 300],
+              "proj": "tangle_root",
+              "shots": 1,
+              "volleys": 3,
+              "gap": 0.55,
+              "spread": 0,
+              "recover": 1.0
+            },
+            {
+              "anim": "c",
+              "pattern": "own",
+              "windup": 0.7,
+              "range": [0, 999],
+              "time": 2.6,
+              "recover": 0.6,
+              "cooldown": 11
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": 42,
+      "key": "clapper",
+      "aliases": [],
+      "name": "The Cracked Bell",
+      "archetype": "champion",
+      "sprite": "clapper",
+      "size": [34, 40],
+      "sprite_feet": [32, 63],
+      "hp": 820,
+      "shot_pct": 70,
+      "contact": 0,
+      "attack": 9,
+      "knockback": 1.4,
+      "xp": 120,
+      "speed": 20.4,
+      "chase_speed": 34.0,
+      "aggro": 260.0,
+      "poise": true,
+      "loot_rolls": 3,
+      "sounds": {
+        "attack": "mini_ruins_swing",
+        "death": "mini_ruins_fall",
+        "roar": "clapper_wake",
+        "attacks": {
+          "own": "clapper_own"
+        }
+      },
+      "ai": {
+        "windup": 0.6,
+        "cooldown": 0.7,
+        "stun_damage_mul": 1.3,
+        "patrol_radius": 0.0,
+        "muzzle": [17, -24],
+        "flight_min": 0.6,
+        "flight_max": 1.2,
+        "pace": 170.0,
+        "mini": {
+          "own": "ring",
+          "flies": false,
+          "rooted": false,
+          "wakes_at": 0.0,
+          "leash": 300.0,
+          "reward": "Cracked Clapper",
+          "stagger_hits": 0,
+          "moves": [
+            {
+              "anim": "a",
+              "pattern": "vault",
+              "windup": 0.6,
+              "range": [30, 170],
+              "arc": 54,
+              "proj": "clapper_wave",
+              "waves": 1,
+              "recover": 1.0
+            },
+            {
+              "anim": "b",
+              "pattern": "nova",
+              "windup": 0.8,
+              "range": [0, 70],
+              "radius": 62,
+              "time": 0.25,
+              "recover": 1.2
+            },
+            {
+              "anim": "c",
+              "pattern": "own",
+              "windup": 0.6,
+              "range": [0, 120],
+              "box": [-34, -20, 68, 20],
+              "time": 0.9,
+              "recover": 1.4
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": 43,
+      "key": "siphon",
+      "aliases": [],
+      "name": "Old Siphon",
+      "archetype": "champion",
+      "sprite": "siphon",
+      "size": [36, 34],
+      "sprite_feet": [36, 63],
+      "hp": 950,
+      "shot_pct": 70,
+      "contact": 0,
+      "attack": 9,
+      "knockback": 1.4,
+      "xp": 120,
+      "speed": 15.6,
+      "chase_speed": 26.0,
+      "aggro": 260.0,
+      "poise": true,
+      "loot_rolls": 3,
+      "sounds": {
+        "attack": "mini_ruins_swing",
+        "death": "mini_ruins_fall",
+        "roar": "siphon_wake",
+        "attacks": {
+          "own": "siphon_own"
+        }
+      },
+      "ai": {
+        "windup": 0.6,
+        "cooldown": 0.7,
+        "stun_damage_mul": 1.3,
+        "patrol_radius": 0.0,
+        "muzzle": [18, -20],
+        "flight_min": 0.6,
+        "flight_max": 1.2,
+        "pace": 170.0,
+        "mini": {
+          "own": "draught",
+          "flies": false,
+          "rooted": false,
+          "wakes_at": 0.0,
+          "leash": 300.0,
+          "reward": "Siphon Waders",
+          "stagger_hits": 0,
+          "moves": [
+            {
+              "anim": "a",
+              "pattern": "barrage",
+              "windup": 0.6,
+              "range": [60, 240],
+              "proj": "siphon_glob",
+              "shots": 4,
+              "gap": 0.16,
+              "fan": 0.35,
+              "speed": 170,
+              "recover": 0.9
+            },
+            {
+              "anim": "b",
+              "pattern": "quake",
+              "windup": 0.7,
+              "range": [0, 70],
+              "box": [-30, -24, 60, 24],
+              "proj": "siphon_wash",
+              "waves": 1,
+              "recover": 1.1
+            },
+            {
+              "anim": "c",
+              "pattern": "own",
+              "windup": 0.8,
+              "range": [0, 190],
+              "box": [6, -34, 34, 34],
+              "time": 1.8,
+              "recover": 1.6
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": 44,
+      "key": "eavesdrop",
+      "aliases": [],
+      "name": "The Eavesdropper",
+      "archetype": "champion",
+      "sprite": "eavesdrop",
+      "size": [18, 42],
+      "sprite_feet": [30, 63],
+      "hp": 900,
+      "shot_pct": 70,
+      "contact": 0,
+      "attack": 9,
+      "knockback": 1.4,
+      "xp": 120,
+      "speed": 24.0,
+      "chase_speed": 40.0,
+      "aggro": 260.0,
+      "poise": true,
+      "loot_rolls": 3,
+      "sounds": {
+        "attack": "mini_ruins_swing",
+        "death": "mini_ruins_fall",
+        "roar": "eavesdrop_wake",
+        "attacks": {
+          "own": "eavesdrop_own"
+        }
+      },
+      "ai": {
+        "windup": 0.6,
+        "cooldown": 0.7,
+        "stun_damage_mul": 1.3,
+        "patrol_radius": 0.0,
+        "muzzle": [9, -25],
+        "flight_min": 0.6,
+        "flight_max": 1.2,
+        "pace": 170.0,
+        "mini": {
+          "own": "listen",
+          "flies": false,
+          "rooted": false,
+          "wakes_at": 0.0,
+          "leash": 300.0,
+          "reward": "Eavesdropper's Hood",
+          "stagger_hits": 0,
+          "moves": [
+            {
+              "anim": "a",
+              "pattern": "vault",
+              "windup": 0.6,
+              "range": [30, 200],
+              "arc": 40,
+              "recover": 0.9
+            },
+            {
+              "anim": "b",
+              "pattern": "barrage",
+              "windup": 0.65,
+              "range": [50, 240],
+              "proj": "eavesdrop_shriek",
+              "shots": 1,
+              "fan": 0,
+              "speed": 210,
+              "recover": 0.8
+            },
+            {
+              "anim": "c",
+              "pattern": "own",
+              "windup": 0.7,
+              "range": [0, 130],
+              "box": [-52, -30, 104, 30],
+              "time": 0.25,
+              "recover": 1.6
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": 45,
+      "key": "wickweaver",
+      "aliases": [],
+      "name": "Wickweaver",
+      "archetype": "champion",
+      "sprite": "wickweaver",
+      "size": [26, 24],
+      "sprite_feet": [32, 40],
+      "hp": 760,
+      "shot_pct": 70,
+      "contact": 0,
+      "attack": 9,
+      "knockback": 1.4,
+      "xp": 120,
+      "speed": 20.4,
+      "chase_speed": 34.0,
+      "aggro": 260.0,
+      "poise": true,
+      "loot_rolls": 3,
+      "sounds": {
+        "attack": "mini_ruins_swing",
+        "death": "mini_ruins_fall",
+        "roar": "wickweaver_wake",
+        "attacks": {
+          "own": "wickweaver_own"
+        }
+      },
+      "ai": {
+        "windup": 0.6,
+        "cooldown": 0.7,
+        "stun_damage_mul": 1.3,
+        "patrol_radius": 0.0,
+        "muzzle": [13, -14],
+        "flight_min": 0.6,
+        "flight_max": 1.2,
+        "pace": 170.0,
+        "mini": {
+          "own": "thread",
+          "flies": true,
+          "rooted": false,
+          "wakes_at": 0.0,
+          "leash": 300.0,
+          "reward": "Wick Spinneret",
+          "stagger_hits": 0,
+          "moves": [
+            {
+              "anim": "a",
+              "pattern": "plunge",
+              "windup": 0.7,
+              "range": [0, 150],
+              "speed": 330,
+              "recover": 1.3
+            },
+            {
+              "anim": "b",
+              "pattern": "hail",
+              "windup": 0.6,
+              "range": [40, 240],
+              "proj": "wickweaver_wax",
+              "shots": 3,
+              "gap": 0.2,
+              "spread": 34,
+              "recover": 0.8
+            },
+            {
+              "anim": "c",
+              "pattern": "own",
+              "windup": 0.8,
+              "range": [0, 200],
+              "shots": 3,
+              "proj": "wickweaver_wax",
+              "time": 1.6,
+              "recover": 0.9
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": 46,
+      "key": "sevenfold",
+      "aliases": [],
+      "name": "Sevenfold",
+      "archetype": "champion",
+      "sprite": "sevenfold",
+      "size": [18, 44],
+      "sprite_feet": [28, 63],
+      "hp": 1000,
+      "shot_pct": 70,
+      "contact": 0,
+      "attack": 9,
+      "knockback": 1.4,
+      "xp": 120,
+      "speed": 27.599999999999998,
+      "chase_speed": 46.0,
+      "aggro": 260.0,
+      "poise": true,
+      "loot_rolls": 3,
+      "sounds": {
+        "attack": "mini_crystal_swing",
+        "death": "mini_crystal_fall",
+        "roar": "sevenfold_wake",
+        "attacks": {
+          "own": "sevenfold_own"
+        }
+      },
+      "ai": {
+        "windup": 0.6,
+        "cooldown": 0.7,
+        "stun_damage_mul": 1.3,
+        "patrol_radius": 0.0,
+        "muzzle": [9, -26],
+        "flight_min": 0.6,
+        "flight_max": 1.2,
+        "pace": 170.0,
+        "mini": {
+          "own": "mirrors",
+          "flies": false,
+          "rooted": false,
+          "wakes_at": 0.0,
+          "leash": 300.0,
+          "reward": "Seventh Face",
+          "stagger_hits": 0,
+          "moves": [
+            {
+              "anim": "a",
+              "pattern": "cleave",
+              "windup": 0.55,
+              "range": [0, 60],
+              "box": [4, -44, 50, 44],
+              "time": 0.2,
+              "lunge": 160,
+              "recover": 0.9
+            },
+            {
+              "anim": "b",
+              "pattern": "barrage",
+              "windup": 0.6,
+              "range": [50, 240],
+              "proj": "sevenfold_shard",
+              "shots": 3,
+              "gap": 0,
+              "fan": 0.5,
+              "speed": 190,
+              "recover": 0.9
+            },
+            {
+              "anim": "c",
+              "pattern": "own",
+              "windup": 0.7,
+              "range": [0, 240],
+              "time": 0.5,
+              "recover": 1.3
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": 47,
+      "key": "echoheron",
+      "aliases": [],
+      "name": "The Twice-Heard",
+      "archetype": "champion",
+      "sprite": "echoheron",
+      "size": [20, 54],
+      "sprite_feet": [34, 79],
+      "hp": 890,
+      "shot_pct": 70,
+      "contact": 0,
+      "attack": 9,
+      "knockback": 1.4,
+      "xp": 120,
+      "speed": 22.8,
+      "chase_speed": 38.0,
+      "aggro": 260.0,
+      "poise": true,
+      "loot_rolls": 3,
+      "sounds": {
+        "attack": "mini_crystal_swing",
+        "death": "mini_crystal_fall",
+        "roar": "echoheron_wake",
+        "attacks": {
+          "own": "echoheron_own"
+        }
+      },
+      "ai": {
+        "windup": 0.6,
+        "cooldown": 0.7,
+        "stun_damage_mul": 1.3,
+        "patrol_radius": 0.0,
+        "muzzle": [10, -32],
+        "flight_min": 0.6,
+        "flight_max": 1.2,
+        "pace": 170.0,
+        "mini": {
+          "own": "echo",
+          "flies": false,
+          "rooted": false,
+          "wakes_at": 0.0,
+          "leash": 300.0,
+          "reward": "Second Tone",
+          "stagger_hits": 0,
+          "moves": [
+            {
+              "anim": "a",
+              "pattern": "cleave",
+              "windup": 0.6,
+              "range": [0, 78],
+              "box": [14, -22, 60, 22],
+              "time": 0.18,
+              "recover": 0.9
+            },
+            {
+              "anim": "b",
+              "pattern": "quake",
+              "windup": 0.7,
+              "range": [0, 120],
+              "box": [-16, -20, 60, 20],
+              "proj": "echoheron_ripple",
+              "waves": 1,
+              "recover": 1.0
+            },
+            {
+              "anim": "c",
+              "pattern": "own",
+              "windup": 0.75,
+              "range": [0, 220],
+              "shots": 3,
+              "gap": 0.4,
+              "proj": "echoheron_note",
+              "recover": 1.3
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": 48,
+      "key": "clutchstone",
+      "aliases": [],
+      "name": "Clutchstone",
+      "archetype": "champion",
+      "sprite": "clutchstone",
+      "size": [46, 38],
+      "sprite_feet": [40, 63],
+      "hp": 880,
+      "shot_pct": 70,
+      "contact": 0,
+      "attack": 9,
+      "knockback": 1.4,
+      "xp": 120,
+      "speed": 14.399999999999999,
+      "chase_speed": 24.0,
+      "aggro": 260.0,
+      "poise": true,
+      "loot_rolls": 3,
+      "sounds": {
+        "attack": "mini_crystal_swing",
+        "death": "mini_crystal_fall",
+        "roar": "clutchstone_wake",
+        "attacks": {
+          "own": "clutchstone_own"
+        }
+      },
+      "ai": {
+        "windup": 0.6,
+        "cooldown": 0.7,
+        "stun_damage_mul": 1.3,
+        "patrol_radius": 0.0,
+        "muzzle": [23, -22],
+        "flight_min": 0.6,
+        "flight_max": 1.2,
+        "pace": 170.0,
+        "mini": {
+          "own": "shell",
+          "flies": false,
+          "rooted": false,
+          "wakes_at": 0.0,
+          "leash": 300.0,
+          "reward": "Geode Coat",
+          "stagger_hits": 0,
+          "moves": [
+            {
+              "anim": "a",
+              "pattern": "rush",
+              "windup": 0.7,
+              "range": [40, 260],
+              "speed": 210,
+              "time": 1.5,
+              "recover": 1.1
+            },
+            {
+              "anim": "b",
+              "pattern": "hail",
+              "windup": 0.65,
+              "range": [50, 240],
+              "proj": "clutchstone_chip",
+              "shots": 4,
+              "gap": 0.14,
+              "spread": 30,
+              "recover": 0.9
+            },
+            {
+              "anim": "c",
+              "pattern": "own",
+              "windup": 0.8,
+              "range": [0, 80],
+              "box": [-44, -30, 88, 30],
+              "time": 0.3,
+              "recover": 1.4
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": 49,
+      "key": "snuffer",
+      "aliases": [],
+      "name": "The Snuffer",
+      "archetype": "champion",
+      "sprite": "snuffer",
+      "size": [22, 56],
+      "sprite_feet": [36, 79],
+      "hp": 1050,
+      "shot_pct": 70,
+      "contact": 0,
+      "attack": 9,
+      "knockback": 1.4,
+      "xp": 120,
+      "speed": 21.599999999999998,
+      "chase_speed": 36.0,
+      "aggro": 260.0,
+      "poise": true,
+      "loot_rolls": 3,
+      "sounds": {
+        "attack": "mini_crystal_swing",
+        "death": "mini_crystal_fall",
+        "roar": "snuffer_wake",
+        "attacks": {
+          "own": "snuffer_own"
+        }
+      },
+      "ai": {
+        "windup": 0.6,
+        "cooldown": 0.7,
+        "stun_damage_mul": 1.3,
+        "patrol_radius": 0.0,
+        "muzzle": [11, -33],
+        "flight_min": 0.6,
+        "flight_max": 1.2,
+        "pace": 170.0,
+        "mini": {
+          "own": "dark",
+          "flies": false,
+          "rooted": false,
+          "wakes_at": 0.0,
+          "leash": 300.0,
+          "reward": "Snuffer's Cone",
+          "stagger_hits": 0,
+          "moves": [
+            {
+              "anim": "a",
+              "pattern": "cleave",
+              "windup": 0.6,
+              "range": [0, 80],
+              "box": [6, -34, 66, 30],
+              "time": 0.22,
+              "recover": 0.9
+            },
+            {
+              "anim": "b",
+              "pattern": "quake",
+              "windup": 0.75,
+              "range": [0, 90],
+              "box": [14, -24, 44, 24],
+              "proj": "snuffer_smoke",
+              "waves": 1,
+              "recover": 1.1
+            },
+            {
+              "anim": "c",
+              "pattern": "own",
+              "windup": 0.9,
+              "range": [0, 300],
+              "time": 0.4,
+              "recover": 0.6,
+              "cooldown": 12
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": 50,
+      "key": "grist",
+      "aliases": [],
+      "name": "Foreman Grist",
+      "archetype": "champion",
+      "sprite": "grist",
+      "size": [30, 42],
+      "sprite_feet": [34, 63],
+      "hp": 1100,
+      "shot_pct": 70,
+      "contact": 0,
+      "attack": 9,
+      "knockback": 1.4,
+      "xp": 120,
+      "speed": 18.0,
+      "chase_speed": 30.0,
+      "aggro": 260.0,
+      "poise": true,
+      "loot_rolls": 3,
+      "sounds": {
+        "attack": "mini_foundry_swing",
+        "death": "mini_foundry_fall",
+        "roar": "grist_wake",
+        "attacks": {
+          "own": "grist_own"
+        }
+      },
+      "ai": {
+        "windup": 0.6,
+        "cooldown": 0.7,
+        "stun_damage_mul": 1.3,
+        "patrol_radius": 0.0,
+        "muzzle": [15, -25],
+        "flight_min": 0.6,
+        "flight_max": 1.2,
+        "pace": 170.0,
+        "mini": {
+          "own": "pressure",
+          "flies": false,
+          "rooted": false,
+          "wakes_at": 0.0,
+          "leash": 300.0,
+          "reward": "Foreman's Shovel",
+          "stagger_hits": 0,
+          "moves": [
+            {
+              "anim": "a",
+              "pattern": "cleave",
+              "windup": 0.7,
+              "range": [0, 74],
+              "box": [4, -30, 60, 30],
+              "time": 0.25,
+              "recover": 0.7
+            },
+            {
+              "anim": "b",
+              "pattern": "hail",
+              "windup": 0.7,
+              "range": [50, 220],
+              "proj": "grist_clinker",
+              "shots": 3,
+              "gap": 0.16,
+              "spread": 28,
+              "recover": 0.7
+            },
+            {
+              "anim": "c",
+              "pattern": "own",
+              "windup": 1.0,
+              "range": [0, 999],
+              "radius": 78,
+              "time": 0.35,
+              "recover": 2.6
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": 51,
+      "key": "slagwife",
+      "aliases": [],
+      "name": "The Slagwife",
+      "archetype": "champion",
+      "sprite": "slagwife",
+      "size": [32, 44],
+      "sprite_feet": [36, 63],
+      "hp": 1150,
+      "shot_pct": 70,
+      "contact": 0,
+      "attack": 9,
+      "knockback": 1.4,
+      "xp": 120,
+      "speed": 15.6,
+      "chase_speed": 26.0,
+      "aggro": 260.0,
+      "poise": true,
+      "loot_rolls": 3,
+      "sounds": {
+        "attack": "mini_foundry_swing",
+        "death": "mini_foundry_fall",
+        "roar": "slagwife_wake",
+        "attacks": {
+          "own": "slagwife_own"
+        }
+      },
+      "ai": {
+        "windup": 0.6,
+        "cooldown": 0.7,
+        "stun_damage_mul": 1.3,
+        "patrol_radius": 0.0,
+        "muzzle": [16, -26],
+        "flight_min": 0.6,
+        "flight_max": 1.2,
+        "pace": 170.0,
+        "mini": {
+          "own": "pools",
+          "flies": false,
+          "rooted": false,
+          "wakes_at": 0.0,
+          "leash": 300.0,
+          "reward": "Slag Ladle",
+          "stagger_hits": 0,
+          "moves": [
+            {
+              "anim": "a",
+              "pattern": "cleave",
+              "windup": 0.65,
+              "range": [0, 78],
+              "box": [6, -26, 62, 26],
+              "time": 0.25,
+              "recover": 0.9
+            },
+            {
+              "anim": "b",
+              "pattern": "hail",
+              "windup": 0.7,
+              "range": [40, 230],
+              "proj": "slagwife_gob",
+              "shots": 2,
+              "gap": 0.25,
+              "spread": 40,
+              "recover": 0.9
+            },
+            {
+              "anim": "c",
+              "pattern": "own",
+              "windup": 0.8,
+              "range": [0, 200],
+              "shots": 3,
+              "proj": "slagwife_pool",
+              "time": 0.8,
+              "recover": 1.4
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": 52,
+      "key": "wheeze",
+      "aliases": [],
+      "name": "Wheeze",
+      "archetype": "champion",
+      "sprite": "wheeze",
+      "size": [40, 36],
+      "sprite_feet": [38, 63],
+      "hp": 1100,
+      "shot_pct": 70,
+      "contact": 0,
+      "attack": 9,
+      "knockback": 1.4,
+      "xp": 120,
+      "speed": 16.8,
+      "chase_speed": 28.0,
+      "aggro": 260.0,
+      "poise": true,
+      "loot_rolls": 3,
+      "sounds": {
+        "attack": "mini_foundry_swing",
+        "death": "mini_foundry_fall",
+        "roar": "wheeze_wake",
+        "attacks": {
+          "own": "wheeze_own"
+        }
+      },
+      "ai": {
+        "windup": 0.6,
+        "cooldown": 0.7,
+        "stun_damage_mul": 1.3,
+        "patrol_radius": 0.0,
+        "muzzle": [20, -21],
+        "flight_min": 0.6,
+        "flight_max": 1.2,
+        "pace": 170.0,
+        "mini": {
+          "own": "blow",
+          "flies": false,
+          "rooted": false,
+          "wakes_at": 0.0,
+          "leash": 300.0,
+          "reward": "Bellows Cloak",
+          "stagger_hits": 0,
+          "moves": [
+            {
+              "anim": "a",
+              "pattern": "cleave",
+              "windup": 0.6,
+              "range": [0, 56],
+              "box": [8, -30, 44, 30],
+              "time": 0.2,
+              "lunge": 140,
+              "recover": 0.9
+            },
+            {
+              "anim": "b",
+              "pattern": "barrage",
+              "windup": 0.65,
+              "range": [40, 240],
+              "proj": "wheeze_spark",
+              "shots": 5,
+              "gap": 0.1,
+              "fan": 0.3,
+              "speed": 180,
+              "recover": 0.9
+            },
+            {
+              "anim": "c",
+              "pattern": "own",
+              "windup": 0.8,
+              "range": [0, 260],
+              "time": 1.6,
+              "recover": 1.7
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": 53,
+      "key": "strongbox",
+      "aliases": [],
+      "name": "The Strongbox",
+      "archetype": "champion",
+      "sprite": "strongbox",
+      "size": [36, 42],
+      "sprite_feet": [32, 63],
+      "hp": 1000,
+      "shot_pct": 70,
+      "contact": 0,
+      "attack": 9,
+      "knockback": 1.4,
+      "xp": 120,
+      "speed": 18.0,
+      "chase_speed": 30.0,
+      "aggro": 260.0,
+      "poise": true,
+      "loot_rolls": 3,
+      "sounds": {
+        "attack": "mini_foundry_swing",
+        "death": "mini_foundry_fall",
+        "roar": "strongbox_wake",
+        "attacks": {
+          "own": "strongbox_own"
+        }
+      },
+      "ai": {
+        "windup": 0.6,
+        "cooldown": 0.7,
+        "stun_damage_mul": 1.3,
+        "patrol_radius": 0.0,
+        "muzzle": [18, -25],
+        "flight_min": 0.6,
+        "flight_max": 1.2,
+        "pace": 170.0,
+        "mini": {
+          "own": "locked",
+          "flies": false,
+          "rooted": false,
+          "wakes_at": 0.0,
+          "leash": 300.0,
+          "reward": "Vault Key",
+          "stagger_hits": 0,
+          "moves": [
+            {
+              "anim": "a",
+              "pattern": "cleave",
+              "windup": 0.6,
+              "range": [0, 52],
+              "box": [10, -38, 36, 38],
+              "time": 0.25,
+              "lunge": 150,
+              "recover": 1.3
+            },
+            {
+              "anim": "b",
+              "pattern": "vault",
+              "windup": 0.65,
+              "range": [40, 190],
+              "arc": 40,
+              "proj": "strongbox_wave",
+              "waves": 1,
+              "recover": 0.9
+            },
+            {
+              "anim": "c",
+              "pattern": "own",
+              "windup": 0.7,
+              "range": [30, 240],
+              "proj": "strongbox_ember",
+              "shots": 4,
+              "gap": 0.14,
+              "fan": 0.4,
+              "speed": 180,
+              "time": 0.9,
+              "recover": 1.6
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": 54,
+      "key": "gantry",
+      "aliases": [],
+      "name": "Old Gantry",
+      "archetype": "champion",
+      "sprite": "gantry",
+      "size": [34, 28],
+      "sprite_feet": [40, 60],
+      "hp": 950,
+      "shot_pct": 70,
+      "contact": 0,
+      "attack": 9,
+      "knockback": 1.4,
+      "xp": 120,
+      "speed": 20.4,
+      "chase_speed": 34.0,
+      "aggro": 260.0,
+      "poise": true,
+      "loot_rolls": 3,
+      "sounds": {
+        "attack": "mini_foundry_swing",
+        "death": "mini_foundry_fall",
+        "roar": "gantry_wake",
+        "attacks": {
+          "own": "gantry_own"
+        }
+      },
+      "ai": {
+        "windup": 0.6,
+        "cooldown": 0.7,
+        "stun_damage_mul": 1.3,
+        "patrol_radius": 0.0,
+        "muzzle": [17, -16],
+        "flight_min": 0.6,
+        "flight_max": 1.2,
+        "pace": 170.0,
+        "mini": {
+          "own": "rail",
+          "flies": true,
+          "rooted": false,
+          "wakes_at": 0.0,
+          "leash": 300.0,
+          "roam": 170.0,
+          "reward": "Gantry Hook",
+          "stagger_hits": 0,
+          "moves": [
+            {
+              "anim": "a",
+              "pattern": "plunge",
+              "windup": 0.75,
+              "range": [0, 200],
+              "speed": 360,
+              "recover": 1.8,
+              "proj": "gantry_wave",
+              "waves": 1
+            },
+            {
+              "anim": "b",
+              "pattern": "downpour",
+              "windup": 0.7,
+              "range": [0, 280],
+              "proj": "gantry_ingot",
+              "shots": 3,
+              "spread": 48,
+              "recover": 0.8
+            },
+            {
+              "anim": "c",
+              "pattern": "own",
+              "windup": 0.8,
+              "range": [0, 280],
+              "speed": 190,
+              "time": 2.0,
+              "recover": 1.0,
+              "proj": "gantry_ingot",
+              "shots": 4
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": 55,
+      "key": "kiteabbot",
+      "aliases": [],
+      "name": "The Kite-Abbot",
+      "archetype": "champion",
+      "sprite": "kiteabbot",
+      "size": [28, 30],
+      "sprite_feet": [40, 40],
+      "hp": 900,
+      "shot_pct": 70,
+      "contact": 0,
+      "attack": 9,
+      "knockback": 1.4,
+      "xp": 120,
+      "speed": 20.4,
+      "chase_speed": 34.0,
+      "aggro": 260.0,
+      "poise": true,
+      "loot_rolls": 3,
+      "sounds": {
+        "attack": "mini_gale_swing",
+        "death": "mini_gale_fall",
+        "roar": "kiteabbot_wake",
+        "attacks": {
+          "own": "kiteabbot_own"
+        }
+      },
+      "ai": {
+        "windup": 0.6,
+        "cooldown": 0.7,
+        "stun_damage_mul": 1.3,
+        "patrol_radius": 0.0,
+        "muzzle": [14, -18],
+        "flight_min": 0.6,
+        "flight_max": 1.2,
+        "pace": 170.0,
+        "mini": {
+          "own": "string",
+          "flies": true,
+          "rooted": false,
+          "wakes_at": 0.0,
+          "leash": 300.0,
+          "reward": "Abbot's Kite",
+          "stagger_hits": 0,
+          "moves": [
+            {
+              "anim": "a",
+              "pattern": "plunge",
+              "windup": 0.7,
+              "range": [0, 240],
+              "speed": 330,
+              "recover": 1.0
+            },
+            {
+              "anim": "b",
+              "pattern": "barrage",
+              "windup": 0.6,
+              "range": [40, 260],
+              "proj": "kiteabbot_slip",
+              "shots": 3,
+              "gap": 0.14,
+              "fan": 0.4,
+              "speed": 170,
+              "recover": 0.8
+            },
+            {
+              "anim": "c",
+              "pattern": "own",
+              "windup": 0.7,
+              "range": [0, 240],
+              "speed": 260,
+              "time": 1.4,
+              "recover": 1.2
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": 56,
+      "key": "weathercock",
+      "aliases": [],
+      "name": "The Weathercock",
+      "archetype": "champion",
+      "sprite": "weathercock",
+      "size": [24, 48],
+      "sprite_feet": [38, 79],
+      "hp": 950,
+      "shot_pct": 70,
+      "contact": 0,
+      "attack": 9,
+      "knockback": 1.4,
+      "xp": 120,
+      "speed": 26.4,
+      "chase_speed": 44.0,
+      "aggro": 260.0,
+      "poise": true,
+      "loot_rolls": 3,
+      "sounds": {
+        "attack": "mini_gale_swing",
+        "death": "mini_gale_fall",
+        "roar": "weathercock_wake",
+        "attacks": {
+          "own": "weathercock_own"
+        }
+      },
+      "ai": {
+        "windup": 0.6,
+        "cooldown": 0.7,
+        "stun_damage_mul": 1.3,
+        "patrol_radius": 0.0,
+        "muzzle": [12, -28],
+        "flight_min": 0.6,
+        "flight_max": 1.2,
+        "pace": 170.0,
+        "mini": {
+          "own": "vane",
+          "flies": false,
+          "rooted": false,
+          "wakes_at": 0.0,
+          "leash": 300.0,
+          "reward": "Cob's Tail-feather",
+          "stagger_hits": 0,
+          "moves": [
+            {
+              "anim": "a",
+              "pattern": "cleave",
+              "windup": 0.55,
+              "range": [0, 64],
+              "box": [6, -46, 48, 34],
+              "time": 0.18,
+              "lunge": 140,
+              "recover": 0.9
+            },
+            {
+              "anim": "b",
+              "pattern": "barrage",
+              "windup": 0.65,
+              "range": [50, 240],
+              "proj": "weathercock_quill",
+              "shots": 4,
+              "gap": 0.1,
+              "fan": 0.45,
+              "speed": 200,
+              "recover": 0.9
+            },
+            {
+              "anim": "c",
+              "pattern": "own",
+              "windup": 0.8,
+              "range": [0, 240],
+              "box": [-62, -26, 124, 26],
+              "time": 0.35,
+              "recover": 1.4
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": 57,
+      "key": "cantor",
+      "aliases": [],
+      "name": "Cantor Nine",
+      "archetype": "champion",
+      "sprite": "cantor",
+      "size": [22, 50],
+      "sprite_feet": [32, 79],
+      "hp": 1500,
+      "shot_pct": 70,
+      "contact": 0,
+      "attack": 9,
+      "knockback": 1.4,
+      "xp": 120,
+      "speed": 18.0,
+      "chase_speed": 30.0,
+      "aggro": 260.0,
+      "poise": true,
+      "loot_rolls": 3,
+      "sounds": {
+        "attack": "mini_gale_swing",
+        "death": "mini_gale_fall",
+        "roar": "cantor_wake",
+        "attacks": {
+          "own": "cantor_own"
+        }
+      },
+      "ai": {
+        "windup": 0.6,
+        "cooldown": 0.7,
+        "stun_damage_mul": 1.3,
+        "patrol_radius": 0.0,
+        "muzzle": [11, -30],
+        "flight_min": 0.6,
+        "flight_max": 1.2,
+        "pace": 170.0,
+        "mini": {
+          "own": "sequence",
+          "flies": false,
+          "rooted": false,
+          "wakes_at": 0.0,
+          "leash": 300.0,
+          "reward": "Ninth Chime",
+          "stagger_hits": 0,
+          "moves": [
+            {
+              "anim": "a",
+              "pattern": "cleave",
+              "windup": 0.6,
+              "range": [0, 64],
+              "box": [2, -36, 54, 36],
+              "time": 0.22,
+              "recover": 0.9
+            },
+            {
+              "anim": "b",
+              "pattern": "nova",
+              "windup": 0.75,
+              "range": [0, 72],
+              "radius": 64,
+              "time": 0.25,
+              "recover": 1.1
+            },
+            {
+              "anim": "c",
+              "pattern": "own",
+              "windup": 0.5,
+              "range": [0, 280],
+              "shots": 3,
+              "gap": 0.5,
+              "proj": "cantor_chime",
+              "time": 2.4,
+              "recover": 1.7
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": 58,
+      "key": "standard",
+      "aliases": [],
+      "name": "The Last Standard",
+      "archetype": "champion",
+      "sprite": "standard",
+      "size": [24, 46],
+      "sprite_feet": [36, 79],
+      "hp": 1500,
+      "shot_pct": 70,
+      "contact": 0,
+      "attack": 9,
+      "knockback": 1.4,
+      "xp": 120,
+      "speed": 20.4,
+      "chase_speed": 34.0,
+      "aggro": 260.0,
+      "poise": true,
+      "loot_rolls": 3,
+      "sounds": {
+        "attack": "mini_gale_swing",
+        "death": "mini_gale_fall",
+        "roar": "standard_wake",
+        "attacks": {
+          "own": "standard_own"
+        }
+      },
+      "ai": {
+        "windup": 0.6,
+        "cooldown": 0.7,
+        "stun_damage_mul": 1.3,
+        "patrol_radius": 0.0,
+        "muzzle": [12, -27],
+        "flight_min": 0.6,
+        "flight_max": 1.2,
+        "pace": 170.0,
+        "mini": {
+          "own": "banner",
+          "flies": false,
+          "rooted": false,
+          "wakes_at": 0.0,
+          "leash": 300.0,
+          "reward": "Last to Stand",
+          "stagger_hits": 0,
+          "moves": [
+            {
+              "anim": "a",
+              "pattern": "cleave",
+              "windup": 0.6,
+              "range": [0, 84],
+              "box": [8, -28, 70, 22],
+              "time": 0.2,
+              "recover": 0.9
+            },
+            {
+              "anim": "b",
+              "pattern": "vault",
+              "windup": 0.65,
+              "range": [60, 220],
+              "arc": 56,
+              "proj": "standard_wave",
+              "waves": 1,
+              "recover": 1.0
+            },
+            {
+              "anim": "c",
+              "pattern": "own",
+              "windup": 0.7,
+              "range": [0, 140],
+              "time": 0.4,
+              "recover": 0.8,
+              "cooldown": 12
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": 59,
+      "key": "heldbreath",
+      "aliases": [],
+      "name": "The Held Breath",
+      "archetype": "champion",
+      "sprite": "heldbreath",
+      "size": [38, 36],
+      "sprite_feet": [48, 79],
+      "hp": 850,
+      "shot_pct": 70,
+      "contact": 0,
+      "attack": 9,
+      "knockback": 1.4,
+      "xp": 120,
+      "speed": 18.0,
+      "chase_speed": 30.0,
+      "aggro": 260.0,
+      "poise": true,
+      "loot_rolls": 3,
+      "sounds": {
+        "attack": "mini_gale_swing",
+        "death": "mini_gale_fall",
+        "roar": "heldbreath_wake",
+        "attacks": {
+          "own": "heldbreath_own"
+        }
+      },
+      "ai": {
+        "windup": 0.6,
+        "cooldown": 0.7,
+        "stun_damage_mul": 1.3,
+        "patrol_radius": 0.0,
+        "muzzle": [19, -21],
+        "flight_min": 0.6,
+        "flight_max": 1.2,
+        "pace": 170.0,
+        "mini": {
+          "own": "breath",
+          "flies": false,
+          "rooted": false,
+          "wakes_at": 0.0,
+          "leash": 300.0,
+          "reward": "Held Breath",
+          "stagger_hits": 0,
+          "moves": [
+            {
+              "anim": "a",
+              "pattern": "rush",
+              "windup": 0.65,
+              "range": [40, 240],
+              "speed": 200,
+              "time": 1.2,
+              "recover": 1.0
+            },
+            {
+              "anim": "b",
+              "pattern": "quake",
+              "windup": 0.7,
+              "range": [0, 80],
+              "box": [-30, -26, 60, 26],
+              "proj": "heldbreath_gust",
+              "waves": 1,
+              "recover": 1.0
+            },
+            {
+              "anim": "c",
+              "pattern": "own",
+              "windup": 1.0,
+              "range": [0, 999],
+              "radius": 44,
+              "time": 0.35,
+              "recover": 2.2,
+              "cooldown": 9
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": 60,
+      "key": "saintnobody",
+      "aliases": [],
+      "name": "Saint Nobody",
+      "archetype": "champion",
+      "sprite": "saintnobody",
+      "size": [22, 54],
+      "sprite_feet": [40, 79],
+      "hp": 1050,
+      "shot_pct": 70,
+      "contact": 0,
+      "attack": 9,
+      "knockback": 1.4,
+      "xp": 120,
+      "speed": 18.0,
+      "chase_speed": 30.0,
+      "aggro": 260.0,
+      "poise": true,
+      "loot_rolls": 3,
+      "sounds": {
+        "attack": "mini_gale_swing",
+        "death": "mini_gale_fall",
+        "roar": "saintnobody_wake",
+        "attacks": {
+          "own": "saintnobody_own"
+        }
+      },
+      "ai": {
+        "windup": 0.6,
+        "cooldown": 0.7,
+        "stun_damage_mul": 1.3,
+        "patrol_radius": 0.0,
+        "muzzle": [11, -32],
+        "flight_min": 0.6,
+        "flight_max": 1.2,
+        "pace": 170.0,
+        "mini": {
+          "own": "hands",
+          "flies": false,
+          "rooted": false,
+          "wakes_at": 0.0,
+          "leash": 300.0,
+          "reward": "Nobody's Halo",
+          "stagger_hits": 0,
+          "moves": [
+            {
+              "anim": "a",
+              "pattern": "cleave",
+              "windup": 0.6,
+              "range": [0, 66],
+              "box": [2, -44, 54, 44],
+              "time": 0.22,
+              "recover": 0.9
+            },
+            {
+              "anim": "b",
+              "pattern": "barrage",
+              "windup": 0.6,
+              "range": [40, 260],
+              "proj": "saintnobody_hand",
+              "shots": 2,
+              "gap": 0.3,
+              "fan": 0,
+              "speed": 200,
+              "recover": 0.8
+            },
+            {
+              "anim": "c",
+              "pattern": "own",
+              "windup": 0.8,
+              "range": [0, 260],
+              "proj": "saintnobody_hand",
+              "shots": 6,
+              "time": 1.5,
+              "recover": 1.0
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": 61,
+      "key": "saltwidow",
+      "aliases": [],
+      "name": "The Salt Widow",
+      "archetype": "champion",
+      "sprite": "saltwidow",
+      "size": [20, 52],
+      "sprite_feet": [32, 79],
+      "hp": 1100,
+      "shot_pct": 70,
+      "contact": 0,
+      "attack": 9,
+      "knockback": 1.4,
+      "xp": 120,
+      "speed": 19.2,
+      "chase_speed": 32.0,
+      "aggro": 260.0,
+      "poise": true,
+      "loot_rolls": 3,
+      "sounds": {
+        "attack": "mini_tide_swing",
+        "death": "mini_tide_fall",
+        "roar": "saltwidow_wake",
+        "attacks": {
+          "own": "saltwidow_own"
+        }
+      },
+      "ai": {
+        "windup": 0.6,
+        "cooldown": 0.7,
+        "stun_damage_mul": 1.3,
+        "patrol_radius": 0.0,
+        "muzzle": [10, -31],
+        "flight_min": 0.6,
+        "flight_max": 1.2,
+        "pace": 170.0,
+        "mini": {
+          "own": "statues",
+          "flies": false,
+          "rooted": false,
+          "wakes_at": 0.0,
+          "leash": 300.0,
+          "reward": "Widow's Veil",
+          "stagger_hits": 0,
+          "moves": [
+            {
+              "anim": "a",
+              "pattern": "cleave",
+              "windup": 0.6,
+              "range": [0, 64],
+              "box": [4, -40, 54, 40],
+              "time": 0.2,
+              "recover": 0.9
+            },
+            {
+              "anim": "b",
+              "pattern": "hail",
+              "windup": 0.65,
+              "range": [40, 240],
+              "proj": "saltwidow_tear",
+              "shots": 4,
+              "gap": 0.15,
+              "spread": 30,
+              "recover": 0.9
+            },
+            {
+              "anim": "c",
+              "pattern": "own",
+              "windup": 0.8,
+              "range": [0, 300],
+              "time": 0.4,
+              "recover": 1.2,
+              "box": [-40, -44, 80, 44]
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": 62,
+      "key": "sluicejaw",
+      "aliases": [],
+      "name": "Sluicejaw",
+      "archetype": "champion",
+      "sprite": "sluicejaw",
+      "size": [48, 34],
+      "sprite_feet": [48, 63],
+      "hp": 1150,
+      "shot_pct": 70,
+      "contact": 0,
+      "attack": 9,
+      "knockback": 1.4,
+      "xp": 120,
+      "speed": 18.0,
+      "chase_speed": 30.0,
+      "aggro": 260.0,
+      "poise": true,
+      "loot_rolls": 3,
+      "sounds": {
+        "attack": "mini_tide_swing",
+        "death": "mini_tide_fall",
+        "roar": "sluicejaw_wake",
+        "attacks": {
+          "own": "sluicejaw_own"
+        }
+      },
+      "ai": {
+        "windup": 0.6,
+        "cooldown": 0.7,
+        "stun_damage_mul": 1.3,
+        "patrol_radius": 0.0,
+        "muzzle": [24, -20],
+        "flight_min": 0.6,
+        "flight_max": 1.2,
+        "pace": 170.0,
+        "mini": {
+          "own": "tide",
+          "flies": false,
+          "rooted": false,
+          "wakes_at": 0.0,
+          "leash": 380.0,
+          "reward": "Sluice Plate",
+          "stagger_hits": 0,
+          "moves": [
+            {
+              "anim": "a",
+              "pattern": "cleave",
+              "windup": 0.65,
+              "range": [0, 66],
+              "box": [10, -32, 52, 32],
+              "time": 0.22,
+              "lunge": 150,
+              "recover": 1.0
+            },
+            {
+              "anim": "b",
+              "pattern": "barrage",
+              "windup": 0.65,
+              "range": [0, 260],
+              "proj": "sluicejaw_jet",
+              "shots": 6,
+              "gap": 0.08,
+              "fan": 0.12,
+              "speed": 230,
+              "recover": 0.9
+            },
+            {
+              "anim": "c",
+              "pattern": "own",
+              "windup": 0.8,
+              "range": [0, 240],
+              "speed": 240,
+              "time": 1.3,
+              "recover": 1.6
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": 63,
+      "key": "figurehead",
+      "aliases": [],
+      "name": "The Figurehead",
+      "archetype": "champion",
+      "sprite": "figurehead",
+      "size": [42, 46],
+      "sprite_feet": [44, 79],
+      "hp": 950,
+      "shot_pct": 70,
+      "contact": 0,
+      "attack": 8,
+      "knockback": 1.4,
+      "xp": 120,
+      "speed": 15.6,
+      "chase_speed": 26.0,
+      "aggro": 260.0,
+      "poise": true,
+      "loot_rolls": 3,
+      "sounds": {
+        "attack": "mini_tide_swing",
+        "death": "mini_tide_fall",
+        "roar": "figurehead_wake",
+        "attacks": {
+          "own": "figurehead_own"
+        }
+      },
+      "ai": {
+        "windup": 0.6,
+        "cooldown": 0.7,
+        "stun_damage_mul": 1.3,
+        "patrol_radius": 0.0,
+        "muzzle": [17, -27],
+        "flight_min": 0.6,
+        "flight_max": 1.2,
+        "pace": 170.0,
+        "mini": {
+          "own": "anchor",
+          "flies": false,
+          "rooted": false,
+          "wakes_at": 0.0,
+          "leash": 300.0,
+          "reward": "Prow Nail",
+          "stagger_hits": 0,
+          "moves": [
+            {
+              "anim": "a",
+              "pattern": "cleave",
+              "windup": 0.65,
+              "range": [0, 76],
+              "box": [6, -34, 64, 34],
+              "time": 0.25,
+              "recover": 0.9
+            },
+            {
+              "anim": "b",
+              "pattern": "quake",
+              "windup": 0.75,
+              "range": [0, 90],
+              "box": [-10, -24, 64, 24],
+              "proj": "figurehead_splinter",
+              "waves": 1,
+              "recover": 1.1
+            },
+            {
+              "anim": "c",
+              "pattern": "own",
+              "windup": 0.8,
+              "range": [60, 300],
+              "proj": "figurehead_anchor",
+              "speed": 330,
+              "time": 1.6,
+              "recover": 1.5
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": 64,
+      "key": "divernought",
+      "aliases": [],
+      "name": "Diver Nought",
+      "archetype": "champion",
+      "sprite": "divernought",
+      "size": [26, 52],
+      "sprite_feet": [36, 79],
+      "hp": 1000,
+      "shot_pct": 70,
+      "contact": 0,
+      "attack": 9,
+      "knockback": 1.4,
+      "xp": 120,
+      "speed": 13.2,
+      "chase_speed": 22.0,
+      "aggro": 260.0,
+      "poise": true,
+      "loot_rolls": 3,
+      "sounds": {
+        "attack": "mini_tide_swing",
+        "death": "mini_tide_fall",
+        "roar": "divernought_wake",
+        "attacks": {
+          "own": "divernought_own"
+        }
+      },
+      "ai": {
+        "windup": 0.6,
+        "cooldown": 0.7,
+        "stun_damage_mul": 1.3,
+        "patrol_radius": 0.0,
+        "muzzle": [13, -31],
+        "flight_min": 0.6,
+        "flight_max": 1.2,
+        "pace": 170.0,
+        "mini": {
+          "own": "bubble",
+          "flies": false,
+          "rooted": false,
+          "wakes_at": 0.0,
+          "leash": 300.0,
+          "reward": "Lead Boots",
+          "stagger_hits": 0,
+          "moves": [
+            {
+              "anim": "a",
+              "pattern": "cleave",
+              "windup": 0.7,
+              "range": [0, 66],
+              "box": [4, -36, 56, 36],
+              "time": 0.25,
+              "recover": 1.0
+            },
+            {
+              "anim": "b",
+              "pattern": "quake",
+              "windup": 0.75,
+              "range": [0, 100],
+              "box": [-14, -20, 56, 20],
+              "proj": "divernought_silt",
+              "waves": 1,
+              "recover": 1.0
+            },
+            {
+              "anim": "c",
+              "pattern": "own",
+              "windup": 0.7,
+              "range": [30, 260],
+              "proj": "divernought_bubble",
+              "shots": 3,
+              "gap": 0.35,
+              "speed": 70,
+              "time": 1.2,
+              "recover": 1.4
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": 65,
+      "key": "stairwright",
+      "aliases": [],
+      "name": "The Stairwright",
+      "archetype": "champion",
+      "sprite": "stairwright",
+      "size": [28, 50],
+      "sprite_feet": [36, 79],
+      "hp": 1200,
+      "shot_pct": 70,
+      "contact": 0,
+      "attack": 9,
+      "knockback": 1.4,
+      "xp": 120,
+      "speed": 16.8,
+      "chase_speed": 28.0,
+      "aggro": 260.0,
+      "poise": true,
+      "loot_rolls": 3,
+      "sounds": {
+        "attack": "mini_dusk_swing",
+        "death": "mini_dusk_fall",
+        "roar": "stairwright_wake",
+        "attacks": {
+          "own": "stairwright_own"
+        }
+      },
+      "ai": {
+        "windup": 0.6,
+        "cooldown": 0.7,
+        "stun_damage_mul": 1.3,
+        "patrol_radius": 0.0,
+        "muzzle": [14, -30],
+        "flight_min": 0.6,
+        "flight_max": 1.2,
+        "pace": 170.0,
+        "mini": {
+          "own": "mortar",
+          "flies": false,
+          "rooted": false,
+          "wakes_at": 0.0,
+          "leash": 300.0,
+          "reward": "Riser",
+          "stagger_hits": 0,
+          "moves": [
+            {
+              "anim": "a",
+              "pattern": "cleave",
+              "windup": 0.65,
+              "range": [0, 72],
+              "box": [4, -44, 60, 44],
+              "time": 0.22,
+              "recover": 0.9
+            },
+            {
+              "anim": "b",
+              "pattern": "downpour",
+              "windup": 0.8,
+              "range": [0, 280],
+              "proj": "stairwright_step",
+              "shots": 5,
+              "line": true,
+              "gap": 0.14,
+              "spread": 30,
+              "recover": 1.1
+            },
+            {
+              "anim": "c",
+              "pattern": "own",
+              "windup": 0.8,
+              "range": [0, 80],
+              "box": [-20, -60, 84, 60],
+              "time": 0.3,
+              "recover": 1.5
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": 66,
+      "key": "upstairs",
+      "aliases": [],
+      "name": "The Upstairs Neighbour",
+      "archetype": "champion",
+      "sprite": "upstairs",
+      "size": [20, 48],
+      "sprite_feet": [32, 79],
+      "hp": 1100,
+      "shot_pct": 70,
+      "contact": 0,
+      "attack": 9,
+      "knockback": 1.4,
+      "xp": 120,
+      "speed": 22.8,
+      "chase_speed": 38.0,
+      "aggro": 260.0,
+      "poise": true,
+      "loot_rolls": 3,
+      "sounds": {
+        "attack": "mini_dusk_swing",
+        "death": "mini_dusk_fall",
+        "roar": "upstairs_wake",
+        "attacks": {
+          "own": "upstairs_own"
+        }
+      },
+      "ai": {
+        "windup": 0.6,
+        "cooldown": 0.7,
+        "stun_damage_mul": 1.3,
+        "patrol_radius": 0.0,
+        "muzzle": [10, -28],
+        "flight_min": 0.6,
+        "flight_max": 1.2,
+        "pace": 170.0,
+        "mini": {
+          "own": "ceiling",
+          "flies": false,
+          "rooted": false,
+          "wakes_at": 0.0,
+          "leash": 300.0,
+          "reward": "Broom-End",
+          "stagger_hits": 0,
+          "moves": [
+            {
+              "anim": "a",
+              "pattern": "cleave",
+              "windup": 0.6,
+              "range": [0, 72],
+              "box": [4, -30, 62, 30],
+              "time": 0.2,
+              "recover": 0.9
+            },
+            {
+              "anim": "b",
+              "pattern": "downpour",
+              "windup": 0.7,
+              "range": [0, 280],
+              "proj": "upstairs_plaster",
+              "shots": 4,
+              "spread": 44,
+              "recover": 0.8
+            },
+            {
+              "anim": "c",
+              "pattern": "own",
+              "windup": 0.8,
+              "range": [0, 999],
+              "time": 0.6,
+              "recover": 1.2,
+              "cooldown": 8
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": 67,
+      "key": "linewalker",
+      "aliases": [],
+      "name": "The Linewalker",
+      "archetype": "champion",
+      "sprite": "linewalker",
+      "size": [18, 50],
+      "sprite_feet": [48, 79],
+      "hp": 1100,
+      "shot_pct": 70,
+      "contact": 0,
+      "attack": 9,
+      "knockback": 1.4,
+      "xp": 120,
+      "speed": 25.2,
+      "chase_speed": 42.0,
+      "aggro": 260.0,
+      "poise": true,
+      "loot_rolls": 3,
+      "sounds": {
+        "attack": "mini_dusk_swing",
+        "death": "mini_dusk_fall",
+        "roar": "linewalker_wake",
+        "attacks": {
+          "own": "linewalker_own"
+        }
+      },
+      "ai": {
+        "windup": 0.6,
+        "cooldown": 0.7,
+        "stun_damage_mul": 1.3,
+        "patrol_radius": 0.0,
+        "muzzle": [9, -30],
+        "flight_min": 0.6,
+        "flight_max": 1.2,
+        "pace": 170.0,
+        "mini": {
+          "own": "balance",
+          "flies": false,
+          "rooted": false,
+          "wakes_at": 0.0,
+          "leash": 300.0,
+          "reward": "Balancing Pole",
+          "stagger_hits": 0,
+          "moves": [
+            {
+              "anim": "a",
+              "pattern": "cleave",
+              "windup": 0.55,
+              "range": [0, 78],
+              "box": [-60, -28, 120, 14],
+              "time": 0.22,
+              "recover": 0.8
+            },
+            {
+              "anim": "b",
+              "pattern": "barrage",
+              "windup": 0.6,
+              "range": [50, 280],
+              "proj": "linewalker_bob",
+              "shots": 2,
+              "gap": 0.3,
+              "fan": 0.12,
+              "speed": 220,
+              "recover": 0.8
+            },
+            {
+              "anim": "c",
+              "pattern": "own",
+              "windup": 0.7,
+              "range": [30, 240],
+              "speed": 250,
+              "time": 1.0,
+              "recover": 1.3
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": 68,
+      "key": "deadweight",
+      "aliases": [],
+      "name": "Deadweight",
+      "archetype": "champion",
+      "sprite": "deadweight",
+      "size": [40, 42],
+      "sprite_feet": [40, 60],
+      "hp": 720,
+      "shot_pct": 70,
+      "contact": 0,
+      "attack": 6,
+      "knockback": 1.4,
+      "xp": 120,
+      "speed": 20.4,
+      "chase_speed": 34.0,
+      "aggro": 260.0,
+      "poise": true,
+      "loot_rolls": 3,
+      "sounds": {
+        "attack": "mini_dusk_swing",
+        "death": "mini_dusk_fall",
+        "roar": "deadweight_wake",
+        "attacks": {
+          "own": "deadweight_own"
+        }
+      },
+      "ai": {
+        "windup": 0.6,
+        "cooldown": 0.7,
+        "stun_damage_mul": 1.3,
+        "patrol_radius": 0.0,
+        "muzzle": [20, -25],
+        "flight_min": 0.6,
+        "flight_max": 1.2,
+        "pace": 170.0,
+        "mini": {
+          "own": "pendulum",
+          "flies": true,
+          "rooted": false,
+          "wakes_at": 0.0,
+          "leash": 300.0,
+          "reward": "Dead Weight",
+          "stagger_hits": 0,
+          "moves": [
+            {
+              "anim": "a",
+              "pattern": "plunge",
+              "windup": 0.8,
+              "range": [0, 120],
+              "speed": 380,
+              "recover": 1.8,
+              "proj": "deadweight_wave",
+              "waves": 1
+            },
+            {
+              "anim": "b",
+              "pattern": "nova",
+              "windup": 0.8,
+              "range": [0, 90],
+              "radius": 76,
+              "time": 0.3,
+              "recover": 1.2
+            },
+            {
+              "anim": "c",
+              "pattern": "own",
+              "windup": 0.9,
+              "range": [0, 260],
+              "time": 3.6,
+              "recover": 1.5
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": 80,
+      "key": "cutpurse",
+      "aliases": [],
+      "name": "Cutpurse Newt",
+      "archetype": "rare",
+      "sprite": "cutpurse",
+      "size": [16, 14],
+      "sprite_feet": [16, 31],
+      "hp": 60,
+      "contact": 0,
+      "attack": 5,
+      "knockback": 1.0,
+      "xp": 60,
+      "speed": 22.0,
+      "chase_speed": 150.0,
+      "aggro": 170.0,
+      "loot_rolls": 2,
+      "sounds": {
+        "attack": "rare_ruins_act",
+        "death": "rare_ruins_fall",
+        "idle": "cutpurse_idle"
+      },
+      "ai": {
+        "windup": 0.5,
+        "cooldown": 1.2,
+        "recover_time": 1.2,
+        "rare": {
+          "way": "flee",
+          "biome": "ruins",
+          "hint": "jingles when it thinks nobody looks"
+        }
+      }
+    },
+    {
+      "id": 81,
+      "key": "mosswink",
+      "aliases": [],
+      "name": "Mosswink",
+      "archetype": "rare",
+      "sprite": "mosswink",
+      "size": [16, 14],
+      "sprite_feet": [16, 31],
+      "hp": 90,
+      "contact": 0,
+      "attack": 5,
+      "knockback": 1.0,
+      "xp": 60,
+      "speed": 22.0,
+      "chase_speed": 40.0,
+      "aggro": 170.0,
+      "loot_rolls": 2,
+      "sounds": {
+        "attack": "rare_ruins_act",
+        "death": "rare_ruins_fall",
+        "idle": "mosswink_idle"
+      },
+      "ai": {
+        "windup": 0.5,
+        "cooldown": 1.2,
+        "recover_time": 1.2,
+        "rare": {
+          "way": "hide",
+          "biome": "ruins",
+          "hint": "a tuft that breathes"
+        }
+      }
+    },
+    {
+      "id": 82,
+      "key": "crumbcaller",
+      "aliases": [],
+      "name": "Crumbcaller",
+      "archetype": "rare",
+      "sprite": "crumbcaller",
+      "size": [16, 20],
+      "sprite_feet": [16, 31],
+      "hp": 110,
+      "contact": 0,
+      "attack": 5,
+      "knockback": 1.0,
+      "xp": 60,
+      "speed": 22.0,
+      "chase_speed": 40.0,
+      "aggro": 170.0,
+      "loot_rolls": 2,
+      "sounds": {
+        "attack": "rare_ruins_act",
+        "death": "rare_ruins_fall",
+        "idle": "crumbcaller_idle"
+      },
+      "ai": {
+        "windup": 0.5,
+        "cooldown": 1.2,
+        "recover_time": 1.2,
+        "rare": {
+          "way": "call",
+          "biome": "ruins",
+          "hint": "whistles, and is never alone"
+        }
+      }
+    },
+    {
+      "id": 83,
+      "key": "glasshare",
+      "aliases": [],
+      "name": "Glass Hare",
+      "archetype": "rare",
+      "sprite": "glasshare",
+      "size": [18, 16],
+      "sprite_feet": [16, 31],
+      "hp": 60,
+      "contact": 0,
+      "attack": 5,
+      "knockback": 1.0,
+      "xp": 60,
+      "speed": 22.0,
+      "chase_speed": 150.0,
+      "aggro": 170.0,
+      "loot_rolls": 2,
+      "sounds": {
+        "attack": "rare_crystal_act",
+        "death": "rare_crystal_fall",
+        "idle": "glasshare_idle"
+      },
+      "ai": {
+        "windup": 0.5,
+        "cooldown": 1.2,
+        "recover_time": 1.2,
+        "rare": {
+          "way": "flee",
+          "biome": "crystal",
+          "hint": "a clear ping, twice"
+        }
+      }
+    },
+    {
+      "id": 84,
+      "key": "stillshard",
+      "aliases": [],
+      "name": "Stillshard",
+      "archetype": "rare",
+      "sprite": "stillshard",
+      "size": [16, 18],
+      "sprite_feet": [16, 31],
+      "hp": 90,
+      "contact": 0,
+      "attack": 5,
+      "knockback": 1.0,
+      "xp": 60,
+      "speed": 22.0,
+      "chase_speed": 40.0,
+      "aggro": 170.0,
+      "loot_rolls": 2,
+      "sounds": {
+        "attack": "rare_crystal_act",
+        "death": "rare_crystal_fall",
+        "idle": "stillshard_idle"
+      },
+      "ai": {
+        "windup": 0.5,
+        "cooldown": 1.2,
+        "recover_time": 1.2,
+        "rare": {
+          "way": "hide",
+          "biome": "crystal",
+          "hint": "one crystal that hums off key"
+        }
+      }
+    },
+    {
+      "id": 85,
+      "key": "tuningtoad",
+      "aliases": [],
+      "name": "Tuning Toad",
+      "archetype": "rare",
+      "sprite": "tuningtoad",
+      "size": [20, 16],
+      "sprite_feet": [16, 31],
+      "hp": 120,
+      "contact": 0,
+      "attack": 5,
+      "knockback": 1.0,
+      "xp": 60,
+      "speed": 22.0,
+      "chase_speed": 40.0,
+      "aggro": 170.0,
+      "loot_rolls": 2,
+      "sounds": {
+        "attack": "rare_crystal_act",
+        "death": "rare_crystal_fall",
+        "idle": "tuningtoad_idle"
+      },
+      "ai": {
+        "windup": 0.5,
+        "cooldown": 1.2,
+        "recover_time": 1.2,
+        "rare": {
+          "way": "call",
+          "biome": "crystal",
+          "hint": "croaks one note, and is answered"
+        }
+      }
+    },
+    {
+      "id": 86,
+      "key": "cinderstoat",
+      "aliases": [],
+      "name": "Cinder Stoat",
+      "archetype": "rare",
+      "sprite": "cinderstoat",
+      "size": [20, 12],
+      "sprite_feet": [16, 31],
+      "hp": 70,
+      "contact": 0,
+      "attack": 5,
+      "knockback": 1.0,
+      "xp": 60,
+      "speed": 22.0,
+      "chase_speed": 150.0,
+      "aggro": 170.0,
+      "loot_rolls": 2,
+      "sounds": {
+        "attack": "rare_foundry_act",
+        "death": "rare_foundry_fall",
+        "idle": "cinderstoat_idle"
+      },
+      "ai": {
+        "windup": 0.5,
+        "cooldown": 1.2,
+        "recover_time": 1.2,
+        "rare": {
+          "way": "flee",
+          "biome": "foundry",
+          "hint": "a scurry and a hot smell"
+        }
+      }
+    },
+    {
+      "id": 87,
+      "key": "coldcoal",
+      "aliases": [],
+      "name": "Cold Coal",
+      "archetype": "rare",
+      "sprite": "coldcoal",
+      "size": [16, 14],
+      "sprite_feet": [16, 31],
+      "hp": 100,
+      "contact": 0,
+      "attack": 5,
+      "knockback": 1.0,
+      "xp": 60,
+      "speed": 22.0,
+      "chase_speed": 40.0,
+      "aggro": 170.0,
+      "loot_rolls": 2,
+      "sounds": {
+        "attack": "rare_foundry_act",
+        "death": "rare_foundry_fall",
+        "idle": "coldcoal_idle"
+      },
+      "ai": {
+        "windup": 0.5,
+        "cooldown": 1.2,
+        "recover_time": 1.2,
+        "rare": {
+          "way": "hide",
+          "biome": "foundry",
+          "hint": "coal that sighs"
+        }
+      }
+    },
+    {
+      "id": 88,
+      "key": "ratchethen",
+      "aliases": [],
+      "name": "Ratchet Hen",
+      "archetype": "rare",
+      "sprite": "ratchethen",
+      "size": [18, 18],
+      "sprite_feet": [16, 31],
+      "hp": 120,
+      "contact": 0,
+      "attack": 5,
+      "knockback": 1.0,
+      "xp": 60,
+      "speed": 22.0,
+      "chase_speed": 40.0,
+      "aggro": 170.0,
+      "loot_rolls": 2,
+      "sounds": {
+        "attack": "rare_foundry_act",
+        "death": "rare_foundry_fall",
+        "idle": "ratchethen_idle"
+      },
+      "ai": {
+        "windup": 0.5,
+        "cooldown": 1.2,
+        "recover_time": 1.2,
+        "rare": {
+          "way": "call",
+          "biome": "foundry",
+          "hint": "ticks, clucks, and lays something hot"
+        }
+      }
+    },
+    {
+      "id": 89,
+      "key": "windhopper",
+      "aliases": [],
+      "name": "Windhopper",
+      "archetype": "rare",
+      "sprite": "windhopper",
+      "size": [16, 18],
+      "sprite_feet": [16, 31],
+      "hp": 70,
+      "contact": 0,
+      "attack": 5,
+      "knockback": 1.0,
+      "xp": 60,
+      "speed": 22.0,
+      "chase_speed": 150.0,
+      "aggro": 170.0,
+      "loot_rolls": 2,
+      "sounds": {
+        "attack": "rare_gale_act",
+        "death": "rare_gale_fall",
+        "idle": "windhopper_idle"
+      },
+      "ai": {
+        "windup": 0.5,
+        "cooldown": 1.2,
+        "recover_time": 1.2,
+        "rare": {
+          "way": "flee",
+          "biome": "gale",
+          "hint": "a flutter with no wind"
+        }
+      }
+    },
+    {
+      "id": 90,
+      "key": "prayerleaf",
+      "aliases": [],
+      "name": "Prayerleaf",
+      "archetype": "rare",
+      "sprite": "prayerleaf",
+      "size": [14, 22],
+      "sprite_feet": [16, 31],
+      "hp": 100,
+      "contact": 0,
+      "attack": 5,
+      "knockback": 1.0,
+      "xp": 60,
+      "speed": 22.0,
+      "chase_speed": 40.0,
+      "aggro": 170.0,
+      "loot_rolls": 2,
+      "sounds": {
+        "attack": "rare_gale_act",
+        "death": "rare_gale_fall",
+        "idle": "prayerleaf_idle"
+      },
+      "ai": {
+        "windup": 0.5,
+        "cooldown": 1.2,
+        "recover_time": 1.2,
+        "rare": {
+          "way": "hide",
+          "biome": "gale",
+          "hint": "a slip that hangs against the wind"
+        }
+      }
+    },
+    {
+      "id": 91,
+      "key": "loftling",
+      "aliases": [],
+      "name": "Loftling",
+      "archetype": "rare",
+      "sprite": "loftling",
+      "size": [16, 18],
+      "sprite_feet": [16, 31],
+      "hp": 120,
+      "contact": 0,
+      "attack": 5,
+      "knockback": 1.0,
+      "xp": 60,
+      "speed": 22.0,
+      "chase_speed": 40.0,
+      "aggro": 170.0,
+      "loot_rolls": 2,
+      "sounds": {
+        "attack": "rare_gale_act",
+        "death": "rare_gale_fall",
+        "idle": "loftling_idle"
+      },
+      "ai": {
+        "windup": 0.5,
+        "cooldown": 1.2,
+        "recover_time": 1.2,
+        "rare": {
+          "way": "call",
+          "biome": "gale",
+          "hint": "a small horn with a big opinion"
+        }
+      }
+    },
+    {
+      "id": 92,
+      "key": "brassshrimp",
+      "aliases": [],
+      "name": "Brass Shrimp",
+      "archetype": "rare",
+      "sprite": "brassshrimp",
+      "size": [18, 22],
+      "sprite_feet": [16, 31],
+      "hp": 80,
+      "contact": 0,
+      "attack": 5,
+      "knockback": 1.0,
+      "xp": 60,
+      "speed": 22.0,
+      "chase_speed": 150.0,
+      "aggro": 170.0,
+      "loot_rolls": 2,
+      "sounds": {
+        "attack": "rare_tide_act",
+        "death": "rare_tide_fall",
+        "idle": "brassshrimp_idle"
+      },
+      "ai": {
+        "windup": 0.5,
+        "cooldown": 1.2,
+        "recover_time": 1.2,
+        "rare": {
+          "way": "flee",
+          "biome": "tide",
+          "hint": "clicks like a purse shutting"
+        }
+      }
+    },
+    {
+      "id": 93,
+      "key": "mockpearl",
+      "aliases": [],
+      "name": "Mock Pearl",
+      "archetype": "rare",
+      "sprite": "mockpearl",
+      "size": [20, 16],
+      "sprite_feet": [16, 31],
+      "hp": 110,
+      "contact": 0,
+      "attack": 5,
+      "knockback": 1.0,
+      "xp": 60,
+      "speed": 22.0,
+      "chase_speed": 40.0,
+      "aggro": 170.0,
+      "loot_rolls": 2,
+      "sounds": {
+        "attack": "rare_tide_act",
+        "death": "rare_tide_fall",
+        "idle": "mockpearl_idle"
+      },
+      "ai": {
+        "windup": 0.5,
+        "cooldown": 1.2,
+        "recover_time": 1.2,
+        "rare": {
+          "way": "hide",
+          "biome": "tide",
+          "hint": "an oyster that giggles"
+        }
+      }
+    },
+    {
+      "id": 94,
+      "key": "shoalmother",
+      "aliases": [],
+      "name": "Shoalmother",
+      "archetype": "rare",
+      "sprite": "shoalmother",
+      "size": [22, 18],
+      "sprite_feet": [16, 31],
+      "hp": 130,
+      "contact": 0,
+      "attack": 5,
+      "knockback": 1.0,
+      "xp": 60,
+      "speed": 22.0,
+      "chase_speed": 40.0,
+      "aggro": 170.0,
+      "loot_rolls": 2,
+      "sounds": {
+        "attack": "rare_tide_act",
+        "death": "rare_tide_fall",
+        "idle": "shoalmother_idle"
+      },
+      "ai": {
+        "windup": 0.5,
+        "cooldown": 1.2,
+        "recover_time": 1.2,
+        "rare": {
+          "way": "call",
+          "biome": "tide",
+          "hint": "rings for supper"
+        }
+      }
+    },
+    {
+      "id": 95,
+      "key": "strayounce",
+      "aliases": [],
+      "name": "Stray Ounce",
+      "archetype": "rare",
+      "sprite": "strayounce",
+      "size": [14, 16],
+      "sprite_feet": [16, 31],
+      "hp": 80,
+      "contact": 0,
+      "attack": 5,
+      "knockback": 1.0,
+      "xp": 60,
+      "speed": 22.0,
+      "chase_speed": 150.0,
+      "aggro": 170.0,
+      "loot_rolls": 2,
+      "sounds": {
+        "attack": "rare_dusk_act",
+        "death": "rare_dusk_fall",
+        "idle": "strayounce_idle"
+      },
+      "ai": {
+        "windup": 0.5,
+        "cooldown": 1.2,
+        "recover_time": 1.2,
+        "rare": {
+          "way": "flee",
+          "biome": "dusk",
+          "hint": "ticks along the floor, lighter each step"
+        }
+      }
+    },
+    {
+      "id": 96,
+      "key": "keyhole",
+      "aliases": [],
+      "name": "Keyhole",
+      "archetype": "rare",
+      "sprite": "keyhole",
+      "size": [12, 22],
+      "sprite_feet": [16, 31],
+      "hp": 110,
+      "contact": 0,
+      "attack": 5,
+      "knockback": 1.0,
+      "xp": 60,
+      "speed": 22.0,
+      "chase_speed": 40.0,
+      "aggro": 170.0,
+      "loot_rolls": 2,
+      "sounds": {
+        "attack": "rare_dusk_act",
+        "death": "rare_dusk_fall",
+        "idle": "keyhole_idle"
+      },
+      "ai": {
+        "windup": 0.5,
+        "cooldown": 1.2,
+        "recover_time": 1.2,
+        "rare": {
+          "way": "hide",
+          "biome": "dusk",
+          "hint": "a lock with no door"
+        }
+      }
+    },
+    {
+      "id": 97,
+      "key": "threadbare",
+      "aliases": [],
+      "name": "Threadbare",
+      "archetype": "rare",
+      "sprite": "threadbare",
+      "size": [18, 24],
+      "sprite_feet": [16, 31],
+      "hp": 130,
+      "contact": 0,
+      "attack": 5,
+      "knockback": 1.0,
+      "xp": 60,
+      "speed": 22.0,
+      "chase_speed": 40.0,
+      "aggro": 170.0,
+      "loot_rolls": 2,
+      "sounds": {
+        "attack": "rare_dusk_act",
+        "death": "rare_dusk_fall",
+        "idle": "threadbare_idle"
+      },
+      "ai": {
+        "windup": 0.5,
+        "cooldown": 1.2,
+        "recover_time": 1.2,
+        "rare": {
+          "way": "call",
+          "biome": "dusk",
+          "hint": "a tug on a red thread"
         }
       }
     }

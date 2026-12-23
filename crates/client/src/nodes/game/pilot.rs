@@ -14,11 +14,13 @@ use godot::classes::Os;
 use godot::prelude::*;
 
 use super::{Game, Session};
+use crate::logic::enemy_ai::champion::{self, danger};
 use crate::logic::enemy_ai::{
     Archetype, AttackId, EnemyBrain, Mode, SNIPER_LOCK, beacon, leaper, projectile_def, roller,
     scales, splicer,
 };
 use crate::logic::math::V2;
+use crate::logic::pilot::mini::marks;
 use crate::logic::pilot::nav::Nav;
 use crate::logic::pilot::trial::{self, TrialView};
 use crate::logic::pilot::{AROUND, Ally, Fight, Foe, Keys, Order, Pilot, Skill, Threat, View};
@@ -54,6 +56,9 @@ fn threat(b: &EnemyBrain, feet: V2) -> Threat {
         AttackId::Scuttle if b.attacking() => {
             Threat::Roll(f32::from(b.facing) * b.def.ai.boss.scuttle_speed)
         }
+        // (A mini-boss's marks are read as they are drawn: `logic/pilot/mini.rs`. The Ferrymaster and
+        // the Assayer have none: they fight like the foes they always were.)
+        _ if champion::is(b) => Threat::Wait,
         _ => Threat::Strike,
     }
 }
@@ -93,6 +98,11 @@ pub(super) struct PilotOpts {
     /// `--pilot-sweep=SECS`: outside the trials, hunt every foe of the zone for this long
     /// (or until a boss falls), then report and quit.
     pub sweep: Option<f32>,
+    /// `--pilot-mini=SECS`: a sweep that seeks out the zone's mini-boss and fights it, and nothing
+    /// that keeps out of the way.
+    pub mini: bool,
+    /// `--pilot-mini-near`: set down beside it instead of walking there.
+    pub near: bool,
     /// `--pilot-perch=X,Y`: fight bosses with a ranged weapon from this standing place.
     pub perch: Option<V2>,
     pub reversed: bool,
@@ -124,7 +134,12 @@ impl PilotOpts {
                 .unwrap_or(1),
             limit: arg("--pilot-limit=").and_then(|v| v.parse().ok()),
             quit: a.iter().any(|x| x == "--pilot-quit"),
-            sweep: arg("--pilot-sweep=").and_then(|v| v.parse().ok()),
+            sweep: arg("--pilot-sweep=")
+                .or_else(|| arg("--pilot-mini="))
+                .and_then(|v| v.parse().ok())
+                .or_else(|| has_flag("--pilot-mini").then_some(300.0)),
+            near: has_flag("--pilot-mini-near"),
+            mini: a.iter().any(|x| x.starts_with("--pilot-mini")),
             perch: super::pilot_ranged::perch(arg("--pilot-perch=")),
             reversed: a.iter().any(|x| x == "--pilot-roles-reversed"),
         })
@@ -160,6 +175,8 @@ pub(super) struct PilotRun {
     by_side_exit: bool,
     /// How it fights with a ranged weapon.
     habits: super::pilot_ranged::Habits,
+    /// The fight with the zone's mini-boss, for the log.
+    mini: super::pilot_mini::Bout,
     /// `--pilot-story`: plays the main quests like a new player.
     pub(super) story: Option<super::pilot_story::Story>,
 }
@@ -173,6 +190,10 @@ impl PilotRun {
         let mut pilot = Pilot::new(opts.skill, opts.seed, Default::default());
         pilot.debug = has_flag("--pilot-debug");
         pilot.afar = has_flag("--pilot-afar");
+        if opts.mini {
+            // (It walks to a place it has never seen, right across the zone.)
+            pilot.search = 40_000;
+        }
         Self {
             opts,
             pilot,
@@ -193,6 +214,7 @@ impl PilotRun {
             backs: 0,
             by_side_exit: false,
             habits: Default::default(),
+            mini: Default::default(),
             story: super::pilot_story::Story::from_args(),
         }
     }
@@ -355,11 +377,23 @@ impl Game {
             // reachable without them (`reach` tests).
             params.wall_jump = false;
             run.pilot.params = params;
-            let nav = Nav::new(s.zone.zone(), params, &closed);
+            let mut nav = Nav::new(s.zone.zone(), params, &closed);
+            // (To one that lies on a basin's bed one dives.)
+            let z = s.zone.zone();
+            let bed = z.miniboss.as_ref().is_some_and(|(_, p)| {
+                let over = |t: &crate::logic::tide::Tide| {
+                    (t.x..t.x + t.w).contains(&p.x)
+                        && (t.floor_y - t.high..=t.floor_y).contains(&p.y)
+                };
+                crate::logic::tide::tides(z).iter().any(over)
+            });
+            if run.opts.mini && bed {
+                nav = nav.sinking();
+            }
             run.nav = Some((zone_id.clone(), closed, nav));
             run.pilot.reset_route();
         }
-        let view = self.pilot_view(s, dt, alive);
+        let view = self.pilot_view(s, dt, alive, run.opts.mini);
         let mut order = self.pilot_order(s, run, &view, dt);
         if let Some(mut story) = run.story.take() {
             let act = self.story_step(s, &mut story, &view, run.deaths, dt);
@@ -456,13 +490,15 @@ impl Game {
         self.pilot_report(s, run, dt);
     }
 
-    fn pilot_view(&self, s: &Session, dt: f32, alive: bool) -> View {
+    /// `sleepers`: it is after the zone's mini-boss. Otherwise it lets a sleeping one lie, as if it
+    /// weren't there.
+    fn pilot_view(&self, s: &Session, dt: f32, alive: bool, sleepers: bool) -> View {
         let p = s.player.bind();
         let me = p.feet();
         let foes = s
             .enemies
             .iter()
-            .filter(|(_, e)| e.bind().alive())
+            .filter(|(_, e)| super::combat::bot_fights(&e.bind(), sleepers))
             .map(|(id, e)| {
                 let e = e.bind();
                 let b = e.brain();
@@ -483,12 +519,14 @@ impl Game {
                             | Archetype::Pulser
                             | Archetype::Jetter
                             | Archetype::Sniper
-                    ),
+                    ) || b.def.ai.mini.as_ref().is_some_and(|m| m.flies),
                     shielded: b.blocks(push),
                     untouchable: b.untouchable(),
                     hp: e.hp(),
                     max_hp: e.max_hp(),
                     boss: e.is_boss(),
+                    mini: champion::is(b),
+                    danger: marks(&danger(b, e.feet())),
                     attack: b.n,
                     mode_left: b.t,
                     aim: b.aim,
@@ -581,6 +619,11 @@ impl Game {
             } else {
                 AROUND
             };
+            if run.opts.mini
+                && let Some(o) = super::pilot_mini::order(s, view, run.opts.perch)
+            {
+                return o;
+            }
             // In a boss fight a player keeps to the boss: minions only when they are on us
             // (chasing a summoned flyer up an updraft left the fight, which then reset).
             if let Some(boss) = view.foes.iter().find(|f| f.boss && f.aggro) {
@@ -678,11 +721,28 @@ impl Game {
                 .map(|e| e.bind().alive())
                 .collect();
             let boss_down = !bosses.is_empty() && bosses.iter().all(|a| !a);
-            let left = s.enemies.values().filter(|e| e.bind().alive()).count();
-            if (run.sweep_t >= secs || boss_down || (left == 0 && run.sweep_t > 5.0))
+            let left = s
+                .enemies
+                .values()
+                .filter(|e| super::combat::bot_fights(&e.bind(), run.opts.mini))
+                .count();
+            let mini_down = run.opts.mini && run.mini.watch(s, run.sweep_t, run.deaths);
+            if run.opts.near
+                && run.was_alive
+                && let Some((_, _, nav)) = &run.nav
+                && let Some(at) = super::pilot_mini::Bout::beside(s, nav)
+            {
+                let z = s.zone.zone_id.clone();
+                self.start_return(s, &z, super::travel::Arrival::Pos(at));
+            } else if run.opts.mini && run.was_alive && run.mini.stuck(s, run.sweep_t) {
+                let z = s.zone.zone_id.clone();
+                self.start_return(s, &z, super::travel::Arrival::Spawn);
+            }
+            if (run.sweep_t >= secs || boss_down || mini_down || (left == 0 && run.sweep_t > 5.0))
                 && !run.reported
             {
                 run.reported = true;
+                run.mini.time_up(run.sweep_t);
                 let st = &run.pilot.stats;
                 godot_print!(
                     "[pilot] sweep over: zone={} level={} secs={:.0} left={left} boss_down={boss_down} downs={} hits={} swings={} casts={} potions={} slips={}",

@@ -31,6 +31,17 @@ pub struct ProfileStore {
     dir: PathBuf,
 }
 
+/// This game's claim on a profile directory.
+#[derive(Debug)]
+pub enum Claim {
+    /// Ours for as long as the file is open: the system gives it back however the game ends.
+    Ours(std::fs::File),
+    /// Another running game has it.
+    Taken,
+    /// The lock file can't be made or locked here: nobody can tell.
+    Unknown,
+}
+
 const LAST_FILE: &str = "last.txt";
 
 /// File-system-safe id from a display name.
@@ -58,6 +69,29 @@ impl ProfileStore {
 
     pub fn dir(&self) -> &Path {
         &self.dir
+    }
+
+    /// Claims the directory with a lock on `<dir>.lock` beside it.
+    pub fn claim(&self) -> Claim {
+        let Some(name) = self.dir.file_name() else {
+            return Claim::Unknown;
+        };
+        let path = self
+            .dir
+            .with_file_name(format!("{}.lock", name.to_string_lossy()));
+        if let Some(parent) = path.parent() {
+            std::fs::create_dir_all(parent).ok();
+        }
+        let mut how = std::fs::File::options();
+        // (`read`: Windows locks no file that is only open for appending.)
+        let Ok(f) = how.read(true).append(true).create(true).open(path) else {
+            return Claim::Unknown;
+        };
+        match f.try_lock() {
+            Ok(()) => Claim::Ours(f),
+            Err(std::fs::TryLockError::WouldBlock) => Claim::Taken,
+            Err(std::fs::TryLockError::Error(_)) => Claim::Unknown,
+        }
     }
 
     pub fn path_of(&self, id: &str) -> PathBuf {
@@ -114,6 +148,24 @@ impl ProfileStore {
 
     pub fn load(&self, id: &str) -> Result<Character, SaveError> {
         Character::load_from(&self.path_of(id))
+    }
+
+    /// Every character that can be read, but for `active`: id and save.
+    pub fn others(&self, active: Option<&str>) -> Vec<(String, Character)> {
+        let Ok(rd) = std::fs::read_dir(&self.dir) else {
+            return Vec::new();
+        };
+        let mut ids: Vec<String> = rd
+            .flatten()
+            .map(|e| e.path())
+            .filter(|p| p.extension().is_some_and(|x| x == "json"))
+            .filter_map(|p| Some(p.file_stem()?.to_str()?.to_owned()))
+            .filter(|id| active != Some(id))
+            .collect();
+        ids.sort();
+        ids.into_iter()
+            .filter_map(|id| self.load(&id).ok().map(|c| (id, c)))
+            .collect()
     }
 
     pub fn save(&self, id: &str, c: &Character) -> Result<(), SaveError> {
@@ -204,6 +256,22 @@ mod tests {
         std::fs::write(store.path_of("junk"), "{not json").unwrap();
         assert!(store.list().iter().any(|p| p.broken && p.id == "junk"));
         std::fs::remove_dir_all(store.dir()).ok();
+    }
+
+    #[test]
+    fn a_directory_is_claimed_once_and_free_again() {
+        let store = temp_store("claim");
+        let first = store.claim();
+        assert!(matches!(first, Claim::Ours(_)));
+        assert!(matches!(store.claim(), Claim::Taken));
+        assert!(store.list().is_empty(), "the lock is no character");
+        drop(first);
+        assert!(matches!(store.claim(), Claim::Ours(_)));
+        // Where no file can be made nobody is warned.
+        let file = store.dir().with_extension("lock");
+        let nowhere = ProfileStore::new(file.join("characters"));
+        assert!(matches!(nowhere.claim(), Claim::Unknown));
+        std::fs::remove_file(file).ok();
     }
 
     #[test]

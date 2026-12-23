@@ -137,6 +137,21 @@ pub struct Character {
     /// Instruments, sheets and tunes (`logic/music`). A defaulted field within save v5 (older
     /// saves load with none).
     pub music: crate::logic::music::MusicSave,
+    /// Mini-bosses this character has beaten (kind key: how often; the first win brings the reward)
+    /// and met (struck, or seen fighting: they are on the map). Defaulted fields within save v5
+    /// (older saves load with none).
+    pub minis_beaten: BTreeMap<String, u32>,
+    pub minis_met: BTreeSet<String>,
+    /// Once-only rewards that found no room in the bag; handed over as soon as there is
+    /// some ([`Character::take_owed`]). A defaulted field within save v5.
+    pub minis_owed: Vec<Item>,
+    /// Coins of ours in Old Tollbar's box: out of the purse, not lost. Saved with it, so a session that
+    /// ends in the middle of the fight, however, costs nothing ([`Character::take_toll_back`]).
+    pub toll_held: u32,
+    /// The last moves between this save and the account's. A defaulted field within save v5
+    /// (older saves load with none).
+    #[serde(skip_serializing_if = "crate::logic::ledger::CharLog::is_empty")]
+    pub ledger: crate::logic::ledger::CharLog,
 }
 
 /// Result of using a kit item (Lorestone, movement unlock) from the bag.
@@ -184,6 +199,11 @@ impl Character {
             lodging: crate::logic::lodging::LodgingSave::default(),
             challenges: crate::logic::challenges::CharChallenges::default(),
             music: crate::logic::music::MusicSave::default(),
+            minis_beaten: BTreeMap::new(),
+            minis_met: BTreeSet::new(),
+            minis_owed: Vec::new(),
+            toll_held: 0,
+            ledger: crate::logic::ledger::CharLog::default(),
         };
         for def in [101, 301, 401] {
             let it = Item::new(def, 1);
@@ -219,12 +239,13 @@ impl Character {
             .and_then(|d| d.weapon_class())
     }
 
-    /// Worn relics plus bought skill-tree nodes (weapon trees only for the wielded class):
+    /// Worn relics, the twists of worn mini-boss gear, plus bought skill-tree nodes (weapon trees only for the wielded class):
     /// everything the kit, stats, loot, shop and forge read.
     pub fn bonuses(&self) -> Bonuses {
         self.kit
             .bonuses()
             .merged(&tree_bonuses(&self.skills, self.wielded()))
+            .merged(&super::mini_gear::twists(self.equipment.values()))
     }
 
     /// Skill-tree bonuses alone.
@@ -390,6 +411,32 @@ impl Character {
         self.bag.add(item)?;
         self.unlock_look(&look);
         Ok(())
+    }
+
+    /// `n` coins go from the purse into the toll box.
+    pub fn pay_toll(&mut self, n: u32) {
+        let n = n.min(self.coins);
+        self.coins -= n;
+        self.toll_held = self.toll_held.saturating_add(n);
+    }
+
+    /// What the toll box holds goes back into the purse: how much.
+    pub fn take_toll_back(&mut self) -> u32 {
+        let n = std::mem::take(&mut self.toll_held);
+        self.coins = self.coins.saturating_add(n);
+        n
+    }
+
+    /// Puts what is owed ([`Self::minis_owed`]) into the bag as far as there is room; what went in.
+    pub fn take_owed(&mut self) -> Vec<Item> {
+        let mut got = Vec::new();
+        for it in std::mem::take(&mut self.minis_owed) {
+            match self.add_item(it.clone()) {
+                Ok(()) => got.push(it),
+                Err(it) => self.minis_owed.push(it),
+            }
+        }
+        got
     }
 
     /// What an item asks for: `(what, level, met)`, none without a requirement. Gear asks for
@@ -575,6 +622,7 @@ impl Character {
     /// Restores invariants after loading (unknown items dropped, ranges clamped).
     pub fn sanitize(&mut self) {
         self.appearance.sanitize();
+        self.ledger.sanitize();
         self.skills.sanitize();
         self.equipment
             .retain(|slot, it| it.def().and_then(|d| d.equip_slot()) == Some(*slot));

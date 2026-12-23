@@ -1,6 +1,7 @@
 """The companions on one sheet, straight from the drawings:
 
     python3 tools/artgen/companions_preview.py OUT.png [id ...]
+    python3 tools/artgen/companions_preview.py OUT.png --found [id ...]    # the found accessories on everyone
 
 Each one 4x: the four rows of its first colour, the other three colours, and its three accessories on
 one frame of every row; a strip at 1x shows how much of it is left in the game.
@@ -14,7 +15,7 @@ from PIL import Image, ImageDraw, ImageFont
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
-from companions_data import ACCESSORIES, COMPANIONS, ROWS  # noqa: E402
+from companions_data import ACCESSORIES, COMPANIONS, FOUND, ROWS  # noqa: E402
 from redraw import companions_sheets as sheets, companions_wear as wear  # noqa: E402
 
 CELL, SCALE, PAD = 16, 4, 8                   # PAD: room around a cell for what is worn
@@ -79,8 +80,28 @@ def contact(ids=()):
     return out
 
 
+def found(ids=()):
+    """The accessories that are found, not brought by bonding: a row each, on a frame of every companion."""
+    anchors = sheets.anchors()
+    who = [r[0] for r in COMPANIONS if not ids or r[0] in ids]
+    big, step = 26 * SCALE, 22 * SCALE
+    out = Image.new("RGBA", (8 + len(who) * step + 24, len(FOUND) * (big + 14) + 4), BG)
+    d, small = ImageDraw.Draw(out), ImageFont.load_default(11)
+    drawn = {cid: Image.fromarray(sheets.sheet(cid)) for cid in who}
+    for j, aid in enumerate(FOUND):
+        d.text((8, 2 + j * (big + 14)), aid, font=small, fill=DIM)
+        for k, cid in enumerate(who):
+            im = dressed(drawn[cid], anchors[cid], (0, 4, 9, 12)[k % 4], aid, swing=k % 4).crop((3, 3, 29, 29))
+            out.alpha_composite(im.resize((big, big), Image.NEAREST), (8 + k * step, 14 + j * (big + 14)))
+            out.alpha_composite(im, (8 + k * step, 14 + j * (big + 14)))
+    return out
+
+
 if __name__ == "__main__":
     assert len(sys.argv) > 1, __doc__
+    if "--found" in sys.argv:
+        sys.argv.remove("--found")
+        contact = found
     unknown = set(sys.argv[2:]) - set(sheets.IDS)
     assert not unknown, f"no such companion: {sorted(unknown)}"
     contact(sys.argv[2:]).convert("RGB").save(sys.argv[1])

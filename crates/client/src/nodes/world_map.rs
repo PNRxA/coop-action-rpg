@@ -49,7 +49,7 @@ pub const PARTY_AREA: Rect2 = Rect2 {
 const LEGEND_X: f32 = 298.0;
 /// Padding inside a legend box.
 const PAD: f32 = 5.0;
-const LEGEND_COLS: usize = 3;
+const LEGEND_COLS: usize = 4;
 const LEGEND_ROW: f32 = 13.0;
 const LIST_ROW: f32 = 10.0;
 /// Height of the key hints at the bottom of the legend.
@@ -91,16 +91,21 @@ enum Mark {
     Chosen,
     Quest,
     Unexplored,
+    Mini,
+    /// (Not in the legend: the tick says it.)
+    MiniDone,
 }
 
 impl Mark {
-    const ALL: [Mark; 6] = [
+    /// The ones the legend explains.
+    const ALL: [Mark; 7] = [
         Mark::You,
         Mark::Party,
         Mark::Waypoint,
         Mark::Chosen,
         Mark::Quest,
         Mark::Unexplored,
+        Mark::Mini,
     ];
 
     fn word(self) -> &'static str {
@@ -111,6 +116,7 @@ impl Mark {
             Mark::Chosen => "Destination",
             Mark::Quest => "Quest",
             Mark::Unexplored => "Unexplored",
+            Mark::Mini | Mark::MiniDone => "Mini-boss",
         }
     }
 
@@ -122,6 +128,7 @@ impl Mark {
             Mark::Waypoint => (-3.0, -8.0, 7.0, 9.0),
             Mark::Chosen => (-7.0, -9.0, 15.0, 15.0),
             Mark::Quest | Mark::Unexplored => (-5.0, -5.0, 11.0, 11.0),
+            Mark::Mini | Mark::MiniDone => (-5.0, -5.0, 11.0, 10.0),
         };
         Rect2::new(at + Vector2::new(x, y), Vector2::new(w, h))
     }
@@ -1081,15 +1088,8 @@ fn draw_title(sheet: &mut Gd<Control>, text: &str, ty: &Type, centred: bool, are
     sheet.add_child(&l);
 }
 
-/// Quest markers on a map built by [`build`]: a gold diamond on each zone an active quest
-/// points at, and a legend line per zone (bottom right).
-pub fn add_quest_marks(
-    root: &mut Gd<Control>,
-    world: &WorldDef,
-    marks: &BTreeMap<String, Vec<String>>,
-) {
-    let chart = Chart::new(world, AREA);
-    // What is already on the chart: the diamonds take the free places.
+/// What is on the chart already: names and marks, for later marks to keep clear of.
+fn taken_on(root: &Gd<Control>) -> Vec<Rect2> {
     let mut taken: Vec<Rect2> = Vec::new();
     if let Some(names) = root.try_get_node_as::<Control>("Chart/Names") {
         for n in names.get_children().iter_shared() {
@@ -1100,13 +1100,123 @@ pub fn add_quest_marks(
             }
         }
     }
-    if let Some(m) = root.try_get_node_as::<Control>("Chart/Marks") {
+    for layer in ["Chart/Marks", "Minis"] {
+        let Some(m) = root.try_get_node_as::<Control>(layer) else {
+            continue;
+        };
         for n in m.get_children().iter_shared() {
             if let Ok(c) = n.try_cast::<Control>() {
                 taken.push(Rect2::new(c.get_position(), Vector2::ONE * MARK_CELL).grow(-3.0));
             }
         }
     }
+    taken
+}
+
+/// A mini-boss somebody has met, for the map.
+pub struct MiniMark {
+    pub name: String,
+    pub zone: String,
+    pub pos: V2,
+    /// Beaten by this character.
+    pub beaten: bool,
+}
+
+/// The first line of the list under the symbols, `row` lines down.
+fn legend_list(row: usize) -> Rect2 {
+    let b = legend_box();
+    let y = b.position.y + PAD - 1.0
+        + Mark::ALL.len().div_ceil(LEGEND_COLS) as f32 * LEGEND_ROW
+        + row as f32 * LIST_ROW;
+    Rect2::new(
+        Vector2::new(b.position.x + PAD, y),
+        Vector2::new(b.size.x - 2.0 * PAD, b.end().y - HINT_H - 4.0 - y),
+    )
+}
+
+/// The mini-bosses met, each about where it lives in its zone (its name under the pointer). Before
+/// [`add_quest_marks`], which keeps clear of them. `named`: this one is ringed and has the first line
+/// of the legend's list, for those without a pointer; `step`: Left / Right names the next (the caller
+/// builds the map anew).
+pub fn add_mini_marks(
+    root: &mut Gd<Control>,
+    world: &WorldDef,
+    minis: &[MiniMark],
+    named: Option<usize>,
+    step: bool,
+) {
+    let chart = Chart::new(world, AREA);
+    let mut taken = taken_on(root);
+    let mut layer = holder("Minis");
+    for (i, m) in minis.iter().enumerate() {
+        let Some(z) = world.zone(&m.zone) else {
+            continue;
+        };
+        let mark = if m.beaten { Mark::MiniDone } else { Mark::Mini };
+        let at = free_spot(mark, chart.place(z, m.pos).round(), chart.plate(z), &taken);
+        taken.push(mark.rect(at));
+        if let Some(mut s) = mark_sprite(mark, at) {
+            s.set_mouse_filter(MouseFilter::PASS);
+            let done = if m.beaten { " (beaten)" } else { "" };
+            s.set_tooltip_text(&format!("{}{done}", m.name));
+            layer.add_child(&s);
+        }
+        if named == Some(i) {
+            let r = mark.rect(at).grow(1.0);
+            let (w, h) = (r.size.x, r.size.y);
+            for (x, y, w, h) in [
+                (0.0, 0.0, w, 1.0),
+                (0.0, h - 1.0, w, 1.0),
+                (0.0, 0.0, 1.0, h),
+                (w - 1.0, 0.0, 1.0, h),
+            ] {
+                let side = Rect2::new(r.position + Vector2::new(x, y), Vector2::new(w, h));
+                layer.add_child(&rect(side, theme::COL_ACCENT));
+            }
+        }
+    }
+    root.add_child(&layer);
+    let first = named.and_then(|i| minis.get(i).map(|m| (i, m)));
+    if first.is_none() && !(step && !minis.is_empty()) {
+        return;
+    }
+    // Its line; the quests' list goes under it.
+    let (mark, text) = match first {
+        Some((i, m)) => {
+            let zone = world.zone(&m.zone).map_or("", |z| z.name.as_str());
+            let done = if m.beaten { " (beaten)" } else { "" };
+            let text = format!("{}{done}, {zone}", m.name);
+            let mark = if m.beaten { Mark::MiniDone } else { Mark::Mini };
+            let more = step && minis.len() > 1;
+            let n = minis.len();
+            (
+                mark,
+                if more {
+                    format!("< {}/{n} >  {text}", i + 1)
+                } else {
+                    text
+                },
+            )
+        }
+        None => (Mark::Mini, format!("< {} met >", minis.len())),
+    };
+    let mut line = holder("MiniLine");
+    let mut r = legend_list(0);
+    r.size.y = LIST_ROW;
+    draw_list(&mut line, r, vec![text], mark, theme::text());
+    root.add_child(&line);
+}
+
+/// Quest markers on a map built by [`build`]: a gold diamond on each zone an active quest
+/// points at, and a legend line per zone (bottom right).
+pub fn add_quest_marks(
+    root: &mut Gd<Control>,
+    world: &WorldDef,
+    marks: &BTreeMap<String, Vec<String>>,
+) {
+    let chart = Chart::new(world, AREA);
+    // (The diamonds take the free places.)
+    let mut taken = taken_on(root);
     let mut layer = holder("Quests");
     let mut rows = Vec::new();
     for (zone, names) in marks {
@@ -1118,12 +1228,7 @@ pub fn add_quest_marks(
         add_mark(&mut layer, Mark::Quest, at);
         rows.push(format!("{}: {}", z.name, names.join(", ")));
     }
-    let b = legend_box();
-    let y = b.position.y + PAD - 1.0 + Mark::ALL.len().div_ceil(LEGEND_COLS) as f32 * LEGEND_ROW;
-    let list = Rect2::new(
-        Vector2::new(b.position.x + PAD, y),
-        Vector2::new(b.size.x - 2.0 * PAD, b.end().y - HINT_H - 4.0 - y),
-    );
+    let list = legend_list(usize::from(root.has_node("MiniLine")));
     draw_list(&mut layer, list, rows, Mark::Quest, theme::COL_ACCENT);
     root.add_child(&layer);
 }

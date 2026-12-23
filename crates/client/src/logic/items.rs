@@ -8,7 +8,7 @@
 //! unlocks `850 + n`, potions `900 + n`, materials `950 + n`; professions (`godot/data/
 //! professions.json`): gathered materials `1000-1099`, refined `1100-1199`, meals `1200-1299`,
 //! tonics / coatings / bombs `1300-1349`, recipe notes `1350-1399`, crafted weapons `1400-1499`,
-//! crafted armour `1500-1599`. Equippable items for an
+//! crafted armour `1500-1599`; what only mini-bosses leave `1601-1616` (`logic/mini_gear.rs`). Equippable items for an
 //! appearance slot show the part variant with the same number (weapon 103 shows `weapon_03`).
 //!
 //! An [`Item`] is a definition id plus per-instance rolls: rarity, item level and affixes.
@@ -777,6 +777,7 @@ pub fn item_def(id: DefId) -> Option<&'static ItemDef> {
         .find(|d| d.id == id)
         .or_else(|| super::kit::kit_item_def(id))
         .or_else(|| super::prof::prof_item_def(id))
+        .or_else(|| super::mini_gear::of(id).map(|g| &g.def))
 }
 
 /// Icon atlas key (`assets/ui/ui.json`) for items whose icon isn't derived from their look or
@@ -827,7 +828,11 @@ pub fn icon_hint(id: DefId) -> Option<&'static str> {
         601 => "trinket_01",
         602 => "trinket_02",
         603 => "trinket_03",
-        _ => return super::prof::prof().icon(id),
+        _ => {
+            return super::prof::prof()
+                .icon(id)
+                .or_else(|| super::mini_gear::of(id).map(|g| g.icon));
+        }
     })
 }
 
@@ -1190,6 +1195,9 @@ pub fn tooltip(item: &Item, equipped: Option<&Item>, combat_level: u16) -> Vec<(
             let mine = item.stats();
             for (s, v) in mine.nonzero() {
                 out.push((s.format_mod(v), Tone::Normal));
+            }
+            if let Some(line) = super::mini_gear::twist_line(item.def) {
+                out.push((line, Tone::Good));
             }
             if let Some(eq) = equipped {
                 let theirs = eq.stats();
