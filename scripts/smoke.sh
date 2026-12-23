@@ -936,7 +936,12 @@ stage_magic-coop() {
   # The same hits and kills on both screens while both were there (as in `combat`).
   MAXES=$(grep -oE "\[combat\] (hit|kill) e=.*auth=#$AID" "$D/mb.log" | grep -oE "(/|max=)[0-9]+ " | grep -oE "[0-9]+" | sort -u | paste -sd'|')
   pick() { grep -o "\[combat\] $2 e=.*auth=#$AID" "$1" | grep -E "(/|max=)($MAXES) " | sort -u; }
-  for k in hit kill; do pick "$D/ma.log" $k >"$D/ma.$k"; pick "$D/mb.log" $k >"$D/mb.$k"; done
+  pick "$D/mb.log" hit >"$D/mb.hit"
+  # (Up to the last hit both saw: what the blade does while the caster's game closes is nobody's miss.)
+  awk 'NR==FNR { seen[$0]=1; next } { l[FNR]=$0; if ($0 in seen) last=FNR }
+    END { for (n=1; n<=last; n++) print l[n] }' "$D/mb.hit" "$D/ma.log" >"$D/ma.both"
+  pick "$D/mb.log" kill >"$D/mb.kill"
+  pick "$D/ma.both" hit >"$D/ma.hit"; pick "$D/ma.log" kill >"$D/ma.kill"
   echo "   hits: blade's screen $(wc -l <"$D/ma.hit"), caster's $(wc -l <"$D/mb.hit"); kills $(wc -l <"$D/ma.kill"), $(wc -l <"$D/mb.kill")"
   [ "$(grep -c "by=#$BID:" "$D/mb.hit")" -ge 5 ] || fail "too few hits by the caster"
   [ "$(wc -l <"$D/mb.kill")" -ge 1 ] || fail "no shared kill"
