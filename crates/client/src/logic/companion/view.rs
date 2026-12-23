@@ -1,5 +1,6 @@
 //! What the Companions tab, the compendium and the inspect panel say about a companion.
 
+use super::super::account::Account;
 use super::super::cosmetic_catalog::{CosExtra, Extra, catalog};
 use super::super::zone::Biome;
 use super::bond::{self, Bond, MAX_LEVEL, PERK_LEVEL};
@@ -157,6 +158,27 @@ pub fn wears(e: &'static CosExtra, level: u8) -> Vec<Choice> {
                 })
             }),
     );
+    v
+}
+
+/// What the account has found for its companions to wear (docs/MINIBOSSES.md, "Rare foes").
+pub fn wears_found(acct: &Account) -> Vec<Choice> {
+    bond::wears_found(acct)
+        .into_iter()
+        .filter_map(|num| {
+            Some(Choice {
+                num,
+                name: &catalog().accessory(num)?.name,
+                needs: None,
+            })
+        })
+        .collect()
+}
+
+/// [`wears`], and what the account has found besides.
+pub fn wears_of(acct: &Account, e: &'static CosExtra, level: u8) -> Vec<Choice> {
+    let mut v = wears(e, level);
+    v.extend(wears_found(acct));
     v
 }
 

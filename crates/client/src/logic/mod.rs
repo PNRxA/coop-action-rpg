@@ -39,6 +39,7 @@ pub mod level;
 pub mod lodging;
 pub mod loot;
 pub mod math;
+pub mod mini_gear;
 pub mod minis;
 pub mod monkey;
 pub mod movement;

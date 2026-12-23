@@ -1035,6 +1035,7 @@ impl Game {
     ) {
         for st in states {
             self.dev_adopt_enemy(s, st);
+            self.rare_adopt(s, st);
             let Some(e) = s.enemies.get_mut(&st.id) else {
                 continue;
             };
@@ -1083,7 +1084,10 @@ impl Game {
             feet,
             s.enemies
                 .values()
-                .filter(|e| e.bind().alive())
+                .filter(|e| {
+                    let e = e.bind();
+                    e.alive() && !crate::logic::enemy_ai::champion::asleep(e.brain())
+                })
                 .map(|e| e.bind().feet()),
             mt.threat_radius,
         ) || s.time - s.combat.last_fight_t < mt.combat_memory;
@@ -2226,13 +2230,28 @@ impl Game {
         // During a world event here, the event's creatures come first (players go where the
         // event is), and with none awake the bot heads for the objective.
         let objective = self.wev_objective(s);
-        let pool = |id: &coop_protocol::EntityId| id.0 >= crate::logic::world_events::POOL_BASE;
+        let pool = |id: &coop_protocol::EntityId| super::coop_event::is_pool_id(*id);
+        let mini = self.opts.mini.is_some()
+            && s.enemies.values().any(|e| {
+                let e = e.bind();
+                e.alive() && e.brain().def.is_mini()
+            });
         let event_foes =
             objective.is_some() && s.enemies.iter().any(|(id, e)| pool(id) && e.bind().alive());
         let target = s
             .enemies
             .iter()
             .filter(|(id, e)| e.bind().alive() && (!event_foes || pool(id)))
+            // (It lets sleeping mini-bosses lie, unless `--mini` put one there for it: then that one
+            // first.)
+            .filter(|(_, e)| {
+                let e = e.bind();
+                if mini {
+                    e.brain().def.is_mini()
+                } else {
+                    !crate::logic::enemy_ai::champion::asleep(e.brain())
+                }
+            })
             .map(|(_, e)| {
                 let e = e.bind();
                 let f = e.feet();

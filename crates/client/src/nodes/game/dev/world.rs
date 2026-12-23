@@ -90,6 +90,18 @@ pub(super) const COMMANDS: &[Command] = &[
         },
     ),
     Command::session(
+        Spec::new("rare", Section::World, "A rare foe stands in for the zone's foe nearest to you")
+            .args(&[opt("kind", Kind::Name(Domain::Enemy))])
+            .scope(Scope::Authority)
+            .more("One of the biome's, or the one named; any other rare foe here is an ordinary one again.")
+            .examples(&["rare", "rare cutpurse"]),
+        |g, s, a| {
+            let kind = a.str("kind").map(str::to_owned);
+            g.rare_here(s, kind.as_deref())
+                .and_then(|name| say(format!("{name} is here")))
+        },
+    ),
+    Command::session(
         Spec::new("freeze", Section::World, "Enemies stand still, or move again")
             .args(&[opt("on", Kind::OnOff)])
             .scope(Scope::Authority)
@@ -502,7 +514,7 @@ fn send_hostile(s: &Session) {
         "kill all",
         "spawn shellgrub 50; title",
         "spawn shellgrub 2\ntitle",
-        "spawn nobody 5",
+        "spawn nosuchfoe 5",
         "spawn shellgrub 99999999999999999999",
         "spawn shellgrub 1 normal here nan inf",
         "event vigil start rootwound 1",

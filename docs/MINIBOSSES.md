@@ -31,6 +31,32 @@ lodgings), and three rare creatures per biome.
   - *call*: calls every foe within 400 px to it, and keeps behind them.
 - First of each kind: a dye, a companion accessory or a title for the account. Every one: coins, a gem, good materials.
 
+## Rewards and upkeep
+
+The rules are in `logic/minis.rs` (tested without the engine), what a session does with them in
+`nodes/game/mini_play.rs` (bar, map mark, pay) and `nodes/game/rares.rs` (who stands in for whom).
+
+- **First win of a character** (`Character::minis_beaten`, so it is the character's, not the world's): the signature
+  reward goes straight into the bag (full: the stash), a Rare or better piece at the zone's level and 25 x level coins burst out.
+  Everyone in the zone is paid when their client hears of the kill, standing or down.
+- **Every later win**: three plain loot rolls and an elite's chance of a relic; XP by how long it takes (`minis::repeat_xp`), so
+  that a minute of it is worth less XP and coins than a minute among the zone's ordinary foes (`a_repeat_mini_boss_is_no_farm`).
+- The Ferrymaster and the Assayer (`ai.mini` without moves) follow the same rules and keep their own brains and spawners.
+- **Relics** 744-755 (`relics.json`, `drop: 0`) and **gear** 1601-1616 (`logic/mini_gear.rs`) come from nowhere else. The gear is always
+  Epic, keeps to the level curve like all looted gear (docs/GAMEPLAY.md, "Gear stats"), stays under what the forge makes for that level, and has one
+  small effect of its own (its *twist*, about half a relic's) while worn.
+- **Rare foes**: 6 x level coins, a gem or two good materials, an elite's XP and loot; the first of a kind (account) its dye, accessory or title.
+- Kills are counted apart (`Compendium::minis`, `rares`), so the milestones that count kinds of foes mean what they always did.
+  The two that were on the old lists before are on both.
+- **State**: whether a mini-boss lives, and which foe a rare one stands in for, is nothing but the zone's snapshot (`EntityState::kind`, `hp`, `ai`).
+  The only dice are `minis::rare_seed(world seed, zone, rests)`; the world's seed comes from one place (`Game::world_seed`). The rests are those the session has
+  heard of. A rest gives a fallen foe its new kind while it still lies there. In a zone picked up from memory with nobody in it a mini-boss sleeps at home, whole, and
+  a rare foe is calm (`minis::starts_over`); handed over in the middle of a fight, the fight goes on.
+- **For other code**: `QuestEvent::MiniBeaten { key, first }` and `QuestEvent::RareFound { kind }` are pushed to `s.quests` for everyone who is paid,
+  next to the usual `Kill` (`elite: true, boss: false`).
+- Never a rare foe: in the hub, lodgings, trials and Sounding rooms, zones with a boss or a gate that waits for every foe; in place of an
+  elite, a called minion, a flyer or the only one of its kind; below zone level 5 while the opening quests run.
+
 ## Mini-bosses
 
 

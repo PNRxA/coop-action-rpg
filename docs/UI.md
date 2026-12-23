@@ -56,7 +56,8 @@ characters times a cell: ask the font (`get_string_size`).
 on a tarred board. A zone is a plate with its biome's hue, pattern and edge (a biome without art
 gets `zone_default`; add a `plate()` and a line in `biome_art`); the zone you are in has a lantern
 ring and a gold name. Passages join known zones, a stub that breaks up leads into an unknown one.
-Marks differ by shape and the legend names them. Names are placed so that none overlaps another or
+Marks differ by shape and the legend names them. Mini-bosses this character has met stand about where
+they live, with a tick once beaten (`add_mini_marks`; the name under the pointer). Names are placed so that none overlaps another or
 a mark: on the plate, else beside it, else with a line to it (`place_names`). Lists in the legend
 end with "+N more" when they are full. The `map` lines of the level files are drawn here and nowhere
 else (they also sort the waypoint menu, north to south), so they are laid out for the names, not to

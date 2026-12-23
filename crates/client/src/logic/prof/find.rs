@@ -43,6 +43,11 @@ pub fn sources(def: DefId) -> Vec<String> {
         .kinds
         .iter()
         .filter(|(_, t)| t.table.iter().any(|(d, _)| *d == def))
+        // (Nobody goes looking for iron at a mini-boss.)
+        .filter(|(k, _)| {
+            let d = crate::logic::enemy_ai::catalog().by_name(k);
+            d.is_none_or(|d| !d.is_mini() && !d.is_rare())
+        })
         .map(|(k, _)| enemy_name(k))
         .collect();
     foes.truncate(3);

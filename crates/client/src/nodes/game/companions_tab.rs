@@ -410,6 +410,14 @@ impl Game {
             rows.add_child(&self.comp_choices(m, e, k, list, on));
         }
         right.add_child(&rows);
+        // What rare foes left behind: a row of its own (all six would not fit beside the colours).
+        let found = view::wears_found(self.acct());
+        if !found.is_empty() {
+            let mut row = vbox(1);
+            row.add_child(&label("Found", ""));
+            row.add_child(&self.comp_cells(m, e, 1, found, b.wears));
+            right.add_child(&row);
+        }
         Self::comp_try(m, None, b.colour, b.wears);
     }
 
@@ -490,11 +498,23 @@ impl Game {
         list: Vec<Choice>,
         on: u8,
     ) -> Gd<VBoxContainer> {
-        let gd = self.to_gd();
         let mut col = vbox(1);
         let head = label("", "");
         col.add_child(&head);
         m.comp.said[k] = Some(head);
+        col.add_child(&self.comp_cells(m, e, k, list, on));
+        col
+    }
+
+    fn comp_cells(
+        &self,
+        m: &mut Menu,
+        e: &'static CosExtra,
+        k: usize,
+        list: Vec<Choice>,
+        on: u8,
+    ) -> Gd<HBoxContainer> {
+        let gd = self.to_gd();
         let mut cells = hbox(GAP);
         for c in list {
             let chosen = c.num == on;
@@ -556,8 +576,7 @@ impl Game {
             one.add_child(&under);
             cells.add_child(&one);
         }
-        col.add_child(&cells);
-        col
+        cells
     }
 
     /// Remembers that `f` has the focus (it survives rebuilds) and shows what it would look like.
@@ -774,7 +793,7 @@ impl Game {
         let level = bond::record(self.acct(), num).level();
         let (list, n) = match f {
             Focus::CompColour(n) => (view::colours(e, level), n),
-            Focus::CompWear(n) => (view::wears(e, level), n),
+            Focus::CompWear(n) => (view::wears_of(self.acct(), e, level), n),
             _ => return,
         };
         let Some(c) = list.into_iter().find(|c| c.num == n) else {

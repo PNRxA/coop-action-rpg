@@ -131,6 +131,11 @@ pub struct Character {
     /// Lodgings: furnishings owned, the room's arrangement, the door, the guest book. A
     /// defaulted field within save v5 (older saves load with the starter room).
     pub lodging: crate::logic::lodging::LodgingSave,
+    /// Mini-bosses this character has beaten (kind key: how often; the first win brings the reward)
+    /// and met (struck, or seen fighting: they are on the map). Defaulted fields within save v5
+    /// (older saves load with none).
+    pub minis_beaten: BTreeMap<String, u32>,
+    pub minis_met: BTreeSet<String>,
 }
 
 /// Result of using a kit item (Lorestone, movement unlock) from the bag.
@@ -176,6 +181,8 @@ impl Character {
             hints: crate::logic::hints::HintSave::default(),
             trials: crate::logic::trials::TrialSave::default(),
             lodging: crate::logic::lodging::LodgingSave::default(),
+            minis_beaten: BTreeMap::new(),
+            minis_met: BTreeSet::new(),
         };
         for def in [101, 301, 401] {
             let it = Item::new(def, 1);
@@ -211,12 +218,13 @@ impl Character {
             .and_then(|d| d.weapon_class())
     }
 
-    /// Worn relics plus bought skill-tree nodes (weapon trees only for the wielded class):
+    /// Worn relics, the twists of worn mini-boss gear, plus bought skill-tree nodes (weapon trees only for the wielded class):
     /// everything the kit, stats, loot, shop and forge read.
     pub fn bonuses(&self) -> Bonuses {
         self.kit
             .bonuses()
             .merged(&tree_bonuses(&self.skills, self.wielded()))
+            .merged(&super::mini_gear::twists(self.equipment.values()))
     }
 
     /// Skill-tree bonuses alone.

@@ -112,6 +112,8 @@ menus.
 | `--hurt-self=6` | Drop to 40% HP N seconds in (tests heals, Hearthmend). |
 | `--enemies=stonehorn` | Every spawner spawns that kind. |
 | `--all-elite` | Every enemy is an elite. |
+| `--mini=tollbar` | That mini-boss sleeps near the start of every zone one enters (not the hub); the fight bot goes for it (it leaves sleeping ones alone otherwise). Every client of a test needs the flag. |
+| `--rare=cutpurse` | The first roll of every zone puts that rare foe in; the rolls after a rest are real ones. `--rare=off`: none at all, `--rare=any`: only real rolls. `--bot` games have none without the flag, and the smoke stages turn them off. |
 | `--respawn=12` | Regular enemies respawn after N seconds (without it: only when someone rests). |
 | `--rest-after=30` | Rest (the world's fallen enemies return) after N seconds. |
 | `--learn-all` | Every ability and both movement unlocks. |

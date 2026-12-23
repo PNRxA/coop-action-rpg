@@ -41,6 +41,12 @@ pub struct LaunchOptions {
     pub invulnerable: bool,
     /// Testing: every (re)spawn is an elite.
     pub all_elite: bool,
+    /// Testing: the first rare foe roll of every zone gives this kind (`--rare=cutpurse`), later ones
+    /// are real; `off`: none ever. Without it bots (`--bot`) meet none, so their fights stay the same
+    /// every time.
+    pub rare: Option<String>,
+    /// Testing: this mini-boss sleeps near the start of every zone we enter (`--mini=tollbar`).
+    pub mini: Option<String>,
     /// With `--fight --shots`: seconds between combat screenshots (default 0.45, up to 40 shots;
     /// with this set, up to 150).
     pub shot_every: Option<f32>,
@@ -183,6 +189,8 @@ impl LaunchOptions {
                 "--enemies" => o.enemies = val.filter(|v| !v.is_empty()),
                 "--hit-mul" => o.hit_mul = val.and_then(|v| v.parse().ok()).filter(|v| *v > 0.0),
                 "--invulnerable" => o.invulnerable = true,
+                "--rare" => o.rare = val.filter(|v| !v.is_empty()),
+                "--mini" => o.mini = val.filter(|v| !v.is_empty()),
                 "--all-elite" => o.all_elite = true,
                 "--frontend-test" => o.frontend_test = true,
                 "--social-test" => o.social_test = true,
