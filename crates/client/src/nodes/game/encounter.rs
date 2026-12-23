@@ -22,6 +22,7 @@ use crate::logic::audio::{Track, ev};
 use crate::logic::coop::scaled_damage;
 use crate::logic::enemy_ai::defs::{draw_elite_seed, elite_roll};
 use crate::logic::enemy_ai::{AttackId, BrainEvent, Cue, Elite, EliteTuning, catalog};
+use crate::logic::inbound;
 use crate::logic::loot::{Drop, roll_equipment, roll_kill_in};
 use crate::logic::math::V2;
 use crate::logic::movement::AttackDir;
@@ -1170,6 +1171,15 @@ impl Game {
                 e.brain().summon_only,
             )
         });
+        let xp = match s.enemies.get(&eid) {
+            Some(e) => inbound::foe_xp(xp, e.bind().xp()),
+            // Whoever runs this zone says that something died which was never here.
+            None if !super::dev::is_dev_enemy(eid) => {
+                godot_print!("[combat] death of an unknown e={} ignored", eid.0);
+                return;
+            }
+            None => xp,
+        };
         let Some((kind, level, elite, rolls, boss, name, summoned)) = info else {
             self.grant_kill_rewards_for(s, Some(eid), xp, None, 1, false, pos);
             return;

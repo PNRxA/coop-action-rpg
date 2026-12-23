@@ -217,6 +217,7 @@ impl Sim {
                             self.clients[i].up.push_back(Up::Confirm(vec![d.id]));
                         }
                         Receive::NoRoom => {}
+                        Receive::Strange => panic!("an honest delivery refused: {d:?}"),
                     },
                     // (Saved some time, with whatever comes next.)
                     Effect::Confirmed(_, ids) => forget(c, 7, &ids),
@@ -821,22 +822,154 @@ fn a_world_that_is_gone_gives_open_requests_back() {
     assert_eq!((c.coins, c.coop.custody.open.len()), (10, 0));
 }
 
-#[test]
-fn junk_from_a_stranger_is_nothing() {
-    let d = Delivery {
-        id: 1,
+fn delivery(id: u64, items: &[String], coins: u32) -> Delivery {
+    Delivery {
+        id,
         goods: Goods {
-            items: vec![
-                "{".into(),
-                r#"{"def":65000}"#.into(),
-                r#"{"def":901,"count":0}"#.into(),
-            ],
-            coins: u32::MAX,
+            items: items.to_vec(),
+            coins,
+        },
+        tag: "gift".into(),
+        ..Default::default()
+    }
+}
+
+/// What can't be right is not taken, in no part, and the server isn't told that it was.
+#[test]
+fn junk_from_a_stranger_stays_where_it_is() {
+    let good = pack(&Item::new(RED_TONIC, 2)).unwrap();
+    let huge = format!(
+        r#"{{"def":101,"rarity":"Legendary","ilvl":65535,"upgrades":255,"affixes":[{}]}}"#,
+        vec![r#"{"stat":"Attack","value":2000000000}"#; 200_000].join(",")
+    );
+    let strong = r#"{"def":101,"affixes":[{"stat":"Attack","value":2000000000}]}"#;
+    let mut c = Character::new("Ann");
+    c.coins = 5;
+    let before = c.clone();
+    let bad = [
+        "{".to_owned(),
+        r#"{"def":65000}"#.to_owned(),
+        r#"{"def":901,"count":0}"#.to_owned(),
+        r#"{"def":901,"count":60000}"#.to_owned(),
+        strong.to_owned(),
+        huge,
+    ];
+    for (i, b) in bad.iter().enumerate() {
+        let d = delivery(i as u64 + 1, &[good.clone(), b.clone()], 3);
+        assert_eq!(receive(&mut c, 7, &d), Receive::Strange, "{i}");
+    }
+    let rich = delivery(90, &[], MAX_COINS + 1);
+    assert_eq!(receive(&mut c, 7, &rich), Receive::Strange);
+    assert_eq!(c, before, "nothing taken, nothing to confirm");
+    // The next honest one goes on as ever.
+    let d = delivery(91, &[good], MAX_COINS);
+    assert!(matches!(receive(&mut c, 7, &d), Receive::New(i) if i.len() == 1));
+    assert_eq!(c.coins, MAX_COINS + 5);
+    assert_eq!(unforgotten(&c, 7), [91]);
+    // A full purse stays full.
+    c.coins = u32::MAX - 1;
+    receive(&mut c, 7, &delivery(92, &[], MAX_COINS));
+    assert_eq!(c.coins, u32::MAX);
+}
+
+#[test]
+fn a_strange_parcel_is_not_fetched_and_holds_nothing_up() {
+    let c = Character::new("Ann");
+    let parcel = |id, item: &str| Held {
+        id,
+        goods: Goods {
+            items: vec![item.to_owned()],
+            coins: 0,
         },
         ..Default::default()
     };
+    let good = pack(&Item::new(RED_TONIC, 1)).unwrap();
+    let shelf = [parcel(1, r#"{"def":101,"count":9}"#), parcel(2, &good)];
+    assert_eq!(next_parcel(&c, &shelf, false), Fetch::Take(2));
+    assert_eq!(next_parcel(&c, &shelf, true), Fetch::NoRoom);
+    assert_eq!(next_parcel(&c, &shelf[..1], false), Fetch::Strange);
+}
+
+/// The way out has the same judge; the way home from one's own journal has none.
+#[test]
+fn what_nobody_would_take_is_not_sent() {
+    let mut odd = Item::new(101, 1);
+    odd.ilvl = u16::MAX;
     let mut c = Character::new("Ann");
-    c.coins = 5;
-    assert_eq!(receive(&mut c, 7, &d), Receive::New(vec![]));
+    c.bag = Default::default();
+    c.bag.add(odd.clone()).unwrap();
+    c.coins = u32::MAX;
+    let before = c.clone();
+    let op = || StoreOp::Put {
+        to: chest(),
+        tag: "chest".into(),
+        note: String::new(),
+    };
+    let r = ask(&mut c, &INFO, "w", 1, &[(0, odd.clone())], 0, op(), 0);
+    assert_eq!(r, Err(AskError::Strange));
+    let r = ask(&mut c, &INFO, "w", 1, &[], MAX_COINS + 1, op(), 0);
+    assert_eq!(r, Err(AskError::TooMuch));
+    assert_eq!(c, before);
+    assert!(ask(&mut c, &INFO, "w", 1, &[], MAX_COINS, op(), 0).is_ok());
+    // Sent by an older build, and refused by the server: it comes back as it was.
+    c.bag.take(0);
+    c.coop.custody.open[0].req.give = Goods {
+        items: vec![pack(&odd).unwrap()],
+        coins: MAX_COINS,
+    };
+    on_answer(&mut c, 1, &StoreAnswer::Refused(StoreRefusal::Full)).unwrap();
+    assert_eq!((c.bag.get(0), c.coins), (Some(&odd), u32::MAX));
+}
+
+/// A save that took such things before: it loads, nothing is thrown away, and every number the
+/// game makes of it stays a number.
+#[test]
+fn a_save_with_absurd_things_in_it_works() {
+    let affixes = crate::logic::stats::Stat::ALL
+        .into_iter()
+        .cycle()
+        .take(3000)
+        .map(|stat| crate::logic::items::Affix {
+            stat,
+            value: i32::MAX,
+        })
+        .collect();
+    let mut odd = Item::new(101, u16::MAX);
+    odd.rarity = coop_protocol::Rarity::Legendary;
+    (odd.ilvl, odd.upgrades, odd.affixes) = (u16::MAX, u8::MAX, affixes);
+    let mut low = odd.clone();
+    low.def = 201;
+    low.upgrades = 0;
+    low.affixes.iter_mut().for_each(|a| a.value = i32::MIN);
+    let mut c = Character::new("Ann");
+    c.coins = u32::MAX;
+    c.bag = Default::default();
+    c.bag.put_at(0, odd.clone()).unwrap();
+    c.bag.put_at(1, low.clone()).unwrap();
+    c.equipment
+        .insert(coop_protocol::EquipSlot::Weapon, odd.clone());
+    c.equipment
+        .insert(coop_protocol::EquipSlot::Head, low.clone());
+    let mut c = Character::from_json(&c.to_json()).unwrap();
+    assert_eq!((c.bag.get(0), c.bag.get(1)), (Some(&odd), Some(&low)));
+    let worn: Vec<&Item> = c.equipment.values().collect();
+    assert!(worn.contains(&&odd) && worn.contains(&&low));
+    for it in [&odd, &low] {
+        let _ = (it.power(), it.label(), it.stats());
+        let _ = crate::logic::items::tooltip(it, Some(&odd), 1);
+        let _ = (
+            crate::logic::shop::sell_price_for(&c, it),
+            crate::logic::shop::price_for(&c, it),
+            crate::logic::market::suggested(&c, it),
+            crate::logic::crafting::upgrade_cost_for(&c, it),
+            crate::logic::crafting::reroll_cost_for(&c, it),
+            crate::logic::crafting::salvage_yield_for(&c, it),
+        );
+    }
+    let p = c.combat();
+    assert!(p.combo_damage(true, 2) > 0 && p.damage_taken(100) >= 0);
+    c.bag.sort();
+    assert!(c.apply_death_penalty() > 0);
+    c.earn(u32::MAX);
     assert_eq!(c.coins, u32::MAX);
 }

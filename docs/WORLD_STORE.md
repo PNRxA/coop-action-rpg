@@ -89,6 +89,45 @@ client, the server or a connection dying after every single step, in every order
 Operations (`StoreOp`): `Put`, `Take`, `Move`, `Trade` (both sides give, the server swaps), `TradeCancel`,
 and the market's ([MARKET.md](MARKET.md)).
 
+### What a client accepts
+
+Another player's client, or a server, can say anything. A client takes only what the game can bring
+about, so that nobody else can spoil a save. This is not about cheating: how somebody came by a thing
+is not asked. Code: `logic/plausible.rs` (goods), `logic/inbound.rs` (everything else).
+
+**Items and coins.** One judge, with bounds that come from the game's data, about twice what any drop,
+bench, shop or console command reaches (a test makes tens of thousands of items by every road):
+
+| | |
+| --- | --- |
+| Item | a definition this game has; 1 to a full stack; at most 1 KB of JSON |
+| Item level, upgrades | 1 to 224 (console: 99, +10 by the forge); up to +20 |
+| Affixes | on gear only, no stat twice, each from 1 to twice the best Legendary roll |
+| Coins | 100,000,000 in one delivery or on one side of a trade |
+
+- The same judge stands at the way out (market, chest, gifts, trades): what the other side would refuse
+  never leaves the bag, with a sentence why. So nobody loses an item of their own to it. What comes back
+  from one's own journal is not judged.
+- A delivery with anything implausible in it is not taken, in no part, and **not confirmed**: it stays on
+  the server. The player is told once. Everything else goes on. Such parcels aren't fetched; in the
+  chest they show as "Something odd".
+- At most 256 deliveries wait for room in the bag. More come again with the next join.
+- An absurd item that is in a save already stays there. The save loads, and what is reckoned from
+  the item is bounded (`stats::STAT_LIMIT`). It just can't be passed on.
+
+**The rest.** Every message goes through `inbound::tidy`: names, notes and titles are cut to length,
+lists to 4096 entries (players: 16,384), XP of a kill to twice what the foe is worth (of a foe this
+zone doesn't have: nothing), songs and feasts to twice what the best cook or singer manages. What others
+only *say* we did for them ("you healed me") earns XP at a bounded rate. A trial run by another player
+counts only if it took a believable time.
+
+**The connection.** A message of more than 16 MB ends it. When 256 MB wait because the game stands still,
+the client stops reading until it has caught up; nothing is dropped.
+
+What this leaves: another player who runs a zone can still make its own foes die again and again, and a
+friend's letter box can be filled with parcels nobody fetches (100, 20 from one sender) until the host
+clears it.
+
 ### What players see
 
 The World page (pause menu, Party window; `logic/world_page.rs`) says in words what `StoreInfo::state`

@@ -8,6 +8,7 @@
 //! | answer | [`on_answer`]: the entry goes; if refused, its goods return | saves |
 //! | delivery | [`receive`]: goods into the bag and the id into [`Custody::saved`], together | **saves**, then confirms |
 //! | the same again | [`receive`] says [`Receive::Again`] | confirms |
+//! | delivery that can't be right | [`receive`] says [`Receive::Strange`] | leaves it at the server |
 //! | forgotten by the server | [`forget`] | saves some time |
 //!
 //! Goods and the record of them are in one file, the character's save, which is replaced whole.
@@ -19,6 +20,7 @@ use serde::{Deserialize, Serialize};
 
 use super::character::Character;
 use super::items::Item;
+use super::plausible::{self, MAX_COINS};
 
 /// What the server calls the goods of a trade (`Delivery::tag`).
 pub const TRADE_TAG: &str = "trade";
@@ -64,6 +66,8 @@ pub enum AskError {
     /// The bag no longer holds what was to be given, or there aren't enough coins.
     Changed,
     TooMuch,
+    /// Whoever gets it would refuse it (`logic/plausible.rs`), so it stays here.
+    Strange,
     /// We joined without a key, or this world has no room for another player.
     NoIdentity,
 }
@@ -75,6 +79,7 @@ impl std::fmt::Display for AskError {
             AskError::Busy => "still waiting for the server's answer",
             AskError::Changed => "your bag changed; try again",
             AskError::TooMuch => "too much at once",
+            AskError::Strange => "no other game would take that, so it stays with you",
             AskError::NoIdentity => "this server doesn't know you, so it can't keep that for you",
         })
     }
@@ -85,8 +90,8 @@ pub fn pack(item: &Item) -> Option<String> {
     serde_json::to_string(item).ok()
 }
 
-/// The items of `goods` this game knows. (Whatever else a stranger's client may have put there
-/// is nothing.)
+/// The items of our own `goods` (a journal's) that this game knows. What comes from others goes
+/// through [`plausible::goods`].
 pub fn unpack(goods: &Goods) -> Vec<Item> {
     goods
         .items
@@ -123,11 +128,14 @@ pub fn ask(
     {
         return Err(AskError::Changed);
     }
+    if give.iter().any(|(_, it)| !plausible::item(it)) {
+        return Err(AskError::Strange);
+    }
     let goods = Goods {
         items: give.iter().filter_map(|(_, it)| pack(it)).collect(),
         coins,
     };
-    if goods.items.len() != give.len() || !goods.fits() {
+    if goods.items.len() != give.len() || !goods.fits() || coins > MAX_COINS {
         return Err(AskError::TooMuch);
     }
     for (i, _) in give {
@@ -227,6 +235,8 @@ pub enum Fetch {
     Take(u64),
     /// Something is waiting, but the bag has no room for any of it.
     NoRoom,
+    /// Nothing but parcels that can't be right: they stay where they are.
+    Strange,
     Nothing,
 }
 
@@ -234,7 +244,7 @@ pub enum Fetch {
 /// note without goods) never waits behind one that does. `behind`: a delivery already waits for
 /// room, so nothing else that needs any is fetched.
 pub fn next_parcel(c: &Character, parcels: &[Held], behind: bool) -> Fetch {
-    let mut no_room = false;
+    let (mut no_room, mut strange) = (false, false);
     for h in parcels {
         let asked = c
             .coop
@@ -245,7 +255,10 @@ pub fn next_parcel(c: &Character, parcels: &[Held], behind: bool) -> Fetch {
         if asked {
             continue;
         }
-        let items = unpack(&h.goods);
+        let Some(items) = plausible::goods(&h.goods) else {
+            strange = true;
+            continue;
+        };
         let mut bag = c.bag.clone();
         if !items.is_empty() && (behind || items.into_iter().any(|it| bag.add(it).is_err())) {
             no_room = true;
@@ -255,6 +268,8 @@ pub fn next_parcel(c: &Character, parcels: &[Held], behind: bool) -> Fetch {
     }
     if no_room {
         Fetch::NoRoom
+    } else if strange {
+        Fetch::Strange
     } else {
         Fetch::Nothing
     }
@@ -268,6 +283,8 @@ pub enum Receive {
     Again,
     /// The bag has no room: nothing happened, the goods stay on the server.
     NoRoom,
+    /// Something in it can't be right: nothing of it is taken, and it is not confirmed.
+    Strange,
 }
 
 /// Goods arriving from world `world`.
@@ -275,7 +292,9 @@ pub fn receive(c: &mut Character, world: u64, d: &Delivery) -> Receive {
     if c.coop.custody.saved.contains(&(world, d.id)) {
         return Receive::Again;
     }
-    let items = unpack(&d.goods);
+    let Some(items) = plausible::goods(&d.goods) else {
+        return Receive::Strange;
+    };
     let mut bag = c.bag.clone();
     if items.iter().any(|it| bag.add(it.clone()).is_err()) {
         return Receive::NoRoom;

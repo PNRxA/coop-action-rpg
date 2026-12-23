@@ -363,9 +363,15 @@ impl Character {
         CombatProfile::new(&self.stats(), self.wielded()).with_bonuses(&self.bonuses())
     }
 
+    /// Coins into the purse. (A full one stays full.)
+    pub fn earn(&mut self, coins: u32) {
+        self.coins = self.coins.saturating_add(coins);
+    }
+
     /// Coins lost on death (the caller drops them in the world to be picked up again).
     pub fn apply_death_penalty(&mut self) -> u32 {
-        let lost = (self.coins * DEATH_COIN_PCT).div_ceil(100).min(self.coins);
+        let lost = (u64::from(self.coins) * u64::from(DEATH_COIN_PCT)).div_ceil(100);
+        let lost = lost.min(u64::from(self.coins)) as u32;
         self.coins -= lost;
         lost
     }

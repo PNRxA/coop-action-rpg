@@ -39,6 +39,7 @@ TCP is reliable and ordered, so "unreliable" traffic is emulated by **coalescing
   snapshots are overwritten, so lag never accumulates. Reliable frames are flushed before state
   frames in each write batch, so e.g. a `PlayerJoined` always precedes that player's first state.
 
+What arrives at a client is cut to size first ([WORLD_STORE.md](WORLD_STORE.md#what-a-client-accepts)).
 The client mirrors this: reliable messages go through an unbounded queue; own state and entity
 snapshots go through `tokio::sync::watch` channels (latest-wins).
 

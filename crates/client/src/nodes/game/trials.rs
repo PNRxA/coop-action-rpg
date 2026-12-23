@@ -43,6 +43,8 @@ use crate::nodes::theme;
 
 /// The results panel stays up this long (any confirm / back closes it sooner).
 const RESULTS_SECS: f32 = 12.0;
+/// Runs of others heard of at once.
+const MAX_NOTICES: usize = 1024;
 /// The authority repeats its notice to the world this often while a run is open.
 const NOTICE_EVERY: f32 = 15.0;
 /// A request to the authority is repeated after this long if the state doesn't show it.
@@ -953,6 +955,9 @@ impl Game {
                     return;
                 };
                 let phase = Phase::from_num(phase);
+                if s.trials.notices.len() >= MAX_NOTICES && !s.trials.notices.contains_key(&zone) {
+                    return;
+                }
                 let old = s
                     .trials
                     .notices
@@ -1074,7 +1079,7 @@ impl Game {
         match ev {
             GameEvent::PlayerDowned { .. } | GameEvent::PlayerDied => {
                 if s.trials.down.insert(from) && running {
-                    s.trials.falls += 1;
+                    s.trials.falls = s.trials.falls.saturating_add(1);
                     godot_print!("[trial] #{} fell (falls {})", from.0, s.trials.falls);
                 }
             }
@@ -1739,7 +1744,11 @@ impl Game {
         let Some(run) = s.trials.run.clone() else {
             return;
         };
-        let o: Outcome = run.outcome();
+        let mut o: Outcome = run.outcome();
+        // The clock is another player's: it can't have run shorter than we were there, and a
+        // record of no time at all would stand for good.
+        o.secs = o.secs.max(s.trials.present - 2.0);
+        let believable = s.is_authority() || o.secs >= tr::SHORTEST;
         let need = tr::MIN_PRESENT.min(run.secs * 0.5);
         let mut lines: Vec<(String, Color)> = vec![(
             format!("{} cleared!  {}", room.title(), o.rank().name()),
@@ -1768,7 +1777,7 @@ impl Game {
             o.party,
             s.trials.present
         );
-        if s.trials.present + 0.5 < need {
+        if !believable || s.trials.present + 0.5 < need {
             lines.push((
                 format!(
                     "Score {} (you came in at the very end: no reward)",
@@ -1805,7 +1814,7 @@ impl Game {
                         },
                         theme::text(),
                     ));
-                    self.character.coins += r.coins;
+                    self.character.earn(r.coins);
                     let allies = s.net.is_some() && o.party > 1;
                     if r.xp > 0 {
                         let main = if allies { r.xp / 2 } else { r.xp };

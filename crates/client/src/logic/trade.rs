@@ -48,6 +48,7 @@ use coop_protocol::Goods;
 use super::character::Character;
 use super::custody;
 use super::items::Item;
+use super::plausible::{self, MAX_COINS};
 
 pub mod settle;
 
@@ -102,8 +103,11 @@ pub enum TradeError {
     NoRoom,
     /// The bag slot no longer holds what we offered.
     Changed,
-    /// They offer something this game can't read: it would be lost.
+    /// They offer something this game can't read or can't believe (`logic/plausible.rs`).
     Unknown,
+    /// Their game would refuse this thing of ours, so it isn't offered.
+    Strange,
+    TooManyCoins,
 }
 
 impl std::fmt::Display for TradeError {
@@ -116,6 +120,8 @@ impl std::fmt::Display for TradeError {
             TradeError::NoRoom => "your bag can't hold what you'd get",
             TradeError::Changed => "your bag changed; offer again",
             TradeError::Unknown => "they offer something your game doesn't know",
+            TradeError::Strange => "no other game would take that, so it stays with you",
+            TradeError::TooManyCoins => "that is more coins than one trade takes",
         })
     }
 }
@@ -209,12 +215,18 @@ impl Trade {
         if coins > c.coins {
             return Err(TradeError::NotEnoughCoins);
         }
+        if coins > MAX_COINS {
+            return Err(TradeError::TooManyCoins);
+        }
         let mut mine: Vec<(usize, Item)> = Vec::new();
         for &i in slots {
             if mine.iter().any(|(j, _)| *j == i) {
                 continue;
             }
             let it = c.bag.get(i).ok_or(TradeError::Changed)?;
+            if !plausible::item(it) {
+                return Err(TradeError::Strange);
+            }
             mine.push((i, it.clone()));
         }
         let items = mine.iter().filter_map(|(_, it)| custody::pack(it));
@@ -247,8 +259,7 @@ impl Trade {
         self.theirs = items
             .iter()
             .take(MAX_ITEMS)
-            .filter_map(|j| serde_json::from_str::<Item>(j).ok())
-            .filter(Item::is_valid)
+            .filter_map(|j| plausible::read(j))
             .collect();
         self.theirs_raw = items;
         self.their_coins = coins;
@@ -383,7 +394,7 @@ impl Trade {
 
     /// Whether committing would work on `c` right now.
     pub fn check(&self, c: &Character) -> Result<(), TradeError> {
-        if self.theirs.len() != self.theirs_raw.len() {
+        if self.theirs.len() != self.theirs_raw.len() || self.their_coins > MAX_COINS {
             return Err(TradeError::Unknown);
         }
         if c.coins < self.my_coins {
@@ -425,7 +436,7 @@ impl Trade {
         for (i, _) in &self.mine {
             c.bag.take(*i);
         }
-        c.coins = c.coins - self.my_coins + self.their_coins;
+        c.coins = (c.coins - self.my_coins).saturating_add(self.their_coins);
         let mut overflow = Vec::new();
         for it in &self.theirs {
             if let Err(back) = c.bag.add(it.clone()) {
@@ -873,6 +884,45 @@ mod tests {
         // Committing twice does nothing.
         assert!(ta.commit(&mut a).is_err());
         assert_eq!(a.coins, 380);
+    }
+
+    /// What can't be right is never agreed to, and never offered (`logic/plausible.rs`).
+    #[test]
+    fn absurd_offers_come_to_nothing() {
+        let (mut a, b, mut ta, _) = pair();
+        let good = custody::pack(&bag_item(RED_TONIC, 1)).unwrap();
+        let absurd = r#"{"def":101,"affixes":[{"stat":"Attack","value":2000000000}]}"#;
+        for items in [
+            vec![good.clone(), absurd.to_owned()],
+            vec![good.clone(); MAX_ITEMS + 1],
+            vec![String::new()],
+        ] {
+            ta.on_offer(1, items, 0);
+            assert_eq!(ta.ready(&a), Err(TradeError::Unknown));
+        }
+        ta.on_offer(2, vec![good.clone()], MAX_COINS + 1);
+        assert_eq!(ta.ready(&a), Err(TradeError::Unknown));
+        ta.on_offer(3, vec![good], MAX_COINS);
+        assert!(ta.ready(&a).is_ok());
+        // Ours.
+        let (_, _, mut ta, mut tb) = pair();
+        let mut odd = bag_item(101, 1);
+        odd.ilvl = u16::MAX;
+        a.bag.put_at(9, odd).unwrap();
+        a.coins = u32::MAX;
+        assert_eq!(ta.set_offer(&a, &[9], 0), Err(TradeError::Strange));
+        assert_eq!(
+            ta.set_offer(&a, &[], MAX_COINS + 1),
+            Err(TradeError::TooManyCoins)
+        );
+        assert_eq!((ta.my_rev, ta.mine.len()), (0, 0), "nothing was offered");
+        // A full purse stays full.
+        deliver(&mut ta, tb.set_offer(&b, &[], 40).unwrap());
+        deliver(&mut tb, ta.set_offer(&a, &[], 1).unwrap());
+        deliver(&mut tb, ta.ready(&a).unwrap());
+        deliver(&mut ta, tb.ready(&b).unwrap());
+        ta.commit(&mut a).unwrap();
+        assert_eq!(a.coins, u32::MAX);
     }
 
     #[test]

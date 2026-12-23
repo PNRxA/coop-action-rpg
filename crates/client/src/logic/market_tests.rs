@@ -274,3 +274,19 @@ fn a_training_weapon_is_not_passed_off_as_worth_something() {
         assert!(suggested(&c, &it) <= 3, "{}", d.name);
     }
 }
+
+#[test]
+fn what_nobody_would_take_is_neither_sold_nor_shown() {
+    let mut odd = gear(101, 6, Rarity::Rare);
+    odd.ilvl = u16::MAX;
+    let c = person(0, &[odd.clone(), gear(101, 6, Rarity::Rare)]);
+    assert_eq!(can_part(&c, 0, 1), Err(MarketError::Strange));
+    assert!(can_part(&c, 1, 1).is_ok());
+    let listing = |it: &Item| MarketListing {
+        item: serde_json::to_string(it).unwrap(),
+        price: 5,
+        ..Default::default()
+    };
+    assert!(Good::of(&listing(&odd)).is_none());
+    assert!(Good::of(&listing(c.bag.get(1).unwrap())).is_some());
+}

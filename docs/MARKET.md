@@ -43,7 +43,7 @@ machine.
 | Price | 1 coin to 20 times the worth, at least 1000 and at most 500000 |
 | Listings | 12 a player, 400 a world, 30 days |
 | Chest | 200 parcels, 40 from one player, 256 KB; 20 gifts waiting from one player to another |
-| Never leaves the bag | what an active quest still needs; items in `balance.json` `market.bound` (none today) |
+| Never leaves the bag | what an active quest still needs; items in `balance.json` `market.bound` (none today); what no game could have made ([WORLD_STORE.md](WORLD_STORE.md#what-a-client-accepts)) |
 | Part of a stack | is counted out into a free slot first |
 
 Sales between players pay no XP, and gear that came from another player teaches no Haggling when it is

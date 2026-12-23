@@ -10,7 +10,7 @@
 use coop_protocol::{EquipSlot, Rarity, Slot};
 
 use super::account::Account;
-use super::balance::balance;
+use super::balance::{balance, percent};
 use super::character::Character;
 use super::cosmetics::{self, DyeSource};
 use super::econ::SoldItem;
@@ -161,16 +161,16 @@ pub fn gear_stock_for(c: &Character, world: &str, day: u32) -> Vec<Item> {
 pub fn price_for(c: &Character, item: &Item) -> u32 {
     let p = balance().buy_price(item, c.combat_level());
     let d = c.bonuses().buy_discount_pct.clamp(0, 40) as u32;
-    (p * (100 - d) / 100).max(1)
+    percent(p, 100 - d).max(1)
 }
 
 /// What the merchant pays `c` for `item` (Haggling bonus; always below the buy price, and at
 /// most [`resale_cap`] per unit for things he sells or that are made from what he sells).
 pub fn sell_price_for(c: &Character, item: &Item) -> u32 {
     let p = balance().sell_price(item);
-    let p = p * (100 + c.bonuses().sell_bonus_pct.clamp(0, 100) as u32) / 100;
+    let p = percent(p, 100 + c.bonuses().sell_bonus_pct.clamp(0, 100) as u32);
     match resale_cap(c, item.def) {
-        Some(cap) => p.min(cap * u32::from(item.count.max(1))),
+        Some(cap) => p.min(cap.saturating_mul(u32::from(item.count.max(1)))),
         None => p,
     }
 }

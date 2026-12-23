@@ -349,6 +349,9 @@ pub fn fill(n: &mut Names) {
     );
 }
 
+/// Highest level the console rolls gear at.
+pub const MAX_ITEM_LEVEL: u16 = 99;
+
 pub const RARITIES: &[&str] = &["common", "uncommon", "rare", "epic", "legendary"];
 
 pub fn rarity(word: &str) -> Option<Rarity> {

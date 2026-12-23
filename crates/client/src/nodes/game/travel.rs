@@ -26,6 +26,7 @@ use godot::prelude::*;
 use super::{Game, Session};
 use crate::logic::balance::balance;
 use crate::logic::enemy_ai::defs::online_elite_seed;
+use crate::logic::inbound;
 use crate::logic::level::Level;
 use crate::logic::math::V2;
 use crate::logic::movement::MoveInput;
@@ -1159,7 +1160,7 @@ impl Game {
 
     pub(super) fn zone_memo_heard(s: &mut Session, memo: coop_protocol::ZoneMemo) {
         s.zone.memos.retain(|m| m.key != memo.key);
-        if !memo.value.is_empty() {
+        if !memo.value.is_empty() && s.zone.memos.len() < inbound::MAX_ENTRIES {
             s.zone.memos.push(memo);
         }
     }
@@ -1202,7 +1203,8 @@ impl Game {
             self.enc_set_gate(s, state == 2);
             return;
         }
-        if state == 0 || !s.zone.shared.insert(id.to_owned()) {
+        let full = s.zone.shared.len() >= inbound::MAX_ENTRIES;
+        if state == 0 || full || !s.zone.shared.insert(id.to_owned()) {
             return;
         }
         let mut used = std::mem::take(&mut s.zone.used);
