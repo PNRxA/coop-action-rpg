@@ -48,7 +48,11 @@ impl Game {
                 let e = e.bind();
                 let near = e.is_boss() || (e.center() - me).length() < FOE_NEAR;
                 if near && e.winding_up() {
-                    let kind = if e.is_boss() { Kind::Boss } else { Kind::Foe };
+                    let kind = if e.is_boss() || e.brain().def.is_mini() {
+                        Kind::Boss
+                    } else {
+                        Kind::Foe
+                    };
                     out.cues.push((kind, in_view(&xf, e.center())));
                 }
             }

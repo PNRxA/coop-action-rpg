@@ -451,6 +451,28 @@ impl Game {
     }
 
     /// Per-tick: zone discovery, periodic sync/milestones and autosave.
+    /// A mini-boss's reward that found no room when it was won, once there is some.
+    fn pay_owed(&mut self, s: &mut Session) {
+        if self.character.minis_owed.is_empty() {
+            return;
+        }
+        let got = self.character.take_owed();
+        if got.is_empty() {
+            return;
+        }
+        for it in &got {
+            self.account().compendium.see_item(it.def);
+            s.rpg.hud.push(
+                &format!("Received: {}", it.label()),
+                theme::rarity_color(it.rarity),
+            );
+            godot_print!("[mini] owed reward handed over: {}", it.label());
+        }
+        crate::nodes::audio::play(crate::logic::audio::ev::RARE_ITEM);
+        self.econ_mark_dirty();
+        self.save_character();
+    }
+
     pub(super) fn econ_tick(&mut self, s: &mut Session, dt: f32) {
         let zone = s.zone.zone_id.clone();
         if self.account().compendium.see_zone(&zone) {
@@ -471,6 +493,7 @@ impl Game {
                     .hud
                     .push(&format!("Compendium! {n}"), theme::COL_ACCENT);
             }
+            self.pay_owed(s);
         }
         if self.rpg.econ.dirty && self.rpg.econ.save_t <= 0.0 {
             self.rpg.econ.save_t = 3.0;

@@ -34,7 +34,7 @@ Counts grow in a straight line with Combat level; the table has them at Combat 1
 | Defeat foes in a biome (`band`) | - | 50-90 | party kills in your zone | 10 or more spawners there in known zones, placed elites too |
 | Defeat elites (`elites`) | - | 5-10 | party kills in your zone | 2 or more elites placed in known zones by the level files, at most 3 times as many as there are. Which other foes turn out elite is rolled anew each session: those count too, but nothing is asked on their account |
 | Defeat foes in a row unhurt (`unhurt`) | 5-8 | - | your own | always |
-| Defeat a named foe (`named`) | 1 | 1 | party kills in your zone | one of its zones is known. The list (`NAMED`) is empty for now |
+| Defeat a named foe (`named`) | 1 | 1 | party kills in your zone | its zone is known and at most 2 levels above. The list (`NAMED`) is the 31 mini-bosses |
 | Defeat foes with a weapon (`style`) | 10-15 | 50-80 | your own: foes you hit with it | a usable weapon of the style is worn or in the bag, or Pell's training one is affordable |
 | Land hits off the ground (`air`) | 20-35 | 121-200 | your own hits; an arrow, needle or coal counts by where you stood when it left your hand, echoes and burning ground never | always |
 | Defeat foes with abilities (`ability`) | 6-10 | - | your own: foes an ability of yours hit | an ability that hurts foes is on the bar |

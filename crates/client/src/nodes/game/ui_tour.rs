@@ -39,6 +39,8 @@ use crate::nodes::combat_hud::PartyEntry;
 pub(crate) struct Fake {
     pub party: Vec<PartyEntry>,
     pub boss: Option<(String, i32, i32, u8, u8)>,
+    /// A mini-boss's bar at the top.
+    pub boss_top: bool,
     /// The real bag while a step shows a made-up one.
     pub bag: Option<crate::logic::inventory::Inventory>,
     /// The real weapon while the ranged and magic steps wield theirs.
@@ -122,6 +124,7 @@ fn close_all(g: &mut Game) {
     fake(|f| {
         f.party.clear();
         f.boss = None;
+        f.boss_top = false;
         f.online = false;
     });
     g.dev_close();
@@ -299,6 +302,10 @@ fn companions_made_up(g: &mut Game, some: bool) {
                 wears,
             };
             acct.companions.insert(id.into(), b);
+        }
+        // (Every accessory there is to find: the widest row.)
+        for a in &crate::logic::cosmetic_catalog::catalog().accessories {
+            crate::logic::dev::companion::find_wear(acct, a.num);
         }
         bond::sanitize(acct);
     }
@@ -911,6 +918,17 @@ fn steps() -> Vec<Step> {
             g.open_station_here(Screen::Compendium);
             g.station_tour_focus(6, "Pip");
         }),
+        ("station_compendium_named", 30, |g| {
+            close_all(g);
+            for kind in ["tollbar", "upstairs", "crumbcaller"] {
+                g.account().compendium.add_kill(kind);
+            }
+            g.open_station_here(Screen::Compendium);
+            g.station_tour_focus(7, "Old Tollbar");
+        }),
+        ("station_compendium_named_unknown", 20, |g| {
+            g.station_tour_focus(7, "???")
+        }),
         ("station_kitchen", 30, |g| {
             close_all(g);
             g.open_station_here(Screen::Kitchen);
@@ -1161,8 +1179,44 @@ fn steps() -> Vec<Step> {
             });
             g.hints_show("player_near", true);
         }),
+        // A mini-boss's smaller bar with the longest name, and its reward's banner.
+        ("hud_mini_boss", 30, |g| {
+            close_all(g);
+            fake(|f| f.boss = Some(("The Upstairs Neighbour".into(), 900, 1400, 0, 0)));
+            with_session(g, |_, s| {
+                let head = "First victory over The Upstairs Neighbour";
+                s.enc.hud.banner("First victory!", 0.5);
+                s.rpg.hud.push(
+                    &format!("{head}! Broom-End (relic)"),
+                    crate::nodes::theme::COL_ACCENT,
+                );
+            });
+        }),
+        // Its bar at the top (it lives at the bottom of its zone): alone, under an event's tracker
+        // beside a full party, and with a tip.
+        ("hud_mini_boss_top", 60, |g| {
+            close_all(g);
+            fake(|f| {
+                f.boss = Some(("The Upstairs Neighbour".into(), 900, 1400, 0, 0));
+                f.boss_top = true;
+            });
+        }),
+        ("hud_mini_boss_top_busy", 90, |g| {
+            fake(|f| {
+                f.party = full_party();
+                f.event = true;
+            });
+            with_session(g, |_, s| {
+                Game::wev_tour_tracker(s, false);
+                s.skills
+                    .toasts
+                    .level_up("Stride", "stride", 7, "Tree point");
+            });
+            g.hints_show("player_near", true);
+        }),
         ("social_emote_wheel", 20, |g| {
             close_all(g);
+            fake(|f| f.event = false);
             with_session(g, |_, s| Game::open_wheel(s, false));
         }),
         ("social_chat", 20, |g| {
@@ -1776,6 +1830,22 @@ impl Game {
             .collect();
         let mut c = world_map::build(world, &zones, &s.zone.zone_id, feet, &party, &lit);
         world_map::add_close_hint(&mut c);
+        // A mini-boss in every zone that can have one, half of them beaten.
+        let minis: Vec<world_map::MiniMark> = world
+            .zones
+            .values()
+            .filter(|z| !z.start && !z.id.ends_with("_arena"))
+            .enumerate()
+            .map(|(i, z)| world_map::MiniMark {
+                name: z.name.clone(),
+                zone: z.id.clone(),
+                pos: z.miniboss.as_ref().map_or(z.spawn, |(_, at)| *at),
+                beaten: i % 2 == 0,
+            })
+            .collect();
+        // (The longest line: name and zone.)
+        let long = (0..minis.len()).max_by_key(|i| minis[*i].name.len());
+        world_map::add_mini_marks(&mut c, world, &minis, long, true);
         world_map::add_quest_marks(&mut c, world, &marks);
         world_map::add_hint(&mut c, "use_potion", "party: travel, trade");
         s.zone.show_map(c);

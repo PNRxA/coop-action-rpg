@@ -121,6 +121,27 @@ pub fn place_tracker(panel: &mut Gd<PanelContainer>, dialogue: bool) -> (f32, bo
     (w - 8.0, short)
 }
 
+/// Places `panel` in the tracker's lane, `y` px down the screen (as drawn); returns its width at 100 %.
+pub fn place_in_lane(panel: &mut Gd<PanelContainer>, y: f32) -> f32 {
+    let l = current();
+    let (x, w, _) = layout::tracker_lane(l.ui_scale);
+    let mut c = panel.clone().upcast::<Control>();
+    hang(&mut c, false);
+    c.set_meta(HELD, &l.ui_scale.to_variant());
+    // (It grows about the top edge.)
+    c.set_position(Vector2::new(x, (y / l.ui_scale.max(1.0)).round()));
+    w
+}
+
+/// `c` is placed and scaled like any other piece again.
+pub fn unhang(c: &mut Gd<Control>) {
+    for m in [HANGS, HELD] {
+        if c.has_meta(m) {
+            c.remove_meta(m);
+        }
+    }
+}
+
 /// The firm pieces ([`hang`]) on screen that are not at the asked UI scale (the UI tour).
 pub fn firm_issues() -> Vec<String> {
     DISPLAY.with(|d| {

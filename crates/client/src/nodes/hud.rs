@@ -774,6 +774,10 @@ impl Hud {
                 .sum()
         };
         while height(&self.feed_items) > cap && self.feed_drop() {}
+        // (Lines that were wrapped for less room push the box open; it doesn't close by itself.)
+        if self.feed.get_size().y > FEED_H + 0.5 {
+            self.feed.set_size(Vector2::new(self.feed_room.0, FEED_H));
+        }
     }
 
     /// Recent feed lines (tests / logs).

@@ -140,6 +140,14 @@ pub const DYE_CATALOG: &[Dye] = &[
         90,
         Challenge(80),
     ),
+    // What the first of a rare foe leaves (one a biome), and every mini-boss beaten.
+    mk_dye("cutpurse_gold", "Cutpurse Gold", 214, 176, 46, Reward),
+    mk_dye("hare_glass", "Hare Glass", 196, 236, 244, Reward),
+    mk_dye("stoat_ember", "Stoat Ember", 236, 92, 44, Reward),
+    mk_dye("hopper_rose", "Hopper Rose", 240, 150, 176, Reward),
+    mk_dye("shrimp_brass", "Shrimp Brass", 196, 150, 74, Reward),
+    mk_dye("stray_pewter", "Stray Pewter", 150, 154, 166, Reward),
+    mk_dye("old_bell", "Old Bell", 126, 112, 58, Reward),
 ];
 
 pub fn dye(id: &str) -> Option<&'static Dye> {

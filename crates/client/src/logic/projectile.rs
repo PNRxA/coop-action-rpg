@@ -12,6 +12,9 @@ use super::math::{Rect, V2};
 /// they hurt enemies instead).
 pub const FRIENDLY_BIT: u8 = 0x80;
 
+/// The mini-bosses' projectiles have ids from here on (docs/MINIBOSSES.md).
+pub const FIRST_MINI_KIND: u8 = 32;
+
 #[derive(Debug, Clone, PartialEq)]
 pub struct Projectile {
     pub kind: u8,
@@ -108,7 +111,9 @@ impl Projectile {
         }
         // A standing area (a toll's ring, an ink cloud, a puff of salt) only ends by its life:
         // the floor and walls it overlaps don't burst it.
-        if !self.ground && self.vel == V2::ZERO && self.gravity == 0.0 {
+        // (Older ground areas burst at a wall; a mini-boss's marked spot keeps its promise there.)
+        let stands = !self.ground || self.kind >= FIRST_MINI_KIND;
+        if stands && self.vel == V2::ZERO && self.gravity == 0.0 {
             return Step::Flying;
         }
         self.vel.y += self.gravity * dt;

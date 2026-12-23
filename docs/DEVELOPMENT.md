@@ -106,9 +106,10 @@ that).
 | `--sounding-seed=2963:1` | The Sounding dive's week and run instead of the clock's (reproducible rooms). |
 | `--sounding-bot=6` | Start a Sounding dive at the well and go deeper whenever a fathom is clear (landings: vote the first offer) until that fathom ([ENDGAME.md](ENDGAME.md)); steps next to the nearest standing foe every 4 s. |
 | `--pilot[=competent\|good\|novice]` `--pilot-level=N` `--pilot-gear=forged` `--pilot-seed=N` `--pilot-solo-minded` `--pilot-wait=N` `--pilot-limit=SECS` `--pilot-quit` `--pilot-sweep=SECS` `--pilot-debug` | The human-like player bot (`logic/pilot`): plays through real key events (input map), normal damage and vulnerability, no teleports; plans jumps with the real movement controller, reacts late, misjudges range, dodges some telegraphs, drinks potions, casts its bar, revives friends. `--pilot-level`: the typical character of that Combat level; `--pilot-gear=forged`: in a full set of that level's best forged tier instead of typical gear; in a trial it plays the trial (with or without teamwork); `--pilot-sweep`: hunt the zone's foes for SECS (or until its boss falls), then report and quit. With `--weapon=bow\|arbalest\|sling` it is the typical character who plays that weapon and fights from a distance (`logic/pilot/archer.rs`); `--pilot-afar`: from as far off as its shots carry; `--pilot-perch=X,Y`: it fights a boss from that one standing place. Logs `[pilot] ...` ([TRIALS.md](TRIALS.md#measured)). |
+| `--pilot-mini[=SECS]` | With `--pilot`: goes to the zone's mini-boss, wakes it with a blow and fights it until it falls or SECS (300) are over, then quits. It answers the marks every player sees on the ground (`logic/pilot/mini.rs`) and knows nothing else about any of them; after a fall it walks back from the shrine, and when it is stuck on the way for 40 s it uses the pause menu's *I'm stuck*. `--pilot-mini-near`: set down beside it each time instead, to measure only the fight. Logs `[mini] engaged\|reset\|beaten key= secs= falls=`. |
 | `--pilot-story[=SECS]` `--pilot-until=<quest>` `--story-side=a,b` `--story-gift=bow` `--story-shots=DIR` | The pilot plays the main quests like a new player: reads dialogue, follows the tracker on foot, fights, rests, looks into the menu; logs `[story]`, `[notice]` and `[story-ui]` (layout findings). It is helped on where it can't climb (`helped on to`). `--story-gift=` takes that kind (`bow`, `hammer`...) off Wick's rack, else it declines; `--weapon=` starts with one ([FIRST_HOUR.md](FIRST_HOUR.md)). |
 | `--seed=N` | The same dice (loot, crits, drops, elites) in every session, instead of the clock's. |
-| `--elite-seed=N` | Which foes roll elite: the number this session draws a zone's elite seed from ([ARCHITECTURE.md](ARCHITECTURE.md)), over `--seed`; online the server's seed of the zone decides, except for `0`. `0` = the fixed roll (the same in every session, rests included), which `scripts/smoke.sh` and `scripts/perf.sh` give every launch without the flag; anything but a number = the clock's. `SMOKE_ELITE_SEED=clock` lets the smoke stages vary. |
+| `--elite-seed=N` | Which foes roll elite: the number this session draws a zone's elite seed from ([ARCHITECTURE.md](ARCHITECTURE.md)), over `--seed`; online the server's seed of the zone decides, except for `0`. `0` = the fixed roll (the same in every session, rests included), which `scripts/smoke.sh` and `scripts/perf.sh` give every launch without the flag; anything but a number = the clock's. `SMOKE_ELITE_SEED=clock` lets the smoke stages vary. A zone's rare foe is rolled from the same number. `0` = the fixed roll (the same in every session, rests included), which `scripts/smoke.sh` and `scripts/perf.sh` give every launch without the flag; anything but a number = the clock's. `SMOKE_ELITE_SEED=clock` lets the smoke stages vary. |
 | `--shop-day=N` | The shop and the bounty board show the stock and notices of this day (days since 1970). |
 | `--notice-log` | Log every message on screen with its game time (`[notice] 40.8 tip \| ...`). |
 | `--monkey=SECS` `--monkey-seed=N` | Soak test: random keys, menus, dialogue and stations through the real input map for SECS of game time, then save and quit; logs `[monkey] BAD ...` for a stuck player or a bad number (`logic/monkey.rs`). |
@@ -131,6 +132,8 @@ that).
 | `--hurt-self=6` | Drop to 40% HP N seconds in (tests heals, Hearthmend). |
 | `--enemies=stonehorn` | Every spawner spawns that kind. |
 | `--all-elite` | Every enemy is an elite. |
+| `--mini=tollbar` | That mini-boss sleeps near the start of every zone one enters (not the hub); the fight bot goes for it (it leaves sleeping ones alone otherwise). Every client of a test needs the flag. |
+| `--rare=cutpurse` | The first roll of every zone puts that rare foe in; the rolls after a rest are real ones. `--rare=off`: none at all, `--rare=any`: only real rolls. `--bot` games have none without the flag, and the smoke stages turn them off. |
 | `--respawn=12` | Regular enemies respawn after N seconds (without it: only when someone rests). |
 | `--rest-after=30` | Rest (the world's fallen enemies return) after N seconds. |
 | `--learn-all` | Every ability and both movement unlocks. |
@@ -227,6 +230,11 @@ Challenges log `[challenge] ...`: `session` (day, glints, what is owed), `rolled
 (yesterday's or last week's), `step`, `run over`, `done`, `paid`, `refused` (the slot was paid to
 another character), `held` (the account can't be written), `bought`, `not bought`. Slots read
 `daily <day>/<index>` or `weekly <week>/<index>`. Smoke stages: `challenges-*`.
+Mini-boss measurements: `scripts/mini_measure.sh` sends the pilot to the named mini-bosses
+([MINIBOSSES.md](MINIBOSSES.md)): `MINIS=tollbar,clapper RUNS=3 WEAPON=bow`, `PLAYERS=2` for a party
+over its own relay, `GEAR=forged`, `NEAR=1` to skip the walk there, `JOBS=2` runs at a time; levels are the zones', 50 at most.
+`scripts/mini_report.py --table runs.tsv` makes a table of the runs, `--places` lists who lives where,
+`--hurts LOG...` what hurt the pilot.
 
 Save compatibility: `cargo test -p coop-client --test save_compat` loads the golden saves of
 six older builds (`crates/client/tests/fixtures/saves/`, how they were made in its README).
@@ -242,6 +250,8 @@ has a reachable node of every tier (`REACH_ZONE=<id> cargo test -p coop-client -
 dbg_map -- --ignored --nocapture` prints a zone with its reachable spots). `--lib rest_walk --
 --nocapture` prints how far it is between rest points along the main quests, and fails when a
 stretch gets too long ([LEVELS.md](LEVELS.md#rest-points)).
+`--lib mini_places` checks where the mini-bosses live: off every way, with room to fight, reached and
+left with starting movement ([LEVELS.md](LEVELS.md#mini-bosses-places)).
 `--lib way_out` checks that a new character gets out of every place anyone can get into
 ([LEVELS.md](LEVELS.md#ways-out)).
 `cargo run --release -p coop-server --example soak -- ws://127.0.0.1:<port> 100 4 30 <pid>`

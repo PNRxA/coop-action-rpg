@@ -1125,6 +1125,11 @@ impl ZoneProps {
             .fold(crate::logic::tide::Water::default(), |a, b| a.max(b))
     }
 
+    /// How far the tide round `feet` has risen, 0 low .. 1 high (`None`: none turns there).
+    pub fn tide_at(&self, feet: V2, clock: f64) -> Option<f32> {
+        self.water.iter().find_map(|w| w.tide.risen_at(feet, clock))
+    }
+
     /// How heavy a player at `feet` is (hollows, and a boss that tips its arena).
     pub fn weight_at(&self, feet: V2, clock: f64, tilt: Option<crate::logic::weight::Tilt>) -> f32 {
         let all = self.hollows.iter().map(|h| &h.hollow);

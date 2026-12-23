@@ -250,6 +250,7 @@ impl Account {
     }
 
     pub fn sanitize(&mut self) {
+        self.compendium.carry_minis();
         let cap = self.stash_capacity();
         self.stash.ensure(cap);
         self.stash.trim(cap);

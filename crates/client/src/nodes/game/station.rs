@@ -115,6 +115,7 @@ impl Screen {
                 "Recipes",
                 "Titles",
                 "Companions",
+                "Rare & named",
             ],
             Screen::Kitchen => &["Cook", "Experiment"],
             Screen::Still => &["Brew", "Experiment"],
@@ -173,6 +174,8 @@ pub(crate) enum Key {
     Title(&'static str),
     /// A companion's number.
     Companion(u8),
+    /// A mini-boss or a rare foe (`enemies.json` id).
+    Named(u16),
     /// Professions: try something new with what you carry.
     Experiment,
     /// A challenge: weekly or not, its day or week, its slot.
@@ -451,8 +454,28 @@ fn swatch(c: Rgba8) -> Option<Gd<Texture2D>> {
     ImageTexture::create_from_image(&img).map(Gd::upcast)
 }
 
+/// A picture, if there is one, over the lines.
+fn write_page(
+    rt: &mut Gd<RichTextLabel>,
+    picture: Option<Gd<Texture2D>>,
+    lines: &[(String, Color)],
+) {
+    let Some(tex) = picture else {
+        write_lines(rt, lines);
+        return;
+    };
+    rt.clear();
+    rt.add_image(&tex);
+    rt.newline();
+    append_lines(rt, lines);
+}
+
 pub(super) fn write_lines(rt: &mut Gd<RichTextLabel>, lines: &[(String, Color)]) {
     rt.clear();
+    append_lines(rt, lines);
+}
+
+fn append_lines(rt: &mut Gd<RichTextLabel>, lines: &[(String, Color)]) {
     // One paragraph per line: an embedded '\n' inside add_text was measured as one line,
     // so the second line was clipped ("Back: Esc / (B)" under "Select an item").
     let mut first = true;
@@ -951,6 +974,7 @@ impl Game {
             SFocus::Entry(i) => st.entries.get(i).map(|e| e.key.clone()),
             _ => None,
         };
+        let picture = key.as_ref().and_then(|k| self.named_picture(k));
         let lines = key.map_or_else(|| self.station_hint(), |k| self.station_details(&k));
         if let Some(rt) = self
             .rpg
@@ -959,7 +983,7 @@ impl Game {
             .as_mut()
             .and_then(|st| st.details.as_mut())
         {
-            write_lines(rt, &lines);
+            write_page(rt, picture, &lines);
         }
         if let Some(st) = &mut self.rpg.econ.station {
             st.show_picture();
@@ -1976,6 +2000,7 @@ impl Game {
                 }
             }
             (Screen::Challenges, _) => {}
+            (Screen::Compendium, 7) => self.named_entries(&mut out),
             (Screen::Rack, _) => {
                 let mut over = None;
                 for d in crate::logic::gift::rack() {
@@ -2448,12 +2473,14 @@ impl Game {
                     }
                 }
             }
+            Key::Named(id) => out = self.named_lines(*id),
             Key::Title(id) => {
                 let have = acct.titles.contains(*id);
                 let how = MILESTONES
                     .iter()
                     .find(|m| m.reward == compendium::Reward::Title(id))
-                    .map(|m| format!("{} {}", m.metric.name(), m.target()));
+                    .map(|m| format!("{} {}", m.metric.name(), m.target()))
+                    .or_else(|| crate::logic::minis::title_from(id));
                 if have {
                     out.push((
                         compendium::title_name(id).unwrap_or(id).to_owned(),
@@ -3051,7 +3078,14 @@ impl Game {
                 }
             }
         };
-        write_lines(&mut rt, &lines);
+        let shown = match target {
+            SFocus::Entry(i) if st.sel.is_none() => Some(i),
+            _ => st.sel,
+        };
+        let picture = shown
+            .and_then(|i| st.entries.get(i))
+            .and_then(|e| self.named_picture(&e.key));
+        write_page(&mut rt, picture, &lines);
         st.details = Some(rt);
         st.show_picture();
         self.rpg.econ.station = Some(st);

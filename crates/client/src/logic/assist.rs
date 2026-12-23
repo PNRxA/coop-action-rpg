@@ -343,6 +343,8 @@ mod tests {
                     partner: None,
                     wounded: false,
                     allies: &[],
+                    hazards: &[],
+                    water: None,
                     footing: None,
                 };
                 b.tick(&s);

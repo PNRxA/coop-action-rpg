@@ -357,6 +357,7 @@ impl Game {
                 let id = crate::nodes::sheet_sprite::enemy_kind_id(&sp.kind)?;
                 let def = crate::logic::enemy_ai::enemy_def(id);
                 (!def.is_boss()
+                    && !def.is_mini()
                     && !matches!(
                         def.archetype,
                         Archetype::Dropper

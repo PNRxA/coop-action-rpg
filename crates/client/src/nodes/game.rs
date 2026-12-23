@@ -40,13 +40,17 @@ mod interact;
 mod joining;
 mod magic;
 mod menus;
+mod mini_play;
+mod minis;
 mod monkey;
 mod music;
 mod music_book;
 mod music_found;
 mod music_test;
+mod named_page;
 mod pause;
 mod pilot;
+mod pilot_mini;
 mod pilot_ranged;
 mod pilot_story;
 mod prof_station;
@@ -56,6 +60,7 @@ mod quest_log;
 mod quest_selftest;
 mod quests;
 mod ranged;
+mod rares;
 mod rpg;
 mod selftest;
 mod signs;
@@ -137,6 +142,8 @@ struct Session {
     combat: combat::Combat,
     /// Enemy projectiles, elites, the boss fight (see `game/encounter.rs`).
     enc: encounter::Encounter,
+    /// What mini-bosses do to our player (`game/minis`).
+    minis: minis::Minis,
     rpg: rpg::RpgSession,
     /// Current zone, exits, props, world map, party presence (see `game/travel.rs`).
     zone: travel::ZoneFlow,
@@ -386,6 +393,8 @@ impl INode for Game {
     fn exit_tree(&mut self) {
         self.challenges_quit();
         if let Some(mut s) = self.session.take() {
+            // (What a mini-boss still holds of ours comes back before we save.)
+            self.minis_zone_reset(&mut s);
             self.lodging_session_ends(&mut s);
             self.session = Some(s);
         }
@@ -929,6 +938,8 @@ impl Game {
                 .tracker_bottom()
                 .or(s.trials.tracker_bottom())
                 .map_or(30.0, |b| (b + 2.0).max(30.0));
+            // (And under a mini-boss's bar up there.)
+            let top = s.enc.hud.top_bottom().map_or(top, |b| top.max(b + 2.0));
             // (And over "You fell", "DOWN", "Reviving ...".)
             let top = s
                 .combat
@@ -1299,6 +1310,7 @@ impl Game {
             rng: Rng::new(seed),
             combat,
             enc,
+            minis: minis::Minis::default(),
             rpg,
             zone,
             kit,
@@ -1406,6 +1418,7 @@ impl Game {
             g.free();
         }
         self.combat_end(&mut s);
+        self.minis_zone_reset(&mut s);
         self.challenges_settle_arrival(&mut s);
         self.lodging_session_ends(&mut s);
         self.dev_session_ended();
@@ -1500,6 +1513,7 @@ impl Game {
         };
         // Lantern Trials: the lantern's bearer can't attack or dash.
         let input = self.trials_input(s, input);
+        Self::minis_input(s, &input);
         // Ranged weapons: attack draws and looses, the aim turns the body.
         let input = self.ranged_input(s, input);
         // Focuses: attack casts, the aim steers.
@@ -1561,6 +1575,7 @@ impl Game {
         // 5b. Projectiles, elites, the boss fight.
         let span = perf::span(Sys::Encounter);
         self.enc_tick(s, dt);
+        self.minis_tick(s, dt);
         self.ranged_tick(s, dt);
         self.magic_tick(s, dt);
         drop(span);
@@ -1694,16 +1709,26 @@ impl Game {
         pos: V2,
     ) {
         let xp = self.scaled_kill_xp(s, xp, elite);
-        if xp > 0 {
-            godot_print!("[game] +{xp} XP from a kill");
-        }
-        // Kill XP is skill XP: split over the skills used in the fight (`game/skills.rs`).
-        self.skills_kill(s, eid, xp, enemy_level);
+        self.give_kill_xp(s, eid, xp, enemy_level);
         if pos != V2::ZERO {
             self.on_kill_loot(s, pos, kind, enemy_level, elite);
         }
         self.sync_character(s);
         self.save_character_soon();
+    }
+
+    /// Kill XP of a foe that isn't paid by the usual rule (`xp` before the zone's scaling).
+    fn grant_kill_xp(&mut self, s: &mut Session, eid: EntityId, xp: u32, enemy_level: u16) {
+        let xp = self.scaled_kill_xp(s, xp, false);
+        self.give_kill_xp(s, Some(eid), xp, enemy_level);
+    }
+
+    fn give_kill_xp(&mut self, s: &mut Session, eid: Option<EntityId>, xp: u32, enemy_level: u16) {
+        if xp > 0 {
+            godot_print!("[game] +{xp} XP from a kill");
+        }
+        // Kill XP is skill XP: split over the skills used in the fight (`game/skills.rs`).
+        self.skills_kill(s, eid, xp, enemy_level);
     }
 
     /// Pushes character stats/appearance to the avatar and (if changed) to other players.
@@ -1968,8 +1993,13 @@ impl Game {
                 }
             }
             GameEvent::EntityDied {
-                entity, xp, pos, ..
+                entity,
+                xp,
+                pos,
+                kind,
+                ..
             } => {
+                self.rare_fell(s, entity, kind);
                 self.enc_kill_rewards(s, entity, xp, V2::from_arr(pos));
             }
             GameEvent::LootFound { name, .. } => {

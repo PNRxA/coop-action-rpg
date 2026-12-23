@@ -508,7 +508,6 @@ fn every_template_turns_up_and_none_dominates() {
             }
             if *name == "finished" {
                 for t in templates(weekly) {
-                    // (Nobody is in `NAMED` yet; its path has a test of its own.)
                     let want = t != "named" || !NAMED.is_empty();
                     let times = seen.get(t).copied().unwrap_or(0);
                     assert!(!want || times * 100 >= n * 3, "{t}: {times} ({seen:?})");
@@ -1269,6 +1268,26 @@ fn a_named_foe_goes_the_whole_way() {
     for z in NAMED.iter().flat_map(|n| n.zones) {
         assert!(world().zone(z).is_some(), "{z}");
     }
+    // Every mini-boss, by its name, where it lives.
+    for d in crate::logic::minis::mini_kinds() {
+        let n = NAMED.iter().find(|n| n.id == d.key);
+        let n = n.unwrap_or_else(|| panic!("{} is missing", d.key));
+        assert!(n.name.eq_ignore_ascii_case(&d.name), "{}", d.key);
+        let z = world().zone(n.zones[0]).unwrap();
+        let sleeps = z.miniboss.as_ref().is_some_and(|m| m.0 == d.key);
+        let stands = z
+            .objects
+            .iter()
+            .any(|o| matches!(&o.kind, ObjKind::Enemy(e) if e.kind == d.key));
+        assert!(sleeps || stands, "{} isn't in {}", d.key, z.id);
+    }
+    assert_eq!(NAMED.len(), crate::logic::minis::mini_kinds().count());
+    // One far above a character isn't asked for.
+    let mut c = finished();
+    let asked = |c: &_, id: &str| known(c).named.iter().any(|n| n.id == id);
+    assert!(asked(&c, "deadweight") && asked(&c, "tollbar"));
+    c.0 = at_level("Ada", 6);
+    assert!(asked(&c, "tollbar") && asked(&c, "clapper") && !asked(&c, "siphon"));
 }
 
 // ---------------------------------------------------------------------------------------------

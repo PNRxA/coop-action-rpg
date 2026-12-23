@@ -71,6 +71,181 @@ pub enum Archetype {
     Crusher,
     /// Ties a line to an ally that softens every hit on it, until it is hit itself.
     Splicer,
+    /// Mini-boss ([`super::champion`]; `ai.mini`): asleep until struck, moves from a shared set and
+    /// one thing of its own.
+    Champion,
+    /// Rare foe ([`super::rare`]; `ai.rare`): flees, hides or calls others.
+    Rare,
+}
+
+/// Attack patterns of mini-bosses (`ai.mini.moves[].pattern`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Pattern {
+    /// A box in front (`box`), with a lunge if it has one.
+    Cleave,
+    /// A box, and waves along the floor both ways.
+    Quake,
+    /// Runs along the floor until a wall, a ledge or its time stops it.
+    Rush,
+    /// Leaps in an arc onto a marked spot; waves where it lands, if it has some.
+    Vault,
+    /// Lobs `shots`, one after another.
+    Hail,
+    /// `shots` straight ones in a `fan`, one after another (`gap` 0: at once).
+    Barrage,
+    /// A burst all round, `radius` px.
+    Nova,
+    /// Marked areas on the floor under everyone (`line`: in a row, away from it).
+    Downpour,
+    /// Those that hang or fly: down onto a marked spot.
+    Plunge,
+    /// Its own thing ([`Own`]).
+    Own,
+}
+
+/// What a mini-boss has that no other has (`ai.mini.own`, docs/MINIBOSSES.md): code in
+/// `enemy_ai/champion/`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Own {
+    #[default]
+    None,
+    Toll,
+    Drink,
+    Ring,
+    Draught,
+    Listen,
+    Thread,
+    Mirrors,
+    Echo,
+    Shell,
+    Dark,
+    Pressure,
+    Pools,
+    Blow,
+    Locked,
+    Rail,
+    String,
+    Vane,
+    Sequence,
+    Banner,
+    Breath,
+    Hands,
+    Statues,
+    Tide,
+    Anchor,
+    Bubble,
+    Mortar,
+    Ceiling,
+    Balance,
+    Pendulum,
+}
+
+/// One move of a mini-boss.
+#[derive(Debug, Clone, PartialEq, Deserialize)]
+pub struct MoveDef {
+    /// Its sheet rows: `<anim>_windup`, `<anim>` (`a`, `b`, `c`).
+    pub anim: String,
+    pub pattern: Pattern,
+    pub windup: f32,
+    /// Used at targets this far to the side (px, from-to).
+    pub range: [f32; 2],
+    /// Melee box `[x, y, w, h]` from the feet, facing right.
+    #[serde(default, rename = "box")]
+    pub hit: [f32; 4],
+    /// How long the attack is live (s).
+    #[serde(default = "quarter")]
+    pub time: f32,
+    /// The opening after it (s).
+    #[serde(default = "one")]
+    pub recover: f32,
+    #[serde(default)]
+    pub lunge: f32,
+    /// Projectile key.
+    #[serde(default)]
+    pub proj: String,
+    #[serde(default)]
+    pub shots: u8,
+    #[serde(default)]
+    pub gap: f32,
+    /// Px between aimed-at spots.
+    #[serde(default)]
+    pub spread: f32,
+    /// Radians the shots of a barrage fan out over.
+    #[serde(default)]
+    pub fan: f32,
+    #[serde(default)]
+    pub speed: f32,
+    /// Waves each way.
+    #[serde(default)]
+    pub waves: u8,
+    #[serde(default)]
+    pub radius: f32,
+    /// How high a leap goes.
+    #[serde(default)]
+    pub arc: f32,
+    #[serde(default)]
+    pub volleys: u8,
+    #[serde(default)]
+    pub line: bool,
+    /// Seconds before it may be used again (0: whenever its turn comes).
+    #[serde(default)]
+    pub cooldown: f32,
+}
+
+/// Mini-bosses (`ai.mini`). The Ferrymaster and the Assayer have it too, without moves: they fight
+/// as their archetype does.
+#[derive(Debug, Clone, PartialEq, Deserialize)]
+#[serde(default)]
+pub struct MiniParams {
+    pub own: Own,
+    pub flies: bool,
+    pub rooted: bool,
+    /// It wakes for a player this close (0: only when struck).
+    pub wakes_at: f32,
+    /// It leaves whoever is further than this from its place alone.
+    pub leash: f32,
+    /// It never flies further than this from its place to either side (0: as far as it likes).
+    pub roam: f32,
+    /// Blows that stagger it (0: none do).
+    pub stagger_hits: u8,
+    pub moves: Vec<MoveDef>,
+    /// Name of what the first win brings (docs, compendium).
+    pub reward: String,
+}
+
+impl Default for MiniParams {
+    fn default() -> Self {
+        Self {
+            own: Own::None,
+            flies: false,
+            rooted: false,
+            wakes_at: 0.0,
+            leash: 300.0,
+            roam: 0.0,
+            stagger_hits: 0,
+            moves: Vec::new(),
+            reward: String::new(),
+        }
+    }
+}
+
+/// What a rare foe does (`ai.rare.way`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum RareWay {
+    Flee,
+    Hide,
+    Call,
+}
+
+#[derive(Debug, Clone, PartialEq, Deserialize)]
+pub struct RareParams {
+    pub way: RareWay,
+    pub biome: String,
+    /// Compendium hint while it isn't found.
+    pub hint: String,
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Deserialize)]
@@ -582,6 +757,10 @@ pub struct AiParams {
     pub snap_range: f32,
     pub rouse: RouseParams,
     pub boss: BossParams,
+    /// Mini-bosses only.
+    pub mini: Option<MiniParams>,
+    /// Rare foes only.
+    pub rare: Option<RareParams>,
 }
 
 impl Default for AiParams {
@@ -671,10 +850,15 @@ impl Default for AiParams {
             snap_range: 180.0,
             rouse: RouseParams::default(),
             boss: BossParams::default(),
+            mini: None,
+            rare: None,
         }
     }
 }
 
+fn quarter() -> f32 {
+    0.25
+}
 fn hundred() -> i32 {
     100
 }
@@ -767,11 +951,29 @@ impl EnemyDef {
         self.archetype == Archetype::Boss
     }
 
+    /// A named mini-boss (bar with its name, reward once, on the map once met).
+    pub fn is_mini(&self) -> bool {
+        self.ai.mini.is_some()
+    }
+
+    pub fn is_rare(&self) -> bool {
+        self.ai.rare.is_some()
+    }
+
+    /// What a mini-boss has of its own.
+    pub fn own(&self) -> Own {
+        self.ai.mini.as_ref().map_or(Own::None, |m| m.own)
+    }
+
     /// Looks along lines of sight or for places to stand ([`super::Sense::footing`]).
     pub fn needs_footing(&self) -> bool {
         matches!(
             self.archetype,
-            Archetype::Leaper | Archetype::Sniper | Archetype::Blinker
+            Archetype::Leaper
+                | Archetype::Sniper
+                | Archetype::Blinker
+                | Archetype::Champion
+                | Archetype::Rare
         )
     }
 
@@ -785,7 +987,7 @@ impl EnemyDef {
                 | Archetype::Pulser
                 | Archetype::Jetter
                 | Archetype::Sniper
-        )
+        ) || self.archetype == Archetype::Champion && self.ai.mini.as_ref().is_some_and(|m| m.flies)
     }
 
     pub fn matches(&self, name: &str) -> bool {
@@ -1061,6 +1263,19 @@ impl EnemyCatalog {
             for a in k.ai.rouse.swap.iter().flat_map(|(a, b)| [a, b]) {
                 if super::AttackId::from_name(a) == super::AttackId::None {
                     return Err(format!("{}: unknown attack {a}", k.key));
+                }
+            }
+            if k.archetype == Archetype::Champion && k.ai.mini.is_none()
+                || k.archetype == Archetype::Rare && k.ai.rare.is_none()
+            {
+                return Err(format!("{}: no `ai.mini` / `ai.rare`", k.key));
+            }
+            for m in k.ai.mini.iter().flat_map(|m| &m.moves) {
+                if !m.proj.is_empty() && self.projectile_by_key(&m.proj).is_none() {
+                    return Err(format!("{}: unknown projectile {}", k.key, m.proj));
+                }
+                if !["a", "b", "c"].contains(&m.anim.as_str()) {
+                    return Err(format!("{}: unknown rows {}", k.key, m.anim));
                 }
             }
             for extra in [k.ai.cloud, k.ai.lamp] {

@@ -145,6 +145,14 @@ keyboard and gamepad navigable (Esc / B backs out), and pause the game only in s
   `godot/data/skills.json`. The balance simulation is described in
   [DEVELOPMENT.md](DEVELOPMENT.md#tests).
 
+## Mini-bosses and rare foes
+
+Every story zone where one fights has a named mini-boss, asleep off the way: it never starts a fight, and whoever leaves is let go. Its first win brings each
+character a reward that comes from nowhere else (a relic, a piece of gear with a small effect of its own, or a title); after
+a rest it is back, for an elite's loot. The map marks the ones met, ticked once beaten. Now and then one of a zone's ordinary foes is a *rare* one that
+runs, hides or calls for help; the first of each kind gives the account a dye, something for companions to wear or a title.
+All of them are in the compendium under "Rare & named", with a hint until found. Names, moves and rules: [MINIBOSSES.md](MINIBOSSES.md).
+
 ## Gear stats
 
 A piece of gear gives **base x rarity x level curve + affixes** (`Item::stats`,

@@ -165,6 +165,11 @@ kind-splicer|120||solo bot fights splicers
 kind-assayer|120||solo bot fights the Assayer (the elite lacuna)
 boss5|360||the Counterpoise solo: intro, three phases, the arena tips and levels, summons, victory, gate
 boss5-coop|420||the Counterpoise co-op: late joiner, authority quits mid-fight, phases agree
+mini-solo|180|core|a mini-boss solo: asleep until struck, its bar, the first win's reward; after a rest it is back and the second win is worth an elite's loot only
+mini-coop|300||a mini-boss with three clients: a late joiner sees its bar and state, the authority leaves mid-fight, the others finish it and are both rewarded
+rare-coop|240||a rare foe with three clients: everyone has the same one in the same place, late joiners and the next authority too; caught, both are paid; a rest makes an ordinary foe of it again
+mini-kept|300||a kept world whose server dies in the middle of a fight with a mini-boss: whole and asleep again after the restart, the same rare foe still stands in; beaten, it stays down over another restart
+mini-kill|300||a first win over a mini-boss whose reward is a title, the game killed before, between and after its two saves: a win that counts always has its title, and is paid once
 sounding|300||the Sounding solo: three fixed-seed dives (Pack Hunters, a shaft room, Squalls) from the well to a cleared fathom 6
 sounding-coop|420||the Sounding co-op: two divers, a third drops in mid-run by travel-to-ally; the landing vote is shared
 trials-solo|120|core|Lantern Trials solo: the Trial Gate opens each trial and a bot clears all three (lantern, plates, tethers); full rewards once each; a shop piece bought with seals
@@ -353,6 +358,11 @@ gd() {
   case " $* " in
     *" --world-event="*) ;;
     *" -- "*) ev=(--world-event=vigil@hub:100000:60) ;;
+  esac
+  # The same for rare foes: they stand in for an ordinary one now and then.
+  case " $* " in
+    *" --rare="*) ;;
+    *" -- "*) ev+=(--rare=off) ;;
   esac
   # A fresh profile would show the accessibility step before the title; the stage that tests it
   # asks for it with ACCESS_STEP=1.
@@ -1681,6 +1691,170 @@ stage_boss4() {
   at=$(sed -n '/entered false_harbour from bell_deeps/,$p' "$D/boss4-in.log" | grep -o "/91584:[A-Za-z]*@[0-9]*,[0-9]*" | sed 's/.*,//' | sort -u | paste -sd' ')
   [ "$at" = 480 ] || fail "the Falselight does not stand on its floor (feet at y: $at)"
   no_errors "$D/boss4-in.log" || fail "errors on the way into the False Harbour"
+}
+
+stage_mini-solo() {
+  # Nobody strikes it: it sleeps on, with someone standing about.
+  local Z="$D/mini-sleep.log"
+  gd --quit-after 3000 -- --solo --invulnerable --zone=mossgate_walk --mini=tollbar --profile=mini-sleep \
+    --seed=11 --console="wait 1; goto 1040 336; wait 8; echo finished; quit" >"$Z" 2>&1
+  dev_done "$Z" || fail "the script beside the sleeper did not run to its end"
+  grep -q "\[boss\] intro" "$Z" && fail "it woke unprovoked"
+  no_errors "$Z" || fail "errors beside the sleeper"
+  local L="$D/mini.log"
+  gd --quit-after 40000 -- --solo --bot --fight --zone=mossgate_walk --mini=tollbar --hit-mul=4 --invulnerable --profile=mini-solo \
+    --challenge-day=20812 --challenge-set=named/tollbar \
+    --seed=11 --console="waitfor mini 200; waitfor nomini 300; wait 4; rest; waitfor mini 200; waitfor nomini 300; wait 4; echo finished; quit" >"$L" 2>&1
+  dev_done "$L" || fail "the fight script did not run to its end"
+  grep -q "\[boss\] intro 1 e=920 (Old Tollbar)" "$L" || fail "it never woke"
+  grep -qE "\[mini\] bar e=920 tollbar hp=[0-9]+/[0-9]+ auth=me" "$L" || fail "no bar"
+  grep -q "\[mini\] met tollbar" "$L" || fail "it was not put on the map"
+  [ "$(grep -c "\[mini\] beat tollbar e=920" "$L")" = 2 ] || fail "it was not beaten twice"
+  [ "$(grep -c "\[mini\] beat tollbar e=920 first=true brings Bent Toll Penny" "$L")" = 1 ] || fail "the reward did not come exactly once"
+  grep -q "\[mini\] reward: First victory over Old Tollbar: Bent Toll Penny" "$L" || fail "no reward moment"
+  [ "$(grep -c "\[challenge\] paid " "$L")" = 1 ] || fail "the challenge for it was not paid once"
+  # The first win's XP is well over the second's.
+  local X
+  X=$(awk '/\[mini\] beat tollbar/{want=1; next} want && /XP from a kill/{gsub(/[^0-9]/, "", $2); print $2; want=0}' "$L" | paste -sd' ')
+  set -- $X
+  [ "${1:-0}" -gt "$((${2:-0} * 2))" ] && [ "${2:-0}" -gt 0 ] || fail "XP of the two wins: $X"
+  grep -q "\[boss\] arena gate" "$L" && fail "a gate moved"
+  no_errors "$L" || fail "errors in the mini-boss fight"
+}
+
+# Alpha and Bravo wake it, Charlie comes in the middle, Alpha (the authority) goes: the others end it.
+stage_mini-coop() {
+  start_server
+  local C=(--connect="$URL" --world=mini --zone=mossgate_walk --mini=tollbar --bot --fight --hit-mul=1.5 --invulnerable)
+  gd --quit-after 90000 -- "${C[@]}" --name=Alpha --wait-for-party=2 --profile=mini-a >"$D/a.log" 2>&1 &
+  local A=$!
+  wait_log "$D/a.log" "zone welcome: zone=mossgate_walk" || fail "Alpha did not get in"
+  gd --quit-after 90000 -- "${C[@]}" --name=Bravo --profile=mini-b >"$D/b.log" 2>&1 &
+  local B=$!
+  wait_log "$D/b.log" "\[mini\] bar e=920 tollbar" || fail "Bravo saw no bar"
+  gd --quit-after 90000 -- "${C[@]}" --name=Charlie --profile=mini-c >"$D/c.log" 2>&1 &
+  local CC=$!
+  wait_log "$D/c.log" "\[mini\] bar e=920 tollbar hp=[0-9]*/[0-9]* auth=other" || fail "the late joiner saw no bar"
+  stop_client "$A"
+  wait_log "$D/b.log" "took over authority" || fail "nobody took over"
+  local l
+  for l in b c; do
+    wait_log "$D/$l.log" "\[mini\] beat tollbar e=920 first=true" 600 || fail "$l did not win"
+  done
+  sleep 1
+  stop_client "$B"; stop_client "$CC"
+  # Beaten once, not put back to sleep on the way: the fight went on through the hand-over.
+  grep -q "\[mini\] beat" "$D/a.log" && fail "it fell before Alpha left"
+  for l in b c; do
+    [ "$(grep -c "\[mini\] beat tollbar" "$D/$l.log")" = 1 ] || fail "$l was paid more than once"
+    grep -q "\[boss\] reset" "$D/$l.log" && fail "it went back to sleep in the middle"
+    kills_consistent "$D/$l.log" || fail "kill numbering in $l"
+    no_errors "$D/$l.log" || fail "errors in $l"
+  done
+  no_errors "$D/a.log" || fail "errors in a"
+}
+
+stage_mini-kill() {
+  local at pids=() p
+  mini_dies() { # stop
+    local at=$1 P="mk$1" PID L="$D/$1.log" now
+    gd --quit-after 40000 -- --solo --bot --fight --zone=mossgate_walk --mini=standard --hit-mul=8 --invulnerable --name=Ada --profile="$P" \
+      --stash-do=mini --stash-stop="$at" >"$L" 2>&1 &
+    PID=$!
+    wait_log "$L" "\[stash\] test: waits to be killed ($at)" 300 || fail "$at: did not get there"
+    stop_client "$PID" KILL
+    gd --quit-after 400 -- --solo --zone=hub --profile="$P" >"$D/$at-2.log" 2>&1
+    now=$(python3 - "$XDG_DATA_HOME/godot/app_userdata/coop-action-rpg/characters_$P" <<'PY'
+import json, sys
+c = json.load(open(sys.argv[1] + "/ada.json"))["character"]
+a = json.load(open(sys.argv[1] + ".account.json"))["account"]
+print(c["minis_beaten"].get("standard", 0), "last_to_stand" in a["titles"])
+PY
+)
+    echo "   killed at $at: wins, title: $now"
+    case "$at $now" in
+      # (What the win set off may have saved the character already. With the account alone saved the
+      # title is a gift, and the win still to come.)
+      "before 0 False" | "before 1 True" | "account 0 True" | "account 1 True" | "character 1 True" | "both 1 True") ;;
+      *) fail "$at: $now" ;;
+    esac
+    no_errors "$L" && no_errors "$D/$at-2.log" || fail "errors at $at"
+  }
+  for at in before account character both; do mini_dies "$at" & pids+=($!); done
+  for p in "${pids[@]}"; do wait "$p" || exit 1; done
+}
+
+stage_mini-kept() {
+  local C=(--world=minikept --zone=rootwound --bot --invulnerable) A E HP
+  start_server
+  gd --quit-after 40000 -- --connect="$URL" "${C[@]}" --rare=mosswink --pilot=competent --pilot-level=5 --pilot-mini --pilot-mini-near --name=Alpha --profile=mk-a >"$D/a1.log" 2>&1 &
+  A=$!
+  wait_log "$D/a1.log" "\[rare\] mosswink stands in at e=" 300 || fail "no rare foe was rolled"
+  E=$(grep -o "mosswink stands in at e=[0-9]*" "$D/a1.log" | head -1 | grep -o "[0-9]*$")
+  wait_log "$D/a1.log" "\[combat\] hit e=920 by=#1:[2-9][0-9] " 400 || fail "Alpha did not wound the mini-boss"
+  sleep 3
+  kill -KILL "$SERVER_PID"; wait "$SERVER_PID" 2>/dev/null
+  stop_client "$A"
+  grep -q "\[mini\] beat" "$D/a1.log" && fail "it fell before the server did"
+  start_server
+  gd --quit-after 900 -- --connect="$URL" "${C[@]}" --route= --name=Bravo --profile=mk-b >"$D/b1.log" 2>&1
+  grep -q "\[zone\] memory: " "$D/b1.log" || fail "no zone memory after the restart"
+  grep -q "\[rare\] e=$E is a mosswink (seen)" "$D/b1.log" || fail "the rare foe at e=$E is gone"
+  ! grep -q "\[rare\] .* stands in" "$D/b1.log" || fail "rolled again"
+  HP=$(grep -o "e920:[0-9]*/[0-9]*:[A-Za-z]*" "$D/b1.log" | tail -1)
+  [[ "$HP" =~ ^e920:([0-9]+)/([0-9]+):Idle$ ]] && [ "${BASH_REMATCH[1]}" = "${BASH_REMATCH[2]}" ] || fail "the mini-boss is not whole and asleep: $HP"
+  gd --quit-after 40000 -- --connect="$URL" "${C[@]}" --fight --hit-mul=30 --mini=tangle --route= --name=Alpha --profile=mk-a --console="waitfor welcome; wait 2; kill; wait 3; echo finished" >"$D/a2.log" 2>&1 &
+  A=$!
+  wait_log "$D/a2.log" "\[mini\] beat tangle e=920 first=true" 300 || fail "Alpha did not win"
+  sleep 3
+  kill -KILL "$SERVER_PID"; wait "$SERVER_PID" 2>/dev/null
+  stop_client "$A"
+  start_server
+  gd --quit-after 900 -- --connect="$URL" "${C[@]}" --route= --name=Alpha --profile=mk-a >"$D/a3.log" 2>&1
+  ! grep -q "e920:[1-9][0-9]*/" "$D/a3.log" || fail "the beaten mini-boss came back with the restart"
+  ! grep -q "\[mini\] beat" "$D/a3.log" || fail "paid twice"
+  for l in a1 a2 a3 b1; do no_errors "$D/$l.log" || fail "errors in $l"; done
+  echo "   mosswink at e=$E, $HP after the restart"
+}
+
+rare_kinds_at() { # log -> every spawner that changed kind, with its last kind
+  grep -oE "\[rare\] (e=[0-9]+ is a [a-z_]+|[a-z_]+ stands in at e=[0-9]+)" "$1" |
+    awk '{ if ($2 ~ /^e=/) k[$2]=$5; else k[$6]=$2 } END { for (e in k) print e, k[e] }' | sort
+}
+
+stage_rare-coop() {
+  start_server
+  local C=(--connect="$URL" --world=rare --zone=rootwound --rare=mosswink --bot --route= --invulnerable)
+  gd --quit-after 90000 -- "${C[@]}" --name=Alpha --profile=rare-a >"$D/a.log" 2>&1 &
+  local A=$!
+  wait_log "$D/a.log" "\[rare\] mosswink stands in at e=" || fail "no rare foe was rolled"
+  local E
+  E=$(grep -o "mosswink stands in at e=[0-9]*" "$D/a.log" | head -1 | grep -o "[0-9]*$")
+  gd --quit-after 90000 -- "${C[@]}" --name=Bravo --profile=rare-b \
+    --console="waitfor welcome; waitfor friend 60; wait 1; echo here" >"$D/b.log" 2>&1 &
+  local B=$!
+  wait_log "$D/b.log" "\[rare\] e=$E is a mosswink (seen)" || fail "Bravo has another foe at e=$E"
+  # Charlie, late, sees it too; Alpha goes and whoever takes over goes on with it.
+  gd --quit-after 90000 -- "${C[@]}" --name=Charlie --profile=rare-c \
+    --console="waitfor welcome; waitfor friend 60; wait 12; kill; wait 3; rest; wait 6; echo finished" >"$D/c.log" 2>&1 &
+  local CC=$!
+  wait_log "$D/c.log" "\[rare\] e=$E is a mosswink (seen)" || fail "the late joiner has another foe at e=$E"
+  stop_client "$A"
+  wait_log "$D/b.log" "took over authority" || fail "nobody took over"
+  local l
+  for l in b c; do
+    wait_log "$D/$l.log" "\[mini\] caught mosswink e=$E first=true brings Companion wear: Moss Monocle" || fail "$l was not paid for it"
+  done
+  wait_log "$D/c.log" "^\[dev\] finished" || fail "Charlie's script did not end"
+  grep -q "\[rare\] rest 1 in rootwound" "$D/b.log" || fail "the rest rolled nothing"
+  grep -qE "\[rare\] e=$E is a [a-z_]+ again" "$D/b.log" || fail "the rest left the caught mosswink at e=$E"
+  stop_client "$B"; stop_client "$CC"
+  rare_kinds_at "$D/b.log" >"$D/b.kinds"
+  rare_kinds_at "$D/c.log" >"$D/c.kinds"
+  cmp -s "$D/b.kinds" "$D/c.kinds" || fail "after the rest they disagree: $(paste -sd, "$D/b.kinds") / $(paste -sd, "$D/c.kinds")"
+  [ "$(grep -c "\[rare\] .* stands in" "$D/b.log")" -le 1 ] || fail "more than one rare foe"
+  for l in a b c; do no_errors "$D/$l.log" || fail "errors in $l"; done
+  echo "   after the rest: $(paste -sd, "$D/b.kinds")"
 }
 
 stage_boss5() {

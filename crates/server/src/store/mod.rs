@@ -116,6 +116,7 @@ impl ZoneRecord {
                 .chain(&mut e.vel)
                 .chain(&mut ai.aim)
                 .chain([&mut ai.t, &mut ai.cd])
+                .chain(ai.spot.iter_mut().flatten())
             {
                 if !f.is_finite() {
                     *f = 0.0;

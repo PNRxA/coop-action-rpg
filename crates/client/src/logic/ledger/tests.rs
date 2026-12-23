@@ -23,6 +23,7 @@ fn items_in(a: &Account, cs: &[&Character]) -> BTreeMap<String, u32> {
         c.equipment.values().for_each(&mut add);
         c.kit.relics.iter().for_each(&mut add);
         c.coop.custody.owed.iter().for_each(&mut add);
+        c.minis_owed.iter().for_each(&mut add);
     }
     out
 }
@@ -673,6 +674,57 @@ fn what_an_older_save_still_wears_goes_as_well() {
     let r = settle(&mut a, true, &mut [&mut old]);
     assert!(!old.equipment.contains_key(&EquipSlot::Weapon), "{r:?}");
     assert_eq!(items_in(&a, &[&old]), items_in(&a, &[&c]));
+}
+
+/// A mini-boss's reward an older save is still owed was handed over and stored since.
+#[test]
+fn what_an_older_save_is_still_owed_goes_as_well() {
+    let (mut a, mut c) = start();
+    both(&mut a, &mut c, |c, a| a.deposit_coins(c, 1));
+    let blade = c.bag.take(in_bag(&c, 102)).unwrap();
+    c.minis_owed.push(blade);
+    let mut old = c.clone();
+    assert_eq!(c.take_owed().len(), 1);
+    both(&mut a, &mut c, |c, a| a.deposit(c, in_bag(c, 102)).unwrap());
+    let r = settle(&mut a, true, &mut [&mut old]);
+    assert!(old.minis_owed.is_empty(), "{r:?}");
+    assert_eq!(items_in(&a, &[&old]), items_in(&a, &[&c]));
+    // With a hole in the log it is known to be there, and not given twice.
+    c.minis_owed.push(crate::logic::items::Item::new(102, 1));
+    assert!(is_gear_held(&c, &c.minis_owed[0]));
+}
+
+/// Coins in Old Tollbar's box, given back and stored since: they are not paid out once more.
+#[test]
+fn coins_an_older_save_has_in_the_toll_box_are_not_there_twice() {
+    let (mut a, mut c) = start();
+    both(&mut a, &mut c, |c, a| a.deposit_coins(c, 1));
+    let all = coins_in(&a, &[&c]);
+    c.pay_toll(20);
+    let mut old = c.clone();
+    c.take_toll_back();
+    let purse = c.coins;
+    both(&mut a, &mut c, |c, a| a.deposit_coins(c, purse));
+    settle(&mut a, true, &mut [&mut old]);
+    old.take_toll_back();
+    assert_eq!((old.coins, old.toll_held), (0, 0));
+    assert_eq!(coins_in(&a, &[&old]), all);
+}
+
+/// A first win whose reward is a title: the character's file knows the win, the account's the title.
+#[test]
+fn a_first_wins_title_outlives_the_account_file_being_behind() {
+    use crate::logic::minis::mini_win;
+    let (mut a, mut c) = start();
+    both(&mut a, &mut c, |c, a| a.deposit_coins(c, 1));
+    let mut old = a.clone();
+    let mut rng = Rng::new(5);
+    let won = both(&mut a, &mut c, |c, a| {
+        mini_win(c, a, "standard", 47, &mut rng)
+    });
+    assert!(won.first && a.titles.contains("last_to_stand"));
+    settle(&mut old, true, &mut [&mut c]);
+    assert!(old.titles.contains("last_to_stand"));
 }
 
 #[test]

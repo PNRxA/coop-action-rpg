@@ -1946,6 +1946,655 @@
    "duration": 1.2,
    "influence": 0.6,
    "text": "Tall hollow figure collapsing, falling airy groan, then small brass weights scattering on stone, game sfx, dry"
+  },
+  "enemies/tollbar_wake": {
+   "event": "tollbar_wake",
+   "duration": 1.3,
+   "influence": 0.6,
+   "text": "Old wooden toll gate groaning awake, long low creak of a huge timber beam with a rattle of iron chain and a few coins, deep and gruff, game sfx, dry"
+  },
+  "enemies/tangle_wake": {
+   "event": "tangle_wake",
+   "duration": 1.4,
+   "influence": 0.6,
+   "text": "Giant plant monster waking, thick roots stretching and creaking, wet leafy rustle, then a deep sleepy gurgling growl, game sfx, dry"
+  },
+  "enemies/clapper_wake": {
+   "event": "clapper_wake",
+   "duration": 1.4,
+   "influence": 0.6,
+   "text": "Big cracked bronze bell struck once, dull split clang with a sour buzzing rattle, then a low metallic growl, punchy game sfx"
+  },
+  "enemies/siphon_wake": {
+   "event": "siphon_wake",
+   "duration": 1.3,
+   "influence": 0.6,
+   "text": "Fat wet creature slurping and gulping through a lead pipe, loud gurgle ending in a round deep belch, comic monster, game sfx, dry"
+  },
+  "enemies/eavesdrop_wake": {
+   "event": "eavesdrop_wake",
+   "duration": 1.3,
+   "influence": 0.6,
+   "text": "Eerie dry hush, a quick sniffing breath in through a hollow horn, then a long whispery hissing exhale with finger joints clicking, creepy creature, game sfx, dry"
+  },
+  "enemies/wickweaver_wake": {
+   "event": "wickweaver_wake",
+   "duration": 1.2,
+   "influence": 0.6,
+   "text": "Large spider with dry wooden legs skittering and clicking, then a flame flaring up with a soft fwoomp and a thin chittering hiss, game sfx, dry"
+  },
+  "enemies/sevenfold_wake": {
+   "event": "sevenfold_wake",
+   "duration": 1.3,
+   "influence": 0.6,
+   "text": "Seven glass blades unfolding one after another like a fan, quick rising sequence of sharp crystal rings, bright and menacing, game sfx, dry"
+  },
+  "enemies/echoheron_wake": {
+   "event": "echoheron_wake",
+   "duration": 1.4,
+   "influence": 0.6,
+   "text": "Tall wading bird cry, one loud harsh ringing heron call like a struck tuning fork, answered at once by the same call fainter, game sfx, dry"
+  },
+  "enemies/clutchstone_wake": {
+   "event": "clutchstone_wake",
+   "duration": 1.3,
+   "influence": 0.6,
+   "text": "Boulder beast rising, heavy grinding of rock on rock with a deep gravelly growl and small stones falling, punchy game sfx"
+  },
+  "enemies/snuffer_wake": {
+   "event": "snuffer_wake",
+   "duration": 1.4,
+   "influence": 0.6,
+   "text": "Gaunt ghost breathing in slowly through a brass horn, hollow low moan, then a candle flame snuffed out with a soft puff, game sfx, dry"
+  },
+  "enemies/grist_wake": {
+   "event": "grist_wake",
+   "duration": 1.3,
+   "influence": 0.6,
+   "text": "Angry steam whistle blast, piercing shrill toot with hissing steam and one heavy iron stamp, factory boiler, punchy game sfx"
+  },
+  "enemies/slagwife_wake": {
+   "event": "slagwife_wake",
+   "duration": 1.4,
+   "influence": 0.6,
+   "text": "Thick molten lava bubbling and glooping, a heavy slow moan of a huge woman made of slag, hot sizzle, game sfx, dry"
+  },
+  "enemies/wheeze_wake": {
+   "event": "wheeze_wake",
+   "duration": 1.3,
+   "influence": 0.6,
+   "text": "Huge leather bellows drawing breath, long creaking wheezing gasp in, then a short asthmatic honk, game sfx, dry"
+  },
+  "enemies/strongbox_wake": {
+   "event": "strongbox_wake",
+   "duration": 1.3,
+   "influence": 0.6,
+   "text": "Bank vault waking, fast ratcheting tumbler clicks, heavy iron bolts slamming back one two three, and a coin rattle, punchy game sfx"
+  },
+  "enemies/gantry_wake": {
+   "event": "gantry_wake",
+   "duration": 1.4,
+   "influence": 0.6,
+   "text": "Old crane starting up, rusty winch motor coughing and growling, heavy chain rattling down and a hook clanking, punchy game sfx"
+  },
+  "enemies/kiteabbot_wake": {
+   "event": "kiteabbot_wake",
+   "duration": 1.3,
+   "influence": 0.6,
+   "text": "Large cloth kite catching the wind with a loud flap and paper flutter, a calm deep humming monk drone rising under it, game sfx, dry"
+  },
+  "enemies/weathercock_wake": {
+   "event": "weathercock_wake",
+   "duration": 1.2,
+   "influence": 0.6,
+   "text": "Rusty iron rooster crowing, screeching squeaky metal cock-a-doodle call like a weather vane turning, loud, game sfx, dry"
+  },
+  "enemies/cantor_wake": {
+   "event": "cantor_wake",
+   "duration": 1.4,
+   "influence": 0.6,
+   "text": "Hollow singer waking, three long brass tube chimes struck in falling order with a ghostly open mouthed sung vowel, game sfx, dry"
+  },
+  "enemies/standard_wake": {
+   "event": "standard_wake",
+   "duration": 1.2,
+   "influence": 0.6,
+   "text": "Heavy wooden banner pole stamped twice on stone and a big war flag snapping open in the wind, bold, punchy game sfx"
+  },
+  "enemies/heldbreath_wake": {
+   "event": "heldbreath_wake",
+   "duration": 1.3,
+   "influence": 0.6,
+   "text": "Enormous balloon-like leather skin swelling, stretching rubbery squeak rising in pitch with a huge nose breath in, comic monster, game sfx, dry"
+  },
+  "enemies/saintnobody_wake": {
+   "event": "saintnobody_wake",
+   "duration": 1.4,
+   "influence": 0.6,
+   "text": "Holy golden shimmer swelling up, distant hollow choir chord with a soft metal ring, solemn and empty, game sfx"
+  },
+  "enemies/saltwidow_wake": {
+   "event": "saltwidow_wake",
+   "duration": 1.4,
+   "influence": 0.6,
+   "text": "Salt crystals crackling and crusting, brittle crunchy ticking growing, over a woman's thin sorrowful sigh, game sfx, dry"
+  },
+  "enemies/sluicejaw_wake": {
+   "event": "sluicejaw_wake",
+   "duration": 1.3,
+   "influence": 0.6,
+   "text": "Giant crab waking, heavy timber lock gates creaking apart with rushing water and two loud claw clacks, punchy game sfx"
+  },
+  "enemies/figurehead_wake": {
+   "event": "figurehead_wake",
+   "duration": 1.4,
+   "influence": 0.6,
+   "text": "Old ship hull straining and creaking, a wooden woman's hollow wail rising like wind through planks, heavy anchor chain clink, game sfx, dry"
+  },
+  "enemies/divernought_wake": {
+   "event": "divernought_wake",
+   "duration": 1.4,
+   "influence": 0.6,
+   "text": "Old diving helmet breathing, one hollow metallic breath through an air hose, then a burst of underwater bubbles and a dull brass knock, game sfx, dry"
+  },
+  "enemies/stairwright_wake": {
+   "event": "stairwright_wake",
+   "duration": 1.3,
+   "influence": 0.6,
+   "text": "Three heavy stone slabs dropped on top of each other, each thud higher in pitch than the last, then a scraping trowel, punchy game sfx"
+  },
+  "enemies/upstairs_wake": {
+   "event": "upstairs_wake",
+   "duration": 1.3,
+   "influence": 0.6,
+   "text": "Angry neighbour stamping on floorboards overhead, three muffled wooden thumps with a broom handle knocking and a grumpy mumbling grunt, game sfx"
+  },
+  "enemies/linewalker_wake": {
+   "event": "linewalker_wake",
+   "duration": 1.2,
+   "influence": 0.6,
+   "text": "Tight rope twanging and wobbling, elastic boing wavering in pitch, a light tiptoe tap and a soft slide whistle up, whimsical, game sfx, dry"
+  },
+  "enemies/deadweight_wake": {
+   "event": "deadweight_wake",
+   "duration": 1.4,
+   "influence": 0.6,
+   "text": "Colossal sleepy lead giant yawning, very deep slow groaning yawn with a thick iron chain pulled tight, game sfx, dry"
+  },
+  "enemies/cutpurse_idle": {
+   "event": "cutpurse_idle",
+   "duration": 0.6,
+   "influence": 0.6,
+   "text": "Small purse of coins jingling, light quick playful coin jingle, two little shakes, close, game sfx, dry"
+  },
+  "enemies/mosswink_idle": {
+   "event": "mosswink_idle",
+   "duration": 0.8,
+   "influence": 0.6,
+   "text": "Tiny mossy creature breathing in its sleep, soft little snuffling sigh with a leafy rustle, cute, close, game sfx, dry"
+  },
+  "enemies/crumbcaller_idle": {
+   "event": "crumbcaller_idle",
+   "duration": 0.7,
+   "influence": 0.6,
+   "text": "Small wooden whistle blown in two short cheerful notes, second one higher, cute bird, close, game sfx, dry"
+  },
+  "enemies/glasshare_idle": {
+   "event": "glasshare_idle",
+   "duration": 0.7,
+   "influence": 0.6,
+   "text": "Two clear high crystal pings, ting ting, pure small glass notes, close, game sfx, dry"
+  },
+  "enemies/stillshard_idle": {
+   "event": "stillshard_idle",
+   "duration": 1.0,
+   "influence": 0.6,
+   "text": "One small crystal humming softly off key, wavering singing glass tone, gentle, close, game sfx, dry"
+  },
+  "enemies/tuningtoad_idle": {
+   "event": "tuningtoad_idle",
+   "duration": 0.7,
+   "influence": 0.6,
+   "text": "One round toad croak that rings like a struck tuning fork, short musical ribbit, cute, close, game sfx, dry"
+  },
+  "enemies/cinderstoat_idle": {
+   "event": "cinderstoat_idle",
+   "duration": 0.7,
+   "influence": 0.6,
+   "text": "Tiny claws scurrying quickly over metal, with a few ember crackles and a small weasel squeak, close, game sfx, dry"
+  },
+  "enemies/coldcoal_idle": {
+   "event": "coldcoal_idle",
+   "duration": 0.9,
+   "influence": 0.6,
+   "text": "Small lump of coal sighing, grumpy little gravelly sigh with a crumble of grit, cute, close, game sfx, dry"
+  },
+  "enemies/ratchethen_idle": {
+   "event": "ratchethen_idle",
+   "duration": 0.8,
+   "influence": 0.6,
+   "text": "Clockwork toy hen, three quick wind-up ratchet ticks then one tinny cluck, cute, close, game sfx, dry"
+  },
+  "enemies/windhopper_idle": {
+   "event": "windhopper_idle",
+   "duration": 0.6,
+   "influence": 0.6,
+   "text": "Quick light flutter of a small piece of cloth, papery wings flicking fast with a soft hop, close, game sfx, dry"
+  },
+  "enemies/prayerleaf_idle": {
+   "event": "prayerleaf_idle",
+   "duration": 0.7,
+   "influence": 0.6,
+   "text": "Strip of paper folding itself crisply, two dry crinkles and a tiny curious hum, close, game sfx, dry"
+  },
+  "enemies/loftling_idle": {
+   "event": "loftling_idle",
+   "duration": 0.8,
+   "influence": 0.6,
+   "text": "Tiny toy horn tooted proudly by a baby bird, one small squeaky honk rising at the end, cute, close, game sfx, dry"
+  },
+  "enemies/brassshrimp_idle": {
+   "event": "brassshrimp_idle",
+   "duration": 0.5,
+   "influence": 0.6,
+   "text": "Small brass purse clasp snapping shut, two quick crisp metal clicks, close, game sfx, dry"
+  },
+  "enemies/mockpearl_idle": {
+   "event": "mockpearl_idle",
+   "duration": 0.8,
+   "influence": 0.6,
+   "text": "Tiny creature giggling inside a closed shell, muffled bubbly high giggle, cute, close, game sfx, dry"
+  },
+  "enemies/shoalmother_idle": {
+   "event": "shoalmother_idle",
+   "duration": 0.8,
+   "influence": 0.6,
+   "text": "Small brass dinner bell rung quickly, ding-a-ling with a little water bubble, warm, close, game sfx, dry"
+  },
+  "enemies/strayounce_idle": {
+   "event": "strayounce_idle",
+   "duration": 0.8,
+   "influence": 0.6,
+   "text": "Small brass weight hopping along stone, four light metal ticks each one higher and softer, close, game sfx, dry"
+  },
+  "enemies/keyhole_idle": {
+   "event": "keyhole_idle",
+   "duration": 0.8,
+   "influence": 0.6,
+   "text": "Old key turning in a small lock, rusty little scrape, click, then a tiny creak, curious, close, game sfx, dry"
+  },
+  "enemies/threadbare_idle": {
+   "event": "threadbare_idle",
+   "duration": 0.7,
+   "influence": 0.6,
+   "text": "Thread pulled through cloth, soft zip then two plucked muted string notes, one tug, cute, close, game sfx, dry"
+  },
+  "enemies/tollbar_own": {
+   "event": "tollbar_own",
+   "duration": 0.9,
+   "influence": 0.6,
+   "text": "Heavy wooden beam cranked up on a ratchet, wood creak rising, coins shaken in an iron box, game sfx, dry"
+  },
+  "enemies/tangle_own": {
+   "event": "tangle_own",
+   "duration": 1.3,
+   "influence": 0.6,
+   "text": "Plant roots drinking deeply, rhythmic thirsty gulping glugs through a thick stalk, glowing swell rising, game sfx, dry"
+  },
+  "enemies/clapper_own": {
+   "event": "clapper_own",
+   "duration": 1.0,
+   "influence": 0.6,
+   "text": "Big bronze bell rolling on its rim across stone, spinning metal wobble getting faster, low ringing hum, game sfx, dry"
+  },
+  "enemies/siphon_own": {
+   "event": "siphon_own",
+   "duration": 1.3,
+   "influence": 0.6,
+   "text": "Strong suction starting, air rushing into a wide round mouth, roaring vacuum inhale getting louder, game sfx, dry"
+  },
+  "enemies/eavesdrop_own": {
+   "event": "eavesdrop_own",
+   "duration": 0.9,
+   "influence": 0.6,
+   "text": "Faint sound sweep focusing in, soft echoing sonar-like ear ringing tone narrowing up to a quiet click, tense, game sfx, dry"
+  },
+  "enemies/wickweaver_own": {
+   "event": "wickweaver_own",
+   "duration": 1.0,
+   "influence": 0.6,
+   "text": "Taut thread creaking under swinging weight, and hot wax drops sizzling on stone, game sfx, dry"
+  },
+  "enemies/sevenfold_own": {
+   "event": "sevenfold_own",
+   "duration": 0.9,
+   "influence": 0.6,
+   "text": "Mirrors sliding past each other, glassy shuffle whoosh, three quick shimmering swaps, game sfx, dry"
+  },
+  "enemies/echoheron_own": {
+   "event": "echoheron_own",
+   "duration": 1.1,
+   "influence": 0.6,
+   "text": "Tuning fork struck hard, a pure clear ringing tone, then the same tone again softer, game sfx, dry"
+  },
+  "enemies/clutchstone_own": {
+   "event": "clutchstone_own",
+   "duration": 0.9,
+   "influence": 0.6,
+   "text": "Thick stone shell cracking open, sharp loud rock split with crystal shards tinkling and a hot glow whoosh, punchy game sfx"
+  },
+  "enemies/snuffer_own": {
+   "event": "snuffer_own",
+   "duration": 1.1,
+   "influence": 0.6,
+   "text": "All lights going out, big airy whoosh sucked down in falling pitch into a deep muffled thump, game sfx, dry"
+  },
+  "enemies/grist_own": {
+   "event": "grist_own",
+   "duration": 1.2,
+   "influence": 0.6,
+   "text": "Boiler pressure building, hissing steam rising in pitch and rattling lid, faster and faster, game sfx, dry"
+  },
+  "enemies/slagwife_own": {
+   "event": "slagwife_own",
+   "duration": 1.0,
+   "influence": 0.6,
+   "text": "Molten metal poured from a ladle, thick glugging pour with fierce sizzling hiss on stone, game sfx, dry"
+  },
+  "enemies/wheeze_own": {
+   "event": "wheeze_own",
+   "duration": 1.2,
+   "influence": 0.6,
+   "text": "Giant leather bellows blowing, strong hot gust of air blasting out with crackling sparks, game sfx, dry"
+  },
+  "enemies/strongbox_own": {
+   "event": "strongbox_own",
+   "duration": 0.8,
+   "influence": 0.6,
+   "text": "Heavy round vault door slammed shut and locked, one huge iron clang and a bolt click, punchy game sfx"
+  },
+  "enemies/gantry_own": {
+   "event": "gantry_own",
+   "duration": 1.0,
+   "influence": 0.6,
+   "text": "Iron trolley wheels rolling fast along an overhead steel rail, rumbling and squealing, game sfx, dry"
+  },
+  "enemies/kiteabbot_own": {
+   "event": "kiteabbot_own",
+   "duration": 0.8,
+   "influence": 0.6,
+   "text": "Long string snapped taut, loud twang and jerk with a big cloth flap, punchy game sfx"
+  },
+  "enemies/weathercock_own": {
+   "event": "weathercock_own",
+   "duration": 0.9,
+   "influence": 0.6,
+   "text": "Rusty weather vane swinging round, squeaky iron pivot turning and stopping with a clack, pennant fluttering, game sfx, dry"
+  },
+  "enemies/cantor_own": {
+   "event": "cantor_own",
+   "duration": 1.2,
+   "influence": 0.6,
+   "text": "Three brass tube chimes struck one after another in rising notes, clear and evenly spaced, game sfx, dry"
+  },
+  "enemies/standard_own": {
+   "event": "standard_own",
+   "duration": 0.8,
+   "influence": 0.6,
+   "text": "Heavy flag pole driven hard into the ground, deep thud with vibrating wood and a cloth flap, punchy game sfx"
+  },
+  "enemies/heldbreath_own": {
+   "event": "heldbreath_own",
+   "duration": 1.1,
+   "influence": 0.6,
+   "text": "Balloon blown up tight, short puffs with rubbery stretching creaks getting higher and tenser, game sfx, dry"
+  },
+  "enemies/saintnobody_own": {
+   "event": "saintnobody_own",
+   "duration": 1.0,
+   "influence": 0.6,
+   "text": "Several golden metal hands circling, soft bright ring tones swirling round in a shimmering whoosh, game sfx, dry"
+  },
+  "enemies/saltwidow_own": {
+   "event": "saltwidow_own",
+   "duration": 1.0,
+   "influence": 0.6,
+   "text": "Body turning to salt, fast crackling crystallising crunch, then a dry crumble of grains, game sfx, dry"
+  },
+  "enemies/sluicejaw_own": {
+   "event": "sluicejaw_own",
+   "duration": 1.2,
+   "influence": 0.6,
+   "text": "Sluice gate thrown open, sudden roaring rush of water with a wooden bang, punchy game sfx"
+  },
+  "enemies/figurehead_own": {
+   "event": "figurehead_own",
+   "duration": 1.0,
+   "influence": 0.6,
+   "text": "Heavy anchor hurled, whirling whoosh and iron chain rattling out fast, punchy game sfx"
+  },
+  "enemies/divernought_own": {
+   "event": "divernought_own",
+   "duration": 1.1,
+   "influence": 0.6,
+   "text": "Big slow air bubbles blown from a brass pipe, three deep round bloops rising in pitch, game sfx, dry"
+  },
+  "enemies/stairwright_own": {
+   "event": "stairwright_own",
+   "duration": 1.0,
+   "influence": 0.6,
+   "text": "Wet mortar mixed and slapped with a metal trowel, two gritty scrapes and one heavy wet splat, game sfx, dry"
+  },
+  "enemies/upstairs_own": {
+   "event": "upstairs_own",
+   "duration": 1.1,
+   "influence": 0.6,
+   "text": "Whooshing upward fall, rising airy sweep ending in a heavy stomp on wooden boards with plaster crumbs falling, game sfx, dry"
+  },
+  "enemies/linewalker_own": {
+   "event": "linewalker_own",
+   "duration": 1.0,
+   "influence": 0.6,
+   "text": "Long wooden pole wobbling to keep balance, slow swaying whooshes left and right with a tense rope creak rising, game sfx, dry"
+  },
+  "enemies/deadweight_own": {
+   "event": "deadweight_own",
+   "duration": 1.4,
+   "influence": 0.6,
+   "text": "Gigantic pendulum swinging past, very low heavy whoosh swelling and fading with chain creak, game sfx, dry"
+  },
+  "enemies/mini_ruins_swing": {
+   "event": "mini_ruins_swing",
+   "duration": 0.9,
+   "influence": 0.6,
+   "text": "Giant wooden arm wound up with a creak, then one huge heavy whoosh, punchy game sfx, no impact"
+  },
+  "enemies/mini_crystal_swing": {
+   "event": "mini_crystal_swing",
+   "duration": 0.9,
+   "influence": 0.6,
+   "text": "Giant glass blade swung, short rising crystal ring then one big sharp heavy whoosh, punchy game sfx, no impact"
+  },
+  "enemies/mini_foundry_swing": {
+   "event": "mini_foundry_swing",
+   "duration": 0.9,
+   "influence": 0.6,
+   "text": "Giant iron arm driven by a piston, short steam hiss then one big heavy metal whoosh, punchy game sfx, no impact"
+  },
+  "enemies/mini_gale_swing": {
+   "event": "mini_gale_swing",
+   "duration": 0.9,
+   "influence": 0.6,
+   "text": "Big sweeping gust of wind with heavy cloth snapping, short wind-up then one strong airy whoosh, punchy game sfx, no impact"
+  },
+  "enemies/mini_tide_swing": {
+   "event": "mini_tide_swing",
+   "duration": 0.9,
+   "influence": 0.6,
+   "text": "Big wet heavy whoosh, water dragged through the air, short wind-up then a strong splashing sweep, punchy game sfx, no impact"
+  },
+  "enemies/mini_dusk_swing": {
+   "event": "mini_dusk_swing",
+   "duration": 0.9,
+   "influence": 0.6,
+   "text": "Massive lead weight swung slowly, very low deep whoosh with a thin wire hum, punchy game sfx, no impact"
+  },
+  "enemies/mini_ruins_fall": {
+   "event": "mini_ruins_fall",
+   "duration": 1.6,
+   "influence": 0.6,
+   "text": "Huge wooden and stone creature collapsing, timber cracking, heavy thud, then rubble and dust settling, punchy game sfx"
+  },
+  "enemies/mini_crystal_fall": {
+   "event": "mini_crystal_fall",
+   "duration": 1.6,
+   "influence": 0.6,
+   "text": "Huge crystal creature shattering, loud glass burst, heavy thud, then many shards tinkling down and settling, punchy game sfx"
+  },
+  "enemies/mini_foundry_fall": {
+   "event": "mini_foundry_fall",
+   "duration": 1.6,
+   "influence": 0.6,
+   "text": "Huge iron machine collapsing, loud metal crash, clanging plates, then a long dying steam hiss, punchy game sfx"
+  },
+  "enemies/mini_gale_fall": {
+   "event": "mini_gale_fall",
+   "duration": 1.6,
+   "influence": 0.6,
+   "text": "Huge hollow cloth and bone creature collapsing, a last gust of breath rushing out, bone chimes clattering down, big cloth settling, punchy game sfx"
+  },
+  "enemies/mini_tide_fall": {
+   "event": "mini_tide_fall",
+   "duration": 1.6,
+   "influence": 0.6,
+   "text": "Huge waterlogged creature collapsing, wooden hull breaking, heavy wet splash, then water draining away, punchy game sfx"
+  },
+  "enemies/mini_dusk_fall": {
+   "event": "mini_dusk_fall",
+   "duration": 1.6,
+   "influence": 0.6,
+   "text": "Huge lead weight falling, one very deep heavy boom, cracked slate sliding, then a low string note dying away, punchy game sfx"
+  },
+  "enemies/rare_ruins_fall": {
+   "event": "rare_ruins_fall",
+   "duration": 0.7,
+   "influence": 0.6,
+   "text": "Small mossy creature popping softly, light leafy puff and a few pebbles dropping, game sfx, dry"
+  },
+  "enemies/rare_crystal_fall": {
+   "event": "rare_crystal_fall",
+   "duration": 0.7,
+   "influence": 0.6,
+   "text": "Small glass figurine breaking lightly, tiny tinkling shards, delicate, game sfx, dry"
+  },
+  "enemies/rare_foundry_fall": {
+   "event": "rare_foundry_fall",
+   "duration": 0.7,
+   "influence": 0.6,
+   "text": "Small clockwork toy falling apart, little springs and cogs pinging on metal, light, game sfx, dry"
+  },
+  "enemies/rare_gale_fall": {
+   "event": "rare_gale_fall",
+   "duration": 0.7,
+   "influence": 0.6,
+   "text": "Small paper and feather creature puffing apart, soft airy poof with a light flutter down, game sfx, dry"
+  },
+  "enemies/rare_tide_fall": {
+   "event": "rare_tide_fall",
+   "duration": 0.7,
+   "influence": 0.6,
+   "text": "Small bubble creature popping, wet little plop and a few drops, light, game sfx, dry"
+  },
+  "enemies/rare_dusk_fall": {
+   "event": "rare_dusk_fall",
+   "duration": 0.7,
+   "influence": 0.6,
+   "text": "Small button and brass trinket dropping on slate, light clink, tiny roll, one muted string pluck, game sfx, dry"
+  },
+  "enemies/rare_ruins_act": {
+   "event": "rare_ruins_act",
+   "duration": 0.6,
+   "influence": 0.6,
+   "text": "Small startled forest creature, quick high surprised chirp with a leafy rustle, cute, game sfx, dry"
+  },
+  "enemies/rare_crystal_act": {
+   "event": "rare_crystal_act",
+   "duration": 0.6,
+   "influence": 0.6,
+   "text": "Small startled glass creature, quick rising sparkling crystal trill, cute, game sfx, dry"
+  },
+  "enemies/rare_foundry_act": {
+   "event": "rare_foundry_act",
+   "duration": 0.6,
+   "influence": 0.6,
+   "text": "Small startled clockwork creature, quick metal rattle and a tiny steam toot, cute, game sfx, dry"
+  },
+  "enemies/rare_gale_act": {
+   "event": "rare_gale_act",
+   "duration": 0.6,
+   "influence": 0.6,
+   "text": "Small startled bird creature, quick airy whistle swooping up with a wing flap, cute, game sfx, dry"
+  },
+  "enemies/rare_tide_act": {
+   "event": "rare_tide_act",
+   "duration": 0.6,
+   "influence": 0.6,
+   "text": "Small startled water creature, quick bubbly squeak rising in pitch, cute, game sfx, dry"
+  },
+  "enemies/rare_dusk_act": {
+   "event": "rare_dusk_act",
+   "duration": 0.6,
+   "influence": 0.6,
+   "text": "Small startled puppet creature, quick plucked string slide upward with a wooden tick, cute, game sfx, dry"
+  },
+  "enemies/mini_reward": {
+   "event": "mini_reward",
+   "duration": 1.6,
+   "influence": 0.6,
+   "text": "Short warm reward flourish, rising soft bells and a plucked harp resolving on a full glowing chord, game sfx"
+  },
+  "enemies/rare_glint": {
+   "event": "rare_glint",
+   "duration": 0.5,
+   "influence": 0.6,
+   "text": "One tiny bright magical glint, very short delicate high sparkle, game sfx, dry"
+  }
+ },
+ "parts": {
+  "parts/flag_snap": {
+   "duration": 0.9,
+   "influence": 0.6,
+   "text": "Big heavy flag snapping open in strong wind, three hard cloth cracks, game sfx, dry"
+  },
+  "parts/monk_hum": {
+   "duration": 1.3,
+   "influence": 0.6,
+   "text": "Deep calm humming drone of one monk, closed mouth, steady low chest tone swelling up, game sfx, dry"
+  },
+  "parts/tube_chime": {
+   "duration": 1.2,
+   "influence": 0.7,
+   "text": "One single brass tube chime struck once, clear warm note with a long ring, dry"
+  },
+  "parts/flame_up": {
+   "duration": 0.7,
+   "influence": 0.7,
+   "text": "Oil lamp catching fire, one soft fwoomp of flame flaring up, game sfx, dry"
+  },
+  "parts/hen_cluck": {
+   "duration": 0.5,
+   "influence": 0.7,
+   "text": "One short tinny hen cluck from a clockwork toy chicken, cute, dry"
+  },
+  "parts/grumble": {
+   "duration": 0.9,
+   "influence": 0.6,
+   "text": "Grumpy old man grumbling wordlessly under his breath, short annoyed mumble, muffled, dry"
+  },
+  "parts/hull_wail": {
+   "duration": 1.3,
+   "influence": 0.6,
+   "text": "Eerie hollow wooden wail, wind howling through a ship's planks like a mourning voice, rising then falling, game sfx, dry"
   }
  }
 }

@@ -13,6 +13,8 @@ legend a sign Few remember this vault. Fewer leave it empty-handed.
 // Professions: resource nodes (every player harvests their own copy) and stations.
 place 11 12 node starsteel_vein
 place 13 7 node emberroot
+// The vault under the vault: the masters put their best where the thieves would stop looking.
+place 18 21 miniboss strongbox
 grid
 ##############################
 ##############################
@@ -27,6 +29,15 @@ grid
 ##................#####......1
 ##................#####.a.P..1
 ##...C..f.....q...############
+##...#########################
+##.....#######################
+##.....................#######
+##..===................#######
+##.....................#######
+##.....................#######
+##==...................#######
+##.....................#######
+##.........l.k.q.....q.#######
 ##############################
 ##############################
 ##############################

@@ -480,6 +480,8 @@ cw, ch = cj["cell"]
 nrow, ncol = len(CD.ROWS), max(n for _, n, _ in CD.ROWS)
 if co != [c[1] for c in CD.COMPANIONS]:
     errs.append("cosmetics.json: companions out of date (run generate.py cos_catalog)")
+if json.load(open(os.path.join(HERE, "..", "..", "godot", "data", "cosmetics.json")))["accessories"] != CD.accessories():
+    errs.append("cosmetics.json: accessories out of date (run generate.py cos_catalog)")
 if cj["colours"] != CD.COLOURS or {k: (v["row"], v["frames"], v["fps"]) for k, v in cj["animations"].items()} != {
         name: (r, n, fps) for r, (name, n, fps) in enumerate(CD.ROWS)}:
     errs.append("companions.json: colours or rows differ from companions_data.py")
@@ -536,7 +538,7 @@ for name in ("accessories", "accessories_glow"):
         continue
     for r, (aid, *_) in enumerate(CD.ACCESSORIES):
         full = [a[r * ah:(r + 1) * ah, c * aw:(c + 1) * aw, 3].any() for c in range(4)]
-        if not all(full) if name == "accessories" else any(full) != (aid in ("lantern", "sprig")):
+        if not all(full) if name == "accessories" else any(full) != (aid in CD.LIT):
             errs.append(f"companions/{name}.png: {aid}: {full.count(True)} of 4 cells drawn")
 info.append(f"companions: {len(CD.COMPANIONS)} in {CD.COLOURS} colours, {len(CD.ACCESSORIES)} accessories")
 info.append(f"lodgings: {len(fd['furnishings'])} furnishings, {len(fd['walls'])} walls, {len(fd['floors'])} floors")

@@ -6307,5 +6307,8156 @@
         "note": "emissive overlay (eyes, cores, flames)"
       }
     }
+  },
+  "tollbar": {
+    "name": "Old Tollbar",
+    "kind": "mini-boss: a leaning toll-gate post grown into two root legs",
+    "sheet": "res://assets/enemies/tollbar.png",
+    "cell": [
+      80,
+      64
+    ],
+    "columns": 6,
+    "anchor": [
+      32,
+      63
+    ],
+    "facing": "right",
+    "animations": {
+      "rest": {
+        "row": 0,
+        "frames": 4,
+        "fps": 3,
+        "loop": true
+      },
+      "idle": {
+        "row": 1,
+        "frames": 4,
+        "fps": 5,
+        "loop": true
+      },
+      "walk": {
+        "row": 2,
+        "frames": 6,
+        "fps": 8,
+        "loop": true
+      },
+      "a_windup": {
+        "row": 3,
+        "frames": 3,
+        "fps": 5,
+        "loop": false
+      },
+      "a": {
+        "row": 4,
+        "frames": 3,
+        "fps": 10,
+        "loop": false
+      },
+      "b_windup": {
+        "row": 5,
+        "frames": 3,
+        "fps": 5,
+        "loop": false
+      },
+      "b": {
+        "row": 6,
+        "frames": 3,
+        "fps": 10,
+        "loop": false
+      },
+      "c_windup": {
+        "row": 7,
+        "frames": 3,
+        "fps": 5,
+        "loop": false
+      },
+      "c": {
+        "row": 8,
+        "frames": 4,
+        "fps": 10,
+        "loop": false
+      },
+      "tired": {
+        "row": 9,
+        "frames": 4,
+        "fps": 4,
+        "loop": true
+      },
+      "hurt": {
+        "row": 10,
+        "frames": 2,
+        "fps": 6,
+        "loop": false
+      },
+      "death": {
+        "row": 11,
+        "frames": 6,
+        "fps": 8,
+        "loop": false
+      }
+    },
+    "hitbox": [
+      20,
+      23,
+      24,
+      40
+    ],
+    "hp_tier": "mini-boss",
+    "contact_damage": false,
+    "behaviour": "Takes toll: a blow of its raised bar (move c, an overhead smash) also knocks coins out of your purse (2 %, at most 4 x zone level). It keeps them in its slot and pays every one back, doubled, when it falls (kept per player, locally).",
+    "fx": {
+      "tollbar_coin": {
+        "sheet": "res://assets/enemies/tollbar_coin.png",
+        "cell": [
+          16,
+          16
+        ],
+        "anchor": [
+          8,
+          8
+        ],
+        "columns": 4,
+        "animations": {
+          "fly": {
+            "row": 0,
+            "frames": 4,
+            "fps": 10,
+            "loop": true
+          }
+        }
+      },
+      "tollbar_glow": {
+        "sheet": "res://assets/enemies/tollbar_glow.png",
+        "cell": [
+          80,
+          64
+        ],
+        "anchor": [
+          32,
+          63
+        ],
+        "columns": 6,
+        "animations": {
+          "rest": {
+            "row": 0,
+            "frames": 4,
+            "fps": 3,
+            "loop": true
+          },
+          "idle": {
+            "row": 1,
+            "frames": 4,
+            "fps": 5,
+            "loop": true
+          },
+          "walk": {
+            "row": 2,
+            "frames": 6,
+            "fps": 8,
+            "loop": true
+          },
+          "a_windup": {
+            "row": 3,
+            "frames": 3,
+            "fps": 5,
+            "loop": false
+          },
+          "a": {
+            "row": 4,
+            "frames": 3,
+            "fps": 10,
+            "loop": false
+          },
+          "b_windup": {
+            "row": 5,
+            "frames": 3,
+            "fps": 5,
+            "loop": false
+          },
+          "b": {
+            "row": 6,
+            "frames": 3,
+            "fps": 10,
+            "loop": false
+          },
+          "c_windup": {
+            "row": 7,
+            "frames": 3,
+            "fps": 5,
+            "loop": false
+          },
+          "c": {
+            "row": 8,
+            "frames": 4,
+            "fps": 10,
+            "loop": false
+          },
+          "tired": {
+            "row": 9,
+            "frames": 4,
+            "fps": 4,
+            "loop": true
+          },
+          "hurt": {
+            "row": 10,
+            "frames": 2,
+            "fps": 6,
+            "loop": false
+          },
+          "death": {
+            "row": 11,
+            "frames": 6,
+            "fps": 8,
+            "loop": false
+          }
+        },
+        "note": "emissive overlay (eyes, cores, flames)"
+      }
+    }
+  },
+  "tangle": {
+    "name": "Mother Tangle",
+    "kind": "mini-boss: a great rooted bulb with a knotted face under a crown of drooping flowers, two whip roots ",
+    "sheet": "res://assets/enemies/tangle.png",
+    "cell": [
+      96,
+      80
+    ],
+    "columns": 6,
+    "anchor": [
+      48,
+      79
+    ],
+    "facing": "right",
+    "animations": {
+      "rest": {
+        "row": 0,
+        "frames": 4,
+        "fps": 3,
+        "loop": true
+      },
+      "idle": {
+        "row": 1,
+        "frames": 4,
+        "fps": 5,
+        "loop": true
+      },
+      "a_windup": {
+        "row": 2,
+        "frames": 3,
+        "fps": 5,
+        "loop": false
+      },
+      "a": {
+        "row": 3,
+        "frames": 3,
+        "fps": 10,
+        "loop": false
+      },
+      "b_windup": {
+        "row": 4,
+        "frames": 3,
+        "fps": 5,
+        "loop": false
+      },
+      "b": {
+        "row": 5,
+        "frames": 3,
+        "fps": 10,
+        "loop": false
+      },
+      "c_windup": {
+        "row": 6,
+        "frames": 3,
+        "fps": 5,
+        "loop": false
+      },
+      "c": {
+        "row": 7,
+        "frames": 4,
+        "fps": 10,
+        "loop": false
+      },
+      "tired": {
+        "row": 8,
+        "frames": 4,
+        "fps": 4,
+        "loop": true
+      },
+      "hurt": {
+        "row": 9,
+        "frames": 2,
+        "fps": 6,
+        "loop": false
+      },
+      "death": {
+        "row": 10,
+        "frames": 6,
+        "fps": 8,
+        "loop": false
+      }
+    },
+    "hitbox": [
+      28,
+      35,
+      40,
+      44
+    ],
+    "hp_tier": "mini-boss",
+    "contact_damage": false,
+    "behaviour": "Drinks deep: her roots glow and she gets back 4 % of Max HP every half second for 2.6 s, unless three blows land meanwhile: then she chokes and lies open (stun).",
+    "fx": {
+      "tangle_root": {
+        "sheet": "res://assets/enemies/tangle_root.png",
+        "cell": [
+          24,
+          48
+        ],
+        "anchor": [
+          12,
+          47
+        ],
+        "columns": 4,
+        "animations": {
+          "warn": {
+            "row": 0,
+            "frames": 3,
+            "fps": 10,
+            "loop": false
+          },
+          "burst": {
+            "row": 1,
+            "frames": 4,
+            "fps": 10,
+            "loop": false
+          }
+        }
+      },
+      "tangle_glow": {
+        "sheet": "res://assets/enemies/tangle_glow.png",
+        "cell": [
+          96,
+          80
+        ],
+        "anchor": [
+          48,
+          79
+        ],
+        "columns": 6,
+        "animations": {
+          "rest": {
+            "row": 0,
+            "frames": 4,
+            "fps": 3,
+            "loop": true
+          },
+          "idle": {
+            "row": 1,
+            "frames": 4,
+            "fps": 5,
+            "loop": true
+          },
+          "a_windup": {
+            "row": 2,
+            "frames": 3,
+            "fps": 5,
+            "loop": false
+          },
+          "a": {
+            "row": 3,
+            "frames": 3,
+            "fps": 10,
+            "loop": false
+          },
+          "b_windup": {
+            "row": 4,
+            "frames": 3,
+            "fps": 5,
+            "loop": false
+          },
+          "b": {
+            "row": 5,
+            "frames": 3,
+            "fps": 10,
+            "loop": false
+          },
+          "c_windup": {
+            "row": 6,
+            "frames": 3,
+            "fps": 5,
+            "loop": false
+          },
+          "c": {
+            "row": 7,
+            "frames": 4,
+            "fps": 10,
+            "loop": false
+          },
+          "tired": {
+            "row": 8,
+            "frames": 4,
+            "fps": 4,
+            "loop": true
+          },
+          "hurt": {
+            "row": 9,
+            "frames": 2,
+            "fps": 6,
+            "loop": false
+          },
+          "death": {
+            "row": 10,
+            "frames": 6,
+            "fps": 8,
+            "loop": false
+          }
+        },
+        "note": "emissive overlay (eyes, cores, flames)"
+      }
+    }
+  },
+  "clapper": {
+    "name": "The Cracked Bell",
+    "kind": "mini-boss: a cracked bronze bell taller than a man that walks on its own two clappers",
+    "sheet": "res://assets/enemies/clapper.png",
+    "cell": [
+      64,
+      64
+    ],
+    "columns": 6,
+    "anchor": [
+      32,
+      63
+    ],
+    "facing": "right",
+    "animations": {
+      "rest": {
+        "row": 0,
+        "frames": 4,
+        "fps": 3,
+        "loop": true
+      },
+      "idle": {
+        "row": 1,
+        "frames": 4,
+        "fps": 5,
+        "loop": true
+      },
+      "walk": {
+        "row": 2,
+        "frames": 6,
+        "fps": 8,
+        "loop": true
+      },
+      "a_windup": {
+        "row": 3,
+        "frames": 3,
+        "fps": 5,
+        "loop": false
+      },
+      "a": {
+        "row": 4,
+        "frames": 3,
+        "fps": 10,
+        "loop": false
+      },
+      "b_windup": {
+        "row": 5,
+        "frames": 3,
+        "fps": 5,
+        "loop": false
+      },
+      "b": {
+        "row": 6,
+        "frames": 3,
+        "fps": 10,
+        "loop": false
+      },
+      "c_windup": {
+        "row": 7,
+        "frames": 3,
+        "fps": 5,
+        "loop": false
+      },
+      "c": {
+        "row": 8,
+        "frames": 4,
+        "fps": 10,
+        "loop": false
+      },
+      "tired": {
+        "row": 9,
+        "frames": 4,
+        "fps": 4,
+        "loop": true
+      },
+      "hurt": {
+        "row": 10,
+        "frames": 2,
+        "fps": 6,
+        "loop": false
+      },
+      "death": {
+        "row": 11,
+        "frames": 6,
+        "fps": 8,
+        "loop": false
+      }
+    },
+    "hitbox": [
+      15,
+      23,
+      34,
+      40
+    ],
+    "hp_tier": "mini-boss",
+    "contact_damage": false,
+    "behaviour": "A bell rings: side hits on its bronze do 40 %, but a down-slash (or a shot from above) on its crown rings it silly: stunned for 2.2 s, once in 7 s. Move c: it spins on its rim across the floor.",
+    "fx": {
+      "clapper_wave": {
+        "sheet": "res://assets/enemies/clapper_wave.png",
+        "cell": [
+          24,
+          16
+        ],
+        "anchor": [
+          12,
+          15
+        ],
+        "columns": 4,
+        "animations": {
+          "roll": {
+            "row": 0,
+            "frames": 4,
+            "fps": 10,
+            "loop": true
+          }
+        }
+      },
+      "clapper_glow": {
+        "sheet": "res://assets/enemies/clapper_glow.png",
+        "cell": [
+          64,
+          64
+        ],
+        "anchor": [
+          32,
+          63
+        ],
+        "columns": 6,
+        "animations": {
+          "rest": {
+            "row": 0,
+            "frames": 4,
+            "fps": 3,
+            "loop": true
+          },
+          "idle": {
+            "row": 1,
+            "frames": 4,
+            "fps": 5,
+            "loop": true
+          },
+          "walk": {
+            "row": 2,
+            "frames": 6,
+            "fps": 8,
+            "loop": true
+          },
+          "a_windup": {
+            "row": 3,
+            "frames": 3,
+            "fps": 5,
+            "loop": false
+          },
+          "a": {
+            "row": 4,
+            "frames": 3,
+            "fps": 10,
+            "loop": false
+          },
+          "b_windup": {
+            "row": 5,
+            "frames": 3,
+            "fps": 5,
+            "loop": false
+          },
+          "b": {
+            "row": 6,
+            "frames": 3,
+            "fps": 10,
+            "loop": false
+          },
+          "c_windup": {
+            "row": 7,
+            "frames": 3,
+            "fps": 5,
+            "loop": false
+          },
+          "c": {
+            "row": 8,
+            "frames": 4,
+            "fps": 10,
+            "loop": false
+          },
+          "tired": {
+            "row": 9,
+            "frames": 4,
+            "fps": 4,
+            "loop": true
+          },
+          "hurt": {
+            "row": 10,
+            "frames": 2,
+            "fps": 6,
+            "loop": false
+          },
+          "death": {
+            "row": 11,
+            "frames": 6,
+            "fps": 8,
+            "loop": false
+          }
+        },
+        "note": "emissive overlay (eyes, cores, flames)"
+      }
+    }
+  },
+  "siphon": {
+    "name": "Old Siphon",
+    "kind": "mini-boss: a fat leech-like pitcher with a wide round mouth full of blunt pegs, a lead pipe grown int",
+    "sheet": "res://assets/enemies/siphon.png",
+    "cell": [
+      80,
+      64
+    ],
+    "columns": 6,
+    "anchor": [
+      36,
+      63
+    ],
+    "facing": "right",
+    "animations": {
+      "rest": {
+        "row": 0,
+        "frames": 4,
+        "fps": 3,
+        "loop": true
+      },
+      "idle": {
+        "row": 1,
+        "frames": 4,
+        "fps": 5,
+        "loop": true
+      },
+      "walk": {
+        "row": 2,
+        "frames": 6,
+        "fps": 8,
+        "loop": true
+      },
+      "a_windup": {
+        "row": 3,
+        "frames": 3,
+        "fps": 5,
+        "loop": false
+      },
+      "a": {
+        "row": 4,
+        "frames": 3,
+        "fps": 10,
+        "loop": false
+      },
+      "b_windup": {
+        "row": 5,
+        "frames": 3,
+        "fps": 5,
+        "loop": false
+      },
+      "b": {
+        "row": 6,
+        "frames": 3,
+        "fps": 10,
+        "loop": false
+      },
+      "c_windup": {
+        "row": 7,
+        "frames": 3,
+        "fps": 5,
+        "loop": false
+      },
+      "c": {
+        "row": 8,
+        "frames": 4,
+        "fps": 10,
+        "loop": false
+      },
+      "tired": {
+        "row": 9,
+        "frames": 4,
+        "fps": 4,
+        "loop": true
+      },
+      "hurt": {
+        "row": 10,
+        "frames": 2,
+        "fps": 6,
+        "loop": false
+      },
+      "death": {
+        "row": 11,
+        "frames": 6,
+        "fps": 8,
+        "loop": false
+      }
+    },
+    "hitbox": [
+      18,
+      29,
+      36,
+      34
+    ],
+    "hp_tier": "mini-boss",
+    "contact_damage": false,
+    "behaviour": "Draught: sucks air in for 1.8 s and pulls everyone in front of it towards its mouth, then bites. Run or dash against it, or be behind it. It hiccups afterwards (open).",
+    "fx": {
+      "siphon_glob": {
+        "sheet": "res://assets/enemies/siphon_glob.png",
+        "cell": [
+          16,
+          16
+        ],
+        "anchor": [
+          8,
+          8
+        ],
+        "columns": 4,
+        "animations": {
+          "fly": {
+            "row": 0,
+            "frames": 4,
+            "fps": 10,
+            "loop": true
+          }
+        }
+      },
+      "siphon_wash": {
+        "sheet": "res://assets/enemies/siphon_wash.png",
+        "cell": [
+          24,
+          16
+        ],
+        "anchor": [
+          12,
+          15
+        ],
+        "columns": 4,
+        "animations": {
+          "roll": {
+            "row": 0,
+            "frames": 4,
+            "fps": 10,
+            "loop": true
+          }
+        }
+      },
+      "siphon_glow": {
+        "sheet": "res://assets/enemies/siphon_glow.png",
+        "cell": [
+          80,
+          64
+        ],
+        "anchor": [
+          36,
+          63
+        ],
+        "columns": 6,
+        "animations": {
+          "rest": {
+            "row": 0,
+            "frames": 4,
+            "fps": 3,
+            "loop": true
+          },
+          "idle": {
+            "row": 1,
+            "frames": 4,
+            "fps": 5,
+            "loop": true
+          },
+          "walk": {
+            "row": 2,
+            "frames": 6,
+            "fps": 8,
+            "loop": true
+          },
+          "a_windup": {
+            "row": 3,
+            "frames": 3,
+            "fps": 5,
+            "loop": false
+          },
+          "a": {
+            "row": 4,
+            "frames": 3,
+            "fps": 10,
+            "loop": false
+          },
+          "b_windup": {
+            "row": 5,
+            "frames": 3,
+            "fps": 5,
+            "loop": false
+          },
+          "b": {
+            "row": 6,
+            "frames": 3,
+            "fps": 10,
+            "loop": false
+          },
+          "c_windup": {
+            "row": 7,
+            "frames": 3,
+            "fps": 5,
+            "loop": false
+          },
+          "c": {
+            "row": 8,
+            "frames": 4,
+            "fps": 10,
+            "loop": false
+          },
+          "tired": {
+            "row": 9,
+            "frames": 4,
+            "fps": 4,
+            "loop": true
+          },
+          "hurt": {
+            "row": 10,
+            "frames": 2,
+            "fps": 6,
+            "loop": false
+          },
+          "death": {
+            "row": 11,
+            "frames": 6,
+            "fps": 8,
+            "loop": false
+          }
+        },
+        "note": "emissive overlay (eyes, cores, flames)"
+      }
+    }
+  },
+  "eavesdrop": {
+    "name": "The Eavesdropper",
+    "kind": "mini-boss: a tall thin hooded thing without eyes, two enormous trumpet ears wider than its shoulders,",
+    "sheet": "res://assets/enemies/eavesdrop.png",
+    "cell": [
+      64,
+      64
+    ],
+    "columns": 6,
+    "anchor": [
+      30,
+      63
+    ],
+    "facing": "right",
+    "animations": {
+      "rest": {
+        "row": 0,
+        "frames": 4,
+        "fps": 3,
+        "loop": true
+      },
+      "idle": {
+        "row": 1,
+        "frames": 4,
+        "fps": 5,
+        "loop": true
+      },
+      "walk": {
+        "row": 2,
+        "frames": 6,
+        "fps": 8,
+        "loop": true
+      },
+      "a_windup": {
+        "row": 3,
+        "frames": 3,
+        "fps": 5,
+        "loop": false
+      },
+      "a": {
+        "row": 4,
+        "frames": 3,
+        "fps": 10,
+        "loop": false
+      },
+      "b_windup": {
+        "row": 5,
+        "frames": 3,
+        "fps": 5,
+        "loop": false
+      },
+      "b": {
+        "row": 6,
+        "frames": 3,
+        "fps": 10,
+        "loop": false
+      },
+      "c_windup": {
+        "row": 7,
+        "frames": 3,
+        "fps": 5,
+        "loop": false
+      },
+      "c": {
+        "row": 8,
+        "frames": 4,
+        "fps": 10,
+        "loop": false
+      },
+      "tired": {
+        "row": 9,
+        "frames": 4,
+        "fps": 4,
+        "loop": true
+      },
+      "hurt": {
+        "row": 10,
+        "frames": 2,
+        "fps": 6,
+        "loop": false
+      },
+      "death": {
+        "row": 11,
+        "frames": 6,
+        "fps": 8,
+        "loop": false
+      }
+    },
+    "hitbox": [
+      21,
+      21,
+      18,
+      42
+    ],
+    "hp_tier": "mini-boss",
+    "contact_damage": false,
+    "behaviour": "It has no eyes: it aims at whoever moved or struck last, at the spot where it heard them. Stand still for 0.6 s and its next blow goes to where you were. When nobody has made a sound for 1.2 s it cups its ears, leaning in: open.",
+    "fx": {
+      "eavesdrop_shriek": {
+        "sheet": "res://assets/enemies/eavesdrop_shriek.png",
+        "cell": [
+          24,
+          24
+        ],
+        "anchor": [
+          12,
+          12
+        ],
+        "columns": 4,
+        "animations": {
+          "fly": {
+            "row": 0,
+            "frames": 4,
+            "fps": 10,
+            "loop": true
+          }
+        }
+      },
+      "eavesdrop_glow": {
+        "sheet": "res://assets/enemies/eavesdrop_glow.png",
+        "cell": [
+          64,
+          64
+        ],
+        "anchor": [
+          30,
+          63
+        ],
+        "columns": 6,
+        "animations": {
+          "rest": {
+            "row": 0,
+            "frames": 4,
+            "fps": 3,
+            "loop": true
+          },
+          "idle": {
+            "row": 1,
+            "frames": 4,
+            "fps": 5,
+            "loop": true
+          },
+          "walk": {
+            "row": 2,
+            "frames": 6,
+            "fps": 8,
+            "loop": true
+          },
+          "a_windup": {
+            "row": 3,
+            "frames": 3,
+            "fps": 5,
+            "loop": false
+          },
+          "a": {
+            "row": 4,
+            "frames": 3,
+            "fps": 10,
+            "loop": false
+          },
+          "b_windup": {
+            "row": 5,
+            "frames": 3,
+            "fps": 5,
+            "loop": false
+          },
+          "b": {
+            "row": 6,
+            "frames": 3,
+            "fps": 10,
+            "loop": false
+          },
+          "c_windup": {
+            "row": 7,
+            "frames": 3,
+            "fps": 5,
+            "loop": false
+          },
+          "c": {
+            "row": 8,
+            "frames": 4,
+            "fps": 10,
+            "loop": false
+          },
+          "tired": {
+            "row": 9,
+            "frames": 4,
+            "fps": 4,
+            "loop": true
+          },
+          "hurt": {
+            "row": 10,
+            "frames": 2,
+            "fps": 6,
+            "loop": false
+          },
+          "death": {
+            "row": 11,
+            "frames": 6,
+            "fps": 8,
+            "loop": false
+          }
+        },
+        "note": "emissive overlay (eyes, cores, flames)"
+      }
+    }
+  },
+  "wickweaver": {
+    "name": "Wickweaver",
+    "kind": "mini-boss: a long-legged spinner whose belly is a lit paper lantern",
+    "sheet": "res://assets/enemies/wickweaver.png",
+    "cell": [
+      64,
+      64
+    ],
+    "columns": 6,
+    "anchor": [
+      32,
+      40
+    ],
+    "facing": "right",
+    "animations": {
+      "rest": {
+        "row": 0,
+        "frames": 4,
+        "fps": 3,
+        "loop": true
+      },
+      "idle": {
+        "row": 1,
+        "frames": 4,
+        "fps": 5,
+        "loop": true
+      },
+      "a_windup": {
+        "row": 2,
+        "frames": 3,
+        "fps": 5,
+        "loop": false
+      },
+      "a": {
+        "row": 3,
+        "frames": 3,
+        "fps": 10,
+        "loop": false
+      },
+      "b_windup": {
+        "row": 4,
+        "frames": 3,
+        "fps": 5,
+        "loop": false
+      },
+      "b": {
+        "row": 5,
+        "frames": 3,
+        "fps": 10,
+        "loop": false
+      },
+      "c_windup": {
+        "row": 6,
+        "frames": 3,
+        "fps": 5,
+        "loop": false
+      },
+      "c": {
+        "row": 7,
+        "frames": 4,
+        "fps": 10,
+        "loop": false
+      },
+      "tired": {
+        "row": 8,
+        "frames": 4,
+        "fps": 4,
+        "loop": true
+      },
+      "hurt": {
+        "row": 9,
+        "frames": 2,
+        "fps": 6,
+        "loop": false
+      },
+      "death": {
+        "row": 10,
+        "frames": 6,
+        "fps": 8,
+        "loop": false
+      }
+    },
+    "hitbox": [
+      19,
+      16,
+      26,
+      24
+    ],
+    "hp_tier": "mini-boss",
+    "contact_damage": false,
+    "behaviour": "Hangs from its thread, out of easy reach. Each plunge leaves it at floor height for a moment; three blows while it is down cut the thread: it falls on its back, lamp up, open for 3 s. Move c: it swings on the thread from side to side, dripping burning wax.",
+    "fx": {
+      "wickweaver_wax": {
+        "sheet": "res://assets/enemies/wickweaver_wax.png",
+        "cell": [
+          16,
+          16
+        ],
+        "anchor": [
+          8,
+          8
+        ],
+        "columns": 4,
+        "animations": {
+          "fly": {
+            "row": 0,
+            "frames": 4,
+            "fps": 10,
+            "loop": true
+          }
+        }
+      },
+      "wickweaver_glow": {
+        "sheet": "res://assets/enemies/wickweaver_glow.png",
+        "cell": [
+          64,
+          64
+        ],
+        "anchor": [
+          32,
+          40
+        ],
+        "columns": 6,
+        "animations": {
+          "rest": {
+            "row": 0,
+            "frames": 4,
+            "fps": 3,
+            "loop": true
+          },
+          "idle": {
+            "row": 1,
+            "frames": 4,
+            "fps": 5,
+            "loop": true
+          },
+          "a_windup": {
+            "row": 2,
+            "frames": 3,
+            "fps": 5,
+            "loop": false
+          },
+          "a": {
+            "row": 3,
+            "frames": 3,
+            "fps": 10,
+            "loop": false
+          },
+          "b_windup": {
+            "row": 4,
+            "frames": 3,
+            "fps": 5,
+            "loop": false
+          },
+          "b": {
+            "row": 5,
+            "frames": 3,
+            "fps": 10,
+            "loop": false
+          },
+          "c_windup": {
+            "row": 6,
+            "frames": 3,
+            "fps": 5,
+            "loop": false
+          },
+          "c": {
+            "row": 7,
+            "frames": 4,
+            "fps": 10,
+            "loop": false
+          },
+          "tired": {
+            "row": 8,
+            "frames": 4,
+            "fps": 4,
+            "loop": true
+          },
+          "hurt": {
+            "row": 9,
+            "frames": 2,
+            "fps": 6,
+            "loop": false
+          },
+          "death": {
+            "row": 10,
+            "frames": 6,
+            "fps": 8,
+            "loop": false
+          }
+        },
+        "note": "emissive overlay (eyes, cores, flames)"
+      }
+    }
+  },
+  "sevenfold": {
+    "name": "Sevenfold",
+    "kind": "mini-boss: a tall mantis-like figure of seven glass blades folded together",
+    "sheet": "res://assets/enemies/sevenfold.png",
+    "cell": [
+      64,
+      64
+    ],
+    "columns": 6,
+    "anchor": [
+      28,
+      63
+    ],
+    "facing": "right",
+    "animations": {
+      "rest": {
+        "row": 0,
+        "frames": 4,
+        "fps": 3,
+        "loop": true
+      },
+      "idle": {
+        "row": 1,
+        "frames": 4,
+        "fps": 5,
+        "loop": true
+      },
+      "walk": {
+        "row": 2,
+        "frames": 6,
+        "fps": 8,
+        "loop": true
+      },
+      "a_windup": {
+        "row": 3,
+        "frames": 3,
+        "fps": 5,
+        "loop": false
+      },
+      "a": {
+        "row": 4,
+        "frames": 3,
+        "fps": 10,
+        "loop": false
+      },
+      "b_windup": {
+        "row": 5,
+        "frames": 3,
+        "fps": 5,
+        "loop": false
+      },
+      "b": {
+        "row": 6,
+        "frames": 3,
+        "fps": 10,
+        "loop": false
+      },
+      "c_windup": {
+        "row": 7,
+        "frames": 3,
+        "fps": 5,
+        "loop": false
+      },
+      "c": {
+        "row": 8,
+        "frames": 4,
+        "fps": 10,
+        "loop": false
+      },
+      "tired": {
+        "row": 9,
+        "frames": 4,
+        "fps": 4,
+        "loop": true
+      },
+      "hurt": {
+        "row": 10,
+        "frames": 2,
+        "fps": 6,
+        "loop": false
+      },
+      "death": {
+        "row": 11,
+        "frames": 6,
+        "fps": 8,
+        "loop": false
+      }
+    },
+    "hitbox": [
+      19,
+      19,
+      18,
+      44
+    ],
+    "hp_tier": "mini-boss",
+    "contact_damage": false,
+    "behaviour": "Mirror images: two false Sevenfolds stand either side of the real one and copy every move, harmless. Only the true one casts a shadow on the floor and wears the warning mark. Move c: it folds shut and the three change places.",
+    "fx": {
+      "sevenfold_shard": {
+        "sheet": "res://assets/enemies/sevenfold_shard.png",
+        "cell": [
+          16,
+          16
+        ],
+        "anchor": [
+          8,
+          8
+        ],
+        "columns": 3,
+        "animations": {
+          "fly": {
+            "row": 0,
+            "frames": 3,
+            "fps": 10,
+            "loop": true
+          }
+        }
+      },
+      "sevenfold_glow": {
+        "sheet": "res://assets/enemies/sevenfold_glow.png",
+        "cell": [
+          64,
+          64
+        ],
+        "anchor": [
+          28,
+          63
+        ],
+        "columns": 6,
+        "animations": {
+          "rest": {
+            "row": 0,
+            "frames": 4,
+            "fps": 3,
+            "loop": true
+          },
+          "idle": {
+            "row": 1,
+            "frames": 4,
+            "fps": 5,
+            "loop": true
+          },
+          "walk": {
+            "row": 2,
+            "frames": 6,
+            "fps": 8,
+            "loop": true
+          },
+          "a_windup": {
+            "row": 3,
+            "frames": 3,
+            "fps": 5,
+            "loop": false
+          },
+          "a": {
+            "row": 4,
+            "frames": 3,
+            "fps": 10,
+            "loop": false
+          },
+          "b_windup": {
+            "row": 5,
+            "frames": 3,
+            "fps": 5,
+            "loop": false
+          },
+          "b": {
+            "row": 6,
+            "frames": 3,
+            "fps": 10,
+            "loop": false
+          },
+          "c_windup": {
+            "row": 7,
+            "frames": 3,
+            "fps": 5,
+            "loop": false
+          },
+          "c": {
+            "row": 8,
+            "frames": 4,
+            "fps": 10,
+            "loop": false
+          },
+          "tired": {
+            "row": 9,
+            "frames": 4,
+            "fps": 4,
+            "loop": true
+          },
+          "hurt": {
+            "row": 10,
+            "frames": 2,
+            "fps": 6,
+            "loop": false
+          },
+          "death": {
+            "row": 11,
+            "frames": 6,
+            "fps": 8,
+            "loop": false
+          }
+        },
+        "note": "emissive overlay (eyes, cores, flames)"
+      }
+    }
+  },
+  "echoheron": {
+    "name": "The Twice-Heard",
+    "kind": "mini-boss: a very tall wading bird of blue crystal on two stilt legs, its beak a tuning fork as long ",
+    "sheet": "res://assets/enemies/echoheron.png",
+    "cell": [
+      80,
+      80
+    ],
+    "columns": 6,
+    "anchor": [
+      34,
+      79
+    ],
+    "facing": "right",
+    "animations": {
+      "rest": {
+        "row": 0,
+        "frames": 4,
+        "fps": 3,
+        "loop": true
+      },
+      "idle": {
+        "row": 1,
+        "frames": 4,
+        "fps": 5,
+        "loop": true
+      },
+      "walk": {
+        "row": 2,
+        "frames": 6,
+        "fps": 8,
+        "loop": true
+      },
+      "a_windup": {
+        "row": 3,
+        "frames": 3,
+        "fps": 5,
+        "loop": false
+      },
+      "a": {
+        "row": 4,
+        "frames": 3,
+        "fps": 10,
+        "loop": false
+      },
+      "b_windup": {
+        "row": 5,
+        "frames": 3,
+        "fps": 5,
+        "loop": false
+      },
+      "b": {
+        "row": 6,
+        "frames": 3,
+        "fps": 10,
+        "loop": false
+      },
+      "c_windup": {
+        "row": 7,
+        "frames": 3,
+        "fps": 5,
+        "loop": false
+      },
+      "c": {
+        "row": 8,
+        "frames": 4,
+        "fps": 10,
+        "loop": false
+      },
+      "tired": {
+        "row": 9,
+        "frames": 4,
+        "fps": 4,
+        "loop": true
+      },
+      "hurt": {
+        "row": 10,
+        "frames": 2,
+        "fps": 6,
+        "loop": false
+      },
+      "death": {
+        "row": 11,
+        "frames": 6,
+        "fps": 8,
+        "loop": false
+      }
+    },
+    "hitbox": [
+      24,
+      25,
+      20,
+      54
+    ],
+    "hp_tier": "mini-boss",
+    "contact_damage": false,
+    "behaviour": "Everything it does happens twice: 0.9 s after each blow the same blow falls again where the first one fell, as a pale ring of sound (a marked area). Step in after the second, not the first.",
+    "fx": {
+      "echoheron_ripple": {
+        "sheet": "res://assets/enemies/echoheron_ripple.png",
+        "cell": [
+          24,
+          16
+        ],
+        "anchor": [
+          12,
+          15
+        ],
+        "columns": 4,
+        "animations": {
+          "roll": {
+            "row": 0,
+            "frames": 4,
+            "fps": 10,
+            "loop": true
+          }
+        }
+      },
+      "echoheron_note": {
+        "sheet": "res://assets/enemies/echoheron_note.png",
+        "cell": [
+          48,
+          48
+        ],
+        "anchor": [
+          24,
+          24
+        ],
+        "columns": 3,
+        "animations": {
+          "warn": {
+            "row": 0,
+            "frames": 3,
+            "fps": 10,
+            "loop": false
+          },
+          "burst": {
+            "row": 1,
+            "frames": 3,
+            "fps": 10,
+            "loop": false
+          }
+        }
+      },
+      "echoheron_glow": {
+        "sheet": "res://assets/enemies/echoheron_glow.png",
+        "cell": [
+          80,
+          80
+        ],
+        "anchor": [
+          34,
+          79
+        ],
+        "columns": 6,
+        "animations": {
+          "rest": {
+            "row": 0,
+            "frames": 4,
+            "fps": 3,
+            "loop": true
+          },
+          "idle": {
+            "row": 1,
+            "frames": 4,
+            "fps": 5,
+            "loop": true
+          },
+          "walk": {
+            "row": 2,
+            "frames": 6,
+            "fps": 8,
+            "loop": true
+          },
+          "a_windup": {
+            "row": 3,
+            "frames": 3,
+            "fps": 5,
+            "loop": false
+          },
+          "a": {
+            "row": 4,
+            "frames": 3,
+            "fps": 10,
+            "loop": false
+          },
+          "b_windup": {
+            "row": 5,
+            "frames": 3,
+            "fps": 5,
+            "loop": false
+          },
+          "b": {
+            "row": 6,
+            "frames": 3,
+            "fps": 10,
+            "loop": false
+          },
+          "c_windup": {
+            "row": 7,
+            "frames": 3,
+            "fps": 5,
+            "loop": false
+          },
+          "c": {
+            "row": 8,
+            "frames": 4,
+            "fps": 10,
+            "loop": false
+          },
+          "tired": {
+            "row": 9,
+            "frames": 4,
+            "fps": 4,
+            "loop": true
+          },
+          "hurt": {
+            "row": 10,
+            "frames": 2,
+            "fps": 6,
+            "loop": false
+          },
+          "death": {
+            "row": 11,
+            "frames": 6,
+            "fps": 8,
+            "loop": false
+          }
+        },
+        "note": "emissive overlay (eyes, cores, flames)"
+      }
+    }
+  },
+  "clutchstone": {
+    "name": "Clutchstone",
+    "kind": "mini-boss: a hunched four-legged boulder, a geode split along its back",
+    "sheet": "res://assets/enemies/clutchstone.png",
+    "cell": [
+      80,
+      64
+    ],
+    "columns": 6,
+    "anchor": [
+      40,
+      63
+    ],
+    "facing": "right",
+    "animations": {
+      "rest": {
+        "row": 0,
+        "frames": 4,
+        "fps": 3,
+        "loop": true
+      },
+      "idle": {
+        "row": 1,
+        "frames": 4,
+        "fps": 5,
+        "loop": true
+      },
+      "walk": {
+        "row": 2,
+        "frames": 6,
+        "fps": 8,
+        "loop": true
+      },
+      "a_windup": {
+        "row": 3,
+        "frames": 3,
+        "fps": 5,
+        "loop": false
+      },
+      "a": {
+        "row": 4,
+        "frames": 3,
+        "fps": 10,
+        "loop": false
+      },
+      "b_windup": {
+        "row": 5,
+        "frames": 3,
+        "fps": 5,
+        "loop": false
+      },
+      "b": {
+        "row": 6,
+        "frames": 3,
+        "fps": 10,
+        "loop": false
+      },
+      "c_windup": {
+        "row": 7,
+        "frames": 3,
+        "fps": 5,
+        "loop": false
+      },
+      "c": {
+        "row": 8,
+        "frames": 4,
+        "fps": 10,
+        "loop": false
+      },
+      "tired": {
+        "row": 9,
+        "frames": 4,
+        "fps": 4,
+        "loop": true
+      },
+      "bare": {
+        "row": 10,
+        "frames": 4,
+        "fps": 5,
+        "loop": true
+      },
+      "hurt": {
+        "row": 11,
+        "frames": 2,
+        "fps": 6,
+        "loop": false
+      },
+      "death": {
+        "row": 12,
+        "frames": 6,
+        "fps": 8,
+        "loop": false
+      }
+    },
+    "hitbox": [
+      17,
+      25,
+      46,
+      38
+    ],
+    "hp_tier": "mini-boss",
+    "contact_damage": false,
+    "behaviour": "A geode on legs: while its shell is whole a blow does 35 %. Ten blows crack it: the halves fall open on a blazing heart (open, extra damage) for 6 s, then close again.",
+    "fx": {
+      "clutchstone_chip": {
+        "sheet": "res://assets/enemies/clutchstone_chip.png",
+        "cell": [
+          16,
+          16
+        ],
+        "anchor": [
+          8,
+          8
+        ],
+        "columns": 4,
+        "animations": {
+          "fly": {
+            "row": 0,
+            "frames": 4,
+            "fps": 10,
+            "loop": true
+          }
+        }
+      },
+      "clutchstone_glow": {
+        "sheet": "res://assets/enemies/clutchstone_glow.png",
+        "cell": [
+          80,
+          64
+        ],
+        "anchor": [
+          40,
+          63
+        ],
+        "columns": 6,
+        "animations": {
+          "rest": {
+            "row": 0,
+            "frames": 4,
+            "fps": 3,
+            "loop": true
+          },
+          "idle": {
+            "row": 1,
+            "frames": 4,
+            "fps": 5,
+            "loop": true
+          },
+          "walk": {
+            "row": 2,
+            "frames": 6,
+            "fps": 8,
+            "loop": true
+          },
+          "a_windup": {
+            "row": 3,
+            "frames": 3,
+            "fps": 5,
+            "loop": false
+          },
+          "a": {
+            "row": 4,
+            "frames": 3,
+            "fps": 10,
+            "loop": false
+          },
+          "b_windup": {
+            "row": 5,
+            "frames": 3,
+            "fps": 5,
+            "loop": false
+          },
+          "b": {
+            "row": 6,
+            "frames": 3,
+            "fps": 10,
+            "loop": false
+          },
+          "c_windup": {
+            "row": 7,
+            "frames": 3,
+            "fps": 5,
+            "loop": false
+          },
+          "c": {
+            "row": 8,
+            "frames": 4,
+            "fps": 10,
+            "loop": false
+          },
+          "tired": {
+            "row": 9,
+            "frames": 4,
+            "fps": 4,
+            "loop": true
+          },
+          "bare": {
+            "row": 10,
+            "frames": 4,
+            "fps": 5,
+            "loop": true
+          },
+          "hurt": {
+            "row": 11,
+            "frames": 2,
+            "fps": 6,
+            "loop": false
+          },
+          "death": {
+            "row": 12,
+            "frames": 6,
+            "fps": 8,
+            "loop": false
+          }
+        },
+        "note": "emissive overlay (eyes, cores, flames)"
+      }
+    }
+  },
+  "snuffer": {
+    "name": "The Snuffer",
+    "kind": "mini-boss: a gaunt figure the shape of a candle-snuffer: a long bent pole of a body, a brass bell-con",
+    "sheet": "res://assets/enemies/snuffer.png",
+    "cell": [
+      80,
+      80
+    ],
+    "columns": 6,
+    "anchor": [
+      36,
+      79
+    ],
+    "facing": "right",
+    "animations": {
+      "rest": {
+        "row": 0,
+        "frames": 4,
+        "fps": 3,
+        "loop": true
+      },
+      "idle": {
+        "row": 1,
+        "frames": 4,
+        "fps": 5,
+        "loop": true
+      },
+      "walk": {
+        "row": 2,
+        "frames": 6,
+        "fps": 8,
+        "loop": true
+      },
+      "a_windup": {
+        "row": 3,
+        "frames": 3,
+        "fps": 5,
+        "loop": false
+      },
+      "a": {
+        "row": 4,
+        "frames": 3,
+        "fps": 10,
+        "loop": false
+      },
+      "b_windup": {
+        "row": 5,
+        "frames": 3,
+        "fps": 5,
+        "loop": false
+      },
+      "b": {
+        "row": 6,
+        "frames": 3,
+        "fps": 10,
+        "loop": false
+      },
+      "c_windup": {
+        "row": 7,
+        "frames": 3,
+        "fps": 5,
+        "loop": false
+      },
+      "c": {
+        "row": 8,
+        "frames": 4,
+        "fps": 10,
+        "loop": false
+      },
+      "tired": {
+        "row": 9,
+        "frames": 4,
+        "fps": 4,
+        "loop": true
+      },
+      "hurt": {
+        "row": 10,
+        "frames": 2,
+        "fps": 6,
+        "loop": false
+      },
+      "death": {
+        "row": 11,
+        "frames": 6,
+        "fps": 8,
+        "loop": false
+      }
+    },
+    "hitbox": [
+      25,
+      23,
+      22,
+      56
+    ],
+    "hp_tier": "mini-boss",
+    "contact_damage": false,
+    "behaviour": "Puts out the lights: for 5 s the hall goes dark, save its own two eyes, the warnings and a small pool round every player. It steps up to someone while it is dark. Struck three times in the dark, the lights come back at once and it reels.",
+    "fx": {
+      "snuffer_smoke": {
+        "sheet": "res://assets/enemies/snuffer_smoke.png",
+        "cell": [
+          24,
+          16
+        ],
+        "anchor": [
+          12,
+          15
+        ],
+        "columns": 4,
+        "animations": {
+          "roll": {
+            "row": 0,
+            "frames": 4,
+            "fps": 10,
+            "loop": true
+          }
+        }
+      },
+      "snuffer_glow": {
+        "sheet": "res://assets/enemies/snuffer_glow.png",
+        "cell": [
+          80,
+          80
+        ],
+        "anchor": [
+          36,
+          79
+        ],
+        "columns": 6,
+        "animations": {
+          "rest": {
+            "row": 0,
+            "frames": 4,
+            "fps": 3,
+            "loop": true
+          },
+          "idle": {
+            "row": 1,
+            "frames": 4,
+            "fps": 5,
+            "loop": true
+          },
+          "walk": {
+            "row": 2,
+            "frames": 6,
+            "fps": 8,
+            "loop": true
+          },
+          "a_windup": {
+            "row": 3,
+            "frames": 3,
+            "fps": 5,
+            "loop": false
+          },
+          "a": {
+            "row": 4,
+            "frames": 3,
+            "fps": 10,
+            "loop": false
+          },
+          "b_windup": {
+            "row": 5,
+            "frames": 3,
+            "fps": 5,
+            "loop": false
+          },
+          "b": {
+            "row": 6,
+            "frames": 3,
+            "fps": 10,
+            "loop": false
+          },
+          "c_windup": {
+            "row": 7,
+            "frames": 3,
+            "fps": 5,
+            "loop": false
+          },
+          "c": {
+            "row": 8,
+            "frames": 4,
+            "fps": 10,
+            "loop": false
+          },
+          "tired": {
+            "row": 9,
+            "frames": 4,
+            "fps": 4,
+            "loop": true
+          },
+          "hurt": {
+            "row": 10,
+            "frames": 2,
+            "fps": 6,
+            "loop": false
+          },
+          "death": {
+            "row": 11,
+            "frames": 6,
+            "fps": 8,
+            "loop": false
+          }
+        },
+        "note": "emissive overlay (eyes, cores, flames)"
+      }
+    }
+  },
+  "grist": {
+    "name": "Foreman Grist",
+    "kind": "mini-boss: a boiler-chested foreman of riveted iron with a whistle for a hat and a broad coal shovel ",
+    "sheet": "res://assets/enemies/grist.png",
+    "cell": [
+      80,
+      64
+    ],
+    "columns": 6,
+    "anchor": [
+      34,
+      63
+    ],
+    "facing": "right",
+    "animations": {
+      "rest": {
+        "row": 0,
+        "frames": 4,
+        "fps": 3,
+        "loop": true
+      },
+      "idle": {
+        "row": 1,
+        "frames": 4,
+        "fps": 5,
+        "loop": true
+      },
+      "walk": {
+        "row": 2,
+        "frames": 6,
+        "fps": 8,
+        "loop": true
+      },
+      "a_windup": {
+        "row": 3,
+        "frames": 3,
+        "fps": 5,
+        "loop": false
+      },
+      "a": {
+        "row": 4,
+        "frames": 3,
+        "fps": 10,
+        "loop": false
+      },
+      "b_windup": {
+        "row": 5,
+        "frames": 3,
+        "fps": 5,
+        "loop": false
+      },
+      "b": {
+        "row": 6,
+        "frames": 3,
+        "fps": 10,
+        "loop": false
+      },
+      "c_windup": {
+        "row": 7,
+        "frames": 3,
+        "fps": 5,
+        "loop": false
+      },
+      "c": {
+        "row": 8,
+        "frames": 4,
+        "fps": 10,
+        "loop": false
+      },
+      "tired": {
+        "row": 9,
+        "frames": 4,
+        "fps": 4,
+        "loop": true
+      },
+      "hurt": {
+        "row": 10,
+        "frames": 2,
+        "fps": 6,
+        "loop": false
+      },
+      "death": {
+        "row": 11,
+        "frames": 6,
+        "fps": 8,
+        "loop": false
+      }
+    },
+    "hitbox": [
+      19,
+      21,
+      30,
+      42
+    ],
+    "hp_tier": "mini-boss",
+    "contact_damage": false,
+    "behaviour": "Pressure: every blow it strikes makes the next come faster (wind-ups x1, 0.85, 0.7), steam rising from its hat, until after the third it must let off: a great burst all round (move c), then it sits down cold and open for 2.6 s.",
+    "fx": {
+      "grist_clinker": {
+        "sheet": "res://assets/enemies/grist_clinker.png",
+        "cell": [
+          16,
+          16
+        ],
+        "anchor": [
+          8,
+          8
+        ],
+        "columns": 4,
+        "animations": {
+          "fly": {
+            "row": 0,
+            "frames": 4,
+            "fps": 10,
+            "loop": true
+          }
+        }
+      },
+      "grist_glow": {
+        "sheet": "res://assets/enemies/grist_glow.png",
+        "cell": [
+          80,
+          64
+        ],
+        "anchor": [
+          34,
+          63
+        ],
+        "columns": 6,
+        "animations": {
+          "rest": {
+            "row": 0,
+            "frames": 4,
+            "fps": 3,
+            "loop": true
+          },
+          "idle": {
+            "row": 1,
+            "frames": 4,
+            "fps": 5,
+            "loop": true
+          },
+          "walk": {
+            "row": 2,
+            "frames": 6,
+            "fps": 8,
+            "loop": true
+          },
+          "a_windup": {
+            "row": 3,
+            "frames": 3,
+            "fps": 5,
+            "loop": false
+          },
+          "a": {
+            "row": 4,
+            "frames": 3,
+            "fps": 10,
+            "loop": false
+          },
+          "b_windup": {
+            "row": 5,
+            "frames": 3,
+            "fps": 5,
+            "loop": false
+          },
+          "b": {
+            "row": 6,
+            "frames": 3,
+            "fps": 10,
+            "loop": false
+          },
+          "c_windup": {
+            "row": 7,
+            "frames": 3,
+            "fps": 5,
+            "loop": false
+          },
+          "c": {
+            "row": 8,
+            "frames": 4,
+            "fps": 10,
+            "loop": false
+          },
+          "tired": {
+            "row": 9,
+            "frames": 4,
+            "fps": 4,
+            "loop": true
+          },
+          "hurt": {
+            "row": 10,
+            "frames": 2,
+            "fps": 6,
+            "loop": false
+          },
+          "death": {
+            "row": 11,
+            "frames": 6,
+            "fps": 8,
+            "loop": false
+          }
+        },
+        "note": "emissive overlay (eyes, cores, flames)"
+      }
+    }
+  },
+  "slagwife": {
+    "name": "The Slagwife",
+    "kind": "mini-boss: a broad slumped woman-shaped heap of cooling slag in a skirt of crust, orange in the crack",
+    "sheet": "res://assets/enemies/slagwife.png",
+    "cell": [
+      80,
+      64
+    ],
+    "columns": 6,
+    "anchor": [
+      36,
+      63
+    ],
+    "facing": "right",
+    "animations": {
+      "rest": {
+        "row": 0,
+        "frames": 4,
+        "fps": 3,
+        "loop": true
+      },
+      "idle": {
+        "row": 1,
+        "frames": 4,
+        "fps": 5,
+        "loop": true
+      },
+      "walk": {
+        "row": 2,
+        "frames": 6,
+        "fps": 8,
+        "loop": true
+      },
+      "a_windup": {
+        "row": 3,
+        "frames": 3,
+        "fps": 5,
+        "loop": false
+      },
+      "a": {
+        "row": 4,
+        "frames": 3,
+        "fps": 10,
+        "loop": false
+      },
+      "b_windup": {
+        "row": 5,
+        "frames": 3,
+        "fps": 5,
+        "loop": false
+      },
+      "b": {
+        "row": 6,
+        "frames": 3,
+        "fps": 10,
+        "loop": false
+      },
+      "c_windup": {
+        "row": 7,
+        "frames": 3,
+        "fps": 5,
+        "loop": false
+      },
+      "c": {
+        "row": 8,
+        "frames": 4,
+        "fps": 10,
+        "loop": false
+      },
+      "tired": {
+        "row": 9,
+        "frames": 4,
+        "fps": 4,
+        "loop": true
+      },
+      "hurt": {
+        "row": 10,
+        "frames": 2,
+        "fps": 6,
+        "loop": false
+      },
+      "death": {
+        "row": 11,
+        "frames": 6,
+        "fps": 8,
+        "loop": false
+      }
+    },
+    "hitbox": [
+      20,
+      19,
+      32,
+      44
+    ],
+    "hp_tier": "mini-boss",
+    "contact_damage": false,
+    "behaviour": "Pours: her ladle leaves pools of slag on the floor (up to 4, 7 s each) that burn whoever stands in them. They cool from the edges in; fight her where the floor is still black.",
+    "fx": {
+      "slagwife_gob": {
+        "sheet": "res://assets/enemies/slagwife_gob.png",
+        "cell": [
+          16,
+          16
+        ],
+        "anchor": [
+          8,
+          8
+        ],
+        "columns": 4,
+        "animations": {
+          "fly": {
+            "row": 0,
+            "frames": 4,
+            "fps": 10,
+            "loop": true
+          }
+        }
+      },
+      "slagwife_pool": {
+        "sheet": "res://assets/enemies/slagwife_pool.png",
+        "cell": [
+          48,
+          16
+        ],
+        "anchor": [
+          24,
+          15
+        ],
+        "columns": 4,
+        "animations": {
+          "warn": {
+            "row": 0,
+            "frames": 2,
+            "fps": 10,
+            "loop": false
+          },
+          "burn": {
+            "row": 1,
+            "frames": 4,
+            "fps": 10,
+            "loop": true
+          }
+        }
+      },
+      "slagwife_glow": {
+        "sheet": "res://assets/enemies/slagwife_glow.png",
+        "cell": [
+          80,
+          64
+        ],
+        "anchor": [
+          36,
+          63
+        ],
+        "columns": 6,
+        "animations": {
+          "rest": {
+            "row": 0,
+            "frames": 4,
+            "fps": 3,
+            "loop": true
+          },
+          "idle": {
+            "row": 1,
+            "frames": 4,
+            "fps": 5,
+            "loop": true
+          },
+          "walk": {
+            "row": 2,
+            "frames": 6,
+            "fps": 8,
+            "loop": true
+          },
+          "a_windup": {
+            "row": 3,
+            "frames": 3,
+            "fps": 5,
+            "loop": false
+          },
+          "a": {
+            "row": 4,
+            "frames": 3,
+            "fps": 10,
+            "loop": false
+          },
+          "b_windup": {
+            "row": 5,
+            "frames": 3,
+            "fps": 5,
+            "loop": false
+          },
+          "b": {
+            "row": 6,
+            "frames": 3,
+            "fps": 10,
+            "loop": false
+          },
+          "c_windup": {
+            "row": 7,
+            "frames": 3,
+            "fps": 5,
+            "loop": false
+          },
+          "c": {
+            "row": 8,
+            "frames": 4,
+            "fps": 10,
+            "loop": false
+          },
+          "tired": {
+            "row": 9,
+            "frames": 4,
+            "fps": 4,
+            "loop": true
+          },
+          "hurt": {
+            "row": 10,
+            "frames": 2,
+            "fps": 6,
+            "loop": false
+          },
+          "death": {
+            "row": 11,
+            "frames": 6,
+            "fps": 8,
+            "loop": false
+          }
+        },
+        "note": "emissive overlay (eyes, cores, flames)"
+      }
+    }
+  },
+  "wheeze": {
+    "name": "Wheeze",
+    "kind": "mini-boss: a long low beast whose body is a pair of leather bellows: ribs of wood, pleated flanks tha",
+    "sheet": "res://assets/enemies/wheeze.png",
+    "cell": [
+      80,
+      64
+    ],
+    "columns": 6,
+    "anchor": [
+      38,
+      63
+    ],
+    "facing": "right",
+    "animations": {
+      "rest": {
+        "row": 0,
+        "frames": 4,
+        "fps": 3,
+        "loop": true
+      },
+      "idle": {
+        "row": 1,
+        "frames": 4,
+        "fps": 5,
+        "loop": true
+      },
+      "walk": {
+        "row": 2,
+        "frames": 6,
+        "fps": 8,
+        "loop": true
+      },
+      "a_windup": {
+        "row": 3,
+        "frames": 3,
+        "fps": 5,
+        "loop": false
+      },
+      "a": {
+        "row": 4,
+        "frames": 3,
+        "fps": 10,
+        "loop": false
+      },
+      "b_windup": {
+        "row": 5,
+        "frames": 3,
+        "fps": 5,
+        "loop": false
+      },
+      "b": {
+        "row": 6,
+        "frames": 3,
+        "fps": 10,
+        "loop": false
+      },
+      "c_windup": {
+        "row": 7,
+        "frames": 3,
+        "fps": 5,
+        "loop": false
+      },
+      "c": {
+        "row": 8,
+        "frames": 4,
+        "fps": 10,
+        "loop": false
+      },
+      "tired": {
+        "row": 9,
+        "frames": 4,
+        "fps": 4,
+        "loop": true
+      },
+      "hurt": {
+        "row": 10,
+        "frames": 2,
+        "fps": 6,
+        "loop": false
+      },
+      "death": {
+        "row": 11,
+        "frames": 6,
+        "fps": 8,
+        "loop": false
+      }
+    },
+    "hitbox": [
+      18,
+      27,
+      40,
+      36
+    ],
+    "hp_tier": "mini-boss",
+    "contact_damage": false,
+    "behaviour": "Blows: a blast of hot wind for 1.6 s shoves everyone in front of it away, sparks flying with it. Walk or dash into it, or be behind. Then it lies flat and empty (open).",
+    "fx": {
+      "wheeze_spark": {
+        "sheet": "res://assets/enemies/wheeze_spark.png",
+        "cell": [
+          16,
+          16
+        ],
+        "anchor": [
+          8,
+          8
+        ],
+        "columns": 4,
+        "animations": {
+          "fly": {
+            "row": 0,
+            "frames": 4,
+            "fps": 10,
+            "loop": true
+          }
+        }
+      },
+      "wheeze_glow": {
+        "sheet": "res://assets/enemies/wheeze_glow.png",
+        "cell": [
+          80,
+          64
+        ],
+        "anchor": [
+          38,
+          63
+        ],
+        "columns": 6,
+        "animations": {
+          "rest": {
+            "row": 0,
+            "frames": 4,
+            "fps": 3,
+            "loop": true
+          },
+          "idle": {
+            "row": 1,
+            "frames": 4,
+            "fps": 5,
+            "loop": true
+          },
+          "walk": {
+            "row": 2,
+            "frames": 6,
+            "fps": 8,
+            "loop": true
+          },
+          "a_windup": {
+            "row": 3,
+            "frames": 3,
+            "fps": 5,
+            "loop": false
+          },
+          "a": {
+            "row": 4,
+            "frames": 3,
+            "fps": 10,
+            "loop": false
+          },
+          "b_windup": {
+            "row": 5,
+            "frames": 3,
+            "fps": 5,
+            "loop": false
+          },
+          "b": {
+            "row": 6,
+            "frames": 3,
+            "fps": 10,
+            "loop": false
+          },
+          "c_windup": {
+            "row": 7,
+            "frames": 3,
+            "fps": 5,
+            "loop": false
+          },
+          "c": {
+            "row": 8,
+            "frames": 4,
+            "fps": 10,
+            "loop": false
+          },
+          "tired": {
+            "row": 9,
+            "frames": 4,
+            "fps": 4,
+            "loop": true
+          },
+          "hurt": {
+            "row": 10,
+            "frames": 2,
+            "fps": 6,
+            "loop": false
+          },
+          "death": {
+            "row": 11,
+            "frames": 6,
+            "fps": 8,
+            "loop": false
+          }
+        },
+        "note": "emissive overlay (eyes, cores, flames)"
+      }
+    }
+  },
+  "strongbox": {
+    "name": "The Strongbox",
+    "kind": "mini-boss: a tall riveted strongroom safe on four iron claw feet",
+    "sheet": "res://assets/enemies/strongbox.png",
+    "cell": [
+      64,
+      64
+    ],
+    "columns": 6,
+    "anchor": [
+      32,
+      63
+    ],
+    "facing": "right",
+    "animations": {
+      "rest": {
+        "row": 0,
+        "frames": 4,
+        "fps": 3,
+        "loop": true
+      },
+      "idle": {
+        "row": 1,
+        "frames": 4,
+        "fps": 5,
+        "loop": true
+      },
+      "walk": {
+        "row": 2,
+        "frames": 6,
+        "fps": 8,
+        "loop": true
+      },
+      "a_windup": {
+        "row": 3,
+        "frames": 3,
+        "fps": 5,
+        "loop": false
+      },
+      "a": {
+        "row": 4,
+        "frames": 3,
+        "fps": 10,
+        "loop": false
+      },
+      "b_windup": {
+        "row": 5,
+        "frames": 3,
+        "fps": 5,
+        "loop": false
+      },
+      "b": {
+        "row": 6,
+        "frames": 3,
+        "fps": 10,
+        "loop": false
+      },
+      "c_windup": {
+        "row": 7,
+        "frames": 3,
+        "fps": 5,
+        "loop": false
+      },
+      "c": {
+        "row": 8,
+        "frames": 4,
+        "fps": 10,
+        "loop": false
+      },
+      "tired": {
+        "row": 9,
+        "frames": 4,
+        "fps": 4,
+        "loop": true
+      },
+      "hurt": {
+        "row": 10,
+        "frames": 2,
+        "fps": 6,
+        "loop": false
+      },
+      "death": {
+        "row": 11,
+        "frames": 6,
+        "fps": 8,
+        "loop": false
+      }
+    },
+    "hitbox": [
+      14,
+      21,
+      36,
+      42
+    ],
+    "hp_tier": "mini-boss",
+    "contact_damage": false,
+    "behaviour": "Locked: with its door shut blows ring off it (10 %). The door is open only while it snaps (move a), spits (move c) and catches its breath after either: strike then. Coins fly out with every blow that lands inside.",
+    "fx": {
+      "strongbox_wave": {
+        "sheet": "res://assets/enemies/strongbox_wave.png",
+        "cell": [
+          24,
+          16
+        ],
+        "anchor": [
+          12,
+          15
+        ],
+        "columns": 4,
+        "animations": {
+          "roll": {
+            "row": 0,
+            "frames": 4,
+            "fps": 10,
+            "loop": true
+          }
+        }
+      },
+      "strongbox_ember": {
+        "sheet": "res://assets/enemies/strongbox_ember.png",
+        "cell": [
+          16,
+          16
+        ],
+        "anchor": [
+          8,
+          8
+        ],
+        "columns": 4,
+        "animations": {
+          "fly": {
+            "row": 0,
+            "frames": 4,
+            "fps": 10,
+            "loop": true
+          }
+        }
+      },
+      "strongbox_glow": {
+        "sheet": "res://assets/enemies/strongbox_glow.png",
+        "cell": [
+          64,
+          64
+        ],
+        "anchor": [
+          32,
+          63
+        ],
+        "columns": 6,
+        "animations": {
+          "rest": {
+            "row": 0,
+            "frames": 4,
+            "fps": 3,
+            "loop": true
+          },
+          "idle": {
+            "row": 1,
+            "frames": 4,
+            "fps": 5,
+            "loop": true
+          },
+          "walk": {
+            "row": 2,
+            "frames": 6,
+            "fps": 8,
+            "loop": true
+          },
+          "a_windup": {
+            "row": 3,
+            "frames": 3,
+            "fps": 5,
+            "loop": false
+          },
+          "a": {
+            "row": 4,
+            "frames": 3,
+            "fps": 10,
+            "loop": false
+          },
+          "b_windup": {
+            "row": 5,
+            "frames": 3,
+            "fps": 5,
+            "loop": false
+          },
+          "b": {
+            "row": 6,
+            "frames": 3,
+            "fps": 10,
+            "loop": false
+          },
+          "c_windup": {
+            "row": 7,
+            "frames": 3,
+            "fps": 5,
+            "loop": false
+          },
+          "c": {
+            "row": 8,
+            "frames": 4,
+            "fps": 10,
+            "loop": false
+          },
+          "tired": {
+            "row": 9,
+            "frames": 4,
+            "fps": 4,
+            "loop": true
+          },
+          "hurt": {
+            "row": 10,
+            "frames": 2,
+            "fps": 6,
+            "loop": false
+          },
+          "death": {
+            "row": 11,
+            "frames": 6,
+            "fps": 8,
+            "loop": false
+          }
+        },
+        "note": "emissive overlay (eyes, cores, flames)"
+      }
+    }
+  },
+  "gantry": {
+    "name": "Old Gantry",
+    "kind": "mini-boss: a crane that came loose: a trolley with two wheels on top, a squat iron cab with one furna",
+    "sheet": "res://assets/enemies/gantry.png",
+    "cell": [
+      80,
+      80
+    ],
+    "columns": 6,
+    "anchor": [
+      40,
+      60
+    ],
+    "facing": "right",
+    "animations": {
+      "rest": {
+        "row": 0,
+        "frames": 4,
+        "fps": 3,
+        "loop": true
+      },
+      "idle": {
+        "row": 1,
+        "frames": 4,
+        "fps": 5,
+        "loop": true
+      },
+      "a_windup": {
+        "row": 2,
+        "frames": 3,
+        "fps": 5,
+        "loop": false
+      },
+      "a": {
+        "row": 3,
+        "frames": 3,
+        "fps": 10,
+        "loop": false
+      },
+      "b_windup": {
+        "row": 4,
+        "frames": 3,
+        "fps": 5,
+        "loop": false
+      },
+      "b": {
+        "row": 5,
+        "frames": 3,
+        "fps": 10,
+        "loop": false
+      },
+      "c_windup": {
+        "row": 6,
+        "frames": 3,
+        "fps": 5,
+        "loop": false
+      },
+      "c": {
+        "row": 7,
+        "frames": 4,
+        "fps": 10,
+        "loop": false
+      },
+      "tired": {
+        "row": 8,
+        "frames": 4,
+        "fps": 4,
+        "loop": true
+      },
+      "hurt": {
+        "row": 9,
+        "frames": 2,
+        "fps": 6,
+        "loop": false
+      },
+      "death": {
+        "row": 10,
+        "frames": 6,
+        "fps": 8,
+        "loop": false
+      }
+    },
+    "hitbox": [
+      23,
+      32,
+      34,
+      28
+    ],
+    "hp_tier": "mini-boss",
+    "contact_damage": false,
+    "behaviour": "Rides a rail under the roof and never walks. Its claw drops on a marked spot and bites into the floor: until it has pulled it out it hangs low and open. Move c: it runs along the rail letting hot ingots fall one after another; the marks run ahead of them.",
+    "fx": {
+      "gantry_wave": {
+        "sheet": "res://assets/enemies/gantry_wave.png",
+        "cell": [
+          24,
+          16
+        ],
+        "anchor": [
+          12,
+          15
+        ],
+        "columns": 4,
+        "animations": {
+          "roll": {
+            "row": 0,
+            "frames": 4,
+            "fps": 10,
+            "loop": true
+          }
+        }
+      },
+      "gantry_ingot": {
+        "sheet": "res://assets/enemies/gantry_ingot.png",
+        "cell": [
+          16,
+          24
+        ],
+        "anchor": [
+          8,
+          23
+        ],
+        "columns": 2,
+        "animations": {
+          "warn": {
+            "row": 0,
+            "frames": 2,
+            "fps": 10,
+            "loop": false
+          },
+          "fall": {
+            "row": 1,
+            "frames": 2,
+            "fps": 10,
+            "loop": false
+          }
+        }
+      },
+      "gantry_glow": {
+        "sheet": "res://assets/enemies/gantry_glow.png",
+        "cell": [
+          80,
+          80
+        ],
+        "anchor": [
+          40,
+          60
+        ],
+        "columns": 6,
+        "animations": {
+          "rest": {
+            "row": 0,
+            "frames": 4,
+            "fps": 3,
+            "loop": true
+          },
+          "idle": {
+            "row": 1,
+            "frames": 4,
+            "fps": 5,
+            "loop": true
+          },
+          "a_windup": {
+            "row": 2,
+            "frames": 3,
+            "fps": 5,
+            "loop": false
+          },
+          "a": {
+            "row": 3,
+            "frames": 3,
+            "fps": 10,
+            "loop": false
+          },
+          "b_windup": {
+            "row": 4,
+            "frames": 3,
+            "fps": 5,
+            "loop": false
+          },
+          "b": {
+            "row": 5,
+            "frames": 3,
+            "fps": 10,
+            "loop": false
+          },
+          "c_windup": {
+            "row": 6,
+            "frames": 3,
+            "fps": 5,
+            "loop": false
+          },
+          "c": {
+            "row": 7,
+            "frames": 4,
+            "fps": 10,
+            "loop": false
+          },
+          "tired": {
+            "row": 8,
+            "frames": 4,
+            "fps": 4,
+            "loop": true
+          },
+          "hurt": {
+            "row": 9,
+            "frames": 2,
+            "fps": 6,
+            "loop": false
+          },
+          "death": {
+            "row": 10,
+            "frames": 6,
+            "fps": 8,
+            "loop": false
+          }
+        },
+        "note": "emissive overlay (eyes, cores, flames)"
+      }
+    }
+  },
+  "kiteabbot": {
+    "name": "The Kite-Abbot",
+    "kind": "mini-boss: a monk-like robe with nobody in it, sleeves spread on kite spars, a diamond paper face wit",
+    "sheet": "res://assets/enemies/kiteabbot.png",
+    "cell": [
+      80,
+      64
+    ],
+    "columns": 6,
+    "anchor": [
+      40,
+      40
+    ],
+    "facing": "right",
+    "animations": {
+      "rest": {
+        "row": 0,
+        "frames": 4,
+        "fps": 3,
+        "loop": true
+      },
+      "idle": {
+        "row": 1,
+        "frames": 4,
+        "fps": 5,
+        "loop": true
+      },
+      "a_windup": {
+        "row": 2,
+        "frames": 3,
+        "fps": 5,
+        "loop": false
+      },
+      "a": {
+        "row": 3,
+        "frames": 3,
+        "fps": 10,
+        "loop": false
+      },
+      "b_windup": {
+        "row": 4,
+        "frames": 3,
+        "fps": 5,
+        "loop": false
+      },
+      "b": {
+        "row": 5,
+        "frames": 3,
+        "fps": 10,
+        "loop": false
+      },
+      "c_windup": {
+        "row": 6,
+        "frames": 3,
+        "fps": 5,
+        "loop": false
+      },
+      "c": {
+        "row": 7,
+        "frames": 4,
+        "fps": 10,
+        "loop": false
+      },
+      "tired": {
+        "row": 8,
+        "frames": 4,
+        "fps": 4,
+        "loop": true
+      },
+      "hurt": {
+        "row": 9,
+        "frames": 2,
+        "fps": 6,
+        "loop": false
+      },
+      "death": {
+        "row": 10,
+        "frames": 6,
+        "fps": 8,
+        "loop": false
+      }
+    },
+    "hitbox": [
+      26,
+      10,
+      28,
+      30
+    ],
+    "hp_tier": "mini-boss",
+    "contact_damage": false,
+    "behaviour": "Flies on a string from a peg where it slept, 170 px long, and can reach nobody beyond it. Bait it: if a plunge or a sweep would carry it past the end, the string snaps taut, jerks it back and it hangs tangled and open for 3 s.",
+    "fx": {
+      "kiteabbot_slip": {
+        "sheet": "res://assets/enemies/kiteabbot_slip.png",
+        "cell": [
+          16,
+          16
+        ],
+        "anchor": [
+          8,
+          8
+        ],
+        "columns": 4,
+        "animations": {
+          "fly": {
+            "row": 0,
+            "frames": 4,
+            "fps": 10,
+            "loop": true
+          }
+        }
+      },
+      "kiteabbot_glow": {
+        "sheet": "res://assets/enemies/kiteabbot_glow.png",
+        "cell": [
+          80,
+          64
+        ],
+        "anchor": [
+          40,
+          40
+        ],
+        "columns": 6,
+        "animations": {
+          "rest": {
+            "row": 0,
+            "frames": 4,
+            "fps": 3,
+            "loop": true
+          },
+          "idle": {
+            "row": 1,
+            "frames": 4,
+            "fps": 5,
+            "loop": true
+          },
+          "a_windup": {
+            "row": 2,
+            "frames": 3,
+            "fps": 5,
+            "loop": false
+          },
+          "a": {
+            "row": 3,
+            "frames": 3,
+            "fps": 10,
+            "loop": false
+          },
+          "b_windup": {
+            "row": 4,
+            "frames": 3,
+            "fps": 5,
+            "loop": false
+          },
+          "b": {
+            "row": 5,
+            "frames": 3,
+            "fps": 10,
+            "loop": false
+          },
+          "c_windup": {
+            "row": 6,
+            "frames": 3,
+            "fps": 5,
+            "loop": false
+          },
+          "c": {
+            "row": 7,
+            "frames": 4,
+            "fps": 10,
+            "loop": false
+          },
+          "tired": {
+            "row": 8,
+            "frames": 4,
+            "fps": 4,
+            "loop": true
+          },
+          "hurt": {
+            "row": 9,
+            "frames": 2,
+            "fps": 6,
+            "loop": false
+          },
+          "death": {
+            "row": 10,
+            "frames": 6,
+            "fps": 8,
+            "loop": false
+          }
+        },
+        "note": "emissive overlay (eyes, cores, flames)"
+      }
+    }
+  },
+  "weathercock": {
+    "name": "The Weathercock",
+    "kind": "mini-boss: an iron cockerel on one long leg and a pivot foot, a tail like a fan of arrow-less iron pl",
+    "sheet": "res://assets/enemies/weathercock.png",
+    "cell": [
+      80,
+      80
+    ],
+    "columns": 6,
+    "anchor": [
+      38,
+      79
+    ],
+    "facing": "right",
+    "animations": {
+      "rest": {
+        "row": 0,
+        "frames": 4,
+        "fps": 3,
+        "loop": true
+      },
+      "idle": {
+        "row": 1,
+        "frames": 4,
+        "fps": 5,
+        "loop": true
+      },
+      "walk": {
+        "row": 2,
+        "frames": 6,
+        "fps": 8,
+        "loop": true
+      },
+      "a_windup": {
+        "row": 3,
+        "frames": 3,
+        "fps": 5,
+        "loop": false
+      },
+      "a": {
+        "row": 4,
+        "frames": 3,
+        "fps": 10,
+        "loop": false
+      },
+      "b_windup": {
+        "row": 5,
+        "frames": 3,
+        "fps": 5,
+        "loop": false
+      },
+      "b": {
+        "row": 6,
+        "frames": 3,
+        "fps": 10,
+        "loop": false
+      },
+      "c_windup": {
+        "row": 7,
+        "frames": 3,
+        "fps": 5,
+        "loop": false
+      },
+      "c": {
+        "row": 8,
+        "frames": 4,
+        "fps": 10,
+        "loop": false
+      },
+      "tired": {
+        "row": 9,
+        "frames": 4,
+        "fps": 4,
+        "loop": true
+      },
+      "hurt": {
+        "row": 10,
+        "frames": 2,
+        "fps": 6,
+        "loop": false
+      },
+      "death": {
+        "row": 11,
+        "frames": 6,
+        "fps": 8,
+        "loop": false
+      }
+    },
+    "hitbox": [
+      26,
+      31,
+      24,
+      48
+    ],
+    "hp_tier": "mini-boss",
+    "contact_damage": false,
+    "behaviour": "Turns with the wind: every 5 s its pennant swings round, and blows from the side the wind comes from ring off its iron plumage (15 %); from the sheltered side they land in full. The pennant shows the wind and flutters for 1 s before it turns.",
+    "fx": {
+      "weathercock_quill": {
+        "sheet": "res://assets/enemies/weathercock_quill.png",
+        "cell": [
+          16,
+          16
+        ],
+        "anchor": [
+          8,
+          8
+        ],
+        "columns": 3,
+        "animations": {
+          "fly": {
+            "row": 0,
+            "frames": 3,
+            "fps": 10,
+            "loop": true
+          }
+        }
+      },
+      "weathercock_glow": {
+        "sheet": "res://assets/enemies/weathercock_glow.png",
+        "cell": [
+          80,
+          80
+        ],
+        "anchor": [
+          38,
+          79
+        ],
+        "columns": 6,
+        "animations": {
+          "rest": {
+            "row": 0,
+            "frames": 4,
+            "fps": 3,
+            "loop": true
+          },
+          "idle": {
+            "row": 1,
+            "frames": 4,
+            "fps": 5,
+            "loop": true
+          },
+          "walk": {
+            "row": 2,
+            "frames": 6,
+            "fps": 8,
+            "loop": true
+          },
+          "a_windup": {
+            "row": 3,
+            "frames": 3,
+            "fps": 5,
+            "loop": false
+          },
+          "a": {
+            "row": 4,
+            "frames": 3,
+            "fps": 10,
+            "loop": false
+          },
+          "b_windup": {
+            "row": 5,
+            "frames": 3,
+            "fps": 5,
+            "loop": false
+          },
+          "b": {
+            "row": 6,
+            "frames": 3,
+            "fps": 10,
+            "loop": false
+          },
+          "c_windup": {
+            "row": 7,
+            "frames": 3,
+            "fps": 5,
+            "loop": false
+          },
+          "c": {
+            "row": 8,
+            "frames": 4,
+            "fps": 10,
+            "loop": false
+          },
+          "tired": {
+            "row": 9,
+            "frames": 4,
+            "fps": 4,
+            "loop": true
+          },
+          "hurt": {
+            "row": 10,
+            "frames": 2,
+            "fps": 6,
+            "loop": false
+          },
+          "death": {
+            "row": 11,
+            "frames": 6,
+            "fps": 8,
+            "loop": false
+          }
+        },
+        "note": "emissive overlay (eyes, cores, flames)"
+      }
+    }
+  },
+  "cantor": {
+    "name": "Cantor Nine",
+    "kind": "mini-boss: a tall robed singer without arms: nine long brass and bone chimes hang from its shoulders ",
+    "sheet": "res://assets/enemies/cantor.png",
+    "cell": [
+      64,
+      80
+    ],
+    "columns": 6,
+    "anchor": [
+      32,
+      79
+    ],
+    "facing": "right",
+    "animations": {
+      "rest": {
+        "row": 0,
+        "frames": 4,
+        "fps": 3,
+        "loop": true
+      },
+      "idle": {
+        "row": 1,
+        "frames": 4,
+        "fps": 5,
+        "loop": true
+      },
+      "walk": {
+        "row": 2,
+        "frames": 6,
+        "fps": 8,
+        "loop": true
+      },
+      "a_windup": {
+        "row": 3,
+        "frames": 3,
+        "fps": 5,
+        "loop": false
+      },
+      "a": {
+        "row": 4,
+        "frames": 3,
+        "fps": 10,
+        "loop": false
+      },
+      "b_windup": {
+        "row": 5,
+        "frames": 3,
+        "fps": 5,
+        "loop": false
+      },
+      "b": {
+        "row": 6,
+        "frames": 3,
+        "fps": 10,
+        "loop": false
+      },
+      "c_windup": {
+        "row": 7,
+        "frames": 3,
+        "fps": 5,
+        "loop": false
+      },
+      "c": {
+        "row": 8,
+        "frames": 4,
+        "fps": 10,
+        "loop": false
+      },
+      "tired": {
+        "row": 9,
+        "frames": 4,
+        "fps": 4,
+        "loop": true
+      },
+      "hurt": {
+        "row": 10,
+        "frames": 2,
+        "fps": 6,
+        "loop": false
+      },
+      "death": {
+        "row": 11,
+        "frames": 6,
+        "fps": 8,
+        "loop": false
+      }
+    },
+    "hitbox": [
+      21,
+      29,
+      22,
+      50
+    ],
+    "hp_tier": "mini-boss",
+    "contact_damage": false,
+    "behaviour": "Sings a phrase of three notes: three spots light up one after another; then the same spots burst in the same order, half a second apart. Remember it, and dance between.",
+    "fx": {
+      "cantor_chime": {
+        "sheet": "res://assets/enemies/cantor_chime.png",
+        "cell": [
+          48,
+          48
+        ],
+        "anchor": [
+          24,
+          24
+        ],
+        "columns": 3,
+        "animations": {
+          "warn": {
+            "row": 0,
+            "frames": 3,
+            "fps": 10,
+            "loop": false
+          },
+          "burst": {
+            "row": 1,
+            "frames": 3,
+            "fps": 10,
+            "loop": false
+          }
+        }
+      },
+      "cantor_glow": {
+        "sheet": "res://assets/enemies/cantor_glow.png",
+        "cell": [
+          64,
+          80
+        ],
+        "anchor": [
+          32,
+          79
+        ],
+        "columns": 6,
+        "animations": {
+          "rest": {
+            "row": 0,
+            "frames": 4,
+            "fps": 3,
+            "loop": true
+          },
+          "idle": {
+            "row": 1,
+            "frames": 4,
+            "fps": 5,
+            "loop": true
+          },
+          "walk": {
+            "row": 2,
+            "frames": 6,
+            "fps": 8,
+            "loop": true
+          },
+          "a_windup": {
+            "row": 3,
+            "frames": 3,
+            "fps": 5,
+            "loop": false
+          },
+          "a": {
+            "row": 4,
+            "frames": 3,
+            "fps": 10,
+            "loop": false
+          },
+          "b_windup": {
+            "row": 5,
+            "frames": 3,
+            "fps": 5,
+            "loop": false
+          },
+          "b": {
+            "row": 6,
+            "frames": 3,
+            "fps": 10,
+            "loop": false
+          },
+          "c_windup": {
+            "row": 7,
+            "frames": 3,
+            "fps": 5,
+            "loop": false
+          },
+          "c": {
+            "row": 8,
+            "frames": 4,
+            "fps": 10,
+            "loop": false
+          },
+          "tired": {
+            "row": 9,
+            "frames": 4,
+            "fps": 4,
+            "loop": true
+          },
+          "hurt": {
+            "row": 10,
+            "frames": 2,
+            "fps": 6,
+            "loop": false
+          },
+          "death": {
+            "row": 11,
+            "frames": 6,
+            "fps": 8,
+            "loop": false
+          }
+        },
+        "note": "emissive overlay (eyes, cores, flames)"
+      }
+    }
+  },
+  "standard": {
+    "name": "The Last Standard",
+    "kind": "mini-boss: a bearer of four thin arms wrapped in rose cloth strips, a tattered processional banner on",
+    "sheet": "res://assets/enemies/standard.png",
+    "cell": [
+      80,
+      80
+    ],
+    "columns": 6,
+    "anchor": [
+      36,
+      79
+    ],
+    "facing": "right",
+    "animations": {
+      "rest": {
+        "row": 0,
+        "frames": 4,
+        "fps": 3,
+        "loop": true
+      },
+      "idle": {
+        "row": 1,
+        "frames": 4,
+        "fps": 5,
+        "loop": true
+      },
+      "walk": {
+        "row": 2,
+        "frames": 6,
+        "fps": 8,
+        "loop": true
+      },
+      "a_windup": {
+        "row": 3,
+        "frames": 3,
+        "fps": 5,
+        "loop": false
+      },
+      "a": {
+        "row": 4,
+        "frames": 3,
+        "fps": 10,
+        "loop": false
+      },
+      "b_windup": {
+        "row": 5,
+        "frames": 3,
+        "fps": 5,
+        "loop": false
+      },
+      "b": {
+        "row": 6,
+        "frames": 3,
+        "fps": 10,
+        "loop": false
+      },
+      "c_windup": {
+        "row": 7,
+        "frames": 3,
+        "fps": 5,
+        "loop": false
+      },
+      "c": {
+        "row": 8,
+        "frames": 4,
+        "fps": 10,
+        "loop": false
+      },
+      "tired": {
+        "row": 9,
+        "frames": 4,
+        "fps": 4,
+        "loop": true
+      },
+      "hurt": {
+        "row": 10,
+        "frames": 2,
+        "fps": 6,
+        "loop": false
+      },
+      "death": {
+        "row": 11,
+        "frames": 6,
+        "fps": 8,
+        "loop": false
+      }
+    },
+    "hitbox": [
+      24,
+      33,
+      24,
+      46
+    ],
+    "hp_tier": "mini-boss",
+    "contact_damage": false,
+    "behaviour": "Plants its banner: within 80 px of it, it stands its ground and takes 30 %. Lure it away with a leap (it always lands beside you), or strike it eight times by the banner to make it take it up again.",
+    "fx": {
+      "standard_wave": {
+        "sheet": "res://assets/enemies/standard_wave.png",
+        "cell": [
+          24,
+          16
+        ],
+        "anchor": [
+          12,
+          15
+        ],
+        "columns": 4,
+        "animations": {
+          "roll": {
+            "row": 0,
+            "frames": 4,
+            "fps": 10,
+            "loop": true
+          }
+        }
+      },
+      "standard_banner": {
+        "sheet": "res://assets/enemies/standard_banner.png",
+        "cell": [
+          32,
+          64
+        ],
+        "anchor": [
+          16,
+          63
+        ],
+        "columns": 4,
+        "animations": {
+          "stand": {
+            "row": 0,
+            "frames": 4,
+            "fps": 10,
+            "loop": true
+          }
+        }
+      },
+      "standard_glow": {
+        "sheet": "res://assets/enemies/standard_glow.png",
+        "cell": [
+          80,
+          80
+        ],
+        "anchor": [
+          36,
+          79
+        ],
+        "columns": 6,
+        "animations": {
+          "rest": {
+            "row": 0,
+            "frames": 4,
+            "fps": 3,
+            "loop": true
+          },
+          "idle": {
+            "row": 1,
+            "frames": 4,
+            "fps": 5,
+            "loop": true
+          },
+          "walk": {
+            "row": 2,
+            "frames": 6,
+            "fps": 8,
+            "loop": true
+          },
+          "a_windup": {
+            "row": 3,
+            "frames": 3,
+            "fps": 5,
+            "loop": false
+          },
+          "a": {
+            "row": 4,
+            "frames": 3,
+            "fps": 10,
+            "loop": false
+          },
+          "b_windup": {
+            "row": 5,
+            "frames": 3,
+            "fps": 5,
+            "loop": false
+          },
+          "b": {
+            "row": 6,
+            "frames": 3,
+            "fps": 10,
+            "loop": false
+          },
+          "c_windup": {
+            "row": 7,
+            "frames": 3,
+            "fps": 5,
+            "loop": false
+          },
+          "c": {
+            "row": 8,
+            "frames": 4,
+            "fps": 10,
+            "loop": false
+          },
+          "tired": {
+            "row": 9,
+            "frames": 4,
+            "fps": 4,
+            "loop": true
+          },
+          "hurt": {
+            "row": 10,
+            "frames": 2,
+            "fps": 6,
+            "loop": false
+          },
+          "death": {
+            "row": 11,
+            "frames": 6,
+            "fps": 8,
+            "loop": false
+          }
+        },
+        "note": "emissive overlay (eyes, cores, flames)"
+      }
+    }
+  },
+  "heldbreath": {
+    "name": "The Held Breath",
+    "kind": "mini-boss: a round stitched skin bag on two tiny legs and two tiny fists, cheeks full, mouth sewn shu",
+    "sheet": "res://assets/enemies/heldbreath.png",
+    "cell": [
+      96,
+      80
+    ],
+    "columns": 6,
+    "anchor": [
+      48,
+      79
+    ],
+    "facing": "right",
+    "animations": {
+      "rest": {
+        "row": 0,
+        "frames": 4,
+        "fps": 3,
+        "loop": true
+      },
+      "idle": {
+        "row": 1,
+        "frames": 4,
+        "fps": 5,
+        "loop": true
+      },
+      "walk": {
+        "row": 2,
+        "frames": 6,
+        "fps": 8,
+        "loop": true
+      },
+      "a_windup": {
+        "row": 3,
+        "frames": 3,
+        "fps": 5,
+        "loop": false
+      },
+      "a": {
+        "row": 4,
+        "frames": 3,
+        "fps": 10,
+        "loop": false
+      },
+      "b_windup": {
+        "row": 5,
+        "frames": 3,
+        "fps": 5,
+        "loop": false
+      },
+      "b": {
+        "row": 6,
+        "frames": 3,
+        "fps": 10,
+        "loop": false
+      },
+      "c_windup": {
+        "row": 7,
+        "frames": 3,
+        "fps": 5,
+        "loop": false
+      },
+      "c": {
+        "row": 8,
+        "frames": 4,
+        "fps": 10,
+        "loop": false
+      },
+      "tired": {
+        "row": 9,
+        "frames": 4,
+        "fps": 4,
+        "loop": true
+      },
+      "hurt": {
+        "row": 10,
+        "frames": 2,
+        "fps": 6,
+        "loop": false
+      },
+      "death": {
+        "row": 11,
+        "frames": 6,
+        "fps": 8,
+        "loop": false
+      }
+    },
+    "hitbox": [
+      29,
+      43,
+      38,
+      36
+    ],
+    "hp_tier": "mini-boss",
+    "contact_damage": false,
+    "behaviour": "Holds its breath: it swells all the time, and its burst (move c) is as wide as it is full, from 44 to 120 px. Every blow lets a little out: keep at it and the burst stays small. After it, it is a flat empty skin: open.",
+    "fx": {
+      "heldbreath_gust": {
+        "sheet": "res://assets/enemies/heldbreath_gust.png",
+        "cell": [
+          24,
+          24
+        ],
+        "anchor": [
+          12,
+          23
+        ],
+        "columns": 4,
+        "animations": {
+          "roll": {
+            "row": 0,
+            "frames": 4,
+            "fps": 10,
+            "loop": true
+          }
+        }
+      },
+      "heldbreath_glow": {
+        "sheet": "res://assets/enemies/heldbreath_glow.png",
+        "cell": [
+          96,
+          80
+        ],
+        "anchor": [
+          48,
+          79
+        ],
+        "columns": 6,
+        "animations": {
+          "rest": {
+            "row": 0,
+            "frames": 4,
+            "fps": 3,
+            "loop": true
+          },
+          "idle": {
+            "row": 1,
+            "frames": 4,
+            "fps": 5,
+            "loop": true
+          },
+          "walk": {
+            "row": 2,
+            "frames": 6,
+            "fps": 8,
+            "loop": true
+          },
+          "a_windup": {
+            "row": 3,
+            "frames": 3,
+            "fps": 5,
+            "loop": false
+          },
+          "a": {
+            "row": 4,
+            "frames": 3,
+            "fps": 10,
+            "loop": false
+          },
+          "b_windup": {
+            "row": 5,
+            "frames": 3,
+            "fps": 5,
+            "loop": false
+          },
+          "b": {
+            "row": 6,
+            "frames": 3,
+            "fps": 10,
+            "loop": false
+          },
+          "c_windup": {
+            "row": 7,
+            "frames": 3,
+            "fps": 5,
+            "loop": false
+          },
+          "c": {
+            "row": 8,
+            "frames": 4,
+            "fps": 10,
+            "loop": false
+          },
+          "tired": {
+            "row": 9,
+            "frames": 4,
+            "fps": 4,
+            "loop": true
+          },
+          "hurt": {
+            "row": 10,
+            "frames": 2,
+            "fps": 6,
+            "loop": false
+          },
+          "death": {
+            "row": 11,
+            "frames": 6,
+            "fps": 8,
+            "loop": false
+          }
+        },
+        "note": "emissive overlay (eyes, cores, flames)"
+      }
+    }
+  },
+  "saintnobody": {
+    "name": "Saint Nobody",
+    "kind": "mini-boss: an empty gilded vestment standing by itself, a plain ring for a halo, nothing where the fa",
+    "sheet": "res://assets/enemies/saintnobody.png",
+    "cell": [
+      80,
+      80
+    ],
+    "columns": 6,
+    "anchor": [
+      40,
+      79
+    ],
+    "facing": "right",
+    "animations": {
+      "rest": {
+        "row": 0,
+        "frames": 4,
+        "fps": 3,
+        "loop": true
+      },
+      "idle": {
+        "row": 1,
+        "frames": 4,
+        "fps": 5,
+        "loop": true
+      },
+      "walk": {
+        "row": 2,
+        "frames": 6,
+        "fps": 8,
+        "loop": true
+      },
+      "a_windup": {
+        "row": 3,
+        "frames": 3,
+        "fps": 5,
+        "loop": false
+      },
+      "a": {
+        "row": 4,
+        "frames": 3,
+        "fps": 10,
+        "loop": false
+      },
+      "b_windup": {
+        "row": 5,
+        "frames": 3,
+        "fps": 5,
+        "loop": false
+      },
+      "b": {
+        "row": 6,
+        "frames": 3,
+        "fps": 10,
+        "loop": false
+      },
+      "c_windup": {
+        "row": 7,
+        "frames": 3,
+        "fps": 5,
+        "loop": false
+      },
+      "c": {
+        "row": 8,
+        "frames": 4,
+        "fps": 10,
+        "loop": false
+      },
+      "tired": {
+        "row": 9,
+        "frames": 4,
+        "fps": 4,
+        "loop": true
+      },
+      "hurt": {
+        "row": 10,
+        "frames": 2,
+        "fps": 6,
+        "loop": false
+      },
+      "death": {
+        "row": 11,
+        "frames": 6,
+        "fps": 8,
+        "loop": false
+      }
+    },
+    "hitbox": [
+      29,
+      25,
+      22,
+      54
+    ],
+    "hp_tier": "mini-boss",
+    "contact_damage": false,
+    "behaviour": "Six gold hands float round it: each one takes a blow for it, and each one it throws is gone. Without hands it kneels, empty and open, for 4 s until they come back. Strike a thrown hand back and it does not return.",
+    "fx": {
+      "saintnobody_hand": {
+        "sheet": "res://assets/enemies/saintnobody_hand.png",
+        "cell": [
+          16,
+          16
+        ],
+        "anchor": [
+          8,
+          8
+        ],
+        "columns": 4,
+        "animations": {
+          "fly": {
+            "row": 0,
+            "frames": 4,
+            "fps": 10,
+            "loop": true
+          },
+          "orbit": {
+            "row": 1,
+            "frames": 4,
+            "fps": 10,
+            "loop": true
+          }
+        }
+      },
+      "saintnobody_glow": {
+        "sheet": "res://assets/enemies/saintnobody_glow.png",
+        "cell": [
+          80,
+          80
+        ],
+        "anchor": [
+          40,
+          79
+        ],
+        "columns": 6,
+        "animations": {
+          "rest": {
+            "row": 0,
+            "frames": 4,
+            "fps": 3,
+            "loop": true
+          },
+          "idle": {
+            "row": 1,
+            "frames": 4,
+            "fps": 5,
+            "loop": true
+          },
+          "walk": {
+            "row": 2,
+            "frames": 6,
+            "fps": 8,
+            "loop": true
+          },
+          "a_windup": {
+            "row": 3,
+            "frames": 3,
+            "fps": 5,
+            "loop": false
+          },
+          "a": {
+            "row": 4,
+            "frames": 3,
+            "fps": 10,
+            "loop": false
+          },
+          "b_windup": {
+            "row": 5,
+            "frames": 3,
+            "fps": 5,
+            "loop": false
+          },
+          "b": {
+            "row": 6,
+            "frames": 3,
+            "fps": 10,
+            "loop": false
+          },
+          "c_windup": {
+            "row": 7,
+            "frames": 3,
+            "fps": 5,
+            "loop": false
+          },
+          "c": {
+            "row": 8,
+            "frames": 4,
+            "fps": 10,
+            "loop": false
+          },
+          "tired": {
+            "row": 9,
+            "frames": 4,
+            "fps": 4,
+            "loop": true
+          },
+          "hurt": {
+            "row": 10,
+            "frames": 2,
+            "fps": 6,
+            "loop": false
+          },
+          "death": {
+            "row": 11,
+            "frames": 6,
+            "fps": 8,
+            "loop": false
+          }
+        },
+        "note": "emissive overlay (eyes, cores, flames)"
+      }
+    }
+  },
+  "saltwidow": {
+    "name": "The Salt Widow",
+    "kind": "mini-boss: a slim veiled mourner grown out of salt: a lace veil of crystals to the floor, a face of t",
+    "sheet": "res://assets/enemies/saltwidow.png",
+    "cell": [
+      64,
+      80
+    ],
+    "columns": 6,
+    "anchor": [
+      32,
+      79
+    ],
+    "facing": "right",
+    "animations": {
+      "rest": {
+        "row": 0,
+        "frames": 4,
+        "fps": 3,
+        "loop": true
+      },
+      "idle": {
+        "row": 1,
+        "frames": 4,
+        "fps": 5,
+        "loop": true
+      },
+      "walk": {
+        "row": 2,
+        "frames": 6,
+        "fps": 8,
+        "loop": true
+      },
+      "a_windup": {
+        "row": 3,
+        "frames": 3,
+        "fps": 5,
+        "loop": false
+      },
+      "a": {
+        "row": 4,
+        "frames": 3,
+        "fps": 10,
+        "loop": false
+      },
+      "b_windup": {
+        "row": 5,
+        "frames": 3,
+        "fps": 5,
+        "loop": false
+      },
+      "b": {
+        "row": 6,
+        "frames": 3,
+        "fps": 10,
+        "loop": false
+      },
+      "c_windup": {
+        "row": 7,
+        "frames": 3,
+        "fps": 5,
+        "loop": false
+      },
+      "c": {
+        "row": 8,
+        "frames": 4,
+        "fps": 10,
+        "loop": false
+      },
+      "tired": {
+        "row": 9,
+        "frames": 4,
+        "fps": 4,
+        "loop": true
+      },
+      "hurt": {
+        "row": 10,
+        "frames": 2,
+        "fps": 6,
+        "loop": false
+      },
+      "death": {
+        "row": 11,
+        "frames": 6,
+        "fps": 8,
+        "loop": false
+      }
+    },
+    "hitbox": [
+      22,
+      27,
+      20,
+      52
+    ],
+    "hp_tier": "mini-boss",
+    "contact_damage": false,
+    "behaviour": "Leaves herself behind: up to three statues of salt stand on the steps. She turns to salt in one place and steps out of another with a blow all round. The statue she is about to leave by cracks and leaks light first.",
+    "fx": {
+      "saltwidow_tear": {
+        "sheet": "res://assets/enemies/saltwidow_tear.png",
+        "cell": [
+          16,
+          16
+        ],
+        "anchor": [
+          8,
+          8
+        ],
+        "columns": 4,
+        "animations": {
+          "fly": {
+            "row": 0,
+            "frames": 4,
+            "fps": 10,
+            "loop": true
+          }
+        }
+      },
+      "saltwidow_statue": {
+        "sheet": "res://assets/enemies/saltwidow_statue.png",
+        "cell": [
+          48,
+          64
+        ],
+        "anchor": [
+          24,
+          63
+        ],
+        "columns": 4,
+        "animations": {
+          "stand": {
+            "row": 0,
+            "frames": 1,
+            "fps": 10,
+            "loop": true
+          },
+          "crack": {
+            "row": 1,
+            "frames": 3,
+            "fps": 10,
+            "loop": false
+          },
+          "break": {
+            "row": 2,
+            "frames": 4,
+            "fps": 10,
+            "loop": false
+          }
+        }
+      },
+      "saltwidow_glow": {
+        "sheet": "res://assets/enemies/saltwidow_glow.png",
+        "cell": [
+          64,
+          80
+        ],
+        "anchor": [
+          32,
+          79
+        ],
+        "columns": 6,
+        "animations": {
+          "rest": {
+            "row": 0,
+            "frames": 4,
+            "fps": 3,
+            "loop": true
+          },
+          "idle": {
+            "row": 1,
+            "frames": 4,
+            "fps": 5,
+            "loop": true
+          },
+          "walk": {
+            "row": 2,
+            "frames": 6,
+            "fps": 8,
+            "loop": true
+          },
+          "a_windup": {
+            "row": 3,
+            "frames": 3,
+            "fps": 5,
+            "loop": false
+          },
+          "a": {
+            "row": 4,
+            "frames": 3,
+            "fps": 10,
+            "loop": false
+          },
+          "b_windup": {
+            "row": 5,
+            "frames": 3,
+            "fps": 5,
+            "loop": false
+          },
+          "b": {
+            "row": 6,
+            "frames": 3,
+            "fps": 10,
+            "loop": false
+          },
+          "c_windup": {
+            "row": 7,
+            "frames": 3,
+            "fps": 5,
+            "loop": false
+          },
+          "c": {
+            "row": 8,
+            "frames": 4,
+            "fps": 10,
+            "loop": false
+          },
+          "tired": {
+            "row": 9,
+            "frames": 4,
+            "fps": 4,
+            "loop": true
+          },
+          "hurt": {
+            "row": 10,
+            "frames": 2,
+            "fps": 6,
+            "loop": false
+          },
+          "death": {
+            "row": 11,
+            "frames": 6,
+            "fps": 8,
+            "loop": false
+          }
+        },
+        "note": "emissive overlay (eyes, cores, flames)"
+      }
+    }
+  },
+  "sluicejaw": {
+    "name": "Sluicejaw",
+    "kind": "mini-boss: a wide low crab whose shell is a pair of timber and iron lock gates that open down the mid",
+    "sheet": "res://assets/enemies/sluicejaw.png",
+    "cell": [
+      96,
+      64
+    ],
+    "columns": 6,
+    "anchor": [
+      48,
+      63
+    ],
+    "facing": "right",
+    "animations": {
+      "rest": {
+        "row": 0,
+        "frames": 4,
+        "fps": 3,
+        "loop": true
+      },
+      "idle": {
+        "row": 1,
+        "frames": 4,
+        "fps": 5,
+        "loop": true
+      },
+      "walk": {
+        "row": 2,
+        "frames": 6,
+        "fps": 8,
+        "loop": true
+      },
+      "a_windup": {
+        "row": 3,
+        "frames": 3,
+        "fps": 5,
+        "loop": false
+      },
+      "a": {
+        "row": 4,
+        "frames": 3,
+        "fps": 10,
+        "loop": false
+      },
+      "b_windup": {
+        "row": 5,
+        "frames": 3,
+        "fps": 5,
+        "loop": false
+      },
+      "b": {
+        "row": 6,
+        "frames": 3,
+        "fps": 10,
+        "loop": false
+      },
+      "c_windup": {
+        "row": 7,
+        "frames": 3,
+        "fps": 5,
+        "loop": false
+      },
+      "c": {
+        "row": 8,
+        "frames": 4,
+        "fps": 10,
+        "loop": false
+      },
+      "tired": {
+        "row": 9,
+        "frames": 4,
+        "fps": 4,
+        "loop": true
+      },
+      "bare": {
+        "row": 10,
+        "frames": 4,
+        "fps": 5,
+        "loop": true
+      },
+      "hurt": {
+        "row": 11,
+        "frames": 2,
+        "fps": 6,
+        "loop": false
+      },
+      "death": {
+        "row": 12,
+        "frames": 6,
+        "fps": 8,
+        "loop": false
+      }
+    },
+    "hitbox": [
+      24,
+      29,
+      48,
+      34
+    ],
+    "hp_tier": "mini-boss",
+    "contact_damage": false,
+    "behaviour": "Goes with the tide: at high water it is quick and its shell-gates are shut (60 % damage); at low water it is stranded, slow, its gates hanging open on a soft belly (150 %). Listen for the harbour bell. Move c: it opens its gates and rides out on a rush of water.",
+    "fx": {
+      "sluicejaw_jet": {
+        "sheet": "res://assets/enemies/sluicejaw_jet.png",
+        "cell": [
+          16,
+          16
+        ],
+        "anchor": [
+          8,
+          8
+        ],
+        "columns": 4,
+        "animations": {
+          "fly": {
+            "row": 0,
+            "frames": 4,
+            "fps": 10,
+            "loop": true
+          }
+        }
+      },
+      "sluicejaw_glow": {
+        "sheet": "res://assets/enemies/sluicejaw_glow.png",
+        "cell": [
+          96,
+          64
+        ],
+        "anchor": [
+          48,
+          63
+        ],
+        "columns": 6,
+        "animations": {
+          "rest": {
+            "row": 0,
+            "frames": 4,
+            "fps": 3,
+            "loop": true
+          },
+          "idle": {
+            "row": 1,
+            "frames": 4,
+            "fps": 5,
+            "loop": true
+          },
+          "walk": {
+            "row": 2,
+            "frames": 6,
+            "fps": 8,
+            "loop": true
+          },
+          "a_windup": {
+            "row": 3,
+            "frames": 3,
+            "fps": 5,
+            "loop": false
+          },
+          "a": {
+            "row": 4,
+            "frames": 3,
+            "fps": 10,
+            "loop": false
+          },
+          "b_windup": {
+            "row": 5,
+            "frames": 3,
+            "fps": 5,
+            "loop": false
+          },
+          "b": {
+            "row": 6,
+            "frames": 3,
+            "fps": 10,
+            "loop": false
+          },
+          "c_windup": {
+            "row": 7,
+            "frames": 3,
+            "fps": 5,
+            "loop": false
+          },
+          "c": {
+            "row": 8,
+            "frames": 4,
+            "fps": 10,
+            "loop": false
+          },
+          "tired": {
+            "row": 9,
+            "frames": 4,
+            "fps": 4,
+            "loop": true
+          },
+          "bare": {
+            "row": 10,
+            "frames": 4,
+            "fps": 5,
+            "loop": true
+          },
+          "hurt": {
+            "row": 11,
+            "frames": 2,
+            "fps": 6,
+            "loop": false
+          },
+          "death": {
+            "row": 12,
+            "frames": 6,
+            "fps": 8,
+            "loop": false
+          }
+        },
+        "note": "emissive overlay (eyes, cores, flames)"
+      }
+    }
+  },
+  "figurehead": {
+    "name": "The Figurehead",
+    "kind": "mini-boss: the carved wooden woman from a ship's bow, waist up, dragging the broken prow behind her l",
+    "sheet": "res://assets/enemies/figurehead.png",
+    "cell": [
+      96,
+      80
+    ],
+    "columns": 6,
+    "anchor": [
+      44,
+      79
+    ],
+    "facing": "right",
+    "animations": {
+      "rest": {
+        "row": 0,
+        "frames": 4,
+        "fps": 3,
+        "loop": true
+      },
+      "idle": {
+        "row": 1,
+        "frames": 4,
+        "fps": 5,
+        "loop": true
+      },
+      "walk": {
+        "row": 2,
+        "frames": 6,
+        "fps": 8,
+        "loop": true
+      },
+      "a_windup": {
+        "row": 3,
+        "frames": 3,
+        "fps": 5,
+        "loop": false
+      },
+      "a": {
+        "row": 4,
+        "frames": 3,
+        "fps": 10,
+        "loop": false
+      },
+      "b_windup": {
+        "row": 5,
+        "frames": 3,
+        "fps": 5,
+        "loop": false
+      },
+      "b": {
+        "row": 6,
+        "frames": 3,
+        "fps": 10,
+        "loop": false
+      },
+      "c_windup": {
+        "row": 7,
+        "frames": 3,
+        "fps": 5,
+        "loop": false
+      },
+      "c": {
+        "row": 8,
+        "frames": 4,
+        "fps": 10,
+        "loop": false
+      },
+      "tired": {
+        "row": 9,
+        "frames": 4,
+        "fps": 4,
+        "loop": true
+      },
+      "hurt": {
+        "row": 10,
+        "frames": 2,
+        "fps": 6,
+        "loop": false
+      },
+      "death": {
+        "row": 11,
+        "frames": 6,
+        "fps": 8,
+        "loop": false
+      }
+    },
+    "hitbox": [
+      23,
+      33,
+      42,
+      46
+    ],
+    "hp_tier": "mini-boss",
+    "contact_damage": false,
+    "behaviour": "Throws its anchor to a marked spot, then hauls itself there along the chain through whoever stands between. Jump the chain, or strike the anchor while it is stuck: it hauls itself into nothing and falls on its face (stun).",
+    "fx": {
+      "figurehead_splinter": {
+        "sheet": "res://assets/enemies/figurehead_splinter.png",
+        "cell": [
+          24,
+          16
+        ],
+        "anchor": [
+          12,
+          15
+        ],
+        "columns": 4,
+        "animations": {
+          "roll": {
+            "row": 0,
+            "frames": 4,
+            "fps": 10,
+            "loop": true
+          }
+        }
+      },
+      "figurehead_anchor": {
+        "sheet": "res://assets/enemies/figurehead_anchor.png",
+        "cell": [
+          24,
+          24
+        ],
+        "anchor": [
+          12,
+          12
+        ],
+        "columns": 1,
+        "animations": {
+          "fly": {
+            "row": 0,
+            "frames": 1,
+            "fps": 10,
+            "loop": true
+          },
+          "stuck": {
+            "row": 1,
+            "frames": 1,
+            "fps": 10,
+            "loop": false
+          }
+        }
+      },
+      "figurehead_glow": {
+        "sheet": "res://assets/enemies/figurehead_glow.png",
+        "cell": [
+          96,
+          80
+        ],
+        "anchor": [
+          44,
+          79
+        ],
+        "columns": 6,
+        "animations": {
+          "rest": {
+            "row": 0,
+            "frames": 4,
+            "fps": 3,
+            "loop": true
+          },
+          "idle": {
+            "row": 1,
+            "frames": 4,
+            "fps": 5,
+            "loop": true
+          },
+          "walk": {
+            "row": 2,
+            "frames": 6,
+            "fps": 8,
+            "loop": true
+          },
+          "a_windup": {
+            "row": 3,
+            "frames": 3,
+            "fps": 5,
+            "loop": false
+          },
+          "a": {
+            "row": 4,
+            "frames": 3,
+            "fps": 10,
+            "loop": false
+          },
+          "b_windup": {
+            "row": 5,
+            "frames": 3,
+            "fps": 5,
+            "loop": false
+          },
+          "b": {
+            "row": 6,
+            "frames": 3,
+            "fps": 10,
+            "loop": false
+          },
+          "c_windup": {
+            "row": 7,
+            "frames": 3,
+            "fps": 5,
+            "loop": false
+          },
+          "c": {
+            "row": 8,
+            "frames": 4,
+            "fps": 10,
+            "loop": false
+          },
+          "tired": {
+            "row": 9,
+            "frames": 4,
+            "fps": 4,
+            "loop": true
+          },
+          "hurt": {
+            "row": 10,
+            "frames": 2,
+            "fps": 6,
+            "loop": false
+          },
+          "death": {
+            "row": 11,
+            "frames": 6,
+            "fps": 8,
+            "loop": false
+          }
+        },
+        "note": "emissive overlay (eyes, cores, flames)"
+      }
+    }
+  },
+  "divernought": {
+    "name": "Diver Nought",
+    "kind": "mini-boss: an old brass and canvas diving suit with nobody in it: a round helmet with one lit porthol",
+    "sheet": "res://assets/enemies/divernought.png",
+    "cell": [
+      80,
+      80
+    ],
+    "columns": 6,
+    "anchor": [
+      36,
+      79
+    ],
+    "facing": "right",
+    "animations": {
+      "rest": {
+        "row": 0,
+        "frames": 4,
+        "fps": 3,
+        "loop": true
+      },
+      "idle": {
+        "row": 1,
+        "frames": 4,
+        "fps": 5,
+        "loop": true
+      },
+      "walk": {
+        "row": 2,
+        "frames": 6,
+        "fps": 8,
+        "loop": true
+      },
+      "a_windup": {
+        "row": 3,
+        "frames": 3,
+        "fps": 5,
+        "loop": false
+      },
+      "a": {
+        "row": 4,
+        "frames": 3,
+        "fps": 10,
+        "loop": false
+      },
+      "b_windup": {
+        "row": 5,
+        "frames": 3,
+        "fps": 5,
+        "loop": false
+      },
+      "b": {
+        "row": 6,
+        "frames": 3,
+        "fps": 10,
+        "loop": false
+      },
+      "c_windup": {
+        "row": 7,
+        "frames": 3,
+        "fps": 5,
+        "loop": false
+      },
+      "c": {
+        "row": 8,
+        "frames": 4,
+        "fps": 10,
+        "loop": false
+      },
+      "tired": {
+        "row": 9,
+        "frames": 4,
+        "fps": 4,
+        "loop": true
+      },
+      "hurt": {
+        "row": 10,
+        "frames": 2,
+        "fps": 6,
+        "loop": false
+      },
+      "death": {
+        "row": 11,
+        "frames": 6,
+        "fps": 8,
+        "loop": false
+      }
+    },
+    "hitbox": [
+      23,
+      27,
+      26,
+      52
+    ],
+    "hp_tier": "mini-boss",
+    "contact_damage": false,
+    "behaviour": "Lets slow bubbles rise from its helmet towards everyone. A bubble closes round whoever it touches and carries them up for 1.6 s, helpless in the way of its next blow; a slash bursts a bubble, before or from inside.",
+    "fx": {
+      "divernought_silt": {
+        "sheet": "res://assets/enemies/divernought_silt.png",
+        "cell": [
+          24,
+          16
+        ],
+        "anchor": [
+          12,
+          15
+        ],
+        "columns": 4,
+        "animations": {
+          "roll": {
+            "row": 0,
+            "frames": 4,
+            "fps": 10,
+            "loop": true
+          }
+        }
+      },
+      "divernought_bubble": {
+        "sheet": "res://assets/enemies/divernought_bubble.png",
+        "cell": [
+          32,
+          32
+        ],
+        "anchor": [
+          16,
+          16
+        ],
+        "columns": 4,
+        "animations": {
+          "fly": {
+            "row": 0,
+            "frames": 4,
+            "fps": 10,
+            "loop": true
+          }
+        }
+      },
+      "divernought_glow": {
+        "sheet": "res://assets/enemies/divernought_glow.png",
+        "cell": [
+          80,
+          80
+        ],
+        "anchor": [
+          36,
+          79
+        ],
+        "columns": 6,
+        "animations": {
+          "rest": {
+            "row": 0,
+            "frames": 4,
+            "fps": 3,
+            "loop": true
+          },
+          "idle": {
+            "row": 1,
+            "frames": 4,
+            "fps": 5,
+            "loop": true
+          },
+          "walk": {
+            "row": 2,
+            "frames": 6,
+            "fps": 8,
+            "loop": true
+          },
+          "a_windup": {
+            "row": 3,
+            "frames": 3,
+            "fps": 5,
+            "loop": false
+          },
+          "a": {
+            "row": 4,
+            "frames": 3,
+            "fps": 10,
+            "loop": false
+          },
+          "b_windup": {
+            "row": 5,
+            "frames": 3,
+            "fps": 5,
+            "loop": false
+          },
+          "b": {
+            "row": 6,
+            "frames": 3,
+            "fps": 10,
+            "loop": false
+          },
+          "c_windup": {
+            "row": 7,
+            "frames": 3,
+            "fps": 5,
+            "loop": false
+          },
+          "c": {
+            "row": 8,
+            "frames": 4,
+            "fps": 10,
+            "loop": false
+          },
+          "tired": {
+            "row": 9,
+            "frames": 4,
+            "fps": 4,
+            "loop": true
+          },
+          "hurt": {
+            "row": 10,
+            "frames": 2,
+            "fps": 6,
+            "loop": false
+          },
+          "death": {
+            "row": 11,
+            "frames": 6,
+            "fps": 8,
+            "loop": false
+          }
+        },
+        "note": "emissive overlay (eyes, cores, flames)"
+      }
+    }
+  },
+  "stairwright": {
+    "name": "The Stairwright",
+    "kind": "mini-boss: a mason built like a flight of steps: each shoulder a stair higher than the other, a slate",
+    "sheet": "res://assets/enemies/stairwright.png",
+    "cell": [
+      80,
+      80
+    ],
+    "columns": 6,
+    "anchor": [
+      36,
+      79
+    ],
+    "facing": "right",
+    "animations": {
+      "rest": {
+        "row": 0,
+        "frames": 4,
+        "fps": 3,
+        "loop": true
+      },
+      "idle": {
+        "row": 1,
+        "frames": 4,
+        "fps": 5,
+        "loop": true
+      },
+      "walk": {
+        "row": 2,
+        "frames": 6,
+        "fps": 8,
+        "loop": true
+      },
+      "a_windup": {
+        "row": 3,
+        "frames": 3,
+        "fps": 5,
+        "loop": false
+      },
+      "a": {
+        "row": 4,
+        "frames": 3,
+        "fps": 10,
+        "loop": false
+      },
+      "b_windup": {
+        "row": 5,
+        "frames": 3,
+        "fps": 5,
+        "loop": false
+      },
+      "b": {
+        "row": 6,
+        "frames": 3,
+        "fps": 10,
+        "loop": false
+      },
+      "c_windup": {
+        "row": 7,
+        "frames": 3,
+        "fps": 5,
+        "loop": false
+      },
+      "c": {
+        "row": 8,
+        "frames": 4,
+        "fps": 10,
+        "loop": false
+      },
+      "tired": {
+        "row": 9,
+        "frames": 4,
+        "fps": 4,
+        "loop": true
+      },
+      "hurt": {
+        "row": 10,
+        "frames": 2,
+        "fps": 6,
+        "loop": false
+      },
+      "death": {
+        "row": 11,
+        "frames": 6,
+        "fps": 8,
+        "loop": false
+      }
+    },
+    "hitbox": [
+      22,
+      29,
+      28,
+      50
+    ],
+    "hp_tier": "mini-boss",
+    "contact_damage": false,
+    "behaviour": "Mixes heavy mortar: whoever its trowel hits (move c) is heavy for 4 s: short jumps, slow feet. A dash shakes it off. Then its steps come up out of the floor in a row (move b), and those want jumping.",
+    "fx": {
+      "stairwright_step": {
+        "sheet": "res://assets/enemies/stairwright_step.png",
+        "cell": [
+          24,
+          40
+        ],
+        "anchor": [
+          12,
+          39
+        ],
+        "columns": 4,
+        "animations": {
+          "warn": {
+            "row": 0,
+            "frames": 3,
+            "fps": 10,
+            "loop": false
+          },
+          "rise": {
+            "row": 1,
+            "frames": 4,
+            "fps": 10,
+            "loop": false
+          }
+        }
+      },
+      "stairwright_glow": {
+        "sheet": "res://assets/enemies/stairwright_glow.png",
+        "cell": [
+          80,
+          80
+        ],
+        "anchor": [
+          36,
+          79
+        ],
+        "columns": 6,
+        "animations": {
+          "rest": {
+            "row": 0,
+            "frames": 4,
+            "fps": 3,
+            "loop": true
+          },
+          "idle": {
+            "row": 1,
+            "frames": 4,
+            "fps": 5,
+            "loop": true
+          },
+          "walk": {
+            "row": 2,
+            "frames": 6,
+            "fps": 8,
+            "loop": true
+          },
+          "a_windup": {
+            "row": 3,
+            "frames": 3,
+            "fps": 5,
+            "loop": false
+          },
+          "a": {
+            "row": 4,
+            "frames": 3,
+            "fps": 10,
+            "loop": false
+          },
+          "b_windup": {
+            "row": 5,
+            "frames": 3,
+            "fps": 5,
+            "loop": false
+          },
+          "b": {
+            "row": 6,
+            "frames": 3,
+            "fps": 10,
+            "loop": false
+          },
+          "c_windup": {
+            "row": 7,
+            "frames": 3,
+            "fps": 5,
+            "loop": false
+          },
+          "c": {
+            "row": 8,
+            "frames": 4,
+            "fps": 10,
+            "loop": false
+          },
+          "tired": {
+            "row": 9,
+            "frames": 4,
+            "fps": 4,
+            "loop": true
+          },
+          "hurt": {
+            "row": 10,
+            "frames": 2,
+            "fps": 6,
+            "loop": false
+          },
+          "death": {
+            "row": 11,
+            "frames": 6,
+            "fps": 8,
+            "loop": false
+          }
+        },
+        "note": "emissive overlay (eyes, cores, flames)"
+      }
+    }
+  },
+  "upstairs": {
+    "name": "The Upstairs Neighbour",
+    "kind": "mini-boss: a stooped tenant in a nightshirt and slippers, a long broom, night-cap that hangs the wron",
+    "sheet": "res://assets/enemies/upstairs.png",
+    "cell": [
+      64,
+      80
+    ],
+    "columns": 6,
+    "anchor": [
+      32,
+      79
+    ],
+    "facing": "right",
+    "animations": {
+      "rest": {
+        "row": 0,
+        "frames": 4,
+        "fps": 3,
+        "loop": true
+      },
+      "idle": {
+        "row": 1,
+        "frames": 4,
+        "fps": 5,
+        "loop": true
+      },
+      "walk": {
+        "row": 2,
+        "frames": 6,
+        "fps": 8,
+        "loop": true
+      },
+      "a_windup": {
+        "row": 3,
+        "frames": 3,
+        "fps": 5,
+        "loop": false
+      },
+      "a": {
+        "row": 4,
+        "frames": 3,
+        "fps": 10,
+        "loop": false
+      },
+      "b_windup": {
+        "row": 5,
+        "frames": 3,
+        "fps": 5,
+        "loop": false
+      },
+      "b": {
+        "row": 6,
+        "frames": 3,
+        "fps": 10,
+        "loop": false
+      },
+      "c_windup": {
+        "row": 7,
+        "frames": 3,
+        "fps": 5,
+        "loop": false
+      },
+      "c": {
+        "row": 8,
+        "frames": 4,
+        "fps": 10,
+        "loop": false
+      },
+      "tired": {
+        "row": 9,
+        "frames": 4,
+        "fps": 4,
+        "loop": true
+      },
+      "hurt": {
+        "row": 10,
+        "frames": 2,
+        "fps": 6,
+        "loop": false
+      },
+      "death": {
+        "row": 11,
+        "frames": 6,
+        "fps": 8,
+        "loop": false
+      }
+    },
+    "hitbox": [
+      22,
+      31,
+      20,
+      48
+    ],
+    "hp_tier": "mini-boss",
+    "contact_damage": false,
+    "behaviour": "Lives on the ceiling: falls *up*, stamps about overhead (plaster comes down on marked spots, three stamps), then falls back down onto a marked spot next to someone, broom first. While it is up there jump-slashes and shots still reach it, and one knocks it down.",
+    "fx": {
+      "upstairs_plaster": {
+        "sheet": "res://assets/enemies/upstairs_plaster.png",
+        "cell": [
+          24,
+          24
+        ],
+        "anchor": [
+          12,
+          23
+        ],
+        "columns": 3,
+        "animations": {
+          "warn": {
+            "row": 0,
+            "frames": 2,
+            "fps": 10,
+            "loop": false
+          },
+          "fall": {
+            "row": 1,
+            "frames": 3,
+            "fps": 10,
+            "loop": false
+          }
+        }
+      },
+      "upstairs_glow": {
+        "sheet": "res://assets/enemies/upstairs_glow.png",
+        "cell": [
+          64,
+          80
+        ],
+        "anchor": [
+          32,
+          79
+        ],
+        "columns": 6,
+        "animations": {
+          "rest": {
+            "row": 0,
+            "frames": 4,
+            "fps": 3,
+            "loop": true
+          },
+          "idle": {
+            "row": 1,
+            "frames": 4,
+            "fps": 5,
+            "loop": true
+          },
+          "walk": {
+            "row": 2,
+            "frames": 6,
+            "fps": 8,
+            "loop": true
+          },
+          "a_windup": {
+            "row": 3,
+            "frames": 3,
+            "fps": 5,
+            "loop": false
+          },
+          "a": {
+            "row": 4,
+            "frames": 3,
+            "fps": 10,
+            "loop": false
+          },
+          "b_windup": {
+            "row": 5,
+            "frames": 3,
+            "fps": 5,
+            "loop": false
+          },
+          "b": {
+            "row": 6,
+            "frames": 3,
+            "fps": 10,
+            "loop": false
+          },
+          "c_windup": {
+            "row": 7,
+            "frames": 3,
+            "fps": 5,
+            "loop": false
+          },
+          "c": {
+            "row": 8,
+            "frames": 4,
+            "fps": 10,
+            "loop": false
+          },
+          "tired": {
+            "row": 9,
+            "frames": 4,
+            "fps": 4,
+            "loop": true
+          },
+          "hurt": {
+            "row": 10,
+            "frames": 2,
+            "fps": 6,
+            "loop": false
+          },
+          "death": {
+            "row": 11,
+            "frames": 6,
+            "fps": 8,
+            "loop": false
+          }
+        },
+        "note": "emissive overlay (eyes, cores, flames)"
+      }
+    }
+  },
+  "linewalker": {
+    "name": "The Linewalker",
+    "kind": "mini-boss: a tall thin walker on slippered points, holding a balancing pole wider than it is high wit",
+    "sheet": "res://assets/enemies/linewalker.png",
+    "cell": [
+      96,
+      80
+    ],
+    "columns": 6,
+    "anchor": [
+      48,
+      79
+    ],
+    "facing": "right",
+    "animations": {
+      "rest": {
+        "row": 0,
+        "frames": 4,
+        "fps": 3,
+        "loop": true
+      },
+      "idle": {
+        "row": 1,
+        "frames": 4,
+        "fps": 5,
+        "loop": true
+      },
+      "walk": {
+        "row": 2,
+        "frames": 6,
+        "fps": 8,
+        "loop": true
+      },
+      "a_windup": {
+        "row": 3,
+        "frames": 3,
+        "fps": 5,
+        "loop": false
+      },
+      "a": {
+        "row": 4,
+        "frames": 3,
+        "fps": 10,
+        "loop": false
+      },
+      "b_windup": {
+        "row": 5,
+        "frames": 3,
+        "fps": 5,
+        "loop": false
+      },
+      "b": {
+        "row": 6,
+        "frames": 3,
+        "fps": 10,
+        "loop": false
+      },
+      "c_windup": {
+        "row": 7,
+        "frames": 3,
+        "fps": 5,
+        "loop": false
+      },
+      "c": {
+        "row": 8,
+        "frames": 4,
+        "fps": 10,
+        "loop": false
+      },
+      "tired": {
+        "row": 9,
+        "frames": 4,
+        "fps": 4,
+        "loop": true
+      },
+      "lean": {
+        "row": 10,
+        "frames": 4,
+        "fps": 5,
+        "loop": true
+      },
+      "hurt": {
+        "row": 11,
+        "frames": 2,
+        "fps": 6,
+        "loop": false
+      },
+      "death": {
+        "row": 12,
+        "frames": 6,
+        "fps": 8,
+        "loop": false
+      }
+    },
+    "hitbox": [
+      39,
+      29,
+      18,
+      50
+    ],
+    "hp_tier": "mini-boss",
+    "contact_damage": false,
+    "behaviour": "Keeps its balance: blows from one side tip it further that way and blows from the other set it straight. Five more from one side than from the other and it goes over: down for 3.5 s. It leans to show how far. With a friend, stand on the same side.",
+    "fx": {
+      "linewalker_bob": {
+        "sheet": "res://assets/enemies/linewalker_bob.png",
+        "cell": [
+          16,
+          16
+        ],
+        "anchor": [
+          8,
+          8
+        ],
+        "columns": 3,
+        "animations": {
+          "fly": {
+            "row": 0,
+            "frames": 3,
+            "fps": 10,
+            "loop": true
+          }
+        }
+      },
+      "linewalker_glow": {
+        "sheet": "res://assets/enemies/linewalker_glow.png",
+        "cell": [
+          96,
+          80
+        ],
+        "anchor": [
+          48,
+          79
+        ],
+        "columns": 6,
+        "animations": {
+          "rest": {
+            "row": 0,
+            "frames": 4,
+            "fps": 3,
+            "loop": true
+          },
+          "idle": {
+            "row": 1,
+            "frames": 4,
+            "fps": 5,
+            "loop": true
+          },
+          "walk": {
+            "row": 2,
+            "frames": 6,
+            "fps": 8,
+            "loop": true
+          },
+          "a_windup": {
+            "row": 3,
+            "frames": 3,
+            "fps": 5,
+            "loop": false
+          },
+          "a": {
+            "row": 4,
+            "frames": 3,
+            "fps": 10,
+            "loop": false
+          },
+          "b_windup": {
+            "row": 5,
+            "frames": 3,
+            "fps": 5,
+            "loop": false
+          },
+          "b": {
+            "row": 6,
+            "frames": 3,
+            "fps": 10,
+            "loop": false
+          },
+          "c_windup": {
+            "row": 7,
+            "frames": 3,
+            "fps": 5,
+            "loop": false
+          },
+          "c": {
+            "row": 8,
+            "frames": 4,
+            "fps": 10,
+            "loop": false
+          },
+          "tired": {
+            "row": 9,
+            "frames": 4,
+            "fps": 4,
+            "loop": true
+          },
+          "lean": {
+            "row": 10,
+            "frames": 4,
+            "fps": 5,
+            "loop": true
+          },
+          "hurt": {
+            "row": 11,
+            "frames": 2,
+            "fps": 6,
+            "loop": false
+          },
+          "death": {
+            "row": 12,
+            "frames": 6,
+            "fps": 8,
+            "loop": false
+          }
+        },
+        "note": "emissive overlay (eyes, cores, flames)"
+      }
+    }
+  },
+  "deadweight": {
+    "name": "Deadweight",
+    "kind": "mini-boss: a huge plumb bob of dull lead with a sleepy heavy face cast into it, a pewter collar, stub",
+    "sheet": "res://assets/enemies/deadweight.png",
+    "cell": [
+      80,
+      80
+    ],
+    "columns": 6,
+    "anchor": [
+      40,
+      60
+    ],
+    "facing": "right",
+    "animations": {
+      "rest": {
+        "row": 0,
+        "frames": 4,
+        "fps": 3,
+        "loop": true
+      },
+      "idle": {
+        "row": 1,
+        "frames": 4,
+        "fps": 5,
+        "loop": true
+      },
+      "a_windup": {
+        "row": 2,
+        "frames": 3,
+        "fps": 5,
+        "loop": false
+      },
+      "a": {
+        "row": 3,
+        "frames": 3,
+        "fps": 10,
+        "loop": false
+      },
+      "b_windup": {
+        "row": 4,
+        "frames": 3,
+        "fps": 5,
+        "loop": false
+      },
+      "b": {
+        "row": 5,
+        "frames": 3,
+        "fps": 10,
+        "loop": false
+      },
+      "c_windup": {
+        "row": 6,
+        "frames": 3,
+        "fps": 5,
+        "loop": false
+      },
+      "c": {
+        "row": 7,
+        "frames": 4,
+        "fps": 10,
+        "loop": false
+      },
+      "tired": {
+        "row": 8,
+        "frames": 4,
+        "fps": 4,
+        "loop": true
+      },
+      "hurt": {
+        "row": 9,
+        "frames": 2,
+        "fps": 6,
+        "loop": false
+      },
+      "death": {
+        "row": 10,
+        "frames": 6,
+        "fps": 8,
+        "loop": false
+      }
+    },
+    "hitbox": [
+      20,
+      18,
+      40,
+      42
+    ],
+    "hp_tier": "mini-boss",
+    "contact_damage": false,
+    "behaviour": "Swings: a great pendulum across the hall, three passes, low enough to hit and to be jumped over, fastest in the middle, hanging still for a moment at each end: that is when it is open.",
+    "fx": {
+      "deadweight_wave": {
+        "sheet": "res://assets/enemies/deadweight_wave.png",
+        "cell": [
+          24,
+          16
+        ],
+        "anchor": [
+          12,
+          15
+        ],
+        "columns": 4,
+        "animations": {
+          "roll": {
+            "row": 0,
+            "frames": 4,
+            "fps": 10,
+            "loop": true
+          }
+        }
+      },
+      "deadweight_glow": {
+        "sheet": "res://assets/enemies/deadweight_glow.png",
+        "cell": [
+          80,
+          80
+        ],
+        "anchor": [
+          40,
+          60
+        ],
+        "columns": 6,
+        "animations": {
+          "rest": {
+            "row": 0,
+            "frames": 4,
+            "fps": 3,
+            "loop": true
+          },
+          "idle": {
+            "row": 1,
+            "frames": 4,
+            "fps": 5,
+            "loop": true
+          },
+          "a_windup": {
+            "row": 2,
+            "frames": 3,
+            "fps": 5,
+            "loop": false
+          },
+          "a": {
+            "row": 3,
+            "frames": 3,
+            "fps": 10,
+            "loop": false
+          },
+          "b_windup": {
+            "row": 4,
+            "frames": 3,
+            "fps": 5,
+            "loop": false
+          },
+          "b": {
+            "row": 5,
+            "frames": 3,
+            "fps": 10,
+            "loop": false
+          },
+          "c_windup": {
+            "row": 6,
+            "frames": 3,
+            "fps": 5,
+            "loop": false
+          },
+          "c": {
+            "row": 7,
+            "frames": 4,
+            "fps": 10,
+            "loop": false
+          },
+          "tired": {
+            "row": 8,
+            "frames": 4,
+            "fps": 4,
+            "loop": true
+          },
+          "hurt": {
+            "row": 9,
+            "frames": 2,
+            "fps": 6,
+            "loop": false
+          },
+          "death": {
+            "row": 10,
+            "frames": 6,
+            "fps": 8,
+            "loop": false
+          }
+        },
+        "note": "emissive overlay (eyes, cores, flames)"
+      }
+    }
+  },
+  "cutpurse": {
+    "name": "Cutpurse Newt",
+    "kind": "rare foe (flee)",
+    "sheet": "res://assets/enemies/cutpurse.png",
+    "cell": [
+      32,
+      32
+    ],
+    "columns": 6,
+    "anchor": [
+      16,
+      31
+    ],
+    "facing": "right",
+    "animations": {
+      "idle": {
+        "row": 0,
+        "frames": 4,
+        "fps": 5,
+        "loop": true
+      },
+      "move": {
+        "row": 1,
+        "frames": 6,
+        "fps": 12,
+        "loop": true
+      },
+      "act": {
+        "row": 2,
+        "frames": 3,
+        "fps": 6,
+        "loop": false
+      },
+      "hurt": {
+        "row": 3,
+        "frames": 2,
+        "fps": 6,
+        "loop": false
+      },
+      "death": {
+        "row": 4,
+        "frames": 5,
+        "fps": 8,
+        "loop": false
+      }
+    },
+    "hitbox": [
+      8,
+      17,
+      16,
+      14
+    ],
+    "hp_tier": "rare",
+    "contact_damage": false,
+    "behaviour": "a slim upright newt hugging a patched purse as big as itself, ribbon tail, one gold tooth",
+    "fx": {
+      "cutpurse_glow": {
+        "sheet": "res://assets/enemies/cutpurse_glow.png",
+        "cell": [
+          32,
+          32
+        ],
+        "anchor": [
+          16,
+          31
+        ],
+        "columns": 6,
+        "animations": {
+          "idle": {
+            "row": 0,
+            "frames": 4,
+            "fps": 5,
+            "loop": true
+          },
+          "move": {
+            "row": 1,
+            "frames": 6,
+            "fps": 12,
+            "loop": true
+          },
+          "act": {
+            "row": 2,
+            "frames": 3,
+            "fps": 6,
+            "loop": false
+          },
+          "hurt": {
+            "row": 3,
+            "frames": 2,
+            "fps": 6,
+            "loop": false
+          },
+          "death": {
+            "row": 4,
+            "frames": 5,
+            "fps": 8,
+            "loop": false
+          }
+        },
+        "note": "emissive overlay (eyes, cores, flames)"
+      }
+    }
+  },
+  "mosswink": {
+    "name": "Mosswink",
+    "kind": "rare foe (hide)",
+    "sheet": "res://assets/enemies/mosswink.png",
+    "cell": [
+      32,
+      32
+    ],
+    "columns": 6,
+    "anchor": [
+      16,
+      31
+    ],
+    "facing": "right",
+    "animations": {
+      "hidden": {
+        "row": 0,
+        "frames": 4,
+        "fps": 3,
+        "loop": true
+      },
+      "idle": {
+        "row": 1,
+        "frames": 4,
+        "fps": 5,
+        "loop": true
+      },
+      "move": {
+        "row": 2,
+        "frames": 6,
+        "fps": 12,
+        "loop": true
+      },
+      "act": {
+        "row": 3,
+        "frames": 3,
+        "fps": 6,
+        "loop": false
+      },
+      "hurt": {
+        "row": 4,
+        "frames": 2,
+        "fps": 6,
+        "loop": false
+      },
+      "death": {
+        "row": 5,
+        "frames": 5,
+        "fps": 8,
+        "loop": false
+      }
+    },
+    "hitbox": [
+      8,
+      17,
+      16,
+      14
+    ],
+    "hp_tier": "rare",
+    "contact_damage": false,
+    "behaviour": "a tussock of moss that is one big shut eye; opened: a round amber eye with lashes of grass, four tiny toes",
+    "fx": {
+      "mosswink_glow": {
+        "sheet": "res://assets/enemies/mosswink_glow.png",
+        "cell": [
+          32,
+          32
+        ],
+        "anchor": [
+          16,
+          31
+        ],
+        "columns": 6,
+        "animations": {
+          "hidden": {
+            "row": 0,
+            "frames": 4,
+            "fps": 3,
+            "loop": true
+          },
+          "idle": {
+            "row": 1,
+            "frames": 4,
+            "fps": 5,
+            "loop": true
+          },
+          "move": {
+            "row": 2,
+            "frames": 6,
+            "fps": 12,
+            "loop": true
+          },
+          "act": {
+            "row": 3,
+            "frames": 3,
+            "fps": 6,
+            "loop": false
+          },
+          "hurt": {
+            "row": 4,
+            "frames": 2,
+            "fps": 6,
+            "loop": false
+          },
+          "death": {
+            "row": 5,
+            "frames": 5,
+            "fps": 8,
+            "loop": false
+          }
+        },
+        "note": "emissive overlay (eyes, cores, flames)"
+      }
+    }
+  },
+  "crumbcaller": {
+    "name": "Crumbcaller",
+    "kind": "rare foe (call)",
+    "sheet": "res://assets/enemies/crumbcaller.png",
+    "cell": [
+      32,
+      32
+    ],
+    "columns": 6,
+    "anchor": [
+      16,
+      31
+    ],
+    "facing": "right",
+    "animations": {
+      "idle": {
+        "row": 0,
+        "frames": 4,
+        "fps": 5,
+        "loop": true
+      },
+      "move": {
+        "row": 1,
+        "frames": 6,
+        "fps": 12,
+        "loop": true
+      },
+      "act": {
+        "row": 2,
+        "frames": 3,
+        "fps": 6,
+        "loop": false
+      },
+      "hurt": {
+        "row": 3,
+        "frames": 2,
+        "fps": 6,
+        "loop": false
+      },
+      "death": {
+        "row": 4,
+        "frames": 5,
+        "fps": 8,
+        "loop": false
+      }
+    },
+    "hitbox": [
+      8,
+      11,
+      16,
+      20
+    ],
+    "hp_tier": "rare",
+    "contact_damage": false,
+    "behaviour": "a stooped little beggar-bird in a sack coat with a crust on a string round its neck and a wooden whistle",
+    "fx": {
+      "crumbcaller_glow": {
+        "sheet": "res://assets/enemies/crumbcaller_glow.png",
+        "cell": [
+          32,
+          32
+        ],
+        "anchor": [
+          16,
+          31
+        ],
+        "columns": 6,
+        "animations": {
+          "idle": {
+            "row": 0,
+            "frames": 4,
+            "fps": 5,
+            "loop": true
+          },
+          "move": {
+            "row": 1,
+            "frames": 6,
+            "fps": 12,
+            "loop": true
+          },
+          "act": {
+            "row": 2,
+            "frames": 3,
+            "fps": 6,
+            "loop": false
+          },
+          "hurt": {
+            "row": 3,
+            "frames": 2,
+            "fps": 6,
+            "loop": false
+          },
+          "death": {
+            "row": 4,
+            "frames": 5,
+            "fps": 8,
+            "loop": false
+          }
+        },
+        "note": "emissive overlay (eyes, cores, flames)"
+      }
+    }
+  },
+  "glasshare": {
+    "name": "Glass Hare",
+    "kind": "rare foe (flee)",
+    "sheet": "res://assets/enemies/glasshare.png",
+    "cell": [
+      32,
+      32
+    ],
+    "columns": 6,
+    "anchor": [
+      16,
+      31
+    ],
+    "facing": "right",
+    "animations": {
+      "idle": {
+        "row": 0,
+        "frames": 4,
+        "fps": 5,
+        "loop": true
+      },
+      "move": {
+        "row": 1,
+        "frames": 6,
+        "fps": 12,
+        "loop": true
+      },
+      "act": {
+        "row": 2,
+        "frames": 3,
+        "fps": 6,
+        "loop": false
+      },
+      "hurt": {
+        "row": 3,
+        "frames": 2,
+        "fps": 6,
+        "loop": false
+      },
+      "death": {
+        "row": 4,
+        "frames": 5,
+        "fps": 8,
+        "loop": false
+      }
+    },
+    "hitbox": [
+      7,
+      15,
+      18,
+      16
+    ],
+    "hp_tier": "rare",
+    "contact_damage": false,
+    "behaviour": "a hare of clear blue glass, ears twice as long as the body, a spark running about inside",
+    "fx": {
+      "glasshare_glow": {
+        "sheet": "res://assets/enemies/glasshare_glow.png",
+        "cell": [
+          32,
+          32
+        ],
+        "anchor": [
+          16,
+          31
+        ],
+        "columns": 6,
+        "animations": {
+          "idle": {
+            "row": 0,
+            "frames": 4,
+            "fps": 5,
+            "loop": true
+          },
+          "move": {
+            "row": 1,
+            "frames": 6,
+            "fps": 12,
+            "loop": true
+          },
+          "act": {
+            "row": 2,
+            "frames": 3,
+            "fps": 6,
+            "loop": false
+          },
+          "hurt": {
+            "row": 3,
+            "frames": 2,
+            "fps": 6,
+            "loop": false
+          },
+          "death": {
+            "row": 4,
+            "frames": 5,
+            "fps": 8,
+            "loop": false
+          }
+        },
+        "note": "emissive overlay (eyes, cores, flames)"
+      }
+    }
+  },
+  "stillshard": {
+    "name": "Stillshard",
+    "kind": "rare foe (hide)",
+    "sheet": "res://assets/enemies/stillshard.png",
+    "cell": [
+      32,
+      32
+    ],
+    "columns": 6,
+    "anchor": [
+      16,
+      31
+    ],
+    "facing": "right",
+    "animations": {
+      "hidden": {
+        "row": 0,
+        "frames": 4,
+        "fps": 3,
+        "loop": true
+      },
+      "idle": {
+        "row": 1,
+        "frames": 4,
+        "fps": 5,
+        "loop": true
+      },
+      "move": {
+        "row": 2,
+        "frames": 6,
+        "fps": 12,
+        "loop": true
+      },
+      "act": {
+        "row": 3,
+        "frames": 3,
+        "fps": 6,
+        "loop": false
+      },
+      "hurt": {
+        "row": 4,
+        "frames": 2,
+        "fps": 6,
+        "loop": false
+      },
+      "death": {
+        "row": 5,
+        "frames": 5,
+        "fps": 8,
+        "loop": false
+      }
+    },
+    "hitbox": [
+      8,
+      13,
+      16,
+      18
+    ],
+    "hp_tier": "rare",
+    "contact_damage": false,
+    "behaviour": "three crystal spikes like any others; opened: two slab hands part them on a shy rose face",
+    "fx": {
+      "stillshard_glow": {
+        "sheet": "res://assets/enemies/stillshard_glow.png",
+        "cell": [
+          32,
+          32
+        ],
+        "anchor": [
+          16,
+          31
+        ],
+        "columns": 6,
+        "animations": {
+          "hidden": {
+            "row": 0,
+            "frames": 4,
+            "fps": 3,
+            "loop": true
+          },
+          "idle": {
+            "row": 1,
+            "frames": 4,
+            "fps": 5,
+            "loop": true
+          },
+          "move": {
+            "row": 2,
+            "frames": 6,
+            "fps": 12,
+            "loop": true
+          },
+          "act": {
+            "row": 3,
+            "frames": 3,
+            "fps": 6,
+            "loop": false
+          },
+          "hurt": {
+            "row": 4,
+            "frames": 2,
+            "fps": 6,
+            "loop": false
+          },
+          "death": {
+            "row": 5,
+            "frames": 5,
+            "fps": 8,
+            "loop": false
+          }
+        },
+        "note": "emissive overlay (eyes, cores, flames)"
+      }
+    }
+  },
+  "tuningtoad": {
+    "name": "Tuning Toad",
+    "kind": "rare foe (call)",
+    "sheet": "res://assets/enemies/tuningtoad.png",
+    "cell": [
+      32,
+      32
+    ],
+    "columns": 6,
+    "anchor": [
+      16,
+      31
+    ],
+    "facing": "right",
+    "animations": {
+      "idle": {
+        "row": 0,
+        "frames": 4,
+        "fps": 5,
+        "loop": true
+      },
+      "move": {
+        "row": 1,
+        "frames": 6,
+        "fps": 12,
+        "loop": true
+      },
+      "act": {
+        "row": 2,
+        "frames": 3,
+        "fps": 6,
+        "loop": false
+      },
+      "hurt": {
+        "row": 3,
+        "frames": 2,
+        "fps": 6,
+        "loop": false
+      },
+      "death": {
+        "row": 4,
+        "frames": 5,
+        "fps": 8,
+        "loop": false
+      }
+    },
+    "hitbox": [
+      6,
+      15,
+      20,
+      16
+    ],
+    "hp_tier": "rare",
+    "contact_damage": false,
+    "behaviour": "a wide flat toad with a tuning fork growing from its back and a throat bag that shines through",
+    "fx": {
+      "tuningtoad_glow": {
+        "sheet": "res://assets/enemies/tuningtoad_glow.png",
+        "cell": [
+          32,
+          32
+        ],
+        "anchor": [
+          16,
+          31
+        ],
+        "columns": 6,
+        "animations": {
+          "idle": {
+            "row": 0,
+            "frames": 4,
+            "fps": 5,
+            "loop": true
+          },
+          "move": {
+            "row": 1,
+            "frames": 6,
+            "fps": 12,
+            "loop": true
+          },
+          "act": {
+            "row": 2,
+            "frames": 3,
+            "fps": 6,
+            "loop": false
+          },
+          "hurt": {
+            "row": 3,
+            "frames": 2,
+            "fps": 6,
+            "loop": false
+          },
+          "death": {
+            "row": 4,
+            "frames": 5,
+            "fps": 8,
+            "loop": false
+          }
+        },
+        "note": "emissive overlay (eyes, cores, flames)"
+      }
+    }
+  },
+  "cinderstoat": {
+    "name": "Cinder Stoat",
+    "kind": "rare foe (flee)",
+    "sheet": "res://assets/enemies/cinderstoat.png",
+    "cell": [
+      32,
+      32
+    ],
+    "columns": 6,
+    "anchor": [
+      16,
+      31
+    ],
+    "facing": "right",
+    "animations": {
+      "idle": {
+        "row": 0,
+        "frames": 4,
+        "fps": 5,
+        "loop": true
+      },
+      "move": {
+        "row": 1,
+        "frames": 6,
+        "fps": 12,
+        "loop": true
+      },
+      "act": {
+        "row": 2,
+        "frames": 3,
+        "fps": 6,
+        "loop": false
+      },
+      "hurt": {
+        "row": 3,
+        "frames": 2,
+        "fps": 6,
+        "loop": false
+      },
+      "death": {
+        "row": 4,
+        "frames": 5,
+        "fps": 8,
+        "loop": false
+      }
+    },
+    "hitbox": [
+      6,
+      19,
+      20,
+      12
+    ],
+    "hp_tier": "rare",
+    "contact_damage": false,
+    "behaviour": "a long thin stoat black as soot, a line of embers down its spine, a stolen brass cog in its teeth",
+    "fx": {
+      "cinderstoat_glow": {
+        "sheet": "res://assets/enemies/cinderstoat_glow.png",
+        "cell": [
+          32,
+          32
+        ],
+        "anchor": [
+          16,
+          31
+        ],
+        "columns": 6,
+        "animations": {
+          "idle": {
+            "row": 0,
+            "frames": 4,
+            "fps": 5,
+            "loop": true
+          },
+          "move": {
+            "row": 1,
+            "frames": 6,
+            "fps": 12,
+            "loop": true
+          },
+          "act": {
+            "row": 2,
+            "frames": 3,
+            "fps": 6,
+            "loop": false
+          },
+          "hurt": {
+            "row": 3,
+            "frames": 2,
+            "fps": 6,
+            "loop": false
+          },
+          "death": {
+            "row": 4,
+            "frames": 5,
+            "fps": 8,
+            "loop": false
+          }
+        },
+        "note": "emissive overlay (eyes, cores, flames)"
+      }
+    }
+  },
+  "coldcoal": {
+    "name": "Cold Coal",
+    "kind": "rare foe (hide)",
+    "sheet": "res://assets/enemies/coldcoal.png",
+    "cell": [
+      32,
+      32
+    ],
+    "columns": 6,
+    "anchor": [
+      16,
+      31
+    ],
+    "facing": "right",
+    "animations": {
+      "hidden": {
+        "row": 0,
+        "frames": 4,
+        "fps": 3,
+        "loop": true
+      },
+      "idle": {
+        "row": 1,
+        "frames": 4,
+        "fps": 5,
+        "loop": true
+      },
+      "move": {
+        "row": 2,
+        "frames": 6,
+        "fps": 12,
+        "loop": true
+      },
+      "act": {
+        "row": 3,
+        "frames": 3,
+        "fps": 6,
+        "loop": false
+      },
+      "hurt": {
+        "row": 4,
+        "frames": 2,
+        "fps": 6,
+        "loop": false
+      },
+      "death": {
+        "row": 5,
+        "frames": 5,
+        "fps": 8,
+        "loop": false
+      }
+    },
+    "hitbox": [
+      8,
+      17,
+      16,
+      14
+    ],
+    "hp_tier": "rare",
+    "contact_damage": false,
+    "behaviour": "a lump of coal in a heap of its own crumbs; opened: a grumpy furnace-door mouth and two knuckle fists",
+    "fx": {
+      "coldcoal_glow": {
+        "sheet": "res://assets/enemies/coldcoal_glow.png",
+        "cell": [
+          32,
+          32
+        ],
+        "anchor": [
+          16,
+          31
+        ],
+        "columns": 6,
+        "animations": {
+          "hidden": {
+            "row": 0,
+            "frames": 4,
+            "fps": 3,
+            "loop": true
+          },
+          "idle": {
+            "row": 1,
+            "frames": 4,
+            "fps": 5,
+            "loop": true
+          },
+          "move": {
+            "row": 2,
+            "frames": 6,
+            "fps": 12,
+            "loop": true
+          },
+          "act": {
+            "row": 3,
+            "frames": 3,
+            "fps": 6,
+            "loop": false
+          },
+          "hurt": {
+            "row": 4,
+            "frames": 2,
+            "fps": 6,
+            "loop": false
+          },
+          "death": {
+            "row": 5,
+            "frames": 5,
+            "fps": 8,
+            "loop": false
+          }
+        },
+        "note": "emissive overlay (eyes, cores, flames)"
+      }
+    }
+  },
+  "ratchethen": {
+    "name": "Ratchet Hen",
+    "kind": "rare foe (call)",
+    "sheet": "res://assets/enemies/ratchethen.png",
+    "cell": [
+      32,
+      32
+    ],
+    "columns": 6,
+    "anchor": [
+      16,
+      31
+    ],
+    "facing": "right",
+    "animations": {
+      "idle": {
+        "row": 0,
+        "frames": 4,
+        "fps": 5,
+        "loop": true
+      },
+      "move": {
+        "row": 1,
+        "frames": 6,
+        "fps": 12,
+        "loop": true
+      },
+      "act": {
+        "row": 2,
+        "frames": 3,
+        "fps": 6,
+        "loop": false
+      },
+      "hurt": {
+        "row": 3,
+        "frames": 2,
+        "fps": 6,
+        "loop": false
+      },
+      "death": {
+        "row": 4,
+        "frames": 5,
+        "fps": 8,
+        "loop": false
+      }
+    },
+    "hitbox": [
+      7,
+      13,
+      18,
+      18
+    ],
+    "hp_tier": "rare",
+    "contact_damage": false,
+    "behaviour": "a round clockwork hen of patched boiler plate, a winding key in its back, a pressure cap for a comb",
+    "fx": {
+      "ratchethen_glow": {
+        "sheet": "res://assets/enemies/ratchethen_glow.png",
+        "cell": [
+          32,
+          32
+        ],
+        "anchor": [
+          16,
+          31
+        ],
+        "columns": 6,
+        "animations": {
+          "idle": {
+            "row": 0,
+            "frames": 4,
+            "fps": 5,
+            "loop": true
+          },
+          "move": {
+            "row": 1,
+            "frames": 6,
+            "fps": 12,
+            "loop": true
+          },
+          "act": {
+            "row": 2,
+            "frames": 3,
+            "fps": 6,
+            "loop": false
+          },
+          "hurt": {
+            "row": 3,
+            "frames": 2,
+            "fps": 6,
+            "loop": false
+          },
+          "death": {
+            "row": 4,
+            "frames": 5,
+            "fps": 8,
+            "loop": false
+          }
+        },
+        "note": "emissive overlay (eyes, cores, flames)"
+      }
+    }
+  },
+  "windhopper": {
+    "name": "Windhopper",
+    "kind": "rare foe (flee)",
+    "sheet": "res://assets/enemies/windhopper.png",
+    "cell": [
+      32,
+      32
+    ],
+    "columns": 6,
+    "anchor": [
+      16,
+      31
+    ],
+    "facing": "right",
+    "animations": {
+      "idle": {
+        "row": 0,
+        "frames": 4,
+        "fps": 5,
+        "loop": true
+      },
+      "move": {
+        "row": 1,
+        "frames": 6,
+        "fps": 12,
+        "loop": true
+      },
+      "act": {
+        "row": 2,
+        "frames": 3,
+        "fps": 6,
+        "loop": false
+      },
+      "hurt": {
+        "row": 3,
+        "frames": 2,
+        "fps": 6,
+        "loop": false
+      },
+      "death": {
+        "row": 4,
+        "frames": 5,
+        "fps": 8,
+        "loop": false
+      }
+    },
+    "hitbox": [
+      8,
+      13,
+      16,
+      18
+    ],
+    "hp_tier": "rare",
+    "contact_damage": false,
+    "behaviour": "a long-legged hopper of bent grass and prayer cloth, a sail of rose cloth on its back",
+    "fx": {
+      "windhopper_glow": {
+        "sheet": "res://assets/enemies/windhopper_glow.png",
+        "cell": [
+          32,
+          32
+        ],
+        "anchor": [
+          16,
+          31
+        ],
+        "columns": 6,
+        "animations": {
+          "idle": {
+            "row": 0,
+            "frames": 4,
+            "fps": 5,
+            "loop": true
+          },
+          "move": {
+            "row": 1,
+            "frames": 6,
+            "fps": 12,
+            "loop": true
+          },
+          "act": {
+            "row": 2,
+            "frames": 3,
+            "fps": 6,
+            "loop": false
+          },
+          "hurt": {
+            "row": 3,
+            "frames": 2,
+            "fps": 6,
+            "loop": false
+          },
+          "death": {
+            "row": 4,
+            "frames": 5,
+            "fps": 8,
+            "loop": false
+          }
+        },
+        "note": "emissive overlay (eyes, cores, flames)"
+      }
+    }
+  },
+  "prayerleaf": {
+    "name": "Prayerleaf",
+    "kind": "rare foe (hide)",
+    "sheet": "res://assets/enemies/prayerleaf.png",
+    "cell": [
+      32,
+      32
+    ],
+    "columns": 6,
+    "anchor": [
+      16,
+      31
+    ],
+    "facing": "right",
+    "animations": {
+      "hidden": {
+        "row": 0,
+        "frames": 4,
+        "fps": 3,
+        "loop": true
+      },
+      "idle": {
+        "row": 1,
+        "frames": 4,
+        "fps": 5,
+        "loop": true
+      },
+      "move": {
+        "row": 2,
+        "frames": 6,
+        "fps": 12,
+        "loop": true
+      },
+      "act": {
+        "row": 3,
+        "frames": 3,
+        "fps": 6,
+        "loop": false
+      },
+      "hurt": {
+        "row": 4,
+        "frames": 2,
+        "fps": 6,
+        "loop": false
+      },
+      "death": {
+        "row": 5,
+        "frames": 5,
+        "fps": 8,
+        "loop": false
+      }
+    },
+    "hitbox": [
+      9,
+      9,
+      14,
+      22
+    ],
+    "hp_tier": "rare",
+    "contact_damage": false,
+    "behaviour": "a strip of prayer cloth tied to a post; opened: a flat folded-paper sprite, ink-drawn face, arms like tags",
+    "fx": {
+      "prayerleaf_glow": {
+        "sheet": "res://assets/enemies/prayerleaf_glow.png",
+        "cell": [
+          32,
+          32
+        ],
+        "anchor": [
+          16,
+          31
+        ],
+        "columns": 6,
+        "animations": {
+          "hidden": {
+            "row": 0,
+            "frames": 4,
+            "fps": 3,
+            "loop": true
+          },
+          "idle": {
+            "row": 1,
+            "frames": 4,
+            "fps": 5,
+            "loop": true
+          },
+          "move": {
+            "row": 2,
+            "frames": 6,
+            "fps": 12,
+            "loop": true
+          },
+          "act": {
+            "row": 3,
+            "frames": 3,
+            "fps": 6,
+            "loop": false
+          },
+          "hurt": {
+            "row": 4,
+            "frames": 2,
+            "fps": 6,
+            "loop": false
+          },
+          "death": {
+            "row": 5,
+            "frames": 5,
+            "fps": 8,
+            "loop": false
+          }
+        },
+        "note": "emissive overlay (eyes, cores, flames)"
+      }
+    }
+  },
+  "loftling": {
+    "name": "Loftling",
+    "kind": "rare foe (call)",
+    "sheet": "res://assets/enemies/loftling.png",
+    "cell": [
+      32,
+      32
+    ],
+    "columns": 6,
+    "anchor": [
+      16,
+      31
+    ],
+    "facing": "right",
+    "animations": {
+      "idle": {
+        "row": 0,
+        "frames": 4,
+        "fps": 5,
+        "loop": true
+      },
+      "move": {
+        "row": 1,
+        "frames": 6,
+        "fps": 12,
+        "loop": true
+      },
+      "act": {
+        "row": 2,
+        "frames": 3,
+        "fps": 6,
+        "loop": false
+      },
+      "hurt": {
+        "row": 3,
+        "frames": 2,
+        "fps": 6,
+        "loop": false
+      },
+      "death": {
+        "row": 4,
+        "frames": 5,
+        "fps": 8,
+        "loop": false
+      }
+    },
+    "hitbox": [
+      8,
+      13,
+      16,
+      18
+    ],
+    "hp_tier": "rare",
+    "contact_damage": false,
+    "behaviour": "a round fluffy fledgling with a conch-bone horn too big for it and one stubby wing",
+    "fx": {
+      "loftling_glow": {
+        "sheet": "res://assets/enemies/loftling_glow.png",
+        "cell": [
+          32,
+          32
+        ],
+        "anchor": [
+          16,
+          31
+        ],
+        "columns": 6,
+        "animations": {
+          "idle": {
+            "row": 0,
+            "frames": 4,
+            "fps": 5,
+            "loop": true
+          },
+          "move": {
+            "row": 1,
+            "frames": 6,
+            "fps": 12,
+            "loop": true
+          },
+          "act": {
+            "row": 2,
+            "frames": 3,
+            "fps": 6,
+            "loop": false
+          },
+          "hurt": {
+            "row": 3,
+            "frames": 2,
+            "fps": 6,
+            "loop": false
+          },
+          "death": {
+            "row": 4,
+            "frames": 5,
+            "fps": 8,
+            "loop": false
+          }
+        },
+        "note": "emissive overlay (eyes, cores, flames)"
+      }
+    }
+  },
+  "brassshrimp": {
+    "name": "Brass Shrimp",
+    "kind": "rare foe (flee)",
+    "sheet": "res://assets/enemies/brassshrimp.png",
+    "cell": [
+      32,
+      32
+    ],
+    "columns": 6,
+    "anchor": [
+      16,
+      31
+    ],
+    "facing": "right",
+    "animations": {
+      "idle": {
+        "row": 0,
+        "frames": 4,
+        "fps": 5,
+        "loop": true
+      },
+      "move": {
+        "row": 1,
+        "frames": 6,
+        "fps": 12,
+        "loop": true
+      },
+      "act": {
+        "row": 2,
+        "frames": 3,
+        "fps": 6,
+        "loop": false
+      },
+      "hurt": {
+        "row": 3,
+        "frames": 2,
+        "fps": 6,
+        "loop": false
+      },
+      "death": {
+        "row": 4,
+        "frames": 5,
+        "fps": 8,
+        "loop": false
+      }
+    },
+    "hitbox": [
+      7,
+      9,
+      18,
+      22
+    ],
+    "hp_tier": "rare",
+    "contact_damage": false,
+    "behaviour": "an upright shrimp in a verdigris brass cuirass, very long feelers, a coin purse of kelp",
+    "fx": {
+      "brassshrimp_glow": {
+        "sheet": "res://assets/enemies/brassshrimp_glow.png",
+        "cell": [
+          32,
+          32
+        ],
+        "anchor": [
+          16,
+          31
+        ],
+        "columns": 6,
+        "animations": {
+          "idle": {
+            "row": 0,
+            "frames": 4,
+            "fps": 5,
+            "loop": true
+          },
+          "move": {
+            "row": 1,
+            "frames": 6,
+            "fps": 12,
+            "loop": true
+          },
+          "act": {
+            "row": 2,
+            "frames": 3,
+            "fps": 6,
+            "loop": false
+          },
+          "hurt": {
+            "row": 3,
+            "frames": 2,
+            "fps": 6,
+            "loop": false
+          },
+          "death": {
+            "row": 4,
+            "frames": 5,
+            "fps": 8,
+            "loop": false
+          }
+        },
+        "note": "emissive overlay (eyes, cores, flames)"
+      }
+    }
+  },
+  "mockpearl": {
+    "name": "Mock Pearl",
+    "kind": "rare foe (hide)",
+    "sheet": "res://assets/enemies/mockpearl.png",
+    "cell": [
+      32,
+      32
+    ],
+    "columns": 6,
+    "anchor": [
+      16,
+      31
+    ],
+    "facing": "right",
+    "animations": {
+      "hidden": {
+        "row": 0,
+        "frames": 4,
+        "fps": 3,
+        "loop": true
+      },
+      "idle": {
+        "row": 1,
+        "frames": 4,
+        "fps": 5,
+        "loop": true
+      },
+      "move": {
+        "row": 2,
+        "frames": 6,
+        "fps": 12,
+        "loop": true
+      },
+      "act": {
+        "row": 3,
+        "frames": 3,
+        "fps": 6,
+        "loop": false
+      },
+      "hurt": {
+        "row": 4,
+        "frames": 2,
+        "fps": 6,
+        "loop": false
+      },
+      "death": {
+        "row": 5,
+        "frames": 5,
+        "fps": 8,
+        "loop": false
+      }
+    },
+    "hitbox": [
+      6,
+      15,
+      20,
+      16
+    ],
+    "hp_tier": "rare",
+    "contact_damage": false,
+    "behaviour": "a plain shut oyster; opened: a pearl with a rude little face and a tongue",
+    "fx": {
+      "mockpearl_glow": {
+        "sheet": "res://assets/enemies/mockpearl_glow.png",
+        "cell": [
+          32,
+          32
+        ],
+        "anchor": [
+          16,
+          31
+        ],
+        "columns": 6,
+        "animations": {
+          "hidden": {
+            "row": 0,
+            "frames": 4,
+            "fps": 3,
+            "loop": true
+          },
+          "idle": {
+            "row": 1,
+            "frames": 4,
+            "fps": 5,
+            "loop": true
+          },
+          "move": {
+            "row": 2,
+            "frames": 6,
+            "fps": 12,
+            "loop": true
+          },
+          "act": {
+            "row": 3,
+            "frames": 3,
+            "fps": 6,
+            "loop": false
+          },
+          "hurt": {
+            "row": 4,
+            "frames": 2,
+            "fps": 6,
+            "loop": false
+          },
+          "death": {
+            "row": 5,
+            "frames": 5,
+            "fps": 8,
+            "loop": false
+          }
+        },
+        "note": "emissive overlay (eyes, cores, flames)"
+      }
+    }
+  },
+  "shoalmother": {
+    "name": "Shoalmother",
+    "kind": "rare foe (call)",
+    "sheet": "res://assets/enemies/shoalmother.png",
+    "cell": [
+      32,
+      32
+    ],
+    "columns": 6,
+    "anchor": [
+      16,
+      31
+    ],
+    "facing": "right",
+    "animations": {
+      "idle": {
+        "row": 0,
+        "frames": 4,
+        "fps": 5,
+        "loop": true
+      },
+      "move": {
+        "row": 1,
+        "frames": 6,
+        "fps": 12,
+        "loop": true
+      },
+      "act": {
+        "row": 2,
+        "frames": 3,
+        "fps": 6,
+        "loop": false
+      },
+      "hurt": {
+        "row": 3,
+        "frames": 2,
+        "fps": 6,
+        "loop": false
+      },
+      "death": {
+        "row": 4,
+        "frames": 5,
+        "fps": 8,
+        "loop": false
+      }
+    },
+    "hitbox": [
+      5,
+      13,
+      22,
+      18
+    ],
+    "hp_tier": "rare",
+    "contact_damage": false,
+    "behaviour": "a stout lantern fish on fin-feet, a bonnet of coral, a dinner bell on her lure",
+    "fx": {
+      "shoalmother_glow": {
+        "sheet": "res://assets/enemies/shoalmother_glow.png",
+        "cell": [
+          32,
+          32
+        ],
+        "anchor": [
+          16,
+          31
+        ],
+        "columns": 6,
+        "animations": {
+          "idle": {
+            "row": 0,
+            "frames": 4,
+            "fps": 5,
+            "loop": true
+          },
+          "move": {
+            "row": 1,
+            "frames": 6,
+            "fps": 12,
+            "loop": true
+          },
+          "act": {
+            "row": 2,
+            "frames": 3,
+            "fps": 6,
+            "loop": false
+          },
+          "hurt": {
+            "row": 3,
+            "frames": 2,
+            "fps": 6,
+            "loop": false
+          },
+          "death": {
+            "row": 4,
+            "frames": 5,
+            "fps": 8,
+            "loop": false
+          }
+        },
+        "note": "emissive overlay (eyes, cores, flames)"
+      }
+    }
+  },
+  "strayounce": {
+    "name": "Stray Ounce",
+    "kind": "rare foe (flee)",
+    "sheet": "res://assets/enemies/strayounce.png",
+    "cell": [
+      32,
+      32
+    ],
+    "columns": 6,
+    "anchor": [
+      16,
+      31
+    ],
+    "facing": "right",
+    "animations": {
+      "idle": {
+        "row": 0,
+        "frames": 4,
+        "fps": 5,
+        "loop": true
+      },
+      "move": {
+        "row": 1,
+        "frames": 6,
+        "fps": 12,
+        "loop": true
+      },
+      "act": {
+        "row": 2,
+        "frames": 3,
+        "fps": 6,
+        "loop": false
+      },
+      "hurt": {
+        "row": 3,
+        "frames": 2,
+        "fps": 6,
+        "loop": false
+      },
+      "death": {
+        "row": 4,
+        "frames": 5,
+        "fps": 8,
+        "loop": false
+      }
+    },
+    "hitbox": [
+      9,
+      15,
+      14,
+      16
+    ],
+    "hp_tier": "rare",
+    "contact_damage": false,
+    "behaviour": "a small brass scale-weight with a ring for a head, running on pin legs, always about to float off",
+    "fx": {
+      "strayounce_glow": {
+        "sheet": "res://assets/enemies/strayounce_glow.png",
+        "cell": [
+          32,
+          32
+        ],
+        "anchor": [
+          16,
+          31
+        ],
+        "columns": 6,
+        "animations": {
+          "idle": {
+            "row": 0,
+            "frames": 4,
+            "fps": 5,
+            "loop": true
+          },
+          "move": {
+            "row": 1,
+            "frames": 6,
+            "fps": 12,
+            "loop": true
+          },
+          "act": {
+            "row": 2,
+            "frames": 3,
+            "fps": 6,
+            "loop": false
+          },
+          "hurt": {
+            "row": 3,
+            "frames": 2,
+            "fps": 6,
+            "loop": false
+          },
+          "death": {
+            "row": 4,
+            "frames": 5,
+            "fps": 8,
+            "loop": false
+          }
+        },
+        "note": "emissive overlay (eyes, cores, flames)"
+      }
+    }
+  },
+  "keyhole": {
+    "name": "Keyhole",
+    "kind": "rare foe (hide)",
+    "sheet": "res://assets/enemies/keyhole.png",
+    "cell": [
+      32,
+      32
+    ],
+    "columns": 6,
+    "anchor": [
+      16,
+      31
+    ],
+    "facing": "right",
+    "animations": {
+      "hidden": {
+        "row": 0,
+        "frames": 4,
+        "fps": 3,
+        "loop": true
+      },
+      "idle": {
+        "row": 1,
+        "frames": 4,
+        "fps": 5,
+        "loop": true
+      },
+      "move": {
+        "row": 2,
+        "frames": 6,
+        "fps": 12,
+        "loop": true
+      },
+      "act": {
+        "row": 3,
+        "frames": 3,
+        "fps": 6,
+        "loop": false
+      },
+      "hurt": {
+        "row": 4,
+        "frames": 2,
+        "fps": 6,
+        "loop": false
+      },
+      "death": {
+        "row": 5,
+        "frames": 5,
+        "fps": 8,
+        "loop": false
+      }
+    },
+    "hitbox": [
+      10,
+      9,
+      12,
+      22
+    ],
+    "hp_tier": "rare",
+    "contact_damage": false,
+    "behaviour": "a black keyhole on a brass plate in the wall; opened: long fingers and an eye come round the edge",
+    "fx": {
+      "keyhole_glow": {
+        "sheet": "res://assets/enemies/keyhole_glow.png",
+        "cell": [
+          32,
+          32
+        ],
+        "anchor": [
+          16,
+          31
+        ],
+        "columns": 6,
+        "animations": {
+          "hidden": {
+            "row": 0,
+            "frames": 4,
+            "fps": 3,
+            "loop": true
+          },
+          "idle": {
+            "row": 1,
+            "frames": 4,
+            "fps": 5,
+            "loop": true
+          },
+          "move": {
+            "row": 2,
+            "frames": 6,
+            "fps": 12,
+            "loop": true
+          },
+          "act": {
+            "row": 3,
+            "frames": 3,
+            "fps": 6,
+            "loop": false
+          },
+          "hurt": {
+            "row": 4,
+            "frames": 2,
+            "fps": 6,
+            "loop": false
+          },
+          "death": {
+            "row": 5,
+            "frames": 5,
+            "fps": 8,
+            "loop": false
+          }
+        },
+        "note": "emissive overlay (eyes, cores, flames)"
+      }
+    }
+  },
+  "threadbare": {
+    "name": "Threadbare",
+    "kind": "rare foe (call)",
+    "sheet": "res://assets/enemies/threadbare.png",
+    "cell": [
+      32,
+      32
+    ],
+    "columns": 6,
+    "anchor": [
+      16,
+      31
+    ],
+    "facing": "right",
+    "animations": {
+      "idle": {
+        "row": 0,
+        "frames": 4,
+        "fps": 5,
+        "loop": true
+      },
+      "move": {
+        "row": 1,
+        "frames": 6,
+        "fps": 12,
+        "loop": true
+      },
+      "act": {
+        "row": 2,
+        "frames": 3,
+        "fps": 6,
+        "loop": false
+      },
+      "hurt": {
+        "row": 3,
+        "frames": 2,
+        "fps": 6,
+        "loop": false
+      },
+      "death": {
+        "row": 4,
+        "frames": 5,
+        "fps": 8,
+        "loop": false
+      }
+    },
+    "hitbox": [
+      7,
+      7,
+      18,
+      24
+    ],
+    "hp_tier": "rare",
+    "contact_damage": false,
+    "behaviour": "a darned doll of plum cloth with button eyes, a needle for a staff, threads leading off it in all directions",
+    "fx": {
+      "threadbare_glow": {
+        "sheet": "res://assets/enemies/threadbare_glow.png",
+        "cell": [
+          32,
+          32
+        ],
+        "anchor": [
+          16,
+          31
+        ],
+        "columns": 6,
+        "animations": {
+          "idle": {
+            "row": 0,
+            "frames": 4,
+            "fps": 5,
+            "loop": true
+          },
+          "move": {
+            "row": 1,
+            "frames": 6,
+            "fps": 12,
+            "loop": true
+          },
+          "act": {
+            "row": 2,
+            "frames": 3,
+            "fps": 6,
+            "loop": false
+          },
+          "hurt": {
+            "row": 3,
+            "frames": 2,
+            "fps": 6,
+            "loop": false
+          },
+          "death": {
+            "row": 4,
+            "frames": 5,
+            "fps": 8,
+            "loop": false
+          }
+        },
+        "note": "emissive overlay (eyes, cores, flames)"
+      }
+    }
   }
 }

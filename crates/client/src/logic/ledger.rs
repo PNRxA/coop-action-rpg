@@ -479,6 +479,9 @@ fn on_character(c: &mut Character, m: &Move) -> (Vec<String>, Vec<String>) {
             left = take_from_list(&mut c.coop.custody.owed, it, left);
         }
         if left > 0 {
+            left = take_from_list(&mut c.minis_owed, it, left);
+        }
+        if left > 0 {
             missing.push(some_of(it, left));
         }
     }
@@ -515,6 +518,7 @@ fn is_gear_held(c: &Character, it: &Item) -> bool {
         && items(c.bag.iter())
             .chain(worn)
             .chain(owed)
+            .chain(&c.minis_owed)
             .any(|h| alike(h, it))
 }
 
@@ -701,6 +705,8 @@ fn characters_catch_up(a: &Account, chars: &mut [&mut Character], r: &mut Report
             continue;
         }
         r.chars.insert(i);
+        // (Coins an older save still has in the toll box were back in the purse for these moves.)
+        c.take_toll_back();
         let (mut missing, mut waits, mut gap) = (Vec::new(), Vec::new(), false);
         let from = c.ledger.last;
         let moves = a.ledger.moves.iter();

@@ -1,10 +1,11 @@
 //! Test hooks for a client killed at the stash or the glint shelf (smoke stages `stash-kill`,
-//! `glint-kill`). They press the
+//! `glint-kill`, `mini-kill`). They press the
 //! station's own buttons:
 //!
 //! - `--stash-do=TAB:ROW:BUTTON`: at the open stash, on that tab, the first row whose name holds
 //!   ROW, the first button whose name begins with BUTTON (`0:Crawler Shell:Deposit all`). TAB
-//!   `shelf`: the glint shelf. `--stash-do=owed`: no press, but the first challenge that is paid.
+//!   `shelf`: the glint shelf. `--stash-do=owed`: no press, but the first challenge that is paid;
+//!   `--stash-do=mini`: the first win over a mini-boss.
 //! - `--stash-stop=before|account|character|both`: that press goes no further than before the two
 //!   saves, after the account's, after the character's, after both; it waits there to be killed.
 //! - `--stash-churn=SEED`: buttons at random, one after another, until killed.
@@ -29,6 +30,7 @@ pub(super) struct StashTest {
     go: Option<PathBuf>,
     /// The press that `stop` is for is being made.
     armed: bool,
+    mini: bool,
 }
 
 impl StashTest {
@@ -45,6 +47,7 @@ impl StashTest {
                     self.press = Some((screen, tab, row.into(), button.into()));
                 }
                 self.armed = v == "owed";
+                self.mini = v == "mini";
             } else if let Some(v) = a.strip_prefix("--stash-stop=") {
                 v.clone_into(&mut self.stop);
             } else if let Some(v) = a.strip_prefix("--stash-churn=") {
@@ -71,6 +74,12 @@ impl Game {
                 std::thread::sleep(std::time::Duration::from_secs(1));
             }
         }
+    }
+
+    /// `--stash-do=mini`: the saves of a mini-boss's first win are the ones `--stash-stop` is for.
+    pub(super) fn stash_test_mini(&mut self, now: bool) {
+        let t = &mut self.rpg.econ.stash_test;
+        t.armed = now && t.mini || t.armed && !t.mini;
     }
 
     pub(super) fn stash_test_tick(&mut self) {

@@ -500,6 +500,24 @@ fn made_up_players_and_one_players_hoard_block_nobody() {
 }
 
 #[test]
+fn foes_saved_before_mini_bosses_still_read() {
+    let z = ZoneRecord {
+        entities: vec![EntityState {
+            hp: 7,
+            ..Default::default()
+        }],
+        ..Default::default()
+    };
+    let mut v: serde_json::Value = serde_json::from_slice(&to_json(&z).unwrap()).unwrap();
+    let ai = v["data"]["entities"][0]["ai"].as_object_mut().unwrap();
+    assert!(ai.remove("w").is_some() && ai.remove("spot").is_some());
+    let Parsed::Ok(back) = from_json::<ZoneRecord>(v.to_string().as_bytes()) else {
+        panic!("unreadable");
+    };
+    assert_eq!(back, z);
+}
+
+#[test]
 fn zones_come_back_settled() {
     let mut z = ZoneRecord {
         zone: "arena".into(),
@@ -507,6 +525,10 @@ fn zones_come_back_settled() {
             pos: [f32::NAN, 5.0],
             vel: [f32::INFINITY, 0.0],
             hp: 7,
+            ai: coop_protocol::EnemyAi {
+                spot: Some([f32::NAN, 3.0]),
+                ..Default::default()
+            },
             ..Default::default()
         }],
         props: [("arena/gate0".into(), 2), ("arena/lever0".into(), 1)].into(),
@@ -518,6 +540,7 @@ fn zones_come_back_settled() {
     };
     assert_eq!(back, z);
     assert_eq!(back.entities[0].pos, [0.0, 5.0]);
+    assert_eq!(back.entities[0].ai.spot, Some([0.0, 3.0]));
     assert_eq!(back.props["arena/gate0"], 1, "a sealed arena opens");
     let mut votes = [("sounding-x/v".to_owned(), 2)].into();
     unseal("sounding-1-2-3-4", &mut votes);

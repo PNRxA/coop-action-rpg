@@ -1,8 +1,11 @@
 # audiogen — ElevenLabs SFX/music regeneration
 
 - `prompts.json` — every SFX: prompt text, duration, prompt_influence, loop flag, suggested game event.
-- `generate.py <category/name> ...` (or `--all`) — regenerate SFX to `raw/<category>/<name>.mp3`.
+- `generate.py <category/name> ...` (or `--all`) — regenerate SFX to `raw/<category>/<name>.mp3`; prints what each cost (about 11 credits a second).
 - `process.sh [names...]` — trim silence, peak-normalise (-1 dBFS; world ambience -12 dBFS), write WAV (mono 16-bit 44.1 kHz) / OGG into `godot/assets/audio/sfx/`.
+- `build_minis.py [names...]` — does for the mini-boss and rare foe sounds (`*_wake`, `*_own`, `*_idle`, `mini_*`, `rare_*`) what
+  `process.sh` does for the others, and layers them: its `BUILD` table is the record of what is made from what. Its extra
+  raw material (`raw/parts/`) has its prompts under `parts` in `prompts.json`; none of it ships by itself. Don't run `process.sh` on these.
 - `music_prompts.json`, `music.py <name>`, `process_music.sh` — same for music (`/v1/music`, music_v1, instrumental) into `godot/assets/audio/music/` (-16 LUFS OGG).
 - `measure.py` — objective checks against per-category targets: duration, peak, loudness (LUFS / RMS), leading silence, loop seams (sample jump and level change at the loop point; music as the game loops it: its 0.6 s crossfade from `suggested_loop_end_s` into `loop_start_s`, failing if the level dips more than 4 dB below the track's own dips). `--fix` trims leading silence, crossfades bad loop seams and pulls over-full-scale peaks to -1 dBFS (keeping the format and bit rate). `python3 -m unittest tools/audiogen/test_measure.py` fails on any outlier not listed in `ACCEPTED`.
 - `check.py` — mechanical sanity stats (format, duration, peak/RMS, active fraction, spectral centroid). Not a substitute for listening.
@@ -41,6 +44,9 @@ three speeds; `hollow_light` is a falling glide played backwards, `hollow_heavy`
 a chain haul ramped up, then `poise_level`'s clang; `poise_tip` a ratchet ramped up, then `lodehulk_press`'s thump; `poise_whirl` one
 whoosh repeated faster and higher; `poise_heave`, `poise_death`, `splicer_tie`, `lacuna_step` and `thudkin_land_*` are layers;
 `lodehulk_lift` and `thudkin_windup` are ramped up in pitch and level.
+
+The mini-boss and rare foe sounds hold their beats in one file: `mini_<biome>_swing` starts with the telegraph, a quiet wind-up and the
+whoosh about 0.35-0.6 s in; `cantor_wake` falls through the three notes that `cantor_own` climbs; `upstairs_own` stamps at 0.6 s.
 
 Auth: the scripts send no API key. In the Claude Code cloud environment the network proxy injects it.
 Elsewhere the caller must supply an `xi-api-key` header — set `ELEVENLABS_API_KEY` and the scripts send it.

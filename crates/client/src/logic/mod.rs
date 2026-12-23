@@ -53,6 +53,10 @@ pub mod magic_build;
 pub mod marker;
 pub mod market;
 pub mod math;
+pub mod mini_gear;
+#[cfg(test)]
+mod mini_places;
+pub mod minis;
 pub mod monkey;
 pub mod movement;
 pub mod music;

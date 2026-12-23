@@ -31,6 +31,7 @@ use crate::logic::zone::TILE;
 use crate::nodes::audio;
 use crate::nodes::camera::GameCamera;
 use crate::nodes::combat_hud::{CombatHud, PartyEntry};
+use crate::nodes::enemy::EnemyNode;
 use crate::nodes::fx::{Dust, FxLayer};
 use crate::nodes::hands;
 use crate::nodes::player::{PlayerAvatar, TickOut};
@@ -497,7 +498,12 @@ impl Game {
                 e.flash();
                 e.freeze(stop);
             }
-            audio::play(ev::HIT);
+            // (Iron, plumage, a hand in the way: hardly anything gets through.)
+            let rings = s
+                .enemies
+                .get(&eid)
+                .is_some_and(|e| e.bind().brain().worth(100, knock) <= 30);
+            audio::play(if rings { ev::CLANK } else { ev::HIT });
             if dir == AttackDir::Down {
                 audio::play(ev::POGO);
             }
@@ -506,15 +512,20 @@ impl Game {
             s.combat.camera.bind_mut().add_trauma(trauma);
             // (With Kindred Strike's bonus, as the hit will land.)
             let shown = self.coop_kindred_preview(s, eid, damage);
-            // (Tied to a splicer: the full damage is sent, the authority takes off the same.)
+            // (Tied to a splicer, a mini-boss's shell: the full damage is sent, the authority takes
+            // off the same.)
             let shown = s
                 .enemies
                 .get(&eid)
-                .map_or(shown, |e| e.bind().brain().tied_damage(shown));
+                .map_or(shown, |e| e.bind().brain().worth(shown, knock));
             let class = self.weapon_class();
             {
                 let mut fx = s.combat.fx.bind_mut();
-                fx.weapon_hit(center, knock, crit, class);
+                if rings {
+                    fx.clank(center, knock);
+                } else {
+                    fx.weapon_hit(center, knock, crit, class);
+                }
                 fx.damage_number(
                     center - V2::new(0.0, 10.0),
                     shown,
@@ -652,6 +663,18 @@ impl Game {
             if let Some((_, dmg, knock)) = e.strike().filter(|(r, _, _)| r.intersects(&hb)) {
                 let mode = e.brain().mode;
                 return Some((*id, dmg, knock, e.feet().x, e.kind_key(), mode));
+            }
+            // A burst all round (a circle).
+            if let Some((_, _, dmg, knock)) = e.burst().filter(|(c, r, _, _)| {
+                let d = *c
+                    - V2::new(
+                        c.x.clamp(hb.pos.x, hb.pos.x + hb.size.x),
+                        c.y.clamp(hb.pos.y, hb.pos.y + hb.size.y),
+                    );
+                d.length() < *r
+            }) {
+                let mode = e.brain().mode;
+                return Some((*id, dmg, knock, e.center().x, e.kind_key(), mode));
             }
             if !e.alive() || !e.contact_box().intersects(&hb) {
                 return None;
@@ -913,6 +936,11 @@ impl Game {
                 gates: &gates,
                 span: (TILE, level.pixel_size().x - TILE),
             };
+            let hazards = if s.enemies.values().any(|e| e.bind().brain().def.is_rare()) {
+                crate::logic::enemy_ai::rare::spikes(s.zone.zone())
+            } else {
+                Vec::new()
+            };
             let mut ticks = Vec::new();
             // A sealed boss arena: enemies inside it don't see players outside the gate (a
             // player who fell and respawned at the shrine outside). Otherwise a solo wipe never
@@ -985,11 +1013,17 @@ impl Game {
                 } else {
                     Vec::new()
                 };
+                let own = e.bind().brain().def.own();
+                let water = (own == crate::logic::enemy_ai::defs::Own::Tide)
+                    .then(|| s.zone.props.as_ref()?.tide_at(feet, s.zone.clock))
+                    .flatten();
                 let around = Around {
                     partner,
                     wounded,
                     allies: &allies,
                     footing: looks.then_some(footing),
+                    hazards: &hazards,
+                    water,
                 };
                 // Chill slows everything the enemy does (haste quickens it).
                 let mut e = e.bind_mut();
@@ -1032,6 +1066,7 @@ impl Game {
     ) {
         for st in states {
             self.dev_adopt_enemy(s, st);
+            self.rare_adopt(s, st);
             let Some(e) = s.enemies.get_mut(&st.id) else {
                 continue;
             };
@@ -1081,7 +1116,10 @@ impl Game {
             feet,
             s.enemies
                 .values()
-                .filter(|e| e.bind().alive())
+                .filter(|e| {
+                    let e = e.bind();
+                    e.alive() && !crate::logic::enemy_ai::champion::asleep(e.brain())
+                })
                 .map(|e| e.bind().feet()),
             mt.threat_radius,
         ) || s.time - s.combat.last_fight_t < mt.combat_memory;
@@ -1529,7 +1567,7 @@ impl Game {
         };
         let (result, damage) = e.bind_mut().take_hit(damage, knock, shooter);
         let events = e.bind_mut().take_events();
-        let (hp, max_hp, feet, center, color, xp, kind) = {
+        let (hp, max_hp, feet, center, color, xp, kind, kind_no) = {
             let e = e.bind();
             (
                 e.hp(),
@@ -1539,6 +1577,7 @@ impl Game {
                 e.body_color(),
                 e.xp(),
                 e.kind_key(),
+                e.kind(),
             )
         };
         let applied = result != HitResult::Ignored;
@@ -1598,6 +1637,7 @@ impl Game {
                 pos: feet.arr(),
                 xp,
                 seed,
+                kind: kind_no,
             }));
             self.enc_on_kill(s, eid);
             self.enc_kill_rewards(s, eid, xp, feet);
@@ -2016,9 +2056,12 @@ impl Game {
                     e.bind_mut().telegraph(0.38);
                 }
             }
+            GameEvent::ProjectileGone { by, seq, struck } => {
+                Self::minis_shot_gone(s, from, &(by, seq), struck);
+                self.enc_handle_event(s, from, event);
+            }
             GameEvent::EnemyTelegraph { .. }
             | GameEvent::ProjectileFired { .. }
-            | GameEvent::ProjectileGone { .. }
             | GameEvent::EnemyCue { .. } => self.enc_handle_event(s, from, event),
             GameEvent::PlayerHurt { amount, .. } => {
                 if let Some(r) = s.remotes.get_mut(&from) {
@@ -2173,6 +2216,12 @@ impl Game {
         Some(crate::logic::coop::Arena::new(gate.x, home.x))
     }
 
+    /// `--mini` put a mini-boss there for the bot, and it stands: it first, and nobody else.
+    pub(super) fn bot_after_mini(&self, s: &Session) -> bool {
+        let up = |e: &Gd<EnemyNode>| e.bind().alive() && e.bind().brain().def.is_mini();
+        self.opts.mini.is_some() && s.enemies.values().any(up)
+    }
+
     /// Scripted fighter for headless tests: seek the nearest enemy, slash it, revive allies.
     fn fight_bot(&mut self, s: &mut Session, dt: f32) -> (MoveInput, bool) {
         let me = s.player.bind().feet();
@@ -2256,13 +2305,20 @@ impl Game {
         // During a world event here, the event's creatures come first (players go where the
         // event is), and with none awake the bot heads for the objective.
         let objective = self.wev_objective(s);
-        let pool = |id: &coop_protocol::EntityId| id.0 >= crate::logic::world_events::POOL_BASE;
+        let pool = |id: &coop_protocol::EntityId| super::coop_event::is_pool_id(*id);
+        let mini = self.bot_after_mini(s);
         let event_foes =
             objective.is_some() && s.enemies.iter().any(|(id, e)| pool(id) && e.bind().alive());
         let target = s
             .enemies
             .iter()
-            .filter(|(id, e)| e.bind().alive() && (!event_foes || pool(id)))
+            .filter(|(id, _)| !event_foes || pool(id))
+            // (It lets sleeping mini-bosses lie, unless `--mini` put one there for it: then that one
+            // first.)
+            .filter(|(_, e)| {
+                let e = e.bind();
+                bot_fights(&e, mini) && (!mini || e.brain().def.is_mini())
+            })
             .map(|(_, e)| {
                 let e = e.bind();
                 let f = e.feet();
@@ -2326,6 +2382,12 @@ impl Game {
         }
         (input, false)
     }
+}
+
+/// Whether a test player has `e` among its foes: alive, and (unless it is after a mini-boss,
+/// `sleepers`) no mini-boss asleep. One lets those lie, as most players do.
+pub(super) fn bot_fights(e: &EnemyNode, sleepers: bool) -> bool {
+    e.alive() && (sleepers || !crate::logic::enemy_ai::champion::asleep(e.brain()))
 }
 
 /// Where a swing hitbox first touches solid level geometry (if it does), for the clank.

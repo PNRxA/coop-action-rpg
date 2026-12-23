@@ -167,6 +167,12 @@ impl Nav {
         }
     }
 
+    /// Plans down through water too (for what lies on a basin's bed: the pilot holds Down for it).
+    pub fn sinking(mut self) -> Self {
+        self.sinks = self.dry.is_some();
+        self
+    }
+
     /// Plans the way of a player who knows the place: over belts and moving platforms too (as if
     /// they stood still wherever they pass), and down through water.
     #[cfg(test)]
@@ -282,7 +288,7 @@ impl Nav {
     /// The hops from `s`, those with two jumps too if `double`.
     fn succ(&mut self, s: Spot, double: bool) -> Vec<Edge> {
         if !self.edges.contains_key(&s) {
-            let e = self.expand(s, &self.pats, &[]);
+            let e = self.expand(s, &self.pats, &[], false);
             self.edges.insert(s, e);
         }
         let mut out = self.edges[&s].clone();
@@ -292,7 +298,7 @@ impl Nav {
                 let e = if self.afloat(s) {
                     Vec::new()
                 } else {
-                    self.expand(s, &self.pats2, &out)
+                    self.expand(s, &self.pats2, &out, false)
                 };
                 self.edges2.insert(s, e);
             }
@@ -305,6 +311,29 @@ impl Nav {
     pub fn all_edges(&self) -> Vec<Edge> {
         let all = self.edges.values().chain(self.edges2.values());
         all.flatten().copied().collect()
+    }
+
+    /// The quickest way from `from` to everywhere: the last hop to each spot (without water sinks'
+    /// or turning hollows' waits, which change no way's place).
+    #[cfg(test)]
+    pub fn ways_from(&mut self, from: Spot) -> BTreeMap<Spot, Edge> {
+        let mut secs: BTreeMap<Spot, f32> = BTreeMap::from([(from, 0.0)]);
+        let mut came: BTreeMap<Spot, Edge> = BTreeMap::new();
+        let mut open = BTreeSet::from([(0u32, from)]);
+        // (Whole hundredths of a second: an ordered queue.)
+        let key = |s: f32| (s * 100.0) as u32;
+        while let Some((_, s)) = open.pop_first() {
+            let g = secs[&s];
+            for e in self.succ(s, false) {
+                let to = g + e.secs;
+                if secs.get(&e.to).is_none_or(|o| to < o - 0.005) {
+                    secs.insert(e.to, to);
+                    came.insert(e.to, e);
+                    open.insert((key(to), e.to));
+                }
+            }
+        }
+        came
     }
 
     /// Does the two-jump hop `p` from (x, f) end at `to` with a little to spare every way?
@@ -333,7 +362,8 @@ impl Nav {
     }
 
     /// The best hop of `pats` to each spot in reach of `s`, but those `known` leads to.
-    fn expand(&self, s: Spot, pats: &[Pattern], known: &[Edge]) -> Vec<Edge> {
+    /// `half_off`: also from the outermost bit of a ledge, the middle of the body past its edge.
+    fn expand(&self, s: Spot, pats: &[Pattern], known: &[Edge], half_off: bool) -> Vec<Edge> {
         let cx = s.0 as f32 * TILE;
         let mut f = (s.1 + 1) as f32 * TILE;
         // (A swimmer's resting height lies somewhere inside its row.)
@@ -358,6 +388,9 @@ impl Nav {
             if !self.c.on_floor(probe, f) {
                 xs.push(edge);
             }
+        }
+        if half_off {
+            xs.extend([cx + 0.6, cx + TILE - 0.6]);
         }
         // Out of a pool that never rises, only climbs with room to spare (the very last pixels
         // of a jump are no route; on a tide the swimmer waits for the water to help).
@@ -516,7 +549,12 @@ impl Nav {
                 break;
             }
             let gs = g[&s];
-            for e in self.succ(s, double) {
+            let mut next = self.succ(s, double);
+            if s == from && next.is_empty() {
+                // (Stopped half off a ledge: no place to plan over, but it must get on from there.)
+                next = self.expand(s, &self.pats, &[], true);
+            }
+            for e in next {
                 let pen = self.failed.get(&(e.from, e.to)).copied().unwrap_or(0);
                 if pen >= 3 {
                     continue;

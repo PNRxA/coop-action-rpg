@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import os
+from concurrent.futures import ProcessPoolExecutor
 
 import numpy as np
 from PIL import Image
@@ -59,6 +60,14 @@ def _clusters(mask):
     return out
 
 
+def _draw(job):
+    """One sheet of a table of redraw/, laid out as `entry` says, and its glow overlay (kinds only)."""
+    table, key, entry, glow = job
+    new = redraw.tables()
+    sheet = artkit.sheet_for(entry, new[table][key]())
+    return sheet, new["ENEMY_GLOW"].get(key, glow_overlay)(sheet) if glow else None
+
+
 def build(out_root):
     """Every kind of layout.json, drawn by its redraw/ module, plus its effect sheets and glow overlay."""
     d = os.path.join(out_root, "enemies")
@@ -70,13 +79,17 @@ def build(out_root):
     new = redraw.tables()
     frozen = layout.load()["enemies"]
     manifest = {}
+    owner = {key: max((k for k in frozen if key.startswith(k)), key=len) for key in new["ENEMY_FX"]}
+    jobs = [("ENEMIES", key, frozen[key], f"{key}_glow" not in new["ENEMY_FX"]) for key in frozen]
+    jobs += [("ENEMY_FX", key, frozen[owner[key]]["fx"][key], False) for key in new["ENEMY_FX"]]
+    with ProcessPoolExecutor() as pool:         # (each sheet by itself: the order doesn't matter)
+        drawn = dict(zip([j[1] for j in jobs], pool.map(_draw, jobs)))
     for key in frozen:
         entry = {k: v for k, v in frozen[key].items() if k != "fx"}
-        sheet = artkit.sheet_for(entry, new["ENEMIES"][key]())
+        sheet, g = drawn[key]
         save(sheet, key)
         manifest[key] = entry
         if f"{key}_glow" not in new["ENEMY_FX"]:
-            g = new["ENEMY_GLOW"].get(key, glow_overlay)(sheet)
             if g[..., 3].any():
                 save(g, f"{key}_glow")
                 entry.setdefault("fx", {})[f"{key}_glow"] = {
@@ -84,10 +97,9 @@ def build(out_root):
                     "anchor": entry["anchor"], "columns": entry["columns"], "animations": entry["animations"],
                     "note": "emissive overlay (eyes, cores, flames)"}
     for key in new["ENEMY_FX"]:
-        owner = max((k for k in manifest if key.startswith(k)), key=len)
-        entry = dict(frozen[owner]["fx"][key])
-        save(artkit.sheet_for(entry, new["ENEMY_FX"][key]()), key)
-        manifest[owner].setdefault("fx", {})[key] = entry
+        entry = dict(frozen[owner[key]]["fx"][key])
+        save(drawn[key][0], key)
+        manifest[owner[key]].setdefault("fx", {})[key] = entry
     for key, entry in manifest.items():         # the order the manifest has always had
         want = list(frozen.get(key, {}).get("fx", {}))
         if want:

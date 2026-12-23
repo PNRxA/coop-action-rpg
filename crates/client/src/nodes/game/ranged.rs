@@ -590,8 +590,10 @@ impl Game {
     // Aiming
     // -----------------------------------------------------------------------------------------
 
-    /// Foes that can be hit and what stands in the way, around the weapon.
-    pub(super) fn ranged_scene(s: &Session, range: f32) -> Scene {
+    /// Foes that can be hit and what stands in the way, around the weapon. A sleeping mini-boss draws no
+    /// aim (it is only woken on purpose), but with `--mini`, whose bot is sent for it.
+    pub(super) fn ranged_scene(&self, s: &Session, range: f32) -> Scene {
+        let sleepers = self.opts.mini.is_some();
         let (feet, from, facing) = {
             let p = s.player.bind();
             (p.feet(), p.chest(), p.facing())
@@ -604,7 +606,9 @@ impl Game {
             .filter_map(|(id, e)| {
                 let vel = lv(e.get_velocity());
                 let e = e.bind();
-                (e.brain().shootable(e.feet(), feet) && e.brain().shows_itself())
+                let b = e.brain();
+                let seen = b.draws_aim() || sleepers && b.shows_itself();
+                (b.shootable(e.feet(), feet) && seen)
                     .then(|| (id, e.hurtbox(), vel))
                     .filter(|(_, hb, _)| hb.intersects(&area))
                     .map(|(id, hb, vel)| Target {
@@ -687,7 +691,7 @@ impl Game {
         } else {
             (1.0, false)
         };
-        let scene = Self::ranged_scene(s, def.range * tune.reach);
+        let scene = self.ranged_scene(s, def.range * tune.reach);
         let (aim, keys) = (s.ranged.aim, s.ranged.by_keys);
         let Some((mut f, bent)) =
             Self::ranged_launch(class, def, &scene, aim, keys, power, tune.reach)
@@ -733,7 +737,7 @@ impl Game {
         l: Loose,
         fleet: bool,
     ) {
-        let scene = Self::ranged_scene(s, def.range * tune.reach);
+        let scene = self.ranged_scene(s, def.range * tune.reach);
         let (aim, keys) = (s.ranged.aim, s.ranged.by_keys);
         let Some((f, bent)) =
             Self::ranged_launch(class, def, &scene, aim, keys, (l.draw, l.full), tune.reach)
@@ -1098,7 +1102,7 @@ impl Game {
         let shown = s.enemies.get(&eid).map_or(shown, |e| {
             let e = e.bind();
             let b = e.brain();
-            b.tied_damage(b.shot_damage(shown, feet, me))
+            b.worth(b.shot_damage(shown, feet, me), knock)
         });
         {
             let mut fx = s.combat.fx.bind_mut();
@@ -1347,6 +1351,7 @@ impl Game {
         };
         let now = s.time;
         s.ranged.bot_skip.retain(|(_, until)| *until > now);
+        let mini = self.bot_after_mini(s);
         let (id, foe) = s
             .enemies
             .iter()
@@ -1354,6 +1359,8 @@ impl Game {
                 let e = e.bind();
                 e.brain().shootable(e.feet(), me)
                     && e.brain().shows_itself()
+                    && super::combat::bot_fights(&e, mini)
+                    && (!mini || e.brain().def.is_mini())
                     && !s.ranged.bot_skip.iter().any(|(b, _)| b == *id)
             })
             .map(|(id, e)| (*id, e.bind().feet()))
@@ -1391,7 +1398,7 @@ impl Game {
             } else {
                 (1.0, false)
             };
-            let scene = Self::ranged_scene(s, def.range * tune.reach);
+            let scene = self.ranged_scene(s, def.range * tune.reach);
             let mut best = None;
             for (x, up, down) in [
                 (dx.signum(), false, false),

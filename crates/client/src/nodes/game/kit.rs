@@ -1685,6 +1685,7 @@ impl Game {
     /// Something of kind `key` (enemy kind or projectile key) hurt us: its status, if any
     /// (`statuses.json` `enemy_sources`).
     pub(super) fn kit_hurt_by(&mut self, s: &mut Session, key: &str, raw: i32) {
+        self.minis_hurt_by(s, key, raw);
         let Some(src) = kit().enemy_sources.get(key) else {
             return;
         };

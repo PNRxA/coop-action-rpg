@@ -21,8 +21,8 @@
 
 use super::super::math::{V2, approach};
 use super::{
-    Archetype, AttackId, Drive, EnemyBrain, HitResult, Mode, Sense, ambusher, blinker, roller,
-    splicer, warden,
+    Archetype, AttackId, Drive, EnemyBrain, HitResult, Mode, Sense, ambusher, blinker, champion,
+    rare, roller, splicer, warden,
 };
 
 /// A hit from further than this (px from the shooter's chest to the body) is a far one. The
@@ -77,6 +77,14 @@ impl EnemyBrain {
             && !self.untouchable()
             && !self.hanging()
             && !(self.def.archetype == Archetype::Ambusher && ambusher::disguised(self))
+            && !rare::hidden(self)
+    }
+
+    /// Whether aim assist bends a shot to it: never to a sleeping mini-boss, which is only woken on
+    /// purpose. (One aimed straight at it still lands.) To a rare foe that hides once it was struck.
+    pub fn draws_aim(&self) -> bool {
+        let found = rare::hidden(self) && !self.untouchable() && self.hp < self.max_hp;
+        (self.shows_itself() || found) && !champion::asleep(self)
     }
 
     /// A boss asleep or still roaring.
@@ -95,7 +103,11 @@ impl EnemyBrain {
 
     /// What a shot by someone at `from` does to it, in damage: less behind its guard.
     pub fn shot_damage(&self, damage: i32, feet: V2, from: V2) -> i32 {
-        if self.guarding() && self.far_from(feet, from) {
+        // (Nothing is won against a mini-boss from beyond its reach.)
+        if champion::out_of_reach(self, from) {
+            (damage / 10).max(1)
+        } else if self.is_ordinary() && self.guarding() && self.far_from(feet, from) {
+            // (A mini-boss's ward counts from any side, in `worth`.)
             (damage * self.def.ai.rouse.cover / 100).max(1)
         } else {
             damage
@@ -129,10 +141,17 @@ impl EnemyBrain {
     /// Someone far away shoots at it (or at whoever called it).
     pub fn rouse(&mut self) {
         self.rouse_t = self.def.ai.rouse.secs;
-        if !self.def.is_boss() && self.phase == 0 {
+        // (Mini-bosses keep `phase` and `meter` for themselves, like bosses, and rare foes have ways of
+        // their own.)
+        if self.is_ordinary() && self.phase == 0 {
             self.phase = HUNT;
             self.rouse_wait = 0.0;
         }
+    }
+
+    /// Uses the stages below (neither boss, mini-boss nor rare foe).
+    pub fn is_ordinary(&self) -> bool {
+        !self.def.is_boss() && !matches!(self.def.archetype, Archetype::Champion | Archetype::Rare)
     }
 
     pub fn roused(&self) -> bool {
@@ -141,7 +160,8 @@ impl EnemyBrain {
 
     /// Its guard is up against far shots (shown as a ward by every client).
     pub fn guarding(&self) -> bool {
-        self.alive() && !self.def.is_boss() && self.phase == COVER && free(self)
+        self.alive()
+            && (self.is_ordinary() && self.phase == COVER && free(self) || champion::warded(self))
     }
 
     /// How far it notices players.
@@ -189,7 +209,7 @@ impl EnemyBrain {
 
 /// Wire `meter`: a boss's stagger meter, an ordinary foe's tenths of a second still roused.
 pub(super) fn wire(b: &EnemyBrain) -> u8 {
-    if b.def.is_boss() || !b.alive() {
+    if !b.is_ordinary() || !b.alive() {
         b.meter
     } else {
         (b.rouse_t * 10.0).ceil().clamp(0.0, 255.0) as u8
@@ -197,7 +217,7 @@ pub(super) fn wire(b: &EnemyBrain) -> u8 {
 }
 
 pub(super) fn restore(b: &mut EnemyBrain) {
-    if !b.def.is_boss() {
+    if b.is_ordinary() {
         b.rouse_t = f32::from(b.meter) / 10.0;
         b.meter = 0;
     }
@@ -224,9 +244,8 @@ pub(super) fn tick(b: &mut EnemyBrain, s: &Sense) -> Option<Drive> {
     b.haste = 1.0;
     if b.def.is_boss() {
         boss_tick(b, s);
-        return None;
     }
-    if !b.roused() {
+    if !b.is_ordinary() || !b.roused() {
         return None;
     }
     let dt = s.dt;

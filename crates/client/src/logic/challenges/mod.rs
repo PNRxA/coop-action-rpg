@@ -96,7 +96,165 @@ pub struct Named {
     pub zones: &'static [&'static str],
 }
 
-pub const NAMED: &[Named] = &[];
+/// The mini-bosses (docs/MINIBOSSES.md): each always sleeps in its place, and is back after a rest. Not
+/// the rare foes, which one may look for all week in vain.
+pub const NAMED: &[Named] = &[
+    Named {
+        id: "tollbar",
+        name: "Old Tollbar",
+        zones: &["mossgate_walk"],
+    },
+    Named {
+        id: "tangle",
+        name: "Mother Tangle",
+        zones: &["rootwound"],
+    },
+    Named {
+        id: "clapper",
+        name: "the Cracked Bell",
+        zones: &["sunken_belfry"],
+    },
+    Named {
+        id: "siphon",
+        name: "Old Siphon",
+        zones: &["ivy_cistern"],
+    },
+    Named {
+        id: "eavesdrop",
+        name: "the Eavesdropper",
+        zones: &["whisper_nook"],
+    },
+    Named {
+        id: "wickweaver",
+        name: "Wickweaver",
+        zones: &["hollow_drop"],
+    },
+    Named {
+        id: "sevenfold",
+        name: "Sevenfold",
+        zones: &["prism_chimney"],
+    },
+    Named {
+        id: "echoheron",
+        name: "the Twice-Heard",
+        zones: &["echo_pools"],
+    },
+    Named {
+        id: "clutchstone",
+        name: "Clutchstone",
+        zones: &["geode_hollow"],
+    },
+    Named {
+        id: "snuffer",
+        name: "the Snuffer",
+        zones: &["glimmer_hall"],
+    },
+    Named {
+        id: "grist",
+        name: "Foreman Grist",
+        zones: &["cinder_gate"],
+    },
+    Named {
+        id: "slagwife",
+        name: "the Slagwife",
+        zones: &["slag_galleries"],
+    },
+    Named {
+        id: "wheeze",
+        name: "Wheeze",
+        zones: &["bellows_shaft"],
+    },
+    Named {
+        id: "gantry",
+        name: "Old Gantry",
+        zones: &["crucible_hall"],
+    },
+    Named {
+        id: "strongbox",
+        name: "the Strongbox",
+        zones: &["ember_vault"],
+    },
+    Named {
+        id: "kiteabbot",
+        name: "the Kite-Abbot",
+        zones: &["gale_stair"],
+    },
+    Named {
+        id: "weathercock",
+        name: "the Weathercock",
+        zones: &["windbreak_gallery"],
+    },
+    Named {
+        id: "cantor",
+        name: "Cantor Nine",
+        zones: &["chime_spires"],
+    },
+    Named {
+        id: "standard",
+        name: "the Last Standard",
+        zones: &["banner_bridges"],
+    },
+    Named {
+        id: "heldbreath",
+        name: "the Held Breath",
+        zones: &["breathing_hall"],
+    },
+    Named {
+        id: "saintnobody",
+        name: "Saint Nobody",
+        zones: &["hollow_reliquary"],
+    },
+    Named {
+        id: "saltwidow",
+        name: "the Salt Widow",
+        zones: &["weeping_steps"],
+    },
+    Named {
+        id: "sluicejaw",
+        name: "Sluicejaw",
+        zones: &["tidelocks"],
+    },
+    Named {
+        id: "figurehead",
+        name: "the Figurehead",
+        zones: &["wreckers_row"],
+    },
+    Named {
+        id: "ferrymaster",
+        name: "the Ferrymaster",
+        zones: &["pearl_cellar"],
+    },
+    Named {
+        id: "divernought",
+        name: "Diver Nought",
+        zones: &["bell_deeps"],
+    },
+    Named {
+        id: "stairwright",
+        name: "the Stairwright",
+        zones: &["loose_stair"],
+    },
+    Named {
+        id: "upstairs",
+        name: "the Upstairs Neighbour",
+        zones: &["upside_row"],
+    },
+    Named {
+        id: "linewalker",
+        name: "the Linewalker",
+        zones: &["slack_lines"],
+    },
+    Named {
+        id: "assayer",
+        name: "the Assayer",
+        zones: &["assay_room"],
+    },
+    Named {
+        id: "deadweight",
+        name: "Deadweight",
+        zones: &["long_plumb"],
+    },
+];
 
 // ---------------------------------------------------------------------------------------------
 // Goals and deeds
