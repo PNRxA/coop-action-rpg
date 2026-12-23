@@ -1,0 +1,25 @@
+# Smoke stage "sound-cues": a foe beside the player, then a boss that is out of sight.
+tp mossgate_walk
+kill
+waitfor clear
+goto 800 336
+wait 1
+echo foe
+spawn stonehorn
+wait 8
+kill
+waitfor clear 5
+goto 1000 336
+wait 1
+spawn colossus 1 normal here 1165 330
+waitfor boss
+wait 3
+echo boss
+goto 660 336
+wait 5
+goto 1140 336
+wait 5
+kill
+waitfor noboss
+echo finished
+quit

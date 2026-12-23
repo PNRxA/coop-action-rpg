@@ -137,7 +137,7 @@ impl Cursor {
 }
 
 fn just(a: &str) -> bool {
-    Input::singleton().is_action_just_pressed(a)
+    crate::nodes::hands::just_pressed(a)
 }
 
 impl Game {
@@ -159,7 +159,7 @@ impl Game {
         top.add_child(&title);
         let mut budget = Label::new_alloc();
         budget.add_theme_font_size_override("font_size", theme::FONT_SMALL);
-        budget.add_theme_color_override("font_color", theme::COL_DIM);
+        budget.add_theme_color_override("font_color", theme::dim());
         budget.set_h_size_flags(godot::classes::control::SizeFlags::EXPAND_FILL);
         budget.set_horizontal_alignment(godot::global::HorizontalAlignment::RIGHT);
         top.add_child(&budget);
@@ -183,7 +183,7 @@ impl Game {
         col.add_child(&info);
         let mut hint = Label::new_alloc();
         hint.add_theme_font_size_override("font_size", theme::FONT_SMALL);
-        hint.add_theme_color_override("font_color", theme::COL_DIM);
+        hint.add_theme_color_override("font_color", theme::dim());
         hint.set_autowrap_mode(AutowrapMode::WORD_SMART);
         hint.set_custom_minimum_size(Vector2::new(600.0, 0.0));
         hint.set_text(&super::coop::hint_line(&[
@@ -351,7 +351,7 @@ impl Game {
             let mut l = Label::new_alloc();
             l.set_text("Storage is empty: buy pieces at Bram's cart, craft them, or earn them");
             l.add_theme_font_size_override("font_size", theme::FONT_SMALL);
-            l.add_theme_color_override("font_color", theme::COL_DIM);
+            l.add_theme_color_override("font_color", theme::dim());
             e.pal_row.add_child(&l);
         }
     }
@@ -560,7 +560,7 @@ impl Game {
             self.lodging_edit_refresh(s);
             self.lodging_edit_take_selected(s);
         }
-        if just("jump") || just("ui_accept") || click_l {
+        if just("jump") || (just("ui_accept") && !just("ping")) || click_l {
             self.lodging_edit_primary(s);
         }
         if just("attack") || click_r {

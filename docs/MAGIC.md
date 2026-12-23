@@ -279,6 +279,18 @@ Every pair won at the first attempt with nobody down. The blade struck out a lig
 | Lantern Colossus (30) | 178 | 173 | 161 | 163 | 171 |
 | Kilnwraith (42) | 184 | 202 | 161 | 190 | 182 |
 
+## With the Access options
+
+([SETTINGS.md](SETTINGS.md#access), "For new features" in [UI.md](UI.md))
+
+- **Hold to keep attacking**: spindle and censer cast at their own pace while held. The wisplamp counts as a weapon
+  that is drawn, with the glow as its draw: at 85 it lets go, so it bursts wisp after wisp in the gold and never goes
+  dark. **Charged attack** pours the special with one press (`Focus::in_hand`). Both hold for the mouse button too.
+- **Aim help**: needles and coals bend as shots do. On Strong a wisp nobody steers makes for foes 192 px off, not 96.
+- **More time**: an early press waits longer. The right stick doesn't aim where it walks.
+- The meter tells its states by shape: a tick and a white line in the gold, broken slabs when dark, pips full or hollow.
+  Bright and dark have captions, dark is read aloud. The calm picture keeps the threads from shivering.
+
 ## Code and tests
 
 `logic/magic.rs` (pure: glow, presses to casts, wisp, bolts, lights), `logic/magic_build.rs` (bonuses, the words of tooltip
@@ -291,7 +303,7 @@ it. Log lines: `[magic] cast seq= <class> glow= [at e=]`, `wisp out seq=`, `wisp
 out`, `remote cast by #`, `remote lit by #`. The dev cheat `infinite` keeps the focus from going dark; the debug view's hitbox
 layer shows casts and smoulders. For the pilot: `View::magic` (`magic::Wielded`).
 
-Smoke stages: `magic-wisplamp`, `-spindle`, `-censer` (the bot in Rootwound), `-gate` (real keys: a lever, a closed and an open gate, a
+Smoke stages: `taps-magic` (the options for the hands), `magic-wisplamp`, `-spindle`, `-censer` (the bot in Rootwound), `-gate` (real keys: a lever, a closed and an open gate, a
 sealed arena, guttering) and `-coop` (a censer and a blade: the same hits and casts on both screens, lights struck out by
 the friend). Tests: `logic::magic`, `magic_build`, `barriers::casts_never_pass_a_closed_gate`,
 `barriers::casts_and_shots_pull_no_lever`, `casts_glow_and_wisp_stay_in_the_zone` (relay), `focuses_and_magic_skills_round_trip`

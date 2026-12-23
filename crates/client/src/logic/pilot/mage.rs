@@ -597,7 +597,14 @@ mod tests {
                         vel: V2::ZERO,
                     })
                     .collect();
-                let dir = match ranged::assist_in(&b.f, aim, fd.assist_deg, &targets, &walls) {
+                let dir = match ranged::assist_in(
+                    &b.f,
+                    aim,
+                    fd.assist_deg,
+                    &targets,
+                    &walls,
+                    crate::logic::access::AimAssist::Normal,
+                ) {
                     Some(a) => a.dir,
                     None if aim.y.abs() < 0.1 => ranged::turned(aim, -fd.loft_deg * aim.x.signum()),
                     None => aim,

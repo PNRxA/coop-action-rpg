@@ -23,7 +23,7 @@ use crate::logic::items::Item;
 use crate::logic::shop;
 use crate::logic::trade::{self, Phase, Trade};
 use crate::nodes::audio;
-use crate::nodes::theme;
+use crate::nodes::{speech, theme};
 
 const PANEL: Rect2 = Rect2::new(Vector2::new(16.0, 14.0), Vector2::new(608.0, 332.0));
 const BAG_W: f32 = 204.0;
@@ -194,7 +194,7 @@ impl Game {
     /// The card of an invitation. It never holds the player up: it takes keys only once they
     /// stand still (`TradeUi::armed`), and can be clicked at any time.
     pub(super) fn trade_card(&mut self, s: &mut Session) {
-        let ui = &s.coop.trade;
+        let ui = &mut s.coop.trade;
         let mut root = full_view();
         root.set_mouse_filter(MouseFilter::IGNORE);
         let mut panel = PanelContainer::new_alloc();
@@ -208,7 +208,19 @@ impl Game {
         } else {
             "Stand still to answer".to_owned()
         };
-        col.add_child(&label(&hint, theme::COL_DIM));
+        col.add_child(&label(&hint, theme::dim()));
+        // (Its buttons take no focus: the voice reads the card. Each line once, however often the
+        // player stops and goes.)
+        if !ui.card_said.contains(&hint) {
+            let first = ui.card_said.is_empty();
+            let who = format!("{} wants to trade. ", ui.peer_name);
+            speech::say_as(
+                "trade",
+                &format!("{}{hint}", if first { who.as_str() } else { "" }),
+                speech::Priority::Normal,
+            );
+            ui.card_said.push_str(&hint);
+        }
         let mut btns = hbox(4);
         let gd = self.to_gd();
         for (text, yes) in [("Trade", true), ("No", false)] {
@@ -249,6 +261,7 @@ impl Game {
         let mut header = hbox(6);
         let mut title = label(&format!("Trade with {name}"), theme::COL_ACCENT);
         title.set_theme_type_variation("HeaderLabel");
+        speech::title(&mut title);
         title.set_h_size_flags(SizeFlags::EXPAND_FILL);
         header.add_child(&title);
         let mut purse = label("", theme::COL_COIN);
@@ -261,7 +274,7 @@ impl Game {
 
         // Left: the coins and the bag.
         let mut left = vbox(2);
-        left.add_child(&label("Your bag: pick what to give", theme::COL_DIM));
+        left.add_child(&label("Your bag: pick what to give", theme::dim()));
         let mut coins_line = hbox(2);
         let mut coins = row("", BAG_W - 68.0);
         coins.add_theme_color_override("font_color", theme::COL_COIN);
@@ -272,14 +285,14 @@ impl Game {
         self.trade_wire(&coins, Focus::Coins);
         coins_line.add_child(&coins);
         widgets.insert(Focus::Coins, coins);
-        let step = |text: &str| {
+        let step = |name: &str| {
             let mut b = Button::new_alloc();
-            b.set_text(text);
+            speech::name(&mut b, name);
             b.set_focus_mode(FocusMode::NONE);
             b.set_custom_minimum_size(Vector2::new(32.0, ROW_H));
             b
         };
-        let (minus, plus) = (step("-10"), step("+10"));
+        let (minus, plus) = (step("Fewer coins"), step("More coins"));
         coins_line.add_child(&minus);
         coins_line.add_child(&plus);
         left.add_child(&coins_line);
@@ -291,7 +304,7 @@ impl Game {
         // Middle: what you give (icons: their rows are in the bag), what they give.
         let mut mid = vbox(2);
         mid.set_custom_minimum_size(Vector2::new(OFFER_W, 0.0));
-        let give = label("", theme::COL_TEXT);
+        let give = label("", theme::text());
         mid.add_child(&give);
         let mut line = hbox(1);
         let mut slots = Vec::new();
@@ -310,7 +323,7 @@ impl Game {
         mid.add_child(&line);
         let give_coins = label("", theme::COL_COIN);
         mid.add_child(&give_coins);
-        let get = label("", theme::COL_TEXT);
+        let get = label("", theme::text());
         mid.add_child(&get);
         let mut theirs = vbox(1);
         theirs.set_h_size_flags(SizeFlags::EXPAND_FILL);
@@ -337,7 +350,7 @@ impl Game {
         }
         body.add_child(&right);
         col.add_child(&body);
-        let mut footer = label("", theme::COL_DIM);
+        let mut footer = label("", theme::dim());
         footer.set_theme_type_variation("DimLabel");
         footer.set_custom_minimum_size(Vector2::new(PANEL.size.x - 16.0, 12.0));
         col.add_child(&footer);
@@ -409,7 +422,7 @@ impl Game {
                 w.widgets.insert(Focus::Bag(*i), b);
             }
             if bag.is_empty() {
-                w.bag.add_child(&label("Your bag is empty", theme::COL_DIM));
+                w.bag.add_child(&label("Your bag is empty", theme::dim()));
             }
             w.bag_shown = Some(bag.clone());
         }
@@ -419,6 +432,8 @@ impl Game {
                 let on = !settling && ui.slots.contains(i);
                 theme::set_row(b, on);
                 b.add_theme_color_override("font_color", theme::rarity_color(it.rarity));
+                let given = if on { ", offered" } else { "" };
+                speech::name(b, &format!("{}{given}", it.label()));
             }
         }
         if w.theirs_shown.as_ref() != Some(&t.theirs) {
@@ -449,6 +464,12 @@ impl Game {
         if let Some(b) = w.widgets.get_mut(&Focus::Coins) {
             b.set_text(&format!("Give {} coins", ui.coins));
         }
+        let by = match ui.coin_step {
+            n if n >= 1000 => format!("{}k", n / 1000),
+            n => n.to_string(),
+        };
+        w.minus.set_text(&format!("-{by}"));
+        w.plus.set_text(&format!("+{by}"));
         w.give.set_text(&format!(
             "You give {}/{}{}",
             t.mine.len(),
@@ -469,7 +490,7 @@ impl Game {
         } else if t.they_changed {
             (": changed!", theme::bad())
         } else {
-            ("", theme::COL_TEXT)
+            ("", theme::text())
         };
         w.get.set_text(&format!("They give{state}"));
         w.get.add_theme_color_override("font_color", color);
@@ -478,7 +499,7 @@ impl Game {
             if t.my_ready.is_some() {
                 theme::good()
             } else {
-                theme::COL_TEXT
+                theme::text()
             },
         );
         w.get_coins.set_text(&format!("+ {} coins", t.their_coins));
@@ -494,15 +515,12 @@ impl Game {
         let hint = match (&ui.msg, ui.focus) {
             (Some(m), _) => m.clone(),
             (None, Focus::Coins) => {
-                let pad =
-                    crate::nodes::prefs::prompt_device() == crate::logic::bindings::Device::Gamepad;
-                let big = if pad {
-                    hint_line(&[("ability_mod", "with it: by 100")])
-                } else {
-                    "[Ctrl] with it: by 100".to_owned()
-                };
-                let by = hint_line(&[("leftright", "by 10, hold for more")]);
-                format!("{by}  {big}  {}", hint_line(&[("back", "cancel")]))
+                let by = format!("by {}, hold for more", ui.coin_step);
+                hint_line(&[
+                    ("leftright", &by),
+                    ("confirm", "other steps"),
+                    ("back", "cancel"),
+                ])
             }
             (None, f) => {
                 let mut keys = vec![("updown", "choose"), ("leftright", "other side")];
@@ -516,14 +534,14 @@ impl Game {
             }
         };
         w.footer.set_text(&hint);
-        let lines = self.trade_details(t, ui.focus, ui.coins);
+        let lines = self.trade_details(t, ui.focus, ui.coins, ui.coin_step);
         super::station::write_lines(&mut w.details, &lines);
         ui.win = Some(w);
     }
 
     /// The details box: an item's lines (stats, the difference to what is worn), or what
     /// changes hands.
-    fn trade_details(&self, t: &Trade, f: Focus, coins: u32) -> Vec<(String, Color)> {
+    fn trade_details(&self, t: &Trade, f: Focus, coins: u32, step: u32) -> Vec<(String, Color)> {
         let c = &self.character;
         let item = match f {
             Focus::Bag(i) => c.bag.get(i),
@@ -538,13 +556,20 @@ impl Game {
         }
         if f == Focus::Coins {
             return vec![
-                (format!("You carry {} coins", c.coins), theme::COL_TEXT),
+                (format!("You carry {} coins", c.coins), theme::text()),
                 (format!("You give {coins}"), theme::COL_COIN),
+                (
+                    format!(
+                        "In steps of {step}. {}",
+                        hint_line(&[("confirm", "changes the step.")])
+                    ),
+                    theme::dim(),
+                ),
             ];
         }
         if f == Focus::Cancel {
             let text = "Nothing changes hands. Both windows close.";
-            return vec![(text.to_owned(), theme::COL_DIM)];
+            return vec![(text.to_owned(), theme::dim())];
         }
         let mut out = Vec::new();
         let mine: Vec<&Item> = t.mine.iter().map(|(_, it)| it).collect();
@@ -560,7 +585,7 @@ impl Game {
             if coins > 0 {
                 out.push((format!("  {coins} coins"), theme::COL_COIN));
             } else if items.is_empty() {
-                out.push(("  nothing".to_owned(), theme::COL_DIM));
+                out.push(("  nothing".to_owned(), theme::dim()));
             }
         }
         out
@@ -633,7 +658,7 @@ impl Game {
     }
 
     /// UI tour: the window at its fullest, with a made-up bag and offers (`step` 0: a bag row
-    /// in focus, 1: something of theirs, 2: Ready, 4: settling), or an invitation (3).
+    /// in focus, 1: something of theirs, 2: Ready, 4: settling, 5: the coins), or an invitation (3).
     pub(super) fn trade_tour(&mut self, s: &mut Session, step: u8) {
         let ui = &mut s.coop.trade;
         ui.close();
@@ -662,6 +687,7 @@ impl Game {
             .collect();
         t.on_offer(3, theirs, 98_765);
         t.on_ready(3, t.my_rev);
+        ui.coin_step = if step == 5 { 10_000 } else { 10 };
         if step == 4 {
             let _ = t.ready(&self.character);
             t.phase = Phase::Settling;
@@ -672,6 +698,7 @@ impl Game {
         ui.focus = match step {
             0 => Focus::Bag(0),
             1 => Focus::Theirs(1),
+            5 => Focus::Coins,
             _ => Focus::Ready,
         };
         ui.dirty = true;

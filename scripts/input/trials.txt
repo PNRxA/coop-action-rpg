@@ -110,6 +110,9 @@ focus
 key Down
 wait 0.2
 focus
+key Down             # (Accessibility before it)
+wait 0.2
+focus
 key Enter            # Help
 wait 0.8
 shot help

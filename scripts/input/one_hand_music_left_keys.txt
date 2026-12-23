@@ -1,0 +1,79 @@
+# Smoke stage "music-one-hand", the left hand on the keyboard: an instrument taken out, played and put away, one input at a time.
+layout Left hand (keys)
+wait 3
+state start
+# Running on by itself: it stops when the instrument comes out.
+key D
+wait 0.5
+state running
+key B
+wait 0.5
+state out
+wait 0.8
+state standing
+log the notes
+key A
+wait 0.2
+key S
+wait 0.2
+key D
+wait 0.2
+key F
+wait 0.2
+key G
+wait 0.2
+key Z
+wait 0.2
+key Q
+wait 0.3
+state played
+# Sharp stays after a tap, in the full scale.
+key 1
+wait 0.2
+key Space
+wait 1.0
+state latched
+key A
+wait 0.2
+key Space
+wait 0.3
+state unlatched
+key A
+wait 0.2
+key 1
+wait 0.2
+log the rest
+key 1
+wait 0.2
+state full
+key 1
+wait 0.2
+key 2
+wait 0.3
+state beat
+key 2
+wait 0.2
+key 2
+wait 0.2
+key 2
+wait 0.2
+state no-beat
+key 3
+wait 0.5
+state book
+key Escape
+wait 0.4
+state book-closed
+# Put away with a note held, on the input of Attack or Jump in play: neither happens.
+down F
+wait 0.2
+key Escape
+wait 0.6
+state away
+up F
+wait 0.6
+state after
+key D 0.4
+wait 0.2
+state moved
+quit

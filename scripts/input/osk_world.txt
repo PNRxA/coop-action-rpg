@@ -1,0 +1,67 @@
+# Smoke stage "osk", second run (150 % UI, largest text): a world code by gamepad and by mouse, then
+# the server address with the left half of a gamepad.
+wait 2.0
+pad 0                # Play
+wait 0.8
+pad 0                # the character
+wait 0.8
+pad 12
+wait 0.2
+log address
+focus
+pad 0                # the server's address
+wait 0.5
+check osk
+pad 0                # g
+pad 6                # done: takes the text, joins nothing
+wait 0.5
+focus
+pad 12
+wait 0.2
+focus
+pad 0                # World code
+wait 0.5
+check osk
+shot world
+pad 2 0.1            # (X deletes one at a time)
+pad 2
+pad 2
+pad 2
+pad 2
+pad 2
+pad 2
+pad 2
+pad 2
+pad 2
+pad 2
+pad 2
+pad 0                # g
+clickon o            # with the mouse
+wait 0.2
+clickon 7
+wait 0.2
+clickon Done
+wait 0.4
+focus
+state typed
+layout Left half (gamepad)
+axis 1 -1.0 0.1      # up to the server's address
+wait 0.3
+focus
+pad 9                # LB
+wait 0.5
+shot half
+axis 4 1.0 0.1       # LT deletes
+axis 0 1.0 0.1
+pad 9                # h
+pad 7                # the stick's press: done
+wait 0.4
+focus
+pad 9
+wait 0.4
+pad 9
+pad 4                # Back: cancel
+wait 0.4
+focus
+state end
+quit

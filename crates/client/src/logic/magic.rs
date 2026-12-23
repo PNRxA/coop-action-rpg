@@ -6,7 +6,9 @@ use std::sync::OnceLock;
 
 use serde::Deserialize;
 
+use super::access::AimAssist;
 use super::enemy_ai::footing::segment_hits;
+use super::hands::{Body, LOOSE_AT};
 use super::math::{Rect, V2};
 use super::ranged::{Flight, Step, angle_between, turned};
 use super::stats::{CombatProfile, WeaponClass};
@@ -233,6 +235,8 @@ pub struct Tune {
     pub reach: f32,
     /// How long an early press waits.
     pub buffer: f32,
+    /// A wisp nobody steers makes for foes within this many px.
+    pub nose: f32,
 }
 
 impl Tune {
@@ -246,7 +250,16 @@ impl Tune {
             rate: base.cooldown / cooldown,
             reach: p.weapon.reach / base.reach,
             buffer,
+            nose: SNIFF,
         }
+    }
+
+    /// The player's option for help with aiming: a wisp smells foes from farther off.
+    pub fn with_help(mut self, help: AimAssist) -> Self {
+        if help == AimAssist::Strong {
+            self.nose = SNIFF * 2.0;
+        }
+        self
     }
 }
 
@@ -313,6 +326,26 @@ impl Focus {
     /// A press would cast now.
     pub fn ready(&self) -> bool {
         self.cooldown <= 0.0 && !self.glow.out() && self.out.is_none()
+    }
+
+    /// What the options for the hands (`logic/hands.rs`) need to know. A wisplamp is a weapon that
+    /// is drawn and let go: the glow is its draw, so held on by itself it bursts in the gold and
+    /// never goes dark.
+    pub fn in_hand(&self, class: WeaponClass, d: &MagicDef, body: Body) -> Body {
+        let lamp = class == WeaponClass::Wisplamp;
+        let draw = (lamp && self.wisp_out()).then(|| self.glow.cur / MAX_GLOW);
+        Body {
+            ready: self.ready(),
+            charged: if lamp {
+                draw.is_some_and(|d| d >= LOOSE_AT)
+            } else {
+                self.charged(&d.focus)
+            },
+            ranged: true,
+            draws: lamp,
+            draw,
+            ..body
+        }
     }
 
     /// An ability was cast, or a light struck out: glow is drawn off.
@@ -507,7 +540,7 @@ impl Wisp {
         let mut want = aim.map(V2::normalized).or_else(|| {
             foes.iter()
                 .map(|f| *f - self.pos)
-                .filter(|v| v.length() < SNIFF)
+                .filter(|v| v.length() < tune.nose)
                 .min_by(|a, b| a.length().total_cmp(&b.length()))
                 .map(V2::normalized)
         });
@@ -832,6 +865,8 @@ pub struct Wielded {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::logic::hands::{Hands, Opts};
+    use crate::logic::movement::MoveInput;
 
     const DT: f32 = 1.0 / 60.0;
 
@@ -918,6 +953,79 @@ mod tests {
         };
         let e = f.step(c, d, &tu, hurt, DT);
         assert!(e.recall && e.special.is_none());
+    }
+
+    /// `secs` of play through the options for the hands: casts, specials (bright ones), gutters.
+    fn by_hands(c: WeaponClass, o: Opts, held: bool, charge: bool, secs: f32) -> [u32; 4] {
+        let (d, tu) = (magic(c).unwrap(), tune(c));
+        let (mut f, mut h) = (Focus::default(), Hands::default());
+        let mut n = [0; 4];
+        for i in 0..(secs / DT) as u32 {
+            let raw = MoveInput {
+                attack_pressed: held && i == 0,
+                attack_held: held,
+                ..MoveInput::default()
+            };
+            let body = f.in_hand(c, d, Body::default());
+            let m = h.step(o, raw, charge && i == 0, body, DT);
+            let t = Trigger {
+                pressed: m.attack_pressed,
+                held: m.attack_held || m.attack_pressed,
+                free: true,
+                lit: true,
+                ..Trigger::default()
+            };
+            let e = f.step(c, d, &tu, t, DT);
+            n[0] += u32::from(e.cast);
+            n[1] += u32::from(e.special.is_some());
+            n[2] += u32::from(e.special.is_some_and(|(_, bright)| bright));
+            n[3] += u32::from(e.guttered);
+        }
+        n
+    }
+
+    #[test]
+    fn a_focus_can_be_played_without_holds_and_without_mashing() {
+        let auto = Opts {
+            hold_attack: true,
+            ..Opts::default()
+        };
+        let lamp = WeaponClass::Wisplamp;
+        // "Hold to keep attacking": wisp after wisp, each burst in the gold, never dark.
+        let [casts, specials, bright, dark] = by_hands(lamp, auto, true, false, 15.0);
+        assert!(casts >= 3 && specials >= 3, "{casts} {specials}");
+        assert_eq!((specials, dark), (bright, 0));
+        assert_eq!(by_hands(lamp, Opts::default(), true, false, 15.0)[1], 0);
+        // One press of "Charged attack": one wisp that bursts by itself.
+        assert_eq!(
+            by_hands(lamp, Opts::default(), false, true, 15.0),
+            [1, 1, 1, 0]
+        );
+        for c in [WeaponClass::Spindle, WeaponClass::Censer] {
+            let [casts, specials, ..] = by_hands(c, auto, true, false, 2.0);
+            assert!(casts >= 4 && specials == 0, "{c:?}: {casts} {specials}");
+            assert_eq!(by_hands(c, Opts::default(), true, false, 2.0)[0], 1);
+            let [casts, specials, ..] = by_hands(c, Opts::default(), false, true, 5.0);
+            assert_eq!((casts, specials), (0, 1), "{c:?}");
+        }
+    }
+
+    #[test]
+    fn a_wisp_smells_farther_with_strong_aim_help() {
+        let c = WeaponClass::Wisplamp;
+        let d = magic(c).unwrap();
+        let foe = V2::new(20.0, -140.0);
+        let ends = |help| {
+            let tu = tune(c).with_help(help);
+            let mut w = Wisp::new(V2::ZERO, V2::new(1.0, 0.0), &d.focus, &tu);
+            (0..60).any(|_| {
+                w.step(None, V2::ZERO, &[foe], &[], &d.focus, &tu, DT);
+                (foe - w.pos).length() < 12.0
+            })
+        };
+        assert!(ends(AimAssist::Strong));
+        assert!(!ends(AimAssist::Normal));
+        assert!(!ends(AimAssist::Off));
     }
 
     #[test]

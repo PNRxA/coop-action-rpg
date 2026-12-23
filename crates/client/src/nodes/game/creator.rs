@@ -20,7 +20,7 @@ use crate::logic::character::Character;
 use crate::logic::first_look::{self, fresh_seed};
 use crate::logic::loot::Rng;
 use crate::nodes::appearance_rig::AppearanceRig;
-use crate::nodes::{prefs, theme, ui};
+use crate::nodes::{prefs, speech, theme, ui};
 
 /// A character in the making (not saved anywhere yet).
 pub(super) struct NewCharacter {
@@ -72,6 +72,7 @@ impl Game {
         n.character.name = n.offered.clone();
         if let Some(e) = &mut n.edit {
             e.set_text(&n.offered);
+            speech::say_as("value", &n.offered, speech::Priority::Focus);
         }
         godot_print!("[creator] name offered: {}", n.offered);
     }
@@ -191,6 +192,8 @@ impl Game {
         // (A gamepad has no letters: its A goes on.)
         if prefs::prompt_device() == Device::Gamepad {
             next.call_deferred("grab_focus", &[]);
+            // (The field with the name is not the one in focus.)
+            speech::say_as("name", &format!("Name: {name}"), speech::Priority::Normal);
         } else {
             edit.call_deferred("grab_focus", &[]);
         }

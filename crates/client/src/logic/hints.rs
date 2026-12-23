@@ -276,10 +276,11 @@ pub fn hint(id: &str) -> Option<&'static Hint> {
 
 impl Hint {
     /// Its text for the device in use (`pad`: a gamepad; `stick_aims`: one with no button on Aim,
-    /// where the right stick does it).
-    pub fn text_for(&self, pad: bool, stick_aims: bool) -> &'static str {
+    /// where the right stick does it; `half`: all of it is on one half).
+    pub fn text_for(&self, pad: bool, stick_aims: bool, half: bool) -> &'static str {
         match self.id {
             "ranged" if stick_aims => RANGED_ON_PAD,
+            "instrument" if pad && half => INSTRUMENT_ON_HALF,
             "instrument" if pad => INSTRUMENT_ON_PAD,
             _ => self.text,
         }
@@ -289,6 +290,8 @@ impl Hint {
 const RANGED_ON_PAD: &str = "{attack} shoots where you steer, eight ways; held, it draws the special. The right stick aims any way and shoots. The quiver refills by itself.";
 
 const INSTRUMENT_ON_PAD: &str = "{emote}, then {use_potion} takes it out. The D-pad and face buttons are notes: in the easy scale all sound right. {music_book}: the tune book.";
+
+const INSTRUMENT_ON_HALF: &str = "It is in the pause menu ({menu}). The buttons are notes: in the easy scale all sound right. Tap the stick up or down for another octave.";
 
 /// Help topics in order, each once.
 pub fn topics() -> Vec<&'static str> {
@@ -416,8 +419,13 @@ mod tests {
     fn ids_unique_and_placeholders_are_actions() {
         let mut ids = BTreeSet::new();
         let texts = HINTS.iter().flat_map(|h| {
-            [(false, false), (true, false), (true, true)]
-                .map(|(pad, stick)| (h, h.text_for(pad, stick)))
+            [
+                (false, false, false),
+                (true, false, false),
+                (true, true, false),
+                (true, false, true),
+            ]
+            .map(|(pad, stick, half)| (h, h.text_for(pad, stick, half)))
         });
         for (h, text) in texts {
             ids.insert(h.id);

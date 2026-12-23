@@ -8,12 +8,14 @@
 use std::collections::BTreeMap;
 
 use coop_protocol::{EntityId, PlayerId};
-use godot::classes::{Node2D, Polygon2D};
+use godot::classes::{Line2D, Node2D, Polygon2D};
 use godot::prelude::*;
 
 use super::fx::LoopSprite;
 use super::gv;
+use super::outline::SpriteOutline;
 use super::sheet_sprite::{ENEMIES_MANIFEST, SheetSprite};
+use crate::logic::access::Outline;
 use crate::logic::enemy_ai::defs::ProjectileDef;
 use crate::logic::enemy_ai::pose::Clip;
 use crate::logic::enemy_ai::projectile_def;
@@ -42,6 +44,12 @@ pub struct Shot {
     sprite: Option<SheetSprite>,
     /// Blasts and slams: their warning, then the burst (`vfx/hostile_*`).
     burst: Option<LoopSprite>,
+    /// The burst has begun (its strength was settled then).
+    burst_lit: bool,
+    outline: SpriteOutline,
+    /// Drawn as a plain round shape of this size: its outline, once one is asked for.
+    round: Option<[f32; 2]>,
+    edge: Option<Gd<Line2D>>,
     /// Where a falling one will land.
     marker: Option<LoopSprite>,
 }
@@ -75,6 +83,33 @@ fn circle(r: f32, color: Color, n: usize) -> Gd<Polygon2D> {
     p.set_polygon(&pts);
     p.set_color(color);
     p
+}
+
+/// The outline of a shot drawn as a plain shape (`SpriteOutline` needs a sheet).
+fn round_edge(node: &mut Gd<Node2D>, edge: &mut Option<Gd<Line2D>>, size: [f32; 2], want: Outline) {
+    let Some(hex) = want.rgb() else {
+        if let Some(l) = edge {
+            l.set_visible(false);
+        }
+        return;
+    };
+    let l = edge.get_or_insert_with(|| {
+        let mut l = Line2D::new_alloc();
+        let pts: PackedVector2Array = (0..24)
+            .map(|i| {
+                let a = i as f32 / 24.0 * std::f32::consts::TAU;
+                Vector2::new(a.cos() * size[0] / 2.0, a.sin() * size[1] / 2.0)
+            })
+            .collect();
+        l.set_points(&pts);
+        l.set_closed(true);
+        l.set_width(1.0);
+        l.set_use_parent_material(true);
+        node.add_child(&l);
+        l
+    });
+    l.set_default_color(super::outline::rgb(hex));
+    l.set_visible(true);
 }
 
 impl ProjectileLayer {
@@ -118,6 +153,10 @@ impl ProjectileLayer {
 
     pub fn get_mut(&mut self, key: &ShotKey) -> Option<&mut Shot> {
         self.shots.get_mut(key)
+    }
+
+    pub fn iter_keys(&self) -> impl Iterator<Item = &ShotKey> {
+        self.shots.keys()
     }
 
     pub fn keys(&self) -> Vec<ShotKey> {
@@ -169,6 +208,10 @@ impl ProjectileLayer {
                 s.play(&only);
             }
             Some(s)
+        });
+        let round = (sprite.is_none() && burst.is_none()).then_some(match def.key.as_str() {
+            "hush_pulse" | "salt_puff" | "knell_ring" | "ink_cloud" | "press_ring" => def.size,
+            _ => [def.size[0]; 2],
         });
         if let Some(s) = &mut sprite {
             if let Some((row, [w, h])) = ground_look(def) {
@@ -241,7 +284,11 @@ impl ProjectileLayer {
                 node,
                 sprite,
                 burst,
+                burst_lit: false,
                 marker,
+                outline: SpriteOutline::default(),
+                round,
+                edge: None,
             },
         );
         true
@@ -275,6 +322,11 @@ impl ProjectileLayer {
             }
             s.node.set_position(gv(s.p.pos));
             let live = s.p.live();
+            let want = if s.p.friendly {
+                Outline::Off
+            } else {
+                super::prefs::outline_foes()
+            };
             if let Some(sp) = &mut s.sprite {
                 sp.advance(dt);
                 // Shots lean into their flight; what drops straight down stays upright, as its hit
@@ -282,18 +334,29 @@ impl ProjectileLayer {
                 if !s.p.ground && s.p.vel.x.abs() > 1.0 {
                     sp.sprite.set_rotation(s.p.vel.y.atan2(s.p.vel.x) * 0.3);
                 }
+                s.outline.follow(&sp.sprite, want);
+            }
+            if let Some(size) = s.round {
+                round_edge(&mut s.node, &mut s.edge, size, want);
             }
             if let Some(b) = &mut s.burst {
                 if live {
                     b.set_row("burst");
+                    if !s.burst_lit {
+                        // (The fuse before it is the warning: always at full strength.)
+                        s.burst_lit = true;
+                        let a = super::fx::blow_alpha(true);
+                        b.sprite.set_self_modulate(Color::WHITE.with_alpha(a));
+                    }
                 }
                 b.advance(dt);
+                s.outline.follow(&b.sprite, want);
             } else {
                 // Telegraph: delayed shots blink until they go (below 3 Hz, and never fully out).
                 let a = if live {
                     1.0
                 } else {
-                    0.7 + 0.3 * (s.p.delay * 18.0).sin()
+                    super::prefs::steady_fast(0.7 + 0.3 * (s.p.delay * 18.0).sin(), 0.7)
                 };
                 s.node.set_modulate(Color::from_rgba(1.0, 1.0, 1.0, a));
             }

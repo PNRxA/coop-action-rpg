@@ -43,6 +43,7 @@ walking or slashing.
 | Tune book | 3 or Tab | LB or Back |
 | Record | 4 | in the tune book |
 
+- **One hand**: the [layouts](CONTROLS.md#an-instrument-with-one-hand) for it have the easy scale in three octaves.
 - **Easy scale** (default): C D E G A, the five notes of which no two clash, in every octave. The last
   two keys of a row are the first two of the next. **Full scale**: the white notes, and the sharp
   button for the rest. Range: three octaves on both devices.
@@ -75,8 +76,10 @@ How it works (protocol v21):
 - **Playback** (`wire::Inbox`): played time + the fixed delay, on the sender's clock as first seen in
   the phrase, or on the shared clock with a beat. More than 60 ms too late: left out. A release is never
   left out.
-- **The clock**: `ClientMsg::Clock` is answered with the server's time; the quickest of the answers
-  of the last two minutes sets it. No note is placed by it before the fourth answer (under a second); the first
+- **The clock**: `ClientMsg::Clock` is answered with the server's time; of the last
+  two minutes the quickest question and the quickest answer set it, each for its own way (behind an
+  uneven network better than the quickest round trip). It is asked 24 times in the first five
+  seconds, then once a second while somebody here has an instrument out. No note is placed by it before the fourth answer (under a second); the first
   five seconds of answers set it at once, later ones move it by 1.5 ms at a time
   at most while notes sound, and what waits to be played moves with it.
 - **The beat** is a tempo and when it was set; the newest wins. Beat `k` falls at `k * 60000 / bpm` ms of
@@ -146,7 +149,8 @@ spread is mostly frames: 17 ms each.)
 - `cargo test -p coop-client --lib music`: scales, the clock through jitter, beats, batches over a
   jittery network, floods and bad messages, every tune playable and a round, recording, saves.
   `save_compat`: older saves. Relay: `music_stays_in_the_zone_and_the_clock_is_answered`.
-- Smoke stages: `music-input` (real keys and gamepad), `music-duet` (two players hear each other in
+- Smoke stages: `music-input` (real keys and gamepad), `music-one-hand` (the four
+  layouts for one hand), `music-duet` (two players hear each other in
   time, also through simulated latency and jitter; two late joiners, one with a slow first tick, hear both),
   `music-leave` (dropped with a note held, muted, back again, another instrument, met again after a walk
   through the next zone, a blow), `music-tunes` (a sheet played through, a tune recorded and given).

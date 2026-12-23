@@ -24,6 +24,8 @@ pub const PAD_SLOTS: usize = 2;
 pub enum Bind {
     /// Godot physical keycode.
     Key { code: u32 },
+    /// Godot `MouseButton` index; goes in the keyboard's slots. Not the left one, which clicks.
+    Mouse { button: u8 },
     /// Godot `JoyButton` index.
     Button { index: u8 },
     /// Godot `JoyAxis` index and direction.
@@ -58,7 +60,7 @@ impl Bind {
 
     pub fn device(self) -> Device {
         match self {
-            Bind::Key { .. } => Device::Keyboard,
+            Bind::Key { .. } | Bind::Mouse { .. } => Device::Keyboard,
             _ => Device::Gamepad,
         }
     }
@@ -67,6 +69,12 @@ impl Bind {
     pub fn label(self) -> String {
         match self {
             Bind::Key { code } => key_name(code),
+            Bind::Mouse { button } => match button {
+                2 => "RMB".to_owned(),
+                3 => "MMB".to_owned(),
+                // (The two at the side are 8 and 9 to the engine, 4 and 5 to people.)
+                n => format!("M{}", n.saturating_sub(4)),
+            },
             Bind::Button { index } => pad_button_name(index).to_owned(),
             Bind::Axis { axis, positive } => pad_axis_name(axis, positive).to_owned(),
         }
@@ -98,6 +106,13 @@ pub mod keys {
     pub const CAPS: u32 = S | 0x19;
     pub const F1: u32 = S | 0x1C;
     pub const F12: u32 = S | 0x27;
+    /// The number pad; after its 0 come 1-9.
+    pub const KP_MULTIPLY: u32 = S | 0x81;
+    pub const KP_DIVIDE: u32 = S | 0x82;
+    pub const KP_SUBTRACT: u32 = S | 0x83;
+    pub const KP_PERIOD: u32 = S | 0x84;
+    pub const KP_ADD: u32 = S | 0x85;
+    pub const KP_0: u32 = S | 0x86;
     pub const SPACE: u32 = 32;
     /// The key left of 1 (US layout), and on ISO Mac keyboards.
     pub const QUOTE_LEFT: u32 = 96;
@@ -127,6 +142,8 @@ pub mod pad {
     /// Axes.
     pub const LX: u8 = 0;
     pub const LY: u8 = 1;
+    pub const RX: u8 = 2;
+    pub const RY: u8 = 3;
     pub const LT: u8 = 4;
     pub const RT: u8 = 5;
 }
@@ -158,6 +175,11 @@ pub fn key_name(code: u32) -> String {
         // the pixel font has no glyph for.)
         QUOTE_LEFT => "~",
         SECTION => "Sect",
+        KP_MULTIPLY => "Num*",
+        KP_DIVIDE => "Num/",
+        KP_SUBTRACT => "Num-",
+        KP_PERIOD => "Num.",
+        KP_ADD => "Num+",
         _ => "",
     };
     if !named.is_empty() {
@@ -165,6 +187,9 @@ pub fn key_name(code: u32) -> String {
     }
     if (F1..=F12).contains(&code) {
         return format!("F{}", code - F1 + 1);
+    }
+    if (KP_0..=KP_0 + 9).contains(&code) {
+        return format!("Num{}", code - KP_0);
     }
     match char::from_u32(code) {
         Some(c) if c.is_ascii_graphic() => c.to_ascii_uppercase().to_string(),
@@ -285,6 +310,9 @@ pub const ACTIONS: &[ActionDef] = &[
         &[Bind::key(ch('J')), Bind::key(ch('X'))],
         &[Bind::button(pad::X)],
     ),
+    // One press winds the weapon up and lets go by itself when full (`logic/hands.rs`). For
+    // everybody who gives it a key; the only way to it while holding Attack repeats swings.
+    act("charge", "Charged attack", false, &[], &[]),
     // (For ranged weapons and focuses; on a gamepad the right stick aims and shoots by itself,
     // `game/ranged.rs`.)
     act(
@@ -334,8 +362,8 @@ pub const ACTIONS: &[ActionDef] = &[
         // LT is the ability modifier.
         &[Bind::button(pad::LSTICK)],
     ),
-    // Ability kit (`nodes/game/kit.rs`). On a gamepad the slots are cast by holding the
-    // ability modifier and pressing X / Y / B (A = Hearthmend), so they have no own pad binding.
+    // Ability kit (`nodes/game/kit.rs`). On a gamepad the slots are cast with the ability
+    // modifier (`layer_default`), so they start without a button of their own.
     act("ability_1", "Ability 1", false, &[Bind::key(ch('1'))], &[]),
     act("ability_2", "Ability 2", false, &[Bind::key(ch('2'))], &[]),
     act("ability_3", "Ability 3", false, &[Bind::key(ch('3'))], &[]),
@@ -688,12 +716,27 @@ pub fn action_def(id: &str) -> Option<&'static ActionDef> {
     ACTIONS.iter().find(|a| a.id == id)
 }
 
+/// What a gamepad input does while the ability modifier is on, whatever it does without it: the
+/// face buttons cast by their place.
+fn layer_default(action: &str) -> Option<Bind> {
+    Some(Bind::button(match action {
+        "ability_1" => pad::X,
+        "ability_2" => pad::Y,
+        "ability_3" => pad::B,
+        "mend" => pad::A,
+        _ => return None,
+    }))
+}
+
 /// Bindings of one action.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Default)]
 #[serde(default)]
 pub struct ActionBinds {
     pub keys: [Option<Bind>; KEY_SLOTS],
     pub pad: [Option<Bind>; PAD_SLOTS],
+    /// The gamepad input that does it while the ability modifier is on. What else that input does
+    /// is muted then. Changed by the layouts only.
+    pub layer: Option<Bind>,
 }
 
 impl ActionBinds {
@@ -705,6 +748,7 @@ impl ActionBinds {
         for (slot, p) in b.pad.iter_mut().zip(d.pad) {
             *slot = Some(*p);
         }
+        b.layer = layer_default(d.id);
         b
     }
 
@@ -730,10 +774,6 @@ impl ActionBinds {
     /// First binding for `device`, for prompts.
     pub fn first(&self, device: Device) -> Option<Bind> {
         self.slots(device).iter().flatten().next().copied()
-    }
-
-    fn count(&self, device: Device) -> usize {
-        self.slots(device).iter().flatten().count()
     }
 }
 
@@ -779,18 +819,6 @@ impl std::fmt::Display for BindError {
     }
 }
 
-/// The face button that casts a bar slot or Hearthmend while the ability modifier is held
-/// (fixed: `PAD_CASTS` in `nodes/game/kit.rs`).
-fn pad_cast(action: &str) -> Option<u8> {
-    Some(match action {
-        "ability_1" => pad::X,
-        "ability_2" => pad::Y,
-        "ability_3" => pad::B,
-        "mend" => pad::A,
-        _ => return None,
-    })
-}
-
 /// What a prompt for an action shows ([`Bindings::how`]).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Prompt {
@@ -801,6 +829,8 @@ pub enum Prompt {
     ViaMap(Bind, Bind),
     /// The first opens the emote wheel, the second does it there.
     ViaWheel(Bind, Bind),
+    /// It is in the pause menu, which this opens.
+    ViaPause(Bind),
     /// The right stick aims by itself (`nodes/game/ranged.rs`).
     RightStick,
     /// Nothing does it on this device.
@@ -815,11 +845,14 @@ impl Prompt {
             Prompt::Hold(a, b) => format!("[{}+{}]", a.label(), b.label()),
             Prompt::ViaMap(a, b) => format!("[{} map, then {}]", a.label(), b.label()),
             Prompt::ViaWheel(a, b) => format!("[{} wheel, then {}]", a.label(), b.label()),
+            Prompt::ViaPause(b) => format!("[{} menu]", b.label()),
             Prompt::RightStick => "[right stick]".to_owned(),
             Prompt::None => "-".to_owned(),
         }
     }
 }
+
+const MOVES: [&str; 4] = ["move_left", "move_right", "move_up", "move_down"];
 
 /// The player's bindings for every action in [`ACTIONS`].
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -856,8 +889,8 @@ impl Bindings {
         if device == Device::Keyboard {
             return Prompt::None;
         }
-        if let (Some(f), Some(hold)) = (pad_cast(action), self.prompt("ability_mod", device)) {
-            return Prompt::Hold(hold, Bind::button(f));
+        if let (Some(b), Some(hold)) = (self.layer(action), self.prompt("ability_mod", device)) {
+            return Prompt::Hold(hold, b);
         }
         // The world map opens the Party window with the tonic's button (`game/travel.rs`).
         if action == "party"
@@ -873,10 +906,126 @@ impl Bindings {
         {
             return Prompt::ViaWheel(wheel, then);
         }
-        if action == "aim" {
+        // (No wheel on one half of a gamepad: `game/pause.rs` has a row for it.)
+        if action == "instrument"
+            && let Some(b) = self.prompt("menu", device)
+        {
+            return Prompt::ViaPause(b);
+        }
+        if action == "aim" && !self.right_stick_moves() {
             return Prompt::RightStick;
         }
         Prompt::None
+    }
+
+    /// What puts an instrument away: the pause menu's input, unless it is a note.
+    /// (Esc and Start do it as well.)
+    pub fn music_away(&self, device: Device) -> Bind {
+        self.prompt("menu", device)
+            .filter(|b| self.owner(*b, Set::Music).is_none())
+            .unwrap_or(match device {
+                Device::Keyboard => Bind::key(keys::ESCAPE),
+                Device::Gamepad => Bind::button(pad::START),
+            })
+    }
+
+    /// The gamepad input that does `action` while the ability modifier is on (never the modifier
+    /// itself).
+    pub fn layer(&self, action: &str) -> Option<Bind> {
+        let b = self.get(action)?.layer?;
+        let modifier = self.get("ability_mod")?;
+        (!modifier.pad.contains(&Some(b))).then_some(b)
+    }
+
+    /// Every gamepad binding is on this half of it (`Layout::LeftPad` or `RightPad`), so menus
+    /// have to be worked from there as well.
+    pub fn pad_half(&self) -> Option<Layout> {
+        [Layout::LeftPad, Layout::RightPad].into_iter().find(|l| {
+            (self.map.iter())
+                // (Notes are never needed in a menu.)
+                .filter(|(id, _)| set_of(id) == Set::Play)
+                .flat_map(|(_, b)| b.pad.iter().flatten().chain(&b.layer))
+                .all(|b| l.on_half(*b))
+        })
+    }
+
+    /// The buttons that confirm and go back in menus.
+    pub fn menu_pad(&self) -> (Bind, Bind) {
+        match self.pad_half() {
+            Some(Layout::LeftPad) => (Bind::button(pad::LB), Bind::button(pad::BACK)),
+            _ => (Bind::button(pad::A), Bind::button(pad::B)),
+        }
+    }
+
+    /// The buttons for the previous and the next tab.
+    pub fn menu_pad_tabs(&self) -> (Bind, Bind) {
+        match self.pad_half() {
+            Some(Layout::LeftPad) => (Bind::button(pad::LSTICK), Bind::axis(pad::LT, true)),
+            Some(_) => (Bind::axis(pad::RT, true), Bind::button(pad::RB)),
+            None => (Bind::button(pad::LB), Bind::button(pad::RB)),
+        }
+    }
+
+    /// No arrow key moves: the keys that do have to work in menus too.
+    pub fn moves_without_arrows(&self) -> bool {
+        let arrows = [keys::LEFT, keys::RIGHT, keys::UP, keys::DOWN];
+        !MOVES.iter().any(|a| {
+            self.get(a).is_some_and(|b| {
+                (b.keys.iter().flatten())
+                    .any(|b| matches!(b, Bind::Key { code } if arrows.contains(code)))
+            })
+        })
+    }
+
+    /// The right stick walks, so it can't aim.
+    pub fn right_stick_moves(&self) -> bool {
+        MOVES.iter().any(|a| {
+            self.get(a).is_some_and(|b| {
+                b.pad.iter().flatten().any(|b| {
+                    matches!(
+                        b,
+                        Bind::Axis {
+                            axis: pad::RX | pad::RY,
+                            ..
+                        }
+                    )
+                })
+            })
+        })
+    }
+
+    /// The modifier moved from `old` to an input that casts with it: what that cast is done with
+    /// now is the input the modifier left. One more modifier, or that input casts already: the
+    /// cast stays where it is, hidden ([`Self::layer`]) until the modifier leaves its input.
+    fn modifier_moved(&mut self, old: Option<Bind>, new: Bind) {
+        if old.is_none() || self.map.values().any(|b| b.layer == old) {
+            return;
+        }
+        for b in self.map.values_mut() {
+            if b.layer == Some(new) {
+                b.layer = old;
+            }
+        }
+    }
+
+    /// Can `action` be done on `device`: by itself, or with a modifier there is?
+    fn reachable(&self, action: &str, device: Device) -> bool {
+        self.prompt(action, device).is_some()
+            || device == Device::Gamepad
+                && self.layer(action).is_some()
+                && self.prompt("ability_mod", device).is_some()
+    }
+
+    /// The first required action that can't be done here, but could be in `before`.
+    fn lost_since(&self, before: &Self) -> Option<&'static str> {
+        let lost = |id: &str| {
+            [Device::Keyboard, Device::Gamepad]
+                .into_iter()
+                .any(|dev| before.reachable(id, dev) && !self.reachable(id, dev))
+        };
+        (ACTIONS.iter())
+            .find(|d| d.required && lost(d.id))
+            .map(|d| d.id)
     }
 
     /// Which action (and slot) of `set` currently has `bind`.
@@ -908,64 +1057,136 @@ impl Bindings {
         if old == Some(bind) {
             return Ok(Assigned::Plain);
         }
-        match self.owner(bind, set_of(def.id)) {
-            Some((other, j)) if other == def.id => {
-                let slots = self.map.get_mut(def.id).expect("action").slots_mut(dev);
-                slots.swap(slot, j);
-                Ok(Assigned::Moved)
-            }
-            Some((other, j)) => {
-                let other_def = action_def(other).expect("known action");
-                let o = &self.map[other];
-                if other_def.required && old.is_none() && o.count(dev) == 1 {
-                    return Err(BindError::WouldUnbind(other_def.id));
-                }
-                self.map.get_mut(other).expect("action").slots_mut(dev)[j] = old;
-                self.map.get_mut(def.id).expect("action").slots_mut(dev)[slot] = Some(bind);
-                Ok(Assigned::Swapped {
-                    other: other_def.id,
-                    gave: old,
-                })
-            }
-            None => {
-                self.map.get_mut(def.id).expect("action").slots_mut(dev)[slot] = Some(bind);
-                Ok(Assigned::Plain)
+        let owner = self.owner(bind, set_of(def.id));
+        let mut next = self.clone();
+        if dev == Device::Gamepad {
+            if def.id == "ability_mod" {
+                next.modifier_moved(old, bind);
+            } else if let (Some(("ability_mod", _)), Some(old)) = (owner, old) {
+                // (The modifier gets this slot's button.)
+                next.modifier_moved(Some(bind), old);
             }
         }
+        // (Within one action this swaps the two slots.)
+        if let Some((other, j)) = owner {
+            next.slots_mut(other, dev)[j] = old;
+        }
+        next.slots_mut(def.id, dev)[slot] = Some(bind);
+        if let Some(lost) = next.lost_since(self) {
+            return Err(BindError::WouldUnbind(lost));
+        }
+        *self = next;
+        Ok(match owner {
+            Some((other, _)) if other == def.id => Assigned::Moved,
+            Some((other, _)) => Assigned::Swapped { other, gave: old },
+            None => Assigned::Plain,
+        })
     }
 
-    /// Removes a binding (refused for the last binding of a required action).
+    fn slots_mut(&mut self, action: &str, dev: Device) -> &mut [Option<Bind>] {
+        self.map.get_mut(action).expect("action").slots_mut(dev)
+    }
+
+    /// Removes a binding (refused for the last way to a required action).
     pub fn clear(&mut self, action: &str, device: Device, slot: usize) -> Result<(), BindError> {
         let def = action_def(action).ok_or(BindError::UnknownAction)?;
         if slot >= device.slots() {
             return Err(BindError::BadSlot);
         }
-        let b = self.map.get_mut(def.id).expect("action");
-        if b.slots(device)[slot].is_none() {
-            return Ok(());
+        let mut next = self.clone();
+        next.slots_mut(def.id, device)[slot] = None;
+        if let Some(lost) = next.lost_since(self) {
+            return Err(BindError::WouldUnbind(lost));
         }
-        if def.required && b.count(device) == 1 {
-            return Err(BindError::WouldUnbind(def.id));
-        }
-        b.slots_mut(device)[slot] = None;
+        *self = next;
         Ok(())
     }
 
+    /// Gives `action` its defaults, taken back from whoever has them now. An action that has to
+    /// stay reachable gets an input `action` had in return; when there is none it keeps its own,
+    /// and `action` goes without that default (without any: it stays as it is on that device).
     pub fn reset_action(&mut self, action: &str) {
         if let Some(d) = action_def(action) {
-            // Take the defaults back from whoever has them now.
-            let fresh = ActionBinds::from_def(d);
-            for bind in fresh.all() {
-                if let Some((other, j)) = self.owner(bind, set_of(d.id))
-                    && other != d.id
-                {
-                    self.map
-                        .get_mut(other)
-                        .expect("action")
-                        .slots_mut(bind.device())[j] = None;
+            self.reset_on(d, Device::Keyboard);
+            self.reset_on(d, Device::Gamepad);
+        }
+    }
+
+    fn reset_on(&mut self, d: &'static ActionDef, dev: Device) {
+        let fresh = ActionBinds::from_def(d);
+        let old = self.map[d.id].clone();
+        let wanted = fresh.slots(dev);
+        let mut spare: Vec<Bind> = (old.slots(dev).iter().flatten())
+            .filter(|b| !wanted.contains(&Some(**b)))
+            .copied()
+            .collect();
+        let mut next = self.clone();
+        next.slots_mut(d.id, dev).fill(None);
+        let modifier = d.id == "ability_mod" && dev == Device::Gamepad;
+        if modifier && let Some(to) = fresh.pad[0] {
+            next.modifier_moved(old.pad[0], to);
+        }
+        for (slot, bind) in wanted.iter().enumerate() {
+            let Some(bind) = *bind else { continue };
+            let without = next.clone();
+            if let Some((other, j)) = next.owner(bind, set_of(d.id)) {
+                next.slots_mut(other, dev)[j] = None;
+                next.slots_mut(d.id, dev)[slot] = Some(bind);
+                if next.lost_since(self).is_some_and(|l| l != d.id) {
+                    let Some(gave) = spare.first().copied() else {
+                        next = without;
+                        continue;
+                    };
+                    spare.remove(0);
+                    next.slots_mut(other, dev)[j] = Some(gave);
+                    if other == "ability_mod" {
+                        next.modifier_moved(Some(bind), gave);
+                    }
                 }
             }
-            self.map.insert(d.id, fresh);
+            next.slots_mut(d.id, dev)[slot] = Some(bind);
+        }
+        if fresh.first(dev).is_some() && next.prompt(d.id, dev).is_none() {
+            return;
+        }
+        if dev == Device::Gamepad {
+            next.reset_layer(d.id);
+            if modifier {
+                // A cast hidden under the modifier goes back to its own button.
+                for a in ACTIONS {
+                    if next.map[a.id].layer.is_some() && next.layer(a.id).is_none() {
+                        next.reset_layer(a.id);
+                    }
+                }
+            }
+        }
+        if next.lost_since(self).is_none() {
+            *self = next;
+        }
+    }
+
+    /// The default input with the modifier, unless that is taken.
+    fn reset_layer(&mut self, action: &'static str) {
+        let to = layer_default(action);
+        let taken = to.is_some_and(|b| {
+            self.map["ability_mod"].pad.contains(&Some(b))
+                || (self.map.iter()).any(|(id, a)| *id != action && a.layer == Some(b))
+        });
+        if !taken {
+            self.map.get_mut(action).expect("action").layer = to;
+        }
+    }
+
+    /// Takes over the bindings `from` has on one device.
+    pub fn take_device(&mut self, from: &Bindings, dev: Device) {
+        for (id, b) in &from.map {
+            let Some(to) = self.map.get_mut(id) else {
+                continue;
+            };
+            match dev {
+                Device::Keyboard => to.keys = b.keys,
+                Device::Gamepad => (to.pad, to.layer) = (b.pad, b.layer),
+            }
         }
     }
 
@@ -988,14 +1209,23 @@ impl Bindings {
     }
 
     /// JSON object `{ action: { keys: [...], pad: [...] } }` (all actions).
+    /// (An input with the modifier is only written when it is not the default, so that files
+    /// stay as older versions wrote them; under the modifier itself it is, or reading would take the
+    /// file for an old one and move it.)
     pub fn to_json(&self) -> serde_json::Value {
-        serde_json::to_value(
-            self.map
-                .iter()
-                .map(|(k, v)| (k.to_string(), v.clone()))
-                .collect::<BTreeMap<_, _>>(),
-        )
-        .unwrap_or_default()
+        let mut all = serde_json::Map::new();
+        for (id, b) in &self.map {
+            let mut v = serde_json::to_value(b).unwrap_or_default();
+            let hidden = b.layer.is_some() && self.map["ability_mod"].pad.contains(&b.layer);
+            if b.layer == layer_default(id)
+                && !hidden
+                && let Some(o) = v.as_object_mut()
+            {
+                o.remove("layer");
+            }
+            all.insert((*id).to_owned(), v);
+        }
+        all.into()
     }
 
     /// Reads saved bindings over the defaults: unknown actions are ignored, missing ones keep
@@ -1020,11 +1250,21 @@ impl Bindings {
                         .filter(|b| b.device() == dev);
                 }
             };
-            let mut clean = ActionBinds::default();
+            let mut clean = ActionBinds {
+                // (Older files have none.)
+                layer: match saved.get("layer") {
+                    None => layer_default(d.id),
+                    Some(v) => serde_json::from_value::<Bind>(v.clone())
+                        .ok()
+                        .filter(|b| b.device() == Device::Gamepad),
+                },
+                ..ActionBinds::default()
+            };
             read("keys", Device::Keyboard, &mut clean.keys);
             read("pad", Device::Gamepad, &mut clean.pad);
             if d.required
-                && (clean.count(Device::Keyboard) == 0 || clean.count(Device::Gamepad) == 0)
+                && (clean.first(Device::Keyboard).is_none()
+                    || clean.first(Device::Gamepad).is_none() && clean.layer.is_none())
             {
                 continue;
             }
@@ -1047,13 +1287,421 @@ impl Bindings {
                 }
             }
         }
-        for d in ACTIONS.iter().filter(|d| d.required) {
-            let b = &out.map[d.id];
-            if b.count(Device::Keyboard) == 0 || b.count(Device::Gamepad) == 0 {
-                out.reset_action(d.id);
+        // Before the casts were part of the bindings they went by the place of the face buttons.
+        // With the modifier on one of them, its cast was done with what the button's own action
+        // had moved to.
+        for d in ACTIONS {
+            let new = (obj.get(d.id)).is_none_or(|a| a.get("layer").is_none());
+            let Some(face) = layer_default(d.id).filter(|_| new) else {
+                continue;
+            };
+            if !out.map["ability_mod"].pad.contains(&Some(face)) {
+                continue;
+            }
+            let moved = (ACTIONS.iter())
+                .find(|a| a.id != "ability_mod" && a.pad.contains(&face))
+                .and_then(|a| out.prompt(a.id, Device::Gamepad))
+                .filter(|to| {
+                    !out.map["ability_mod"].pad.contains(&Some(*to))
+                        && !out.map.values().any(|b| b.layer == Some(*to))
+                });
+            if moved.is_some() {
+                out.map.get_mut(d.id).expect("action").layer = moved;
             }
         }
+        let mut layers = std::collections::HashSet::new();
+        for d in ACTIONS {
+            let b = out.map.get_mut(d.id).expect("action");
+            if b.layer.is_some_and(|l| !layers.insert(l)) {
+                b.layer = None;
+            }
+        }
+        out.repair();
         out
+    }
+
+    /// Every required action can be done on both devices afterwards.
+    fn repair(&mut self) {
+        let lost = |s: &Self, dev| {
+            (ACTIONS.iter())
+                .filter(|d| d.required && !s.reachable(d.id, dev))
+                .map(|d| d.id)
+                .collect::<Vec<_>>()
+        };
+        // Only the modifier is missing: a press of the stick on the half in use, or its default.
+        if !lost(self, Device::Gamepad).is_empty()
+            && self.prompt("ability_mod", Device::Gamepad).is_none()
+        {
+            let half = self.pad_half();
+            let to = [
+                Bind::axis(pad::LT, true),
+                Bind::button(pad::LSTICK),
+                Bind::button(pad::RSTICK),
+            ]
+            .into_iter()
+            .find(|b| self.owner(*b, Set::Play).is_none() && half.is_none_or(|h| h.on_half(*b)));
+            self.slots_mut("ability_mod", Device::Gamepad)[0] = to;
+        }
+        for dev in [Device::Keyboard, Device::Gamepad] {
+            for id in lost(self, dev) {
+                self.reset_on(action_def(id).expect("known action"), dev);
+            }
+            if !lost(self, dev).is_empty() {
+                self.take_device(&Self::default(), dev);
+            }
+        }
+    }
+}
+
+// ---------------------------------------------------------------------------------------------
+// Layouts
+// ---------------------------------------------------------------------------------------------
+
+/// Ready-made bindings, among them for playing with one hand.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
+pub enum Layout {
+    #[default]
+    Standard,
+    /// Keyboard, around WASD.
+    LeftHand,
+    /// Keyboard, around the arrow keys.
+    RightHand,
+    /// The left half of a gamepad.
+    LeftPad,
+    /// The right half of a gamepad.
+    RightPad,
+}
+
+/// One row of a layout: action, its inputs, the gamepad input that does it with the modifier on.
+type Row = (&'static str, &'static [Bind], Option<Bind>);
+
+const fn k(c: char) -> Bind {
+    Bind::key(c as u32)
+}
+const fn b(index: u8) -> Bind {
+    Bind::button(index)
+}
+
+/// Actions missing here have no key. The number row casts; Tab, Shift and Esc as ever.
+const LEFT_HAND: &[Row] = &[
+    ("move_left", &[k('A')], None),
+    ("move_right", &[k('D')], None),
+    ("move_up", &[k('W')], None),
+    ("move_down", &[k('S')], None),
+    ("jump", &[Bind::key(keys::SPACE)], None),
+    ("attack", &[k('F')], None),
+    ("charge", &[k('R')], None),
+    ("aim", &[k('C')], None),
+    (
+        "dash",
+        &[Bind::key(keys::SHIFT), Bind::key(keys::CAPS)],
+        None,
+    ),
+    ("use_potion", &[k('Q')], None),
+    ("interact", &[k('E')], None),
+    ("ping", &[k('G')], None),
+    ("emote", &[k('T')], None),
+    ("ability_1", &[k('1')], None),
+    ("ability_2", &[k('2')], None),
+    ("ability_3", &[k('3')], None),
+    ("mend", &[k('4')], None),
+    ("chat", &[k('V')], None),
+    ("inspect", &[k('5')], None),
+    ("party", &[k('X')], None),
+    ("inventory", &[Bind::key(keys::TAB)], None),
+    ("world_map", &[k('Z')], None),
+    ("menu", &[Bind::key(keys::ESCAPE)], None),
+    ("dev_menu", &[Bind::key(keys::F1)], None),
+    ("dev_console", &[Bind::key(keys::QUOTE_LEFT)], None),
+    ("instrument", &[k('B')], None),
+    // Five neighbours a row: the five notes of the easy scale.
+    ("note_1", &[k('Z')], None),
+    ("note_2", &[k('X')], None),
+    ("note_3", &[k('C')], None),
+    ("note_4", &[k('V')], None),
+    ("note_5", &[k('B')], None),
+    ("note_8", &[k('A')], None),
+    ("note_9", &[k('S')], None),
+    ("note_10", &[k('D')], None),
+    ("note_11", &[k('F')], None),
+    ("note_12", &[k('G')], None),
+    ("note_15", &[k('Q')], None),
+    ("note_16", &[k('W')], None),
+    ("note_17", &[k('E')], None),
+    ("note_18", &[k('R')], None),
+    ("note_19", &[k('T')], None),
+    ("music_sharp", &[Bind::key(keys::SPACE)], None),
+    ("music_scale", &[k('1')], None),
+    ("music_beat", &[k('2')], None),
+    ("music_book", &[k('3'), Bind::key(keys::TAB)], None),
+    ("music_record", &[k('4')], None),
+];
+
+/// No right Shift: a key's place alone doesn't tell the two apart. The number pad is a second way
+/// to what is pressed most (small keyboards have none).
+const RIGHT_HAND: &[Row] = &[
+    ("move_left", &[Bind::key(keys::LEFT)], None),
+    ("move_right", &[Bind::key(keys::RIGHT)], None),
+    ("move_up", &[Bind::key(keys::UP)], None),
+    ("move_down", &[Bind::key(keys::DOWN)], None),
+    ("jump", &[k('/'), Bind::key(keys::KP_0)], None),
+    ("attack", &[k('.'), Bind::key(keys::KP_PERIOD)], None),
+    ("charge", &[k(';'), Bind::key(keys::KP_0 + 3)], None),
+    ("aim", &[k('L'), Bind::key(keys::KP_0 + 2)], None),
+    ("dash", &[k(','), Bind::key(keys::KP_0 + 1)], None),
+    ("use_potion", &[k('\''), Bind::key(keys::DELETE)], None),
+    ("interact", &[k('-'), Bind::key(keys::END)], None),
+    ("ping", &[k('O')], None),
+    ("emote", &[k('K')], None),
+    ("ability_1", &[k('['), Bind::key(keys::KP_0 + 4)], None),
+    ("ability_2", &[k(']'), Bind::key(keys::KP_0 + 5)], None),
+    ("ability_3", &[k('\\'), Bind::key(keys::KP_0 + 6)], None),
+    ("mend", &[k('='), Bind::key(keys::KP_0 + 7)], None),
+    ("chat", &[Bind::key(keys::ENTER)], None),
+    ("inspect", &[k('J')], None),
+    ("party", &[k('P')], None),
+    ("inventory", &[k('I'), Bind::key(keys::HOME)], None),
+    ("world_map", &[k('M'), Bind::key(keys::INSERT)], None),
+    // (Esc stays: it is how anybody gets out of anything.)
+    (
+        "menu",
+        &[Bind::key(keys::BACKSPACE), Bind::key(keys::ESCAPE)],
+        None,
+    ),
+    ("dev_menu", &[Bind::key(keys::F12)], None),
+    ("dev_console", &[], None),
+    ("instrument", &[k('N')], None),
+    ("note_1", &[k('N')], None),
+    ("note_2", &[k('M')], None),
+    ("note_3", &[k(',')], None),
+    ("note_4", &[k('.')], None),
+    ("note_5", &[k('/')], None),
+    ("note_8", &[k('H')], None),
+    ("note_9", &[k('J')], None),
+    ("note_10", &[k('K')], None),
+    ("note_11", &[k('L')], None),
+    ("note_12", &[k(';')], None),
+    ("note_15", &[k('Y')], None),
+    ("note_16", &[k('U')], None),
+    ("note_17", &[k('I')], None),
+    ("note_18", &[k('O')], None),
+    ("note_19", &[k('P')], None),
+    ("music_sharp", &[k('\'')], None),
+    ("music_scale", &[k('[')], None),
+    ("music_beat", &[k(']')], None),
+    ("music_book", &[k('\\')], None),
+    ("music_record", &[k('=')], None),
+];
+
+/// Eight buttons are too few: a press of the stick is the modifier, and each of the other seven
+/// does a second thing after it. The D-pad casts as the face buttons do.
+const LEFT_PAD: &[Row] = &[
+    ("move_left", &[Bind::axis(pad::LX, false)], None),
+    ("move_right", &[Bind::axis(pad::LX, true)], None),
+    ("move_up", &[Bind::axis(pad::LY, false)], None),
+    ("move_down", &[Bind::axis(pad::LY, true)], None),
+    ("jump", &[b(pad::LB)], None),
+    ("attack", &[Bind::axis(pad::LT, true)], None),
+    ("dash", &[b(pad::DRIGHT)], None),
+    ("use_potion", &[b(pad::DUP)], None),
+    ("interact", &[b(pad::DLEFT)], None),
+    ("charge", &[b(pad::DDOWN)], None),
+    ("ability_mod", &[b(pad::LSTICK)], None),
+    ("menu", &[b(pad::BACK)], None),
+    ("ability_1", &[], Some(b(pad::DLEFT))),
+    ("ability_2", &[], Some(b(pad::DUP))),
+    ("ability_3", &[], Some(b(pad::DRIGHT))),
+    ("mend", &[], Some(b(pad::DDOWN))),
+    ("ping", &[], Some(b(pad::LB))),
+    ("world_map", &[], Some(Bind::axis(pad::LT, true))),
+    ("inventory", &[], Some(b(pad::BACK))),
+    // Six notes upwards; the stick does the rest. (An instrument comes out of the pause menu.)
+    ("note_pad_1", &[b(pad::DDOWN)], None),
+    ("note_pad_2", &[b(pad::DLEFT)], None),
+    ("note_pad_3", &[b(pad::DUP)], None),
+    ("note_pad_4", &[b(pad::DRIGHT)], None),
+    ("note_pad_5", &[b(pad::LB)], None),
+    ("note_pad_6", &[Bind::axis(pad::LT, true)], None),
+    ("music_up", &[Bind::axis(pad::LY, false)], None),
+    ("music_down", &[Bind::axis(pad::LY, true)], None),
+    ("music_beat", &[Bind::axis(pad::LX, false)], None),
+    ("music_scale", &[Bind::axis(pad::LX, true)], None),
+    ("music_book", &[b(pad::LSTICK)], None),
+];
+
+const RIGHT_PAD: &[Row] = &[
+    ("move_left", &[Bind::axis(pad::RX, false)], None),
+    ("move_right", &[Bind::axis(pad::RX, true)], None),
+    ("move_up", &[Bind::axis(pad::RY, false)], None),
+    ("move_down", &[Bind::axis(pad::RY, true)], None),
+    ("jump", &[b(pad::A)], None),
+    ("attack", &[b(pad::X)], None),
+    ("dash", &[b(pad::RB)], None),
+    ("use_potion", &[b(pad::Y)], None),
+    ("interact", &[b(pad::B)], None),
+    ("charge", &[Bind::axis(pad::RT, true)], None),
+    ("ability_mod", &[b(pad::RSTICK)], None),
+    ("menu", &[b(pad::START)], None),
+    ("ability_1", &[], Some(b(pad::X))),
+    ("ability_2", &[], Some(b(pad::Y))),
+    ("ability_3", &[], Some(b(pad::B))),
+    ("mend", &[], Some(b(pad::A))),
+    ("ping", &[], Some(b(pad::RB))),
+    ("world_map", &[], Some(Bind::axis(pad::RT, true))),
+    ("inventory", &[], Some(b(pad::START))),
+    // Six notes upwards; the stick does the rest. (An instrument comes out of the pause menu.)
+    ("note_pad_1", &[b(pad::A)], None),
+    ("note_pad_2", &[b(pad::X)], None),
+    ("note_pad_3", &[b(pad::Y)], None),
+    ("note_pad_4", &[b(pad::B)], None),
+    ("note_pad_5", &[b(pad::RB)], None),
+    ("note_pad_6", &[Bind::axis(pad::RT, true)], None),
+    ("music_up", &[Bind::axis(pad::RY, false)], None),
+    ("music_down", &[Bind::axis(pad::RY, true)], None),
+    ("music_beat", &[Bind::axis(pad::RX, false)], None),
+    ("music_scale", &[Bind::axis(pad::RX, true)], None),
+    ("music_book", &[b(pad::RSTICK)], None),
+];
+
+impl Layout {
+    pub const ALL: [Layout; 5] = [
+        Layout::Standard,
+        Layout::LeftHand,
+        Layout::RightHand,
+        Layout::LeftPad,
+        Layout::RightPad,
+    ];
+
+    pub fn label(self) -> &'static str {
+        match self {
+            Layout::Standard => "Standard",
+            Layout::LeftHand => "Left hand (keys)",
+            Layout::RightHand => "Right hand (keys)",
+            Layout::LeftPad => "Left half (gamepad)",
+            Layout::RightPad => "Right half (gamepad)",
+        }
+    }
+
+    pub fn help(self) -> &'static str {
+        match self {
+            Layout::Standard => "Two hands, on the keyboard or a gamepad.",
+            Layout::LeftHand => "Everything around WASD, with taps in place of holds.",
+            Layout::RightHand => "Everything around the arrow keys, with taps in place of holds.",
+            Layout::LeftPad => {
+                "Left stick, D-pad, LB, LT, Back. Press the stick, then a button, for its second use."
+            }
+            Layout::RightPad => {
+                "Right stick, A B X Y, RB, RT, Start. Press the stick, then a button, for its second use."
+            }
+        }
+    }
+
+    /// The device whose bindings it sets (`None`: both).
+    pub fn device(self) -> Option<Device> {
+        match self {
+            Layout::Standard => None,
+            Layout::LeftHand | Layout::RightHand => Some(Device::Keyboard),
+            Layout::LeftPad | Layout::RightPad => Some(Device::Gamepad),
+        }
+    }
+
+    /// Is this input on the layout's half of a gamepad?
+    fn on_half(self, b: Bind) -> bool {
+        match (self, b) {
+            (Layout::LeftPad, Bind::Button { index }) => {
+                matches!(
+                    index,
+                    pad::BACK | pad::LSTICK | pad::LB | pad::DUP..=pad::DRIGHT
+                )
+            }
+            (Layout::LeftPad, Bind::Axis { axis, .. }) => {
+                matches!(axis, pad::LX | pad::LY | pad::LT)
+            }
+            (Layout::RightPad, Bind::Button { index }) => {
+                matches!(index, pad::A..=pad::Y | pad::START | pad::RSTICK | pad::RB)
+            }
+            (Layout::RightPad, Bind::Axis { axis, .. }) => {
+                matches!(axis, pad::RX | pad::RY | pad::RT)
+            }
+            _ => false,
+        }
+    }
+
+    fn rows(self) -> &'static [Row] {
+        match self {
+            Layout::Standard => &[],
+            Layout::LeftHand => LEFT_HAND,
+            Layout::RightHand => RIGHT_HAND,
+            Layout::LeftPad => LEFT_PAD,
+            Layout::RightPad => RIGHT_PAD,
+        }
+    }
+
+    /// Replaces the bindings of the layout's device (Standard: of both) and leaves the other
+    /// device alone.
+    pub fn apply(self, to: &mut Bindings) {
+        match self.device() {
+            Some(dev) => self.apply_on(to, dev),
+            None => to.reset_all(),
+        }
+    }
+
+    /// The same for one device: Standard on the keyboard only, say. A layout of the other device
+    /// changes nothing.
+    pub fn apply_on(self, to: &mut Bindings, dev: Device) {
+        if self.device().is_some_and(|d| d != dev) {
+            return;
+        }
+        for d in ACTIONS {
+            let new = if self == Layout::Standard {
+                ActionBinds::from_def(d)
+            } else {
+                let mut new = ActionBinds::default();
+                if let Some((_, binds, layer)) = self.rows().iter().find(|r| r.0 == d.id) {
+                    for (slot, b) in new.slots_mut(dev).iter_mut().zip(*binds) {
+                        *slot = Some(*b);
+                    }
+                    new.layer = *layer;
+                }
+                new
+            };
+            let old = to.map.get_mut(d.id).expect("action");
+            match dev {
+                Device::Keyboard => old.keys = new.keys,
+                Device::Gamepad => (old.pad, old.layer) = (new.pad, new.layer),
+            }
+        }
+    }
+
+    /// The layout in use on `dev` (`None`: the player's own bindings).
+    pub fn current_on(of: &Bindings, dev: Device) -> Option<Layout> {
+        Self::ALL
+            .into_iter()
+            .filter(|l| l.device().is_none_or(|d| d == dev))
+            .find(|l| {
+                let mut with = of.clone();
+                l.apply_on(&mut with, dev);
+                with == *of
+            })
+    }
+
+    /// The layout in use. With one on each device, the keyboard's.
+    pub fn current(of: &Bindings) -> Option<Layout> {
+        let on = |d| Self::current_on(of, d);
+        match (on(Device::Keyboard)?, on(Device::Gamepad)?) {
+            (Layout::Standard, pad) => Some(pad),
+            (keys, _) => Some(keys),
+        }
+    }
+
+    /// Turns on what a one-handed layout needs: taps in place of holds, running on by itself.
+    /// Standard leaves these as they are.
+    pub fn settings(self, s: &mut super::prefs::Settings) {
+        if self != Layout::Standard
+            && let Some(p) = super::access::PRESETS.iter().find(|p| p.id == "hands")
+        {
+            (p.on)(s);
+        }
     }
 }
 
@@ -1084,7 +1732,7 @@ mod tests {
 
     fn inputs(p: Prompt) -> Vec<Bind> {
         match p {
-            Prompt::Press(b) => vec![b],
+            Prompt::Press(b) | Prompt::ViaPause(b) => vec![b],
             Prompt::Hold(a, b) | Prompt::ViaMap(a, b) | Prompt::ViaWheel(a, b) => vec![a, b],
             Prompt::RightStick | Prompt::None => Vec::new(),
         }
@@ -1325,6 +1973,27 @@ mod tests {
     }
 
     #[test]
+    fn casts_are_written_when_they_differ_and_read_back() {
+        let plain = Bindings::default();
+        assert!(!plain.to_json().to_string().contains("layer"));
+        let mut all = vec![plain.clone()];
+        for l in Layout::ALL {
+            let mut b = plain.clone();
+            l.apply(&mut b);
+            all.push(b);
+        }
+        // The modifier on a cast's button: in place of the usual one, and beside it.
+        for slot in [0, 1] {
+            let mut b = plain.clone();
+            b.assign("ability_mod", slot, Bind::button(pad::B)).unwrap();
+            all.push(b);
+        }
+        for b in all {
+            assert_eq!(Bindings::from_json(&b.to_json()), b);
+        }
+    }
+
+    #[test]
     fn a_new_action_leaves_the_players_keys_alone() {
         // Saved before `aim` (L, F) existed, by someone who pings with L.
         let mut b = Bindings::default();
@@ -1341,11 +2010,394 @@ mod tests {
     }
 
     #[test]
+    fn casts_go_by_the_place_of_the_buttons_whatever_they_do_alone() {
+        let mut b = Bindings::default();
+        // Attack, jump, revive and the tonic all go somewhere else.
+        b.assign("attack", 0, Bind::button(pad::RB)).unwrap();
+        b.assign("jump", 0, Bind::button(pad::LB)).unwrap();
+        b.assign("use_potion", 0, Bind::button(pad::DDOWN)).unwrap();
+        b.assign("interact", 0, Bind::button(pad::RSTICK)).unwrap();
+        for (a, face) in [
+            ("ability_1", pad::X),
+            ("ability_2", pad::Y),
+            ("ability_3", pad::B),
+            ("mend", pad::A),
+        ] {
+            assert_eq!(b.layer(a), Some(Bind::button(face)), "{a}");
+            assert_eq!(
+                b.how(a, Device::Gamepad),
+                Prompt::Hold(Bind::axis(pad::LT, true), Bind::button(face)),
+                "{a}"
+            );
+        }
+        assert_eq!(Bindings::from_json(&b.to_json()), b);
+        // A file from before the casts were part of the bindings.
+        let mut old = b.to_json();
+        for a in old.as_object_mut().unwrap().values_mut() {
+            a.as_object_mut().unwrap().remove("layer");
+        }
+        assert_eq!(Bindings::from_json(&old), b);
+    }
+
+    #[test]
+    fn a_modifier_on_a_face_button_trades_places_with_the_cast() {
+        for from_attack in [false, true] {
+            let mut b = Bindings::default();
+            if from_attack {
+                b.assign("attack", 0, Bind::axis(pad::LT, true)).unwrap();
+            } else {
+                b.assign("ability_mod", 0, Bind::button(pad::X)).unwrap();
+            }
+            let text = |b: &Bindings, a: &str| b.how(a, Device::Gamepad).text();
+            assert_eq!(text(&b, "ability_mod"), "[X]");
+            assert_eq!(text(&b, "attack"), "[LT]");
+            assert_eq!(text(&b, "ability_1"), "[X+LT]");
+            assert_eq!(text(&b, "ability_2"), "[X+Y]");
+            b.reset_action("ability_mod");
+            assert_eq!(text(&b, "ability_1"), "[LT+X]");
+        }
+    }
+
+    fn assert_all_reachable(b: &Bindings, what: &str) {
+        for d in ACTIONS.iter().filter(|d| d.required) {
+            for dev in [Device::Keyboard, Device::Gamepad] {
+                assert!(b.reachable(d.id, dev), "{what}: no {} on {dev:?}", d.id);
+                assert_ne!(b.how(d.id, dev), Prompt::None, "{what}: {}", d.id);
+            }
+        }
+        assert!(b.duplicates().is_empty(), "{what}: {:?}", b.duplicates());
+    }
+
+    #[test]
+    fn no_single_change_of_any_layout_loses_a_required_action() {
+        let mut inputs: Vec<Bind> = Vec::new();
+        for l in Layout::ALL {
+            let mut b = Bindings::default();
+            l.apply(&mut b);
+            for a in b.map.values() {
+                inputs.extend(a.all().chain(a.layer));
+            }
+        }
+        inputs.sort();
+        inputs.dedup();
+        for l in Layout::ALL {
+            let mut start = Bindings::default();
+            l.apply(&mut start);
+            assert_all_reachable(&start, l.label());
+            for d in ACTIONS {
+                let what = |did: &str| format!("{l:?}: {did} {}", d.id);
+                let mut b = start.clone();
+                b.reset_action(d.id);
+                assert_all_reachable(&b, &what("reset"));
+                assert_eq!(Bindings::from_json(&b.to_json()), b, "{}", what("reset"));
+                for dev in [Device::Keyboard, Device::Gamepad] {
+                    for slot in 0..dev.slots() {
+                        let mut b = start.clone();
+                        if b.clear(d.id, dev, slot).is_err() {
+                            assert_eq!(b, start);
+                        }
+                        assert_all_reachable(&b, &what("clear"));
+                        for i in inputs.iter().filter(|i| i.device() == dev) {
+                            let mut b = start.clone();
+                            if b.assign(d.id, slot, *i).is_err() {
+                                assert_eq!(b, start);
+                            }
+                            let what = what(&format!("{} for", i.label()));
+                            assert_all_reachable(&b, &what);
+                            if slot == 0 {
+                                assert_eq!(Bindings::from_json(&b.to_json()), b, "{what}");
+                            }
+                            // And back.
+                            b.reset_action(d.id);
+                            assert_all_reachable(&b, &format!("{what}, reset"));
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn a_reset_gives_a_required_action_something_in_return() {
+        let mut b = Bindings::default();
+        Layout::LeftHand.apply(&mut b);
+        b.reset_action("aim");
+        assert_eq!(b.how("aim", Device::Keyboard).text(), "[L]");
+        assert_eq!(b.how("attack", Device::Keyboard).text(), "[C]");
+        // Nothing to give: the row stays.
+        Layout::LeftPad.apply(&mut b);
+        let was = b.clone();
+        b.reset_action("ping");
+        assert_eq!(b.how("ping", Device::Gamepad).text(), "[L3+LB]");
+        b.reset_action("inventory");
+        assert_eq!(b.how("inventory", Device::Gamepad).text(), "[L3+Back]");
+        assert_eq!(b.map["jump"].pad, was.map["jump"].pad);
+        b.reset_action("ability_mod");
+        assert_eq!(b.how("attack", Device::Gamepad).text(), "[L3]");
+        assert_eq!(b.how("world_map", Device::Gamepad).text(), "[LT+L3]");
+    }
+
+    #[test]
+    fn the_modifier_stays_while_a_required_action_needs_it() {
+        for (l, stick) in [
+            (Layout::LeftPad, pad::LSTICK),
+            (Layout::RightPad, pad::RSTICK),
+        ] {
+            let mut b = Bindings::default();
+            l.apply(&mut b);
+            let needs = Err(BindError::WouldUnbind("inventory"));
+            assert_eq!(b.clear("ability_mod", Device::Gamepad, 0), needs);
+            assert_eq!(
+                b.assign("emote", 0, Bind::button(stick)).map(|_| ()),
+                needs,
+                "{l:?}"
+            );
+            // A file without it gets it back, and keeps the rest.
+            let mut bad = b.clone();
+            bad.slots_mut("ability_mod", Device::Gamepad).fill(None);
+            let r = Bindings::from_json(&bad.to_json());
+            assert_all_reachable(&r, l.label());
+            assert_eq!(r.pad_half(), Some(l));
+            assert_eq!(r.map["jump"], b.map["jump"]);
+            // Once the inventory has a button of its own, the modifier can go.
+            let free = Bind::button(pad::GUIDE);
+            b.assign("inventory", 0, free).unwrap();
+            b.clear("ability_mod", Device::Gamepad, 0).unwrap();
+        }
+    }
+
+    #[test]
+    fn a_second_modifier_only_hides_the_cast_under_it() {
+        let mut b = Bindings::default();
+        let text = |b: &Bindings, a: &str| b.how(a, Device::Gamepad).text();
+        b.assign("ability_mod", 1, Bind::button(pad::Y)).unwrap();
+        assert_eq!(b.layer("ability_2"), None);
+        // On to another face button: that one is hidden now, the first is back.
+        b.assign("ability_mod", 1, Bind::button(pad::B)).unwrap();
+        assert_eq!(text(&b, "ability_2"), "[LT+Y]");
+        assert_eq!(b.layer("ability_3"), None);
+        let mut b = Bindings::from_json(&b.to_json());
+        let mut reset = b.clone();
+        reset.reset_action("ability_mod");
+        b.clear("ability_mod", Device::Gamepad, 1).unwrap();
+        for b in [b, reset] {
+            assert_eq!(text(&b, "ability_2"), "[LT+Y]");
+            assert_eq!(text(&b, "ability_3"), "[LT+B]");
+        }
+    }
+
+    #[test]
+    fn an_old_file_with_the_modifier_on_a_face_button_still_casts() {
+        for (face, cast, owner) in [
+            (pad::X, "ability_1", "attack"),
+            (pad::Y, "ability_2", "use_potion"),
+            (pad::B, "ability_3", "interact"),
+            (pad::A, "mend", "jump"),
+        ] {
+            let mut b = Bindings::default();
+            b.assign("ability_mod", 0, Bind::button(face)).unwrap();
+            assert_eq!(b.how(owner, Device::Gamepad).text(), "[LT]");
+            let mut old = b.to_json();
+            for a in old.as_object_mut().unwrap().values_mut() {
+                a.as_object_mut().unwrap().remove("layer");
+            }
+            assert_eq!(Bindings::from_json(&old), b, "{cast}");
+            assert_eq!(b.layer(cast), Some(Bind::axis(pad::LT, true)));
+        }
+    }
+
+    /// Everything one has to be able to do.
+    const ESSENTIAL: [&str; 18] = [
+        "move_left",
+        "move_right",
+        "move_up",
+        "move_down",
+        "jump",
+        "attack",
+        "charge",
+        "dash",
+        "use_potion",
+        "interact",
+        "ability_1",
+        "ability_2",
+        "ability_3",
+        "mend",
+        "menu",
+        "inventory",
+        "world_map",
+        "ping",
+    ];
+
+    fn in_reach(l: Layout, b: Bind) -> bool {
+        use keys::*;
+        let any = |s: &str, more: &[u32]| match b {
+            Bind::Key { code } => {
+                more.contains(&code) || char::from_u32(code).is_some_and(|c| s.contains(c))
+            }
+            _ => false,
+        };
+        match l {
+            Layout::Standard => true,
+            Layout::LeftHand => any(
+                "QWERTASDFGZXCVB12345",
+                &[TAB, SHIFT, CAPS, SPACE, ESCAPE, F1, QUOTE_LEFT],
+            ),
+            Layout::RightHand => {
+                let mut more = vec![
+                    LEFT, RIGHT, UP, DOWN, ENTER, BACKSPACE, INSERT, DELETE, HOME, END, F12,
+                    KP_PERIOD, ESCAPE,
+                ];
+                more.extend(KP_0..KP_0 + 10);
+                any("YUIOPHJKLNM,./;'[]\\-=", &more)
+            }
+            Layout::LeftPad | Layout::RightPad => l.on_half(b),
+        }
+    }
+
+    #[test]
+    fn one_hand_reaches_everything_that_matters() {
+        for l in Layout::ALL {
+            let Some(dev) = l.device() else { continue };
+            for (id, binds, _) in l.rows() {
+                assert!(action_def(id).is_some(), "{id}");
+                assert!(binds.len() <= dev.slots(), "{id}");
+            }
+            let mut b = Bindings::default();
+            l.apply(&mut b);
+            assert!(b.duplicates().is_empty(), "{l:?}: {:?}", b.duplicates());
+            for a in ESSENTIAL {
+                assert_ne!(b.how(a, dev), Prompt::None, "{l:?}: {a}");
+            }
+            let half = (dev == Device::Gamepad).then_some(l);
+            assert_eq!(b.pad_half(), half);
+            assert_eq!(b.right_stick_moves(), l == Layout::RightPad);
+            assert_eq!(b.moves_without_arrows(), l == Layout::LeftHand);
+            let mut layers = Vec::new();
+            for d in ACTIONS {
+                let a = b.get(d.id).unwrap();
+                for i in a.slots(dev).iter().flatten() {
+                    assert!(in_reach(l, *i), "{l:?}: {} on {}", d.id, i.label());
+                }
+                if dev == Device::Gamepad
+                    && let Some(i) = a.layer
+                {
+                    assert!(in_reach(l, i), "{l:?}: {}", d.id);
+                    assert_eq!(b.layer(d.id), Some(i), "{l:?}: {}", d.id);
+                    assert!(!layers.contains(&i), "{l:?}: {} twice", i.label());
+                    layers.push(i);
+                }
+            }
+            assert_eq!(Bindings::from_json(&b.to_json()), b, "{l:?}");
+        }
+    }
+
+    /// The five notes of the easy scale (in every octave), the beat, the book and the way back,
+    /// with the inputs of one hand.
+    #[test]
+    fn one_hand_plays_an_instrument() {
+        use crate::logic::music::scale::{Button, KEYS, PADS, Shift, note};
+        use crate::logic::music::{Instrument, Mode};
+        for l in Layout::ALL {
+            let Some(dev) = l.device() else { continue };
+            let mut b = Bindings::default();
+            l.apply(&mut b);
+            let has = |a: &str| b.prompt(a, dev).is_some();
+            assert_ne!(b.how("instrument", dev), Prompt::None, "{l:?}");
+            for a in ["music_beat", "music_book", "music_scale"] {
+                assert!(has(a), "{l:?}: {a}");
+            }
+            let away = b.music_away(dev);
+            assert!(in_reach(l, away), "{l:?}: {}", away.label());
+            assert_eq!(b.owner(away, Set::Music), None, "{l:?}");
+            let pad = dev == Device::Gamepad;
+            let octaves: &[i8] = if pad && has("music_up") && has("music_down") {
+                &[-1, 0, 1]
+            } else {
+                &[0]
+            };
+            let mut notes = Vec::new();
+            for i in 0..if pad { PADS } else { KEYS } {
+                let (id, button) = if pad {
+                    (format!("note_pad_{}", i + 1), Button::Pad(i))
+                } else {
+                    (format!("note_{}", i + 1), Button::Key(i))
+                };
+                if has(&id) {
+                    notes.extend(octaves.iter().map(|o| {
+                        let shift = Shift {
+                            sharp: false,
+                            octave: *o,
+                        };
+                        note(Instrument::Lute, Mode::Easy, button, shift)
+                    }));
+                }
+            }
+            for want in (0..3).flat_map(|o| [0, 2, 4, 7, 9].map(|n| o * 12 + n)) {
+                assert!(notes.contains(&want), "{l:?}: note {want}");
+            }
+        }
+        let away = |b: &Bindings| b.music_away(Device::Keyboard).label();
+        let mut b = Bindings::default();
+        assert_eq!(away(&b), "Esc");
+        // A pause key that is a note does not end the music.
+        b.assign("menu", 0, Bind::key(ch('Z'))).unwrap();
+        assert_eq!(away(&b), "Esc");
+    }
+
+    #[test]
+    fn a_layout_leaves_the_other_device_alone_and_is_recognised() {
+        let mut mine = Bindings::default();
+        mine.assign("ping", 0, Bind::key(ch('B'))).unwrap();
+        mine.assign("ping", 0, Bind::button(pad::RB)).unwrap();
+        assert_eq!(Layout::current(&mine), None);
+        assert_eq!(
+            Layout::current(&Bindings::default()),
+            Some(Layout::Standard)
+        );
+        for l in Layout::ALL {
+            let mut b = mine.clone();
+            l.apply(&mut b);
+            if let Some(dev) = l.device() {
+                assert_eq!(Layout::current_on(&b, dev), Some(l));
+                let other = match dev {
+                    Device::Keyboard => Device::Gamepad,
+                    Device::Gamepad => Device::Keyboard,
+                };
+                for d in ACTIONS {
+                    let (now, was) = (b.get(d.id).unwrap(), mine.get(d.id).unwrap());
+                    assert_eq!(now.slots(other), was.slots(other), "{l:?} {}", d.id);
+                }
+            }
+            let mut b = Bindings::default();
+            l.apply(&mut b);
+            assert_eq!(Layout::current(&b), Some(l));
+            assert!(!l.label().is_empty() && l.help().ends_with('.') && l.help().len() <= 150);
+            Layout::Standard.apply(&mut b);
+            assert_eq!(b, Bindings::default());
+        }
+        // One hand needs taps for holds; going back leaves them.
+        let mut s = crate::logic::prefs::Settings::default();
+        Layout::Standard.settings(&mut s);
+        assert_eq!(s, crate::logic::prefs::Settings::default());
+        Layout::LeftPad.settings(&mut s);
+        assert!(s.access.auto_run && s.gameplay.revive_toggle);
+        let with = s.clone();
+        Layout::Standard.settings(&mut s);
+        assert_eq!(s, with);
+    }
+
+    #[test]
     fn names() {
         assert_eq!(key_name(keys::ESCAPE), "Esc");
         assert_eq!(key_name(ch('j')), "J");
         assert_eq!(key_name(keys::F1 + 4), "F5");
         assert_eq!(key_name(keys::QUOTE_LEFT), "~");
+        assert_eq!(key_name(keys::KP_0 + 7), "Num7");
+        assert_eq!(key_name(keys::KP_ADD), "Num+");
+        assert_eq!(Bind::Mouse { button: 8 }.label(), "M4");
+        let mut b = Bindings::default();
+        b.assign("attack", 1, Bind::Mouse { button: 2 }).unwrap();
+        assert_eq!(Bindings::from_json(&b.to_json()), b);
         let c = Bindings::default();
         assert_eq!(
             c.prompt("dev_console", Device::Keyboard).unwrap().label(),

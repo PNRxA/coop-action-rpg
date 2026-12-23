@@ -225,6 +225,21 @@ fn time_left(secs: u64) -> String {
     }
 }
 
+/// "paid to Ada", beside a row's title: a long name is cut to what the title leaves room for.
+fn paid_to(by: &str, title: &str) -> String {
+    /// Letters a row holds, title and right side together.
+    const ROW: usize = 58;
+    let room = ROW.saturating_sub(title.chars().count() + "paid to ".len());
+    if by.chars().count() <= room {
+        format!("paid to {by}")
+    } else if room >= 4 {
+        let name: String = by.chars().take(room - 1).collect();
+        format!("paid to {name}~")
+    } else {
+        "paid".to_owned()
+    }
+}
+
 /// `daily 20812/0`: a slot in the log.
 fn slot_name(weekly: bool, when: u32, index: u8) -> String {
     let w = if weekly { "weekly" } else { "daily" };
@@ -653,7 +668,7 @@ impl Game {
                 let text = format!(
                     "{what} challenge done. It pays when the newer game version runs again."
                 );
-                s.rpg.hud.push(&text, theme::COL_DIM);
+                s.rpg.hud.push(&text, theme::dim());
                 self.save_character();
             }
             return;
@@ -673,7 +688,7 @@ impl Game {
                     godot_warn!("[challenge] held {slot}: the account was not saved");
                     s.rpg
                         .hud
-                        .push(&format!("{what} challenge: {NOT_SAVED}"), theme::COL_DIM);
+                        .push(&format!("{what} challenge: {NOT_SAVED}"), theme::dim());
                     return;
                 }
                 self.save_character();
@@ -701,7 +716,7 @@ impl Game {
                 }
                 let when = if d.weekly { "that week" } else { "that day" };
                 let text = format!("{what} challenge done (already paid {when}, to {})", e.by);
-                s.rpg.hud.push(&text, theme::COL_DIM);
+                s.rpg.hud.push(&text, theme::dim());
             }
         }
     }
@@ -720,11 +735,11 @@ const NOT_SAVED: &str =
     "Done, not paid yet: your account could not be saved. It pays when you next start playing.";
 
 fn dim(s: impl Into<String>) -> Line {
-    (s.into(), theme::COL_DIM)
+    (s.into(), theme::dim())
 }
 
 fn norm(s: impl Into<String>) -> Line {
-    (s.into(), theme::COL_TEXT)
+    (s.into(), theme::text())
 }
 
 fn title(s: impl Into<String>) -> Line {
@@ -784,7 +799,7 @@ impl Game {
                     "Not open yet",
                     format!("places {known}/{OPENS_AT_ZONES}"),
                 )
-                .color(theme::COL_DIM),
+                .color(theme::dim()),
             );
         }
         let mut group = None;
@@ -805,8 +820,8 @@ impl Game {
             let (right, color) = match (r.done, &r.paid_by) {
                 (true, None) if r.owed => ("done, not paid".to_owned(), theme::good()),
                 (true, _) => ("done".to_owned(), theme::good()),
-                (_, Some(_)) => (format!("paid  {}/{}", r.progress, r.count), theme::COL_DIM),
-                _ => (format!("{}/{}", r.progress, r.count), theme::COL_TEXT),
+                (_, Some(by)) => (paid_to(by, &r.title), theme::dim()),
+                _ => (format!("{}/{}", r.progress, r.count), theme::text()),
             };
             let key = Key::Challenge(r.weekly, r.when, r.index);
             out.push(Entry::new(key, r.title.clone(), right).color(color));
@@ -816,14 +831,14 @@ impl Game {
             let key = Key::Also(Also::Bounty(i));
             let Some(o) = n.offer() else {
                 let text = "Bounty: a hunt, once you have been out";
-                out.push(Entry::new(key, text, "").color(theme::COL_DIM));
+                out.push(Entry::new(key, text, "").color(theme::dim()));
                 continue;
             };
             let (right, color) = match self.challenges_notice(o) {
-                Notice::Offered => ("offered".to_owned(), theme::COL_TEXT),
-                Notice::Taken(n, of) => (format!("taken {n}/{of}"), theme::COL_TEXT),
+                Notice::Offered => ("offered".to_owned(), theme::text()),
+                Notice::Taken(n, of) => (format!("taken {n}/{of}"), theme::text()),
                 Notice::Ready => ("hand it in".to_owned(), theme::good()),
-                Notice::Over => ("done".to_owned(), theme::COL_DIM),
+                Notice::Over => ("done".to_owned(), theme::dim()),
             };
             let text = format!("Bounty: {}", o.goal.describe());
             out.push(Entry::new(key, text, right).color(color));
@@ -836,7 +851,7 @@ impl Game {
                 format!("Featured trial: {}", k.name()),
                 if due { "bonus due" } else { "bonus had" },
             )
-            .color(if due { theme::COL_TEXT } else { theme::COL_DIM }),
+            .color(if due { theme::text() } else { theme::dim() }),
         );
         out.push(match &self.chal.well {
             Some(_) => {
@@ -848,7 +863,7 @@ impl Game {
                 Entry::new(Key::Also(Also::Sounding), "This week's Sounding", right)
             }
             None => Entry::new(Key::Also(Also::Deeper), "Something deeper", "not found yet")
-                .color(theme::COL_DIM),
+                .color(theme::dim()),
         });
         out
     }
@@ -1100,11 +1115,7 @@ impl Game {
             Entry::new(Key::Glint(p.key.clone()), piece_label(p), right)
                 .icon(piece_icon(p))
                 .poor(!owned && have < price)
-                .color(if owned {
-                    theme::COL_DIM
-                } else {
-                    theme::COL_TEXT
-                })
+                .color(if owned { theme::dim() } else { theme::text() })
         };
         let all = shelf::all();
         let (owned, new): (Vec<_>, Vec<_>) = all.iter().partition(|p| shelf::owned(acct, c, p));
@@ -1267,9 +1278,13 @@ impl Game {
             let foes = self.chal.known.zones.iter().flat_map(|z| z.foes.keys());
             let kind = foes.max_by_key(|k| bounties::kind_plural(k).len());
             let kind = kind.cloned().unwrap_or_default();
-            let mat = crate::logic::items::ITEM_DB
-                .iter()
-                .filter(|d| d.kind == crate::logic::items::ItemKind::Material)
+            // (One that such a character is really paid, the longest name of them.)
+            let ruins = crate::logic::zone::Biome::Ruins.id();
+            let table = crate::logic::balance::balance().loot.biomes.get(ruins);
+            let mat = table
+                .into_iter()
+                .flat_map(|t| &t.table)
+                .filter_map(|(d, _)| item_def(*d))
                 .max_by_key(|d| d.name.len())
                 .map_or(crate::logic::items::COPPER_ORE, |d| d.id);
             let one = |index, goal: Goal, progress, with_friends| Challenge {
