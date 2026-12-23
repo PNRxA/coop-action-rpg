@@ -327,6 +327,8 @@ pub enum Trouble {
     HostClosed,
     /// The host has removed us.
     Kicked,
+    /// Our tunnel stood unused for so long that it had to make room (Lilypad 0.1.4).
+    NotUsed,
     /// The host has stopped, or was lost.
     HostGone,
     /// The host does not answer.
@@ -396,6 +398,10 @@ impl Trouble {
                 format!("{their} world is not letting anybody new in at the moment.")
             }
             Trouble::Kicked => format!("{} has removed you from this world.", who(host)),
+            Trouble::NotUsed => {
+                "The connection was closed because it had not been used for a while. Join again."
+                    .into()
+            }
             Trouble::HostGone => format!("{} has closed the world.", who(host)),
             Trouble::CodeChanged => format!(
                 "{} has changed the code just now, before you were in. Ask for the new one.",
@@ -984,6 +990,7 @@ mod tests {
             HostFull,
             HostClosed,
             Kicked,
+            NotUsed,
             HostGone,
             TimedOut,
             ServerTooOld,

@@ -95,3 +95,7 @@ deploy/           Caddyfile for TLS; Dockerfile and docker-compose.yml are at th
 - [LEVELS.md](docs/LEVELS.md): zone file format, world graph, props and adding a zone.
 - [ASSETS.md](docs/ASSETS.md): art and audio specification.
 - [COSMETICS.md](docs/COSMETICS.md): the dressing room, looks and how they are earned, the appearance format.
+
+## Licence
+
+[MIT](LICENSE), except the sounds and music in `godot/assets/audio/`, which it does not cover.

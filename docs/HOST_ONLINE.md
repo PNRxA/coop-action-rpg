@@ -256,8 +256,8 @@ joining, and whether macOS asks about the local network (the library looks for t
 
 ## The library
 
-Used at `rev = "02026463c5ed78f29816375dc44aa4128f14a864"` (v0.1.3), the test server at the same. **Never 0.1.0**: there a guest that did not read the answer to its hello kept its
-place until hosting ended. Reviewed at 0.1.0, the differences since then read; sizes and builds were measured with 0.1.0. Look at a new version's changes before changing the revision, and at
+Used at `rev = "763495e687a12f7cbc32eff968d8061d64d0e8d2"` (v0.1.4), the test server at the same. **Never 0.1.0**: there a guest that did not read the answer to its hello kept its
+place until hosting ended. Since 0.1.4 a tunnel no game ever uses ends after 5 minutes, and when the world is full, one unused for a minute makes room. Reviewed at 0.1.0, the differences since then read; sizes and builds were measured with 0.1.0. Look at a new version's changes before changing the revision, and at
 `PROTOCOL_VERSION`: it is the version Lilypad compares.
 
 | | |

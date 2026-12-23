@@ -1,0 +1,2 @@
+The sounds and music in this folder are NOT covered by the MIT license of this
+repository (the LICENSE file at its root). No licence to reuse them is given.

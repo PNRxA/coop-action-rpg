@@ -48,6 +48,7 @@ fn trouble(e: Error) -> Trouble {
         Error::HostFull => Trouble::HostFull,
         Error::HostNotOpen => Trouble::HostClosed,
         Error::Kicked => Trouble::Kicked,
+        Error::NotUsed => Trouble::NotUsed,
         Error::HostGone => Trouble::HostGone,
         Error::TimedOut => Trouble::TimedOut,
         Error::ServerTooOld => Trouble::ServerTooOld,
