@@ -25,8 +25,8 @@ any time, with no lobby and no player cap.
 ## Play
 
 Download the game for Windows, Linux or macOS from
-[Releases](https://github.com/PNRxA/coop-action-rpg/releases) (tagged versions) or from the
-artifacts of the latest [Build workflow](https://github.com/PNRxA/coop-action-rpg/actions/workflows/build.yml) run.
+[Releases](https://github.com/PNRxA/coop-action-rpg/releases) (tagged versions), or the newest Windows and Linux
+builds from the latest [Build workflow](https://github.com/PNRxA/coop-action-rpg/actions/workflows/build.yml) run.
 The builds are not signed; see [docs/PLAYING.md](docs/PLAYING.md) for how to open them.
 
 To play with friends:
