@@ -330,7 +330,7 @@ ways and says how far each level floor is from them.
 | Zone (level) | Mini-boss | Cell | Where | Level floor (tiles) | From the ways (px) |
 | --- | --- | --- | --- | --- | --- |
 | Mossgate Walk (3) | Old Tollbar | (5,11) | the old high road over the west end; up from the scaffold | 14 | 262 |
-| Rootwound Terrace (5) | Mother Tangle | (76,12) | behind the chest ledge | 16 | 140 |
+| Rootwound Terrace (5) | Mother Tangle | (76,12) | behind the chest ledge | 14 | 140 |
 | Sunken Belfry (8) | The Cracked Bell | (25,53) | the cellar under the tower, off the shaft down | 14 | 120 |
 | Ivy Cistern (10) | Old Siphon | (28,31) | the sump under the gauge room | 20 | 190 |
 | Whisper Nook (11) | The Eavesdropper | (18,19) | a cellar under the nook | 20 | 108 |
@@ -339,7 +339,7 @@ ways and says how far each level floor is from them.
 | Echoing Pools (22) | The Twice-Heard | (7,14) | the terrace over the pools, west | 15 | 134 |
 | Geode Hollow (24) | Clutchstone | (6,11) | a shelf under the roof, west | 18 | 154 |
 | Glimmerdeep Hall (26) | The Snuffer | (91,10) | the lamp loft over the east door | 14 | 86 |
-| Cinderworks Gate (32) | Foreman Grist | (51,8) | the catwalk under the roof | 18 | 86 |
+| Cinderworks Gate (32) | Foreman Grist | (51,8) | the catwalk under the roof | 15 | 86 |
 | Slag Galleries (34) | The Slagwife | (97,10) | the pouring shelf, top east | 14 | 104 |
 | Bellows Shaft (36) | Wheeze | (4,64) | a ledge beside the flue, west | 14 | 116 |
 | Crucible Hall (38) | Old Gantry | (94,12) | the crane shed, up the east wall | 14 | 246 |
@@ -350,11 +350,11 @@ ways and says how far each level floor is from them.
 | Banner Bridges (47) | The Last Standard | (6,11) | the bridgehead, top west | 14 | 166 |
 | The Breathing Hall (48) | The Held Breath | (82,13) | a shelf over the second room, east | 18 | 198 |
 | The Hushed Reliquary (49) | Saint Nobody | (41,13) | the niche behind the chest | 21 | 288 |
-| The Weeping Steps (51) | The Salt Widow | (51,40) | the dry cellar beside the drying loft's chest | 15 | 88 |
+| The Weeping Steps (51) | The Salt Widow | (51,40) | the dry cellar beside the drying loft's chest | 14 | 88 |
 | The Tidelocks (53) | Sluicejaw | (16,56) | the deep end of the lock basin | 23 | 88 |
 | Wreckers' Row (54) | The Figurehead | (6,12) | the cliff over the west shore | 14 | 86 |
 | The Pearl Cellar (55) | The Ferrymaster | (24,35) | the cellar itself | 36 | its own room |
-| The Bell Deeps (56) | Diver Nought | (99,12) | the diving-loft over the gallery | 16 | 86 |
+| The Bell Deeps (56) | Diver Nought | (99,12) | the diving-loft over the gallery | 14 | 86 |
 | The Loose Stair (59) | The Stairwright | (61,33) | a landing off the west cave | 15 | 262 |
 | Upside Row (61) | The Upstairs Neighbour | (126,13) | the attic at the end of the upper street | 15 | 361 |
 | The Slack Lines (62) | The Linewalker | (9,51) | the practice cellar, west | 26 | 351 |
