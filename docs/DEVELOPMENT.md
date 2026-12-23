@@ -240,8 +240,8 @@ the idle caps, and fails if a number leaves the bounds in the `sim` block of
   fmt, clippy and tests, and in parallel the `core` smoke stages; nightly and on manual runs the
   full smoke suite in two shards. The Godot binary and import cache are cached.
 - `.github/workflows/build.yml` (every push to `main`, manual runs and `v*` tags): builds the
-  release extension and `coop-server` natively on Linux, Windows and macOS (a universal macOS
-  library), exports every platform from Linux, smoke-tests the exported Linux build (smoke
+  release extension and `coop-server` natively on Linux and Windows, and on tags and manual runs
+  also on macOS (a universal library; left out of pushes because its runners are scarce), exports every platform from Linux, smoke-tests the exported Linux build (smoke
   stage `export`), and
   uploads `coop-action-rpg-<platform>.zip` and `coop-server-<platform>.zip` as artifacts. For
   `v*` tags it attaches them to a GitHub Release. Platforms: `linux-x86_64`, `windows-x86_64`,
