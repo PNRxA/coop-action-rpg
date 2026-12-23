@@ -318,6 +318,13 @@ foes (`EntityHit`, like a slash) and says with `ShotEnded` where it stopped. No 
 shooting from afar rouses foes, someone in melee keeps a boss to its normal pattern. Limits, wire
 format: [RANGED.md](RANGED.md#network-protocol-v18).
 
+## Focuses (protocol v24)
+
+`FocusCast` and `FocusLit` show a friend's needles, coals, knots and burning ground, `PlayerState::wisp` their wisp. No
+friendly fire. Foes they hit are **limned**: your next blow, shot or ability on such a foe does 60 % more, strikes the light out and cools
+the caster's focus, so a caster and a friend who hits hard feed each other. Wire format, limits:
+[MAGIC.md](MAGIC.md#network-protocol-v24).
+
 ## The Galewell and the Sounding (act 4)
 
 - Gusts and updrafts run on the wall clock like the vents: every client sees the same cycle and

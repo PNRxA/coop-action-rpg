@@ -2643,6 +2643,237 @@
           "weapon_class": "sling",
           "reach_px": 300,
           "feel": "lobbed, bounces"
+        },
+        {
+          "id": "weapon_57",
+          "name": "Fenlight Lamp",
+          "path": "res://assets/characters/weapon/weapon_57.png",
+          "slot": "main_hand",
+          "rarity": "common",
+          "icon": {
+            "sheet": "res://assets/ui/icons.png",
+            "id": "weapon_57"
+          },
+          "weapon_class": "wisplamp",
+          "reach_px": 230,
+          "feel": "steers its light"
+        },
+        {
+          "id": "weapon_58",
+          "name": "Carder's Spindle",
+          "path": "res://assets/characters/weapon/weapon_58.png",
+          "slot": "main_hand",
+          "rarity": "common",
+          "icon": {
+            "sheet": "res://assets/ui/icons.png",
+            "id": "weapon_58"
+          },
+          "weapon_class": "spindle",
+          "reach_px": 280,
+          "feel": "threads foes together"
+        },
+        {
+          "id": "weapon_59",
+          "name": "Chandler's Censer",
+          "path": "res://assets/characters/weapon/weapon_59.png",
+          "slot": "main_hand",
+          "rarity": "common",
+          "icon": {
+            "sheet": "res://assets/ui/icons.png",
+            "id": "weapon_59"
+          },
+          "weapon_class": "censer",
+          "reach_px": 200,
+          "feel": "lobbed, smoulders"
+        },
+        {
+          "id": "weapon_60",
+          "name": "Tempered Wisplamp",
+          "path": "res://assets/characters/weapon/weapon_60.png",
+          "slot": "main_hand",
+          "weapon_class": "wisplamp",
+          "reach_px": 230,
+          "feel": "steers its light"
+        },
+        {
+          "id": "weapon_61",
+          "name": "Tempered Spindle",
+          "path": "res://assets/characters/weapon/weapon_61.png",
+          "slot": "main_hand",
+          "weapon_class": "spindle",
+          "reach_px": 280,
+          "feel": "threads foes together"
+        },
+        {
+          "id": "weapon_62",
+          "name": "Tempered Censer",
+          "path": "res://assets/characters/weapon/weapon_62.png",
+          "slot": "main_hand",
+          "weapon_class": "censer",
+          "reach_px": 200,
+          "feel": "lobbed, smoulders"
+        },
+        {
+          "id": "weapon_63",
+          "name": "Cinderforged Wisplamp",
+          "path": "res://assets/characters/weapon/weapon_63.png",
+          "slot": "main_hand",
+          "weapon_class": "wisplamp",
+          "reach_px": 230,
+          "feel": "steers its light"
+        },
+        {
+          "id": "weapon_64",
+          "name": "Cinderforged Spindle",
+          "path": "res://assets/characters/weapon/weapon_64.png",
+          "slot": "main_hand",
+          "weapon_class": "spindle",
+          "reach_px": 280,
+          "feel": "threads foes together"
+        },
+        {
+          "id": "weapon_65",
+          "name": "Cinderforged Censer",
+          "path": "res://assets/characters/weapon/weapon_65.png",
+          "slot": "main_hand",
+          "weapon_class": "censer",
+          "reach_px": 200,
+          "feel": "lobbed, smoulders"
+        },
+        {
+          "id": "weapon_66",
+          "name": "Galeborn Wisplamp",
+          "path": "res://assets/characters/weapon/weapon_66.png",
+          "slot": "main_hand",
+          "weapon_class": "wisplamp",
+          "reach_px": 230,
+          "feel": "steers its light"
+        },
+        {
+          "id": "weapon_67",
+          "name": "Galeborn Spindle",
+          "path": "res://assets/characters/weapon/weapon_67.png",
+          "slot": "main_hand",
+          "weapon_class": "spindle",
+          "reach_px": 280,
+          "feel": "threads foes together"
+        },
+        {
+          "id": "weapon_68",
+          "name": "Galeborn Censer",
+          "path": "res://assets/characters/weapon/weapon_68.png",
+          "slot": "main_hand",
+          "weapon_class": "censer",
+          "reach_px": 200,
+          "feel": "lobbed, smoulders"
+        },
+        {
+          "id": "weapon_69",
+          "name": "Tidewrought Wisplamp",
+          "path": "res://assets/characters/weapon/weapon_69.png",
+          "slot": "main_hand",
+          "weapon_class": "wisplamp",
+          "reach_px": 230,
+          "feel": "steers its light"
+        },
+        {
+          "id": "weapon_70",
+          "name": "Tidewrought Spindle",
+          "path": "res://assets/characters/weapon/weapon_70.png",
+          "slot": "main_hand",
+          "weapon_class": "spindle",
+          "reach_px": 280,
+          "feel": "threads foes together"
+        },
+        {
+          "id": "weapon_71",
+          "name": "Tidewrought Censer",
+          "path": "res://assets/characters/weapon/weapon_71.png",
+          "slot": "main_hand",
+          "weapon_class": "censer",
+          "reach_px": 200,
+          "feel": "lobbed, smoulders"
+        },
+        {
+          "id": "weapon_72",
+          "name": "Starhung Wisplamp",
+          "path": "res://assets/characters/weapon/weapon_72.png",
+          "slot": "main_hand",
+          "weapon_class": "wisplamp",
+          "reach_px": 230,
+          "feel": "steers its light"
+        },
+        {
+          "id": "weapon_73",
+          "name": "Starhung Spindle",
+          "path": "res://assets/characters/weapon/weapon_73.png",
+          "slot": "main_hand",
+          "weapon_class": "spindle",
+          "reach_px": 280,
+          "feel": "threads foes together"
+        },
+        {
+          "id": "weapon_74",
+          "name": "Starhung Censer",
+          "path": "res://assets/characters/weapon/weapon_74.png",
+          "slot": "main_hand",
+          "weapon_class": "censer",
+          "reach_px": 200,
+          "feel": "lobbed, smoulders"
+        },
+        {
+          "id": "weapon_75",
+          "name": "Mossbound Wisplamp",
+          "path": "res://assets/characters/weapon/weapon_75.png",
+          "slot": "main_hand",
+          "weapon_class": "wisplamp",
+          "reach_px": 230,
+          "feel": "steers its light"
+        },
+        {
+          "id": "weapon_76",
+          "name": "Mossbound Spindle",
+          "path": "res://assets/characters/weapon/weapon_76.png",
+          "slot": "main_hand",
+          "weapon_class": "spindle",
+          "reach_px": 280,
+          "feel": "threads foes together"
+        },
+        {
+          "id": "weapon_77",
+          "name": "Mossbound Censer",
+          "path": "res://assets/characters/weapon/weapon_77.png",
+          "slot": "main_hand",
+          "weapon_class": "censer",
+          "reach_px": 200,
+          "feel": "lobbed, smoulders"
+        },
+        {
+          "id": "weapon_78",
+          "name": "Geode Wisplamp",
+          "path": "res://assets/characters/weapon/weapon_78.png",
+          "slot": "main_hand",
+          "weapon_class": "wisplamp",
+          "reach_px": 230,
+          "feel": "steers its light"
+        },
+        {
+          "id": "weapon_79",
+          "name": "Geode Spindle",
+          "path": "res://assets/characters/weapon/weapon_79.png",
+          "slot": "main_hand",
+          "weapon_class": "spindle",
+          "reach_px": 280,
+          "feel": "threads foes together"
+        },
+        {
+          "id": "weapon_80",
+          "name": "Geode Censer",
+          "path": "res://assets/characters/weapon/weapon_80.png",
+          "slot": "main_hand",
+          "weapon_class": "censer",
+          "reach_px": 200,
+          "feel": "lobbed, smoulders"
         }
       ]
     }

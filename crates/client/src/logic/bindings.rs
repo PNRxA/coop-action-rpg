@@ -313,10 +313,11 @@ pub const ACTIONS: &[ActionDef] = &[
     // One press winds the weapon up and lets go by itself when full (`logic/hands.rs`). For
     // everybody who gives it a key; the only way to it while holding Attack repeats swings.
     act("charge", "Charged attack", false, &[], &[]),
-    // (On a gamepad the right stick aims and shoots by itself, `game/ranged.rs`.)
+    // (For ranged weapons and focuses; on a gamepad the right stick aims and shoots by itself,
+    // `game/ranged.rs`.)
     act(
         "aim",
-        "Aim (hold, ranged)",
+        "Aim (hold)",
         false,
         &[Bind::key(ch('L')), Bind::key(ch('F'))],
         &[],

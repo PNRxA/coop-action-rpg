@@ -123,6 +123,9 @@ impl Game {
         if self.weapon_class().is_some_and(|c| c.is_ranged()) {
             due.push("ranged");
         }
+        if self.weapon_class().is_some_and(|c| c.is_magic()) {
+            due.push("magic");
+        }
         // The first one, just met (or brought along from another character).
         if s.player.bind().companion().is_some() {
             due.push("companion_met");
@@ -226,6 +229,7 @@ impl Game {
             "profession_node" => any(&[s.prof.busy()]),
             // A quiver or so: long enough to read the card between shots.
             "ranged" => s.ranged.loosed() / 6,
+            "magic" => s.magic.casts() / 6,
             "waypoint" => {
                 s.zone.progress.waypoints.len() as u32 + any(&[s.zone.waypoint_menu_open()])
             }

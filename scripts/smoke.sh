@@ -120,6 +120,7 @@ coop-party|150|core|two clients: every ping kind both ways, a late joiner sees a
 coop-travel|150||travel to player: party window, channel, lands next to an ally in another zone
 world-event|420||vigil to its goal: 3 clients (late joiners), one restarts mid-event (resumes, paid once), one after it was paid (not again)
 world-event-hunt|780||elite hunt to its goal: the quarry roams, 2 clients + a late joiner, the authority quits mid-hunt
+world-event-left|120||the hunters leave the zone and come back, solo and online: the quarry is where it was left on the event's floor, not on a ledge
 world-event-rush|300||glowfall to its goal: gatherers on 2 clients + a late joiner, points relayed to the authority
 world-event-solo|240||each event kind completed solo (vigil, hunt, glowfall), paid once
 net-interest|240||interest management: a far client measures a fighter's motion at 5 Hz (no jumps), sees the zone right after teleporting to the fight, takes over from it mid-fight, and a late joiner gets the whole zone
@@ -202,6 +203,7 @@ sound-cues|120|core|captions and signs for sounds: an ordinary foe's wind-up bes
 pad-remap|120|core|gamepad only, with Attack, Jump, the tonic, Interact, Dash and Ping on other buttons: LT + X / Y / B / A cast the three abilities and Hearthmend and do nothing else; an ability on a button of its own; without LT each button does what it is bound to; the tap-to-toggle modifier casts once and gives up after 3 s
 one-hand|240|core|the layouts for one hand on the keyboard and both halves of a gamepad, each from the title through the first character into play, and out of a connection that waits or fails, with that hand's inputs only: runs on after a tap, jumps, repeats attacks while held, charges with one press, casts, opens the menu, changes its tab, closes it, pauses and resumes
 taps|120|core|taps in place of holds with real keys and a bow: the ping wheel (pick, "here" on the second tap, cancel), aiming, shots while Attack is held, the charged attack with one press, running on and stopping for a menu
+taps-magic|120||the same with a focus, on keys and the mouse: held, a wisplamp sends wisp after wisp and bursts each in the gold without ever going dark, a censer throws at its own pace; one press of the charged attack pours the special once
 osk-chat|120|core|a line of chat by gamepad in co-op: Pause -> Chat, the on-screen keyboard, Done sends, Cancel does not; the character walks again after
 osk|120|core|the on-screen keyboard by gamepad: names the first character, types a server address and a world code, cancels; by the left half of a gamepad and with the mouse; nothing reaches the screen behind; no layout issue at 100 and 150 % UI
 options|150|core|Settings with real keys and clicks: frame cap, UI scale, vsync, fit filter, fit scaling (kept), a window size left unanswered (reverted after 10 s), graphics preset Low, high contrast, large text, captions, reel toggle, dead zone, vibration; after a restart each is in effect
@@ -225,6 +227,11 @@ music-one-hand|150|core|an instrument with one hand, on the keyboard and on both
 music-duet|150|core|two players hear each other in time: without a beat every note comes the same quarter second later, to the shared beat exactly a bar later, also behind a jittery network; a late joiner has the same beat and hears both
 music-leave|240||a player who drops with a note held falls silent for the others; a muted player is not heard; one who comes back, changes instrument, or is met again after a walk through the next zone is; a blow puts the instrument away
 music-tunes|150||a written tune played through to the beat is known by heart after; a tune recorded, given to a friend, kept by both after a restart
+magic-wisplamp|120|core|solo bot with a wisplamp: the wisp is let out and steered through foes, bursts in the gold, kills
+magic-spindle|120||solo bot with a spindle: needles tie knots, knotted foes echo, Drawtight, kills
+magic-censer|120||solo bot with a censer: coals smoulder where they land and bite, Flare-up, kills
+magic-gate|180||real keys: wisp, needle and coal pull no lever, stop at a closed gate and pass once it is open; a needle stops at a sealed boss gate; a wisp kept out too long gutters the lamp
+magic-coop|180|core|a censer and a blade in one zone: both screens agree on every hit and kill, the caster's coals are seen and ended on the other one, the blade strikes out lights the caster limned
 companion-quest|150|core|companions: a character that did the first quest hears of the candle ends from Odile (real dialogue), follows the wax along the Mossgate Walk, the wickling comes along at once and home to Odile; account and character are saved with it, after a restart it is out
 companion-travel|150|core|a companion is beside its owner after walking through a zone's exit, after waypoint travel both ways and after a respawn; asleep while its owner rests at the shrine; Up pets it when nothing else is in reach
 companion-coop|180||two clients see each other's companion with name, colour, accessory and bond; a new name and colour arrive live; a late joiner sees both as they are now; petting and calling reach the others
@@ -582,6 +589,31 @@ stage_taps() {
   no_errors "$L" || fail "errors in the run"
 }
 
+stage_taps-magic() {
+  local w L part
+  for w in wisplamp censer; do
+    L="$D/$w.log"
+    settings_for "taps-$w" '{"access":{"asked":true},"controls":{"charge":{"keys":[{"t":"key","code":72},null,null],"pad":[null,null]}}}'
+    gd --quit-after 9000 -- --solo --zone=hub --weapon="$w" --input-script="$ROOT/scripts/input/taps_magic.txt" --profile="taps-$w" >"$L" 2>&1
+    grep -q "\[input\] quit" "$L" || fail "$w: the script did not finish"
+    no_errors "$L" || fail "$w: errors in the run"
+  done
+  count() { sed -n "/$2/,/$3/p" "$1" | grep -cE "$4"; } # log from to what
+  L="$D/wisplamp.log"
+  for part in "holding Attack,one press" "holding the mouse,log done"; do
+    [ "$(count "$L" "${part%,*}" "${part#*,}" "\[magic\] special .* bright")" -ge 2 ] || fail "wisplamp, ${part%,*}: not burst after burst in the gold"
+  done
+  grep -q "\[magic\] guttered" "$L" && fail "wisplamp: went dark by itself"
+  [ "$(count "$L" "one press" "holding the mouse" "\[magic\] wisp out")" = 1 ] || fail "wisplamp: one press is not one wisp"
+  L="$D/censer.log"
+  [ "$(count "$L" "holding Attack" "one press" "\[magic\] cast ")" -ge 8 ] || fail "censer: holding Attack does not go on throwing"
+  [ "$(count "$L" "holding Attack" "one press" "\[magic\] special ")" = 0 ] || fail "censer: holding Attack poured the special"
+  [ "$(count "$L" "holding the mouse" "log done" "\[magic\] cast ")" -ge 5 ] || fail "censer: holding the mouse does not go on throwing"
+  for L in "$D/wisplamp.log" "$D/censer.log"; do
+    [ "$(count "$L" "one press" "holding the mouse" "\[magic\] special ")" = 1 ] || fail "$L: one press of the charged attack did not pour the special once"
+  done
+}
+
 stage_osk-chat() {
   local L="$D/chat.log"
   start_server
@@ -721,7 +753,7 @@ stage_skills() {
   # mid-stage depending on the wall clock, and the weapon skill never levelled.)
   gd --quit-after 3600 -- --solo --bot --fight --zone=mossgate_walk --hit-mul=3 --respawn=12 --skill-bot --skill-xp=stride:470 --world-event=vigil@hub:100000:60 --profile=smoke-skills >"$D/skills.log" 2>&1
   local L="$D/skills.log"
-  grep -q "\[skills\] data: 27 skills" "$L" || fail "skills data not loaded"
+  grep -q "\[skills\] data: 30 skills" "$L" || fail "skills data not loaded"
   for k in stride vaulting thornblade; do
     [ "$(grep -cE "\[skills\] xp .*$k\+[0-9]+" "$L")" -ge 2 ] || fail "no $k XP in play"
   done
@@ -776,7 +808,7 @@ stage_saves() {
 
 stage_prof-migrate() {
   # A v5 save from before the professions (18 skills, Total 109, no `prof` field): the six profession
-  # and three ranged skills start at 1 (Total 118) and the relic slots stay at 2 (unshifted thresholds give 3).
+  # three ranged and three magic skills start at 1 (Total 121) and the relic slots stay at 2 (unshifted thresholds give 3).
   local UD="$XDG_DATA_HOME/godot/app_userdata/coop-action-rpg"
   mkdir -p "$UD/characters_smoke-v5"
   cat >"$UD/characters_smoke-v5/smith.json" <<'JSON'
@@ -785,7 +817,7 @@ stage_prof-migrate() {
  "equipment": {"Weapon": {"def": 101}}}}
 JSON
   gd --quit-after 300 -- --solo --zone=hub --profile=smoke-v5 >"$D/v5.log" 2>&1
-  grep -qE "\[prof\] professions: delving 1 foraging 1 angling 1 scrounging 1 hearthcraft 1 stillwork 1 total 118 relic_slots=2" "$D/v5.log" || fail "pre-professions save: new skills / relic slots"
+  grep -qE "\[prof\] professions: delving 1 foraging 1 angling 1 scrounging 1 hearthcraft 1 stillwork 1 total 121 relic_slots=2" "$D/v5.log" || fail "pre-professions save: new skills / relic slots"
   grep -q "Session started (solo) as Smith" "$D/v5.log" || fail "pre-professions character did not play"
   no_errors "$D/v5.log" || fail "errors loading a pre-professions save"
   grep -q '"prof"' "$UD/characters_smoke-v5/smith.json" || fail "the professions state was not saved"
@@ -1172,6 +1204,130 @@ stage_ranged-coop() {
   no_errors "$D/ra.log" && no_errors "$D/rb.log" || fail "errors in the logs"
 }
 
+# A fight bot with focus $1 in Rootwound; every cast logs "$2".
+magic_solo() { # weapon cast-line skill
+  local L="$D/$1.log" casts hits kills lit styled air
+  gd --quit-after 5400 -- --solo --bot --fight --zone=rootwound --weapon="$1" --hit-mul=2 --invulnerable --respawn=12 --challenge-day=20812 --challenge-set="style/$3:400,air:400" --profile="magic-$1" >"$L" 2>&1
+  casts=$(grep -c "\[magic\] $2" "$L"); hits=$(grep -c "\[magic\] hit e=" "$L"); kills=$(grep -c "\[combat\] kill e=" "$L")
+  lit=$(grep -c "\[effect\] e=.* +limned" "$L")
+  styled=$(grep -c "\[challenge\] step daily 20812/0 style/$3 " "$L"); air=$(grep -c "\[challenge\] step daily 20812/1 air " "$L")
+  echo "   $1: casts $casts, hits $hits, kills $kills, limned $lit; challenges: $styled kills in style, $air hits off the ground"
+  [ "$casts" -ge 10 ] || fail "only $casts casts"
+  [ "$hits" -ge 10 ] || fail "only $hits hits"
+  [ "$kills" -ge 2 ] || fail "only $kills kills"
+  [ "$lit" -ge 5 ] || fail "only $lit foes limned"
+  [ "$styled" -ge 2 ] || fail "only $styled of $kills kills count for the $3 challenge"
+  # (This bot stands still to steer a wisp.)
+  [ "$1" = wisplamp ] || { [ "$air" -ge 1 ] && [ "$air" -lt "$hits" ]; } || fail "$air of $hits hits count as off the ground"
+  grep -q "\[magic\] special .* bright" "$L" || fail "the special was never poured out bright"
+  grep -q "\[magic\] hit e=.* special" "$L" || fail "the special hit nobody"
+  no_errors "$L" || fail "errors fighting with a $1"
+}
+stage_magic-wisplamp() {
+  magic_solo wisplamp "wisp out" mothlight
+  grep -q "\[magic\] hit e=.* wisp" "$D/wisplamp.log" || fail "the wisp struck nobody"
+}
+stage_magic-spindle() {
+  magic_solo spindle "cast seq=" threadwork
+  local L="$D/spindle.log"
+  grep -q "\[magic\] ended seq=.* Knot" "$L" || fail "no knot tied"
+  grep -q "\[magic\] hit e=.* echo" "$L" || fail "no knotted foe felt another's needle"
+  # Every needle ends (but the few in the air at the end).
+  [ $(($(grep -c "\[magic\] cast seq=" "$L") - $(grep -c "\[magic\] ended" "$L"))) -le 2 ] || fail "needles that never ended"
+}
+stage_magic-censer() {
+  magic_solo censer "cast seq=" smoulder
+  local L="$D/censer.log"
+  grep -q "\[magic\] smoulder at=" "$L" || fail "no coal came to rest"
+  grep -q "\[magic\] hit e=.* smoulder" "$L" || fail "the burning ground bit nobody"
+  grep -q "\[effect\] e=.* +burn" "$L" || fail "Flare-up set nobody alight"
+  [ $(($(grep -c "\[magic\] cast seq=" "$L") - $(grep -c "\[magic\] ended" "$L"))) -le 2 ] || fail "coals that never ended"
+}
+
+# Where casts of a log's part (between two echoes) ended: x of needles and coals, of the wisp when
+# it was called home.
+cast_ends() { # log from to
+  sed -n "/^\[dev\] $2/,/^\[dev\] $3/p" "$1" | grep -E "\[magic\] (ended|wisp home)" | sed -E 's/.*=\((-?[0-9]+),.*/\1/'
+}
+stage_magic-gate() {
+  # Mossgate's old gate is the cell x 176-192, its lever stands at x 632 on a ledge.
+  local w L
+  for w in wisplamp spindle censer; do
+    L="$D/$w.log"
+    gd --quit-after 1500 -- --solo --weapon="$w" --zone=mossgate_walk --pull-levers-after=9 --profile="magic-gate-$w" \
+      --console="god; freeze on; goto 612 224; echo lever; wait 5; goto 240 336; echo closed; wait 6; echo open; wait 8; echo done" \
+      --input-script="$ROOT/scripts/input/magic_gate.txt" >"$L" 2>&1
+    cast_ends "$L" lever closed >"$D/$w.lever"; cast_ends "$L" closed open >"$D/$w.closed"; cast_ends "$L" open "done" >"$D/$w.open"
+    echo "   $w: at the lever $(paste -sd, "$D/$w.lever")  closed gate: $(paste -sd, "$D/$w.closed")  open: $(paste -sd, "$D/$w.open")"
+    awk '$1 > 640 { ok=1 } END { exit !ok }' "$D/$w.lever" || fail "$w: nothing flew over the lever"
+    ! sed -n "/^\[dev\] lever/,/^\[dev\] closed/p" "$L" | grep -q "\[zone\] lever pulled" || fail "$w: a cast pulled the lever"
+    [ -s "$D/$w.closed" ] || fail "$w: nothing cast at the closed gate"
+    awk '$1 < 190 { bad=1 } END { exit bad }' "$D/$w.closed" || fail "$w: a cast passed the closed gate"
+    awk '$1 < 176 { ok=1 } END { exit !ok }' "$D/$w.open" || fail "$w: nothing passed the open gate"
+    no_errors "$L" || fail "errors in $L"
+  done
+  grep -q "\[magic\] guttered" "$D/wisplamp.log" || fail "the lamp never went out"
+  # The arena's gate is the cell x 704-720.
+  L="$D/boss.log"
+  gd --quit-after 1100 -- --solo --weapon=spindle --zone=shardcrown_arena --profile=magic-boss \
+    --console="god; boss colossus; waitfor boss; freeze on; goto 640 368; echo sealed; wait 12; echo done" \
+    --input-script="$ROOT/scripts/input/magic_boss.txt" >"$L" 2>&1
+  cast_ends "$L" sealed "done" >"$D/sealed"
+  echo "   sealed gate: $(paste -sd, "$D/sealed")"
+  grep -q "arena gate sealed" "$L" || fail "the arena never sealed"
+  [ -s "$D/sealed" ] || fail "nothing cast at the sealed gate"
+  awk '$1 < 695 || $1 > 706 { bad=1 } END { exit bad }' "$D/sealed" || fail "a needle did not stop at the sealed gate"
+  no_errors "$L" || fail "errors at the boss gate"
+}
+
+stage_magic-coop() {
+  start_server
+  gd --quit-after 6900 -- --connect="$URL" --world=magic --zone=rootwound --name=Blade --bot --fight --hit-mul=2 --invulnerable --respawn=6 --profile=magic-a >"$D/ma.log" 2>&1 &
+  local A=$!
+  sleep 1
+  gd --quit-after 6000 -- --connect="$URL" --world=magic --zone=rootwound --name=Caster --bot --fight --weapon=censer --hit-mul=2 --invulnerable --respawn=6 --profile=magic-b >"$D/mb.log" 2>&1 &
+  local B=$!
+  wait "$A" "$B"
+  local AID BID MAXES k
+  AID=$(wid "$D/ma.log"); BID=$(wid "$D/mb.log")
+  # The same hits and kills on both screens while both were there (as in `combat`).
+  MAXES=$(grep -oE "\[combat\] (hit|kill) e=.*auth=#$AID" "$D/mb.log" | grep -oE "(/|max=)[0-9]+ " | grep -oE "[0-9]+" | sort -u | paste -sd'|')
+  pick() { grep -o "\[combat\] $2 e=.*auth=#$AID" "$1" | grep -E "(/|max=)($MAXES) " | sort -u; }
+  pick "$D/mb.log" hit >"$D/mb.hit"
+  # (Up to the last hit both saw: what the blade does while the caster's game closes is nobody's miss.)
+  awk 'NR==FNR { seen[$0]=1; next } { l[FNR]=$0; if ($0 in seen) last=FNR }
+    END { for (n=1; n<=last; n++) print l[n] }' "$D/mb.hit" "$D/ma.log" >"$D/ma.both"
+  pick "$D/mb.log" kill >"$D/mb.kill"
+  pick "$D/ma.both" hit >"$D/ma.hit"; pick "$D/ma.log" kill >"$D/ma.kill"
+  echo "   hits: blade's screen $(wc -l <"$D/ma.hit"), caster's $(wc -l <"$D/mb.hit"); kills $(wc -l <"$D/ma.kill"), $(wc -l <"$D/mb.kill")"
+  [ "$(grep -c "by=#$BID:" "$D/mb.hit")" -ge 5 ] || fail "too few hits by the caster"
+  [ "$(wc -l <"$D/mb.kill")" -ge 1 ] || fail "no shared kill"
+  for k in hit kill; do
+    [ -z "$(comm -13 "$D/ma.$k" "$D/mb.$k")" ] || fail "the caster saw a $k the authority never made"
+    [ "$(comm -23 "$D/ma.$k" "$D/mb.$k" | wc -l)" -le 1 ] || fail "the caster missed a $k"
+  done
+  # Every coal was seen on the other screen, and what became of it.
+  grep -oE "\[magic\] cast seq=[0-9]+" "$D/mb.log" | grep -oE "[0-9]+$" | sort >"$D/cast"
+  grep -oE "\[magic\] remote cast by #$BID seq=[0-9]+ Censer$" "$D/ma.log" | grep -oE "seq=[0-9]+" | cut -d= -f2 | sort >"$D/seen"
+  grep -oE "\[magic\] ended seq=[0-9]+ [A-Z][a-z]+" "$D/mb.log" | sed 's/.*seq=//' | sort >"$D/ended"
+  grep -oE "\[magic\] remote lit by #$BID seq=[0-9]+ [A-Z][a-z]+" "$D/ma.log" | sed 's/.*seq=//' | sort >"$D/seen_end"
+  echo "   coals: cast $(wc -l <"$D/cast"), seen by the other $(wc -l <"$D/seen"); ended $(wc -l <"$D/ended"), seen $(wc -l <"$D/seen_end")"
+  [ "$(wc -l <"$D/cast")" -ge 10 ] || fail "too few casts"
+  [ -z "$(comm -13 "$D/cast" "$D/seen")" ] || fail "a coal nobody cast"
+  [ "$(comm -23 "$D/cast" "$D/seen" | wc -l)" -le 1 ] || fail "coals the other screen never saw"
+  [ -z "$(comm -13 "$D/ended" "$D/seen_end")" ] || fail "the screens disagree what became of a coal"
+  [ "$(comm -23 "$D/ended" "$D/seen_end" | wc -l)" -le 1 ] || fail "ends the other screen never saw"
+  grep -q "\[magic\] remote cast by #$BID seq=[0-9]* Censer special" "$D/ma.log" || fail "no Flare-up seen on the other screen"
+  # The caster limns, the blade strikes the light out, and the caster hears of it.
+  echo "   lights: limned $(grep -c "+limned by #$BID" "$D/ma.log"), struck out by the blade $(grep -c "\[magic\] light of e=.* struck out by #$AID" "$D/ma.log"), noticed by the caster $(grep -c "\[magic\] our light on e=" "$D/mb.log")"
+  grep -q "+limned by #$BID" "$D/ma.log" || fail "the caster limned nobody"
+  grep -q "\[magic\] light of e=.* struck out by #$AID" "$D/ma.log" || fail "the blade struck out no light"
+  ! grep -q "\[magic\] light of e=.* struck out by #$BID" "$D/ma.log" || fail "a cast struck out a light"
+  grep -q "\[magic\] our light on e=.* struck out" "$D/mb.log" || fail "the caster never noticed"
+  kills_consistent "$D/ma.log" && kills_consistent "$D/mb.log" || fail "kill numbering"
+  no_errors "$D/ma.log" && no_errors "$D/mb.log" || fail "errors in the logs"
+}
+
 stage_authority-quits() {
   start_server
   # Rootwound is a level-5 mixed group: level-1 test bots hit harder (--hit-mul) and, where only
@@ -1283,7 +1439,7 @@ stage_skills-coop() {
   ACOMBAT=$(grep -oE "\[skills\] session: combat [0-9]+" "$D/ska.log" | head -1 | grep -oE "[0-9]+$")
   [ "${ACOMBAT:-1}" -ge 5 ] || fail "Alpha's test skills did not raise combat level ($ACOMBAT)"
   grep -qE "\[skills\] ally Alpha combat $ACOMBAT total [0-9]+" "$D/skb.log" || fail "Bravo did not see Alpha's combat level $ACOMBAT"
-  grep -qE "\[skills\] ally Bravo combat 1 total 27" "$D/ska.log" || fail "Alpha did not see Bravo's combat/total level"
+  grep -qE "\[skills\] ally Bravo combat 1 total 30" "$D/ska.log" || fail "Alpha did not see Bravo's combat/total level"
   grep -qE "\[skills\] kill xp=[0-9]+ lvl=[0-9]+ \((assist|shared)\) -> .*thornblade\+" "$D/skb.log" || fail "no shared kill XP in Bravo's weapon skill"
   grep -qE "\[skills\] kill xp=" "$D/ska.log" || fail "Alpha got no kill XP"
   no_errors "$D/ska.log" && no_errors "$D/skb.log" || fail "errors in the co-op skills run"
@@ -3874,6 +4030,11 @@ stage_weapon-gift() {
   grep -q "\[quest\] tutorial skipped" "$D/skip.log" || fail "the tutorial was not skipped"
   grep -q "^\[gift\] took Training Sling (136) in_hand=true" "$D/skip.log" || fail "a skipper got no sling with the mouse"
   gift_saved "$XDG_DATA_HOME" "characters_gift-skip/*" 136 136 || fail "the skipper's weapon is not saved"
+  # The same for the last of the rack's Magic section, below the fold.
+  sed 's/^clickon Training Sling/mouse 150 200\nwheel 12\nwait 0.4\nclickon Training Censer/; s/Training Sling/Training Censer/' "$I/gift_skip.txt" >"$D/gift_magic.txt"
+  gd --quit-after 6000 -- "${H[@]}" --profile=gift-magic --input-script="$D/gift_magic.txt" >"$D/magic.log" 2>&1
+  grep -q "^\[gift\] took Training Censer (146) in_hand=true" "$D/magic.log" || fail "no focus off the rack with the mouse"
+  gift_saved "$XDG_DATA_HOME" "characters_gift-magic/*" 146 146 || fail "the caster's weapon is not saved"
   # An old save from before the rack (and before quests), with a gamepad: its own weapon stays in hand.
   mkdir -p "$UD/characters_gift-old"
   cp "$ROOT/crates/client/tests/fixtures/saves/4d460b1/character.json" "$UD/characters_gift-old/golden-hand.json"
@@ -3882,7 +4043,7 @@ stage_weapon-gift() {
   grep -q "\[dialogue\] chose: About that training weapon" "$D/old.log" || fail "an old character was offered nothing"
   grep -q "^\[gift\] took Training Maul (113) in_hand=false" "$D/old.log" || fail "an old character got no maul with the gamepad, or lost the weapon in its hand"
   gift_saved "$XDG_DATA_HOME" "characters_gift-old/*" 113 102 || fail "the old character's weapon is not saved"
-  for L in keys again skip old; do no_errors "$D/$L.log" || fail "errors in $L"; done
+  for L in keys again skip magic old; do no_errors "$D/$L.log" || fail "errors in $L"; done
   # Two friends at Wick's: Ann takes hers, Bea's is still there afterwards.
   start_server
   local C=(--connect="$URL" --world=gift --zone=hub --quest-at=22,24 --quest-done=first_light) A B
@@ -4193,6 +4354,28 @@ event_period() { # window lead
     [ $((at % p)) -le 10 ] && { echo "$p"; return; }
   done
   echo $(($1 + 10))
+}
+
+stage_world-event-left() {
+  # Out to town and back while the quarry stands: its zone comes back from memory (this game's own,
+  # then the relay's). It is on Rootwound's floor (y 368) again, and at once.
+  local HOP="god; waitfor event 600; wait 3; tp hub; wait 2; tp rootwound; wait 5; echo done" L EV
+  EV="--world-event=hunt@rootwound:$(event_period 300 5):300"
+  start_server
+  gd -- --solo --zone=rootwound --bot --route= "$EV" --profile=el-a --console="$HOP" >"$D/solo.log" 2>&1 &
+  local A=$!
+  gd -- --connect="$URL" --world=left --zone=rootwound --bot --route= "$EV" --profile=el-b --name=Ada --console="waitfor welcome; $HOP" >"$D/online.log" 2>&1 &
+  local B=$!
+  for L in solo online; do wait_log "$D/$L.log" "\\[dev\\].*done" 600 || fail "$L: the script did not finish: $(tail -2 "$D/$L.log")"; done
+  stop_client "$A"; stop_client "$B"
+  for L in solo online; do
+    grep -q "\[event\] hunt quarry e=900" "$D/$L.log" || fail "$L: no quarry"
+    grep -qE "\[zone\] event creature e=900 where it was left: \([0-9]+,36[0-9]\)" "$D/$L.log" || fail "$L: the quarry is not remembered on the floor"
+    sed '1,/event creature e=900/d' "$D/$L.log" | grep -oE "e900:[1-9][0-9]*/[0-9]+:[A-Za-z]+@[0-9]+,[0-9]+" >"$D/$L.after"
+    [ -s "$D/$L.after" ] || fail "$L: the quarry was not seen after"
+    ! grep -qvE ",3[56][0-9]$" "$D/$L.after" || fail "$L: the quarry left its floor: $(tail -1 "$D/$L.after")"
+    no_errors "$D/$L.log" || fail "errors in $L"
+  done
 }
 
 stage_world-event-hunt() {

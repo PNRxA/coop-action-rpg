@@ -58,10 +58,24 @@ pub const HINTS: &[Hint] = &[
         true,
     ),
     h(
+        "magic",
+        "Basics",
+        "Magic",
+        "{attack} casts where you steer and heats the focus: gold hits harder, too hot goes dark. Hold and let go to pour the glow out.",
+        true,
+    ),
+    h(
+        "limned",
+        "Basics",
+        "Limned foes",
+        "Magic leaves a pale light on foes. A friend's blow, or any ability, strikes it out: more damage, and the caster's glow cools.",
+        false,
+    ),
+    h(
         "hides",
         "Basics",
         "Thick hides",
-        "Bosses shrug off part of every arrow, bolt and stone. The number you see is what it lost. Abilities and blades do their full harm.",
+        "Bosses shrug off part of every arrow, bolt, stone and cast. The number you see is what it lost. Abilities and blades do their full harm.",
         false,
     ),
     h(

@@ -122,7 +122,7 @@ that).
 | Flag | Effect |
 | --- | --- |
 | `--hit-mul=6` | Multiply your damage. |
-| `--weapon=bow` | Wield the simplest weapon of a class (`bow`, `arbalest`, `sling`, `hammer`...) or an item id, `:N` for its item level. |
+| `--weapon=bow` | Wield the simplest weapon of a class (`bow`, `arbalest`, `sling`, `wisplamp`, `spindle`, `censer`, `hammer`...) or an item id, `:N` for its item level. |
 | `--companion=wickling:Pip:2:bow:7` | This companion is met and out from the start: id, then name, colour (0-3 or its name), accessory and bond level, each of which may be left out or empty (it stays as it was). A colour or accessory it isn't close enough for brings the bond it takes ([COMPANIONS.md](COMPANIONS.md)). |
 | `--shot-storm=96` | Keep about that many shots of all three ranged families in the air (perf scene `ranged-storm`). |
 | `--invulnerable` | Take no damage. |
@@ -211,6 +211,9 @@ Ranged weapons against melee: `scripts/ranged_measure.sh` plays zones, bosses an
 the pilot and every weapon (`PLACES`, `WEAPONS`, `RUNS`; a TSV line per run),
 `scripts/ranged_report.py table runs.tsv` makes tables of it. `EXTRA=--pilot-afar` makes the
 pilot keep as far off as its shots carry. How to retune from it: [RANGED.md](RANGED.md#measuring-again).
+
+Focuses: the smoke stages `magic-wisplamp`, `magic-spindle`, `magic-censer`, `magic-gate` and `magic-coop`
+([MAGIC.md](MAGIC.md#code-and-tests)); `--bot --fight --weapon=censer` watches the bot cast.
 
 Trial measurements: `scripts/trial_measure.sh` runs the trials with the pilot (solo with
 `--fixed-fps`, parties against their own relay) and writes one line per run;

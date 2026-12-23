@@ -388,6 +388,7 @@ impl Game {
         let weapon = input.is_action_pressed("attack")
             || input.is_action_pressed("aim")
             || s.ranged.aiming()
+            || s.magic.aiming()
             || s.player.bind().swing_age().is_some();
         let held = input.is_action_pressed("move_up");
         let longest = crate::logic::companion::TAP_SECS * crate::nodes::prefs::timing();
@@ -408,7 +409,7 @@ impl Game {
             godot_print!("[companion] {what}: {}", c.bind().describe(feet));
         }
         // (Shots and abilities don't show in the body's animation.)
-        if s.time - s.combat.last_fight_t < 0.2 || s.ranged.aiming() {
+        if s.time - s.combat.last_fight_t < 0.2 || s.ranged.aiming() || s.magic.aiming() {
             c.bind_mut().note_fight();
         }
         // It greets its owner after a journey.

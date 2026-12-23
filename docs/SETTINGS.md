@@ -143,7 +143,7 @@ what another preset that is on wants too. "Reset page" on Quick start puts back 
 | Hazards and falls | 100 / 50 / 0 % | At 0 % you are still put back on safe ground. |
 | Time to react | 100 / 150 / 200 / 300 % | Your own dodge and deflect windows, late jumps, the checks of the trades. |
 | Foes' wind-ups | 100 / 125 / 150 % | While nobody else is in the zone. |
-| Aim help | Normal / Strong / Off | How far shots are drawn to the foe aimed at. |
+| Aim help | Normal / Strong / Off | How far shots and casts are drawn to the foe aimed at. |
 | **Motion, light** | | |
 | Calm picture | Off / On | No shake, hit-stop, flashes, pulsing, flicker or drift (`prefs::calm()`). |
 | Limit flashing | Off / On | At most two flashes in any second (`logic/flash.rs`); what blinks faster than twice a second holds still (`prefs::steady_fast`). |

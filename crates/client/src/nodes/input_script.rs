@@ -276,6 +276,10 @@ impl InputScript {
                 godot_print!("[input] click {x} {y} {b}");
                 self.click(Vector2::new(x, y), b);
             }
+            Step::MouseHold(on) => {
+                godot_print!("[input] mouse {}", if on { "down" } else { "up" });
+                self.mouse_button(self.mouse_at, MouseButton::LEFT, on);
+            }
             Step::ClickOn(text) => match self.find_control(&text) {
                 Some((path, at)) => {
                     godot_print!("[input] clickon '{text}': {path} at {at:?}");

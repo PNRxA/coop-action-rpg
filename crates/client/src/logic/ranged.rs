@@ -186,7 +186,7 @@ pub fn pose(dir: V2, phase: u8, class: WeaponClass) -> u8 {
     } else {
         5
     };
-    let throw = if class == WeaponClass::Sling {
+    let throw = if matches!(class, WeaponClass::Sling | WeaponClass::Censer) {
         POSE_THROW
     } else {
         0
@@ -332,12 +332,24 @@ pub fn assist(
     solids: &[Rect],
     help: AimAssist,
 ) -> Option<Assist> {
-    let def = ranged(shot.class)?;
-    let cone = super::assist::aim_cone(help, def.assist_deg)?;
+    let deg = ranged(shot.class)?.assist_deg;
+    assist_in(shot, dir, deg, targets, solids, help)
+}
+
+/// [`assist`] with a cone of `deg` to either side (as wide as the option says).
+pub fn assist_in(
+    shot: &Flight,
+    dir: V2,
+    deg: f32,
+    targets: &[Target],
+    solids: &[Rect],
+    help: AimAssist,
+) -> Option<Assist> {
+    let cone = super::assist::aim_cone(help, deg)?;
     let speed = shot.vel.length();
     let from = shot.pos;
     // A lobbed stone is thrown above what it is aimed at.
-    let bend = cone + if def.gravity > 300.0 { 30.0 } else { 6.0 };
+    let bend = cone + if shot.gravity > 300.0 { 30.0 } else { 6.0 };
     let mut best: Option<(f32, Assist)> = None;
     for t in targets {
         let dist = (t.center - from).length();
@@ -351,7 +363,7 @@ pub fn assist(
         {
             continue;
         }
-        let Some(ways) = ballistic(from, at, speed, def.gravity) else {
+        let Some(ways) = ballistic(from, at, speed, shot.gravity) else {
             continue;
         };
         let clear = ways.into_iter().find(|w| {
@@ -744,6 +756,33 @@ impl Flight {
             age: 0.0,
             left: 0.0,
         })
+    }
+
+    /// Something else that flies like a shot (`logic/magic.rs`): never bounces.
+    pub fn plain(
+        class: WeaponClass,
+        pos: V2,
+        vel: V2,
+        gravity: f32,
+        radius: f32,
+        range: f32,
+    ) -> Self {
+        Self {
+            class,
+            full: false,
+            shard: false,
+            pos,
+            vel,
+            gravity,
+            radius,
+            range,
+            max_bounces: 0,
+            keep: 0.0,
+            travelled: 0.0,
+            bounces: 0,
+            age: 0.0,
+            left: 0.0,
+        }
     }
 
     /// Another client's shot; `None` for anything no honest client sends.

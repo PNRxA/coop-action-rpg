@@ -208,7 +208,7 @@ impl Game {
         let mut grid = GridContainer::new_alloc();
         grid.set_columns(3);
         grid.add_theme_constant_override("h_separation", 3);
-        grid.add_theme_constant_override("v_separation", 3);
+        grid.add_theme_constant_override("v_separation", 2);
         for (i, def) in skills().skills.iter().enumerate() {
             let lvl = c.skills.level(&def.id);
             let (cur, need) = c.skills.progress(&def.id);
@@ -219,28 +219,28 @@ impl Game {
             };
             let mut b = Button::new_alloc();
             crate::nodes::ui::add_sounds(&b);
-            // (Nine rows and the line under them just fit.)
-            b.set_custom_minimum_size(Vector2::new(136.0, 26.0));
-            b.add_child(&icon(&def.icon_key(), Vector2::new(4.0, 5.0)));
+            // (Ten rows and the line under them just fit.)
+            b.set_custom_minimum_size(Vector2::new(136.0, 24.0));
+            b.add_child(&icon(&def.icon_key(), Vector2::new(4.0, 4.0)));
             let mut name = label(&def.name, "");
-            name.set_position(Vector2::new(23.0, 5.0));
+            name.set_position(Vector2::new(23.0, 4.0));
             name.set_size(Vector2::new(80.0, 12.0));
             name.set_clip_text(true);
             b.add_child(&name);
             let mut lv = label(&lvl.to_string(), "");
             lv.add_theme_color_override("font_color", theme::COL_ACCENT);
             lv.set_horizontal_alignment(godot::global::HorizontalAlignment::RIGHT);
-            lv.set_position(Vector2::new(100.0, 5.0));
+            lv.set_position(Vector2::new(100.0, 4.0));
             lv.set_size(Vector2::new(32.0, 12.0));
             b.add_child(&lv);
             let mut bar = xp_bar(frac, 108.0, 3.0);
-            bar.set_position(Vector2::new(23.0, 19.0));
+            bar.set_position(Vector2::new(23.0, 18.0));
             b.add_child(&bar);
             let unspent = c.skills.unspent(&def.id);
             if unspent > 0 {
                 let mut u = small(&format!("+{unspent}"), theme::good());
                 // Left of the level, on the same line.
-                u.set_position(Vector2::new(80.0, 5.0));
+                u.set_position(Vector2::new(80.0, 4.0));
                 u.set_size(Vector2::new(34.0, 8.0));
                 u.set_horizontal_alignment(godot::global::HorizontalAlignment::RIGHT);
                 b.add_child(&u);

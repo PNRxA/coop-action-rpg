@@ -64,7 +64,8 @@ pub use store::{
 /// v23: the market and the friends' chest (`market.rs`): `StoreOp::{MarketList, MarketBuy,
 /// MarketPrice, MarketCancel, MarketCollect}`, `ClientMsg::{MarketLook, ChestLook}`,
 /// `ServerMsg::{Market, MarketNews, ChestLog}`.
-pub const PROTOCOL_VERSION: u16 = 23;
+/// v24: magic: `PlayerState::{glow, wisp}`, `GameEvent::{FocusCast, FocusLit}` (zone).
+pub const PROTOCOL_VERSION: u16 = 24;
 
 /// Default TCP port the relay server listens on.
 pub const DEFAULT_PORT: u16 = 7777;

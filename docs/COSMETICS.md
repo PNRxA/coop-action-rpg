@@ -20,12 +20,12 @@ piece, dye, pose and companion live.
 | Back (`cape`) | 31 | cloaks, packs, a quiver, moth wings, a lantern on a pole, geode shards, a banner... |
 | Face accessories (`face_acc`) | 19 | glasses, masks, scarves, face paint |
 | Hip / held (`hip`) | 18 | pouches, a belt lantern, a tome, a creel, a bottle bandolier... |
-| Weapon skins | 24 (+8 base) melee, 6 (+18 for the six tiers) ranged | themed skins per weapon class: Mossbound, Geode, and for melee Cinderforged (ranged: the look of tier III) |
+| Weapon skins | 24 (+8 base) melee, 6 (+18 for the six tiers) ranged, 6 (+18) magic | themed skins per weapon class: Mossbound, Geode, and for melee Cinderforged (ranged and magic: the look of tier III) |
 | Dye patterns | 6 | stripes, checks, pinstripes, dots, diamonds, hem band |
 | Companions | 22 | 4 colours each, 6 accessories, bonding: [COMPANIONS.md](COMPANIONS.md) |
 | Idle stances | 3 | |
-| Nameplate badges | 25 | outfit codes hold numbers up to 31 |
-| Title styles | 10 (+ plain) | colours of the title under your name; outfit codes hold numbers up to 15 |
+| Nameplate badges | 28 | outfit codes hold numbers up to 31 |
+| Title styles | 13 (+ plain) | colours of the title under your name; outfit codes hold numbers up to 15 |
 | Emotes | 15 | wave, cheer, sit, lean, dance and the group photo move the whole body |
 
 Themed **sets** (18): one per biome (Mossbound, Geode, Cinderforged), boss (Lantern Colossus,
@@ -79,8 +79,8 @@ catalogue entry has a `source`.
 | `source.kind` | How |
 | --- | --- |
 | `free` | always available (the creator's set: most hair, faces, bodies, a few basics) |
-| `gear` | the original gear looks and the 18 of the forged ranged tiers (weapon 33-47, 54-56): own the item, or buy the look in Pell's shop (as before) |
-| `skill` | every skill grants themed cosmetics at levels 10 / 25 / 40 / 50 (weapon skills: a badge, then the Mossbound, Geode and Cinderforged skins of their class; ranged skills: a badge (Drawn Bow, Arbalest, Loaded Sling), the Mossbound and Geode skins, then a title style (Fletched, Arbalester, Rippled), as their Cinderforged look is tier III gear; professions: their set; Kinship: companions...) |
+| `gear` | the original gear looks and the 18 of the ranged tiers (weapon 33-47, 54-56) and of the magic ones (57-74): own the item, or buy the look in Pell's shop (as before) |
+| `skill` | every skill grants themed cosmetics at levels 10 / 25 / 40 / 50 (weapon skills: a badge, then the Mossbound, Geode and Cinderforged skins of their class; ranged skills: a badge (Drawn Bow, Arbalest, Loaded Sling), the Mossbound and Geode skins, then a title style (Fletched, Arbalester, Rippled), as their Cinderforged look is tier III gear; magic skills the same: Loosed Wisp, Wound Spindle, Lit Censer, then Mothlit, Threadbound, Smouldering; professions: their set; Kinship: companions...) |
 | `boss` | first victory over the Lantern Colossus / the Kilnwraith / the Soughmother / the Falselight / the Counterpoise: their set pieces, a badge, a pattern, a companion |
 | `quest` | story and side quests (Lamplighter, Mender, Cartographer and Foundry Hand pieces, the stripes pattern, the glow-moth) |
 | `bounty` | bounties completed (the Warden set, boss greaves) |
@@ -201,8 +201,9 @@ pipeline) and requires identical pixels ([PERFORMANCE.md](PERFORMANCE.md)).
 other colours snap to the nearest dye), pattern, skin tone, stance, companion, badge and title
 style, with a checksum (`logic/outfit.rs`). Wearing a code keeps only what you own and says how
 many pieces were left out. A dye index has 7 bits (128 dyes; a test fails when the catalogue
-outgrows it). Version 1 (`LB1-`, 6 bits: the first 64 dyes) is still read, so saved outfits,
-wishlists, mannequins and codes sent to friends keep working; saving again writes version 2.
+outgrows it). A part has 6 bits; a look with a part above 63 (the later focuses) is written as `LB3-`, which has 7 for it,
+every other look stays `LB2-`. Version 1 (`LB1-`, 6 bits: the first 64 dyes) is still read, so saved outfits,
+wishlists, mannequins and codes sent to friends keep working; saving again writes a newer version.
 
 ## Tests
 

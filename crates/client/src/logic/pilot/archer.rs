@@ -4,10 +4,12 @@
 //! Like the rest of the pilot it only presses keys and knows what a player sees: foes as they were
 //! a reaction time ago, the walls on screen, its own quiver, and the arc a throw takes (the same
 //! flight and the same aim assist the game shows as dots and a bracket). The assist's last word
-//! is the game's, at the moment the shot leaves.
+//! is the game's, at the moment the shot leaves. Where to stand, getting away and looking for a
+//! line are shared with the focuses ([`super::mage`]).
 
 use super::super::access::AimAssist;
 use super::super::enemy_ai::AttackId;
+use super::super::magic;
 use super::super::math::{Rect, V2};
 use super::super::ranged::{self, Flight, Step, Target};
 use super::super::stats::WeaponClass;
@@ -42,6 +44,10 @@ pub fn style(c: WeaponClass) -> Style {
         WeaponClass::Bow => (52.0, 90.0, 130.0, 190.0),
         // (Its bolts bite hardest at 150-180 px and fade beyond.)
         WeaponClass::Arbalest => (72.0, 135.0, 180.0, 270.0),
+        // (A focus: inside the wisp's leash, a needle's flight, a coal's lob.)
+        WeaponClass::Wisplamp => (50.0, 75.0, 145.0, 185.0),
+        WeaponClass::Spindle => (50.0, 80.0, 140.0, 175.0),
+        WeaponClass::Censer => (42.0, 65.0, 130.0, 160.0),
         _ => (56.0, 100.0, 200.0, 225.0),
     };
     Style { crowd, lo, hi, far }
@@ -55,18 +61,33 @@ pub fn perched(feet: V2, perch: V2) -> bool {
 /// Keys that point the weapon.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub(super) struct Line {
-    x: f32,
-    up: bool,
-    down: bool,
+    pub(super) x: f32,
+    pub(super) up: bool,
+    pub(super) down: bool,
     /// It gets there off a wall or the floor.
     bounces: u8,
 }
 
 impl Line {
-    fn point(self, k: &mut Keys) {
+    pub(super) fn point(self, k: &mut Keys) {
         k.x(self.x);
         k.up = self.up;
         k.down = self.down;
+    }
+
+    /// The keys of the one of eight ways nearest to `to`.
+    pub(super) fn towards(to: V2) -> Self {
+        let lean = 0.38 * to.length();
+        Line {
+            x: if to.x.abs() > lean {
+                to.x.signum()
+            } else {
+                0.0
+            },
+            up: to.y < -lean,
+            down: to.y > lean,
+            bounces: 0,
+        }
     }
 }
 
@@ -74,52 +95,52 @@ impl Line {
 #[derive(Debug, Clone, Default)]
 pub(super) struct Archer {
     /// The foe it works on.
-    foe: Option<u32>,
-    look_t: f32,
-    line: Option<Line>,
+    pub(super) foe: Option<u32>,
+    pub(super) look_t: f32,
+    pub(super) line: Option<Line>,
     /// There would be a line from the top of a jump.
-    above: bool,
+    pub(super) above: bool,
     /// Seconds with / without a line.
-    seen: f32,
-    blind: f32,
+    pub(super) seen: f32,
+    pub(super) blind: f32,
     /// Letting go waits for this long a look at the line (rolled per shot).
-    settle: f32,
+    pub(super) settle: f32,
     /// Draw at which it lets go (rolled per shot).
-    want: f32,
+    pub(super) want: f32,
     /// The next stone is meant to skip (rolled per shot: every other one).
-    bank: bool,
+    pub(super) bank: bool,
     /// A shot being made with the bow: its keys, seconds left, pressed yet.
-    shot: Option<(Line, f32, bool)>,
+    pub(super) shot: Option<(Line, f32, bool)>,
     /// The bow's full draw is being held for.
-    fan: bool,
+    pub(super) fan: bool,
     /// Getting away: direction, seconds left.
-    flee: Option<(f32, f32)>,
-    flee_cd: f32,
+    pub(super) flee: Option<(f32, f32)>,
+    pub(super) flee_cd: f32,
     /// Seconds with a foe close by and no shot made: it is too quick to be got away from.
-    hounded: f32,
-    dash_cd: f32,
+    pub(super) hounded: f32,
+    pub(super) dash_cd: f32,
     /// Waiting for the quiver.
-    reload: bool,
+    pub(super) reload: bool,
     /// Pacing between shots: direction, seconds left.
-    pace: (f32, f32),
-    jump_cd: f32,
+    pub(super) pace: (f32, f32),
+    pub(super) jump_cd: f32,
     /// Holding the draw on purpose (a dodge in between keeps the button down).
     pub(super) drawing: bool,
     /// Seconds left for the weapon to answer the press (keys act a moment later).
-    press_t: f32,
+    pub(super) press_t: f32,
     /// Seconds jump stays down whatever happens (the feet leave the floor a moment later).
-    hop_t: f32,
+    pub(super) hop_t: f32,
     /// The place it goes to for a line (and where the foe was then), next look for one.
-    spot: Option<(V2, V2)>,
-    spot_t: f32,
+    pub(super) spot: Option<(V2, V2)>,
+    pub(super) spot_t: f32,
     /// Trying elsewhere, since no place here will do: where to, seconds left.
-    roam: Option<(V2, f32)>,
+    pub(super) roam: Option<(V2, f32)>,
     /// Looks in a row that found no place.
-    lost: u8,
+    pub(super) lost: u8,
     /// Jumps made from here for a line that wasn't there.
-    vain: u8,
+    pub(super) vain: u8,
     /// Standing places that looked good but had no line: (place, seconds left).
-    bad: Vec<(V2, f32)>,
+    pub(super) bad: Vec<(V2, f32)>,
 }
 
 /// The assist's cone by a rough look, for places not stood at yet: one of the eight ways points
@@ -137,7 +158,7 @@ fn on_an_aim(from: V2, to: V2, deg: f32) -> bool {
         .any(|w| ranged::angle_between(*w, to - from) <= deg)
 }
 
-fn body(f: &Foe) -> Rect {
+pub(super) fn body(f: &Foe) -> Rect {
     let h = (f.feet.y - f.center.y).abs().max(5.0);
     Rect::new(
         f.center.x - f.half_w,
@@ -147,32 +168,54 @@ fn body(f: &Foe) -> Rect {
     )
 }
 
+/// What leaves the weapon from `pos` along `aim` (or a coal, or a needle), the assist's cone and
+/// the lift of a level throw, both in degrees.
+fn launched(
+    class: WeaponClass,
+    (draw, full): (f32, bool),
+    pos: V2,
+    aim: V2,
+    reach: f32,
+) -> Option<(Flight, f32, f32)> {
+    if let Some(d) = magic::magic(class).map(|d| &d.focus) {
+        let vel = aim * d.speed;
+        let f = Flight::plain(class, pos, vel, d.gravity, d.radius, d.range * reach);
+        return Some((f, d.assist_deg, d.loft_deg));
+    }
+    let d = ranged::ranged(class)?;
+    let vel = aim * ranged::launch_speed(d, draw, full);
+    Some((
+        Flight::new(class, full, pos, vel, reach)?,
+        d.assist_deg,
+        d.loft_deg,
+    ))
+}
+
 /// Does a shot at this draw, aimed with `l`'s keys from `feet`, get to foe `t`? (Bounces so far
 /// when it does.) The same launch and bend as the game's (`nodes/game/ranged.rs`).
 fn would_hit(
     class: WeaponClass,
     arms: &Arms,
-    (draw, full): (f32, bool),
+    draw: (f32, bool),
     (feet, facing, on_floor): (V2, i8, bool),
     l: Line,
     t: &Foe,
     foes: &[Target],
 ) -> Option<u8> {
-    let def = ranged::ranged(class)?;
     let aim = ranged::keys_aim(l.x, l.up, l.down, on_floor, facing);
-    let speed = ranged::launch_speed(def, draw, full);
     let chest = feet + V2::new(0.0, -17.0);
-    let mut f = Flight::new(class, full, chest, aim * speed, arms.reach)?;
+    let (mut f, deg, loft) = launched(class, draw, chest, aim, arms.reach)?;
     let grip = feet + ranged::muzzle(aim, facing);
     f.pos = grip;
     if f.touches(&arms.walls) {
         f.pos = chest;
     }
-    let dir = match ranged::assist(&f, aim, foes, &arms.walls, AimAssist::Normal) {
+    let dir = match ranged::assist_in(&f, aim, deg, foes, &arms.walls, AimAssist::Normal) {
         Some(a) => a.dir,
-        None if aim.y.abs() < 0.1 => ranged::turned(aim, -def.loft_deg * aim.x.signum()),
+        None if aim.y.abs() < 0.1 => ranged::turned(aim, -loft * aim.x.signum()),
         None => aim,
     };
+    let speed = f.vel.length();
     f.vel = dir * speed;
     let target = body(t);
     // (A way that only gets there after a long roll isn't one a person sees.)
@@ -183,7 +226,14 @@ fn would_hit(
             let flat = f.vel.x.abs() > f.vel.y.abs();
             return (!(t.shielded && flat)).then_some(f.bounces);
         }
-        if matches!(f.step(&arms.walls), Step::Hit | Step::Spent) || f.bounces > 2 {
+        let step = f.step(&arms.walls);
+        if class == WeaponClass::Censer && step == Step::Hit {
+            // Down beside it, or under it: the fire gets there.
+            let r = magic::magic(class)?.focus.light_radius * 0.7 + t.half_w;
+            let near = (f.pos.x - t.center.x).abs() < r && (f.pos.y - t.feet.y).abs() < 14.0;
+            return near.then_some(0);
+        }
+        if matches!(step, Step::Hit | Step::Spent) || f.bounces > 2 {
             return None;
         }
     }
@@ -192,20 +242,32 @@ fn would_hit(
 
 impl Pilot {
     /// The best keys to shoot `t` with from `feet`, if any.
-    fn find_line(&self, v: &View, feet: V2, on_floor: bool, t: &Foe, foes: &[Foe]) -> Option<Line> {
-        let (arms, w) = (v.arms.as_ref()?, v.ranged.as_ref()?);
-        let def = ranged::ranged(w.class)?;
+    pub(super) fn find_line(
+        &self,
+        v: &View,
+        feet: V2,
+        on_floor: bool,
+        t: &Foe,
+        foes: &[Foe],
+    ) -> Option<Line> {
+        let (arms, class) = (v.arms.as_ref()?, v.shooter()?);
         let dx = t.center.x - feet.x;
-        let far = self.style(w.class).far * arms.reach * self.range_k.clamp(0.85, 1.05);
+        let far = self.style(class).far * arms.reach * self.range_k.clamp(0.85, 1.05);
         if (t.center - feet).length() - t.half_w > far {
             return None;
         }
-        let power = if def.draw_to_loose {
-            // At the draw it has, or the one it will let go at.
-            let d = w.draw.unwrap_or(0.0).max(self.archer.want.min(1.0));
-            (d, d >= 1.0)
-        } else {
-            (1.0, false)
+        if class == WeaponClass::Wisplamp {
+            // (A wisp is steered: seeing the foe is enough, or the corner to go round.)
+            let chest = feet + V2::new(0.0, -17.0);
+            return super::mage::way(chest, t, &arms.walls).map(|to| Line::towards(to - chest));
+        }
+        let power = match &v.ranged {
+            Some(w) if ranged::ranged(class)?.draw_to_loose => {
+                // At the draw it has, or the one it will let go at.
+                let d = w.draw.unwrap_or(0.0).max(self.archer.want.min(1.0));
+                (d, d >= 1.0)
+            }
+            _ => (1.0, false),
         };
         let m = 40.0;
         let (lo_x, hi_x) = (feet.x.min(t.center.x) - m, feet.x.max(t.center.x) + m);
@@ -248,7 +310,7 @@ impl Pilot {
             // (Straight up or down it shoots the way it already faces.)
             let facing = if x == 0.0 { v.facing } else { side as i8 };
             let hit = would_hit(
-                w.class,
+                class,
                 &near,
                 power,
                 (feet, facing, on_floor),
@@ -270,7 +332,7 @@ impl Pilot {
     }
 
     /// The family's [`style`]; with [`Pilot::afar`], from as far off as its shots carry.
-    fn style(&self, c: WeaponClass) -> Style {
+    pub(super) fn style(&self, c: WeaponClass) -> Style {
         let st = style(c);
         if !self.afar {
             return st;
@@ -284,7 +346,7 @@ impl Pilot {
     }
 
     /// Is there floor to walk on for `px` in direction `dir`?
-    fn room(nav: &Nav, feet: V2, dir: f32, px: f32) -> bool {
+    pub(super) fn room(nav: &Nav, feet: V2, dir: f32, px: f32) -> bool {
         let chest = feet - V2::new(0.0, 13.0);
         nav.clear(chest, chest + V2::new(dir * (px + 5.0), 0.0))
             && (1..=(px / 8.0).ceil() as i32)
@@ -297,6 +359,7 @@ impl Pilot {
             w.draw.is_some() && ranged::ranged(w.class).is_some_and(|d| d.draw_to_loose)
         });
         k.attack |= held && self.archer.drawing && self.last.attack;
+        self.keep_lit(v, k);
     }
 
     /// [`Self::shoot`], from `perch` if the order names one (back up there after every dodge).
@@ -329,13 +392,63 @@ impl Pilot {
         foes: &[Foe],
         rooted: bool,
     ) -> Keys {
-        let mut k = Keys::default();
-        let Some(w) = v.ranged else { return k };
-        let Some(def) = ranged::ranged(w.class) else {
-            return k;
+        if v.magic.is_some() {
+            return self.cast(v, nav, t, foes, rooted);
+        }
+        let Some(w) = v.ranged else {
+            return Keys::default();
         };
-        let dt = v.dt.max(1e-4);
+        let Some(def) = ranged::ranged(w.class) else {
+            return Keys::default();
+        };
+        if self.archer.want <= 0.0 {
+            self.plan_shot(w.class);
+        }
         let st = self.style(w.class);
+        // Drawn enough already: into its face, then away.
+        let loaded = def.draw_to_loose && w.draw.is_some_and(|d| d >= 0.5);
+        let mut k = match self.keep_off(v, nav, t, foes, rooted, st, loaded) {
+            Ok(k) => k,
+            Err(k) => return k,
+        };
+        let dx = t.center.x - v.feet.x;
+        let gap = dx.abs() - t.half_w;
+        let side = if dx < 0.0 { -1.0 } else { 1.0 };
+        // An ability now and then, if one gets there from here.
+        if let Some(c) = self.cast_from_afar(v, t, gap, side) {
+            return c;
+        }
+        // Shoot the quiver empty, then let all of it come back: it does so in one go, and the
+        // last of a full one hits hardest.
+        if w.quiver == 0 {
+            self.archer.reload = true;
+        } else if w.quiver >= w.capacity {
+            self.archer.reload = false;
+        }
+        self.look_for_line(v, nav, t, foes, &mut k);
+        if w.class == WeaponClass::Bow {
+            self.bow(v, nav, t, k, rooted)
+        } else {
+            self.draw_and_loose(v, nav, t, k, rooted)
+        }
+    }
+
+    /// What every shooter does before it shoots: a new target looked at, sleepers woken, and
+    /// room made when a foe is on it. `Err`: these keys are all for now. `loaded`: with a line, it
+    /// would rather shoot than run.
+    #[allow(clippy::too_many_arguments)]
+    pub(super) fn keep_off(
+        &mut self,
+        v: &View,
+        nav: &mut Nav,
+        t: &Foe,
+        foes: &[Foe],
+        rooted: bool,
+        st: Style,
+        loaded: bool,
+    ) -> Result<Keys, Keys> {
+        let mut k = Keys::default();
+        let dt = v.dt.max(1e-4);
         if self.archer.foe != Some(t.id) {
             self.archer.foe = Some(t.id);
             self.archer.line = None;
@@ -355,19 +468,16 @@ impl Pilot {
             b.1 -= dt;
         }
         self.archer.bad.retain(|b| b.1 > 0.0);
-        if self.archer.want <= 0.0 {
-            self.plan_shot(w.class);
-        }
         // A hop on the way somewhere: finish it.
         if self.mover.hop.is_some() && !v.on_floor {
-            return self.go_continue(v, nav).0;
+            return Err(self.go_continue(v, nav).0);
         }
         // Asleep or in hiding: go and wake it (shots pass a sleeping boss, and nobody shoots at
         // what looks like a lantern).
         if t.hidden {
             let c = t.center;
             let near = move |p: V2| (p.x - c.x).abs() <= 40.0 && (p.y - c.y).abs() <= 130.0;
-            return self.go_where(v, nav, t.feet, 40.0, &near, &near).0;
+            return Err(self.go_where(v, nav, t.feet, 40.0, &near, &near).0);
         }
         // Where the nearest one awake is: that decides about running.
         let gap_of = |f: &Foe| (f.center.x - v.feet.x).abs() - f.half_w;
@@ -377,9 +487,6 @@ impl Pilot {
             .min_by(|a, b| gap_of(a).total_cmp(&gap_of(b)))
             .copied()
             .unwrap_or(*t);
-        let dx = t.center.x - v.feet.x;
-        let gap = gap_of(t);
-        let side = if dx < 0.0 { -1.0 } else { 1.0 };
         let danger = (close.center.y - (v.feet.y - 13.0)).abs() < 44.0;
         let cside = if close.center.x < v.feet.x { -1.0 } else { 1.0 };
         let crowded =
@@ -399,50 +506,48 @@ impl Pilot {
             } else {
                 k.x(dir);
                 self.keep_draw(v, &mut k);
-                return k;
+                return Err(k);
             }
         }
-        if crowded && !stand && !rooted && v.on_floor && self.archer.flee_cd <= 0.0 {
-            // Drawn enough already: into its face, then away.
-            let loaded =
-                def.draw_to_loose && w.draw.is_some_and(|d| d >= 0.5) && self.archer.line.is_some();
-            if !loaded {
-                let away = -cside;
-                let dir = if Self::room(nav, v.feet, away, 64.0) {
-                    away
-                } else {
-                    // Cornered: past it.
-                    cside
-                };
-                let past = dir == cside;
-                self.archer.flee = Some((dir, self.dice.range(0.3, 0.5) + f32::from(past) * 0.2));
-                self.archer.flee_cd = self.dice.range(0.7, 1.1);
-                self.archer.shot = None;
-                self.archer.fan = false;
-                k.x(dir);
-                if self.archer.dash_cd <= 0.0 && !self.last.dash {
-                    k.dash = true;
-                    self.archer.dash_cd = self.dice.range(0.7, 1.2);
-                    self.stats.dashes += 1;
-                    // (A dash lets the string go anyway.)
-                    self.archer.drawing = false;
-                } else {
-                    self.keep_draw(v, &mut k);
-                }
-                return k;
+        let shoots = loaded && self.archer.line.is_some();
+        if crowded && !stand && !rooted && v.on_floor && self.archer.flee_cd <= 0.0 && !shoots {
+            let away = -cside;
+            let dir = if Self::room(nav, v.feet, away, 64.0) {
+                away
+            } else {
+                // Cornered: past it.
+                cside
+            };
+            let past = dir == cside;
+            self.archer.flee = Some((dir, self.dice.range(0.3, 0.5) + f32::from(past) * 0.2));
+            self.archer.flee_cd = self.dice.range(0.7, 1.1);
+            self.archer.shot = None;
+            self.archer.fan = false;
+            k.x(dir);
+            if self.archer.dash_cd <= 0.0 && !self.last.dash {
+                k.dash = true;
+                self.archer.dash_cd = self.dice.range(0.7, 1.2);
+                self.stats.dashes += 1;
+                // (A dash lets the string go anyway.)
+                self.archer.drawing = false;
+            } else {
+                self.keep_draw(v, &mut k);
             }
+            return Err(k);
         }
-        // An ability now and then, if one gets there from here.
-        if let Some(c) = self.cast_from_afar(v, t, gap, side) {
-            return c;
-        }
-        // Shoot the quiver empty, then let all of it come back: it does so in one go, and the
-        // last of a full one hits hardest.
-        if w.quiver == 0 {
-            self.archer.reload = true;
-        } else if w.quiver >= w.capacity {
-            self.archer.reload = false;
-        }
+        Ok(k)
+    }
+
+    /// Whether there is a line to `t` from here, or from the top of a jump.
+    pub(super) fn look_for_line(
+        &mut self,
+        v: &View,
+        nav: &Nav,
+        t: &Foe,
+        foes: &[Foe],
+        k: &mut Keys,
+    ) {
+        let dt = v.dt.max(1e-4);
         // Look for a line, as often as a person glances.
         self.archer.look_t -= dt;
         if self.archer.look_t <= 0.0 {
@@ -471,15 +576,10 @@ impl Pilot {
         if self.last.jump && (self.archer.hop_t > 0.0 || !v.on_floor && v.vel.y < 0.0) {
             k.jump = true;
         }
-        if w.class == WeaponClass::Bow {
-            self.bow(v, nav, t, k, rooted)
-        } else {
-            self.draw_and_loose(v, nav, t, k, rooted)
-        }
     }
 
     /// Rolls how the next shot is made.
-    fn plan_shot(&mut self, class: WeaponClass) {
+    pub(super) fn plan_shot(&mut self, class: WeaponClass) {
         self.archer.settle = self.dice.range(0.06, 0.22) + self.skill.reaction_jitter;
         self.archer.hounded = 0.0;
         self.archer.bank = class == WeaponClass::Sling && self.dice.next() < 0.5;
@@ -497,10 +597,16 @@ impl Pilot {
         };
     }
 
-    fn cast_from_afar(&mut self, v: &View, t: &Foe, gap: f32, side: f32) -> Option<Keys> {
+    pub(super) fn cast_from_afar(
+        &mut self,
+        v: &View,
+        t: &Foe,
+        gap: f32,
+        side: f32,
+    ) -> Option<Keys> {
         let arms = v.arms.as_ref()?;
         let n = usize::from(v.abilities).min(3);
-        let busy = v.ranged.as_ref().is_some_and(|w| w.draw.is_some());
+        let busy = v.ranged.as_ref().is_some_and(|w| w.draw.is_some()) || self.mage.busy();
         if n == 0 || self.cast_t > 0.0 || busy || self.archer.shot.is_some() {
             return None;
         }
@@ -612,7 +718,7 @@ impl Pilot {
 
     /// Steps between shots: to the distance it likes, and never quite still.
     #[allow(clippy::too_many_arguments)]
-    fn pace(
+    pub(super) fn pace(
         &mut self,
         v: &View,
         nav: &Nav,
@@ -770,7 +876,7 @@ impl Pilot {
     }
 
     /// A jump to shoot from the top of. False: not now.
-    fn hop_up(&mut self, v: &View, rooted: bool, k: &mut Keys) -> bool {
+    pub(super) fn hop_up(&mut self, v: &View, rooted: bool, k: &mut Keys) -> bool {
         if rooted || !v.on_floor || self.last.jump || self.archer.jump_cd > 0.0 {
             return false;
         }
@@ -791,24 +897,33 @@ impl Pilot {
     }
 
     /// No line: to a place that has one.
-    fn seek(&mut self, v: &View, nav: &mut Nav, t: &Foe, mut k: Keys, rooted: bool) -> Keys {
+    pub(super) fn seek(
+        &mut self,
+        v: &View,
+        nav: &mut Nav,
+        t: &Foe,
+        mut k: Keys,
+        rooted: bool,
+    ) -> Keys {
         if rooted || !v.on_floor {
             return k;
         }
-        let Some(w) = v.ranged else { return k };
-        if self.archer.above
-            && w.class == WeaponClass::Bow
-            && w.quiver > 0
-            && self.hop_up(v, rooted, &mut k)
-        {
+        let Some(class) = v.shooter() else { return k };
+        // (What leaves on the press can leave from the top of a jump.)
+        let quick = match (&v.ranged, &v.magic) {
+            (Some(w), _) => w.class == WeaponClass::Bow && w.quiver > 0,
+            (_, Some(w)) => w.class != WeaponClass::Wisplamp && w.ready,
+            _ => false,
+        };
+        if self.archer.above && quick && self.hop_up(v, rooted, &mut k) {
             return k;
         }
-        let Some(def) = ranged::ranged(w.class) else {
-            return k;
-        };
         let dx = t.center.x - v.feet.x;
         let (c, half) = (t.center, t.half_w);
-        if t.shielded && (t.feet.y - v.feet.y).abs() < 30.0 {
+        if t.shielded
+            && (t.feet.y - v.feet.y).abs() < 30.0
+            && !matches!(class, WeaponClass::Wisplamp | WeaponClass::Censer)
+        {
             // A guard towards us: over it, and shoot it in the back.
             if dx.abs() < 46.0 {
                 k.x(dx.signum());
@@ -818,23 +933,36 @@ impl Pilot {
             let near = move |p: V2| (p.x - c.x).abs() <= 44.0 && (p.y - c.y).abs() <= 40.0;
             return self.go_where(v, nav, t.feet, 40.0, &near, &near).0;
         }
-        let st = self.style(w.class);
+        let st = self.style(class);
         let reach = v.arms.as_ref().map_or(1.0, |a| a.reach);
         let bad: Vec<V2> = self.archer.bad.iter().map(|b| b.0).collect();
-        let deg = def.assist_deg * 0.8;
+        // (The wisp is steered anywhere.)
+        let deg = match magic::magic(class).map(|d| d.focus.assist_deg) {
+            Some(d) if d > 0.0 => d * 0.8,
+            Some(_) => 180.0,
+            None => ranged::ranged(class).map_or(0.0, |d| d.assist_deg) * 0.8,
+        };
+        // (A coal only gets so high, with a little to spare to come down on it.)
+        let lob = magic::magic(class)
+            .map(|d| d.focus)
+            .filter(|d| d.gravity > 0.0)
+            .map(|d| d.speed * d.speed / d.gravity);
         let sight = nav.eyes();
         let good = move |p: V2, lo: f32, hi: f32| {
             let eye = p - V2::new(0.0, 15.0);
             let d = (c - eye).length() - half;
+            let high = |l: f32| l / 2.0 - (c.x - eye.x).powi(2) / (2.0 * l) - 12.0;
             d >= lo
                 && d <= hi
+                && lob.is_none_or(|l| eye.y - c.y <= high(l))
                 && on_an_aim(eye, c, deg)
                 && !bad
                     .iter()
                     .any(|b| (b.x - p.x).abs() < 20.0 && (b.y - p.y).abs() < 60.0)
                 && sight.clear(eye, c)
         };
-        let far = st.far * reach * 0.85;
+        // (A lob falls short all at once, a flat shot only gets harder.)
+        let far = st.far * reach * if lob.is_some() { 0.97 } else { 0.85 };
         let roof = nav.eyes();
         // Best the distance it likes; else anywhere with a line, from the top of a jump too.
         let like = |p: V2| good(p, st.lo * 0.8, st.hi * reach);
@@ -902,7 +1030,7 @@ impl Pilot {
 }
 
 #[cfg(test)]
-mod tests {
+pub(super) mod tests {
     use super::super::{Order, Skill};
     use super::*;
     use crate::logic::movement::{Contacts, Controller, MoveInput, MoveParams};
@@ -912,10 +1040,10 @@ mod tests {
     use crate::logic::stats::{CombatProfile, base_stats};
     use crate::logic::zone::{TILE, ZoneDef};
 
-    const DT: f32 = 1.0 / 60.0;
+    pub(in super::super) const DT: f32 = 1.0 / 60.0;
 
     /// `#` rows of a zone: a hall 60 wide, its floor at y = 192.
-    fn hall(extra: &[(usize, usize, &str)]) -> ZoneDef {
+    pub(in super::super) fn hall(extra: &[(usize, usize, &str)]) -> ZoneDef {
         let mut rows = vec![format!("#{}#", ".".repeat(58)); 14];
         rows[0] = "#".repeat(60);
         for r in &mut rows[12..] {
@@ -933,7 +1061,7 @@ mod tests {
     }
 
     /// The zone's walls as the game hands them to the shots: one box per solid cell.
-    fn walls(z: &ZoneDef) -> Vec<Rect> {
+    pub(in super::super) fn walls(z: &ZoneDef) -> Vec<Rect> {
         let c = Collider::new(z);
         let mut out = Vec::new();
         for y in 0..z.height {
@@ -1141,9 +1269,9 @@ mod tests {
         }
     }
 
-    const FLOOR: f32 = 192.0;
+    pub(in super::super) const FLOOR: f32 = 192.0;
 
-    fn dummy(x: f32, y: f32) -> Foe {
+    pub(in super::super) fn dummy(x: f32, y: f32) -> Foe {
         Foe {
             id: 1,
             feet: V2::new(x, y),
@@ -1160,14 +1288,14 @@ mod tests {
     }
 
     /// [`dummy`] with less HP every second.
-    fn worn(t: f32, f: Foe) -> Foe {
+    pub(in super::super) fn worn(t: f32, f: Foe) -> Foe {
         Foe {
             hp: 1000 - t as i32,
             ..f
         }
     }
 
-    fn mean(v: impl Iterator<Item = f32>) -> f32 {
+    pub(in super::super) fn mean(v: impl Iterator<Item = f32>) -> f32 {
         let v: Vec<f32> = v.collect();
         v.iter().sum::<f32>() / v.len().max(1) as f32
     }

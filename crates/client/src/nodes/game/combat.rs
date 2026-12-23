@@ -580,7 +580,10 @@ impl Game {
         status: Option<HitStatus>,
     ) {
         // Co-op synergies (Kindred Strike) see every hit of ours first.
-        let damage = self.coop_our_hit(s, eid, damage, status.map(|st| st.status));
+        let own = status.and_then(|st| crate::logic::magic::split_status(st.status).0);
+        let damage = self.coop_our_hit(s, eid, damage, own);
+        // A limned foe's light is struck out by any hit but a focus's.
+        let status = Self::magic_striking(s, eid, status);
         let me = s.me();
         if s.is_authority() {
             self.apply_hit_ex(s, me, Some(seq), eid, damage, crit, knock, status);
@@ -1515,8 +1518,12 @@ impl Game {
             // Someone else hit it too (Kinship assists).
             s.skills.trainer.other_hit(eid.0);
         }
+        let (damage, struck) = self.magic_struck(s, eid, damage, status);
         // (Damage over time, without a number, comes from nowhere.)
-        let shooter = seq.and_then(|_| self.shooter_at(s, attacker));
+        let shooter = seq.and_then(|_| {
+            self.magic_caster(s, attacker, status)
+                .or_else(|| self.shooter_at(s, attacker))
+        });
         let Some(e) = s.enemies.get_mut(&eid) else {
             return;
         };
@@ -1568,8 +1575,12 @@ impl Game {
         if attacker != me {
             self.remote_hit_feedback(s, attacker, eid, damage, crit, knock);
         }
+        if struck && matches!(result, HitResult::Damaged | HitResult::Killed) {
+            self.magic_strike_out(s, eid, attacker);
+        }
         if let Some(st) = status
             && !killed
+            && let Some(st) = self.magic_limn(s, eid, st, attacker, result)
         {
             self.kit_apply_enemy_status(s, eid, st, attacker);
         }
@@ -1593,7 +1604,7 @@ impl Game {
         }
     }
 
-    /// Where a player stands who wields a ranged weapon, and which (`None`: any other weapon,
+    /// Where a player stands who wields a ranged weapon or a focus, and which (`None`: any other weapon,
     /// unknown).
     fn shooter_at(
         &self,
@@ -1601,7 +1612,7 @@ impl Game {
         id: PlayerId,
     ) -> Option<(V2, crate::logic::stats::WeaponClass)> {
         if id == s.me() {
-            let class = self.weapon_class().filter(|c| c.is_ranged())?;
+            let class = self.weapon_class().filter(|c| c.is_far())?;
             return Some((s.player.bind().feet(), class));
         }
         let r = s.remotes.get(&id)?.bind();
@@ -1610,7 +1621,7 @@ impl Game {
             .appearance
             .get(coop_protocol::Slot::Weapon)
             .and_then(|p| crate::logic::cosmetic_catalog::weapon_variant_class(p.id))
-            .filter(|c| c.is_ranged());
+            .filter(|c| c.is_far());
         let class = look.or_else(|| {
             let aim = r.last_state().map_or(0, |st| st.aim);
             (aim != 0).then(|| crate::logic::ranged::pose_class(aim))
@@ -1761,6 +1772,7 @@ impl Game {
         self.enc_zone_reset(s);
         self.kit_zone_reset(s);
         self.ranged_zone_reset(s);
+        self.magic_zone_reset(s);
         if let Some(t) = s.combat.revive.target.take() {
             s.send(coop_protocol::ClientMsg::Event(GameEvent::Reviving {
                 target: t,
@@ -2275,7 +2287,7 @@ impl Game {
         let target = ally.map(|p| (p, false)).or(target);
         // A bow, an arbalest, a sling: from a distance (`game/ranged.rs`).
         if ally.is_none()
-            && let Some(input) = self.ranged_bot(s, dt)
+            && let Some(input) = self.ranged_bot(s, dt).or_else(|| self.magic_bot(s, dt))
         {
             return (input, false);
         }

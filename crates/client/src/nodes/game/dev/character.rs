@@ -279,7 +279,7 @@ pub(super) const COMMANDS: &[Command] = &[
     cheat!(
         infinite,
         "infinite",
-        "Kindle, the quiver and consumables never run out",
+        "Kindle, the quiver and consumables never run out; a focus never goes dark",
         ""
     ),
     cheat!(
@@ -436,6 +436,7 @@ impl Game {
             let max = s.kit.kindle.max;
             s.kit.kindle.gain(max);
             s.ranged.refill();
+            s.magic.refill();
         }
         if self.dev.cheats.no_cooldown {
             ready(s);

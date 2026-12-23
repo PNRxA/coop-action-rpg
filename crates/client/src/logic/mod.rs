@@ -48,6 +48,8 @@ pub mod ledger;
 pub mod level;
 pub mod lodging;
 pub mod loot;
+pub mod magic;
+pub mod magic_build;
 pub mod marker;
 pub mod market;
 pub mod math;

@@ -293,6 +293,8 @@ mod tests {
             ev::ARBALEST_READY,
             ev::QUIVER_EMPTY,
             ev::SHOT_HIT_SHIELD,
+            ev::GLOW_BRIGHT,
+            ev::GLOW_GUTTER,
             ev::COMPANION_NOSE,
         ] {
             assert!(caption(e, false, true).is_some(), "{e}");
@@ -304,6 +306,10 @@ mod tests {
             ev::BOW_LOOSE,
             ev::SHOT_HIT_FLESH,
             ev::QUIVER_REFILL,
+            ev::NEEDLE_THROW,
+            ev::CAST_HIT,
+            ev::WISP_HUM,
+            ev::SMOULDER_LIGHT,
             ev::COMPANION_CHIRP_SMALL,
             ev::COMPANION_PET,
         ] {

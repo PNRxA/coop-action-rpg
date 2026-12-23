@@ -86,6 +86,8 @@ non-authority enemies are rendered ~100 ms in the past and interpolated
 | Enemy AI state (mode, timers, aim, boss phase/pattern/stagger), elite, shield | authority | `EntityStates` (`EntityState::ai/elite/shield/max_hp`, v4) |
 | Enemy attacks (telegraph) | authority | `Event::EnemyTelegraph` (v4; `EnemyAttack` before) |
 | Players' shots (bow, arbalest, sling) | the shooter alone tests them against foes; every client flies them | `Event::ShotLoosed`; `Event::ShotEnded` from the shooter; hits as `EntityHit` ([RANGED.md](RANGED.md)) |
+| Players' casts (wisplamp, spindle, censer) | the caster alone tests them against foes; every client flies needles and coals and sees friends' wisps | `Event::FocusCast`, `Event::FocusLit`, `PlayerState::{glow, wisp}`; hits as `EntityHit` ([MAGIC.md](MAGIC.md)) |
+| A limned foe's light | caster's and striker's hits say so (flags in the status byte), authority decides | `EntityHitStatus::status`, `EntityState::status` |
 | Enemy projectiles | authority fires, every client simulates | `Event::ProjectileFired`; `Event::ProjectileGone` from whoever struck/was hit by it |
 | Boss moments (intro, phase, stagger, summon, reset) | authority | `Event::EnemyCue` |
 | Boss arena gate | authority (follows the fight) | `Event::PropChanged` state 2 sealed / 1 open |
@@ -511,6 +513,12 @@ One event was appended: `Dev { line }`, a console command for the zone's enemy a
 everyone in the sender's zone. The relay routes it like any zone event. Receivers accept one short
 line, only of the world commands, and only with their developer tools on. See
 [DEVTOOLS.md](DEVTOOLS.md#playing-with-friends).
+
+## Magic (protocol v24)
+
+Two fields were appended to `PlayerState` (`glow`, `wisp`) and two events: `FocusCast { seq, cast, pos, vel }` and
+`FocusLit { seq, pos, entity, how }`, relayed in the zone like any zone event. The status byte of a hit got two flags on top
+(it limns, it strikes a light out). See [MAGIC.md](MAGIC.md#network-protocol-v24).
 
 ## Companions (protocol v19)
 

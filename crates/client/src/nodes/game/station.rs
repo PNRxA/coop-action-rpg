@@ -1977,17 +1977,18 @@ impl Game {
             }
             (Screen::Challenges, _) => {}
             (Screen::Rack, _) => {
-                let mut ranged = None;
+                let mut over = None;
                 for d in crate::logic::gift::rack() {
                     let Some(class) = d.weapon_class() else {
                         continue;
                     };
-                    if ranged != Some(class.is_ranged()) {
-                        ranged = Some(class.is_ranged());
-                        out.push(Entry::header(if class.is_ranged() {
-                            "Ranged - shoots, arrows and all included"
-                        } else {
-                            "Melee - swings"
+                    let (_, kind) = crate::logic::gift::section(class);
+                    if over != Some(kind) {
+                        over = Some(kind);
+                        out.push(Entry::header(match kind {
+                            "Magic" => "Magic - casts, and costs no kindle",
+                            "Ranged" => "Ranged - shoots, arrows and all included",
+                            _ => "Melee - swings",
                         }));
                     }
                     let row =
@@ -2306,7 +2307,7 @@ impl Game {
                 out = self.item_lines(&Item::new(*d, 1));
                 training_line(*d, &mut out);
                 if let Some(class) = item_def(*d).and_then(|d| d.weapon_class()) {
-                    let kind = if class.is_ranged() { "ranged" } else { "melee" };
+                    let kind = crate::logic::gift::section(class).1.to_lowercase();
                     let skill = crate::logic::gift::trains(class);
                     out.insert(2, norm(format!("Trains {skill}, a {kind} skill")));
                 }

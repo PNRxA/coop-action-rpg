@@ -1253,6 +1253,10 @@ impl Game {
                 // (Faster hands refill as much faster as they shoot.)
                 d.refill_secs * w.cooldown / plain.cooldown
             ),
+            None if c.wielded().is_some_and(|k| k.is_magic()) => c
+                .wielded()
+                .and_then(|k| crate::logic::magic_build::sheet(k, &c.bonuses(), w))
+                .unwrap_or_default(),
             None => format!(
                 "Damage {}%  Reach {:.0}%\nSwing {:.2}s  Knockback {:.0}%",
                 w.damage_pct,

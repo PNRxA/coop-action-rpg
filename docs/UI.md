@@ -105,7 +105,7 @@ Spacing scale: `SP_XS` 1, `SP_S` 2, `SP_M` 4, `SP_L` 6, `SP_XL` 10; windows keep
    world-event tracker, the party list, toasts, the quest tracker, the feed. Fixed homes so they
    never collide: player frame top left, quest tracker under it, event tracker top centre with
    the toast column below it (`SkillToasts::set_top`), quest banners under the toasts, party
-   list top right, boss bar bottom centre, feed bottom left, the quiver of a ranged weapon between
+   list top right, boss bar bottom centre, feed bottom left, the quiver of a ranged weapon or the glow of a focus between
    the player frame's status row and the quest tracker, quick bar bottom right (the DEV marker
    above it), the interaction prompt bottom centre, the hint card at the right edge under the zone
    name or the party list (below). The quest tracker folds to the
@@ -260,7 +260,7 @@ What a new screen, sound or effect owes to players who use the Access page ([SET
 - `--ui-tour[=DIR]` opens every screen reachable solo (the first-launch step, front end with the new character's
   pages, the wait for a server and a failed join, settings tabs, every section of Access, HUD, a bark, dialogue
   with the longest line and the longest choice list,
-  every menu tab, the challenge pages with made-up challenges (`station_challenges*`, `station_shelf*`; the save is not touched), the Companions tab with made-up companions (`menu_companions*`: nobody met, some, an unmet one, a locked colour, a name being typed; the save is not touched), a skill tree, everything a ranged weapon shows in (`*ranged*`: quiver, world event, dialogue, tip, tooltip, trees, stations, looks), the dressing room, every station, the world map, a waypoint
+  every menu tab, the challenge pages with made-up challenges (`station_challenges*`, `station_shelf*`; the save is not touched), the Companions tab with made-up companions (`menu_companions*`: nobody met, some, an unmet one, a locked colour, a name being typed; the save is not touched), a skill tree, everything a focus shows in (`*magic*`: the glow calm, bright and dark, tip, world event, tooltip, trees, stations, looks), everything a ranged weapon shows in (`*ranged*`: quiver, world event, dialogue, tip, tooltip, trees, stations, looks), the dressing room, every station, the world map, a waypoint
   menu, both and the party window again with every zone known (`map_world_full`,
   `map_waypoint_full`, `map_party_full`: made-up party and quests, the save is not touched), the World page (`world_*`: 60 made-up players with the longest names, not kept, and every trouble a server can have), the pause menu as it is online (`pause_menu_online`), a refused join (`front_play_refused`), the Sounding well and a landing vote, the trial board, shop and bell, pause, Help, the
   emote wheel, chat, a hint card, every tab of the dev menu with searches, the console with

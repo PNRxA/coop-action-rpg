@@ -30,7 +30,7 @@ use crate::logic::kit::ability::{
 use crate::logic::kit::data::{AbilityDef, AbilityKind, StatusKind, kit};
 use crate::logic::kit::kindle::{HitKind, Kindle, Mend, MendStart, hit_gain, mend_heal};
 use crate::logic::kit::relic::RelicBonuses;
-use crate::logic::kit::status::{StatusSet, mask_statuses};
+use crate::logic::kit::status::{StatusSet, mask_statuses, on_players};
 use crate::logic::math::V2;
 use crate::logic::movement::{AttackDir, MoveInput};
 use crate::logic::stats::{Stat, WeaponClass};
@@ -360,6 +360,7 @@ impl Game {
         ctl.refresh_air();
         drop(pl);
         s.ranged.retune(c.wielded(), &relics);
+        s.magic.retune(c.wielded(), &relics);
         s.kit.relics = relics;
     }
 
@@ -810,6 +811,22 @@ impl Game {
         heavy: bool,
         finisher: bool,
     ) -> (i32, f32, Option<HitStatus>) {
+        self.kit_blow_worth(s, damage, crit, pogo, heavy, finisher, 1.0)
+    }
+
+    /// [`Self::kit_blow`] for one that is only `worth` part of a blow in kindle and relics'
+    /// chances (burning ground bites often).
+    #[allow(clippy::too_many_arguments)]
+    pub(super) fn kit_blow_worth(
+        &mut self,
+        s: &mut Session,
+        damage: i32,
+        crit: bool,
+        pogo: bool,
+        heavy: bool,
+        finisher: bool,
+        worth: f32,
+    ) -> (i32, f32, Option<HitStatus>) {
         let p = self.character.combat();
         let (airborne, hp, max_hp, water, loose) = {
             let pl = s.player.bind();
@@ -850,7 +867,7 @@ impl Game {
             s.kit.relics.kindle_on_hit_pct,
             s.kit.relics.pogo_kindle as f32,
         );
-        s.kit.kindle.gain(gain);
+        s.kit.kindle.gain(gain * worth);
         // Crits heal (relic).
         if crit && s.kit.relics.crit_heal_pct > 0 {
             let amount = (max_hp * s.kit.relics.crit_heal_pct / 100).max(1);
@@ -873,7 +890,7 @@ impl Game {
                 self.kit_heal_self(s, amount, None);
             }
         }
-        if status.is_none() {
+        if status.is_none() && (worth >= 1.0 || s.rng.chance((worth * 100.0) as u32)) {
             status = self.kit_roll_on_hit(s);
         }
         let knock = if finisher { 1.35 } else { 1.0 };
@@ -989,6 +1006,7 @@ impl Game {
         let (caster, relics) = (s.kit.caster, s.kit.relics.clone());
         let mut e = ability::cast_effects(def, &caster, &relics, feet, facing, airborne);
         self.kit_cast_sound(def);
+        s.magic.ability_cast();
         if e.plunge {
             s.player.bind_mut().controller_mut().plunge(0.8);
             s.kit.plunge_area = e.areas.pop();
@@ -1759,7 +1777,10 @@ impl Game {
                     let hp = s.player.bind().hp;
                     godot_print!("[ability] healed by #{} {who} +{healed} hp={hp}", from.0);
                 }
-                if status != NO_STATUS {
+                let fits = kit()
+                    .status_by_num(status)
+                    .is_some_and(|d| d.kind.on_players());
+                if fits {
                     s.kit.status.apply_num(status, secs, power, false);
                     godot_print!("[effect] me +{} from #{} {who}", status_id(status), from.0);
                 }
@@ -1907,7 +1928,7 @@ impl Game {
             .map_or(0, |d| 1u16 << d.num);
         for r in remotes.values() {
             let r = r.bind();
-            let mask = r.last_state().map_or(0, |st| st.status);
+            let mask = r.last_state().map_or(0, |st| on_players(st.status));
             if mask != 0 {
                 f.statuses.push((r.feet() + V2::new(0.0, -48.0), mask));
             }

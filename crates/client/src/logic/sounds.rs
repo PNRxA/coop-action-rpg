@@ -204,8 +204,11 @@ pub const TELLS: &[Tell] = &[
     tell("prof_reel_loop", "the reel runs", "the tension bar", All("the reel hums", Small)),
     // -- what a ranged weapon says
     tell("arbalest_ready", "the arbalest is loaded", "the bolt lights up in the quiver", Always("a clunk: the arbalest is ready", Small)),
-    tell("quiver_empty", "nothing left to shoot", "the empty quiver flashes", Always("a dry click: the quiver is empty", Near)),
+    tell("quiver_empty", "nothing left to shoot, or the focus is dark", "the empty quiver flashes; the broken, cold meter of a focus", Always("a dry click: the weapon isn't ready", Near)),
     tell("shot_hit_shield", "the shot was turned aside", "it bounces off", Always("a clank: a shot is turned aside", Small)),
+    // -- what a focus says
+    tell("glow_bright", "the glow is in the gold: casts do more, the special pours bright", "the meter past its tick, with a white line through it", Always("a rising ring: the focus is bright", Small)),
+    tell("glow_gutter", "it was held too long: no casts for a moment", "smoke at the hand, the meter broken into cold slabs", Always("a sputter: the focus goes dark", Near)),
     tell("ui_locked", "that is not possible", "the reason beside it", Words("the screen's message")),
 ];
 
@@ -238,6 +241,8 @@ pub const PLAIN: &[(&str, &[&str])] = &[
         "ability_shell", "ability_pulse", "ability_boomerang", "ability_lure", "ability_chime",
         "ability_frost", "ability_spores", "bow_draw", "bow_loose", "arbalest_crank",
         "arbalest_loose", "sling_whirl", "sling_throw", "quiver_refill", "bomb_throw", "bomb_pop",
+        "wisp_out", "wisp_hum", "wisp_home", "wisp_burst", "needle_throw", "knot_tie", "threads_snap",
+        "coal_lob", "smoulder_light", "smoulder_flare", "cast_hit", "limn_strike",
     ]),
     ("menus and what the player just did in them", &[
         "ui_focus_changed", "ui_accept", "ui_cancel", "ui_tab", "inventory_opened",

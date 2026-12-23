@@ -283,6 +283,9 @@ pub fn class_key(c: WeaponClass) -> &'static str {
         WeaponClass::Bow => "bow",
         WeaponClass::Arbalest => "arbalest",
         WeaponClass::Sling => "sling",
+        WeaponClass::Wisplamp => "wisplamp",
+        WeaponClass::Spindle => "spindle",
+        WeaponClass::Censer => "censer",
     }
 }
 
@@ -512,8 +515,8 @@ mod tests {
         let c = SkillCatalog::parse(SKILLS_EMBEDDED).unwrap();
         assert_eq!(
             c.skills.len(),
-            27,
-            "8 melee + 3 ranged weapon skills + 10 others + 6 professions"
+            30,
+            "8 melee + 3 ranged + 3 magic weapon skills + 10 others + 6 professions"
         );
         for s in &c.skills {
             assert!(
@@ -552,11 +555,11 @@ mod tests {
         assert!(has("vaulting", EffectKind::WallJump));
         assert!(has("vaulting", EffectKind::DoubleJump));
         assert!(has("emberlore", EffectKind::Ability));
-        assert_eq!(c.min_total(), 27);
+        assert_eq!(c.min_total(), 30);
         assert_eq!(
             c.total_shift(),
-            9,
-            "6 professions and 3 ranged skills were added after 18 skills"
+            12,
+            "6 professions, 3 ranged and 3 magic skills were added after 18 skills"
         );
     }
 

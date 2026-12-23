@@ -14,7 +14,7 @@ const TAP: f32 = 0.25;
 /// With "keep running": Up or Down tapped this long before an attack still aims it.
 const AIM_MEMORY: f32 = 0.4;
 /// Draw weapons let go here while Attack is held: just short of the full-draw special.
-const LOOSE_AT: f32 = 0.85;
+pub const LOOSE_AT: f32 = 0.85;
 /// A full jump is over by then.
 const FULL_JUMP: f32 = 0.8;
 /// A wind-up that never gets full (an empty quiver) gives up.
@@ -280,7 +280,10 @@ impl Hands {
         out: &mut MoveInput,
     ) {
         if let Some(t) = &mut self.charge {
-            *t += dt;
+            // (While it is being drawn it will get full, however long that takes.)
+            if body.draw.is_none() {
+                *t += dt;
+            }
             // Full, pressed again, struck, or something else to do with the weapon.
             let full = body.charged && (body.ready || body.ranged);
             if full || charge || body.hurt || raw.attack_pressed || *t > CHARGE_MAX {

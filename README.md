@@ -9,7 +9,7 @@ any time, with no lobby and no player cap.
 - Precise jumps, dash and directional slashes with recoil, pogo bounces and deflects.
 - 27 use-based skills (one per weapon class, Stride, Vaulting, Barkhide, the professions and more), each with its own tree.
 - Professions: mine, forage, fish and scrounge resource nodes with quick skill checks; cook, brew and smith at stations.
-- Instanced loot, eleven weapon classes (three of them shoot), abilities, relics and status effects.
+- Instanced loot, fourteen weapon classes (three shoot, three cast), abilities, relics and status effects.
 - A hub town with a merchant, forge, shared stash, daily bounties and a compendium.
 - Fifteen NPCs with dialogue, a 37-quest story in six acts, side quests, a quest log and a skippable tutorial.
 - Forty zones across six biomes, five bosses, waypoints, secrets, gusts, updrafts, tides and places where weight comes loose.

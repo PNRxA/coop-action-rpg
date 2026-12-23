@@ -66,8 +66,9 @@ impl Game {
             held: hands::pressed("move_up"),
             attacking: hands::pressed("attack")
                 || s.player.bind().swing_age().is_some()
-                || s.ranged.aiming(),
-            ranged: s.ranged.wielded(),
+                || s.ranged.aiming()
+                || s.magic.aiming(),
+            ranged: s.ranged.wielded() || s.magic.wielded(),
             timing: crate::nodes::prefs::timing(),
         };
         let used = s.interact_up.step(s.time, keys, target);

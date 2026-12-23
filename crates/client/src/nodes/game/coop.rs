@@ -1119,7 +1119,13 @@ impl Game {
 
     /// The damage our hit will deal after Kindred Strike, without side effects: for the
     /// number shown at once on our screen (on every client, not only the simulating one).
+    /// (With what a limned foe's light adds: every hit but a focus's strikes it out.)
     pub(super) fn coop_kindred_preview(&self, s: &Session, eid: EntityId, damage: i32) -> i32 {
+        let damage = self.coop_kindred_only(s, eid, damage);
+        self.magic_strike_worth(s, eid, damage)
+    }
+
+    pub(super) fn coop_kindred_only(&self, s: &Session, eid: EntityId, damage: i32) -> i32 {
         let harmful = Self::harmful_mask();
         let enemy = s.enemies.get(&eid).map(|e| e.bind().status_mask());
         let mine = s.coop.my_status.get(&eid).map_or(0, |(m, _)| *m);

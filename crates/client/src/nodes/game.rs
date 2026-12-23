@@ -38,6 +38,7 @@ mod frontend_selftest;
 mod hints;
 mod interact;
 mod joining;
+mod magic;
 mod menus;
 mod monkey;
 mod music;
@@ -143,6 +144,7 @@ struct Session {
     kit: kit::KitSession,
     /// Bow, arbalest, sling: aiming, quiver, every shot in the air (see `game/ranged.rs`).
     ranged: ranged::RangedSession,
+    magic: magic::MagicSession,
     /// Skill XP, toasts, sprint / zone haste, auras (see `game/skills.rs`).
     skills: skills::SkillSession,
     /// NPCs, dialogue, quests, the quest tracker (see `game/quests.rs`).
@@ -770,13 +772,17 @@ impl Game {
                 draws: s.ranged.draws(),
                 draw: ranged.and_then(|r| r.draw),
             };
-            (body, p.feet())
+            (s.magic.in_hand(body), p.feet())
         };
         let was = s.hands.running();
         let charge = super::hands::just_pressed("charge");
-        let out = s
-            .hands
-            .step(super::prefs::hands(), read_input(), charge, body, dt);
+        let mut raw = read_input();
+        // (A focus is also cast with the left mouse button: the same options hold for it.)
+        if let Some(pressed) = self.magic_click(s) {
+            raw.attack_held = true;
+            raw.attack_pressed |= pressed;
+        }
+        let out = s.hands.step(super::prefs::hands(), raw, charge, body, dt);
         if s.hands.running() != was {
             godot_print!("[hands] runs on: {} at {:.0}", s.hands.running(), feet.x);
         }
@@ -1216,6 +1222,7 @@ impl Game {
         let kit = kit::KitSession::new(&mut world_root, &mut kit_layer);
         let mut enc = encounter::Encounter::new(&mut world_root);
         let ranged = ranged::RangedSession::new(&mut world_root, &mut kit_layer);
+        let magic = magic::MagicSession::new(&mut world_root, &mut kit_layer);
         // Enemies are spawned per zone by `enter_zone`.
         let enemies = BTreeMap::new();
 
@@ -1296,6 +1303,7 @@ impl Game {
             zone,
             kit,
             ranged,
+            magic,
             skills,
             quests,
             prof,
@@ -1412,6 +1420,7 @@ impl Game {
             mut social,
             mut kit,
             mut ranged,
+            mut magic,
             mut skills,
             mut quests,
             mut prof,
@@ -1426,6 +1435,7 @@ impl Game {
         skills.free();
         kit.free();
         ranged.free();
+        magic.free();
         rpg.free();
         zone.free();
         social.free();
@@ -1492,6 +1502,8 @@ impl Game {
         let input = self.trials_input(s, input);
         // Ranged weapons: attack draws and looses, the aim turns the body.
         let input = self.ranged_input(s, input);
+        // Focuses: attack casts, the aim steers.
+        let input = self.magic_input(s, input);
 
         // 3. Local player.
         let boxes: Vec<_> = s
@@ -1508,6 +1520,7 @@ impl Game {
         // Swing/hit/move feedback, combat events and hits (authority applies, others send).
         self.combat_after_player(s, &out, dt);
         self.ranged_after_player(s, &out, dt);
+        self.magic_after_player(s, dt);
         self.combat_hold_hits_tick(s);
         // Skill XP from moving/fighting, sprint, auras, toasts (`game/skills.rs`).
         self.skills_after_player(s, &out, dt);
@@ -1549,6 +1562,7 @@ impl Game {
         let span = perf::span(Sys::Encounter);
         self.enc_tick(s, dt);
         self.ranged_tick(s, dt);
+        self.magic_tick(s, dt);
         drop(span);
         // 5c. Abilities, statuses, Hearthmend, kit HUD.
         let span = perf::span(Sys::Kit);
@@ -1843,6 +1857,7 @@ impl Game {
                 self.combat_on_player_left(s, id, elsewhere.is_none());
                 self.kit_on_player_left(s, id);
                 self.ranged_on_player_left(s, id);
+                self.magic_on_player_left(s, id);
                 self.coop_on_player_left(s, id);
                 self.music_on_player_left(s, id);
                 s.toast(match elsewhere {
@@ -1983,6 +1998,9 @@ impl Game {
             | GameEvent::TrialNotice { .. }) => self.trials_handle_event(s, from, ev),
             ev @ (GameEvent::ShotLoosed { .. } | GameEvent::ShotEnded { .. }) => {
                 self.ranged_on_event(s, from, ev)
+            }
+            ev @ (GameEvent::FocusCast { .. } | GameEvent::FocusLit { .. }) => {
+                self.magic_on_event(s, from, ev)
             }
             GameEvent::Lodging { to, msg } => self.lodging_handle_event(s, from, to, msg),
             GameEvent::Companion { act } => self.companion_on_event(s, from, act),

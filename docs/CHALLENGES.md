@@ -36,7 +36,7 @@ Counts grow in a straight line with Combat level; the table has them at Combat 1
 | Defeat foes in a row unhurt (`unhurt`) | 5-8 | - | your own | always |
 | Defeat a named foe (`named`) | 1 | 1 | party kills in your zone | one of its zones is known. The list (`NAMED`) is empty for now |
 | Defeat foes with a weapon (`style`) | 10-15 | 50-80 | your own: foes you hit with it | a usable weapon of the style is worn or in the bag, or Pell's training one is affordable |
-| Land hits off the ground (`air`) | 20-35 | 121-200 | your own hits | always |
+| Land hits off the ground (`air`) | 20-35 | 121-200 | your own hits; an arrow, needle or coal counts by where you stood when it left your hand, echoes and burning ground never | always |
 | Defeat foes with abilities (`ability`) | 6-10 | - | your own: foes an ability of yours hit | an ability that hurts foes is on the bar |
 | Defeat a boss again (`boss`) | - | 1 | party kills in your zone | the character has defeated it and its arena is known |
 | Visit different places (`visit`) | 4-6 | 8-16 | your own steps; Lanternrest doesn't count | 3 (weekly: 8) known zones besides Lanternrest and the arenas; never more than there are |
