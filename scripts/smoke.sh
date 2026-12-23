@@ -4977,11 +4977,19 @@ stage_second-window() {
   done
   gd --quit-after 300 -- --solo --zone=hub --profile=sw >"$D/solo.log" 2>&1
   grep -q "$again" "$D/solo.log" && grep -q "Session started (solo) as Ann" "$D/solo.log" || fail "a launch without menus was held up or not logged"
+  # One that went on beside the first has the characters once that one is gone.
+  gd --quit-after 900000 -- --solo --zone=hub --profile=sw >"$D/second.log" 2>&1 &
+  local B=$!
+  wait_log "$D/second.log" "Session started (solo) as Ann" 100 || fail "the second game did not start"
+  ! grep -q "the other game is gone" "$D/second.log" || fail "the second took the characters of a running game"
   stop_client "$A" KILL
+  wait_log "$D/second.log" "\[game\] the other game is gone" 100 || fail "the second did not notice that the first is gone"
+  window third "key Enter"
+  stop_client "$B" KILL
   printf '%s\n' "wait 1" focus "clickon Quit" "wait 1" >"$D/after.txt"
   gd --quit-after 4000 -- --input-script="$D/after.txt" --profile=sw >"$D/after.log" 2>&1
   ! grep -q "$again" "$D/after.log" && grep -q "\[frontend\] screen Title" "$D/after.log" || fail "a killed game still counts as running"
-  for l in solo after; do no_errors "$D/$l.log" || fail "errors in $l"; done
+  for l in solo second after; do no_errors "$D/$l.log" || fail "errors in $l"; done
 }
 
 stage_chest() {

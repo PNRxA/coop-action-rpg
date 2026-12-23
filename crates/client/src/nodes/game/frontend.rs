@@ -54,6 +54,8 @@ pub(super) struct FrontState {
     pub screen: FrontScreen,
     /// Another running game has these characters, and the player hasn't said to go on.
     pub in_use: bool,
+    /// Seconds since the last look whether that game is gone.
+    claim_t: f32,
     /// Modal over the character select.
     pub modal: Option<Modal>,
     /// The character in the making.
@@ -239,6 +241,13 @@ impl Game {
         for r in &mut self.fe.rigs {
             r.bind_mut().advance(dt);
         }
+        self.fe.claim_t += dt;
+        if self.fe.claim_t > 5.0 {
+            self.fe.claim_t = 0.0;
+            if !self.fe.in_use {
+                self.claim_when_free();
+            }
+        }
         if self.session.is_some() || self.opts.bot {
             return;
         }
@@ -286,6 +295,7 @@ impl Game {
         play.signals().pressed().connect_other(&gd, |g: &mut Self| {
             godot_print!("[frontend] plays anyway");
             g.fe.in_use = false;
+            g.claim_when_free();
             g.open_profiles();
             g.show_title();
         });

@@ -37,9 +37,20 @@ impl Game {
                     return;
                 }
             }
-            Claim::Unknown => {}
+            Claim::Unknown => godot_print!("[game] can't tell whether another game is running"),
         }
         self.open_profiles();
+    }
+
+    /// Went on beside another game: once that one is gone, the characters are this one's, and
+    /// a further window hears of it.
+    pub(super) fn claim_when_free(&mut self) {
+        if self.rpg.claim.is_none()
+            && let Some(Claim::Ours(lock)) = self.rpg.store.as_ref().map(ProfileStore::claim)
+        {
+            godot_print!("[game] the other game is gone");
+            self.rpg.claim = Some(lock);
+        }
     }
 
     /// Imports a legacy save and selects the character (the second half of [`Self::init_profiles`]).

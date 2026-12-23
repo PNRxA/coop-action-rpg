@@ -83,7 +83,8 @@ impl ProfileStore {
             std::fs::create_dir_all(parent).ok();
         }
         let mut how = std::fs::File::options();
-        let Ok(f) = how.create(true).append(true).open(path) else {
+        // (`read`: Windows locks no file that is only open for appending.)
+        let Ok(f) = how.read(true).append(true).create(true).open(path) else {
             return Claim::Unknown;
         };
         match f.try_lock() {
