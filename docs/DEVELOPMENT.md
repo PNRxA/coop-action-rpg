@@ -292,7 +292,7 @@ what is shared (`reach::tests::world`, `balance_sim::boss_shares`, `balance_mode
 To see which are slow: `RUSTC_BOOTSTRAP=1 cargo test -p coop-client --lib -- -Zunstable-options --report-time`.
 
 Save compatibility: `cargo test -p coop-client --test save_compat` loads the golden saves of
-six older builds (`crates/client/tests/fixtures/saves/`, how they were made in its README).
+seven older builds, release 0.1.0 among them (`crates/client/tests/fixtures/saves/`, how they were made in its README).
 
 Wind-ups: every client logs `[pose] e=<id> k=<kind> authority|puppet <attack>: row <row> <clip>`
 once per wind-up; the `boss*` and `kind-*` stages fail if one rests in an idle or walk row.

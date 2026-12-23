@@ -14,13 +14,13 @@ use coop_client::logic::world::WorldProgress;
 use serde_json::Value;
 
 /// The builds the fixtures come from, oldest first (074fdc8: the first build that writes
-/// character save v5 and runs).
-const COMMITS: [&str; 6] = [
-    "074fdc8", "b1f64e6", "2ceb930", "0190feb", "a836e30", "4d460b1",
+/// character save v5 and runs; 0907971: release 0.1.0).
+const COMMITS: [&str; 7] = [
+    "074fdc8", "b1f64e6", "2ceb930", "0190feb", "a836e30", "4d460b1", "0907971",
 ];
 
-/// The first of them that keeps companions' bonds, names and looks.
-const BONDS: &str = "4d460b1";
+/// Those that keep companions' bonds, names and looks.
+const BONDS: [&str; 2] = ["4d460b1", "0907971"];
 
 /// Paths (prefixes) that newer builds rewrite on purpose: the look (old single "Face" part
 /// became eyes + mouth + brows, `logic/cosmetics.rs`), and the key bindings' table (new
@@ -386,7 +386,7 @@ fn companions_keep_their_bond_name_and_look() {
     for c in COMMITS {
         let mut a = Account::from_json(&read(c, "account.json")).unwrap();
         let mut ch = Character::from_json(&read(c, "character.json")).unwrap();
-        if c != BONDS {
+        if !BONDS.contains(&c) {
             assert!(a.companions.is_empty(), "{c}: {:?}", a.companions);
             assert_eq!(ch.appearance.style.companion, 0, "{c}");
             bond::reconcile(&mut a, &mut ch.appearance);
