@@ -20,7 +20,7 @@ use super::Game;
 use super::selftest::SelfTest;
 use crate::logic::character::{Character, GEAR_LOOK_SLOTS, Look, item_for_look};
 use crate::logic::inventory::BAG_COLUMNS;
-use crate::logic::items::{Item, ItemKind, equip_slot_name, equip_slot_tag, tooltip};
+use crate::logic::items::{Item, ItemKind, equip_slot_name, equip_slot_tag, tooltip_with};
 use crate::logic::paperdoll::SKIN_TONES;
 use crate::logic::profiles::ProfileStore;
 use crate::logic::stats::{MAX_CRIT, Stat};
@@ -860,7 +860,7 @@ impl Game {
     fn details_lines(&self, f: Focus) -> Vec<(String, Color)> {
         let c = &self.character;
         let item_lines = |item: &Item, cmp: Option<&Item>| -> Vec<(String, Color)> {
-            tooltip(item, cmp, c.combat_level())
+            tooltip_with(item, cmp, c.combat_level(), Some(&c.named_worn()))
                 .into_iter()
                 .map(|(t, tone)| (t, theme::tone_color(tone)))
                 .collect()

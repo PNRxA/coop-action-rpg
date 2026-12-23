@@ -148,6 +148,10 @@ pub struct Character {
     /// Coins of ours in Old Tollbar's box: out of the purse, not lost. Saved with it, so a session that
     /// ends in the middle of the fight, however, costs nothing ([`Character::take_toll_back`]).
     pub toll_held: u32,
+    /// Named gear: the luck at each source, and what this character has had. A defaulted field
+    /// within save v5 (older saves load with none).
+    #[serde(skip_serializing_if = "crate::logic::named::source::NamedSave::is_empty")]
+    pub named: crate::logic::named::source::NamedSave,
     /// The last moves between this save and the account's. A defaulted field within save v5
     /// (older saves load with none).
     #[serde(skip_serializing_if = "crate::logic::ledger::CharLog::is_empty")]
@@ -203,6 +207,7 @@ impl Character {
             minis_met: BTreeSet::new(),
             minis_owed: Vec::new(),
             toll_held: 0,
+            named: crate::logic::named::source::NamedSave::default(),
             ledger: crate::logic::ledger::CharLog::default(),
         };
         for def in [101, 301, 401] {
@@ -246,6 +251,12 @@ impl Character {
             .bonuses()
             .merged(&tree_bonuses(&self.skills, self.wielded()))
             .merged(&super::mini_gear::twists(self.equipment.values()))
+            .merged(&super::named::bonuses(&self.named_worn()))
+    }
+
+    /// The named pieces worn (docs/NAMED_GEAR.md).
+    pub fn named_worn(&self) -> super::named::Worn {
+        super::named::Worn::of(self.equipment.values().map(|it| it.def))
     }
 
     /// Skill-tree bonuses alone.
@@ -402,6 +413,10 @@ impl Character {
     pub(super) fn unlock_look(&mut self, item: &Item) {
         if let Some(v) = item.def().and_then(|d| d.visual) {
             self.owned_looks.insert(v);
+        }
+        if super::named::of(item.def).is_some() {
+            // (Found, given or traded: its source brings the others first.)
+            self.named.had.insert(item.def);
         }
     }
 

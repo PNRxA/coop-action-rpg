@@ -49,6 +49,8 @@ mod music;
 mod music_book;
 mod music_found;
 mod music_test;
+mod named;
+mod named_gear_page;
 mod named_page;
 mod online;
 mod pause;
@@ -160,6 +162,8 @@ struct Session {
     /// Bow, arbalest, sling: aiming, quiver, every shot in the air (see `game/ranged.rs`).
     ranged: ranged::RangedSession,
     magic: magic::MagicSession,
+    /// Named gear at work (`game/named.rs`).
+    named: named::NamedSession,
     /// Skill XP, toasts, sprint / zone haste, auras (see `game/skills.rs`).
     skills: skills::SkillSession,
     /// NPCs, dialogue, quests, the quest tracker (see `game/quests.rs`).
@@ -1355,6 +1359,7 @@ impl Game {
             kit,
             ranged,
             magic,
+            named: named::NamedSession::new(),
             skills,
             quests,
             prof,
@@ -1570,6 +1575,7 @@ impl Game {
         self.assist_before_player(s, &input, &boxes);
         let out = s.player.bind_mut().tick(dt, &input, &boxes);
         // Relic waves, class specials, plunges.
+        self.named_after_player(s, &out, dt);
         self.kit_after_player(s, &out);
         // Swing/hit/move feedback, combat events and hits (authority applies, others send).
         self.combat_after_player(s, &out, dt);
@@ -1621,6 +1627,7 @@ impl Game {
         drop(span);
         // 5c. Abilities, statuses, Hearthmend, kit HUD.
         let span = perf::span(Sys::Kit);
+        self.named_tick(s, dt);
         self.kit_tick(s, dt);
         drop(span);
 

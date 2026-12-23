@@ -46,6 +46,9 @@ impl Game {
     /// The portrait of a mini-boss or a rare foe: how it is found (asleep, or as it stands), and only
     /// its shape until one is beaten.
     pub(super) fn named_picture(&self, key: &Key) -> Option<Gd<Texture2D>> {
+        if let Key::NamedGear(id) = key {
+            return self.named_gear_picture(*id);
+        }
         let Key::Named(id) = key else {
             return None;
         };

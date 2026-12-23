@@ -57,6 +57,8 @@ pub enum SourceKind {
     Catch,
     /// World events seen through to their goal (`count`).
     Event,
+    /// The look of a named piece (`item`): found it, and it is yours to wear for good.
+    Named,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
@@ -87,6 +89,9 @@ pub struct Source {
     /// Drops: only from these kinds of foe (`enemies.json` ids; empty = any).
     #[serde(default)]
     pub foes: Vec<u16>,
+    /// Named gear: the piece's item id.
+    #[serde(default)]
+    pub item: Option<u16>,
 }
 
 /// One colour of a companion.
@@ -350,6 +355,9 @@ pub fn weapon_variant_class(variant: u16) -> Option<WeaponClass> {
     if variant == 0 {
         return None;
     }
+    if let Some(p) = super::named::of_look(Slot::Weapon, variant) {
+        return p.def.weapon_class();
+    }
     if variant >= MAGIC_LOOKS {
         return Some(WeaponClass::MAGIC[usize::from((variant - MAGIC_LOOKS) % 3)]);
     }
@@ -399,6 +407,9 @@ pub fn source_met(acct: &Account, c: &Character, s: &Source) -> bool {
             .is_some_and(|b| c.bosses_defeated.contains(b)),
         SourceKind::Quest => s.quest.as_ref().is_some_and(|q| c.quests.done.contains(q)),
         SourceKind::Sounding => s.level.is_some_and(|l| c.sounding.best >= l),
+        SourceKind::Named => s
+            .item
+            .is_some_and(|i| acct.compendium.items.contains(&i) || c.named.had.contains(&i)),
         SourceKind::Bounty => acct.compendium.bounties >= s.count.unwrap_or(u32::MAX),
         SourceKind::Compendium => {
             let m = match s.metric.as_deref() {
@@ -922,6 +933,14 @@ mod tests {
             "scythe",
         ];
         for it in catalog().slot_items(Slot::Weapon) {
+            // (Named gear: one look a piece, of the class that it is.)
+            if let Some(p) = crate::logic::named::of_look(Slot::Weapon, it.variant) {
+                let class = p.def.weapon_class().unwrap();
+                let key = crate::logic::skills::data::class_key(class);
+                assert_eq!(it.weapon_class.as_deref(), Some(key), "{}", it.id);
+                assert_eq!(it.source.item, Some(p.def.id), "{}", it.id);
+                continue;
+            }
             let name = if it.variant >= MAGIC_LOOKS {
                 ["wisplamp", "spindle", "censer"][usize::from((it.variant - MAGIC_LOOKS) % 3)]
             } else if it.variant >= RANGED_LOOKS {

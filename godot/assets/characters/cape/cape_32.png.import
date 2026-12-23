@@ -1,0 +1,14 @@
+[remap]
+
+importer="image"
+type="Image"
+uid="uid://bgnf8wknjdsay"
+path="res://.godot/imported/cape_32.png-e64bc9d2c4c43b03929a7c149bfd7b55.image"
+
+[deps]
+
+source_file="res://assets/characters/cape/cape_32.png"
+dest_files=["res://.godot/imported/cape_32.png-e64bc9d2c4c43b03929a7c149bfd7b55.image"]
+
+[params]
+

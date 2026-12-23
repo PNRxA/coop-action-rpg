@@ -34,7 +34,7 @@ use crate::logic::compendium::{self, ENEMY_KINDS, MILESTONES, TITLES};
 use crate::logic::cosmetic_catalog::{Extra, catalog, extra_unlocked};
 use crate::logic::cosmetics::{self, DYE_CATALOG, DyeSource};
 use crate::logic::crafting::{self, Crafted, Target, recipes};
-use crate::logic::items::{DefId, ITEM_DB, Item, ItemKind, def_for_part, item_def, tooltip};
+use crate::logic::items::{DefId, ITEM_DB, Item, ItemKind, def_for_part, item_def, tooltip_with};
 use crate::logic::shop;
 use crate::logic::zone;
 use crate::nodes::companion::Companion;
@@ -115,7 +115,8 @@ impl Screen {
                 "Recipes",
                 "Titles",
                 "Companions",
-                "Rare & named",
+                "Rare foes",
+                "Named",
             ],
             Screen::Kitchen => &["Cook", "Experiment"],
             Screen::Still => &["Brew", "Experiment"],
@@ -176,6 +177,8 @@ pub(crate) enum Key {
     Companion(u8),
     /// A mini-boss or a rare foe (`enemies.json` id).
     Named(u16),
+    /// A named piece (item id).
+    NamedGear(DefId),
     /// Professions: try something new with what you carry.
     Experiment,
     /// A challenge: weekly or not, its day or week, its slot.
@@ -2012,6 +2015,7 @@ impl Game {
             }
             (Screen::Challenges, _) => {}
             (Screen::Compendium, 7) => self.named_entries(&mut out),
+            (Screen::Compendium, 8) => self.named_gear_entries(&mut out),
             (Screen::Rack, _) => {
                 let mut over = None;
                 for d in crate::logic::gift::rack() {
@@ -2105,10 +2109,11 @@ impl Game {
             .and_then(|d| d.equip_slot())
             .and_then(|s| c.equipment.get(&s))
             .filter(|w| *w != it);
-        let mut out: Vec<(String, Color)> = tooltip(it, worn, c.combat_level())
-            .into_iter()
-            .map(|(t, tone)| (t, theme::tone_color(tone)))
-            .collect();
+        let mut out: Vec<(String, Color)> =
+            tooltip_with(it, worn, c.combat_level(), Some(&c.named_worn()))
+                .into_iter()
+                .map(|(t, tone)| (t, theme::tone_color(tone)))
+                .collect();
         // Once discovered: where it comes from (nodes, enemies, stations, the merchant).
         if self.acct().compendium.items.contains(&it.def) {
             let src = crate::logic::prof::find::sources(it.def);
@@ -2485,6 +2490,7 @@ impl Game {
                 }
             }
             Key::Named(id) => out = self.named_lines(*id),
+            Key::NamedGear(id) => out = self.named_gear_lines(*id),
             Key::Title(id) => {
                 let have = acct.titles.contains(*id);
                 let how = MILESTONES

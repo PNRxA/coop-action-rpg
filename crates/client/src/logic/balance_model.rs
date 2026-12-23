@@ -19,6 +19,7 @@ use super::kit::ability::{Caster, ability_damage, cooldown, cost};
 use super::kit::data::{AbilityKind, RelicDef, StatusKind, kit};
 use super::kit::relic::{Bonuses, can_wear};
 use super::loot::Rng;
+use super::named;
 use super::skills::SkillSave;
 use super::skills::migrate::{Legacy, migrate};
 use super::stats::{Stat, WeaponClass};
@@ -1394,4 +1395,109 @@ pub fn bosses() -> Vec<(String, f64, u16)> {
             (d.key.clone(), hp, level)
         })
         .collect()
+}
+
+// ---------------------------------------------------------------------------------------------
+// Named gear (docs/NAMED_GEAR.md)
+// ---------------------------------------------------------------------------------------------
+
+/// What a named piece's effect adds to its wearer's weapon damage, percent, in the hands of somebody who
+/// plays it: worked out from [`named::fight`]'s numbers and the habits above (a dash every 3.5 s, three
+/// swings of five within reach, one blow in three from the air), and checked against the pilot's fights
+/// with it (docs/GAMEPLAY.md, "Named gear, measured").
+pub fn named_gain(p: named::Power, class: WeaponClass) -> f64 {
+    use named::Power as P;
+    use named::fight as f;
+    let rate = ACCURACY / f64::from(class.params().cooldown);
+    let share = |pct: i32| f64::from(pct) / 100.0;
+    // (A share of blows at one worth, the rest at another.)
+    let mix =
+        |part: f64, a: i32, b: i32| 100.0 * (part * share(a) + (1.0 - part) * share(b)) - 100.0;
+    // Something worth `pct` of a blow every `secs`.
+    let every = |secs: f64, pct: f64| pct / (secs * rate);
+    const DASH: f64 = 3.5;
+    match p {
+        // Three swings beside the shade, half of them where the foe stands.
+        P::Shade => every(DASH, 1.5 * f64::from(f::SHADE_PCT)),
+        // One blow in six comes after a wait there was anyway.
+        P::Pause => mix(1.0 / 6.0, f::PAUSE_PCT, f::HASTY_PCT),
+        P::CellarDoor => every(2.6, 72.0),
+        P::ArmsLength => mix(0.6, f::TIP_PCT, f::CLOSE_PCT),
+        // Five blows, then a charged one (2.2 blows) that collects them, in 2.4 s.
+        P::SmallPrint => every(
+            2.4,
+            2.2 * ACCURACY * f64::from(f::SLIP_PCT) * f64::from(f::MAX_SLIPS) * 0.8,
+        ),
+        // Once a combo, out and back, two ways of three meet somebody.
+        P::RoundTrip => 1.3 * f64::from(f::AXE_PCT) / (3.0 * ACCURACY),
+        // The last quarter falls at once: a third less work on ordinary foes.
+        P::LastStraw => 100.0 * share(f::STRAW_PCT) / (1.0 - 0.8 * share(f::STRAW_BELOW)) - 100.0,
+        // The third that misses comes back, and into the quiver.
+        P::Homesick => 0.35 * f64::from(f::HOMESICK_PCT) * 0.7 + 8.0,
+        P::RunningRepairs => 12.0,
+        P::KnockOn => 0.45 * f64::from(f::KNOCK_PCT),
+        P::HandMeDown => 8.0,
+        // Armour.
+        P::Duster => every(DASH * 1.4, f64::from(f::DUSTER_PCT)),
+        P::EchoCoat => every(6.0, f64::from(f::ECHO_PCT)),
+        P::HeavyWelcome => every(12.0, f64::from(f::WELCOME_PCT)),
+        P::Stilts | P::Prompter => 3.0,
+        P::CueCloak => 2.0,
+        P::Juggler => 2.0,
+        _ => 0.0,
+    }
+}
+
+/// The same for a set, two pieces and four.
+pub fn set_gain(s: named::SetId, four: bool, class: WeaponClass) -> f64 {
+    use named::SetId as S;
+    use named::fight as f;
+    let rate = ACCURACY / f64::from(class.params().cooldown);
+    match (s, four) {
+        (S::NightDoor, false) | (S::Sickroom, _) => 0.0,
+        // A shell every 18 s that breaks among two.
+        (S::NightDoor, true) => f64::from(f::SHELL_BURST_PCT) / (18.0 * rate),
+        // A light every five seconds that somebody's blow strikes out for 60 % more.
+        (S::CallAnswer, false) => 60.0 / (5.0 * rate),
+        (S::CallAnswer, true) => 60.0 / (4.0 * rate) + 3.0,
+        // One blow in three from the air, two to three on top of each other.
+        (S::Featherweight, false) => 0.5 * 2.5 * f64::from(f::LIFT_PCT),
+        (S::Featherweight, true) => 0.5 * 2.5 * f64::from(f::LIFT_PCT) + 104.0 / (6.0 * rate),
+        // A late dodge every six seconds.
+        (S::CloseShave, _) => 100.0 / (6.0 * rate),
+    }
+}
+
+/// Damage per second of `c` with what its named pieces do, over that without, as a factor.
+pub fn named_factor(c: &Character) -> f64 {
+    let Some(class) = c.wielded() else {
+        return 1.0;
+    };
+    let w = c.named_worn();
+    let own: f64 = named::pieces()
+        .iter()
+        .filter(|p| w.has(p.power))
+        .map(|p| named_gain(p.power, class))
+        .sum();
+    let sets: f64 = named::SetId::ALL
+        .into_iter()
+        .filter(|s| w.two(*s))
+        .map(|s| set_gain(s, w.four(s), class))
+        .sum();
+    1.0 + (own + sets) / 100.0
+}
+
+/// Puts named piece `id` on `c`, made at item level `ilvl` and upgraded.
+pub fn wear_named(
+    c: &mut Character,
+    id: u16,
+    (ilvl, upgrades): (u16, u16),
+    rng: &mut Rng,
+) -> EquipSlot {
+    let mut it = named::made(id, ilvl, rng).expect("a named piece");
+    it.ilvl = ilvl + upgrades;
+    it.upgrades = upgrades as u8;
+    let slot = it.def().and_then(|d| d.equip_slot()).expect("gear");
+    c.equipment.insert(slot, it);
+    slot
 }

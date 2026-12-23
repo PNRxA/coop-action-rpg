@@ -70,14 +70,21 @@ pub fn typical_with(c: &mut Character, level: u16, class: WeaponClass) {
     c.sync_kit();
 }
 
+/// Upgrades of the best a forge can make.
+pub const BEST: u16 = 10;
+
 /// `--pilot-gear=forged`: swaps the gear for a full set of the best forged tier of `level`, as
 /// the forge makes it (no upgrades, affixes rolled from `seed`); relics, bar and potions stay.
-/// The set's name.
-pub fn forge(c: &mut Character, level: u16, seed: u32) -> Option<&'static str> {
-    let set = super::super::balance_model::forged_for(level)?;
+/// The set's name. `best` (`--pilot-gear=best`): all a forge can make of it, every piece Epic and +10.
+pub fn forge(c: &mut Character, level: u16, seed: u32, best: bool) -> Option<&'static str> {
+    let mut set = *super::super::balance_model::forged_for(level)?;
+    if best {
+        set.rarity = Rarity::Epic;
+    }
+    let up = if best { BEST } else { 0 };
     let mut rng = Rng::new(seed.wrapping_mul(77) + 5);
     let class = c.wielded().unwrap_or(WeaponClass::ShortBlade);
-    super::super::balance_model::wear_set(c, set, class, level, 0, |n| rng.below(n));
+    super::super::balance_model::wear_set(c, &set, class, level, up, |n| rng.below(n));
     c.sync_kit();
     Some(set.name)
 }

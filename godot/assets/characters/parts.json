@@ -215,6 +215,30 @@
           "name": "Tallykeeper's Mantle",
           "path": "res://assets/characters/cape/cape_31.png",
           "slot": "back"
+        },
+        {
+          "id": "cape_32",
+          "name": "Nightwatch Blanket",
+          "path": "res://assets/characters/cape/cape_32.png",
+          "slot": "back"
+        },
+        {
+          "id": "cape_33",
+          "name": "Cue Cloak",
+          "path": "res://assets/characters/cape/cape_33.png",
+          "slot": "back"
+        },
+        {
+          "id": "cape_34",
+          "name": "Paper Wings",
+          "path": "res://assets/characters/cape/cape_34.png",
+          "slot": "back"
+        },
+        {
+          "id": "cape_35",
+          "name": "Stand-In",
+          "path": "res://assets/characters/cape/cape_35.png",
+          "slot": "back"
         }
       ]
     },
@@ -633,6 +657,24 @@
           "name": "Ballast Breeches",
           "path": "res://assets/characters/bottom/bottom_32.png",
           "slot": "legs"
+        },
+        {
+          "id": "bottom_33",
+          "name": "Heavy Welcome",
+          "path": "res://assets/characters/bottom/bottom_33.png",
+          "slot": "legs"
+        },
+        {
+          "id": "bottom_34",
+          "name": "Stilt Breeches",
+          "path": "res://assets/characters/bottom/bottom_34.png",
+          "slot": "legs"
+        },
+        {
+          "id": "bottom_35",
+          "name": "Quick Goodbyes",
+          "path": "res://assets/characters/bottom/bottom_35.png",
+          "slot": "legs"
         }
       ]
     },
@@ -983,6 +1025,30 @@
           "id": "top_49",
           "name": "Coursed Stone Coat",
           "path": "res://assets/characters/top/top_49.png",
+          "slot": "chest"
+        },
+        {
+          "id": "top_50",
+          "name": "Doorkeeper's Coat",
+          "path": "res://assets/characters/top/top_50.png",
+          "slot": "chest"
+        },
+        {
+          "id": "top_51",
+          "name": "Lamplit Apron",
+          "path": "res://assets/characters/top/top_51.png",
+          "slot": "chest"
+        },
+        {
+          "id": "top_52",
+          "name": "Echo Waistcoat",
+          "path": "res://assets/characters/top/top_52.png",
+          "slot": "chest"
+        },
+        {
+          "id": "top_53",
+          "name": "Moth-Eaten Duster",
+          "path": "res://assets/characters/top/top_53.png",
           "slot": "chest"
         }
       ]
@@ -2149,6 +2215,30 @@
           "name": "Glintglass Brim",
           "path": "res://assets/characters/headgear/headgear_50.png",
           "slot": "head"
+        },
+        {
+          "id": "headgear_51",
+          "name": "Keyhole Helm",
+          "path": "res://assets/characters/headgear/headgear_51.png",
+          "slot": "head"
+        },
+        {
+          "id": "headgear_52",
+          "name": "Matron's Cap",
+          "path": "res://assets/characters/headgear/headgear_52.png",
+          "slot": "head"
+        },
+        {
+          "id": "headgear_53",
+          "name": "Prompter's Hat",
+          "path": "res://assets/characters/headgear/headgear_53.png",
+          "slot": "head"
+        },
+        {
+          "id": "headgear_54",
+          "name": "Juggler's Cap",
+          "path": "res://assets/characters/headgear/headgear_54.png",
+          "slot": "head"
         }
       ]
     },
@@ -2870,6 +2960,132 @@
           "id": "weapon_80",
           "name": "Geode Censer",
           "path": "res://assets/characters/weapon/weapon_80.png",
+          "slot": "main_hand",
+          "weapon_class": "censer",
+          "reach_px": 200,
+          "feel": "lobbed, smoulders"
+        },
+        {
+          "id": "weapon_81",
+          "name": "The Other Hand",
+          "path": "res://assets/characters/weapon/weapon_81.png",
+          "slot": "main_hand",
+          "weapon_class": "short_blade",
+          "reach_px": 26,
+          "feel": "fast"
+        },
+        {
+          "id": "weapon_82",
+          "name": "The Long Pause",
+          "path": "res://assets/characters/weapon/weapon_82.png",
+          "slot": "main_hand",
+          "weapon_class": "long_blade",
+          "reach_px": 32,
+          "feel": "balanced"
+        },
+        {
+          "id": "weapon_83",
+          "name": "Cellar Door",
+          "path": "res://assets/characters/weapon/weapon_83.png",
+          "slot": "main_hand",
+          "weapon_class": "hammer",
+          "reach_px": 30,
+          "feel": "slow, heavy"
+        },
+        {
+          "id": "weapon_84",
+          "name": "Arm's Length",
+          "path": "res://assets/characters/weapon/weapon_84.png",
+          "slot": "main_hand",
+          "weapon_class": "spear",
+          "reach_px": 38,
+          "feel": "long poke"
+        },
+        {
+          "id": "weapon_85",
+          "name": "Small Print",
+          "path": "res://assets/characters/weapon/weapon_85.png",
+          "slot": "main_hand",
+          "weapon_class": "dagger",
+          "reach_px": 20,
+          "feel": "very fast"
+        },
+        {
+          "id": "weapon_86",
+          "name": "Round Trip",
+          "path": "res://assets/characters/weapon/weapon_86.png",
+          "slot": "main_hand",
+          "weapon_class": "axe",
+          "reach_px": 28,
+          "feel": "heavy"
+        },
+        {
+          "id": "weapon_87",
+          "name": "Kind Regards",
+          "path": "res://assets/characters/weapon/weapon_87.png",
+          "slot": "main_hand",
+          "weapon_class": "staff",
+          "reach_px": 30,
+          "feel": "magic focus"
+        },
+        {
+          "id": "weapon_88",
+          "name": "The Last Straw",
+          "path": "res://assets/characters/weapon/weapon_88.png",
+          "slot": "main_hand",
+          "weapon_class": "scythe",
+          "reach_px": 34,
+          "feel": "wide arc"
+        },
+        {
+          "id": "weapon_89",
+          "name": "Homesick",
+          "path": "res://assets/characters/weapon/weapon_89.png",
+          "slot": "main_hand",
+          "weapon_class": "bow",
+          "reach_px": 230,
+          "feel": "quick, on the move"
+        },
+        {
+          "id": "weapon_90",
+          "name": "Running Repairs",
+          "path": "res://assets/characters/weapon/weapon_90.png",
+          "slot": "main_hand",
+          "weapon_class": "arbalest",
+          "reach_px": 420,
+          "feel": "slow, heavy, far"
+        },
+        {
+          "id": "weapon_91",
+          "name": "Knock-On Effect",
+          "path": "res://assets/characters/weapon/weapon_91.png",
+          "slot": "main_hand",
+          "weapon_class": "sling",
+          "reach_px": 300,
+          "feel": "lobbed, bounces"
+        },
+        {
+          "id": "weapon_92",
+          "name": "Come-Along",
+          "path": "res://assets/characters/weapon/weapon_92.png",
+          "slot": "main_hand",
+          "weapon_class": "wisplamp",
+          "reach_px": 230,
+          "feel": "steers its light"
+        },
+        {
+          "id": "weapon_93",
+          "name": "Hand-Me-Down",
+          "path": "res://assets/characters/weapon/weapon_93.png",
+          "slot": "main_hand",
+          "weapon_class": "spindle",
+          "reach_px": 280,
+          "feel": "threads foes together"
+        },
+        {
+          "id": "weapon_94",
+          "name": "Guest Fire",
+          "path": "res://assets/characters/weapon/weapon_94.png",
           "slot": "main_hand",
           "weapon_class": "censer",
           "reach_px": 200,

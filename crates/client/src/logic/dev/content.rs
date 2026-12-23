@@ -87,6 +87,7 @@ fn things() -> &'static Things {
             .chain(kit::kit_item_defs())
             .chain(prof().defs())
             .chain(crate::logic::mini_gear::MINI_GEAR.iter().map(|g| &g.def))
+            .chain(crate::logic::named::pieces().iter().map(|p| &p.def))
             .collect();
         defs.sort_by_key(|d| (d.category(), item_group(d), d.id));
         // (Ids are given in number order, the list is shown by group.)
@@ -375,9 +376,19 @@ pub fn make(def: DefId, rarity: Option<Rarity>, level: u16, rng: &mut Rng) -> It
     };
     match d.kind {
         ItemKind::Equip { .. } => {
-            it.rarity = rarity.unwrap_or_default();
+            let named = crate::logic::named::of(def).is_some();
+            let usual = if named {
+                Rarity::Legendary
+            } else {
+                Rarity::default()
+            };
+            it.rarity = rarity.unwrap_or(usual);
             it.ilvl = d.made_at(level);
-            it.affixes = roll_affixes(it.rarity, it.ilvl, |n| rng.below(n));
+            let strength = match crate::logic::named::of(def) {
+                Some(_) => it.rarity.min(crate::logic::named::AFFIXES),
+                None => it.rarity,
+            };
+            it.affixes = roll_affixes(strength, it.ilvl, |n| rng.below(n));
         }
         ItemKind::Potion(e) => {
             let note = matches!(e, PotionEffect::Prof(id)
@@ -461,6 +472,7 @@ mod tests {
             + kit::kit_item_defs().len()
             + prof().defs().len()
             + crate::logic::mini_gear::MINI_GEAR.len()
+            + crate::logic::named::pieces().len()
             + lodging::catalog::catalog().all().len();
         assert_eq!(t.names.len(), n, "nothing is missing");
         for n in &t.names {

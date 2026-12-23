@@ -32,6 +32,9 @@ pub struct Compendium {
     /// the milestones that count its kinds mean what they always did.
     pub minis: BTreeMap<String, u32>,
     pub rares: BTreeMap<String, u32>,
+    /// Named gear seen on somebody else, so that the page tells what it is (docs/NAMED_GEAR.md).
+    #[serde(skip_serializing_if = "BTreeSet::is_empty")]
+    pub named_seen: BTreeSet<DefId>,
 }
 
 /// Enemy kinds tracked by the compendium: (kind id, display name).

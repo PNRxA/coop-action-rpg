@@ -170,6 +170,26 @@ SETS = [
     ("tallykeeper", "Tallykeeper", "endgame:challenges",
      [("headgear", "Glintglass Brim"), ("cape", "Tallykeeper's Mantle"), ("hip", "Pocket Almanac")],
      ["straw", "cocoa", "sough_breath"]),
+    ("night_door", "Night Door", "named:night_door",
+     [("weapon", "Cellar Door"), ("weapon", "The Long Pause"), ("weapon", "Come-Along"), ("headgear", "Keyhole Helm"),
+      ("top", "Doorkeeper's Coat"), ("bottom", "Heavy Welcome")],
+     ["cornflower", "pewter", "lantern_gold"]),
+    ("sickroom_candles", "Sickroom Candles", "named:sickroom_candles",
+     [("weapon", "Kind Regards"), ("weapon", "Guest Fire"), ("weapon", "The Last Straw"), ("headgear", "Matron's Cap"),
+      ("cape", "Nightwatch Blanket"), ("top", "Lamplit Apron")],
+     ["chalk", "brick", "lantern_gold"]),
+    ("call_and_answer", "Call and Answer", "named:call_and_answer",
+     [("weapon", "Small Print"), ("weapon", "Hand-Me-Down"), ("weapon", "Round Trip"), ("headgear", "Prompter's Hat"),
+      ("top", "Echo Waistcoat"), ("cape", "Cue Cloak")],
+     ["plum", "shell_bone", "lavender"]),
+    ("featherweight", "Featherweight", "named:featherweight",
+     [("weapon", "Arm's Length"), ("weapon", "Homesick"), ("weapon", "Knock-On Effect"), ("bottom", "Stilt Breeches"),
+      ("cape", "Paper Wings"), ("headgear", "Juggler's Cap")],
+     ["coral", "shell_bone", "pewter"]),
+    ("close_shave", "Close Shave", "named:close_shave",
+     [("weapon", "The Other Hand"), ("weapon", "Running Repairs"), ("top", "Moth-Eaten Duster"), ("bottom", "Quick Goodbyes"),
+      ("cape", "Stand-In")],
+     ["sand", "cocoa", "shell_bone"]),
 ]
 
 # Pieces that wear their own dyes rather than their set's.
@@ -178,6 +198,16 @@ ITEM_DYES = {
     ("hip", "Pearl String"): ["chalk", "drowned_light", "lantern_gold"],
     ("cape", "Tallykeeper's Mantle"): ["lampblack_rose", "tallowlight", "sough_breath"],
     ("hip", "Pocket Almanac"): ["tanbark", "shell_bone", "sough_breath"],
+    ("headgear", "Keyhole Helm"): ["starsteel", "pewter", "lantern_gold"],
+    ("bottom", "Heavy Welcome"): ["heather", "tanbark", "pewter"],
+    ("cape", "Nightwatch Blanket"): ["cornflower", "brick", "straw"],
+    ("top", "Lamplit Apron"): ["teal", "chalk", "lantern_gold"],
+    ("headgear", "Prompter's Hat"): ["plum", "shell_bone", "lantern_gold"],
+    ("cape", "Cue Cloak"): ["crimson", "wine", "lantern_gold"],
+    ("cape", "Paper Wings"): ["shell_bone", "sand", "brick"],
+    ("headgear", "Juggler's Cap"): ["teal", "coral", "buttercup"],
+    ("bottom", "Quick Goodbyes"): ["pine", "tanbark", "shell_bone"],
+    ("cape", "Stand-In"): ["teal", "sand", "marigold"],
 }
 
 # ---------------------------------------------------------------------------
@@ -263,6 +293,13 @@ CHALLENGE_SHOP = {   # the glint shelf of the daily and weekly challenges: price
     ("badge", "tally"): 90, ("hip", "Pocket Almanac"): 100, ("plate", "glintworked"): 120,
     ("headgear", "Glintglass Brim"): 150, ("cape", "Tallykeeper's Mantle"): 180,
 }
+NAMED_FIRST = 1701      # named gear (docs/NAMED_GEAR.md): the looks in the order of their item ids; own the item, wear the look
+NAMED_GEAR = [*(("weapon", n) for n in range(81, 95)),
+              ("headgear", "Keyhole Helm"), ("top", "Doorkeeper's Coat"), ("bottom", "Heavy Welcome"),
+              ("headgear", "Matron's Cap"), ("cape", "Nightwatch Blanket"), ("top", "Lamplit Apron"),
+              ("headgear", "Prompter's Hat"), ("top", "Echo Waistcoat"), ("cape", "Cue Cloak"),
+              ("bottom", "Stilt Breeches"), ("cape", "Paper Wings"), ("headgear", "Juggler's Cap"),
+              ("top", "Moth-Eaten Duster"), ("bottom", "Quick Goodbyes"), ("cape", "Stand-In")]
 QUEST_REWARDS = {
     "kindred_flames": [("headgear", "Lamplighter's Peaked Hat")],
     "lamplighters_dash": [("hip", "Belt Lantern")],
@@ -461,6 +498,8 @@ def sources():
         put(ref, src("trial", price=price))
     for ref, price in CHALLENGE_SHOP.items():
         put(ref, src("challenge", price=price))
+    for k, ref in enumerate(NAMED_GEAR):
+        put(ref, src("named", item=NAMED_FIRST + k))
     for (layer, name), price in SHOP.items():
         if price:
             put((layer, name), src("shop", price=price))
@@ -501,6 +540,8 @@ def hint(s):
         return f"Lantern Trials: the trial shop at the Trial Gate, {s['price']} seals"
     if k == "challenge":
         return f"Challenges: the glint shelf, {s['price']} glints"
+    if k == "named":
+        return "Named gear: find the piece itself"
     if k == "secret":
         return "A secret"
     if k == "catch":
@@ -534,6 +575,7 @@ def catalogue():
     free_ids = {by_name(l, n) for l, ns in FREE.items() for n in ns if any(e[0] == n for e in P.VARIANTS[l])}
     items = []
     thumb, late = 0, sum(THUMB_BASE.values())
+    last = sum(len(P.VARIANTS[layer]) for layer in P.LAYERS if layer != "hair_back") - len(NAMED_GEAR)
     for layer in P.LAYERS:
         if layer == "hair_back":
             continue
@@ -550,13 +592,15 @@ def catalogue():
                 s = src("shop", price=200)
             it = {"id": iid, "slot": SLOT[layer], "variant": num, "name": entry[0],
                   "category": CATEGORY[layer], "source": s, "hint": hint(s), "thumb": thumb if i < THUMB_BASE[layer] else late}
-            if i < THUMB_BASE[layer]:
+            if s["kind"] == "named":                        # after everything else, so no older cell moves
+                it["thumb"] = last + s["item"] - NAMED_FIRST
+            elif i < THUMB_BASE[layer]:
                 thumb += 1
             else:
                 late += 1
             if iid in set_of:
                 it["set"] = set_of[iid]
-            if iid in set_dyes:
+            if iid in set_dyes and layer != "weapon":
                 it["dyes"] = set_dyes[iid]
             if layer == "weapon":
                 it["weapon_class"] = P.weapon_class(num)
@@ -596,7 +640,7 @@ def catalogue():
         "_doc": ("Generated by tools/artgen/cos_catalog.py - edit the tables there and regenerate. "
                  "Every paper-doll part (item id <layer>_NN), dye pattern, companion, nameplate badge, "
                  "title style and idle stance, with how it is earned (source.kind: free, gear, shop, skill, "
-                 "boss, quest, bounty, compendium, craft, drop, catch, event, secret, sounding, trial). See "
+                 "boss, quest, bounty, compendium, craft, drop, catch, event, secret, sounding, trial, challenge, named). See "
                  "docs/COSMETICS.md."),
         "version": 1,
         "thumb_cell": 32,

@@ -74,7 +74,9 @@ pub use store::{
 /// `WorldPage::founder`, `ClientMsg::LockWorld`, `RejectReason::{NewWorlds, WrongWay}`.
 /// v27: worlds hosted from inside the game:
 /// `ClientMsg::WhichWorld`, `ServerMsg::TheWorld`, `RejectReason::{ServerFull, Removed}`.
-pub const PROTOCOL_VERSION: u16 = 27;
+/// v28: named gear (docs/NAMED_GEAR.md): items 1701-1729, and `GameEvent::AbilityCast` / `SupportPulse`
+/// numbers 100-139 for what they do. No new message; an older client wouldn't know the items.
+pub const PROTOCOL_VERSION: u16 = 28;
 
 /// Default TCP port the relay server listens on.
 pub const DEFAULT_PORT: u16 = 7777;

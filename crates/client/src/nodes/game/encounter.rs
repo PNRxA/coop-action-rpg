@@ -993,6 +993,16 @@ impl Game {
         if s.combat.vitals.is_alive() && s.player.bind().alive() {
             let hb = s.player.bind().hurtbox();
             for (key, dmg, from_x, owner, pierce) in s.enc.shots.hits_on(&hb) {
+                let small = s.enc.shots.get(&key).is_some_and(|x| x.p.strikable);
+                if small && self.named_rings_off(s, from_x) {
+                    s.enc.shots.remove(&key);
+                    s.send(ClientMsg::Event(GameEvent::ProjectileGone {
+                        by: key.0,
+                        seq: key.1,
+                        struck: true,
+                    }));
+                    continue;
+                }
                 let players = s.combat.scale_players.max(1);
                 let raw = scaled_damage(dmg, players, &s.combat.tuning.coop);
                 let pdef = s
@@ -1260,6 +1270,9 @@ impl Game {
             self.grant_kill_rewards_for(s, Some(eid), xp, None, 1, false, pos);
             return;
         };
+        if !super::dev::is_dev_enemy(eid) {
+            self.named_foe_fell(s, pos);
+        }
         if self.mini_kill(s, eid, pos) {
             return;
         }
@@ -1272,6 +1285,10 @@ impl Game {
         });
         if !boss && !summoned {
             s.quests.fallen.insert(kind);
+        }
+        let named = !super::dev::is_dev_enemy(eid);
+        if !boss && !summoned && named {
+            self.named_after_kill(s, kind, elite, pos);
         }
         // Extra loot rolls (bosses, heavy kinds): same tables, no extra bounty/compendium count.
         for i in 1..rolls {
@@ -1301,6 +1318,10 @@ impl Game {
             ));
         } else {
             s.toast(format!("{} falls again.", the_name(&name, true)));
+        }
+        // (Last: a piece's name takes the banner's place.)
+        if named {
+            self.named_after_kill(s, kind, elite, pos);
         }
         self.save_character();
     }

@@ -133,6 +133,10 @@ pub struct LaunchOptions {
     /// Testing: wield this at session start: a class (`bow`, `arbalest`, `hammer`...) or an item
     /// id, optionally `:item level`.
     pub weapon: Option<(String, Option<u16>)>,
+    /// Testing: wear these items (ids) from the start, made at this item level.
+    pub wear: Option<(Vec<u16>, Option<u16>)>,
+    /// Testing: the next try at any source of named gear brings a piece.
+    pub named_luck: bool,
     /// Testing: this companion is met and out from the start, looking like this
     /// (`--companion=wickling[:name[:colour[:accessory[:bond]]]]`).
     pub companion: Option<super::dev::companion::Launch>,
@@ -214,6 +218,17 @@ impl LaunchOptions {
                             None => (v, None),
                         });
                 }
+                "--wear" => {
+                    o.wear = val.map(|v| {
+                        let (ids, level) = match v.split_once(':') {
+                            Some((i, l)) => (i.to_owned(), l.parse().ok()),
+                            None => (v, None),
+                        };
+                        let ids = list(Some(ids));
+                        (ids.iter().filter_map(|i| i.parse().ok()).collect(), level)
+                    });
+                }
+                "--named-luck" => o.named_luck = true,
                 "--companion" => {
                     o.companion = val.and_then(|v| super::dev::companion::Launch::parse(&v));
                 }

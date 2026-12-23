@@ -33,6 +33,7 @@ use crate::logic::kit::relic::RelicBonuses;
 use crate::logic::kit::status::{StatusSet, mask_statuses, on_players};
 use crate::logic::math::V2;
 use crate::logic::movement::{AttackDir, MoveInput};
+use crate::logic::named::fight::sign;
 use crate::logic::stats::{Stat, WeaponClass};
 use crate::nodes::ability_hud::{AbilityHud, AbilityView};
 use crate::nodes::audio;
@@ -53,6 +54,8 @@ struct LiveShot {
     blade: bool,
     /// Its effect sheet (`nodes/kit_fx.rs`).
     art: &'static str,
+    /// The friend whose it is: a returning one goes back to them.
+    by: Option<PlayerId>,
 }
 
 struct LiveArea {
@@ -194,10 +197,52 @@ pub(super) struct KitSession {
     bot_charge: f32,
     bot_charge_cd: f32,
     pub casts: u32,
+    /// What named gear shows this tick (`game/named.rs`).
+    pub loose: Vec<kit_fx::Loose>,
     time: f32,
 }
 
 impl KitSession {
+    /// An area of ours made elsewhere (named gear).
+    pub(super) fn add_area(&mut self, a: Area, facing: f32) {
+        let id = art_id(a.hit.source);
+        self.areas.push(LiveArea::new(a, true, facing, id));
+    }
+
+    /// A shot of ours, or of friend `by` to look at.
+    pub(super) fn add_shot(&mut self, shot: Shot, by: Option<PlayerId>) {
+        let Some(art) = kit_fx::art_of(art_id(shot.hit.source)).first() else {
+            return;
+        };
+        self.shots.push(LiveShot {
+            shot,
+            mine: by.is_none(),
+            blade: true,
+            art,
+            by,
+        });
+    }
+
+    pub(super) fn friends_shots(&self) -> usize {
+        self.shots.iter().filter(|s| !s.mine).count()
+    }
+
+    pub(super) fn add_decoy(&mut self, owner: PlayerId, decoy: Decoy, ability: u8) {
+        self.decoys.push(LiveDecoy {
+            owner,
+            decoy,
+            // (It bursts for nobody.)
+            mine: false,
+            ability,
+        });
+    }
+
+    pub(super) fn has_decoy(&self, owner: PlayerId, ability: u8) -> bool {
+        self.decoys
+            .iter()
+            .any(|d| d.owner == owner && d.ability == ability)
+    }
+
     pub(super) fn new(world_root: &mut Gd<Node2D>, layer: &mut Gd<CanvasLayer>) -> Self {
         let mut fx = KitFx::new_alloc();
         fx.set_name("KitFx");
@@ -246,6 +291,7 @@ impl KitSession {
             bot_charge: 0.0,
             bot_charge_cd: 1.0,
             casts: 0,
+            loose: Vec::new(),
             time: 0.0,
         }
     }
@@ -289,6 +335,9 @@ fn ability_name(num: u8) -> String {
     if num == WAVE_NUM {
         return "Brimming wave".to_owned();
     }
+    if sign::is(num) {
+        return sign::name(num).to_owned();
+    }
     if num >= SPECIAL_NUM_BASE {
         return weapon_class_of(num - SPECIAL_NUM_BASE)
             .map_or_else(|| "special".to_owned(), |c| kit().special(c).name.clone());
@@ -307,6 +356,9 @@ fn art_id(num: u8) -> &'static str {
     if num == WAVE_NUM {
         return "wave";
     }
+    if sign::is(num) {
+        return sign::art(num);
+    }
     if num >= SPECIAL_NUM_BASE {
         return weapon_class_of(num - SPECIAL_NUM_BASE).map_or("", WeaponClass::name);
     }
@@ -323,6 +375,7 @@ fn add_effects(k: &mut KitSession, e: CastEffects, mine: bool, num: u8, facing: 
                 mine,
                 blade: kind == Some(AbilityKind::Boomerang),
                 art,
+                by: None,
             });
         }
     }
@@ -367,9 +420,10 @@ impl Game {
         ctl.params.combo_len = combo;
         ctl.refresh_air();
         drop(pl);
-        s.ranged.retune(c.wielded(), &relics);
+        s.ranged.retune(c.wielded(), &relics, &c.named_worn());
         s.magic.retune(c.wielded(), &relics);
         s.kit.relics = relics;
+        self.named_refresh(s);
     }
 
     /// Test hooks (`--learn-all`, `--bar`, `--relics`), once per session.
@@ -733,6 +787,10 @@ impl Game {
         if hp >= max_hp {
             Self::kit_throw_wave(s, feet, d);
         }
+        let step = s.player.bind().controller().combo_step();
+        if !out.events.heavy && self.character.combat().is_finisher(step) {
+            self.named_finisher(s);
+        }
         // Charged heavy: the weapon class's special.
         if out.events.heavy
             && let Some(class) = self.weapon_class()
@@ -776,6 +834,7 @@ impl Game {
             mine: true,
             blade: false,
             art: "brim_wave",
+            by: None,
         });
         s.send(ClientMsg::Event(GameEvent::AbilityCast {
             ability: WAVE_NUM,
@@ -1015,6 +1074,7 @@ impl Game {
         let mut e = ability::cast_effects(def, &caster, &relics, feet, facing, airborne);
         self.kit_cast_sound(def);
         s.magic.ability_cast();
+        self.named_cast(s);
         if e.plunge {
             s.player.bind_mut().controller_mut().plunge(0.8);
             s.kit.plunge_area = e.areas.pop();
@@ -1129,6 +1189,7 @@ impl Game {
                 mine: false,
                 blade: false,
                 art: "brim_wave",
+                by: Some(who),
             });
             return;
         }
@@ -1169,6 +1230,7 @@ impl Game {
             let max = s.player.bind().max_hp;
             let amount = mend_heal(max, &kit().mend, s.kit.relics.mend_heal_pct);
             self.kit_heal_self(s, amount, None);
+            self.named_mended(s);
             let feet = s.player.bind().feet();
             s.combat.fx.bind_mut().sparkle(feet);
             audio::play("mend_complete");
@@ -1237,7 +1299,14 @@ impl Game {
         // Shots.
         let mut shots = std::mem::take(&mut s.kit.shots);
         shots.retain_mut(|ls| {
-            if !ls.shot.step(dt, me + V2::new(0.0, -14.0)) {
+            let home = match ls.by.and_then(|id| s.remotes.get(&id)) {
+                Some(r) => r.bind().feet(),
+                None => me,
+            };
+            if !ls.shot.step(dt, home + V2::new(0.0, -14.0)) {
+                if ls.mine && ls.shot.hit.source == sign::HOMESICK {
+                    s.ranged.home_again();
+                }
                 return false;
             }
             if ls.shot.solid && solids.iter().any(|r| r.intersects(&ls.shot.rect())) {
@@ -1329,8 +1398,12 @@ impl Game {
         };
         // Class specials / relic waves train the weapon skill and use its special power;
         // abilities train Emberlore and use ability power (skill trees).
-        let weapon_hit = info.source >= ability::WAVE_NUM;
-        let tree_pct = if weapon_hit {
+        // (A named piece's burst or ghost is worth what it says: the weapon's own share is in it.)
+        let named = sign::is(info.source);
+        let weapon_hit = named || info.source >= ability::WAVE_NUM;
+        let tree_pct = if named {
+            100
+        } else if weapon_hit {
             self.character.combat().special_pct
         } else {
             100 + s.kit.relics.ability_damage_pct
@@ -1358,6 +1431,16 @@ impl Game {
             .status
             .map(|st| to_hit_status(st, info.stacks))
             .or_else(|| self.kit_roll_on_hit(s));
+        let status = if named {
+            // (What shakes a foe off its feet doesn't hold a mini-boss.)
+            let mini = s
+                .enemies
+                .get(&eid)
+                .is_some_and(|e| e.bind().brain().def.is_mini());
+            status.filter(|_| !mini || !sign::shakes(info.source))
+        } else {
+            self.named_limns(s, eid, status)
+        };
         let gain = hit_gain(
             &kit().kindle,
             HitKind {
@@ -1647,6 +1730,7 @@ impl Game {
                 .fx
                 .bind_mut()
                 .hit_spark(feet - V2::new(0.0, 16.0), V2::new(0.0, -30.0), false);
+            self.named_shell_broke(s);
         }
         // The assist options come last, on what would really have hit (`logic/assist.rs`); only
         // then is it known whether it kills.
@@ -1676,7 +1760,12 @@ impl Game {
         source: Option<EntityId>,
     ) {
         s.kit.last_hurt_t = s.time;
-        self.kit_break_mend(s, "hurt");
+        if !s.named.worn.has(crate::logic::named::Power::Blanket) {
+            self.kit_break_mend(s, "hurt");
+        }
+        if source.is_some() {
+            self.named_hurt(s);
+        }
         if let Some(eid) = source
             && s.kit.relics.thorns_pct > 0
             && s.enemies.get(&eid).is_some_and(|e| e.bind().alive())
@@ -1714,6 +1803,13 @@ impl Game {
             let now = now.map(|b| (s.kit.burn_from, b.power));
             s.kit.burn_from = assist::burn_source(now, (from, power));
         }
+        if def.kind == StatusKind::Stagger
+            && s.kit.mend.active()
+            && s.named.worn.has(crate::logic::named::Power::Blanket)
+        {
+            godot_print!("[named] the blanket holds");
+            return;
+        }
         s.kit.status.apply(def, src.1, power, false);
         if def.kind == StatusKind::Stagger {
             s.player.bind_mut().controller_mut().stun(src.1);
@@ -1734,6 +1830,10 @@ impl Game {
                 dir,
                 windup,
             } => {
+                if sign::is(ability) {
+                    self.named_on_cast(s, from, ability, V2::from_arr(pos), dir);
+                    return;
+                }
                 let name = s.remote_name(from);
                 godot_print!(
                     "[ability] remote cast by #{} {name}: {}",
@@ -1845,6 +1945,7 @@ impl Game {
         s.kit.areas.clear();
         s.kit.decoys.clear();
         s.kit.rings.clear();
+        s.named.zone_reset();
         s.kit.pending.retain(|p| p.who.is_none());
         s.kit.plunge_area = None;
         s.kit.remote_mend.clear();
@@ -1895,7 +1996,20 @@ impl Game {
                 mine: la.mine,
             });
         }
+        f.loose = std::mem::take(&mut s.kit.loose);
         for d in &s.kit.decoys {
+            if d.ability == sign::STANDIN {
+                f.loose.push(kit_fx::Loose {
+                    key: "named_standin",
+                    at: d.decoy.pos,
+                    left: false,
+                    age: s.kit.time,
+                    frame: None,
+                    alpha: if d.decoy.secs < 0.3 { 0.5 } else { 1.0 },
+                    back: true,
+                });
+                continue;
+            }
             f.decoys.push((d.decoy.pos, d.decoy.secs, d.decoy.radius));
         }
         let remotes = &s.remotes;

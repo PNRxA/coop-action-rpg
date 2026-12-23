@@ -820,6 +820,244 @@
     },
     "note": "frame = progress in eighths; rows = two flicker states"
   },
+  "named_axe": {
+    "cell": [
+      24,
+      24
+    ],
+    "anchor": [
+      12,
+      12
+    ],
+    "frames": 4,
+    "fps": 18,
+    "loop": true,
+    "note": "the axe that comes back"
+  },
+  "named_brace": {
+    "cell": [
+      20,
+      36
+    ],
+    "anchor": [
+      10,
+      18
+    ],
+    "frames": 3,
+    "fps": 8,
+    "loop": true,
+    "note": "a ward held in front, facing right"
+  },
+  "named_drop": {
+    "cell": [
+      16,
+      64
+    ],
+    "anchor": [
+      8,
+      63
+    ],
+    "frames": 6,
+    "fps": 8,
+    "loop": true,
+    "note": "behind a named piece on the ground; anchor = bottom centre"
+  },
+  "named_echo": {
+    "cell": [
+      32,
+      32
+    ],
+    "anchor": [
+      16,
+      16
+    ],
+    "frames": 5,
+    "fps": 18,
+    "loop": false,
+    "note": "the second blow of an echo, on the foe"
+  },
+  "named_feathers": {
+    "cell": [
+      144,
+      144
+    ],
+    "anchor": [
+      72,
+      72
+    ],
+    "frames": 6,
+    "fps": 18,
+    "loop": false,
+    "note": "paper feathers, radius 64"
+  },
+  "named_glint": {
+    "cell": [
+      24,
+      24
+    ],
+    "anchor": [
+      12,
+      12
+    ],
+    "frames": 5,
+    "fps": 18,
+    "loop": false,
+    "note": "ready: a glint along a blade"
+  },
+  "named_hold": {
+    "cell": [
+      32,
+      14
+    ],
+    "anchor": [
+      16,
+      7
+    ],
+    "frames": 4,
+    "fps": 14,
+    "loop": true,
+    "note": "under a foe held in the air"
+  },
+  "named_knock": {
+    "cell": [
+      64,
+      64
+    ],
+    "anchor": [
+      32,
+      32
+    ],
+    "frames": 5,
+    "fps": 18,
+    "loop": false,
+    "note": "where a stone knocks, radius 26"
+  },
+  "named_mark": {
+    "cell": [
+      24,
+      11
+    ],
+    "anchor": [
+      12,
+      5
+    ],
+    "frames": 5,
+    "fps": 1,
+    "loop": false,
+    "note": "frame n = n + 1 paper slips over a foe"
+  },
+  "named_mend": {
+    "cell": [
+      208,
+      208
+    ],
+    "anchor": [
+      104,
+      104
+    ],
+    "frames": 6,
+    "fps": 12,
+    "loop": false,
+    "note": "a bell rung once: warm wave, radius 96"
+  },
+  "named_mote": {
+    "cell": [
+      12,
+      12
+    ],
+    "anchor": [
+      6,
+      6
+    ],
+    "frames": 4,
+    "fps": 8,
+    "loop": true,
+    "note": "a small travelling light"
+  },
+  "named_quake": {
+    "cell": [
+      112,
+      64
+    ],
+    "anchor": [
+      56,
+      40
+    ],
+    "frames": 6,
+    "fps": 18,
+    "loop": false,
+    "note": "ring along the ground, radius 48; anchor = its middle on the floor"
+  },
+  "named_shade": {
+    "cell": [
+      48,
+      48
+    ],
+    "anchor": [
+      24,
+      46
+    ],
+    "frames": 4,
+    "fps": 6,
+    "loop": true,
+    "note": "an afterimage that stays and fights; anchor = feet, like the doll"
+  },
+  "named_shade_cut": {
+    "cell": [
+      64,
+      40
+    ],
+    "anchor": [
+      32,
+      20
+    ],
+    "frames": 5,
+    "fps": 18,
+    "loop": false,
+    "note": "the shade's blow, facing right"
+  },
+  "named_shell_burst": {
+    "cell": [
+      128,
+      128
+    ],
+    "anchor": [
+      64,
+      64
+    ],
+    "frames": 6,
+    "fps": 18,
+    "loop": false,
+    "note": "a shell breaks outwards, radius 56"
+  },
+  "named_standin": {
+    "cell": [
+      32,
+      44
+    ],
+    "anchor": [
+      16,
+      42
+    ],
+    "frames": 4,
+    "fps": 5,
+    "loop": true,
+    "note": "a coat on a hat-stand that foes mistake for you; anchor = its foot"
+  },
+  "named_wings": {
+    "cell": [
+      48,
+      40
+    ],
+    "anchor": [
+      24,
+      38
+    ],
+    "frames": 4,
+    "fps": 8,
+    "loop": true,
+    "note": "gliding on paper, behind the doll; anchor = its feet"
+  },
   "needle": {
     "cell": [
       56,

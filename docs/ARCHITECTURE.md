@@ -365,7 +365,9 @@ drawing `nodes/kit_fx.rs`, the small HUD `nodes/ability_hud.rs`.
   an authority migration). Everyone else replays the effect cosmetically from the event.
   Weapon specials (charged heavies) and the full-HP relic wave use the same event (ids 200+
   and 199). Hearthmend is `AbilityCast { ability: 0, windup: channel }`, broken by
-  `AbilityCancelled`.
+  `AbilityCancelled`. Named gear ([NAMED_GEAR.md](NAMED_GEAR.md)) shows by the same event, ids 100-139
+  (`logic/named/fight.rs`, `sign`); what a friend wears is known from their profile (`GearInfo::def`), and what
+  their pieces do for us our own client works out from that.
 - **Statuses on enemies** live on the zone's authority (`EnemyNode::statuses`): it applies the
   status from the hit, slows chilled enemies' simulation, freezes staggered ones (bosses are
   immune to stagger and resist durations), and applies damage over time as its own hits

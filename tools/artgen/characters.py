@@ -250,7 +250,7 @@ def build(out_root, written=None):
                 item["feel"] = feel
             if ranged:
                 item["weapon_class"] = P.weapon_class(num)
-                item["reach_px"], item["feel"] = (P.RANGED_INFO | P.MAGIC_INFO)[item["weapon_class"]]
+                item["reach_px"], item["feel"] = P.CLASS_INFO[item["weapon_class"]]
             lst.append(item)
         parts["layers"][layer] = {
             "tintable": P.TINTED[layer] is not None,

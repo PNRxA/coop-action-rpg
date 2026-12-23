@@ -111,6 +111,11 @@ pub(in crate::nodes::game) struct SocialSession {
 }
 
 impl SocialSession {
+    /// What another player told of themselves, if they did.
+    pub fn profile(&self, id: PlayerId) -> Option<&PlayerProfile> {
+        self.profiles.get(&id)
+    }
+
     pub fn new(layer: &mut Gd<CanvasLayer>) -> Self {
         let args: Vec<String> = godot::classes::Os::singleton()
             .get_cmdline_user_args()
@@ -351,6 +356,7 @@ impl Game {
             r.bind_mut().set_title(&p.title);
         }
         s.social.profiles.insert(from, p);
+        self.named_seen(s);
         if s.social.inspect.as_ref().is_some_and(|i| i.target == from) {
             self.open_inspect(s, from);
         }
@@ -919,6 +925,10 @@ impl Game {
                         equip_slot_name(g.slot),
                         g.level
                     ));
+                    if let Some(p) = crate::logic::named::of(g.def) {
+                        let set = p.set.map_or("", |x| x.name());
+                        l.set_tooltip_text(&format!("{} ({set})", p.power.describe()));
+                    }
                     row.add_child(&l);
                     gear.add_child(&row);
                     // What only that piece does.

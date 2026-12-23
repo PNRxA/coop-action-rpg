@@ -181,6 +181,8 @@ mini-solo|180|core|a mini-boss solo: asleep until struck, its bar, the first win
 mini-coop|300||a mini-boss with three clients: a late joiner sees its bar and state, the authority leaves mid-fight, the others finish it and are both rewarded
 rare-coop|240||a rare foe with three clients: everyone has the same one in the same place, late joiners and the next authority too; caught, both are paid; a rest makes an ordinary foe of it again
 mini-kept|300||a kept world whose server dies in the middle of a fight with a mini-boss: whole and asleep again after the restart, the same rare foe still stands in; beaten, it stays down over another restart
+named|300|core|named gear solo: every weapon's and armour piece's effect goes off in real fights (blade, hammer, bow, dagger, staff, focuses), the mini-boss that is a source brings its piece, which is in the save and heard of in the compendium after a restart
+named-coop|300||named gear between friends: the Night Door's shell reaches a friend and its keeper takes a part of a friend's blow; both see each other's pieces at work and know them from then on
 mini-kill|300||a first win over a mini-boss whose reward is a title, the game killed before, between and after its two saves: a win that counts always has its title, and is paid once
 sounding|300||the Sounding solo: three fixed-seed dives (Pack Hunters, a shaft room, Squalls) from the well to a cleared fathom 6
 sounding-coop|420||the Sounding co-op: two divers, a third drops in mid-run by travel-to-ally; the landing vote is shared
@@ -1791,6 +1793,75 @@ stage_mini-coop() {
     no_errors "$D/$l.log" || fail "errors in $l"
   done
   no_errors "$D/a.log" || fail "errors in a"
+}
+
+named_run() { # name "patterns, one a line" [flags...] -> plays until every pattern was logged, then stops
+  local n="$1" pats="$2" l="$D/$1.log" p
+  shift 2
+  gd --quit-after 200000 -- --solo --profile="named-$n" --respawn=8 --invulnerable "$@" >"$l" 2>&1 &
+  local pid=$!
+  while IFS= read -r p; do
+    [ -z "$p" ] && continue
+    wait_log "$l" "$p" 900 || { stop_client "$pid"; echo "$n: never saw \"$p\"" >>"$D/missing"; return 1; }
+  done <<<"$pats"
+  stop_client "$pid"
+  no_errors "$l" >>"$D/missing" || return 1
+}
+
+stage_named() {
+  local pids=() p bad=0 Z=(--bot --route= --fight --kit-bot --kindle-full --learn-all --bar=cinder_bolt)
+  local P=(--pilot --pilot-level=8 --pilot-seed=3 --pilot-sweep=3000)
+  named_run blade $'\\[named\\] the shade slashes\n\\[named\\] dash again\n\\[named\\] hit e=[0-9]* dash' \
+    "${P[@]}" --zone=rootwound --wear=1701,1727,1728,1729:10 & pids+=($!)
+  named_run hammer $'\\[named\\] Cellar Door\n\\[named\\] Night Door shell\n\\[named\\] hit e=.* echo' \
+    "${P[@]}" --zone=rootwound --wear=1703,1722,1717,1715:10 & pids+=($!)
+  named_run bow $'\\[named\\] Homesick\n\\[ability\\] hit e=[0-9]* by Homesick' \
+    --bot --route= --fight --zone=rootwound --wear=1709,1724,1725,1726:10 & pids+=($!)
+  named_run dagger $'\\[named\\] small print\n+limned\n\\[named\\] Call and Answer' \
+    "${Z[@]}" --zone=rootwound --wear=1705,1721,1722,1723:10 & pids+=($!)
+  for p in "${pids[@]}"; do wait "$p" || bad=1; done
+  pids=()
+  named_run staff $'\\[named\\] Kind Regards\n\\[named\\] a light for us' \
+    --bot --route= --fight --zone=rootwound --wear=1707,1718,1719,1720:10 --hurt-self=3 & pids+=($!)
+  named_run axe $'\\[named\\] Round Trip\n\\[ability\\] hit e=[0-9]* by Round Trip' \
+    --bot --route= --fight --zone=rootwound --wear=1706:10 & pids+=($!)
+  named_run sling 'by Knock-On Effect' --bot --route= --fight --zone=rootwound --wear=1711:10 & pids+=($!)
+  named_run spindle 'knots handed down' --bot --route= --fight --zone=rootwound --wear=1713:10 & pids+=($!)
+  for p in "${pids[@]}"; do wait "$p" || bad=1; done
+  # A source: the Snuffer brings its blanket, once the count says so.
+  local S=(--solo --zone=glimmer_hall --profile=named-src)
+  gd --quit-after 60000 -- "${S[@]}" --bot --fight --mini=snuffer --hit-mul=3000 --invulnerable --named-luck >"$D/src.log" 2>&1 &
+  p=$!
+  wait_log "$D/src.log" "\[named\] found Nightwatch Blanket" 900 || fail "the Snuffer did not bring its piece"
+  stop_client "$p"
+  [ "$(grep -c "\[named\] found Nightwatch Blanket first=true" "$D/src.log")" = 1 ] || fail "the Snuffer did not bring its piece once"
+  local UD="$XDG_DATA_HOME/godot/app_userdata/coop-action-rpg"
+  grep -rq '"def": 1719' "$UD/characters_named-src" || fail "the piece is not in the save"
+  grep -rq '1719' "$UD/characters_named-src.account.json" || fail "the compendium does not know the piece"
+  gd --quit-after 3000 -- "${S[@]}" --console="wait 1; echo finished; quit" >"$D/src2.log" 2>&1
+  grep -rq '"def": 1719' "$UD/characters_named-src" || fail "the piece is gone after a restart"
+  for p in src src2; do no_errors "$D/$p.log" || fail "errors in $p"; done
+  [ "$bad" = 0 ] || fail "$(paste -sd';' "$D/missing")"
+}
+
+stage_named-coop() {
+  start_server
+  local C=(--connect="$URL" --world=named --zone=rootwound --bot --route= --fight --respawn=6)
+  # Alpha keeps the door, Bravo is the one who gets hit (and gets tired of it slowly).
+  gd --quit-after 200000 -- "${C[@]}" --name=Alpha --wear=1703,1715,1716,1717:20 --invulnerable --profile=named-a >"$D/a.log" 2>&1 &
+  local A=$!
+  wait_log "$D/a.log" "zone welcome: zone=rootwound" || fail "Alpha did not get in"
+  gd --quit-after 200000 -- "${C[@]}" --name=Bravo --wear=1706,1716:40 --profile=named-b >"$D/b.log" 2>&1 &
+  local B=$!
+  wait_log "$D/b.log" "\[named\] #[0-9]*: Cellar Door" 900 || fail "Bravo never saw Alpha's hammer at work"
+  wait_log "$D/a.log" "\[named\] #[0-9]*: Round Trip" 900 || fail "Alpha never saw Bravo's axe fly"
+  wait_log "$D/b.log" "\[effect\] me +shielded from" 900 || fail "Alpha's shell did not reach Bravo"
+  wait_log "$D/a.log" "\[named\] took [0-9]* for" 900 || fail "Alpha took no part of Bravo's blows"
+  sleep 2
+  stop_client "$A"; stop_client "$B"
+  local UD="$XDG_DATA_HOME/godot/app_userdata/coop-action-rpg"
+  tr -d ' \n' <"$UD/characters_named-b.account.json" | grep -q '"named_seen":\[1703,1715,1716,1717\]' || fail "Bravo does not know Alpha's pieces"
+  for l in a b; do no_errors "$D/$l.log" || fail "errors in $l"; done
 }
 
 stage_mini-kill() {

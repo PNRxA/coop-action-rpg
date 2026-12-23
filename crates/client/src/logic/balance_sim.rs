@@ -1526,3 +1526,105 @@ fn mini_boss_relics_are_no_new_tier() {
         assert!(more <= 1.12, "level {level}: x{more:.2} with {all:?}");
     }
 }
+
+// ---------------------------------------------------------------------------------------------
+// Named gear (docs/NAMED_GEAR.md)
+// ---------------------------------------------------------------------------------------------
+
+/// `(damage a second with the abilities, hits to die)` of the best a forge can make for `level` (every
+/// piece Epic, +10), with `named` in place of the forged pieces of their slots.
+fn dressed(level: u16, class: WeaponClass, named: &[u16], kinds: &[String]) -> (f64, f64) {
+    const ROLLS: u32 = 16;
+    let set = model::GearSet {
+        rarity: Rarity::Epic,
+        trinket: Some(603),
+        ..*model::forged_for(level).expect("a forged tier")
+    };
+    let ilvl = if level > 58 {
+        set.made.max(SIM_MAX)
+    } else {
+        level
+    };
+    let mut worn = None;
+    let mut sum = (0.0, 0.0);
+    for seed in 0..ROLLS {
+        let mut c = model::geared(&set, class, level, (ilvl, 10), seed);
+        let worn = worn.get_or_insert_with(|| model::best_relics(&c)).clone();
+        let mut rng = Rng::new(seed * 131 + 9);
+        for id in named {
+            model::wear_named(&mut c, *id, (ilvl, 10), &mut rng);
+        }
+        let (weapon, kit) = model::dps(&c, &worn);
+        sum.0 += weapon * model::named_factor(&c) + kit;
+        sum.1 += model::hits_to_die(&c, kinds, level);
+    }
+    (sum.0 / f64::from(ROLLS), sum.1 / f64::from(ROLLS))
+}
+
+/// Named gear is a step sideways: with what it does, a named weapon comes to about what the forge's best
+/// one of the same level does; each piece of armour costs a little of the plain numbers; and nobody in four
+/// pieces of a set (or six named pieces) is ahead of somebody all forged in both hitting and holding out.
+#[test]
+fn named_gear_is_a_step_sideways() {
+    use super::named::{SetId, pieces};
+    let farms = farms();
+    let levels = [15u16, 30, 45, 60];
+    let rows: Vec<(String, f64, f64)> = std::thread::scope(|s| {
+        let runs: Vec<_> = levels
+            .map(|level| {
+                let farm = farms.iter().rev().find(|f| f.level <= level).expect("farm");
+                s.spawn(move || {
+                    let mut out = Vec::new();
+                    let over = |class, ids: &[u16]| {
+                        let base = dressed(level, class, &[], &farm.kinds);
+                        let own = dressed(level, class, ids, &farm.kinds);
+                        (own.0 / base.0, own.1 / base.1)
+                    };
+                    for p in pieces() {
+                        let class = p.def.weapon_class().unwrap_or(WeaponClass::Spear);
+                        let (hit, hold) = over(class, &[p.def.id]);
+                        out.push((format!("{level} {}", p.def.name), hit, hold));
+                    }
+                    for set in SetId::ALL {
+                        let armour: Vec<u16> = set
+                            .pieces()
+                            .filter(|p| p.def.weapon_class().is_none())
+                            .map(|p| p.def.id)
+                            .collect();
+                        for w in set.pieces().filter(|p| p.def.weapon_class().is_some()) {
+                            let mut ids = armour.clone();
+                            ids.push(w.def.id);
+                            let class = w.def.weapon_class().unwrap();
+                            let (hit, hold) = over(class, &ids);
+                            let name = format!("{level} {} + {}", set.name(), w.def.name);
+                            out.push((name, hit, hold));
+                        }
+                    }
+                    out
+                })
+            })
+            .into();
+        runs.into_iter()
+            .flat_map(|r| r.join().unwrap_or_else(|e| std::panic::resume_unwind(e)))
+            .collect()
+    });
+    let mut bad = Vec::new();
+    eprintln!(
+        "{:<44} {:>6} {:>6}  (x all forged, Epic, +10)",
+        "", "hits", "holds"
+    );
+    for (name, hit, hold) in rows {
+        eprintln!("{name:<44} {hit:>6.2} {hold:>6.2}");
+        let set = name.contains(" + ");
+        let ok = if set {
+            // (Four slots given up: something must come of it, but never both ways.)
+            (0.8..=1.15).contains(&hit) && (0.7..=1.0).contains(&hold) && hit * hold <= 1.05
+        } else {
+            (0.88..=1.08).contains(&hit) && (0.88..=1.04).contains(&hold)
+        };
+        if !ok {
+            bad.push(format!("{name}: x{hit:.2} x{hold:.2}"));
+        }
+    }
+    assert!(bad.is_empty(), "{}", bad.join("\n"));
+}
