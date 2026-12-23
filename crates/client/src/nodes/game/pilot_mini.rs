@@ -42,6 +42,9 @@ pub(super) fn order(s: &Session, view: &View, perch: Option<V2>) -> Option<Order
     Some(Order {
         fight: Fight::Only(ids),
         perch,
+        floor_of: engaged(&e.bind())
+            .then(|| s.zone.zone().miniboss.as_ref().map(|m| m.1))
+            .flatten(),
         ..Default::default()
     })
 }

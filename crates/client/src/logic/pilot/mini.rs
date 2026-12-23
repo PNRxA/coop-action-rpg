@@ -7,7 +7,7 @@ use super::super::enemy_ai::AttackId;
 use super::super::enemy_ai::champion::Danger;
 use super::super::math::V2;
 use super::nav::Nav;
-use super::{Foe, Keys, Pilot, View};
+use super::{Foe, Keys, Order, Pilot, View};
 
 /// Marks of one move the pilot takes in.
 pub const MARKS: usize = 6;
@@ -82,6 +82,59 @@ impl Pilot {
         let left = if f.winding { f.mode_left } else { 0.0 };
         self.pass_body(v, f)
             .or_else(|| self.off_marks(v, nav, f, left))
+    }
+
+    /// `k` without the step, dash or turn in the air that would take us off the floor the fight is on
+    /// ([`Order::floor_of`]), away from the foe.
+    pub(super) fn mind_the_edge(&mut self, v: &View, nav: &Nav, o: &Order, mut k: Keys) -> Keys {
+        let Some(at) = o.floor_of else {
+            self.level = None;
+            return k;
+        };
+        let y = match self.level {
+            Some((p, y, _)) if p == at => y,
+            _ => {
+                let mut down = (0..160).map(|d| at.y + d as f32);
+                let Some(y) = down.find(|y| nav.standing(V2::new(at.x, *y))) else {
+                    return k;
+                };
+                self.level = Some((at, y, false));
+                y
+            }
+        };
+        let up = self.level.is_some_and(|l| l.2);
+        let up = if v.on_floor {
+            // (The kerb at its edge, too.)
+            (y - 40.0..y + 6.0).contains(&v.feet.y)
+        } else {
+            up && v.feet.y < y + 6.0
+        };
+        self.level = Some((at, y, up));
+        let dir = match (k.left, k.right) {
+            (true, false) => -1.0,
+            (false, true) => 1.0,
+            // (With the feet planted the keys only aim.)
+            _ if k.dash => f32::from(v.facing),
+            _ => return k,
+        };
+        let foe = v.foes.iter().find(|f| f.mini && f.alive);
+        if !up || k.aim || foe.is_none_or(|f| (f.center.x - v.feet.x) * dir > 0.0) {
+            return k;
+        }
+        let floor = |d: f32| nav.standing(V2::new(v.feet.x + dir * d, y));
+        k.dash &= floor(64.0) && floor(110.0);
+        let coast = if v.on_floor {
+            0.0
+        } else {
+            v.vel.x.abs() * 0.15
+        };
+        if !floor(14.0 + coast) {
+            (k.left, k.right) = (false, false);
+            if !v.on_floor && v.vel.x * dir > 0.0 {
+                k.x(-dir);
+            }
+        }
+        k
     }
 
     /// A body that comes along the floor: through it with a dash, or over it.
@@ -171,7 +224,7 @@ mod tests {
     use super::super::super::math::Rect;
     use super::super::super::movement::MoveParams;
     use super::super::super::zone::ZoneDef;
-    use super::super::{Fight, Order, Skill};
+    use super::super::{Fight, Skill};
     use super::*;
 
     fn hall() -> Nav {
@@ -292,6 +345,59 @@ mod tests {
         let k = answer(foe);
         let dash = k.iter().find(|k| k.dash).expect("no dash");
         assert!(dash.right, "through it");
+    }
+
+    #[test]
+    fn it_does_not_back_off_the_floor_of_the_fight() {
+        // A gallery five tiles up, its edge at x = 160.
+        let mut z = "zone t\nname T\nbiome ruins\nmap 0 0\ngrid\n".to_owned();
+        for row in [
+            "########################",
+            "#......................#",
+            "#......................#",
+            "#......................#",
+            "#.........##############",
+            "#......................#",
+            "#......................#",
+            "#......................#",
+            "#P.....................#",
+            "########################",
+            "end",
+        ] {
+            z += row;
+            z.push('\n');
+        }
+        let nav = Nav::new(&ZoneDef::parse(&z).unwrap(), MoveParams::default(), &[]);
+        let mut p = Pilot::new(Skill::COMPETENT, 7, MoveParams::default());
+        let foe = Foe {
+            feet: V2::new(260.0, 64.0),
+            center: V2::new(260.0, 44.0),
+            ..champion(260.0)
+        };
+        let at = |x: f32, on_floor| View {
+            feet: V2::new(x, 64.0),
+            on_floor,
+            ..view(0.0, foe)
+        };
+        let o = Order {
+            floor_of: Some(V2::new(280.0, 64.0)),
+            ..Default::default()
+        };
+        let mut keys = |x, on_floor, left, dash| {
+            let k = Keys {
+                left,
+                right: !left,
+                dash,
+                ..Default::default()
+            };
+            p.mind_the_edge(&at(x, on_floor), &nav, &o, k)
+        };
+        assert!(keys(230.0, true, true, true).left, "room enough");
+        let k = keys(200.0, true, true, true);
+        assert!(k.left && !k.dash, "a dash would go over: {k:?}");
+        assert!(!keys(164.0, true, true, false).left, "over the edge");
+        assert!(!keys(164.0, false, true, false).left, "over it in the air");
+        assert!(keys(164.0, true, false, true).right, "back to the foe");
     }
 
     #[test]

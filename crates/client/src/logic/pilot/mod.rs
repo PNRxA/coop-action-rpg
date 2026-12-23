@@ -245,6 +245,8 @@ pub struct Order {
     pub leash: Option<(V2, f32)>,
     /// A shooter fights from this very spot (a ledge a boss may not get to).
     pub perch: Option<V2>,
+    /// The fight is on the floor under this place: once up there, don't back off its edge.
+    pub floor_of: Option<V2>,
 }
 
 /// Keys to hold this frame (the node turns changes into press / release events).
@@ -378,6 +380,8 @@ pub struct Pilot {
     /// The dash or the jump against that move is spent.
     sprung: bool,
     /// The marks of the mini-boss's move, as last drawn (they go out as the blow falls).
+    /// Where the fight is, the height of its floor, and whether we are up there.
+    level: Option<(V2, f32, bool)>,
     marks: Vec<Danger>,
     /// Range factor for the next swing.
     range_k: f32,
@@ -432,6 +436,7 @@ impl Pilot {
             boss_judged: None,
             mini_judged: None,
             sprung: false,
+            level: None,
             marks: Vec::new(),
             range_k,
             tapped: false,
@@ -490,6 +495,12 @@ impl Pilot {
 
     /// One frame: the keys to hold.
     pub fn tick(&mut self, v: &View, nav: &mut Nav, o: &Order) -> Keys {
+        let k = self.keys(v, nav, o);
+        let k = self.mind_the_edge(v, nav, o, k);
+        self.finish(k)
+    }
+
+    fn keys(&mut self, v: &View, nav: &mut Nav, o: &Order) -> Keys {
         let dt = v.dt.max(1e-4);
         self.seen.push_back((v.t, v.foes.clone()));
         while self.seen.len() > 2 && self.seen.get(1).is_some_and(|(t, _)| *t < v.t - 1.0) {
