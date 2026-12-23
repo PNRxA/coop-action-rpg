@@ -57,6 +57,8 @@ prof|240|core|professions solo: mine, forage, fish, scrounge; cook, brew, smelt;
 prof-coop|150||professions co-op: two players work the same node; a camp-fire feast feeds both
 zones|120||route bot walks hub -> rootwound -> hub
 multiplayer|150|core|two clients: drop-in, zone changes, party, travel to ally, migration, shared XP
+ally-late|60|core|travel to an ally who entered the zone just before and says where they stand only later
+talk-quit|60|core|somebody leaves in the middle of a talk; whoever saw it changes zones after
 social|120||emotes, chat bubbles, profiles, inspect between two clients
 combat|180|core|shared combat: two bots agree on every hit and kill; downed + revived
 authority-quits|180|core|three bots; the authority quits mid-fight: replay, kill numbering
@@ -117,8 +119,14 @@ world-event-solo|240||each event kind completed solo (vigil, hunt, glowfall), pa
 net-interest|240||interest management: a far client measures a fighter's motion at 5 Hz (no jumps), sees the zone right after teleporting to the fight, takes over from it mid-fight, and a late joiner gets the whole zone
 coop-eight|240||eight real clients fighting in one zone: everyone sees everyone, kills agree, smooth motion, traffic per client
 coop-input|150||real keyboard, mouse and gamepad events on the co-op screens: Party window (P, R3+Y, click), trade by mouse, ping wheel, Up on a player
+trade-music|120||trading and instruments: no note answers an invitation, the card comes once the instrument is away; a yes to our own request puts it away and opens the window
 trade-crash|240||a server that keeps nothing: a client killed after saving its escrow / after committing: on restart both sides resolve, nothing lost or duplicated
 trade-server|420||a server that keeps the world settles trades: a client killed before its half is sent, after it was, and after saving what it got: the other one has its outcome while it is gone, nothing lost or duplicated
+market|240|core|the market on the server: the seller leaves, the server is killed and started again, two buyers reach for one thing (one gets it), the seller comes back to the news and collects; saves and the world's record add up
+market-crash|300||a client killed right after asking (putting up, buying, collecting) and right after a delivery was saved, and the server killed while they are away: after a restart exactly one owner and the price paid once
+chest|180||the friends' chest: put in, taken by a friend who joins later, a gift for somebody who is away, the log; a server without storage says so and takes nothing
+market-input|180||the market with real keys, a gamepad and the mouse: filters, buy, put up, another price, the chest
+market-one-hand|240||one hand on the keyboard or on either half of a gamepad puts something up at the market for twice its price; on the left half an invitation to trade is declined, the next accepted, coins given by taps, the window left
 coop-crowd|180||30 simulated players + 2 game clients in one zone: bandwidth per client and relay CPU; no errors
 gale-walk|240||route bot across the Banner Bridges into the Breathing Hall (wind moves it) and down the Cinder Lift's shaft into the Sighing Stair
 kind-galeshrike|120||solo bot fights galeshrikes (anti-air rakes)
@@ -851,6 +859,36 @@ stage_multiplayer() {
   grep -q "bot picks shrine option 'Travel to Alpha (Rootwound Terrace)'" "$D/b.log" || fail "travel to ally"
   grep -q "\[zone\] joined ally #" "$D/b.log" || fail "travel to ally did not land next to Alpha"
   no_errors "$D/a.log" && no_errors "$D/b.log" || fail "errors in client logs"
+}
+
+stage_ally-late() {
+  start_server
+  gd --quit-after 1500 -- --connect="$URL" --world=late --name=Alpha --bot --invulnerable --zone=hub --route=2 --slow-zone=1500 --profile=late-a >"$D/a.log" 2>&1 &
+  local A=$!
+  wait_log "$D/a.log" "\[net\] zone welcome: zone=hub" || fail "Alpha never entered the hub"
+  gd --quit-after 6000 -- --connect="$URL" --world=late --name=Bravo --bot --zone=hub --route= --travel-to-ally --profile=late-b >"$D/b.log" 2>&1 &
+  local B=$!
+  wait_log "$D/b.log" "\[zone\] \(joined\|not joining\) ally #" 200 || fail "Bravo did nothing about the ally"
+  grep -A99 "\[net\] zone welcome: zone=rootwound .*present=\[Alpha" "$D/b.log" | grep -q "\[net\] first state from #" || fail "the test is not one: Alpha's position was already known"
+  grep -q "\[zone\] joined ally #" "$D/b.log" || fail "Bravo did not land next to Alpha: $(grep "not joining" "$D/b.log")"
+  stop_client "$A"; stop_client "$B"
+  no_errors "$D/a.log" && no_errors "$D/b.log" || fail "errors in client logs"
+}
+
+stage_talk-quit() {
+  start_server
+  gd --quit-after 6000 -- --connect="$URL" --world=talk --name=Alpha --bot --route= --invulnerable --zone=hub --quest-talk=wick@1 --profile=talk-a >"$D/a.log" 2>&1 &
+  local A=$!
+  wait_log "$D/a.log" "\[dialogue\] wick" || fail "Alpha never opened a dialogue"
+  gd --quit-after 6000 -- --connect="$URL" --world=talk --name=Bravo --bot --route=2 --invulnerable --zone=hub --profile=talk-b >"$D/b.log" 2>&1 &
+  local B=$!
+  wait_log "$D/b.log" "\[quest\] #[0-9]* is talking" || fail "Bravo did not see Alpha talk"
+  stop_client "$A"
+  wait_log "$D/b.log" "\[net\] player left: Alpha" || fail "Bravo did not see Alpha leave"
+  grep -q "entered rootwound" "$D/b.log" && fail "the test is not one: Bravo changed zones first"
+  wait_log "$D/b.log" "\[zone\] in=rootwound" 200 || fail "Bravo did not get to the next zone: $(grep -m1 -A1 "panicked" "$D/b.log")"
+  stop_client "$B"
+  no_errors "$D/b.log" || fail "errors in b"
 }
 
 stage_social() {
@@ -4066,12 +4104,69 @@ stage_coop-input() {
   grep -q "\[input\] focus: .*Bravo" "$L" || fail "the Party window's member button never had focus"
   grep -q "\[zone\] world map opened" "$L" || fail "R3 did not open the world map"
   grep -q "\[trade\] asking Bravo" "$L" || fail "clicking Bravo did not ask to trade"
-  sed -n '/trade window: keyboard/,/trade window: mouse/p' "$L" | grep -q "\[speech\] choice | .* times, offered" || fail "what the keys put into the offer was not read aloud"
+  sed -n '/trade window: keyboard/,/trade window: mouse/p' "$L" | grep -q "\[speech\] value | .* times, offered" || fail "what the keys put into the offer was not read aloud"
+  grep -q "\[speech\] trade | Bravo gives: .* times" "$L" || fail "what Bravo offers was not read aloud"
+  [ "$(grep -c "\[speech\] trade | Bravo gives: " "$L")" = 1 ] || fail "Bravo's one offer was read aloud more than once"
+  ! grep "unnamed focusable control" "$L" || fail "a control without a name"
   grep -q "\[trade\] done with" "$L" || fail "the trade by mouse did not complete"
   grep -q "gave=\[Red Tonic x3\]+0c" "$L" || fail "the mouse offer (the tonics; no coins to give) is not what was traded"
   grep -q "\[party\] ping sent kind=Loot" "$L" || fail "the ping wheel did not send Loot"
   no_errors "$L" || fail "errors in the scripted client"
   no_errors "$D/ib.log" || fail "errors in Bravo"
+}
+
+stage_trade-music() {
+  start_server
+  local C=(--connect="$URL" --world=ci --zone=hub --invulnerable) L="$D/pat.log"
+  # Bravo comes first: the lower id asks.
+  gd --quit-after 9000 -- "${C[@]}" --name=Bravo --bot --route= --trade-test --profile=tm-b >"$D/bravo.log" 2>&1 &
+  local B=$!
+  wait_log "$D/bravo.log" "zone welcome: zone=hub" || fail "Bravo did not get in"
+  gd --quit-after 9000 -- "${C[@]}" --name=Pat --music-give=whistle --speech-log --input-script="$ROOT/scripts/input/trade_music.txt" --profile=tm-a >"$L" 2>&1 &
+  local A=$!
+  wait_log "$L" "\\[input\\] done" 300 || fail "the input script did not finish"
+  wait "$A"
+  stop_client "$B"
+  line() { grep -n "$1" "$L" | head -1 | cut -d: -f1; }
+  local ASKED PLAYED AWAY YES
+  ASKED=$(line "\[trade\] Bravo#[0-9]* asks to trade")
+  PLAYED=$(line "\[input\] state played:.*out=whistle")
+  AWAY=$(line "\[input\] state away:.*out=- ")
+  YES=$(line "\[trade\] accepted #")
+  echo "   asked at line ${ASKED:-?}, notes done ${PLAYED:-?}, away ${AWAY:-?}, yes ${YES:-?}"
+  [ -n "$ASKED" ] && [ -n "$PLAYED" ] && [ -n "$AWAY" ] && [ -n "$YES" ] || fail "a step is missing"
+  [ "$ASKED" -lt "$PLAYED" ] || fail "the invitation did not come before the notes"
+  [ "$AWAY" -lt "$YES" ] || fail "a note accepted the trade"
+  grep -q "\[trade\] declined" "$L" && fail "a note declined the trade"
+  grep -q "\[speech\] trade | .*key open the trade" "$L" || fail "how to answer the invitation was not read aloud"
+  no_errors "$L" || fail "errors in Pat"
+  no_errors "$D/bravo.log" || fail "errors in Bravo"
+  # The other way round: Pat asks, plays while waiting, and Bravo says yes.
+  L="$D/pat2.log"
+  gd --quit-after 9000 -- "${C[@]}" --name=Pat --music-give=whistle --market-coins=5000 --speech-log --input-script="$ROOT/scripts/input/trade_music_ask.txt" --profile=tm-a >"$L" 2>&1 &
+  A=$!
+  wait_log "$L" "zone welcome: zone=hub" || fail "Pat did not get in again"
+  gd --quit-after 9000 -- "${C[@]}" --name=Bravo --bot --route= --trade-test --profile=tm-b >"$D/bravo2.log" 2>&1 &
+  B=$!
+  wait_log "$L" "\\[input\\] done" 300 || fail "the second input script did not finish"
+  wait "$A"
+  stop_client "$B"
+  local OUT OPEN
+  ASKED=$(line "\[trade\] asking Bravo")
+  OUT=$(line "\[music\] took out whistle")
+  AWAY=$(line "\[music\] put away whistle")
+  OPEN=$(line "\[trade\] window open with")
+  echo "   asked at line ${ASKED:-?}, playing ${OUT:-?}, away ${AWAY:-?}, window ${OPEN:-?}"
+  [ -n "$ASKED" ] && [ -n "$OUT" ] && [ -n "$AWAY" ] && [ -n "$OPEN" ] || fail "a step of the second part is missing"
+  [ "$ASKED" -lt "$OUT" ] && [ "$OUT" -lt "$AWAY" ] && [ "$AWAY" -lt "$OPEN" ] || fail "the steps are out of order"
+  grep -q "\[trade\] stopped" "$L" && fail "the trade stopped by itself"
+  grep -q "\[speech\] value | steps of 100$" "$L" || fail "a press on the coins did not make the step larger"
+  grep -q "\[speech\] value | Give 100 coins" "$L" || fail "one tap did not add 100 coins"
+  grep -q "\[speech\] trade | Bravo gives: " "$L" || fail "what Bravo offers was not read aloud"
+  grep -q "\[speech\] trade | Bravo is ready" "$L" || fail "that Bravo is ready was not read aloud"
+  grep -q "\[ui-check\] coins: 0 issue" "$L" || fail "layout issues in the trade window"
+  no_errors "$L" || fail "errors in Pat (asking)"
+  no_errors "$D/bravo2.log" || fail "errors in Bravo (accepting)"
 }
 
 coins_of() { # profile: the coins in its character's save
@@ -4123,6 +4218,246 @@ stage_trade-crash() {
   # (a1 / a3 end in a hard exit: the engine's shutdown complaints there are expected.)
   for l in a2 a4 b1 b3; do no_errors "$D/$l.log" || fail "errors in $l"; done
 }
+
+# Everything there is of an item, and all coins, over the saves of these profiles and the record
+# of world $1 (stop the server first): "coins items" (requests and deliveries still open count
+# once). Fails if anything is still open.
+market_total() { # world item profile...
+  python3 - "$D/worlds" "$XDG_DATA_HOME/godot/app_userdata/coop-action-rpg" "$@" <<'PY'
+import glob, json, sys
+data, users, world, item, *profiles = sys.argv[1:]
+item, coins, n, open_ = int(item), 0, 0, 0
+def add(i):
+    global n
+    i = json.loads(i) if isinstance(i, str) else i
+    if i and i["def"] == item:
+        n += i.get("count", 1)
+for p in profiles:
+    (f,) = glob.glob(f"{users}/characters_{p}/*.json")
+    c = json.load(open(f))["character"]
+    held = c["coop"]["custody"]
+    coins += c["coins"]
+    open_ += len(held["open"])
+    for i in c["bag"] + held["owed"]:
+        add(i)
+(f,) = glob.glob(f"{data}/worlds/w-{world}*/core.json")
+w = json.load(open(f))["data"]
+coins += sum(t["coins"] for t in w["market"]["tills"].values())
+for l in w["market"]["listings"]:
+    add(l["item"])
+for parcels in w["places"].values():
+    for h in parcels:
+        coins += h["goods"]["coins"]
+        for i in h["goods"]["items"]:
+            add(i)
+for p in w["players"].values():
+    open_ += len(p["deliveries"])
+assert open_ == 0, f"{open_} open"
+print(coins, n)
+PY
+}
+
+stage_market() {
+  start_server
+  local C=(--world=mk --bot --route= --invulnerable) A B E
+  # Alpha puts two things up and leaves; then the server dies without a word.
+  gd --quit-after 9000 -- --connect="$URL" "${C[@]}" --zone=rootwound --name=Alpha --market-sell=963:1:200,964:5:80 --profile=mk-a >"$D/a.log" 2>&1 &
+  A=$!
+  wait_log "$D/a.log" "on offer 2 (ours 2)" 300 || fail "Alpha put nothing up"
+  stop_client "$A"
+  kill -KILL "$SERVER_PID"; wait "$SERVER_PID" 2>/dev/null
+  start_server
+  # Two of the same name reach for the cheapest thing at once, with coins for one.
+  gd --quit-after 9000 -- --connect="$URL" "${C[@]}" --zone=hub --name=Bravo --market-coins=100 --market-buy=1 --profile=mk-b >"$D/b.log" 2>&1 &
+  B=$!
+  gd --quit-after 9000 -- --connect="$URL" "${C[@]}" --zone=hub --name=Bravo --market-coins=100 --market-buy=1 --profile=mk-c >"$D/c.log" 2>&1 &
+  E=$!
+  for _ in $(seq 300); do cat "$D/b.log" "$D/c.log" | grep -q "got \`market/bought\`" && break; sleep 0.2; done
+  sleep 3
+  [ "$(cat "$D/b.log" "$D/c.log" | grep -c "got \`market/bought\`: Starsteel Ore x5")" = 1 ] || fail "not exactly one buyer got it"
+  echo "   $(cat "$D/b.log" "$D/c.log" | grep -c "Somebody was faster") buyer(s) came too late"
+  # Alpha is told on coming back, and collects.
+  gd --quit-after 9000 -- --connect="$URL" "${C[@]}" --zone=rootwound --name=Alpha --market-collect --profile=mk-a >"$D/a2.log" 2>&1 &
+  A=$!
+  wait_log "$D/a2.log" "Sold at the market: 1 thing. 80 coins wait for you there" 300 || fail "Alpha was not told"
+  wait_log "$D/a2.log" "got \`market/coins\`: 80 coins, coins=80" 300 || fail "Alpha did not get the coins"
+  wait_log "$D/a2.log" "on offer 1 (ours 1), 0 coins wait" 100 || fail "the rest is not on offer any more"
+  sleep 1
+  stop_client "$A"; stop_client "$B"; stop_client "$E"
+  kill "$SERVER_PID"; wait "$SERVER_PID" 2>/dev/null
+  local T L
+  T=$(market_total mk 964 mk-a mk-b mk-c); L=$(market_total mk 963 mk-a mk-b mk-c)
+  echo "   coins and starsteel: $T; lantern cores: ${L#* }"
+  # (Whoever came too late still filled their purse.)
+  [ "$T" = "200 5" ] && [ "${L#* }" = 1 ] || fail "the saves and the world do not add up"
+  for l in a b c a2; do no_errors "$D/$l.log" || fail "errors in $l"; done
+}
+
+stage_market-crash() {
+  start_server
+  # who dies where: the seller after asking to put up, the buyer after asking / with the thing
+  # saved, the seller after asking for the coins / with the coins saved. The server dies too,
+  # every other time, while they are away.
+  local n=0 step who at A L T
+  for step in sell:asked buy:asked buy:saved collect:asked collect:saved; do
+    n=$((n + 1)); who=${step%:*}; at=${step#*:}
+    local W="mx$n" S=() B=() K=()
+    case $who in sell) S=(--market-crash="$at") ;; buy) B=(--market-crash="$at") ;; collect) K=(--market-crash="$at") ;; esac
+    local C=(--world="$W" --zone=hub --bot --route= --invulnerable)
+    # One after another: each time alone, each time started again if it died.
+    market_turn "s$n" "$at" "on offer 1 (ours 1)" "${S[*]}" --name=Sela --market-sell=964:5:80 --profile="mx-s$n"
+    market_turn "b$n" "$at" "got \`market/bought\`" "${B[*]}" --name=Bram --market-coins=100 --market-buy=1 --profile="mx-b$n"
+    market_turn "k$n" "$at" "got \`market/coins\`" "${K[*]}" --name=Sela --market-collect --profile="mx-s$n"
+    kill "$SERVER_PID"; wait "$SERVER_PID" 2>/dev/null
+    T=$(market_total "$W" 964 "mx-s$n" "mx-b$n") || fail "$step: something is still open"
+    echo "   $step: $T (coins, starsteel)"
+    [ "$T" = "100 5" ] || fail "$step: the saves and the world do not add up"
+    grep -q '"coins": 80' "$XDG_DATA_HOME/godot/app_userdata/coop-action-rpg/characters_mx-s$n/"*.json || fail "$step: the seller does not have the 80 coins"
+    start_server
+  done
+}
+
+# One player's turn at the market of stage market-crash ($C, $W): runs until the log says $3; with
+# a crash flag ($4) first until it dies, then the server is killed as well and both come back.
+market_turn() { # log at pattern "crash flag" client flags...
+  local l=$1 at=$2 want=$3 crash=$4 A; shift 4
+  if [ -n "$crash" ]; then
+    gd --quit-after 9000 -- --connect="$URL" "${C[@]}" "$@" "$crash" >"$D/$l-dies.log" 2>&1 &
+    A=$!
+    wait_log "$D/$l-dies.log" "\\[market\\] test: crashing ($at)" 300 || fail "$l: never got to where it dies"
+    wait "$A"
+    kill -KILL "$SERVER_PID"; wait "$SERVER_PID" 2>/dev/null
+    start_server
+    # (Back without wanting anything new: what it asked for is settled by itself.)
+    local again=() a
+    for a in "$@"; do case $a in --market-*) ;; *) again+=("$a") ;; esac; done
+    gd --quit-after 9000 -- --connect="$URL" "${C[@]}" "${again[@]}" >"$D/$l.log" 2>&1 &
+    A=$!
+    wait_log "$D/$l.log" "\\[store\\] world" 300 || fail "$l: not back"
+    sleep 4
+  else
+    gd --quit-after 9000 -- --connect="$URL" "${C[@]}" "$@" >"$D/$l.log" 2>&1 &
+    A=$!
+    wait_log "$D/$l.log" "$want" 300 || fail "$l: never saw '$want'"
+    sleep 1
+  fi
+  stop_client "$A"
+  no_errors "$D/$l.log" || fail "errors in $l"
+}
+
+stage_chest() {
+  start_server
+  local C=(--world=ch --bot --route= --invulnerable --zone=hub) A B
+  # Bravo has been here once and is away. Alpha puts something in and leaves Bravo a gift.
+  gd --quit-after 400 -- --connect="$URL" "${C[@]}" --name=Bravo --profile=ch-b >"$D/b0.log" 2>&1
+  gd --quit-after 9000 -- --connect="$URL" "${C[@]}" --name=Alpha --chest-put=964:5 --chest-gift=Bravo:963:2 --profile=ch-a >"$D/a.log" 2>&1 &
+  A=$!
+  wait_log "$D/a.log" "Left for them" 300 || fail "no gift left"
+  wait_log "$D/a.log" "It is in the chest" 300 || fail "nothing put in"
+  stop_client "$A"
+  gd --quit-after 9000 -- --connect="$URL" "${C[@]}" --name=Bravo --chest-take=1 --profile=ch-b >"$D/b.log" 2>&1 &
+  B=$!
+  wait_log "$D/b.log" "From Alpha: .*" 300 || fail "Bravo did not get the gift"
+  wait_log "$D/b.log" "Took Starsteel Ore x5 from the chest" 300 || fail "Bravo took nothing"
+  sleep 1
+  stop_client "$B"
+  kill "$SERVER_PID"; wait "$SERVER_PID" 2>/dev/null
+  [ "$(market_total ch 964 ch-a ch-b)" = "0 5" ] && [ "$(market_total ch 963 ch-a ch-b)" = "0 2" ] || fail "the saves and the world do not add up"
+  python3 - "$D"/worlds/worlds/w-ch*/core.json <<'PY' || fail "the log is wrong"
+import json, sys
+log = [(l["name"], l["act"], l["to"]) for l in json.load(open(sys.argv[1]))["data"]["chest_log"]]
+assert log == [("Bravo", "Took", ""), ("Alpha", "Gift", "Bravo"), ("Alpha", "Put", "")] or \
+       log == [("Bravo", "Took", ""), ("Alpha", "Put", ""), ("Alpha", "Gift", "Bravo")], log
+PY
+  # Without storage nothing leaves the bag.
+  start_server --no-store
+  gd --quit-after 900 -- --connect="$URL" "${C[@]}" --name=Alpha --chest-put=964:5 --market-sell=963:1:9 --profile=ch-c >"$D/off.log" 2>&1
+  ! grep -q "\[store\] request" "$D/off.log" || fail "something was handed to a server that keeps nothing"
+  for l in a b off; do no_errors "$D/$l.log" || fail "errors in $l"; done
+}
+
+stage_market-input() {
+  start_server
+  local C=(--connect="$URL" --world=mi --invulnerable) B
+  gd --quit-after 9000 -- "${C[@]}" --zone=rootwound --name=Bea --bot --route= --market-sell=101:1:90,963:1:70,901:4:30 --chest-put=964:5 --profile=mi-b >"$D/mb.log" 2>&1 &
+  B=$!
+  wait_log "$D/mb.log" "It is in the chest" 300 || fail "Bea put nothing up or in"
+  # (She needn't be there.)
+  stop_client "$B"
+  gd --quit-after 9000 -- "${C[@]}" --zone=hub --quest-at="$(hub_at market)" --name=Pat --quest-give=955:9 --market-coins=50 --speech-log --input-script="$ROOT/scripts/input/market.txt" --profile=mi-a >"$D/ma.log" 2>&1
+  local L="$D/ma.log"
+  grep -q "\[input\] done" "$L" || fail "the input script did not finish"
+  grep -q "\[ui\] station opened: Market" "$L" || fail "Up at the stall did not open the market"
+  grep -q "got \`market/bought\`: Red Tonic x4" "$L" || fail "the gamepad did not buy the tonics"
+  grep -q "On offer now for " "$L" || fail "the keyboard put nothing up"
+  grep -q "\[ui\] Market: Now for " "$L" || fail "the mouse did not change the price"
+  grep -q "\[ui\] station closed: Market" "$L" || fail "the gamepad did not close the market"
+  heard() { grep -qE "\[speech\] $1" "$L" || fail "not read aloud: $1"; }
+  heard "focus \| .*, shows [0-9]+ of 3, button"
+  heard "value \| [0-9]+ for [0-9]+ coins?$"
+  heard "value \| [0-9]+ coins?$"
+  heard "station \| Bought Red Tonic 4 times"
+  heard "station \| Now for [0-9]+ coins"
+  ! grep "unnamed focusable control" "$L" || fail "a control without a name"
+  # The chest: Bea's things in it, a part of a stack put in, a gift for her while she is away.
+  L="$D/mc.log"
+  gd --quit-after 9000 -- "${C[@]}" --zone=hub --quest-at="$(hub_at friends_chest)" --name=Pat --speech-log --input-script="$ROOT/scripts/input/chest.txt" --profile=mi-a >"$L" 2>&1
+  grep -q "\[input\] done" "$L" || fail "the chest's input script did not finish"
+  grep -q "\[ui\] Market: Took Starsteel Ore x5 from the chest" "$L" || fail "the gamepad took nothing from the chest"
+  grep -q "\[ui\] Market: It is in the chest" "$L" || fail "the keyboard put nothing in"
+  grep -q "\[ui\] Market: Left for them" "$L" || fail "no gift was left"
+  heard "value \| [0-9]+$"
+  heard "station \| It is in the chest"
+  ! grep "unnamed focusable control" "$L" || fail "a control without a name"
+  ! grep "\[ui-check\]" "$L" | grep -v " 0 issue" || fail "layout issues at the chest"
+  no_errors "$L" || fail "errors at the chest"
+  L="$D/ma.log"
+  ! grep "\[ui-check\]" "$L" | grep -v " 0 issue" || fail "layout issues"
+  no_errors "$L" || fail "errors in the scripted client"
+  no_errors "$D/mb.log" || fail "errors in Bea"
+}
+
+stage_market-one-hand() {
+  start_server
+  local C=(--connect="$URL" --invulnerable) h L K B
+  for h in left_keys right_keys left_pad right_pad; do
+    case "$h" in
+      left_keys) K=("Left hand (keys)" "key W" "key S" "key D" "key W" "key Space" "key E" "key Escape") ;;
+      right_keys) K=("Right hand (keys)" "key Up" "key Down" "key Right" "key Up" "key Enter" "key BracketRight" "key Backspace") ;;
+      left_pad) K=("Left half (gamepad)" "axis 1 -1.0 0.1" "axis 1 1.0 0.1" "axis 0 1.0 0.1" "axis 1 -1.0 0.1" "pad 9" "axis 4 1.0 0.1" "pad 4") ;;
+      right_pad) K=("Right half (gamepad)" "axis 3 -1.0 0.1" "axis 3 1.0 0.1" "axis 2 1.0 0.1" "axis 3 -1.0 0.1" "pad 0" "pad 10" "pad 1") ;;
+    esac
+    sed "s/@layout/${K[0]}/; s/^@open/${K[1]}/; s/^@down/${K[2]}/; s/^@right/${K[3]}/; s/^@up/${K[4]}/; s/^@ok/${K[5]}/; s/^@next/${K[6]}/; s/^@back/${K[7]}/" \
+      "$ROOT/scripts/input/one_hand_market.txt" >"$D/$h.txt"
+    settings_for "mo-$h" '{"access":{"asked":true}}'
+    L="$D/$h.log"
+    gd --quit-after 9000 -- "${C[@]}" --world="mo-$h" --zone=hub --quest-at="$(hub_at market)" --name=Pat --speech-log --input-script="$D/$h.txt" --profile="mo-$h" >"$L" 2>&1
+    grep -q "\[input\] done" "$L" || fail "$h: the script did not finish"
+    # 28 is the fair price of three tonics.
+    grep -q "\[speech\] value | 56 coins" "$L" || fail "$h: one press did not double the price"
+    grep -q "On offer now for 56 coins" "$L" || fail "$h: nothing was put up"
+    grep -q "\[ui\] station closed: Market" "$L" || fail "$h: no way out of the market"
+    ! grep "\[ui-check\]" "$L" | grep -v " 0 issue" || fail "$h: layout issues"
+    no_errors "$L" || fail "$h: errors in the run"
+  done
+  gd --quit-after 9000 -- "${C[@]}" --world=mo-t --zone=hub --name=Bravo --bot --route= --trade-test --profile=mo-b >"$D/bravo.log" 2>&1 &
+  B=$!
+  wait_log "$D/bravo.log" "zone welcome: zone=hub" || fail "Bravo did not get in"
+  L="$D/trade.log"
+  settings_for mo-t '{"access":{"asked":true}}'
+  gd --quit-after 9000 -- "${C[@]}" --world=mo-t --zone=hub --name=Pat --market-coins=5000 --speech-log --input-script="$ROOT/scripts/input/one_hand_trade.txt" --profile=mo-t >"$L" 2>&1
+  stop_client "$B"
+  grep -q "\[input\] done" "$L" || fail "the trade script did not finish"
+  sed -n '/\[input\] no$/,/\[input\] yes$/p' "$L" | grep -q "\[trade\] declined" || fail "Dash did not decline"
+  sed -n '/\[input\] yes$/,$p' "$L" | grep -q "\[trade\] accepted" || fail "Jump did not accept"
+  grep -q "\[speech\] value | steps of 100$" "$L" || fail "no larger step of the coins"
+  grep -q "\[speech\] value | Give 100 coins" "$L" || fail "one push did not add 100 coins"
+  sed -n '/\[input\] coins$/,$p' "$L" | grep -q "\[trade\] cancelled" || fail "no way out of the window"
+  no_errors "$L" || fail "errors in Pat"
+}
+
+# Where a thing of the hub's `place` lines stands, as --quest-at takes it.
+hub_at() { awk -v k="$1" '$1=="place" && $4==k {print $2","$3; exit}' "$ROOT/godot/levels/hub.zone"; }
 
 stage_trade-server() {
   start_server

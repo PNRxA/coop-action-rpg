@@ -9,6 +9,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::appearance::Appearance;
 use crate::items::Rarity;
+use crate::market::{ChestLine, MarketNews, MarketView};
 use crate::store::{
     Delivery, Held, Identity, Place, Proof, PublicId, StoreAnswer, StoreInfo, StoreReq, WorldPage,
     ZoneMemo,
@@ -890,6 +891,13 @@ pub enum ClientMsg {
     AskWorld,
     /// The answer to `ServerMsg::Prove`, right after the `Hello`.
     Proof(Proof),
+    // ---- Protocol v23: the market and the chest (`market.rs`) ----
+    /// Look at the market: answered with `ServerMsg::Market` now and, with `watch`, on every
+    /// change until the next `MarketLook` without.
+    MarketLook { watch: bool },
+    /// Who did what at the friends' chest: answered with `ServerMsg::ChestLog`. (Its contents:
+    /// `StoreLook` at [`crate::market::chest`]; who watches those also gets the log on every change.)
+    ChestLook,
 }
 
 /// Server → client.
@@ -977,6 +985,14 @@ pub enum ServerMsg {
     /// ([`crate::PlayerKey::prove`]) and send `ClientMsg::Proof`.
     Prove {
         nonce: [u8; 32],
+    },
+    // ---- Protocol v23: the market and the chest (`market.rs`) ----
+    Market(MarketView),
+    /// Something of yours was sold, or (on joining) had been sold while you were away.
+    MarketNews(MarketNews),
+    /// Newest first.
+    ChestLog {
+        lines: Vec<ChestLine>,
     },
 }
 

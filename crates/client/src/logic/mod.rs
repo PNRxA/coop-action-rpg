@@ -47,6 +47,7 @@ pub mod level;
 pub mod lodging;
 pub mod loot;
 pub mod marker;
+pub mod market;
 pub mod math;
 pub mod monkey;
 pub mod movement;

@@ -139,6 +139,7 @@ impl Game {
             }
             ServerMsg::Shelf { place, held } => {
                 let mine = place == Place::Player(s.store.who);
+                self.market_on_shelf(&place, &held);
                 s.store.shelves.insert(place, held);
                 if mine {
                     self.store_fetch(s);
@@ -166,9 +167,14 @@ impl Game {
             } => self.lodging_on_stored(s, owner, &name, layout, reason),
             ServerMsg::ZoneMemo(m) if !s.zone.awaiting_welcome => Self::zone_memo_heard(s, m),
             ServerMsg::WorldPage(page) => {
+                self.market_on_page(&page.players);
                 s.store.page = Some(page);
                 self.lodging_page_arrived(s);
                 self.world_page_refresh(s);
+            }
+            msg
+            @ (ServerMsg::Market(_) | ServerMsg::MarketNews(_) | ServerMsg::ChestLog { .. }) => {
+                self.market_on_msg(s, msg)
             }
             _ => {}
         }
@@ -275,6 +281,7 @@ impl Game {
         }
         s.store.waiting.retain(|w| w.id != id);
         if self.store_save(s) {
+            self.market_crash("saved");
             if d.tag == custody::TRADE_TAG {
                 s.coop.trade.crash_test("committed");
             }
@@ -287,7 +294,10 @@ impl Game {
 
     fn store_no_room(&mut self, s: &mut Session) {
         if !std::mem::replace(&mut s.store.told_no_room, true) {
-            s.toast("Something is waiting for you: make room in your bag");
+            self.market_tell(
+                s,
+                "Something is waiting for you: make room in your bag".into(),
+            );
         }
     }
 
@@ -342,6 +352,7 @@ impl Game {
     /// A request has its final answer (saved). If refused, `give` is back in the bag (or owed
     /// until there is room).
     fn store_answered(&mut self, s: &mut Session, op: &StoreOp, give: &Goods, a: &StoreAnswer) {
+        self.market_answered(s, op, a);
         match (op, a) {
             (StoreOp::Put { to, tag, note }, _) if tag.starts_with("lodge/") => {
                 self.lodging_answered(s, to, tag, note, a);
@@ -363,6 +374,7 @@ impl Game {
 
     /// A delivery is in the character (not saved yet: that follows, with whatever changes here).
     fn store_received(&mut self, s: &mut Session, d: &Delivery, items: &[Item]) {
+        self.market_received(s, d, items);
         let from = match d.tag.as_str() {
             "gift" if d.from != s.store.who => format!("From {}", d.from_name),
             // (The trade's own news says it all, if it was agreed in this session.)

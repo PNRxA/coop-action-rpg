@@ -223,7 +223,9 @@ What a new screen, sound or effect owes to players who use the Access page ([SET
    to see (a test fails without the row).
 6. A control that shows only a picture has a name for the voice (`speech::name`; the layout check reports
    `unnamed`), and a list with a cursor of its own says where it is (`speech::choice`).
-7. No hold without a tap in its place (`HoldMode`), no mashing.
+   A button that changes a value elsewhere says the value (`speech::value`); a screen built anew by itself calls
+   `speech::rebuilt`, so that the focus is not read again.
+7. No hold without a tap in its place (`HoldMode`), no mashing: large numbers have large steps.
 8. Actions, not buttons: prompts from `glyphs::prompt_row`, nothing fixed to a key or a pad button. In
    play ask `nodes::hands` (`just_pressed`, `pressed`, `list_step`, `back`), not `Input`: it knows the
    ability modifier, the taps and the one-handed layouts.
@@ -255,7 +257,7 @@ What a new screen, sound or effect owes to players who use the Access page ([SET
   `map_waypoint_full`, `map_party_full`: made-up party and quests, the save is not touched), the World page (`world_*`: 60 made-up players with the longest names, not kept, and every trouble a server can have), the pause menu as it is online (`pause_menu_online`), a refused join (`front_play_refused`), the Sounding well and a landing vote, the trial board, shop and bell, pause, Help, the
   emote wheel, chat, a hint card, every tab of the dev menu with searches, the console with
   its log, help and options, the DEV marker, a trial's tracker and results, event results, a busy HUD with a boss bar, a world event, a party of eight, toasts, a
-  quest banner and chat, the inspect panel on a made-up player beside us, and the lodging
+  quest banner and chat, the inspect panel on a made-up player beside us, a trade at its fullest (`trade_window*`, `hud_trade_invitation`: made-up bag and offers), and the lodging
 screens (door, cart, room, ledger, edit mode, trophies, guest book); the quest tracker,
   quest banners and hint cards step aside while it is open), checks each and saves `DIR/<screen>.png` when there is a display.
   `--ui-tour-pad` uses gamepad prompts; `--ui-tour-scale=N` captures the whole N x window;
@@ -265,7 +267,7 @@ screens (door, cart, room, ledger, edit mode, trophies, guest book); the quest t
   The smoke stage `ui-audit` (group `core`) runs it headless with key and pad prompts, at 125 %
   and 150 %, with larger text, with larger text + 150 % + high contrast, with the largest text, with the plain typeface, with
   that and larger text, and with it, the largest text, 150 % and high contrast; it fails on any
-  issue. Result: 0 issues in each of the ten runs (137 screens each).
+  issue. Result: 0 issues in each of the ten runs (187 screens each).
 - Input scripts can run the check with `check <name>`; any shot flag (`--party-shots`,
   `--skills-shot`, ...) runs it on each capture with `--ui-check`.
 - `scripts/ui_contrast.py <dir>` (colours read from `theme.rs`) measures text contrast on captures (median and worst

@@ -234,6 +234,13 @@ impl NetClient {
     fn hand_over(&self, out: Outgoing) {
         match out {
             Outgoing::Msg(m) => {
+                if matches!(m, ClientMsg::SetZone { .. }) {
+                    // What was said last of the old zone and is not sent yet never is: sent after
+                    // this, the server would take it for the new one (where we stand, and the
+                    // health of its foes).
+                    let _ = self.state.send(None);
+                    let _ = self.entities.send(None);
+                }
                 let _ = self.reliable.send(m);
             }
             Outgoing::State(s) => {
@@ -580,6 +587,33 @@ pub fn friendly_reason(raw: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// The network thread takes what is ready in any order: a position of the old zone sent after
+    /// `SetZone` would stand in the new one, and an ally who travels to us would land there.
+    #[test]
+    fn nothing_of_the_old_zone_is_sent_after_leaving_it() {
+        let (reliable, mut sent) = tmpsc::unbounded_channel();
+        let (state, state_rx) = watch::channel(None);
+        let (entities, entities_rx) = watch::channel(None);
+        let (_events_tx, events) = mpsc::channel();
+        let c = NetClient {
+            reliable,
+            state,
+            entities,
+            events,
+            sim: RefCell::default(),
+        };
+        c.hand_over(Outgoing::State(PlayerState::default()));
+        c.hand_over(Outgoing::Entities(Vec::new()));
+        c.hand_over(Outgoing::Msg(ClientMsg::Clock { sent: 1.0 }));
+        assert!(state_rx.borrow().is_some() && entities_rx.borrow().is_some());
+        c.hand_over(Outgoing::Msg(ClientMsg::SetZone { zone: "a".into() }));
+        assert!(state_rx.borrow().is_none() && entities_rx.borrow().is_none());
+        c.hand_over(Outgoing::State(PlayerState::default()));
+        assert!(state_rx.borrow().is_some(), "the new zone's are");
+        assert!(matches!(sent.try_recv(), Ok(ClientMsg::Clock { .. })));
+        assert!(matches!(sent.try_recv(), Ok(ClientMsg::SetZone { .. })));
+    }
 
     #[test]
     fn a_version_refusal_says_who_must_update() {

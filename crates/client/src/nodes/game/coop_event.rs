@@ -1262,6 +1262,14 @@ impl Game {
         }
     }
 
+    /// Someone else runs the zone now: they hear how far the event is, in case they came too late
+    /// to know. (Whoever is further along is right: `Progress::merge`.)
+    pub(super) fn wev_on_new_authority(&mut self, s: &mut Session) {
+        if (s.coop.wev.active.as_ref()).is_some_and(|a| !a.away && a.synced) {
+            Self::wev_send_state(s);
+        }
+    }
+
     /// The authority's state.
     #[allow(clippy::too_many_arguments)]
     pub(super) fn wev_on_state(

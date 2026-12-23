@@ -131,7 +131,7 @@ what another preset that is on wants too. "Reset page" on Quick start puts back 
 | **Reading** | | |
 | Plain typeface | Off / On | Smooth letters in place of the pixel ones; needs 1280x720. |
 | Messages stay | 100 / 150 / 200 / 300 % | Everything that goes by itself: feed, chat and bubbles, toasts, quest, boss and zone banners, tips, barks, event and trial results, captions, and the time until the quest tracker folds (`notices::secs`). |
-| Read aloud, Reading speed | Off / On, 50 to 300 % (100 %) | The system's voice reads the control in focus with its value and its explanation, what an arrow changed, screen titles, dialogue and its choices, tips, messages, banners, prompts, low health, joining a server and why it failed (`nodes/speech.rs`). Closing a dialogue or a sign ends its text. Its volume is under Audio, *Listen* says one sentence. Silent where there is no voice (Linux needs speech-dispatcher); with a screen reader running the menus are left to that. `--speech-log` writes what would be said. |
+| Read aloud, Reading speed | Off / On, 50 to 300 % (100 %) | The system's voice reads the control in focus with its value and its explanation, what an arrow changed, screen titles, dialogue and its choices, tips, messages, banners, prompts, low health, what a station answers, an invitation to trade and what the other one offers, joining a server and why it failed (`nodes/speech.rs`). Closing a dialogue or a sign ends its text. Its volume is under Audio, *Listen* says one sentence. Silent where there is no voice (Linux needs speech-dispatcher); with a screen reader running the menus are left to that. `--speech-log` writes what would be said. |
 | **Hands** | | In full: [CONTROLS.md](CONTROLS.md#taps-in-place-of-holds). |
 | Layout of the keys, of the pad | Standard / Left hand / Right hand (pad: left half, right half) | Sets every binding of that device ([CONTROLS.md](CONTROLS.md#playing-with-one-hand)) and turns on what "Easier on the hands" does. Bindings of your own stay among the choices ("Your own") until the game is closed; "Reset page" leaves them alone. |
 | Hold to keep attacking | Off / On | Attack repeats while held; the special is on *Charged attack* then. |
@@ -229,7 +229,8 @@ fixed unless the last list says otherwise.
 11. Nothing was spoken, and many buttons had no name; the comfort options were spread over four tabs.
 
 Still open: the quick bar can hide floor spikes at 150 %; the map's marks and names
-do not grow with the UI scale when many zones are known; in a trade the other's changes are not read aloud.
+do not grow with the UI scale when many zones are known; an invitation to
+trade waits 20 s whatever *Messages stay* says (the one who asks gives up then).
 
 ## What could not be checked here
 
