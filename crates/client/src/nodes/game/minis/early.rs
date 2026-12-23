@@ -13,8 +13,8 @@ use crate::nodes::{audio, theme};
 
 #[derive(Default)]
 pub struct State {
-    /// Our coins in a Tollbar's slot, and whose.
-    toll: Option<(EntityId, u32)>,
+    /// Whose box holds our coins (`Character::toll_held`).
+    toll: Option<EntityId>,
 }
 
 /// Coins that fall out of it can be picked up after this long (s).
@@ -39,9 +39,14 @@ impl Game {
         s.zone.lighting.set_dark(dark);
     }
 
-    /// Every client looks after its own coins: whoever strikes it down, they come back doubled.
+    /// Every client looks after its own coins: whoever strikes it down, they come back doubled. The
+    /// first half goes straight back into the purse, only the gift on top lies on the ground.
     fn toll_tick(&mut self, s: &mut Session) {
-        let Some((id, n)) = s.minis.early.toll else {
+        let Some(id) = s.minis.early.toll else {
+            // (Left in the box when the game last stopped.)
+            if self.character.toll_held > 0 {
+                self.minis_early_leave(s);
+            }
             return;
         };
         let how = s.enemies.get(&id).map(|e| {
@@ -51,9 +56,10 @@ impl Game {
         match how {
             Some((false, _, feet)) => {
                 s.minis.early.toll = None;
-                self.spawn_drops(s, feet, vec![Drop::Coins(n * 2)], PAID_DELAY);
+                let n = self.character.take_toll_back();
+                self.spawn_drops(s, feet, vec![Drop::Coins(n)], PAID_DELAY);
                 s.rpg.hud.push(
-                    &format!("The toll box bursts: {} coins", n * 2),
+                    &format!("The toll box bursts: your {n} coins, and {n} more"),
                     theme::COL_COIN,
                 );
                 godot::global::godot_print!("[mini] toll of {n} paid back doubled");
@@ -66,10 +72,11 @@ impl Game {
 
     /// What it still holds comes back as it was.
     pub(super) fn minis_early_leave(&mut self, s: &mut Session) {
-        let Some((_, n)) = s.minis.early.toll.take() else {
+        s.minis.early.toll = None;
+        let n = self.character.take_toll_back();
+        if n == 0 {
             return;
-        };
-        self.character.coins = self.character.coins.saturating_add(n);
+        }
         s.rpg
             .hud
             .push(&format!("{n} coins of toll returned"), theme::COL_COIN);
@@ -93,15 +100,17 @@ impl Game {
         let Some((id, at)) = taker.filter(|_| n > 0) else {
             return;
         };
-        self.character.coins -= n;
-        let had = s.minis.early.toll.map_or(0, |(_, n)| n);
-        s.minis.early.toll = Some((id, had + n));
+        self.character.pay_toll(n);
+        s.minis.early.toll = Some(id);
         let from = s.player.bind().feet() - V2::new(0.0, 16.0);
         s.combat.fx.bind_mut().coins_fly(from, at);
         audio::play_at(crate::logic::audio::ev::COIN, from);
         s.rpg
             .hud
             .push(&format!("Old Tollbar takes {n} coins"), theme::bad());
-        godot::global::godot_print!("[mini] toll of {n} taken ({} held)", had + n);
+        godot::global::godot_print!(
+            "[mini] toll of {n} taken ({} held)",
+            self.character.toll_held
+        );
     }
 }

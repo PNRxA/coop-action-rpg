@@ -145,6 +145,9 @@ pub struct Character {
     /// Once-only rewards that found no room in the bag or the stash; handed over as soon as there is
     /// some ([`Character::take_owed`]). A defaulted field within save v5.
     pub minis_owed: Vec<Item>,
+    /// Coins of ours in Old Tollbar's box: out of the purse, not lost. Saved with it, so a session that
+    /// ends in the middle of the fight, however, costs nothing ([`Character::take_toll_back`]).
+    pub toll_held: u32,
 }
 
 /// Result of using a kit item (Lorestone, movement unlock) from the bag.
@@ -195,6 +198,7 @@ impl Character {
             minis_beaten: BTreeMap::new(),
             minis_met: BTreeSet::new(),
             minis_owed: Vec::new(),
+            toll_held: 0,
         };
         for def in [101, 301, 401] {
             let it = Item::new(def, 1);
@@ -396,6 +400,20 @@ impl Character {
         self.bag.add(item)?;
         self.unlock_look(&look);
         Ok(())
+    }
+
+    /// `n` coins go from the purse into the toll box.
+    pub fn pay_toll(&mut self, n: u32) {
+        let n = n.min(self.coins);
+        self.coins -= n;
+        self.toll_held = self.toll_held.saturating_add(n);
+    }
+
+    /// What the toll box holds goes back into the purse: how much.
+    pub fn take_toll_back(&mut self) -> u32 {
+        let n = std::mem::take(&mut self.toll_held);
+        self.coins = self.coins.saturating_add(n);
+        n
     }
 
     /// Puts what is owed ([`Self::minis_owed`]) into the bag as far as there is room; what went in.

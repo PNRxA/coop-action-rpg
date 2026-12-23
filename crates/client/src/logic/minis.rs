@@ -918,6 +918,26 @@ mod tests {
         assert_eq!(c.bag.count_of(relic.def), 1);
     }
 
+    /// A crash with coins in the toll box: whichever moment was saved, purse and box add up.
+    #[test]
+    fn coins_in_the_toll_box_outlive_the_game() {
+        let mut c = Character::new("Payer");
+        c.coins = 500;
+        c.pay_toll(10);
+        c.pay_toll(12);
+        assert_eq!((c.coins, c.toll_held), (478, 22));
+        let mut c = Character::from_json(&c.to_json()).unwrap();
+        assert_eq!(c.take_toll_back(), 22);
+        assert_eq!((c.coins, c.toll_held, c.take_toll_back()), (500, 0, 0));
+        // Never more than there is; and a save from before has an empty box.
+        c.pay_toll(9_999);
+        assert_eq!((c.coins, c.toll_held), (0, 500));
+        let mut v: serde_json::Value = serde_json::from_str(&c.to_json()).unwrap();
+        let old = v.pointer_mut("/character").unwrap().as_object_mut();
+        assert!(old.unwrap().remove("toll_held").is_some());
+        assert_eq!(Character::from_json(&v.to_string()).unwrap().toll_held, 0);
+    }
+
     // -- the zone's memory -----------------------------------------------------------------------
 
     /// What a zone picked up from memory makes of a foe's snapshot.

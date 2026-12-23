@@ -394,6 +394,8 @@ pub struct Pilot {
     /// The marks of the mini-boss's move, as last drawn (they go out as the blow falls).
     /// Where the fight is, the height of its floor, and whether we are up there.
     level: Option<(V2, f32, bool)>,
+    /// Swam this lately (s): there is deep water over the bed we stand on.
+    wet_t: f32,
     marks: Vec<Danger>,
     /// Range factor for the next swing.
     range_k: f32,
@@ -451,6 +453,7 @@ impl Pilot {
             mini_judged: None,
             sprung: false,
             level: None,
+            wet_t: 0.0,
             marks: Vec::new(),
             range_k,
             tapped: false,
@@ -512,6 +515,7 @@ impl Pilot {
     pub fn tick(&mut self, v: &View, nav: &mut Nav, o: &Order) -> Keys {
         let k = self.keys(v, nav, o);
         let k = self.mind_the_edge(v, nav, o, k);
+        let k = self.dive(v, o, k);
         self.finish(k)
     }
 

@@ -153,6 +153,25 @@ fn sluicejaw_goes_with_the_tide() {
     assert!((148..=151).contains(&(hp - b.hp)), "{}", hp - b.hp);
 }
 
+/// Whoever floats over it at high water is answered: it neither wards itself nor falls asleep, whole
+/// again, because of the tide; and nobody shoots it from up there for nothing.
+#[test]
+fn sluicejaw_answers_a_swimmer_right_above_it() {
+    for (dx, up) in [(0.0, 60.0), (0.0, 108.0), (20.0, 108.0), (-45.0, 90.0)] {
+        let mut w = hall(200.0);
+        w.water = Some(1.0);
+        let mut b = awake("sluicejaw", &mut w, V2::new(60.0, 0.0));
+        let mut shots = 0;
+        for _ in 0..40 * 60 {
+            let t = w.pos + V2::new(dx, -up);
+            tick(&mut w, &mut b, t);
+            assert!(engaged(&b) && !warded(&b), "{dx} {up}");
+            shots += u32::from(b.mode == Mode::Attack && b.n == AttackId::Barrage);
+        }
+        assert!(shots > 60, "{dx} {up}: {shots}");
+    }
+}
+
 #[test]
 fn without_a_basin_sluicejaw_brings_its_own_tide() {
     let mut w = hall(200.0);

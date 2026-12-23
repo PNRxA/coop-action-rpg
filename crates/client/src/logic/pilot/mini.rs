@@ -137,6 +137,24 @@ impl Pilot {
         k
     }
 
+    /// Carried over a mini-boss by the tide: down to it and down there, as a player who holds Down.
+    /// (Afloat beside it Down is let go for the blow, which would go under us.)
+    pub(super) fn dive(&mut self, v: &View, o: &Order, mut k: Keys) -> Keys {
+        self.wet_t = if v.swimming { 4.0 } else { self.wet_t - v.dt };
+        if o.floor_of.is_none() || v.ranged.is_some() || self.wet_t <= 0.0 || k.jump {
+            return k;
+        }
+        let Some(f) = v.foes.iter().find(|f| f.mini && f.alive) else {
+            return k;
+        };
+        if v.on_floor {
+            k.down = true;
+        } else if v.swimming {
+            k.down = f.feet.y - v.feet.y > 24.0 || !k.attack;
+        }
+        k
+    }
+
     /// A body that comes along the floor: through it with a dash, or over it.
     fn pass_body(&mut self, v: &View, f: &Foe) -> Option<Keys> {
         let line = self.marks.iter().find_map(|d| match d {

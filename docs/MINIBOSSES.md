@@ -72,7 +72,7 @@ The rules are in `logic/minis.rs` (tested without the engine), what a session do
 
 | Id | Key | Name | Zone (level) | Moves | Only its own | Reward |
 | --- | --- | --- | --- | --- | --- | --- |
-| 40 | `tollbar` | Old Tollbar | `mossgate_walk` (3) | a `cleave` 0.60 s, b `hail` 0.65 s, c `own` 0.80 s | Takes toll: a blow of its raised bar (move c, an overhead smash) also knocks coins out of your purse (2 %, at most 4 x zone level). It keeps them in its slot and pays every one back, doubled, when it falls (kept per player, locally). | Bent Toll Penny (relic) |
+| 40 | `tollbar` | Old Tollbar | `mossgate_walk` (3) | a `cleave` 0.60 s, b `hail` 0.65 s, c `own` 0.80 s | Takes toll: a blow of its raised bar (move c, an overhead smash) also knocks coins out of your purse (2 %, at most 4 x zone level). It keeps them in its slot and pays every one back, doubled, when it falls (kept per player, in the save: a fight that ends any other way, a crash too, gives them back). | Bent Toll Penny (relic) |
 | 41 | `tangle` | Mother Tangle | `rootwound` (5) | a `cleave` 0.65 s, b `downpour` 0.80 s, c `own` 0.70 s | Drinks deep: her roots glow and she gets back 4 % of Max HP every half second for 2.6 s, unless three blows land meanwhile: then she chokes and lies open (stun). | Tangleroot Switch (gear) |
 | 42 | `clapper` | The Cracked Bell | `sunken_belfry` (8) | a `vault` 0.60 s, b `nova` 0.80 s, c `own` 0.60 s | A bell rings: side hits on its bronze do 40 %, but a down-slash (or a shot from above) on its crown rings it silly: stunned for 2.2 s, once in 7 s. Move c: it spins on its rim across the floor. | Cracked Clapper (relic) |
 | 43 | `siphon` | Old Siphon | `ivy_cistern` (10) | a `barrage` 0.60 s, b `quake` 0.70 s, c `own` 0.80 s | Draught: sucks air in for 1.8 s and pulls everyone in front of it towards its mouth, then bites. Run or dash against it, or be behind it. It hiccups afterwards (open). | Siphon Waders (gear) |
@@ -183,7 +183,7 @@ each; *lost*: not beaten within 300 s, falls off the shelf and fresh starts incl
 | 50 | The Salt Widow | 73, 76 | 102, 72 |
 | 50 | The Figurehead | 66, 77 | 63, 61 |
 | 50 | The Ferrymaster | 72 (1 fall), 51 (1 fall) | 45, 65 (1 fall) |
-| 50 | Sluicejaw | lost, 54 | lost, lost |
+| 50 | Sluicejaw | 110, 123, 85 (1 fall) | 68 |
 | 50 | Diver Nought | 84, 72 (1 fall) | 85, 90 |
 | 50 | The Stairwright | 88, 88 | 123, lost |
 | 50 | The Upstairs Neighbour | 47, 76 | 93, 98 |
@@ -192,7 +192,9 @@ each; *lost*: not beaten within 300 s, falls off the shelf and fresh starts incl
 | 50 | Deadweight | 62, 56 | 69, 77 (1 fall) |
 
 Two players: Old Tollbar 39, Old Siphon 60, The Snuffer 108, Foreman Grist 62, Cantor Nine 44, The Salt Widow 58, Deadweight 40 s. Four: Old Tollbar 28, Foreman Grist 54, Cantor Nine 40, Deadweight 35 s.
-At high water the bot floats over Sluicejaw and hardly strikes it: how hard it is for a person is not known.
+Sluicejaw is measured in real time (the tide goes by the wall clock). At high water it shoots straight up at whoever floats over it, so the tide never
+makes it ward itself or fall asleep; holding Down one sinks to it and stays on the bed, its gates shut but for the breath after a move. The bow's run is from before
+it lost 15 % of its health.
 Wheeze's wind sends a bow back down now and then.
 The focuses (six mini-bosses, one run each, 240 s): 16 of 18 won, in 40 to 127 s; the wisplamp lost to the Weathercock and the censer to Deadweight.
 

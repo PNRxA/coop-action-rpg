@@ -17,7 +17,7 @@
 # players' weapons in turn: `melee`, the simplest of a class (bow, hammer...) or an item name as the
 # game writes it, "short blade" too; default melee), GEAR=forged, SKILL (competent | good | novice), LEVEL (instead of the
 # zone's, 50 at most), NEAR=1 (set down beside it instead of walking there: only the fight), DEBUG=1, SERVER (relay binary). Solo runs use --fixed-fps 60 (as fast as the CPU
-# allows); parties run in real time against their own relay.
+# allows; Sluicejaw's in real time, for the tide's sake); parties run in real time against their own relay.
 set -uo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$ROOT" || exit 1
@@ -65,6 +65,9 @@ one() {
   LV="${LEVEL:-$LV}"
   local D="$OUT/$K-${WEAPON//[, ]/_}-$N-s$SEED"
   rm -rf "$D"; mkdir -p "$D"
+  # (The tide goes by the wall clock: a fight in it at the CPU's pace would be mostly high water.)
+  local PACE=(--fixed-fps 60)
+  [ "$K" = sluicejaw ] && PACE=()
   local P=(--pilot="$SKILL" --pilot-level="$LV" --pilot-mini="$SECS")
   [ -n "${GEAR:-}" ] && P+=(--pilot-gear="$GEAR")
   [ -n "${NEAR:-}" ] && P+=(--pilot-mini-near)
@@ -75,7 +78,7 @@ one() {
     W="$(weapon_flag "${WS[0]}")"
     [ -n "$W" ] && P+=("$W")
     XDG_DATA_HOME="$D/xdg/data" XDG_CONFIG_HOME="$D/xdg/config" XDG_CACHE_HOME="$D/xdg/cache" \
-      timeout $((SECS * 2 + 300)) "$GODOT" --headless --fixed-fps 60 --path godot -- \
+      timeout $((SECS * 2 + 300)) "$GODOT" --headless "${PACE[@]}" --path godot -- \
       --solo --zone="$ZONE" "${P[@]}" --pilot-seed="$SEED" --profile=m >"$D/c0.log" 2>&1
   else
     "$SERVER" --bind 127.0.0.1 --port "$PORT" >"$D/server.log" 2>&1 &
