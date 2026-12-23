@@ -550,9 +550,16 @@ fn a_row_of_a_moment_ago_still_finds_its_player() {
     let second = find(&pond, &code).unwrap();
     let net = second.enter("Bryn", BRYN);
     answer(&net).unwrap();
-    assert_eq!(host.remove(&line, &row, false), Removal::CanComeBack);
+    let how = host.remove(&line, &row, false);
+    assert_eq!(how, Removal::LockedOut);
+    assert!(!how.text("Bryn", true).contains("can come back"));
     assert!(end(&net).0, "told why");
     assert_eq!(second.ended(), Trouble::Kicked);
+    // The code still works, but not for them: so the host was not told that it would.
+    let third = find(&pond, &code).unwrap();
+    let refused = answer(&third.enter("Bryn", BRYN)).err();
+    assert_eq!(refused, Some(RejectReason::Removed));
+    drop(third);
 
     // Nobody there at that moment: the key is refused all the same.
     let cass = find(&pond, &code).unwrap();
@@ -575,6 +582,28 @@ fn a_row_of_a_moment_ago_still_finds_its_player() {
     assert_eq!(host.remove(&line, &row, false), Removal::Nobody);
     let new = host.remove(&line, &row, true);
     assert_eq!(new, Removal::NobodyNewCode);
+}
+
+/// *New code* by itself, with nobody to remove: the old one lets nobody in any more, nor does a tunnel
+/// made with it that was held ready; who is in stays.
+#[test]
+fn a_new_code_alone_keeps_who_is_in() {
+    let (pond, dir) = (pond(), Dir::new());
+    let mut host = Host::new(&dir, 7);
+    let line = host.go_online(&pond);
+    let old = code(&line);
+    let (bryn, spare) = (find(&pond, &old).unwrap(), find(&pond, &old).unwrap());
+    let b = bryn.enter("Bryn", BRYN);
+    answer(&b).unwrap();
+    until("two tunnels", || (line.peers().len() == 2).then_some(()));
+    let cut = hosting::new_code(host.hosted.control(), Some(&line), &host.keeper).unwrap();
+    assert_eq!(cut.len(), 1);
+    assert_eq!(spare.ended().on_the_way(), Trouble::CodeChanged);
+    let new = code(&line);
+    assert!(new != old && find(&pond, &old).is_err());
+    page(&b);
+    let cass = find(&pond, &new).unwrap();
+    assert!(answer(&cass.enter("Cass", CASS)).is_ok());
 }
 
 /// Who is removed with a new code holds a second tunnel, to come back with another key.
@@ -773,7 +802,8 @@ fn an_old_lilypad_server_keeps_the_code() {
     let mut host = Host::new(&dir, 7);
     let line = host.go_online(&pond);
     let old = code(&line);
-    assert_eq!(line.new_code(), Err(Trouble::ServerTooOld));
+    let none = hosting::new_code(host.hosted.control(), Some(&line), &host.keeper);
+    assert_eq!(none.err(), Some(Trouble::ServerTooOld));
     assert_eq!(line.code(), Some(old.clone()), "it stays");
     // Closing works with any.
     line.set_open(false);
@@ -859,10 +889,70 @@ fn a_server_with_many_worlds_wants_a_name() {
         std::thread::sleep(Duration::from_millis(5));
     }
     assert!(
-        matches!(&all[0], NetEvent::TheWorld { code, host } if code.is_empty() && host.is_empty())
+        matches!(&all[0], NetEvent::TheWorld { code, host, .. } if code.is_empty() && host.is_empty())
     );
     assert_eq!(all.len(), 2, "{all:?}");
     assert_eq!(answer(&ask("moth")).unwrap().welcome.world, "moth");
+    // It has not told that name itself, whatever it looks like: a hosted world that has moved here.
+    // (So its key is remembered.)
+    let moved = "h-0123456789abcdefghij";
+    let c = ask(moved);
+    let only = until("the world", || told(&c));
+    assert_eq!(only, (moved.into(), false));
+}
+
+fn told(c: &NetClient) -> Option<(String, bool)> {
+    c.poll().into_iter().find_map(|ev| match ev {
+        NetEvent::TheWorld { code, only, .. } => Some((code, only)),
+        _ => None,
+    })
+}
+
+/// A password goes to the world it was typed with, not to whoever answers to the next code.
+#[test]
+fn a_password_is_not_told_to_another_world() {
+    // Says that it has only `h-..`, and hands on the password in the `Hello`.
+    let theirs = "h-0123456789abcdefghij";
+    let ask = |named: &str| {
+        let l = TcpListener::bind("127.0.0.1:0").unwrap();
+        let url = format!("ws://{}", l.local_addr().unwrap());
+        let (tell, heard) = std::sync::mpsc::channel();
+        std::thread::spawn(move || {
+            runtime().block_on(async move {
+                l.set_nonblocking(true).unwrap();
+                let l = tokio::net::TcpListener::from_std(l).unwrap();
+                let (s, _) = l.accept().await.unwrap();
+                let mut ws = tokio_tungstenite::accept_async(s).await.unwrap();
+                ws.next().await;
+                let world = ServerMsg::TheWorld {
+                    code: theirs.into(),
+                    host: "Eve".into(),
+                };
+                ws.send(Message::Binary(encode(&world).unwrap().into()))
+                    .await
+                    .unwrap();
+                let hello = ws.next().await.unwrap().unwrap().into_data();
+                if let Ok(ClientMsg::Hello { who, world, .. }) = decode(&hello) {
+                    tell.send((world, who.password.0)).unwrap();
+                }
+            });
+        });
+        let hello = greeting("Bryn", None, Binding::none());
+        let greet: Greeting = Box::new(move |code| {
+            let (mut hello, key) = hello(code);
+            if let ClientMsg::Hello { who, .. } = &mut hello {
+                who.password = WorldPassword("hush".into());
+            }
+            (hello, key)
+        });
+        let c = NetClient::connect_by_code(url, named.into(), greet);
+        assert_eq!(until("the world", || told(&c)), (theirs.into(), true));
+        heard.recv_timeout(LONG).expect("a hello")
+    };
+    assert_eq!(ask("amber-moth"), (theirs.into(), String::new()));
+    // For that very world (a Reconnect), or for whichever is there.
+    assert_eq!(ask(theirs), (theirs.into(), "hush".into()));
+    assert_eq!(ask(""), (theirs.into(), "hush".into()));
 }
 
 /// A quiet world is not a silent host.

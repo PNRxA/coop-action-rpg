@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Tests for release.py, with a stand-in for gh: nothing here talks to GitHub."""
+import ast
 import io
 import json
 import os
@@ -349,6 +350,21 @@ class OnlineServer(unittest.TestCase):
         off = smoke.index("\nexport LILYPAD_SERVER=off\n")
         self.assertLess(smoke.index("cargo build -p coop-client"), off)
         self.assertLess(off, smoke.index("\nstage_solo() {"))
+
+    def test_no_test_of_the_server_can_ask_it(self):
+        """Built with its feature `lilypad`, the server asks whatever the shell has."""
+        for file in sorted((REPO / "crates/server/tests").glob("*.rs")):
+            for start in file.read_text().split("CARGO_BIN_EXE_coop-server")[1:]:
+                self.assertIn("LILYPAD_SERVER", start.split(".spawn()")[0], file.name)
+
+
+class Scripts(unittest.TestCase):
+    def test_nothing_newer_than_a_macs_own_python(self):
+        """3.9: there `Path.write_text` can't be told the line ends."""
+        for file in sorted((REPO / "scripts").glob("*.py")):
+            for node in ast.walk(ast.parse(file.read_text())):
+                if isinstance(node, ast.Call) and getattr(node.func, "attr", "") == "write_text":
+                    self.assertNotIn("newline", [k.arg for k in node.keywords], file.name)
 
 
 if __name__ == "__main__":

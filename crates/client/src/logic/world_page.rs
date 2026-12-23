@@ -6,7 +6,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use coop_protocol::{
     Appearance, KnownPlayer, MAX_NAME_LEN, PartyMember, PlayerId, PublicId, StoreInfo, StoreState,
-    WorldPage,
+    WorldPage, normalize_world_code,
 };
 
 use super::dev::snapshot::civil;
@@ -107,6 +107,21 @@ pub fn about(state: StoreState) -> &'static str {
             "The server can't read what it kept of this world. It left the files alone; what \
              happens now is gone when the last player leaves. Whoever runs the server can help."
         }
+    }
+}
+
+/// The same for a world hosted from inside a game, ours or a friend's, where it is different: there
+/// the server is somebody's computer, and stops with their game.
+pub fn about_hosted(state: StoreState) -> &'static str {
+    match state {
+        StoreState::Kept => {
+            "This world is kept on the host's computer. It is open only while they host it."
+        }
+        StoreState::Off => {
+            "This world isn't kept: it is gone when the host stops. Your character is saved on \
+             your own machine either way."
+        }
+        s => about(s),
     }
 }
 
@@ -311,6 +326,14 @@ pub fn password_of(typed: &str) -> Option<&str> {
         .filter(|p| !p.is_empty())
 }
 
+/// The password in it that is for the world `code`, where the player got to: none if they named
+/// another one, whose password is nobody's business there. (No code typed: whichever is there.)
+pub fn password_for<'a>(typed: &'a str, code: &str) -> Option<&'a str> {
+    let named = code_of(typed).trim();
+    let meant = named.is_empty() || normalize_world_code(named) == code;
+    password_of(typed).filter(|_| meant)
+}
+
 /// The field with a new code: a password typed since `last` (the world joined before) stays; the
 /// one of that other world doesn't lock the new one.
 pub fn with_new_code(field: &str, last: &str, code: &str) -> String {
@@ -328,6 +351,22 @@ mod tests {
     const NOW: u64 = 1_797_916_323;
     const H: u64 = 3600;
     const D: u64 = 86_400;
+
+    #[test]
+    fn a_password_is_for_the_world_it_was_typed_with() {
+        assert_eq!(password_for("Amber Moth#hush", "amber-moth"), Some("hush"));
+        assert_eq!(password_for("#hush", "amber-moth"), Some("hush"));
+        assert_eq!(password_for("amber-moth#hush", "h-0123"), None);
+        assert_eq!(password_for("amber-moth", "amber-moth"), None);
+    }
+
+    #[test]
+    fn a_hosted_world_is_not_on_a_server_that_goes_on() {
+        let kept = about_hosted(StoreState::Kept);
+        assert!(kept.contains("only while they host it"), "{kept}");
+        assert!(about_hosted(StoreState::Off).contains("when the host stops"));
+        assert_eq!(about_hosted(StoreState::Full), about(StoreState::Full));
+    }
 
     #[test]
     fn last_seen_in_words() {

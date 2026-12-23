@@ -202,6 +202,7 @@ impl Session {
         Some(Trip {
             target: self.online.target.clone()?,
             world: self.world_typed.clone(),
+            told: self.online.told,
         })
     }
 
@@ -1826,9 +1827,9 @@ impl Game {
                 self.music_on_clock(s, sent, server_ms, at.elapsed().as_secs_f64());
                 return;
             }
-            NetEvent::TheWorld { host, .. } => {
+            NetEvent::TheWorld { host, only, .. } => {
                 // (A Reconnect through a tunnel.)
-                s.online.host = host;
+                (s.online.host, s.online.told) = (host, only);
                 return;
             }
             NetEvent::Disconnected(reason) => {

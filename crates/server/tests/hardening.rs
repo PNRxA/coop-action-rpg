@@ -235,6 +235,8 @@ async fn out_of_file_descriptors_it_waits_quietly() {
         .stdout(std::fs::File::create(&log).unwrap())
         .stderr(std::process::Stdio::null())
         .env("RUST_LOG", "info")
+        // (Built with the feature `lilypad`, it would go online at the address of the shell.)
+        .env("LILYPAD_SERVER", "off")
         .spawn()
         .unwrap();
     let addr = format!("127.0.0.1:{port}");

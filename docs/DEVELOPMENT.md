@@ -128,7 +128,10 @@ that).
 Builds made at home know no Lilypad server, and tests must never ask a real one. Start one here:
 
 ```sh
-cargo run -p coop-client --example lily_server -- /tmp/lily &      # writes its address to /tmp/lily/address
+cargo build -p coop-client && cargo build -p coop-client --example lily_server
+rm -f /tmp/lily/address /tmp/lily/code                             # those of the last time lead nowhere
+target/debug/examples/lily_server /tmp/lily &                      # writes its address to /tmp/lily/address
+until [ -s /tmp/lily/address ]; do sleep 0.2; done
 export LILYPAD_SERVER=$(cat /tmp/lily/address)
 godot --path godot -- --profile=ada --name=Ada --host-online --host-code-file=/tmp/lily/code &
 godot --path godot -- --profile=bryn --name=Bryn --join-code-file=/tmp/lily/code

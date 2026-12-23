@@ -102,6 +102,8 @@ pub(super) struct Here {
     pub target: Option<Target>,
     /// Whose world it is, if they told.
     pub host: String,
+    /// Its code came from the server ([`Trip::told`]).
+    pub told: bool,
     /// Why we are not in it any more, once it is known.
     pub over: Option<Over>,
     /// We have been in with this connection (else it is a Reconnect that has not got there).
@@ -114,6 +116,16 @@ impl Here {
     /// The way there has closed while we set out.
     pub(super) fn lost_now(&mut self) {
         self.gone = Some(Instant::now());
+    }
+
+    /// Whether it is hosted from inside a game, ours or a friend's. (A server for many can have a
+    /// join code too, and a world that was hosted once.)
+    pub(super) fn hosted(&self) -> bool {
+        match &self.target {
+            Some(Target::Own) => true,
+            Some(Target::Code(_)) => self.told,
+            Some(Target::Address(_)) | None => false,
+        }
     }
 
     /// The world's name for the player.
@@ -205,6 +217,7 @@ impl Game {
                 self.begin_join(Trip {
                     target: Target::Code(code),
                     world: world.trim().to_owned(),
+                    told: false,
                 });
                 Ok(())
             }
@@ -481,14 +494,17 @@ impl Game {
             (Target::Own, None) => self.online_own_world(),
             (Target::Code(_), None) => None,
         };
-        let world = match (told, world_page::password_of(&trip.world)) {
-            (None, _) => trip.world.clone(),
-            (Some(code), None) => code,
-            (Some(code), Some(p)) => format!("{code}#{p}"),
+        let world = match told {
+            None => trip.world.clone(),
+            Some(code) => match world_page::password_for(&trip.world, &code) {
+                None => code,
+                Some(p) => format!("{code}#{p}"),
+            },
         };
         let here = Here {
             target: Some(trip.target.clone()),
             host: made.map(|m| m.host.clone()).unwrap_or_default(),
+            told: made.map_or(trip.told, |m| m.only),
             ..Default::default()
         };
         (here, world)
@@ -515,7 +531,7 @@ impl Game {
         s.online.gone = None;
         s.online.been_in = true;
         if let Some(Target::Code(code)) = &s.online.target
-            && !online::is_hosted_code(&s.world_code)
+            && !s.online.told
             && let Some((_, way)) = self.online.way.as_ref().and_then(tunnel::Joining::way_in)
         {
             let mut servers = prefs::get().online.servers;
@@ -600,7 +616,9 @@ impl Game {
         let removed = s.online.over == Some(Over::Removed);
         let over = match &s.online.target {
             Some(Target::Own) if self.online.hosting.is_none() => Some(Over::OwnStopped),
-            Some(Target::Own) => online::verdict(removed, None, gone.elapsed()),
+            Some(Target::Own) => {
+                online::verdict(removed, None, gone.elapsed()).map(Over::of_our_own)
+            }
             Some(Target::Code(_)) => {
                 online::verdict(removed, self.online_link().as_ref(), gone.elapsed())
             }
@@ -718,10 +736,6 @@ impl Hosting {
         let peers = self.up().map(tunnel::Hosting::peers).unwrap_or_default();
         self.rows = self.makes_rows.update(&players, &peers, now);
     }
-
-    fn new_code(&self) -> Result<(), Trouble> {
-        self.up().map_or(Err(Trouble::HostGone), |l| l.new_code())
-    }
 }
 
 impl Game {
@@ -742,8 +756,11 @@ impl Game {
 
     /// Asks for another code: from now on the old one lets nobody in, and who is in plays on.
     pub(super) fn online_new_code(&mut self) -> Result<(), Trouble> {
-        let h = self.online.hosting.as_ref();
-        h.map_or(Err(Trouble::HostGone), Hosting::new_code)
+        let h = self.online.hosting.as_mut().ok_or(Trouble::HostGone)?;
+        let cut = hosting::new_code(h.hosted.control(), h.up(), &h.keeper);
+        godot_print!("[online] new code: {:?}", cut.as_ref().map(Vec::len));
+        h.rows_t = 0.0;
+        cut.map(|_| ())
     }
 
     /// Removes who is behind a row of the window; with `new_code` they can't come back either.

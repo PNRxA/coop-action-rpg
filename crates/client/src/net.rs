@@ -165,10 +165,12 @@ pub enum NetEvent {
         at: Instant,
     },
     /// Which world this server has and whose it is (joining by code), before the `Hello`. An empty
-    /// `code`: it has many, none was named, and nothing was said to it.
+    /// `code`: it has many, none was named, and nothing was said to it. `only`: it has just this
+    /// one and has told its code; else the code is the one that was named.
     TheWorld {
         code: String,
         host: String,
+        only: bool,
     },
     /// Connection closed or failed. No further events follow.
     Disconnected(String),
@@ -613,10 +615,14 @@ async fn run(
             };
             let code = tidy(&code, normalize_world_code);
             let host = tidy(&host, normalize_player_name);
-            let world = if code.is_empty() { named } else { code };
+            let only = !code.is_empty();
+            // (What was typed for another world.)
+            let strangers = only && !named.is_empty() && named != code;
+            let world = if only { code } else { named };
             let known = NetEvent::TheWorld {
                 code: world.clone(),
                 host,
+                only,
             };
             if inbox.events.send((0, known)).is_err() {
                 return "client dropped".into();
@@ -624,7 +630,12 @@ async fn run(
             if world.is_empty() {
                 return MANY_WORLDS.into();
             }
-            greet(&world)
+            let (mut hello, key) = greet(&world);
+            if let (true, ClientMsg::Hello { who, .. }) = (strangers, &mut hello) {
+                // Its password is nobody's business here.
+                who.password = Default::default();
+            }
+            (hello, key)
         }
     };
 

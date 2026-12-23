@@ -171,6 +171,10 @@ pub struct Trip {
     pub target: Target,
     /// The world as typed, with its password if it has one. Empty: whatever world is there.
     pub world: String,
+    /// Its code is not the player's: the server said that this is the only world it has, which is
+    /// how a world hosted from inside a game is known. (By their names alone they can't be told
+    /// from one that has moved to a server for many.)
+    pub told: bool,
 }
 
 /// (Without the password.)
@@ -185,6 +189,7 @@ impl Trip {
         Self {
             target: Target::Address(url),
             world,
+            told: false,
         }
     }
 }
@@ -490,6 +495,8 @@ pub enum Over {
     Closed,
     /// The connection broke, and the way there still stands.
     Lost,
+    /// The same to our own world, whose server still runs.
+    OwnLost,
     /// The tunnel has ended for another reason.
     Tunnel(Trouble),
     /// Our own server has stopped by itself. (Why: for the log.)
@@ -533,6 +540,14 @@ impl Again {
 }
 
 impl Over {
+    /// The same, for the host in their own world.
+    pub fn of_our_own(self) -> Self {
+        match self {
+            Over::Lost => Over::OwnLost,
+            o => o,
+        }
+    }
+
     /// The same for a Reconnect that had not got into the world yet ([`Trouble::on_the_way`]).
     pub fn on_the_way(self) -> Self {
         match self {
@@ -548,6 +563,8 @@ impl Over {
             Over::Removed => format!("{} {ALONE}", Trouble::Kicked.text(host)),
             Over::Closed => format!("{} {ALONE}", Trouble::HostGone.text(host)),
             Over::Lost => format!("The connection to {} world was lost. {ALONE}", whose(host)),
+            // (Not that friends are still in: there may be none.)
+            Over::OwnLost => format!("The connection to your own world was lost. {ALONE}"),
             Over::Tunnel(t) => format!("{} {ALONE}", t.text(host)),
             Over::OwnStopped => format!("Your world has stopped by itself. {ALONE}"),
         }
@@ -559,7 +576,7 @@ impl Over {
             // (Nor anybody whose code is void.)
             Over::Removed | Over::Tunnel(Trouble::CodeChanged) => None,
             Over::Closed | Over::Tunnel(_) => Some(Again::Join),
-            Over::Lost => Some(Again::Reconnect),
+            Over::Lost | Over::OwnLost => Some(Again::Reconnect),
             Over::OwnStopped => Some(Again::Host),
         }
     }
@@ -670,8 +687,10 @@ impl<K: Copy + Eq + Hash> Rows<K> {
 /// How removing somebody went.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Removal {
-    /// With the old code.
+    /// With the old code: there was no key to refuse.
     CanComeBack,
+    /// Their key is refused, but the code is the old one.
+    LockedOut,
     /// The old code is void, and a new one is there or on its way.
     NewCode,
     /// A new one was wanted, but the Lilypad server is too old: close the world, or they can
@@ -693,6 +712,7 @@ impl Removal {
             (Some(false), _) => Removal::CodeStays,
             (Some(true), true) => Removal::NewCode,
             (Some(true), false) => Removal::NobodyNewCode,
+            (None, true) if kept_out => Removal::LockedOut,
             (None, true) => Removal::CanComeBack,
             (None, false) if kept_out => Removal::KeptOut,
             (None, false) => Removal::Nobody,
@@ -704,6 +724,10 @@ impl Removal {
             Removal::CanComeBack => {
                 format!("{name} was removed. They can come back with the code.")
             }
+            Removal::LockedOut => format!(
+                "{name} was removed, and can't come back as the same player while you host. \
+                 Change the code to keep them out for good."
+            ),
             Removal::NewCode if code_there => {
                 format!("{name} was removed. The code is new: tell the others.")
             }
@@ -807,6 +831,7 @@ mod tests {
         let t = Trip {
             target: Target::Code("7K3M-QX9D".into()),
             world: "home#hush".into(),
+            told: false,
         };
         let all = format!("{t:?} {:?} {}", t.target, t.target.log());
         assert!(!all.contains("7K3M") && !all.contains("hush"), "{all}");
@@ -847,7 +872,11 @@ mod tests {
     #[test]
     fn a_removal_says_whether_anybody_was_there() {
         let text = |r: Removal| r.text("Bryn", true);
-        assert_eq!(Removal::of(None, true, true), Removal::CanComeBack);
+        assert_eq!(Removal::of(None, true, false), Removal::CanComeBack);
+        // (Their key is refused: with the right code they would read that they were removed.)
+        let locked = Removal::of(None, true, true);
+        assert_eq!(locked, Removal::LockedOut);
+        assert!(text(locked).contains("was removed, and can't come back as the same player"));
         assert_eq!(Removal::of(Some(false), false, false), Removal::CodeStays);
         for (of, says) in [
             ((None, false, true), "can't come back as the same player"),
@@ -906,6 +935,13 @@ mod tests {
         );
         assert_eq!(Over::Lost.again(), Some(Again::Reconnect));
         assert_eq!(Over::OwnStopped.again(), Some(Again::Host));
+        // Our own world is not "your friend's".
+        let own = verdict(false, None, VERDICT).unwrap().of_our_own();
+        assert_eq!(
+            own.text(""),
+            "The connection to your own world was lost. You play on alone."
+        );
+        assert_eq!(own.again(), Some(Again::Reconnect));
     }
 
     #[test]

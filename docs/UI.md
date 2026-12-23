@@ -152,7 +152,7 @@ uses `Session::world_code`.
 
 **Host's window** (`nodes/game/host_window.rs`, words in `logic/online_page.rs`, [HOST_ONLINE.md](HOST_ONLINE.md)): from the last row of the Party
 window, where closing it leads back to. It looks four times a second: pings are written in place, anything else builds it anew with the same control in focus (each has a
-name, `Builder::keep`). A question takes the window's place, so the focus can't leave it. **Play menu** (`nodes/game/play_menu.rs`): a chooser with a page behind each way; a
+name, `Builder::keep`; *Copy code*, gone while a new code is on its way, gets it back). The Party window's row is kept up to date as often. A question takes the window's place, so the focus can't leave it. **Play menu** (`nodes/game/play_menu.rs`): a chooser with a page behind each way; a
 failure comes back to the page one set out from. Whatever holds a join code goes through `notices::keep_secret`, or `Hud::private_message`: no log may have it.
 
 ## Onboarding

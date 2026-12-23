@@ -26,6 +26,26 @@ pub struct Removed {
     pub cuts: Vec<(Instant, PeerKey)>,
 }
 
+/// Another code: from this moment on nobody comes in with the old one. Who has it may hold tunnels
+/// ready, so every one without a player goes. (Friends who are just joining read that the code has
+/// changed: `Trouble::on_the_way`.) Says which; an error changes nothing.
+pub fn new_code(
+    control: &Control,
+    line: Option<&Hosting>,
+    keeper: &Doorkeeper,
+) -> Result<Vec<PeerKey>, Trouble> {
+    let line = line.ok_or(Trouble::HostGone)?;
+    line.new_code()?;
+    let playing: Vec<_> = control
+        .guests()
+        .iter()
+        .filter_map(|g| keeper.tunnel(g.from))
+        .collect();
+    let mut cut: Vec<_> = line.peers().iter().map(|p| p.key).collect();
+    cut.retain(|k| !playing.contains(k) && line.kick(*k));
+    Ok(cut)
+}
+
 /// Removes whoever is behind a row of the host's window, which may be a while old: they can have
 /// left since, or be back with another connection. With `new_code` nobody comes in with the old one
 /// from the first moment on.
@@ -36,23 +56,13 @@ pub fn remove(
     row: &Row<PeerKey>,
     new_code: bool,
 ) -> Removed {
-    // (The code before anything else: nobody comes back with the old one meanwhile.)
-    let code = new_code.then(|| line.map_or(Err(Trouble::HostGone), Hosting::new_code));
+    // (The code before the player hears anything: they don't come back with the old one, nor by
+    // another tunnel with a new key.)
+    let code = new_code.then(|| self::new_code(control, line, keeper));
     let tunnels = || line.map(Hosting::peers).unwrap_or_default();
     let mut found = false;
-    if code == Some(Ok(())) {
-        // Who has the old code may hold more tunnels, to come back with a new key. Every one without
-        // a player goes, before the player hears anything. (Friends who are just joining read that
-        // the code has changed: `Trouble::on_the_way`.)
-        let playing: Vec<_> = control
-            .guests()
-            .iter()
-            .filter_map(|g| keeper.tunnel(g.from))
-            .collect();
-        for p in tunnels().iter().filter(|p| !playing.contains(&p.key)) {
-            let cut = line.is_some_and(|l| l.kick(p.key));
-            found |= cut && row.tunnel == Some(p.key);
-        }
+    if let Some(Ok(cut)) = &code {
+        found = cut.iter().any(|k| row.tunnel == Some(*k));
     }
     // Also those who came through that tunnel since the row was made.
     let now_there = control.guests();

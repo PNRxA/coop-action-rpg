@@ -132,6 +132,8 @@ async fn a_new_key_for_old_worlds_is_said() {
             .arg(&dir)
             .stdout(std::fs::File::create(&log).unwrap())
             .env("RUST_LOG", "info")
+            // (Built with the feature `lilypad`, it would go online at the address of the shell.)
+            .env("LILYPAD_SERVER", "off")
             .spawn()
             .unwrap();
         let mut text = String::new();

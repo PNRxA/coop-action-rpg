@@ -1,6 +1,8 @@
 //! The words of the screens for hosting online and joining with a code (`nodes/game/play_menu.rs`,
 //! `nodes/game/host_window.rs`). What states and failures read like is in `logic/online.rs`.
 
+use coop_protocol::StoreState;
+
 use super::online::{self, LIKE_THIS, Line, Target, Typed, read_code};
 
 /// What the page to join with a code says under its field while one types.
@@ -48,8 +50,8 @@ pub const SHOW_ADDRESS: &str = "Play directly (faster)";
 pub const HIDE_ADDRESS: &str = "Hide my IP address (slower)";
 
 /// A host whose folder takes no files.
-pub const NOT_KEPT: &str = "You can host without keeping your world. What is done there, and what \
-     lies in its chest and market, is then gone when you stop.";
+pub const NOT_KEPT: &str = "You can host without keeping your world. Its chest and market don't \
+     work then, and what is done there is gone when you stop.";
 
 /// The code in the window, a row of the Party window and the feed.
 pub fn code_shown(code: &str, hide: bool) -> &str {
@@ -97,9 +99,25 @@ pub fn stop_question(guests: &[String], kept: bool) -> String {
 /// Under *Remove NAME?*.
 pub fn remove_question(name: &str) -> String {
     format!(
-        "{name} plays on alone. With the code they could come back: change it, and they can't. The \
-         friends who are in stay in either way; whoever is just coming in may need the new code."
+        "{name} plays on alone. They can't come back as the same player until you host again; with \
+         the code they could as a new one: change it, and they can't. The friends who are in stay \
+         in either way; whoever is just coming in may need the new code."
     )
+}
+
+/// Under *New code?*.
+pub const NEW_CODE_QUESTION: &str = "Those who are in stay. The old code lets nobody in any more.";
+
+/// What became of it. `there`: the new one stands in the window.
+pub fn new_code_note(done: bool, there: bool) -> &'static str {
+    match (done, there) {
+        (true, true) => "The code is new: tell those who are still to come.",
+        (true, false) => "The old code lets nobody in any more; waiting for a new one.",
+        (false, _) => {
+            "The online server can't give out a new code yet. The old one still lets friends in, \
+             unless you close your world to new guests."
+        }
+    }
 }
 
 /// Somebody has come into the world we are in. Only for worlds of friends: on a server for many it
@@ -113,7 +131,11 @@ pub fn joined(name: &str, target: &Target, host: &str) -> Option<String> {
 }
 
 /// In a hosted world, the first time its chest or market is opened: with whom the things are.
-pub fn goods_rest_with(target: &Target, host: &str) -> Option<String> {
+/// (Nothing can be put into those of a world that is not kept, and the screen says so.)
+pub fn goods_rest_with(target: &Target, host: &str, state: StoreState) -> Option<String> {
+    if !matches!(state, StoreState::Kept | StoreState::Trouble) {
+        return None;
+    }
     match target {
         Target::Own => Some(
             "This is on your computer: friends reach it only while you host this world.".into(),
@@ -186,6 +208,25 @@ mod tests {
         let code = Target::Code("7K3M-QX9D".into());
         assert_eq!(by(&code).unwrap(), "Bryn joined Ada's world");
         assert_eq!(by(&Target::Address("ws://x".into())), None);
-        assert!(!goods_rest_with(&code, "").unwrap().contains("7K3M"));
+        let rest = |state| goods_rest_with(&code, "", state);
+        assert!(!rest(StoreState::Kept).unwrap().contains("7K3M"));
+        // (Its chest and market say themselves that they don't work there.)
+        assert_eq!(rest(StoreState::Off), None);
+        assert!(NOT_KEPT.contains("chest and market don't work"));
+    }
+
+    #[test]
+    fn a_plain_remove_does_not_promise_a_way_back() {
+        let q = remove_question("Bryn");
+        assert!(q.contains("can't come back as the same player"), "{q}");
+        assert!(q.contains("change it, and they can't"), "{q}");
+    }
+
+    #[test]
+    fn a_new_code_says_what_it_does() {
+        assert!(NEW_CODE_QUESTION.contains("Those who are in stay."));
+        assert!(new_code_note(true, false).contains("waiting"));
+        assert!(new_code_note(true, true).contains("The code is new"));
+        assert!(new_code_note(false, true).contains("The old one still lets friends in"));
     }
 }

@@ -368,7 +368,8 @@ impl OnScreenKeyboard {
     fn finish(&mut self, end: End, by: Option<Bind>) {
         let Some(v) = &self.view else { return };
         let (mut edit, text) = (v.edit.clone(), v.osk.text());
-        godot_print!("[osk] {end:?}: '{}'", super::notices::masked(&text));
+        // (Not what: it can be a password, or a code that nobody has kept secret yet.)
+        godot_print!("[osk] {end:?}: {} characters", text.chars().count());
         // (First: the input stays blank until this is up.)
         self.closing = by;
         self.close();

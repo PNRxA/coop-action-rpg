@@ -66,6 +66,8 @@ pub(crate) struct Fake {
     pub online_server: bool,
     /// Our world is online, as the Party window tells it.
     pub host: Option<super::host_window::Shown>,
+    /// The World page is of a world hosted from inside a game.
+    pub hosted: bool,
     /// The connection line of the HUD.
     pub net: Option<crate::nodes::hud::NetLine>,
     /// The real music, coins and lodging (it is given stands for instruments) while the tour
@@ -644,6 +646,12 @@ fn world_page(g: &mut Game, state: StoreState, last: bool) {
     with_session(g, |g, s| g.world_page_tour(s, state, last, false));
 }
 
+fn world_page_hosted(g: &mut Game, state: StoreState) {
+    fake(|f| f.hosted = true);
+    world_page(g, state, false);
+    fake(|f| f.hosted = false);
+}
+
 /// `n` friends in our world.
 fn hosting(line: Line, n: usize) -> host_window::Shown {
     let rows = full_party().into_iter().take(n).enumerate();
@@ -685,6 +693,7 @@ fn front_code(g: &mut Game, code: &str, world: &str, failed: Option<(Trouble, bo
     let trip = Trip {
         target: Target::Code(code.into()),
         world: world.into(),
+        told: false,
     };
     if let Some((why, asks_world)) = failed {
         let f = super::online::Failed {
@@ -796,6 +805,7 @@ fn steps() -> Vec<Step> {
             let trip = Trip {
                 target: Target::Own,
                 world: String::new(),
+                told: false,
             };
             let failed = super::online::Failed {
                 cant_keep: true,
@@ -1202,6 +1212,32 @@ fn steps() -> Vec<Step> {
                 g.host_window_tour_removed(s, Removal::CodeStays, "Tamsin-the-Bold-of-Hollo");
             });
         }),
+        // Only the key is refused; with the most text above the guests.
+        ("host_removed", 30, |g| {
+            let line = Line::Retrying(Trouble::Unreachable);
+            host_page(g, hosting(line, 7), Page::Main);
+            with_session(g, |g, s| {
+                g.host_window_tour_removed(s, Removal::LockedOut, "Tamsin-the-Bold-of-Hollo");
+            });
+        }),
+        ("host_new_code", 30, |g| {
+            host_page(g, hosting(Line::Online, 3), Page::NewCode);
+        }),
+        ("host_code_coming", 30, |g| {
+            host_page(g, hosting(Line::Starting, 3), Page::Main);
+            with_session(g, |g, s| g.host_window_tour_code(s, true, "7K3M-QX9D"));
+        }),
+        ("host_code_new", 30, |g| {
+            host_page(g, hosting(Line::Online, 3), Page::Main);
+            with_session(g, |g, s| g.host_window_tour_code(s, true, "2B4C-DFGH"));
+        }),
+        // No new one, and the world closed instead.
+        ("host_code_stays", 30, |g| {
+            let mut v = hosting(Line::Online, 7);
+            v.open = false;
+            host_page(g, v, Page::Main);
+            with_session(g, |g, s| g.host_window_tour_code(s, false, "7K3M-QX9D"));
+        }),
         ("host_remove", 30, |g| {
             let v = hosting(Line::Online, 3);
             let row = v.rows[2].clone();
@@ -1230,6 +1266,13 @@ fn steps() -> Vec<Step> {
         }),
         ("world_not_kept", 30, |g| {
             world_page(g, StoreState::Off, false)
+        }),
+        // Hosted by a friend: kept there, and not kept.
+        ("world_hosted", 90, |g| {
+            world_page_hosted(g, StoreState::Kept)
+        }),
+        ("world_hosted_not_kept", 30, |g| {
+            world_page_hosted(g, StoreState::Off)
         }),
         ("world_trouble", 30, |g| {
             world_page(g, StoreState::Trouble, false)

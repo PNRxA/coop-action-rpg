@@ -957,6 +957,23 @@ impl Game {
         godot_print!("[party] window opened ({} members)", s.zone.party.len());
     }
 
+    /// The row of our world online says how it is now, not how it was when the window came up. (The
+    /// voice reads it again by itself if it is in focus.)
+    pub(super) fn party_window_look(&self, s: &mut Session) {
+        let Some(w) = &mut s.coop.window else { return };
+        let Some(n) = w.more.iter().position(|m| matches!(m, More::Hosting)) else {
+            return;
+        };
+        // (Our server can stop by itself: the feed says so.)
+        let text = self.host_row();
+        let text = text.as_deref().unwrap_or("Hosting: it has stopped");
+        if let Some(b) = w.buttons.get_mut(w.rows.len() + n)
+            && b.get_text() != text
+        {
+            b.set_text(text);
+        }
+    }
+
     /// (Re)draws the map behind the list, the selected member's zone highlighted.
     fn party_window_map(s: &mut Session) {
         let Some(w) = &mut s.coop.window else { return };
