@@ -282,7 +282,8 @@ publishes nothing unless every test and the Windows and Linux builds succeeded.
 - **Only macOS failed**: the release is out and stays as it is, the run is red. *Re-run failed jobs*
   tries macOS alone. It may also come after a newer release: the files go to their own version.
 - **Another job failed or never got a runner**: *Re-run failed jobs* on the run's page goes on from there
-  (within 14 days, while the finished zips are kept). A real bug needs a fix on `main` and a new run.
+  (within 14 days, while the finished zips are kept). GitHub offers it once the run has ended: if
+  macOS is still waiting, *Cancel workflow* first; the cancelled jobs are run again too. A real bug needs a fix on `main` and a new run.
 - **"Resource not accessible by integration"** in the last job: GitHub does not let a workflow tag a
   commit that changes `.github/workflows/` once `main` has moved past it. Start a new run on the
   newer `main`, or push the tag by hand.

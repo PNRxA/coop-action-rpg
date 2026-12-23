@@ -187,6 +187,9 @@ class Release(unittest.TestCase):
         self.ok("publish", out, state={"releases": ["v1.2.3"], "body": "By hand"}, **self.TAG)
         self.assertEqual(self.did(), ["upload", "view", "edit"])
         self.assertEqual(self.notes(), f"By hand\n\n{release.MACOS_LATER}\n")
+        self.ok("publish", out, state={"releases": ["v1.2.3"], "body": release.MACOS_HERE},
+                **self.TAG)
+        self.assertEqual(self.did(), ["upload", "view"], "macOS is there: keep saying so")
         self.refused("Could not ask GitHub", "publish", out, state={"broken": "releases"},
                      **self.TAG)
 

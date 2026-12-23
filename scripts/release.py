@@ -205,10 +205,13 @@ def packages(folder, part="main"):
 
 
 def set_macos_text(tag, block):
-    """Puts `block` into the text of a release; at its end if it has none (made by hand)."""
+    """Puts `block` into the text of a release; at its end if it has none (made by hand). The
+    promise that the files follow never replaces what is there: a repeated run may find them."""
     repo = os.environ["GITHUB_REPOSITORY"]
     old = gh("release", "view", tag, "--repo", repo, "--json", "body", "--jq", ".body")
     if MACOS_BLOCK.search(old):
+        if block == MACOS_LATER:
+            return
         new = MACOS_BLOCK.sub(lambda _: block, old, count=1)
     else:
         new = f"{old.rstrip()}\n\n{block}\n".lstrip()
