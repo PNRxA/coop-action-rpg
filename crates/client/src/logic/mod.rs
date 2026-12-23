@@ -42,6 +42,7 @@ pub mod kit;
 pub mod level;
 pub mod lodging;
 pub mod loot;
+pub mod market;
 pub mod math;
 pub mod mini_gear;
 #[cfg(test)]

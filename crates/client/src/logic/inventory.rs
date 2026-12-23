@@ -170,16 +170,7 @@ impl Inventory {
     /// Merges stacks and orders: equipment by slot, then best first; potions; materials.
     pub fn sort(&mut self) {
         let mut items: Vec<Item> = self.slots.iter_mut().filter_map(Option::take).collect();
-        items.sort_by(|a, b| {
-            let (da, db) = (a.def(), b.def());
-            let ca = da.map_or(255, |d| d.category());
-            let cb = db.map_or(255, |d| d.category());
-            ca.cmp(&cb)
-                .then(b.rarity.cmp(&a.rarity))
-                .then(b.power().cmp(&a.power()))
-                .then(a.def.cmp(&b.def))
-                .then(b.count.cmp(&a.count))
-        });
+        items.sort_by(sort_order);
         let total = self.slots.len();
         self.slots.clear();
         self.slots.resize(total, None);
@@ -188,6 +179,17 @@ impl Inventory {
             let _ = self.add(it);
         }
     }
+}
+
+/// Equipment by slot, then best first; potions; materials.
+pub fn sort_order(a: &Item, b: &Item) -> std::cmp::Ordering {
+    let category = |it: &Item| it.def().map_or(255, |d| d.category());
+    category(a)
+        .cmp(&category(b))
+        .then(b.rarity.cmp(&a.rarity))
+        .then(b.power().cmp(&a.power()))
+        .then(a.def.cmp(&b.def))
+        .then(b.count.cmp(&a.count))
 }
 
 #[cfg(test)]

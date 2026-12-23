@@ -50,6 +50,11 @@ place 55 19 trials
 // your own room, or visit a friend's) and Bram's furnishing cart.
 place 66 19 lodgings
 place 61 19 furnisher
+// The players' market, on the ledge over the forge: up to the Trial Gate's ledge, then one jump
+// back west. Nothing else up there answers Up.
+place 44 17 market
+// The friends' chest, one ledge further west (3 tiles between the two).
+place 38 17 friends_chest
 // Farthing, once home: on the ledge between the gate and the cart (nothing to fall off).
 place 58 19 npc farthing
 grid

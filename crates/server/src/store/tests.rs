@@ -649,3 +649,304 @@ fn an_unreadable_world_is_left_alone() {
     drop(store);
     std::fs::remove_dir_all(&root).ok();
 }
+
+// -- The market and the chest --------------------------------------------------------------------
+
+fn ask(id: u64, give: Goods, op: StoreOp) -> StoreReq {
+    StoreReq { id, give, op }
+}
+
+fn thing(s: &str) -> Goods {
+    Goods {
+        items: vec![s.into()],
+        coins: 0,
+    }
+}
+
+fn answer(a: &super::core::Applied) -> StoreAnswer {
+    a.effects
+        .iter()
+        .find_map(|e| match e {
+            Effect::Answer(_, _, a) => Some(a.clone()),
+            _ => None,
+        })
+        .expect("an answer")
+}
+
+const GONE: StoreAnswer = StoreAnswer::Refused(StoreRefusal::Gone);
+const INVALID: StoreAnswer = StoreAnswer::Refused(StoreRefusal::Invalid);
+
+#[test]
+fn a_listing_sells_once_for_its_price_and_the_coins_wait() {
+    let mut c = world_of(&[1, 2, 3]);
+    let a = c.request(
+        who(1),
+        "P1",
+        ask(1, thing("ore"), StoreOp::MarketList { price: 80 }),
+        5,
+    );
+    assert!(a.market && answer(&a) == StoreAnswer::Done);
+    let l = c.market.listings[0].clone();
+    assert_eq!(
+        (l.price, l.seller, l.seller_name.as_str()),
+        (80, who(1).player, "P1")
+    );
+    let buy = |id, n| ask(id, coins(n), StoreOp::MarketBuy { listing: l.id });
+    // Another price than the listing's, one's own listing, an item instead of coins.
+    let before = c.market.clone();
+    assert_eq!(answer(&c.request(who(2), "P2", buy(10, 79), 6)), GONE);
+    assert_eq!(answer(&c.request(who(1), "P1", buy(11, 80), 6)), INVALID);
+    let odd = ask(12, thing("x"), StoreOp::MarketBuy { listing: l.id });
+    assert_eq!(answer(&c.request(who(2), "P2", odd, 6)), INVALID);
+    assert_eq!(c.market, before);
+    // Two want it at once: the first gets it, the second their coins back; asked again, the same.
+    for _ in 0..2 {
+        let a = c.request(who(2), "P2", buy(20, 80), 7);
+        assert_eq!(answer(&a), StoreAnswer::Done);
+        assert_eq!(answer(&c.request(who(3), "P3", buy(21, 80), 7)), GONE);
+    }
+    let got = c.undelivered(who(2));
+    assert_eq!(
+        (got.len(), got[0].tag.as_str(), &got[0].goods),
+        (1, "market/bought", &thing("ore"))
+    );
+    assert!(c.undelivered(who(3)).is_empty() && c.market.listings.is_empty());
+    let v = c.market.view(who(1).player);
+    assert_eq!((v.coins, v.sold, v.sales.len()), (80, 1, 1));
+    assert_eq!(
+        (v.sales[0].buyer_name.as_str(), v.sales[0].price),
+        ("P2", 80)
+    );
+    // Collected once; the record stays.
+    let collect = |id| ask(id, Goods::default(), StoreOp::MarketCollect);
+    assert_eq!(
+        answer(&c.request(who(1), "P1", collect(30), 8)),
+        StoreAnswer::Done
+    );
+    assert_eq!(answer(&c.request(who(1), "P1", collect(31), 8)), GONE);
+    assert_eq!(c.undelivered(who(1))[0].goods, coins(80));
+    let v = c.market.view(who(1).player);
+    assert_eq!((v.coins, v.sold, v.sales.len()), (0, 0, 1));
+    // Nobody else sees what somebody earned.
+    assert!(c.market.view(who(2).player).sales.is_empty());
+}
+
+#[test]
+fn a_listing_is_its_owners_to_change_and_goes_home_in_time() {
+    use coop_protocol::market::{LISTING_SECS, MAX_LISTINGS_EACH, MAX_PRICE};
+    let mut c = world_of(&[1, 2]);
+    let list = |id, p| ask(id, thing("ore"), StoreOp::MarketList { price: p });
+    for (id, bad) in [(1, 0), (2, MAX_PRICE + 1)] {
+        assert_eq!(answer(&c.request(who(1), "P1", list(id, bad), 5)), INVALID);
+    }
+    let two = Goods {
+        items: vec!["a".into(), "b".into()],
+        coins: 0,
+    };
+    let two = ask(3, two, StoreOp::MarketList { price: 5 });
+    assert_eq!(answer(&c.request(who(1), "P1", two, 5)), INVALID);
+    for n in 0..MAX_LISTINGS_EACH as u64 {
+        assert_eq!(
+            answer(&c.request(who(1), "P1", list(10 + n, 5), 5)),
+            StoreAnswer::Done
+        );
+    }
+    let full = StoreAnswer::Refused(StoreRefusal::Full);
+    assert_eq!(answer(&c.request(who(1), "P1", list(99, 5), 5)), full);
+    let listing = c.market.listings[0].id;
+    let price = |id| {
+        ask(
+            id,
+            Goods::default(),
+            StoreOp::MarketPrice { listing, price: 9 },
+        )
+    };
+    let cancel = |id| ask(id, Goods::default(), StoreOp::MarketCancel { listing });
+    assert_eq!(answer(&c.request(who(2), "P2", price(200), 6)), GONE);
+    assert_eq!(answer(&c.request(who(2), "P2", cancel(201), 6)), GONE);
+    assert_eq!(
+        answer(&c.request(who(1), "P1", price(202), 6)),
+        StoreAnswer::Done
+    );
+    assert_eq!(c.market.listings[0].price, 9);
+    assert_eq!(
+        answer(&c.request(who(1), "P1", cancel(203), 6)),
+        StoreAnswer::Done
+    );
+    assert_eq!(c.undelivered(who(1))[0].tag, "market/back");
+    // Time is up: all of them lie in the owner's letter box, however many.
+    assert!(!c.market_overdue(5 + LISTING_SECS - 1).changed);
+    let left = c.market.listings.len();
+    let done = c.market_overdue(5 + LISTING_SECS);
+    assert!(done.changed && done.market && c.market.listings.is_empty());
+    let home = c.shelf(&Place::Player(who(1).player));
+    assert_eq!(home.len(), left);
+    assert!(
+        home.iter()
+            .all(|h| h.tag == "market/expired" && h.goods == thing("ore"))
+    );
+}
+
+/// Somebody with goods on sale or coins waiting is never forgotten to make room.
+#[test]
+fn a_seller_is_remembered() {
+    use super::core::MAX_PLAYERS;
+    let mut c = world_of(&[1, 2]);
+    let l = ask(1, thing("ore"), StoreOp::MarketList { price: 80 });
+    c.request(who(1), "P1", l, 5);
+    let year = 365 * 86_400;
+    for n in 0..MAX_PLAYERS as u64 {
+        let mut h = [9; 32];
+        h[..8].copy_from_slice(&n.to_le_bytes());
+        c.player_joins(PublicId::of_hash(&h), &h, "x", &look(), year + n, |_| false);
+    }
+    assert!(c.players.contains_key(&who(1).player), "sells something");
+    assert!(!c.players.contains_key(&who(2).player), "left nothing here");
+}
+
+#[test]
+fn the_chest_writes_down_who_did_what() {
+    let mut c = world_of(&[1, 2]);
+    c.request(who(1), "P1", put(1, 50, chest()), 5);
+    let gift = put(2, 7, Place::Player(who(2).player));
+    assert!(c.request(who(1), "P1", gift, 6).chest);
+    let held = c.shelf(&chest())[0].id;
+    let take = StoreOp::Take {
+        from: chest(),
+        held,
+    };
+    let a = c.request(who(2), "P2", ask(3, Goods::default(), take.clone()), 7);
+    assert!(a.chest);
+    // Too late: nothing happened, nothing is written.
+    assert!(
+        !c.request(who(1), "P1", ask(4, Goods::default(), take), 8)
+            .chest
+    );
+    let log: Vec<_> = c
+        .chest_log
+        .iter()
+        .map(|l| (l.name.as_str(), l.act, l.goods.coins, l.to.as_str()))
+        .collect();
+    assert_eq!(
+        log,
+        [
+            ("P2", ChestAct::Took, 50, ""),
+            ("P1", ChestAct::Gift, 0, "P2"),
+            ("P1", ChestAct::Put, 50, ""),
+        ],
+        "newest first; what a gift was is between the two"
+    );
+    // Fetching one's own parcels is nobody's business.
+    let place = Place::Player(who(2).player);
+    let held = c.shelf(&place)[0].id;
+    let own = ask(5, Goods::default(), StoreOp::Take { from: place, held });
+    assert!(!c.request(who(2), "P2", own, 9).chest);
+}
+
+/// A record from before the market loads, and one with it survives the disk.
+#[test]
+fn records_without_a_market_load() {
+    let mut c = world_of(&[1, 2]);
+    let l = ask(1, thing("ore"), StoreOp::MarketList { price: 80 });
+    c.request(who(1), "P1", l, 5);
+    c.request(who(2), "P2", put(2, 5, chest()), 6);
+    let mut v = serde_json::to_value(&c).unwrap();
+    let back: Core = serde_json::from_value(v.clone()).unwrap();
+    assert_eq!(back, c);
+    v.as_object_mut().unwrap().remove("market").unwrap();
+    v.as_object_mut().unwrap().remove("chest_log").unwrap();
+    let old: Core = serde_json::from_value(v).unwrap();
+    assert_eq!(old.places, c.places);
+    assert!(old.market == Default::default() && old.chest_log.is_empty());
+}
+
+/// A request belongs to a character's save. However much the same player asks with another
+/// character meanwhile, it is still answered, not carried out again.
+#[test]
+fn another_characters_requests_dont_push_an_answer_out() {
+    use super::core::{ANSWERING_CHARACTERS, ANSWERS};
+    let mut c = world_of(&[1]);
+    let l = ask(1, thing("ore"), StoreOp::MarketList { price: 80 });
+    c.request(who(1), "P1", l.clone(), 5);
+    let alt = Who {
+        character: 7,
+        ..who(1)
+    };
+    for n in 0..ANSWERS as u64 + 50 {
+        c.request(alt, "P1", put(100 + n, 0, chest()), 6);
+    }
+    let again = c.request(who(1), "P1", l, 7);
+    assert!(!again.changed && answer(&again) == StoreAnswer::Done);
+    assert_eq!(c.market.listings.len(), 1);
+    // Made-up characters don't fill the record.
+    for n in 0..200 {
+        let odd = Who {
+            character: 1000 + n,
+            ..who(1)
+        };
+        c.request(odd, "P1", put(9000 + n, 0, chest()), 8);
+    }
+    let kept = &c.players[&who(1).player].answers;
+    assert_eq!(kept.len(), ANSWERING_CHARACTERS);
+}
+
+#[test]
+fn history_gives_way_and_one_player_cannot_fill_the_chest() {
+    use super::core::{MAX_SHARED_BYTES, MAX_SHARED_FROM_ONE};
+    use super::market::MAX_SALE_BYTES;
+    let mut c = world_of(&(1..=20).collect::<Vec<u8>>());
+    let big = "x".repeat(1000);
+    let mut id = 0;
+    for round in 0..30 {
+        for n in 1..=19 {
+            id += 2;
+            let l = ask(id, thing(&big), StoreOp::MarketList { price: 1 });
+            c.request(who(n), "S", l, 5 + round);
+            let listing = c.market.listings[0].id;
+            let b = ask(id + 1, coins(1), StoreOp::MarketBuy { listing });
+            assert_eq!(
+                answer(&c.request(who(20), "B", b, 5 + round)),
+                StoreAnswer::Done
+            );
+            let got: Vec<u64> = c.undelivered(who(20)).iter().map(|d| d.id).collect();
+            c.confirm(who(20), &got);
+        }
+    }
+    let sales: Vec<_> = c.market.tills.values().flat_map(|t| &t.sales).collect();
+    let bytes: usize = sales.iter().map(|s| s.item.len()).sum();
+    assert!(
+        bytes <= MAX_SALE_BYTES && bytes > MAX_SALE_BYTES / 2,
+        "{bytes}"
+    );
+    assert!(sales.iter().all(|s| s.at > 5), "the oldest went");
+    let full = StoreAnswer::Refused(StoreRefusal::Full);
+    for n in 0..MAX_SHARED_FROM_ONE as u64 {
+        assert_eq!(
+            answer(&c.request(who(1), "P1", put(9000 + n, 1, chest()), 90)),
+            StoreAnswer::Done
+        );
+    }
+    assert_eq!(
+        answer(&c.request(who(1), "P1", put(9900, 1, chest()), 90)),
+        full
+    );
+    let heap = |id| {
+        let give = Goods {
+            items: vec![big.clone(); 16],
+            coins: 0,
+        };
+        let op = StoreOp::Put {
+            to: chest(),
+            tag: "chest".into(),
+            note: String::new(),
+        };
+        ask(id, give, op)
+    };
+    let mut taken = 0;
+    for n in 0..40u64 {
+        let p = 2 + (n % 10) as u8;
+        taken +=
+            usize::from(answer(&c.request(who(p), "P", heap(9950 + n), 91)) == StoreAnswer::Done);
+    }
+    assert!((10..=MAX_SHARED_BYTES / 16_000).contains(&taken), "{taken}");
+}

@@ -11798,6 +11798,56 @@
    },
    "note": "the furnisher's cart (Lanternrest): Up = buy furnishings"
   },
+  "market_stall": {
+   "sheet": "res://assets/props/market_stall.png",
+   "cell": [
+    48,
+    48
+   ],
+   "columns": 6,
+   "anchor": [
+    24,
+    46
+   ],
+   "collision": null,
+   "animations": {
+    "idle": {
+     "row": 0,
+     "frames": 6,
+     "fps": 4,
+     "loop": true
+    }
+   },
+   "note": "the players' market (Lanternrest): Up = trade at the market"
+  },
+  "friends_chest": {
+   "sheet": "res://assets/props/friends_chest.png",
+   "cell": [
+    48,
+    40
+   ],
+   "columns": 4,
+   "anchor": [
+    24,
+    38
+   ],
+   "collision": null,
+   "animations": {
+    "closed": {
+     "row": 0,
+     "frames": 4,
+     "fps": 3,
+     "loop": true
+    },
+    "open": {
+     "row": 1,
+     "frames": 1,
+     "fps": 3,
+     "loop": false
+    }
+   },
+   "note": "the friends' chest (Lanternrest): shared by everyone in the world, Up = open"
+  },
   "lodge_ledger": {
    "sheet": "res://assets/props/lodge_ledger.png",
    "cell": [

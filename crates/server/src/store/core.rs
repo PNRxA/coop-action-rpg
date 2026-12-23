@@ -16,8 +16,8 @@ use std::collections::{BTreeMap, VecDeque};
 
 use coop_protocol::store::{MAX_STORE_NOTE, MAX_TAG, is_store_name};
 use coop_protocol::{
-    Appearance, Delivery, Goods, Held, KnownPlayer, Place, PublicId, StoreAnswer, StoreOp,
-    StoreRefusal, StoreReq,
+    Appearance, ChestAct, ChestLine, Delivery, Goods, Held, KnownPlayer, MarketSale, Place,
+    PublicId, StoreAnswer, StoreOp, StoreRefusal, StoreReq,
 };
 use serde::{Deserialize, Serialize};
 
@@ -36,6 +36,10 @@ pub const MAX_GOODS_BYTES: usize = 2 * 1024 * 1024;
 pub const MAX_DELIVERIES: usize = 64;
 /// Characters of one player whose answers are remembered (the ones played longest ago go).
 pub const ANSWERING_CHARACTERS: usize = 32;
+/// Parcels of one player in one shared container, and bytes in one (whoever stands at it is
+/// sent all of it).
+pub const MAX_SHARED_FROM_ONE: usize = 40;
+pub const MAX_SHARED_BYTES: usize = 256 * 1024;
 /// Of those, what parcels may take (the rest is always free for trades), what shared
 /// containers may, and what one player may lay down.
 pub const MAX_PARCEL_BYTES: usize = MAX_GOODS_BYTES / 4 * 3;
@@ -74,6 +78,9 @@ pub struct Core {
     pub places: BTreeMap<Place, Vec<Held>>,
     /// Sides of trades waiting for the other side.
     pub trades: Vec<TradeSide>,
+    pub market: super::market::Market,
+    /// What was done at the friends' chest, newest first.
+    pub chest_log: VecDeque<ChestLine>,
 }
 
 #[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
@@ -146,6 +153,10 @@ pub struct Applied {
     pub effects: Vec<Effect>,
     /// Places whose contents changed.
     pub places: Vec<Place>,
+    /// The market changed; what was sold and whose it was; the chest's log changed.
+    pub market: bool,
+    pub sold: Vec<(PublicId, MarketSale)>,
+    pub chest: bool,
 }
 
 impl Core {
@@ -204,7 +215,12 @@ impl Core {
                     from_name: name.to_owned(),
                     at: now,
                 };
+                let goods = held.goods.clone();
+                let gift = held.tag == "gift";
                 self.lay(&to, held)?;
+                if gift || !matches!(to, Place::Player(_)) {
+                    self.chest_note(who, name, &to, ChestAct::Put, &goods, now, done);
+                }
                 done.places.push(to);
             }
             StoreOp::Take { from, held } => {
@@ -212,6 +228,7 @@ impl Core {
                 self.may_take(who, &from)?;
                 self.can_deliver(who)?;
                 let held = self.lift(&from, held)?;
+                self.chest_note(who, name, &from, ChestAct::Took, &held.goods, now, done);
                 self.deliver(who, held, done);
                 done.places.push(from);
             }
@@ -225,10 +242,16 @@ impl Core {
                 let was_from = (held.from, held.from_name.clone());
                 held.from = who.player;
                 held.from_name = name.to_owned();
+                let goods = held.goods.clone();
                 if let Err((mut back, why)) = self.try_lay(&to, held) {
                     (back.from, back.from_name) = was_from;
                     self.put_back(&from, back);
                     return Err(why);
+                }
+                for (place, act) in [(&from, ChestAct::Took), (&to, ChestAct::Put)] {
+                    if !matches!(place, Place::Player(_)) {
+                        self.chest_note(who, name, place, act, &goods, now, done);
+                    }
                 }
                 done.places.push(from);
                 done.places.push(to);
@@ -258,6 +281,24 @@ impl Core {
                 no_goods(&req.give)?;
                 self.trades_off(done, |t| t.trade == trade && t.player == who.player);
             }
+            StoreOp::MarketList { price } => {
+                self.market_list(who, name, req.give, price, now, done)?;
+            }
+            StoreOp::MarketBuy { listing } => {
+                self.market_buy(who, name, &req.give, listing, now, done)?;
+            }
+            StoreOp::MarketPrice { listing, price } => {
+                no_goods(&req.give)?;
+                self.market_price(who, listing, price, done)?;
+            }
+            StoreOp::MarketCancel { listing } => {
+                no_goods(&req.give)?;
+                self.market_cancel(who, listing, now, done)?;
+            }
+            StoreOp::MarketCollect => {
+                no_goods(&req.give)?;
+                self.market_collect(who, now, done)?;
+            }
         }
         Ok(true)
     }
@@ -286,6 +327,8 @@ impl Core {
                 .then_some(StoreRefusal::Full),
             Place::Shared(name) if !is_store_name(name, MAX_TAG) => Some(StoreRefusal::Invalid),
             Place::Shared(_) => (there.len() >= MAX_SHARED
+                || there.iter().filter(|h| h.from == held.from).count() >= MAX_SHARED_FROM_ONE
+                || there.iter().chain([&held]).map(held_bytes).sum::<usize>() > MAX_SHARED_BYTES
                 || (there.is_empty()
                     && self
                         .places
@@ -334,7 +377,7 @@ impl Core {
     }
 
     /// Undoes a [`Self::lift`] (without the limits: it was there a moment ago).
-    fn put_back(&mut self, to: &Place, held: Held) {
+    pub(super) fn put_back(&mut self, to: &Place, held: Held) {
         let list = self.places.entry(to.clone()).or_default();
         let i = list.partition_point(|h| h.at <= held.at);
         list.insert(i, held);
@@ -344,7 +387,7 @@ impl Core {
         self.places.get(place).cloned().unwrap_or_default()
     }
 
-    fn goods_bytes(&self) -> usize {
+    pub(super) fn goods_bytes(&self) -> usize {
         let held = self
             .places
             .values()
@@ -359,7 +402,7 @@ impl Core {
             .values()
             .flat_map(|p| &p.deliveries)
             .map(|o| bytes_of(&o.delivery.goods) + o.delivery.note.len());
-        held.chain(trades).chain(on_the_way).sum()
+        held.chain(trades).chain(on_the_way).sum::<usize>() + self.market.bytes()
     }
 
     // -- Deliveries -------------------------------------------------------------------------
@@ -589,11 +632,15 @@ impl Core {
                     && **id != self.founder
                     && !self.places.contains_key(&Place::Player(**id))
                     && !self.trades.iter().any(|t| t.player == **id)
+                    && !self.market.needs(**id)
             })
             .min_by_key(|(_, p)| (!brief(p), p.last_seen))
             .map(|(id, _)| *id);
         match gone {
-            Some(id) => self.players.remove(&id).is_some(),
+            Some(id) => {
+                self.market.tills.remove(&id);
+                self.players.remove(&id).is_some()
+            }
             None => false,
         }
     }
@@ -655,6 +702,10 @@ fn no_goods(g: &Goods) -> Result<(), StoreRefusal> {
     } else {
         Err(StoreRefusal::Invalid)
     }
+}
+
+fn held_bytes(h: &Held) -> usize {
+    bytes_of(&h.goods) + h.note.len()
 }
 
 fn bytes_of(g: &Goods) -> usize {

@@ -20,6 +20,7 @@ mod kit_menu;
 mod lodging;
 mod lodging_edit;
 mod lodging_test;
+mod market;
 mod settings;
 
 mod characters;
@@ -64,6 +65,7 @@ mod social;
 mod sounding;
 mod station;
 mod stuck;
+mod trade_window;
 mod travel;
 mod trials;
 mod ui_tour;
@@ -821,7 +823,8 @@ impl Game {
                 // (The HUD's potion count, name and ability slots drew over its footer.)
                 || self.dress.is_some()
                 // Lodging windows and edit mode (the edit panel sits where the quick bar is).
-                || s.lodging.captures_input();
+                || s.lodging.captures_input()
+                || s.coop.trade.window_open();
             s.rpg.hud.set_visible(!covered);
             s.coop.wev.set_covered(covered);
             s.trials.set_covered(covered);
@@ -858,7 +861,12 @@ impl Game {
                 .set_visible(!covered && !s.social.inspect_open());
             let menu = self.rpg.menu.is_some() || self.rpg.econ.station.is_some();
             s.quests.set_hud_visible(
-                !covered && !menu && !s.quests.dialogue_open() && !s.social.inspect_open(),
+                !covered
+                    && !menu
+                    && !s.quests.dialogue_open()
+                    && !s.social.inspect_open()
+                    // (A trade's invitation sits where the banners do: they wait.)
+                    && s.coop.trade.card.is_none(),
             );
             // HUD priority (docs/UI.md): the quest tracker steps aside for a boss fight, a
             // world event here, a co-op window, the emote wheel / chat line, inspect.
@@ -1663,6 +1671,9 @@ impl Game {
                 GameEvent::Chat { .. }
                     | GameEvent::TrialNotice { .. }
                     | GameEvent::Lodging { to: Some(_), .. }
+                    // (Their steps reach us in any zone: one lost on the way through a door
+                    // left the other side waiting.)
+                    | GameEvent::Trade { .. }
             ),
             _ => false,
         };
@@ -1693,6 +1704,7 @@ impl Game {
                 // to the `SetZone` sent right behind the `Hello`) carries the real snapshot.
                 s.toast(format!("Joined world '{}'", w.world));
                 self.store_on_welcome(s, w.store, w.who);
+                self.market_on_welcome(s);
             }
             ServerMsg::Rejected(reason) => {
                 godot_print!("[net] rejected: {reason:?}");
@@ -1789,7 +1801,10 @@ impl Game {
             | ServerMsg::StoreChanged(_)
             | ServerMsg::ZoneMemo(_)
             | ServerMsg::StoredLodging { .. }
-            | ServerMsg::WorldPage(_)) => self.store_on_msg(s, msg),
+            | ServerMsg::WorldPage(_)
+            | ServerMsg::Market(_)
+            | ServerMsg::MarketNews(_)
+            | ServerMsg::ChestLog { .. }) => self.store_on_msg(s, msg),
             // Answered by the network thread (`net.rs`).
             ServerMsg::Prove { .. } => {}
             // Unpacked by the network thread (`net.rs`).

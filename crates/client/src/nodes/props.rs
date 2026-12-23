@@ -250,6 +250,8 @@ pub enum PropLight {
     Vent,
     Furnace,
     Crucible,
+    /// The players' market: one small lantern, so its dark boards stay dark beside the forge.
+    Market,
     /// Slackwater: a lantern on a post (or a moored boat's), a light adrift.
     HarbourLamp,
     DrownedLight,
@@ -323,6 +325,8 @@ fn sheet_for(kind: &ObjKind) -> Option<(&'static str, &'static str)> {
         ObjKind::Station(Station::Stash) => ("stash_chest", "closed"),
         ObjKind::Station(Station::Board) => ("notice_board", "idle"),
         ObjKind::Station(Station::Mirror) => ("dressing_mirror", "idle"),
+        ObjKind::Station(Station::Chest) => ("friends_chest", "closed"),
+        ObjKind::Station(Station::Market) => ("market_stall", "idle"),
         ObjKind::Waypoint => ("waypoint", "dormant"),
         ObjKind::Vent { .. } => ("steam_vent", "idle"),
         ObjKind::Crumble => ("crumble_ledge", "solid"),
@@ -372,7 +376,9 @@ fn reach_of(kind: &Kind) -> f32 {
 fn station_reach(st: Station) -> f32 {
     match st {
         Station::Forge => FORGE_REACH,
-        Station::Stash | Station::Board | Station::Mirror => REACH,
+        Station::Stash | Station::Board | Station::Mirror | Station::Market | Station::Chest => {
+            REACH
+        }
     }
 }
 
@@ -1026,6 +1032,7 @@ impl ZoneProps {
                     | Kind::Lodge(
                         crate::logic::zone::LodgeObj::Cart | crate::logic::zone::LodgeObj::Door,
                     ) => PropLight::Merchant,
+                    Kind::Station(Station::Market) => PropLight::Market,
                     Kind::Vent { .. } => PropLight::Vent,
                     Kind::Decor(name) if name == "furnace" => PropLight::Furnace,
                     Kind::Decor(name) if name == "crucible" => PropLight::Crucible,
@@ -1043,6 +1050,8 @@ impl ZoneProps {
                         let mean = (w.tide.low + w.tide.high) / 2.0;
                         V2::new(p.pos.x, w.tide.floor_y - mean)
                     }),
+                    // (Its lantern hangs over the counter, right of the middle.)
+                    Kind::Station(Station::Market) => p.pos + V2::new(16.0, 0.0),
                     _ => p.pos,
                 };
                 Some((i, pos, k))
@@ -1709,6 +1718,8 @@ impl ZoneProps {
                             Station::Stash => "Up: open your stash",
                             Station::Board => "Up: read the bounty board",
                             Station::Mirror => "Up: dress up at the mirror",
+                            Station::Market => "Up: trade at the market",
+                            Station::Chest => "Up: open the friends' chest",
                         });
                         if interact {
                             ev.push(PropEvent::StationUse {
@@ -1717,8 +1728,8 @@ impl ZoneProps {
                             });
                         }
                     }
-                    // The stash lid stands open while you're at it.
-                    if *st == Station::Stash
+                    // The lid of the stash and of the friends' chest stands open while you're at it.
+                    if matches!(st, Station::Stash | Station::Chest)
                         && let Some(s) = &mut p.sprite
                     {
                         let want = if close { "open" } else { "closed" };
@@ -1800,6 +1811,33 @@ mod tests {
             seen += 1;
         }
         assert_eq!(seen, 3);
+    }
+
+    #[test]
+    fn nothing_else_answers_up_where_the_market_and_the_friends_chest_do() {
+        let dir = concat!(env!("CARGO_MANIFEST_DIR"), "/../../godot/levels");
+        let w = crate::logic::world::WorldDef::load_dir(std::path::Path::new(dir)).unwrap();
+        let hub = w.zone("hub").unwrap();
+        for st in [Station::Market, Station::Chest] {
+            let is = |o: &&crate::logic::zone::ZoneObject| o.kind == ObjKind::Station(st);
+            let at = hub.objects.iter().find(is).unwrap().feet();
+            for o in hub.objects.iter().filter(|o| !is(o)) {
+                if matches!(
+                    o.kind,
+                    ObjKind::Pot | ObjKind::Crate | ObjKind::Deco(_) | ObjKind::Prop(_)
+                ) {
+                    continue;
+                }
+                // Up reaches at most 40 px to either side, 24 px above a target and 8 px below it.
+                let gap = o.feet() - at;
+                assert!(
+                    gap.x.abs() > 80.0 || gap.y.abs() > 32.0,
+                    "{} is in the way of the {}",
+                    o.id,
+                    st.id()
+                );
+            }
+        }
     }
 
     #[test]

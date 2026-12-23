@@ -14,7 +14,8 @@ use serde_json::Value;
 use super::character::{Character, SaveError};
 use super::compendium::{Compendium, DEFAULT_TITLE, MILESTONES, Milestone, Reward};
 use super::cosmetics;
-use super::items::Item;
+use super::inventory::sort_order;
+use super::items::{Item, ItemKind};
 
 pub const ACCOUNT_VERSION: u32 = 1;
 /// Stash size before milestone rows.
@@ -80,6 +81,30 @@ impl Stash {
         self.slots.get_mut(i).and_then(Option::take)
     }
 
+    /// The filled slots in the order of a sorted bag (a list of dozens in the order they were
+    /// put in could not be read).
+    pub fn sorted(&self) -> Vec<(usize, &Item)> {
+        let mut v: Vec<_> = self.iter().collect();
+        v.sort_by(|a, b| sort_order(a.1, b.1));
+        v
+    }
+
+    /// How many more of `item` fit.
+    pub fn room(&self, item: &Item) -> u32 {
+        let Some(def) = item.def() else { return 0 };
+        let max = u32::from(def.max_stack.max(1));
+        self.slots
+            .iter()
+            .map(|s| match s {
+                None => max,
+                Some(it) if def.stackable() && it.stacks_with(item) => {
+                    max.saturating_sub(u32::from(it.count))
+                }
+                Some(_) => 0,
+            })
+            .sum()
+    }
+
     pub fn count_of(&self, def: u16) -> u32 {
         self.slots
             .iter()
@@ -95,16 +120,7 @@ impl Stash {
             return Err(item);
         };
         // Check it fits before touching anything.
-        let mut room: u32 = self
-            .slots
-            .iter()
-            .flatten()
-            .filter(|it| it.stacks_with(&item))
-            .map(|it| u32::from(def.max_stack.saturating_sub(it.count)))
-            .sum();
-        room += self.slots.iter().filter(|s| s.is_none()).count() as u32
-            * u32::from(def.max_stack.max(1));
-        if room < u32::from(item.count) {
+        if self.room(&item) < u32::from(item.count) {
             return Err(item);
         }
         let mut left = item.count;
@@ -354,17 +370,77 @@ impl Account {
         c.add_item(item).map_err(|_| StashError::BagFull)
     }
 
+    /// Moves `n` of the stack in bag slot `i` into the stash.
+    pub fn deposit_some(&mut self, c: &mut Character, i: usize, n: u16) -> Result<(), StashError> {
+        let stack = c.bag.get_mut(i).ok_or(StashError::NoItem)?;
+        if n >= stack.count {
+            return self.deposit(c, i);
+        }
+        let mut part = stack.clone();
+        part.count = n;
+        self.stash.add(part).map_err(|_| StashError::StashFull)?;
+        stack.count -= n;
+        Ok(())
+    }
+
+    /// Moves `n` of the stack in stash slot `i` into the bag.
+    pub fn withdraw_some(&mut self, c: &mut Character, i: usize, n: u16) -> Result<(), StashError> {
+        let stack = self.stash.slots.get_mut(i).and_then(Option::as_mut);
+        let stack = stack.ok_or(StashError::NoItem)?;
+        if n >= stack.count {
+            return self.withdraw(c, i);
+        }
+        let mut part = stack.clone();
+        part.count = n;
+        if !c.bag.can_fit(&part) {
+            return Err(StashError::BagFull);
+        }
+        c.add_item(part).map_err(|_| StashError::BagFull)?;
+        stack.count -= n;
+        Ok(())
+    }
+
+    /// The bag's materials of kinds the stash already holds and has room for: (slot, how many).
+    /// Only materials: tonics are carried on purpose.
+    pub fn known_materials(&self, c: &Character) -> Vec<(usize, u16)> {
+        c.bag
+            .iter()
+            .filter(|(_, it)| {
+                it.def().is_some_and(|d| d.kind == ItemKind::Material)
+                    && self.stash.count_of(it.def) > 0
+            })
+            .map(|(i, it)| (i, self.stash.room(it).min(u32::from(it.count)) as u16))
+            .filter(|(_, n)| *n > 0)
+            .collect()
+    }
+
+    /// Puts all of them away, as far as they fit; returns how many items moved.
+    pub fn deposit_known(&mut self, c: &mut Character) -> u32 {
+        let mut moved = 0;
+        for (i, _) in self.known_materials(c) {
+            // (Asked again: the stack before may have taken the room.)
+            let n = c
+                .bag
+                .get(i)
+                .map_or(0, |it| self.stash.room(it).min(u32::from(it.count)) as u16);
+            if n > 0 && self.deposit_some(c, i, n).is_ok() {
+                moved += u32::from(n);
+            }
+        }
+        moved
+    }
+
     pub fn deposit_coins(&mut self, c: &mut Character, n: u32) -> u32 {
-        let n = n.min(c.coins);
+        let n = n.min(c.coins).min(u32::MAX - self.stash_coins);
         c.coins -= n;
         self.stash_coins += n;
         n
     }
 
     pub fn withdraw_coins(&mut self, c: &mut Character, n: u32) -> u32 {
-        let n = n.min(self.stash_coins);
+        let n = n.min(self.stash_coins).min(u32::MAX - c.coins);
         self.stash_coins -= n;
-        c.coins = c.coins.saturating_add(n);
+        c.coins += n;
         n
     }
 }
@@ -380,8 +456,8 @@ impl std::fmt::Display for StashError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.write_str(match self {
             StashError::NoItem => "nothing there",
-            StashError::StashFull => "stash is full",
-            StashError::BagFull => "bag is full",
+            StashError::StashFull => "no room in the stash",
+            StashError::BagFull => "no room in your bag",
         })
     }
 }
@@ -425,6 +501,72 @@ mod tests {
         while c.bag.add(Item::new(102, 1)).is_ok() {}
         assert_eq!(acct.withdraw(&mut c, 0), Err(StashError::BagFull));
         assert_eq!(acct.stash.used(), acct.stash.len());
+    }
+
+    #[test]
+    fn part_of_a_stack_moves_both_ways() {
+        let mut acct = Account::default();
+        let mut c = Character::new("Ada");
+        c.add_item(Item::new(CRAWLER_SHELL, 10)).unwrap();
+        let i = c.bag.find(CRAWLER_SHELL).unwrap();
+        acct.deposit_some(&mut c, i, 4).unwrap();
+        let count = |c: &Character, a: &Account| {
+            (
+                c.bag.count_of(CRAWLER_SHELL),
+                a.stash.count_of(CRAWLER_SHELL),
+            )
+        };
+        assert_eq!(count(&c, &acct), (6, 4));
+        let s = acct.stash.iter().next().unwrap().0;
+        acct.withdraw_some(&mut c, s, 1).unwrap();
+        assert_eq!(count(&c, &acct), (7, 3));
+        // More than there is: all of it.
+        acct.withdraw_some(&mut c, s, 99).unwrap();
+        assert_eq!(count(&c, &acct), (10, 0));
+        assert_eq!(acct.withdraw_some(&mut c, s, 1), Err(StashError::NoItem));
+        // No room: nothing moves.
+        while acct.stash.add(Item::new(101, 1)).is_ok() {}
+        assert_eq!(acct.deposit_some(&mut c, i, 4), Err(StashError::StashFull));
+        assert_eq!(count(&c, &acct), (10, 0));
+    }
+
+    #[test]
+    fn materials_the_stash_holds_are_put_away_as_far_as_they_fit() {
+        let mut acct = Account::default();
+        let mut c = Character::new("Ada");
+        c.add_item(Item::new(CRAWLER_SHELL, 10)).unwrap();
+        acct.stash.add(Item::new(RED_TONIC, 1)).unwrap();
+        assert_eq!(
+            acct.deposit_known(&mut c),
+            0,
+            "no shells there, tonics stay"
+        );
+        assert_eq!(c.bag.count_of(RED_TONIC), 3);
+        let max = Item::new(CRAWLER_SHELL, 1).def().unwrap().max_stack;
+        acct.stash.add(Item::new(CRAWLER_SHELL, max - 4)).unwrap();
+        while acct.stash.add(Item::new(101, 1)).is_ok() {}
+        assert_eq!(acct.deposit_known(&mut c), 4, "the stack is full then");
+        assert_eq!(c.bag.count_of(CRAWLER_SHELL), 6);
+        assert_eq!(acct.stash.count_of(CRAWLER_SHELL), u32::from(max));
+        assert!(acct.known_materials(&c).is_empty());
+        let order: Vec<u16> = acct.stash.sorted().iter().map(|(_, i)| i.def).collect();
+        assert_eq!(
+            order.last(),
+            Some(&CRAWLER_SHELL),
+            "gear first, materials last"
+        );
+    }
+
+    #[test]
+    fn coins_never_vanish_in_a_full_purse() {
+        let mut acct = Account::default();
+        let mut c = Character::new("Ada");
+        acct.stash_coins = 50;
+        c.coins = u32::MAX - 20;
+        assert_eq!(acct.withdraw_coins(&mut c, u32::MAX), 20);
+        assert_eq!((acct.stash_coins, c.coins), (30, u32::MAX));
+        acct.stash_coins = u32::MAX - 5;
+        assert_eq!(acct.deposit_coins(&mut c, 100), 5);
     }
 
     #[test]

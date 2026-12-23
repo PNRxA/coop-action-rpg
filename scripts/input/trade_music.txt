@@ -1,0 +1,23 @@
+# Smoke stage "trade-music": Bravo (--trade-test) asks while Pat plays; no note is a "yes".
+wait 1
+key N
+# Bravo asks meanwhile; Pat stands still between the notes, longer than the card needs to arm.
+wait 5
+key Z
+wait 1.2
+key K
+wait 1.2
+key Space
+wait 1.2
+key C
+wait 0.3
+state played
+key Escape
+wait 0.3
+state away
+# The card is there now, and Jump is a yes.
+wait 1.5
+key Space
+wait 2
+log done
+quit

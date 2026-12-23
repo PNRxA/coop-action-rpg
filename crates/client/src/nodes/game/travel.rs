@@ -1173,6 +1173,7 @@ impl Game {
         if !self.opts.bot
             && !s.social.captures_input()
             && !s.lodging.captures_input()
+            && !s.coop.captures_input()
             && just("world_map")
         {
             self.open_map(s);
@@ -2575,6 +2576,11 @@ impl Game {
                         godot_print!("[wardrobe] mirror used");
                         crate::nodes::audio::play(crate::logic::audio::ev::MIRROR_SHIMMER);
                         self.open_dressing(false);
+                        return;
+                    }
+                    st @ (crate::logic::zone::Station::Market
+                    | crate::logic::zone::Station::Chest) => {
+                        self.open_station(s, st.into());
                         return;
                     }
                 };
