@@ -368,7 +368,7 @@ impl Character {
 
     // -- items ----------------------------------------------------------------------------------
 
-    fn unlock_look(&mut self, item: &Item) {
+    pub(super) fn unlock_look(&mut self, item: &Item) {
         if let Some(v) = item.def().and_then(|d| d.visual) {
             self.owned_looks.insert(v);
         }

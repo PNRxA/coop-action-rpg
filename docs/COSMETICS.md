@@ -47,7 +47,9 @@ together with the art; the game embeds the same file as a fallback).
 
 Open it from the character menu (Wardrobe tab, *Open the dressing room*), at the mirror in
 Lanternrest, or when creating a character (the creator *is* the dressing room, with every free
-piece).
+piece). A new character comes dressed by chance from the free pieces and dyes, their clothes on
+*Gear* so that found armour shows; there *Randomise* rolls such a look again, and **Back** (or Esc /
+B) returns to the name.
 
 - **Tabs**: Hair, Face (eyes / brows / mouth), Body (features and skin tone), Head, Top, Legs,
   Back, Extras (face / hip accessories), Weapon, Style, Outfits.

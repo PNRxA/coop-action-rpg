@@ -15,7 +15,7 @@ the glint shelf, `walk.rs` where one gets to alone), play and pages `crates/clie
   counts from the moment its set is there and pays the moment it is done.
 - **The list** has today's three, what was begun yesterday, the week's three and what was begun last
   week, each with progress and time left. The details say whose deeds count, where to go (the
-  nearest places you know) and what it pays. Below, *Also today*: the day's bounties, the week's featured
+  nearest places you know) and what it pays. Below, *Also today*: the notices the Bounty Board has for this character, the week's featured
   [Lantern Trial](TRIALS.md) and the [Sounding](ENDGAME.md), so one page shows all that starts anew.
 - **Notices**: steps are silent. A finished challenge says one line in the feed, with a soft
   sound. No popup, no banner, no word about a new day.
@@ -30,9 +30,9 @@ Counts grow in a straight line with Combat level; the table has them at Combat 1
 
 | Goal (template id) | Daily | Weekly | Whose deeds | Offered when |
 | --- | --- | --- | --- | --- |
-| Defeat foes of a kind (`kind`) | 10-16 | - | party kills in your zone | 3 or more ordinary spawners of it in known zones; at most 3 times as many as there are spawners (so never under 9) |
-| Defeat foes in a biome (`band`) | - | 50-90 | party kills in your zone | 10 or more ordinary spawners there in known zones |
-| Defeat elites (`elites`) | - | 5-10 | party kills in your zone | 2 or more spawners that are always elite; at most 3 times as many |
+| Defeat foes of a kind (`kind`) | 10-16 | - | party kills in your zone | the Bounty Board would hunt it in the known zones (`bounties::hunts`: 2 or more of it, placed elites too); at most 3 times as many as there are (so never under 6) |
+| Defeat foes in a biome (`band`) | - | 50-90 | party kills in your zone | 10 or more spawners there in known zones, placed elites too |
+| Defeat elites (`elites`) | - | 5-10 | party kills in your zone | 2 or more elites placed in known zones by the level files, at most 3 times as many as there are. Which other foes turn out elite is rolled anew each session: those count too, but nothing is asked on their account |
 | Defeat foes in a row unhurt (`unhurt`) | 5-8 | - | your own | always |
 | Defeat a named foe (`named`) | 1 | 1 | party kills in your zone | one of its zones is known. The list (`NAMED`) is empty for now |
 | Defeat foes with a weapon (`style`) | 10-15 | 50-80 | your own: foes you hit with it | a usable weapon of the style is worn or in the bag, or Pell's training one is affordable |
@@ -48,7 +48,7 @@ Counts grow in a straight line with Combat level; the table has them at Combat 1
 | Clear the featured trial (`featured`) | - | 1 | the same | Combat 5 |
 | Clear fathoms of the Sounding (`fathoms`) | 3 | 10 | your own dive, any depth | Combat 40 and the zone with the well known |
 | See world events through (`events`) | - | 2-3 | you took part, alone or together | from the next day to the week's end (not during the tutorial, when none start around a lone player) the real schedule has at least 96 events in known zones (3 are asked from 144 on) |
-| Hand in bounties (`bounties`) | - | 4 | your own | half of the board's foe kinds live in known zones, and 3 or more days of the week are left after today |
+| Hand in bounties (`bounties`) | - | 4 | your own | at least half of the hunts the board can post for them are of known zones, and 5 or more days of the week are left after today |
 
 - "Known" always means three things:
   - discovered;

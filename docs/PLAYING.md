@@ -5,7 +5,8 @@
 Get the game from the [Releases page](https://github.com/PNRxA/coop-action-rpg/releases)
 (tagged versions) or from the artifacts of the latest run of the
 [Build workflow](https://github.com/PNRxA/coop-action-rpg/actions/workflows/build.yml), which
-builds every push to `main`:
+builds every push to `main` for Windows and Linux (macOS comes with releases and with runs
+started by hand):
 
 - `coop-action-rpg-windows-x86_64.zip`, `coop-action-rpg-linux-x86_64.zip`,
   `coop-action-rpg-macos-universal.zip`: the game.
@@ -34,6 +35,14 @@ game). The builds are not code-signed or notarised:
 3. Players can join and leave at any time; the world code is just a name you agree on. The last
    address and code are remembered. **Solo** needs no server.
 
+## Your first weapon
+
+Everyone starts with a short blade. After the first quest Wick shows you his training rack: pick one
+weapon of any kind (melee, bow, arbalest, sling), free, and it goes straight into your hand, the blade
+into your bag. Each kind says how it plays and which skill it trains. No hurry: *Let me think* leaves
+the offer open (the `!` over Wick), also for characters from before there was a rack and for those who
+skipped the tutorial. It is one each; Pell sells every kind for a few coins.
+
 ## Resting
 
 Foes you beat stay down, for as long as you play, until someone rests at a shrine or waypoint (Up,
@@ -54,10 +63,17 @@ never fights and nothing can hurt it. More: [COMPANIONS.md](COMPANIONS.md).
 ## Menus
 
 - **Title screen** -> **character select**: up to 8 save slots showing Combat / Total level,
-  title and a live paper-doll preview. Create -> name -> customise the look; delete asks to
-  confirm.
+  title and a live paper-doll preview. Delete asks to confirm.
+- **New character** (the first Play goes straight there): a name, then the look. Both come filled in
+  by chance, so pressing on makes somebody of your own; type over the name, or roll again with
+  *Another name* and *Another look* (*Randomise* on the look's page). Nothing is saved before *Done*;
+  Esc / B goes back a step.
 - **Play menu**: Solo; Host a new world (picks a shareable code); Join a world by code and
   server address.
+- **Connecting**: the game starts once the server has answered (at most 10 s; Cancel, Esc or B
+  gives up). If it can't be joined you are back at the play menu, told why, with the address and code
+  as you typed them and *Play solo instead* below. A connection lost while playing never stops
+  the game: it goes on solo, and the pause menu has *Reconnect*.
 - **Pause menu** (Esc / Start in game): resume, party (co-op), character, settings, **Help**,
   **I'm stuck**, return to title, quit. Menus pause the game only in solo; in co-op the world keeps
   running. *I'm stuck* takes you back to your last rest point (home to Lanternrest if you have none

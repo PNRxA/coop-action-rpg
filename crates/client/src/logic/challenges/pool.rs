@@ -14,6 +14,7 @@ use super::{
     Category, Challenge, Goal, NAMED, Named, OPENS_AT_ZONES, PAY, SLOTS, walk, week_of_day,
 };
 use crate::logic::balance::balance;
+use crate::logic::bounties::{self, Hunts, hunts};
 use crate::logic::character::Character;
 use crate::logic::crafting::{Discover, recipes};
 use crate::logic::enemy_ai::{enemy_def, kind_id};
@@ -57,10 +58,11 @@ pub struct KnownZone {
     /// The same on foot, without the ways that only open from the far side: how far it is for
     /// someone who starts in town.
     pub way: u32,
-    /// Ordinary spawners per kind: no elites, no bosses, none that wait to be called up. (The
+    /// Spawners per kind, placed elites too: no bosses, none that wait to be called up. (The
     /// fallen come back when someone rests, so they never run out.)
     pub foes: BTreeMap<String, u32>,
-    /// Spawners that are always elite.
+    /// Placed elites: spawners that are elite in every session. (Which others are is rolled anew
+    /// each time: those count when they fall, but nothing is asked on their account.)
     pub elites: u32,
     /// Bosses that live here.
     pub bosses: Vec<String>,
@@ -78,6 +80,11 @@ pub struct Known {
     /// Combat level.
     pub level: u16,
     pub zones: Vec<KnownZone>,
+    /// The kinds that may be asked for: the Bounty Board's own rule ([`hunts`]), for `zones`.
+    pub hunts: Hunts,
+    /// The board's hunts can be done: at least half of those it can post for this character
+    /// (who may have been to more places than they can get to alone) are in `hunts`.
+    pub board: bool,
     /// Weapon skills with a weapon at hand: one owned, or a training one they can pay for.
     pub styles: Vec<String>,
     /// An ability that hurts foes is on the bar.
@@ -135,9 +142,8 @@ impl Known {
                         ObjKind::Enemy(e) if !e.summon => {
                             if kind_id(&e.kind).is_some_and(|id| enemy_def(id).is_boss()) {
                                 k.bosses.push(e.kind.clone());
-                            } else if e.elite {
-                                k.elites += 1;
                             } else {
+                                k.elites += u32::from(e.elite);
                                 *k.foes.entry(e.kind.clone()).or_default() += 1;
                             }
                         }
@@ -156,6 +162,14 @@ impl Known {
                 k
             })
             .collect();
+        let here = zones.iter().map(|z| z.id.clone()).collect();
+        let hunts = hunts(w, &here);
+        // (Without any hunt open, the board has a gap where one is due.)
+        let posted = bounties::hunts(w, &p.discovered);
+        let posted: Vec<_> = (balance().bounties.kill_kinds.iter())
+            .filter(|k| posted.contains_key(*k))
+            .collect();
+        let fit = posted.iter().filter(|k| hunts.contains_key(**k)).count();
         let bosses = zones
             .iter()
             .flat_map(|z| &z.bosses)
@@ -165,6 +179,8 @@ impl Known {
         let named = NAMED.iter().filter(|n| n.known_in(&zones)).copied();
         Self {
             level,
+            hunts,
+            board: fit > 0 && fit * 2 >= posted.len(),
             styles: styles(c),
             ability: c
                 .kit
@@ -192,13 +208,9 @@ impl Known {
             .filter(|z| !z.start && z.bosses.is_empty())
     }
 
-    /// Ordinary spawners per kind, everywhere.
-    fn foes(&self) -> BTreeMap<&str, u32> {
-        let mut out = BTreeMap::new();
-        for (k, n) in self.zones.iter().flat_map(|z| &z.foes) {
-            *out.entry(k.as_str()).or_default() += n;
-        }
-        out
+    /// How many of a kind there are, everywhere.
+    fn spawners(&self, kind: &str) -> u32 {
+        self.zones.iter().filter_map(|z| z.foes.get(kind)).sum()
     }
 
     fn sounding(&self) -> bool {
@@ -378,12 +390,15 @@ const BOTH: (bool, bool) = (true, true);
 const TEMPLATES: &[Template] = &[
     t("kind", Category::Fight, DAY, |a| {
         let n = a.n(Span(10, 16), Span(0, 0));
-        let foes = a.known.foes().into_iter().filter(|(_, s)| *s >= 3);
-        foes.map(|(k, s)| Goal::Kind {
-            kind: k.to_owned(),
-            count: n.min(s * 3),
-        })
-        .collect()
+        let kinds = a.known.hunts.keys().map(|k| (k, a.known.spawners(k)));
+        // (A pair of bosses would be a hunt, but isn't one of `foes`.)
+        let kinds = kinds.filter(|(_, s)| *s > 0);
+        kinds
+            .map(|(k, s)| Goal::Kind {
+                kind: k.clone(),
+                count: n.min(s * 3),
+            })
+            .collect()
     }),
     t("band", Category::Fight, WEEK, |a| {
         let mut per: BTreeMap<&str, u32> = BTreeMap::new();
@@ -494,15 +509,11 @@ const TEMPLATES: &[Template] = &[
         })
     }),
     t("bounties", Category::Together, WEEK, |a| {
-        // The board asks for foes of the whole world: worth it once half of them are known, and
-        // while there are some boards left to pick from.
-        let foes = a.known.foes();
-        let kinds = &balance().bounties.kill_kinds;
-        let known = kinds.iter().filter(|k| foes.contains_key(k.as_str()));
-        one(
-            known.count() * 2 >= kinds.len() && a.days_left() >= 3,
-            || Goal::Bounties { count: 4 },
-        )
+        // While enough boards are left: a newcomer can do as few as four of five days' notices
+        // (chests not counted: they fill again only in a new session).
+        one(a.known.board && a.days_left() >= 5, || Goal::Bounties {
+            count: 4,
+        })
     }),
 ];
 

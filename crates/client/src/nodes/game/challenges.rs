@@ -154,6 +154,12 @@ fn goals(text: &str) -> Vec<Goal> {
     let mut out = Vec::new();
     for g in text.split(',').map(str::trim).filter(|g| !g.is_empty()) {
         match goal(g) {
+            // (A daily has no featured trial: it is the week's.)
+            Some(Goal::Featured) => {
+                godot_error!(
+                    "[challenge] --challenge-set: `featured` is a weekly goal, use trial/<key>"
+                )
+            }
             Some(g) => out.push(g),
             None => godot_error!("[challenge] --challenge-set: no goal `{g}`"),
         }
@@ -681,6 +687,8 @@ impl Game {
 // ---------------------------------------------------------------------------------------------
 
 type Line = (String, Color);
+/// A notice on the Bounty Board, and where a hunt's prey lives.
+type Posted = (bounties::Notice, Option<String>);
 
 /// Why something finished isn't paid when the account's file can't be written.
 const NOT_SAVED: &str =
@@ -732,14 +740,14 @@ impl Game {
         format!("{} glints", self.acct().challenges.glints)
     }
 
-    pub(super) fn challenges_entries(&self, p: Page, world: &str) -> Vec<Entry> {
+    pub(super) fn challenges_entries(&self, p: Page, board: &[Posted]) -> Vec<Entry> {
         match p {
-            Page::List => self.challenges_list(world),
+            Page::List => self.challenges_list(board),
             Page::Shelf => self.challenges_shelf(),
         }
     }
 
-    fn challenges_list(&self, world: &str) -> Vec<Entry> {
+    fn challenges_list(&self, board: &[Posted]) -> Vec<Entry> {
         let mut out = Vec::new();
         let rows = self.challenges_rows();
         if rows.is_empty() {
@@ -779,7 +787,13 @@ impl Game {
             out.push(Entry::new(key, r.title.clone(), right).color(color));
         }
         out.push(Entry::header("Also today"));
-        for (i, o) in bounties::offers(world, now_day()).iter().enumerate() {
+        for (i, (n, _)) in board.iter().enumerate() {
+            let key = Key::Also(Also::Bounty(i));
+            let Some(o) = n.offer() else {
+                let text = "Bounty: a hunt, once you have been out";
+                out.push(Entry::new(key, text, "").color(theme::COL_DIM));
+                continue;
+            };
             let (right, color) = match self.challenges_notice(o) {
                 Notice::Offered => ("offered".to_owned(), theme::COL_TEXT),
                 Notice::Taken(n, of) => (format!("taken {n}/{of}"), theme::COL_TEXT),
@@ -787,7 +801,7 @@ impl Game {
                 Notice::Over => ("done".to_owned(), theme::COL_DIM),
             };
             let text = format!("Bounty: {}", o.goal.describe());
-            out.push(Entry::new(Key::Also(Also::Bounty(i)), text, right).color(color));
+            out.push(Entry::new(key, text, right).color(color));
         }
         let (k, _) = crate::logic::trials::featured(super::trials::week_now());
         let due = self.challenges_trial_due();
@@ -855,7 +869,7 @@ impl Game {
         vec![dim(text)]
     }
 
-    pub(super) fn challenges_details(&self, key: &Key, world: &str) -> Vec<Line> {
+    pub(super) fn challenges_details(&self, key: &Key, board: &[Posted]) -> Vec<Line> {
         match key {
             Key::Challenge(w, when, i) => self
                 .challenges_rows()
@@ -863,7 +877,7 @@ impl Game {
                 .find(|r| (r.weekly, r.when, r.index) == (*w, *when, *i))
                 .map(|r| self.challenges_row_details(r))
                 .unwrap_or_default(),
-            Key::Also(a) => self.challenges_also_details(*a, world),
+            Key::Also(a) => self.challenges_also_details(*a, board),
             Key::Glint(k) => self.challenges_piece_details(k),
             _ => Vec::new(),
         }
@@ -954,7 +968,7 @@ impl Game {
         out
     }
 
-    fn challenges_also_details(&self, a: Also, world: &str) -> Vec<Line> {
+    fn challenges_also_details(&self, a: Also, board: &[Posted]) -> Vec<Line> {
         match a {
             Also::Soon => vec![
                 title("Not open yet"),
@@ -965,9 +979,15 @@ impl Game {
                 ),
             ],
             Also::Bounty(i) => {
-                let offers = bounties::offers(world, now_day());
-                let Some(o) = offers.get(i) else {
+                let Some((n, prey)) = board.get(i) else {
                     return Vec::new();
+                };
+                let Some(o) = n.offer() else {
+                    return vec![
+                        title("No hunt for you yet"),
+                        norm("Hunts are posted for the foes of places you have been."),
+                        dim("Take a road out of town, see what lives there, and look again."),
+                    ];
                 };
                 let mut out = vec![title(o.goal.describe())];
                 out.push(norm(match self.challenges_notice(o) {
@@ -978,6 +998,7 @@ impl Game {
                     }
                     Notice::Over => "Handed in or given up. New notices tomorrow.".to_owned(),
                 }));
+                out.extend(prey.iter().map(dim));
                 out.extend(self.bounty_reward_lines(o.material));
                 out
             }
@@ -1169,11 +1190,10 @@ impl Game {
     /// Keeps the open page true: the time left, progress made by friends meanwhile (co-op goes
     /// on under it), the turn of the day.
     fn challenges_page_tick(&mut self) {
-        let Some((p, world)) = self.station_page() else {
+        let Some(rows) = self.station_page_rows() else {
             self.chal.details.clear();
             return;
         };
-        let rows = self.challenges_entries(p, &world);
         if self.station_update(rows, &self.challenges_purse()) {
             godot_print!("[challenge] page: what it shows changed");
         }

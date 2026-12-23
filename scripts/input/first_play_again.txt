@@ -1,0 +1,31 @@
+# Smoke stage "first-play": the second launch goes to the character select, as ever; then another
+# character with a name typed over the one offered after a click into the field, and one rolled again.
+wait 1.5
+key Enter            # Play -> character select
+wait 0.7
+focus
+key Down
+key Down
+wait 0.2
+clickon + New character
+wait 0.7
+clickon Another look
+clickon Another name
+wait 0.2
+click 330 145        # into the name field
+wait 0.3
+type Bramble
+wait 0.2
+shot typed
+key Enter
+wait 1
+clickon Randomise
+wait 0.3
+clickon Done
+wait 0.7
+shot two_characters
+key Enter            # Play menu
+wait 0.7
+key Enter            # Solo
+wait 2
+quit

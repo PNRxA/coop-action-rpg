@@ -138,6 +138,9 @@ fn rolled(k: &Known, day: u32) -> CharChallenges {
 /// Everything `Known` could have got wrong, worked out again from the data.
 struct Judge<'a> {
     c: &'a Character,
+    p: &'a WorldProgress,
+    /// Production skills they can make something with from what Pell sells.
+    makes: std::cell::OnceCell<BTreeSet<String>>,
     /// Zones they have been to that aren't far above them.
     zones: Vec<&'a ZoneDef>,
 }
@@ -151,6 +154,8 @@ impl<'a> Judge<'a> {
         let been = p.discovered.iter().map(|id| world().zone(id).unwrap());
         Self {
             c,
+            p,
+            makes: Default::default(),
             zones: been
                 .filter(|z| balance().zone_levels[&z.id] <= top)
                 .filter(|z| alone.contains(z.id.as_str()))
@@ -291,16 +296,26 @@ impl<'a> Judge<'a> {
 
     /// Bounties on the boards after `day` until the week ends that this character can do.
     fn bounties(&self, world: &str, day: u32) -> u32 {
-        use crate::logic::bounties::{Goal as B, offers};
+        use crate::logic::bounties::{Goal as B, Notice, board, hunts};
+        let hunts = hunts(crate::logic::challenges::tests::world(), &self.p.discovered);
         let staples = &balance().shop.staples;
+        let makes = self.makes.get_or_init(|| {
+            let all = balance().bounties.craft_skills.iter();
+            all.filter(|s| self.craft(s, 1, 0.0).is_some())
+                .cloned()
+                .collect()
+        });
         let mut n = 0;
         for d in day + 1..(day / 7 + 1) * 7 {
-            for o in offers(world, d) {
+            let board = board(self.c, world, d, &hunts);
+            for o in board.iter().filter_map(Notice::offer) {
                 n += u32::from(match &o.goal {
-                    B::Defeat { kind, .. } => self.foes(|_, k, _| k == kind) > 0,
-                    B::Collect { def, .. } => staples.contains(def),
+                    B::Defeat { kind, count } => self.foes(|_, k, _| k == kind) * 6 >= *count,
+                    B::Collect { def, count } => {
+                        staples.contains(def) || self.gathered(*def, 3600.0) >= *count
+                    }
                     B::Gather { skill, count } => self.units(skill, 3600.0) >= *count,
-                    B::Craft { skill, .. } => self.craft(skill, 1, 0.0).is_some(),
+                    B::Craft { skill, .. } => makes.contains(skill),
                     // (They fill up again only in a new session: not counted on.)
                     B::Chests { .. } => false,
                 });
@@ -316,7 +331,7 @@ impl<'a> Judge<'a> {
         let ok = match g {
             Goal::Kind { kind, count } => {
                 // At most four rounds of resting and going back.
-                !Self::boss(kind) && self.foes(|_, k, e| k == kind && !e) * 4 >= *count
+                !Self::boss(kind) && self.foes(|_, k, _| k == kind) * 4 >= *count
             }
             Goal::Band { biome, count } => {
                 let n = self.foes(|z, k, _| z.biome.id() == biome && !Self::boss(k));
@@ -499,7 +514,7 @@ fn foes_biomes_and_styles_come_from_the_data() {
     for z in world().zones.values() {
         for (e, _) in z.enemy_spawners() {
             let boss = enemy_def(kind_id(&e.kind).unwrap()).is_boss();
-            if !boss && !e.elite && !e.summon {
+            if !boss && !e.summon {
                 want.insert(e.kind);
             }
         }
@@ -517,7 +532,7 @@ fn foes_biomes_and_styles_come_from_the_data() {
     for kind in &want {
         let spawners: u32 = k.zones.iter().filter_map(|z| z.foes.get(kind)).sum();
         assert!(
-            spawners < 3 || seen.contains(&format!("kind/{kind}")),
+            spawners < 2 || seen.contains(&format!("kind/{kind}")),
             "{kind} never comes up"
         );
     }
@@ -675,7 +690,7 @@ fn the_plumbless_is_in_the_pool() {
     }
     for f in foes {
         let spawners: u32 = k.zones.iter().filter_map(|z| z.foes.get(f)).sum();
-        assert!(spawners < 3 || seen.contains(&format!("kind/{f}")), "{f}");
+        assert!(spawners < 2 || seen.contains(&format!("kind/{f}")), "{f}");
     }
     // One level below the top the rule of eight levels still keeps it out.
     let mut c = who.0.clone();
@@ -737,6 +752,81 @@ fn the_walk_goes_everywhere_but_through_the_lift() {
     // And a character who has beaten nobody gets as far as the first boss.
     let none = walk::from(["hub"], world(), |_| false);
     assert!(none.contains_key("shardcrown_arena") && !none.contains_key("cinder_gate"));
+}
+
+/// Four bounties before the week ends, taken up on the last day they are offered on: whatever the
+/// boards of the days left hold (a gap where no hunt is open, too), enough can be done alone.
+#[test]
+fn four_bounties_are_always_there() {
+    let mut offered = 0;
+    let more = [("learning", learning()), ("carried", carried())];
+    for (name, who) in everyone().iter().chain(&more) {
+        let judge = Judge::new(who);
+        offered += u32::from(known(who).board);
+        for week in DAY / 7..DAY / 7 + 300 {
+            let p = judge.problem(&Goal::Bounties { count: 4 }, true, week * 7 + 1);
+            assert_eq!(p, None, "{name}, week {week}");
+        }
+    }
+    assert_eq!(offered, 5);
+    // Never out of town: the hunts are gaps, and none of this is open.
+    let k = Known::of(
+        &Character::new("Nia"),
+        &progress(["hub".to_owned()]),
+        world(),
+    );
+    assert!(!k.board && k.hunts.is_empty() && !k.open());
+}
+
+/// Which ordinary foes turn out elite is rolled anew each session: nothing is asked on their
+/// account, only on that of the ones the level files place.
+#[test]
+fn elites_are_asked_for_only_where_they_are_placed() {
+    let (c, p) = finished();
+    let mut w = world().clone();
+    let elites = |k: &Known| k.zones.iter().map(|z| z.elites).sum::<u32>();
+    let asked = |k: &Known| {
+        (DAY / 7..DAY / 7 + 400).any(|w| {
+            let c = rolled(k, w * 7);
+            list(&c.weekly, w)
+                .iter()
+                .any(|c| matches!(c.goal, Goal::Elites { .. }))
+        })
+    };
+    let k = Known::of(&c, &p, &w);
+    assert!(elites(&k) >= 2 && asked(&k));
+    for o in w.zones.values_mut().flat_map(|z| &mut z.objects) {
+        if let ObjKind::Enemy(e) = &mut o.kind {
+            e.elite = false;
+        }
+    }
+    let k = Known::of(&c, &p, &w);
+    assert!(elites(&k) == 0 && !asked(&k));
+    // One that rolled elite counts all the same.
+    let mut c = one_goal(Goal::Elites { count: 1 });
+    let mut kill = grub();
+    kill.elite = true;
+    assert_eq!(on_deed(&mut c, &Deed::Kill(kill), false, DAY).len(), 1);
+}
+
+/// The kinds are the Bounty Board's hunts of the places one can get to alone: a friend's way
+/// past a boss puts a hunt on the board, but no challenge.
+#[test]
+fn kinds_go_by_the_boards_rule() {
+    let who = carried();
+    let k = known(&who);
+    let posted = crate::logic::bounties::hunts(world(), &who.1.discovered);
+    assert!(posted.contains_key("cinderpot") && !k.hunts.contains_key("cinderpot"));
+    assert!(k.hunts.keys().all(|kind| posted.contains_key(kind)));
+    let asked: BTreeSet<String> = (DAY..DAY + 2000)
+        .flat_map(|d| rolled(&k, d).daily)
+        .flat_map(|s| s.list)
+        .filter_map(|c| match c.goal {
+            Goal::Kind { kind, .. } => Some(kind),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(asked, k.hunts.keys().cloned().collect());
 }
 
 /// Alone in the tutorial no world event starts: none is asked for.
