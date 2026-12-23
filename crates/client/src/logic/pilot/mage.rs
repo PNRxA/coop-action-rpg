@@ -345,6 +345,13 @@ impl Pilot {
             self.mage.shot = (left > dt).then_some((l, left - dt, k.attack));
             return k;
         }
+        let d = magic::magic(w.class).map_or(0.0, |d| d.focus.glow);
+        // (Another one would put it out: let it cool, unless it isn't looking.)
+        let safe = w.glow + d < EDGE + 2.0 || self.mage.pour > MAX_GLOW;
+        if self.mage.hold.is_some() && !self.last.attack && w.ready && !safe {
+            // A dodge made it let go: pressing again casts again, and that would be the end of it.
+            self.mage.hold = None;
+        }
         if let Some(held) = self.mage.hold {
             self.mage.hold = Some(held + dt);
             let nothing = w.lights == 0 && held > 0.5;
@@ -369,9 +376,6 @@ impl Pilot {
             self.pace(v, nav, gap, side, st, rooted, &mut k);
             return k;
         }
-        let d = magic::magic(w.class).map_or(0.0, |d| d.focus.glow);
-        // (Another one would put it out: let it cool, unless it isn't looking.)
-        let safe = w.glow + d < EDGE + 2.0 || self.mage.pour > MAX_GLOW;
         let level = (t.center.y - (v.feet.y - 13.0)).abs() < 60.0;
         let pressed = level && t.winding && gap < st.crowd && !t.ranged;
         // The thread is about to give, and nothing to stitch: pull.
