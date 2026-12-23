@@ -1035,6 +1035,7 @@ impl Hub {
                     }
                     // Merged by id (v13): snapshots between full ones leave out the dead /
                     // dormant, whose last state stays remembered.
+                    let risen = interest::returned(&z.entities, &states);
                     merge_entities(&mut z.entities, states.clone());
                     let World { members, zones, .. } = world;
                     let stored = &zones[&zone].entities;
@@ -1047,6 +1048,15 @@ impl Hub {
                             continue;
                         }
                         let viewer = m.info.state.map(|s| s.pos);
+                        // A foe that came back to life out of their range: said once, and not
+                        // dropped for a newer snapshot (which doesn't have it).
+                        let far = interest::out_of_range(&risen, viewer);
+                        if !far.is_empty()
+                            && !crate::plain_relay()
+                            && let Some(b) = frame(&ServerMsg::EntityStates { from, states: far })
+                        {
+                            m.outbox.push_reliable(b);
+                        }
                         let near = if crate::plain_relay() {
                             None
                         } else {
