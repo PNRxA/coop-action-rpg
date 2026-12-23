@@ -42,8 +42,27 @@
      "id": "skip"
     },
     {
+     "say": "Not with that old blade alone, mind. Pick something off my training rack. One, for keeps.",
+     "choices": [
+      {
+       "say": "Show me the rack.",
+       "do": [
+        {
+         "open": "rack"
+        }
+       ],
+       "goto": "skip_end"
+      },
+      {
+       "say": "Let me think.",
+       "goto": "skip_end"
+      }
+     ]
+    },
+    {
      "say": "Talk to me when you're ready, and I'll tell you what I know.",
-     "end": true
+     "end": true,
+     "id": "skip_end"
     }
    ]
   },
@@ -62,7 +81,30 @@
      "say": "There it is. Nice clean swing. You'll want to aim it down at things in mid-air, too: you bounce."
     },
     {
-     "say": "Take these tonics. Shellgrubs have been chewing the Mossgate Walk, west of here. Go and be rude to them."
+     "say": "Now. I keep a rack of training weapons. Swords, staves, bows. Pick one. It's yours to keep.",
+     "choices": [
+      {
+       "say": "Show me the rack.",
+       "do": [
+        {
+         "open": "rack"
+        }
+       ],
+       "goto": "moss"
+      },
+      {
+       "say": "Let me think.",
+       "goto": "later"
+      }
+     ]
+    },
+    {
+     "say": "Take your time. It isn't going anywhere. Ask me when you know.",
+     "id": "later"
+    },
+    {
+     "say": "Take these tonics. Shellgrubs have been chewing the Mossgate Walk, west of here. Go and be rude to them.",
+     "id": "moss"
     }
    ]
   },
@@ -80,6 +122,21 @@
         ]
        },
        "say": "Open your Skills page and have a look, then come tell me."
+      }
+     ],
+     "choices": [
+      {
+       "say": "About that training weapon...",
+       "when": "gift_waiting",
+       "do": [
+        {
+         "open": "rack"
+        }
+       ]
+      },
+      {
+       "say": "On my way.",
+       "when": "gift_waiting"
       }
      ]
     }
@@ -113,6 +170,21 @@
         ]
        },
        "say": "Rest at the shrine or the waypoint, then come back. Even embers need a sit."
+      }
+     ],
+     "choices": [
+      {
+       "say": "About that training weapon...",
+       "when": "gift_waiting",
+       "do": [
+        {
+         "open": "rack"
+        }
+       ]
+      },
+      {
+       "say": "On my way.",
+       "when": "gift_waiting"
       }
      ]
     }
@@ -329,6 +401,15 @@
      ],
      "choices": [
       {
+       "say": "About that training weapon...",
+       "when": "gift_waiting",
+       "do": [
+        {
+         "open": "rack"
+        }
+       ]
+      },
+      {
        "say": "Any work for quick feet?",
        "when": {
         "all": [
@@ -517,7 +598,7 @@
          "met": "pell"
         }
        },
-       "say": "A new face! Pell's the name, wares are the game. Blades, bows, slings, lamps: a cheap one of each to try. Priced fairly. Fair to me, mostly."
+       "say": "A new face! Pell's the name, wares are the game. Wick gives you one blade, bow or lamp; I sell the rest. Priced fairly. Fair to me, mostly."
       },
       {
        "when": {

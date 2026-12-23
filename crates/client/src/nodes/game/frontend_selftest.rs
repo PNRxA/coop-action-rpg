@@ -126,14 +126,11 @@ impl Game {
                 );
                 t.profiles_before = self.profile_names().len();
                 self.fe_shot(t, "02_characters");
-                self.fe.modal = Some(Modal::NewCharacter);
-                self.show_character_select();
+                self.fe_new_character(false);
             }
             2 => {
                 self.fe_shot(t, "03_new_character");
-                if let Some(e) = &mut self.fe.name_edit {
-                    e.set_text(NAME);
-                }
+                self.fe_new_type_name(NAME);
                 self.fe_create_confirm();
                 Self::fe_check(
                     t,
@@ -143,11 +140,16 @@ impl Game {
                 self.cycle_part(Slot::Hair, 1);
                 self.cycle_dye(Slot::Hair);
                 self.cycle_skin(1);
-                t.new_id = self.rpg.profile_id.clone();
+                Self::fe_check(
+                    t,
+                    self.profile_names().len() == t.profiles_before,
+                    "nothing is saved before the look is done",
+                );
             }
             3 => {
                 self.fe_shot(t, "04_creator");
                 self.on_creator_done();
+                t.new_id = self.rpg.profile_id.clone();
                 let names = self.profile_names();
                 Self::fe_check(
                     t,

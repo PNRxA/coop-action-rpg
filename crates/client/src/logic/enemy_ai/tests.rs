@@ -433,6 +433,109 @@ fn elites_are_tougher_and_shields_absorb_hits() {
     assert!(!brain("colossus").set_elite(Elite::Fast));
 }
 
+/// The elites of a zone of forty spawners, all at their first life.
+fn elites_of(session: u32, zone: u32) -> Vec<Elite> {
+    let t = &catalog().elite;
+    (0..40)
+        .map(|e| t.roll(defs::elite_roll(session, zone, e, 0), 1, false))
+        .collect()
+}
+
+#[test]
+fn elites_vary_by_session_and_hold_within_one() {
+    let zones = [7u32, 1234, 0xdead_beef];
+    let day = |seed, rests| {
+        let s = defs::draw_elite_seed(seed, rests);
+        zones.map(|z| elites_of(s, z))
+    };
+    // The same within a session, another set in another one, and after a rest.
+    let sets: std::collections::HashSet<_> = (1..=50).map(|n| format!("{:?}", day(n, 0))).collect();
+    assert!(sets.len() >= 49, "{} different of 50", sets.len());
+    assert_eq!(day(5, 0), day(5, 0));
+    assert_ne!(day(5, 0), day(5, 1));
+    // Session 0: the fixed roll (zone, spawner, life), whatever happens in the session.
+    assert_eq!(day(0, 0), day(0, 3));
+    for (zone, spawner, lives) in [(7u32, 3u32, 0u32), (1234, 11, 2), (0xdead_beef, 0, 9)] {
+        assert_eq!(
+            defs::elite_roll(0, zone, spawner, lives),
+            defs::mix(zone ^ spawner.wrapping_mul(0x9e37_79b9) ^ lives.wrapping_mul(0x85eb_ca6b))
+        );
+    }
+    // Two sessions with neighbouring numbers and rests don't meet each other's rolls.
+    assert_ne!(defs::draw_elite_seed(1, 1), defs::draw_elite_seed(2, 0));
+}
+
+#[test]
+fn the_elite_seed_travels_as_one_prop() {
+    for seed in [0, 1, 0x0bad_cafe, u32::MAX] {
+        let id = defs::elite_seed_prop(seed);
+        assert_eq!(defs::parse_elite_seed_prop(&id), Some(seed));
+    }
+    assert_eq!(defs::elite_seed_prop(16), "@elite/00000010");
+    for id in [
+        "@elite/",
+        "@elite/12",
+        "@elite/zzzzzzzz",
+        "@elite/000000100",
+        "hub#1/lever",
+    ] {
+        assert_eq!(defs::parse_elite_seed_prop(id), None, "{id}");
+    }
+    // The relay drops it after a rest by the same prefix.
+    let relay = include_str!("../../../../server/src/hub.rs");
+    assert!(relay.contains(&format!(
+        "ELITE_SEED_PROP: &str = {:?};",
+        defs::ELITE_SEED_PROP
+    )));
+}
+
+#[test]
+fn the_session_leaves_the_elite_chance_alone() {
+    let t = &catalog().elite;
+    for players in [1, 3] {
+        for session in [0, 1, 77, u32::MAX] {
+            let n = 20_000u32;
+            let hits = (0..n)
+                .filter(|i| {
+                    let seed = defs::elite_roll(session, 99 + i / 40, i % 40, 0);
+                    t.roll(seed, players, false).is_elite()
+                })
+                .count();
+            let got = hits as f32 / n as f32;
+            let want = t.chance_for(players);
+            assert!(
+                (got - want).abs() < 0.01,
+                "{session}/{players}: {got} vs {want}"
+            );
+        }
+        // Placed elites stay elites.
+        assert!((0..200).all(|i| {
+            t.roll(defs::elite_roll(9, i, i, 0), players, true)
+                .is_elite()
+        }));
+    }
+}
+
+#[test]
+fn the_first_combat_zone_rolls_no_elites() {
+    let b = crate::logic::balance::balance();
+    let t = &catalog().elite;
+    let world = crate::logic::world::WorldDef::load_dir(std::path::Path::new(concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../../godot/levels"
+    )))
+    .unwrap();
+    let mut levels: Vec<(u16, &str)> = world
+        .zones
+        .values()
+        .filter(|z| !z.enemy_spawns().is_empty())
+        .map(|z| (b.zone_level(&z.id), z.id.as_str()))
+        .collect();
+    levels.sort_unstable();
+    assert!(!t.rolls_at(levels[0].0), "{:?}", levels[0]);
+    assert!(t.rolls_at(levels[1].0), "{:?}", levels[1]);
+}
+
 #[test]
 fn level_scales_hp_and_damage() {
     let l1 = EnemyBrain::new(def("shellgrub"), V2::ZERO, 1);

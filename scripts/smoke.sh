@@ -47,6 +47,7 @@ ui-audit|240|core|every solo screen (front end, menus, stations, map, pause, HUD
 pad|120|core|gamepad only: title -> solo, Wick's dialogue (A next, B leave), Start pause, B back, LB menu
 rpg|360|core|RPG layer self-test (loot, equipment, inventory, saves)
 econ|360|core|merchant, forge, stash, bounties, compendium, save/reload
+bounty-board|240||the notice board with real keys: hunts only for foes of places this character has been (a new one, one after the first road, one who has seen everything); online two characters with different boards
 kit|150|core|abilities solo: bar, casts, ability hits, statuses, Hearthmend, class special
 skills|150|core|skills solo: running/jumping/fighting train skills, level-up, tree node
 migrate|60|core|a version-4 save loads converted into skills
@@ -73,6 +74,7 @@ kind-slagworm|120||solo bot fights slagworms
 kind-cinderpot|120||solo bot fights cinderpots
 kind-sparkmite|120||solo bot fights sparkmites
 elite|120||every spawn elite; shielded elite seen and killed
+elite-session|240||which foes roll elite: another set in another session, the same with the same seed, others after a rest, none in the first zone; online a second player, a late joiner, two hand-overs (one after a rest) and a return to the emptied zone all agree on the elites and their seed, a rest with nobody there brings another; an authority that left before its first snapshot
 boss|300|core|Lantern Colossus solo: intro, phases, victory, gate
 boss-coop|420||Colossus co-op: late joiner, authority quits mid-fight, phases agree
 kit-coop|90||party buff, shell and party heal seen by both clients
@@ -80,7 +82,8 @@ exits|900||every exit of every zone walked through
 waypoints|180||light a waypoint, fast travel, persisted unlock
 conveyor|60||a conveyor belt carries a player standing still on it
 version-mismatch|90||a relay one network version older, then one newer: the connect screen says who must update (no hang, no offline session)
-reconnect|90|core|server unreachable -> clear message, solo; server drops mid-session -> offline, pause menu Reconnect rejoins
+join-fails|120|core|a server that can't be joined (refused, no address, silent, no such name) leads back to the connect screen with the address and world code kept: with keys Play solo instead, or the address put right and in; cancelled while connecting; the same with a gamepad; lost in play, a Reconnect that fails goes on solo
+reconnect|90|core|server unreachable -> clear message on the connect screen; server drops mid-session -> offline, pause menu Reconnect rejoins
 memory|420||zone memory across leave/re-enter with two clients; a rest revives
 rest-rule|180||a cleared zone stays cleared: well past the old 150 s timer, after leaving and coming back, after dying; the quest that wants more says to rest; a rest brings everyone back
 rest-moment|60||the rest itself with real keys at the hub's shrine: refused right after a hit; then sit, light, bell, and health and kindle fill within 1.5 s
@@ -91,7 +94,9 @@ rest-coop|240||a rest with others in the zone: only the fallen off every screen 
 boss2|360||Kilnwraith solo
 boss2-coop|420||Kilnwraith co-op: late joiner, authority quits mid-fight
 quest-open|300||quests: a bot plays the opening (tutorial) through dialogue until the main story
-first-minutes|420||a fresh install played for ten minutes by the human-like pilot after real menu keys (new character, Wick, the tutorial, the first companion, the belfry), once with a blade and once with a bow: at most 2 tips and 10 notices in any minute, nothing said twice, no HUD piece on another, no key name that doesn't exist, the first kill quest done within two minutes, few falls
+first-play|60|core|a fresh install: only Enter (then a gamepad) from the title makes a character with a name and look of its own, two installs differ; backing out saves nothing; the next launch goes to the character select; an older install's untouched Wanderer still plays
+first-minutes|420||a fresh install played for ten minutes by the human-like pilot after real menu keys (new character, Wick, the tutorial, the first companion, the belfry), once with the blade (Wick's training weapon declined) and once with the bow taken from Wick: at most 2 tips and 10 notices in any minute, nothing said twice, no HUD piece on another, no key name that doesn't exist, the first kill quest done within two minutes, few falls
+weapon-gift|240|core|Wick's free training weapon: with real keys declined, looked at, the bow taken off his rack (in hand and in the save together), with a gamepad after a restart not offered again; a skipper picks with the mouse; a character from an old save takes one into the bag; two clients: a friend's choice leaves one's own
 quest-ff|600||quests: the main chain fast-forwarded to its end (real travel and dialogue)
 quest-coop|150||quests co-op: shared kills count for both, hand-ins are individual
 trials-input|240||real keys, then a gamepad: Trial Gate board, trial shop (buy the badge, wear it from the dressing room), open a trial, ring the bell, leave from the bell, Help and its topics; a restart keeps the seals and shows no hint card twice
@@ -303,6 +308,13 @@ gd() {
     *" --world-event="*) ;;
     *" -- "*) ev=(--world-event=vigil@hub:100000:60) ;;
   esac
+  # Which foes roll elite differs from session to session: every launch that does not choose a
+  # roll of its own gets the fixed one, or a fight stage would meet other foes every time.
+  # (SMOKE_ELITE_SEED=clock lets them vary, to see which stages mind.)
+  case " $* " in
+    *" --elite-seed="*) ;;
+    *" -- "*) ev+=(--elite-seed="${SMOKE_ELITE_SEED:-0}") ;;
+  esac
   "$GODOT" --headless "${pace[@]}" "${PROJ[@]}" "$@" "${ev[@]}"
 }
 fail() { echo "FAIL: $*" >"$D/.fail"; exit 1; }
@@ -415,6 +427,54 @@ stage_econ() {
   gd --quit-after 20000 -- --solo --econ-selftest --zone=hub --profile=smoke-econ >"$D/econ.log" 2>&1
   grep -q "economy self-test ok" "$D/econ.log" || fail "economy self-test"
   no_errors "$D/econ.log" || fail "errors in economy run"
+}
+
+# The last board logged in $1, without the day and the places.
+board_of() { grep -o "\[bounty\] board .*" "$1" | tail -1 | sed 's/^.*\]: //'; }
+
+stage_bounty-board() {
+  # (Day 20001 has a hunt first, alone and in world "board21": not Shellgrubs, the beginner's. New
+  # foe kinds change the draw: then pick another day or world.)
+  local C=(--zone=hub --shop-day=20001 --input-script="$ROOT/scripts/input/bounty_board.txt") rest n
+  gd --quit-after 3000 -- --solo "${C[@]}" --quest-at=36,22 --profile=bb-new >"$D/new.log" 2>&1
+  gd --quit-after 3000 -- --solo "${C[@]}" --profile=bb-road \
+    --console="god; tp mossgate_walk; wait 1; tp hub; wait 1; goto 584 368" >"$D/road.log" 2>&1
+  gd --quit-after 3000 -- --solo "${C[@]}" --profile=bb-late --console="unlock map; goto 584 368" >"$D/late.log" 2>&1
+  for n in new road late; do
+    grep -q "\[ui-check\] taken" "$D/$n.log" || fail "$n: the script did not get to the end"
+    ! grep -E "\[ui-check\] .*: [1-9][0-9]* issue" "$D/$n.log" || fail "$n: layout issues on the board"
+    no_errors "$D/$n.log" || fail "$n: errors in the log"
+    echo "   $n: $(board_of "$D/$n.log")"
+  done
+  # Never been anywhere: the hunt says so and can't be taken; the other notices are there.
+  [[ "$(board_of "$D/new.log")" == "no hunt yet | "*" | "* ]] || fail "a new character's board"
+  ! grep -q "Bounty Board: Accepted" "$D/new.log" || fail "accepted a hunt that isn't one"
+  # After the first road its foes, after every road the day's draw; each can be taken.
+  grep -q "\[bounty\] board day=20001 zones=2 hunts=\[shellgrub\]: Defeat [0-9]* Shellgrubs | " "$D/road.log" || fail "no hunt for the first road"
+  grep -q "Bounty Board: Accepted: Defeat [0-9]* Shellgrubs" "$D/road.log" || fail "the first hunt could not be taken"
+  grep -q "Bounty Board: Accepted: Defeat " "$D/late.log" || fail "the late hunt could not be taken"
+  [ "$(board_of "$D/late.log" | cut -d'|' -f1)" != "$(board_of "$D/road.log" | cut -d'|' -f1)" ] || fail "the travelled character has the beginner's hunt"
+  # The rest of the board is everyone's.
+  rest="$(board_of "$D/new.log" | cut -d'|' -f2-)"
+  for n in road late; do
+    [ "$(board_of "$D/$n.log" | cut -d'|' -f2-)" = "$rest" ] || fail "$n: other notices than the new character"
+  done
+  # Online, in one world on one day: each sees their own hunt.
+  start_server
+  gd -- --connect="$URL" --world=board21 --name=Alpha "${C[@]}" --profile=bb-a --console="waitfor welcome; unlock map; goto 584 368" >"$D/a.log" 2>&1 &
+  local A=$!
+  gd -- --connect="$URL" --world=board21 --name=Bravo "${C[@]}" --profile=bb-b \
+    --console="waitfor welcome; god; tp mossgate_walk; wait 1; tp hub; wait 1; goto 584 368" >"$D/b.log" 2>&1 &
+  local B=$!
+  for n in a b; do
+    wait_log "$D/$n.log" "\\[ui-check\\] taken" 300 || fail "$n: no board online"
+    echo "   $n: $(board_of "$D/$n.log")"
+  done
+  wait "$A" "$B" 2>/dev/null
+  [ "$(board_of "$D/a.log" | cut -d'|' -f2-)" = "$(board_of "$D/b.log" | cut -d'|' -f2-)" ] || fail "friends have different shared notices"
+  [ "$(board_of "$D/a.log")" != "$(board_of "$D/b.log")" ] || fail "both have the same hunt"
+  grep -q "\[bounty\] board .* hunts=\[shellgrub\]: .*Shellgrubs" "$D/b.log" || fail "Bravo's hunt is not from the road"
+  for n in a b; do no_errors "$D/$n.log" || fail "errors in $n"; done
 }
 
 stage_kit() {
@@ -611,7 +671,7 @@ stage_social() {
 
 stage_wardrobe() {
   local L="$D/wardrobe.log"
-  gd --quit-after 6000 -- --input-script="$ROOT/scripts/input/wardrobe.txt" --profile=smoke-wardrobe >"$L" 2>&1
+  gd --quit-after 6000 -- --input-script="$ROOT/scripts/input/wardrobe.txt" --name=Ash --profile=smoke-wardrobe >"$L" 2>&1
   grep -q "\[input\] script done\|\[input\] quit" "$L" || fail "input script did not finish"
   grep -q "\[input\] focus: .*'Open the dressing room'" "$L" || fail "the Wardrobe tab has no dressing-room button in reach"
   grep -q "\[wardrobe\] dressing room opened (creator=false)" "$L" || fail "the dressing room did not open from the menu"
@@ -1137,6 +1197,99 @@ stage_elite() {
   no_errors "$D/elite.log" || fail "errors with elites"
 }
 
+# The elites of zone $2 as $1 logged them, its $3-th line (default the last).
+elites_of() {
+  grep -o "\[enemies\] elites in $2: \[[^]]*\]" "$1" | sed 's/^.*: //' | { if [ -n "${3:-}" ]; then sed -n "${3}p"; else tail -1; fi; }
+}
+
+stage_elite-session() {
+  local n Z=glimmer_hall
+  # Alone: once in and out of the zone, a rest in town, in again; the first zone last.
+  for n in 16 16b 17 0 clock clockb; do
+    gd --quit-after 900 -- --solo --zone="$Z" --elite-seed="${n%b}" --profile="es-$n" \
+      --console="god; wait 1; tp hub; wait 1; tp $Z; wait 1; tp hub; wait 1; rest; wait 1; tp $Z; wait 1; tp mossgate_walk" >"$D/s$n.log" 2>&1
+    no_errors "$D/s$n.log" || fail "errors in $n"
+    [ "$(grep -c "elites in $Z:" "$D/s$n.log")" = 3 ] || fail "$n: did not enter $Z three times"
+    echo "   seed $n: $(elites_of "$D/s$n.log" "$Z" 1) after a rest $(elites_of "$D/s$n.log" "$Z" 3)"
+    [ "$(elites_of "$D/s$n.log" "$Z" 1)" = "$(elites_of "$D/s$n.log" "$Z" 2)" ] || fail "$n: other elites on coming back"
+    [ "$(elites_of "$D/s$n.log" mossgate_walk | grep -o ":" | wc -l)" = 1 ] || fail "$n: a rolled elite in the first zone"
+  done
+  [ "$(elites_of "$D/s16.log" "$Z" 1)" = "$(elites_of "$D/s16b.log" "$Z" 1)" ] || fail "one seed, two rolls"
+  [ "$(elites_of "$D/s16.log" "$Z" 3)" = "$(elites_of "$D/s16b.log" "$Z" 3)" ] || fail "one seed, two rolls after a rest"
+  [ "$(elites_of "$D/s16.log" "$Z" 1)" != "$(elites_of "$D/s17.log" "$Z" 1)" ] || fail "two sessions, the same elites"
+  [ "$(elites_of "$D/s16.log" "$Z" 1)" != "$(elites_of "$D/s16.log" "$Z" 3)" ] || fail "a rest left the elites as they were"
+  # Seed 0 is the roll every session had before they varied, a rest or not.
+  [ "$(elites_of "$D/s0.log" "$Z" 1)" = "[0:Volatile 1:Shielded 2:Volatile]" ] || fail "seed 0 is not the fixed roll"
+  [ "$(elites_of "$D/s0.log" "$Z" 3)" = "[0:Volatile 1:Shielded 2:Volatile]" ] || fail "seed 0 changed with a rest"
+  # Without one the session brings its own number.
+  [ "$(grep -o "elite number [0-9]*" "$D/sclock.log")" != "$(grep -o "elite number [0-9]*" "$D/sclockb.log")" ] || fail "two launches with one number"
+  ! grep -q "elite number 0$" "$D/sclock.log" "$D/sclockb.log" || fail "a launch without a number of its own"
+
+  # Online: every player has another number, but the zone has one seed, drawn by the first in it
+  # and kept with its props on the relay, and one set of elites. (Keeper stays in town: the relay
+  # forgets a world with nobody left in it.)
+  start_server
+  local C=(--connect="$URL" --world=elites --invulnerable) want seed P=() l
+  join() { # name log number zone flags...
+    gd -- "${C[@]}" --name="$1" --elite-seed="$3" --zone="$4" --profile="es-$1" "${@:5}" >"$D/$2.log" 2>&1 &
+    P+=($!)
+  }
+  same() { # log how
+    [ "$(elites_of "$D/$1.log" "$Z")" = "$want" ] || fail "$2: $(elites_of "$D/$1.log" "$Z") instead of $want"
+    [ "$(seed_of "$D/$1.log")" = "$seed" ] || fail "$2: seed $(seed_of "$D/$1.log") instead of $seed"
+    ! grep -q "elite seed of $Z drawn" "$D/$1.log" || fail "$2 drew another seed"
+  }
+  seed_of() { grep "elites in $Z:" "$1" | tail -1 | grep -o "seed=[0-9a-z]*"; }
+  join Keeper k 15 hub
+  join Alpha a 16 "$Z"
+  wait_log "$D/a.log" "elites in $Z: .*we run it, 9 rolled" 300 || fail "Alpha did not roll the zone"
+  want="$(elites_of "$D/a.log" "$Z")"
+  seed="$(seed_of "$D/a.log")"
+  [ "$seed" != "seed=none" ] || fail "Alpha rolled without a seed"
+  sleep 1
+  join Bravo b 17 "$Z"
+  wait_log "$D/b.log" "elites in $Z: .*told" 300 || fail "Bravo was told nothing"
+  same b "Bravo"
+  stop_client "${P[1]}"
+  wait_log "$D/b.log" "elites in $Z: .*we run it, 0 rolled" 100 || fail "Bravo did not take over, or rolled again"
+  same b "Bravo after taking over"
+  # A late joiner, who rests there; then the authority quits.
+  join Charlie c 13 "$Z" --rest-after=3
+  wait_log "$D/c.log" "elites in $Z: .*told" 300 || fail "Charlie was told nothing"
+  same c "Charlie, a late joiner"
+  wait_log "$D/b.log" "\\[rest\\] Charlie rested" 200 || fail "Charlie's rest did not reach Bravo"
+  stop_client "${P[2]}"
+  wait_log "$D/c.log" "elites in $Z: .*we run it, 0 rolled" 100 || fail "Charlie did not take over, or rolled again"
+  same c "Charlie after a rest and taking over"
+  stop_client "${P[3]}"
+  join Delta d 14 "$Z"
+  wait_log "$D/d.log" "elites in $Z: .*we run it, 0 rolled" 300 || fail "Delta rolled the zone the others had left"
+  same d "Delta in the emptied zone"
+  stop_client "${P[4]}"
+  # A rest in town with nobody in the zone: it starts fresh, with a seed of its own.
+  join Foxtrot f 12 hub --rest-after=2
+  wait_log "$D/f.log" "\\[zone\\] rested: the world" 300 || fail "Foxtrot did not rest"
+  sleep 1
+  join Golf g 18 "$Z"
+  wait_log "$D/g.log" "elites in $Z: .*we run it, 9 rolled" 300 || fail "the zone was not made up again after the rest"
+  [ "$(seed_of "$D/g.log")" != "$seed" ] || fail "the old seed after a rest in the empty zone"
+  stop_client "${P[0]}"; stop_client "${P[5]}"; stop_client "${P[6]}"
+  echo "   online: $want $seed, after a rest $(elites_of "$D/g.log" "$Z") $(seed_of "$D/g.log")"
+
+  # An authority that is gone before its first snapshot: the next one rolls.
+  local CROWD="$ROOT/target/release/examples/crowd"
+  [ -x "$CROWD" ] && [ "$CROWD" -nt "$ROOT/crates/server/examples/crowd.rs" ] || CROWD="$ROOT/target/debug/examples/crowd"
+  [ -x "$CROWD" ] || fail "no crowd benchmark binary (cargo build -p coop-server --example crowd)"
+  CROWD_MUTE=1 "$CROWD" "$URL" 1 12 >"$D/crowd.txt" 2>&1 &
+  sleep 1
+  gd -- --connect="$URL" --world=crowd --zone=rootwound --invulnerable --name=Echo --elite-seed=11 --profile=es-echo >"$D/e.log" 2>&1 &
+  P+=($!)
+  wait_log "$D/e.log" "elites in rootwound: \\[\\] seed=none (told)" 100 || fail "Echo was not second in the zone"
+  wait_log "$D/e.log" "elites in rootwound: \\[0:.*we run it, [1-9][0-9]* rolled" 200 || fail "nobody rolled the zone the mute authority left"
+  stop_client "${P[7]}"
+  for l in a b c d e f g k; do no_errors "$D/$l.log" || fail "errors in $l"; done
+}
+
 stage_boss() {
   gd --quit-after 9000 -- --solo --bot --fight --zone=shardcrown_arena --hit-mul=260 --invulnerable --profile=boss-solo >"$D/boss-solo.log" 2>&1
   for want in "\[boss\] intro 1" "\[boss\] arena gate sealed" "\[boss\] phase 2" "\[boss\] phase 3" "\[boss\] victory over colossus e=[0-9]* first=" "\[boss\] arena gate opened"; do
@@ -1523,7 +1676,7 @@ stage_trials-eight() {
 stage_trials-input() {
   local K="$D/kb.log" R="$D/again.log" P="$D/pad.log"
   local AT=(--zone=hub --quest-at=54,19)
-  gd --quit-after 12000 -- --input-script="$ROOT/scripts/input/trials.txt" "${AT[@]}" --trial-seals=60 --profile=tin >"$K" 2>&1
+  gd --quit-after 12000 -- --input-script="$ROOT/scripts/input/trials.txt" --name=Ash "${AT[@]}" --trial-seals=60 --profile=tin >"$K" 2>&1
   grep -q "\[input\] end" "$K" || fail "keyboard: the script did not finish"
   grep -q "\[sounding\] menu 'The Trial Gate - Lantern Trials'" "$K" || fail "keyboard: Up at the gate opened no board"
   grep -q "\[trial\] bought badge/seal for 20 seals" "$K" || fail "keyboard: nothing bought in the shop"
@@ -1543,7 +1696,7 @@ stage_trials-input() {
   sed '/\[input\] after-slash/q' "$R" | grep -q "\[trial\] board:" && fail "Up with Attack held (an up-slash) opened the board"
   ! grep -q "\[hint\]" "$R" || fail "restart: a hint card showed again: $(grep "\[hint\]" "$R" | head -2)"
   # Gamepad only.
-  gd --quit-after 12000 -- --input-script="$ROOT/scripts/input/trials_pad.txt" "${AT[@]}" --trial-seals=60 --profile=tin-pad >"$P" 2>&1
+  gd --quit-after 12000 -- --input-script="$ROOT/scripts/input/trials_pad.txt" --name=Ash "${AT[@]}" --trial-seals=60 --profile=tin-pad >"$P" 2>&1
   grep -q "\[input\] end" "$P" || fail "pad: the script did not finish"
   for w in "bought badge/seal" "opened trial-l-" "bell rung by me" "leaving"; do
     grep -q "\[trial\] $w" "$P" || fail "pad: no '$w'"
@@ -1556,7 +1709,7 @@ stage_trials-input() {
 
 stage_comfort-settings() {
   local A="$D/set.log" B="$D/check.log"
-  gd --quit-after 6000 -- --input-script="$ROOT/scripts/input/comfort.txt" --zone=hub --profile=comfort >"$A" 2>&1
+  gd --quit-after 6000 -- --input-script="$ROOT/scripts/input/comfort.txt" --name=Ash --zone=hub --profile=comfort >"$A" 2>&1
   grep -q "\[input\] end" "$A" || fail "the settings script did not finish"
   grep -q "\[prefs\] in effect: flashes=1.00 tracker=Auto hints=true colorblind=false .* revive_toggle=false" "$A" || fail "unexpected defaults"
   gd --quit-after 6000 -- --input-script="$ROOT/scripts/input/comfort_check.txt" --zone=rootwound --profile=comfort >"$B" 2>&1
@@ -1574,7 +1727,7 @@ stage_dev-ui() {
   # scripts/input/dev_tools.txt logs the game's state (`[input] state <name>: ...`) around
   # everything it presses.
   local L="$D/dev.log"
-  gd --quit-after 9000 -- --input-script="$ROOT/scripts/input/dev_tools.txt" --zone=hub --profile=dev-ui >"$L" 2>&1
+  gd --quit-after 9000 -- --input-script="$ROOT/scripts/input/dev_tools.txt" --name=Ash --zone=hub --profile=dev-ui >"$L" 2>&1
   grep -q "\[input\] end" "$L" || fail "the script did not finish"
   st() { grep "\[input\] state $1:" "$L" | tail -1 | sed 's/.*: pos=/pos=/'; }
   place() { st "$1" | grep -oE "pos=[^ ]* facing=[^ ]* swings=[^ ]* screen=[^ ]*"; }
@@ -1627,7 +1780,7 @@ stage_options() {
   # Display, graphics, accessibility and gamepad options (docs/SETTINGS.md) set from the pause
   # menu's Settings, then a second launch logs what the engine has.
   local A="$D/set.log" B="$D/check.log"
-  gd --quit-after 9000 -- --input-script="$ROOT/scripts/input/options.txt" --zone=hub --profile=options >"$A" 2>&1
+  gd --quit-after 9000 -- --input-script="$ROOT/scripts/input/options.txt" --name=Ash --zone=hub --profile=options >"$A" 2>&1
   grep -q "\[input\] end" "$A" || fail "the options script did not finish"
   grep -q "\[settings\] Display settings kept" "$A" || fail "Keep did not keep the fit scaling"
   grep -q "\[settings\] no answer: reverting the display change" "$A" || fail "an unanswered window change was not reverted"
@@ -1927,7 +2080,7 @@ stage_lodge-eight() {
 stage_lodge-input() {
   local K="$D/kb.log" P="$D/pad.log"
   local G=(--zone=lodge-0 --lodge-give=oak_table:1,cushioned_chair:1)
-  gd --quit-after 9000 -- --input-script="$ROOT/scripts/input/lodge_edit.txt" "${G[@]}" --profile=lin >"$K" 2>&1
+  gd --quit-after 9000 -- --input-script="$ROOT/scripts/input/lodge_edit.txt" --name=Ash "${G[@]}" --profile=lin >"$K" 2>&1
   grep -q "\[input\] script done" "$K" || fail "keyboard: the script did not finish"
   grep -q "\[lodge\] edit mode on" "$K" || fail "keyboard: the ledger's Decorate did not open edit mode"
   grep -q "\[lodge\] edit view: hud=false quest_tracker=false skill_toasts=false" "$K" || { grep "edit view" "$K"; fail "keyboard: something covers the room while decorating"; }
@@ -1940,7 +2093,7 @@ stage_lodge-input() {
   grep -qE "\[lodge\] placed oak_table at [0-9]+,0 \(moved\)" "$K" || fail "keyboard: the table was not moved"
   grep -q "\[lodge\] stored oak_table" "$K" || fail "keyboard: Q did not store the table"
   grep -qE "\[lodge\] edit mode off: 5 pieces" "$K" || { grep "edit mode off" "$K"; fail "keyboard: Esc did not end edit mode with the table placed again"; }
-  gd --quit-after 9000 -- --input-script="$ROOT/scripts/input/lodge_edit_pad.txt" "${G[@]}" --profile=lin-pad >"$P" 2>&1
+  gd --quit-after 9000 -- --input-script="$ROOT/scripts/input/lodge_edit_pad.txt" --name=Ash "${G[@]}" --profile=lin-pad >"$P" 2>&1
   grep -q "\[input\] script done" "$P" || fail "pad: the script did not finish"
   grep -q "\[lodge\] palette 2 of 2 (+1)" "$P" && grep -q "\[lodge\] palette 1 of 2 (-1)" "$P" || fail "pad: RB / LB did not turn the palette"
   for w in "placed oak_table at" "flipped oak_table" "picked up oak_table" "stored oak_table"; do
@@ -2045,11 +2198,69 @@ stage_conveyor() {
   no_errors "$D/conveyor.log" || fail "errors in the conveyor run"
 }
 
+stage_join-fails() {
+  # `$L.log`: a launch that asks for a server at once (in real time: the network is).
+  local L SP TP MUTE SRV
+  direct() { # log script url flags...
+    local l="$1" f="$2" u="$3"
+    shift 3
+    URL=x gd --quit-after 9000 -- --connect="$u" --world=lamps --name=Ann "$@" --input-script="$ROOT/scripts/input/$f.txt" --profile="jf-$l" >"$D/$l.log" 2>&1
+  }
+  direct refused join_solo ws://127.0.0.1:1 &
+  direct name join_solo nobody.invalid:7777 &
+  direct pad join_pad ws://127.0.0.1:1 &
+  wait
+  grep -q "\[ui\] connect screen: Can't reach the server at 127.0.0.1:1\." "$D/refused.log" || fail "refused: no clear message"
+  grep -q "\[ui\] connect screen: There is no server called nobody.invalid:7777\." "$D/name.log" || fail "unknown name: no clear message"
+  [ "$(grep -c "\[ui\] connect screen: Can't reach" "$D/pad.log")" = 2 ] || fail "gamepad: Join world did not try again"
+  for L in refused name pad; do
+    grep -q "focus: .*'Play solo instead'" "$D/$L.log" || fail "$L: no way to 'Play solo instead'"
+    # The first game there is, and the same character.
+    [ "$(grep -c "Session started" "$D/$L.log")" = 1 ] && grep -q "Session started (solo) as Ann" "$D/$L.log" || fail "$L: 'Play solo instead' did not start one solo game as Ann"
+    [ "$(find "$XDG_DATA_HOME/godot/app_userdata/coop-action-rpg/characters_jf-$L" -name "*.json" | wc -l)" = 1 ] || fail "$L: more than one character"
+  done
+  # Something takes the connection and never says a word (the kernel accepts for it).
+  MUTE=$((PORT + 1))
+  python3 -c "import socket, time; s = socket.create_server(('127.0.0.1', $MUTE)); time.sleep(100)" &
+  SP=$!
+  start_server
+  SRV=$!
+  sed "s/@PORT@/$PORT/" "$ROOT/scripts/input/join_fails.txt" >"$D/join_fails.txt"
+  gd --quit-after 9000 -- --name=Ann --input-script="$D/join_fails.txt" --profile=jf-typed >"$D/typed.log" 2>&1 &
+  TP=$!
+  direct mute join_mute "127.0.0.1:$MUTE"
+  wait "$TP"
+  kill "$SP" 2>/dev/null
+  grep -q "\[ui\] connect screen: \"my friend's\" is not a server address" "$D/typed.log" || fail "garbage: no clear message"
+  grep -q "focus: .*(LineEdit) 'my friend's'" "$D/typed.log" || fail "the address was not kept"
+  grep -q "\[net\] connecting to ws://127.0.0.1:$PORT world 'lamps'" "$D/typed.log" || fail "the address put right was not tried with the world code kept"
+  grep -q "\[net\] zone welcome" "$D/typed.log" || fail "the address put right did not lead in"
+  [ "$(grep -c "Session started" "$D/typed.log")" = 1 ] || fail "not one game"
+  grep -q "focus: .*'Cancel'" "$D/mute.log" && grep -q "\[net\] joining cancelled" "$D/mute.log" || fail "no way out while connecting"
+  grep -q "\[ui\] connect screen: 127.0.0.1:$MUTE did not answer within 10 seconds" "$D/mute.log" || fail "a silent server was waited for without end"
+  ! grep -q "Session started" "$D/mute.log" || fail "a game started without the server"
+  # A server lost in play, and a Reconnect that fails: the player was playing, so the game goes on.
+  gd -- --connect="$URL" --world=jf --name=Ann --profile=jf-lost --input-script="$ROOT/scripts/input/reconnect.txt" >"$D/lost.log" 2>&1 &
+  TP=$!
+  for _ in $(seq 100); do grep -q "zone welcome" "$D/lost.log" 2>/dev/null && break; sleep 0.1; done
+  kill "$SRV"
+  wait "$TP"
+  sed -n '/\[ui\] reconnect to/,$p' "$D/lost.log" >"$D/lost.after"
+  grep -q "\[net\] disconnected: connect to .* failed" "$D/lost.after" || fail "lost: the Reconnect did not fail"
+  grep -q "\[status\] .* online=false" "$D/lost.after" || fail "lost: the game did not go on solo"
+  ! grep -q "\[ui\] connect screen" "$D/lost.log" || fail "lost: thrown out of the game"
+  for L in refused name pad typed mute lost; do
+    ! grep "\[ui-check\]" "$D/$L.log" | grep -v " 0 issue" || fail "$L: layout"
+    no_errors "$D/$L.log" || fail "errors in $L"
+  done
+}
+
 stage_reconnect() {
-  # Unreachable server: a plain message and the session continues offline.
+  # Never connected: the connect screen says why, and no game starts by itself (more: join-fails).
   gd --quit-after 400 -- --connect="ws://127.0.0.1:1" --world=rc --name=Ann --profile=rc0 >"$D/unreachable.log" 2>&1
   grep -q "Can't reach the server" "$D/unreachable.log" || fail "no clear message for an unreachable server"
-  grep -q "Session started (online)" "$D/unreachable.log" || fail "the session did not start offline"
+  grep -q "\[ui\] connect screen: Can't reach the server" "$D/unreachable.log" || fail "not back on the connect screen"
+  ! grep -q "Session started" "$D/unreachable.log" || fail "a game started without the server"
   # The server goes away mid-session and comes back: Esc -> Reconnect joins again.
   start_server
   local S1=$! G
@@ -2436,6 +2647,133 @@ stage_dev-net() {
   no_errors "$A" && no_errors "$B" && no_errors "$C" || fail "errors in the logs"
 }
 
+# A saved character: which training weapon it took ("None": can still choose), what it holds ("any")
+# and that it has the one it took once.
+gift_saved() { # data-dir characters-folder/name taken held (the name may be *)
+  python3 - "$1/godot/app_userdata/coop-action-rpg/$2.json" "$3" "$4" <<'PY'
+import glob, json, sys
+files = glob.glob(sys.argv[1])
+assert len(files) == 1, files
+c = json.load(open(files[0]))["character"]
+taken, held = c["quests"].get("training_weapon"), c["equipment"]["Weapon"]["def"]
+have = [it["def"] for it in list(c["equipment"].values()) + [s for s in c["bag"] if s]]
+print("  ", files[0].rsplit("/", 1)[1], "took", taken, "holds", held)
+assert str(taken) == sys.argv[2], taken
+assert sys.argv[3] in ("any", str(held)), held
+assert taken is None or have.count(taken) == 1, have
+PY
+}
+
+stage_weapon-gift() {
+  local I="$ROOT/scripts/input" H=(--solo --zone=hub --quest-at=22,24) L UD="$XDG_DATA_HOME/godot/app_userdata/coop-action-rpg"
+  # Keys: handed in and declined, the rack looked at, then the bow.
+  L="$D/keys.log"
+  gd --quit-after 9000 -- "${H[@]}" --profile=gift --console="quest first_light active 3" --input-script="$I/gift.txt" >"$L" 2>&1
+  grep -q "\[input\] quit" "$L" || fail "the keyboard script did not finish"
+  sed '/\[input\] left early/q' "$L" | tr '\n' ' ' | grep -q "chose: Show me the rack.*end wick_first_done (left)" || fail "the first talk was not left before its end"
+  sed '/\[input\] declined/q' "$L" >"$D/declined.part"
+  grep -q "\[dialogue\] chose: Let me think" "$D/declined.part" || fail "Wick did not offer, or was not declined"
+  grep -q "\[quest\] started moss_and_teeth" "$D/declined.part" || fail "declining held up the next quest"
+  ! grep -q "Training Rack" "$D/declined.part" || fail "the rack opened although declined, or before the quest was handed in"
+  sed '/\[input\] state looked/q' "$L" | grep -q "\[ui\] station closed: Wick's Training Rack" || fail "the rack did not open from the second talk, or not close"
+  ! sed '/\[input\] state looked/q' "$L" | grep -q "^\[gift\]" || fail "looking took a weapon"
+  grep -q "\[input\] focus: .*'Take the Training Bow'" "$L" || fail "the bow could not be chosen with the keys"
+  [ "$(grep -c "^\[gift\] took" "$L")" = 1 ] && grep -q "^\[gift\] took Training Bow (134) in_hand=true" "$L" || fail "not the bow, once, into the hand"
+  ! sed '1,/\[input\] state taken/d' "$L" | grep -q "chose:" || fail "still offered after the choice"
+  grep "\[ui-check\]" "$L" | grep -v " 0 issue" && fail "layout issues"
+  gift_saved "$XDG_DATA_HOME" "characters_gift/*" 134 134 || fail "item and choice are not both saved"
+  # The same character after a restart, with a gamepad: Wick has nothing to choose.
+  gd --quit-after 3000 -- "${H[@]}" --profile=gift --input-script="$I/gift_pad.txt" >"$D/again.log" 2>&1
+  grep -q "\[dialogue\] wick: wick_moss_hint" "$D/again.log" || fail "the gamepad did not talk to Wick"
+  ! grep -qE "chose:|Training Rack|^\[gift\]" "$D/again.log" || fail "offered again after a restart"
+  gift_saved "$XDG_DATA_HOME" "characters_gift/*" 134 134 || fail "the restart lost the weapon or the choice"
+  # Skips the tutorial, picks with the mouse.
+  gd --quit-after 6000 -- "${H[@]}" --profile=gift-skip --input-script="$I/gift_skip.txt" >"$D/skip.log" 2>&1
+  grep -q "\[quest\] tutorial skipped" "$D/skip.log" || fail "the tutorial was not skipped"
+  grep -q "^\[gift\] took Training Sling (136) in_hand=true" "$D/skip.log" || fail "a skipper got no sling with the mouse"
+  gift_saved "$XDG_DATA_HOME" "characters_gift-skip/*" 136 136 || fail "the skipper's weapon is not saved"
+  # An old save from before the rack (and before quests), with a gamepad: its own weapon stays in hand.
+  mkdir -p "$UD/characters_gift-old"
+  cp "$ROOT/crates/client/tests/fixtures/saves/4d460b1/character.json" "$UD/characters_gift-old/golden-hand.json"
+  gd --quit-after 3000 -- "${H[@]}" --profile=gift-old --input-script="$I/gift_pad.txt" >"$D/old.log" 2>&1
+  grep -q "\[quest\] bootstrap: returning character" "$D/old.log" || fail "the old save did not load as a returning character"
+  grep -q "\[dialogue\] chose: About that training weapon" "$D/old.log" || fail "an old character was offered nothing"
+  grep -q "^\[gift\] took Training Maul (113) in_hand=false" "$D/old.log" || fail "an old character got no maul with the gamepad, or lost the weapon in its hand"
+  gift_saved "$XDG_DATA_HOME" "characters_gift-old/*" 113 102 || fail "the old character's weapon is not saved"
+  for L in keys again skip old; do no_errors "$D/$L.log" || fail "errors in $L"; done
+  # Two friends at Wick's: Ann takes hers, Bea's is still there afterwards.
+  start_server
+  local C=(--connect="$URL" --world=gift --zone=hub --quest-at=22,24 --quest-done=first_light) A B
+  gd --quit-after 60000 -- "${C[@]}" --name=Bea --profile=gift-b >"$D/bea.log" 2>&1 &
+  B=$!
+  wait_log "$D/bea.log" "zone welcome: zone=hub" || fail "Bea did not get in"
+  gd --quit-after 60000 -- "${C[@]}" --name=Ann --profile=gift-a --input-script="$I/gift_pad.txt" >"$D/ann.log" 2>&1 &
+  A=$!
+  wait_log "$D/ann.log" "^\[gift\] took" || fail "Ann got no weapon: $(tail -3 "$D/ann.log")"
+  wait "$A"
+  grep -q "\[quest\] #$(wid "$D/ann.log") is talking" "$D/bea.log" || fail "Bea was not there when Ann chose"
+  stop_client "$B"
+  ! grep -q "^\[gift\]" "$D/bea.log" || fail "Ann's choice gave Bea a weapon"
+  gift_saved "$XDG_DATA_HOME" "characters_gift-a/*" 113 113 || fail "Ann's weapon is not saved"
+  gift_saved "$XDG_DATA_HOME" "characters_gift-b/*" None 101 || fail "Ann's choice used up Bea's"
+  gd --quit-after 60000 -- "${C[@]}" --name=Bea --profile=gift-b --input-script="$I/gift_pad.txt" >"$D/bea2.log" 2>&1
+  grep -q "^\[gift\] took" "$D/bea2.log" || fail "Bea could not take her own"
+  gift_saved "$XDG_DATA_HOME" "characters_gift-b/*" 113 113 || fail "Bea's weapon is not saved"
+  for L in ann bea bea2; do no_errors "$D/$L.log" || fail "errors in $L"; done
+}
+
+stage_first-play() {
+  # The menus of a fresh install (docs/PLAYING.md#menus), each run in a user folder of its own.
+  local i UD=godot/app_userdata/coop-action-rpg
+  at() { # folder script flags... -> $D/<folder>.log
+    local d="$1" f="$2"
+    shift 2
+    (
+      export XDG_DATA_HOME="$D/$d" XDG_CONFIG_HOME="$D/$d" XDG_CACHE_HOME="$D/$d"
+      gd --quit-after 6000 -- "$@" --input-script="$ROOT/scripts/input/$f.txt" >"$D/$d.$f.log" 2>&1
+    )
+    no_errors "$D/$d.$f.log" || fail "errors in $d.$f"
+  }
+  at one first_play &
+  at two first_play &
+  wait
+  at pad first_play_pad
+  for i in one.first_play two.first_play pad.first_play_pad; do
+    [ "$(grep -c "\[game\] created character" "$D/$i.log")" = 1 ] || fail "$i: not one character made"
+    [ "$(find "$D/${i%%.*}/$UD/characters" -name "*.json" | wc -l)" = 1 ] || fail "$i: not one save"
+    grep -q "Session started (solo) as " "$D/$i.log" || fail "$i: did not lead into the game"
+  done
+  # An older install: the ready-made one, never played (a launch flag still makes it).
+  at old first_play --customise
+  at old first_play
+  grep -q "Session started (solo) as Wanderer" "$D/old.first_play.log" || fail "an older install's Wanderer does not play"
+  ! grep -q "created character" "$D/old.first_play.log" || fail "an older install got another character"
+  python3 - "$D" "$UD" <<'PY' || fail "the characters are not each of their own"
+import glob, json, sys
+d, ud = sys.argv[1:]
+who = {}
+for i in ("one", "two", "pad", "old"):
+    c = json.load(open(glob.glob(f"{d}/{i}/{ud}/characters/*.json")[0]))["character"]
+    who[i] = (c["name"], json.dumps([c["appearance"], c["dyes"]], sort_keys=True))
+print("   " + ", ".join(n for n, _ in who.values()))
+assert who["old"][0] == "Wanderer"
+assert len({look for _, look in who.values()}) == 4, "two look the same"
+assert all(who[i][0] not in ("", "Wanderer") for i in ("one", "two", "pad")), who
+PY
+  # Out of it again from either page.
+  at back first_play_back
+  [ "$(grep -c "\[creator\] left: nothing saved" "$D/back.first_play_back.log")" = 2 ] || fail "backing out did not lead back to the title"
+  grep -q "\[input\] focus: .*(LineEdit) 'Nobody'" "$D/back.first_play_back.log" || fail "one step back lost the name"
+  grep -q "\[input\] focus: .*(LineEdit) 'Nemo'" "$D/back.first_play_back.log" || fail "typing did not replace the name"
+  [ "$(grep "\[frontend\] screen" "$D/back.first_play_back.log" | tail -1)" = "[frontend] screen Title" ] || fail "backing out ended elsewhere"
+  [ -z "$(find "$D/back/$UD/characters" -name "*.json" 2>/dev/null)" ] || fail "backing out left a save"
+  # The second launch: the character select, and another character typed over the name offered.
+  at one first_play_again
+  sed -n '/screen Title/,$p' "$D/one.first_play_again.log" | grep "\[frontend\] screen" | sed -n 2p | grep -q Characters || fail "the second launch did not open the character select"
+  grep -q "Session started (solo) as Bramble" "$D/one.first_play_again.log" || fail "the name typed after a click is not the character's"
+  [ "$(find "$D/one/$UD/characters" -name "*.json" | wc -l)" = 2 ] || fail "not two characters now"
+}
+
 stage_first-minutes() {
   # What a new player sees and is told (docs/FIRST_HOUR.md). The menus with a script's keys, the
   # play by the pilot following the quest tracker (--pilot-story), also with real key events.
@@ -2444,7 +2782,7 @@ stage_first-minutes() {
     (
       export XDG_DATA_HOME="$D/$w" XDG_CONFIG_HOME="$D/$w" XDG_CACHE_HOME="$D/$w"
       gd --quit-after 48000 -- --input-script="$ROOT/scripts/input/first_minutes.txt" --pilot-story=600 --seed=7 \
-        $([ $w = bow ] && echo --weapon=bow) >"$D/$w.log" 2>&1
+        $([ $w = bow ] && echo --story-gift=bow) >"$D/$w.log" 2>&1
     ) &
   done
   wait
@@ -2458,6 +2796,18 @@ stage_first-minutes() {
     awk '/^\[story\] [0-9]+ goal: moss_and_teeth #0 Defeat/ && !a { a = $2 } /^\[story\] [0-9]+ goal: moss_and_teeth #1/ && !b { b = $2 }
          END { exit !(a && b && b - a <= 120) }' "$L" || fail "$w: the first kill quest took longer than two minutes"
     [ "$(grep -c "\[pilot\] down" "$L")" -le 4 ] || fail "$w: fell $(grep -c "\[pilot\] down" "$L") times in ten minutes"
+    # Wick offers a training weapon with the first quest; the next one starts either way.
+    grep -q "^\[dialogue\] wick: Now. I keep a rack of training weapons" "$L" || fail "$w: Wick offered no training weapon"
+    if [ $w = bow ]; then
+      sed '/\[quest\] started moss_and_teeth/q' "$L" | grep -q "\[dialogue\] chose: Show me the rack" || fail "bow: the pilot did not ask for the rack"
+      sed '/goal: moss_and_teeth #0 Defeat/q' "$L" | grep -q "^\[gift\] took Training Bow (134) in_hand=true" || fail "bow: no bow in hand before the first fight"
+      [ "$(grep -c "^\[gift\] took" "$L")" = 1 ] || fail "bow: not exactly one weapon taken"
+      gift_saved "$D/bow" characters/ash 134 134 || fail "bow: the save does not hold the bow and the choice"
+    else
+      grep -q "^\[dialogue\] chose: Let me think" "$L" || fail "blade: the pilot did not decline"
+      ! grep -q "^\[gift\] took" "$L" || fail "blade: took a weapon it declined"
+      gift_saved "$D/blade" characters/ash None any || fail "blade: declining used up the choice"
+    fi
     python3 "$ROOT/scripts/first_hour_report.py" "$L" --check >"$D/$w.report" || { cat "$D/$w.report"; bad="$bad $w"; }
     no_errors "$L" || fail "$w: errors in the run"
   done
