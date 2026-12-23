@@ -1596,9 +1596,7 @@ stage_elite-session() {
   echo "   online: $want $seed, after a rest $(elites_of "$D/g.log" "$Z") $(seed_of "$D/g.log")"
 
   # An authority that is gone before its first snapshot: the next one rolls.
-  local CROWD="$ROOT/target/release/examples/crowd"
-  [ -x "$CROWD" ] && [ "$CROWD" -nt "$ROOT/crates/server/examples/crowd.rs" ] || CROWD="$ROOT/target/debug/examples/crowd"
-  [ -x "$CROWD" ] || fail "no crowd benchmark binary (cargo build -p coop-server --example crowd)"
+  local CROWD; crowd_bin
   CROWD_MUTE=1 "$CROWD" "$URL" 1 12 >"$D/crowd.txt" 2>&1 &
   sleep 1
   gd -- --connect="$URL" --world=crowd --zone=rootwound --invulnerable --name=Echo --elite-seed=11 --profile=es-echo >"$D/e.log" 2>&1 &
@@ -4445,6 +4443,20 @@ stage_quest-coop() {
 # ---------------------------------------------------------------------------------------------
 # Stops a client started with `gd ... &` ($! is the subshell running the `gd` function; the
 # game is its child): signal both, by PID (never by name).
+# CROWD = the crowd benchmark: a build no older than what it is made of (one of another protocol version is
+# refused by the server, and the stage then fails for no reason one can see).
+crowd_bin() {
+  local c old=""
+  for c in "$ROOT"/target/{release,debug}/examples/crowd; do
+    [ -x "$c" ] || continue
+    if [ -z "$(find "$ROOT/crates/protocol/src" "$ROOT/crates/server/examples/crowd.rs" -name '*.rs' -newer "$c" -print -quit)" ]; then
+      CROWD=$c; return
+    fi
+    old="$old ${c#"$ROOT/"}"
+  done
+  fail "no crowd benchmark binary${old:+ of this source (older than it:$old)}: cargo build -p coop-server --example crowd"
+}
+
 stop_client() { # pid [signal]
   local c
   for c in $(pgrep -P "$1" 2>/dev/null); do kill "-${2:-TERM}" "$c" 2>/dev/null; done
@@ -5628,9 +5640,7 @@ stage_trade-server() {
 stage_coop-crowd() {
   start_server
   local SP=$!
-  local CROWD="$ROOT/target/release/examples/crowd"
-  [ -x "$CROWD" ] || CROWD="$ROOT/target/debug/examples/crowd"
-  [ -x "$CROWD" ] || fail "no crowd benchmark binary (cargo build -p coop-server --example crowd)"
+  local CROWD; crowd_bin
   # Two real game clients in the crowd's zone (Rootwound), the 30 fake players around them.
   local G=(--connect="$URL" --world=crowd --zone=rootwound --bot --fight --hit-mul=9 --invulnerable --perf-log)
   gd --quit-after 2400 -- "${G[@]}" --name=Alpha --profile=crowd-a >"$D/ca.log" 2>&1 &
