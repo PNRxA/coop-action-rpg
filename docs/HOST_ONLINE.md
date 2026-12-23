@@ -1,7 +1,7 @@
 # Hosting from inside the game (plan)
 
 **Status: a plan. Nothing of this is built yet.** Checked against main `fa8b2b0` (protocol v23) and
-Lilypad 0.1.1 (`b6ca441`; not 0.1.0, see the end). When it is built, this file is rewritten to say what is.
+Lilypad v0.1.1 (not 0.1.0, see the end). When it is built, this file is rewritten to say what is.
 
 A player chooses *Host online* and gets a short code. Friends type the code and are in: no server to set
 up, no router settings. The game starts our own server (`coop-server`) inside the client's process, on a
@@ -182,7 +182,7 @@ shows `****-****` in window, row and feed; copying still works.
 The server lives in `host.rs` beside `net.rs`: one thread with a tokio runtime of its own. It never touches Godot.
 
 **Start**: open the folder → bind both doors on `127.0.0.1:0` → serve → the host's client joins by the own door → after its `Welcome`
-`lily.host(guest door)`. One `Lilypad` value per program, made when first needed.
+`lily.host(guest door)`. One `Lilypad` value per program, made when first needed, with the game name `coop-action-rpg` (never to be changed) and `PROTOCOL_VERSION`.
 
 **Stop hosting** (the host plays on alone in the same zone, as after a lost connection), **return to title**: save the character → drop the
 client's connection → stop the server (guests get its goodbye, worlds are written) → drop `hosting`. On a closing thread, never in a frame;
@@ -216,8 +216,8 @@ hosting is refused in the developer notes.
 | | |
 | --- | --- |
 | The Lilypad server's address | [below](#the-address-of-the-lilypad-server) |
-| Settings → Gameplay → *Hide my IP address* | Off. Lilypad's "relay only", for hosting and joining. "Slower. Otherwise the friends you play with can see your internet address and the addresses in your home network." The same sentence stands in Help, and once in window D and on page B |
-| Friends at most | 7 (`max_guests`), in window D when nobody is in |
+| Settings → Gameplay → *Hide my IP address* | Off. Lilypad's "relay only", for hosting and joining. "Slower. Otherwise the friends you play with can see your internet address and the addresses in your home network." It stands in Help too, and is shown with the choice before somebody hosts or joins by code for the first time |
+| Friends at most | 7 at first; the player can set more, in window D when nobody is in (`max_guests`) |
 | `play.address` | Never a `127.0.0.1` tunnel. The session gets a *target* (own world / address / code) in place of a URL, and every text, log and Reconnect goes by that |
 | Dedicated server | `--lilypad-server` / `LILYPAD_SERVER`, `--lilypad-identity` / `LILYPAD_IDENTITY` (default `lilypad.key` in the data folder, so the code stays). Off without an address. It opens a guest door beside the normal port, does not wait for it, and prints the code |
 
@@ -258,7 +258,7 @@ relayed ones are lost after 30 s, and nobody new gets in; when it is back the ol
 | **The router** | Is asked for a port by UPnP / NAT-PMP |
 | **A stranger** | Codes have 40 bits and come from a keyed hash; tries are limited per address and in all. Finding any one of 100 open games takes years |
 | **A hostile guest** | Reaches the guest door only. Can take every free place (one computer can be many guests, tested), spoil the world's chest, levers and foes, and be removed, for good with a new code. Any header they send (`X-Forwarded-For`) is worth nothing: our server reads none, and must never do so on this door. Limits above |
-| **A hostile host** | Runs the server, so whatever a server can do. Hence on the client: messages at most 1 MB (today 64 MB), items checked on arrival (affixes, values, level: today absurd ones are saved), at most 16 open requests *per world* rather than in all, and developer commands of others ignored by default when hosting or joining by code (today on) |
+| **A hostile host** | Runs the server, so whatever a server can do. Hence on the client: messages at most 1 MB (today 64 MB), items checked on arrival (affixes, values, level: today absurd ones are saved), at most 16 open requests *per world* rather than in all, and developer commands of others are off in hosted games unless the host allows them |
 
 ## Tests
 
@@ -285,14 +285,15 @@ It builds on the accessibility branch, which rewrites the same screens and bring
 
 ## The library
 
-Reviewed at 0.1.0 (`ad128bf`), the difference to 0.1.1 (`b6ca441`) read and tested. **Depend on `rev = "b6ca441..."` or later, never on 0.1.0**: there a guest that did not read the answer to its hello kept its
+Reviewed at 0.1.0 (`ad128bf`), the difference to 0.1.1 read and tested at `b6ca441`; the tag v0.1.1 has the same code (only workflows and the README differ). **Depend on
+`rev = "831cf6ca8e18c393008f808d12a9dfecf332f221"` (v0.1.1) or later, never on 0.1.0**: there a guest that did not read the answer to its hello kept its
 place until hosting ended (reproduced; with 0.1.1 the place is free after 10 s). Builds were measured with 0.1.0, whose dependencies are the same.
 
 | | |
 | --- | --- |
 | Linux | Builds with Rust 1.97, type-checks with 1.94; all 43 tests of 0.1.1 pass. A test inside our client went host → code → join → WebSocket |
 | Windows | Our client with server and library builds and links (GNU). MSVC: Rust code checked only |
-| macOS | Rust code checked only: the library for both processors, our client for Intel. Its CI has macOS too; its run for 0.1.1 was still waiting. It needs 10.14 or 11.0, our Intel build says 10.12: raise it |
+| macOS | Rust code checked only: the library for both processors, our client for Intel. Its CI has macOS too; 0.1.1 was released without waiting for that run. The least macOS becomes 11.0 for Intel too (10.12 today) |
 | Not run | Anything on Windows or macOS, or inside Godot. A trial run of `build.yml` comes first in step 3 |
 | Size | Client library on Linux 20.5 → 34.5 MB, zipped 7.6 → 13.0 MB (of which our server 0.6). Dedicated server 4.2 → 19.5 MB, zipped 1.8 → 7.8: there behind a cargo feature |
 | Crates | 92 → 285 on Linux. No version of ours changes. `ring` stays the only crypto. About 60 % more compile time |
