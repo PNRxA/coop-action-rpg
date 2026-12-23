@@ -18,6 +18,7 @@ use godot::classes::{
 use godot::prelude::*;
 
 use super::{Game, Session};
+use crate::logic::assist;
 use crate::logic::interact::{Candidate, Source};
 use crate::logic::items::{DefId, Item, item_def};
 use crate::logic::loot::Drop;
@@ -30,7 +31,7 @@ use crate::logic::prof::nodes::{self, Gate};
 use crate::logic::zone::ObjKind;
 use crate::nodes::sheet_sprite::{PROPS_MANIFEST, SheetSprite};
 use crate::nodes::zone_view::z;
-use crate::nodes::{audio, glyphs, gv, theme};
+use crate::nodes::{audio, glyphs, gv, prefs, theme};
 
 /// How close (px, feet to node) you must stand to work a node / use a station.
 const REACH: f32 = 26.0;
@@ -160,7 +161,7 @@ impl GameView {
             &mut root,
             Vector2::new(x0, -2.0),
             Vector2::new(2.0, BAR_H + 4.0),
-            theme::COL_TEXT,
+            theme::text(),
         );
         let mut info = Label::new_alloc();
         info.set_position(Vector2::new(x0 - 8.0, BAR_H + 2.0));
@@ -213,7 +214,7 @@ impl GameView {
             let mut l = Label::new_alloc();
             l.set_text(*text);
             l.add_theme_font_size_override("font_size", theme::FONT_SMALL);
-            l.add_theme_color_override("font_color", theme::COL_TEXT);
+            l.add_theme_color_override("font_color", theme::text());
             l.add_theme_color_override("font_outline_color", theme::COL_INK);
             l.add_theme_constant_override("outline_size", 2);
             crate::nodes::theme::text_shadow(&mut l);
@@ -303,7 +304,7 @@ impl GameView {
                 self.marker.set_color(if tension > hi {
                     theme::bad()
                 } else {
-                    theme::COL_TEXT
+                    theme::text()
                 });
                 let mut t = if pulling {
                     "It pulls!".to_owned()
@@ -736,7 +737,7 @@ impl Game {
             }
         }
         if had_meal && s.prof.buffs.meal.is_none() {
-            s.rpg.hud.push("Your meal wore off", theme::COL_DIM);
+            s.rpg.hud.push("Your meal wore off", theme::dim());
             godot_print!("[prof] meal wore off");
             self.apply_character(s);
         }
@@ -1012,7 +1013,7 @@ impl Game {
         } else {
             read_game_input()
         };
-        let st = a.game.tick(dt, input);
+        let st = a.game.tick(assist::check_dt(dt, prefs::timing()), input);
         if st != Status::Running {
             REEL_LATCH.with(|l| l.set(false));
         }
@@ -1034,7 +1035,7 @@ impl Game {
         // Fishing line from the player to the pool, bobbing.
         if let Some(l) = &mut a.line {
             let hand = feet - V2::new(-6.0 * f32::from(s.player.bind().facing()), 18.0);
-            let bob = (a.t * 6.0).sin() * 1.5;
+            let bob = crate::nodes::prefs::still((a.t * 6.0).sin() * 1.5, 0.0);
             l.clear_points();
             l.add_point(gv(hand));
             l.add_point(gv(V2::new((hand.x + pos.x) / 2.0, hand.y - 10.0)));
@@ -1131,7 +1132,7 @@ impl Game {
             sp.sprite.set_scale(Vector2::new(1.0, 1.0));
         }
         if let Some(r) = reason {
-            s.rpg.hud.push(r, theme::COL_DIM);
+            s.rpg.hud.push(r, theme::dim());
         }
         Self::cosmetic_gather_pose(s, &skill, false);
         s.send(ClientMsg::Event(GameEvent::Gathering {
@@ -1301,6 +1302,11 @@ impl Game {
         count: u32,
     ) {
         crate::logic::bounties::on_craft(&mut self.character, skill, count);
+        // (Not from the quest events: they wait while the station pauses solo play.)
+        self.challenges_deed_here(&crate::logic::challenges::Deed::Craft {
+            skill: skill.to_owned(),
+            count,
+        });
         self.quest_event_now(crate::logic::quests::QuestEvent::Produce {
             skill: skill.to_owned(),
             recipe: recipe.to_owned(),
@@ -1416,6 +1422,7 @@ impl Game {
                 power,
                 stacks: 1,
             };
+            self.challenges_mark_hit(*eid);
             self.send_enemy_hit_ex(s, seq, *eid, damage, false, knock, Some(status));
         }
         godot_print!(
@@ -1670,7 +1677,7 @@ impl Game {
             let pos = g.pos;
             if let Some(l) = &mut g.line {
                 let hand = feet - V2::new(0.0, 18.0);
-                let bob = (g.t * 6.0).sin() * 1.5;
+                let bob = crate::nodes::prefs::still((g.t * 6.0).sin() * 1.5, 0.0);
                 l.clear_points();
                 l.add_point(gv(hand));
                 l.add_point(gv(V2::new((hand.x + pos.x) / 2.0, hand.y - 10.0)));

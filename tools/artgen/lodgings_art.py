@@ -33,9 +33,9 @@ CELL = 8
 #   func: seat, surface, bed, mannequin, weapon_rack, relic_shelf, mirror, companion_bed,
 #         music_box, stash, or None
 #   light: (r, g, b, size) size 1 small .. 3 large; costs budget like any piece
-#   source: starter | quest:<id> | vendor | seals | craft:<skill>:<station>:<level>:[[item,n],...]:coins
+#   source: starter | quest:<id> | vendor | seals | glints | craft:<skill>:<station>:<level>:[[item,n],...]:coins
 #           | boss:<kind> | event:<kind> | sounding:<depth>
-V, S, Q = "vendor", "seals", "quest:a_place_of_your_own"
+V, S, G, Q = "vendor", "seals", "glints", "quest:a_place_of_your_own"
 
 
 def C(skill, station, level, inputs, coins):
@@ -250,6 +250,11 @@ FURNISHINGS = [
      "Up: play. It sighs when you put it down."),
     ("stand_drum", "Hearth Drum Stand", "Functional", 2, 3, "floor", 2, "instrument", None, tuned("drum"), 0,
      "Up: play. Your neighbours already know."),
+    # The challenges' glint shelf.
+    ("almanac_board", "Almanac Board", "Wall", 4, 4, "wall", 1, None, None, G, 90,
+     "Seven pegs to a week. A lit chip for every night somebody kept the lamp."),
+    ("jar_of_glints", "Jar of Glints", "Lights", 2, 2, "small", 1, None, (110, 214, 198, 1), G, 70,
+     "Loose change of the lamp keepers. It hums if you count it aloud."),
 ]
 
 WALL_STYLES = ["Lamplit Plaster", "Oak Panelling", "Blue Stripe Paper", "Old Stone", "Moss Damask", "Plum Velvet"]

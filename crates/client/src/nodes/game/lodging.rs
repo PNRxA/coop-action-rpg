@@ -2017,12 +2017,32 @@ impl Game {
             s.toast("Write something first");
             return;
         };
-        let Some(to) = owner_online(s, here.owner) else {
-            if !here.mine && self.lodging_leave_word(s, here.owner, TAG_NOTE, text.clone()) {
-                godot_print!("[lodge] signed the guest book (owner away): {text}");
-            }
+        if here.mine {
             return;
-        };
+        }
+        let online = owner_online(s, here.owner);
+        // In a kept world by way of the server, also when they are here: a player whose
+        // connection has silently died still counts as here for minutes, and would never get it.
+        if online.is_none() || s.store.info.works() {
+            match self.lodging_put(s, here.owner, TAG_NOTE, text.clone()) {
+                Ok(()) => {
+                    let away = if online.is_none() {
+                        " (owner away)"
+                    } else {
+                        ""
+                    };
+                    godot_print!("[lodge] signed the guest book{away}: {text}");
+                    return;
+                }
+                Err(why) if online.is_none() => {
+                    s.toast(why);
+                    return;
+                }
+                // (Straight to them, then.)
+                Err(_) => {}
+            }
+        }
+        let Some(to) = online else { return };
         godot_print!("[lodge] signed the guest book: {text}");
         s.send(ClientMsg::Event(GameEvent::Lodging {
             to: Some(to),
@@ -2040,10 +2060,26 @@ impl Game {
         tag: &str,
         note: String,
     ) -> bool {
+        match self.lodging_put(s, owner, tag, note) {
+            Ok(()) => true,
+            Err(why) => {
+                s.toast(why);
+                false
+            }
+        }
+    }
+
+    /// As [`Self::lodging_leave_word`], with what to tell the player if it can't be.
+    fn lodging_put(
+        &mut self,
+        s: &mut Session,
+        owner: Owner,
+        tag: &str,
+        note: String,
+    ) -> Result<(), String> {
         let name = self.lodging_owner_name(s);
         let Owner::Known(who) = owner else {
-            s.toast(format!("{name} isn't here to see it"));
-            return false;
+            return Err(format!("{name} isn't here to see it"));
         };
         let op = StoreOp::Put {
             to: Place::Player(who),
@@ -2051,11 +2087,10 @@ impl Game {
             note,
         };
         match self.store_ask(s, &[], 0, op) {
-            Ok(_) => true,
+            Ok(_) => Ok(()),
             Err(e) => {
                 godot_print!("[lodge] nothing left for {name}: {e}");
-                s.toast(format!("{name} is away, and {e}"));
-                false
+                Err(format!("{name} is away, and {e}"))
             }
         }
     }
@@ -2083,6 +2118,10 @@ impl Game {
                     "{shown} will hear that you admired the room (Kinship)"
                 ));
                 self.save_character_soon();
+            }
+            StoreAnswer::Done if owner_online(s, owner).is_some() => {
+                godot_print!("[lodge] the note is on its way to {shown}");
+                s.toast("You signed the guest book");
             }
             StoreAnswer::Done => {
                 godot_print!("[lodge] the note waits for {shown}");
@@ -2115,11 +2154,19 @@ impl Game {
             return;
         }
         let name = guest::sanitize_name(&d.from_name);
+        // (Written since we joined: said at once, as one that comes straight to us.)
+        let just_now = d.at as f64 >= super::econ::server_now() as f64 - f64::from(s.time);
         match d.tag.as_str() {
             TAG_NOTE => {
                 let day = crate::logic::shop::day_number(d.at);
                 let book = &mut self.character.lodging.book;
                 match guest::sign(book, &name, &d.note, day) {
+                    Ok(()) if just_now => {
+                        let text = book.last().map_or("", |n| n.text.as_str());
+                        godot_print!("[lodge] note from {name}: {text}");
+                        s.toast(format!("{name} signed your guest book"));
+                        return;
+                    }
                     Ok(()) => {
                         let text = book.last().map_or("", |n| n.text.as_str());
                         godot_print!("[lodge] note from {name}, left while we were away: {text}");
@@ -2246,7 +2293,7 @@ impl Game {
             inset.set_theme_type_variation("InsetPanel");
             let mut d = Label::new_alloc();
             d.add_theme_font_size_override("font_size", theme::FONT_SMALL);
-            d.add_theme_color_override("font_color", theme::COL_DIM);
+            d.add_theme_color_override("font_color", theme::dim());
             d.set_autowrap_mode(AutowrapMode::WORD_SMART);
             d.set_custom_minimum_size(Vector2::new(304.0, 40.0));
             inset.add_child(&d);
@@ -2260,7 +2307,7 @@ impl Game {
             ("back", "close"),
         ]));
         hint.add_theme_font_size_override("font_size", theme::FONT_SMALL);
-        hint.add_theme_color_override("font_color", theme::COL_DIM);
+        hint.add_theme_color_override("font_color", theme::dim());
         hint.set_autowrap_mode(AutowrapMode::WORD_SMART);
         hint.set_custom_minimum_size(Vector2::new(312.0, 0.0));
         col.add_child(&hint);
@@ -2439,8 +2486,14 @@ impl Game {
         let Some(w) = &s.lodging.window else { return };
         let i = godot::classes::Input::singleton();
         let typing = w.input.as_ref().is_some_and(|e| e.has_focus());
+        if let Some(e) = &w.input
+            && crate::nodes::osk::outcome(e) == Some(crate::logic::osk::End::Done)
+        {
+            self.lodging_window_act(s, WinAct::SendTyped);
+            return;
+        }
         let back = i.is_action_just_pressed("menu") || i.is_action_just_pressed("ui_cancel");
-        if back || (!typing && i.is_action_just_pressed("dash")) {
+        if back || (!typing && crate::nodes::hands::back()) {
             godot_print!("[lodge] window {:?} closed", s.lodging.window_kind());
             s.lodging.close_window();
             audio::play(crate::logic::audio::ev::INVENTORY_CLOSE);

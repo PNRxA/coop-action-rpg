@@ -16,6 +16,7 @@ use godot::global::{JoyButton, Key};
 use godot::prelude::*;
 
 use super::{Game, Session};
+use crate::logic::assist::{self, Harm};
 use crate::logic::audio::{MusicDirector, StepTracker, Track, ev};
 use crate::logic::coop::{
     HitLedger, HitStatus, KillBook, LifeEvent, PendingHit, ReviveChannel, ReviveUpdate, Vitals,
@@ -31,7 +32,9 @@ use crate::nodes::audio;
 use crate::nodes::camera::GameCamera;
 use crate::nodes::combat_hud::{CombatHud, PartyEntry};
 use crate::nodes::fx::{Dust, FxLayer};
+use crate::nodes::hands;
 use crate::nodes::player::{PlayerAvatar, TickOut};
+use crate::nodes::prefs;
 
 /// Reads `res://data/tuning.json` (defaults for anything missing), with the player's
 /// hit-stop setting applied.
@@ -303,28 +306,25 @@ impl Game {
         } else if !self.opts.bot && !s.social.captures_input() {
             let i = Input::singleton();
             // Hold Interact revives; not while it means something else: Back in a menu or a
-            // dialogue, ability slot 3 with the modifier, or a skill check in progress.
+            // dialogue, an ability with the modifier, or a skill check in progress.
             let held = if crate::nodes::prefs::revive_toggle() {
                 // Toggle: a tap starts reviving, a tap or moving stops it.
-                if i.is_action_just_pressed("interact") {
+                if hands::just_pressed("interact") {
                     s.combat.revive_latch = !s.combat.revive_latch;
                     godot_print!("[combat] revive toggled: {}", s.combat.revive_latch);
                 }
                 if i.is_action_pressed("move_left")
                     || i.is_action_pressed("move_right")
-                    || i.is_action_pressed("jump")
+                    || hands::pressed("jump")
                 {
                     s.combat.revive_latch = false;
                 }
                 s.combat.revive_latch
             } else {
-                i.is_action_pressed("interact")
+                hands::pressed("interact")
             };
-            interact = held
-                && !self.menu_is_open()
-                && !s.quests.dialogue_open()
-                && !i.is_action_pressed("ability_mod")
-                && !self.prof_busy(s);
+            interact =
+                held && !self.menu_is_open() && !s.quests.dialogue_open() && !self.prof_busy(s);
             // Tap: "here" ("help" while down); hold: the ping wheel (`game/coop.rs`).
             self.coop_ping_input(s, dt);
         }
@@ -527,6 +527,7 @@ impl Game {
             s.combat.last_fight_t = s.time;
             // The wielded weapon's skill (`game/skills.rs`).
             self.skills_weapon_hit(s, eid, damage);
+            self.challenges_weapon_landed(s, Self::in_the_air(s));
             self.send_enemy_hit_ex(s, seq, eid, damage, crit, knock, status);
         }
 
@@ -579,7 +580,10 @@ impl Game {
         status: Option<HitStatus>,
     ) {
         // Co-op synergies (Kindred Strike) see every hit of ours first.
-        let damage = self.coop_our_hit(s, eid, damage, status.map(|st| st.status));
+        let own = status.and_then(|st| crate::logic::magic::split_status(st.status).0);
+        let damage = self.coop_our_hit(s, eid, damage, own);
+        // A limned foe's light is struck out by any hit but a focus's.
+        let status = Self::magic_striking(s, eid, status);
         let me = s.me();
         if s.is_authority() {
             self.apply_hit_ex(s, me, Some(seq), eid, damage, crit, knock, status);
@@ -713,19 +717,38 @@ impl Game {
         let raw = (raw * Self::sounding_taken_pct(s) / 100).max(1);
         // Defence from the RPG stats (CombatProfile::damage_taken), then shells / the locket.
         let amount = self.character.combat().damage_taken(raw);
-        let before_shell = amount;
-        let amount = self.kit_before_damage(s, amount);
-        if amount < before_shell {
+        let harm = Harm::of(source);
+        let hit = self.kit_before_damage(s, amount, harm);
+        if hit.after_shell < amount {
             // Barkhide: a shell took (some of) the blow.
             s.skills.trainer.guarded();
+        }
+        if hit.free {
+            // Assist option "hazards cost nothing": only thrown back. (Nobody is told of a hurt
+            // that wasn't one.)
+            if !s.player.bind_mut().shoved(from_x, knock) {
+                return false;
+            }
+            audio::play(ev::HURT);
+            s.combat.last_fight_t = s.time;
+            godot_print!("[assist] {harm:?}: {} -> 0", hit.after_shell);
+            return false;
         }
         let dealt = s
             .player
             .bind_mut()
-            .take_damage_knock(amount, 0, from_x, knock);
+            .take_damage_knock(hit.amount, 0, from_x, knock);
         let Some(dealt) = dealt else {
             return false;
         };
+        // What the blow was before the assist option, for what it teaches and what thorns return.
+        let full = if hit.eased {
+            godot_print!("[assist] {harm:?}: {} -> {dealt}", hit.after_shell);
+            hit.after_shell
+        } else {
+            dealt
+        };
+        let felt = assist::felt(harm, full, dealt);
         let (feet, hp, max_hp) = {
             let p = s.player.bind();
             (p.feet(), p.hp, p.max_hp)
@@ -750,6 +773,7 @@ impl Game {
             source,
         }));
         s.combat.blows += 1;
+        self.challenges_deed(s, &crate::logic::challenges::Deed::Hurt);
         let by = source.map_or_else(|| "hazard".to_owned(), |e| format!("e={}", e.0));
         let cause = if cause.is_empty() && source.is_none() {
             "hazard"
@@ -760,8 +784,8 @@ impl Game {
         // Barkhide: damage taken (and survived, or not).
         s.skills
             .trainer
-            .hurt(dealt as f32 * 100.0 / max_hp.max(1) as f32);
-        self.kit_after_damage(s, dealt, source);
+            .hurt(felt as f32 * 100.0 / max_hp.max(1) as f32);
+        self.kit_after_damage(s, felt, source);
         if hp <= 0 {
             self.combat_on_lethal(s, true);
         }
@@ -850,6 +874,7 @@ impl Game {
                 .map(|(id, e)| (*id, e.bind().feet()))
                 .collect();
             self.zone_return_rested(s);
+            let windups = assist::windups(prefs::windups(), true, s.remotes.len());
             // Menders: every living foe they can heal, and whether it is hurt.
             let patients: Vec<(V2, bool)> = s
                 .enemies
@@ -967,7 +992,10 @@ impl Game {
                     footing: looks.then_some(footing),
                 };
                 // Chill slows everything the enemy does (haste quickens it).
-                let t = e.bind_mut().simulate(dt * speed, aim, air, &around, n);
+                let mut e = e.bind_mut();
+                e.set_windups(windups);
+                let t = e.simulate(dt * speed, aim, air, &around, n);
+                drop(e);
                 if !t.is_empty() {
                     ticks.push((*id, t));
                 }
@@ -977,6 +1005,7 @@ impl Game {
                     let feet = s.enemies[&id].bind().feet();
                     // Its next death is a new kill.
                     s.combat.rewarded.remove(&id);
+                    self.forget_hits(s, Some(id));
                     self.enc_on_respawn(s, id);
                     audio::play_at(ev::ENEMY_SPAWNED, feet);
                     s.combat.fx.bind_mut().enemy_spawn(feet);
@@ -989,6 +1018,7 @@ impl Game {
             }
         }
         self.enc_links(s, dt);
+        self.assist_log(s);
         let active = s.enemies.values().filter(|e| e.bind().alive()).count() as u32;
         crate::logic::perf::update_scene(|sc| sc.enemies_active = active);
     }
@@ -1008,6 +1038,7 @@ impl Game {
             let t = e.bind_mut().apply_state(now, st);
             let feet = e.bind().feet();
             if t.respawned {
+                self.forget_hits(s, Some(st.id));
                 audio::play_at(ev::ENEMY_SPAWNED, feet);
                 s.combat.fx.bind_mut().enemy_spawn(feet);
             }
@@ -1072,12 +1103,17 @@ impl Game {
         let vignette = if s.combat.vitals.is_downed() {
             0.6
         } else if low {
+            if s.combat.heartbeat_t == 0.0 {
+                use crate::nodes::speech::{Priority, say_as};
+                say_as("health", "Low health", Priority::Important);
+            }
             s.combat.heartbeat_t -= dt;
             if s.combat.heartbeat_t <= 0.0 {
                 s.combat.heartbeat_t = fb.heartbeat_interval;
                 audio::play(ev::LOW_HEALTH);
             }
-            let pulse = (s.time * std::f32::consts::TAU / fb.heartbeat_interval).sin() * 0.5 + 0.5;
+            let beat = (s.time * std::f32::consts::TAU / fb.heartbeat_interval).sin() * 0.5 + 0.5;
+            let pulse = crate::nodes::prefs::steady(beat, 0.6);
             0.35 + 0.35 * pulse * (1.0 - frac / fb.low_health.max(0.01))
         } else {
             s.combat.heartbeat_t = 0.0;
@@ -1482,8 +1518,12 @@ impl Game {
             // Someone else hit it too (Kinship assists).
             s.skills.trainer.other_hit(eid.0);
         }
+        let (damage, struck) = self.magic_struck(s, eid, damage, status);
         // (Damage over time, without a number, comes from nowhere.)
-        let shooter = seq.and_then(|_| self.shooter_at(s, attacker));
+        let shooter = seq.and_then(|_| {
+            self.magic_caster(s, attacker, status)
+                .or_else(|| self.shooter_at(s, attacker))
+        });
         let Some(e) = s.enemies.get_mut(&eid) else {
             return;
         };
@@ -1535,8 +1575,12 @@ impl Game {
         if attacker != me {
             self.remote_hit_feedback(s, attacker, eid, damage, crit, knock);
         }
+        if struck && matches!(result, HitResult::Damaged | HitResult::Killed) {
+            self.magic_strike_out(s, eid, attacker);
+        }
         if let Some(st) = status
             && !killed
+            && let Some(st) = self.magic_limn(s, eid, st, attacker, result)
         {
             self.kit_apply_enemy_status(s, eid, st, attacker);
         }
@@ -1560,7 +1604,7 @@ impl Game {
         }
     }
 
-    /// Where a player stands who wields a ranged weapon, and which (`None`: any other weapon,
+    /// Where a player stands who wields a ranged weapon or a focus, and which (`None`: any other weapon,
     /// unknown).
     fn shooter_at(
         &self,
@@ -1568,7 +1612,7 @@ impl Game {
         id: PlayerId,
     ) -> Option<(V2, crate::logic::stats::WeaponClass)> {
         if id == s.me() {
-            let class = self.weapon_class().filter(|c| c.is_ranged())?;
+            let class = self.weapon_class().filter(|c| c.is_far())?;
             return Some((s.player.bind().feet(), class));
         }
         let r = s.remotes.get(&id)?.bind();
@@ -1577,7 +1621,7 @@ impl Game {
             .appearance
             .get(coop_protocol::Slot::Weapon)
             .and_then(|p| crate::logic::cosmetic_catalog::weapon_variant_class(p.id))
-            .filter(|c| c.is_ranged());
+            .filter(|c| c.is_far());
         let class = look.or_else(|| {
             let aim = r.last_state().map_or(0, |st| st.aim);
             (aim != 0).then(|| crate::logic::ranged::pose_class(aim))
@@ -1728,6 +1772,7 @@ impl Game {
         self.enc_zone_reset(s);
         self.kit_zone_reset(s);
         self.ranged_zone_reset(s);
+        self.magic_zone_reset(s);
         if let Some(t) = s.combat.revive.target.take() {
             s.send(coop_protocol::ClientMsg::Event(GameEvent::Reviving {
                 target: t,
@@ -1760,6 +1805,16 @@ impl Game {
         if left_world {
             audio::play(ev::LEFT);
         }
+    }
+
+    /// A foe came back to life (`None`: another zone, whose foes have the same numbers): who hit it
+    /// before, and how, has no part in its next death. All that is kept of our hits goes here.
+    pub(super) fn forget_hits(&mut self, s: &mut Session, eid: Option<EntityId>) {
+        match eid {
+            Some(e) => s.skills.trainer.foe_returned(e.0),
+            None => s.skills.trainer.zone_changed(),
+        }
+        self.challenges_unmark(eid);
     }
 
     pub(super) fn combat_on_player_joined(&mut self, s: &mut Session) {
@@ -1990,7 +2045,8 @@ impl Game {
                     revive_verb(),
                     crate::nodes::prefs::key_label("interact")
                 ));
-                crate::nodes::captions::ally_down(&name);
+                let at = s.remotes.get(&from).map(|r| r.bind().feet());
+                crate::nodes::captions::ally_down_at(&name, at);
             }
             GameEvent::PlayerDied => {
                 let name = s.remote_name(from);
@@ -2231,7 +2287,7 @@ impl Game {
         let target = ally.map(|p| (p, false)).or(target);
         // A bow, an arbalest, a sling: from a distance (`game/ranged.rs`).
         if ally.is_none()
-            && let Some(input) = self.ranged_bot(s, dt)
+            && let Some(input) = self.ranged_bot(s, dt).or_else(|| self.magic_bot(s, dt))
         {
             return (input, false);
         }

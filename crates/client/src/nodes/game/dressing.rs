@@ -193,7 +193,7 @@ pub(super) struct Dressing {
     rng: u64,
 }
 
-fn thumb(item: &CosItem) -> Option<Gd<AtlasTexture>> {
+pub(super) fn thumb(item: &CosItem) -> Option<Gd<AtlasTexture>> {
     let tex = theme::texture(THUMBS_PATH)
         .or_else(|| godot::tools::try_load::<Texture2D>(THUMBS_PATH).ok())?;
     let cat = catalog();
@@ -453,10 +453,10 @@ impl Game {
         let draws = d
             .draft
             .wielded()
-            .is_some_and(|c| c.is_ranged() && c != WeaponClass::Sling);
+            .is_some_and(|c| c.is_far() && !matches!(c, WeaponClass::Sling | WeaponClass::Censer));
         let row = match POSES[d.pose].0 {
             "stance" => crate::logic::paperdoll::stance_row(d.draft.appearance.style.stance),
-            // (Bows and arbalests aim where other weapons swing.)
+            // (Bows and arbalests aim where other weapons swing, wisplamps and spindles are held out.)
             "slash_side" if draws => "aim_side",
             "slash_up" if draws => "aim_up",
             r => r,
@@ -574,7 +574,8 @@ impl Game {
         }
         left.add_child(&stage);
         let mut prow = hbox(2);
-        let pp = button("<");
+        let mut pp = button("<");
+        crate::nodes::speech::name(&mut pp, "Previous pose");
         pp.signals()
             .pressed()
             .connect_other(&gd, |g: &mut Self| g.dressing_pose(-1));
@@ -586,13 +587,16 @@ impl Game {
             match (POSES[d.pose].1, d.draft.wielded()) {
                 ("Slash", Some(c)) if c.is_ranged() => "Shoot",
                 ("Slash up", Some(c)) if c.is_ranged() => "Shoot up",
+                ("Slash", Some(c)) if c.is_magic() => "Cast",
+                ("Slash up", Some(c)) if c.is_magic() => "Cast up",
                 (name, _) => name,
             }
         });
         pl.set_custom_minimum_size(Vector2::new(62.0, 0.0));
         pl.set_horizontal_alignment(godot::global::HorizontalAlignment::CENTER);
         prow.add_child(&pl);
-        let pn = button(">");
+        let mut pn = button(">");
+        crate::nodes::speech::name(&mut pn, "Next pose");
         pn.signals()
             .pressed()
             .connect_other(&gd, |g: &mut Self| g.dressing_pose(1));
@@ -674,7 +678,7 @@ impl Game {
         });
         msg.set_h_size_flags(SizeFlags::EXPAND_FILL);
         msg.set_clip_text(true);
-        msg.set_custom_minimum_size(Vector2::new(0.0, 10.0));
+        msg.set_custom_minimum_size(Vector2::new(0.0, theme::clipping_row_h()));
         if !d.message.is_empty() {
             msg.add_theme_color_override("font_color", theme::COL_ACCENT);
         }
@@ -859,6 +863,13 @@ impl Game {
             let mut b = Button::new_alloc();
             crate::nodes::ui::add_sounds(&b);
             b.set_theme_type_variation("GridSlot");
+            let said = format!(
+                "{}{}{}",
+                it.name,
+                if it.variant == current { ", on" } else { "" },
+                if owned { "" } else { ", locked" }
+            );
+            crate::nodes::speech::name(&mut b, &said);
             b.set_custom_minimum_size(Vector2::new(34.0, 34.0));
             // A lighter cell than the bag's: dark pieces on the dark slot frame were hard to
             // tell apart at 640x360.
@@ -876,9 +887,9 @@ impl Game {
                 b.set_self_modulate(theme::TINT_LOCKED);
                 for (x, y, w, h, c) in [
                     (24.0, 23.0, 9.0, 10.0, theme::alpha(theme::COL_PIT, 0.9)),
-                    (26.0, 24.0, 1.0, 3.0, theme::COL_DIM),
-                    (30.0, 24.0, 1.0, 3.0, theme::COL_DIM),
-                    (26.0, 24.0, 5.0, 1.0, theme::COL_DIM),
+                    (26.0, 24.0, 1.0, 3.0, theme::dim()),
+                    (30.0, 24.0, 1.0, 3.0, theme::dim()),
+                    (26.0, 24.0, 5.0, 1.0, theme::dim()),
                     (25.0, 27.0, 7.0, 5.0, theme::bad()),
                 ] {
                     let mut r = ColorRect::new_alloc();
@@ -942,7 +953,7 @@ impl Game {
                 d.widgets.insert(DFocus::Buy, b.upcast());
             } else {
                 let mut l = small("Not in Pell's stock today.");
-                l.add_theme_color_override("font_color", theme::COL_DIM);
+                l.add_theme_color_override("font_color", theme::dim());
                 right.add_child(&l);
             }
         }
@@ -1002,7 +1013,7 @@ impl Game {
                         n.set_text_overrun_behavior(
                             godot::classes::text_server::OverrunBehavior::TRIM_ELLIPSIS,
                         );
-                        n.set_custom_minimum_size(Vector2::new(0.0, 10.0));
+                        n.set_custom_minimum_size(Vector2::new(0.0, theme::clipping_row_h()));
                         r.add_child(&n);
                     }
                     None => r.add_child(&small("default")),
@@ -1135,7 +1146,7 @@ impl Game {
             };
             if !more.is_empty() {
                 let mut h = small(&more);
-                h.add_theme_color_override("font_color", theme::COL_DIM);
+                h.add_theme_color_override("font_color", theme::dim());
                 // (Clipped, the list was cut off mid-name at the right edge.)
                 h.set_autowrap_mode(godot::classes::text_server::AutowrapMode::WORD_SMART);
                 h.set_custom_minimum_size(Vector2::new(420.0, 0.0));
@@ -1164,7 +1175,7 @@ impl Game {
         );
         hint.set_autowrap_mode(godot::classes::text_server::AutowrapMode::WORD_SMART);
         hint.set_custom_minimum_size(Vector2::new(420.0, 0.0));
-        hint.add_theme_color_override("font_color", theme::COL_DIM);
+        hint.add_theme_color_override("font_color", theme::dim());
         mid.add_child(&hint);
     }
 
@@ -1187,7 +1198,7 @@ impl Game {
                 |o| format!("{}: {}", i + 1, o.name),
             ));
             // (Clipping labels need two pixels over the font size or the glyph tops are cut.)
-            n.set_custom_minimum_size(Vector2::new(76.0, 10.0));
+            n.set_custom_minimum_size(Vector2::new(76.0, theme::clipping_row_h()));
             n.set_clip_text(true);
             r.add_child(&n);
             for (f, text) in [
@@ -1228,12 +1239,12 @@ impl Game {
             outfit::encode(&d.draft.effective_appearance())
         ));
         code.set_clip_text(true);
-        code.set_custom_minimum_size(Vector2::new(420.0, 10.0));
+        code.set_custom_minimum_size(Vector2::new(420.0, theme::clipping_row_h()));
         mid.add_child(&code);
         mid.add_child(&label("Wishlist", "HeaderLabel"));
         if acct.wishlist.is_empty() {
             let mut h = small("Inspect another player and save their look here.");
-            h.add_theme_color_override("font_color", theme::COL_DIM);
+            h.add_theme_color_override("font_color", theme::dim());
             mid.add_child(&h);
         }
         let mut wl = hbox(2);

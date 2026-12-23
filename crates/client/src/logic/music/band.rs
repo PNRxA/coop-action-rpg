@@ -13,6 +13,7 @@ use super::Instrument;
 use super::beat::{BeatState, SharedClock};
 use super::tunes::{self, Tune};
 use super::wire::Inbox;
+use crate::logic::captions::Playing;
 
 /// Another player with an instrument out.
 #[derive(Debug, Clone)]
@@ -28,6 +29,8 @@ pub struct Musician {
     /// Notes heard of them, and when the last was.
     pub played: u32,
     pub last: f64,
+    /// For the caption when they start.
+    pub playing: Playing,
 }
 
 #[derive(Debug, Default)]
@@ -98,6 +101,7 @@ impl Band {
                                 away: false,
                                 played: 0,
                                 last: f64::MIN,
+                                playing: Playing::default(),
                             },
                         );
                         News::TookOut(inst)

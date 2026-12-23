@@ -208,7 +208,7 @@ impl Game {
         let mut grid = GridContainer::new_alloc();
         grid.set_columns(3);
         grid.add_theme_constant_override("h_separation", 3);
-        grid.add_theme_constant_override("v_separation", 3);
+        grid.add_theme_constant_override("v_separation", 2);
         for (i, def) in skills().skills.iter().enumerate() {
             let lvl = c.skills.level(&def.id);
             let (cur, need) = c.skills.progress(&def.id);
@@ -219,28 +219,28 @@ impl Game {
             };
             let mut b = Button::new_alloc();
             crate::nodes::ui::add_sounds(&b);
-            // (Nine rows and the line under them just fit.)
-            b.set_custom_minimum_size(Vector2::new(136.0, 26.0));
-            b.add_child(&icon(&def.icon_key(), Vector2::new(4.0, 5.0)));
+            // (Ten rows and the line under them just fit.)
+            b.set_custom_minimum_size(Vector2::new(136.0, 24.0));
+            b.add_child(&icon(&def.icon_key(), Vector2::new(4.0, 4.0)));
             let mut name = label(&def.name, "");
-            name.set_position(Vector2::new(23.0, 5.0));
+            name.set_position(Vector2::new(23.0, 4.0));
             name.set_size(Vector2::new(80.0, 12.0));
             name.set_clip_text(true);
             b.add_child(&name);
             let mut lv = label(&lvl.to_string(), "");
             lv.add_theme_color_override("font_color", theme::COL_ACCENT);
             lv.set_horizontal_alignment(godot::global::HorizontalAlignment::RIGHT);
-            lv.set_position(Vector2::new(100.0, 5.0));
+            lv.set_position(Vector2::new(100.0, 4.0));
             lv.set_size(Vector2::new(32.0, 12.0));
             b.add_child(&lv);
             let mut bar = xp_bar(frac, 108.0, 3.0);
-            bar.set_position(Vector2::new(23.0, 19.0));
+            bar.set_position(Vector2::new(23.0, 18.0));
             b.add_child(&bar);
             let unspent = c.skills.unspent(&def.id);
             if unspent > 0 {
                 let mut u = small(&format!("+{unspent}"), theme::good());
                 // Left of the level, on the same line.
-                u.set_position(Vector2::new(80.0, 5.0));
+                u.set_position(Vector2::new(80.0, 4.0));
                 u.set_size(Vector2::new(34.0, 8.0));
                 u.set_horizontal_alignment(godot::global::HorizontalAlignment::RIGHT);
                 b.add_child(&u);
@@ -294,7 +294,7 @@ impl Game {
             } else {
                 format!("{}%", cur * 100 / need.max(1))
             },
-            theme::COL_DIM,
+            theme::dim(),
         );
         xpl.set_tooltip_text(&format!("{cur}/{need} XP"));
         head.add_child(&xpl);
@@ -305,7 +305,7 @@ impl Game {
             if unspent > 0 {
                 theme::good()
             } else {
-                theme::COL_DIM
+                theme::dim()
             },
         );
         head.add_child(&pts);
@@ -359,7 +359,7 @@ impl Game {
             let mut l = small(
                 &format!("{req}"),
                 if lvl >= req {
-                    theme::COL_DIM
+                    theme::dim()
                 } else {
                     theme::COL_IRON
                 },
@@ -439,6 +439,16 @@ impl Game {
                 _ => Color::WHITE,
             });
             b.set_tooltip_text(&n.name);
+            let state = match st {
+                NodeState::Maxed => "complete",
+                NodeState::Bought => "learned, more ranks to learn",
+                NodeState::Available => "can be learned",
+                NodeState::NoPoints => "no points",
+                NodeState::Locked => "locked",
+                NodeState::Excluded => "closed by another choice",
+            };
+            let said = format!("{}, {rank}/{}, {state}", n.name, n.ranks);
+            crate::nodes::speech::name(&mut b, &said);
             let skill = def.id.clone();
             let node = n.id.clone();
             b.signals()
@@ -460,8 +470,8 @@ impl Game {
                 &text,
                 match st {
                     NodeState::Maxed | NodeState::Bought => theme::COL_ACCENT,
-                    NodeState::Available => theme::COL_TEXT,
-                    _ => theme::COL_DIM,
+                    NodeState::Available => theme::text(),
+                    _ => theme::dim(),
                 },
             );
             // Centred under the node, whole; nodes in a row are at least two columns apart, so
@@ -502,8 +512,8 @@ impl Game {
         let c = &self.character;
         let cat = skills();
         let open = self.rpg.menu.as_ref().and_then(|m| m.skill_open);
-        let dim = |s: String| (s, theme::COL_DIM);
-        let txt = |s: String| (s, theme::COL_TEXT);
+        let dim = |s: String| (s, theme::dim());
+        let txt = |s: String| (s, theme::text());
         let mut out = Vec::new();
         match f {
             Focus::Skill(i) => {
@@ -536,7 +546,7 @@ impl Game {
                         if wielding {
                             theme::good()
                         } else {
-                            theme::COL_DIM
+                            theme::dim()
                         },
                     ));
                 }
@@ -573,7 +583,7 @@ impl Game {
                         "Next rank:".into()
                     }));
                     for l in describe_node(n, rank + 1, d.class) {
-                        out.push((format!("  {l}"), theme::COL_TEXT));
+                        out.push((format!("  {l}"), theme::text()));
                     }
                 }
                 out.push(dim(format!("Needs {} level {}", d.name, n.req)));

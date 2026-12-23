@@ -23,6 +23,10 @@ COLS = (
     " dps_all by_weapon by_ability by_status hits_s swing_hit"
     # Per kill, first hit to last breath: all harm done to it over all that time (a zone's DPS).
     " foe_dps"
+    # Focuses: specials poured, shares of the fight in the gold / gone out / with something lit,
+    # gutters per minute, casts that land per cast (a wisp's: strikes per second it is out),
+    # shares of the focus's own damage done by the special and by lights (echoes, smoulders).
+    " poured bright dark lit gutters_min lands by_special by_lights"
 ).split()
 
 
@@ -62,14 +66,20 @@ def damage_by_kind(lines, foe):
     for i, l in enumerate(lines):
         if not (m := re.match(rf"\[combat\] hit {who}by=#0:\d+ dmg=(\d+)", l)):
             continue
-        near = lines[max(i - 4, 0) : i] + lines[i + 1 : i + 2]
-        dmg = f"dmg={m.group(1)}"
-        if any(n.startswith("[effect] dot") and n.endswith(dmg) for n in near):
-            k = "dot"
-        elif any(n.startswith("[ability] hit") and dmg in n.split() for n in near):
-            k = "ability"
+        # The nearest line that tells of a hit this hard: the one before it, mostly.
+        dmg, after = f"dmg={m.group(1)}", "".join(lines[i + 1 : i + 2])
+        k = "weapon"
+        if after.startswith("[magic] light of"):
+            k = "ability"  # (What strikes a light out does more than the ability's line says.)
         else:
-            k = "weapon"
+            for n in [*reversed(lines[max(i - 4, 0) : i]), after]:
+                if n.startswith("[effect] dot") and n.endswith(dmg):
+                    k = "dot"
+                elif n.startswith("[ability] hit") and dmg in n.split():
+                    k = "ability"
+                elif not (n.startswith("[magic] hit") and n.endswith(dmg)):
+                    continue
+                break
         out[k][0] += int(m.group(1))
         out[k][1] += 1
     return out
@@ -131,6 +141,27 @@ def row(place, level, weapon, seed, path):
             if m := re.search(rf" {k}=([\d.]+)", told):
                 r[c] = m.group(1)
         r["gave_up"] = f"{num(r'pilot. ranged:.* gave_up=(\d+)', text):.0f}"
+    told = next((l for _, l in reversed(log) if l.startswith("[pilot] magic:")), "")
+    if told:
+        said = dict(re.findall(r" ([a-z_]+)=([\d.]+)", told))
+        for c, k in (
+            ("shots", "casts"),
+            ("air", "airborne"),
+            ("poured", "specials"),
+            *((k, k) for k in ("dash_every", "still", "bright", "dark", "lit", "gutters_min", "gave_up")),
+        ):
+            r[c] = said.get(k, "-")
+        did, landed = defaultdict(int), 0
+        for what, dmg in re.findall(r"^\[magic\] hit e=\d+ (\w+) dmg=(\d+)", text, re.M):
+            did[what] += int(dmg)
+            landed += what in ("wisp", "needle", "coal")
+        whole = max(sum(did.values()), 1)
+        r["by_special"] = f"{did['special'] / whole:.2f}"
+        r["by_lights"] = f"{(did['echo'] + did['smoulder']) / whole:.2f}"
+        per = float(said["casts"])
+        if weapon == "wisplamp":
+            per = float(said["fight_secs"]) * float(said["lit"])
+        r["lands"] = f"{landed / max(per, 1):.2f}"
     # A boss (or the Ferrymaster): every try from its first lost HP to its fall or its reset.
     boss = None
     if m := re.search(r"^\[boss\] (?:fight state|intro \d) ?.*?e=(\d+)", text, re.M):
@@ -144,6 +175,10 @@ def row(place, level, weapon, seed, path):
                 m := re.search(rf"[\[ ]e{boss}:(-?\d+)/(\d+):", l)
             ):
                 hp, top = int(m.group(1)), int(m.group(2))
+                # (A status line can miss the full bar between two tries: the next one is on.)
+                if cur and hp > cur["hp"] + top * 0.2:
+                    tries.append(cur | {"end": t})
+                    cur = None
                 if cur and (hp == top or hp <= 0):
                     tries.append(cur | {"end": t, "hp": min(cur["hp"], hp) if hp <= 0 else cur["hp"]})
                     cur = None

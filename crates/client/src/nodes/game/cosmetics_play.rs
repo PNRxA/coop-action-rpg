@@ -44,7 +44,7 @@ pub(super) fn outfit_column(look: &coop_protocol::Appearance) -> Gd<godot::class
         l.set_theme_type_variation("DimLabel");
         l.add_theme_color_override(
             "font_color",
-            crate::nodes::color(part.tint).lerp(theme::COL_TEXT, 0.6),
+            crate::nodes::color(part.tint).lerp(theme::text(), 0.6),
         );
         col.add_child(&l);
     }

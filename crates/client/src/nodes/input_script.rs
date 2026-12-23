@@ -183,6 +183,11 @@ impl InputScript {
                 self.pending.push((f64::from(secs), Release::Axis(a)));
                 self.wait = f64::from(secs) + 0.02;
             }
+            Step::AxisTo(a, v) => {
+                let a = JoyAxis::from_ord(a);
+                godot_print!("[input] axis {a:?} to {v}");
+                axis_event(a, v);
+            }
             Step::Type(text) => {
                 godot_print!("[input] type '{text}'");
                 self.typing = text.chars().collect();
@@ -242,6 +247,26 @@ impl InputScript {
                 self.wait = 0.8;
                 self.log_window(&format!("video {mode} {scale}"));
             }
+            Step::Layout(name) => {
+                use crate::logic::bindings::Layout;
+                match Layout::ALL.into_iter().find(|l| l.label() == name) {
+                    Some(l) => {
+                        super::prefs::update(|s| {
+                            l.apply(&mut s.controls);
+                            l.settings(s);
+                        });
+                        godot_print!("[input] layout {name}");
+                    }
+                    None => godot_error!("[input] no layout '{name}'"),
+                }
+            }
+            Step::Option(id) => match crate::logic::access::option(&id) {
+                Some(o) => {
+                    super::prefs::update(|s| (o.step)(s, 1));
+                    godot_print!("[input] option {id}: {}", (o.value)(&super::prefs::get()));
+                }
+                None => godot_error!("[input] no option '{id}'"),
+            },
             Step::Window => self.log_window("window"),
             Step::Mouse(x, y) => {
                 godot_print!("[input] mouse {x} {y}");
@@ -250,6 +275,10 @@ impl InputScript {
             Step::Click(x, y, b) => {
                 godot_print!("[input] click {x} {y} {b}");
                 self.click(Vector2::new(x, y), b);
+            }
+            Step::MouseHold(on) => {
+                godot_print!("[input] mouse {}", if on { "down" } else { "up" });
+                self.mouse_button(self.mouse_at, MouseButton::LEFT, on);
             }
             Step::ClickOn(text) => match self.find_control(&text) {
                 Some((path, at)) => {
@@ -389,7 +418,12 @@ impl InputScript {
 }
 
 fn key(name: &str) -> Key {
-    let k = Os::singleton().find_keycode_from_string(name);
+    // (The engine has names for keys like `;` and `]`; their codes are the characters.)
+    let sign = name.chars().next().filter(char::is_ascii_punctuation);
+    let k = match sign.filter(|_| name.len() == 1) {
+        Some(c) => Key::from_ord(c as i32),
+        None => Os::singleton().find_keycode_from_string(name),
+    };
     if k == Key::NONE {
         godot_error!("[input] unknown key '{name}'");
     }

@@ -34,6 +34,7 @@ pub struct TitleGlow {
     base: Base<Node2D>,
     glows: Vec<(Gd<Sprite2D>, Color, f32, f32, f32)>,
     shafts: Vec<(Gd<Sprite2D>, f32)>,
+    motes: Option<Gd<CpuParticles2D>>,
     t: f32,
 }
 
@@ -68,7 +69,6 @@ impl INode2D for TitleGlow {
         let mut p = CpuParticles2D::new_alloc();
         // Settings -> Graphics -> Particles.
         let n = (40.0 * super::prefs::particles()).round() as i32;
-        p.set_visible(n > 0);
         p.set_amount(n.max(1));
         p.set_lifetime(9.0);
         p.set_pre_process_time(9.0);
@@ -88,6 +88,7 @@ impl INode2D for TitleGlow {
         p.set_color_ramp(&g);
         p.set_material(&unshaded_material());
         self.base_mut().add_child(&p);
+        self.motes = Some(p);
         self.animate();
     }
 
@@ -99,7 +100,14 @@ impl INode2D for TitleGlow {
 
 impl TitleGlow {
     fn animate(&mut self) {
-        let t = self.t;
+        // Calm picture: the lamps burn evenly.
+        let t = super::prefs::steady(self.t, 0.0);
+        let motes = super::prefs::particles() > 0.0 && !super::prefs::calm();
+        if let Some(p) = &mut self.motes
+            && p.is_visible() != motes
+        {
+            p.set_visible(motes);
+        }
         for (s, c, strength, flicker, seed) in &mut self.glows {
             let w = (t * 6.1 + *seed).sin() * 0.6 + (t * 10.7 + *seed * 1.3).sin() * 0.4;
             let k = *strength * (1.0 + *flicker * w);

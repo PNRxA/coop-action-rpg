@@ -1151,6 +1151,56 @@ fn enemy(id: u32, x: f32, hp: i32) -> EntityState {
     }
 }
 
+/// A foe that returns to life far from a player who saw it fall: they are told, or they would
+/// take it for dead, and the room for cleared, until they come near it again.
+#[tokio::test]
+async fn a_foe_that_returns_far_away_is_told_to_everyone() {
+    let (addr, _shutdown) = start_server().await;
+    let (mut a, _) = TestClient::join(&addr, "Alice", "rise").await;
+    set_zone(&mut a, "big").await;
+    let (mut b, _) = TestClient::join(&addr, "Bob", "rise").await;
+    set_zone(&mut b, "big").await;
+    a.send(ClientMsg::State(state_at(0.0))).await;
+    b.send(ClientMsg::State(state_at(0.0))).await;
+    tokio::time::sleep(Duration::from_millis(100)).await;
+    // Both see it fall; Bob walks off.
+    a.send(ClientMsg::EntityStates(vec![
+        enemy(1, 0.0, 0),
+        enemy(2, 5100.0, 10),
+    ]))
+    .await;
+    let fell = b
+        .recv_until(|m| matches!(m, ServerMsg::EntityStates { .. }))
+        .await;
+    let ServerMsg::EntityStates { states, .. } = fell else {
+        unreachable!()
+    };
+    assert_eq!((states[0].id.0, states[0].hp), (1, 0));
+    b.send(ClientMsg::State(state_at(5000.0))).await;
+    tokio::time::sleep(Duration::from_millis(100)).await;
+    // It returns, and newer snapshots follow before Bob has read anything.
+    for hp in [10, 9, 8] {
+        a.send(ClientMsg::EntityStates(vec![
+            enemy(1, 0.0, hp),
+            enemy(2, 5100.0, 10),
+        ]))
+        .await;
+    }
+    a.send(ClientMsg::Event(GameEvent::Chat { text: "end".into() }))
+        .await;
+    let mut told = Vec::new();
+    loop {
+        match b.recv().await {
+            ServerMsg::EntityStates { states, .. } => {
+                told.extend(states.iter().filter(|e| e.id.0 == 1).map(|e| e.hp));
+            }
+            ServerMsg::Event { .. } => break,
+            _ => {}
+        }
+    }
+    assert_eq!(told, vec![10], "once, when it returned");
+}
+
 /// v14: the new authority of a zone first gets the whole remembered zone (interest management
 /// only sent it the enemies near it), then the hand-over; and an enemy coming into range gets
 /// its remembered state even between full snapshots.
@@ -1517,6 +1567,72 @@ async fn shots_stay_in_the_zone() {
     {
         ServerMsg::Event { event, .. } => assert_eq!(event, ended(2)),
         _ => unreachable!(),
+    }
+}
+
+/// Magic (v24): a focus's casts and what became of them reach the caster's zone, in order and
+/// unchanged, and nobody else; its glow and its wisp travel with the player's state.
+#[tokio::test]
+async fn casts_glow_and_wisp_stay_in_the_zone() {
+    let (addr, _shutdown) = start_server().await;
+    let (mut a, wa) = TestClient::join(&addr, "Alice", "casts").await;
+    set_zone(&mut a, "cave").await;
+    let (mut b, _) = TestClient::join(&addr, "Bob", "casts").await;
+    set_zone(&mut b, "cave").await;
+    let (mut far, _) = TestClient::join(&addr, "Far", "casts").await;
+    set_zone(&mut far, "hub").await;
+    let cast = |seq: u32, cast: u8| GameEvent::FocusCast {
+        seq,
+        cast,
+        pos: [100.0, 50.0],
+        vel: [470.0, -12.5],
+    };
+    let lit = |seq: u32, entity: Option<EntityId>, how: u8| GameEvent::FocusLit {
+        seq,
+        pos: [180.0, 52.0],
+        entity,
+        how,
+    };
+    let sent = [
+        cast(1, 13),
+        lit(1, Some(EntityId(7)), 2),
+        cast(2, 14),
+        lit(2, None, 1),
+        // The special (top bit).
+        cast(3, 14 | 0x80),
+    ];
+    for ev in sent.clone() {
+        a.send(ClientMsg::Event(ev)).await;
+    }
+    for want in sent {
+        match b.recv_until(|m| matches!(m, ServerMsg::Event { .. })).await {
+            ServerMsg::Event { from, event } => assert_eq!((from, event), (wa.your_id, want)),
+            _ => unreachable!(),
+        }
+    }
+    // Far, in the cave from now on, hears only what follows.
+    set_zone(&mut far, "cave").await;
+    a.send(ClientMsg::Event(lit(2, None, 4))).await;
+    match far
+        .recv_until(|m| matches!(m, ServerMsg::Event { .. }))
+        .await
+    {
+        ServerMsg::Event { event, .. } => assert_eq!(event, lit(2, None, 4)),
+        _ => unreachable!(),
+    }
+    // Glow and wisp, then the wisp gone home and the focus gone out.
+    for (glow, wisp) in [(72u8, Some([-120i16, 45i16])), (255, None)] {
+        let st = PlayerState {
+            glow,
+            wisp,
+            ..state_at(100.0)
+        };
+        a.send(ClientMsg::State(st)).await;
+        let seen = |m: &ServerMsg| matches!(m, ServerMsg::PlayerState { id, state } if *id == wa.your_id && state.glow == glow);
+        match b.recv_until(seen).await {
+            ServerMsg::PlayerState { state, .. } => assert_eq!(state, st),
+            _ => unreachable!(),
+        }
     }
 }
 

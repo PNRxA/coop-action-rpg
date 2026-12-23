@@ -18,6 +18,7 @@
 //! to hold this frame. Never used in normal play (only with `--pilot`).
 
 pub mod archer;
+pub mod mage;
 pub mod nav;
 pub mod preset;
 pub mod trial;
@@ -191,7 +192,9 @@ pub struct View {
     pub reach: f32,
     /// The wielded ranged weapon (`None`: it swings): quiver, draw.
     pub ranged: Option<super::ranged::Wielded>,
-    /// What else a shooter sees (with `ranged`).
+    /// The wielded focus: glow, lights, the wisp.
+    pub magic: Option<super::magic::Wielded>,
+    /// What else a shooter sees (with `ranged` or `magic`).
     pub arms: Option<Arms>,
     /// Swinging now (a press would only be buffered).
     pub swinging: bool,
@@ -259,6 +262,14 @@ pub struct Keys {
     pub ability: [bool; 3],
 }
 
+impl View {
+    /// The weapon in hand, if it reaches out: it shoots or casts.
+    pub fn shooter(&self) -> Option<super::stats::WeaponClass> {
+        let magic = self.magic.as_ref().map(|w| w.class);
+        self.ranged.as_ref().map(|w| w.class).or(magic)
+    }
+}
+
 impl Keys {
     fn x(&mut self, dir: f32) {
         self.left = dir < -0.1;
@@ -280,7 +291,8 @@ pub struct Stats {
     pub casts: u32,
     /// Shots jumped or stepped out of.
     pub evades: u32,
-    /// With a ranged weapon: shots loosed, full draws among them, dashes of its own.
+    /// With a ranged weapon: shots loosed, full draws among them, dashes of its own. With a
+    /// focus: casts made, specials poured.
     pub shots: u32,
     pub full: u32,
     pub dashes: u32,
@@ -380,6 +392,8 @@ pub struct Pilot {
     ignored: Vec<(u32, f32)>,
     /// With a ranged weapon.
     archer: archer::Archer,
+    /// With a focus.
+    mage: mage::Mage,
     pub stats: Stats,
     pub params: MoveParams,
     /// Debug notes (`--pilot-debug` prints them).
@@ -425,6 +439,7 @@ impl Pilot {
             fighting: None,
             ignored: Vec::new(),
             archer: archer::Archer::default(),
+            mage: mage::Mage::default(),
             stats: Stats::default(),
             params,
             afar: false,
@@ -520,7 +535,7 @@ impl Pilot {
         // Shots coming at us (a shockwave along the floor, a lob, a marked shard): jump or
         // step out of the way, if we noticed and judged it in time.
         // (A shooter waiting for one to pass keeps shooting, feet still.)
-        let archer = v.ranged.is_some();
+        let archer = v.shooter().is_some();
         let mut rooted = false;
         if let Some(mut ek) = self.evade(v) {
             if archer && ek == Keys::default() {
@@ -1079,7 +1094,7 @@ impl Pilot {
             // The arena tips: to the light side (away from the low pan, which it faces), and up
             // at the open eye. (With a ranged weapon any side does.)
             AttackId::Tip => {
-                if v.ranged.is_some() {
+                if v.shooter().is_some() {
                     return None;
                 }
                 let light = -f32::from(f.facing);

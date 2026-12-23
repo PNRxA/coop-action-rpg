@@ -6,6 +6,8 @@
 //!
 //! Shared combat and game feel live in the child module `game/combat.rs` (hooks `combat_*`).
 
+mod access_page;
+mod assist;
 mod combat;
 mod companions;
 mod companions_tab;
@@ -23,6 +25,7 @@ mod lodging_test;
 mod market;
 mod settings;
 
+mod challenges;
 mod characters;
 mod cosmetics_play;
 mod cosmetics_test;
@@ -35,6 +38,7 @@ mod frontend_selftest;
 mod hints;
 mod interact;
 mod joining;
+mod magic;
 mod menus;
 mod monkey;
 mod music;
@@ -54,6 +58,7 @@ mod quests;
 mod ranged;
 mod rpg;
 mod selftest;
+mod signs;
 mod skills;
 mod skills_menu;
 mod social;
@@ -138,6 +143,7 @@ struct Session {
     kit: kit::KitSession,
     /// Bow, arbalest, sling: aiming, quiver, every shot in the air (see `game/ranged.rs`).
     ranged: ranged::RangedSession,
+    magic: magic::MagicSession,
     /// Skill XP, toasts, sprint / zone haste, auras (see `game/skills.rs`).
     skills: skills::SkillSession,
     /// NPCs, dialogue, quests, the quest tracker (see `game/quests.rs`).
@@ -154,6 +160,8 @@ struct Session {
     sounding: sounding::SoundingSession,
     /// Lantern Trials, the co-op challenge rooms (see `game/trials.rs`).
     trials: trials::TrialSession,
+    /// Taps in place of holds, running on (`logic::hands`).
+    hands: crate::logic::hands::Hands,
     /// Instruments: ours, others', the shared beat, tunes (see `game/music.rs`).
     music: music::MusicSession,
     /// Lodgings, every character's own room (see `game/lodging.rs`).
@@ -244,10 +252,15 @@ pub struct Game {
     tour: Option<ui_tour::UiTour>,
     /// Sound captions of the session (Settings -> Access).
     captions: Option<super::captions::Captions>,
+    /// Signs for sounds at the edge of the view (Settings -> Access).
+    sound_signs: Option<super::sound_signs::SoundSigns>,
+    signs: signs::Signs,
     /// Onboarding hint cards and the Help screen (see `game/hints.rs`).
     hint: hints::HintState,
     /// Developer tools: the dev menu, the console, cheats (see `game/dev/`).
     dev: dev::DevState,
+    /// Daily and weekly challenges (see `game/challenges.rs`).
+    chal: challenges::ChalState,
 }
 
 #[godot_api]
@@ -297,6 +310,9 @@ impl INode for Game {
         let mut watcher = super::prefs::InputWatcher::new_alloc();
         watcher.set_name("InputWatcher");
         self.base_mut().add_child(&watcher);
+        super::osk::install(&mut self.base_mut().clone().upcast());
+        // Settings -> Access -> Read aloud.
+        super::speech::install(&mut self.base_mut().clone().upcast());
         // Frame statistics, the perf harness and the F3 overlay (`nodes/perf.rs`).
         let mut probe = super::perf::PerfProbe::new_alloc();
         probe.set_name("PerfProbe");
@@ -352,6 +368,8 @@ impl INode for Game {
                 let layers = self.preview.as_ref().map_or(0, |p| p.bind().layer_count());
                 godot_print!("[game] creator self-test ok: {layers} layers drawn");
             }
+        } else if self.access_step_due() {
+            self.show_access_step("continue");
         } else {
             self.show_menu();
         }
@@ -365,6 +383,7 @@ impl INode for Game {
     }
 
     fn exit_tree(&mut self) {
+        self.challenges_quit();
         if let Some(mut s) = self.session.take() {
             self.lodging_session_ends(&mut s);
             self.session = Some(s);
@@ -629,7 +648,7 @@ fn install_quest_data() {
 /// Godot's built-in `ui_accept` / `ui_cancel` have no gamepad buttons, so a gamepad could move
 /// through every menu (the D-pad is in `ui_up`/`ui_down`) but never press a button or back
 /// out. Bottom face button = accept, right face button = back (on every device).
-fn ensure_pad_ui_actions() {
+pub(super) fn ensure_pad_ui_actions() {
     use godot::classes::{InputEventJoypadButton, InputEventKey};
     use godot::global::{JoyButton, Key};
     let mut map = godot::classes::InputMap::singleton();
@@ -668,7 +687,6 @@ fn ensure_pad_ui_actions() {
 }
 
 fn check_input_map() {
-    ensure_pad_ui_actions();
     let map = godot::classes::InputMap::singleton();
     for action in [
         "move_left",
@@ -689,18 +707,85 @@ fn check_input_map() {
 }
 
 fn read_input() -> MoveInput {
-    let i = Input::singleton();
+    use super::hands::{just_pressed, pressed, still_pressed};
     MoveInput {
-        x: i.get_axis("move_left", "move_right"),
-        up: i.is_action_pressed("move_up"),
-        down: i.is_action_pressed("move_down"),
-        jump_pressed: i.is_action_just_pressed("jump"),
-        jump_held: i.is_action_pressed("jump"),
-        dash_pressed: i.is_action_just_pressed("dash"),
-        attack_pressed: i.is_action_just_pressed("attack"),
-        attack_held: i.is_action_pressed("attack"),
-        aim: i.is_action_pressed("aim"),
+        x: Input::singleton().get_axis("move_left", "move_right"),
+        up: pressed("move_up"),
+        down: pressed("move_down"),
+        jump_pressed: just_pressed("jump"),
+        jump_held: still_pressed("jump"),
+        dash_pressed: just_pressed("dash"),
+        attack_pressed: just_pressed("attack"),
+        attack_held: pressed("attack"),
+        aim: pressed("aim"),
         stick: None,
+    }
+}
+
+impl Game {
+    /// Before anything asks for input: the ability modifier, and whether somebody is typing.
+    fn hands_tick(&mut self, dt: f32) {
+        let focus = self
+            .base()
+            .get_viewport()
+            .and_then(|v| v.gui_get_focus_owner());
+        super::hands::watch_typing(focus);
+        let menu = self.menu_is_open() || self.pause_is_open();
+        let free = !menu
+            && self.session.as_ref().is_some_and(|s| {
+                !s.social.captures_input()
+                    && !s.quests.captures_input()
+                    && !s.coop.captures_input()
+                    && !s.zone.overlay_open()
+                    // (Decorating uses gameplay actions.)
+                    && (!s.lodging.captures_input() || s.lodging.edit.is_some())
+                    && !s.music.captures_input()
+                    && !self.prof_busy(s)
+            });
+        super::hands::tick(free, dt);
+        // (A menu alone stops the clock: the session's own tick, which rests them too, doesn't run.)
+        if !free && let Some(s) = &mut self.session {
+            s.hands.rest();
+        }
+    }
+
+    /// The player's own input, through the options for taps in place of holds.
+    fn hands_input(&mut self, s: &mut Session, dt: f32) -> MoveInput {
+        let run = f32::from(s.hands.running());
+        let (body, feet) = {
+            let p = s.player.bind();
+            let c = p.controller();
+            let ranged = s.ranged.state();
+            let ahead = crate::logic::math::Rect::from_feet(
+                p.feet() + V2::new(run * 16.0, 0.0),
+                26.0,
+                26.0,
+            );
+            let body = crate::logic::hands::Body {
+                on_floor: p.on_floor(),
+                hurt: c.is_hurt() || c.is_stunned() || !p.alive(),
+                danger: run != 0.0 && s.zone.props.as_ref().is_some_and(|z| z.spikes_in(&ahead)),
+                ready: ranged.map_or(c.attack_ready(), |r| r.ready),
+                charged: c.charged(),
+                ranged: ranged.is_some(),
+                draws: s.ranged.draws(),
+                draw: ranged.and_then(|r| r.draw),
+            };
+            (s.magic.in_hand(body), p.feet())
+        };
+        let was = s.hands.running();
+        let charge = super::hands::just_pressed("charge");
+        let mut raw = read_input();
+        // (A focus is also cast with the left mouse button: the same options hold for it.)
+        if let Some(pressed) = self.magic_click(s) {
+            raw.attack_held = true;
+            raw.attack_pressed |= pressed;
+        }
+        let out = s.hands.step(super::prefs::hands(), raw, charge, body, dt);
+        if s.hands.running() != was {
+            godot_print!("[hands] runs on: {} at {:.0}", s.hands.running(), feet.x);
+        }
+        out
     }
 }
 
@@ -759,11 +844,13 @@ impl Game {
         self.selftest_tick(delta as f32);
         self.frontend_test_tick(delta as f32);
         self.settings_poll();
+        self.hands_tick(delta as f32);
         self.frontend_tick(delta as f32);
         self.joining_tick();
         self.dressing_tick(delta as f32);
         self.companions_tab_tick(delta as f32);
         self.menu_hotkeys();
+        self.challenges_frame(delta);
         // Professions: the focus hit over a station screen (runs while paused).
         self.prof_frame(delta as f32);
         let paused = self.sim_paused();
@@ -779,9 +866,21 @@ impl Game {
         }
         let t0 = godot::classes::Time::singleton().get_ticks_usec();
         let keep = !quit && (paused || self.tick_session(&mut s, delta as f32));
-        let covered = self.menu_is_open() || self.pause_is_open() || self.dev_hud_hidden();
+        use super::captions::Cover;
+        let cover = if self.dev_hud_hidden() || paused {
+            Cover::Frozen
+        } else if self.menu_is_open() || self.pause_is_open() {
+            Cover::Menu
+        } else {
+            Cover::No
+        };
+        Self::signs_gather(&s, &mut self.signs);
         if let Some(c) = &mut self.captions {
-            c.tick(delta as f32, covered);
+            c.tick(delta as f32, cover, Self::player_in_view(&s));
+        }
+        if let Some(g) = &mut self.sound_signs {
+            let dt = if paused { 0.0 } else { delta as f32 };
+            g.tick(dt, cover != Cover::No, &self.signs.cues, &self.signs.taken);
         }
         perf_sample(&s, godot::classes::Time::singleton().get_ticks_usec() - t0);
         if keep {
@@ -820,6 +919,7 @@ impl Game {
             s.coop.wev.set_covered(covered);
             s.trials.set_covered(covered);
             s.rpg.hud.set_feed_lift(s.social.chat_height());
+            s.rpg.hud.set_feed_room(s.music.feed_room);
             // The toast column sits under the event tracker as it is laid out now (its
             // wrapped lines settle a frame after the text changes).
             let top = s
@@ -1027,7 +1127,7 @@ impl Game {
 
     /// Saves the character; `true` once it is on the disk.
     fn try_save_character(&self) -> bool {
-        if self.save_path.as_os_str().is_empty() || ui_tour::made_up_companions() {
+        if self.save_path.as_os_str().is_empty() || ui_tour::made_up() {
             return false;
         }
         let _span = perf::span(Sys::Save);
@@ -1044,7 +1144,7 @@ impl Game {
     /// level-ups, harvests). Same file, same order; a later [`Self::save_character`] (trades,
     /// menus, quitting) waits for it.
     fn save_character_soon(&self) {
-        if self.save_path.as_os_str().is_empty() || ui_tour::made_up_companions() {
+        if self.save_path.as_os_str().is_empty() || ui_tour::made_up() {
             return;
         }
         let _span = perf::span(Sys::Save);
@@ -1082,12 +1182,14 @@ impl Game {
         self.clear_ui();
         // Local clock until a server's `Welcome` says otherwise.
         econ::set_server_time(None);
+        self.challenges_begin();
         let mut world_root = Node2D::new_alloc();
         world_root.set_name("World");
         self.base_mut().add_child(&world_root);
         super::display::adopt_world(&mut world_root);
         let mut host = self.base().clone().upcast::<Node>();
         self.captions = Some(super::captions::Captions::new(&mut host));
+        self.sound_signs = Some(super::sound_signs::SoundSigns::new(&mut host));
         let world_typed = world.clone();
         let world = code_of(&world).to_owned();
         let world_code = normalize_world_code(&world);
@@ -1119,6 +1221,7 @@ impl Game {
         let kit = kit::KitSession::new(&mut world_root, &mut kit_layer);
         let mut enc = encounter::Encounter::new(&mut world_root);
         let ranged = ranged::RangedSession::new(&mut world_root, &mut kit_layer);
+        let magic = magic::MagicSession::new(&mut world_root, &mut kit_layer);
         // Enemies are spawned per zone by `enter_zone`.
         let enemies = BTreeMap::new();
 
@@ -1199,12 +1302,14 @@ impl Game {
             zone,
             kit,
             ranged,
+            magic,
             skills,
             quests,
             prof,
             coop,
             interact: Default::default(),
             interact_up: Default::default(),
+            hands: Default::default(),
             // Test hooks `--sounding-bot=<depth>`, `--sounding-seed=<week>:<run>`.
             sounding: {
                 let args = Os::singleton().get_cmdline_user_args();
@@ -1276,6 +1381,10 @@ impl Game {
                 p::ambient(),
                 p::detail()
             );
+            godot_print!(
+                "[access] in effect: {}",
+                crate::logic::access::in_effect(&all)
+            );
         }
         s.toast(format!(
             "Session started ({mode}) as {}",
@@ -1292,7 +1401,11 @@ impl Game {
         if let Some(mut c) = self.captions.take() {
             c.free();
         }
+        if let Some(mut g) = self.sound_signs.take() {
+            g.free();
+        }
         self.combat_end(&mut s);
+        self.challenges_settle_arrival(&mut s);
         self.lodging_session_ends(&mut s);
         self.dev_session_ended();
         self.close_menu();
@@ -1306,6 +1419,7 @@ impl Game {
             mut social,
             mut kit,
             mut ranged,
+            mut magic,
             mut skills,
             mut quests,
             mut prof,
@@ -1320,6 +1434,7 @@ impl Game {
         skills.free();
         kit.free();
         ranged.free();
+        magic.free();
         rpg.free();
         zone.free();
         social.free();
@@ -1350,6 +1465,7 @@ impl Game {
         let coop_input = self.coop_input(s, dt);
         let zone_input = self.zone_input(s, dt);
         let prof_input = self.prof_input(s);
+        let mut by_hand = false;
         let input = if self.menu_is_open()
             || s.social.captures_input()
             || s.quests.captures_input()
@@ -1366,8 +1482,13 @@ impl Game {
         } else if self.opts.bot {
             bot_input(s.time, prev_t)
         } else {
-            read_input()
+            by_hand = true;
+            self.hands_input(s, dt)
         };
+        if !by_hand {
+            // Whatever has the input now, nothing goes on by itself after it.
+            s.hands.rest();
+        }
         let input = self.combat_input(s, input, dt);
         let input = self.kit_input(s, input, dt);
         let input = self.quest_input(s, input);
@@ -1380,6 +1501,8 @@ impl Game {
         let input = self.trials_input(s, input);
         // Ranged weapons: attack draws and looses, the aim turns the body.
         let input = self.ranged_input(s, input);
+        // Focuses: attack casts, the aim steers.
+        let input = self.magic_input(s, input);
 
         // 3. Local player.
         let boxes: Vec<_> = s
@@ -1389,12 +1512,14 @@ impl Game {
             .map(|(id, e)| (*id, e.bind().hurtbox()))
             .chain(s.enc.shots.strike_boxes())
             .collect();
+        self.assist_before_player(s, &input, &boxes);
         let out = s.player.bind_mut().tick(dt, &input, &boxes);
         // Relic waves, class specials, plunges.
         self.kit_after_player(s, &out);
         // Swing/hit/move feedback, combat events and hits (authority applies, others send).
         self.combat_after_player(s, &out, dt);
         self.ranged_after_player(s, &out, dt);
+        self.magic_after_player(s, dt);
         self.combat_hold_hits_tick(s);
         // Skill XP from moving/fighting, sprint, auras, toasts (`game/skills.rs`).
         self.skills_after_player(s, &out, dt);
@@ -1436,6 +1561,7 @@ impl Game {
         let span = perf::span(Sys::Encounter);
         self.enc_tick(s, dt);
         self.ranged_tick(s, dt);
+        self.magic_tick(s, dt);
         drop(span);
         // 5c. Abilities, statuses, Hearthmend, kit HUD.
         let span = perf::span(Sys::Kit);
@@ -1604,6 +1730,14 @@ impl Game {
     fn handle_net(&mut self, s: &mut Session, ev: NetEvent, now: f64) {
         let msg = match ev {
             NetEvent::Message(m) => m,
+            NetEvent::Clock {
+                sent,
+                server_ms,
+                at,
+            } => {
+                self.music_on_clock(s, sent, server_ms, at.elapsed().as_secs_f64());
+                return;
+            }
             NetEvent::Disconnected(reason) => {
                 godot_print!("[net] disconnected: {reason}");
                 if self.net_refusal.is_some() {
@@ -1722,6 +1856,7 @@ impl Game {
                 self.combat_on_player_left(s, id, elsewhere.is_none());
                 self.kit_on_player_left(s, id);
                 self.ranged_on_player_left(s, id);
+                self.magic_on_player_left(s, id);
                 self.coop_on_player_left(s, id);
                 self.music_on_player_left(s, id);
                 s.toast(match elsewhere {
@@ -1767,7 +1902,8 @@ impl Game {
                 self.on_zone_welcome(s, zw, now);
                 s.social.resend_profile();
             }
-            ServerMsg::Clock { sent, server_ms } => self.music_on_clock(s, sent, server_ms),
+            // (`NetEvent::Clock`)
+            ServerMsg::Clock { .. } => {}
             ServerMsg::Party { members } => {
                 self.on_party(s, members);
                 self.trials_on_party(s);
@@ -1861,6 +1997,9 @@ impl Game {
             | GameEvent::TrialNotice { .. }) => self.trials_handle_event(s, from, ev),
             ev @ (GameEvent::ShotLoosed { .. } | GameEvent::ShotEnded { .. }) => {
                 self.ranged_on_event(s, from, ev)
+            }
+            ev @ (GameEvent::FocusCast { .. } | GameEvent::FocusLit { .. }) => {
+                self.magic_on_event(s, from, ev)
             }
             GameEvent::Lodging { to, msg } => self.lodging_handle_event(s, from, to, msg),
             GameEvent::Companion { act } => self.companion_on_event(s, from, act),

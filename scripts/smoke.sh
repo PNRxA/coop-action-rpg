@@ -43,7 +43,7 @@ solo|120|core export|solo fight bot in a tiled zone: extension loads, audio self
 creator|60|core|character creator cycles every part and colour
 frontend|240|core|title -> new character -> solo -> pause -> settings (rebind) -> title -> delete
 play|180|core|real input events (input script): title -> character -> solo -> move/jump/slash/dash -> menus
-ui-audit|240|core|every solo screen (front end, menus, stations, map, pause, HUD busy with boss + event + party of 8) with key and pad prompts, at UI scale 125 % and 150 %, with larger text and high contrast: no text clipped, offscreen or overlapping (layout check)
+ui-audit|300|core|every solo screen (front end, menus, stations, map, pause, HUD busy with boss + event + party of 8) with key and pad prompts, at UI scale 125 % and 150 %, with larger and largest text, the plain typeface and high contrast: no text clipped, offscreen or overlapping (layout check)
 pad|120|core|gamepad only: title -> solo, Wick's dialogue (A next, B leave), Start pause, B back, LB menu
 rpg|360|core|RPG layer self-test (loot, equipment, inventory, saves)
 econ|360|core|merchant, forge, stash, bounties, compendium, save/reload
@@ -103,6 +103,12 @@ weapon-gift|240|core|Wick's free training weapon: with real keys declined, looke
 quest-ff|600||quests: the main chain fast-forwarded to its end (real travel and dialogue)
 quest-coop|150||quests co-op: shared kills count for both, hand-ins are individual
 trials-input|240||real keys, then a gamepad: Trial Gate board, trial shop (buy the badge, wear it from the dressing room), open a trial, ring the bell, leave from the bell, Help and its topics; a restart keeps the seals and shows no hint card twice
+challenges-solo|240|core|challenges solo: a fight bot finishes a forced daily, paid once; after a restart progress and glints are kept and it isn't paid again; a second character of the account finishes the same slot and is refused; with an account of a newer game version nothing is paid until that file can be written again
+challenges-rollover|180||challenges: the day turns mid-fight: the begun daily stays, is finished and paid for its own day; the untouched ones go and new ones come
+challenges-coop|180||challenges with two: party kills count for both, each is paid by its own ledger with the friends' bonus; kills with a weapon only count for who hit
+challenges-input|240||challenges with real keys, then a gamepad: character menu -> Challenges -> glint shelf -> buy a dye, the Bounty Board's tabs, the page turning with the day; a restart keeps the dye and the glints
+challenges-mouse|180||challenges with the mouse: menu -> page -> a row, the shelf, Cancel, buy, Close, the Bounty Board's tabs; online every click lands while a friend's kills keep changing the open page
+challenges-kept|240||challenges in a kept world: the server dies and comes back in mid-challenge: progress goes on, foes that lie there and the zone one wakes up in count for nothing, a place gone to is paid once
 comfort-settings|150||Settings -> Gameplay with real keys (flashes, quest tracker, hints, status colours, revive toggle); after a restart each is in effect and changes what it should
 wardrobe|120|core|real input events: character menu -> Wardrobe -> dressing room -> pick looks, tabs, Done keeps them
 companion-tab|120|core|the Companions tab with real keys, a gamepad and the mouse: focus, send home / take out, typing a name (menu keys are only letters), Esc drops only the edit, a colour not earned yet
@@ -114,6 +120,7 @@ coop-party|150|core|two clients: every ping kind both ways, a late joiner sees a
 coop-travel|150||travel to player: party window, channel, lands next to an ally in another zone
 world-event|420||vigil to its goal: 3 clients (late joiners), one restarts mid-event (resumes, paid once), one after it was paid (not again)
 world-event-hunt|780||elite hunt to its goal: the quarry roams, 2 clients + a late joiner, the authority quits mid-hunt
+world-event-left|120||the hunters leave the zone and come back, solo and online: the quarry is where it was left on the event's floor, not on a ledge
 world-event-rush|300||glowfall to its goal: gatherers on 2 clients + a late joiner, points relayed to the authority
 world-event-solo|240||each event kind completed solo (vigil, hunt, glowfall), paid once
 net-interest|240||interest management: a far client measures a fighter's motion at 5 Hz (no jumps), sees the zone right after teleporting to the fight, takes over from it mid-fight, and a late joiner gets the whole zone
@@ -126,6 +133,7 @@ market|240|core|the market on the server: the seller leaves, the server is kille
 market-crash|300||a client killed right after asking (putting up, buying, collecting) and right after a delivery was saved, and the server killed while they are away: after a restart exactly one owner and the price paid once
 chest|180||the friends' chest: put in, taken by a friend who joins later, a gift for somebody who is away, the log; a server without storage says so and takes nothing
 market-input|180||the market with real keys, a gamepad and the mouse: filters, buy, put up, another price, the chest
+market-one-hand|240||one hand on the keyboard or on either half of a gamepad puts something up at the market for twice its price; on the left half an invitation to trade is declined, the next accepted, coins given by taps, the window left
 coop-crowd|180||30 simulated players + 2 game clients in one zone: bandwidth per client and relay CPU; no errors
 gale-walk|240||route bot across the Banner Bridges into the Breathing Hall (wind moves it) and down the Cinder Lift's shaft into the Sighing Stair
 kind-galeshrike|120||solo bot fights galeshrikes (anti-air rakes)
@@ -174,6 +182,7 @@ lodge-owner-leaves|300||lodgings co-op: the owner walks out while a visitor is i
 lodge-away|420||lodgings in a kept world: the owner decorates and leaves, the server restarts; visitors find the room at the hub door (away), see the same layout, sign and admire; the owner comes back into the room they are in and gets the note and the admire once; a closed door refuses while the owner is away
 lodge-door|240||lodgings co-op: a party-only door admits a player who met the owner and refuses one who didn't; a closed door refuses everyone
 lodge-guestbook|240||lodgings co-op: a visitor signs the guest book and admires the room (Kinship for both, once a day); the note survives the owner's restart; a second admire the same day is refused
+lodge-deaf|180||lodgings in a kept world: the owner's client hangs without closing its connection; a note signed meanwhile is there when they come back
 lodge-eight|300||lodgings co-op: eight players in one room (five knock at the door, two follow the owner in from the Party window); all seven end on the owner's layout after live edits
 lodge-input|420||lodgings through real input: decorating (palette by keys and the mouse wheel, place, flip, move, store, done) with keys, then a gamepad; nothing covers the room while decorating; a visitor signs the guest book by typing (keyboard) and with a ready-made note (gamepad); the hub door's list with keys, gamepad and mouse, to an owner who is away
 lodge-hostile|240||lodgings co-op: an owner's client sends hostile layouts (thousands of pieces, junk ids and text) and an oversized note: the visitor clamps them, keeps running, and follows the next real edit
@@ -186,7 +195,21 @@ dev-ui|150|core|developer tools with real keys, mouse and gamepad: the console o
 dev-zones|300|core|developer tools travel, and every area loads: tp into every zone, a trial of each kind (solo and party rules, a modifier), the Sounding (shallow, landing, deep), the lodging and its samples; no error or warning from any of them
 dev-world|300|core|developer tools solo: spawn and kill (elites too), a boss fight started, skipped through its phases and won, each world event started, advanced and ended, freeze, time scale, pause and step
 dev-coop|300||developer tools with friends: a non-authority's spawn runs on the authority and is seen by all, late joiners and the next authority have the same enemies, an event started by one is joined by the others, time scale only while alone, hostile lines are ignored
+speech|120|core|Read aloud with real keys (its log, no voice needed): title, settings, character select, creator, character menu, a dialogue and the pause menu say something sensible at every focus change; no control without a name
+sound-cues|120|core|captions and signs for sounds: an ordinary foe's wind-up beside the player and a boss's out of sight are told by name with their direction, the boss gets a sign at the edge; nothing with the options off
+pad-remap|120|core|gamepad only, with Attack, Jump, the tonic, Interact, Dash and Ping on other buttons: LT + X / Y / B / A cast the three abilities and Hearthmend and do nothing else; an ability on a button of its own; without LT each button does what it is bound to; the tap-to-toggle modifier casts once and gives up after 3 s
+one-hand|240|core|the layouts for one hand on the keyboard and both halves of a gamepad, each from the title through the first character into play, and out of a connection that waits or fails, with that hand's inputs only: runs on after a tap, jumps, repeats attacks while held, charges with one press, casts, opens the menu, changes its tab, closes it, pauses and resumes
+taps|120|core|taps in place of holds with real keys and a bow: the ping wheel (pick, "here" on the second tap, cancel), aiming, shots while Attack is held, the charged attack with one press, running on and stopping for a menu
+taps-magic|120||the same with a focus, on keys and the mouse: held, a wisplamp sends wisp after wisp and bursts each in the gold without ever going dark, a censer throws at its own pace; one press of the charged attack pours the special once
+osk-chat|120|core|a line of chat by gamepad in co-op: Pause -> Chat, the on-screen keyboard, Done sends, Cancel does not; the character walks again after
+osk|120|core|the on-screen keyboard by gamepad: names the first character, types a server address and a world code, cancels; by the left half of a gamepad and with the mouse; nothing reaches the screen behind; no layout issue at 100 and 150 % UI
 options|150|core|Settings with real keys and clicks: frame cap, UI scale, vsync, fit filter, fit scaling (kept), a window size left unanswered (reverted after 10 s), graphics preset Low, high contrast, large text, captions, reel toggle, dead zone, vibration; after a restart each is in effect
+access-options|150|core|the Access page with real keys: every preset turned on, one option on its own, one page reset, Back to where one came from; a restart has them all in effect; then the pause menu's entry with a gamepad
+first-launch|120|core|a fresh profile gets the accessibility step before the title: presets by keys, More options and back, Continue; not again after a restart; another fresh profile leaves it with one press on a gamepad
+look|150|core|the options for the eyes in a fight: with high contrast or chosen colours the player, foes, shots and spikes get their outline, the backdrop darkens, the marker is on; with the defaults none of it; the calm picture stops every flash; the flash limit holds flashes back; the picture checks' own tests
+look-flashes|420|nightly|a minute of the Kilnwraith fight recorded (needs xvfb): flashes counted after WCAG 2.3.1, at most 3 a second with the defaults, 2 with the limit, 1 with the calm picture
+assist|150|core|assist options solo: a blow and thorns at half and at nothing, foes' wind-ups measured half as long again, the usual numbers without them
+assist-coop|180||assist options in co-op: a friend arrives and the wind-ups are the usual ones again, the friend takes full damage, both get the same XP for the same kills
 dev-debug|240|core|developer tools: every layer of the debug view in the hub, a fight, a boss arena and a trial, free camera, HUD off and on, engine warnings in the console; all off again leaves no nodes
 dev-net|240|core|developer tools: two clients fight, one behind simulated latency, jitter and loss: both agree on every kill; reconnect, two local bots join and are gone again, no process left
 ranged-bow|120|core|solo bot with a bow: arrows and Fantails loosed, hits, kills, quiver runs dry and refills
@@ -197,9 +220,15 @@ aim-up|90||real keys, then a gamepad: a bow and a blade beside a townsperson and
 ranged-coop|180|core|a bow and a blade in one zone: both screens agree on every hit and kill, the archer's shots are seen and ended on the other one
 ranged-pilot|150|core|the human-like pilot with a bow (real keys, real damage) clears foes in Rootwound: shots, hits, kills, no errors
 music-input|150|core|instruments with real keys, then a gamepad: take out, notes, held notes end, full scale and sharps, the beat, chat and the tune book over it, record, put away; no key reaches the game meanwhile and all do after
+music-one-hand|150|core|an instrument with one hand, on the keyboard and on both halves of a gamepad: taken out while running on, the five easy notes in three octaves, sharp and octave kept by a tap, the beat, the tune book, put away with a note held: no attack, no jump, no pause menu
 music-duet|150|core|two players hear each other in time: without a beat every note comes the same quarter second later, to the shared beat exactly a bar later, also behind a jittery network; a late joiner has the same beat and hears both
 music-leave|240||a player who drops with a note held falls silent for the others; a muted player is not heard; one who comes back, changes instrument, or is met again after a walk through the next zone is; a blow puts the instrument away
 music-tunes|150||a written tune played through to the beat is known by heart after; a tune recorded, given to a friend, kept by both after a restart
+magic-wisplamp|120|core|solo bot with a wisplamp: the wisp is let out and steered through foes, bursts in the gold, kills
+magic-spindle|120||solo bot with a spindle: needles tie knots, knotted foes echo, Drawtight, kills
+magic-censer|120||solo bot with a censer: coals smoulder where they land and bite, Flare-up, kills
+magic-gate|180||real keys: wisp, needle and coal pull no lever, stop at a closed gate and pass once it is open; a needle stops at a sealed boss gate; a wisp kept out too long gutters the lamp
+magic-coop|180|core|a censer and a blade in one zone: both screens agree on every hit and kill, the caster's coals are seen and ended on the other one, the blade strikes out lights the caster limned
 companion-quest|150|core|companions: a character that did the first quest hears of the candle ends from Odile (real dialogue), follows the wax along the Mossgate Walk, the wickling comes along at once and home to Odile; account and character are saved with it, after a restart it is out
 companion-travel|150|core|a companion is beside its owner after walking through a zone's exit, after waypoint travel both ways and after a respawn; asleep while its owner rests at the shrine; Up pets it when nothing else is in reach
 companion-coop|180||two clients see each other's companion with name, colour, accessory and bond; a new name and colour arrive live; a late joiner sees both as they are now; petting and calling reach the others
@@ -208,6 +237,7 @@ companion-pilot|180||the human-like pilot sweeps Rootwound with a fetcher out as
 kept-world|300|core|the server keeps the world: a lever pulled and foes felled are so after a polite restart, after a kill -9, and after everyone left; a rest while the zone is empty brings the foes back, for good
 kept-boss|240||the server killed in the middle of a boss fight: the next visitor finds the arena open and the boss whole, not a sealed door or a half-fought boss
 kept-off|120||--no-store: a world is gone when its last player leaves, as before
+kept-full-disk|180||a player whose request the server never took down comes back while the disk refuses: told so and promised nothing; when the disk takes writes again the client asks again by itself and it is carried out once
 old-client|60|core|a client of the version before (its Hello ends earlier) is told which side must update, and so is one of a version to come
 "
 STAGE_GROUPS="core nightly full export perf measure"
@@ -321,6 +351,11 @@ gd() {
     *" --world-event="*) ;;
     *" -- "*) ev=(--world-event=vigil@hub:100000:60) ;;
   esac
+  # A fresh profile would show the accessibility step before the title; the stage that tests it
+  # asks for it with ACCESS_STEP=1.
+  case " $* " in
+    *" -- "*) [ -n "${ACCESS_STEP:-}" ] || ev+=(--no-access-step) ;;
+  esac
   # Which foes roll elite differs from session to session: every launch that does not choose a
   # roll of its own gets the fixed one, or a fight stage would meet other foes every time.
   # (SMOKE_ELITE_SEED=clock lets them vary, to see which stages mind.)
@@ -404,6 +439,199 @@ stage_pad() {
   no_errors "$L" || fail "errors in the gamepad run"
 }
 
+# A character's settings for a stage: $1 the profile, $2 the JSON.
+settings_for() {
+  local UD="$XDG_DATA_HOME/godot/app_userdata/coop-action-rpg"
+  mkdir -p "$UD"
+  echo "$2" >"$UD/settings_$1.json"
+}
+
+stage_pad-remap() {
+  local L="$D/remap.log" b
+  btn() { printf '{"pad":[{"t":"button","index":%s},null],"keys":[{"t":"key","code":%s},null,null]}' "$1" "$2"; }
+  settings_for remap "{\"access\":{\"asked\":true},\"controls\":{\"attack\":$(btn 10 74),\"jump\":$(btn 9 32),\"use_potion\":$(btn 13 81),\"interact\":$(btn 0 69),\"dash\":$(btn 2 75),\"ping\":$(btn 3 71),\"world_map\":$(btn 1 77),\"ability_1\":$(btn 7 49),\"emote\":$(btn 8 84)}}"
+  gd --quit-after 9000 -- --solo --zone=hub --learn-all --kindle-full --bar=cinder_bolt,rootquake,spore_veil --input-script="$ROOT/scripts/input/pad_remap.txt" --profile=remap >"$L" 2>&1
+  grep -q "\[input\] quit" "$L" || fail "the script did not finish"
+  sed -n '/state before/,/state after/p' "$L" >"$D/held.log"
+  for b in "cast Cinder Bolt (slot 1)" "cast Rootquake (slot 2)" "cast Spore Veil (slot 3)" "mend started"; do
+    [ "$(grep -cF "$b" "$D/held.log")" = 1 ] || fail "with LT: '$b' not exactly once"
+  done
+  [ "$(st_x "$L" before)" = "$(st_x "$L" after)" ] || fail "a cast also dashed"
+  ! grep -q "ping sent\|world map opened" "$D/held.log" || fail "a cast also did what its button is bound to"
+  sed -n '/state after/,/tap the modifier/p' "$L" >"$D/alone.log"
+  grep -qF "cast Cinder Bolt (slot 1)" "$D/alone.log" || fail "an ability bound to L3 did not cast by itself"
+  grep -q "ping sent" "$D/alone.log" || fail "Ping on Y does not ping without LT"
+  grep -q "world map opened" "$D/alone.log" || fail "World map on B does not open without LT"
+  [ "$(st_x "$L" before)" != "$(st_x "$L" map)" ] || fail "Dash on X did not dash without LT"
+  sed -n '/tap the modifier/,$p' "$L" >"$D/tap.log"
+  [ "$(grep -c "cast Rootquake" "$D/tap.log")" = 1 ] || fail "a tapped modifier did not cast exactly once"
+  grep -q "ping sent" "$D/tap.log" || fail "the tapped modifier never gave up"
+  no_errors "$L" || fail "errors in the run"
+}
+stage_one-hand() {
+  local h L n
+  for h in left_keys right_keys left_pad right_pad; do
+    L="$D/$h.log"
+    settings_for "$h" '{"access":{"asked":true}}'
+    gd --quit-after 9000 -- --learn-all --kindle-full --bar=cinder_bolt,rootquake,spore_veil --input-script="$ROOT/scripts/input/one_hand_$h.txt" --profile="$h" >"$L" 2>&1
+    grep -q "\[input\] quit" "$L" || fail "$h: the script did not finish"
+    grep -q "Session started (solo)" "$L" || fail "$h: no way through the title, the new character and the play menu"
+    # The first character: its name typed with that hand, one step back from the look, and on again.
+    n=$(sed -n '/\[input\] back$/,$p' "$L" | grep -m1 -o "LineEdit) '.*'" | cut -d"'" -f2)
+    case "$h" in
+      left_keys) [ "$n" = sa ] ;;
+      right_keys) [ "$n" = bob ] ;;
+      # (A gamepad is on Next again. One letter was added to the name offered.)
+      *) n=$(grep -o "\[osk\] Done: '.*'" "$L" | cut -d"'" -f2)
+        [ "$n" = "$(grep -o "name offered: .*" "$L" | cut -d' ' -f3)g" ] ;;
+    esac || fail "$h: the name is '$n'"
+    [ "$(grep "created character" "$L" | cut -d"'" -f2)" = "$n" ] || fail "$h: not one character called '$n'"
+    [ "$(grep -c "screen NewCharacter" "$L")" = 2 ] || fail "$h: no step back from the look to the name"
+    ! grep -q "left: nothing saved" "$L" || fail "$h: thrown out of the new character"
+    [ "$(st_x "$L" start)" != "$(st_x "$L" running)" ] || fail "$h: a tap did not run on"
+    grep -q "\[hands\] runs on: 0" "$L" || fail "$h: the same way again did not stop"
+    n=$(st_swings "$L" stopped); n=$(($(st_swings "$L" attacked) - n))
+    [ "$n" -ge 3 ] || fail "$h: holding Attack swung $n times"
+    [ "$(st_swings "$L" charged)" -gt "$(st_swings "$L" attacked)" ] || fail "$h: one press did not charge and let go"
+    grep -qF "cast Cinder Bolt (slot 1)" "$L" || fail "$h: no ability cast"
+    grep "state map:" "$L" | grep -q "screen=overlay" || fail "$h: the map did not open"
+    grep "state map-closed:" "$L" | grep -q "screen=none" || fail "$h: the map did not close"
+    grep "state menu:" "$L" | grep -q "screen=menu" || fail "$h: the character menu did not open"
+    grep "state menu-closed:" "$L" | grep -q "screen=none" || fail "$h: the character menu did not close"
+    # The focus moved: another tab, another widget, down the pause menu to Settings.
+    grep -q "focus: .*'Settings'" "$L" || fail "$h: the pause menu's choice did not move"
+    grep "state settings:" "$L" | grep -q "screen=pause" || fail "$h: the pause menu is not open"
+    grep "state end:" "$L" | grep -q "screen=none" || fail "$h: the pause menu did not close"
+    grep "\[ui-check\]" "$L" | grep -qv " 0 issue" && fail "$h: layout issues"
+    no_errors "$L" || fail "$h: errors in the run"
+  done
+  # Joining (in real time: the network is), from a server that says nothing.
+  python3 -c "import socket, time; s = socket.create_server(('127.0.0.1', $PORT)); time.sleep(140)" &
+  local SP=$! P=()
+  sleep 0.5
+  for h in left_keys right_keys left_pad right_pad; do
+    settings_for "join-$h" '{"access":{"asked":true}}'
+    URL=x gd --quit-after 9000 -- --connect="127.0.0.1:$PORT" --world=lamps --name=Ann --input-script="$ROOT/scripts/input/one_hand_join_$h.txt" --profile="join-$h" >"$D/join-$h.log" 2>&1 &
+    P+=($!)
+  done
+  wait "${P[@]}"
+  kill "$SP" 2>/dev/null
+  for h in left_keys right_keys left_pad right_pad; do
+    L="$D/join-$h.log"
+    grep -q "\[input\] quit" "$L" || fail "join $h: the script did not finish"
+    # The button, then the way back.
+    [ "$(grep -c "\[net\] joining cancelled" "$L")" = 2 ] || fail "join $h: no way out while connecting"
+    # (With one letter too many it is a name nobody answers to.)
+    case "$h" in
+      *_pad) n="Can't reach the server at 127.0.0.1:${PORT}g" ;;
+      *) n='"no server" is not a server address' ;;
+    esac
+    grep -qF "[ui] connect screen: $n" "$L" || fail "join $h: no message about the other address"
+    case "$h" in
+      *_pad) grep -q "\[osk\] Done: '.*127.0.0.1:${PORT}g'" "$L" || fail "join $h: the on-screen keyboard did not write the address" ;;
+      right_keys) grep -q "focus: .*LineEdit) 'no server'" "$L" || fail "join $h: Backspace did not take back a letter" ;;
+    esac
+    sed -n '/\[input\] failed$/,$p' "$L" | grep -q "focus: .*'Play solo instead'" || fail "join $h: no way to 'Play solo instead'"
+    grep -q "Session started (solo) as Ann" "$L" || fail "join $h: no game after the failed connection"
+    grep "\[ui-check\]" "$L" | grep -qv " 0 issue" && fail "join $h: layout issues"
+    no_errors "$L" || fail "join $h: errors in the run"
+  done
+  return 0
+}
+stage_osk() {
+  local A="$D/name.log" B="$D/world.log" n
+  settings_for osk '{"access":{"asked":true}}'
+  gd --quit-after 6000 -- --input-script="$ROOT/scripts/input/osk.txt" --profile=osk >"$A" 2>&1
+  grep -q "\[input\] quit" "$A" || fail "the script did not finish"
+  [ "$(grep -c "\[osk\] opened" "$A")" = 2 ] || fail "A on the name did not open the keyboard twice"
+  n=$(sed -n '/\[input\] offered$/,$p' "$A" | grep -m1 -o "LineEdit) '.*'" | cut -d"'" -f2)
+  [ -n "$n" ] || fail "the gamepad did not reach the name"
+  sed -n '/\[input\] page$/,$p' "$A" | grep -m1 "focus:" | grep -q "'Next'" || fail "a gamepad did not start on Next"
+  grep -q "\[osk\] Cancel: '${n}g'" "$A" || fail "B did not cancel"
+  sed -n '/\[input\] kept$/,$p' "$A" | grep -m1 "focus:" | grep -q "LineEdit) '$n'" || fail "cancel changed the field"
+  grep -q "created character 'Gda'" "$A" || fail "no character named by gamepad"
+  settings_for osk2 '{"access":{"asked":true,"largest_text":true},"video":{"ui_scale":150,"large_text":true}}'
+  gd --quit-after 6000 -- --name=Ann --input-script="$ROOT/scripts/input/osk_world.txt" --profile=osk2 >"$B" 2>&1
+  grep -q "\[input\] quit" "$B" || fail "the second script did not finish"
+  grep -q "\[osk\] Done: 'ws://.*g'" "$B" && grep -q "focus: .*LineEdit) 'ws://.*g'" "$B" || fail "no server address by gamepad"
+  ! grep -q "\[net\] connecting" "$B" || fail "Done in one field joined before the other was filled in"
+  grep -q "focus: .*LineEdit) 'go7'" "$B" || fail "no world code by gamepad and mouse"
+  grep -q "\[osk\] Done: 'ws://.*h'" "$B" || fail "the left half of a gamepad did not type"
+  grep -B1 "state end" "$B" | grep -q "LineEdit) 'ws://[^g]*h'" || fail "Back did not cancel"
+  for l in "$A" "$B"; do
+    grep -q "Session started" "$l" && fail "a press went through to the screen behind"
+    grep "\[ui-check\]" "$l" | grep -v " 0 issue" && fail "layout issues"
+    no_errors "$l" || fail "errors in $(basename "$l")"
+  done
+  return 0
+}
+stage_taps() {
+  local L="$D/taps.log"
+  settings_for taps '{"access":{"asked":true},"controls":{"charge":{"keys":[{"t":"key","code":72},null,null],"pad":[null,null]}}}'
+  gd --quit-after 9000 -- --solo --zone=hub --weapon=bow --input-script="$ROOT/scripts/input/taps.txt" --profile=taps >"$L" 2>&1
+  grep -q "\[input\] quit" "$L" || fail "the script did not finish"
+  grep "state wheel:" "$L" | grep -q "screen=overlay" || fail "a tap of Ping did not open the wheel"
+  grep "state picked:" "$L" | grep -q "screen=none" || fail "Jump did not pick from the wheel"
+  grep "state cancelled:" "$L" | grep -q "screen=none" || fail "Esc did not close the wheel"
+  [ "$(grep -o "ping sent kind=.*" "$L" | tr '\n' ',')" = "ping sent kind=Help!,ping sent kind=Here," ] || fail "pings: $(grep "ping sent" "$L" | tr '\n' ',')"
+  [ "$(st_x "$L" aim)" = "$(st_x "$L" aim-held)" ] || fail "the aim was not on after a tap"
+  [ "$(st_x "$L" aim-held)" != "$(st_x "$L" aim-off)" ] || fail "the second tap did not end the aim"
+  local n f
+  n=$(sed -n '/holding Attack/,/one press/p' "$L" | grep -c "\[ranged\] loose")
+  f=$(sed -n '/one press/,/a tap runs/p' "$L" | grep -c "\[ranged\] loosed .*full")
+  [ "$n" -ge 3 ] || fail "holding Attack loosed $n arrows"
+  [ "$f" = 3 ] || fail "one press of the charged attack loosed $f arrows, not one volley of 3"
+  [ "$(st_x "$L" aim-off)" != "$(st_x "$L" runs)" ] || fail "a tap did not run on"
+  [ "$(st_x "$L" after-menu)" = "$(st_x "$L" still)" ] || fail "still running after a menu"
+  no_errors "$L" || fail "errors in the run"
+}
+
+stage_taps-magic() {
+  local w L part
+  for w in wisplamp censer; do
+    L="$D/$w.log"
+    settings_for "taps-$w" '{"access":{"asked":true},"controls":{"charge":{"keys":[{"t":"key","code":72},null,null],"pad":[null,null]}}}'
+    gd --quit-after 9000 -- --solo --zone=hub --weapon="$w" --input-script="$ROOT/scripts/input/taps_magic.txt" --profile="taps-$w" >"$L" 2>&1
+    grep -q "\[input\] quit" "$L" || fail "$w: the script did not finish"
+    no_errors "$L" || fail "$w: errors in the run"
+  done
+  count() { sed -n "/$2/,/$3/p" "$1" | grep -cE "$4"; } # log from to what
+  L="$D/wisplamp.log"
+  for part in "holding Attack,one press" "holding the mouse,log done"; do
+    [ "$(count "$L" "${part%,*}" "${part#*,}" "\[magic\] special .* bright")" -ge 2 ] || fail "wisplamp, ${part%,*}: not burst after burst in the gold"
+  done
+  grep -q "\[magic\] guttered" "$L" && fail "wisplamp: went dark by itself"
+  [ "$(count "$L" "one press" "holding the mouse" "\[magic\] wisp out")" = 1 ] || fail "wisplamp: one press is not one wisp"
+  L="$D/censer.log"
+  [ "$(count "$L" "holding Attack" "one press" "\[magic\] cast ")" -ge 8 ] || fail "censer: holding Attack does not go on throwing"
+  [ "$(count "$L" "holding Attack" "one press" "\[magic\] special ")" = 0 ] || fail "censer: holding Attack poured the special"
+  [ "$(count "$L" "holding the mouse" "log done" "\[magic\] cast ")" -ge 5 ] || fail "censer: holding the mouse does not go on throwing"
+  for L in "$D/wisplamp.log" "$D/censer.log"; do
+    [ "$(count "$L" "one press" "holding the mouse" "\[magic\] special ")" = 1 ] || fail "$L: one press of the charged attack did not pour the special once"
+  done
+}
+
+stage_osk-chat() {
+  local L="$D/chat.log"
+  start_server
+  settings_for oskchat '{"access":{"asked":true}}'
+  gd -- --connect="$URL" --world=oskchat --zone=hub --name=Pad --input-script="$ROOT/scripts/input/osk_chat.txt" --profile=oskchat >"$L" 2>&1
+  grep -q "\[input\] quit" "$L" || fail "the script did not finish"
+  grep -q "\[osk\] Done: 'g g'" "$L" || fail "nothing typed"
+  [ "$(grep -c "sent chat: g g" "$L")" = 1 ] && [ "$(grep -c "sent chat:" "$L")" = 2 ] || fail "not exactly the two lines sent"
+  grep "state chat:" "$L" | grep -q "screen=overlay" || fail "no chat line"
+  grep "state sent:" "$L" | grep -q "screen=none" || fail "the chat line stayed"
+  [ "$(st_x "$L" sent)" != "$(st_x "$L" walked)" ] || fail "the game did not get its input back"
+  grep "state cancelled:" "$L" | grep -q "screen=none" || fail "cancel left the chat line open"
+  grep "state held:" "$L" | grep -q "screen=none" || fail "the game had its input back while Enter was down"
+  grep "state let-go:" "$L" | grep -q "screen=pause" || fail "no input after Enter came up"
+  grep "\[ui-check\]" "$L" | grep -v " 0 issue" && fail "layout issues"
+  no_errors "$L" || fail "errors in the run"
+}
+st_swings() { grep "\[input\] state $2:" "$1" | grep -o "swings=[0-9]*" | cut -d= -f2; }
+# x of the player at `state $2` of log $1.
+st_x() { grep "\[input\] state $2:" "$1" | grep -o "pos=[0-9-]*"; }
+
 stage_ui-audit() {
   # The UI tour opens every screen it can reach solo and runs the layout check on each
   # (nodes/ui_check.rs); once with keyboard prompts and once with gamepad prompts.
@@ -421,7 +649,16 @@ stage_ui-audit() {
   K=$!
   gd --quit-after 20000 -- --ui-tour --ui-tour-large-text --ui-tour-ui=150 --ui-tour-contrast "$ev" --profile=ui-lc >"$D/large150.log" 2>&1
   wait "$K"
-  for v in kb pad ui125 ui150 large large150; do
+  gd --quit-after 20000 -- --ui-tour --ui-tour-largest-text "$ev" --profile=ui-largest >"$D/largest.log" 2>&1 &
+  K=$!
+  gd --quit-after 20000 -- --ui-tour --ui-tour-plain-font "$ev" --profile=ui-plain >"$D/plain.log" 2>&1
+  wait "$K"
+  gd --quit-after 20000 -- --ui-tour --ui-tour-plain-font --ui-tour-large-text "$ev" --profile=ui-pl >"$D/plainlarge.log" 2>&1 &
+  K=$!
+  gd --quit-after 20000 -- --ui-tour --ui-tour-plain-font --ui-tour-largest-text --ui-tour-ui=150 --ui-tour-contrast "$ev" --profile=ui-plc >"$D/plain150.log" 2>&1
+  wait "$K"
+  grep -q "started .*largest true, plain font true, high contrast true" "$D/plain150.log" || fail "the tour did not turn the plain typeface on"
+  for v in kb pad ui125 ui150 large large150 largest plain plainlarge plain150; do
     grep -q "\[ui-tour\] total" "$D/$v.log" || fail "$v: the UI tour did not finish"
     if ! grep -q "\[ui-tour\] total 0 issue" "$D/$v.log"; then
       grep "\[ui-check\]" "$D/$v.log" | grep -v " 0 issue" | head -20
@@ -462,6 +699,7 @@ stage_bounty-board() {
   done
   # Never been anywhere: the hunt says so and can't be taken; the other notices are there.
   [[ "$(board_of "$D/new.log")" == "no hunt yet | "*" | "* ]] || fail "a new character's board"
+  grep -q "\[challenge\] also today: Bounty: a hunt, once you have been out | " "$D/new.log" || fail "the challenges' page has no gap for the hunt"
   ! grep -q "Bounty Board: Accepted" "$D/new.log" || fail "accepted a hunt that isn't one"
   # After the first road its foes, after every road the day's draw; each can be taken.
   grep -q "\[bounty\] board day=20001 zones=2 hunts=\[shellgrub\]: Defeat [0-9]* Shellgrubs | " "$D/road.log" || fail "no hunt for the first road"
@@ -512,7 +750,7 @@ stage_skills() {
   # mid-stage depending on the wall clock, and the weapon skill never levelled.)
   gd --quit-after 3600 -- --solo --bot --fight --zone=mossgate_walk --hit-mul=3 --respawn=12 --skill-bot --skill-xp=stride:470 --world-event=vigil@hub:100000:60 --profile=smoke-skills >"$D/skills.log" 2>&1
   local L="$D/skills.log"
-  grep -q "\[skills\] data: 27 skills" "$L" || fail "skills data not loaded"
+  grep -q "\[skills\] data: 30 skills" "$L" || fail "skills data not loaded"
   for k in stride vaulting thornblade; do
     [ "$(grep -cE "\[skills\] xp .*$k\+[0-9]+" "$L")" -ge 2 ] || fail "no $k XP in play"
   done
@@ -567,7 +805,7 @@ stage_saves() {
 
 stage_prof-migrate() {
   # A v5 save from before the professions (18 skills, Total 109, no `prof` field): the six profession
-  # and three ranged skills start at 1 (Total 118) and the relic slots stay at 2 (unshifted thresholds give 3).
+  # three ranged and three magic skills start at 1 (Total 121) and the relic slots stay at 2 (unshifted thresholds give 3).
   local UD="$XDG_DATA_HOME/godot/app_userdata/coop-action-rpg"
   mkdir -p "$UD/characters_smoke-v5"
   cat >"$UD/characters_smoke-v5/smith.json" <<'JSON'
@@ -576,7 +814,7 @@ stage_prof-migrate() {
  "equipment": {"Weapon": {"def": 101}}}}
 JSON
   gd --quit-after 300 -- --solo --zone=hub --profile=smoke-v5 >"$D/v5.log" 2>&1
-  grep -qE "\[prof\] professions: delving 1 foraging 1 angling 1 scrounging 1 hearthcraft 1 stillwork 1 total 118 relic_slots=2" "$D/v5.log" || fail "pre-professions save: new skills / relic slots"
+  grep -qE "\[prof\] professions: delving 1 foraging 1 angling 1 scrounging 1 hearthcraft 1 stillwork 1 total 121 relic_slots=2" "$D/v5.log" || fail "pre-professions save: new skills / relic slots"
   grep -q "Session started (solo) as Smith" "$D/v5.log" || fail "pre-professions character did not play"
   no_errors "$D/v5.log" || fail "errors loading a pre-professions save"
   grep -q '"prof"' "$UD/characters_smoke-v5/smith.json" || fail "the professions state was not saved"
@@ -584,7 +822,7 @@ JSON
 
 stage_prof() {
   local L="$D/prof.log"
-  gd --quit-after 2400 -- --solo --zone=hub --prof-test --skill-xp=foraging:7000 --profile=smoke-prof >"$L" 2>&1
+  gd --quit-after 2400 -- --solo --zone=hub --prof-test --skill-xp=foraging:7000 --challenge-day=20812 --challenge-set=craft/hearthcraft:100,craft/stillwork:100 --profile=smoke-prof >"$L" 2>&1
   grep -q "\[prof\] self-test ok" "$L" || fail "professions self-test did not finish"
   grep -q "\[prof\] zone hub: 5 nodes, stations \[kitchen, still, campfire\]" "$L" || fail "hub nodes / stations not built"
   for k in delving foraging angling scrounging; do
@@ -602,6 +840,13 @@ stage_prof() {
   grep -q "\[prof\] learned recipe" "$L" || fail "recipe note not learned"
   grep -q "\[prof\] threw Spore Bomb" "$L" || fail "no bomb thrown"
   grep -q "\[prof\] hook gathered" "$L" && grep -q "\[prof\] hook crafted" "$L" && grep -q "\[prof\] hook caught" "$L" || fail "quest hooks not called"
+  # A challenge counts what is made while the station is up and pauses the game: at once, once.
+  local made
+  for k in hearthcraft stillwork; do
+    made=$(grep -oE "\[prof\] hook crafted [a-z_]+ \($k\) .* x[0-9]+" "$L" | grep -oE "[0-9]+$" | awk '{n += $1} END {print n + 0}')
+    grep -B1 "\[prof\] hook crafted [a-z_]* ($k)" "$L" | grep -q "\[challenge\] step daily 20812/. craft/$k " || fail "a $k craft did not count at once"
+    [ "$(grep "\[challenge\] step daily 20812/. craft/$k " "$L" | tail -1 | grep -oE "[0-9]+/100" | cut -d/ -f1)" = "$made" ] || fail "$k: $made made, but counted otherwise"
+  done
   no_errors "$L" || fail "errors in the professions run"
   # A fishing check knocked out by a hit, then quitting at once: nothing left behind.
   local I="$D/prof-interrupt.log"
@@ -669,10 +914,11 @@ stage_ally-late() {
   gd --quit-after 1500 -- --connect="$URL" --world=late --name=Alpha --bot --invulnerable --zone=hub --route=2 --slow-zone=1500 --profile=late-a >"$D/a.log" 2>&1 &
   local A=$!
   wait_log "$D/a.log" "\[net\] zone welcome: zone=hub" || fail "Alpha never entered the hub"
-  gd --quit-after 6000 -- --connect="$URL" --world=late --name=Bravo --bot --zone=hub --route= --travel-to-ally --profile=late-b >"$D/b.log" 2>&1 &
+  gd --quit-after 6000 -- --connect="$URL" --world=late --name=Bravo --bot --zone=hub --route= --travel-to-ally --challenge-day=20812 --challenge-set=reach/rootwound --profile=late-b >"$D/b.log" 2>&1 &
   local B=$!
   wait_log "$D/b.log" "\[zone\] \(joined\|not joining\) ally #" 200 || fail "Bravo did nothing about the ally"
   grep -A99 "\[net\] zone welcome: zone=rootwound .*present=\[Alpha" "$D/b.log" | grep -q "\[net\] first state from #" || fail "the test is not one: Alpha's position was already known"
+  wait_log "$D/b.log" "\[challenge\] paid daily 20812/0 glints=15 .*friends=true" 60 || fail "going to Alpha was no step in company: $(grep "\[challenge\]" "$D/b.log" | tail -3)"
   grep -q "\[zone\] joined ally #" "$D/b.log" || fail "Bravo did not land next to Alpha: $(grep "not joining" "$D/b.log")"
   stop_client "$A"; stop_client "$B"
   no_errors "$D/a.log" && no_errors "$D/b.log" || fail "errors in client logs"
@@ -955,6 +1201,130 @@ stage_ranged-coop() {
   no_errors "$D/ra.log" && no_errors "$D/rb.log" || fail "errors in the logs"
 }
 
+# A fight bot with focus $1 in Rootwound; every cast logs "$2".
+magic_solo() { # weapon cast-line skill
+  local L="$D/$1.log" casts hits kills lit styled air
+  gd --quit-after 5400 -- --solo --bot --fight --zone=rootwound --weapon="$1" --hit-mul=2 --invulnerable --respawn=12 --challenge-day=20812 --challenge-set="style/$3:400,air:400" --profile="magic-$1" >"$L" 2>&1
+  casts=$(grep -c "\[magic\] $2" "$L"); hits=$(grep -c "\[magic\] hit e=" "$L"); kills=$(grep -c "\[combat\] kill e=" "$L")
+  lit=$(grep -c "\[effect\] e=.* +limned" "$L")
+  styled=$(grep -c "\[challenge\] step daily 20812/0 style/$3 " "$L"); air=$(grep -c "\[challenge\] step daily 20812/1 air " "$L")
+  echo "   $1: casts $casts, hits $hits, kills $kills, limned $lit; challenges: $styled kills in style, $air hits off the ground"
+  [ "$casts" -ge 10 ] || fail "only $casts casts"
+  [ "$hits" -ge 10 ] || fail "only $hits hits"
+  [ "$kills" -ge 2 ] || fail "only $kills kills"
+  [ "$lit" -ge 5 ] || fail "only $lit foes limned"
+  [ "$styled" -ge 2 ] || fail "only $styled of $kills kills count for the $3 challenge"
+  # (This bot stands still to steer a wisp.)
+  [ "$1" = wisplamp ] || { [ "$air" -ge 1 ] && [ "$air" -lt "$hits" ]; } || fail "$air of $hits hits count as off the ground"
+  grep -q "\[magic\] special .* bright" "$L" || fail "the special was never poured out bright"
+  grep -q "\[magic\] hit e=.* special" "$L" || fail "the special hit nobody"
+  no_errors "$L" || fail "errors fighting with a $1"
+}
+stage_magic-wisplamp() {
+  magic_solo wisplamp "wisp out" mothlight
+  grep -q "\[magic\] hit e=.* wisp" "$D/wisplamp.log" || fail "the wisp struck nobody"
+}
+stage_magic-spindle() {
+  magic_solo spindle "cast seq=" threadwork
+  local L="$D/spindle.log"
+  grep -q "\[magic\] ended seq=.* Knot" "$L" || fail "no knot tied"
+  grep -q "\[magic\] hit e=.* echo" "$L" || fail "no knotted foe felt another's needle"
+  # Every needle ends (but the few in the air at the end).
+  [ $(($(grep -c "\[magic\] cast seq=" "$L") - $(grep -c "\[magic\] ended" "$L"))) -le 2 ] || fail "needles that never ended"
+}
+stage_magic-censer() {
+  magic_solo censer "cast seq=" smoulder
+  local L="$D/censer.log"
+  grep -q "\[magic\] smoulder at=" "$L" || fail "no coal came to rest"
+  grep -q "\[magic\] hit e=.* smoulder" "$L" || fail "the burning ground bit nobody"
+  grep -q "\[effect\] e=.* +burn" "$L" || fail "Flare-up set nobody alight"
+  [ $(($(grep -c "\[magic\] cast seq=" "$L") - $(grep -c "\[magic\] ended" "$L"))) -le 2 ] || fail "coals that never ended"
+}
+
+# Where casts of a log's part (between two echoes) ended: x of needles and coals, of the wisp when
+# it was called home.
+cast_ends() { # log from to
+  sed -n "/^\[dev\] $2/,/^\[dev\] $3/p" "$1" | grep -E "\[magic\] (ended|wisp home)" | sed -E 's/.*=\((-?[0-9]+),.*/\1/'
+}
+stage_magic-gate() {
+  # Mossgate's old gate is the cell x 176-192, its lever stands at x 632 on a ledge.
+  local w L
+  for w in wisplamp spindle censer; do
+    L="$D/$w.log"
+    gd --quit-after 1500 -- --solo --weapon="$w" --zone=mossgate_walk --pull-levers-after=9 --profile="magic-gate-$w" \
+      --console="god; freeze on; goto 612 224; echo lever; wait 5; goto 240 336; echo closed; wait 6; echo open; wait 8; echo done" \
+      --input-script="$ROOT/scripts/input/magic_gate.txt" >"$L" 2>&1
+    cast_ends "$L" lever closed >"$D/$w.lever"; cast_ends "$L" closed open >"$D/$w.closed"; cast_ends "$L" open "done" >"$D/$w.open"
+    echo "   $w: at the lever $(paste -sd, "$D/$w.lever")  closed gate: $(paste -sd, "$D/$w.closed")  open: $(paste -sd, "$D/$w.open")"
+    awk '$1 > 640 { ok=1 } END { exit !ok }' "$D/$w.lever" || fail "$w: nothing flew over the lever"
+    ! sed -n "/^\[dev\] lever/,/^\[dev\] closed/p" "$L" | grep -q "\[zone\] lever pulled" || fail "$w: a cast pulled the lever"
+    [ -s "$D/$w.closed" ] || fail "$w: nothing cast at the closed gate"
+    awk '$1 < 190 { bad=1 } END { exit bad }' "$D/$w.closed" || fail "$w: a cast passed the closed gate"
+    awk '$1 < 176 { ok=1 } END { exit !ok }' "$D/$w.open" || fail "$w: nothing passed the open gate"
+    no_errors "$L" || fail "errors in $L"
+  done
+  grep -q "\[magic\] guttered" "$D/wisplamp.log" || fail "the lamp never went out"
+  # The arena's gate is the cell x 704-720.
+  L="$D/boss.log"
+  gd --quit-after 1100 -- --solo --weapon=spindle --zone=shardcrown_arena --profile=magic-boss \
+    --console="god; boss colossus; waitfor boss; freeze on; goto 640 368; echo sealed; wait 12; echo done" \
+    --input-script="$ROOT/scripts/input/magic_boss.txt" >"$L" 2>&1
+  cast_ends "$L" sealed "done" >"$D/sealed"
+  echo "   sealed gate: $(paste -sd, "$D/sealed")"
+  grep -q "arena gate sealed" "$L" || fail "the arena never sealed"
+  [ -s "$D/sealed" ] || fail "nothing cast at the sealed gate"
+  awk '$1 < 695 || $1 > 706 { bad=1 } END { exit bad }' "$D/sealed" || fail "a needle did not stop at the sealed gate"
+  no_errors "$L" || fail "errors at the boss gate"
+}
+
+stage_magic-coop() {
+  start_server
+  gd --quit-after 6900 -- --connect="$URL" --world=magic --zone=rootwound --name=Blade --bot --fight --hit-mul=2 --invulnerable --respawn=6 --profile=magic-a >"$D/ma.log" 2>&1 &
+  local A=$!
+  sleep 1
+  gd --quit-after 6000 -- --connect="$URL" --world=magic --zone=rootwound --name=Caster --bot --fight --weapon=censer --hit-mul=2 --invulnerable --respawn=6 --profile=magic-b >"$D/mb.log" 2>&1 &
+  local B=$!
+  wait "$A" "$B"
+  local AID BID MAXES k
+  AID=$(wid "$D/ma.log"); BID=$(wid "$D/mb.log")
+  # The same hits and kills on both screens while both were there (as in `combat`).
+  MAXES=$(grep -oE "\[combat\] (hit|kill) e=.*auth=#$AID" "$D/mb.log" | grep -oE "(/|max=)[0-9]+ " | grep -oE "[0-9]+" | sort -u | paste -sd'|')
+  pick() { grep -o "\[combat\] $2 e=.*auth=#$AID" "$1" | grep -E "(/|max=)($MAXES) " | sort -u; }
+  pick "$D/mb.log" hit >"$D/mb.hit"
+  # (Up to the last hit both saw: what the blade does while the caster's game closes is nobody's miss.)
+  awk 'NR==FNR { seen[$0]=1; next } { l[FNR]=$0; if ($0 in seen) last=FNR }
+    END { for (n=1; n<=last; n++) print l[n] }' "$D/mb.hit" "$D/ma.log" >"$D/ma.both"
+  pick "$D/mb.log" kill >"$D/mb.kill"
+  pick "$D/ma.both" hit >"$D/ma.hit"; pick "$D/ma.log" kill >"$D/ma.kill"
+  echo "   hits: blade's screen $(wc -l <"$D/ma.hit"), caster's $(wc -l <"$D/mb.hit"); kills $(wc -l <"$D/ma.kill"), $(wc -l <"$D/mb.kill")"
+  [ "$(grep -c "by=#$BID:" "$D/mb.hit")" -ge 5 ] || fail "too few hits by the caster"
+  [ "$(wc -l <"$D/mb.kill")" -ge 1 ] || fail "no shared kill"
+  for k in hit kill; do
+    [ -z "$(comm -13 "$D/ma.$k" "$D/mb.$k")" ] || fail "the caster saw a $k the authority never made"
+    [ "$(comm -23 "$D/ma.$k" "$D/mb.$k" | wc -l)" -le 1 ] || fail "the caster missed a $k"
+  done
+  # Every coal was seen on the other screen, and what became of it.
+  grep -oE "\[magic\] cast seq=[0-9]+" "$D/mb.log" | grep -oE "[0-9]+$" | sort >"$D/cast"
+  grep -oE "\[magic\] remote cast by #$BID seq=[0-9]+ Censer$" "$D/ma.log" | grep -oE "seq=[0-9]+" | cut -d= -f2 | sort >"$D/seen"
+  grep -oE "\[magic\] ended seq=[0-9]+ [A-Z][a-z]+" "$D/mb.log" | sed 's/.*seq=//' | sort >"$D/ended"
+  grep -oE "\[magic\] remote lit by #$BID seq=[0-9]+ [A-Z][a-z]+" "$D/ma.log" | sed 's/.*seq=//' | sort >"$D/seen_end"
+  echo "   coals: cast $(wc -l <"$D/cast"), seen by the other $(wc -l <"$D/seen"); ended $(wc -l <"$D/ended"), seen $(wc -l <"$D/seen_end")"
+  [ "$(wc -l <"$D/cast")" -ge 10 ] || fail "too few casts"
+  [ -z "$(comm -13 "$D/cast" "$D/seen")" ] || fail "a coal nobody cast"
+  [ "$(comm -23 "$D/cast" "$D/seen" | wc -l)" -le 1 ] || fail "coals the other screen never saw"
+  [ -z "$(comm -13 "$D/ended" "$D/seen_end")" ] || fail "the screens disagree what became of a coal"
+  [ "$(comm -23 "$D/ended" "$D/seen_end" | wc -l)" -le 1 ] || fail "ends the other screen never saw"
+  grep -q "\[magic\] remote cast by #$BID seq=[0-9]* Censer special" "$D/ma.log" || fail "no Flare-up seen on the other screen"
+  # The caster limns, the blade strikes the light out, and the caster hears of it.
+  echo "   lights: limned $(grep -c "+limned by #$BID" "$D/ma.log"), struck out by the blade $(grep -c "\[magic\] light of e=.* struck out by #$AID" "$D/ma.log"), noticed by the caster $(grep -c "\[magic\] our light on e=" "$D/mb.log")"
+  grep -q "+limned by #$BID" "$D/ma.log" || fail "the caster limned nobody"
+  grep -q "\[magic\] light of e=.* struck out by #$AID" "$D/ma.log" || fail "the blade struck out no light"
+  ! grep -q "\[magic\] light of e=.* struck out by #$BID" "$D/ma.log" || fail "a cast struck out a light"
+  grep -q "\[magic\] our light on e=.* struck out" "$D/mb.log" || fail "the caster never noticed"
+  kills_consistent "$D/ma.log" && kills_consistent "$D/mb.log" || fail "kill numbering"
+  no_errors "$D/ma.log" && no_errors "$D/mb.log" || fail "errors in the logs"
+}
+
 stage_authority-quits() {
   start_server
   # Rootwound is a level-5 mixed group: level-1 test bots hit harder (--hit-mul) and, where only
@@ -1066,7 +1436,7 @@ stage_skills-coop() {
   ACOMBAT=$(grep -oE "\[skills\] session: combat [0-9]+" "$D/ska.log" | head -1 | grep -oE "[0-9]+$")
   [ "${ACOMBAT:-1}" -ge 5 ] || fail "Alpha's test skills did not raise combat level ($ACOMBAT)"
   grep -qE "\[skills\] ally Alpha combat $ACOMBAT total [0-9]+" "$D/skb.log" || fail "Bravo did not see Alpha's combat level $ACOMBAT"
-  grep -qE "\[skills\] ally Bravo combat 1 total 27" "$D/ska.log" || fail "Alpha did not see Bravo's combat/total level"
+  grep -qE "\[skills\] ally Bravo combat 1 total 30" "$D/ska.log" || fail "Alpha did not see Bravo's combat/total level"
   grep -qE "\[skills\] kill xp=[0-9]+ lvl=[0-9]+ \((assist|shared)\) -> .*thornblade\+" "$D/skb.log" || fail "no shared kill XP in Bravo's weapon skill"
   grep -qE "\[skills\] kill xp=" "$D/ska.log" || fail "Alpha got no kill XP"
   no_errors "$D/ska.log" && no_errors "$D/skb.log" || fail "errors in the co-op skills run"
@@ -1632,6 +2002,259 @@ stage_trials-input() {
   return 0
 }
 
+# The account's glints / a character's coins in profile $1's save.
+glints_of() { jq -r '.account.challenges.glints' "$XDG_DATA_HOME/godot/app_userdata/coop-action-rpg/characters_$1.account.json"; }
+coins_of() { jq -r '.character.coins' "$XDG_DATA_HOME/godot/app_userdata/coop-action-rpg/characters_$1/$2.json"; }
+
+stage_challenges-solo() {
+  local UD="$XDG_DATA_HOME/godot/app_userdata/coop-action-rpg" L
+  local RUN=(--solo --bot --fight --zone=rootwound --enemies=shellgrub --seed=7 --respawn=12 --hit-mul=3 --invulnerable --challenge-day=20812)
+  local SET=--challenge-set=kind/shellgrub:2,style/thornblade:400,craft/hearthcraft:2
+  gd --quit-after 3600 -- "${RUN[@]}" "$SET" --name=Ada --profile=chs >"$D/ada.log" 2>&1
+  L="$D/ada.log"
+  grep -q "\[challenge\] rolled day=20812 \[kind/shellgrub:2, style/thornblade:400, craft/hearthcraft:2\]" "$L" || fail "the forced set was not there"
+  [ "$(grep -c "\[challenge\] done daily 20812/0 " "$L")" -eq 1 ] || fail "the bot did not finish the first daily once"
+  [ "$(grep -c "\[challenge\] paid daily 20812/0 glints=10 .* friends=false .*purse=10$" "$L")" -eq 1 ] || fail "not paid exactly once"
+  [ "$(grep -c "\[challenge\] paid" "$L")" -eq 1 ] || fail "something else was paid"
+  local n
+  n=$(grep -oE "step daily 20812/1 style/thornblade [0-9]+" "$L" | tail -1 | grep -oE "[0-9]+$")
+  [ "${n:-0}" -ge 3 ] || fail "kills with the blade were not counted (${n:-0})"
+  [ "$(glints_of chs)" = 10 ] || fail "the glints were not saved"
+  # The same character again: it goes on where it was, nothing is paid twice.
+  gd --quit-after 2400 -- "${RUN[@]}" "$SET" --profile=chs >"$D/again.log" 2>&1
+  L="$D/again.log"
+  grep -q "\[challenge\] session: day 20812 glints 10 owed 0 " "$L" || fail "restart: $(grep "\[challenge\] session" "$L")"
+  ! grep -q "\[challenge\] \(rolled\|paid\|done daily 20812/0\)" "$L" || fail "restart: rolled, paid or finished again"
+  grep -q "\[challenge\] step daily 20812/1 style/thornblade $((n + 1))/400" "$L" || fail "restart: progress did not go on from $n"
+  # A second character of the account: its own progress, but the slot has paid.
+  echo '{"version": 5, "character": {"name": "Bea", "equipment": {"Weapon": {"def": 101}}}}' >"$UD/characters_chs/bea.json"
+  printf bea >"$UD/characters_chs/last.txt"
+  gd --quit-after 3600 -- "${RUN[@]}" "$SET" --profile=chs >"$D/bea.log" 2>&1
+  L="$D/bea.log"
+  grep -q "Session started (solo) as Bea" "$L" || fail "the second character did not play"
+  grep -q "\[challenge\] step daily 20812/0 kind/shellgrub 1/2" "$L" || fail "the second character has no progress of its own"
+  grep -q "\[challenge\] refused daily 20812/0: paid to Ada" "$L" || fail "the second character was not refused"
+  ! grep -q "\[challenge\] paid" "$L" || fail "the slot paid twice on one account"
+  [ "$(glints_of chs)" = 10 ] || fail "glints changed: $(glints_of chs)"
+  # An account file of a newer version (it is never written): the challenge waits, however often
+  # one restarts, and pays once when the account can be written again.
+  gd --quit-after 200 -- --solo --zone=hub --name=Cleo --challenge-day=20812 --profile=chn >"$D/new0.log" 2>&1
+  local A="$UD/characters_chn.account.json"
+  mv "$A" "$D/good.json"
+  rm -f "$A.bak"
+  echo '{"version": 99, "account": {}}' >"$A"
+  gd --quit-after 3600 -- "${RUN[@]}" "$SET" --profile=chn >"$D/new1.log" 2>&1
+  gd --quit-after 200 -- --solo --zone=hub --challenge-day=20812 --profile=chn >"$D/new2.log" 2>&1
+  grep -q "\[challenge\] held daily 20812/0" "$D/new1.log" || fail "readonly account: not held"
+  grep -q "\[challenge\] session: .* owed 1 readonly true" "$D/new2.log" || fail "readonly account: not remembered as owed"
+  ! grep -q "\[challenge\] paid" "$D/new1.log" "$D/new2.log" || fail "readonly account: paid (a restart would pay again)"
+  local before
+  before=$(coins_of chn cleo)
+  cp "$D/good.json" "$A"
+  gd --quit-after 200 -- --solo --zone=hub --challenge-day=20812 --profile=chn >"$D/new3.log" 2>&1
+  gd --quit-after 200 -- --solo --zone=hub --challenge-day=20812 --profile=chn >"$D/new4.log" 2>&1
+  [ "$(cat "$D/new3.log" "$D/new4.log" | grep -c "\[challenge\] paid daily 20812/0 .*owed=true")" -eq 1 ] || fail "what was owed was not paid exactly once"
+  [ "$(glints_of chn)" = 10 ] && [ "$(coins_of chn cleo)" -gt "$before" ] || fail "the owed pay is not in the saves"
+  # An account file that can't be written (its temporary file is in the way): held, and paid at the
+  # next start.
+  mkdir -p "$UD/characters_chw.account.json.tmp"
+  gd --quit-after 3600 -- "${RUN[@]}" "$SET" --name=Dot --profile=chw >"$D/full1.log" 2>&1
+  grep -q "\[challenge\] held daily 20812/0: the account was not saved" "$D/full1.log" || fail "account not written: not held"
+  ! grep -q "\[challenge\] paid" "$D/full1.log" || fail "account not written: paid all the same"
+  rmdir "$UD/characters_chw.account.json.tmp"
+  gd --quit-after 200 -- --solo --zone=hub --challenge-day=20812 --profile=chw >"$D/full2.log" 2>&1
+  [ "$(grep -c "\[challenge\] paid daily 20812/0 .*owed=true" "$D/full2.log")" -eq 1 ] || fail "account not written: not paid at the next start"
+  # Foes are numbered anew in every zone: one that was wounded elsewhere a moment ago makes nobody
+  # an own kill here. (The console's `kill` marks none; party kills still count.)
+  L="$D/numbers.log"
+  gd --quit-after 1500 -- --solo --zone=rootwound --enemies=slagworm --seed=7 --bot --fight --hit-mul=0.2 --invulnerable --challenge-day=20812 \
+    --challenge-set=unhurt:9,kind/slagworm:50 --console="wait 12; tp mossgate_walk; wait 0.3; kill all; wait 1" --profile=chz >"$L" 2>&1
+  local w
+  w=$(sed '/entered mossgate_walk/q' "$L" | grep -oE "\[combat\] hit e=[0-9]+" | tail -1 | grep -oE "[0-9]+$")
+  [ -n "$w" ] && sed -n '/entered mossgate_walk/,$p' "$L" | grep -q "\[combat\] kill e=$w " || fail "numbers: no foe with the number of the wounded one fell"
+  grep -q "step daily 20812/1 kind/slagworm" "$L" || fail "numbers: the kills did not count for the party"
+  ! grep -q "step daily 20812/0 unhurt" "$L" || fail "numbers: a foe hit in another zone made an own kill"
+  # Thorns: a foe felled by them alone is an own kill; its fire goes on burning, which is being hurt
+  # and starts the run over.
+  L="$D/thorns.log"
+  gd --quit-after 2400 -- --solo --zone=rootwound --enemies=slagworm --seed=7 --respawn=4 --hit-mul=99 --challenge-day=20812 \
+    --challenge-set=unhurt:9 --console="level 50; kit 50; relic thornbark_husk; goto 420 368" --profile=chu >"$L" 2>&1
+  grep -q "\[ability\] thorns e=" "$L" || fail "thorns: nothing pricked itself"
+  grep -q "\[challenge\] step daily 20812/0 unhurt 1/9" "$L" || fail "a foe felled by thorns alone is no own kill"
+  grep "\[challenge\] run over daily 20812/0 at\|\[effect\] me dot" "$L" | grep -A1 "me dot" | grep -q "run over" || fail "burning did not start the run over"
+  for L in ada again bea new0 new1 new2 new3 new4 full1 full2 numbers thorns; do no_errors "$D/$L.log" || fail "errors in $L"; done
+  echo "   blade kills: $n, then on; Bea refused; owed pay came once"
+}
+
+stage_challenges-rollover() {
+  # Every zone known, so that the next day has a set of its own; 25 s in, the day turns.
+  local L="$D/roll.log"
+  gd --quit-after 9000 -- --solo --bot --fight --zone=rootwound --enemies=shellgrub --respawn=8 --hit-mul=3 --seed=7 --invulnerable --console="unlock map" \
+    --challenge-day=20812 --challenge-turn=25 --challenge-set=kind/shellgrub:12,craft/hearthcraft:2,craft/stillwork:2 --profile=chr >"$L" 2>&1
+  grep -q "\[challenge\] rolled day=20812 " "$L" || fail "no set on the first day"
+  local day2
+  day2=$(sed -n '/\[challenge\] rolled day=20813 /,$p' "$L")
+  [ -n "$day2" ] || fail "the day did not turn"
+  local begun
+  begun=$(grep "\[challenge\] still open: daily" <<<"$day2")
+  grep -qE "daily 20812/0 [0-9]+/12 " <<<"$begun" || fail "the begun daily did not stay: $begun"
+  [ "$(wc -l <<<"$begun")" -eq 1 ] || fail "untouched dailies stayed: $begun"
+  grep -q "\[challenge\] rolled day=20813 \[..*, ..*, ..*\] week=2973 \[..*, ..*, ..*\]" <<<"$day2" || fail "the new day has no three of its own"
+  ! grep -q "\[challenge\] paid daily 20812/0" <<<"$(sed '/\[challenge\] rolled day=20813 /q' "$L")" || fail "it was done before the day turned: this proves nothing"
+  [ "$(grep -c "\[challenge\] paid daily 20812/0 " <<<"$day2")" -eq 1 ] || fail "the begun daily was not finished and paid for its own day"
+  local UD="$XDG_DATA_HOME/godot/app_userdata/coop-action-rpg"
+  jq -e '.account.challenges.daily | any(.when == 20812 and .index == 0)' "$UD/characters_chr.account.json" >/dev/null || fail "the ledger has no entry for its day"
+  no_errors "$L" || fail "errors in the run"
+  echo "   $(head -1 <<<"$begun" | sed 's/.*still open/still open/')"
+}
+
+stage_challenges-coop() {
+  start_server
+  # Ada fights; Bea stands by, out of harm's way, and hits nothing.
+  # (The authority, Bea, brings the fallen back.)
+  local ALL=(--connect="$URL" --world=chal --zone=rootwound --bot --invulnerable --enemies=shellgrub --respawn=6 --challenge-day=20812
+    --challenge-set=kind/shellgrub:2,style/thornblade:3,ability:50)
+  gd --quit-after 11000 -- "${ALL[@]}" --name=Bea --route= --profile=chc-b >"$D/b.log" 2>&1 &
+  local B=$!
+  for _ in $(seq 100); do grep -q "zone welcome" "$D/b.log" && break; sleep 0.2; done
+  gd --quit-after 8500 -- "${ALL[@]}" --name=Ada --fight --hit-mul=9 --wait-for-party=2 --profile=chc-a >"$D/a.log" 2>&1 &
+  local A=$!
+  wait "$A" "$B"
+  for l in a b; do
+    [ "$(grep -c "\[challenge\] paid daily 20812/0 glints=15 .*friends=true .*" "$D/$l.log")" -eq 1 ] || fail "$l: the party's kills were not paid once, with the friends' bonus"
+    grep -q "\[challenge\] step daily 20812/0 .* friend=true" "$D/$l.log" || fail "$l: no step in company"
+    no_errors "$D/$l.log" || fail "errors in $l"
+  done
+  grep -q "\[challenge\] done daily 20812/1 style/thornblade" "$D/a.log" || fail "Ada's own kills with the blade did not count"
+  ! grep -q "\[challenge\] step daily 20812/1 " "$D/b.log" || fail "Bea was credited with a hit of Ada's"
+  [ "$(glints_of chc-b)" = 15 ] && [ "$(glints_of chc-a)" -ge 30 ] || fail "purses: Ada $(glints_of chc-a), Bea $(glints_of chc-b)"
+  # Going places together: whoever goes first is in company once the other has come after, and
+  # where nobody comes one was alone.
+  local WALK=(--connect="$URL" --world=chalw --zone=hub --challenge-day=20812 --challenge-set=reach/mossgate_walk,visit:3)
+  gd --quit-after 60000 -- "${WALK[@]}" --name=Bea --console="waitfor friend 60; wait 3.5; tp mossgate_walk; wait 9; tp hub; wait 2; quit" --profile=chw-b >"$D/wb.log" 2>&1 &
+  B=$!
+  gd --quit-after 60000 -- "${WALK[@]}" --name=Ada --console="waitfor friend 60; wait 1.5; tp mossgate_walk; wait 7; tp rootwound; wait 8; quit" --profile=chw-a >"$D/wa.log" 2>&1 &
+  A=$!
+  wait "$A" "$B"
+  for l in wa wb; do
+    grep -q "\[challenge\] step daily 20812/1 visit 1/3 friend=true" "$D/$l.log" || fail "$l: a place visited together was no step in company"
+    [ "$(grep -c "\[challenge\] paid daily 20812/0 glints=15 .*friends=true" "$D/$l.log")" -eq 1 ] || fail "$l: going there together was not paid with the friends' bonus"
+    no_errors "$D/$l.log" || fail "errors in $l"
+  done
+  grep -q "\[challenge\] step daily 20812/1 visit 2/3 friend=false" "$D/wa.log" || fail "a place gone to alone was not counted as such"
+}
+
+stage_challenges-input() {
+  local K="$D/kb.log" R="$D/again.log" P="$D/pad.log"
+  local AT=(--zone=hub --quest-at=36,19 --challenge-day=20812)
+  gd --quit-after 12000 -- --input-script="$ROOT/scripts/input/challenges.txt" --name=Ash "${AT[@]}" --challenge-glints=130 --challenge-turn=20 --console="unlock map" --speech-log --profile=chi >"$K" 2>&1
+  grep -q "\[input\] end" "$K" || fail "keys: the script did not finish"
+  grep -qE "\[speech\] focus .*, [0-9]+ of [0-9]+\." "$K" || fail "read aloud: a challenge is said without how far it is"
+  grep -q "\[ui\] station opened: Challenges" "$K" || fail "keys: the menu's button did not open the page"
+  # From the menu and at the board: "Also today" has the board's own notices.
+  [ "$(grep -c "\[challenge\] also today: " "$K")" -eq 2 ] || fail "keys: not two pages with today's notices"
+  [ "$(grep "\[bounty\] board day=" "$K" | sed 's/.*\]: //')" = "$(grep "\[challenge\] also today: " "$K" | sed 's/.*also today: //; s/Bounty: //g')" ] || fail "keys: the page has other notices than the board"
+  grep -qE "\[challenge\] bought dye/[a-z_]+ for (45|60|80) glints" "$K" || fail "keys: no dye bought"
+  [ "$(grep -c "\[challenge\] bought" "$K")" -eq 1 ] || fail "keys: bought more than once"
+  grep -q "\[ui\] station opened: Bounty Board" "$K" || fail "keys: the board did not open"
+  grep -q "\[challenge\] rolled day=20813 " "$K" || fail "keys: the day did not turn"
+  sed -n '/\[challenge\] rolled day=20813 /,$p' "$K" | grep -q "\[challenge\] page: what it shows changed" || fail "keys: the open page did not turn with the day"
+  # A restart keeps the dye and what is left.
+  local dye left
+  dye=$(grep -oE "bought dye/[a-z_]+" "$K" | cut -d/ -f2)
+  left=$(grep -oE "[0-9]+ left" "$K" | head -1 | cut -d' ' -f1)
+  gd --quit-after 600 -- --solo "${AT[@]}" --profile=chi >"$R" 2>&1
+  grep -q "\[challenge\] session: day 20812 glints $left " "$R" || fail "restart: $(grep "\[challenge\] session" "$R")"
+  jq -e --arg d "$dye" '.account.dyes | index($d)' "$XDG_DATA_HOME/godot/app_userdata/coop-action-rpg/characters_chi.account.json" >/dev/null || fail "restart: the dye $dye is gone"
+  gd --quit-after 12000 -- --input-script="$ROOT/scripts/input/challenges_pad.txt" --name=Ash "${AT[@]}" --challenge-glints=130 --console="unlock map" --profile=chi-pad >"$P" 2>&1
+  grep -q "\[input\] end" "$P" || fail "pad: the script did not finish"
+  grep -q "\[ui\] station opened: Challenges" "$P" || fail "pad: the menu's button did not open the page"
+  [ "$(grep -c "\[challenge\] bought dye/" "$P")" -eq 1 ] || fail "pad: no dye bought"
+  # The account can't be written: nothing is bought, and the player is told.
+  local N="$D/unsaved.log" UD="$XDG_DATA_HOME/godot/app_userdata/coop-action-rpg"
+  mkdir -p "$UD/characters_chi-no.account.json.tmp"
+  gd --quit-after 12000 -- --input-script="$ROOT/scripts/input/challenges_pad.txt" --name=Ash "${AT[@]}" --challenge-glints=130 --console="unlock map" --profile=chi-no >"$N" 2>&1
+  grep -q "\[challenge\] not bought dye/.*: the account was not saved" "$N" || fail "unsaved account: the purchase was not refused"
+  ! grep -q "\[challenge\] bought" "$N" || fail "unsaved account: bought all the same"
+  grep -q "\[ui\] Challenges: Can't: your account could not be saved" "$N" || fail "unsaved account: the player was not told"
+  for l in "$K" "$P"; do
+    ! grep "\[ui-check\]" "$l" | grep -qv " 0 issue" || fail "layout issues: $(grep "\[ui-check\]" "$l" | grep -v " 0 issue" | head -3)"
+  done
+  for l in "$K" "$R" "$P" "$N"; do no_errors "$l" || fail "errors in $(basename "$l")"; done
+}
+
+stage_challenges-mouse() {
+  local L="$D/mouse.log"
+  gd --quit-after 12000 -- --input-script="$ROOT/scripts/input/challenges_mouse.txt" --name=Ash --zone=hub --quest-at=36,19 --challenge-day=20812 \
+    --challenge-set=air:5,kind/shellgrub:9 --challenge-glints=130 --console="unlock map" --profile=chm >"$L" 2>&1
+  grep -q "\[input\] end" "$L" || fail "the script did not finish"
+  ! grep "nothing visible shows that text" "$L" || fail "a click had nothing to land on: the one before it did nothing"
+  grep -A1 "clickon 'Land 5 hits off the ground'" "$L" | grep -q "\[input\] focus: .*'Land 5 hits off the ground'" || fail "the row clicked has no focus"
+  [ "$(grep -c "\[challenge\] bought " "$L")" -eq 1 ] && grep -q "\[challenge\] bought dye/tallowlight for 60 glints, 70 left" "$L" || fail "not the one dye bought"
+  ! sed '/\[input\] cancelled/q' "$L" | grep -q "\[challenge\] bought" || fail "Cancel bought it"
+  [ "$(grep -c "\[ui\] station closed: \(Challenges\|Bounty Board\)" "$L")" -eq 2 ] || fail "Close did not close both screens"
+  # Online: a friend fells foes all the while. (Not the same one within 5 s: two reports of a death
+  # that close are taken for one.)
+  start_server
+  local ALL=(--connect="$URL" --world=chm --zone=rootwound --invulnerable --enemies=shellgrub --challenge-day=20812 --challenge-set=kind/shellgrub:400,air:5)
+  gd -- "${ALL[@]}" --name=Bea --bot --fight --hit-mul=30 --respawn=5.5 --profile=chm-b >"$D/b.log" 2>&1 &
+  local B=$!
+  wait_log "$D/b.log" "\[combat\] kill e=[0-9]* n=2" 300 || fail "Bea fells nothing"
+  gd -- "${ALL[@]}" --name=Ada --challenge-glints=130 --input-script="$ROOT/scripts/input/challenges_live.txt" --profile=chm-a >"$D/a.log" 2>&1
+  stop_client "$B"
+  grep -q "\[input\] end" "$D/a.log" || fail "online: the script did not finish"
+  ! grep "nothing visible shows that text" "$D/a.log" || fail "online: a click was lost"
+  ! grep -q "\[challenge\] bought" "$D/a.log" || fail "online: Cancel bought something"
+  grep -q "\[ui\] station closed: Challenges" "$D/a.log" || fail "online: Close did nothing"
+  local n
+  n=$(sed -n '/\[ui\] station opened: Challenges/,/\[ui\] station closed/p' "$D/a.log" | grep -c "\[challenge\] page: what it shows changed")
+  [ "$n" -ge 2 ] || fail "the open page changed only $n times: this proves nothing"
+  for l in "$L" "$D/a.log" "$D/b.log"; do
+    ! grep "\[ui-check\]" "$l" | grep -qv " 0 issue" || fail "layout issues: $(grep "\[ui-check\]" "$l" | grep -v " 0 issue" | head -3)"
+    no_errors "$l" || fail "errors in $(basename "$l")"
+  done
+  echo "   the page changed $n times under the clicks"
+}
+
+stage_challenges-kept() {
+  local C=(--world=chk --bot --invulnerable --name=Ada --enemies=shellgrub --hit-mul=9 --challenge-day=20812
+    --challenge-set=kind/shellgrub:400,reach/rootwound,visit:3 --profile=chk) n
+  # (Foes as ever: down until somebody rests.)
+  start_server
+  gd -- --connect="$URL" "${C[@]}" --zone=rootwound --fight --console="waitfor welcome; wait 14; quit" >"$D/1.log" 2>&1
+  n=$(grep -oE "step daily 20812/0 kind/shellgrub [0-9]+" "$D/1.log" | tail -1 | grep -oE "[0-9]+$")
+  [ "${n:-0}" -ge 1 ] || fail "nothing was felled"
+  sleep 2
+  kill -KILL "$SERVER_PID"; wait "$SERVER_PID" 2>/dev/null
+  start_server
+  # Back where one was: the dead lie there. Then the server dies again, and this time one is there:
+  # one plays on alone and joins again.
+  gd -- --connect="$URL" "${C[@]}" --zone=rootwound --route= --console="waitfor welcome; wait 7; echo ask; wait 12; reconnect; waitfor welcome; wait 7; quit" >"$D/2.log" 2>&1 &
+  local A=$!
+  wait_log "$D/2.log" "\[dev\] ask" 300 || fail "the second visit never got going"
+  kill -KILL "$SERVER_PID"; wait "$SERVER_PID" 2>/dev/null
+  start_server
+  wait "$A"
+  [ "$(still_down "$D/2.log")" -ge 1 ] || fail "nobody lies there any more"
+  [ "$(grep -c "\[net\] zone welcome" "$D/2.log")" -eq 2 ] || fail "not joined again"
+  [ "$(grep -c "\[challenge\] session: day 20812 glints 0 owed 0 " "$D/2.log")" -eq 2 ] || fail "sessions: $(grep "\[challenge\] session" "$D/2.log")"
+  ! grep "\[challenge\] \(step\|rolled\|done\|paid\)" "$D/2.log" || fail "coming back counted for something"
+  # A rest brings the foes back; the place is gone to on foot this time.
+  gd -- --connect="$URL" "${C[@]}" --zone=hub --rest-after=3 --fight --console="waitfor welcome; wait 6; tp rootwound; wait 14; quit" >"$D/3.log" 2>&1
+  grep -q "\[zone\] rested: the world's enemies return" "$D/3.log" || fail "no rest"
+  [ "$(grep -c "\[challenge\] paid daily 20812/1 glints=10 .*friends=false" "$D/3.log")" -eq 1 ] || fail "going there was not paid once"
+  grep -q "\[challenge\] step daily 20812/2 visit 1/3" "$D/3.log" || fail "the visit did not count"
+  grep -q "\[challenge\] step daily 20812/0 kind/shellgrub $((n + 1))/400" "$D/3.log" || fail "progress did not go on from $n"
+  # Once more after the server's end: nothing is paid or counted again.
+  kill -KILL "$SERVER_PID"; wait "$SERVER_PID" 2>/dev/null
+  start_server
+  gd -- --connect="$URL" "${C[@]}" --zone=rootwound --route= --console="waitfor welcome; wait 7; quit" >"$D/4.log" 2>&1
+  grep -q "\[challenge\] session: day 20812 glints 10 owed 0 " "$D/4.log" || fail "the purse did not last"
+  ! grep "\[challenge\] \(step\|rolled\|done\|paid\)" "$D/4.log" || fail "counted or paid again"
+  for l in 1 2 3 4; do no_errors "$D/$l.log" || fail "errors in $l"; done
+  echo "   $n felled, $(still_down "$D/2.log") still down after the server's death, then on from $n"
+}
+
 stage_comfort-settings() {
   local A="$D/set.log" B="$D/check.log"
   gd --quit-after 6000 -- --input-script="$ROOT/scripts/input/comfort.txt" --name=Ash --zone=hub --profile=comfort >"$A" 2>&1
@@ -1701,6 +2324,57 @@ stage_dev-ui() {
   no_errors "$L" || fail "errors in the developer-tools run"
 }
 
+# Settings for one run: `look_settings <profile> <json>`.
+look_settings() {
+  local U="$XDG_DATA_HOME/godot/app_userdata/coop-action-rpg"
+  mkdir -p "$U" && echo "$2" >"$U/settings_$1.json"
+}
+
+stage_look() {
+  command -v python3 >/dev/null && python3 -c "import numpy, PIL" 2>/dev/null &&
+    { python3 "$ROOT/scripts/test_checks.py" >"$D/checks.log" 2>&1 || fail "the picture checks' own tests"; }
+  look_settings look-no '{}'
+  look_settings look-own '{"access": {"outline_me": "cyan", "outline_foes": "yellow", "outline_hazards": "green", "marker": true, "dim_background": 75, "flash_limit": true}}'
+  look_settings look-hc '{"access": {"high_contrast": true, "calm": true}}'
+  local F=(--solo --bot --fight --kit-bot --learn-all --kindle-full --invulnerable --zone=rootwound --all-elite --seed=7) p
+  for p in no own hc; do
+    gd --quit-after 1800 -- "${F[@]}" --profile=look-$p >"$D/$p.log" 2>&1 || true
+    grep -q "\[fx\] first hit flash" "$D/$p.log" || fail "$p: nothing was hit"
+    no_errors "$D/$p.log" || fail "errors in the $p run"
+  done
+  grep "\[look\]" "$D/no.log" && fail "the defaults changed the picture"
+  grep -q "first hit flash: 1.00 asked, 1.00 shown" "$D/no.log" || fail "the default hit flash changed"
+  local want
+  for want in "outline 00e5ff around .*/LocalPlayer" "outline ffe000 around .*EnemyNode" "outline 5cff5c around .*_obj" "marker on" "elite named" "background dimmed by 75 %"; do
+    grep -qE "\[look\] $want" "$D/own.log" || fail "chosen colours: no '$want'"
+  done
+  grep -q "\[fx\] flash limit: first flash held back" "$D/own.log" || fail "the flash limit held nothing back"
+  for want in "outline ffffff around" "outline ff9500 around" "outline ff4dff around" "elite named" "background dimmed by 50 %"; do
+    grep -qE "\[look\] $want" "$D/hc.log" || fail "high contrast: no '$want'"
+  done
+  grep -q "first hit flash: 1.00 asked, 0.00 shown" "$D/hc.log" || fail "the calm picture still flashes"
+}
+
+stage_look-flashes() {
+  if ! command -v xvfb-run >/dev/null || ! python3 -c "import numpy, PIL" 2>/dev/null || [ -n "$EXPORTED" ]; then
+    echo "look-flashes: skipped (needs xvfb, numpy, Pillow and the project)"
+    return 0
+  fi
+  look_settings fl-no '{}'
+  look_settings fl-limit '{"access": {"flash_limit": true}}'
+  look_settings fl-calm '{"access": {"calm": true}}'
+  local p limit
+  for p in no:3 limit:2 calm:1; do
+    limit=${p#*:} p=${p%:*}
+    xvfb-run -a -s "-screen 0 1280x720x24" "$GODOT" --rendering-driver opengl3 --path "$ROOT/godot" --resolution 640x360 \
+      --fixed-fps 30 --quit-after 1500 --write-movie "$D/$p.avi" -- --solo --bot --fight --kit-bot --learn-all --kindle-full \
+      --invulnerable --zone=wraith_arena --seed=7 --profile=fl-$p >"$D/$p.log" 2>&1
+    python3 "$ROOT/scripts/flash_check.py" "$D/$p.avi" --limit=$limit >"$D/$p.txt" 2>&1 || { cat "$D/$p.txt"; fail "$p: more than $limit flashes in a second"; }
+    cat "$D/$p.txt"
+    rm -f "$D/$p.avi"
+  done
+}
+
 stage_options() {
   # Display, graphics, accessibility and gamepad options (docs/SETTINGS.md) set from the pause
   # menu's Settings, then a second launch logs what the engine has.
@@ -1723,6 +2397,221 @@ stage_options() {
   grep "\[ui-check\]" "$B" | grep -qv " 0 issue" && fail "layout issues on the HUD with the options on"
   for l in "$A" "$B"; do no_errors "$l" || fail "errors in $(basename "$l")"; done
   return 0
+}
+
+stage_speech() {
+  # What a player with Settings -> Access -> Read aloud hears, from `--speech-log`.
+  local A="$D/front.log" B="$D/play.log" C="$D/rack.log" l
+  gd --quit-after 9000 -- --speech-log --input-script="$ROOT/scripts/input/speech.txt" --profile=speech >"$A" 2>&1
+  gd --quit-after 9000 -- --solo --zone=hub --speech-log --input-script="$ROOT/scripts/input/speech_play.txt" --profile=speech >"$B" 2>&1
+  # Wick's rack, with the script of the stage "weapon-gift".
+  gd --quit-after 9000 -- --solo --zone=hub --quest-at=22,24 --speech-log --console="quest first_light active 3" \
+    --input-script="$ROOT/scripts/input/gift.txt" --profile=speech-rack >"$C" 2>&1
+  for l in "$A" "$B" "$C"; do
+    grep -q "\[input\] script done\|\[input\] quit" "$l" || fail "$(basename "$l"): the script did not finish"
+    grep "unnamed focusable control" "$l" && fail "a control without a name (nodes/speech.rs: speech::name)"
+    no_errors "$l" || fail "errors in $(basename "$l")"
+  done
+  heard() { grep -qE "\[speech\] $2" "$1" || fail "not said: $2"; }
+  heard "$A" "focus \| (.*\. )?Play, button"
+  heard "$A" "focus \| (.*\. )?Settings, button"
+  heard "$A" "focus \| Settings\. Audio, tab, selected"
+  heard "$A" "focus \| Master, [0-9]+%, slider"
+  heard "$A" "value \| [0-9]+%"
+  heard "$A" "focus \| Seeing, selected"
+  heard "$A" "focus \| High contrast, Off, button.* white text.* Default: Off"
+  heard "$A" "focus \| High contrast, next, Off, button"
+  heard "$A" "value \| On$"
+  heard "$A" "value \| Off$"
+  heard "$A" "focus \| Your first character\. Name, [A-Z][a-z]+, text field"
+  heard "$A" "focus \| Another name, button"
+  heard "$A" "value \| [A-Z][a-z]+$"
+  heard "$A" "focus \| Another look, button"
+  heard "$A" "focus \| Next, button"
+  heard "$A" "focus \| Back, button"
+  heard "$A" "focus \| Play as Wanderer .*Solo, button"
+  heard "$A" "focus \| Server, .*text field"
+  heard "$A" "status \| Connecting to .*World code"
+  [ "$(grep -c "\[speech\] status" "$A")" = 2 ] || fail "not said why the server can't be joined"
+  heard "$A" "focus \| New character\. Name, [A-Z]"
+  heard "$A" "focus \| Choose your character\. Wanderer"
+  heard "$A" "focus \| .*text field"
+  heard "$A" "focus \| .*Hair, tab"
+  heard "$B" "focus \| (.*\. )?Inventory, tab, selected"
+  heard "$B" "focus \| .*(Weapon:|Empty slot|Draught)"
+  heard "$B" "dialogue \| Wick Amberly: "
+  heard "$B" "prompt \| talk to Wick Amberly: W key"
+  heard "$B" "zone \| Lanternrest"
+  heard "$B" "focus \| Paused\. Resume, button"
+  heard "$C" "focus \| Wick's Training Rack\. Training Longblade"
+  heard "$C" "focus \| .*Training Bow.*[Bb]ow"
+  heard "$C" "focus \| .*Take"
+  echo "   said: $(cat "$A" "$B" "$C" | grep -c "\[speech\] ") lines"
+}
+
+stage_sound-cues() {
+  # scripts/input/sound_cues.txt spawns a Stonehorn beside the player, then walks away from a boss.
+  local UD="$XDG_DATA_HOME/godot/app_userdata/coop-action-rpg" A="$D/on.log" B="$D/off.log" l
+  mkdir -p "$UD"
+  echo '{"access":{"captions":true,"captions_all":true,"sound_cues":true}}' >"$UD/settings_cues.json"
+  gd --quit-after 9000 -- --solo --invulnerable --exec="$ROOT/scripts/input/sound_cues.txt" --profile=cues >"$A" 2>&1
+  gd --quit-after 9000 -- --solo --invulnerable --exec="$ROOT/scripts/input/sound_cues.txt" --profile=nocues >"$B" 2>&1
+  for l in "$A" "$B"; do
+    grep -q "\[dev\] finished" "$l" || fail "$(basename "$l"): the script did not finish"
+    no_errors "$l" || fail "errors in $(basename "$l")"
+  done
+  grep -qE "\[caption\] \[Stonehorn: charge, (left|right)\]" "$A" || fail "no caption of an ordinary foe's wind-up with its direction"
+  sed -n '/^\[dev\] foe/,/^\[dev\] boss$/p' "$A" | sed '/colossus/,$d' >"$D/foe.log"
+  grep -q "boss roars" "$D/foe.log" && fail "a Stonehorn was told as a boss"
+  sed -n '/^\[dev\] boss$/,$p' "$A" >"$D/boss.log"
+  grep -qE "\[caption\] \[the Lantern Colossus roars, (left|right)" "$A" || fail "no caption of the boss's roar by name"
+  grep -qE "\[caption\] \[Lantern Colossus winds up: [a-z ]+, right, far\]" "$D/boss.log" || fail "no caption of the boss's wind-up out of sight"
+  grep -q "\[sign\] boss right" "$D/boss.log" || fail "no sign for a boss winding up out of sight"
+  grep -E "\[caption\]|\[sign\]" "$B" && fail "captions or signs with the options off"
+  return 0
+}
+
+stage_access-options() {
+  local A="$D/set.log" B="$D/check.log"
+  gd --quit-after 9000 -- --input-script="$ROOT/scripts/input/access_options.txt" --profile=access >"$A" 2>&1
+  grep -q "\[input\] end" "$A" || fail "the access script did not finish"
+  for p in see hear read speak hands time calm; do
+    grep -q "\[access\] preset:$p=On" "$A" || fail "the preset '$p' was not turned on"
+  done
+  [ "$(grep -c "\[input\] focus: .*'Quick start'" "$A")" = 2 ] || fail "the page did not open on Quick start, or Left did not come back to it"
+  grep -q "\[access\] shake=125%" "$A" || fail "the screen shake was not changed on the page"
+  grep -q "\[access\] Motion, light: defaults restored" "$A" || fail "the page was not reset"
+  grep "\[input\] focus" "$A" | tail -1 | grep -q "'Accessibility'" || fail "Back did not lead to the title's button"
+  gd --quit-after 6000 -- --input-script="$ROOT/scripts/input/access_options_check.txt" --zone=hub --profile=access >"$B" 2>&1
+  grep -q "\[input\] end" "$B" || fail "the check script did not finish"
+  local L want
+  L=$(grep "\[access\] in effect" "$B" | tail -1)
+  # Every option of the table: what the presets set (the reset page's back at the defaults).
+  for want in contrast=On large_text=Large ui_scale=100% colorblind=Blue_/_orange outline_me=White outline_foes=Orange outline_hazards=Magenta dim=50% marker=On \
+    captions=All sound_cues=On mono=On plain_font=On notice_time=200% speech=On speech_rate=100% \
+    hold_attack=On auto_run=On jump=Always_full aim=Tap_to_toggle ability_mod=Tap_to_toggle wheel=Tap_to_toggle revive_toggle=Tap_to_toggle reel=Tap_to_toggle \
+    damage=50% hazards=50% timing=200% windups=150% aim_assist=Strong \
+    calm=Off flash_limit=Off shake=100% flashes=100% hitstop=100%; do
+    [[ " ${L#*in effect: } " == *" $want "* ]] || fail "after the restart: $want not in effect: $L"
+  done
+  grep -q "\[access\] preset:see=Off" "$B" || fail "the gamepad did not turn a preset off from the pause menu"
+  sed -n '/back in the pause menu/,$p' "$B" | grep -q "\[input\] focus: .*PauseMenu.*'Accessibility'" || fail "B did not lead back to the pause menu's entry"
+  grep -h "\[ui-check\]" "$A" "$B" | grep -v " 0 issue" && fail "layout issues"
+  for l in "$A" "$B"; do no_errors "$l" || fail "errors in $(basename "$l")"; done
+  return 0
+}
+
+stage_first-launch() {
+  local A="$D/first.log" B="$D/again.log" P="$D/pad.log"
+  ACCESS_STEP=1 gd --quit-after 6000 -- --input-script="$ROOT/scripts/input/first_launch.txt" --profile=first >"$A" 2>&1
+  grep -q "\[input\] end" "$A" || fail "the script did not finish"
+  grep "\[frontend\] screen" "$A" | head -1 | grep -q "screen Access" || fail "the step was not the first screen"
+  grep "\[input\] focus" "$A" | head -1 | grep -q "'Continue'" || fail "Continue did not have the focus"
+  grep -q "\[access\] preset:hands=On" "$A" && grep -q "\[access\] preset:see=On" "$A" || fail "the keys turned no preset on"
+  grep -q "\[ui\] settings opened" "$A" || fail "More options did not open the settings"
+  grep "\[frontend\] screen" "$A" | tail -1 | grep -q "screen Title" || fail "Continue did not lead to the title"
+  grep "\[ui-check\]" "$A" | grep -v " 0 issue" && fail "layout issues"
+  ACCESS_STEP=1 gd --quit-after 3000 -- --input-script="$ROOT/scripts/input/first_launch_again.txt" --profile=first >"$B" 2>&1
+  grep -q "\[input\] end" "$B" || fail "the second script did not finish"
+  grep -q "screen Access" "$B" && fail "the step came again"
+  grep -q "\[frontend\] screen Title" "$B" || fail "no title on the second start"
+  [ "$(grep -c "\[frontend\] screen NewCharacter" "$B")" = 2 ] || fail "Play and + New character did not both open the page of a new character"
+  sed -n '/\[input\] dialog$/,/dialog done/p' "$B" | grep "focus:" | grep -vE "LineEdit|'Another name'|'Another look'|'Next'|'Back'" && fail "the focus left the New character page"
+  [ "$(sed -n '/\[input\] dialog$/,/dialog done/p' "$B" | grep -c "focus: /")" = 6 ] || fail "no focus on the New character page"
+  ACCESS_STEP=1 gd --quit-after 3000 -- --input-script="$ROOT/scripts/input/first_launch_pad.txt" --profile=firstpad >"$P" 2>&1
+  grep -q "\[access\] first launch step done" "$P" || fail "one press of A did not leave the step"
+  grep "\[input\] focus" "$P" | tail -1 | grep -q "'Play'" || fail "the gamepad did not reach the title"
+  grep -q "\[access\] preset" "$P" && fail "the one press changed an option"
+  for l in "$A" "$B" "$P"; do no_errors "$l" || fail "errors in $(basename "$l")"; done
+  return 0
+}
+
+# settings_<profile>.json with these Access options, before the game starts.
+access_settings() { # profile json
+  local dir="$XDG_DATA_HOME/godot/app_userdata/coop-action-rpg"
+  mkdir -p "$dir" && echo "{\"access\":$2}" >"$dir/settings_$1.json"
+}
+# Seconds the wind-ups of log $1 (`--assist-log`) were set to with $2 others in the zone.
+windups_of() { grep -oE "\[assist\] windup .* set=[0-9.]+ others=$2\$" "$1" | grep -oE "set=[0-9.]+" | cut -d= -f2; }
+# And how long the whole ones really took.
+windups_took() { grep -oE "\[assist\] windup e=[0-9]+ k=\S+ \S+ [0-9.]+s set=" "$1" | grep -oE "[0-9.]+s " | tr -d "s "; }
+
+stage_assist() {
+  # In the thorn pit, foes frozen: what the thorns take.
+  thorns() { # name
+    gd --quit-after 900 -- --solo --zone=rootwound --profile="$1" --console="freeze on; goto 600 430" >"$D/$1.log" 2>&1
+    no_errors "$D/$1.log" || fail "errors in $1"
+  }
+  thorns th-usual
+  access_settings th-half '{"hazards":50}'; thorns th-half
+  access_settings th-none '{"hazards":0}'; thorns th-none
+  local full half
+  full=$(grep -m1 -oE "hurt by hazard dmg=[0-9]+" "$D/th-usual.log" | grep -oE "[0-9]+$")
+  half=$(grep -m1 -oE "hurt by hazard dmg=[0-9]+" "$D/th-half.log" | grep -oE "[0-9]+$")
+  [ "${full:-0}" -ge 2 ] || fail "the thorns took nothing (${full:-no hit})"
+  [ "${half:-0}" = $(((full + 1) / 2)) ] || fail "half the thorns' $full is not ${half:-nothing}"
+  grep -q "\[assist\] Hazard: $full -> 0" "$D/th-none.log" || fail "thorns at 0 % did not push back"
+  grep -q "hurt by hazard" "$D/th-none.log" && fail "thorns at 0 % hurt"
+  # One kind of foe: its blows and its wind-ups, with and without.
+  local C=(--solo --bot --fight --zone=rootwound --enemies=stonehorn --respawn=12 --hit-mul=2 --seed=7 --assist-log)
+  gd --quit-after 3000 -- "${C[@]}" --profile=usual >"$D/usual.log" 2>&1
+  access_settings eased '{"damage_taken":50,"timing":200,"windups":150,"aim_assist":"strong"}'
+  gd --quit-after 3000 -- "${C[@]}" --profile=eased >"$D/eased.log" 2>&1
+  grep "\[assist\]" "$D/usual.log" | grep -qv "windup" && fail "something was eased without an option"
+  local blow
+  blow=$(grep -m1 -oE "\[assist\] Blow: [0-9]+ -> [0-9]+" "$D/eased.log") || fail "no blow was eased"
+  echo "$blow" | awk '{ exit $5 != int(($3 + 1) / 2) }' || fail "not half: $blow"
+  local w0 w1
+  w0=$(windups_took "$D/usual.log" | sort -n | head -1); w1=$(windups_took "$D/eased.log" | sort -n | head -1)
+  echo "   thorns $full -> $half -> 0, $blow, shortest wind-up ${w0}s -> ${w1}s"
+  # (0.7 s and 1.05 s: enemies.json, stonehorn.)
+  awk -v a="$w0" -v b="$w1" 'BEGIN { exit !(a >= 0.66 && a <= 0.74 && b >= 1.01 && b <= 1.10) }' || fail "wind-ups are not 0.70 s and 1.05 s"
+  for l in usual eased; do
+    poses_held "$D/$l.log" || fail "$l: a foe rests while winding up"
+    no_errors "$D/$l.log" || fail "errors in $l"
+  done
+}
+
+stage_assist-coop() {
+  start_server
+  # Ann has every assist on and simulates the zone; Bob, who has none, comes in later.
+  access_settings asc-a '{"damage_taken":50,"hazards":0,"timing":300,"windups":150,"aim_assist":"strong"}'
+  local C=(--connect="$URL" --world=asc --zone=rootwound --bot --fight --enemies=stonehorn --respawn=6 --hit-mul=4 --assist-log)
+  gd -- "${C[@]}" --name=Ann --profile=asc-a >"$D/a.log" 2>&1 &
+  local A=$!
+  wait_log "$D/a.log" "\[assist\] windup .* others=0" 300 || fail "no wind-up while Ann was alone"
+  gd -- "${C[@]}" --name=Bob --profile=asc-b >"$D/b.log" 2>&1 &
+  local B=$!
+  wait_log "$D/b.log" "hurt by e=" 400 || fail "Bob was never hit"
+  wait_log "$D/b.log" "XP from a kill" 400 || fail "Bob got nothing for a kill"
+  # Three wind-ups on Bob's screen.
+  local k
+  for k in $(seq 300); do [ "$(windups_of "$D/b.log" 1 | wc -l)" -ge 3 ] && break; sleep 0.2; done
+  stop_client "$B"; stop_client "$A"
+  local alone both seen
+  alone=$(windups_of "$D/a.log" 0 | sort -u | paste -sd' ')
+  both=$(windups_of "$D/a.log" 1 | sort -u | paste -sd' ')
+  # (Bob's screen may still see the end of one that began before he came: from the second on.)
+  seen=$(windups_of "$D/b.log" 1 | tail -n +2 | sort -n | tail -1)
+  echo "   wind-ups: Ann alone ${alone}s, with Bob ${both:-?}s; the longest on Bob's screen ${seen:-?}s"
+  [ "$alone" = 1.05 ] && [ "$both" = 0.70 ] && awk -v s="${seen:-9}" 'BEGIN { exit !(s <= 0.71) }' || fail "the wind-ups did not go back to the usual length for Bob"
+  # Full blows for Bob: none eased, and as hard as Ann's were before her option.
+  grep "\[assist\]" "$D/b.log" | grep -qv "windup" && fail "Ann's options eased something for Bob"
+  local hers his
+  hers=$(sed -n '/player joined: Bob/,$p' "$D/a.log" | grep -m1 -oE "Blow: [0-9]+" | grep -oE "[0-9]+")
+  his=$(grep -oE "hurt by e=[0-9]+ dmg=[0-9]+" "$D/b.log" | grep -oE "[0-9]+$" | sort -n | tail -1)
+  # (Two players: a stonehorn's charge is 17 raw for level 1 without armour, 14 alone.)
+  echo "   a blow: Ann ${hers:-?} before her option, Bob ${his:-?}"
+  [ "${his:-0}" -ge 17 ] || fail "Bob's blows are not the full ones (${his:-none})"
+  # Same kills, same XP.
+  xps() { grep -E "\[combat\] kill e=|XP from a kill" "$1" | awk '/kill e=/ { k=$3 " " $4; next } k { print k, $2; k="" }' | sort -u; }
+  xps "$D/a.log" >"$D/a.xp"; xps "$D/b.log" >"$D/b.xp"
+  local n
+  n=$(join -j1 <(tr ' ' _ <"$D/a.xp" | sed 's/_+/ /' | sort) <(tr ' ' _ <"$D/b.xp" | sed 's/_+/ /' | sort) | tee "$D/both.xp" | wc -l)
+  [ "$n" -ge 1 ] || fail "no kill both were paid for"
+  awk '$2 != $3 { exit 1 }' "$D/both.xp" || fail "different XP for the same kill: $(cat "$D/both.xp")"
+  echo "   $n shared kill(s), same XP: $(paste -sd';' "$D/both.xp")"
+  for l in a b; do no_errors "$D/$l.log" || fail "errors in $l"; done
 }
 
 stage_trials-pilot-lantern() {
@@ -1751,9 +2640,15 @@ stage_trials-pilot-lantern() {
   # The bell and the lantern were heard on both clients (the other one from the run's state).
   wait_log "$D/b.log" "\[audio\] .*played: .*trial_bell=" 300 || fail "Bravo never heard the bell"
   wait_log "$D/b.log" "\[audio\] .*played: .*trial_lantern=" 300 || fail "Bravo never heard the lantern taken"
+  for l in a b; do
+    wait_log "$D/$l.log" "\[trial\] result $Z " 900 || { grep "\[pilot\] at\|\[trial\] status" "$D/$l.log" | tail -4; fail "$l: the run never came to its result"; }
+  done
   stop_client "$A"; stop_client "$B"
   for l in a b; do
-    ! sed -n '/\[trial\] started/,$p' "$D/$l.log" | grep -q "\[coop\] prompt: Up: trade" || fail "$l: a trade prompt showed mid-run"
+    # The run, from its start (the other client hears of it) to its result: trading is fine after.
+    sed -n '/\[trial\] \(started\|phase Running (heard)\)/,/\[trial\] result /p' "$D/$l.log" >"$D/$l.run"
+    head -1 "$D/$l.run" | grep -q "\[trial\]" && tail -1 "$D/$l.run" | grep -q "\[trial\] result " || fail "$l: no whole run in the log"
+    ! grep -q "\[coop\] prompt: Up: trade" "$D/$l.run" || fail "$l: a trade prompt showed mid-run"
     no_errors "$D/$l.log" || fail "errors in $l"
   done
   echo "   gloom bites: $(cat "$D/a.log" "$D/b.log" | grep -c "gloom bites"), bearer hits: $(grep -c "the bearer was hit" "$D/a.log")"
@@ -1892,6 +2787,44 @@ stage_music-input() {
   no_errors "$L" || fail "errors in the instruments script"
 }
 
+stage_music-one-hand() {
+  local h L want
+  st() { grep "\[input\] state $1:" "$L" | tail -1; }
+  has() { [[ "$(st "$1")" == *"$2"* ]] || fail "$h $1: expected $2, got: $(st "$1")"; }
+  at() { st "$1" | grep -oE "pos=[^ ]* facing=[^ ]* swings=[^ ]*"; }
+  for h in left_keys right_keys left_pad right_pad; do
+    L="$D/$h.log"
+    settings_for "mu1-$h" '{"access":{"asked":true,"speech":true}}'
+    gd --quit-after 9000 -- --solo --zone=hub --music-give=whistle --music-log --speech-log --profile="mu1-$h" --input-script="$ROOT/scripts/input/one_hand_music_$h.txt" >"$L" 2>&1
+    grep -q "\[input\] quit" "$L" || fail "$h: the script did not finish"
+    [ "$(at start)" != "$(at running)" ] || fail "$h: a tap did not run on"
+    has out "blank=true music: out=whistle notes=0 "
+    [ "$(at out)" = "$(at standing)" ] || fail "$h: runs on with an instrument out"
+    # Middle C D E G A (then the lowest C on the keys) and the C above, the same C with the octave
+    # or the sharp tapped, and without.
+    case "$h" in
+      *_keys) want="12 14 16 19 21 0 24 13 12"
+        has latched "sharp=true"; has unlatched "sharp=false" ;;
+      *) want="12 14 16 19 21 24 24 0 12"
+        has latched "octave=1 "; has other "octave=-1 "; has unlatched "octave=0 " ;;
+    esac
+    [ "$(grep -oE "\[music-test\] play .*note=[0-9]+" "$L" | grep -oE "[0-9]+$" | head -9 | xargs)" = "$want" ] ||
+      fail "$h: other notes than $want: $(grep -oE "\[music-test\] play .*note=[0-9]+" "$L" | grep -oE "[0-9]+$" | xargs)"
+    ! sed -n '/\[input\] the notes/,/state played/p' "$L" | grep "\[speech\]" || fail "$h: the voice reads the notes"
+    has played "held=0"
+    has full "full=true"
+    has beat "beat=2"; has beat "full=false"
+    has no-beat "beat=0"
+    has book "blank=false music: out=whistle"
+    has book-closed "blank=true music: out=whistle"
+    has away "screen=none tool=none blank=false music: out=- "
+    # (Two frames of a jump or a swing would show in the place or the count.)
+    [ "$(at standing)" = "$(at away)" ] && [ "$(at away)" = "$(at after)" ] || fail "$h: a key reached the game: $(at standing) -> $(at away) -> $(at after)"
+    [ "$(at moved)" != "$(at after)" ] || fail "$h: the game took no input after"
+    no_errors "$L" || fail "$h: errors in the run"
+  done
+}
+
 music_client() { # name flags... -> MUSIC_PID, $D/name.log
   local n=$1; shift
   gd -- --connect="$URL" --world=band --name="$n" --profile="mu-$n" --zone=hub --music-log "$@" >"$D/$n.log" 2>&1 &
@@ -1928,6 +2861,9 @@ PY
 
 stage_music-duet() {
   start_server
+  # (Captions: Ann has all of them, Bob the important ones.)
+  settings_for mu-Ann '{"access":{"asked":true,"captions":true,"captions_all":true}}'
+  settings_for mu-Bob '{"access":{"asked":true,"captions":true}}'
   music_client Ann --music-bot=lute --music-notes=30
   local A=$MUSIC_PID
   music_client Bob --music-bot=fiddle --music-notes=30
@@ -1936,6 +2872,9 @@ stage_music-duet() {
   for _ in $(seq 150); do [ "$(grep -c "music-test\] hear" "$D/Ann.log")" -ge 30 ] && [ "$(grep -c "music-test\] hear" "$D/Bob.log")" -ge 30 ] && break; sleep 0.2; done
   stop_client "$A"; stop_client "$B"
   music_timing Ann Bob 250 35 28; music_timing Bob Ann 250 35 28
+  [ "$(grep -c "\[caption\] \[music: a fiddle" "$D/Ann.log")" = 1 ] || fail "not one caption when Bob begins to play"
+  [ "$(grep -c "\[caption\] \[music" "$D/Ann.log")" = 1 ] || fail "Ann's own notes have captions"
+  ! grep "\[caption\] \[music" "$D/Bob.log" || fail "music is not an important caption"
   # To a beat, one of them behind a network with 60 ms and up to 80 ms more each way.
   music_client Cid --music-bot=drum --music-beat=3 --music-notes=60
   local C=$MUSIC_PID
@@ -1964,6 +2903,7 @@ stage_music-duet() {
 
 stage_music-leave() {
   start_server
+  settings_for mu-Eve '{"access":{"asked":true,"captions":true,"captions_all":true}}'
   music_client Ann --music-bot=fiddle --music-notes=6 --music-hold
   local A=$MUSIC_PID
   music_client Bob --music-watch
@@ -1976,6 +2916,7 @@ stage_music-leave() {
   sleep 1
   grep "music-test\] now" "$D/Bob.log" | tail -1 | grep -q "held=0 .*others=0" || fail "a note hangs: $(grep "music-test\] now" "$D/Bob.log" | tail -1)"
   grep -q "music-test\] hear" "$D/Eve.log" && fail "Eve hears a player she muted"
+  ! grep "\[caption\] \[music" "$D/Eve.log" || fail "a muted player has a caption"
   grep -q "\[music\] Ann took out fiddle" "$D/Eve.log" || fail "Eve never saw Ann play"
   stop_client "$E"
   # Ann comes back, plays, and changes to another instrument; Rover walks to the next zone and home
@@ -2013,7 +2954,7 @@ stage_music-tunes() {
   music_client Ann --music-bot=whistle --music-notes=12 --music-give-tune --music-quit=2
   local A=$MUSIC_PID
   # (Meanwhile: a sheet to the beat, alone.)
-  gd -- --solo --zone=hub --profile=mu-tune --music-bot=bars --music-beat=3 --music-give --music-tune=brans_second_hammer --music-notes=60 >"$D/tune.log" 2>&1 &
+  gd -- --solo --zone=hub --profile=mu-tune --music-bot=bars --music-beat=3 --music-give --music-tune=brans_second_hammer --music-notes=60 --challenge-day=20812 --challenge-set=tunes:1 >"$D/tune.log" 2>&1 &
   local T=$!
   wait_log "$D/Bob.log" "\[music\] Ann gave '" 250 || fail "Bob got no tune"
   wait "$A"
@@ -2023,6 +2964,7 @@ stage_music-tunes() {
   grep -Pzq '"waiting":\s*\[\s*\{' "$UD"/characters_mu-Bob/*.json || fail "the tune is not in Bob's save"
   wait_log "$D/tune.log" "\[music\] finished brans_second_hammer hits=[0-9]* of=[0-9]*" 300 || fail "the tune never ended"
   grep -q "by heart" "$D/tune.log" || fail "playing it well did not count: $(grep "\[music\] finished" "$D/tune.log")"
+  wait_log "$D/tune.log" "\[challenge\] paid daily 20812/0 " 60 || fail "the tune did not count for the challenge"
   stop_client "$T"
   for l in Ann Bob tune; do no_errors "$D/$l.log" || fail "errors in $l"; done
 }
@@ -2205,6 +3147,31 @@ stage_lodge-guestbook() {
   gd --quit-after 2000 -- --connect="$URL" --world=lodgeg --zone=hub --name=Alpha --bot --route= --lodge-check --profile=lodgeg-a >"$D/a2.log" 2>&1
   grep -qE "\[lodge\] room check: .* book=1 " "$D/a2.log" || { grep "room check" "$D/a2.log"; fail "the guest book note was not saved"; }
   for l in a b b2 a2; do no_errors "$D/$l.log" || fail "errors in $l"; done
+}
+
+stage_lodge-deaf() {
+  start_server
+  lodge_owner d "$D/a.log" --lodge-home
+  local A=$LODGE_A
+  wait_log "$D/a.log" "\[lodge\] entered lodge-" 300 || fail "Alpha never went home"
+  lodge_visitor d Bravo "$D/b.log" --lodge-visit=Alpha
+  local B=$LODGE_V
+  wait_log "$D/b.log" "\[lodge\] layout from #" 300 || fail "Bravo never saw the room"
+  stop_client "$B"
+  # Bravo comes again and signs; by then Alpha hears nothing more, and never hangs up.
+  lodge_visitor d Bravo "$D/b2.log" --lodge-visit=Alpha "--lodge-sign=Are you there?" --lodge-sign-after=10
+  B=$LODGE_V
+  wait_log "$D/b2.log" "\[lodge\] layout from #" 300 || fail "Bravo never got in again"
+  pkill -STOP -P "$A"; kill -STOP "$A"
+  wait_log "$D/b2.log" "\[lodge\] signed the guest book: Are you there" 300 || fail "Bravo did not sign with Alpha still in the list"
+  wait_log "$D/b2.log" "\[lodge\] the note is on its way" 100 || fail "the server did not take the note"
+  grep -q "note from Bravo" "$D/a.log" && fail "the test is not one: Alpha got the note before hanging"
+  stop_client "$A" KILL
+  lodge_owner d "$D/a2.log" --lodge-home
+  A=$LODGE_A
+  wait_log "$D/a2.log" "\[lodge\] note from Bravo.*: Are you there?" 300 || { grep "\[store\]\|\[lodge\]" "$D/a2.log" | tail -6; fail "the note was lost"; }
+  stop_client "$A"; stop_client "$B"
+  for l in b b2 a2; do no_errors "$D/$l.log" || fail "errors in $l"; done
 }
 
 stage_lodge-eight() {
@@ -2484,7 +3451,8 @@ stage_world-page() {
   grep -q "\[world\] Kept: .*Has a password" "$D/maker.log" || fail "the maker's password did not lock the world"
   world 600 Carol --world=lock >"$D/none.log" 2>&1
   grep -q "\[ui\] connect screen: This world has a password" "$D/none.log" || fail "no password: the connect screen does not say why"
-  world 9000 Carol --world="lock#hush-" --input-script="$ROOT/scripts/input/world_password.txt" >"$D/carol.log" 2>&1
+  world 9000 Carol --world="lock#hush-" --speech-log --input-script="$ROOT/scripts/input/world_password.txt" >"$D/carol.log" 2>&1
+  grep -q "\[speech\] focus .*lock, with a password" "$D/carol.log" || fail "read aloud: the world field is not said, or not that it has a password"
   grep -q "\[ui\] connect screen: That isn't this world's password" "$D/carol.log" || fail "wrong password: the connect screen does not say why"
   grep -q "\[net\] welcome: .*world='lock'" "$D/carol.log" || fail "the right password, typed after the wrong one, did not let Carol in"
   ! grep -h "hush" "$D/maker.log" "$D/carol.log" "$D/server.log" | grep -v "^\[input\]" | grep . || fail "a password is in a log"
@@ -2507,7 +3475,8 @@ stage_world-page() {
   world 400 Alpha --world=keep --bot --route= --world-page >"$D/off.log" 2>&1
   grep -q "\[world\] Off: 1 here now" "$D/off.log" || fail "a server without a store: the page does not say so"
   # Many players (made up): the list scrolls with everything one plays with.
-  URL="" gd --quit-after 6000 -- --solo --zone=hub --world-page=sample --profile=wp-scroll --input-script="$ROOT/scripts/input/world_scroll.txt" >"$D/scroll.log" 2>&1
+  URL="" gd --quit-after 6000 -- --solo --zone=hub --world-page=sample --profile=wp-scroll --speech-log --input-script="$ROOT/scripts/input/world_scroll.txt" >"$D/scroll.log" 2>&1
+  grep -q "\[speech\] choice .*Odessa.*\. " "$D/scroll.log" || fail "read aloud: the rows are not said when the list scrolls"
   for r in 2 9 54 1; do
     sed -n "/ keys$/,/ held$/p" "$D/scroll.log" | grep -q "\\[world\\] from row $r of 60" || fail "keys: the list never stood at row $r"
   done
@@ -3057,6 +4026,11 @@ stage_weapon-gift() {
   grep -q "\[quest\] tutorial skipped" "$D/skip.log" || fail "the tutorial was not skipped"
   grep -q "^\[gift\] took Training Sling (136) in_hand=true" "$D/skip.log" || fail "a skipper got no sling with the mouse"
   gift_saved "$XDG_DATA_HOME" "characters_gift-skip/*" 136 136 || fail "the skipper's weapon is not saved"
+  # The same for the last of the rack's Magic section, below the fold.
+  sed 's/^clickon Training Sling/mouse 150 200\nwheel 12\nwait 0.4\nclickon Training Censer/; s/Training Sling/Training Censer/' "$I/gift_skip.txt" >"$D/gift_magic.txt"
+  gd --quit-after 6000 -- "${H[@]}" --profile=gift-magic --input-script="$D/gift_magic.txt" >"$D/magic.log" 2>&1
+  grep -q "^\[gift\] took Training Censer (146) in_hand=true" "$D/magic.log" || fail "no focus off the rack with the mouse"
+  gift_saved "$XDG_DATA_HOME" "characters_gift-magic/*" 146 146 || fail "the caster's weapon is not saved"
   # An old save from before the rack (and before quests), with a gamepad: its own weapon stays in hand.
   mkdir -p "$UD/characters_gift-old"
   cp "$ROOT/crates/client/tests/fixtures/saves/4d460b1/character.json" "$UD/characters_gift-old/golden-hand.json"
@@ -3065,7 +4039,7 @@ stage_weapon-gift() {
   grep -q "\[dialogue\] chose: About that training weapon" "$D/old.log" || fail "an old character was offered nothing"
   grep -q "^\[gift\] took Training Maul (113) in_hand=false" "$D/old.log" || fail "an old character got no maul with the gamepad, or lost the weapon in its hand"
   gift_saved "$XDG_DATA_HOME" "characters_gift-old/*" 113 102 || fail "the old character's weapon is not saved"
-  for L in keys again skip old; do no_errors "$D/$L.log" || fail "errors in $L"; done
+  for L in keys again skip magic old; do no_errors "$D/$L.log" || fail "errors in $L"; done
   # Two friends at Wick's: Ann takes hers, Bea's is still there afterwards.
   start_server
   local C=(--connect="$URL" --world=gift --zone=hub --quest-at=22,24 --quest-done=first_light) A B
@@ -3378,6 +4352,28 @@ event_period() { # window lead
   echo $(($1 + 10))
 }
 
+stage_world-event-left() {
+  # Out to town and back while the quarry stands: its zone comes back from memory (this game's own,
+  # then the relay's). It is on Rootwound's floor (y 368) again, and at once.
+  local HOP="god; waitfor event 600; wait 3; tp hub; wait 2; tp rootwound; wait 5; echo done" L EV
+  EV="--world-event=hunt@rootwound:$(event_period 300 5):300"
+  start_server
+  gd -- --solo --zone=rootwound --bot --route= "$EV" --profile=el-a --console="$HOP" >"$D/solo.log" 2>&1 &
+  local A=$!
+  gd -- --connect="$URL" --world=left --zone=rootwound --bot --route= "$EV" --profile=el-b --name=Ada --console="waitfor welcome; $HOP" >"$D/online.log" 2>&1 &
+  local B=$!
+  for L in solo online; do wait_log "$D/$L.log" "\\[dev\\].*done" 600 || fail "$L: the script did not finish: $(tail -2 "$D/$L.log")"; done
+  stop_client "$A"; stop_client "$B"
+  for L in solo online; do
+    grep -q "\[event\] hunt quarry e=900" "$D/$L.log" || fail "$L: no quarry"
+    grep -qE "\[zone\] event creature e=900 where it was left: \([0-9]+,36[0-9]\)" "$D/$L.log" || fail "$L: the quarry is not remembered on the floor"
+    sed '1,/event creature e=900/d' "$D/$L.log" | grep -oE "e900:[1-9][0-9]*/[0-9]+:[A-Za-z]+@[0-9]+,[0-9]+" >"$D/$L.after"
+    [ -s "$D/$L.after" ] || fail "$L: the quarry was not seen after"
+    ! grep -qvE ",3[56][0-9]$" "$D/$L.after" || fail "$L: the quarry left its floor: $(tail -1 "$D/$L.after")"
+    no_errors "$D/$L.log" || fail "errors in $L"
+  done
+}
+
 stage_world-event-hunt() {
   start_server
   # An elite hunt in Rootwound: Alpha (the authority) and Bravo hunt the roaming quarry,
@@ -3580,7 +4576,7 @@ stage_coop-eight() {
 stage_coop-input() {
   start_server
   local C=(--connect="$URL" --world=ci --zone=hub --invulnerable)
-  gd --quit-after 9000 -- "${C[@]}" --name=Pat --input-script="$ROOT/scripts/input/coop.txt" --profile=ci-a >"$D/ia.log" 2>&1 &
+  gd --quit-after 9000 -- "${C[@]}" --name=Pat --speech-log --input-script="$ROOT/scripts/input/coop.txt" --profile=ci-a >"$D/ia.log" 2>&1 &
   local A=$!
   wait_log "$D/ia.log" "zone welcome: zone=hub" || fail "Pat did not get in"
   gd --quit-after 9000 -- "${C[@]}" --name=Bravo --bot --route= --trade-test --profile=ci-b >"$D/ib.log" 2>&1 &
@@ -3593,6 +4589,10 @@ stage_coop-input() {
   grep -q "\[input\] focus: .*Bravo" "$L" || fail "the Party window's member button never had focus"
   grep -q "\[zone\] world map opened" "$L" || fail "R3 did not open the world map"
   grep -q "\[trade\] asking Bravo" "$L" || fail "clicking Bravo did not ask to trade"
+  sed -n '/trade window: keyboard/,/trade window: mouse/p' "$L" | grep -q "\[speech\] value | .* times, offered" || fail "what the keys put into the offer was not read aloud"
+  grep -q "\[speech\] trade | Bravo gives: .* times" "$L" || fail "what Bravo offers was not read aloud"
+  [ "$(grep -c "\[speech\] trade | Bravo gives: " "$L")" = 1 ] || fail "Bravo's one offer was read aloud more than once"
+  ! grep "unnamed focusable control" "$L" || fail "a control without a name"
   grep -q "\[trade\] done with" "$L" || fail "the trade by mouse did not complete"
   grep -q "gave=\[Red Tonic x3\]+0c" "$L" || fail "the mouse offer (the tonics; no coins to give) is not what was traded"
   grep -q "\[party\] ping sent kind=Loot" "$L" || fail "the ping wheel did not send Loot"
@@ -3607,7 +4607,7 @@ stage_trade-music() {
   gd --quit-after 9000 -- "${C[@]}" --name=Bravo --bot --route= --trade-test --profile=tm-b >"$D/bravo.log" 2>&1 &
   local B=$!
   wait_log "$D/bravo.log" "zone welcome: zone=hub" || fail "Bravo did not get in"
-  gd --quit-after 9000 -- "${C[@]}" --name=Pat --music-give=whistle --input-script="$ROOT/scripts/input/trade_music.txt" --profile=tm-a >"$L" 2>&1 &
+  gd --quit-after 9000 -- "${C[@]}" --name=Pat --music-give=whistle --speech-log --input-script="$ROOT/scripts/input/trade_music.txt" --profile=tm-a >"$L" 2>&1 &
   local A=$!
   wait_log "$L" "\\[input\\] done" 300 || fail "the input script did not finish"
   wait "$A"
@@ -3623,11 +4623,12 @@ stage_trade-music() {
   [ "$ASKED" -lt "$PLAYED" ] || fail "the invitation did not come before the notes"
   [ "$AWAY" -lt "$YES" ] || fail "a note accepted the trade"
   grep -q "\[trade\] declined" "$L" && fail "a note declined the trade"
+  grep -q "\[speech\] trade | .*key open the trade" "$L" || fail "how to answer the invitation was not read aloud"
   no_errors "$L" || fail "errors in Pat"
   no_errors "$D/bravo.log" || fail "errors in Bravo"
   # The other way round: Pat asks, plays while waiting, and Bravo says yes.
   L="$D/pat2.log"
-  gd --quit-after 9000 -- "${C[@]}" --name=Pat --music-give=whistle --input-script="$ROOT/scripts/input/trade_music_ask.txt" --profile=tm-a >"$L" 2>&1 &
+  gd --quit-after 9000 -- "${C[@]}" --name=Pat --music-give=whistle --market-coins=5000 --speech-log --input-script="$ROOT/scripts/input/trade_music_ask.txt" --profile=tm-a >"$L" 2>&1 &
   A=$!
   wait_log "$L" "zone welcome: zone=hub" || fail "Pat did not get in again"
   gd --quit-after 9000 -- "${C[@]}" --name=Bravo --bot --route= --trade-test --profile=tm-b >"$D/bravo2.log" 2>&1 &
@@ -3644,6 +4645,11 @@ stage_trade-music() {
   [ -n "$ASKED" ] && [ -n "$OUT" ] && [ -n "$AWAY" ] && [ -n "$OPEN" ] || fail "a step of the second part is missing"
   [ "$ASKED" -lt "$OUT" ] && [ "$OUT" -lt "$AWAY" ] && [ "$AWAY" -lt "$OPEN" ] || fail "the steps are out of order"
   grep -q "\[trade\] stopped" "$L" && fail "the trade stopped by itself"
+  grep -q "\[speech\] value | steps of 100$" "$L" || fail "a press on the coins did not make the step larger"
+  grep -q "\[speech\] value | Give 100 coins" "$L" || fail "one tap did not add 100 coins"
+  grep -q "\[speech\] trade | Bravo gives: " "$L" || fail "what Bravo offers was not read aloud"
+  grep -q "\[speech\] trade | Bravo is ready" "$L" || fail "that Bravo is ready was not read aloud"
+  grep -q "\[ui-check\] coins: 0 issue" "$L" || fail "layout issues in the trade window"
   no_errors "$L" || fail "errors in Pat (asking)"
   no_errors "$D/bravo2.log" || fail "errors in Bravo (accepting)"
 }
@@ -3796,6 +4802,40 @@ stage_market-crash() {
   done
 }
 
+stage_kept-full-disk() {
+  start_server
+  local C=(--world=fd --zone=hub --bot --route= --invulnerable --name=Sela --profile=fd-s) A T
+  local W="$D/worlds/worlds/w-fd"
+  # The world as it was before she asked for anything...
+  gd --quit-after 400 -- --connect="$URL" "${C[@]}" >"$D/first.log" 2>&1
+  kill "$SERVER_PID"; wait "$SERVER_PID" 2>/dev/null
+  cp -a "$W" "$D/before"
+  # ... is what the server has when she comes back with her request open.
+  start_server
+  gd --quit-after 9000 -- --connect="$URL" "${C[@]}" --market-sell=964:5:80 --market-crash=asked >"$D/asked.log" 2>&1
+  grep -q "\[market\] test: crashing (asked)" "$D/asked.log" || fail "she asked for nothing"
+  kill -KILL "$SERVER_PID"; wait "$SERVER_PID" 2>/dev/null
+  rm -rf "$W"; mv "$D/before" "$W"
+  # (A folder where the new version would be written: every write of the world's file fails.)
+  mkdir "$W/core.json.tmp"
+  start_server
+  gd --quit-after 9000 -- --connect="$URL" "${C[@]}" >"$D/s.log" 2>&1 &
+  A=$!
+  wait_log "$D/s.log" "\[store\] Trouble" 300 || fail "she was not told of the disk"
+  # (Longer than it takes the server to try again.)
+  sleep 7
+  ! grep -q "\[store\] request" "$D/s.log" || fail "promised without a disk"
+  rmdir "$W/core.json.tmp"
+  wait_log "$D/s.log" "\[store\] request [0-9a-f]*: Done" 150 || fail "her request got no answer after the disk was back"
+  sed -n '/\[store\] Kept/,$p' "$D/s.log" | grep -q "asking again: 1 open" || echo "   (taken before the trouble showed)"
+  sleep 1
+  stop_client "$A"
+  kill "$SERVER_PID"; wait "$SERVER_PID" 2>/dev/null
+  T=$(market_total fd 964 fd-s) || fail "something is still open"
+  [ "$T" = "0 5" ] || fail "the save and the world do not add up: $T"
+  no_errors "$D/s.log" || fail "errors in the client"
+}
+
 # One player's turn at the market of stage market-crash ($C, $W): runs until the log says $3; with
 # a crash flag ($4) first until it dies, then the server is killed as well and both come back.
 market_turn() { # log at pattern "crash flag" client flags...
@@ -3863,7 +4903,7 @@ stage_market-input() {
   wait_log "$D/mb.log" "It is in the chest" 300 || fail "Bea put nothing up or in"
   # (She needn't be there.)
   stop_client "$B"
-  gd --quit-after 9000 -- "${C[@]}" --zone=hub --quest-at="$(hub_at market)" --name=Pat --quest-give=955:9 --market-coins=50 --input-script="$ROOT/scripts/input/market.txt" --profile=mi-a >"$D/ma.log" 2>&1
+  gd --quit-after 9000 -- "${C[@]}" --zone=hub --quest-at="$(hub_at market)" --name=Pat --quest-give=955:9 --market-coins=50 --speech-log --input-script="$ROOT/scripts/input/market.txt" --profile=mi-a >"$D/ma.log" 2>&1
   local L="$D/ma.log"
   grep -q "\[input\] done" "$L" || fail "the input script did not finish"
   grep -q "\[ui\] station opened: Market" "$L" || fail "Up at the stall did not open the market"
@@ -3871,19 +4911,68 @@ stage_market-input() {
   grep -q "On offer now for " "$L" || fail "the keyboard put nothing up"
   grep -q "\[ui\] Market: Now for " "$L" || fail "the mouse did not change the price"
   grep -q "\[ui\] station closed: Market" "$L" || fail "the gamepad did not close the market"
+  heard() { grep -qE "\[speech\] $1" "$L" || fail "not read aloud: $1"; }
+  heard "focus \| .*, shows [0-9]+ of 3, button"
+  heard "value \| [0-9]+ for [0-9]+ coins?$"
+  heard "value \| [0-9]+ coins?$"
+  heard "station \| Bought Red Tonic 4 times"
+  heard "station \| Now for [0-9]+ coins"
+  ! grep "unnamed focusable control" "$L" || fail "a control without a name"
   # The chest: Bea's things in it, a part of a stack put in, a gift for her while she is away.
   L="$D/mc.log"
-  gd --quit-after 9000 -- "${C[@]}" --zone=hub --quest-at="$(hub_at friends_chest)" --name=Pat --input-script="$ROOT/scripts/input/chest.txt" --profile=mi-a >"$L" 2>&1
+  gd --quit-after 9000 -- "${C[@]}" --zone=hub --quest-at="$(hub_at friends_chest)" --name=Pat --speech-log --input-script="$ROOT/scripts/input/chest.txt" --profile=mi-a >"$L" 2>&1
   grep -q "\[input\] done" "$L" || fail "the chest's input script did not finish"
   grep -q "\[ui\] Market: Took Starsteel Ore x5 from the chest" "$L" || fail "the gamepad took nothing from the chest"
   grep -q "\[ui\] Market: It is in the chest" "$L" || fail "the keyboard put nothing in"
   grep -q "\[ui\] Market: Left for them" "$L" || fail "no gift was left"
+  heard "value \| [0-9]+$"
+  heard "station \| It is in the chest"
+  ! grep "unnamed focusable control" "$L" || fail "a control without a name"
   ! grep "\[ui-check\]" "$L" | grep -v " 0 issue" || fail "layout issues at the chest"
   no_errors "$L" || fail "errors at the chest"
   L="$D/ma.log"
   ! grep "\[ui-check\]" "$L" | grep -v " 0 issue" || fail "layout issues"
   no_errors "$L" || fail "errors in the scripted client"
   no_errors "$D/mb.log" || fail "errors in Bea"
+}
+
+stage_market-one-hand() {
+  start_server
+  local C=(--connect="$URL" --invulnerable) h L K B
+  for h in left_keys right_keys left_pad right_pad; do
+    case "$h" in
+      left_keys) K=("Left hand (keys)" "key W" "key S" "key D" "key W" "key Space" "key E" "key Escape") ;;
+      right_keys) K=("Right hand (keys)" "key Up" "key Down" "key Right" "key Up" "key Enter" "key BracketRight" "key Backspace") ;;
+      left_pad) K=("Left half (gamepad)" "axis 1 -1.0 0.1" "axis 1 1.0 0.1" "axis 0 1.0 0.1" "axis 1 -1.0 0.1" "pad 9" "axis 4 1.0 0.1" "pad 4") ;;
+      right_pad) K=("Right half (gamepad)" "axis 3 -1.0 0.1" "axis 3 1.0 0.1" "axis 2 1.0 0.1" "axis 3 -1.0 0.1" "pad 0" "pad 10" "pad 1") ;;
+    esac
+    sed "s/@layout/${K[0]}/; s/^@open/${K[1]}/; s/^@down/${K[2]}/; s/^@right/${K[3]}/; s/^@up/${K[4]}/; s/^@ok/${K[5]}/; s/^@next/${K[6]}/; s/^@back/${K[7]}/" \
+      "$ROOT/scripts/input/one_hand_market.txt" >"$D/$h.txt"
+    settings_for "mo-$h" '{"access":{"asked":true}}'
+    L="$D/$h.log"
+    gd --quit-after 9000 -- "${C[@]}" --world="mo-$h" --zone=hub --quest-at="$(hub_at market)" --name=Pat --speech-log --input-script="$D/$h.txt" --profile="mo-$h" >"$L" 2>&1
+    grep -q "\[input\] done" "$L" || fail "$h: the script did not finish"
+    # 28 is the fair price of three tonics.
+    grep -q "\[speech\] value | 56 coins" "$L" || fail "$h: one press did not double the price"
+    grep -q "On offer now for 56 coins" "$L" || fail "$h: nothing was put up"
+    grep -q "\[ui\] station closed: Market" "$L" || fail "$h: no way out of the market"
+    ! grep "\[ui-check\]" "$L" | grep -v " 0 issue" || fail "$h: layout issues"
+    no_errors "$L" || fail "$h: errors in the run"
+  done
+  gd --quit-after 9000 -- "${C[@]}" --world=mo-t --zone=hub --name=Bravo --bot --route= --trade-test --profile=mo-b >"$D/bravo.log" 2>&1 &
+  B=$!
+  wait_log "$D/bravo.log" "zone welcome: zone=hub" || fail "Bravo did not get in"
+  L="$D/trade.log"
+  settings_for mo-t '{"access":{"asked":true}}'
+  gd --quit-after 9000 -- "${C[@]}" --world=mo-t --zone=hub --name=Pat --market-coins=5000 --speech-log --input-script="$ROOT/scripts/input/one_hand_trade.txt" --profile=mo-t >"$L" 2>&1
+  stop_client "$B"
+  grep -q "\[input\] done" "$L" || fail "the trade script did not finish"
+  sed -n '/\[input\] no$/,/\[input\] yes$/p' "$L" | grep -q "\[trade\] declined" || fail "Dash did not decline"
+  sed -n '/\[input\] yes$/,$p' "$L" | grep -q "\[trade\] accepted" || fail "Jump did not accept"
+  grep -q "\[speech\] value | steps of 100$" "$L" || fail "no larger step of the coins"
+  grep -q "\[speech\] value | Give 100 coins" "$L" || fail "one push did not add 100 coins"
+  sed -n '/\[input\] coins$/,$p' "$L" | grep -q "\[trade\] cancelled" || fail "no way out of the window"
+  no_errors "$L" || fail "errors in Pat"
 }
 
 # Where a thing of the hub's `place` lines stands, as --quest-at takes it.

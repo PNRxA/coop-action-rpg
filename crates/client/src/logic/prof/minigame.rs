@@ -999,6 +999,73 @@ mod tests {
         }
     }
 
+    /// The timing option slows a check's clock (`assist::check_dt`): the ideal player earns the
+    /// same, a shaky one wins at least as often.
+    #[test]
+    fn a_slower_clock_is_easier_and_pays_the_same() {
+        use crate::logic::assist::check_dt;
+        let play = |g: &mut MiniGame, timing: f32| {
+            // (One cut each time the plant opens. The bot alone would press at every tick: sixty
+            // cuts a second, and the longer an opening the more of them, so at the top tiers the
+            // slower clock took it less time.)
+            let mut cut = false;
+            for n in 0..20_000 {
+                let mut input = g.bot();
+                if let MiniGame::Cut(c) = &*g {
+                    cut &= c.ripe() >= c.threshold();
+                    input.primary &= !cut;
+                    cut |= input.primary;
+                }
+                let st = g.tick(check_dt(1.0 / 60.0, timing), input);
+                if st != Status::Running {
+                    return (st, n);
+                }
+            }
+            (Status::Failed("timeout"), 20_000)
+        };
+        for kind in [
+            GameKind::Strike,
+            GameKind::Cut,
+            GameKind::Reel,
+            GameKind::Pry,
+        ] {
+            for tier in 1..=MAX_TIER {
+                let quality = |timing| {
+                    let (mut q, mut ticks) = (0, 0);
+                    for seed in 1..20 {
+                        let (st, n) = play(&mut game(kind, tier, seed), timing);
+                        let Status::Done(o) = st else {
+                            panic!("{kind:?} {tier} x{timing}: {st:?}");
+                        };
+                        q += o.quality as i32;
+                        ticks += n;
+                    }
+                    (q / 19, ticks)
+                };
+                let (usual, slow) = (quality(1.0), quality(2.0));
+                assert!(
+                    (usual.0 - slow.0).abs() <= 8 && slow.1 > usual.1 * 3 / 2,
+                    "{kind:?} {tier}: (quality, ticks) {usual:?} {slow:?}"
+                );
+            }
+            // (`simulate_human` runs at the usual clock: at half of it the same hands are half as
+            // far off.)
+            for tier in 1..=MAX_TIER {
+                let won = |k: f32| {
+                    (1..60)
+                        .filter(|seed| {
+                            let mut g = game(kind, tier, *seed);
+                            let (st, _) = simulate_human(&mut g, 0.22 / k, 0.5 / k, *seed);
+                            matches!(st, Status::Done(_))
+                        })
+                        .count()
+                };
+                let (usual, slow) = (won(1.0), won(2.0));
+                assert!(slow >= usual, "{kind:?} {tier}: won {usual}, slower {slow}");
+            }
+        }
+    }
+
     #[test]
     fn mashing_does_worse_than_timing() {
         let mut worse = 0;

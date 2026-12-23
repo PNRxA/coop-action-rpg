@@ -7,7 +7,8 @@
 //!
 //! `--ui-tour-pad` shows gamepad prompts instead of keys (the gallery's pad variant);
 //! `--ui-tour-ui=125|150` runs it at that UI scale, `--ui-tour-large-text` with the larger
-//! font and `--ui-tour-contrast` with the high-contrast UI (each saved in the run's profile);
+//! font, `--ui-tour-largest-text` with the largest, `--ui-tour-plain-font` with the smooth
+//! typeface and `--ui-tour-contrast` with the high-contrast UI (each saved in the run's profile);
 //! `--ui-tour-only=a,b` runs only the named steps (and the ones they build on, [`needs`]);
 //! `--ui-tour-scale=N` captures the whole window (N x 640x360, set by the caller with
 //! `--resolution` and the saved window size) instead of the 640x360 view, through X11's
@@ -27,6 +28,7 @@ use coop_protocol::{EquipSlot, Rarity, StoreState};
 use super::Game;
 use super::menus::{Focus, Tab};
 use super::station::Screen;
+use crate::logic::access::Group;
 use crate::logic::companion::{Bond, bond};
 use crate::logic::items::Item;
 use crate::logic::stats::WeaponClass;
@@ -39,14 +41,21 @@ pub(crate) struct Fake {
     pub boss: Option<(String, i32, i32, u8, u8)>,
     /// The real bag while a step shows a made-up one.
     pub bag: Option<crate::logic::inventory::Inventory>,
-    /// The real weapon while the ranged steps wield theirs.
+    /// The real weapon while the ranged and magic steps wield theirs.
     pub weapon: Option<Option<crate::logic::items::Item>>,
     /// A made-up Lantern Trial tracker is on screen (the trial tick leaves it alone).
     pub trial: bool,
     /// The real companions (unlocks, records, who is out) while the tour shows made-up ones.
     pub companions: Option<Real>,
+    /// The real challenges and purse while the tour shows made-up ones.
+    pub challenges: Option<super::challenges::Real>,
     /// A made-up world event tracker is on screen (the event tick leaves it alone).
     pub event: bool,
+    /// The real bindings and the modifier's way, while a layout for one hand is shown.
+    pub controls: Option<(
+        crate::logic::bindings::Bindings,
+        crate::logic::prefs::HoldMode,
+    )>,
     /// Menus and windows show what they have online.
     pub online: bool,
     /// The real music, coins and lodging (it is given stands for instruments) while the tour
@@ -221,7 +230,7 @@ const FULL_PARTY: [(&str, &str); 11] = [
     ("Thistle", "chime_spires"),
 ];
 
-/// The item of the tour's ranged steps: the longest name of `class`, legendary (three affixes).
+/// The item of the tour's ranged and magic steps: the longest name of `class`, legendary (three affixes).
 fn ranged_item(g: &mut Game, class: WeaponClass) -> Option<Item> {
     let def = crate::logic::items::ITEM_DB
         .iter()
@@ -234,7 +243,7 @@ fn ranged_item(g: &mut Game, class: WeaponClass) -> Option<Item> {
     ))
 }
 
-/// Wields a ranged weapon of `class` (the real one comes back with [`unwield`]).
+/// Wields a ranged weapon or a focus of `class` (the real one comes back with [`unwield`]).
 fn wield(g: &mut Game, class: WeaponClass) {
     let Some(it) = ranged_item(g, class) else {
         return;
@@ -299,9 +308,9 @@ fn companions_made_up(g: &mut Game, some: bool) {
     g.character.appearance.style = style;
 }
 
-/// Made-up companions or music are shown: nothing may be saved now.
-pub(crate) fn made_up_companions() -> bool {
-    fake(|f| f.companions.is_some() || f.music.is_some())
+/// Made-up companions, challenges or music are shown: nothing may be saved now.
+pub(crate) fn made_up() -> bool {
+    fake(|f| f.companions.is_some() || f.challenges.is_some() || f.music.is_some())
 }
 
 /// Made-up music: every instrument, most sheets, two tunes of our own, one given.
@@ -360,6 +369,12 @@ fn music_friend(g: &Game, s: &mut super::Session) -> coop_protocol::PlayerId {
 
 /// The real music again, the made-up one put away.
 fn music_back(g: &mut Game) {
+    if let Some((controls, tap)) = fake(|f| f.controls.take()) {
+        crate::nodes::prefs::update_unsaved(|s| {
+            s.controls = controls;
+            s.access.ability_mod = tap;
+        });
+    }
     if fake(|f| f.music.is_none()) {
         return;
     }
@@ -416,6 +431,12 @@ fn music_press(actions: &[&str]) {
                 b.set_pressed(true);
                 b.upcast()
             }
+            Some(Bind::Axis { axis, positive }) => {
+                let mut m = godot::classes::InputEventJoypadMotion::new_gd();
+                m.set_axis(godot::global::JoyAxis::from_ord(i32::from(axis)));
+                m.set_axis_value(if positive { 1.0 } else { -1.0 });
+                m.upcast()
+            }
             _ => continue,
         };
         Input::singleton().parse_input_event(&ev);
@@ -438,6 +459,28 @@ fn music_guide(g: &mut Game, tune: &str, played: usize) {
     });
 }
 
+/// The strip with the bindings of one hand, in the full scale or with a tune to follow.
+fn music_one_hand(
+    g: &mut Game,
+    keys: crate::logic::bindings::Layout,
+    pad: crate::logic::bindings::Layout,
+    guide: bool,
+) {
+    music_play(g, crate::logic::music::Instrument::Lute, !guide, false);
+    crate::nodes::prefs::update_unsaved(|s| {
+        let was = (s.controls.clone(), s.access.ability_mod);
+        fake(|f| {
+            f.controls.get_or_insert(was);
+        });
+        keys.apply(&mut s.controls);
+        pad.apply(&mut s.controls);
+        s.access.ability_mod = crate::logic::prefs::HoldMode::Toggle;
+    });
+    if guide {
+        music_guide(g, "pells_last_price", 5);
+    }
+}
+
 fn music_page(g: &mut Game, page: super::music_book::Page, row: usize, give: bool) {
     music_play(g, crate::logic::music::Instrument::Lute, false, true);
     with_session(g, |g, s| g.music_book_tour(s, page, row, give));
@@ -449,9 +492,22 @@ fn companions_back(g: &mut Game) {
         (acct.cosmetics, acct.companions) = (cosmetics, companions);
         g.character.appearance.style = style;
     }
+    if let Some(real) = fake(|f| f.challenges.take()) {
+        g.challenges_tour_end(real);
+    }
 }
 
-/// A ranged skill's tree, its longest node text in the details column.
+/// Opens the challenge pages (or the board's tabs of them) with made-up challenges, tab `tab`,
+/// the row that holds `row` in focus.
+fn challenges(g: &mut Game, screen: Screen, tab: usize, row: &str) {
+    close_all(g);
+    let real = g.challenges_tour(true);
+    fake(|f| f.challenges = Some(real));
+    g.open_station_here(screen);
+    g.station_tour_focus(tab, row);
+}
+
+/// A ranged or magic skill's tree, its longest node text in the details column.
 fn ranged_tree(g: &mut Game, class: WeaponClass) {
     let id = crate::logic::skills::data::class_key(class);
     let Some(def) = crate::logic::skills::data::skills()
@@ -524,6 +580,14 @@ fn needs(name: &str) -> &'static [&'static str] {
             "menu_ranged_bag",
             "ranged_done",
         ],
+        "hud_hint_magic" => &["hud_hub", "magic_done"],
+        "menu_magic_bag" | "hud_hint_magic_busy" => &["hud_hub", "hud_hint_magic", "magic_done"],
+        n if n.starts_with("menu_magic_") => {
+            &["hud_hub", "hud_hint_magic", "menu_magic_bag", "magic_done"]
+        }
+        n if n.contains("_magic") || n == "magic_done" => {
+            &["hud_hub", "hud_hint_magic", "magic_done"]
+        }
         n if n.contains("_ranged") || n == "ranged_done" => {
             &["hud_hub", "hud_hint_ranged", "ranged_done"]
         }
@@ -563,9 +627,11 @@ fn world_page(g: &mut Game, state: StoreState, last: bool) {
 
 fn steps() -> Vec<Step> {
     use super::music_book::Page;
+    use crate::logic::bindings::Layout;
     use crate::logic::music::Instrument;
     vec![
         // -- front end --------------------------------------------------------------------
+        ("front_access_step", 40, |g| g.show_access_step("see")),
         ("front_title", 40, |g| g.show_title()),
         ("front_characters", 30, |g| g.show_character_select()),
         // (Nobody made yet, or the last one deleted.)
@@ -635,8 +701,22 @@ fn steps() -> Vec<Step> {
         ("settings_graphics", 20, |g| {
             g.settings_open_tab(super::settings::SettingsTab::Graphics)
         }),
-        ("settings_access", 20, |g| {
-            g.settings_open_tab(super::settings::SettingsTab::Access)
+        ("settings_access", 20, |g| g.access_tour(Group::Presets)),
+        ("settings_access_seeing", 20, |g| {
+            g.access_tour(Group::Seeing)
+        }),
+        ("settings_access_hearing", 20, |g| {
+            g.access_tour(Group::Hearing)
+        }),
+        ("settings_access_reading", 20, |g| {
+            g.access_tour(Group::Reading)
+        }),
+        ("settings_access_hands", 20, |g| g.access_tour(Group::Hands)),
+        ("settings_access_assist", 20, |g| {
+            g.access_tour(Group::Assist)
+        }),
+        ("settings_access_motion", 20, |g| {
+            g.access_tour(Group::Motion)
         }),
         ("settings_video_keep", 20, |g| {
             g.settings_open_tab(super::settings::SettingsTab::Video);
@@ -764,6 +844,9 @@ fn steps() -> Vec<Step> {
             g.open_station_here(Screen::Rack);
         }),
         ("station_rack_bow", 20, |g| g.station_tour_focus(0, "Bow")),
+        ("station_rack_censer", 20, |g| {
+            g.station_tour_focus(0, "Censer")
+        }),
         ("station_board", 30, |g| {
             close_all(g);
             // (A day whose board has a hunt: a new character's says why there is none yet.)
@@ -838,6 +921,67 @@ fn steps() -> Vec<Step> {
         ("station_camp", 30, |g| {
             close_all(g);
             g.open_station_here(Screen::Camp);
+        }),
+        // Challenges, made up: the longest words there are, rows of every kind.
+        ("station_challenges_soon", 30, |g| {
+            close_all(g);
+            let real = g.challenges_tour(false);
+            fake(|f| f.challenges = Some(real));
+            g.open_station_here(Screen::Challenges);
+        }),
+        ("station_challenges", 30, |g| {
+            challenges(g, Screen::Challenges, 0, "Defeat")
+        }),
+        ("station_challenges_live", 30, |g| {
+            challenges(g, Screen::Challenges, 0, "Defeat");
+            g.challenges_tour_live();
+        }),
+        ("station_challenges_done", 30, |g| {
+            challenges(g, Screen::Challenges, 0, "Go to")
+        }),
+        ("station_challenges_paid", 30, |g| {
+            challenges(g, Screen::Challenges, 0, "Make")
+        }),
+        ("station_challenges_late", 30, |g| {
+            challenges(g, Screen::Challenges, 0, "in a row")
+        }),
+        ("station_challenges_week", 30, |g| {
+            challenges(g, Screen::Challenges, 0, " + ")
+        }),
+        ("station_challenges_unpaid", 30, |g| {
+            challenges(g, Screen::Challenges, 0, "Hand in")
+        }),
+        ("station_challenges_bounty", 30, |g| {
+            challenges(g, Screen::Challenges, 0, "Bounty")
+        }),
+        ("station_challenges_trial", 30, |g| {
+            challenges(g, Screen::Challenges, 0, "bonus")
+        }),
+        ("station_challenges_sounding", 30, |g| {
+            challenges(g, Screen::Challenges, 0, "Sounding")
+        }),
+        ("station_shelf", 30, |g| {
+            challenges(g, Screen::Challenges, 1, "dye")
+        }),
+        ("station_shelf_poor", 30, |g| {
+            challenges(g, Screen::Challenges, 1, "Everlit")
+        }),
+        ("station_shelf_buy", 30, |g| {
+            challenges(g, Screen::Challenges, 1, "Pocket Almanac");
+            g.station_tour_choose();
+        }),
+        // The last rows: the badge, the title style, the furnishings.
+        ("station_shelf_badge", 30, |g| {
+            challenges(g, Screen::Challenges, 1, "badge")
+        }),
+        ("station_shelf_furnishing", 30, |g| {
+            challenges(g, Screen::Challenges, 1, "furnishing")
+        }),
+        ("station_board_challenges", 30, |g| {
+            challenges(g, Screen::Board, 1, "Defeat")
+        }),
+        ("station_board_shelf", 30, |g| {
+            challenges(g, Screen::Board, 2, "dye")
         }),
         ("map_world", 30, |g| {
             close_all(g);
@@ -1096,6 +1240,9 @@ fn steps() -> Vec<Step> {
         ("trade_window_ready", 20, |g| {
             with_session(g, |g, s| g.trade_tour(s, 2));
         }),
+        ("trade_window_coins", 20, |g| {
+            with_session(g, |g, s| g.trade_tour(s, 5));
+        }),
         ("trade_window_settling", 20, |g| {
             with_session(g, |g, s| g.trade_tour(s, 4));
         }),
@@ -1257,6 +1404,128 @@ fn steps() -> Vec<Step> {
             close_all(g);
             unwield(g);
         }),
+        // The same with a focus: the glow meter in its three states, tooltips, trees, stations.
+        ("hud_hint_magic", 300, |g| {
+            close_all(g);
+            fake(|f| *f = Fake::default());
+            wield(g, WeaponClass::Spindle);
+            g.hints_show("magic", true);
+        }),
+        ("hud_hint_magic_busy", 60, |g| {
+            fake(|f| {
+                f.party = (1..8).map(|i| party_row(i, "Bramblewick", None)).collect();
+                f.boss = Some(("The Lantern Colossus".into(), 3400, 5200, 2, 3));
+                f.event = true;
+            });
+            with_session(g, |_, s| Game::wev_tour_tracker(s, false));
+            g.hints_show("magic", true);
+        }),
+        ("hud_magic_calm", 20, |g| {
+            close_all(g);
+            fake(|f| *f = Fake::default());
+            with_session(g, |_, s| s.magic.tour_glow(35.0, 0.0));
+        }),
+        ("hud_magic_bright", 20, |g| {
+            with_session(g, |_, s| s.magic.tour_glow(85.0, 0.0));
+        }),
+        ("hud_magic_guttered", 20, |g| {
+            with_session(g, |_, s| s.magic.tour_glow(100.0, 1.6));
+        }),
+        // The widest meter (most pips) beside a world event, a full party and level-ups.
+        ("hud_event_magic", 60, |g| {
+            close_all(g);
+            fake(|f| {
+                f.event = true;
+                f.party = full_party();
+            });
+            with_session(g, |_, s| {
+                s.magic.tour_glow(85.0, 0.0);
+                Game::wev_tour_tracker(s, false);
+                s.skills
+                    .toasts
+                    .level_up("Stride", "stride", 7, "Tree point");
+            });
+        }),
+        ("hud_dialogue_magic", 90, |g| {
+            close_all(g);
+            with_session(g, |g, s| {
+                g.quests_talk_to(s, "wick");
+                s.quests.tour_dialogue(true);
+            });
+        }),
+        ("menu_magic_bag", 30, |g| {
+            close_all(g);
+            let real = g.character.bag.clone();
+            fake(|f| {
+                f.bag.get_or_insert(real);
+            });
+            for c in [WeaponClass::Censer, WeaponClass::Wisplamp] {
+                if let Some(it) = ranged_item(g, c) {
+                    let _ = g.character.bag.add(it);
+                }
+            }
+            let at = g.character.bag.iter().find(|(_, it)| {
+                it.def().and_then(|d| d.weapon_class()) == Some(WeaponClass::Censer)
+            });
+            let at = at.map_or(0, |(i, _)| i);
+            g.open_menu(Tab::Inventory);
+            g.menu_focus(super::menus::Focus::Bag(at));
+        }),
+        ("menu_magic_worn", 20, |g| {
+            g.menu_focus(super::menus::Focus::Equip(EquipSlot::Weapon))
+        }),
+        ("menu_magic_character", 20, |g| {
+            g.menu_set_tab(Tab::Character)
+        }),
+        ("menu_magic_tree_wisplamp", 20, |g| {
+            ranged_tree(g, WeaponClass::Wisplamp)
+        }),
+        ("menu_magic_tree_spindle", 20, |g| {
+            ranged_tree(g, WeaponClass::Spindle)
+        }),
+        ("menu_magic_tree_censer", 20, |g| {
+            ranged_tree(g, WeaponClass::Censer)
+        }),
+        ("menu_magic_kit", 20, |g| g.menu_set_tab(Tab::Abilities)),
+        ("station_magic_craft", 30, |g| {
+            close_all(g);
+            g.open_station_here(Screen::Forge);
+            g.station_tour_focus(0, "Wisplamp");
+        }),
+        ("station_magic_upgrade", 20, |g| {
+            g.station_tour_focus(1, "Spindle")
+        }),
+        ("station_magic_reroll", 20, |g| {
+            g.station_tour_focus(2, "Censer")
+        }),
+        ("station_magic_buy", 20, |g| {
+            close_all(g);
+            g.open_station_here(Screen::Shop);
+            g.station_tour_focus(0, "Training Wisplamp");
+        }),
+        ("station_magic_items", 20, |g| {
+            close_all(g);
+            for d in crate::logic::items::ITEM_DB {
+                if d.weapon_class().is_some_and(|c| c.is_magic()) {
+                    g.account().compendium.items.insert(d.id);
+                    g.account().compendium.looks.extend(d.visual);
+                }
+            }
+            g.open_station_here(Screen::Compendium);
+            g.station_tour_focus(1, "Wisplamp");
+        }),
+        ("station_magic_looks", 20, |g| {
+            g.station_tour_focus(2, "Censer")
+        }),
+        ("dressing_magic", 30, |g| {
+            close_all(g);
+            g.open_dressing(false);
+            g.dressing_set_tab(super::dressing::DTab::Weapon, 0);
+        }),
+        ("magic_done", 10, |g| {
+            close_all(g);
+            unwield(g);
+        }),
         // Instruments: the strip with keys down in both scales, a drum, with company; following a
         // tune; the tune book's pages; Jory's shelf.
         ("music_strip", 40, |g| {
@@ -1281,6 +1550,19 @@ fn steps() -> Vec<Step> {
         ("music_strip_guide", 60, |g| {
             music_play(g, Instrument::Fiddle, false, false);
             music_guide(g, "pells_last_price", 5);
+        }),
+        // One hand: fewer keys, what taps left on in words, and which octave the tune asks for.
+        ("music_strip_left", 60, |g| {
+            music_one_hand(g, Layout::LeftHand, Layout::LeftPad, false);
+            music_press(&["music_sharp", "note_10", "note_pad_3"]);
+        }),
+        ("music_strip_left_guide", 60, |g| {
+            music_one_hand(g, Layout::LeftHand, Layout::LeftPad, true);
+            music_press(&["music_up"]);
+        }),
+        ("music_strip_right_guide", 60, |g| {
+            music_one_hand(g, Layout::RightHand, Layout::RightPad, true);
+            music_press(&["music_down"]);
         }),
         // To the beat, a bar and more after it began.
         ("music_strip_guide_beat", 420, |g| {
@@ -1427,19 +1709,25 @@ impl Game {
             // The audit at each UI scale / text size / contrast (smoke stage `ui-audit`).
             let ui = arg("--ui-tour-ui=").and_then(|v| v.parse::<u16>().ok());
             let large = arg("--ui-tour-large-text").is_some();
+            let largest = arg("--ui-tour-largest-text").is_some();
+            let plain = arg("--ui-tour-plain-font").is_some();
             let contrast = arg("--ui-tour-contrast").is_some();
             crate::nodes::prefs::update(|s| {
                 if let Some(ui) = ui {
                     s.video.ui_scale = ui;
                 }
-                s.video.large_text = large;
+                s.video.large_text = large || largest;
+                s.access.largest_text = largest;
+                s.access.plain_font = plain;
                 s.access.high_contrast = contrast;
             });
             let v = crate::nodes::prefs::get();
             godot_print!(
-                "[ui-tour] started (UI {}%, large text {}, high contrast {})",
+                "[ui-tour] started (UI {}%, large text {}, largest {}, plain font {}, high contrast {})",
                 v.video.ui_scale,
                 v.video.large_text,
+                v.access.largest_text,
+                crate::nodes::theme::plain(),
                 v.access.high_contrast
             );
         }
@@ -1519,6 +1807,22 @@ impl Game {
                 let drawn = self.session.as_ref().map(|s| s.music.strip_issues());
                 for i in drawn.into_iter().flatten() {
                     godot_print!("[ui-check] {name}: strip: {i}");
+                    t.issues += 1;
+                }
+                // (Grown, the feed reaches where the camera puts whoever plays.)
+                let over = self.session.as_ref().and_then(|s| {
+                    let me = Rect2::from_components(
+                        s.music.feet.x - 10.0,
+                        s.music.feet.y - 40.0,
+                        20.0,
+                        40.0,
+                    );
+                    s.rpg.hud.feed_box().filter(|f| f.intersects(me))
+                });
+                if let Some(f) = over
+                    && crate::nodes::display::ui_scale() > 1.0
+                {
+                    godot_print!("[ui-check] {name}: the feed {f:?} covers the player");
                     t.issues += 1;
                 }
             }

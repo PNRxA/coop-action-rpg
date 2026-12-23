@@ -131,6 +131,9 @@ pub struct Character {
     /// Lodgings: furnishings owned, the room's arrangement, the door, the guest book. A
     /// defaulted field within save v5 (older saves load with the starter room).
     pub lodging: crate::logic::lodging::LodgingSave,
+    /// Daily and weekly challenges: the sets and how far they are. A defaulted field within
+    /// save v5 (older saves load with none).
+    pub challenges: crate::logic::challenges::CharChallenges,
     /// Instruments, sheets and tunes (`logic/music`). A defaulted field within save v5 (older
     /// saves load with none).
     pub music: crate::logic::music::MusicSave,
@@ -179,6 +182,7 @@ impl Character {
             hints: crate::logic::hints::HintSave::default(),
             trials: crate::logic::trials::TrialSave::default(),
             lodging: crate::logic::lodging::LodgingSave::default(),
+            challenges: crate::logic::challenges::CharChallenges::default(),
             music: crate::logic::music::MusicSave::default(),
         };
         for def in [101, 301, 401] {

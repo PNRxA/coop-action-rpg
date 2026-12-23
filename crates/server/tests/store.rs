@@ -149,11 +149,15 @@ impl Client {
     }
 
     async fn recv(&mut self) -> ServerMsg {
+        self.recv_in(5).await
+    }
+
+    async fn recv_in(&mut self, secs: u64) -> ServerMsg {
         loop {
             if let Some(m) = self.pending.pop_front() {
                 return m;
             }
-            let f = tokio::time::timeout(Duration::from_secs(5), self.ws.next())
+            let f = tokio::time::timeout(Duration::from_secs(secs), self.ws.next())
                 .await
                 .expect("timed out")
                 .expect("ended")
@@ -208,6 +212,31 @@ impl Client {
         self.send(ClientMsg::AskWorld).await;
         self.until(|m| matches!(m, ServerMsg::WorldPage(_)).then_some(()))
             .await;
+    }
+
+    /// Everything done so far, `zone` too, is on the disk and nothing is waiting to be written.
+    async fn written(&mut self, dir: &Path, zone: &str) {
+        self.send(put(99, 1, Place::Shared("quiet".into()))).await;
+        assert_eq!(self.answer(99).await, StoreAnswer::Done);
+        let file = dir.join(format!("worlds/w-w/zones/z-{zone}.json"));
+        for _ in 0..100 {
+            if file.exists() {
+                return;
+            }
+            tokio::time::sleep(Duration::from_millis(50)).await;
+        }
+        panic!("{} was never written", file.display());
+    }
+
+    /// What comes until the server says that it saves again (it tries every 5 s).
+    async fn until_kept(&mut self) -> Vec<ServerMsg> {
+        let mut heard = Vec::new();
+        loop {
+            match self.recv_in(12).await {
+                ServerMsg::StoreChanged(i) if i.state == StoreState::Kept => return heard,
+                m => heard.push(m),
+            }
+        }
     }
 
     async fn page(&mut self) -> WorldPage {
@@ -548,6 +577,9 @@ async fn a_full_disk_is_told_and_nothing_is_promised() {
     let mut b = Client::join(&s, 2).await;
     a.enter("cave").await;
     b.enter("cave").await;
+    // (Else what entering left to write may be the first to fail, and a request that comes after
+    // that isn't taken: the next test.)
+    a.written(&dir.0, "cave").await;
     breaker(true);
     a.send(put(5, 40, Place::Shared("chest".into()))).await;
     a.until(|m| {
@@ -590,6 +622,151 @@ async fn a_full_disk_is_told_and_nothing_is_promised() {
     .await
     .unwrap();
     assert_eq!(answer, StoreAnswer::Done);
+    s.stop().await;
+}
+
+/// Requests that come while the disk refuses get no answer at all. Asked again when the server
+/// says that it saves (what the client does), each is carried out, once; one that was taken
+/// before the trouble showed is answered without that.
+#[tokio::test]
+async fn what_was_asked_during_disk_trouble_is_done_when_asked_again() {
+    let ask = |id, item: &str, coins, op| {
+        let items = (!item.is_empty()).then(|| item.to_owned());
+        let give = Goods {
+            items: items.into_iter().collect(),
+            coins,
+        };
+        ClientMsg::Store(StoreReq { id, give, op })
+    };
+    let money = |coins| Goods {
+        items: vec![],
+        coins,
+    };
+    let trouble =
+        |m| matches!(m, ServerMsg::StoreChanged(i) if i.state == StoreState::Trouble).then_some(());
+    let chest = Place::Shared("chest".into());
+    let dir = Dir::new("asked-again");
+    let store = Store::open(Config::new(&dir.0)).unwrap();
+    let breaker = store.breaker();
+    let s = Server::start_with(Some(store)).await;
+    let mut a = Client::join(&s, 1).await;
+    let mut b = Client::join(&s, 2).await;
+    let (aid, bid) = (a.welcome.who, b.welcome.who);
+    a.enter("cave").await;
+    b.enter("cave").await;
+    // A listing to buy and a delivery to confirm.
+    a.send(ask(1, "hat", 0, StoreOp::MarketList { price: 30 }))
+        .await;
+    assert_eq!(a.answer(1).await, StoreAnswer::Done);
+    a.send(ClientMsg::MarketLook { watch: false }).await;
+    let hat = a
+        .until(|m| match m {
+            ServerMsg::Market(v) => Some(v.goods[0].id),
+            _ => None,
+        })
+        .await;
+    b.send(put(2, 5, Place::Player(aid))).await;
+    let held = a
+        .until(|m| match m {
+            ServerMsg::Shelf { held, .. } if !held.is_empty() => Some(held[0].id),
+            _ => None,
+        })
+        .await;
+    let from = Place::Player(aid);
+    a.send(ask(3, "", 0, StoreOp::Take { from, held })).await;
+    let parcel = a.delivery().await.id;
+    a.written(&dir.0, "cave").await;
+
+    breaker(true);
+    a.send(put(10, 40, chest.clone())).await;
+    a.until(trouble).await;
+    b.until(trouble).await;
+    let trade = |peer, want| StoreOp::Trade {
+        trade: 77,
+        peer,
+        want: money(want),
+    };
+    let of_a = [
+        put(11, 41, chest.clone()),
+        ask(12, "ore", 0, StoreOp::MarketList { price: 80 }),
+        ask(13, "", 3, trade(bid, 7)),
+        ClientMsg::StoreConfirm { ids: vec![parcel] },
+    ];
+    let of_b = [
+        ask(14, "", 7, trade(aid, 3)),
+        ask(15, "", 30, StoreOp::MarketBuy { listing: hat }),
+    ];
+    let quiet = |m| match m {
+        ServerMsg::StoreAnswer { .. }
+        | ServerMsg::Delivery(_)
+        | ServerMsg::DeliveriesDone { .. } => panic!("promised without a disk: {m:?}"),
+        ServerMsg::WorldPage(_) => Some(()),
+        _ => None,
+    };
+    for (c, msgs) in [(&mut a, &of_a[..]), (&mut b, &of_b[..])] {
+        for m in msgs {
+            c.send(m.clone()).await;
+        }
+        c.send(ClientMsg::AskWorld).await;
+        c.until(quiet).await;
+    }
+    breaker(false);
+    let answers = |heard: Vec<ServerMsg>| -> Vec<(u64, StoreAnswer)> {
+        heard
+            .into_iter()
+            .filter_map(|m| match m {
+                ServerMsg::StoreAnswer { id, answer } => Some((id, answer)),
+                _ => None,
+            })
+            .collect()
+    };
+    assert_eq!(answers(a.until_kept().await), [(10, StoreAnswer::Done)]);
+    assert_eq!(answers(b.until_kept().await), []);
+    // (Twice: the second time changes nothing.)
+    for _ in 0..2 {
+        for (c, msgs) in [(&mut a, &of_a[..]), (&mut b, &of_b[..])] {
+            for m in msgs {
+                c.send(m.clone()).await;
+            }
+        }
+    }
+    // What each hears, until there is nothing it still waits for.
+    async fn hears(c: &mut Client, mut ids: Vec<u64>, mut tags: Vec<&str>, mut confirmed: bool) {
+        while !(ids.is_empty() && tags.is_empty() && confirmed) {
+            match c.recv().await {
+                ServerMsg::StoreAnswer { id, answer } => {
+                    assert_eq!(answer, StoreAnswer::Done, "{id}");
+                    ids.retain(|i| *i != id);
+                }
+                ServerMsg::Delivery(d) => tags.retain(|t| *t != d.tag),
+                ServerMsg::DeliveriesDone { .. } => confirmed = true,
+                _ => {}
+            }
+        }
+    }
+    hears(&mut a, vec![11, 12, 13], vec!["trade"], false).await;
+    hears(&mut b, vec![14, 15], vec!["trade", "market/bought"], true).await;
+    a.send(ClientMsg::StoreLook {
+        place: chest.clone(),
+        watch: false,
+    })
+    .await;
+    let held = a
+        .until(|m| match m {
+            ServerMsg::Shelf { place, held } if place == chest => Some(held),
+            _ => None,
+        })
+        .await;
+    let coins: Vec<_> = held.iter().map(|h| h.goods.coins).collect();
+    assert_eq!(coins, [40, 41], "each once");
+    a.send(ClientMsg::MarketLook { watch: false }).await;
+    let market = a
+        .until(|m| match m {
+            ServerMsg::Market(v) => Some(v),
+            _ => None,
+        })
+        .await;
+    assert_eq!((market.goods.len(), market.coins), (1, 30), "each once");
     s.stop().await;
 }
 

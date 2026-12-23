@@ -1,0 +1,83 @@
+# Smoke stage "music-one-hand", the left half of a gamepad: an instrument taken out, played and put away, one input at a time.
+layout Left half (gamepad)
+wait 3
+state start
+# Running on by itself: it stops when the instrument comes out.
+axis 0 1.0 0.1
+wait 0.5
+state running
+pad 4
+wait 0.6
+axis 1 1.0 0.1
+wait 0.3
+focus
+pad 9
+wait 0.5
+state out
+wait 0.8
+state standing
+log the notes
+pad 12
+wait 0.2
+pad 13
+wait 0.2
+pad 11
+wait 0.2
+pad 14
+wait 0.2
+pad 9
+wait 0.2
+axis 4 1.0 0.1
+wait 0.3
+state played
+# The octave stays after a tap; the other way goes straight over.
+axis 1 -1.0 0.1
+wait 1.0
+state latched
+pad 12
+wait 0.2
+axis 1 1.0 0.1
+wait 0.2
+pad 12
+wait 0.3
+state other
+axis 1 1.0 0.1
+wait 0.3
+state unlatched
+pad 12
+wait 0.2
+log the rest
+axis 0 1.0 0.1
+wait 0.2
+state full
+axis 0 1.0 0.1
+wait 0.2
+axis 0 -1.0 0.1
+wait 0.3
+state beat
+axis 0 -1.0 0.1
+wait 0.2
+axis 0 -1.0 0.1
+wait 0.2
+axis 0 -1.0 0.1
+wait 0.2
+state no-beat
+pad 7
+wait 0.5
+state book
+pad 4
+wait 0.4
+state book-closed
+# Put away with a note held, on the input of Attack or Jump in play: neither happens.
+paddown 9
+wait 0.2
+pad 4
+wait 0.6
+state away
+padup 9
+wait 0.6
+state after
+axis 0 1.0 0.4
+wait 0.2
+state moved
+quit

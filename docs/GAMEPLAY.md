@@ -74,15 +74,16 @@ conveyors, breakables and moving platforms.
 
 ## RPG layer
 
-- **Skills**: everything you do trains one of 27 skills, each levelling 1-50 with its own tree.
+- **Skills**: everything you do trains one of 30 skills, each levelling 1-50 with its own tree.
   **Combat level** (weapon, Barkhide, Emberlore) drives enemy and loot scaling and what others
   see; **Total level** (the sum) unlocks relic slots. Character menu -> Skills. Full details in
   [SKILLS.md](SKILLS.md).
 - **Stats**: Max HP, Attack, Defence, Move speed, Crit chance, Dash cooldown, from gear and
   skill trees (no automatic growth). How gear adds up: [Gear stats](#gear-stats).
 - **Weapons** come in 8 melee classes (short blade, long blade, hammer, spear, dagger, axe, staff,
-  scythe) that change hitbox reach, swing speed, damage and knockback, and 3 ranged ones (bow,
-  arbalest, sling: [RANGED.md](RANGED.md)). Wick gives everyone one training
+  scythe) that change hitbox reach, swing speed, damage and knockback, 3 ranged ones (bow,
+  arbalest, sling: [RANGED.md](RANGED.md)) and 3 focuses that cast (wisplamp, spindle, censer:
+  [MAGIC.md](MAGIC.md)). Wick gives everyone one training
   weapon of their choice after the first quest ([QUESTS.md](QUESTS.md#wicks-training-rack)), Pell sells
   every class from level 1 (they sell back for a coin or two and salvage into one scrap bundle); all classes drop, are forged in six tiers and train a skill of their own.
 - **Loot** is rolled per player (instanced): kills and treasure chests pop out coins, gear,
@@ -111,8 +112,8 @@ keyboard and gamepad navigable (Esc / B backs out), and pause the game only in s
   in the same world see the same stock (base item and item level adapt to each viewer's level);
   sell anything (a share of its value, by rarity and item level); buy back the last 6 things you
   sold at the price you got. **Cosmetics**: 28 merchant dyes and every gear look as an
-  appearance-only unlock, shared by all your characters (65 dyes in total; the rest come from
-  forge recipes, compendium milestones and quests).
+  appearance-only unlock, shared by all your characters (68 dyes in total; the rest come from
+  forge recipes, compendium milestones, quests and the glint shelf).
 - **Forge**: data-driven recipes (`crates/client/data/recipes.json`: brews, refined materials,
   gear made at your level, gem dyes); **upgrade** gear +1 to +10 (each +1 raises the item level;
   coins + tier ore, rising cost); **reroll** one affix into a different stat; **salvage** gear
@@ -128,10 +129,14 @@ keyboard and gamepad navigable (Esc / B backs out), and pause the game only in s
   XP and a material. Hunts are only posted for foes that live in zones this character has
   visited (at least two of the kind there); the notice names up to three of those places. Before
   the first road out of town the notice says that instead. Whoever has been everywhere gets the
-  plain draw; a bounty already taken stays as it was.
+  plain draw; a bounty already taken stays as it was. Its other
+  tabs are the [daily and weekly challenges](CHALLENGES.md) and the glint shelf.
 - **Compendium** (character menu -> Compendium): companions met, items found, gear looks and dyes, foes
   defeated, zones found, milestones with permanent rewards (dyes, titles, stash rows, coins) and
   **titles** (pick one on the character sheet; they show under your nameplate).
+- **Challenges** (character menu -> Challenges, or the Bounty Board): three small goals a day and three
+  bigger ones a week, picked to suit the character, for coins, a material and glints, which buy looks:
+  [CHALLENGES.md](CHALLENGES.md).
 - **Materials** drop by enemy kind (`enemies.json` ids, with tables for every kind including
   those not yet in the game), by zone biome, plus rare gems; zone levels scale kill XP and loot
   level.
@@ -261,7 +266,13 @@ tables to the rule.
   and floors, harder each time, and come back if they skipped before they hit; full draw
   **Shatterstone** (bursts). They kill about as fast as melee weapons; a boss's thick
   hide takes only part of a shot; nothing bounces you off a down-shot.
-- **Relics** (`godot/data/relics.json`, 43; the Galewell's six: Stormcrest Quill (a second air
+- **Focuses** cast, and casting makes them glow: from 60 on every cast does more, at 100 the focus goes dark for
+  two seconds, and the special pours the glow out, stronger the more there was. Wisplamp: hold and
+  steer a wisp through foes; let go in the gold, **Wispburst**. Spindle: needles tie knots, knotted foes feel each other's needles;
+  **Drawtight** pulls them together. Censer: coals leave burning ground; **Flare-up** sets it all off.
+  Foes they hit are **limned**: the next blow that isn't a focus's (a friend's, or any ability) does 60 % more and cools the
+  caster. Details: [MAGIC.md](MAGIC.md).
+- **Relics** (`godot/data/relics.json`, 47; the Galewell's six: Stormcrest Quill (a second air
   dash and +30% airborne damage for less Max HP), Soughing Gill (kindle while airborne), Galeglass
   Lens (gusts and inhales barely move you), Cairn Heart (Defence and thorns, slower), Shrike Talon
   (haste after kills, harder crits), Lantern-Line Knot (a co-op aura of Defence and regen, fast
@@ -347,7 +358,7 @@ tables to the rule.
     (strike it down).
 - Every attack is telegraphed (red pulse + warning mark, at least 0.35 s) with fixed timings;
   down-slash pogo works on all of them.
-- **Shot from afar** (bow, arbalest, sling) a foe is roused: walkers come running, Shellgrubs and
+- **Shot from afar** (bow, arbalest, sling, or cast at with a focus) a foe is roused: walkers come running, Shellgrubs and
   Driplurks spring up to a ledge, spitters, Cinderpots, Inkcuttles and the Ferrymaster answer at
   two to three times their range. Who can't get to you backs off behind a pale ward (far shots do a
   quarter) and tries again. Shots flatter than 45 degrees ring off an Anvilback's slab, lobbed stones
@@ -595,6 +606,44 @@ before the cap pay far more for a bounty (`reward_coins_late`): they stand for e
   danger), the Party window (P: travel to a player anywhere after a short channel, trade face
   to face), world events every 15 minutes, and combos that train Kinship. Details:
   [COOP.md](COOP.md).
+
+## Assist options
+
+Settings, Access (`logic/access.rs`); rules in `logic/assist.rs`, glue in `nodes/game/assist.rs`. They
+change the player's **own** character on the player's own client. Defaults are the usual game.
+
+| Option | Does | Limits |
+| --- | --- | --- |
+| Damage taken (100 / 75 / 50 / 25 / 10%) | What a foe does to you: its body, attacks, shots, a boss's beam, and the burn or poison they leave. Applied once, after defence and shells. | A blow that does damage does at least 1. Knock-back, the safe second after a hit and stagger are the usual ones. |
+| Hazards (100 / 50 / 0%) | What the level does to you: thorns, spikes, steam vents and their burn, the gloom of the Gloam Crossing. | At 0% spikes and vents still throw you back. Falling out of a level never cost anything, deep water neither. |
+| Time to react (100 / 150 / 200 / 300%) | That much longer: late and early jumps, early attacks and shots, combos, a dash's protection, the deflect window, a down-slash's bounce, the wait before a held Up talks instead of aiming, a tap of Up (pet) or Ping, the grace before the gloom bites. The checks of the trades and the focus hit run that much slower. | A dash's protection ends at least 0.08 s before the next dash (0.37 s with the usual cooldown); the deflect window ends with the swing. No speed, height or dash length changes. |
+| Foes' wind-ups (100 / 125 / 150%) | Foes and bosses stay in their wind-up longer: pose, rim, marks and floor warnings with it. | Only alone in the zone. When somebody comes in, the next wind-up is the usual length. The Counterpoise's tip and a blinker's step (no strikes) keep their length: sound and picture are made to it. |
+| Aim help (Off / Normal / Strong) | How far off the aim a shot is still drawn to a foe: not at all; the family's cone (9-16 degrees); twice that, at least 24, so that one of the eight directions of the keys always finds it. | Strong also turns a slash to a foe right behind you if no direction is held and nobody is in front. |
+
+**Never touched:** what other players see, take, hit or earn; foes' health, damage, speed, XP and
+loot; coins, quality and XP of a check; shared clocks (vents, gusts, tides, platforms), shots in
+flight, bleed-out, trades and votes, the plate latches and tether windows of the trials. Nothing is
+sent about the options: friends see the health you really have, in the party list too.
+
+Training and rewards stay whole: Barkhide learns from a foe's blow, and thorns relics answer it, as
+if it had hit in full. A hazard teaches only what it really cost, or a bed of spikes at 0% would
+train whoever stands in it. Trials and the Sounding allow every option: their records are each
+character's own, there is no table to compare them on.
+
+Measured with the preset "More time to react" (half damage and hazards, 200% time, 150% wind-ups,
+strong aim help): `SKILL=novice BOSSES=colossus RUNS=3 SETTINGS=<file> scripts/boss_measure.sh`, the
+weak pilot against the Lantern Colossus at level 30, 15 minutes of game time, seeds 1-3.
+
+| | Won | Attempts per run | Winning fight | Boss's health left at best |
+| --- | --- | --- | --- | --- |
+| Usual game | 0 of 3 | 6, 6, 6 | - | 27%, 14%, 20% |
+| Preset | 3 of 3 | 1, 1, 1 | 3:40, 4:02, 3:54 | - |
+| The same without the damage options | 3 of 3 | 1, 2, 1 | 3:42, 3:36, 3:54 | - |
+
+Three runs a row are few, and the same seed doesn't play out the same twice. Here the longer windows and wind-ups alone were enough to win.
+
+`--assist-log` prints every wind-up's length and `[assist] Blow: 14 -> 7` lines tell what was eased
+(only with an option on). Smoke stages `assist` and `assist-coop`.
 
 ## HUD and social
 

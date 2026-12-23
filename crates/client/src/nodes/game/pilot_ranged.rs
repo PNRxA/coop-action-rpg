@@ -1,15 +1,16 @@
-//! `--pilot` with a ranged weapon (`--weapon=bow|arbalest|sling`): the character it plays, what a
-//! shooter sees beyond `pilot.rs`'s view, its part of the report. Decisions:
-//! `logic/pilot/archer.rs`.
+//! `--pilot` with a ranged weapon or a focus (`--weapon=bow|arbalest|sling|wisplamp|spindle|censer`):
+//! the character it plays, what a shooter sees beyond `pilot.rs`'s view, its part of the report.
+//! Decisions: `logic/pilot/archer.rs`, `mage.rs`.
 
 use godot::prelude::*;
 
 use super::{Game, Session};
 use crate::logic::enemy_ai::{EnemyBrain, Mode};
 use crate::logic::kit::data::{AbilityKind, kit};
+use crate::logic::magic;
 use crate::logic::math::{Rect, V2};
 use crate::logic::pilot::{Arms, Stats, View, archer, preset};
-use crate::logic::ranged::{self, Tune};
+use crate::logic::ranged;
 use crate::logic::stats::WeaponClass;
 
 /// `X,Y` of `--pilot-perch`.
@@ -36,12 +37,21 @@ pub(super) struct Habits {
     /// Of the fight, on the perch asked for.
     perched_t: f32,
     since_dash: f32,
+    /// With a focus: of the fight, the glow in the gold, gone out, something lit; how often it
+    /// went out.
+    bright_t: f32,
+    dark_t: f32,
+    lit_t: f32,
+    gutters: u32,
+    dark: bool,
 }
 
 impl Habits {
     pub(super) fn watch(&mut self, s: &Session, v: &View, st: &Stats, perch: Option<V2>) {
-        let Some(def) = v.ranged.and_then(|w| ranged::ranged(w.class)) else {
-            return;
+        let made = match (v.ranged.and_then(|w| ranged::ranged(w.class)), &v.magic) {
+            (Some(def), _) => st.shots + if def.draw_to_loose { 0 } else { st.full },
+            (None, Some(_)) => st.shots,
+            _ => return,
         };
         self.since_shot += v.dt;
         self.since_dash += v.dt;
@@ -51,7 +61,6 @@ impl Habits {
             self.since_dash = 0.0;
         }
         self.dashing = dashing;
-        let made = st.shots + if def.draw_to_loose { 0 } else { st.full };
         let new = made - self.counted;
         self.counted = made;
         if new > 0 {
@@ -70,12 +79,47 @@ impl Habits {
             if v.on_floor && v.vel.x.abs() < 5.0 {
                 self.still_t += v.dt;
             }
+            if let Some(w) = &v.magic {
+                self.bright_t += if !w.dark && w.glow >= w.bright_from {
+                    v.dt
+                } else {
+                    0.0
+                };
+                self.dark_t += if w.dark { v.dt } else { 0.0 };
+                self.lit_t += if w.lights > 0 { v.dt } else { 0.0 };
+            }
         }
+        let dark = v.magic.as_ref().is_some_and(|w| w.dark);
+        self.gutters += u32::from(dark && !self.dark);
+        self.dark = dark;
     }
 
     pub(super) fn report(&self, s: &Session, st: &Stats) {
-        let Some(w) = s.ranged.state() else { return };
         let share = |n: u32| n as f32 / self.shots.max(1) as f32;
+        let of = |t: f32| t / self.fight_t.max(0.1);
+        if let Some(w) = s.magic.state() {
+            // (What the casts hit is in the log: `scripts/ranged_report.py`.)
+            godot_print!(
+                "[pilot] magic: weapon={:?} casts={} specials={} dashes={} evades={} gave_up={} fight_secs={:.0} airborne={:.2} dash_every={:.1} still={:.2} bright={:.2} dark={:.2} lit={:.2} gutters={} gutters_min={:.2}",
+                w.class,
+                st.shots,
+                st.full,
+                st.dashes,
+                st.evades,
+                st.gave_up,
+                self.fight_t,
+                share(self.airborne),
+                self.fight_t / self.dashes.max(1) as f32,
+                of(self.still_t),
+                of(self.bright_t),
+                of(self.dark_t),
+                of(self.lit_t),
+                self.gutters,
+                self.gutters as f32 * 60.0 / self.fight_t.max(1.0)
+            );
+            return;
+        }
+        let Some(w) = s.ranged.state() else { return };
         godot_print!(
             "[pilot] ranged: weapon={:?} shots={} full={} dashes={} evades={} gave_up={} fight_secs={:.0} airborne={:.2} fleet={:.2} dash_every={:.1} still={:.2} perched={:.2}",
             w.class,
@@ -112,11 +156,14 @@ impl Game {
 
     /// What a shooter sees around it: the walls in range, how far its abilities get.
     pub(super) fn pilot_arms(&self, s: &Session, me: V2) -> Option<Arms> {
-        let class = s.ranged.state()?.class;
+        let shot = s.ranged.state().map(|w| w.class);
+        let class = shot.or(s.magic.state().map(|w| w.class))?;
         let p = self.character.combat();
-        let reach = Tune::new(class, &p, 1.0, 0.0).reach;
+        let reach = p.weapon.reach / class.params().reach;
         let r = ranged::ranged(class)
-            .map_or(0.0, |d| d.range * reach)
+            .map(|d| d.range)
+            .or(magic::magic(class).map(|d| d.focus.range))
+            .map_or(0.0, |r| r * reach)
             .min(480.0)
             + 20.0;
         let area = Rect::new(me.x - r, me.y - r, r * 2.0, r * 2.0);

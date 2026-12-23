@@ -210,7 +210,7 @@ impl Game {
         godot_print!("[skills] {name} reached {what} {level} (combat {combat})");
         s.rpg.hud.push(
             &format!("{name}: {what} {level}"),
-            crate::nodes::theme::COL_DIM,
+            crate::nodes::theme::dim(),
         );
     }
 
@@ -257,7 +257,9 @@ impl Game {
 
     /// One of our hits landed (`special`: a charged class special / relic wave).
     pub(super) fn skills_weapon_hit(&mut self, s: &mut Session, eid: EntityId, damage: i32) {
-        let Some(skill) = self.weapon_skill_id() else {
+        let skill = self.weapon_skill_id();
+        self.challenges_mark_weapon(eid, skill.as_deref());
+        let Some(skill) = skill else {
             return;
         };
         let level = self.character.skill_level(&skill);
@@ -269,6 +271,7 @@ impl Game {
 
     /// One of our ability hits landed.
     pub(super) fn skills_ability_hit(&mut self, s: &mut Session, eid: EntityId, damage: i32) {
+        self.challenges_mark_ability(eid);
         let level = self.character.skill_level(ids::EMBERLORE);
         let enemy = s.enemies.get(&eid).map_or(1, |e| e.bind().kind_level());
         s.skills.trainer.ability_hit(eid.0, damage, enemy, level);

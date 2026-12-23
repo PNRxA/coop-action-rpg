@@ -96,7 +96,7 @@ mod tests {
     #[test]
     fn combat_levels_are_exact_with_any_weapon_and_history() {
         let max = skills().max_level;
-        for weapon in [101, 108, 107, 131, 132, 133] {
+        for weapon in [101, 108, 107, 131, 132, 133, 141, 142, 143] {
             let mut c = Character::new("L");
             c.equipment
                 .insert(coop_protocol::EquipSlot::Weapon, Item::new(weapon, 1));

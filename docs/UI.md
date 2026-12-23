@@ -105,7 +105,7 @@ Spacing scale: `SP_XS` 1, `SP_S` 2, `SP_M` 4, `SP_L` 6, `SP_XL` 10; windows keep
    world-event tracker, the party list, toasts, the quest tracker, the feed. Fixed homes so they
    never collide: player frame top left, quest tracker under it, event tracker top centre with
    the toast column below it (`SkillToasts::set_top`), quest banners under the toasts, party
-   list top right, boss bar bottom centre, feed bottom left, the quiver of a ranged weapon between
+   list top right, boss bar bottom centre, feed bottom left, the quiver of a ranged weapon or the glow of a focus between
    the player frame's status row and the quest tracker, quick bar bottom right (the DEV marker
    above it), the interaction prompt bottom centre, the hint card at the right edge under the zone
    name or the party list (below). The quest tracker folds to the
@@ -131,6 +131,14 @@ cell of the details needs stands under it ("Bond 7"). Focusing a colour or acces
 portrait. While a name is typed the menu's keys are only letters; Esc / B drops just the edit, and
 *Suggest* gives names to players without a keyboard. Moving in the collection rebuilds only the
 details, never the cells, so the focus stays where it is.
+
+**Challenge pages** (`nodes/game/challenges.rs`, rules in `logic/challenges/`): two tabs of the station
+screen, `Challenges` and `Glint shelf`, reached from the character menu's footer and as tabs of the
+Bounty Board. Rows say how a challenge stands in words ("done", "paid", "taken 3/8"). Twice a second the
+open page compares itself with how things are (`Game::station_update`): the time left is written in
+place, new progress too; only other rows (a new day) rebuild the list, with the same thing in focus. A
+finished challenge is one line in the feed and a coin's sound; nothing announces a new day. A row
+with a picture (`Icon::Picture`) shows it small in the list and large over the details.
 
 **World page** (`nodes/game/world_page.rs`, words in `logic/world_page.rs`): online only, from the pause
 menu and the last row of the Party window (closing it leads back there). Its list has seven row
@@ -194,15 +202,45 @@ the card, last in the HUD priority, takes a smaller step; only when it has no ro
 the party list step down.
 
 **The player frame**, the row under it and the quiver are always at the asked UI scale, like the
-dialogue box (firm pieces, `display::hang`). Above 100 % the event or trial tracker does not fit
-beside them at that scale: it takes the lane between the grown frame and the party list, at the
-largest step that fits or at 100 % and a little narrower (`logic::display::tracker_lane`). Toasts
+dialogue box (firm pieces, `display::hang`), and so is the event or trial tracker. Above 100 % it takes
+the lane between the grown frame and the party list, narrower and on more lines
+(`logic::display::tracker_lane`); at 150 % the event tracker drops its last line (your part in it) and
+keeps name, time and goal; an event elsewhere keeps the line that says how to get there, except under a dialogue box. Only under a dialogue box may it be smaller. Toasts
 start below the frame, one at a time under a dialogue box, and the quest banner goes below them. The
 quest tracker goes out of sight while it is in the way of any of these (`display::yields`).
+
+**The interaction prompt** grown to more than 100 % would cover who stands beside the player. It
+stands at the bottom edge between the feed and the quick bar; where it is too wide for that, a boss's
+bar is there or somebody stands that low, in its old place or over the heads
+(`logic::display::prompt_spot`). With the text at Largest the quest tracker folds after 6 s.
 
 **The dialogue box** hangs from the top edge at every UI scale (`display::hang`) and grows downwards.
 Above 100 % it is laid out narrower, so that it fills the view's width at the asked scale; lists of
 more than six choices stand in two columns there, read down each column.
+
+## For new features
+
+What a new screen, sound or effect owes to players who use the Access page ([SETTINGS.md](SETTINGS.md#access)):
+
+1. Text goes through the theme; whatever is a sentence is body text (`theme::body_text`), so it follows
+   the text size, the typeface and high contrast. No fixed heights around it.
+2. Whatever goes away by itself takes its time from `notices::secs`.
+3. Good and bad come from `theme::good()` / `theme::bad()`, with a word, sign or shape beside them.
+4. Movement and light that are only for effect ask `prefs::calm()`; flashes go through the flash limiter.
+5. Every new sound gets a row in `logic/sounds.rs`: one that tells something has a caption and something
+   to see (a test fails without the row).
+6. A control that shows only a picture has a name for the voice (`speech::name`; the layout check reports
+   `unnamed`), and a list with a cursor of its own says where it is (`speech::choice`).
+   A button that changes a value elsewhere says the value (`speech::value`); a screen built anew by itself calls
+   `speech::rebuilt`, so that the focus is not read again.
+7. No hold without a tap in its place (`HoldMode`), no mashing: large numbers have large steps.
+8. Actions, not buttons: prompts from `glyphs::prompt_row`, nothing fixed to a key or a pad button. In
+   play ask `nodes::hands` (`just_pressed`, `pressed`, `list_step`, `back`), not `Input`: it knows the
+   ability modifier, the taps and the one-handed layouts.
+9. Every screen works with keys, pad and mouse; the focus can't leave a dialog for what is behind it.
+   Text fields work with the on-screen keyboard and are never the only way on.
+10. It has a step in the UI tour, with 0 issues at 150 % and with the larger text.
+11. An option is a row in `access::OPTIONS`, not a control of its own.
 
 ## Checking a layout
 
@@ -219,10 +257,10 @@ more than six choices stand in two columns there, read down each column.
   short for its glyphs) or **overlapping** other text (inside one screen, or between two
   non-modal screens such as HUD pieces). It compares where the text is drawn (alignment and
   font metrics), not the control boxes.
-- `--ui-tour[=DIR]` opens every screen reachable solo (front end with the new character's pages, the
-  wait for a server and a failed join, settings tabs, HUD, a bark, dialogue
+- `--ui-tour[=DIR]` opens every screen reachable solo (the first-launch step, front end with the new character's
+  pages, the wait for a server and a failed join, settings tabs, every section of Access, HUD, a bark, dialogue
   with the longest line and the longest choice list,
-  every menu tab, the Companions tab with made-up companions (`menu_companions*`: nobody met, some, an unmet one, a locked colour, a name being typed; the save is not touched), a skill tree, everything a ranged weapon shows in (`*ranged*`: quiver, world event, dialogue, tip, tooltip, trees, stations, looks), the dressing room, every station, the world map, a waypoint
+  every menu tab, the challenge pages with made-up challenges (`station_challenges*`, `station_shelf*`; the save is not touched), the Companions tab with made-up companions (`menu_companions*`: nobody met, some, an unmet one, a locked colour, a name being typed; the save is not touched), a skill tree, everything a focus shows in (`*magic*`: the glow calm, bright and dark, tip, world event, tooltip, trees, stations, looks), everything a ranged weapon shows in (`*ranged*`: quiver, world event, dialogue, tip, tooltip, trees, stations, looks), the dressing room, every station, the world map, a waypoint
   menu, both and the party window again with every zone known (`map_world_full`,
   `map_waypoint_full`, `map_party_full`: made-up party and quests, the save is not touched), the World page (`world_*`: 60 made-up players with the longest names, not kept, and every trouble a server can have), the pause menu as it is online (`pause_menu_online`), a refused join (`front_play_refused`), the Sounding well and a landing vote, the trial board, shop and bell, pause, Help, the
   emote wheel, chat, a hint card, every tab of the dev menu with searches, the console with
@@ -231,12 +269,13 @@ more than six choices stand in two columns there, read down each column.
 screens (door, cart, room, ledger, edit mode, trophies, guest book); the quest tracker,
   quest banners and hint cards step aside while it is open), checks each and saves `DIR/<screen>.png` when there is a display.
   `--ui-tour-pad` uses gamepad prompts; `--ui-tour-scale=N` captures the whole N x window;
-  `--ui-tour-ui=125|150`, `--ui-tour-large-text` and `--ui-tour-contrast` run it at a UI scale,
-  with larger text, with high contrast (and log how many pieces reached the asked scale). The
+  `--ui-tour-ui=125|150`, `--ui-tour-large-text`, `--ui-tour-largest-text`, `--ui-tour-plain-font` and
+  `--ui-tour-contrast` run it at a UI scale, with larger text, with the smooth typeface, with high contrast (and log how many pieces reached the asked scale). The
   check measures text in each control's own units, so scaled pieces are checked as drawn.
   The smoke stage `ui-audit` (group `core`) runs it headless with key and pad prompts, at 125 %
-  and 150 %, with larger text, and with larger text + 150 % + high contrast, and fails on any
-  issue. Result: 0 issues in each of the six runs (139 screens each).
+  and 150 %, with larger text, with larger text + 150 % + high contrast, with the largest text, with the plain typeface, with
+  that and larger text, and with it, the largest text, 150 % and high contrast; it fails on any
+  issue. Result: 0 issues in each of the ten runs (194 screens each).
 - Input scripts can run the check with `check <name>`; any shot flag (`--party-shots`,
   `--skills-shot`, ...) runs it on each capture with `--ui-check`.
 - `scripts/ui_contrast.py <dir>` (colours read from `theme.rs`) measures text contrast on captures (median and worst
@@ -245,6 +284,8 @@ screens (door, cart, room, ledger, edit mode, trophies, guest book); the quest t
   the hint colour is missing or anywhere but in the right part of the view, and measures the card
   by itself (`[card]`). `--box=x,y,w,h` (in 640x360 units) measures one place, e.g. a bark. It matches exact colours, so art that
   happens to use one can show up as a false "below target": check flagged captures by eye.
+  `--smooth` is for captures with the plain typeface, `--expect=contrast` fails a screen that ignores
+  high contrast, `--colour=NAME:RRGGBB` measures an outline or the marker.
   Every screen of the tour at 100 % and 150 %, and with larger text + high contrast: 0 below target.
 
 Gallery (outside the repository): `coop-action-rpg-previews/ui/{before,after}/`.

@@ -7,6 +7,7 @@ use std::sync::OnceLock;
 
 use serde::Deserialize;
 
+use super::access::AimAssist;
 use super::math::{Rect, V2};
 use super::stats::{CombatProfile, WeaponClass};
 use coop_protocol::AnimState;
@@ -185,7 +186,7 @@ pub fn pose(dir: V2, phase: u8, class: WeaponClass) -> u8 {
     } else {
         5
     };
-    let throw = if class == WeaponClass::Sling {
+    let throw = if matches!(class, WeaponClass::Sling | WeaponClass::Censer) {
         POSE_THROW
     } else {
         0
@@ -323,13 +324,32 @@ pub fn ballistic(from: V2, to: V2, speed: f32, gravity: f32) -> Option<[V2; 2]> 
 }
 
 /// Bends `dir` to the nearest foe inside the family's cone that a shot at `speed` would reach
-/// without meeting anything solid.
-pub fn assist(shot: &Flight, dir: V2, targets: &[Target], solids: &[Rect]) -> Option<Assist> {
-    let def = ranged(shot.class)?;
+/// without meeting anything solid. `help`: the player's option (how wide the cone is).
+pub fn assist(
+    shot: &Flight,
+    dir: V2,
+    targets: &[Target],
+    solids: &[Rect],
+    help: AimAssist,
+) -> Option<Assist> {
+    let deg = ranged(shot.class)?.assist_deg;
+    assist_in(shot, dir, deg, targets, solids, help)
+}
+
+/// [`assist`] with a cone of `deg` to either side (as wide as the option says).
+pub fn assist_in(
+    shot: &Flight,
+    dir: V2,
+    deg: f32,
+    targets: &[Target],
+    solids: &[Rect],
+    help: AimAssist,
+) -> Option<Assist> {
+    let cone = super::assist::aim_cone(help, deg)?;
     let speed = shot.vel.length();
     let from = shot.pos;
     // A lobbed stone is thrown above what it is aimed at.
-    let bend = def.assist_deg + if def.gravity > 300.0 { 30.0 } else { 6.0 };
+    let bend = cone + if shot.gravity > 300.0 { 30.0 } else { 6.0 };
     let mut best: Option<(f32, Assist)> = None;
     for t in targets {
         let dist = (t.center - from).length();
@@ -338,12 +358,12 @@ pub fn assist(shot: &Flight, dir: V2, targets: &[Target], solids: &[Rect]) -> Op
         }
         let at = t.center + t.vel * (dist / speed.max(1.0)).min(0.4);
         if dist > 14.0
-            && angle_between(dir, at - from) > def.assist_deg
-            && angle_between(dir, t.center - from) > def.assist_deg
+            && angle_between(dir, at - from) > cone
+            && angle_between(dir, t.center - from) > cone
         {
             continue;
         }
-        let Some(ways) = ballistic(from, at, speed, def.gravity) else {
+        let Some(ways) = ballistic(from, at, speed, shot.gravity) else {
             continue;
         };
         let clear = ways.into_iter().find(|w| {
@@ -736,6 +756,33 @@ impl Flight {
             age: 0.0,
             left: 0.0,
         })
+    }
+
+    /// Something else that flies like a shot (`logic/magic.rs`): never bounces.
+    pub fn plain(
+        class: WeaponClass,
+        pos: V2,
+        vel: V2,
+        gravity: f32,
+        radius: f32,
+        range: f32,
+    ) -> Self {
+        Self {
+            class,
+            full: false,
+            shard: false,
+            pos,
+            vel,
+            gravity,
+            radius,
+            range,
+            max_bounces: 0,
+            keep: 0.0,
+            travelled: 0.0,
+            bounces: 0,
+            age: 0.0,
+            left: 0.0,
+        }
     }
 
     /// Another client's shot; `None` for anything no honest client sends.
@@ -1391,7 +1438,7 @@ mod tests {
             t(3, 60.0, 50.0),
             t(4, -50.0, 0.0),
         ];
-        let a = assist(&bow, side, &foes, &[]).unwrap();
+        let a = assist(&bow, side, &foes, &[], AimAssist::Normal).unwrap();
         assert_eq!(a.id, 2, "nearest inside the cone");
         // It really arrives there.
         let mut f = bow.clone();
@@ -1402,14 +1449,36 @@ mod tests {
         assert!((f.pos.y - 15.0).abs() < 2.0, "{:?}", f.pos);
         // A wall in front of it: the other one, over the wall's edge, or none.
         let wall = [Rect::new(100.0, 8.5, 16.0, 40.0)];
-        assert_eq!(assist(&bow, side, &foes, &wall).map(|a| a.id), Some(1));
-        let wall = [Rect::new(40.0, -80.0, 16.0, 160.0)];
-        assert_eq!(assist(&bow, side, &foes, &wall), None);
         assert_eq!(
-            assist(&bow, side, &[t(1, 400.0, 0.0)], &[]),
+            assist(&bow, side, &foes, &wall, AimAssist::Normal).map(|a| a.id),
+            Some(1)
+        );
+        let wall = [Rect::new(40.0, -80.0, 16.0, 160.0)];
+        assert_eq!(assist(&bow, side, &foes, &wall, AimAssist::Normal), None);
+        assert_eq!(
+            assist(&bow, side, &[t(1, 400.0, 0.0)], &[], AimAssist::Normal),
             None,
             "out of range"
         );
+    }
+
+    #[test]
+    fn aim_help_is_off_usual_or_wide() {
+        let side = V2::new(1.0, 0.0);
+        let bow = Flight::new(WeaponClass::Bow, false, V2::ZERO, side * 430.0, 1.0).unwrap();
+        let bent = |x, y, help| {
+            let foe = Target {
+                id: 1,
+                center: V2::new(x, y),
+                vel: V2::ZERO,
+            };
+            assist(&bow, side, &[foe], &[], help).is_some()
+        };
+        assert!(!bent(120.0, 15.0, AimAssist::Off));
+        assert!(bent(120.0, 15.0, AimAssist::Normal));
+        assert!(!bent(120.0, 50.0, AimAssist::Normal));
+        assert!(bent(120.0, 50.0, AimAssist::Strong));
+        assert!(!bent(-120.0, 0.0, AimAssist::Strong), "never backwards");
     }
 
     #[test]
@@ -1421,7 +1490,7 @@ mod tests {
             vel: V2::ZERO,
         };
         let s = Flight::new(WeaponClass::Sling, false, V2::ZERO, side * 380.0, 1.0).unwrap();
-        let a = assist(&s, side, &[foe], &[]).unwrap();
+        let a = assist(&s, side, &[foe], &[], AimAssist::Normal).unwrap();
         assert!(a.dir.y < -0.2, "lobbed: {:?}", a.dir);
         let mut f = s.clone();
         f.vel = a.dir * 380.0;
@@ -1431,7 +1500,7 @@ mod tests {
         assert!((f.pos.y - 8.0).abs() < 3.0, "{:?}", f.pos);
         // Too weak a throw to get there: no help.
         let weak = Flight::new(WeaponClass::Sling, false, V2::ZERO, side * 210.0, 1.0).unwrap();
-        assert_eq!(assist(&weak, side, &[foe], &[]), None);
+        assert_eq!(assist(&weak, side, &[foe], &[], AimAssist::Normal), None);
     }
 
     #[test]

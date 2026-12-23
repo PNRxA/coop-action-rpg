@@ -92,7 +92,7 @@ pub(super) fn render(text: &str) -> String {
 /// The hint's text for the device in use.
 fn text(h: &Hint) -> &'static str {
     let pad = prefs::prompt_device() == Device::Gamepad;
-    h.text_for(pad, prefs::stick_aims())
+    h.text_for(pad, prefs::stick_aims(), prefs::pad_is_half())
 }
 
 /// `rrggbb` for BBCode colours.
@@ -122,6 +122,9 @@ impl Game {
         }
         if self.weapon_class().is_some_and(|c| c.is_ranged()) {
             due.push("ranged");
+        }
+        if self.weapon_class().is_some_and(|c| c.is_magic()) {
+            due.push("magic");
         }
         // The first one, just met (or brought along from another character).
         if s.player.bind().companion().is_some() {
@@ -217,7 +220,7 @@ impl Game {
     /// card has done its job. (0 for hints without such a thing: deep water, the tide bell, hollows.)
     fn hint_deeds(&self, s: &Session, id: &str) -> u32 {
         let any = |on: &[bool]| u32::from(on.iter().any(|b| *b));
-        let pressed = |a: &str| godot::classes::Input::singleton().is_action_pressed(a);
+        let pressed = crate::nodes::hands::pressed;
         match id {
             // Falls with every point earned, rises with every point spent.
             "skill_point" => u32::MAX - self.character.skills.unspent_total(),
@@ -226,6 +229,7 @@ impl Game {
             "profession_node" => any(&[s.prof.busy()]),
             // A quiver or so: long enough to read the card between shots.
             "ranged" => s.ranged.loosed() / 6,
+            "magic" => s.magic.casts() / 6,
             "waypoint" => {
                 s.zone.progress.waypoints.len() as u32 + any(&[s.zone.waypoint_menu_open()])
             }
@@ -372,7 +376,7 @@ impl Game {
         };
         col.add_child(&line(&format!("Tip: {}", hint.title), "HintLabel"));
         let mut body = line(&render(text(hint)), "");
-        theme::body_text(&mut body);
+        theme::tip_text(&mut body);
         col.add_child(&body);
         let more = line("More in Help (pause menu)", "DimLabel");
         col.add_child(&more);
@@ -388,7 +392,7 @@ impl Game {
             body,
             more,
             shown: 0.0,
-            left: hints::card_secs(hint.text),
+            left: crate::nodes::notices::secs(hints::card_secs(hint.text)),
             level: 0.0,
             duck: Duck::default(),
             ducked: false,
@@ -462,7 +466,7 @@ impl Game {
             let dev = prefs::prompt_device();
             let mut out = format!(
                 "[color=#{}]Current bindings ({}). Change them in Settings -> Controls.[/color]\n",
-                hex(theme::COL_DIM),
+                hex(theme::dim()),
                 match dev {
                     Device::Keyboard => "keyboard",
                     Device::Gamepad => "gamepad",

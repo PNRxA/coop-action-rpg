@@ -9,7 +9,7 @@
 use coop_protocol::{Rgba8, Slot};
 
 use super::character::GEAR_LOOK_SLOTS;
-use super::items::{def_for_part, part_variants, ranged_gear_looks};
+use super::items::{def_for_part, magic_gear_looks, part_variants, ranged_gear_looks};
 
 /// How a dye is obtained.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -23,6 +23,8 @@ pub enum DyeSource {
     Reward,
     /// A quest reward (`data/quests.json`, dialogue `dye` effects).
     Quest,
+    /// The challenges' glint shelf: price in glints.
+    Challenge(u32),
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -49,7 +51,7 @@ const fn mk_dye(
     }
 }
 
-use DyeSource::{Craft, Free, Quest, Reward, Shop};
+use DyeSource::{Challenge, Craft, Free, Quest, Reward, Shop};
 
 /// Every dye. Append only: ids are saved.
 pub const DYE_CATALOG: &[Dye] = &[
@@ -127,6 +129,17 @@ pub const DYE_CATALOG: &[Dye] = &[
     mk_dye("coral_rust", "Coral Rust", 208, 110, 88, Craft),
     // The Plumbless (act 6): the act's quest dye.
     mk_dye("first_dusk", "First Dusk", 186, 132, 206, Quest),
+    // The challenges' glint shelf.
+    mk_dye("tallowlight", "Tallowlight", 255, 234, 158, Challenge(60)),
+    mk_dye("wickblue", "Wickblue", 96, 132, 236, Challenge(60)),
+    mk_dye(
+        "lampblack_rose",
+        "Lampblack Rose",
+        138,
+        72,
+        90,
+        Challenge(80),
+    ),
 ];
 
 pub fn dye(id: &str) -> Option<&'static Dye> {
@@ -170,7 +183,11 @@ pub fn all_looks() -> Vec<(Slot, u16)> {
     GEAR_LOOK_SLOTS
         .iter()
         .flat_map(|&s| (1..=part_variants(s)).map(move |v| (s, v)))
-        .chain(ranged_gear_looks().map(|v| (Slot::Weapon, v)))
+        .chain(
+            ranged_gear_looks()
+                .chain(magic_gear_looks())
+                .map(|v| (Slot::Weapon, v)),
+        )
         .collect()
 }
 
@@ -211,7 +228,7 @@ mod tests {
     #[test]
     fn looks_have_prices() {
         let all = all_looks();
-        assert_eq!(all.len(), 10 + 10 + 8 + 5 + 8 + 18);
+        assert_eq!(all.len(), 10 + 10 + 8 + 5 + 8 + 18 + 18);
         // A forged look costs by the level of the weapon it belongs to.
         assert!(look_price(Slot::Weapon, 47) > look_price(Slot::Weapon, 35));
         assert!(look_price(Slot::Weapon, 8) > look_price(Slot::Weapon, 1));

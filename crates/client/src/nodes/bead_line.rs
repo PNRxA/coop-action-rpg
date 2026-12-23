@@ -32,7 +32,10 @@ impl BeadLine {
         let show = points.len() >= 2;
         self.points = points;
         self.urgent = urgent;
-        self.t += dt;
+        // (Calm: the glint stands still.)
+        if !super::prefs::calm() {
+            self.t += dt;
+        }
         let mut b = self.base_mut();
         b.set_visible(show);
         if show {
