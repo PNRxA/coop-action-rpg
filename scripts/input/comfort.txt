@@ -43,14 +43,26 @@ key Enter            # First-time hints: Off
 wait 0.3
 clickon Access       # status colours and revive live on the Access tab
 wait 0.4
-key Down             # High contrast
+clickon Seeing
+wait 0.3
+key Right            # High contrast
 key Down             # Text size
+key Down             # UI scale
 key Down             # Status colours
 wait 0.2
 focus
 key Enter            # Status colours: blue / orange
 wait 0.3
-key Down             # Sound captions
+clickon Hands
+wait 0.3
+key Right            # Layout of the keys
+key Down             # Layout of the pad
+key Down             # Hold to keep attacking
+key Down             # Keep running
+key Down             # Jump
+key Down             # Aim
+key Down             # Ability modifier
+key Down             # Ping wheel
 key Down             # Revive
 wait 0.2
 focus

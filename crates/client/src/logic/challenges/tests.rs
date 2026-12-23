@@ -592,6 +592,59 @@ fn everything_shown_reads_well() {
     }
 }
 
+/// What is paid fits the character: foes drop it in a place they can go to alone, of their level
+/// or below. What only a boss leaves behind is never paid.
+#[test]
+fn materials_fit_the_level_and_are_no_boss_spoils() {
+    let loot = &balance().loot;
+    let of_boss = |k: &str| kind_id(k).is_some_and(|id| enemy_def(id).is_boss());
+    let drops = |boss: bool| -> BTreeSet<u16> {
+        let kinds = loot.kinds.iter().filter(|(k, _)| of_boss(k) == boss);
+        kinds.flat_map(|(_, t)| &t.table).map(|(d, _)| *d).collect()
+    };
+    let spoils: BTreeSet<u16> = drops(true).difference(&drops(false)).copied().collect();
+    assert!(spoils.len() >= 4, "{spoils:?}");
+    // A character of every level, too: all places known, only those of their level open.
+    let mut who: Vec<(String, (Character, WorldProgress))> = everyone()
+        .into_iter()
+        .chain([("learning", learning()), ("carried", carried())])
+        .map(|(n, w)| (n.to_owned(), w))
+        .collect();
+    let all = WorldProgress {
+        discovered: world().zones.keys().cloned().collect(),
+        waypoints: world().zones.keys().cloned().collect(),
+        ..Default::default()
+    };
+    for level in (1..=50).step_by(7) {
+        who.push((
+            format!("level {level}"),
+            (at_level("Ada", level), all.clone()),
+        ));
+    }
+    for (name, who) in &who {
+        let k = known(who);
+        let mut fits = BTreeSet::new();
+        for z in &k.zones {
+            let def = world().zone(&z.id).unwrap();
+            if balance().zone_levels[&z.id] <= k.level && !def.enemy_spawners().is_empty() {
+                fits.extend(loot.biomes[def.biome.id()].table.iter().map(|(d, _)| *d));
+            }
+        }
+        // (Nothing of their level yet: the first biome's.)
+        if fits.is_empty() {
+            fits.extend(loot.biomes["ruins"].table.iter().map(|(d, _)| *d));
+        }
+        for day in DAY..DAY + 400 {
+            let c = rolled(&k, day);
+            for c in c.daily.iter().chain(&c.weekly).flat_map(|s| &s.list) {
+                let (d, item) = (c.material.0, item_def(c.material.0).unwrap().name);
+                assert!(!spoils.contains(&d), "{name}, day {day}: {item}");
+                assert!(fits.contains(&d), "{name}, day {day}: {item}");
+            }
+        }
+    }
+}
+
 // ---------------------------------------------------------------------------------------------
 // Opening, the same for friends
 // ---------------------------------------------------------------------------------------------

@@ -10,7 +10,7 @@ use super::compendium::title_name;
 use super::cosmetic_catalog::{catalog as cosmetics, key_wear};
 use super::cosmetics::dye;
 use super::enemy_ai::defs::mix;
-use super::enemy_ai::{Archetype, EnemyBrain, EnemyDef, catalog};
+use super::enemy_ai::{Archetype, AttackId, EnemyBrain, EnemyDef, catalog};
 use super::items::{DefId, Item, equip_slot_name, item_def};
 use super::kit::drops::{KitSource, roll_kit_drops};
 use super::kit::{RELIC_ITEM_BASE, kit};
@@ -37,6 +37,62 @@ pub fn optional(id: u32, def: &EnemyDef) -> bool {
 pub fn mini_kinds() -> impl Iterator<Item = &'static EnemyDef> {
     REWARDS.iter().filter_map(|r| catalog().by_name(r.0))
 }
+
+/// A move of `def` in words, for the captions (other foes: as it is called).
+pub fn move_words(def: &EnemyDef, attack: AttackId) -> &'static str {
+    if !def.is_mini() {
+        return attack.name();
+    }
+    match attack {
+        AttackId::Cleave => "a wide blow",
+        AttackId::Quake => "a wave along the floor",
+        AttackId::Nova => "a ring all round",
+        AttackId::Rush => "a rush",
+        AttackId::Hail => "lobbed shots",
+        AttackId::Barrage => "a burst of shots",
+        AttackId::Downpour => "blows from marked spots",
+        AttackId::Vault => "a leap",
+        AttackId::Plunge => "a plunge",
+        AttackId::Own => OWN_WORDS
+            .iter()
+            .find(|w| w.0 == def.key)
+            .map_or("its own trick", |w| w.1),
+        _ => attack.name(),
+    }
+}
+
+/// What each one's own move looks like.
+const OWN_WORDS: &[(&str, &str)] = &[
+    ("tollbar", "an overhead smash"),
+    ("tangle", "a deep drink"),
+    ("clapper", "a spin across the floor"),
+    ("siphon", "a great breath in"),
+    ("eavesdrop", "a blow to both sides"),
+    ("wickweaver", "a swing on its thread"),
+    ("sevenfold", "the three change places"),
+    ("echoheron", "three notes"),
+    ("clutchstone", "a slam all round"),
+    ("snuffer", "the lights go out"),
+    ("grist", "a burst of steam"),
+    ("slagwife", "a ladle of slag"),
+    ("wheeze", "a blast of hot wind"),
+    ("strongbox", "embers from the open door"),
+    ("gantry", "a run along the rail"),
+    ("kiteabbot", "a sweep on the string"),
+    ("weathercock", "a whirl all round"),
+    ("cantor", "three bursts in a row"),
+    ("standard", "the banner"),
+    ("heldbreath", "the held breath bursts"),
+    ("saintnobody", "a thrown hand"),
+    ("saltwidow", "a step out of a statue"),
+    ("sluicejaw", "a rush of water"),
+    ("figurehead", "the anchor"),
+    ("divernought", "rising bubbles"),
+    ("stairwright", "a trowel of mortar"),
+    ("upstairs", "a fall to the ceiling"),
+    ("linewalker", "a run along the line"),
+    ("deadweight", "the great swing"),
+];
 
 /// Where every mini-boss of the world lives: its zone and where it stands there.
 pub fn homes(world: &WorldDef) -> Vec<(&'static EnemyDef, &str, V2)> {
@@ -916,6 +972,18 @@ mod tests {
         );
         assert!(c.take_owed().is_empty() && c.minis_owed.is_empty());
         assert_eq!(c.bag.count_of(relic.def), 1);
+    }
+
+    /// Whoever reads the captions learns what is coming, not the name of a pattern.
+    #[test]
+    fn every_move_has_words() {
+        for d in mini_kinds() {
+            for m in d.ai.mini.iter().flat_map(|m| &m.moves) {
+                let id = crate::logic::enemy_ai::champion::attack_id(m.pattern);
+                let words = move_words(d, id);
+                assert!(words != id.name() && words != "its own trick", "{}", d.key);
+            }
+        }
     }
 
     /// A crash with coins in the toll box: whichever moment was saved, purse and box add up.

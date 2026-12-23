@@ -118,7 +118,7 @@ player's own files, so a server that dies or restarts changes nothing in them.
 | Glints and the ledger of paid slots | the account (`Account::challenges`) | looks are the account's, and more characters must not mean more pay |
 
 A slot (day or week, and its place in the set) **pays once per account**, whichever character finishes
-it. For the others it reads "Paid today by Ada". The ledger keeps the last 64 daily and 32 weekly
+it. For the others its row says "paid to Ada". The ledger keeps the last 64 daily and 32 weekly
 payments (21 days, 10 weeks). So each challenge also notes that it is **settled**: paid, or refused
 because its slot had paid before. A character nobody played for months is not paid again.
 

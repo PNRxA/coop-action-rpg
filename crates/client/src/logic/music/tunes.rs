@@ -271,8 +271,9 @@ mod tests {
                 assert!(n.beat >= end - 1e-9 && n.len > 0.0, "{} note {i}", t.id);
                 end = n.beat + n.len;
                 for pad in [false, true] {
-                    let (b, s) = scale::button_for(Instrument::Lute, Mode::Easy, pad, n.note)
-                        .unwrap_or_else(|| panic!("{} note {i} has no button", t.id));
+                    let (b, s) =
+                        scale::button_for(Instrument::Lute, Mode::Easy, pad, n.note, |_, _| true)
+                            .unwrap_or_else(|| panic!("{} note {i} has no button", t.id));
                     assert_eq!(scale::note(Instrument::Lute, Mode::Easy, b, s), n.note);
                 }
             }

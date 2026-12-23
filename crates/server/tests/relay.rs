@@ -1151,6 +1151,56 @@ fn enemy(id: u32, x: f32, hp: i32) -> EntityState {
     }
 }
 
+/// A foe that returns to life far from a player who saw it fall: they are told, or they would
+/// take it for dead, and the room for cleared, until they come near it again.
+#[tokio::test]
+async fn a_foe_that_returns_far_away_is_told_to_everyone() {
+    let (addr, _shutdown) = start_server().await;
+    let (mut a, _) = TestClient::join(&addr, "Alice", "rise").await;
+    set_zone(&mut a, "big").await;
+    let (mut b, _) = TestClient::join(&addr, "Bob", "rise").await;
+    set_zone(&mut b, "big").await;
+    a.send(ClientMsg::State(state_at(0.0))).await;
+    b.send(ClientMsg::State(state_at(0.0))).await;
+    tokio::time::sleep(Duration::from_millis(100)).await;
+    // Both see it fall; Bob walks off.
+    a.send(ClientMsg::EntityStates(vec![
+        enemy(1, 0.0, 0),
+        enemy(2, 5100.0, 10),
+    ]))
+    .await;
+    let fell = b
+        .recv_until(|m| matches!(m, ServerMsg::EntityStates { .. }))
+        .await;
+    let ServerMsg::EntityStates { states, .. } = fell else {
+        unreachable!()
+    };
+    assert_eq!((states[0].id.0, states[0].hp), (1, 0));
+    b.send(ClientMsg::State(state_at(5000.0))).await;
+    tokio::time::sleep(Duration::from_millis(100)).await;
+    // It returns, and newer snapshots follow before Bob has read anything.
+    for hp in [10, 9, 8] {
+        a.send(ClientMsg::EntityStates(vec![
+            enemy(1, 0.0, hp),
+            enemy(2, 5100.0, 10),
+        ]))
+        .await;
+    }
+    a.send(ClientMsg::Event(GameEvent::Chat { text: "end".into() }))
+        .await;
+    let mut told = Vec::new();
+    loop {
+        match b.recv().await {
+            ServerMsg::EntityStates { states, .. } => {
+                told.extend(states.iter().filter(|e| e.id.0 == 1).map(|e| e.hp));
+            }
+            ServerMsg::Event { .. } => break,
+            _ => {}
+        }
+    }
+    assert_eq!(told, vec![10], "once, when it returned");
+}
+
 /// v14: the new authority of a zone first gets the whole remembered zone (interest management
 /// only sent it the enemies near it), then the hand-over; and an enemy coming into range gets
 /// its remembered state even between full snapshots.

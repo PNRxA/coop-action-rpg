@@ -28,7 +28,7 @@ fn pad_cell(b: Bind) -> Option<i32> {
 
 /// A glyph control for one input.
 pub fn glyph(b: Bind) -> Gd<Control> {
-    if let Bind::Key { .. } = b {
+    if b.device() == crate::logic::bindings::Device::Keyboard {
         return keycap(&b.label());
     }
     if let (Some(cell), Some(tex)) = (pad_cell(b), theme::texture(PAD_GLYPHS)) {
@@ -66,7 +66,7 @@ pub fn keycap(text: &str) -> Gd<Control> {
 /// Glyphs for how `action` is done on the prompt device (a key cap with "-" if nothing does it).
 pub fn action_glyph(action: &str) -> Gd<Control> {
     match prefs::prompt_how(action) {
-        Prompt::Press(b) => glyph(b),
+        Prompt::Press(b) | Prompt::ViaPause(b) => glyph(b),
         Prompt::Hold(a, b) | Prompt::ViaMap(a, b) | Prompt::ViaWheel(a, b) => pair(a, b),
         // (The right stick's own picture.)
         Prompt::RightStick => glyph(Bind::axis(2, true)),
@@ -119,8 +119,8 @@ pub fn ui_prompt(confirm: bool, text: &str) -> Gd<HBoxContainer> {
     let b = match (prefs::prompt_device(), confirm) {
         (Device::Keyboard, true) => Bind::key(keys::ENTER),
         (Device::Keyboard, false) => Bind::key(keys::ESCAPE),
-        (Device::Gamepad, true) => Bind::button(pad::A),
-        (Device::Gamepad, false) => Bind::button(pad::B),
+        (Device::Gamepad, true) => prefs::menu_pad().0,
+        (Device::Gamepad, false) => prefs::menu_pad().1,
     };
     let mut h = HBoxContainer::new_alloc();
     h.add_theme_constant_override("separation", 3);
@@ -130,7 +130,7 @@ pub fn ui_prompt(confirm: bool, text: &str) -> Gd<HBoxContainer> {
     let mut l = Label::new_alloc();
     l.set_text(text);
     l.add_theme_font_size_override("font_size", theme::FONT_SMALL);
-    l.add_theme_color_override("font_color", theme::COL_DIM);
+    l.add_theme_color_override("font_color", theme::dim());
     l.add_theme_color_override("font_outline_color", Color::BLACK);
     l.add_theme_constant_override("outline_size", 2);
     crate::nodes::theme::text_shadow(&mut l);

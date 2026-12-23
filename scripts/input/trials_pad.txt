@@ -47,6 +47,8 @@ pad 12
 wait 0.2
 pad 12
 wait 0.2
+pad 12
+wait 0.2
 focus
 pad 0                # Help
 wait 0.8

@@ -75,9 +75,13 @@ impl Game {
             let e = Entry::new(
                 Key::Named(d.id),
                 if n > 0 { d.name.as_str() } else { "???" },
-                if n > 0 { n.to_string() } else { String::new() },
+                if n > 0 {
+                    n.to_string()
+                } else {
+                    "not found yet".into()
+                },
             );
-            if n > 0 { e } else { e.color(theme::COL_DIM) }
+            if n > 0 { e } else { e.color(theme::dim()) }
         };
         out.push(Entry::header(format!(
             "Mini-bosses beaten {}/{}",
@@ -107,10 +111,7 @@ impl Game {
         )];
         let mut say = |t: String, col| out.push((t, col));
         if let Some(r) = &def.ai.rare {
-            say(
-                format!("Rare foe of the {}", land(&r.biome)),
-                theme::COL_DIM,
-            );
+            say(format!("Rare foe of the {}", land(&r.biome)), theme::dim());
         } else {
             let world = self.session.as_ref().map(|s| &s.zone.world);
             let homes = world.map(|w| minis::homes(w)).unwrap_or_default();
@@ -126,7 +127,7 @@ impl Game {
                         "Somewhere you haven't been".to_owned()
                     })
                 });
-            say(zone.unwrap_or_else(|| "Mini-boss".into()), theme::COL_DIM);
+            say(zone.unwrap_or_else(|| "Mini-boss".into()), theme::dim());
         }
         if n == 0 {
             let hint = minis::hint_of(def);
@@ -136,22 +137,22 @@ impl Game {
                 } else {
                     hint.to_owned()
                 },
-                theme::COL_TEXT,
+                theme::text(),
             );
             if def.is_rare() {
                 say(
                     "It stands in for an ordinary foe now and then.".into(),
-                    theme::COL_DIM,
+                    theme::dim(),
                 );
             } else {
                 say(
                     "It never strikes first. A rest wakes it whole.".into(),
-                    theme::COL_DIM,
+                    theme::dim(),
                 );
             }
             return out;
         }
-        say(format!("Beaten: {n}"), theme::COL_TEXT);
+        say(format!("Beaten: {n}"), theme::text());
         let (what, mine) = if def.is_rare() {
             (minis::find_of(&def.key).map(minis::Find::describe), true)
         } else {
@@ -161,10 +162,10 @@ impl Game {
             )
         };
         if let Some(w) = what {
-            say(format!("First win: {w}"), theme::COL_TEXT);
+            say(format!("First win: {w}"), theme::text());
         }
         if !mine {
-            say("Not beaten by this character yet.".into(), theme::COL_DIM);
+            say("Not beaten by this character yet.".into(), theme::dim());
         }
         out
     }

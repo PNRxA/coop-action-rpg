@@ -42,9 +42,9 @@ const FEED_MAX: usize = 7;
 const FEED_TIME: f32 = 5.0;
 const CHAT_TIME: f32 = 9.0;
 const BAR_W: f32 = 124.0;
-const FEED_W: f32 = 160.0;
+const FEED_W: f32 = crate::logic::display::FEED.1;
 /// Height the feed's lines may take (the oldest go first; at any text size).
-const FEED_H_TEXT: f32 = 90.0;
+const FEED_H_TEXT: f32 = crate::logic::display::FEED.2;
 /// Node names of the host containers (see the module docs).
 pub const RESOURCE_HOST: &str = "HudResourceHost";
 pub const ABILITY_HOST: &str = "HudAbilityHost";
@@ -183,7 +183,7 @@ impl QuickSlot {
         sweep.set_step(0.0);
         sweep.set_mouse_filter(MouseFilter::IGNORE);
         root.add_child(&sweep);
-        let mut count = outlined("", theme::COL_TEXT);
+        let mut count = outlined("", theme::text());
         // (Its outline reads over any icon; placed by `set_count`.)
         count.set_horizontal_alignment(HorizontalAlignment::RIGHT);
         count.set_z_index(1);
@@ -255,8 +255,12 @@ pub struct Hud {
     quickbar: Gd<HBoxContainer>,
     prompt_box: Gd<CenterContainer>,
     prompt_text: String,
+    /// Frames until a new prompt keeps its place (it knows its width once the old one is gone).
+    prompt_new: u8,
     feed: Gd<VBoxContainer>,
     feed_items: VecDeque<(Gd<Label>, f32)>,
+    /// Width and height of the feed now.
+    feed_room: (f32, f32),
     last: Option<HudData>,
     epoch: u32,
 }
@@ -311,7 +315,7 @@ impl Hud {
         badge.add_child(&level);
         frame.add_child(&badge);
 
-        let mut name = outlined("", theme::COL_TEXT);
+        let mut name = outlined("", theme::text());
         name.set_position(Vector2::new(36.0, 2.0));
         name.set_size(Vector2::new(BAR_W, 10.0));
         name.set_clip_text(true);
@@ -347,7 +351,7 @@ impl Hud {
         points_box.add_child(&points_glyph);
         points_box.set_visible(false);
         status.add_child(&points_box);
-        let (mut fury_box, fury) = icon_label("fury", "", theme::COL_BAD);
+        let (mut fury_box, fury) = icon_label("fury", "", theme::bad());
         fury_box.set_visible(false);
         status.add_child(&fury_box);
         let mut status_host = HBoxContainer::new_alloc();
@@ -370,7 +374,7 @@ impl Hud {
         net_row.add_theme_constant_override("separation", 3);
         let mut net_icon = tex_rect(theme::hud_icon("solo"), Vector2::ZERO);
         net_icon.set_stretch_mode(godot::classes::texture_rect::StretchMode::KEEP_CENTERED);
-        let net = outlined("", theme::COL_TEXT);
+        let net = outlined("", theme::text());
         net_row.add_child(&net);
         net_row.add_child(&net_icon);
         tr.add_child(&net_row);
@@ -455,8 +459,10 @@ impl Hud {
             quickbar: qb,
             prompt_box,
             prompt_text: String::new(),
+            prompt_new: 0,
             feed,
             feed_items: VecDeque::new(),
+            feed_room: (FEED_W, FEED_H_TEXT),
             last: None,
             epoch: u32::MAX,
         }
@@ -528,9 +534,9 @@ impl Hud {
         self.potion.count.add_theme_color_override(
             "font_color",
             if d.potions == 0 {
-                theme::COL_BAD
+                theme::bad()
             } else {
-                theme::COL_TEXT
+                theme::text()
             },
         );
         self.potion.icon.set_modulate(if d.potions == 0 {
@@ -554,8 +560,8 @@ impl Hud {
 
     fn set_net(&mut self, n: &NetLine) {
         let (icon, text, col) = match n {
-            NetLine::Solo => ("solo", "Solo".to_owned(), theme::COL_DIM),
-            NetLine::Offline => ("offline", "Offline - solo".to_owned(), theme::COL_BAD),
+            NetLine::Solo => ("solo", "Solo".to_owned(), theme::dim()),
+            NetLine::Offline => ("offline", "Offline - solo".to_owned(), theme::bad()),
             NetLine::Connecting(url) => {
                 ("connecting", format!("Connecting {url}"), theme::COL_ACCENT)
             }
@@ -570,7 +576,7 @@ impl Hud {
                     short_world(world),
                     if *players == 1 { "" } else { "s" }
                 ),
-                theme::COL_GOOD,
+                theme::good(),
             ),
         };
         if let Some(t) = theme::hud_icon(icon) {
@@ -592,11 +598,20 @@ impl Hud {
     /// "Up: open chest" -> [glyph of move_up] "open chest" (other prompts are shown as is).
     fn set_prompt(&mut self, text: &str) {
         self.prompt_text = text.to_owned();
+        self.prompt_new = 3;
         for mut c in self.prompt_box.get_children().iter_shared() {
             c.queue_free();
         }
         if text.is_empty() {
             return;
+        }
+        if super::speech::on() {
+            let said = match text.split_once(": ") {
+                Some(("Up", rest)) => format!("{rest}: {}", super::prefs::key_label("move_up")),
+                Some(("E", rest)) => format!("{rest}: {}", super::prefs::key_label("interact")),
+                _ => text.to_owned(),
+            };
+            super::speech::notice("prompt", &said);
         }
         let row = match text.split_once(": ") {
             Some(("Up", rest)) => glyphs::prompt_row("move_up", rest, theme::COL_ACCENT),
@@ -610,12 +625,56 @@ impl Hud {
         self.prompt_box.add_child(&glyphs::prompt_panel(&row));
     }
 
+    /// Where the prompt goes above 100 % UI scale (`logic::display::prompt_spot`). `bodies`: who
+    /// stands near the player, in the UI's coordinates; `low`: the bottom edge is free.
+    pub fn place_prompt(&mut self, bodies: &[(f32, f32, f32, f32)], low: bool) {
+        let want = super::display::ui_scale();
+        let at = self.prompt_box.get_position();
+        let now = if self.prompt_new > 0 {
+            self.prompt_new -= 1;
+            0.0
+        } else {
+            at.y
+        };
+        let w = self.prompt_box.get_combined_minimum_size().x;
+        let (x, y) = crate::logic::display::prompt_spot(want, w, bodies, low, now);
+        let to = Vector2::new(x - self.prompt_box.get_size().x / 2.0, y);
+        if at != to {
+            self.prompt_box.set_position(to);
+        }
+    }
+
+    /// Whether a prompt is shown.
+    pub fn has_prompt(&self) -> bool {
+        !self.prompt_text.is_empty()
+    }
+
     /// Raises the feed by `px` (the chat line takes its bottom while open).
     pub fn set_feed_lift(&mut self, px: f32) {
         let y = 360.0 - 4.0 - 120.0 - px;
         if (self.feed.get_position().y - y).abs() > 0.5 {
             self.feed.set_position(Vector2::new(4.0, y));
         }
+    }
+
+    /// Less room for the feed than usual (`None`: as usual).
+    pub fn set_feed_room(&mut self, room: Option<(f32, f32)>) {
+        let room = room.unwrap_or((FEED_W, FEED_H_TEXT));
+        if room == self.feed_room {
+            return;
+        }
+        self.feed_room = room;
+        for (l, _) in &mut self.feed_items {
+            l.set_custom_minimum_size(Vector2::new(room.0, 0.0));
+        }
+        self.feed.set_size(Vector2::new(room.0, 120.0));
+    }
+
+    /// The feed's lines as laid out (at 100 %, from the feed's corner), if there are any.
+    pub fn feed_box(&self) -> Option<Rect2> {
+        let first = self.feed_items.front()?.0.get_rect();
+        let all = (self.feed_items.iter()).fold(first, |a, (l, _)| a.merge(l.get_rect()));
+        Some(self.feed.get_global_transform() * all)
     }
 
     /// Whether the second meter (kindle) is mounted in the player frame.
@@ -637,9 +696,9 @@ impl Hud {
     fn feed_line(&mut self, text: &str, color: Color, secs: f32) {
         let mut l = feed_label(text, color);
         l.set_autowrap_mode(godot::classes::text_server::AutowrapMode::WORD_SMART);
-        l.set_custom_minimum_size(Vector2::new(FEED_W, 0.0));
+        l.set_custom_minimum_size(Vector2::new(self.feed_room.0, 0.0));
         self.feed.add_child(&l);
-        self.feed_items.push_back((l, secs));
+        self.feed_items.push_back((l, super::notices::secs(secs)));
         while self.feed_items.len() > FEED_MAX {
             if let Some((mut old, _)) = self.feed_items.pop_front() {
                 old.queue_free();
@@ -656,12 +715,14 @@ impl Hud {
     /// A game message (zone, party, system).
     pub fn message(&mut self, text: &str) {
         super::notices::log("msg", text);
-        self.feed_line(text, theme::COL_DIM.lightened(0.25), FEED_TIME);
+        self.feed_line(text, theme::dim().lightened(0.25), FEED_TIME);
     }
 
     /// A chat line.
     pub fn chat(&mut self, who: &str, text: &str) {
-        self.feed_line(&format!("{who}: {text}"), theme::COL_CHAT, CHAT_TIME);
+        let line = format!("{who}: {text}");
+        super::speech::notice("chat", &line);
+        self.feed_line(&line, theme::COL_CHAT, CHAT_TIME);
     }
 
     fn tick_feed(&mut self, dt: f32) {
@@ -677,7 +738,7 @@ impl Hud {
         }
         // The feed keeps to its box (larger text wraps into more rows): the oldest lines go
         // first. The box stays clear of the inspect panel above it.
-        let cap = FEED_H_TEXT;
+        let cap = self.feed_room.1;
         let height = |items: &VecDeque<(Gd<Label>, f32)>| -> f32 {
             items
                 .iter()

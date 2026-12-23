@@ -396,6 +396,8 @@ fn nobody_picks_a_rare_foe_off_from_afar() {
             defs::RareWay::Hide => {
                 assert!(rare::hidden(&b), "{}", d.key);
                 assert_eq!(b.hp, b.max_hp - 2);
+                // Found out: from now on the aim finds it too.
+                assert!(b.draws_aim() && !EnemyBrain::new(d, V2::ZERO, 5).draws_aim());
             }
             defs::RareWay::Call => assert_eq!(calls, 1, "{}", d.key),
         }

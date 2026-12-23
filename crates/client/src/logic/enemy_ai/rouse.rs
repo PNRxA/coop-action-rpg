@@ -81,9 +81,10 @@ impl EnemyBrain {
     }
 
     /// Whether aim assist bends a shot to it: never to a sleeping mini-boss, which is only woken on
-    /// purpose. (One aimed straight at it still lands.)
+    /// purpose. (One aimed straight at it still lands.) To a rare foe that hides once it was struck.
     pub fn draws_aim(&self) -> bool {
-        self.shows_itself() && !champion::asleep(self)
+        let found = rare::hidden(self) && !self.untouchable() && self.hp < self.max_hp;
+        (self.shows_itself() || found) && !champion::asleep(self)
     }
 
     /// A boss asleep or still roaring.

@@ -581,7 +581,8 @@ impl Extra for Kite {
             .map(|i| {
                 let k = i as f32 / 14.0;
                 let bow = 4.0 * k * (1.0 - k);
-                let y = 46.0 * slack * bow + taut * bow * (f.clock * 50.0).sin() * 1.5;
+                let y = 46.0 * slack * bow
+                    + taut * bow * crate::nodes::prefs::still((f.clock * 50.0).sin(), 0.0) * 1.5;
                 peg + (p - peg) * k + Vector2::new(0.0, y)
             })
             .collect();

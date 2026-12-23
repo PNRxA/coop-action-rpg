@@ -950,3 +950,101 @@ fn history_gives_way_and_one_player_cannot_fill_the_chest() {
     }
     assert!((10..=MAX_SHARED_BYTES / 16_000).contains(&taken), "{taken}");
 }
+
+/// New versions keep coming while the disk refuses, also in the moment a write fails: they don't
+/// put the next try off, and when the disk takes writes again the newest is reported.
+#[test]
+fn new_versions_dont_put_off_the_next_try() {
+    let root = test_dir("retry");
+    let store = Store::open(Config::new(&root)).unwrap();
+    let (tx, rx) = std::sync::mpsc::channel();
+    store.on_written(move |w| {
+        tx.send(w).ok();
+    });
+    let broken = store.breaker();
+    let core = Arc::new(world_of(&[1]));
+    let write = || {
+        let seq = store.next_seq();
+        store.write("w", FileId::Core, Doc::Core(core.clone()), seq);
+        seq
+    };
+    broken(true);
+    write();
+    assert_eq!(rx.recv().unwrap(), Written::Trouble(true));
+    let failed = Instant::now();
+    broken(false);
+    let mut last = 0;
+    let first = loop {
+        last = write().max(last);
+        if let Ok(w) = rx.recv_timeout(Duration::from_millis(1)) {
+            break w;
+        }
+        assert!(failed.elapsed() < RETRY * 2, "put off again and again");
+    };
+    assert!(failed.elapsed() >= RETRY - Duration::from_millis(500));
+    let seq_of = |w: Written| match w {
+        Written::Done { seq, .. } => Some(seq),
+        Written::Trouble(on) => {
+            assert!(!on);
+            None
+        }
+    };
+    let mut done = seq_of(first).expect("the version first, then the news of the disk");
+    let deadline = Instant::now() + RETRY;
+    while done < last && Instant::now() < deadline {
+        if let Ok(w) = rx.recv_timeout(Duration::from_millis(100)) {
+            done = seq_of(w).unwrap_or(done);
+        }
+    }
+    assert_eq!(done, last);
+    drop(store);
+    std::fs::remove_dir_all(&root).ok();
+}
+
+/// A newer version comes while the write of an older one is under way, and that write fails: the
+/// newer one takes its place under its own number (else who waits for it would wait for good).
+#[cfg(target_os = "linux")]
+#[test]
+fn a_version_that_comes_during_a_failing_write_is_the_one_reported() {
+    let root = test_dir("during");
+    let store = Store::open(Config::new(&root)).unwrap();
+    let (tx, rx) = std::sync::mpsc::channel();
+    store.on_written(move |w| {
+        tx.send(w).ok();
+    });
+    // The new version goes into a pipe: the write waits for a reader, then can't be flushed.
+    let dir = store.world_dir("w");
+    std::fs::create_dir_all(&dir).unwrap();
+    let pipe = disk::with_suffix(&FileId::Core.path(&dir), ".tmp");
+    let made = std::process::Command::new("mkfifo").arg(&pipe).status();
+    assert!(made.unwrap().success());
+    let core = Arc::new(world_of(&[1]));
+    let write = || {
+        let seq = store.next_seq();
+        store.write("w", FileId::Core, Doc::Core(core.clone()), seq);
+        seq
+    };
+    let older = write();
+    let started = Instant::now();
+    while store.shared.lock().busy.is_none() {
+        assert!(started.elapsed() < RETRY);
+        std::thread::sleep(Duration::from_millis(5));
+    }
+    let newer = write();
+    assert!(newer > older);
+    std::fs::read(&pipe).unwrap();
+    assert_eq!(rx.recv().unwrap(), Written::Trouble(true));
+    let done = Written::Done {
+        world: "w".into(),
+        file: FileId::Core,
+        seq: newer,
+    };
+    assert_eq!(rx.recv_timeout(RETRY * 2).unwrap(), done);
+    assert_eq!(
+        rx.recv_timeout(RETRY).unwrap(),
+        Written::Trouble(false),
+        "nothing is left to write"
+    );
+    drop(store);
+    std::fs::remove_dir_all(&root).ok();
+}

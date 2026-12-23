@@ -2,8 +2,15 @@
 """Text contrast of the UI, measured on screenshots (docs/UI.md, "Contrast").
 
     python3 scripts/ui_contrast.py <gallery dir with the UI tour's PNGs> [--box=x,y,w,h]
+        [--expect=contrast] [--smooth] [--colour=NAME:RRGGBB[:target]]
 
 `--box` measures only that part of each capture, in 640x360 units (what an NPC says, a nameplate).
+
+`--expect=contrast`: the captures were made with high contrast on; one that still shows the normal
+text colours in quantity did not follow the option and fails.
+`--smooth`: the plain typeface. Its edges are blends, so only the full-colour cores of the letters
+count as text and the background is looked for past the blended pixels.
+`--colour=me:ffffff:3` also measures a colour of your own: an outline, the marker (target 3:1).
 
 For each text colour of the theme it finds the pixels drawn in exactly that colour (the
 bitmap font has no anti-aliasing), looks at the background pixels around them (a 2-pixel ring,
@@ -53,16 +60,47 @@ def ratio(a, b):
     return (hi + 0.05) / (lo + 0.05)
 
 
-def measure(path, box=None):
+def spread(m, r):
+    """`m` grown by `r` pixels in every direction."""
+    out = np.zeros_like(m)
+    for dy in range(-r, r + 1):
+        for dx in range(-r, r + 1):
+            out |= np.roll(np.roll(m, dy, 0), dx, 1)
+    return out
+
+
+# Normal text in a capture that should have none, in pixels of the 640x360 design (a word has more).
+STRAY = 60
+
+
+def ignores_contrast(im):
+    """What is wrong with a high-contrast capture: which normal text colours it still shows. Only
+    letter-like marks count (a pixel or two wide in the design), not patches of the same colour in art."""
+    k = max(1, round(im.shape[1] / 640))
+    wrong = []
+    for name in ("text", "dim"):
+        m = np.all(np.abs(im - np.array(COLOURS[name])) <= 6, axis=-1)
+        # (Taken away: everything thicker than a stem.)
+        thick = 2 * k + 1
+        core = m.copy()
+        for d in range(1, thick):
+            core &= np.roll(m, -d, 0) & np.roll(m, -d, 1) & np.roll(np.roll(m, -d, 0), -d, 1)
+        n = int((m & ~spread(core, thick)).sum() / k / k)
+        if n > STRAY:
+            wrong.append(f"{n} px in the normal `{name}` colour")
+    return ", ".join(wrong) or None
+
+
+def measure(path, box=None, smooth=False):
     im = np.asarray(Image.open(path).convert("RGB")).astype(np.int16)
     if box:
         k = im.shape[1] / 640
         x, y, w, h = (int(v * k) for v in box)
         im = im[y:y + h, x:x + w]
-    return measure_image(im)
+    return measure_image(im, smooth)
 
 
-def measure_image(im):
+def measure_image(im, smooth=False):
     out = {}
     all_text = np.zeros(im.shape[:2], bool)
     masks = {}
@@ -74,13 +112,9 @@ def measure_image(im):
     # (white glints, stars).
     hc = masks["hc_text"].sum() + masks["hc_dim"].sum() > masks["text"].sum() + masks["dim"].sum()
     for name, m in masks.items():
-        if m.sum() < 40 or name in (("text", "dim") if hc else ("hc_text", "hc_dim")):
+        if m.sum() < (15 if smooth else 40) or name in (("text", "dim") if hc else ("hc_text", "hc_dim")):
             continue
-        ring = np.zeros_like(m)
-        for dy in (-2, -1, 0, 1, 2):
-            for dx in (-2, -1, 0, 1, 2):
-                ring |= np.roll(np.roll(m, dy, 0), dx, 1)
-        ring &= ~all_text
+        ring = spread(m, 5) & ~spread(all_text, 3) if smooth else spread(m, 2) & ~all_text
         bg = im[ring]
         if len(bg) == 0:
             continue
@@ -116,31 +150,45 @@ def hint_card(path):
 
 
 def main():
-    args = [a for a in sys.argv[1:] if not a.startswith("--box=")]
-    boxes = [a[len("--box="):] for a in sys.argv[1:] if a.startswith("--box=")]
-    box = [float(v) for v in boxes[0].split(",")] if boxes else None
+    opts = dict(a[2:].split("=", 1) if "=" in a else (a[2:], "") for a in sys.argv[1:] if a.startswith("--"))
+    args = [a for a in sys.argv[1:] if not a.startswith("--")]
+    box = [float(v) for v in opts["box"].split(",")] if "box" in opts else None
+    smooth, contrast = "smooth" in opts, opts.get("expect") == "contrast"
+    if "colour" in opts:
+        name, rgb, *target = opts["colour"].split(":")
+        COLOURS[name] = tuple(int(rgb[i:i + 2], 16) for i in (0, 2, 4))
+        TARGET[name] = float(target[0]) if target else 3.0
     d = args[0]
     files = sorted(f for f in os.listdir(d) if f.endswith(".png"))
     fails = 0
+
+    def row(screen, name, values):
+        med, p95, worst, n = values
+        flag = "" if med >= TARGET[name] else "  < target"
+        print(f"{screen:28} {name:7} {med:7.1f} {p95:6.1f} {worst:6.1f}  {n}{flag}")
+        return bool(flag)
+
     print(f"{'screen':28} {'colour':7} {'median':>7} {'p95':>6} {'worst':>6}  px")
     for f in files:
-        for name, (med, p95, worst, n) in measure(os.path.join(d, f), box).items():
-            flag = "" if med >= TARGET[name] else "  < target"
-            fails += bool(flag)
-            print(f"{f[:-4]:28} {name:7} {med:7.1f} {p95:6.1f} {worst:6.1f}  {n}{flag}")
-        if f.startswith("hud_hint") and not box:
-            rows, wrong = hint_card(os.path.join(d, f))
+        path = os.path.join(d, f)
+        for name, values in measure(path, box, smooth).items():
+            fails += row(f[:-4], name, values)
+        if contrast:
+            wrong = ignores_contrast(np.asarray(Image.open(path).convert("RGB")).astype(np.int16))
+            if wrong:
+                fails += 1
+                print(f"{f[:-4]:28} ignores high contrast: {wrong}  < target")
+        if f.startswith("hud_hint") and not box and not smooth:
+            rows, wrong = hint_card(path)
             if wrong:
                 fails += 1
                 print(f"{f[:-4]:28} {wrong}  < target")
             for name in ("hint", "text", "hc_text", "dim", "hc_dim"):
                 if name in rows:
-                    med, p95, worst, n = rows[name]
-                    flag = "" if med >= TARGET[name] else "  < target"
-                    fails += bool(flag)
-                    print(f"{f[:-4] + ' [card]':28} {name:7} {med:7.1f} {p95:6.1f} {worst:6.1f}  {n}{flag}")
+                    fails += row(f[:-4] + " [card]", name, rows[name])
     print(f"{fails} below target (median background)")
+    return 1 if contrast and fails else 0
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())

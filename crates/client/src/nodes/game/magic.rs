@@ -20,6 +20,7 @@ use super::{Game, Session};
 use crate::logic::audio::ev;
 use crate::logic::coop::{HitStatus, weapon_class, weapon_from_id};
 use crate::logic::enemy_ai::{HitResult, footing::segment_hits};
+use crate::logic::hands::Body;
 use crate::logic::kit::ability;
 use crate::logic::kit::data::StatusKind;
 use crate::logic::kit::kit;
@@ -38,6 +39,7 @@ use crate::nodes::audio;
 use crate::nodes::glow_hud::{GlowHud, GlowView};
 use crate::nodes::lv;
 use crate::nodes::magic_fx::{MagicFx, Ornament, Tied, View};
+use crate::nodes::{prefs, speech};
 
 /// Bolts kept in the air and lights kept lit per friend (more than anyone can honestly have).
 const MAX_PER_FRIEND: usize = 12;
@@ -202,6 +204,14 @@ impl MagicSession {
                 || self.trigger.held)
     }
 
+    /// What the options for the hands need to know of the focus.
+    pub(super) fn in_hand(&self, body: Body) -> Body {
+        match (self.class, self.def()) {
+            (Some(c), Some(d)) => self.focus.in_hand(c, &d, body),
+            _ => body,
+        }
+    }
+
     /// The focus as a bot sees it.
     pub(super) fn state(&self) -> Option<magic::Wielded> {
         let (class, def) = (self.class?, self.def()?);
@@ -257,6 +267,11 @@ impl MagicSession {
     }
 }
 
+/// (For who reads by ear; bright and dark also have a caption and a shape on the meter.)
+fn say_dark() {
+    speech::say_as("glow", "The focus is dark", speech::Priority::Normal);
+}
+
 fn no_status() -> HitStatus {
     HitStatus {
         status: NO_STATUS,
@@ -289,16 +304,12 @@ impl Game {
             || self.prof_busy(s);
         let bearer = Self::trials_blocks_casts(s);
         let live = !self.opts.bot && !captured && !bearer;
-        if live {
+        // (A stick that walks doesn't aim: a layout for the right half of a gamepad.)
+        if live && !prefs::right_stick_moves() {
             input.stick = ranged::stick_aim(right_stick(), s.magic.stick);
         }
-        // The left mouse button casts at the pointer.
-        let was_mouse = s.magic.mouse;
-        // (Not a click on a developer tool, which leaves the game running, nor during a fade.)
-        let mouse = live
-            && !self.dev_ui_open()
-            && !s.zone.fade_active()
-            && Input::singleton().is_mouse_button_pressed(MouseButton::LEFT);
+        // The left mouse button casts at the pointer (`magic_click`).
+        let mouse = live && self.magic_mouse(s);
         let (on_floor, facing, chest, pointer) = {
             let p = s.player.bind();
             let pointer = mouse.then(|| lv(s.player.get_global_mouse_position()));
@@ -326,9 +337,9 @@ impl Game {
                 keyed.then(|| ranged::keys_aim(input.x, input.up, input.down, false, facing))
             }),
         };
-        let button = input.attack_held || input.attack_pressed || mouse;
+        let button = input.attack_held || input.attack_pressed;
         m.trigger = Trigger {
-            pressed: input.attack_pressed || push || (mouse && !was_mouse),
+            pressed: input.attack_pressed || push,
             held: button || pushed,
             rapid: pushed && !button,
             free: !captured && !bearer,
@@ -356,6 +367,20 @@ impl Game {
         ctl.aim_speed = 1.0;
         ctl.drawn = charged;
         input
+    }
+
+    fn magic_mouse(&self, s: &Session) -> bool {
+        // (Not a click on a developer tool, which leaves the game running, nor during a fade.)
+        s.magic.wielded()
+            && !self.opts.bot
+            && !self.dev_ui_open()
+            && !s.zone.fade_active()
+            && Input::singleton().is_mouse_button_pressed(MouseButton::LEFT)
+    }
+
+    /// The left mouse button is down with a focus in hand; whether it just went down.
+    pub(super) fn magic_click(&self, s: &Session) -> Option<bool> {
+        self.magic_mouse(s).then_some(!s.magic.mouse)
     }
 
     /// Another weapon: what we had lit goes out.
@@ -444,8 +469,9 @@ impl Game {
             class,
             &self.character.combat(),
             slow,
-            s.combat.tuning.combat.attack_buffer,
-        );
+            s.combat.tuning.combat.attack_buffer * prefs::timing(),
+        )
+        .with_help(prefs::aim_assist());
         let pullable = s
             .magic
             .knots
@@ -497,6 +523,7 @@ impl Game {
         if e.guttered {
             godot_print!("[magic] guttered");
             audio::play(ev::GLOW_GUTTER);
+            say_dark();
             let hand = focus_hand(feet, s.magic.aim, facing);
             s.magic.fx.bind_mut().once("glow_gutter", "", hand);
             if let Some(w) = s.magic.wisp.take() {
@@ -592,7 +619,8 @@ impl Game {
             b.f.touches(&scene.solids)
         });
         b.f.pos = if blocked { scene.chest } else { grip };
-        let bent = ranged::assist_in(&b.f, aim, f.assist_deg, &scene.targets, &scene.solids);
+        let help = prefs::aim_assist();
+        let bent = ranged::assist_in(&b.f, aim, f.assist_deg, &scene.targets, &scene.solids, help);
         let dir = match bent {
             Some(a) => a.dir,
             None if by_keys && aim.y.abs() < 0.1 => {
@@ -945,7 +973,8 @@ impl Game {
             *t > 0.0
         });
         if let (Some(class), Some(def)) = (s.magic.class, s.magic.def()) {
-            let tune = Tune::new(class, &self.character.combat(), 1.0, 0.0);
+            let tune =
+                Tune::new(class, &self.character.combat(), 1.0, 0.0).with_help(prefs::aim_assist());
             if s.magic.wisp.is_some() {
                 self.magic_fly_wisp(s, &def, &tune, dt);
             }
@@ -1034,6 +1063,7 @@ impl Game {
                 godot_print!("[magic] guttered");
                 s.magic.focus.wisp_lost(tune);
                 audio::play(ev::GLOW_GUTTER);
+                say_dark();
                 let mut fx = s.magic.fx.bind_mut();
                 fx.once("glow_gutter", "", lamp);
                 fx.once("wisp_out", "", w.pos);
@@ -1742,7 +1772,7 @@ impl Game {
             let f = s.magic.friends.entry(*id).or_default();
             if glow == magic::GUTTERED && f.glow != glow {
                 puffs.push(("glow_gutter", r.feet() - V2::new(0.0, 18.0)));
-                audio::play_at_uncaptioned(ev::GLOW_GUTTER, r.feet());
+                audio::play_untold(ev::GLOW_GUTTER, Some(r.feet()));
             }
             f.glow = glow;
             let was = f.wisp;

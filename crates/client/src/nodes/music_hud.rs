@@ -219,6 +219,8 @@ struct Still {
     inst: Instrument,
     mode: Mode,
     shift: Shift,
+    /// Sharp and octave go by taps: whether they are on is written out.
+    taps: bool,
     pad: bool,
     /// Bindings, device, text size, contrast.
     epoch: u32,
@@ -339,6 +341,33 @@ fn bind_of(b: Button) -> Option<Bind> {
     })
 }
 
+/// Is there an input for this note, and for what has to be held (or tapped) with it?
+fn can(b: Button, need: Shift) -> bool {
+    let has = |a: &str| prefs::prompt_bind(a).is_some();
+    bind_of(b).is_some()
+        && (!need.sharp || has("music_sharp"))
+        && match need.octave {
+            0 => true,
+            o => has(if o < 0 { "music_down" } else { "music_up" }),
+        }
+}
+
+/// Can all of `tune` be played in this scale with the inputs there are?
+pub fn playable(inst: Instrument, mode: Mode, tune: &Tune) -> bool {
+    let pad = prefs::prompt_device() == Device::Gamepad;
+    inst == Instrument::Drum
+        || (0..tune.len())
+            .all(|i| scale::button_for(inst, mode, pad, tune.note(i).note, can).is_some())
+}
+
+fn sharp_word(s: &Still) -> &'static str {
+    if s.taps && s.shift.sharp {
+        "sharp: on"
+    } else {
+        "sharp"
+    }
+}
+
 /// "0:07"
 pub fn clock(secs: f64) -> String {
     let s = secs.max(0.0) as u32;
@@ -398,6 +427,7 @@ impl MusicHud {
             inst: v.inst,
             mode: v.mode,
             shift: v.shift,
+            taps: prefs::ability_mod_toggle(),
             pad: prefs::prompt_device() == Device::Gamepad,
             epoch: prefs::epoch(),
             scale,
@@ -572,7 +602,7 @@ impl MusicHud {
         self.ring = tune
             .filter(|_| s.inst != Instrument::Drum)
             .zip(s.tune.and_then(|t| t.2))
-            .and_then(|(t, i)| scale::button_for(s.inst, s.mode, s.pad, t.note(i).note))
+            .and_then(|(t, i)| scale::button_for(s.inst, s.mode, s.pad, t.note(i).note, can))
             .filter(|(_, need)| !s.pad || need.octave == s.shift.octave)
             .and_then(|(b, _)| self.cells.iter().position(|c| c.button == b));
 
@@ -600,7 +630,7 @@ impl MusicHud {
             if s.inst != Instrument::Drum {
                 hint(prefs::key_label("music_scale"), "scale");
                 if s.mode == Mode::Full && !s.pad {
-                    hint(prefs::key_label("music_sharp"), "sharp");
+                    hint(prefs::key_label("music_sharp"), sharp_word(s));
                 }
             }
             let rec = if s.recording.is_some() {
@@ -736,9 +766,9 @@ impl MusicHud {
             .tune
             .and_then(|t| t.2)
             .zip(tune)
-            .and_then(|(i, t)| scale::button_for(s.inst, s.mode, true, t.note(i).note))
+            .and_then(|(i, t)| scale::button_for(s.inst, s.mode, true, t.note(i).note, can))
             .filter(|_| !drum)
-            .map_or(0, |b| b.1.octave);
+            .map(|b| b.1.octave);
         let mut out = Vec::new();
         for (action, oct, word) in [
             ("music_down", -1, if drum { "softer" } else { "lower" }),
@@ -747,12 +777,23 @@ impl MusicHud {
             let Some(b) = prefs::prompt_bind(action) else {
                 continue;
             };
-            let on = s.shift.octave == oct || want == oct;
-            let c = if on { theme::COL_ACCENT } else { theme::dim() };
+            let is = s.shift.octave == oct;
+            let c = if is || want == Some(oct) {
+                theme::COL_ACCENT
+            } else {
+                theme::dim()
+            };
+            // (Taps: what is on, and whether the next note asks for one here.)
+            let tap = want.is_some_and(|w| w != s.shift.octave && (w == oct || is && w == 0));
+            let word = match (s.taps, tap, is) {
+                (true, true, _) => format!("{word}: tap"),
+                (true, _, true) => format!("{word}: on"),
+                _ => word.to_owned(),
+            };
             out.push(vec![
                 picture(b).map_or_else(|| Bit::Text(b.label(), theme::COL_KEY), Bit::Tex),
                 Bit::Arrow(oct > 0, c),
-                Bit::Text(word.into(), c),
+                Bit::Text(word, c),
             ]);
         }
         if s.mode == Mode::Full
@@ -766,7 +807,7 @@ impl MusicHud {
             };
             out.push(vec![
                 picture(b).map_or_else(|| Bit::Text(b.label(), theme::COL_KEY), Bit::Tex),
-                Bit::Text("sharp".into(), c),
+                Bit::Text(sharp_word(s).into(), c),
             ]);
         }
         out
@@ -777,8 +818,23 @@ impl MusicHud {
         self.cells.clear();
         let drum = s.inst == Instrument::Drum;
         let n = if s.pad { PADS } else { KEYS };
+        let row_of = if s.pad { PADS } else { ROW };
+        // (Buttons that are on nothing have no place: one hand has fewer. None at all: as ever.)
+        let bound = |i: u8| {
+            bind_of(if s.pad {
+                Button::Pad(i)
+            } else {
+                Button::Key(i)
+            })
+            .is_some()
+        };
+        let per_row = (0..n)
+            .filter(|i| bound(*i))
+            .map(|i| i % row_of + 1)
+            .max()
+            .unwrap_or(row_of);
         let mut raw = Vec::new();
-        for i in 0..n {
+        for i in (0..n).filter(|i| i % row_of < per_row) {
             let button = if s.pad {
                 Button::Pad(i)
             } else {
@@ -810,7 +866,7 @@ impl MusicHud {
         } else {
             0.0
         };
-        let (per_row, stagger) = if s.pad { (PADS, 0.0) } else { (ROW, STAGGER) };
+        let stagger = if s.pad { 0.0 } else { STAGGER };
         let most_name = raw
             .iter()
             .map(|r| face.width(scale::note_name(s.inst, r.1)))
@@ -841,7 +897,7 @@ impl MusicHud {
             }
             top += face.h * if clash { 2.0 } else { 1.0 } + 1.0;
         }
-        let rows = n / per_row;
+        let rows = n / row_of;
         for (i, (button, note, label, glyph)) in raw.into_iter().enumerate() {
             let (row, col) = (i as u8 / per_row, i as u8 % per_row);
             // The high row on top.
@@ -908,7 +964,9 @@ impl MusicHud {
 
     fn set_cell(&self, ops: &mut Vec<Op>, c: &Cell, inst: Instrument, lit: bool) {
         let color = note_color(inst, c.note);
-        let (back, name) = if lit {
+        // (Quick notes would flash: with the calm picture a sounding key has a frame.)
+        let calm = prefs::no_fast_blinks();
+        let (back, name) = if lit && !calm {
             (theme::COL_HOT, theme::COL_INK)
         } else {
             (theme::alpha(theme::COL_PIT, 0.8), color)
@@ -920,6 +978,9 @@ impl MusicHud {
             Vector2::new(c.rect.size.x, 1.0),
         );
         ops.push(Op::Fill(foot, color));
+        if lit && calm {
+            ops.push(Op::Frame(c.rect, color));
+        }
         match &c.glyph {
             Some(t) => ops.push(whole(t.clone(), c.cap.position)),
             None => {
@@ -953,7 +1014,7 @@ impl MusicHud {
         let drum = s.inst == Instrument::Drum;
         self.chips = notes()
             .map(|n| {
-                let how = scale::button_for(s.inst, s.mode, s.pad, n.note).filter(|_| !drum);
+                let how = scale::button_for(s.inst, s.mode, s.pad, n.note, can).filter(|_| !drum);
                 let bind = how.and_then(|(b, _)| bind_of(b));
                 let glyph = bind.filter(|_| s.pad).and_then(picture);
                 let sharp = how.is_some_and(|h| h.1.sharp);

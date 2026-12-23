@@ -42,7 +42,7 @@ pub fn tying(b: &EnemyBrain) -> Option<(u32, f32)> {
     (b.def.archetype == Archetype::Splicer && b.winding_up()).then(|| {
         (
             decode(b.aim),
-            (1.0 - b.t / b.def.ai.windup.max(0.05)).clamp(0.0, 1.0),
+            (1.0 - b.t / (b.def.ai.windup * b.stretch).max(0.05)).clamp(0.0, 1.0),
         )
     })
 }

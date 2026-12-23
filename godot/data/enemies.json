@@ -4902,7 +4902,7 @@
           "flies": false,
           "rooted": false,
           "wakes_at": 0.0,
-          "leash": 300.0,
+          "leash": 380.0,
           "reward": "Sluice Plate",
           "stagger_hits": 0,
           "moves": [

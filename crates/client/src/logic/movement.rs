@@ -66,6 +66,10 @@ pub struct MoveParams {
     pub wall_jump_push: f32,
     /// Dashes allowed per airtime (1 + relics).
     pub air_dashes: u8,
+    /// Assist option (`logic/assist.rs`): factor (1..=3) on the player's own timing windows:
+    /// late and early jumps, early attacks, combos, a dash's protection, how long a down-slash
+    /// finds something to bounce off and any slash strikes shots down. No speed or height.
+    pub timing: f32,
 }
 
 impl Default for MoveParams {
@@ -107,6 +111,7 @@ impl Default for MoveParams {
             wall_jump: false,
             wall_jump_push: 175.0,
             air_dashes: 1,
+            timing: 1.0,
         }
     }
 }
@@ -193,6 +198,8 @@ pub struct Controller {
     plunge_t: f32,
     /// I-frames without the blink (blink ability).
     ghost_t: f32,
+    /// A dash's protection beyond the dash itself (assist option).
+    dash_safe_t: f32,
     /// Rooted (channelling): no movement or actions.
     pub rooted: bool,
     /// Speed multiplier from statuses (chill / haste), applied on top of `speed_mul`.
@@ -236,6 +243,9 @@ pub struct Controller {
     pub aim_face: Option<i8>,
     /// Running speed multiplier while drawing.
     pub aim_speed: f32,
+    /// Aim help: a side slash that starts this tick turns this way first (nothing else does: a
+    /// dash under way keeps its course). Set by the game every tick.
+    pub turn_to: Option<i8>,
 }
 
 impl Default for Controller {
@@ -265,6 +275,7 @@ impl Controller {
             hang_t: 0.0,
             plunge_t: 0.0,
             ghost_t: 0.0,
+            dash_safe_t: 0.0,
             rooted: false,
             status_speed: 1.0,
             attack_time_mul: 1.0,
@@ -291,6 +302,7 @@ impl Controller {
             drawn: false,
             aim_face: None,
             aim_speed: 1.0,
+            turn_to: None,
         }
     }
 
@@ -314,7 +326,7 @@ impl Controller {
         self.invuln_t > 0.0
             || self.ghost_t > 0.0
             || self.dead
-            || (self.params.dash_iframes && self.dash_t > 0.0)
+            || (self.params.dash_iframes && (self.dash_t > 0.0 || self.dash_safe_t > 0.0))
     }
 
     /// Combo position of the current swing (0 = first).
@@ -393,6 +405,11 @@ impl Controller {
         (self.attack_t > 0.0).then_some(self.params.attack_time - self.attack_t)
     }
 
+    /// An attack was pressed and waits for its swing to start.
+    pub fn attack_waiting(&self) -> bool {
+        self.attack_buffer_t > 0.0
+    }
+
     /// Advances one physics tick and returns the new velocity.
     pub fn step(
         &mut self,
@@ -424,6 +441,7 @@ impl Controller {
             &mut self.impulse_t,
             &mut self.hang_t,
             &mut self.ghost_t,
+            &mut self.dash_safe_t,
             &mut self.kick_t,
         ] {
             *t = (*t - dt).max(0.0);
@@ -436,7 +454,7 @@ impl Controller {
         }
 
         if contacts.on_floor {
-            self.coyote_t = p.coyote_time;
+            self.coyote_t = p.coyote_time * p.timing;
             self.air_dashes_left = p.air_dashes;
             self.air_jumps_left = p.air_jumps;
             if vel.y >= 0.0 {
@@ -458,10 +476,10 @@ impl Controller {
             }
         }
         if input.jump_pressed {
-            self.buffer_t = p.jump_buffer;
+            self.buffer_t = p.jump_buffer * p.timing;
         }
         if input.attack_pressed {
-            self.attack_buffer_t = p.attack_buffer.max(dt);
+            self.attack_buffer_t = (p.attack_buffer * p.timing).max(dt);
         }
 
         // Hurt stun / stagger: no control, just physics.
@@ -515,6 +533,7 @@ impl Controller {
                 // Chained air dashes (relic) need only a short gap.
                 p.dash_time + 0.05
             };
+            self.dash_safe_t = super::assist::dash_safe(p.dash_time, self.dash_cd, p.timing);
             if !contacts.on_floor {
                 self.air_dashes_left -= 1;
             }
@@ -551,6 +570,9 @@ impl Controller {
         }
         if self.attack_buffer_t > 0.0 && self.attack_cd <= 0.0 && ev.attack.is_none() {
             self.attack_buffer_t = 0.0;
+            if let Some(f) = self.turn_to.filter(|_| dir == AttackDir::Side) {
+                self.facing = f;
+            }
             self.start_swing(dir, false);
             ev.attack = Some(dir);
         }
@@ -710,7 +732,7 @@ impl Controller {
         self.combo_t = if heavy {
             0.0
         } else {
-            p.attack_cooldown * mul + p.combo_window
+            p.attack_cooldown * mul + p.combo_window * p.timing
         };
         self.attack_dir = dir;
         self.attack_t = p.attack_time;
@@ -725,6 +747,11 @@ impl Controller {
         self.heavy && self.attack_t > 0.0
     }
 
+    /// The pause after the last swing is over.
+    pub fn attack_ready(&self) -> bool {
+        self.attack_cd <= 0.0
+    }
+
     /// A heavy swing is charged and waiting for the release.
     pub fn charged(&self) -> bool {
         self.charge_t >= self.params.charge_time || self.drawn
@@ -732,11 +759,33 @@ impl Controller {
 
     /// Hitbox of the current swing while it is active, relative to the feet position.
     pub fn attack_hitbox(&self, feet: V2) -> Option<(Rect, AttackDir)> {
+        // (A down-slash is a jump's timing as much as a blow's.)
+        let longer = if self.attack_dir == AttackDir::Down {
+            self.params.timing
+        } else {
+            1.0
+        };
+        self.swing_box(feet, longer)
+    }
+
+    /// The same swing against shots in flight: with longer timing windows it strikes them for
+    /// longer than it hits foes, else a longer deflect window would end with the blade.
+    pub fn strike_hitbox(&self, feet: V2) -> Option<(Rect, AttackDir)> {
+        self.swing_box(feet, self.params.timing)
+    }
+
+    /// `longer`: factor on how long it is live, at most the whole swing.
+    fn swing_box(&self, feet: V2, longer: f32) -> Option<(Rect, AttackDir)> {
         let p = self.params;
         let active = if self.heavy {
             (p.attack_active * p.heavy_active_mul).min(p.attack_time)
         } else {
             p.attack_active
+        };
+        let active = if longer > 1.0 {
+            (active * longer).min(p.attack_time)
+        } else {
+            active
         };
         if self.attack_t <= p.attack_time - active || self.attack_t <= 0.0 {
             return None;
@@ -1291,6 +1340,153 @@ mod tests {
         assert!(v.x < 0.0, "recoil pushes back against facing");
     }
 
+    fn eased(timing: f32) -> Controller {
+        Controller::new(MoveParams {
+            timing,
+            ..Default::default()
+        })
+    }
+
+    #[test]
+    fn the_timing_option_widens_the_windows() {
+        // Late jumps: how many ticks after leaving a ledge still jump.
+        let late = |timing| {
+            (1..90)
+                .take_while(|n| {
+                    let mut c = eased(timing);
+                    c.step(DT, &MoveInput::default(), GROUND, V2::ZERO);
+                    for _ in 1..*n {
+                        c.step(DT, &MoveInput::default(), AIR, V2::ZERO);
+                    }
+                    c.step(DT, &press_jump(), AIR, V2::ZERO).1.jumped
+                })
+                .count()
+        };
+        assert!(late(2.0) >= 2 * late(1.0) - 1 && late(1.0) >= 5);
+        // Early jumps: how many ticks before landing.
+        let early = |timing| {
+            (1..90)
+                .take_while(|n| {
+                    let mut c = eased(timing);
+                    c.step(DT, &press_jump(), AIR, V2::ZERO);
+                    let held = MoveInput {
+                        jump_held: true,
+                        ..Default::default()
+                    };
+                    for _ in 1..*n {
+                        c.step(DT, &held, AIR, V2::ZERO);
+                    }
+                    c.step(DT, &held, GROUND, V2::ZERO).1.jumped
+                })
+                .count()
+        };
+        assert!(early(2.0) >= 2 * early(1.0) - 1 && early(1.0) >= 6);
+        // Early attacks: pressed `n` ticks before the blade is ready again.
+        let slash = MoveInput {
+            attack_pressed: true,
+            ..Default::default()
+        };
+        let queued = |timing| {
+            (1..90)
+                .take_while(|n| {
+                    let mut c = eased(timing);
+                    c.attack_cd = *n as f32 * DT;
+                    (0..=*n).any(|i| {
+                        let input = if i == 0 { slash } else { MoveInput::default() };
+                        c.step(DT, &input, GROUND, V2::ZERO).1.attack.is_some()
+                    })
+                })
+                .count()
+        };
+        assert!(queued(2.0) >= 2 * queued(1.0) - 2 && queued(1.0) >= 7);
+    }
+
+    #[test]
+    fn a_dash_protects_longer_with_the_timing_option() {
+        let dash = MoveInput {
+            dash_pressed: true,
+            ..Default::default()
+        };
+        let ticks = |timing, on: fn(&Controller) -> bool| {
+            let mut c = eased(timing);
+            c.step(DT, &dash, GROUND, V2::ZERO);
+            let mut n = 0;
+            while on(&c) {
+                c.step(DT, &MoveInput::default(), GROUND, V2::ZERO);
+                n += 1;
+            }
+            n
+        };
+        let safe = |t| ticks(t, Controller::is_invulnerable);
+        assert_eq!(safe(1.0), ticks(1.0, Controller::is_dashing));
+        assert!(safe(2.0) >= 2 * safe(1.0) - 1);
+        let long = ticks(3.0, Controller::is_dashing);
+        assert_eq!(long, ticks(1.0, Controller::is_dashing), "no longer dash");
+        // Dashing on and on is no shield.
+        let mut c = eased(3.0);
+        let open = (0..240)
+            .filter(|_| {
+                c.step(DT, &dash, GROUND, V2::ZERO);
+                !c.is_invulnerable()
+            })
+            .count();
+        assert!(open >= 24, "{open} ticks open in 4 s");
+    }
+
+    #[test]
+    fn slashes_strike_shots_for_longer_but_not_foes() {
+        let live = |timing, down, shots: bool| {
+            let mut c = eased(timing);
+            let slash = MoveInput {
+                attack_pressed: true,
+                down,
+                ..Default::default()
+            };
+            c.step(DT, &slash, AIR, V2::ZERO);
+            (0..40)
+                .filter(|_| {
+                    let b = if shots {
+                        c.strike_hitbox(V2::ZERO)
+                    } else {
+                        c.attack_hitbox(V2::ZERO)
+                    };
+                    c.step(DT, &MoveInput::default(), AIR, V2::ZERO);
+                    b.is_some()
+                })
+                .count()
+        };
+        for down in [false, true] {
+            assert_eq!(live(1.0, down, true), live(1.0, down, false));
+        }
+        assert_eq!(live(3.0, false, false), live(1.0, false, false), "foes");
+        assert!(live(2.0, false, true) > live(1.0, false, true), "shots");
+        assert!(live(2.0, true, false) > live(1.0, true, false), "pogo");
+    }
+
+    /// Same speeds, same heights: a run, a jump and a dash end where they always did.
+    #[test]
+    fn the_timing_option_moves_nobody_further() {
+        let path = |timing| {
+            let mut c = eased(timing);
+            let (mut v, mut at) = (V2::ZERO, V2::ZERO);
+            for n in 0..120 {
+                let input = MoveInput {
+                    x: 1.0,
+                    jump_pressed: n == 20,
+                    jump_held: (20..50).contains(&n),
+                    dash_pressed: n == 40,
+                    ..Default::default()
+                };
+                let contacts = if at.y >= 0.0 { GROUND } else { AIR };
+                v = c.step(DT, &input, contacts, v).0;
+                at += v * DT;
+                at.y = at.y.min(0.0);
+            }
+            at
+        };
+        assert_eq!(path(1.0), path(3.0));
+    }
+
     #[test]
     fn hurt_gives_iframes() {
         let mut c = Controller::default();
@@ -1302,6 +1498,42 @@ mod tests {
             c.step(DT, &MoveInput::default(), GROUND, V2::ZERO);
         }
         assert!(c.hurt(10.0, 0.0, &mut v));
+    }
+
+    #[test]
+    fn the_turn_to_a_foe_waits_for_the_slash_and_leaves_the_dash_alone() {
+        let mut c = Controller::default();
+        let floor = Contacts {
+            on_floor: true,
+            ..Default::default()
+        };
+        let dt = 1.0 / 60.0;
+        let dash = MoveInput {
+            dash_pressed: true,
+            ..Default::default()
+        };
+        let (mut vel, ev) = c.step(dt, &dash, floor, V2::ZERO);
+        assert!(ev.dashed && vel.x > 0.0);
+        // Three ticks before the end of the dash, attack is pressed with a foe behind.
+        while c.dash_t > 3.5 * dt {
+            vel = c.step(dt, &MoveInput::default(), floor, vel).0;
+        }
+        c.turn_to = Some(-1);
+        let mut press = true;
+        for _ in 0..12 {
+            let input = MoveInput {
+                attack_pressed: std::mem::take(&mut press),
+                ..Default::default()
+            };
+            let (v, ev) = c.step(dt, &input, floor, vel);
+            vel = v;
+            if ev.attack.is_some() {
+                assert_eq!(c.facing, -1, "the slash turns");
+                return;
+            }
+            assert!(c.attack_waiting() && c.facing == 1 && vel.x > 0.0);
+        }
+        panic!("no slash came");
     }
 
     #[test]

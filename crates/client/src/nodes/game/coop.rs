@@ -25,6 +25,7 @@ use crate::logic::party::{
     self, PING_COOLDOWN, PING_SECS, PINGS, TRAVEL_CHANNEL, TRAVEL_COOLDOWN, TravelCheck,
 };
 use crate::nodes::audio;
+use crate::nodes::hands;
 use crate::nodes::theme;
 
 /// Held this long, the ping input opens the wheel instead of a quick "here" ping.
@@ -321,9 +322,9 @@ pub(super) fn hint_line(parts: &[(&str, &str)]) -> String {
         .map(|(action, text)| {
             let key = match (*action, pad) {
                 ("confirm", false) => "[Enter]".to_owned(),
-                ("confirm", true) => "(A)".to_owned(),
+                ("confirm", true) => format!("({})", crate::nodes::prefs::menu_pad().0.label()),
                 ("back", false) => "[Esc]".to_owned(),
-                ("back", true) => "(B)".to_owned(),
+                ("back", true) => format!("({})", crate::nodes::prefs::menu_pad().1.label()),
                 ("updown", false) => "[Up/Down]".to_owned(),
                 ("updown", true) => "(D-pad)".to_owned(),
                 ("leftright", false) => "[Left/Right]".to_owned(),
@@ -360,6 +361,16 @@ fn to_screen(s: &Session, p: V2) -> Vector2 {
     xf * Vector2::new(p.x, p.y)
 }
 
+impl CoopSession {
+    /// Where the edge markers on screen are (the signs for sounds keep clear of them).
+    pub(super) fn marker_rects(&self) -> impl Iterator<Item = crate::logic::math::Rect> + '_ {
+        self.marker_pool.iter().filter(|l| l.is_visible()).map(|l| {
+            let (p, s) = (l.get_position(), l.get_size());
+            crate::logic::math::Rect::new(p.x, p.y, s.x, s.y)
+        })
+    }
+}
+
 impl Game {
     // -----------------------------------------------------------------------------------------
     // Per tick
@@ -386,7 +397,7 @@ impl Game {
             || s.social.captures_input()
             || s.quests.captures_input()
             || s.lodging.captures_input();
-        if !blocked && just("party") && !s.zone.overlay_open() {
+        if !blocked && hands::just_pressed("party") && !s.zone.overlay_open() {
             self.party_window_open(s);
             return Some(MoveInput::default());
         }
@@ -397,7 +408,8 @@ impl Game {
     pub(super) fn coop_ping_input(&mut self, s: &mut Session, dt: f32) {
         let i = Input::singleton();
         s.coop.ping_cd = (s.coop.ping_cd - dt).max(0.0);
-        let down = i.is_action_pressed("ping");
+        let down = hands::pressed("ping");
+        let toggle = crate::nodes::prefs::wheel_toggle();
         if let Some(w) = &mut s.coop.wheel {
             let v = i.get_vector("move_left", "move_right", "move_up", "move_down");
             let mut sel = party::ping_slot(v.x, v.y, 0.5).or(w.sel);
@@ -420,10 +432,26 @@ impl Game {
                     let on = Some(n) == sel;
                     l.set_modulate(if on { Color::WHITE } else { theme::FADED });
                 }
+                if let Some(n) = sel {
+                    crate::nodes::speech::choice(PINGS[n].name);
+                }
                 audio::play(crate::logic::audio::ev::UI_MOVE);
             }
-            if !down {
-                let pick = w.sel;
+            // Held: letting go picks. Tapped open: a button does, or the ping input again, and
+            // without a direction it is an ordinary ping.
+            let just = |a: &str| i.is_action_just_pressed(a);
+            let mut pick = w.sel;
+            let mut done = !down;
+            if toggle {
+                let again = just("ping");
+                done = again || just("jump") || just("attack") || just("ui_accept");
+                pick = pick.or(done.then_some(usize::from(s.combat.vitals.is_downed())));
+                if !again && !just("ui_accept") && hands::back() {
+                    (done, pick) = (true, None);
+                    audio::play(crate::logic::audio::ev::UI_CANCEL);
+                }
+            }
+            if done {
                 if let Some(mut w) = s.coop.wheel.take() {
                     w.root.queue_free();
                 }
@@ -433,7 +461,11 @@ impl Game {
             }
             return;
         }
-        if i.is_action_just_pressed("ping") {
+        if hands::just_pressed("ping") {
+            if toggle && !s.coop.trade.window_open() && s.coop.window.is_none() {
+                Self::open_ping_wheel(s);
+                return;
+            }
             s.coop.ping_down = Some(0.0);
         }
         if let Some(t) = &mut s.coop.ping_down {
@@ -442,7 +474,7 @@ impl Game {
                 s.coop.ping_down = None;
                 let kind = if s.combat.vitals.is_downed() { 1 } else { 0 };
                 self.coop_send_ping(s, kind);
-            } else if *t >= PING_HOLD {
+            } else if *t >= PING_HOLD * crate::nodes::prefs::timing() {
                 s.coop.ping_down = None;
                 // Not over a trade or party window (it drew under / into it); a tap still
                 // pings.
@@ -473,7 +505,7 @@ impl Game {
             root.add_child(&l);
             labels.push(l);
         }
-        let mut hint = outlined("Ping", theme::COL_DIM);
+        let mut hint = outlined("Ping", theme::dim());
         hint.set_horizontal_alignment(godot::global::HorizontalAlignment::CENTER);
         hint.set_size(Vector2::new(40.0, 10.0));
         hint.set_position(c - Vector2::new(20.0, 5.0));
@@ -503,12 +535,12 @@ impl Game {
             kind,
         }));
         let name = self.character.name.clone();
-        Self::coop_show_ping(s, pos, &name, kind);
+        Self::coop_show_ping(s, pos, &name, kind, true);
         godot_print!("[party] ping sent kind={}", party::ping_kind(kind).name);
     }
 
     /// A ping (ours or someone's): marker in the world, edge marker, sound.
-    pub(super) fn coop_show_ping(s: &mut Session, pos: V2, who: &str, kind: u8) {
+    pub(super) fn coop_show_ping(s: &mut Session, pos: V2, who: &str, kind: u8, mine: bool) {
         s.combat.fx.bind_mut().ping(pos, who, kind);
         use crate::logic::audio::ev;
         let sound = match kind {
@@ -517,7 +549,11 @@ impl Game {
             4 => ev::PING_DANGER,
             _ => ev::PING_HERE,
         };
-        audio::play(sound);
+        audio::play_untold(sound, None);
+        if !mine {
+            crate::nodes::captions::ping(who, kind, pos);
+            crate::nodes::sound_signs::heard(sound, pos);
+        }
         s.coop.pings.push(PingMark {
             pos,
             kind,
@@ -604,7 +640,7 @@ impl Game {
             }
         }
         while s.coop.marker_pool.len() < want.len() {
-            let mut l = outlined("", theme::COL_TEXT);
+            let mut l = outlined("", theme::text());
             l.set_horizontal_alignment(godot::global::HorizontalAlignment::CENTER);
             s.coop.markers.add_child(&l);
             s.coop.marker_pool.push(l);
@@ -758,7 +794,7 @@ impl Game {
             } else {
                 "Play online to see your party"
             });
-            l.add_theme_color_override("font_color", theme::COL_DIM);
+            l.add_theme_color_override("font_color", theme::dim());
             l.set_autowrap_mode(godot::classes::text_server::AutowrapMode::WORD_SMART);
             l.set_custom_minimum_size(Vector2::new(236.0, 0.0));
             col.add_child(&l);
@@ -845,7 +881,7 @@ impl Game {
             hint_line(&[("updown", "choose"), ("confirm", "go"), ("back", "close")])
         });
         hint.add_theme_font_size_override("font_size", theme::FONT_SMALL);
-        hint.add_theme_color_override("font_color", theme::COL_DIM);
+        hint.add_theme_color_override("font_color", theme::dim());
         hint.set_autowrap_mode(godot::classes::text_server::AutowrapMode::WORD_SMART);
         hint.set_custom_minimum_size(Vector2::new(254.0, 0.0));
         col.add_child(&hint);
@@ -966,7 +1002,7 @@ impl Game {
 
     fn party_window_keys(&mut self, s: &mut Session) {
         let Some(w) = &s.coop.window else { return };
-        let back = just("menu") || just("ui_cancel") || just("dash") || just("party");
+        let back = hands::back() || just("party");
         if back {
             if let Some(mut w) = s.coop.window.take() {
                 w.root.queue_free();
@@ -1270,7 +1306,7 @@ impl Game {
                     "[party] ping from {name} kind={}",
                     party::ping_kind(kind).name
                 );
-                Self::coop_show_ping(s, V2::from_arr(pos), &name, kind);
+                Self::coop_show_ping(s, V2::from_arr(pos), &name, kind, false);
             }
             GameEvent::Trade { to, step } => self.trade_on_event(s, from, to, step),
             GameEvent::WorldEventState {

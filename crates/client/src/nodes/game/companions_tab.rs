@@ -74,7 +74,10 @@ struct Portrait {
 pub(super) fn name_hint() -> String {
     match prefs::prompt_device() {
         Device::Keyboard => "Enter keep the name  Esc cancel".into(),
-        Device::Gamepad => "(A) select  (B) cancel".into(),
+        Device::Gamepad => {
+            let (ok, back) = crate::nodes::prefs::menu_pad();
+            format!("({}) select  ({}) cancel", ok.label(), back.label())
+        }
     }
 }
 
@@ -276,6 +279,14 @@ impl Game {
                     let num = e.num;
                     let mut b = cell(num == m.comp.num);
                     let met = self.comp_met(e);
+                    let said = if !met {
+                        format!("Not met yet: {title}")
+                    } else if num == out {
+                        format!("{}, out with you", e.name)
+                    } else {
+                        e.name.clone()
+                    };
+                    crate::nodes::speech::name(&mut b, &said);
                     let colour = bond::record(self.acct(), num).colour;
                     let tex: Option<Gd<Texture2D>> = if met {
                         Companion::frame_icon(num, colour, Row::Idle, 0).map(|t| t.upcast())
@@ -348,7 +359,7 @@ impl Game {
         holder.set_clip_contents(true);
         m.comp.portrait = Portrait::new(&mut holder, e, met);
         if !met {
-            let mut l = crate::nodes::hud::outlined("?", theme::COL_TEXT);
+            let mut l = crate::nodes::hud::outlined("?", theme::text());
             l.set_position(Vector2::new(PORTRAIT.x / 2.0 - 3.0, 38.0));
             holder.add_child(&l);
         }
@@ -520,6 +531,13 @@ impl Game {
             let chosen = c.num == on;
             let mut one = vbox(1);
             let mut b = cell(chosen);
+            let what = if k == 0 { "Colour" } else { "Wears" };
+            let state = match c.needs {
+                Some(l) => format!(", needs bond {l}"),
+                None if chosen => ", on".to_owned(),
+                None => String::new(),
+            };
+            crate::nodes::speech::name(&mut b, &format!("{what}: {}{state}", c.name));
             let tint = if c.needs.is_some() {
                 theme::FADED
             } else {

@@ -13,6 +13,7 @@
 //! pad 0 0.5             # hold it
 //! paddown 9 / padup 9
 //! axis 0 -1.0 0.8       # gamepad axis 0 at -1.0 for 0.8 s, then back to 0
+//! axisto 4 1.0          # push an axis and leave it there (a trigger held; 0 lets go)
 //! type Hello there      # text: one key event per character (for LineEdits)
 //! shot title            # save <shots dir>/<nn>_title.png
 //! state before          # log (as "before") where the player is, their swings so far and
@@ -21,6 +22,8 @@
 //! log any text          # print "[input] any text"
 //! video windowed 2        # settings: window mode (windowed|fullscreen|exclusive|maximized)
 //!                         # and windowed scale, then log the window / viewport sizes
+//! layout Left hand (keys)  # settings: bindings and hold options of that layout
+//! option wheel            # settings: the next value of an option of the Access page
 //! window                  # log the window / viewport sizes
 //! mouse 320 180           # move the mouse to a point of the 640x360 view
 //! click 320 180           # left click there (`click 320 180 2`: right button)
@@ -43,6 +46,7 @@ pub enum Step {
     PadDown(i32),
     PadUp(i32),
     Axis(i32, f32, f32),
+    AxisTo(i32, f32),
     Type(String),
     Shot(String),
     Focus,
@@ -51,6 +55,10 @@ pub enum Step {
     Log(String),
     /// Window mode and windowed scale (through the saved settings, like the Video screen).
     Video(String, u8),
+    /// A one-handed layout by its label, with the options it needs.
+    Layout(String),
+    /// Steps an accessibility option (`logic::access::OPTIONS`) by its id.
+    Option(String),
     /// Log the window state.
     Window,
     /// Mouse motion to a point of the 640x360 view.
@@ -105,7 +113,10 @@ pub fn parse(text: &str) -> Result<Vec<Step>, String> {
             "paddown" => Step::PadDown(num(0, None)? as i32),
             "padup" => Step::PadUp(num(0, None)? as i32),
             "axis" => Step::Axis(num(0, None)? as i32, num(1, None)?, num(2, Some(0.3))?),
+            "axisto" => Step::AxisTo(num(0, None)? as i32, num(1, None)?),
             "type" => Step::Type(rest.to_owned()),
+            "layout" => Step::Layout(rest.to_owned()),
+            "option" => Step::Option(first()?),
             "shot" => Step::Shot(first()?),
             "focus" => Step::Focus,
             "state" => Step::State(rest.to_owned()),
@@ -154,7 +165,7 @@ mod tests {
     fn parses_every_command() {
         let s = parse(
             "# hi\nwait 1.5\nkey Enter\nkey D 1.2 # hold\ndown Space\nup Space\npad 0\npad 1 0.5\n\
-             paddown 9\npadup 9\naxis 0 -1 0.8\naxis 1 1\ntype Hello there\nshot title screen\n\
+             paddown 9\npadup 9\naxis 0 -1 0.8\naxis 1 1\naxisto 4 1.0\nlayout Left hand (keys)\noption wheel\ntype Hello there\nshot title screen\n\
              focus\nstate a b\nlog hi there\nmouse 10 20\nclick 1 2\nclick 3 4 2\nmousedown\nmouseup\nclickon Play now\n\
              wheel -2\ncheck pause\nquit\n",
         )
@@ -173,6 +184,9 @@ mod tests {
                 Step::PadUp(9),
                 Step::Axis(0, -1.0, 0.8),
                 Step::Axis(1, 1.0, 0.3),
+                Step::AxisTo(4, 1.0),
+                Step::Layout("Left hand (keys)".into()),
+                Step::Option("wheel".into()),
                 Step::Type("Hello there".into()),
                 Step::Shot("title".into()),
                 Step::Focus,

@@ -29,6 +29,7 @@ use crate::logic::projectile::FRIENDLY_BIT;
 use crate::nodes::audio;
 use crate::nodes::bead_line::BeadLine;
 use crate::nodes::boss_hud::BossHud;
+use crate::nodes::prefs;
 use crate::nodes::projectiles::ProjectileLayer;
 
 /// Owner id of projectiles deflected by players.
@@ -188,11 +189,15 @@ impl Game {
                 _ => sounds.attack.clone(),
             })
             .unwrap_or_else(|| ev::ENEMY_ATTACK.to_owned());
-        audio::play_at(&sound, e.feet());
-        // Settings -> Access -> Sound captions.
-        if e.brain().def.is_boss() {
-            crate::nodes::captions::boss_telegraph(&e.brain().def.name, attack.name());
-        }
+        // (Its caption says who and what: some foes share a sound.)
+        audio::play_untold(&sound, Some(e.feet()));
+        crate::nodes::captions::wind_up(
+            &e.brain().def.name,
+            crate::logic::minis::move_words(e.brain().def, attack),
+            e.is_boss() || e.brain().def.is_mini(),
+            e.threatens(s.player.bind().feet()),
+            e.center(),
+        );
     }
 
     /// Launches a projectile owned by enemy `owner` (authority) and tells the zone.
@@ -796,7 +801,13 @@ impl Game {
             // fight.
             Cue::Intro | Cue::Reset | Cue::Stagger if mini && !Self::mini_near(s, eid) => {}
             Cue::Intro => {
-                audio::play_at(&roar, feet);
+                if mini {
+                    // ("... wakes": the caption is its sound's, `logic/sounds.rs`.)
+                    audio::play_at(&roar, feet);
+                } else {
+                    audio::play_untold(&roar, Some(feet));
+                    crate::nodes::captions::roar(&name, feet);
+                }
                 s.combat
                     .camera
                     .bind_mut()
@@ -804,7 +815,8 @@ impl Game {
                 s.enc.hud.banner(&name.to_uppercase(), 3.0);
             }
             Cue::Phase => {
-                audio::play_at(&roar, feet);
+                audio::play_untold(&roar, Some(feet));
+                crate::nodes::captions::roar(&name, feet);
                 s.combat.camera.bind_mut().add_trauma(0.6);
                 let text = match arg {
                     2 => format!("{} burns brighter!", the_name(&name, true)),
@@ -846,7 +858,7 @@ impl Game {
         let Some(key) = s.enc.shots.key_for(eid) else {
             return false;
         };
-        let window = s.combat.tuning.combat.parry_window;
+        let window = s.combat.tuning.combat.parry_window * prefs::timing();
         let age = s.player.bind().swing_age().unwrap_or(f32::MAX);
         let Some(shot) = s.enc.shots.get(&key) else {
             return false;
@@ -1078,7 +1090,7 @@ impl Game {
             if let Some((n, hp, max, ph, phs)) = super::ui_tour::fake(|f| f.boss.clone()) {
                 if phs == 0 {
                     let top = super::ui_tour::fake(|f| f.boss_top);
-                    let top = top.then(|| Self::bar_under(s));
+                    let top = top.then(|| Self::bar_under(s)).flatten();
                     s.enc.hud.set_mini(Some((n.as_str(), hp, max)), top, dt);
                 } else {
                     s.enc.hud.set(Some((n.as_str(), hp, max, ph, phs)), dt);
@@ -1170,7 +1182,13 @@ impl Game {
             "[boss] arena gate {}",
             if sealed { "sealed" } else { "opened" }
         );
-        audio::play(ev::CHEST);
+        let what = if sealed {
+            "the arena's gate shuts"
+        } else {
+            "the arena's gate opens"
+        };
+        audio::play_untold(ev::CHEST, None);
+        crate::nodes::captions::always(what, None, crate::logic::sounds::Rank::Main);
         if !sealed {
             return;
         }

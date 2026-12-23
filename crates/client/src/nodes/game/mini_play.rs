@@ -50,10 +50,14 @@ impl Game {
             .is_some_and(|e| e.bind().brain().home.y > floor - LOW)
     }
 
-    /// Where a bar at the top goes: under the tracker of an event or a trial.
-    pub(super) fn bar_under(s: &Session) -> f32 {
+    /// Where a bar at the top goes: under the tracker of an event or a trial. `None`: with larger text
+    /// there is no room for both, and it hangs at the foot after all.
+    pub(super) fn bar_under(s: &Session) -> Option<f32> {
         let tracker = s.coop.wev.tracker_bottom().or(s.trials.tracker_bottom());
-        tracker.map_or(2.0, |b| b + 2.0)
+        match tracker {
+            Some(_) if crate::nodes::display::ui_scale() > 1.0 => None,
+            t => Some(t.map_or(2.0, |b| b + 2.0)),
+        }
     }
 
     /// The bar of the mini-boss that fights near us (an act boss's goes first: `enc_boss_tick`).
@@ -78,7 +82,7 @@ impl Game {
         {
             s.enc.mini_top = Self::fights_low(s, id);
         }
-        let top = s.enc.mini_top.then(|| Self::bar_under(s));
+        let top = s.enc.mini_top.then(|| Self::bar_under(s)).flatten();
         s.enc.hud.set_mini(
             fight.map(|(_, d, hp, max)| (d.name.as_str(), hp, max)),
             top,

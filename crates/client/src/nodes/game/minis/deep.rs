@@ -96,6 +96,8 @@ pub struct State {
     /// Rare foes: until its next sound; those whose glint we noticed; those that got away.
     idle: BTreeMap<EntityId, f32>,
     noticed: BTreeSet<EntityId>,
+    /// Said once a session how one that hides is found.
+    hinted: bool,
     gone: BTreeSet<EntityId>,
     /// Tides of mini-bosses that bring their own.
     tides: BTreeMap<EntityId, f32>,
@@ -341,6 +343,14 @@ impl Game {
             }
             if far < GLINT_HEARD && st.noticed.insert(*id) {
                 audio::play_at("rare_glint", at);
+                // (Aim help leaves it alone until it was struck once.)
+                if rare::hidden(b) && !st.hinted {
+                    st.hinted = true;
+                    s.rpg.hud.push(
+                        "Something glints there. Go close and strike: it opens up.",
+                        crate::nodes::theme::COL_ACCENT,
+                    );
+                }
             }
             let left = st.idle.entry(*id).or_insert(1.0);
             *left -= dt;

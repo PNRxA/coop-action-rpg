@@ -1,7 +1,7 @@
 //! The clock and the beat a zone shares.
 //!
-//! The relay answers `ClientMsg::Clock` with its own time; from the quickest answers each client
-//! knows the server's clock to a few milliseconds ([`SharedClock`]). A beat is only a tempo: beat
+//! The relay answers `ClientMsg::Clock` with its own time; from the quickest questions and the
+//! quickest answers each client knows the server's clock to a few milliseconds ([`SharedClock`]). A beat is only a tempo: beat
 //! `k` falls at `k * 60000 / bpm` ms of that clock, so everyone who knows the tempo has the same
 //! beat and the same bars without a message per beat, late joiners included.
 //!
@@ -16,7 +16,7 @@ pub const TEMPI: [(u16, &str); 3] = [(72, "Slow"), (96, "Walking"), (120, "Livel
 pub const BAR: u32 = 4;
 
 /// Answers kept to pick the quickest from.
-const KEEP: usize = 32;
+const KEEP: usize = 160;
 /// ...and for how long (seconds): two clocks run apart by a few ms in that time.
 const KEEP_SECS: f64 = 120.0;
 /// Answers before it is trusted: a single one can be far off when the machine is busy.
@@ -25,6 +25,8 @@ const TRUST: usize = 4;
 const SLEW_MS: f64 = 1.5;
 /// Further off than this it is set at once.
 const JUMP_MS: f64 = 60.0;
+/// Answers that contradict each other by more than two clocks run apart: one was set anew.
+const RESET_MS: f64 = 20.0;
 
 /// A beat set further in the future than this is not believed (ms).
 const AHEAD_MS: i32 = 10_000;
@@ -33,9 +35,19 @@ const AHEAD_MS: i32 = 10_000;
 /// server times milliseconds since 1970.
 #[derive(Debug, Clone, Default)]
 pub struct SharedClock {
-    /// (round trip, server minus local, ms; when, local seconds).
-    samples: VecDeque<(f64, f64, f64)>,
+    samples: VecDeque<Answer>,
     offset: Option<f64>,
+}
+
+/// The server minus the local clock lies between `least` and `most` (ms).
+#[derive(Debug, Clone, Copy)]
+struct Answer {
+    /// The server's time less that of the question: too much by its way there.
+    most: f64,
+    /// The server's time less that of the answer: too little by its way back.
+    least: f64,
+    /// Local seconds.
+    when: f64,
 }
 
 impl SharedClock {
@@ -54,24 +66,45 @@ impl SharedClock {
         if !(0.0..10_000.0).contains(&rtt) {
             return;
         }
-        let offset = server_ms as f64 - (sent + now) * 500.0;
-        self.samples.push_back((rtt, offset, now));
+        let a = Answer {
+            most: server_ms as f64 - sent * 1000.0,
+            least: server_ms as f64 - now * 1000.0,
+            when: now,
+        };
+        self.samples.push_back(a);
         while self.samples.len() > KEEP
-            || self.samples.front().is_some_and(|s| now - s.2 > KEEP_SECS)
+            || self
+                .samples
+                .front()
+                .is_some_and(|s| now - s.when > KEEP_SECS)
         {
             self.samples.pop_front();
         }
-        let best = self
-            .samples
-            .iter()
-            .min_by(|a, b| a.0.total_cmp(&b.0))
-            .map_or(offset, |s| s.1);
+        let (mut most, mut least) = self.bounds();
+        if least > most + RESET_MS {
+            self.samples.clear();
+            self.samples.push_back(a);
+            (most, least) = (a.most, a.least);
+        }
+        // Each way from its own quickest. (Not the quickest round trip: behind an uneven network
+        // that is one where both ways happened to be fairly quick, and off by half of what they
+        // differ.)
+        let best = (most + least) / 2.0;
         self.offset = Some(match self.offset {
             Some(o) if playing && (best - o).abs() < JUMP_MS => {
                 o + (best - o).clamp(-SLEW_MS, SLEW_MS)
             }
             _ => best,
         });
+    }
+
+    /// The tightest bounds of all answers.
+    fn bounds(&self) -> (f64, f64) {
+        self.samples
+            .iter()
+            .fold((f64::INFINITY, f64::NEG_INFINITY), |(m, l), s| {
+                (m.min(s.most), l.max(s.least))
+            })
     }
 
     pub fn ready(&self) -> bool {
@@ -85,7 +118,10 @@ impl SharedClock {
 
     /// The quickest round trip of late (ms).
     pub fn rtt(&self) -> Option<f64> {
-        self.samples.iter().map(|s| s.0).min_by(f64::total_cmp)
+        self.samples
+            .iter()
+            .map(|s| s.most - s.least)
+            .min_by(f64::total_cmp)
     }
 
     /// Server milliseconds at local second `t` (0 before the first answer).
@@ -195,6 +231,7 @@ pub fn tempo_of(bpm: u16) -> u8 {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::logic::dev::netsim::{Class, Conditions, Link};
 
     #[test]
     fn two_clients_agree_on_the_time_through_jitter() {
@@ -255,6 +292,93 @@ mod tests {
             SharedClock::solo(5, 1.0).trusted(),
             "alone there is nobody to ask"
         );
+    }
+
+    /// A client behind `c` that asks as the game does (`asks`: when), among its other messages;
+    /// returns (its estimate, that of the quickest round trip) less the truth, ms.
+    fn estimate(c: &Conditions, seed: u32, asks: &[f64]) -> (f64, f64) {
+        const TRUE: f64 = 1_790_000_000_000.0;
+        let mut up = Link::new(seed * 2 + 1);
+        let mut down = Link::new(seed * 2 + 2);
+        let mut clock = SharedClock::default();
+        let (mut asked, mut quickest) = (0, (f64::INFINITY, 0.0));
+        let end = asks.last().unwrap() + 1.0;
+        for f in 0..(end * 60.0) as u32 {
+            // The frames are a little uneven, and in no step with the server.
+            let now = (f64::from(f) + f64::from(f * 7 % 5) * 0.04) / 60.0;
+            while let Some(m) = down.pop(now) {
+                if let Some((sent, server)) = m {
+                    clock.answer(sent, now, server as u64, false);
+                    let rtt = (now - sent) * 1000.0;
+                    if rtt < quickest.0 {
+                        quickest = (rtt, server - (sent + now) * 500.0 - TRUE);
+                    }
+                }
+            }
+            while let Some(m) = up.pop(now) {
+                let m: Option<f64> = m;
+                if let Some(sent) = m {
+                    let back = Some((sent, TRUE + now * 1000.0));
+                    down.push(now, c, Class::Reliable, back);
+                }
+            }
+            // In the order of a tick: the question, then our state; 20 states a second both ways.
+            if asks.get(asked).is_some_and(|t| *t <= now) {
+                up.push(now, c, Class::Reliable, Some(now));
+                asked += 1;
+            }
+            if f % 3 == 0 {
+                up.push(now, c, Class::Latest(0), None);
+                down.push(now, c, Class::Latest(0), None);
+            }
+        }
+        (clock.at(0.0) - TRUE, quickest.1)
+    }
+
+    /// 60 ms and up to 80 more each way, at random (`--netsim=60,80`, as in `music-duet`).
+    #[test]
+    fn the_clock_is_good_behind_an_uneven_network() {
+        let c = Conditions::new(60, 80, 0);
+        let spread = |asks: &[f64]| {
+            let (mut ours, mut quickest): (Vec<f64>, Vec<f64>) = (0..300)
+                .map(|seed| estimate(&c, seed, asks))
+                .map(|(a, b)| (a.abs(), b.abs()))
+                .unzip();
+            ours.sort_by(f64::total_cmp);
+            quickest.sort_by(f64::total_cmp);
+            let at = |v: &[f64]| [v[150], v[270], v[299]].map(|x| (x * 10.0).round() / 10.0);
+            eprintln!(
+                "{} answers: median, 90 %, worst: {:?}; by the quickest round trip {:?}",
+                asks.len(),
+                at(&ours),
+                at(&quickest)
+            );
+            (at(&ours), at(&quickest))
+        };
+        let first: Vec<f64> = (0..24).map(|i| f64::from(i) * 0.2).collect();
+        let more: Vec<f64> = first
+            .iter()
+            .copied()
+            .chain((0..30).map(|i| 5.0 + f64::from(i)))
+            .collect();
+        let (ours, quickest) = spread(&first);
+        assert!(ours[1] < quickest[1] && ours[2] < quickest[2]);
+        let (later, _) = spread(&more);
+        assert!(later[1] < ours[1], "it gets better with more answers");
+    }
+
+    /// The server's clock is set anew while we know it: the old answers go.
+    #[test]
+    fn a_clock_set_anew_is_followed() {
+        for step in [-3_000_i64, 3_000] {
+            let mut c = SharedClock::default();
+            for i in 0..40_i64 {
+                let t = i as f64;
+                let server = 1_000_000 + i * 1000 + if i >= 20 { step } else { 0 };
+                c.answer(t - 0.02, t + 0.02, server as u64, true);
+            }
+            assert!((c.at(50.0) - (1_050_000 + step) as f64).abs() < 1.0);
+        }
     }
 
     #[test]

@@ -1,0 +1,43 @@
+# Smoke stage "one-hand", right hand on the keyboard: out of the Connecting screen, both ways,
+# and on from the message of a failed one.
+layout Right hand (keys)
+wait 1.5
+log connecting
+focus
+key Enter
+wait 0.6
+log cancelled
+focus
+key Down
+wait 0.2
+focus
+key Enter
+wait 0.6
+log again
+focus
+key Backspace
+wait 0.6
+log back
+focus
+key Down
+wait 0.2
+type no serverx
+key Backspace        # takes the letter back, and leaves the screen up
+wait 0.2
+focus
+key Enter
+wait 1.0
+log failed
+check failed
+focus
+key Down
+wait 0.2
+key Down
+wait 0.2
+key Down
+wait 0.2
+focus
+key Enter
+wait 2.0
+state end
+quit

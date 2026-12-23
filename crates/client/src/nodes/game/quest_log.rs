@@ -99,13 +99,13 @@ impl Game {
                     b.set_text_alignment(godot::global::HorizontalAlignment::LEFT);
                     b.add_theme_font_size_override("font_size", theme::FONT_SMALL);
                     let color = if q.is_done(id) {
-                        theme::COL_DIM
+                        theme::dim()
                     } else if !q.is_active(id) {
-                        theme::COL_TEXT.darkened(0.15)
+                        theme::text().darkened(0.15)
                     } else if d.kind == QuestKind::Main {
                         theme::COL_ACCENT
                     } else {
-                        theme::COL_TEXT
+                        theme::text()
                     };
                     b.add_theme_color_override("font_color", color);
                     let f = Focus::Quest(k);
@@ -152,7 +152,7 @@ impl Game {
             })
             .collect();
         let Some(d) = ids.get(k).and_then(|id| cat.quest(id)) else {
-            return vec![("Pick a quest on the left.".into(), theme::COL_DIM)];
+            return vec![("Pick a quest on the left.".into(), theme::dim())];
         };
         let giver = cat
             .npc(&d.giver)
@@ -164,9 +164,9 @@ impl Game {
         };
         let mut v = vec![
             (d.name.clone(), theme::COL_ACCENT),
-            (format!("{kind}  -  from {giver}"), theme::COL_DIM),
-            (d.summary.clone(), theme::COL_TEXT),
-            (String::new(), theme::COL_TEXT),
+            (format!("{kind}  -  from {giver}"), theme::dim()),
+            (d.summary.clone(), theme::text()),
+            (String::new(), theme::text()),
         ];
         if let Some(p) = q.active.get(&d.id) {
             let step = &d.steps[p.step];
@@ -179,9 +179,9 @@ impl Game {
                 let c = if done {
                     theme::good()
                 } else if opt {
-                    theme::COL_DIM
+                    theme::dim()
                 } else {
-                    theme::COL_TEXT
+                    theme::text()
                 };
                 v.push((format!(" {} {text}", if done { "+" } else { "-" }), c));
             }
@@ -194,7 +194,7 @@ impl Game {
         } else if q.is_done(&d.id) {
             v.push(("Finished.".into(), theme::good()));
         } else {
-            v.push((format!("Ask {giver} about it."), theme::COL_DIM));
+            v.push((format!("Ask {giver} about it."), theme::dim()));
         }
         let rewards = reward_lines(
             &d.rewards,
@@ -213,13 +213,13 @@ impl Game {
             },
         );
         if !rewards.is_empty() {
-            v.push((String::new(), theme::COL_TEXT));
+            v.push((String::new(), theme::text()));
             v.push(("Rewards".into(), theme::COL_ACCENT));
             v.push((format!(" {}", rewards.join(", ")), theme::COL_COIN));
         }
         if q.is_active(&d.id) {
-            v.push((String::new(), theme::COL_TEXT));
-            v.push(("Enter / (A): track in the HUD".into(), theme::COL_DIM));
+            v.push((String::new(), theme::text()));
+            v.push(("Enter / (A): track in the HUD".into(), theme::dim()));
         }
         v
     }

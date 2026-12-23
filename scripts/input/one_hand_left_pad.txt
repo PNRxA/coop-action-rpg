@@ -1,0 +1,93 @@
+# Smoke stage "one-hand", left half of a gamepad: from the title into play and through the menus with the inputs of
+# one hand, one at a time.
+layout Left half (gamepad)
+wait 2.0
+focus
+pad 9
+wait 0.8
+log page
+focus                # on Next
+axis 1 -1.0 0.1
+wait 0.2
+axis 1 -1.0 0.1
+wait 0.2
+focus
+pad 9
+wait 0.5
+pad 9                # one letter more
+pad 7
+wait 1.0
+pad 4
+wait 0.8
+log back
+focus                # the name, kept
+pad 9
+wait 1.0
+pad 9
+wait 0.8
+focus
+pad 9
+wait 3.0
+state start
+axis 0 1.0 0.1
+wait 1.0
+state running
+axis 0 1.0 0.1
+wait 0.6
+state stopped
+pad 9
+wait 1.0
+axisto 4 1.0
+wait 1.6
+axisto 4 0.0
+wait 0.6
+state attacked
+pad 12
+wait 1.6
+state charged
+pad 7
+wait 0.4
+pad 13
+wait 1.6
+pad 7
+wait 0.4
+axis 4 1.0 0.1
+wait 0.6
+state map
+pad 4
+wait 0.6
+state map-closed
+pad 7
+wait 0.4
+pad 4
+wait 0.6
+focus
+state menu
+axis 4 1.0 0.1
+wait 0.4
+focus
+axis 1 1.0 0.1
+wait 0.3
+focus
+pad 4
+wait 0.4
+state menu-closed
+pad 4
+wait 0.6
+focus
+axis 1 1.0 0.1
+wait 0.3
+focus
+axis 1 1.0 0.1
+wait 0.3
+focus
+pad 9
+wait 0.8
+state settings
+check settings
+pad 4
+wait 0.6
+pad 4
+wait 0.6
+state end
+quit

@@ -15,6 +15,7 @@
 //! - `--lodge-visit-away=Name`: open the hub door's list and choose Name's lodging there once it
 //!   says that they are away.
 //! - `--lodge-sign=TEXT`, `--lodge-admire`: in the room, sign the guest book / admire.
+//! - `--lodge-sign-after=SECS`: the first of these this long after seeing the room (else 1).
 //! - `--lodge-shots=DIR`: screenshots (`door`, `room_<plan>`, `edit_<plan>`, the trophies).
 //! - `--lodge-veteran`: (screenshots) the character has felled the three bosses, sounded
 //!   fathom 12, mastered three skills and cleared the trials with friends, as an old save
@@ -65,6 +66,7 @@ pub(super) struct LodgeBot {
     visit: Option<String>,
     visit_away: Option<String>,
     sign: Option<String>,
+    sign_after: f32,
     admire: bool,
     shots: Option<String>,
     veteran: bool,
@@ -118,6 +120,9 @@ impl LodgeBot {
             visit,
             visit_away: arg_value("--lodge-visit-away="),
             sign: arg_value("--lodge-sign="),
+            sign_after: arg_value("--lodge-sign-after=")
+                .and_then(|v| v.parse().ok())
+                .unwrap_or(1.0),
             admire: has_arg("--lodge-admire"),
             shots: arg_value("--lodge-shots="),
             veteran: has_arg("--lodge-veteran"),
@@ -386,7 +391,12 @@ impl Game {
                     self.lodging_shot("visit");
                 }
             }
-            if visiting && s.lodging.shown.is_some() && s.lodging.bot.step_t > 1.0 {
+            let after = if s.lodging.bot.signed {
+                1.0
+            } else {
+                s.lodging.bot.sign_after
+            };
+            if visiting && s.lodging.shown.is_some() && s.lodging.bot.step_t > after {
                 if let Some(text) = s.lodging.bot.sign.clone()
                     && !s.lodging.bot.signed
                 {

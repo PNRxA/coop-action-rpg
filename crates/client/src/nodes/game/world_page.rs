@@ -27,11 +27,14 @@ use super::{Game, Session};
 use crate::logic::audio::ev;
 use crate::logic::world_page::{self as page, Row, View};
 use crate::nodes::appearance_rig::AppearanceRig;
-use crate::nodes::{audio, theme, ui};
+use crate::nodes::{audio, speech, theme, ui};
 
 /// Width of the window's content.
 const WIDTH: f32 = 400.0;
 const ROW_H: f32 = 26.0;
+/// Widths of a row's second line and of when somebody was here.
+const DETAIL_W: f32 = 238.0;
+const SEEN_W: f32 = 104.0;
 /// Rows on screen at once.
 const ROWS: usize = 7;
 const BAR_W: f32 = 8.0;
@@ -127,9 +130,9 @@ fn slot(i: usize) -> Slot {
     clip.add_child(&rig);
     root.add_child(&clip);
     let (name_box, name) = cell(theme::FONT, Vector2::new(TEXT_X, NAME_Y), 226.0);
-    let (detail_box, mut detail) = cell(theme::FONT_SMALL, Vector2::new(TEXT_X, 14.0), 238.0);
+    let (detail_box, mut detail) = cell(theme::FONT_SMALL, Vector2::new(TEXT_X, 14.0), DETAIL_W);
     detail.add_theme_color_override("font_color", theme::COL_DIM);
-    let (seen_box, mut seen) = cell(theme::FONT_SMALL, Vector2::new(272.0, 8.0), 104.0);
+    let (seen_box, mut seen) = cell(theme::FONT_SMALL, Vector2::new(272.0, 8.0), SEEN_W);
     seen.set_horizontal_alignment(HorizontalAlignment::RIGHT);
     for b in [&name_box, &detail_box, &seen_box] {
         root.add_child(b);
@@ -441,6 +444,9 @@ impl Game {
             w.scroll_to((w.top as i32).saturating_add(by).max(0) as usize);
             if w.top != was {
                 audio::play(ev::UI_MOVE);
+                if speech::on() {
+                    speech::choice(&w.rows_said());
+                }
                 godot_print!("[world] from row {} of {}", w.top + 1, w.view.rows.len());
             }
         }
@@ -555,6 +561,9 @@ fn world_log(s: &Session) {
 impl WorldWindow {
     /// Shows `view`, at the same place of the list if it still has one.
     fn show(&mut self, view: View) {
+        let news = self.view.title != view.title
+            || self.view.about != view.about
+            || self.view.notes != view.notes;
         self.title.set_text(&view.title);
         self.about.set_text(view.about);
         let col = match view.state {
@@ -589,6 +598,23 @@ impl WorldWindow {
             hint_line(&[("back", "close")])
         });
         self.scroll_to(self.top);
+        if news {
+            let v = &self.view;
+            let all = [&v.title, v.about, &v.notes, &v.count];
+            speech::say_as(
+                "world",
+                &format!("{}. {}", all.join(". "), self.rows_said()),
+                speech::Priority::Normal,
+            );
+        }
+    }
+
+    /// The rows in view for the voice (the list has no cursor).
+    fn rows_said(&self) -> String {
+        (self.view.rows.iter().skip(self.top).take(ROWS))
+            .map(|r| format!("{}, {}, {}", r.name, r.detail, r.seen))
+            .collect::<Vec<_>>()
+            .join(". ")
     }
 
     fn scroll_to(&mut self, top: usize) {
@@ -618,6 +644,9 @@ impl Slot {
         self.name.set_text(&r.name);
         self.detail.set_text(&r.detail);
         self.seen.set_text(&r.seen);
+        for (l, room) in [(&mut self.detail, DETAIL_W), (&mut self.seen, SEEN_W)] {
+            theme::fit_width(l, theme::FONT_SMALL, room);
+        }
         let x = if looks { TEXT_X } else { 4.0 };
         // (Alone, the name stands in the middle of its row.)
         // Letters from another font make a taller line: higher up, it clears the second one.

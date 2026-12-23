@@ -190,6 +190,7 @@ impl MagicFx {
 
     /// A slack thread; `shiver` px to either side.
     fn thread(&mut self, a: V2, b: V2, color: Color, shiver: f32) {
+        let shiver = super::prefs::still(shiver, 0.0);
         let n = ((b - a).length() / 9.0).clamp(3.0, 28.0) as i32;
         let sag = ((b - a).length() * 0.06).min(9.0);
         let side = {

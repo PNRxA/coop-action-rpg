@@ -1,0 +1,36 @@
+# Smoke stage "access-options", second launch: the options are logged at session start; then the
+# pause menu's Accessibility entry with a gamepad, and Back to the pause menu.
+wait 2.0
+key Enter            # Play
+wait 0.8
+key Enter            # the first character's name
+wait 1.0
+key Enter            # and look
+wait 0.8
+key Enter            # Solo
+wait 4.0
+check hud
+pad 6
+wait 0.6
+pad 12
+pad 12
+pad 12            # Accessibility
+wait 0.2
+focus
+pad 0
+wait 0.8
+focus
+pad 14           # Easier to see
+wait 0.2
+focus
+pad 0                # Off
+wait 0.4
+check pad-presets
+pad 1                # back to the pause menu
+wait 0.5
+log back in the pause menu
+focus
+pad 1
+wait 0.4
+log end
+quit

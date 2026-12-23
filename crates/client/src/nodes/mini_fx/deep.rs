@@ -5,12 +5,14 @@ use godot::classes::{INode2D, Node2D, Polygon2D};
 use godot::prelude::*;
 
 use super::{Extra, Frame, rel};
+use crate::logic::access::Outline;
 use crate::logic::enemy_ai::champion::own_deep::{anchor, pivot, statues, tide};
 use crate::logic::enemy_ai::defs::Own;
 use crate::logic::enemy_ai::pose::Clip;
 use crate::logic::enemy_ai::{AttackId, EnemyBrain, Mode};
 use crate::logic::math::V2;
 use crate::nodes::lighting;
+use crate::nodes::outline::SpriteOutline;
 use crate::nodes::sheet_sprite::{ENEMIES_MANIFEST, SheetSprite};
 
 pub fn extra(own: Own, parent: &mut Gd<Node2D>) -> Option<Box<dyn Extra>> {
@@ -40,6 +42,8 @@ struct Statue {
     sheet: SheetSprite,
     /// The light in its cracks.
     leak: Gd<Polygon2D>,
+    /// While she is about to step out of it (Settings -> Access -> Outline: foes).
+    outline: SpriteOutline,
     at: Option<V2>,
 }
 
@@ -63,6 +67,7 @@ impl Statues {
             Some(Statue {
                 sheet,
                 leak,
+                outline: SpriteOutline::default(),
                 at: None,
             })
         };
@@ -107,6 +112,12 @@ impl Extra for Statues {
             if let Some(p) = st.at {
                 sheet.sprite.set_position(rel(p, f.feet).round());
             }
+            let want = if st.leak.is_visible() {
+                crate::nodes::prefs::outline_foes()
+            } else {
+                Outline::Off
+            };
+            st.outline.follow(&sheet.sprite, want);
         }
     }
 }

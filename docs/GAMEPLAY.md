@@ -615,6 +615,44 @@ before the cap pay far more for a bounty (`reward_coins_late`): they stand for e
   to face), world events every 15 minutes, and combos that train Kinship. Details:
   [COOP.md](COOP.md).
 
+## Assist options
+
+Settings, Access (`logic/access.rs`); rules in `logic/assist.rs`, glue in `nodes/game/assist.rs`. They
+change the player's **own** character on the player's own client. Defaults are the usual game.
+
+| Option | Does | Limits |
+| --- | --- | --- |
+| Damage taken (100 / 75 / 50 / 25 / 10%) | What a foe does to you: its body, attacks, shots, a boss's beam, and the burn or poison they leave. Applied once, after defence and shells. | A blow that does damage does at least 1. Knock-back, the safe second after a hit and stagger are the usual ones. |
+| Hazards (100 / 50 / 0%) | What the level does to you: thorns, spikes, steam vents and their burn, the gloom of the Gloam Crossing. | At 0% spikes and vents still throw you back. Falling out of a level never cost anything, deep water neither. |
+| Time to react (100 / 150 / 200 / 300%) | That much longer: late and early jumps, early attacks and shots, combos, a dash's protection, the deflect window, a down-slash's bounce, the wait before a held Up talks instead of aiming, a tap of Up (pet) or Ping, the grace before the gloom bites. The checks of the trades and the focus hit run that much slower. | A dash's protection ends at least 0.08 s before the next dash (0.37 s with the usual cooldown); the deflect window ends with the swing. No speed, height or dash length changes. |
+| Foes' wind-ups (100 / 125 / 150%) | Foes and bosses stay in their wind-up longer: pose, rim, marks and floor warnings with it. | Only alone in the zone. When somebody comes in, the next wind-up is the usual length. The Counterpoise's tip and a blinker's step (no strikes) keep their length: sound and picture are made to it. |
+| Aim help (Off / Normal / Strong) | How far off the aim a shot is still drawn to a foe: not at all; the family's cone (9-16 degrees); twice that, at least 24, so that one of the eight directions of the keys always finds it. | Strong also turns a slash to a foe right behind you if no direction is held and nobody is in front. |
+
+**Never touched:** what other players see, take, hit or earn; foes' health, damage, speed, XP and
+loot; coins, quality and XP of a check; shared clocks (vents, gusts, tides, platforms), shots in
+flight, bleed-out, trades and votes, the plate latches and tether windows of the trials. Nothing is
+sent about the options: friends see the health you really have, in the party list too.
+
+Training and rewards stay whole: Barkhide learns from a foe's blow, and thorns relics answer it, as
+if it had hit in full. A hazard teaches only what it really cost, or a bed of spikes at 0% would
+train whoever stands in it. Trials and the Sounding allow every option: their records are each
+character's own, there is no table to compare them on.
+
+Measured with the preset "More time to react" (half damage and hazards, 200% time, 150% wind-ups,
+strong aim help): `SKILL=novice BOSSES=colossus RUNS=3 SETTINGS=<file> scripts/boss_measure.sh`, the
+weak pilot against the Lantern Colossus at level 30, 15 minutes of game time, seeds 1-3.
+
+| | Won | Attempts per run | Winning fight | Boss's health left at best |
+| --- | --- | --- | --- | --- |
+| Usual game | 0 of 3 | 6, 6, 6 | - | 27%, 14%, 20% |
+| Preset | 3 of 3 | 1, 1, 1 | 3:40, 4:02, 3:54 | - |
+| The same without the damage options | 3 of 3 | 1, 2, 1 | 3:42, 3:36, 3:54 | - |
+
+Three runs a row are few, and the same seed doesn't play out the same twice. Here the longer windows and wind-ups alone were enough to win.
+
+`--assist-log` prints every wind-up's length and `[assist] Blow: 14 -> 7` lines tell what was eased
+(only with an option on). Smoke stages `assist` and `assist-coop`.
+
 ## HUD and social
 
 - **HUD**: top left the player frame (live portrait, Combat level, HP bar, the Kindle meter, the

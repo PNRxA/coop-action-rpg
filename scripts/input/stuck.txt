@@ -8,6 +8,7 @@ key Down
 key Down
 key Down
 key Down
+key Down
 wait 0.1
 focus
 key Enter            # too soon after a blow: nothing happens
@@ -24,6 +25,7 @@ key Down
 key Down
 key Down
 key Down
+key Down
 wait 0.1
 check stuck
 shot usable
@@ -32,6 +34,7 @@ wait 2.0
 state back
 pad 6                # at the rest point: home
 wait 0.4
+pad 12
 pad 12
 pad 12
 pad 12

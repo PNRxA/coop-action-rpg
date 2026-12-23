@@ -1,0 +1,19 @@
+# Smoke stage "taps-magic": Settings -> Access -> Hands with a focus in hand (wisplamp, censer).
+wait 3.0
+option hold_attack
+log holding Attack
+down J
+wait 13.0
+up J
+wait 3.0
+log one press of Charged attack
+key H
+wait 7.0
+log holding the mouse
+mouse 420 200
+mousedown
+wait 9.0
+mouseup
+wait 1.0
+log done
+quit

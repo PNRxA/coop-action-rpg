@@ -1050,6 +1050,20 @@ impl Item {
         }
     }
 
+    /// The label with the rarity in words, for places that show it by the text's colour alone:
+    /// `Moss Blade (Rare)`. Common things need no word.
+    pub fn label_in_words(&self) -> String {
+        in_words(self.label(), self.rarity)
+    }
+
+    /// The same with one letter, for narrow rows: `Moss Blade (R)`.
+    pub fn label_with_letter(&self) -> String {
+        match rarity_name(self.rarity).chars().next() {
+            Some(c) if self.rarity > Rarity::Common => format!("{} ({c})", self.label()),
+            _ => self.label(),
+        }
+    }
+
     /// 2-4 letter tag for a slot without an icon.
     pub fn short_tag(&self) -> &'static str {
         let Some(def) = self.def() else {
@@ -1127,6 +1141,15 @@ pub enum Tone {
     Bad,
 }
 
+/// `name (Rare)`; common things need no word.
+pub fn in_words(name: String, r: Rarity) -> String {
+    if r > Rarity::Common {
+        format!("{name} ({})", rarity_name(r))
+    } else {
+        name
+    }
+}
+
 /// Tooltip text for `item`: name, type, requirement, stats, and a comparison against `equipped`
 /// (the item currently worn in the same slot, if any).
 pub fn tooltip(item: &Item, equipped: Option<&Item>, combat_level: u16) -> Vec<(String, Tone)> {
@@ -1182,7 +1205,9 @@ pub fn tooltip(item: &Item, equipped: Option<&Item>, combat_level: u16) -> Vec<(
                     let d = mine.get(s) - theirs.get(s);
                     if d != 0 {
                         let good = d > 0;
-                        lines.push((format!("  {}", s.format_mod(d)), good));
+                        // (In words too: less of some stats is better, so the sign says nothing.)
+                        let word = if good { "better" } else { "worse" };
+                        lines.push((format!("  {} ({word})", s.format_mod(d)), good));
                     }
                 }
                 out.push((format!("vs. {}:", eq.display_name()), Tone::Dim));

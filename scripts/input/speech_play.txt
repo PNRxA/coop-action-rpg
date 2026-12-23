@@ -1,0 +1,47 @@
+# Smoke stage "speech", in play: the character menu, a dialogue, the pause menu.
+wait 3.0
+log at inventory
+key I
+wait 0.8
+key Down
+wait 0.5
+key Down
+wait 0.5
+key Right
+wait 0.5
+key PageDown
+wait 0.8
+key Down
+wait 0.5
+key PageDown
+wait 0.8
+key Down
+wait 0.5
+key Escape
+wait 0.8
+log at dialogue
+key W
+wait 1.0
+key Enter
+wait 0.6
+key Enter
+wait 0.6
+key Enter
+wait 0.6
+key Enter
+wait 0.6
+key Down
+wait 0.4
+key Escape
+wait 1.0
+log at pause
+key Escape
+wait 0.8
+key Down
+wait 0.4
+key Down
+wait 0.4
+key Escape
+wait 0.5
+log end
+quit

@@ -156,16 +156,22 @@ pub struct HollowBounds {
     pull: f32,
     /// A boss's: which way each side pulls.
     tilt: Option<Tilt>,
-    /// Trembling: the step of it (0: still).
+    /// Trembling: the step of it (0: still, [`TURNING`]: about to turn, without trembling).
     shake: i64,
+    /// High contrast: a brighter, thicker edge.
+    clear: bool,
 }
+
+/// About to turn, for whoever wants nothing to shiver: the edge stands thick and bright.
+const TURNING: i64 = -1;
 
 #[godot_api]
 impl INode2D for HollowBounds {
     fn draw(&mut self) {
         let runs = std::mem::take(&mut self.runs);
         let dots = std::mem::take(&mut self.dots);
-        let (shake, pull, tilt) = (self.shake, self.pull, self.tilt);
+        let (shake, pull, tilt, clear) = (self.shake, self.pull, self.tilt, self.clear);
+        let thick = f32::from(clear || shake == TURNING);
         let pull_at = |x: f32| tilt.map_or(pull, |t| pull_of(t.weight_at(x)));
         let mut b = self.base_mut();
         let mut veil = |r: &Rect, k: f32| {
@@ -192,11 +198,11 @@ impl INode2D for HollowBounds {
             // Light: a dot. Heavy: a dash along the edge.
             let long = 2.0 + 4.0 * k.max(0.0).round();
             let size = if *side {
-                Vector2::new(1.0 + f32::from(k < 0.0), long)
+                Vector2::new(1.0 + f32::from(k < 0.0) + thick, long)
             } else {
-                Vector2::new(long, 1.0 + f32::from(k < 0.0))
+                Vector2::new(long, 1.0 + f32::from(k < 0.0) + thick)
             };
-            let off = if shake == 0 {
+            let off = if shake <= 0 {
                 Vector2::ZERO
             } else {
                 let r = mix(i as u32 * 5 + shake as u32) % 3;
@@ -204,7 +210,8 @@ impl INode2D for HollowBounds {
             };
             // (A boss's fades in with the tilt.)
             let least = if tilt.is_some() { 0.0 } else { 0.8 };
-            let c = tint(STAR, 0.62 * k.abs().max(least));
+            let strength = if thick > 0.0 { 1.0 } else { 0.62 };
+            let c = tint(STAR, strength * k.abs().max(least));
             b.draw_rect(Rect2::new((*at - size / 2.0 + off).round(), size), c);
         }
         drop(b);
@@ -289,7 +296,7 @@ pub struct HollowBody {
     stage: Option<Stage>,
     clock: f64,
     /// What the bounds and the motes last drew.
-    shown: (i32, i32, i64),
+    shown: (i32, i32, i64, bool),
     step: i64,
 }
 
@@ -325,7 +332,7 @@ impl HollowBody {
                     motes,
                     stage: None,
                     clock: 0.0,
-                    shown: (i32::MIN, 0, 0),
+                    shown: (i32::MIN, 0, 0, false),
                     step: i64::MIN,
                 }
             })
@@ -372,12 +379,18 @@ impl HollowBody {
         let warn = matches!(stage, Stage::LightWarn | Stage::HeavyWarn);
         // --- The edge: when what it shows changes, trembling a dozen times a second ---
         let ambient = super::prefs::ambient();
-        let shake = if warn { 1 + (clock * 12.0) as i64 } else { 0 };
+        let shake = match warn {
+            false => 0,
+            true if super::prefs::shake_scale() <= 0.0 => TURNING,
+            true => 1 + (clock * 12.0) as i64,
+        };
+        let clear = super::prefs::high_contrast();
         let (lean, at) = tilt.map_or((0.0, 0.0), |t| (t.amount, t.x));
         let shown = (
             ((pull + lean * 2.0) * 24.0).round() as i32,
             (at / 8.0) as i32,
             shake,
+            clear,
         );
         if shown != self.shown {
             self.shown = shown;
@@ -385,6 +398,7 @@ impl HollowBody {
             b.pull = pull;
             b.tilt = tilt;
             b.shake = shake;
+            b.clear = clear;
             b.base_mut().set_visible(!scale || tilt.is_some());
             b.base_mut().queue_redraw();
         }

@@ -279,7 +279,7 @@ fn mood_tint(m: Mood, t: f32) -> Color {
         Mood::Boss { phase, light } => {
             let p = f32::from(phase.clamp(1, 3) - 1);
             // A slow pulse in the last phase.
-            let pulse = if phase >= 3 {
+            let pulse = if phase >= 3 && super::prefs::flash_scale() > 0.0 {
                 0.04 * (t * 2.2).sin()
             } else {
                 0.0
@@ -692,11 +692,20 @@ impl Lighting {
 
     /// 1 with the lights on, `least` in full darkness.
     fn dimmed(&self, least: f32) -> f32 {
+        // (High contrast: a dusk, not a night.)
+        let least = if super::prefs::high_contrast() {
+            least.max(0.5)
+        } else {
+            least
+        };
         1.0 - (1.0 - least) * self.darkness
     }
 
     pub fn set_mood(&mut self, mood: Mood) {
-        if self.mood == Mood::Calm && matches!(mood, Mood::Boss { .. } | Mood::Gloam) {
+        if self.mood == Mood::Calm
+            && matches!(mood, Mood::Boss { .. } | Mood::Gloam)
+            && super::prefs::flash_scale() > 0.0
+        {
             // The fight begins: the lights gutter for a moment.
             self.dip = 1.0;
         }

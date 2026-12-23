@@ -178,6 +178,9 @@ pub struct UpKeys {
     pub attacking: bool,
     /// A ranged weapon is wielded.
     pub ranged: bool,
+    /// The player's timing option (1..=3; less counts as 1): how much longer the waits are while
+    /// Up stays down, for hands that reach the attack button later.
+    pub timing: f32,
 }
 
 /// Tells an Up that uses something from one that aims.
@@ -199,7 +202,9 @@ impl UpPress {
         // (A second press while one waits doesn't start the wait anew.)
         if k.pressed
             && self.waiting.is_none()
-            && self.attacked.is_none_or(|t| now - t >= AFTER_ATTACK)
+            && self
+                .attacked
+                .is_none_or(|t| now - t >= AFTER_ATTACK * k.timing.max(1.0))
         {
             // (A companion waits for the end of the tap itself: `companion::Tap`.)
             if target.is_some_and(|t| t.source == Source::Companion) {
@@ -209,7 +214,8 @@ impl UpPress {
         }
         let (t, since) = self.waiting?;
         let aims = k.ranged && k.held;
-        let grace = if aims { UP_GRACE_RANGED } else { UP_GRACE };
+        let longer = if k.held { k.timing.max(1.0) } else { 1.0 };
+        let grace = longer * if aims { UP_GRACE_RANGED } else { UP_GRACE };
         if now - since < grace {
             return None;
         }
@@ -245,6 +251,7 @@ mod tests {
                 held: down(up, f),
                 attacking: down(attack, f),
                 ranged,
+                timing: 1.0,
             };
             u.step(10.0 + f as f32 / 60.0, k, Some(NPC)).is_some()
         })
@@ -281,6 +288,32 @@ mod tests {
         }
         // An archer looks up for longer before shooting.
         assert_eq!(play(&[(5, 40)], &[(18, 30)], true), None);
+    }
+
+    #[test]
+    fn longer_windows_wait_longer_for_the_attack() {
+        // Up held; the frame it is used in, with the timing option at `timing`.
+        let used = |ranged, held_for: i32, timing| {
+            let mut u = UpPress::default();
+            (0..120).find(|&f| {
+                let k = UpKeys {
+                    pressed: f == 0,
+                    held: f < held_for,
+                    attacking: false,
+                    ranged,
+                    timing,
+                };
+                u.step(10.0 + f as f32 / 60.0, k, Some(NPC)).is_some()
+            })
+        };
+        let (usual, slow) = (used(true, 100, 1.0).unwrap(), used(true, 100, 3.0).unwrap());
+        assert!((slow - 3 * usual).abs() <= 3, "{usual} {slow}");
+        assert_eq!(used(false, 100, 0.0), used(false, 100, 1.0));
+        assert_eq!(
+            used(false, 5, 3.0),
+            used(false, 5, 1.0),
+            "a tap as promptly"
+        );
     }
 
     #[test]

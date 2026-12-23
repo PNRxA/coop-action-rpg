@@ -148,6 +148,19 @@ struct Fade {
     back: bool,
 }
 
+/// Reads the chosen line of a list aloud (these lists have no focus of their own): with the
+/// list's title when it opens, on its first line.
+fn say_line(title: &str, options: &[(String, MenuOpt)], sel: usize) {
+    let Some((line, _)) = options.get(sel) else {
+        return;
+    };
+    if sel == 0 {
+        crate::nodes::speech::choice(&format!("{title}. {line}"));
+    } else {
+        crate::nodes::speech::choice(line);
+    }
+}
+
 enum Overlay {
     Map(Gd<Control>),
     Sign(Gd<Control>, V2),
@@ -240,6 +253,8 @@ pub(super) struct ZoneFlow {
     pub(super) root: Option<Gd<Node2D>>,
     pub(super) props: Option<ZoneProps>,
     backdrop: Option<Backdrop>,
+    /// "Show where I am".
+    marker: Gd<crate::nodes::outline::PlayerMarker>,
     /// Ambient, light pool and ambient particles (see `nodes/lighting.rs`).
     pub lighting: Lighting,
     pub(super) secrets: SecretWalls,
@@ -468,6 +483,7 @@ impl ZoneFlow {
         banner.set_position(Vector2::new(170.0, 116.0));
         banner.set_size(Vector2::new(300.0, 20.0));
         banner.set_horizontal_alignment(godot::global::HorizontalAlignment::CENTER);
+        banner.set_theme_type_variation("BannerLabel");
         banner.add_theme_font_size_override("font_size", 16);
         banner.add_theme_color_override("font_color", theme::COL_ACCENT);
         banner.add_theme_color_override("font_outline_color", theme::COL_INK);
@@ -496,6 +512,7 @@ impl ZoneFlow {
             root: None,
             props: None,
             backdrop: None,
+            marker: crate::nodes::outline::PlayerMarker::add_to(world_root),
             lighting: Lighting::new(world_root),
             secrets: SecretWalls::default(),
             prompt: None,
@@ -615,7 +632,10 @@ impl ZoneFlow {
         match self.overlay.take() {
             Some(
                 Overlay::Map(mut c) | Overlay::Sign(mut c, _) | Overlay::Shrine { root: mut c, .. },
-            ) => c.queue_free(),
+            ) => {
+                c.queue_free();
+                crate::nodes::speech::end_talk();
+            }
             None => {}
         }
     }
@@ -661,7 +681,7 @@ pub(super) fn panel_box_at(lines: &[(String, bool)], width: f32, pos: Vector2) -
             if *hl {
                 theme::COL_ACCENT
             } else {
-                theme::COL_TEXT
+                theme::text()
             },
         );
         l.set_autowrap_mode(godot::classes::text_server::AutowrapMode::WORD_SMART);
@@ -697,7 +717,7 @@ fn dim_last_line(root: &Gd<Control>) {
         .and_then(|l| l.try_cast::<Label>().ok());
     if let Some(mut l) = last {
         l.add_theme_font_size_override("font_size", theme::FONT_SMALL);
-        l.add_theme_color_override("font_color", theme::COL_DIM);
+        l.add_theme_color_override("font_color", theme::dim());
     }
 }
 
@@ -757,6 +777,10 @@ impl Game {
             "(start)".to_owned()
         };
         s.zone.close_overlay();
+        // (Moved within the zone, the places of its last sounds still hold.)
+        if from != id {
+            crate::nodes::sound_signs::clear();
+        }
         // Solo zone memory: remember what the zone we leave looked like (online, the server
         // keeps the authority's last snapshot instead).
         if s.net.is_none() && s.zone.root.is_some() && !s.enemies.is_empty() {
@@ -892,9 +916,9 @@ impl Game {
         // This player's copies of the zone's resource nodes, and its stations.
         self.prof_enter_zone(s);
         load_marks.push(("prof", load_t0.elapsed()));
-        // Entity ids restart per zone: forget recent kills.
+        // Entity ids restart per zone: forget recent kills, and who hit whom.
         s.combat.rewarded.clear();
-        self.challenges_unmark(None);
+        self.forget_hits(s, None);
         if s.net.is_none() {
             // Solo: we simulate this zone, from what we left it as if we were here recently
             // (online: on our `ZoneWelcome`).
@@ -975,6 +999,7 @@ impl Game {
         s.skills.on_zone_entered();
         s.zone.save_progress();
         s.zone.banner.set_text(&zone.name);
+        theme::fit_banner(&mut s.zone.banner, 300.0);
         crate::nodes::notices::log("zone", &zone.name);
         // Nothing else tells how strong the foes of a place are; the story leads into places far
         // above a new character. (Said once a session for each.)
@@ -990,7 +1015,7 @@ impl Game {
             s.rpg.hud.push(&text, theme::bad());
         }
         s.zone.banner.set_visible(true);
-        s.zone.banner_t = 2.5;
+        s.zone.banner_t = crate::nodes::notices::secs(2.5);
         let load_ms = load_t0.elapsed().as_secs_f64() * 1000.0;
         crate::logic::perf::event(crate::logic::perf::Sys::ZoneLoad, load_ms);
         if crate::logic::perf::enabled() {
@@ -1214,7 +1239,7 @@ impl Game {
             && !s.social.captures_input()
             && !s.lodging.captures_input()
             && !s.coop.captures_input()
-            && just("world_map")
+            && crate::nodes::hands::just_pressed("world_map")
         {
             self.open_map(s);
             return Some(MoveInput::default());
@@ -1231,7 +1256,7 @@ impl Game {
     pub(super) fn open_map(&mut self, s: &mut Session) {
         // The mini-boss of the zone we are in is the one named first.
         let named = self.mini_mark_in(s, &s.zone.zone_id);
-        self.draw_map(s, named);
+        self.draw_map(s, named, false);
         s.quests.push(crate::logic::quests::QuestEvent::Action(
             crate::logic::quests::data::Action::Map,
         ));
@@ -1250,11 +1275,12 @@ impl Game {
             None => n - 1,
         };
         s.zone.close_overlay();
-        self.draw_map(s, Some(next as usize));
+        self.draw_map(s, Some(next as usize), true);
     }
 
     /// The world map on screen, with mini-boss `named` in its legend.
-    fn draw_map(&mut self, s: &mut Session, named: Option<usize>) {
+    /// `step`: it was open already, only another one is named.
+    fn draw_map(&mut self, s: &mut Session, named: Option<usize>, step: bool) {
         let mut party = Vec::new();
         for r in s.remotes.values() {
             let r = r.bind();
@@ -1298,10 +1324,35 @@ impl Game {
         }
         s.zone.map_named = named;
         s.zone.show_map(c);
+        if crate::nodes::speech::on() {
+            // The chart itself is a picture: where the player is, and who else is where.
+            let name = |z: &str| {
+                s.zone
+                    .world
+                    .zone(z)
+                    .map_or(z.to_owned(), |d| d.name.clone())
+            };
+            let mut said = format!("World map. You are in {}.", name(&s.zone.zone_id));
+            for m in s.zone.party.values() {
+                said.push_str(&format!(" {} is in {}.", m.name, name(&m.zone)));
+            }
+            // (Left / Right goes from one mini-boss to the next: then only that one is said.)
+            let marks = self.mini_marks(s);
+            if let Some(m) = named.and_then(|i| marks.get(i)) {
+                let beaten = if m.beaten { ", beaten" } else { "" };
+                let one = format!("Mini-boss: {} in {}{beaten}.", m.name, name(&m.zone));
+                said = if step {
+                    one
+                } else {
+                    format!("{said} {one} Left and Right: the next.")
+                };
+            }
+            crate::nodes::speech::choice(&said);
+        }
     }
 
     fn overlay_keys(&mut self, s: &mut Session) {
-        let back = just("menu") || just("ui_cancel") || just("dash");
+        let back = crate::nodes::hands::back();
         match &mut s.zone.overlay {
             Some(Overlay::Map(_)) => {
                 if back || just("world_map") {
@@ -1329,14 +1380,9 @@ impl Game {
                 ..
             }) => {
                 let n = options.len();
-                let mut moved = false;
-                if just("move_down") {
-                    *sel = (*sel + 1) % n;
-                    moved = true;
-                } else if just("move_up") {
-                    *sel = (*sel + n - 1) % n;
-                    moved = true;
-                }
+                let step = crate::nodes::hands::list_step();
+                let moved = step != 0;
+                *sel = (*sel as i32 + step).rem_euclid(n as i32) as usize;
                 if back {
                     s.zone.close_overlay();
                 } else if just("jump") || just("attack") || just("ui_accept") {
@@ -1403,6 +1449,7 @@ impl Game {
         } else {
             "Checkpoint shrine"
         };
+        say_line(title, &options, sel);
         let mut lines = vec![(title.to_owned(), true)];
         // The waypoint list has the strip under the map: a long one shows the part around the
         // chosen line.
@@ -1501,6 +1548,7 @@ impl Game {
         options: Vec<(String, MenuOpt)>,
         sel: usize,
     ) {
+        say_line(title, &options, sel);
         let mut lines = vec![(title.to_owned(), true)];
         for (i, (t, _)) in options.iter().enumerate() {
             lines.push((
@@ -2232,13 +2280,19 @@ impl Game {
 
         // Camera-following backdrop, lights and ambient particles.
         let view = s.combat.camera.get_screen_center_position();
-        crate::nodes::captions::set_view(crate::nodes::lv(view));
+        let me = s.player.bind().feet() - V2::new(0.0, 16.0);
+        crate::nodes::captions::set_view(crate::nodes::lv(view), me);
         self.tick_lighting(s, view, dt);
         let tint = s.zone.lighting.backdrop_tint();
         if let Some(b) = &mut s.zone.backdrop {
             b.follow(view);
             b.set_tint(tint);
         }
+        let own_feet = s.player.bind().feet();
+        s.zone
+            .marker
+            .bind_mut()
+            .update(own_feet, crate::nodes::lv(view), dt);
 
         let (feet, alive, hurtbox, attack) = {
             let p = s.player.bind();
@@ -2645,6 +2699,7 @@ impl Game {
                 self.quests_station(s, screen);
             }
             PropEvent::ReadSign(text) => {
+                crate::nodes::speech::say_as("sign", &text, crate::nodes::speech::Priority::Talk);
                 let feet = s.player.bind().feet();
                 let lines: Vec<(String, bool)> =
                     text.lines().map(|l| (l.to_owned(), false)).collect();
@@ -2653,6 +2708,8 @@ impl Game {
             }
             PropEvent::GateOpened { id } => {
                 godot_print!("[zone] gate opened: {id}");
+                let at = s.zone.props.as_ref().and_then(|p| p.pos_of(&id));
+                crate::nodes::captions::tell("a gate opens", at, crate::logic::sounds::Rank::Small);
                 if s.zone.props.as_ref().is_some_and(|p| p.is_boss_gate(&id)) {
                     // Driven by the boss fight (`game/encounter.rs`), not a one-off.
                     return;
@@ -2663,6 +2720,9 @@ impl Game {
             }
             PropEvent::LeverPulled { id } => {
                 godot_print!("[zone] lever pulled: {id}");
+                let at = s.zone.props.as_ref().and_then(|p| p.pos_of(&id));
+                let small = crate::logic::sounds::Rank::Small;
+                crate::nodes::captions::tell("a lever clunks", at, small);
                 self.on_discovery(s, Discovery::Lever, &id);
                 self.share_prop(s, id);
             }

@@ -209,7 +209,18 @@ impl KitFx {
         }
         for a in &f.areas {
             // The last moments of a lingering area thin out; bursts end by their own frames.
-            let a0 = if a.mine { 1.0 } else { 0.75 };
+            let mut a0 = if a.mine { 1.0 } else { 0.75 };
+            if let Some(k) = a.art.first() {
+                // (One cast after another of the same kind is one light.)
+                let share = super::fx::burst_alpha(super::fx::flash_share_held(k.as_ptr() as i64));
+                let mut stays =
+                    |key: &&'static str| self.sheet(key).is_some_and(|(_, d)| d.looping);
+                a0 *= if share < 1.0 && a.art.iter().any(&mut stays) {
+                    crate::logic::flash::come_up(share, a.age)
+                } else {
+                    share
+                };
+            }
             for key in a.art {
                 let put = Put {
                     flip: a.facing < 0.0,
@@ -233,7 +244,8 @@ impl KitFx {
             let mut b = self.base_mut();
             b.draw_set_transform(Vector2::ZERO);
             for k in 0..48 {
-                let ang = (k as f32 + (f.time * 1.5).fract()) / 48.0 * TAU;
+                let ang =
+                    (k as f32 + super::prefs::steady((f.time * 1.5).fract(), 0.0)) / 48.0 * TAU;
                 let p = gv(*pos + V2::new(ang.cos(), ang.sin()) * *radius).round();
                 b.draw_rect(Rect2::new(p, Vector2::new(2.0, 1.0)), gold);
             }
@@ -249,7 +261,7 @@ impl KitFx {
             });
         }
         for (feet, frac) in &f.channels {
-            let row = if ((f.time * 8.0) as u32).is_multiple_of(2) {
+            let row = if super::prefs::calm() || ((f.time * 8.0) as u32).is_multiple_of(2) {
                 "a"
             } else {
                 "b"

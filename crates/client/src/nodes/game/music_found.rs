@@ -47,7 +47,7 @@ impl Game {
             }
         }
         f.t += dt;
-        let bob = (f.t * 2.4).sin() * 2.0;
+        let bob = crate::nodes::prefs::still((f.t * 2.4).sin() * 2.0, 0.0);
         for (_, at, n) in &mut f.lying {
             n.set_position(gv(*at + V2::new(0.0, bob - 12.0)).round());
         }

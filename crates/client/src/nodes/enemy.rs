@@ -20,6 +20,7 @@ use godot::prelude::*;
 use super::fx::{LoopSprite, flash_material, inherit_material, rim_material, set_flash, set_rim};
 use super::sheet_sprite::{ENEMIES_MANIFEST, SheetSprite};
 use super::{gv, layers, lv, rect_points};
+use crate::logic::access::Outline;
 use crate::logic::enemy_ai::beacon::{self, Beam};
 use crate::logic::enemy_ai::cues;
 use crate::logic::enemy_ai::pose::{self, Clip};
@@ -125,6 +126,8 @@ pub struct EnemyNode {
     /// Telegraph / stun outline: the same frame again, above the glow, only its rim drawn.
     rim: Option<SheetSprite>,
     rim_mat: Option<Gd<ShaderMaterial>>,
+    outline: super::outline::SpriteOutline,
+    elite_word: Option<Gd<godot::classes::Label>>,
     /// The rim shows a wind-up (it stays on through the strike's frames before the hit).
     rim_held: bool,
     /// Last wind-up logged (`[pose]`, one line per row and clip).
@@ -148,6 +151,8 @@ pub struct EnemyNode {
     telegraph_t: f32,
     telegraph_len: f32,
     bar_t: f32,
+    /// Whether the bar, and an elite's word over it, are shown.
+    bar_shown: (bool, bool),
     shown_elite: Elite,
     /// Seconds since spawn (cosmetic pulses).
     clock: f32,
@@ -253,16 +258,23 @@ impl BeamFx {
         if live {
             // It swells in, shimmers and thins out at the end of the sweep.
             let k = (b.progress * 12.0).min((1.0 - b.progress) * 8.0 + 0.25);
-            let k = k.clamp(0.25, 1.0) * (0.94 + 0.06 * (clock * 47.0).sin());
+            let k = k.clamp(0.25, 1.0)
+                * super::prefs::steady_fast(0.94 + 0.06 * (clock * 47.0).sin(), 1.0);
             let colors = [
                 Color::from_rgba(0.72, 0.88, 0.29, 0.28),
                 Color::from_rgba(0.9, 1.0, 0.5, 0.55),
                 Color::from_rgba(1.0, 1.0, 0.9, 0.95),
             ];
-            for ((l, w), c) in self.layers.iter_mut().zip(Self::WIDTHS).zip(colors) {
+            // Settings -> Access -> Outline: foes: the beam's edge takes the colour.
+            let edge = super::prefs::outline_foes().rgb();
+            let layers = self.layers.iter_mut().zip(Self::WIDTHS).zip(colors);
+            for (i, ((l, w), c)) in layers.enumerate() {
                 l.set_points(&pts);
                 l.set_width(w * k);
-                l.set_default_color(c);
+                l.set_default_color(match edge {
+                    Some(hex) if i == 0 => super::outline::rgb(hex).with_alpha(0.8),
+                    _ => c,
+                });
             }
             if let Some(f) = &mut self.flash {
                 f.sprite.set_position(rel(b.end));
@@ -276,7 +288,11 @@ impl BeamFx {
         } else {
             self.line.set_points(&pts);
             // Blinks faster as it is about to burn.
-            let blink = 0.75 + 0.25 * (clock * (14.0 + 30.0 * b.progress)).sin();
+            // (Calm: it only gets stronger and wider.)
+            let blink = super::prefs::steady_fast(
+                0.75 + 0.25 * (clock * (14.0 + 30.0 * b.progress)).sin(),
+                0.9,
+            );
             let a = (0.45 + 0.5 * b.progress) * blink;
             self.line
                 .set_default_color(Color::from_rgba(1.0, 0.95, 0.55, a));
@@ -916,6 +932,11 @@ impl EnemyNode {
         self.stop.add(secs);
     }
 
+    /// A wind-up shows on it right now.
+    pub fn winding_up(&self) -> bool {
+        self.brain.alive() && (self.telegraph_t > 0.0 || self.brain.winding_up())
+    }
+
     /// Puppet: show the attack telegraph (from `EnemyTelegraph`).
     pub fn telegraph(&mut self, secs: f32) {
         self.telegraph_t = secs;
@@ -992,6 +1013,11 @@ impl EnemyNode {
         let mut base = self.base_mut();
         base.set_global_position(gv(pos));
         base.set_velocity(Vector2::ZERO);
+    }
+
+    /// Authority: factor on the wind-ups that start from now on (assist option).
+    pub fn set_windups(&mut self, mul: f32) {
+        self.brain.windup_mul = mul;
     }
 
     /// Authority: AI + physics.
@@ -1264,6 +1290,25 @@ impl EnemyNode {
         if let Some(s) = &mut self.sprite {
             s.sprite.set_modulate(elite_tint(e));
         }
+        // Which kind, in a word over the health bar: tints alone look the same to many eyes.
+        if let Some(b) = &mut self.bar_root {
+            let mut l = self.elite_word.take().unwrap_or_else(|| {
+                let mut l = godot::classes::Label::new_alloc();
+                super::theme::apply(&mut l);
+                super::theme::world_text_backing(&mut l);
+                l.add_theme_font_size_override("font_size", super::theme::FONT_SMALL);
+                l.set_material(&super::lighting::unshaded_material());
+                l.set_visible(false);
+                b.add_child(&l);
+                l
+            });
+            l.set_text(e.label());
+            l.reset_size();
+            let w = size.x.min(40.0) + 4.0;
+            let x = ((w - l.get_size().x) / 2.0).round();
+            l.set_position(Vector2::new(x, -11.0));
+            self.elite_word = Some(l);
+        }
         if let Some(b) = &mut self.bar_root {
             let w = size.x.min(40.0) + 4.0;
             b.set_position(Vector2::new(
@@ -1275,16 +1320,39 @@ impl EnemyNode {
 
     fn refresh_bar(&mut self) {
         let frac = (self.brain.hp as f32 / self.brain.max_hp.max(1) as f32).clamp(0.0, 1.0);
-        let show = self.bar_t > 0.0
-            && self.brain.alive()
-            // (Theirs stand at the foot of the screen.)
-            && !self.brain.def.is_boss()
-            && !self.brain.def.is_mini();
         if let Some(f) = &mut self.bar_fill {
             f.set_scale(Vector2::new(frac.max(0.001), 1.0));
         }
+    }
+
+    /// Shows or hides the health bar and the elite's word over it.
+    fn show_bar(&mut self) {
+        use super::prefs;
+        // Elites always, and by name, for whoever chose colours, contrast or an outline to tell
+        // foes apart by; for everybody else the bar of a foe just hit, without a word.
+        let named = self.shown_elite.is_elite()
+            && (prefs::colorblind()
+                || prefs::high_contrast()
+                || prefs::outline_foes() != Outline::Off);
+        // (A burrower under the floor is only an ash trail, its sheet's `burrow` row.)
+        let show = (self.bar_t > 0.0 || named)
+            && self.brain.alive()
+            && !self.brain.untouchable()
+            // (Theirs stand at the foot of the screen.)
+            && !self.brain.def.is_boss()
+            && !self.brain.def.is_mini();
+        if self.bar_shown == (show, named) {
+            return;
+        }
+        self.bar_shown = (show, named);
         if let Some(b) = &mut self.bar_root {
             b.set_visible(show);
+        }
+        if let Some(l) = &mut self.elite_word {
+            l.set_visible(named);
+            if show && named {
+                godot_print!("[look] elite named: e={}", self.id.0);
+            }
         }
     }
 
@@ -1298,12 +1366,8 @@ impl EnemyNode {
         self.changed = cues::sound(self.was_look, &self.brain).or(self.changed);
         self.was_look = cues::Look::of(&self.brain);
         self.telegraph_t = (self.telegraph_t - dt).max(0.0);
-        if self.bar_t > 0.0 {
-            self.bar_t -= dt;
-            if self.bar_t <= 0.0 {
-                self.refresh_bar();
-            }
-        }
+        self.bar_t = (self.bar_t - dt).max(0.0);
+        self.show_bar();
         let vel = lv(self.base().get_velocity());
         let alive = self.brain.alive();
         let def = self.brain.def;
@@ -1371,7 +1435,7 @@ impl EnemyNode {
                 g.sprite.set_offset(Vector2::new(-feet[0], -feet[1]));
                 // Hiding on the ceiling: a slow pulse; otherwise a steady rim.
                 let a = if hanging {
-                    0.75 + 0.25 * (self.clock * 2.2).sin().abs()
+                    super::prefs::steady(0.75 + 0.25 * (self.clock * 2.2).sin().abs(), 0.9)
                 } else {
                     0.6
                 };
@@ -1416,15 +1480,10 @@ impl EnemyNode {
         let scale = self.brain.visual_scale();
         // A charged-up shiver during telegraphs (everyone reads it, even off-colour).
         let shake = if telegraph {
-            ((self.telegraph_t * 60.0).sin() * 1.0).round()
+            super::prefs::still((self.telegraph_t * 60.0).sin().round(), 0.0)
         } else {
             0.0
         };
-        // A burrower under the floor is only an ash trail (its sheet's `burrow` row).
-        let show_bar_ok = !self.brain.untouchable();
-        if !show_bar_ok && let Some(b) = &mut self.bar_root {
-            b.set_visible(false);
-        }
         if let Some(v) = &mut self.visual {
             v.set_visible(alive && !gone || death_shown);
             let faded = ((self.dead_t - death_fade) / BOSS_DEATH_FADE).clamp(0.0, 1.0);
@@ -1461,11 +1520,11 @@ impl EnemyNode {
                 sh.set_color(Color::from_rgba(0.55, 0.8, 1.0, a.min(0.45)));
             } else if tied && !ward {
                 // Behind a splicer's thread: an oxblood haze.
-                let a = 0.1 + 0.05 * (self.clock * 3.0).sin().abs();
+                let a = super::prefs::steady(0.1 + 0.05 * (self.clock * 3.0).sin().abs(), 0.14);
                 sh.set_color(Color::from_rgba(0.75, 0.16, 0.24, a));
             } else {
                 // Linked wardens, and foes in cover from far shots: a pale ward, breathing.
-                let a = 0.16 + 0.08 * (self.clock * 3.0).sin().abs();
+                let a = super::prefs::steady(0.16 + 0.08 * (self.clock * 3.0).sin().abs(), 0.22);
                 sh.set_color(Color::from_rgba(0.7, 1.0, 0.92, a));
             }
         }
@@ -1666,6 +1725,15 @@ impl EnemyNode {
         }
         if let Some(r) = &mut self.rim {
             r.sprite.set_visible(look.is_some());
+        }
+        // Settings -> Access -> Outline: foes. The rim of a wind-up or a stun takes its place.
+        if let Some(s) = &self.sprite {
+            let want = if look.is_some() || !alive || self.brain.untouchable() {
+                Outline::Off
+            } else {
+                super::prefs::outline_foes()
+            };
+            self.outline.follow(&s.sprite, want);
         }
         if let (Some(m), Some(l)) = (&mut self.rim_mat, &look) {
             set_rim(m, l);

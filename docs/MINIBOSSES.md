@@ -10,7 +10,7 @@ lodgings), and three rare creatures per biome.
   until somebody strikes it (`ai.mini.wakes_at` px, 0 for all: change it to have one notice whoever comes that close). So nobody
   stumbles into one, and a new character can walk by. No gate shuts. The Ferrymaster and the Assayer, who were
   here before, stand in secret rooms of their own and still go for whoever comes in.
-- **Anyone can leave.** It doesn't follow further than `leash` px from its place. With nobody within that for
+- **Anyone can leave.** It doesn't follow further than `leash` px (300; Sluicejaw 380, its whole basin) from its place. With nobody within that for
   8 s (3 s if nobody stands at all) it goes home, falls asleep and is whole again.
 - **No free spot.** It only makes a move whose danger can touch who it is meant for (`champion/reach.rs`: height, walls, the way there; else the
   next one it can get at). With nobody it can get at for 4 s it wards itself: blows and shots from any side do a quarter and trip nothing; after
@@ -64,6 +64,16 @@ The rules are in `logic/minis.rs` (tested without the engine), what a session do
   The mini-bosses are the named foes of the challenges (`NAMED` in `logic/challenges/mod.rs`, `Deed::Named`); rare foes are not, for one can look for them all week.
 - Never a rare foe: in the hub, lodgings, trials and Sounding rooms, zones with a boss or a gate that waits for every foe; in place of a foe
   a room gate waits for, an elite, a called minion, a flyer or the only one of its kind; below zone level 5 while the opening quests run.
+
+## For everybody
+
+- Every sound of theirs is in `logic/sounds.rs`: who wakes (always said), which move winds up in words (`minis::move_words`), the sound a rare foe
+  gives itself away by, and where from. What the sound says shows too: the name and the bar, the held pose and the marked shape on the ground, the glint.
+- Outlines, longer wind-ups, larger text and the calm picture hold for them as for every foe; with high contrast the Snuffer's dark is a dusk.
+- The voice reads the Compendium's page, and on the map the mini-boss Left / Right goes to.
+- With larger text and an event's tracker at the top, a bar that would hang there hangs at the foot.
+- A rare foe that hides glints; the first time one is near, the feed says that it opens when struck from close by. From further than 90 px it only stays shut.
+  Once it was struck the aim help finds it too.
 
 ## Mini-bosses
 
