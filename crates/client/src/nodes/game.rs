@@ -54,6 +54,7 @@ mod social;
 mod sounding;
 mod station;
 mod stuck;
+mod trade_window;
 mod travel;
 mod trials;
 mod ui_tour;
@@ -786,7 +787,8 @@ impl Game {
                 // (The HUD's potion count, name and ability slots drew over its footer.)
                 || self.dress.is_some()
                 // Lodging windows and edit mode (the edit panel sits where the quick bar is).
-                || s.lodging.captures_input();
+                || s.lodging.captures_input()
+                || s.coop.trade.window_open();
             s.rpg.hud.set_visible(!covered);
             s.coop.wev.set_covered(covered);
             s.trials.set_covered(covered);
@@ -821,7 +823,12 @@ impl Game {
                 .set_visible(!covered && !s.social.inspect_open());
             let menu = self.rpg.menu.is_some() || self.rpg.econ.station.is_some();
             s.quests.set_hud_visible(
-                !covered && !menu && !s.quests.dialogue_open() && !s.social.inspect_open(),
+                !covered
+                    && !menu
+                    && !s.quests.dialogue_open()
+                    && !s.social.inspect_open()
+                    // (A trade's invitation sits where the banners do: they wait.)
+                    && s.coop.trade.card.is_none(),
             );
             // HUD priority (docs/UI.md): the quest tracker steps aside for a boss fight, a
             // world event here, a co-op window, the emote wheel / chat line, inspect.
