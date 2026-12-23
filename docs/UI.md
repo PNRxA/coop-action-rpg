@@ -275,7 +275,7 @@ screens (door, cart, room, ledger, edit mode, trophies, guest book); the quest t
   The smoke stage `ui-audit` (group `core`) runs it headless with key and pad prompts, at 125 %
   and 150 %, with larger text, with larger text + 150 % + high contrast, with the largest text, with the plain typeface, with
   that and larger text, and with it, the largest text, 150 % and high contrast; it fails on any
-  issue. Result: 0 issues in each of the ten runs (187 screens each).
+  issue. Result: 0 issues in each of the ten runs (194 screens each).
 - Input scripts can run the check with `check <name>`; any shot flag (`--party-shots`,
   `--skills-shot`, ...) runs it on each capture with `--ui-check`.
 - `scripts/ui_contrast.py <dir>` (colours read from `theme.rs`) measures text contrast on captures (median and worst

@@ -392,6 +392,16 @@ fn right_color(l: &mut Gd<Label>, poor: bool) {
     }
 }
 
+/// The words at the right end of a row for the voice: `7/16` is "7 of 16", not a fraction.
+fn right_said(e: &Entry) -> String {
+    let words = e.right.replace('/', " of ");
+    if e.poor && !words.is_empty() {
+        format!("{words}, more than you have")
+    } else {
+        words
+    }
+}
+
 /// A message in the footer, read aloud.
 fn say_message(msg: &str) {
     use crate::nodes::speech;
@@ -2608,6 +2618,7 @@ impl Game {
                 let b = st.widgets.get(&SFocus::Entry(i)).cloned();
                 if let Some(mut b) = b.and_then(|b| b.try_cast::<Button>().ok()) {
                     b.set_text(&e.label);
+                    crate::nodes::speech::value(&mut b, &right_said(e));
                     if st.sel != Some(i) {
                         b.add_theme_color_override("font_color", e.color);
                     }
@@ -2865,6 +2876,7 @@ impl Game {
                     b.add_theme_constant_override("icon_max_width", 16);
                 }
             }
+            crate::nodes::speech::value(&mut b, &right_said(e));
             if !e.right.is_empty() {
                 let mut r = label(&e.right, "DimLabel");
                 right_color(&mut r, e.poor);

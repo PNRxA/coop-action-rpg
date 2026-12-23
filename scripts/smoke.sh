@@ -1989,8 +1989,9 @@ stage_challenges-coop() {
 stage_challenges-input() {
   local K="$D/kb.log" R="$D/again.log" P="$D/pad.log"
   local AT=(--zone=hub --quest-at=36,19 --challenge-day=20812)
-  gd --quit-after 12000 -- --input-script="$ROOT/scripts/input/challenges.txt" --name=Ash "${AT[@]}" --challenge-glints=130 --challenge-turn=20 --console="unlock map" --profile=chi >"$K" 2>&1
+  gd --quit-after 12000 -- --input-script="$ROOT/scripts/input/challenges.txt" --name=Ash "${AT[@]}" --challenge-glints=130 --challenge-turn=20 --console="unlock map" --speech-log --profile=chi >"$K" 2>&1
   grep -q "\[input\] end" "$K" || fail "keys: the script did not finish"
+  grep -qE "\[speech\] focus .*, [0-9]+ of [0-9]+\." "$K" || fail "read aloud: a challenge is said without how far it is"
   grep -q "\[ui\] station opened: Challenges" "$K" || fail "keys: the menu's button did not open the page"
   # From the menu and at the board: "Also today" has the board's own notices.
   [ "$(grep -c "\[challenge\] also today: " "$K")" -eq 2 ] || fail "keys: not two pages with today's notices"
