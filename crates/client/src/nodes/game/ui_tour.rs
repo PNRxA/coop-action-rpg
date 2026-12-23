@@ -794,6 +794,7 @@ fn steps() -> Vec<Step> {
         }),
         ("social_emote_wheel", 20, |g| {
             close_all(g);
+            fake(|f| f.event = false);
             with_session(g, |_, s| Game::open_wheel(s, false));
         }),
         ("social_chat", 20, |g| {
@@ -1167,7 +1168,9 @@ impl Game {
                 beaten: i % 2 == 0,
             })
             .collect();
-        world_map::add_mini_marks(&mut c, world, &minis);
+        // (The longest line: name and zone.)
+        let long = (0..minis.len()).max_by_key(|i| minis[*i].name.len());
+        world_map::add_mini_marks(&mut c, world, &minis, long, true);
         world_map::add_quest_marks(&mut c, world, &marks);
         world_map::add_hint(&mut c, "use_potion", "party: travel, trade");
         s.zone.show_map(c);

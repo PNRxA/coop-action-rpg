@@ -113,10 +113,26 @@ impl Game {
         }
     }
 
-    /// The mini-bosses this character has met, on a map just built.
-    pub(super) fn mini_map_marks(&self, s: &Session, root: &mut Gd<godot::classes::Control>) {
+    /// The mini-bosses this character has met: one of them named in the legend (the pointer names the
+    /// others). `step`: Left / Right goes on to the next.
+    pub(super) fn mini_map_marks(
+        &self,
+        s: &Session,
+        root: &mut Gd<godot::classes::Control>,
+        named: Option<usize>,
+        step: bool,
+    ) {
+        world_map::add_mini_marks(root, &s.zone.world, &self.mini_marks(s), named, step);
+    }
+
+    /// Which of [`Self::mini_marks`] lives in `zone`.
+    pub(super) fn mini_mark_in(&self, s: &Session, zone: &str) -> Option<usize> {
+        self.mini_marks(s).iter().position(|m| m.zone == zone)
+    }
+
+    pub(super) fn mini_marks(&self, s: &Session) -> Vec<MiniMark> {
         let c = &self.character;
-        let marks: Vec<MiniMark> = minis::homes(&s.zone.world)
+        minis::homes(&s.zone.world)
             .into_iter()
             .filter(|(d, ..)| c.minis_met.contains(&d.key))
             .map(|(d, zone, pos)| MiniMark {
@@ -125,8 +141,7 @@ impl Game {
                 pos,
                 beaten: c.minis_beaten.contains_key(&d.key),
             })
-            .collect();
-        world_map::add_mini_marks(root, &s.zone.world, &marks);
+            .collect()
     }
 
     /// `eid` fell: if it is a mini-boss or a rare foe, everything that brings (true: done).
@@ -170,6 +185,9 @@ impl Game {
         if spoils.first || def.is_rare() {
             self.on_kill_loot(s, pos, Some(key), level, true);
         } else {
+            // Less loot than the first time, but a kill like any other: what one wears for kills and
+            // finds works.
+            Self::kill_quickens(s);
             let mut ctx = Self::kill_ctx(s, pos);
             ctx.kind = Some(key);
             let player = self.character.combat_level();
@@ -214,9 +232,6 @@ impl Game {
             self.character = c;
             if let Some(it) = over {
                 match self.account().stash.add(it) {
-            // Less loot than the first time, but a kill like any other: what one wears for kills and
-            // finds works.
-            Self::kill_quickens(s);
                     Ok(()) => s.toast("Your bag is full: it waits in your stash"),
                     Err(it) => {
                         self.character.minis_owed.push(it);

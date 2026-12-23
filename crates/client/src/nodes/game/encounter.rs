@@ -816,7 +816,7 @@ impl Game {
             Cue::Stagger => {
                 s.combat.camera.bind_mut().add_trauma(0.35);
                 audio::play_at(ev::CLANK, feet);
-                if mini {
+                s.toast(if mini {
                     // (Its name as it is: not every one of them is a "the".)
                     format!("{name} is wide open - strike now!")
                 } else {

@@ -1088,13 +1088,33 @@ pub struct MiniMark {
     pub beaten: bool,
 }
 
+/// The first line of the list under the symbols, `row` lines down.
+fn legend_list(row: usize) -> Rect2 {
+    let b = legend_box();
+    let y = b.position.y + PAD - 1.0
+        + Mark::ALL.len().div_ceil(LEGEND_COLS) as f32 * LEGEND_ROW
+        + row as f32 * LIST_ROW;
+    Rect2::new(
+        Vector2::new(b.position.x + PAD, y),
+        Vector2::new(b.size.x - 2.0 * PAD, b.end().y - HINT_H - 4.0 - y),
+    )
+}
+
 /// The mini-bosses met, each about where it lives in its zone (its name under the pointer). Before
-/// [`add_quest_marks`], which keeps clear of them.
-pub fn add_mini_marks(root: &mut Gd<Control>, world: &WorldDef, minis: &[MiniMark]) {
+/// [`add_quest_marks`], which keeps clear of them. `named`: this one is ringed and has the first line
+/// of the legend's list, for those without a pointer; `step`: Left / Right names the next (the caller
+/// builds the map anew).
+pub fn add_mini_marks(
+    root: &mut Gd<Control>,
+    world: &WorldDef,
+    minis: &[MiniMark],
+    named: Option<usize>,
+    step: bool,
+) {
     let chart = Chart::new(world, AREA);
     let mut taken = taken_on(root);
     let mut layer = holder("Minis");
-    for m in minis {
+    for (i, m) in minis.iter().enumerate() {
         let Some(z) = world.zone(&m.zone) else {
             continue;
         };
@@ -1107,8 +1127,50 @@ pub fn add_mini_marks(root: &mut Gd<Control>, world: &WorldDef, minis: &[MiniMar
             s.set_tooltip_text(&format!("{}{done}", m.name));
             layer.add_child(&s);
         }
+        if named == Some(i) {
+            let r = mark.rect(at).grow(1.0);
+            let (w, h) = (r.size.x, r.size.y);
+            for (x, y, w, h) in [
+                (0.0, 0.0, w, 1.0),
+                (0.0, h - 1.0, w, 1.0),
+                (0.0, 0.0, 1.0, h),
+                (w - 1.0, 0.0, 1.0, h),
+            ] {
+                let side = Rect2::new(r.position + Vector2::new(x, y), Vector2::new(w, h));
+                layer.add_child(&rect(side, theme::COL_ACCENT));
+            }
+        }
     }
     root.add_child(&layer);
+    let first = named.and_then(|i| minis.get(i).map(|m| (i, m)));
+    if first.is_none() && !(step && !minis.is_empty()) {
+        return;
+    }
+    // Its line; the quests' list goes under it.
+    let (mark, text) = match first {
+        Some((i, m)) => {
+            let zone = world.zone(&m.zone).map_or("", |z| z.name.as_str());
+            let done = if m.beaten { " (beaten)" } else { "" };
+            let text = format!("{}{done}, {zone}", m.name);
+            let mark = if m.beaten { Mark::MiniDone } else { Mark::Mini };
+            let more = step && minis.len() > 1;
+            let n = minis.len();
+            (
+                mark,
+                if more {
+                    format!("< {}/{n} >  {text}", i + 1)
+                } else {
+                    text
+                },
+            )
+        }
+        None => (Mark::Mini, format!("< {} met >", minis.len())),
+    };
+    let mut line = holder("MiniLine");
+    let mut r = legend_list(0);
+    r.size.y = LIST_ROW;
+    draw_list(&mut line, r, vec![text], mark, theme::text());
+    root.add_child(&line);
 }
 
 /// Quest markers on a map built by [`build`]: a gold diamond on each zone an active quest
@@ -1132,12 +1194,7 @@ pub fn add_quest_marks(
         add_mark(&mut layer, Mark::Quest, at);
         rows.push(format!("{}: {}", z.name, names.join(", ")));
     }
-    let b = legend_box();
-    let y = b.position.y + PAD - 1.0 + Mark::ALL.len().div_ceil(LEGEND_COLS) as f32 * LEGEND_ROW;
-    let list = Rect2::new(
-        Vector2::new(b.position.x + PAD, y),
-        Vector2::new(b.size.x - 2.0 * PAD, b.end().y - HINT_H - 4.0 - y),
-    );
+    let list = legend_list(usize::from(root.has_node("MiniLine")));
     draw_list(&mut layer, list, rows, Mark::Quest, theme::COL_ACCENT);
     root.add_child(&layer);
 }

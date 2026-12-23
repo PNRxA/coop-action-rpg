@@ -234,6 +234,8 @@ pub(super) struct ZoneFlow {
     /// The world code the player picked (online).
     pub code: String,
     pub zone_id: String,
+    /// The mini-boss the open map names (an index of `Game::mini_marks`).
+    map_named: Option<usize>,
     pub(super) root: Option<Gd<Node2D>>,
     pub(super) props: Option<ZoneProps>,
     backdrop: Option<Backdrop>,
@@ -506,6 +508,7 @@ impl ZoneFlow {
             returned_to: None,
             warned: HashSet::new(),
             overlay: None,
+            map_named: None,
             party: BTreeMap::new(),
             awaiting_welcome: false,
             shared: HashSet::new(),
@@ -1165,6 +1168,32 @@ impl Game {
     }
 
     pub(super) fn open_map(&mut self, s: &mut Session) {
+        // The mini-boss of the zone we are in is the one named first.
+        let named = self.mini_mark_in(s, &s.zone.zone_id);
+        self.draw_map(s, named);
+        s.quests.push(crate::logic::quests::QuestEvent::Action(
+            crate::logic::quests::data::Action::Map,
+        ));
+        godot_print!("[zone] world map opened");
+    }
+
+    /// Left / Right on the map: the next mini-boss one has met is named (and ringed on the chart).
+    fn map_step(&mut self, s: &mut Session, by: i32) {
+        let n = self.mini_marks(s).len() as i32;
+        if n == 0 {
+            return;
+        }
+        let next = match s.zone.map_named {
+            Some(i) => (i as i32 + by).rem_euclid(n),
+            None if by > 0 => 0,
+            None => n - 1,
+        };
+        s.zone.close_overlay();
+        self.draw_map(s, Some(next as usize));
+    }
+
+    /// The world map on screen, with mini-boss `named` in its legend.
+    fn draw_map(&mut self, s: &mut Session, named: Option<usize>) {
         let mut party = Vec::new();
         for r in s.remotes.values() {
             let r = r.bind();
@@ -1200,16 +1229,14 @@ impl Game {
             .collect();
         let mut c = world_map::build(&s.zone.world, &shown, &s.zone.zone_id, feet, &party, &lit);
         world_map::add_close_hint(&mut c);
+        self.mini_map_marks(s, &mut c, named, true);
         self.quests_map_marks(s, &mut c);
         if s.net.is_some() {
             // The Party window is one press away (the gamepad has no free button of its own).
             world_map::add_hint(&mut c, "use_potion", "party: travel, trade");
         }
-        s.quests.push(crate::logic::quests::QuestEvent::Action(
-            crate::logic::quests::data::Action::Map,
-        ));
+        s.zone.map_named = named;
         s.zone.show_map(c);
-        godot_print!("[zone] world map opened");
     }
 
     fn overlay_keys(&mut self, s: &mut Session) {
@@ -1221,6 +1248,10 @@ impl Game {
                 } else if just("use_potion") && s.net.is_some() {
                     s.zone.close_overlay();
                     self.party_window_open(s);
+                } else if just("move_left") {
+                    self.map_step(s, -1);
+                } else if just("move_right") {
+                    self.map_step(s, 1);
                 }
             }
             Some(Overlay::Sign(_, pos)) => {
@@ -1372,6 +1403,9 @@ impl Game {
                 &[],
                 &lit,
             );
+            // (The chosen place's mini-boss, once met, is named in the legend.)
+            let at = focus.as_deref().unwrap_or(&s.zone.zone_id);
+            self.mini_map_marks(s, &mut map, self.mini_mark_in(s, at), false);
             map.add_child(&panel);
             map
         } else {
