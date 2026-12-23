@@ -143,6 +143,8 @@ pub fn clip(b: &EnemyBrain) -> Clip {
         Mode::Attack => match (b.def.archetype, b.n) {
             (Archetype::Flyer, _) => Clip::From(1),
             (Archetype::Champion, _) => super::champion::clip(b),
+            // (Its call goes on from the pose its wind-up ended in.)
+            (Archetype::Rare, _) => Clip::Hold(2),
             // The mouth opens on frame 2, when the glob leaves (`ai.fire_at`).
             (Archetype::Turret, _) => Clip::NotBefore(1),
             // In the air until it lands.
