@@ -12,6 +12,7 @@ use godot::prelude::*;
 
 use super::Game;
 use super::menus::Tab;
+use crate::logic::world_page::code_of;
 use crate::nodes::{glyphs, theme, ui};
 
 const DEV_ENTRY: &str = "Developer tools";
@@ -49,7 +50,7 @@ impl Game {
         }
         self.close_menu();
         let gd = self.to_gd();
-        let solo = self.session.as_ref().is_some_and(|s| s.net.is_none());
+        let solo = !self.session.as_ref().is_some_and(Self::world_page_offered);
 
         let mut root = Control::new_alloc();
         root.set_name("PauseMenu");
@@ -99,6 +100,13 @@ impl Game {
                 g.close_pause();
                 if let Some(mut s) = g.session.take() {
                     g.party_window_open(&mut s);
+                    g.session = Some(s);
+                }
+            }));
+            items.push(("World", |g| {
+                g.close_pause();
+                if let Some(mut s) = g.session.take() {
+                    g.world_page_open(&mut s, false);
                     g.session = Some(s);
                 }
             }));
@@ -245,11 +253,11 @@ impl Game {
         let Some((url, world)) = self
             .session
             .as_ref()
-            .and_then(|s| s.server_url.clone().map(|u| (u, s.world_code.clone())))
+            .and_then(|s| s.server_url.clone().map(|u| (u, s.world_typed.clone())))
         else {
             return;
         };
-        godot_print!("[ui] reconnect to {url} world '{world}'");
+        godot_print!("[ui] reconnect to {url} world '{}'", code_of(&world));
         self.close_pause();
         self.reconnect = Some((url, world));
         self.rpg.quit_requested = true;

@@ -1169,7 +1169,7 @@ impl EliteTuning {
     }
 }
 
-/// The elite seed an authority draws for a zone that has none: from its session's number
+/// The elite seed a player alone draws for a zone: from the session's number
 /// (`--elite-seed=N`, else the clock's) and the rests it has seen, so a zone made up again after
 /// a rest gets other elites. Number 0 always draws 0: the same rolls in every session.
 pub fn draw_elite_seed(session: u32, rests: u32) -> u32 {
@@ -1179,19 +1179,11 @@ pub fn draw_elite_seed(session: u32, rests: u32) -> u32 {
     mix(session.wrapping_add(rests.wrapping_mul(0x9e37_79b9))).max(1)
 }
 
-/// A zone's elite seed among its shared props on the relay: one prop whose id is this prefix and
-/// the seed in eight hex digits (`@elite/0badcafe`; its state is 1 and means nothing). One id,
-/// so the seed is there whole or not at all. The relay knows the prefix too (`hub.rs`).
-pub const ELITE_SEED_PROP: &str = "@elite/";
-
-pub fn elite_seed_prop(seed: u32) -> String {
-    format!("{ELITE_SEED_PROP}{seed:08x}")
-}
-
-/// The seed in a prop id of [`elite_seed_prop`]'s form.
-pub fn parse_elite_seed_prop(id: &str) -> Option<u32> {
-    let hex = id.strip_prefix(ELITE_SEED_PROP)?;
-    (hex.len() == 8).then(|| u32::from_str_radix(hex, 16).ok())?
+/// The elite seed of a zone on a server, from the seed the server keeps with it
+/// (`ZoneWelcome::seed`): the same for everyone in it and for whoever takes it over, and another
+/// one when a rest renews the empty zone. (Never 0, which would mean the fixed roll.)
+pub fn online_elite_seed(zone_seed: u64) -> u32 {
+    ((zone_seed >> 32) as u32 ^ zone_seed as u32).max(1)
 }
 
 /// The number behind one (re)spawn's elite roll: the zone's elite seed (0 adds nothing), the

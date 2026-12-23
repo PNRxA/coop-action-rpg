@@ -1,7 +1,9 @@
 use std::net::IpAddr;
+use std::path::PathBuf;
 
 use clap::Parser;
-use tracing::info;
+use coop_server::store::{Config, Store};
+use tracing::{info, warn};
 use tracing_subscriber::EnvFilter;
 
 /// WebSocket relay server for coop-action-rpg.
@@ -28,6 +30,19 @@ struct Args {
     /// interest management; for bandwidth comparisons).
     #[arg(long, env = "COOP_PLAIN_RELAY")]
     plain_relay: bool,
+    /// Folder the worlds are kept in [default: this user's data folder, see docs/HOSTING.md].
+    /// The server doesn't start if it can't write there.
+    #[arg(long, env = "COOP_DATA", value_name = "FOLDER")]
+    data: Option<std::ffi::OsString>,
+    /// Keep nothing on disk: a world is gone when its last player leaves.
+    #[arg(long, env = "COOP_NO_STORE")]
+    no_store: bool,
+    /// Most worlds kept; further ones are played but not kept.
+    #[arg(long, env = "COOP_MAX_WORLDS", default_value_t = 1000)]
+    max_worlds: usize,
+    /// Delete worlds nobody has visited for this many days (default: never).
+    #[arg(long, env = "COOP_EXPIRE_DAYS", value_name = "DAYS")]
+    expire_days: Option<u32>,
     /// Test hook: answer the handshake as a relay of this network version.
     #[arg(long, hide = true)]
     test_protocol_version: Option<u16>,
@@ -53,11 +68,71 @@ async fn main() -> anyhow::Result<()> {
     if let Some(v) = args.test_protocol_version {
         coop_server::set_announced_version(v);
     }
+    let store = open_store(&args)?;
     let listener = tokio::net::TcpListener::bind((args.bind, args.port)).await?;
     let limits = coop_server::Limits {
         max_connections: args.max_connections,
     };
-    coop_server::serve_with(listener, shutdown_signal(), limits).await
+    coop_server::serve_stored(listener, shutdown_signal(), limits, store).await
+}
+
+/// The store the settings ask for. A folder the host named must work; the default one need not:
+/// a server that ran before without any still starts, and says what it lacks.
+fn open_store(args: &Args) -> anyhow::Result<Option<Store>> {
+    if args.no_store {
+        info!("--no-store: worlds are not kept");
+        return Ok(None);
+    }
+    let named = args
+        .data
+        .clone()
+        .filter(|d| !d.is_empty())
+        .map(PathBuf::from);
+    let config = |dir: PathBuf| Config {
+        max_worlds: args.max_worlds,
+        expire_days: args.expire_days,
+        ..Config::new(dir)
+    };
+    if let Some(dir) = named {
+        return Store::open(config(dir)).map(Some);
+    }
+    let why = match default_data_dir() {
+        Some(dir) => match Store::open(config(dir)) {
+            Ok(s) => return Ok(Some(s)),
+            Err(e) => format!("{e:#}"),
+        },
+        None => "this user has no data folder".to_owned(),
+    };
+    warn!(
+        "WORLDS ARE NOT KEPT: {why}. Name a folder with --data (COOP_DATA), or say --no-store \
+         if that is meant (docs/HOSTING.md)."
+    );
+    Ok(None)
+}
+
+/// Where worlds go when the host says nothing: `COOP_DATA_DEFAULT` (the Docker image sets it),
+/// systemd's `StateDirectory`, else the user's data folder.
+fn default_data_dir() -> Option<PathBuf> {
+    let var = |name: &str| {
+        std::env::var_os(name)
+            .map(PathBuf::from)
+            .filter(|p| p.is_absolute())
+    };
+    if let Some(d) = var("COOP_DATA_DEFAULT") {
+        return Some(d);
+    }
+    // (systemd separates several with colons; ours is one.)
+    if let Some(d) = var("STATE_DIRECTORY") {
+        return Some(d);
+    }
+    let base = if cfg!(windows) {
+        var("LOCALAPPDATA")?
+    } else if cfg!(target_os = "macos") {
+        var("HOME")?.join("Library/Application Support")
+    } else {
+        var("XDG_DATA_HOME").or_else(|| Some(var("HOME")?.join(".local/share")))?
+    };
+    Some(base.join("coop-server"))
 }
 
 /// One blocking `GET /health` against the local server.

@@ -20,6 +20,16 @@ pub fn decode<T: DeserializeOwned>(bytes: &[u8]) -> Result<T, CodecError> {
     postcard::from_bytes(bytes).map_err(CodecError::Decode)
 }
 
+/// The network version of a `Hello`, also of one this build can't decode as a whole (an older
+/// or newer client's: fields are only ever appended). `None` if `bytes` isn't a `Hello`.
+pub fn hello_version(bytes: &[u8]) -> Option<u16> {
+    let (variant, rest) = postcard::take_from_bytes::<u32>(bytes).ok()?;
+    if variant != 0 {
+        return None;
+    }
+    postcard::take_from_bytes::<u16>(rest).ok().map(|(v, _)| v)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -43,12 +53,16 @@ mod tests {
             name: "Ann".into(),
             world: "w".into(),
             appearance: Appearance::default(),
+            who: Default::default(),
         })
         .unwrap();
         // Variant 0 (Hello), then the version as a varint, then the name.
         assert_eq!(&hello[..5], &[0, 14, 3, b'A', b'n']);
         // Any server reads the version without understanding the rest of the message.
         assert_eq!(hello[1], 14);
+        // ... also when the client's Hello ends earlier than ours (it is older).
+        assert_eq!(hello_version(&hello[..8]), Some(14));
+        assert_eq!(hello_version(&[5]), None);
         let rejected = encode(&ServerMsg::Rejected(RejectReason::VersionMismatch {
             server: 15,
         }))
@@ -108,6 +122,11 @@ mod tests {
                 yours: 0,
                 state: 2,
                 reply: true,
+            },
+            TradeStep::ReadyByServer {
+                rev: u16::MAX,
+                peer_rev: 0,
+                nonce: u64::MAX,
             },
         ] {
             roundtrip(GameEvent::Trade {
@@ -294,6 +313,87 @@ mod tests {
         assert!(big.len() < 12_000, "full layout {} bytes", big.len());
     }
 
+    fn stored_world_messages_roundtrip() {
+        let goods = Goods {
+            items: vec![r#"{"def":101}"#.into()],
+            coins: 12,
+        };
+        let held = Held {
+            id: 5,
+            goods: goods.clone(),
+            tag: "gift".into(),
+            ..Default::default()
+        };
+        for op in [
+            StoreOp::Put {
+                to: Place::Shared("chest".into()),
+                tag: "gift".into(),
+                note: "for you".into(),
+            },
+            StoreOp::Take {
+                from: Place::Player(PublicId(3)),
+                held: 5,
+            },
+            StoreOp::Move {
+                from: Place::Shared("chest".into()),
+                held: 5,
+                to: Place::Player(PublicId(3)),
+            },
+            StoreOp::Trade {
+                trade: 8,
+                peer: PublicId(3),
+                want: goods.clone(),
+            },
+            StoreOp::TradeCancel { trade: 8 },
+        ] {
+            roundtrip(ClientMsg::Store(StoreReq {
+                id: u64::MAX,
+                give: goods.clone(),
+                op,
+            }));
+        }
+        roundtrip(ClientMsg::StoreConfirm { ids: vec![1, 2] });
+        roundtrip(ClientMsg::StoreLook {
+            place: Place::Shared("chest".into()),
+            watch: true,
+        });
+        roundtrip(ClientMsg::KeepLodging(full_layout()));
+        roundtrip(ClientMsg::KnockStored { owner: PublicId(9) });
+        roundtrip(ClientMsg::AskWorld);
+        roundtrip(ClientMsg::Proof(PlayerKey([3; 32]).prove(&[9; 32], "w")));
+        roundtrip(ServerMsg::Prove { nonce: [9; 32] });
+        roundtrip(ServerMsg::StoreAnswer {
+            id: 7,
+            answer: StoreAnswer::Refused(StoreRefusal::Gone),
+        });
+        roundtrip(ServerMsg::Delivery(Delivery {
+            id: 5,
+            goods,
+            ..Default::default()
+        }));
+        roundtrip(ServerMsg::DeliveriesDone { ids: vec![5] });
+        roundtrip(ServerMsg::Shelf {
+            place: Place::Shared("chest".into()),
+            held: vec![held],
+        });
+        roundtrip(ServerMsg::StoreChanged(StoreInfo::default()));
+        roundtrip(ServerMsg::StoredLodging {
+            owner: PublicId(9),
+            name: "Ann".into(),
+            layout: None,
+            reason: 2,
+        });
+        roundtrip(ServerMsg::WorldPage(WorldPage {
+            players: vec![KnownPlayer {
+                name: "Ann".into(),
+                look: Some(Appearance::default()),
+                ..Default::default()
+            }],
+            ..Default::default()
+        }));
+        roundtrip(ServerMsg::Rejected(RejectReason::Password { given: true }));
+    }
+
     #[test]
     fn client_messages_roundtrip() {
         roundtrip(ClientMsg::Hello {
@@ -301,7 +401,13 @@ mod tests {
             name: "Ada".into(),
             world: "public".into(),
             appearance: Appearance::default(),
+            who: Identity {
+                key: Some(PlayerKey([3; 32]).public()),
+                character: 9,
+                password: WorldPassword("pw".into()),
+            },
         });
+        stored_world_messages_roundtrip();
         roundtrip(ClientMsg::State(sample_state()));
         roundtrip(ClientMsg::EntityStates(vec![EntityState {
             id: EntityId(4),
@@ -465,6 +571,13 @@ mod tests {
                 ..Default::default()
             }],
             server_time: 1_766_300_000,
+            store: StoreInfo {
+                state: StoreState::Kept,
+                world_id: 1,
+                server_id: 2,
+                since: 3,
+            },
+            who: PublicId(77),
         }));
         roundtrip(ServerMsg::Rejected(RejectReason::VersionMismatch {
             server: 1,
@@ -565,12 +678,19 @@ mod tests {
             entities: vec![EntityState::default()],
             props: vec![("hub/gate0".into(), 1)],
             empty_secs: 12.5,
+            seed: u64::MAX,
+            memos: vec![ZoneMemo {
+                key: "rare".into(),
+                value: vec![1, 2],
+                until_rest: true,
+            }],
         }));
         roundtrip(ServerMsg::Party {
             members: vec![PartyMember {
                 id: PlayerId(1),
                 name: "Ada".into(),
                 zone: "hub".into(),
+                who: PublicId(4),
             }],
         });
         let mut st = sample_state();

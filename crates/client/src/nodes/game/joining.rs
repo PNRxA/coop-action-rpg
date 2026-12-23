@@ -9,13 +9,14 @@
 
 use std::time::Instant;
 
-use coop_protocol::{ClientMsg, PROTOCOL_VERSION, ServerMsg, normalize_world_code};
+use coop_protocol::{ClientMsg, PROTOCOL_VERSION, RejectReason, ServerMsg, normalize_world_code};
 use godot::classes::Label;
 use godot::global::HorizontalAlignment;
 use godot::prelude::*;
 
 use super::Game;
 use super::frontend::{FrontScreen, backdrop, footer, modal_frame, outlined, wide_button};
+use crate::logic::world_page::code_of;
 use crate::net::{CONNECT_TIMEOUT, NetClient, NetEvent, join_failure};
 use crate::nodes::theme;
 
@@ -32,15 +33,18 @@ pub(super) struct Joining {
 pub(super) type Welcomed = (NetClient, Vec<NetEvent>);
 
 impl Game {
-    /// Connects as the selected character.
+    /// Connects as the selected character. `world`: as typed, with its password if it has one.
     pub(super) fn net_connect(&mut self, url: &str, world: &str) -> NetClient {
+        let (code, who) = self.store_identity(world);
+        let key = self.player_key.map(|k| k.for_world(&code));
         let hello = ClientMsg::Hello {
             version: PROTOCOL_VERSION,
             name: self.character.name.clone(),
-            world: normalize_world_code(world),
+            world: code,
             appearance: self.character.effective_appearance(),
+            who,
         };
-        NetClient::connect(url.to_owned(), hello)
+        NetClient::connect_as(url.to_owned(), hello, key)
     }
 
     /// Asks the server at `url` for world `world`; the session starts with its welcome.
@@ -49,7 +53,7 @@ impl Game {
         self.fe.join_error = None;
         godot_print!(
             "[net] connecting to {url} world '{}'",
-            normalize_world_code(&world)
+            normalize_world_code(code_of(&world))
         );
         let net = self.net_connect(&url, &world);
         self.fe.joining = Some(Joining {
@@ -66,7 +70,7 @@ impl Game {
         let gd = self.to_gd();
         let Some(j) = &self.fe.joining else { return };
         let shown = j.url.strip_prefix("ws://").unwrap_or(&j.url).to_owned();
-        let world = normalize_world_code(&j.world);
+        let world = normalize_world_code(code_of(&j.world));
         let mut root = backdrop(0.55);
         let (shade, mut col) = modal_frame("Connecting...");
         for (text, color, size) in [
@@ -125,7 +129,12 @@ impl Game {
                 }
                 NetEvent::Message(ServerMsg::Rejected(reason)) => {
                     godot_print!("[net] rejected: {reason:?}");
-                    return self.join_failed(super::refusal(reason));
+                    let password = matches!(reason, RejectReason::Password { .. });
+                    self.join_failed(super::refusal(reason));
+                    if password {
+                        self.fe_focus_world();
+                    }
+                    return;
                 }
                 NetEvent::Disconnected(raw) => {
                     godot_print!("[net] could not join: {raw}");

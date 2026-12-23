@@ -20,7 +20,7 @@ use godot::prelude::*;
 use super::{Game, Session};
 use crate::logic::audio::{Track, ev};
 use crate::logic::coop::scaled_damage;
-use crate::logic::enemy_ai::defs::{draw_elite_seed, elite_roll, elite_seed_prop};
+use crate::logic::enemy_ai::defs::{draw_elite_seed, elite_roll};
 use crate::logic::enemy_ai::{Archetype, AttackId, BrainEvent, Cue, Elite, EliteTuning, catalog};
 use crate::logic::loot::{Drop, roll_equipment, roll_kill_in};
 use crate::logic::math::V2;
@@ -58,11 +58,11 @@ pub(super) struct Encounter {
     pub(super) mini_seen: Option<EntityId>,
     /// Its bar hangs at the top of the screen (settled when it appears).
     pub(super) mini_top: bool,
-    /// The elite seed of the zone we are in, once someone drew it: shared like a prop (the relay
-    /// hands it to newcomers and keeps it when the zone empties), solo in the zone's memory.
+    /// The elite seed of the zone we are in: online from the server (`ZoneWelcome::seed`), solo
+    /// drawn on the first visit and kept in the zone's memory.
     pub zone_elite_seed: Option<u32>,
-    /// What we draw one from as the authority of a zone that has none: this session's number (0:
-    /// the fixed rolls) and the rests heard of since it began.
+    /// What we draw one from alone: this session's number (0: the fixed rolls, online too) and
+    /// the rests heard of since it began.
     pub elite_number: u32,
     pub rests: u32,
 }
@@ -607,10 +607,6 @@ impl Game {
             "[enemies] elite seed of {} drawn: {seed:08x}",
             s.zone.zone_id
         );
-        s.send(ClientMsg::Event(GameEvent::PropChanged {
-            id: elite_seed_prop(seed),
-            state: 1,
-        }));
         seed
     }
 
@@ -693,7 +689,7 @@ impl Game {
     /// Puts the boss's living minions back to sleep, without rewards (authority): when it falls
     /// and when the fight resets, so a new attempt never starts against the last one's helpers. (A
     /// world event's creatures are nobody's helpers, though they are woken the same way.)
-    fn enc_clear_minions(s: &mut Session) {
+    pub(super) fn enc_clear_minions(s: &mut Session) {
         let minions: Vec<EntityId> = s
             .enemies
             .iter()

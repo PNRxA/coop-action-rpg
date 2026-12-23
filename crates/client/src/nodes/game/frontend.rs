@@ -7,7 +7,7 @@
 //! Launch flags (`--solo`, `--connect=`, `--customise`, self-tests) skip all of this.
 //! Screens are rebuilt on every change and grab focus deferred (see `menus.rs`).
 
-use coop_protocol::{EquipSlot, normalize_world_code};
+use coop_protocol::EquipSlot;
 use godot::builtin::Side;
 use godot::classes::control::{LayoutPreset, MouseFilter, SizeFlags};
 use godot::classes::{
@@ -21,6 +21,7 @@ use super::{DEFAULT_SERVER, Game};
 use crate::logic::bindings::Device;
 use crate::logic::prefs::random_world_code;
 use crate::logic::profiles::ProfileInfo;
+use crate::logic::world_page;
 use crate::nodes::appearance_rig::AppearanceRig;
 use crate::nodes::{glyphs, prefs, theme, ui};
 
@@ -670,6 +671,7 @@ impl Game {
         }
         let mut address = ui::line_edit(&self.last_address, DEFAULT_SERVER);
         let mut world = ui::line_edit(&self.last_world, "world code");
+        world.set_max_length(world_page::MAX_WORLD_FIELD as i32);
         for e in [&mut address, &mut world] {
             types_at_once(e);
             // Typing replaces what is there; after a failure it is to be put right instead.
@@ -689,13 +691,20 @@ impl Game {
             .signals()
             .pressed()
             .connect_other(&gd, |g: &mut Self| {
-                let code = random_world_code(crate::nodes::now_secs().to_bits());
-                if let Some(e) = &mut g.world_edit {
-                    e.set_text(&code);
-                }
+                g.fe_new_code(random_world_code(crate::nodes::now_secs().to_bits()));
             });
         wrow.add_child(&random);
         col.add_child(&wrow);
+        let mut lock = hbox(4);
+        let mut indent = Control::new_alloc();
+        indent.set_custom_minimum_size(Vector2::new(70.0, 0.0));
+        lock.add_child(&indent);
+        lock.add_child(&outlined(
+            "Add #password to lock a world of your own.",
+            theme::COL_DIM,
+            8,
+        ));
+        col.add_child(&lock);
         let mut row = hbox(4);
         let host = wide_button("Host new world", 148.0);
         host.signals()
@@ -763,14 +772,37 @@ impl Game {
     fn fe_host(&mut self) {
         let code =
             random_world_code(crate::nodes::now_secs().to_bits() ^ u64::from(std::process::id()));
-        if let Some(e) = &mut self.world_edit {
-            e.set_text(&code);
-        }
+        self.fe_new_code(code);
         self.fe_join();
+    }
+
+    /// Puts a new code into the world field; a password typed for it stays.
+    fn fe_new_code(&mut self, code: String) {
+        if let Some(e) = &mut self.world_edit {
+            let typed = e.get_text().to_string();
+            e.set_text(&world_page::with_new_code(&typed, &self.last_world, &code));
+        }
+    }
+
+    /// Goes on typing at the end of the world field (its password was missing or wrong).
+    pub(super) fn fe_focus_world(&mut self) {
+        if let Some(e) = &mut self.world_edit {
+            let end = e.get_text().len() as i32;
+            e.set_caret_column(end);
+            // (After the focus the play menu gives its first button.)
+            e.call_deferred("grab_focus", &[]);
+        }
     }
 
     fn fe_join(&mut self) {
         self.read_play_fields();
+        if world_page::password_of(&self.last_world)
+            .is_some_and(|p| p.len() > world_page::MAX_PASSWORD)
+        {
+            let max = world_page::MAX_PASSWORD;
+            self.join_failed(format!("A password has at most {max} characters"));
+            return;
+        }
         self.save_character();
         let url = if self.last_address.trim().is_empty() {
             DEFAULT_SERVER.to_owned()
@@ -778,7 +810,7 @@ impl Game {
             // host:port -> ws://, https:// -> wss:// (same rules as the connector).
             crate::net::server_url(&self.last_address)
         };
-        let world = normalize_world_code(&self.last_world);
-        self.begin_join(url, world);
+        // (As typed: `store_identity` takes the password off the code.)
+        self.begin_join(url, self.last_world.clone());
     }
 }

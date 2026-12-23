@@ -58,6 +58,7 @@ async fn cycle(url: &str, i: u64, how: u64, linger: Duration, fails: &AtomicU64)
         name: format!("Churn{i}"),
         world: format!("churn-{}", i % 3),
         appearance: Appearance::default(),
+        who: Default::default(),
     };
     if tx.send(bin(&hello)).await.is_err() {
         fails.fetch_add(1, Ordering::Relaxed);

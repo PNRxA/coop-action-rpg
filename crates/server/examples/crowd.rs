@@ -4,7 +4,7 @@
 //! ```sh
 //! cargo build --release -p coop-server --example crowd
 //! target/release/coop-server --port 7791 &
-//! target/release/examples/crowd ws://127.0.0.1:7791 8 20 [server-pid]
+//! target/release/examples/crowd ws://127.0.0.1:7791 8 20 [server-pid] [goods]
 //! ```
 //!
 //! Arguments: server URL, players, seconds, optionally the server's PID (CPU time and peak
@@ -14,12 +14,17 @@
 //! swing (`AttackStarted`) about twice a second while moving. The first player is the
 //! zone's authority and sends a 24-enemy snapshot at 15 Hz with realistic field values
 //! (AI timers, statuses), plus `HitResolved` acknowledgements. Reports payload bytes and
-//! messages received per client per second (WebSocket framing not counted), and server CPU.
+//! messages received per client per second (WebSocket framing not counted), server CPU, and the
+//! time from sending an event to its arrival at the others (every moving player's hits bring
+//! one, with the moment it was sent in it). The foes lose health all the time, so a server that
+//! keeps its worlds writes the zone again and again. With `goods` every player also puts coins
+//! into the world's chest once a second, and the time to the server's answer (that is: until
+//! they are on its disk) is reported. Players have keys of this program's own making.
 //! With `CROWD_MUTE=1` the authority never sends a snapshot, as if it had left before its first
 //! one (smoke stage `elite-session`: the next authority has to make the zone up itself).
 
-use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 use coop_protocol::*;
@@ -54,7 +59,12 @@ fn enemy(e: u32, n: u64) -> EntityState {
             [0.0, 0.0]
         },
         facing: if (t + e as f32).cos() > 0.0 { 1 } else { -1 },
-        hp: if alive { 180 + e as i32 } else { 0 },
+        // (A blow every now and then.)
+        hp: if alive {
+            180 - (n / 15 + u64::from(e)) as i32 % 150
+        } else {
+            0
+        },
         anim: AnimState::Run,
         max_hp: 260,
         ai: EnemyAi {
@@ -97,7 +107,11 @@ async fn main() -> anyhow::Result<()> {
     let pid: Option<u32> = args.get(4).and_then(|v| v.parse().ok());
     let mute = std::env::var_os("CROWD_MUTE").is_some();
 
+    let goods = args.iter().any(|a| a == "goods");
+
     let received = Arc::new(AtomicU64::new(0));
+    // Microseconds each event / each answer took.
+    let latency = Arc::new(Mutex::new((Vec::<u32>::new(), Vec::<u32>::new())));
     let received_msgs = Arc::new(AtomicU64::new(0));
     let failures = Arc::new(AtomicU64::new(0));
     // Measure only once everyone is in (the first seconds are joins and welcomes).
@@ -111,6 +125,7 @@ async fn main() -> anyhow::Result<()> {
             received_msgs.clone(),
             failures.clone(),
         );
+        let latency = latency.clone();
         tasks.push(tokio::spawn(async move {
             // The authority (player 0) joins first.
             tokio::time::sleep(Duration::from_millis(if i == 0 {
@@ -124,16 +139,35 @@ async fn main() -> anyhow::Result<()> {
                 return;
             };
             let (mut tx, mut rx) = ws.split();
+            let key = PlayerKey([i as u8 + 1; 32]).for_world("crowd");
             let hello = ClientMsg::Hello {
                 version: PROTOCOL_VERSION,
                 name: format!("Crowd{i}"),
                 world: "crowd".into(),
                 appearance: Appearance::default(),
+                who: Identity {
+                    key: Some(key.public()),
+                    character: i as u64 + 1,
+                    ..Default::default()
+                },
             };
             let zone = ClientMsg::SetZone {
                 zone: "rootwound".into(),
             };
-            for m in [hello, zone] {
+            // The hello, the proof the server asks for, the zone.
+            let sent = tx
+                .send(Message::Binary(encode(&hello).unwrap().into()))
+                .await;
+            let Some(Ok(Message::Binary(b))) = rx.next().await else {
+                failures.fetch_add(1, Ordering::Relaxed);
+                return;
+            };
+            let (Ok(()), Ok(ServerMsg::Prove { nonce })) = (sent, decode(&b)) else {
+                failures.fetch_add(1, Ordering::Relaxed);
+                return;
+            };
+            let proof = ClientMsg::Proof(key.prove(&nonce, "crowd"));
+            for m in [proof, zone] {
                 if tx
                     .send(Message::Binary(encode(&m).unwrap().into()))
                     .await
@@ -153,6 +187,23 @@ async fn main() -> anyhow::Result<()> {
                             && Instant::now() >= measure_from
                             && Instant::now() < end
                         {
+                            let now = start.elapsed().as_micros() as u64;
+                            let mut took = latency.lock().unwrap();
+                            match decode::<ServerMsg>(&b) {
+                                Ok(ServerMsg::Event {
+                                    event: GameEvent::Chat { text },
+                                    ..
+                                }) => {
+                                    let sent = text.parse().unwrap_or(now);
+                                    took.0.push((now - sent) as u32);
+                                }
+                                Ok(ServerMsg::StoreAnswer { id, .. }) => {
+                                    // (The id is the moment it was sent, and who sent it.)
+                                    took.1.push((now - (id >> 8)) as u32);
+                                }
+                                _ => {}
+                            }
+                            drop(took);
                             received.fetch_add(b.len() as u64, Ordering::Relaxed);
                             received_msgs.fetch_add(1, Ordering::Relaxed);
                         }
@@ -202,6 +253,9 @@ async fn main() -> anyhow::Result<()> {
                         dir: [1, 0],
                         weapon: 1,
                     }));
+                    out.push(ClientMsg::Event(GameEvent::Chat {
+                        text: start.elapsed().as_micros().to_string(),
+                    }));
                     seq += 1;
                     out.push(ClientMsg::Event(GameEvent::EntityHit {
                         seq,
@@ -209,6 +263,21 @@ async fn main() -> anyhow::Result<()> {
                         damage: 14,
                         crit: false,
                         knockback: [120.0, -40.0],
+                    }));
+                }
+                if goods && n % 20 == (i as u64 % 20) {
+                    let now = start.elapsed().as_micros() as u64;
+                    out.push(ClientMsg::Store(StoreReq {
+                        id: now << 8 | (i as u64 + 1),
+                        give: Goods {
+                            items: vec![r#"{"def":901,"count":3}"#.into()],
+                            coins: 5,
+                        },
+                        op: StoreOp::Put {
+                            to: Place::Shared(format!("chest{}", n / 20 % 8)),
+                            tag: "gift".into(),
+                            note: String::new(),
+                        },
                     }));
                 }
                 for m in out {
@@ -244,6 +313,25 @@ async fn main() -> anyhow::Result<()> {
         m / secs as f64 / players as f64,
         failures.load(Ordering::Relaxed)
     );
+    let mut took = latency.lock().unwrap();
+    let (events, answers) = &mut *took;
+    for (what, v) in [
+        ("event to the others", events),
+        ("goods to the answer", answers),
+    ] {
+        v.sort_unstable();
+        let at = |q: f64| f64::from(v[((v.len() - 1) as f64 * q) as usize]) / 1000.0;
+        if !v.is_empty() {
+            println!(
+                "{what}: p50 {:.2} ms, p99 {:.2} ms, p99.9 {:.2} ms, worst {:.2} ms ({} measured)",
+                at(0.5),
+                at(0.99),
+                at(0.999),
+                at(1.0),
+                v.len()
+            );
+        }
+    }
     if let (Some(pid), Some((cpu0, _))) = (pid, before)
         && let Some((cpu1, hwm)) = proc_stats(pid)
     {
