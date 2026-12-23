@@ -136,6 +136,9 @@ pub struct Character {
     /// (older saves load with none).
     pub minis_beaten: BTreeMap<String, u32>,
     pub minis_met: BTreeSet<String>,
+    /// Once-only rewards that found no room in the bag or the stash; handed over as soon as there is
+    /// some ([`Character::take_owed`]). A defaulted field within save v5.
+    pub minis_owed: Vec<Item>,
 }
 
 /// Result of using a kit item (Lorestone, movement unlock) from the bag.
@@ -183,6 +186,7 @@ impl Character {
             lodging: crate::logic::lodging::LodgingSave::default(),
             minis_beaten: BTreeMap::new(),
             minis_met: BTreeSet::new(),
+            minis_owed: Vec::new(),
         };
         for def in [101, 301, 401] {
             let it = Item::new(def, 1);
@@ -384,6 +388,18 @@ impl Character {
         self.bag.add(item)?;
         self.unlock_look(&look);
         Ok(())
+    }
+
+    /// Puts what is owed ([`Self::minis_owed`]) into the bag as far as there is room; what went in.
+    pub fn take_owed(&mut self) -> Vec<Item> {
+        let mut got = Vec::new();
+        for it in std::mem::take(&mut self.minis_owed) {
+            match self.add_item(it.clone()) {
+                Ok(()) => got.push(it),
+                Err(it) => self.minis_owed.push(it),
+            }
+        }
+        got
     }
 
     /// What an item asks for: `(what, level, met)`, none without a requirement. Gear asks for

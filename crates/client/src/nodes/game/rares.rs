@@ -158,19 +158,36 @@ impl Game {
     /// A snapshot of a spawner's foe of another kind than ours: ours is built anew. Called for every
     /// state, before it is applied.
     pub(super) fn rare_adopt(&mut self, s: &mut Session, st: &EntityState) {
-        let same = s
-            .enemies
-            .get(&st.id)
-            .is_none_or(|e| e.bind().kind() == st.kind);
+        self.rare_adopt_kind(s, st.id, st.kind);
+    }
+
+    /// Spawner `id`'s foe is a `kind`: if ours is another, it is built anew, alive and at home (true).
+    fn rare_adopt_kind(&mut self, s: &mut Session, id: EntityId, kind: u16) -> bool {
+        let same = s.enemies.get(&id).is_none_or(|e| e.bind().kind() == kind);
         if same {
-            return;
+            return false;
         }
-        let Some(def) = catalog().kind(st.kind) else {
-            return;
+        let Some(def) = catalog().kind(kind) else {
+            return false;
         };
-        let ordinary = self.ordinary(s, st.id).is_some_and(|(k, ..)| k == st.kind);
-        if (ordinary || def.is_rare()) && self.rare_recast(s, st.id, st.kind) {
-            godot_print!("[rare] e={} is a {} (seen)", st.id.0, def.key);
+        let ordinary = self.ordinary(s, id).is_some_and(|(k, ..)| k == kind);
+        let anew = (ordinary || def.is_rare()) && self.rare_recast(s, id, kind);
+        if anew {
+            godot_print!("[rare] e={} is a {} (seen)", id.0, def.key);
+        }
+        anew
+    }
+
+    /// The authority says that `id` fell and what it was. Snapshots only come from foes near us, so ours
+    /// may still be what stood there before a rest: it becomes what fell, lying dead, before anyone is
+    /// paid for it.
+    pub(super) fn rare_fell(&mut self, s: &mut Session, id: EntityId, kind: u16) {
+        if self.rare_adopt_kind(s, id, kind)
+            && let Some(e) = s.enemies.get_mut(&id)
+        {
+            let mut e = e.bind_mut();
+            e.known = true;
+            e.despawn();
         }
     }
 

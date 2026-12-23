@@ -45,7 +45,7 @@ pub use messages::{
 /// v20: act 6 content, no message changed: the Sounding's room pool and rosters, which every
 /// client builds from the room's id alone, so mixed builds would stand in different rooms.
 /// v21: mini-bosses and rare foes: `EnemyAi::{w, spot}`; an entity's `kind` may change when it
-/// comes back (a rare foe in place of an ordinary one).
+/// comes back (a rare foe in place of an ordinary one), so `GameEvent::EntityDied` says its `kind`.
 pub const PROTOCOL_VERSION: u16 = 21;
 
 /// Default TCP port the relay server listens on.

@@ -13,14 +13,16 @@ lodgings), and three rare creatures per biome.
 - **Anyone can leave.** It doesn't follow further than `leash` px from its place. With nobody within that for
   8 s (3 s if nobody stands at all) it goes home, falls asleep and is whole again.
 - **Between an elite and an act boss**: about a minute alone in the usual gear of the zone's level; HP grows with
-  the number of players as for every foe. Its bar with its name stands at the foot of the screen for everyone near it.
+  the number of players as for every foe. Its bar with its name stands at the foot of the screen for everyone near it
+  (at the top where it lives at the very bottom of its zone and the bar would lie over the fight: `Game::fights_low`).
 - **Two or three moves**, each with its own wind-up row held until the blow, the danger drawn on the ground in the warm warning
   colour, 0.55 s at least. Then a pause to strike back (`tired`, drawn open in gold).
 - **One thing that is only its own** (the third move, or how it is hurt), from code of its own.
 - **They come back when somebody rests**, like everything else that isn't an act boss. The signature reward comes once per character,
   with the first win; every later win is worth an elite's loot and less XP a minute than the ordinary foes round it, so rest and repeat
   is never the best way to earn (`a_repeat_mini_boss_is_no_farm`).
-- They stand on the map from the first time a character has met (struck) one: a mark, greyed once beaten.
+- They stand on the map from the first time a character has met (struck) one: a mark, greyed and ticked once beaten. The pointer over it says
+  its name; the legend's first line names the one of the zone one is in, Left / Right goes on to the next, and at a waypoint it is the chosen place's.
 - **Rare foes** stand in for an ordinary one. The zone's authority rolls when it starts the zone afresh (a new session, or after a rest) and
   when a rest brings an ordinary foe back: at most one rare in a zone. What it is travels in the snapshot (`EntityState::kind`), so late
   joiners and a new authority have the same. It glints, and makes a sound of its own every few seconds.
@@ -37,9 +39,9 @@ The rules are in `logic/minis.rs` (tested without the engine), what a session do
 `nodes/game/mini_play.rs` (bar, map mark, pay) and `nodes/game/rares.rs` (who stands in for whom).
 
 - **First win of a character** (`Character::minis_beaten`, so it is the character's, not the world's): the signature
-  reward goes straight into the bag (full: the stash), a Rare or better piece at the zone's level and 25 x level coins burst out.
+  reward goes straight into the bag (full: the stash; both full: it is owed, `Character::minis_owed`, and comes with the first free slot), a Rare or better piece at the zone's level and 25 x level coins burst out.
   Everyone in the zone is paid when their client hears of the kill, standing or down.
-- **Every later win**: three plain loot rolls and an elite's chance of a relic; XP by how long it takes (`minis::repeat_xp`), so
+- **Every later win**: three plain loot rolls (two if it has little health: `minis::STURDY`) and an elite's chance of a relic; XP by how long it takes (`minis::repeat_xp`), so
   that a minute of it is worth less XP and coins than a minute among the zone's ordinary foes (`a_repeat_mini_boss_is_no_farm`).
 - The Ferrymaster and the Assayer (`ai.mini` without moves) follow the same rules and keep their own brains and spawners.
 - **Relics** 744-755 (`relics.json`, `drop: 0`) and **gear** 1601-1616 (`logic/mini_gear.rs`) come from nowhere else. The gear is always
@@ -49,13 +51,13 @@ The rules are in `logic/minis.rs` (tested without the engine), what a session do
 - Kills are counted apart (`Compendium::minis`, `rares`), so the milestones that count kinds of foes mean what they always did.
   The two that were on the old lists before are on both.
 - **State**: whether a mini-boss lives, and which foe a rare one stands in for, is nothing but the zone's snapshot (`EntityState::kind`, `hp`, `ai`).
-  The only dice are `minis::rare_seed(world seed, zone, rests)`; the world's seed comes from one place (`Game::world_seed`). The rests are those the session has
-  heard of. A rest gives a fallen foe its new kind while it still lies there. In a zone picked up from memory with nobody in it a mini-boss sleeps at home, whole, and
+  The only dice are `minis::rare_seed(elite seed, zone, rests)`; the elite seed is the zone's own (`Game::enc_zone_elite_seed`: drawn by its first authority from
+  `--elite-seed` / `--seed` / the clock, and shared as the prop `@elite/<hex>`). The rests are those the session has heard of. A rest gives a fallen foe its new kind while it still lies there. In a zone picked up from memory with nobody in it a mini-boss sleeps at home, whole, and
   a rare foe is calm (`minis::starts_over`); handed over in the middle of a fight, the fight goes on.
 - **For other code**: `QuestEvent::MiniBeaten { key, first }` and `QuestEvent::RareFound { kind }` are pushed to `s.quests` for everyone who is paid,
   next to the usual `Kill` (`elite: true, boss: false`).
-- Never a rare foe: in the hub, lodgings, trials and Sounding rooms, zones with a boss or a gate that waits for every foe; in place of an
-  elite, a called minion, a flyer or the only one of its kind; below zone level 5 while the opening quests run.
+- Never a rare foe: in the hub, lodgings, trials and Sounding rooms, zones with a boss or a gate that waits for every foe; in place of a foe
+  a room gate waits for, an elite, a called minion, a flyer or the only one of its kind; below zone level 5 while the opening quests run.
 
 ## Mini-bosses
 

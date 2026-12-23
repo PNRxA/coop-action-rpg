@@ -1,4 +1,4 @@
-//! Boss health bar (bottom centre): name, phase pips, HP bar with a trailing "recent damage"
+//! Boss health bar (bottom centre; a mini-boss's at the top where the fight itself is down there): name, phase pips, HP bar with a trailing "recent damage"
 //! segment, and a big centred banner for the intro / phase changes / victory. Its own
 //! `CanvasLayer`, styled by `theme.rs`.
 
@@ -9,7 +9,7 @@ use godot::classes::{
 use godot::prelude::*;
 
 use super::hud::tex_rect;
-use super::theme;
+use super::{display, theme};
 
 const W: f32 = 300.0;
 /// A mini-boss's bar.
@@ -32,6 +32,8 @@ pub struct BossHud {
     visible: bool,
     /// How wide the bar is now (a mini-boss's is smaller), and what is as wide as it.
     width: f32,
+    /// It hangs at the top, not at the foot.
+    top: bool,
     trough: Gd<Panel>,
     inner: Gd<Control>,
 }
@@ -133,37 +135,59 @@ impl BossHud {
             trail_frac: 1.0,
             visible: false,
             width: W,
+            top: false,
             trough,
             inner,
         }
     }
 
-    /// Makes the frame `w` wide.
-    fn resize(&mut self, w: f32) {
-        if self.width == w {
+    /// Puts the frame at the foot of the screen, `w` wide.
+    fn at_foot(&mut self, w: f32) {
+        if self.width == w && !self.top {
             return;
         }
+        if std::mem::take(&mut self.top) {
+            display::unhang(&mut self.panel.clone().upcast());
+        }
+        self.resize(w);
+        self.panel
+            .set_position(Vector2::new(320.0 - w / 2.0 - 6.0, 360.0 - 40.0));
+    }
+
+    /// Puts it at the top, between the player frame and the party list, `y` px down.
+    fn at_top(&mut self, y: f32) {
+        self.top = true;
+        let w = display::place_in_lane(&mut self.panel, y) - 12.0;
+        if self.width != w {
+            self.resize(w);
+        }
+    }
+
+    /// Makes the frame `w` wide.
+    fn resize(&mut self, w: f32) {
         self.width = w;
         self.panel
             .set_custom_minimum_size(Vector2::new(w + 12.0, 30.0));
         self.inner.set_custom_minimum_size(Vector2::new(w, 24.0));
         self.panel.set_size(Vector2::new(w + 12.0, 30.0));
-        self.panel
-            .set_position(Vector2::new(320.0 - w / 2.0 - 6.0, 360.0 - 40.0));
         self.trough.set_size(Vector2::new(w + 8.0, BAR_H + 6.0));
     }
 
-    /// The bar of a mini-boss: as [`Self::set`], smaller and without phases.
-    pub fn set_mini(&mut self, fight: Option<(&str, i32, i32)>, dt: f32) {
+    /// The bar of a mini-boss: as [`Self::set`], smaller and without phases. `top`: at the top, this
+    /// far down.
+    pub fn set_mini(&mut self, fight: Option<(&str, i32, i32)>, top: Option<f32>, dt: f32) {
         if fight.is_some() {
-            self.resize(MINI_W);
+            match top {
+                Some(y) => self.at_top(y),
+                None => self.at_foot(MINI_W),
+            }
         }
         self.show(fight.map(|(n, hp, max)| (n, hp, max, 0, 0)), dt);
     }
 
     /// Shows the bar for a running fight (`None` hides it).
     pub fn set(&mut self, fight: Option<(&str, i32, i32, u8, u8)>, dt: f32) {
-        self.resize(W);
+        self.at_foot(W);
         self.show(fight, dt);
     }
 
@@ -222,6 +246,11 @@ impl BossHud {
         self.banner.set_text(text);
         self.banner.set_visible(true);
         self.banner_t = secs;
+    }
+
+    /// Bottom edge of a bar at the top, as drawn, while it shows.
+    pub fn top_bottom(&self) -> Option<f32> {
+        (self.visible && self.top).then(|| self.panel.get_global_rect().end().y)
     }
 
     pub fn shown(&self) -> bool {

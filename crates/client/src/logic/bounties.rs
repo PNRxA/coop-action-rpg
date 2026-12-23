@@ -490,6 +490,25 @@ mod tests {
         }
     }
 
+    /// A hunt is for what a rest brings back in numbers: never a mini-boss, a rare foe or a boss.
+    #[test]
+    fn nobody_is_sent_after_mini_bosses_or_rare_foes() {
+        let special = |k: &str| {
+            let d = crate::logic::enemy_ai::catalog().by_name(k).unwrap();
+            d.is_mini() || d.is_rare() || d.is_boss()
+        };
+        for k in &balance().bounties.kill_kinds {
+            assert!(!special(k), "{k}");
+        }
+        for day in 0..2000 {
+            for o in offers("w", day) {
+                if let Goal::Defeat { kind, .. } = &o.goal {
+                    assert!(!special(kind), "day {day}: {kind}");
+                }
+            }
+        }
+    }
+
     /// Someone who has been everywhere has the board as it was before hunts went by place.
     #[test]
     fn a_far_travelled_board_is_the_plain_draw() {

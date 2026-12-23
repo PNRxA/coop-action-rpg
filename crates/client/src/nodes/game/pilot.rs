@@ -14,7 +14,7 @@ use godot::classes::Os;
 use godot::prelude::*;
 
 use super::{Game, Session};
-use crate::logic::enemy_ai::champion::danger;
+use crate::logic::enemy_ai::champion::{self, danger};
 use crate::logic::enemy_ai::{
     Archetype, AttackId, EnemyBrain, Mode, SNIPER_LOCK, beacon, leaper, projectile_def, roller,
     scales, splicer,
@@ -56,8 +56,9 @@ fn threat(b: &EnemyBrain, feet: V2) -> Threat {
         AttackId::Scuttle if b.attacking() => {
             Threat::Roll(f32::from(b.facing) * b.def.ai.boss.scuttle_speed)
         }
-        // (A mini-boss's marks are read as they are drawn: `logic/pilot/mini.rs`.)
-        _ if b.def.is_mini() => Threat::Wait,
+        // (A mini-boss's marks are read as they are drawn: `logic/pilot/mini.rs`. The Ferrymaster and
+        // the Assayer have none: they fight like the foes they always were.)
+        _ if champion::is(b) => Threat::Wait,
         _ => Threat::Strike,
     }
 }
@@ -392,7 +393,7 @@ impl Game {
             run.nav = Some((zone_id.clone(), closed, nav));
             run.pilot.reset_route();
         }
-        let view = self.pilot_view(s, dt, alive);
+        let view = self.pilot_view(s, dt, alive, run.opts.mini);
         let mut order = self.pilot_order(s, run, &view, dt);
         if let Some(mut story) = run.story.take() {
             let act = self.story_step(s, &mut story, &view, run.deaths, dt);
@@ -489,13 +490,15 @@ impl Game {
         self.pilot_report(s, run, dt);
     }
 
-    fn pilot_view(&self, s: &Session, dt: f32, alive: bool) -> View {
+    /// `sleepers`: it is after the zone's mini-boss. Otherwise it lets a sleeping one lie, as if it
+    /// weren't there.
+    fn pilot_view(&self, s: &Session, dt: f32, alive: bool, sleepers: bool) -> View {
         let p = s.player.bind();
         let me = p.feet();
         let foes = s
             .enemies
             .iter()
-            .filter(|(_, e)| e.bind().alive())
+            .filter(|(_, e)| super::combat::bot_fights(&e.bind(), sleepers))
             .map(|(id, e)| {
                 let e = e.bind();
                 let b = e.brain();
@@ -522,7 +525,7 @@ impl Game {
                     hp: e.hp(),
                     max_hp: e.max_hp(),
                     boss: e.is_boss(),
-                    mini: b.def.is_mini(),
+                    mini: champion::is(b),
                     danger: marks(&danger(b, e.feet())),
                     attack: b.n,
                     mode_left: b.t,
@@ -717,7 +720,11 @@ impl Game {
                 .map(|e| e.bind().alive())
                 .collect();
             let boss_down = !bosses.is_empty() && bosses.iter().all(|a| !a);
-            let left = s.enemies.values().filter(|e| e.bind().alive()).count();
+            let left = s
+                .enemies
+                .values()
+                .filter(|e| super::combat::bot_fights(&e.bind(), run.opts.mini))
+                .count();
             let mini_down = run.opts.mini && run.mini.watch(s, run.sweep_t, run.deaths);
             if run.opts.near
                 && run.was_alive

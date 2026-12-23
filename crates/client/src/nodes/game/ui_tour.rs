@@ -37,6 +37,8 @@ use crate::nodes::combat_hud::PartyEntry;
 pub(crate) struct Fake {
     pub party: Vec<PartyEntry>,
     pub boss: Option<(String, i32, i32, u8, u8)>,
+    /// A mini-boss's bar at the top.
+    pub boss_top: bool,
     /// The real bag while a step shows a made-up one.
     pub bag: Option<crate::logic::inventory::Inventory>,
     /// The real weapon while the ranged steps wield theirs.
@@ -104,6 +106,7 @@ fn close_all(g: &mut Game) {
     fake(|f| {
         f.party.clear();
         f.boss = None;
+        f.boss_top = false;
     });
     g.dev_close();
     // (Closing a station saves the account: the real one.)
@@ -767,8 +770,31 @@ fn steps() -> Vec<Step> {
                 );
             });
         }),
+        // Its bar at the top (it lives at the bottom of its zone): alone, under an event's tracker
+        // beside a full party, and with a tip.
+        ("hud_mini_boss_top", 60, |g| {
+            close_all(g);
+            fake(|f| {
+                f.boss = Some(("The Upstairs Neighbour".into(), 900, 1400, 0, 0));
+                f.boss_top = true;
+            });
+        }),
+        ("hud_mini_boss_top_busy", 90, |g| {
+            fake(|f| {
+                f.party = full_party();
+                f.event = true;
+            });
+            with_session(g, |_, s| {
+                Game::wev_tour_tracker(s, false);
+                s.skills
+                    .toasts
+                    .level_up("Stride", "stride", 7, "Tree point");
+            });
+            g.hints_show("player_near", true);
+        }),
         ("social_emote_wheel", 20, |g| {
             close_all(g);
+            fake(|f| f.event = false);
             with_session(g, |_, s| Game::open_wheel(s, false));
         }),
         ("social_chat", 20, |g| {
@@ -1142,7 +1168,9 @@ impl Game {
                 beaten: i % 2 == 0,
             })
             .collect();
-        world_map::add_mini_marks(&mut c, world, &minis);
+        // (The longest line: name and zone.)
+        let long = (0..minis.len()).max_by_key(|i| minis[*i].name.len());
+        world_map::add_mini_marks(&mut c, world, &minis, long, true);
         world_map::add_quest_marks(&mut c, world, &marks);
         world_map::add_hint(&mut c, "use_potion", "party: travel, trade");
         s.zone.show_map(c);

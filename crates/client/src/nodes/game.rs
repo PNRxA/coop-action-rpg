@@ -804,6 +804,8 @@ impl Game {
                 .tracker_bottom()
                 .or(s.trials.tracker_bottom())
                 .map_or(30.0, |b| (b + 2.0).max(30.0));
+            // (And under a mini-boss's bar up there.)
+            let top = s.enc.hud.top_bottom().map_or(top, |b| top.max(b + 2.0));
             // (And over "You fell", "DOWN", "Reviving ...".)
             let top = s
                 .combat
@@ -1754,8 +1756,13 @@ impl Game {
                 }
             }
             GameEvent::EntityDied {
-                entity, xp, pos, ..
+                entity,
+                xp,
+                pos,
+                kind,
+                ..
             } => {
+                self.rare_fell(s, entity, kind);
                 self.enc_kill_rewards(s, entity, xp, V2::from_arr(pos));
             }
             GameEvent::LootFound { name, .. } => {

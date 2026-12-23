@@ -30,6 +30,7 @@ use crate::logic::zone::TILE;
 use crate::nodes::audio;
 use crate::nodes::camera::GameCamera;
 use crate::nodes::combat_hud::{CombatHud, PartyEntry};
+use crate::nodes::enemy::EnemyNode;
 use crate::nodes::fx::{Dust, FxLayer};
 use crate::nodes::player::{PlayerAvatar, TickOut};
 
@@ -1526,7 +1527,7 @@ impl Game {
         };
         let (result, damage) = e.bind_mut().take_hit(damage, knock, shooter);
         let events = e.bind_mut().take_events();
-        let (hp, max_hp, feet, center, color, xp, kind) = {
+        let (hp, max_hp, feet, center, color, xp, kind, kind_no) = {
             let e = e.bind();
             (
                 e.hp(),
@@ -1536,6 +1537,7 @@ impl Game {
                 e.body_color(),
                 e.xp(),
                 e.kind_key(),
+                e.kind(),
             )
         };
         let applied = result != HitResult::Ignored;
@@ -1591,6 +1593,7 @@ impl Game {
                 pos: feet.arr(),
                 xp,
                 seed,
+                kind: kind_no,
             }));
             self.enc_on_kill(s, eid);
             self.enc_kill_rewards(s, eid, xp, feet);
@@ -2147,6 +2150,12 @@ impl Game {
         Some(crate::logic::coop::Arena::new(gate.x, home.x))
     }
 
+    /// `--mini` put a mini-boss there for the bot, and it stands: it first, and nobody else.
+    pub(super) fn bot_after_mini(&self, s: &Session) -> bool {
+        let up = |e: &Gd<EnemyNode>| e.bind().alive() && e.bind().brain().def.is_mini();
+        self.opts.mini.is_some() && s.enemies.values().any(up)
+    }
+
     /// Scripted fighter for headless tests: seek the nearest enemy, slash it, revive allies.
     fn fight_bot(&mut self, s: &mut Session, dt: f32) -> (MoveInput, bool) {
         let me = s.player.bind().feet();
@@ -2231,26 +2240,18 @@ impl Game {
         // event is), and with none awake the bot heads for the objective.
         let objective = self.wev_objective(s);
         let pool = |id: &coop_protocol::EntityId| super::coop_event::is_pool_id(*id);
-        let mini = self.opts.mini.is_some()
-            && s.enemies.values().any(|e| {
-                let e = e.bind();
-                e.alive() && e.brain().def.is_mini()
-            });
+        let mini = self.bot_after_mini(s);
         let event_foes =
             objective.is_some() && s.enemies.iter().any(|(id, e)| pool(id) && e.bind().alive());
         let target = s
             .enemies
             .iter()
-            .filter(|(id, e)| e.bind().alive() && (!event_foes || pool(id)))
+            .filter(|(id, _)| !event_foes || pool(id))
             // (It lets sleeping mini-bosses lie, unless `--mini` put one there for it: then that one
             // first.)
             .filter(|(_, e)| {
                 let e = e.bind();
-                if mini {
-                    e.brain().def.is_mini()
-                } else {
-                    !crate::logic::enemy_ai::champion::asleep(e.brain())
-                }
+                bot_fights(&e, mini) && (!mini || e.brain().def.is_mini())
             })
             .map(|(_, e)| {
                 let e = e.bind();
@@ -2315,6 +2316,12 @@ impl Game {
         }
         (input, false)
     }
+}
+
+/// Whether a test player has `e` among its foes: alive, and (unless it is after a mini-boss,
+/// `sleepers`) no mini-boss asleep. One lets those lie, as most players do.
+pub(super) fn bot_fights(e: &EnemyNode, sleepers: bool) -> bool {
+    e.alive() && (sleepers || !crate::logic::enemy_ai::champion::asleep(e.brain()))
 }
 
 /// Where a swing hitbox first touches solid level geometry (if it does), for the clank.

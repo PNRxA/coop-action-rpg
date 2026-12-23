@@ -295,6 +295,16 @@ impl Compendium {
         }
     }
 
+    /// The mini-bosses that were ordinary foes of the lists before (the Ferrymaster, the Assayer): an
+    /// old account counted them among `kills` alone. Safe on every load: a count of its own stays.
+    pub fn carry_minis(&mut self) {
+        for d in super::minis::mini_kinds() {
+            if let Some(&n) = self.kills.get(&d.key).filter(|n| **n > 0) {
+                self.minis.entry(d.key.clone()).or_insert(n);
+            }
+        }
+    }
+
     /// Records a character's skill numbers (keeps the best); true if any went up.
     pub fn see_skills(&mut self, total: u32, best_skill: u32, combat: u32) -> bool {
         let before = (self.best_total, self.best_skill, self.best_combat);

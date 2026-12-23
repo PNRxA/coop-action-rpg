@@ -17,6 +17,9 @@ use crate::nodes::audio;
 use crate::nodes::theme;
 use crate::nodes::world_map::{self, MiniMark};
 
+/// How near the zone's bottom edge (px) a mini-boss's floor is hidden by a bar at the foot.
+const LOW: f32 = 90.0;
+
 /// Whether a mini-boss fights: awake, or (those with a brain of their own) struck and after someone.
 fn fights(b: &EnemyBrain, threatens: bool) -> bool {
     if champion::is(b) {
@@ -38,6 +41,21 @@ impl Game {
         })
     }
 
+    /// Whether mini-boss `eid` lives so near the zone's bottom edge, where the camera stops, that a bar
+    /// at the foot of the screen would lie over the fight.
+    fn fights_low(s: &Session, eid: EntityId) -> bool {
+        let floor = s.zone.zone().pixel_size().y;
+        s.enemies
+            .get(&eid)
+            .is_some_and(|e| e.bind().brain().home.y > floor - LOW)
+    }
+
+    /// Where a bar at the top goes: under the tracker of an event or a trial.
+    pub(super) fn bar_under(s: &Session) -> f32 {
+        let tracker = s.coop.wev.tracker_bottom().or(s.trials.tracker_bottom());
+        tracker.map_or(2.0, |b| b + 2.0)
+    }
+
     /// The bar of the mini-boss that fights near us (an act boss's goes first: `enc_boss_tick`).
     pub(super) fn mini_bar(&mut self, s: &mut Session, dt: f32) {
         let me = s.player.bind().feet();
@@ -55,9 +73,17 @@ impl Game {
                 (*id, e.brain().def, e.hp(), e.max_hp())
             })
             .next();
-        s.enc
-            .hud
-            .set_mini(fight.map(|(_, d, hp, max)| (d.name.as_str(), hp, max)), dt);
+        if let Some((id, ..)) = fight
+            && s.enc.mini_seen != Some(id)
+        {
+            s.enc.mini_top = Self::fights_low(s, id);
+        }
+        let top = s.enc.mini_top.then(|| Self::bar_under(s));
+        s.enc.hud.set_mini(
+            fight.map(|(_, d, hp, max)| (d.name.as_str(), hp, max)),
+            top,
+            dt,
+        );
         let Some((id, def, hp, max)) = fight else {
             s.enc.mini_seen = None;
             return;
@@ -87,10 +113,26 @@ impl Game {
         }
     }
 
-    /// The mini-bosses this character has met, on a map just built.
-    pub(super) fn mini_map_marks(&self, s: &Session, root: &mut Gd<godot::classes::Control>) {
+    /// The mini-bosses this character has met: one of them named in the legend (the pointer names the
+    /// others). `step`: Left / Right goes on to the next.
+    pub(super) fn mini_map_marks(
+        &self,
+        s: &Session,
+        root: &mut Gd<godot::classes::Control>,
+        named: Option<usize>,
+        step: bool,
+    ) {
+        world_map::add_mini_marks(root, &s.zone.world, &self.mini_marks(s), named, step);
+    }
+
+    /// Which of [`Self::mini_marks`] lives in `zone`.
+    pub(super) fn mini_mark_in(&self, s: &Session, zone: &str) -> Option<usize> {
+        self.mini_marks(s).iter().position(|m| m.zone == zone)
+    }
+
+    pub(super) fn mini_marks(&self, s: &Session) -> Vec<MiniMark> {
         let c = &self.character;
-        let marks: Vec<MiniMark> = minis::homes(&s.zone.world)
+        minis::homes(&s.zone.world)
             .into_iter()
             .filter(|(d, ..)| c.minis_met.contains(&d.key))
             .map(|(d, zone, pos)| MiniMark {
@@ -99,8 +141,7 @@ impl Game {
                 pos,
                 beaten: c.minis_beaten.contains_key(&d.key),
             })
-            .collect();
-        world_map::add_mini_marks(root, &s.zone.world, &marks);
+            .collect()
     }
 
     /// `eid` fell: if it is a mini-boss or a rare foe, everything that brings (true: done).
@@ -144,10 +185,16 @@ impl Game {
         if spoils.first || def.is_rare() {
             self.on_kill_loot(s, pos, Some(key), level, true);
         } else {
+            // Less loot than the first time, but a kill like any other: what one wears for kills and
+            // finds works.
+            Self::kill_quickens(s);
             let mut ctx = Self::kill_ctx(s, pos);
             ctx.kind = Some(key);
             let player = self.character.combat_level();
-            let drops = minis::repeat_loot(&mut s.rng, def, level, player, &ctx);
+            let mut drops = minis::repeat_loot(&mut s.rng, def, level, player, &ctx);
+            let worn = &s.kit.relics;
+            crate::logic::loot::find_bonus(&mut s.rng, &mut drops, worn, &ctx, level);
+            self.prof_kill_drops(s, &mut drops, false);
             self.spawn_drops(s, pos, drops, 0.15);
             self.kill_counted(s, Some(key));
         }
@@ -178,8 +225,8 @@ impl Game {
     fn mini_spoils(&mut self, s: &mut Session, name: &str, rare: bool, got: Spoils, pos: V2) {
         self.spawn_drops(s, pos + V2::new(0.0, -10.0), got.drops, 0.6);
         if let Some(it) = got.keep {
-            // It comes only once: never on the floor of a zone we may leave (unless there is no room
-            // for it anywhere).
+            // It comes only once: never on the floor of a zone we may leave. With no room for it
+            // anywhere it is owed (`econ_tick` hands it over).
             let mut c = std::mem::take(&mut self.character);
             let over = c.add_item(it).err();
             self.character = c;
@@ -187,8 +234,8 @@ impl Game {
                 match self.account().stash.add(it) {
                     Ok(()) => s.toast("Your bag is full: it waits in your stash"),
                     Err(it) => {
-                        let drop = vec![crate::logic::loot::Drop::Item(it)];
-                        self.spawn_drops(s, pos + V2::new(0.0, -10.0), drop, 0.6);
+                        self.character.minis_owed.push(it);
+                        s.toast("No room in bag or stash: it comes once your bag has a free slot");
                     }
                 }
             }

@@ -206,6 +206,7 @@ impl Account {
     }
 
     pub fn sanitize(&mut self) {
+        self.compendium.carry_minis();
         let cap = self.stash_capacity();
         self.stash.ensure(cap);
         self.titles.insert(DEFAULT_TITLE.to_owned());
