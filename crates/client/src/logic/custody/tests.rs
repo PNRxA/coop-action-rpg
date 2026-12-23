@@ -1183,8 +1183,8 @@ fn old_entries_belong_to_the_key_that_first_comes_with_their_number() {
         let o = o.as_object_mut().unwrap();
         assert!(o.remove("world_key").is_some() && o.remove("server_key").is_some());
     }
-    custody["saved"] = serde_json::json!([[7, 1], [70, 2]]);
-    json["version"] = 5.into();
+    assert_eq!(custody["saved"], serde_json::json!([[7, 1], [70, 2]]));
+    custody.as_object_mut().unwrap().remove("saved_keys");
     let mut c = Character::from_json(&json.to_string()).unwrap();
     assert!(c.coop.custody.open.iter().all(|o| o.world_key.is_none()));
     assert_eq!(c.coop.custody.saved.len(), 2);
