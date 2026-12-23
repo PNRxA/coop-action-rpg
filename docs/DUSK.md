@@ -40,6 +40,23 @@ away before anybody hears of it, with the step (`RejectReason::Darker`). The con
 are and how strong the player is; *Join* once more goes in. **A fall there costs them nothing**: no coins drop, also when
 the world got darker while they were in it.
 
+## Measured
+
+The bot (`DUSK=n GEAR=best scripts/boss_measure.sh`), of Combat 50 in the best a forge can make, solo, 15 minutes a run, two or three seeds: seconds of
+the winning fight on average. All were won at the first attempt without a fall, but for the Colossus when Moonless: three attempts in
+each of two runs without a win (2 % left at best), and a win in the third run.
+
+| | Usual world | Dusk | Nightfall | Moonless |
+|---|---|---|---|---|
+| Lantern Colossus | 132 | 201 | 294 | 310 (1 of 3 runs) |
+| Kilnwraith | 91 | 138 | 217 | 248 |
+| Soughmother | 84 | 130 | 178 | 244 |
+| Falselight | 82 | 147 | 242 | 300 |
+| Counterpoise | 82 | 124 | 191 | 247 |
+
+(The usual world's are from the arenas' own levels, 30 to 66.) Ordinary foes, in the balance model (`darker_worlds_are_hard_not_hopeless`): the best set
+takes 0.84, 1.06 and 1.34 s to kill one and stands 20, 16 and 12 blows, where the last zone of the usual world is 0.95 s and 20.
+
 ## Left out
 
 - A darker world per zone or player, and a fourth step: one number everybody understands.
