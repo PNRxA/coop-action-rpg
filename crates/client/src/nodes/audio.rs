@@ -503,7 +503,7 @@ impl AudioDirector {
         event: &str,
     ) -> Option<(Gd<AudioStream>, crate::logic::audio::EventMix)> {
         let entry = self.bank.get(event)?;
-        let mix = entry.mix;
+        let mix = entry.mix.with(&self.volumes);
         let paths = entry.paths.clone();
         let i = self.limiter.variation(&mut self.rng, event, paths.len());
         let stream = self.streams.get(&paths[i]).cloned()?;
@@ -518,7 +518,7 @@ impl AudioDirector {
         let Some(entry) = self.bank.get(event) else {
             return;
         };
-        let mix = entry.mix;
+        let mix = entry.mix.with(&self.volumes);
         if let Some(p) = pos
             && distance_gain((p - self.listener).length(), mix.max_distance) <= 0.0
         {

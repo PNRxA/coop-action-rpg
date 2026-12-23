@@ -22,6 +22,8 @@ thread_local! {
 
 /// Width of the caption column at first.
 const W: f32 = 260.0;
+/// Seconds between two looks for more room, at first and at most.
+const WIDER_SECS: (f32, f32) = (1.0, 8.0);
 /// Above the menus: in co-op the world goes on behind them.
 const LAYER: i32 = 101;
 
@@ -150,6 +152,10 @@ pub struct Captions {
     /// The other pieces on screen, looked up ten times a second while there are captions.
     taken: Vec<Rect>,
     taken_t: f32,
+    /// Having given in: seconds until it looks for more room, and how long it waits next time
+    /// (longer each time it did not work out).
+    wider_t: f32,
+    wider_wait: f32,
 }
 
 impl Captions {
@@ -195,6 +201,8 @@ impl Captions {
             settle: 0,
             taken: Vec::new(),
             taken_t: 0.0,
+            wider_t: WIDER_SECS.0,
+            wider_wait: WIDER_SECS.0,
         }
     }
 
@@ -242,6 +250,7 @@ impl Captions {
             self.at = None;
             self.fit = 0;
             self.taken_t = 0.0;
+            self.wider_wait = WIDER_SECS.0;
             return;
         }
         // It keeps out of the display's plan of the HUD (layer 100 and up) and takes the UI scale
@@ -278,6 +287,20 @@ impl Captions {
         }
         let before = self.taken.len();
         self.taken.extend(player);
+        if self.fit > 0 {
+            self.wider_t -= dt;
+            if self.wider_t <= 0.0 {
+                self.wider_t = self.wider_wait;
+                if let Some(fit) = self.wider(scale) {
+                    // (It stays where it is until its new size is known.)
+                    self.taken.truncate(before);
+                    self.fit = fit;
+                    self.settle = 3;
+                    self.wider_wait = (self.wider_wait * 2.0).min(WIDER_SECS.1);
+                    return;
+                }
+            }
+        }
         let at = logic::place(size, &self.taken, self.at);
         self.taken.truncate(before);
         match at {
@@ -289,12 +312,29 @@ impl Captions {
             None if self.fit + 1 < logic::FITS.len() => {
                 self.fit += 1;
                 self.settle = 2;
+                self.wider_t = self.wider_wait;
                 self.at = None;
                 self.layer.set_visible(false);
             }
             // The view is full (a menu of its own kind): the very bottom.
             None => self.put(Vector2::new((640.0 - size.x) / 2.0, 356.0 - size.y)),
         }
+    }
+
+    /// A better fit that would have room among the pieces on screen now.
+    fn wider(&self, scale: f32) -> Option<usize> {
+        let l = self.labels.first()?;
+        let line = l.get_line_height() as f32 + 1.0;
+        let widths = |n: usize| {
+            QUEUE.with(|q| {
+                let q = q.borrow();
+                q.best(n)
+                    .into_iter()
+                    .map(|i| super::theme::text_width(l, &q.lines[i].text()) + 10.0)
+                    .collect()
+            })
+        };
+        logic::wider(self.fit, widths, line, scale, &self.taken)
     }
 
     fn put(&mut self, at: Vector2) {

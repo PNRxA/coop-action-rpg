@@ -46,7 +46,7 @@ pub fn recent(mut f: impl FnMut(Kind, V2)) {
     });
 }
 
-/// Forgets them (session end, another zone).
+/// Forgets them (session end, another zone: `Game::enter_zone`).
 pub fn clear() {
     HEARD.with(|h| h.borrow_mut().clear());
 }

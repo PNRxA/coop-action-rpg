@@ -235,7 +235,6 @@ impl Game {
             .chain([about(section)])
             .map(|t| body_height(t, help_w))
             .fold(0.0, f32::max);
-        speech::details_box(&mut help.text);
         help.text
             .set_custom_minimum_size(Vector2::new(help_w, tallest));
         help.default
@@ -339,6 +338,7 @@ impl Game {
         lines.add_theme_constant_override("separation", 1);
         lines.add_child(&help.text);
         lines.add_child(&help.default);
+        speech::details_box(&mut lines);
         boxed.add_child(&lines);
         right.add_child(&boxed);
         cols.add_child(&right);
@@ -847,6 +847,7 @@ impl Game {
         let mut help = step_text("", 236.0);
         help.set_position(Vector2::new(384.0, 84.0));
         help.set_size(Vector2::new(236.0, 150.0));
+        speech::details_box(&mut help);
         root.add_child(&help);
         let says = HelpBox {
             text: help,
@@ -872,6 +873,8 @@ impl Game {
                 if on { theme::COL_ACCENT } else { theme::dim() },
             );
             b.add_child(&state);
+            let said = format!("{}: {}", p.label, if on { "On" } else { "Off" });
+            speech::name(&mut b, &said);
             says.explains(&b.clone().upcast(), p.help, "");
             b.signals()
                 .pressed()

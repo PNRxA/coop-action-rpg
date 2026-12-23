@@ -1877,10 +1877,13 @@ stage_options() {
 
 stage_speech() {
   # What a player with Settings -> Access -> Read aloud hears, from `--speech-log`.
-  local A="$D/front.log" B="$D/play.log" l
+  local A="$D/front.log" B="$D/play.log" C="$D/rack.log" l
   gd --quit-after 9000 -- --speech-log --input-script="$ROOT/scripts/input/speech.txt" --profile=speech >"$A" 2>&1
   gd --quit-after 9000 -- --solo --zone=hub --speech-log --input-script="$ROOT/scripts/input/speech_play.txt" --profile=speech >"$B" 2>&1
-  for l in "$A" "$B"; do
+  # Wick's rack, with the script of the stage "weapon-gift".
+  gd --quit-after 9000 -- --solo --zone=hub --quest-at=22,24 --speech-log --console="quest first_light active 3" \
+    --input-script="$ROOT/scripts/input/gift.txt" --profile=speech-rack >"$C" 2>&1
+  for l in "$A" "$B" "$C"; do
     grep -q "\[input\] script done\|\[input\] quit" "$l" || fail "$(basename "$l"): the script did not finish"
     grep "unnamed focusable control" "$l" && fail "a control without a name (nodes/speech.rs: speech::name)"
     no_errors "$l" || fail "errors in $(basename "$l")"
@@ -1892,7 +1895,21 @@ stage_speech() {
   heard "$A" "focus \| Master, [0-9]+%, slider"
   heard "$A" "value \| [0-9]+%"
   heard "$A" "focus \| Seeing, selected"
-  heard "$A" "focus \| High contrast, (Off, button|previous, button).* white text"
+  heard "$A" "focus \| High contrast, Off, button.* white text.* Default: Off"
+  heard "$A" "focus \| High contrast, next, Off, button"
+  heard "$A" "value \| On$"
+  heard "$A" "value \| Off$"
+  heard "$A" "focus \| Your first character\. Name, [A-Z][a-z]+, text field"
+  heard "$A" "focus \| Another name, button"
+  heard "$A" "value \| [A-Z][a-z]+$"
+  heard "$A" "focus \| Another look, button"
+  heard "$A" "focus \| Next, button"
+  heard "$A" "focus \| Back, button"
+  heard "$A" "focus \| Play as Wanderer .*Solo, button"
+  heard "$A" "focus \| Server, .*text field"
+  heard "$A" "status \| Connecting to .*World code"
+  [ "$(grep -c "\[speech\] status" "$A")" = 2 ] || fail "not said why the server can't be joined"
+  heard "$A" "focus \| New character\. Name, [A-Z]"
   heard "$A" "focus \| Choose your character\. Wanderer"
   heard "$A" "focus \| .*text field"
   heard "$A" "focus \| .*Hair, tab"
@@ -1902,7 +1919,10 @@ stage_speech() {
   heard "$B" "prompt \| talk to Wick Amberly: W key"
   heard "$B" "zone \| Lanternrest"
   heard "$B" "focus \| Paused\. Resume, button"
-  echo "   said: $(cat "$A" "$B" | grep -c "\[speech\] ") lines"
+  heard "$C" "focus \| Wick's Training Rack\. Training Longblade"
+  heard "$C" "focus \| .*Training Bow.*[Bb]ow"
+  heard "$C" "focus \| .*Take"
+  echo "   said: $(cat "$A" "$B" "$C" | grep -c "\[speech\] ") lines"
 }
 
 stage_sound-cues() {
@@ -1971,8 +1991,9 @@ stage_first-launch() {
   grep -q "\[input\] end" "$B" || fail "the second script did not finish"
   grep -q "screen Access" "$B" && fail "the step came again"
   grep -q "\[frontend\] screen Title" "$B" || fail "no title on the second start"
-  sed -n '/\[input\] dialog$/,/dialog done/p' "$B" | grep "focus:" | grep -vE "LineEdit|'Create'|'Cancel'" && fail "the focus left the New character dialog"
-  [ "$(sed -n '/\[input\] dialog$/,/dialog done/p' "$B" | grep -c "focus: /")" = 3 ] || fail "no New character dialog"
+  [ "$(grep -c "\[frontend\] screen NewCharacter" "$B")" = 2 ] || fail "Play and + New character did not both open the page of a new character"
+  sed -n '/\[input\] dialog$/,/dialog done/p' "$B" | grep "focus:" | grep -vE "LineEdit|'Another name'|'Another look'|'Next'|'Back'" && fail "the focus left the New character page"
+  [ "$(sed -n '/\[input\] dialog$/,/dialog done/p' "$B" | grep -c "focus: /")" = 6 ] || fail "no focus on the New character page"
   ACCESS_STEP=1 gd --quit-after 3000 -- --input-script="$ROOT/scripts/input/first_launch_pad.txt" --profile=firstpad >"$P" 2>&1
   grep -q "\[access\] first launch step done" "$P" || fail "one press of A did not leave the step"
   grep "\[input\] focus" "$P" | tail -1 | grep -q "'Play'" || fail "the gamepad did not reach the title"
@@ -3626,7 +3647,7 @@ stage_coop-eight() {
 stage_coop-input() {
   start_server
   local C=(--connect="$URL" --world=ci --zone=hub --invulnerable)
-  gd --quit-after 9000 -- "${C[@]}" --name=Pat --input-script="$ROOT/scripts/input/coop.txt" --profile=ci-a >"$D/ia.log" 2>&1 &
+  gd --quit-after 9000 -- "${C[@]}" --name=Pat --speech-log --input-script="$ROOT/scripts/input/coop.txt" --profile=ci-a >"$D/ia.log" 2>&1 &
   local A=$!
   wait_log "$D/ia.log" "zone welcome: zone=hub" || fail "Pat did not get in"
   gd --quit-after 9000 -- "${C[@]}" --name=Bravo --bot --route= --trade-test --profile=ci-b >"$D/ib.log" 2>&1 &
@@ -3639,6 +3660,7 @@ stage_coop-input() {
   grep -q "\[input\] focus: .*Bravo" "$L" || fail "the Party window's member button never had focus"
   grep -q "\[zone\] world map opened" "$L" || fail "R3 did not open the world map"
   grep -q "\[trade\] asking Bravo" "$L" || fail "clicking Bravo did not ask to trade"
+  sed -n '/trade window: keyboard/,/trade window: mouse/p' "$L" | grep -q "\[speech\] choice | .* times, offered" || fail "what the keys put into the offer was not read aloud"
   grep -q "\[trade\] done with" "$L" || fail "the trade by mouse did not complete"
   grep -q "gave=\[Red Tonic x3\]+0c" "$L" || fail "the mouse offer (the tonics; no coins to give) is not what was traded"
   grep -q "\[party\] ping sent kind=Loot" "$L" || fail "the ping wheel did not send Loot"

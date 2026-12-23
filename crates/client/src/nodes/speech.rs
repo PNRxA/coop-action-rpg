@@ -23,10 +23,16 @@ use godot::classes::{
 use godot::prelude::*;
 
 pub use crate::logic::speech::Priority;
-use crate::logic::speech::{Do, Focus, Queue, Role, clean, describe, pick_voice, seconds};
+use crate::logic::speech::{
+    Do, Focus, Queue, Role, clean, describe, overdue, pick_voice, seconds, sign_word,
+};
 
 /// Meta of the box with the details of the item in focus ([`details_box`]).
 const DETAILS: &str = "speech_details";
+/// Meta of a screen's heading that does not look like one ([`title`]).
+const TITLE: &str = "speech_title";
+/// Times in a row the voice service may fail to finish a text before the game gives up on it.
+const MAX_HANGS: u32 = 2;
 /// Lines of it that are read with the item's name.
 const DETAIL_LINES: usize = 4;
 /// Seconds after the voice service was started before it is asked for its voices, and between two
@@ -50,6 +56,8 @@ thread_local! {
     /// The control that got the focus last, and the frames until it is read (screens set texts
     /// and fill the details box right after).
     static FOCUSED: Cell<Option<(InstanceId, u8)>> = const { Cell::new(None) };
+    /// What was being said is over: the voice stops ([`end_talk`]).
+    static HUSH: Cell<bool> = const { Cell::new(false) };
 }
 
 fn logging() -> bool {
@@ -184,12 +192,21 @@ pub fn choice(text: &str) {
     say_as("choice", text, Priority::Talk);
 }
 
-/// A message on screen (`notices::log`, which lists the kinds).
+/// The dialogue or the sign on screen is closed: what the voice still had to say of it is not said.
+pub fn end_talk() {
+    if QUEUE.with(|q| q.borrow_mut().end_talk()) {
+        HUSH.set(true);
+    }
+}
+
+/// A message on screen (`notices::log`, which lists the kinds; `chat`: a player's words).
 pub fn notice(kind: &str, text: &str) {
     let p = match kind {
         "boss" => Priority::Important,
-        // (A friend's fall and the player's own come as messages.)
-        _ if text.contains("is down!") || text.starts_with("You're down") => Priority::Important,
+        // (A friend's fall and the player's own come as messages of the game.)
+        "msg" if text.contains("is down!") || text.starts_with("You're down") => {
+            Priority::Important
+        }
         "feed" | "prompt" => Priority::Low,
         _ => Priority::Normal,
     };
@@ -201,7 +218,13 @@ pub fn name<T: Inherits<Control>>(c: &mut Gd<T>, name: &str) {
     c.upcast_mut::<Control>().set_accessibility_name(name);
 }
 
-/// Marks the box that shows the details of whatever is in focus: its first lines are read too.
+/// Marks a label as its screen's title, said when the screen opens (large ones are found without).
+pub fn title(l: &mut Gd<Label>) {
+    l.set_meta(TITLE, &true.to_variant());
+}
+
+/// Marks the box that shows the details of whatever is in focus (a text, or a box of labels): its
+/// first lines are read too.
 pub fn details_box<T: Inherits<Control> + Inherits<godot::classes::Object>>(c: &mut Gd<T>) {
     c.upcast_mut::<Control>()
         .set_meta(DETAILS, &true.to_variant());
@@ -275,6 +298,39 @@ fn row_label(c: &Gd<Control>, how: Naming) -> String {
     words.join(", ")
 }
 
+/// What the row of an arrow (`<`, `+`) holds: the words nearest to it, on either side, that are
+/// not the row's first label.
+fn row_value(c: &Gd<Control>) -> String {
+    let Some(row) = c
+        .get_parent()
+        .and_then(|p| p.try_cast::<HBoxContainer>().ok())
+    else {
+        return String::new();
+    };
+    let me = c.get_index();
+    let mut named = false;
+    let mut best: Option<(i32, String)> = None;
+    for (i, n) in (0..).zip(row.get_children().iter_shared()) {
+        let label = label_text(&n);
+        if label.is_some() && !named {
+            named = true;
+            continue;
+        }
+        let words = label.or_else(|| {
+            let b = n.try_cast::<Button>().ok()?;
+            b.is_visible().then(|| b.get_text().to_string())
+        });
+        let far = (i - me).abs();
+        if let Some(w) = words
+            && w.chars().any(char::is_alphanumeric)
+            && best.as_ref().is_none_or(|(d, _)| far < *d)
+        {
+            best = Some((far, w));
+        }
+    }
+    best.map(|(_, w)| w).unwrap_or_default()
+}
+
 /// Reads a control off the screen.
 fn read(c: &Gd<Control>) -> Focus {
     let mut f = Focus {
@@ -302,6 +358,8 @@ fn read(c: &Gd<Control>) -> Focus {
         };
         if check {
             f.value = if b.is_pressed() { "on" } else { "off" }.to_owned();
+        } else if sign_word(&f.text).is_some() {
+            f.value = row_value(c);
         }
         if f.name.is_empty() && !f.text.chars().any(char::is_alphanumeric) {
             let mut inner = Vec::new();
@@ -335,7 +393,9 @@ fn read(c: &Gd<Control>) -> Focus {
         if f.role != Role::Tab {
             let how = match f.role {
                 Role::Slider | Role::Edit => Naming::Next,
-                _ if f.text.chars().any(char::is_alphanumeric) => Naming::Row,
+                _ if f.text.chars().any(char::is_alphanumeric) || !f.value.is_empty() => {
+                    Naming::Row
+                }
                 _ => Naming::Before,
             };
             f.row = row_label(c, how);
@@ -378,7 +438,8 @@ fn find<R>(n: &Gd<Node>, f: &impl Fn(&Gd<Node>) -> Option<R>) -> Option<R> {
 fn title_of(screen: &Gd<Node>) -> String {
     find(screen, &|n| {
         let l = n.clone().try_cast::<Label>().ok()?;
-        let title = l.get_theme_type_variation() == "TitleLabel"
+        let title = n.has_meta(TITLE)
+            || l.get_theme_type_variation() == "TitleLabel"
             || l.get_theme_font_size("font_size") >= super::theme::FONT_TITLE;
         (title && l.is_visible_in_tree())
             .then(|| label_text(n))
@@ -395,9 +456,15 @@ fn details_of(screen: &Gd<Node>) -> String {
         if let Ok(l) = n.clone().try_cast::<Label>() {
             return l.is_visible_in_tree().then(|| l.get_text().to_string());
         }
-        let rt = n.clone().try_cast::<RichTextLabel>().ok()?;
-        rt.is_visible_in_tree()
-            .then(|| rt.get_parsed_text().to_string())
+        if let Ok(rt) = n.clone().try_cast::<RichTextLabel>() {
+            return rt
+                .is_visible_in_tree()
+                .then(|| rt.get_parsed_text().to_string());
+        }
+        let mut all = Vec::new();
+        inner_text(n, &mut all);
+        let shown = n.clone().try_cast::<Control>().ok()?.is_visible_in_tree();
+        shown.then(|| all.join("\n"))
     })
     .unwrap_or_default()
 }
@@ -410,6 +477,8 @@ pub struct Speech {
     /// The control in focus and what was said about it.
     current: Option<InstanceId>,
     said: String,
+    /// Its name without its value, and the value.
+    named: (String, String),
     /// Title of the screen that was announced.
     title: String,
     /// Seconds without any focus.
@@ -417,6 +486,10 @@ pub struct Speech {
     /// Seconds the text being said still takes (no voice), and since it began.
     left: f32,
     since: f32,
+    /// Seconds that text should take (0 once it is over), and how many in a row the voice never
+    /// finished.
+    expected: f32,
+    hangs: u32,
     was_on: bool,
 }
 
@@ -448,6 +521,10 @@ impl INode for Speech {
             start();
         }
         self.follow_focus(dt);
+        if HUSH.take() {
+            self.stop();
+            (self.left, self.expected) = (0.0, 0.0);
+        }
         self.speak(dt);
     }
 
@@ -510,7 +587,9 @@ impl Speech {
             // The screens are closed: the next one is announced again.
             if self.idle > 0.3 {
                 self.title.clear();
+                self.named = Default::default();
                 self.current = None;
+                QUEUE.with(|q| q.borrow_mut().end_focus());
             }
             return;
         };
@@ -531,6 +610,20 @@ impl Speech {
             // The same control says something else now: a slider moved, a letter was typed.
             let v = if f.value.is_empty() { &text } else { &f.value };
             say_as("value", v, Priority::Focus);
+            self.said = text;
+            self.named.1 = f.value;
+            return;
+        }
+        // The arrow just pressed, on a page built anew: only what it changed.
+        let value = f.value.clone();
+        let plain = Focus {
+            value: String::new(),
+            ..f.clone()
+        };
+        let named = (describe(&plain).unwrap_or_default(), value);
+        let before = std::mem::replace(&mut self.named, named);
+        if sign_word(&f.text).is_some() && before.0 == self.named.0 && before.1 != self.named.1 {
+            say_as("value", &self.named.1, Priority::Focus);
             self.said = text;
             return;
         }
@@ -560,6 +653,23 @@ impl Speech {
         self.said = text;
     }
 
+    /// Whether the voice service died in the middle of a text (it never says that it is done). It is
+    /// stopped then, so that the rest is said; after a few of these the game does without a voice.
+    fn hung(&mut self) -> bool {
+        if self.expected <= 0.0 || !overdue(self.expected, self.since) {
+            return false;
+        }
+        self.stop();
+        self.expected = 0.0;
+        self.hangs += 1;
+        godot_print!("[speech] the voice did not finish its text: stopped");
+        if self.hangs >= MAX_HANGS {
+            godot_print!("[speech] no answer from the voice service: going on without it");
+            VOICE.with(|v| *v.borrow_mut() = Voice::None);
+        }
+        true
+    }
+
     fn speak(&mut self, dt: f32) {
         let voice = VOICE.with(|v| match &*v.borrow() {
             Voice::Id(id) => Some(id.clone()),
@@ -572,11 +682,20 @@ impl Speech {
             Some(_) => self.since < 0.3 || DisplayServer::singleton().tts_is_speaking(),
             None => self.left > 0.0,
         };
+        let speaking = if speaking {
+            voice.is_none() || !self.hung()
+        } else {
+            if self.expected > 0.0 {
+                (self.expected, self.hangs) = (0.0, 0);
+            }
+            false
+        };
         let next = QUEUE.with(|q| q.borrow_mut().tick(dt, speaking));
         let Some(Do::Speak { text, interrupt }) = next else {
             return;
         };
         self.left = seconds(&text, f32::from(super::prefs::access().speech_rate) / 100.0);
+        self.expected = self.left;
         self.since = 0.0;
         if let Some(id) = voice.filter(|_| super::prefs::speech()) {
             utter(&text, &id, interrupt);

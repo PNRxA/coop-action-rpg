@@ -22,7 +22,7 @@ use crate::logic::bindings::Device;
 use crate::logic::prefs::random_world_code;
 use crate::logic::profiles::ProfileInfo;
 use crate::nodes::appearance_rig::AppearanceRig;
-use crate::nodes::{glyphs, prefs, theme, ui};
+use crate::nodes::{glyphs, prefs, speech, theme, ui};
 
 /// The title in plain text: shown when the drawn logo is missing.
 pub const GAME_TITLE: &str = "LANTERNS BELOW";
@@ -212,7 +212,9 @@ pub(super) fn modal_frame(title: &str) -> (Gd<Control>, Gd<VBoxContainer>) {
     let mut panel = PanelContainer::new_alloc();
     let mut col = vbox(6);
     col.set_custom_minimum_size(Vector2::new(240.0, 0.0));
-    col.add_child(&outlined(title, theme::COL_ACCENT, 10));
+    let mut head = outlined(title, theme::COL_ACCENT, 10);
+    speech::title(&mut head);
+    col.add_child(&head);
     panel.add_child(&col);
     center.add_child(&panel);
     shade.add_child(&center);
@@ -674,7 +676,7 @@ impl Game {
         let mut panel = PanelContainer::new_alloc();
         let mut col = vbox(5);
         col.set_custom_minimum_size(Vector2::new(300.0, 0.0));
-        col.add_child(&outlined(
+        let mut head = outlined(
             &format!(
                 "Play as {} (Combat {})",
                 self.character.name,
@@ -682,7 +684,9 @@ impl Game {
             ),
             theme::COL_ACCENT,
             10,
-        ));
+        );
+        speech::title(&mut head);
+        col.add_child(&head);
         let solo_text = if failed.is_some() {
             "Play solo instead"
         } else {
@@ -725,6 +729,7 @@ impl Game {
                 let code = random_world_code(crate::nodes::now_secs().to_bits());
                 if let Some(e) = &mut g.world_edit {
                     e.set_text(&code);
+                    speech::say_as("value", &code, speech::Priority::Focus);
                 }
             });
         wrow.add_child(&random);

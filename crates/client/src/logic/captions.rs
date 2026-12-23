@@ -9,6 +9,8 @@ use super::sounds::{Cap, Rank, tell_of};
 pub const SECS: f32 = 3.0;
 /// Lines shown at once.
 pub const MAX_LINES: usize = 3;
+/// Heard this often, a line is no news.
+const OFTEN: u32 = 3;
 /// Closer than this (px) a sound comes from the player's own spot: no direction.
 const HERE: f32 = 40.0;
 /// Farther than this it is "far" (about half the view).
@@ -140,14 +142,18 @@ impl Queue {
         true
     }
 
-    /// The indexes of the `n` lines that matter most, in the order they are shown.
+    /// The indexes of the `n` lines that matter most, in the order they are shown. A line that
+    /// keeps coming (the heartbeat at low health) has been read: it gives way to a boss.
     pub fn best(&self, n: usize) -> Vec<usize> {
         let mut i: Vec<usize> = (0..self.lines.len()).collect();
         i.sort_by_key(|i| {
-            (
-                std::cmp::Reverse(self.lines[*i].rank),
-                std::cmp::Reverse(*i),
-            )
+            let l = &self.lines[*i];
+            let rank = if l.count >= OFTEN {
+                l.rank.min(Rank::Main)
+            } else {
+                l.rank
+            };
+            (std::cmp::Reverse(rank), std::cmp::Reverse(*i))
         });
         i.truncate(n);
         i.sort_unstable();
@@ -208,6 +214,34 @@ pub fn place(size: V2, taken: &[Rect], now: Option<V2>) -> Option<V2> {
     low.chain(high)
         .flat_map(|y| xs.clone().map(move |x| V2::new(x, y.floor())))
         .find(free)
+}
+
+/// The first way to give in before `fit` ([`FITS`]) that would have room now. `widths`: of the
+/// lines' text, unscaled, for each number of lines kept; `line`: a line's height, unscaled.
+pub fn wider(
+    fit: usize,
+    widths: impl Fn(usize) -> Vec<f32>,
+    line: f32,
+    scale: f32,
+    taken: &[Rect],
+) -> Option<usize> {
+    (0..fit).find(|f| {
+        let (widest, room) = FITS[*f];
+        let w = widths(room);
+        let across = w.iter().fold(0.0, |a: f32, b| a.max(*b)).min(widest);
+        // (Words break where they can: one more row than the bare width needs.)
+        let rows: f32 = w
+            .iter()
+            .map(|w| {
+                if *w <= widest {
+                    1.0
+                } else {
+                    (w / widest).ceil() + 1.0
+                }
+            })
+            .sum();
+        place(V2::new(across, rows * line) * scale, taken, None).is_some()
+    })
 }
 
 #[cfg(test)]
@@ -299,6 +333,38 @@ mod tests {
         assert!(!q.push("steam blows", "", Rank::Small, SECS));
         assert!(q.push("Odessa calls for help", "", Rank::Vital, SECS));
         assert!(q.lines.iter().all(|l| l.rank >= Rank::Main));
+    }
+
+    #[test]
+    fn a_heartbeat_does_not_hide_a_boss_for_long() {
+        let mut q = Queue::default();
+        q.push("heartbeat: low health", "", Rank::Vital, SECS);
+        q.push("Colossus winds up: slam", "left", Rank::Main, SECS);
+        assert_eq!(q.best(1), [0], "news first");
+        for _ in 0..3 {
+            q.push("heartbeat: low health", "", Rank::Vital, SECS);
+        }
+        assert_eq!(q.best(1), [1]);
+        assert_eq!(q.best(2), [0, 1]);
+        // Smaller cues still wait behind it.
+        q.lines.remove(1);
+        q.push("a chest opens", "", Rank::Small, SECS);
+        assert_eq!(q.best(1), [0]);
+    }
+
+    #[test]
+    fn the_strip_grows_again_when_there_is_room() {
+        let lines = [250.0, 150.0, 240.0];
+        let widths = |n: usize| lines[..n].to_vec();
+        let last = FITS.len() - 1;
+        assert_eq!(wider(last, widths, 14.0, 1.0, &[]), Some(0));
+        let all = Rect::new(0.0, 0.0, 640.0, 360.0);
+        assert_eq!(wider(last, widths, 14.0, 1.0, &[all]), None);
+        assert_eq!(wider(0, widths, 14.0, 1.0, &[]), None);
+        // Room for two lines at most.
+        let under = Rect::new(0.0, FIGHT.1 + 30.0, 640.0, 100.0);
+        let over = Rect::new(0.0, 0.0, 640.0, FIGHT.0);
+        assert_eq!(wider(last, widths, 14.0, 1.0, &[under, over]), Some(3));
     }
 
     #[test]

@@ -141,8 +141,8 @@ fn is_down(b: Bind) -> bool {
             .get_connected_joypads()
             .iter_shared()
             .any(|d| i.is_joy_button_pressed(d as i32, JoyButton::from_ord(i32::from(index)))),
-        Bind::Mouse { index } => {
-            i.is_mouse_button_pressed(godot::global::MouseButton::from_ord(i32::from(index)))
+        Bind::Mouse { button } => {
+            i.is_mouse_button_pressed(godot::global::MouseButton::from_ord(i32::from(button)))
         }
         Bind::Axis { .. } => false,
     }
