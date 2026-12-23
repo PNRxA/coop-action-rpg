@@ -93,3 +93,18 @@ ranged-storm  sys_ms.tick.avg          <= 2.5    # 0.51
 ranged-storm  allocs_per_frame.p50     <= 120    # 64
 ranged-storm  nodes_max                <= 1000   # 714 (its damage numbers)
 ranged-storm  orphans                  <= 0
+
+# With everything on. A censer's coals, smoulders and marks against 21 respawning foes; a full town
+# (30 dressed puppets with companions, five real players making music to one beat); the last boss with a
+# blade and all three focuses, seen by the authority. (The last two run in real time.)
+combat-magic  sys_ms.tick.avg          <= 2.5    # 0.61
+combat-magic  allocs_per_frame.p50     <= 150    # 70
+combat-magic  nodes_max                <= 900    # 675
+combat-magic  orphans                  <= 0
+town-band     sys_ms.tick.avg          <= 2.5    # 0.35
+town-band     remotes_max              >= 35
+town-band     nodes_max                <= 1200   # 996
+town-band     orphans                  <= 0
+boss5-party   sys_ms.tick.avg          <= 2.5    # 0.31
+boss5-party   nodes_max                <= 800    # 503
+boss5-party   orphans                  <= 0

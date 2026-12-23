@@ -202,6 +202,8 @@ each; *lost*: not beaten within 300 s, falls off the shelf and fresh starts incl
 | 50 | Deadweight | 62, 56 | 69, 77 (1 fall) |
 
 Two players: Old Tollbar 39, Old Siphon 60, The Snuffer 108, Foreman Grist 62, Cantor Nine 44, The Salt Widow 58, Deadweight 40 s. Four: Old Tollbar 28, Foreman Grist 54, Cantor Nine 40, Deadweight 35 s.
+Eight with mixed weapons (one run each): Old Tollbar 34, Foreman Grist 136 s (6 falls); at Deadweight the bots fell off the narrow hall 71 times and
+did not win in 200 s (18 % left): too crowded a place for eight bots, not tried with people.
 Sluicejaw is measured in real time (the tide goes by the wall clock). At high water it shoots straight up at whoever floats over it, so the tide never
 makes it ward itself or fall asleep; holding Down one sinks to it and stays on the bed, its gates shut but for the breath after a move. In two of the three
 runs with a bow the bot backed out through the spiked drain, and the fight began anew.

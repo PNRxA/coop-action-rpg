@@ -2337,7 +2337,12 @@ stage_challenges-coop() {
 stage_challenges-input() {
   local K="$D/kb.log" R="$D/again.log" P="$D/pad.log"
   local AT=(--zone=hub --quest-at=36,19 --challenge-day=20812)
-  gd --quit-after 12000 -- --input-script="$ROOT/scripts/input/challenges.txt" --name=Ash "${AT[@]}" --challenge-glints=130 --challenge-turn=20 --console="unlock map" --speech-log --profile=chi >"$K" 2>&1
+  # Whoever knows the whole map at Combat 1 (a friend's doing) has none yet; at Combat 5 they are there.
+  gd --quit-after 600 -- --solo --zone=hub --challenge-day=20812 --console="unlock map; wait 3; echo before; level 5; wait 3; echo after" --profile=chl >"$D/level.log" 2>&1
+  grep -q "\[dev\].*after" "$D/level.log" || fail "the script did not run to its end"
+  ! sed '/\[dev\].*before/q' "$D/level.log" | grep -q "\[challenge\] rolled" || fail "challenges at Combat 1"
+  sed '1,/\[dev\].*before/d' "$D/level.log" | grep -q "\[challenge\] rolled" || fail "no challenges at Combat 5"
+  gd --quit-after 12000 -- --input-script="$ROOT/scripts/input/challenges.txt" --name=Ash "${AT[@]}" --challenge-glints=130 --challenge-turn=20 --console="level 5; unlock map" --speech-log --profile=chi >"$K" 2>&1
   grep -q "\[input\] end" "$K" || fail "keys: the script did not finish"
   grep -qE "\[speech\] focus .*, [0-9]+ of [0-9]+\." "$K" || fail "read aloud: a challenge is said without how far it is"
   grep -q "\[ui\] station opened: Challenges" "$K" || fail "keys: the menu's button did not open the page"
@@ -2356,14 +2361,14 @@ stage_challenges-input() {
   gd --quit-after 600 -- --solo "${AT[@]}" --profile=chi >"$R" 2>&1
   grep -q "\[challenge\] session: day 20812 glints $left " "$R" || fail "restart: $(grep "\[challenge\] session" "$R")"
   jq -e --arg d "$dye" '.account.dyes | index($d)' "$XDG_DATA_HOME/godot/app_userdata/coop-action-rpg/characters_chi.account.json" >/dev/null || fail "restart: the dye $dye is gone"
-  gd --quit-after 12000 -- --input-script="$ROOT/scripts/input/challenges_pad.txt" --name=Ash "${AT[@]}" --challenge-glints=130 --console="unlock map" --profile=chi-pad >"$P" 2>&1
+  gd --quit-after 12000 -- --input-script="$ROOT/scripts/input/challenges_pad.txt" --name=Ash "${AT[@]}" --challenge-glints=130 --console="level 5; unlock map" --profile=chi-pad >"$P" 2>&1
   grep -q "\[input\] end" "$P" || fail "pad: the script did not finish"
   grep -q "\[ui\] station opened: Challenges" "$P" || fail "pad: the menu's button did not open the page"
   [ "$(grep -c "\[challenge\] bought dye/" "$P")" -eq 1 ] || fail "pad: no dye bought"
   # The account can't be written: nothing is bought, and the player is told.
   local N="$D/unsaved.log" UD="$XDG_DATA_HOME/godot/app_userdata/coop-action-rpg"
   mkdir -p "$UD/characters_chi-no.account.json.tmp"
-  gd --quit-after 12000 -- --input-script="$ROOT/scripts/input/challenges_pad.txt" --name=Ash "${AT[@]}" --challenge-glints=130 --console="unlock map" --profile=chi-no >"$N" 2>&1
+  gd --quit-after 12000 -- --input-script="$ROOT/scripts/input/challenges_pad.txt" --name=Ash "${AT[@]}" --challenge-glints=130 --console="level 5; unlock map" --profile=chi-no >"$N" 2>&1
   grep -q "\[challenge\] not bought dye/.*: the account was not saved" "$N" || fail "unsaved account: the purchase was not refused"
   ! grep -q "\[challenge\] bought" "$N" || fail "unsaved account: bought all the same"
   grep -q "\[ui\] Challenges: Can't: your account could not be saved" "$N" || fail "unsaved account: the player was not told"
