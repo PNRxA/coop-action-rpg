@@ -1328,6 +1328,7 @@ impl Game {
         };
         let now = s.time;
         s.ranged.bot_skip.retain(|(_, until)| *until > now);
+        let mini = self.bot_after_mini(s);
         let (id, foe) = s
             .enemies
             .iter()
@@ -1335,6 +1336,8 @@ impl Game {
                 let e = e.bind();
                 e.brain().shootable(e.feet(), me)
                     && e.brain().shows_itself()
+                    && super::combat::bot_fights(&e, mini)
+                    && (!mini || e.brain().def.is_mini())
                     && !s.ranged.bot_skip.iter().any(|(b, _)| b == *id)
             })
             .map(|(id, e)| (*id, e.bind().feet()))
