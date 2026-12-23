@@ -521,8 +521,7 @@ weak pilot against the Lantern Colossus at level 30, 15 minutes of game time, se
 | Preset | 3 of 3 | 1, 1, 1 | 3:40, 4:02, 3:54 | - |
 | The same without the damage options | 3 of 3 | 1, 2, 1 | 3:42, 3:36, 3:54 | - |
 
-Three runs a row are few, but the longer windows and wind-ups do most of it here; the bot dodges only
-what it sees in time.
+Three runs a row are few, and the same seed doesn't play out the same twice. Here the longer windows and wind-ups alone were enough to win.
 
 `--assist-log` prints every wind-up's length and `[assist] Blow: 14 -> 7` lines tell what was eased
 (only with an option on). Smoke stages `assist` and `assist-coop`.
