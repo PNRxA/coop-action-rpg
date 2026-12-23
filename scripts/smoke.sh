@@ -4103,7 +4103,10 @@ stage_coop-input() {
   grep -q "\[input\] focus: .*Bravo" "$L" || fail "the Party window's member button never had focus"
   grep -q "\[zone\] world map opened" "$L" || fail "R3 did not open the world map"
   grep -q "\[trade\] asking Bravo" "$L" || fail "clicking Bravo did not ask to trade"
-  sed -n '/trade window: keyboard/,/trade window: mouse/p' "$L" | grep -q "\[speech\] choice | .* times, offered" || fail "what the keys put into the offer was not read aloud"
+  sed -n '/trade window: keyboard/,/trade window: mouse/p' "$L" | grep -q "\[speech\] value | .* times, offered" || fail "what the keys put into the offer was not read aloud"
+  grep -q "\[speech\] trade | Bravo gives: .* times" "$L" || fail "what Bravo offers was not read aloud"
+  [ "$(grep -c "\[speech\] trade | Bravo gives: " "$L")" = 1 ] || fail "Bravo's one offer was read aloud more than once"
+  ! grep "unnamed focusable control" "$L" || fail "a control without a name"
   grep -q "\[trade\] done with" "$L" || fail "the trade by mouse did not complete"
   grep -q "gave=\[Red Tonic x3\]+0c" "$L" || fail "the mouse offer (the tonics; no coins to give) is not what was traded"
   grep -q "\[party\] ping sent kind=Loot" "$L" || fail "the ping wheel did not send Loot"
@@ -4118,7 +4121,7 @@ stage_trade-music() {
   gd --quit-after 9000 -- "${C[@]}" --name=Bravo --bot --route= --trade-test --profile=tm-b >"$D/bravo.log" 2>&1 &
   local B=$!
   wait_log "$D/bravo.log" "zone welcome: zone=hub" || fail "Bravo did not get in"
-  gd --quit-after 9000 -- "${C[@]}" --name=Pat --music-give=whistle --input-script="$ROOT/scripts/input/trade_music.txt" --profile=tm-a >"$L" 2>&1 &
+  gd --quit-after 9000 -- "${C[@]}" --name=Pat --music-give=whistle --speech-log --input-script="$ROOT/scripts/input/trade_music.txt" --profile=tm-a >"$L" 2>&1 &
   local A=$!
   wait_log "$L" "\\[input\\] done" 300 || fail "the input script did not finish"
   wait "$A"
@@ -4134,11 +4137,12 @@ stage_trade-music() {
   [ "$ASKED" -lt "$PLAYED" ] || fail "the invitation did not come before the notes"
   [ "$AWAY" -lt "$YES" ] || fail "a note accepted the trade"
   grep -q "\[trade\] declined" "$L" && fail "a note declined the trade"
+  grep -q "\[speech\] trade | .*key open the trade" "$L" || fail "how to answer the invitation was not read aloud"
   no_errors "$L" || fail "errors in Pat"
   no_errors "$D/bravo.log" || fail "errors in Bravo"
   # The other way round: Pat asks, plays while waiting, and Bravo says yes.
   L="$D/pat2.log"
-  gd --quit-after 9000 -- "${C[@]}" --name=Pat --music-give=whistle --input-script="$ROOT/scripts/input/trade_music_ask.txt" --profile=tm-a >"$L" 2>&1 &
+  gd --quit-after 9000 -- "${C[@]}" --name=Pat --music-give=whistle --market-coins=5000 --speech-log --input-script="$ROOT/scripts/input/trade_music_ask.txt" --profile=tm-a >"$L" 2>&1 &
   A=$!
   wait_log "$L" "zone welcome: zone=hub" || fail "Pat did not get in again"
   gd --quit-after 9000 -- "${C[@]}" --name=Bravo --bot --route= --trade-test --profile=tm-b >"$D/bravo2.log" 2>&1 &
@@ -4155,6 +4159,11 @@ stage_trade-music() {
   [ -n "$ASKED" ] && [ -n "$OUT" ] && [ -n "$AWAY" ] && [ -n "$OPEN" ] || fail "a step of the second part is missing"
   [ "$ASKED" -lt "$OUT" ] && [ "$OUT" -lt "$AWAY" ] && [ "$AWAY" -lt "$OPEN" ] || fail "the steps are out of order"
   grep -q "\[trade\] stopped" "$L" && fail "the trade stopped by itself"
+  grep -q "\[speech\] value | steps of 100$" "$L" || fail "a press on the coins did not make the step larger"
+  grep -q "\[speech\] value | Give 100 coins" "$L" || fail "one tap did not add 100 coins"
+  grep -q "\[speech\] trade | Bravo gives: " "$L" || fail "what Bravo offers was not read aloud"
+  grep -q "\[speech\] trade | Bravo is ready" "$L" || fail "that Bravo is ready was not read aloud"
+  grep -q "\[ui-check\] coins: 0 issue" "$L" || fail "layout issues in the trade window"
   no_errors "$L" || fail "errors in Pat (asking)"
   no_errors "$D/bravo2.log" || fail "errors in Bravo (accepting)"
 }
@@ -4374,7 +4383,7 @@ stage_market-input() {
   wait_log "$D/mb.log" "It is in the chest" 300 || fail "Bea put nothing up or in"
   # (She needn't be there.)
   stop_client "$B"
-  gd --quit-after 9000 -- "${C[@]}" --zone=hub --quest-at="$(hub_at market)" --name=Pat --quest-give=955:9 --market-coins=50 --input-script="$ROOT/scripts/input/market.txt" --profile=mi-a >"$D/ma.log" 2>&1
+  gd --quit-after 9000 -- "${C[@]}" --zone=hub --quest-at="$(hub_at market)" --name=Pat --quest-give=955:9 --market-coins=50 --speech-log --input-script="$ROOT/scripts/input/market.txt" --profile=mi-a >"$D/ma.log" 2>&1
   local L="$D/ma.log"
   grep -q "\[input\] done" "$L" || fail "the input script did not finish"
   grep -q "\[ui\] station opened: Market" "$L" || fail "Up at the stall did not open the market"
@@ -4382,13 +4391,23 @@ stage_market-input() {
   grep -q "On offer now for " "$L" || fail "the keyboard put nothing up"
   grep -q "\[ui\] Market: Now for " "$L" || fail "the mouse did not change the price"
   grep -q "\[ui\] station closed: Market" "$L" || fail "the gamepad did not close the market"
+  heard() { grep -qE "\[speech\] $1" "$L" || fail "not read aloud: $1"; }
+  heard "focus \| .*, shows [0-9]+ of 3, button"
+  heard "value \| [0-9]+ for [0-9]+ coins?$"
+  heard "value \| [0-9]+ coins?$"
+  heard "station \| Bought Red Tonic 4 times"
+  heard "station \| Now for [0-9]+ coins"
+  ! grep "unnamed focusable control" "$L" || fail "a control without a name"
   # The chest: Bea's things in it, a part of a stack put in, a gift for her while she is away.
   L="$D/mc.log"
-  gd --quit-after 9000 -- "${C[@]}" --zone=hub --quest-at="$(hub_at friends_chest)" --name=Pat --input-script="$ROOT/scripts/input/chest.txt" --profile=mi-a >"$L" 2>&1
+  gd --quit-after 9000 -- "${C[@]}" --zone=hub --quest-at="$(hub_at friends_chest)" --name=Pat --speech-log --input-script="$ROOT/scripts/input/chest.txt" --profile=mi-a >"$L" 2>&1
   grep -q "\[input\] done" "$L" || fail "the chest's input script did not finish"
   grep -q "\[ui\] Market: Took Starsteel Ore x5 from the chest" "$L" || fail "the gamepad took nothing from the chest"
   grep -q "\[ui\] Market: It is in the chest" "$L" || fail "the keyboard put nothing in"
   grep -q "\[ui\] Market: Left for them" "$L" || fail "no gift was left"
+  heard "value \| [0-9]+$"
+  heard "station \| It is in the chest"
+  ! grep "unnamed focusable control" "$L" || fail "a control without a name"
   ! grep "\[ui-check\]" "$L" | grep -v " 0 issue" || fail "layout issues at the chest"
   no_errors "$L" || fail "errors at the chest"
   L="$D/ma.log"

@@ -31,6 +31,8 @@ use crate::logic::speech::{
 const DETAILS: &str = "speech_details";
 /// Meta of a text field with a password behind a `#` ([`has_password`]).
 const PASSWORD: &str = "speech_password";
+/// Meta of a button that changes a value: what the value is now ([`value`]).
+const VALUE: &str = "speech_value";
 /// Meta of a screen's heading that does not look like one ([`title`]).
 const TITLE: &str = "speech_title";
 /// Times in a row the voice service may fail to finish a text before the game gives up on it.
@@ -60,6 +62,8 @@ thread_local! {
     static FOCUSED: Cell<Option<(InstanceId, u8)>> = const { Cell::new(None) };
     /// What was being said is over: the voice stops ([`end_talk`]).
     static HUSH: Cell<bool> = const { Cell::new(false) };
+    /// The screen in front was only built anew ([`rebuilt`]).
+    static REBUILT: Cell<bool> = const { Cell::new(false) };
 }
 
 fn logging() -> bool {
@@ -233,6 +237,18 @@ pub fn name<T: Inherits<Control>>(c: &mut Gd<T>, name: &str) {
     c.upcast_mut::<Control>().set_accessibility_name(name);
 }
 
+/// What the button `c` changes, as it is now: said with its name, and by itself when a press
+/// changed it.
+pub fn value(c: &mut Gd<Button>, value: &str) {
+    c.set_meta(VALUE, &value.to_variant());
+}
+
+/// The screen is built anew because something in it changed by itself (or a button on it did): the
+/// control in focus is said again only if it says something else now.
+pub fn rebuilt() {
+    REBUILT.set(true);
+}
+
 /// Marks a label as its screen's title, said when the screen opens (large ones are found without).
 pub fn title(l: &mut Gd<Label>) {
     l.set_meta(TITLE, &true.to_variant());
@@ -373,6 +389,8 @@ fn read(c: &Gd<Control>) -> Focus {
         };
         if check {
             f.value = if b.is_pressed() { "on" } else { "off" }.to_owned();
+        } else if c.has_meta(VALUE) {
+            f.value = c.get_meta(VALUE).to_string();
         } else if sign_word(&f.text).is_some() {
             f.value = row_value(c);
         }
@@ -584,6 +602,7 @@ impl Speech {
             FOCUSED.set(None);
             return;
         }
+        let mut before_said = String::new();
         if let Some((id, wait)) = FOCUSED.get() {
             if wait > 0 {
                 FOCUSED.set(Some((id, wait - 1)));
@@ -591,7 +610,10 @@ impl Speech {
             }
             FOCUSED.set(None);
             self.current = Some(id);
-            self.said.clear();
+            before_said = std::mem::take(&mut self.said);
+            if !REBUILT.take() {
+                before_said.clear();
+            }
         }
         let owner = self
             .current
@@ -621,6 +643,10 @@ impl Speech {
         if text == self.said {
             return;
         }
+        if text == before_said {
+            self.said = text;
+            return;
+        }
         if !self.said.is_empty() {
             // The same control says something else now: a slider moved, a letter was typed.
             let v = if f.value.is_empty() { &text } else { &f.value };
@@ -637,7 +663,10 @@ impl Speech {
         };
         let named = (describe(&plain).unwrap_or_default(), value);
         let before = std::mem::replace(&mut self.named, named);
-        if sign_word(&f.text).is_some() && before.0 == self.named.0 && before.1 != self.named.1 {
+        if (sign_word(&f.text).is_some() || c.has_meta(VALUE))
+            && before.0 == self.named.0
+            && before.1 != self.named.1
+        {
             say_as("value", &self.named.1, Priority::Focus);
             self.said = text;
             return;

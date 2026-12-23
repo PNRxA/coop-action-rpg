@@ -1153,6 +1153,9 @@ fn steps() -> Vec<Step> {
         ("trade_window_ready", 20, |g| {
             with_session(g, |g, s| g.trade_tour(s, 2));
         }),
+        ("trade_window_coins", 20, |g| {
+            with_session(g, |g, s| g.trade_tour(s, 5));
+        }),
         ("trade_window_settling", 20, |g| {
             with_session(g, |g, s| g.trade_tour(s, 4));
         }),

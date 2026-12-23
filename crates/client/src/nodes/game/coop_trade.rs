@@ -36,7 +36,7 @@ use crate::logic::party;
 use crate::logic::trade::settle::{News, Settling, Settlings};
 use crate::logic::trade::{self, Out, Peer, Phase, Trade};
 use crate::logic::{custody, identity};
-use crate::nodes::audio;
+use crate::nodes::{audio, hands, prefs, speech};
 
 /// An unanswered invitation / request lapses after this long.
 const ASK_SECS: f32 = 20.0;
@@ -52,6 +52,10 @@ const FAR: f32 = trade::RANGE * 2.0;
 const LOOK_SECS: f32 = 1.0;
 /// While the coins run, they are told to the other side this often.
 const COINS_EVERY: f32 = 0.3;
+/// What they offer is read aloud once it has stood this long (their coins run in small steps).
+const SETTLED_SECS: f32 = 0.8;
+/// Slower than this counts as standing (somebody may run on after a tap).
+const STILL_SPEED: f32 = 5.0;
 
 pub(super) struct TradeUi {
     pub(super) layer: Gd<CanvasLayer>,
@@ -77,6 +81,12 @@ pub(super) struct TradeUi {
     /// How long we have stood still.
     still: f32,
     hold: trade::CoinHold,
+    /// One step of the coins (each press on their row changes it).
+    pub(super) coin_step: u32,
+    /// Read aloud: the invitation's lines, their last offer, that they are ready.
+    pub(super) card_said: String,
+    offer_said: String,
+    ready_said: bool,
     /// The coins changed and the other side doesn't know yet; seconds since they were told.
     untold: bool,
     told_t: f32,
@@ -125,6 +135,10 @@ impl TradeUi {
             armed: false,
             still: 0.0,
             hold: Default::default(),
+            coin_step: 10,
+            card_said: String::new(),
+            offer_said: String::new(),
+            ready_said: false,
             untold: false,
             told_t: 0.0,
             theirs_t: 0.0,
@@ -212,13 +226,42 @@ impl TradeUi {
         self.armed = false;
         self.still = 0.0;
         self.hold = Default::default();
+        self.coin_step = 10;
+        self.card_said.clear();
+        self.offer_said.clear();
+        self.ready_said = false;
         self.untold = false;
     }
 
     /// A line in the window (toasts are hidden under it).
     fn say(&mut self, text: impl Into<String>) {
-        self.msg = Some(text.into());
+        let text = text.into();
+        speech::say_as("trade", &text, speech::Priority::Normal);
+        self.msg = Some(text);
         self.dirty = true;
+    }
+
+    /// Reads aloud what the other side offers, once per change, and that they are ready.
+    fn say_theirs(&mut self) {
+        let Some(t) = &self.trade else { return };
+        let ready = t.their_ready == Some((t.their_rev, t.my_rev));
+        let tell = |text: &str| {
+            speech::say_as("trade", text, speech::Priority::Normal);
+        };
+        if ready || self.theirs_t >= SETTLED_SECS {
+            let offer = trade::offer_text(&t.theirs, t.their_coins);
+            if offer != self.offer_said {
+                // (Nothing yet is no news.)
+                if !self.offer_said.is_empty() || !t.theirs.is_empty() || t.their_coins > 0 {
+                    tell(&format!("{} gives: {offer}", self.peer_name));
+                }
+                self.offer_said = offer;
+            }
+        }
+        if ready && !self.ready_said {
+            tell(&format!("{} is ready", self.peer_name));
+        }
+        self.ready_said = ready;
     }
 }
 
@@ -1075,29 +1118,34 @@ impl Game {
 
     /// Keys while the window or an invitation has them.
     pub(super) fn trade_keys(&mut self, s: &mut Session) {
-        // (Dash is no way out of the window: it is Shift and RB, easily pressed in passing.)
-        let back = just("menu") || just("ui_cancel");
+        let ok = just("ui_accept");
         match s.coop.trade.phase() {
             Some(Phase::Invited) => {
-                if just("jump") || just("ui_accept") {
-                    self.trade_answer(s, true);
-                } else if back || just("dash") {
+                // (One button may do two of these things; the one that confirms menus says yes.)
+                if hands::back() && !ok {
                     self.trade_answer(s, false);
+                } else if hands::just_pressed("jump") || ok {
+                    self.trade_answer(s, true);
                 }
                 return;
             }
             Some(Phase::Open | Phase::Settling) => {}
             _ => return,
         }
-        if back {
+        // (Dash is no way out of the window: it is Shift and RB, easily pressed in passing.)
+        if (just("menu") || just("ui_cancel")) && !ok {
             self.trade_cancel(s);
             return;
         }
         let ui = &s.coop.trade;
         let Some(w) = &ui.win else { return };
         // Jump / Attack confirm too (Enter / A press the focused row themselves).
-        if (just("jump") || just("attack")) && !just("ui_accept") {
+        if (just("jump") || just("attack")) && !ok {
             w.press(ui.focus);
+        }
+        // (Every way to move with a gamepad works menus by itself.)
+        if prefs::prompt_device() == crate::logic::bindings::Device::Gamepad {
+            return;
         }
         for (key, engine, side) in [
             ("move_up", "ui_up", Side::TOP),
@@ -1153,7 +1201,17 @@ impl Game {
                 audio::play(crate::logic::audio::ev::UI_MOVE);
                 self.trade_push_offer(s);
             }
-            Focus::Coins | Focus::Theirs(_) => {}
+            Focus::Coins => {
+                let ui = &mut s.coop.trade;
+                ui.coin_step = trade::next_coin_step(ui.coin_step, self.character.coins);
+                speech::say_as(
+                    "value",
+                    &format!("steps of {}", ui.coin_step),
+                    speech::Priority::Focus,
+                );
+                audio::play(crate::logic::audio::ev::UI_MOVE);
+            }
+            Focus::Theirs(_) => {}
         }
     }
 
@@ -1162,7 +1220,7 @@ impl Game {
         let (dir, big) = Self::trade_coin_keys(s);
         let ui = &mut s.coop.trade;
         ui.told_t += dt;
-        let by = ui.hold.tick(dt, dir, big);
+        let by = ui.hold.tick(dt, dir, big) * i64::from(ui.coin_step) / 10;
         if by != 0 && ui.trade.as_ref().is_some_and(|t| t.my_ready.is_some()) {
             ui.say("Your offer is locked: cancel to change it");
         } else if by != 0 {
@@ -1197,7 +1255,8 @@ impl Game {
         .iter()
         .any(|a| i.is_action_pressed(*a));
         let ui = &mut s.coop.trade;
-        if hidden || pressed || !s.player.bind().on_floor() {
+        let moves = s.player.bind().velocity().x.abs() > STILL_SPEED;
+        if hidden || pressed || moves || !s.player.bind().on_floor() {
             ui.still = 0.0;
         } else {
             ui.still += dt;
@@ -1251,6 +1310,7 @@ impl Game {
             ui.say("Your bag changed, and your offer with it: look again");
         }
         self.trade_coins(s, dt);
+        s.coop.trade.say_theirs();
     }
 
     pub(super) fn trade_tick(&mut self, s: &mut Session, dt: f32) {

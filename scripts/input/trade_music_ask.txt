@@ -1,4 +1,5 @@
-# Smoke stage "trade-music", second part: Pat asks Bravo to trade and plays while waiting.
+# Smoke stage "trade-music", second part: Pat asks Bravo to trade and plays while waiting; then
+# gives coins by taps and hears what Bravo does.
 wait 6
 key P
 wait 0.6
@@ -7,5 +8,17 @@ wait 0.2
 key N
 wait 3
 state after
+log coins: a press on their row makes the step ten times larger
+key Up
+wait 0.4
+key Enter
+wait 0.3
+key D
+wait 0.3
+key Enter
+wait 0.3
+check coins
+shot coins
+wait 2.5
 log done
 quit

@@ -218,8 +218,17 @@ pub(crate) enum Act {
     /// More or fewer of a stack; a higher or lower price.
     MarketCount(i32),
     MarketPrice(i32),
+    MarketPriceTo(PriceTo),
     /// The free training weapon.
     Take,
+}
+
+/// A price in one press.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum PriceTo {
+    Half,
+    Fair,
+    Double,
 }
 
 impl Act {
@@ -228,6 +237,7 @@ impl Act {
         match self {
             Act::MarketCount(_) => Some("Amount"),
             Act::MarketPrice(_) => Some("Price"),
+            Act::MarketPriceTo(_) => Some("Price to"),
             _ => None,
         }
     }
@@ -320,6 +330,12 @@ pub(crate) struct Station {
     /// (zone id, display name) of every zone, for the compendium.
     zones: Vec<(String, String)>,
     entries: Vec<Entry>,
+}
+
+/// A message in the footer, read aloud.
+fn say_message(msg: &str) {
+    use crate::nodes::speech;
+    speech::say_as("station", msg, speech::Priority::Normal);
 }
 
 fn label(text: &str, variation: &str) -> Gd<Label> {
@@ -511,6 +527,7 @@ impl Game {
     /// The footer's message (shown with the next rebuild).
     pub(super) fn station_say(&mut self, msg: String) {
         if let Some(st) = &mut self.rpg.econ.station {
+            say_message(&msg);
             st.message = msg;
         }
     }
@@ -552,12 +569,14 @@ impl Game {
                 st.focus = SFocus::Entry(st.sel.unwrap_or(0));
                 if st.message.is_empty() {
                     st.message = "That is gone".to_owned();
+                    say_message(&st.message);
                 }
             } else if let Some(i) = at {
                 st.focus = SFocus::Entry(i);
             }
             st.sel = sel;
         }
+        crate::nodes::speech::rebuilt();
         self.station_rebuild();
     }
 
@@ -587,6 +606,7 @@ impl Game {
         }
         self.econ_sync();
         if let Some(st) = &mut self.rpg.econ.station {
+            say_message(&msg);
             st.message = msg;
             st.sel = None;
             st.confirm = false;
@@ -966,6 +986,7 @@ impl Game {
             return true;
         }
         if self.market_adjust(act) {
+            crate::nodes::speech::rebuilt();
             self.station_rebuild();
             return true;
         }
@@ -1057,6 +1078,7 @@ impl Game {
             _ => sel.unwrap_or(0),
         };
         if let Some(st) = &mut self.rpg.econ.station {
+            say_message(&msg);
             st.message = msg;
             st.sel = None;
             st.confirm = false;
@@ -2484,6 +2506,9 @@ impl Game {
                     b.signals()
                         .pressed()
                         .connect_other(&gd, move |g: &mut Self| g.station_bar_press(n));
+                    if let Some(v) = self.market_bar_value(screen) {
+                        crate::nodes::speech::value(&mut b, &v);
+                    }
                     let f = SFocus::Bar(n);
                     b.signals()
                         .focus_entered()
@@ -2553,6 +2578,10 @@ impl Game {
             if !e.right.is_empty() {
                 let mut r = label(&e.right, "DimLabel");
                 if e.poor {
+                    // (Not by its colour alone.)
+                    if crate::nodes::prefs::colorblind() || crate::nodes::prefs::high_contrast() {
+                        r.set_text(&format!("! {}", e.right));
+                    }
                     r.add_theme_color_override("font_color", theme::bad());
                 }
                 r.set_horizontal_alignment(godot::global::HorizontalAlignment::RIGHT);
@@ -2593,6 +2622,9 @@ impl Game {
                     b.add_theme_color_override("font_color", theme::bad());
                 }
                 let act = *act;
+                if let Some(v) = self.market_value(screen, act) {
+                    crate::nodes::speech::value(&mut b, &v);
+                }
                 b.signals()
                     .pressed()
                     .connect_other(&gd, move |g: &mut Self| {
