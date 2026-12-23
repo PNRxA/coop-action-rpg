@@ -424,7 +424,8 @@ impl Game {
         // What rare foes left behind: a row of its own (all six would not fit beside the colours).
         let found = view::wears_found(self.acct());
         if !found.is_empty() {
-            let mut row = vbox(1);
+            // (The word beside the cells: at the largest text there is no line to spare.)
+            let mut row = hbox(6);
             row.add_child(&label("Found", ""));
             row.add_child(&self.comp_cells(m, e, 1, found, b.wears));
             right.add_child(&row);
