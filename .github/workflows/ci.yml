@@ -5,6 +5,7 @@
 #   --reproduce). Docs-only changes skip them.
 # - nightly (and manual runs): the full smoke suite, split over two runners, and the perf
 #   budgets (release build, scripts/perf.sh --check budget) on a runner of their own.
+# - called by build.yml before a release (`inputs.called`): what a push gets.
 #
 # The Godot binary and the project's import cache (godot/.godot) are cached between runs.
 name: CI
@@ -22,9 +23,17 @@ on:
       stages:
         description: "Smoke stages or groups (e.g. full, core, boss-coop exits)"
         default: full
+  workflow_call:
+    inputs:
+      # `github.event_name` and `github.ref` are the caller's in a called workflow, so this is
+      # how the expressions below tell a call from a run of CI itself.
+      called:
+        type: boolean
+        default: true
 
 concurrency:
-  group: ci-${{ github.ref }}-${{ github.event_name }}
+  # Called: a group per run, so that nothing outside that run cancels its tests.
+  group: ci-${{ inputs.called && github.run_id || format('{0}-{1}', github.ref, github.event_name) }}
   cancel-in-progress: ${{ github.event_name != 'schedule' }}
 
 env:
@@ -75,7 +84,7 @@ jobs:
       fail-fast: false
       matrix:
         # Per push: the core stages on one runner. Nightly / manual: everything, two shards.
-        shard: ${{ fromJSON((github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && '[{"name":"full 1/2","args":"--shard=1/2"},{"name":"full 2/2","args":"--shard=2/2"}]' || '[{"name":"core","args":""}]') }}
+        shard: ${{ fromJSON(!inputs.called && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && '[{"name":"full 1/2","args":"--shard=1/2"},{"name":"full 2/2","args":"--shard=2/2"}]' || '[{"name":"core","args":""}]') }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
@@ -113,7 +122,7 @@ jobs:
 
       - name: Smoke stages
         env:
-          STAGES: ${{ github.event_name == 'workflow_dispatch' && inputs.stages || (github.event_name == 'schedule' && 'full' || 'core') }}
+          STAGES: ${{ inputs.called && 'core' || github.event_name == 'workflow_dispatch' && inputs.stages || (github.event_name == 'schedule' && 'full' || 'core') }}
           SHARD: ${{ matrix.shard.args }}
         run: |
           read -ra args <<<"$SHARD $STAGES"
@@ -121,7 +130,7 @@ jobs:
 
   perf:
     name: perf budgets
-    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    if: ${{ !inputs.called && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') }}
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
