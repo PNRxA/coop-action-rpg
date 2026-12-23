@@ -100,6 +100,8 @@ pub(super) struct PilotOpts {
     /// `--pilot-mini=SECS`: a sweep that seeks out the zone's mini-boss and fights it, and nothing
     /// that keeps out of the way.
     pub mini: bool,
+    /// `--pilot-mini-near`: set down beside it instead of walking there.
+    pub near: bool,
     /// `--pilot-perch=X,Y`: fight bosses with a ranged weapon from this standing place.
     pub perch: Option<V2>,
     pub reversed: bool,
@@ -135,6 +137,7 @@ impl PilotOpts {
                 .or_else(|| arg("--pilot-mini="))
                 .and_then(|v| v.parse().ok())
                 .or_else(|| has_flag("--pilot-mini").then_some(300.0)),
+            near: has_flag("--pilot-mini-near"),
             mini: a.iter().any(|x| x.starts_with("--pilot-mini")),
             perch: super::pilot_ranged::perch(arg("--pilot-perch=")),
             reversed: a.iter().any(|x| x == "--pilot-roles-reversed"),
@@ -373,7 +376,10 @@ impl Game {
             // reachable without them (`reach` tests).
             params.wall_jump = false;
             run.pilot.params = params;
-            let nav = Nav::new(s.zone.zone(), params, &closed);
+            let mut nav = Nav::new(s.zone.zone(), params, &closed);
+            if run.opts.mini {
+                nav = nav.sinking();
+            }
             run.nav = Some((zone_id.clone(), closed, nav));
             run.pilot.reset_route();
         }
@@ -501,7 +507,7 @@ impl Game {
                             | Archetype::Pulser
                             | Archetype::Jetter
                             | Archetype::Sniper
-                    ),
+                    ) || b.def.ai.mini.as_ref().is_some_and(|m| m.flies),
                     shielded: b.blocks(push),
                     untouchable: b.untouchable(),
                     hp: e.hp(),
@@ -704,10 +710,22 @@ impl Game {
             let boss_down = !bosses.is_empty() && bosses.iter().all(|a| !a);
             let left = s.enemies.values().filter(|e| e.bind().alive()).count();
             let mini_down = run.opts.mini && run.mini.watch(s, run.sweep_t, run.deaths);
+            if run.opts.near
+                && run.was_alive
+                && let Some((_, _, nav)) = &run.nav
+                && let Some(at) = super::pilot_mini::Bout::beside(s, nav)
+            {
+                let z = s.zone.zone_id.clone();
+                self.start_return(s, &z, super::travel::Arrival::Pos(at));
+            } else if run.opts.mini && run.was_alive && run.mini.stuck(s, run.sweep_t) {
+                let z = s.zone.zone_id.clone();
+                self.start_return(s, &z, super::travel::Arrival::Spawn);
+            }
             if (run.sweep_t >= secs || boss_down || mini_down || (left == 0 && run.sweep_t > 5.0))
                 && !run.reported
             {
                 run.reported = true;
+                run.mini.time_up(run.sweep_t);
                 let st = &run.pilot.stats;
                 godot_print!(
                     "[pilot] sweep over: zone={} level={} secs={:.0} left={left} boss_down={boss_down} downs={} hits={} swings={} casts={} potions={} slips={}",

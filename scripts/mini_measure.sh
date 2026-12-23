@@ -16,7 +16,7 @@
 # per run, the walk there included, default 300), RUNS / SEED0 (seeds SEED0..SEED0+RUNS-1), WEAPON (the
 # players' weapons in turn: `melee`, the simplest of a class (bow, hammer...) or an item name as the
 # game writes it, "short blade" too; default melee), GEAR=forged, SKILL (competent | good | novice), LEVEL (instead of the
-# zone's, 50 at most), DEBUG=1, SERVER (relay binary). Solo runs use --fixed-fps 60 (as fast as the CPU
+# zone's, 50 at most), NEAR=1 (set down beside it instead of walking there: only the fight), DEBUG=1, SERVER (relay binary). Solo runs use --fixed-fps 60 (as fast as the CPU
 # allows); parties run in real time against their own relay.
 set -uo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
@@ -67,6 +67,7 @@ one() {
   rm -rf "$D"; mkdir -p "$D"
   local P=(--pilot="$SKILL" --pilot-level="$LV" --pilot-mini="$SECS")
   [ -n "${GEAR:-}" ] && P+=(--pilot-gear="$GEAR")
+  [ -n "${NEAR:-}" ] && P+=(--pilot-mini-near)
   [ -n "${DEBUG:-}" ] && P+=(--pilot-debug)
   local WS i W; local -a M
   IFS=, read -ra WS <<<"$WEAPON"

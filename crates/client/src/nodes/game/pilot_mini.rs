@@ -1,12 +1,13 @@
 //! `--pilot-mini`: the pilot goes to the zone's mini-boss, strikes it and fights it until one of them
 //! falls; after a fall it walks back from the shrine and tries again. How it answers the blows is in
-//! `logic/pilot/mini.rs`. The log lines are read by `scripts/mini_report.py`.
+//! `logic/pilot/mini.rs`. With `--pilot-mini-near` it is set down beside it each time instead. The log lines are read by `scripts/mini_report.py`.
 
 use godot::prelude::*;
 
 use super::Session;
 use crate::logic::enemy_ai::champion;
 use crate::logic::math::V2;
+use crate::logic::pilot::nav::Nav;
 use crate::logic::pilot::{Fight, Order, View};
 use crate::nodes::enemy::EnemyNode;
 
@@ -22,19 +23,18 @@ fn engaged(e: &EnemyNode) -> bool {
     champion::engaged(e.brain()) || !e.brain().def.is_mini() && e.alive() && e.aggro()
 }
 
-/// Go for the zone's mini-boss; whatever else is right on us comes first. `None`: there is none left.
+/// Go for the zone's mini-boss; whatever else is on us comes first. `None`: there is none left.
 pub(super) fn order(s: &Session, view: &View, perch: Option<V2>) -> Option<Order> {
-    let id = s
-        .enemies
-        .iter()
-        .find(|(_, e)| is_mini(&e.bind()) && e.bind().alive())?
-        .0
-        .0;
+    let mut all = s.enemies.iter();
+    let (id, e) = all.find(|(_, e)| is_mini(&e.bind()) && e.bind().alive())?;
+    let id = id.0;
+    // (On the way there, whoever has seen us is dealt with first, or it comes along.)
+    let close = if engaged(&e.bind()) { 70.0 } else { 130.0 };
     let far = |f: &crate::logic::pilot::Foe| (f.center - view.feet).length();
     let mut near: Vec<_> = view
         .foes
         .iter()
-        .filter(|f| f.id != id && f.aggro && far(f) < 70.0)
+        .filter(|f| f.id != id && f.aggro && far(f) < close)
         .collect();
     near.sort_by(|a, b| far(a).total_cmp(&far(b)));
     let mut ids: Vec<u32> = near.into_iter().map(|f| f.id).collect();
@@ -54,9 +54,61 @@ pub(super) struct Bout {
     low: i32,
     bouts: u32,
     beaten: bool,
+    /// How near it has come to the sleeper (px), and when.
+    near: Option<(f32, f32)>,
 }
 
+/// On the way there without getting any nearer for this long, it is stuck.
+const LOST: f32 = 40.0;
+
 impl Bout {
+    /// Stuck on the way there (a pit it can't jump out of, say): time for the pause menu's "I'm stuck".
+    pub fn stuck(&mut self, s: &Session, t: f32) -> bool {
+        let me = s.player.bind().feet();
+        let at = s.enemies.values().find(|e| is_mini(&e.bind()));
+        let Some(far) = at.map(|e| (e.bind().feet() - me).length()) else {
+            return false;
+        };
+        let (best, since) = self.near.unwrap_or((f32::MAX, t));
+        if self.since.is_some() || self.beaten || far < best - 12.0 {
+            self.near = Some((far, t));
+        } else if t - since > LOST {
+            self.near = None;
+            godot_print!("[mini] stuck at=({:.0},{:.0})", me.x, me.y);
+            return true;
+        } else {
+            self.near = Some((best, since));
+        }
+        false
+    }
+
+    /// `--pilot-mini-near`: where to be put beside the sleeper, for a run that measures the fight and
+    /// not the way there: on its floor, a few steps off.
+    pub fn beside(s: &Session, nav: &Nav) -> Option<V2> {
+        let e = s.enemies.values().find(|e| is_mini(&e.bind()))?;
+        let e = e.bind();
+        let me = s.player.bind().feet();
+        if !e.alive() || engaged(&e) || (e.feet() - me).length() < 200.0 {
+            return None;
+        }
+        let at = e.feet();
+        let floor = (0..160).map(|d| at.y + d as f32);
+        let mut floor = floor.filter(|y| nav.standing(V2::new(at.x, *y)));
+        let y = floor.next()?;
+        let steps = [112.0, -112.0, 96.0, -96.0, 80.0, -80.0, 64.0, -64.0];
+        let mut spots = steps.map(|dx| V2::new(at.x + dx, y)).into_iter();
+        let eyes = V2::new(0.0, 13.0);
+        spots.find(|p| nav.standing(*p) && nav.clear(*p - eyes, V2::new(at.x, y) - eyes))
+    }
+
+    /// The time is up: how an unfinished fight stands.
+    pub fn time_up(&self, t: f32) {
+        if let (Some(since), false) = (self.since, self.beaten) {
+            let secs = t - since;
+            godot_print!("[mini] unfinished secs={secs:.1} left={}", self.low);
+        }
+    }
+
     /// Logs what became of the fight; `true` once it is won.
     pub fn watch(&mut self, s: &Session, t: f32, falls: u32) -> bool {
         let Some(e) = s.enemies.values().find(|e| is_mini(&e.bind())) else {
@@ -68,6 +120,7 @@ impl Bout {
         if !e.alive() {
             if !self.beaten && self.since.is_some() {
                 self.beaten = true;
+                // (falls: of this player.)
                 godot_print!(
                     "[mini] beaten key={key} secs={secs:.1} falls={falls} bouts={} at={t:.1}",
                     self.bouts

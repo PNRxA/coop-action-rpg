@@ -23,7 +23,7 @@ import boss_report
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 # Two are ordinary spawners of a secret room made for them.
 HOSTS = {"ferrymaster", "assayer"}
-LINE = re.compile(r"\[mini\] (engaged|reset|beaten) (.*)")
+LINE = re.compile(r"\[mini\] (engaged|reset|unfinished|beaten) (.*)")
 
 
 def places():
@@ -43,22 +43,17 @@ def places():
 
 def bouts(lines):
     """[(what became of it, secs, % left)], and when it was first woken."""
-    out, woken, awake = [], None, False
+    out, woken = [], None
     for line in lines:
         if not (m := LINE.search(line)):
             continue
         f = dict(p.split("=", 1) for p in m[2].split())
         if m[1] == "engaged":
             woken = float(f["at"]) if woken is None else woken
-            awake = True
-        elif m[1] == "reset":
-            out.append(("lost", float(f["secs"]), int(f["left"])))
-            awake = False
-        else:
+        elif m[1] == "beaten":
             out.append(("won", float(f["secs"]), 0))
-            awake = False
-    if awake:
-        out.append(("unfinished", 0.0, 100))
+        else:
+            out.append((m[1], float(f["secs"]), int(f["left"])))
     return out, woken
 
 

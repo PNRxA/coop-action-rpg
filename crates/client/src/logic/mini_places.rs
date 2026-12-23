@@ -81,7 +81,10 @@ struct Ways {
     feet: Vec<(V2, String)>,
     /// What one gets to from each entrance, by name.
     reach: Vec<(String, BTreeSet<Spot>)>,
-    nav: Nav,
+    /// What a slower one gets to, from one entrance or another.
+    easy: BTreeSet<Spot>,
+    /// The planner of a slower walker (`way_out.rs`).
+    slow: Nav,
 }
 
 impl Ways {
@@ -102,13 +105,16 @@ impl Ways {
             .chain([("spawn".to_owned(), spot_of(z.spawn))])
             .collect();
         starts.extend(goals.iter().map(|(n, c)| (n.clone(), *c)));
+        let mut slow = Nav::thorough(z, super::way_out::moves(), &[]);
         let mut feet = Vec::new();
         let mut reach = Vec::new();
+        let mut easy = BTreeSet::new();
         for (i, (from, start)) in starts.iter().enumerate() {
             let came = nav.ways_from(*start);
             if i <= z.exits.len() {
-                let all = came.keys().copied().chain([*start]).collect();
-                reach.push((from.clone(), all));
+                let there = came.keys().copied().chain([*start]);
+                reach.push((from.clone(), there.collect()));
+                easy.extend(slow.ways_from(*start).into_keys());
             }
             let mut walk = |to: Spot, name: &str| {
                 let label = format!("{from} to {name}");
@@ -147,7 +153,12 @@ impl Ways {
                 }
             }
         }
-        Self { feet, reach, nav }
+        Self {
+            feet,
+            reach,
+            easy,
+            slow,
+        }
     }
 
     /// How far a body is from the nearest way, and which that is.
@@ -308,7 +319,10 @@ fn check(z: &ZoneDef) -> (Vec<String>, String) {
                 say(format!("no way there from {from}"));
             }
         }
-        let back = ways.nav.ways_from(under);
+        if !ways.easy.contains(&under) {
+            say("only the last pixel of a jump leads there".into());
+        }
+        let back = ways.slow.ways_from(under);
         let near = |c: &(i32, i32)| {
             back.keys()
                 .any(|s| (s.0 - c.0).abs() <= 3 && (s.1 - c.1).abs() <= 6)

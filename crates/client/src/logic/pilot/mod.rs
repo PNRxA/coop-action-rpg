@@ -1249,6 +1249,10 @@ impl Pilot {
             }
             // Nowhere to hit it from (a flyer up under the ceiling): get under it and wait
             // for it to come down.
+            if !v.on_floor {
+                // (Jumping at it meanwhile: look for a way again in time.)
+                self.mover.replan_t -= v.dt;
+            }
         }
         if self.mover.hop.is_some() && !v.on_floor {
             // Finish a hop in progress first.
@@ -1285,6 +1289,11 @@ impl Pilot {
         }
         // A flyer above: jump and slash up at it.
         let above = f.center.y < v.feet.y - 34.0;
+        if f.mini && f.flyer && above && v.on_floor && dx.abs() > 18.0 {
+            // (It hangs still: right under it first.)
+            k.x(dx.signum());
+            return k;
+        }
         let jump_now = above && dx.abs() < 26.0 && v.on_floor && !self.last.jump;
         let keep_rising = !v.on_floor && self.last.jump && v.vel.y < 0.0;
         if jump_now || keep_rising {
