@@ -150,6 +150,7 @@ boss5-coop|420||the Counterpoise co-op: late joiner, authority quits mid-fight, 
 mini-solo|180|core|a mini-boss solo: asleep until struck, its bar, the first win's reward; after a rest it is back and the second win is worth an elite's loot only
 mini-coop|300||a mini-boss with three clients: a late joiner sees its bar and state, the authority leaves mid-fight, the others finish it and are both rewarded
 rare-coop|240||a rare foe with three clients: everyone has the same one in the same place, late joiners and the next authority too; caught, both are paid; a rest makes an ordinary foe of it again
+mini-kept|300||a kept world whose server dies in the middle of a fight with a mini-boss: whole and asleep again after the restart, the same rare foe still stands in; beaten, it stays down over another restart
 sounding|300||the Sounding solo: three fixed-seed dives (Pack Hunters, a shaft room, Squalls) from the well to a cleared fathom 6
 sounding-coop|420||the Sounding co-op: two divers, a third drops in mid-run by travel-to-ally; the landing vote is shared
 trials-solo|120|core|Lantern Trials solo: the Trial Gate opens each trial and a bot clears all three (lantern, plates, tethers); full rewards once each; a shop piece bought with seals
@@ -1338,6 +1339,39 @@ stage_mini-coop() {
     no_errors "$D/$l.log" || fail "errors in $l"
   done
   no_errors "$D/a.log" || fail "errors in a"
+}
+
+stage_mini-kept() {
+  local C=(--world=minikept --zone=rootwound --bot --invulnerable) A E HP
+  start_server
+  gd --quit-after 40000 -- --connect="$URL" "${C[@]}" --rare=mosswink --pilot=competent --pilot-level=5 --pilot-mini --pilot-mini-near --name=Alpha --profile=mk-a >"$D/a1.log" 2>&1 &
+  A=$!
+  wait_log "$D/a1.log" "\[rare\] mosswink stands in at e=" 300 || fail "no rare foe was rolled"
+  E=$(grep -o "mosswink stands in at e=[0-9]*" "$D/a1.log" | head -1 | grep -o "[0-9]*$")
+  wait_log "$D/a1.log" "\[combat\] hit e=920 by=#1:[2-9][0-9] " 400 || fail "Alpha did not wound the mini-boss"
+  sleep 3
+  kill -KILL "$SERVER_PID"; wait "$SERVER_PID" 2>/dev/null
+  stop_client "$A"
+  grep -q "\[mini\] beat" "$D/a1.log" && fail "it fell before the server did"
+  start_server
+  gd --quit-after 900 -- --connect="$URL" "${C[@]}" --route= --name=Bravo --profile=mk-b >"$D/b1.log" 2>&1
+  grep -q "\[zone\] memory: " "$D/b1.log" || fail "no zone memory after the restart"
+  grep -q "\[rare\] e=$E is a mosswink (seen)" "$D/b1.log" || fail "the rare foe at e=$E is gone"
+  ! grep -q "\[rare\] .* stands in" "$D/b1.log" || fail "rolled again"
+  HP=$(grep -o "e920:[0-9]*/[0-9]*:[A-Za-z]*" "$D/b1.log" | tail -1)
+  [[ "$HP" =~ ^e920:([0-9]+)/([0-9]+):Idle$ ]] && [ "${BASH_REMATCH[1]}" = "${BASH_REMATCH[2]}" ] || fail "the mini-boss is not whole and asleep: $HP"
+  gd --quit-after 40000 -- --connect="$URL" "${C[@]}" --fight --hit-mul=30 --mini=tangle --route= --name=Alpha --profile=mk-a --console="waitfor welcome; wait 2; kill; wait 3; echo finished" >"$D/a2.log" 2>&1 &
+  A=$!
+  wait_log "$D/a2.log" "\[mini\] beat tangle e=920 first=true" 300 || fail "Alpha did not win"
+  sleep 3
+  kill -KILL "$SERVER_PID"; wait "$SERVER_PID" 2>/dev/null
+  stop_client "$A"
+  start_server
+  gd --quit-after 900 -- --connect="$URL" "${C[@]}" --route= --name=Alpha --profile=mk-a >"$D/a3.log" 2>&1
+  ! grep -q "e920:[1-9][0-9]*/" "$D/a3.log" || fail "the beaten mini-boss came back with the restart"
+  ! grep -q "\[mini\] beat" "$D/a3.log" || fail "paid twice"
+  for l in a1 a2 a3 b1; do no_errors "$D/$l.log" || fail "errors in $l"; done
+  echo "   mosswink at e=$E, $HP after the restart"
 }
 
 rare_kinds_at() { # log -> every spawner that changed kind, with its last kind
