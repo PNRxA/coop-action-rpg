@@ -582,9 +582,51 @@ fn a_server_that_hangs_does_not_hold_up_quitting() {
     assert!(ada.goodbye().wait(Duration::from_millis(300)));
     assert!(host.hosted.stop().wait(Duration::from_secs(2)));
     drop((line, way));
-    host.tunnels.shut_down(Duration::from_millis(500));
-    assert!(t.elapsed() < Duration::from_secs(2), "{:?}", t.elapsed());
+    host.tunnels.shut_down(online::quit_tunnels(true));
+    let most = Duration::from_millis(2500);
+    assert!(t.elapsed() < most, "{:?}", t.elapsed());
     assert!(held.join().unwrap() > 0, "it was asked");
+}
+
+/// The host quits while one guest's program keeps its connection open and reads nothing: the others
+/// hear of it at once all the same, and so does that one's tunnel.
+#[test]
+fn quitting_says_goodbye_to_a_guest_that_does_not_hang_up() {
+    use std::io::Write;
+    let (pond, dir) = (pond(), Dir::new());
+    let mut host = Host::new(&dir, 7);
+    let line = host.go_online(&pond);
+    let code = code(&line);
+    let (bryn, stuck) = (find(&pond, &code).unwrap(), find(&pond, &code).unwrap());
+    let net = bryn.enter("Bryn", BRYN);
+    answer(&net).unwrap();
+    let (url, _) = stuck.way.way_in().unwrap();
+    let addr = url.trim_start_matches("ws://").trim_end_matches('/');
+    let mut open = TcpStream::connect(addr).unwrap();
+    write!(
+        open,
+        "GET / HTTP/1.1\r\nHost: x\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n\
+         Sec-WebSocket-Version: 13\r\nSec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\n\r\n"
+    )
+    .unwrap();
+    std::thread::sleep(Duration::from_millis(500));
+    // As `Game::online_quit`.
+    let t = Instant::now();
+    assert!(host.hosted.stop().wait(online::QUIT_SERVER));
+    drop(line);
+    host.tunnels.shut_down(online::quit_tunnels(true));
+    let took = t.elapsed();
+    assert!(took < Duration::from_millis(3700), "{took:?}");
+    for friend in [&bryn, &stuck] {
+        assert_eq!(friend.ended(), Trouble::HostGone);
+    }
+    assert!(
+        t.elapsed() < took + Duration::from_secs(2),
+        "{:?}",
+        t.elapsed()
+    );
+    assert!(!end(&net).0);
+    drop(open);
 }
 
 /// A server of the first version gives out no new codes, and it is said.

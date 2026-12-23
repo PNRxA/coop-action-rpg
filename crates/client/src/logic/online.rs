@@ -33,6 +33,15 @@ pub const SILENT: Duration = Duration::from_secs(3);
 /// After a lost connection: how long the tunnel may take to say why.
 pub const VERDICT: Duration = Duration::from_secs(2);
 
+/// How long quitting waits at most: for our own server,
+pub const QUIT_SERVER: Duration = Duration::from_secs(2);
+/// then for the tunnels to say goodbye. As the host longer: a guest who keeps the connection open
+/// after the server's goodbye takes most of it, and without ours the friends would wait for half a
+/// minute. (All of it only if something is wrong.)
+pub fn quit_tunnels(hosting: bool) -> Duration {
+    Duration::from_millis(if hosting { 1700 } else { 500 })
+}
+
 /// Where the codes come from.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Address {
@@ -239,6 +248,9 @@ pub fn read_code(typed: &str) -> Typed {
 fn is_dash(c: char) -> bool {
     ('\u{2010}'..='\u{2015}').contains(&c)
 }
+
+/// In place of a code where it is not to be seen.
+pub const HIDDEN_CODE: &str = "****-****";
 
 /// What went wrong with the tunnel, on either side.
 #[derive(Debug, Clone, PartialEq, Eq)]

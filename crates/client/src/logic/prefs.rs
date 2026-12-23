@@ -556,6 +556,8 @@ pub struct OnlinePrefs {
     pub hide_address: bool,
     /// Friends at once in a world we host.
     pub seats: u8,
+    /// The code of our world is shown as `****-****` (for pictures and streams); copying gives it.
+    pub hide_code: bool,
     /// What friends can see of each other's addresses has been explained (before the first time
     /// of hosting or joining with a code).
     pub address_explained: bool,
@@ -567,6 +569,7 @@ impl Default for OnlinePrefs {
             server: String::new(),
             hide_address: false,
             seats: super::online::SEATS,
+            hide_code: false,
             address_explained: false,
         }
     }

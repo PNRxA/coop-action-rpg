@@ -317,11 +317,12 @@ fn online_cmd(g: &mut Game, a: &Args) -> Out {
         }
         _ => {
             let mut out = vec![format!(
-                "online: {} code: {}, {} seats, kept: {}",
+                "online: {} code: {}, {} seats, kept: {}, guests' developer commands: {}",
                 view.line.text(view.open),
                 if view.code.is_some() { "there" } else { "none" },
                 view.seats,
-                view.kept
+                view.kept,
+                view.dev
             )];
             for r in &view.rows {
                 let route = r.route.map_or("-", |r| r.label());
