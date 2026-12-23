@@ -595,7 +595,7 @@ change the player's **own** character on the player's own client. Defaults are t
 | Damage taken (100 / 75 / 50 / 25 / 10%) | What a foe does to you: its body, attacks, shots, a boss's beam, and the burn or poison they leave. Applied once, after defence and shells. | A blow that does damage does at least 1. Knock-back, the safe second after a hit and stagger are the usual ones. |
 | Hazards (100 / 50 / 0%) | What the level does to you: thorns, spikes, steam vents and their burn, the gloom of the Gloam Crossing. | At 0% spikes and vents still throw you back. Falling out of a level never cost anything, deep water neither. |
 | Time to react (100 / 150 / 200 / 300%) | That much longer: late and early jumps, early attacks and shots, combos, a dash's protection, the deflect window, a down-slash's bounce, the wait before a held Up talks instead of aiming, a tap of Up (pet) or Ping, the grace before the gloom bites. The checks of the trades and the focus hit run that much slower. | A dash's protection ends at least 0.08 s before the next dash (0.37 s with the usual cooldown); the deflect window ends with the swing. No speed, height or dash length changes. |
-| Foes' wind-ups (100 / 125 / 150%) | Foes and bosses stay in their wind-up longer: pose, rim, marks and floor warnings with it. | Only alone in the zone. When somebody comes in, the next wind-up is the usual length. |
+| Foes' wind-ups (100 / 125 / 150%) | Foes and bosses stay in their wind-up longer: pose, rim, marks and floor warnings with it. | Only alone in the zone. When somebody comes in, the next wind-up is the usual length. The Counterpoise's tip and a blinker's step (no strikes) keep their length: sound and picture are made to it. |
 | Aim help (Off / Normal / Strong) | How far off the aim a shot is still drawn to a foe: not at all; the family's cone (9-16 degrees); twice that, at least 24, so that one of the eight directions of the keys always finds it. | Strong also turns a slash to a foe right behind you if no direction is held and nobody is in front. |
 
 **Never touched:** what other players see, take, hit or earn; foes' health, damage, speed, XP and
@@ -618,8 +618,7 @@ weak pilot against the Lantern Colossus at level 30, 15 minutes of game time, se
 | Preset | 3 of 3 | 1, 1, 1 | 3:40, 4:02, 3:54 | - |
 | The same without the damage options | 3 of 3 | 1, 2, 1 | 3:42, 3:36, 3:54 | - |
 
-Three runs a row are few, but the longer windows and wind-ups do most of it here; the bot dodges only
-what it sees in time.
+Three runs a row are few, and the same seed doesn't play out the same twice. Here the longer windows and wind-ups alone were enough to win.
 
 `--assist-log` prints every wind-up's length and `[assist] Blow: 14 -> 7` lines tell what was eased
 (only with an option on). Smoke stages `assist` and `assist-coop`.
