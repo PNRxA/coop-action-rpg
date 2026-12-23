@@ -20,7 +20,7 @@
 //! shows up in profiles, shard by world.
 
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet, VecDeque};
-use std::net::IpAddr;
+use std::net::{IpAddr, SocketAddr};
 use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
@@ -28,12 +28,13 @@ use std::time::{Duration, Instant};
 use coop_protocol::secure::{HostProof, Role, Transcript};
 use coop_protocol::{
     Appearance, ClientMsg, EnemyAi, EntityId, EntityState, GameEvent, LodgingLayout, MarketSale,
-    PartyMember, Place, PlayerId, PlayerInfo, PublicId, ServerMsg, StoreInfo, StoreReq, StoreState,
-    Welcome, WorldPage, ZoneMemo, ZoneWelcome, is_run_zone, normalize_zone,
+    PartyMember, Place, PlayerId, PlayerInfo, PublicId, RejectReason, ServerMsg, StoreInfo,
+    StoreReq, StoreState, Welcome, WorldPage, ZoneMemo, ZoneWelcome, is_run_zone, normalize_zone,
 };
 use tokio_tungstenite::tungstenite::Bytes;
 use tracing::{debug, info, warn};
 
+use crate::guests::{Control, Guest};
 use crate::interest::{self, Relayed};
 use crate::limits::{Joins, Limits, NewWorlds};
 use crate::outbox::{Cause, Outbox, Sender, View};
@@ -81,6 +82,8 @@ struct Member {
     changed: bool,
     /// Store requests left, and when that was counted.
     budget: (f32, Instant),
+    /// Came in by an entrance for guests.
+    guest: bool,
 }
 
 impl Member {
@@ -722,6 +725,20 @@ pub struct Hub {
     loading: tokio::sync::Mutex<()>,
     new_worlds: Mutex<NewWorlds>,
     joins: Mutex<Joins>,
+    only: Option<OnlyWorld>,
+    control: Control,
+}
+
+/// A server for one world. Every other code is refused, always in the same way, and nothing is
+/// made or looked up for it.
+#[derive(Debug, Clone)]
+pub struct OnlyWorld {
+    pub code: String,
+    /// `PlayerPublic::hash()` of the host's key in this world: they are its founder from the moment it
+    /// is made, whoever comes first.
+    pub owner: [u8; 32],
+    /// The host's name, for `ServerMsg::TheWorld`.
+    pub host: String,
 }
 
 impl Default for Hub {
@@ -739,6 +756,8 @@ pub(crate) struct Newcomer {
     pub character: u64,
     /// The connection their key was proven for: server and world sign it too.
     pub transcript: Option<Transcript>,
+    /// Came in by an entrance for guests, from there.
+    pub guest: Option<SocketAddr>,
 }
 
 /// Why a join didn't happen.
@@ -748,6 +767,8 @@ pub(crate) enum JoinError {
     NotOpen,
     /// Its password isn't the one that was checked.
     Password,
+    /// Not as a guest: no place left, or removed.
+    Guest(RejectReason),
 }
 
 fn frame(msg: &ServerMsg) -> Option<Bytes> {
@@ -762,11 +783,26 @@ impl Hub {
 
     /// A hub that keeps its worlds in `store`, if given.
     pub fn new(store: Option<Arc<Store>>) -> Self {
-        Self::limited(store, &Limits::default())
+        Self::limited(store, &Limits::default(), None, Control::default())
     }
 
-    pub(crate) fn limited(store: Option<Arc<Store>>, limits: &Limits) -> Self {
+    pub(crate) fn limited(
+        store: Option<Arc<Store>>,
+        limits: &Limits,
+        only: Option<OnlyWorld>,
+        control: Control,
+    ) -> Self {
         Self {
+            // (As a code and a name from a `Hello` would be.)
+            only: only.map(|o| OnlyWorld {
+                code: coop_protocol::normalize_world_code(&o.code),
+                host: match o.host.trim() {
+                    "" => String::new(),
+                    name => coop_protocol::normalize_player_name(name),
+                },
+                ..o
+            }),
+            control,
             worlds: Mutex::new(HashMap::new()),
             next_id: AtomicU32::new(1),
             store,
@@ -777,10 +813,29 @@ impl Hub {
         }
     }
 
+    /// Whether this server has nothing to do with `world`, whatever it is.
+    pub(crate) fn is_elsewhere(&self, world_code: &str) -> bool {
+        self.only.as_ref().is_some_and(|o| o.code != world_code)
+    }
+
+    /// What `ClientMsg::WhichWorld` hears.
+    pub(crate) fn the_world(&self) -> ServerMsg {
+        let (code, host) = match &self.only {
+            Some(o) => (o.code.clone(), o.host.clone()),
+            None => Default::default(),
+        };
+        ServerMsg::TheWorld { code, host }
+    }
+
+    pub(crate) fn control(&self) -> &Control {
+        &self.control
+    }
+
     /// Whether somebody may go to `world`: always, if it exists; if it would have to be made, not
     /// when too many were lately. `from`: the address it counts for, if any.
     pub(crate) fn may_make(&self, world_code: &str, from: Option<IpAddr>) -> bool {
-        self.with_worlds(|w| w.contains_key(world_code))
+        self.only.is_some()
+            || self.with_worlds(|w| w.contains_key(world_code))
             || self.store().is_some_and(|s| s.has(world_code))
             || self
                 .new_worlds
@@ -833,6 +888,13 @@ impl Hub {
             .await
             .unwrap_or(Err(NotKept::Unreadable));
         let mut world = World::from_disk(loaded, self.store().map_or(0, Store::next_seq));
+        // The host may be away when the first guest comes: it is theirs all the same.
+        if let Some(only) = &self.only
+            && let Some(k) = world.kept()
+            && k.core.founder.is_none()
+        {
+            Arc::make_mut(&mut k.core).founder = PublicId::of_hash(&only.owner);
+        }
         let p = password(&mut world);
         self.with_worlds(|w| w.insert(world_code.to_owned(), world));
         p
@@ -908,26 +970,34 @@ impl Hub {
                     .map_or(PublicId::NONE, PublicId::of_hash),
                 character: who.character,
             };
+            let mut ghosts = Vec::new();
+            if let Some(from) = who.guest {
+                let guest = Guest {
+                    id,
+                    who: me.player,
+                    name: who.name.clone(),
+                    from,
+                    since: Instant::now(),
+                };
+                let sat = self.control.sit(guest, who.key_hash, outbox.clone());
+                ghosts = sat.map_err(JoinError::Guest)?;
+            }
             // The same character again: the older connection is a ghost of a dropped one (or a
             // second copy of the game; goods must not go to both).
             if !me.player.is_none() && me.character != 0 && world.kept().is_some() {
-                let ghosts: Vec<PlayerId> = world
-                    .members
-                    .iter()
-                    .filter(|(_, m)| m.who == me)
-                    .map(|(id, _)| *id)
-                    .collect();
-                for ghost in ghosts {
-                    info!(
-                        world = world_code,
-                        player = ghost.0,
-                        "replaced by a newer connection"
-                    );
-                    if let Some(m) = world.members.remove(&ghost) {
-                        m.outbox.close();
-                        world.send_party(None);
-                        world.left_zone(world_code, &m.zone, ghost);
-                    }
+                let same = world.members.iter().filter(|(_, m)| m.who == me);
+                ghosts.extend(same.map(|(id, _)| *id));
+            }
+            for ghost in ghosts {
+                info!(
+                    world = world_code,
+                    player = ghost.0,
+                    "replaced by a newer connection"
+                );
+                if let Some(m) = world.members.remove(&ghost) {
+                    m.outbox.close();
+                    world.send_party(None);
+                    world.left_zone(world_code, &m.zone, ghost);
                 }
             }
             let mut who_here = me;
@@ -989,6 +1059,7 @@ impl Hub {
                     watching: Vec::new(),
                     watching_market: false,
                     budget: (REQUESTS, Instant::now()),
+                    guest: who.guest.is_some(),
                     level: None,
                     title: String::new(),
                     changed: false,
@@ -1229,6 +1300,12 @@ impl Hub {
                 world.kick(flooders);
             }
             ClientMsg::Event(event) => {
+                if matches!(event, GameEvent::Dev { .. })
+                    && world.members.get(&from).is_some_and(|m| m.guest)
+                    && !self.control.dev_allowed()
+                {
+                    return;
+                }
                 if let GameEvent::PropChanged { id, state } = &event {
                     // Remembered for newcomers (bounded; ids are level-defined).
                     let z = world
@@ -1350,7 +1427,10 @@ impl Hub {
             }
             // (`lock_world`: the password has to be hashed first, away from this lock.)
             ClientMsg::LockWorld { .. } => {}
-            ClientMsg::Hello { .. } | ClientMsg::Proof(_) | ClientMsg::Leave => {}
+            ClientMsg::Hello { .. }
+            | ClientMsg::WhichWorld { .. }
+            | ClientMsg::Proof(_)
+            | ClientMsg::Leave => {}
         }
     }
 
@@ -1696,6 +1776,7 @@ impl Hub {
 
     /// Removes a player, tells their zone and the world, and migrates the zone's authority.
     pub(crate) fn leave(&self, world_code: &str, id: PlayerId) {
+        self.control.left(id);
         self.with_worlds(|worlds| {
             let Some(world) = worlds.get_mut(world_code) else {
                 return;
@@ -1818,6 +1899,7 @@ mod tests {
                 key_hash: None,
                 character: 0,
                 transcript: None,
+                guest: None,
             };
             let outbox = Arc::new(Outbox::default());
             let id = hub.join("w", who, outbox.clone(), None, None).unwrap();

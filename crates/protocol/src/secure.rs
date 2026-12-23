@@ -59,6 +59,9 @@
 //! - The server reads the version before anything else; a refusal for it, or for the binding, comes
 //!   instead of step 2 and has no tag. So does whatever a client without a key gets: it joins
 //!   without steps 2 to 4, without tags, as nobody in particular.
+//! - Before frame 1 a client that has only a join code may ask once which world is here (`WhichWorld`,
+//!   answered by `TheWorld`). Neither frame has a tag, is counted or is in T: whatever code the client
+//!   then says stands in its `Hello`, and the world proves its key as always.
 //! - A `key` with `session` all zero is refused (no tag: instead of step 2). A signature is checked
 //!   with `verify_strict`; the refusal of a wrong one has a tag. Only for an Xc that makes Z all
 //!   zero is there a refusal after step 3 without one: there is no key to make it with, and no

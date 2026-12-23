@@ -9,6 +9,7 @@
 //!
 //! It performs no gameplay validation: each client is trusted with its own character.
 
+mod guests;
 mod hub;
 mod interest;
 mod limits;
@@ -16,7 +17,7 @@ mod outbox;
 pub mod store;
 
 use std::future::Future;
-use std::net::SocketAddr;
+use std::net::{IpAddr, SocketAddr};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
@@ -34,7 +35,8 @@ use tokio::task::JoinSet;
 use tokio_tungstenite::tungstenite::{Bytes, Message};
 use tracing::{debug, info, warn};
 
-pub use hub::Hub;
+pub use guests::{Control, Guest};
+pub use hub::{Hub, OnlyWorld};
 pub use limits::Limits;
 use limits::{Load, Pace, Places, Rarely};
 use outbox::Outbox;
@@ -77,6 +79,10 @@ const SHUTDOWN_GRACE: Duration = Duration::from_secs(5);
 
 /// How long a closed connection may take to hear the last of what was queued for it.
 const LAST_WORDS: Duration = Duration::from_secs(4);
+
+/// The same for a guest once the server stops: the host is quitting the game, and must not be
+/// kept by somebody who doesn't listen.
+const LAST_WORDS_TO_GUESTS: Duration = Duration::from_millis(1000);
 
 /// Largest WebSocket message (and frame) a client may send. The biggest legitimate one is an
 /// authority's entity snapshot (a few KB); tungstenite's default (64 MiB) let one client make
@@ -127,14 +133,7 @@ pub async fn serve_stored(
     serve_bound(listener, shutdown, limits, store, by_address).await
 }
 
-/// The way players come in at a listener, asked for each `Hello`: it may change while the server
-/// runs. `None`: nobody comes in there for now.
-type Way = dyn Fn() -> Option<Binding> + Send + Sync;
-
-/// [`serve_stored`] for a listener that players reach in a way of its own (a tunnel): only a
-/// client that names exactly what `way` says at that moment gets in; with `None` nobody does. The
-/// other listeners take those who came by address ([`Binding::none`]). What the client says is
-/// only ever compared with it. Who is in stays in when it changes.
+/// [`serve_stored`] for a listener that players reach in a way of its own: see [`Entrance::way`].
 pub async fn serve_bound(
     listener: TcpListener,
     shutdown: impl Future<Output = ()>,
@@ -142,9 +141,73 @@ pub async fn serve_bound(
     store: Option<store::Store>,
     way: impl Fn() -> Option<Binding> + Send + Sync + 'static,
 ) -> anyhow::Result<()> {
-    let way: Arc<Way> = Arc::new(way);
+    let entrance = Entrance {
+        way: Arc::new(way),
+        ..Entrance::by_address(listener)
+    };
+    let serving = Serving {
+        entrances: vec![entrance],
+        limits,
+        store,
+        only: None,
+        control: Control::default(),
+    };
+    serve_entrances(serving, shutdown).await
+}
+
+type Way = dyn Fn() -> Option<Binding> + Send + Sync;
+type Counted = dyn Fn(SocketAddr) -> Option<IpAddr> + Send + Sync;
+
+/// One listener and its rules.
+pub struct Entrance {
+    pub listener: TcpListener,
+    /// The way players come in here, asked for each `Hello`: it may change while the server runs.
+    /// Only a client that names exactly this gets in; with `None` nobody does. What the client says
+    /// is only ever compared with it. Who is in stays in when it changes.
+    pub way: Arc<Way>,
+    /// The address a connection counts for in the limits; `None`: it isn't counted. Asked right
+    /// after it was accepted.
+    pub who: Arc<Counted>,
+    /// For the guests of a hosted world: they have few connections each and in all (and none of
+    /// the other entrances'), take a seat ([`Control::set_seats`]), can be removed, and their
+    /// developer lines are not passed on. Plain HTTP, `/health` too, gets no answer.
+    pub guests: bool,
+}
+
+impl Entrance {
+    /// For players who come by address, as at any server.
+    pub fn by_address(listener: TcpListener) -> Self {
+        Self {
+            listener,
+            way: Arc::new(|| Some(Binding::none())),
+            who: Arc::new(|peer| limits::counted_address(peer.ip())),
+            guests: false,
+        }
+    }
+}
+
+/// What [`serve_entrances`] serves.
+pub struct Serving {
+    pub entrances: Vec<Entrance>,
+    pub limits: Limits,
+    /// `None`: a plain relay.
+    pub store: Option<store::Store>,
+    /// `None`: as many worlds as people name.
+    pub only: Option<OnlyWorld>,
+    pub control: Control,
+}
+
+/// Several listeners on the same worlds; else as [`serve`]. All other `serve_*` end here.
+pub async fn serve_entrances(s: Serving, shutdown: impl Future<Output = ()>) -> anyhow::Result<()> {
+    let Serving {
+        entrances,
+        limits,
+        store,
+        only,
+        control,
+    } = s;
     let store = store.map(Arc::new);
-    let hub = Arc::new(Hub::limited(store.clone(), &limits));
+    let hub = Arc::new(Hub::limited(store.clone(), &limits, only, control));
     if let Some(store) = &store {
         let weak = Arc::downgrade(&hub);
         store.on_written(move |w| {
@@ -154,65 +217,52 @@ pub async fn serve_bound(
         });
     }
     let (stop_tx, stop_rx) = watch::channel(false);
-    let mut door = Door::new(hub.clone(), limits, way, stop_rx);
-    let mut tasks = JoinSet::new();
+    let common = Room::new(limits.max_connections, limits.connections_per_address);
+    let mut doors = Vec::new();
+    for e in entrances {
+        info!(addr = %e.listener.local_addr()?, guests = e.guests, "relay listening");
+        let room = if e.guests {
+            Room::new(limits::GUESTS, limits::PER_GUEST)
+        } else {
+            common.clone()
+        };
+        let rules = Rules {
+            hub: hub.clone(),
+            limits,
+            way: e.way,
+            guests: e.guests,
+            stop: stop_rx.clone(),
+        };
+        doors.push(Door::new(rules, e.who, room).run(e.listener));
+    }
+    // (In this task and not in ones of their own: whoever drops the server drops all of it.)
+    let doors = futures_util::future::join_all(doors);
     let mut upkeep = tokio::time::interval(UPKEEP);
     upkeep.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
     let mut expiry = tokio::time::interval(EXPIRY);
-    // Accepting failed (and how often in a row): not again before then.
-    let (mut failures, mut pause) = (0, tokio::time::Instant::now());
-    let mut failed = Rarely::default();
-    info!(addr = %listener.local_addr()?, "relay listening");
-    tokio::pin!(shutdown);
+    tokio::pin!(shutdown, doors);
     loop {
         tokio::select! {
             _ = &mut shutdown => break,
-            accepted = async {
-                tokio::time::sleep_until(pause).await;
-                listener.accept().await
-            } => {
-                let (stream, peer) = match accepted {
-                    Ok(v) => {
-                        failures = 0;
-                        v
-                    }
-                    Err(e) => {
-                        // (Out of file descriptors every try fails at once: without a pause
-                        // this would take a whole core and fill the log.)
-                        pause = tokio::time::Instant::now() + limits::accept_pause(failures);
-                        failures += 1;
-                        if let Some(times) = failed.count(Instant::now()) {
-                            warn!(times, "accept failed: {e}");
-                        }
-                        continue;
-                    }
-                };
-                door.enter(&mut tasks, stream, peer);
+            // (They only end when told to: here there are none.)
+            _ = &mut doors => {
+                shutdown.await;
+                doors.set(futures_util::future::join_all(Vec::new()));
+                break;
             }
             _ = upkeep.tick(), if store.is_some() => hub.upkeep(),
             _ = expiry.tick(), if store.is_some() => {
                 let hub = hub.clone();
                 tokio::spawn(async move { hub.expire().await });
             }
-            // Reap finished connection tasks so the set does not grow forever.
-            Some(_) = tasks.join_next(), if !tasks.is_empty() => {}
         }
     }
-    drop(listener);
-    let open = tasks.len();
-    info!(open, players = hub.player_count(), "shutting down");
+    info!(players = hub.player_count(), "shutting down");
+    // What has changed is on its way to the disk while the last ones hear their goodbye.
+    hub.upkeep();
     stop_tx.send(true).ok();
-    let drained = tokio::time::timeout(SHUTDOWN_GRACE, async {
-        while tasks.join_next().await.is_some() {}
-    })
-    .await;
-    if drained.is_err() {
-        warn!(
-            left = tasks.len(),
-            "connections still open after the grace period; dropping them"
-        );
-        tasks.shutdown().await;
-    }
+    doors.await;
+    hub.control().ended();
     if let Some(store) = store {
         hub.upkeep();
         // Every file is tried once more, however long the disk takes over it: what is given up
@@ -229,55 +279,127 @@ pub async fn serve_bound(
     Ok(())
 }
 
-/// Where connections come in.
-struct Door {
+/// Connections there is room for: in all, and from one address.
+#[derive(Clone)]
+struct Room {
+    max: usize,
+    each: usize,
+    slots: Arc<tokio::sync::Semaphore>,
+    places: Places,
+}
+
+impl Room {
+    fn new(max: usize, each: usize) -> Self {
+        Self {
+            max,
+            each,
+            slots: Arc::new(tokio::sync::Semaphore::new(max.max(1))),
+            places: Places::new(each),
+        }
+    }
+}
+
+/// What holds for every connection of an entrance.
+#[derive(Clone)]
+struct Rules {
     hub: Arc<Hub>,
     limits: Limits,
     way: Arc<Way>,
+    guests: bool,
     stop: watch::Receiver<bool>,
-    slots: Arc<tokio::sync::Semaphore>,
-    places: Places,
+}
+
+/// Where connections come in.
+struct Door {
+    rules: Rules,
+    who: Arc<Counted>,
+    room: Room,
     /// Refused: too many in all, and from one address.
     full: Rarely,
     crowded: Rarely,
 }
 
 impl Door {
-    fn new(hub: Arc<Hub>, limits: Limits, way: Arc<Way>, stop: watch::Receiver<bool>) -> Self {
+    fn new(rules: Rules, who: Arc<Counted>, room: Room) -> Self {
         Self {
-            hub,
-            limits,
-            way,
-            stop,
-            slots: Arc::new(tokio::sync::Semaphore::new(limits.max_connections.max(1))),
-            places: Places::new(&limits),
+            rules,
+            who,
+            room,
             full: Rarely::default(),
             crowded: Rarely::default(),
         }
     }
 
+    /// Lets people in until the server stops, then waits for the last to go.
+    async fn run(mut self, listener: TcpListener) {
+        let mut stop = self.rules.stop.clone();
+        let mut tasks = JoinSet::new();
+        // Accepting failed (and how often in a row): not again before then.
+        let (mut failures, mut pause) = (0, tokio::time::Instant::now());
+        let mut failed = Rarely::default();
+        loop {
+            let accepted = tokio::select! {
+                _ = stop.wait_for(|s| *s) => break,
+                accepted = async {
+                    tokio::time::sleep_until(pause).await;
+                    listener.accept().await
+                } => accepted,
+                // Reap finished connection tasks so the set does not grow forever.
+                Some(_) = tasks.join_next(), if !tasks.is_empty() => continue,
+            };
+            match accepted {
+                Ok((stream, peer)) => {
+                    failures = 0;
+                    self.enter(&mut tasks, stream, peer);
+                    // (A crowd at this entrance doesn't keep the others from being looked at.)
+                    tokio::task::yield_now().await;
+                }
+                Err(e) => {
+                    // (Out of file descriptors every try fails at once: without a pause this
+                    // would take a whole core and fill the log.)
+                    pause = tokio::time::Instant::now() + limits::accept_pause(failures);
+                    failures += 1;
+                    if let Some(times) = failed.count(Instant::now()) {
+                        warn!(times, "accept failed: {e}");
+                    }
+                }
+            }
+        }
+        drop(listener);
+        let drained = tokio::time::timeout(SHUTDOWN_GRACE, async {
+            while tasks.join_next().await.is_some() {}
+        })
+        .await;
+        if drained.is_err() {
+            warn!(
+                left = tasks.len(),
+                "connections still open after the grace period; dropping them"
+            );
+            tasks.shutdown().await;
+        }
+    }
+
     /// Serves `stream` in a task of its own, or closes it if there are too many.
     fn enter(&mut self, tasks: &mut JoinSet<()>, stream: TcpStream, peer: SocketAddr) {
-        let Some(place) = self.places.take(limits::counted_address(peer.ip())) else {
+        let counted = (self.who)(peer);
+        let Some(place) = self.room.places.take(counted) else {
             if let Some(times) = self.crowded.count(Instant::now()) {
-                let max = self.limits.connections_per_address;
+                let max = self.room.each;
                 warn!(%peer, max, times, "too many connections from one address; refusing");
             }
             return;
         };
-        let Ok(slot) = self.slots.clone().try_acquire_owned() else {
+        let Ok(slot) = self.room.slots.clone().try_acquire_owned() else {
             if let Some(times) = self.full.count(Instant::now()) {
-                let max = self.limits.max_connections;
+                let max = self.room.max;
                 warn!(%peer, max, times, "connection limit reached; refusing");
             }
             return;
         };
-        let (hub, stop, way) = (self.hub.clone(), self.stop.clone(), self.way.clone());
-        let limits = self.limits;
+        let rules = self.rules.clone();
         tasks.spawn(async move {
             let _held = (slot, place);
-            let done = handle_connection(hub, stream, peer, stop, limits, &*way);
-            if let Err(e) = done.await {
+            if let Err(e) = handle_connection(rules, stream, peer, counted).await {
                 debug!(%peer, "connection ended with error: {e:#}");
             }
         });
@@ -418,15 +540,17 @@ struct Joined {
 /// Everything from the first byte to the hub's yes (`None`: answered and done). Dropped where it
 /// waits when it takes too long or the server stops, so nothing may wait after `Hub::join`.
 async fn greet(
-    hub: &Arc<Hub>,
+    rules: &Rules,
     stream: TcpStream,
     peer: SocketAddr,
-    way: &Way,
+    from: Option<IpAddr>,
 ) -> anyhow::Result<Option<Joined>> {
+    let (hub, way) = (&rules.hub, &rules.way);
     stream.set_nodelay(true)?;
     let head = tokio::time::timeout(HELLO_TIMEOUT, peek_head(&stream)).await??;
     match classify_request(&head) {
         Probe::WebSocket => {}
+        _ if rules.guests => return Ok(None),
         Probe::Health => {
             let body = format!("ok\nplayers {}\n", hub.player_count());
             return answer_http(stream, "200 OK", &body).await;
@@ -451,6 +575,7 @@ async fn greet(
     let (mut sink, mut source) = ws.split();
 
     // --- Handshake -------------------------------------------------------------------------
+    let mut asked = false;
     let hello = tokio::time::timeout(HELLO_TIMEOUT, async {
         while let Some(frame) = source.next().await {
             match frame? {
@@ -458,7 +583,16 @@ async fn greet(
                 // player should read that, not "connection lost".
                 Message::Binary(bytes) => match hello_version(&bytes) {
                     Some(v) if v != announced_version() => return Ok(Some(Err(v))),
-                    _ => return Ok(Some(Ok((decode::<ClientMsg>(&bytes)?, bytes)))),
+                    _ => match decode::<ClientMsg>(&bytes)? {
+                        // (Once, and not where nobody comes in at the moment.)
+                        ClientMsg::WhichWorld { .. } if !asked && way().is_some() => {
+                            asked = true;
+                            if let Some(b) = encode_server(&hub.the_world()) {
+                                sink.send(Message::Binary(b.into())).await?;
+                            }
+                        }
+                        m => return Ok(Some(Ok((m, bytes)))),
+                    },
                 },
                 Message::Close(_) => return Ok(None),
                 _ => continue,
@@ -490,6 +624,13 @@ async fn greet(
     if !way().is_some_and(|w| w.accepts(&who.binding)) {
         info!(%peer, theirs = ?who.binding, "rejected: not the way into this server");
         return reject(&mut sink, None, RejectReason::WrongWay).await;
+    }
+    let world = normalize_world_code(&world);
+    if hub.is_elsewhere(&world) {
+        // (Before anything is asked, made or looked up: whether it exists, or once did, can't be
+        // told from the answer.)
+        info!(%peer, "rejected: not the world that is here");
+        return reject(&mut sink, None, RejectReason::NotJoined).await;
     }
     // (From here on `coop_protocol::secure` says what happens and why.)
     let mut channel = None;
@@ -526,11 +667,15 @@ async fn greet(
     let (mut seal, open) = channel.map(|c| (c.seal, c.open)).unzip();
     appearance.sanitize();
     let outbox = Arc::new(Outbox::default());
-    let world = normalize_world_code(&world);
     let name = normalize_player_name(&name);
     let password = Some(who.password.0).filter(|p| !p.is_empty());
     let key_hash = who.key.map(|k| k.hash());
-    let from = limits::counted_address(peer.ip());
+    if rules.guests
+        && let Some(why) = hub.control().refusal(key_hash.as_ref())
+    {
+        info!(%peer, ?why, "rejected");
+        return reject(&mut sink, seal.as_mut(), why).await;
+    }
     let Some(wait) = hub.join_wait(from) else {
         anyhow::bail!("too many joins from this address");
     };
@@ -572,6 +717,7 @@ async fn greet(
             key_hash,
             character: who.character,
             transcript,
+            guest: rules.guests.then_some(peer),
         };
         match hub.join(
             &world,
@@ -581,6 +727,11 @@ async fn greet(
             new_password,
         ) {
             Ok(id) => break id,
+            // The last place went to somebody else meanwhile, or the host was quick.
+            Err(hub::JoinError::Guest(why)) => {
+                info!(%peer, ?why, "rejected");
+                return reject(&mut sink, seal.as_mut(), why).await;
+            }
             // Put away, or given a password, since it was opened: once more.
             Err(e) if tries < 10 => {
                 debug!(%world, "join again: {e:?}");
@@ -602,15 +753,15 @@ async fn greet(
 }
 
 async fn handle_connection(
-    hub: Arc<Hub>,
+    rules: Rules,
     stream: TcpStream,
     peer: SocketAddr,
-    mut stop: watch::Receiver<bool>,
-    limits: Limits,
-    way: &Way,
+    from: Option<IpAddr>,
 ) -> anyhow::Result<()> {
+    let greeting = greet(&rules, stream, peer, from);
+    let (hub, limits, mut stop) = (rules.hub.clone(), rules.limits, rules.stop.clone());
     let joined = tokio::select! {
-        joined = tokio::time::timeout(HANDSHAKE_TIMEOUT, greet(&hub, stream, peer, way)) => joined??,
+        joined = tokio::time::timeout(HANDSHAKE_TIMEOUT, greeting) => joined??,
         _ = stop.wait_for(|s| *s) => return Ok(()),
     };
     let Some(joined) = joined else {
@@ -737,7 +888,7 @@ async fn handle_connection(
             };
             match msg {
                 ClientMsg::Leave => break,
-                ClientMsg::Hello { .. } => {}
+                ClientMsg::Hello { .. } | ClientMsg::WhichWorld { .. } => {}
                 ClientMsg::Event(e) if bytes.len() > limits::max_event_bytes(&e) => {
                     debug!(
                         player = id.0,
@@ -759,8 +910,13 @@ async fn handle_connection(
     hub.leave(&world, id);
     outbox.close();
     // (Whoever is gone takes nothing more, and would hold the connection for good.)
-    if tokio::time::timeout(LAST_WORDS, &mut writer).await.is_err() {
-        writer.abort();
+    tokio::select! {
+        _ = &mut writer => {}
+        () = tokio::time::sleep(LAST_WORDS) => writer.abort(),
+        () = async {
+            stop.wait_for(|s| *s).await.ok();
+            tokio::time::sleep(LAST_WORDS_TO_GUESTS).await;
+        }, if rules.guests => writer.abort(),
     }
     info!(player = id.0, %world, "left");
     result
@@ -783,12 +939,26 @@ mod tests {
     impl Far {
         async fn new(limits: Limits) -> Self {
             let (stop, stopped) = watch::channel(false);
-            let hub = Arc::new(Hub::limited(None, &limits));
-            let way: Arc<Way> = Arc::new(|| Some(Binding::none()));
+            let hub = Hub::limited(None, &limits, None, Control::default());
+            let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+            let Entrance {
+                listener,
+                way,
+                who,
+                guests,
+            } = Entrance::by_address(listener);
+            let rules = Rules {
+                hub: Arc::new(hub),
+                limits,
+                way,
+                guests,
+                stop: stopped,
+            };
+            let room = Room::new(limits.max_connections, limits.connections_per_address);
             Self {
-                door: Door::new(hub, limits, way, stopped),
+                door: Door::new(rules, who, room),
                 tasks: JoinSet::new(),
-                listener: TcpListener::bind("127.0.0.1:0").await.unwrap(),
+                listener,
                 _stop: stop,
             }
         }

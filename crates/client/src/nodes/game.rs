@@ -2017,7 +2017,7 @@ impl Game {
             | ServerMsg::MarketNews(_)
             | ServerMsg::ChestLog { .. }) => self.store_on_msg(s, msg),
             // Answered by the network thread (`net.rs`).
-            ServerMsg::Prove { .. } => {}
+            ServerMsg::Prove { .. } | ServerMsg::TheWorld { .. } => {}
             // Unpacked by the network thread (`net.rs`).
             ServerMsg::Bundle { .. } => {}
             ServerMsg::AuthorityChanged { authority } => {
