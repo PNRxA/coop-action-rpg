@@ -247,6 +247,28 @@ impl MagicSession {
             .chain(wisp)
     }
 
+    /// Where burning ground lies: ours, or friend `of`'s.
+    pub(super) fn hearths(&self, of: Option<PlayerId>) -> Vec<V2> {
+        match of {
+            None => self.smoulders.iter().map(|s| s.pos).collect(),
+            Some(id) => self
+                .friends
+                .get(&id)
+                .map(|f| f.smoulders.iter().map(|s| s.pos).collect())
+                .unwrap_or_default(),
+        }
+    }
+
+    /// Foe `id` takes a light of ours now (one that no focus of ours lit): it counts as ours.
+    pub(super) fn lights(&mut self, id: EntityId, now: f32) -> bool {
+        if self.rest.get(&id).is_some_and(|t| *t > now) {
+            return false;
+        }
+        let secs = magic::magic(WeaponClass::Wisplamp).map_or(5.0, |d| d.limn.secs);
+        self.mine.insert(id, secs + 1.0);
+        true
+    }
+
     /// An ability of ours went off: it draws glow off.
     pub(super) fn ability_cast(&mut self) {
         if let Some(d) = self.def() {
@@ -1157,6 +1179,9 @@ impl Game {
             return;
         }
         let me = s.player.bind().chest();
+        if s.named.worn.has(crate::logic::named::Power::HandMeDown) {
+            Self::magic_hand_down(s);
+        }
         let enemies = &s.enemies;
         s.magic.knots.retain_mut(|k| {
             k.left -= dt;
@@ -1166,6 +1191,50 @@ impl Game {
             });
             k.left > 0.0 && near
         });
+    }
+
+    /// Hand-Me-Down: the knots of who fell go to the nearest foe that has none.
+    fn magic_hand_down(s: &mut Session) {
+        let up = |id: u32| {
+            let e = s.enemies.get(&EntityId(id))?.bind();
+            e.alive().then(|| e.center())
+        };
+        let fallen: Vec<u32> = magic::knotted(&s.magic.knots)
+            .into_iter()
+            .map(|(id, _)| id)
+            .filter(|id| up(*id).is_none())
+            .collect();
+        for id in fallen {
+            let Some(from) = s.enemies.get(&EntityId(id)).map(|e| e.bind().center()) else {
+                continue;
+            };
+            let me = s.player.bind().feet();
+            let next = s
+                .enemies
+                .iter()
+                .filter_map(|(o, e)| {
+                    let e = e.bind();
+                    let d = (e.center() - from).length();
+                    let free = !s.magic.knots.iter().any(|k| k.foe == o.0);
+                    (e.alive()
+                        && free
+                        && e.brain().shootable(e.feet(), me)
+                        && d <= crate::logic::named::fight::HAND_DOWN)
+                        .then(|| (*o, d, e.center()))
+                })
+                .min_by(|a, b| a.1.total_cmp(&b.1));
+            let Some((to, _, at)) = next else {
+                continue;
+            };
+            for k in s.magic.knots.iter_mut().filter(|k| k.foe == id) {
+                k.foe = to.0;
+            }
+            godot_print!("[named] knots handed down e={id} -> e={}", to.0);
+            s.magic.fx.bind_mut().pluck(from, at);
+            audio::play_at(ev::KNOT_TIE, at);
+            Self::magic_send_lit(s, 0, V2::ZERO, Some(EntityId(id)), Lit::Out as u8);
+            Self::magic_send_lit(s, 0, at, Some(to), Lit::Knot as u8 | 4 << 4);
+        }
     }
 
     /// Needles and coals in the air; ours against foes and enemy projectiles.
@@ -1390,6 +1459,7 @@ impl Game {
         let (damage, weapon_knock, crit) = self.roll_hit(s);
         let (damage, more_knock, status) =
             self.kit_blow_worth(s, damage, crit, false, b.special, false, b.worth);
+        let (damage, crit) = self.named_blow(s, eid, damage, crit, b.special, None, b.air, b.worth);
         let status = b.status.or(status).or_else(|| {
             if b.worth >= 1.0 {
                 self.prof_coating_hit(s)
@@ -1591,9 +1661,11 @@ impl Game {
         Self::magic_rest(s, id);
         s.magic.fx.bind_mut().once("limn_strike", "", at);
         audio::play_at(ev::LIMN_STRIKE, at);
-        if s.magic.mine.remove(&id).is_some()
-            && let Some(d) = s.magic.def()
-        {
+        let ours = s.magic.mine.remove(&id).is_some();
+        if ours {
+            self.named_light_struck(s);
+        }
+        if ours && let Some(d) = s.magic.def() {
             let more = 100 + s.kit.relics.limn_pct;
             s.magic.focus.vent(d.glow.strike_vent * more as f32 / 100.0);
             godot_print!("[magic] our light on e={} struck out", id.0);
@@ -2058,7 +2130,7 @@ fn brighter(damage: i32, more: i32) -> i32 {
 
 /// A hit's status with the caster's mark on it; `more`: what the caster's relics add to the blow
 /// that strikes the light out (it rides in the high half of the stacks, in tens).
-fn limning(status: Option<HitStatus>, more: i32) -> HitStatus {
+pub(super) fn limning(status: Option<HitStatus>, more: i32) -> HitStatus {
     let mut st = status.unwrap_or_else(no_status);
     st.status |= LIMNS;
     st.stacks = st.stacks.min(15) | ((more / 10).clamp(0, 15) as u8) << 4;

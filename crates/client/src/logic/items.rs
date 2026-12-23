@@ -8,7 +8,8 @@
 //! unlocks `850 + n`, potions `900 + n`, materials `950 + n`; professions (`godot/data/
 //! professions.json`): gathered materials `1000-1099`, refined `1100-1199`, meals `1200-1299`,
 //! tonics / coatings / bombs `1300-1349`, recipe notes `1350-1399`, crafted weapons `1400-1499`,
-//! crafted armour `1500-1599`; what only mini-bosses leave `1601-1616` (`logic/mini_gear.rs`). Equippable items for an
+//! crafted armour `1500-1599`; what only mini-bosses leave `1601-1616` (`logic/mini_gear.rs`),
+//! named gear from `1701` (`logic/named/`). Equippable items for an
 //! appearance slot show the part variant with the same number (weapon 103 shows `weapon_03`).
 //!
 //! An [`Item`] is a definition id plus per-instance rolls: rarity, item level and affixes.
@@ -90,6 +91,10 @@ impl ItemDef {
 
     /// The item level a new one has in the hands of a character of `level`.
     pub fn made_at(&self, level: u16) -> u16 {
+        if super::named::of(self.id).is_some() {
+            // (Their tables are written for the best forged level; they come at any.)
+            return level.max(self.level_req).max(1);
+        }
         level.max(self.level_req).max(self.base_level).max(1)
     }
 
@@ -778,6 +783,7 @@ pub fn item_def(id: DefId) -> Option<&'static ItemDef> {
         .or_else(|| super::kit::kit_item_def(id))
         .or_else(|| super::prof::prof_item_def(id))
         .or_else(|| super::mini_gear::of(id).map(|g| &g.def))
+        .or_else(|| super::named::of(id).map(|p| &p.def))
 }
 
 /// Icon atlas key (`assets/ui/ui.json`) for items whose icon isn't derived from their look or
@@ -831,7 +837,8 @@ pub fn icon_hint(id: DefId) -> Option<&'static str> {
         _ => {
             return super::prof::prof()
                 .icon(id)
-                .or_else(|| super::mini_gear::of(id).map(|g| g.icon));
+                .or_else(|| super::mini_gear::of(id).map(|g| g.icon))
+                .or_else(|| super::named::of(id).map(|p| p.icon));
         }
     })
 }
@@ -1003,6 +1010,10 @@ impl Item {
         let mut s = StatBlock::of(def.base)
             .scaled(rarity_base_pct(self.rarity))
             .scaled_ratio(level_pct(self.ilvl), level_pct(def.base_level));
+        if super::named::of(self.def).is_some() {
+            // (Written for the best forged tier's level: before that, as far on as the forge is.)
+            s = s.scaled(super::named::forge_pct(self));
+        }
         for a in &self.affixes {
             s.add_stat(a.stat, a.value);
         }
@@ -1154,6 +1165,16 @@ pub fn in_words(name: String, r: Rarity) -> String {
 /// Tooltip text for `item`: name, type, requirement, stats, and a comparison against `equipped`
 /// (the item currently worn in the same slot, if any).
 pub fn tooltip(item: &Item, equipped: Option<&Item>, combat_level: u16) -> Vec<(String, Tone)> {
+    tooltip_with(item, equipped, combat_level, None)
+}
+
+/// [`tooltip`] for somebody who wears these named pieces: how far each set is.
+pub fn tooltip_with(
+    item: &Item,
+    equipped: Option<&Item>,
+    combat_level: u16,
+    worn: Option<&super::named::Worn>,
+) -> Vec<(String, Tone)> {
     let mut out = Vec::new();
     let Some(def) = item.def() else {
         out.push(("Unknown item".to_owned(), Tone::Bad));
@@ -1198,6 +1219,9 @@ pub fn tooltip(item: &Item, equipped: Option<&Item>, combat_level: u16) -> Vec<(
             }
             if let Some(line) = super::mini_gear::twist_line(item.def) {
                 out.push((line, Tone::Good));
+            }
+            for (line, on) in super::named::lines(item.def, worn) {
+                out.push((line, if on { Tone::Good } else { Tone::Dim }));
             }
             if let Some(eq) = equipped {
                 let theirs = eq.stats();

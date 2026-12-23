@@ -145,6 +145,11 @@ impl Cooldowns {
     pub fn clear(&mut self) {
         self.left.clear();
     }
+
+    /// Everything comes round `secs` sooner.
+    pub fn sooner(&mut self, secs: f32) {
+        self.tick(secs);
+    }
 }
 
 /// Checks and pays for a cast (kindle spent, cooldown started). `busy` = the caster can't act
@@ -249,6 +254,13 @@ impl Shot {
         s.returning = true;
         s.pierce = true;
         s.solid = false;
+        s
+    }
+
+    /// Only the way back of a boomerang: from `pos` (`to` from the owner) straight home.
+    pub fn homing(pos: V2, to: V2, speed: f32, radius: f32, hit: HitInfo) -> Self {
+        let mut s = Self::boomerang(pos, to, speed, to.length().max(24.0), radius, hit);
+        s.age = s.life * 0.5;
         s
     }
 
@@ -372,6 +384,8 @@ pub struct Decoy {
     pub pos: V2,
     pub secs: f32,
     pub radius: f32,
+    /// Bosses and mini-bosses don't fall for it.
+    pub small: bool,
 }
 
 impl Decoy {
@@ -502,6 +516,7 @@ pub fn cast_effects(
                 pos: feet + fwd * 20.0,
                 secs: def.secs,
                 radius: def.radius,
+                small: false,
             });
         }
     }

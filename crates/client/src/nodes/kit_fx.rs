@@ -54,7 +54,7 @@ pub struct FxRing {
 }
 
 /// The effect sheets of each ability, class special and relic wave (areas: from the bottom up).
-const ART: [(&str, &[&str]); 20] = [
+const ART: [(&str, &[&str]); 29] = [
     ("cinder_bolt", &["ability_cinder_bolt"]),
     ("rootquake", &["ability_rootquake"]),
     ("gyre_cut", &["ability_gyre_cut"]),
@@ -81,6 +81,16 @@ const ART: [(&str, &[&str]); 20] = [
     ("Staff", &["special_ember_burst"]),
     ("wave", &["brim_wave"]),
     ("cast", &["cast_gather"]),
+    // Named gear (`logic/named/fight.rs`, `sign`).
+    ("named_shade_cut", &["named_shade_cut"]),
+    ("named_quake", &["named_quake"]),
+    ("named_axe", &["named_axe"]),
+    ("named_knock", &["named_knock"]),
+    ("named_shell_burst", &["named_shell_burst"]),
+    ("named_feathers", &["named_feathers"]),
+    ("named_glint", &["named_glint"]),
+    ("named_echo", &["named_echo"]),
+    ("shot_arrow", &["shot_arrow"]),
 ];
 
 /// The sheets of ability `id`, of a weapon class's special (by its name), of the relic wave
@@ -96,6 +106,20 @@ pub fn art_secs(art: &[&str]) -> f32 {
         .filter(|d| !d.looping)
         .map(|d| d.duration())
         .fold(0.0, f32::max)
+}
+
+/// One cell of any effect sheet, put down as it is (named gear).
+#[derive(Debug, Clone, Copy)]
+pub struct Loose {
+    pub key: &'static str,
+    pub at: V2,
+    pub left: bool,
+    pub age: f32,
+    /// This frame, instead of the one by its age.
+    pub frame: Option<u32>,
+    pub alpha: f32,
+    /// Behind the characters.
+    pub back: bool,
 }
 
 /// Everything to draw this frame.
@@ -114,6 +138,7 @@ pub struct KitFrame {
     pub shells: Vec<V2>,
     /// The quarry of an elite hunt: above its head.
     pub quarry: Option<V2>,
+    pub loose: Vec<Loose>,
     pub time: f32,
 }
 
@@ -199,7 +224,20 @@ impl KitFx {
             .done();
     }
 
+    fn draw_loose(&mut self, f: &KitFrame, back: bool) {
+        for l in f.loose.iter().filter(|l| l.back == back) {
+            let put = Put {
+                flip: l.left,
+                ..alpha(l.alpha)
+            };
+            self.cell(l.key, "", l.at, put, |d| {
+                l.frame.unwrap_or_else(|| d.frame_at(l.age))
+            });
+        }
+    }
+
     fn draw_back(&mut self, f: &KitFrame) {
+        self.draw_loose(f, true);
         for r in &f.rings {
             let put = Put {
                 tint: r.color,
@@ -273,6 +311,7 @@ impl KitFx {
     }
 
     fn draw_front(&mut self, f: &KitFrame) {
+        self.draw_loose(f, false);
         for s in &f.shots {
             let put = if s.dir.y.abs() > s.dir.x.abs() {
                 Put {

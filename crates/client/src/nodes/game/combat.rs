@@ -453,6 +453,10 @@ impl Game {
                 Some(st) => Some(st),
                 None => self.prof_coating_hit(s),
             };
+            // Named gear (`game/named.rs`).
+            let air = !s.player.bind().on_floor();
+            let (damage, crit) = self.named_blow(s, eid, damage, crit, heavy, Some(dir), air, 1.0);
+            let status = self.named_status(s, eid, dir, heavy, status);
             let damage = self.test_hit_mul(damage);
             let mut knock = s.combat.knockback(dir, facing, crit, weapon_knock) * combo_knock;
             let damage = if heavy {
@@ -726,6 +730,9 @@ impl Game {
     ) -> bool {
         // (Taken now: a blow that doesn't land must not name the next one.)
         let cause = std::mem::take(&mut s.combat.hurt_cause);
+        if source.is_some() {
+            self.named_dodged(s, cause);
+        }
         if !s.combat.vitals.is_alive()
             || !s.player.bind().alive()
             || self.rpg.peaceful
@@ -743,6 +750,13 @@ impl Game {
         let raw = (raw * (100 - s.skills.aura_in.defence_pct.clamp(0, 50)) / 100).max(1);
         // The Sounding: Glass Lantern.
         let raw = (raw * Self::sounding_taken_pct(s) / 100).max(1);
+        let (raw, knock) = match source {
+            Some(_) => (
+                self.named_guarded(s, raw),
+                if Self::named_stands(s) { 0.0 } else { knock },
+            ),
+            None => (raw, knock),
+        };
         // Defence from the RPG stats (CombatProfile::damage_taken), then shells / the locket.
         let amount = self.character.combat().damage_taken(raw);
         let harm = Harm::of(source);
@@ -959,15 +973,18 @@ impl Game {
                 .map(|(t, a)| (*t, *a))
                 .unzip();
             // Lures: enemies near a decoy chase it instead of the players.
-            let decoys = s.kit.decoys();
+            let mut decoys = s.kit.decoys();
+            decoys.extend(Self::named_lures(s));
             for (id, e) in s.enemies.iter_mut() {
-                let (feet, speed) = {
+                let (feet, speed, big) = {
                     let e = e.bind();
-                    (e.feet(), e.statuses.speed_mul())
+                    let d = e.brain().def;
+                    let big = d.is_boss() || d.is_mini();
+                    (e.feet(), e.statuses.speed_mul(), big)
                 };
                 let lured: Vec<V2> = decoys
                     .iter()
-                    .filter(|d| d.pulls(feet))
+                    .filter(|d| d.pulls(feet) && !(d.small && big))
                     .map(|d| d.pos)
                     .take(1)
                     .collect();
@@ -2071,7 +2088,10 @@ impl Game {
             GameEvent::EnemyTelegraph { .. }
             | GameEvent::ProjectileFired { .. }
             | GameEvent::EnemyCue { .. } => self.enc_handle_event(s, from, event),
-            GameEvent::PlayerHurt { amount, .. } => {
+            GameEvent::PlayerHurt { amount, source, .. } => {
+                if source.is_some() {
+                    self.named_shares(s, from, amount);
+                }
                 if let Some(r) = s.remotes.get_mut(&from) {
                     r.bind_mut().flash(fb.flash_time);
                     let feet = r.bind().feet();
@@ -2129,7 +2149,9 @@ impl Game {
                     let max = s.player.bind().max_hp;
                     // Relic: get up stronger.
                     let hp = revive_hp(max, &s.combat.tuning.coop)
-                        + max * s.kit.relics.revive_hp_pct.max(0) / 100;
+                        + max * s.kit.relics.revive_hp_pct.max(0) / 100
+                        + Self::named_got_up(s, from, max);
+                    let hp = hp.min(max);
                     s.player.bind_mut().revive_in_place(hp);
                     s.combat.reviving_me.clear();
                     let feet = s.player.bind().feet();

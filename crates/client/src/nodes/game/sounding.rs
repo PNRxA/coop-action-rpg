@@ -234,6 +234,10 @@ impl Game {
             s.toast(format!("Title unlocked: {name}"));
             self.econ_mark_dirty();
         }
+        if due && r.depth >= crate::logic::named::source::SOUNDING_FROM {
+            let at = s.player.bind().feet();
+            self.named_try(s, crate::logic::named::source::Source::Sounding, 1, at);
+        }
         self.save_character_now();
     }
 

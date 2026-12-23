@@ -66,6 +66,8 @@ pub struct MoveParams {
     pub wall_jump_push: f32,
     /// Dashes allowed per airtime (1 + relics).
     pub air_dashes: u8,
+    /// Gliding (Jump held in a fall): seconds a flight, 0 = not at all.
+    pub glide_secs: f32,
     /// Assist option (`logic/assist.rs`): factor (1..=3) on the player's own timing windows:
     /// late and early jumps, early attacks, combos, a dash's protection, how long a down-slash
     /// finds something to bounce off and any slash strikes shots down. No speed or height.
@@ -111,10 +113,14 @@ impl Default for MoveParams {
             wall_jump: false,
             wall_jump_push: 175.0,
             air_dashes: 1,
+            glide_secs: 0.0,
             timing: 1.0,
         }
     }
 }
+
+/// Fastest fall while gliding (px/s).
+pub const GLIDE_FALL: f32 = 45.0;
 
 /// One tick of player intent.
 #[derive(Debug, Clone, Copy, Default, PartialEq)]
@@ -183,6 +189,9 @@ pub struct Controller {
     dash_cd: f32,
     air_dashes_left: u8,
     air_jumps_left: u8,
+    /// What is left of this flight's glide, and whether we glide now.
+    glide_t: f32,
+    gliding: bool,
     wall_lock_t: f32,
     /// Combo position of the current swing (0-based) and the window to chain the next one.
     combo_step: u8,
@@ -266,6 +275,8 @@ impl Controller {
             dash_cd: 0.0,
             air_dashes_left: params.air_dashes,
             air_jumps_left: params.air_jumps,
+            glide_t: 0.0,
+            gliding: false,
             wall_lock_t: 0.0,
             combo_step: 0,
             combo_t: 0.0,
@@ -316,6 +327,17 @@ impl Controller {
     /// Whether loose weight works for a swing now (the Plumb Bob), falling at `fall` px/s.
     pub fn swings(&self, fall: f32) -> bool {
         weight::swings(self.place_weight, fall)
+    }
+
+    /// Hanging from paper wings.
+    pub fn is_gliding(&self) -> bool {
+        self.gliding
+    }
+
+    /// The dash is there again at once, in the air too (one more).
+    pub fn refresh_dash(&mut self) {
+        self.dash_cd = 0.0;
+        self.air_dashes_left = self.air_dashes_left.max(1);
     }
 
     pub fn is_dashing(&self) -> bool {
@@ -423,6 +445,7 @@ impl Controller {
         p.gravity *= self.weight;
         p.max_fall *= weight::fall_share(self.weight);
         let mut ev = StepEvents::default();
+        self.gliding = false;
 
         for t in [
             &mut self.coyote_t,
@@ -457,6 +480,7 @@ impl Controller {
             self.coyote_t = p.coyote_time * p.timing;
             self.air_dashes_left = p.air_dashes;
             self.air_jumps_left = p.air_jumps;
+            self.glide_t = p.glide_secs;
             if vel.y >= 0.0 {
                 self.jumping = false;
             }
@@ -666,6 +690,18 @@ impl Controller {
         if self.hang_t > 0.0 && vel.y > 0.0 {
             vel.y = vel.y.min(30.0);
         }
+        // Paper wings: hold Jump in a fall.
+        if self.glide_t > 0.0
+            && input.jump_held
+            && !input.down
+            && !contacts.on_floor
+            && !swimming
+            && vel.y > GLIDE_FALL
+        {
+            self.glide_t -= dt;
+            self.gliding = true;
+            vel.y = approach(vel.y, GLIDE_FALL, 2400.0 * dt).max(GLIDE_FALL);
+        }
         // Water: float up to the surface, sink while holding Down, fall softly. A jump ends in
         // it once the body stops rising (also with Jump still held).
         if swimming && vel.y >= 0.0 {
@@ -820,6 +856,7 @@ impl Controller {
                 vel.y = -self.params.pogo_velocity;
                 self.jumping = false;
                 self.air_dashes_left = self.params.air_dashes;
+                self.glide_t = self.params.glide_secs;
                 self.dash_cd = 0.0;
             }
             AttackDir::Up => {}

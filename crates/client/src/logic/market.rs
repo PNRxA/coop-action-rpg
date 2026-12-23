@@ -17,6 +17,8 @@ pub enum MarketError {
     NoItem,
     /// Never for sale.
     Bound,
+    /// Named gear is given, not sold.
+    Named,
     /// Whoever gets it would refuse it (`logic/plausible.rs`).
     Strange,
     /// An active quest (its name) still needs this many of them.
@@ -36,6 +38,10 @@ impl std::fmt::Display for MarketError {
         match self {
             MarketError::NoItem => write!(f, "nothing there"),
             MarketError::Bound => write!(f, "that stays with you"),
+            MarketError::Named => write!(
+                f,
+                "named gear isn't for sale: trade it face to face, or leave it as a gift"
+            ),
             MarketError::Strange => {
                 write!(f, "no other game would take that, so it stays with you")
             }
@@ -140,6 +146,13 @@ pub fn can_part(c: &Character, slot: usize, count: u16) -> Result<(), MarketErro
 /// [`can_part`], and there is a place on the stall (`listed`: how many are taken).
 pub fn can_list(c: &Character, slot: usize, count: u16, listed: usize) -> Result<(), MarketError> {
     can_part(c, slot, count)?;
+    let named = c
+        .bag
+        .get(slot)
+        .is_some_and(|it| super::named::of(it.def).is_some());
+    if named && !balance().market.named {
+        return Err(MarketError::Named);
+    }
     if listed >= MAX_LISTINGS_EACH {
         return Err(MarketError::StallFull(MAX_LISTINGS_EACH));
     }

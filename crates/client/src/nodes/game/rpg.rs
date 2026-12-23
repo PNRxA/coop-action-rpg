@@ -275,6 +275,7 @@ impl Game {
                 p.hp = (p.hp + amount).min(p.max_hp);
                 let feet = p.feet();
                 drop(p);
+                self.named_drank(s, pct);
                 crate::nodes::audio::play(crate::logic::audio::ev::HEAL);
                 s.combat.fx.bind_mut().sparkle(feet);
                 s.skills.trainer.healed(pct as f32, false);

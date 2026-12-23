@@ -242,6 +242,9 @@ impl Game {
             let id = key.to_owned();
             self.challenges_deed(s, &crate::logic::challenges::Deed::Named { id });
         }
+        if real {
+            self.named_after_kill(s, key, true, pos);
+        }
         self.stash_test_mini(spoils.first && real);
         self.save_both();
         self.stash_test_mini(false);

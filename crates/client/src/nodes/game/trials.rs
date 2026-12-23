@@ -1806,6 +1806,8 @@ impl Game {
                         featured: room.is_featured(week).then_some(week),
                     };
                     self.challenges_deed(s, &clear);
+                    let at = s.player.bind().feet();
+                    self.named_try(s, crate::logic::named::source::Source::Trials, 1, at);
                     let r = rec.reward;
                     let best = self.character.trials.best(room.kind).map_or(0, |b| b.score);
                     lines.push((

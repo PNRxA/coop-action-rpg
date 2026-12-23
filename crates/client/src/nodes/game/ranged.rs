@@ -22,6 +22,7 @@ use crate::logic::kit::kit;
 use crate::logic::kit::relic::Bonuses;
 use crate::logic::math::{Rect, V2};
 use crate::logic::movement::MoveInput;
+use crate::logic::named::{Power, Worn, fight};
 use crate::logic::quests::QuestEvent;
 use crate::logic::quests::data::Action;
 use crate::logic::ranged::{
@@ -176,10 +177,22 @@ impl RangedSession {
     }
 
     /// Gear, skills or relics changed (`kit_refresh`).
-    pub(super) fn retune(&mut self, class: Option<WeaponClass>, b: &Bonuses) {
+    pub(super) fn retune(&mut self, class: Option<WeaponClass>, b: &Bonuses, worn: &Worn) {
         self.tuned = class
             .and_then(|c| crate::logic::ranged_build::tuned(c, b))
-            .map(Rc::new);
+            .map(|mut d| {
+                if worn.has(Power::RunningRepairs) {
+                    d.refill_secs *= 100.0 / fight::REPAIRS_PCT as f32;
+                }
+                Rc::new(d)
+            });
+    }
+
+    /// An arrow that hit nobody is back (named gear).
+    pub(super) fn home_again(&mut self) {
+        if self.class == Some(WeaponClass::Bow) && self.shooter.quiver.give(1) > 0 {
+            audio::play(ev::QUIVER_REFILL);
+        }
     }
 
     /// A ranged weapon is in hand.
@@ -418,7 +431,8 @@ impl Game {
             }
         }
         s.ranged.class = class;
-        s.ranged.retune(class, &self.character.bonuses());
+        let worn = self.character.named_worn();
+        s.ranged.retune(class, &self.character.bonuses(), &worn);
         s.ranged.shooter = Shooter::new(self.character.combat().weapon.combo);
         audio::set_loop("sling_whirl_me", ev::SLING_WHIRL, None, true);
         let mut p = s.player.bind_mut();
@@ -490,7 +504,15 @@ impl Game {
         if e.empty && !self.opts.bot {
             audio::play(ev::QUIVER_EMPTY);
         }
-        if e.refilled {
+        // Running Repairs: a dash cranks it.
+        let cranked = out.events.dashed
+            && s.named.worn.has(Power::RunningRepairs)
+            && class == WeaponClass::Arbalest
+            && s.ranged.shooter.quiver.give(1) > 0;
+        if cranked {
+            godot_print!("[named] Running Repairs");
+        }
+        if e.refilled || cranked {
             audio::play(if class == WeaponClass::Arbalest {
                 ev::ARBALEST_READY
             } else {
@@ -919,6 +941,9 @@ impl Game {
                         };
                         s.ranged.fx.bind_mut().puff("stone_skip", row, l.f.pos);
                         audio::play_at(ev::STONE_SKIP, l.f.pos);
+                        if l.mine && !l.f.shard {
+                            self.named_skipped(s, l.f.pos);
+                        }
                     }
                     Step::Hit => break Some(End::Solid),
                     Step::Spent => break Some(End::Spent),
@@ -1009,7 +1034,14 @@ impl Game {
         let heavy = f.full && !l.paid.replace(true);
         let (damage, weapon_knock, crit) = self.roll_hit(s);
         let (damage, more_knock, status) = self.kit_blow(s, damage, crit, false, heavy, l.last);
+        let worth = if f.shard { 0.4 } else { 1.0 };
+        let (damage, crit) = self.named_blow(s, eid, damage, crit, f.full, None, l.air, worth);
         let status = status.or_else(|| self.prof_coating_hit(s));
+        let status = if heavy {
+            self.named_limns(s, eid, status)
+        } else {
+            status
+        };
         let mut pct = ranged::damage_pct(def, l.draw, l.fleet, l.reach, f.travelled, f.bounces);
         let mut status = status;
         if f.full {
@@ -1021,7 +1053,12 @@ impl Game {
                 .as_ref()
                 .and_then(|r| ability::resolve_status(r, s.kit.caster.attack, &s.kit.relics))
             {
-                status = Some(super::kit::to_hit_status(st, sp.stacks));
+                let own = super::kit::to_hit_status(st, sp.stacks);
+                status = if heavy {
+                    self.named_limns(s, eid, Some(own))
+                } else {
+                    Some(own)
+                };
             }
         }
         if f.shard {
@@ -1140,6 +1177,13 @@ impl Game {
     /// A shot is over: what it leaves, and (ours) word to the others.
     fn ranged_end(&mut self, s: &mut Session, l: &Live, how: End) {
         let (pos, dir) = (l.f.pos, l.f.vel);
+        if l.mine
+            && l.f.class == WeaponClass::Bow
+            && matches!(how, End::Solid | End::Spent)
+            && l.hits.borrow().is_empty()
+        {
+            self.named_homesick(s, pos);
+        }
         if l.mine && !l.f.shard {
             s.send(ClientMsg::Event(GameEvent::ShotEnded {
                 seq: l.seq,

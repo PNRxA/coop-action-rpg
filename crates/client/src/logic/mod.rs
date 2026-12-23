@@ -62,6 +62,7 @@ pub mod minis;
 pub mod monkey;
 pub mod movement;
 pub mod music;
+pub mod named;
 pub mod nameplates;
 pub mod online;
 pub mod online_page;

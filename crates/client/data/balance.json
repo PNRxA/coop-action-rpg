@@ -85,7 +85,7 @@
   "market": {
     "suggest_pct": 80,
     "max_times_worth": 20, "max_price_floor": 1000,
-    "bound": []
+    "bound": [], "named": false
   },
   "bounties": {
     "offers_per_day": 3,

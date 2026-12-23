@@ -124,6 +124,9 @@ pub struct MarketCfg {
     /// Items that can't be put up at all.
     #[serde(default)]
     pub bound: Vec<DefId>,
+    /// Whether named gear may be put up (it can always be traded, given and left in the chest).
+    #[serde(default)]
+    pub named: bool,
 }
 
 /// One weighted material table.
