@@ -507,8 +507,8 @@ pub const BOSS_FIGHTS: [BossFight; 5] = [
         shots: 1.03,
         swing_kit: 0.33,
         shot_kit: 0.34,
-        casts: 1.03,
-        cast_kit: 0.34,
+        casts: 1.00,
+        cast_kit: 0.16,
     },
     BossFight {
         key: "kilnwraith",
@@ -516,8 +516,8 @@ pub const BOSS_FIGHTS: [BossFight; 5] = [
         shots: 0.8,
         swing_kit: 0.23,
         shot_kit: 0.28,
-        casts: 0.80,
-        cast_kit: 0.28,
+        casts: 0.56,
+        cast_kit: 0.13,
     },
     BossFight {
         key: "soughmother",
@@ -525,8 +525,8 @@ pub const BOSS_FIGHTS: [BossFight; 5] = [
         shots: 0.63,
         swing_kit: 0.17,
         shot_kit: 0.09,
-        casts: 0.63,
-        cast_kit: 0.09,
+        casts: 0.66,
+        cast_kit: 0.08,
     },
     BossFight {
         key: "falselight",
@@ -534,8 +534,8 @@ pub const BOSS_FIGHTS: [BossFight; 5] = [
         shots: 0.90,
         swing_kit: 0.23,
         shot_kit: 0.27,
-        casts: 0.90,
-        cast_kit: 0.27,
+        casts: 0.62,
+        cast_kit: 0.12,
     },
     // (Its open eye is in it: a blade is at it three times as hard now and then.)
     BossFight {
@@ -544,8 +544,8 @@ pub const BOSS_FIGHTS: [BossFight; 5] = [
         shots: 0.89,
         swing_kit: 0.24,
         shot_kit: 0.26,
-        casts: 0.89,
-        cast_kit: 0.26,
+        casts: 0.76,
+        cast_kit: 0.14,
     },
 ];
 
@@ -584,7 +584,7 @@ const CASTS: [(WeaponClass, [CastPlay; 3]); 3] = [
                 pour: 86.0,
             },
             CastPlay {
-                lands: 1.65,
+                lands: 1.82,
                 lag: 0.2,
                 stands: 1.0,
                 catches: 0.9,
@@ -592,7 +592,7 @@ const CASTS: [(WeaponClass, [CastPlay; 3]); 3] = [
                 pour: 86.0,
             },
             CastPlay {
-                lands: 1.6,
+                lands: 1.74,
                 lag: 0.2,
                 stands: 1.0,
                 catches: 0.9,
@@ -644,7 +644,7 @@ const CASTS: [(WeaponClass, [CastPlay; 3]); 3] = [
             CastPlay {
                 lands: 0.84,
                 lag: 0.15,
-                stands: 0.75,
+                stands: 0.68,
                 catches: 0.75,
                 airborne: 0.2,
                 pour: 80.0,
@@ -652,7 +652,7 @@ const CASTS: [(WeaponClass, [CastPlay; 3]); 3] = [
             CastPlay {
                 lands: 0.8,
                 lag: 0.15,
-                stands: 0.7,
+                stands: 0.65,
                 catches: 0.7,
                 airborne: 0.2,
                 pour: 80.0,
@@ -857,8 +857,10 @@ fn tended(
 /// for the same weapon damage on paper (`foe_dps`). (What a shooter saves on the way from foe to
 /// foe is not in it, see docs/RANGED.md.)
 const ZONE_SHOTS: f64 = 1.15;
-/// The same for the focuses (with what they do to others nearby in it).
-const ZONE_CASTS: f64 = 1.0;
+/// The same for the focuses (wisplamp, spindle, censer), with what they do to others nearby in
+/// it: a burst among several, echoes, foes that share a fire. (The pilot's harm per second was 1.29,
+/// 1.29 and 1.07 of the blade's over four zones, single runs +-30%: these lie on the careful side.)
+const ZONE_CASTS: [f64; 3] = [1.35, 1.1, 0.95];
 /// Abilities and statuses in zones against the perfect bar (as on bosses; not measured apart).
 const ZONE_KIT: f64 = 0.33;
 
@@ -874,14 +876,16 @@ pub fn played(c: &Character, worn: &[u16], key: Option<&str>, stance: Stance) ->
     let b = c.bonuses();
     let o = basic_in(&c, &b, stance);
     let ranged = c.wielded().is_some_and(WeaponClass::is_ranged);
-    let magic = c.wielded().is_some_and(WeaponClass::is_magic);
+    let family = c
+        .wielded()
+        .and_then(|w| WeaponClass::MAGIC.iter().position(|m| *m == w));
     let weapon = o.dps - o.dot;
     let kit = abilities(&c, &b, &o) + o.dot;
     let Some(key) = key else {
-        let share = match (ranged, magic) {
-            (true, _) => ZONE_SHOTS,
-            (_, true) => ZONE_CASTS,
-            _ => 1.0,
+        let share = match family {
+            Some(i) => ZONE_CASTS[i],
+            None if ranged => ZONE_SHOTS,
+            None => 1.0,
         };
         return weapon * share + kit * ZONE_KIT;
     };
@@ -892,7 +896,7 @@ pub fn played(c: &Character, worn: &[u16], key: Option<&str>, stance: Stance) ->
     if ranged {
         let hide = kind_id_for_key(key).map_or(100, |id| enemy_def(id).shot_pct);
         weapon * f.shots * f64::from(hide) / 100.0 + kit * f.shot_kit
-    } else if magic {
+    } else if family.is_some() {
         let hide = kind_id_for_key(key).map_or(100, |id| enemy_def(id).cast_hide());
         weapon * f.casts * f64::from(hide) / 100.0 + kit * f.cast_kit
     } else {

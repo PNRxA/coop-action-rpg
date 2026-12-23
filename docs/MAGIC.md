@@ -30,7 +30,7 @@ knotted foe feels a needle that lands: 40 % of it (the echo). A knot is lost wit
 
 **Censer.** A coal is lobbed; its strike on a foe does 60 % and it drops at the foe's feet. It comes
 to rest on floors and one-way ledges, and from a wall it falls straight down. A smoulder is 52 px
-wide, burns 4.5 s and bites whoever stands in it every 0.5 s for 38 % of a hit, 50 % of that more for
+wide, burns 4.5 s and bites whoever stands in it every 0.5 s for 30 % of a hit, 50 % of that more for
 each further smoulder under the same foe. It doesn't bite through rock. A new one at the limit puts the
 oldest out.
 
@@ -39,21 +39,21 @@ oldest out.
 Casting costs nothing you have to save up. It makes the focus **glow**, 0 to 100, and glow is
 good until it is too much:
 
-- every cast adds glow (needle 9, coal 17, the wisp 20 a second while it is out); from 0.45 s after the
-  last one it cools by 24 a second;
-- from 60 on the focus is **bright** (the gold part of the meter): every cast does 25 % more
+- every cast adds glow (needle 10, coal 17, the wisp 20 a second while it is out); from 0.7 s after the
+  last one it cools by 72 a second;
+- from 60 on the focus is **bright** (the gold part of the meter): every cast does 40 % more
   damage. A needle or a coal is worth what the glow was when it left, a wisp's pass and a smoulder's bite
   what it is at that moment;
 - at 100 it **gutters**: dark for two seconds, no casting. The wisp goes out; knots and smoulders stay.
-  The cast that puts it out still leaves;
-- the special **pours the glow out**: the more there was, the harder it hits (35 % of its strength from an
+  The cast that puts it out still leaves, but a special being charged is lost with the glow;
+- the special **pours the glow out**: the more there was, the harder it hits (20 % of its strength from an
   empty glow, 100 % from a full one, and the bright bonus on top), and it leaves none.
 
 So the choice, all the time: stay in the gold and dance on the edge, or cash it in now.
 
 **Neither quiver nor kindle.** The quiver is the other way round: a store that empties and asks for
 a pause. A focus is never empty; it is the *eager* hand it punishes. Kindle is a third thing: earned by hits,
-spent on abilities. The two meet in one place: casting an **ability draws 20 glow off**. A caster
+spent on abilities. The two meet in one place: casting an **ability draws 12 glow off**. A caster
 with kindle to spend can stay in the gold longer, and an ability also strikes out the lights the focus left
 (below), so the two hands feed each other.
 
@@ -84,14 +84,14 @@ Kindred Strike, the full-health wave relic (once per cast). Never pogo, no defle
 | | Power | Does |
 | --- | --- | --- |
 | Wispburst | 330 | everyone within 40 px of the wisp, not through rock or closed gates |
-| Drawtight | 95 per knot | everyone knotted, from any distance; 15 % more for each further foe on the thread (up to 45 %). Two or more are pulled together, one alone comes to you |
-| Flare-up | 130 | everyone within 36 px of a smoulder; more under several, as the bites; burns (3 s) |
+| Drawtight | 80 per knot | everyone knotted, from any distance; 15 % more for each further foe on the thread (up to 45 %). Two or more are pulled together, one alone comes to you |
+| Flare-up | 140 | everyone within 36 px of a smoulder; more under several, as the bites; burns (3 s) |
 
 ## Limned
 
 Foes struck by a focus are **limned** for 4 s (status 6, a pale mark over the head). The next
 blow that is *not* a focus's strikes the light out: a friend's blade or shot, or any ability, yours too. That blow does
-**60 %** more, and the caster's glow cools by 15. For 1.5 s after that the foe can't be limned again. Damage
+**60 %** more, and the caster's glow cools by 8. For 1.5 s after that the foe can't be limned again. Damage
 over time neither limns nor strikes.
 
 - Alone it is a reason to use abilities: cast, then Cinder Bolt.

@@ -1152,6 +1152,19 @@ fn the_model_says_what_the_pilot_measured() {
     says_what_was_measured(WeaponClass::RANGED, MEASURED);
 }
 
+/// The same for the focuses (docs/MAGIC.md).
+#[test]
+fn the_model_says_what_the_pilot_measured_of_magic() {
+    const MEASURED: [(&str, [f64; 3]); 5] = [
+        ("colossus", [0.84, 0.98, 0.96]),
+        ("kilnwraith", [0.84, 0.95, 1.00]),
+        ("soughmother", [1.09, 1.04, 0.62]),
+        ("falselight", [0.92, 0.85, 0.97]),
+        ("counterpoise", [0.93, 0.86, 0.99]),
+    ];
+    says_what_was_measured(WeaponClass::MAGIC, MEASURED);
+}
+
 fn says_what_was_measured(family: [WeaponClass; 3], measured_shares: [(&str, [f64; 3]); 5]) {
     let shares = boss_shares(family);
     let mean = |v: &[f64]| v.iter().sum::<f64>() / v.len() as f64;
@@ -1254,11 +1267,15 @@ fn the_gold_is_where_to_be() {
 }
 
 /// `cargo test -p coop-client --lib focus_shares_on_paper -- --ignored --nocapture`: what
-/// `BOSS_FIGHTS`' `casts` and `cast_kit` are the shares of, to calibrate them after measuring.
+/// `BOSS_FIGHTS`' `casts` and `cast_kit` are the shares of (weapon, kit, relics worn), and the
+/// blade's DPS as played, to calibrate them after measuring.
 #[test]
 #[ignore = "prints numbers for docs/MAGIC.md, \"Measuring again\""]
 fn focus_shares_on_paper() {
     for (key, _, level) in model::bosses() {
+        let c = model::typical(level);
+        let blade = model::played(&c, &model::best_relics(&c), Some(&key), model::Stance::Boss);
+        eprintln!("{key} blade {blade:.0}");
         for class in WeaponClass::MAGIC {
             let mut c = model::typical_with(level, class);
             c.kit.relics = model::best_relics(&c)
