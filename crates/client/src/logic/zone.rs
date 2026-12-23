@@ -764,6 +764,8 @@ impl ZoneDef {
             }
         }
         z.exits.clear();
+        // (A mini-boss belongs to its zone, not to what is built from it.)
+        z.miniboss = None;
         z.resume = None;
         z.id = id.to_owned();
         z.name = name.to_owned();

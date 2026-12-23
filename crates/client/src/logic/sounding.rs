@@ -779,6 +779,7 @@ mod tests {
                 }
             }
             assert!(line_feet(&z).is_some());
+            assert!(z.miniboss.is_none(), "{}", z.id);
             let enemies = z.enemy_spawners();
             if r.is_landing() {
                 assert!(enemies.is_empty(), "landings are quiet");
