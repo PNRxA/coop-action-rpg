@@ -1098,7 +1098,7 @@ impl Game {
                 "[net] connecting to {u} world '{world_code}' (zone '{}')",
                 zone.zone_id
             );
-            NetClient::connect(
+            NetClient::connect_as(
                 u.clone(),
                 ClientMsg::Hello {
                     version: PROTOCOL_VERSION,
@@ -1107,6 +1107,7 @@ impl Game {
                     appearance: look.clone(),
                     who,
                 },
+                self.player_key.map(|k| k.for_world(&world_code)),
             )
         });
 
@@ -1720,6 +1721,8 @@ impl Game {
             | ServerMsg::Market(_)
             | ServerMsg::MarketNews(_)
             | ServerMsg::ChestLog { .. }) => self.store_on_msg(s, msg),
+            // Answered by the network thread (`net.rs`).
+            ServerMsg::Prove { .. } => {}
             // Unpacked by the network thread (`net.rs`).
             ServerMsg::Bundle { .. } => {}
             ServerMsg::AuthorityChanged { authority } => {

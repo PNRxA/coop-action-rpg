@@ -18,7 +18,7 @@ use coop_protocol::{
 };
 use serde::{Deserialize, Serialize};
 
-use super::core::{Applied, Core, MAX_GOODS_BYTES, Who};
+use super::core::{Applied, Core, MAX_PARCEL_BYTES, Who};
 
 /// `Core::market`.
 #[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
@@ -130,7 +130,7 @@ impl Core {
         if all.len() >= MAX_LISTINGS
             || all.iter().filter(|l| l.seller == who.player).count() >= MAX_LISTINGS_EACH
             || self.market.bytes() + item.len() + 64 > MAX_LISTING_BYTES
-            || self.goods_bytes() + item.len() + 64 > MAX_GOODS_BYTES
+            || self.goods_bytes() + item.len() + 64 > MAX_PARCEL_BYTES
         {
             return Err(StoreRefusal::Full);
         }

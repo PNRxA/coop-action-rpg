@@ -361,6 +361,28 @@ async fn handle_connection(
     else {
         return reject(&mut sink, RejectReason::NotJoined).await;
     };
+    if let Some(key) = &who.key {
+        // Is it theirs? (A key alone could be another's, heard at another server.)
+        let mut nonce = [0u8; 32];
+        getrandom::fill(&mut nonce)?;
+        if let Some(b) = encode_server(&ServerMsg::Prove { nonce }) {
+            sink.send(Message::Binary(b.into())).await?;
+        }
+        let answer = tokio::time::timeout(HELLO_TIMEOUT, async {
+            while let Some(frame) = source.next().await {
+                if let Message::Binary(b) = frame? {
+                    return Ok(decode::<ClientMsg>(&b).ok());
+                }
+            }
+            Ok::<_, anyhow::Error>(None)
+        })
+        .await??;
+        let code = normalize_world_code(&world);
+        if !matches!(answer, Some(ClientMsg::Proof(p)) if key.proves(&nonce, &code, &p)) {
+            info!(%peer, "rejected: no proof of the key");
+            return reject(&mut sink, RejectReason::NotJoined).await;
+        }
+    }
     appearance.sanitize();
     let outbox = Arc::new(Outbox::default());
     let world = normalize_world_code(&world);

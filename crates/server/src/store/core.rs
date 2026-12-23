@@ -40,6 +40,15 @@ pub const ANSWERING_CHARACTERS: usize = 32;
 /// sent all of it).
 pub const MAX_SHARED_FROM_ONE: usize = 40;
 pub const MAX_SHARED_BYTES: usize = 256 * 1024;
+/// Of those, what parcels may take (the rest is always free for trades), what shared
+/// containers may, and what one player may lay down.
+pub const MAX_PARCEL_BYTES: usize = MAX_GOODS_BYTES / 4 * 3;
+pub const MAX_SHARED_TOTAL: usize = MAX_GOODS_BYTES / 2;
+pub const MAX_BYTES_FROM_ONE: usize = 256 * 1024;
+/// Trades of one player waiting for the other side.
+pub const MAX_OPEN_TRADES: usize = 8;
+/// Deliveries confirmed with one message (a client remembers no more).
+pub const MAX_CONFIRMED: usize = 256;
 /// Answers remembered per character, for requests that come again. A client has at most a few
 /// requests open and repeats the oldest first, so an open one is never that far back.
 pub const ANSWERS: usize = 256;
@@ -248,7 +257,11 @@ impl Core {
                 done.places.push(to);
             }
             StoreOp::Trade { trade, peer, want } => {
-                if trade == 0 || peer.is_none() || peer == who.player || !want.fits() {
+                if trade == 0
+                    || peer == who.player
+                    || !want.fits()
+                    || !self.players.contains_key(&peer)
+                {
                     return Err(StoreRefusal::Invalid);
                 }
                 self.can_deliver(who)?;
@@ -326,8 +339,21 @@ impl Core {
                 .then_some(StoreRefusal::Full),
         }
         .or_else(|| {
-            (self.goods_bytes() + bytes_of(&held.goods) + held.note.len() > MAX_GOODS_BYTES)
-                .then_some(StoreRefusal::Full)
+            let new = bytes_of(&held.goods) + held.note.len();
+            let parcels = |pick: &dyn Fn(&Place, &Held) -> bool| {
+                let all = self
+                    .places
+                    .iter()
+                    .flat_map(|(p, v)| v.iter().map(move |h| (p, h)));
+                all.filter(|(p, h)| pick(p, h))
+                    .map(|(_, h)| bytes_of(&h.goods) + h.note.len())
+                    .sum::<usize>()
+            };
+            let shared = |p: &Place| matches!(p, Place::Shared(_));
+            let full = self.goods_bytes() + new > MAX_PARCEL_BYTES
+                || parcels(&|_, h| h.from == held.from) + new > MAX_BYTES_FROM_ONE
+                || (shared(to) && parcels(&|p, _| shared(p)) + new > MAX_SHARED_TOTAL);
+            full.then_some(StoreRefusal::Full)
         });
         if let Some(why) = refusal {
             return Err((held, why));
@@ -367,7 +393,10 @@ impl Core {
             .values()
             .flatten()
             .map(|h| bytes_of(&h.goods) + h.note.len());
-        let trades = self.trades.iter().map(|t| bytes_of(&t.give));
+        let trades = self
+            .trades
+            .iter()
+            .map(|t| bytes_of(&t.give) + bytes_of(&t.want));
         let on_the_way = self
             .players
             .values()
@@ -473,7 +502,9 @@ impl Core {
             .iter()
             .position(|t| t.trade == side.trade && t.player == side.peer && t.peer == side.player)
         else {
-            if self.goods_bytes() + bytes_of(&side.give) > MAX_GOODS_BYTES {
+            let open = self.trades.iter().filter(|t| t.player == side.player);
+            let size = bytes_of(&side.give) + bytes_of(&side.want);
+            if open.count() >= MAX_OPEN_TRADES || self.goods_bytes() + size > MAX_GOODS_BYTES {
                 return Err(StoreRefusal::Full);
             }
             self.trades.push(side);
@@ -584,24 +615,28 @@ impl Core {
         true
     }
 
-    /// Forgets the player away longest of those who left nothing behind. (Nobody who sent a
-    /// request lately: their client may repeat it, and it must not be carried out twice.)
+    /// Forgets a player who left nothing behind: first of all one who only looked in (or a
+    /// client that made up a key to fill the list), else the one away longest. Nobody who sent
+    /// a request lately: their client may repeat it, and it must not be carried out twice.
     fn forget_one(&mut self, now: u64, online: impl Fn(PublicId) -> bool) -> bool {
-        let oldest = self
+        const DAY: u64 = 86_400;
+        let brief = |p: &Player| p.last_seen < p.first_seen + 600;
+        let gone = self
             .players
             .iter()
             .filter(|(id, p)| {
+                let quiet = if brief(p) { DAY } else { 30 * DAY };
                 p.deliveries.is_empty()
-                    && (p.answers.is_empty() || p.last_seen + 30 * 86_400 < now)
+                    && (p.answers.is_empty() || p.last_seen + quiet < now)
                     && !online(**id)
                     && **id != self.founder
                     && !self.places.contains_key(&Place::Player(**id))
                     && !self.trades.iter().any(|t| t.player == **id)
                     && !self.market.needs(**id)
             })
-            .min_by_key(|(_, p)| p.last_seen)
+            .min_by_key(|(_, p)| (!brief(p), p.last_seen))
             .map(|(id, _)| *id);
-        match oldest {
+        match gone {
             Some(id) => {
                 self.market.tills.remove(&id);
                 self.players.remove(&id).is_some()

@@ -532,6 +532,9 @@ impl Game {
                     nonce: e.nonce,
                 },
             );
+            let coins = e.gave_coins.max(e.got_coins);
+            let moved = coins > 0 || !e.gave.is_empty() || !e.got.is_empty();
+            self.trade_reward(s, &e.peer_name, moved);
             s.coop.trade.crash_test("committed");
         }
         if let Some(e) = &r.aborted {
@@ -590,10 +593,13 @@ impl Game {
         );
         s.toast(format!("Traded with {}", d.name));
         audio::play(crate::logic::audio::ev::TRADE_DONE);
+    }
+
+    /// What a trade with `name` earns, once it is certain (the goods may still be on their way).
+    fn trade_reward(&mut self, s: &mut Session, name: &str, moved: bool) {
         s.quests.push(crate::logic::quests::QuestEvent::Trade);
         // Kinship once per partner (no farming by passing an item back and forth).
-        let moved = !d.gave.0.is_empty() || !d.got.0.is_empty() || d.gave.1 > 0 || d.got.1 > 0;
-        let xp = s.coop.trade.xp.xp_for(d.name, moved);
+        let xp = s.coop.trade.xp.xp_for(name, moved);
         if xp > 0.0 {
             self.skills_flat(s, crate::logic::skills::xp::ids::KINSHIP, xp);
         }
@@ -689,6 +695,10 @@ impl Game {
         answer: &StoreAnswer,
     ) {
         if matches!(answer, StoreAnswer::Done) {
+            let name = s.coop.trade.settling.name_of(id);
+            let name = name.unwrap_or_else(|| Self::trade_partner(s, who).1);
+            self.trade_reward(s, &name, !gave.is_empty() || !want.is_empty());
+            self.save_character_soon();
             let over = match s.coop.trade.settling.on_done(id) {
                 News::Over(t) => t,
                 News::Half => {

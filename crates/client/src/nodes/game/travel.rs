@@ -1054,6 +1054,9 @@ impl Game {
                 self.enc_roll_elites(s);
             } else {
                 self.zone_memory_apply(s, &zw.entities, zw.empty_secs);
+                // Their health may be that of foes for a party that left all at once: scale
+                // them anew for who is here (the next tick does).
+                s.combat.scale_players = 0;
             }
             for e in s.enemies.values_mut() {
                 e.bind_mut().take_over();
@@ -1747,10 +1750,16 @@ impl Game {
         let now = Time::singleton().get_ticks_msec() as f64 / 1000.0;
         let (mut dead, mut back) = (0, 0);
         let mut abandoned = false;
+        let mut others = Vec::new();
         for st in snap {
             self.dev_adopt_enemy(s, st);
             if let Some(e) = s.enemies.get_mut(&st.id) {
                 let mut e = e.bind_mut();
+                if e.kind() != st.kind {
+                    // The level has changed since (a newer game): not this foe's state.
+                    others.push(st.id);
+                    continue;
+                }
                 e.apply_state(now, st);
                 if e.brain().rest_pending() {
                     e.return_now();
@@ -1766,6 +1775,9 @@ impl Game {
                     abandoned = true;
                 }
             }
+        }
+        for id in others {
+            self.enc_on_respawn(s, id);
         }
         if abandoned {
             Self::enc_clear_minions(s);

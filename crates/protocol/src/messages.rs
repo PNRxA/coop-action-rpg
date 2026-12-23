@@ -11,7 +11,7 @@ use crate::appearance::Appearance;
 use crate::items::Rarity;
 use crate::market::{ChestLine, MarketNews, MarketView};
 use crate::store::{
-    Delivery, Held, Identity, Place, PublicId, StoreAnswer, StoreInfo, StoreReq, WorldPage,
+    Delivery, Held, Identity, Place, Proof, PublicId, StoreAnswer, StoreInfo, StoreReq, WorldPage,
     ZoneMemo,
 };
 
@@ -829,6 +829,8 @@ pub enum ClientMsg {
     KnockStored { owner: PublicId },
     /// Who belongs to this world? Answered with `ServerMsg::WorldPage`.
     AskWorld,
+    /// The answer to `ServerMsg::Prove`, right after the `Hello`.
+    Proof(Proof),
     // ---- Protocol v22: the market and the chest (`market.rs`) ----
     /// Look at the market: answered with `ServerMsg::Market` now and, with `watch`, on every
     /// change until the next `MarketLook` without.
@@ -913,6 +915,11 @@ pub enum ServerMsg {
         reason: u8,
     },
     WorldPage(WorldPage),
+    /// To a `Hello` with a key, before anything else: sign this
+    /// ([`crate::PlayerKey::prove`]) and send `ClientMsg::Proof`.
+    Prove {
+        nonce: [u8; 32],
+    },
     // ---- Protocol v22: the market and the chest (`market.rs`) ----
     Market(MarketView),
     /// Something of yours was sold, or (on joining) had been sold while you were away.

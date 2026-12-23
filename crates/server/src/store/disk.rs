@@ -62,24 +62,35 @@ pub fn write(path: &Path, contents: &[u8]) -> io::Result<()> {
         let _ = fs::remove_file(&tmp);
         return Err(e);
     }
-    if path.exists() {
-        keep_old(path);
+    // The version to be replaced, under a name of its own until the new one is in place (so a
+    // rename that fails again and again doesn't push the older backups out).
+    let old = with_suffix(path, ".old");
+    let had_one = path.exists();
+    if had_one {
+        link(path, &old);
     }
     fs::rename(&tmp, path)?;
     sync_dir(dir);
+    // (Windows doesn't wait for the disk with a rename, but does when the file is flushed.)
+    #[cfg(windows)]
+    File::options().write(true).open(path)?.sync_all()?;
+    if had_one {
+        keep_old(path, &old);
+    }
     Ok(())
 }
 
-/// Before `path` is replaced: keeps it as `.prev` and now and then in the ring. Backups are
-/// links where the file system has them (no copying, no space for the same bytes twice), and
-/// their failing never keeps the new version from being written.
-fn keep_old(path: &Path) {
-    let link = |to: &Path| {
-        let _ = fs::remove_file(to);
-        if fs::hard_link(path, to).is_err() {
-            let _ = fs::copy(path, to);
-        }
-    };
+/// `to` becomes another name of `from`, or a copy where the file system has no links. Backups
+/// failing never keeps a new version from being written.
+fn link(from: &Path, to: &Path) {
+    let _ = fs::remove_file(to);
+    if fs::hard_link(from, to).is_err() {
+        let _ = fs::copy(from, to);
+    }
+}
+
+/// Keeps the replaced version, `old`, as `.prev` and now and then in the ring.
+fn keep_old(path: &Path, old: &Path) {
     let newest = with_suffix(path, ".1");
     let due = fs::metadata(&newest)
         .and_then(|m| m.modified())
@@ -96,9 +107,9 @@ fn keep_old(path: &Path) {
                 with_suffix(path, &format!(".{}", n + 1)),
             );
         }
-        link(&newest);
+        link(old, &newest);
     }
-    link(&with_suffix(path, ".prev"));
+    let _ = fs::rename(old, with_suffix(path, ".prev"));
 }
 
 #[derive(Debug)]
@@ -180,25 +191,28 @@ fn set_aside(path: &Path) {
 }
 
 /// Whether an unreadable version of `path` was set aside.
-pub fn was_set_aside(path: &Path) -> bool {
+pub fn was_set_aside(path: &Path) -> io::Result<bool> {
     let Some(name) = path.file_name().and_then(|n| n.to_str()) else {
-        return false;
+        return Ok(false);
     };
     let broken = format!("{name}.");
-    fs::read_dir(path.parent().unwrap_or(Path::new(".")))
-        .into_iter()
-        .flatten()
-        .flatten()
-        .any(|e| {
-            e.file_name()
-                .to_str()
-                .is_some_and(|n| n.starts_with(&broken) && n.contains(".broken-"))
-        })
+    let entries = match fs::read_dir(path.parent().unwrap_or(Path::new("."))) {
+        Err(e) if e.kind() == io::ErrorKind::NotFound => return Ok(false),
+        entries => entries?,
+    };
+    for e in entries {
+        let name = e?.file_name();
+        let name = name.to_string_lossy();
+        if name.starts_with(&broken) && name.contains(".broken-") {
+            return Ok(true);
+        }
+    }
+    Ok(false)
 }
 
 /// Deletes `path` and its backups (not what was set aside).
 pub fn remove(path: &Path) -> io::Result<()> {
-    for s in [".prev", ".1", ".2", ".3", ".tmp"] {
+    for s in [".prev", ".1", ".2", ".3", ".tmp", ".old"] {
         let _ = fs::remove_file(with_suffix(path, s));
     }
     match fs::remove_file(path) {

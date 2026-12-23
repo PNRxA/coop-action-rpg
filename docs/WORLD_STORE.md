@@ -15,10 +15,10 @@ Every row of the table in [ARCHITECTURE.md](ARCHITECTURE.md#authority-model):
 
 | State | Stored by the server? |
 | --- | --- |
-| Enemies: which are dead or alive, health, elites, position, boss phase; whether a rest called them back | **yes**, per zone. Written when something but their walking changed, at most a second later |
+| Enemies: which are dead or alive, health, elites, position, boss phase; whether a rest called them back | **yes**, per zone. Written when something but their walking changed, about a second later |
 | When a zone emptied | **yes** (a boss's return counts on while the server is down) |
 | The zone's seed (elites, rare foes) and memos (`ZoneMemo`: rare foes, anything a zone needs) | **yes** |
-| Gates, levers, "zone cleared" | **yes**, at once. For good: a rest shuts nothing |
+| Gates, levers, "zone cleared" | **yes**. For good: a rest shuts nothing |
 | Boss arena gate | **yes, but never sealed**: it opens when nobody is left in the zone, and on loading. A boss left mid-fight is whole again after a few seconds alone |
 | Rest | **yes**: what it did to the zones. Renews the foes, seed and `until_rest` memos of empty zones |
 | Known players: name, look, level, title, first and last seen, whom they met | **yes** |
@@ -43,9 +43,12 @@ With `--no-store` nothing is: a world is gone when its last player leaves.
 ## Who is who
 
 - A player's machine makes one random 32-byte key on its first online join and keeps it in
-  `player_key.json` (per `--profile`) next to the saves. It is never logged.
-- `Hello::who.key` carries `PlayerKey::for_world(code)`, a hash of the key and the world's code.
-  So a host learns nothing that opens another world. The server stores only a hash of that.
+  `player_key.json` (per `--profile`) next to the saves. It never leaves the machine and is never
+  logged.
+- From it comes a key pair for each world code (`PlayerKey::for_world`, ed25519). `Hello::who.key` is
+  the public half; the server answers with a fresh random number (`ServerMsg::Prove`) and only
+  somebody who can sign it (`ClientMsg::Proof`) is let in as that player. So what a host learns about
+  its visitors opens nothing anywhere else. The server stores only a hash of the public half.
 - Everybody else sees the `PublicId` made from the stored hash (`PartyMember::who`,
   `Welcome::who`): 64 bits, the same on every visit. `PlayerId` is still per connection.
 - `Hello::who.character` is a random id made once per character and saved with it
@@ -60,6 +63,7 @@ With `--no-store` nothing is: a world is gone when its last player leaves.
 | The whole user folder copied | the same player on both machines; one at a time per character |
 | A client of an older or newer version | refused before anything is read, with the message who must update |
 | A world's folder renamed | its players are strangers there (their keys are made for the old code) |
+| Somebody shows another player's public key | no proof, refused |
 
 ## Custody
 
@@ -130,10 +134,17 @@ text; Reconnect sends it again (`Session::world_typed`). Smoke stage: `world-pag
 - A world is read when somebody comes and leaves memory when everyone has gone and all is written.
 - If the disk refuses, the server keeps relaying, tells the players (`StoreChanged`), takes no new
   goods, and tries again every 5 s.
-- Limits: 256 known players (then the one away longest who has nothing here is forgotten), 256
-  zones (8 MB together), 256 foes and 1024 props per zone, 2 MB of goods, 32 containers of 200 parcels, 100
-  parcels per letter box and 20 of them from one sender, 16 items of 1 KB per parcel, 16 requests
-  per second and player.
+- Zones are looked at once a second and written if something but walking changed, so a crash
+  costs about that much.
+- Limits: 256 known players (when full, one who only looked in is forgotten first, then the one
+  away longest; nobody who has something here). The game's own levels always have a place; other
+  zones (dives, made-up names) share 128 places and 4 MB. 256 foes, 1024 props and 64 memos per zone.
+  2 MB of goods: parcels may use 1.5 MB of it, shared containers 1 MB, one player 256 KB, the rest is
+  kept for trades. 32 containers of 200 parcels, 100 parcels per letter box and 20 of them from one
+  sender, 16 items of 1 KB per parcel, 8 open trades, 16 requests per second and player.
+- A new level goes into `LEVELS` (`crates/protocol/src/lib.rs`); a test says so.
+- A world the host deletes (or lets expire) takes with it what it held. If a trade there was
+  settled and one side never heard, that side's client gives its goods back: they exist twice.
 
 Hosting (where the folder is, backups, moving, deleting): [HOSTING.md](HOSTING.md#worlds-on-disk).
 

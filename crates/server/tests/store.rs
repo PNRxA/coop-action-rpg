@@ -69,9 +69,22 @@ struct Client {
     welcome: Welcome,
 }
 
-fn key(n: u8) -> Option<PlayerKey> {
-    // (A key of the test's own.)
-    Some(PlayerKey([n; 32]).for_world("w"))
+/// Keys of the test's own.
+fn secret(n: u8) -> PlayerKey {
+    PlayerKey([n; 32]).for_world("w")
+}
+
+fn key(n: u8) -> Option<PlayerPublic> {
+    Some(secret(n).public())
+}
+
+/// Signs for whichever of [`secret`] the `Hello` named.
+fn proof_for(hello: &ClientMsg, nonce: &[u8; 32]) -> ClientMsg {
+    let ClientMsg::Hello { world, who, .. } = hello else {
+        panic!("not a hello");
+    };
+    let mine = (0..=255).map(secret).find(|k| Some(k.public()) == who.key);
+    ClientMsg::Proof(mine.unwrap().prove(nonce, &normalize_world_code(world)))
 }
 
 fn hello(name: &str, world: &str, who: Identity) -> ClientMsg {
@@ -101,8 +114,13 @@ impl Client {
                 who: PublicId::NONE,
             },
         };
-        c.send(msg).await;
-        match c.recv().await {
+        c.send(msg.clone()).await;
+        let mut first = c.recv().await;
+        if let ServerMsg::Prove { nonce } = &first {
+            c.send(proof_for(&msg, nonce)).await;
+            first = c.recv().await;
+        }
+        match first {
             ServerMsg::Welcome(w) => {
                 c.welcome = w;
                 Ok(c)
@@ -644,12 +662,7 @@ async fn a_password_keeps_strangers_out() {
     // Nothing on the disk tells a key or the password.
     let mut text = String::new();
     read_all(&dir.0, &mut text);
-    let shown: String = key(1)
-        .unwrap()
-        .0
-        .iter()
-        .map(|b| format!("{b:02x}"))
-        .collect();
+    let shown: String = secret(1).0.iter().map(|b| format!("{b:02x}")).collect();
     assert!(text.contains("key_hash") && !text.contains("sesame") && !text.contains(&shown));
 }
 
@@ -737,6 +750,37 @@ async fn without_a_store_it_is_the_plain_relay() {
     tokio::time::sleep(Duration::from_millis(200)).await;
     let mut b = Client::join(&s, 2).await;
     assert!(b.enter("cave").await.entities.is_empty());
+    s.stop().await;
+}
+
+/// Whoever knows only the public half of a key (any host its player ever visited) is not let in
+/// as that player.
+#[tokio::test]
+async fn a_key_heard_elsewhere_opens_nothing() {
+    let dir = Dir::new("thief");
+    let s = Server::start(Some(&dir.0)).await;
+    let who = Identity {
+        key: key(1),
+        character: 1,
+        ..Default::default()
+    };
+    for proof in [
+        ClientMsg::Proof(secret(2).prove(&[0; 32], "w")),
+        ClientMsg::SetZone { zone: "hub".into() },
+    ] {
+        let (mut ws, _) = connect_async(format!("ws://{}", s.addr)).await.unwrap();
+        for m in [hello("Thief", "w", who.clone()), proof] {
+            let b = encode(&m).unwrap();
+            ws.send(Message::Binary(b.into())).await.unwrap();
+        }
+        let mut last = None;
+        while let Some(Ok(Message::Binary(b))) = ws.next().await {
+            last = Some(decode::<ServerMsg>(&b).unwrap());
+        }
+        assert_eq!(last, Some(ServerMsg::Rejected(RejectReason::NotJoined)));
+    }
+    let mut a = Client::join(&s, 2).await;
+    assert_eq!(a.page().await.players.len(), 1);
     s.stop().await;
 }
 

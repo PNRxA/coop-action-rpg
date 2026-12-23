@@ -34,10 +34,10 @@ use self::disk::{Parsed, ReadError};
 /// Version of the files. A file of an older version is brought up to date on loading
 /// ([`migrate`]); one of a newer version is left alone.
 pub const FORMAT: u32 = 1;
-/// Zones kept per world. (The game has about 60; a stranger's client can name any.)
-pub const MAX_ZONES: usize = 256;
-/// Bytes of zones kept per world, about. (The whole game's come to less than one MB.)
-pub const MAX_ZONE_BYTES: usize = 8 * 1024 * 1024;
+/// Zones kept per world besides the game's own levels: rooms of dives, and whatever names a
+/// stranger's client makes up. And their bytes, about.
+pub const MAX_ZONES: usize = 128;
+pub const MAX_ZONE_BYTES: usize = 4 * 1024 * 1024;
 /// A Sounding dive's rooms are forgotten after this long empty (seconds): dives never return.
 pub const RUN_ZONE_KEPT: u64 = 24 * 60 * 60;
 /// Least time between two writes of one file (requests in between share the next one).
@@ -155,6 +155,8 @@ pub struct Loaded {
     pub core: Core,
     pub zones: Vec<ZoneRecord>,
     pub rooms: Vec<RoomRecord>,
+    /// There was none: it was made just now.
+    pub new: bool,
 }
 
 /// Why a world isn't kept.
@@ -255,6 +257,7 @@ pub struct Store {
     writer: Mutex<Option<std::thread::JoinHandle<()>>>,
     /// Codes of the worlds that have a folder (or are about to).
     worlds: Mutex<HashSet<String>>,
+    seq: std::sync::atomic::AtomicU64,
     /// Held as long as the store lives, so no second server uses the folder.
     _lock: std::fs::File,
 }
@@ -377,6 +380,7 @@ impl Store {
             shared,
             writer: Mutex::new(Some(writer)),
             worlds: Mutex::new(worlds),
+            seq: 1.into(),
             _lock: lock,
             cfg,
         })
@@ -395,6 +399,7 @@ impl Store {
     /// under the hub's lock.
     pub fn load(&self, code: &str) -> Result<Loaded, NotKept> {
         let dir = self.world_dir(code);
+        let mut new = false;
         let core = match disk::read(&FileId::Core.path(&dir), from_json::<Core>) {
             Ok((mut core, _)) => {
                 if core.code != code {
@@ -403,7 +408,10 @@ impl Store {
                 }
                 core
             }
-            Err(ReadError::Missing) if disk::was_set_aside(&FileId::Core.path(&dir)) => {
+            // (Also when the folder can't be looked into: then nothing is known.)
+            Err(ReadError::Missing)
+                if disk::was_set_aside(&FileId::Core.path(&dir)).unwrap_or(true) =>
+            {
                 // Its people and their goods may be saved yet: the host decides.
                 error!(
                     world = code,
@@ -424,6 +432,7 @@ impl Store {
                     return Err(NotKept::Full);
                 }
                 worlds.insert(code.to_owned());
+                new = true;
                 Core {
                     code: code.to_owned(),
                     world_id: random_id(),
@@ -438,9 +447,16 @@ impl Store {
         };
         let mut out = Loaded {
             core,
+            new,
             ..Default::default()
         };
-        for path in files_in(&dir.join("zones")) {
+        let list = |what: &str| {
+            files_in(&dir.join(what)).map_err(|e| {
+                error!(world = code, "world not kept: can't list its {what}: {e}");
+                NotKept::Unreadable
+            })
+        };
+        for path in list("zones")? {
             // (A zone that can't be read starts fresh; the file is set aside.)
             match disk::read(&path, from_json::<ZoneRecord>) {
                 Ok((mut z, _)) => {
@@ -467,7 +483,7 @@ impl Store {
                 Err(e) => error!(file = %path.display(), "zone starts fresh: {e:?}"),
             }
         }
-        for path in files_in(&dir.join("rooms")) {
+        for path in list("rooms")? {
             match disk::read(&path, from_json::<RoomRecord>) {
                 Ok((r, _)) if FileId::Room(r.owner).path(&dir) == path => out.rooms.push(r),
                 Ok(_) => warn!(file = %path.display(), "not a room of this name; ignored"),
@@ -479,6 +495,12 @@ impl Store {
             }
         }
         Ok(out)
+    }
+
+    /// A version number for a file, higher than all before, also those of a world's earlier
+    /// stays in memory (news of an old write must not pass for news of a later one).
+    pub fn next_seq(&self) -> u64 {
+        self.seq.fetch_add(1, std::sync::atomic::Ordering::Relaxed)
     }
 
     /// Queues version `seq` of a file. Returns at once.
@@ -580,22 +602,24 @@ fn folder(code: &str) -> String {
 }
 
 /// The current files in a folder; one of which only a backup is left counts too.
-fn files_in(dir: &Path) -> Vec<PathBuf> {
-    let mut out: Vec<PathBuf> = std::fs::read_dir(dir)
-        .into_iter()
-        .flatten()
-        .flatten()
-        .filter_map(|e| {
-            let name = e.file_name().into_string().ok()?;
-            let stem = name
-                .strip_suffix(".json")
-                .or_else(|| name.strip_suffix(".json.prev"))?;
-            Some(dir.join(format!("{stem}.json")))
-        })
-        .collect();
+fn files_in(dir: &Path) -> std::io::Result<Vec<PathBuf>> {
+    let entries = match std::fs::read_dir(dir) {
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(Vec::new()),
+        entries => entries?,
+    };
+    let mut out = Vec::new();
+    for e in entries {
+        let Ok(name) = e?.file_name().into_string() else {
+            continue;
+        };
+        let stem = name.strip_suffix(".json");
+        if let Some(stem) = stem.or_else(|| name.strip_suffix(".json.prev")) {
+            out.push(dir.join(format!("{stem}.json")));
+        }
+    }
     out.sort();
     out.dedup();
-    out
+    Ok(out)
 }
 
 /// The writer's thread.

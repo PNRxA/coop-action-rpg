@@ -70,6 +70,10 @@ struct Member {
     /// Places whose changes this member hears about (besides their own parcels).
     watching: Vec<Place>,
     watching_market: bool,
+    /// Combat level and title, once told; and whether these or the look are news to the store.
+    level: Option<u16>,
+    title: String,
+    changed: bool,
     /// Store requests left, and when that was counted.
     budget: (f32, Instant),
 }
@@ -100,6 +104,9 @@ struct Zone {
     /// [`Self::essence`] of the version last given to the store, and about how large it was.
     stored: Option<u64>,
     bytes: usize,
+    /// It changed while nobody is in it (they left, a rest renewed it): [`Hub::upkeep`] looks
+    /// at it once more.
+    unsaved: bool,
 }
 
 impl Zone {
@@ -174,6 +181,7 @@ impl Zone {
         self.emptied_at = None;
         self.seed = store::random_id();
         self.memos.retain(|m| !m.until_rest);
+        self.unsaved = true;
     }
 }
 
@@ -186,6 +194,8 @@ struct Kept {
     on_disk: u64,
     /// Messages that may go out once the version they belong to is on the disk.
     waiting: VecDeque<(u64, Effect)>,
+    /// Made just now: its core has never been written.
+    unwritten: bool,
 }
 
 #[derive(Default)]
@@ -212,7 +222,8 @@ struct World {
 }
 
 impl World {
-    fn from_disk(loaded: Result<Loaded, NotKept>) -> Self {
+    /// `seq`: where the versions of its core count from.
+    fn from_disk(loaded: Result<Loaded, NotKept>, seq: u64) -> Self {
         let loaded = match loaded {
             Ok(l) => l,
             Err(why) => {
@@ -234,14 +245,15 @@ impl World {
                 .map(|z| (z.zone.clone(), Zone::from_record(z)))
                 .collect(),
             keeping: Keeping::Kept(Box::new(Kept {
+                unwritten: loaded.new,
                 core: Arc::new(loaded.core),
                 rooms: loaded
                     .rooms
                     .into_iter()
                     .map(|r| (r.owner, r.layout))
                     .collect(),
-                seq: 0,
-                on_disk: 0,
+                seq,
+                on_disk: seq,
                 waiting: VecDeque::new(),
             })),
         }
@@ -269,14 +281,16 @@ impl World {
         if z.stored == Some(essence) {
             return;
         }
-        // (Only a stranger's client gets this far: names and foes of its own making.)
-        let others = self
-            .zones
-            .iter()
-            .filter(|(n, z)| z.stored.is_some() && n.as_str() != zone);
-        let (count, total) = others.fold((0, 0), |(n, b), (_, z)| (n + 1, b + z.bytes));
-        if count >= store::MAX_ZONES || total + bytes > store::MAX_ZONE_BYTES {
-            return;
+        // The game's own zones always have a place. Others (dives, and names a stranger's
+        // client makes up) share what is set aside for them.
+        if !coop_protocol::is_level(zone) {
+            let others = self.zones.iter().filter(|(n, z)| {
+                z.stored.is_some() && n.as_str() != zone && !coop_protocol::is_level(n)
+            });
+            let (count, total) = others.fold((0, 0), |(n, b), (_, z)| (n + 1, b + z.bytes));
+            if count >= store::MAX_ZONES || total + bytes > store::MAX_ZONE_BYTES {
+                return;
+            }
         }
         let Some(z) = self.zones.get_mut(zone) else {
             return;
@@ -285,32 +299,29 @@ impl World {
         z.bytes = bytes;
         let doc = Doc::Zone(Box::new(z.record(zone)));
         store.write(world_code, FileId::Zone(zone.to_owned()), doc, 0);
+        // (A world only nameless clients have been in: it needs its own file all the same.)
+        if self
+            .kept()
+            .is_some_and(|k| std::mem::take(&mut k.unwritten))
+        {
+            self.keep_core(Some(store), world_code, Vec::new());
+        }
     }
 
-    /// Before a zone nobody has been in is added: in a world that has many, the room of a dive
-    /// or trial left longest ago goes (they are made anew for every run), so they never crowd
-    /// out the world's own.
+    /// Before a zone nobody has been in is added: of the zones that aren't the game's own
+    /// levels (rooms of dives, trials and lodgings, made anew for every run; made-up names) the
+    /// one left longest ago goes, if there are many.
     fn make_room(&mut self, store: Option<&Store>, world_code: &str) {
-        if self.zones.len() < store::MAX_ZONES {
+        let extra = |n: &str| !n.is_empty() && !coop_protocol::is_level(n);
+        if self.zones.keys().filter(|n| extra(n)).count() < store::MAX_ZONES {
             return;
         }
         let oldest = self
             .zones
             .iter()
-            .filter(|(n, z)| z.authority.is_none() && (is_run_zone(n) || !store::is_kept_zone(n)))
+            .filter(|(n, z)| z.authority.is_none() && extra(n))
             .min_by_key(|(_, z)| z.emptied_at)
-            .map(|(n, _)| n.clone())
-            // Else one that isn't kept anyway: somebody made up hundreds of names.
-            .or_else(|| {
-                self.zones
-                    .iter()
-                    .find(|(_, z)| {
-                        z.authority.is_none()
-                            && z.stored.is_none()
-                            && matches!(self.keeping, Keeping::Kept(_))
-                    })
-                    .map(|(n, _)| n.clone())
-            });
+            .map(|(n, _)| n.clone());
         let Some(name) = oldest else { return };
         let stored = self.zones.remove(&name).is_some_and(|z| z.stored.is_some());
         if let (true, Some(store)) = (stored, store) {
@@ -318,12 +329,49 @@ impl World {
         }
     }
 
+    /// Writes down what members changed about themselves since the last look: a client that
+    /// changes its look all the time costs one copy of the record a second, not one each time.
+    fn take_notes(&mut self, store: Option<&Store>, world_code: &str) {
+        let mut news = Vec::new();
+        for m in self
+            .members
+            .values_mut()
+            .filter(|m| !m.who.player.is_none())
+        {
+            if std::mem::take(&mut m.changed) {
+                news.push((
+                    m.who.player,
+                    m.info.appearance.clone(),
+                    m.level,
+                    m.title.clone(),
+                ));
+            }
+        }
+        if news.is_empty() {
+            return;
+        }
+        let Some(k) = self.kept() else { return };
+        let core = Arc::make_mut(&mut k.core);
+        for (who, look, level, title) in news {
+            if let Some(p) = core.players.get_mut(&who) {
+                p.look = Some(look);
+                // (None said yet on this visit: what it was.)
+                if let Some(level) = level {
+                    p.level = level;
+                    p.title = title;
+                }
+            }
+        }
+        self.keep_core(store, world_code, Vec::new());
+    }
+
     /// Gives the store the changed core; `effects` go out when it is on the disk.
     fn keep_core(&mut self, store: Option<&Store>, world_code: &str, effects: Vec<Effect>) {
         let (Some(store), Some(k)) = (store, self.kept()) else {
             return;
         };
-        k.seq += 1;
+        k.seq = store.next_seq();
+        k.unwritten = false;
         k.waiting.extend(effects.into_iter().map(|e| (k.seq, e)));
         let doc = Doc::Core(k.core.clone());
         store.write(world_code, FileId::Core, doc, k.seq);
@@ -513,6 +561,7 @@ impl World {
                 // emptied; the next authority continues from it. Prop state stays too.
                 z.authority = None;
                 z.emptied_at = Some(store::now_ms());
+                z.unsaved = true;
                 // Nobody is left in there to fight: a sealed arena opens.
                 store::unseal(zone, &mut z.props);
             }
@@ -669,7 +718,7 @@ impl Hub {
         let loaded = tokio::task::spawn_blocking(move || store.load(&code))
             .await
             .unwrap_or(Err(NotKept::Unreadable));
-        let mut world = World::from_disk(loaded);
+        let mut world = World::from_disk(loaded, self.store().map_or(0, Store::next_seq));
         let p = password(&mut world);
         self.with_worlds(|w| w.insert(world_code.to_owned(), world));
         p
@@ -752,7 +801,6 @@ impl Hub {
                         m.outbox.close();
                         world.send_party();
                         world.left_zone(world_code, &m.zone, ghost);
-                        world.keep_zone(self.store(), world_code, &m.zone);
                     }
                 }
             }
@@ -810,6 +858,9 @@ impl Hub {
                     watching: Vec::new(),
                     watching_market: false,
                     budget: (REQUESTS, Instant::now()),
+                    level: None,
+                    title: String::new(),
+                    changed: false,
                 },
             );
             let authority = *world
@@ -879,16 +930,14 @@ impl Hub {
         // went (so clients can tell "moved on" from "left the world").
         world.send_party();
         world.left_zone(world_code, &old, id);
-        world.keep_zone(self.store(), world_code, &old);
         if !world.zones.contains_key(zone) {
             world.make_room(self.store(), world_code);
         }
         let kept = matches!(world.keeping, Keeping::Kept(_));
         let empty_secs = world.zones.get_mut(zone).map_or(0.0, |z| {
-            let secs = z
-                .emptied_at
-                .take()
-                .map_or(0.0, |t| store::now_ms().saturating_sub(t) as f32 / 1000.0);
+            let secs = z.emptied_at.take().map_or(0.0, |t| {
+                store::now_ms().saturating_sub(t).max(1) as f32 / 1000.0
+            });
             if !kept && secs > ZONE_MEMORY.as_secs_f32() {
                 z.renew();
                 0.0
@@ -1032,10 +1081,9 @@ impl Hub {
                         {
                             z.props.insert(id.clone(), *state);
                         }
-                        world.keep_zone(self.store(), world_code, &zone);
                     }
                     if let GameEvent::Profile(p) = &event {
-                        self.note_profile(world, world_code, from, p);
+                        Self::note_profile(world, from, p);
                     }
                     if matches!(event, GameEvent::WorldRested) {
                         // Every empty zone starts fresh; in occupied ones the authority brings
@@ -1056,10 +1104,6 @@ impl Hub {
                                     e.ai.k = EnemyAi::RESTED;
                                 }
                             }
-                        }
-                        let zones: Vec<String> = world.zones.keys().cloned().collect();
-                        for z in zones {
-                            world.keep_zone(self.store(), world_code, &z);
                         }
                     }
                     // Trades (v14) go to their partner alone, in any zone (a trade left
@@ -1103,18 +1147,7 @@ impl Hub {
                     appearance.sanitize();
                     if let Some(m) = world.members.get_mut(&from) {
                         m.info.appearance = appearance.clone();
-                        let who = m.who.player;
-                        if let Some(k) = world.kept()
-                            && k.core
-                                .players
-                                .get(&who)
-                                .is_some_and(|p| p.look.as_ref() != Some(&appearance))
-                        {
-                            if let Some(p) = Arc::make_mut(&mut k.core).players.get_mut(&who) {
-                                p.look = Some(appearance.clone());
-                            }
-                            world.keep_core(self.store(), world_code, Vec::new());
-                        }
+                        m.changed = true;
                     }
                     if let Some(b) = frame(&ServerMsg::AppearanceChanged {
                         id: from,
@@ -1130,7 +1163,7 @@ impl Hub {
                 ClientMsg::Store(req) => self.store_request(world, world_code, from, req),
                 ClientMsg::StoreConfirm { ids } => self.store_confirm(world, world_code, from, ids),
                 ClientMsg::StoreLook { place, watch } => Self::look(world, from, place, watch),
-                ClientMsg::ZoneMemo(memo) => self.memo(world, world_code, from, &zone, memo),
+                ClientMsg::ZoneMemo(memo) => Self::memo(world, from, &zone, memo),
                 ClientMsg::KeepLodging(layout) => {
                     self.keep_lodging(world, world_code, from, layout)
                 }
@@ -1149,7 +1182,7 @@ impl Hub {
                         world.send_chest_log(Some(from));
                     }
                 }
-                ClientMsg::Hello { .. } | ClientMsg::Leave => {}
+                ClientMsg::Hello { .. } | ClientMsg::Proof(_) | ClientMsg::Leave => {}
             }
         });
     }
@@ -1174,11 +1207,22 @@ impl Hub {
     }
 
     fn store_confirm(&self, world: &mut World, code: &str, from: PlayerId, ids: Vec<u64>) {
-        let Some(who) = world.members.get(&from).map(|m| m.who) else {
+        let Some(m) = world.members.get_mut(&from) else {
             return;
         };
+        // (Like a request: the client confirms again until it hears.)
+        if m.who.player.is_none()
+            || ids.len() > store::core::MAX_CONFIRMED
+            || !m.may_ask()
+            || self.trouble.load(Ordering::Relaxed)
+        {
+            return;
+        }
+        let who = m.who;
         let Some(k) = world.kept() else { return };
-        let changed = Arc::make_mut(&mut k.core).confirm(who, &ids);
+        let waiting = k.core.undelivered(who);
+        let changed = waiting.iter().any(|d| ids.contains(&d.id))
+            && Arc::make_mut(&mut k.core).confirm(who, &ids);
         // (Also when they were confirmed before: the client may not have heard.)
         let done = Applied {
             changed,
@@ -1208,7 +1252,7 @@ impl Hub {
         }
     }
 
-    fn memo(&self, world: &mut World, code: &str, from: PlayerId, zone: &str, memo: ZoneMemo) {
+    fn memo(world: &mut World, from: PlayerId, zone: &str, memo: ZoneMemo) {
         use coop_protocol::store::{MAX_MEMO_BYTES, MAX_MEMO_KEY, is_store_name};
         let Some(z) = world.zones.get_mut(zone) else {
             return;
@@ -1229,33 +1273,17 @@ impl Hub {
         if let Some(b) = frame(&ServerMsg::ZoneMemo(memo)) {
             world.broadcast_zone(zone, Some(from), &b);
         }
-        world.keep_zone(self.store(), code, zone);
     }
 
-    fn note_profile(
-        &self,
-        world: &mut World,
-        code: &str,
-        from: PlayerId,
-        profile: &coop_protocol::PlayerProfile,
-    ) {
-        let Some(who) = world.members.get(&from).map(|m| m.who.player) else {
-            return;
-        };
+    fn note_profile(world: &mut World, from: PlayerId, profile: &coop_protocol::PlayerProfile) {
         let title: String = profile.title.chars().take(40).collect();
-        let Some(k) = world.kept() else { return };
-        if k.core
-            .players
-            .get(&who)
-            .is_none_or(|p| p.level == profile.level && p.title == title)
+        if let Some(m) = world.members.get_mut(&from)
+            && (m.level != Some(profile.level) || m.title != title)
         {
-            return;
+            m.level = Some(profile.level);
+            m.title = title;
+            m.changed = true;
         }
-        if let Some(p) = Arc::make_mut(&mut k.core).players.get_mut(&who) {
-            p.level = profile.level;
-            p.title = title;
-        }
-        world.keep_core(self.store(), code, Vec::new());
     }
 
     fn keep_lodging(
@@ -1390,21 +1418,25 @@ impl Hub {
         }
     }
 
-    /// Every second or two: writes zones that changed, settles overdue trades, and lets go of
+    /// Every second (the only place zones are written from: whatever a client sends in between
+    /// costs nothing extra): writes zones that changed, settles overdue trades, and lets go of
     /// worlds nobody is in.
     pub(crate) fn upkeep(&self) {
         let Some(store) = self.store() else { return };
         self.with_worlds(|worlds| {
             worlds.retain(|code, world| {
-                // (An empty zone was written when its last player left, or when a rest renewed it.)
+                world.take_notes(Some(store), code);
                 let zones: Vec<String> = world
                     .zones
                     .iter()
-                    .filter(|(_, z)| z.authority.is_some())
+                    .filter(|(_, z)| z.authority.is_some() || z.unsaved)
                     .map(|(name, _)| name.clone())
                     .collect();
                 for z in zones {
                     world.keep_zone(Some(store), code, &z);
+                    if let Some(z) = world.zones.get_mut(&z) {
+                        z.unsaved = false;
+                    }
                 }
                 world.send_views();
                 let now = store::now();
@@ -1454,6 +1486,7 @@ impl Hub {
             let Some(world) = worlds.get_mut(world_code) else {
                 return;
             };
+            world.take_notes(self.store(), world_code);
             let Some(m) = world.members.remove(&id) else {
                 return;
             };
@@ -1464,7 +1497,6 @@ impl Hub {
             }
             world.send_party();
             world.left_zone(world_code, &m.zone, id);
-            world.keep_zone(self.store(), world_code, &m.zone);
             if let Some(k) = world.kept()
                 && k.core.players.contains_key(&m.who.player)
             {
@@ -1491,7 +1523,7 @@ mod tests {
     fn dives_and_made_up_zones_never_crowd_out_the_world() {
         let root = store::test_dir("crowded");
         let store = Store::open(store::Config::new(&root)).unwrap();
-        let mut w = World::from_disk(store.load("w"));
+        let mut w = World::from_disk(store.load("w"), 0);
         let add = |w: &mut World, name: &str, at: u64| {
             if !w.zones.contains_key(name) {
                 w.make_room(Some(&store), "w");
@@ -1503,27 +1535,27 @@ mod tests {
             w.keep_zone(Some(&store), "w", name);
             w.zones[name].stored.is_some()
         };
-        assert!(add(&mut w, "cave", 1));
+        assert!(add(&mut w, "mossgate_walk", 1));
         // Weeks of dives in a world that never empties.
         for n in 0..1000 {
             assert!(add(&mut w, &format!("sounding-{n}"), 2 + n));
         }
-        assert!(add(&mut w, "mine", 5000) && w.zones["cave"].stored.is_some());
-        assert_eq!(w.zones.len(), store::MAX_ZONES);
         assert!(!w.zones.contains_key("sounding-0"));
-        // A client that makes up names: the first few hundred are kept, the rest is forgotten.
+        // A client that makes up names pushes out only such.
         for n in 0..2000 {
-            add(&mut w, &format!("junk{n}"), 9000);
+            add(&mut w, &format!("junk{n}"), 9000 + n);
         }
-        assert!(w.zones.len() <= store::MAX_ZONES + 1);
-        assert!(w.zones["cave"].stored.is_some() && w.zones["mine"].stored.is_some());
+        // Zones of the game first seen after all that are kept like any other.
+        assert!(add(&mut w, "rootwound", 1) && add(&mut w, "hub", 1));
+        assert!(w.zones["mossgate_walk"].stored.is_some());
+        assert!(w.zones.len() <= store::MAX_ZONES + 3);
         store.close();
         let files = std::fs::read_dir(root.join("worlds/w-w/zones"))
             .unwrap()
             .flatten()
             .filter(|e| e.path().extension().is_some_and(|x| x == "json"))
             .count();
-        assert!(files <= store::MAX_ZONES, "{files}");
+        assert!(files <= store::MAX_ZONES + 3, "{files}");
         drop(store);
         std::fs::remove_dir_all(&root).ok();
     }
@@ -1532,7 +1564,7 @@ mod tests {
     fn a_world_of_huge_zones_stops_growing_on_the_disk() {
         let root = store::test_dir("huge");
         let store = Store::open(store::Config::new(&root)).unwrap();
-        let mut w = World::from_disk(store.load("w"));
+        let mut w = World::from_disk(store.load("w"), 0);
         for n in 0..200 {
             let name = format!("z{n}");
             let mut z = Zone::unvisited();

@@ -87,7 +87,7 @@ impl Game {
             self.save_character();
         }
         let who = Identity {
-            key: self.player_key().map(|k| k.for_world(&code)),
+            key: self.player_key().map(|k| k.for_world(&code).public()),
             character: self.character.coop.id,
             password: WorldPassword(password.to_owned()),
         };
@@ -120,10 +120,6 @@ impl Game {
             s.toast("This world was made anew: what you had sent to the old one is back");
         }
         self.store_resend(s);
-        let ids = custody::unforgotten(&self.character, info.world_id);
-        if info.world_id != 0 && !ids.is_empty() && self.store_save(s) {
-            s.send(ClientMsg::StoreConfirm { ids });
-        }
     }
 
     pub(super) fn store_on_msg(&mut self, s: &mut Session, msg: ServerMsg) {
@@ -193,6 +189,10 @@ impl Game {
         coins: u32,
         op: StoreOp,
     ) -> Result<u64, AskError> {
+        if s.store.who.is_none() {
+            // The server wouldn't answer, now or ever.
+            return Err(AskError::NoIdentity);
+        }
         let before = self.character.clone();
         let id = identity::random_id();
         let now = now_secs() as u64;
@@ -234,15 +234,24 @@ impl Game {
         saved
     }
 
+    /// Sends what the server hasn't answered: open requests, and deliveries it hasn't said it
+    /// forgot.
     fn store_resend(&mut self, s: &mut Session) {
         s.store.again_t = AGAIN_SECS;
-        let open = custody::unanswered(&self.character, &s.store.info);
-        if open.is_empty() || !self.store_save(s) {
+        let info = s.store.info;
+        let open = custody::unanswered(&self.character, &info);
+        let ids = custody::unforgotten(&self.character, info.world_id);
+        if !info.works() || (open.is_empty() && ids.is_empty()) || !self.store_save(s) {
             return;
         }
-        godot_print!("[store] asking again: {} open requests", open.len());
+        if !open.is_empty() {
+            godot_print!("[store] asking again: {} open requests", open.len());
+        }
         for r in open {
             s.send(ClientMsg::Store(r));
+        }
+        if !ids.is_empty() {
+            s.send(ClientMsg::StoreConfirm { ids });
         }
     }
 
@@ -327,7 +336,8 @@ impl Game {
             }
             self.store_fetch(s);
         }
-        if s.net.is_none() || self.character.coop.custody.open.is_empty() {
+        let mine = &self.character.coop.custody;
+        if s.net.is_none() || (mine.open.is_empty() && mine.saved.is_empty()) {
             s.store.again_t = AGAIN_SECS;
             return;
         }

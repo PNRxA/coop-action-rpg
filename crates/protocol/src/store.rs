@@ -2,10 +2,13 @@
 //! docs/WORLD_STORE.md): who a returning player is, and goods (items and coins) in the
 //! server's custody.
 //!
-//! **Identity.** A player's machine makes one random [`PlayerKey`] and keeps it to itself. A
-//! `Hello` carries [`PlayerKey::for_world`] of it, a key of its own for each world code, so a
-//! host never learns what opens another world. The server stores only [`PlayerKey::hash`];
-//! everyone else sees the [`PublicId`] derived from that hash.
+//! **Identity.** A player's machine makes one random [`PlayerKey`] and keeps it to itself: it
+//! never leaves the machine. From it comes a key pair of its own for each world code
+//! ([`PlayerKey::for_world`]). A `Hello` carries the public half; the server answers with a
+//! number nobody has seen before ([`crate::ServerMsg::Prove`]) and lets in who can sign it. So
+//! what a host sees is of no use to it anywhere else, not even in a world of the same code on
+//! another server. The server stores a hash of the public half; everyone else sees the
+//! [`PublicId`] derived from that hash.
 //!
 //! **Custody.** A [`StoreReq`] carries an id the client made up and the goods it already took
 //! out of its save into a journal. The server carries out each id once, however often it
@@ -14,6 +17,7 @@
 //! ([`crate::ClientMsg::StoreConfirm`]). So a crash of either side between any two messages
 //! neither loses nor doubles anything.
 
+use ed25519_dalek::{Signature, Signer, SigningKey, VerifyingKey};
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 
@@ -32,9 +36,22 @@ pub const MAX_MEMO_KEY: usize = 48;
 pub const MAX_MEMO_BYTES: usize = 512;
 
 /// A player's private key (32 random bytes, or what [`Self::for_world`] makes of them). Never
-/// logged: `Debug` doesn't show it.
-#[derive(Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+/// sent (it can't be: no `Serialize`) and never logged: `Debug` doesn't show it.
+#[derive(Clone, Copy, PartialEq, Eq)]
 pub struct PlayerKey(pub [u8; 32]);
+
+/// The public half of a player's key in one world. It opens nothing by itself.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct PlayerPublic(pub [u8; 32]);
+
+/// A signature (64 bytes, in halves).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Proof(pub [[u8; 32]; 2]);
+
+/// What is signed: the server's number, and what for.
+fn oath(nonce: &[u8; 32], code: &str) -> [u8; 32] {
+    digest("lanterns/join", &[nonce, code.as_bytes()])
+}
 
 impl std::fmt::Debug for PlayerKey {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
@@ -53,12 +70,43 @@ fn digest(domain: &str, parts: &[&[u8]]) -> [u8; 32] {
 }
 
 impl PlayerKey {
-    /// The key this player shows in the world `code` (normalised), different in every world.
+    /// This player's key in the world `code` (normalised), different in every world.
     pub fn for_world(&self, code: &str) -> PlayerKey {
         PlayerKey(digest("lanterns/world-key", &[&self.0, code.as_bytes()]))
     }
 
-    /// What a server stores instead of the key.
+    fn signing(&self) -> SigningKey {
+        SigningKey::from_bytes(&self.0)
+    }
+
+    pub fn public(&self) -> PlayerPublic {
+        PlayerPublic(self.signing().verifying_key().to_bytes())
+    }
+
+    /// Proves to a server that this key is ours, for this one join of the world `code`.
+    pub fn prove(&self, nonce: &[u8; 32], code: &str) -> Proof {
+        let sig = self.signing().sign(&oath(nonce, code)).to_bytes();
+        let mut halves = [[0; 32]; 2];
+        halves[0].copy_from_slice(&sig[..32]);
+        halves[1].copy_from_slice(&sig[32..]);
+        Proof(halves)
+    }
+}
+
+impl PlayerPublic {
+    /// Whether `proof` was made with the private half, for this number and world.
+    pub fn proves(&self, nonce: &[u8; 32], code: &str, proof: &Proof) -> bool {
+        let Ok(key) = VerifyingKey::from_bytes(&self.0) else {
+            return false;
+        };
+        let mut sig = [0; 64];
+        sig[..32].copy_from_slice(&proof.0[0]);
+        sig[32..].copy_from_slice(&proof.0[1]);
+        key.verify_strict(&oath(nonce, code), &Signature::from_bytes(&sig))
+            .is_ok()
+    }
+
+    /// What a server stores to know the player again.
     pub fn hash(&self) -> [u8; 32] {
         digest("lanterns/key-hash", &[&self.0])
     }
@@ -118,8 +166,8 @@ impl std::fmt::Display for PublicId {
 /// works, nothing is kept for them.
 #[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
 pub struct Identity {
-    /// [`PlayerKey::for_world`] of the player's key.
-    pub key: Option<PlayerKey>,
+    /// The public half of the player's key for this world; the server asks for a proof.
+    pub key: Option<PlayerPublic>,
     /// The character played (random, made once per character and saved with it; 0 = none).
     pub character: u64,
     /// The world's password, if the player typed one (`code#password`).
@@ -376,7 +424,7 @@ mod tests {
         assert_ne!(k.for_world("a"), k);
         assert_eq!(k.for_world("a"), k.for_world("a"));
         let id = Identity {
-            key: Some(k),
+            key: Some(k.public()),
             character: 5,
             password: WorldPassword("hush".into()),
         };
@@ -390,13 +438,13 @@ mod tests {
     /// Stored worlds know their players by these: they must never change.
     #[test]
     fn hashes_are_pinned() {
-        let k = PlayerKey([1; 32]).for_world("public");
+        let k = PlayerKey([1; 32]).for_world("public").public();
         let hex: String = k.hash().iter().map(|b| format!("{b:02x}")).collect();
         assert_eq!(hex, PINNED_HASH);
         assert_eq!(PublicId::of_hash(&k.hash()).to_string(), PINNED_ID);
     }
-    const PINNED_HASH: &str = "95f6a23afd50783562ccd36749ae65aef5df35e2cbd3e83b457d870c43cbc301";
-    const PINNED_ID: &str = "19ed1e3cac2a6850";
+    const PINNED_HASH: &str = "b6dee790921ecc832cc894ebd5078993025ccf23dbc025555bbc499ad526ca22";
+    const PINNED_ID: &str = "f4d45752dc1720a9";
 
     #[test]
     fn public_ids_are_hex_in_json_and_small_on_the_wire() {

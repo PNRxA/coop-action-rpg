@@ -10,7 +10,7 @@ fn look() -> Appearance {
 }
 
 fn person(n: u8) -> (PublicId, [u8; 32]) {
-    let h = PlayerKey([n; 32]).for_world("w").hash();
+    let h = PlayerKey([n; 32]).for_world("w").public().hash();
     (PublicId::of_hash(&h), h)
 }
 
@@ -100,6 +100,35 @@ fn a_request_counts_once_however_often_it_comes() {
     assert!(c.undelivered(other).is_empty() && !c.confirm(other, &[held]));
     assert!(c.confirm(who(2), &[held]) && !c.confirm(who(2), &[held]));
     assert!(c.undelivered(who(2)).is_empty());
+}
+
+/// It is a character's save that repeats a request, however long another one has been played.
+#[test]
+fn a_character_away_for_long_is_still_answered() {
+    use super::core::{ANSWERING_CHARACTERS, ANSWERS};
+    let mut c = world_of(&[1]);
+    let r = put(9, 50, chest());
+    c.request(who(1), "P1", r.clone(), 5);
+    let other = |character| Who {
+        character,
+        ..who(1)
+    };
+    let nothing = |id| StoreReq {
+        id,
+        give: Goods::default(),
+        op: StoreOp::TradeCancel { trade: 1 },
+    };
+    for n in 0..ANSWERS as u64 + 50 {
+        c.request(other(7), "P1", nothing(100 + n), 6);
+    }
+    assert!(!c.request(who(1), "P1", r, 7).changed);
+    assert_eq!(c.shelf(&chest()).len(), 1);
+    // Made-up characters don't fill the record.
+    for n in 0..200 {
+        c.request(other(1000 + n), "P1", nothing(9000 + n), 8);
+    }
+    let kept = &c.players[&who(1).player].answers;
+    assert_eq!(kept.len(), ANSWERING_CHARACTERS);
 }
 
 #[test]
@@ -376,7 +405,7 @@ fn a_full_world_forgets_only_who_left_nothing() {
         .map(|n| {
             let mut k = [0u8; 32];
             k[..4].copy_from_slice(&n.to_le_bytes());
-            let h = PlayerKey(k).hash();
+            let h = PlayerPublic(k).hash();
             let id = PublicId::of_hash(&h);
             assert!(c.player_joins(id, &h, "x", &look(), u64::from(n) + 1, |_| false));
             id
@@ -393,6 +422,81 @@ fn a_full_world_forgets_only_who_left_nothing() {
     }
     // Another key that came to the same id would not be let into the record.
     assert!(!c.player_joins(new, &[0; 32], "z", &look(), 9999, |_| false));
+}
+
+#[test]
+fn made_up_players_and_one_players_hoard_block_nobody() {
+    // Someone fills the list with keys that looked in once and asked for nonsense.
+    let mut c = Core::default();
+    let id = |n: u32| {
+        let mut k = [0u8; 32];
+        k[..4].copy_from_slice(&n.to_le_bytes());
+        let h = PlayerPublic(k).hash();
+        (PublicId::of_hash(&h), h)
+    };
+    let join = |c: &mut Core, n: u32, now: u64| {
+        let (p, h) = id(n);
+        c.player_joins(p, &h, "x", &look(), now, |_| false)
+    };
+    // An old friend, who has been here for months, though not lately.
+    assert!(join(&mut c, 9000, 1) && join(&mut c, 9001, 1) && join(&mut c, 9001, 9_000_000));
+    for n in 0..super::core::MAX_PLAYERS as u32 - 2 {
+        assert!(join(&mut c, n, 10_000_000));
+        let who = Who {
+            player: id(n).0,
+            character: 1,
+        };
+        c.request(who, "x", put(1, 0, chest()), 10_000_000);
+    }
+    let day = 86_400;
+    assert!(
+        join(&mut c, 9002, 10_000_001 + day),
+        "a newcomer the next day"
+    );
+    assert!(c.players.contains_key(&id(9001).0), "at no friend's cost");
+
+    // One player's parcels leave room for everybody else's, and for trades.
+    let mut c = world_of(&[1, 2, 3]);
+    let big = Goods {
+        items: vec!["x".repeat(1000); 16],
+        coins: 0,
+    };
+    let mut laid = 0;
+    for n in 0..100 {
+        let mut r = put(n + 1, 0, Place::Shared(format!("c{}", n % 5)));
+        r.give = big.clone();
+        let a = c.request(who(1), "P1", r, 1);
+        laid += usize::from(matches!(
+            a.effects[..],
+            [Effect::Answer(_, _, StoreAnswer::Done)]
+        ));
+    }
+    assert!((10..20).contains(&laid), "{laid}");
+    let a = c.request(who(2), "P2", put(1, 5, chest()), 1);
+    assert_eq!(a.effects, [Effect::Answer(who(2), 1, StoreAnswer::Done)]);
+    // A trade with nobody is refused at once; only a few can wait.
+    let trade = |id, peer| StoreReq {
+        id,
+        give: Goods::default(),
+        op: StoreOp::Trade {
+            trade: id,
+            peer,
+            want: big.clone(),
+        },
+    };
+    let a = c.request(who(2), "P2", trade(50, PublicId(77)), 1);
+    assert_eq!(
+        a.effects,
+        [Effect::Answer(
+            who(2),
+            50,
+            StoreAnswer::Refused(StoreRefusal::Invalid)
+        )]
+    );
+    for n in 0..50 {
+        c.request(who(2), "P2", trade(100 + n, who(3).player), 1);
+    }
+    assert_eq!(c.trades.len(), super::core::MAX_OPEN_TRADES);
 }
 
 #[test]
