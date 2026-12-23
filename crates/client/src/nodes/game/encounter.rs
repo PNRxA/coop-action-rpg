@@ -637,8 +637,11 @@ impl Game {
         let mut n = 0;
         for id in ids {
             self.enc_on_respawn(s, id);
-            // (Sleeping minions and event creatures have nothing to roll.)
-            n += usize::from(!s.enemies[&id].bind().brain().summon_only);
+            // (Sleeping minions, event creatures and the zone's mini-boss have nothing to roll.)
+            let e = s.enemies[&id].bind();
+            n += usize::from(
+                !e.brain().summon_only && !crate::logic::enemy_ai::champion::is(e.brain()),
+            );
         }
         Self::enc_log_elites(s, &format!("we run it, {n} rolled"));
     }

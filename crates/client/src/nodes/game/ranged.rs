@@ -575,8 +575,10 @@ impl Game {
     // Aiming
     // -----------------------------------------------------------------------------------------
 
-    /// Foes that can be hit and what stands in the way, around the weapon.
-    fn ranged_scene(s: &Session, def: &RangedDef, reach: f32) -> Scene {
+    /// Foes that can be hit and what stands in the way, around the weapon. A sleeping mini-boss draws no
+    /// aim (it is only woken on purpose), but with `--mini`, whose bot is sent for it.
+    fn ranged_scene(&self, s: &Session, def: &RangedDef, reach: f32) -> Scene {
+        let sleepers = self.opts.mini.is_some();
         let (feet, from, facing) = {
             let p = s.player.bind();
             (p.feet(), p.chest(), p.facing())
@@ -589,7 +591,9 @@ impl Game {
             .filter_map(|(id, e)| {
                 let vel = lv(e.get_velocity());
                 let e = e.bind();
-                (e.brain().shootable(e.feet(), feet) && e.brain().shows_itself())
+                let b = e.brain();
+                let seen = b.draws_aim() || sleepers && b.shows_itself();
+                (b.shootable(e.feet(), feet) && seen)
                     .then(|| (id, e.hurtbox(), vel))
                     .filter(|(_, hb, _)| hb.intersects(&area))
                     .map(|(id, hb, vel)| Target {
@@ -672,7 +676,7 @@ impl Game {
         } else {
             (1.0, false)
         };
-        let scene = Self::ranged_scene(s, def, tune.reach);
+        let scene = self.ranged_scene(s, def, tune.reach);
         let (aim, keys) = (s.ranged.aim, s.ranged.by_keys);
         let Some((mut f, bent)) =
             Self::ranged_launch(class, def, &scene, aim, keys, power, tune.reach)
@@ -718,7 +722,7 @@ impl Game {
         l: Loose,
         fleet: bool,
     ) {
-        let scene = Self::ranged_scene(s, def, tune.reach);
+        let scene = self.ranged_scene(s, def, tune.reach);
         let (aim, keys) = (s.ranged.aim, s.ranged.by_keys);
         let Some((f, bent)) =
             Self::ranged_launch(class, def, &scene, aim, keys, (l.draw, l.full), tune.reach)
@@ -1375,7 +1379,7 @@ impl Game {
             } else {
                 (1.0, false)
             };
-            let scene = Self::ranged_scene(s, def, tune.reach);
+            let scene = self.ranged_scene(s, def, tune.reach);
             let mut best = None;
             for (x, up, down) in [
                 (dx.signum(), false, false),
