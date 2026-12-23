@@ -48,6 +48,10 @@ impl std::fmt::Display for MarketError {
 
 /// What `item` (the whole stack) is worth: the value every price in the game comes from.
 pub fn worth(item: &Item) -> u32 {
+    // (Everyone gets a training weapon for nothing.)
+    if item.def().is_some_and(super::items::ItemDef::is_starter) {
+        return u32::from(item.count.max(1));
+    }
     balance()
         .unit_value(item)
         .saturating_mul(u32::from(item.count.max(1)))

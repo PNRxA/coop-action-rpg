@@ -25,6 +25,7 @@ use godot::prelude::*;
 
 use super::{Game, Session};
 use crate::logic::balance::balance;
+use crate::logic::enemy_ai::defs::online_elite_seed;
 use crate::logic::level::Level;
 use crate::logic::math::V2;
 use crate::logic::movement::MoveInput;
@@ -284,8 +285,9 @@ pub(super) struct ZoneFlow {
     travel_to_ally: bool,
     hop_after: Option<f32>,
     levers_after: Option<f32>,
-    /// Solo zone memory: the enemy snapshot each zone was left with, and when (session time).
-    memory: BTreeMap<String, (Vec<coop_protocol::EntityState>, f32)>,
+    /// Solo zone memory: the enemy snapshot each zone was left with, when (session time), and
+    /// the zone's elite seed.
+    memory: BTreeMap<String, (Vec<coop_protocol::EntityState>, f32, Option<u32>)>,
     /// Waiting to join this party member after arriving in their zone.
     join_ally: Option<PlayerId>,
     /// `--waypoint-tour=a,b`: zones to fast-travel to in order (test hook).
@@ -756,10 +758,12 @@ impl Game {
         if s.net.is_none() && s.zone.root.is_some() && !s.enemies.is_empty() {
             let snap: Vec<coop_protocol::EntityState> =
                 s.enemies.values().map(|e| e.bind().state()).collect();
-            s.zone
-                .memory
-                .insert(prev_for_memory.clone(), (snap, s.time));
+            s.zone.memory.insert(
+                prev_for_memory.clone(),
+                (snap, s.time, s.enc.zone_elite_seed),
+            );
         }
+        s.enc.zone_elite_seed = None;
 
         // Tear down the previous zone (its enemies are children of the zone root).
         // Out of the tree at once: freed at the end of the tick only, its rock still pushed the
@@ -890,13 +894,12 @@ impl Game {
         if s.net.is_none() {
             // Solo: we simulate this zone, from what we left it as if we were here recently
             // (online: on our `ZoneWelcome`).
-            match s.zone.memory.remove(id) {
-                Some((snap, left)) => {
-                    let empty = (s.time - left).max(0.0);
-                    self.zone_memory_apply(s, &snap, empty);
-                }
-                None => self.enc_roll_elites(s),
+            if let Some((snap, left, seed)) = s.zone.memory.remove(id) {
+                s.enc.zone_elite_seed = seed;
+                let empty = (s.time - left).max(0.0);
+                self.zone_memory_apply(s, &snap, empty);
             }
+            self.enc_roll_elites(s);
         }
 
         let shrine_or_spawn = zone.shrine().map_or(zone.spawn, |o| o.feet());
@@ -1029,6 +1032,10 @@ impl Game {
         s.authority = Some(zw.authority);
         s.zone.seed = zw.seed;
         s.zone.memos = zw.memos;
+        s.enc.zone_elite_seed = Some(match self.opts.elite_seed {
+            Some(0) => 0,
+            _ => online_elite_seed(zw.seed),
+        });
         let alone = zw.players.is_empty();
         let ally = s
             .zone
@@ -1049,21 +1056,21 @@ impl Game {
         if Some(zw.authority) == s.my_id {
             // We simulate this zone: enemies continue from what the last authority left (zone
             // memory: the dead stay dead until someone rests).
-            if zw.entities.is_empty() {
-                // A fresh zone: roll its elites.
-                self.enc_roll_elites(s);
-            } else {
+            if !zw.entities.is_empty() {
                 self.zone_memory_apply(s, &zw.entities, zw.empty_secs);
                 // Their health may be that of foes for a party that left all at once: scale
                 // them anew for who is here (the next tick does).
                 s.combat.scale_players = 0;
             }
+            // (A fresh zone: all its elites.)
+            self.enc_roll_elites(s);
             for e in s.enemies.values_mut() {
                 e.bind_mut().take_over();
             }
             self.combat_on_authority(s);
         } else {
             self.combat_apply_entity_states(s, &zw.entities, now);
+            Self::enc_log_elites(s, "told");
         }
         let stale =
             zw.empty_secs > 0.0 && (!zw.props.is_empty() || zw.entities.iter().any(|e| e.hp <= 0));
@@ -1663,6 +1670,9 @@ impl Game {
     /// all at once if it is our own rest (`mine`) and nobody else is here, else out of
     /// everyone's sight ([`Self::zone_return_rested`]).
     pub(super) fn zone_rest(&mut self, s: &mut Session, mine: bool) {
+        // Those it brings back here roll anew (their next life). The zones nobody is in are
+        // forgotten with their elite seeds: who enters one draws from this count.
+        s.enc.rests = s.enc.rests.wrapping_add(1);
         let mut n = 0;
         for e in s.enemies.values_mut() {
             n += usize::from(e.bind_mut().rest());
@@ -1750,14 +1760,13 @@ impl Game {
         let now = Time::singleton().get_ticks_msec() as f64 / 1000.0;
         let (mut dead, mut back) = (0, 0);
         let mut abandoned = false;
-        let mut others = Vec::new();
         for st in snap {
             self.dev_adopt_enemy(s, st);
             if let Some(e) = s.enemies.get_mut(&st.id) {
                 let mut e = e.bind_mut();
                 if e.kind() != st.kind {
-                    // The level has changed since (a newer game): not this foe's state.
-                    others.push(st.id);
+                    // The level has changed since (a newer game): not this foe's state. (It is
+                    // rolled like a new one.)
                     continue;
                 }
                 e.apply_state(now, st);
@@ -1775,9 +1784,6 @@ impl Game {
                     abandoned = true;
                 }
             }
-        }
-        for id in others {
-            self.enc_on_respawn(s, id);
         }
         if abandoned {
             Self::enc_clear_minions(s);

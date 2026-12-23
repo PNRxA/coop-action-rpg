@@ -57,6 +57,8 @@ pub(crate) enum Screen {
     /// (`game/market.rs`).
     Market,
     Chest,
+    /// Wick's free training weapon (`logic/gift.rs`), opened from his dialogue.
+    Rack,
 }
 
 impl From<zone::Station> for Screen {
@@ -86,6 +88,7 @@ impl Screen {
             Screen::Camp => "Camp-fire",
             Screen::Market => "Market",
             Screen::Chest => "Friends' Chest",
+            Screen::Rack => "Wick's Training Rack",
         }
     }
 
@@ -109,6 +112,7 @@ impl Screen {
             Screen::Camp => &["Cook", "Feasts"],
             Screen::Market => &["Browse", "Sell", "My stall", "Sold"],
             Screen::Chest => &["Take", "Put in", "Gift", "Log"],
+            Screen::Rack => &["Training weapons"],
         }
     }
 
@@ -150,6 +154,8 @@ pub(crate) enum Key {
     /// Stash: the materials it already holds some of.
     Known,
     Offer(usize),
+    /// A hunt is due, but there is nowhere yet to send this character.
+    NoHunt,
     Active(usize),
     Milestone(usize),
     ItemDef(DefId),
@@ -168,6 +174,8 @@ pub(crate) enum Key {
     Sale(usize),
     Held(u64),
     Line(usize),
+    /// A training weapon on Wick's rack.
+    Gift(DefId),
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -210,6 +218,8 @@ pub(crate) enum Act {
     /// More or fewer of a stack; a higher or lower price.
     MarketCount(i32),
     MarketPrice(i32),
+    /// The free training weapon.
+    Take,
 }
 
 impl Act {
@@ -305,6 +315,8 @@ pub(crate) struct Station {
     message: String,
     world: String,
     day: u32,
+    /// The hunts the bounty board can post for this character (kind -> visited zones).
+    hunts: bounties::Hunts,
     /// (zone id, display name) of every zone, for the compendium.
     zones: Vec<(String, String)>,
     entries: Vec<Entry>,
@@ -371,6 +383,22 @@ pub(super) fn write_lines(rt: &mut Gd<RichTextLabel>, lines: &[(String, Color)])
     }
 }
 
+/// Where the board's prey lives, as far as this character has been: at most three places, those
+/// with the most of them first.
+fn prey_line(st: &Station, kind: &str) -> String {
+    match st.hunts.get(kind) {
+        Some(at) => {
+            let name = |id: &str| {
+                let z = st.zones.iter().find(|(z, _)| z == id);
+                z.map_or_else(|| id.to_owned(), |(_, n)| n.clone())
+            };
+            let at: Vec<String> = at.iter().take(3).map(|z| name(z)).collect();
+            format!("Found in: {}.", at.join(", "))
+        }
+        None => "Few or none of them live where you have been so far.".to_owned(),
+    }
+}
+
 fn item_name(d: DefId) -> &'static str {
     item_def(d).map_or("?", |d| d.name)
 }
@@ -416,6 +444,17 @@ fn part_name(stack: Option<Item>, n: u16) -> String {
         it.count = it.count.min(n);
         it.label()
     })
+}
+
+/// How a training weapon plays, under its name.
+fn training_line(d: DefId, out: &mut Vec<(String, Color)>) {
+    if let Some(class) = item_def(d)
+        .filter(|d| d.is_starter())
+        .and_then(|d| d.weapon_class())
+    {
+        let line = crate::logic::gift::plays(class).to_owned();
+        out.insert(1.min(out.len()), (line, theme::COL_ACCENT));
+    }
 }
 
 fn is_gear(it: &Item) -> bool {
@@ -568,7 +607,36 @@ impl Game {
         if screen.is_market() {
             self.market_opened(s, screen);
         }
-        self.open_station_with(screen, world, zones);
+        let hunts = bounties::hunts(&s.zone.world, &s.zone.progress.discovered);
+        self.open_station_with(screen, world, zones, hunts);
+        if screen == Screen::Board {
+            self.log_board(s.zone.progress.discovered.len());
+        }
+    }
+
+    /// The board as this character sees it (smoke stage `bounty-board`).
+    fn log_board(&self, zones: usize) {
+        let Some(st) = &self.rpg.econ.station else {
+            return;
+        };
+        let text: Vec<String> = bounties::board(&self.character, &st.world, st.day, &st.hunts)
+            .iter()
+            .map(|n| {
+                n.offer()
+                    .map_or("no hunt yet".to_owned(), |o| o.goal.describe())
+            })
+            .collect();
+        godot_print!(
+            "[bounty] board day={} zones={zones} hunts=[{}]: {}",
+            st.day,
+            st.hunts.keys().cloned().collect::<Vec<_>>().join(" "),
+            text.join(" | ")
+        );
+    }
+
+    /// Today for the station screens (`--shop-day=N` for tests).
+    pub(super) fn station_day(&self) -> u32 {
+        self.opts.shop_day.unwrap_or_else(now_day)
     }
 
     /// Opens a station screen while the session is stored in `self` (menu buttons, tests).
@@ -580,7 +648,13 @@ impl Game {
         self.session = Some(s);
     }
 
-    fn open_station_with(&mut self, screen: Screen, world: String, zones: Vec<(String, String)>) {
+    fn open_station_with(
+        &mut self,
+        screen: Screen,
+        world: String,
+        zones: Vec<(String, String)>,
+        hunts: bounties::Hunts,
+    ) {
         self.close_menu();
         self.account();
         self.econ_sync();
@@ -595,7 +669,8 @@ impl Game {
             root: None,
             message: String::new(),
             world,
-            day: now_day(),
+            day: self.station_day(),
+            hunts,
             zones,
             entries: Vec::new(),
         });
@@ -626,7 +701,8 @@ impl Game {
         };
         let has_sel = st.sel.is_some();
         // The test pilot has no business in one, and isn't ticked while it pauses the game.
-        if self.pilot.is_some() {
+        // (`pilot_story.rs` takes a weapon off the rack with a player's keys.)
+        if self.pilot.is_some() && !(st.screen == Screen::Rack && self.story_wants_rack()) {
             godot_print!("[pilot] leaves a station");
             self.close_station();
             return true;
@@ -763,6 +839,24 @@ impl Game {
         self.station_act(act)
     }
 
+    /// The story pilot's look at Wick's rack: the weapon in focus, and whether it is chosen (its
+    /// "Take" has the focus). `None`: the rack isn't open.
+    pub(super) fn station_rack_view(&self) -> Option<(Option<DefId>, bool)> {
+        let st = self.rpg.econ.station.as_ref()?;
+        if st.screen != Screen::Rack {
+            return None;
+        }
+        let at = match (st.sel, st.focus) {
+            (Some(i), _) | (None, SFocus::Entry(i)) => st.entries.get(i),
+            _ => None,
+        };
+        let def = at.and_then(|e| match e.key {
+            Key::Gift(d) => Some(d),
+            _ => None,
+        });
+        Some((def, st.sel.is_some()))
+    }
+
     /// Row keys of the current tab (self-test helper).
     pub(super) fn station_keys(&self) -> Vec<Key> {
         self.rpg
@@ -851,6 +945,9 @@ impl Game {
                 self.prof_station_actions(k)
             }
             (sc, tab, k) if sc.is_market() => self.market_actions(sc, tab, k, st.confirm),
+            (Screen::Rack, _, Key::Gift(d)) => {
+                vec![(format!("Take the {}", item_name(*d)), Act::Take)]
+            }
             _ => Vec::new(),
         };
         if !v.is_empty() {
@@ -934,6 +1031,19 @@ impl Game {
             }
         };
         godot_print!("[ui] {}: {msg}", screen.title());
+        // One each: nothing more to do here. (Closing saves the item and the claim together.)
+        if ok && act == Act::Take {
+            if let Some(mut s) = self.session.take() {
+                self.apply_character(&mut s);
+                self.quests_refresh(&mut s);
+                s.toast(msg);
+                self.session = Some(s);
+            }
+            self.econ_sync();
+            self.econ_mark_dirty();
+            self.close_station();
+            return true;
+        }
         self.econ_mark_dirty();
         self.econ_save();
         self.save_character();
@@ -1180,9 +1290,13 @@ impl Game {
                 Ok(("stash_withdraw", format!("Took {moved} coins")))
             }
             (Act::Accept, Key::Offer(i)) => {
-                let o = bounties::offers(world, day)
-                    .into_iter()
-                    .nth(*i)
+                let o = self
+                    .rpg
+                    .econ
+                    .station
+                    .as_ref()
+                    .map(|st| bounties::board(&self.character, world, day, &st.hunts))
+                    .and_then(|b| b.get(*i)?.offer().cloned())
                     .ok_or("Can't: no such notice")?;
                 bounties::accept(&mut self.character, &o)
                     .map(|()| ("bounty_accept", format!("Accepted: {}", o.goal.describe())))
@@ -1222,6 +1336,12 @@ impl Game {
                     Err("Can't: title not unlocked yet".to_owned())
                 }
             }
+            (Act::Take, Key::Gift(d)) => crate::logic::gift::take(&mut self.character, *d)
+                .map(|t| {
+                    godot_print!("[gift] took {} ({d}) in_hand={}", t.name, t.in_hand);
+                    ("gift_take", t.text())
+                })
+                .map_err(|x| e(&x)),
             _ => Err(format!("Can't do that here ({screen:?} tab {tab})")),
         }
     }
@@ -1450,8 +1570,18 @@ impl Game {
             }
             (sc @ (Screen::Market | Screen::Chest), tab) => out = self.market_entries(sc, tab),
             (Screen::Board, _) => {
-                out.push(Entry::header("Today's notices"));
-                for (i, o) in bounties::offers(&st.world, st.day).iter().enumerate() {
+                out.push(Entry::header(
+                    "Today's notices (hunts: where you have been)",
+                ));
+                let notices = bounties::board(c, &st.world, st.day, &st.hunts);
+                for (i, n) in notices.iter().enumerate() {
+                    let Some(o) = n.offer() else {
+                        out.push(
+                            Entry::new(Key::NoHunt, "A hunt, once you have been out", "")
+                                .color(theme::COL_DIM),
+                        );
+                        continue;
+                    };
                     let taken = bounties::is_taken(c, o);
                     out.push(
                         Entry::new(
@@ -1676,6 +1806,25 @@ impl Game {
                     }
                 }
             }
+            (Screen::Rack, _) => {
+                let mut ranged = None;
+                for d in crate::logic::gift::rack() {
+                    let Some(class) = d.weapon_class() else {
+                        continue;
+                    };
+                    if ranged != Some(class.is_ranged()) {
+                        ranged = Some(class.is_ranged());
+                        out.push(Entry::header(if class.is_ranged() {
+                            "Ranged - shoots, arrows and all included"
+                        } else {
+                            "Melee - swings"
+                        }));
+                    }
+                    let row =
+                        Entry::new(Key::Gift(d.id), d.name, crate::logic::gift::trains(class));
+                    out.push(row.icon(Icon::Item(d.id)));
+                }
+            }
             (Screen::Compendium, _) => {
                 out.push(Entry::header("Titles - shown on your character sheet"));
                 for (id, text) in TITLES {
@@ -1719,6 +1868,9 @@ impl Game {
             sc @ (Screen::Market | Screen::Chest) => return self.market_hint(sc, st.tab),
             Screen::Compendium => {
                 "Everything you've found, across all your characters.\nMilestones grant dyes, titles and stash space."
+            }
+            Screen::Rack => {
+                "One is yours, for nothing.\nPell sells every kind if you want another later."
             }
             Screen::Kitchen | Screen::Still | Screen::Camp => {
                 return self.prof_station_hint(st.screen);
@@ -1795,6 +1947,7 @@ impl Game {
             Key::Staple(d) => {
                 let it = Item::new(*d, 1);
                 out = self.item_lines(&it);
+                training_line(*d, &mut out);
                 out.push(price_line(shop::price_for(c, &it), c.coins, " each"));
                 out.push(dim(format!("You have {}", c.bag.count_of(*d))));
             }
@@ -1971,6 +2124,15 @@ impl Game {
                     }
                 }
             }
+            Key::Gift(d) => {
+                out = self.item_lines(&Item::new(*d, 1));
+                training_line(*d, &mut out);
+                if let Some(class) = item_def(*d).and_then(|d| d.weapon_class()) {
+                    let kind = if class.is_ranged() { "ranged" } else { "melee" };
+                    let skill = crate::logic::gift::trains(class);
+                    out.insert(2, norm(format!("Trains {skill}, a {kind} skill")));
+                }
+            }
             Key::Experiment => out = self.prof_experiment_lines(),
             Key::Known => {
                 out.push(norm("Goes on the stacks in the stash:".into()));
@@ -1987,7 +2149,8 @@ impl Game {
                 out.push(dim("shared by all your characters.".into()));
             }
             Key::Offer(i) => {
-                if let Some(o) = bounties::offers(&st.world, st.day).get(*i) {
+                let notices = bounties::board(c, &st.world, st.day, &st.hunts);
+                if let Some(o) = notices.get(*i).and_then(bounties::Notice::offer) {
                     out.push((o.goal.describe(), theme::COL_ACCENT));
                     out.extend(self.bounty_reward_lines(o.material));
                     if bounties::is_taken(c, o) {
@@ -1996,10 +2159,20 @@ impl Game {
                     if matches!(o.goal, Goal::Collect { .. }) {
                         out.push(dim("The items are taken when you turn it in.".into()));
                     }
-                    if matches!(o.goal, Goal::Defeat { .. }) {
+                    if let Goal::Defeat { kind, .. } = &o.goal {
+                        out.push(dim(prey_line(st, kind)));
                         out.push(dim("Resting brings fallen foes back.".into()));
                     }
                 }
+            }
+            Key::NoHunt => {
+                out.push(("No hunt for you yet".into(), theme::COL_ACCENT));
+                out.push(norm(
+                    "Hunts are posted for the foes of places you have been.".into(),
+                ));
+                out.push(dim(
+                    "Take a road out of town, see what lives there, and look again.".into(),
+                ));
             }
             Key::Active(i) => {
                 if let Some(a) = c.econ.bounties.get(*i) {
@@ -2009,7 +2182,8 @@ impl Game {
                         a.current(c),
                         a.goal.target()
                     )));
-                    if matches!(a.goal, Goal::Defeat { .. }) {
+                    if let Goal::Defeat { kind, .. } = &a.goal {
+                        out.push(dim(prey_line(st, kind)));
                         out.push(dim("Resting brings fallen foes back.".into()));
                     }
                     out.extend(self.bounty_reward_lines(a.material));
@@ -2287,9 +2461,12 @@ impl Game {
             }
         }
         header.add_child(&spacer());
-        let mut coins = label(&format!("{} coins", self.character.coins), "");
-        coins.add_theme_color_override("font_color", theme::COL_COIN);
-        header.add_child(&coins);
+        // (Nothing on the rack costs anything.)
+        if screen != Screen::Rack {
+            let mut coins = label(&format!("{} coins", self.character.coins), "");
+            coins.add_theme_color_override("font_color", theme::COL_COIN);
+            header.add_child(&coins);
+        }
         let close = button("Close");
         close
             .signals()
@@ -2461,6 +2638,10 @@ impl Game {
             Screen::Shop => format!("New stock daily.  {}", crate::nodes::prefs::menu_hint(tabs)),
             Screen::Board => format!(
                 "New notices daily.  {}",
+                crate::nodes::prefs::menu_hint(tabs)
+            ),
+            Screen::Rack => format!(
+                "One is yours, free. No hurry, it waits for you.  {}",
                 crate::nodes::prefs::menu_hint(tabs)
             ),
             _ => crate::nodes::prefs::menu_hint(tabs),

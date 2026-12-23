@@ -178,6 +178,8 @@ pub(super) struct Dressing {
     facing: i8,
     compare: bool,
     pub creator: bool,
+    /// A character in the making (`game/creator.rs`): Cancel and Esc lead back to its name.
+    fresh: bool,
     pub rig: Option<Gd<AppearanceRig>>,
     cmp_rig: Option<Gd<AppearanceRig>>,
     info: Option<Gd<Label>>,
@@ -218,8 +220,8 @@ fn label(text: &str, variation: &str) -> Gd<Label> {
     l
 }
 
-const CREATOR_WEAPON_NOTE: &str = "Only a look: everyone starts with a short blade. Pell, the \
-    merchant in Lanternrest, sells training weapons of every kind.";
+const CREATOR_WEAPON_NOTE: &str = "Only a look: everyone starts with a short blade. Wick, who \
+    you meet first, soon gives you a training weapon of the kind you like.";
 
 fn small(text: &str) -> Gd<Label> {
     let mut l = label(text, "");
@@ -304,6 +306,7 @@ impl Game {
         // (From the character select: another character may have renamed the companion.)
         self.companion_reconcile();
         let draft = self.character.clone();
+        let fresh = creator && self.fe.new.is_some();
         self.dress = Some(Dressing {
             root: Control::new_alloc(),
             draft,
@@ -317,11 +320,17 @@ impl Game {
             facing: 1,
             compare: false,
             creator,
+            fresh,
             rig: None,
             cmp_rig: None,
             info: None,
             widgets: HashMap::new(),
-            focus: DFocus::Tab(DTab::Hair),
+            // (A new character comes dressed: pressing on is enough.)
+            focus: if fresh {
+                DFocus::Done
+            } else {
+                DFocus::Tab(DTab::Hair)
+            },
             message: String::new(),
             code_edit: None,
             name_edit: None,
@@ -341,6 +350,12 @@ impl Game {
         // The Esc that closed it must not also open the pause menu this frame.
         self.keys_used_frame = godot::classes::Engine::singleton().get_physics_frames();
         d.root.queue_free();
+        if d.fresh && !keep {
+            crate::nodes::audio::play(crate::logic::audio::ev::DRESSING_CLOSE);
+            godot_print!("[wardrobe] dressing room closed: back to the name");
+            self.preview = None;
+            return self.fe_new_back(d.draft);
+        }
         if keep {
             let kept = self.dressing_commit(&d.draft);
             godot_print!(
@@ -428,7 +443,8 @@ impl Game {
         if !typing && !self.opts.bot {
             let i = Input::singleton();
             if i.is_action_just_pressed("ui_cancel") {
-                self.close_dressing(true);
+                let keep = !d.fresh;
+                self.close_dressing(keep);
             }
         }
     }
@@ -649,10 +665,12 @@ impl Game {
 
         // Footer: message + done / cancel.
         let mut foot = hbox(4);
-        let mut msg = small(if d.message.is_empty() {
-            "Looks are free and never change stats. Esc / B: done."
-        } else {
+        let mut msg = small(if !d.message.is_empty() {
             &d.message
+        } else if d.fresh {
+            "Keep this look, or change what you like. The hub's mirror changes it later."
+        } else {
+            "Looks are free and never change stats. Esc / B: done."
         });
         msg.set_h_size_flags(SizeFlags::EXPAND_FILL);
         msg.set_clip_text(true);
@@ -661,7 +679,10 @@ impl Game {
             msg.add_theme_color_override("font_color", theme::COL_ACCENT);
         }
         foot.add_child(&msg);
-        for (f, text) in [(DFocus::Cancel, "Cancel"), (DFocus::Done, "Done")] {
+        for (f, text) in [
+            (DFocus::Cancel, if d.fresh { "Back" } else { "Cancel" }),
+            (DFocus::Done, "Done"),
+        ] {
             let b = button(text);
             b.signals()
                 .pressed()
@@ -1473,7 +1494,17 @@ impl Game {
             }
             DFocus::Compare => d.compare = !d.compare,
             DFocus::Random => {
-                randomise(d, &acct_snapshot);
+                if d.fresh {
+                    d.tryon.clear();
+                    d.preview_look = None;
+                    let mut draft = std::mem::take(&mut d.draft);
+                    self.fe_new_reroll(&mut draft);
+                    if let Some(d) = &mut self.dress {
+                        d.draft = draft;
+                    }
+                } else {
+                    randomise(d, &acct_snapshot);
+                }
                 godot_print!("[wardrobe] randomised");
             }
             DFocus::HideHelm | DFocus::HideWeapon => {

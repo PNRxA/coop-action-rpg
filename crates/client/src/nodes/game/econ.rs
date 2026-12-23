@@ -25,13 +25,13 @@ use crate::nodes::theme;
 /// Single hook for economy feedback (sounds, particles...). Names are stable: `shop_buy`,
 /// `shop_sell`, `shop_buyback`, `shop_unlock`, `forge_craft`, `forge_upgrade`, `forge_reroll`,
 /// `forge_salvage`, `stash_deposit`, `stash_withdraw`, `bounty_accept`, `bounty_complete`,
-/// `milestone`, `title_set`, `station_open`, `station_close`, `ui_error`, `ui_move`. Mapped to
+/// `milestone`, `title_set`, `gift_take`, `station_open`, `station_close`, `ui_error`, `ui_move`. Mapped to
 /// the audio director's named events here.
 pub(crate) fn ui_event(name: &'static str) {
     use crate::logic::audio::ev;
     let sound = match name {
         "shop_buy" | "shop_sell" | "shop_buyback" | "stash_deposit" | "stash_withdraw" => ev::COIN,
-        "shop_unlock" | "title_set" => ev::EQUIP,
+        "shop_unlock" | "title_set" | "gift_take" => ev::EQUIP,
         "forge_craft" | "forge_salvage" | "forge_upgrade" => ev::ITEM,
         "forge_reroll" | "milestone" => ev::RARE_ITEM,
         "prof_craft_cook" => ev::PROF_SIZZLE,

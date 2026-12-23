@@ -216,6 +216,31 @@ fn goods_on_their_way_round_trip_on_every_old_save() {
     }
 }
 
+/// Wick's training weapon (`quests.training_weapon`, a defaulted field): every older character
+/// that has the first quest behind it can still take one, and only one.
+#[test]
+fn old_characters_can_still_take_the_training_weapon() {
+    use coop_client::logic::gift;
+    use coop_client::logic::quests::{quests, state::FIRST_QUEST};
+    for commit in COMMITS {
+        let old = read(commit, "character.json");
+        assert!(!old.contains("training_weapon"), "{commit}");
+        let mut ch = Character::from_json(&old).unwrap();
+        assert_eq!(ch.quests.training_weapon, None, "{commit}");
+        ch.quests.mark_done(quests(), FIRST_QUEST);
+        let mut ch = Character::from_json(&ch.to_json()).unwrap();
+        assert!(gift::waiting(&ch.quests), "{commit}");
+        let had = ch.bag.count_of(134);
+        gift::take(&mut ch, 134).unwrap();
+        let back = Character::from_json(&ch.to_json()).unwrap();
+        assert_eq!(back, ch, "{commit}");
+        assert_eq!(back.quests.training_weapon, Some(134), "{commit}");
+        assert!(!gift::waiting(&back.quests), "{commit}");
+        let held = back.equipment.values().filter(|it| it.def == 134).count() as u32;
+        assert_eq!(back.bag.count_of(134) + held, had + 1, "{commit}");
+    }
+}
+
 /// The three ranged skills start at level 1 and add 3 to everyone's Total; the thresholds moved
 /// by as much, so an old save keeps the relic slots it had.
 #[test]

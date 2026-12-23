@@ -343,6 +343,10 @@ impl Balance {
             Some(ItemKind::Material) => self.prices.goods_sell_pct.unwrap_or(self.prices.sell_pct),
             _ => self.prices.sell_pct,
         };
+        // (Everyone gets a training weapon for nothing: no coins in it, at any upgrade.)
+        if item.def().is_some_and(super::items::ItemDef::is_starter) {
+            return u32::from(item.count.max(1));
+        }
         let each = (self.unit_value(item) * pct / 100).max(1);
         each * u32::from(item.count.max(1))
     }
@@ -414,6 +418,9 @@ impl Balance {
     pub fn salvage_yield(&self, item: &Item) -> Option<Vec<(DefId, u16)>> {
         item.def()?.equip_slot()?;
         let s = &self.salvage;
+        if item.def()?.is_starter() {
+            return Some(vec![(SCRAP_BUNDLE, 1)]);
+        }
         let ri = rarity_index(item.rarity);
         let mut out = vec![(
             SCRAP_BUNDLE,

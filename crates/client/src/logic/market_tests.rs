@@ -260,3 +260,17 @@ fn coins_move_in_steps_that_suit_the_purse() {
         assert!(s[0] < s[1] && s[1] < s[2] && s[2] == last);
     }
 }
+
+/// Wick gives training weapons away: nobody is told that one is worth a price.
+#[test]
+fn a_training_weapon_is_not_passed_off_as_worth_something() {
+    let c = person(0, &[]);
+    for d in crate::logic::items::ITEM_DB
+        .iter()
+        .filter(|d| d.is_starter())
+    {
+        let it = Item::new(d.id, 1);
+        assert_eq!(worth(&it), 1, "{}", d.name);
+        assert!(suggested(&c, &it) <= 3, "{}", d.name);
+    }
+}

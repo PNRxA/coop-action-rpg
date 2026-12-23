@@ -803,6 +803,41 @@ async fn zone_memory_survives_an_empty_zone_until_a_rest() {
     assert!(zt.empty_secs > 0.0);
 }
 
+/// The zone's seed (which foes are elites, and whatever else is rolled for them) is the same for
+/// everyone, kept while the zone is empty, and another once a rest makes the empty zone start
+/// fresh. In an occupied zone it stays.
+#[tokio::test]
+async fn a_zones_seed_lasts_until_a_rest_empties_the_zone() {
+    let (addr, _stop) = start_server().await;
+    let (mut a, _) = TestClient::join(&addr, "A", "seeds").await;
+    let (mut b, _) = TestClient::join(&addr, "B", "seeds").await;
+    let gate = vec![("pit/gate0".to_owned(), 1u8)];
+    let seed = set_zone(&mut a, "pit").await.seed;
+    assert_ne!(seed, 0);
+    a.send(ClientMsg::Event(GameEvent::PropChanged {
+        id: "pit/gate0".into(),
+        state: 1,
+    }))
+    .await;
+    tokio::time::sleep(Duration::from_millis(100)).await;
+    // Someone rests elsewhere while A is there, then the zone empties: B still gets the seed.
+    b.send(ClientMsg::Event(GameEvent::WorldRested)).await;
+    tokio::time::sleep(Duration::from_millis(100)).await;
+    // (Also while A is still in it.)
+    assert_eq!(set_zone(&mut b, "pit").await.seed, seed);
+    set_zone(&mut b, "hub").await;
+    set_zone(&mut a, "hub").await;
+    let zb = set_zone(&mut b, "pit").await;
+    assert_eq!((zb.seed, zb.props), (seed, gate.clone()));
+    set_zone(&mut b, "hub").await;
+    // A rest with nobody in the zone: the gate stays open, the seed is another.
+    b.send(ClientMsg::Event(GameEvent::WorldRested)).await;
+    tokio::time::sleep(Duration::from_millis(100)).await;
+    let za = set_zone(&mut a, "pit").await;
+    assert_eq!(za.props, gate);
+    assert!(za.seed != 0 && za.seed != seed);
+}
+
 /// A rest while a zone is occupied marks its remembered fallen as called back
 /// (`EnemyAi::RESTED`): if its authority drops out before acting on the rest, the next one
 /// still knows. The living and the snapshot itself stay.

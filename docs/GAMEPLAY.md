@@ -82,8 +82,9 @@ conveyors, breakables and moving platforms.
   skill trees (no automatic growth). How gear adds up: [Gear stats](#gear-stats).
 - **Weapons** come in 8 melee classes (short blade, long blade, hammer, spear, dagger, axe, staff,
   scythe) that change hitbox reach, swing speed, damage and knockback, and 3 ranged ones (bow,
-  arbalest, sling: [RANGED.md](RANGED.md)). Pell sells a training weapon of every class from
-  level 1; all classes drop, are forged in six tiers and train a skill of their own.
+  arbalest, sling: [RANGED.md](RANGED.md)). Wick gives everyone one training
+  weapon of their choice after the first quest ([QUESTS.md](QUESTS.md#wicks-training-rack)), Pell sells
+  every class from level 1 (they sell back for a coin or two and salvage into one scrap bundle); all classes drop, are forged in six tiers and train a skill of their own.
 - **Loot** is rolled per player (instanced): kills and treasure chests pop out coins, gear,
   tonics and materials that are pulled in by a magnet. Rarity (common to epic) decides how many
   rolled affixes an item gets and how strong they are. Nothing is auto-equipped. The item
@@ -123,8 +124,11 @@ keyboard and gamepad navigable (Esc / B backs out), and pause the game only in s
 - **Market** and **friends' chest**: the players of a world sell to each other and share a chest, also
   while they are away; the server keeps both ([MARKET.md](MARKET.md)).
 - **Bounty board**: three daily notices (defeat N of a kind, party kills count; bring N of a
-  material; open N chests), seeded like the shop; up to 3 active; rewards coins, XP and a
-  material.
+  material; open N chests; gather; craft), seeded like the shop; up to 3 active; rewards coins,
+  XP and a material. Hunts are only posted for foes that live in zones this character has
+  visited (at least two of the kind there); the notice names up to three of those places. Before
+  the first road out of town the notice says that instead. Whoever has been everywhere gets the
+  plain draw; a bounty already taken stays as it was.
 - **Compendium** (character menu -> Compendium): companions met, items found, gear looks and dyes, foes
   defeated, zones found, milestones with permanent rewards (dyes, titles, stash rows, coins) and
   **titles** (pick one on the character sheet; they show under your nameplate).
@@ -386,7 +390,10 @@ tables to the rule.
   (`scales::tilt`), without a step when it is staggered, changes phase or falls mid-tip.
 - **Elites** (tinted, larger, tougher) carry one modifier (shielded: absorbs hits; swift; or
   volatile: a fused blast where it dies), appear more often with more players, guard chests and
-  drop better loot. Enemy level = the zone's level (HP, damage, XP, loot).
+  drop better loot. Which ordinary foes turn out elite differs from session to session (none in
+  the first combat zone); a rest rolls anew for what it brings back and for the zones nobody is
+  in. The chest guards always are, and Lantern Trials and the Sounding are the same for everyone.
+  Enemy level = the zone's level (HP, damage, XP, loot).
 - **Lantern Colossus** (Shardcrown Arena): wakes when you cross the arena gate (roar, boss
   music, the gate seals, boss bar); three phases (slam + shockwaves you must jump, orb volleys,
   summoned moths, falling shards); staggers after enough hits; HP and patterns scale with the

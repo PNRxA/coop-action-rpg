@@ -110,7 +110,7 @@ text; Reconnect sends it again (`Session::world_typed`). Smoke stage: `world-pag
   back. State of your own is a field of `Core` with a default. `Core` is one file, so whatever
   one request changes is saved together. Add your operations to `custody/tests.rs`.
 - **Zones**: `ZoneWelcome::seed` is a random number of the zone's current population (renewed by
-  a rest nobody is there to see); roll elites and rare foes from it. The zone's authority keeps
+  a rest nobody is there to see); elites are rolled from it, rare foes can be. The zone's authority keeps
   anything else with `Game::zone_memo` (`ClientMsg::ZoneMemo { key, value, until_rest }`); it comes
   back in `ZoneWelcome::memos` and is relayed to the zone: `s.zone.seed`, `s.zone.memos`. Playing
   alone there is no server and the seed is 0: roll your own for the session.

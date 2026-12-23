@@ -303,3 +303,30 @@ that change, base 13.0).
 
 Quality settings beyond these were not added: lights cast no shadows and there are no post
 effects to turn down.
+
+## The server, keeping worlds
+
+Before and after worlds were kept ([WORLD_STORE.md](WORLD_STORE.md)), release builds on the same quiet
+4-core machine, every fight changing the zone so that it is written every second. "Goods": every player
+also hands the server a parcel each second, and waits until it is on the disk.
+
+| | before | kept | `--no-store` | kept, goods |
+| --- | --- | --- | --- | --- |
+| 30 players in one zone: an event reaches the others, p50 / p99 | 0.7 / 11.7 ms | 0.6 / 11.3 ms | 0.5 / 11.0 ms | 0.5 / 11.8 ms |
+| CPU (one core) | 12 % | 11 % | 9 % | 10 % |
+| received per player | 22.7 KB/s | 22.7 KB/s | 22.7 KB/s | 22.7 KB/s |
+| the server's answer to a parcel, p50 / p99 | | | | 1.6 / 13.1 ms |
+| peak memory | 6.1 MiB | 7.6 MiB | 7.2 MiB | 8.4 MiB |
+| 400 players in 50 worlds: CPU (two runs) | 58, 56 % | 61, 60 % | | |
+| peak memory | 16 MiB | 18 MiB | | |
+
+```sh
+cargo build --release -p coop-server --bins --examples
+target/release/coop-server --port 7791 --data /tmp/worlds &
+target/release/examples/crowd ws://127.0.0.1:7791 30 10 $! goods   # latency, one zone
+target/release/examples/soak ws://127.0.0.1:7791 400 8 10 $!       # many worlds
+```
+
+All players of a benchmark run in one process and send at the same moments, so its p99 says how long
+their burst takes, not what one player on a network sees; compare columns only. Nothing the disk does
+happens under the relay's lock: the writer has its own thread.

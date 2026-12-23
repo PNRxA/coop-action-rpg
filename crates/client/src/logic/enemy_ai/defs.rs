@@ -904,8 +904,8 @@ pub struct EliteTuning {
     pub chance: f32,
     pub chance_per_player: f32,
     pub max_chance: f32,
-    /// Story zones below this level roll none (placed elites stand anyway). The roll is seeded by
-    /// zone and foe, so without this every new character met the same elite as its first foe.
+    /// Story zones below this level roll none (placed elites stand anyway): the first foes of a
+    /// new character are ordinary ones.
     pub min_zone_level: u16,
     pub hp_mul: f32,
     pub damage_mul: f32,
@@ -945,8 +945,13 @@ impl EliteTuning {
             .clamp(0.0, self.max_chance.max(self.chance))
     }
 
-    /// Deterministic elite roll from a seed (zone, spawner, life count). `forced` spawners are
-    /// always elite. Bosses are never elite.
+    /// Whether ordinary spawners of a story zone of this level roll at all.
+    pub fn rolls_at(&self, zone_level: u16) -> bool {
+        zone_level >= self.min_zone_level
+    }
+
+    /// Deterministic elite roll from a seed ([`elite_roll`]). `forced` spawners are always elite.
+    /// Bosses are never elite.
     pub fn roll(&self, seed: u32, players: u32, forced: bool) -> Elite {
         let h = mix(seed);
         let pick = Elite::MODIFIERS[(mix(h ^ 0x9e37) % 3) as usize];
@@ -959,6 +964,35 @@ impl EliteTuning {
         } else {
             Elite::None
         }
+    }
+}
+
+/// The elite seed a player alone draws for a zone: from the session's number
+/// (`--elite-seed=N`, else the clock's) and the rests it has seen, so a zone made up again after
+/// a rest gets other elites. Number 0 always draws 0: the same rolls in every session.
+pub fn draw_elite_seed(session: u32, rests: u32) -> u32 {
+    if session == 0 {
+        return 0;
+    }
+    mix(session.wrapping_add(rests.wrapping_mul(0x9e37_79b9))).max(1)
+}
+
+/// The elite seed of a zone on a server, from the seed the server keeps with it
+/// (`ZoneWelcome::seed`): the same for everyone in it and for whoever takes it over, and another
+/// one when a rest renews the empty zone. (Never 0, which would mean the fixed roll.)
+pub fn online_elite_seed(zone_seed: u64) -> u32 {
+    ((zone_seed >> 32) as u32 ^ zone_seed as u32).max(1)
+}
+
+/// The number behind one (re)spawn's elite roll: the zone's elite seed (0 adds nothing), the
+/// zone's own seed, the spawner and its life count. Only the zone's authority rolls; everyone
+/// else is told (`EntityState::elite`).
+pub fn elite_roll(elite_seed: u32, zone: u32, spawner: u32, lives: u32) -> u32 {
+    let fixed = mix(zone ^ spawner.wrapping_mul(0x9e37_79b9) ^ lives.wrapping_mul(0x85eb_ca6b));
+    if elite_seed == 0 {
+        fixed
+    } else {
+        mix(fixed ^ elite_seed)
     }
 }
 
@@ -1167,6 +1201,18 @@ mod tests {
         assert!(s.damage(4, 5) > 4);
         assert_eq!(s.damage(0, 9), 0);
         assert!(s.xp(10, 4) > 10);
+    }
+
+    /// A placed elite (a chest's guard, the Ferrymaster, the Assayer) is one in every session.
+    #[test]
+    fn placed_elites_do_not_depend_on_the_session() {
+        let t = EliteTuning::default();
+        for session in 0..500 {
+            let seed = draw_elite_seed(session, session % 3);
+            for players in [1, 4] {
+                assert!(t.roll(elite_roll(seed, 7, 12, 1), players, true).is_elite());
+            }
+        }
     }
 
     #[test]

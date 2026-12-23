@@ -19,7 +19,8 @@ cargo build -p coop-client                 # just client
 # 2. First time only: let Godot import the project
 godot --headless --path godot --import     # just import
 
-# 3a. Play: title screen -> character select -> Solo, or Host / Join a world by code
+# 3a. Play: title screen -> new character (the first time) or character select -> Solo, or Host /
+#     Join a world by code
 godot --path godot                         # just play
 
 # 3b. Run a relay server (defaults 0.0.0.0:7777; env COOP_BIND / COOP_PORT also work)
@@ -36,14 +37,18 @@ Server flags, Docker and TLS: [HOSTING.md](HOSTING.md).
 
 Game options go after `--`: `godot --path godot -- --solo`, or `just play --solo`.
 Flags that start a session (`--solo`, `--connect=`, `--customise`, the self-tests) skip the
-menus.
+menus. With no character saved they play a ready-made one, called `Wanderer` or as `--name=` says.
+`--name=` alone makes it too and opens the title: an input script then finds the character select
+(Enter, Enter, Enter = Play, the character, Solo). With neither, the first Play makes a character
+(`nodes/game/creator.rs`), and its name and look are different every time (`--seed=` does not change
+that).
 
 ### Sessions
 
 | Flag | Effect |
 | --- | --- |
 | `--solo` | Straight into a solo session. |
-| `--connect=ws://host:7777 --world=friends --name=Ada` | Join a world directly. |
+| `--connect=ws://host:7777 --world=friends --name=Ada` | Join a world directly; if that fails, the connect screen (a bot waits there too). |
 | `--customise` | Open the character creator. |
 | `--profile=alt` | Separate saves and settings (`characters_alt/`, `settings_alt.json`). |
 | `--zone=glimmer_hall` | Start in a given zone. |
@@ -91,8 +96,10 @@ menus.
 | `--sounding-seed=2963:1` | The Sounding dive's week and run instead of the clock's (reproducible rooms). |
 | `--sounding-bot=6` | Start a Sounding dive at the well and go deeper whenever a fathom is clear (landings: vote the first offer) until that fathom ([ENDGAME.md](ENDGAME.md)); steps next to the nearest standing foe every 4 s. |
 | `--pilot[=competent\|good\|novice]` `--pilot-level=N` `--pilot-gear=forged` `--pilot-seed=N` `--pilot-solo-minded` `--pilot-wait=N` `--pilot-limit=SECS` `--pilot-quit` `--pilot-sweep=SECS` `--pilot-debug` | The human-like player bot (`logic/pilot`): plays through real key events (input map), normal damage and vulnerability, no teleports; plans jumps with the real movement controller, reacts late, misjudges range, dodges some telegraphs, drinks potions, casts its bar, revives friends. `--pilot-level`: the typical character of that Combat level; `--pilot-gear=forged`: in a full set of that level's best forged tier instead of typical gear; in a trial it plays the trial (with or without teamwork); `--pilot-sweep`: hunt the zone's foes for SECS (or until its boss falls), then report and quit. With `--weapon=bow\|arbalest\|sling` it is the typical character who plays that weapon and fights from a distance (`logic/pilot/archer.rs`); `--pilot-afar`: from as far off as its shots carry; `--pilot-perch=X,Y`: it fights a boss from that one standing place. Logs `[pilot] ...` ([TRIALS.md](TRIALS.md#measured)). |
-| `--pilot-story[=SECS]` `--pilot-until=<quest>` `--story-side=a,b` `--story-shots=DIR` | The pilot plays the main quests like a new player: reads dialogue, follows the tracker on foot, fights, rests, looks into the menu; logs `[story]`, `[notice]` and `[story-ui]` (layout findings). It is helped on where it can't climb (`helped on to`). With `--weapon=` for a ranged start ([FIRST_HOUR.md](FIRST_HOUR.md)). |
-| `--seed=N` | The same dice (loot, crits, drops) in every session, instead of the clock's. |
+| `--pilot-story[=SECS]` `--pilot-until=<quest>` `--story-side=a,b` `--story-gift=bow` `--story-shots=DIR` | The pilot plays the main quests like a new player: reads dialogue, follows the tracker on foot, fights, rests, looks into the menu; logs `[story]`, `[notice]` and `[story-ui]` (layout findings). It is helped on where it can't climb (`helped on to`). `--story-gift=` takes that kind (`bow`, `hammer`...) off Wick's rack, else it declines; `--weapon=` starts with one ([FIRST_HOUR.md](FIRST_HOUR.md)). |
+| `--seed=N` | The same dice (loot, crits, drops, elites) in every session, instead of the clock's. |
+| `--elite-seed=N` | Which foes roll elite: the number this session draws a zone's elite seed from ([ARCHITECTURE.md](ARCHITECTURE.md)), over `--seed`; online the server's seed of the zone decides, except for `0`. `0` = the fixed roll (the same in every session, rests included), which `scripts/smoke.sh` and `scripts/perf.sh` give every launch without the flag; anything but a number = the clock's. `SMOKE_ELITE_SEED=clock` lets the smoke stages vary. |
+| `--shop-day=N` | The shop and the bounty board show the stock and notices of this day (days since 1970). |
 | `--notice-log` | Log every message on screen with its game time (`[notice] 40.8 tip \| ...`). |
 | `--monkey=SECS` `--monkey-seed=N` | Soak test: random keys, menus, dialogue and stations through the real input map for SECS of game time, then save and quit; logs `[monkey] BAD ...` for a stuck player or a bad number (`logic/monkey.rs`). |
 | `--wait-for-party=N` | The bot stands still until N players share its zone (boss co-op stages). |
