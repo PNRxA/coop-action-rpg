@@ -218,8 +218,8 @@ mod tests {
     #[test]
     fn a_plain_remove_does_not_promise_a_way_back() {
         let q = remove_question("Bryn");
-        assert!(q.contains("can't come back as the same player"), "{q}");
-        assert!(q.contains("change it, and they can't"), "{q}");
+        assert!(q.contains("can't come back as this player"), "{q}");
+        assert!(q.contains("change the code to keep them out"), "{q}");
     }
 
     #[test]
