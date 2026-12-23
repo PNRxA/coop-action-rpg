@@ -13,9 +13,12 @@ In the Build workflow:
   scripts/release.py publish DIR macos
                                      the same for the two macOS zips, which come later: they are
                                      added to the release that is there, and its text corrected
+A file that is published already is never replaced, except SHA256SUMS, which grows.
 
 Tests: python3 scripts/test_release.py
 """
+import hashlib
+import json
 import os
 import plistlib
 import re
@@ -113,25 +116,36 @@ def gh(*args):
     return subprocess.run(["gh", *args], check=True, stdout=subprocess.PIPE, text=True).stdout
 
 
-def exists(what, tag):
-    """Is there this release / tag? Asks for lists: they are empty when there is nothing, so any
-    error is a real one and never means "no"."""
-    repo = os.environ["GITHUB_REPOSITORY"]
-    path, field, name = {
-        "release": ("releases?per_page=100", ".[].tag_name", tag),
-        "tag": (f"git/matching-refs/tags/{tag}", ".[].ref", f"refs/tags/{tag}"),
-    }[what]
+def ask(what, path, jq):
+    """Lines of an answer of GitHub's API. For what may be missing, ask for a list: it is empty
+    when there is nothing, so any error is a real one and never means "no"."""
+    path = f"repos/{os.environ['GITHUB_REPOSITORY']}/{path}"
     try:
-        return name in gh("api", "--paginate", f"repos/{repo}/{path}", "--jq", field).splitlines()
+        return gh("api", "--paginate", path, "--jq", jq).splitlines()
     except (subprocess.CalledProcessError, OSError) as e:
-        fail(f"Could not ask GitHub whether the {what} {tag} exists ({e}). Nothing was published.")
+        fail(f"Could not ask GitHub for {what} ({e}). Nothing was published.")
 
 
-def refuse_existing(tag):
-    for what in ("release", "tag"):
-        if exists(what, tag):
-            fail(f"There is a {what} {tag} already (it may be a draft). Raise the version, or "
-                 f"delete the {what} if it is a leftover.")
+def releases():
+    """Tag -> release, the newest first; drafts only for a token that can write."""
+    found = {}
+    for line in ask("the releases", "releases?per_page=100",
+                    ".[] | {tag_name, draft, prerelease, body, "
+                    "assets: [.assets[] | {name, state, digest}]} | tojson"):
+        one = json.loads(line)
+        found.setdefault(one["tag_name"], one)
+    return found
+
+
+def refuse_existing(tag, there):
+    if tag in there:
+        what = "release"
+    elif f"refs/tags/{tag}" in ask("the tags", f"git/matching-refs/tags/{tag}", ".[].ref"):
+        what = "tag"
+    else:
+        return
+    fail(f"There is a {what} {tag} already (it may be a draft). Raise the version, or "
+         f"delete the {what} if it is a leftover.")
 
 
 def by_tag():
@@ -151,7 +165,7 @@ def plan():
         if ref != "refs/heads/main":
             fail(f"Releases are made from main, not from {ref}.")
         # Drafts are invisible to this job's read-only token; publish() looks again and sees them.
-        refuse_existing(tag)
+        refuse_existing(tag, releases())
         publish = True
     lines = f"version={v}\npublish={str(publish).lower()}\n"
     print(lines, end="")
@@ -204,56 +218,103 @@ def packages(folder, part="main"):
     return [str(p) for p in found]
 
 
-def set_macos_text(tag, block):
+def with_file(name, text, *args):
+    """Runs gh with a file of that name and content as its last argument."""
+    with tempfile.TemporaryDirectory() as tmp:
+        path = Path(tmp, name)
+        path.write_text(text, encoding="utf-8")
+        print(gh(*args, str(path)))
+
+
+def sums(files, published=()):
+    """SHA256SUMS for local files and for zips that are published (GitHub knows their hash)."""
+    of = {}
+    for a in published:
+        if a["name"].endswith(".zip"):
+            if not (a["digest"] or "").startswith("sha256:"):
+                fail(f"GitHub gives no SHA-256 for the published {a['name']}. Added nothing.")
+            of[a["name"]] = a["digest"].removeprefix("sha256:")
+    for f in files:
+        of[Path(f).name] = hashlib.sha256(Path(f).read_bytes()).hexdigest()
+    return "".join(f"{digest}  {name}\n" for name, digest in sorted(of.items()))
+
+
+def add_files(there, files):
+    """Adds what the release lacks. A published zip stays as it is, also when a repeated run built
+    it anew: who has it, or its checksum, must not find another one under the same name."""
+    tag, repo = there["tag_name"], os.environ["GITHUB_REPOSITORY"]
+    # (An upload that broke off is not "uploaded"; --clobber clears it away.)
+    done = [a for a in there["assets"] if a["state"] == "uploaded"]
+    names = {a["name"] for a in done}
+    missing = [f for f in files if Path(f).name not in names]
+    # The checksums first, so that no zip is ever there without its line.
+    if missing or "SHA256SUMS" not in names:
+        with_file("SHA256SUMS", sums(missing, done),
+                  "release", "upload", tag, "--repo", repo, "--clobber")
+    if missing:
+        gh("release", "upload", tag, *missing, "--repo", repo, "--clobber")
+
+
+def set_macos_text(there, block):
     """Puts `block` into the text of a release; at its end if it has none (made by hand). The
     promise that the files follow never replaces what is there: a repeated run may find them."""
-    repo = os.environ["GITHUB_REPOSITORY"]
-    old = gh("release", "view", tag, "--repo", repo, "--json", "body", "--jq", ".body")
+    old = there["body"] or ""
     if MACOS_BLOCK.search(old):
         if block == MACOS_LATER:
             return
         new = MACOS_BLOCK.sub(lambda _: block, old, count=1)
     else:
         new = f"{old.rstrip()}\n\n{block}\n".lstrip()
-    with_notes(new, "release", "edit", tag, "--repo", repo)
-
-
-def with_notes(text, *args):
-    with tempfile.TemporaryDirectory() as tmp:
-        path = Path(tmp, "notes.md")
-        path.write_text(text, encoding="utf-8")
-        print(gh(*args, "--notes-file", str(path)))
+    # GitHub's default for an edit is not clear, so say what is so already.
+    latest = not there["draft"] and not there["prerelease"] and ask(
+        "the latest release", "releases/latest", ".tag_name") == [there["tag_name"]]
+    with_file("notes.md", new, "release", "edit", there["tag_name"], "--repo",
+              os.environ["GITHUB_REPOSITORY"], f"--latest={str(latest).lower()}", "--notes-file")
 
 
 def publish_macos(folder):
-    files, tag, repo = packages(folder, "macos"), f"v{version()}", os.environ["GITHUB_REPOSITORY"]
-    if not exists("release", tag):
+    files, tag, there = packages(folder, "macos"), f"v{version()}", releases()
+    if tag not in there:
         fail(f"There is no release {tag} to add the macOS files to.")
     # A late or repeated run: the release could have been deleted and made anew since.
-    built, tagged = os.environ["GITHUB_SHA"], gh(
-        "api", f"repos/{repo}/commits/tags/{tag}", "--jq", ".sha").strip()
+    built = os.environ["GITHUB_SHA"]
+    tagged = "".join(ask("the tag's commit", f"commits/tags/{tag}", ".sha"))
     if tagged != built:
         fail(f"{tag} is at {tagged}, but these files are built from {built}. Added nothing.")
-    # Neither command changes which release is the latest.
-    gh("release", "upload", tag, *files, "--clobber", "--repo", repo)
-    set_macos_text(tag, MACOS_HERE)
+    add_files(there[tag], files)
+    set_macos_text(there[tag], MACOS_HERE)
+
+
+def is_newest(there):
+    """No higher version is published (a run may be repeated after the next release)."""
+    ours = [int(n) for n in version().split(".")]
+    return not any(
+        VALID.fullmatch(tag[1:]) and [int(n) for n in tag[1:].split(".")] > ours
+        for tag, one in there.items()
+        if tag.startswith("v") and not one["draft"] and not one["prerelease"])
 
 
 def publish(folder):
-    files, tag, repo = packages(folder), f"v{version()}", os.environ["GITHUB_REPOSITORY"]
+    files, tag, there = packages(folder), f"v{version()}", releases()
     if by_tag():
-        if exists("release", tag):  # made by hand: keep its text, add the files
-            gh("release", "upload", tag, *files, "--clobber", "--repo", repo)
-            set_macos_text(tag, MACOS_LATER)
+        if tag in there:  # made by hand: keep its text, add the files
+            add_files(there[tag], files)
+            set_macos_text(there[tag], MACOS_LATER)
             return
         where = ["--verify-tag"]
     else:
         # Again: the build took a while. With a tag that exists, gh would ignore --target.
-        refuse_existing(tag)
+        refuse_existing(tag, there)
         where = ["--target", os.environ["GITHUB_SHA"]]
-    # With files, gh makes a draft, uploads, then publishes: nobody sees it without them.
-    with_notes(notes(), "release", "create", tag, *files, *where, "--repo", repo, "--title", tag,
-               "--generate-notes")
+    with tempfile.TemporaryDirectory() as tmp:
+        text, checksums = Path(tmp, "notes.md"), Path(tmp, "SHA256SUMS")
+        text.write_text(notes(), encoding="utf-8")
+        checksums.write_text(sums(files), encoding="utf-8")
+        # With files, gh makes a draft, uploads, then publishes: nobody sees it without them.
+        print(gh("release", "create", tag, str(checksums), *files, *where,
+                 "--repo", os.environ["GITHUB_REPOSITORY"], "--title", tag,
+                 f"--latest={str(is_newest(there)).lower()}",
+                 "--notes-file", str(text), "--generate-notes"))
 
 
 def main(args):

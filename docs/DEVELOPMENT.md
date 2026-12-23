@@ -273,14 +273,15 @@ The version is `version` under `[workspace.package]` in `Cargo.toml`. The title 
 2. GitHub, *Actions*, *Build*, *Run workflow*: branch `main`, tick *Publish this version as a
    release*, *Run workflow*. Without the tick it is a trial: everything but the release.
 3. The release appears on the Releases page as soon as the tests and the Windows and Linux builds
-   have passed, with their four zips. The two macOS zips are added later in the same run, and the
+   have passed, with their four zips and `SHA256SUMS`. The two macOS zips are added later in the same run, and the
    release's text then says so. A green run means that everything is there.
 
 It refuses at once if the run is not on `main`, or if the tag or the release exists already, and
 publishes nothing unless every test and the Windows and Linux builds succeeded.
 
 - **Only macOS failed**: the release is out and stays as it is, the run is red. *Re-run failed jobs*
-  tries macOS alone. It may also come after a newer release: the files go to their own version.
+  tries macOS alone. It may also come after a newer release: the files go to their own version, and
+  "latest" stays where it is. A published zip is never replaced, only missing ones are added.
 - **Another job failed or never got a runner**: *Re-run failed jobs* on the run's page goes on from there
   (within 14 days, while the finished zips are kept). GitHub offers it once the run has ended: if
   macOS is still waiting, *Cancel workflow* first; the cancelled jobs are run again too. A real bug needs a fix on `main` and a new run.
