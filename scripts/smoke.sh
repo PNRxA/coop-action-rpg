@@ -1269,6 +1269,13 @@ stage_boss4() {
 }
 
 stage_mini-solo() {
+  # Nobody strikes it: it sleeps on, with someone standing about.
+  local Z="$D/mini-sleep.log"
+  gd --quit-after 3000 -- --solo --invulnerable --zone=mossgate_walk --mini=tollbar --profile=mini-sleep \
+    --seed=11 --console="wait 1; goto 1040 336; wait 8; echo finished; quit" >"$Z" 2>&1
+  dev_done "$Z" || fail "the script beside the sleeper did not run to its end"
+  grep -q "\[boss\] intro" "$Z" && fail "it woke unprovoked"
+  no_errors "$Z" || fail "errors beside the sleeper"
   local L="$D/mini.log"
   gd --quit-after 40000 -- --solo --bot --fight --zone=mossgate_walk --mini=tollbar --hit-mul=4 --invulnerable --profile=mini-solo \
     --seed=11 --console="waitfor mini 200; waitfor nomini 300; wait 4; rest; waitfor mini 200; waitfor nomini 300; wait 4; echo finished; quit" >"$L" 2>&1
@@ -1350,6 +1357,7 @@ stage_rare-coop() {
   done
   wait_log "$D/c.log" "^\[dev\] finished" || fail "Charlie's script did not end"
   grep -q "\[rare\] rest 1 in rootwound" "$D/b.log" || fail "the rest rolled nothing"
+  grep -qE "\[rare\] e=$E is a [a-z_]+ again" "$D/b.log" || fail "the rest left the caught mosswink at e=$E"
   stop_client "$B"; stop_client "$CC"
   rare_kinds_at "$D/b.log" >"$D/b.kinds"
   rare_kinds_at "$D/c.log" >"$D/c.kinds"
