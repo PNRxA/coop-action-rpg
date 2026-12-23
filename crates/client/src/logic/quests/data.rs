@@ -70,6 +70,8 @@ pub enum Cond {
     },
     /// The first-run tutorial is still running.
     Onboarding,
+    /// Wick's free training weapon hasn't been taken yet (`logic/gift.rs`).
+    GiftWaiting,
     /// Constant (handy in data while authoring).
     Always,
 }
@@ -82,6 +84,8 @@ pub enum OpenScreen {
     Forge,
     Stash,
     Board,
+    /// Wick's rack: one free training weapon (`logic/gift.rs`).
+    Rack,
 }
 
 /// Something a dialogue node / choice / finished step does. Externally tagged.
@@ -170,6 +174,9 @@ pub struct NpcDef {
     /// Per zone: when the NPC is there (a zone missing from the map: always, if placed).
     #[serde(default)]
     pub appear: BTreeMap<String, Cond>,
+    /// Something else they have for the player: the `!` shows while this holds.
+    #[serde(default)]
+    pub offers: Option<Cond>,
     #[serde(default)]
     pub dialogue: Vec<DialogueRule>,
     /// Short lines said over their head when the player walks by (random, rate limited).

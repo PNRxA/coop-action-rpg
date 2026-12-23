@@ -154,6 +154,9 @@ pub struct EnemyNode {
     /// It was alive on this client (its death is one to show; the zone's memory of the dead and
     /// sleeping minions are not).
     seen_alive: bool,
+    /// Its state is settled: rolled by us, or told by the zone's authority. Otherwise whoever
+    /// runs the zone next still has to roll it.
+    pub known: bool,
     /// Horizontal limits (zone edges minus a tile): enemies never wander out through exits.
     bounds: Option<(f32, f32)>,
 }
@@ -1071,6 +1074,7 @@ impl EnemyNode {
         let mut out = EnemyTick::default();
         let pos = V2::from_arr(s.pos);
         let was_dead = !self.brain.alive();
+        self.known = true;
         if self.brain.set_elite(Elite::from_u8(s.elite)) {
             self.refresh_elite_visual();
         }

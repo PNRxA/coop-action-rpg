@@ -79,6 +79,10 @@ fn forget(q: &mut QuestSave, cat: &QuestCatalog, id: &str) {
     let Some(def) = cat.quest(id).filter(|_| was) else {
         return;
     };
+    // (Wick's training weapon comes with it: it can be taken once more.)
+    if id == crate::logic::quests::state::FIRST_QUEST {
+        q.training_weapon = None;
+    }
     let mut held: BTreeSet<&String> = BTreeSet::new();
     for d in cat.quests.values() {
         let passed = if q.is_done(&d.id) {

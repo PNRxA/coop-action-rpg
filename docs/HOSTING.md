@@ -47,6 +47,20 @@ From source: `cargo run --release -p coop-server -- --port 7777` (or `just serve
   such as Tailscale or ZeroTier works: everyone joins the same network and uses the host's VPN
   IP, e.g. `ws://100.101.102.103:7777`.
 
+### When a friend can't get in
+
+The connect screen says which of these it is; the address and world code stay filled in.
+
+| It says | Look at |
+| --- | --- |
+| Can't reach the server at ... | The relay is not running, or the port is another one |
+| ... did not answer within 10 seconds | A firewall or a missing port forward on your side; a wrong IP address |
+| There is no server called ... | A typo in the name, or no internet |
+| ... is not a server address | Write `203.0.113.5:7777` or `wss://relay.example.com` |
+| Something else than a game server answers | The port belongs to another program (a web server) |
+| No secure connection to ... | `wss://` without a TLS proxy: use `ws://`, or see section 3 |
+| ... newer / older version | The side it names has to update |
+
 ## 2. On a VPS
 
 Any small Linux VPS works (1 vCPU / 512 MB is plenty). Open TCP 7777 in the provider's firewall.

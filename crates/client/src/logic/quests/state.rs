@@ -43,6 +43,9 @@ pub struct QuestSave {
     pub tracked: Option<String>,
     /// Last talk per NPC (unix seconds).
     pub talked: BTreeMap<String, u64>,
+    /// The training weapon taken off Wick's rack (`logic/gift.rs`). Added with a default: older
+    /// saves load with none and can still take one.
+    pub training_weapon: Option<u16>,
 }
 
 /// What the quest engine needs from the game.
@@ -638,6 +641,7 @@ impl QuestSave {
                 .get(npc)
                 .is_none_or(|t| w.now().saturating_sub(*t) >= *secs),
             Cond::Onboarding => self.onboarding(cat),
+            Cond::GiftWaiting => crate::logic::gift::waiting(self),
             Cond::Always => true,
         }
     }
