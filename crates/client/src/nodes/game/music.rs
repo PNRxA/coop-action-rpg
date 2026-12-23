@@ -6,7 +6,7 @@
 //! this runs once a tick. The strip on screen is `nodes/music_hud.rs`, the tune book
 //! `game/music_book.rs`.
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeSet;
 
 use coop_protocol::{ClientMsg, GameEvent, MusicMsg, PlayerId};
 use godot::classes::{CanvasLayer, Input, Node, Node2D};
@@ -14,9 +14,10 @@ use godot::prelude::*;
 
 use super::{Game, Session};
 use crate::logic::audio::ev;
-use crate::logic::music::beat::{self, BAR, BeatState, SharedClock, TEMPI};
+use crate::logic::music::band::{Band, News};
+use crate::logic::music::beat::{self, BAR, SharedClock, TEMPI};
 use crate::logic::music::tunes::{self, Finished, Guide, Pace, Tune};
-use crate::logic::music::wire::{BATCH, DELAY, Inbox, Outbox, RELEASE, Stroke};
+use crate::logic::music::wire::{BATCH, DELAY, Outbox, RELEASE, Stroke};
 use crate::logic::music::{Instrument, Mode, OwnTune, save, scale};
 use crate::logic::quests::QuestEvent;
 use crate::nodes::music_fx::NotesInAir;
@@ -32,26 +33,12 @@ const REST: f64 = 0.7;
 /// The clock is asked this often until it is known well, then now and then.
 const ASK_FAST: f32 = 0.25;
 const ASK_SLOW: f32 = 8.0;
-const ASK_FIRST: u32 = 8;
+const ASK_FIRST: u32 = 12;
 /// The game's own music stays back this long after the last note.
 const DUCK_SECS: f64 = 6.0;
 /// Notes that make a companion's day, and the same with another musician for Kinship.
 const ENOUGH: u32 = 16;
 const KINSHIP_XP: u32 = 18;
-
-/// Another player with an instrument out.
-pub(super) struct Musician {
-    pub inst: Instrument,
-    inbox: Inbox,
-    /// What sounds of theirs here (their releases must end it).
-    down: BTreeSet<u8>,
-    /// The written tune they play to the beat, and the bar it began at.
-    pub tune: Option<(&'static Tune, u32)>,
-    /// They put it away; what is on the way is still played.
-    away: bool,
-    played: u32,
-    last: f64,
-}
 
 struct Recording {
     from: f64,
@@ -81,7 +68,8 @@ pub(in crate::nodes::game) struct MusicSession {
     pub(super) clock: SharedClock,
     asked: u32,
     ask_t: f32,
-    pub(super) beat: BeatState,
+    /// Who else plays here, and the zone's beat.
+    pub(super) band: Band,
     /// The last beat a pulse was given for.
     pulsed: i64,
     pub(super) guide: Option<Guide>,
@@ -89,7 +77,6 @@ pub(in crate::nodes::game) struct MusicSession {
     pub(super) result: Option<(Finished, f64)>,
     record: Option<Recording>,
     playback: Option<Playback>,
-    pub(super) others: BTreeMap<PlayerId, Musician>,
     /// What our character was last shown with, and at which note.
     posed: (Option<Instrument>, u32),
     /// Our notes this time, and when the last was.
@@ -99,7 +86,6 @@ pub(in crate::nodes::game) struct MusicSession {
     /// Fights begun before the instrument was taken out don't end it.
     fought_at: f32,
     hp: i32,
-    zone: String,
     /// Any note heard here (the game's own music steps back).
     heard: f64,
     /// Played together with, this session (Kinship once each).
@@ -130,20 +116,18 @@ impl MusicSession {
             clock: SharedClock::default(),
             asked: 0,
             ask_t: 0.0,
-            beat: BeatState::default(),
+            band: Band::default(),
             pulsed: 0,
             guide: None,
             result: None,
             record: None,
             playback: None,
-            others: BTreeMap::new(),
             posed: (None, 0),
             notes: 0,
             last: f64::MIN,
             down: BTreeSet::new(),
             fought_at: 0.0,
             hp: 0,
-            zone: String::new(),
             heard: f64::MIN,
             together: BTreeSet::new(),
             ask: false,
@@ -199,7 +183,7 @@ impl MusicSession {
 
     /// The shared beat now, with its fraction, while one is on.
     pub(super) fn beat_now(&self) -> Option<(u16, f64)> {
-        let bpm = self.beat.bpm()?;
+        let bpm = self.band.beat.bpm()?;
         Some((bpm, beat::beat_at(bpm, self.clock.at(now_secs()))))
     }
 
@@ -213,9 +197,10 @@ impl MusicSession {
 
     /// Musicians in the zone besides us, and the tune one of them plays that we could join.
     pub(super) fn to_join(&self) -> Option<(PlayerId, &'static Tune)> {
-        self.beat.bpm()?;
+        self.band.beat.bpm()?;
         let mine = self.guide.as_ref().map(|g| g.tune.id.as_str());
-        self.others
+        self.band
+            .others
             .iter()
             .filter(|(_, m)| !m.away)
             .find_map(|(id, m)| m.tune.map(|t| (*id, t.0)))
@@ -257,7 +242,7 @@ impl Game {
             s.music.hp = s.player.bind().hp;
             s.music.outbox.clear();
             // Nobody else plays: a beat left on by somebody gone is not worth keeping.
-            if s.music.beat.tempo != 0 && s.music.others.is_empty() {
+            if s.music.band.beat.tempo != 0 && s.music.band.others.is_empty() {
                 self.music_set_beat(s, 0);
             }
             godot_print!("[music] took out {}", inst.key());
@@ -388,13 +373,17 @@ impl Game {
     /// Sets the zone's beat (0 = off) for everyone.
     pub(super) fn music_set_beat(&mut self, s: &mut Session, tempo: u8) {
         let now = s.music.clock.at(now_secs());
-        s.music.beat = s.music.beat.next(tempo, now, s.my_id.map_or(0, |i| i.0));
+        s.music.band.beat = s
+            .music
+            .band
+            .beat
+            .next(tempo, now, s.my_id.map_or(0, |i| i.0));
         Self::music_say_beat(s);
         self.music_beat_changed(s);
     }
 
     fn music_say_beat(s: &Session) {
-        let b = s.music.beat;
+        let b = s.music.band.beat;
         if b.set != 0 {
             say(
                 s,
@@ -409,7 +398,7 @@ impl Game {
 
     /// Walking, lively, slow, off.
     pub(super) fn music_next_beat(&mut self, s: &mut Session) {
-        let next = match s.music.beat.tempo {
+        let next = match s.music.band.beat.tempo {
             0 => 2,
             2 => 3,
             3 => 1,
@@ -419,7 +408,7 @@ impl Game {
     }
 
     fn music_beat_changed(&mut self, s: &mut Session) {
-        let b = s.music.beat;
+        let b = s.music.band.beat;
         godot_print!("[music] beat tempo={} set={} by=#{}", b.tempo, b.set, b.by);
         s.music.pulsed = 0;
         let now = s.music.clock.at(now_secs());
@@ -468,10 +457,11 @@ impl Game {
     pub(super) fn music_start_tune(&mut self, s: &mut Session, tune: &'static Tune) {
         Self::music_cut_playback(s);
         s.music.result = None;
-        let pace = match s.music.beat.bpm() {
+        let pace = match s.music.band.beat.bpm() {
             Some(bpm) => {
                 let joined = s
                     .music
+                    .band
                     .others
                     .values()
                     .filter(|m| !m.away)
@@ -580,7 +570,7 @@ impl Game {
         Self::music_cut_playback(s);
         self.music_stop_tune(s);
         let now = now_secs();
-        let start = match s.music.beat.bpm() {
+        let start = match s.music.band.beat.bpm() {
             Some(bpm) => s
                 .music
                 .clock
@@ -651,9 +641,20 @@ impl Game {
 
     pub(super) fn music_on_clock(&mut self, s: &mut Session, sent: f64, server_ms: u64) {
         let now = now_secs();
-        let busy = now - s.music.heard < 2.0;
+        // (The first answers of a busy start can be far off: the clock settles on the best of them
+        // before it is only eased, whoever plays already.)
+        let busy = s.music.asked >= ASK_FIRST && now - s.music.heard < 2.0;
         s.music.clock.answer(sent, now, server_ms, busy);
+        let music = &mut s.music;
+        music.band.settle(now, &music.clock);
         s.music.asked += 1;
+    }
+
+    /// The server let us in: from now on its clock counts, not our own.
+    pub(super) fn music_on_welcome(s: &mut Session) {
+        s.music.clock = SharedClock::default();
+        s.music.asked = 0;
+        s.music.ask_t = 0.0;
     }
 
     /// Someone came into the zone: they learn what we hold and what beat is on.
@@ -674,17 +675,24 @@ impl Game {
     }
 
     pub(super) fn music_on_player_left(&mut self, s: &mut Session, id: PlayerId) {
-        if s.music.others.remove(&id).is_some() {
+        if s.music.band.others.remove(&id).is_some() {
             music_voices::silence(Who::Other(id));
             godot_print!("[music] #{} is gone, silenced", id.0);
         }
     }
 
+    /// We go to another zone (called with the `SetZone` itself, `game/travel.rs`: what the people there
+    /// say of their instruments may be read in the same tick, before `music_tick` runs), or the
+    /// connection is lost.
+    pub(super) fn music_new_zone(&mut self, s: &mut Session) {
+        self.music_put_away(s, None);
+        self.music_on_disconnected(s);
+    }
+
     pub(super) fn music_on_disconnected(&mut self, s: &mut Session) {
-        for id in std::mem::take(&mut s.music.others).into_keys() {
+        for id in s.music.band.enter() {
             music_voices::silence(Who::Other(id));
         }
-        s.music.beat = BeatState::default();
         s.music.outbox.clear();
         // (No beat any more: a sheet that ran with it waits for its notes again.)
         if let Some(g) = &mut s.music.guide {
@@ -697,76 +705,24 @@ impl Game {
             return;
         }
         let name = s.remote_name(from);
+        // (Everyone in the zone is known by now: they came with its welcome.)
+        if !s.remotes.contains_key(&from) {
+            return;
+        }
+        let hears = prefs::music(|m| m.hears(&name));
+        let music = &mut s.music;
+        let news = music.band.tell(from, &msg, hears, now_secs(), &music.clock);
+        match news {
+            News::Nothing => {}
+            News::TookOut(i) => godot_print!("[music] {name} took out {}", i.key()),
+            News::PutAway => godot_print!("[music] {name} put it away"),
+            News::Beat => self.music_beat_changed(s),
+            News::Plays(t, bar) => godot_print!("[music] {name} plays {} from bar {bar}", t.id),
+        }
         match msg {
-            MusicMsg::Hold { instrument } => match Instrument::from_num(instrument) {
-                Some(inst) => {
-                    if !s.remotes.contains_key(&from) {
-                        return;
-                    }
-                    match s.music.others.get_mut(&from) {
-                        Some(m) => {
-                            m.inst = inst;
-                            m.away = false;
-                        }
-                        None => {
-                            godot_print!("[music] {name} took out {}", inst.key());
-                            s.music.others.insert(
-                                from,
-                                Musician {
-                                    inst,
-                                    inbox: Inbox::default(),
-                                    down: BTreeSet::new(),
-                                    tune: None,
-                                    away: false,
-                                    played: 0,
-                                    last: f64::MIN,
-                                },
-                            );
-                        }
-                    }
-                }
-                None => {
-                    if let Some(m) = s.music.others.get_mut(&from) {
-                        m.away = true;
-                        m.tune = None;
-                        godot_print!("[music] {name} put it away");
-                    }
-                }
-            },
-            MusicMsg::Notes { at, beat, notes } => {
-                let now = now_secs();
-                if !prefs::music(|m| m.hears(&name)) {
-                    return;
-                }
-                if let Some(m) = s.music.others.get_mut(&from) {
-                    let inst = m.inst.num();
-                    m.inbox.hear(now, &s.music.clock, at, beat, inst, &notes);
-                }
-            }
-            MusicMsg::Beat { tempo, set, by } => {
-                let now_ms = s.music.clock.at(now_secs());
-                if s.music.beat.hear(
-                    BeatState {
-                        tempo,
-                        set,
-                        by: by.0,
-                    },
-                    now_ms,
-                ) {
-                    self.music_beat_changed(s);
-                }
-            }
-            MusicMsg::Tune { tune, bar } => {
-                if let Some(m) = s.music.others.get_mut(&from) {
-                    m.tune = tunes::by_num(tune).map(|t| (t, bar));
-                    if let Some((t, _)) = m.tune {
-                        godot_print!("[music] {name} plays {} from bar {bar}", t.id);
-                    }
-                }
-            }
             MusicMsg::Give(t) => {
                 // Only from somebody here, and not from one we don't want to hear.
-                if !s.remotes.contains_key(&from) || prefs::music(|m| m.is_muted(&name)) {
+                if prefs::music(|m| m.is_muted(&name)) {
                     return;
                 }
                 let Some(t) = OwnTune::from_wire(t) else {
@@ -787,6 +743,7 @@ impl Game {
                     ));
                 }
             }
+            _ => {}
         }
     }
 
@@ -809,7 +766,7 @@ impl Game {
                 s,
                 MusicMsg::Notes {
                     at: beat::short(s.music.clock.at(now)),
-                    beat: s.music.beat.tempo,
+                    beat: s.music.band.beat.tempo,
                     notes,
                 },
             );
@@ -868,6 +825,7 @@ impl Game {
         let now = now_secs();
         let with: Vec<String> = s
             .music
+            .band
             .others
             .iter()
             .filter(|(_, m)| now - m.last < 6.0 && m.played >= ENOUGH)
@@ -890,12 +848,6 @@ impl Game {
 
     pub(super) fn music_tick(&mut self, s: &mut Session, dt: f32) {
         self.music_clock_tick(s, dt);
-        if s.music.zone != s.zone.zone_id {
-            // Another zone, another beat; its people say what they hold once they see us.
-            s.music.zone = s.zone.zone_id.clone();
-            self.music_put_away(s, None);
-            self.music_on_disconnected(s);
-        }
         self.music_hands(s);
         self.music_playback(s);
         self.music_send_batch(s, false);
@@ -1079,7 +1031,7 @@ impl Game {
     /// Others' notes whose time has come, their poses, and who has finished.
     fn music_others(&mut self, s: &mut Session) {
         let now = now_secs();
-        let ids: Vec<PlayerId> = s.music.others.keys().copied().collect();
+        let ids: Vec<PlayerId> = s.music.band.others.keys().copied().collect();
         for id in ids {
             let Some(mut r) = s.remotes.get(&id).cloned() else {
                 self.music_on_player_left(s, id);
@@ -1091,7 +1043,7 @@ impl Game {
             };
             let hears = prefs::music(|m| m.hears(&r.bind().player_name));
             let who = Who::Other(id);
-            let Some(m) = s.music.others.get_mut(&id) else {
+            let Some(m) = s.music.band.others.get_mut(&id) else {
                 continue;
             };
             if !hears && (!m.inbox.is_empty() || !m.down.is_empty()) {
@@ -1126,7 +1078,7 @@ impl Game {
             // (Put away and off already: what is on the way is only heard.)
             let off = m.away && r.bind().anim() != coop_protocol::AnimState::Idle;
             if m.away && m.inbox.is_empty() {
-                s.music.others.remove(&id);
+                s.music.band.others.remove(&id);
                 music_voices::silence(who);
                 r.bind_mut().set_instrument(None, 0);
             } else if off {
@@ -1138,7 +1090,7 @@ impl Game {
     }
 
     fn music_beat_tick(&mut self, s: &mut Session) {
-        let Some(bpm) = s.music.beat.bpm() else {
+        let Some(bpm) = s.music.band.beat.bpm() else {
             return;
         };
         let ahead = music_voices::output_delay().1.clamp(0.0, 0.1) + HALF_TICK;
@@ -1199,12 +1151,13 @@ impl Game {
             held: i.held(),
             shift: i.shift(),
             beat: m.beat_now(),
-            tempo: m.beat.tempo,
+            tempo: m.band.beat.tempo,
             guide: m.guide.as_ref(),
             result: m.result.filter(|r| now - r.1 < 5.0).map(|r| r.0),
             recording: m.recording(),
             playing_back: m.playback.is_some(),
             with: m
+                .band
                 .others
                 .iter()
                 .filter(|(_, o)| !o.away)
@@ -1228,8 +1181,8 @@ impl Game {
             "out={} notes={} held={held} started={started} beat={} others={} delay_ms={:.0} rtt_ms={:.1}",
             s.music.out.map_or("-", Instrument::key),
             s.music.notes,
-            s.music.beat.tempo,
-            s.music.others.len(),
+            s.music.band.beat.tempo,
+            s.music.band.others.len(),
             DELAY * 1000.0,
             s.music.clock.rtt().unwrap_or(0.0),
         )

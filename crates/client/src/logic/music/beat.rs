@@ -19,6 +19,8 @@ pub const BAR: u32 = 4;
 const KEEP: usize = 12;
 /// While notes sound the clock is moved by no more than this per answer (ms).
 const SLEW_MS: f64 = 1.5;
+/// ...or by this part of what it is off, if that is more: it would take minutes else.
+const SLEW_PART: f64 = 0.2;
 /// Further off than this it is set at once.
 const JUMP_MS: f64 = 60.0;
 
@@ -62,7 +64,8 @@ impl SharedClock {
             .map_or(offset, |s| s.1);
         self.offset = Some(match self.offset {
             Some(o) if playing && (best - o).abs() < JUMP_MS => {
-                o + (best - o).clamp(-SLEW_MS, SLEW_MS)
+                let step = SLEW_MS.max((best - o).abs() * SLEW_PART);
+                o + (best - o).clamp(-step, step)
             }
             _ => best,
         });
@@ -217,7 +220,14 @@ mod tests {
         let before = c.at(5.0);
         // A quicker answer says 20 ms otherwise.
         c.answer(2.0, 2.01, 1_000_975, true);
-        assert!((c.at(5.0) - before).abs() <= SLEW_MS + 1e-3);
+        let by = (c.at(5.0) - before).abs();
+        assert!(by > 0.0 && by <= 5.0, "{by}");
+        // It gets there all the same.
+        for i in 0..12 {
+            let t = 2.1 + f64::from(i) * 0.01;
+            c.answer(t, t, (1_000_970.0 + (t - 2.0) * 1000.0) as u64, true);
+        }
+        assert!((c.at(2.3) - 1_001_270.0).abs() < 4.0, "{}", c.at(2.3));
         // Hopelessly off is put right at once.
         c.answer(3.0, 3.005, 9_000_000, true);
         assert!((c.at(3.0) - 9_000_000.0).abs() < 10.0);

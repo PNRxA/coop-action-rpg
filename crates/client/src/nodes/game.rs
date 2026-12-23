@@ -1236,6 +1236,10 @@ impl Game {
             self.character.name
         ));
         self.session = Some(s);
+        // Test hook `--slow-start=MS`: a slow machine's first tick, before which everybody has answered.
+        if let Some(ms) = super::arg_value("--slow-start").and_then(|v| v.parse().ok()) {
+            std::thread::sleep(std::time::Duration::from_millis(ms));
+        }
     }
 
     fn end_session(&mut self, mut s: Session) {
@@ -1617,6 +1621,7 @@ impl Game {
                 );
                 s.my_id = Some(w.your_id);
                 s.world_code = w.world.clone();
+                Self::music_on_welcome(s);
                 // Shop stock / bounties roll from the server's day (protocol v9).
                 econ::set_server_time((w.server_time > 0).then_some(w.server_time));
                 // This welcome describes the default zone ""; our zone's `ZoneWelcome` (answer

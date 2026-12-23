@@ -32,6 +32,8 @@ pub const RATE: f64 = 20.0;
 pub const BURST: f64 = 40.0;
 /// Notes one player can have waiting to be played.
 const QUEUE: usize = 256;
+/// Batches one player can have waiting for the clock.
+const EARLY: usize = 64;
 pub const RELEASE: u8 = 0x80;
 
 /// A press or release, as played or as due.
@@ -141,6 +143,9 @@ pub struct Inbox {
     /// Per note, how much later than played its last press sounds: its release keeps to that, also
     /// when the beat changed in between.
     after: Vec<(u8, f64)>,
+    /// Batches to a beat that came before we knew the shared clock (a newcomer's first moments): they
+    /// wait for it, or they would sound anywhere but on the beat.
+    early: Vec<(u32, u8, u8, Vec<MusicNote>)>,
     /// Local time minus the sender's stamp of the quickest batch (seconds): how their times read
     /// here. Kept through a phrase, so the rhythm never shifts within one.
     anchor: Option<f64>,
@@ -156,6 +161,7 @@ impl Default for Inbox {
         Self {
             due: Vec::new(),
             after: Vec::new(),
+            early: Vec::new(),
             anchor: None,
             last: f64::MIN,
             bucket: Bucket::new(),
@@ -176,6 +182,14 @@ impl Inbox {
         inst: u8,
         notes: &[MusicNote],
     ) {
+        if !clock.ready() && tempo_bpm(tempo).is_some() {
+            if self.early.len() < EARLY {
+                let notes = notes.iter().take(MUSIC_MAX_NOTES).copied().collect();
+                self.early.push((at, tempo, inst, notes));
+            }
+            return;
+        }
+        self.settle(now, clock);
         // When it was sent, by our own clock (as far as the two agree).
         let sent = clock.local(beat::long(at, clock.at(now)));
         let transit = now - sent;
@@ -219,12 +233,24 @@ impl Inbox {
                     continue;
                 }
                 self.after.retain(|a| a.0 != note);
-                self.after.push((note, after));
+                // (Before the clock is known the two times have nothing to do with each other.)
+                if clock.ready() {
+                    self.after.push((note, after));
+                }
             } else if self.due.len() >= 2 * QUEUE {
                 continue;
             }
             let i = self.due.partition_point(|d| d.0.at <= at);
             self.due.insert(i, (Stroke { at, note, on }, inst));
+        }
+    }
+
+    /// The clock is known: what waited for it gets its time (or is too late by now).
+    pub fn settle(&mut self, now: f64, clock: &SharedClock) {
+        if clock.ready() {
+            for (at, tempo, inst, notes) in std::mem::take(&mut self.early) {
+                self.hear(now, clock, at, tempo, inst, &notes);
+            }
         }
     }
 
@@ -246,7 +272,7 @@ impl Inbox {
     }
 
     pub fn is_empty(&self) -> bool {
-        self.due.is_empty()
+        self.due.is_empty() && self.early.is_empty()
     }
 }
 

@@ -76,7 +76,7 @@ How it works (protocol v21):
   the phrase, or on the shared clock with a beat. More than 60 ms too late: left out. A release is never
   left out.
 - **The clock**: `ClientMsg::Clock` is answered with the server's time; the quickest of the last twelve
-  answers sets it, and while notes sound it moves by 1.5 ms at a time at most.
+  answers sets it, and once it has settled it is only eased, a fifth of what it is off at a time, so that no note jumps.
 - **The beat** is a tempo and when it was set; the newest wins. Beat `k` falls at `k * 60000 / bpm` ms of
   the server's clock, so there is nothing to send per beat, and late joiners have it at once (whoever
   is there tells them, and what they hold).
