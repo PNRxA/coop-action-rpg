@@ -147,7 +147,10 @@ impl Game {
             let mut ctx = Self::kill_ctx(s, pos);
             ctx.kind = Some(key);
             let player = self.character.combat_level();
-            let drops = minis::repeat_loot(&mut s.rng, def, level, player, &ctx);
+            let mut drops = minis::repeat_loot(&mut s.rng, def, level, player, &ctx);
+            let worn = &s.kit.relics;
+            crate::logic::loot::find_bonus(&mut s.rng, &mut drops, worn, &ctx, level);
+            self.prof_kill_drops(s, &mut drops, false);
             self.spawn_drops(s, pos, drops, 0.15);
             self.kill_counted(s, Some(key));
         }
@@ -178,17 +181,20 @@ impl Game {
     fn mini_spoils(&mut self, s: &mut Session, name: &str, rare: bool, got: Spoils, pos: V2) {
         self.spawn_drops(s, pos + V2::new(0.0, -10.0), got.drops, 0.6);
         if let Some(it) = got.keep {
-            // It comes only once: never on the floor of a zone we may leave (unless there is no room
-            // for it anywhere).
+            // It comes only once: never on the floor of a zone we may leave. With no room for it
+            // anywhere it is owed (`econ_tick` hands it over).
             let mut c = std::mem::take(&mut self.character);
             let over = c.add_item(it).err();
             self.character = c;
             if let Some(it) = over {
                 match self.account().stash.add(it) {
+            // Less loot than the first time, but a kill like any other: what one wears for kills and
+            // finds works.
+            Self::kill_quickens(s);
                     Ok(()) => s.toast("Your bag is full: it waits in your stash"),
                     Err(it) => {
-                        let drop = vec![crate::logic::loot::Drop::Item(it)];
-                        self.spawn_drops(s, pos + V2::new(0.0, -10.0), drop, 0.6);
+                        self.character.minis_owed.push(it);
+                        s.toast("No room in bag or stash: it comes once your bag has a free slot");
                     }
                 }
             }

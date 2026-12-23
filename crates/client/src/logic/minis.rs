@@ -442,8 +442,10 @@ pub fn first_xp(def: &EnemyDef) -> u32 {
     (def.xp as f32 * EnemyBrain::catalog_elite().xp_mul).round() as u32
 }
 
-/// Loot rolls of a mini-boss beaten again.
+/// Loot rolls of a mini-boss beaten again, one less if it has less health than [`STURDY`]: like its XP
+/// ([`repeat_xp`]), the loot goes by how long it takes.
 pub const ROLLS: u32 = 3;
+const STURDY: i32 = 800;
 
 /// The loot of beating a mini-boss again: its rolls as from ordinary foes (what its kind has on it
 /// once), and an elite's chance of a relic.
@@ -458,8 +460,8 @@ pub fn repeat_loot(
         elite: false,
         ..*ctx
     };
-    // (The Ferrymaster and the Assayer are over sooner.)
-    let long = def.archetype == Archetype::Champion;
+    // (The Ferrymaster and the Assayer are over sooner, and so are the least sturdy of the others.)
+    let long = def.archetype == Archetype::Champion && def.hp >= STURDY;
     let mut out = Vec::new();
     for i in 0..if long { ROLLS } else { ROLLS - 1 } {
         if i > 0 {
@@ -475,13 +477,14 @@ pub fn repeat_loot(
 /// Chance (percent) that a zone holds a rare foe when it starts afresh or after a rest.
 pub const RARE_PCT: u32 = 12;
 
-/// The seed of a zone's rare roll: from the world's (or session's) seed, the zone and how many rests the
-/// world has seen, and from nothing else, so whoever knows these three rolls the same.
-pub fn rare_seed(world: u32, zone: &str, rest: u32) -> u32 {
+/// The seed of a zone's rare roll: from the zone's elite seed (shared, `Game::enc_zone_elite_seed`), the
+/// zone and how many rests the session has heard of, and from nothing else, so whoever knows these three
+/// rolls the same.
+pub fn rare_seed(elite_seed: u32, zone: &str, rest: u32) -> u32 {
     let z = zone.bytes().fold(0x811c_9dc5_u32, |h, b| {
         (h ^ u32::from(b)).wrapping_mul(0x0100_0193)
     });
-    mix(mix(world ^ 0x5ea1) ^ z ^ mix(rest.wrapping_mul(0x9e37_79b9) ^ 0x7e57))
+    mix(mix(elite_seed ^ 0x5ea1) ^ z ^ mix(rest.wrapping_mul(0x9e37_79b9) ^ 0x7e57))
 }
 
 /// One of the zone's spawners as the rare roll sees it.
@@ -548,10 +551,11 @@ pub fn walks(def: &EnemyDef) -> bool {
 }
 
 /// The spawners (by entity id) where a rare one may stand in: an ordinary foe of the zone's own, one of
-/// several of its kind (a quest may want the only one), with floor under it and beside it. Never in
-/// zones where a gate waits for every foe or a boss lives.
+/// several of its kind (a quest may want the only one), with floor (rock or planks) under it and beside
+/// it. Never one a room gate waits for (no gate waits for a rare one, so it would open too early or, with
+/// nobody else in the room, never), nor in zones where a gate waits for every foe or a boss lives.
 pub fn may_stand_in(zone: &ZoneDef) -> Vec<u32> {
-    use super::zone::{GateTrigger, ObjKind};
+    use super::zone::{Cell, GateTrigger, ObjKind};
     let spawners = zone.enemy_spawners();
     let def = |k: &str| catalog().by_name(k);
     let shut = zone.start
@@ -565,6 +569,14 @@ pub fn may_stand_in(zone: &ZoneDef) -> Vec<u32> {
     if shut {
         return Vec::new();
     }
+    let awaited = |home: V2| {
+        zone.objects.iter().any(|g| match g.kind {
+            ObjKind::Gate(GateTrigger::Room(n) | GateTrigger::RoomLatch(n)) => {
+                super::zone::room_cleared(g.feet(), n, &[(home, false)])
+            }
+            _ => false,
+        })
+    };
     let plain = |e: &super::zone::EnemySpawn| !e.elite && !e.summon;
     let several = |kind: &str| {
         let same = spawners.iter().filter(|(o, _)| plain(o) && o.kind == kind);
@@ -581,7 +593,8 @@ pub fn may_stand_in(zone: &ZoneDef) -> Vec<u32> {
             plain(e)
                 && several(&e.kind)
                 && def(&e.kind).is_some_and(walks)
-                && (x - 1..=x + 1).all(|x| zone.solid(x, y))
+                && (x - 1..=x + 1).all(|x| zone.solid(x, y) || zone.cell(x, y) == Cell::OneWay)
+                && !awaited(*feet)
         })
         .map(|(i, _)| i as u32)
         .collect()
@@ -709,8 +722,25 @@ mod tests {
         let dir = concat!(env!("CARGO_MANIFEST_DIR"), "/../../godot/levels");
         let world = super::super::world::WorldDef::load_dir(std::path::Path::new(dir)).unwrap();
         let mut zones = 0;
+        use super::super::zone::{GateTrigger, ObjKind, room_cleared};
         for z in world.zones.values() {
             let spots = may_stand_in(z);
+            // Whatever a room gate waits for stays what it is: whichever foe a rare one stands in for,
+            // every gate has the same foes to count as without it.
+            for g in &z.objects {
+                let ObjKind::Gate(GateTrigger::Room(n) | GateTrigger::RoomLatch(n)) = g.kind else {
+                    continue;
+                };
+                for (i, (e, home)) in z.enemy_spawners().iter().enumerate() {
+                    let counts = !e.summon && room_cleared(g.feet(), n, &[(*home, false)]);
+                    assert!(
+                        !(counts && spots.contains(&(i as u32))),
+                        "{}: gate {} waits for e={i}",
+                        z.id,
+                        g.id
+                    );
+                }
+            }
             zones += usize::from(!spots.is_empty());
             let spawners = z.enemy_spawners();
             for i in &spots {
@@ -841,6 +871,51 @@ mod tests {
         );
         let a = Account::from_json(&a).unwrap();
         assert!(a.compendium.minis.is_empty() && a.compendium.rares.is_empty());
+    }
+
+    /// The Ferrymaster and the Assayer were beaten before anyone counted mini-bosses.
+    #[test]
+    fn old_accounts_keep_the_mini_bosses_they_beat() {
+        use super::super::compendium::Metric;
+        let mut a = Account::default();
+        a.compendium.kills = [("ferrymaster", 5), ("shellgrub", 3)]
+            .map(|(k, n)| (k.to_owned(), n))
+            .into();
+        let mut v: serde_json::Value = serde_json::from_str(&a.to_json()).unwrap();
+        let c = v.pointer_mut("/account/compendium").unwrap();
+        for k in ["minis", "rares"] {
+            c.as_object_mut().unwrap().remove(k).unwrap();
+        }
+        let mut a = Account::from_json(&v.to_string()).unwrap();
+        for _ in 0..2 {
+            assert_eq!(a.compendium.minis, [("ferrymaster".to_owned(), 5)].into());
+            assert_eq!(a.compendium.value(Metric::Minis), 1);
+            assert_eq!(a.compendium.value(Metric::Kills), 8);
+            assert_eq!(a.compendium.value(Metric::EnemyKinds), 2);
+            a = Account::from_json(&a.to_json()).unwrap();
+        }
+    }
+
+    /// A once-only reward without room anywhere waits in the save, and comes once.
+    #[test]
+    fn what_found_no_room_is_owed_until_there_is_some() {
+        let relic = reward_of("tollbar")
+            .unwrap()
+            .item(5, &mut Rng::new(1))
+            .unwrap();
+        let mut c = Character::new("Full");
+        while c.bag.add(Item::new(301, 1)).is_ok() {}
+        c.minis_owed.push(relic.clone());
+        let mut c = Character::from_json(&c.to_json()).unwrap();
+        assert!(c.take_owed().is_empty());
+        assert_eq!(c.minis_owed.len(), 1);
+        assert!(c.bag.take(0).is_some());
+        assert_eq!(
+            c.take_owed().iter().map(|i| i.def).collect::<Vec<_>>(),
+            [relic.def]
+        );
+        assert!(c.take_owed().is_empty() && c.minis_owed.is_empty());
+        assert_eq!(c.bag.count_of(relic.def), 1);
     }
 
     // -- the zone's memory -----------------------------------------------------------------------
