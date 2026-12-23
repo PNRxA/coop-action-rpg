@@ -970,6 +970,7 @@ impl Game {
                 drop(e);
                 s.combat.fx.bind_mut().hit_spark(center, knock, crit);
             }
+            self.challenges_mark_hit(eid);
             self.send_enemy_hit(s, seq, eid, dmg, crit, knock);
             s.enc.shots.remove(&key);
             s.send(ClientMsg::Event(GameEvent::ProjectileGone {
@@ -1142,6 +1143,7 @@ impl Game {
         // World events: our contribution (before the kill's XP split forgets who hit it).
         self.wev_on_kill(s, eid);
         self.trials_on_kill(s, eid);
+        self.challenges_kill(s, eid);
         let info = s.enemies.get(&eid).map(|e| {
             let e = e.bind();
             (

@@ -141,7 +141,7 @@ impl Game {
                     let text = join_failure(&raw, &j.url);
                     return self.join_failed(text);
                 }
-                NetEvent::Message(_) => {}
+                NetEvent::Message(_) | NetEvent::Clock { .. } => {}
             }
         }
         let Some(first) = welcomed else {

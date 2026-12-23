@@ -257,6 +257,8 @@ somebody alone only for zones they have been to. Alone in the tutorial, none sta
   tethered foe together, escorting the lantern ([TRIALS.md](TRIALS.md#rewards-no-farm)).
 - Side quests: Hask's **Many Lanterns** (complete a world event with a friend) and **Kindred
   Strikes** (5 combos), Pell's **Fair Exchange** (trade with a friend).
+- [Challenges](CHALLENGES.md) done at least half with a friend in your zone pay half as many glints
+  again. All of them can be done alone.
 
 ## Joining, and losing, a server
 

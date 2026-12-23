@@ -33,6 +33,8 @@ Code: rules `crates/client/src/logic/lodging/` (pure, unit-tested: `catalog.rs`,
   (open / party only / closed), *Guest book* (read, clear), *Trophies*.
 - **The ledger (visitor)**: *Sign the guest book* (type a note, or pick one of five ready-made
   ones with a gamepad), *Admire the room* (once a day), *Trophies*.
+  In a kept world a note always goes by way of the server, so one signed for an owner whose
+  connection has silently died is there when they come back.
 - A visitor can also emote, inspect the owner and other visitors as anywhere, sit, read the
   trophies, look closer at racks (what they hold), save the mannequin's outfit to their
   wishlist, use the mirror, and play an instrument on its stand if they own one like it.
@@ -72,7 +74,7 @@ when the mouse moves (the camera follows the cursor, so a resting mouse never pu
   A room at the budget stays inside the performance budgets (perf scene `lodge-full`, below).
 - You can place as many of a piece as you own (up to 9 of each).
 
-## Furnishings (92)
+## Furnishings (94)
 
 | Source | Count | How |
 | --- | --- | --- |
@@ -81,6 +83,7 @@ when the mouse moves (the camera follows the cursor, so a resting mouse never pu
 | Bram's cart (coins) | 41 | 50-640 coins; includes every functional piece |
 | Crafted | 21 | `furn_<key>` recipes, category *Furnishings*: 10 Anvilwork (forge), 6 Hearthcraft (kitchen), 5 Stillwork (still), from existing materials |
 | The trial shop (seals) | 4 | sold at Bram's cart for trial seals (20-40) |
+| The challenges' shelf (glints) | 2 | the Almanac Board (90) and the Jar of Glints (70), bought with glints |
 | Bosses | 5 | the first victory over the Lantern Colossus, the Kilnwraith, the Soughmother, the Falselight, the Counterpoise |
 | World events | 3 | the first Lantern Vigil, Elite Hunt and Glowfall completed |
 | The Sounding | 3 | fathoms 5, 10 and 15 |

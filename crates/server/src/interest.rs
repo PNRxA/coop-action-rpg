@@ -12,7 +12,9 @@
 //!   state until they come in range; joins (`ZoneWelcome`) and the stored zone snapshot stay
 //!   complete. An enemy that comes into a recipient's range (it walked there, the enemy
 //!   moved, or it teleported to a checkpoint) gets its remembered state at once (v14), so
-//!   dead / dormant enemies (only in every full snapshot) never show stale on arrival.
+//!   dead / dormant enemies (only in every full snapshot) never show stale on arrival. One that
+//!   returns to life goes to everybody once: whether a room is cleared hangs on it (that it
+//!   fell is an event of its own, which everybody gets).
 
 use std::collections::HashSet;
 use std::time::{Duration, Instant};
@@ -90,6 +92,25 @@ fn near_entity(e: &EntityState, viewer: Option<[f32; 2]>) -> bool {
     viewer.is_none_or(|v| {
         (e.pos[0] - v[0]).abs() <= ENTITY_RANGE[0] && (e.pos[1] - v[1]).abs() <= ENTITY_RANGE[1]
     })
+}
+
+/// Those of `states` that were dead in the zone's memory (`stored`) and live again.
+pub fn returned(stored: &[EntityState], states: &[EntityState]) -> Vec<EntityState> {
+    let dead = |id| stored.iter().any(|e| e.id == id && e.hp <= 0);
+    states
+        .iter()
+        .filter(|e| e.hp > 0 && dead(e.id))
+        .copied()
+        .collect()
+}
+
+/// Those of `states` a recipient at `viewer` doesn't get with the snapshot.
+pub fn out_of_range(states: &[EntityState], viewer: Option<[f32; 2]>) -> Vec<EntityState> {
+    states
+        .iter()
+        .filter(|e| !near_entity(e, viewer))
+        .copied()
+        .collect()
 }
 
 /// [`entities_for`] for one recipient (v14): also the remembered state (`stored`, the zone

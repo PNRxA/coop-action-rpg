@@ -80,6 +80,7 @@ deploy/           Caddyfile for TLS; Dockerfile and docker-compose.yml are at th
 - [COOP.md](docs/COOP.md): party HUD, pings, travel to player, trading, world events, co-op synergies, scaling.
 - [MARKET.md](docs/MARKET.md): the market between players and the friends' chest: rules, limits, safety.
 - [TRIALS.md](docs/TRIALS.md): Lantern Trials, the co-op challenge rooms: mechanics, scaling, ranks, rewards, netcode.
+- [CHALLENGES.md](docs/CHALLENGES.md): daily and weekly challenges: the goals, how they are picked, pay, the glint shelf.
 - [INSTRUMENTS.md](docs/INSTRUMENTS.md): playing instruments: keys, playing together in time, tunes, adding one.
 - [LODGINGS.md](docs/LODGINGS.md): every character's own decoratable room, furnishings, trophies and visiting friends.
 - [PROFESSIONS.md](docs/PROFESSIONS.md): gathering nodes, skill checks, stations, recipes and the economy loop.

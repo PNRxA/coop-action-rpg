@@ -134,7 +134,8 @@ text; Reconnect sends it again (`Session::world_typed`). Smoke stage: `world-pag
 - Answers and deliveries (custody) wait in memory until the version they rest on is on the disk.
 - A world is read when somebody comes and leaves memory when everyone has gone and all is written.
 - If the disk refuses, the server keeps relaying, tells the players (`StoreChanged`), takes no new
-  goods, and tries again every 5 s.
+  goods, and tries again every 5 s. Requests that come meanwhile get no answer; the client asks
+  again when it hears that the server saves again (and on every join, and every 20 s).
 - Zones are looked at once a second and written if something but walking changed, so a crash
   costs about that much.
 - Limits: 256 known players (when full, one who only looked in is forgotten first, then the one
@@ -154,4 +155,4 @@ Hosting (where the folder is, backups, moving, deleting): [HOSTING.md](HOSTING.m
 - `cargo test -p coop-server`: files (torn, newer, backups, full disk, folder names from hostile codes),
   every custody rule, restarts, a copy of the disk taken in mid-game, ghosts, passwords, lodgings.
 - `cargo test -p coop-client custody`: either side killed after every step (above).
-- Smoke: `kept-world`, `kept-boss`, `kept-off`, `old-client`, `trade-server`, `lodge-away`, `world-page`.
+- Smoke: `kept-world`, `kept-boss`, `kept-off`, `kept-full-disk`, `old-client`, `trade-server`, `lodge-away`, `world-page`.

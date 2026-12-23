@@ -75,8 +75,10 @@ How it works (protocol v21):
 - **Playback** (`wire::Inbox`): played time + the fixed delay, on the sender's clock as first seen in
   the phrase, or on the shared clock with a beat. More than 60 ms too late: left out. A release is never
   left out.
-- **The clock**: `ClientMsg::Clock` is answered with the server's time; the quickest of the answers
-  of the last two minutes sets it. No note is placed by it before the fourth answer (under a second); the first
+- **The clock**: `ClientMsg::Clock` is answered with the server's time; of the last
+  two minutes the quickest question and the quickest answer set it, each for its own way (behind an
+  uneven network better than the quickest round trip). It is asked 24 times in the first five
+  seconds, then once a second while somebody here has an instrument out. No note is placed by it before the fourth answer (under a second); the first
   five seconds of answers set it at once, later ones move it by 1.5 ms at a time
   at most while notes sound, and what waits to be played moves with it.
 - **The beat** is a tempo and when it was set; the newest wins. Beat `k` falls at `k * 60000 / bpm` ms of

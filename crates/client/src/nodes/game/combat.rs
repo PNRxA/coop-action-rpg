@@ -527,6 +527,7 @@ impl Game {
             s.combat.last_fight_t = s.time;
             // The wielded weapon's skill (`game/skills.rs`).
             self.skills_weapon_hit(s, eid, damage);
+            self.challenges_weapon_landed(s, Self::in_the_air(s));
             self.send_enemy_hit_ex(s, seq, eid, damage, crit, knock, status);
         }
 
@@ -750,6 +751,7 @@ impl Game {
             source,
         }));
         s.combat.blows += 1;
+        self.challenges_deed(s, &crate::logic::challenges::Deed::Hurt);
         let by = source.map_or_else(|| "hazard".to_owned(), |e| format!("e={}", e.0));
         let cause = if cause.is_empty() && source.is_none() {
             "hazard"
@@ -977,6 +979,7 @@ impl Game {
                     let feet = s.enemies[&id].bind().feet();
                     // Its next death is a new kill.
                     s.combat.rewarded.remove(&id);
+                    self.forget_hits(s, Some(id));
                     self.enc_on_respawn(s, id);
                     audio::play_at(ev::ENEMY_SPAWNED, feet);
                     s.combat.fx.bind_mut().enemy_spawn(feet);
@@ -1008,6 +1011,7 @@ impl Game {
             let t = e.bind_mut().apply_state(now, st);
             let feet = e.bind().feet();
             if t.respawned {
+                self.forget_hits(s, Some(st.id));
                 audio::play_at(ev::ENEMY_SPAWNED, feet);
                 s.combat.fx.bind_mut().enemy_spawn(feet);
             }
@@ -1760,6 +1764,16 @@ impl Game {
         if left_world {
             audio::play(ev::LEFT);
         }
+    }
+
+    /// A foe came back to life (`None`: another zone, whose foes have the same numbers): who hit it
+    /// before, and how, has no part in its next death. All that is kept of our hits goes here.
+    pub(super) fn forget_hits(&mut self, s: &mut Session, eid: Option<EntityId>) {
+        match eid {
+            Some(e) => s.skills.trainer.foe_returned(e.0),
+            None => s.skills.trainer.zone_changed(),
+        }
+        self.challenges_unmark(eid);
     }
 
     pub(super) fn combat_on_player_joined(&mut self, s: &mut Session) {

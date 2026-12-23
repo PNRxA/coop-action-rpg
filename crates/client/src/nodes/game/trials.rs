@@ -149,6 +149,8 @@ pub(super) struct TrialSession {
     present: f32,
     /// The week the run began in (its featured bonus).
     week: tr::WeekLock,
+    /// The day it began by the challenges' clock, kept the same way.
+    day: tr::WeekLock,
     /// The run's end was handled (paid, results shown).
     finished: bool,
     /// Falls seen in this run (ours and others'): who is down now, how many falls.
@@ -267,6 +269,7 @@ impl TrialSession {
             opened_runs: 0,
             present: 0.0,
             week: tr::WeekLock::default(),
+            day: tr::WeekLock::default(),
             finished: false,
             down: BTreeSet::new(),
             falls: 0,
@@ -457,6 +460,7 @@ impl Game {
             s.trials.synced = false;
             s.trials.present = 0.0;
             s.trials.week = tr::WeekLock::default();
+            s.trials.day = tr::WeekLock::default();
             s.trials.finished = false;
             s.trials.falls = 0;
             s.trials.down.clear();
@@ -501,8 +505,9 @@ impl Game {
     /// Our `ZoneWelcome` in a trial zone. Run ids are never reused, so a trial zone the relay
     /// remembers as left empty (`stale`: its gates were opened or foes felled) with nobody in it
     /// is a run everyone abandoned. Its state left with the last player, so it can't go on: we
-    /// don't show a lobby with its old gates and foes, we go back to the Trial Gate. (A player
-    /// who comes back to a run they still hold the state of, a reconnect, plays on.)
+    /// don't show a lobby with its old gates and foes, we go back to the Trial Gate. (A lone
+    /// player whose connection breaks plays the run on, offline; Reconnect is a new session and
+    /// gives it up.)
     pub(super) fn trials_on_welcome(
         &mut self,
         s: &mut Session,
@@ -1208,6 +1213,7 @@ impl Game {
         // The featured bonus counts in the week the run began.
         if let Some(r) = &s.trials.run {
             s.trials.week.see(r.phase, week_now());
+            s.trials.day.see(r.phase, self.challenges_day());
         }
         // Retry a request the authority never answered (it may have left meanwhile).
         if let Some((act, arg, t)) = &mut s.trials.pending {
@@ -1778,6 +1784,12 @@ impl Game {
                     ));
                 }
                 Some(rec) => {
+                    let clear = crate::logic::challenges::Deed::Trial {
+                        trial: room.kind.key().to_owned(),
+                        began: s.trials.day.see(Phase::Done, self.challenges_day()),
+                        featured: room.is_featured(week).then_some(week),
+                    };
+                    self.challenges_deed(s, &clear);
                     let r = rec.reward;
                     let best = self.character.trials.best(room.kind).map_or(0, |b| b.score);
                     lines.push((

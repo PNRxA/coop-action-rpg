@@ -198,6 +198,9 @@ pub struct Account {
     /// (older files load with none).
     #[serde(skip_serializing_if = "super::ledger::AcctLog::is_empty")]
     pub ledger: super::ledger::AcctLog,
+    /// Glints and which challenge slots were paid. Added within account version 1 (older files
+    /// load with none).
+    pub challenges: super::challenges::AcctChallenges,
 }
 
 impl Default for Account {
@@ -216,6 +219,7 @@ impl Default for Account {
             favourites: BTreeSet::new(),
             companions: BTreeMap::new(),
             ledger: super::ledger::AcctLog::default(),
+            challenges: super::challenges::AcctChallenges::default(),
         };
         a.sanitize();
         a

@@ -70,6 +70,9 @@ same week number as the Sounding (`logic::trials::featured`). Its first clear ea
 12 extra seals. The week that counts is the one the run began in (`WeekLock`: locked when the
 run leaves the lobby), so a run that crosses the week's end keeps its bonus.
 
+Trials are also goals of the [daily and weekly challenges](CHALLENGES.md), from Combat 5: any trial, a
+given one, or the week's featured one.
+
 ## Score, ranks, records
 
 - **Score** = 5 x bonus (0-100) + time score (500 at or under par, falling to 0 at 2.5 x par)
