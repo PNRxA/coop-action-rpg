@@ -3881,7 +3881,16 @@ stage_code-many-worlds() {
   ! grep "never came\|nothing visible" "$D/Cass.log" || fail "something was not on the screen"
   grep -q "\[net\] welcome: .*world='moth'" "$D/Cass.log" || fail "Cass did not get in"
   ! grep "hush" "$D/Cass.log" "$D/Bryn.log" | grep -v "\[input\] type" || fail "the password is in a log"
-  online_logs_ok Bryn Cass
+  # Another server under the same code, as far as Dee's game remembers: said before anything is told it, and
+  # joining once more goes on, over the questions for world and password.
+  settings_for on-Dee "{\"access\":{\"asked\":true},\"online\":{\"address_explained\":true,\"servers\":[{\"code\":\"$code\",\"key\":\"$(printf 'ab%.0s' $(seq 32))\"}]}}"
+  friend Dee --join-code-file="$D/code" --input-script="$ROOT/scripts/input/other_server.txt"
+  wait "$FRIEND_PID"
+  grep -q "\[input\] quit" "$D/Dee.log" || fail "another server: the script did not finish"
+  ! grep "never came\|nothing visible" "$D/Dee.log" || fail "another server: something was not on the screen"
+  [ "$(grep -c "leads to another server than before" "$D/Dee.log")" = 1 ] || fail "another server: not said once"
+  grep -q "\[net\] welcome: .*world='moth'" "$D/Dee.log" || fail "another server: Dee did not get in"
+  online_logs_ok Bryn Cass Dee
   kill "$S"; wait "$S" 2>/dev/null; return 0
 }
 

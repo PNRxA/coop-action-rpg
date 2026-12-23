@@ -420,10 +420,14 @@ impl Game {
         (!agreed && online::leads_elsewhere(known, code, &key)).then_some(key)
     }
 
-    /// The player sets out once more from a page that has just said so ([`Failed::new_key`]).
+    /// The player sets out once more from a page that has just said so ([`Failed::new_key`]). It
+    /// holds until they leave that page for good: the server may ask for a world or a password next.
     pub(super) fn online_note_agreed(&mut self) {
-        let failed = self.online.failed.as_ref();
-        self.online.agreed = failed.and_then(|f| Some((f.trip.target.clone(), f.new_key.clone()?)));
+        let before = self.online.agreed.take();
+        self.online.agreed = self.online.failed.as_ref().and_then(|f| match &f.new_key {
+            Some(key) => Some((f.trip.target.clone(), key.clone())),
+            None => before.filter(|(t, _)| *t == f.trip.target),
+        });
     }
 
     /// The code of the world we host.
