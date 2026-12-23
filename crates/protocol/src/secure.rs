@@ -112,6 +112,8 @@ impl Binding {
     pub const JOIN_CODE: u8 = 1;
     /// Through a tunnel that ends at the host with this key.
     pub const TUNNEL_HOST_KEY: u8 = 2;
+    /// From the very program the server runs in: a secret it has made for this start.
+    pub const OWN_GAME: u8 = 3;
 
     pub fn none() -> Self {
         Self::default()
@@ -124,7 +126,11 @@ impl Binding {
 
     /// Whether a listener that expects `self` takes a player who came by `theirs`.
     pub fn accepts(&self, theirs: &Binding) -> bool {
-        self.is_sound() && theirs.is_sound() && self == theirs
+        let same = self.kind == theirs.kind && self.bytes.len() == theirs.bytes.len();
+        // (Every byte is looked at: how long it takes says nothing about a secret one.)
+        let differ = self.bytes.iter().zip(&theirs.bytes);
+        let differ = differ.fold(0, |d, (a, b)| std::hint::black_box(d | (a ^ b)));
+        self.is_sound() && theirs.is_sound() && same && differ == 0
     }
 }
 
@@ -737,6 +743,11 @@ mod tests {
         assert!(b(2, 32).accepts(&b(2, 32)));
         for other in [b(0, 0), b(1, 32), b(2, 31), b(200, 32)] {
             assert!(!b(2, 32).accepts(&other), "{other:?}");
+        }
+        for at in [0, 31] {
+            let mut near = b(2, 32);
+            near.bytes[at] ^= 1;
+            assert!(!b(2, 32).accepts(&near), "byte {at}");
         }
         assert!(b(1, MAX_BINDING).accepts(&b(1, MAX_BINDING)));
         assert!(!b(1, MAX_BINDING + 1).accepts(&b(1, MAX_BINDING + 1)));

@@ -32,6 +32,8 @@ use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::{TcpListener, TcpStream};
 use tokio::sync::watch;
 use tokio::task::JoinSet;
+use tokio_tungstenite::tungstenite::handshake::server::{ErrorResponse, Request, Response};
+use tokio_tungstenite::tungstenite::http::StatusCode;
 use tokio_tungstenite::tungstenite::{Bytes, Message};
 use tracing::{debug, info, warn};
 
@@ -172,6 +174,15 @@ pub struct Entrance {
     /// the other entrances'), take a seat ([`Control::set_seats`]), can be removed, and their
     /// developer lines are not passed on. Plain HTTP, `/health` too, gets no answer.
     pub guests: bool,
+    /// For the game this server runs in: `way` is a secret that only it knows. Without a key nobody
+    /// comes in, the world's code is told to nobody, there are few places (none of the other
+    /// entrances'), and silence is no reason to drop somebody (a computer that has slept). Plain
+    /// HTTP gets no answer.
+    pub own: bool,
+    /// Whether web pages may connect. Any page open in a browser can reach the ports of its
+    /// computer, but can't leave out the header `Origin`; the game never sends one. `false`:
+    /// whoever does is refused before anything else.
+    pub web: bool,
 }
 
 impl Entrance {
@@ -182,6 +193,22 @@ impl Entrance {
             way: Arc::new(|| Some(Binding::none())),
             who: Arc::new(|peer| limits::counted_address(peer.ip())),
             guests: false,
+            own: false,
+            web: true,
+        }
+    }
+
+    /// For the game this server runs in, and nobody else: `secret` is made anew for each start.
+    pub fn own(listener: TcpListener, secret: [u8; 32]) -> Self {
+        let way = Binding {
+            kind: Binding::OWN_GAME,
+            bytes: secret.to_vec(),
+        };
+        Self {
+            way: Arc::new(move || Some(way.clone())),
+            own: true,
+            web: false,
+            ..Self::by_address(listener)
         }
     }
 }
@@ -223,14 +250,25 @@ pub async fn serve_entrances(s: Serving, shutdown: impl Future<Output = ()>) -> 
         info!(addr = %e.listener.local_addr()?, guests = e.guests, "relay listening");
         let room = if e.guests {
             Room::new(limits::GUESTS, limits::PER_GUEST)
+        } else if e.own {
+            Room::new(limits::OWN, limits::OWN)
         } else {
             common.clone()
         };
         let rules = Rules {
             hub: hub.clone(),
-            limits,
+            limits: Limits {
+                silence: if e.own {
+                    Duration::ZERO
+                } else {
+                    limits.silence
+                },
+                ..limits
+            },
             way: e.way,
             guests: e.guests,
+            own: e.own,
+            web: e.web,
             stop: stop_rx.clone(),
         };
         doors.push(Door::new(rules, e.who, room).run(e.listener));
@@ -306,6 +344,8 @@ struct Rules {
     limits: Limits,
     way: Arc<Way>,
     guests: bool,
+    own: bool,
+    web: bool,
     stop: watch::Receiver<bool>,
 }
 
@@ -441,6 +481,16 @@ fn classify_request(head: &[u8]) -> Probe {
     }
 }
 
+/// Whether a web page may have sent this request head, or it isn't all there to tell.
+fn maybe_from_web(head: &[u8]) -> bool {
+    let text = String::from_utf8_lossy(head).to_ascii_lowercase();
+    let Some((head, _)) = text.split_once("\r\n\r\n") else {
+        return true;
+    };
+    head.lines()
+        .any(|l| l.split_once(':').is_some_and(|(k, _)| k.trim() == "origin"))
+}
+
 /// Peeks (without consuming) at the start of the stream until the HTTP request head is
 /// complete, the buffer is full or the peer stops sending.
 async fn peek_head(stream: &TcpStream) -> std::io::Result<Vec<u8>> {
@@ -550,7 +600,8 @@ async fn greet(
     let head = tokio::time::timeout(HELLO_TIMEOUT, peek_head(&stream)).await??;
     match classify_request(&head) {
         Probe::WebSocket => {}
-        _ if rules.guests => return Ok(None),
+        _ if rules.guests || rules.own => return Ok(None),
+        _ if !rules.web && maybe_from_web(&head) => return Ok(None),
         Probe::Health => {
             let body = format!("ok\nplayers {}\n", hub.player_count());
             return answer_http(stream, "200 OK", &body).await;
@@ -567,15 +618,27 @@ async fn greet(
         // The 128 KiB default is allocated per connection up front; frames are small.
         .read_buffer_size(16 * 1024)
         .write_buffer_size(16 * 1024);
+    let web = rules.web;
+    // (Here all of the request has been read, however long it is.)
+    let judge = move |req: &Request, answer: Response| {
+        if web || !req.headers().contains_key("origin") {
+            return Ok(answer);
+        }
+        info!(%peer, "refused: a web page");
+        let mut no = ErrorResponse::new(None);
+        *no.status_mut() = StatusCode::FORBIDDEN;
+        Err(no)
+    };
     let ws = tokio::time::timeout(
         HELLO_TIMEOUT,
-        tokio_tungstenite::accept_async_with_config(stream, Some(config)),
+        tokio_tungstenite::accept_hdr_async_with_config(stream, judge, Some(config)),
     )
     .await??;
     let (mut sink, mut source) = ws.split();
 
     // --- Handshake -------------------------------------------------------------------------
-    let mut asked = false;
+    // (Their own game knows which world it is.)
+    let mut asked = rules.own;
     let hello = tokio::time::timeout(HELLO_TIMEOUT, async {
         while let Some(frame) = source.next().await {
             match frame? {
@@ -611,7 +674,7 @@ async fn greet(
         }
         None => return Ok(None),
     };
-    if matches!(hello, ClientMsg::WhichWorld { .. }) && way().is_none() {
+    if matches!(hello, ClientMsg::WhichWorld { .. }) && (rules.own || way().is_none()) {
         return reject(&mut sink, None, RejectReason::WrongWay).await;
     }
     let ClientMsg::Hello {
@@ -627,6 +690,10 @@ async fn greet(
     if !way().is_some_and(|w| w.accepts(&who.binding)) {
         info!(%peer, theirs = ?who.binding, "rejected: not the way into this server");
         return reject(&mut sink, None, RejectReason::WrongWay).await;
+    }
+    if rules.own && who.key.is_none() {
+        info!(%peer, "rejected: no key");
+        return reject(&mut sink, None, RejectReason::NotJoined).await;
     }
     let world = normalize_world_code(&world);
     if hub.is_elsewhere(&world) {
@@ -949,12 +1016,16 @@ mod tests {
                 way,
                 who,
                 guests,
+                own,
+                web,
             } = Entrance::by_address(listener);
             let rules = Rules {
                 hub: Arc::new(hub),
                 limits,
                 way,
                 guests,
+                own,
+                web,
                 stop: stopped,
             };
             let room = Room::new(limits.max_connections, limits.connections_per_address);

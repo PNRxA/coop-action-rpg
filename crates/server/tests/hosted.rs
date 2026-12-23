@@ -27,6 +27,16 @@ fn tunnel(n: u8) -> Binding {
     }
 }
 
+/// What the host's own game says at its entrance.
+const SECRET: [u8; 32] = [77; 32];
+
+fn own_game() -> Binding {
+    Binding {
+        kind: Binding::OWN_GAME,
+        bytes: SECRET.to_vec(),
+    }
+}
+
 fn key(n: u8) -> PlayerKey {
     PlayerKey([n; 32]).for_world(CODE)
 }
@@ -55,6 +65,15 @@ impl Hosted {
     }
 
     async fn counting(dir: PathBuf, who: Arc<Who>) -> Self {
+        // (Tests say much at once.)
+        let limits = Limits {
+            event_bytes_per_sec: 0,
+            ..Default::default()
+        };
+        Self::limited(dir, who, limits).await
+    }
+
+    async fn limited(dir: PathBuf, who: Arc<Who>, limits: Limits) -> Self {
         let own = TcpListener::bind("127.0.0.1:0").await.unwrap();
         let door = TcpListener::bind("127.0.0.1:0").await.unwrap();
         let (own_at, door_at) = (own.local_addr().unwrap(), door.local_addr().unwrap());
@@ -65,15 +84,13 @@ impl Hosted {
             way: Arc::new(move || now.lock().unwrap().clone()),
             who,
             guests: true,
+            own: false,
+            web: false,
         };
         let control = Control::default();
         let serving = Serving {
-            entrances: vec![guests, Entrance::by_address(own)],
-            // (Tests say much at once.)
-            limits: Limits {
-                event_bytes_per_sec: 0,
-                ..Default::default()
-            },
+            entrances: vec![guests, Entrance::own(own, SECRET)],
+            limits,
             store: Some(Store::open(Config::new(&dir)).unwrap()),
             only: Some(OnlyWorld {
                 code: CODE.into(),
@@ -109,7 +126,7 @@ impl Hosted {
     }
 
     async fn host(&self) -> Client {
-        let hello = Hello::of(HOST).by(Binding::none());
+        let hello = Hello::of(HOST).by(own_game());
         Client::join(self.own, hello).await.unwrap()
     }
 
@@ -349,14 +366,14 @@ async fn two_entrances_lead_into_one_world() {
     assert_eq!(there[0].from, tcp.local_addr().unwrap());
     assert!(!s.control.remove(host.id));
 
-    // Each takes only those who came its way, and only the host's says that it is well.
+    // Each takes only those who came its way, and neither says anything to a browser.
     let wrong = Some(RejectReason::WrongWay);
     for h in [Hello::of(3), Hello::nobody()] {
         assert_eq!(Client::join(s.own, h.clone()).await.err(), wrong);
         let h = h.by(Binding::none());
         assert_eq!(Client::join(s.door, h).await.err(), wrong);
     }
-    assert!(http(s.own, "/health").await.starts_with("HTTP/1.1 200"));
+    assert_eq!(http(s.own, "/health").await, "");
     for path in ["/health", "/healthz", "/"] {
         assert_eq!(http(s.door, path).await, "");
     }
@@ -414,7 +431,7 @@ async fn there_is_only_one_world() {
     let s = Hosted::counting(dir, Arc::new(|_| None)).await;
     let refused = async |s: &Hosted| {
         for world in ["old", "public", "", "h-", "nowhere"] {
-            for (at, way) in [(s.door, tunnel(1)), (s.own, Binding::none())] {
+            for (at, way) in [(s.door, tunnel(1)), (s.own, own_game())] {
                 for h in [Hello::of(HOST), Hello::of(5), Hello::nobody()] {
                     let password = if world == "old" { "secret" } else { "" };
                     let h = Hello { password, ..h };
@@ -763,4 +780,117 @@ async fn a_folder_in_use_is_an_error_of_its_own() {
     let e = Store::open(Config::new(&dir)).err().unwrap();
     assert!(e.downcast_ref::<InUse>().is_none());
     std::fs::remove_file(dir).ok();
+}
+
+/// Asks for a WebSocket with one more header. `Err`: the status of the answer.
+async fn upgrade(at: SocketAddr, header: (&'static str, String)) -> Result<Ws, u16> {
+    let mut req = format!("ws://{at}").into_client_request().unwrap();
+    req.headers_mut()
+        .insert(header.0, header.1.parse().unwrap());
+    match connect_async(req).await {
+        Ok((ws, _)) => Ok(ws),
+        Err(tokio_tungstenite::tungstenite::Error::Http(r)) => Err(r.status().as_u16()),
+        Err(e) => panic!("{e}"),
+    }
+}
+
+/// Any page in a browser can reach the ports of its computer: the host's by both entrances, a
+/// guest's by the end of their tunnel. It gets no further than its request.
+#[tokio::test]
+async fn web_pages_get_no_word_in() {
+    let s = Hosted::new("web").await;
+    for at in [s.own, s.door] {
+        for origin in ["https://a.example", "null", "http://127.0.0.1"] {
+            let refused = upgrade(at, ("origin", origin.into())).await.err();
+            assert_eq!(refused, Some(403), "{origin}");
+        }
+        // (Behind more than what is looked at first.)
+        let mut c = TcpStream::connect(at).await.unwrap();
+        let req = format!(
+            "GET / HTTP/1.1\r\nHost: x\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n\
+             Sec-WebSocket-Version: 13\r\nSec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\n\
+             X-Long: {}\r\nORIGIN: null\r\n\r\n",
+            "x".repeat(4000)
+        );
+        c.write_all(req.as_bytes()).await.unwrap();
+        let mut out = String::new();
+        c.read_to_string(&mut out).await.ok();
+        assert!(out.starts_with("HTTP/1.1 403"), "{out}");
+        assert!(http(at, "/health").await.is_empty());
+        // The game's own client sends no such header.
+        assert!(upgrade(at, ("x-other", "a".into())).await.is_ok());
+    }
+    s.host().await.settled().await;
+    s.end().await;
+
+    // An ordinary server minds none of it.
+    let l = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let at = l.local_addr().unwrap();
+    tokio::spawn(coop_server::serve(l, std::future::pending()));
+    assert!(upgrade(at, ("origin", "null".into())).await.is_ok());
+}
+
+/// Another program on the host's computer finds the port of the host's own entrance.
+#[tokio::test]
+async fn the_hosts_own_entrance_is_for_their_game_alone() {
+    let s = Hosted::new("own").await;
+    let mut near = own_game();
+    near.bytes[31] ^= 1;
+    for wrong in [Binding::none(), tunnel(1), near] {
+        for h in [Hello::of(HOST), Hello::nobody()] {
+            let refused = Client::join(s.own, h.by(wrong.clone())).await.err();
+            assert_eq!(refused, Some(RejectReason::WrongWay), "{wrong:?}");
+        }
+    }
+    // The world's code is not told, and nobody comes in without a key.
+    let mut ws = connect(s.own).await.unwrap();
+    let version = PROTOCOL_VERSION;
+    send(&mut ws, &ClientMsg::WhichWorld { version }).await;
+    let answer: ServerMsg = decode(&frame(&mut ws).await.unwrap()).unwrap();
+    assert_eq!(answer, ServerMsg::Rejected(RejectReason::WrongWay));
+    let nobody = Client::join(s.own, Hello::nobody().by(own_game())).await;
+    assert_eq!(nobody.err(), Some(RejectReason::NotJoined));
+    // Nor does the secret open the other entrance.
+    let there = Client::join(s.door, Hello::of(2).by(own_game())).await;
+    assert_eq!(there.err(), Some(RejectReason::WrongWay));
+
+    // Few places, and none of the guests'.
+    let mut held = Vec::new();
+    until_async("eight places", async || {
+        held.extend(connect(s.own).await);
+        held.len() == 8
+    })
+    .await;
+    assert!(connect(s.own).await.is_none(), "a ninth one");
+    s.guest(2).await.unwrap();
+    held.clear();
+    until_async("room again", async || connect(s.own).await.is_some()).await;
+    s.end().await;
+}
+
+async fn until_async(what: &str, mut is: impl AsyncFnMut() -> bool) {
+    for _ in 0..200 {
+        if is().await {
+            return;
+        }
+        tokio::time::sleep(Duration::from_millis(20)).await;
+    }
+    panic!("never: {what}");
+}
+
+/// The host's computer has slept, and its clock went on: that is no reason to lose the host.
+#[tokio::test]
+async fn the_host_may_be_silent() {
+    let limits = Limits {
+        silence: Duration::from_millis(300),
+        ..Default::default()
+    };
+    let s = Hosted::limited(Hosted::dir("silent"), Arc::new(|_| None), limits).await;
+    let mut host = s.host().await;
+    let _guest = s.guest(2).await.unwrap();
+    // (Who doesn't read doesn't answer pings either.)
+    until("the guest is gone", || s.control.guests().is_empty()).await;
+    tokio::time::sleep(Duration::from_millis(600)).await;
+    host.settled().await;
+    s.end().await;
 }

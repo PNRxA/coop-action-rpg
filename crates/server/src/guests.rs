@@ -2,7 +2,7 @@
 //! host has removed. Whoever runs the server in the same process has it in hand by a [`Control`];
 //! no message from the net reaches it.
 
-use std::collections::HashSet;
+use std::collections::{HashSet, VecDeque};
 use std::net::SocketAddr;
 use std::sync::{Arc, Mutex};
 use std::time::Instant;
@@ -24,6 +24,9 @@ pub struct Guest {
     pub since: Instant,
 }
 
+/// So many visits are remembered, for [`Control::ban`].
+const VISITS: usize = 10_000;
+
 struct Seat {
     guest: Guest,
     /// Hash of their key (`None`: joined without one).
@@ -39,10 +42,24 @@ struct Inner {
     max: Option<usize>,
     /// Hashes of the keys of removed players.
     removed: HashSet<[u8; 32]>,
+    /// The keys (hashes) of those who came last: also of who has left, or come back since.
+    came: VecDeque<(PlayerId, [u8; 32])>,
     dev: bool,
 }
 
 impl Inner {
+    /// Tells who sits there why, and closes their connection.
+    fn throw_out(&mut self, n: usize) -> Guest {
+        let seat = self.seats.remove(n);
+        self.removed.extend(seat.key);
+        if let Some(b) = crate::encode_server(&ServerMsg::Rejected(RejectReason::Removed)) {
+            seat.outbox.push_reliable(b.into());
+        }
+        seat.outbox.close();
+        info!(player = seat.guest.id.0, "removed by the host");
+        seat.guest
+    }
+
     fn refusal(&self, key: Option<&[u8; 32]>) -> Option<RejectReason> {
         if key.is_some_and(|k| self.removed.contains(k)) {
             return Some(RejectReason::Removed);
@@ -76,14 +93,24 @@ impl Control {
             let Some(n) = i.seats.iter().position(|s| s.guest.id == id) else {
                 return false;
             };
-            let seat = i.seats.remove(n);
-            i.removed.extend(seat.key);
-            if let Some(b) = crate::encode_server(&ServerMsg::Rejected(RejectReason::Removed)) {
-                seat.outbox.push_reliable(b.into());
-            }
-            seat.outbox.close();
-            info!(player = id.0, "removed by the host");
+            i.throw_out(n);
             true
+        })
+    }
+
+    /// [`Self::remove`] for whoever came as `id`, also if they have left or come back since: their
+    /// key is refused from now on, and whoever is in with it is removed (that is returned). `None`:
+    /// there is nobody to refuse, since `id` had no key and has left.
+    pub fn ban(&self, id: PlayerId) -> Option<Vec<Guest>> {
+        self.with(|i| {
+            let key = i.came.iter().rev().find(|c| c.0 == id).map(|c| c.1);
+            i.removed.extend(key);
+            let theirs = |s: &Seat| s.guest.id == id || (key.is_some() && s.key == key);
+            let mut out = Vec::new();
+            while let Some(n) = i.seats.iter().position(theirs) {
+                out.push(i.throw_out(n));
+            }
+            (key.is_some() || !out.is_empty()).then_some(out)
         })
     }
 
@@ -128,6 +155,12 @@ impl Control {
                 }
                 !same
             });
+            if let Some(key) = key {
+                i.came.push_back((guest.id, key));
+                if i.came.len() > VISITS {
+                    i.came.pop_front();
+                }
+            }
             i.seats.push(Seat { guest, key, outbox });
             Ok(old)
         })
@@ -143,6 +176,7 @@ impl Control {
         self.with(|i| {
             i.seats.clear();
             i.removed.clear();
+            i.came.clear();
         });
     }
 }
@@ -191,5 +225,26 @@ mod tests {
         assert_eq!(c.refusal(Some(&[1; 32])), Some(RejectReason::Removed));
         c.ended();
         assert_eq!(c.refusal(Some(&[1; 32])), None);
+    }
+
+    #[test]
+    fn a_ban_finds_who_has_come_back_or_left() {
+        let c = Control::default();
+        for (id, key) in [(1, Some(1)), (2, Some(2)), (3, Some(1)), (4, None)] {
+            sit(&c, id, key).unwrap();
+        }
+        // Back since, as somebody else to look at.
+        let out = c.ban(PlayerId(1)).unwrap();
+        assert_eq!(out.iter().map(|g| g.id.0).collect::<Vec<_>>(), [3]);
+        assert_eq!(sit(&c, 5, Some(1)), Err(RejectReason::Removed));
+        // Gone at that moment.
+        c.left(PlayerId(2));
+        assert_eq!(c.ban(PlayerId(2)), Some(vec![]));
+        assert_eq!(sit(&c, 6, Some(2)), Err(RejectReason::Removed));
+        // Without a key there is only the connection.
+        assert_eq!(c.ban(PlayerId(4)).unwrap().len(), 1);
+        assert_eq!(c.ban(PlayerId(4)), None);
+        assert_eq!(c.ban(PlayerId(9)), None);
+        assert!(sit(&c, 7, Some(3)).is_ok());
     }
 }

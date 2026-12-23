@@ -59,6 +59,8 @@ impl Default for Limits {
 /// can't take the host's.
 pub const PER_GUEST: usize = 4;
 pub const GUESTS: usize = 64;
+/// Connections at the host's own entrance: their game, and bots of the developer tools.
+pub const OWN: usize = 8;
 
 /// Players in a world the rates of one connection are meant for.
 pub const CROWD: usize = 32;

@@ -69,8 +69,11 @@ pub async fn open(
         // (They all seem to come from this computer, which isn't counted. This gives each guest an
         // address of their own, and one to all whom nobody knows.)
         who: Arc::new(move |from| Some(peers.guest_ip(from))),
-        // That is for a world somebody hosts from inside the game.
+        // Those are for a world somebody hosts from inside the game.
         guests: false,
+        own: false,
+        // (A page on a friend's computer could take the friend's tunnel, or one here this port.)
+        web: false,
     };
     Ok((Online { lily, hosting }, entrance))
 }

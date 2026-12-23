@@ -15,7 +15,7 @@ use futures_util::{SinkExt, StreamExt};
 use lilypad::{JoinOptions, JoinStatus, Lilypad};
 use tokio::net::TcpStream;
 use tokio::time::{sleep, timeout};
-use tokio_tungstenite::tungstenite::Message;
+use tokio_tungstenite::tungstenite::{Message, client::IntoClientRequest};
 use tokio_tungstenite::{MaybeTlsStream, WebSocketStream, connect_async};
 
 const LONG: Duration = Duration::from_secs(40);
@@ -262,6 +262,12 @@ async fn friends_join_by_code_and_the_code_stays() {
     let (none, host) = (String::new(), String::new());
     assert_eq!(told, ServerMsg::TheWorld { code: none, host });
     let mut bryn = join(ws, 2, t.way.clone()).await.unwrap();
+
+    // A web page on a friend's computer doesn't get through the friend's tunnel.
+    let mut page = format!("ws://{}", t.at).into_client_request().unwrap();
+    let origin = "https://a.example".parse().unwrap();
+    page.headers_mut().insert("origin", origin);
+    assert!(connect_async(page).await.is_err());
 
     // Who comes by address is in the same world.
     let ws = connect(port).await.unwrap();
