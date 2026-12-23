@@ -10,11 +10,12 @@ pub mod appearance;
 pub mod codec;
 pub mod items;
 pub mod messages;
+pub mod store;
 
 pub use appearance::{
     APPEARANCE_FORMAT, Appearance, MAX_COMPANION_NAME, PartRef, Rgba8, Slot, Style,
 };
-pub use codec::{CodecError, decode, encode};
+pub use codec::{CodecError, decode, encode, hello_version};
 pub use items::{EquipSlot, ItemId, ItemInstance, Rarity, Stats};
 pub use messages::{
     AnimState, ClientMsg, EnemyAi, EntityId, EntityState, GameEvent, GearInfo, LODGING_MAX_ITEMS,
@@ -22,6 +23,12 @@ pub use messages::{
     LodgingLayout, LodgingMsg, MUSIC_MAX_NOTES, MUSIC_MAX_TUNE, MusicMsg, MusicNote, MusicTune,
     PartyMember, PlayerId, PlayerInfo, PlayerProfile, PlayerState, RejectReason, ServerMsg,
     TradeStep, TrialSnap, Welcome, ZoneWelcome,
+};
+
+pub use store::{
+    Delivery, Goods, Held, Identity, KnownPlayer, Place, PlayerKey, PlayerPublic, Proof, PublicId,
+    StoreAnswer, StoreInfo, StoreOp, StoreRefusal, StoreReq, StoreState, WorldPage, WorldPassword,
+    ZoneMemo,
 };
 
 /// Bumped whenever the wire format changes incompatibly. The server rejects mismatched clients.
@@ -47,8 +54,13 @@ pub use messages::{
 /// client builds from the room's id alone, so mixed builds would stand in different rooms.
 /// v21: instruments: `GameEvent::Music` (`MusicMsg`; to its `to` alone in any zone, else the
 /// sender's zone), `ClientMsg::Clock` / `ServerMsg::Clock` (the server's clock to the millisecond).
-/// v22: magic: `PlayerState::{glow, wisp}`, `GameEvent::{FocusCast, FocusLit}` (zone).
-pub const PROTOCOL_VERSION: u16 = 22;
+/// v22: stored worlds (`store.rs`): `Hello::who`, `Welcome::{store, who}`,
+/// `ZoneWelcome::{seed, memos}`, `PartyMember::who`, `RejectReason::Password`,
+/// `ClientMsg::{Store, StoreConfirm, StoreLook, ZoneMemo, KeepLodging, KnockStored, AskWorld, Proof}`,
+/// `ServerMsg::{StoreAnswer, Delivery, DeliveriesDone, Shelf, StoreChanged, ZoneMemo,
+/// StoredLodging, WorldPage, Prove}`.
+/// v23: magic: `PlayerState::{glow, wisp}`, `GameEvent::{FocusCast, FocusLit}` (zone).
+pub const PROTOCOL_VERSION: u16 = 23;
 
 /// Default TCP port the relay server listens on.
 pub const DEFAULT_PORT: u16 = 7777;
@@ -61,6 +73,55 @@ pub const MAX_WORLD_LEN: usize = 32;
 
 /// Maximum length of a zone id, in characters.
 pub const MAX_ZONE_LEN: usize = 32;
+
+/// The game's levels (`godot/levels/*.zone`; a test of the client compares them). A server keeps
+/// these for good, whatever other zone names a stranger's client makes up.
+pub const LEVELS: &[&str] = &[
+    "assay_room",
+    "banner_bridges",
+    "bell_deeps",
+    "bellows_shaft",
+    "breathing_hall",
+    "chime_spires",
+    "cinder_gate",
+    "cinder_lift",
+    "crucible_hall",
+    "echo_pools",
+    "ember_vault",
+    "false_harbour",
+    "gale_stair",
+    "geode_hollow",
+    "glimmer_hall",
+    "great_balance",
+    "hollow_drop",
+    "hollow_reliquary",
+    "hub",
+    "ivy_cistern",
+    "lantern_quay",
+    "long_plumb",
+    "loose_stair",
+    "mossgate_walk",
+    "pearl_cellar",
+    "prism_chimney",
+    "riggers_rest",
+    "rootwound",
+    "shardcrown_arena",
+    "slack_lines",
+    "slag_galleries",
+    "sough_arena",
+    "sunken_belfry",
+    "tidelocks",
+    "upside_row",
+    "weeping_steps",
+    "whisper_nook",
+    "windbreak_gallery",
+    "wraith_arena",
+    "wreckers_row",
+];
+
+pub fn is_level(zone: &str) -> bool {
+    LEVELS.binary_search(&zone).is_ok()
+}
 
 /// Zones of one Sounding dive or Lantern Trial run (instances with their own rules: the fallen
 /// there don't answer a rest).

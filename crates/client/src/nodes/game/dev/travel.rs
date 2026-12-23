@@ -443,10 +443,10 @@ fn lodge(g: &mut Game, a: &Args) -> Out {
             return say("going home");
         };
         // Shown the way a friend's room is: a layout "heard" from an owner who isn't there.
-        let owner = SAMPLE_OWNER + i as u32;
+        let owner = crate::logic::lodging::Owner::Conn(SAMPLE_OWNER + i as u32);
         let layout = sample(g, SAMPLES[i]);
         s.lodging.heard.insert(owner, layout);
-        let zone = crate::logic::lodging::zone_id(owner);
+        let zone = owner.zone_id();
         g.start_travel(s, &zone, Arrival::Spawn);
         say(format!("the {room} sample room: look, nothing is saved"))
     })

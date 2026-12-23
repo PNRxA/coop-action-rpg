@@ -160,7 +160,7 @@ While anything of this is going on, Up is a direction and opens nothing.
   stagger a hit counts `stagger_pct` of a blow: wisp 60, needle 50, coal and bites 40.
 - The bearer of a trial's lantern can't cast.
 
-## Network (protocol v22)
+## Network (protocol v23)
 
 - `GameEvent::FocusCast { seq, cast, pos, vel }` (zone): a cast. `cast` = class id, top bit = the special
   (`vel[0]` is then its strength 0..1). Every client flies the same needle or coal from it (`Bolt`, fixed steps of 1/240 s).

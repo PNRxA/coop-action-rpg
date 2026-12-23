@@ -1,0 +1,13 @@
+# Smoke stage "lodge-input": the hub door's list with a gamepad. The visitor before us was here
+# after Alpha, so Alpha is the second below our own.
+wait 4.0
+pad 11               # D-pad up at the door
+wait 1.0
+pad 12
+wait 0.3
+pad 12
+wait 0.3
+focus
+pad 0                # knock
+wait 4.0
+quit

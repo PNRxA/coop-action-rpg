@@ -4,7 +4,10 @@
 
 - **Seamless drop-in/drop-out co-op**, no lobby, no player cap: join a running world at any time.
 - **Cheating is not a concern**: the server is a relay, not a referee. This keeps it tiny, cheap to
-  host, and game-logic-free (gameplay changes never require server changes).
+  host, and free of game logic (gameplay changes hardly ever require server changes).
+- **The world stays while nobody is there**: the server keeps each world's shared state on its
+  disk ([WORLD_STORE.md](WORLD_STORE.md)). Fights are still simulated by the players' machines, and
+  characters stay in the players' own saves.
 - **Combat feel first**: your own character must never wait on the network. Every client simulates
   its own character locally with zero input latency.
 
@@ -20,8 +23,8 @@
 
 - WebSocket (binary frames) over TCP; one message per frame, encoded with **postcard** (a player
   snapshot is ~30 bytes). WebSocket keeps the door open for a browser build later.
-- First client message must be `Hello { version, name, world, appearance }`. A version mismatch
-  gets `Rejected(VersionMismatch)` and the socket is closed. Bump `PROTOCOL_VERSION` on any
+- First client message must be `Hello { version, name, world, appearance, who }`. A version mismatch
+  (read before the rest, which another version may shape differently) gets `Rejected(VersionMismatch)` and the socket is closed. Bump `PROTOCOL_VERSION` on any
   incompatible wire change, and on a change of what every client works out for itself from an id
   (the Sounding's rooms: v20 was the sixth act's, with no message changed).
 
@@ -46,7 +49,8 @@ non-authority enemies are rendered ~100 ms in the past and interpolated
 ## Worlds and drop-in
 
 - A **world** is keyed by a normalised join code (`"My World!"` → `my-world`; empty → `public`).
-  It is created on first join and dropped when the last player leaves.
+  It is created on first join and kept on the server's disk ([WORLD_STORE.md](WORLD_STORE.md));
+  with `--no-store` it is dropped when the last player leaves.
 - On join the server, under one lock:
   1. assigns a fresh `PlayerId` (monotonic, never reused while the server runs);
   2. sends the newcomer `Welcome { your_id, world, authority, players, entities }`, where `players`
@@ -58,6 +62,7 @@ non-authority enemies are rendered ~100 ms in the past and interpolated
   them is purged from other outboxes, and `PlayerLeft` is broadcast.
 - The client's character (look, skills, bag, equipment) is **saved locally** and sent on join, so
   a character moves freely between worlds and servers.
+- With their key the server knows a returning player ([WORLD_STORE.md](WORLD_STORE.md#who-is-who)).
 - **Zones inside a world** (protocol v3). The game world is split into zones
   (`godot/levels/*.zone`). One connection per player: after `Hello` the client sends
   `SetZone { zone }` (and again on every exit). The server keeps each member's zone, relays
@@ -100,7 +105,7 @@ non-authority enemies are rendered ~100 ms in the past and interpolated
 | Camp-fire feasts | each player in range applies it to itself (victim-authoritative) | `CampFeast` (v9) |
 | Chests, checkpoints | each player, locally (a chest opens once per player) | — |
 | Gates, levers ("zone cleared") | whoever opens them first | `Event::PropChanged` (stored per zone, in `ZoneWelcome`) |
-| Which foes of a zone are elites (its elite seed) | the first authority of a zone that has none | `Event::PropChanged` id `@elite/<hex>` (stored with the props; a rest drops it from empty zones) |
+| Which foes of a zone are elites (its elite seed) | the server gives every zone a seed | `ZoneWelcome::seed` (stored with the zone; a rest gives empty zones another) |
 | Zone memory (an empty zone's enemies) | the last authority's snapshot, kept by the server | `ZoneWelcome { entities, empty_secs }` (v7) |
 | Crumbling ledges | whoever stands on one | `Event::HazardTriggered { id }` (v7, not stored) |
 | Steam vents, moving platforms, conveyors | nobody (wall clock / static) | — |
@@ -117,7 +122,7 @@ non-authority enemies are rendered ~100 ms in the past and interpolated
 | Party heals / buffs | each receiving player applies them to itself | `Event::SupportPulse` → `Event::PlayerHealed` (v5) |
 | Lure decoys | whoever simulates the enemies honours them | from `AbilityCast` |
 | Ping wheel (here / help / loot / danger) | anyone | `Event::Ping { kind }` (kinds 3/4 in v13) |
-| Trades | each side moves only its own items: escrow in its saved journal when both are ready on the same offers, takes its half once the peer is prepared too; resolved after a dropped connection | `Event::Trade { to, step }` (v13; `Prepared` / `Sync` and delivery to `to` in any zone, v14) |
+| Trades | in a world the server keeps: the server swaps both halves (v22, [COOP.md](COOP.md#trading)). Else each side moves only its own items: escrow in its saved journal when both are ready on the same offers, takes its half once the peer is prepared too; resolved after a dropped connection | `Event::Trade { to, step }` (v13; `Prepared` / `Sync` and delivery to `to` in any zone, v14; `ReadyByServer`, `StoreOp::Trade`, v21) |
 | World event schedule | nobody: a function of the server clock (`Welcome::server_time`) | — |
 | World event progress (waves, the hunt elite) | the zone's authority | `Event::WorldEventState` (v13), gatherers' `WorldEventPoints` |
 | World event contribution and rewards | each player, locally (paid once per event, saved) | — |
@@ -224,16 +229,13 @@ left; `enemy_ai/rouse.rs`, [RANGED.md](RANGED.md)).
   about (`EnemyNode::known`: the last one left before its first snapshot, or the connection was
   lost). Bigger, tougher, one modifier (shield hits, faster, a fused death blast), better loot
   through the economy's kill hooks.
-- **Elite seed**: one u32 per zone, part of the zone's shared state. On the relay it is a prop of
-  the zone (`Zone::props`) with the id `@elite/` + eight lower-case hex digits (`@elite/0badcafe`)
-  and state 1, set with `PropChanged` like a gate and handed out in `ZoneWelcome::props`; solo it
-  sits in the zone's memory. The first authority of a zone without one draws it
-  (`defs::draw_elite_seed`, from its session's number, `--elite-seed` / `--seed` / the clock, and
-  the rests it heard of); every later one goes by the one it finds, so whoever stores the props
-  stores it. It outlives an empty zone's enemies when they are forgotten for their age; a rest
-  that makes an empty zone start fresh drops it with them (`hub.rs`), and in an occupied zone it
-  stays. Seed 0 is the fixed roll. Run zones (trials, Sounding) have none and always roll with 0:
-  they are the same for everybody.
+- **Elite seed**: one number per zone. On a server it comes from the seed the server keeps with
+  the zone (`ZoneWelcome::seed`, `defs::online_elite_seed`): the same for everyone in it and across
+  restarts; a rest gives a zone nobody is in another one, in an occupied zone it stays. Alone it
+  sits in the zone's memory, drawn (`defs::draw_elite_seed`) from the session's number,
+  `--elite-seed` / `--seed` / the clock, and the rests since. Seed 0 is the fixed roll;
+  `--elite-seed=0` means it online too. Run zones (trials, Sounding) always roll with 0: they are the
+  same for everybody.
 - **Boss** (`archetype: boss`): dormant until a living player is in range, then intro (roar,
   boss music, the arena's `gate boss` seals: the authority sends `PropChanged` state 2 and
   newcomers get it in `ZoneWelcome`, a player outside is pulled in), phases at HP thresholds
@@ -486,11 +488,11 @@ everyone in the sender's zone. The relay routes it like any zone event. Receiver
 line, only of the world commands, and only with their developer tools on. See
 [DEVTOOLS.md](DEVTOOLS.md#playing-with-friends).
 
-## Magic (protocol v22)
+## Magic (protocol v23)
 
 Two fields were appended to `PlayerState` (`glow`, `wisp`) and two events: `FocusCast { seq, cast, pos, vel }` and
 `FocusLit { seq, pos, entity, how }`, relayed in the zone like any zone event. The status byte of a hit got two flags on top
-(it limns, it strikes a light out). See [MAGIC.md](MAGIC.md#network-protocol-v22).
+(it limns, it strikes a light out). See [MAGIC.md](MAGIC.md#network-protocol-v23).
 
 ## Companions (protocol v19)
 
@@ -511,8 +513,5 @@ sending one. Notes travel in batches with their timing and are played a fixed ti
 
 - The hub uses one mutex for all worlds; critical sections are short and I/O-free. Shard by world
   if it ever shows in profiles.
-- Zone memory (v7) is the authority's last snapshot kept in memory per zone while it is empty
-  (up to an hour), plus the shared prop states; nothing survives the world itself (the last
-  player leaving drops it). A server-side store would be needed for that; deliberately out of
-  scope for a relay.
-- No auth/accounts; names are free text. Add a lightweight token if public servers appear.
+- No accounts; names are free text. A player is known by the key their machine made, a world can
+  have a password.

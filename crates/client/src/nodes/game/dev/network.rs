@@ -311,9 +311,11 @@ fn bots_cmd(g: &mut Game, a: &Args) -> Out {
             .clone()
             .unwrap_or_else(|| DEFAULT_SERVER.to_owned()),
         world: if s.server_url.is_some() {
-            s.world_code.clone()
+            // (With its password: the bots need it too.)
+            s.world_typed.clone()
         } else {
-            g.last_world.clone()
+            // (Solo this is only printed.)
+            crate::logic::world_page::code_of(&g.last_world).to_owned()
         },
         zone: s.zone.zone_id.clone(),
         kind: kind.clone(),

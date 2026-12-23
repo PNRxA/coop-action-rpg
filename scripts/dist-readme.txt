@@ -36,4 +36,5 @@ SAVES
     Windows : %APPDATA%\Godot\app_userdata\coop-action-rpg\
     Linux   : ~/.local/share/godot/app_userdata/coop-action-rpg/
     macOS   : ~/Library/Application Support/Godot/app_userdata/coop-action-rpg/
-  Logs are in the logs/ folder there.
+  Logs are in the logs/ folder there. player_key.json is how servers recognise you: copy it
+  along with your characters when you move to another computer, and give it to nobody.

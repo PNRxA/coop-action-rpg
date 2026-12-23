@@ -899,6 +899,17 @@ impl EnemyNode {
         self.brain.return_now()
     }
 
+    /// Zone memory: a boss everyone left mid-fight goes home (`EnemyBrain::left_alone`).
+    pub fn left_alone(&mut self, empty_secs: f32) -> bool {
+        let over = self.brain.left_alone(empty_secs);
+        if over {
+            let home = self.brain.home;
+            self.base_mut().set_position(gv(home));
+            self.refresh_bar();
+        }
+        over
+    }
+
     /// Developer tools (authority): the next hit lands.
     pub fn expose(&mut self) {
         self.brain.expose();

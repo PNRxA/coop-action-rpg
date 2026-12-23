@@ -9,6 +9,10 @@ use serde::{Deserialize, Serialize};
 
 use crate::appearance::Appearance;
 use crate::items::Rarity;
+use crate::store::{
+    Delivery, Held, Identity, Place, Proof, PublicId, StoreAnswer, StoreInfo, StoreReq, WorldPage,
+    ZoneMemo,
+};
 
 /// Server-assigned player id, unique for the lifetime of the server process.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
@@ -82,7 +86,7 @@ pub struct PlayerState {
     /// 4 down-diagonal, 5 down), bits 3-4 phase (0 raising, 1 full draw, 2 loose,
     /// 3 follow-through), bit 5 a throw (sling).
     pub aim: u8,
-    // ---- Protocol v22: magic ----
+    // ---- Protocol v23: magic ----
     /// Glow of the wielded focus in percent (0-100); 255 = guttered.
     pub glow: u8,
     /// Where the sender's wisp flies, px from `pos` (none = it is in its lamp).
@@ -91,6 +95,7 @@ pub struct PlayerState {
 
 /// State of one world entity, simulated by the world's authority client.
 #[derive(Debug, Clone, Copy, PartialEq, Default, Serialize, Deserialize)]
+#[serde(default)]
 pub struct EntityState {
     pub id: EntityId,
     /// Entity kind id in the client-side catalogue (e.g. which enemy type).
@@ -125,6 +130,7 @@ pub struct EntityState {
 /// the state machine needs to continue seamlessly on another client after an authority
 /// hand-over.
 #[derive(Debug, Clone, Copy, PartialEq, Default, Serialize, Deserialize)]
+#[serde(default)]
 pub struct EnemyAi {
     /// State id (`coop_client::logic::enemy_ai::Mode`).
     pub mode: u8,
@@ -526,7 +532,7 @@ pub enum GameEvent {
         to: Option<PlayerId>,
         msg: MusicMsg,
     },
-    // ---- Magic (protocol v22). Append new variants below; never reorder. ----
+    // ---- Magic (protocol v23). Append new variants below; never reorder. ----
     /// The sender cast with a focus (`coop_client::logic::magic`, docs/MAGIC.md). `cast`: weapon
     /// class id as in `AttackStarted`; top bit = the special (everything they had lit goes up;
     /// `vel[0]` = its strength 0..1). Otherwise a needle or a coal leaves `pos` with `vel`: every
@@ -629,6 +635,7 @@ pub enum LodgingMsg {
 /// A lodging as its owner arranged it (`LodgingMsg::Layout`). Everything is a client-side id;
 /// receivers clamp counts and positions and skip what they don't know.
 #[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
+#[serde(default)]
 pub struct LodgingLayout {
     /// Counts the owner's changes (newer wins).
     pub rev: u32,
@@ -649,6 +656,7 @@ pub struct LodgingLayout {
 /// One placed furnishing: catalogue id, grid cell of its bottom-left corner, flags (bit 0
 /// flipped, bit 1 turned), item ids it displays, text it shows (a mannequin's outfit code).
 #[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
+#[serde(default)]
 pub struct LodgingItem {
     pub id: u16,
     pub x: u8,
@@ -700,6 +708,8 @@ pub struct TrialSnap {
 /// offer and agrees to exactly that pair of offers; a client that holds its own and the
 /// peer's matching `Ready` commits its half at once (removes what it gave, adds what it
 /// got, saves) and sends `Done`. `Cancel` (or leaving the zone) ends it uncommitted.
+/// (Since v14 the commit goes through `Prepared` / `Sync`, or, in a world the server keeps,
+/// through the server: `ReadyByServer`.)
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub enum TradeStep {
     Request,
@@ -734,6 +744,15 @@ pub enum TradeStep {
         yours: u64,
         state: u8,
         reply: bool,
+    },
+    // ---- Protocol v22: trades settled by a server that keeps the world. Append below. ----
+    /// `Ready`, and more: the sender can hand its half to the server (`StoreOp::Trade`). When
+    /// both sides' last word for the agreed offers is this one, both do, and the two `nonce`s
+    /// (new with every message) make the trade's number. Otherwise `Prepared` / `Sync` it is.
+    ReadyByServer {
+        rev: u16,
+        peer_rev: u16,
+        nonce: u64,
     },
 }
 
@@ -772,6 +791,9 @@ pub struct PartyMember {
     pub name: String,
     /// Normalised zone id (`""` until the client sent its first `SetZone`).
     pub zone: String,
+    // ---- Protocol v22: stored worlds ----
+    /// Who they are across visits ([`PublicId::NONE`]: a client that sent no key).
+    pub who: PublicId,
 }
 
 /// Server's answer to `SetZone`: the zone you are now in. Zone-scoped traffic (player states,
@@ -794,6 +816,13 @@ pub struct ZoneWelcome {
     /// authority continues from it (the dead stay dead until someone rests; an enemy with a
     /// finite countdown in `EnemyAi::t` had it running meanwhile).
     pub empty_secs: f32,
+    // ---- Protocol v22: stored worlds ----
+    /// A random number of this zone's current population: new when the zone is first visited
+    /// and when a rest renews it while empty, else the same for everyone and across restarts.
+    /// Whatever a client rolls for the zone's foes (elites, rare ones) starts from it.
+    pub seed: u64,
+    /// What the zone's authorities asked the server to remember ([`crate::ClientMsg::ZoneMemo`]).
+    pub memos: Vec<ZoneMemo>,
 }
 
 /// Server's answer to a successful `Hello`.
@@ -812,12 +841,24 @@ pub struct Welcome {
     /// rotations (shop stock, bounties) from it, so a party agrees on "today" whatever their
     /// own clocks and time zones say.
     pub server_time: u64,
+    // ---- Protocol v22: stored worlds ----
+    /// Whether the server keeps this world.
+    pub store: StoreInfo,
+    /// Who you are in this world, to everybody else.
+    pub who: PublicId,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub enum RejectReason {
-    VersionMismatch { server: u16 },
+    VersionMismatch {
+        server: u16,
+    },
     NotJoined,
+    // ---- Protocol v22 ----
+    /// The world has a password: none was given, or another one (`given`).
+    Password {
+        given: bool,
+    },
 }
 
 /// Client → server.
@@ -829,6 +870,8 @@ pub enum ClientMsg {
         name: String,
         world: String,
         appearance: Appearance,
+        // ---- Protocol v22 ----
+        who: Identity,
     },
     /// Own character snapshot (latest-wins).
     State(PlayerState),
@@ -847,6 +890,30 @@ pub enum ClientMsg {
     // ---- Protocol v21 ----
     /// Asks for the server's clock (`ServerMsg::Clock`); `sent` comes back untouched.
     Clock { sent: f64 },
+    // ---- Protocol v22: stored worlds (`store.rs`, docs/WORLD_STORE.md) ----
+    /// Hand goods to the server, take or move them. Answered with `ServerMsg::StoreAnswer` once
+    /// it is on the server's disk; not at all while the world isn't kept (ask again later).
+    Store(StoreReq),
+    /// The goods of these deliveries are in the sender's *saved* character. Answered with
+    /// `ServerMsg::DeliveriesDone`.
+    StoreConfirm { ids: Vec<u64> },
+    /// Look into a place: answered with `ServerMsg::Shelf` now and, with `watch`, on every
+    /// change until the next `StoreLook` for it without. (Your own waiting parcels are always
+    /// watched.)
+    StoreLook { place: Place, watch: bool },
+    /// The zone's authority: something the next one must know. Kept with the zone, relayed to
+    /// the others in it as `ServerMsg::ZoneMemo`.
+    ZoneMemo(ZoneMemo),
+    /// Your lodging as it is now, for visitors while you are away. Sent on joining and when a
+    /// change has settled.
+    KeepLodging(LodgingLayout),
+    /// Knock at the lodging of a player who isn't here; answered with
+    /// `ServerMsg::StoredLodging`.
+    KnockStored { owner: PublicId },
+    /// Who belongs to this world? Answered with `ServerMsg::WorldPage`.
+    AskWorld,
+    /// The answer to `ServerMsg::Prove`, right after the `Hello`.
+    Proof(Proof),
 }
 
 /// Server → client.
@@ -898,6 +965,42 @@ pub enum ServerMsg {
     Clock {
         sent: f64,
         server_ms: u64,
+    },
+    // ---- Protocol v22: stored worlds (`store.rs`, docs/WORLD_STORE.md) ----
+    /// The final answer to the request `id`.
+    StoreAnswer {
+        id: u64,
+        answer: StoreAnswer,
+    },
+    /// Goods for you: save them, then `ClientMsg::StoreConfirm`. Comes again on every join
+    /// until then.
+    Delivery(Delivery),
+    /// The server has forgotten these deliveries for good; so may you.
+    DeliveriesDone {
+        ids: Vec<u64>,
+    },
+    /// What lies in a place.
+    Shelf {
+        place: Place,
+        held: Vec<Held>,
+    },
+    /// The state of the store changed (the disk filled up, or works again). On
+    /// `StoreState::Kept`, send unanswered requests again.
+    StoreChanged(StoreInfo),
+    ZoneMemo(ZoneMemo),
+    /// The stored lodging of `owner`; `None` with the reason (as `LodgingMsg::Refused`) if its
+    /// door isn't open to you, 255 if there is none.
+    StoredLodging {
+        owner: PublicId,
+        name: String,
+        layout: Option<LodgingLayout>,
+        reason: u8,
+    },
+    WorldPage(WorldPage),
+    /// To a `Hello` with a key, before anything else: sign this
+    /// ([`crate::PlayerKey::prove`]) and send `ClientMsg::Proof`.
+    Prove {
+        nonce: [u8; 32],
     },
 }
 

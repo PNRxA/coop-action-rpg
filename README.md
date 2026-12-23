@@ -15,7 +15,7 @@ any time, with no lobby and no player cap.
 - Forty zones across six biomes, five bosses, waypoints, secrets, gusts, updrafts, tides and places where weight comes loose.
 - The Sounding: a weekly-seeded endgame dive through remixed rooms with voted modifiers, solo or with friends.
 - Lantern Trials: short co-op challenge rooms (carry a lantern, paired plates, tethered foes) with ranks, a weekly featured trial and a seal shop ([docs/TRIALS.md](docs/TRIALS.md)).
-- Drop-in co-op through a small relay server: shared combat, revives, emotes and chat.
+- Drop-in co-op through a small server that keeps your world while nobody is online: shared combat, revives, emotes and chat.
 - Co-op extras: party markers and a ping wheel, travel to a friend, face-to-face trading and timed world events anyone can join.
 - A dressing room with ~290 looks, dye channels, patterns, poses and shareable outfit codes, earned across the game.
 - Twenty-two [companions](docs/COMPANIONS.md) to find, name, dress and grow close to.
@@ -82,7 +82,8 @@ deploy/           Caddyfile for TLS; Dockerfile and docker-compose.yml are at th
 - [INSTRUMENTS.md](docs/INSTRUMENTS.md): playing instruments: keys, playing together in time, tunes, adding one.
 - [LODGINGS.md](docs/LODGINGS.md): every character's own decoratable room, furnishings, trophies and visiting friends.
 - [PROFESSIONS.md](docs/PROFESSIONS.md): gathering nodes, skill checks, stations, recipes and the economy loop.
-- [HOSTING.md](docs/HOSTING.md): running the relay server on a PC, VPS, Docker or behind TLS.
+- [HOSTING.md](docs/HOSTING.md): running the server on a PC, VPS, Docker or behind TLS.
+- [WORLD_STORE.md](docs/WORLD_STORE.md): what the server keeps of a world, and how nothing gets lost.
 - [DEVTOOLS.md](docs/DEVTOOLS.md): the dev menu (F1) and console (~): travel anywhere, spawn, set levels, snapshots; every command.
 - [DEVELOPMENT.md](docs/DEVELOPMENT.md): building, launch flags, tests, CI and packaging.
 - [ARCHITECTURE.md](docs/ARCHITECTURE.md): networking, authority model and client structure.

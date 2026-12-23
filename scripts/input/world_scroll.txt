@@ -1,0 +1,38 @@
+# Smoke stage "world-page": 60 made-up players, scrolled with keys, a gamepad, the wheel and the
+# scroll bar.
+wait 4
+log keys
+key Down
+wait 0.2
+key Right
+wait 0.2
+key End
+wait 0.2
+key Home
+wait 0.2
+log held
+key Down 1.0
+wait 0.3
+key Home
+wait 0.2
+log gamepad
+pad 12
+wait 0.2
+pad 14
+wait 0.2
+pad 13
+wait 0.2
+key Home
+wait 0.2
+log wheel
+mouse 300 200
+wheel 3
+wait 0.3
+log scroll bar
+click 510 275
+wait 0.3
+focus
+pad 1
+wait 0.5
+log done
+quit
