@@ -92,6 +92,30 @@ What a hostile server, or somebody on the way, **can** still do:
 - Whoever has a copy of a world's folder has its key, and can pass for it. The host of a world should give its folder
   only to who may be its host.
 
+### Who is remembered
+
+A world remembers 1024 players (`--max-known-players`): name, look, whom they met, their lodging. When
+it is full and somebody new comes, whoever would be missed least is forgotten. A stranger can make up any
+number of keys, and with each of them coins, gifts, letters and a lodging. The one thing that can't be made up in a
+hurry is time, so that is what counts:
+
+1. First go those who only looked in (all their visits within 10 minutes), then those who were here on
+   one day only (all visits within 24 hours); of these the one away longest.
+2. Then those who came back after a day or more, or who have something waiting from somebody who did
+   (or from the world's founder): the one away longest for the time they were around, so friends of months
+   go after visitors of two days.
+3. Never: who is here, who has a trade open, and the founder.
+
+Goods protect nobody's place, and need not: **forgetting somebody never touches what is theirs**.
+Parcels, listings and coins stay under their id, unconfirmed deliveries and the last answers move to `Core::left`,
+and when they come back they are known again and have it all, also when the world is full. What
+they lose is what others see of them meanwhile; their look, name and lodging come with them again. (Nobody can
+send them something while they are forgotten: that is refused, and stays with the sender.)
+
+More than 500 new players within an hour (`--new-players-per-hour`): each further one takes the place of
+one of those who only looked in. If there is none, they play without being known on this visit: nothing
+is kept for them.
+
 ## Custody
 
 The server can hold items (client-side item JSON) and coins in *places*: `Place::Player(id)`
@@ -119,6 +143,45 @@ client, the server or a connection dying after every single step, in every order
 
 Operations (`StoreOp`): `Put`, `Take`, `Move`, `Trade` (both sides give, the server swaps), `TradeCancel`,
 and the market's ([MARKET.md](MARKET.md)).
+
+### What a client accepts
+
+Another player's client, or a server, can say anything. A client takes only what the game can bring
+about, so that nobody else can spoil a save. This is not about cheating: how somebody came by a thing
+is not asked. Code: `logic/plausible.rs` (goods), `logic/inbound.rs` (everything else).
+
+**Items and coins.** One judge, with bounds that come from the game's data, about twice what any drop,
+bench, shop or console command reaches (a test makes tens of thousands of items by every road):
+
+| | |
+| --- | --- |
+| Item | a definition this game has; 1 to a full stack; at most 1 KB of JSON |
+| Item level, upgrades | 1 to 224 (console: 99, +10 by the forge); up to +20 |
+| Affixes | on gear only, no stat twice, each from 1 to twice the best Legendary roll |
+| Coins | 100,000,000 in one delivery or on one side of a trade |
+
+- The same judge stands at the way out (market, chest, gifts, trades): what the other side would refuse
+  never leaves the bag, with a sentence why. So nobody loses an item of their own to it. What comes back
+  from one's own journal is not judged.
+- A delivery with anything implausible in it is not taken, in no part, and **not confirmed**: it stays on
+  the server. The player is told once. Everything else goes on. Such parcels aren't fetched; in the
+  chest they show as "Something odd".
+- At most 256 deliveries wait for room in the bag. More come again with the next join.
+- An absurd item that is in a save already stays there. The save loads, and what is reckoned from
+  the item is bounded (`stats::STAT_LIMIT`). It just can't be passed on.
+
+**The rest.** Every message goes through `inbound::tidy`: names, notes and titles are cut to length,
+lists to 4096 entries (players: 16,384), XP of a kill to twice what the foe is worth (of a foe this
+zone doesn't have: nothing), songs and feasts to twice what the best cook or singer manages. What others
+only *say* we did for them ("you healed me") earns XP at a bounded rate. A trial run by another player
+counts only if it took a believable time.
+
+**The connection.** A message of more than 16 MB ends it. When 256 MB wait because the game stands still,
+the client stops reading until it has caught up; nothing is dropped.
+
+What this leaves: another player who runs a zone can still make its own foes die again and again. Parcels
+in a letter box that can't be right go back to whoever sent them, or away if the sender can't get them, so
+they don't fill it.
 
 ### What players see
 
@@ -171,12 +234,19 @@ text; Reconnect sends it again (`Session::world_typed`). Smoke stage: `world-pag
   again when it hears that the server saves again (and on every join, and every 20 s).
 - Zones are looked at once a second and written if something but walking changed, so a crash
   costs about that much.
-- Limits: 256 known players (when full, one who only looked in is forgotten first, then the one
-  away longest; nobody who has something here). The game's own levels always have a place; other
-  zones (dives, made-up names) share 128 places and 4 MB. 256 foes, 1024 props and 64 memos per zone.
-  2 MB of goods: parcels may use 1.5 MB of it, shared containers 1 MB, one player 256 KB, the rest is
-  kept for trades. 32 containers of 200 parcels, 100 parcels per letter box and 20 of them from one
-  sender, 16 items of 1 KB per parcel, 8 open trades, 16 requests per second and player.
+- Limits: 1024 known players and 500 new ones an hour ([below](#who-is-remembered)). The game's own
+  levels always have a place; other zones (dives, made-up names) share 128 places and 4 MB. 256
+  foes, 1024 props and 64 memos per zone. 4 MB of goods: parcels may use 3 MB of it, shared
+  containers 2 MB, one container and one player 512 KB each, the rest is kept for trades. Bytes are
+  counted as they may lie in the file at worst: 240 for a parcel or listing and two for each byte of its
+  texts, since an item is JSON inside JSON. 32 containers of 200 parcels, 100 parcels per letter box
+  and 20 of them from one sender, 16 items of 1 KB per parcel, 8 open trades, 16 requests per second
+  and player.
+- Answers are remembered for requests that come again: 256 for a character, 512 for a player, 20 000
+  for a world. The longest lists give way, but the 16 newest of a character that is played stay (a client
+  has no more open).
+- So `core.json` has at most about 12 MB, whatever clients send (a test fills one); a group of
+  friends has some 100 KB.
 - A new level goes into `LEVELS` (`crates/protocol/src/lib.rs`); a test says so.
 - A world the host deletes (or lets expire) takes with it what it held. If a trade there was
   settled and one side never heard, that side's client gives its goods back: they exist twice.
@@ -187,6 +257,8 @@ Hosting (where the folder is, backups, moving, deleting): [HOSTING.md](HOSTING.m
 
 - `cargo test -p coop-server`: files (torn, newer, backups, full disk, folder names from hostile codes),
   every custody rule, restarts, a copy of the disk taken in mid-game, ghosts, passwords, lodgings.
+  `tests/hardening.rs`: floods, made-up players, new worlds, silence, no file descriptors, a stop in
+  the middle of handshakes.
 - `cargo test -p coop-client custody`: either side killed after every step (above); impostors of a world.
 - `cargo test -p coop-protocol secure`: the handshake, with a test vector worked out by another
   implementation (`tools/handshake_vector.py`).

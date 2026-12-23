@@ -118,7 +118,8 @@ async fn visit(addr: &str, key: PlayerKey, c: &mut Character) -> (Welcome, Here,
                 }
                 ServerMsg::DeliveriesDone { ids } => custody::forget(c, here, &ids),
                 ServerMsg::Shelf { place, held } if place == Place::Player(w.who) => {
-                    if let custody::Fetch::Take(held) = custody::next_parcel(c, &held, false) {
+                    if let custody::Fetch::Take(held) = custody::next_parcel(c, here, &held, false)
+                    {
                         let op = StoreOp::Take { from: place, held };
                         let id = identity::random_id();
                         let r = custody::ask(c, here, "home", id, &[], 0, op, 2);

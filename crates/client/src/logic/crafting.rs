@@ -264,7 +264,7 @@ pub struct CraftOpts {
 
 /// Coins after an Anvilwork discount (`pct`, capped).
 fn discounted(coins: u32, pct: i32) -> u32 {
-    coins * (100 - pct.clamp(0, 50) as u32) / 100
+    super::balance::percent(coins, 100 - pct.clamp(0, 50) as u32)
 }
 
 /// What crafting `r` costs `c` (Combat-level price, Anvilwork discount).
@@ -444,8 +444,8 @@ pub fn upgrade(c: &mut Character, t: Target) -> Result<u8, ForgeError> {
         return Err(ForgeError::Missing(cost));
     }
     let it = target_mut(c, t).ok_or(ForgeError::NoItem)?;
-    it.upgrades += 1;
-    it.ilvl += 1;
+    it.upgrades = it.upgrades.saturating_add(1);
+    it.ilvl = it.ilvl.saturating_add(1);
     Ok(it.upgrades)
 }
 

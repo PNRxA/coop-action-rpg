@@ -1949,11 +1949,11 @@ impl Game {
             LodgingMsg::Admired { ok } => {
                 let name = name_of(s, from);
                 godot_print!("[lodge] admire answered by {name}: ok={ok}");
-                if ok {
+                if ok && s.coop.credits.admired.take(s.time) {
                     self.skills_flat(s, crate::logic::skills::xp::ids::KINSHIP, guest::ADMIRE_XP);
                     godot_print!("[lodge] kinship for an admire (visitor)");
                     s.toast(format!("{name} was pleased (Kinship)"));
-                } else {
+                } else if !ok {
                     s.toast(format!("{name}'s room was admired enough today"));
                 }
             }

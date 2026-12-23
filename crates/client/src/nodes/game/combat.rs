@@ -2110,7 +2110,7 @@ impl Game {
                 }
                 s.toast(format!("{by_name} revived {who}"));
                 godot_print!("[combat] #{} revived by #{}", from.0, by.0);
-                if Some(by) == s.my_id {
+                if Some(by) == s.my_id && s.coop.credits.revived.take(s.time) {
                     // Tending + Kinship: we got an ally back up.
                     let base = crate::logic::skills::skills().xp.revive;
                     self.skills_flat(s, crate::logic::skills::xp::ids::TENDING, base);

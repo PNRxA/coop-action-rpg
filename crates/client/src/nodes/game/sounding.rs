@@ -17,6 +17,7 @@ use godot::prelude::*;
 use super::travel::{Arrival, MenuOpt};
 use super::trials::week_now;
 use super::{Game, Session};
+use crate::logic::inbound;
 use crate::logic::math::V2;
 use crate::logic::sounding::{
     self as sd, DECISION_PROP, MILESTONES, Modifier, RoomId, Scaling, TITLE, VOTE_PROP,
@@ -204,7 +205,7 @@ impl Game {
         let rw = r.reward();
         crate::nodes::audio::play(crate::logic::audio::ev::SOUNDING_CLEAR);
         if due {
-            self.character.coins += rw.coins;
+            self.character.earn(rw.coins);
             self.challenges_deed(s, &crate::logic::challenges::Deed::Fathom);
             let x = crate::logic::skills::skills().xp.zone_new * rw.xp_mul;
             self.skills_flat(s, crate::logic::skills::xp::ids::WAYFARING, x);
@@ -397,7 +398,9 @@ impl Game {
     /// Shared prop state of a landing (votes, the decision). Returns true if it was one.
     pub(super) fn sounding_prop(&mut self, s: &mut Session, id: &str, state: u8) -> bool {
         if let Some(who) = id.strip_prefix(VOTE_PROP) {
-            if let (Ok(p), Some(v)) = (who.parse::<u32>(), state.checked_sub(1)) {
+            if let (Ok(p), Some(v)) = (who.parse::<u32>(), state.checked_sub(1))
+                && s.sounding.votes.len() < inbound::MAX_PEOPLE
+            {
                 s.sounding.votes.insert(p, v);
             }
             return true;

@@ -10,7 +10,7 @@ use crate::nodes::game::{Game, Session};
 
 const ITEM: Kind = Kind::Name(Domain::Item);
 const RARITY: Kind = Kind::Word(RARITIES);
-const LEVEL: Kind = Kind::Int(1, 99);
+const LEVEL: Kind = Kind::Int(1, content::MAX_ITEM_LEVEL as i64);
 
 const fn spec(name: &'static str, about: &'static str) -> Spec {
     Spec::new(name, Section::Items, about)

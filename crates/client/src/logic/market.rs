@@ -17,6 +17,8 @@ pub enum MarketError {
     NoItem,
     /// Never for sale.
     Bound,
+    /// Whoever gets it would refuse it (`logic/plausible.rs`).
+    Strange,
     /// An active quest (its name) still needs this many of them.
     Quest(String, u32),
     /// The stall is full (its size).
@@ -34,6 +36,9 @@ impl std::fmt::Display for MarketError {
         match self {
             MarketError::NoItem => write!(f, "nothing there"),
             MarketError::Bound => write!(f, "that stays with you"),
+            MarketError::Strange => {
+                write!(f, "no other game would take that, so it stays with you")
+            }
             MarketError::Quest(q, n) => write!(f, "your quest \"{q}\" still needs {n}"),
             MarketError::StallFull(n) => write!(f, "your stall holds {n} at most"),
             MarketError::Price(a, b) => write!(f, "the price must be {a} to {b} coins"),
@@ -120,6 +125,9 @@ pub fn can_part(c: &Character, slot: usize, count: u16) -> Result<(), MarketErro
     let it = c.bag.get(slot).ok_or(MarketError::NoItem)?;
     if balance().market.bound.contains(&it.def) {
         return Err(MarketError::Bound);
+    }
+    if !super::plausible::item(it) {
+        return Err(MarketError::Strange);
     }
     if let Some((quest, need)) = quest_need(c, it.def)
         && c.bag.count_of(it.def) < need + u32::from(count.clamp(1, it.count))
@@ -228,11 +236,9 @@ pub struct Good {
 }
 
 impl Good {
-    /// What we know and could hold; anything else is nothing.
+    /// What we know and would take; anything else is nothing.
     pub fn of(l: &MarketListing) -> Option<Good> {
-        let item: Item = serde_json::from_str(&l.item).ok()?;
-        let stack = item.def()?.max_stack.max(1);
-        (item.is_valid() && item.count <= stack).then(|| Good {
+        super::plausible::read(&l.item).map(|item| Good {
             id: l.id,
             price: l.price,
             item,

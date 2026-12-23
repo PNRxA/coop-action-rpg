@@ -79,6 +79,9 @@ impl Stat {
     }
 }
 
+/// No item gives more than this of any stat (the best there is gives a few hundred).
+pub const STAT_LIMIT: i32 = 100_000;
+
 /// One value per [`Stat`].
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
 pub struct StatBlock(pub [i32; 6]);
@@ -97,7 +100,8 @@ impl StatBlock {
     }
 
     pub fn add_stat(&mut self, s: Stat, v: i32) {
-        self.0[s.index()] += v;
+        let x = &mut self.0[s.index()];
+        *x = x.saturating_add(v);
     }
 
     /// Scales every value by `percent / 100`, rounding to nearest, keeping non-zero values
@@ -112,10 +116,17 @@ impl StatBlock {
             if v == 0 {
                 0
             } else {
-                let s = (v * num + den / 2 * v.signum()) / den;
+                let (wide, num, den) = (i64::from(v), i64::from(num), i64::from(den));
+                let s = (wide * num + den / 2 * wide.signum()) / den;
+                let s = s.clamp(i64::from(i32::MIN), i64::from(i32::MAX)) as i32;
                 if s == 0 { v.signum() } else { s }
             }
         }))
+    }
+
+    /// Every value within [`STAT_LIMIT`], so that nothing reckoned from them can overflow.
+    pub fn bounded(self) -> Self {
+        Self(self.0.map(|v| v.clamp(-STAT_LIMIT, STAT_LIMIT)))
     }
 
     pub fn iter(&self) -> impl Iterator<Item = (Stat, i32)> + '_ {
@@ -131,7 +142,7 @@ impl Add for StatBlock {
     type Output = StatBlock;
     fn add(mut self, o: StatBlock) -> StatBlock {
         for i in 0..self.0.len() {
-            self.0[i] += o.0[i];
+            self.0[i] = self.0[i].saturating_add(o.0[i]);
         }
         self
     }

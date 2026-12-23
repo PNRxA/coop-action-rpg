@@ -47,6 +47,9 @@ pub const MAX_LEVEL: u16 = 50;
 pub const STATE_EVERY: f32 = 2.0;
 /// To be paid, a player must have been in the run at least this long (or the whole run).
 pub const MIN_PRESENT: f32 = 45.0;
+/// No trial can be run in less than this (seconds): two bots that nothing hurts carry the lantern
+/// past every foe in 14.
+pub const SHORTEST: f32 = 5.0;
 
 /// The trial kinds. Append only: the number is on the wire and in run ids.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]

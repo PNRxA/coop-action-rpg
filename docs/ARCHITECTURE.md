@@ -38,12 +38,18 @@
 TCP is reliable and ordered, so "unreliable" traffic is emulated by **coalescing**:
 
 - **Reliable** (joins/leaves, events, appearance, authority changes): queued in order, never
-  dropped. A client whose reliable backlog exceeds 8192 frames is disconnected.
+  dropped. Each remembers whose doing it is. When a client's backlog exceeds 32768 frames or
+  8 MiB, those who flooded it (more than 1000 frames or 64 KiB a second each since it last took
+  something) are disconnected and their frames dropped; if there are none, the client itself is.
+  Lists that are always sent whole (a container, the market, the chest's log, the world page)
+  replace an older one still waiting. What the server reads from a connection has a rate
+  ([HOSTING.md](HOSTING.md#limits)); beyond it that connection is read more slowly.
 - **State** (`PlayerState`, `EntityStates`): stored per recipient in a latest-wins slot keyed by
   source player (plus one slot for the entity snapshot). If a recipient is slow, older undelivered
   snapshots are overwritten, so lag never accumulates. Reliable frames are flushed before state
   frames in each write batch, so e.g. a `PlayerJoined` always precedes that player's first state.
 
+What arrives at a client is cut to size first ([WORLD_STORE.md](WORLD_STORE.md#what-a-client-accepts)).
 The client mirrors this: reliable messages go through an unbounded queue; own state and entity
 snapshots go through `tokio::sync::watch` channels (latest-wins).
 
@@ -54,7 +60,8 @@ non-authority enemies are rendered ~100 ms in the past and interpolated
 ## Worlds and drop-in
 
 - A **world** is keyed by a normalised join code (`"My World!"` → `my-world`; empty → `public`).
-  It is created on first join and kept on the server's disk ([WORLD_STORE.md](WORLD_STORE.md));
+  It is created on first join (a server makes only so many within an hour:
+  `RejectReason::NewWorlds`) and kept on the server's disk ([WORLD_STORE.md](WORLD_STORE.md));
   with `--no-store` it is dropped when the last player leaves.
 - On join the server, under one lock:
   1. assigns a fresh `PlayerId` (monotonic, never reused while the server runs);
@@ -63,7 +70,7 @@ non-authority enemies are rendered ~100 ms in the past and interpolated
      the last enemy snapshot from the authority, so the newcomer sees everyone in place on the
      first frame;
   3. broadcasts `PlayerJoined` to everyone else.
-- Leaving (clean `Leave` or socket drop): the player is removed, any undelivered snapshot from
+- Leaving (clean `Leave`, socket drop, or a minute without even the answer to a ping): the player is removed, any undelivered snapshot from
   them is purged from other outboxes, and `PlayerLeft` is broadcast.
 - The client's character (look, skills, bag, equipment) is **saved locally** and sent on join, so
   a character moves freely between worlds and servers.
@@ -127,7 +134,7 @@ non-authority enemies are rendered ~100 ms in the past and interpolated
 | Party heals / buffs | each receiving player applies them to itself | `Event::SupportPulse` → `Event::PlayerHealed` (v5) |
 | Lure decoys | whoever simulates the enemies honours them | from `AbilityCast` |
 | Ping wheel (here / help / loot / danger) | anyone | `Event::Ping { kind }` (kinds 3/4 in v13) |
-| Trades | in a world the server keeps: the server swaps both halves (v22, [COOP.md](COOP.md#trading)). Else each side moves only its own items: escrow in its saved journal when both are ready on the same offers, takes its half once the peer is prepared too; resolved after a dropped connection | `Event::Trade { to, step }` (v13; `Prepared` / `Sync` and delivery to `to` in any zone, v14; `ReadyByServer`, `StoreOp::Trade`, v21) |
+| Trades | in a world the server keeps: the server swaps both halves (v22, [COOP.md](COOP.md#trading)). Else each side moves only its own items: escrow in its saved journal when both are ready on the same offers, takes its half once the peer is prepared too; resolved after a dropped connection | `Event::Trade { to, step }` (v13; `Prepared` / `Sync` and delivery to `to` in any zone, v14; `ReadyByServer`, `StoreOp::Trade`, v22) |
 | The market (listings, sales, coins waiting), the friends' chest and its log | the server ([MARKET.md](MARKET.md)) | requests `ClientMsg::Store`; `ServerMsg::{Market, MarketNews, Shelf, ChestLog}` (v23) |
 | World event schedule | nobody: a function of the server clock (`Welcome::server_time`) | — |
 | World event progress (waves, the hunt elite) | the zone's authority | `Event::WorldEventState` (v13), gatherers' `WorldEventPoints` |

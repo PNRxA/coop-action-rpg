@@ -80,6 +80,8 @@ pub struct Config {
     pub max_worlds: usize,
     /// Delete worlds nobody visited for this many days (`None`: never).
     pub expire_days: Option<u32>,
+    /// Players one world remembers, and new ones within an hour.
+    pub known: core::Known,
 }
 
 impl Config {
@@ -88,6 +90,7 @@ impl Config {
             dir: dir.into(),
             max_worlds: 1000,
             expire_days: None,
+            known: Default::default(),
         }
     }
 }
@@ -471,6 +474,7 @@ impl Store {
                 return Err(NotKept::Unreadable);
             }
         };
+        core.known = self.cfg.known;
         let old_without_key = core.key.is_none() && !new;
         core.key
             .get_or_insert_with(|| HostKey::of_world(&self.secret, core.world_id));
@@ -550,6 +554,14 @@ impl Store {
         };
         q.jobs.insert(key, Job { doc, seq, due });
         self.shared.wake.notify_all();
+    }
+
+    /// Whether there is such a world already.
+    pub fn has(&self, world: &str) -> bool {
+        self.worlds
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .contains(world)
     }
 
     /// Whether anything of this world is still to be written.

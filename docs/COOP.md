@@ -134,6 +134,9 @@ begins, or the two are more than twice the asking distance apart.
 3. The server swaps both halves, or gives each back its own: when they don't match, when
    somebody cancels in time, or when the other half doesn't come within 30 s.
 
+Neither side can offer or agree to something the game can't have made (`logic/plausible.rs`,
+[WORLD_STORE.md](WORLD_STORE.md#what-a-client-accepts)): the window says so.
+
 The window says "Settling with the server..." meanwhile. It can be cancelled (`TradeCancel`; too
 late if the trade has happened), and closes by itself when no answer can come now. The goods don't
 depend on the window: a player who lost the connection or closed the game gets the outcome with

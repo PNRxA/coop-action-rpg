@@ -5,10 +5,12 @@
 //! - Reliable messages go through an unbounded queue, in order.
 //! - Own player state and entity snapshots go through `watch` channels: latest-wins, so a slow
 //!   link never builds a backlog of stale positions.
+//! - What comes is bounded (`logic/inbound.rs`), and so is what waits for the game to look:
+//!   beyond [`MAX_UNREAD`] we stop reading until it has.
 
 use std::cell::RefCell;
-use std::sync::atomic::{AtomicU64, Ordering};
-use std::sync::mpsc;
+use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering};
+use std::sync::{Arc, mpsc};
 use std::thread;
 use std::time::{Duration, Instant};
 
@@ -17,11 +19,22 @@ use coop_protocol::{ClientMsg, EntityState, PlayerKey, PlayerState, ServerMsg, d
 use futures_util::{SinkExt, StreamExt};
 use tokio::sync::{mpsc as tmpsc, watch};
 use tokio_tungstenite::tungstenite::Message;
+use tokio_tungstenite::tungstenite::protocol::WebSocketConfig;
 
 use crate::logic::dev::netsim::{Class, Conditions, Link};
+use crate::logic::inbound::{self, MAX_MESSAGE_BYTES};
 
 /// How long a server may take to be reached and to welcome us (its name looked up included).
 pub const CONNECT_TIMEOUT: Duration = Duration::from_secs(10);
+
+/// What may wait for the game to look, in bytes as they came. That is minutes of a zone with a
+/// hundred players in it, and hours of an ordinary one, so a game that stands still for a while
+/// (loading, a dragged window, a slow machine) never gets there. Beyond it nothing is thrown away:
+/// the network thread stops reading, and the server, which replaces old positions with new ones,
+/// holds the rest.
+pub const MAX_UNREAD: usize = 256 * 1024 * 1024;
+/// The least a message counts for in [`MAX_UNREAD`] (what it takes in memory, about).
+const MIN_COST: usize = 256;
 
 /// Payload bytes and messages received / sent by this process's connection (all sessions),
 /// for the `[net] traffic` log line (bandwidth measurements; WebSocket framing not counted).
@@ -153,11 +166,35 @@ fn arrived(msg: ServerMsg) -> NetEvent {
     }
 }
 
+/// Events with what each counts for in [`MAX_UNREAD`].
+type Costed = (usize, NetEvent);
+
+/// The network thread's end of the way to the game.
+struct Inbox {
+    events: mpsc::Sender<Costed>,
+    unread: Arc<AtomicUsize>,
+}
+
+impl Inbox {
+    /// A message of `bytes` on the wire. `Err`: the game has let go.
+    fn message(&self, msg: ServerMsg, bytes: usize) -> Result<(), ()> {
+        let cost = bytes.max(MIN_COST);
+        self.unread.fetch_add(cost, Ordering::Relaxed);
+        let ev = arrived(inbound::tidy(msg));
+        self.events.send((cost, ev)).map_err(|_| ())
+    }
+
+    fn full(&self) -> bool {
+        self.unread.load(Ordering::Relaxed) >= MAX_UNREAD
+    }
+}
+
 pub struct NetClient {
     reliable: tmpsc::UnboundedSender<ClientMsg>,
     state: watch::Sender<Option<PlayerState>>,
     entities: watch::Sender<Option<Vec<EntityState>>>,
-    events: mpsc::Receiver<NetEvent>,
+    events: mpsc::Receiver<Costed>,
+    unread: Arc<AtomicUsize>,
     /// Only while `netsim` is on (or its last messages are still on the way).
     sim: RefCell<Option<Box<Sim>>>,
 }
@@ -180,6 +217,11 @@ impl NetClient {
         let (state_tx, state_rx) = watch::channel(None);
         let (entities_tx, entities_rx) = watch::channel(None);
         let (event_tx, event_rx) = mpsc::channel();
+        let unread = Arc::new(AtomicUsize::new(0));
+        let inbox = Inbox {
+            events: event_tx.clone(),
+            unread: unread.clone(),
+        };
 
         let spawn = thread::Builder::new()
             .name("coop-net".into())
@@ -190,7 +232,7 @@ impl NetClient {
                 {
                     Ok(rt) => rt,
                     Err(e) => {
-                        let _ = event_tx.send(NetEvent::Disconnected(format!("runtime: {e}")));
+                        let _ = event_tx.send((0, NetEvent::Disconnected(format!("runtime: {e}"))));
                         return;
                     }
                 };
@@ -201,19 +243,20 @@ impl NetClient {
                     reliable_rx,
                     state_rx,
                     entities_rx,
-                    event_tx.clone(),
+                    inbox,
                 ));
-                let _ = event_tx.send(NetEvent::Disconnected(reason));
+                let _ = event_tx.send((0, NetEvent::Disconnected(reason)));
             });
         if let Err(e) = spawn {
             // Unlikely; surface it through the normal path.
             let (tx, rx) = mpsc::channel();
-            let _ = tx.send(NetEvent::Disconnected(format!("thread spawn: {e}")));
+            let _ = tx.send((0, NetEvent::Disconnected(format!("thread spawn: {e}"))));
             return Self {
                 reliable: reliable_tx,
                 state: state_tx,
                 entities: entities_tx,
                 events: rx,
+                unread,
                 sim: RefCell::default(),
             };
         }
@@ -223,6 +266,7 @@ impl NetClient {
             state: state_tx,
             entities: entities_tx,
             events: event_rx,
+            unread,
             sim: RefCell::default(),
         }
     }
@@ -274,11 +318,19 @@ impl NetClient {
         }
     }
 
+    /// What has come since the last look.
+    fn arrivals(&self) -> impl Iterator<Item = NetEvent> + '_ {
+        self.events.try_iter().map(|(cost, ev)| {
+            self.unread.fetch_sub(cost, Ordering::Relaxed);
+            ev
+        })
+    }
+
     /// Drains pending events without blocking.
     pub fn poll(&self) -> Vec<NetEvent> {
         let c = conditions();
         if c.off() && self.sim.borrow().is_none() {
-            return self.events.try_iter().collect();
+            return self.arrivals().collect();
         }
         let mut slot = self.sim.borrow_mut();
         let sim = slot.get_or_insert_with(|| Box::new(Sim::new()));
@@ -289,7 +341,7 @@ impl NetClient {
                 .into_iter()
                 .for_each(|o| self.hand_over(o));
             let mut events = sim.inbound.drain();
-            events.extend(self.events.try_iter());
+            events.extend(self.arrivals());
             *slot = None;
             return events;
         }
@@ -297,7 +349,7 @@ impl NetClient {
         while let Some(o) = sim.outbound.pop(now) {
             self.hand_over(o);
         }
-        for ev in self.events.try_iter() {
+        for ev in self.arrivals() {
             // (Its simulated way begins when it came.)
             let came = match &ev {
                 NetEvent::Clock { at, .. } => at.duration_since(sim.start).as_secs_f64(),
@@ -317,7 +369,9 @@ impl NetClient {
 
     /// Blocks up to `timeout` for the next event (tests / tools only; never on the game thread).
     pub fn wait_event(&self, timeout: Duration) -> Option<NetEvent> {
-        self.events.recv_timeout(timeout).ok()
+        let (cost, ev) = self.events.recv_timeout(timeout).ok()?;
+        self.unread.fetch_sub(cost, Ordering::Relaxed);
+        Some(ev)
     }
 }
 
@@ -371,15 +425,18 @@ async fn run(
     mut reliable: tmpsc::UnboundedReceiver<ClientMsg>,
     mut state: watch::Receiver<Option<PlayerState>>,
     mut entities: watch::Receiver<Option<Vec<EntityState>>>,
-    events: mpsc::Sender<NetEvent>,
+    inbox: Inbox,
 ) -> String {
     install_tls_provider();
+    let config = WebSocketConfig::default()
+        .max_message_size(Some(MAX_MESSAGE_BYTES))
+        .max_frame_size(Some(MAX_MESSAGE_BYTES));
     let deadline = tokio::time::Instant::now() + CONNECT_TIMEOUT;
     let ws = tokio::select! {
         // (`true`: no Nagle, or a small message can wait about 40 ms for the last one's ACK.)
         r = tokio::time::timeout_at(
             deadline,
-            tokio_tungstenite::connect_async_with_config(&url, None, true),
+            tokio_tungstenite::connect_async_with_config(&url, Some(config), true),
         ) => match r {
             Ok(Ok((ws, _))) => ws,
             Ok(Err(e)) => return format!("connect to {url} failed: {e}"),
@@ -444,8 +501,8 @@ async fn run(
             },
             // (A refusal; or a welcome from a server that doesn't care who we are: then it
             // proves nothing either.)
-            Ok(Ok((Ok(msg), _))) => {
-                if events.send(NetEvent::Message(checked(msg, None))).is_err() {
+            Ok(Ok((Ok(msg), frame))) => {
+                if inbox.message(checked(msg, None), frame.len()).is_err() {
                     return "client dropped".into();
                 }
             }
@@ -466,7 +523,9 @@ async fn run(
             () = tokio::time::sleep_until(deadline), if !answered => {
                 return format!("connect to {url} timed out: no welcome");
             }
-            frame = source.next() => {
+            // The game is far behind: it reads first.
+            () = tokio::time::sleep(Duration::from_millis(20)), if inbox.full() => {}
+            frame = source.next(), if !inbox.full() => {
                 let bytes = match frame {
                     Some(Ok(Message::Binary(b))) => b,
                     Some(Ok(Message::Close(_))) | None => return "server closed the connection".into(),
@@ -496,7 +555,7 @@ async fn run(
                                 Ok(ServerMsg::Bundle { .. }) => {}
                                 Ok(msg) => {
                                     let msg = checked(msg, transcript.as_ref());
-                                    if events.send(NetEvent::Message(msg)).is_err() {
+                                    if inbox.message(msg, f.len()).is_err() {
                                         return "client dropped".into();
                                     }
                                 }
@@ -505,7 +564,8 @@ async fn run(
                         }
                     }
                     Ok(msg) => {
-                        if events.send(arrived(checked(msg, transcript.as_ref()))).is_err() {
+                        let msg = checked(msg, transcript.as_ref());
+                        if inbox.message(msg, bytes.len()).is_err() {
                             return "client dropped".into();
                         }
                     }
@@ -662,6 +722,7 @@ mod tests {
             state,
             entities,
             events,
+            unread: Default::default(),
             sim: RefCell::default(),
         };
         c.hand_over(Outgoing::State(PlayerState::default()));
@@ -812,6 +873,75 @@ mod tests {
         );
     }
 
+    /// A server that says `frames`, one after another, to whoever comes.
+    fn server_saying(frames: Vec<Vec<u8>>) -> String {
+        let (tx, rx) = std::sync::mpsc::channel();
+        thread::spawn(move || {
+            let rt = tokio::runtime::Builder::new_current_thread()
+                .enable_all()
+                .build()
+                .unwrap();
+            rt.block_on(async move {
+                let l = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+                tx.send(l.local_addr().unwrap()).unwrap();
+                let (tcp, _) = l.accept().await.unwrap();
+                let mut ws = tokio_tungstenite::accept_async(tcp).await.unwrap();
+                for f in frames {
+                    if ws.send(Message::Binary(f.into())).await.is_err() {
+                        return;
+                    }
+                }
+                std::future::pending::<()>().await;
+            });
+        });
+        format!("ws://{}", rx.recv().unwrap())
+    }
+
+    fn chat(len: usize) -> Vec<u8> {
+        encode(&ServerMsg::Event {
+            from: PlayerId(1),
+            event: coop_protocol::GameEvent::Chat {
+                text: "x".repeat(len),
+            },
+        })
+        .unwrap()
+    }
+
+    #[test]
+    fn a_message_beyond_all_measure_ends_the_connection() {
+        let url = server_saying(vec![chat(MAX_MESSAGE_BYTES - 100), chat(MAX_MESSAGE_BYTES)]);
+        let c = NetClient::connect(url, hello("A"));
+        let first = c.wait_event(Duration::from_secs(20));
+        assert!(matches!(
+            first,
+            Some(NetEvent::Message(ServerMsg::Event { .. }))
+        ));
+        let then = c.wait_event(Duration::from_secs(20));
+        assert!(matches!(then, Some(NetEvent::Disconnected(_))), "{then:?}");
+    }
+
+    /// Nothing is lost when the game looks away for long: the rest waits outside.
+    #[test]
+    fn a_game_that_does_not_look_is_not_buried() {
+        const N: usize = 40;
+        let each = MAX_MESSAGE_BYTES - 100;
+        let url = server_saying(vec![chat(each); N]);
+        let c = NetClient::connect(url, hello("A"));
+        let since = Instant::now();
+        while c.unread.load(Ordering::Relaxed) < MAX_UNREAD {
+            assert!(since.elapsed() < Duration::from_secs(60), "never got there");
+            thread::sleep(Duration::from_millis(20));
+        }
+        thread::sleep(Duration::from_millis(300));
+        let waits = c.unread.load(Ordering::Relaxed);
+        assert!(waits <= MAX_UNREAD + MAX_MESSAGE_BYTES, "{waits}");
+        for i in 0..N {
+            let ev = c.wait_event(Duration::from_secs(20));
+            assert!(matches!(ev, Some(NetEvent::Message(_))), "{i}: {ev:?}");
+        }
+        assert_eq!(c.unread.load(Ordering::Relaxed), 0);
+    }
+
     #[test]
     fn a_ping_is_measured_when_asked() {
         let c = NetClient::connect(start_server(), hello("A"));
@@ -926,5 +1056,40 @@ mod tests {
         );
         assert!(super::friendly_reason("connection closed by server").contains("lost"));
         assert!(super::friendly_reason("weird").contains("Connection problem"));
+    }
+
+    /// The game may stand still (minimised, loading, a debugger) for as long as it likes: the
+    /// network thread answers the server's pings by itself, and the server keeps us.
+    #[test]
+    fn a_game_that_stands_still_is_not_dropped() {
+        let (tx, rx) = std::sync::mpsc::channel();
+        thread::spawn(move || {
+            let rt = tokio::runtime::Builder::new_current_thread()
+                .enable_all()
+                .build()
+                .unwrap();
+            rt.block_on(async move {
+                let l = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+                tx.send(l.local_addr().unwrap()).unwrap();
+                let limits = coop_server::Limits {
+                    silence: Duration::from_millis(900),
+                    ..Default::default()
+                };
+                let forever = std::future::pending();
+                coop_server::serve_with(l, forever, limits).await.unwrap();
+            });
+        });
+        let c = NetClient::connect(format!("ws://{}", rx.recv().unwrap()), hello("A"));
+        welcome(&c);
+        thread::sleep(Duration::from_secs(4));
+        c.send(ClientMsg::Clock { sent: 5.0 });
+        let deadline = Instant::now() + Duration::from_secs(5);
+        loop {
+            match c.wait_event(Duration::from_secs(5)) {
+                Some(NetEvent::Clock { sent, .. }) => break assert_eq!(sent, 5.0),
+                Some(NetEvent::Message(_)) if Instant::now() < deadline => {}
+                other => panic!("{other:?}"),
+            }
+        }
     }
 }

@@ -20,6 +20,7 @@
 //! shows up in profiles, shard by world.
 
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet, VecDeque};
+use std::net::IpAddr;
 use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
@@ -31,10 +32,11 @@ use coop_protocol::{
     Welcome, WorldPage, ZoneMemo, ZoneWelcome, is_run_zone, normalize_zone,
 };
 use tokio_tungstenite::tungstenite::Bytes;
-use tracing::{debug, info};
+use tracing::{debug, info, warn};
 
 use crate::interest::{self, Relayed};
-use crate::outbox::Outbox;
+use crate::limits::{Limits, NewWorlds};
+use crate::outbox::{Outbox, View};
 use crate::store::core::{Applied, Core, Effect, Who};
 use crate::store::{self, Doc, FileId, Loaded, NotKept, RoomRecord, Store, Written, ZoneRecord};
 
@@ -45,6 +47,8 @@ const MAX_PROP_ID_LEN: usize = 64;
 const MAX_ENTITIES_PER_ZONE: usize = 256;
 /// Memos remembered per zone.
 const MAX_MEMOS_PER_ZONE: usize = 64;
+/// Players named on one world page: everybody who is here, then those last here.
+const MAX_PAGE_PLAYERS: usize = 512;
 /// Places one member watches.
 const MAX_WATCHED: usize = 8;
 /// Requests to the store a member may send at once, and how many more each second.
@@ -432,7 +436,7 @@ impl World {
             if only.map_or(m.watching_market, |o| o == *id)
                 && let Some(b) = frame(&ServerMsg::Market(core.market.view(m.who.player)))
             {
-                m.outbox.push_reliable(b);
+                m.outbox.push_view(View::Market, b);
             }
         }
     }
@@ -461,7 +465,7 @@ impl World {
         let chest = coop_protocol::market::chest();
         for (id, m) in &self.members {
             if only.map_or(m.watching.contains(&chest), |o| o == *id) {
-                m.outbox.push_reliable(b.clone());
+                m.outbox.push_view(View::ChestLog, b.clone());
             }
         }
     }
@@ -502,7 +506,7 @@ impl World {
         for m in self.members.values() {
             let own = matches!(place, Place::Player(p) if *p == m.who.player);
             if own || m.watching.contains(place) {
-                m.outbox.push_reliable(b.clone());
+                m.outbox.push_view(View::Shelf(place.clone()), b.clone());
             }
         }
     }
@@ -519,14 +523,39 @@ impl World {
         }
     }
 
+    /// Passes on what `from` said. Whoever floods somebody with it has to go.
+    fn pass_on(&self, from: PlayerId, to: &Member, bytes: Bytes) {
+        self.kick(to.outbox.push_from(from, self.members.len(), bytes));
+    }
+
+    /// [`Self::pass_on`] to everybody else in `zone`.
+    fn pass_on_in(&self, zone: &str, from: PlayerId, bytes: &Bytes) {
+        for (_, m) in self.in_zone(zone).filter(|(id, _)| **id != from) {
+            self.pass_on(from, m, bytes.clone());
+        }
+    }
+
+    /// Closes the connections of flooders ([`Outbox::push_from`]); they leave like anybody
+    /// whose connection ends.
+    fn kick(&self, flooders: Vec<PlayerId>) {
+        for id in flooders {
+            // (Gone already: another recipient's queue still had some of theirs.)
+            if let Some(m) = self.members.get(&id).filter(|m| !m.outbox.is_closed()) {
+                warn!(player = id.0, name = %m.info.name, "floods the others; disconnecting");
+                m.outbox.close();
+            }
+        }
+    }
+
     fn broadcast_all(&self, bytes: &Bytes) {
         for m in self.members.values() {
             m.outbox.push_reliable(bytes.clone());
         }
     }
 
-    /// Sends the party roster (everyone's zone) to the whole world.
-    fn send_party(&self) {
+    /// Sends the party roster (everyone's zone) to the whole world. `mover`: who changed zone, if
+    /// that is why.
+    fn send_party(&self, mover: Option<PlayerId>) {
         let members = self
             .members
             .values()
@@ -537,8 +566,17 @@ impl World {
                 who: m.who.player,
             })
             .collect();
-        if let Some(b) = frame(&ServerMsg::Party { members }) {
-            self.broadcast_all(&b);
+        let Some(b) = frame(&ServerMsg::Party { members }) else {
+            return;
+        };
+        match mover {
+            // (Should they flood somebody with it: their leaving sends another.)
+            Some(id) => {
+                for m in self.members.values() {
+                    self.pass_on(id, m, b.clone());
+                }
+            }
+            None => self.broadcast_all(&b),
         }
     }
 
@@ -648,6 +686,7 @@ pub struct Hub {
     trouble: AtomicBool,
     /// One world is read from the disk at a time (so none is read twice).
     loading: tokio::sync::Mutex<()>,
+    new_worlds: Mutex<NewWorlds>,
 }
 
 impl Default for Hub {
@@ -688,13 +727,30 @@ impl Hub {
 
     /// A hub that keeps its worlds in `store`, if given.
     pub fn new(store: Option<Arc<Store>>) -> Self {
+        Self::limited(store, &Limits::default())
+    }
+
+    pub(crate) fn limited(store: Option<Arc<Store>>, limits: &Limits) -> Self {
         Self {
             worlds: Mutex::new(HashMap::new()),
             next_id: AtomicU32::new(1),
             store,
             trouble: false.into(),
             loading: Default::default(),
+            new_worlds: Mutex::new(NewWorlds::new(limits, Instant::now())),
         }
+    }
+
+    /// Whether somebody may go to `world`: always, if it exists; if it would have to be made, not
+    /// when too many were lately. `from`: the address it counts for, if any.
+    pub(crate) fn may_make(&self, world_code: &str, from: Option<IpAddr>) -> bool {
+        self.with_worlds(|w| w.contains_key(world_code))
+            || self.store().is_some_and(|s| s.has(world_code))
+            || self
+                .new_worlds
+                .lock()
+                .unwrap_or_else(|e| e.into_inner())
+                .may_make(from, Instant::now())
     }
 
     /// Whether this server keeps worlds.
@@ -708,7 +764,20 @@ impl Hub {
 
     /// Makes sure `world` is in memory, reading it from the disk if it is kept. Returns its
     /// password, if it has one.
-    pub(crate) async fn open(&self, world_code: &str) -> Option<store::password::Stored> {
+    pub(crate) async fn open(
+        self: &Arc<Self>,
+        world_code: &str,
+    ) -> Option<store::password::Stored> {
+        self.store.as_ref()?;
+        // (A task of its own: whoever asked may hang up half way, and what was read must still
+        // arrive in memory, or the next one would read it at the same time.)
+        let (hub, code) = (self.clone(), world_code.to_owned());
+        tokio::spawn(async move { hub.read(&code).await })
+            .await
+            .ok()?
+    }
+
+    async fn read(&self, world_code: &str) -> Option<store::password::Stored> {
         let Some(store) = &self.store else {
             return None;
         };
@@ -814,7 +883,7 @@ impl Hub {
                     );
                     if let Some(m) = world.members.remove(&ghost) {
                         m.outbox.close();
-                        world.send_party();
+                        world.send_party(None);
                         world.left_zone(world_code, &m.zone, ghost);
                     }
                 }
@@ -900,7 +969,7 @@ impl Hub {
                 outbox.push_reliable(b);
             }
             world.entered_zone("", id);
-            world.send_party();
+            world.send_party(None);
             // What waits for them: goods on their way (again), and their parcels. (Deliveries
             // whose version isn't on the disk yet follow when it is.)
             if let Some(k) = world.kept()
@@ -945,7 +1014,7 @@ impl Hub {
         let outbox = m.outbox.clone();
         // Party first: when the old zone hears `PlayerLeft`, the roster already says where they
         // went (so clients can tell "moved on" from "left the world").
-        world.send_party();
+        world.send_party(Some(id));
         world.left_zone(world_code, &old, id);
         if !world.zones.contains_key(zone) {
             world.make_room(self.store(), world_code);
@@ -1009,219 +1078,223 @@ impl Hub {
         world.keep_core(self.store(), world_code, Vec::new());
     }
 
-    /// Routes one message from `from`.
-    pub(crate) fn handle(&self, world_code: &str, from: PlayerId, msg: ClientMsg) {
+    /// Routes one message from `from`. Returns how many players the world has.
+    pub(crate) fn handle(&self, world_code: &str, from: PlayerId, msg: ClientMsg) -> usize {
         self.with_worlds(|worlds| {
             let Some(world) = worlds.get_mut(world_code) else {
-                return;
+                return 1;
             };
-            let Some(zone) = world.members.get(&from).map(|m| m.zone.clone()) else {
-                return;
-            };
-            match msg {
-                ClientMsg::State(state) => {
-                    if let Some(m) = world.members.get_mut(&from) {
-                        m.info.state = Some(state);
-                    }
-                    let Some(b) = frame(&ServerMsg::PlayerState { id: from, state }) else {
-                        return;
-                    };
-                    // Interest management: full rate nearby, less for far / idle players.
-                    let now = Instant::now();
-                    for (id, m) in world.members.iter_mut() {
-                        if *id == from || m.zone != zone {
-                            continue;
-                        }
-                        let viewer = m.info.state.map(|s| s.pos);
-                        if crate::plain_relay()
-                            || interest::relay_player(&state, viewer, m.relayed.get(&from), now)
-                        {
-                            m.relayed.insert(from, Relayed { at: now, state });
-                            m.outbox.set_player_state(from, b.clone());
-                        }
-                    }
+            self.route(world, world_code, from, msg);
+            world.members.len()
+        })
+    }
+
+    fn route(&self, world: &mut World, world_code: &str, from: PlayerId, msg: ClientMsg) {
+        let Some(zone) = world.members.get(&from).map(|m| m.zone.clone()) else {
+            return;
+        };
+        match msg {
+            ClientMsg::State(state) => {
+                if let Some(m) = world.members.get_mut(&from) {
+                    m.info.state = Some(state);
                 }
-                ClientMsg::EntityStates(states) => {
-                    // Routing, not validation: only the zone authority's view is relayed, so a
-                    // client that just lost authority cannot fight the new one.
-                    let Some(z) = world.zones.get_mut(&zone) else {
-                        return;
-                    };
-                    if z.authority != Some(from) {
-                        return;
+                let Some(b) = frame(&ServerMsg::PlayerState { id: from, state }) else {
+                    return;
+                };
+                // Interest management: full rate nearby, less for far / idle players.
+                let now = Instant::now();
+                for (id, m) in world.members.iter_mut() {
+                    if *id == from || m.zone != zone {
+                        continue;
                     }
-                    // Merged by id (v13): snapshots between full ones leave out the dead /
-                    // dormant, whose last state stays remembered.
-                    let risen = interest::returned(&z.entities, &states);
-                    merge_entities(&mut z.entities, states.clone());
-                    let World { members, zones, .. } = world;
-                    let stored = &zones[&zone].entities;
-                    // Each recipient gets the enemies near it (v13), plus the remembered state
-                    // of any that just came into its range (v14); the stored snapshot (zone
-                    // memory, newcomers) stays complete.
-                    let mut full = None;
-                    for (id, m) in members.iter_mut() {
-                        if *id == from || m.zone != zone {
-                            continue;
-                        }
-                        let viewer = m.info.state.map(|s| s.pos);
-                        // A foe that came back to life out of their range: said once, and not
-                        // dropped for a newer snapshot (which doesn't have it).
-                        let far = interest::out_of_range(&risen, viewer);
-                        if !far.is_empty()
-                            && !crate::plain_relay()
-                            && let Some(b) = frame(&ServerMsg::EntityStates { from, states: far })
-                        {
-                            m.outbox.push_reliable(b);
-                        }
-                        let near = if crate::plain_relay() {
-                            None
-                        } else {
-                            interest::entities_for_member(&states, stored, viewer, &mut m.in_range)
-                        };
-                        let b = match near {
-                            None => full
-                                .get_or_insert_with(|| {
-                                    frame(&ServerMsg::EntityStates {
-                                        from,
-                                        states: states.clone(),
-                                    })
-                                })
-                                .clone(),
-                            Some(near) if near.is_empty() => continue,
-                            Some(near) => frame(&ServerMsg::EntityStates { from, states: near }),
-                        };
-                        if let Some(b) = b {
-                            m.outbox.set_entity_states(b);
-                        }
-                    }
-                }
-                ClientMsg::Event(event) => {
-                    if let GameEvent::PropChanged { id, state } = &event {
-                        // Remembered for newcomers (bounded; ids are level-defined).
-                        let z = world
-                            .zones
-                            .entry(zone.clone())
-                            .or_insert_with(Zone::unvisited);
-                        if id.len() <= MAX_PROP_ID_LEN
-                            && (z.props.len() < MAX_PROPS_PER_ZONE || z.props.contains_key(id))
-                        {
-                            z.props.insert(id.clone(), *state);
-                        }
-                    }
-                    if let GameEvent::Profile(p) = &event {
-                        Self::note_profile(world, from, p);
-                    }
-                    if matches!(event, GameEvent::WorldRested) {
-                        // Every empty zone starts fresh; in occupied ones the authority brings
-                        // the fallen back out of the players' sight when it hears this. The
-                        // remembered snapshot is marked too, so the rest isn't lost if that
-                        // authority drops out before it does.
-                        let occupied: std::collections::HashSet<String> =
-                            world.members.values().map(|m| m.zone.clone()).collect();
-                        for (name, z) in &mut world.zones {
-                            // (A dive's or a trial's fallen don't answer a rest.)
-                            if is_run_zone(name) {
-                                continue;
-                            }
-                            if !occupied.contains(name) {
-                                z.renew();
-                            } else {
-                                for e in z.entities.iter_mut().filter(|e| e.hp <= 0) {
-                                    e.ai.k = EnemyAi::RESTED;
-                                }
-                            }
-                        }
-                    }
-                    // Trades (v14) go to their partner alone, in any zone (a trade left
-                    // half-done by a dropped connection is resolved wherever they meet).
-                    // Lodging messages with a `to` (v16: knocks, answers, notes) likewise.
-                    let direct = match &event {
-                        GameEvent::Trade { to, .. } => Some(*to),
-                        GameEvent::Lodging { to: Some(to), .. } => Some(*to),
-                        GameEvent::Music { to: Some(to), .. } => Some(*to),
-                        _ => None,
-                    };
-                    if let Some(to) = direct {
-                        if to != from
-                            && let Some(m) = world.members.get(&to)
-                            && let Some(b) = frame(&ServerMsg::Event { from, event })
-                        {
-                            m.outbox.push_reliable(b);
-                        }
-                        return;
-                    }
-                    // Chat, rests, trial notices (v15) are party-wide; everything else stays
-                    // in the zone.
-                    let world_wide = matches!(
-                        event,
-                        GameEvent::Chat { .. }
-                            | GameEvent::WorldRested
-                            | GameEvent::TrialNotice { .. }
-                    );
-                    if let Some(b) = frame(&ServerMsg::Event { from, event }) {
-                        if world_wide {
-                            for (id, m) in &world.members {
-                                if *id != from {
-                                    m.outbox.push_reliable(b.clone());
-                                }
-                            }
-                        } else {
-                            world.broadcast_zone(&zone, Some(from), &b);
-                        }
-                    }
-                }
-                ClientMsg::SetAppearance(mut appearance) => {
-                    appearance.sanitize();
-                    if let Some(m) = world.members.get_mut(&from) {
-                        m.info.appearance = appearance.clone();
-                        m.changed = true;
-                    }
-                    if let Some(b) = frame(&ServerMsg::AppearanceChanged {
-                        id: from,
-                        appearance,
-                    }) {
-                        world.broadcast_zone(&zone, Some(from), &b);
-                    }
-                }
-                ClientMsg::SetZone { zone: to } => {
-                    let to = normalize_zone(&to);
-                    self.set_zone(world, world_code, from, &to);
-                }
-                ClientMsg::Clock { sent } => {
-                    let answer = ServerMsg::Clock {
-                        sent,
-                        server_ms: store::now_ms(),
-                    };
-                    if let (Some(m), Some(b)) = (world.members.get(&from), frame(&answer)) {
-                        m.outbox.push_reliable(b);
-                    }
-                }
-                ClientMsg::Store(req) => self.store_request(world, world_code, from, req),
-                ClientMsg::StoreConfirm { ids } => self.store_confirm(world, world_code, from, ids),
-                ClientMsg::StoreLook { place, watch } => Self::look(world, from, place, watch),
-                ClientMsg::ZoneMemo(memo) => Self::memo(world, from, &zone, memo),
-                ClientMsg::KeepLodging(layout) => {
-                    self.keep_lodging(world, world_code, from, layout)
-                }
-                ClientMsg::KnockStored { owner } => Self::knock_stored(world, from, owner),
-                ClientMsg::AskWorld => self.world_page(world, from),
-                ClientMsg::MarketLook { watch } => {
-                    if let Some(m) = world.members.get_mut(&from)
-                        && m.may_ask()
+                    let viewer = m.info.state.map(|s| s.pos);
+                    if crate::plain_relay()
+                        || interest::relay_player(&state, viewer, m.relayed.get(&from), now)
                     {
-                        m.watching_market = watch;
-                        world.send_market(Some(from));
+                        m.relayed.insert(from, Relayed { at: now, state });
+                        m.outbox.set_player_state(from, b.clone());
                     }
                 }
-                ClientMsg::ChestLook => {
-                    if world.members.get_mut(&from).is_some_and(Member::may_ask) {
-                        world.send_chest_log(Some(from));
-                    }
-                }
-                ClientMsg::Hello { .. } | ClientMsg::Proof(_) | ClientMsg::Leave => {}
             }
-        });
+            ClientMsg::EntityStates(states) => {
+                // Routing, not validation: only the zone authority's view is relayed, so a
+                // client that just lost authority cannot fight the new one.
+                let Some(z) = world.zones.get_mut(&zone) else {
+                    return;
+                };
+                if z.authority != Some(from) {
+                    return;
+                }
+                // Merged by id (v13): snapshots between full ones leave out the dead /
+                // dormant, whose last state stays remembered.
+                let risen = interest::returned(&z.entities, &states);
+                merge_entities(&mut z.entities, states.clone());
+                let players = world.members.len();
+                let mut flooders = Vec::new();
+                let World { members, zones, .. } = world;
+                let stored = &zones[&zone].entities;
+                // Each recipient gets the enemies near it (v13), plus the remembered state
+                // of any that just came into its range (v14); the stored snapshot (zone
+                // memory, newcomers) stays complete.
+                let mut full = None;
+                for (id, m) in members.iter_mut() {
+                    if *id == from || m.zone != zone {
+                        continue;
+                    }
+                    let viewer = m.info.state.map(|s| s.pos);
+                    // A foe that came back to life out of their range: said once, and not
+                    // dropped for a newer snapshot (which doesn't have it).
+                    let far = interest::out_of_range(&risen, viewer);
+                    if !far.is_empty()
+                        && !crate::plain_relay()
+                        && let Some(b) = frame(&ServerMsg::EntityStates { from, states: far })
+                    {
+                        flooders.extend(m.outbox.push_from(from, players, b));
+                    }
+                    let near = if crate::plain_relay() {
+                        None
+                    } else {
+                        interest::entities_for_member(&states, stored, viewer, &mut m.in_range)
+                    };
+                    let b = match near {
+                        None => full
+                            .get_or_insert_with(|| {
+                                frame(&ServerMsg::EntityStates {
+                                    from,
+                                    states: states.clone(),
+                                })
+                            })
+                            .clone(),
+                        Some(near) if near.is_empty() => continue,
+                        Some(near) => frame(&ServerMsg::EntityStates { from, states: near }),
+                    };
+                    if let Some(b) = b {
+                        m.outbox.set_entity_states(b);
+                    }
+                }
+                world.kick(flooders);
+            }
+            ClientMsg::Event(event) => {
+                if let GameEvent::PropChanged { id, state } = &event {
+                    // Remembered for newcomers (bounded; ids are level-defined).
+                    let z = world
+                        .zones
+                        .entry(zone.clone())
+                        .or_insert_with(Zone::unvisited);
+                    if id.len() <= MAX_PROP_ID_LEN
+                        && (z.props.len() < MAX_PROPS_PER_ZONE || z.props.contains_key(id))
+                    {
+                        z.props.insert(id.clone(), *state);
+                    }
+                }
+                if let GameEvent::Profile(p) = &event {
+                    Self::note_profile(world, from, p);
+                }
+                if matches!(event, GameEvent::WorldRested) {
+                    // Every empty zone starts fresh; in occupied ones the authority brings
+                    // the fallen back out of the players' sight when it hears this. The
+                    // remembered snapshot is marked too, so the rest isn't lost if that
+                    // authority drops out before it does.
+                    let occupied: std::collections::HashSet<String> =
+                        world.members.values().map(|m| m.zone.clone()).collect();
+                    for (name, z) in &mut world.zones {
+                        // (A dive's or a trial's fallen don't answer a rest.)
+                        if is_run_zone(name) {
+                            continue;
+                        }
+                        if !occupied.contains(name) {
+                            z.renew();
+                        } else {
+                            for e in z.entities.iter_mut().filter(|e| e.hp <= 0) {
+                                e.ai.k = EnemyAi::RESTED;
+                            }
+                        }
+                    }
+                }
+                // Trades (v14) go to their partner alone, in any zone (a trade left
+                // half-done by a dropped connection is resolved wherever they meet).
+                // Lodging messages with a `to` (v16: knocks, answers, notes) likewise.
+                let direct = match &event {
+                    GameEvent::Trade { to, .. } => Some(*to),
+                    GameEvent::Lodging { to: Some(to), .. } => Some(*to),
+                    GameEvent::Music { to: Some(to), .. } => Some(*to),
+                    _ => None,
+                };
+                if let Some(to) = direct {
+                    if to != from
+                        && let Some(m) = world.members.get(&to)
+                        && let Some(b) = frame(&ServerMsg::Event { from, event })
+                    {
+                        world.pass_on(from, m, b);
+                    }
+                    return;
+                }
+                // Chat, rests, trial notices (v15) are party-wide; everything else stays
+                // in the zone.
+                let world_wide = matches!(
+                    event,
+                    GameEvent::Chat { .. } | GameEvent::WorldRested | GameEvent::TrialNotice { .. }
+                );
+                if let Some(b) = frame(&ServerMsg::Event { from, event }) {
+                    if world_wide {
+                        for (id, m) in &world.members {
+                            if *id != from {
+                                world.pass_on(from, m, b.clone());
+                            }
+                        }
+                    } else {
+                        world.pass_on_in(&zone, from, &b);
+                    }
+                }
+            }
+            ClientMsg::SetAppearance(mut appearance) => {
+                appearance.sanitize();
+                if let Some(m) = world.members.get_mut(&from) {
+                    m.info.appearance = appearance.clone();
+                    m.changed = true;
+                }
+                if let Some(b) = frame(&ServerMsg::AppearanceChanged {
+                    id: from,
+                    appearance,
+                }) {
+                    world.pass_on_in(&zone, from, &b);
+                }
+            }
+            ClientMsg::SetZone { zone: to } => {
+                let to = normalize_zone(&to);
+                self.set_zone(world, world_code, from, &to);
+            }
+            ClientMsg::Clock { sent } => {
+                let answer = ServerMsg::Clock {
+                    sent,
+                    server_ms: store::now_ms(),
+                };
+                if let (Some(m), Some(b)) = (world.members.get(&from), frame(&answer)) {
+                    m.outbox.push_reliable(b);
+                }
+            }
+            ClientMsg::Store(req) => self.store_request(world, world_code, from, req),
+            ClientMsg::StoreConfirm { ids } => self.store_confirm(world, world_code, from, ids),
+            ClientMsg::StoreLook { place, watch } => Self::look(world, from, place, watch),
+            ClientMsg::ZoneMemo(memo) => Self::memo(world, from, &zone, memo),
+            ClientMsg::KeepLodging(layout) => self.keep_lodging(world, world_code, from, layout),
+            ClientMsg::KnockStored { owner } => Self::knock_stored(world, from, owner),
+            ClientMsg::AskWorld => self.world_page(world, from),
+            ClientMsg::MarketLook { watch } => {
+                if let Some(m) = world.members.get_mut(&from)
+                    && m.may_ask()
+                {
+                    m.watching_market = watch;
+                    world.send_market(Some(from));
+                }
+            }
+            ClientMsg::ChestLook => {
+                if world.members.get_mut(&from).is_some_and(Member::may_ask) {
+                    world.send_chest_log(Some(from));
+                }
+            }
+            ClientMsg::Hello { .. } | ClientMsg::Proof(_) | ClientMsg::Leave => {}
+        }
     }
 
     fn store_request(&self, world: &mut World, code: &str, from: PlayerId, req: StoreReq) {
@@ -1284,8 +1357,9 @@ impl Hub {
         let outbox = m.outbox.clone();
         let Some(k) = world.kept() else { return };
         let held = k.core.shelf(&place);
+        let view = View::Shelf(place.clone());
         if let Some(b) = frame(&ServerMsg::Shelf { place, held }) {
-            outbox.push_reliable(b);
+            outbox.push_view(view, b);
         }
     }
 
@@ -1308,7 +1382,7 @@ impl Hub {
             z.memos.push(memo.clone());
         }
         if let Some(b) = frame(&ServerMsg::ZoneMemo(memo)) {
-            world.broadcast_zone(zone, Some(from), &b);
+            world.pass_on_in(zone, from, &b);
         }
     }
 
@@ -1344,7 +1418,7 @@ impl Hub {
         layout.trophies.truncate(LODGING_MAX_TROPHIES);
         for i in &mut layout.items {
             i.shown.truncate(LODGING_MAX_SHOWN);
-            if i.text.len() > LODGING_MAX_TEXT {
+            if i.text.len() > LODGING_MAX_TEXT || i.text.chars().any(char::is_control) {
                 i.text.clear();
             }
         }
@@ -1411,13 +1485,20 @@ impl Hub {
             p.online = online.contains(&p.who);
             p.lodging = world.kept().is_some_and(|k| k.rooms.contains_key(&p.who));
         }
+        if players.len() > MAX_PAGE_PLAYERS {
+            let (here, away): (Vec<_>, Vec<_>) = players.into_iter().partition(|p| p.online);
+            players = here;
+            players.extend(away);
+            players.truncate(MAX_PAGE_PLAYERS);
+            players.sort_by_key(|p| std::cmp::Reverse(p.last_seen));
+        }
         let page = WorldPage {
             store,
             players,
             locked,
         };
         if let Some(b) = frame(&ServerMsg::WorldPage(page)) {
-            outbox.push_reliable(b);
+            outbox.push_view(View::WorldPage, b);
         }
     }
 
@@ -1532,7 +1613,7 @@ impl Hub {
                 info!(world = world_code, "world empty; removed");
                 return;
             }
-            world.send_party();
+            world.send_party(None);
             world.left_zone(world_code, &m.zone, id);
             if let Some(k) = world.kept()
                 && k.core.players.contains_key(&m.who.player)

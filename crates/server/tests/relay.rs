@@ -1125,7 +1125,11 @@ async fn malformed_and_oversized_messages() {
 /// Connections beyond the limit are refused; the ones already in keep working.
 #[tokio::test]
 async fn connection_limit() {
-    let (addr, _shutdown) = start_server_with(coop_server::Limits { max_connections: 2 }).await;
+    let (addr, _shutdown) = start_server_with(coop_server::Limits {
+        max_connections: 2,
+        ..Default::default()
+    })
+    .await;
     let (mut a, _) = TestClient::join(&addr, "Alice", "full").await;
     let (_b, _) = TestClient::join(&addr, "Bob", "full").await;
     let third = tokio::time::timeout(

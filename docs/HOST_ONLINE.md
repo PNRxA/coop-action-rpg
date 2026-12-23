@@ -1,7 +1,7 @@
 # Hosting from inside the game (plan)
 
 **Status: a plan. Nothing of this is built yet.** Checked against main `fa8b2b0` (protocol v23) and
-Lilypad 0.1.1 (`b6ca441`; not 0.1.0, see the end). When it is built, this file is rewritten to say what is.
+Lilypad v0.1.2 (see the end). When it is built, this file is rewritten to say what is.
 
 A player chooses *Host online* and gets a short code. Friends type the code and are in: no server to set
 up, no router settings. The game starts our own server (`coop-server`) inside the client's process, on a
@@ -59,11 +59,12 @@ if both worlds have the same code (`public` is one such code on every server). T
 server. The guide of Lilypad suggests one fixed world code for all hosts; with our keys, which are made per
 world code, that would open this to every pair of hosts.
 
-1. **The code of the session is signed too.** The guest signs what it typed (`Code::to_string()`), the guest door accepts only
-   codes of its own, never one the client sends along. Lilypad gives a code to one host at a time, so A's guests can only sign for A. Accepted is
-   *every code this hosting has had*, not only the newest: after a new code (below) those inside still have their tunnel, and when their
-   WebSocket breaks they come back with the code they typed. The library itself keeps newcomers with an old code out. Connections
-   by address sign the word `address`, which only the normal door takes; for them things stay as they are.
+1. **What the player is connected to is signed too** (the *channel binding* in `Hello`, prepared with v26): the tunnel's host key, 32 bytes, which TLS has proven to the guest (`Joining::host_id()`). The guest door
+   accepts only the `Hosting::host_id()` of the moment, asked anew for every connection (a new one after every `lily.host`, the same after `new_code()`), and nobody while there is none. A's guests then sign for A only, those inside reconnect after a new code, and not
+   even whoever runs the Lilypad server can stand in between. The normal door takes connections without a binding only. No `host_id` for a game joined by code: do not say `Hello` at all.
+
+   Compared with the scheme in Lilypad's guide (section 6: the player signs purpose, protocol, challenge, save id and host key), ours signs the same things and more: the whole `Hello` as sent, with the character and the password, and one-time keys of both sides, from
+   which every later message gets a check code. The server and the world sign as well, which the guide has as an extra. So ours stays. Their required tests 5 to 8 are taken over.
 2. **Each hosted world has a random code of its own** (`h-` and 20 characters), which no player sees or types.
    Before `Hello` the client asks for it (`WhichWorld`); a dedicated server with many worlds answers "name one"
    and the client then shows the world code field. So different hosts see different keys of the same player, as
@@ -73,8 +74,6 @@ world code, that would open this to every pair of hosts.
    world can answer the open requests meant for that one (goods lost or doubled, tested).
 
 This changes messages, so `PROTOCOL_VERSION` rises once. `PlayerKey::for_world` stays as it is.
-What remains: whoever runs the *Lilypad server* can put a host of its own between the two, since it knows the code
-(below). Closing that needs the host's key from the library.
 
 ## Screens
 
@@ -182,21 +181,21 @@ shows `****-****` in window, row and feed; copying still works.
 The server lives in `host.rs` beside `net.rs`: one thread with a tokio runtime of its own. It never touches Godot.
 
 **Start**: open the folder → bind both doors on `127.0.0.1:0` → serve → the host's client joins by the own door → after its `Welcome`
-`lily.host(guest door)`. One `Lilypad` value per program, made when first needed.
+`lily.host(guest door)`. One `Lilypad` value per program, made when first needed, with the game name `coop-action-rpg` (never to be changed) and `PROTOCOL_VERSION`.
 
 **Stop hosting** (the host plays on alone in the same zone, as after a lost connection), **return to title**: save the character → drop the
 client's connection → stop the server (guests get its goodbye, worlds are written) → drop `hosting`. On a closing thread, never in a frame;
 hosting again waits for it.
 
 **Quit**, in `Game::exit_tree` after the saves of today: the same, waiting at most 2 s for the server, then `shut_down(500 ms)`. This also ends a race we
-have today: nobody waits for the client's own goodbye. After `shut_down` a `Lilypad` is used up (it still says `Online`, and a later `host` starts
-forever): make a new one.
+have today: nobody waits for the client's own goodbye. After `shut_down` a `Lilypad` is used up: make a new one.
 
 **Crash, kill, power cut**: the folder's lock is the system's and goes with the process. Items are safe, the last second or two of a fight is not. Guests notice after
 up to 30 s.
 
-**Threads**: ours one, Lilypad two, more only for a moment. The extension must not be unloaded while they run (`reloadable = true`): `exit_tree` waits, and hot reload while
-hosting is refused in the developer notes.
+**Threads**: ours one, Lilypad two, more only for a moment. The extension must not be unloaded while they run: the program would crash on quitting.
+`shut_down` does not promise that they are gone: while the Lilypad server hangs they can outlive it by some 3 s (0.1.2). So as soon as a `Lilypad` is made the library is kept loaded until the process ends (`dlopen` with
+`RTLD_NODELETE`, `GetModuleHandleEx` with `PIN` on Windows; one small `unsafe` function), rather than making the player wait. Hot reload while hosting is refused in the developer notes.
 
 ## Characters and worlds
 
@@ -216,8 +215,8 @@ hosting is refused in the developer notes.
 | | |
 | --- | --- |
 | The Lilypad server's address | [below](#the-address-of-the-lilypad-server) |
-| Settings → Gameplay → *Hide my IP address* | Off. Lilypad's "relay only", for hosting and joining. "Slower. Otherwise the friends you play with can see your internet address and the addresses in your home network." The same sentence stands in Help, and once in window D and on page B |
-| Friends at most | 7 (`max_guests`), in window D when nobody is in |
+| Settings → Gameplay → *Hide my IP address* | Off. Lilypad's "relay only", for hosting and joining. "Slower. Otherwise the friends you play with can see your internet address and the addresses in your home network." It stands in Help too, and is shown with the choice before somebody hosts or joins by code for the first time |
+| Friends at most | 7 at first; the player can set more, in window D when nobody is in. **Our server counts the seats**, by player key, and says "Ada's world is full." `max_guests` is 4 higher: a friend whose game crashed still has a dead tunnel for some 30 s, and must get back into a full party. The same character joining again closes its older connection, as today |
 | `play.address` | Never a `127.0.0.1` tunnel. The session gets a *target* (own world / address / code) in place of a URL, and every text, log and Reconnect goes by that |
 | Dedicated server | `--lilypad-server` / `LILYPAD_SERVER`, `--lilypad-identity` / `LILYPAD_IDENTITY` (default `lilypad.key` in the data folder, so the code stays). Off without an address. It opens a guest door beside the normal port, does not wait for it, and prints the code |
 
@@ -254,22 +253,22 @@ relayed ones are lost after 30 s, and nobody new gets in; when it is back the ol
 | Who | |
 | --- | --- |
 | **Friends in the game** | Host and guest learn each other's internet address and **those of all network connections of the computer** (home network, VPN), however the game travels; the host's go to anybody who has had the code, from the moment they knock. Guests do not learn each other's. *Hide my IP address* keeps back one's own. Name, look, level as in every world |
-| **The Lilypad server** | Both internet addresses, the game's name and version, codes, who plays with whom, when and how much. Passing on, it sees no content. But whoever *runs* it could pose as host to the guest and as guest to the host, and then read and change everything, passwords included: the code is all that is checked, and the server knows it. It has to be run by somebody the players trust |
+| **The Lilypad server** | Both internet addresses, the game's name and version, codes, who plays with whom, when and how much. Passing on, it sees no content. But whoever *runs* it could pose as host to the guest and as guest to the host, and then read and change everything, passwords included: the code is all the library checks, and the server knows it. With the host key in our login (above) that ends for everybody who joins with a player key |
 | **The router** | Is asked for a port by UPnP / NAT-PMP |
 | **A stranger** | Codes have 40 bits and come from a keyed hash; tries are limited per address and in all. Finding any one of 100 open games takes years |
 | **A hostile guest** | Reaches the guest door only. Can take every free place (one computer can be many guests, tested), spoil the world's chest, levers and foes, and be removed, for good with a new code. Any header they send (`X-Forwarded-For`) is worth nothing: our server reads none, and must never do so on this door. Limits above |
-| **A hostile host** | Runs the server, so whatever a server can do. Hence on the client: messages at most 1 MB (today 64 MB), items checked on arrival (affixes, values, level: today absurd ones are saved), at most 16 open requests *per world* rather than in all, and developer commands of others ignored by default when hosting or joining by code (today on) |
+| **A hostile host** | Runs the server, so whatever a server can do. Hence on the client: messages at most 1 MB (today 64 MB), items checked on arrival (affixes, values, level: today absurd ones are saved), at most 16 open requests *per world* rather than in all, and developer commands of others are off in hosted games unless the host allows them |
 
 ## Tests
 
 - **Rust, with a real Lilypad server in the process** (`lilypad-server` as a dev-dependency): a guest through `lily.host` and `lily.join` is no founder, sets no password, enters no other
   world, makes none, has the guest door's limits, also when they come while the host is away; the host has none of these limits; a stranger on the guest door is refused.
   A guest that never reads the answer to its hello frees its place again (the fault of Lilypad 0.1.0).
-  A signature for another code, and one for `address`, are refused at the guest door; after a new code somebody inside can still reconnect. `X-Forwarded-For: 127.0.0.1` changes nothing.
-  A relayed proof is refused (the test exists for the present fault). A silent connection does not hold up a stop. The tunnel's address is never saved nor logged.
+  A signature for another host's key, and one without a binding, are refused at the guest door; after a new code somebody inside can still reconnect. `X-Forwarded-For: 127.0.0.1` changes nothing.
+  Somebody in between (three `Lilypad`s: host, one who joins and hosts it on, guest) gets nothing, and no new player either; after stopping and hosting again a guest with the new code is recognised. A silent connection does not hold up a stop. The tunnel's address is never saved nor logged.
 - **Unit**: address lookup (order, empty, `off`, nonsense), code or address, target → texts and Reconnect, states → words.
 - **Smoke** (two clients, `examples/lily_server.rs` on 127.0.0.1): `host-online` (code, join, fight together, both leave, same world again with a new code), `join-code-fails` (wrong code, full, other version,
-  no server), `remove-guest` (told why, place free again, chest untouched, key refused, new code works and the old one does not, the others play on; the same with a server that says it is 0.1.0), `host-quits` (clean and killed: the guest plays on, its open request survives), `relayed`, `lily-away` (server gone in mid-game and back), `online-unset` (no trace of it in the menus, `join-fails` still passes).
+  no server), `remove-guest` (told why, place free again, chest untouched, key refused, new code works and the old one does not, the others play on; the same with a server that says it is 0.1.0), `host-quits` (clean and killed: the guest plays on, its open request survives), `relayed`, `lily-away` (server gone in mid-game and back), `lily-hangs` (a server that takes connections and never answers, then quit: no crash, no wait), `full-party` (a guest is killed in a full party and gets back in at once), `online-unset` (no trace of it in the menus, `join-fails` still passes).
 - **Tour**: the new pages in every state, `ui-audit` in its six runs. `join_fails.txt` and `join_mute.txt` walk today's play menu and change with it.
 - By hand: two homes with different routers, one phone network; Windows firewall; a real pad.
 
@@ -285,14 +284,14 @@ It builds on the accessibility branch, which rewrites the same screens and bring
 
 ## The library
 
-Reviewed at 0.1.0 (`ad128bf`), the difference to 0.1.1 (`b6ca441`) read and tested. **Depend on `rev = "b6ca441..."` or later, never on 0.1.0**: there a guest that did not read the answer to its hello kept its
+Reviewed at 0.1.0 (`ad128bf`), the difference to 0.1.1 read and tested, that to 0.1.2 read. **Depend on `rev = "c54c97eb2f4d8631217654a51427ade7920b8751"` (v0.1.2) or later, never on 0.1.0**: there a guest that did not read the answer to its hello kept its
 place until hosting ended (reproduced; with 0.1.1 the place is free after 10 s). Builds were measured with 0.1.0, whose dependencies are the same.
 
 | | |
 | --- | --- |
 | Linux | Builds with Rust 1.97, type-checks with 1.94; all 43 tests of 0.1.1 pass. A test inside our client went host → code → join → WebSocket |
 | Windows | Our client with server and library builds and links (GNU). MSVC: Rust code checked only |
-| macOS | Rust code checked only: the library for both processors, our client for Intel. Its CI has macOS too; its run for 0.1.1 was still waiting. It needs 10.14 or 11.0, our Intel build says 10.12: raise it |
+| macOS | Rust code checked only: the library for both processors, our client for Intel. Its CI has macOS too; 0.1.1 was released without waiting for that run. The least macOS becomes 11.0 for Intel too (10.12 today): in the export preset and as `MACOSX_DEPLOYMENT_TARGET` for cargo in `build.yml` |
 | Not run | Anything on Windows or macOS, or inside Godot. A trial run of `build.yml` comes first in step 3 |
 | Size | Client library on Linux 20.5 → 34.5 MB, zipped 7.6 → 13.0 MB (of which our server 0.6). Dedicated server 4.2 → 19.5 MB, zipped 1.8 → 7.8: there behind a cargo feature |
 | Crates | 92 → 285 on Linux. No version of ours changes. `ring` stays the only crypto. About 60 % more compile time |
@@ -304,4 +303,4 @@ place until hosting ended (reproduced; with 0.1.1 the place is free after 10 s).
 
 **To try by hand before a release**: whether Windows' firewall asks something when hosting or joining, and whether macOS asks about the local network (the library looks for the router with UPnP).
 
-**Wishes to the library** (none blocks us): the host's key on both sides (`Hosting`, `Joining`), so that our login proof can cover it and not even the Lilypad server could stand in between; UPnP as a switch of its own.
+What we had asked for is in 0.1.2: the host's key on both sides, `set_port_mapping(false)` for UPnP alone, and `Failed` / `Ended` at once after `shut_down`.

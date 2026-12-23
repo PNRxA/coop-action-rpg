@@ -8,6 +8,7 @@
 //! | answer | [`on_answer`]: the entry goes; if refused, its goods return | saves |
 //! | delivery | [`receive`]: goods into the bag and the id into [`Custody::saved`], together | **saves**, then confirms |
 //! | the same again | [`receive`] says [`Receive::Again`] | confirms |
+//! | delivery that can't be right | [`receive`] says [`Receive::Strange`] | leaves it at the server |
 //! | forgotten by the server | [`forget`] | saves some time |
 //!
 //! Goods and the record of them are in one file, the character's save, which is replaced whole.
@@ -20,16 +21,17 @@
 //! are recognised by the world's number once more and then belong to the key that came with it
 //! ([`bind`]).
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 use coop_protocol::{
-    Delivery, Goods, Held, HostProof, HostPublic, StoreAnswer, StoreInfo, StoreOp, StoreReq,
-    StoreState,
+    Delivery, Goods, Held, HostProof, HostPublic, PublicId, StoreAnswer, StoreInfo, StoreOp,
+    StoreReq, StoreState,
 };
 use serde::{Deserialize, Serialize};
 
 use super::character::Character;
 use super::items::Item;
+use super::plausible::{self, MAX_COINS};
 
 /// What the server calls the goods of a trade (`Delivery::tag`).
 pub const TRADE_TAG: &str = "trade";
@@ -178,6 +180,8 @@ pub enum AskError {
     /// The bag no longer holds what was to be given, or there aren't enough coins.
     Changed,
     TooMuch,
+    /// Whoever gets it would refuse it (`logic/plausible.rs`), so it stays here.
+    Strange,
     /// We joined without a key, or this world has no room for another player.
     NoIdentity,
 }
@@ -189,6 +193,7 @@ impl std::fmt::Display for AskError {
             AskError::Busy => "still waiting for the server's answer",
             AskError::Changed => "your bag changed; try again",
             AskError::TooMuch => "too much at once",
+            AskError::Strange => "no other game would take that, so it stays with you",
             AskError::NoIdentity => "this server doesn't know you, so it can't keep that for you",
         })
     }
@@ -199,8 +204,8 @@ pub fn pack(item: &Item) -> Option<String> {
     serde_json::to_string(item).ok()
 }
 
-/// The items of `goods` this game knows. (Whatever else a stranger's client may have put there
-/// is nothing.)
+/// The items of our own `goods` (a journal's) that this game knows. What comes from others goes
+/// through [`plausible::goods`].
 pub fn unpack(goods: &Goods) -> Vec<Item> {
     goods
         .items
@@ -208,6 +213,28 @@ pub fn unpack(goods: &Goods) -> Vec<Item> {
         .filter_map(|j| serde_json::from_str::<Item>(j).ok())
         .filter(|i| i.is_valid() && i.count > 0)
         .collect()
+}
+
+/// Whether another request to this world can be open (`None`: no), and which one goes for it.
+///
+/// With as many everywhere as there may be, one about a parcel elsewhere makes room: we send those
+/// by ourselves, so servers that never answer could keep us from asking others. (Nothing was
+/// handed over with it, and what it asked for comes without it, or stays where it is.)
+fn room(c: &Character, here: &Here) -> Option<Option<usize>> {
+    let open = &c.coop.custody.open;
+    let mine = |o: &Open| here.is(o.world, o.world_key);
+    if open.iter().filter(|o| mine(o)).count() >= MAX_OPEN {
+        return None;
+    }
+    if open.len() < MAX_OPEN_ALL {
+        return Some(None);
+    }
+    let idle = |o: &Open| {
+        !mine(o)
+            && matches!(o.req.op, StoreOp::Take { .. } | StoreOp::Move { .. })
+            && o.req.give.is_empty()
+    };
+    open.iter().position(idle).map(Some)
 }
 
 /// Takes `give` (bag slots with the item each held) and `coins` out of the character into a new
@@ -223,21 +250,7 @@ pub fn ask(
     now: u64,
 ) -> Result<StoreReq, AskError> {
     let keys = here.works().ok_or(AskError::NoStore)?;
-    let open = &c.coop.custody.open;
-    let mine = |o: &&Open| here.is(o.world, o.world_key);
-    // With as many everywhere as there may be, one for a parcel elsewhere makes room: we send
-    // those by ourselves, so servers that never answer could keep us from asking others. (Nothing
-    // was handed over with it, and what it asked for comes without it, or stays where it is.)
-    let idle = |o: &Open| {
-        !here.is(o.world, o.world_key)
-            && matches!(o.req.op, StoreOp::Take { .. })
-            && o.req.give.is_empty()
-    };
-    let full = open.len() >= MAX_OPEN_ALL;
-    let spare = open.iter().position(idle).filter(|_| full);
-    if open.iter().filter(mine).count() >= MAX_OPEN || (full && spare.is_none()) {
-        return Err(AskError::Busy);
-    }
+    let spare = room(c, here).ok_or(AskError::Busy)?;
     let mut slots: Vec<usize> = give.iter().map(|(i, _)| *i).collect();
     slots.sort_unstable();
     slots.dedup();
@@ -247,11 +260,14 @@ pub fn ask(
     {
         return Err(AskError::Changed);
     }
+    if give.iter().any(|(_, it)| !plausible::item(it)) {
+        return Err(AskError::Strange);
+    }
     let goods = Goods {
         items: give.iter().filter_map(|(_, it)| pack(it)).collect(),
         coins,
     };
-    if goods.items.len() != give.len() || !goods.fits() {
+    if goods.items.len() != give.len() || !goods.fits() || coins > MAX_COINS {
         return Err(AskError::TooMuch);
     }
     for (i, _) in give {
@@ -383,25 +399,31 @@ pub enum Fetch {
     Take(u64),
     /// Something is waiting, but the bag has no room for any of it.
     NoRoom,
+    /// Nothing but parcels that can't be right: they stay where they are.
+    Strange,
     Nothing,
 }
 
 /// The next parcel to fetch of those lying there for us, oldest first. One that needs no room (a
 /// note without goods) never waits behind one that does. `behind`: a delivery already waits for
 /// room, so nothing else that needs any is fetched.
-pub fn next_parcel(c: &Character, parcels: &[Held], behind: bool) -> Fetch {
-    let mut no_room = false;
+pub fn next_parcel(c: &Character, here: &Here, parcels: &[Held], behind: bool) -> Fetch {
+    let (mut no_room, mut strange) = (false, false);
     for h in parcels {
         let asked = c
             .coop
             .custody
             .open
             .iter()
+            .filter(|o| here.is(o.world, o.world_key))
             .any(|o| matches!(o.req.op, StoreOp::Take { held, .. } if held == h.id));
         if asked {
             continue;
         }
-        let items = unpack(&h.goods);
+        let Some(items) = plausible::goods(&h.goods) else {
+            strange = true;
+            continue;
+        };
         let mut bag = c.bag.clone();
         if !items.is_empty() && (behind || items.into_iter().any(|it| bag.add(it).is_err())) {
             no_room = true;
@@ -411,9 +433,32 @@ pub fn next_parcel(c: &Character, parcels: &[Held], behind: bool) -> Fetch {
     }
     if no_room {
         Fetch::NoRoom
+    } else if strange {
+        Fetch::Strange
     } else {
         Fetch::Nothing
     }
+}
+
+/// A parcel lying there for `me` that can't be right, and who gets it back: else a stranger's could
+/// fill the letter box for good. Each once (`tried`), so that two games can't play ball with it.
+pub fn to_send_back(
+    c: &Character,
+    here: &Here,
+    parcels: &[Held],
+    me: PublicId,
+    tried: &BTreeSet<u64>,
+) -> Option<(u64, PublicId)> {
+    room(c, here)?;
+    parcels
+        .iter()
+        .find(|h| {
+            !h.from.is_none()
+                && h.from != me
+                && !tried.contains(&h.id)
+                && plausible::goods(&h.goods).is_none()
+        })
+        .map(|h| (h.id, h.from))
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -426,6 +471,8 @@ pub enum Receive {
     NoRoom,
     /// From a server that hasn't proven which world it is: nothing happened.
     Unproven,
+    /// Something in it can't be right: nothing of it is taken, and it is not confirmed.
+    Strange,
 }
 
 /// Goods arriving from the world we are in.
@@ -437,7 +484,9 @@ pub fn receive(c: &mut Character, here: &Here, d: &Delivery) -> Receive {
     if c.coop.custody.saved.iter().any(known) {
         return Receive::Again;
     }
-    let items = unpack(&d.goods);
+    let Some(items) = plausible::goods(&d.goods) else {
+        return Receive::Strange;
+    };
     let mut bag = c.bag.clone();
     if items.iter().any(|it| bag.add(it.clone()).is_err()) {
         return Receive::NoRoom;

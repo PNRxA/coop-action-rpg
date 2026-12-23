@@ -310,8 +310,9 @@ impl Game {
         match drop {
             Drop::Coins(n) => {
                 // Relic: more coins.
-                let n = &(*n * (100 + s.kit.relics.coin_pct.max(0) as u32) / 100);
-                self.character.coins = self.character.coins.saturating_add(*n);
+                let more = 100 + s.kit.relics.coin_pct.max(0) as u32;
+                let n = &crate::logic::balance::percent(*n, more);
+                self.character.earn(*n);
                 let per = crate::logic::skills::skills().xp.coins_per_xp.max(1.0);
                 s.skills.trainer.gleaned(*n as f32 / per);
                 crate::nodes::audio::play(crate::logic::audio::ev::COIN);

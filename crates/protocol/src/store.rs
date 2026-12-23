@@ -237,13 +237,14 @@ impl Goods {
         self.items.is_empty() && self.coins == 0
     }
 
-    /// Within the limits a server accepts.
+    /// Within the limits a server accepts. (No JSON has bare control characters in it; written
+    /// into the server's file each would take six bytes.)
     pub fn fits(&self) -> bool {
         self.items.len() <= MAX_GOODS_ITEMS
             && self
                 .items
                 .iter()
-                .all(|i| !i.is_empty() && i.len() <= MAX_ITEM_BYTES)
+                .all(|i| !i.is_empty() && i.len() <= MAX_ITEM_BYTES && !i.bytes().any(|b| b < 32))
     }
 }
 

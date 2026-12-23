@@ -865,8 +865,10 @@ pub enum RejectReason {
     Password {
         given: bool,
     },
-    // ---- `secure.rs` ----
-    /// `Identity::binding` isn't what this way into the server takes.
+    // ---- After protocol v24 ----
+    /// The world doesn't exist, and the server has made as many new ones lately as it may.
+    NewWorlds,
+    /// `Identity::binding` isn't what this way into the server takes (`secure.rs`).
     WrongWay,
 }
 

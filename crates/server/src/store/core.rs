@@ -21,8 +21,15 @@ use coop_protocol::{
 };
 use serde::{Deserialize, Serialize};
 
-/// Players a world remembers. Beyond that the one away longest who has nothing here goes.
-pub const MAX_PLAYERS: usize = 256;
+/// Players a world remembers, and new ones within an hour, unless the host says otherwise
+/// ([`Known`]). Beyond that somebody is forgotten ([`Core::forget`]), but never their goods.
+pub const MAX_PLAYERS: usize = 1024;
+pub const NEW_PLAYERS_PER_HOUR: usize = 500;
+/// Players of whom one is remembered as having shared a zone with them.
+pub const MAX_MET: usize = 256;
+/// Forgotten players whose answers are still remembered, and for how long (seconds).
+pub const MAX_LEFT: usize = 512;
+pub const LEFT_KEPT: u64 = 30 * DAY;
 /// Parcels in one shared container.
 pub const MAX_SHARED: usize = 200;
 /// Parcels waiting for one player, and how many of those from the same sender.
@@ -30,8 +37,8 @@ pub const MAX_WAITING: usize = 100;
 pub const MAX_WAITING_FROM_ONE: usize = 20;
 /// Shared containers in one world.
 pub const MAX_CONTAINERS: usize = 32;
-/// Bytes of items and notes in one world.
-pub const MAX_GOODS_BYTES: usize = 2 * 1024 * 1024;
+/// Bytes of goods in one world: at most what they take in the file ([`text_bytes`]).
+pub const MAX_GOODS_BYTES: usize = 4 * 1024 * 1024;
 /// Undelivered goods of one player. (Requests beyond are refused, so nothing is dropped.)
 pub const MAX_DELIVERIES: usize = 64;
 /// Characters of one player whose answers are remembered (the ones played longest ago go).
@@ -39,12 +46,12 @@ pub const ANSWERING_CHARACTERS: usize = 32;
 /// Parcels of one player in one shared container, and bytes in one (whoever stands at it is
 /// sent all of it).
 pub const MAX_SHARED_FROM_ONE: usize = 40;
-pub const MAX_SHARED_BYTES: usize = 256 * 1024;
+pub const MAX_SHARED_BYTES: usize = 512 * 1024;
 /// Of those, what parcels may take (the rest is always free for trades), what shared
 /// containers may, and what one player may lay down.
 pub const MAX_PARCEL_BYTES: usize = MAX_GOODS_BYTES / 4 * 3;
 pub const MAX_SHARED_TOTAL: usize = MAX_GOODS_BYTES / 2;
-pub const MAX_BYTES_FROM_ONE: usize = 256 * 1024;
+pub const MAX_BYTES_FROM_ONE: usize = 512 * 1024;
 /// Trades of one player waiting for the other side.
 pub const MAX_OPEN_TRADES: usize = 8;
 /// Deliveries confirmed with one message (a client remembers no more).
@@ -52,8 +59,33 @@ pub const MAX_CONFIRMED: usize = 256;
 /// Answers remembered per character, for requests that come again. A client has at most a few
 /// requests open and repeats the oldest first, so an open one is never that far back.
 pub const ANSWERS: usize = 256;
+/// Of all characters of one player, and in the whole world. The longest lists give way, never
+/// the newest [`OPEN`] of a character: as many requests as a client can have open.
+pub const ANSWERS_OF_ONE: usize = 512;
+pub const ANSWERS_IN_ALL: usize = 20_000;
+pub const OPEN: usize = 16;
 /// A side of a trade waits this long for the other (seconds).
 pub const TRADE_WAIT: u64 = 30;
+
+const DAY: u64 = 86_400;
+
+/// How many players a world remembers (`Config::known`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Known {
+    pub max: usize,
+    /// New ones within an hour; 0 = any number. Beyond that each takes the place of one who only
+    /// looked in.
+    pub new_per_hour: usize,
+}
+
+impl Default for Known {
+    fn default() -> Self {
+        Self {
+            max: MAX_PLAYERS,
+            new_per_hour: NEW_PLAYERS_PER_HOUR,
+        }
+    }
+}
 
 /// Who sends a request: the player and the character it is for.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
@@ -85,6 +117,10 @@ pub struct Core {
     /// only in a file from before there were keys: `Store::load` sees to it.)
     #[serde(with = "host_key")]
     pub key: Option<HostKey>,
+    /// Players the world forgot who still have something here.
+    pub left: BTreeMap<PublicId, Left>,
+    #[serde(skip)]
+    pub known: Known,
 }
 
 /// In JSON: hex. One that can't be read is none: the players and goods beside it matter more.
@@ -101,6 +137,18 @@ mod host_key {
         let hex = Option::<String>::deserialize(d)?;
         Ok(hex.as_deref().and_then(from_hex).map(HostKey))
     }
+}
+
+/// What stays of a forgotten player: enough to know them again and to give them what is
+/// theirs. (Their parcels, listings and coins stay where they are, under their id.)
+#[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Left {
+    pub key_hash: String,
+    pub first_seen: u64,
+    pub last_seen: u64,
+    pub answers: BTreeMap<u64, Answers>,
+    pub deliveries: Vec<Outgoing>,
 }
 
 #[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
@@ -359,14 +407,14 @@ impl Core {
                 .then_some(StoreRefusal::Full),
         }
         .or_else(|| {
-            let new = bytes_of(&held.goods) + held.note.len();
+            let new = held_bytes(&held);
             let parcels = |pick: &dyn Fn(&Place, &Held) -> bool| {
                 let all = self
                     .places
                     .iter()
                     .flat_map(|(p, v)| v.iter().map(move |h| (p, h)));
                 all.filter(|(p, h)| pick(p, h))
-                    .map(|(_, h)| bytes_of(&h.goods) + h.note.len())
+                    .map(|(_, h)| held_bytes(h))
                     .sum::<usize>()
             };
             let shared = |p: &Place| matches!(p, Place::Shared(_));
@@ -408,21 +456,20 @@ impl Core {
     }
 
     pub(super) fn goods_bytes(&self) -> usize {
-        let held = self
-            .places
-            .values()
-            .flatten()
-            .map(|h| bytes_of(&h.goods) + h.note.len());
+        let held = self.places.values().flatten().map(held_bytes);
         let trades = self
             .trades
             .iter()
             .map(|t| bytes_of(&t.give) + bytes_of(&t.want));
-        let on_the_way = self
-            .players
-            .values()
-            .flat_map(|p| &p.deliveries)
-            .map(|o| bytes_of(&o.delivery.goods) + o.delivery.note.len());
-        held.chain(trades).chain(on_the_way).sum::<usize>() + self.market.bytes()
+        let here = self.players.values().flat_map(|p| &p.deliveries);
+        let gone = self.left.values().flat_map(|l| &l.deliveries);
+        let on_the_way = here.chain(gone).map(|o| {
+            let d = &o.delivery;
+            parcel_bytes(&d.goods, &d.tag, &d.note, &d.from_name)
+        });
+        held.chain(trades).chain(on_the_way).sum::<usize>()
+            + self.market.bytes()
+            + self.left.len() * RECORD_BYTES
     }
 
     // -- Deliveries -------------------------------------------------------------------------
@@ -501,6 +548,22 @@ impl Core {
                     break;
                 };
                 p.answers.remove(&c);
+            }
+            while p.answers.values().map(|a| a.list.len()).sum::<usize>() > ANSWERS_OF_ONE {
+                let Some(a) = p.answers.values_mut().max_by_key(|a| a.list.len()) else {
+                    break;
+                };
+                a.list.pop_front();
+            }
+        }
+        // All players together: whoever has by far the most keeps what they may still need.
+        let count = |p: &Player| p.answers.values().map(|a| a.list.len()).sum::<usize>();
+        while self.players.values().map(count).sum::<usize>() > ANSWERS_IN_ALL {
+            let Some(p) = self.players.values_mut().max_by_key(|p| count(p)) else {
+                break;
+            };
+            if !trim_answers(p) && !forget_character(p) {
+                break;
             }
         }
         done.effects.push(Effect::Answer(who, id, answer));
@@ -615,53 +678,149 @@ impl Core {
             p.last_seen = now;
             return true;
         }
-        if self.players.len() >= MAX_PLAYERS && !self.forget_one(now, online) {
+        if self.left.get(&id).is_some_and(|l| l.key_hash != hash) {
+            return false;
+        }
+        let back = self.left.contains_key(&id);
+        let lately = self
+            .players
+            .values()
+            .filter(|p| p.first_seen + 60 * 60 > now)
+            .count();
+        let per_hour = self.known.new_per_hour;
+        if !back && per_hour > 0 && lately >= per_hour {
+            if !self.forget_one(now, &online, 0) {
+                return false;
+            }
+        } else if self.players.len() >= self.known.max.max(1)
+            && !self.forget_one(now, &online, u8::MAX)
+            && !back
+        {
+            // (Everybody is here. Whoever comes back for their goods gets in all the same.)
             return false;
         }
         if self.players.is_empty() && self.founder.is_none() {
             self.founder = id;
         }
+        let was = self.left.remove(&id).unwrap_or(Left {
+            first_seen: now,
+            ..Default::default()
+        });
         self.players.insert(
             id,
             Player {
                 key_hash: hash,
                 name: name.to_owned(),
                 look: Some(look.clone()),
-                first_seen: now,
+                first_seen: was.first_seen,
                 last_seen: now,
+                answers: was.answers,
+                deliveries: was.deliveries,
                 ..Default::default()
             },
         );
         true
     }
 
-    /// Forgets a player who left nothing behind: first of all one who only looked in (or a
-    /// client that made up a key to fill the list), else the one away longest. Nobody who sent
-    /// a request lately: their client may repeat it, and it must not be carried out twice.
-    fn forget_one(&mut self, now: u64, online: impl Fn(PublicId) -> bool) -> bool {
-        const DAY: u64 = 86_400;
-        let brief = |p: &Player| p.last_seen < p.first_seen + 600;
+    /// Who would be missed least: the smallest goes first. By the one thing nobody can make up in
+    /// a hurry, the time between their first and their last visit; goods and letters say
+    /// nothing, a client can make them up, unless they are from somebody known for long.
+    ///
+    /// 0: only looked in; 1: was here on one day; 2: came back on another, or has something
+    /// from somebody who did. Among the first two the one away longest goes, among the others
+    /// the one away longest for the time they were around (at first a month counts for little).
+    fn standing(&self, id: PublicId, p: &Player, now: u64) -> (u8, u64) {
+        let around = |p: &Player| p.last_seen.saturating_sub(p.first_seen);
+        let known = |other: PublicId| {
+            other != id
+                && (other == self.founder && !other.is_none()
+                    || self.players.get(&other).is_some_and(|o| around(o) >= DAY))
+        };
+        let given = self
+            .places
+            .get(&Place::Player(id))
+            .into_iter()
+            .flatten()
+            .map(|h| h.from)
+            .chain(p.deliveries.iter().map(|o| o.delivery.from));
+        if around(p) >= DAY || given.into_iter().any(known) {
+            let away = now.saturating_sub(p.last_seen) + 30 * DAY;
+            return (2, u64::MAX - away.saturating_mul(1000) / (around(p) + DAY));
+        }
+        (u8::from(around(p) >= 600), p.last_seen)
+    }
+
+    /// Forgets whoever would be missed least, of a standing up to `most`: nobody who is here,
+    /// has a trade open or made the world. Returns whether there was one.
+    fn forget_one(&mut self, now: u64, online: &impl Fn(PublicId) -> bool, most: u8) -> bool {
         let gone = self
             .players
             .iter()
-            .filter(|(id, p)| {
-                let quiet = if brief(p) { DAY } else { 30 * DAY };
-                p.deliveries.is_empty()
-                    && (p.answers.is_empty() || p.last_seen + quiet < now)
-                    && !online(**id)
+            .filter(|(id, _)| {
+                !online(**id)
                     && **id != self.founder
-                    && !self.places.contains_key(&Place::Player(**id))
                     && !self.trades.iter().any(|t| t.player == **id)
-                    && !self.market.needs(**id)
             })
-            .min_by_key(|(_, p)| (!brief(p), p.last_seen))
-            .map(|(id, _)| *id);
-        match gone {
-            Some(id) => {
-                self.market.tills.remove(&id);
-                self.players.remove(&id).is_some()
+            .map(|(id, p)| (self.standing(*id, p, now), *id))
+            .filter(|((rank, _), _)| *rank <= most)
+            .min();
+        let Some((_, id)) = gone else {
+            return false;
+        };
+        self.forget(id, now);
+        true
+    }
+
+    /// Forgets a player: name, look, whom they met. What is theirs stays and waits for them
+    /// ([`Left`]), and so for a while do the answers they may not have heard, so that a request
+    /// that comes again is not carried out twice.
+    fn forget(&mut self, id: PublicId, now: u64) {
+        let Some(mut p) = self.players.remove(&id) else {
+            return;
+        };
+        for other in self.players.values_mut() {
+            other.met.retain(|m| *m != id);
+        }
+        // (Of the two characters played last: a client asks again as soon as it is back.)
+        trim_answers(&mut p);
+        while p.answers.len() > 2 {
+            forget_character(&mut p);
+        }
+        self.left.insert(
+            id,
+            Left {
+                key_hash: p.key_hash,
+                first_seen: p.first_seen,
+                last_seen: p.last_seen,
+                answers: p.answers,
+                deliveries: p.deliveries,
+            },
+        );
+        // Answers alone don't stay for good, and only so many.
+        let mut answered: Vec<_> = self
+            .left
+            .iter()
+            .filter(|(_, l)| !l.answers.is_empty())
+            .map(|(id, l)| (l.last_seen, *id))
+            .collect();
+        answered.sort_unstable();
+        let over = answered.len().saturating_sub(MAX_LEFT);
+        for (n, (seen, id)) in answered.into_iter().enumerate() {
+            if (n < over || seen + LEFT_KEPT <= now)
+                && let Some(l) = self.left.get_mut(&id)
+            {
+                l.answers.clear();
             }
-            None => false,
+        }
+        let (places, market) = (&self.places, &self.market);
+        self.left.retain(|id, l| {
+            !l.answers.is_empty()
+                || !l.deliveries.is_empty()
+                || places.contains_key(&Place::Player(*id))
+                || market.needs(*id)
+        });
+        if !self.market.needs(id) {
+            self.market.tills.remove(&id);
         }
     }
 
@@ -675,7 +834,7 @@ impl Core {
             if let Some(p) = self.players.get_mut(&x)
                 && !p.met.contains(&y)
             {
-                if p.met.len() >= MAX_PLAYERS {
+                if p.met.len() >= MAX_MET {
                     p.met.remove(0);
                 }
                 p.met.push(y);
@@ -724,12 +883,48 @@ fn no_goods(g: &Goods) -> Result<(), StoreRefusal> {
     }
 }
 
+/// What a record (a parcel, a listing) takes in the file besides its texts: names of fields,
+/// ids, times. (At most; a test looks.)
+pub(super) const RECORD_BYTES: usize = 240;
+
 fn held_bytes(h: &Held) -> usize {
-    bytes_of(&h.goods) + h.note.len()
+    parcel_bytes(&h.goods, &h.tag, &h.note, &h.from_name)
 }
 
-fn bytes_of(g: &Goods) -> usize {
-    g.items.iter().map(|i| i.len() + 4).sum::<usize>() + 64
+fn parcel_bytes(goods: &Goods, tag: &str, note: &str, name: &str) -> usize {
+    bytes_of(goods) + text_bytes(tag) + text_bytes(note) + text_bytes(name)
+}
+
+pub(super) fn bytes_of(g: &Goods) -> usize {
+    g.items.iter().map(|i| text_bytes(i)).sum::<usize>() + RECORD_BYTES
+}
+
+/// The most bytes a text takes in JSON, with its quotes and a comma: an item is JSON itself, and
+/// each quote in it takes two. (Control characters, six each, are let into none.)
+pub(super) fn text_bytes(s: &str) -> usize {
+    2 * s.len() + 3
+}
+
+/// Drops the answers to the character of `p` played longest ago, unless it is the only one.
+fn forget_character(p: &mut Player) -> bool {
+    if p.answers.len() < 2 {
+        return false;
+    }
+    let oldest = p.answers.iter().min_by_key(|(_, a)| a.at);
+    oldest
+        .map(|(c, _)| *c)
+        .is_some_and(|c| p.answers.remove(&c).is_some())
+}
+
+/// Leaves each character of `p` the newest [`OPEN`] answers. Returns whether any went.
+fn trim_answers(p: &mut Player) -> bool {
+    let mut any = false;
+    for a in p.answers.values_mut() {
+        let over = a.list.len().saturating_sub(OPEN);
+        a.list.drain(..over);
+        any |= over > 0;
+    }
+    any
 }
 
 fn clean_note(raw: &str) -> String {

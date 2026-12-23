@@ -286,7 +286,7 @@ fn a_world_holds_only_so_much() {
     }
     let size = to_json(&c).unwrap().len();
     assert!(
-        full > 0 && size < super::core::MAX_GOODS_BYTES * 2,
+        full > 0 && size < super::core::MAX_GOODS_BYTES * 5 / 4,
         "{size}"
     );
 }
@@ -398,30 +398,311 @@ fn a_core_survives_its_file() {
     ));
 }
 
-#[test]
-fn a_full_world_forgets_only_who_left_nothing() {
-    let mut c = Core::default();
-    let ids: Vec<_> = (0..super::core::MAX_PLAYERS as u32)
-        .map(|n| {
-            let mut k = [0u8; 32];
-            k[..4].copy_from_slice(&n.to_le_bytes());
-            let h = PlayerPublic(k).hash();
-            let id = PublicId::of_hash(&h);
-            assert!(c.player_joins(id, &h, "x", &look(), u64::from(n) + 1, |_| false));
-            id
-        })
-        .collect();
-    // The first made the world, the second has a parcel, the third is here: the fourth goes.
-    c.places
-        .insert(Place::Player(ids[1]), vec![Held::default()]);
-    let (new, h) = person(200);
-    assert!(c.player_joins(new, &h, "y", &look(), 9999, |p| p == ids[2]));
-    assert!(!c.players.contains_key(&ids[3]));
-    for i in [0, 1, 2, 4] {
-        assert!(c.players.contains_key(&ids[i]));
+/// Somebody made up: key `n` of any number.
+fn made_up(n: u32) -> (Who, [u8; 32]) {
+    let mut k = [0u8; 32];
+    k[..4].copy_from_slice(&n.to_le_bytes());
+    let h = PlayerPublic(k).hash();
+    let player = PublicId::of_hash(&h);
+    (
+        Who {
+            player,
+            character: 1,
+        },
+        h,
+    )
+}
+
+fn comes(c: &mut Core, n: u32, now: u64) -> bool {
+    let (w, h) = made_up(n);
+    c.player_joins(w.player, &h, &format!("N{n}"), &look(), now, |_| false)
+}
+
+fn leaves(c: &mut Core, n: u32, now: u64) {
+    c.players
+        .get_mut(&made_up(n).0.player)
+        .expect("known")
+        .last_seen = now;
+}
+
+/// A small world that takes everybody at once.
+fn small(max: usize) -> Core {
+    Core {
+        known: super::core::Known {
+            max,
+            new_per_hour: 0,
+        },
+        ..Default::default()
     }
+}
+
+#[test]
+fn a_full_world_forgets_who_looked_in_and_never_their_goods() {
+    let mut c = small(8);
+    for n in 0..8 {
+        assert!(comes(&mut c, n, u64::from(n) + 1));
+    }
+    let who = |n| made_up(n).0;
+    let known = |c: &Core, n| c.players.contains_key(&who(n).player);
+    // The first made the world, the third is here: the second goes, though it has a parcel, a
+    // delivery it hasn't confirmed, a listing, coins waiting and an answer it may not have heard.
+    c.request(who(3), "N3", put(1, 50, Place::Player(who(1).player)), 20);
+    c.request(who(1), "N1", put(1, 7, chest()), 20);
+    let held = c.shelf(&chest())[0].id;
+    let from = chest();
+    c.request(
+        who(1),
+        "N1",
+        ask(2, coins(0), StoreOp::Take { from, held }),
+        20,
+    );
+    for id in [3, 4] {
+        let op = StoreOp::MarketList { price: 9 };
+        c.request(who(1), "N1", ask(id, thing("sword"), op), 20);
+    }
+    let listing = c.market.listings[0].id;
+    let op = StoreOp::MarketBuy { listing };
+    c.request(who(3), "N3", ask(5, coins(9), op), 20);
+    let (new, h) = person(200);
+    let here = who(2).player;
+    assert!(c.player_joins(new, &h, "y", &look(), 9999, |p| p == here));
+    assert!(!known(&c, 1) && (known(&c, 0) && known(&c, 2) && known(&c, 3)));
+    // Nobody else gets in under their id, and the file has it all.
+    let Parsed::Ok(mut c) = from_json::<Core>(&to_json(&c).unwrap()) else {
+        panic!("unreadable");
+    };
+    c.known = small(8).known;
+    assert!(!c.player_joins(who(1).player, &[0; 32], "z", &look(), 9999, |_| false));
+    // Back again, all of it is there, and the old request isn't carried out twice.
+    assert!(comes(&mut c, 1, 10_000));
+    assert!(c.left.is_empty());
+    assert_eq!(c.players[&who(1).player].first_seen, 2);
+    assert_eq!(c.undelivered(who(1))[0].goods, coins(7));
+    assert_eq!(c.shelf(&Place::Player(who(1).player))[0].goods, coins(50));
+    assert!(!c.request(who(1), "N1", put(1, 7, chest()), 10_000).changed);
+    let coins_waiting = c.request(
+        who(1),
+        "N1",
+        ask(9, coins(0), StoreOp::MarketCollect),
+        10_000,
+    );
+    assert_eq!(answer(&coins_waiting), StoreAnswer::Done);
+    assert!(c.market.listings.iter().any(|l| l.seller == who(1).player));
     // Another key that came to the same id would not be let into the record.
-    assert!(!c.player_joins(new, &[0; 32], "z", &look(), 9999, |_| false));
+    let (id, _) = person(200);
+    assert!(!c.player_joins(id, &[0; 32], "z", &look(), 9999, |_| false));
+    // Nobody can go: strangers stay strangers, but whoever comes for their goods gets in.
+    let mut c = small(2);
+    assert!(comes(&mut c, 1, 1) && comes(&mut c, 2, 1));
+    c.request(who(1), "N1", put(1, 5, Place::Player(who(2).player)), 2);
+    assert!(comes(&mut c, 3, 9));
+    let all = |c: &mut Core, n| {
+        let (w, h) = made_up(n);
+        c.player_joins(w.player, &h, "x", &look(), 10, |_| true)
+    };
+    assert!(!all(&mut c, 4) && all(&mut c, 2));
+}
+
+/// Who goes first when the places are full: nobody can buy a place with things a client
+/// makes up, only with time.
+#[test]
+fn old_friends_stay_whatever_strangers_make_up() {
+    const DAY: u64 = 86_400;
+    let mut c = small(100);
+    let now = 400 * DAY;
+    assert!(comes(&mut c, 9000, 1));
+    // Somebody who came for months, long ago; one who was here on two days; one who got
+    // something from a friend on their only visit; one who played for one evening.
+    assert!(comes(&mut c, 9001, DAY));
+    leaves(&mut c, 9001, 200 * DAY);
+    assert!(comes(&mut c, 9002, 300 * DAY));
+    leaves(&mut c, 9002, 302 * DAY);
+    assert!(comes(&mut c, 9003, 300 * DAY) && comes(&mut c, 9004, 399 * DAY));
+    let to = Place::Player(made_up(9003).0.player);
+    let gift = c.request(made_up(9001).0, "N9001", put(1, 5, to), 300 * DAY);
+    assert_eq!(answer(&gift), StoreAnswer::Done);
+    leaves(&mut c, 9004, 399 * DAY + 7200);
+    // Hundreds of made-up ones: they put coins into their own boxes and each other's, list
+    // things, and ask for more.
+    for n in 0..400 {
+        assert!(comes(&mut c, n, now + u64::from(n)), "{n}");
+        let me = made_up(n).0;
+        let last = made_up(n.saturating_sub(1)).0.player;
+        for (id, to) in [(1, me.player), (2, last)] {
+            c.request(me, "x", put(id, 1, Place::Player(to)), now);
+        }
+        c.request(
+            me,
+            "x",
+            ask(3, thing("{}"), StoreOp::MarketList { price: 1 }),
+            now,
+        );
+    }
+    let known = |c: &Core, n| c.players.contains_key(&made_up(n).0.player);
+    assert_eq!(c.players.len(), 100);
+    for n in [9000, 9001, 9002, 9003, 9004] {
+        assert!(known(&c, n), "{n}");
+    }
+    assert!(!known(&c, 0) && known(&c, 399));
+    // A real newcomer is known at once and, having stayed a while, outlasts more of them.
+    assert!(comes(&mut c, 9005, now + 1000));
+    leaves(&mut c, 9005, now + 1000 + 1200);
+    for n in 400..800 {
+        assert!(comes(&mut c, n, now + 3000));
+    }
+    assert!(known(&c, 9005) && known(&c, 9001));
+    // Even patient ones, who all come back the next day, go before the friend of months.
+    for n in 700..800 {
+        assert!(comes(&mut c, n, now + DAY + 3001));
+    }
+    for n in 800..900 {
+        assert!(comes(&mut c, n, now + DAY + 4000));
+    }
+    assert!(known(&c, 9001) && known(&c, 9000));
+}
+
+#[test]
+fn only_so_many_new_players_within_an_hour() {
+    let mut c = small(100);
+    c.known.new_per_hour = 10;
+    for n in 0..10 {
+        assert!(comes(&mut c, n, 1000));
+    }
+    // More take the place of one who only looked in (not of the founder)...
+    for n in 10..50 {
+        assert!(comes(&mut c, n, 1001));
+    }
+    assert_eq!(c.players.len(), 10);
+    // ... and of nobody who stayed.
+    for p in c.players.values_mut() {
+        p.last_seen += 700;
+    }
+    assert!(!comes(&mut c, 50, 1800));
+    assert!(comes(&mut c, 49, 1800), "known already");
+    assert!(comes(&mut c, 50, 1002 + 3600));
+}
+
+/// Lists of answers and all goods, with the nastiest texts a client may send, stay within
+/// what docs/WORLD_STORE.md says of the file.
+#[test]
+fn the_record_stays_as_small_as_we_say() {
+    use super::core::{ANSWERS_IN_ALL, ANSWERS_OF_ONE, MAX_GOODS_BYTES, MAX_PLAYERS};
+    let mut c = small(MAX_PLAYERS);
+    let mut id = u64::MAX;
+    let mut next = || {
+        id -= 1;
+        id
+    };
+    // One asks and asks, with as many characters as it likes.
+    assert!(comes(&mut c, 0, 1));
+    for n in 0..20_000 {
+        let w = Who {
+            character: u64::MAX - n % 64,
+            ..made_up(0).0
+        };
+        c.request(w, "x", ask(next(), coins(0), StoreOp::MarketCollect), 1);
+    }
+    let count = |c: &Core| -> usize {
+        let of = |p: &super::core::Player| p.answers.values().map(|a| a.list.len()).sum::<usize>();
+        c.players.values().map(of).sum()
+    };
+    assert_eq!(count(&c), ANSWERS_OF_ONE);
+    let one = to_json(&c).unwrap().len();
+    assert!(one < 40_000, "{one}");
+    // The same from everybody. The newest stay for each.
+    for n in 1..MAX_PLAYERS as u32 {
+        assert!(comes(&mut c, n, 1));
+        for m in 0..40 {
+            let w = Who {
+                character: u64::MAX - m % 4,
+                ..made_up(n).0
+            };
+            c.request(w, "x", ask(next(), coins(0), StoreOp::MarketCollect), 1);
+        }
+    }
+    assert!(count(&c) <= ANSWERS_IN_ALL, "{}", count(&c));
+    let last = made_up(MAX_PLAYERS as u32 - 1).0.player;
+    assert!(
+        c.players[&last]
+            .answers
+            .values()
+            .any(|a| a.list.len() >= 10)
+    );
+    // Control characters are in no item. Goods of quotes, wherever they may lie.
+    assert!(!thing("a\u{1}b").fits() && thing("Ätsch 🗡\u{7f}").fits());
+    let nasty = |s: &str| Goods {
+        items: vec![s.repeat(1024); 16],
+        coins: u32::MAX,
+    };
+    let name = "\"".repeat(24);
+    for n in 0..MAX_PLAYERS as u32 {
+        let me = made_up(n).0;
+        let peer = made_up((n + 1) % MAX_PLAYERS as u32).0.player;
+        for (m, s) in ["\\", "\"", "x"].into_iter().enumerate() {
+            let place = Place::Shared(format!("c{}", n % 32));
+            for to in [Place::Player(peer), place, chest()] {
+                let op = StoreOp::Put {
+                    to,
+                    tag: "gift".into(),
+                    note: "\"".repeat(120),
+                };
+                c.request(me, &name, ask(next(), nasty(s), op), 1);
+            }
+            let mut one = nasty(s);
+            (one.coins, one.items) = (0, vec![s.repeat(if m == 2 { 1 } else { 1024 })]);
+            let op = StoreOp::MarketList { price: 1 };
+            c.request(me, &name, ask(next(), one, op), 1);
+            let small = put(next(), 1, Place::Player(peer));
+            c.request(me, &name, small, 1);
+        }
+    }
+    // (Everybody has met as many as are remembered.)
+    let ids: Vec<PublicId> = c.players.keys().copied().collect();
+    for p in c.players.values_mut() {
+        p.met = ids[..super::core::MAX_MET].to_vec();
+    }
+    // (And wears something in every place.)
+    let mut look = look();
+    for s in Slot::DRAW_ORDER {
+        look.set(s, Some(PartRef::new(u16::MAX, Rgba8::WHITE)));
+    }
+    for p in c.players.values_mut() {
+        p.look = Some(look.clone());
+    }
+    let goods = c.goods_bytes();
+    let of = |v: serde_json::Value| v.to_string().len();
+    let places = of(serde_json::to_value(&c).unwrap()["places"].take());
+    let market = of(serde_json::to_value(&c.market).unwrap());
+    let log = of(serde_json::to_value(&c.chest_log).unwrap());
+    let all = to_json(&c).unwrap().len();
+    println!("goods counted {goods}, places {places}, market {market}, log {log}, all {all}");
+    assert!(goods <= MAX_GOODS_BYTES && goods > MAX_GOODS_BYTES / 2);
+    assert!(places + market <= goods + super::market::MAX_SALE_BYTES);
+    assert!(log <= super::market::MAX_CHEST_LOG_BYTES + 10_000);
+    assert!(all < 15_000_000, "{all}");
+
+    // A lodging, and one of the game's zones, as full as they can be.
+    let room = RoomRecord {
+        owner: PublicId(u64::MAX),
+        layout: LodgingLayout {
+            items: vec![
+                LodgingItem {
+                    id: u16::MAX,
+                    x: 255,
+                    y: 255,
+                    flags: 255,
+                    shown: vec![u16::MAX; LODGING_MAX_SHOWN],
+                    text: "\"".repeat(LODGING_MAX_TEXT),
+                };
+                LODGING_MAX_ITEMS
+            ],
+            trophies: vec![u16::MAX; LODGING_MAX_TROPHIES],
+            ..Default::default()
+        },
+    };
+    let room = to_json(&room).unwrap().len();
+    println!("a lodging: {room}");
+    assert!(room < 25_000, "{room}");
 }
 
 #[test]
@@ -440,6 +721,7 @@ fn made_up_players_and_one_players_hoard_block_nobody() {
     };
     // An old friend, who has been here for months, though not lately.
     assert!(join(&mut c, 9000, 1) && join(&mut c, 9001, 1) && join(&mut c, 9001, 9_000_000));
+    c.known.new_per_hour = 0;
     for n in 0..super::core::MAX_PLAYERS as u32 - 2 {
         assert!(join(&mut c, n, 10_000_000));
         let who = Who {
@@ -448,11 +730,7 @@ fn made_up_players_and_one_players_hoard_block_nobody() {
         };
         c.request(who, "x", put(1, 0, chest()), 10_000_000);
     }
-    let day = 86_400;
-    assert!(
-        join(&mut c, 9002, 10_000_001 + day),
-        "a newcomer the next day"
-    );
+    assert!(join(&mut c, 9002, 10_000_001), "a newcomer at once");
     assert!(c.players.contains_key(&id(9001).0), "at no friend's cost");
 
     // One player's parcels leave room for everybody else's, and for trades.
@@ -892,7 +1170,7 @@ fn history_gives_way_and_one_player_cannot_fill_the_chest() {
     let sales: Vec<_> = c.market.tills.values().flat_map(|t| &t.sales).collect();
     let bytes: usize = sales.iter().map(|s| s.item.len()).sum();
     assert!(
-        bytes <= MAX_SALE_BYTES && bytes > MAX_SALE_BYTES / 2,
+        2 * bytes <= MAX_SALE_BYTES && 4 * bytes > MAX_SALE_BYTES,
         "{bytes}"
     );
     assert!(sales.iter().all(|s| s.at > 5), "the oldest went");

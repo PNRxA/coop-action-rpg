@@ -1001,7 +1001,8 @@ impl Item {
         for a in &self.affixes {
             s.add_stat(a.stat, a.value);
         }
-        s
+        // (A save may hold an item from a time when anything was taken from other players.)
+        s.bounded()
     }
 
     /// Single number for sorting/comparison.
@@ -1101,7 +1102,7 @@ fn affix_weight(a: &Affix) -> i32 {
         Stat::Crit => 2,
         Stat::MoveSpeed | Stat::DashCooldown => 1,
     };
-    a.value * per
+    a.value.saturating_mul(per)
 }
 
 pub const fn equip_slot_tag(slot: EquipSlot) -> &'static str {
@@ -1310,6 +1311,12 @@ const fn affix_strength_pct(r: Rarity) -> i32 {
         Rarity::Epic => 170,
         Rarity::Legendary => 200,
     }
+}
+
+/// The largest value any affix of `stat` is rolled with at `ilvl` (see [`roll_affixes`]).
+pub fn affix_top(stat: Stat, ilvl: u16) -> i32 {
+    let level_scale = 100 + 25 * i32::from(ilvl.saturating_sub(1));
+    (affix_base(stat) * level_scale / 100 * affix_strength_pct(Rarity::Legendary) / 100).max(1)
 }
 
 /// Rolls affixes for an item of `rarity` at `ilvl`. `roll(n)` must return a value in `0..n`.

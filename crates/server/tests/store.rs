@@ -2,6 +2,7 @@
 //! stopped politely, or dropped in the middle of everything as if the machine had lost power.
 
 use std::path::{Path, PathBuf};
+use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use coop_protocol::secure::{Asking, Channel, Joining, checked};
@@ -40,10 +41,13 @@ impl Server {
     }
 
     async fn start_with(store: Option<Store>) -> Self {
-        Self::start_bound(store, Binding::none()).await
+        Self::start_bound(store, || Some(Binding::none())).await
     }
 
-    async fn start_bound(store: Option<Store>, binding: Binding) -> Self {
+    async fn start_bound(
+        store: Option<Store>,
+        way: impl Fn() -> Option<Binding> + Send + Sync + 'static,
+    ) -> Self {
         let l = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
         let addr = l.local_addr().unwrap().to_string();
         let (stop, rx) = tokio::sync::oneshot::channel::<()>();
@@ -54,7 +58,7 @@ impl Server {
             },
             Default::default(),
             store,
-            binding,
+            way,
         ));
         Self {
             addr,
@@ -1037,7 +1041,9 @@ async fn a_listener_takes_only_those_who_came_its_way() {
         binding,
         ..Default::default()
     };
-    let tunnel = Server::start_bound(None, host_key(7)).await;
+    let expected = Arc::new(Mutex::new(Some(host_key(7))));
+    let now = expected.clone();
+    let tunnel = Server::start_bound(None, move || now.lock().unwrap().clone()).await;
     let plain = Server::start(None).await;
     let unknown = Binding {
         kind: 200,
@@ -1068,6 +1074,20 @@ async fn a_listener_takes_only_those_who_came_its_way() {
             assert_eq!(r, Err(RejectReason::WrongWay), "{wrong:?}");
         }
     }
+    // Another way, or none at all, from one moment to the next. Who is in stays in.
+    let mut inside = Client::try_join(&tunnel.addr, hello("A", "w", by(true, host_key(7))))
+        .await
+        .ok()
+        .unwrap();
+    *expected.lock().unwrap() = Some(host_key(8));
+    let no = Err(RejectReason::WrongWay);
+    assert_eq!(join(&tunnel, true, &host_key(7)).await, no);
+    assert_eq!(join(&tunnel, false, &host_key(8)).await, Ok(()));
+    *expected.lock().unwrap() = None;
+    for b in [Binding::none(), host_key(7), host_key(8)] {
+        assert_eq!(join(&tunnel, true, &b).await, no);
+    }
+    inside.enter("hub").await;
     tunnel.stop().await;
     plain.stop().await;
 }
