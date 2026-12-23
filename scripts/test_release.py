@@ -4,6 +4,7 @@ import io
 import json
 import os
 import plistlib
+import re
 import shutil
 import subprocess
 import sys
@@ -179,7 +180,10 @@ class Release(unittest.TestCase):
             with self.subTest(state):
                 self.refused(why, *args, state=state, **self.BUTTON)
 
-    def zips(self, part="main", app_version="1.2.3"):
+    NOTICES = "GODOT ENGINE, RUST CRATES, RUST STANDARD LIBRARY"
+
+    def zips(self, part="main", app_version="1.2.3", notices=NOTICES, places=(
+            "THIRD_PARTY.txt", "game.app/Contents/Resources/THIRD_PARTY.txt")):
         out = self.dir / f"zips-{part}"
         shutil.rmtree(out, ignore_errors=True)
         for name in release.ZIPS[part]:
@@ -189,6 +193,8 @@ class Release(unittest.TestCase):
                            "CFBundleVersion": app_version}, data)
             with zipfile.ZipFile(out / name / name, "w") as z:
                 z.writestr("game.app/Contents/Info.plist", data.getvalue())
+                for place in places:
+                    z.writestr(place, notices)
         return out
 
     def there(self, tag="v1.2.3"):
@@ -213,6 +219,14 @@ class Release(unittest.TestCase):
         out = self.zips()
         shutil.rmtree(out / "coop-server-windows-x86_64.zip")
         self.refused("expected", "publish", str(out), **self.BUTTON)
+
+    def test_licence_texts(self):
+        self.refused("no THIRD_PARTY.txt", "packages", str(self.zips(places=())))
+        self.refused("nothing about: GODOT", "publish", str(self.zips(
+            notices="RUST CRATES, RUST STANDARD LIBRARY")), **self.BUTTON)
+        for place in ("THIRD_PARTY.txt", "game.app/Contents/Resources/THIRD_PARTY.txt"):
+            self.refused("in the .app and one beside it", "packages",
+                         str(self.zips("macos", places=[place])), "macos")
 
     def test_publish(self):
         out = str(self.zips())
@@ -311,6 +325,30 @@ class Release(unittest.TestCase):
             self.refused(why, "publish", out, "macos", state=state, **self.BUTTON)
         self.refused("the .app says", "publish", str(self.zips("macos", "1.0")), "macos",
                      state=there, **self.BUTTON)
+
+
+class OnlineServer(unittest.TestCase):
+    """The Lilypad server of packaged games (docs/HOST_ONLINE.md)."""
+
+    def test_its_address_stands_in_one_line_only(self):
+        """Anywhere else it would get into tests, examples or builds made at home."""
+        build = ".github/workflows/build.yml"
+        lines = [line for line in (REPO / build).read_text().splitlines()
+                 if "vars.LILYPAD_SERVER ||" in line]
+        self.assertEqual(len(lines), 1)
+        host, port, key = re.search(
+            r"\|\| '([a-z0-9.-]+):(\d+)/([a-z2-7]{52})' \}\}$", lines[0]).groups()
+        for secret in (host, key):
+            r = subprocess.run(["git", "grep", "--untracked", "-IiF", "-e", secret], cwd=REPO,
+                               text=True, capture_output=True)
+            self.assertEqual(r.stderr, "")
+            self.assertEqual(r.stdout.splitlines(), [f"{build}:{lines[0]}"])
+
+    def test_no_stage_of_the_smoke_tests_can_ask_it(self):
+        smoke = (REPO / "scripts/smoke.sh").read_text()
+        off = smoke.index("\nexport LILYPAD_SERVER=off\n")
+        self.assertLess(smoke.index("cargo build -p coop-client"), off)
+        self.assertLess(off, smoke.index("\nstage_solo() {"))
 
 
 if __name__ == "__main__":

@@ -316,6 +316,11 @@ if [ "$BUILD" = 1 ]; then
   cargo build -p coop-client -p coop-server || exit 1
   cargo build -p coop-server --example crowd || exit 1
 fi
+# No stage may ask a real Lilypad server, also not a packaged build, which has the address of one
+# in it. A stage about hosting sets that of the server it starts itself. (Not above: the client is
+# compiled with what is set then, and would be built anew each time.)
+export LILYPAD_SERVER=off
+
 SERVER_BIN="${SMOKE_SERVER:-}"
 if [ -z "$SERVER_BIN" ]; then
   for c in target/debug/coop-server target/release/coop-server; do

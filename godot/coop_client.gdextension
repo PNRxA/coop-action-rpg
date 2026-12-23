@@ -15,3 +15,8 @@ macos.debug = "res://../target/debug/libcoop_client.dylib"
 macos.release = "res://../target/release/libcoop_client.dylib"
 macos.debug.arm64 = "res://../target/debug/libcoop_client.dylib"
 macos.release.arm64 = "res://../target/release/libcoop_client.dylib"
+
+[dependencies]
+; Goes into the .app, which can be moved away from the files beside it. scripts/export.sh makes it;
+; the other packages are folders and get it there.
+macos.release = { "res://../target/release/THIRD_PARTY.txt": "Contents/Resources" }

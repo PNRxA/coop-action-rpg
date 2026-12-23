@@ -196,8 +196,26 @@ together: different protocol versions cannot play together.
 """
 
 
+def check_notices(path, z):
+    """Every package has the licence texts of what is in it (scripts/third_party.py), and the .app,
+    which people move elsewhere, has them inside as well."""
+    game = path.name.startswith("coop-action-rpg-")
+    texts = [n for n in z.namelist() if n.split("/")[-1] == "THIRD_PARTY.txt"]
+    if game and "macos" in path.name and not (
+            any(".app/Contents/Resources/" in n for n in texts) and "THIRD_PARTY.txt" in texts):
+        fail(f"{path.name} needs a THIRD_PARTY.txt in the .app and one beside it")
+    if not texts:
+        fail(f"{path.name} has no THIRD_PARTY.txt")
+    for name in texts:
+        text = z.read(name).decode("utf-8")
+        for part in ["RUST CRATES", "RUST STANDARD LIBRARY"] + ["GODOT ENGINE"] * game:
+            if part not in text:
+                fail(f"{name} in {path.name} says nothing about: {part}")
+
+
 def packages(folder, part="main"):
-    """The zips of `part` below `folder`, no more and no fewer, with this version in the .app."""
+    """The zips of `part` below `folder`, no more and no fewer, with this version in the .app, and
+    the licence texts."""
     v = version()
     # (is_file: an artifact is downloaded into a folder that is named like the zip in it.)
     found = sorted((p for p in Path(folder).rglob("*.zip") if p.is_file()), key=lambda p: p.name)
@@ -207,6 +225,7 @@ def packages(folder, part="main"):
         with zipfile.ZipFile(path) as z:
             if broken := z.testzip():
                 fail(f"{path.name} is damaged at {broken}")
+            check_notices(path, z)
             if path.name == "coop-action-rpg-macos-universal.zip":
                 name = next((n for n in z.namelist() if n.endswith(".app/Contents/Info.plist")), "")
                 if not name:

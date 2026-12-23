@@ -17,7 +17,7 @@ game). The builds are not code-signed or notarised:
 
 - **Windows**: run `coop-action-rpg.exe`. If SmartScreen shows "Windows protected your PC",
   click **More info**, then **Run anyway**.
-- **macOS** (Apple Silicon and Intel): move `coop-action-rpg.app` to Applications, then
+- **macOS** 11 or later (Apple Silicon and Intel): move `coop-action-rpg.app` to Applications, then
   right-click it, **Open**, **Open**. If macOS says the app "is damaged", run
   `xattr -cr /Applications/coop-action-rpg.app` once in Terminal and open it again.
 - **Linux**: run `./coop-action-rpg.x86_64` (needs glibc 2.35+; `chmod +x` it if your unzip

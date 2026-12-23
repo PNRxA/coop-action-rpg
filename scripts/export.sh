@@ -11,7 +11,8 @@
 #     (libcoop_client.so / coop_client.dll / universal libcoop_client.dylib),
 #   - a loadable extension for the machine running the editor (target/debug or the release
 #     one), so the import step registers the Rust classes. If target/debug has none, the
-#     host's release library is copied there.
+#     host's release library is copied there,
+#   - cargo and python3, for the licence texts (scripts/third_party.py).
 #
 # Output: dist/coop-action-rpg-<platform>.zip (+ the unzipped export in dist/<platform>/).
 # Logs:   dist/logs/{import,export}-<platform>.log
@@ -58,6 +59,12 @@ fi
 rm -rf "$OUT"
 mkdir -p "$OUT" "$LOGS"
 
+echo "== licence texts"
+# (Not only in $OUT: the .app takes it from here, see coop_client.gdextension.)
+NOTICES="$ROOT/target/release/THIRD_PARTY.txt"
+rm -f "$NOTICES"
+python3 "$ROOT/scripts/third_party.py" game "$PLATFORM" "$NOTICES" --godot "$GODOT"
+
 echo "== import ($PLATFORM)"
 # Exit status is not reliable for --import (warnings about first-time imports); the export
 # step below and the checks after it are what fail the build.
@@ -82,18 +89,22 @@ fi
 
 README_TXT="$OUT/README.txt"
 cp "$ROOT/scripts/dist-readme.txt" "$README_TXT"
+cp "$NOTICES" "$OUT/THIRD_PARTY.txt"
 
 ZIP="$DIST/$NAME-$PLATFORM.zip"
 rm -f "$ZIP"
 case "$PLATFORM" in
   macos-universal)
     # Godot already produced a zip containing the .app (with its permissions and ad-hoc
-    # signature); add the readme next to it.
+    # signature); add the text files next to it.
     [[ -f "$OUT/$BIN" ]] || { echo "missing $OUT/$BIN" >&2; exit 1; }
     cp "$OUT/$BIN" "$ZIP"
-    (cd "$OUT" && zip -q "$ZIP" README.txt)
-    unzip -l "$ZIP" | grep -q "Contents/Frameworks/$LIB" \
-      || { echo "$LIB missing from the .app bundle" >&2; unzip -l "$ZIP" >&2; exit 1; }
+    (cd "$OUT" && zip -q "$ZIP" README.txt THIRD_PARTY.txt)
+    # (Not `unzip | grep -q`: grep would stop reading at the first match, and unzip then fails.)
+    inside="$(unzip -l "$ZIP")"
+    for f in "Contents/Frameworks/$LIB" "Contents/Resources/THIRD_PARTY.txt"; do
+      [[ "$inside" == *"$f"* ]] || { echo "$f missing from the .app bundle: $inside" >&2; exit 1; }
+    done
     ;;
   *)
     for f in "$BIN" "$NAME.pck" "$LIB"; do
