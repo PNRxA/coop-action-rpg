@@ -101,13 +101,16 @@ fn a_character_of_the_first_release_goes_on() {
     // What is new since then is as if nothing had happened.
     assert!(c.named.is_empty() && c.named_worn().none());
     assert_eq!(c.dusk, 0);
-    // Saved again it says the same, and nothing of what is new.
-    let new = c.to_json();
-    let (a, b): (serde_json::Value, serde_json::Value) = (
-        serde_json::from_str(&old).unwrap(),
-        serde_json::from_str(&new).unwrap(),
-    );
+    // Saved again it says the same, and nothing of what is new. (But for the look of the blade in hand: what
+    // is worn and not in the wardrobe yet is added on loading, as it always was.)
+    let [mut a, mut b] = [&old, &c.to_json()].map(|s| {
+        let v: serde_json::Value = serde_json::from_str(s).unwrap();
+        v
+    });
+    let [had, has] = [&mut a, &mut b].map(|v| v["character"]["owned_looks"].take());
     assert_eq!(a, b);
+    let has = has.as_array().unwrap();
+    assert!(had.as_array().unwrap().iter().all(|l| has.contains(l)));
 }
 
 #[test]
