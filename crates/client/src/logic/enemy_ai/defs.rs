@@ -1083,16 +1083,31 @@ pub enum Elite {
     Fast = 2,
     /// Bursts on death after a telegraphed fuse.
     Volatile = 3,
+    // ---- Only in darker worlds (docs/DUSK.md) ----
+    /// Leaves flames where it goes.
+    Smouldering = 4,
+    /// Covers the foes round it: they take half of every blow until it falls.
+    Warding = 5,
 }
 
 impl Elite {
     pub const MODIFIERS: [Elite; 3] = [Elite::Shielded, Elite::Fast, Elite::Volatile];
+    /// In darker worlds: two of five.
+    pub const DARK: [Elite; 5] = [
+        Elite::Shielded,
+        Elite::Smouldering,
+        Elite::Fast,
+        Elite::Warding,
+        Elite::Volatile,
+    ];
 
     pub fn from_u8(v: u8) -> Self {
         match v {
             1 => Elite::Shielded,
             2 => Elite::Fast,
             3 => Elite::Volatile,
+            4 => Elite::Smouldering,
+            5 => Elite::Warding,
             _ => Elite::None,
         }
     }
@@ -1107,6 +1122,8 @@ impl Elite {
             Elite::Shielded => "Shielded",
             Elite::Fast => "Swift",
             Elite::Volatile => "Volatile",
+            Elite::Smouldering => "Smouldering",
+            Elite::Warding => "Warding",
         }
     }
 }
@@ -1165,15 +1182,20 @@ impl EliteTuning {
     }
 
     /// Deterministic elite roll from a seed ([`elite_roll`]). `forced` spawners are always elite.
-    /// Bosses are never elite.
-    pub fn roll(&self, seed: u32, players: u32, forced: bool) -> Elite {
+    /// Bosses are never elite. `dusk`: how dark the world is ([`crate::logic::dusk`]).
+    pub fn roll(&self, seed: u32, players: u32, forced: bool, dusk: u8) -> Elite {
         let h = mix(seed);
-        let pick = Elite::MODIFIERS[(mix(h ^ 0x9e37) % 3) as usize];
+        let kinds: &[Elite] = if dusk > 0 {
+            &Elite::DARK
+        } else {
+            &Elite::MODIFIERS
+        };
+        let pick = kinds[mix(h ^ 0x9e37) as usize % kinds.len()];
         if forced {
             return pick;
         }
         let roll = (h % 10_000) as f32 / 10_000.0;
-        if roll < self.chance_for(players) {
+        if roll < self.chance_for(players) + crate::logic::dusk::step(dusk).elites {
             pick
         } else {
             Elite::None
@@ -1437,7 +1459,10 @@ mod tests {
         for session in 0..500 {
             let seed = draw_elite_seed(session, session % 3);
             for players in [1, 4] {
-                assert!(t.roll(elite_roll(seed, 7, 12, 1), players, true).is_elite());
+                assert!(
+                    t.roll(elite_roll(seed, 7, 12, 1), players, true, 0)
+                        .is_elite()
+                );
             }
         }
     }
@@ -1445,11 +1470,11 @@ mod tests {
     #[test]
     fn elite_rolls_are_deterministic_and_scale_with_players() {
         let t = EliteTuning::default();
-        assert_eq!(t.roll(42, 1, false), t.roll(42, 1, false));
-        assert!(t.roll(7, 1, true).is_elite());
+        assert_eq!(t.roll(42, 1, false, 0), t.roll(42, 1, false, 0));
+        assert!(t.roll(7, 1, true, 0).is_elite());
         let count = |players| {
             (0..4000u32)
-                .filter(|s| t.roll(*s, players, false).is_elite())
+                .filter(|s| t.roll(*s, players, false, 0).is_elite())
                 .count()
         };
         let (solo, four) = (count(1), count(4));
@@ -1458,7 +1483,20 @@ mod tests {
         assert!(t.chance_for(100) <= t.max_chance);
         // All three modifiers show up.
         for m in Elite::MODIFIERS {
-            assert!((0..200u32).any(|s| t.roll(s, 1, true) == m));
+            assert!((0..200u32).any(|s| t.roll(s, 1, true, 0) == m));
         }
+        // The dark ones only in darker worlds, and there more of all of them.
+        for m in Elite::DARK {
+            assert!((0..200u32).any(|s| t.roll(s, 1, true, 1) == m));
+            assert_eq!(Elite::from_u8(m as u8), m);
+            let usual = (0..200u32).any(|s| t.roll(s, 1, true, 0) == m);
+            assert_eq!(usual, Elite::MODIFIERS.contains(&m));
+        }
+        let dark = |n| {
+            (0..4000u32)
+                .filter(|s| t.roll(*s, 1, false, n).is_elite())
+                .count()
+        };
+        assert!(dark(0) < dark(1) && dark(1) < dark(2) && dark(2) < dark(3));
     }
 }

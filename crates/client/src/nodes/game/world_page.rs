@@ -242,6 +242,11 @@ impl Game {
             // (A hosted world: nobody needs to know its code.)
             view.title = name;
         }
+        if crate::logic::dusk::now() > 0 {
+            let dark = crate::logic::dusk::step(crate::logic::dusk::now()).name;
+            let gap = if view.notes.is_empty() { "" } else { "  -  " };
+            view.notes.push_str(&format!("{gap}Dark: {dark}"));
+        }
         if s.online.hosted() {
             view.about = page::about_hosted(view.state);
         }

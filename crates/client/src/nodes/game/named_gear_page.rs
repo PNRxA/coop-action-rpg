@@ -25,12 +25,13 @@ impl Game {
             named::pieces().len()
         )));
         let worn = c.named_worn();
-        for s in SetId::ALL {
-            out.push(Entry::header(match worn.count(s) {
-                0 => s.name().to_owned(),
-                n => format!("{} - {n} worn", s.name()),
+        for s in SetId::ALL.into_iter().map(Some).chain([None]) {
+            out.push(Entry::header(match s.map(|s| (s, worn.count(s))) {
+                None => "Only in darker worlds".to_owned(),
+                Some((s, 0)) => s.name().to_owned(),
+                Some((s, n)) => format!("{} - {n} worn", s.name()),
             }));
-            for p in s.pieces() {
+            for p in named::pieces().iter().filter(|p| p.set == s) {
                 let slot = p.def.equip_slot().map_or("", equip_slot_name);
                 let what = p.def.weapon_class().map_or(slot, |c| c.name());
                 let key = Key::NamedGear(p.def.id);

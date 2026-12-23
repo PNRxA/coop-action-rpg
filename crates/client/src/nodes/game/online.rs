@@ -150,6 +150,9 @@ pub(super) struct Failed {
     /// The code leads to a server with this key, and led to another one before: joining once more
     /// from here means that the player is fine with it.
     pub new_key: Option<Vec<u8>>,
+    /// The world is this dark, and the player has been told so: joining once more from here means that
+    /// they go in all the same.
+    pub dark: Option<u8>,
 }
 
 impl Failed {
@@ -160,6 +163,7 @@ impl Failed {
             cant_keep: false,
             password: false,
             new_key: None,
+            dark: None,
         }
     }
 
@@ -436,6 +440,7 @@ impl Game {
     /// The player sets out once more from a page that has just said so ([`Failed::new_key`]). It
     /// holds until they leave that page for good: the server may ask for a world or a password next.
     pub(super) fn online_note_agreed(&mut self) {
+        self.dusk_agreed = self.online.failed.as_ref().and_then(|f| f.dark);
         let before = self.online.agreed.take();
         self.online.agreed = self.online.failed.as_ref().and_then(|f| match &f.new_key {
             Some(key) => Some((f.trip.target.clone(), key.clone())),

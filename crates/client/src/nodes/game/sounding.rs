@@ -105,7 +105,10 @@ impl Game {
         s.sounding.cleared = false;
         s.sounding.t = 0.0;
         let rules = room.map(|r| r.scaling());
-        crate::logic::enemy_ai::set_room_rules(rules.as_ref());
+        match &rules {
+            Some(r) => crate::logic::enemy_ai::set_room_rules(Some(r)),
+            None => crate::logic::dusk::rule(zone),
+        }
         if let Some(r) = room {
             let s2 = r.scaling();
             godot_print!(

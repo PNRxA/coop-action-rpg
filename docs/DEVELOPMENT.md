@@ -154,8 +154,10 @@ in the editor while hosting: Lilypad keeps it loaded until the process ends.
 | Flag | Effect |
 | --- | --- |
 | `--hit-mul=6` | Multiply your damage. |
-| `--wear=1701,1727` | Wear these items (ids) from the start, `:N` for their item level (named gear: 1701-1729). |
+| `--wear=1701,1727` | Wear these items (ids) from the start, `:N` for their item level (named gear: 1701-1732). |
 | `--named-luck` | Every source of named gear brings a piece at the next try. |
+| `--dusk=2` | The solo world is this dark (0-3, [DUSK.md](DUSK.md)). |
+| `--dusk-ask=2@5` | After 5 seconds asks for the world to be this dark, as the page does, story or not. |
 | `--weapon=bow` | Wield the simplest weapon of a class (`bow`, `arbalest`, `sling`, `wisplamp`, `spindle`, `censer`, `hammer`...) or an item id, `:N` for its item level. |
 | `--companion=wickling:Pip:2:bow:7` | This companion is met and out from the start: id, then name, colour (0-3 or its name), accessory and bond level, each of which may be left out or empty (it stays as it was). A colour or accessory it isn't close enough for brings the bond it takes ([COMPANIONS.md](COMPANIONS.md)). |
 | `--shot-storm=96` | Keep about that many shots of all three ranged families in the air (perf scene `ranged-storm`). |

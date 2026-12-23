@@ -182,6 +182,8 @@ mini-coop|300||a mini-boss with three clients: a late joiner sees its bar and st
 rare-coop|240||a rare foe with three clients: everyone has the same one in the same place, late joiners and the next authority too; caught, both are paid; a rest makes an ordinary foe of it again
 mini-kept|300||a kept world whose server dies in the middle of a fight with a mini-boss: whole and asleep again after the restart, the same rare foe still stands in; beaten, it stays down over another restart
 named|300|core|named gear solo: every weapon's and armour piece's effect goes off in real fights (blade, hammer, bow, dagger, staff, focuses), the mini-boss that is a source brings its piece, which is in the save and heard of in the compendium after a restart
+dusk|300|core|a darker world alone: strays, Smouldering and Warding elites and their fire, the dark that falls at a boss and the piece it brings, the three dark pieces at work, a fall that costs a weak character nothing
+dusk-coop|240|core|a darker world on a server: only its founder sets it, everyone inside hears, whoever is too weak is told before they are let in, and it is still dark after a restart
 named-coop|300||named gear between friends: the Night Door's shell reaches a friend and its keeper takes a part of a friend's blow; both see each other's pieces at work and know them from then on
 mini-kill|300||a first win over a mini-boss whose reward is a title, the game killed before, between and after its two saves: a win that counts always has its title, and is paid once
 sounding|300||the Sounding solo: three fixed-seed dives (Pack Hunters, a shaft room, Squalls) from the well to a cleared fathom 6
@@ -1842,6 +1844,53 @@ stage_named() {
   grep -rq '"def": 1719' "$UD/characters_named-src" || fail "the piece is gone after a restart"
   for p in src src2; do no_errors "$D/$p.log" || fail "errors in $p"; done
   [ "$bad" = 0 ] || fail "$(paste -sd';' "$D/missing")"
+}
+
+stage_dusk() {
+  local pids=() p bad=0
+  # Every fight has its elites and strays, and flames on the floor; a wary bot meets both new kinds.
+  named_run zone $'\\[dusk\\] this world is at step 3\n\\[dusk\\] a stray \n elite e=[0-9]* Smouldering\n elite e=[0-9]* Warding\n\\[dusk\\] e=[0-9]* burns the floor' \
+    --bot --route= --fight --all-elite --zone=cinder_gate --dusk=3 & pids+=($!)
+  # A boss: the dark falls, and leaves what only it has.
+  named_run boss $'\\[dusk\\] the dark falls\n\\[named\\] found Candle Thief' \
+    --pilot --pilot-level=50 --pilot-gear=forged --pilot-sweep=900 --zone=shardcrown_arena --dusk=1 --named-luck --hit-mul=6 & pids+=($!)
+  # The three pieces.
+  named_run thief $'\\[named\\] stolen: ' --bot --route= --fight --all-elite --hit-mul=40 --zone=rootwound --dusk=1 --wear=1730:58 & pids+=($!)
+  named_run shadow $'\\[named\\] the long shadow e=' --pilot --pilot-level=30 --pilot-seed=3 --pilot-sweep=3000 --hit-mul=9 --zone=rootwound --wear=1731:30 & pids+=($!)
+  for p in "${pids[@]}"; do wait "$p" || bad=1; done
+  # Yesterday's Coat, and a fall that costs nothing. (Not with --invulnerable.)
+  gd --quit-after 200000 -- --solo --profile=dusk-weak --bot --route= --fight --respawn=8 --zone=rootwound --dusk=2 --wear=1732:20 >"$D/weak.log" 2>&1 &
+  p=$!
+  wait_log "$D/weak.log" "\[named\] back to where we stood" 900 || fail "the coat never took a blow back"
+  wait_log "$D/weak.log" "\[dusk\] a fall costs nothing here" 900 || fail "a weak character never fell for nothing"
+  stop_client "$p"
+  grep -q "Dropped .* coins" "$D/weak.log" && fail "a fall in a world too dark cost coins"
+  no_errors "$D/weak.log" || fail "errors in weak"
+  [ "$bad" = 0 ] || fail "$(paste -sd';' "$D/missing")"
+}
+
+stage_dusk-coop() {
+  start_server
+  local C=(--connect="$URL" --world=dim --zone=rootwound)
+  # Alpha makes the world, Bravo is in it when it gets dark, Carol comes too late and is too weak.
+  gd --quit-after 200000 -- "${C[@]}" --name=Alpha --profile=dusk-a --dusk-ask=2@14 >"$D/a.log" 2>&1 &
+  local A=$!
+  wait_log "$D/a.log" "zone welcome: zone=rootwound" || fail "Alpha did not get in"
+  gd --quit-after 200000 -- "${C[@]}" --name=Bravo --bot --route= --wait-for-party=9 --profile=dusk-b --dusk-ask=1@2 >"$D/b.log" 2>&1 &
+  local B=$!
+  wait_log "$D/b.log" "Only whoever made this world" 300 || fail "Bravo was not refused"
+  wait_log "$D/b.log" "\[dusk\] step 2 now" 600 || fail "Bravo did not hear of the dark"
+  wait_log "$D/a.log" "\[dusk\] step 2 now" || fail "Alpha did not hear of the dark"
+  gd --quit-after 3000 -- "${C[@]}" --name=Carol --profile=dusk-c >"$D/c.log" 2>&1
+  grep -q "rejected: Darker { step: 2 }" "$D/c.log" || fail "Carol was let in unwarned"
+  grep -q "connect screen: This world is dark now: Nightfall" "$D/c.log" || fail "Carol was not told why"
+  stop_client "$A"; stop_client "$B"
+  # The world stays dark while nobody is there, and over a restart of the server.
+  kill -TERM "$SERVER_PID"; wait "$SERVER_PID" 2>/dev/null
+  start_server
+  gd --quit-after 1500 -- "${C[@]}" --name=Bravo --bot --route= --profile=dusk-b >"$D/b2.log" 2>&1
+  grep -q "\[dusk\] this world is at step 2\|\[dusk\] step 2 now" "$D/b2.log" || fail "the dark was forgotten"
+  for l in a b c b2; do no_errors "$D/$l.log" || fail "errors in $l"; done
 }
 
 stage_named-coop() {

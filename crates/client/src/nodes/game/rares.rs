@@ -12,6 +12,7 @@ use godot::prelude::*;
 
 use super::{Game, Session};
 use crate::logic::balance::balance;
+use crate::logic::dusk;
 use crate::logic::enemy_ai::{EnemyDef, catalog, enemy_def, kind_id};
 use crate::logic::math::V2;
 use crate::logic::minis::{self, Spot};
@@ -98,17 +99,24 @@ impl Game {
     pub(super) fn rare_afresh(&mut self, s: &mut Session) {
         let spots = self.rare_spots(s, |_| true);
         let forced = self.opts.rare.as_deref().and_then(|k| catalog().by_name(k));
-        let changes = minis::recast(&spots, |open| match forced {
-            Some(k) if k.is_rare() => open.first().map(|at| (*at, k)),
-            _ => self.rare_dice(s, open),
-        });
+        let seed = Self::rare_seed(s);
+        let changes = minis::recast(
+            &spots,
+            |open| match forced {
+                Some(k) if k.is_rare() => open.first().map(|at| (*at, k)),
+                _ => self.rare_dice(s, open),
+            },
+            |p| dusk::stray(dusk::now(), seed, p.id, p.ordinary),
+        );
         self.rare_apply(s, changes);
     }
 
     /// Authority: a rest has called the zone's fallen back (none has returned yet).
     pub(super) fn rare_rested(&mut self, s: &mut Session) {
         let spots = self.rare_spots(s, |e| e.brain().rest_pending());
-        let changes = minis::recast(&spots, |open| self.rare_dice(s, open));
+        let seed = Self::rare_seed(s);
+        let stray = |p: &Spot| dusk::stray(dusk::now(), seed, p.id, p.ordinary);
+        let changes = minis::recast(&spots, |open| self.rare_dice(s, open), stray);
         godot_print!(
             "[rare] rest {} in {}: {} change(s)",
             s.enc.rests,
@@ -132,6 +140,8 @@ impl Game {
             }
             if enemy_def(kind).is_rare() {
                 godot_print!("[rare] {} stands in at e={}", enemy_def(kind).key, id.0);
+            } else if self.ordinary(s, id).is_some_and(|(k, ..)| k != kind) {
+                godot_print!("[dusk] a stray {} at e={}", enemy_def(kind).key, id.0);
             } else {
                 godot_print!("[rare] e={} is a {} again", id.0, enemy_def(kind).key);
             }
@@ -146,13 +156,69 @@ impl Game {
         let Some(mut root) = s.zone.root.clone() else {
             return false;
         };
-        let level = balance().zone_level(&s.zone.zone_id);
+        let level = dusk::foe_level(&s.zone.zone_id);
         let e =
             super::travel::spawner_enemy(s.zone.zone(), &mut root, level, id, kind, &spawn, home);
         if let Some(mut old) = s.enemies.insert(id, e) {
             old.queue_free();
         }
         true
+    }
+
+    /// Every foe of the zone is built anew, whole and in its place, as strong as the world is now
+    /// (docs/DUSK.md). Nobody has told us of any of them, as in a fresh zone.
+    pub(super) fn rare_all_anew(&mut self, s: &mut Session) {
+        let zone = s.zone.zone().clone();
+        for i in 0..zone.enemy_spawners().len() {
+            let id = EntityId(i as u32);
+            if let Some((kind, ..)) = self.ordinary(s, id) {
+                self.rare_recast(s, id, kind);
+            }
+        }
+        let Some(mut root) = s.zone.root.clone() else {
+            return;
+        };
+        if let Some(mut old) = s.enemies.remove(&EntityId(minis::MINI_ID)) {
+            old.queue_free();
+        }
+        self.mini_place(s, &zone, &mut root);
+        // World events have a pool of their own; one under way keeps its foes.
+        let pool: Vec<EntityId> = s
+            .enemies
+            .keys()
+            .copied()
+            .filter(|id| super::coop_event::is_pool_id(*id))
+            .collect();
+        if pool.iter().all(|id| !s.enemies[id].bind().alive()) {
+            for id in pool {
+                if let Some(mut old) = s.enemies.remove(&id) {
+                    old.queue_free();
+                }
+            }
+            if let Some((mut old, _)) = s.coop.wev.beacon.take() {
+                old.queue_free();
+            }
+            self.wev_build_pool(s, &mut root);
+        }
+    }
+
+    /// The zone's mini-boss, asleep in its place (docs/MINIBOSSES.md).
+    pub(super) fn mini_place(&mut self, s: &mut Session, zone: &ZoneDef, root: &mut Gd<Node2D>) {
+        let forced = self.mini_forced(zone);
+        if let Some((kind, home)) = forced.as_ref().or(zone.miniboss.as_ref())
+            && let Some(kind_id) = kind_id(kind)
+        {
+            let mut e = crate::nodes::enemy::EnemyNode::new_alloc();
+            root.add_child(&e);
+            let eid = EntityId(minis::MINI_ID);
+            let info = crate::nodes::enemy::SpawnInfo {
+                level: dusk::foe_level(&zone.id),
+                ..Default::default()
+            };
+            e.bind_mut().setup(eid, kind_id, *home, info);
+            e.bind_mut().set_bounds(16.0, zone.pixel_size().x - 16.0);
+            s.enemies.insert(eid, e);
+        }
     }
 
     /// A snapshot of a spawner's foe of another kind than ours: ours is built anew. Called for every
@@ -171,7 +237,8 @@ impl Game {
             return false;
         };
         let ordinary = self.ordinary(s, id).is_some_and(|(k, ..)| k == kind);
-        let anew = (ordinary || def.is_rare()) && self.rare_recast(s, id, kind);
+        let anew =
+            (ordinary || def.is_rare() || dusk::may_stray(def)) && self.rare_recast(s, id, kind);
         if anew {
             godot_print!("[rare] e={} is a {} (seen)", id.0, def.key);
         }

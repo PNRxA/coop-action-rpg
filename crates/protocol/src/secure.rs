@@ -645,6 +645,7 @@ mod tests {
             store: StoreInfo::default(),
             who: Default::default(),
             proof: proof.map(Box::new),
+            dusk: 0,
         })
     }
 

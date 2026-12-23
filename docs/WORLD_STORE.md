@@ -58,7 +58,7 @@ With `--no-store` nothing is: a world is gone when its last player leaves.
   ([ARCHITECTURE.md](ARCHITECTURE.md#entrances)).
 - The founder is the first player with a key, except on a server for one world (`OnlyWorld`): there it is
   the host, named when the world is made, whoever comes first. A password in a `Hello` sets nothing there; the host does so
-  with `ClientMsg::LockWorld`.
+  with `ClientMsg::LockWorld`. The founder also sets how dark the world is (`Core::dusk`, [DUSK.md](DUSK.md)).
 - **Server and world have keys too.** The server's comes from the secret in `server.json`; a world's is in its
   `core.json`, so it goes wherever the folder goes, also into backups. In `Welcome::proof` both sign the
   same connection. A client knows a world by that key, never by `world_id`, which every visitor knows.

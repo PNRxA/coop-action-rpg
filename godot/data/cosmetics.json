@@ -606,6 +606,24 @@
    ]
   },
   {
+   "id": "cape_36",
+   "slot": "Cape",
+   "variant": 36,
+   "name": "Long Shadow",
+   "category": "back",
+   "source": {
+    "kind": "named",
+    "item": 1731
+   },
+   "hint": "Named gear: bosses in a darkened world",
+   "thumb": 404,
+   "dyes": [
+    "inkwash",
+    "quartzlight",
+    "lantern_gold"
+   ]
+  },
+  {
    "id": "body_01",
    "slot": "Body",
    "variant": 1,
@@ -2178,6 +2196,24 @@
     "sand",
     "cocoa",
     "shell_bone"
+   ]
+  },
+  {
+   "id": "top_54",
+   "slot": "Top",
+   "variant": 54,
+   "name": "Yesterday's Coat",
+   "category": "top",
+   "source": {
+    "kind": "named",
+    "item": 1732
+   },
+   "hint": "Named gear: bosses in a darkened world",
+   "thumb": 405,
+   "dyes": [
+    "cornflower",
+    "lavender",
+    "lantern_gold"
    ]
   },
   {
@@ -4748,6 +4784,24 @@
     "teal",
     "coral",
     "buttercup"
+   ]
+  },
+  {
+   "id": "headgear_55",
+   "slot": "Headgear",
+   "variant": 55,
+   "name": "Candle Thief",
+   "category": "head",
+   "source": {
+    "kind": "named",
+    "item": 1730
+   },
+   "hint": "Named gear: bosses in a darkened world",
+   "thumb": 403,
+   "dyes": [
+    "indigo",
+    "sand",
+    "lantern_gold"
    ]
   },
   {

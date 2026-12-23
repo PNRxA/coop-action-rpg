@@ -645,7 +645,7 @@ impl Lighting {
             }
             self.statics.push(s);
         }
-        self.base_ambient = biome_ambient(zone.biome, zone.start);
+        self.set_ambient_of(zone);
         self.ambient = self.target_ambient();
         let q = if super::prefs::ambient() {
             self.quality
@@ -710,6 +710,17 @@ impl Lighting {
             self.dip = 1.0;
         }
         self.mood = mood;
+    }
+
+    /// The zone's own light, less in a darker world (docs/DUSK.md).
+    pub fn set_ambient_of(&mut self, zone: &ZoneDef) {
+        let c = biome_ambient(zone.biome, zone.start);
+        let left = if crate::logic::dusk::reaches(&zone.id) {
+            crate::logic::dusk::step(crate::logic::dusk::now()).light
+        } else {
+            1.0
+        };
+        self.base_ambient = Color::from_rgba(c.r * left, c.g * left, c.b * left, c.a);
     }
 
     fn target_ambient(&self) -> Color {

@@ -6,7 +6,7 @@ traded. Rules and numbers live in `crates/client/src/logic/named/` (tested witho
 
 ## Landing 1: named gear
 
-- **29 pieces** (ids 1701-1729): one weapon for each of the 14 classes, 15 pieces of armour (four hats, four coats, three
+- **29 pieces** (ids 1701-1729; three more, 1730-1732, only in darker worlds): one weapon for each of the 14 classes, 15 pieces of armour (four hats, four coats, three
   pairs of legs, four capes). Each has **one effect** that changes how one fights, one line of flavour, a look of its
   own (also in the dressing room) and **one source**.
 - **5 sets** of three pieces of armour and two or three weapons, any one of which counts. Two pieces and four pieces
@@ -25,13 +25,8 @@ traded. Rules and numbers live in `crates/client/src/logic/named/` (tested witho
 
 ## Landing 2: a darker world
 
-- The world's owner, after the main story, may set the world to one of three steps of **dusk** (0: the usual world),
-  and back. The server keeps it, refuses it while anybody fights, and tells everybody. Solo worlds have it in the save.
-- Each step raises the foes' level where it is lower, and **changes how they fight**: new elite kinds, foes from other
-  places among the usual ones, bosses with one more thing to watch. Not only health.
-- Named gear drops more often with each step; a few pieces and looks only come from there.
-- Whoever joins below its strength is told before they enter, and loses nothing by it: no coins on death there.
-- The story, quests, gates and everybody's records stay as they are.
+- The world's owner, after the main story, may set the world to one of three steps of dusk, and back: stronger foes that
+  fight differently, better odds, three pieces found nowhere else. As built: [DUSK.md](DUSK.md).
 
 ## Left out, on purpose
 
@@ -107,3 +102,13 @@ traded. Rules and numbers live in `crates/client/src/logic/named/` (tested witho
 | 1727 | Moth-Eaten Duster | top | Dashing through a foe cuts it (40%). | the Sounding |
 | 1728 | Quick Goodbyes | bottom | Dash through a foe and you may dash again at once. | Kilnwraith |
 | 1729 | Stand-In | cape | When you are hit, a stand-in takes your place for 2 seconds and foes go for it. It needs 12 seconds to dress again. | The Ferrymaster |
+
+### Only in darker worlds
+
+These belong to no set.
+
+| Id | Piece | | Effect | Source |
+| --- | --- | --- | --- | --- |
+| 1730 | Candle Thief | head | When an elite falls near you, you take what made it one: its shell, haste or cover for 8 seconds, or its fire goes off among the others. | any act's boss, Dusk or darker |
+| 1731 | Long Shadow | cape | A blow of yours that fells a foe goes on: the next one within 5 tiles takes 60% of it. | any act's boss, Nightfall or darker |
+| 1732 | Yesterday's Coat | top | A blow that would cost you 25% of your health or more doesn't: you are where you stood 2 seconds ago. It needs 20 seconds for the next. | any act's boss, Moonless or darker |

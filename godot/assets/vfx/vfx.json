@@ -404,6 +404,24 @@
     "loop": false,
     "note": "A waypoint or shrine wakes."
   },
+  "dusk_fall": {
+    "cell": [
+      80,
+      80
+    ],
+    "anchor": [
+      40,
+      40
+    ],
+    "frames": 4,
+    "fps": 16,
+    "loop": true,
+    "rows": {
+      "fuse": 0,
+      "burst": 1
+    },
+    "note": "a darkened world's fall, radius 34: fuse = warning, burst = blow"
+  },
   "enemy_spawn": {
     "cell": [
       48,
@@ -988,6 +1006,34 @@
     "loop": false,
     "note": "ring along the ground, radius 48; anchor = its middle on the floor"
   },
+  "named_reach": {
+    "cell": [
+      48,
+      16
+    ],
+    "anchor": [
+      1,
+      15
+    ],
+    "frames": 6,
+    "fps": 14,
+    "loop": false,
+    "note": "a shadow's hand along the floor, facing right; anchor = its start on the floor"
+  },
+  "named_rewind": {
+    "cell": [
+      32,
+      40
+    ],
+    "anchor": [
+      16,
+      38
+    ],
+    "frames": 8,
+    "fps": 14,
+    "loop": false,
+    "note": "somebody vanishes, or is back: folds into a line; anchor = feet"
+  },
   "named_shade": {
     "cell": [
       48,
@@ -1043,6 +1089,20 @@
     "fps": 5,
     "loop": true,
     "note": "a coat on a hat-stand that foes mistake for you; anchor = its foot"
+  },
+  "named_theft": {
+    "cell": [
+      24,
+      24
+    ],
+    "anchor": [
+      12,
+      12
+    ],
+    "frames": 7,
+    "fps": 14,
+    "loop": false,
+    "note": "a flame plucked off and drawn into a dark spark"
   },
   "named_wings": {
     "cell": [

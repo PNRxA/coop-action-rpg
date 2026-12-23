@@ -2,6 +2,9 @@
 hollow in the middle, so nobody's wind-up is hidden. Lilac = an afterimage, straw and paper = feathers, tags and
 slips, brass and lantern gold = bells, knockers and doors.
 
+The last five are a darkened world's own: ink blue, plum and moonlight. Four belong to the pieces 1730-1732;
+`dusk_fall` is hostile and says so by its shape (straight-edged teeth and shards, as in fx_combat.blast_*).
+
 Areas reach their hit radius in the strongest frame with their bright edge and never promise more."""
 from __future__ import annotations
 
@@ -11,12 +14,16 @@ import artkit as kit
 from artkit import BONE, CRIMSON, EMBER, GOLD, INK, NAVY, STONE, TEAL, WOOD
 from redraw import fx_kit as fx
 from redraw.fx_ability_kit import (R, SMEAR, VEIL, curve, dot, entry, lit, petal, rim, stroke, sweep)
+from redraw.fx_combat import BLAST, TEETH, scaled, spikes
 
 DUST = fx.DUST
 LILAC = kit.ramp("251c46", "4a3c78", "7c69b0", "ae9ad6", "d8c8ee", "f8f0ff")       # the dusk's own light
 PAPER = kit.ramp("33283c", "7e6c72", "b9a38c", "e2cfa8", "f1e4c2", "fbf6e2")
 PEARL = kit.ramp("22243a", "586682", "94a8a8", "c6d6c8", "e2eada", "fbfff0")
 COPPER = kit.ramp("3a1a30", "74322f", "b5533a", "e4894a", "fbc07a", "ffecc0")
+
+MOON = kit.ramp("141a3c", "2c3c78", "5270b4", "8cb0e0", "c4def6", "f4fbff")        # moonlight on ink
+PLUM = kit.ramp("1c1030", "3c1f52", "643078", "93509c", "c88cc4", "f2ccec")
 
 
 def tones(ramp, first="0"):
@@ -401,6 +408,144 @@ def hold(s, f):
     s.rgba[0], s.rgba[-1] = 0, 0
 
 
+# --- a darkened world ------------------------------------------------------------------------
+def rewind(s, f):
+    """Somebody, drawn in one cold line, folds shut like a page; the clock behind them runs down with it."""
+    k = (1.0, .82, .56, .3, 0, 0, 0, 0)[f]                 # how wide the page still is
+    cx, foot = 16, 38
+    r = (15, 15, 14.5, 13.5, 11, 8, 4.5, 0)[f]
+    if r:                                                  # the ring unwinds from the top, against the clock
+        left = (360, 320, 275, 225, 180, 140, 110)[f]
+        s.put(sweep(s, cx, 21, r, -90 - (360 - left), -90 - 360, 1, .5), MOON[2])
+        for h in range(4) if f < 5 else ():
+            if h * 90 <= left - (0 if f else 1):
+                a, b = kit.polar(cx, 21, r - 1, -90 + h * 90), kit.polar(cx, 21, r - 4, -90 + h * 90)
+                s.put(s.line(a, b), MOON[3])
+    if k:
+        def p(*pts):
+            return s.poly([(cx + .5 + x * k, y) for x, y in pts])
+        body = (s.ell(cx + .5, 10.5, max(5 * k, 1), 5) | p((-1.6, 14), (1.6, 14), (1.6, 18), (-1.6, 18))
+                | p((-5, 17), (5, 17), (4, 21), (3.2, 27), (-3.2, 27), (-4, 21))
+                | p((4, 17), (6.4, 18.5), (8.6, 27.5), (6.4, 28.5), (3.6, 21)) | p((-4, 17), (-6.4, 18.5), (-8.6, 27.5), (-6.4, 28.5), (-3.6, 21))
+                | p((-3.4, 26), (.4, 26), (-2.4, foot), (-6.4, foot)) | p((3.4, 26), (-.4, 26), (2.4, foot), (6.4, foot)))
+        s.rgba[R.dilate(body)] = 0
+        s.put(body, fx.a(MOON[1], SMEAR))
+        s.put(rim(body), MOON[3])
+        s.put(rim(body) & lit(body), MOON[5 if f else 4])
+        return
+    top, low = {4: (5, 38), 5: (11, 33), 6: (17, 26), 7: (20, 22)}[f]
+    if f < 7:
+        s.put(s.rect(cx - 1, top + 3, cx + 1, low - 3), MOON[3 if f < 6 else 2])
+    s.put(s.rect(cx, top, cx, low), MOON[5])
+    if f == 7:
+        fx.glint(s, cx, 21, 2, MOON)
+    elif f == 6:
+        s.put(s.rect(cx, 20, cx, 22), GOLD[4])
+
+
+def reach(s, f):
+    """A hand's shadow with nobody's hand to throw it. It lies along the floor and is longer than it can be."""
+    if f == 5:
+        for x0, x1, t in ((12, 20, 2), (24, 34, 3), (38, 43, 2)):
+            s.put(s.rect(x0, 14, x1, 14), MOON[0])
+            s.put(s.rect(x0 + 1, 13, x1 - 1, 13), fx.a(MOON[t], SMEAR))
+        return
+    wrist = (4, 13, 22, 29, 30)[f]
+    start = (1, 1, 1, 2, 9)[f]                             # the far end lets go last
+    tips = (((9, 9), (11, 12), (10, 14)), ((11, 5), (14, 9), (13, 14)), ((11, 4), (15, 8), (14, 14)), ((11, 3), (16, 8), (15, 14)),
+            ((9, 8), (12, 11), (9, 14)))[f]
+    m = s.poly([(start, 15), (start + 6, 13.4), (wrist + 1, 11.6), (wrist + 1, 15)]) | s.ell(wrist + 4, 12.2, 4, 2.9)
+    for x, y in tips:                                      # three fingers, long and pointed, and a thumb
+        m |= s.poly([(wrist + 4, y * .3 + 7.4), (wrist + x + .6, y - .4), (wrist + x + .6, y + .6), (wrist + 5, y * .3 + 10.4)])
+    tx, ty = ((3, 8), (3, 5), (2, 4), (3, 4), (5, 7))[f]
+    m |= s.poly([(wrist + 1, 11), (wrist + tx - .6, ty), (wrist + tx + .6, ty), (wrist + 5, 11)])
+    m[15:] = False
+    s.put(m, MOON[0])
+    s.put(R.dilate(m) & ~m & s.rect(0, 0, 47, 14) & (R.shift(m, 0, -1) | R.shift(m, 1, 0)), MOON[3] if f < 4 else MOON[2])
+    s.put(s.rect(start, 15, wrist + 6, 15), MOON[1])
+
+
+FLAME = (["...4...", "..44...", "..454..", ".3454..", ".34554.", ".34554.", "..344.."],
+         ["....4..", "...44..", "...54..", "..354..", ".3454..", ".3554..", "..34..."])
+
+
+def theft(s, f):
+    """Pinched off its wick between two fingers of nothing."""
+    wick, thief = (7, 19), (15, 8)
+    s.put(s.rect(wick[0] - 1, 20, wick[0] + 1, 22), fx.a(PAPER[3], SMEAR if f > 4 else 255) if f < 6 else fx.a(PAPER[3], VEIL))
+    if f < 6:
+        s.put(s.rect(wick[0], 18, wick[0], 19), INK)
+    if f < 2:
+        s.stamp(FLAME[f], 4 + f, 11 - f, tones(EMBER))
+    elif f < 5:                                            # it comes away, thins and is wound in
+        path = curve(wick, (8, 14), (11, 12), (14, 11), thief, steps=10)
+        a, b, w = {2: (.1, .6, 4), 3: (.4, .92, 3.6), 4: (.7, 1, 2.6)}[f]
+        p = path[int(len(path) * a):int(len(path) * b)]
+        s.put(stroke(s, p, w, .7), EMBER[3])
+        s.put(stroke(s, p[2:], w * .45, .7), GOLD[4])
+        s.put(s.rect(7, 16 - f, 7, 17 - f // 2), fx.a(LILAC[2], SMEAR))        # a thread of smoke from the wick
+    size = (0, 3, 4, 5, 6, 5, 3)[f]
+    if size:
+        def dark(r):
+            x, y = thief
+            pts = [q for d in range(0, 360, 90) for q in (kit.polar(x + .5, y + .5, r, d - 90), kit.polar(x + .5, y + .5, r * .46, d - 45))]
+            return s.poly(pts)
+        m = dark(size)
+        s.put(R.dilate(m) & ~m, MOON[3] if f in (3, 4) else MOON[2])
+        s.put(m, PLUM[0])
+        if f in (3, 4, 5):
+            s.put(s.rect(thief[0], thief[1] - (f == 4), thief[0] + (f == 4), thief[1]), EMBER[4] if f < 5 else EMBER[3])
+
+
+def cold_star(s, x, y, size):
+    s.put(spikes(s, x, y, [(d, size if d % 90 == 0 else size * .5) for d in range(-90, 270, 45)], size * .34), MOON[3])
+    s.put(spikes(s, x, y, [(d, size * .7 if d % 90 == 0 else size * .3) for d in range(-90, 270, 45)], size * .24), MOON[5])
+
+
+def fall_fuse(s, f):
+    """The warning: the edge of the danger burns cold and stays; the ink inside it closes in, and a star comes down."""
+    bite = (4, 8, 12, 15)[f]
+    body, edge, hot = R.empty(80, 80), R.empty(80, 80), R.empty(80, 80)
+
+    def at(r, d):
+        return kit.polar(40, 40, r, d)
+    for i, (d0, d1) in enumerate(TEETH):
+        step = (d1 - d0) / 3
+        deep = [31 - bite * (1 if k == i % 3 else .55) for k in range(3)]
+        body |= s.poly([at(34.4, d0 + step * k) for k in range(4)]
+                       + [p for k in (2, 1, 0) for p in (at(30, d0 + step * (k + .9)), at(deep[k], d0 + step * (k + .5)))] + [at(30.5, d0 + 1)])
+
+        def band(r0, r1, cut):
+            return s.poly([at(r0, d0 + cut + (d1 - d0 - 2 * cut) * k / 4) for k in range(5)]
+                          + [at(r1, d1 - cut - (d1 - d0 - 2 * cut) * k / 4) for k in range(5)])
+        edge |= band(34.4, 31.6, 0)
+        hot |= band(34.4, 33, 5)
+    s.put(R.dilate(body) & ~body, INK)
+    s.put(body, PLUM[1])
+    s.put(rim(body), PLUM[3])                              # so the teeth show on a black floor too
+    s.put(edge & body, MOON[3])
+    s.put(hot & body, MOON[4 if f in (0, 3) else 5])
+    y = (15, 22, 29, 36)[f]
+    s.put(s.poly([(38.5, y), (40.5, y - 14 - f * 2), (42.5, y)]), fx.a(MOON[2], SMEAR))
+    s.put(s.rect(40, y - 9 - f, 40, y), MOON[4])
+    cold_star(s, 40.5, y, (4.5, 5.5, 6.5, 7.5)[f])
+
+
+def fall_burst(s, f):
+    """The blow: a straight-edged star of plum and ink that fills the ring, cold along its edge."""
+    turn, k = ((0, 1.0), (4, .92), (0, .97), (-4, .92))[f]
+    tips = [(d + turn * (i % 2), r if r == 34 else r * k) for i, (d, r) in enumerate(BLAST)]
+    mids = [(d, r * (.80 if (i // 2 + f) % 2 else .70)) for i, (d, r) in enumerate(tips)]
+    whole = spikes(s, 40, 40, tips, 22)
+    fx.edged(s, whole, PLUM[2], INK)
+    s.put(rim(whole), MOON[3])
+    s.put(spikes(s, 40, 40, mids, 17), MOON[1])
+    s.put(spikes(s, 40, 40, scaled(mids, .78), 12), MOON[0])
+    s.put(spikes(s, 40, 40, scaled(mids[::2], .62), 8), PLUM[3])
+    s.put(spikes(s, 40, 40, scaled(mids[::2], .48), 5.5), MOON[4])
+    s.put(spikes(s, 40, 40, scaled(mids[::2], .30), 3.5), MOON[5])
+
+
 VFX = {
     "named_shade": dict(cell=(48, 48), anchor=(24, 46), fps=6, loop=True, draw=shade,
                         note="an afterimage that stays and fights; anchor = feet, like the doll"),
@@ -420,4 +565,10 @@ VFX = {
     "named_drop": entry((16, 64), (8, 63), 6, 8, True, "behind a named piece on the ground; anchor = bottom centre", drop),
     "named_hold": entry((32, 14), (16, 7), 4, 14, True, "under a foe held in the air", hold),
     "named_mend": entry((208, 208), (104, 104), 6, 12, False, "a bell rung once: warm wave, radius 96", mend),
+    "named_rewind": entry((32, 40), (16, 38), 8, 14, False, "somebody vanishes, or is back: folds into a line; anchor = feet", rewind),
+    "named_reach": entry((48, 16), (1, 15), 6, 14, False, "a shadow's hand along the floor, facing right; anchor = its start on the floor",
+                         reach),
+    "named_theft": entry((24, 24), (12, 12), 7, 14, False, "a flame plucked off and drawn into a dark spark", theft),
+    "dusk_fall": entry((80, 80), (40, 40), 4, 16, True, "a darkened world's fall, radius 34: fuse = warning, burst = blow",
+                       lambda s, f, row: (fall_fuse if row == "fuse" else fall_burst)(s, f), rows=("fuse", "burst")),
 }

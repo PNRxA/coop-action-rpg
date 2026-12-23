@@ -437,7 +437,7 @@ fn elites_are_tougher_and_shields_absorb_hits() {
 fn elites_of(session: u32, zone: u32) -> Vec<Elite> {
     let t = &catalog().elite;
     (0..40)
-        .map(|e| t.roll(defs::elite_roll(session, zone, e, 0), 1, false))
+        .map(|e| t.roll(defs::elite_roll(session, zone, e, 0), 1, false, 0))
         .collect()
 }
 
@@ -486,7 +486,7 @@ fn the_session_leaves_the_elite_chance_alone() {
             let hits = (0..n)
                 .filter(|i| {
                     let seed = defs::elite_roll(session, 99 + i / 40, i % 40, 0);
-                    t.roll(seed, players, false).is_elite()
+                    t.roll(seed, players, false, 0).is_elite()
                 })
                 .count();
             let got = hits as f32 / n as f32;
@@ -498,7 +498,7 @@ fn the_session_leaves_the_elite_chance_alone() {
         }
         // Placed elites stay elites.
         assert!((0..200).all(|i| {
-            t.roll(defs::elite_roll(9, i, i, 0), players, true)
+            t.roll(defs::elite_roll(9, i, i, 0), players, true, 0)
                 .is_elite()
         }));
     }

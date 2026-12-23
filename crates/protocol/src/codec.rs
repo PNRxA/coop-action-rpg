@@ -97,8 +97,8 @@ mod tests {
     fn the_handshake_changes_only_with_the_version() {
         use sha2::Digest;
         const PINNED: (u16, &str) = (
-            28,
-            "7460bdf307c343afb47c54a627fe7c80765b22e58899373e8d68a6ac8c285ae0",
+            29,
+            "de92f2d8ec5b590e3b6fdd7ab9c857399590e916479df1da224fed76e7d77d04",
         );
         let key = PlayerKey([3; 32]);
         let t = Transcript::of(b"hello", b"prove");
@@ -118,6 +118,7 @@ mod tests {
                         kind: Binding::JOIN_CODE,
                         bytes: vec![1, 2],
                     },
+                    dusk: 1,
                 },
             }),
             encode(&ServerMsg::Prove {
@@ -143,6 +144,7 @@ mod tests {
                     server: HostKey([1; 32]).sign(secure::Role::Server, &t),
                     world: Some(HostKey([2; 32]).sign(secure::Role::World, &t)),
                 })),
+                dusk: 2,
             })),
         ] {
             let f = f.unwrap();
@@ -480,6 +482,20 @@ mod tests {
             layout: None,
             reason: 2,
         });
+        roundtrip(ServerMsg::Dusk {
+            step: 2,
+            by: "Ada".into(),
+        });
+        for why in [
+            DuskRefusal::NotYours,
+            DuskRefusal::Fight { name: "Bo".into() },
+            DuskRefusal::NotKept,
+        ] {
+            roundtrip(ServerMsg::DuskRefused(why));
+        }
+        roundtrip(ServerMsg::Rejected(RejectReason::Darker { step: 1 }));
+        roundtrip(ClientMsg::SetDusk { step: 3 });
+        roundtrip(ClientMsg::Fighting(true));
         roundtrip(ServerMsg::WorldPage(WorldPage {
             players: vec![KnownPlayer {
                 name: "Ann".into(),
@@ -508,6 +524,7 @@ mod tests {
                     kind: Binding::JOIN_CODE,
                     bytes: vec![1, 2],
                 },
+                dusk: 1,
             },
         });
         stored_world_messages_roundtrip();
@@ -688,6 +705,7 @@ mod tests {
                     world: Some(HostKey([2; 32]).sign(secure::Role::World, &t)),
                 })
             }),
+            dusk: 3,
         }));
         roundtrip(ServerMsg::Rejected(RejectReason::WrongWay));
         roundtrip(ServerMsg::Rejected(RejectReason::VersionMismatch {
