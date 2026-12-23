@@ -73,6 +73,7 @@ pub(super) const COMMANDS: &[Command] = &[
         Spec::new("online", Section::Network, "Your world online for friends: how it stands, who is in, and what the hosting window can do")
             .args(&[opt("do", Kind::Word(ONLINE)), opt("arg", Kind::Text)])
             .harmless()
+            .anywhere()
             .more("status; code: another one; remove NAME, ban NAME (and another code); close and open: for new guests; seats N; dev on|off: whether the guests' developer commands count; retry; stop. It never prints the code.")
             .examples(&["online", "online remove Bryn", "online stop"]),
         online_cmd,

@@ -1833,6 +1833,10 @@ impl Game {
             }
             NetEvent::Disconnected(reason) => {
                 godot_print!("[net] disconnected: {reason}");
+                if s.net.is_none() {
+                    // (Said already: the host removed us, and hung up behind it.)
+                    return;
+                }
                 if self.net_refusal.is_some() {
                     // Refused: the connect screen says why (no "playing offline").
                     return;

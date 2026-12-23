@@ -95,7 +95,11 @@ impl Game {
         godot_print!(
             "[net] connecting to {} world '{}'",
             trip.target.log(),
-            normalize_world_code(code_of(&trip.world))
+            match code_of(&trip.world).trim() {
+                // (By code: whichever is there.)
+                "" => String::new(),
+                code => normalize_world_code(code),
+            }
         );
         if let Target::Code(code) = &trip.target
             && let Err(t) = self.online_seek(code)
