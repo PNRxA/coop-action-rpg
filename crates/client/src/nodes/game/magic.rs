@@ -114,12 +114,8 @@ pub(super) struct MagicSession {
     friends: HashMap<PlayerId, Friend>,
     /// Foes we limned (seconds we count it as ours).
     mine: HashMap<EntityId, f32>,
-    /// Seconds left of every limned foe's light, as last seen.
-    lit: HashMap<EntityId, f32>,
     /// Authority: foes that can't be limned again yet (session time).
     rest: HashMap<EntityId, f32>,
-    /// Limned foes' lights struck out while we watched, and those that were ours.
-    struck: u32,
     fx: Gd<MagicFx>,
     hud: GlowHud,
     /// Test bot: next look, the aim, casts so far, getting away.
@@ -154,9 +150,7 @@ impl MagicSession {
             bites: HashMap::new(),
             friends: HashMap::new(),
             mine: HashMap::new(),
-            lit: HashMap::new(),
             rest: HashMap::new(),
-            struck: 0,
             fx,
             hud: GlowHud::new(layer),
             bot_t: 0.0,
@@ -244,6 +238,11 @@ impl MagicSession {
         }
     }
 
+    /// A made-up glow for the UI tour, which stays as it is.
+    pub(super) fn tour_glow(&mut self, cur: f32, dark: f32) {
+        self.focus.glow.pretend(cur, dark);
+    }
+
     /// The developer cheat `infinite`: it never goes out.
     pub(super) fn refill(&mut self) {
         let g = &mut self.focus.glow;
@@ -289,7 +288,11 @@ impl Game {
         }
         // The left mouse button casts at the pointer.
         let was_mouse = s.magic.mouse;
-        let mouse = live && Input::singleton().is_mouse_button_pressed(MouseButton::LEFT);
+        // (Not a click on a developer tool, which leaves the game running, nor during a fade.)
+        let mouse = live
+            && !self.dev_tool_open()
+            && !s.zone.fade_active()
+            && Input::singleton().is_mouse_button_pressed(MouseButton::LEFT);
         let (on_floor, facing, chest, pointer) = {
             let p = s.player.bind();
             let pointer = mouse.then(|| lv(s.player.get_global_mouse_position()));
@@ -473,6 +476,7 @@ impl Game {
             && let Some(w) = &mut s.magic.wisp
         {
             w.home = true;
+            godot_print!("[magic] wisp home from=({:.0},{:.0})", w.pos.x, w.pos.y);
         }
         if let Some((strength, bright)) = e.special {
             self.magic_special(s, class, def, strength, bright);
@@ -567,7 +571,8 @@ impl Game {
     ) -> Option<(Bolt, Option<u32>)> {
         let f = &def.focus;
         let grip = scene.feet + ranged::muzzle(aim, scene.facing);
-        let mut b = Bolt::new(class, scene.chest, aim * f.speed, reach)?;
+        let speed = magic::throw_speed(class, f, reach);
+        let mut b = Bolt::new(class, scene.chest, aim * speed, reach)?;
         // Against a wall: from the chest, never from inside the rock or beyond it.
         let blocked = [0.35, 0.7, 1.0].into_iter().any(|k| {
             b.f.pos = scene.chest.lerp(grip, k);
@@ -582,7 +587,7 @@ impl Game {
             }
             None => aim,
         };
-        b.f.vel = dir * f.speed;
+        b.f.vel = dir * speed;
         Some((b, bent.map(|a| a.id)))
     }
 
@@ -739,10 +744,9 @@ impl Game {
                 s.magic.wisp = None;
                 Self::magic_burst_look(s, at);
                 let r = sp.radius.max(8.0);
+                let solids = Self::magic_solids(s, at, r + 8.0);
                 for (id, body) in self.magic_bodies(s) {
-                    if ability::circle_hits_rect(at, r, &body)
-                        && magic::sees(at, &body, &s.level.solids)
-                    {
+                    if ability::circle_hits_rect(at, r, &body) && magic::sees(at, &body, &solids) {
                         hit(self, s, id, pct, body.center() - at, body.center(), None);
                     }
                 }
@@ -785,14 +789,25 @@ impl Game {
                 for sm in &lit {
                     Self::magic_flare_look(s, sm.pos);
                 }
+                // Everyone it catches burns (`abilities.json`).
+                let burn = sp
+                    .status
+                    .as_ref()
+                    .and_then(|st| ability::resolve_status(st, s.kit.caster.attack, &s.kit.relics))
+                    .map(|st| super::kit::to_hit_status(st, 1));
                 let r = sp.radius.max(8.0);
+                let solids: Vec<Vec<Rect>> = lit
+                    .iter()
+                    .map(|sm| Self::magic_solids(s, sm.pos, r + 24.0))
+                    .collect();
                 for (id, body) in self.magic_bodies(s) {
                     let under: Vec<&Smoulder> = lit
                         .iter()
-                        .filter(|sm| {
-                            ability::circle_hits_rect(sm.pos, r, &body)
-                                && sm.sees(&body, &s.level.solids)
+                        .zip(&solids)
+                        .filter(|(sm, near)| {
+                            ability::circle_hits_rect(sm.pos, r, &body) && sm.sees(&body, near)
                         })
+                        .map(|(sm, _)| sm)
                         .collect();
                     let Some(first) = under.first() else {
                         continue;
@@ -800,7 +815,7 @@ impl Game {
                     let p = pct * magic::stacked_pct(under.len() as u8, &def.focus) / 100;
                     let x = body.center().x - first.pos.x;
                     let push = V2::new(x.clamp(-20.0, 20.0), -40.0);
-                    hit(self, s, id, p, push, body.center(), None);
+                    hit(self, s, id, p, push, body.center(), burn);
                 }
             }
         }
@@ -866,7 +881,11 @@ impl Game {
     // -----------------------------------------------------------------------------------------
 
     pub(super) fn magic_tick(&mut self, s: &mut Session, dt: f32) {
-        self.magic_marks(s, dt);
+        // (How long a light we left counts as ours.)
+        s.magic.mine.retain(|_, t| {
+            *t -= dt;
+            *t > 0.0
+        });
         if let (Some(class), Some(def)) = (s.magic.class, s.magic.def()) {
             let tune = Tune::new(class, &self.character.combat(), 1.0, 0.0);
             if s.magic.wisp.is_some() {
@@ -924,6 +943,9 @@ impl Game {
         let from = w.pos;
         if !w.step(s.magic.steer, lamp, &noses, &solids, f, tune, dt) {
             audio::play_at(ev::WISP_HOME, w.pos);
+            if s.magic.focus.wisp_out() {
+                s.magic.focus.wisp_lost(tune);
+            }
             return;
         }
         let (a, b, m) = (from, w.pos, f.radius);
@@ -947,8 +969,12 @@ impl Game {
                 && self.enc_shoot_down(s, id)
                 && s.magic.focus.glow.add(EATEN, &def.glow)
             {
+                godot_print!("[magic] guttered");
+                s.magic.focus.wisp_lost(tune);
                 audio::play(ev::GLOW_GUTTER);
-                s.magic.fx.bind_mut().once("wisp_out", "", w.pos);
+                let mut fx = s.magic.fx.bind_mut();
+                fx.once("glow_gutter", "", lamp);
+                fx.once("wisp_out", "", w.pos);
                 return;
             }
             let pct = f.cast_pct * s.magic.focus.glow.damage_pct(&def.glow) / 100;
@@ -1103,6 +1129,12 @@ impl Game {
             };
             let at = l.b.f.pos;
             if l.mine {
+                godot_print!(
+                    "[magic] ended seq={} {how:?} at=({:.0},{:.0})",
+                    l.seq,
+                    at.x,
+                    at.y
+                );
                 Self::magic_send_lit(s, l.seq, at, foe, how);
                 if how == Lit::Smoulder {
                     self.magic_kindle_ground(s, def, tune, at);
@@ -1407,6 +1439,10 @@ impl Game {
         let again = magic::magic(WeaponClass::Wisplamp).map_or(1.5, |d| d.limn.again_secs);
         s.magic.rest.insert(eid, s.time + again);
         godot_print!("[magic] light of e={} struck out by #{}", eid.0, by.0);
+        if let Some(at) = s.enemies.get(&eid).map(|e| e.bind().center()) {
+            Self::magic_send_lit(s, 0, at, Some(eid), Lit::Struck);
+            self.magic_light_struck(s, eid, at);
+        }
     }
 
     /// Authority: limns a foe a cast landed on; what is left of the status is the hit's own.
@@ -1440,37 +1476,17 @@ impl Game {
         })
     }
 
-    /// Every client: whose lights were struck out since the last tick (a mark that goes long
-    /// before its time). One of ours cools our focus.
-    fn magic_marks(&mut self, s: &mut Session, dt: f32) {
-        s.magic.mine.retain(|_, t| {
-            *t -= dt;
-            *t > 0.0
-        });
-        let mut struck = Vec::new();
-        for (id, e) in &s.enemies {
-            let e = e.bind();
-            let left = e.limned().map_or(0.0, |(secs, _)| secs);
-            let was = if left > 0.0 {
-                s.magic.lit.insert(*id, left)
-            } else {
-                s.magic.lit.remove(id)
-            };
-            if left <= 0.0 && was.is_some_and(|w| w > 0.4) && e.alive() {
-                struck.push((*id, e.center()));
-            }
-        }
-        for (id, at) in struck {
-            s.magic.struck += 1;
-            s.magic.fx.bind_mut().once("limn_strike", "", at);
-            audio::play_at(ev::LIMN_STRIKE, at);
-            if s.magic.mine.remove(&id).is_some()
-                && let Some(d) = s.magic.def()
-            {
-                let more = 100 + s.kit.relics.limn_pct;
-                s.magic.focus.vent(d.glow.strike_vent * more as f32 / 100.0);
-                godot_print!("[magic] our light on e={} struck out", id.0);
-            }
+    /// Every client, told by the authority: the light on a foe was struck out. One of ours cools
+    /// our focus.
+    fn magic_light_struck(&mut self, s: &mut Session, id: EntityId, at: V2) {
+        s.magic.fx.bind_mut().once("limn_strike", "", at);
+        audio::play_at(ev::LIMN_STRIKE, at);
+        if s.magic.mine.remove(&id).is_some()
+            && let Some(d) = s.magic.def()
+        {
+            let more = 100 + s.kit.relics.limn_pct;
+            s.magic.focus.vent(d.glow.strike_vent * more as f32 / 100.0);
+            godot_print!("[magic] our light on e={} struck out", id.0);
         }
     }
 
@@ -1541,6 +1557,12 @@ impl Game {
                 let how = Lit::from_u8(how);
                 let at = V2::from_arr(pos);
                 if !(at.x.is_finite() && at.y.is_finite()) || at.length() > 1.0e5 {
+                    return;
+                }
+                if how == Lit::Struck {
+                    if let Some(id) = entity {
+                        self.magic_light_struck(s, id, at);
+                    }
                     return;
                 }
                 let i = s
@@ -1680,7 +1702,6 @@ impl Game {
         m.smoulders.clear();
         m.bites.clear();
         m.mine.clear();
-        m.lit.clear();
         m.rest.clear();
         m.wisp = None;
         m.focus = Focus::default();

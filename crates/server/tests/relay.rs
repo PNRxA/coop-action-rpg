@@ -1482,6 +1482,72 @@ async fn shots_stay_in_the_zone() {
     }
 }
 
+/// Magic (v21): a focus's casts and what became of them reach the caster's zone, in order and
+/// unchanged, and nobody else; its glow and its wisp travel with the player's state.
+#[tokio::test]
+async fn casts_glow_and_wisp_stay_in_the_zone() {
+    let (addr, _shutdown) = start_server().await;
+    let (mut a, wa) = TestClient::join(&addr, "Alice", "casts").await;
+    set_zone(&mut a, "cave").await;
+    let (mut b, _) = TestClient::join(&addr, "Bob", "casts").await;
+    set_zone(&mut b, "cave").await;
+    let (mut far, _) = TestClient::join(&addr, "Far", "casts").await;
+    set_zone(&mut far, "hub").await;
+    let cast = |seq: u32, cast: u8| GameEvent::FocusCast {
+        seq,
+        cast,
+        pos: [100.0, 50.0],
+        vel: [470.0, -12.5],
+    };
+    let lit = |seq: u32, entity: Option<EntityId>, how: u8| GameEvent::FocusLit {
+        seq,
+        pos: [180.0, 52.0],
+        entity,
+        how,
+    };
+    let sent = [
+        cast(1, 13),
+        lit(1, Some(EntityId(7)), 2),
+        cast(2, 14),
+        lit(2, None, 1),
+        // The special (top bit).
+        cast(3, 14 | 0x80),
+    ];
+    for ev in sent.clone() {
+        a.send(ClientMsg::Event(ev)).await;
+    }
+    for want in sent {
+        match b.recv_until(|m| matches!(m, ServerMsg::Event { .. })).await {
+            ServerMsg::Event { from, event } => assert_eq!((from, event), (wa.your_id, want)),
+            _ => unreachable!(),
+        }
+    }
+    // Far, in the cave from now on, hears only what follows.
+    set_zone(&mut far, "cave").await;
+    a.send(ClientMsg::Event(lit(2, None, 4))).await;
+    match far
+        .recv_until(|m| matches!(m, ServerMsg::Event { .. }))
+        .await
+    {
+        ServerMsg::Event { event, .. } => assert_eq!(event, lit(2, None, 4)),
+        _ => unreachable!(),
+    }
+    // Glow and wisp, then the wisp gone home and the focus gone out.
+    for (glow, wisp) in [(72u8, Some([-120i16, 45i16])), (255, None)] {
+        let st = PlayerState {
+            glow,
+            wisp,
+            ..state_at(100.0)
+        };
+        a.send(ClientMsg::State(st)).await;
+        let seen = |m: &ServerMsg| matches!(m, ServerMsg::PlayerState { id, state } if *id == wa.your_id && state.glow == glow);
+        match b.recv_until(seen).await {
+            ServerMsg::PlayerState { state, .. } => assert_eq!(state, st),
+            _ => unreachable!(),
+        }
+    }
+}
+
 /// Companions (v19): how one looks is part of its owner's appearance, so whoever joins or walks in
 /// later has its name, colour, accessory and bond, also after a change; what it does
 /// (`GameEvent::Companion`) stays in the zone.

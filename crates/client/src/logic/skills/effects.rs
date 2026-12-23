@@ -387,15 +387,29 @@ mod tests {
         assert!(b.skill_xp_pct.get("wayfaring").is_some_and(|v| *v > 0));
     }
 
-    /// Ranged trees never talk of swings, combos or reach, nor do melee trees of quivers.
+    /// Ranged trees never talk of swings, combos or reach, nor do melee trees of quivers, nor
+    /// those of the focuses of either.
     #[test]
     fn weapon_trees_use_their_own_words() {
         for def in skills().skills.iter().filter(|s| s.class.is_some()) {
             let ranged = def.class.is_some_and(WeaponClass::is_ranged);
             let words: &[&str] = if ranged {
-                &["swing", "combo", "reach", "slash", "(ranged)"]
+                &["swing", "combo", "reach", "slash", "(ranged)", "glow"]
+            } else if def.class.is_some_and(WeaponClass::is_magic) {
+                &[
+                    "swing speed",
+                    "combo",
+                    "reach",
+                    "slash",
+                    "quiver",
+                    "arrow",
+                    "bolt",
+                    "bounce",
+                ]
             } else {
-                &["quiver", "arrow", "bolt", "stone ", "range", "bounce"]
+                &[
+                    "quiver", "arrow", "bolt", "stone ", "range", "bounce", "glow", "knot",
+                ]
             };
             for n in &def.tree {
                 let mut lines = describe_node(n, 1, def.class);
@@ -406,7 +420,8 @@ mod tests {
                     for w in words {
                         assert!(!low.contains(w), "{} / {}: {l}", def.id, n.id);
                     }
-                    assert!(!ranged || l.is_empty() || l.len() <= 90, "{l}");
+                    let far = def.class.is_some_and(WeaponClass::is_far);
+                    assert!(!far || l.is_empty() || l.len() <= 90, "{l}");
                 }
             }
         }

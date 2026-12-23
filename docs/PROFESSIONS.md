@@ -113,14 +113,14 @@ prof_craft_per_level x recipe level` (scaled with the skill like flat sources), 
 - **Dyes**: four new still-brewed dyes (account unlocks).
 - **Anvilwork**: smelting (copper / iron / cinderite / starsteel bars, rootwood hafts,
   glowquartz lenses, brass fittings, galeglass bars), Tempered (tier II), Cinderforged (tier III)
-  and Galeborn (tier IV, Anvilwork 44-46, act 4) arms for every weapon class (melee and
-  ranged) and armour, ten
+  and Galeborn (tier IV, Anvilwork 44-46, act 4) arms for every weapon class (melee,
+  ranged and magic) and armour, ten
   relic recipes. Every tier comes out Rare; what a set is worth:
   [GAMEPLAY.md](GAMEPLAY.md#gear-stats). **Tier 7 nodes** (level 44, the Galewell): Galeglass Seam (Delving), Windthistle
   (Foraging, fragile), Sky Pool (Angling: skyskates), Chime Cache (Scrounging); with them a
   Skyskate Fillet (Hearthcraft), the Gust Flask bomb and the Galeglass dye (Stillwork). Upgrades from item level 30 take
   Cinderite Bars, from item level 51 Pearlsteel Bars, from 59 Starlead Bars.
-- **Tier V, Tidewrought** (Anvilwork 48-50, act 5): eleven weapons and four armour pieces, a
+- **Tier V, Tidewrought** (Anvilwork 48-50, act 5): fourteen weapons and four armour pieces, a
   step over Galeborn, worn at Combat 50. Pearlsteel Bars (pearlstone + ferry brass) and
   the trophies of the Slackwater's foes; the scythe comes from a note and needs the Falselight's
   lens. **Tier 8 nodes** (level 48) feed them and the rest of the act's goods: Lampsole Chowder,
@@ -139,7 +139,7 @@ the account's compendium (`Compendium::recipes`).
 
 ### Tier VI, Starhung
 
-Anvilwork 50, act 6: eleven weapons and four armour pieces. Skills and Combat stop at 50 and the zones don't, so
+Anvilwork 50, act 6: fourteen weapons and four armour pieces. Skills and Combat stop at 50 and the zones don't, so
 Starhung is worn at Combat 50 but **made at item level 58**: `level` beside `req` in `professions.json` `gear`
 (default: `req`) is the level its table is written for (`ItemDef::base_level`) and the least it is made at
 (`ItemDef::made_at`). Starlead Bars (starlead + plumbwright's pewter) and the Plumbless' trophies; the scythe comes
@@ -161,6 +161,19 @@ Anvilwork levels; each tier has a look of its own.
 | IV Galeborn (44) | 1457 | 1458 | 1459 | reel line / reel line / ward shards |
 | V Tidewrought (50) | 1460 | 1461 | 1462 | sting thread / ballast plate / choir shells |
 | VI Starhung (50, made at 58) | 1463 | 1464 | 1465 | oxblood line / oxblood line / thud lead |
+
+### Forged focuses
+
+At the same Anvilwork levels, and like the bows they cost no blades ([MAGIC.md](MAGIC.md)).
+
+| Tier (Combat) | Wisplamp | Spindle | Censer | Besides bars and hafts |
+| --- | --- | --- | --- | --- |
+| I (2 / 3 / 5) | 141 Fenlight Lamp | 142 Carder's Spindle | 143 Chandler's Censer | iron, fibre / fibre, shells / iron, glimmer dust |
+| II Tempered (14) | 1466 | 1467 | 1468 | lurk silk / lurk silk / horn chip |
+| III Cinderforged (30) | 1469 | 1470 | 1471 | lurk silk / lurk silk / fittings |
+| IV Galeborn (44) | 1472 | 1473 | 1474 | reel line |
+| V Tidewrought (50) | 1475 | 1476 | 1477 | sting thread / sting thread / ballast plate |
+| VI Starhung (50, made at 58) | 1478 | 1479 | 1480 | oxblood line |
 
 ## Economy
 

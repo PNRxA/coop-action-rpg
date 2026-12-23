@@ -237,6 +237,13 @@ pub fn mask_statuses(mask: u16) -> impl Iterator<Item = &'static StatusDef> {
         .filter(move |d| mask & (1 << (d.num & 15)) != 0)
 }
 
+/// A player's status mask without what players can't have.
+pub fn on_players(mask: u16) -> u16 {
+    mask_statuses(mask)
+        .filter(|d| d.kind.on_players())
+        .fold(0, |m, d| m | 1 << (d.num & 15))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -291,6 +298,21 @@ mod tests {
         s.remove(StatusKind::Chill);
         assert!((s.speed_mul() - 1.25).abs() < 1e-4);
         assert!(s.attack_time_mul() < 1.0);
+    }
+
+    #[test]
+    fn a_player_is_never_limned() {
+        let foe = StatusSet::from_mask(u16::MAX, 2.0, 1);
+        assert!(foe.has(StatusKind::Limned));
+        let all = foe.mask();
+        let bit = 1 << def(StatusKind::Limned).num;
+        assert_eq!(on_players(all), all & !bit);
+        assert_eq!(on_players(bit), 0);
+        // It neither slows nor hurts, and one shows as one icon.
+        let mut s = StatusSet::default();
+        s.apply(def(StatusKind::Limned), 4.0, 60, false);
+        assert_eq!((s.speed_mul(), s.tick(1.0).dot), (1.0, 0));
+        assert_eq!(mask_statuses(s.mask()).count(), 1);
     }
 
     #[test]

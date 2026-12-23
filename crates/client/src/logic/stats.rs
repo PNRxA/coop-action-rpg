@@ -483,7 +483,13 @@ mod tests {
             );
             assert!(seen.insert(key), "{c:?} feels like another class");
             let prof = CombatProfile::new(&s, Some(c));
-            if p.combo > 1 {
+            if c.is_magic() {
+                // (Its `combo` is how many lights it keeps: every cast is worth the same.)
+                for step in 0..p.combo {
+                    assert!(!prof.is_finisher(step), "{c:?}");
+                    assert_eq!(prof.combo_damage(false, step), prof.combo_damage(false, 0));
+                }
+            } else if p.combo > 1 {
                 assert!(prof.combo_damage(false, p.combo - 1) > prof.combo_damage(false, 0));
                 assert!(!prof.is_finisher(0));
             } else {

@@ -183,6 +183,11 @@ impl Glow {
         true
     }
 
+    /// Sets it (UI tour): this much, dark for so long; it doesn't cool for a good while.
+    pub fn pretend(&mut self, cur: f32, dark: f32) {
+        (self.cur, self.dark, self.delay) = (cur, dark, 60.0);
+    }
+
     /// Draws some of it off. (A dark focus has nothing to give.)
     pub fn vent(&mut self, n: f32) {
         if !self.out() {
@@ -313,6 +318,13 @@ impl Focus {
     /// An ability was cast, or a light struck out: glow is drawn off.
     pub fn vent(&mut self, n: f32) {
         self.glow.vent(n);
+    }
+
+    /// The wisp ended without being called home (too far from its lamp, or what it ate was too
+    /// much): the lamp is empty-handed and stops heating; still held, the next one leaves.
+    pub fn wisp_lost(&mut self, tune: &Tune) {
+        self.out = None;
+        self.cooldown = tune.cooldown;
     }
 
     fn pour(&mut self, d: &GlowDef) -> (f32, bool) {
@@ -570,6 +582,16 @@ pub enum BoltStep {
 /// How much further than its plain range a friend's needle may fly.
 const REMOTE_REACH: f32 = 1.7;
 
+/// How fast a needle or a coal leaves. A coal goes as far as its arc, so reach is in its throw
+/// (distance grows with the square of the speed); a needle's is in its range.
+pub fn throw_speed(class: WeaponClass, d: &FocusDef, reach: f32) -> f32 {
+    if class == WeaponClass::Censer {
+        d.speed * reach.clamp(0.5, 2.0).sqrt()
+    } else {
+        d.speed
+    }
+}
+
 impl Bolt {
     pub fn new(class: WeaponClass, pos: V2, vel: V2, reach: f32) -> Option<Self> {
         let d = magic(class)
@@ -764,6 +786,8 @@ pub enum Lit {
     Turned,
     /// A smoulder went out.
     Out,
+    /// The authority: the light on a limned foe was struck out.
+    Struck,
 }
 
 impl Lit {
@@ -773,6 +797,7 @@ impl Lit {
             2 => Lit::Knot,
             3 => Lit::Turned,
             4 => Lit::Out,
+            5 => Lit::Struck,
             _ => Lit::Gone,
         }
     }
@@ -1004,6 +1029,26 @@ mod tests {
     }
 
     #[test]
+    fn a_lamp_whose_wisp_is_gone_stops_heating() {
+        let c = WeaponClass::Wisplamp;
+        let (d, t) = (magic(c).unwrap(), tune(c));
+        let mut f = Focus::default();
+        assert!(f.step(c, d, &t, held(), DT).cast);
+        for _ in 0..60 {
+            f.step(c, d, &t, held(), DT);
+        }
+        let hot = f.glow.cur;
+        assert!(hot > 10.0);
+        f.wisp_lost(&t);
+        assert!(!f.wisp_out());
+        let e = f.step(c, d, &t, held(), DT);
+        assert!(!e.cast && !e.recall && e.special.is_none());
+        assert!(f.glow.cur <= hot);
+        // Held on, another one leaves once the lamp is ready.
+        assert!((0..60).any(|_| f.step(c, d, &t, held(), DT).cast));
+    }
+
+    #[test]
     fn coals_come_to_rest_on_floors_and_ledges() {
         let c = WeaponClass::Censer;
         let floor = [
@@ -1031,6 +1076,23 @@ mod tests {
         assert!(Bolt::new(WeaponClass::Wisplamp, V2::ZERO, V2::ZERO, 1.0).is_none());
         assert!(Bolt::remote(c, [f32::NAN, 0.0], [100.0, 0.0]).is_none());
         assert!(Bolt::remote(c, [0.0, 0.0], [9000.0, 0.0]).is_none());
+    }
+
+    #[test]
+    fn reach_throws_coals_and_needles_further() {
+        let far = |c: WeaponClass, reach: f32| {
+            let d = &magic(c).unwrap().focus;
+            let dir = turned(V2::new(1.0, 0.0), -d.loft_deg);
+            let v = dir * throw_speed(c, d, reach);
+            let mut b = Bolt::new(c, V2::new(0.0, -15.0), v, reach).unwrap();
+            let floor = [Rect::new(-50.0, 0.0, 2000.0, 32.0)];
+            while b.step(&floor, &[]) == BoltStep::Fly {}
+            b.f.pos.x
+        };
+        for c in [WeaponClass::Spindle, WeaponClass::Censer] {
+            let more = far(c, 1.2) / far(c, 1.0);
+            assert!((1.12..1.25).contains(&more), "{c:?}: x{more}");
+        }
     }
 
     #[test]

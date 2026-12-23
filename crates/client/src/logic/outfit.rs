@@ -377,7 +377,10 @@ mod tests {
         assert_eq!(decode("LB1-"), Err(CodeError::Format));
         assert_eq!(decode("LB2-***"), Err(CodeError::Format));
         assert_eq!(decode("LB2-"), Err(CodeError::Format));
-        assert_eq!(decode("LB3-AAAAAA"), Err(CodeError::Format));
+        assert_eq!(decode("LB3-***"), Err(CodeError::Format));
+        assert_eq!(decode("LB3-"), Err(CodeError::Format));
+        assert!(decode("LB3-AAAAAA").is_err());
+        assert_eq!(decode("LB4-AAAAAA"), Err(CodeError::Format));
         assert!(decode(&code[..code.len() - 4]).is_err());
     }
 }

@@ -218,6 +218,11 @@ impl Game {
         self.dev.ui.input = Some(input);
     }
 
+    /// The developer menu or console is on screen.
+    pub(in crate::nodes::game) fn dev_tool_open(&self) -> bool {
+        self.dev.ui.view.is_some()
+    }
+
     pub(super) fn dev_menu_open(&self) -> bool {
         self.dev.ui.open() == Some(Tool::Menu)
     }

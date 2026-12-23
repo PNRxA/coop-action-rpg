@@ -579,6 +579,30 @@ pub fn room_cleared(gate: V2, tiles: u8, enemies: &[(V2, bool)]) -> bool {
     any
 }
 
+/// What a player's blows do to the things of a zone this tick.
+#[derive(Debug, Clone, Copy, Default)]
+pub struct Blows<'a> {
+    /// The hitbox of a swing.
+    pub swing: Option<super::math::Rect>,
+    /// Where shots, needles, coals and the wisp flew.
+    pub shots: &'a [super::math::Rect],
+}
+
+impl Blows<'_> {
+    /// Pots and crates break under both.
+    pub fn breaks(&self, body: &super::math::Rect) -> bool {
+        self.swing
+            .iter()
+            .chain(self.shots)
+            .any(|a| a.intersects(body))
+    }
+
+    /// A lever wants a hand or a blade on it: nothing that flies pulls one.
+    pub fn pulls(&self, lever: &super::math::Rect) -> bool {
+        self.swing.is_some_and(|a| a.intersects(lever))
+    }
+}
+
 /// A latched room gate opens for a player standing right at it with every foe it counts on the
 /// other side.
 pub fn latch_opens(gate: V2, player: V2, tiles: u8, enemies: &[(V2, bool)]) -> bool {

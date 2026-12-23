@@ -176,18 +176,71 @@ fn ranged_weapons_and_skills_round_trip() {
     assert!(!b.looks.contains(&(Slot::Weapon, 200)));
 }
 
-/// The three ranged skills start at level 1 and add 3 to everyone's Total; the thresholds moved
-/// by as much, so an old save keeps the relic slots it had.
+/// The same for the focuses (three items a tier, three skills, no field of their own).
+#[test]
+fn focuses_and_magic_skills_round_trip() {
+    use coop_client::logic::items::Item;
+    use coop_client::logic::skills::skills;
+    use coop_client::logic::stats::WeaponClass;
+    use coop_protocol::{EquipSlot, Slot};
+    for commit in COMMITS {
+        for (def, skill, class) in [
+            (1466, "mothlight", WeaponClass::Wisplamp),
+            (1470, "threadwork", WeaponClass::Spindle),
+            (1480, "smoulder", WeaponClass::Censer),
+        ] {
+            let mut ch = Character::from_json(&read(commit, "character.json")).unwrap();
+            ch.skills
+                .xp
+                .insert(skill.into(), skills().xp_for_level(skills().max_level));
+            ch.skills.auto_spend(skill);
+            let mut it = Item::new(def, 1);
+            (it.ilvl, it.upgrades) = (30, 3);
+            ch.equipment.insert(EquipSlot::Weapon, it);
+            let look = Item::new(def, 1).def().unwrap().visual.unwrap();
+            ch.owned_looks.insert(look);
+            let text = ch.to_json();
+            assert_eq!(
+                json(&text)["version"],
+                json(&read(commit, "character.json"))["version"]
+            );
+            let back = Character::from_json(&text).unwrap();
+            assert_eq!(back, ch, "{commit}: {skill}");
+            assert_eq!(back.wielded(), Some(class));
+            assert!(
+                back.bonuses().glow_cool_pct > 0,
+                "{skill}: its tree applies"
+            );
+            assert!(back.owns_look(Slot::Weapon, look.1));
+        }
+    }
+    // Bought looks of focuses stay in the account.
+    let mut a = Account::from_json(&read(COMMITS[4], "account.json")).unwrap();
+    a.looks.insert((Slot::Weapon, 58));
+    a.looks.insert((Slot::Weapon, 74));
+    let b = Account::from_json(&a.to_json()).unwrap();
+    assert!(b.looks.contains(&(Slot::Weapon, 58)) && b.looks.contains(&(Slot::Weapon, 74)));
+}
+
+/// The three ranged and the three magic skills start at level 1 and add 6 to everyone's Total;
+/// the thresholds moved by as much, so an old save keeps the relic slots it had.
 #[test]
 fn old_saves_keep_their_relic_slots() {
     use coop_client::logic::skills::skills;
     let cat = skills();
-    let ranged = ["quickstring", "windlass", "skipstone"];
+    let new = [
+        "quickstring",
+        "windlass",
+        "skipstone",
+        "mothlight",
+        "threadwork",
+        "smoulder",
+    ];
     for commit in COMMITS {
         let ch = Character::from_json(&read(commit, "character.json")).unwrap();
-        assert!(ranged.iter().all(|s| ch.skill_level(s) == 1), "{commit}");
+        assert!(new.iter().all(|s| ch.skill_level(s) == 1), "{commit}");
         // What the build before them made of it: 24 skills, thresholds shifted by 6.
-        let before = ch.total_level() - 3;
+        let before = ch.total_level() - 6;
         let slots = cat
             .relic_slots_by_total
             .iter()

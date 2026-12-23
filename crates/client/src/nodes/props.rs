@@ -1210,6 +1210,10 @@ impl ZoneProps {
         let mut prompt: Option<&'static str> = None;
         let mut pulled: Vec<char> = std::mem::take(&mut self.pending_pulls);
         let alive = ctx.player_alive;
+        let blows = crate::logic::zone::Blows {
+            swing: ctx.attack,
+            shots: ctx.shots,
+        };
         // Only the prop the interaction arbiter picked answers Up and shows its prompt.
         let target = ctx.target;
         let any_interact = ctx.interact;
@@ -1300,9 +1304,7 @@ impl ZoneProps {
                 }
                 Kind::Lever { ch } => {
                     let close = alive && near(p.pos, 24.0);
-                    let struck = ctx
-                        .attack
-                        .is_some_and(|a| a.intersects(&Rect::from_feet(p.pos, 12.0, 14.0)));
+                    let struck = blows.pulls(&Rect::from_feet(p.pos, 12.0, 14.0));
                     if !p.done && close {
                         my_prompt = Some("Up: pull lever");
                     }
@@ -1344,13 +1346,7 @@ impl ZoneProps {
                 }
                 Kind::Breakable { anim } => {
                     let body = Rect::from_feet(p.pos, 14.0, 16.0);
-                    if !p.done
-                        && ctx
-                            .attack
-                            .iter()
-                            .chain(ctx.shots)
-                            .any(|a| a.intersects(&body))
-                    {
+                    if !p.done && blows.breaks(&body) {
                         p.done = true;
                         if let Some(s) = &mut p.sprite {
                             s.play(anim);

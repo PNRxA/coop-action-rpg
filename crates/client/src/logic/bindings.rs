@@ -285,10 +285,11 @@ pub const ACTIONS: &[ActionDef] = &[
         &[Bind::key(ch('J')), Bind::key(ch('X'))],
         &[Bind::button(pad::X)],
     ),
-    // (On a gamepad the right stick aims and shoots by itself, `game/ranged.rs`.)
+    // (For ranged weapons and focuses; on a gamepad the right stick aims and shoots by itself,
+    // `game/ranged.rs`.)
     act(
         "aim",
-        "Aim (hold, ranged)",
+        "Aim (hold)",
         false,
         &[Bind::key(ch('L')), Bind::key(ch('F'))],
         &[],

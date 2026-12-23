@@ -4,7 +4,7 @@ There is no single character level. Everything the player does trains a **skill*
 levels from 1 to 50 on its own XP and has its own small **tree**, bought with that skill's
 points only. Two derived numbers stand in where one number is still needed:
 
-- **Total level** = the sum of every skill's level (27 at the start, 1350 at the end). Relic
+- **Total level** = the sum of every skill's level (30 at the start, 1500 at the end). Relic
   slots grow with it; the inspect panel and character select show it. Thresholds derived from
   Total (relic slots, the compendium's Total milestones) are authored for `total_baseline` (18)
   skills and shift by one for every skill added since (each starts at level 1), so adding
@@ -26,6 +26,9 @@ same file as the fallback).
 | Quickstring (bow) | hits and kills with a bow | a sixth arrow, crit and crit damage, faster nocking and refill, range; choice: Fantail damage or more damage while fleet; capstone *Rain of Reeds* (damage, speed, another arrow) |
 | Windlass (arbalest) | hits and kills with an arbalest | a second bolt in the rack, crit damage, faster cranking, range, kindle per hit, knockback; choice: Throughbolt damage or more damage to far targets; capstone *The Last Word* (damage, crit damage, a third bolt) |
 | Skipstone (sling) | hits and kills with a sling | a fourth stone, more damage per bounce, throwing speed, poison burrs, knockback; choice: Shatterstone damage or a fourth skip; capstone *Ninefold Skip* (damage, one more skip, one more stone) |
+| Mothlight (wisplamp) | hits and kills with a wisplamp | a cooler focus, a longer leash, a faster wisp, crit damage; choice: Wispburst damage or a lamp that heats slower; capstone *Swarm of One* (damage, speed, bright sooner) |
+| Threadwork (spindle) | hits and kills with a spindle | a fifth knot, longer thread, casting speed, crit damage, a cooler focus; choice: Drawtight damage or knots that hold longer; capstone *Whole Cloth* (damage, speed, another knot) |
+| Smoulder (censer) | hits and kills with a censer | a fourth smoulder, longer throws, casting speed, crit damage, a cooler focus; choice: Flare-up damage or ground that burns longer; capstone *The Ground Remembers* (damage, speed, another smoulder) |
 | Stride | ground distance actually covered (capped per second) | move speed, dash cooldown, sprint (faster after running a moment), haste after entering a zone, regen |
 | Vaulting | jumps, air jumps, wall kicks, dashes, time in the air, wall slides, pogo bounces, deflects (capped per second) | **wall jump**, **double jump**, i-frames, pogo / airborne damage, a second air dash |
 | Barkhide | damage taken (per % of Max HP), blows a shell absorbs, kills while hurt | Max HP, Defence, thorns, a periodic shell or stronger thorns, lethal-blow save |
@@ -82,7 +85,8 @@ Node effects use the same vocabulary as relics (`kit::data::EffectKind`): stats 
 `Stat`), kindle / cooldown / cost / thorns / regen... plus tree kinds: `wall_jump`,
 `double_jump`, `ability` (+ `ability` id), `weapon_damage_pct`, `combo_extra`, `reach_pct`,
 `swing_speed_pct`, `knockback_pct`, `special_power_pct`, `crit_damage_pct`,
-`quiver_refill_pct`, `sweet_spot_pct`, `bounce_extra` (ranged weapons only), `sprint_pct`,
+`quiver_refill_pct`, `sweet_spot_pct`, `bounce_extra` (ranged weapons only), `glow_cool_pct`, `bright_pct`,
+`bright_early`, `light_secs_pct`, `gutter_pct`, `limn_pct` (focuses only, [MAGIC.md](MAGIC.md#skills-abilities-and-relics)), `sprint_pct`,
 `zone_haste_pct`, `ability_damage_pct`, `mend_cost_pct`, `mend_channel_pct`,
 `heal_power_pct`, `potion_heal_pct`, `upgrade_cost_pct`, `reroll_cost_pct`,
 `craft_cost_pct`, `salvage_bonus_pct`, `material_find_pct`, `gear_find_pct`, `gem_find_pct`,
@@ -111,7 +115,7 @@ milestones stay where they were (`total_baseline`). Brews that moved from the fo
 still accept Anvilwork at the old level (`legacy`).
 
 The three ranged skills (still save v5) start at level 1 on older saves in the same way: no field
-was added, `total_baseline` moves the thresholds by three more.
+was added, `total_baseline` moves the thresholds by three more. So do the three magic skills.
 
 ## Network (protocol v8)
 
