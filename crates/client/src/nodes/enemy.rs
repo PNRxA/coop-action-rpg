@@ -378,8 +378,8 @@ impl EnemyNode {
         // big bright bodies would wash out (see `hit_flash.gdshader`).
         mat.set_shader_parameter("self_lit", &0.3f32.to_variant());
         // A boss is large and struck without a pause by a whole party: all white it is a blank shape
-        // and glares, so its outline and seams stay out of the flash.
-        if def.is_boss() {
+        // and glares, so its outline and seams stay out of the flash. (A mini-boss as well.)
+        if def.is_boss() || def.archetype == Archetype::Champion {
             mat.set_shader_parameter("keep_lines", &1.0f32.to_variant());
         }
         visual.set_material(&mat);
