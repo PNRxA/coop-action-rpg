@@ -22,7 +22,8 @@
   snapshot is ~30 bytes). WebSocket keeps the door open for a browser build later.
 - First client message must be `Hello { version, name, world, appearance }`. A version mismatch
   gets `Rejected(VersionMismatch)` and the socket is closed. Bump `PROTOCOL_VERSION` on any
-  incompatible wire change.
+  incompatible wire change, and on a change of what every client works out for itself from an id
+  (the Sounding's rooms: v20 was the sixth act's, with no message changed).
 
 ### Two delivery classes on one socket
 
@@ -242,6 +243,16 @@ left; `enemy_ai/rouse.rs`, [RANGED.md](RANGED.md)).
   sweep, i-frames count); puppets run the boss's timer on between snapshots so both stay
   smooth. A stagger, a phase change or its death in the middle of a surge lets the water run
   off instead of vanishing.
+- **Plumbless kinds** (act 6; no new messages): *leaper*, *sniper*, *blinker*, *bearer*, *crusher*,
+  *splicer*. The kinds that look around get the terrain in `Sense::footing` (lines of sight, places to
+  stand, closed gates). A splicer carries its friend's entity id in `aim`; every client marks tied
+  foes from that (`Game::enc_links`), the authority takes the damage off. A lodehulk's pull
+  (`crusher::weight_near`) is asked for by each client for its own player. Sounds of landings, shots
+  and snaps come from changes of the replicated state (`enemy_ai/cues.rs`).
+- **The Counterpoise** (`style: "scales"`, `enemy_ai/scales.rs`): how far it tips the arena
+  (`scales::tilt`, `Game::enc_boss_tilt`) is a function of the replicated state like the flood. Its open
+  eye is a weak spot the attacker's client tests (`EnemyBrain::weak_spot`): the bonus is in the
+  damage it sends, since the authority doesn't know where on a body a hit landed.
 
 ## Abilities, relics and statuses (protocol v5)
 

@@ -1868,8 +1868,14 @@ impl Game {
         let Some(w) = &s.lodging.window else { return };
         let i = godot::classes::Input::singleton();
         let typing = w.input.as_ref().is_some_and(|e| e.has_focus());
+        if let Some(e) = &w.input
+            && crate::nodes::osk::outcome(e) == Some(crate::logic::osk::End::Done)
+        {
+            self.lodging_window_act(s, WinAct::SendTyped);
+            return;
+        }
         let back = i.is_action_just_pressed("menu") || i.is_action_just_pressed("ui_cancel");
-        if back || (!typing && i.is_action_just_pressed("dash")) {
+        if back || (!typing && crate::nodes::hands::back()) {
             godot_print!("[lodge] window {:?} closed", s.lodging.window_kind());
             s.lodging.close_window();
             audio::play(crate::logic::audio::ev::INVENTORY_CLOSE);

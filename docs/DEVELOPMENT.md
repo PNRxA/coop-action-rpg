@@ -36,7 +36,7 @@ Server flags, Docker and TLS: [HOSTING.md](HOSTING.md).
 
 Game options go after `--`: `godot --path godot -- --solo`, or `just play --solo`.
 Flags that start a session (`--solo`, `--connect=`, `--customise`, the self-tests) skip the
-menus.
+menus and the accessibility step of a fresh install.
 
 ### Sessions
 
@@ -47,6 +47,7 @@ menus.
 | `--customise` | Open the character creator. |
 | `--profile=alt` | Separate saves and settings (`characters_alt/`, `settings_alt.json`). |
 | `--zone=glimmer_hall` | Start in a given zone. |
+| `--no-access-step` | A fresh profile goes straight to the title, without the accessibility step ([SETTINGS.md](SETTINGS.md#access)). Give it to every script that starts at the title; `scripts/smoke.sh` does. |
 
 ### Bots and self-tests
 

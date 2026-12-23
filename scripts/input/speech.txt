@@ -1,0 +1,52 @@
+# Smoke stage "speech": through the title screen, the creator, the settings, the menu, a dialogue
+# and the pause menu with real keys; `--speech-log` writes what a player with Read aloud hears.
+wait 2.0
+log at title
+key Down
+wait 0.4
+key Up
+wait 0.4
+clickon Settings
+wait 0.8
+log at settings
+clickon Audio
+wait 0.6
+key Down
+wait 0.5
+key Right            # Master, one step
+wait 0.5
+clickon Access
+wait 0.6
+key Down
+wait 0.4
+key Down
+wait 0.4
+key Down
+wait 0.4
+key Escape
+wait 0.8
+log at characters
+clickon Play
+wait 0.8
+key Down
+wait 0.5
+clickon + New character
+wait 0.8
+key Escape
+wait 0.6
+clickon Customise
+wait 1.5
+log at creator
+key Down
+wait 0.5
+key Down
+wait 0.5
+key Right
+wait 0.5
+key Escape
+wait 0.8
+key Escape
+wait 0.8
+log at end of the front end
+wait 0.5
+quit

@@ -70,10 +70,7 @@ pub fn roll_equipment(rng: &mut Rng, level: u16, min_rarity: Rarity, bonus: u32)
         .collect();
     let def = pool[rng.below(pool.len() as u32) as usize];
     let rarity = roll_rarity(rng, bonus).max(min_rarity);
-    let ilvl = (level + rng.below(3) as u16)
-        .saturating_sub(1)
-        .max(def.level_req)
-        .max(1);
+    let ilvl = def.made_at((level + rng.below(3) as u16).saturating_sub(1));
     let affixes = roll_affixes(rarity, ilvl, |n| rng.below(n));
     Item {
         def: def.id,

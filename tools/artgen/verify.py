@@ -297,7 +297,7 @@ info.append(f"background layers: {len(bgm['layers'])}")
 
 # --- props -------------------------------------------------------------------
 pm = jload("props/props.json")
-edge_ok_props = {**dict.fromkeys(("gate", "gate_crystal", "gate_foundry", "gate_gale", "gate_tide"), ("top", "bottom", "left", "right")),
+edge_ok_props = {**dict.fromkeys(("gate", "gate_crystal", "gate_foundry", "gate_gale", "gate_tide", "gate_dusk"), ("top", "bottom", "left", "right")),
                  "moving_platform": ("left", "right"),
                  "checkpoint_shrine": ("bottom",), "spikes": ("bottom", "left", "right"),
                  "merchant": ("bottom",), "chest": ("bottom",), "breakables": ("bottom",), "signpost": ("bottom",),
@@ -311,6 +311,8 @@ edge_ok_props.update(TA.EDGE_OK)
 import lodgings_art as LA  # noqa: E402
 from redraw import tide_props as TI  # noqa: E402
 edge_ok_props.update(TI.EDGE_OK)
+from redraw import dusk_props as DU  # noqa: E402
+edge_ok_props.update(DU.EDGE_OK)
 for k, v in pm.items():
     check_cells(f"props/{k}.png", v["cell"], used_from(v["animations"]), allow_alpha=True,
                 edge_ok=edge_ok_props.get(k, ("bottom",) if v["anchor"][1] == v["cell"][1] - 1 else ()),

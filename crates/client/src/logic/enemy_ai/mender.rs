@@ -107,11 +107,8 @@ pub(super) fn tick(b: &mut EnemyBrain, s: &Sense) -> Drive {
         _ if dx.abs() < ap.keep_away => s.pos.x - dx.signum() * 40.0,
         _ => s.pos.x,
     };
-    if (to - s.pos.x).abs() > 8.0 {
-        b.facing = if to > s.pos.x { 1 } else { -1 };
-        if !b.blocked_ahead(s) {
-            return Drive::ground(f32::from(b.facing) * b.chase_speed() * fast);
-        }
+    if let Some(d) = b.walk_to(s, to) {
+        return d;
     }
     b.face_toward(t.x, s.pos.x);
     brake

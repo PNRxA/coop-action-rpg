@@ -656,7 +656,7 @@ impl Game {
         });
         msg.set_h_size_flags(SizeFlags::EXPAND_FILL);
         msg.set_clip_text(true);
-        msg.set_custom_minimum_size(Vector2::new(0.0, 10.0));
+        msg.set_custom_minimum_size(Vector2::new(0.0, theme::clipping_row_h()));
         if !d.message.is_empty() {
             msg.add_theme_color_override("font_color", theme::COL_ACCENT);
         }
@@ -838,6 +838,13 @@ impl Game {
             let mut b = Button::new_alloc();
             crate::nodes::ui::add_sounds(&b);
             b.set_theme_type_variation("GridSlot");
+            let said = format!(
+                "{}{}{}",
+                it.name,
+                if it.variant == current { ", on" } else { "" },
+                if owned { "" } else { ", locked" }
+            );
+            crate::nodes::speech::name(&mut b, &said);
             b.set_custom_minimum_size(Vector2::new(34.0, 34.0));
             // A lighter cell than the bag's: dark pieces on the dark slot frame were hard to
             // tell apart at 640x360.
@@ -981,7 +988,7 @@ impl Game {
                         n.set_text_overrun_behavior(
                             godot::classes::text_server::OverrunBehavior::TRIM_ELLIPSIS,
                         );
-                        n.set_custom_minimum_size(Vector2::new(0.0, 10.0));
+                        n.set_custom_minimum_size(Vector2::new(0.0, theme::clipping_row_h()));
                         r.add_child(&n);
                     }
                     None => r.add_child(&small("default")),
@@ -1166,7 +1173,7 @@ impl Game {
                 |o| format!("{}: {}", i + 1, o.name),
             ));
             // (Clipping labels need two pixels over the font size or the glyph tops are cut.)
-            n.set_custom_minimum_size(Vector2::new(76.0, 10.0));
+            n.set_custom_minimum_size(Vector2::new(76.0, theme::clipping_row_h()));
             n.set_clip_text(true);
             r.add_child(&n);
             for (f, text) in [
@@ -1189,7 +1196,7 @@ impl Game {
         mid.add_child(&grid);
         let mut r = hbox(3);
         r.add_child(&small("Outfit code"));
-        let mut e = crate::nodes::ui::line_edit("", "paste a friend's LB1- code");
+        let mut e = crate::nodes::ui::line_edit("", "paste a friend's LB code");
         e.set_custom_minimum_size(Vector2::new(210.0, 0.0));
         r.add_child(&e);
         d.code_edit = Some(e);
@@ -1207,7 +1214,7 @@ impl Game {
             outfit::encode(&d.draft.effective_appearance())
         ));
         code.set_clip_text(true);
-        code.set_custom_minimum_size(Vector2::new(420.0, 10.0));
+        code.set_custom_minimum_size(Vector2::new(420.0, theme::clipping_row_h()));
         mid.add_child(&code);
         mid.add_child(&label("Wishlist", "HeaderLabel"));
         if acct.wishlist.is_empty() {

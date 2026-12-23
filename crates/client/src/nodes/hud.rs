@@ -347,7 +347,7 @@ impl Hud {
         points_box.add_child(&points_glyph);
         points_box.set_visible(false);
         status.add_child(&points_box);
-        let (mut fury_box, fury) = icon_label("fury", "", theme::COL_BAD);
+        let (mut fury_box, fury) = icon_label("fury", "", theme::bad());
         fury_box.set_visible(false);
         status.add_child(&fury_box);
         let mut status_host = HBoxContainer::new_alloc();
@@ -528,7 +528,7 @@ impl Hud {
         self.potion.count.add_theme_color_override(
             "font_color",
             if d.potions == 0 {
-                theme::COL_BAD
+                theme::bad()
             } else {
                 theme::COL_TEXT
             },
@@ -555,7 +555,7 @@ impl Hud {
     fn set_net(&mut self, n: &NetLine) {
         let (icon, text, col) = match n {
             NetLine::Solo => ("solo", "Solo".to_owned(), theme::COL_DIM),
-            NetLine::Offline => ("offline", "Offline - solo".to_owned(), theme::COL_BAD),
+            NetLine::Offline => ("offline", "Offline - solo".to_owned(), theme::bad()),
             NetLine::Connecting(url) => {
                 ("connecting", format!("Connecting {url}"), theme::COL_ACCENT)
             }
@@ -570,7 +570,7 @@ impl Hud {
                     short_world(world),
                     if *players == 1 { "" } else { "s" }
                 ),
-                theme::COL_GOOD,
+                theme::good(),
             ),
         };
         if let Some(t) = theme::hud_icon(icon) {
@@ -598,6 +598,14 @@ impl Hud {
         if text.is_empty() {
             return;
         }
+        if super::speech::on() {
+            let said = match text.split_once(": ") {
+                Some(("Up", rest)) => format!("{rest}: {}", super::prefs::key_label("move_up")),
+                Some(("E", rest)) => format!("{rest}: {}", super::prefs::key_label("interact")),
+                _ => text.to_owned(),
+            };
+            super::speech::notice("prompt", &said);
+        }
         let row = match text.split_once(": ") {
             Some(("Up", rest)) => glyphs::prompt_row("move_up", rest, theme::COL_ACCENT),
             Some(("E", rest)) => glyphs::prompt_row("interact", rest, theme::COL_ACCENT),
@@ -608,6 +616,24 @@ impl Hud {
             }
         };
         self.prompt_box.add_child(&glyphs::prompt_panel(&row));
+    }
+
+    /// Where the prompt goes above 100 % UI scale (`logic::display::prompt_spot`). `bodies`: who
+    /// stands near the player, in the UI's coordinates; `low`: the bottom edge is free.
+    pub fn place_prompt(&mut self, bodies: &[(f32, f32, f32, f32)], low: bool) {
+        let want = super::display::ui_scale();
+        let at = self.prompt_box.get_position();
+        let w = self.prompt_box.get_combined_minimum_size().x;
+        let (x, y) = crate::logic::display::prompt_spot(want, w, bodies, low, at.y);
+        let to = Vector2::new(x - self.prompt_box.get_size().x / 2.0, y);
+        if at != to {
+            self.prompt_box.set_position(to);
+        }
+    }
+
+    /// Whether a prompt is shown.
+    pub fn has_prompt(&self) -> bool {
+        !self.prompt_text.is_empty()
     }
 
     /// Raises the feed by `px` (the chat line takes its bottom while open).
@@ -639,7 +665,7 @@ impl Hud {
         l.set_autowrap_mode(godot::classes::text_server::AutowrapMode::WORD_SMART);
         l.set_custom_minimum_size(Vector2::new(FEED_W, 0.0));
         self.feed.add_child(&l);
-        self.feed_items.push_back((l, secs));
+        self.feed_items.push_back((l, super::notices::secs(secs)));
         while self.feed_items.len() > FEED_MAX {
             if let Some((mut old, _)) = self.feed_items.pop_front() {
                 old.queue_free();
@@ -661,7 +687,9 @@ impl Hud {
 
     /// A chat line.
     pub fn chat(&mut self, who: &str, text: &str) {
-        self.feed_line(&format!("{who}: {text}"), theme::COL_CHAT, CHAT_TIME);
+        let line = format!("{who}: {text}");
+        super::speech::notice("chat", &line);
+        self.feed_line(&line, theme::COL_CHAT, CHAT_TIME);
     }
 
     fn tick_feed(&mut self, dt: f32) {

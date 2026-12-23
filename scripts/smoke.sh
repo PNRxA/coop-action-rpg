@@ -43,7 +43,7 @@ solo|120|core export|solo fight bot in a tiled zone: extension loads, audio self
 creator|60|core|character creator cycles every part and colour
 frontend|240|core|title -> new character -> solo -> pause -> settings (rebind) -> title -> delete
 play|180|core|real input events (input script): title -> character -> solo -> move/jump/slash/dash -> menus
-ui-audit|240|core|every solo screen (front end, menus, stations, map, pause, HUD busy with boss + event + party of 8) with key and pad prompts, at UI scale 125 % and 150 %, with larger text and high contrast: no text clipped, offscreen or overlapping (layout check)
+ui-audit|300|core|every solo screen (front end, menus, stations, map, pause, HUD busy with boss + event + party of 8) with key and pad prompts, at UI scale 125 % and 150 %, with larger and largest text, the plain typeface and high contrast: no text clipped, offscreen or overlapping (layout check)
 pad|120|core|gamepad only: title -> solo, Wick's dialogue (A next, B leave), Start pause, B back, LB menu
 rpg|360|core|RPG layer self-test (loot, equipment, inventory, saves)
 econ|360|core|merchant, forge, stash, bounties, compendium, save/reload
@@ -85,7 +85,7 @@ memory|420||zone memory across leave/re-enter with two clients; a rest revives
 rest-rule|180||a cleared zone stays cleared: well past the old 150 s timer, after leaving and coming back, after dying; the quest that wants more says to rest; a rest brings everyone back
 rest-moment|60||the rest itself with real keys at the hub's shrine: refused right after a hit; then sit, light, bell, and health and kindle fill within 1.5 s
 stuck|60||I'm stuck in the pause menu, with keys, gamepad and mouse: refused right after a blow and in a sealed arena; back to the shrine in another zone without healing or XP, from there home
-way-out|120||Former traps, left with starting movement: keys up the Hollow Drop and the Prism Chimney; the planning bot out of the Ivy Cistern, the Bell Deeps' gallery, the Bellows Shaft and Glimmerdeep's east corridor
+way-out|120||Former traps, left with starting movement: keys up the Hollow Drop and the Prism Chimney; the planning bot out of the Ivy Cistern, the Bell Deeps' gallery, the Bellows Shaft, Glimmerdeep's east corridor and the nets of the Slack Lines
 stuck-coop|150||I'm stuck online: refused after a blow until calm, then to the rest point in another zone while a friend stays, then home; the server puts the player there
 rest-coop|240||a rest with others in the zone: only the fallen off every screen return at once, the rest once nobody sees them, also after the authority left
 boss2|360||Kilnwraith solo
@@ -121,6 +121,7 @@ kind-hushpiper|120||solo bot fights hushpipers (summoned motes)
 boss3|360||the Soughmother solo: intro, three phases, inhale pull, victory, gate
 boss3-coop|420||the Soughmother co-op: late joiner, authority quits mid-fight, phases agree
 tide-walk|300||route bot down the Weeping Steps and through the Tidelocks (it swims, rides the tide up) into Wreckers' Row; the Soughing Throat's west door opens on the kill and leads down
+hollow-walk|300||route bot down the Loose Stair (light, heavy, turning hollows) to Riggers' Rest and on through Upside Row to the Slack Lines, waiting for the turns; the False Harbour's west door opens on the kill and leads down
 kind-wicklure|120||solo bot fights wicklures (disguised lanterns)
 kind-ballastback|120||solo bot fights ballastbacks (ricochet rolls)
 kind-knelljelly|120||solo bot fights knelljellies (toll rings)
@@ -130,6 +131,15 @@ kind-brinechoir|120||solo bot fights brinechoirs
 kind-ferrymaster|120||solo bot fights the Ferrymaster (the elite oarsman)
 boss4|360||the Falselight solo: intro, three phases, beam, flood, summons, victory, gate
 boss4-coop|420||the Falselight co-op: late joiner, authority quits mid-fight, phases agree
+kind-thudkin|120||solo bot fights thudkins (arcs onto a marked spot)
+kind-glintwing|120||solo bot fights glintwings (star-bolts at the farthest)
+kind-lacuna|120||solo bot fights lacunas (steps out beside it, cuts)
+kind-lintelhob|120||solo bot fights lintelhobs (armoured above and behind)
+kind-lodehulk|120||solo bot fights lodehulks (heavy feet, press rings)
+kind-splicer|120||solo bot fights splicers
+kind-assayer|120||solo bot fights the Assayer (the elite lacuna)
+boss5|360||the Counterpoise solo: intro, three phases, the arena tips and levels, summons, victory, gate
+boss5-coop|420||the Counterpoise co-op: late joiner, authority quits mid-fight, phases agree
 sounding|300||the Sounding solo: three fixed-seed dives (Pack Hunters, a shaft room, Squalls) from the well to a cleared fathom 6
 sounding-coop|420||the Sounding co-op: two divers, a third drops in mid-run by travel-to-ally; the landing vote is shared
 trials-solo|120|core|Lantern Trials solo: the Trial Gate opens each trial and a bot clears all three (lantern, plates, tethers); full rewards once each; a shop piece bought with seals
@@ -143,7 +153,7 @@ trials-eight|300||eight players start the Tethered Hall together: tethers of fou
 trials-pilot-lantern|420||Gloam Crossing with two human-like pilots (real keys, real damage, no teamwork): the gloom bites whoever leaves the light, hits on the bearer dim the flame on both clients, no trade prompt mid-run
 trials-week|150||trials solo: the week turns while the featured trial runs; the bonus it began with is still paid
 trials-abandon|180||a run everyone left mid-way, entered again by its id while the relay remembers it: no stale lobby, back to the Trial Gate
-critical-path|5200|nightly measure|the main path's fights with the human-like pilot (real keys, real damage) at each zone's level: every story zone from Mossgate to the Bell Deeps swept for 4 min, the four bosses fought to the end; prints downs per zone (difficulty spikes); fails on a zone that can't be played or a boss that can't be beaten
+critical-path|5200|nightly measure|the main path's fights with the human-like pilot (real keys, real damage) at each zone's level: every story zone from Mossgate to the Long Plumb swept for 4 min, the five bosses fought to the end; prints downs per zone (difficulty spikes); fails on a zone that can't be played or a boss that can't be beaten
 lodge-solo|90|core|lodgings solo: the hub door into your own room, a sparse room bought and placed through the room rules; after a restart the room is the same (hash); Odile's quest counts it and pays its five furnishings
 lodge-visit|240||lodgings co-op: a visitor knocks at the hub door, is let in, sees the owner's room and every live edit (same layout hash as the owner)
 lodge-owner-leaves|300||lodgings co-op: the owner walks out while a visitor is inside, then disconnects: the visitor keeps the last layout, read-only, without errors; the owner comes back (a new id): the visitor follows to the new room
@@ -161,7 +171,16 @@ dev-ui|150|core|developer tools with real keys, mouse and gamepad: the console o
 dev-zones|300|core|developer tools travel, and every area loads: tp into every zone, a trial of each kind (solo and party rules, a modifier), the Sounding (shallow, landing, deep), the lodging and its samples; no error or warning from any of them
 dev-world|300|core|developer tools solo: spawn and kill (elites too), a boss fight started, skipped through its phases and won, each world event started, advanced and ended, freeze, time scale, pause and step
 dev-coop|300||developer tools with friends: a non-authority's spawn runs on the authority and is seen by all, late joiners and the next authority have the same enemies, an event started by one is joined by the others, time scale only while alone, hostile lines are ignored
+pad-remap|120|core|gamepad only, with Attack, Jump, the tonic, Interact, Dash and Ping on other buttons: LT + X / Y / B / A cast the three abilities and Hearthmend and do nothing else; an ability on a button of its own; without LT each button does what it is bound to; the tap-to-toggle modifier casts once and gives up after 3 s
+one-hand|150|core|the left-hand keyboard layout and both halves of a gamepad, each from the title into play with that hand's inputs only: runs on after a tap, jumps, repeats attacks while held, charges with one press, casts, opens the menu, changes its tab, closes it, pauses and resumes
+taps|120|core|taps in place of holds with real keys and a bow: the ping wheel (pick, "here" on the second tap, cancel), aiming, shots while Attack is held, the charged attack with one press, running on and stopping for a menu
+osk-chat|120|core|a line of chat by gamepad in co-op: Pause -> Chat, the on-screen keyboard, Done sends, Cancel does not; the character walks again after
+osk|120|core|the on-screen keyboard by gamepad: names a character, types a world code, cancels; by the left half of a gamepad and with the mouse; nothing reaches the screen behind; no layout issue at 100 and 150 % UI
 options|150|core|Settings with real keys and clicks: frame cap, UI scale, vsync, fit filter, fit scaling (kept), a window size left unanswered (reverted after 10 s), graphics preset Low, high contrast, large text, captions, reel toggle, dead zone, vibration; after a restart each is in effect
+access-options|150|core|the Access page with real keys: every preset turned on, one option on its own, one page reset, Back to where one came from; a restart has them all in effect; then the pause menu's entry with a gamepad
+first-launch|120|core|a fresh profile gets the accessibility step before the title: presets by keys, More options and back, Continue; not again after a restart; another fresh profile leaves it with one press on a gamepad
+look|150|core|the options for the eyes in a fight: with high contrast or chosen colours the player, foes, shots and spikes get their outline, the backdrop darkens, the marker is on; with the defaults none of it; the calm picture stops every flash; the flash limit holds flashes back; the picture checks' own tests
+look-flashes|420|nightly|a minute of the Kilnwraith fight recorded (needs xvfb): flashes counted after WCAG 2.3.1, at most 3 a second with the defaults, 2 with the limit, 1 with the calm picture
 assist|150|core|assist options solo: a blow and thorns at half and at nothing, foes' wind-ups measured half as long again, the usual numbers without them
 assist-coop|180||assist options in co-op: a friend arrives and the wind-ups are the usual ones again, the friend takes full damage, both get the same XP for the same kills
 dev-debug|240|core|developer tools: every layer of the debug view in the hub, a fight, a boss arena and a trial, free camera, HUD off and on, engine warnings in the console; all off again leaves no nodes
@@ -290,6 +309,11 @@ gd() {
     *" --world-event="*) ;;
     *" -- "*) ev=(--world-event=vigil@hub:100000:60) ;;
   esac
+  # A fresh profile would show the accessibility step before the title; the stage that tests it
+  # asks for it with ACCESS_STEP=1.
+  case " $* " in
+    *" -- "*) [ -n "${ACCESS_STEP:-}" ] || ev+=(--no-access-step) ;;
+  esac
   "$GODOT" --headless "${pace[@]}" "${PROJ[@]}" "$@" "${ev[@]}"
 }
 fail() { echo "FAIL: $*" >"$D/.fail"; exit 1; }
@@ -365,6 +389,124 @@ stage_pad() {
   no_errors "$L" || fail "errors in the gamepad run"
 }
 
+# A character's settings for a stage: $1 the profile, $2 the JSON.
+settings_for() {
+  local UD="$XDG_DATA_HOME/godot/app_userdata/coop-action-rpg"
+  mkdir -p "$UD"
+  echo "$2" >"$UD/settings_$1.json"
+}
+
+stage_pad-remap() {
+  local L="$D/remap.log" b
+  btn() { printf '{"pad":[{"t":"button","index":%s},null],"keys":[{"t":"key","code":%s},null,null]}' "$1" "$2"; }
+  settings_for remap "{\"access\":{\"asked\":true},\"controls\":{\"attack\":$(btn 10 74),\"jump\":$(btn 9 32),\"use_potion\":$(btn 13 81),\"interact\":$(btn 0 69),\"dash\":$(btn 2 75),\"ping\":$(btn 3 71),\"world_map\":$(btn 1 77),\"ability_1\":$(btn 7 49),\"emote\":$(btn 8 84)}}"
+  gd --quit-after 9000 -- --solo --zone=hub --learn-all --kindle-full --bar=cinder_bolt,rootquake,spore_veil --input-script="$ROOT/scripts/input/pad_remap.txt" --profile=remap >"$L" 2>&1
+  grep -q "\[input\] quit" "$L" || fail "the script did not finish"
+  sed -n '/state before/,/state after/p' "$L" >"$D/held.log"
+  for b in "cast Cinder Bolt (slot 1)" "cast Rootquake (slot 2)" "cast Spore Veil (slot 3)" "mend started"; do
+    [ "$(grep -cF "$b" "$D/held.log")" = 1 ] || fail "with LT: '$b' not exactly once"
+  done
+  [ "$(st_x "$L" before)" = "$(st_x "$L" after)" ] || fail "a cast also dashed"
+  ! grep -q "ping sent\|world map opened" "$D/held.log" || fail "a cast also did what its button is bound to"
+  sed -n '/state after/,/tap the modifier/p' "$L" >"$D/alone.log"
+  grep -qF "cast Cinder Bolt (slot 1)" "$D/alone.log" || fail "an ability bound to L3 did not cast by itself"
+  grep -q "ping sent" "$D/alone.log" || fail "Ping on Y does not ping without LT"
+  grep -q "world map opened" "$D/alone.log" || fail "World map on B does not open without LT"
+  [ "$(st_x "$L" before)" != "$(st_x "$L" map)" ] || fail "Dash on X did not dash without LT"
+  sed -n '/tap the modifier/,$p' "$L" >"$D/tap.log"
+  [ "$(grep -c "cast Rootquake" "$D/tap.log")" = 1 ] || fail "a tapped modifier did not cast exactly once"
+  grep -q "ping sent" "$D/tap.log" || fail "the tapped modifier never gave up"
+  no_errors "$L" || fail "errors in the run"
+}
+stage_one-hand() {
+  local h L n
+  for h in left_keys right_keys left_pad right_pad; do
+    L="$D/$h.log"
+    settings_for "$h" '{"access":{"asked":true}}'
+    gd --quit-after 9000 -- --learn-all --kindle-full --bar=cinder_bolt,rootquake,spore_veil --input-script="$ROOT/scripts/input/one_hand_$h.txt" --profile="$h" >"$L" 2>&1
+    grep -q "\[input\] quit" "$L" || fail "$h: the script did not finish"
+    grep -q "Session started (solo)" "$L" || fail "$h: no way through the title and the play menu"
+    [ "$(st_x "$L" start)" != "$(st_x "$L" running)" ] || fail "$h: a tap did not run on"
+    grep -q "\[hands\] runs on: 0" "$L" || fail "$h: the same way again did not stop"
+    n=$(st_swings "$L" stopped); n=$(($(st_swings "$L" attacked) - n))
+    [ "$n" -ge 3 ] || fail "$h: holding Attack swung $n times"
+    [ "$(st_swings "$L" charged)" -gt "$(st_swings "$L" attacked)" ] || fail "$h: one press did not charge and let go"
+    grep -qF "cast Cinder Bolt (slot 1)" "$L" || fail "$h: no ability cast"
+    grep "state map:" "$L" | grep -q "screen=overlay" || fail "$h: the map did not open"
+    grep "state map-closed:" "$L" | grep -q "screen=none" || fail "$h: the map did not close"
+    grep "state menu:" "$L" | grep -q "screen=menu" || fail "$h: the character menu did not open"
+    grep "state menu-closed:" "$L" | grep -q "screen=none" || fail "$h: the character menu did not close"
+    # The focus moved: another tab, another widget, down the pause menu to Settings.
+    grep -q "focus: .*'Settings'" "$L" || fail "$h: the pause menu's choice did not move"
+    grep "state settings:" "$L" | grep -q "screen=pause" || fail "$h: the pause menu is not open"
+    grep "state end:" "$L" | grep -q "screen=none" || fail "$h: the pause menu did not close"
+    grep "\[ui-check\]" "$L" | grep -qv " 0 issue" && fail "$h: layout issues"
+    no_errors "$L" || fail "$h: errors in the run"
+  done
+  return 0
+}
+stage_osk() {
+  local A="$D/name.log" B="$D/world.log"
+  settings_for osk '{"access":{"asked":true}}'
+  gd --quit-after 6000 -- --input-script="$ROOT/scripts/input/osk.txt" --profile=osk >"$A" 2>&1
+  grep -q "\[input\] quit" "$A" || fail "the script did not finish"
+  [ "$(grep -c "\[osk\] opened" "$A")" = 2 ] || fail "A on the name did not open the keyboard twice"
+  grep -q "\[osk\] Cancel: 'g'" "$A" || fail "B did not cancel"
+  grep -A1 "\[osk\] Cancel" "$A" | grep -q "LineEdit) ''" || fail "cancel changed the field"
+  grep -q "created character 'Gda'" "$A" || fail "no character named by gamepad"
+  settings_for osk2 '{"access":{"asked":true,"largest_text":true},"video":{"ui_scale":150,"large_text":true}}'
+  gd --quit-after 6000 -- --input-script="$ROOT/scripts/input/osk_world.txt" --profile=osk2 >"$B" 2>&1
+  grep -q "\[input\] quit" "$B" || fail "the second script did not finish"
+  grep -q "focus: .*LineEdit) 'go7'" "$B" || fail "no world code by gamepad and mouse"
+  grep -q "\[osk\] Done: 'ws://.*h'" "$B" || fail "the left half of a gamepad did not type"
+  grep -B1 "state end" "$B" | grep -q "LineEdit) 'ws://[^g]*h'" || fail "Back did not cancel"
+  for l in "$A" "$B"; do
+    grep -q "Session started" "$l" && fail "a press went through to the screen behind"
+    grep "\[ui-check\]" "$l" | grep -v " 0 issue" && fail "layout issues"
+    no_errors "$l" || fail "errors in $(basename "$l")"
+  done
+  return 0
+}
+stage_taps() {
+  local L="$D/taps.log"
+  settings_for taps '{"access":{"asked":true},"controls":{"charge":{"keys":[{"t":"key","code":72},null,null],"pad":[null,null]}}}'
+  gd --quit-after 9000 -- --solo --zone=hub --weapon=bow --input-script="$ROOT/scripts/input/taps.txt" --profile=taps >"$L" 2>&1
+  grep -q "\[input\] quit" "$L" || fail "the script did not finish"
+  grep "state wheel:" "$L" | grep -q "screen=overlay" || fail "a tap of Ping did not open the wheel"
+  grep "state picked:" "$L" | grep -q "screen=none" || fail "Jump did not pick from the wheel"
+  grep "state cancelled:" "$L" | grep -q "screen=none" || fail "Esc did not close the wheel"
+  [ "$(grep -o "ping sent kind=.*" "$L" | tr '\n' ',')" = "ping sent kind=Help!,ping sent kind=Here," ] || fail "pings: $(grep "ping sent" "$L" | tr '\n' ',')"
+  [ "$(st_x "$L" aim)" = "$(st_x "$L" aim-held)" ] || fail "the aim was not on after a tap"
+  [ "$(st_x "$L" aim-held)" != "$(st_x "$L" aim-off)" ] || fail "the second tap did not end the aim"
+  local n f
+  n=$(sed -n '/holding Attack/,/one press/p' "$L" | grep -c "\[ranged\] loose")
+  f=$(sed -n '/one press/,/a tap runs/p' "$L" | grep -c "\[ranged\] loosed .*full")
+  [ "$n" -ge 3 ] || fail "holding Attack loosed $n arrows"
+  [ "$f" = 3 ] || fail "one press of the charged attack loosed $f arrows, not one volley of 3"
+  [ "$(st_x "$L" aim-off)" != "$(st_x "$L" runs)" ] || fail "a tap did not run on"
+  [ "$(st_x "$L" after-menu)" = "$(st_x "$L" still)" ] || fail "still running after a menu"
+  no_errors "$L" || fail "errors in the run"
+}
+
+stage_osk-chat() {
+  local L="$D/chat.log"
+  start_server
+  settings_for oskchat '{"access":{"asked":true}}'
+  gd -- --connect="$URL" --world=oskchat --zone=hub --name=Pad --input-script="$ROOT/scripts/input/osk_chat.txt" --profile=oskchat >"$L" 2>&1
+  grep -q "\[input\] quit" "$L" || fail "the script did not finish"
+  grep -q "\[osk\] Done: 'g g'" "$L" || fail "nothing typed"
+  [ "$(grep -c "sent chat:" "$L")" = 1 ] || fail "not exactly one line sent"
+  grep "state chat:" "$L" | grep -q "screen=overlay" || fail "no chat line"
+  grep "state sent:" "$L" | grep -q "screen=none" || fail "the chat line stayed"
+  [ "$(st_x "$L" sent)" != "$(st_x "$L" walked)" ] || fail "the game did not get its input back"
+  grep "state cancelled:" "$L" | grep -q "screen=none" || fail "cancel left the chat line open"
+  grep "\[ui-check\]" "$L" | grep -v " 0 issue" && fail "layout issues"
+  no_errors "$L" || fail "errors in the run"
+}
+st_swings() { grep "\[input\] state $2:" "$1" | grep -o "swings=[0-9]*" | cut -d= -f2; }
+# x of the player at `state $2` of log $1.
+st_x() { grep "\[input\] state $2:" "$1" | grep -o "pos=[0-9-]*"; }
+
 stage_ui-audit() {
   # The UI tour opens every screen it can reach solo and runs the layout check on each
   # (nodes/ui_check.rs); once with keyboard prompts and once with gamepad prompts.
@@ -382,7 +524,16 @@ stage_ui-audit() {
   K=$!
   gd --quit-after 20000 -- --ui-tour --ui-tour-large-text --ui-tour-ui=150 --ui-tour-contrast "$ev" --profile=ui-lc >"$D/large150.log" 2>&1
   wait "$K"
-  for v in kb pad ui125 ui150 large large150; do
+  gd --quit-after 20000 -- --ui-tour --ui-tour-largest-text "$ev" --profile=ui-largest >"$D/largest.log" 2>&1 &
+  K=$!
+  gd --quit-after 20000 -- --ui-tour --ui-tour-plain-font "$ev" --profile=ui-plain >"$D/plain.log" 2>&1
+  wait "$K"
+  gd --quit-after 20000 -- --ui-tour --ui-tour-plain-font --ui-tour-large-text "$ev" --profile=ui-pl >"$D/plainlarge.log" 2>&1 &
+  K=$!
+  gd --quit-after 20000 -- --ui-tour --ui-tour-plain-font --ui-tour-largest-text --ui-tour-ui=150 --ui-tour-contrast "$ev" --profile=ui-plc >"$D/plain150.log" 2>&1
+  wait "$K"
+  grep -q "started .*largest true, plain font true, high contrast true" "$D/plain150.log" || fail "the tour did not turn the plain typeface on"
+  for v in kb pad ui125 ui150 large large150 largest plain plainlarge plain150; do
     grep -q "\[ui-tour\] total" "$D/$v.log" || fail "$v: the UI tour did not finish"
     if ! grep -q "\[ui-tour\] total 0 issue" "$D/$v.log"; then
       grep "\[ui-check\]" "$D/$v.log" | grep -v " 0 issue" | head -20
@@ -658,7 +809,7 @@ stage_cosmetics-coop() {
   local B=$!
   wait "$A" "$B"
   grep -q "\[cos-test\] look changed hat=[0-9]* companion=1" "$D/ca.log" || fail "Alpha did not dress up"
-  grep -q "\[net\] appearance changed: Alpha code=LB1-.* companion=1" "$D/cb.log" || fail "Bravo never got Alpha's new look"
+  grep -q "\[net\] appearance changed: Alpha code=LB2-.* companion=1" "$D/cb.log" || fail "Bravo never got Alpha's new look"
   grep -q "\[cos-test\] remote companion seen species=1" "$D/cb.log" || fail "Bravo never saw Alpha's companion"
   grep -q "\[photo\] Alpha called a photo; posing" "$D/cb.log" || fail "Bravo did not pose for Alpha's group photo"
   grep -q "\[wardrobe\] wishlist + Alpha" "$D/cb.log" || fail "Bravo could not save Alpha's look to the wishlist"
@@ -992,7 +1143,8 @@ kind_stage() {
   echo "   $k: $(grep -c "\[combat\] kill e=" "$D/kind-$k.log") kill(s), hurt $(grep -c "hurt by e=" "$D/kind-$k.log")x"
 }
 for k in shellgrub gloam_moth bloomspitter stonehorn driplurk anvilback slagworm cinderpot sparkmite galeshrike reelhook cairnwarden hushpiper \
-    wicklure ballastback knelljelly inkcuttle oarsman brinechoir ferrymaster; do
+    wicklure ballastback knelljelly inkcuttle oarsman brinechoir ferrymaster \
+    thudkin glintwing lacuna lintelhob lodehulk splicer assayer; do
   eval "stage_kind-$k() { kind_stage $k; }"
 done
 
@@ -1069,6 +1221,7 @@ stage_boss-coop() { boss_coop shardcrown_arena 45 colossus boss; }
 stage_boss2-coop() { boss_coop wraith_arena 68 kilnwraith boss2; }
 stage_boss3-coop() { boss_coop sough_arena 70 soughmother boss3; }
 stage_boss4-coop() { boss_coop false_harbour 94 falselight boss4; }
+stage_boss5-coop() { boss_coop great_balance 100 counterpoise boss5; }
 
 stage_boss3() {
   # (At --hit-mul=90 she fell in some 35 blows, now and then before her first summon in every fight.)
@@ -1097,6 +1250,16 @@ stage_boss4() {
   no_errors "$D/boss4-in.log" || fail "errors on the way into the False Harbour"
 }
 
+stage_boss5() {
+  gd --quit-after 24000 -- --solo --bot --fight --zone=great_balance --hit-mul=99 --invulnerable --profile=boss5-solo >"$D/boss5-solo.log" 2>&1
+  for want in "\[boss\] intro 1 e=[0-9]* (The Counterpoise)" "\[boss\] arena gate sealed" "\[boss\] phase 2" "\[boss\] phase 3" \
+      "\[boss\] summoned [1-9]" "\[boss\] the balance tips: " "\[boss\] the balance is level" "\[boss\] victory over counterpoise e=[0-9]* first=" "\[boss\] arena gate opened" "music -> Some(Boss5)"; do
+    grep -q -- "$want" "$D/boss5-solo.log" || fail "solo Counterpoise: missing '$want'"
+  done
+  poses_held "$D/boss5-solo.log" || fail "the Counterpoise rests while winding up"
+  no_errors "$D/boss5-solo.log" || fail "errors in the solo Counterpoise fight"
+}
+
 stage_tide-walk() {
   local L="$D/tide-walk"
   # Down the terraces to the quay, through the Tidelocks on the tide, into Wreckers' Row; and
@@ -1113,6 +1276,26 @@ stage_tide-walk() {
   grep -q "\[tide\] turned" "$L.log" || fail "Slackwater walk: no tide turned"
   grep -q "entered weeping_steps from sough_arena" "$L-door.log" || fail "the Soughing Throat's west door does not lead down"
   no_errors "$L.log" && no_errors "$L-door.log" || fail "errors walking the Slackwater"
+}
+
+stage_hollow-walk() {
+  local L="$D/hollow-walk"
+  # Down the Loose Stair to Riggers' Rest and along Upside Row into the Slack Lines, floating and
+  # waiting for hollows to turn; and the way in: the False Harbour's west door opens on the
+  # Falselight's fall.
+  gd --quit-after 24000 -- --solo --bot --route=2,2,2 --invulnerable --zone=loose_stair --profile=smoke-hollow >"$L.log" 2>&1 &
+  local A=$!
+  gd --quit-after 24000 -- --solo --bot --fight --zone=false_harbour --hit-mul=400 --invulnerable --walk-to=90:10 --profile=smoke-hollow2 >"$L-door.log" 2>&1 &
+  wait "$A" $!
+  local want
+  for want in "entered riggers_rest from loose_stair" "entered upside_row from riggers_rest" "entered slack_lines from upside_row"; do
+    grep -q "$want" "$L.log" || fail "Plumbless walk: missing '$want'"
+  done
+  for want in light heavy "turned"; do
+    grep -q "\[hollow\] $want" "$L.log" || fail "Plumbless walk: missing '[hollow] $want'"
+  done
+  grep -q "entered loose_stair from false_harbour" "$L-door.log" || fail "the False Harbour's west door does not lead down"
+  no_errors "$L.log" && no_errors "$L-door.log" || fail "errors walking the Plumbless"
 }
 
 stage_gale-walk() {
@@ -1458,6 +1641,57 @@ stage_dev-ui() {
   no_errors "$L" || fail "errors in the developer-tools run"
 }
 
+# Settings for one run: `look_settings <profile> <json>`.
+look_settings() {
+  local U="$XDG_DATA_HOME/godot/app_userdata/coop-action-rpg"
+  mkdir -p "$U" && echo "$2" >"$U/settings_$1.json"
+}
+
+stage_look() {
+  command -v python3 >/dev/null && python3 -c "import numpy, PIL" 2>/dev/null &&
+    { python3 "$ROOT/scripts/test_checks.py" >"$D/checks.log" 2>&1 || fail "the picture checks' own tests"; }
+  look_settings look-no '{}'
+  look_settings look-own '{"access": {"outline_me": "cyan", "outline_foes": "yellow", "outline_hazards": "green", "marker": true, "dim_background": 75, "flash_limit": true}}'
+  look_settings look-hc '{"access": {"high_contrast": true, "calm": true}}'
+  local F=(--solo --bot --fight --kit-bot --learn-all --kindle-full --invulnerable --zone=rootwound --seed=7) p
+  for p in no own hc; do
+    gd --quit-after 1800 -- "${F[@]}" --profile=look-$p >"$D/$p.log" 2>&1 || true
+    grep -q "\[fx\] first hit flash" "$D/$p.log" || fail "$p: nothing was hit"
+    no_errors "$D/$p.log" || fail "errors in the $p run"
+  done
+  grep "\[look\]" "$D/no.log" && fail "the defaults changed the picture"
+  grep -q "first hit flash: 1.00 asked, 1.00 shown" "$D/no.log" || fail "the default hit flash changed"
+  local want
+  for want in "outline 00e5ff around .*/LocalPlayer" "outline ffe000 around .*EnemyNode" "outline 5cff5c around .*_obj" "marker on" "background dimmed by 75 %"; do
+    grep -qE "\[look\] $want" "$D/own.log" || fail "chosen colours: no '$want'"
+  done
+  grep -q "\[fx\] flash limit: first flash held back" "$D/own.log" || fail "the flash limit held nothing back"
+  for want in "outline ffffff around" "outline ff9500 around" "outline ff4dff around" "background dimmed by 50 %"; do
+    grep -qE "\[look\] $want" "$D/hc.log" || fail "high contrast: no '$want'"
+  done
+  grep -q "first hit flash: 1.00 asked, 0.00 shown" "$D/hc.log" || fail "the calm picture still flashes"
+}
+
+stage_look-flashes() {
+  if ! command -v xvfb-run >/dev/null || ! python3 -c "import numpy, PIL" 2>/dev/null || [ -n "$EXPORTED" ]; then
+    echo "look-flashes: skipped (needs xvfb, numpy, Pillow and the project)"
+    return 0
+  fi
+  look_settings fl-no '{}'
+  look_settings fl-limit '{"access": {"flash_limit": true}}'
+  look_settings fl-calm '{"access": {"calm": true}}'
+  local p limit
+  for p in no:3 limit:2 calm:1; do
+    limit=${p#*:} p=${p%:*}
+    xvfb-run -a -s "-screen 0 1280x720x24" "$GODOT" --rendering-driver opengl3 --path "$ROOT/godot" --resolution 640x360 \
+      --fixed-fps 30 --quit-after 1500 --write-movie "$D/$p.avi" -- --solo --bot --fight --kit-bot --learn-all --kindle-full \
+      --invulnerable --zone=wraith_arena --seed=7 --profile=fl-$p >"$D/$p.log" 2>&1
+    python3 "$ROOT/scripts/flash_check.py" "$D/$p.avi" --limit=$limit >"$D/$p.txt" 2>&1 || { cat "$D/$p.txt"; fail "$p: more than $limit flashes in a second"; }
+    cat "$D/$p.txt"
+    rm -f "$D/$p.avi"
+  done
+}
+
 stage_options() {
   # Display, graphics, accessibility and gamepad options (docs/SETTINGS.md) set from the pause
   # menu's Settings, then a second launch logs what the engine has.
@@ -1479,6 +1713,60 @@ stage_options() {
   grep -q "\[display\] .*(fit).* UI 150%" "$B" || fail "the display did not apply fit scaling and 150 % UI: $(grep "\[display\]" "$B")"
   grep "\[ui-check\]" "$B" | grep -qv " 0 issue" && fail "layout issues on the HUD with the options on"
   for l in "$A" "$B"; do no_errors "$l" || fail "errors in $(basename "$l")"; done
+  return 0
+}
+
+stage_access-options() {
+  local A="$D/set.log" B="$D/check.log"
+  gd --quit-after 9000 -- --input-script="$ROOT/scripts/input/access_options.txt" --profile=access >"$A" 2>&1
+  grep -q "\[input\] end" "$A" || fail "the access script did not finish"
+  for p in see hear read speak hands time calm; do
+    grep -q "\[access\] preset:$p=On" "$A" || fail "the preset '$p' was not turned on"
+  done
+  [ "$(grep -c "\[input\] focus: .*'Quick start'" "$A")" = 2 ] || fail "the page did not open on Quick start, or Left did not come back to it"
+  grep -q "\[access\] shake=125%" "$A" || fail "the screen shake was not changed on the page"
+  grep -q "\[access\] Motion, light: defaults restored" "$A" || fail "the page was not reset"
+  grep "\[input\] focus" "$A" | tail -1 | grep -q "'Accessibility'" || fail "Back did not lead to the title's button"
+  gd --quit-after 6000 -- --input-script="$ROOT/scripts/input/access_options_check.txt" --zone=hub --profile=access >"$B" 2>&1
+  grep -q "\[input\] end" "$B" || fail "the check script did not finish"
+  local L want
+  L=$(grep "\[access\] in effect" "$B" | tail -1)
+  # Every option of the table: what the presets set (the reset page's back at the defaults).
+  for want in contrast=On large_text=Large ui_scale=100% colorblind=Blue_/_orange outline_me=White outline_foes=Orange outline_hazards=Magenta dim=50% marker=On \
+    captions=All sound_cues=On mono=On plain_font=On notice_time=200% speech=On speech_rate=100% \
+    hold_attack=On auto_run=On jump=Always_full aim=Tap_to_toggle ability_mod=Tap_to_toggle wheel=Tap_to_toggle revive_toggle=Tap_to_toggle reel=Tap_to_toggle \
+    damage=50% hazards=50% timing=200% windups=150% aim_assist=Strong \
+    calm=Off flash_limit=Off shake=100% flashes=100% hitstop=100%; do
+    [[ " ${L#*in effect: } " == *" $want "* ]] || fail "after the restart: $want not in effect: $L"
+  done
+  grep -q "\[access\] preset:see=Off" "$B" || fail "the gamepad did not turn a preset off from the pause menu"
+  sed -n '/back in the pause menu/,$p' "$B" | grep -q "\[input\] focus: .*PauseMenu.*'Accessibility'" || fail "B did not lead back to the pause menu's entry"
+  grep -h "\[ui-check\]" "$A" "$B" | grep -v " 0 issue" && fail "layout issues"
+  for l in "$A" "$B"; do no_errors "$l" || fail "errors in $(basename "$l")"; done
+  return 0
+}
+
+stage_first-launch() {
+  local A="$D/first.log" B="$D/again.log" P="$D/pad.log"
+  ACCESS_STEP=1 gd --quit-after 6000 -- --input-script="$ROOT/scripts/input/first_launch.txt" --profile=first >"$A" 2>&1
+  grep -q "\[input\] end" "$A" || fail "the script did not finish"
+  grep "\[frontend\] screen" "$A" | head -1 | grep -q "screen Access" || fail "the step was not the first screen"
+  grep "\[input\] focus" "$A" | head -1 | grep -q "'Continue'" || fail "Continue did not have the focus"
+  grep -q "\[access\] preset:hands=On" "$A" && grep -q "\[access\] preset:see=On" "$A" || fail "the keys turned no preset on"
+  grep -q "\[ui\] settings opened" "$A" || fail "More options did not open the settings"
+  grep "\[frontend\] screen" "$A" | tail -1 | grep -q "screen Title" || fail "Continue did not lead to the title"
+  grep "\[ui-check\]" "$A" | grep -v " 0 issue" && fail "layout issues"
+  ACCESS_STEP=1 gd --quit-after 3000 -- --input-script="$ROOT/scripts/input/first_launch_again.txt" --profile=first >"$B" 2>&1
+  grep -q "\[input\] end" "$B" || fail "the second script did not finish"
+  grep -q "screen Access" "$B" && fail "the step came again"
+  grep -q "\[frontend\] screen Title" "$B" || fail "no title on the second start"
+  sed -n '/\[input\] dialog$/,/dialog done/p' "$B" | grep "focus:" | grep -vE "LineEdit|'Create'|'Cancel'" && fail "the focus left the New character dialog"
+  [ "$(sed -n '/\[input\] dialog$/,/dialog done/p' "$B" | grep -c "focus: /")" = 3 ] || fail "no New character dialog"
+  ACCESS_STEP=1 gd --quit-after 3000 -- --input-script="$ROOT/scripts/input/first_launch_pad.txt" --profile=firstpad >"$P" 2>&1
+  grep -q "\[access\] first launch step done" "$P" || fail "one press of A did not leave the step"
+  grep "\[input\] focus" "$P" | tail -1 | grep -q "'Play'" || fail "the gamepad did not reach the title"
+  grep -q "\[access\] preset" "$P" && fail "the one press changed an option"
+  for l in "$A" "$B" "$P"; do no_errors "$l" || fail "errors in $(basename "$l")"; done
   return 0
 }
 
@@ -1606,14 +1894,14 @@ stage_trials-pilot-lantern() {
 
 stage_critical-path() {
   # zone:level (balance.json zone_levels), the story's order; arenas end at the boss's fall.
-  local Z="mossgate_walk:3 rootwound:5 sunken_belfry:8 hollow_drop:14 prism_chimney:18 echo_pools:22 glimmer_hall:26 shardcrown_arena:30 cinder_gate:32 slag_galleries:34 bellows_shaft:36 crucible_hall:38 cinder_lift:40 wraith_arena:42 gale_stair:44 windbreak_gallery:45 chime_spires:46 banner_bridges:47 breathing_hall:48 sough_arena:50 weeping_steps:51 tidelocks:53 wreckers_row:54 bell_deeps:56 false_harbour:58"
+  local Z="mossgate_walk:3 rootwound:5 sunken_belfry:8 hollow_drop:14 prism_chimney:18 echo_pools:22 glimmer_hall:26 shardcrown_arena:30 cinder_gate:32 slag_galleries:34 bellows_shaft:36 crucible_hall:38 cinder_lift:40 wraith_arena:42 gale_stair:44 windbreak_gallery:45 chime_spires:46 banner_bridges:47 breathing_hall:48 sough_arena:50 weeping_steps:51 tidelocks:53 wreckers_row:54 bell_deeps:56 false_harbour:58 loose_stair:59 upside_row:61 slack_lines:62 long_plumb:64 great_balance:66"
   local zl z lv secs L bad=0
   echo "   zone level downs hits kills result"
   for zl in $Z; do
     z="${zl%%:*}"; lv="${zl##*:}"; L="$D/$z.log"
     # A boss gets 25 minutes: about six attempts of 3-4 minutes (the bosses' target: a
     # mediocre player wins within 3-6 attempts; docs/GAMEPLAY.md "Bosses, measured").
-    secs=240; case "$z" in *arena | false_harbour) secs=1500 ;; esac
+    secs=240; case "$z" in *arena | false_harbour | great_balance) secs=1500 ;; esac
     gd --quit-after 120000 -- --solo --zone="$z" --pilot --pilot-sweep=$secs --pilot-level="$lv" --pilot-seed="$lv" --profile="cp-$z" >"$L" 2>&1
     local over res
     over=$(grep -a "\[pilot\] sweep over" "$L" | tail -1)
@@ -1621,7 +1909,7 @@ stage_critical-path() {
     [ -n "$over" ] || res="no sweep (crash or hang)"
     # (A zone without foes, like the Cinder Lift's shaft, reports left=0 at once.)
     [ "$(grep -c "\[combat\] kill" "$L")" -ge 1 ] || echo "$over" | grep -q "left=0 " || res="${res/ok/}no kills"
-    case "$z" in *arena | false_harbour) echo "$over" | grep -q "boss_down=true" || res="${res/ok/}boss not beaten" ;; esac
+    case "$z" in *arena | false_harbour | great_balance) echo "$over" | grep -q "boss_down=true" || res="${res/ok/}boss not beaten" ;; esac
     no_errors "$L" >/dev/null || res="${res/ok/}errors"
     echo "   $z $lv $(echo "$over" | grep -o "downs=[0-9]*" | cut -d= -f2) $(echo "$over" | grep -o "hits=[0-9]*" | cut -d= -f2) $(grep -c "\[combat\] kill" "$L") $res"
     [ "$res" = ok ] || bad=$((bad + 1))
@@ -2091,12 +2379,13 @@ stage_rest-moment() {
   no_errors "$L" || fail "errors in the log"
 }
 
-# From cell $3,$4 of zone $2 to zone $5, by an input script ($6) or the route bot ($6 = its exit).
+# From cell $3,$4 of zone $2 to zone $5, by an input script ($6) or the route bot ($6 = its exit);
+# $7: frames it may take (3000).
 way_out() {
   local n="$1" zone="$2" x=$(($3 * 16 + 8)) y=$((($4 + 1) * 16)) how
   if [[ "$6" == *.txt ]]; then how=(--input-script="$ROOT/scripts/input/$6"); else how=(--bot --route-planned --route="$6"); fi
   # (By way of the hub: a bot that starts in the zone is out before the console puts it there.)
-  gd --quit-after 3000 -- --solo --zone=hub --profile="out-$n" "${how[@]}" \
+  gd --quit-after "${7:-3000}" -- --solo --zone=hub --profile="out-$n" "${how[@]}" \
     --console="god; tp $zone; goto $x $y; kill all; wait 0.5; kill all; goto $x $y" >"$D/$n.log" 2>&1
   no_errors "$D/$n.log" || fail "$n: errors in the log"
   [ "$(grep -c "\[dev\] moved to $x $y" "$D/$n.log")" = 2 ] || fail "$n: never stood at $3,$4 of $zone"
@@ -2128,6 +2417,13 @@ stage_way-out() {
   way_out bellows bellows_shaft 14 3 slag_galleries 2 &
   jobs+=($!)
   way_out glimmer glimmer_hall 72 24 hollow_drop 1 &
+  jobs+=($!)
+  for j in "${jobs[@]}"; do wait "$j" || fail "a way out failed"; done
+  jobs=()
+  # (Both in the nets, 28 tiles under the way: up through a turning hollow, and a light one.)
+  way_out nets-turning slack_lines 28 51 upside_row 1 5400 &
+  jobs+=($!)
+  way_out nets-light slack_lines 98 51 long_plumb 2 &
   jobs+=($!)
   for j in "${jobs[@]}"; do wait "$j" || fail "a way out failed"; done
 }

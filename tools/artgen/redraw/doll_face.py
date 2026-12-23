@@ -109,6 +109,7 @@ def worn(sk, cv, art, ch=0, line=False):
     left = cv.drawn & ~low
     for _ in range(12):
         left |= D.R.dilate(left) & cv.drawn
+    left |= D.R.dilate(left & cv.fill, diag=True) & cv.ink       # the outline's corners stay with what they close
     cv.erase(cv.drawn & ~left)
     return got
 

@@ -1,78 +1,131 @@
-//! Sound captions on screen (Settings -> Access -> Sound captions; `logic/captions.rs` says
-//! which sounds have one): up to three subtitle lines, low in the middle of the view above
-//! the interaction prompt, each for a few seconds, with `<` / `>` when the sound is off to
-//! one side. Body text (the larger font with Settings -> Access -> Text size).
+//! Sound captions on screen (Settings -> Access -> Sound captions; `logic/sounds.rs` says which
+//! sounds have one, `logic/captions.rs` which lines stay): up to three subtitle lines under
+//! the fight or over it, wherever the HUD leaves room, never in the middle of the view. Each says who makes the sound and where it is from the player. Body text (the larger
+//! font with Settings -> Access -> Text size).
 
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 
 use godot::classes::control::MouseFilter;
 use godot::classes::{CanvasLayer, Control, Label, VBoxContainer};
 use godot::prelude::*;
 
-use crate::logic::captions::{MAX_LINES, SECS, caption, side, telegraph};
-use crate::logic::math::V2;
-
-struct Line {
-    text: String,
-    left: f32,
-}
+use crate::logic::captions::{self as logic, EARSHOT, MAX_LINES, Queue, SECS};
+use crate::logic::math::{Rect, V2};
+use crate::logic::sounds::Rank;
 
 thread_local! {
-    static QUEUE: RefCell<Vec<Line>> = const { RefCell::new(Vec::new()) };
-    /// The view centre (world), for the side arrows.
-    static VIEW: RefCell<V2> = const { RefCell::new(V2::new(0.0, 0.0)) };
+    static QUEUE: RefCell<Queue> = const { RefCell::new(Queue::new()) };
+    /// The view centre and the player (world).
+    static VIEW: Cell<V2> = const { Cell::new(V2::new(0.0, 0.0)) };
+    static PLAYER: Cell<V2> = const { Cell::new(V2::new(0.0, 0.0)) };
 }
 
 /// Width of the caption column.
 const W: f32 = 260.0;
+/// Above the menus: in co-op the world goes on behind them.
+const LAYER: i32 = 101;
 
-fn push(text: String) {
+/// What is over the play view.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Cover {
+    No,
+    /// A menu, and the world goes on (co-op): the captions show over it.
+    Menu,
+    /// The game stands still (a menu alone), or the developer tools hide the HUD: hidden, and
+    /// their time stands still too.
+    Frozen,
+}
+
+fn push(what: &str, pos: Option<V2>, rank: Rank) {
     if !super::prefs::captions() {
         return;
     }
-    godot_print!("[caption] {text}");
+    let from = pos.map_or(String::new(), |p| logic::direction(PLAYER.get(), p));
+    let secs = SECS * super::prefs::notice_time();
     QUEUE.with(|q| {
         let mut q = q.borrow_mut();
-        // The same cue again refreshes its line instead of stacking.
-        if let Some(l) = q.iter_mut().find(|l| l.text == text) {
-            l.left = SECS;
-            return;
-        }
-        q.push(Line { text, left: SECS });
-        let n = q.len();
-        if n > MAX_LINES {
-            q.drain(..n - MAX_LINES);
+        if q.push(what, &from, rank, secs)
+            && let Some(l) = q.lines.last()
+        {
+            godot_print!("[caption] {}", l.text());
         }
     });
 }
 
-/// A sound was played (`nodes::audio`): caption it if it is an important cue.
+fn in_view(p: V2) -> bool {
+    let d = p - VIEW.get();
+    d.x.abs() < 320.0 && d.y.abs() < 180.0
+}
+
+/// A sound was played (`nodes::audio`): caption it if it tells something.
 pub fn cue(event: &str, pos: Option<V2>) {
-    let Some(text) = caption(event) else {
+    if !super::prefs::captions() {
         return;
-    };
-    let dx = pos.map_or(0.0, |p| p.x - VIEW.with(|v| v.borrow().x));
-    push(format!("{}{text}", side(dx)));
+    }
+    let seen = pos.is_none_or(in_view);
+    if let Some((text, rank)) = logic::caption(event, super::prefs::captions_all(), seen) {
+        push(text, pos, rank);
+    }
 }
 
-/// A boss winds up a move (`game/encounter.rs`).
+/// Something worth a line that is more than a sound's name (captions on All).
+pub fn tell(what: &str, pos: Option<V2>, rank: Rank) {
+    if super::prefs::captions_all()
+        && pos.is_none_or(|p| (p - PLAYER.get()).length() < EARSHOT * 1.5)
+    {
+        push(what, pos, rank);
+    }
+}
+
+/// A boss winds up a move, nowhere in particular (the UI tour).
 pub fn boss_telegraph(boss: &str, attack: &str) {
-    push(telegraph(boss, attack));
+    push(&logic::wind_up(boss, attack, true), None, Rank::Main);
 }
 
-/// A teammate went down (`game/combat.rs`).
+/// A foe winds up a move at `at` (`game/encounter.rs`). Bosses always; the others with captions on
+/// All, when it is meant for the player (`aimed`) or cannot be seen.
+pub fn wind_up(name: &str, attack: &str, boss: bool, aimed: bool, at: V2) {
+    if boss {
+        push(&logic::wind_up(name, attack, true), Some(at), Rank::Main);
+    } else if (aimed || !in_view(at)) && (at - VIEW.get()).length() < EARSHOT {
+        tell(&logic::wind_up(name, attack, false), Some(at), Rank::Near);
+    }
+}
+
+/// A boss roars: it wakes, or its next phase begins.
+pub fn roar(boss: &str, at: V2) {
+    push(&logic::roar(boss), Some(at), Rank::Main);
+}
+
+/// A friend pings (`game/coop.rs`): 1 help, 3 loot, 4 danger, else just "here".
+pub fn ping(who: &str, kind: u8, at: V2) {
+    match kind {
+        1 => push(&format!("{who} calls for help"), Some(at), Rank::Vital),
+        4 => push(&format!("{who} warns: danger"), Some(at), Rank::Main),
+        3 => tell(&format!("{who} pings: loot"), Some(at), Rank::Near),
+        _ => tell(&format!("{who} pings: here"), Some(at), Rank::Near),
+    }
+}
+
+/// A teammate went down (`game/combat.rs`), at `at` if they are here.
+pub fn ally_down_at(name: &str, at: Option<V2>) {
+    push(&format!("{name} calls for help: down"), at, Rank::Vital);
+}
+
+/// A teammate went down, nowhere in particular (the UI tour).
 pub fn ally_down(name: &str) {
-    push(format!("[{name} calls for help: down]"));
+    ally_down_at(name, None);
 }
 
-/// The camera's view centre, for the `<` / `>` arrows.
-pub fn set_view(v: V2) {
-    VIEW.with(|c| *c.borrow_mut() = v);
+/// The camera's view centre and the player's middle.
+pub fn set_view(view: V2, player: V2) {
+    VIEW.set(view);
+    PLAYER.set(player);
 }
 
 /// Drops every caption (session end, UI tour).
 pub fn clear() {
-    QUEUE.with(|q| q.borrow_mut().clear());
+    QUEUE.with(|q| q.borrow_mut().lines.clear());
 }
 
 /// The caption strip (one per session, on its own canvas layer).
@@ -80,14 +133,20 @@ pub struct Captions {
     layer: Gd<CanvasLayer>,
     col: Gd<VBoxContainer>,
     labels: Vec<Gd<Label>>,
-    shown: Vec<String>,
+    /// Where the strip is. It stays while its lines do, unless something comes there.
+    at: Option<V2>,
+    /// Lines there is room for.
+    room: usize,
+    /// The other pieces on screen, looked up ten times a second while there are captions.
+    taken: Vec<Rect>,
+    taken_t: f32,
 }
 
 impl Captions {
     pub fn new(parent: &mut Gd<Node>) -> Self {
         let mut layer = CanvasLayer::new_alloc();
         layer.set_name("Captions");
-        layer.set_layer(9);
+        layer.set_layer(LAYER);
         let mut root = Control::new_alloc();
         root.set_mouse_filter(MouseFilter::IGNORE);
         root.set_size(Vector2::new(640.0, 360.0));
@@ -97,61 +156,111 @@ impl Captions {
         col.set_mouse_filter(MouseFilter::IGNORE);
         col.set_alignment(godot::classes::box_container::AlignmentMode::END);
         col.add_theme_constant_override("separation", 1);
-        // Bottom of the column at y = 226: above the interaction prompt.
-        col.set_position(Vector2::new((640.0 - W) / 2.0, 226.0));
         col.set_size(Vector2::new(W, 0.0));
+        let labels = (0..MAX_LINES)
+            .map(|_| {
+                let mut l = Label::new_alloc();
+                l.set_theme_type_variation("FeedLabel");
+                l.set_horizontal_alignment(godot::global::HorizontalAlignment::CENTER);
+                l.set_autowrap_mode(godot::classes::text_server::AutowrapMode::WORD_SMART);
+                l.set_custom_minimum_size(Vector2::new(W, 0.0));
+                l.add_theme_color_override("font_color", super::theme::COL_TEXT);
+                l.set_mouse_filter(MouseFilter::IGNORE);
+                l.set_visible(false);
+                col.add_child(&l);
+                l
+            })
+            .collect();
         root.add_child(&col);
         layer.add_child(&root);
         parent.add_child(&layer);
         Self {
             layer,
             col,
-            labels: Vec::new(),
-            shown: Vec::new(),
+            labels,
+            at: None,
+            room: MAX_LINES,
+            taken: Vec::new(),
+            taken_t: 0.0,
         }
     }
 
-    /// Per frame: ages the lines and rebuilds the column when they change.
-    pub fn tick(&mut self, dt: f32, hidden: bool) {
-        let lines: Vec<String> = QUEUE.with(|q| {
-            let mut q = q.borrow_mut();
-            for l in q.iter_mut() {
-                l.left -= dt;
-            }
-            q.retain(|l| l.left > 0.0);
-            q.iter().map(|l| l.text.clone()).collect()
-        });
-        self.layer.set_visible(!hidden && !lines.is_empty());
-        // Grow upwards from the fixed bottom (wrapped lines know their height only after a
-        // layout pass, so this runs every frame).
-        let h = self.col.get_combined_minimum_size().y;
-        let want = Vector2::new((640.0 - W) / 2.0, 226.0 - h);
-        if self.col.get_position() != want {
-            self.col.set_position(want);
-        }
-        if lines == self.shown {
+    /// Per frame: ages the lines, writes them and finds their place. `player`: where they are in
+    /// the view.
+    pub fn tick(&mut self, dt: f32, cover: Cover, player: Option<Rect>) {
+        if cover == Cover::Frozen {
+            self.layer.set_visible(false);
             return;
         }
-        for mut l in self.labels.drain(..) {
-            l.queue_free();
+        let any = QUEUE.with(|q| {
+            let mut q = q.borrow_mut();
+            q.tick(dt);
+            let shown = q.best(self.room);
+            for (i, l) in self.labels.iter_mut().enumerate() {
+                let line = shown.get(i).and_then(|i| q.lines.get(*i));
+                if let Some(line) = line {
+                    let text = line.text();
+                    if l.get_text() != text.as_str() {
+                        l.set_text(&text);
+                    }
+                }
+                if l.is_visible() != line.is_some() {
+                    l.set_visible(line.is_some());
+                }
+            }
+            !q.lines.is_empty()
+        });
+        self.layer.set_visible(any);
+        if !any {
+            self.at = None;
+            self.room = MAX_LINES;
+            self.taken_t = 0.0;
+            return;
         }
-        for text in &lines {
-            let mut l = Label::new_alloc();
-            l.set_text(text);
-            l.set_theme_type_variation("FeedLabel");
-            l.set_horizontal_alignment(godot::global::HorizontalAlignment::CENTER);
-            l.set_autowrap_mode(godot::classes::text_server::AutowrapMode::WORD_SMART);
-            l.set_custom_minimum_size(Vector2::new(W, 0.0));
-            l.add_theme_color_override("font_color", super::theme::COL_TEXT);
-            l.set_mouse_filter(MouseFilter::IGNORE);
-            self.col.add_child(&l);
-            self.labels.push(l);
+        // It keeps out of the display's plan of the HUD (layer 100 and up) and takes the UI scale
+        // itself, so that it can go where there is room.
+        let scale = super::display::ui_scale();
+        if (self.col.get_scale().x - scale).abs() > 1e-3 {
+            self.col.set_scale(Vector2::new(scale, scale));
         }
-        // Grow upwards from the fixed bottom.
+        // (Wrapped lines know their height only after a layout pass: every frame.)
         let h = self.col.get_combined_minimum_size().y;
-        self.col
-            .set_position(Vector2::new((640.0 - W) / 2.0, 226.0 - h));
-        self.shown = lines;
+        if self.col.get_size().y > h {
+            self.col.set_size(Vector2::new(W, h));
+        }
+        let size = V2::new(W, h) * scale;
+        if cover == Cover::Menu {
+            // Over the menu's foot: the world goes on behind it.
+            self.at = None;
+            let at = Vector2::new((640.0 - size.x) / 2.0, 356.0 - size.y);
+            self.put(at);
+            return;
+        }
+        self.taken_t -= dt;
+        if self.taken_t <= 0.0 {
+            self.taken_t = 0.1;
+            self.taken = super::display::drawn_pieces();
+        }
+        let before = self.taken.len();
+        self.taken.extend(player);
+        let at = logic::place(size, &self.taken, self.at);
+        self.taken.truncate(before);
+        match at {
+            Some(at) => {
+                self.at = Some(at);
+                self.put(Vector2::new(at.x, at.y));
+            }
+            // No room for all of them: the most important ones.
+            None if self.room > 1 => self.room -= 1,
+            // The view is full (a menu of its own kind): the very bottom.
+            None => self.put(Vector2::new((640.0 - size.x) / 2.0, 356.0 - size.y)),
+        }
+    }
+
+    fn put(&mut self, at: Vector2) {
+        if self.col.get_position() != at {
+            self.col.set_position(at);
+        }
     }
 
     pub fn free(&mut self) {

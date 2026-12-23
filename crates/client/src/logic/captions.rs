@@ -1,66 +1,204 @@
-//! Sound captions (Settings -> Access -> Sound captions): the important sound cues as short
-//! subtitle lines, engine-free. `nodes::captions` shows them.
+//! Sound captions (Settings -> Access -> Sound captions): sound cues as short subtitle lines,
+//! engine-free. Which sounds have one, and its words: `logic/sounds.rs`. Here: where the sound is,
+//! who makes it, which lines stay when there are more than fit. `nodes::captions` shows them.
 
-use super::audio::ev;
+use super::math::{Rect, V2};
+use super::sounds::{Cap, Rank, tell_of};
 
-/// Seconds a caption stays.
+/// Seconds a caption stays (times Settings -> Access -> Messages stay).
 pub const SECS: f32 = 3.0;
 /// Lines shown at once.
 pub const MAX_LINES: usize = 3;
+/// Closer than this (px) a sound comes from the player's own spot: no direction.
+const HERE: f32 = 40.0;
+/// Farther than this it is "far" (about half the view).
+const FAR: f32 = 330.0;
+/// Small cues farther than this are not captioned: nobody would hear them.
+pub const EARSHOT: f32 = 420.0;
 
-/// The caption of a sound event that matters for play, if it has one. Footsteps, swings and
-/// menu ticks have none: captions are for cues a deaf or hard-of-hearing player would
-/// otherwise miss.
-pub fn caption(event: &str) -> Option<&'static str> {
-    Some(match event {
-        ev::BOSS_ROAR => "[a boss roars]",
-        ev::PING_HELP => "[a call for help]",
-        ev::PING_DANGER => "[a danger ping]",
-        ev::TRIAL_BELL => "[the trial bell rings]",
-        ev::TRIAL_TETHER_SNAP => "[a tether snaps]",
-        ev::TRIAL_LOCK => "[a lock opens]",
-        ev::EVENT_HORN => "[a horn: a world event]",
-        ev::EVENT_START => "[the world event begins]",
-        ev::EVENT_FAIL => "[the world event is lost]",
-        ev::EVENT_FANFARE => "[fanfare: the world event is won]",
-        ev::LOW_HEALTH => "[heartbeat: low health]",
-        ev::JOINED => "[a player joins]",
-        ev::REST => "[a bell and a slow breath: rest]",
-        ev::REST_FAR => "[a distant bell: the fallen return]",
-        ev::LEFT => "[a player leaves]",
-        ev::TRADE_REQUEST => "[a trade request]",
-        // Ranged combat: what the weapon tells you (looses and plain hits have none).
-        ev::ARBALEST_READY => "[a clunk: the arbalest is ready]",
-        ev::QUIVER_EMPTY => "[a dry click: the quiver is empty]",
-        ev::SHOT_HIT_SHIELD => "[a clank: a shot is turned aside]",
-        ev::COMPANION_NOSE => "[a soft chime: something hidden is near]",
-        // (The Slackwater: the bell before the water rises.)
-        "tide_bell" => "[a harbour bell: the tide turns]",
-        _ if event.ends_with("_roar") => "[a boss roars]",
-        _ => return None,
-    })
-}
-
-/// Where a sound at `dx` world pixels from the view centre comes from, as a caption prefix
-/// (the stereo pan a hearing player gets).
-pub fn side(dx: f32) -> &'static str {
-    if dx < -120.0 {
-        "< "
-    } else if dx > 120.0 {
-        "> "
-    } else {
-        ""
+/// The caption of a sound event and its rank, if it has one: `all` = with captions on All,
+/// `seen` = what makes it is on screen.
+pub fn caption(event: &str, all: bool, seen: bool) -> Option<(&'static str, Rank)> {
+    match tell_of(event)?.cap {
+        Cap::Always(t, r) => Some((t, r)),
+        Cap::All(t, r) if all => Some((t, r)),
+        Cap::Unseen(t) if all && !seen => Some((t, Rank::Small)),
+        _ => None,
     }
 }
 
-/// A boss's telegraph (the wind-up before a big move): `[The Lantern Colossus: slam]`.
-pub fn telegraph(boss: &str, attack: &str) -> String {
-    format!("[{boss} winds up: {}]", attack.replace('_', " "))
+/// Where `at` is from the player: `left`, `above`, `right, far`; empty next to them.
+pub fn direction(from: V2, at: V2) -> String {
+    let d = at - from;
+    let far = d.length();
+    if far < HERE {
+        return String::new();
+    }
+    let side = if d.x < 0.0 { "left" } else { "right" };
+    // Up and down count once they are a good part of the way: platforms are never quite level.
+    let steep = d.y.abs() / d.x.abs().max(1.0);
+    let up = if d.y < 0.0 { "above" } else { "below" };
+    let mut s = if steep > 2.0 {
+        up.to_owned()
+    } else if steep > 0.6 {
+        format!("{up} {side}")
+    } else {
+        side.to_owned()
+    };
+    if far > FAR {
+        s.push_str(", far");
+    }
+    s
+}
+
+/// A foe's wind-up: `The Lantern Colossus winds up: slam` for a boss, `Stonehorn: charge` for the
+/// others.
+pub fn wind_up(name: &str, attack: &str, boss: bool) -> String {
+    let attack = attack.replace('_', " ");
+    if boss {
+        format!("{name} winds up: {attack}")
+    } else {
+        format!("{name}: {attack}")
+    }
+}
+
+/// A boss's roar, by name.
+pub fn roar(boss: &str) -> String {
+    let bare = boss.strip_prefix("The ").unwrap_or(boss);
+    format!("the {bare} roars")
+}
+
+/// One line on screen.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Line {
+    /// What it says, without brackets and direction: the same cue again joins this line.
+    pub what: String,
+    /// [`direction`] of the latest.
+    pub from: String,
+    pub rank: Rank,
+    /// How often it was heard while the line was up.
+    pub count: u32,
+    pub left: f32,
+}
+
+impl Line {
+    /// `[Stonehorn: charge, left] x2`.
+    pub fn text(&self) -> String {
+        let sep = if self.from.is_empty() { "" } else { ", " };
+        let n = if self.count > 1 {
+            format!(" x{}", self.count)
+        } else {
+            String::new()
+        };
+        format!("[{}{sep}{}]{n}", self.what, self.from)
+    }
+}
+
+/// The lines on screen, oldest first.
+#[derive(Debug, Clone, Default)]
+pub struct Queue {
+    pub lines: Vec<Line>,
+}
+
+impl Queue {
+    pub const fn new() -> Self {
+        Self { lines: Vec::new() }
+    }
+
+    /// A cue. The same one again counts up instead of stacking; when the lines are full the
+    /// lowest rank goes, the oldest of it first, and a cue lower than all of them is not shown.
+    /// Returns whether it is on screen as a line of its own that was not there before.
+    pub fn push(&mut self, what: &str, from: &str, rank: Rank, secs: f32) -> bool {
+        if let Some(l) = self.lines.iter_mut().find(|l| l.what == what) {
+            l.count += 1;
+            l.left = l.left.max(secs);
+            if l.from != from {
+                from.clone_into(&mut l.from);
+            }
+            return false;
+        }
+        if self.lines.len() >= MAX_LINES {
+            let (i, low) = self
+                .lines
+                .iter()
+                .enumerate()
+                .min_by_key(|(_, l)| l.rank)
+                .map(|(i, l)| (i, l.rank))
+                .expect("full");
+            if rank < low {
+                return false;
+            }
+            self.lines.remove(i);
+        }
+        self.lines.push(Line {
+            what: what.to_owned(),
+            from: from.to_owned(),
+            rank,
+            count: 1,
+            left: secs,
+        });
+        true
+    }
+
+    /// The indexes of the `n` lines that matter most, in the order they are shown.
+    pub fn best(&self, n: usize) -> Vec<usize> {
+        let mut i: Vec<usize> = (0..self.lines.len()).collect();
+        i.sort_by_key(|i| {
+            (
+                std::cmp::Reverse(self.lines[*i].rank),
+                std::cmp::Reverse(*i),
+            )
+        });
+        i.truncate(n);
+        i.sort_unstable();
+        i
+    }
+
+    pub fn tick(&mut self, dt: f32) {
+        for l in &mut self.lines {
+            l.left -= dt;
+        }
+        self.lines.retain(|l| l.left > 0.0);
+    }
+}
+
+/// The band of the view nothing is written over: the fight.
+pub const FIGHT: (f32, f32) = (138.0, 292.0);
+/// Room kept to the view's edges.
+const EDGE: f32 = 4.0;
+
+/// Where a strip of `size` (as drawn, so with the UI scale) goes: under the fight, else over it,
+/// touching none of `taken` (the HUD, a dialogue, the player). It stays at `now` while that is
+/// free. `None`: no room for this much.
+pub fn place(size: V2, taken: &[Rect], now: Option<V2>) -> Option<V2> {
+    let free = |at: &V2| {
+        let r = Rect::new(at.x, at.y, size.x, size.y);
+        (r.pos.y + r.size.y <= FIGHT.0 || r.pos.y >= FIGHT.1)
+            && r.pos.y >= EDGE
+            && r.pos.y + r.size.y <= 360.0 - EDGE
+            && !taken.iter().any(|t| t.intersects(&r))
+    };
+    if let Some(at) = now.filter(free) {
+        return Some(at);
+    }
+    let mid = (640.0 - size.x) / 2.0;
+    let xs = [0.0, -30.0, 30.0, -60.0, 60.0, -90.0, 90.0, -120.0, 120.0].map(|d| {
+        (mid + d)
+            .round()
+            .clamp(EDGE, (640.0 - EDGE - size.x).max(EDGE))
+    });
+    // As near to the fight as there is room: down from its lower edge, then up from its upper one.
+    let low = (0..16).map(|i| FIGHT.1 + 4.0 * i as f32);
+    let high = (0..32).map(|i| FIGHT.0 - size.y - 4.0 * i as f32);
+    low.chain(high)
+        .flat_map(|y| xs.map(|x| V2::new(x, y.floor())))
+        .find(free)
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::logic::audio::ev;
 
     #[test]
     fn important_cues_have_captions_and_noise_does_not() {
@@ -71,12 +209,14 @@ mod tests {
             "kilnwraith_roar",
             "false_roar",
             "tide_bell",
+            ev::HOLLOW_TURN,
+            "poise_roar",
             ev::ARBALEST_READY,
             ev::QUIVER_EMPTY,
             ev::SHOT_HIT_SHIELD,
             ev::COMPANION_NOSE,
         ] {
-            assert!(caption(e).is_some(), "{e}");
+            assert!(caption(e, false, true).is_some(), "{e}");
         }
         for e in [
             ev::FOOTSTEP,
@@ -88,13 +228,90 @@ mod tests {
             ev::COMPANION_CHIRP_SMALL,
             ev::COMPANION_PET,
         ] {
-            assert!(caption(e).is_none(), "{e}");
+            assert!(caption(e, true, false).is_none(), "{e}");
         }
-        assert_eq!(side(-300.0), "< ");
-        assert_eq!(side(0.0), "");
+        // Small cues: only with All; a foe's idle noise only while it is out of sight.
+        assert!(caption("hazard_vent_warning", false, true).is_none());
+        assert!(caption("hazard_vent_warning", true, true).is_some());
+        assert!(caption(ev::ENEMY_IDLE, true, true).is_none());
+        assert!(caption(ev::ENEMY_IDLE, true, false).is_some());
+    }
+
+    #[test]
+    fn directions_are_from_the_player() {
+        let me = V2::new(1000.0, 500.0);
+        let at = |x: f32, y: f32| direction(me, me + V2::new(x, y));
+        assert_eq!(at(10.0, -5.0), "");
+        assert_eq!(at(-120.0, 10.0), "left");
+        assert_eq!(at(120.0, 30.0), "right");
+        assert_eq!(at(20.0, -150.0), "above");
+        assert_eq!(at(0.0, 150.0), "below");
+        assert_eq!(at(-150.0, -140.0), "above left");
+        assert_eq!(at(400.0, 0.0), "right, far");
+    }
+
+    #[test]
+    fn lines_say_who_what_where_and_how_often() {
+        let mut q = Queue::default();
+        let what = wind_up("Stonehorn", "charge", false);
+        assert!(q.push(&what, "left", Rank::Near, SECS));
+        assert_eq!(q.lines[0].text(), "[Stonehorn: charge, left]");
+        assert!(!q.push(&what, "right", Rank::Near, SECS));
+        assert_eq!(q.lines[0].text(), "[Stonehorn: charge, right] x2");
         assert_eq!(
-            telegraph("The Soughmother", "inhale"),
-            "[The Soughmother winds up: inhale]"
+            wind_up("The Falselight", "ink_spit", true),
+            "The Falselight winds up: ink spit"
         );
+        assert_eq!(roar("Kilnwraith"), "the Kilnwraith roars");
+        assert_eq!(roar("The Soughmother"), "the Soughmother roars");
+        q.tick(SECS + 0.1);
+        assert!(q.lines.is_empty());
+    }
+
+    #[test]
+    fn ordinary_cues_never_push_out_important_ones() {
+        let mut q = Queue::default();
+        q.push("low health", "", Rank::Vital, SECS);
+        q.push("a boss roars", "", Rank::Main, SECS);
+        q.push("a chest opens", "", Rank::Small, SECS);
+        // Ordinary foes take the small line, one after the other, and nothing else.
+        for i in 0..20 {
+            q.push(&format!("foe {i}"), "left", Rank::Near, SECS);
+            assert_eq!(q.lines.len(), MAX_LINES);
+        }
+        let whats: Vec<&str> = q.lines.iter().map(|l| l.what.as_str()).collect();
+        assert_eq!(whats, ["low health", "a boss roars", "foe 19"]);
+        assert!(!q.push("steam blows", "", Rank::Small, SECS));
+        assert!(q.push("Odessa calls for help", "", Rank::Vital, SECS));
+        assert!(q.lines.iter().all(|l| l.rank >= Rank::Main));
+    }
+
+    #[test]
+    fn the_strip_never_lies_over_the_fight() {
+        let prompt = Rect::new(230.0, 298.0, 180.0, 20.0);
+        let boss = Rect::new(165.0, 320.0, 310.0, 36.0);
+        let me = Rect::new(306.0, 220.0, 28.0, 42.0);
+        for scale in [1.0, 1.25, 1.5] {
+            for lines in 1..=MAX_LINES {
+                let size = V2::new(260.0, 14.0 * lines as f32) * scale;
+                for taken in [vec![me], vec![me, prompt], vec![me, prompt, boss]] {
+                    let at = place(size, &taken, None).expect("room");
+                    let r = Rect::new(at.x, at.y, size.x, size.y);
+                    assert!(at.y >= FIGHT.1 || at.y + size.y <= FIGHT.0, "{at:?}");
+                    assert!(!taken.iter().any(|t| t.intersects(&r)));
+                    // It stays put while it can, and goes when something comes.
+                    assert_eq!(place(size, &taken, Some(at)), Some(at));
+                    let mut more = taken.clone();
+                    more.push(r);
+                    assert_ne!(place(size, &more, Some(at)), Some(at));
+                }
+            }
+        }
+        // Free: under the fight, where subtitles are.
+        let at = place(V2::new(260.0, 40.0), &[me], None).unwrap();
+        assert_eq!((at.x, at.y), (190.0, FIGHT.1));
+        // A full screen has no room; the caller shows fewer lines.
+        let all = Rect::new(0.0, 0.0, 640.0, 360.0);
+        assert_eq!(place(V2::new(260.0, 14.0), &[all], None), None);
     }
 }

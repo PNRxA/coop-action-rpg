@@ -2,11 +2,11 @@
 //! zone and professions ticks, every system lists what the player is in reach of, one target
 //! is chosen, and the Up press (if gameplay input is free) is routed to it alone.
 
-use godot::classes::Input;
 use godot::prelude::*;
 
 use super::{Game, Session};
 use crate::logic::interact::{self, Candidate, UpKeys, Verdict};
+use crate::nodes::hands;
 
 impl Game {
     pub(super) fn interact_tick(&mut self, s: &mut Session) {
@@ -59,11 +59,10 @@ impl Game {
         self.companion_candidates(s, &mut cands);
         let target = interact::pick(feet, facing, &cands);
         // Up is also the up-slash's and the shot's aim: `UpPress` tells which one this is.
-        let i = Input::singleton();
         let keys = UpKeys {
-            pressed: i.is_action_just_pressed("move_up") && !self.opts.bot,
-            held: i.is_action_pressed("move_up"),
-            attacking: i.is_action_pressed("attack")
+            pressed: hands::just_pressed("move_up") && !self.opts.bot,
+            held: hands::pressed("move_up"),
+            attacking: hands::pressed("attack")
                 || s.player.bind().swing_age().is_some()
                 || s.ranged.aiming(),
             ranged: s.ranged.wielded(),

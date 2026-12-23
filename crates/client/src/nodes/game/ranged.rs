@@ -194,6 +194,11 @@ impl RangedSession {
                 || self.def().is_some_and(|d| self.shooter.draw(&d).is_some()))
     }
 
+    /// The wielded weapon is drawn and let go (not a shot at each press).
+    pub(super) fn draws(&self) -> bool {
+        self.def().is_some_and(|d| d.draw_to_loose)
+    }
+
     /// Quiver and draw of the wielded ranged weapon.
     pub(super) fn state(&self) -> Option<ranged::Wielded> {
         let (class, def) = (self.class?, self.def()?);
@@ -339,7 +344,8 @@ impl Game {
             || s.zone.overlay_open()
             || self.prof_busy(s);
         let bearer = Self::trials_blocks_casts(s);
-        if !self.opts.bot && !captured && !bearer {
+        // (A stick that walks doesn't aim: a layout for the right half of a gamepad.)
+        if !self.opts.bot && !captured && !bearer && !crate::nodes::prefs::right_stick_moves() {
             input.stick = ranged::stick_aim(right_stick(), s.ranged.stick);
         }
         let (on_floor, facing) = {
@@ -595,7 +601,8 @@ impl Game {
                     .filter(|(_, hb, _)| hb.intersects(&area))
                     .map(|(id, hb, vel)| Target {
                         id: id.0,
-                        center: hb.center(),
+                        // (An open eye is what everyone aims at.)
+                        center: e.weak_spot().map_or(hb.center(), |(r, _)| r.center()),
                         vel,
                     })
             })
@@ -1013,6 +1020,11 @@ impl Game {
             .map_or(100, |e| e.bind().brain().def.shot_pct);
         let damage = damage * pct.max(1) / 100 * hide / 100;
         let damage = self.test_hit_mul(damage.max(1));
+        // The Counterpoise's open eye: a shot on its way through it does more.
+        let on = f.pos + push.normalized() * 48.0;
+        let damage = self.enc_weak_spot(s, eid, damage, true, |eye| {
+            crate::logic::enemy_ai::footing::segment_hits(f.pos, on, 4.0, eye)
+        });
         // Pushed along the flight: a guard's side decides like a slash from there.
         let c = &s.combat.tuning.combat;
         let mut force = c.knockback_side[0].abs() * weapon_knock.clamp(0.3, 3.0) * more_knock;
@@ -1073,10 +1085,11 @@ impl Game {
         let fb = s.combat.tuning.feedback.clone();
         let shown = self.coop_kindred_preview(s, eid, damage);
         // (Less behind a guard; the full damage is sent, the authority takes off the same.)
-        let shown = s
-            .enemies
-            .get(&eid)
-            .map_or(shown, |e| e.bind().brain().shot_damage(shown, feet, me));
+        let shown = s.enemies.get(&eid).map_or(shown, |e| {
+            let e = e.bind();
+            let b = e.brain();
+            b.tied_damage(b.shot_damage(shown, feet, me))
+        });
         {
             let mut fx = s.combat.fx.bind_mut();
             if crit {

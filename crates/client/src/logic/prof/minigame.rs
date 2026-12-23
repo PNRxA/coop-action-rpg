@@ -967,7 +967,8 @@ mod tests {
             GameKind::Reel => p.fish(match tier {
                 1..=6 => 1020 + u16::from(tier),
                 7 => 1028,
-                _ => 1030,
+                8 => 1030,
+                _ => 1042,
             }),
             _ => None,
         };

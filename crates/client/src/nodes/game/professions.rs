@@ -1035,7 +1035,7 @@ impl Game {
         // Fishing line from the player to the pool, bobbing.
         if let Some(l) = &mut a.line {
             let hand = feet - V2::new(-6.0 * f32::from(s.player.bind().facing()), 18.0);
-            let bob = (a.t * 6.0).sin() * 1.5;
+            let bob = crate::nodes::prefs::still((a.t * 6.0).sin() * 1.5, 0.0);
             l.clear_points();
             l.add_point(gv(hand));
             l.add_point(gv(V2::new((hand.x + pos.x) / 2.0, hand.y - 10.0)));
@@ -1657,7 +1657,7 @@ impl Game {
             let pos = g.pos;
             if let Some(l) = &mut g.line {
                 let hand = feet - V2::new(0.0, 18.0);
-                let bob = (g.t * 6.0).sin() * 1.5;
+                let bob = crate::nodes::prefs::still((g.t * 6.0).sin() * 1.5, 0.0);
                 l.clear_points();
                 l.add_point(gv(hand));
                 l.add_point(gv(V2::new((hand.x + pos.x) / 2.0, hand.y - 10.0)));

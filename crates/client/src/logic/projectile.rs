@@ -29,6 +29,8 @@ pub struct Projectile {
     pub strikable: bool,
     pub ground: bool,
     pub pierce: bool,
+    /// Its hit area is a disc, not a box.
+    pub round: bool,
     /// Deflected by a player: hurts enemies, not players.
     pub friendly: bool,
 }
@@ -58,6 +60,7 @@ impl Projectile {
             strikable: def.strikable,
             ground: def.ground,
             pierce: def.pierce,
+            round: def.round,
             friendly: false,
         }
     }
@@ -78,6 +81,16 @@ impl Projectile {
                 self.size.y,
             )
         }
+    }
+
+    /// Whether its hit area touches `r`.
+    pub fn touches(&self, r: &Rect) -> bool {
+        if !self.round {
+            return self.rect().intersects(r);
+        }
+        let dx = self.pos.x - self.pos.x.clamp(r.pos.x, r.pos.x + r.size.x);
+        let dy = self.pos.y - self.pos.y.clamp(r.pos.y, r.pos.y + r.size.y);
+        V2::new(dx, dy).length() < self.size.x / 2.0
     }
 
     /// Advances by `dt` against level geometry (`solids`: walls/floors; one-way platforms are

@@ -5,7 +5,7 @@
 //!   jitter, per-event polyphony + cooldown ([`crate::logic::audio`]).
 //! - Positional playback (`AudioStreamPlayer2D`) for sounds made by other players and enemies;
 //!   the local player's own sounds and UI are non-positional.
-//! - Buses Master/Music/SFX/UI/Ambience (`default_bus_layout.tres`; created at runtime if the
+//! - Buses Master/Music/SFX/Warnings/UI/Ambience (`default_bus_layout.tres`; created at runtime if the
 //!   layout is missing) with volumes persisted in `user://settings.json`.
 //! - Music with equal-power crossfades (title / exploration / combat) and manifest loop points,
 //!   looped ambience, and keyed looping SFX (wall slide).
@@ -18,21 +18,24 @@ use std::collections::{BTreeMap, HashMap};
 
 use godot::classes::notify::NodeNotification;
 use godot::classes::{
-    AudioServer, AudioStream, AudioStreamPlayer, AudioStreamPlayer2D, DisplayServer, FileAccess,
-    INode, ProjectSettings,
+    AudioEffectStereoEnhance, AudioServer, AudioStream, AudioStreamPlayer, AudioStreamPlayer2D,
+    DisplayServer, FileAccess, INode, ProjectSettings,
 };
 use godot::prelude::*;
 
 use super::{gv, now_secs};
 use crate::logic::audio::{
     AudioBank, Bus, MUSIC_MANIFEST, PlayDecision, SFX_MANIFEST, Track, TrackInfo, VoiceLimiter,
-    VolumeSettings, crossfade_gains, distance_gain, jitter, linear_to_db, parse_music_manifest,
+    VolumeSettings, crossfade_gains, distance_gain, jitter, linear_to_db, mono_mix,
+    parse_music_manifest,
 };
 use crate::logic::loot::Rng;
 use crate::logic::math::V2;
 use crate::logic::tuning::MusicTuning;
 
 pub const SETTINGS_PATH: &str = "user://settings.json";
+/// Name of the effect of the mono option.
+const MONO: &str = "mono";
 const POOL_2D: usize = 32;
 const POOL_FLAT: usize = 24;
 
@@ -52,19 +55,23 @@ fn with<R>(f: impl FnOnce(&mut AudioDirector) -> R) -> Option<R> {
 
 /// Plays a non-positional event (local player, UI).
 pub fn play(event: &str) {
-    super::captions::cue(event, None);
-    with(|d| d.play_event(event, None, 0.0));
+    with(|d| d.play_event(event, None, 0.0, true));
+}
+
+/// Plays an event without its caption: the caller says more (who, where) with
+/// `nodes::captions`.
+pub fn play_untold(event: &str, pos: Option<V2>) {
+    with(|d| d.play_event(event, pos, 0.0, false));
 }
 
 /// Plays a non-positional event with an extra volume offset (dB).
 pub fn play_db(event: &str, volume_db: f32) {
-    with(|d| d.play_event(event, None, volume_db));
+    with(|d| d.play_event(event, None, volume_db, true));
 }
 
 /// Plays a world event at `pos` (other players, enemies): attenuated by distance to the camera.
 pub fn play_at(event: &str, pos: V2) {
-    super::captions::cue(event, Some(pos));
-    with(|d| d.play_event(event, Some(pos), 0.0));
+    with(|d| d.play_event(event, Some(pos), 0.0, true));
 }
 
 /// Starts/updates (`Some(pos)`) or stops (`None`) a keyed looping event, e.g. a wall slide.
@@ -167,6 +174,7 @@ pub struct AudioDirector {
     /// Manifest name of the music playing (a biome change re-picks `Track::Explore`).
     music_name: Option<&'static str>,
     listener: V2,
+    mono: bool,
     volumes: VolumeSettings,
     played: BTreeMap<String, u32>,
     culled: u32,
@@ -190,7 +198,7 @@ impl INode for AudioDirector {
         // runs every playback request goes through selection/limiting/voice allocation and is
         // counted, but not started; the self-test instead decodes each stream once.
         self.dry_run = DisplayServer::singleton().get_name() == "headless"
-            || AudioServer::singleton().get_driver_name() == "Dummy";
+            || AudioServer::singleton().get_driver_name() == "Dummy" && !audio_capture();
         ensure_buses();
         self.load_settings();
         self.apply_volumes();
@@ -227,6 +235,7 @@ impl INode for AudioDirector {
             }
             return;
         }
+        self.follow_mono();
         self.update_music(delta as f32);
         self.update_ambience(delta as f32);
     }
@@ -243,8 +252,17 @@ impl AudioDirector {
     /// GDScript-facing: play a named event (non-positional).
     #[func]
     pub fn play_named(&mut self, event: GString) {
-        self.play_event(&event.to_string(), None, 0.0);
+        self.play_event(&event.to_string(), None, 0.0, true);
     }
+}
+
+/// `--audio-capture`: play although the driver is the dummy one, for `--write-movie`, which mixes
+/// the sound into its file (test tooling).
+fn audio_capture() -> bool {
+    godot::classes::Os::singleton()
+        .get_cmdline_user_args()
+        .as_slice()
+        .contains(&GString::from("--audio-capture"))
 }
 
 /// Makes sure every bus exists and sends to Master (in case `default_bus_layout.tres` is
@@ -401,6 +419,38 @@ impl AudioDirector {
         }
     }
 
+    /// Settings -> Access -> Mono sound: applied when it changes.
+    fn follow_mono(&mut self) {
+        let want = super::prefs::mono();
+        if self.mono == want {
+            return;
+        }
+        self.mono = want;
+        let (sum, _) = mono_mix(want);
+        let mut server = AudioServer::singleton();
+        let master = server.get_bus_index(Bus::Master.name());
+        for i in (0..server.get_bus_effect_count(master)).rev() {
+            if server
+                .get_bus_effect(master, i)
+                .is_some_and(|e| e.get_name() == GString::from(MONO))
+            {
+                server.remove_bus_effect(master, i);
+            }
+        }
+        if sum {
+            // (No width at all: both sides become their mean.)
+            let mut e = AudioEffectStereoEnhance::new_gd();
+            e.set_name(MONO);
+            e.set_pan_pullout(0.0);
+            server.add_bus_effect(master, &e);
+        }
+        godot_print!("[audio] mono={want}");
+    }
+
+    fn panning(&self) -> f32 {
+        mono_mix(self.mono).1
+    }
+
     fn stats_line(&self) -> String {
         let parts: Vec<String> = self
             .played
@@ -427,7 +477,8 @@ impl AudioDirector {
         Some((stream, mix))
     }
 
-    pub fn play_event(&mut self, event: &str, pos: Option<V2>, extra_db: f32) {
+    /// `told`: with its caption, if it has one.
+    pub fn play_event(&mut self, event: &str, pos: Option<V2>, extra_db: f32, told: bool) {
         if self.shut_down {
             return;
         }
@@ -440,6 +491,13 @@ impl AudioDirector {
         {
             self.culled += 1;
             return;
+        }
+        // (What nobody could hear has no caption and no sign.)
+        if told {
+            super::captions::cue(event, pos);
+        }
+        if let Some(p) = pos {
+            super::sound_signs::heard(event, p);
         }
         let now = now_secs();
         let active = match pos {
@@ -465,6 +523,7 @@ impl AudioDirector {
                 player.set_pitch_scale(pitch);
                 player.set_max_distance(mix.max_distance.min(10_000.0));
                 player.set_attenuation(1.0);
+                player.set_panning_strength(self.panning());
                 player.set_global_position(gv(p));
                 if !self.dry_run {
                     player.play();
@@ -567,12 +626,14 @@ impl AudioDirector {
             player.set_bus(mix.bus.name());
             player.set_volume_db(mix.volume_db);
             player.set_max_distance(mix.max_distance.min(10_000.0));
+            player.set_panning_strength(self.panning());
             player.set_global_position(gv(pos));
             if !self.dry_run {
                 player.play();
             }
         }
         *self.played.entry(event.to_owned()).or_default() += 1;
+        super::captions::cue(event, (!local).then_some(pos));
         self.loops.insert(
             key.to_owned(),
             LoopVoice {

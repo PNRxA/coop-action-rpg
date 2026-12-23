@@ -23,12 +23,15 @@ ASSETS = os.path.join(ROOT, "godot", "assets")
 DOC = os.path.join(ROOT, "docs", "ART_PASS.md")
 BEGIN, END = "<!-- inventory:begin -->", "<!-- inventory:end -->"
 
-BIOMES = {"ruins": "foundation", "crystal": "caverns", "foundry": "cinderworks", "gale": "galewell", "tide": "slackwater"}
+BIOMES = {"ruins": "foundation", "crystal": "caverns", "foundry": "cinderworks", "gale": "galewell", "tide": "slackwater",
+          "dusk": "plumbless"}
 ENEMY = {**dict.fromkeys(("shellgrub", "gloam_moth", "bloomspitter", "stonehorn", "driplurk", "colossus"), "foundation"),
          **dict.fromkeys(("anvilback", "slagworm", "cinderpot", "sparkmite", "kilnwraith"), "cinderworks"),
          **dict.fromkeys(("galeshrike", "reelhook", "cairnwarden", "hushpiper", "hushmote", "soughmother"), "galewell"),
          **dict.fromkeys(("wicklure", "ballastback", "knelljelly", "inkcuttle", "oarsman", "brinechoir", "ferrymaster",
-                          "falselight"), "slackwater")}
+                          "falselight"), "slackwater"),
+         **dict.fromkeys(("thudkin", "glintwing", "lacuna", "assayer", "lintelhob", "lodehulk", "splicer", "counterpoise"),
+                         "plumbless")}
 PROP = {**dict.fromkeys(("steam_vent", "steam_column", "conveyor", "furnace", "anvil_stack", "crucible", "chain_hoist",
                          "pipe_valve"), "cinderworks"),
         **dict.fromkeys(("gust_vane", "gust_streak", "updraft_grate", "updraft_column", "sounding_well", "windbanner",
@@ -36,6 +39,8 @@ PROP = {**dict.fromkeys(("steam_vent", "steam_column", "conveyor", "furnace", "a
         **dict.fromkeys(("trial_bell", "trial_plate", "trial_lantern", "trial_altar"), "caverns"),
         **dict.fromkeys(("water_surface", "water_bubble", "tide_gauge", "tide_bell", "drowned_light", "ferry_boat", "harbour_lamp",
                          "wreck_rib", "mooring_post", "diving_bell", "net_rack", "lock_gate_wheel", "gate_tide"), "slackwater"),
+        **dict.fromkeys(("plumb_line", "turn_chime", "hung_lamp", "rigger_winch", "lead_stack", "inverted_door", "star_jar",
+                         "scale_pan", "slab_chain", "gate_dusk"), "plumbless"),
         "merchant": "people", "lodge_ledger": "effects"}
 # Drawn in the first place by the art pass or a set that has one owner.
 UI = {"title": ("menu_background", "title_logo"), "save slots": ("card", "card_selected"),

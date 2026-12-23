@@ -14,23 +14,32 @@ pub mod defs;
 
 pub mod ambusher;
 pub mod beacon;
+mod bearer;
+pub mod blinker;
 mod boss;
 mod burrower;
+pub mod crusher;
+pub mod cues;
 mod dropper;
 mod duelist;
 mod flyer;
+pub mod footing;
 mod grappler;
 mod ground;
 mod guard;
 mod jetter;
+pub mod leaper;
 mod lobber;
 pub mod mender;
 pub mod pose;
 mod pulser;
 pub mod roller;
 pub mod rouse;
+pub mod scales;
 mod skimmer;
+mod sniper;
 pub mod sough;
+pub mod splicer;
 pub mod summoner;
 mod swarm;
 mod turret;
@@ -45,6 +54,9 @@ pub use defs::{
     Archetype, Elite, EliteTuning, EnemyDef, catalog, enemy_def, kind_id, projectile_def,
     projectile_id,
 };
+
+pub use footing::Footing;
+pub use sniper::LOCK as SNIPER_LOCK;
 
 use super::math::{Rect, V2, approach};
 
@@ -223,6 +235,32 @@ pub enum AttackId {
     Scuttle = 43,
     /// Beacon boss: falling lights on marked spots.
     Flares = 44,
+    /// Leaper: springs in an arc onto a marked spot.
+    Bound = 45,
+    /// Sniper: a thin line, then one fast star-bolt at the farthest player.
+    Glint = 46,
+    /// Blinker: folds away and steps out beside someone (a ring marks the spot).
+    Step = 47,
+    /// Blinker: one posed cut.
+    Reave = 48,
+    /// Bearer: a short heavy butt.
+    Stoop = 49,
+    /// Crusher: both fists down, a ring all round.
+    Press = 50,
+    /// Splicer: ties its thread to an ally.
+    Splice = 51,
+    /// Scales boss: a pan dropped on a marked spot, waves both ways.
+    Pan = 52,
+    /// Scales boss: both pans swept low in front.
+    Swing = 53,
+    /// Scales boss: the beam tips, one side of the arena heavy, the other light.
+    Tip = 54,
+    /// Scales boss: lobs counterweights.
+    Weights = 55,
+    /// Scales boss: bobs drop on marked spots.
+    Plumbfall = 56,
+    /// Scales boss: spins across the arena, low enough to jump.
+    Whirl = 57,
 }
 
 impl AttackId {
@@ -272,6 +310,19 @@ impl AttackId {
             42 => AttackId::Surge,
             43 => AttackId::Scuttle,
             44 => AttackId::Flares,
+            45 => AttackId::Bound,
+            46 => AttackId::Glint,
+            47 => AttackId::Step,
+            48 => AttackId::Reave,
+            49 => AttackId::Stoop,
+            50 => AttackId::Press,
+            51 => AttackId::Splice,
+            52 => AttackId::Pan,
+            53 => AttackId::Swing,
+            54 => AttackId::Tip,
+            55 => AttackId::Weights,
+            56 => AttackId::Plumbfall,
+            57 => AttackId::Whirl,
             _ => AttackId::None,
         }
     }
@@ -296,6 +347,12 @@ impl AttackId {
             "surge" => AttackId::Surge,
             "scuttle" => AttackId::Scuttle,
             "flares" => AttackId::Flares,
+            "pan" => AttackId::Pan,
+            "swing" => AttackId::Swing,
+            "tip" => AttackId::Tip,
+            "weights" => AttackId::Weights,
+            "plumbfall" => AttackId::Plumbfall,
+            "whirl" => AttackId::Whirl,
             _ => AttackId::None,
         }
     }
@@ -348,6 +405,19 @@ impl AttackId {
             AttackId::Surge => "surge",
             AttackId::Scuttle => "scuttle",
             AttackId::Flares => "flares",
+            AttackId::Bound => "bound",
+            AttackId::Glint => "glint",
+            AttackId::Step => "step",
+            AttackId::Reave => "reave",
+            AttackId::Stoop => "stoop",
+            AttackId::Press => "press",
+            AttackId::Splice => "splice",
+            AttackId::Pan => "pan",
+            AttackId::Swing => "swing",
+            AttackId::Tip => "tip",
+            AttackId::Weights => "weights",
+            AttackId::Plumbfall => "plumbfall",
+            AttackId::Whirl => "whirl",
         }
     }
 }
@@ -409,6 +479,19 @@ pub struct Sense<'a> {
     pub partner: Option<V2>,
     /// Menders: a foe they can heal within their range is hurt.
     pub wounded: bool,
+    /// Splicers: every living foe they may tie to (entity id, feet).
+    pub allies: &'a [(u32, V2)],
+    /// The terrain, for the kinds that ask for it ([`EnemyDef::needs_footing`]); `None` = unknown.
+    pub footing: Option<Footing<'a>>,
+}
+
+/// What stands around a foe, for the kinds that care ([`Sense`] has the details).
+#[derive(Debug, Clone, Copy, Default)]
+pub struct Around<'a> {
+    pub partner: Option<V2>,
+    pub wounded: bool,
+    pub allies: &'a [(u32, V2)],
+    pub footing: Option<Footing<'a>>,
 }
 
 impl<'a> Sense<'a> {
@@ -426,7 +509,14 @@ impl<'a> Sense<'a> {
             airborne: &[],
             partner: None,
             wounded: false,
+            allies: &[],
+            footing: None,
         }
+    }
+
+    /// Nothing solid between two points, as far as it knows.
+    pub(crate) fn sees(&self, a: V2, b: V2) -> bool {
+        self.footing.is_none_or(|f| f.clear(a, b))
     }
 }
 
@@ -524,6 +614,9 @@ pub struct EnemyBrain {
     pub elite: Elite,
     /// Elite shield hits left.
     pub shield: u8,
+    /// A splicer's line holds on it: hits do [`splicer::TIED_PCT`] % (every client sets it each
+    /// frame from the splicers' replicated state; not on the wire itself).
+    pub tied: bool,
     pub hp: i32,
     /// Current max HP (kind x level x elite, scaled for the number of players).
     pub max_hp: i32,
@@ -578,6 +671,9 @@ pub struct EnemyBrain {
     rested: bool,
     flash_t: f32,
     lonely_t: f32,
+    /// Where it patrols since it couldn't get home from where it went: (the home that was, x).
+    /// Not replicated: a new authority finds out the same way.
+    post: Option<(V2, f32)>,
 }
 
 impl EnemyBrain {
@@ -587,6 +683,7 @@ impl EnemyBrain {
             level: level.max(1),
             elite: Elite::None,
             shield: 0,
+            tied: false,
             hp: 1,
             max_hp: 1,
             facing: -1,
@@ -620,6 +717,7 @@ impl EnemyBrain {
             rested: false,
             flash_t: 0.0,
             lonely_t: 0.0,
+            post: None,
         };
         b.max_hp = b.base_max_hp();
         b.hp = b.max_hp;
@@ -742,6 +840,15 @@ impl EnemyBrain {
         }
     }
 
+    /// Where its warning mark stands (unscaled px from the feet, facing right).
+    pub fn warn_at(&self) -> [f32; 2] {
+        // (Spinning low, the Counterpoise is a third of its height.)
+        if self.n == AttackId::Whirl {
+            return [0.0, -64.0];
+        }
+        self.def.warn_at.unwrap_or([0.0, -self.def.size[1]])
+    }
+
     /// Visual scale.
     pub fn visual_scale(&self) -> f32 {
         if self.elite.is_elite() {
@@ -812,7 +919,15 @@ impl EnemyBrain {
         self.mode == Mode::Stunned
             || (self.def.ai.boss.style == "sough" && sough::inhaling(self))
             || beacon::lamp_open(self)
-            || (self.def.archetype == Archetype::Ambusher && self.mode == Mode::Recover)
+            || (matches!(
+                self.def.archetype,
+                Archetype::Ambusher | Archetype::Leaper | Archetype::Blinker
+            ) && self.mode == Mode::Recover)
+    }
+
+    /// Something of it is open right now (drawn in the gold of an opening).
+    pub fn opening(&self) -> bool {
+        self.vulnerable() || scales::eye_open(self)
     }
 
     /// The boxes players' hits land on for a body standing at `feet`: the hurtbox, plus what an
@@ -829,13 +944,31 @@ impl EnemyBrain {
             let l = beacon::lamp(self, feet);
             return union(&body, &Rect::new(l.x - 16.0, l.y - 16.0, 32.0, 32.0));
         }
-        body
+        scales::hurt_rect(self, feet).unwrap_or(body)
+    }
+
+    /// An open weak spot (the scales boss's eye while its arena is tipped): its box, and what a
+    /// slash on it and a shot through it are worth, percent. The attacker's client looks and puts it in the hit's damage
+    /// (the authority doesn't know where on the body a hit landed).
+    pub fn weak_spot(&self, feet: V2) -> Option<(Rect, [i32; 2])> {
+        let bp = &self.def.ai.boss;
+        scales::eye_box(self, feet).map(|r| (r, [bp.eye_pct, bp.eye_shot_pct]))
+    }
+
+    /// What `damage` is worth on it while it is tied to a splicer.
+    pub fn tied_damage(&self, damage: i32) -> i32 {
+        if self.tied {
+            (damage * splicer::TIED_PCT / 100).max(1)
+        } else {
+            damage
+        }
     }
 
     /// The part of the body that hurts on touch.
     pub fn contact_rect(&self, feet: V2) -> Rect {
         let s = self.size();
         beacon::contact_rect(self, feet)
+            .or_else(|| scales::contact_rect(self, feet))
             .unwrap_or_else(|| Rect::from_feet(feet, s.x, s.y).inset(self.def.contact_inset))
     }
 
@@ -854,13 +987,17 @@ impl EnemyBrain {
             return None;
         }
         let ap = &self.def.ai;
+        let dmg = self.scale_damage(self.def.attack);
+        if let Some(r) = scales::pan_rect(self) {
+            return Some((r, dmg, self.def.knockback));
+        }
         let b = match self.n {
-            AttackId::Snap | AttackId::Sweep => ap.strike,
+            AttackId::Snap | AttackId::Sweep | AttackId::Reave | AttackId::Stoop => ap.strike,
             AttackId::Overhead => ap.strike_over,
             AttackId::Pincer => ap.boss.pincer_box,
+            AttackId::Swing => scales::swing_box(self)?,
             _ => return None,
         };
-        let dmg = self.scale_damage(self.def.attack);
         Some((self.front_box(b, feet), dmg, self.def.knockback))
     }
 
@@ -895,7 +1032,7 @@ impl EnemyBrain {
                 }
             }
             Archetype::Boss => {
-                if self.phase == 0 || matches!(self.mode, Mode::Intro) {
+                if self.phase == 0 || self.mode == Mode::Intro || scales::harmless(self) {
                     (0, 1.0)
                 } else if self.mode == Mode::Attack
                     && matches!(
@@ -905,6 +1042,7 @@ impl EnemyBrain {
                             | AttackId::Swoop
                             | AttackId::Inhale
                             | AttackId::Scuttle
+                            | AttackId::Whirl
                     )
                     || sough::dropping(self)
                 {
@@ -940,9 +1078,26 @@ impl EnemyBrain {
             },
             // Limp after a toll.
             Archetype::Pulser if self.mode == Mode::Recover => (0, 1.0),
-            Archetype::Pulser | Archetype::Jetter | Archetype::Duelist | Archetype::Mender => {
-                (d.contact, 1.0)
+            // Stuck in the floor; a hole between two places, or bowed and open.
+            Archetype::Leaper => match self.mode {
+                Mode::Attack => (d.attack, d.knockback),
+                Mode::Recover => (0, 1.0),
+                _ => (d.contact, 1.0),
+            },
+            Archetype::Blinker
+                if self.mode == Mode::Recover || self.n == AttackId::Step && self.attacking() =>
+            {
+                (0, 1.0)
             }
+            Archetype::Pulser
+            | Archetype::Jetter
+            | Archetype::Duelist
+            | Archetype::Mender
+            | Archetype::Sniper
+            | Archetype::Blinker
+            | Archetype::Bearer
+            | Archetype::Crusher
+            | Archetype::Splicer => (d.contact, 1.0),
         };
         let dmg = self.scale_damage(base);
         (dmg > 0).then_some((dmg, knock))
@@ -953,13 +1108,20 @@ impl EnemyBrain {
         self.take_hit_from(damage, V2::ZERO)
     }
 
-    /// Under the floor: can't be touched at all (burrowers).
+    /// Can't be touched at all: under the floor (burrowers), between two places (blinkers).
     pub fn untouchable(&self) -> bool {
         self.def.archetype == Archetype::Burrower
             && matches!(
                 self.mode,
                 Mode::Idle | Mode::Chase | Mode::Windup | Mode::Burrow
             )
+            || blinker::folded(self)
+    }
+
+    /// Whether a blade or an ability can meet it at all (what isn't there gives no footing for a
+    /// pogo either).
+    pub fn touchable(&self) -> bool {
+        self.alive() && !self.untouchable()
     }
 
     /// Whether a guard's shield turns aside a hit that pushes it by `knock`: a sideways hit
@@ -979,6 +1141,14 @@ impl EnemyBrain {
             // and gets through).
             Archetype::Roller => {
                 roller::rolling(self) && knock != V2::ZERO && !roller::from_above(knock)
+            }
+            // As its chain frays or its line snaps: everything rings off the pillar.
+            Archetype::Boss => scales::ringing(self) && knock != V2::ZERO,
+            // The keystone on its back, until a butt has made it slip.
+            Archetype::Bearer => {
+                self.alive()
+                    && !matches!(self.mode, Mode::Recover | Mode::Stunned)
+                    && bearer::turns_aside(self.facing, knock)
             }
             _ => false,
         }
@@ -1006,13 +1176,15 @@ impl EnemyBrain {
         }
         if self.shield > 0 {
             self.shield -= 1;
-            if self.def.archetype == Archetype::Mender {
-                mender::on_hit(self);
+            match self.def.archetype {
+                Archetype::Mender => mender::on_hit(self),
+                Archetype::Splicer => splicer::on_hit(self),
+                _ => {}
             }
             return HitResult::Shielded;
         }
         let blow = std::mem::replace(&mut self.blow_pct, 100);
-        let mut dmg = damage.max(1) as f32;
+        let mut dmg = self.tied_damage(damage.max(1)) as f32;
         if self.vulnerable() {
             dmg *= match self.def.archetype {
                 Archetype::Boss => self.def.ai.boss.stagger_damage_mul,
@@ -1021,7 +1193,7 @@ impl EnemyBrain {
         }
         let dmg = dmg.round() as i32;
         if self.hp <= dmg {
-            beacon::on_death(self);
+            self.keep_arena();
         }
         self.hp -= dmg;
         if self.hp <= 0 {
@@ -1032,6 +1204,7 @@ impl EnemyBrain {
         }
         match self.def.archetype {
             Archetype::Boss if beacon::is(self) => beacon::on_hit(self, blow),
+            Archetype::Boss if scales::is(self) => scales::on_hit(self, blow),
             Archetype::Boss => boss::on_hit(self, blow),
             Archetype::Roller => roller::on_hit(self, knock),
             Archetype::Jetter => {
@@ -1056,6 +1229,15 @@ impl EnemyBrain {
         HitResult::Damaged
     }
 
+    /// It is about to be dead: a flooded or tipped arena settles from how it stands now.
+    fn keep_arena(&mut self) {
+        if scales::is(self) {
+            scales::on_death(self);
+        } else {
+            beacon::on_death(self);
+        }
+    }
+
     fn flinch(&mut self, steady: bool) {
         if !steady {
             self.stun_t = self.def.hit_stun;
@@ -1066,7 +1248,7 @@ impl EnemyBrain {
     /// A hit-stun cancels the current attack (rewarding aggression).
     fn interrupt(&mut self) {
         match self.def.archetype {
-            Archetype::Flyer | Archetype::Swarm | Archetype::Skimmer => {
+            Archetype::Flyer | Archetype::Swarm | Archetype::Skimmer | Archetype::Sniper => {
                 if matches!(self.mode, Mode::Windup | Mode::Attack) {
                     self.mode = Mode::Recover;
                     self.t = self.def.ai.recover_time;
@@ -1079,6 +1261,7 @@ impl EnemyBrain {
                 }
             }
             Archetype::Mender => mender::on_hit(self),
+            Archetype::Splicer => splicer::on_hit(self),
             _ => {
                 if matches!(self.mode, Mode::Windup | Mode::Attack) {
                     self.mode = Mode::Idle;
@@ -1103,6 +1286,7 @@ impl EnemyBrain {
         self.meter = 0;
         self.stun_t = 0.0;
         self.lonely_t = 0.0;
+        self.post = None;
         self.rouse_t = 0.0;
         self.rouse_wait = 0.0;
         self.haste = 1.0;
@@ -1122,7 +1306,7 @@ impl EnemyBrain {
     /// has one) so a client that later takes over authority keeps to the same schedule.
     pub fn mark_dead(&mut self) {
         if self.alive() {
-            beacon::on_death(self);
+            self.keep_arena();
             self.start_dead();
         }
         self.hp = 0;
@@ -1210,9 +1394,14 @@ impl EnemyBrain {
         self.events.push(BrainEvent::Respawned);
     }
 
-    /// Developer tools: the next hit lands (no elite shield, not under the floor).
+    /// Developer tools: the next hit lands (no elite shield, not under the floor, no boss between
+    /// two phases).
     pub fn expose(&mut self) {
         self.shield = 0;
+        if scales::ringing(self) {
+            self.mode = Mode::Idle;
+            self.t = 0.0;
+        }
         if self.untouchable() {
             self.mode = Mode::Recover;
             self.t = 1.0;
@@ -1240,8 +1429,9 @@ impl EnemyBrain {
         self.tick_cosmetic(dt);
         if !self.alive() {
             self.respawn_t = (self.respawn_t - dt).max(0.0);
-        } else if beacon::is(self) {
-            // The beam and the flood are functions of `t`: keep it running between snapshots.
+        } else if beacon::is(self) || scales::is(self) || self.def.archetype == Archetype::Blinker {
+            // The beam, the flood, the tip (and a hole folding shut) are functions of `t`: keep it
+            // running between snapshots.
             self.t = (self.t - dt).max(0.0);
         }
     }
@@ -1282,6 +1472,7 @@ impl EnemyBrain {
                     | Archetype::Skimmer
                     | Archetype::Pulser
                     | Archetype::Jetter
+                    | Archetype::Sniper
             );
             return Drive {
                 vx: approach(s.vel.x, 0.0, 600.0 * dt),
@@ -1289,6 +1480,9 @@ impl EnemyBrain {
                 gravity: !flying,
                 snap: None,
             };
+        }
+        if self.def.archetype == Archetype::Splicer {
+            splicer::keep(self, s);
         }
         if let Some(d) = rouse::tick(self, s) {
             return d;
@@ -1302,6 +1496,7 @@ impl EnemyBrain {
             Archetype::Boss if self.def.ai.boss.style == "wraith" => wraith::tick(self, s),
             Archetype::Boss if self.def.ai.boss.style == "sough" => sough::tick(self, s),
             Archetype::Boss if beacon::is(self) => beacon::tick(self, s),
+            Archetype::Boss if scales::is(self) => scales::tick(self, s),
             Archetype::Boss => boss::tick(self, s),
             Archetype::Guard => guard::tick(self, s),
             Archetype::Burrower => burrower::tick(self, s),
@@ -1317,6 +1512,12 @@ impl EnemyBrain {
             Archetype::Jetter => jetter::tick(self, s),
             Archetype::Duelist => duelist::tick(self, s),
             Archetype::Mender => mender::tick(self, s),
+            Archetype::Leaper => leaper::tick(self, s),
+            Archetype::Sniper => sniper::tick(self, s),
+            Archetype::Blinker => blinker::tick(self, s),
+            Archetype::Bearer => bearer::tick(self, s),
+            Archetype::Crusher => crusher::tick(self, s),
+            Archetype::Splicer => splicer::tick(self, s),
         }
     }
 
@@ -1335,6 +1536,45 @@ impl EnemyBrain {
     /// A wall or a ledge right in front (walkers turn / stop there).
     fn blocked_ahead(&self, s: &Sense) -> bool {
         (s.wall != 0 && s.wall == self.facing) || (s.on_floor && s.ledge)
+    }
+
+    /// Nobody in sight: up and down around its home. One that went where there is no way back from
+    /// (another ledge, across a gap) keeps its rounds there.
+    fn patrol(&mut self, s: &Sense) -> Drive {
+        let ap = &self.def.ai;
+        let post = match self.post {
+            Some((home, x)) if home == self.home => x,
+            _ => self.home.x,
+        };
+        let far = (s.pos.x - post).abs() > ap.patrol_radius;
+        if self.blocked_ahead(s) {
+            let homeward = (post - s.pos.x) * f32::from(self.facing) > 0.0;
+            self.facing = -self.facing;
+            if far && homeward {
+                let x = s.pos.x + f32::from(self.facing) * ap.patrol_radius;
+                self.post = Some((self.home, x));
+            }
+        } else if far {
+            self.facing = if s.pos.x > post { -1 } else { 1 };
+        }
+        Drive::ground(f32::from(self.facing) * self.def.speed * self.speed_mul())
+    }
+
+    /// Walks to `x` whichever way it faced (`None`: it is there). The wall and the ledge it senses
+    /// are those on the side it faced, so it turns first and goes on the next tick; at an edge it
+    /// waits, still facing that way.
+    fn walk_to(&mut self, s: &Sense, x: f32) -> Option<Drive> {
+        if (x - s.pos.x).abs() <= 8.0 {
+            return None;
+        }
+        let way = if x > s.pos.x { 1 } else { -1 };
+        let turned = way != self.facing;
+        self.facing = way;
+        Some(if turned || self.blocked_ahead(s) {
+            Drive::ground(approach(s.vel.x, 0.0, 900.0 * s.dt))
+        } else {
+            Drive::ground(f32::from(way) * self.chase_speed() * self.speed_mul())
+        })
     }
 
     fn face_toward(&mut self, x: f32, from: f32) {
@@ -1434,6 +1674,7 @@ impl EnemyBrain {
             }
             Archetype::Boss if self.def.ai.boss.style == "sough" => sough::sprite_anim(self),
             Archetype::Boss if beacon::is(self) => beacon::sprite_anim(self, moving),
+            Archetype::Boss if scales::is(self) => scales::sprite_anim(self, moving),
             Archetype::Boss => match self.mode {
                 Mode::Attack => match self.n {
                     AttackId::Slam => "slam",
@@ -1524,6 +1765,43 @@ impl EnemyBrain {
                 _ if moving => "walk",
                 _ => "idle",
             },
+            Archetype::Leaper => match self.mode {
+                Mode::Attack => "leap",
+                Mode::Recover => "recover",
+                _ if moving => "walk",
+                _ => "idle",
+            },
+            Archetype::Sniper => match self.mode {
+                Mode::Attack => "shoot",
+                Mode::Recover => "recover",
+                _ => "glide",
+            },
+            Archetype::Blinker => match (self.mode, self.n) {
+                (Mode::Attack, AttackId::Step) => "appear",
+                (Mode::Attack, AttackId::Throw) => "throw",
+                (Mode::Attack, _) => "reave",
+                (Mode::Recover, _) => "recover",
+                _ if moving => "walk",
+                _ => "idle",
+            },
+            Archetype::Bearer => match self.mode {
+                Mode::Attack => "stoop",
+                Mode::Recover => "recover",
+                _ if moving => "walk",
+                _ => "idle",
+            },
+            Archetype::Crusher => match self.mode {
+                Mode::Attack => "press",
+                Mode::Recover => "recover",
+                _ if moving => "walk",
+                _ => "idle",
+            },
+            Archetype::Splicer => match self.mode {
+                Mode::Attack => "splice",
+                Mode::Recover => "recover",
+                _ if moving => "walk",
+                _ => "idle",
+            },
         }
     }
 
@@ -1569,3 +1847,6 @@ mod tests_gale;
 
 #[cfg(test)]
 mod tests_tide;
+
+#[cfg(test)]
+mod tests_dusk;

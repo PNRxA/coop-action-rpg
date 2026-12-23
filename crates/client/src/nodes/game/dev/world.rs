@@ -19,7 +19,7 @@ use crate::logic::dev::parse::quoted;
 use crate::logic::dev::places;
 use crate::logic::dev::registry::{opt, req};
 use crate::logic::dev::{Args, Domain, Kind, Names, Scope, Section, Spec};
-use crate::logic::enemy_ai::{Archetype, BrainEvent, catalog, enemy_def, kind_id};
+use crate::logic::enemy_ai::{BrainEvent, catalog, enemy_def, kind_id};
 use crate::logic::math::V2;
 use crate::logic::trials::Phase;
 use crate::logic::world_events::EventKind;
@@ -602,10 +602,7 @@ fn spawn(g: &mut Game, s: &mut Session, a: &Args) -> Out {
             "spawn: {MAX_ALIVE} spawned enemies stand here already: expected fewer (`kill`)"
         ));
     }
-    let flying = matches!(
-        def.archetype,
-        Archetype::Flyer | Archetype::Swarm | Archetype::Skimmer
-    );
+    let flying = def.flies();
     let at = spawn_at(s, a);
     let spots = places::spots(s.zone.zone(), at, n, def.size_v(), flying);
     let mut ids = Vec::new();

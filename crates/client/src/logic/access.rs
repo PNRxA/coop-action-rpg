@@ -8,7 +8,7 @@
 
 use serde::{Deserialize, Serialize};
 
-use super::prefs::{HoldMode, Settings};
+use super::prefs::{HoldMode, Settings, UI_SCALES};
 
 /// A colour for outlines and the marker. Off by default everywhere.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
@@ -56,6 +56,33 @@ impl Outline {
             Outline::Orange => 0xff9500,
             Outline::Green => 0x5cff5c,
         })
+    }
+}
+
+/// Least darkening of the scenery with high contrast.
+pub const CONTRAST_DIM: f32 = 0.5;
+
+/// The outlines in effect (you, foes, hazards): with high contrast none is off, because the people,
+/// foes and spikes of a dark cave are as dark as the rock behind them. A chosen colour stays.
+pub fn outlines(a: &super::prefs::Access) -> [Outline; 3] {
+    let or = |o: Outline, with_contrast: Outline| match o {
+        Outline::Off if a.high_contrast => with_contrast,
+        o => o,
+    };
+    [
+        or(a.outline_me, Outline::White),
+        or(a.outline_foes, Outline::Orange),
+        or(a.outline_hazards, Outline::Magenta),
+    ]
+}
+
+/// Darkening of the scenery in effect, 0..1.
+pub fn dimming(a: &super::prefs::Access) -> f32 {
+    let asked = f32::from(a.dim_background) / 100.0;
+    if a.high_contrast {
+        asked.max(CONTRAST_DIM)
+    } else {
+        asked
     }
 }
 
@@ -204,9 +231,9 @@ macro_rules! hold {
     };
 }
 
-/// A strength in quarters of the usual amount.
+/// A strength in quarters of the usual amount, up to `$most` of them (as the Gameplay page has it).
 macro_rules! quarters {
-    ($id:literal, $label:literal, $help:literal, $f:ident) => {
+    ($id:literal, $label:literal, $help:literal, $f:ident, $most:literal) => {
         Opt {
             id: $id,
             group: Group::Motion,
@@ -215,7 +242,7 @@ macro_rules! quarters {
             value: |s| format!("{:.0}%", s.gameplay.$f * 100.0),
             step: |s, d| {
                 let mut n = (s.gameplay.$f * 4.0).round() as i32;
-                cycle(&[0, 1, 2, 3, 4], &mut n, d);
+                n = (n + d).rem_euclid($most + 1);
                 s.gameplay.$f = n as f32 / 4.0;
             },
         }
@@ -256,7 +283,7 @@ pub const OPTIONS: &[Opt] = &[
         "contrast",
         Seeing,
         "High contrast",
-        "Dark, solid panels with white text, and a thicker frame around what is selected.",
+        "Solid dark panels, white text, a thicker frame around what is selected; in play a darker background and outlines.",
         access.high_contrast
     ),
     Opt {
@@ -271,10 +298,18 @@ pub const OPTIONS: &[Opt] = &[
         },
     },
     Opt {
+        id: "ui_scale",
+        group: Group::Seeing,
+        label: "UI scale",
+        help: "Makes the bars, prompts, messages and small windows bigger. Needs a window of 1280x720 or more.",
+        value: |s| format!("{}%", s.video.ui_scale),
+        step: |s, d| cycle(&UI_SCALES, &mut s.video.ui_scale, d),
+    },
+    Opt {
         id: "colorblind",
         group: Group::Seeing,
         label: "Status colours",
-        help: "Colours for good and bad. Blue and orange can be told apart with any colour vision.",
+        help: "Colours for good and bad and for the rims of foes about to strike. Blue and orange differ for any colour vision.",
         value: |s| {
             if s.gameplay.colorblind {
                 "Blue / orange"
@@ -300,7 +335,7 @@ pub const OPTIONS: &[Opt] = &[
     outline!(
         "outline_hazards",
         "Outline: hazards",
-        "A coloured line around thorns, spikes, lava and other places that hurt.",
+        "A coloured line around thorns, spikes, steam vents and whatever else hurts to touch.",
         outline_hazards
     ),
     percent!(
@@ -514,21 +549,53 @@ pub const OPTIONS: &[Opt] = &[
         "shake",
         "Screen shake",
         "How much blows shake the picture.",
-        screen_shake
+        screen_shake,
+        6
     ),
     quarters!(
         "flashes",
         "Flashes",
         "How bright hits and bursts flash.",
-        flashes
+        flashes,
+        4
     ),
     quarters!(
         "hitstop",
         "Hit-stop",
         "The short freeze when a blow lands.",
-        hit_stop
+        hit_stop,
+        4
     ),
 ];
+
+/// The options a section shows. Reading has the text size too, where one looks for it.
+pub fn rows(group: Group) -> impl Iterator<Item = &'static Opt> {
+    let also = (group == Group::Reading)
+        .then(|| option("large_text"))
+        .flatten();
+    also.into_iter()
+        .chain(OPTIONS.iter().filter(move |o| o.group == group))
+}
+
+/// Puts one option back to its default.
+pub fn reset(o: &Opt, s: &mut Settings) {
+    let want = (o.value)(&Settings::default());
+    for _ in 0..16 {
+        if (o.value)(s) == want {
+            break;
+        }
+        (o.step)(s, 1);
+    }
+}
+
+/// Every option as `id=value`, for the log.
+pub fn in_effect(s: &Settings) -> String {
+    let all: Vec<String> = OPTIONS
+        .iter()
+        .map(|o| format!("{}={}", o.id, (o.value)(s).replace(' ', "_")))
+        .collect();
+    all.join(" ")
+}
 
 /// The option called `id`.
 pub fn option(id: &str) -> Option<&'static Opt> {
@@ -649,27 +716,35 @@ pub fn set_preset(p: &Preset, s: &mut Settings, on: bool) {
         (p.on)(s);
         return;
     }
-    // Back to the default, one step at a time: what another preset that is on also wants stays.
+    // Back to the defaults; what another preset that is on also wants stays.
     let kept: Vec<&'static str> = PRESETS
         .iter()
         .filter(|q| q.id != p.id && preset_on(q, s))
         .flat_map(|q| preset_options(q).map(|o| o.id))
         .collect();
-    let base = Settings::default();
     for o in preset_options(p).filter(|o| !kept.contains(&o.id)) {
-        let want = (o.value)(&base);
-        for _ in 0..16 {
-            if (o.value)(s) == want {
-                break;
-            }
-            (o.step)(s, 1);
-        }
+        reset(o, s);
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn high_contrast_reaches_the_world_and_a_chosen_colour_stays() {
+        let mut s = Settings::default();
+        assert_eq!(outlines(&s.access), [Outline::Off; 3]);
+        assert_eq!(dimming(&s.access), 0.0);
+        s.access.high_contrast = true;
+        s.access.outline_foes = Outline::Cyan;
+        let [me, foes, hazards] = outlines(&s.access);
+        assert!(me != Outline::Off && hazards != Outline::Off && me != hazards);
+        assert_eq!(foes, Outline::Cyan);
+        assert_eq!(dimming(&s.access), CONTRAST_DIM);
+        s.access.dim_background = 75;
+        assert_eq!(dimming(&s.access), 0.75);
+    }
 
     #[test]
     fn every_option_says_what_it_does_and_steps_through_its_values() {
@@ -697,6 +772,23 @@ mod tests {
                 assert!(values.len() >= 2, "{}", o.id);
             }
         }
+    }
+
+    #[test]
+    fn a_page_resets_and_the_log_names_every_option() {
+        let mut s = Settings::default();
+        for o in OPTIONS {
+            (o.step)(&mut s, 1);
+        }
+        let line = in_effect(&s);
+        for o in OPTIONS {
+            assert!(line.contains(&format!("{}=", o.id)), "{}", o.id);
+        }
+        for g in Group::ALL {
+            assert_eq!(rows(g).count() == 0, g == Group::Presets, "{g:?}");
+            rows(g).for_each(|o| reset(o, &mut s));
+        }
+        assert_eq!(s, Settings::default());
     }
 
     #[test]
