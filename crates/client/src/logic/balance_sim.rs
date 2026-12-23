@@ -380,7 +380,8 @@ fn skill_progression_pace() {
     let weapon = "thornblade";
     let mut save = SkillSave::default();
     let mut c = model::with_skills(&save);
-    let mut worn = model::best_relics(&c);
+    let power = |c: &_| model::dps(c, &model::best_relics(c));
+    let (mut b, mut a) = power(&c);
     let mut secs = 0.0f64;
     let mut kills = 0u32;
     let mut milestones: Vec<(String, f64)> = Vec::new();
@@ -396,9 +397,8 @@ fn skill_progression_pace() {
         if (save.level(weapon), l) != last_levels {
             last_levels = (save.level(weapon), l);
             c = model::with_skills(&save);
-            worn = model::best_relics(&c);
+            (b, a) = power(&c);
         }
-        let (b, a) = model::dps(&c, &worn);
         let ttk = model::enemy_hp(&farm.kinds, farm.level) / (b + a);
         let fight = ttk + s.kill_overhead_seconds;
         secs += fight;
@@ -1068,9 +1068,18 @@ fn keeps_pace(what: &str, family: [WeaponClass; 3], slowest: impl Fn(usize, u16)
     assert!(out.is_empty(), "{}", out.join("\n"));
 }
 
+/// A boss's key and three families' DPS on it, by stance.
+type Share = (String, [[f64; 3]; 2]);
+
 /// DPS on each boss as a share of the short blade's: (from the liked distance, from afar), by
 /// class of `family`, for the character the pilot plays (`pilot/preset.rs`).
-fn boss_shares(family: [WeaponClass; 3]) -> Vec<(String, [[f64; 3]; 2])> {
+/// (Two tests a family ask: worked out once.)
+fn boss_shares(family: [WeaponClass; 3]) -> &'static [Share] {
+    static SHARES: [std::sync::OnceLock<Vec<Share>>; 2] = [const { std::sync::OnceLock::new() }; 2];
+    SHARES[usize::from(family == WeaponClass::MAGIC)].get_or_init(|| work_out_shares(family))
+}
+
+fn work_out_shares(family: [WeaponClass; 3]) -> Vec<Share> {
     use super::stats::WeaponClass as W;
     use model::Stance;
     model::bosses()
@@ -1108,7 +1117,7 @@ fn no_shortcut(family: [WeaponClass; 3]) {
     let mut out = Vec::new();
     let names = family.map(WeaponClass::name).join(" ");
     eprintln!("DPS, melee = 1      {names}   from afar: {names}");
-    for (key, [liked, afar]) in &shares {
+    for (key, [liked, afar]) in shares {
         eprintln!("{key:<12} {liked:>8.2?} {afar:>8.2?}");
         for (what, r, lo, hi) in [("liked", liked, 0.85, 1.0), ("afar", afar, 0.8, 0.95)] {
             let m = mean(r);
@@ -1366,6 +1375,103 @@ fn a_repeat_mini_boss_is_no_farm() {
         assert!(minis::first_xp(d) > minis::repeat_xp(d, level), "{}", d.key);
     }
     assert!(pays.is_empty(), "worth beating again and again: {pays:?}");
+}
+
+/// Kills an hour the human-like pilot makes in an ordinary zone (docs/RANGED.md, docs/MAGIC.md: 2 to 5
+/// a minute, walking and resting included).
+const KILLS_AN_HOUR: f64 = 180.0;
+
+/// What comes in and what things cost, by level, with everything that pays coins (docs/GAMEPLAY.md,
+/// "Coins in and out"): `cargo test -p coop-client --lib coins_in_and_out -- --nocapture`.
+#[test]
+fn coins_in_and_out() {
+    use super::{challenges, minis};
+    let b = balance();
+    let farms = farms();
+    let mut rng = Rng::new(0xC014);
+    eprintln!(
+        "lvl | an hour's foes | the day's bounties | challenges a day | a mini-boss, first | again | a rare foe | trial S | tonic | uncommon | rare | +10 | reroll"
+    );
+    for level in [1u16, 5, 10, 16, 24, 32, 40, 50, 58, 64] {
+        let farm = farms.iter().rev().find(|f| f.level <= level);
+        let farm = farm.unwrap_or(&farms[0]);
+        let me = level.min(SIM_MAX);
+        let foes = coins_per_kill(b, &mut rng, farm, me, 6_000) * KILLS_AN_HOUR;
+        let bounty = f64::from(b.bounty_reward(me).0);
+        let pct = |i: usize| f64::from(challenges::PAY[i].bounty_pct) / 100.0;
+        let dailies = 3.0 * bounty * pct(0) + 3.0 * bounty * pct(1) / 7.0;
+        // The mini-boss of the zone next to that level.
+        let d = minis::mini_kinds()
+            .min_by_key(|d| {
+                let zone = &MINI_ZONES.iter().find(|z| z.0 == d.key).unwrap().1;
+                b.zone_level(zone).abs_diff(level)
+            })
+            .unwrap();
+        let sold = |drops: Vec<Drop>| -> f64 {
+            let one = |d: Drop| match d {
+                Drop::Coins(c) => c,
+                Drop::Item(it) => b.sell_price(&it),
+            };
+            f64::from(drops.into_iter().map(one).sum::<u32>())
+        };
+        let ctx = KillCtx {
+            kind: Some(&d.key),
+            biome: Some(farm.biome),
+            zone_level: level,
+            elite: false,
+        };
+        const N: u32 = 400;
+        let (mut first, mut again) = (0.0, 0.0);
+        for _ in 0..N {
+            let mut c = super::character::Character::new("Nia");
+            let mut a = super::account::Account::default();
+            first += sold(minis::mini_win(&mut c, &mut a, &d.key, level, &mut rng).drops);
+            again += sold(minis::repeat_loot(&mut rng, d, level, me, &ctx));
+        }
+        let (first, again) = (first / f64::from(N), again / f64::from(N));
+        let rare = minis::rare_kinds().next().unwrap();
+        let mut seen = super::account::Account::default();
+        let rares = (0..N).map(|_| {
+            sold(minis::rare_win(&mut seen, &rare.key, farm.biome, level, &mut rng).drops)
+        });
+        let rare = rares.sum::<f64>() / f64::from(N);
+        let gear = |r: Rarity| {
+            let mut it = Item::new(101, 1);
+            (it.ilvl, it.rarity) = (level, r);
+            it
+        };
+        let price = |r| f64::from(b.buy_price(&gear(r), me));
+        let tonic = f64::from(b.buy_price(&Item::new(RED_TONIC, 1), me));
+        let plus10 = f64::from(full_upgrade_coins(b, level));
+        let reroll = f64::from(b.reroll_cost(&gear(Rarity::Rare)).map_or(0, |c| c.coins));
+        let trial = (20.0 + 8.0 * f64::from(level)) * 1.3;
+        eprintln!(
+            "{level:>3} | {foes:>6.0} | {:>6.0} | {dailies:>5.0} | {first:>6.0} | {again:>5.0} | {rare:>5.0} | {trial:>5.0} | {tonic:>4.0} | {:>5.0} | {:>5.0} | {plus10:>6.0} | {reroll:>4.0}",
+            3.0 * bounty,
+            price(Rarity::Uncommon),
+            price(Rarity::Rare),
+        );
+        // Playing pays best: what the calendar and one-time wins bring is a bonus on top of it, and
+        // no single thing buys a slot's whole upgrade. (At the very first levels a bounty leads.)
+        if level >= 10 {
+            assert!(
+                dailies < foes * 0.5,
+                "level {level}: challenges {dailies:.0} of {foes:.0}"
+            );
+            assert!(
+                first < foes,
+                "level {level}: a first win {first:.0} of {foes:.0}"
+            );
+            assert!(
+                rare < foes * 0.35,
+                "level {level}: a rare foe {rare:.0} of {foes:.0}"
+            );
+            assert!(
+                first < plus10,
+                "level {level}: a first win {first:.0} against {plus10:.0}"
+            );
+        }
+    }
 }
 
 /// Where each mini-boss lives (docs/MINIBOSSES.md).

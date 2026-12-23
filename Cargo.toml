@@ -55,3 +55,8 @@ codegen-units = 8
 strip = true
 debug = false
 incremental = false
+
+# Tests run unoptimised code for minutes (every zone walked with the real movement controller, thousands of
+# fights played out): a little optimisation costs less to compile than it saves. All checks stay on.
+[profile.test]
+opt-level = 1

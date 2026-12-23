@@ -31,6 +31,14 @@ cargo run -p coop-server -- --port 7777    # just server
 session. Release extension: `cargo build -p coop-client --release` (`just client-release`);
 `godot/coop_client.gdextension` maps release export templates to `target/release`.
 
+**Keeping `target/` small.** Cargo keeps every incremental state of every kind of build (check, clippy, tests, debug, each for all
+crates); after some days of work `target/debug/incremental` holds up to 17 GB. It is only a cache:
+
+- `rm -rf target/debug/incremental` at any time; the next build is a full one of our own crates (2 to 4 minutes);
+- `CARGO_INCREMENTAL=0` (what CI does) writes none. A change to the client then rebuilds the whole crate: about 80 s for
+  the game and three minutes for its tests, on four cores. Good for a machine short of disk, or for a last run before a push;
+- `cargo clean -p coop-client` drops the old test binaries too (`target/debug/deps`, some 400 MB each).
+
 Server flags, Docker and TLS: [HOSTING.md](HOSTING.md).
 
 ## Launch flags
@@ -239,6 +247,12 @@ over its own relay, `GEAR=forged`, `NEAR=1` to skip the walk there, `JOBS=2` run
 
 A test client that joins with a key uses `coop_protocol::secure::Joining` and tags its frames (see
 `crates/server/examples/soak.rs`); one without a key needs neither.
+
+Unit tests are built with `opt-level = 1` (`[profile.test]` in `Cargo.toml`, all checks on): they walk every zone with the real
+movement controller and play out thousands of fights, which took 7 minutes unoptimised and takes 80 s now on four
+cores (building them: 3 to 4 minutes from nothing). A new test that needs what every zone or every character level gives takes it from
+what is shared (`reach::tests::world`, `balance_sim::boss_shares`, `balance_model::once`) and does not work it out again.
+To see which are slow: `RUSTC_BOOTSTRAP=1 cargo test -p coop-client --lib -- -Zunstable-options --report-time`.
 
 Save compatibility: `cargo test -p coop-client --test save_compat` loads the golden saves of
 six older builds (`crates/client/tests/fixtures/saves/`, how they were made in its README).
