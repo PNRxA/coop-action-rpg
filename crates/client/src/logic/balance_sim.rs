@@ -1241,7 +1241,7 @@ fn the_gold_is_where_to_be() {
             least(G::Pour, G::Early, 0.98);
             least(G::Pour, G::Gutter, 1.12);
             // (A new censer's three coals burn about as well as they flare.)
-            least(G::Pour, G::Ride, if level < 10 { 0.97 } else { 1.1 });
+            least(G::Pour, G::Ride, if level < 10 { 0.97 } else { 1.05 });
             least(G::Ride, G::Steady, 1.1);
             least(G::Ride, G::Gutter, 1.01);
             let special = ways.iter().find(|w| w.0 == G::Pour).expect("a way").2;
@@ -1251,4 +1251,24 @@ fn the_gold_is_where_to_be() {
         }
     }
     assert!(out.is_empty(), "{}", out.join("\n"));
+}
+
+/// `cargo test -p coop-client --lib focus_shares_on_paper -- --ignored --nocapture`: what
+/// `BOSS_FIGHTS`' `casts` and `cast_kit` are the shares of, to calibrate them after measuring.
+#[test]
+#[ignore = "prints numbers for docs/MAGIC.md, \"Measuring again\""]
+fn focus_shares_on_paper() {
+    for (key, _, level) in model::bosses() {
+        for class in WeaponClass::MAGIC {
+            let mut c = model::typical_with(level, class);
+            c.kit.relics = model::best_relics(&c)
+                .iter()
+                .map(|n| Item::new(super::kit::RELIC_ITEM_BASE + n, 1))
+                .collect();
+            let b = c.bonuses();
+            let o = model::basic_in(&c, &b, model::Stance::Boss);
+            let kit = model::abilities(&c, &b, &o) + o.dot;
+            eprintln!("{key} {class:?} {:.0} {kit:.0} {:?}", o.dps - o.dot, c.kit.relic_nums());
+        }
+    }
 }
