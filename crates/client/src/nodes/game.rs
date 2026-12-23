@@ -823,6 +823,8 @@ fn refusal(reason: coop_protocol::RejectReason) -> String {
         coop_protocol::RejectReason::WrongWay => {
             "This server can't be joined by its address. Ask its host how to get in".into()
         }
+        coop_protocol::RejectReason::ServerFull => "This world is full".into(),
+        coop_protocol::RejectReason::Removed => "The host has removed you from this world".into(),
     }
 }
 
@@ -1967,7 +1969,7 @@ impl Game {
             | ServerMsg::MarketNews(_)
             | ServerMsg::ChestLog { .. }) => self.store_on_msg(s, msg),
             // Answered by the network thread (`net.rs`).
-            ServerMsg::Prove { .. } => {}
+            ServerMsg::Prove { .. } | ServerMsg::TheWorld { .. } => {}
             // Unpacked by the network thread (`net.rs`).
             ServerMsg::Bundle { .. } => {}
             ServerMsg::AuthorityChanged { authority } => {
