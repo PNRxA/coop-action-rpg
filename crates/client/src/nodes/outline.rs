@@ -62,9 +62,9 @@ impl SpriteOutline {
             s.set_z_index(src.get_z_index());
             parent.add_child(&s);
             parent.move_child(&s, src.get_index());
-            let around = parent.get_path().to_string();
             // (The first of each colour: a pit of spikes would fill the log.)
-            if SAID.with(|s| s.borrow_mut().insert(hex)) {
+            if parent.is_inside_tree() && SAID.with(|s| s.borrow_mut().insert(hex)) {
+                let around = parent.get_path();
                 godot_print!("[look] outline {hex:06x} around {around}");
             }
             self.made = Some((s, m));
