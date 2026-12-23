@@ -164,7 +164,7 @@ each; *lost*: not beaten within 300 s, falls off the shelf and fresh starts incl
 | 10 | Old Siphon | 72, 62 | 109, 106 |
 | 11 | The Eavesdropper | 53, 82 | 91, 92 |
 | 14 | Wickweaver | 40, 34 | 93, 92 |
-| 18 | Sevenfold | 84, 87 | lost, lost |
+| 18 | Sevenfold | 84, 87 | 146, 132 |
 | 22 | The Twice-Heard | 66, 77 | 50, 62 |
 | 24 | Clutchstone | 76, 77 | 112, 113 |
 | 26 | The Snuffer | 86, 93 | 94, 88 |
@@ -190,7 +190,7 @@ each; *lost*: not beaten within 300 s, falls off the shelf and fresh starts incl
 | 50 | The Linewalker | 69, 83 | 80, 81 |
 | 50 | Deadweight | 62, 56 | 69, 77 (1 fall) |
 
-Two players: Old Tollbar 39, Old Siphon 60, The Snuffer 108, Foreman Grist 62, Cantor Nine 44, The Salt Widow 58, Deadweight 40 s. Four: Foreman Grist 54, Cantor Nine 40, Deadweight 35 s.
+Two players: Old Tollbar 39, Old Siphon 60, The Snuffer 108, Foreman Grist 62, Cantor Nine 44, The Salt Widow 58, Deadweight 40 s. Four: Old Tollbar 28, Foreman Grist 54, Cantor Nine 40, Deadweight 35 s.
 At high water the bot floats over Sluicejaw and hardly strikes it: how hard it is for a person is not known.
 Wheeze's wind sends a bow back down now and then.
 
