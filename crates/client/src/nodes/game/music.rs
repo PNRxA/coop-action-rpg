@@ -726,31 +726,28 @@ impl Game {
             News::Beat => self.music_beat_changed(s),
             News::Plays(t, bar) => godot_print!("[music] {name} plays {} from bar {bar}", t.id),
         }
-        match msg {
-            MusicMsg::Give(t) => {
-                // Only from somebody here, and not from one we don't want to hear.
-                if prefs::music(|m| m.is_muted(&name)) {
-                    return;
-                }
-                let Some(t) = OwnTune::from_wire(t) else {
-                    return;
-                };
-                let title = t.name.clone();
-                if self.character.music.receive(t) {
-                    godot_print!("[music] {name} gave '{title}'");
-                    s.toast(format!(
-                        "{name} gives you a tune: {title} (in your tune book)"
-                    ));
-                    audio::play(ev::ITEM);
-                    self.save_character_soon();
-                } else {
-                    s.toast(format!(
-                        "{name} has a tune for you, but {} wait in your tune book: keep or drop one",
-                        save::WAITING
-                    ));
-                }
+        if let MusicMsg::Give(t) = msg {
+            // Only from somebody here, and not from one we don't want to hear.
+            if prefs::music(|m| m.is_muted(&name)) {
+                return;
             }
-            _ => {}
+            let Some(t) = OwnTune::from_wire(t) else {
+                return;
+            };
+            let title = t.name.clone();
+            if self.character.music.receive(t) {
+                godot_print!("[music] {name} gave '{title}'");
+                s.toast(format!(
+                    "{name} gives you a tune: {title} (in your tune book)"
+                ));
+                audio::play(ev::ITEM);
+                self.save_character_soon();
+            } else {
+                s.toast(format!(
+                    "{name} has a tune for you, but {} wait in your tune book: keep or drop one",
+                    save::WAITING
+                ));
+            }
         }
     }
 
