@@ -632,6 +632,26 @@ the star-bolts of its glintwings and its weights. The pilot crosses to the light
 lands some six slashes on the open eye; a slash there does 300 % because each takes a jump (at 160 %
 staying on the floor was worth more), and no blow counts towards a stagger while the eye is open.
 
+#### Named gear, measured
+
+`GEAR=best` is all a forge can make of the level's best tier: every piece Epic and +10. The bosses don't change; the bot wears
+that set, or that set with four pieces of a named one in its place, made at the arena's level and upgraded as far
+(`WEAR=1701,1727,1728,1729`, `WEAR=1702,1715,1716,1717`). Solo, three seeds each, seconds of the winning fight on average. Every run was won
+at the first attempt without a fall.
+
+| | Forged as made (Rare, no upgrades) | Best of the forge | Close Shave, short blade | Night Door, long blade |
+|---|---|---|---|---|
+| Lantern Colossus (30) | 256 | 132 | 152 | 157 |
+| Kilnwraith (42) | 161 | 91 | 98 | 113 |
+| Soughmother (50) | 127 | 84 | 79 | 87 |
+| Falselight (58) | 144 | 82 | 103 | 106 |
+| Counterpoise (66) | 146 | 82 | 94 | 112 |
+
+So four named pieces are no step up from a fully forged set: about as fast at best, up to a third slower. As they drop, not upgraded, they
+are ahead of a forged set as made (Close Shave: 141, 110, 90, 110, 116), as Legendary finds should be, and behind what the forge
+makes of that set in the end. The bot dashes through blows by dice and never waits for the Long Pause; a person who plays to
+an effect gets more out of it. `named_gear_is_a_step_sideways` holds every piece and set to 0.8-1.15 times the hits of the best forged set.
+
 ## The Sounding (endgame)
 
 The Galewell's wardens measured the deep with a lantern line. From the well in the Windbreak

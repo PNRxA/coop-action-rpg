@@ -267,7 +267,7 @@ Trial measurements: `scripts/trial_measure.sh` runs the trials with the pilot (s
 `scripts/trial_report.py runs.tsv` makes the tables in [TRIALS.md](TRIALS.md#measured).
 
 Boss measurements: `scripts/boss_measure.sh` does the same for the boss fights (attempts to the
-win, length of the winning fight; `GEAR=forged` for forged sets, `SETTINGS=<file>` for a player with those settings), `scripts/boss_report.py --table
+win, length of the winning fight; `GEAR=forged` for forged sets (`GEAR=best`: Epic and +10; `WEAR=ids`: named gear in their place), `SETTINGS=<file>` for a player with those settings), `scripts/boss_report.py --table
 runs.tsv` makes the tables in [GAMEPLAY.md](GAMEPLAY.md#bosses-measured).
 
 Challenges log `[challenge] ...`: `session` (day, glints, what is owed), `rolled`, `still open`
