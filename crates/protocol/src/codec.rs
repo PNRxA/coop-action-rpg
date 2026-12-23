@@ -20,11 +20,14 @@ pub fn decode<T: DeserializeOwned>(bytes: &[u8]) -> Result<T, CodecError> {
     postcard::from_bytes(bytes).map_err(CodecError::Decode)
 }
 
-/// The network version of a `Hello`, also of one this build can't decode as a whole (an older
-/// or newer client's: fields are only ever appended). `None` if `bytes` isn't a `Hello`.
+/// Where `ClientMsg::WhichWorld` stands among the messages (a test holds it there).
+const WHICH_WORLD: u32 = 19;
+
+/// The network version of a `Hello` or a `WhichWorld`, also of one this build can't decode as a whole (an older
+/// or newer client's: fields are only ever appended). `None` if `bytes` is neither.
 pub fn hello_version(bytes: &[u8]) -> Option<u16> {
     let (variant, rest) = postcard::take_from_bytes::<u32>(bytes).ok()?;
-    if variant != 0 {
+    if variant != 0 && variant != WHICH_WORLD {
         return None;
     }
     postcard::take_from_bytes::<u16>(rest).ok().map(|(v, _)| v)
@@ -63,6 +66,13 @@ mod tests {
         // ... also when the client's Hello ends earlier than ours (it is older).
         assert_eq!(hello_version(&hello[..8]), Some(14));
         assert_eq!(hello_version(&[5]), None);
+        // The question that may come before it.
+        let which = encode(&ClientMsg::WhichWorld { version: 14 }).unwrap();
+        assert_eq!(which, vec![19, 14]);
+        assert_eq!(hello_version(&which), Some(14));
+        assert_eq!(hello_version(&[19, 14, 1, 2, 3]), Some(14));
+        // (`LockWorld` stands right before it.)
+        assert_eq!(hello_version(&[18, 14]), None);
         let rejected = encode(&ServerMsg::Rejected(RejectReason::VersionMismatch {
             server: 15,
         }))

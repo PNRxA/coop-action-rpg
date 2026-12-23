@@ -72,6 +72,8 @@ pub use store::{
 /// v26: a join proves both sides for this one connection, and every frame after it has a tag
 /// (`secure.rs`): `Identity::{session, binding}`, `ServerMsg::Prove::session`, `Welcome::proof`;
 /// `WorldPage::founder`, `ClientMsg::LockWorld`, `RejectReason::{NewWorlds, WrongWay}`.
+/// Next (the number goes up when the feature is whole): worlds hosted from inside the game:
+/// `ClientMsg::WhichWorld`, `ServerMsg::TheWorld`, `RejectReason::{ServerFull, Removed}`.
 pub const PROTOCOL_VERSION: u16 = 26;
 
 /// Default TCP port the relay server listens on.
