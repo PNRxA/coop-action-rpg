@@ -86,6 +86,7 @@ impl Game {
     /// Ends a session that can't go on, as far as it lets us.
     pub(super) fn session_broke(&mut self, s: Session) {
         godot_warn!("[game] the session can't go on: saving, back to the menu");
+        let failed = s.trip().map(super::online::Failed::at);
         contained(|| self.save_character());
         let mut world = s.world_root.clone();
         if contained(|| self.end_session(s)).is_none() && world.is_instance_valid() {
@@ -95,6 +96,7 @@ impl Game {
         self.net_refusal = None;
         self.join_failed(
             "Something went wrong in the game, and it had to stop. Your character is saved".into(),
+            failed,
         );
     }
 }

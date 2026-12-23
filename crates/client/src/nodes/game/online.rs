@@ -20,6 +20,7 @@ use std::time::{Duration, Instant};
 use coop_protocol::{Binding, PlayerId, RejectReason};
 use godot::prelude::*;
 
+use super::play_menu::Way;
 use super::{Game, Session};
 use crate::host::{HostError, HostPlan, Hosted};
 use crate::logic::online::{
@@ -128,6 +129,28 @@ pub(super) struct Failed {
     pub asks_world: bool,
     /// The folder takes no files: `online_host(false)` hosts without keeping the world.
     pub cant_keep: bool,
+    /// The world's password was missing or wrong.
+    pub password: bool,
+}
+
+impl Failed {
+    pub(super) fn at(trip: Trip) -> Self {
+        Self {
+            trip,
+            asks_world: false,
+            cant_keep: false,
+            password: false,
+        }
+    }
+
+    /// A server has said no. (With a code, the password goes where the world is named.)
+    pub(super) fn refused(trip: Trip, password: bool) -> Self {
+        Self {
+            asks_world: password && matches!(trip.target, Target::Code(_)),
+            password,
+            ..Self::at(trip)
+        }
+    }
 }
 
 /// What the hosting window shows.
@@ -205,7 +228,9 @@ impl Game {
     fn online_launch_join(&mut self, code: &str) {
         let world = self.opts.world.clone().unwrap_or_default();
         if let Err(why) = self.online_join(code, &world) {
-            self.join_failed(why);
+            self.fe.way = Way::Code;
+            self.fe.code = code.trim().to_owned();
+            self.join_failed(why, None);
         }
     }
 
@@ -219,7 +244,7 @@ impl Game {
             self.online_launch_join(&code);
         } else if since.elapsed().as_secs() > CODE_FILE_SECS {
             self.online.code_file = None;
-            self.join_failed("There is no code in the file of --join-code-file".into());
+            self.join_failed("There is no code in the file of --join-code-file".into(), None);
         }
     }
 }

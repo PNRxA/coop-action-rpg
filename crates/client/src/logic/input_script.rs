@@ -71,10 +71,17 @@ pub enum Step {
     ClickOn(String),
     /// Mouse wheel steps at the cursor (negative = up).
     Wheel(i32),
+    /// Wait until a visible control has this in its text, at most so many seconds.
+    WaitFor(String, f32),
+    /// Type what is in a file.
+    TypeFile(String),
     /// Run the layout check on the current screen (logs `[ui-check] <name>: ...`).
     Check(String),
     Quit,
 }
+
+/// How long `waitfor` waits before it says that it was in vain and the script goes on.
+const WAIT_FOR_SECS: f32 = 60.0;
 
 /// How long a "tap" keeps a key down: long enough for every physics tick and `_process`
 /// reader to see `is_action_just_pressed`.
@@ -115,6 +122,8 @@ pub fn parse(text: &str) -> Result<Vec<Step>, String> {
             "axis" => Step::Axis(num(0, None)? as i32, num(1, None)?, num(2, Some(0.3))?),
             "axisto" => Step::AxisTo(num(0, None)? as i32, num(1, None)?),
             "type" => Step::Type(rest.to_owned()),
+            "typefile" => Step::TypeFile(rest.to_owned()),
+            "waitfor" => Step::WaitFor(rest.to_owned(), WAIT_FOR_SECS),
             "layout" => Step::Layout(rest.to_owned()),
             "option" => Step::Option(first()?),
             "shot" => Step::Shot(first()?),
@@ -167,6 +176,7 @@ mod tests {
             "# hi\nwait 1.5\nkey Enter\nkey D 1.2 # hold\ndown Space\nup Space\npad 0\npad 1 0.5\n\
              paddown 9\npadup 9\naxis 0 -1 0.8\naxis 1 1\naxisto 4 1.0\nlayout Left hand (keys)\noption wheel\ntype Hello there\nshot title screen\n\
              focus\nstate a b\nlog hi there\nmouse 10 20\nclick 1 2\nclick 3 4 2\nmousedown\nmouseup\nclickon Play now\n\
+             waitfor Bryn is in\ntypefile /tmp/code\n\
              wheel -2\ncheck pause\nquit\n",
         )
         .unwrap();
@@ -198,6 +208,8 @@ mod tests {
                 Step::MouseHold(true),
                 Step::MouseHold(false),
                 Step::ClickOn("Play now".into()),
+                Step::WaitFor("Bryn is in".into(), WAIT_FOR_SECS),
+                Step::TypeFile("/tmp/code".into()),
                 Step::Wheel(-2),
                 Step::Check("pause".into()),
                 Step::Quit,

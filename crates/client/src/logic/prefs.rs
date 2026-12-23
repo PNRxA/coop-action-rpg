@@ -546,6 +546,9 @@ pub struct PlayPrefs {
     pub world: String,
 }
 
+/// More hosted worlds than anybody visits; the oldest go first.
+const GOODS_TOLD_MAX: usize = 50;
+
 /// Host online / Join with code (`logic/online.rs`).
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
@@ -559,6 +562,9 @@ pub struct OnlinePrefs {
     /// What friends can see of each other's addresses has been explained (before the first time
     /// of hosting or joining with a code).
     pub address_explained: bool,
+    /// Hosted worlds whose chest or market has said with whom the things in it are (their codes,
+    /// which nobody can join by).
+    pub goods_told: Vec<String>,
 }
 
 impl Default for OnlinePrefs {
@@ -568,6 +574,7 @@ impl Default for OnlinePrefs {
             hide_address: false,
             seats: super::online::SEATS,
             address_explained: false,
+            goods_told: Vec::new(),
         }
     }
 }
@@ -721,6 +728,8 @@ impl Settings {
         self.music.muted.drain(..extra);
         self.play.address = self.play.address.trim().chars().take(200).collect();
         self.online.server = self.online.server.trim().chars().take(400).collect();
+        let extra = self.online.goods_told.len().saturating_sub(GOODS_TOLD_MAX);
+        self.online.goods_told.drain(..extra);
         self.online.seats = self.online.seats.clamp(1, super::online::MAX_SEATS);
         // (With its password, `code#password`.)
         let max = super::world_page::MAX_WORLD_FIELD;

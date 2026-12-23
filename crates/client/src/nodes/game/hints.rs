@@ -448,15 +448,18 @@ impl Game {
             self.hint.help_topic = i;
             godot_print!(
                 "[ui] help topic {}",
-                Self::help_topics().get(i).copied().unwrap_or("?")
+                self.help_topics().get(i).copied().unwrap_or("?")
             );
             self.help_rebuild();
         }
     }
 
     /// Topics: the hint topics, then Controls.
-    fn help_topics() -> Vec<&'static str> {
+    fn help_topics(&self) -> Vec<&'static str> {
         let mut t = hints::topics();
+        if !self.online_offered() {
+            t.retain(|t| *t != hints::WITH_FRIENDS);
+        }
         t.push("Controls");
         t
     }
@@ -497,7 +500,7 @@ impl Game {
 
     fn help_rebuild(&mut self) {
         let gd = self.to_gd();
-        let topics = Self::help_topics();
+        let topics = self.help_topics();
         let sel = self.hint.help_topic.min(topics.len() - 1);
         let mut root = Control::new_alloc();
         root.set_name("Help");

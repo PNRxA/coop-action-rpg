@@ -2,8 +2,8 @@
 //! by its code, or our own that friends can join (`game/online.rs`). The game starts once the
 //! server has welcomed us; until then a "Connecting" screen waits, with a way out. So nobody plays
 //! in a world that is then taken away, and nothing can be earned there that would have to be kept
-//! or lost. A server that can't be joined leads back to the connect screen: what went wrong, the
-//! address and the world code still filled in, and "Play solo instead".
+//! or lost. A server that can't be joined leads back to the page one set out from
+//! (`game/play_menu.rs`): what went wrong, what was typed still filled in, and "Play solo instead".
 //!
 //! Once in a game it is different: a connection lost there, or a Reconnect from the pause menu that
 //! fails, never takes the game away. It goes on solo with a message (`Game::handle_net`).
@@ -18,8 +18,9 @@ use godot::prelude::*;
 use super::Game;
 use super::frontend::{FrontScreen, backdrop, footer, modal_frame, outlined, wide_button};
 use super::online::{self, Failed};
+use super::play_menu::Way;
 use crate::host::HostError;
-use crate::logic::online::{Link, Target, Trip, Trouble};
+use crate::logic::online::{Link, Target, Trip, Trouble, is_hosted_code};
 use crate::logic::world_page::{code_of, password_of};
 use crate::net::{CONNECT_TIMEOUT, NetClient, NetEvent, code_failure, join_failure};
 use crate::nodes::{speech, theme};
@@ -90,6 +91,7 @@ impl Game {
         self.ready_to_play();
         self.fe.join_error = None;
         self.online_note_failed(None);
+        self.joining_way(&trip);
         godot_print!(
             "[net] connecting to {} world '{}'",
             trip.target.log(),
@@ -112,10 +114,23 @@ impl Game {
             target: Target::Own,
             world: String::new(),
         };
+        self.joining_way(&trip);
         if let Err(t) = self.online_open(keep) {
             return self.trip_failed(trip, &t, "");
         }
         self.set_out(trip, Stage::Opening);
+    }
+
+    /// Which page of the play menu shows a failure of `trip`, with what in its fields.
+    pub(super) fn joining_way(&mut self, trip: &Trip) {
+        self.fe.way = Way::of(&trip.target);
+        if let Target::Code(code) = &trip.target {
+            crate::nodes::notices::keep_secret(code);
+            self.fe.code.clone_from(code);
+            // (Its own code, once it has told: that is none to type.)
+            let typed = !is_hosted_code(code_of(&trip.world));
+            self.fe.code_world = if typed { &trip.world } else { "" }.to_owned();
+        }
     }
 
     fn set_out(&mut self, trip: Trip, stage: Stage) {
@@ -228,12 +243,11 @@ impl Game {
                 }
                 Some(Err(e)) => {
                     godot_print!("[online] our server did not start: {e:?}");
-                    self.join_failed(e.text());
-                    return self.online_note_failed(Some(Failed {
-                        trip,
-                        asks_world: false,
+                    let failed = Failed {
                         cant_keep: matches!(e, HostError::CantWrite(_)),
-                    }));
+                        ..Failed::at(trip)
+                    };
+                    return self.join_failed(e.text(), Some(failed));
                 }
             },
             (Stage::Seeking, Target::Code(_)) => match self.online_link() {
@@ -282,28 +296,17 @@ impl Game {
                     godot_print!("[net] rejected: {reason:?}");
                     let password = matches!(reason, RejectReason::Password { .. });
                     let text = online::refusal(reason, &j.trip.target, &j.host);
-                    let failed = Failed {
-                        trip: j.trip.clone(),
-                        // (That is where the password goes, too.)
-                        asks_world: password && matches!(j.trip.target, Target::Code(_)),
-                        cant_keep: false,
-                    };
-                    self.join_failed(text);
-                    self.online_note_failed(Some(failed));
-                    if password {
-                        self.fe_focus_world();
-                    }
-                    return;
+                    let failed = Failed::refused(j.trip.clone(), password);
+                    return self.join_failed(text, Some(failed));
                 }
                 NetEvent::TheWorld { code, host } if code.is_empty() => {
                     let failed = Failed {
-                        trip: j.trip.clone(),
                         asks_world: true,
-                        cant_keep: false,
+                        ..Failed::at(j.trip.clone())
                     };
                     godot_print!("[net] a world has to be named (server of '{host}')");
-                    self.join_failed("This server has many worlds. Which one?".into());
-                    return self.online_note_failed(Some(failed));
+                    let text = "This server has many worlds. Which one?".into();
+                    return self.join_failed(text, Some(failed));
                 }
                 NetEvent::TheWorld { code, host } => (j.world, j.host) = (code, host),
                 NetEvent::Disconnected(raw) => {
@@ -321,12 +324,7 @@ impl Game {
                             }
                         }
                     };
-                    self.join_failed(text);
-                    return self.online_note_failed(Some(Failed {
-                        trip,
-                        asks_world: false,
-                        cant_keep: false,
-                    }));
+                    return self.join_failed(text, Some(Failed::at(trip)));
                 }
                 NetEvent::Message(_) | NetEvent::Clock { .. } => {}
             }
@@ -354,30 +352,28 @@ impl Game {
             godot_print!("[net] joining cancelled");
         }
         self.online_leave();
-        self.show_play_menu();
+        self.show_way_page();
     }
 
     /// There is no way to the world of `trip`.
     fn trip_failed(&mut self, trip: Trip, why: &Trouble, host: &str) {
         godot_print!("[online] no way there: {why:?}");
-        self.join_failed(why.text(host));
-        self.online_note_failed(Some(Failed {
-            trip,
-            asks_world: false,
-            cant_keep: false,
-        }));
+        self.join_failed(why.text(host), Some(Failed::at(trip)));
     }
 
-    /// The connect screen with `text`: why there is no game.
-    pub(super) fn join_failed(&mut self, text: String) {
+    /// Back to the page one set out from, with `text`: why there is no game.
+    pub(super) fn join_failed(&mut self, text: String, failed: Option<Failed>) {
         self.fe.joining = None;
         self.online_leave();
-        self.online_note_failed(None);
+        if let Some(f) = &failed {
+            self.joining_way(&f.trip);
+        }
+        self.online_note_failed(failed);
         godot_print!("[ui] connect screen: {text}");
         speech::say_as("status", &text, speech::Priority::Important);
         self.fe.join_error = Some(text);
         // (Launched with `--connect=`, or thrown out of a session: no title music yet.)
         crate::nodes::audio::music(Some(crate::logic::audio::Track::Title));
-        self.show_play_menu();
+        self.show_way_page();
     }
 }

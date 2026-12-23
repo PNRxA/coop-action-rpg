@@ -67,6 +67,12 @@ pub enum NetLine {
         players: usize,
         /// We simulate this zone's enemies.
         host: bool,
+        /// A world hosted from inside a game: its name says whose it is, so it is written out.
+        hosted: bool,
+        /// Through the online server, not directly.
+        relayed: bool,
+        /// "No answer from ...": instead of all this.
+        silent: Option<String>,
     },
 }
 
@@ -570,15 +576,26 @@ impl Hud {
                 ("connecting", format!("Connecting {url}"), theme::COL_ACCENT)
             }
             NetLine::Online {
+                silent: Some(text), ..
+            } => ("offline", text.clone(), theme::bad()),
+            NetLine::Online {
                 world,
                 players,
                 host,
+                hosted,
+                relayed,
+                silent: None,
             } => (
                 if *host { "host" } else { "online" },
                 format!(
-                    "{}  {players} player{}",
-                    short_world(world),
-                    if *players == 1 { "" } else { "s" }
+                    "{}  {players} player{}{}",
+                    if *hosted {
+                        world.clone()
+                    } else {
+                        short_world(world)
+                    },
+                    if *players == 1 { "" } else { "s" },
+                    if *relayed { ", relayed" } else { "" }
                 ),
                 theme::good(),
             ),
@@ -808,7 +825,7 @@ impl Hud {
 }
 
 /// A world code short enough for the top-right line (codes may be 32 characters long).
-fn short_world(world: &str) -> String {
+pub(crate) fn short_world(world: &str) -> String {
     const MAX: usize = 12;
     if world.chars().count() <= MAX {
         world.to_owned()

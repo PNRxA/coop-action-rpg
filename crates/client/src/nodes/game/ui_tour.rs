@@ -25,12 +25,14 @@ use godot::prelude::*;
 
 use coop_protocol::{EquipSlot, Rarity, StoreState};
 
+use super::host_window::{self, Page};
 use super::Game;
 use super::menus::{Focus, Tab};
 use super::station::Screen;
 use crate::logic::access::Group;
 use crate::logic::companion::{Bond, bond};
 use crate::logic::items::Item;
+use crate::logic::online::{self, Line, Removal, Route, Row, Target, Trip, Trouble};
 use crate::logic::stats::WeaponClass;
 use crate::nodes::combat_hud::PartyEntry;
 
@@ -60,6 +62,12 @@ pub(crate) struct Fake {
     )>,
     /// Menus and windows show what they have online.
     pub online: bool,
+    /// An online server is known: hosting and joining with a code are offered.
+    pub online_server: bool,
+    /// Our world is online, as the Party window tells it.
+    pub host: Option<super::host_window::Shown>,
+    /// The connection line of the HUD.
+    pub net: Option<crate::nodes::hud::NetLine>,
     /// The real music, coins and lodging (it is given stands for instruments) while the tour
     /// shows made-up ones.
     pub music: Option<(
@@ -126,6 +134,9 @@ fn close_all(g: &mut Game) {
         f.boss = None;
         f.boss_top = false;
         f.online = false;
+        f.online_server = false;
+        f.host = None;
+        f.net = None;
     });
     g.dev_close();
     // (Closing a station saves the account: the real one.)
@@ -149,6 +160,7 @@ fn close_all(g: &mut Game) {
             w.root.queue_free();
         }
         g.world_page_close(s);
+        g.host_window_close(s);
         if fake(|f| std::mem::take(&mut f.event)) {
             Game::wev_tour_clear(s);
         }
@@ -632,8 +644,77 @@ fn world_page(g: &mut Game, state: StoreState, last: bool) {
     with_session(g, |g, s| g.world_page_tour(s, state, last, false));
 }
 
+/// `n` friends in our world.
+fn hosting(line: Line, n: usize) -> host_window::Shown {
+    let rows = full_party().into_iter().take(n).enumerate();
+    let guest = |(i, p): (usize, PartyEntry)| Row {
+        // (Last: a place held without playing.)
+        players: if i == 6 {
+            Vec::new()
+        } else {
+            vec![(coop_protocol::PlayerId(p.key), p.name)]
+        },
+        tunnel: None,
+        route: Some(if i % 3 == 1 {
+            Route::Relayed
+        } else {
+            Route::Direct
+        }),
+        ping: std::time::Duration::from_millis(9 + 37 * i as u64),
+    };
+    host_window::Shown {
+        code: (!matches!(line, Line::Starting | Line::Failed(_))).then(|| "7K3M-QX9D".into()),
+        line,
+        open: true,
+        rows: rows.map(guest).collect(),
+        seats: 7,
+        kept: true,
+        dev: false,
+    }
+}
+
+fn host_page(g: &mut Game, shown: host_window::Shown, page: host_window::Page) {
+    close_all(g);
+    with_session(g, |g, s| g.host_window_show(s, shown, page, true));
+}
+
+/// A page of the play menu, as it is with an online server; `code`, `world`: in its fields.
+fn front_code(g: &mut Game, code: &str, world: &str, failed: Option<(Trouble, bool)>) {
+    fake(|f| f.online_server = true);
+    let trip = Trip {
+        target: Target::Code(code.into()),
+        world: world.into(),
+    };
+    if let Some((why, asks_world)) = failed {
+        let f = super::online::Failed {
+            asks_world,
+            ..super::online::Failed::at(trip)
+        };
+        g.join_failed(why.text("Tamsin-the-Bold-of-Hollo"), Some(f));
+    } else {
+        g.fe.join_error = None;
+        g.online_note_failed(None);
+        g.joining_way(&trip);
+        g.show_code_page();
+    }
+}
+
+fn hud_net(g: &mut Game, silent: Option<String>) {
+    close_all(g);
+    fake(|f| {
+        f.net = Some(crate::nodes::hud::NetLine::Online {
+            world: "In Tamsin-the-~'s world".into(),
+            players: 8,
+            host: false,
+            hosted: true,
+            relayed: true,
+            silent,
+        });
+    });
+}
+
 fn steps() -> Vec<Step> {
-    use super::music_book::Page;
+    use super::music_book::Page as Music;
     use crate::logic::bindings::Layout;
     use crate::logic::music::Instrument;
     vec![
@@ -661,9 +742,10 @@ fn steps() -> Vec<Step> {
                 &mut g.last_world,
                 "sunken-lantern-of-the-hollow-042#a password of some length".into(),
             );
-            g.join_failed(crate::net::version_refusal(1, 2));
+            let trip = Trip::to_address(String::new(), String::new());
+            let failed = super::online::Failed::refused(trip, true);
+            g.join_failed(crate::net::version_refusal(1, 2), Some(failed));
             g.last_world = was;
-            g.fe_focus_world();
         }),
         ("front_connecting", 30, |g| {
             // (A port of our own that takes the connection and says nothing.)
@@ -672,7 +754,7 @@ fn steps() -> Vec<Step> {
             };
             if let Ok(a) = l.local_addr() {
                 let world = "lantern-friends".into();
-                g.begin_join(crate::logic::online::Trip::to_address(
+                g.begin_join(Trip::to_address(
                     format!("ws://{a}"),
                     world,
                 ));
@@ -684,8 +766,49 @@ fn steps() -> Vec<Step> {
             let url = "wss://relay.a-rather-long-name.example.com";
             let text = crate::net::join_failure("timed out", url);
             // (Twice in a frame: the fields of both screens want the focus, and it must settle.)
-            g.join_failed(text.clone());
-            g.join_failed(text);
+            g.join_failed(text.clone(), None);
+            g.join_failed(text, None);
+        }),
+        // The same menu with an online server, and the pages behind it.
+        ("front_play_online", 30, |g| {
+            fake(|f| f.online_server = true);
+            g.show_play_menu();
+        }),
+        ("front_explain", 30, |g| g.show_explain()),
+        ("front_code", 30, |g| front_code(g, "", "", None)),
+        ("front_code_wrong", 30, |g| {
+            front_code(g, "7K3M-QX9D-7K3M", "", None);
+        }),
+        ("front_code_address", 30, |g| {
+            front_code(g, "wss://relay.example.com:7777", "", None);
+        }),
+        ("front_code_failed", 30, |g| {
+            front_code(g, "7K3M-QX9D", "", Some((Trouble::Unreachable, false)));
+        }),
+        ("front_code_version", 30, |g| {
+            let why = Trouble::OtherVersion(Some(coop_protocol::PROTOCOL_VERSION + 1));
+            front_code(g, "7K3M-QX9D", "", Some((why, false)));
+        }),
+        ("front_code_world", 30, |g| {
+            let world = "sunken-lantern-of-the-hollow-042#a password";
+            front_code(g, "7K3M-QX9D", world, Some((Trouble::HostClosed, true)));
+        }),
+        ("front_host_failed", 30, |g| {
+            fake(|f| f.online_server = true);
+            let trip = Trip {
+                target: Target::Own,
+                world: String::new(),
+            };
+            let failed = super::online::Failed {
+                cant_keep: true,
+                ..super::online::Failed::at(trip)
+            };
+            let why = crate::host::HostError::CantWrite("No space left on device".into());
+            g.join_failed(why.text(), Some(failed));
+        }),
+        ("front_play_plain", 30, |g| {
+            fake(|f| f.online_server = false);
+            g.show_play_menu();
         }),
         ("front_creator", 40, |g| g.show_creator()),
         ("front_creator_weapon", 30, |g| {
@@ -702,6 +825,12 @@ fn steps() -> Vec<Step> {
         }),
         ("settings_gameplay", 20, |g| {
             g.settings_open_tab(super::settings::SettingsTab::Gameplay)
+        }),
+        ("settings_friends", 20, |g| {
+            fake(|f| f.online_server = true);
+            let tab = super::settings::SettingsTab::Gameplay;
+            g.settings_tour_at(tab, "online_server");
+            fake(|f| f.online_server = false);
         }),
         ("settings_controls", 20, |g| {
             g.settings_open_tab(super::settings::SettingsTab::Controls)
@@ -1034,6 +1163,62 @@ fn steps() -> Vec<Step> {
         }),
         // The World page: a kept world with many players (its start, its end), our own without a password, one that isn't
         // kept, and everything else a server may say.
+        // -- our world online -------------------------------------------------------------
+        ("map_party_hosting", 30, |g| {
+            close_all(g);
+            fake(|f| {
+                f.online = true;
+                f.host = Some(hosting(Line::Online, 0));
+            });
+            with_session(g, |g, s| with_full_world(s, |s| g.party_window_open(s)));
+        }),
+        ("host_starting", 30, |g| {
+            host_page(g, hosting(Line::Starting, 0), Page::Main);
+        }),
+        ("host_empty", 30, |g| {
+            host_page(g, hosting(Line::Online, 0), Page::Main);
+        }),
+        ("host_guests", 30, |g| {
+            host_page(g, hosting(Line::Online, 3), Page::Main);
+        }),
+        ("host_full", 30, |g| {
+            let line = Line::Retrying(Trouble::Unreachable);
+            host_page(g, hosting(line, 7), Page::Main);
+        }),
+        ("host_closed", 30, |g| {
+            let mut v = hosting(Line::Online, 2);
+            (v.open, v.dev) = (false, true);
+            host_page(g, v, Page::Main);
+        }),
+        ("host_hidden", 30, |g| {
+            crate::nodes::prefs::update_unsaved(|p| p.online.hide_code = true);
+            host_page(g, hosting(Line::Online, 1), Page::Main);
+            crate::nodes::prefs::update_unsaved(|p| p.online.hide_code = false);
+        }),
+        ("host_failed", 30, |g| {
+            host_page(g, hosting(Line::Failed(Trouble::NotTrusted), 1), Page::Main);
+        }),
+        ("host_too_old", 30, |g| {
+            host_page(g, hosting(Line::Online, 7), Page::Main);
+            with_session(g, |g, s| {
+                g.host_window_tour_removed(s, Removal::CodeStays, "Tamsin-the-Bold-of-Hollo");
+            });
+        }),
+        ("host_remove", 30, |g| {
+            let v = hosting(Line::Online, 3);
+            let row = v.rows[2].clone();
+            host_page(g, v, Page::Remove(row));
+        }),
+        ("host_stop", 30, |g| {
+            host_page(g, hosting(Line::Online, 7), Page::Stop);
+        }),
+        ("hud_friends_world", 60, |g| hud_net(g, None)),
+        ("hud_host_silent", 60, |g| {
+            let host = "Tamsin-the-Bold-of-Hollo";
+            let text = online::silence(host, online::SILENT);
+            hud_net(g, text.clone());
+            with_session(g, |_, s| s.rpg.hud.warning(&text.unwrap_or_default()));
+        }),
         ("world_kept", 90, |g| world_page(g, StoreState::Kept, false)),
         ("world_kept_end", 90, |g| {
             world_page(g, StoreState::Kept, true)
@@ -1102,6 +1287,14 @@ fn steps() -> Vec<Step> {
             close_all(g);
             g.open_pause();
             g.open_help();
+        }),
+        ("pause_help_friends", 20, |g| {
+            fake(|f| f.online_server = true);
+            let i = crate::logic::hints::topics()
+                .iter()
+                .position(|t| *t == crate::logic::hints::WITH_FRIENDS)
+                .unwrap_or(0);
+            g.help_set_topic(i);
         }),
         ("pause_help_together", 20, |g| {
             let i = crate::logic::hints::topics()
@@ -1655,40 +1848,40 @@ fn steps() -> Vec<Step> {
             music_guide(g, "pells_last_price", 12);
         }),
         ("music_book_instruments", 20, |g| {
-            music_page(g, Page::Instruments, 2, false)
+            music_page(g, Music::Instruments, 2, false)
         }),
         // Nothing owned but the drum: where the others are.
         ("music_book_instruments_few", 20, |g| {
-            music_page(g, Page::Instruments, 0, false);
+            music_page(g, Music::Instruments, 0, false);
             with_session(g, |g, s| {
                 g.character.music = Default::default();
                 g.character.music.give(Instrument::Drum);
-                g.music_book_tour(s, Page::Instruments, 4, false);
+                g.music_book_tour(s, Music::Instruments, 4, false);
             });
         }),
         ("music_book_sheets", 20, |g| {
-            music_page(g, Page::Sheets, 2, false)
+            music_page(g, Music::Sheets, 2, false)
         }),
         ("music_book_sheets_missing", 20, |g| {
-            music_page(g, Page::Sheets, 5, false)
+            music_page(g, Music::Sheets, 5, false)
         }),
-        ("music_book_own", 20, |g| music_page(g, Page::Own, 1, false)),
+        ("music_book_own", 20, |g| music_page(g, Music::Own, 1, false)),
         ("music_book_own_given", 20, |g| {
-            music_page(g, Page::Own, 0, false)
+            music_page(g, Music::Own, 0, false)
         }),
-        ("music_book_give", 20, |g| music_page(g, Page::Own, 1, true)),
+        ("music_book_give", 20, |g| music_page(g, Music::Own, 1, true)),
         ("music_book_players", 20, |g| {
-            music_page(g, Page::Players, 0, false)
+            music_page(g, Music::Players, 0, false)
         }),
         ("music_book_players_mute", 20, |g| {
-            music_page(g, Page::Players, 4, false)
+            music_page(g, Music::Players, 4, false)
         }),
         ("music_shelf", 20, |g| {
             close_all(g);
             music_made_up(g, 300);
             g.character.music = Default::default();
             g.character.music.give(Instrument::Drum);
-            with_session(g, |g, s| g.music_book_tour(s, Page::Shelf, 2, false));
+            with_session(g, |g, s| g.music_book_tour(s, Music::Shelf, 2, false));
         }),
         ("music_done", 10, close_all),
         // Lodgings (last: it travels into the room): the hub door, Bram's cart, the room, its

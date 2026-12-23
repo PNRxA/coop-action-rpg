@@ -17,9 +17,11 @@ use godot::classes::{
 use godot::prelude::*;
 
 use super::Game;
-use super::frontend::FrontScreen;
+use super::frontend::{FrontScreen, types_at_once};
+use super::play_menu::sentence;
 use crate::logic::audio::{Bus, ev};
 use crate::logic::bindings::{ACTIONS, Assigned, Device, KEY_SLOTS, PAD_SLOTS, Set, set_of};
+use crate::logic::online::Address;
 use crate::logic::prefs::{
     FRAME_CAPS, FitFilter, Graphics, GraphicsPreset, LightingQuality, MAX_SCALE, ParallaxMode,
     PromptStyle, TrackerMode, UI_SCALES, Video, WindowMode,
@@ -297,6 +299,8 @@ impl Game {
     }
 
     pub(super) fn settings_back(&mut self) {
+        // (What was typed for the online server.)
+        prefs::save_now();
         // Leaving with a window change pending keeps it (the player could see to press Back).
         if self.settings.revert.take().is_some() {
             prefs::save_now();
@@ -790,6 +794,7 @@ impl Game {
             Self::on_off(g.damage_numbers),
             |_, _| prefs::update(|s| s.gameplay.damage_numbers = !s.gameplay.damage_numbers),
         );
+        self.settings_online(body);
         body.add_child(&label("Interface", "HeaderLabel"));
         self.choice_row(
             body,
@@ -850,6 +855,70 @@ impl Game {
         preview.add_child(&glyphs::prompt_row("attack", "slash", theme::text()));
         preview.add_child(&glyphs::prompt_row("use_potion", "tonic", theme::text()));
         body.add_child(&preview);
+    }
+
+    /// Playing with friends (docs/HOST_ONLINE.md). Without an online server only its field is there.
+    fn settings_online(&mut self, body: &mut Gd<VBoxContainer>) {
+        let o = prefs::get().online;
+        body.add_child(&label("Playing with friends", "HeaderLabel"));
+        let mut hide = VBoxContainer::new_alloc();
+        hide.add_theme_constant_override("separation", 4);
+        self.choice_row(
+            &mut hide,
+            "hide_address",
+            "Hide my IP address",
+            Self::on_off(o.hide_address),
+            |_, _| prefs::update(|s| s.online.hide_address = !s.online.hide_address),
+        );
+        hide.add_child(&sentence(
+            "Slower. Otherwise the friends you play with can see your internet address and the \
+             addresses in your home network.",
+            theme::dim(),
+            540.0,
+        ));
+        body.add_child(&hide);
+        let mut row = hbox(4);
+        row.add_child(&caption("Online server", 150.0));
+        let mut e = ui::line_edit(&o.server, "empty: the game's own, if it has one");
+        e.set_custom_minimum_size(Vector2::new(300.0, 0.0));
+        e.set_max_length(400);
+        types_at_once(&e);
+        row.add_child(&e);
+        body.add_child(&row);
+        let note = sentence("", theme::dim(), 540.0);
+        body.add_child(&note);
+        let show = move |g: &mut Self| {
+            let (mut hide, mut note) = (hide.clone(), note.clone());
+            hide.set_visible(g.online_offered());
+            let wrong = matches!(g.online_address(), Address::Bad(_));
+            let (text, color) = if wrong {
+                (
+                    "This is not a valid address. It looks like HOST:PORT/KEY.",
+                    theme::bad(),
+                )
+            } else {
+                (
+                    "Brings friends together by code. Empty for the game's own, \"off\" for none.",
+                    theme::dim(),
+                )
+            };
+            note.set_text(text);
+            note.add_theme_color_override("font_color", color);
+        };
+        show(self);
+        let gd = self.to_gd();
+        // (On disk when the field is left, and with the page.)
+        e.signals()
+            .text_changed()
+            .connect_other(&gd, move |g: &mut Self, t: GString| {
+                prefs::update_unsaved(|s| s.online.server = t.to_string());
+                show(g);
+            });
+        e.signals()
+            .text_submitted()
+            .connect(|_: GString| prefs::save_now());
+        e.signals().focus_exited().connect(prefs::save_now);
+        self.settings_widget("online_server".into(), e.upcast());
     }
 
     fn settings_controls(&mut self, body: &mut Gd<VBoxContainer>) {

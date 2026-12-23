@@ -64,6 +64,7 @@ pub mod movement;
 pub mod music;
 pub mod nameplates;
 pub mod online;
+pub mod online_page;
 pub mod options;
 pub mod osk;
 pub mod outfit;

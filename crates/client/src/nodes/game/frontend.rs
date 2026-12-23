@@ -1,6 +1,6 @@
 //! Front end: title screen -> character select (save slots: create / customise / delete with
-//! confirmation, level + paper-doll preview) -> play menu (solo, host or join a world by code
-//! and server address, remembered in the settings) -> in game. The pause menu's "Return to
+//! confirmation, level + paper-doll preview) -> play menu (`game/play_menu.rs`: solo, or a world
+//! with friends) -> in game. The pause menu's "Return to
 //! title" comes back here (`Game::show_menu`). Making a character: `game/creator.rs` (also what
 //! Play does while there is none); joining: `game/joining.rs`.
 //!
@@ -17,12 +17,9 @@ use godot::classes::{
 use godot::global::HorizontalAlignment;
 use godot::prelude::*;
 
-use super::{DEFAULT_SERVER, Game};
+use super::Game;
 use crate::logic::bindings::Device;
-use crate::logic::online::Trip;
-use crate::logic::prefs::random_world_code;
 use crate::logic::profiles::ProfileInfo;
-use crate::logic::world_page;
 use crate::nodes::appearance_rig::AppearanceRig;
 use crate::nodes::{glyphs, prefs, speech, theme, ui};
 
@@ -39,6 +36,14 @@ pub(super) enum FrontScreen {
     /// The name of a new character.
     NewCharacter,
     Play,
+    /// Joining by a server's address.
+    Address,
+    /// Joining a friend with a code.
+    Code,
+    /// Our own world could not be opened.
+    HostFailed,
+    /// Who can see whose internet address, before the first time.
+    Explain,
     /// Waiting for a server's answer.
     Connecting,
     Creator,
@@ -63,8 +68,15 @@ pub(super) struct FrontState {
     pub new: Option<super::creator::NewCharacter>,
     /// The server being joined.
     pub joining: Option<super::joining::Joining>,
-    /// Why the last world could not be joined (what is known besides: `Game::online_failed`; the play menu says it until one leaves it).
+    /// Why the last world could not be joined (what is known besides: `Game::online_failed`). The
+    /// page one set out from says it until one leaves it.
     pub join_error: Option<String>,
+    /// The way into a world with others that was taken last (`game/play_menu.rs`).
+    pub way: super::play_menu::Way,
+    /// What stands in the fields of the page to join with a code.
+    pub code: String,
+    pub code_world: String,
+    pub code_page: Option<super::play_menu::CodePage>,
     /// Rigs animated while a front-end screen is up.
     pub rigs: Vec<Gd<AppearanceRig>>,
 }
@@ -265,6 +277,10 @@ impl Game {
             }
             FrontScreen::Characters => self.show_title(),
             FrontScreen::Play => self.show_character_select(),
+            FrontScreen::Address
+            | FrontScreen::Code
+            | FrontScreen::HostFailed
+            | FrontScreen::Explain => self.play_menu_back(),
             FrontScreen::NewCharacter => self.fe_new_cancel(),
             FrontScreen::Connecting => self.cancel_join(),
             FrontScreen::Settings => self.settings_back(),
@@ -714,200 +730,5 @@ impl Game {
         self.fe.modal = None;
         self.delete_profile(id);
         self.show_character_select();
-    }
-
-    // -- play menu ----------------------------------------------------------------------------
-
-    /// Solo, host or join. After a server that could not be joined, this is where the player ends up:
-    /// what went wrong, the address and code as they were, and solo as a choice of its own.
-    pub(super) fn show_play_menu(&mut self) {
-        let gd = self.to_gd();
-        let failed = self.fe.join_error.clone();
-        let mut root = backdrop(0.55);
-        let mut center = godot::classes::CenterContainer::new_alloc();
-        center.set_size(Vector2::new(640.0, 360.0));
-        let mut panel = PanelContainer::new_alloc();
-        let mut col = vbox(5);
-        col.set_custom_minimum_size(Vector2::new(300.0, 0.0));
-        let mut head = outlined(
-            &format!(
-                "Play as {} (Combat {})",
-                self.character.name,
-                crate::logic::social::shown_level(&self.character)
-            ),
-            theme::COL_ACCENT,
-            10,
-        );
-        speech::title(&mut head);
-        col.add_child(&head);
-        let solo_text = if failed.is_some() {
-            "Play solo instead"
-        } else {
-            "Solo"
-        };
-        let mut solo = wide_button(solo_text, 300.0);
-        solo.signals()
-            .pressed()
-            .connect_other(&gd, |g: &mut Self| g.fe_solo());
-        if let Some(text) = &failed {
-            let mut l = outlined(text, theme::bad(), 10);
-            l.set_autowrap_mode(godot::classes::text_server::AutowrapMode::WORD_SMART);
-            l.set_custom_minimum_size(Vector2::new(300.0, 0.0));
-            col.add_child(&l);
-        } else {
-            col.add_child(&solo);
-            col.add_child(&outlined("Online", theme::COL_ACCENT, 10));
-        }
-        let mut address = ui::line_edit(&self.last_address, DEFAULT_SERVER);
-        let mut world = ui::line_edit(&self.last_world, "world code");
-        world.set_max_length(world_page::MAX_WORLD_FIELD as i32);
-        for e in [&mut address, &mut world] {
-            types_at_once(e);
-            // Typing replaces what is there; after a failure it is to be put right instead.
-            e.set_select_all_on_focus(failed.is_none());
-            let end = e.get_text().len() as i32;
-            e.set_caret_column(end);
-        }
-        col.add_child(&ui::row("Server", &address));
-        for e in [&address, &world] {
-            let field = e.clone();
-            e.signals()
-                .text_submitted()
-                .connect_other(&gd, move |g: &mut Self, _t: GString| {
-                    // (Done on the on-screen keyboard: there may be the other field to fill in.)
-                    if crate::nodes::osk::outcome(&field).is_none() {
-                        g.fe_join();
-                    }
-                });
-        }
-        let mut wrow = ui::row("World code", &world);
-        let random = ui::button("New code");
-        random
-            .signals()
-            .pressed()
-            .connect_other(&gd, |g: &mut Self| {
-                g.fe_new_code(random_world_code(crate::nodes::now_secs().to_bits()));
-            });
-        wrow.add_child(&random);
-        col.add_child(&wrow);
-        let mut lock = hbox(4);
-        let mut indent = Control::new_alloc();
-        indent.set_custom_minimum_size(Vector2::new(70.0, 0.0));
-        lock.add_child(&indent);
-        lock.add_child(&outlined(
-            "Add #password to lock a world of your own.",
-            theme::COL_DIM,
-            8,
-        ));
-        col.add_child(&lock);
-        let mut row = hbox(4);
-        let host = wide_button("Host new world", 148.0);
-        host.signals()
-            .pressed()
-            .connect_other(&gd, |g: &mut Self| g.fe_host());
-        let mut join = wide_button("Join world", 148.0);
-        join.signals()
-            .pressed()
-            .connect_other(&gd, |g: &mut Self| g.fe_join());
-        row.add_child(&host);
-        row.add_child(&join);
-        col.add_child(&row);
-        col.add_child(&outlined(
-            "Friends join with the same server and world code.",
-            theme::dim(),
-            8,
-        ));
-        if failed.is_some() {
-            col.add_child(&solo);
-        }
-        let back = wide_button("Back", 300.0);
-        back.signals()
-            .pressed()
-            .connect_other(&gd, |g: &mut Self| g.show_character_select());
-        col.add_child(&back);
-        panel.add_child(&col);
-        center.add_child(&panel);
-        root.add_child(&center);
-        footer(&mut root);
-        self.fe_set(FrontScreen::Play, root);
-        if failed.is_none() {
-            solo.call_deferred("grab_focus", &[]);
-        } else if prefs::prompt_device() == Device::Gamepad {
-            join.call_deferred("grab_focus", &[]);
-        } else {
-            // Most likely the address is wrong: the cursor stands behind it, Enter tries again.
-            address.call_deferred("grab_focus", &[]);
-        }
-        self.address_edit = Some(address);
-        speech::has_password(&mut world);
-        self.world_edit = Some(world);
-    }
-
-    pub(super) fn read_play_fields(&mut self) {
-        if let Some(e) = &self.address_edit {
-            self.last_address = e.get_text().to_string().trim().to_owned();
-        }
-        if let Some(e) = &self.world_edit {
-            self.last_world = e.get_text().to_string().trim().to_owned();
-        }
-        let (a, w) = (self.last_address.clone(), self.last_world.clone());
-        prefs::update(|s| {
-            s.play.address = a;
-            s.play.world = w;
-        });
-    }
-
-    pub(super) fn fe_solo(&mut self) {
-        self.read_play_fields();
-        self.save_character();
-        self.fe.join_error = None;
-        self.fe.screen = FrontScreen::None;
-        self.start_session(None);
-    }
-
-    fn fe_host(&mut self) {
-        let code =
-            random_world_code(crate::nodes::now_secs().to_bits() ^ u64::from(std::process::id()));
-        self.fe_new_code(code);
-        self.fe_join();
-    }
-
-    /// Puts a new code into the world field; a password typed for it stays.
-    fn fe_new_code(&mut self, code: String) {
-        if let Some(e) = &mut self.world_edit {
-            let typed = e.get_text().to_string();
-            e.set_text(&world_page::with_new_code(&typed, &self.last_world, &code));
-            speech::say_as("value", &code, speech::Priority::Focus);
-        }
-    }
-
-    /// Goes on typing at the end of the world field (its password was missing or wrong).
-    pub(super) fn fe_focus_world(&mut self) {
-        if let Some(e) = &mut self.world_edit {
-            let end = e.get_text().len() as i32;
-            e.set_caret_column(end);
-            // (After the focus the play menu gives its first button.)
-            e.call_deferred("grab_focus", &[]);
-        }
-    }
-
-    fn fe_join(&mut self) {
-        self.read_play_fields();
-        if world_page::password_of(&self.last_world)
-            .is_some_and(|p| p.len() > world_page::MAX_PASSWORD)
-        {
-            let max = world_page::MAX_PASSWORD;
-            self.join_failed(format!("A password has at most {max} characters"));
-            return;
-        }
-        self.save_character();
-        let url = if self.last_address.trim().is_empty() {
-            DEFAULT_SERVER.to_owned()
-        } else {
-            // host:port -> ws://, https:// -> wss:// (same rules as the connector).
-            crate::net::server_url(&self.last_address)
-        };
-        // (As typed: `store_identity` takes the password off the code.)
-        self.begin_join(Trip::to_address(url, self.last_world.clone()));
     }
 }

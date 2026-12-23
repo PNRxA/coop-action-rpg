@@ -1169,11 +1169,16 @@ impl Game {
     /// The world roster changed (`ServerMsg::Party`).
     pub(super) fn on_party(&mut self, s: &mut Session, members: Vec<PartyMember>) {
         let mut next = BTreeMap::new();
+        // (The first list is of those who were here before us.)
+        let first = s.zone.party.is_empty();
         for m in members {
             if Some(m.id) != s.my_id {
                 let old = s.zone.party.get(&m.id).map(|o| o.zone.clone());
                 if old.as_deref() != Some(m.zone.as_str()) && !m.zone.is_empty() {
                     godot_print!("[party] {} is in {}", m.name, m.zone);
+                }
+                if old.is_none() && !first {
+                    self.friend_joined(s, m.id, &m.name);
                 }
             }
             next.insert(m.id, m);

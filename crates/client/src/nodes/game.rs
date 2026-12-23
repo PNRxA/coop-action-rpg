@@ -37,6 +37,7 @@ mod econ_selftest;
 mod frontend;
 mod frontend_selftest;
 mod hints;
+mod host_window;
 mod interact;
 mod joining;
 mod magic;
@@ -55,6 +56,7 @@ mod pilot;
 mod pilot_mini;
 mod pilot_ranged;
 mod pilot_story;
+mod play_menu;
 mod prof_station;
 mod prof_test;
 mod professions;
@@ -104,7 +106,7 @@ use crate::logic::level::Level;
 use crate::logic::loot::Rng;
 use crate::logic::math::V2;
 use crate::logic::movement::MoveInput;
-use crate::logic::online::{Target, Trip};
+use crate::logic::online::{Route, Target, Trip};
 use crate::logic::options::LaunchOptions;
 use crate::logic::paperdoll::{DYES, SKIN_TONES};
 use crate::logic::perf::{self, Sys};
@@ -262,7 +264,7 @@ pub struct Game {
     keys_used_frame: u64,
     /// Why the last server refused us (shown on the connect screen once the session ended).
     /// `true`: over the password, so the world field is where to go on.
-    net_refusal: Option<(String, bool)>,
+    net_refusal: Option<(String, Option<online::Failed>)>,
     /// This player's private key, once read (`game/custody.rs`), and what to say about it.
     player_key: Option<coop_protocol::PlayerKey>,
     store_note: Option<String>,
@@ -937,11 +939,8 @@ impl Game {
                     code_of(&trip.world)
                 );
                 self.travel_again(trip);
-            } else if let Some((text, password)) = self.net_refusal.take() {
-                self.join_failed(text);
-                if password {
-                    self.fe_focus_world();
-                }
+            } else if let Some((text, failed)) = self.net_refusal.take() {
+                self.join_failed(text, failed);
             } else {
                 self.online_leave();
                 self.show_menu();
@@ -1918,10 +1917,11 @@ impl Game {
                 let password = matches!(reason, coop_protocol::RejectReason::Password { .. });
                 // Back to the connect screen with the reason (not a session that carries on
                 // offline under a "connection lost" toast: the server closes the socket next).
+                let failed = s.trip().map(|t| online::Failed::refused(t, password));
                 let target = s.online.target.take().unwrap_or(Target::Own);
                 s.net = None;
                 let text = online::refusal(reason, &target, &s.online.host);
-                self.net_refusal = Some((text, password));
+                self.net_refusal = Some((text, failed));
                 self.rpg.quit_requested = true;
             }
             ServerMsg::PlayerJoined(info) => {
@@ -1936,7 +1936,9 @@ impl Game {
                     self.music_on_player_joined(s);
                 }
                 self.dev_on_player_joined(s);
-                s.toast(format!("{name} dropped in"));
+                if !self.host_window_said(s, id) {
+                    s.toast(format!("{name} dropped in"));
+                }
             }
             ServerMsg::PlayerLeft { id } => {
                 let name = s.remote_name(id);
@@ -2115,7 +2117,10 @@ impl Game {
     }
 
     /// Connection line for the HUD.
-    fn net_line(s: &Session) -> NetLine {
+    fn net_line(&self, s: &Session) -> NetLine {
+        if let Some(l) = ui_tour::fake(|f| f.net.clone()) {
+            return l;
+        }
         match (&s.net, s.my_id) {
             (None, _) if s.online.target.is_some() => NetLine::Offline,
             (None, _) => NetLine::Solo,
@@ -2126,7 +2131,18 @@ impl Game {
                     .map_or_else(|| "?".into(), Target::on_the_hud),
             ),
             (Some(_), Some(_)) => NetLine::Online {
-                world: s.online.world_name(&s.world_code),
+                world: match &s.online.target {
+                    Some(t @ Target::Code(_)) => {
+                        // (A long name would reach into the middle of the HUD.)
+                        let host = super::hud::short_world(&s.online.host);
+                        format!("In {}", t.world_name(&s.world_code, &host))
+                    }
+                    _ => s.online.world_name(&s.world_code),
+                },
+                hosted: matches!(s.online.target, Some(Target::Own | Target::Code(_))),
+                relayed: matches!(s.online.target, Some(Target::Code(_)))
+                    && matches!(self.online_route(), Some((Route::Relayed, _))),
+                silent: Self::online_silence(s),
                 players: s.zone.party.len().max(s.remotes.len() + 1),
                 host: s.is_authority(),
             },
