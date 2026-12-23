@@ -56,6 +56,8 @@ pub(super) struct Encounter {
     logged_state: bool,
     /// The mini-boss whose bar shows.
     pub(super) mini_seen: Option<EntityId>,
+    /// Its bar hangs at the top of the screen (settled when it appears).
+    pub(super) mini_top: bool,
     /// The elite seed of the zone we are in, once someone drew it: shared like a prop (the relay
     /// hands it to newcomers and keeps it when the zone empties), solo in the zone's memory.
     pub zone_elite_seed: Option<u32>,
@@ -81,6 +83,7 @@ impl Encounter {
             root: world_root.clone(),
             logged_state: false,
             mini_seen: None,
+            mini_top: false,
             zone_elite_seed: None,
             elite_number: 0,
             rests: 0,
@@ -1074,7 +1077,9 @@ impl Game {
         let Some((bid, boss)) = boss else {
             if let Some((n, hp, max, ph, phs)) = super::ui_tour::fake(|f| f.boss.clone()) {
                 if phs == 0 {
-                    s.enc.hud.set_mini(Some((n.as_str(), hp, max)), dt);
+                    let top = super::ui_tour::fake(|f| f.boss_top);
+                    let top = top.then(|| Self::bar_under(s));
+                    s.enc.hud.set_mini(Some((n.as_str(), hp, max)), top, dt);
                 } else {
                     s.enc.hud.set(Some((n.as_str(), hp, max, ph, phs)), dt);
                 }

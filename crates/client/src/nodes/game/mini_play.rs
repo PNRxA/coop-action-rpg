@@ -17,6 +17,9 @@ use crate::nodes::audio;
 use crate::nodes::theme;
 use crate::nodes::world_map::{self, MiniMark};
 
+/// How near the zone's bottom edge (px) a mini-boss's floor is hidden by a bar at the foot.
+const LOW: f32 = 90.0;
+
 /// Whether a mini-boss fights: awake, or (those with a brain of their own) struck and after someone.
 fn fights(b: &EnemyBrain, threatens: bool) -> bool {
     if champion::is(b) {
@@ -38,6 +41,21 @@ impl Game {
         })
     }
 
+    /// Whether mini-boss `eid` lives so near the zone's bottom edge, where the camera stops, that a bar
+    /// at the foot of the screen would lie over the fight.
+    fn fights_low(s: &Session, eid: EntityId) -> bool {
+        let floor = s.zone.zone().pixel_size().y;
+        s.enemies
+            .get(&eid)
+            .is_some_and(|e| e.bind().brain().home.y > floor - LOW)
+    }
+
+    /// Where a bar at the top goes: under the tracker of an event or a trial.
+    pub(super) fn bar_under(s: &Session) -> f32 {
+        let tracker = s.coop.wev.tracker_bottom().or(s.trials.tracker_bottom());
+        tracker.map_or(2.0, |b| b + 2.0)
+    }
+
     /// The bar of the mini-boss that fights near us (an act boss's goes first: `enc_boss_tick`).
     pub(super) fn mini_bar(&mut self, s: &mut Session, dt: f32) {
         let me = s.player.bind().feet();
@@ -55,9 +73,17 @@ impl Game {
                 (*id, e.brain().def, e.hp(), e.max_hp())
             })
             .next();
-        s.enc
-            .hud
-            .set_mini(fight.map(|(_, d, hp, max)| (d.name.as_str(), hp, max)), dt);
+        if let Some((id, ..)) = fight
+            && s.enc.mini_seen != Some(id)
+        {
+            s.enc.mini_top = Self::fights_low(s, id);
+        }
+        let top = s.enc.mini_top.then(|| Self::bar_under(s));
+        s.enc.hud.set_mini(
+            fight.map(|(_, d, hp, max)| (d.name.as_str(), hp, max)),
+            top,
+            dt,
+        );
         let Some((id, def, hp, max)) = fight else {
             s.enc.mini_seen = None;
             return;
