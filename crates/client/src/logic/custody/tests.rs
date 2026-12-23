@@ -132,6 +132,21 @@ impl Sim {
         }
     }
 
+    /// A request that gives no item.
+    fn say(&mut self, i: usize, coins: u32, op: StoreOp) {
+        self.next += 1;
+        let cl = &mut self.clients[i];
+        if let Ok(req) = ask(&mut cl.c, &INFO, "w", self.next, &[], coins, op, self.now) {
+            self.save(i);
+            self.clients[i].up.push_back(Up::Ask(req));
+        }
+    }
+
+    fn listing(&self) -> u64 {
+        let l = self.server.core.market.listings.first();
+        l.map_or(1, |l| l.id)
+    }
+
     fn take(&mut self, i: usize, from: Place) {
         self.next += 1;
         let Some(held) = self.server.core.shelf(&from).first().map(|h| h.id) else {
@@ -307,6 +322,12 @@ impl Sim {
         for h in self.server.core.places.values().flatten() {
             goods(&unpack(&h.goods), h.goods.coins);
         }
+        for l in &self.server.core.market.listings {
+            goods(&[serde_json::from_str(&l.item).unwrap()], 0);
+        }
+        for t in self.server.core.market.tills.values() {
+            goods(&[], t.coins);
+        }
         sum
     }
 
@@ -394,6 +415,40 @@ fn trade_script(s: &mut Sim, n: usize) {
     }
 }
 
+/// Ann puts her tonics up; Bea buys them while Ann takes them back or asks for more; Ann
+/// collects whatever there is; then the other way round, and a gift.
+fn market_script(s: &mut Sim, n: usize) {
+    let listing = s.listing();
+    match n {
+        0 => s.give(0, 0, StoreOp::MarketList { price: 30 }),
+        1 => {
+            s.say(1, 30, StoreOp::MarketBuy { listing });
+            match s.now % 3 {
+                0 => s.say(0, 0, StoreOp::MarketCancel { listing }),
+                1 => s.say(0, 0, StoreOp::MarketPrice { listing, price: 45 }),
+                _ => s.say(1, 30, StoreOp::MarketBuy { listing }),
+            }
+        }
+        2 => {
+            s.say(0, 0, StoreOp::MarketCollect);
+            s.say(0, 0, StoreOp::MarketCollect);
+            s.give(1, 0, StoreOp::MarketList { price: 7 });
+        }
+        3 => {
+            s.say(0, 7, StoreOp::MarketBuy { listing });
+            s.say(1, 0, StoreOp::MarketCollect);
+        }
+        _ => {
+            let op = StoreOp::Put {
+                to: Place::Player(who(1).player),
+                tag: "gift".into(),
+                note: String::new(),
+            };
+            s.give(0, 3, op);
+        }
+    }
+}
+
 /// The first player thinks better of it, too late or not.
 fn fickle_script(s: &mut Sim, n: usize) {
     match n {
@@ -466,6 +521,7 @@ fn whoever_dies_at_any_step_nothing_is_lost_or_doubled() {
         ("chest", chest_script as Script),
         ("trade", trade_script as Script),
         ("fickle", fickle_script as Script),
+        ("market", market_script as Script),
         ("hasty", hasty_script as Script),
     ] {
         for order in 0..4 {
@@ -532,6 +588,54 @@ fn many_deaths_in_a_row_are_no_worse() {
         }
     }
     assert!(trades.iter().all(|n| *n > 50), "{trades:?}");
+}
+
+/// Random days at the market, everybody dying again and again, at every kind of moment. The
+/// sales that came about paid their price once; each thing has one owner.
+#[test]
+fn market_days_full_of_deaths_lose_nothing() {
+    let (mut sales, mut deaths) = (0, 0);
+    for seed in 1..=2000u64 {
+        let mut x = seed.wrapping_mul(0x9e37_79b9_7f4a_7c15);
+        let mut dice = move |n: usize| {
+            x ^= x << 13;
+            x ^= x >> 7;
+            x ^= x << 17;
+            (x >> 20) as usize % n.max(1)
+        };
+        let mut s = Sim::new();
+        s.now += seed % 3;
+        for part in 0..5 {
+            market_script(&mut s, part);
+            for _ in 0..dice(25) {
+                if dice(8) == 0 {
+                    s.kill(dice(5));
+                    deaths += 1;
+                }
+                if dice(3) == 0 {
+                    s.join(dice(2));
+                }
+                if dice(40) == 0 {
+                    // A month goes by: what is still on offer goes home.
+                    s.now += coop_protocol::market::LISTING_SECS;
+                    let done = s.server.core.market_overdue(s.now);
+                    s.server.waiting.extend(done.effects);
+                }
+                let steps = s.steps();
+                if !steps.is_empty() {
+                    s.step(steps[dice(steps.len())]);
+                }
+            }
+        }
+        s.finish(&mut dice);
+        s.assert_settled(&format!("seed {seed}"));
+        let m = &s.server.core.market;
+        sales += m.tills.values().map(|t| t.sales.len()).sum::<usize>();
+    }
+    assert!(
+        sales > 300 && deaths > 3000,
+        "{sales} sales, {deaths} deaths"
+    );
 }
 
 /// One player is gone for good right after their half reached the server: the other has what

@@ -68,6 +68,7 @@ that).
 | `--ping-test` / `--trade-test` | Send every ping kind / trade with the nearest player (both bots pass it). |
 | `--world-page[=SECS]` `--world-page=sample` `--world-page-shots=DIR` | Open the World page N seconds after joining (default 1) and log what it says (`[world]`); 60 made-up players instead, also solo; a screenshot of it. |
 | `--trade-crash=prepared\|committed` | Exit right after saving that step of a trade: our half in the journal, or the goods we got ([COOP.md](COOP.md#trading)). |
+| `--market-sell=ITEM:COUNT:PRICE,...` `--market-buy=N` `--market-collect` `--market-coins=N` `--chest-put=ITEM:COUNT` `--chest-take=N` `--chest-gift=NAME:ITEM:COUNT` `--market-crash=asked\|saved` | Put things (given first) up at the market, buy the N cheapest of others, fetch the coins, with N coins more in the purse; put into and take from the friends' chest, leave a gift; exit right after a request was sent / a delivery was saved ([MARKET.md](MARKET.md#tests)). |
 | `--interp-log` | Every 5 s, how smoothly each remote player moved on screen (`[interp]`: jumps, stalls, delay). |
 | `--walk-to=SECS:X` | The fight bot stops fighting after SECS and walks to x = X. |
 | `--world-event=vigil@mossgate_walk:60:50` | Test schedule for world events: kind, zone, period, duration ([COOP.md](COOP.md#tests)). |
@@ -91,6 +92,8 @@ that).
 | `--prof-bot` | The bot plays any professions skill check that's started. |
 | `--trial-bot` `--trial-open=l,p,k` `--trial-join` `--trial-wait=N` `--trial-bearer` `--trial-leave` `--trial-buy` `--trial-quit` `--trial-board` `--trial-shots=DIR` | Lantern Trials test hooks: open trials at the Trial Gate (`f` = the featured one), join a friend's from the board, play any trial (bell once N players are in, the lantern, plates, tethers), leave, buy from the shop, quit, screenshots ([TRIALS.md](TRIALS.md#tests)). `--zone=trial-l-1-5-0` starts inside a run. |
 | `--lodge-give=key:n,...` `--lodge-home` `--lodge-decorate=sparse\|themed\|full` `--lodge-quit` `--lodge-check` `--lodge-door=open\|party\|closed` `--lodge-wait=N` `--lodge-edits=N` `--lodge-leave-after=SECS` `--lodge-hostile` `--lodge-visit[=Name]` `--lodge-sign=TEXT` `--lodge-admire` `--lodge-shots=DIR` | Lodgings test hooks: pieces into storage, go home, decorate a plan, check the saved room, door setting, live edits once N are in, walk out, hostile layouts, knock on a door, sign, admire, screenshots ([LODGINGS.md](LODGINGS.md#tests)). |
+| `--slow-start=MS` | The first tick of a session comes that much later (a slow machine: everybody's answers are waiting already). |
+| `--slow-zone=MS` | The first position after entering a zone is said that much later (a slow machine). |
 | `--music-bot=lute` `--music-give` `--music-beat=N` `--music-log` ... | Instruments test hooks: a bot that plays by real key events, everything owned, timing logs ([INSTRUMENTS.md](INSTRUMENTS.md#tests)). |
 | `--dev-hostile` | Developer tools test hook: on entering a zone with others in it, sends them console lines no honest client sends (smoke stage `dev-coop`, [DEVTOOLS.md](DEVTOOLS.md)). |
 | `--sounding-seed=2963:1` | The Sounding dive's week and run instead of the clock's (reproducible rooms). |

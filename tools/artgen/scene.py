@@ -259,7 +259,9 @@ SHEET = {"shrine": ("checkpoint_shrine", "active"), "chest": ("chest", "closed")
          "vent": ("steam_vent", "idle"), "crumble": ("crumble_ledge", "solid"), "forge": ("forge", "idle"),
          "stash": ("stash_chest", "closed"), "board": ("notice_board", "idle"), "sign": ("signpost", "idle"),
          "platform": ("moving_platform", "idle"), "trials": ("trial_gate", "idle"), "lodgings": ("lodge_door", "idle"),
-         "furnisher": ("lodge_cart", "idle"), "mirror": ("dressing_mirror", "idle"), "conveyor": ("conveyor", "run"),
+         "furnisher": ("lodge_cart", "idle"), "market": ("market_stall", "idle"),
+         "friends_chest": ("friends_chest", "closed"),
+         "mirror": ("dressing_mirror", "idle"), "conveyor": ("conveyor", "run"),
          "trial_bell": ("trial_bell", "idle"), "trial_lantern": ("trial_lantern", "lit"),
          "trial_altar": ("trial_altar", "idle"), "plate": ("trial_plate", "off")}
 

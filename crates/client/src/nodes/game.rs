@@ -20,6 +20,7 @@ mod kit_menu;
 mod lodging;
 mod lodging_edit;
 mod lodging_test;
+mod market;
 mod settings;
 
 mod characters;
@@ -59,6 +60,7 @@ mod social;
 mod sounding;
 mod station;
 mod stuck;
+mod trade_window;
 mod travel;
 mod trials;
 mod ui_tour;
@@ -812,7 +814,8 @@ impl Game {
                 // (The HUD's potion count, name and ability slots drew over its footer.)
                 || self.dress.is_some()
                 // Lodging windows and edit mode (the edit panel sits where the quick bar is).
-                || s.lodging.captures_input();
+                || s.lodging.captures_input()
+                || s.coop.trade.window_open();
             s.rpg.hud.set_visible(!covered);
             s.coop.wev.set_covered(covered);
             s.trials.set_covered(covered);
@@ -847,7 +850,12 @@ impl Game {
                 .set_visible(!covered && !s.social.inspect_open());
             let menu = self.rpg.menu.is_some() || self.rpg.econ.station.is_some();
             s.quests.set_hud_visible(
-                !covered && !menu && !s.quests.dialogue_open() && !s.social.inspect_open(),
+                !covered
+                    && !menu
+                    && !s.quests.dialogue_open()
+                    && !s.social.inspect_open()
+                    // (A trade's invitation sits where the banners do: they wait.)
+                    && s.coop.trade.card.is_none(),
             );
             // HUD priority (docs/UI.md): the quest tracker steps aside for a boss fight, a
             // world event here, a co-op window, the emote wheel / chat line, inspect.
@@ -1274,6 +1282,10 @@ impl Game {
             self.character.name
         ));
         self.session = Some(s);
+        // Test hook `--slow-start=MS`: a slow machine's first tick, before which everybody has answered.
+        if let Some(ms) = super::arg_value("--slow-start").and_then(|v| v.parse().ok()) {
+            std::thread::sleep(std::time::Duration::from_millis(ms));
+        }
     }
 
     fn end_session(&mut self, mut s: Session) {
@@ -1446,6 +1458,7 @@ impl Game {
         drop(span);
         // Party markers, pings, travel channel, synergies, trades, world events.
         let span = perf::span(Sys::Coop);
+        self.join_ally_look(s, dt);
         self.coop_tick(s, dt);
         self.companions_tick(s, dt);
         self.music_tick(s, dt);
@@ -1601,7 +1614,8 @@ impl Game {
                 s.store = Default::default();
                 s.my_id = None;
                 s.authority = None;
-                for (_, mut r) in std::mem::take(&mut s.remotes) {
+                for (id, mut r) in std::mem::take(&mut s.remotes) {
+                    s.quests.stops_talking(id);
                     r.queue_free();
                 }
                 for e in s.enemies.values_mut() {
@@ -1634,6 +1648,9 @@ impl Game {
                 GameEvent::Chat { .. }
                     | GameEvent::TrialNotice { .. }
                     | GameEvent::Lodging { to: Some(_), .. }
+                    // (Their steps reach us in any zone: one lost on the way through a door
+                    // left the other side waiting.)
+                    | GameEvent::Trade { .. }
             ),
             _ => false,
         };
@@ -1657,12 +1674,14 @@ impl Game {
                 );
                 s.my_id = Some(w.your_id);
                 s.world_code = w.world.clone();
+                Self::music_on_welcome(s);
                 // Shop stock / bounties roll from the server's day (protocol v9).
                 econ::set_server_time((w.server_time > 0).then_some(w.server_time));
                 // This welcome describes the default zone ""; our zone's `ZoneWelcome` (answer
                 // to the `SetZone` sent right behind the `Hello`) carries the real snapshot.
                 s.toast(format!("Joined world '{}'", w.world));
                 self.store_on_welcome(s, w.store, w.who);
+                self.market_on_welcome(s);
             }
             ServerMsg::Rejected(reason) => {
                 godot_print!("[net] rejected: {reason:?}");
@@ -1676,11 +1695,11 @@ impl Game {
             }
             ServerMsg::PlayerJoined(info) => {
                 godot_print!("[net] player joined: {}#{}", info.name, info.id.0);
-                let name = info.name.clone();
+                let (id, name) = (info.id, info.name.clone());
                 self.spawn_remote(s, info, now);
-                self.combat_on_player_joined();
+                self.combat_on_player_joined(s);
                 s.social.resend_profile();
-                if let Some(id) = s.remotes.keys().next_back().copied() {
+                if s.remotes.contains_key(&id) {
                     self.coop_on_player_joined(s, id);
                     self.lodging_on_player_joined(s, id);
                     self.music_on_player_joined(s);
@@ -1696,6 +1715,7 @@ impl Game {
                     Some(z) => godot_print!("[net] player left the zone: {name}#{} -> {z}", id.0),
                     None => godot_print!("[net] player left: {name}#{}", id.0),
                 }
+                s.quests.stops_talking(id);
                 if let Some(mut r) = s.remotes.remove(&id) {
                     r.queue_free();
                 }
@@ -1759,7 +1779,10 @@ impl Game {
             | ServerMsg::StoreChanged(_)
             | ServerMsg::ZoneMemo(_)
             | ServerMsg::StoredLodging { .. }
-            | ServerMsg::WorldPage(_)) => self.store_on_msg(s, msg),
+            | ServerMsg::WorldPage(_)
+            | ServerMsg::Market(_)
+            | ServerMsg::MarketNews(_)
+            | ServerMsg::ChestLog { .. }) => self.store_on_msg(s, msg),
             // Answered by the network thread (`net.rs`).
             ServerMsg::Prove { .. } => {}
             // Unpacked by the network thread (`net.rs`).
@@ -1773,6 +1796,10 @@ impl Game {
                     }
                     self.enc_roll_elites(s);
                     self.combat_on_authority(s);
+                } else {
+                    // (They may have come too late to be told by the last one.)
+                    self.trials_on_new_authority(s);
+                    self.wev_on_new_authority(s);
                 }
             }
         }

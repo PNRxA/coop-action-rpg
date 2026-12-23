@@ -308,6 +308,20 @@ pub enum StoreOp {
     },
     /// Calls the sender's side of a trade off, unless it has happened.
     TradeCancel { trade: u64 },
+    // ---- The market (protocol v23, `market.rs`) ----
+    /// Puts `give` (one stack) up for `price` coins. It stays with the server until it is
+    /// bought, taken back or its time is up.
+    MarketList { price: u32 },
+    /// Buys a listing: `give` is its price in coins. The item comes as a [`Delivery`]
+    /// (`market/bought`), the coins wait for the seller. `Gone` if it is not there for exactly
+    /// that price.
+    MarketBuy { listing: u64 },
+    /// Another price for one's own listing.
+    MarketPrice { listing: u64, price: u32 },
+    /// Takes one's own listing back (`market/back`).
+    MarketCancel { listing: u64 },
+    /// Collects the coins of what was sold (`market/coins`).
+    MarketCollect,
 }
 
 /// The final answer to a request: never changes, however often the request is repeated.

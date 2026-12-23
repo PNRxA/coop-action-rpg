@@ -237,6 +237,14 @@ pub fn record_purchase(c: &mut Character, item: Item, xp: u32) {
     c.econ.bought.truncate(PURCHASES_KEPT);
 }
 
+/// Remembers gear that came from another player: whoever got it from the merchant learned from
+/// buying it, so selling it to him teaches nobody a second time.
+pub fn record_from_player(c: &mut Character, item: &Item) {
+    if item.def().is_some_and(|d| !d.stackable()) {
+        record_purchase(c, item.clone(), 0);
+    }
+}
+
 /// Same item as a remembered purchase (stack size aside)?
 fn same_goods(a: &Item, b: &Item) -> bool {
     a.def == b.def

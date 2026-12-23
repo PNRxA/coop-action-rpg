@@ -32,9 +32,10 @@ click 505 62
 wait 3
 shot trade_window
 log trade window: mouse
-clickon [+10]
+clickon +10
 wait 0.3
-clickon [ ] Red Tonic x3
+# (By place: Bravo offers the same tonics, further right.)
+click 100 82
 wait 0.6
 shot trade_offer
 clickon Ready (locks your offer)

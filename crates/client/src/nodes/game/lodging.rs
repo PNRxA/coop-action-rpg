@@ -472,6 +472,10 @@ impl Game {
             return;
         };
         let mine = owner == my_key(s);
+        if !mine {
+            // (Straight here from home, where it naps on its bed.)
+            s.player.bind_mut().set_companion_hidden(false);
+        }
         s.lodging.here = Some(Here { owner, mine });
         s.lodging.greet = mine && s.net.is_some();
         if mine {

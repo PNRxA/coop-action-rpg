@@ -29,6 +29,7 @@ use crate::logic::enemy_ai::defs::online_elite_seed;
 use crate::logic::level::Level;
 use crate::logic::math::V2;
 use crate::logic::movement::MoveInput;
+use crate::logic::party::{Join, JoinAlly, JoinCheck};
 use crate::logic::world::{WorldDef, WorldProgress, ZONE_EXT, wire_zone};
 use crate::logic::zone::{ObjKind, Side, ZoneDef};
 use crate::nodes::enemy::{EnemyNode, SpawnInfo};
@@ -288,8 +289,8 @@ pub(super) struct ZoneFlow {
     /// Solo zone memory: the enemy snapshot each zone was left with, when (session time), and
     /// the zone's elite seed.
     memory: BTreeMap<String, (Vec<coop_protocol::EntityState>, f32, Option<u32>)>,
-    /// Waiting to join this party member after arriving in their zone.
-    join_ally: Option<PlayerId>,
+    /// Waiting to join a party member after arriving in their zone.
+    join_ally: Option<JoinAlly<PlayerId>>,
     /// `--waypoint-tour=a,b`: zones to fast-travel to in order (test hook).
     waypoint_tour: Option<(Vec<String>, f32)>,
     rest_after: Option<f32>,
@@ -912,7 +913,7 @@ impl Game {
             Arrival::Pos(p) => *p,
         };
         s.zone.join_ally = match &arrival {
-            Arrival::Ally(who) => Some(*who),
+            Arrival::Ally(who) => Some(JoinAlly::new(*who, feet, s.player.bind().hp)),
             _ => None,
         };
         let respawn = match &s.zone.progress.checkpoint {
@@ -931,6 +932,7 @@ impl Game {
             cam.snap(feet);
         }
 
+        self.music_new_zone(s);
         if announce && s.net.is_some() {
             godot_print!("[net] SetZone -> '{id}'");
             s.send(ClientMsg::SetZone {
@@ -941,6 +943,10 @@ impl Game {
             s.authority = None;
             s.state_timer = 0.0;
             s.entity_timer = 0.0;
+            // Test hook `--slow-zone=MS`: a slow machine, whose first state here comes late.
+            if let Some(ms) = crate::nodes::arg_value("--slow-zone").and_then(|v| v.parse().ok()) {
+                std::thread::sleep(std::time::Duration::from_millis(ms));
+            }
         }
 
         let room = crate::logic::sounding::is_room(id)
@@ -1037,22 +1043,12 @@ impl Game {
             _ => online_elite_seed(zw.seed),
         });
         let alone = zw.players.is_empty();
-        let ally = s
-            .zone
-            .join_ally
-            .take()
-            .and_then(|who| zw.players.iter().find(|p| p.id == who))
-            .and_then(|p| p.state.map(|st| (p.id, st)));
         for p in zw.players {
             self.spawn_remote(s, p, now);
         }
-        // Travel to a party member: stand next to them.
-        if let Some((who, st)) = ally {
-            let to = V2::from_arr(st.pos) + V2::new(-14.0, 0.0);
-            s.player.bind_mut().teleport(to);
-            s.combat.camera.bind_mut().snap(to);
-            godot_print!("[zone] joined ally #{} in {}", who.0, zw.zone);
-        }
+        // Travel to a party member: stand next to them. (Before the shared props: a boss fight
+        // under way can be joined.)
+        self.join_ally_look(s, 0.0);
         if Some(zw.authority) == s.my_id {
             // We simulate this zone: enemies continue from what the last authority left (zone
             // memory: the dead stay dead until someone rests).
@@ -1079,6 +1075,46 @@ impl Game {
         }
         // A trial run everyone left mid-way is over: not a lobby with its old gates and foes.
         self.trials_on_welcome(s, alone, stale, zw.empty_secs);
+    }
+
+    /// Who travelled to an ally stands next to them as soon as it is known where that is. An ally
+    /// who came a moment before us has not said it yet when our welcome is written.
+    pub(super) fn join_ally_look(&mut self, s: &mut Session, dt: f32) {
+        if s.zone.awaiting_welcome {
+            return;
+        }
+        let Some(mut j) = s.zone.join_ally.take() else {
+            return;
+        };
+        let ally = s.remotes.get(&j.who).map(|r| r.bind().last_state());
+        let (feet, hp) = {
+            let p = s.player.bind();
+            (p.feet(), p.hp)
+        };
+        let check = JoinCheck {
+            here: ally.is_some(),
+            ally: ally.flatten().map(|st| V2::from_arr(st.pos)),
+            feet,
+            hp,
+            busy: !s.combat.vitals.is_alive()
+                || s.zone.overlay.is_some()
+                || s.zone.resting.is_some()
+                || s.quests.dialogue_open(),
+            sealed: s
+                .zone
+                .props
+                .as_ref()
+                .is_some_and(|p| p.sealed_boss_gate().is_some()),
+        };
+        match j.look(&check, dt) {
+            Join::Wait => s.zone.join_ally = Some(j),
+            Join::Go(to) => {
+                s.player.bind_mut().teleport(to);
+                s.combat.camera.bind_mut().snap(to);
+                godot_print!("[zone] joined ally #{} in {}", j.who.0, s.zone.zone_id);
+            }
+            Join::Drop(why) => godot_print!("[zone] not joining ally #{}: {why}", j.who.0),
+        }
     }
 
     /// As the zone's authority: something about this zone the next one must know (docs/
@@ -1171,6 +1207,7 @@ impl Game {
         if !self.opts.bot
             && !s.social.captures_input()
             && !s.lodging.captures_input()
+            && !s.coop.captures_input()
             && just("world_map")
         {
             self.open_map(s);
@@ -2517,6 +2554,11 @@ impl Game {
                         godot_print!("[wardrobe] mirror used");
                         crate::nodes::audio::play(crate::logic::audio::ev::MIRROR_SHIMMER);
                         self.open_dressing(false);
+                        return;
+                    }
+                    st @ (crate::logic::zone::Station::Market
+                    | crate::logic::zone::Station::Chest) => {
+                        self.open_station(s, st.into());
                         return;
                     }
                 };
