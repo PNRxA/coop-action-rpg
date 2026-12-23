@@ -377,7 +377,16 @@ impl Game {
             params.wall_jump = false;
             run.pilot.params = params;
             let mut nav = Nav::new(s.zone.zone(), params, &closed);
-            if run.opts.mini {
+            // (To one that lies on a basin's bed one dives.)
+            let z = s.zone.zone();
+            let bed = z.miniboss.as_ref().is_some_and(|(_, p)| {
+                let over = |t: &crate::logic::tide::Tide| {
+                    (t.x..t.x + t.w).contains(&p.x)
+                        && (t.floor_y - t.high..=t.floor_y).contains(&p.y)
+                };
+                crate::logic::tide::tides(z).iter().any(over)
+            });
+            if run.opts.mini && bed {
                 nav = nav.sinking();
             }
             run.nav = Some((zone_id.clone(), closed, nav));

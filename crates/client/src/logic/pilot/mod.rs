@@ -375,6 +375,8 @@ pub struct Pilot {
     /// The boss move we judged: (foe, attack, answer it).
     boss_judged: Option<(u32, AttackId, bool)>,
     mini_judged: Option<(u32, AttackId, bool)>,
+    /// The dash or the jump against that move is spent.
+    sprung: bool,
     /// The marks of the mini-boss's move, as last drawn (they go out as the blow falls).
     marks: Vec<Danger>,
     /// Range factor for the next swing.
@@ -429,6 +431,7 @@ impl Pilot {
             evade_jump: false,
             boss_judged: None,
             mini_judged: None,
+            sprung: false,
             marks: Vec::new(),
             range_k,
             tapped: false,

@@ -65,6 +65,7 @@ impl Pilot {
                 let a = self.dice.next() < (self.skill.dodge + 0.3).min(0.95);
                 self.mini_judged = Some((f.id, f.attack, a));
                 self.marks.clear();
+                self.sprung = false;
                 let (att, left) = (f.attack, f.mode_left);
                 self.note(format!("mini move {att:?} left={left:.2} answer={a}"));
                 a
@@ -101,7 +102,8 @@ impl Pilot {
             return None; // past us, or far off yet
         }
         let mut k = Keys::default();
-        if gap < 36.0 && !self.last.dash {
+        if gap < 36.0 && !self.sprung {
+            self.sprung = true;
             k.x(dx.signum());
             k.dash = true;
             self.stats.dodges += 1;
@@ -146,14 +148,17 @@ impl Pilot {
             if !late {
                 return Some(k);
             }
-            if !low && left < LAST_MOMENT && !self.last.dash {
+            if !low && left < LAST_MOMENT && !self.sprung {
+                self.sprung = true;
                 k.dash = true;
                 self.stats.dodges += 1;
                 return Some(k);
             }
         }
         let rising = !v.on_floor && self.last.jump && v.vel.y < 0.0;
-        if rising || left < LAST_MOMENT && v.on_floor && !self.last.jump {
+        let now = left < LAST_MOMENT && v.on_floor && !self.sprung && !self.last.jump;
+        if rising || now {
+            self.sprung = true;
             self.stats.dodges += u32::from(!rising);
             k.jump = true;
         }
