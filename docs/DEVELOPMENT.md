@@ -178,6 +178,12 @@ just levels    # cargo run -p coop-client --bin validate-levels: zone files + ex
 just smoke     # GODOT=/path/to/godot ./scripts/smoke.sh
 ```
 
+The dedicated server that can be joined by a code ([HOSTING.md](HOSTING.md#5-friends-join-by-a-code)) is the
+cargo feature `lilypad` of `coop-server` (`crates/server/src/by_code.rs`). It is off by default, so none of the
+above builds it. `cargo test -p coop-server --features lilypad-tests` does, and runs `tests/by_code.rs`: the
+binary with a real Lilypad server on 127.0.0.1. (`lilypad-tests` adds only that server; a dev-dependency can't
+be optional.) Afterwards `target/debug/coop-server` is the one with the feature, until the next `cargo build`.
+
 `scripts/smoke.sh` is a runner of named, independent end-to-end stages (headless Godot
 clients, against a real relay server where a stage needs one):
 
@@ -271,7 +277,7 @@ the idle caps, and fails if a number leaves the bounds in the `sim` block of
 ## CI and downloadable builds
 
 - `.github/workflows/ci.yml` (pushes to `main` and pull requests, docs-only changes skipped):
-  licences of all crates ([below](#licences-of-others)), fmt, clippy and tests, and in parallel the `core` smoke stages; nightly and on manual runs the
+  licences of all crates ([below](#licences-of-others)), fmt, clippy and tests (then the server's feature `lilypad`), and in parallel the `core` smoke stages; nightly and on manual runs the
   full smoke suite in two shards. The Godot binary and import cache are cached.
 - `.github/workflows/build.yml` (every push to `main`, manual runs and `v*` tags): builds the
   release extension and `coop-server` natively on Linux and Windows, and on tags and manual runs
