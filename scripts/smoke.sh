@@ -180,6 +180,7 @@ lodge-owner-leaves|300||lodgings co-op: the owner walks out while a visitor is i
 lodge-away|420||lodgings in a kept world: the owner decorates and leaves, the server restarts; visitors find the room at the hub door (away), see the same layout, sign and admire; the owner comes back into the room they are in and gets the note and the admire once; a closed door refuses while the owner is away
 lodge-door|240||lodgings co-op: a party-only door admits a player who met the owner and refuses one who didn't; a closed door refuses everyone
 lodge-guestbook|240||lodgings co-op: a visitor signs the guest book and admires the room (Kinship for both, once a day); the note survives the owner's restart; a second admire the same day is refused
+lodge-deaf|180||lodgings in a kept world: the owner's client hangs without closing its connection; a note signed meanwhile is there when they come back
 lodge-eight|300||lodgings co-op: eight players in one room (five knock at the door, two follow the owner in from the Party window); all seven end on the owner's layout after live edits
 lodge-input|420||lodgings through real input: decorating (palette by keys and the mouse wheel, place, flip, move, store, done) with keys, then a gamepad; nothing covers the room while decorating; a visitor signs the guest book by typing (keyboard) and with a ready-made note (gamepad); the hub door's list with keys, gamepad and mouse, to an owner who is away
 lodge-hostile|240||lodgings co-op: an owner's client sends hostile layouts (thousands of pieces, junk ids and text) and an oversized note: the visitor clamps them, keeps running, and follows the next real edit
@@ -214,6 +215,7 @@ companion-pilot|180||the human-like pilot sweeps Rootwound with a fetcher out as
 kept-world|300|core|the server keeps the world: a lever pulled and foes felled are so after a polite restart, after a kill -9, and after everyone left; a rest while the zone is empty brings the foes back, for good
 kept-boss|240||the server killed in the middle of a boss fight: the next visitor finds the arena open and the boss whole, not a sealed door or a half-fought boss
 kept-off|120||--no-store: a world is gone when its last player leaves, as before
+kept-full-disk|180||a player whose request the server never took down comes back while the disk refuses: told so and promised nothing; when the disk takes writes again the client asks again by itself and it is carried out once
 old-client|60|core|a client of the version before (its Hello ends earlier) is told which side must update, and so is one of a version to come
 "
 STAGE_GROUPS="core nightly full export perf measure"
@@ -2018,9 +2020,15 @@ stage_trials-pilot-lantern() {
   # The bell and the lantern were heard on both clients (the other one from the run's state).
   wait_log "$D/b.log" "\[audio\] .*played: .*trial_bell=" 300 || fail "Bravo never heard the bell"
   wait_log "$D/b.log" "\[audio\] .*played: .*trial_lantern=" 300 || fail "Bravo never heard the lantern taken"
+  for l in a b; do
+    wait_log "$D/$l.log" "\[trial\] result $Z " 900 || { grep "\[pilot\] at\|\[trial\] status" "$D/$l.log" | tail -4; fail "$l: the run never came to its result"; }
+  done
   stop_client "$A"; stop_client "$B"
   for l in a b; do
-    ! sed -n '/\[trial\] started/,$p' "$D/$l.log" | grep -q "\[coop\] prompt: Up: trade" || fail "$l: a trade prompt showed mid-run"
+    # The run, from its start (the other client hears of it) to its result: trading is fine after.
+    sed -n '/\[trial\] \(started\|phase Running (heard)\)/,/\[trial\] result /p' "$D/$l.log" >"$D/$l.run"
+    head -1 "$D/$l.run" | grep -q "\[trial\]" && tail -1 "$D/$l.run" | grep -q "\[trial\] result " || fail "$l: no whole run in the log"
+    ! grep -q "\[coop\] prompt: Up: trade" "$D/$l.run" || fail "$l: a trade prompt showed mid-run"
     no_errors "$D/$l.log" || fail "errors in $l"
   done
   echo "   gloom bites: $(cat "$D/a.log" "$D/b.log" | grep -c "gloom bites"), bearer hits: $(grep -c "the bearer was hit" "$D/a.log")"
@@ -2473,6 +2481,31 @@ stage_lodge-guestbook() {
   gd --quit-after 2000 -- --connect="$URL" --world=lodgeg --zone=hub --name=Alpha --bot --route= --lodge-check --profile=lodgeg-a >"$D/a2.log" 2>&1
   grep -qE "\[lodge\] room check: .* book=1 " "$D/a2.log" || { grep "room check" "$D/a2.log"; fail "the guest book note was not saved"; }
   for l in a b b2 a2; do no_errors "$D/$l.log" || fail "errors in $l"; done
+}
+
+stage_lodge-deaf() {
+  start_server
+  lodge_owner d "$D/a.log" --lodge-home
+  local A=$LODGE_A
+  wait_log "$D/a.log" "\[lodge\] entered lodge-" 300 || fail "Alpha never went home"
+  lodge_visitor d Bravo "$D/b.log" --lodge-visit=Alpha
+  local B=$LODGE_V
+  wait_log "$D/b.log" "\[lodge\] layout from #" 300 || fail "Bravo never saw the room"
+  stop_client "$B"
+  # Bravo comes again and signs; by then Alpha hears nothing more, and never hangs up.
+  lodge_visitor d Bravo "$D/b2.log" --lodge-visit=Alpha "--lodge-sign=Are you there?" --lodge-sign-after=10
+  B=$LODGE_V
+  wait_log "$D/b2.log" "\[lodge\] layout from #" 300 || fail "Bravo never got in again"
+  pkill -STOP -P "$A"; kill -STOP "$A"
+  wait_log "$D/b2.log" "\[lodge\] signed the guest book: Are you there" 300 || fail "Bravo did not sign with Alpha still in the list"
+  wait_log "$D/b2.log" "\[lodge\] the note is on its way" 100 || fail "the server did not take the note"
+  grep -q "note from Bravo" "$D/a.log" && fail "the test is not one: Alpha got the note before hanging"
+  stop_client "$A" KILL
+  lodge_owner d "$D/a2.log" --lodge-home
+  A=$LODGE_A
+  wait_log "$D/a2.log" "\[lodge\] note from Bravo.*: Are you there?" 300 || { grep "\[store\]\|\[lodge\]" "$D/a2.log" | tail -6; fail "the note was lost"; }
+  stop_client "$A"; stop_client "$B"
+  for l in b b2 a2; do no_errors "$D/$l.log" || fail "errors in $l"; done
 }
 
 stage_lodge-eight() {
@@ -4062,6 +4095,40 @@ stage_market-crash() {
     grep -q '"coins": 80' "$XDG_DATA_HOME/godot/app_userdata/coop-action-rpg/characters_mx-s$n/"*.json || fail "$step: the seller does not have the 80 coins"
     start_server
   done
+}
+
+stage_kept-full-disk() {
+  start_server
+  local C=(--world=fd --zone=hub --bot --route= --invulnerable --name=Sela --profile=fd-s) A T
+  local W="$D/worlds/worlds/w-fd"
+  # The world as it was before she asked for anything...
+  gd --quit-after 400 -- --connect="$URL" "${C[@]}" >"$D/first.log" 2>&1
+  kill "$SERVER_PID"; wait "$SERVER_PID" 2>/dev/null
+  cp -a "$W" "$D/before"
+  # ... is what the server has when she comes back with her request open.
+  start_server
+  gd --quit-after 9000 -- --connect="$URL" "${C[@]}" --market-sell=964:5:80 --market-crash=asked >"$D/asked.log" 2>&1
+  grep -q "\[market\] test: crashing (asked)" "$D/asked.log" || fail "she asked for nothing"
+  kill -KILL "$SERVER_PID"; wait "$SERVER_PID" 2>/dev/null
+  rm -rf "$W"; mv "$D/before" "$W"
+  # (A folder where the new version would be written: every write of the world's file fails.)
+  mkdir "$W/core.json.tmp"
+  start_server
+  gd --quit-after 9000 -- --connect="$URL" "${C[@]}" >"$D/s.log" 2>&1 &
+  A=$!
+  wait_log "$D/s.log" "\[store\] Trouble" 300 || fail "she was not told of the disk"
+  # (Longer than it takes the server to try again.)
+  sleep 7
+  ! grep -q "\[store\] request" "$D/s.log" || fail "promised without a disk"
+  rmdir "$W/core.json.tmp"
+  wait_log "$D/s.log" "\[store\] request [0-9a-f]*: Done" 150 || fail "her request got no answer after the disk was back"
+  sed -n '/\[store\] Kept/,$p' "$D/s.log" | grep -q "asking again: 1 open" || echo "   (taken before the trouble showed)"
+  sleep 1
+  stop_client "$A"
+  kill "$SERVER_PID"; wait "$SERVER_PID" 2>/dev/null
+  T=$(market_total fd 964 fd-s) || fail "something is still open"
+  [ "$T" = "0 5" ] || fail "the save and the world do not add up: $T"
+  no_errors "$D/s.log" || fail "errors in the client"
 }
 
 # One player's turn at the market of stage market-crash ($C, $W): runs until the log says $3; with

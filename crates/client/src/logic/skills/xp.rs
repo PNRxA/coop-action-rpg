@@ -268,6 +268,16 @@ impl Trainer {
             .map_or((false, false), |f| (!f.dealt.is_empty(), f.others))
     }
 
+    /// The foe came back to life: who hit it before has no part in its next death.
+    pub fn foe_returned(&mut self, entity: u32) {
+        self.fights.remove(&entity);
+    }
+
+    /// Another zone: its foes have the same numbers and are others.
+    pub fn zone_changed(&mut self) {
+        self.fights.clear();
+    }
+
     /// Someone else's hit on an enemy (for assists).
     pub fn other_hit(&mut self, entity: u32) {
         if let Some(f) = self.fights.get_mut(&entity) {
@@ -530,6 +540,37 @@ mod tests {
             ..Default::default()
         };
         assert!(split_kill(c, &idle, lv1).is_empty());
+    }
+
+    /// Hit with a bow, then fight with a blade: somebody else's kill of the same number in the
+    /// next zone, or in its next life, is not the bow's.
+    #[test]
+    fn a_hit_counts_for_that_foe_in_that_life_only() {
+        type Forget = fn(&mut Trainer);
+        let ways: [(Forget, bool); 3] = [
+            (|_| {}, true),
+            (|t| t.foe_returned(7), false),
+            (|t| t.zone_changed(), false),
+        ];
+        for (forget, counts) in ways {
+            let mut t = Trainer::new();
+            t.weapon_hit("hewing", 7, 30, 5, 1);
+            t.other_hit(7);
+            forget(&mut t);
+            assert_eq!(t.touched(7), (counts, counts));
+            // (Long enough for "used of late" to be over, not the record of the fight.)
+            for _ in 0..50 {
+                t.tick(1.0);
+            }
+            let out = t.kill(7, 100, 5, false, 0, lv1);
+            assert_eq!(total(&out, "hewing") > 0, counts, "{out:?}");
+            assert_eq!(total(&out, "kinship") > 0, counts, "assist: {out:?}");
+        }
+        // Another's return leaves it.
+        let mut t = Trainer::new();
+        t.weapon_hit("hewing", 7, 30, 5, 1);
+        t.foe_returned(8);
+        assert!(t.touched(7).0);
     }
 
     #[test]

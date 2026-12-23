@@ -505,8 +505,9 @@ impl Game {
     /// Our `ZoneWelcome` in a trial zone. Run ids are never reused, so a trial zone the relay
     /// remembers as left empty (`stale`: its gates were opened or foes felled) with nobody in it
     /// is a run everyone abandoned. Its state left with the last player, so it can't go on: we
-    /// don't show a lobby with its old gates and foes, we go back to the Trial Gate. (A player
-    /// who comes back to a run they still hold the state of, a reconnect, plays on.)
+    /// don't show a lobby with its old gates and foes, we go back to the Trial Gate. (A lone
+    /// player whose connection breaks plays the run on, offline; Reconnect is a new session and
+    /// gives it up.)
     pub(super) fn trials_on_welcome(
         &mut self,
         s: &mut Session,
