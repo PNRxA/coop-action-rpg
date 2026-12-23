@@ -72,10 +72,9 @@ pub fn remove(
     let ids = row.players.iter().map(|p| p.0).chain(behind.map(|g| g.id));
     let (mut out, mut kept_out) = (Vec::new(), false);
     for id in ids.collect::<Vec<_>>() {
-        if let Some(theirs) = control.ban(id) {
-            kept_out = true;
-            out.extend(theirs);
-        }
+        let banned = control.ban(id);
+        kept_out |= banned.key;
+        out.extend(banned.out);
     }
     let mut cuts: Vec<PeerKey> = out.iter().filter_map(|g| keeper.tunnel(g.from)).collect();
     if let Some(key) = row.tunnel

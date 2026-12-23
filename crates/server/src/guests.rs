@@ -24,6 +24,15 @@ pub struct Guest {
     pub since: Instant,
 }
 
+/// What [`Control::ban`] did.
+#[derive(Debug, Default)]
+pub struct Banned {
+    /// They had a key, which is refused now. Without one they can come back as they are.
+    pub key: bool,
+    /// Who was in, and isn't any more.
+    pub out: Vec<Guest>,
+}
+
 /// So many visits are remembered, for [`Control::ban`].
 const VISITS: usize = 10_000;
 
@@ -99,9 +108,8 @@ impl Control {
     }
 
     /// [`Self::remove`] for whoever came as `id`, also if they have left or come back since: their
-    /// key is refused from now on, and whoever is in with it is removed (that is returned). `None`:
-    /// there is nobody to refuse, since `id` had no key and has left.
-    pub fn ban(&self, id: PlayerId) -> Option<Vec<Guest>> {
+    /// key is refused from now on, and whoever is in with it is removed.
+    pub fn ban(&self, id: PlayerId) -> Banned {
         self.with(|i| {
             let key = i.came.iter().rev().find(|c| c.0 == id).map(|c| c.1);
             i.removed.extend(key);
@@ -110,7 +118,10 @@ impl Control {
             while let Some(n) = i.seats.iter().position(theirs) {
                 out.push(i.throw_out(n));
             }
-            (key.is_some() || !out.is_empty()).then_some(out)
+            Banned {
+                key: key.is_some(),
+                out,
+            }
         })
     }
 
@@ -234,17 +245,23 @@ mod tests {
             sit(&c, id, key).unwrap();
         }
         // Back since, as somebody else to look at.
-        let out = c.ban(PlayerId(1)).unwrap();
+        let one = c.ban(PlayerId(1));
+        assert!(one.key);
+        let out = one.out;
         assert_eq!(out.iter().map(|g| g.id.0).collect::<Vec<_>>(), [3]);
         assert_eq!(sit(&c, 5, Some(1)), Err(RejectReason::Removed));
         // Gone at that moment.
         c.left(PlayerId(2));
-        assert_eq!(c.ban(PlayerId(2)), Some(vec![]));
+        let two = c.ban(PlayerId(2));
+        assert!(two.key && two.out.is_empty());
         assert_eq!(sit(&c, 6, Some(2)), Err(RejectReason::Removed));
         // Without a key there is only the connection.
-        assert_eq!(c.ban(PlayerId(4)).unwrap().len(), 1);
-        assert_eq!(c.ban(PlayerId(4)), None);
-        assert_eq!(c.ban(PlayerId(9)), None);
+        let four = c.ban(PlayerId(4));
+        assert!(!four.key && four.out.len() == 1);
+        for id in [4, 9] {
+            let nobody = c.ban(PlayerId(id));
+            assert!(!nobody.key && nobody.out.is_empty());
+        }
         assert!(sit(&c, 7, Some(3)).is_ok());
     }
 }

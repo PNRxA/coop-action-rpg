@@ -83,7 +83,8 @@ slower. It is asked once (`online.address_explained`); *Hide my IP address* in t
 fixes it for as long as a way stands), and says so.
 
 **Join with code**: a wrong length or letter is said without asking anybody. Something with `.`, `:` or `/` is "a server address",
-and a button takes it to the other page. The code is not kept. A password typed for one world is not sent to another one that a code leads to (`net.rs`, `password_for`). The field for a world's code is only there when a server with many
+and a button takes it to the other page. The code is not kept. A password typed for one world is not sent to another one that a code leads to (`password_for`), and what a failed try left in the
+world field is not sent to another code (`world_with_code`). The field for a world's code is only there when a server with many
 worlds has asked for one, or for a password (`code#password` as everywhere). The search takes up to about 25 s, then the usual 10 s for the welcome.
 
 **The host's world could not be opened**: why, *Try again*, and if the folder takes no files *Host without keeping it*.

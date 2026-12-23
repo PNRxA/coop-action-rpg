@@ -18,7 +18,7 @@ use super::frontend::{
 use super::online::Failed;
 use super::{DEFAULT_SERVER, Game};
 use crate::logic::bindings::Device;
-use crate::logic::online::{LIKE_THIS, Target, Trip, Typed, read_code};
+use crate::logic::online::{self, LIKE_THIS, Target, Trip, Typed, read_code};
 use crate::logic::online_page as words;
 use crate::logic::prefs::random_world_code;
 use crate::logic::world_page;
@@ -168,6 +168,7 @@ impl Game {
         self.online_note_failed(None);
         self.fe.code.clear();
         self.fe.code_world.clear();
+        self.fe.code_left = None;
         self.fe.code_page = None;
         self.address_edit = None;
         self.world_edit = None;
@@ -388,7 +389,8 @@ impl Game {
             }
             return;
         }
-        let world = self.fe.code_world.clone();
+        let world = &self.fe.code_world;
+        let world = online::world_with_code(&typed, world, self.fe.code_left.as_ref()).to_owned();
         self.save_character();
         if let Err(why) = self.online_join(&typed, &world) {
             self.join_failed(why, None);

@@ -141,6 +141,7 @@ impl Game {
             self.fe.code.clone_from(code);
             // (What the server has told is nothing to type.)
             self.fe.code_world = if trip.told { "" } else { &trip.world }.to_owned();
+            self.fe.code_left = Some((code.clone(), self.fe.code_world.clone()));
         }
     }
 

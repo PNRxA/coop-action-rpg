@@ -215,6 +215,16 @@ impl std::fmt::Debug for Typed {
     }
 }
 
+/// The world to ask for with a code. What a failed try has left in that field (`left`: its code and
+/// world, untouched since) was typed for whoever answers to that code, maybe with a password, and is
+/// not for another one's eyes: they ask for a world themselves, if they have several.
+pub fn world_with_code<'a>(code: &str, world: &'a str, left: Option<&(String, String)>) -> &'a str {
+    match left {
+        Some((c, w)) if w == world && read_code(c) != read_code(code) => "",
+        _ => world,
+    }
+}
+
 /// What a code looks like, for the empty field.
 pub const LIKE_THIS: &str = "Codes look like 7K3M-QX9D";
 const CODE_LEN: usize = 8;
@@ -887,6 +897,17 @@ mod tests {
             assert!(t.contains("left already") && t.contains(says), "{t}");
         }
         assert!(text(Removal::of(Some(true), true, true)).contains("was removed"));
+    }
+
+    #[test]
+    fn a_leftover_world_goes_only_to_its_own_code() {
+        let left = ("7K3M-QX9D".to_owned(), "amber-moth#hush".to_owned());
+        let ask = |code: &str, world| world_with_code(code, world, Some(&left)).to_owned();
+        assert_eq!(ask("ABCD-2345", "amber-moth#hush"), "");
+        // The same friend again, the same world typed otherwise, or nothing left over.
+        assert_eq!(ask("7k3m qx9d", "amber-moth#hush"), "amber-moth#hush");
+        assert_eq!(ask("ABCD-2345", "amber-moth"), "amber-moth");
+        assert_eq!(world_with_code("ABCD-2345", "home#x", None), "home#x");
     }
 
     #[test]

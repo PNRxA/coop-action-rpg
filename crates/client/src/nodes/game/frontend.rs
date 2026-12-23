@@ -76,6 +76,8 @@ pub(super) struct FrontState {
     /// What stands in the fields of the page to join with a code.
     pub code: String,
     pub code_world: String,
+    /// The code and the world of the last try, as the page showed them again.
+    pub code_left: Option<(String, String)>,
     pub code_page: Option<super::play_menu::CodePage>,
     /// Rigs animated while a front-end screen is up.
     pub rigs: Vec<Gd<AppearanceRig>>,
