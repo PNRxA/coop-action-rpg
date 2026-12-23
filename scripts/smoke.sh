@@ -1810,9 +1810,9 @@ named_run() { # name "patterns, one a line" [flags...] -> plays until every patt
 
 stage_named() {
   local pids=() p bad=0 Z=(--bot --fight --kit-bot --kindle-full --learn-all --bar=cinder_bolt)
-  local P=(--pilot --pilot-seed=3 --pilot-limit=100000)
+  local P=(--pilot --pilot-level=8 --pilot-seed=3 --pilot-sweep=3000)
   named_run blade $'\\[named\\] the shade slashes\n\\[named\\] dash again\n\\[named\\] hit e=[0-9]* dash' \
-    "${P[@]}" --zone=sunken_belfry --wear=1701,1727,1728,1729:10 & pids+=($!)
+    "${P[@]}" --zone=rootwound --wear=1701,1727,1728,1729:10 & pids+=($!)
   named_run hammer $'\\[named\\] Cellar Door\n\\[named\\] Night Door shell\n\\[named\\] hit e=.* echo' \
     "${Z[@]}" --zone=rootwound --wear=1703,1722,1717,1715:10 & pids+=($!)
   named_run bow $'\\[named\\] Homesick\n\\[ability\\] hit e=[0-9]* by Homesick' \
@@ -1830,7 +1830,7 @@ stage_named() {
   for p in "${pids[@]}"; do wait "$p" || bad=1; done
   # A source: the Snuffer brings its blanket, once the count says so.
   local S=(--solo --zone=glimmer_hall --profile=named-src)
-  gd --quit-after 60000 -- "${S[@]}" --bot --fight --mini=snuffer --hit-mul=20 --invulnerable --named-luck \
+  gd --quit-after 60000 -- "${S[@]}" --bot --fight --mini=snuffer --hit-mul=800 --invulnerable --named-luck \
     --console="waitfor mini 200; waitfor nomini 300; wait 2; echo finished; quit" >"$D/src.log" 2>&1
   dev_done "$D/src.log" || fail "the fight script did not run to its end"
   [ "$(grep -c "\[named\] found Nightwatch Blanket first=true" "$D/src.log")" = 1 ] || fail "the Snuffer did not bring its piece once"

@@ -933,6 +933,14 @@ mod tests {
             "scythe",
         ];
         for it in catalog().slot_items(Slot::Weapon) {
+            // (Named gear: one look a piece, of the class that it is.)
+            if let Some(p) = crate::logic::named::of_look(Slot::Weapon, it.variant) {
+                let class = p.def.weapon_class().unwrap();
+                let key = crate::logic::skills::data::class_key(class);
+                assert_eq!(it.weapon_class.as_deref(), Some(key), "{}", it.id);
+                assert_eq!(it.source.item, Some(p.def.id), "{}", it.id);
+                continue;
+            }
             let name = if it.variant >= MAGIC_LOOKS {
                 ["wisplamp", "spindle", "censer"][usize::from((it.variant - MAGIC_LOOKS) % 3)]
             } else if it.variant >= RANGED_LOOKS {

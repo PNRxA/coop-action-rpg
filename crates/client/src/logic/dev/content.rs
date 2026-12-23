@@ -384,7 +384,11 @@ pub fn make(def: DefId, rarity: Option<Rarity>, level: u16, rng: &mut Rng) -> It
             };
             it.rarity = rarity.unwrap_or(usual);
             it.ilvl = d.made_at(level);
-            it.affixes = roll_affixes(it.rarity, it.ilvl, |n| rng.below(n));
+            let strength = match crate::logic::named::of(def) {
+                Some(_) => it.rarity.min(crate::logic::named::AFFIXES),
+                None => it.rarity,
+            };
+            it.affixes = roll_affixes(strength, it.ilvl, |n| rng.below(n));
         }
         ItemKind::Potion(e) => {
             let note = matches!(e, PotionEffect::Prof(id)

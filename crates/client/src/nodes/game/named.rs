@@ -61,8 +61,6 @@ pub(super) struct NamedSession {
     /// Standing at a hearth now.
     hearth: bool,
     was_braced: bool,
-    /// Test hook: what one wears from the start has been put on.
-    dressed: bool,
 }
 
 impl NamedSession {
@@ -74,7 +72,6 @@ impl NamedSession {
             stays: Vec::new(),
             hearth: false,
             was_braced: false,
-            dressed: false,
         }
     }
 
@@ -131,10 +128,8 @@ impl Game {
     }
 
     /// Test hook `--wear=<id>,<id>...[:item level]`: named (or any) gear worn from the start.
-    fn named_dress(&mut self, s: &mut Session) {
-        if std::mem::replace(&mut s.named.dressed, true) {
-            return;
-        }
+    /// (After `--pilot-level`, which dresses its character first.)
+    pub(super) fn named_dress(&mut self, s: &mut Session) {
         let Some((ids, level)) = self.opts.wear.clone() else {
             return;
         };
@@ -176,7 +171,6 @@ impl Game {
 
     /// Right after the player's tick, before its swing lands on anybody.
     pub(super) fn named_after_player(&mut self, s: &mut Session, out: &TickOut, dt: f32) {
-        self.named_dress(s);
         let w = s.named.worn;
         if w.none() {
             return;

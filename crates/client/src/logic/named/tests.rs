@@ -80,6 +80,20 @@ fn a_piece_for_every_class_and_five_sets_one_can_wear() {
         assert_eq!(item_def(p.def.id).map(|d| d.id), Some(p.def.id));
         assert_eq!(icon_hint(p.def.id), Some(p.icon));
     }
+    // The dressing room has every look, from that piece alone.
+    let cat = crate::logic::cosmetic_catalog::catalog();
+    for p in pieces() {
+        let (slot, v) = p.def.visual.unwrap();
+        let it = cat
+            .item(slot, v)
+            .unwrap_or_else(|| panic!("{}: no look", p.def.name));
+        assert_eq!(it.name, p.def.name);
+        assert_eq!(it.source.item, Some(p.def.id));
+        assert!(
+            !crate::logic::items::is_gear_look(slot, v),
+            "never at Pell's"
+        );
+    }
     for s in SetId::ALL {
         let slots: BTreeSet<_> = s.pieces().filter_map(|p| p.def.equip_slot()).collect();
         assert_eq!(slots.len(), 4, "{}: four slots", s.name());
@@ -415,8 +429,8 @@ fn armour_that_waits_for_its_moment() {
         f.tick(&w, body(-h, false), DT);
         f.tick(&w, body(0.0, true), DT).thump
     };
-    assert!(!fall(&mut f, 30.0));
-    assert!(fall(&mut f, 60.0) && !fall(&mut f, 60.0));
+    assert!(!fall(&mut f, 54.0));
+    assert!(fall(&mut f, 80.0) && !fall(&mut f, 80.0));
     // Water breaks a fall.
     let wet = Body {
         held: true,

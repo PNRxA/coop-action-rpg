@@ -459,7 +459,11 @@ pub fn reroll(c: &mut Character, t: Target, which: usize, rng: &mut Rng) -> Resu
     let exclude: Vec<_> = item.affixes.iter().map(|a| a.stat).collect();
     // The base ilvl the affixes were rolled at (upgrades don't scale affixes).
     let base_ilvl = item.ilvl.saturating_sub(u16::from(item.upgrades)).max(1);
-    let new = roll_affix_excluding(item.rarity, base_ilvl, &exclude, |n| rng.below(n))
+    let strength = match super::named::of(item.def) {
+        Some(_) => item.rarity.min(super::named::AFFIXES),
+        None => item.rarity,
+    };
+    let new = roll_affix_excluding(strength, base_ilvl, &exclude, |n| rng.below(n))
         .ok_or(ForgeError::CantReroll)?;
     if !c.pay(cost.coins, &cost.items) {
         return Err(ForgeError::Missing(cost));

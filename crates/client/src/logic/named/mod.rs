@@ -70,7 +70,7 @@ impl Power {
                  where it stands ({SHADE_PCT}%)."
             ),
             Power::Pause => format!(
-                "Wait {PAUSE_SECS} seconds between blows and the next does {PAUSE_PCT}%. Blows in a hurry do \
+                "Wait a second between blows and the next does {PAUSE_PCT}% damage. Blows in a hurry do \
                  {HASTY_PCT}%."
             ),
             Power::CellarDoor => format!(
@@ -79,7 +79,7 @@ impl Power {
                 DOOR_FALL / TILE
             ),
             Power::ArmsLength => format!(
-                "The far end of your reach does {TIP_PCT}%, anything nearer {CLOSE_PCT}%."
+                "The far end of your reach does {TIP_PCT}% damage, anything nearer {CLOSE_PCT}%."
             ),
             Power::SmallPrint => format!(
                 "Every blow adds a slip to a foe, up to {MAX_SLIPS}. A charged blow collects them: \
@@ -95,7 +95,7 @@ impl Power {
                 PARTY / TILE
             ),
             Power::LastStraw => format!(
-                "Blows do {STRAW_PCT}%. A foe below {STRAW_BELOW}% of its health falls to the next one; \
+                "Blows do {STRAW_PCT}% damage. A foe below {STRAW_BELOW}% of its health falls to the next one; \
                  the big ones take {STRAW_BIG_PCT}% then."
             ),
             Power::Homesick => format!(
@@ -332,13 +332,13 @@ const ROWS: [Row; 29] = [
         Power::CellarDoor, Some(NightDoor), "It opens downwards. You go first."),
     Row("Arm's Length", "gear_named_1704", Weapon, Some(Spear), (Slot::Weapon, 84), &[(ATK, 25), (SPD, 3)],
         Power::ArmsLength, Some(Featherweight), "The notches are for measuring how near is too near."),
-    Row("Small Print", "gear_named_1705", Weapon, Some(Dagger), (Slot::Weapon, 85), &[(ATK, 13), (CRIT, 6)],
+    Row("Small Print", "gear_named_1705", Weapon, Some(Dagger), (Slot::Weapon, 85), &[(ATK, 12), (CRIT, 6)],
         Power::SmallPrint, Some(CallAnswer), "Nobody reads it. Everybody signs."),
     Row("Round Trip", "gear_named_1706", Weapon, Some(Axe), (Slot::Weapon, 86), &[(ATK, 24), (CRIT, 2)],
         Power::RoundTrip, Some(CallAnswer), "Stamped on the shaft: valid for one day, there and back."),
     Row("Kind Regards", "gear_named_1707", Weapon, Some(Staff), (Slot::Weapon, 87), &[(ATK, 26), (HP, 18)],
         Power::KindRegards, Some(Sickroom), "The bell was for the sickroom. So is most of what it rings at."),
-    Row("The Last Straw", "gear_named_1708", Weapon, Some(Scythe), (Slot::Weapon, 88), &[(ATK, 37), (CRIT, 4)],
+    Row("The Last Straw", "gear_named_1708", Weapon, Some(Scythe), (Slot::Weapon, 88), &[(ATK, 40), (CRIT, 4)],
         Power::LastStraw, Some(Sickroom), "It isn't heavy. Neither was the one before."),
     Row("Homesick", "gear_named_1709", Weapon, Some(Bow), (Slot::Weapon, 89), &[(ATK, 12), (CRIT, 6)],
         Power::Homesick, Some(Featherweight), "Sends everything away and wants it all back."),
@@ -360,7 +360,7 @@ const ROWS: [Row; 29] = [
         Power::HeavyWelcome, Some(NightDoor), "Wipe your feet. On them, if need be."),
     Row("Matron's Cap", "gear_named_1718", Head, None, (Slot::Headgear, 52), &[(HP, 35), (DEF, 14)],
         Power::Matron, Some(Sickroom), "One spoon for you, and one for whoever is pulling a face."),
-    Row("Nightwatch Blanket", "gear_named_1719", Back, None, (Slot::Cape, 32), &[(DASH, 24), (HP, 16)],
+    Row("Nightwatch Blanket", "gear_named_1719", Back, None, (Slot::Cape, 32), &[(DASH, 24), (HP, 11)],
         Power::Blanket, Some(Sickroom), "Five more minutes, whatever is at the door."),
     Row("Lamplit Apron", "gear_named_1720", Body, None, (Slot::Top, 51), &[(HP, 52), (DEF, 15)],
         Power::Apron, Some(Sickroom), "There's a light in the pocket. It has your name on it."),
@@ -380,9 +380,13 @@ const ROWS: [Row; 29] = [
         Power::Duster, Some(CloseShave), "More hole than coat. Things pass through it, and so do you."),
     Row("Quick Goodbyes", "gear_named_1728", Legs, None, (Slot::Bottom, 35), &[(SPD, 9), (DEF, 11), (HP, 19)],
         Power::Goodbyes, Some(CloseShave), "Buckled for leaving. The tags say where from."),
-    Row("Stand-In", "gear_named_1729", Back, None, (Slot::Cape, 35), &[(DASH, 28), (HP, 9), (SPD, 6)],
+    Row("Stand-In", "gear_named_1729", Back, None, (Slot::Cape, 35), &[(DASH, 28), (HP, 5), (SPD, 6)],
         Power::StandIn, Some(CloseShave), "A second coat on a hanger. It has been hit more often than you."),
 ];
+
+/// Their affixes are rolled as an Epic piece's, at the forge too: what is Legendary about them is what
+/// they do.
+pub const AFFIXES: Rarity = Rarity::Epic;
 
 /// Combat level a piece asks for. (Any may turn up from the first act's end on.)
 const REQ: u16 = 10;
@@ -432,10 +436,10 @@ pub fn of_look(slot: Slot, variant: u16) -> Option<&'static Piece> {
 /// How good the forge is at an item level, against its best tier (percent of what the level curve
 /// alone would give): the named pieces go up with it, so none is ahead of its time.
 const FORGE: [(u16, i32); 6] = [
-    (1, 60),
-    (14, 66),
-    (30, 77),
-    (44, 87),
+    (1, 54),
+    (14, 60),
+    (30, 75),
+    (44, 86),
     (50, 96),
     (FULL_AT, 100),
 ];
@@ -550,6 +554,6 @@ pub fn made(id: DefId, ilvl: u16, rng: &mut Rng) -> Option<Item> {
     let mut it = Item::new(id, 1);
     it.rarity = Rarity::Legendary;
     it.ilvl = ilvl.max(1);
-    it.affixes = roll_affixes(it.rarity, it.ilvl, |n| rng.below(n));
+    it.affixes = roll_affixes(AFFIXES, it.ilvl, |n| rng.below(n));
     Some(it)
 }

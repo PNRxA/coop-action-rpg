@@ -28,14 +28,14 @@ const TIP_FROM: f32 = 0.6;
 pub const MAX_SLIPS: u8 = 5;
 pub const SLIP_PCT: i32 = 28;
 const SLIP_SECS: f32 = 8.0;
-pub const AXE_PCT: i32 = 45;
+pub const AXE_PCT: i32 = 40;
 pub const REGARDS_EVERY: u32 = 6;
 pub const REGARDS_SELF: i32 = 2;
 pub const REGARDS_FRIENDS: i32 = 4;
 pub const STRAW_PCT: i32 = 88;
 pub const STRAW_BELOW: i32 = 25;
 pub const STRAW_BIG_PCT: i32 = 150;
-pub const HOMESICK_PCT: i32 = 60;
+pub const HOMESICK_PCT: i32 = 45;
 /// How fast the arbalest loads by itself, percent of the usual.
 pub const REPAIRS_PCT: i32 = 60;
 pub const KNOCK_PCT: i32 = 35;
@@ -49,13 +49,14 @@ pub const HEARTH_EVERY: f32 = 2.5;
 const BRACE_AFTER: f32 = 0.35;
 pub const STOUT_WARD: i32 = 30;
 pub const STOUT_SECS: f32 = 4.0;
-pub const WELCOME_FALL: f32 = 48.0;
+/// (More than one plain jump comes down from.)
+pub const WELCOME_FALL: f32 = 64.0;
 pub const WELCOME_PCT: i32 = 60;
 const WELCOME_EVERY: f32 = 1.5;
 pub const MATRON_OWN: i32 = 20;
 pub const APRON_PCT: i32 = 4;
 pub const PROMPT_SECS: f32 = 2.5;
-pub const ECHO_PCT: i32 = 50;
+pub const ECHO_PCT: i32 = 45;
 /// Seconds an ability's echo waits for a blow, and between the two blows.
 const ECHO_WAITS: f32 = 4.0;
 pub const ECHO_AFTER: f32 = 0.22;
@@ -65,7 +66,7 @@ pub const STILT_BOUNCE: f32 = 1.155;
 pub const GLIDE_SECS: f32 = 1.5;
 pub const JUGGLE_SECS: f32 = 0.7;
 const JUGGLE_EVERY: f32 = 3.0;
-pub const DUSTER_PCT: i32 = 60;
+pub const DUSTER_PCT: i32 = 40;
 /// Between two cuts, or two dashes given back, by the same foe.
 const THROUGH_EVERY: f32 = 1.5;
 pub const STANDIN_SECS: f32 = 2.0;

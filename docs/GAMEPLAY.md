@@ -171,7 +171,14 @@ Every story zone where one fights has a named mini-boss, asleep off the way: it 
 character a reward that comes from nowhere else (a relic, a piece of gear with a small effect of its own, or a title); after
 a rest it is back, for an elite's loot. The map marks the ones met, ticked once beaten. Now and then one of a zone's ordinary foes is a *rare* one that
 runs, hides or calls for help; the first of each kind gives the account a dye, something for companions to wear or a title.
-All of them are in the compendium under "Rare & named", with a hint until found. Names, moves and rules: [MINIBOSSES.md](MINIBOSSES.md).
+All of them are in the compendium under "Rare foes", with a hint until found. Names, moves and rules: [MINIBOSSES.md](MINIBOSSES.md).
+
+## Named gear
+
+29 pieces with a name, one effect each and a look of their own, five sets among them, each from one known source
+(a boss, a mini-boss, a rare foe, a zone's foes, the trials, the Sounding). Every player rolls for themselves, bad luck
+has an end, and the compendium's page "Named" says what one knows of each. The list, odds and rules:
+[NAMED_GEAR.md](NAMED_GEAR.md). They are a step sideways from the forge, not up.
 
 ## Gear stats
 

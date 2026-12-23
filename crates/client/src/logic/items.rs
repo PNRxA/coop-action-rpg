@@ -1042,7 +1042,10 @@ impl Item {
         {
             return format!("Fine {name}");
         }
+        let own_name = super::named::of(self.def).is_some();
         let base = match self.affixes.iter().max_by_key(|a| affix_weight(a)) {
+            // (A named piece has its name and no word before it.)
+            _ if own_name => name.to_owned(),
             Some(a) => format!("{} {name}", a.stat.affix_word()),
             None => name.to_owned(),
         };

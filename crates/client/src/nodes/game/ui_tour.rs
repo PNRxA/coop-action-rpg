@@ -1070,6 +1070,21 @@ fn steps() -> Vec<Step> {
         ("station_compendium_named_unknown", 20, |g| {
             g.station_tour_focus(7, "???")
         }),
+        // Named gear: one found (the longest words of all), one heard of, a rumour.
+        ("station_compendium_gear", 30, |g| {
+            close_all(g);
+            let book = &mut g.account().compendium;
+            book.items.extend([1708, 1716]);
+            book.named_seen.extend([1712, 1714]);
+            g.open_station_here(Screen::Compendium);
+            g.station_tour_focus(8, "The Last Straw");
+        }),
+        ("station_compendium_gear_heard", 20, |g| {
+            g.station_tour_focus(8, "Guest Fire")
+        }),
+        ("station_compendium_gear_rumour", 20, |g| {
+            g.station_tour_focus(8, "???")
+        }),
         ("station_kitchen", 30, |g| {
             close_all(g);
             g.open_station_here(Screen::Kitchen);
@@ -1821,6 +1836,28 @@ fn steps() -> Vec<Step> {
             close_all(g);
             g.open_dressing(false);
             g.dressing_set_tab(super::dressing::DTab::Weapon, 0);
+        }),
+        // A named weapon in the bag beside the one in hand: the longest tooltip there is.
+        ("menu_magic_named", 30, |g| {
+            close_all(g);
+            wield(g, WeaponClass::Wisplamp);
+            let real = g.character.bag.clone();
+            fake(|f| {
+                f.bag.get_or_insert(real);
+            });
+            let mut made = Vec::new();
+            if let Some(s) = g.session.as_mut() {
+                for id in [1712, 1708] {
+                    made.push(crate::logic::dev::content::make(id, None, 60, &mut s.rng));
+                }
+            }
+            for it in made {
+                let _ = g.character.bag.add(it);
+            }
+            let at = g.character.bag.iter().find(|(_, it)| it.def == 1712);
+            let at = at.map_or(0, |(i, _)| i);
+            g.open_menu(Tab::Inventory);
+            g.menu_focus(super::menus::Focus::Bag(at));
         }),
         ("magic_done", 10, |g| {
             close_all(g);
