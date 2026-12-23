@@ -5,7 +5,7 @@ START THE GAME
   Windows : double-click coop-action-rpg.exe. Windows SmartScreen may say "Windows protected
             your PC" because the build is not code-signed: click "More info" -> "Run anyway".
   Linux   : run ./coop-action-rpg.x86_64 (chmod +x it first if your unzip tool lost the flag).
-  macOS   : unzip, move the .app to Applications, then right-click it -> Open -> Open (the
+  macOS   : (11 or later) unzip, move the .app to Applications, then right-click it -> Open -> Open (the
             build is not notarised). If macOS says the app "is damaged", run once in Terminal:
                 xattr -cr /Applications/coop-action-rpg.app
             then open it again.
@@ -38,3 +38,8 @@ SAVES
     macOS   : ~/Library/Application Support/Godot/app_userdata/coop-action-rpg/
   Logs are in the logs/ folder there. player_key.json is how servers recognise you: copy it
   along with your characters when you move to another computer, and give it to nobody.
+
+LICENCES
+  THIRD_PARTY.txt has the licences of the software of others in this package: the Godot engine,
+  its fonts, and the libraries the game is built with. (macOS: also in the .app, under
+  Contents/Resources.)

@@ -271,7 +271,7 @@ the idle caps, and fails if a number leaves the bounds in the `sim` block of
 ## CI and downloadable builds
 
 - `.github/workflows/ci.yml` (pushes to `main` and pull requests, docs-only changes skipped):
-  fmt, clippy and tests, and in parallel the `core` smoke stages; nightly and on manual runs the
+  licences of all crates ([below](#licences-of-others)), fmt, clippy and tests, and in parallel the `core` smoke stages; nightly and on manual runs the
   full smoke suite in two shards. The Godot binary and import cache are cached.
 - `.github/workflows/build.yml` (every push to `main`, manual runs and `v*` tags): builds the
   release extension and `coop-server` natively on Linux and Windows, and on tags and manual runs
@@ -279,7 +279,16 @@ the idle caps, and fails if a number leaves the bounds in the `sim` block of
   every platform from Linux, smoke-tests the exported Linux build (smoke stage `export`), and
   uploads `coop-action-rpg-<platform>.zip` and `coop-server-<platform>.zip` as artifacts. Tags and
   manual runs also run the tests (`ci.yml`, as on a push) and check the zips. Platforms:
-  `linux-x86_64`, `windows-x86_64`, `macos-universal`. Nothing is signed.
+  `linux-x86_64`, `windows-x86_64`, `macos-universal`. Nothing is signed. The least macOS is 11.0 for both
+  processors: `MACOSX_DEPLOYMENT_TARGET` there and `min_macos_version_*` in the export preset.
+
+**The online server's address** (hosting from inside the game, [HOST_ONLINE.md](HOST_ONLINE.md#the-address-of-the-lilypad-server))
+is compiled into the packaged game from `LILYPAD_SERVER`. `build.yml` takes the repository variable of that name (*Settings*,
+*Secrets and variables*, *Actions*, *Variables*), else the address written there: the only place in the
+repository where it may stand (`scripts/test_release.py` checks that). It has to be `HOST:PORT/KEY`, or the build fails; only
+the step that compiles the game's library gets it, the server's does not. Changed, it reaches players with the next
+release. A build made at home has no address unless you set the variable for `cargo build`.
+`scripts/smoke.sh` sets `LILYPAD_SERVER=off` for every stage, so no test asks a real server, not even with a packaged build.
 
 ## Releasing
 
@@ -331,10 +340,24 @@ GODOT=/path/to/godot scripts/export.sh linux-x86_64   # -> dist/coop-action-rpg-
 Exporting copies the extension library for the target platform from `target/release`, so build
 that platform's library first (Windows: `coop_client.dll`; macOS: a universal
 `libcoop_client.dylib` made with `lipo`). Data files read at runtime (`*.json`,
-`levels/*.zone`) are in the presets' include filter. Logs go to `dist/logs/`. The text file
-shipped next to the game is `scripts/dist-readme.txt`.
+`levels/*.zone`) are in the presets' include filter. Logs go to `dist/logs/`. The text files
+shipped next to the game are `scripts/dist-readme.txt` and `THIRD_PARTY.txt`.
 
 The relay server Docker image: `just docker`, or `docker compose up -d` ([HOSTING.md](HOSTING.md)).
+
+## Licences of others
+
+Every package has a `THIRD_PARTY.txt` with the licence texts of what is in it: all Rust crates of that platform, Rust's
+standard library and, for the game, Godot with its fonts and libraries (in the `.app` too, under `Contents/Resources`).
+`scripts/third_party.py` makes it from `cargo metadata`, the crates' own files, the Rust toolchain and the Godot program;
+`export.sh` and `build.yml` run it. Our art and sound need no notice.
+
+`python3 scripts/third_party.py check` looks at all packages and platforms without making anything. CI runs it on every push, so
+a new crate can fail there:
+
+- *"is not allowed"*: read the licence. If its terms let us ship it and the text is all it wants, add it to `ALLOWED`; else don't use the crate.
+- *"has no file with that licence's text"*: the crate was published without it. Take the file from its repository into
+  `scripts/licences/` and name it in `FROM_REPOSITORY`. (Apache-2.0 and MPL-2.0 are the same for everybody and there already.)
 
 ## Art and audio
 

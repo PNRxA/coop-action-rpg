@@ -55,6 +55,11 @@ jobs:
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
           key: checks
+      # Here too, not only when packaging: a new crate may have a licence nobody has allowed yet.
+      - name: Licences of all crates
+        run: |
+          python3 scripts/test_third_party.py
+          python3 scripts/third_party.py check
       - name: fmt
         run: cargo fmt --all --check
       - name: clippy

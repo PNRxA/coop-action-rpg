@@ -21,6 +21,7 @@
 # Artifacts (each a single .zip, uploaded without re-zipping):
 #   coop-action-rpg-<platform>.zip   the game (folder with executable + .pck + library; .app on macOS)
 #   coop-server-<platform>.zip       the relay server binary
+# and in each THIRD_PARTY.txt, the licence texts of what is in it (scripts/third_party.py).
 # Platforms: linux-x86_64, windows-x86_64, macos-universal.
 #
 # No signing: nothing here needs secrets beyond the default GITHUB_TOKEN (release jobs only).
@@ -67,8 +68,10 @@ jobs:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - name: Test the release script
-        run: python3 scripts/test_release.py
+      - name: Test the release scripts
+        run: |
+          python3 scripts/test_release.py
+          python3 scripts/test_third_party.py
 
       - name: Check the version, and that it can be published
         id: plan
@@ -102,6 +105,9 @@ jobs:
     env: &native-env
       PLATFORM: ${{ matrix.target.platform }}
       VERSION: ${{ needs.plan.outputs.version }}
+      # The least macOS, for both processors (Rust's own default for Intel is older). The export
+      # preset says the same. Other systems ignore it.
+      MACOSX_DEPLOYMENT_TARGET: "11.0"
     steps: &native-steps
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -116,12 +122,50 @@ jobs:
         uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
           key: release-${{ matrix.target.platform }}
+          env-vars: MACOSX_DEPLOYMENT_TARGET # C code in the cache is built for it
 
-      - name: Build release (Linux / Windows)
+      # The Lilypad server that packaged games host and join through (docs/HOST_ONLINE.md). The
+      # address stands here and nowhere else (scripts/test_release.py looks); only the step that
+      # compiles the game's library gets it. The part after the slash is the server's public key:
+      # without it a game could be led to somebody else's server.
+      - name: Check the address of the online server
+        id: online
+        env:
+          ADDRESS: ${{ vars.LILYPAD_SERVER || 'lilypad.mutablegames.com:5459/jg42sclivfgl5kh2spnekuntmyk4nuqwhruy72ift5ld3fvzrmzq' }}
+        run: |
+          set -euo pipefail
+          [[ "$ADDRESS" =~ ^[A-Za-z0-9._-]+:[0-9]{1,5}/[A-Za-z2-7]{52}$ ]] || {
+            echo "::error::LILYPAD_SERVER is '$ADDRESS', but it has to be HOST:PORT/KEY with a key of 52 characters"
+            exit 1
+          }
+          echo "address=$ADDRESS" >> "$GITHUB_OUTPUT"
+
+      - name: Build the game's library
+        env:
+          LILYPAD_SERVER: ${{ steps.online.outputs.address }}
+        run: |
+          set -euxo pipefail
+          targets=()
+          if [[ "$PLATFORM" == macos-universal ]]; then
+            targets=(--target aarch64-apple-darwin --target x86_64-apple-darwin)
+          fi
+          # (bash 3.2 on macOS calls an empty array unset, hence the +.)
+          cargo build --release --locked -p coop-client ${targets[@]+"${targets[@]}"}
+
+      # On its own, so that it neither knows that address nor gets what only the game needs.
+      - name: Build the server
+        run: |
+          set -euxo pipefail
+          targets=()
+          if [[ "$PLATFORM" == macos-universal ]]; then
+            targets=(--target aarch64-apple-darwin --target x86_64-apple-darwin)
+          fi
+          cargo build --release --locked -p coop-server ${targets[@]+"${targets[@]}"}
+
+      - name: Collect both (Linux / Windows)
         if: matrix.target.platform != 'macos-universal'
         run: |
           set -euxo pipefail
-          cargo build --release --locked -p coop-client -p coop-server
           mkdir -p out/lib out/server
           if [[ "$PLATFORM" == windows-* ]]; then
             cp target/release/coop_client.dll out/lib/
@@ -133,13 +177,10 @@ jobs:
             objdump -T out/lib/libcoop_client.so | grep -o 'GLIBC_[0-9.]*' | sort -uV | tail -n 1
           fi
 
-      - name: Build release (macOS universal)
+      - name: Collect both (macOS universal)
         if: matrix.target.platform == 'macos-universal'
         run: |
           set -euxo pipefail
-          for t in aarch64-apple-darwin x86_64-apple-darwin; do
-            cargo build --release --locked -p coop-client -p coop-server --target "$t"
-          done
           mkdir -p out/lib out/server
           lipo -create -output out/lib/libcoop_client.dylib \
             target/aarch64-apple-darwin/release/libcoop_client.dylib \
@@ -154,6 +195,8 @@ jobs:
             lipo -info "$f"
             lipo "$f" -verify_arch arm64 x86_64
             codesign --verify --verbose "$f"
+            # The least macOS (diagnostic; should be 11.0 twice).
+            vtool -show-build "$f" | grep -E 'minos|version' || true
           done
 
       - name: Check the server binary runs, and its version
@@ -164,15 +207,30 @@ jobs:
           said="$("./$exe" --version | tr -d '\r')"
           [[ "$said" == "coop-server $VERSION" ]] || { echo "::error::it says '$said', not $VERSION"; exit 1; }
 
+      - name: Check who knows the online server
+        env:
+          ADDRESS: ${{ steps.online.outputs.address }}
+        run: |
+          set -euo pipefail
+          grep -qaF -- "$ADDRESS" out/lib/* || { echo "::error::the game's library was built without it"; exit 1; }
+          ! grep -qaF -- "${ADDRESS%%:*}" out/server/* || { echo "::error::it is in the server"; exit 1; }
+
+      - name: Licence texts for the server's package
+        run: |
+          set -euxo pipefail
+          py=python3
+          [[ "$RUNNER_OS" == "Windows" ]] && py=python
+          "$py" scripts/third_party.py server "$PLATFORM" out/server/THIRD_PARTY.txt
+
       - name: Zip the server
         run: |
           set -euxo pipefail
           mkdir -p upload
-          chmod +x out/server/*
+          chmod +x out/server/coop-server*
           if [[ "$RUNNER_OS" == "Windows" ]]; then
-            (cd out/server && 7z a -tzip "../../upload/coop-server-$PLATFORM.zip" coop-server.exe)
+            (cd out/server && 7z a -tzip "../../upload/coop-server-$PLATFORM.zip" coop-server.exe THIRD_PARTY.txt)
           else
-            (cd out/server && zip -X "../../upload/coop-server-$PLATFORM.zip" coop-server)
+            (cd out/server && zip -X "../../upload/coop-server-$PLATFORM.zip" coop-server THIRD_PARTY.txt)
           fi
 
       - name: Upload extension library (for the export job)
@@ -216,6 +274,13 @@ jobs:
         with:
           pattern: native-*-x86_64
           path: natives
+
+      # For the licence texts, which scripts/export.sh takes from cargo (nothing is compiled).
+      - &rust-for-licences
+        name: Install Rust (stable)
+        uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
+        with:
+          toolchain: stable
 
       - &put-libraries
         name: Put libraries where coop_client.gdextension expects them (target/release)
@@ -364,7 +429,7 @@ jobs:
     needs: plan
     if: github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/')
     runs-on: ${{ matrix.target.os }}
-    timeout-minutes: 90
+    timeout-minutes: 150 # 45 were usual before the game contained Lilypad
     strategy:
       matrix:
         # An Intel runner, with the Apple Silicon half cross-compiled: about one job in four on
@@ -392,6 +457,8 @@ jobs:
         with:
           pattern: native-*
           path: natives
+
+      - *rust-for-licences
 
       - *put-libraries
 
