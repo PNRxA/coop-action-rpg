@@ -35,6 +35,7 @@ pub mod props;
 pub mod quest_hud;
 pub mod quiver_hud;
 pub mod ranged_fx;
+pub mod rare_fx;
 pub mod remote_player;
 pub mod sheet_sprite;
 pub mod skill_toast;

@@ -363,6 +363,30 @@ MARKS = {
         "KjjjKjjKKK.",
         "KjjjKKK....",
         "KKKKK......"], 5, 3),
+    # a mini-boss one has met: a horned head with two lit eyes
+    "mini": ([
+        "KK.......KK",
+        "KoK.....KoK",
+        "KorK.K.KroK",
+        ".KrrKrKrrK.",
+        ".KrrrrrrrK.",
+        "KrrerrrerrK",
+        "KrrerrrerrK",
+        ".KrrrrrrrK.",
+        "..KrWrWrK..",
+        "...KKKKK..."], 5, 5),
+    # one that is beaten: the same head, cold and hollow-eyed, with a tick
+    "mini_done": ([
+        "KK.......KK",
+        "KkK.....KKK",
+        "KkjK.K.KKWK",
+        ".KjjKjKKWWK",
+        ".KjjjjKWWK.",
+        "KKKKjKWWKjK",
+        "KWWKKWWKjjK",
+        ".KWWWWKjjK.",
+        "..KWWKjjK..",
+        "...KKKKK..."], 5, 5),
 }
 MARK_CELL = 16
 MARK_AT = (8, 9)                # where every anchor sits in its cell

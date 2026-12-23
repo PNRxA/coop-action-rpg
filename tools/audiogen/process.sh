@@ -11,7 +11,7 @@ peak() { ffmpeg -hide_banner -nostats -i "$1" -af volumedetect -f null - 2>&1 | 
 if [ $# -gt 0 ]; then files=(); for n in "$@"; do files+=("$ROOT/raw/$n.mp3"); done; else files=("$ROOT"/raw/*/*.mp3); fi
 for f in "${files[@]}"; do
   rel="${f#$ROOT/raw/}"; name="${rel%.mp3}"
-  [[ "$name" == music/* ]] && continue
+  [[ "$name" == music/* || "$name" == parts/* ]] && continue
   mkdir -p "$OUT/$(dirname "$name")"
   if [[ "$name" == world/*_loop ]]; then
     g=$(python3 -c "print(-12 - ($(peak "$f")))")

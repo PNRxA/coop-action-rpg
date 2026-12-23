@@ -1,5 +1,6 @@
 //! What the Companions tab, the compendium and the inspect panel say about a companion.
 
+use super::super::account::Account;
 use super::super::cosmetic_catalog::{CosExtra, Extra, catalog};
 use super::super::zone::Biome;
 use super::bond::{self, Bond, MAX_LEVEL, PERK_LEVEL};
@@ -20,6 +21,22 @@ pub fn by_act() -> Vec<(u8, Vec<&'static CosExtra>)> {
             (a, of.collect())
         })
         .collect()
+}
+
+/// An act and the companions whose home it is.
+pub type Act = (u8, Vec<&'static CosExtra>);
+
+/// The acts as the tab shows them, one to a row; two with no more than two companions each share one
+/// (there is room for five rows).
+pub fn act_rows() -> Vec<Vec<Act>> {
+    let mut rows: Vec<Vec<Act>> = Vec::new();
+    for act in by_act() {
+        match rows.last_mut() {
+            Some(r) if r.len() == 1 && r[0].1.len() <= 2 && act.1.len() <= 2 => r.push(act),
+            _ => rows.push(vec![act]),
+        }
+    }
+    rows
 }
 
 /// The place a companion comes from.
@@ -144,6 +161,27 @@ pub fn wears(e: &'static CosExtra, level: u8) -> Vec<Choice> {
     v
 }
 
+/// What the account has found for its companions to wear (docs/MINIBOSSES.md, "Rare foes").
+pub fn wears_found(acct: &Account) -> Vec<Choice> {
+    bond::wears_found(acct)
+        .into_iter()
+        .filter_map(|num| {
+            Some(Choice {
+                num,
+                name: &catalog().accessory(num)?.name,
+                needs: None,
+            })
+        })
+        .collect()
+}
+
+/// [`wears`], and what the account has found besides.
+pub fn wears_of(acct: &Account, e: &'static CosExtra, level: u8) -> Vec<Choice> {
+    let mut v = wears(e, level);
+    v.extend(wears_found(acct));
+    v
+}
+
 /// Seconds between two happy moments of the portrait, and how long one lasts.
 const PORTRAIT_EVERY: f32 = 6.0;
 const PORTRAIT_HAPPY: f32 = 1.4;
@@ -195,6 +233,14 @@ mod tests {
             assert!(list.iter().all(|e| place(e) == place(list[0])));
             assert!(list.iter().all(|e| e.biome.is_some()));
         }
+    }
+
+    #[test]
+    fn the_tab_has_room_for_every_act() {
+        let rows = act_rows();
+        assert!(rows.len() <= 5, "{} rows", rows.len());
+        let flat: Vec<u8> = rows.iter().flatten().map(|(a, _)| *a).collect();
+        assert_eq!(flat, by_act().iter().map(|(a, _)| *a).collect::<Vec<_>>());
     }
 
     #[test]

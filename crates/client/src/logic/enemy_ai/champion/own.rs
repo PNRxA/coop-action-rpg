@@ -5,8 +5,9 @@
 
 use super::super::super::math::{Rect, V2};
 use super::super::defs::{MoveDef, Own};
+use super::super::pose::Clip;
 use super::super::{Drive, EnemyBrain, Mode, Sense};
-use super::{Danger, own_deep, own_early, own_middle};
+use super::{Danger, Posture, own_deep, own_early, own_middle};
 
 /// The hooks. `b.meter`, `b.spot` and (authority only) `b.mini.{a, b, spots}` are free for them; what
 /// a puppet needs to draw or to test its own player must come from the replicated fields.
@@ -64,9 +65,19 @@ pub(super) trait Hooks: Sync {
     fn open(&self, _b: &EnemyBrain) -> bool {
         false
     }
+    /// Not open in its `Recover` or stun after all.
+    fn shut(&self, _b: &EnemyBrain) -> bool {
+        false
+    }
     fn untouchable(&self, _b: &EnemyBrain) -> bool {
         false
     }
+    /// How big it is drawn, hit and hits.
+    fn scale(&self, _b: &EnemyBrain) -> f32 {
+        1.0
+    }
+    /// Somebody struck one of its shots (`shot`: its key) out of the air.
+    fn struck(&self, _b: &mut EnemyBrain, _shot: &str) {}
     /// Touching it hurts during its own move.
     fn body_hurts(&self, _b: &EnemyBrain) -> bool {
         false
@@ -87,8 +98,24 @@ pub(super) trait Hooks: Sync {
             Vec::new()
         }
     }
+    /// The spot on the floor a leap or a plunge is marked at (default: where it is aimed).
+    fn lands(&self, b: &EnemyBrain) -> V2 {
+        b.aim
+    }
+    /// Turned over, tilted...
+    fn posture(&self, _b: &EnemyBrain) -> Posture {
+        Posture::default()
+    }
     /// A sheet row instead of the usual one.
     fn row(&self, _b: &EnemyBrain, _moving: bool) -> Option<&'static str> {
+        None
+    }
+    /// Those that fly: whether it sinks to the floor while it is open.
+    fn sinks(&self, _b: &EnemyBrain) -> bool {
+        true
+    }
+    /// How the row plays (`None`: as the sheet says).
+    fn clip(&self, _b: &EnemyBrain) -> Option<Clip> {
         None
     }
 }
@@ -172,4 +199,25 @@ pub(super) fn danger(b: &EnemyBrain, feet: V2, m: &MoveDef) -> Vec<Danger> {
 }
 pub(super) fn row(b: &EnemyBrain, moving: bool) -> Option<&'static str> {
     hooks(b).row(b, moving)
+}
+pub(super) fn sinks(b: &EnemyBrain) -> bool {
+    hooks(b).sinks(b)
+}
+pub(super) fn lands(b: &EnemyBrain) -> V2 {
+    hooks(b).lands(b)
+}
+pub(super) fn shut(b: &EnemyBrain) -> bool {
+    hooks(b).shut(b)
+}
+pub(super) fn scale(b: &EnemyBrain) -> f32 {
+    hooks(b).scale(b)
+}
+pub(super) fn struck(b: &mut EnemyBrain, shot: &str) {
+    hooks(b).struck(b, shot);
+}
+pub(super) fn clip(b: &EnemyBrain) -> Option<Clip> {
+    hooks(b).clip(b)
+}
+pub(super) fn posture(b: &EnemyBrain) -> Posture {
+    hooks(b).posture(b)
 }

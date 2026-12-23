@@ -78,6 +78,8 @@ pub mod ev {
     pub const REST: &str = "world_rested";
     /// Someone rested elsewhere in the world: the fallen return here too.
     pub const REST_FAR: &str = "world_rested_far";
+    /// The first win over a mini-boss, the first of a rare foe.
+    pub const MINI_REWARD: &str = "mini_reward";
     pub const FOOTSTEP_MOSS: &str = "footstep_moss";
     pub const FOOTSTEP_CRYSTAL: &str = "footstep_crystal";
     pub const FOOTSTEP_METAL: &str = "footstep_metal";
@@ -389,6 +391,38 @@ pub fn event_mix(event: &str, category: &str) -> EventMix {
             ..EventMix::sfx(-5.0, 1, 0.2)
         },
         ev::QUIVER_REFILL => EventMix::sfx(-12.0, 1, 0.12),
+        // Mini-bosses and rare foes (`tools/audiogen/build_minis.py`). Steady, bright sounds are
+        // several dB hotter than the ones made of knocks: the first arm of a pair evens them out.
+        "grist_wake" | "deadweight_wake" | "weathercock_wake" | "saltwidow_wake"
+        | "eavesdrop_wake" | "snuffer_wake" | "sevenfold_wake" => EventMix {
+            pitch_jitter: 0.02,
+            max_distance: 560.0,
+            ..EventMix::sfx(-7.0, 1, 1.0)
+        },
+        e if e.ends_with("_wake") => EventMix {
+            pitch_jitter: 0.02,
+            max_distance: 560.0,
+            ..EventMix::sfx(-3.0, 1, 1.0)
+        },
+        "wheeze_own" | "sevenfold_own" | "grist_own" | "siphon_own" | "tollbar_own"
+        | "saltwidow_own" => EventMix::sfx(-9.0, 2, 0.2),
+        e if e.ends_with("_own") => EventMix::sfx(-5.0, 2, 0.2),
+        // What an attentive player notices a rare foe by: over the ambience, under the fight.
+        "cutpurse_idle" | "stillshard_idle" | "shoalmother_idle" | "crumbcaller_idle"
+        | "cinderstoat_idle" | "glasshare_idle" => EventMix {
+            pitch_jitter: 0.03,
+            ..EventMix::sfx(-12.0, 1, 1.5)
+        },
+        e if e.ends_with("_idle") => EventMix {
+            pitch_jitter: 0.03,
+            ..EventMix::sfx(-9.0, 1, 1.5)
+        },
+        "mini_reward" => EventMix::ui(-3.0, 0.5),
+        "rare_glint" => EventMix::sfx(-14.0, 2, 0.5),
+        "mini_crystal_fall" | "mini_foundry_fall" => EventMix::sfx(-6.0, 2, 0.3),
+        e if e.starts_with("mini_") && e.ends_with("_fall") => EventMix::sfx(-3.0, 2, 0.3),
+        e if e.starts_with("mini_") => EventMix::sfx(-7.0, 2, 0.15),
+        e if e.starts_with("rare_") => EventMix::sfx(-7.0, 2, 0.1),
         _ => default_mix(category),
     }
 }
@@ -1000,6 +1034,7 @@ mod tests {
             "assayer_step",
             "assayer_throw",
             "assayer_death",
+            ev::MINI_REWARD,
             "poise_roar",
             "poise_pan",
             "poise_swing",
@@ -1009,6 +1044,9 @@ mod tests {
             "poise_whirl",
             "poise_line_snap",
             "poise_death",
+            // Mini-bosses and rare foes (theirs from the roster are checked below).
+            "mini_reward",
+            "rare_glint",
             // Ranged combat.
             ev::BOW_DRAW,
             ev::BOW_LOOSE,

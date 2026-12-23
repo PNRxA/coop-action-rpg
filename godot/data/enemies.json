@@ -783,7 +783,8 @@
       "gravity": 0.0,
       "damage": 5,
       "life": 2.4,
-      "strikable": true
+      "strikable": true,
+      "pierce": true
     },
     {
       "id": 62,
@@ -804,8 +805,9 @@
       "size": [22, 22],
       "gravity": 0.0,
       "damage": 5,
-      "life": 2.4,
-      "strikable": true
+      "life": 4.0,
+      "strikable": true,
+      "knock": 0.3
     },
     {
       "id": 64,
@@ -2266,7 +2268,7 @@
           "throw": "ferrymaster_throw"
         }
       },
-      "ai": {
+      "ai": {"mini": {"reward": "Ferryman's Due"}, 
         "windup": 0.5,
         "over_windup": 0.65,
         "throw_windup": 0.6,
@@ -2856,7 +2858,7 @@
           "throw": "assayer_throw"
         }
       },
-      "ai": {
+      "ai": {"mini": {"reward": "Weighed and Found"}, 
         "windup": 0.55,
         "step_windup": 0.6,
         "step_time": 0.34,

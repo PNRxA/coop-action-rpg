@@ -133,6 +133,15 @@ pub enum QuestEvent {
         allies: bool,
         done: bool,
     },
+    /// Beat a mini-boss (`first`: this character's first win over it), with a `Kill` of its own.
+    MiniBeaten {
+        key: String,
+        first: bool,
+    },
+    /// Caught a rare foe.
+    RareFound {
+        kind: String,
+    },
 }
 
 /// What changed, for the game to show / apply.

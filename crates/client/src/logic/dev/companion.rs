@@ -152,6 +152,9 @@ pub fn wears(e: &CosExtra, typed: &str) -> Result<(u8, u8), String> {
         return Ok((0, 1));
     }
     let id = pick(&accessories(), typed, "an accessory")?;
+    if let Some(a) = catalog().accessory_by_id(&id).filter(|a| a.found) {
+        return Ok((a.num, 1));
+    }
     let (Some(at), Some(a)) = (
         e.wears.iter().position(|w| *w == id),
         catalog().accessory_by_id(&id),
@@ -159,6 +162,14 @@ pub fn wears(e: &CosExtra, typed: &str) -> Result<(u8, u8), String> {
         return Err(format!("{} only wears {}", e.name, e.wears.join(", ")));
     };
     Ok((a.num, bond::WEAR_LEVELS[at]))
+}
+
+/// The account has found accessory `num`, if it is one of those that are found.
+pub fn find_wear(acct: &mut Account, num: u8) {
+    if let Some(a) = catalog().accessory(num).filter(|a| a.found) {
+        let key = crate::logic::cosmetic_catalog::key_wear(&a.id);
+        acct.cosmetics.insert(key);
+    }
 }
 
 /// The bond a companion has when it just reached `level`.
@@ -204,6 +215,7 @@ impl Launch {
         let colour = self.colour.as_deref().map(|c| colour(e, c)).transpose()?;
         let wears = self.wears.as_deref().map(|w| wears(e, w)).transpose()?;
         bond::grant(acct, &e.id);
+        find_wear(acct, wears.map_or(0, |(n, _)| n));
         let b = acct.companions.entry(e.id.clone()).or_default();
         if let Some(l) = self.bond {
             b.xp = xp_of(l);

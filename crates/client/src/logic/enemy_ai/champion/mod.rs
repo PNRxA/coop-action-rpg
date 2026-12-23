@@ -15,15 +15,15 @@
 
 pub mod own;
 
-mod own_deep;
-mod own_early;
-mod own_middle;
+pub mod own_deep;
+pub mod own_early;
+pub mod own_middle;
 
 use super::super::math::{Rect, V2, approach};
 use super::defs::{MiniParams, MoveDef, Own, Pattern};
 use super::{
-    Archetype, AttackId, BrainEvent, Cue, Drive, EnemyBrain, EnemyDef, Mode, Sense, projectile_def,
-    projectile_id, rouse::GRAVITY,
+    Archetype, AttackId, BrainEvent, Cue, Drive, EnemyBrain, EnemyDef, Mode, Sense, pose::Clip,
+    projectile_def, projectile_id, rouse::GRAVITY,
 };
 use crate::logic::projectile::lob_velocity;
 
@@ -31,6 +31,8 @@ use crate::logic::projectile::lob_velocity;
 const WAKE: f32 = 1.1;
 /// It gives up this long after the last of its opponents is gone.
 const LONELY: f32 = 3.0;
+/// ... and wards itself after this long without anyone in reach of its moves.
+const PATIENCE: f32 = 4.0;
 /// Further up or down than this a blow by hand doesn't reach.
 const REACH_Y: f32 = 52.0;
 /// Its shots do.
@@ -52,6 +54,8 @@ pub(crate) struct Local {
     pub a: f32,
     pub b: f32,
     pub spots: Vec<V2>,
+    /// Things that are still to come: seconds left, where.
+    pub due: Vec<(f32, V2)>,
 }
 
 /// The wire id of a pattern.
@@ -93,6 +97,20 @@ pub fn is(b: &EnemyBrain) -> bool {
 /// Awake and alive: its bar shows.
 pub fn engaged(b: &EnemyBrain) -> bool {
     is(b) && b.alive() && b.phase > 0
+}
+
+/// It found nobody it could get at for so long that it wards itself against far shots (`Chase`: `t`
+/// counts the seconds since its last move).
+pub fn warded(b: &EnemyBrain) -> bool {
+    engaged(b) && b.mode == Mode::Chase && b.t >= PATIENCE
+}
+
+/// Someone at `from` stands further from its place than it ever goes.
+pub fn out_of_reach(b: &EnemyBrain, from: V2) -> bool {
+    is(b) && {
+        let (d, leash) = (from - b.home, params(b).leash);
+        d.x.abs() >= leash || d.y.abs() >= leash
+    }
 }
 
 pub fn asleep(b: &EnemyBrain) -> bool {
@@ -143,6 +161,7 @@ pub(super) fn tick(b: &mut EnemyBrain, s: &Sense) -> Drive {
             b.t -= dt;
             if b.t <= 0.0 {
                 b.mode = Mode::Chase;
+                b.t = 0.0;
                 b.cd = 0.3;
             }
             still(b, s)
@@ -160,6 +179,7 @@ pub(super) fn tick(b: &mut EnemyBrain, s: &Sense) -> Drive {
             if b.t <= 0.0 {
                 own::recovered(b, s);
                 b.mode = Mode::Chase;
+                b.t = 0.0;
                 b.cd = b.def.ai.cooldown;
             }
             sunk(b, s)
@@ -224,9 +244,9 @@ pub(super) fn still(b: &EnemyBrain, s: &Sense) -> Drive {
     }
 }
 
-/// Spent: those that fly sink to the floor, in everybody's reach.
+/// Spent: those that fly sink to the floor, in everybody's reach (unless their own thing says not).
 fn sunk(b: &EnemyBrain, s: &Sense) -> Drive {
-    if params(b).flies && !s.on_floor {
+    if params(b).flies && !s.on_floor && own::sinks(b) {
         Drive::fly(V2::new(approach(s.vel.x, 0.0, 700.0 * s.dt), 150.0))
     } else {
         still(b, s)
@@ -246,6 +266,7 @@ fn chase(b: &mut EnemyBrain, s: &Sense, foes: &[V2]) -> Drive {
         return go_home(b, s).unwrap_or_else(|| still(b, s));
     };
     b.mode = Mode::Chase;
+    b.t += s.dt;
     b.face_toward(t.x, s.pos.x);
     if b.cd <= 0.0
         && (mp.flies || s.on_floor)
@@ -624,11 +645,30 @@ pub(super) fn rings_off(b: &EnemyBrain, knock: V2) -> bool {
 
 /// Open to blows right now (drawn in gold, extra damage).
 pub(super) fn open(b: &EnemyBrain) -> bool {
-    is(b) && b.phase > 0 && (matches!(b.mode, Mode::Recover | Mode::Stunned) || own::open(b))
+    is(b)
+        && b.phase > 0
+        && (matches!(b.mode, Mode::Recover | Mode::Stunned) && !own::shut(b) || own::open(b))
 }
 
 pub(super) fn untouchable(b: &EnemyBrain) -> bool {
     is(b) && own::untouchable(b)
+}
+
+/// How big it is right now (the Held Breath swells).
+pub fn scale(b: &EnemyBrain) -> f32 {
+    if is(b) { own::scale(b) } else { 1.0 }
+}
+
+/// Authority: somebody struck one of its shots (its key) out of the air.
+pub fn struck(b: &mut EnemyBrain, shot: &str) {
+    if engaged(b) {
+        own::struck(b, shot);
+    }
+}
+
+/// Which frames of the row its live move shows.
+pub(super) fn clip(b: &EnemyBrain) -> Clip {
+    own::clip(b).unwrap_or_default()
 }
 
 /// Damage of touching its body now: only as it leaps, rushes or plunges.
@@ -709,7 +749,7 @@ pub fn danger(b: &EnemyBrain, feet: V2) -> Vec<Danger> {
             let l = f32::from(b.facing) * m.speed * m.time;
             vec![Danger::Line(V2::new(feet.x, y), V2::new(feet.x + l, y))]
         }
-        Pattern::Vault | Pattern::Plunge => vec![Danger::Spot(b.aim)],
+        Pattern::Vault | Pattern::Plunge => vec![Danger::Spot(own::lands(b))],
         Pattern::Barrage if up => {
             let from = b.muzzle(feet);
             vec![Danger::Line(from, from + (b.aim - from) * 1.4)]
@@ -738,6 +778,25 @@ pub(super) fn windup_row(def: &EnemyDef, attack: AttackId) -> &'static str {
     m.map_or("a_windup", |m| rows(&m.anim).0)
 }
 
+/// How its body is drawn beyond the sheet.
+#[derive(Debug, Clone, Copy, PartialEq, Default)]
+pub struct Posture {
+    /// Head down, on the ceiling.
+    pub turned: bool,
+    /// Tilted about its feet by this much (radians, to the right).
+    pub tilt: f32,
+    /// Drawn facing this way whatever way it faces (0: as it faces).
+    pub side: i8,
+}
+
+pub fn posture(b: &EnemyBrain) -> Posture {
+    if is(b) && b.alive() && b.phase > 0 {
+        own::posture(b)
+    } else {
+        Posture::default()
+    }
+}
+
 pub(super) fn sprite_anim(b: &EnemyBrain, moving: bool) -> &'static str {
     if b.phase == 0 {
         return if moving { "walk" } else { "rest" };
@@ -756,3 +815,12 @@ pub(super) fn sprite_anim(b: &EnemyBrain, moving: bool) -> &'static str {
 
 #[cfg(test)]
 mod tests;
+
+#[cfg(test)]
+mod tests_early;
+
+#[cfg(test)]
+mod tests_deep;
+
+#[cfg(test)]
+mod tests_middle;

@@ -890,6 +890,14 @@ impl Game {
                     ));
                     row.add_child(&l);
                     gear.add_child(&row);
+                    // What only that piece does.
+                    if let Some(twist) = crate::logic::mini_gear::twist_line(g.def) {
+                        let mut t = Label::new_alloc();
+                        t.set_text(&format!("  {twist}"));
+                        t.set_theme_type_variation("DimLabel");
+                        t.add_theme_color_override("font_color", theme::good());
+                        gear.add_child(&t);
+                    }
                 }
             }
             Some(_) => {

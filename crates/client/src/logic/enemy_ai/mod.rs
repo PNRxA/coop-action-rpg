@@ -520,6 +520,10 @@ pub struct Sense<'a> {
     pub allies: &'a [(u32, V2)],
     /// The terrain, for the kinds that ask for it ([`EnemyDef::needs_footing`]); `None` = unknown.
     pub footing: Option<Footing<'a>>,
+    /// Rare foes: spikes they keep off.
+    pub hazards: &'a [Rect],
+    /// Sluicejaw: how high the tide round its feet stands, 0 low .. 1 high; `None`: no tide there.
+    pub water: Option<f32>,
 }
 
 /// What stands around a foe, for the kinds that care ([`Sense`] has the details).
@@ -529,6 +533,8 @@ pub struct Around<'a> {
     pub wounded: bool,
     pub allies: &'a [(u32, V2)],
     pub footing: Option<Footing<'a>>,
+    pub hazards: &'a [Rect],
+    pub water: Option<f32>,
 }
 
 impl<'a> Sense<'a> {
@@ -548,6 +554,8 @@ impl<'a> Sense<'a> {
             wounded: false,
             allies: &[],
             footing: None,
+            hazards: &[],
+            water: None,
         }
     }
 
@@ -619,6 +627,10 @@ pub enum BrainEvent {
     Heal {
         range: f32,
         pct: u8,
+    },
+    /// Rare foe: every other ordinary foe within `range` px comes to it.
+    Call {
+        range: f32,
     },
     /// Came back to life at home.
     Respawned,
@@ -878,7 +890,7 @@ impl EnemyBrain {
         if self.elite.is_elite() {
             s * (1.0 + (Self::catalog_elite().scale - 1.0) * 0.6)
         } else {
-            s
+            s * champion::scale(self)
         }
     }
 
@@ -896,7 +908,7 @@ impl EnemyBrain {
         if self.elite.is_elite() {
             Self::catalog_elite().scale
         } else {
-            1.0
+            champion::scale(self)
         }
     }
 
@@ -962,6 +974,7 @@ impl EnemyBrain {
             || (self.def.ai.boss.style == "sough" && sough::inhaling(self))
             || beacon::lamp_open(self)
             || champion::open(self)
+            || rare::open(self)
             || (matches!(
                 self.def.archetype,
                 Archetype::Ambusher | Archetype::Leaper | Archetype::Blinker
@@ -1043,6 +1056,9 @@ impl EnemyBrain {
         let dmg = self.scale_damage(self.def.attack);
         if self.def.archetype == Archetype::Champion {
             return champion::strike(self, feet).map(|r| (r, dmg, self.def.knockback));
+        }
+        if self.def.archetype == Archetype::Rare {
+            return rare::strike(self, feet).map(|r| (r, dmg, self.def.knockback));
         }
         if let Some(r) = scales::pan_rect(self) {
             return Some((r, dmg, self.def.knockback));
@@ -1444,6 +1460,15 @@ impl EnemyBrain {
         }
     }
 
+    /// Zone memory: whole and calm again (a mini-boss asleep), whatever it was in the middle of.
+    pub fn start_over(&mut self, max_hp: i32) {
+        self.max_hp = max_hp.max(1);
+        self.hp = self.max_hp;
+        self.aggro = false;
+        self.events.clear();
+        self.reset_state();
+    }
+
     /// Authority: kill silently (boss minions when the fight ends). No rewards.
     pub fn despawn(&mut self) {
         self.mark_dead();
@@ -1467,7 +1492,12 @@ impl EnemyBrain {
             self.mode = Mode::Idle;
             self.t = 0.0;
         }
-        if self.untouchable() {
+        // (A mini-boss's shell, bronze or shut door.)
+        if champion::is(self) {
+            self.mode = Mode::Stunned;
+            self.t = 1.0;
+        }
+        if self.untouchable() || rare::hidden(self) {
             self.mode = Mode::Recover;
             self.t = 1.0;
         }
@@ -1503,7 +1533,10 @@ impl EnemyBrain {
         {
             // The beam, the flood, the tip (and a hole folding shut) are functions of `t`: keep it
             // running between snapshots.
-            self.t = (self.t - dt).max(0.0);
+            // (Looking for someone to get at, a mini-boss counts up.)
+            if self.mode != Mode::Chase {
+                self.t = (self.t - dt).max(0.0);
+            }
         }
     }
 
@@ -1927,3 +1960,6 @@ mod tests_tide;
 
 #[cfg(test)]
 mod tests_dusk;
+
+#[cfg(test)]
+mod tests_rare;

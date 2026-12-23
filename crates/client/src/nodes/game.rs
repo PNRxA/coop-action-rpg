@@ -32,8 +32,10 @@ mod frontend_selftest;
 mod hints;
 mod interact;
 mod menus;
+mod mini_play;
 mod minis;
 mod monkey;
+mod named_page;
 mod pause;
 mod pilot;
 mod pilot_mini;
@@ -46,6 +48,7 @@ mod quest_log;
 mod quest_selftest;
 mod quests;
 mod ranged;
+mod rares;
 mod rpg;
 mod selftest;
 mod skills;
@@ -113,6 +116,8 @@ struct Session {
     entity_sends: u32,
     log_timer: f32,
     time: f32,
+    /// What this session's dice start from (`--seed=N`, else the clock).
+    seed: u32,
     rng: Rng,
     combat: combat::Combat,
     /// Enemy projectiles, elites, the boss fight (see `game/encounter.rs`).
@@ -345,6 +350,11 @@ impl INode for Game {
     }
 
     fn exit_tree(&mut self) {
+        if let Some(mut s) = self.session.take() {
+            // (What a mini-boss still holds of ours comes back before we save.)
+            self.minis_zone_reset(&mut s);
+            self.session = Some(s);
+        }
         self.save_character();
         self.econ_flush();
         // Every background save is on disk before the game goes.
@@ -1096,6 +1106,7 @@ impl Game {
             entity_sends: 0,
             log_timer: 0.0,
             time: 0.0,
+            seed,
             rng: Rng::new(seed),
             combat,
             enc,
@@ -1192,6 +1203,7 @@ impl Game {
             c.free();
         }
         self.combat_end(&mut s);
+        self.minis_zone_reset(&mut s);
         self.dev_session_ended();
         self.close_menu();
         self.close_pause();
@@ -1272,6 +1284,7 @@ impl Game {
         };
         // Lantern Trials: the lantern's bearer can't attack or dash.
         let input = self.trials_input(s, input);
+        Self::minis_input(s, &input);
         // Ranged weapons: attack draws and looses, the aim turns the body.
         let input = self.ranged_input(s, input);
 
@@ -1459,16 +1472,26 @@ impl Game {
         pos: V2,
     ) {
         let xp = self.scaled_kill_xp(s, xp, elite);
-        if xp > 0 {
-            godot_print!("[game] +{xp} XP from a kill");
-        }
-        // Kill XP is skill XP: split over the skills used in the fight (`game/skills.rs`).
-        self.skills_kill(s, eid, xp, enemy_level);
+        self.give_kill_xp(s, eid, xp, enemy_level);
         if pos != V2::ZERO {
             self.on_kill_loot(s, pos, kind, enemy_level, elite);
         }
         self.sync_character(s);
         self.save_character_soon();
+    }
+
+    /// Kill XP of a foe that isn't paid by the usual rule (`xp` before the zone's scaling).
+    fn grant_kill_xp(&mut self, s: &mut Session, eid: EntityId, xp: u32, enemy_level: u16) {
+        let xp = self.scaled_kill_xp(s, xp, false);
+        self.give_kill_xp(s, Some(eid), xp, enemy_level);
+    }
+
+    fn give_kill_xp(&mut self, s: &mut Session, eid: Option<EntityId>, xp: u32, enemy_level: u16) {
+        if xp > 0 {
+            godot_print!("[game] +{xp} XP from a kill");
+        }
+        // Kill XP is skill XP: split over the skills used in the fight (`game/skills.rs`).
+        self.skills_kill(s, eid, xp, enemy_level);
     }
 
     /// Pushes character stats/appearance to the avatar and (if changed) to other players.

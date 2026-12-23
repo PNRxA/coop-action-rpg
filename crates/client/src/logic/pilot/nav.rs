@@ -267,6 +267,11 @@ impl Nav {
         self.failed.clear();
     }
 
+    /// Whether the zone has any hollows (routes through them take waiting).
+    pub fn has_hollows(&self) -> bool {
+        self.c.has_hollows()
+    }
+
     /// Seconds from clock `now` until the hop `e` goes as planned: until the turning hollows on
     /// its way are as light or heavy as they were then. (Plain walking works either way.)
     pub fn wait(&self, e: &Edge, now: f64) -> f32 {

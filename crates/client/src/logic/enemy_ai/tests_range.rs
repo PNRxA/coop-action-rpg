@@ -217,6 +217,31 @@ fn every_kind_does_something_about_a_shooter_within_three_seconds() {
                 // No arrow touches it but while it lies there after coming up at someone.
                 Archetype::Burrower => assert!(o.landed <= 2 * o.attacks, "{o:?}"),
                 Archetype::Ambusher => assert_eq!(o.landed, 0, "{}", k.key),
+                // A mini-boss leaves whoever stands beyond its leash alone, and goes to sleep whole
+                // again: nothing is won from out there.
+                Archetype::Champion if from.x.abs() > k.ai.mini.as_ref().unwrap().leash => {
+                    assert!(o.through <= 25, "{} at {name}: {o:?}", k.key);
+                    for _ in 0..(12.0 / DT) as u32 {
+                        w.step(&mut b, &[from]);
+                    }
+                    assert_eq!((b.phase, b.hp), (0, b.max_hp), "{}", k.key);
+                }
+                // It rises first; whom it can't get at it wards itself against.
+                Archetype::Champion => {
+                    let t = o.acted.unwrap_or(f32::INFINITY);
+                    assert!(t <= 6.5, "{} at {name}: {o:?}", k.key);
+                    assert!(
+                        o.reached.is_some() || o.attacks > 0 || o.through <= 75,
+                        "{} at {name}: {o:?}",
+                        k.key
+                    );
+                }
+                // One runs, one stays shut, one calls the others.
+                Archetype::Rare => assert!(
+                    o.acted.is_some_and(|t| t <= 3.0) || o.through <= 25,
+                    "{} at {name}: {o:?}",
+                    k.key
+                ),
                 _ => {
                     let t = o.acted.unwrap_or(f32::INFINITY);
                     assert!(t <= 3.0, "{} at {name}: {o:?}", k.key);
@@ -477,7 +502,7 @@ fn close_hits_behave_exactly_as_before() {
                 assert_eq!((wa.pos, wa.vel), (wb.pos, wb.vel));
                 assert!(!b.roused() && b.sight() == k.aggro && b.reach() == k.ai.range);
                 assert!(b.chase_speed() == k.chase_speed && !b.guarding());
-                assert!(k.is_boss() || (b.phase, b.wire().meter) == (0, 0));
+                assert!(!b.is_ordinary() || (b.phase, b.wire().meter) == (0, 0));
             }
         }
     }
