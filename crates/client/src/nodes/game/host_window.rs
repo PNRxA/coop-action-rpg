@@ -10,10 +10,10 @@ use godot::builtin::Side;
 use godot::classes::control::{FocusMode, LayoutPreset, SizeFlags};
 use godot::classes::scroll_container::ScrollMode;
 use godot::classes::{
-    Button, CenterContainer, CheckBox, ColorRect, Control, DisplayServer, HBoxContainer, Label,
-    PanelContainer, ScrollContainer, StyleBoxEmpty, VBoxContainer,
+    Button, CenterContainer, CheckBox, ColorRect, Control, DisplayServer, HBoxContainer, Input,
+    Label, PanelContainer, ScrollContainer, StyleBoxEmpty, VBoxContainer,
 };
-use godot::global::{HorizontalAlignment, VerticalAlignment};
+use godot::global::{HorizontalAlignment, MouseButton, VerticalAlignment};
 use godot::prelude::*;
 
 use super::coop::hint_line;
@@ -389,7 +389,7 @@ impl Game {
 
     /// Keys while the window is open.
     pub(super) fn host_window_keys(&mut self, s: &mut Session) {
-        let party = godot::classes::Input::singleton().is_action_just_pressed("party");
+        let party = Input::singleton().is_action_just_pressed("party");
         if !hands::back() && !party {
             return;
         }
@@ -420,7 +420,9 @@ impl Game {
         }
         self.host_window_seats(s, dt);
         s.coop.friends.look_t -= dt;
-        if s.coop.friends.look_t <= 0.0 {
+        // (A window made anew between press and release would lose the click: it waits for that.)
+        let clicking = Input::singleton().is_mouse_button_pressed(MouseButton::LEFT);
+        if s.coop.friends.look_t <= 0.0 && !clicking {
             s.coop.friends.look_t = LOOK_EVERY;
             self.host_window_look(s, false);
             self.party_window_look(s);

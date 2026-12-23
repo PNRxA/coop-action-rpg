@@ -312,6 +312,13 @@ impl InputScript {
                 }
                 None => godot_print!("[input] clickon '{text}': nothing visible shows that text"),
             },
+            Step::MouseOn(text) => match self.find_control(&text) {
+                Some((path, at)) => {
+                    godot_print!("[input] mouseon '{text}': {path} at {at:?}");
+                    self.mouse_move(at);
+                }
+                None => godot_print!("[input] mouseon '{text}': nothing visible shows that text"),
+            },
             Step::Wheel(n) => {
                 godot_print!("[input] wheel {n}");
                 let b = if n < 0 {

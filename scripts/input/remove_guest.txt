@@ -30,9 +30,13 @@ waitfor The code is new: tell the others.
 wait 0.3
 check removed
 log removed Bryn
-waitfor Dee
-wait 0.5
-clickon Close to new guests
+# (Pressed while somebody comes in, which makes the window anew: the click still counts.)
+mouseon Close to new guests
+wait 0.1
+mousedown
+waitfor Dee joined
+wait 0.6
+mouseup
 waitfor Nobody new comes in.
 wait 0.3
 check closed

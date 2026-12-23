@@ -28,6 +28,7 @@
 //! mouse 320 180           # move the mouse to a point of the 640x360 view
 //! click 320 180           # left click there (`click 320 180 2`: right button)
 //! mousedown / mouseup     # press / release the left button at the cursor (then `mouse` drags)
+//! mouseon Resume          # move the mouse there (for `mousedown`, `mouseup`)
 //! clickon Resume          # left click the middle of the visible button / control with
 //!                         # that text (logs what it hit, or that nothing matched)
 //! waitfor Bryn joined     # wait until something visible has that in its text (60 s at most,
@@ -72,6 +73,7 @@ pub enum Step {
     MouseHold(bool),
     /// Click the visible control showing this text.
     ClickOn(String),
+    MouseOn(String),
     /// Mouse wheel steps at the cursor (negative = up).
     Wheel(i32),
     /// Wait until a visible control has this in its text, at most so many seconds.
@@ -140,6 +142,7 @@ pub fn parse(text: &str) -> Result<Vec<Step>, String> {
             "mousedown" => Step::MouseHold(true),
             "mouseup" => Step::MouseHold(false),
             "clickon" => Step::ClickOn(rest.to_owned()),
+            "mouseon" => Step::MouseOn(rest.to_owned()),
             "wheel" => Step::Wheel(num(0, None)? as i32),
             "check" => Step::Check(if rest.is_empty() {
                 "screen".into()
@@ -178,7 +181,7 @@ mod tests {
         let s = parse(
             "# hi\nwait 1.5\nkey Enter\nkey D 1.2 # hold\ndown Space\nup Space\npad 0\npad 1 0.5\n\
              paddown 9\npadup 9\naxis 0 -1 0.8\naxis 1 1\naxisto 4 1.0\nlayout Left hand (keys)\noption wheel\ntype Hello there\nshot title screen\n\
-             focus\nstate a b\nlog hi there\nmouse 10 20\nclick 1 2\nclick 3 4 2\nmousedown\nmouseup\nclickon Play now\n\
+             focus\nstate a b\nlog hi there\nmouse 10 20\nclick 1 2\nclick 3 4 2\nmousedown\nmouseup\nclickon Play now\nmouseon Play now\n\
              waitfor Bryn is in\ntypefile /tmp/code\n\
              wheel -2\ncheck pause\nquit\n",
         )
@@ -211,6 +214,7 @@ mod tests {
                 Step::MouseHold(true),
                 Step::MouseHold(false),
                 Step::ClickOn("Play now".into()),
+                Step::MouseOn("Play now".into()),
                 Step::WaitFor("Bryn is in".into(), WAIT_FOR_SECS),
                 Step::TypeFile("/tmp/code".into()),
                 Step::Wheel(-2),
