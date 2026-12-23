@@ -7,6 +7,7 @@ use coop_protocol::EntityId;
 use godot::prelude::*;
 
 use super::{Game, Session};
+use crate::logic::audio::ev;
 use crate::logic::balance::balance;
 use crate::logic::enemy_ai::{Archetype, EnemyBrain, champion, enemy_def};
 use crate::logic::math::V2;
@@ -15,9 +16,6 @@ use crate::logic::quests::QuestEvent;
 use crate::nodes::audio;
 use crate::nodes::theme;
 use crate::nodes::world_map::{self, MiniMark};
-
-/// Its sound when a reward that comes only once is won.
-const FANFARE: &str = "mini_reward";
 
 /// Whether a mini-boss fights: awake, or (those with a brain of their own) struck and after someone.
 fn fights(b: &EnemyBrain, threatens: bool) -> bool {
@@ -202,7 +200,7 @@ impl Game {
             return;
         }
         let what = got.what.unwrap_or_default();
-        audio::play(FANFARE);
+        audio::play(ev::MINI_REWARD);
         let head = if rare {
             format!("Caught: {name}")
         } else {

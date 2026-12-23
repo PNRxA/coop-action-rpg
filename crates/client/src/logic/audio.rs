@@ -78,6 +78,8 @@ pub mod ev {
     pub const REST: &str = "world_rested";
     /// Someone rested elsewhere in the world: the fallen return here too.
     pub const REST_FAR: &str = "world_rested_far";
+    /// The first win over a mini-boss, the first of a rare foe.
+    pub const MINI_REWARD: &str = "mini_reward";
     pub const FOOTSTEP_MOSS: &str = "footstep_moss";
     pub const FOOTSTEP_CRYSTAL: &str = "footstep_crystal";
     pub const FOOTSTEP_METAL: &str = "footstep_metal";
@@ -1000,6 +1002,7 @@ mod tests {
             "assayer_step",
             "assayer_throw",
             "assayer_death",
+            ev::MINI_REWARD,
             "poise_roar",
             "poise_pan",
             "poise_swing",
