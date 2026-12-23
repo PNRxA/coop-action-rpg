@@ -62,7 +62,7 @@ one() {
   esac
   # shellcheck disable=SC2086
   timeout 1800 "$GODOT" --headless --fixed-fps 60 --path godot --quit-after 400000 -- \
-    --solo --zone="$ZONE" "${P[@]}" ${EXTRA:-} --profile=m >"$L" 2>&1
+    --solo --zone="$ZONE" "${P[@]}" --elite-seed=0 ${EXTRA:-} --profile=m >"$L" 2>&1
   python3 scripts/ranged_report.py row "$Z" "$LV" "$W" "$SEED" "$L" | tee -a "$OUT/runs.tsv"
   rm -rf "$D"
 }

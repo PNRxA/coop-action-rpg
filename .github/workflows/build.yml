@@ -1,7 +1,7 @@
 # Packaged builds: the game for Windows / Linux / macOS and the relay server binaries.
 #
-# - push to main:      Linux + Windows + macOS
-# - workflow_dispatch: the same three
+# - push to main:      Linux + Windows (no macOS: its runners are scarce and held builds up)
+# - workflow_dispatch: Linux + Windows + macOS
 # - tag v*:            all three, attached to a GitHub Release for the tag
 #
 # Layout:
@@ -49,10 +49,11 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        target:
-          - { platform: linux-x86_64, os: ubuntu-22.04 }
-          - { platform: windows-x86_64, os: windows-latest }
-          - { platform: macos-universal, os: macos-latest }
+        # macOS on tags and manual runs only, not on pushes to main.
+        target: >-
+          ${{ fromJSON(github.ref == 'refs/heads/main' && github.event_name == 'push'
+          && '[{"platform":"linux-x86_64","os":"ubuntu-22.04"},{"platform":"windows-x86_64","os":"windows-latest"}]'
+          || '[{"platform":"linux-x86_64","os":"ubuntu-22.04"},{"platform":"windows-x86_64","os":"windows-latest"},{"platform":"macos-universal","os":"macos-latest"}]') }}
     # Linux builds on 22.04 on purpose: the .so and the server then only need glibc 2.35, so
     # they run on older distros (Ubuntu 22.04, Debian 12, SteamOS) as well as new ones.
     defaults:

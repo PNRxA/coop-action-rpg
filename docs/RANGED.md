@@ -222,7 +222,7 @@ Weapon looks: variants 33-56 of the `weapon` layer, class = `[bow, arbalest, sli
 Tidewrought (V), 48-50 Mossbound, 51-53 Geode (cosmetic skins),
 54-56 Starhung (VI).
 
-Items: 131-133 tier I (Withy Bow, Millwright's Arbalest, Drover's Sling), 134-136 training weapons,
+Items: 131-133 tier I (Withy Bow, Millwright's Arbalest, Drover's Sling), 134-136 training weapons (one of them free from Wick),
 1451-1453 Tempered, 1454-1456 Cinderforged, 1457-1459 Galeborn, 1460-1462 Tidewrought, 1463-1465 Starhung (order bow,
 arbalest, sling).
 

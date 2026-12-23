@@ -7,6 +7,7 @@
 //!
 //! - `--pilot-until=<quest>`: over once that quest is done (else after SECS of game time).
 //! - `--story-side=a,b`: side quests it takes when offered (default `candle_ends`).
+//! - `--story-gift=bow`: takes that kind off Wick's rack when he offers (else: "Let me think").
 //! - `--story-shots=DIR`: a picture every 10 s.
 //!
 //! Logs `[story] ...`, `[notice] ...` (`nodes/notices.rs`) and `[story-ui] ...` (the layout check,
@@ -18,12 +19,13 @@ use godot::prelude::*;
 
 use super::menus::Tab;
 use super::{Game, Session};
-use crate::logic::items::ItemKind;
+use crate::logic::items::{DefId, ItemKind};
 use crate::logic::math::V2;
 use crate::logic::pilot::nav::Nav;
 use crate::logic::pilot::{Fight, Keys, Order, View};
 use crate::logic::quests::data::{Action, DiscoverWhat, ObjKind, OpenScreen};
 use crate::logic::quests::quests;
+use crate::logic::skills::data::class_key;
 use crate::logic::zone::{ObjKind as ZObj, Side, Station, TILE};
 use crate::nodes::monkey::MonkeyInput;
 use crate::nodes::{notices, ui_check};
@@ -47,6 +49,9 @@ pub(super) struct Story {
     secs: f32,
     until: Option<String>,
     side: Vec<String>,
+    /// The training weapon it wants of Wick; seconds since the last key at his rack.
+    gift: Option<DefId>,
+    rack_t: f32,
     shots: Option<String>,
     shot_every: f64,
     t: f32,
@@ -110,11 +115,21 @@ fn pulse(t: f32, period: f32) -> bool {
 impl Story {
     pub fn from_args() -> Option<Self> {
         let v = arg("--pilot-story")?;
+        let gift = arg("--story-gift=").and_then(|v| {
+            let mut rack = crate::logic::gift::rack().into_iter();
+            let found = rack.find(|d| d.weapon_class().is_some_and(|c| class_key(c) == v));
+            if found.is_none() {
+                godot_error!("[story] no `{v}` on the rack");
+            }
+            found.map(|d| d.id)
+        });
         let side = arg("--story-side=").unwrap_or_else(|| "candle_ends".into());
         Some(Self {
             secs: v.trim_start_matches('=').parse().unwrap_or(600.0),
             until: arg("--pilot-until="),
             side: side.split(',').map(str::to_owned).collect(),
+            gift,
+            rack_t: 0.0,
             shots: arg("--story-shots="),
             shot_every: 0.0,
             t: 0.0,
@@ -259,7 +274,8 @@ impl Game {
             .filter(|q| !self.character.quests.is_active(q) && !self.character.quests.is_done(q))
             .cloned()
             .collect();
-        let (text, sel, n, offer) = s.quests.dialogue_view(&want)?;
+        let talk = s.quests.dialogue_view(&want)?;
+        let (text, sel, n) = (talk.text, talk.sel, talk.choices);
         if st.read.0 != text {
             st.read = (text.clone(), 0.0);
         }
@@ -272,7 +288,13 @@ impl Game {
             return Some(Act::Keys(k));
         }
         // The offer, else the first choice (a station's keeper: it opens the station).
-        let pick = offer.unwrap_or(0);
+        // Wick's rack only for the weapon it came for.
+        let pick = match (talk.offer, talk.rack) {
+            (Some(i), _) => i,
+            (None, Some(i)) if self.story_gift(st).is_some() => i,
+            (None, Some(0)) => 1.min(n.saturating_sub(1)),
+            _ => 0,
+        };
         if n > 0 && sel != pick {
             k.down = sel < pick;
             k.up = sel > pick;
@@ -280,6 +302,36 @@ impl Game {
             k.jump = true;
         }
         Some(Act::Keys(k))
+    }
+
+    /// The training weapon it still wants of Wick.
+    fn story_gift(&self, st: &Story) -> Option<DefId> {
+        st.gift
+            .filter(|_| self.character.quests.training_weapon.is_none())
+    }
+
+    pub(super) fn story_wants_rack(&self) -> bool {
+        let story = self.pilot.as_ref().and_then(|p| p.story.as_ref());
+        story.is_some_and(|st| self.story_gift(st).is_some())
+    }
+
+    /// At Wick's rack: looks it over, walks down the list, takes the one it came for.
+    fn story_rack(&self, st: &mut Story, want: DefId, at: Option<DefId>, chosen: bool) {
+        if st.rack_t == 0.0 {
+            // (Reads for a while first.)
+            st.rack_t = -3.0;
+        }
+        st.rack_t += 1.0 / 60.0;
+        if st.rack_t < 0.35 {
+            return;
+        }
+        st.rack_t = 0.01;
+        self.story_ui(st, "rack");
+        st.tap(if chosen || at == Some(want) {
+            "ui_accept"
+        } else {
+            "ui_down"
+        });
     }
 
     /// The next thing the tracker asks for.
@@ -821,7 +873,12 @@ impl Game {
         let Some(mut st) = self.pilot.as_mut().and_then(|p| p.story.take()) else {
             return;
         };
-        if let Some(tab) = self.rpg.menu.as_ref().map(|m| m.tab) {
+        if let Some((at, chosen)) = self.station_rack_view() {
+            st.release();
+            if let Some(want) = self.story_gift(&st) {
+                self.story_rack(&mut st, want, at, chosen);
+            }
+        } else if let Some(tab) = self.rpg.menu.as_ref().map(|m| m.tab) {
             let dt = 1.0 / 60.0;
             st.release();
             if st.menu_t == 0.0 {

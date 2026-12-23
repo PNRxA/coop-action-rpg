@@ -1,7 +1,7 @@
 # Smoke stage "wardrobe": the dressing room driven with real key events: character menu ->
 # Wardrobe tab -> dressing room -> pick two hairstyles, move through the dye controls, switch
 # tabs, Done (Esc keeps the look). Run windowed for screenshots:
-#   xvfb-run -a godot --rendering-driver opengl3 --path godot -- \
+#   xvfb-run -a godot --rendering-driver opengl3 --path godot -- --name=Ash \
 #     --input-script=scripts/input/wardrobe.txt --input-shots=/tmp/wardrobe
 wait 2.0
 key Enter            # Play
