@@ -115,7 +115,7 @@ gets "That is a server address" and a button that opens the address page with it
 **C. Host online.** The waiting dialog: "Opening your world..." (folder, server, join own world: well under a second), then
 the game starts. Going online happens in play and never holds up the host.
 
-**D. Hosting window**, in play (240 wide; 252x201 with seven guests), from a last row in the Party window ("Friends join with
+**D. Hosting window**, in play (240 wide; 252x201 with seven guests, before the switch below them was added), from a last row in the Party window ("Friends join with
 7K3M-QX9D"). Not in the pause menu: online it has room for two more rows, and the accessibility work takes them.
 
 ```text
@@ -124,6 +124,7 @@ the game starts. Going online happens in play and never holds up the host.
  [ Copy code ]
  Bryn     direct   23 ms   [Remove]
  Cass     relayed  61 ms   [Remove]
+ [ ] Close to new guests
  [ Stop hosting ]  [ Close ]
 ```
 
@@ -256,7 +257,7 @@ relayed ones are lost after 30 s, and nobody new gets in; when it is back the ol
 | **The Lilypad server** | Both internet addresses, the game's name and version, codes, who plays with whom, when and how much. Passing on, it sees no content. But whoever *runs* it could pose as host to the guest and as guest to the host, and then read and change everything, passwords included: the code is all that is checked, and the server knows it. It has to be run by somebody the players trust |
 | **The router** | Is asked for a port by UPnP / NAT-PMP |
 | **A stranger** | Codes have 40 bits and come from a keyed hash; tries are limited per address and in all. Finding any one of 100 open games takes years |
-| **A hostile guest** | Reaches the guest door only. Can take every free place (three from one computer, tested), spoil the world's chest, levers and foes, and be removed, for good with a new code. Any header they send (`X-Forwarded-For`) is worth nothing: our server reads none, and must never do so on this door. Limits above |
+| **A hostile guest** | Reaches the guest door only. Can take every free place (one computer can be many guests, tested), spoil the world's chest, levers and foes, and be removed, for good with a new code. Any header they send (`X-Forwarded-For`) is worth nothing: our server reads none, and must never do so on this door. Limits above |
 | **A hostile host** | Runs the server, so whatever a server can do. Hence on the client: messages at most 1 MB (today 64 MB), items checked on arrival (affixes, values, level: today absurd ones are saved), at most 16 open requests *per world* rather than in all, and developer commands of others ignored by default when hosting or joining by code (today on) |
 
 ## Tests
@@ -284,4 +285,23 @@ It builds on the accessibility branch, which rewrites the same screens and bring
 
 ## The library
 
-To be filled in: builds per platform, size, new crates, licences, threads (being measured).
+Reviewed at 0.1.0 (`ad128bf`), the difference to 0.1.1 (`b6ca441`) read and tested. **Depend on `rev = "b6ca441..."` or later, never on 0.1.0**: there a guest that did not read the answer to its hello kept its
+place until hosting ended (reproduced; with 0.1.1 the place is free after 10 s). Builds were measured with 0.1.0, whose dependencies are the same.
+
+| | |
+| --- | --- |
+| Linux | Builds with Rust 1.97, type-checks with 1.94; all 43 tests of 0.1.1 pass. A test inside our client went host → code → join → WebSocket |
+| Windows | Our client with server and library builds and links (GNU). MSVC: Rust code checked only |
+| macOS | Rust code checked only: the library for both processors, our client for Intel. Its CI has macOS too; its run for 0.1.1 was still waiting. It needs 10.14 or 11.0, our Intel build says 10.12: raise it |
+| Not run | Anything on Windows or macOS, or inside Godot. A trial run of `build.yml` comes first in step 3 |
+| Size | Client library on Linux 20.5 → 34.5 MB, zipped 7.6 → 13.0 MB (of which our server 0.6). Dedicated server 4.2 → 19.5 MB, zipped 1.8 → 7.8: there behind a cargo feature |
+| Crates | 92 → 285 on Linux. No version of ours changes. `ring` stays the only crypto. About 60 % more compile time |
+| Licences | The library MIT. New ones permissive (MIT, Apache, Unicode, BSD, Zlib). Many want their notice shipped, some that we have today as well, and the game ships none: `THIRD_PARTY.txt` in the packages |
+| Known holes | None (`cargo audit`); one more unmaintained crate (chrono) |
+| Running | 2 threads and a few that come and go, some 25 MB in a debug build, next to no CPU when idle. 80 rounds of hosting and joining leave no memory or socket behind; the threads are gone 32 ms after dropping it |
+| Quitting | `shut_down` tells guests in 30 ms. Without it they wait 32 s |
+| Slow lines | Up to 9 MB lie in the tunnel before our server notices a slow reader, so "newest state wins" works less well than on a plain connection. To be measured with a slow relay |
+
+**To try by hand before a release**: whether Windows' firewall asks something when hosting or joining, and whether macOS asks about the local network (the library looks for the router with UPnP).
+
+**Wishes to the library** (none blocks us): the host's key on both sides (`Hosting`, `Joining`), so that our login proof can cover it and not even the Lilypad server could stand in between; UPnP as a switch of its own.
