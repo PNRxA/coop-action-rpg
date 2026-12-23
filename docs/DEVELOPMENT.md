@@ -258,7 +258,7 @@ the idle caps, and fails if a number leaves the bounds in the `sim` block of
   also on macOS (a universal library; left out of pushes because its runners are scarce), exports
   every platform from Linux, smoke-tests the exported Linux build (smoke stage `export`), and
   uploads `coop-action-rpg-<platform>.zip` and `coop-server-<platform>.zip` as artifacts. Tags and
-  manual runs also run the tests (`ci.yml`, as on a push) and check the six zips. Platforms:
+  manual runs also run the tests (`ci.yml`, as on a push) and check the zips. Platforms:
   `linux-x86_64`, `windows-x86_64`, `macos-universal`. Nothing is signed.
 
 ## Releasing
@@ -272,23 +272,27 @@ The version is `version` under `[workspace.package]` in `Cargo.toml`. The title 
    and `project.godot`; commit and push them. Only plain `X.Y.Z` works.
 2. GitHub, *Actions*, *Build*, *Run workflow*: branch `main`, tick *Publish this version as a
    release*, *Run workflow*. Without the tick it is a trial: everything but the release.
-3. When the run is green, the release is on the Releases page, with the six zips.
+3. The release appears on the Releases page as soon as the tests and the Windows and Linux builds
+   have passed, with their four zips. The two macOS zips are added later in the same run, and the
+   release's text then says so. A green run means that everything is there.
 
 It refuses at once if the run is not on `main`, or if the tag or the release exists already, and
-publishes nothing unless every test and build succeeded.
+publishes nothing unless every test and the Windows and Linux builds succeeded.
 
-- **A job failed or never got a runner**: *Re-run failed jobs* on the run's page goes on from there
+- **Only macOS failed**: the release is out and stays as it is, the run is red. *Re-run failed jobs*
+  tries macOS alone. It may also come after a newer release: the files go to their own version.
+- **Another job failed or never got a runner**: *Re-run failed jobs* on the run's page goes on from there
   (within 14 days, while the finished zips are kept). A real bug needs a fix on `main` and a new run.
 - **"Resource not accessible by integration"** in the last job: GitHub does not let a workflow tag a
   commit that changes `.github/workflows/` once `main` has moved past it. Start a new run on the
   newer `main`, or push the tag by hand.
 - **By hand**: pushing a tag `vX.Y.Z`, or creating a release with a new one on GitHub, runs the same
-  tests and builds and then attaches the zips. The tag has to match the version.
+  tests and builds and then attaches the zips, macOS last. The tag has to match the version.
 - A change of `PROTOCOL_VERSION` means that all players and the server update together; the
   release notes say which protocol a release speaks (`scripts/release.py`, `notes`).
 
 macOS is built on `macos-15-intel`, with the Apple Silicon half cross-compiled: `macos-latest`
-(arm64) often had no runner to give. GitHub ends that image in autumn 2027.
+(arm64) often had no runner to give. Nothing else waits for it. GitHub ends that image in autumn 2027.
 
 ## Packaging locally
 

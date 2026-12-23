@@ -10,19 +10,20 @@
 # Layout:
 #   plan     the version (scripts/release.py), and whether it can be published
 #   tests    ci.yml, not on pushes to main (CI runs there by itself)
-#   native   (one runner per OS) builds the Rust extension (release) and coop-server natively.
-#   export   (ubuntu) downloads Godot + export templates once (cached) and exports every
-#            platform from Linux using the native libraries, then runs the exported Linux build
-#            headless as a smoke test.
-#   packages (not on pushes to main) checks the six zips and shows the release notes
-#   release  (publishing only) creates the release with them.
+#   native, export      Linux and Windows: the Rust extension (release) and coop-server, one
+#                       runner per OS; then every game from Linux with Godot + export templates
+#                       (cached), and the exported Linux build headless as a smoke test
+#   packages, release   check those four zips; publishing only: create the release with them
+#   macos-*             the same for macOS, on its own: nothing above waits for it. Its two zips
+#                       are added to the release when they are ready.
+# (`&name` / `*name` are YAML anchors: the macOS jobs reuse the steps of the others.)
 #
 # Artifacts (each a single .zip, uploaded without re-zipping):
 #   coop-action-rpg-<platform>.zip   the game (folder with executable + .pck + library; .app on macOS)
 #   coop-server-<platform>.zip       the relay server binary
 # Platforms: linux-x86_64, windows-x86_64, macos-universal.
 #
-# No signing: nothing here needs secrets beyond the default GITHUB_TOKEN (release job only).
+# No signing: nothing here needs secrets beyond the default GITHUB_TOKEN (release jobs only).
 name: Build
 
 on:
@@ -42,10 +43,10 @@ permissions:
   contents: read
 
 concurrency:
-  # Runs started with `publish` go one after the other, a tag has a group of its own, and nothing
-  # cancels either half-way (the release job is never in two runs at once). Superseded pushes to
-  # main and trials may be cancelled.
-  group: build-${{ inputs.publish && 'publish' || github.ref }}
+  # Publishing runs have a group of their own each, so nothing cancels them and a late macOS build
+  # holds up no other release; only their publishing jobs take turns. Superseded pushes to main
+  # and trials may be cancelled.
+  group: build-${{ (inputs.publish || github.event_name == 'push' && startsWith(github.ref, 'refs/tags/')) && github.run_id || github.ref }}
   cancel-in-progress: ${{ !inputs.publish && !startsWith(github.ref, 'refs/tags/') }}
 
 env:
@@ -90,22 +91,18 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # macOS on tags and manual runs only, not on pushes to main. On Intel runners, with the
-        # Apple Silicon half cross-compiled: about one job in four on macos-latest (arm64) never
-        # got a runner. GitHub ends macos-15-intel in autumn 2027; macos-latest works as well.
-        target: >-
-          ${{ fromJSON(github.ref == 'refs/heads/main' && github.event_name == 'push'
-          && '[{"platform":"linux-x86_64","os":"ubuntu-22.04"},{"platform":"windows-x86_64","os":"windows-latest"}]'
-          || '[{"platform":"linux-x86_64","os":"ubuntu-22.04"},{"platform":"windows-x86_64","os":"windows-latest"},{"platform":"macos-universal","os":"macos-15-intel"}]') }}
+        target:
+          - { platform: linux-x86_64, os: ubuntu-22.04 }
+          - { platform: windows-x86_64, os: windows-latest }
     # Linux builds on 22.04 on purpose: the .so and the server then only need glibc 2.35, so
     # they run on older distros (Ubuntu 22.04, Debian 12, SteamOS) as well as new ones.
-    defaults:
+    defaults: &bash
       run:
         shell: bash
-    env:
+    env: &native-env
       PLATFORM: ${{ matrix.target.platform }}
       VERSION: ${{ needs.plan.outputs.version }}
-    steps:
+    steps: &native-steps
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
@@ -207,27 +204,29 @@ jobs:
     defaults:
       run:
         shell: bash
-    env:
+    env: &export-env
       GODOT_DIR: ${{ github.workspace }}/../godot-editor
     steps:
-      - name: Checkout
+      - &checkout
+        name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Download extension libraries
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          pattern: native-*
+          pattern: native-*-x86_64
           path: natives
 
-      - name: Put libraries where coop_client.gdextension expects them (target/release)
+      - &put-libraries
+        name: Put libraries where coop_client.gdextension expects them (target/release)
         run: |
           set -euxo pipefail
           mkdir -p target/release
           find natives -type f -print -exec cp {} target/release/ \;
           ls -la target/release
-          echo "HAS_MACOS=$([[ -f target/release/libcoop_client.dylib ]] && echo true || echo false)" >> "$GITHUB_ENV"
 
-      - name: Cache Godot editor + export templates
+      - &cache-godot
+        name: Cache Godot editor + export templates
         id: godot-cache
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
@@ -236,7 +235,8 @@ jobs:
             ~/.local/share/godot/export_templates/${{ env.GODOT_TEMPLATES_VERSION }}
           key: godot-${{ env.GODOT_VERSION }}-editor-templates-linux-win-mac-v1
 
-      - name: Download Godot editor + export templates
+      - &download-godot
+        name: Download Godot editor + export templates
         if: steps.godot-cache.outputs.cache-hit != 'true'
         run: |
           set -euxo pipefail
@@ -258,7 +258,8 @@ jobs:
           rm -rf "$RUNNER_TEMP/templates.tpz" "$RUNNER_TEMP/tpl" "$RUNNER_TEMP/godot.zip"
           ls -la "$GODOT_DIR" "$tdir"
 
-      - name: Locate Godot
+      - &locate-godot
+        name: Locate Godot
         run: |
           set -euxo pipefail
           GODOT="$GODOT_DIR/Godot_v${GODOT_VERSION}-stable_linux.x86_64"
@@ -282,10 +283,6 @@ jobs:
       - name: Export Windows
         run: scripts/export.sh windows-x86_64
 
-      - name: Export macOS
-        if: env.HAS_MACOS == 'true'
-        run: scripts/export.sh macos-universal
-
       - name: Upload Linux build
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -301,17 +298,6 @@ jobs:
         with:
           name: coop-action-rpg-windows-x86_64.zip
           path: dist/coop-action-rpg-windows-x86_64.zip
-          overwrite: true
-          archive: false
-          if-no-files-found: error
-          retention-days: 14
-
-      - name: Upload macOS build
-        if: env.HAS_MACOS == 'true'
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: coop-action-rpg-macos-universal.zip
-          path: dist/coop-action-rpg-macos-universal.zip
           overwrite: true
           archive: false
           if-no-files-found: error
@@ -337,13 +323,13 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
-      - name: Checkout
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - *checkout
 
-      - name: Download builds
+      - &download-builds
+        name: Download builds
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          pattern: coop-*
+          pattern: coop-*-x86_64.zip
           path: packages
           # The artifacts are already .zip files (uploaded with archive: false): keep them.
           skip-decompress: true
@@ -363,19 +349,113 @@ jobs:
     permissions:
       contents: write # to create the release and its tag
     steps:
-      - name: Checkout
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
+      - *checkout
 
-      - name: Download builds
-        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with:
-          pattern: coop-*
-          path: packages
-          skip-decompress: true
+      - *download-builds
 
-      - name: Create the release with all files (a pushed tag's existing release gets them added)
+      - name: Create the release with its files (a pushed tag's existing release gets them added)
         env:
           GH_TOKEN: ${{ github.token }}
         run: python3 scripts/release.py publish packages
+
+  # macOS, on tags and manual runs only. No job above may need one of these.
+  macos-native:
+    name: macOS native
+    needs: plan
+    if: github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/')
+    runs-on: ${{ matrix.target.os }}
+    timeout-minutes: 90
+    strategy:
+      matrix:
+        # An Intel runner, with the Apple Silicon half cross-compiled: about one job in four on
+        # macos-latest (arm64) never got a runner. It is slower, and GitHub ends it in autumn
+        # 2027; macos-latest works as well.
+        target:
+          - { platform: macos-universal, os: macos-15-intel }
+    defaults: *bash
+    env: *native-env
+    steps: *native-steps
+
+  macos-export:
+    name: macOS export and check
+    # `native` for its Linux library: the exporting Godot runs on Linux and has to load it.
+    needs: [plan, native, macos-native]
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    defaults: *bash
+    env: *export-env
+    steps:
+      - *checkout
+
+      - name: Download extension libraries
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: native-*
+          path: natives
+
+      - *put-libraries
+
+      - *cache-godot
+
+      - *download-godot
+
+      - *locate-godot
+
+      - name: Export macOS
+        run: scripts/export.sh macos-universal
+
+      - name: Upload macOS build
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: coop-action-rpg-macos-universal.zip
+          path: dist/coop-action-rpg-macos-universal.zip
+          overwrite: true
+          archive: false
+          if-no-files-found: error
+          retention-days: 14
+
+      - &download-macos-builds
+        name: Download builds
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: coop-*-macos-universal.zip
+          path: packages
+          skip-decompress: true
+
+      - name: Check both macOS zips
+        run: python3 scripts/release.py packages packages macos
+
+      - name: Upload export logs (on failure)
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: export-logs-macos
+          overwrite: true
+          path: |
+            dist/logs/
+            godot/.godot/extension_list.cfg
+          include-hidden-files: true
+          if-no-files-found: warn
+          retention-days: 7
+
+  macos-release:
+    name: Add macOS to the release
+    needs: [plan, release, macos-export]
+    if: needs.plan.outputs.publish == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    # Per version: it only touches the release of its own version.
+    concurrency:
+      group: release-macos-${{ needs.plan.outputs.version }}
+      cancel-in-progress: false
+    permissions:
+      contents: write # to add files to the release and correct its text
+    steps:
+      - *checkout
+
+      - *download-macos-builds
+
+      - name: Add the macOS zips, correct the release's text
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 scripts/release.py publish packages macos

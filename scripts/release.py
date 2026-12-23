@@ -7,8 +7,12 @@
 
 In the Build workflow:
   scripts/release.py plan            what this run may publish; refuses what can't be released
-  scripts/release.py packages DIR    check the six zips in DIR, print the release notes
+  scripts/release.py packages DIR    check the Linux and Windows zips in DIR, print the notes
   scripts/release.py publish DIR     create the release with them (or add them, for a pushed tag)
+  scripts/release.py packages DIR macos
+  scripts/release.py publish DIR macos
+                                     the same for the two macOS zips, which come later: they are
+                                     added to the release that is there, and its text corrected
 
 Tests: python3 scripts/test_release.py
 """
@@ -24,8 +28,21 @@ from pathlib import Path
 
 ROOT = Path(os.environ.get("RELEASE_ROOT") or Path(__file__).resolve().parent.parent)
 CRATES = ("coop-client", "coop-protocol", "coop-server")
-PLATFORMS = ("linux-x86_64", "macos-universal", "windows-x86_64")
-ZIPS = sorted(f"{kind}-{p}.zip" for kind in ("coop-action-rpg", "coop-server") for p in PLATFORMS)
+ZIPS = {
+    part: sorted(f"{kind}-{p}.zip" for kind in ("coop-action-rpg", "coop-server") for p in on)
+    for part, on in {"main": ("linux-x86_64", "windows-x86_64"),
+                     "macos": ("macos-universal",)}.items()
+}
+# The part of a release's text that changes when the macOS files are there.
+MACOS_BLOCK = re.compile(r"<!-- macos -->.*?<!-- /macos -->", re.S)
+MACOS_LATER = """<!-- macos -->
+**macOS:** the download follows; it is built separately and usually here within the hour. Players \
+on different protocol versions cannot play together, so until then Mac players may have to wait, \
+or everyone stays on the old version for now.
+<!-- /macos -->"""
+MACOS_HERE = """<!-- macos -->
+**macOS:** both files are here.
+<!-- /macos -->"""
 # macOS and Windows want plain numbers in a program's version, so no "-rc.1".
 VALID = re.compile(r"(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)")
 
@@ -157,19 +174,21 @@ Unzip it and start the game. Nothing is signed, so Windows and macOS ask first: 
 [how to open it](https://github.com/PNRxA/coop-action-rpg/blob/v{version()}/docs/PLAYING.md). \
 Your characters stay when you update.
 
+{MACOS_LATER}
+
 **Playing together:** this release speaks protocol v{protocol()}. If your current version shows \
 another protocol number (title screen, bottom right), every player and the server have to update \
-together.
+together: different protocol versions cannot play together.
 """
 
 
-def packages(folder):
-    """The six zips below `folder`, no more and no fewer, with this version in the .app."""
+def packages(folder, part="main"):
+    """The zips of `part` below `folder`, no more and no fewer, with this version in the .app."""
     v = version()
     # (is_file: an artifact is downloaded into a folder that is named like the zip in it.)
     found = sorted((p for p in Path(folder).rglob("*.zip") if p.is_file()), key=lambda p: p.name)
-    if [p.name for p in found] != ZIPS:
-        fail(f"expected {', '.join(ZIPS)}, got {', '.join(p.name for p in found) or 'nothing'}")
+    if [p.name for p in found] != ZIPS[part]:
+        fail(f"expected {', '.join(ZIPS[part])}, got {', '.join(p.name for p in found) or 'nothing'}")
     for path in found:
         with zipfile.ZipFile(path) as z:
             if broken := z.testzip():
@@ -185,23 +204,53 @@ def packages(folder):
     return [str(p) for p in found]
 
 
+def set_macos_text(tag, block):
+    """Puts `block` into the text of a release; at its end if it has none (made by hand)."""
+    repo = os.environ["GITHUB_REPOSITORY"]
+    old = gh("release", "view", tag, "--repo", repo, "--json", "body", "--jq", ".body")
+    if MACOS_BLOCK.search(old):
+        new = MACOS_BLOCK.sub(lambda _: block, old, count=1)
+    else:
+        new = f"{old.rstrip()}\n\n{block}\n".lstrip()
+    with_notes(new, "release", "edit", tag, "--repo", repo)
+
+
+def with_notes(text, *args):
+    with tempfile.TemporaryDirectory() as tmp:
+        path = Path(tmp, "notes.md")
+        path.write_text(text, encoding="utf-8")
+        print(gh(*args, "--notes-file", str(path)))
+
+
+def publish_macos(folder):
+    files, tag, repo = packages(folder, "macos"), f"v{version()}", os.environ["GITHUB_REPOSITORY"]
+    if not exists("release", tag):
+        fail(f"There is no release {tag} to add the macOS files to.")
+    # A late or repeated run: the release could have been deleted and made anew since.
+    built, tagged = os.environ["GITHUB_SHA"], gh(
+        "api", f"repos/{repo}/commits/tags/{tag}", "--jq", ".sha").strip()
+    if tagged != built:
+        fail(f"{tag} is at {tagged}, but these files are built from {built}. Added nothing.")
+    # Neither command changes which release is the latest.
+    gh("release", "upload", tag, *files, "--clobber", "--repo", repo)
+    set_macos_text(tag, MACOS_HERE)
+
+
 def publish(folder):
     files, tag, repo = packages(folder), f"v{version()}", os.environ["GITHUB_REPOSITORY"]
     if by_tag():
         if exists("release", tag):  # made by hand: keep its text, add the files
             gh("release", "upload", tag, *files, "--clobber", "--repo", repo)
+            set_macos_text(tag, MACOS_LATER)
             return
         where = ["--verify-tag"]
     else:
         # Again: the build took a while. With a tag that exists, gh would ignore --target.
         refuse_existing(tag)
         where = ["--target", os.environ["GITHUB_SHA"]]
-    with tempfile.TemporaryDirectory() as tmp:
-        text = Path(tmp, "notes.md")
-        text.write_text(notes(), encoding="utf-8")
-        # With files, gh makes a draft, uploads, then publishes: nobody sees it without them.
-        print(gh("release", "create", tag, *files, *where, "--repo", repo, "--title", tag,
-                 "--notes-file", str(text), "--generate-notes"))
+    # With files, gh makes a draft, uploads, then publishes: nobody sees it without them.
+    with_notes(notes(), "release", "create", tag, *files, *where, "--repo", repo, "--title", tag,
+               "--generate-notes")
 
 
 def main(args):
@@ -217,9 +266,11 @@ def main(args):
             plan()
         case ["packages", folder]:
             print(*packages(folder), "", notes(), sep="\n")
-        case ["publish", folder]:
+        case ["packages", folder, "macos"]:
+            print(*packages(folder, "macos"), sep="\n")
+        case ["publish", folder, *part] if part in ([], ["macos"]):
             try:
-                publish(folder)
+                publish_macos(folder) if part else publish(folder)
             except subprocess.CalledProcessError as e:
                 fail(f"gh failed ({e.returncode}), see above. Look at the Releases page before you "
                      "try again; docs/DEVELOPMENT.md, 'Releasing', has the known reasons.")
