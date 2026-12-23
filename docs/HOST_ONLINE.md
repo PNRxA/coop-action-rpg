@@ -1,7 +1,7 @@
 # Hosting from inside the game (plan)
 
 **Status: a plan. Nothing of this is built yet.** Checked against main `fa8b2b0` (protocol v23) and
-Lilypad `ad128bf`. When it is built, this file is rewritten to say what is.
+Lilypad 0.1.1 (`b6ca441`; not 0.1.0, see the end). When it is built, this file is rewritten to say what is.
 
 A player chooses *Host online* and gets a short code. Friends type the code and are in: no server to set
 up, no router settings. The game starts our own server (`coop-server`) inside the client's process, on a
@@ -59,9 +59,11 @@ if both worlds have the same code (`public` is one such code on every server). T
 server. The guide of Lilypad suggests one fixed world code for all hosts; with our keys, which are made per
 world code, that would open this to every pair of hosts.
 
-1. **The code of the session is signed too.** The guest signs what it typed, the host's guest door accepts only its
-   own current code. Lilypad gives a code to one host at a time, so A's guests can only sign for A. Connections
-   by address sign "address"; for them things stay as they are.
+1. **The code of the session is signed too.** The guest signs what it typed (`Code::to_string()`), the guest door accepts only
+   codes of its own, never one the client sends along. Lilypad gives a code to one host at a time, so A's guests can only sign for A. Accepted is
+   *every code this hosting has had*, not only the newest: after a new code (below) those inside still have their tunnel, and when their
+   WebSocket breaks they come back with the code they typed. The library itself keeps newcomers with an old code out. Connections
+   by address sign the word `address`, which only the normal door takes; for them things stay as they are.
 2. **Each hosted world has a random code of its own** (`h-` and 20 characters), which no player sees or types.
    Before `Hello` the client asks for it (`WhichWorld`); a dedicated server with many worlds answers "name one"
    and the client then shows the world code field. So different hosts see different keys of the same player, as
@@ -135,17 +137,23 @@ the game starts. Going online happens in play and never holds up the host.
 *Copy code* says "Code copied to the clipboard." *Stop hosting* asks first and says who is still in.
 
 **Removing a guest.** *Remove* on a row (left / right moves from a name to it, on a pad too) opens a question with the focus on *Cancel*:
-"Remove Bryn from your world? They can come back with the code." and the choices *Remove*, *Remove and new code*, *Cancel*.
 
-- *Remove* does two things in this order: our server closes that player's connection with a reason of its own (`Rejected(Removed)`) and
-  refuses their key until hosting ends; then Lilypad drops the tunnel and frees the place. The feed says "Bryn was removed".
-- The key is only a courtesy lock: whoever wants to can make a new one. *Remove and new code* takes the world offline and online again under a new code; the others
-  stay if the library can do that, else they are told the new code is needed and the question says so before.
-- The removed player reads "Ada has removed you from this world. You play on alone." and gets no *Join again*.
+| Choice | What happens |
+| --- | --- |
+| *Remove and change the code* | `new_code()`, then `kick(id)`, in this order: nobody comes in with the old code from that moment. Those inside play on. "Bryn was removed. The code is new: tell the others." |
+| *Remove* | `kick(id)` alone. "They can come back with the code." |
+| *Cancel* | |
+
+- Before the tunnel is cut our server closes the player's connection with a reason of its own, and refuses their key until hosting ends. That is only a courtesy lock: anybody can make a new key. The new
+  code is what keeps somebody out.
+- The Lilypad server has to be 0.1.1 or later for a new code; **the owner's is 0.1.0 now**. On `ServerTooOld` the code stays: the guest is removed, and the window says "The online server can't give out a new code
+  yet. Close your world to new guests, or Bryn can come back." with *Close to new guests*. The same if the server is away or refuses (20 codes at once, then one in 10 s): "waiting for a new code", the old one is void all the same.
+- **Close to new guests** (`set_open(false)`) is also a switch of its own in window D. The code is then greyed with "Nobody new comes in". Who loses the connection meanwhile can't come back; the window says so.
+- The removed player reads "Ada has removed you from this world. You play on alone.", without *Join again*. Somebody at a closed door reads "Ada's world is not letting anybody new in at the moment."
 - What they had put into the chest or the market stays, as with anybody who leaves; goods waiting for them stay theirs.
-- A tunnel without a player for 15 s has a row too ("Somebody without a name", *Remove*). So a place that somebody holds without playing can be seen and freed. With Lilypad 0.1.0 it could
-  not: such a place was lost until hosting ended.
-- A player and a tunnel are matched by the connection's address on the guest door (`PeerTable::get`).
+- A tunnel without a player for 15 s has a row too ("Somebody without a name", *Remove*), so a place that is held without playing can be seen and freed.
+- Player and tunnel are matched when the guest door accepts (`PeerTable::get(addr)`), and kept with the player: the ids are new at every join, so they are no list of banned people.
+
 "NAME joined your world" is new for every zone (today only those in the same zone hear of it). For streamers: *Hide code*
 shows `****-****` in window, row and feed; copying still works.
 
@@ -155,7 +163,7 @@ shows `****-****` in window, row and feed; copying still works.
 
 | What | Player reads / game does |
 | --- | --- |
-| Code unknown, wrong game, full, too many tries, host does not answer | Lilypad's own sentences; "full" means the host's limit |
+| Code unknown, wrong game, full, closed, removed, too many tries, host does not answer | Lilypad's own sentences; "full" means the host's limit |
 | Other version | Our own words with our numbers (as `version_refusal`), not the text that came over the wire |
 | Lilypad server away, joining | "The online server can't be reached..." and *Join by server address* stays |
 | ... hosting | The game runs; window D is retrying |
@@ -207,7 +215,7 @@ hosting is refused in the developer notes.
 | | |
 | --- | --- |
 | The Lilypad server's address | [below](#the-address-of-the-lilypad-server) |
-| Settings → Gameplay → *Hide my IP address* | Off. Lilypad's "relay only", for hosting and joining. "Slower. Friends you play with can't see your internet address." |
+| Settings → Gameplay → *Hide my IP address* | Off. Lilypad's "relay only", for hosting and joining. "Slower. Otherwise the friends you play with can see your internet address and the addresses in your home network." The same sentence stands in Help, and once in window D and on page B |
 | Friends at most | 7 (`max_guests`), in window D when nobody is in |
 | `play.address` | Never a `127.0.0.1` tunnel. The session gets a *target* (own world / address / code) in place of a URL, and every text, log and Reconnect goes by that |
 | Dedicated server | `--lilypad-server` / `LILYPAD_SERVER`, `--lilypad-identity` / `LILYPAD_IDENTITY` (default `lilypad.key` in the data folder, so the code stays). Off without an address. It opens a guest door beside the normal port, does not wait for it, and prints the code |
@@ -244,11 +252,11 @@ relayed ones are lost after 30 s, and nobody new gets in; when it is back the ol
 
 | Who | |
 | --- | --- |
-| **Friends in the game** | With a direct connection each other's internet address, and the addresses of the computer in its home network. Host and guest, not guest and guest. Name, look, level as in every world. *Hide my IP address* avoids it, on the side of whoever sets it |
+| **Friends in the game** | Host and guest learn each other's internet address and **those of all network connections of the computer** (home network, VPN), however the game travels; the host's go to anybody who has had the code, from the moment they knock. Guests do not learn each other's. *Hide my IP address* keeps back one's own. Name, look, level as in every world |
 | **The Lilypad server** | Both internet addresses, the game's name and version, codes, who plays with whom, when and how much. Passing on, it sees no content. But whoever *runs* it could pose as host to the guest and as guest to the host, and then read and change everything, passwords included: the code is all that is checked, and the server knows it. It has to be run by somebody the players trust |
 | **The router** | Is asked for a port by UPnP / NAT-PMP |
 | **A stranger** | Codes have 40 bits and come from a keyed hash; tries are limited per address and in all. Finding any one of 100 open games takes years |
-| **A hostile guest** | Reaches the guest door only. Can take every free place (three from one computer, tested), spoil the world's chest, levers and foes, and be removed; with the code they come back, so *Stop hosting* and a new code is the last word. Limits above |
+| **A hostile guest** | Reaches the guest door only. Can take every free place (three from one computer, tested), spoil the world's chest, levers and foes, and be removed, for good with a new code. Any header they send (`X-Forwarded-For`) is worth nothing: our server reads none, and must never do so on this door. Limits above |
 | **A hostile host** | Runs the server, so whatever a server can do. Hence on the client: messages at most 1 MB (today 64 MB), items checked on arrival (affixes, values, level: today absurd ones are saved), at most 16 open requests *per world* rather than in all, and developer commands of others ignored by default when hosting or joining by code (today on) |
 
 ## Tests
@@ -256,10 +264,11 @@ relayed ones are lost after 30 s, and nobody new gets in; when it is back the ol
 - **Rust, with a real Lilypad server in the process** (`lilypad-server` as a dev-dependency): a guest through `lily.host` and `lily.join` is no founder, sets no password, enters no other
   world, makes none, has the guest door's limits, also when they come while the host is away; the host has none of these limits; a stranger on the guest door is refused.
   A guest that never reads the answer to its hello frees its place again (the fault of Lilypad 0.1.0).
+  A signature for another code, and one for `address`, are refused at the guest door; after a new code somebody inside can still reconnect. `X-Forwarded-For: 127.0.0.1` changes nothing.
   A relayed proof is refused (the test exists for the present fault). A silent connection does not hold up a stop. The tunnel's address is never saved nor logged.
 - **Unit**: address lookup (order, empty, `off`, nonsense), code or address, target → texts and Reconnect, states → words.
 - **Smoke** (two clients, `examples/lily_server.rs` on 127.0.0.1): `host-online` (code, join, fight together, both leave, same world again with a new code), `join-code-fails` (wrong code, full, other version,
-  no server), `remove-guest` (told why, place free again, chest untouched, key refused, new code works), `host-quits` (clean and killed: the guest plays on, its open request survives), `relayed`, `lily-away` (server gone in mid-game and back), `online-unset` (no trace of it in the menus, `join-fails` still passes).
+  no server), `remove-guest` (told why, place free again, chest untouched, key refused, new code works and the old one does not, the others play on; the same with a server that says it is 0.1.0), `host-quits` (clean and killed: the guest plays on, its open request survives), `relayed`, `lily-away` (server gone in mid-game and back), `online-unset` (no trace of it in the menus, `join-fails` still passes).
 - **Tour**: the new pages in every state, `ui-audit` in its six runs. `join_fails.txt` and `join_mute.txt` walk today's play menu and change with it.
 - By hand: two homes with different routers, one phone network; Windows firewall; a real pad.
 
