@@ -99,9 +99,9 @@ pub fn stop_question(guests: &[String], kept: bool) -> String {
 /// Under *Remove NAME?*.
 pub fn remove_question(name: &str) -> String {
     format!(
-        "{name} plays on alone. They can't come back as the same player until you host again; with \
-         the code they could as a new one: change it, and they can't. The friends who are in stay \
-         in either way; whoever is just coming in may need the new code."
+        "{name} plays on alone and can't come back as this player while you host. Someone who knows \
+         the code could still return as a new player, so change the code to keep them out. Your \
+         other friends stay in."
     )
 }
 
