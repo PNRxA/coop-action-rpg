@@ -123,6 +123,7 @@ non-authority enemies are rendered ~100 ms in the past and interpolated
 | Lure decoys | whoever simulates the enemies honours them | from `AbilityCast` |
 | Ping wheel (here / help / loot / danger) | anyone | `Event::Ping { kind }` (kinds 3/4 in v13) |
 | Trades | in a world the server keeps: the server swaps both halves (v22, [COOP.md](COOP.md#trading)). Else each side moves only its own items: escrow in its saved journal when both are ready on the same offers, takes its half once the peer is prepared too; resolved after a dropped connection | `Event::Trade { to, step }` (v13; `Prepared` / `Sync` and delivery to `to` in any zone, v14; `ReadyByServer`, `StoreOp::Trade`, v21) |
+| The market (listings, sales, coins waiting), the friends' chest and its log | the server ([MARKET.md](MARKET.md)) | requests `ClientMsg::Store`; `ServerMsg::{Market, MarketNews, Shelf, ChestLog}` (v23) |
 | World event schedule | nobody: a function of the server clock (`Welcome::server_time`) | — |
 | World event progress (waves, the hunt elite) | the zone's authority | `Event::WorldEventState` (v13), gatherers' `WorldEventPoints` |
 | World event contribution and rewards | each player, locally (paid once per event, saved) | — |
@@ -488,11 +489,11 @@ everyone in the sender's zone. The relay routes it like any zone event. Receiver
 line, only of the world commands, and only with their developer tools on. See
 [DEVTOOLS.md](DEVTOOLS.md#playing-with-friends).
 
-## Magic (protocol v23)
+## Magic (protocol v24)
 
 Two fields were appended to `PlayerState` (`glow`, `wisp`) and two events: `FocusCast { seq, cast, pos, vel }` and
 `FocusLit { seq, pos, entity, how }`, relayed in the zone like any zone event. The status byte of a hit got two flags on top
-(it limns, it strikes a light out). See [MAGIC.md](MAGIC.md#network-protocol-v23).
+(it limns, it strikes a light out). See [MAGIC.md](MAGIC.md#network-protocol-v24).
 
 ## Companions (protocol v19)
 

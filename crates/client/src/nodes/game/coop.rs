@@ -248,6 +248,14 @@ impl CoopSession {
             || self.wev.results_open()
     }
 
+    /// Something of ours other than a trade is up (an invitation waits for it).
+    pub fn window_busy(&self) -> bool {
+        self.window.is_some()
+            || self.wheel.is_some()
+            || self.channel.is_some()
+            || self.wev.results_open()
+    }
+
     /// Channelling a travel to a player.
     pub fn travelling(&self) -> bool {
         self.channel.is_some()
@@ -544,6 +552,7 @@ impl Game {
         self.wev_tick(s, dt);
         self.trade_tick(s, dt);
         self.store_tick(s, dt);
+        self.market_tick(s, dt);
         self.world_page_tick(s, dt);
     }
 
@@ -1242,6 +1251,7 @@ impl Game {
         if s.quests.dialogue_open() {
             s.send(ClientMsg::Event(GameEvent::Talking { active: true }));
         }
+        self.prof_on_player_joined(s);
         self.wev_on_player_joined(s);
         self.trials_on_player_joined(s);
     }

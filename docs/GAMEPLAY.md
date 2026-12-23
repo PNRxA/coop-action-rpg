@@ -119,7 +119,11 @@ keyboard and gamepad navigable (Esc / B backs out), and pause the game only in s
   coins + tier ore, rising cost); **reroll** one affix into a different stat; **salvage** gear
   into scrap, ore and resonant embers (rare and above asks to confirm).
 - **Stash**: storage chest + coin vault shared by all characters of a profile directory
-  (`user://characters.account.json`); grows by 8 slots with some milestones.
+  (`user://characters.account.json`); grows by 8 slots with some milestones. A stack goes in or out
+  whole, by half or one by one; *Materials you already store* puts away all the materials the
+  stash holds some of. The list is in the order of a sorted bag.
+- **Market** and **friends' chest**: the players of a world sell to each other and share a chest, also
+  while they are away; the server keeps both ([MARKET.md](MARKET.md)).
 - **Bounty board**: three daily notices (defeat N of a kind, party kills count; bring N of a
   material; open N chests; gather; craft), seeded like the shop; up to 3 active; rewards coins,
   XP and a material. Hunts are only posted for foes that live in zones this character has

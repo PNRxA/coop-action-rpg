@@ -44,6 +44,7 @@ pub mod lodging;
 pub mod loot;
 pub mod magic;
 pub mod magic_build;
+pub mod market;
 pub mod math;
 pub mod monkey;
 pub mod movement;

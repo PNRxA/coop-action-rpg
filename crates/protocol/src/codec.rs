@@ -192,7 +192,7 @@ mod tests {
             pos: [98.0, -30.0],
             how: 2,
         });
-        // Magic (v23).
+        // Magic (v24).
         roundtrip(GameEvent::FocusCast {
             seq: 3,
             cast: 13 | 0x80,

@@ -14,8 +14,8 @@
 //! `import` (the gallery's window-size variants under xvfb).
 //! The busy HUD uses made-up party rows and a made-up boss bar ([`fake`]); nothing else is
 //! faked. The inspect panel is opened on a made-up player standing next to us (a dressed look,
-//! title, gear and skills); the other co-op-only windows (trade, party window) are captured by
-//! the co-op stages' own shot flags (`--party-shots`).
+//! title, gear and skills), and the trade window with made-up offers; what co-op really looks
+//! like is captured by the co-op stages' own shot flags (`--party-shots`).
 
 use std::cell::RefCell;
 
@@ -132,6 +132,7 @@ fn close_all(g: &mut Game) {
         }
         s.social.close_wheel_now();
         s.coop.wev.close_results();
+        s.coop.trade.close();
         if let Some(mut w) = s.coop.window.take() {
             w.root.queue_free();
         }
@@ -465,6 +466,42 @@ fn ranged_tree(g: &mut Game, class: WeaponClass) {
     g.menu_focus(super::menus::Focus::Node(longest.unwrap_or(0)));
 }
 
+/// A bag of 24 stacks for the trade window: gear with the longest names, every rarity, stacks.
+fn trade_bag(g: &mut Game) {
+    use crate::logic::items::{ITEM_DB, roll_affixes};
+    let mut gear: Vec<_> = ITEM_DB
+        .iter()
+        .filter(|d| d.equip_slot().is_some())
+        .collect();
+    gear.sort_by_key(|d| std::cmp::Reverse(d.name.len()));
+    let mut n = 0;
+    let mut bag = crate::logic::inventory::Inventory::default();
+    let rarities = [
+        Rarity::Common,
+        Rarity::Uncommon,
+        Rarity::Rare,
+        Rarity::Epic,
+        Rarity::Legendary,
+    ];
+    for (i, d) in gear.iter().take(12).enumerate() {
+        let mut it = Item::new(d.id, 1);
+        it.rarity = rarities[i % rarities.len()];
+        it.ilvl = 30;
+        it.affixes = roll_affixes(it.rarity, it.ilvl, |of| {
+            n += 7;
+            n % of.max(1)
+        });
+        let _ = bag.add(it);
+    }
+    for d in ITEM_DB.iter().filter(|d| d.stackable()).take(12) {
+        let _ = bag.add(Item::new(d.id, d.max_stack));
+    }
+    let real = std::mem::replace(&mut g.character.bag, bag);
+    fake(|f| {
+        f.bag.get_or_insert(real);
+    });
+}
+
 /// Earlier steps a step builds on (it only turns a page of their screen).
 fn needs(name: &str) -> &'static [&'static str] {
     match name {
@@ -500,6 +537,9 @@ fn needs(name: &str) -> &'static [&'static str] {
         }
         n if n.starts_with("menu_") => &["hud_hub", "menu_inventory"],
         n if n.starts_with("dressing_") => &["hud_hub", "dressing_room"],
+        n if n.contains("trade_") && !n.starts_with("map_") => {
+            &["hud_hub", "trade_window", "hud_trade_invitation"]
+        }
         "pause_settings" => &["hud_hub", "pause_menu"],
         n if n.starts_with("pause_help_") => &["hud_hub", "pause_help"],
         // (The second one also closes it.)
@@ -747,6 +787,46 @@ fn steps() -> Vec<Step> {
             with_session(g, |g, s| {
                 with_full_world(s, |s| g.open_station(s, Screen::Board));
             });
+        }),
+        ("station_market_alone", 30, |g| {
+            close_all(g);
+            g.market_tour(Screen::Market, 0, false, false);
+        }),
+        ("station_market", 30, |g| {
+            close_all(g);
+            g.market_tour(Screen::Market, 0, true, false);
+        }),
+        ("station_market_buy", 30, |g| {
+            close_all(g);
+            g.market_tour(Screen::Market, 0, true, true);
+        }),
+        ("station_market_sell", 30, |g| {
+            close_all(g);
+            g.market_tour(Screen::Market, 1, true, true);
+        }),
+        ("station_market_stall", 30, |g| {
+            close_all(g);
+            g.market_tour(Screen::Market, 2, true, true);
+        }),
+        ("station_market_sold", 30, |g| {
+            close_all(g);
+            g.market_tour(Screen::Market, 3, true, false);
+        }),
+        ("station_chest_alone", 30, |g| {
+            close_all(g);
+            g.market_tour(Screen::Chest, 0, false, false);
+        }),
+        ("station_chest", 30, |g| {
+            close_all(g);
+            g.market_tour(Screen::Chest, 0, true, true);
+        }),
+        ("station_chest_gift", 30, |g| {
+            close_all(g);
+            g.market_tour(Screen::Chest, 2, true, true);
+        }),
+        ("station_chest_log", 30, |g| {
+            close_all(g);
+            g.market_tour(Screen::Chest, 3, true, false);
         }),
         ("station_compendium", 30, |g| {
             close_all(g);
@@ -1012,6 +1092,29 @@ fn steps() -> Vec<Step> {
         }),
         ("social_inspect_done", 10, |g| {
             with_session(g, |g, s| g.ui_tour_inspect(s, true));
+        }),
+        // A trade at its fullest (made up: eight stacks from each side; the real bag comes back
+        // with the invitation).
+        ("trade_window", 30, |g| {
+            close_all(g);
+            fake(|f| *f = Fake::default());
+            trade_bag(g);
+            with_session(g, |g, s| g.trade_tour(s, 0));
+        }),
+        ("trade_window_theirs", 20, |g| {
+            with_session(g, |g, s| g.trade_tour(s, 1));
+        }),
+        ("trade_window_ready", 20, |g| {
+            with_session(g, |g, s| g.trade_tour(s, 2));
+        }),
+        ("trade_window_settling", 20, |g| {
+            with_session(g, |g, s| g.trade_tour(s, 4));
+        }),
+        ("hud_trade_invitation", 30, |g| {
+            if let Some(bag) = fake(|f| f.bag.take()) {
+                g.character.bag = bag;
+            }
+            with_session(g, |g, s| g.trade_tour(s, 3));
         }),
         // A character with a ranged weapon: the quiver and its hint, tooltip and comparison, the
         // skill list and trees, stations, looks.

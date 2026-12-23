@@ -9,6 +9,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::appearance::Appearance;
 use crate::items::Rarity;
+use crate::market::{ChestLine, MarketNews, MarketView};
 use crate::store::{
     Delivery, Held, Identity, Place, Proof, PublicId, StoreAnswer, StoreInfo, StoreReq, WorldPage,
     ZoneMemo,
@@ -86,7 +87,7 @@ pub struct PlayerState {
     /// 4 down-diagonal, 5 down), bits 3-4 phase (0 raising, 1 full draw, 2 loose,
     /// 3 follow-through), bit 5 a throw (sling).
     pub aim: u8,
-    // ---- Protocol v23: magic ----
+    // ---- Protocol v24: magic ----
     /// Glow of the wielded focus in percent (0-100); 255 = guttered.
     pub glow: u8,
     /// Where the sender's wisp flies, px from `pos` (none = it is in its lamp).
@@ -532,7 +533,7 @@ pub enum GameEvent {
         to: Option<PlayerId>,
         msg: MusicMsg,
     },
-    // ---- Magic (protocol v23). Append new variants below; never reorder. ----
+    // ---- Magic (protocol v24). Append new variants below; never reorder. ----
     /// The sender cast with a focus (`coop_client::logic::magic`, docs/MAGIC.md). `cast`: weapon
     /// class id as in `AttackStarted`; top bit = the special (everything they had lit goes up;
     /// `vel[0]` = its strength 0..1). Otherwise a needle or a coal leaves `pos` with `vel`: every
@@ -914,6 +915,13 @@ pub enum ClientMsg {
     AskWorld,
     /// The answer to `ServerMsg::Prove`, right after the `Hello`.
     Proof(Proof),
+    // ---- Protocol v23: the market and the chest (`market.rs`) ----
+    /// Look at the market: answered with `ServerMsg::Market` now and, with `watch`, on every
+    /// change until the next `MarketLook` without.
+    MarketLook { watch: bool },
+    /// Who did what at the friends' chest: answered with `ServerMsg::ChestLog`. (Its contents:
+    /// `StoreLook` at [`crate::market::chest`]; who watches those also gets the log on every change.)
+    ChestLook,
 }
 
 /// Server → client.
@@ -1001,6 +1009,14 @@ pub enum ServerMsg {
     /// ([`crate::PlayerKey::prove`]) and send `ClientMsg::Proof`.
     Prove {
         nonce: [u8; 32],
+    },
+    // ---- Protocol v23: the market and the chest (`market.rs`) ----
+    Market(MarketView),
+    /// Something of yours was sold, or (on joining) had been sold while you were away.
+    MarketNews(MarketNews),
+    /// Newest first.
+    ChestLog {
+        lines: Vec<ChestLine>,
     },
 }
 

@@ -512,6 +512,7 @@ impl Game {
         } else if !self.menu_is_open()
             && !s.social.captures_input()
             && !s.lodging.captures_input()
+            && !s.coop.captures_input()
             && !s.quests.dialogue_open()
             && !self.prof_busy(s)
         {

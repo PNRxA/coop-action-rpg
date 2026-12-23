@@ -1520,7 +1520,7 @@ async fn shots_stay_in_the_zone() {
     }
 }
 
-/// Magic (v23): a focus's casts and what became of them reach the caster's zone, in order and
+/// Magic (v24): a focus's casts and what became of them reach the caster's zone, in order and
 /// unchanged, and nobody else; its glow and its wisp travel with the player's state.
 #[tokio::test]
 async fn casts_glow_and_wisp_stay_in_the_zone() {

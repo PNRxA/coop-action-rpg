@@ -1,0 +1,11 @@
+# Smoke stage "trade-music", second part: Pat asks Bravo to trade and plays while waiting.
+wait 6
+key P
+wait 0.6
+clickon Bravo
+wait 0.2
+key N
+wait 3
+state after
+log done
+quit

@@ -23,6 +23,8 @@ impl Game {
             && !s.quests.dialogue_open()
             && !s.social.captures_input()
             && !s.lodging.captures_input()
+            // (Up in the trade window talked to the townsperson behind it.)
+            && !s.coop.captures_input()
             && !self.prof_busy(s);
         if !free {
             s.interact = Verdict::default();
@@ -40,7 +42,7 @@ impl Game {
         // Other players (Up: trade), only when nothing else is in reach (`logic::interact`).
         // Not during a Lantern Trial's countdown or run (there Up is the lantern and the bell),
         // a boss encounter or a fight: a trade window would stop a player mid-fight.
-        if s.net.is_some() && !s.coop.captures_input() && s.trade_wait().is_none() {
+        if s.net.is_some() && s.trade_wait().is_none() {
             for (i, r) in s.remotes.values().enumerate() {
                 let r = r.bind();
                 if r.has_state() && !r.is_downed() {

@@ -15,6 +15,7 @@
 
 pub mod core;
 pub mod disk;
+pub mod market;
 pub mod password;
 
 use std::collections::{BTreeMap, HashMap, HashSet};

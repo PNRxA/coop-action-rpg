@@ -53,6 +53,10 @@ pub(crate) enum Screen {
     Kitchen,
     Still,
     Camp,
+    /// What players of this world sell each other, and the chest they share
+    /// (`game/market.rs`).
+    Market,
+    Chest,
     /// Wick's free training weapon (`logic/gift.rs`), opened from his dialogue.
     Rack,
 }
@@ -65,6 +69,8 @@ impl From<zone::Station> for Screen {
             zone::Station::Board => Screen::Board,
             // Not a station screen: the mirror opens the dressing room (`game/travel.rs`).
             zone::Station::Mirror => Screen::Compendium,
+            zone::Station::Market => Screen::Market,
+            zone::Station::Chest => Screen::Chest,
         }
     }
 }
@@ -80,6 +86,8 @@ impl Screen {
             Screen::Kitchen => "Hearth Kitchen",
             Screen::Still => "Copper Still",
             Screen::Camp => "Camp-fire",
+            Screen::Market => "Market",
+            Screen::Chest => "Friends' Chest",
             Screen::Rack => "Wick's Training Rack",
         }
     }
@@ -102,6 +110,8 @@ impl Screen {
             Screen::Kitchen => &["Cook", "Experiment"],
             Screen::Still => &["Brew", "Experiment"],
             Screen::Camp => &["Cook", "Feasts"],
+            Screen::Market => &["Browse", "Sell", "My stall", "Sold"],
+            Screen::Chest => &["Take", "Put in", "Gift", "Log"],
             Screen::Rack => &["Training weapons"],
         }
     }
@@ -114,6 +124,10 @@ impl Screen {
             Screen::Camp => "campfire",
             _ => "forge",
         }
+    }
+
+    pub(crate) fn is_market(self) -> bool {
+        matches!(self, Screen::Market | Screen::Chest)
     }
 
     pub(crate) fn is_prof(self) -> bool {
@@ -137,6 +151,8 @@ pub(crate) enum Key {
     StashSlot(usize),
     CoinsIn,
     CoinsOut,
+    /// Stash: the materials it already holds some of.
+    Known,
     Offer(usize),
     /// A hunt is due, but there is nowhere yet to send this character.
     NoHunt,
@@ -150,6 +166,14 @@ pub(crate) enum Key {
     Companion(u8),
     /// Professions: try something new with what you carry.
     Experiment,
+    /// The market (`game/market.rs`): somebody's listing, one of ours (by id), the coins
+    /// waiting, a sale. The friends' chest: something in it, a line of its log.
+    Good(u64),
+    Listing(u64),
+    Till,
+    Sale(usize),
+    Held(u64),
+    Line(usize),
     /// A training weapon on Wick's rack.
     Gift(DefId),
 }
@@ -166,6 +190,10 @@ pub(crate) enum Act {
     Salvage,
     Deposit,
     Withdraw,
+    /// Part of a stack.
+    DepositSome(u16),
+    WithdrawSome(u16),
+    DepositKnown,
     DepositCoins(u32),
     WithdrawCoins(u32),
     Accept,
@@ -178,8 +206,31 @@ pub(crate) enum Act {
     /// Professions: the focus hit for a fine batch, then craft as many as you can.
     MakeFocus,
     Experiment,
+    /// The market.
+    MarketBuy,
+    MarketList,
+    MarketTake,
+    MarketReprice,
+    MarketCollect,
+    ChestTake,
+    ChestPut,
+    ChestGift,
+    /// More or fewer of a stack; a higher or lower price.
+    MarketCount(i32),
+    MarketPrice(i32),
     /// The free training weapon.
     Take,
+}
+
+impl Act {
+    /// Buttons that stand side by side on one line, and what the line is called.
+    fn line(self) -> Option<&'static str> {
+        match self {
+            Act::MarketCount(_) => Some("Amount"),
+            Act::MarketPrice(_) => Some("Price"),
+            _ => None,
+        }
+    }
 }
 
 #[derive(Clone)]
@@ -230,7 +281,7 @@ impl Entry {
         self
     }
 
-    fn poor(mut self, poor: bool) -> Self {
+    pub(super) fn poor(mut self, poor: bool) -> Self {
         self.poor = poor;
         self
     }
@@ -244,6 +295,8 @@ impl Entry {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 enum SFocus {
     Tab(usize),
+    /// A button of the line above the list (the market's filters).
+    Bar(usize),
     Entry(usize),
     Action(usize),
     Close,
@@ -312,7 +365,7 @@ fn swatch(c: Rgba8) -> Option<Gd<Texture2D>> {
     ImageTexture::create_from_image(&img).map(Gd::upcast)
 }
 
-fn write_lines(rt: &mut Gd<RichTextLabel>, lines: &[(String, Color)]) {
+pub(super) fn write_lines(rt: &mut Gd<RichTextLabel>, lines: &[(String, Color)]) {
     rt.clear();
     // One paragraph per line: an embedded '\n' inside add_text was measured as one line,
     // so the second line was clipped ("Back: Esc / (B)" under "Select an item").
@@ -351,12 +404,46 @@ fn item_name(d: DefId) -> &'static str {
 }
 
 /// The price in the details box; one the player can't pay says so.
-fn price_line(price: u32, coins: u32, each: &str) -> (String, Color) {
+pub(super) fn price_line(price: u32, coins: u32, each: &str) -> (String, Color) {
     if coins >= price {
         return (format!("Price {price} coins{each}"), theme::COL_TEXT);
     }
     let text = format!("Price {price} coins{each} (you have {coins})");
     (text, theme::bad())
+}
+
+/// A stack's actions at the stash: all of it, half, one.
+fn part_actions(verb: &str, n: u16, all: Act, some: fn(u16) -> Act) -> Vec<(String, Act)> {
+    if n < 2 {
+        return vec![(verb.to_owned(), all)];
+    }
+    let mut v = vec![(format!("{verb} all {n}"), all)];
+    if n > 3 {
+        v.push((format!("{verb} half ({})", n / 2), some(n / 2)));
+    }
+    v.push((format!("{verb} 1"), some(1)));
+    v
+}
+
+/// None without coins: "Stored 0 coins" is no news.
+fn coin_actions(verb: &str, have: u32, act: fn(u32) -> Act) -> Vec<(String, Act)> {
+    let mut v: Vec<_> = [100, 1000]
+        .into_iter()
+        .filter(|n| have > *n)
+        .map(|n| (format!("{verb} {n}"), act(n)))
+        .collect();
+    if have > 0 {
+        v.push((format!("{verb} all {have}"), act(u32::MAX)));
+    }
+    v
+}
+
+/// "Iron Ore x3" for a message about part of a stack.
+fn part_name(stack: Option<Item>, n: u16) -> String {
+    stack.map_or_else(String::new, |mut it| {
+        it.count = it.count.min(n);
+        it.label()
+    })
 }
 
 /// How a training weapon plays, under its name.
@@ -417,6 +504,77 @@ impl Game {
         }
     }
 
+    pub(super) fn station_screen(&self) -> Option<Screen> {
+        self.rpg.econ.station.as_ref().map(|st| st.screen)
+    }
+
+    /// The footer's message (shown with the next rebuild).
+    pub(super) fn station_say(&mut self, msg: String) {
+        if let Some(st) = &mut self.rpg.econ.station {
+            st.message = msg;
+        }
+    }
+
+    /// Rebuilds the open screen after its contents changed by themselves: the row in focus and
+    /// the chosen one are found again wherever they are now, so that nothing slides under the
+    /// player's finger.
+    pub(super) fn station_refresh(&mut self) {
+        // Where the focus really is: on a button of the box, a tab, Close (these don't report
+        // it), so that a press meant for Cancel never lands on Buy.
+        if let Some(st) = &mut self.rpg.econ.station
+            && let Some((f, _)) = st.widgets.iter().find(|(_, w)| w.has_focus())
+        {
+            st.focus = *f;
+        }
+        let Some(st) = &self.rpg.econ.station else {
+            return;
+        };
+        let key_at = |i: usize| st.entries.get(i).map(|e| e.key.clone());
+        let chosen = st.sel.and_then(key_at);
+        let focused = match st.focus {
+            SFocus::Entry(i) => key_at(i),
+            _ => None,
+        };
+        let entries = self.station_entries(st);
+        let find = |k: &Option<Key>| {
+            let k = k.as_ref().filter(|k| **k != Key::Header)?;
+            entries.iter().position(|e| e.key == *k)
+        };
+        let (sel, mut at) = (find(&chosen), find(&focused));
+        // The list was empty until now (it comes from the server): start on its first row.
+        let any = |v: &[Entry]| v.iter().position(|e| e.key != Key::Header);
+        if matches!(st.focus, SFocus::Tab(_)) && any(&st.entries).is_none() {
+            at = any(&entries);
+        }
+        if let Some(st) = &mut self.rpg.econ.station {
+            if chosen.is_some() && sel.is_none() {
+                st.confirm = false;
+                st.focus = SFocus::Entry(st.sel.unwrap_or(0));
+                if st.message.is_empty() {
+                    st.message = "That is gone".to_owned();
+                }
+            } else if let Some(i) = at {
+                st.focus = SFocus::Entry(i);
+            }
+            st.sel = sel;
+        }
+        self.station_rebuild();
+    }
+
+    /// A button of the line above the list.
+    fn station_bar_press(&mut self, n: usize) {
+        let Some(screen) = self.station_screen() else {
+            return;
+        };
+        self.market_bar_press(screen, n);
+        if let Some(st) = &mut self.rpg.econ.station {
+            st.sel = None;
+            st.confirm = false;
+            st.focus = SFocus::Bar(n);
+        }
+        self.station_rebuild();
+    }
+
     /// Shows a message on the open screen and rebuilds it.
     pub(super) fn station_message(&mut self, msg: String) {
         godot_print!("[ui] station: {msg}");
@@ -446,6 +604,9 @@ impl Game {
             .map(|z| (z.id.clone(), z.name.clone()))
             .collect();
         let world = Self::econ_world(s);
+        if screen.is_market() {
+            self.market_opened(s, screen);
+        }
         let hunts = bounties::hunts(&s.zone.world, &s.zone.progress.discovered);
         self.open_station_with(screen, world, zones, hunts);
         if screen == Screen::Board {
@@ -523,6 +684,9 @@ impl Game {
             if let Some(mut r) = st.root.take() {
                 r.queue_free();
             }
+            if st.screen.is_market() {
+                self.market_closed(st.screen);
+            }
             ui_event("station_close");
             godot_print!("[ui] station closed: {}", st.screen.title());
             self.econ_save();
@@ -576,6 +740,7 @@ impl Game {
             st.sel = None;
             st.confirm = false;
             st.focus = SFocus::Tab(st.tab);
+            self.market_tab_opened();
         }
         self.station_rebuild();
     }
@@ -602,7 +767,7 @@ impl Game {
         self.station_rebuild();
     }
 
-    fn station_select(&mut self, i: usize) {
+    pub(super) fn station_select(&mut self, i: usize) {
         let key = self
             .rpg
             .econ
@@ -615,6 +780,9 @@ impl Game {
         };
         if self.station_actions(&key).is_empty() {
             return;
+        }
+        if self.station_screen().is_some_and(Screen::is_market) {
+            self.market_select(&key);
         }
         if let Some(st) = &mut self.rpg.econ.station {
             st.sel = Some(i);
@@ -752,16 +920,19 @@ impl Game {
                     Act::Salvage,
                 )]
             }
-            (Screen::Stash, _, Key::Bag(_)) => vec![("Deposit".into(), Act::Deposit)],
-            (Screen::Stash, _, Key::StashSlot(_)) => vec![("Withdraw".into(), Act::Withdraw)],
-            (Screen::Stash, _, Key::CoinsIn) => vec![
-                ("Deposit 100".into(), Act::DepositCoins(100)),
-                ("Deposit all".into(), Act::DepositCoins(u32::MAX)),
-            ],
-            (Screen::Stash, _, Key::CoinsOut) => vec![
-                ("Withdraw 100".into(), Act::WithdrawCoins(100)),
-                ("Withdraw all".into(), Act::WithdrawCoins(u32::MAX)),
-            ],
+            (Screen::Stash, _, Key::Bag(i)) => {
+                let n = c.bag.get(*i).map_or(1, |it| it.count);
+                part_actions("Deposit", n, Act::Deposit, Act::DepositSome)
+            }
+            (Screen::Stash, _, Key::StashSlot(i)) => {
+                let n = self.acct().stash.get(*i).map_or(1, |it| it.count);
+                part_actions("Withdraw", n, Act::Withdraw, Act::WithdrawSome)
+            }
+            (Screen::Stash, _, Key::Known) => vec![("Put them away".into(), Act::DepositKnown)],
+            (Screen::Stash, _, Key::CoinsIn) => coin_actions("Deposit", c.coins, Act::DepositCoins),
+            (Screen::Stash, _, Key::CoinsOut) => {
+                coin_actions("Withdraw", self.acct().stash_coins, Act::WithdrawCoins)
+            }
             (Screen::Board, _, Key::Offer(_)) => vec![("Accept".into(), Act::Accept)],
             (Screen::Board, _, Key::Active(_)) => vec![
                 ("Turn in".into(), Act::TurnIn),
@@ -773,6 +944,7 @@ impl Game {
             (sc, _, k @ (Key::Recipe(_) | Key::Experiment)) if sc.is_prof() => {
                 self.prof_station_actions(k)
             }
+            (sc, tab, k) if sc.is_market() => self.market_actions(sc, tab, k, st.confirm),
             (Screen::Rack, _, Key::Gift(d)) => {
                 vec![(format!("Take the {}", item_name(*d)), Act::Take)]
             }
@@ -786,13 +958,20 @@ impl Game {
 
     /// Runs `act` on the selected row. Returns whether it succeeded.
     pub(super) fn station_act(&mut self, act: Act) -> bool {
-        let Some(st) = &self.rpg.econ.station else {
+        if self.rpg.econ.station.is_none() {
             return false;
-        };
+        }
         if act == Act::Cancel {
             self.station_cancel();
             return true;
         }
+        if self.market_adjust(act) {
+            self.station_rebuild();
+            return true;
+        }
+        let Some(st) = &self.rpg.econ.station else {
+            return false;
+        };
         let Some(key) = st
             .sel
             .and_then(|i| st.entries.get(i))
@@ -801,12 +980,17 @@ impl Game {
             return false;
         };
         let (world, day, screen, sel) = (st.world.clone(), st.day, st.screen, st.sel);
-        // Two-step salvage for valuable items.
-        if act == Act::Salvage
-            && let Key::Bag(i) = key
-            && self.character.bag.get(i).is_some_and(salvage_needs_confirm)
-            && !st.confirm
-        {
+        // Two-step salvage for valuable items, and paying far too much at the market.
+        let twice = match (act, &key) {
+            (Act::Salvage, Key::Bag(i)) => self
+                .character
+                .bag
+                .get(*i)
+                .is_some_and(salvage_needs_confirm),
+            (Act::MarketBuy, k) => self.market_is_dear(k),
+            _ => false,
+        };
+        if twice && !st.confirm {
             if let Some(st) = &mut self.rpg.econ.station {
                 st.confirm = true;
                 st.focus = SFocus::Action(0);
@@ -868,14 +1052,31 @@ impl Game {
             self.session = Some(s);
         }
         self.econ_sync();
+        let sel = match screen {
+            Screen::Stash => self.stash_row(&key, sel.unwrap_or(0)),
+            _ => sel.unwrap_or(0),
+        };
         if let Some(st) = &mut self.rpg.econ.station {
             st.message = msg;
             st.sel = None;
             st.confirm = false;
-            st.focus = SFocus::Entry(sel.unwrap_or(0));
+            st.focus = SFocus::Entry(sel);
         }
         self.station_rebuild();
         ok
+    }
+
+    /// Stash: the row to go on from after an action on `key` in row `sel`: its own if some of the
+    /// stack is left, else the one that moved up (the row of known materials comes and goes).
+    fn stash_row(&self, key: &Key, sel: usize) -> usize {
+        let Some(st) = &self.rpg.econ.station else {
+            return sel;
+        };
+        let now = self.station_entries(st);
+        let known = |v: &[Entry]| usize::from(v.iter().any(|e| e.key == Key::Known));
+        now.iter()
+            .position(|e| e.key == *key)
+            .unwrap_or((sel + known(&now)).saturating_sub(known(&st.entries)))
     }
 
     /// Performs an action; Ok((ui event, message)) or Err(message).
@@ -953,6 +1154,17 @@ impl Game {
                 .map_err(|x| e(&x))
             }
             (Act::Make(_) | Act::MakeFocus | Act::Experiment, k) => self.prof_station_apply(act, k),
+            (
+                Act::MarketBuy
+                | Act::MarketList
+                | Act::MarketTake
+                | Act::MarketReprice
+                | Act::MarketCollect
+                | Act::ChestTake
+                | Act::ChestPut
+                | Act::ChestGift,
+                k,
+            ) => self.market_apply(act, k),
             (Act::Craft, Key::Recipe(i)) => {
                 let r = recipes().get(*i).ok_or("Can't: no recipe")?;
                 let mut c = std::mem::take(&mut self.character);
@@ -1042,6 +1254,28 @@ impl Game {
                 self.character = c;
                 r.map(|()| ("stash_withdraw", format!("Took {name}")))
                     .map_err(|x| e(&x))
+            }
+            (Act::DepositSome(n), Key::Bag(i)) => {
+                let part = self.character.bag.get(*i).cloned();
+                let mut c = std::mem::take(&mut self.character);
+                let r = self.account().deposit_some(&mut c, *i, n);
+                self.character = c;
+                r.map(|()| ("stash_deposit", format!("Stored {}", part_name(part, n))))
+                    .map_err(|x| e(&x))
+            }
+            (Act::WithdrawSome(n), Key::StashSlot(i)) => {
+                let part = self.acct().stash.get(*i).cloned();
+                let mut c = std::mem::take(&mut self.character);
+                let r = self.account().withdraw_some(&mut c, *i, n);
+                self.character = c;
+                r.map(|()| ("stash_withdraw", format!("Took {}", part_name(part, n))))
+                    .map_err(|x| e(&x))
+            }
+            (Act::DepositKnown, Key::Known) => {
+                let mut c = std::mem::take(&mut self.character);
+                let moved = self.account().deposit_known(&mut c);
+                self.character = c;
+                Ok(("stash_deposit", format!("Stored {moved} materials")))
             }
             (Act::DepositCoins(n), Key::CoinsIn) => {
                 let mut c = std::mem::take(&mut self.character);
@@ -1165,6 +1399,15 @@ impl Game {
                         )
                         .color(theme::COL_COIN),
                     );
+                    let known = acct.known_materials(c);
+                    if !known.is_empty() {
+                        let n: u32 = known.iter().map(|(_, n)| u32::from(*n)).sum();
+                        out.push(Entry::new(
+                            Key::Known,
+                            "Materials you already store",
+                            format!("{n} to put away"),
+                        ));
+                    }
                 }
                 out.push(Entry::header(format!(
                     "Bag {}/{}",
@@ -1321,10 +1564,11 @@ impl Game {
                     acct.stash.used(),
                     acct.stash.len()
                 )));
-                for (i, it) in acct.stash.iter() {
+                for (i, it) in acct.stash.sorted() {
                     out.push(item_row(Key::StashSlot(i), it, String::new()));
                 }
             }
+            (sc @ (Screen::Market | Screen::Chest), tab) => out = self.market_entries(sc, tab),
             (Screen::Board, _) => {
                 out.push(Entry::header(
                     "Today's notices (hunts: where you have been)",
@@ -1622,6 +1866,7 @@ impl Game {
             }
             Screen::Stash => "Everything here is shared by all of your characters.",
             Screen::Board => "New notices every day. Defeats by your party count.",
+            sc @ (Screen::Market | Screen::Chest) => return self.market_hint(sc, st.tab),
             Screen::Compendium => {
                 "Everything you've found, across all your characters.\nMilestones grant dyes, titles and stash space."
             }
@@ -1695,6 +1940,9 @@ impl Game {
         let dim = |s: String| (s, theme::COL_DIM);
         let norm = |s: String| (s, theme::COL_TEXT);
         let mut out = Vec::new();
+        if st.screen.is_market() {
+            return self.market_details(st.screen, st.tab, key);
+        }
         match key {
             Key::Header => return self.station_hint(),
             Key::Staple(d) => {
@@ -1887,6 +2135,14 @@ impl Game {
                 }
             }
             Key::Experiment => out = self.prof_experiment_lines(),
+            Key::Known => {
+                out.push(norm("Goes on the stacks in the stash:".into()));
+                for (i, n) in acct.known_materials(c) {
+                    if let Some(it) = c.bag.get(i) {
+                        out.push(norm(format!("  {} x{n}", it.display_name())));
+                    }
+                }
+            }
             Key::CoinsIn | Key::CoinsOut => {
                 out.push(norm(format!("Carrying {} coins", c.coins)));
                 out.push(norm(format!("In the vault {} coins", acct.stash_coins)));
@@ -2030,6 +2286,13 @@ impl Game {
                     out.push(dim(format!("Earned by: {h}")));
                 }
             }
+            // (The market's, above.)
+            Key::Good(_)
+            | Key::Listing(_)
+            | Key::Till
+            | Key::Sale(_)
+            | Key::Held(_)
+            | Key::Line(_) => {}
         }
         out
     }
@@ -2185,7 +2448,11 @@ impl Game {
         let tabs = screen.tabs();
         if tabs.len() > 1 {
             for (n, t) in tabs.iter().enumerate() {
-                let mut b = button(t);
+                let mut b = if screen.is_market() {
+                    button(&self.market_tab_label(screen, n, t))
+                } else {
+                    button(t)
+                };
                 theme::set_tab(&mut b, n == tab);
                 b.signals()
                     .pressed()
@@ -2209,6 +2476,28 @@ impl Game {
         header.add_child(&close);
         st.widgets.insert(SFocus::Close, close.upcast());
         col.add_child(&header);
+
+        if screen.is_market() {
+            let names = self.market_bar(screen, tab);
+            if !names.is_empty() {
+                let mut bar = hbox(3);
+                for (n, t) in names.iter().enumerate() {
+                    let mut b = button(t);
+                    b.set_h_size_flags(SizeFlags::EXPAND_FILL);
+                    b.set_custom_minimum_size(Vector2::new(108.0, 0.0));
+                    b.signals()
+                        .pressed()
+                        .connect_other(&gd, move |g: &mut Self| g.station_bar_press(n));
+                    let f = SFocus::Bar(n);
+                    b.signals()
+                        .focus_entered()
+                        .connect_other(&gd, move |g: &mut Self| g.station_hover(f));
+                    bar.add_child(&b);
+                    st.widgets.insert(f, b.upcast());
+                }
+                col.add_child(&bar);
+            }
+        }
 
         // Body: list | details + actions.
         let mut body = hbox(6);
@@ -2301,6 +2590,7 @@ impl Game {
         dcol.add_child(&rt);
         if st.sel.is_some() {
             let mut acts = vbox(2);
+            let mut line: Option<(&'static str, Gd<HBoxContainer>)> = None;
             for (n, (text, act)) in actions.iter().enumerate() {
                 let mut b = button(text);
                 if text.starts_with("Really") {
@@ -2310,9 +2600,32 @@ impl Game {
                 b.signals()
                     .pressed()
                     .connect_other(&gd, move |g: &mut Self| {
+                        // (The - and + of a line keep the focus while they are pressed.)
+                        if act.line().is_some()
+                            && let Some(st) = &mut g.rpg.econ.station
+                        {
+                            st.focus = SFocus::Action(n);
+                        }
                         g.station_act(act);
                     });
-                acts.add_child(&b);
+                match act.line() {
+                    Some(name) => {
+                        let row = match &mut line {
+                            Some((have, row)) if *have == name => row,
+                            _ => {
+                                let mut row = hbox(2);
+                                let mut l = label(name, "DimLabel");
+                                l.set_custom_minimum_size(Vector2::new(44.0, 0.0));
+                                row.add_child(&l);
+                                acts.add_child(&row);
+                                &mut line.insert((name, row)).1
+                            }
+                        };
+                        b.set_h_size_flags(SizeFlags::EXPAND_FILL);
+                        row.add_child(&b);
+                    }
+                    None => acts.add_child(&b),
+                }
                 st.widgets.insert(SFocus::Action(n), b.upcast());
             }
             dcol.add_child(&acts);
@@ -2355,8 +2668,17 @@ impl Game {
             .iter()
             .position(|e| e.key != Key::Header)
             .map(SFocus::Entry);
+        // Stash: after the last row went into it, the row above (not back up to the coins).
+        let above = match st.focus {
+            SFocus::Entry(i) if screen == Screen::Stash => (0..st.entries.len().min(i + 1))
+                .rev()
+                .find(|n| st.entries[*n].key != Key::Header)
+                .map(SFocus::Entry),
+            _ => None,
+        };
         let target = [
             Some(st.focus),
+            above,
             first_entry,
             Some(SFocus::Tab(tab)),
             Some(SFocus::Close),
