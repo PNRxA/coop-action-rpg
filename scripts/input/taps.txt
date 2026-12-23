@@ -1,0 +1,61 @@
+# Smoke stage "taps": the options of Settings -> Access -> Hands with real keys, a bow in hand.
+wait 3.0
+option wheel
+log tap Ping, right, Jump
+key G
+wait 0.3
+state wheel
+key D
+wait 0.2
+shot wheel
+key Space
+wait 0.4
+state picked
+wait 1.5
+log tap Ping twice
+key G
+wait 0.2
+key G
+wait 2.0
+log tap Ping, Esc
+key G
+wait 0.2
+key Escape
+wait 0.4
+state cancelled
+option aim
+log aim on: the direction only aims
+key F
+wait 0.2
+state aim
+key D 0.5
+state aim-held
+key F
+wait 0.2
+key D 0.5
+state aim-off
+log holding Attack, then letting go
+option hold_attack
+down J
+wait 2.5
+up J
+wait 1.0
+log one press of Charged attack
+key H
+wait 3.0
+option auto_run
+log a tap runs on, a menu stops it
+key A
+wait 0.6
+state runs
+key I
+wait 0.4
+key Escape
+wait 0.6
+state after-menu
+wait 0.6
+state still
+option jump
+key Space
+wait 1.0
+quit

@@ -9,7 +9,8 @@
 
 use godot::classes::control::{LayoutPreset, MouseFilter};
 use godot::classes::{
-    CanvasLayer, CenterContainer, Control, HBoxContainer, Label, Node, ProgressBar, TextureRect,
+    CanvasLayer, CenterContainer, Control, HBoxContainer, Label, Node, ProgressBar, ReferenceRect,
+    TextureRect,
 };
 use godot::prelude::*;
 
@@ -54,6 +55,9 @@ pub struct AbilityHud {
     shown_status: Vec<u8>,
     mounted: bool,
     epoch: u32,
+    /// Frames around the slots: the tapped modifier waits for a button.
+    armed: Vec<Gd<ReferenceRect>>,
+    armed_shown: bool,
 }
 
 impl AbilityHud {
@@ -87,7 +91,7 @@ impl AbilityHud {
         plate.set_mouse_filter(MouseFilter::IGNORE);
         let mut text = Label::new_alloc();
         text.set_theme_type_variation("DimLabel");
-        text.add_theme_color_override("font_color", theme::COL_TEXT);
+        text.add_theme_color_override("font_color", theme::text());
         text.add_theme_stylebox_override("normal", &theme::name_strip(theme::COL_PIT));
         text.set_mouse_filter(MouseFilter::IGNORE);
         plate.add_child(&text);
@@ -110,9 +114,23 @@ impl AbilityHud {
         slot_row.add_theme_constant_override("separation", 3);
         slot_row.set_mouse_filter(MouseFilter::IGNORE);
         let mut slots = Vec::new();
+        let mut armed = Vec::new();
         for action in SLOT_ACTIONS {
             let q = QuickSlot::new(action);
-            slot_row.add_child(&q.root);
+            let mut f = ReferenceRect::new_alloc();
+            f.set_position(Vector2::new(-1.0, -1.0));
+            f.set_size(Vector2::new(24.0, 24.0));
+            f.set_border_color(theme::COL_ACCENT);
+            f.set_border_width(2.0);
+            f.set_editor_only(false);
+            f.set_visible(false);
+            f.set_mouse_filter(MouseFilter::IGNORE);
+            let mut root = q.root.clone();
+            root.add_child(&f);
+            // (Under the button's glyph.)
+            root.move_child(&f, 1);
+            armed.push(f);
+            slot_row.add_child(&root);
             slots.push(Slot { q, shown: None });
         }
         let mut status = HBoxContainer::new_alloc();
@@ -134,6 +152,8 @@ impl AbilityHud {
             shown_status: Vec::new(),
             mounted: false,
             epoch: u32::MAX,
+            armed,
+            armed_shown: false,
         }
     }
 
@@ -202,6 +222,15 @@ impl AbilityHud {
                 self.channel.set_value(f64::from(f));
             }
             None => self.channel.set_visible(false),
+        }
+    }
+
+    /// The next button casts (Settings -> Access -> Ability modifier: Tap to toggle).
+    pub fn set_armed(&mut self, on: bool) {
+        if std::mem::replace(&mut self.armed_shown, on) != on {
+            for f in &mut self.armed {
+                f.set_visible(on);
+            }
         }
     }
 

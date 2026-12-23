@@ -26,7 +26,7 @@ pub struct PickupLook {
 impl PickupLook {
     /// Plays the sheets; a pickup at rest bobs by a pixel.
     pub fn advance(&mut self, dt: f32, age: f32, grounded: bool) {
-        let bob = if grounded {
+        let bob = if grounded && !super::prefs::calm() {
             ((age * 4.0).sin()).round().min(0.0)
         } else {
             0.0

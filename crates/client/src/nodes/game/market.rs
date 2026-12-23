@@ -18,7 +18,7 @@ use godot::classes::Os;
 use godot::prelude::*;
 
 use super::econ::{server_now, ui_event};
-use super::station::{Act, Entry, Icon, Key, Screen};
+use super::station::{Act, Entry, Icon, Key, PriceTo, Screen};
 use super::{Game, Session};
 use crate::logic::custody::unpack;
 use crate::logic::items::Item;
@@ -514,7 +514,7 @@ impl Game {
                     };
                     let mut e = row(Key::Good(g.id), &g.item, right);
                     if asked {
-                        e = e.color(theme::COL_DIM);
+                        e = e.color(theme::dim());
                     }
                     out.push(e.poor(!asked && c.coins < g.price));
                 }
@@ -600,7 +600,7 @@ impl Game {
                         _ => String::new(),
                     };
                     let e = row(Key::Bag(i), it, right);
-                    out.push(if ok { e } else { e.color(theme::COL_DIM) });
+                    out.push(if ok { e } else { e.color(theme::dim()) });
                 }
             }
             _ => {
@@ -661,9 +661,9 @@ impl Game {
             _ => "Who put in and took what.".into(),
         };
         vec![
-            (text, theme::COL_DIM),
-            (String::new(), theme::COL_DIM),
-            (crate::nodes::prefs::menu_hint(true), theme::COL_DIM),
+            (text, theme::dim()),
+            (String::new(), theme::dim()),
+            (crate::nodes::prefs::menu_hint(true), theme::dim()),
         ]
     }
 
@@ -675,8 +675,8 @@ impl Game {
     ) -> Vec<(String, Color)> {
         let c = &self.character;
         let ui = &self.rpg.market;
-        let dim = |s: String| (s, theme::COL_DIM);
-        let norm = |s: String| (s, theme::COL_TEXT);
+        let dim = |s: String| (s, theme::dim());
+        let norm = |s: String| (s, theme::text());
         let now = server_now();
         let mut out = Vec::new();
         match key {
@@ -838,6 +838,7 @@ impl Game {
                     && let Some(it) = c.bag.get(*i)
                 {
                     v.extend(steps(market::price_steps(it), Act::MarketPrice));
+                    v.extend(price_to());
                 }
                 v
             }
@@ -855,6 +856,7 @@ impl Game {
                     _ => vec![("Take it back".to_owned(), Act::MarketTake)],
                 };
                 v.extend(steps(market::price_steps(&g.item), Act::MarketPrice));
+                v.extend(price_to());
                 v
             }
             Key::Till => vec![(format!("Take {}", coins(ui.coins)), Act::MarketCollect)],
@@ -892,10 +894,38 @@ impl Game {
         };
     }
 
+    /// Read aloud: what the button for `act` changes, as it is now.
+    pub(super) fn market_value(&self, screen: Screen, act: Act) -> Option<String> {
+        let d = self.rpg.market.draft.as_ref()?;
+        let price = coins(d.price);
+        match act {
+            Act::MarketCount(_) if d.key == Key::CoinsIn => Some(coins(d.count)),
+            Act::MarketCount(_) if screen == Screen::Market => {
+                Some(format!("{} for {price}", d.count))
+            }
+            Act::MarketCount(_) => Some(d.count.to_string()),
+            Act::MarketPrice(_) | Act::MarketPriceTo(_) => Some(price),
+            _ => None,
+        }
+    }
+
+    /// Read aloud: how much the list shows with these filters.
+    pub(super) fn market_bar_value(&self, screen: Screen) -> Option<String> {
+        let ui = &self.rpg.market;
+        let level = self.character.combat_level();
+        (screen == Screen::Market).then(|| {
+            let n = ui.filter.view(ui.others(), level).len();
+            format!("shows {n} of {}", ui.others().count())
+        })
+    }
+
     /// The - and + buttons: they change what is about to be done, nothing else. Returns whether
     /// `act` was one.
     pub(super) fn market_adjust(&mut self, act: Act) -> bool {
-        if !matches!(act, Act::MarketCount(_) | Act::MarketPrice(_)) {
+        if !matches!(
+            act,
+            Act::MarketCount(_) | Act::MarketPrice(_) | Act::MarketPriceTo(_)
+        ) {
             return false;
         }
         let Some(mut d) = self.rpg.market.draft.take() else {
@@ -927,6 +957,9 @@ impl Game {
                 d.price = (each * f64::from(to)).round() as u32;
             }
             Act::MarketPrice(n) => d.price = d.price.saturating_add_signed(n),
+            Act::MarketPriceTo(PriceTo::Half) => d.price /= 2,
+            Act::MarketPriceTo(PriceTo::Fair) => d.price = market::suggested(c, &some),
+            Act::MarketPriceTo(PriceTo::Double) => d.price = d.price.saturating_mul(2),
             _ => {}
         }
         let (lo, hi) = market::bounds(&some);
@@ -1248,6 +1281,16 @@ fn line_text(l: &ChestLine) -> String {
         ChestAct::Took => format!("{} took {}", l.name, what()),
         ChestAct::Gift => format!("{} left a gift for {}", l.name, l.to),
     }
+}
+
+/// Large sums in a few presses.
+fn price_to() -> [(String, Act); 3] {
+    [
+        ("half", PriceTo::Half),
+        ("fair", PriceTo::Fair),
+        ("double", PriceTo::Double),
+    ]
+    .map(|(t, to)| (t.to_owned(), Act::MarketPriceTo(to)))
 }
 
 /// The buttons `-c -b -a +a +b +c`.

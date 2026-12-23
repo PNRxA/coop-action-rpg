@@ -31,7 +31,21 @@ const RIM_SHADER: &str = "res://shaders/enemy_rim.gdshader";
 
 const PERSON_LAMP_SHARE: f32 = 0.1;
 
+/// Sheets with cells this large are a burst of light of their own, for the flash limit (the arcs
+/// of weapons are thin lines in a large cell: they are not).
+const BIG_BURST: u32 = 64 * 64;
+
+/// Sheets drawn at every blow and death (by the start of their name).
+const BLOWS: [&str; 5] = [
+    "slash_",
+    "hit_spark",
+    "death_poof",
+    "hostile_",
+    "projectile_impact",
+];
+
 thread_local! {
+    static LIMIT: RefCell<crate::logic::flash::Limiter> = RefCell::default();
     static SHEETS: RefCell<Option<HashMap<String, SheetDef>>> = const { RefCell::new(None) };
 }
 
@@ -81,15 +95,79 @@ pub fn set_rim(mat: &mut Gd<ShaderMaterial>, l: &Look) {
     }
 }
 
+/// Game time in seconds: runs on through pauses and is the same in a recording.
+fn flash_clock() -> f64 {
+    let e = godot::classes::Engine::singleton();
+    e.get_physics_frames() as f64 / f64::from(e.get_physics_ticks_per_second().max(1))
+}
+
+/// Settings -> Access -> Limit flashing: the share of its strength a burst of light starting now
+/// may have (1 with the option off).
+pub fn flash_share() -> f32 {
+    if !super::prefs::flash_limit() {
+        return 1.0;
+    }
+    held_back(LIMIT.with(|l| l.borrow_mut().ask(flash_clock())))
+}
+
+/// Says once that the limit is at work.
+fn held_back(share: f32) -> f32 {
+    static SAID: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+    if share < 1.0 && !SAID.swap(true, std::sync::atomic::Ordering::Relaxed) {
+        godot_print!("[fx] flash limit: first flash held back");
+    }
+    share
+}
+
+/// The same for light that is drawn anew every frame; `key` says which.
+pub fn flash_share_held(key: i64) -> f32 {
+    if !super::prefs::flash_limit() {
+        return 1.0;
+    }
+    held_back(LIMIT.with(|l| l.borrow_mut().hold(key, flash_clock())))
+}
+
+/// How far a drawn burst fades when it is over the limit: its reach must still be seen.
+pub fn burst_alpha(share: f32) -> f32 {
+    share.max(0.35)
+}
+
+/// Strength of what a blow or blast draws (Settings -> Flashes: at 0 a pale sketch of it is left);
+/// a large one asks the flash limit too. 1 with the options as they come.
+pub fn blow_alpha(large: bool) -> f32 {
+    let a = if large {
+        burst_alpha(flash_share())
+    } else {
+        1.0
+    };
+    a * (0.4 + 0.6 * super::prefs::flash_scale())
+}
+
 pub fn set_flash(mat: &mut Gd<ShaderMaterial>, amount: f32, color: Color) {
     // Settings -> Gameplay -> Flashes scales every hit flash.
     let asked = amount.clamp(0.0, 1.0);
-    let amount = asked * crate::nodes::prefs::flash_scale();
+    let mut amount = asked * crate::nodes::prefs::flash_scale();
+    // (Blows flash white; other colours are the tints of wind-ups, charges and statuses.)
+    if super::prefs::flash_limit() {
+        let key = mat.instance_id().to_i64();
+        if amount > 0.2 && color == Color::WHITE {
+            amount *= flash_share_held(key);
+        } else {
+            LIMIT.with(|l| l.borrow_mut().dark(key));
+        }
+    }
     static LOGGED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
     // (Below 0.5 it is a wind-up's body tint.)
     if asked > 0.5 && !LOGGED.swap(true, std::sync::atomic::Ordering::Relaxed) {
         godot_print!("[fx] first hit flash: {asked:.2} asked, {amount:.2} shown");
     }
+    mat.set_shader_parameter("flash", &amount.to_variant());
+    mat.set_shader_parameter("flash_color", &color.to_variant());
+}
+
+/// A steady tint that says something (a charge that is ready, a status): not a flash, so the
+/// Flashes setting leaves it alone.
+pub fn set_tint(mat: &mut Gd<ShaderMaterial>, amount: f32, color: Color) {
     mat.set_shader_parameter("flash", &amount.to_variant());
     mat.set_shader_parameter("flash_color", &color.to_variant());
 }
@@ -340,10 +418,12 @@ impl INode2D for FxLayer {
 impl FxLayer {
     /// Starts a light pop (oldest slot reused).
     pub fn light_pop(&mut self, pos: V2, color: Color, energy: f32, life: f32) {
+        let scale = crate::nodes::prefs::flash_scale();
+        let share = if scale > 0.0 { flash_share() } else { 1.0 };
         self.flashes[self.next_flash] = LightFlash {
             pos: gv(pos),
             color,
-            energy: energy * crate::nodes::prefs::flash_scale(),
+            energy: energy * scale * share,
             age: 0.0,
             life,
         };
@@ -391,7 +471,15 @@ impl FxLayer {
         // On whole pixels: the art is never drawn between two.
         s.set_position(gv(pos).round());
         s.set_scale(Vector2::new(flip, 1.0));
-        s.set_self_modulate(tint);
+        let big = def.cell[0] * def.cell[1] >= BIG_BURST && !sheet_name.starts_with("slash_");
+        let a = if BLOWS.iter().any(|b| sheet_name.starts_with(b)) {
+            blow_alpha(big)
+        } else if big {
+            burst_alpha(flash_share())
+        } else {
+            1.0
+        };
+        s.set_self_modulate(Color::from_rgba(tint.r, tint.g, tint.b, tint.a * a));
         let motion = Motion::Sheet {
             base,
             frames: def.frames,
@@ -502,6 +590,9 @@ impl FxLayer {
         };
         let drawn = self.try_sheet("hit_spark", sheet, row, pos, flip, Color::WHITE);
         if drawn && !crit {
+            return;
+        }
+        if super::prefs::flash_scale() <= 0.0 {
             return;
         }
         let mut p = particles(if crit { 16 } else { 10 }, 0.28, tint);

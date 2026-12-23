@@ -27,6 +27,7 @@ use crate::logic::social::{
     wheel_slot, wrap,
 };
 use crate::nodes::appearance_rig::AppearanceRig;
+use crate::nodes::hands;
 use crate::nodes::{glyphs, theme};
 
 const WHEEL_R: f32 = 48.0;
@@ -432,7 +433,13 @@ impl Game {
 
     fn show_chat(s: &mut Session, owner: Owner, text: &str) {
         let node = chat_bubble(text);
-        Self::attach_bubble(s, owner, node, None, chat_secs(text));
+        Self::attach_bubble(
+            s,
+            owner,
+            node,
+            None,
+            crate::nodes::notices::secs(chat_secs(text)),
+        );
     }
 
     /// Plays emote `id` locally and sends it.
@@ -546,7 +553,7 @@ impl Game {
             }
             icon.set_position(c - Vector2::new(9.0, 10.0));
             root.add_child(&icon);
-            let mut n = outlined(&((i + 1) % 10).to_string(), theme::COL_DIM);
+            let mut n = outlined(&((i + 1) % 10).to_string(), theme::dim());
             n.set_position(c + Vector2::new(6.0, 3.0));
             root.add_child(&n);
             slots.push((socket, icon));
@@ -561,7 +568,7 @@ impl Game {
             "aim + confirm, or 1-0   {} instrument",
             crate::nodes::prefs::key_label("use_potion")
         );
-        let mut hint = outlined(&hint_text, theme::COL_DIM);
+        let mut hint = outlined(&hint_text, theme::dim());
         hint.set_horizontal_alignment(godot::global::HorizontalAlignment::CENTER);
         hint.set_position(WHEEL_CENTER + Vector2::new(-70.0, WHEEL_R + 21.0));
         hint.set_size(Vector2::new(140.0, 10.0));
@@ -605,7 +612,8 @@ impl Game {
         }
         w.caption
             .set_text(hover.map_or("Emote", |i| EMOTES[i].name));
-        if hover.is_some() {
+        if let Some(i) = hover {
+            crate::nodes::speech::choice(EMOTES[i].name);
             crate::nodes::audio::play(crate::logic::audio::ev::UI_MOVE);
         }
     }
@@ -689,6 +697,7 @@ impl Game {
         e.set_position(Vector2::new(4.0, 360.0 - 4.0 - h));
         s.social.layer.add_child(&e);
         e.call_deferred("grab_focus", &[]);
+        crate::nodes::osk::request(&e);
         s.social.chat = Some(e);
         s.social.chat_enter_held = true;
     }
@@ -696,6 +705,14 @@ impl Game {
     fn tick_chat(&mut self, s: &mut Session) {
         let input = Input::singleton();
         let Some(e) = &s.social.chat else { return };
+        if let Some(end) = crate::nodes::osk::outcome(e) {
+            let text = e.get_text().to_string();
+            s.social.close_chat();
+            if end == crate::logic::osk::End::Done {
+                self.send_chat(s, &text);
+            }
+            return;
+        }
         if crate::nodes::prefs::input_blanked() {
             // The console's Enter must not send the line (nor the one that closes the tools).
             s.social.chat_enter_held = true;
@@ -838,7 +855,7 @@ impl Game {
             None => format!("Combat {level}"),
         });
         lv.set_theme_type_variation("DimLabel");
-        lv.add_theme_color_override("font_color", theme::COL_TEXT);
+        lv.add_theme_color_override("font_color", theme::text());
         head.add_child(&lv);
         col.add_child(&head);
         if let Some(t) = profile
@@ -894,7 +911,7 @@ impl Game {
                         row.add_child(&t);
                     }
                     let mut l = Label::new_alloc();
-                    l.set_text(&g.name);
+                    l.set_text(&crate::logic::items::in_words(g.name.clone(), g.rarity));
                     l.set_theme_type_variation("DimLabel");
                     l.add_theme_color_override("font_color", theme::rarity_color(g.rarity));
                     l.set_tooltip_text(&format!(
@@ -954,9 +971,9 @@ impl Game {
         prompts.add_child(&glyphs::prompt_row(
             "interact",
             "save this look to your wishlist",
-            theme::COL_DIM,
+            theme::dim(),
         ));
-        prompts.add_child(&glyphs::prompt_row("inspect", "close", theme::COL_DIM));
+        prompts.add_child(&glyphs::prompt_row("inspect", "close", theme::dim()));
         col.add_child(&prompts);
         panel.add_child(&col);
         root.add_child(&panel);
@@ -1025,7 +1042,7 @@ impl Game {
         }
         let cooldown = s.social.chat_cooldown;
         if cooldown {
-            s.social.chat_cooldown = input.is_action_pressed("chat");
+            s.social.chat_cooldown = hands::pressed("chat");
         }
         if s.social.wheel.is_some() {
             if let Some(id) = self.tick_wheel(s) {
@@ -1034,6 +1051,7 @@ impl Game {
             return;
         }
         if let Some(target) = s.social.inspect.as_ref().map(|i| i.target)
+            // (Also when it goes back in menus, as B does: the prompt offers this.)
             && input.is_action_just_pressed("interact")
         {
             self.wishlist_save(s, target);
@@ -1047,11 +1065,11 @@ impl Game {
             s.social.close_inspect();
             return;
         }
-        if input.is_action_just_pressed("emote") {
+        if hands::just_pressed("emote") {
             Self::open_wheel(s, true);
-        } else if !cooldown && input.is_action_just_pressed("chat") {
+        } else if !cooldown && hands::just_pressed("chat") {
             Self::open_chat(s);
-        } else if input.is_action_just_pressed("inspect") {
+        } else if hands::just_pressed("inspect") {
             match Self::nearest_remote(s) {
                 Some(id) => self.open_inspect(s, id),
                 None => s.rpg.hud.message("Nobody close enough to inspect"),

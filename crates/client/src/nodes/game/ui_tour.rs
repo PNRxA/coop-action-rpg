@@ -7,7 +7,8 @@
 //!
 //! `--ui-tour-pad` shows gamepad prompts instead of keys (the gallery's pad variant);
 //! `--ui-tour-ui=125|150` runs it at that UI scale, `--ui-tour-large-text` with the larger
-//! font and `--ui-tour-contrast` with the high-contrast UI (each saved in the run's profile);
+//! font, `--ui-tour-largest-text` with the largest, `--ui-tour-plain-font` with the smooth
+//! typeface and `--ui-tour-contrast` with the high-contrast UI (each saved in the run's profile);
 //! `--ui-tour-only=a,b` runs only the named steps (and the ones they build on, [`needs`]);
 //! `--ui-tour-scale=N` captures the whole window (N x 640x360, set by the caller with
 //! `--resolution` and the saved window size) instead of the 640x360 view, through X11's
@@ -27,6 +28,7 @@ use coop_protocol::{EquipSlot, Rarity, StoreState};
 use super::Game;
 use super::menus::{Focus, Tab};
 use super::station::Screen;
+use crate::logic::access::Group;
 use crate::logic::companion::{Bond, bond};
 use crate::logic::items::Item;
 use crate::logic::stats::WeaponClass;
@@ -49,6 +51,11 @@ pub(crate) struct Fake {
     pub challenges: Option<super::challenges::Real>,
     /// A made-up world event tracker is on screen (the event tick leaves it alone).
     pub event: bool,
+    /// The real bindings and the modifier's way, while a layout for one hand is shown.
+    pub controls: Option<(
+        crate::logic::bindings::Bindings,
+        crate::logic::prefs::HoldMode,
+    )>,
     /// Menus and windows show what they have online.
     pub online: bool,
     /// The real music, coins and lodging (it is given stands for instruments) while the tour
@@ -362,6 +369,12 @@ fn music_friend(g: &Game, s: &mut super::Session) -> coop_protocol::PlayerId {
 
 /// The real music again, the made-up one put away.
 fn music_back(g: &mut Game) {
+    if let Some((controls, tap)) = fake(|f| f.controls.take()) {
+        crate::nodes::prefs::update_unsaved(|s| {
+            s.controls = controls;
+            s.access.ability_mod = tap;
+        });
+    }
     if fake(|f| f.music.is_none()) {
         return;
     }
@@ -418,6 +431,12 @@ fn music_press(actions: &[&str]) {
                 b.set_pressed(true);
                 b.upcast()
             }
+            Some(Bind::Axis { axis, positive }) => {
+                let mut m = godot::classes::InputEventJoypadMotion::new_gd();
+                m.set_axis(godot::global::JoyAxis::from_ord(i32::from(axis)));
+                m.set_axis_value(if positive { 1.0 } else { -1.0 });
+                m.upcast()
+            }
             _ => continue,
         };
         Input::singleton().parse_input_event(&ev);
@@ -438,6 +457,28 @@ fn music_guide(g: &mut Game, tune: &str, played: usize) {
             }
         }
     });
+}
+
+/// The strip with the bindings of one hand, in the full scale or with a tune to follow.
+fn music_one_hand(
+    g: &mut Game,
+    keys: crate::logic::bindings::Layout,
+    pad: crate::logic::bindings::Layout,
+    guide: bool,
+) {
+    music_play(g, crate::logic::music::Instrument::Lute, !guide, false);
+    crate::nodes::prefs::update_unsaved(|s| {
+        let was = (s.controls.clone(), s.access.ability_mod);
+        fake(|f| {
+            f.controls.get_or_insert(was);
+        });
+        keys.apply(&mut s.controls);
+        pad.apply(&mut s.controls);
+        s.access.ability_mod = crate::logic::prefs::HoldMode::Toggle;
+    });
+    if guide {
+        music_guide(g, "pells_last_price", 5);
+    }
 }
 
 fn music_page(g: &mut Game, page: super::music_book::Page, row: usize, give: bool) {
@@ -578,9 +619,11 @@ fn world_page(g: &mut Game, state: StoreState, last: bool) {
 
 fn steps() -> Vec<Step> {
     use super::music_book::Page;
+    use crate::logic::bindings::Layout;
     use crate::logic::music::Instrument;
     vec![
         // -- front end --------------------------------------------------------------------
+        ("front_access_step", 40, |g| g.show_access_step("see")),
         ("front_title", 40, |g| g.show_title()),
         ("front_characters", 30, |g| g.show_character_select()),
         // (Nobody made yet, or the last one deleted.)
@@ -650,8 +693,22 @@ fn steps() -> Vec<Step> {
         ("settings_graphics", 20, |g| {
             g.settings_open_tab(super::settings::SettingsTab::Graphics)
         }),
-        ("settings_access", 20, |g| {
-            g.settings_open_tab(super::settings::SettingsTab::Access)
+        ("settings_access", 20, |g| g.access_tour(Group::Presets)),
+        ("settings_access_seeing", 20, |g| {
+            g.access_tour(Group::Seeing)
+        }),
+        ("settings_access_hearing", 20, |g| {
+            g.access_tour(Group::Hearing)
+        }),
+        ("settings_access_reading", 20, |g| {
+            g.access_tour(Group::Reading)
+        }),
+        ("settings_access_hands", 20, |g| g.access_tour(Group::Hands)),
+        ("settings_access_assist", 20, |g| {
+            g.access_tour(Group::Assist)
+        }),
+        ("settings_access_motion", 20, |g| {
+            g.access_tour(Group::Motion)
         }),
         ("settings_video_keep", 20, |g| {
             g.settings_open_tab(super::settings::SettingsTab::Video);
@@ -1172,6 +1229,9 @@ fn steps() -> Vec<Step> {
         ("trade_window_ready", 20, |g| {
             with_session(g, |g, s| g.trade_tour(s, 2));
         }),
+        ("trade_window_coins", 20, |g| {
+            with_session(g, |g, s| g.trade_tour(s, 5));
+        }),
         ("trade_window_settling", 20, |g| {
             with_session(g, |g, s| g.trade_tour(s, 4));
         }),
@@ -1358,6 +1418,19 @@ fn steps() -> Vec<Step> {
             music_play(g, Instrument::Fiddle, false, false);
             music_guide(g, "pells_last_price", 5);
         }),
+        // One hand: fewer keys, what taps left on in words, and which octave the tune asks for.
+        ("music_strip_left", 60, |g| {
+            music_one_hand(g, Layout::LeftHand, Layout::LeftPad, false);
+            music_press(&["music_sharp", "note_10", "note_pad_3"]);
+        }),
+        ("music_strip_left_guide", 60, |g| {
+            music_one_hand(g, Layout::LeftHand, Layout::LeftPad, true);
+            music_press(&["music_up"]);
+        }),
+        ("music_strip_right_guide", 60, |g| {
+            music_one_hand(g, Layout::RightHand, Layout::RightPad, true);
+            music_press(&["music_down"]);
+        }),
         // To the beat, a bar and more after it began.
         ("music_strip_guide_beat", 420, |g| {
             music_play(g, Instrument::Lute, true, true);
@@ -1503,19 +1576,25 @@ impl Game {
             // The audit at each UI scale / text size / contrast (smoke stage `ui-audit`).
             let ui = arg("--ui-tour-ui=").and_then(|v| v.parse::<u16>().ok());
             let large = arg("--ui-tour-large-text").is_some();
+            let largest = arg("--ui-tour-largest-text").is_some();
+            let plain = arg("--ui-tour-plain-font").is_some();
             let contrast = arg("--ui-tour-contrast").is_some();
             crate::nodes::prefs::update(|s| {
                 if let Some(ui) = ui {
                     s.video.ui_scale = ui;
                 }
-                s.video.large_text = large;
+                s.video.large_text = large || largest;
+                s.access.largest_text = largest;
+                s.access.plain_font = plain;
                 s.access.high_contrast = contrast;
             });
             let v = crate::nodes::prefs::get();
             godot_print!(
-                "[ui-tour] started (UI {}%, large text {}, high contrast {})",
+                "[ui-tour] started (UI {}%, large text {}, largest {}, plain font {}, high contrast {})",
                 v.video.ui_scale,
                 v.video.large_text,
+                v.access.largest_text,
+                crate::nodes::theme::plain(),
                 v.access.high_contrast
             );
         }
@@ -1595,6 +1674,22 @@ impl Game {
                 let drawn = self.session.as_ref().map(|s| s.music.strip_issues());
                 for i in drawn.into_iter().flatten() {
                     godot_print!("[ui-check] {name}: strip: {i}");
+                    t.issues += 1;
+                }
+                // (Grown, the feed reaches where the camera puts whoever plays.)
+                let over = self.session.as_ref().and_then(|s| {
+                    let me = Rect2::from_components(
+                        s.music.feet.x - 10.0,
+                        s.music.feet.y - 40.0,
+                        20.0,
+                        40.0,
+                    );
+                    s.rpg.hud.feed_box().filter(|f| f.intersects(me))
+                });
+                if let Some(f) = over
+                    && crate::nodes::display::ui_scale() > 1.0
+                {
+                    godot_print!("[ui-check] {name}: the feed {f:?} covers the player");
                     t.issues += 1;
                 }
             }

@@ -14,17 +14,20 @@ use godot::prelude::*;
 
 use super::{Game, Session};
 use crate::logic::audio::ev;
+use crate::logic::captions as captions_logic;
+use crate::logic::math::V2;
 use crate::logic::music::band::{Band, News};
 use crate::logic::music::beat::{self, BAR, SharedClock, TEMPI};
 use crate::logic::music::tunes::{self, Finished, Guide, Pace, Tune};
 use crate::logic::music::wire::{BATCH, DELAY, Outbox, RELEASE, Stroke};
 use crate::logic::music::{Instrument, Mode, OwnTune, save, scale};
 use crate::logic::quests::QuestEvent;
+use crate::logic::sounds::Rank;
 use crate::nodes::music_fx::NotesInAir;
 use crate::nodes::music_hud::{self, MusicHud};
 use crate::nodes::music_input::{Act, MusicInput};
 use crate::nodes::music_voices::{self, MusicVoices, Who};
-use crate::nodes::{audio, display, now_secs, prefs};
+use crate::nodes::{audio, captions, display, now_secs, prefs};
 
 /// Half a physics tick: what is due sooner than the next one starts now.
 const HALF_TICK: f64 = 1.0 / 120.0;
@@ -93,8 +96,12 @@ pub(in crate::nodes::game) struct MusicSession {
     heard: f64,
     /// Played together with, this session (Kinship once each).
     together: BTreeSet<String>,
-    /// Asked for from the emote wheel.
+    /// Asked for from the emote wheel or the pause menu.
     pub ask: bool,
+    /// Width and height left to the message feed beside the strip.
+    pub feed_room: Option<(f32, f32)>,
+    /// Our feet in the UI's own units, while the strip is out (the UI tour).
+    pub(super) feet: Vector2,
     pub(super) test: super::music_test::MusicTest,
     pub(super) found: super::music_found::Found,
 }
@@ -134,6 +141,8 @@ impl MusicSession {
             heard: f64::MIN,
             together: BTreeSet::new(),
             ask: false,
+            feed_room: None,
+            feet: Vector2::ZERO,
             test: super::music_test::MusicTest::from_args(),
             found: Default::default(),
         }
@@ -455,11 +464,32 @@ impl Game {
         say(s, MusicMsg::Tune { tune, bar });
     }
 
+    /// The keys get the scale chosen.
+    fn music_scale(&mut self, s: &mut Session) {
+        let mut i = s.music.input.bind_mut();
+        i.let_go();
+        i.mode = if self.character.music.full {
+            Mode::Full
+        } else {
+            Mode::Easy
+        };
+    }
+
     /// Opens a sheet: to the zone's beat if one is on (with whoever plays it already), else it
     /// waits for each note.
     pub(super) fn music_start_tune(&mut self, s: &mut Session, tune: &'static Tune) {
         Self::music_cut_playback(s);
         s.music.result = None;
+        // (With one hand the full scale lacks notes that the easy one has.)
+        if self.character.music.full
+            && let Some(inst) = s.music.out
+            && !music_hud::playable(inst, Mode::Full, tune)
+            && music_hud::playable(inst, Mode::Easy, tune)
+        {
+            self.character.music.full = false;
+            self.music_scale(s);
+            s.toast("Easy scale: your keys have all of this tune there");
+        }
         let pace = match s.music.band.beat.bpm() {
             Some(bpm) => {
                 let joined = s
@@ -985,12 +1015,7 @@ impl Game {
                 }
                 Act::Scale => {
                     self.character.music.full = !self.character.music.full;
-                    s.music.input.bind_mut().let_go();
-                    s.music.input.bind_mut().mode = if self.character.music.full {
-                        Mode::Full
-                    } else {
-                        Mode::Easy
-                    };
+                    self.music_scale(s);
                     audio::play(ev::UI_MOVE);
                 }
                 Act::Beat => self.music_next_beat(s),
@@ -1079,6 +1104,10 @@ impl Game {
                     let far = (feet - s.player.bind().feet()).length();
                     if far < music_voices::CARRY {
                         s.music.heard = now;
+                        if m.playing.note(inst, now) {
+                            let at = V2::new(feet.x, feet.y);
+                            captions::tell(&captions_logic::music(inst), Some(at), Rank::Small);
+                        }
                     }
                     s.music.test.heard(id, k, now, &s.music.clock);
                 } else {
@@ -1133,6 +1162,7 @@ impl Game {
             if let Some(mut h) = s.music.hud.take() {
                 h.free();
             }
+            s.music.feed_room = None;
             if s.music.out.is_none() {
                 s.combat.camera.bind_mut().look_aside(0.0);
             }
@@ -1154,10 +1184,15 @@ impl Game {
             (at + Vector2::new(l.origin.0 - l.ui_origin.0, l.origin.1 - l.ui_origin.1))
                 / l.ui_layer_scale
         };
+        s.music.feet = feet;
         {
             let mut cam = s.combat.camera.bind_mut();
-            let by = music_hud::make_way(feet, cam.shifted());
+            let shifted = cam.shifted();
+            let by = music_hud::make_way(feet, shifted);
             cam.look_aside(by);
+            // (Where we stand once it has.)
+            let x = feet.x + shifted - by;
+            s.music.feed_room = crate::logic::display::feed_room(display::ui_scale(), (x, feet.y));
         }
         let m = &s.music;
         let i = m.input.bind();
@@ -1194,14 +1229,18 @@ impl Game {
 
     pub(super) fn music_line(s: &Session) -> String {
         let (held, started) = music_voices::stats();
+        let shift = s.music.input.bind().shift();
         format!(
-            "out={} notes={} held={held} started={started} beat={} others={} delay_ms={:.0} rtt_ms={:.1}",
+            "out={} notes={} held={held} started={started} beat={} others={} delay_ms={:.0} rtt_ms={:.1} octave={} sharp={} full={}",
             s.music.out.map_or("-", Instrument::key),
             s.music.notes,
             s.music.band.beat.tempo,
             s.music.band.others.len(),
             DELAY * 1000.0,
             s.music.clock.rtt().unwrap_or(0.0),
+            shift.octave,
+            shift.sharp,
+            s.music.input.bind().mode == Mode::Full,
         )
     }
 }

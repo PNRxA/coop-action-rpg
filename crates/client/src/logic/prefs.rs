@@ -11,6 +11,7 @@
 
 use serde::{Deserialize, Serialize};
 
+use super::access::{self, AimAssist, Outline};
 use super::bindings::Bindings;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
@@ -337,8 +338,9 @@ impl Graphics {
 }
 
 /// Accessibility options (the colour-blind status colours and the revive toggle predate this
-/// section and stay in `gameplay` for old files).
-#[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
+/// section and stay in `gameplay`, large text in `video`, for old files). What each does, in
+/// words: [`super::access::OPTIONS`].
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Access {
     /// High-contrast UI: opaque dark panels, white body text, brighter dim text and a thicker
@@ -348,6 +350,128 @@ pub struct Access {
     pub captions: bool,
     /// The fishing reel: hold Slash to reel, or tap to start / stop reeling.
     pub reel: HoldMode,
+    /// The first-launch step was answered (or skipped, or the file is older than it).
+    pub asked: bool,
+    // -- seeing
+    /// With `video.large_text`: larger still.
+    pub largest_text: bool,
+    pub outline_me: Outline,
+    pub outline_foes: Outline,
+    pub outline_hazards: Outline,
+    /// Percent of darkening over the scenery (one of [`access::DIMMING`]).
+    pub dim_background: u16,
+    /// An arrow over the player's own character.
+    pub marker: bool,
+    // -- hearing
+    /// With `captions`: ordinary foes' wind-ups and other small cues as well.
+    pub captions_all: bool,
+    /// Signs at the edge of the view for dangers one could only hear.
+    pub sound_cues: bool,
+    pub mono: bool,
+    // -- reading
+    pub plain_font: bool,
+    /// Percent of the usual time that messages stay (one of [`access::NOTICES`]).
+    pub notice_time: u16,
+    pub speech: bool,
+    /// Percent (one of [`access::SPEECH_RATE`]).
+    pub speech_rate: u16,
+    /// 0..1.
+    pub speech_volume: f32,
+    // -- hands
+    pub hold_attack: bool,
+    pub auto_run: bool,
+    /// `Toggle`: every jump is a full one.
+    pub jump: HoldMode,
+    pub aim: HoldMode,
+    pub ability_mod: HoldMode,
+    pub wheel: HoldMode,
+    // -- assist (the player's own character only)
+    /// Percent of the damage of blows that is taken (one of [`access::DAMAGE`]).
+    pub damage_taken: u16,
+    /// Percent of the damage of hazards and falls (one of [`access::HAZARDS`]).
+    pub hazards: u16,
+    /// Percent length of the player's own timing windows (one of [`access::TIMING`]).
+    pub timing: u16,
+    /// Percent length of foes' wind-ups while alone in the zone (one of [`access::WINDUPS`]).
+    pub windups: u16,
+    pub aim_assist: AimAssist,
+    // -- motion and light
+    /// One switch for everything that moves or flashes for effect only.
+    pub calm: bool,
+    pub flash_limit: bool,
+}
+
+impl Default for Access {
+    fn default() -> Self {
+        Self {
+            high_contrast: false,
+            captions: false,
+            reel: HoldMode::Hold,
+            asked: false,
+            largest_text: false,
+            outline_me: Outline::Off,
+            outline_foes: Outline::Off,
+            outline_hazards: Outline::Off,
+            dim_background: 0,
+            marker: false,
+            captions_all: false,
+            sound_cues: false,
+            mono: false,
+            plain_font: false,
+            notice_time: 100,
+            speech: false,
+            speech_rate: 100,
+            speech_volume: 0.8,
+            hold_attack: false,
+            auto_run: false,
+            jump: HoldMode::Hold,
+            aim: HoldMode::Hold,
+            ability_mod: HoldMode::Hold,
+            wheel: HoldMode::Hold,
+            damage_taken: 100,
+            hazards: 100,
+            timing: 100,
+            windups: 100,
+            aim_assist: AimAssist::Normal,
+            calm: false,
+            flash_limit: false,
+        }
+    }
+}
+
+impl Access {
+    fn sanitize(&mut self) {
+        let fix = |v: &mut u16, all: &[u16]| *v = access::nearest(all, *v);
+        fix(&mut self.dim_background, &access::DIMMING);
+        fix(&mut self.notice_time, &access::NOTICES);
+        fix(&mut self.speech_rate, &access::SPEECH_RATE);
+        fix(&mut self.damage_taken, &access::DAMAGE);
+        fix(&mut self.hazards, &access::HAZARDS);
+        fix(&mut self.timing, &access::TIMING);
+        fix(&mut self.windups, &access::WINDUPS);
+        self.speech_volume = clamp_mul(self.speech_volume, 1.0);
+    }
+}
+
+/// The section field by field: one value nobody knows (a file from a newer version, or edited by
+/// hand) must not switch off everything else somebody needs to be able to play.
+fn access_section(root: &serde_json::Value) -> Access {
+    let Some(saved) = root.get("access").and_then(serde_json::Value::as_object) else {
+        return Access::default();
+    };
+    let Ok(serde_json::Value::Object(mut good)) = serde_json::to_value(Access::default()) else {
+        return Access::default();
+    };
+    for (k, v) in saved {
+        let Some(old) = good.insert(k.clone(), v.clone()) else {
+            good.remove(k);
+            continue;
+        };
+        if serde_json::from_value::<Access>(good.clone().into()).is_err() {
+            good.insert(k.clone(), old);
+        }
+    }
+    serde_json::from_value(good.into()).unwrap_or_default()
 }
 
 /// Gamepad options.
@@ -494,6 +618,19 @@ fn section<T: for<'de> Deserialize<'de> + Default>(root: &serde_json::Value, key
         .unwrap_or_default()
 }
 
+/// Whether a file without `access.asked` was written by an older version. The volume sliders write
+/// `audio` alone, and this version's do too, on the options page of a first launch: only the old
+/// ones know no volume for warnings.
+fn from_before_the_step(root: &serde_json::Value) -> bool {
+    const OURS: [&str; 7] = [
+        "video", "graphics", "gameplay", "input", "controls", "play", "dev",
+    ];
+    OURS.iter().any(|k| root.get(k).is_some())
+        || root
+            .get("audio")
+            .is_some_and(|a| a.is_object() && a.get("warnings").is_none())
+}
+
 fn clamp_mul(v: f32, max: f32) -> f32 {
     if v.is_finite() {
         v.clamp(0.0, max)
@@ -509,7 +646,7 @@ impl Settings {
             video: section(&root, "video"),
             graphics: section(&root, "graphics"),
             gameplay: section(&root, "gameplay"),
-            access: section(&root, "access"),
+            access: access_section(&root),
             input: section(&root, "input"),
             controls: root
                 .get("controls")
@@ -519,6 +656,10 @@ impl Settings {
             dev: section(&root, "dev"),
             music: section(&root, "music"),
         };
+        // Settings saved before the first-launch step existed: this is no first launch.
+        if root.pointer("/access/asked").is_none() && from_before_the_step(&root) {
+            s.access.asked = true;
+        }
         s.sanitize();
         s
     }
@@ -547,6 +688,7 @@ impl Settings {
         self.gameplay.screen_shake = clamp_mul(self.gameplay.screen_shake, 1.5);
         self.gameplay.hit_stop = clamp_mul(self.gameplay.hit_stop, 1.0);
         self.gameplay.flashes = clamp_mul(self.gameplay.flashes, 1.0);
+        self.access.sanitize();
         let extra = self.music.muted.len().saturating_sub(MUTED_MAX);
         self.music.muted.drain(..extra);
         self.play.address = self.play.address.trim().chars().take(200).collect();
@@ -721,7 +863,12 @@ mod tests {
         assert!(!old.video.large_text);
         assert_eq!(old.video.fit_filter, FitFilter::SharpBilinear);
         assert_eq!(old.graphics, Graphics::default());
-        assert_eq!(old.access, Access::default());
+        let asked = Access {
+            asked: true,
+            ..Access::default()
+        };
+        assert_eq!(old.access, asked);
+        assert!(old.access.asked);
         assert_eq!(old.input, InputOpts::default());
         let mut s = Settings::default();
         s.video.vsync = false;
@@ -751,6 +898,44 @@ mod tests {
         assert_eq!(s.graphics.particles, 1.0);
         assert_eq!(s.input.deadzone, 0.6);
         assert_eq!(s.input.vibration, 0.0);
+    }
+
+    #[test]
+    fn access_defaults_for_old_files_and_keeps_what_it_can_read() {
+        // A file of the version before: the three options it had, and no first-launch step.
+        let old = Settings::from_json(
+            r#"{"gameplay": {"colorblind": true}, "video": {"large_text": true},
+                "access": {"high_contrast": true, "captions": true, "reel": "toggle"}}"#,
+        );
+        let want = Access {
+            high_contrast: true,
+            captions: true,
+            reel: HoldMode::Toggle,
+            asked: true,
+            ..Access::default()
+        };
+        assert_eq!(old.access, want);
+        assert!(old.gameplay.colorblind && old.video.large_text);
+        // Only the volume was ever changed: an old player's file, unless this version wrote it.
+        let audio = |a: &str| Settings::from_json(&format!(r#"{{"audio": {a}}}"#));
+        assert!(audio(r#"{"music": 0.3}"#).access.asked);
+        assert!(!audio(r#"{"music": 0.3, "warnings": 0.9}"#).access.asked);
+        // A fresh install has not been asked; once written, the answer counts.
+        assert!(!Settings::from_json("").access.asked);
+        let fresh = Settings::default().merge_into_json("{}");
+        assert!(!Settings::from_json(&fresh).access.asked);
+        // One unknown value or key costs only itself.
+        let s = Settings::from_json(
+            r#"{"access": {"outline_foes": "plaid", "outline_me": "cyan", "from_the_future": 3,
+                "damage_taken": 60, "timing": 9999, "hazards": -4, "speech_volume": 7, "calm": true}}"#,
+        );
+        assert_eq!(s.access.outline_foes, Outline::Off);
+        assert_eq!(s.access.outline_me, Outline::Cyan);
+        assert_eq!(s.access.damage_taken, 50);
+        assert_eq!(s.access.timing, 300);
+        assert_eq!(s.access.hazards, 100);
+        assert_eq!(s.access.speech_volume, 1.0);
+        assert!(s.access.calm);
     }
 
     #[test]

@@ -89,13 +89,13 @@ impl FocusRun {
             &mut bar,
             Vector2::new(0.0, 0.0),
             Vector2::new(2.0, FH + 6.0),
-            theme::COL_TEXT,
+            theme::text(),
         );
         col.add_child(&bar);
         col.add_child(&glyphs::prompt_row(
             "attack",
             "strike in the bright mark for a fine batch",
-            theme::COL_TEXT,
+            theme::text(),
         ));
         col.add_child(&glyphs::ui_prompt(false, "skip"));
         panel.add_child(&col);
@@ -198,7 +198,7 @@ impl Game {
                         format!("??? ({how})"),
                         format!("Lv{}", r.level),
                     )
-                    .color(theme::COL_DIM),
+                    .color(theme::dim()),
                 );
                 continue;
             }
@@ -235,11 +235,7 @@ impl Game {
         };
         Entry::new(Key::Recipe(i), r.name(), right)
             .icon(icon)
-            .color(if n > 0 {
-                theme::COL_TEXT
-            } else {
-                theme::COL_DIM
-            })
+            .color(if n > 0 { theme::text() } else { theme::dim() })
     }
 
     pub(super) fn prof_station_actions(&self, key: &Key) -> Vec<(String, Act)> {
@@ -411,7 +407,7 @@ impl Game {
         let mut out = vec![
             (
                 def.map_or(String::new(), |d| d.blurb.clone()),
-                theme::COL_TEXT,
+                theme::text(),
             ),
             (
                 format!("Your {name}: {}", self.character.skill_level(skill)),
@@ -419,7 +415,7 @@ impl Game {
             ),
             (
                 "Make a batch, or focus for a fine batch (+20%).".to_owned(),
-                theme::COL_DIM,
+                theme::dim(),
             ),
         ];
         if screen == Screen::Camp {
@@ -428,8 +424,8 @@ impl Game {
                 theme::good(),
             ));
         }
-        out.push((String::new(), theme::COL_DIM));
-        out.push((crate::nodes::prefs::menu_hint(false), theme::COL_DIM));
+        out.push((String::new(), theme::dim()));
+        out.push((crate::nodes::prefs::menu_hint(false), theme::dim()));
         out
     }
 
@@ -439,18 +435,18 @@ impl Game {
             ("Experiment".to_owned(), theme::COL_ACCENT),
             (
                 "Uses one of each ingredient of something new".to_owned(),
-                theme::COL_TEXT,
+                theme::text(),
             ),
             (
                 "you could make here, if you carry them all.".to_owned(),
-                theme::COL_TEXT,
+                theme::text(),
             ),
         ];
         match pcraft::experiment_hint(&self.character, self.acct(), station) {
-            Some(h) => out.push((h, theme::COL_DIM)),
+            Some(h) => out.push((h, theme::dim())),
             None => out.push((
                 "Nothing left to discover at your level.".to_owned(),
-                theme::COL_DIM,
+                theme::dim(),
             )),
         }
         out
@@ -468,7 +464,7 @@ impl Game {
         let n = pcraft::max_batch(c, acct, r);
         out.push((
             format!("You can make {n} now"),
-            if n > 0 { theme::good() } else { theme::COL_DIM },
+            if n > 0 { theme::good() } else { theme::dim() },
         ));
         let b = pcraft::bonus_for(c, r);
         if b.yield_pct > 0 || b.input_save_pct > 0 || b.quality_pct > 0 {
@@ -477,7 +473,7 @@ impl Game {
                     "Tree: {}% extra, {}% saved, {}% fine",
                     b.yield_pct, b.input_save_pct, b.quality_pct
                 ),
-                theme::COL_DIM,
+                theme::dim(),
             ));
         }
         if let Some(f) = r.out.feast
@@ -489,7 +485,7 @@ impl Game {
             }
             out.push((
                 "Everyone near the fire eats it at once".to_owned(),
-                theme::COL_DIM,
+                theme::dim(),
             ));
         }
         out
@@ -526,7 +522,12 @@ impl Game {
             i.is_action_just_pressed("attack") || i.is_action_just_pressed("jump")
         };
         // Too slow: it counts as a miss.
-        let hit = f.game.tick(dt, press).or((f.t > 6.0).then_some(Hit::Miss));
+        let timing = crate::nodes::prefs::timing();
+        let slow = crate::logic::assist::check_dt(dt, timing);
+        let hit = f
+            .game
+            .tick(slow, press)
+            .or((f.t > 6.0 * timing).then_some(Hit::Miss));
         f.show();
         let Some(hit) = hit else {
             if let Some(s) = &mut self.session {

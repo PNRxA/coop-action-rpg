@@ -226,8 +226,8 @@ impl TrialSession {
             l
         };
         let title = mk(theme::COL_ACCENT);
-        let goal = mk(theme::COL_TEXT);
-        let mine = mk(theme::COL_DIM);
+        let goal = mk(theme::text());
+        let mine = mk(theme::dim());
         let mut bar_root = Control::new_alloc();
         bar_root.set_custom_minimum_size(Vector2::new(0.0, 4.0));
         bar_root.set_mouse_filter(godot::classes::control::MouseFilter::IGNORE);
@@ -833,7 +833,7 @@ impl Game {
             self.save_character_now();
             godot_print!("[trial] bought {} for {} seals", e.key, e.price);
             s.toast(format!("Unlocked: {} (see the dressing room)", e.name));
-            audio::play(crate::logic::audio::ev::EVENT_FANFARE);
+            audio::play_untold(crate::logic::audio::ev::EVENT_FANFARE, None);
         }
         self.trials_shop(s, i);
     }
@@ -1298,7 +1298,9 @@ impl Game {
         let mut changed = started;
         if started {
             godot_print!("[trial] started: {} with {players} player(s)", room.title());
-            audio::play(crate::logic::audio::ev::EVENT_START);
+            audio::play_untold(crate::logic::audio::ev::EVENT_START, None);
+            let main = crate::logic::sounds::Rank::Main;
+            crate::nodes::captions::always("the trial begins", None, main);
         }
         match room.kind {
             TrialKind::Lantern => {
@@ -1550,7 +1552,12 @@ impl Game {
             return;
         }
         s.trials.gloom_t += dt;
-        if s.trials.gloom_t < tr::GLOOM_GRACE {
+        // (Each player's own grace: the option stretches it like their other windows.)
+        if s.trials.gloom_t < tr::GLOOM_GRACE * crate::nodes::prefs::timing() {
+            return;
+        }
+        if crate::nodes::prefs::hazards() <= 0.0 {
+            // (A bite that takes nothing would still throw the player about every second.)
             return;
         }
         s.trials.gloom_tick += dt;
@@ -1748,7 +1755,7 @@ impl Game {
                 o.party,
                 if o.party == 1 { "" } else { "s" }
             ),
-            theme::COL_TEXT,
+            theme::text(),
         ));
         godot_print!(
             "[trial] result {} rank={} score={} time={:.1} falls={} bonus={} party={} present={:.0}s",
@@ -1767,7 +1774,7 @@ impl Game {
                     "Score {} (you came in at the very end: no reward)",
                     o.score()
                 ),
-                theme::COL_DIM,
+                theme::dim(),
             ));
         } else {
             let day = super::econ::now_day();
@@ -1778,7 +1785,7 @@ impl Game {
                     godot_print!("[trial] run {} already paid", room.zone_id());
                     lines.push((
                         format!("Score {} (this run was already paid)", o.score()),
-                        theme::COL_DIM,
+                        theme::dim(),
                     ));
                 }
                 Some(rec) => {
@@ -1796,7 +1803,7 @@ impl Game {
                         } else {
                             format!("Score {}  (best {best})", rec.score)
                         },
-                        theme::COL_TEXT,
+                        theme::text(),
                     ));
                     self.character.coins += r.coins;
                     let allies = s.net.is_some() && o.party > 1;
@@ -1839,7 +1846,7 @@ impl Game {
                         (false, true) => "This week's featured trial: bonus seals",
                         (false, false) => "Cleared again today: seals only",
                     };
-                    lines.push((why.to_owned(), theme::COL_DIM));
+                    lines.push((why.to_owned(), theme::dim()));
                     godot_print!(
                         "[trial] reward seals={} coins={} xp={} loot={} first_today={} featured={} new_best={} total_seals={}",
                         r.seals,
@@ -1863,7 +1870,9 @@ impl Game {
             self.sync_character(s);
             self.save_character_now();
         }
-        audio::play(crate::logic::audio::ev::EVENT_FANFARE);
+        audio::play_untold(crate::logic::audio::ev::EVENT_FANFARE, None);
+        let main = crate::logic::sounds::Rank::Main;
+        crate::nodes::captions::always("fanfare: the trial is won", None, main);
         s.trials.last_results = Some(lines.clone());
         Self::trials_results_show(s, &lines);
     }
@@ -1884,7 +1893,7 @@ impl Game {
                 "{}   Bell: leave",
                 super::coop::hint_line(&[("confirm", "close")])
             ),
-            theme::COL_DIM,
+            theme::dim(),
         ));
         for (text, color) in &all {
             let mut l = Label::new_alloc();
@@ -1908,7 +1917,7 @@ impl Game {
             // Above the interaction prompt (bottom centre).
             (286.0 - size.y).min(206.0).round(),
         ));
-        s.trials.results = Some((root, RESULTS_SECS));
+        s.trials.results = Some((root, crate::nodes::notices::secs(RESULTS_SECS)));
     }
 
     /// Re-shows the last results (the bell's menu).
@@ -1956,19 +1965,16 @@ impl Game {
             ),
             (
                 "Time 4:38   Falls 1   Locks in step 88%   4 players".to_owned(),
-                theme::COL_TEXT,
+                theme::text(),
             ),
-            (
-                "Score 880  (new personal best!)".to_owned(),
-                theme::COL_TEXT,
-            ),
+            ("Score 880  (new personal best!)".to_owned(), theme::text()),
             (
                 "+26 seals   +260 coins   +540 XP   3 trial cache".to_owned(),
                 theme::COL_ACCENT,
             ),
             (
                 "First clear today, and this week's featured trial!".to_owned(),
-                theme::COL_DIM,
+                theme::dim(),
             ),
         ];
         Self::trials_results_show(s, &lines);
@@ -2098,6 +2104,7 @@ impl Game {
         s: &mut Session,
         view: Option<(String, String, Option<f32>, String)>,
     ) {
+        let dialogue = s.quests.dialogue_open();
         let t = &mut s.trials;
         let Some((title, goal, frac, mine)) = view else {
             if t.tracker.is_visible() {
@@ -2122,7 +2129,8 @@ impl Game {
             root.set_visible(frac.is_some());
         }
         t.tracker.set_visible(true);
-        let width = crate::nodes::display::place_tracker(&mut t.tracker);
+        // (All its lines at every scale: the last one is what to do next.)
+        let (width, _) = crate::nodes::display::place_tracker(&mut t.tracker, dialogue);
         for l in [&mut t.title, &mut t.goal, &mut t.mine] {
             if l.get_custom_minimum_size().x != width {
                 l.set_custom_minimum_size(Vector2::new(width, 0.0));

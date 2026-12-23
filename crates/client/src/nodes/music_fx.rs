@@ -250,7 +250,8 @@ impl NotesInAir {
         for f in self.notes.iter_mut().filter(|f| f.t < FLOAT_SECS) {
             f.t += dt;
             let k = (f.t / FLOAT_SECS).min(1.0);
-            let x = (f.t * 5.0).sin() * 4.0 * f.sway + 6.0 * f.sway * k;
+            let sway = super::prefs::still((f.t * 5.0).sin() * 4.0, 0.0);
+            let x = sway * f.sway + 6.0 * f.sway * k;
             let y = -FLOAT_UP * (1.0 - (1.0 - k) * (1.0 - k));
             f.node.set_position(gv(f.from + V2::new(x, y)).round());
             let fade = ((1.0 - k) * 3.0).min(1.0);

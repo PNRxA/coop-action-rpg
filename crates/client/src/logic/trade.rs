@@ -747,6 +747,35 @@ impl CoinHold {
     }
 }
 
+/// The steps of the coins, one after the other with each press on their row: large sums without
+/// holding anything.
+const COIN_STEPS: [u32; 5] = [10, 100, 1000, 10_000, 1];
+
+/// The step after `step` that somebody with `have` coins can use.
+pub fn next_coin_step(step: u32, have: u32) -> u32 {
+    let at = COIN_STEPS.iter().position(|x| *x == step).unwrap_or(0);
+    (1..COIN_STEPS.len())
+        .map(|i| COIN_STEPS[(at + i) % COIN_STEPS.len()])
+        .find(|x| *x <= have)
+        .unwrap_or(COIN_STEPS[0])
+}
+
+/// What somebody offers, in words.
+pub fn offer_text(items: &[Item], coins: u32) -> String {
+    let mut parts: Vec<String> = items.iter().map(Item::label).collect();
+    if coins > 0 {
+        parts.push(format!(
+            "{coins} {}",
+            if coins == 1 { "coin" } else { "coins" }
+        ));
+    }
+    if parts.is_empty() {
+        "nothing".to_owned()
+    } else {
+        parts.join(", ")
+    }
+}
+
 /// `coins` after a step of `by`, never below 0 or over what we have.
 pub fn step_coins(coins: u32, by: i64, have: u32) -> u32 {
     (i64::from(coins) + by).clamp(0, i64::from(have)) as u32
@@ -1481,6 +1510,30 @@ mod tests {
         assert_eq!(step_coins(5, -10, 100), 0);
         assert_eq!(step_coins(95, 10, 100), 100);
         assert_eq!(step_coins(300, 10, 100), 100, "coins lost meanwhile");
+    }
+
+    #[test]
+    fn a_press_changes_the_step_of_the_coins() {
+        let round = |have| -> Vec<u32> {
+            let mut v = vec![10];
+            while v.len() < 6 {
+                v.push(next_coin_step(v[v.len() - 1], have));
+            }
+            v
+        };
+        assert_eq!(round(50_000), [10, 100, 1000, 10_000, 1, 10]);
+        assert_eq!(round(450), [10, 100, 1, 10, 100, 1]);
+        assert_eq!(next_coin_step(10, 0), 10, "nothing to give");
+    }
+
+    #[test]
+    fn an_offer_in_words() {
+        assert_eq!(offer_text(&[], 0), "nothing");
+        assert_eq!(offer_text(&[], 1), "1 coin");
+        assert_eq!(
+            offer_text(&[bag_item(RED_TONIC, 2)], 30),
+            "Red Tonic x2, 30 coins"
+        );
     }
 
     #[test]
