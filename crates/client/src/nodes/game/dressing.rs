@@ -1526,11 +1526,17 @@ impl Game {
                 let price = it.source.price.unwrap_or(0);
                 let key = crate::logic::cosmetic_catalog::key_item(&it.id);
                 if self.character.coins >= price {
-                    self.character.coins -= price;
-                    crate::logic::cosmetic_catalog::grant_key(self.account(), &key);
-                    let mut c = std::mem::take(&mut self.character);
-                    self.account().sync_character(&mut c);
-                    self.character = c;
+                    let bought = self.with_account(|c, a| {
+                        c.coins -= price;
+                        crate::logic::cosmetic_catalog::grant_key(a, &key);
+                        a.sync_character(c);
+                    });
+                    if let Err(e) = bought {
+                        if let Some(d) = &mut self.dress {
+                            d.message = e;
+                        }
+                        return;
+                    }
                     let (slot, v) = (it.slot.unwrap_or(Slot::Top), it.variant);
                     if let Some(d) = &mut self.dress {
                         d.draft.coins = self.character.coins;
@@ -1538,8 +1544,7 @@ impl Game {
                         d.message = format!("Bought {} for {price} coins.", it.name);
                     }
                     self.econ_mark_dirty();
-                    self.econ_save();
-                    self.save_character();
+                    self.save_both();
                     godot_print!("[wardrobe] bought {} for {price}", it.id);
                     crate::nodes::audio::play(crate::logic::audio::ev::RARE_ITEM);
                 }

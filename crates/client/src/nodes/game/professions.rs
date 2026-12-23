@@ -1350,8 +1350,22 @@ impl Game {
             }
             ConsumableKind::Bomb => self.prof_throw(s, id, fine),
             ConsumableKind::Note => {
-                let learned = crate::logic::prof::craft::learn(self.account(), &c.recipe);
-                self.econ_mark_dirty();
+                let learn = |a: &mut _| crate::logic::prof::craft::learn(a, &c.recipe);
+                let learned = match self.with_account(|_, a| learn(a)) {
+                    Ok(new) => new,
+                    Err(e) => {
+                        // (The note was taken out of the bag already.)
+                        let mut note = crate::logic::items::Item::new(id, 1);
+                        if fine {
+                            note.rarity = coop_protocol::Rarity::Uncommon;
+                        }
+                        let _ = self.character.add_item(note);
+                        s.toast(e);
+                        return false;
+                    }
+                };
+                // The note is gone and the recipe known in the same save.
+                self.save_both();
                 let name = crate::logic::crafting::recipe(&c.recipe)
                     .map_or_else(|| c.recipe.clone(), |r| r.name());
                 godot_print!("[prof] learned recipe {} (new={learned})", c.recipe);

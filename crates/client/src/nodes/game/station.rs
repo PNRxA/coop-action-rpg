@@ -579,8 +579,7 @@ impl Game {
     pub(super) fn station_message(&mut self, msg: String) {
         godot_print!("[ui] station: {msg}");
         self.econ_mark_dirty();
-        self.econ_save();
-        self.save_character();
+        self.save_both();
         if let Some(mut s) = self.session.take() {
             self.apply_character(&mut s);
             self.session = Some(s);
@@ -689,8 +688,7 @@ impl Game {
             }
             ui_event("station_close");
             godot_print!("[ui] station closed: {}", st.screen.title());
-            self.econ_save();
-            self.save_character();
+            self.save_both();
         }
     }
 
@@ -956,6 +954,32 @@ impl Game {
         v
     }
 
+    /// Test hook: the first row and the first of its buttons that will do. Returns whether
+    /// it was there and worked.
+    pub(super) fn station_press(
+        &mut self,
+        tab: usize,
+        mut row: impl FnMut(&str) -> bool,
+        mut button: impl FnMut(&str) -> bool,
+    ) -> bool {
+        self.station_set_tab(tab);
+        let st = self.rpg.econ.station.as_ref();
+        let found = st.and_then(|st| {
+            let mut rows = st.entries.iter().enumerate();
+            rows.find(|(_, e)| e.key != Key::Header && row(&e.label))
+                .map(|(i, e)| (i, e.key.clone()))
+        });
+        let Some((i, key)) = found else {
+            return false;
+        };
+        self.station_select(i);
+        let act = self
+            .station_actions(&key)
+            .into_iter()
+            .find(|(text, _)| button(text));
+        act.is_some_and(|(_, act)| self.station_act(act))
+    }
+
     /// Runs `act` on the selected row. Returns whether it succeeded.
     pub(super) fn station_act(&mut self, act: Act) -> bool {
         if self.rpg.econ.station.is_none() {
@@ -1045,8 +1069,7 @@ impl Game {
             return true;
         }
         self.econ_mark_dirty();
-        self.econ_save();
-        self.save_character();
+        self.save_both();
         if let Some(mut s) = self.session.take() {
             self.apply_character(&mut s);
             self.session = Some(s);
@@ -1131,9 +1154,7 @@ impl Game {
                 .map(|it| ("shop_buyback", format!("Bought back {}", it.label())))
                 .map_err(|x| e(&x)),
             (Act::Unlock, Key::Dye(id)) => {
-                let mut c = std::mem::take(&mut self.character);
-                let r = shop::buy_dye(&mut c, self.account(), id);
-                self.character = c;
+                let r = self.with_account(|c, a| shop::buy_dye(c, a, id))?;
                 r.map(|p| {
                     let n = cosmetics::dye(id).map_or("?", |d| d.name);
                     ("shop_unlock", format!("Unlocked {n} dye for {p} coins"))
@@ -1141,9 +1162,7 @@ impl Game {
                 .map_err(|x| e(&x))
             }
             (Act::Unlock, Key::Look(slot, v)) => {
-                let mut c = std::mem::take(&mut self.character);
-                let r = shop::buy_look(&mut c, self.account(), *slot, *v);
-                self.character = c;
+                let r = self.with_account(|c, a| shop::buy_look(c, a, *slot, *v))?;
                 r.map(|p| {
                     let n = item_for_look(*slot, *v).unwrap_or("?");
                     (
@@ -1167,11 +1186,9 @@ impl Game {
             ) => self.market_apply(act, k),
             (Act::Craft, Key::Recipe(i)) => {
                 let r = recipes().get(*i).ok_or("Can't: no recipe")?;
-                let mut c = std::mem::take(&mut self.character);
                 let mut rng = self.econ_rng().clone();
-                let out = crafting::craft(&mut c, self.account(), r, &mut rng);
+                let out = self.craft_with(r, |c, a| crafting::craft(c, a, r, &mut rng))?;
                 *self.econ_rng() = rng;
-                self.character = c;
                 out.map(|o| {
                     let what = match o {
                         Crafted::Item(it) => it.label(),
@@ -1236,9 +1253,7 @@ impl Game {
                     .get(*i)
                     .map(Item::label)
                     .unwrap_or_default();
-                let mut c = std::mem::take(&mut self.character);
-                let r = self.account().deposit(&mut c, *i);
-                self.character = c;
+                let r = self.with_account(|c, a| a.deposit(c, *i))?;
                 r.map(|()| ("stash_deposit", format!("Stored {name}")))
                     .map_err(|x| e(&x))
             }
@@ -1249,44 +1264,32 @@ impl Game {
                     .get(*i)
                     .map(Item::label)
                     .unwrap_or_default();
-                let mut c = std::mem::take(&mut self.character);
-                let r = self.account().withdraw(&mut c, *i);
-                self.character = c;
+                let r = self.with_account(|c, a| a.withdraw(c, *i))?;
                 r.map(|()| ("stash_withdraw", format!("Took {name}")))
                     .map_err(|x| e(&x))
             }
             (Act::DepositSome(n), Key::Bag(i)) => {
                 let part = self.character.bag.get(*i).cloned();
-                let mut c = std::mem::take(&mut self.character);
-                let r = self.account().deposit_some(&mut c, *i, n);
-                self.character = c;
+                let r = self.with_account(|c, a| a.deposit_some(c, *i, n))?;
                 r.map(|()| ("stash_deposit", format!("Stored {}", part_name(part, n))))
                     .map_err(|x| e(&x))
             }
             (Act::WithdrawSome(n), Key::StashSlot(i)) => {
                 let part = self.acct().stash.get(*i).cloned();
-                let mut c = std::mem::take(&mut self.character);
-                let r = self.account().withdraw_some(&mut c, *i, n);
-                self.character = c;
+                let r = self.with_account(|c, a| a.withdraw_some(c, *i, n))?;
                 r.map(|()| ("stash_withdraw", format!("Took {}", part_name(part, n))))
                     .map_err(|x| e(&x))
             }
             (Act::DepositKnown, Key::Known) => {
-                let mut c = std::mem::take(&mut self.character);
-                let moved = self.account().deposit_known(&mut c);
-                self.character = c;
+                let moved = self.with_account(|c, a| a.deposit_known(c))?;
                 Ok(("stash_deposit", format!("Stored {moved} materials")))
             }
             (Act::DepositCoins(n), Key::CoinsIn) => {
-                let mut c = std::mem::take(&mut self.character);
-                let moved = self.account().deposit_coins(&mut c, n);
-                self.character = c;
+                let moved = self.with_account(|c, a| a.deposit_coins(c, n))?;
                 Ok(("stash_deposit", format!("Stored {moved} coins")))
             }
             (Act::WithdrawCoins(n), Key::CoinsOut) => {
-                let mut c = std::mem::take(&mut self.character);
-                let moved = self.account().withdraw_coins(&mut c, n);
-                self.character = c;
+                let moved = self.with_account(|c, a| a.withdraw_coins(c, n))?;
                 Ok(("stash_withdraw", format!("Took {moved} coins")))
             }
             (Act::Accept, Key::Offer(i)) => {

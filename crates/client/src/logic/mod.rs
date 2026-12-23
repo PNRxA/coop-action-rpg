@@ -39,6 +39,7 @@ pub mod interp;
 pub mod inventory;
 pub mod items;
 pub mod kit;
+pub mod ledger;
 pub mod level;
 pub mod lodging;
 pub mod loot;

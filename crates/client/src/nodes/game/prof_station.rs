@@ -10,6 +10,8 @@ use godot::prelude::*;
 
 use super::Game;
 use super::station::{Act, Entry, Icon, Key, Screen};
+use crate::logic::account::Account;
+use crate::logic::character::Character;
 use crate::logic::crafting::{self, Crafted, Discover, Recipe, recipes};
 use crate::logic::prof::craft as pcraft;
 use crate::logic::prof::data::{ConsumableKind, prof};
@@ -283,9 +285,8 @@ impl Game {
         let screen = self.prof_screen().ok_or("Can't: not at a station")?;
         match (act, key) {
             (Act::Experiment, _) => {
-                let mut c = std::mem::take(&mut self.character);
-                let r = pcraft::experiment(&mut c, self.account(), screen.station_id());
-                self.character = c;
+                let at = screen.station_id();
+                let r = self.with_account(|c, a| pcraft::experiment(c, a, at))?;
                 match r {
                     Ok(r) => {
                         godot_print!("[prof] experiment discovered {}", r.id);
@@ -328,6 +329,23 @@ impl Game {
         }
     }
 
+    /// [`Self::with_account`] for crafting `r`: what is not for the account can also be made while
+    /// that can't be saved.
+    pub(super) fn craft_with<R>(
+        &mut self,
+        r: &crate::logic::crafting::Recipe,
+        f: impl FnOnce(&mut Character, &mut Account) -> R,
+    ) -> Result<R, String> {
+        self.account();
+        if !self.rpg.econ.readonly || r.out.dye.is_some() || r.out.cosmetic.is_some() {
+            return self.with_account(f);
+        }
+        let mut c = std::mem::take(&mut self.character);
+        let out = f(&mut c, self.account());
+        self.character = c;
+        Ok(out)
+    }
+
     /// Crafts recipe `i` up to `n` times with an optional focus hit; grants XP, runs the hooks.
     pub(super) fn prof_craft_now(
         &mut self,
@@ -339,11 +357,9 @@ impl Game {
         if r.out.feast.is_some() && !self.session.as_ref().is_some_and(Self::prof_at_campfire) {
             return Err("Feasts are cooked at a camp-fire".to_owned());
         }
-        let mut c = std::mem::take(&mut self.character);
         let mut rng = self.econ_rng().clone();
-        let res = pcraft::craft_batch(&mut c, self.account(), r, n, focus, &mut rng);
+        let res = self.craft_with(r, |c, a| pcraft::craft_batch(c, a, r, n, focus, &mut rng))?;
         *self.econ_rng() = rng;
-        self.character = c;
         let batch = res.map_err(|e| format!("Can't: {e}"))?;
         let count = batch.made.len() as u32;
         // XP per craft (recipe level), a little more for fine ones.

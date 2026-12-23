@@ -440,6 +440,30 @@ in the slot's own order of kinds), the rest of the board is the same for all. Th
 Godot side is `game/econ.rs` (account, kill/chest/zone hooks, milestones, audio via
 `ui_event`) and `game/station.rs` (all station screens, on their own canvas layer).
 
+### Two files, one move
+
+Storing something changes the character's save and the account's, and so does buying a dye or a
+milestone that pays coins. A crash can come between the two writes, so both files keep a log (`ledger`) of
+the last 32 such moves with both sides of each (`logic/ledger.rs`; the account's also keeps the last 16 of
+every character). `Game::with_account` does the change and writes the log, `save_both` saves,
+the character first. When the account is loaded, `Game::stash_settle` reads every character beside it, and
+whichever file is behind does what the other already did. Log lines: `[stash]`.
+
+| File | What happens |
+| --- | --- |
+| character older (a crash, its `.bak`) | gets its side of the moves it lacks; what finds no room in the bag waits in `coop.custody.owed` |
+| account older | gets its side from the characters' logs, in order; a full stash grows for it |
+| character older by more than the log | what the log still has is done, and the player is told |
+| account older, and some of the moves are in no file any more | only what comes after the last gap is done, and the player is told: a deposit from before it could double |
+| account lost, unreadable without a backup, or from before the log | nothing is done again, the player is told, the logs start anew |
+| character from another computer, or put back beside another account | the same, for that character |
+| character's file copied | the one furthest on goes on, the copy gets a log of its own |
+| character unreadable | left out; when it is back, what the others' moves went past is not done, and the player is told |
+| account from a newer version | nothing can be stored, taken or bought into it |
+
+New things that change both files go through `with_account`. What a move did to the character beyond bag and
+coins (XP, seals, a quest's state) is not in the log: that is why its file is saved first.
+
 Kill rewards: `Game::grant_kill_rewards_for(s, xp, kind, enemy_level, elite, pos)` (kind =
 `enemies.json` id or `None` for "the enemy nearest `pos`") scales XP by zone level and elite,
 rolls `loot::roll_kill_in(rng, enemy_level, player_level, &KillCtx { kind, biome, zone_level,

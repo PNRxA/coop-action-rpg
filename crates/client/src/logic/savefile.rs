@@ -54,9 +54,12 @@ fn write_atomic_inner(path: &Path, contents: &str) -> std::io::Result<()> {
         // On disk before the rename, so a crash leaves either the old or the new file whole.
         f.sync_all()?;
     }
-    if path.exists() {
-        // The previous good save; a copy (not a rename) so `path` never goes missing.
-        let _ = std::fs::copy(path, backup_path(path));
+    // The previous good save; a copy (not a rename) so `path` never goes missing. An empty file (a
+    // crash) is none: the game is playing the backup then, and it stays until this one is in place.
+    if let Ok(old) = std::fs::read(path)
+        && old.iter().any(|b| *b != 0)
+    {
+        let _ = std::fs::write(backup_path(path), old);
     }
     std::fs::rename(&tmp, path)?;
     #[cfg(unix)]
@@ -223,6 +226,10 @@ mod tests {
         // A torn write / zero-length file from a crash.
         std::fs::write(&p, "").unwrap();
         assert_eq!(read_with_backup(&p, parse, |_| false).unwrap(), (7, true));
+        // The next save doesn't put the torn file in the backup's place.
+        write_atomic(&p, "9").unwrap();
+        assert_eq!(std::fs::read_to_string(backup_path(&p)).unwrap(), "7");
+        std::fs::write(&p, "").unwrap();
         // Without a usable backup the main file's error comes back.
         std::fs::write(backup_path(&p), "junk").unwrap();
         assert!(read_with_backup(&p, parse, |_| false).is_err());

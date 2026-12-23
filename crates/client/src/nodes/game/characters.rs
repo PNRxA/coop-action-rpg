@@ -98,6 +98,7 @@ impl Game {
                 self.save_path = store.path_of(id);
                 self.rpg.profile_id = Some(id.to_owned());
                 store.set_last_used(id);
+                self.stash_settle();
             }
             Err(e) => godot_warn!("could not load profile '{id}': {e}"),
         }

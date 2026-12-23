@@ -216,6 +216,38 @@ fn goods_on_their_way_round_trip_on_every_old_save() {
     }
 }
 
+/// The logs of moves between a character and the account (`ledger` in both): old saves have
+/// none and look the same when saved again, and a pair that has them round trips and is settled.
+#[test]
+fn stash_logs_start_empty_and_round_trip_on_every_old_save() {
+    use coop_client::logic::ledger::{Report, begin, both, settle};
+    for commit in COMMITS {
+        let mut a = Account::from_json(&read(commit, "account.json")).unwrap();
+        let mut c = Character::from_json(&read(commit, "character.json")).unwrap();
+        assert!(a.ledger.is_empty() && c.ledger.is_empty(), "{commit}");
+        assert!(!a.to_json().contains("\"ledger\""), "{commit}");
+        assert!(!c.to_json().contains("\"ledger\""), "{commit}");
+        let r = settle(&mut a, true, &mut [&mut c]);
+        assert!(r.new_id && r.loud.is_empty() && r.chars.is_empty());
+        assert!(begin(&mut a, &mut c));
+        let mut behind = a.clone();
+        let slot = c.bag.iter().next().unwrap().0;
+        both(&mut a, &mut c, |c, a| {
+            a.deposit(c, slot).unwrap();
+            a.deposit_coins(c, 21);
+            a.dyes.insert("crimson".into());
+        });
+        let a2 = Account::from_json(&a.to_json()).unwrap();
+        let mut c2 = Character::from_json(&c.to_json()).unwrap();
+        assert_eq!((&a2, &c2), (&a, &c), "{commit}");
+        assert_eq!((c2.coins, a2.stash_coins), (4300, 798), "{commit}");
+        let r = settle(&mut behind, true, &mut [&mut c2]);
+        assert!(r.loud.is_empty() && behind.dyes.contains("crimson"));
+        assert_eq!((&behind.stash, &c2), (&a.stash, &c), "{commit}");
+        assert_eq!(settle(&mut behind, true, &mut [&mut c2]), Report::default());
+    }
+}
+
 /// Wick's training weapon (`quests.training_weapon`, a defaulted field): every older character
 /// that has the first quest behind it can still take one, and only one.
 #[test]

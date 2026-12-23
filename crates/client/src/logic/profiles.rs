@@ -116,6 +116,24 @@ impl ProfileStore {
         Character::load_from(&self.path_of(id))
     }
 
+    /// Every character that can be read, but for `active`: id and save.
+    pub fn others(&self, active: Option<&str>) -> Vec<(String, Character)> {
+        let Ok(rd) = std::fs::read_dir(&self.dir) else {
+            return Vec::new();
+        };
+        let mut ids: Vec<String> = rd
+            .flatten()
+            .map(|e| e.path())
+            .filter(|p| p.extension().is_some_and(|x| x == "json"))
+            .filter_map(|p| Some(p.file_stem()?.to_str()?.to_owned()))
+            .filter(|id| active != Some(id))
+            .collect();
+        ids.sort();
+        ids.into_iter()
+            .filter_map(|id| self.load(&id).ok().map(|c| (id, c)))
+            .collect()
+    }
+
     pub fn save(&self, id: &str, c: &Character) -> Result<(), SaveError> {
         c.save_to(&self.path_of(id))
     }
