@@ -52,6 +52,8 @@ pub(super) struct MusicTest {
     give: Option<String>,
     bot: Option<Bot>,
     since: Option<f64>,
+    /// When the last two frames ticked.
+    frames: [f64; 2],
     watch: Option<f64>,
 }
 
@@ -85,6 +87,7 @@ impl MusicTest {
                 ended: None,
             }),
             since: None,
+            frames: [0.0; 2],
             watch: arg_given("--music-watch").then_some(0.0),
         }
     }
@@ -99,19 +102,34 @@ impl MusicTest {
         }
     }
 
+    /// How long the frame took that ended at `now`: a note can't sound sooner than in the first frame
+    /// after its time, and a busy machine's frames are long.
+    fn frame_secs(&self, now: f64) -> f64 {
+        let [before, last] = self.frames;
+        now - if now - last > SAME_FRAME {
+            last
+        } else {
+            before
+        }
+    }
+
     pub fn heard(&mut self, id: PlayerId, k: Stroke, now: f64, clock: &SharedClock) {
         if self.log {
             godot_print!(
-                "[music-test] hear from=#{} note={} unix={:.1} off_ms={:.1} clock_ms={:.1}",
+                "[music-test] hear from=#{} note={} unix={:.1} off_ms={:.1} frame_ms={:.1} clock_ms={:.1}",
                 id.0,
                 k.note,
                 music_unix_ms(now, now_secs()),
                 (now - k.at) * 1000.0,
+                self.frame_secs(now) * 1000.0,
                 clock.at(now) - music_unix_ms(now, now_secs()),
             );
         }
     }
 }
+
+/// Ticks closer together than this (s) belong to one frame.
+const SAME_FRAME: f64 = 0.004;
 
 fn key_event(code: u32, down: bool) {
     let mut e = InputEventKey::new_gd();
@@ -134,6 +152,10 @@ fn key_of(button: Button) -> Option<u32> {
 impl Game {
     pub(super) fn music_test_tick(&mut self, s: &mut Session, _dt: f32) {
         let now = now_secs();
+        let f = &mut s.music.test.frames;
+        if now - f[1] > SAME_FRAME {
+            *f = [f[1], now];
+        }
         let first = s.music.test.since.is_none();
         let since = *s.music.test.since.get_or_insert(now);
         if first && let Some(list) = s.music.test.give.clone() {

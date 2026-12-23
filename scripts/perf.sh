@@ -63,6 +63,9 @@ w-boss5|windowed|900|420|--solo --bot --fight --zone=great_balance --hit-mul=10 
 w-sounding|windowed|900|3000|--solo --bot --fight --zone=windbreak_gallery --sounding-bot=9 --hit-mul=8 --invulnerable
 net-crowd30|net|1200|300|@crowd 30
 net-coop8|net|1200|300|@coop8
+combat-magic|headless budget|2400|300|--solo --bot --fight --zone=breathing_hall --respawn=6 --hit-mul=3 --invulnerable --weapon=censer
+town-band|net budget|1200|600|@band --zone=hub --route= --cosmetics-test=crowd=30,pets
+boss5-party|net budget|1200|420|@party --zone=great_balance --bot --fight --hit-mul=4 --invulnerable
 hub-idle-low|headless budget presets|1200|180|--solo --zone=hub --bot --route= --graphics=low
 hub-idle-medium|headless presets|1200|180|--solo --zone=hub --bot --route= --graphics=medium
 combat-solo-low|headless budget presets|2400|300|--solo --bot --fight --zone=breathing_hall --respawn=6 --hit-mul=3 --invulnerable --graphics=low
@@ -198,6 +201,35 @@ run_scene() { # scene rep
       done
       wait "${pids[0]}" "${pids[7]}"
       for i in "${pids[@]}"; do kill "$i" 2>/dev/null; done
+      for i in "${pids[@]}"; do wait "$i" 2>/dev/null; done
+      kill "$sp" 2>/dev/null; wait "$sp" 2>/dev/null
+      ;;
+    "@band "* | "@party "*)
+      # The first client is measured, in real time. band: it stands among 30 dressed puppets while five
+      # others play together to a beat; party: a boss fought by a blade and all three focuses.
+      local port=$((30000 + RANDOM % 20000)) pids=() i extra
+      "$SERVER_BIN" --bind 127.0.0.1 --port "$port" --data "$d/worlds" >"$d/server.log" 2>&1 &
+      local sp=$!; PIDS+=("$sp"); sleep 0.5
+      PACE=()
+      local C=(--connect="ws://127.0.0.1:$port" --world=many) kinds=()
+      if [ "${flags%% *}" = @band ]; then
+        kinds=(--bot --music-bot=lute --music-bot=fiddle --music-bot=drum --music-bot=bars --music-bot=whistle)
+      else
+        kinds=(--weapon=1 --weapon=wisplamp --weapon=spindle --weapon=censer)
+      fi
+      for i in "${!kinds[@]}"; do
+        # shellcheck disable=SC2206
+        extra=(${flags#* } "${kinds[$i]}")
+        [ "$i" = 0 ] && extra+=("${H[@]}")
+        if [ "$i" != 0 ] && [ "${flags%% *}" = @band ]; then
+          extra=(--zone=hub "${kinds[$i]}" --music-beat=3 --music-notes=100000)
+        fi
+        run_godot headless "$d" "$d/p$i.log" -- "${C[@]}" --name="P$i" --profile="p$i" "${extra[@]}" &
+        pids+=($!)
+        wait_for "$d/p$i.log" "zone welcome: zone=" 60
+      done
+      wait "${pids[0]}"
+      for i in "${pids[@]}"; do pkill -P "$i" 2>/dev/null; kill "$i" 2>/dev/null; done
       for i in "${pids[@]}"; do wait "$i" 2>/dev/null; done
       kill "$sp" 2>/dev/null; wait "$sp" 2>/dev/null
       ;;
