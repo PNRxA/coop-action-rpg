@@ -134,6 +134,15 @@ struct Talk {
     bot_t: f32,
 }
 
+/// [`QuestSession::dialogue_view`].
+pub(super) struct TalkView {
+    pub text: String,
+    pub sel: usize,
+    pub choices: usize,
+    pub offer: Option<usize>,
+    pub rack: Option<usize>,
+}
+
 pub(super) struct QuestSession {
     events: Vec<QuestEvent>,
     /// Kinds of the zone's own regular foes felled since the last tick.
@@ -269,11 +278,9 @@ impl QuestSession {
     }
 
     /// The story pilot's look at the open box: its text, the choice in focus, how many there are
-    /// (0: none, or still typing), and the one that leads to one of `want`'s quests.
-    pub(super) fn dialogue_view(
-        &self,
-        want: &[String],
-    ) -> Option<(String, usize, usize, Option<usize>)> {
+    /// (0: none, or still typing), the one that leads to one of `want`'s quests, and the one that
+    /// leads to Wick's rack.
+    pub(super) fn dialogue_view(&self, want: &[String]) -> Option<TalkView> {
         let t = self.talk.as_ref()?;
         let offer = t
             .choices
@@ -284,7 +291,17 @@ impl QuestSession {
         } else {
             0
         };
-        Some((t.ui.text(), t.sel, n, offer))
+        let rack = t
+            .choices
+            .iter()
+            .position(|(i, _)| t.run.opens(quests(), *i, OpenScreen::Rack));
+        Some(TalkView {
+            text: t.ui.text(),
+            sel: t.sel,
+            choices: n,
+            offer,
+            rack,
+        })
     }
 
     pub fn dialogue_has_choices(&self) -> bool {
@@ -613,7 +630,11 @@ impl Game {
                     .any(|qid| q.is_active(qid) && q.turn_in(cat, qid, &id, w));
                 let mark = if turn_in {
                     "turn_in"
-                } else if !q.offers(cat, &id, w).is_empty() {
+                } else if !q.offers(cat, &id, w).is_empty()
+                    || def
+                        .and_then(|d| d.offers.as_ref())
+                        .is_some_and(|c| q.check(cat, c, w))
+                {
                     "available"
                 } else if ready.is_some() {
                     "pending"
@@ -622,7 +643,26 @@ impl Game {
                 };
                 marks.push(mark);
             }
-            (vis, marks, tracked_view(cat, q, &s.quests.dry))
+            let mut tracked = tracked_view(cat, q, &s.quests.dry);
+            // The free weapon waits: one line more while the tutorial lasts and its giver is
+            // about (the marker over their head stays).
+            if q.onboarding(cat)
+                && let Some(t) = &mut tracked
+            {
+                for (n, show) in s.quests.npcs.iter().zip(&vis) {
+                    let def = cat.npc(&n.id);
+                    let offers = def.and_then(|d| d.offers.as_ref());
+                    if let Some(d) = def
+                        && *show
+                        && offers.is_some_and(|c| q.check(cat, c, w))
+                    {
+                        let first = d.name.split(' ').next().unwrap_or(&d.name);
+                        let line = format!("{first}: a free training weapon");
+                        t.lines.push((line, false, true));
+                    }
+                }
+            }
+            (vis, marks, tracked)
         });
         for (i, n) in s.quests.npcs.iter_mut().enumerate() {
             if n.visible != vis[i] {
@@ -1176,7 +1216,10 @@ impl Game {
             }
         }
         self.save_character();
-        if let Some(screen) = t.open {
+        // (Left before the end, the first quest isn't handed in: the rack would refuse everything.
+        // Wick asks again.)
+        let shut = !finished && !crate::logic::gift::waiting(&self.character.quests);
+        if let Some(screen) = t.open.filter(|o| !(*o == OpenScreen::Rack && shut)) {
             self.open_station(s, screen_of(screen));
         }
     }
@@ -1454,6 +1497,7 @@ fn screen_of(o: OpenScreen) -> super::station::Screen {
         OpenScreen::Forge => Screen::Forge,
         OpenScreen::Stash => Screen::Stash,
         OpenScreen::Board => Screen::Board,
+        OpenScreen::Rack => Screen::Rack,
     }
 }
 

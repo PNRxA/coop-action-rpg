@@ -138,17 +138,17 @@ PIDS=()
 cleanup() { for p in "${PIDS[@]}"; do kill "$p" 2>/dev/null; done; }
 trap cleanup EXIT
 
-run_godot() { # mode dir log args...
+run_godot() { # mode dir log args... (the same foes roll elite in every run)
   local mode="$1" d="$2" log="$3"; shift 3
   local xdg="$d/xdg"
   mkdir -p "$xdg/data" "$xdg/config" "$xdg/cache"
   if [ "$mode" = windowed ]; then
     XDG_DATA_HOME="$xdg/data" XDG_CONFIG_HOME="$xdg/config" XDG_CACHE_HOME="$xdg/cache" \
       timeout 900 xvfb-run -a -s "-screen 0 1280x720x24" "$GODOT" --rendering-driver opengl3 --audio-driver Dummy \
-      --resolution 1280x720 --path "$PROJ" "$@" >"$log" 2>&1
+      --resolution 1280x720 --path "$PROJ" "$@" --elite-seed=0 >"$log" 2>&1
   else
     XDG_DATA_HOME="$xdg/data" XDG_CONFIG_HOME="$xdg/config" XDG_CACHE_HOME="$xdg/cache" \
-      timeout 900 "$GODOT" --headless "${PACE[@]}" --path "$PROJ" "$@" >"$log" 2>&1
+      timeout 900 "$GODOT" --headless "${PACE[@]}" --path "$PROJ" "$@" --elite-seed=0 >"$log" 2>&1
   fi
 }
 

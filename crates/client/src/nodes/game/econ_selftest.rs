@@ -382,6 +382,11 @@ impl Game {
                     "back to the first character",
                 );
                 self.close_station();
+                // (All of a day's notices: hunts are only posted for places one has been.)
+                if let Some(s) = &mut self.session {
+                    let all: Vec<String> = s.zone.world.zones.keys().cloned().collect();
+                    s.zone.progress.discovered.extend(all);
+                }
                 self.open_station_here(Screen::Board);
             }
             11 => {
@@ -391,7 +396,7 @@ impl Game {
                     .as_ref()
                     .map(Self::econ_world)
                     .unwrap_or_default();
-                let offers = bounties::offers(&world, super::econ::now_day());
+                let offers = bounties::offers(&world, self.station_day());
                 let mut accepted = 0;
                 for i in 0..offers.len() {
                     if self.station_run(Key::Offer(i), Act::Accept) {

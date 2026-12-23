@@ -1,0 +1,29 @@
+# Smoke stage "first-play": out of the creator again, from either page: nothing is saved.
+wait 1.5
+key Enter            # Play
+wait 0.7
+key Escape           # -> title
+wait 0.7
+focus
+key Enter            # Play
+wait 0.7
+type Nobody
+key Enter            # -> the look
+wait 1
+key Escape           # -> the name, as typed
+wait 0.7
+focus
+key Down
+key Up               # onto the field again: typing works at once
+wait 0.2
+type Nemo
+wait 0.2
+focus
+key Enter
+wait 1
+clickon Back
+wait 0.7
+key Escape           # -> title
+wait 0.7
+focus
+quit

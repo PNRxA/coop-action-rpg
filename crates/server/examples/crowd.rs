@@ -20,6 +20,8 @@
 //! keeps its worlds writes the zone again and again. With `goods` every player also puts coins
 //! into the world's chest once a second, and the time to the server's answer (that is: until
 //! they are on its disk) is reported. Players have keys of this program's own making.
+//! With `CROWD_MUTE=1` the authority never sends a snapshot, as if it had left before its first
+//! one (smoke stage `elite-session`: the next authority has to make the zone up itself).
 
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
@@ -102,6 +104,7 @@ async fn main() -> anyhow::Result<()> {
     let players: usize = args.get(2).and_then(|v| v.parse().ok()).unwrap_or(8);
     let secs: u64 = args.get(3).and_then(|v| v.parse().ok()).unwrap_or(20);
     let pid: Option<u32> = args.get(4).and_then(|v| v.parse().ok());
+    let mute = std::env::var_os("CROWD_MUTE").is_some();
 
     let goods = args.iter().any(|a| a == "goods");
 
@@ -239,7 +242,7 @@ async fn main() -> anyhow::Result<()> {
                     aura: 0,
                     ..Default::default()
                 })];
-                if authority && !n.is_multiple_of(4) {
+                if authority && !mute && !n.is_multiple_of(4) {
                     out.push(ClientMsg::EntityStates(
                         (0..24).map(|e| enemy(e, n)).collect(),
                     ));

@@ -103,6 +103,7 @@ non-authority enemies are rendered ~100 ms in the past and interpolated
 | Camp-fire feasts | each player in range applies it to itself (victim-authoritative) | `CampFeast` (v9) |
 | Chests, checkpoints | each player, locally (a chest opens once per player) | — |
 | Gates, levers ("zone cleared") | whoever opens them first | `Event::PropChanged` (stored per zone, in `ZoneWelcome`) |
+| Which foes of a zone are elites (its elite seed) | the server gives every zone a seed | `ZoneWelcome::seed` (stored with the zone; a rest gives empty zones another) |
 | Zone memory (an empty zone's enemies) | the last authority's snapshot, kept by the server | `ZoneWelcome { entities, empty_secs }` (v7) |
 | Crumbling ledges | whoever stands on one | `Event::HazardTriggered { id }` (v7, not stored) |
 | Steam vents, moving platforms, conveyors | nobody (wall clock / static) | — |
@@ -218,10 +219,20 @@ left; `enemy_ai/rouse.rs`, [RANGED.md](RANGED.md)).
   a strikable one down with a slash (down-slashes pogo off it), and a slash early in its swing
   (`tuning.json` `combat.parry_window`) deflects it: the deflected shot is the deflector's
   (`kind | 0x80`, harmless to players) and its hits go through the normal `EntityHit` path.
-- **Elites**: rolled by the authority on every (re)spawn (deterministic hash of zone, spawner,
-  life count; chance grows with the player count; `elite` spawners always) and replicated in
-  `EntityState::elite`; bigger, tougher, one modifier (shield hits, faster, a fused death
-  blast), better loot through the economy's kill hooks.
+- **Elites**: rolled by the zone's authority on every (re)spawn (`defs::elite_roll`: the zone's
+  elite seed, its own seed, spawner and life count; chance grows with the player count; `elite`
+  spawners always). Nobody else rolls: the outcome is replicated in `EntityState::elite` and kept
+  in the relay's snapshot of the zone. A new authority rolls only enemies nobody ever told it
+  about (`EnemyNode::known`: the last one left before its first snapshot, or the connection was
+  lost). Bigger, tougher, one modifier (shield hits, faster, a fused death blast), better loot
+  through the economy's kill hooks.
+- **Elite seed**: one number per zone. On a server it comes from the seed the server keeps with
+  the zone (`ZoneWelcome::seed`, `defs::online_elite_seed`): the same for everyone in it and across
+  restarts; a rest gives a zone nobody is in another one, in an occupied zone it stays. Alone it
+  sits in the zone's memory, drawn (`defs::draw_elite_seed`) from the session's number,
+  `--elite-seed` / `--seed` / the clock, and the rests since. Seed 0 is the fixed roll;
+  `--elite-seed=0` means it online too. Run zones (trials, Sounding) always roll with 0: they are the
+  same for everybody.
 - **Boss** (`archetype: boss`): dormant until a living player is in range, then intro (roar,
   boss music, the arena's `gate boss` seals: the authority sends `PropChanged` state 2 and
   newcomers get it in `ZoneWelcome`, a player outside is pulled in), phases at HP thresholds
@@ -329,7 +340,10 @@ inspect panel, `--social-test`).
 ## Front end, settings, HUD (client)
 
 - `nodes/game/frontend.rs`: title -> character select (save slots on top of
-  `logic/profiles.rs`) -> play menu; `nodes/game/pause.rs`: the in-game system menu (pauses only
+  `logic/profiles.rs`) -> play menu; `nodes/game/creator.rs`: a new character's name and look
+  (offered by `logic/first_look.rs`, saved only at the end); `nodes/game/joining.rs`: the wait for a
+  server's `Welcome`, before the session is built (it then gets the open connection and what was
+  said on it), and the way back to the play menu; `nodes/game/pause.rs`: the in-game system menu (pauses only
   solo, like every menu: `Game::sim_paused`); `nodes/game/settings.rs`: the settings screen;
   `nodes/game/frontend_selftest.rs`: `--frontend-test`.
 - Settings are `logic/prefs.rs::Settings` (pure, unit-tested, tolerant JSON) owned at runtime by
@@ -417,7 +431,10 @@ milestones (`logic/account.rs`). The economy rules are plain Rust in `logic/` (`
 `shop`, `crafting`, `bounties`, `compendium`, `cosmetics`, `econ`); data in
 `crates/client/data/{balance,recipes}.json` (compiled in). Shop stock and bounty notices are
 seeded from the world code + the day on the server's clock (`Welcome::server_time`, v11; the
-local clock solo), so co-op friends agree even across midnight or with wrong clocks. The
+local clock solo), so co-op friends agree even across midnight or with wrong clocks. Hunts go by
+the character's visited zones (`bounties::hunts`: kinds from the zone files' spawners, summoned
+minions left out; `bounties::board`: the day's draw if its kind is open, else the first open one
+in the slot's own order of kinds), the rest of the board is the same for all. The
 Godot side is `game/econ.rs` (account, kill/chest/zone hooks, milestones, audio via
 `ui_event`) and `game/station.rs` (all station screens, on their own canvas layer).
 

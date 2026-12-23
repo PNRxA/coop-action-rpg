@@ -115,6 +115,8 @@ Spacing scale: `SP_XS` 1, `SP_S` 2, `SP_M` 4, `SP_L` 6, `SP_XL` 10; windows keep
 7. **Item details are the tooltip**: every list + details screen shows the focused or hovered
    item's lines (`Game::item_lines`: stats, the difference to what is worn, where to find it),
    so mouse, keyboard and gamepad see the same thing.
+8. **A text field among buttons** goes through `frontend::types_at_once`: the engine's own ignores
+   letters when reached with the arrow keys, and keeps the arrows once it takes them.
 
 **Companions tab** (`nodes/game/companions_tab.rs`, words in `logic/companion/view.rs`): one row of
 cells per act; an unmet companion is its bare shape with a "?", the one that is out says "out", what a
@@ -210,7 +212,8 @@ more than six choices stand in two columns there, read down each column.
   short for its glyphs) or **overlapping** other text (inside one screen, or between two
   non-modal screens such as HUD pieces). It compares where the text is drawn (alignment and
   font metrics), not the control boxes.
-- `--ui-tour[=DIR]` opens every screen reachable solo (front end, settings tabs, HUD, a bark, dialogue
+- `--ui-tour[=DIR]` opens every screen reachable solo (front end with the new character's pages, the
+  wait for a server and a failed join, settings tabs, HUD, a bark, dialogue
   with the longest line and the longest choice list,
   every menu tab, the Companions tab with made-up companions (`menu_companions*`: nobody met, some, an unmet one, a locked colour, a name being typed; the save is not touched), a skill tree, everything a ranged weapon shows in (`*ranged*`: quiver, world event, dialogue, tip, tooltip, trees, stations, looks), the dressing room, every station, the world map, a waypoint
   menu, both and the party window again with every zone known (`map_world_full`,

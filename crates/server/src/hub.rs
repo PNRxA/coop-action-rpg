@@ -851,7 +851,7 @@ impl Hub {
                 store::now_ms().saturating_sub(t).max(1) as f32 / 1000.0
             });
             if !kept && secs > ZONE_MEMORY.as_secs_f32() {
-                z.renew();
+                z.entities.clear();
                 0.0
             } else {
                 secs

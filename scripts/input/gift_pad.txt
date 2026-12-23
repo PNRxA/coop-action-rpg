@@ -1,0 +1,24 @@
+# Smoke stage "weapon-gift": beside Wick with a gamepad only (A=0, B=1, D-pad up=11 down=12): talk,
+# the first choice if there is one (the rack), its second weapon.
+wait 3.0
+pad 11
+wait 0.4
+pad 0                # the whole line
+wait 0.4
+pad 0                # About that training weapon... (or the end)
+wait 0.7
+shot rack
+focus
+check rack
+pad 12
+wait 0.3
+focus
+pad 0
+wait 0.3
+focus
+pad 0                # Take it
+wait 0.6
+state end
+shot end
+wait 0.5
+quit

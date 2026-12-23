@@ -255,7 +255,14 @@ impl Game {
         {
             self.combat_screenshot(&dir.to_string_lossy(), "quest_log");
         }
-        if frames >= 45 {
+        // Wick's rack: the first weapon on it.
+        if frames == 20
+            && let Some((Some(d), _)) = self.station_rack_view()
+        {
+            use super::station::{Act, Key};
+            self.station_run(Key::Gift(d), Act::Take);
+        }
+        if frames >= 45 || (self.rpg.menu.is_none() && !self.station_is_open()) {
             if let Some(t) = self.session.as_mut().and_then(|s| s.quests.test.as_mut()) {
                 t.menu_frames = 0;
                 if t.shots.is_some() {

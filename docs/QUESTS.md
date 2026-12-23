@@ -167,6 +167,22 @@ home). "Returning" = more skill levels than a new character or any boss defeated
   trades, world events with a friend: Hask's *Many Lanterns* and *Kindred Strikes*, Pell's
   *Fair Exchange*) and are optional or side quests, so solo players are never stuck.
 
+## Wick's training rack
+
+One training weapon of the player's choice, free, once per character (`logic/gift.rs`; the screen is a
+station screen, `Screen::Rack`). Wick offers it when the first quest is handed in, after the tutorial
+skip, and in every later small talk (`gift_waiting`) until it is taken; declining changes nothing about the
+quests. While it waits he shows the `!`, and during the tutorial the tracker has a line for it in the
+hub. What is on the rack is every item that is a training weapon (`ItemDef::is_starter`); a new weapon
+class needs its line in `gift::plays`.
+
+The weapon goes into the hand if a beginner's one is there (common, level 1, not upgraded), else into the
+bag. With a full bag nothing happens and the offer stays. Which one was taken is
+`QuestSave::training_weapon`, in the same save write as the item; it belongs to the character, so friends
+choose for themselves. A training weapon is worth next to nothing sold or salvaged, so new characters
+can't be milked for theirs (`exploits` test). Dev tools: `quest first_light none` gives the choice back
+(with the quest).
+
 ## Formats
 
 ### Conditions
@@ -187,13 +203,14 @@ choice `when`s, and quest `available`:
 | `{"boss": "colossus"}` | boss defeated by this character |
 | `{"met": "wick"}`, `{"since": {"npc": "wick", "secs": 3600}}` | talked before / not for a while |
 | `"onboarding"` | a tutorial quest is active |
+| `"gift_waiting"` | the first quest is done and Wick's free training weapon not taken |
 
 ### Effects
 
 On dialogue lines (`do`, when shown), choices (`do`, when picked) and quest steps (`do`, when
 the step completes): `{"start": "q"}`, `{"retry": "q"}` (re-arm a failed race), `{"flag": "f"}`,
 `{"unflag": "f"}`, `{"give": {"item": 901, "n": 2}}`, `{"take": {...}}`, `{"coins": 50}`,
-`{"pay": 20}`, `{"open": "shop|forge|stash|board"}` (after the dialogue ends),
+`{"pay": 20}`, `{"open": "shop|forge|stash|board|rack"}` (after the dialogue ends),
 `{"waypoint": "zone"}`, `{"xp": {"skill": "stride", "rate": "medium", "mul": 1.5}}`,
 `{"title": "id"}`, `{"dye": "id"}`, `{"companion": "id"}`, `"skip_onboarding"`.
 
@@ -215,7 +232,8 @@ blip (`low`, `mid`, `high`, `chirp`); `station` (`shop` / `forge` / `stash` / `b
 NPC the keeper of that hub station (their sprite isn't itself interactive: they must stand in the
 station's reach, `station_reach` in `nodes/props.rs`). An NPC stands where
 a zone places it (`legend N npc tamsin`, see [LEVELS.md](LEVELS.md)); `appear` lists, per zone,
-when it is there (zones not listed: always).
+when it is there (zones not listed: always). `offers` is a condition: while it holds the NPC shows the
+`!` of a side quest, for something else they have (Wick's rack).
 
 ### dialogue.json
 
@@ -332,6 +350,7 @@ Stride, ledges → Vaulting). Meeting someone for the first time pays `met` to `
   both and a hand-in only for the one who hands in.
 - The main path for a new character, by what checks it (a break anywhere fails a stage):
   - the opening: `quest-open` (the fight bot plays the tutorial through real dialogue);
+  - Wick's rack: `weapon-gift` (keys, gamepad, mouse, a restart, an old save, two clients);
   - the story's logic, travel and every talk: `quest-ff` (stand-ins for kills and bosses);
   - getting there: `exits` (every exit walked), `cargo test reach` (every exit, NPC and quest
     objective reachable without double / wall jumps), `gale-walk`, `waypoints`;
