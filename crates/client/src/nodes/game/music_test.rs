@@ -4,7 +4,7 @@
 //! - `--music-bot=lute` : once out of loading (and, online, once somebody is here) takes it out and
 //!   plays through real key events; `--music-notes=N` how many (30), `--music-beat=1..3` sets the
 //!   beat first and plays to it, `--music-tune=<id>` plays along with a sheet without a mistake,
-//!   `--music-wait=SECS` before it starts, `--music-hold` ends on a note it never lets go of,
+//!   `--music-then=drum` changes to another instrument half way, `--music-wait=SECS` before it starts, `--music-hold` ends on a note it never lets go of,
 //!   `--music-give-tune` records what it plays and gives it to the first other player,
 //!   `--music-quit=SECS` leaves that long after the last note.
 //! - `--music-watch`: twice a second, what sounds here; `--music-mute=Name`: a player not to hear.
@@ -34,6 +34,7 @@ struct Bot {
     notes: u32,
     tempo: u8,
     tune: Option<&'static tunes::Tune>,
+    then: Option<Instrument>,
     hold: bool,
     give: bool,
     quit: Option<f64>,
@@ -71,6 +72,7 @@ impl MusicTest {
                 notes: num("--music-notes").unwrap_or(30.0) as u32,
                 tempo: num("--music-beat").unwrap_or(0.0) as u8,
                 tune: arg_value("--music-tune").and_then(|t| tunes::by_id(&t)),
+                then: arg_value("--music-then").and_then(|k| Instrument::from_key(&k)),
                 hold: arg_given("--music-hold"),
                 give: arg_given("--music-give-tune"),
                 quit: num("--music-quit"),
@@ -184,7 +186,7 @@ impl Game {
                 b.next = now + 0.5;
                 return;
             }
-            if b.tempo != 0 && s.music.beat.tempo != b.tempo {
+            if b.tempo != 0 && s.music.band.beat.tempo != b.tempo {
                 self.music_set_beat(s, b.tempo);
             }
             if let Some(t) = b.tune {
@@ -198,6 +200,9 @@ impl Game {
             return;
         }
         if b.played >= b.notes {
+            if b.ended.is_none() {
+                godot_print!("[music-test] played all");
+            }
             let ended = *b.ended.get_or_insert(now);
             if b.give && !b.gave && b.down.is_none() {
                 b.gave = true;
@@ -216,6 +221,12 @@ impl Game {
         }
         if s.music.playing().is_none() {
             return;
+        }
+        if b.played >= b.notes / 2
+            && let Some(i) = b.then.take()
+        {
+            self.character.music.give(i);
+            self.music_take_out(s, i);
         }
         // What to play next, if it is time for it.
         let want = if let Some(g) = &s.music.guide {
@@ -242,7 +253,7 @@ impl Game {
         b.played += 1;
         let last = b.played == b.notes;
         b.down = (!(last && b.hold)).then_some((code, now + 0.12));
-        b.next = match s.music.beat.bpm() {
+        b.next = match s.music.band.beat.bpm() {
             Some(bpm) => {
                 // Eighths of the shared beat.
                 let half = beat::beat_ms(bpm) / 2.0;

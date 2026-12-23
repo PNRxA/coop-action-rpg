@@ -1,0 +1,155 @@
+# Kept worlds
+
+A server keeps its worlds: who has been there, what every zone looked like, rooms, and goods it
+holds for somebody. All of it survives restarts and an empty world. Fights are still simulated by
+the players' own machines, and a character, its quests and progress stay in the player's own save,
+so it can go to any server or play alone.
+
+Code: `crates/protocol/src/store.rs` (messages), `crates/server/src/store/` (`mod.rs` files and
+writer, `disk.rs` one safe file, `core.rs` players and goods, `password.rs`), `hub.rs` (glue);
+client `logic/custody.rs`, `logic/identity.rs`, `nodes/game/custody.rs`.
+
+## What is stored
+
+Every row of the table in [ARCHITECTURE.md](ARCHITECTURE.md#authority-model):
+
+| State | Stored by the server? |
+| --- | --- |
+| Enemies: which are dead or alive, health, elites, position, boss phase; whether a rest called them back | **yes**, per zone. Written when something but their walking changed, about a second later |
+| When a zone emptied | **yes** (a boss's return counts on while the server is down) |
+| The zone's seed (elites, rare foes) and memos (`ZoneMemo`: rare foes, anything a zone needs) | **yes** |
+| Gates, levers, "zone cleared" | **yes**. For good: a rest shuts nothing |
+| Boss arena gate | **yes, but never sealed**: it opens when nobody is left in the zone, and on loading. A boss left mid-fight is whole again after a few seconds alone |
+| Rest | **yes**: what it did to the zones. Renews the foes, seed and `until_rest` memos of empty zones |
+| Known players: name, look, level, title, first and last seen, whom they met | **yes** |
+| Lodging: layout, door | **yes**, a copy for visitors while the owner is away. The owner's save is the original |
+| Guest-book notes and admiring for an absent owner | **yes**, until the owner's save has them. The book itself is the owner's |
+| Goods waiting for somebody, shared containers | **yes**, on the disk before anything is promised |
+| Trades | **yes**, from the moment a side hands its half over until both have what they get |
+| World password | **yes**, salted and hashed |
+| Characters: skills, items worn and carried, coins, kit, professions, records | no: the player's own save, so a character can go anywhere |
+| Quests, story, first-kill rewards, lit waypoints, map, chests, checkpoints, own resource nodes | no: personal progress, stays with the character (chests: with the session, as before) |
+| Who simulates a zone (authority), who is where | no: a matter of who is connected |
+| Damage, swings, shots, casts, statuses on players, downed and revives, pings, emotes, chat, talking, feasts, toasts | no: moments. (Statuses on enemies are part of the enemies) |
+| World events | no: the schedule is the clock's; a running event's progress lasts as long as someone is there (its players keep their own share) |
+| Lantern Trial runs | no: a run ends when everybody leaves it |
+| Rooms of a Sounding dive | foes for a day, for a party that comes back after a restart; votes not |
+| Music: notes, the instrument in hand, the zone's beat | no: moments. (Tunes a player keeps are the character's) |
+| Crumbling ledges, pots, vents, tides, platforms | no: they reset by themselves or follow the clock |
+| Companions | no: part of the character's look |
+
+With `--no-store` nothing is: a world is gone when its last player leaves.
+
+## Who is who
+
+- A player's machine makes one random 32-byte key on its first online join and keeps it in
+  `player_key.json` (per `--profile`) next to the saves. It never leaves the machine and is never
+  logged.
+- From it comes a key pair for each world code (`PlayerKey::for_world`, ed25519). `Hello::who.key` is
+  the public half; the server answers with a fresh random number (`ServerMsg::Prove`) and only
+  somebody who can sign it (`ClientMsg::Proof`) is let in as that player. So what a host learns about
+  its visitors opens nothing anywhere else. The server stores only a hash of the public half.
+- Everybody else sees the `PublicId` made from the stored hash (`PartyMember::who`,
+  `Welcome::who`): 64 bits, the same on every visit. `PlayerId` is still per connection.
+- `Hello::who.character` is a random id made once per character and saved with it
+  (`coop.id`). Goods on their way are bound to player *and* character: they end in one save.
+
+| Case | What happens |
+| --- | --- |
+| The same character joins again | the older connection is closed (normally the ghost of a dropped one) |
+| No key (a bot, a test, the key can't be saved) | playing works; nothing is kept for them, no custody |
+| Lost or unreadable key | set aside, a new one is made, the player is told: servers take them for somebody new. What waited for the old identity stays on the server. Copying `player_key.json` back restores it |
+| A character's save copied to a friend | the friend has another key: another player |
+| The whole user folder copied | the same player on both machines; one at a time per character |
+| A client of an older or newer version | refused before anything is read, with the message who must update |
+| A world's folder renamed | its players are strangers there (their keys are made for the old code) |
+| Somebody shows another player's public key | no proof, refused |
+
+## Custody
+
+The server can hold items (client-side item JSON) and coins in *places*: `Place::Player(id)`
+(waiting for one player: anyone adds, only they take) and `Place::Shared(name)` (the whole
+world's). Three rules make it safe:
+
+1. **Out of the save first.** `custody::ask` moves what is given from the bag into the journal
+   (`coop.custody.open`), the game *saves*, then sends `ClientMsg::Store(StoreReq { id, give, op })`.
+2. **Once.** The server carries out an id once and remembers the answer (`Done` / `Refused`) for
+   repeats. Answers and deliveries leave only when the record they rest on is on the disk. A
+   refused request's goods go back to the bag.
+3. **Until it is saved.** Goods for a player come as a `ServerMsg::Delivery`. It stays on the
+   server, and comes again on every join, until `ClientMsg::StoreConfirm`, sent after the
+   character with the goods in it was saved. The save remembers the delivery's id, so a repeat is
+   only confirmed.
+
+`logic/custody/tests.rs` runs two characters against the server's real record, with either
+client, the server or a connection dying after every single step, in every order of messages, and
+3000 random stories with several deaths each: nothing is lost, nothing doubled.
+
+Operations (`StoreOp`): `Put`, `Take`, `Move`, `Trade` (both sides give, the server swaps), `TradeCancel`.
+
+### What players see
+
+The World page (pause menu, Party window; `logic/world_page.rs`) says in words what `StoreInfo::state`
+is, since when the world exists, whether it has a password, and lists `WorldPage::players`; who is
+here now comes from the party. It asks (`AskWorld`) when it opens, when somebody comes or goes, and
+every 10 s. On joining, only `Trouble`, `Full` and `Unreadable` are worth a line in the feed. The
+password is typed after the code (`code#password`) and kept with it in the player's settings, as plain
+text; Reconnect sends it again (`Session::world_typed`). Smoke stage: `world-page`.
+
+### Building on it
+
+- **Client**: `Game::store_ask(s, &[(slot, item)], coins, op)` does steps 1 and sends.
+  `s.store.info.works()` says whether the world is kept right now; without it there is no
+  custody. `ClientMsg::StoreLook { place, watch }` fills `s.store.shelves`. Hooks:
+  `store_answered` (by operation) and `store_received` (by `tag`; runs before the save that
+  confirms the delivery, so what you change on the character there is just as safe).
+- **Server rules**: a new variant at the end of `StoreOp` and an arm in `Core::carry_out`
+  (`store/core.rs`). It gets the goods the player gave; use `lift`, `lay` (a place), `deliver`
+  (into a save). Check first, change after: an `Err` means nothing changed and the goods go
+  back. State of your own is a field of `Core` with a default. `Core` is one file, so whatever
+  one request changes is saved together. Add your operations to `custody/tests.rs`.
+- **Zones**: `ZoneWelcome::seed` is a random number of the zone's current population (renewed by
+  a rest nobody is there to see); elites are rolled from it, rare foes can be. The zone's authority keeps
+  anything else with `Game::zone_memo` (`ClientMsg::ZoneMemo { key, value, until_rest }`); it comes
+  back in `ZoneWelcome::memos` and is relayed to the zone: `s.zone.seed`, `s.zone.memos`. Playing
+  alone there is no server and the seed is 0: roll your own for the session.
+
+## Files
+
+```text
+<data>/server.json                          this folder's id
+<data>/worlds/w-<code>/core.json            players, goods, trades, password
+<data>/worlds/w-<code>/zones/z-<zone>.json  one zone
+<data>/worlds/w-<code>/rooms/<player>.json  one lodging
+```
+
+- JSON: `{"format": 1, "data": {...}}`. Missing fields take defaults, so adding one needs no new
+  format; a change of meaning does, with a step in `migrate` (`store/mod.rs`). A file of a newer format is
+  left alone and its world is played but not kept.
+- One writer thread; the relay hands it a new version and goes on. Of versions of one file that
+  pile up only the newest is written, at most every 50 ms. A write is: temporary file, flush to
+  the disk, old version kept as `.prev` (and hourly in `.1`-`.3`), rename.
+- Answers and deliveries (custody) wait in memory until the version they rest on is on the disk.
+- A world is read when somebody comes and leaves memory when everyone has gone and all is written.
+- If the disk refuses, the server keeps relaying, tells the players (`StoreChanged`), takes no new
+  goods, and tries again every 5 s.
+- Zones are looked at once a second and written if something but walking changed, so a crash
+  costs about that much.
+- Limits: 256 known players (when full, one who only looked in is forgotten first, then the one
+  away longest; nobody who has something here). The game's own levels always have a place; other
+  zones (dives, made-up names) share 128 places and 4 MB. 256 foes, 1024 props and 64 memos per zone.
+  2 MB of goods: parcels may use 1.5 MB of it, shared containers 1 MB, one player 256 KB, the rest is
+  kept for trades. 32 containers of 200 parcels, 100 parcels per letter box and 20 of them from one
+  sender, 16 items of 1 KB per parcel, 8 open trades, 16 requests per second and player.
+- A new level goes into `LEVELS` (`crates/protocol/src/lib.rs`); a test says so.
+- A world the host deletes (or lets expire) takes with it what it held. If a trade there was
+  settled and one side never heard, that side's client gives its goods back: they exist twice.
+
+Hosting (where the folder is, backups, moving, deleting): [HOSTING.md](HOSTING.md#worlds-on-disk).
+
+## Tests
+
+- `cargo test -p coop-server`: files (torn, newer, backups, full disk, folder names from hostile codes),
+  every custody rule, restarts, a copy of the disk taken in mid-game, ghosts, passwords, lodgings.
+- `cargo test -p coop-client custody`: either side killed after every step (above).
+- Smoke: `kept-world`, `kept-boss`, `kept-off`, `old-client`, `trade-server`, `lodge-away`, `world-page`.

@@ -9,18 +9,24 @@
 //! - this module: the save ([`LodgingSave`]: what the character owns and how the room is
 //!   arranged), buying and earning furnishings, what a rack may display, and room zone ids.
 //!
-//! A room is an instanced zone, `lodge-<owner's player id, hex>`, built on demand from
+//! - [`visit`]: whose doors the hub door lists, the players who are away among them;
+//! - [`keep`]: when the owner's client gives the room to a server that keeps the world.
+//!
+//! A room is an instanced zone, `lodge-<owner>` ([`Owner`]), built on demand from
 //! `levels/lodgings/lodge.zone` on every client (like the Sounding's rooms and trial runs);
 //! never saved as the last zone, not on the map.
 
 pub mod catalog;
 pub mod guest;
+pub mod keep;
 pub mod layout;
 pub mod trophies;
+pub mod visit;
 pub mod wire;
 
 use std::collections::{BTreeMap, BTreeSet};
 
+use coop_protocol::{PlayerId, PublicId};
 use serde::{Deserialize, Serialize};
 
 use self::catalog::{Catalog, Func, Source};
@@ -36,21 +42,43 @@ pub const LEVELS_DIR: &str = "res://levels/lodgings";
 /// Most of one piece a character can own.
 pub const MAX_OWNED: u16 = 9;
 
-/// The room of player `owner` (solo: player 0).
-pub fn zone_id(owner: u32) -> String {
-    format!("{PREFIX}{owner:x}")
+/// Whose room it is.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+pub enum Owner {
+    /// A player the world knows across visits: `lodge-p<16 hex>`. The same room every time,
+    /// with or without them.
+    Known(PublicId),
+    /// Somebody without an identity, by connection: `lodge-<hex>` (solo: `lodge-0`).
+    Conn(u32),
 }
 
-/// The owner's player id of a lodging zone id.
-pub fn owner_of(zone: &str) -> Option<u32> {
-    let hex = zone.strip_prefix(PREFIX)?;
-    if hex.is_empty() || hex.len() > 8 || !hex.bytes().all(|b| b.is_ascii_hexdigit()) {
-        return None;
+impl Owner {
+    /// The player on connection `id` who is `who` to the world.
+    pub fn new(id: PlayerId, who: PublicId) -> Self {
+        if who.is_none() {
+            Owner::Conn(id.0)
+        } else {
+            Owner::Known(who)
+        }
     }
-    if hex.len() > 1 && hex.starts_with('0') {
-        return None;
+
+    pub fn zone_id(self) -> String {
+        match self {
+            Owner::Known(who) => format!("{PREFIX}p{who}"),
+            Owner::Conn(id) => format!("{PREFIX}{id:x}"),
+        }
     }
-    u32::from_str_radix(hex, 16).ok()
+}
+
+/// The owner of a lodging zone id.
+pub fn owner_of(zone: &str) -> Option<Owner> {
+    let id = zone.strip_prefix(PREFIX)?;
+    let owner = match id.strip_prefix('p') {
+        Some(hex) => Owner::Known(PublicId(u64::from_str_radix(hex, 16).ok()?)),
+        None => Owner::Conn(u32::from_str_radix(id, 16).ok()?),
+    };
+    // One spelling each (no sign, no leading zeros, no capitals).
+    (owner != Owner::Known(PublicId::NONE) && owner.zone_id() == zone).then_some(owner)
 }
 
 pub fn is_lodge(zone: &str) -> bool {
@@ -67,6 +95,8 @@ pub const DOORS: [&str; 3] = ["Open to everyone", "Party only", "Closed"];
 pub const REFUSED_CLOSED: u8 = 0;
 pub const REFUSED_PARTY: u8 = 1;
 pub const REFUSED_AWAY: u8 = 2;
+/// (From the server only.)
+pub const REFUSED_NO_ROOM: u8 = 255;
 
 pub fn refusal_text(reason: u8) -> &'static str {
     match reason {
@@ -75,6 +105,17 @@ pub fn refusal_text(reason: u8) -> &'static str {
             "The door is open to party members only (players who have shared a zone with them this session)"
         }
         _ => "Nobody answers the door",
+    }
+}
+
+/// Why the server doesn't open the door of a player who is away (`StoredLodging::reason`).
+pub fn stored_refusal_text(reason: u8) -> &'static str {
+    match reason {
+        REFUSED_PARTY => {
+            "The door is open to party members only (players who have shared a zone with them)"
+        }
+        REFUSED_NO_ROOM => "There is no room behind this door yet",
+        _ => "The door is closed",
     }
 }
 
@@ -326,9 +367,19 @@ mod tests {
 
     #[test]
     fn zone_ids_round_trip_and_reject_lookalikes() {
-        for id in [0u32, 1, 9, 0x2a, 0xffff_ffff] {
-            assert_eq!(owner_of(&zone_id(id)), Some(id));
+        let conns = [0u32, 1, 9, 0x2a, 0xffff_ffff].map(Owner::Conn);
+        let known = [1u64, 0xab, u64::MAX].map(|w| Owner::Known(PublicId(w)));
+        for o in conns.into_iter().chain(known) {
+            let zone = o.zone_id();
+            assert_eq!(owner_of(&zone), Some(o));
+            assert!(zone.len() <= coop_protocol::MAX_ZONE_LEN);
+            assert_eq!(coop_protocol::normalize_zone(&zone), zone);
         }
+        assert_eq!(Owner::Conn(0).zone_id(), "lodge-0");
+        assert_eq!(
+            Owner::Known(PublicId(0xab)).zone_id(),
+            "lodge-p00000000000000ab"
+        );
         for bad in [
             "lodge-",
             "lodge-x",
@@ -338,10 +389,26 @@ mod tests {
             "lodgex-1",
             "hub",
             "lodge--1",
+            "lodge-A",
+            "lodge-p",
+            "lodge-pab",
+            "lodge-p0000000000000000",
+            "lodge-p+0000000000000ab",
+            "lodge-p00000000000000AB",
+            "lodge-p000000000000000ab",
         ] {
             assert_eq!(owner_of(bad), None, "{bad}");
         }
-        assert!(zone_id(0xffff_ffff).len() <= coop_protocol::MAX_ZONE_LEN);
+    }
+
+    #[test]
+    fn a_known_player_has_the_same_room_on_every_connection() {
+        let who = PublicId(7);
+        assert_eq!(Owner::new(PlayerId(3), who), Owner::new(PlayerId(9), who));
+        assert_ne!(
+            Owner::new(PlayerId(3), PublicId::NONE),
+            Owner::new(PlayerId(9), PublicId::NONE)
+        );
     }
 
     /// The hand-made room matches the grid the rules use, and everything in it can be reached.

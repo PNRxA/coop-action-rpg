@@ -51,7 +51,7 @@ one() {
       --solo --zone="$RUN" "${P[@]}" --pilot-seed="$SEED" --profile=m >"$D/c0.log" 2>&1
   else
     local PORT=$((PORT_BASE + SEED * 10 + N + LV))
-    "$SERVER" --bind 127.0.0.1 --port "$PORT" >"$D/server.log" 2>&1 &
+    "$SERVER" --bind 127.0.0.1 --port "$PORT" --no-store >"$D/server.log" 2>&1 &
     local SPID=$!
     for _ in $(seq 50); do (exec 3<>"/dev/tcp/127.0.0.1/$PORT") 2>/dev/null && break; sleep 0.1; done
     local pids=()

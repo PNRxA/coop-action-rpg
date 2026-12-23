@@ -8,9 +8,12 @@
 //! - `--lodge-door=open|party|closed`: the door setting.
 //! - `--lodge-wait=N`: the owner waits for N players in the room before its edits.
 //! - `--lodge-edits=N`: the owner makes N edits, 1.5 s apart (place, flip, move, store).
-//! - `--lodge-leave-after=SECS`: the owner walks out SECS after its edits.
+//! - `--lodge-leave-after=SECS`: the owner walks out SECS after its edits, a visitor SECS after
+//!   signing and admiring.
 //! - `--lodge-hostile`: the owner sends hostile layouts (thousands of pieces, junk ids, text).
 //! - `--lodge-visit[=Name]`: knock on Name's door (or anyone's) once they are online.
+//! - `--lodge-visit-away=Name`: open the hub door's list and choose Name's lodging there once it
+//!   says that they are away.
 //! - `--lodge-sign=TEXT`, `--lodge-admire`: in the room, sign the guest book / admire.
 //! - `--lodge-shots=DIR`: screenshots (`door`, `room_<plan>`, `edit_<plan>`, the trophies).
 //! - `--lodge-veteran`: (screenshots) the character has felled the three bosses, sounded
@@ -60,6 +63,7 @@ pub(super) struct LodgeBot {
     leave_after: Option<f32>,
     hostile: bool,
     visit: Option<String>,
+    visit_away: Option<String>,
     sign: Option<String>,
     admire: bool,
     shots: Option<String>,
@@ -112,6 +116,7 @@ impl LodgeBot {
             leave_after: arg_value("--lodge-leave-after=").and_then(|v| v.parse().ok()),
             hostile: has_arg("--lodge-hostile"),
             visit,
+            visit_away: arg_value("--lodge-visit-away="),
             sign: arg_value("--lodge-sign="),
             admire: has_arg("--lodge-admire"),
             shots: arg_value("--lodge-shots="),
@@ -133,6 +138,7 @@ impl LodgeBot {
                 || b.decorate.is_some()
                 || b.check
                 || b.visit.is_some()
+                || b.visit_away.is_some()
                 || b.door.is_some()
                 || b.edits > 0
                 || b.hostile
@@ -329,9 +335,26 @@ impl Game {
         if in_own {
             self.lodging_owner_bot(s);
         }
+        // Visitor of somebody who is away: through the hub door's list, asked again until they
+        // are on it.
+        if let Some(name) = s.lodging.bot.visit_away.clone()
+            && !s.lodging.bot.knocked
+            && s.lodging.here.is_none()
+        {
+            if self.lodging_window_choose(s, &format!("Visit {name}'s lodging (away)")) {
+                s.lodging.bot.knocked = true;
+            } else if s.lodging.bot.step_t > 1.0 {
+                s.lodging.bot.step_t = 0.0;
+                self.lodging_door_menu(s);
+            }
+        }
         // Visitor.
-        if let Some(target) = s.lodging.bot.visit.clone() {
-            if !s.lodging.bot.knocked && s.lodging.here.is_none() {
+        let visit = s.lodging.bot.visit.clone();
+        if visit.is_some() || s.lodging.bot.visit_away.is_some() {
+            if let Some(target) = visit
+                && !s.lodging.bot.knocked
+                && s.lodging.here.is_none()
+            {
                 let found = s
                     .zone
                     .party
@@ -375,6 +398,12 @@ impl Game {
                     s.lodging.bot.admired = true;
                     self.lodging_menu_pick(s, LodgeAct::Admire);
                     s.lodging.bot.step_t = 0.0;
+                } else if let Some(after) = s.lodging.bot.leave_after
+                    && !s.lodging.bot.left
+                    && s.lodging.bot.step_t > after
+                {
+                    s.lodging.bot.left = true;
+                    self.lodging_leave(s);
                 }
             }
         }

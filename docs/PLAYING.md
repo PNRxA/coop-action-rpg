@@ -34,6 +34,10 @@ game). The builds are not code-signed or notarised:
    `wss://relay.example.com` (behind TLS); a bare `host:port` means `ws://host:port`.
 3. Players can join and leave at any time; the world code is just a name you agree on. The last
    address and code are remembered. **Solo** needs no server.
+4. A server normally keeps its worlds: they go on after everybody left. To lock one of your own, add
+   a password to its code the first time you join it (`amber-moth-12#hush`); from then on everybody
+   types it like that. **World** in the pause menu says whether this world is kept, who belongs to it
+   and when they were last here.
 
 ## Your first weapon
 
@@ -74,7 +78,7 @@ never fights and nothing can hurt it. More: [COMPANIONS.md](COMPANIONS.md).
   gives up). If it can't be joined you are back at the play menu, told why, with the address and code
   as you typed them and *Play solo instead* below. A connection lost while playing never stops
   the game: it goes on solo, and the pause menu has *Reconnect*.
-- **Pause menu** (Esc / Start in game): resume, party (co-op), character, settings, **Help**,
+- **Pause menu** (Esc / Start in game): resume, party and world (co-op), character, settings, **Help**,
   **I'm stuck**, return to title, quit. Menus pause the game only in solo; in co-op the world keeps
   running. *I'm stuck* takes you back to your last rest point (home to Lanternrest if you have none
   or stand at it); it costs nothing and heals nothing, and waits until a fight is over.

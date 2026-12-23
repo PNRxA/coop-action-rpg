@@ -6,7 +6,7 @@ furnishings earned all over the game, hangs the character's trophies by itself, 
 book.
 
 Code: rules `crates/client/src/logic/lodging/` (pure, unit-tested: `catalog.rs`, `layout.rs`,
-`trophies.rs`, `guest.rs`, `wire.rs`, the save and sources in `mod.rs`), play
+`trophies.rs`, `guest.rs`, `visit.rs`, `keep.rs`, `wire.rs`, the save and sources in `mod.rs`), play
 `crates/client/src/nodes/game/lodging.rs`, edit mode `lodging_edit.rs`, test hooks
 `lodging_test.rs`; the room `godot/levels/lodgings/lodge.zone`; art and the catalogue
 `tools/artgen/lodgings_art.py` (`godot/data/furnishings.json`), drawings in
@@ -15,11 +15,13 @@ Code: rules `crates/client/src/logic/lodging/` (pure, unit-tested: `catalog.rs`,
 ## Playing
 
 - **The door** stands on the Trial Gate's ledge in Lanternrest (the ledge runs east of the
-  gate), with **Bram's furnishing cart** beside it. Up at the door: *Enter your lodging*, or
-  *Visit Ann's lodging* for every other player in the world (`(home)` when they are in it).
-- **Visiting** knocks first: the owner's client answers wherever they are (they need not be at
-  home, but they must be online, since the room lives in their save). If the door lets you in,
-  you travel into the room. Travelling to a player who is in their lodging from the Party window
+  gate), with **Bram's furnishing cart** beside it. Up at the door opens a list: *Enter your
+  lodging*, *Visit Ann's lodging* for every other player in the world (`(home)` when they are in
+  it), and in a world the server keeps ([WORLD_STORE.md](WORLD_STORE.md)) also `(away)` for
+  players who have been here before: the last one here first, twelve at a time (*Show more*).
+- **Visiting** knocks first: the owner's client answers wherever they are; for an owner who is
+  away the server does. If the door lets you in, you travel into the room, and everyone who visits
+  that owner meets there. Travelling to a player who is in their lodging from the Party window
   works too: you knock on arrival and are sent back to Lanternrest if the door says no.
 - **In the room**: the door by the entrance leads back to Lanternrest; the **ledger** next to it
   is the owner's control panel (and the visitors' guest book). Pieces with a function answer Up:
@@ -135,11 +137,11 @@ characters show what they already did. Up at the board lists them with their pla
   alone in any zone of the world (the routing `Trade` uses); without `to` it stays in the
   sender's zone. Messages (`LodgingMsg`): `Knock`, `Layout(LodgingLayout)`, `Refused { reason }`,
   `Note { text }`, `Admire { day }`, `Admired { ok }`. The relay changed by one routing line.
-- **The owner is the authority** for the layout, from their save: they answer knocks wherever
-  they are, send the layout to whoever walks into the room, and while editing send it to the
-  room at most every 0.25 s (changes in between coalesce). A visitor shows only layouts from the
-  room's owner (anything else is logged and ignored); one sender's reliable messages arrive in
-  order, so the latest is the newest.
+- **The owner is the authority** for the layout, from their save: they answer knocks wherever they
+  are, send the layout to whoever walks into the room, and while editing send it to the room at
+  most every 0.25 s (changes in between coalesce). A visitor shows only layouts from the room's
+  owner, or from the server for them (anything else is logged and ignored); one sender's reliable
+  messages arrive in order, so the latest is the newest.
 - **Bounded and validated** (`wire.rs`): a layout carries at most 64 pieces, 4 displayed items
   per piece, 96 bytes of text and 96 trophies (constants in the protocol crate). The receiver
   clamps counts and styles, skips unknown ids, drops pieces that break the placement rules or the
@@ -149,25 +151,35 @@ characters show what they already did. Up at the board lists them with their pla
   on.
 - **Door privacy** is decided by the owner's client: *open* admits anyone in the world; *party
   only* admits players who have shared a zone with the owner this session (everyone in a world is
-  in its party, so this means your actual companions, not strangers on a public world);
-  *closed* admits nobody. A refusal answers a knock, and a player who walks in anyway (following
-  someone) is sent back to Lanternrest. (A modified client could ignore it: cheating is out of
-  scope, as everywhere in this game.)
+  in its party, so this means your actual companions, not strangers on a public world); *closed*
+  admits nobody. For an absent owner the server applies the last setting it was given; there
+  *party only* means anyone who has ever shared a zone with them. A refusal answers a knock, and a
+  player who walks in anyway (following someone) is sent back to Lanternrest. (A modified client
+  could ignore it: cheating is out of scope, as everywhere in this game.)
 - **The owner leaves or drops** while visitors are inside: visitors keep the last layout they
-  had, read-only (nobody can edit it), and stay until they walk out. If the owner comes back,
-  their client sends the room again. A room's zone id carries the owner's player id, so after a
-  reconnect (a new id) the owner's door leads to a new room id. A visitor still in the old room
-  knows the owner by name: once the owner is gone from the world and a player of that name is
-  back, it knocks on the new id and, let in, travels to the new room (`[lodge] the owner Ann is
-  back as #7 ...`). Keeping the room id itself would need the id in the knock's answer (a
-  protocol change), so it isn't done.
+  had, read-only (nobody can edit it), and stay until they walk out. When the owner is back in
+  the world, the visitors' clients knock again and show the owner's live room from then on (a
+  door that says no to that knock throws nobody out). When the owner walks in, the room gets the
+  layout at once.
+- **While the owner is away** (kept worlds): the owner's client gives the room to the server
+  (`ClientMsg::KeepLodging`) after joining, 1.5 s after the last change (not while decorating),
+  every 20 s if anything else changed it (a trophy, the companion, a sold sword), and before
+  leaving. `KnockStored` asks for it; `StoredLodging` runs through the same `wire.rs` as a layout
+  from a player. A player has one kept room per world: that of the character they played last.
+- **Notes and admires for an absent owner** go into the server's custody as parcels without goods
+  (`lodge/note`, `lodge/admire` with the day number) and come with the owner's next visit, once,
+  also with a full bag. They follow the same limits, counted for the day they were left (the
+  server's clock; 40 days with admirers are remembered). The visitor gets their Kinship when the
+  server has taken the admire; if it can't (the owner's letter box is full: 100 parcels, 20 from
+  one player), the visitor is told and may admire again.
 - **Saves**: `Character::lodging` (`LodgingSave`: pieces owned, earned sources claimed, the room,
   the door, the guest book, the day's admires, a revision), a defaulted field inside save v5;
   older saves load with the starter room (`trophies::tests::an_old_save_gets_what_it_earned`).
-- A room is an instanced zone `lodge-<owner id, hex>` built from `levels/lodgings/lodge.zone` on
-  every client, like the Sounding's rooms and trial runs: not in the world graph, never saved as
-  the last zone, not on the map. Zone authority and interest management work as for any zone
-  (there are no enemies).
+- A room is an instanced zone, `lodge-p<16 hex>` after who its owner is to the world (`PublicId`:
+  the same on every visit), or `lodge-<player id, hex>` for a player without an identity (solo:
+  `lodge-0`), built from `levels/lodgings/lodge.zone` on every client, like the Sounding's rooms
+  and trial runs: not in the world graph, never saved as the last zone, not on the map. Zone
+  authority and interest management work as for any zone (there are no enemies).
 
 ## Economy (no new grind, nothing to resell)
 
@@ -193,25 +205,29 @@ furnishing, tell her; it pays 60 coins, Kinship XP and the five quest furnishing
   field), the guest book (cleaning, bounds, per-visitor limit), admiring (can't be farmed),
   layouts (round trip, hostile input clamped, random bytes), zone ids, door rules, buying,
   earned pieces granted once, displays never move items, the base room fits the grid and is
-  walkable; `exploits::furnishings_cannot_be_resold_or_duplicated`; protocol
+  walkable; what waits for an absent owner (days, limits, news), the list of doors, when a room is
+  given to the server; `exploits::furnishings_cannot_be_resold_or_duplicated`; protocol
   `lodging_layouts_stay_small`; the relay test
   `lodging_messages_go_to_their_player_or_stay_in_the_room`.
 - Smoke stages: `lodge-solo` (core: decorate, restart, same room), `lodge-visit` (a visitor
-  follows six live edits to the owner's hash), `lodge-owner-leaves` (the owner walks out, then drops: the visitor keeps the layout; the owner
-  comes back with a new id: the visitor follows to the new room), `lodge-input` (edit mode
-  through real key, mouse-wheel and gamepad events: palette, place, flip, move, store, done,
-  nothing covering the room; the guest book signed by typing on a keyboard and with a
-  ready-made note on a gamepad; `scripts/input/lodge_*.txt`), `lodge-door` (party only admits a player who met the
-  owner and refuses one who didn't; closed refuses), `lodge-guestbook` (a note, an admire paid to
-  both once, the note saved, a second admire refused), `lodge-eight` (eight in one room on the
-  owner's layout after edits), `lodge-hostile` (hostile layouts clamped, an oversized note cut,
-  a layout over the relay's limit drops only its sender).
+  follows six live edits to the owner's hash), `lodge-owner-leaves` (the owner walks out, then
+  drops: the visitor keeps the layout; the owner comes back into the same room), `lodge-away` (the
+  owner leaves, the server restarts: two visitors see the same room, sign and admire; the owner
+  finds both once; a closed door), `lodge-input` (edit mode through real key, mouse-wheel and
+  gamepad events: palette, place, flip, move, store, done, nothing covering the room; the guest
+  book signed by typing on a keyboard and with a ready-made note on a gamepad; an absent owner's
+  door chosen by keys, gamepad and mouse; `scripts/input/lodge_*.txt`), `lodge-door` (party only
+  admits a player who met the owner and refuses one who didn't; closed refuses), `lodge-guestbook`
+  (a note, an admire paid to both once, the note saved, a second admire refused), `lodge-eight`
+  (eight in one room on the owner's layout after edits), `lodge-hostile` (hostile layouts clamped,
+  an oversized note cut, a layout over the relay's limit drops only its sender).
 - `--ui-tour` shows the door menu, the cart, the empty room, the ledger, edit mode, the trophies,
   the guest book and signing it; perf scene `lodge-full` (a room at the budget) has budgets in
   `scripts/perf-budgets.txt`.
-- Test hooks: `--lodge-give=key:n,...` (pieces into storage), `--lodge-home`, `--lodge-home-wait=N`, `--lodge-decorate=sparse|themed|full`,
-  `--lodge-quit`, `--lodge-check`, `--lodge-door=open|party|closed`, `--lodge-wait=N`,
-  `--lodge-edits=N`, `--lodge-leave-after=SECS`, `--lodge-hostile`, `--lodge-visit[=Name]`,
-  `--lodge-sign=TEXT`, `--lodge-admire`, `--lodge-shots=DIR`, `--lodge-veteran` (pictures: a
-  character with bosses, depths, masteries and trial golds), `--zone=lodge-0` (start in your
-  room, solo).
+- Test hooks: `--lodge-give=key:n,...` (pieces into storage), `--lodge-home`,
+  `--lodge-home-wait=N`, `--lodge-decorate=sparse|themed|full`, `--lodge-quit`, `--lodge-check`,
+  `--lodge-door=open|party|closed`, `--lodge-wait=N`, `--lodge-edits=N`,
+  `--lodge-leave-after=SECS`, `--lodge-hostile`, `--lodge-visit[=Name]`,
+  `--lodge-visit-away=Name`, `--lodge-sign=TEXT`, `--lodge-admire`, `--lodge-shots=DIR`,
+  `--lodge-veteran` (pictures: a character with bosses, depths, masteries and trial golds),
+  `--zone=lodge-0` (start in your room, solo).

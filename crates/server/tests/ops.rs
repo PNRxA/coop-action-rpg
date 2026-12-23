@@ -51,6 +51,7 @@ async fn health_check_and_plain_http() {
         name: "Ada".into(),
         world: "w".into(),
         appearance: Appearance::default(),
+        who: Default::default(),
     };
     ws.send(Message::Binary(encode(&hello).unwrap().into()))
         .await
@@ -76,6 +77,7 @@ async fn shutdown_closes_open_connections() {
         name: "Ada".into(),
         world: "w".into(),
         appearance: Appearance::default(),
+        who: Default::default(),
     };
     ws.send(Message::Binary(encode(&hello).unwrap().into()))
         .await

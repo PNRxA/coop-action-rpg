@@ -358,7 +358,7 @@ impl Game {
                 .server_url
                 .clone()
                 .filter(|_| s.net.is_some())
-                .map(|u| (u, s.world_code.clone()));
+                .map(|u| (u, s.world_typed.clone()));
             self.end_session(s);
             to
         });

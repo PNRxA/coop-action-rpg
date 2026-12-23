@@ -136,9 +136,16 @@ details, never the cells, so the focus stays where it is.
 screen, `Challenges` and `Glint shelf`, reached from the character menu's footer and as tabs of the
 Bounty Board. Rows say how a challenge stands in words ("done", "paid", "taken 3/8"). Twice a second the
 open page compares itself with how things are (`Game::station_update`): the time left is written in
-place; new progress or a new day rebuilds the list with the same row in focus. A finished
-challenge is one line in the feed and a coin's sound; nothing announces a new day. A row
+place, new progress too; only other rows (a new day) rebuild the list, with the same thing in focus. A
+finished challenge is one line in the feed and a coin's sound; nothing announces a new day. A row
 with a picture (`Icon::Picture`) shows it small in the list and large over the details.
+
+**World page** (`nodes/game/world_page.rs`, words in `logic/world_page.rs`): online only, from the pause
+menu and the last row of the Party window (closing it leads back there). Its list has seven row
+controls and writes other players into them when it scrolls. Names are strangers' text: every label of
+a row sits in a clipping box, since letters our font hasn't come from a system font and are taller.
+What was typed as the world (`code#password`) is shown only in its field; everything else, logs too,
+uses `Session::world_code`.
 
 ## Onboarding
 
@@ -225,7 +232,7 @@ more than six choices stand in two columns there, read down each column.
   with the longest line and the longest choice list,
   every menu tab, the challenge pages with made-up challenges (`station_challenges*`, `station_shelf*`; the save is not touched), the Companions tab with made-up companions (`menu_companions*`: nobody met, some, an unmet one, a locked colour, a name being typed; the save is not touched), a skill tree, everything a ranged weapon shows in (`*ranged*`: quiver, world event, dialogue, tip, tooltip, trees, stations, looks), the dressing room, every station, the world map, a waypoint
   menu, both and the party window again with every zone known (`map_world_full`,
-  `map_waypoint_full`, `map_party_full`: made-up party and quests, the save is not touched), the Sounding well and a landing vote, the trial board, shop and bell, pause, Help, the
+  `map_waypoint_full`, `map_party_full`: made-up party and quests, the save is not touched), the World page (`world_*`: 60 made-up players with the longest names, not kept, and every trouble a server can have), the pause menu as it is online (`pause_menu_online`), a refused join (`front_play_refused`), the Sounding well and a landing vote, the trial board, shop and bell, pause, Help, the
   emote wheel, chat, a hint card, every tab of the dev menu with searches, the console with
   its log, help and options, the DEV marker, a trial's tracker and results, event results, a busy HUD with a boss bar, a world event, a party of eight, toasts, a
   quest banner and chat, the inspect panel on a made-up player beside us, and the lodging
