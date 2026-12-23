@@ -59,11 +59,10 @@ if both worlds have the same code (`public` is one such code on every server). T
 server. The guide of Lilypad suggests one fixed world code for all hosts; with our keys, which are made per
 world code, that would open this to every pair of hosts.
 
-1. **The code of the session is signed too.** The guest signs what it typed (`Code::to_string()`), the guest door accepts only
-   codes of its own, never one the client sends along. Lilypad gives a code to one host at a time, so A's guests can only sign for A. Accepted is
-   *every code this hosting has had*, not only the newest: after a new code (below) those inside still have their tunnel, and when their
-   WebSocket breaks they come back with the code they typed. The library itself keeps newcomers with an old code out. Connections
-   by address sign the word `address`, which only the normal door takes; for them things stay as they are.
+1. **What the player is connected to is signed too** (a *channel binding* in `Hello`, prepared with v26). Best is the tunnel's host key: the library proves it to the guest, and from 0.1.2 on it is to
+   be readable on both sides (`Hosting`, `Joining`). The guest signs the key it is connected to, the guest door accepts only its own. A's guests then sign for A only, a new code changes nothing for those inside,
+   and not even whoever runs the Lilypad server can stand in between. Should 0.1.2 not have it: the typed code instead, where the door accepts every code this hosting has had (somebody inside whose WebSocket
+   breaks comes back with the old one). The normal door takes connections without a binding only.
 2. **Each hosted world has a random code of its own** (`h-` and 20 characters), which no player sees or types.
    Before `Hello` the client asks for it (`WhichWorld`); a dedicated server with many worlds answers "name one"
    and the client then shows the world code field. So different hosts see different keys of the same player, as
@@ -73,8 +72,7 @@ world code, that would open this to every pair of hosts.
    world can answer the open requests meant for that one (goods lost or doubled, tested).
 
 This changes messages, so `PROTOCOL_VERSION` rises once. `PlayerKey::for_world` stays as it is.
-What remains: whoever runs the *Lilypad server* can put a host of its own between the two, since it knows the code
-(below). Closing that needs the host's key from the library.
+With the typed code instead of the key, whoever runs the *Lilypad server* could still put a host of its own between the two, since it knows the code.
 
 ## Screens
 
@@ -254,7 +252,7 @@ relayed ones are lost after 30 s, and nobody new gets in; when it is back the ol
 | Who | |
 | --- | --- |
 | **Friends in the game** | Host and guest learn each other's internet address and **those of all network connections of the computer** (home network, VPN), however the game travels; the host's go to anybody who has had the code, from the moment they knock. Guests do not learn each other's. *Hide my IP address* keeps back one's own. Name, look, level as in every world |
-| **The Lilypad server** | Both internet addresses, the game's name and version, codes, who plays with whom, when and how much. Passing on, it sees no content. But whoever *runs* it could pose as host to the guest and as guest to the host, and then read and change everything, passwords included: the code is all that is checked, and the server knows it. It has to be run by somebody the players trust |
+| **The Lilypad server** | Both internet addresses, the game's name and version, codes, who plays with whom, when and how much. Passing on, it sees no content. But whoever *runs* it could pose as host to the guest and as guest to the host, and then read and change everything, passwords included: the code is all the library checks, and the server knows it. With the host key in our login (above) that ends for everybody who joins with a player key |
 | **The router** | Is asked for a port by UPnP / NAT-PMP |
 | **A stranger** | Codes have 40 bits and come from a keyed hash; tries are limited per address and in all. Finding any one of 100 open games takes years |
 | **A hostile guest** | Reaches the guest door only. Can take every free place (one computer can be many guests, tested), spoil the world's chest, levers and foes, and be removed, for good with a new code. Any header they send (`X-Forwarded-For`) is worth nothing: our server reads none, and must never do so on this door. Limits above |
@@ -265,7 +263,7 @@ relayed ones are lost after 30 s, and nobody new gets in; when it is back the ol
 - **Rust, with a real Lilypad server in the process** (`lilypad-server` as a dev-dependency): a guest through `lily.host` and `lily.join` is no founder, sets no password, enters no other
   world, makes none, has the guest door's limits, also when they come while the host is away; the host has none of these limits; a stranger on the guest door is refused.
   A guest that never reads the answer to its hello frees its place again (the fault of Lilypad 0.1.0).
-  A signature for another code, and one for `address`, are refused at the guest door; after a new code somebody inside can still reconnect. `X-Forwarded-For: 127.0.0.1` changes nothing.
+  A signature for another host's key, and one without a binding, are refused at the guest door; after a new code somebody inside can still reconnect. `X-Forwarded-For: 127.0.0.1` changes nothing.
   A relayed proof is refused (the test exists for the present fault). A silent connection does not hold up a stop. The tunnel's address is never saved nor logged.
 - **Unit**: address lookup (order, empty, `off`, nonsense), code or address, target → texts and Reconnect, states → words.
 - **Smoke** (two clients, `examples/lily_server.rs` on 127.0.0.1): `host-online` (code, join, fight together, both leave, same world again with a new code), `join-code-fails` (wrong code, full, other version,
@@ -305,4 +303,4 @@ place until hosting ended (reproduced; with 0.1.1 the place is free after 10 s).
 
 **To try by hand before a release**: whether Windows' firewall asks something when hosting or joining, and whether macOS asks about the local network (the library looks for the router with UPnP).
 
-**Wishes to the library** (none blocks us): the host's key on both sides (`Hosting`, `Joining`), so that our login proof can cover it and not even the Lilypad server could stand in between; UPnP as a switch of its own.
+**Wishes to the library** (none blocks us): the host's key on both sides (promised for 0.1.2; then pin that one); UPnP as a switch of its own.
