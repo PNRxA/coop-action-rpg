@@ -4,10 +4,10 @@
 //!
 //! | ids | for |
 //! | --- | --- |
-//! | 1-4 | first victory over the Lantern Colossus, the Kilnwraith, the Soughmother, the Falselight |
+//! | 1-5 | first victory over the Lantern Colossus, the Kilnwraith, the Soughmother, the Falselight, the Counterpoise |
 //! | 10-12 | a Gold rank in each Lantern Trial |
 //! | 20-23 | the Sounding: fathoms 5, 10, 15, 20 |
-//! | 30-34 | compendium: every creature kind of the first three acts, 30 zones found, 100 items, 25 recipes discovered, every creature kind of the wind and the water (acts 4 and 5) |
+//! | 30-35 | compendium: every creature kind of the first three acts, 30 zones found, 100 items, 25 recipes discovered, every creature kind of the wind and the water (acts 4 and 5), every creature kind of the Plumbless (act 6) |
 //! | 40-42 | Total level 250, 500, 800 |
 //! | 50-53 | professions: 25 and 250 crafts, 100 and 1000 materials gathered |
 //! | 60-64 | co-op: a world event, ten world events, a trial cleared together, Kinship 25, a trial with four or more |
@@ -45,11 +45,12 @@ pub struct Trophy {
     pub plaque: Plaque,
 }
 
-const BOSSES: [(&str, &str); 4] = [
+const BOSSES: [(&str, &str); 5] = [
     ("colossus", "the Lantern Colossus"),
     ("kilnwraith", "the Kilnwraith"),
     ("soughmother", "the Soughmother"),
     ("falselight", "the Falselight"),
+    ("counterpoise", "the Counterpoise"),
 ];
 const DEPTHS: [u16; 4] = [5, 10, 15, 20];
 const TOTALS: [u32; 3] = [250, 500, 800];
@@ -66,7 +67,7 @@ pub fn info(id: u16) -> Option<Trophy> {
         })
     };
     match id {
-        1..=4 => {
+        1..=5 => {
             let (_, name) = BOSSES[usize::from(id - 1)];
             let short = name.trim_start_matches("the ");
             t(
@@ -115,6 +116,11 @@ pub fn info(id: u16) -> Option<Trophy> {
             "Deep Bestiary".into(),
             "Met everything that lives in the wind and the water below, and was not invited."
                 .into(),
+            Plaque::Compendium,
+        ),
+        35 => t(
+            "Loose Bestiary".into(),
+            "Met everything that lives where nothing falls, and put it down.".into(),
             Plaque::Compendium,
         ),
         40..=42 => {
@@ -207,8 +213,12 @@ pub fn earned(c: &Character, comp: &Compendium) -> Vec<u16> {
             out.push(20 + i as u16);
         }
     }
-    let (first, deep) =
-        crate::logic::compendium::ENEMY_KINDS.split_at(crate::logic::compendium::FIRST_KINDS);
+    use crate::logic::compendium::{DEEP_KINDS, ENEMY_KINDS, FIRST_KINDS};
+    let (first, deep, dusk) = (
+        &ENEMY_KINDS[..FIRST_KINDS],
+        &ENEMY_KINDS[FIRST_KINDS..DEEP_KINDS],
+        &ENEMY_KINDS[DEEP_KINDS..],
+    );
     let met = |kinds: &[(&str, &str)]| {
         kinds
             .iter()
@@ -228,6 +238,9 @@ pub fn earned(c: &Character, comp: &Compendium) -> Vec<u16> {
     }
     if met(deep) {
         out.push(34);
+    }
+    if met(dusk) {
+        out.push(35);
     }
     let total = c.total_level();
     for (i, n) in TOTALS.iter().enumerate() {
@@ -305,10 +318,18 @@ mod tests {
         }
         let got = earned(&c, &comp);
         assert_eq!(got, vec![1, 3, 4, 20, 21, 30, 50]);
-        for (k, _) in &kinds {
+        let deep = crate::logic::compendium::DEEP_KINDS;
+        for (k, _) in &kinds[..deep] {
             comp.kills.insert((*k).to_owned(), 1);
         }
-        assert!(earned(&c, &comp).contains(&34), "the later acts' creatures");
+        let now = earned(&c, &comp);
+        assert!(now.contains(&34) && !now.contains(&35), "acts 4 and 5");
+        for (k, _) in &kinds[deep..] {
+            comp.kills.insert((*k).to_owned(), 1);
+        }
+        assert!(earned(&c, &comp).contains(&35), "the Plumbless' creatures");
+        c.bosses_defeated.insert("counterpoise".into());
+        assert!(earned(&c, &comp).contains(&5));
         for id in got {
             let t = info(id).unwrap();
             assert!(!t.name.is_empty() && t.text.ends_with('.'), "{t:?}");
@@ -327,7 +348,7 @@ mod tests {
             assert!(t.name.contains(&s.name));
         }
         assert!(info(9999).is_none());
-        assert!(info(5).is_none());
+        assert!(info(6).is_none());
     }
 
     /// A character saved before lodgings existed (no `lodging` field) gets the trophies its

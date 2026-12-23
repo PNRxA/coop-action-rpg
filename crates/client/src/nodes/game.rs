@@ -1281,7 +1281,7 @@ impl Game {
         let boxes: Vec<_> = s
             .enemies
             .iter()
-            .filter(|(_, e)| e.bind().alive())
+            .filter(|(_, e)| e.bind().brain().touchable())
             .map(|(id, e)| (*id, e.bind().hurtbox()))
             .chain(s.enc.shots.strike_boxes())
             .collect();

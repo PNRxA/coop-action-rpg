@@ -35,7 +35,7 @@ GEAR = ("headgear", "top", "bottom", "cape", "weapon")
 WEAPON_SKILLS = ["thornblade", "longedge", "stonebreak", "reedlance", "fangwork", "hewing", "rootstaff",
                  "reaping"]
 RANGED_SKILLS = ["quickstring", "windlass", "skipstone"]        # bow, arbalest, sling (docs/RANGED.md)
-RANGED_GEAR = range(33, 48)                                     # tiers I to V: looks of items
+RANGED_GEAR = (*range(33, 48), *range(54, 57))                  # tiers I to V, then VI: looks of items
 
 
 def dye_table():
@@ -154,6 +154,14 @@ SETS = [
      [("headgear", "Ferrykeeper's Souwester"), ("top", "Ferrykeeper's Coat"), ("cape", "Tide-Net Cape"),
       ("hip", "Pearl String")],
      ["slate", "straw", "lantern_gold"]),
+    ("rigger", "Rigger", "biome:dusk",
+     [("headgear", "Rigger's Jib Cap"), ("top", "Rigger's Line Coat"), ("bottom", "Ballast Breeches"),
+      ("cape", "Line-Coil Pack"), ("hip", "Plumb Bob")],
+     ["heather", "crimson", "pewter"]),
+    ("counterpoise", "Counterpoise", "boss:counterpoise",
+     [("headgear", "Balance Crown"), ("top", "Coursed Stone Coat"), ("cape", "Plumb-Line Mantle"),
+      ("face_acc", "Level Mask")],
+     ["slate", "starsteel", "shell_bone"]),
     ("foundry_hand", "Foundry Hand", "faction:foundry",
      [("headgear", "Foundry Soot Cap"), ("top", "Foundry Overalls"), ("face_acc", "Neck Scarf")],
      ["cornflower", "rust", "charcoal"]),
@@ -235,6 +243,8 @@ BOSS_REWARDS = {
                     ("cape", "Ray-Wing Cloak"), ("badge", "gale"), ("companion", "breath_wisp")],
     "falselight": [("headgear", "Beacon Crown"), ("top", "Lampkeeper's Shell Coat"), ("cape", "Lighthouse Pack"),
                    ("badge", "beacon"), ("companion", "drowned_wisp")],
+    "counterpoise": [("headgear", "Balance Crown"), ("top", "Coursed Stone Coat"), ("cape", "Plumb-Line Mantle"),
+                     ("face_acc", "Level Mask"), ("companion", "pennyweight")],
 }
 SOUNDING_REWARDS = {   # deepest fathom of the Sounding ever cleared (character)
     5: [("cape", "Fathom Cloak")], 10: [("headgear", "Line-Walker's Lamp Hood")],
@@ -273,6 +283,11 @@ QUEST_REWARDS = {
     "dregs_salvage": [("cape", "Tide-Net Cape")],
     "bell_ringer": [("companion", "ferry_crab")],
     "the_last_crossing": [("top", "Ferrykeeper's Coat")],
+    # the Plumbless (act 6)
+    "riggers_rest": [("top", "Rigger's Line Coat")],
+    "dead_weight": [("headgear", "Rigger's Jib Cap")],
+    "even_keel": [("cape", "Line-Coil Pack")],
+    "loose_change": [("companion", "kiteling")],
 }
 BOUNTY_REWARDS = {   # bounties completed (account compendium)
     3: [("headgear", "Warden Kettle Helm")], 8: [("top", "Warden Brigandine")],
@@ -307,6 +322,7 @@ DROP_SETS = {   # rare drops in a biome: per mille per kill
              ("cape", "Prayer-Cloth Streamer")],
     "tide": [("headgear", "Saltworn Tricorn"), ("top", "Saltworn Oilcoat"), ("bottom", "Saltworn Breeches"),
              ("hip", "Glass Float"), ("face_acc", "Barnacle Half-Mask")],
+    "dusk": [("bottom", "Ballast Breeches"), ("hip", "Plumb Bob")],
 }
 COMPANION_DROPS = {   # companions some foes of a biome leave behind: foes (enemies.json ids), per mille per kill
     "geode_urchin": ("crystal", [4, 5], 20), "thistle_wren": ("gale", [12], 25),
@@ -373,6 +389,7 @@ COMPANION_HINTS = {   # where to find them, for the Companions tab (the rest: `h
     "vigil_owl": "See a world event through to its goal",
     "geode_urchin": "Stonehorns and Driplurks of the Crystal Caverns shelter it",
     "thistle_wren": "Nests where the Galewell's Galeshrikes hunt",
+    "kiteling": "Farthing's kite needs a weight. Find Farthing first, then ask what they are folding",
     "ink_bat": "It likes to be in pictures with friends",
 }
 
@@ -455,7 +472,8 @@ def hint(s):
         return {"colossus": "First victory over the Lantern Colossus",
                 "kilnwraith": "First victory over the Kilnwraith",
                 "soughmother": "First victory over the Soughmother",
-                "falselight": "First victory over the Falselight"}[s["boss"]]
+                "falselight": "First victory over the Falselight",
+                "counterpoise": "First victory over the Counterpoise"}[s["boss"]]
     if k == "quest":
         return "Quest reward"
     if k == "bounty":
@@ -468,7 +486,8 @@ def hint(s):
     if k == "drop":
         return {"ruins": "Rare find in the Mossy Ruins", "crystal": "Rare find in the Crystal Caverns",
                 "foundry": "Rare find in the Cinderworks", "gale": "Rare find in the Galewell",
-                "tide": "Rare find in the Slackwater"}[s["biome"]]
+                "tide": "Rare find in the Slackwater",
+                "dusk": "Rare find in the Plumbless"}[s["biome"]]
     if k == "sounding":
         return f"The Sounding: clear fathom {s['level']}"
     if k == "trial":

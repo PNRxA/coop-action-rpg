@@ -200,8 +200,20 @@
         },
         {
           "id": "cape_29",
-          "name": "Tallykeeper's Mantle",
+          "name": "Line-Coil Pack",
           "path": "res://assets/characters/cape/cape_29.png",
+          "slot": "back"
+        },
+        {
+          "id": "cape_30",
+          "name": "Plumb-Line Mantle",
+          "path": "res://assets/characters/cape/cape_30.png",
+          "slot": "back"
+        },
+        {
+          "id": "cape_31",
+          "name": "Tallykeeper's Mantle",
+          "path": "res://assets/characters/cape/cape_31.png",
           "slot": "back"
         }
       ]
@@ -615,6 +627,12 @@
           "name": "Saltworn Breeches",
           "path": "res://assets/characters/bottom/bottom_31.png",
           "slot": "legs"
+        },
+        {
+          "id": "bottom_32",
+          "name": "Ballast Breeches",
+          "path": "res://assets/characters/bottom/bottom_32.png",
+          "slot": "legs"
         }
       ]
     },
@@ -954,6 +972,18 @@
           "name": "Ferrykeeper's Coat",
           "path": "res://assets/characters/top/top_47.png",
           "slot": "chest"
+        },
+        {
+          "id": "top_48",
+          "name": "Rigger's Line Coat",
+          "path": "res://assets/characters/top/top_48.png",
+          "slot": "chest"
+        },
+        {
+          "id": "top_49",
+          "name": "Coursed Stone Coat",
+          "path": "res://assets/characters/top/top_49.png",
+          "slot": "chest"
         }
       ]
     },
@@ -1060,8 +1090,14 @@
         },
         {
           "id": "hip_17",
-          "name": "Pocket Almanac",
+          "name": "Plumb Bob",
           "path": "res://assets/characters/hip/hip_17.png",
+          "slot": "appearance"
+        },
+        {
+          "id": "hip_18",
+          "name": "Pocket Almanac",
+          "path": "res://assets/characters/hip/hip_18.png",
           "slot": "appearance"
         }
       ]
@@ -1504,6 +1540,12 @@
           "id": "face_acc_18",
           "name": "Barnacle Half-Mask",
           "path": "res://assets/characters/face_acc/face_acc_18.png",
+          "slot": "appearance"
+        },
+        {
+          "id": "face_acc_19",
+          "name": "Level Mask",
+          "path": "res://assets/characters/face_acc/face_acc_19.png",
           "slot": "appearance"
         }
       ]
@@ -2092,8 +2134,20 @@
         },
         {
           "id": "headgear_48",
-          "name": "Glintglass Visor",
+          "name": "Rigger's Jib Cap",
           "path": "res://assets/characters/headgear/headgear_48.png",
+          "slot": "head"
+        },
+        {
+          "id": "headgear_49",
+          "name": "Balance Crown",
+          "path": "res://assets/characters/headgear/headgear_49.png",
+          "slot": "head"
+        },
+        {
+          "id": "headgear_50",
+          "name": "Glintglass Visor",
+          "path": "res://assets/characters/headgear/headgear_50.png",
           "slot": "head"
         }
       ]
@@ -2558,6 +2612,33 @@
           "id": "weapon_53",
           "name": "Geode Sling",
           "path": "res://assets/characters/weapon/weapon_53.png",
+          "slot": "main_hand",
+          "weapon_class": "sling",
+          "reach_px": 300,
+          "feel": "lobbed, bounces"
+        },
+        {
+          "id": "weapon_54",
+          "name": "Starhung Bow",
+          "path": "res://assets/characters/weapon/weapon_54.png",
+          "slot": "main_hand",
+          "weapon_class": "bow",
+          "reach_px": 230,
+          "feel": "quick, on the move"
+        },
+        {
+          "id": "weapon_55",
+          "name": "Starhung Arbalest",
+          "path": "res://assets/characters/weapon/weapon_55.png",
+          "slot": "main_hand",
+          "weapon_class": "arbalest",
+          "reach_px": 420,
+          "feel": "slow, heavy, far"
+        },
+        {
+          "id": "weapon_56",
+          "name": "Starhung Sling",
+          "path": "res://assets/characters/weapon/weapon_56.png",
           "slot": "main_hand",
           "weapon_class": "sling",
           "reach_px": 300,

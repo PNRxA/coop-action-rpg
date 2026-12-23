@@ -156,6 +156,20 @@ pub const HINTS: &[Hint] = &[
         true,
     ),
     h(
+        "hollow_light",
+        "World",
+        "A light hollow",
+        "Motes rising, lines hanging slack: you weigh little here. Hold {jump} for a leap of seven tiles, and take your time steering the way down.",
+        true,
+    ),
+    h(
+        "hollow_heavy",
+        "World",
+        "A heavy hollow",
+        "Motes streaming down, lines dead straight: jumps are short, falls are fast. Where they tremble and a chime rings, it is about to turn.",
+        true,
+    ),
+    h(
         "world_event",
         "Together",
         "World event",

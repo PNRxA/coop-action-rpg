@@ -1,7 +1,7 @@
 # NPCs, dialogue and quests
 
-Lanternrest has people now: thirteen named NPCs, a dialogue box, a quest log and a story
-in five acts. Everything is data in `godot/data/` (loaded from `res://data/` at startup; the build
+Lanternrest has people now: fifteen named NPCs, a dialogue box, a quest log and a story
+in six acts. Everything is data in `godot/data/` (loaded from `res://data/` at startup; the build
 embeds the same files as the fallback):
 
 | File | What |
@@ -47,16 +47,31 @@ spark has woken since, because the Falselight, a leviathan wearing a drowned lig
 the lights and keeps them. Put out its lamp and they queue at the quay; Marl rows, and the first
 new spark in years comes up at Lanternrest, where you are the one who waves.
 
+Act 6 (the Plumbless, [PLUMBLESS.md](PLUMBLESS.md)): the new spark, Farthing, goes to break a crate and doesn't
+come down again, and Wick's kettle hangs two feet over its hook. Marl saw them drift out past the False
+Harbour, where down stops. There Edda Trice, the last of sixty-one riggers, minds the lines, and hers
+leans. The answer is at home: Tamsin's oldest map only fits upside down, and under Bran's anvil is a pin
+that ticks twice every night. Nobody dug the Underways; they are **hung** from that pin over an open
+dusk and kept level by the Great Balance, which weighs every light that crosses. You let them all go in
+one evening, and it tipped. The Counterpoise had been weighing them so long, unthanked, that it began to keep
+them until they came out even, which is not what a scale is for: they only wanted weighing fairly, one at a time,
+by somebody who looks. Edda does that now (Farthing weighs one: one Farthing). The ticks were hers, a
+rigger's 'still here' at nine o'clock, unanswered since a new smith took the anvil and nobody told him. Bran knocks back,
+the kettle stays on its hook, and Wick, told that there is nothing under the world but evening, says that every lamp he
+ever lit was hanging from something.
+
 **NPCs**: Wick Amberly (lamplighter, guide), Pell (merchant, moth-folk), Bran Ironsides (smith),
 Odile Fairweather (stash), Warden Hask (bounty board), Tamsin Quell (cartographer, rescued),
 Sister Fen (healer, rescued), Jory Pocketts (wandering trader: Rootwound, later the Cinderworks
 Gate), Mott the Jarkeeper (the odd recurring figure), Nell Tinder (foundry apprentice, rescued),
 Corra Windlass (the last warden of the Galewell; stays in the Windbreak Gallery), Hesper Marl
-(ferrykeeper; stays on Lantern Quay), Dregs (wreck-diver; found in Wreckers' Row, then on the quay).
+(ferrykeeper; stays on Lantern Quay), Dregs (wreck-diver; found in Wreckers' Row, then on the quay),
+Edda Trice (the last rigger; stays in Riggers' Rest), Farthing (the new spark, they/them; found in Upside Row, then in
+Riggers' Rest, at the end in Lanternrest).
 Rescued NPCs move into the hub with their furniture (map table, cot and herbs, workbench); after
 the ending Mott moves in too.
 
-**Main chain** (29): A Light in Lanternrest, Moss and Teeth, Kindred Flames (the tutorial),
+**Main chain** (37): A Light in Lanternrest, Moss and Teeth, Kindred Flames (the tutorial),
 The Dimming, Lost Lines, Down the Hollow, Glimmer and Grief, The Lamp-Bearer (Colossus), What It
 Carried, Through the Cinderworks Gate, The Smoke Child, Heart of the Kiln, The Kilnwraith, Embers
 Home; act 4: The Draught Below (Mott), The Last Warden, Ropes and Ribbons, What the Wind Carries
@@ -65,7 +80,13 @@ Mott in Lanternrest); act 5: The Tide Turns (Corra), Lantern Quay (Marl, light t
 Slack and Flood (ride the Tidelocks, find Dregs), The Ferryman's Toll (oarsmen, tolls for Marl),
 Names on the Water (home: Wick's ledger, then Mott and Tamsin), The Bell Deeps, The Falselight,
 The Last Crossing (Marl, then a wave at Lanternrest's shrine, then Wick; title Harbourmaster, dye
-Drowned Light, the Falselight Shard). **Act 5 side quests** (6): Finders, Keepers (Dregs,
+Drowned Light, the Falselight Shard); act 6: Loose Ends (Wick, then Marl; down the Loose Stair), Riggers' Rest (Edda, light
+the beacon), Half a Farthing (find Farthing in Upside Row), Dead Weight (thud lead for Edda's plumb line), What
+Holds It Up (home: Tamsin's map, Bran's pin), The Long Plumb, The Counterpoise, Even Keel (Edda, Farthing home,
+Bran at nine o'clock, Wick; title Plumbwright, dye First Dusk, the Eye of the Counterpoise). **Act 6 side quests** (6): True Vertical
+(Edda, lintelhobs; the Level Table recipe), Loose Change (Farthing, Scrounging; the Kiteling), Night Bells (Fen, Foraging), Line and Sinker
+(Nell, Delving), Cut the Cord (Hask, splicers, optional co-op objectives) and, once those five are done, The Assay (Edda:
+the secret room and the Assayer; title the Levelheaded, the Even Scale). **Act 5 side quests** (6): Finders, Keepers (Dregs,
 Scrounging) and The Captain's Share (Dregs: the secret Pearl Cellar and the Ferrymaster; the
 Ferryman's Coin); Bell Ringer (combat, a new bell-rope) and The Usual, Twice (Angling; the
 Ferryfolk's Table recipe) from Marl; Salt and Sleep (Fen, Foraging); Choir Practice (Hask, with
@@ -74,9 +95,9 @@ optional co-op objectives). **Act 4 side quests** (9): Shrike Season, Cut Lines,
 Galeglass Samples (Nell, Delving), Windthistle Tea (Fen, Foraging), Fish That Fly (Wick, Angling),
 Ride the Breath (Tamsin, Vaulting: the high east ledge of the Chime Spires; the updraft helps).
 Saves that finished Embers Home before act 4 existed start The Draught Below on load
-(`QuestSave::continue_chains`), and saves that finished First Breath start The Tide Turns;
+(`QuestSave::continue_chains`), saves that finished First Breath start The Tide Turns, and saves that finished The Last Crossing start Loose Ends;
 returning characters who already beat the Soughmother are placed at First Breath, those who beat
-the Falselight at The Last Crossing. **Side quests before act 4** (26), at least one per non-combat skill: Proof of the Hammer, Small
+the Falselight at The Last Crossing, the Counterpoise at Even Keel. **Side quests before act 4** (26), at least one per non-combat skill: Proof of the Hammer, Small
 Repairs (Anvilwork), Odile's Ledger (Gleaning), Candle Ends (Odile: the first companion), A Coin Well Spent, Jory's Dropped Pack, Jory's
 Hot Goods (Haggling), Blank Spaces, Beacon Run (Wayfaring), Shoulder to Shoulder, Signal Fires
 (Kinship), Warm Hands (Tending), The Lamplighter's Dash (Stride, a timed run), Up the Flue
@@ -89,7 +110,9 @@ only (no quest-only item ids are allocated). Choices that matter later: Pell's c
 more), Jory paid or befriended (changes his line and the later reward: coins or a dye), Fen's
 lesson (Tending or Barkhide XP), Mott's spark (a Lorestone or a relic; changes his lines),
 the Colossus' light (trusted or refused: Wick's line), blaming or forgiving Mott (his coda), the
-last jar (freed or kept: Mott's lines in act 5), asking your lamp's name or not (what Wick writes).
+last jar (freed or kept: Mott's lines in act 5), asking your lamp's name or not (what Wick
+writes; Farthing, an eighth of a Tuppence), how you brought Farthing down (your hand or a striped stone: their lines from then
+on), what you said to Edda about letting the lights go (her report, pinned up at Wick's).
 
 ## Playing it
 
@@ -314,11 +337,11 @@ Stride, ledges → Vaulting). Meeting someone for the first time pays `met` to `
     objective reachable without double / wall jumps), `gale-walk`, `waypoints`;
   - the fights at the strength the story expects: `critical-path` (nightly): the human-like
     pilot (real keys, real damage, the typical character of the zone's level) sweeps every story
-    zone from Mossgate Walk to the Bell Deeps for 4 minutes and fights the four bosses to
+    zone from Mossgate Walk to the Long Plumb for 4 minutes and fights the five bosses to
     the end; it prints downs per zone and fails on a zone that can't be played or a boss that
     isn't beaten in 25 minutes (about six attempts); a sweep stays in its zone (walked back in
     once if it leaves);
-  - each boss's mechanics: `boss` to `boss4` (fast fights) and their co-op stages.
+  - each boss's mechanics: `boss` to `boss5` (fast fights) and their co-op stages.
 
   First `critical-path` run (pilot round 3, one run each, so noisy): 3 downs in 4 minutes at
   Mossgate Walk (level 3), Rootwound (5) and the Hollow Drop (14); the Colossus and the

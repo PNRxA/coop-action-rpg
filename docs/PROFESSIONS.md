@@ -32,7 +32,7 @@ tree. New effect kinds (per skill: they act on the tree's own skill): `yield_pct
 
 Placed in zone files (`node <id> [rich]` in a legend, or `place <x> <y> node <id>`; see
 [LEVELS.md](LEVELS.md)). Node kinds are data (`professions.json` `nodes`): skill, check,
-tier 1-8, level needed, base XP, respawn seconds, yield / extras / rare finds (per mille), pool
+tier 1-9, level needed, base XP, respawn seconds, yield / extras / rare finds (per mille), pool
 catch tables.
 
 - **Per-player copies.** Every player harvests their own copy: the harvest time is saved per
@@ -58,6 +58,7 @@ catch tables.
 | Foundry (Cinderworks) | Cinderite Lode 32, Starsteel Vein 40 | Ashmoss Bed 32, Emberroot 42 (fragile, ledges) | Slag Pool 35 (heat-proof catches) | Seized Engine 30, Boiler Wreck 40 |
 | Gale (the Galewell) | Galeglass Seam 44 | Windthistle 44 (fragile) | Sky Pool 44 | Chime Cache 44 |
 | Tide (the Slackwater) | Pearlstone Reef 48 | Saltlavender 48 | Black Pool 48 | Sunken Hull 48 |
+| Dusk (the Plumbless) | Starlead Seam 50 | Duskbell 50 | Dusk Pool 50 | Fallen Counterweight 50 |
 
 The hub (Lanternrest) has practice nodes of every gathering skill, the **Hearth Kitchen**, the
 **Copper Still** and a **camp-fire**; every rest waypoint (Ivy Cistern, Geode Hollow,
@@ -118,7 +119,7 @@ prof_craft_per_level x recipe level` (scaled with the skill like flat sources), 
   [GAMEPLAY.md](GAMEPLAY.md#gear-stats). **Tier 7 nodes** (level 44, the Galewell): Galeglass Seam (Delving), Windthistle
   (Foraging, fragile), Sky Pool (Angling: skyskates), Chime Cache (Scrounging); with them a
   Skyskate Fillet (Hearthcraft), the Gust Flask bomb and the Galeglass dye (Stillwork). Upgrades from item level 30 take
-  Cinderite Bars, from item level 51 Pearlsteel Bars.
+  Cinderite Bars, from item level 51 Pearlsteel Bars, from 59 Starlead Bars.
 - **Tier V, Tidewrought** (Anvilwork 48-50, act 5): eleven weapons and four armour pieces, a
   step over Galeborn, worn at Combat 50. Pearlsteel Bars (pearlstone + ferry brass) and
   the trophies of the Slackwater's foes; the scythe comes from a note and needs the Falselight's
@@ -127,14 +128,25 @@ prof_craft_per_level x recipe level` (scaled with the skill like flat sources), 
   Slackwater Cordial (full heal), the Brine Bomb (chills) and the Coral Rust dye in Stillwork;
   three relics (Tide Gauge, Drowned Wick, Choir Pearl) at the forge.
 
-**Furnishings** (category *Furnishings*, `furn_<key>`): 17 lodging furnishings from existing
-materials, 6 at the forge (Anvilwork), 6 at the kitchen (Hearthcraft), 5 at the still
+**Furnishings** (category *Furnishings*, `furn_<key>`): 21 lodging furnishings from existing
+materials, 10 at the forge (Anvilwork), 6 at the kitchen (Hearthcraft), 5 at the still
 (Stillwork); they go into the crafter's lodging storage, never the bag ([LODGINGS.md](LODGINGS.md)).
 
 **Discovery**: recipes marked `note` are taught by Recipe Notes (enemy drops: 0.6%, elites and
 bosses 6%; two are sold by Pell); `experiment` recipes are found by experimenting at their
 station while carrying one of each ingredient (a hint names one). Discovered recipes live in
 the account's compendium (`Compendium::recipes`).
+
+### Tier VI, Starhung
+
+Anvilwork 50, act 6: eleven weapons and four armour pieces. Skills and Combat stop at 50 and the zones don't, so
+Starhung is worn at Combat 50 but **made at item level 58**: `level` beside `req` in `professions.json` `gear`
+(default: `req`) is the level its table is written for (`ItemDef::base_level`) and the least it is made at
+(`ItemDef::made_at`). Starlead Bars (starlead + plumbwright's pewter) and the Plumbless' trophies; the scythe comes
+from the note the story pays for the Counterpoise and needs its eye. **Tier 9 nodes** (level 50) feed them
+and Loach Broth, Lanternless Pie (by experiment) and the Level Table feast (note) in Hearthcraft; Plumbline
+Bitters (full heal, two a brew) and the Lead Bomb (staggers) in Stillwork; three relics (Plumb Bob, Loose Thread, Star-Glass Loupe)
+and two furnishings at the forge.
 
 ### Forged ranged weapons
 
@@ -148,6 +160,7 @@ Anvilwork levels; each tier has a look of its own.
 | III Cinderforged (30) | 1454 | 1455 | 1456 | lurk silk / fittings / horn chips |
 | IV Galeborn (44) | 1457 | 1458 | 1459 | reel line / reel line / ward shards |
 | V Tidewrought (50) | 1460 | 1461 | 1462 | sting thread / ballast plate / choir shells |
+| VI Starhung (50, made at 58) | 1463 | 1464 | 1465 | oxblood line / oxblood line / thud lead |
 
 ## Economy
 

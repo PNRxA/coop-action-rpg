@@ -179,7 +179,18 @@ pub(super) struct Wet {
     logged_turns: u8,
 }
 
-/// The route bot's plan for a zone with water.
+/// What the hollows of a zone visit did to our player.
+#[derive(Default)]
+pub(super) struct Felt {
+    /// -1 light, 0 as ever, 1 heavy.
+    pub pull: i8,
+    /// Seconds until the quiet sound of a change may play again (stepping over an edge and back).
+    quiet: f32,
+    /// Logged this visit (bits: light, heavy, chime, turned light, turned heavy).
+    logged: u8,
+}
+
+/// The route bot's plan for a zone with water or hollows.
 struct PlannedRoute {
     zone: String,
     closed: Vec<(i32, i32)>,
@@ -193,7 +204,7 @@ struct PlannedRoute {
 
 #[derive(Default)]
 struct RouteBot {
-    /// Zones with water: planned with the player bot's navigation (`logic/pilot`), because
+    /// Zones with water or hollows: planned with the player bot's navigation (`logic/pilot`), because
     /// walking straight at an exit ends in a lock's bed.
     planned: Option<Box<PlannedRoute>>,
     /// `--route-planned`: plan like that in every zone.
@@ -259,6 +270,9 @@ pub(super) struct ZoneFlow {
     wind_logged: u8,
     /// Water around our player last tick, and who among the others was wet (splashes).
     pub(super) wet: Wet,
+    pub(super) felt: Felt,
+    /// The shared clock of the last tick (tides, hollows, platforms).
+    pub(super) clock: f64,
     route: Option<RouteBot>,
     tour: Option<Tour>,
     pub(super) was_alive: bool,
@@ -495,6 +509,8 @@ impl ZoneFlow {
             shared: HashSet::new(),
             wind_logged: 0,
             wet: Wet::default(),
+            felt: Felt::default(),
+            clock: 0.0,
             route: args.route.map(|exits| RouteBot {
                 exits,
                 plan_all: args.route_planned,
@@ -758,6 +774,7 @@ impl Game {
         s.zone.shared.clear();
         s.zone.wind_logged = 0;
         s.zone.wet = Wet::default();
+        s.zone.felt = Felt::default();
         // Ledger, kill numbers, scaling, revive state belong to the zone we left.
         self.combat_zone_reset(s);
 
@@ -946,7 +963,7 @@ impl Game {
         // above a new character. (Said once a session for each.)
         let (foes, mine) = (balance().zone_level(id), self.character.combat_level());
         if !room
-            && foes > mine + crate::logic::party::FAR_ABOVE
+            && crate::logic::party::far_above(foes, mine)
             && s.zone.warned.insert(id.to_owned())
         {
             let text = format!(
@@ -2150,6 +2167,8 @@ impl Game {
         } else {
             super::econ::cycle_clock()
         };
+        s.zone.clock = clock;
+        let tilt = self.enc_boss_tilt(s);
         let (events, prompt) = match &mut s.zone.props {
             Some(props) => props.tick(&mut PropCtx {
                 dt,
@@ -2166,6 +2185,7 @@ impl Game {
                 enemies: &enemy_homes,
                 wide_view: s.zone.tour.is_some(),
                 flood,
+                tilt,
                 used: &mut used,
             }),
             None => (Vec::new(), None),
@@ -2195,6 +2215,16 @@ impl Game {
         }
         s.player.bind_mut().set_air(air);
         self.tick_water(s, feet, clock, flood);
+        let hollow = s
+            .zone
+            .props
+            .as_ref()
+            .map_or(1.0, |p| p.weight_at(feet, clock, tilt));
+        let weight = hollow.max(self.enc_foe_weight(s, feet));
+        // Loose Thread: heavy places let go of you a little.
+        let ward = s.kit.relics.weight_ward_pct;
+        s.player.bind_mut().set_weight(weight, ward);
+        Self::feel_weight(s, hollow, feet, dt);
         for ev in events {
             self.on_prop_event(s, ev);
         }
@@ -2260,6 +2290,37 @@ impl Game {
         if swimming && !s.zone.wet.logged_swim {
             s.zone.wet.logged_swim = true;
             godot_print!("[tide] swimming in {}", s.zone.zone_id);
+        }
+    }
+
+    /// Hollows: the quiet sound as our player becomes light or heavy, and the `[hollow]` log lines
+    /// (once per zone visit and kind: smoke tests watch for them).
+    fn feel_weight(s: &mut Session, weight: f32, feet: V2, dt: f32) {
+        use crate::logic::audio::ev;
+        let pull = if weight < 0.95 {
+            -1
+        } else if weight > 1.05 {
+            1
+        } else {
+            0
+        };
+        let f = &mut s.zone.felt;
+        f.quiet = (f.quiet - dt).max(0.0);
+        if std::mem::replace(&mut f.pull, pull) == pull || pull == 0 {
+            return;
+        }
+        let (sound, word, bit) = if pull < 0 {
+            (ev::HOLLOW_LIGHT, "light", 1)
+        } else {
+            (ev::HOLLOW_HEAVY, "heavy", 2)
+        };
+        let first = f.logged & bit == 0;
+        f.logged |= bit;
+        if std::mem::replace(&mut f.quiet, 1.0) <= 0.0 {
+            crate::nodes::audio::play_at(sound, feet);
+        }
+        if first {
+            godot_print!("[hollow] {word} in {}", s.zone.zone_id);
         }
     }
 
@@ -2347,6 +2408,21 @@ impl Game {
                 if s.zone.wet.logged_turns & bit == 0 {
                     s.zone.wet.logged_turns |= bit;
                     godot_print!("[tide] turned ({word}) in {}", s.zone.zone_id);
+                }
+            }
+            PropEvent::Hollow { turn, pos } => {
+                use crate::nodes::hollow::Turn;
+                let (bit, word) = match turn {
+                    Turn::Warn => {
+                        crate::nodes::audio::play_at(crate::logic::audio::ev::HOLLOW_TURN, pos);
+                        (4, "chime")
+                    }
+                    Turn::Light => (8, "light"),
+                    Turn::Heavy => (16, "heavy"),
+                };
+                if s.zone.felt.logged & bit == 0 {
+                    s.zone.felt.logged |= bit;
+                    godot_print!("[hollow] turned ({word}) in {}", s.zone.zone_id);
                 }
             }
             PropEvent::SoundingUsed { pos } => {
@@ -2547,11 +2623,12 @@ impl Game {
             }
             let b = e.brain();
             if e.is_boss() {
-                use crate::logic::enemy_ai::beacon;
+                use crate::logic::enemy_ai::{beacon, scales};
                 use lighting::BossLight;
                 let light = match b.def.ai.boss.style.as_str() {
                     "wraith" => BossLight::Kiln,
                     "beacon" => BossLight::Beacon,
+                    "scales" => BossLight::Scales,
                     _ => BossLight::Lantern,
                 };
                 if b.fight_active() {
@@ -2567,12 +2644,21 @@ impl Game {
                     // Dormant it still burns: that is the lure.
                     BossLight::Beacon if beacon::lamp_open(b) => (lime, 1.15),
                     BossLight::Beacon => (lime, 0.7 + 0.08 * f32::from(b.phase)),
+                    // Its eye: shut asleep, wide open while the arena is tipped.
+                    BossLight::Scales => {
+                        let k = match b.phase {
+                            0 => 0.25,
+                            _ if scales::eye_open(b) => 1.1,
+                            p => 0.6 + 0.06 * f32::from(p),
+                        };
+                        (Color::from_rgba(1.0, 0.97, 0.86, 1.0), k)
+                    }
                 };
                 // The Falselight's light is its lamp, not its body.
-                let at = if light == BossLight::Beacon {
-                    beacon::lamp(b, e.feet())
-                } else {
-                    e.center()
+                let at = match light {
+                    BossLight::Beacon => beacon::lamp(b, e.feet()),
+                    BossLight::Scales => scales::eye(b, e.feet()),
+                    _ => e.center(),
                 };
                 l.push(
                     lighting::Source::new(gv(at), color, energy, lighting::LightSize::Large)
@@ -2815,15 +2901,20 @@ fn ally_targets(s: &Session) -> Vec<(String, String, PlayerId)> {
     out
 }
 
-/// The route bot in a zone with water (`--route-planned`: in any): to the exit's arrival point (over a lever, if a gate it
-/// opens bars the way) as the pilot would go, riding the tides. `None`: not such a zone, or
+/// The route bot in a zone with water or hollows (`--route-planned`: in any): to the exit's arrival
+/// point (over a lever, if a gate it opens bars the way) as the pilot would go, riding the tides and
+/// waiting for a hollow's turn. `None`: not such a zone, or
 /// already at the exit (the simple walk does the last steps).
 fn planned_route_input(s: &mut Session, dt: f32) -> Option<MoveInput> {
     use crate::logic::pilot::{Keys, Order, Pilot, Skill, View, nav::Nav};
     let world = s.zone.world.clone();
     let zone = world.zone(&s.zone.zone_id)?;
     let plan = s.zone.route.as_ref()?.plan_all;
-    let props = s.zone.props.as_ref().filter(|p| plan || p.has_water())?;
+    let props = s
+        .zone
+        .props
+        .as_ref()
+        .filter(|p| plan || p.has_water() || p.has_hollows())?;
     let closed = props.closed_gate_cells();
     let (feet, vel, on_floor, swimming, facing, params) = {
         let p = s.player.bind();
@@ -2839,7 +2930,7 @@ fn planned_route_input(s: &mut Session, dt: f32) -> Option<MoveInput> {
             params,
         )
     };
-    let time = s.time;
+    let (time, clock) = (s.time, s.zone.clock);
     let r = s.zone.route.as_mut()?;
     let exit = r.exits.get(r.next).and_then(|d| zone.exit(*d))?;
     // (One falls in from an exit overhead: the way back starts on the floor under it.)
@@ -2883,6 +2974,7 @@ fn planned_route_input(s: &mut Session, dt: f32) -> Option<MoveInput> {
     let view = View {
         t: time,
         dt,
+        clock,
         feet,
         vel,
         on_floor,

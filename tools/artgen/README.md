@@ -41,7 +41,7 @@ The art pass: rules in [docs/ART_STYLE.md](../../docs/ART_STYLE.md), what is lef
 | `characters.py` | writes `characters/<layer>/<layer>_NN.png`, `anim.json`, `parts.json` |
 | `redraw/doll_kit.py`, `redraw/doll_*.py` | the paper doll: canvas, depth slots, hand-placed `Art` grids; then one module per kind of part (body, face, hair, hats, tops, bottoms, capes, hip, face accessories, weapons), each with its table of variants |
 | `doll_look.py`, `doll_check.py` | outfits straight from the part functions as a picture; the alignment check (every hat x every hair style, garments, a sample of outfits; also run by `verify.py`) |
-| `companions_data.py`, `companions_art.py`, `companions_preview.py`; `redraw/companions_*.py` | the companions: their table (colours, accessories, perks); the manifest with the anchors; a contact sheet of all of them; the drawings (`_kit` frames as letters painted with one key per colour, `_a _b _tide _c _d` the species, `_naps` asleep, `_wear` the accessories, `_sheets` the layout) |
+| `companions_data.py`, `companions_art.py`, `companions_preview.py`; `redraw/companions_*.py` | the companions: their table (colours, accessories, perks); the manifest with the anchors; a contact sheet of all of them; the drawings (`_kit` frames as letters painted with one key per colour, `_a _b _tide _c _d _dusk` the species, `_naps` asleep, `_wear` the accessories, `_sheets` the layout) |
 | `cos_catalog.py`, `cos_preview.py` | the cosmetics catalogue `godot/data/cosmetics.json` (sets, sources), thumbnails, badges, the hub mirror; contact sheets composed like the game |
 | `enemies.py` | builds the enemy sheets, glow overlays and `enemies.json`; the kinds are in `redraw/` |
 | `tiles.py` | biome tilesets (`BIOMES`): one atlas layout + JSON schema; the tiles are in `redraw/<biome>_tiles.py` |
@@ -75,9 +75,9 @@ front forearm show over a jacket while the engine just stacks PNGs in a fixed or
 ### Adding a variant
 Write `def robe(sk, cv): ...` in the part's `redraw/doll_*.py` (garments: `doll_garment.py`, cloth:
 `doll_cloth.py`, head pieces: an `Art` grid in the head frame, rules in `doll_kit.py`) and append a row
-to the module's table: numbers are saved, so append only. In the layers `redraw/doll_tide.py` adds to
-(cape, bottom, top, hip, face_acc, headgear) its `ROWS` come after the layers' own tables, and the
-`ROWS` of `redraw/doll_tally.py` (the challenges' shop) after those: new rows go into the last module. Look at it with `doll_look.py`, run
+to the module's table: numbers are saved, so append only. In the layers `redraw/doll_tide.py` and then `doll_dusk.py` add to
+(cape, bottom, top, hip, face_acc, headgear) their `ROWS` come after the layers' own tables, and the `ROWS` of
+`redraw/doll_tally.py` (the challenges' shop) after those: new rows go into the last module. Look at it with `doll_look.py`, run
 `doll_check.py <layer>`, regenerate. Add a matching icon if it is an item: its id at the end of
 `icon_names.py`, its stamp in `redraw/icons_*.py`.
 New animation: add to `rig.ANIMS` + its poses in `poses.py` (max 6 frames per row).

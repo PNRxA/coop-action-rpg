@@ -223,6 +223,15 @@ FURNISHINGS = [
     ("tide_clock", "Tide Clock", "Wall", 3, 3, "wall", 1, None, None,
      C("anvilwork", "forge", 48, [[1112, 1], [1036, 2], [1004, 2]], 160), 0,
      "Two times on it: in and out."),
+    # The Plumbless (act 6).
+    ("plumb_mobile", "Plumb Mobile", "Curios", 4, 4, "ceiling", 1, None, None,
+     C("anvilwork", "forge", 50, [[1113, 1], [1037, 3], [1005, 1]], 180), 0,
+     "Three bobs and a star. Blow on it and wait; it always comes to the same opinion."),
+    ("upside_lamp", "Upside Lamp", "Lights", 2, 3, "small", 2, None, (250, 230, 170, 2),
+     C("anvilwork", "forge", 50, [[1113, 1], [1037, 2], [1005, 2]], 180), 0,
+     "It is the right way up. Ask anyone in Upside Row."),
+    ("level_scale", "Level Scale", "Trophies", 4, 4, "floor", 2, None, (250, 230, 170, 2),
+     "boss:counterpoise", 0, "It weighs nothing now, and is happier for it."),
     # The challenges' glint shelf.
     ("almanac_board", "Almanac Board", "Wall", 4, 4, "wall", 1, None, None, G, 90,
      "Seven pegs to a week. A lit chip for every night somebody kept the lamp."),

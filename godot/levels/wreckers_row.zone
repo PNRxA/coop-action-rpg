@@ -4,7 +4,7 @@
 zone wreckers_row
 name Wreckers' Row
 biome tide
-map -886 146
+map -894 140
 seed 54
 exit 1 tidelocks 2
 exit 2 bell_deeps 1

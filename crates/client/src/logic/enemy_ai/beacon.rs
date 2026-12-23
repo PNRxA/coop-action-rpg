@@ -28,6 +28,7 @@ use super::super::math::{Rect, V2, approach};
 use super::super::projectile::lob_velocity;
 use super::boss::{self, pattern_attack, per_phase, phase_speed, start_fight};
 use super::defs::{projectile_def, projectile_id};
+use super::footing::segment_hits;
 use super::{AttackId, BrainEvent, Cue, Drive, EnemyBrain, Mode, Sense, rouse};
 
 /// Shortest telegraph the phase speed-ups may produce, and the beam's.
@@ -114,28 +115,6 @@ impl Beam {
     pub fn hits(&self, r: &Rect) -> bool {
         self.live && segment_hits(self.origin, self.end, self.half_width, r)
     }
-}
-
-/// Segment `a`-`b` thickened by `half` against a rectangle (slab test on the grown rectangle).
-fn segment_hits(a: V2, b: V2, half: f32, r: &Rect) -> bool {
-    let (lo, hi) = (
-        [r.pos.x - half, r.pos.y - half],
-        [r.pos.x + r.size.x + half, r.pos.y + r.size.y + half],
-    );
-    let (o, d) = ([a.x, a.y], [b.x - a.x, b.y - a.y]);
-    let (mut t0, mut t1) = (0.0f32, 1.0f32);
-    for i in 0..2 {
-        if d[i].abs() < 1e-5 {
-            if o[i] < lo[i] || o[i] > hi[i] {
-                return false;
-            }
-            continue;
-        }
-        let (n, f) = ((lo[i] - o[i]) / d[i], (hi[i] - o[i]) / d[i]);
-        t0 = t0.max(n.min(f));
-        t1 = t1.min(n.max(f));
-    }
-    t0 <= t1
 }
 
 /// Seconds a beam sweeps.

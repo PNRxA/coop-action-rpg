@@ -194,6 +194,9 @@ pub struct GearDef {
     pub class: Option<String>,
     /// Combat level needed to equip.
     pub req: u16,
+    /// The item level it is made at and `base` is written for, if above `req`.
+    #[serde(default)]
+    pub level: Option<u16>,
     /// Appearance part variant shown (the slot's art).
     pub visual: u16,
     pub base: Vec<(Stat, i32)>,
@@ -210,7 +213,7 @@ pub struct NodeDef {
     pub name: String,
     pub skill: String,
     pub game: GameKind,
-    /// Difficulty tier 1..6 (narrower windows, longer checks).
+    /// Difficulty tier 1..[`MAX_TIER`] (narrower windows, longer checks).
     pub tier: u8,
     /// Skill level needed.
     pub level: u16,
@@ -381,8 +384,8 @@ pub struct ProfCatalog {
     defs: Vec<ItemDef>,
 }
 
-/// Highest node tier (8: the Slackwater).
-pub const MAX_TIER: u8 = 8;
+/// Highest node tier (9: the Plumbless).
+pub const MAX_TIER: u8 = 9;
 
 fn leak(s: &str) -> &'static str {
     Box::leak(s.to_owned().into_boxed_str())
@@ -464,7 +467,7 @@ impl ProfCatalog {
                 },
                 level_req: g.req,
                 base: leak_stats(&g.base),
-                base_level: g.req,
+                base_level: g.level.unwrap_or(g.req),
                 visual: visual_slot(g.slot).map(|s| (s, g.visual)),
                 max_stack: 1,
                 blurb: leak(&g.blurb),
@@ -532,6 +535,11 @@ impl ProfCatalog {
             }
             if c.kind == ConsumableKind::Note && c.recipe.is_empty() {
                 return Err(format!("{}: a note needs a recipe", c.name));
+            }
+        }
+        for g in &self.gear {
+            if g.level.is_some_and(|l| l < g.req) {
+                return Err(format!("{}: made below the level it is worn at", g.name));
             }
         }
         for g in &self.gear {
@@ -746,14 +754,14 @@ mod tests {
             assert_eq!(c.nodes_of(skill)[0].level, 1, "{skill}: a level-1 node");
         }
         assert!(c.station("campfire").is_some() && c.station("kitchen").is_some());
-        // Every crafted weapon class has tiers II to V (tempered .. tidewrought).
+        // Every crafted weapon class has tiers II to VI (tempered .. starhung).
         for cls in WeaponClass::ALL {
             let n = c
                 .gear
                 .iter()
                 .filter(|g| g.class.as_deref() == Some(class_key(cls)))
                 .count();
-            assert_eq!(n, 4, "{cls:?}");
+            assert_eq!(n, 5, "{cls:?}");
         }
         assert!(prof_item_def(1001).is_some() && prof_item_def(955).is_none());
     }
