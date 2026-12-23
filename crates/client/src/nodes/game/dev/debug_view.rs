@@ -652,7 +652,7 @@ impl Game {
 
     fn net_lines(d: &DebugView, s: &Session, out: &mut Vec<(String, Color)>) {
         if s.net.is_none() {
-            let why = if s.server_url.is_some() {
+            let why = if s.online.target.is_some() {
                 "net: connection lost"
             } else {
                 "net: solo, no server"

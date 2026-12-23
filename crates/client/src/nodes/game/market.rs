@@ -58,7 +58,7 @@ impl Keeper {
     fn of(s: &Session) -> Self {
         let st = &s.store;
         match (s.my_id, st.info.state) {
-            (None, _) if s.server_url.is_some() => Keeper::Offline,
+            (None, _) if s.online.target.is_some() => Keeper::Offline,
             (None, _) => Keeper::Alone,
             (_, StoreState::Trouble) => Keeper::Trouble,
             (_, StoreState::Kept) if st.who.is_none() => Keeper::Nobody,

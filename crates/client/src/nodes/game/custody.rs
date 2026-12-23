@@ -11,7 +11,8 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use coop_protocol::{
-    ClientMsg, Delivery, Goods, Held, HostProof, Identity, Place, PlayerKey, PublicId, ServerMsg,
+    Binding, ClientMsg, Delivery, Goods, Held, HostProof, Identity, PROTOCOL_VERSION, Place,
+    PlayerKey, PublicId, ServerMsg,
     StoreAnswer, StoreInfo, StoreOp, StoreRefusal, StoreState, WorldPage, WorldPassword,
 };
 use godot::prelude::*;
@@ -21,6 +22,7 @@ use crate::logic::custody::{self, AskError, Fetch, Here, Receive};
 use crate::logic::identity::{self, Found};
 use crate::logic::items::Item;
 use crate::logic::world_page;
+use crate::net::Greeting;
 
 /// How often unanswered requests are sent again on a standing connection. (Normally the answer
 /// takes milliseconds; the server ignores what it already has.)
@@ -75,7 +77,7 @@ impl StoreSession {
 impl Game {
     /// This player's key, made on the first join ever. `None` when it can't be kept: then we
     /// join as nobody in particular.
-    fn player_key(&mut self) -> Option<PlayerKey> {
+    pub(super) fn player_key(&mut self) -> Option<PlayerKey> {
         if self.player_key.is_none() {
             let dir = std::path::PathBuf::from(
                 godot::classes::Os::singleton()
@@ -104,23 +106,35 @@ impl Game {
         self.player_key
     }
 
-    /// Splits what was typed as the world into its code and a password (`code#password`), and
-    /// says who we are there.
-    pub(super) fn store_identity(&mut self, world: &str) -> (String, Identity) {
-        let code = coop_protocol::normalize_world_code(world_page::code_of(world));
-        let password = world_page::password_of(world).unwrap_or_default();
+    /// Makes the `Hello` for a world once its code is known: who we are there, with this password,
+    /// having come by `binding`. (The network thread adds the key for the connection.)
+    pub(super) fn store_greeting(&mut self, password: Option<&str>, binding: Binding) -> Greeting {
+        let password = WorldPassword(password.unwrap_or_default().to_owned());
         if self.character.coop.id == 0 {
             self.character.coop.id = identity::random_id();
             self.save_character();
         }
-        let who = Identity {
-            key: self.player_key().map(|k| k.for_world(&code).public()),
-            character: self.character.coop.id,
-            password: WorldPassword(password.to_owned()),
-            // (The network thread puts in the key for the connection; we came by address.)
-            ..Default::default()
-        };
-        (code, who)
+        let character = self.character.coop.id;
+        let master = self.player_key();
+        let name = self.character.name.clone();
+        let appearance = self.character.effective_appearance();
+        Box::new(move |code| {
+            let key = master.map(|k| k.for_world(code));
+            let hello = ClientMsg::Hello {
+                version: PROTOCOL_VERSION,
+                name,
+                world: code.to_owned(),
+                appearance,
+                who: Identity {
+                    key: key.map(|k| k.public()),
+                    character,
+                    password,
+                    binding,
+                    ..Default::default()
+                },
+            };
+            (hello, key)
+        })
     }
 
     /// The `Welcome` told what the server does with this world.

@@ -19,6 +19,7 @@ use godot::prelude::*;
 
 use super::{DEFAULT_SERVER, Game};
 use crate::logic::bindings::Device;
+use crate::logic::online::Trip;
 use crate::logic::prefs::random_world_code;
 use crate::logic::profiles::ProfileInfo;
 use crate::logic::world_page;
@@ -62,7 +63,7 @@ pub(super) struct FrontState {
     pub new: Option<super::creator::NewCharacter>,
     /// The server being joined.
     pub joining: Option<super::joining::Joining>,
-    /// Why the last server could not be joined (the play menu says it until one leaves it).
+    /// Why the last world could not be joined (what is known besides: `Game::online_failed`; the play menu says it until one leaves it).
     pub join_error: Option<String>,
     /// Rigs animated while a front-end screen is up.
     pub rigs: Vec<Gd<AppearanceRig>>,
@@ -861,7 +862,7 @@ impl Game {
         self.save_character();
         self.fe.join_error = None;
         self.fe.screen = FrontScreen::None;
-        self.start_session(None, String::new());
+        self.start_session(None);
     }
 
     fn fe_host(&mut self) {
@@ -907,6 +908,6 @@ impl Game {
             crate::net::server_url(&self.last_address)
         };
         // (As typed: `store_identity` takes the password off the code.)
-        self.begin_join(url, self.last_world.clone());
+        self.begin_join(Trip::to_address(url, self.last_world.clone()));
     }
 }

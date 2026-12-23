@@ -23,6 +23,7 @@ use crate::logic::dev::netsim::{Conditions, MAX_LOSS, MAX_MS};
 use crate::logic::dev::registry::{opt, req};
 use crate::logic::dev::{Args, Kind, Section, Spec};
 use crate::net::{NetEvent, conditions, set_conditions};
+use crate::logic::online::Trip;
 use crate::nodes::game::{DEFAULT_SERVER, Game, Session};
 use crate::nodes::now_secs;
 
@@ -186,7 +187,7 @@ fn online(s: &Session, what: &str) -> Result<(), String> {
     if s.net.is_some() {
         return Ok(());
     }
-    Err(if s.server_url.is_some() {
+    Err(if s.online.target.is_some() {
         format!("{what}: the connection is already gone (`reconnect` joins again)")
     } else {
         format!("{what}: you play solo, there is no connection")
@@ -230,16 +231,16 @@ fn reconnect(g: &mut Game, _: &Args) -> Out {
     let Some(mut s) = g.session.take() else {
         return Err("reconnect: needs a running game".into());
     };
-    let url = s.server_url.clone();
+    let target = s.online.target.clone();
     if s.net.is_some() {
         g.dev_drop_connection(&mut s);
     }
     g.session = Some(s);
-    let Some(url) = url else {
+    let Some(target) = target else {
         return Err("reconnect: you play solo, there is no server to join again".into());
     };
     g.pause_reconnect();
-    say(format!("joining {url} again"))
+    say(format!("joining {} again", target.log()))
 }
 
 /// How to start this game once more.
@@ -305,12 +306,16 @@ fn bots_cmd(g: &mut Game, a: &Args) -> Out {
         return Err("bots: needs a running game".into());
     };
     let l = launch();
+    let url = match &s.online.target {
+        None => DEFAULT_SERVER.to_owned(),
+        Some(t) => match g.online_url_for_bots(t) {
+            Some(url) => url,
+            None => return Err("bots: not into a friend's world, nor into one that is gone".into()),
+        },
+    };
     let plan = Plan {
-        url: s
-            .server_url
-            .clone()
-            .unwrap_or_else(|| DEFAULT_SERVER.to_owned()),
-        world: if s.server_url.is_some() {
+        url,
+        world: if s.online.target.is_some() {
             // (With its password: the bots need it too.)
             s.world_typed.clone()
         } else {
@@ -322,7 +327,7 @@ fn bots_cmd(g: &mut Game, a: &Args) -> Out {
         level: g.character.combat_level(),
     };
     if s.net.is_none() {
-        if s.server_url.is_some() {
+        if s.online.target.is_some() {
             return Err("bots: the connection is gone, `reconnect` first".into());
         }
         return Ok(solo_help(&l, &plan, n));
@@ -432,7 +437,7 @@ fn serve(g: &mut Game, a: &Args) -> Out {
     out.push(format!("joining {url}"));
     // As the pause menu's Reconnect does: end this session (saved), start the next.
     g.close_pause();
-    g.reconnect = Some((url, g.last_world.clone()));
+    g.reconnect = Some(Trip::to_address(url, g.last_world.clone()));
     g.rpg.quit_requested = true;
     Ok(out)
 }

@@ -1,4 +1,5 @@
-//! Joining a server the player asked for (the play menu, `--connect=`). The game starts once the
+//! Getting into a world the player asked for: on a server (the play menu, `--connect=`), a friend's
+//! by its code, or our own that friends can join (`game/online.rs`). The game starts once the
 //! server has welcomed us; until then a "Connecting" screen waits, with a way out. So nobody plays
 //! in a world that is then taken away, and nothing can be earned there that would have to be kept
 //! or lost. A server that can't be joined leads back to the connect screen: what went wrong, the
@@ -7,82 +8,168 @@
 //! Once in a game it is different: a connection lost there, or a Reconnect from the pause menu that
 //! fails, never takes the game away. It goes on solo with a message (`Game::handle_net`).
 
-use std::time::Instant;
+use std::time::{Duration, Instant};
 
-use coop_protocol::{ClientMsg, PROTOCOL_VERSION, RejectReason, ServerMsg, normalize_world_code};
+use coop_protocol::{Binding, RejectReason, ServerMsg, normalize_world_code};
 use godot::classes::Label;
 use godot::global::HorizontalAlignment;
 use godot::prelude::*;
 
 use super::Game;
 use super::frontend::{FrontScreen, backdrop, footer, modal_frame, outlined, wide_button};
-use crate::logic::world_page::code_of;
-use crate::net::{CONNECT_TIMEOUT, NetClient, NetEvent, join_failure};
+use super::online::{self, Failed};
+use crate::host::HostError;
+use crate::logic::online::{Link, Target, Trip, Trouble};
+use crate::logic::world_page::{code_of, password_of};
+use crate::net::{CONNECT_TIMEOUT, NetClient, NetEvent, code_failure, join_failure};
 use crate::nodes::{speech, theme};
+
+/// How long the way to a friend's computer may take (Lilypad gives up by itself about then).
+const WAY_TIMEOUT: Duration = Duration::from_secs(25);
 
 /// An attempt to join, not welcomed yet.
 pub(super) struct Joining {
-    net: NetClient,
-    url: String,
+    stage: Stage,
+    trip: Trip,
+    /// Whose world it is, once they have told.
+    host: String,
+    /// The code of the world, once it is known.
     world: String,
     since: Instant,
     left: Option<Gd<Label>>,
 }
 
+enum Stage {
+    /// Our own server starts.
+    Opening,
+    /// The tunnel looks for the friend's computer.
+    Seeking,
+    /// Connected or connecting to the server.
+    Asking(NetClient),
+}
+
 /// A connection the server has welcomed, and what it has said so far (the welcome included).
-pub(super) type Welcomed = (NetClient, Vec<NetEvent>);
+pub(super) struct Welcomed {
+    pub net: NetClient,
+    pub heard: Vec<NetEvent>,
+    /// The code of the world we are in, and whose it is.
+    pub world: String,
+    pub host: String,
+}
 
 impl Game {
-    /// Connects as the selected character. `world`: as typed, with its password if it has one.
-    pub(super) fn net_connect(&mut self, url: &str, world: &str) -> NetClient {
-        let (code, who) = self.store_identity(world);
-        let key = self.player_key.map(|k| k.for_world(&code));
-        let hello = ClientMsg::Hello {
-            version: PROTOCOL_VERSION,
-            name: self.character.name.clone(),
-            world: code,
-            appearance: self.character.effective_appearance(),
-            who,
-        };
-        NetClient::connect_as(url.to_owned(), hello, key)
+    /// Connects as the selected character, if the way there is open.
+    pub(super) fn net_connect(&mut self, trip: &Trip) -> Option<NetClient> {
+        let (url, binding) = self.online_way_in(&trip.target)?;
+        let code = code_of(&trip.world);
+        let greet = self.store_greeting(password_of(&trip.world), binding);
+        Some(match &trip.target {
+            Target::Address(_) => {
+                let (hello, key) = greet(&normalize_world_code(code));
+                NetClient::connect_as(url, hello, key)
+            }
+            Target::Own => {
+                let (hello, key) = greet(&self.online_own_world()?);
+                NetClient::connect_as(url, hello, key)
+            }
+            Target::Code(_) => {
+                let named = match code.trim() {
+                    "" => String::new(),
+                    c => normalize_world_code(c),
+                };
+                NetClient::connect_by_code(url, named, greet)
+            }
+        })
     }
 
-    /// Asks the server at `url` for world `world`; the session starts with its welcome.
-    pub(super) fn begin_join(&mut self, url: String, world: String) {
+    /// Sets out for a world; the session starts with its server's welcome.
+    pub(super) fn begin_join(&mut self, trip: Trip) {
+        if trip.target == Target::Own && self.online_way_in(&Target::Own).is_none() {
+            return self.begin_host(true);
+        }
         self.ready_to_play();
         self.fe.join_error = None;
+        self.online_note_failed(None);
         godot_print!(
-            "[net] connecting to {url} world '{}'",
-            normalize_world_code(code_of(&world))
+            "[net] connecting to {} world '{}'",
+            trip.target.log(),
+            normalize_world_code(code_of(&trip.world))
         );
-        let net = self.net_connect(&url, &world);
+        if let Target::Code(code) = &trip.target
+            && let Err(t) = self.online_seek(code)
+        {
+            return self.trip_failed(trip, &t, "");
+        }
+        self.set_out(trip, Stage::Seeking);
+    }
+
+    /// Opens our own world for friends, and goes in. (`keep`: see `Game::online_host`.)
+    pub(super) fn begin_host(&mut self, keep: bool) {
+        self.ready_to_play();
+        self.fe.join_error = None;
+        self.online_note_failed(None);
+        let trip = Trip {
+            target: Target::Own,
+            world: String::new(),
+        };
+        if let Err(t) = self.online_open(keep) {
+            return self.trip_failed(trip, &t, "");
+        }
+        self.set_out(trip, Stage::Opening);
+    }
+
+    fn set_out(&mut self, trip: Trip, stage: Stage) {
         self.fe.joining = Some(Joining {
-            net,
-            url,
-            world,
+            stage,
+            world: normalize_world_code(code_of(&trip.world)),
+            trip,
+            host: String::new(),
             since: Instant::now(),
             left: None,
         });
-        self.show_connecting();
+        self.joining_ask();
+        // (Not if that has failed already.)
+        if self.fe.joining.is_some() {
+            self.show_connecting();
+        }
+    }
+
+    /// From the way to the server, if it is open. (By address it always is.)
+    fn joining_ask(&mut self) {
+        let Some(mut j) = self.fe.joining.take() else {
+            return;
+        };
+        if matches!(j.stage, Stage::Seeking)
+            && let Some(net) = self.net_connect(&j.trip)
+        {
+            j.stage = Stage::Asking(net);
+            j.since = Instant::now();
+            if j.trip.target == Target::Own {
+                j.world = self.online_own_world().unwrap_or_default();
+            }
+        }
+        self.fe.joining = Some(j);
     }
 
     fn show_connecting(&mut self) {
         let gd = self.to_gd();
         let Some(j) = &self.fe.joining else { return };
-        let shown = j.url.strip_prefix("ws://").unwrap_or(&j.url).to_owned();
-        let world = normalize_world_code(code_of(&j.world));
+        let (title, what) = j.trip.target.waiting();
+        let mut lines = vec![(what, theme::COL_TEXT, 10)];
+        if matches!(j.trip.target, Target::Address(_)) {
+            lines.push((format!("World code: {}", j.world), theme::COL_DIM, 8));
+        }
+        lines.retain(|(text, ..)| !text.is_empty());
         let mut root = backdrop(0.55);
-        let (shade, mut col) = modal_frame("Connecting...");
+        let (shade, mut col) = modal_frame(title);
         // (The seconds that count down are not read.)
+        let said: Vec<&str> = lines.iter().map(|(text, ..)| text.as_str()).collect();
         speech::say_as(
             "status",
-            &format!("Connecting to {shown}. World code: {world}. Waiting for an answer"),
+            &format!("{title} {}. Waiting for an answer", said.join(". ")),
             speech::Priority::Normal,
         );
-        for (text, color, size) in [
-            (shown, theme::COL_TEXT, 10),
-            (format!("World code: {world}"), theme::COL_DIM, 8),
-        ] {
+        for (text, color, size) in lines {
             // (An address can be longer than the dialog.)
             let mut l = outlined(&text, color, size);
             l.set_autowrap_mode(godot::classes::text_server::AutowrapMode::ARBITRARY);
@@ -114,7 +201,11 @@ impl Game {
             && let Some(l) = &mut j.left
             && l.is_instance_valid()
         {
-            let left = CONNECT_TIMEOUT.saturating_sub(j.since.elapsed()).as_secs() + 1;
+            let most = match j.stage {
+                Stage::Seeking => WAY_TIMEOUT,
+                Stage::Opening | Stage::Asking(_) => CONNECT_TIMEOUT,
+            };
+            let left = most.saturating_sub(j.since.elapsed()).as_secs() + 1;
             let text = format!("Waiting for an answer ({left} s)");
             if l.get_text() != text.as_str() {
                 l.set_text(&text);
@@ -122,10 +213,64 @@ impl Game {
         }
     }
 
-    /// Every frame: has the server answered?
+    /// Every frame: is the way open, has the server answered?
     pub(super) fn joining_tick(&mut self) {
         let Some(j) = &self.fe.joining else { return };
-        let mut events = j.net.poll().into_iter();
+        match (&j.stage, &j.trip.target) {
+            (Stage::Opening, _) => match self.online_opened() {
+                None => return self.joining_note(),
+                Some(Ok(())) => {
+                    if let Some(j) = &mut self.fe.joining {
+                        j.stage = Stage::Seeking;
+                    }
+                }
+                Some(Err(e)) => {
+                    let trip = j.trip.clone();
+                    godot_print!("[online] our server did not start: {e:?}");
+                    self.join_failed(e.text());
+                    return self.online_note_failed(Some(Failed {
+                        trip,
+                        asks_world: false,
+                        cant_keep: matches!(e, HostError::CantWrite(_)),
+                    }));
+                }
+            },
+            (Stage::Seeking, Target::Code(_)) => match self.online_link() {
+                Some(Link::Up { .. }) => {}
+                Some(Link::Connecting) => return self.joining_note(),
+                ended => {
+                    let (trip, host) = (j.trip.clone(), j.host.clone());
+                    let t = match ended {
+                        Some(Link::Ended(t)) => t,
+                        _ => Trouble::HostGone,
+                    };
+                    return self.trip_failed(trip, &t, &host);
+                }
+            },
+            _ => {}
+        }
+        let seeking = |g: &Self| {
+            let j = g.fe.joining.as_ref();
+            j.is_some_and(|j| matches!(j.stage, Stage::Seeking))
+        };
+        if seeking(self) {
+            self.joining_ask();
+            if seeking(self)
+                && let Some(j) = &self.fe.joining
+            {
+                // The way is open, but nobody has proven to be at its end.
+                let trip = j.trip.clone();
+                let t = Trouble::Here("no key of the host".into());
+                return self.trip_failed(trip, &t, "");
+            }
+        }
+        self.joining_listen();
+    }
+
+    fn joining_listen(&mut self) {
+        let Some(j) = &mut self.fe.joining else { return };
+        let Stage::Asking(net) = &j.stage else { return };
+        let mut events = net.poll().into_iter();
         let mut welcomed = None;
         for ev in events.by_ref() {
             match ev {
@@ -136,16 +281,52 @@ impl Game {
                 NetEvent::Message(ServerMsg::Rejected(reason)) => {
                     godot_print!("[net] rejected: {reason:?}");
                     let password = matches!(reason, RejectReason::Password { .. });
-                    self.join_failed(super::refusal(reason));
+                    let text = online::refusal(reason, &j.trip.target, &j.host);
+                    let failed = Failed {
+                        trip: j.trip.clone(),
+                        // (That is where the password goes, too.)
+                        asks_world: password && matches!(j.trip.target, Target::Code(_)),
+                        cant_keep: false,
+                    };
+                    self.join_failed(text);
+                    self.online_note_failed(Some(failed));
                     if password {
                         self.fe_focus_world();
                     }
                     return;
                 }
+                NetEvent::TheWorld { code, host } if code.is_empty() => {
+                    let failed = Failed {
+                        trip: j.trip.clone(),
+                        asks_world: true,
+                        cant_keep: false,
+                    };
+                    godot_print!("[net] a world has to be named (server of '{host}')");
+                    self.join_failed("This server has many worlds. Which one?".into());
+                    return self.online_note_failed(Some(failed));
+                }
+                NetEvent::TheWorld { code, host } => (j.world, j.host) = (code, host),
                 NetEvent::Disconnected(raw) => {
                     godot_print!("[net] could not join: {raw}");
-                    let text = join_failure(&raw, &j.url);
-                    return self.join_failed(text);
+                    let trip = j.trip.clone();
+                    let text = match &trip.target {
+                        Target::Address(url) => join_failure(&raw, url),
+                        Target::Own => HostError::Other("it does not answer".into()).text(),
+                        // (The tunnel may know better.)
+                        Target::Code(_) => {
+                            let host = j.host.clone();
+                            match self.online_link() {
+                                Some(Link::Ended(t)) => return self.trip_failed(trip, &t, &host),
+                                _ => code_failure(&raw, &host),
+                            }
+                        }
+                    };
+                    self.join_failed(text);
+                    return self.online_note_failed(Some(Failed {
+                        trip,
+                        asks_world: false,
+                        cant_keep: false,
+                    }));
                 }
                 NetEvent::Message(_) | NetEvent::Clock { .. } => {}
             }
@@ -156,9 +337,15 @@ impl Game {
         let Some(j) = self.fe.joining.take() else {
             return;
         };
-        let heard = std::iter::once(first).chain(events).collect();
+        let Stage::Asking(net) = j.stage else { return };
+        let made = Welcomed {
+            net,
+            heard: std::iter::once(first).chain(events).collect(),
+            world: j.world,
+            host: j.host,
+        };
         self.fe.screen = FrontScreen::None;
-        self.start_session_on(Some(j.url), j.world, Some((j.net, heard)));
+        self.start_session_on(Some(j.trip), Some(made));
     }
 
     pub(super) fn cancel_join(&mut self) {
@@ -166,12 +353,26 @@ impl Game {
         if self.fe.joining.take().is_some() {
             godot_print!("[net] joining cancelled");
         }
+        self.online_leave();
         self.show_play_menu();
+    }
+
+    /// There is no way to the world of `trip`.
+    fn trip_failed(&mut self, trip: Trip, why: &Trouble, host: &str) {
+        godot_print!("[online] no way there: {why:?}");
+        self.join_failed(why.text(host));
+        self.online_note_failed(Some(Failed {
+            trip,
+            asks_world: false,
+            cant_keep: false,
+        }));
     }
 
     /// The connect screen with `text`: why there is no game.
     pub(super) fn join_failed(&mut self, text: String) {
         self.fe.joining = None;
+        self.online_leave();
+        self.online_note_failed(None);
         godot_print!("[ui] connect screen: {text}");
         speech::say_as("status", &text, speech::Priority::Important);
         self.fe.join_error = Some(text);

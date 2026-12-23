@@ -224,7 +224,7 @@ impl Game {
     }
 
     fn world_view(&self, s: &Session) -> View {
-        page::view(&page::Known {
+        let mut view = page::view(&page::Known {
             code: &s.world_code,
             info: s.store.info,
             page: s.store.page.as_ref(),
@@ -236,7 +236,13 @@ impl Game {
                 .is_some_and(|p| p.len() <= page::MAX_PASSWORD),
             now: super::econ::server_now(),
             tz: time_zone(),
-        })
+        });
+        let name = s.online.world_name(&s.world_code);
+        if name != s.world_code {
+            // (A hosted world: nobody needs to know its code.)
+            view.title = name;
+        }
+        view
     }
 
     fn world_window(&mut self, s: &mut Session, view: View, from_party: bool, made_up: bool) {

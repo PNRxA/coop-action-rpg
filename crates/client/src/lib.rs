@@ -1,11 +1,13 @@
 //! Godot GDExtension for coop-action-rpg.
 //!
-//! - [`logic`] and [`net`]: plain Rust, unit-tested without the engine.
+//! - [`logic`], [`net`], [`host`] and [`tunnel`]: plain Rust, unit-tested without the engine.
 //! - [`nodes`]: thin Godot classes that wire logic, input, physics, rendering and networking.
 
+pub mod host;
 pub mod logic;
 pub mod net;
 pub mod nodes;
+pub mod tunnel;
 
 /// Counts Rust allocations for the perf harness (`logic/perf.rs`); forwards to the system
 /// allocator.

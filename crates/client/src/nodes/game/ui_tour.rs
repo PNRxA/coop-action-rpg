@@ -671,7 +671,8 @@ fn steps() -> Vec<Step> {
                 return;
             };
             if let Ok(a) = l.local_addr() {
-                g.begin_join(format!("ws://{a}"), "lantern-friends".into());
+                let world = "lantern-friends".into();
+                g.begin_join(crate::logic::online::Trip::to_address(format!("ws://{a}"), world));
             }
             std::mem::forget(l);
         }),
@@ -733,7 +734,7 @@ fn steps() -> Vec<Step> {
         // -- in play ----------------------------------------------------------------------
         ("hud_hub", 240, |g| {
             g.clear_ui();
-            g.start_session(None, String::new());
+            g.start_session(None);
         }),
         // The longest thing an NPC says in passing.
         ("hud_bark", 20, |g| {

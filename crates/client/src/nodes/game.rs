@@ -49,6 +49,7 @@ mod music_book;
 mod music_found;
 mod music_test;
 mod named_page;
+mod online;
 mod pause;
 mod pilot;
 mod pilot_mini;
@@ -103,6 +104,7 @@ use crate::logic::level::Level;
 use crate::logic::loot::Rng;
 use crate::logic::math::V2;
 use crate::logic::movement::MoveInput;
+use crate::logic::online::{Target, Trip};
 use crate::logic::options::LaunchOptions;
 use crate::logic::paperdoll::{DYES, SKIN_TONES};
 use crate::logic::perf::{self, Sys};
@@ -121,7 +123,8 @@ struct Session {
     enemies: BTreeMap<EntityId, Gd<EnemyNode>>,
     remotes: BTreeMap<PlayerId, Gd<RemotePlayer>>,
     net: Option<NetClient>,
-    server_url: Option<String>,
+    /// How we got to the server, and why we are not there any more (`game/online.rs`).
+    online: online::Here,
     world_code: String,
     /// What was typed to get here, with the password if there was one (`code#password`): for
     /// joining again. Never shown or logged; that is `world_code`.
@@ -192,6 +195,14 @@ impl Session {
         }
     }
 
+    /// The way we came, to go it again. (`None`: solo.)
+    fn trip(&self) -> Option<Trip> {
+        Some(Trip {
+            target: self.online.target.clone()?,
+            world: self.world_typed.clone(),
+        })
+    }
+
     fn toast(&mut self, msg: impl Into<String>) {
         let msg = msg.into();
         godot_print!("[game] {msg}");
@@ -241,8 +252,10 @@ pub struct Game {
     settings: settings::SettingsState,
     /// Scripted front-end flow test (`--frontend-test`, see `game/frontend_selftest.rs`).
     fe_test: Option<frontend_selftest::FrontTest>,
-    /// Pause menu "Reconnect": (server URL, world) to join again once the session ended.
-    reconnect: Option<(String, String)>,
+    /// Pause menu "Reconnect": the world to join again once the session ended.
+    reconnect: Option<Trip>,
+    /// Our own server and the tunnels of friends (see `game/online.rs`).
+    online: online::Online,
     /// Soak test driver (`--monkey`, see `game/monkey.rs`).
     monkey: Option<monkey::MonkeyRun>,
     /// Physics frame on which a screen closed on a key press (other screens ignore that press).
@@ -364,9 +377,10 @@ impl INode for Game {
             self.show_menu();
         } else if let Some(url) = self.opts.connect.clone() {
             let world = self.last_world.clone();
-            self.begin_join(url, world);
+            self.begin_join(Trip::to_address(url, world));
+        } else if self.online_launch() {
         } else if self.opts.solo {
-            self.start_session(None, String::new());
+            self.start_session(None);
         } else if self.opts.customise {
             self.show_creator();
             if self.opts.bot {
@@ -405,6 +419,7 @@ impl INode for Game {
         self.econ_flush();
         // Every background save is on disk before the game goes.
         crate::logic::savefile::flush();
+        self.online_quit();
         super::theme::release();
         super::display::release();
         super::zone_view::release();
@@ -820,6 +835,8 @@ fn refusal(reason: coop_protocol::RejectReason) -> String {
              now. Check the code, or try again in a few minutes"
                 .into()
         }
+        coop_protocol::RejectReason::ServerFull => "This server is full. Try again later".into(),
+        coop_protocol::RejectReason::Removed => "The host has removed you from this world".into(),
         coop_protocol::RejectReason::WrongWay => {
             "This server can't be joined by its address. Ask its host how to get in".into()
         }
@@ -867,6 +884,7 @@ impl Game {
         self.settings_poll();
         self.hands_tick(delta as f32);
         self.frontend_tick(delta as f32);
+        self.online_tick(delta as f32);
         self.joining_tick();
         self.dressing_tick(delta as f32);
         self.companions_tab_tick(delta as f32);
@@ -913,15 +931,19 @@ impl Game {
             self.session = Some(s);
         } else {
             self.end_session(s);
-            if let Some((url, world)) = self.reconnect.take() {
-                godot_print!("[net] reconnecting to {url} world '{}'", code_of(&world));
-                self.start_session(Some(url), world);
+            if let Some(trip) = self.reconnect.take() {
+                godot_print!(
+                    "[net] reconnecting to {trip:?} world '{}'",
+                    code_of(&trip.world)
+                );
+                self.travel_again(trip);
             } else if let Some((text, password)) = self.net_refusal.take() {
                 self.join_failed(text);
                 if password {
                     self.fe_focus_world();
                 }
             } else {
+                self.online_leave();
                 self.show_menu();
             }
         }
@@ -1192,19 +1214,14 @@ impl Game {
         self.companion_launch();
     }
 
-    /// Starts playing at once: solo, or (a Reconnect) while still connecting to `url`.
-    fn start_session(&mut self, url: Option<String>, world: String) {
+    /// Starts playing at once: solo, or (a Reconnect) while still connecting.
+    fn start_session(&mut self, trip: Option<Trip>) {
         self.ready_to_play();
-        self.start_session_on(url, world, None);
+        self.start_session_on(trip, None);
     }
 
     /// Starts playing, on the connection that has been made if there is one.
-    fn start_session_on(
-        &mut self,
-        url: Option<String>,
-        world: String,
-        made: Option<joining::Welcomed>,
-    ) {
+    fn start_session_on(&mut self, trip: Option<Trip>, made: Option<joining::Welcomed>) {
         self.fe.joining = None;
         self.fe.new = None;
         self.clear_ui();
@@ -1218,8 +1235,8 @@ impl Game {
         let mut host = self.base().clone().upcast::<Node>();
         self.captions = Some(super::captions::Captions::new(&mut host));
         self.sound_signs = Some(super::sound_signs::SoundSigns::new(&mut host));
-        let world_typed = world.clone();
-        let world = code_of(&world).to_owned();
+        let (mut online, world_typed) = self.online_here(trip.as_ref(), made.as_ref());
+        let world = code_of(&world_typed).to_owned();
         let world_code = normalize_world_code(&world);
         let zone = travel::ZoneFlow::new(&mut world_root, &world, &self.save_path);
         let level = zone.level();
@@ -1275,14 +1292,19 @@ impl Game {
         let lodging = lodging::LodgingSession::new(&mut world_root);
         let mut host = self.base().clone().upcast::<Node>();
         let music = music::MusicSession::new(&mut world_root, &mut host, &mut layer);
-        let (net, heard) = match (made, &url) {
-            (Some((net, heard)), _) => (Some(net), heard),
-            (None, Some(u)) => {
+        let (net, heard) = match (made, &trip) {
+            (Some(m), _) => (Some(m.net), m.heard),
+            (None, Some(t)) => {
                 godot_print!(
-                    "[net] connecting to {u} world '{world_code}' (zone '{}')",
+                    "[net] connecting to {t:?} world '{world_code}' (zone '{}')",
                     zone.zone_id
                 );
-                (Some(self.net_connect(u, &world_typed)), Vec::new())
+                let net = self.net_connect(t);
+                if net.is_none() {
+                    // (The way has closed just now: why is said in a moment.)
+                    online.lost_now();
+                }
+                (net, Vec::new())
             }
             (None, None) => (None, Vec::new()),
         };
@@ -1310,7 +1332,7 @@ impl Game {
             enemies,
             remotes: BTreeMap::new(),
             net,
-            server_url: url,
+            online,
             world_code,
             world_typed,
             heard,
@@ -1469,7 +1491,7 @@ impl Game {
         rpg.free();
         zone.free();
         social.free();
-        drop(net); // sends Leave
+        self.online_let_go(net); // sends Leave
         world_root.queue_free();
         self.save_character();
         self.econ_flush();
@@ -1774,6 +1796,26 @@ impl Game {
         Self::companion_seen(s, info.id);
     }
 
+    /// The connection is gone: we go on alone, where we are.
+    fn go_offline(&mut self, s: &mut Session) {
+        s.net = None;
+        s.store = Default::default();
+        s.my_id = None;
+        s.authority = None;
+        for (id, mut r) in std::mem::take(&mut s.remotes) {
+            s.quests.stops_talking(id);
+            r.queue_free();
+        }
+        for e in s.enemies.values_mut() {
+            e.bind_mut().take_over();
+        }
+        self.enc_roll_elites(s);
+        self.combat_on_authority(s);
+        self.music_on_disconnected(s);
+        s.zone.awaiting_welcome = false;
+        s.zone.party.clear();
+    }
+
     fn handle_net(&mut self, s: &mut Session, ev: NetEvent, now: f64) {
         let msg = match ev {
             NetEvent::Message(m) => m,
@@ -1785,28 +1827,22 @@ impl Game {
                 self.music_on_clock(s, sent, server_ms, at.elapsed().as_secs_f64());
                 return;
             }
+            NetEvent::TheWorld { host, .. } => {
+                // (A Reconnect through a tunnel.)
+                s.online.host = host;
+                return;
+            }
             NetEvent::Disconnected(reason) => {
                 godot_print!("[net] disconnected: {reason}");
                 if self.net_refusal.is_some() {
                     // Refused: the connect screen says why (no "playing offline").
                     return;
                 }
-                s.net = None;
-                s.store = Default::default();
-                s.my_id = None;
-                s.authority = None;
-                for (id, mut r) in std::mem::take(&mut s.remotes) {
-                    s.quests.stops_talking(id);
-                    r.queue_free();
+                self.go_offline(s);
+                if !matches!(s.online.target, Some(Target::Address(_)) | None) {
+                    // (Our own server, or the tunnel, says why in a moment.)
+                    return self.online_on_lost(s, false);
                 }
-                for e in s.enemies.values_mut() {
-                    e.bind_mut().take_over();
-                }
-                self.enc_roll_elites(s);
-                self.combat_on_authority(s);
-                self.music_on_disconnected(s);
-                s.zone.awaiting_welcome = false;
-                s.zone.party.clear();
                 let friendly = crate::net::friendly_reason(&reason);
                 s.toast(format!(
                     "{friendly}. Playing offline; {} -> Reconnect to retry",
@@ -1860,18 +1896,32 @@ impl Game {
                 econ::set_server_time((w.server_time > 0).then_some(w.server_time));
                 // This welcome describes the default zone ""; our zone's `ZoneWelcome` (answer
                 // to the `SetZone` sent right behind the `Hello`) carries the real snapshot.
-                s.toast(format!("Joined world '{}'", w.world));
+                self.online_on_welcome(s);
+                match &s.online.target {
+                    Some(Target::Own | Target::Code(_)) => {
+                        let name = s.online.world_name(&w.world);
+                        s.toast(format!("Joined: {name}"));
+                    }
+                    _ => s.toast(format!("Joined world '{}'", w.world)),
+                }
                 self.store_on_welcome(s, w.store, w.who, w.proof.as_deref());
                 self.market_on_welcome(s);
+            }
+            ServerMsg::Rejected(coop_protocol::RejectReason::Removed) if s.my_id.is_some() => {
+                // In the middle of a game: it goes on without the others.
+                godot_print!("[net] removed by the host");
+                self.go_offline(s);
+                self.online_on_lost(s, true);
             }
             ServerMsg::Rejected(reason) => {
                 godot_print!("[net] rejected: {reason:?}");
                 let password = matches!(reason, coop_protocol::RejectReason::Password { .. });
                 // Back to the connect screen with the reason (not a session that carries on
                 // offline under a "connection lost" toast: the server closes the socket next).
-                s.server_url = None;
+                let target = s.online.target.take().unwrap_or(Target::Own);
                 s.net = None;
-                self.net_refusal = Some((refusal(reason), password));
+                let text = online::refusal(reason, &target, &s.online.host);
+                self.net_refusal = Some((text, password));
                 self.rpg.quit_requested = true;
             }
             ServerMsg::PlayerJoined(info) => {
@@ -2067,17 +2117,16 @@ impl Game {
     /// Connection line for the HUD.
     fn net_line(s: &Session) -> NetLine {
         match (&s.net, s.my_id) {
-            (None, _) if s.server_url.is_some() => NetLine::Offline,
+            (None, _) if s.online.target.is_some() => NetLine::Offline,
             (None, _) => NetLine::Solo,
             (Some(_), None) => NetLine::Connecting(
-                s.server_url
-                    .as_deref()
-                    .unwrap_or("?")
-                    .trim_start_matches("ws://")
-                    .to_owned(),
+                s.online
+                    .target
+                    .as_ref()
+                    .map_or_else(|| "?".into(), Target::on_the_hud),
             ),
             (Some(_), Some(_)) => NetLine::Online {
-                world: s.world_code.clone(),
+                world: s.online.world_name(&s.world_code),
                 players: s.zone.party.len().max(s.remotes.len() + 1),
                 host: s.is_authority(),
             },

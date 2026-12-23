@@ -63,6 +63,7 @@ pub mod monkey;
 pub mod movement;
 pub mod music;
 pub mod nameplates;
+pub mod online;
 pub mod options;
 pub mod osk;
 pub mod outfit;

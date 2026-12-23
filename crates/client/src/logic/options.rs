@@ -13,6 +13,14 @@ pub struct LaunchOptions {
     /// Connect immediately to this server URL (skips the menu).
     pub connect: Option<String>,
     pub world: Option<String>,
+    /// Host our world online at once (docs/HOST_ONLINE.md).
+    pub host_online: bool,
+    /// Join a friend's world at once: with this code, or with the one in this file as soon as it
+    /// is there (tests: the code is never logged, so a second game reads it from the first).
+    pub join_code: Option<String>,
+    pub join_code_file: Option<String>,
+    /// Testing: write the code of the world we host here whenever there is a new one.
+    pub host_code_file: Option<String>,
     pub name: Option<String>,
     /// Start solo immediately (skips the menu).
     pub solo: bool,
@@ -148,10 +156,16 @@ fn list(val: Option<String>) -> Vec<String> {
 }
 
 impl LaunchOptions {
+    /// Hosting, or joining with a code, skips the menu.
+    pub fn online_at_once(&self) -> bool {
+        self.host_online || self.join_code.is_some() || self.join_code_file.is_some()
+    }
+
     /// Tests and bots expect the title, the flags that start a session never come to it.
     pub fn skips_access_step(&self) -> bool {
         self.no_access_step
             || self.connect.is_some()
+            || self.online_at_once()
             || self.solo
             || self.bot
             || self.customise
@@ -179,6 +193,10 @@ impl LaunchOptions {
             match key {
                 "--connect" => o.connect = val.filter(|v| !v.is_empty()),
                 "--world" => o.world = val,
+                "--host-online" => o.host_online = true,
+                "--join-code" => o.join_code = val.filter(|v| !v.is_empty()),
+                "--join-code-file" => o.join_code_file = val.filter(|v| !v.is_empty()),
+                "--host-code-file" => o.host_code_file = val.filter(|v| !v.is_empty()),
                 "--name" => o.name = val,
                 "--profile" => o.profile = val.filter(|v| !v.is_empty()),
                 "--solo" => o.solo = true,
@@ -275,6 +293,7 @@ impl LaunchOptions {
         self.name.is_some()
             || self.solo
             || self.connect.is_some()
+            || self.online_at_once()
             || self.customise
             || self.bot
             || self.rpg_selftest
@@ -286,19 +305,24 @@ impl LaunchOptions {
         !self.ready_made() && !self.frontend_test && self.console.is_none() && self.exec.is_none()
     }
 
+    /// `_<profile>`, as it is part of file names; empty without one.
+    fn profile_suffix(&self) -> String {
+        let fits = |c: &char| c.is_ascii_alphanumeric() || *c == '_' || *c == '-';
+        let p = self.profile.as_ref();
+        p.map_or(String::new(), |p| {
+            let p: String = p.chars().filter(fits).take(32).collect();
+            format!("_{p}")
+        })
+    }
+
     /// File name of the character save for this profile.
     pub fn save_file_name(&self) -> String {
-        match &self.profile {
-            Some(p) => {
-                let p: String = p
-                    .chars()
-                    .filter(|c| c.is_ascii_alphanumeric() || *c == '_' || *c == '-')
-                    .take(32)
-                    .collect();
-                format!("character_{p}.json")
-            }
-            None => "character.json".to_owned(),
-        }
+        format!("character{}.json", self.profile_suffix())
+    }
+
+    /// The folder of the worlds this profile hosts online (docs/HOST_ONLINE.md).
+    pub fn hosted_worlds(&self) -> String {
+        format!("hosted_worlds{}", self.profile_suffix())
     }
 }
 
@@ -384,9 +408,14 @@ mod tests {
         assert_eq!(o.name.as_deref(), Some("Ada"));
         assert!(o.bot && !o.solo);
         assert_eq!(o.save_file_name(), "character_ab.json");
+        assert_eq!(o.hosted_worlds(), "hosted_worlds_ab");
+        assert_eq!(LaunchOptions::default().hosted_worlds(), "hosted_worlds");
         for skips in [
             "--solo",
             "--connect=h:1",
+            "--host-online",
+            "--join-code=7K3M-QX9D",
+            "--join-code-file=/tmp/code",
             "--name=Ada",
             "--customise",
             "--bot",

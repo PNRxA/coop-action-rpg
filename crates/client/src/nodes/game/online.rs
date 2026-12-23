@@ -1,0 +1,794 @@
+//! Hosting online and joining with a code, in the running game (docs/HOST_ONLINE.md): keeps our
+//! server (`crate::host`) and the tunnels (`crate::tunnel`), and ends them in the right order. The
+//! way into a world is `game/joining.rs`; what is said is `logic/online.rs`.
+//!
+//! For the screens:
+//! - before a game: [`Game::online_address`] (are the two ways offered?), [`Game::online_host`],
+//!   [`Game::online_join`], and [`Game::online_failed`] with the reason in `fe.join_error`;
+//! - the host: [`Game::online_view`] for the hosting window, `online_new_code`, `online_remove`,
+//!   `online_set_open`, `online_set_seats`, `online_allow_dev`, `online_retry`, `online_stop`;
+//! - in play: [`Game::online_again`] with `online_go_again` (pause menu), `online_silence`, and
+//!   `s.online` (how we got here, whose world it is, why it is over).
+//!
+//! Join codes and the addresses of tunnels are never logged (`Session::toast` logs).
+
+use std::path::{Path, PathBuf};
+use std::sync::mpsc::{self, TryRecvError};
+use std::thread::JoinHandle;
+use std::time::{Duration, Instant};
+
+use coop_protocol::{Binding, PlayerId, RejectReason};
+use godot::prelude::*;
+
+use super::{Game, Session};
+use crate::host::{HostError, HostPlan, Hosted};
+use crate::logic::online::{
+    self, Address, Again, Line, Link, Over, Removal, Route, Row, Rows, Target, Trip, Trouble, Typed,
+};
+use crate::logic::world_page;
+use crate::net::Goodbye;
+use crate::nodes::prefs;
+use crate::tunnel::{self, Doorkeeper, PeerKey, Tunnels};
+
+/// The one hosted world of a profile. (The number leaves room for more.)
+const WORLD: &str = "1";
+/// How long our goodbye to a server may hold up what comes next.
+const GOODBYE: Duration = Duration::from_millis(300);
+/// How long quitting waits for our server, and then for the tunnels' goodbyes.
+const QUIT_SERVER: Duration = Duration::from_secs(2);
+const QUIT_TUNNELS: Duration = Duration::from_millis(500);
+/// Between our server telling a removed guest why and the end of their tunnel.
+const LAST_WORDS: Duration = Duration::from_millis(400);
+/// How often the list of guests is made anew.
+const ROWS_SECS: f32 = 0.5;
+/// How long `--join-code-file` waits for the file.
+const CODE_FILE_SECS: u64 = 120;
+
+/// All of it that outlives a session.
+#[derive(Default)]
+pub(super) struct Online {
+    tunnels: Tunnels,
+    /// The world we host.
+    hosting: Option<Hosting>,
+    /// Our server while it starts.
+    opening: Option<Opening>,
+    /// A thread that ends an earlier server; the next one waits for it.
+    closing: Option<JoinHandle<()>>,
+    /// The way to the friend's world we play in or are getting into.
+    way: Option<tunnel::Joining>,
+    /// The last connection, while it says goodbye.
+    leaving: Option<Goodbye>,
+    /// What the last way into a world failed at.
+    failed: Option<Failed>,
+    /// `--join-code-file`: since when we look for it.
+    code_file: Option<(PathBuf, Instant)>,
+}
+
+/// The world we host.
+struct Hosting {
+    hosted: Hosted,
+    keeper: Doorkeeper,
+    /// Online: from the host's own welcome on. `Err`: it could not even be tried.
+    line: Option<Result<tunnel::Hosting, Trouble>>,
+    told: Line,
+    /// The code the feed told last (to tell of a new one).
+    told_code: Option<String>,
+    seats: usize,
+    /// Whether anything is kept.
+    kept: bool,
+    makes_rows: Rows<PeerKey>,
+    rows: Vec<Row<PeerKey>>,
+    rows_t: f32,
+    /// Tunnels to be cut.
+    kicks: Vec<(Instant, PeerKey)>,
+}
+
+type Opened = Result<(Hosted, Doorkeeper), HostError>;
+
+struct Opening {
+    result: mpsc::Receiver<Opened>,
+    thread: JoinHandle<()>,
+    seats: usize,
+    kept: bool,
+}
+
+/// How a session got to its server, and how that ended.
+#[derive(Default)]
+pub(super) struct Here {
+    /// `None`: solo.
+    pub target: Option<Target>,
+    /// Whose world it is, if they told.
+    pub host: String,
+    /// Why we are not in it any more, once it is known.
+    pub over: Option<Over>,
+    /// The connection is gone since then, and the tunnel may still say why.
+    gone: Option<Instant>,
+}
+
+impl Here {
+    /// The way there has closed while we set out.
+    pub(super) fn lost_now(&mut self) {
+        self.gone = Some(Instant::now());
+    }
+
+    /// The world's name for the player.
+    pub(super) fn world_name(&self, code: &str) -> String {
+        match &self.target {
+            Some(t) => t.world_name(code, &self.host),
+            None => code.to_owned(),
+        }
+    }
+}
+
+/// What a failed try leaves for the screen it goes back to.
+#[derive(Clone)]
+pub(super) struct Failed {
+    pub trip: Trip,
+    /// The server has many worlds: one has to be named.
+    pub asks_world: bool,
+    /// The folder takes no files: `online_host(false)` hosts without keeping the world.
+    pub cant_keep: bool,
+}
+
+/// What the hosting window shows.
+pub(super) struct HostView {
+    pub line: Line,
+    /// `None` while there is none that lets anybody in.
+    pub code: Option<String>,
+    /// New guests may come in.
+    pub open: bool,
+    pub rows: Vec<Row<PeerKey>>,
+    pub seats: usize,
+    /// The world is kept for another day.
+    pub kept: bool,
+}
+
+// ---- Before a game ----
+
+impl Game {
+    /// Where codes come from. The two ways are offered if `.offered()`.
+    pub(super) fn online_address(&self) -> Address {
+        let env = std::env::var(online::ENV).ok();
+        let setting = prefs::get().online.server;
+        online::server_address(env.as_deref(), &setting, online::BUILT_IN)
+    }
+
+    /// Hosts our world and goes into it; online it goes from there. `keep: false`: without
+    /// keeping it, when [`Failed::cant_keep`] said that it can't be.
+    pub(super) fn online_host(&mut self, keep: bool) {
+        if self.session.is_some() {
+            return;
+        }
+        self.begin_host(keep);
+    }
+
+    /// Joins with a code, as typed. `world`: which one (`code#password`), when a server with many
+    /// has asked for it, else empty. `Err`: what is wrong with the code, without asking anybody.
+    pub(super) fn online_join(&mut self, typed: &str, world: &str) -> Result<(), String> {
+        match online::read_code(typed) {
+            Typed::Code(code) => {
+                self.begin_join(Trip {
+                    target: Target::Code(code),
+                    world: world.trim().to_owned(),
+                });
+                Ok(())
+            }
+            Typed::Address(_) => Err("That is a server address.".into()),
+            Typed::Nothing(why) => Err(why.into()),
+        }
+    }
+
+    /// What the last try to get into a world failed at (its reason is `fe.join_error`).
+    pub(super) fn online_failed(&self) -> Option<&Failed> {
+        self.online.failed.as_ref()
+    }
+
+    pub(super) fn online_note_failed(&mut self, failed: Option<Failed>) {
+        self.online.failed = failed;
+    }
+
+    /// `--host-online`, `--join-code`, `--join-code-file`: whether one of them took over.
+    pub(super) fn online_launch(&mut self) -> bool {
+        if self.opts.host_online {
+            self.online_host(true);
+        } else if let Some(code) = self.opts.join_code.clone() {
+            self.online_launch_join(&code);
+        } else if let Some(file) = self.opts.join_code_file.clone() {
+            self.online.code_file = Some((file.into(), Instant::now()));
+            self.show_menu();
+        } else {
+            return false;
+        }
+        true
+    }
+
+    fn online_launch_join(&mut self, code: &str) {
+        let world = self.opts.world.clone().unwrap_or_default();
+        if let Err(why) = self.online_join(code, &world) {
+            self.join_failed(why);
+        }
+    }
+
+    fn online_look_for_code(&mut self) {
+        let Some((file, since)) = &self.online.code_file else {
+            return;
+        };
+        let code = std::fs::read_to_string(file).unwrap_or_default();
+        if !code.trim().is_empty() {
+            self.online.code_file = None;
+            self.online_launch_join(&code);
+        } else if since.elapsed().as_secs() > CODE_FILE_SECS {
+            self.online.code_file = None;
+            self.join_failed("There is no code in the file of --join-code-file".into());
+        }
+    }
+}
+
+// ---- Our server and the ways out ----
+
+impl Game {
+    /// Starts our server on a thread of its own ([`Self::online_opened`] says when it runs).
+    pub(super) fn online_open(&mut self, keep: bool) -> Result<(), Trouble> {
+        // (First of all: it says if online play is not set up, and from then on our library stays
+        // loaded until the program ends, whatever still runs in it.)
+        let address = self.online_address();
+        self.online.tunnels.prepare(address.get()?)?;
+        self.online_close();
+        let folder = keep.then(|| {
+            let user = godot::classes::ProjectSettings::singleton()
+                .globalize_path("user://")
+                .to_string();
+            let worlds = PathBuf::from(user).join(self.opts.hosted_worlds());
+            worlds.join(WORLD)
+        });
+        let seats = usize::from(prefs::get().online.seats);
+        let keeper = Doorkeeper::default();
+        let plan = HostPlan {
+            folder,
+            host: self.character.name.clone(),
+            key: self.player_key(),
+            seats,
+            keeper: keeper.clone(),
+        };
+        let before = self.online.closing.take();
+        let (tell, result) = mpsc::channel();
+        let run = move || {
+            // (The one before has the same folder.)
+            if let Some(t) = before {
+                t.join().ok();
+            }
+            let hosted = Hosted::start(plan).map(|h| (h, keeper));
+            if let Err(mpsc::SendError(Ok((hosted, _)))) = tell.send(hosted) {
+                // Cancelled meanwhile.
+                hosted.stop().wait(Duration::from_secs(60));
+            }
+        };
+        let thread = std::thread::Builder::new()
+            .name("coop-host-open".into())
+            .spawn(run)
+            .map_err(|e| Trouble::Here(e.to_string()))?;
+        self.online.opening = Some(Opening {
+            result,
+            thread,
+            seats,
+            kept: keep,
+        });
+        Ok(())
+    }
+
+    /// Whether the server that was being opened runs. `None`: not yet.
+    pub(super) fn online_opened(&mut self) -> Option<Result<(), HostError>> {
+        let o = self.online.opening.as_ref()?;
+        let opened = match o.result.try_recv() {
+            Ok(r) => r,
+            Err(TryRecvError::Empty) => return None,
+            Err(TryRecvError::Disconnected) => {
+                Err(HostError::Other("the server did not start".into()))
+            }
+        };
+        let o = self.online.opening.take()?;
+        Some(opened.map(|(hosted, keeper)| {
+            godot_print!("[online] our server runs (kept: {})", o.kept);
+            self.online.hosting = Some(Hosting {
+                hosted,
+                keeper,
+                line: None,
+                told: Line::Starting,
+                told_code: None,
+                seats: o.seats,
+                kept: o.kept,
+                makes_rows: Rows::default(),
+                rows: Vec::new(),
+                rows_t: 0.0,
+                kicks: Vec::new(),
+            });
+        }))
+    }
+
+    /// Stops our server, if there is one, on a thread that nobody waits for but the next one and
+    /// quitting: the guests get its goodbye and the world is written, then the tunnels go.
+    pub(super) fn online_close(&mut self) {
+        if let Some(o) = self.online.opening.take() {
+            // (Its thread sees that nobody wants the server any more.)
+            drop(o.result);
+            self.online.closing = Some(o.thread);
+        }
+        let Some(h) = self.online.hosting.take() else {
+            return;
+        };
+        godot_print!("[online] our server stops");
+        let leaving = self.online.leaving.take();
+        let run = move || {
+            if let Some(g) = leaving {
+                g.wait(GOODBYE);
+            }
+            let stopping = h.hosted.stop();
+            stopping.wait(Duration::from_secs(5));
+            drop(h.line);
+            // (A slow disk.)
+            stopping.wait(Duration::from_secs(60));
+        };
+        // (No thread: then it was dropped with all that is in it, which stops it as well.)
+        self.online.closing = std::thread::Builder::new()
+            .name("coop-host-close".into())
+            .spawn(run)
+            .ok();
+    }
+
+    /// Asks for the way to a friend's game.
+    pub(super) fn online_seek(&mut self, code: &str) -> Result<(), Trouble> {
+        let address = self.online_address();
+        let hide = prefs::get().online.hide_address;
+        // (The old way first: dropped, it is closed.)
+        self.online.way = None;
+        let way = self.online.tunnels.join(address.get()?, code, hide)?;
+        self.online.way = Some(way);
+        Ok(())
+    }
+
+    /// How it goes with that way.
+    pub(super) fn online_link(&self) -> Option<Link> {
+        self.online.way.as_ref().map(tunnel::Joining::link)
+    }
+
+    /// Where to connect to for `target`, and what to sign there. `None`: that way is not open, or
+    /// the host has proven nothing: then nothing is said to anybody.
+    pub(super) fn online_way_in(&self, target: &Target) -> Option<(String, Binding)> {
+        match target {
+            Target::Address(url) => Some((url.clone(), Binding::none())),
+            Target::Own => {
+                let h = self.online.hosting.as_ref()?;
+                let up = h.hosted.ended().is_none();
+                up.then(|| (h.hosted.own_url(), Binding::none()))
+            }
+            Target::Code(_) => self.online.way.as_ref()?.way_in(),
+        }
+    }
+
+    /// The code of the world we host.
+    pub(super) fn online_own_world(&self) -> Option<String> {
+        let h = self.online.hosting.as_ref()?;
+        Some(h.hosted.world().to_owned())
+    }
+
+    /// Nobody plays in a world by code any more, ours or a friend's: before the menu, and when a
+    /// way in is given up.
+    pub(super) fn online_leave(&mut self) {
+        self.online_close();
+        self.online.way = None;
+    }
+
+    /// A session's connection has been let go of; who ends our server next waits for its goodbye.
+    pub(super) fn online_let_go(&mut self, net: Option<crate::net::NetClient>) {
+        self.online.leaving = net.map(crate::net::NetClient::goodbye);
+    }
+
+    /// The program ends (everything is saved): says goodbye everywhere, for a few seconds at most.
+    pub(super) fn online_quit(&mut self) {
+        let net = self.session.as_mut().and_then(|s| s.net.take());
+        if net.is_some() {
+            self.online_let_go(net);
+        }
+        let o = &mut self.online;
+        if o.hosting.is_none()
+            && let Some(g) = o.leaving.take()
+        {
+            g.wait(GOODBYE);
+        }
+        self.online_close();
+        let end = Instant::now() + QUIT_SERVER;
+        while let Some(t) = &self.online.closing
+            && !t.is_finished()
+            && Instant::now() < end
+        {
+            std::thread::sleep(Duration::from_millis(2));
+        }
+        self.online.way = None;
+        self.online.tunnels.shut_down(QUIT_TUNNELS);
+    }
+}
+
+// ---- In play ----
+
+impl Game {
+    /// What a session that sets out for `trip` knows of its world, and the world as it is typed:
+    /// with its real code, once that has been told, so that a Reconnect names it.
+    pub(super) fn online_here(
+        &self,
+        trip: Option<&Trip>,
+        made: Option<&super::joining::Welcomed>,
+    ) -> (Here, String) {
+        let Some(trip) = trip else {
+            return Default::default();
+        };
+        let told = match (&trip.target, made) {
+            (Target::Address(_), _) => None,
+            (_, Some(m)) => Some(m.world.clone()),
+            (Target::Own, None) => self.online_own_world(),
+            (Target::Code(_), None) => None,
+        };
+        let world = match (told, world_page::password_of(&trip.world)) {
+            (None, _) => trip.world.clone(),
+            (Some(code), None) => code,
+            (Some(code), Some(p)) => format!("{code}#{p}"),
+        };
+        let here = Here {
+            target: Some(trip.target.clone()),
+            host: made.map(|m| m.host.clone()).unwrap_or_default(),
+            ..Default::default()
+        };
+        (here, world)
+    }
+
+    /// Once more to a world whose session has just ended: at once if the way there still stands,
+    /// else from the start.
+    pub(super) fn travel_again(&mut self, trip: Trip) {
+        match &trip.target {
+            Target::Own => self.online.way = None,
+            Target::Code(_) => self.online_close(),
+            Target::Address(_) => self.online_leave(),
+        }
+        if self.online_way_in(&trip.target).is_some() {
+            self.start_session(Some(trip));
+        } else {
+            self.begin_join(trip);
+        }
+    }
+
+    /// The server has let us in.
+    pub(super) fn online_on_welcome(&mut self, s: &mut Session) {
+        s.online.over = None;
+        s.online.gone = None;
+        if s.online.target == Some(Target::Own) {
+            // The world is made and we are its founder: now friends may come.
+            self.online_go_online();
+        }
+    }
+
+    /// Puts our world online, unless it is.
+    fn online_go_online(&mut self) {
+        let address = self.online_address();
+        let hide = prefs::get().online.hide_address;
+        let Some(h) = &mut self.online.hosting else {
+            return;
+        };
+        if matches!(h.line, Some(Ok(_))) {
+            return;
+        }
+        let door = h.hosted.guest_door();
+        let tunnels = &mut self.online.tunnels;
+        let line = address
+            .get()
+            .map(str::to_owned)
+            .and_then(|a| tunnels.host(&a, door, h.seats, hide, &h.keeper));
+        godot_print!("[online] going online");
+        h.told = Line::Starting;
+        h.told_code = None;
+        h.line = Some(line);
+    }
+
+    /// Every frame, also without a session.
+    pub(super) fn online_tick(&mut self, dt: f32) {
+        self.online_look_for_code();
+        let mut news = None;
+        let mut stopped = None;
+        if let Some(h) = &mut self.online.hosting {
+            news = h.tick(dt, self.opts.host_code_file.as_deref());
+            stopped = h.hosted.ended();
+        }
+        if let Some(why) = stopped {
+            // By itself: nobody told it to.
+            godot_warn!("[online] our server has ended: {why}");
+            self.online_close();
+        }
+        let Some(mut s) = self.session.take() else {
+            return;
+        };
+        if let Some(text) = news {
+            // (Not logged: there may be a code in it.)
+            s.rpg.hud.message(&text);
+        }
+        self.online_verdict(&mut s);
+        self.session = Some(s);
+    }
+
+    /// The connection is gone, and with it the world. (By address it is said at once.)
+    pub(super) fn online_on_lost(&mut self, s: &mut Session, removed: bool) {
+        s.online.gone = Some(Instant::now());
+        if removed {
+            s.online.over = Some(Over::Removed);
+        }
+        self.online_verdict(s);
+    }
+
+    /// Says why the world is gone as soon as that is known.
+    fn online_verdict(&mut self, s: &mut Session) {
+        let Some(gone) = s.online.gone else { return };
+        let removed = s.online.over == Some(Over::Removed);
+        let over = match &s.online.target {
+            Some(Target::Own) if self.online.hosting.is_none() => Some(Over::OwnStopped),
+            Some(Target::Own) => online::verdict(removed, None, gone.elapsed()),
+            Some(Target::Code(_)) => {
+                online::verdict(removed, self.online_link().as_ref(), gone.elapsed())
+            }
+            _ => None,
+        };
+        let Some(over) = over else { return };
+        s.online.gone = None;
+        godot_print!("[online] over: {over:?}");
+        let mut text = over.text(&s.online.host);
+        if let Some(a) = over.again() {
+            let menu = prefs::key_label("menu");
+            text.push_str(&format!(" {menu} -> {}", a.label()));
+        } else {
+            // (They need not look at our computer any longer.)
+            self.online.way = None;
+        }
+        s.toast(text);
+        s.online.over = Some(over);
+    }
+
+    /// What the pause menu offers to somebody whose server is gone.
+    pub(super) fn online_again(s: &Session) -> Option<Again> {
+        if s.net.is_some() {
+            return None;
+        }
+        match s.online.target.as_ref()? {
+            Target::Address(_) => Some(Again::Reconnect),
+            Target::Own | Target::Code(_) => s.online.over.as_ref()?.again(),
+        }
+    }
+
+    /// "No answer from Ada's computer...", while that is so.
+    pub(super) fn online_silence(s: &Session) -> Option<String> {
+        s.my_id?;
+        online::silence(&s.online.host, s.net.as_ref()?.unheard()?)
+    }
+
+    /// How the packets travel to the friend whose world we are in.
+    pub(super) fn online_route(&self) -> Option<(Route, Duration)> {
+        match self.online_link()? {
+            Link::Up { route, ping } => Some((route, ping)),
+            _ => None,
+        }
+    }
+
+    /// Where a program on this computer reaches the session's server (developer tools).
+    pub(super) fn online_url_for_bots(&self, target: &Target) -> Option<String> {
+        match target {
+            // (A friend's world is none of our testing grounds.)
+            Target::Code(_) => None,
+            t => self.online_way_in(t).map(|(url, _)| url),
+        }
+    }
+}
+
+// ---- The host ----
+
+impl Hosting {
+    fn up(&self) -> Option<&tunnel::Hosting> {
+        self.line.as_ref()?.as_ref().ok()
+    }
+
+    fn state(&self) -> Line {
+        match &self.line {
+            None => Line::Starting,
+            Some(Ok(l)) => l.line(),
+            Some(Err(t)) => Line::Failed(t.clone()),
+        }
+    }
+
+    /// What the feed has to say now.
+    fn tick(&mut self, dt: f32, code_file: Option<&Path>) -> Option<String> {
+        let now = Instant::now();
+        let due = |k: &(Instant, PeerKey)| k.0 <= now;
+        for (_, key) in self.kicks.extract_if(.., |k| due(k)).collect::<Vec<_>>() {
+            if let Some(l) = self.up() {
+                l.kick(key);
+            }
+        }
+        self.rows_t -= dt;
+        if self.rows_t <= 0.0 {
+            self.rows_t = ROWS_SECS;
+            self.make_rows(now);
+        }
+        let state = self.state();
+        let same = std::mem::discriminant(&state) == std::mem::discriminant(&self.told);
+        let code = self.up().and_then(tunnel::Hosting::code);
+        let new_code = state == Line::Online && code != self.told_code;
+        if same && !new_code {
+            return None;
+        }
+        // (Trouble has nothing in it that nobody may see.)
+        godot_print!("[online] {state:?}");
+        self.told = state;
+        if new_code {
+            self.told_code = code;
+            if let (Some(file), Some(code)) = (code_file, &self.told_code) {
+                // (Whole or not at all: the other game looks every frame.)
+                if let Err(e) = crate::logic::savefile::write_atomic(file, code) {
+                    godot_warn!("[online] --host-code-file: {e}");
+                }
+            }
+        }
+        self.told.news(self.told_code.as_deref())
+    }
+
+    fn make_rows(&mut self, now: Instant) {
+        let guests = self.hosted.control().guests();
+        let players: Vec<_> = guests
+            .into_iter()
+            .map(|g| (g.id, g.name, self.keeper.tunnel(g.from)))
+            .collect();
+        let peers = self.up().map(tunnel::Hosting::peers).unwrap_or_default();
+        self.rows = self.makes_rows.update(&players, &peers, now);
+    }
+
+    fn new_code(&self) -> Result<(), Trouble> {
+        self.up().map_or(Err(Trouble::HostGone), |l| l.new_code())
+    }
+}
+
+impl Game {
+    /// For the hosting window; `None`: we don't host.
+    pub(super) fn online_view(&self) -> Option<HostView> {
+        let h = self.online.hosting.as_ref()?;
+        Some(HostView {
+            line: h.state(),
+            code: h.up().and_then(tunnel::Hosting::code),
+            open: h.up().is_none_or(tunnel::Hosting::is_open),
+            rows: h.rows.clone(),
+            seats: h.seats,
+            kept: h.kept,
+        })
+    }
+
+    /// Asks for another code: from now on the old one lets nobody in, and who is in plays on.
+    pub(super) fn online_new_code(&mut self) -> Result<(), Trouble> {
+        let h = self.online.hosting.as_ref();
+        h.map_or(Err(Trouble::HostGone), Hosting::new_code)
+    }
+
+    /// Removes who is behind a row of the window; with `new_code` they can't come back either.
+    /// Our server tells them, then their tunnel is cut.
+    pub(super) fn online_remove(&mut self, row: &Row<PeerKey>, new_code: bool) -> Option<Removal> {
+        let h = self.online.hosting.as_mut()?;
+        // (The code before anything else: nobody comes back with the old one meanwhile.)
+        let removal = match new_code.then(|| h.new_code()) {
+            None => Removal::CanComeBack,
+            Some(Ok(())) => Removal::NewCode,
+            Some(Err(t)) => {
+                godot_print!("[online] no new code: {t:?}");
+                Removal::CodeStays
+            }
+        };
+        // (Also those who came through that tunnel since the row was made.)
+        let now_there = h.hosted.control().guests();
+        let behind = now_there.iter().filter(|g| {
+            let theirs = row.tunnel.is_some() && h.keeper.tunnel(g.from) == row.tunnel;
+            theirs || row.players.iter().any(|(id, _)| *id == g.id)
+        });
+        let ids: Vec<PlayerId> = behind.map(|g| g.id).collect();
+        for id in &ids {
+            h.hosted.control().remove(*id);
+        }
+        godot_print!("[online] removed {ids:?}: {removal:?}");
+        if let Some(key) = row.tunnel {
+            let wait = if ids.is_empty() {
+                Duration::ZERO
+            } else {
+                LAST_WORDS
+            };
+            h.kicks.push((Instant::now() + wait, key));
+        }
+        h.rows_t = 0.0;
+        Some(removal)
+    }
+
+    /// Whether anybody new gets in. (While it is closed, who loses the connection can't come back.)
+    pub(super) fn online_set_open(&mut self, open: bool) {
+        if let Some(l) = self.online.hosting.as_ref().and_then(Hosting::up) {
+            l.set_open(open);
+        }
+    }
+
+    /// Friends at once, for this world and the next ones. Not while somebody is in (`false`).
+    pub(super) fn online_set_seats(&mut self, seats: u8) -> bool {
+        let seats = seats.clamp(1, online::MAX_SEATS);
+        if let Some(h) = &mut self.online.hosting {
+            if !h.hosted.control().guests().is_empty() {
+                return false;
+            }
+            let n = usize::from(seats);
+            if n > h.seats && h.line.is_some() {
+                // (The tunnels have a limit of their own, set when we went online: once more,
+                // with a new code.)
+                h.line = None;
+            }
+            h.seats = n;
+            h.hosted.control().set_seats(n);
+        }
+        prefs::update(|p| p.online.seats = seats);
+        if self.online.hosting.as_ref().is_some_and(|h| h.line.is_none())
+            && self.session.as_ref().is_some_and(|s| s.my_id.is_some())
+        {
+            self.online_go_online();
+        }
+        true
+    }
+
+    /// Whether the guests' developer commands count. (Not at first.)
+    pub(super) fn online_allow_dev(&mut self, on: bool) {
+        if let Some(h) = &self.online.hosting {
+            h.hosted.control().allow_dev(on);
+        }
+    }
+
+    /// *Try again*, once the line has failed.
+    pub(super) fn online_retry(&mut self) {
+        if let Some(h) = &mut self.online.hosting
+            && matches!(h.state(), Line::Failed(_))
+        {
+            h.line = None;
+            self.online_go_online();
+        }
+    }
+
+    /// *Stop hosting*: we play on alone, where we are.
+    pub(super) fn online_stop(&mut self) {
+        let Some(mut s) = self.session.take() else {
+            return self.online_leave();
+        };
+        if s.online.target == Some(Target::Own) {
+            self.save_character();
+            let net = s.net.take();
+            self.online_let_go(net);
+            self.go_offline(&mut s);
+            s.online = Here::default();
+            s.toast("Your world is closed. You play on alone");
+        }
+        self.session = Some(s);
+        self.online_leave();
+    }
+}
+
+/// What the player reads when a server refused them, who came by `target` to a world of `host`.
+pub(super) fn refusal(reason: RejectReason, target: &Target, host: &str) -> String {
+    if !matches!(target, Target::Code(_)) {
+        return super::refusal(reason);
+    }
+    match reason {
+        RejectReason::VersionMismatch { server } => {
+            online::friend_version(Some(server), coop_protocol::PROTOCOL_VERSION)
+        }
+        RejectReason::ServerFull => Trouble::HostFull.text(host),
+        RejectReason::Removed => Trouble::Kicked.text(host),
+        // The key at the other end of the tunnel is not the one of the game that answered.
+        RejectReason::WrongWay => format!(
+            "You were not let in: this may not be the way to {} world. Ask for the code again.",
+            online::whose(host)
+        ),
+        RejectReason::NotJoined => format!("{} game refused the join.", online::their(host)),
+        r => super::refusal(r),
+    }
+}
