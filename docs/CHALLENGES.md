@@ -157,7 +157,7 @@ What `logic/exploits.rs` holds the pay to, at Combat 1, 10, 25 and 50:
 | *Wick-Trimmer* | title | 80 | 60 |
 | *the Everlit* | title | 200 | 150 |
 | Pocket Almanac | look (hip) | 100 | 75 |
-| Glintglass Visor | look (headgear) | 150 | 112 |
+| Glintglass Brim | look (headgear) | 150 | 112 |
 | Tallykeeper's Mantle | look (cape) | 180 | 135 |
 | Tally Lamp | badge | 90 | 67 |
 | Glintworked | title style | 120 | 90 |

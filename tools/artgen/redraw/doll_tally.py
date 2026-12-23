@@ -18,13 +18,13 @@ from redraw.doll_kit import SECONDARY, TRIM, Art, edge
 
 # --- on the head -----------------------------------------------------------------------------
 # An eyeshade like a clerk's, its peak three leaded panes of lamp glass on a brass rim.
-VISOR_BAND = Art("""
+BRIM_BAND = Art("""
 ......4445....
 .4444444444...
 33344444444...
 3333..........
 """, 7, 7)
-VISOR_PEAK = Art("""
+BRIM_PEAK = Art("""
 ..EEEF........
 .EE*EbFFFF....
 4D**DbE*EbFF..
@@ -33,7 +33,7 @@ VISOR_PEAK = Art("""
 ......444bCDD5
 .........34445
 """, 0, 8)
-VISOR_TAILS = Art("""
+BRIM_TAILS = Art("""
 ...cdd
 ..cddd
 .ccd..
@@ -106,6 +106,6 @@ ALMANAC = """
 ROWS = {
     "cape": [("Tallykeeper's Mantle", tally_mantle)],
     "hip": [("Pocket Almanac", W.closed(W.hanging(ALMANAC, drop=1, cord="CC")))],
-    "headgear": [("Glintglass Visor", H.hat(VISOR_BAND, [VISOR_PEAK],
-                                            under=[(VISOR_TAILS, H.fall(-4))]), "keep")],
+    "headgear": [("Glintglass Brim", H.hat(BRIM_BAND, [BRIM_PEAK],
+                                           under=[(BRIM_TAILS, H.fall(-4))]), "keep")],
 }

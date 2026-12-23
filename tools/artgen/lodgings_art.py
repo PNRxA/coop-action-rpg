@@ -235,7 +235,7 @@ FURNISHINGS = [
     # The challenges' glint shelf.
     ("almanac_board", "Almanac Board", "Wall", 4, 4, "wall", 1, None, None, G, 90,
      "Seven pegs to a week. A lit chip for every night somebody kept the lamp."),
-    ("jar_of_glints", "Jar of Glints", "Lights", 2, 2, "small", 1, None, (190, 236, 208, 1), G, 70,
+    ("jar_of_glints", "Jar of Glints", "Lights", 2, 2, "small", 1, None, (110, 214, 198, 1), G, 70,
      "Loose change of the lamp keepers. It hums if you count it aloud."),
 ]
 

@@ -1607,7 +1607,7 @@ fn the_shop_has_the_pieces_with_art() {
     let want = [
         ("Tally Lamp", 90),
         ("Glintworked", 120),
-        ("Glintglass Visor", 150),
+        ("Glintglass Brim", 150),
         ("Tallykeeper's Mantle", 180),
         ("Pocket Almanac", 100),
         ("Almanac Board", 90),

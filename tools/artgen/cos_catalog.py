@@ -166,7 +166,7 @@ SETS = [
      [("headgear", "Foundry Soot Cap"), ("top", "Foundry Overalls"), ("face_acc", "Neck Scarf")],
      ["cornflower", "rust", "charcoal"]),
     ("tallykeeper", "Tallykeeper", "endgame:challenges",
-     [("headgear", "Glintglass Visor"), ("cape", "Tallykeeper's Mantle"), ("hip", "Pocket Almanac")],
+     [("headgear", "Glintglass Brim"), ("cape", "Tallykeeper's Mantle"), ("hip", "Pocket Almanac")],
      ["straw", "cocoa", "sough_breath"]),
 ]
 
@@ -256,7 +256,7 @@ TRIAL_SHOP = {   # the Lantern Trials' shop (docs/TRIALS.md): price in trial sea
 }
 CHALLENGE_SHOP = {   # the glint shelf of the daily and weekly challenges: price in glints
     ("badge", "tally"): 90, ("hip", "Pocket Almanac"): 100, ("plate", "glintworked"): 120,
-    ("headgear", "Glintglass Visor"): 150, ("cape", "Tallykeeper's Mantle"): 180,
+    ("headgear", "Glintglass Brim"): 150, ("cape", "Tallykeeper's Mantle"): 180,
 }
 QUEST_REWARDS = {
     "kindred_flames": [("headgear", "Lamplighter's Peaked Hat")],

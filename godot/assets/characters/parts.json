@@ -2146,7 +2146,7 @@
         },
         {
           "id": "headgear_50",
-          "name": "Glintglass Visor",
+          "name": "Glintglass Brim",
           "path": "res://assets/characters/headgear/headgear_50.png",
           "slot": "head"
         }
