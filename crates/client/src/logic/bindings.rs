@@ -382,26 +382,6 @@ pub const ACTIONS: &[ActionDef] = &[
         &[Bind::key(keys::ESCAPE)],
         &[Bind::button(pad::START)],
     ),
-    // Developer tools (`nodes/dev_input.rs`). Every pad button is taken: a gamepad opens them
-    // from the pause menu.
-    act(
-        "dev_menu",
-        "Developer menu",
-        false,
-        &[Bind::key(keys::F1)],
-        &[],
-    ),
-    act(
-        "dev_console",
-        "Developer console",
-        false,
-        &[
-            Bind::key(keys::QUOTE_LEFT),
-            Bind::key(keys::F1 + 1),
-            Bind::key(keys::SECTION),
-        ],
-        &[],
-    ),
     // Instruments (docs/INSTRUMENTS.md). Taking one out is an action of play; on a gamepad it is
     // in the emote wheel. The rest count only with an instrument in hand ([`Set::Music`]), so they
     // share their keys with play.
@@ -662,6 +642,26 @@ pub const ACTIONS: &[ActionDef] = &[
         "Record a tune",
         false,
         &[Bind::key(ch('4'))],
+        &[],
+    ),
+    // Developer tools (`nodes/dev_input.rs`). Every pad button is taken: a gamepad opens them
+    // from the pause menu.
+    act(
+        "dev_menu",
+        "Developer menu",
+        false,
+        &[Bind::key(keys::F1)],
+        &[],
+    ),
+    act(
+        "dev_console",
+        "Developer console",
+        false,
+        &[
+            Bind::key(keys::QUOTE_LEFT),
+            Bind::key(keys::F1 + 1),
+            Bind::key(keys::SECTION),
+        ],
         &[],
     ),
 ];

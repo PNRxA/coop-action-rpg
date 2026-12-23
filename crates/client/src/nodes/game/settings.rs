@@ -976,7 +976,12 @@ impl Game {
             let Some(b) = binds.get(d.id) else { continue };
             if set_of(d.id) != set {
                 set = set_of(d.id);
-                rows.add_child(&label("With an instrument in hand", "HeaderLabel"));
+                // (After the notes come the developer tools' two keys.)
+                let head = match set {
+                    Set::Music => "With an instrument in hand",
+                    Set::Play => "Developer tools",
+                };
+                rows.add_child(&label(head, "HeaderLabel"));
             }
             let mut row = hbox(4);
             let mut name = caption(d.label, 112.0);
