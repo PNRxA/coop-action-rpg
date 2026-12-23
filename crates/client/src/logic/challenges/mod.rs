@@ -655,7 +655,54 @@ impl From<Value> for AcctChallenges {
     }
 }
 
+/// A paid slot in the log of moves between the two files (`logic/ledger.rs`):
+/// `daily/<day>/<index>/<by>`.
+fn read_paid(key: &str) -> Option<(bool, u32, u8, &str)> {
+    let mut parts = key.splitn(4, '/');
+    let weekly = match parts.next()? {
+        "daily" => false,
+        "weekly" => true,
+        _ => return None,
+    };
+    let (when, index) = (parts.next()?.parse().ok()?, parts.next()?.parse().ok()?);
+    Some((weekly, when, index, parts.next()?))
+}
+
+impl CharChallenges {
+    /// The account paid this slot to the character: done and settled, also in an older save.
+    pub fn settle_paid(&mut self, key: &str) {
+        let Some((weekly, when, index, _)) = read_paid(key) else {
+            return;
+        };
+        let sets = if weekly {
+            &mut self.weekly
+        } else {
+            &mut self.daily
+        };
+        for s in sets.iter_mut().filter(|s| s.when == when) {
+            for c in s.list.iter_mut().filter(|c| c.index == index) {
+                c.progress = c.goal.count();
+                c.settled = true;
+            }
+        }
+    }
+}
+
 impl AcctChallenges {
+    /// Every paid slot, as [`Self::note_paid`] reads it.
+    pub fn paid(&self) -> impl Iterator<Item = String> + '_ {
+        [("daily", &self.daily), ("weekly", &self.weekly)]
+            .into_iter()
+            .flat_map(|(what, l)| l.iter().map(move |e| (what, e)))
+            .map(|(what, e)| format!("{what}/{}/{}/{}", e.when, e.index, e.by))
+    }
+
+    pub fn note_paid(&mut self, key: &str) {
+        if let Some((weekly, when, index, by)) = read_paid(key) {
+            self.note(weekly, when, index, by);
+        }
+    }
+
     fn ledger(&self, weekly: bool) -> &Vec<Entry> {
         if weekly { &self.weekly } else { &self.daily }
     }

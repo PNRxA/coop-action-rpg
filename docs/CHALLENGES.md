@@ -127,6 +127,11 @@ couldn't be written) is paid when the character is next played. Its set is kept 
 old (16 daily and 16 weekly sets at most, the oldest go first). The page says why it isn't paid.
 The glint shelf sells nothing while the account can't be written.
 
+Pay and purchases change both files (glints, paid slots and most pieces are the account's; coins, the
+material, `settled` and furnishings the character's), so both are moves in the log between them
+([ARCHITECTURE.md](ARCHITECTURE.md#two-files-one-move)): after a crash between the two saves the file
+that is behind gets its side. If either can't be written, both go back to what they were.
+
 Both save fields are defaulted: older saves load with none. In a save from before `settled` the ledger
 decides once more. A goal this build doesn't know (a save
 from a newer one; also a zone it doesn't have) is dropped and its slot picked again.
@@ -255,6 +260,7 @@ piece changes whose turn the weekly reduction is, nothing else. Never take one o
 - Smoke stages: `challenges-solo` (counted and paid once, over a restart and with a second
   character; an account that can't be written; thorns and burning), `challenges-rollover` (the day turns mid-fight), `challenges-coop` (party kills, going
   places together, the friends' bonus), `challenges-kept` (the server dies in mid-challenge),
+  `glint-kill` (killed between the saves of pay and purchases),
   `challenges-mouse` (also clicks while a friend's kills change the page), `challenges-input` (the pages with real keys and a gamepad),
   `prof` (crafts count at once), `music-tunes` (a written tune counts), `ui-audit` (the page, also while a friend plays on).
 - Test hooks: `--challenge-day=N`, `--challenge-turn=SECS`, `--challenge-set=<goal,...>`,

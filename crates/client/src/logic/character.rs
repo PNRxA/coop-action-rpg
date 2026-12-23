@@ -148,6 +148,10 @@ pub struct Character {
     /// Coins of ours in Old Tollbar's box: out of the purse, not lost. Saved with it, so a session that
     /// ends in the middle of the fight, however, costs nothing ([`Character::take_toll_back`]).
     pub toll_held: u32,
+    /// The last moves between this save and the account's. A defaulted field within save v5
+    /// (older saves load with none).
+    #[serde(skip_serializing_if = "crate::logic::ledger::CharLog::is_empty")]
+    pub ledger: crate::logic::ledger::CharLog,
 }
 
 /// Result of using a kit item (Lorestone, movement unlock) from the bag.
@@ -199,6 +203,7 @@ impl Character {
             minis_met: BTreeSet::new(),
             minis_owed: Vec::new(),
             toll_held: 0,
+            ledger: crate::logic::ledger::CharLog::default(),
         };
         for def in [101, 301, 401] {
             let it = Item::new(def, 1);
@@ -611,6 +616,7 @@ impl Character {
     /// Restores invariants after loading (unknown items dropped, ranges clamped).
     pub fn sanitize(&mut self) {
         self.appearance.sanitize();
+        self.ledger.sanitize();
         self.skills.sanitize();
         self.equipment
             .retain(|slot, it| it.def().and_then(|d| d.equip_slot()) == Some(*slot));

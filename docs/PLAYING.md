@@ -141,4 +141,8 @@ Inside it (Godot's `user://`):
 - `settings.json`: settings and bindings.
 - `logs/`: log files.
 
+`characters.lock` beside them is held by the running game: a second one on the same folder says so and asks
+whether to go on, for each keeps its own copy of the shared part and the last to save wins. It is free
+again however the first one ends.
+
 `--profile=x` uses `characters_x/`, `characters_x.account.json` and `settings_x.json` instead.

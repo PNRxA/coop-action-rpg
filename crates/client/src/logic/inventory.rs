@@ -67,6 +67,10 @@ impl Inventory {
         self.slots.get_mut(i).and_then(Option::as_mut)
     }
 
+    pub(super) fn slots_mut(&mut self) -> &mut [Option<Item>] {
+        &mut self.slots
+    }
+
     pub fn iter(&self) -> impl Iterator<Item = (usize, &Item)> {
         self.slots
             .iter()

@@ -166,9 +166,15 @@ impl Game {
             let got = minis::rare_win(self.account(), key, biome, level, &mut s.rng);
             (got, minis::rare_xp(level))
         } else if real {
-            let mut c = std::mem::take(&mut self.character);
-            let got = minis::mini_win(&mut c, self.account(), key, level, &mut s.rng);
-            self.character = c;
+            // (The win is the character's, a title the account's: `logic/ledger.rs`.)
+            let rng = &mut s.rng;
+            let won = self.with_account(|c, a| minis::mini_win(c, a, key, level, rng));
+            let got = won.unwrap_or_else(|e| {
+                // An account that can't be saved: the win counts for the character all the same.
+                s.toast(e);
+                let nobody = &mut crate::logic::account::Account::default();
+                minis::mini_win(&mut self.character, nobody, key, level, &mut s.rng)
+            });
             let xp = if got.first {
                 minis::first_xp(def)
             } else {
@@ -224,8 +230,9 @@ impl Game {
             let id = key.to_owned();
             self.challenges_deed(s, &crate::logic::challenges::Deed::Named { id });
         }
-        self.econ_save();
-        self.save_character();
+        self.stash_test_mini(spoils.first && real);
+        self.save_both();
+        self.stash_test_mini(false);
         true
     }
 
