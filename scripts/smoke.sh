@@ -1107,9 +1107,8 @@ stage_elite-session() {
   [ "$(grep -o "elite number [0-9]*" "$D/sclock.log")" != "$(grep -o "elite number [0-9]*" "$D/sclockb.log")" ] || fail "two launches with one number"
   ! grep -q "elite number 0$" "$D/sclock.log" "$D/sclockb.log" || fail "a launch without a number of its own"
 
-  # Online: every player has another number, but the zone has one seed, drawn by the first in it
-  # and kept with its props on the relay, and one set of elites. (Keeper stays in town: the relay
-  # forgets a world with nobody left in it.)
+  # Online: every player has another number, but the zone has one seed, the server's, and
+  # one set of elites. (Keeper stays in town, so the world is never empty.)
   start_server
   local C=(--connect="$URL" --world=elites --invulnerable) want seed P=() l
   join() { # name log number zone flags...
@@ -1166,8 +1165,10 @@ stage_elite-session() {
   sleep 1
   gd -- --connect="$URL" --world=crowd --zone=rootwound --invulnerable --name=Echo --elite-seed=11 --profile=es-echo >"$D/e.log" 2>&1 &
   P+=($!)
-  wait_log "$D/e.log" "elites in rootwound: \\[\\] seed=none (told)" 100 || fail "Echo was not second in the zone"
+  # (Echo knows the zone's seed at once: it is the server's, whoever was there first.)
+  wait_log "$D/e.log" "elites in rootwound: \\[\\] seed=[0-9a-f]* (told)" 100 || fail "Echo was not second in the zone"
   wait_log "$D/e.log" "elites in rootwound: \\[0:.*we run it, [1-9][0-9]* rolled" 200 || fail "nobody rolled the zone the mute authority left"
+  [ "$(grep -o "elites in rootwound: .*" "$D/e.log" | grep -o "seed=[0-9a-z]*" | sort -u | wc -l)" = 1 ] || fail "Echo rolled with another seed than the zone's"
   stop_client "${P[7]}"
   for l in a b c d e f g k; do no_errors "$D/$l.log" || fail "errors in $l"; done
 }
