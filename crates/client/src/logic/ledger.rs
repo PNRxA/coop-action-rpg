@@ -392,6 +392,40 @@ fn on_account(a: &mut Account, m: &Move) -> Vec<String> {
     missing
 }
 
+/// What moves put into the stash that can't be done again (one after them may have taken it out
+/// already, in a file that is gone). What came out later is taken from here first.
+#[derive(Default)]
+struct NotThere {
+    items: Vec<Item>,
+    coins: i64,
+}
+
+impl NotThere {
+    /// `m` without what never got into the stash.
+    fn spared(&mut self, m: &Move) -> Move {
+        let mut m = m.clone();
+        for it in &mut m.stash.del {
+            it.count = take_from_list(&mut self.items, it, it.count);
+        }
+        m.stash.del.retain(|it| it.count > 0);
+        if m.vault < 0 {
+            let n = self.coins.min(-m.vault);
+            self.coins -= n;
+            m.vault += n;
+        }
+        m
+    }
+
+    /// Only what `m` took out: left in the stash, it would be there twice.
+    fn only_out(&mut self, m: &Move) -> Move {
+        let mut m = self.spared(m);
+        self.items.append(&mut m.stash.add);
+        self.coins += m.vault.max(0);
+        m.vault = m.vault.min(0);
+        m
+    }
+}
+
 /// The character's side of `m`; returns what it should have taken and was not there, and what
 /// found no room (it waits in `custody.owed`).
 fn on_character(c: &mut Character, m: &Move) -> (Vec<String>, Vec<String>) {
@@ -427,6 +461,17 @@ fn on_character(c: &mut Character, m: &Move) -> (Vec<String>, Vec<String>) {
         missing.push(format!("{short} coins"));
     }
     (missing, waits)
+}
+
+/// Whether the character has this very piece of gear.
+fn is_gear_held(c: &Character, it: &Item) -> bool {
+    let worn = c.equipment.values().chain(&c.kit.relics);
+    let owed = &c.coop.custody.owed;
+    it.def().is_some_and(|d| !d.stackable())
+        && items(c.bag.iter())
+            .chain(worn)
+            .chain(owed)
+            .any(|h| alike(h, it))
 }
 
 fn describe(m: &Move) -> String {
@@ -470,7 +515,7 @@ fn the_same_account(a: &mut Account, found: bool, chars: &mut [&mut Character], 
                 .push(format!("the account file is {what}: nothing is replayed"));
             r.loud.push(
                 if found {
-                    "Your stash is an older one: what was stored since is not in it"
+                    "Your stash is an old copy, or an older version of the game saved it: something may be missing"
                 } else {
                     "Your stash file is gone: you start with an empty stash"
                 }
@@ -526,17 +571,19 @@ fn one_file_each(chars: &mut [&mut Character], r: &mut Report) {
 /// Moves of the characters that the account file doesn't have.
 fn account_catches_up(a: &mut Account, chars: &[&mut Character], r: &mut Report) {
     let mut new: Vec<&Move> = Vec::new();
+    let mut late: Vec<&Move> = Vec::new();
     for c in chars.iter().filter(|c| c.ledger.who != 0) {
         let log = &c.ledger;
         let seen = a.ledger.last.get(&log.who).copied().unwrap_or(0);
         new.extend(log.moves.iter().filter(|m| m.at > a.ledger.at));
         // The account went on without this character (its file could not be read then).
-        let passed = log
-            .moves
-            .iter()
-            .filter(|m| m.at > seen && m.at <= a.ledger.at);
-        let passed: Vec<String> = passed.map(describe).collect();
+        let passed = log.moves.iter();
+        let passed: Vec<&Move> = passed
+            .filter(|m| m.at > seen && m.at <= a.ledger.at)
+            .collect();
         if !passed.is_empty() {
+            late.extend(&passed);
+            let passed: Vec<String> = passed.into_iter().map(describe).collect();
             r.log
                 .push(format!("{}: too late for {}", c.name, passed.join(" ")));
             r.loud.push(format!(
@@ -558,11 +605,14 @@ fn account_catches_up(a: &mut Account, chars: &[&mut Character], r: &mut Report)
         }
         next = m.at + 1;
     }
+    late.sort_by_key(|m| m.at);
+    late.dedup_by_key(|m| m.at);
+    let late: Vec<Move> = late.into_iter().cloned().collect();
     let new: Vec<Move> = new.into_iter().cloned().collect();
     if hole {
         let lost: Vec<String> = new[..from].iter().map(describe).collect();
         r.log.push(format!(
-            "moves are missing between #{} and #{}; not replayed: [{}]",
+            "moves are missing between #{} and #{}; only what they took out is done: [{}]",
             a.ledger.at,
             new[from].at,
             lost.join(" ")
@@ -570,14 +620,19 @@ fn account_catches_up(a: &mut Account, chars: &[&mut Character], r: &mut Report)
         r.loud
             .push("Your stash was behind: some of what moved last is missing".into());
     }
+    let mut not_there = NotThere::default();
+    for m in &late {
+        on_account(a, &not_there.only_out(m));
+    }
     let mut missing = Vec::new();
     for (i, m) in new.into_iter().enumerate() {
         r.account = true;
         if i < from {
+            on_account(a, &not_there.only_out(&m));
             a.ledger.last.insert(m.who, m.at);
             continue;
         }
-        missing.extend(on_account(a, &m));
+        missing.extend(on_account(a, &not_there.spared(&m)));
         r.log
             .push(format!("the account catches up: {}", describe(&m)));
         a.ledger.push(m);
@@ -604,7 +659,12 @@ fn characters_catch_up(a: &Account, chars: &mut [&mut Character], r: &mut Report
         let moves = a.ledger.moves.iter();
         for m in moves.filter(|m| m.who == who && m.at > from) {
             gap |= m.prev != c.ledger.last;
-            let (no, full) = on_character(c, m);
+            let mut now = m.clone();
+            if gap {
+                // It went in and came out again: the older save still has it.
+                now.bag.add.retain(|it| !is_gear_held(c, it));
+            }
+            let (no, full) = on_character(c, &now);
             missing.extend(no);
             waits.extend(full);
             r.log

@@ -453,12 +453,12 @@ whichever file is behind does what the other already did. Log lines: `[stash]`.
 | --- | --- |
 | character older (a crash, its `.bak`) | gets its side of the moves it lacks; what finds no room in the bag waits in `coop.custody.owed` |
 | account older | gets its side from the characters' logs, in order; a full stash grows for it |
-| character older by more than the log | what the log still has is done, and the player is told |
-| account older, and some of the moves are in no file any more | only what comes after the last gap is done, and the player is told: a deposit from before it could double |
+| character older by more than the log | what the log still has is done, and the player is told (gear it still holds is not given twice; stacks and coins stored before the gap and taken out after it can double) |
+| account older, and some of the moves are in no file any more | before the last gap only what was taken out is done (a deposit could double), after it everything, and the player is told |
 | account lost, unreadable without a backup, or from before the log | nothing is done again, the player is told, the logs start anew |
 | character from another computer, or put back beside another account | the same, for that character |
 | character's file copied | the one furthest on goes on, the copy gets a log of its own |
-| character unreadable | left out; when it is back, what the others' moves went past is not done, and the player is told |
+| character unreadable | left out; when it is back, of what the others' moves went past only what was taken out is done, and the player is told |
 | account from a newer version | nothing can be stored, taken or bought into it |
 
 New things that change both files go through `with_account`. What a move did to the character beyond bag and

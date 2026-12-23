@@ -647,3 +647,47 @@ fn an_unlock_of_a_later_version_is_kept_but_does_nothing() {
     let back = Account::from_json(&old.to_json()).unwrap();
     assert_eq!(back.ledger.moves[0].unlocks.len(), 3);
 }
+
+/// Bo's move is in no file any more, and Ada's before it are not all done again: what she took
+/// out must not stay in the stash as well.
+#[test]
+fn what_was_taken_out_before_a_hole_is_not_there_twice() {
+    let (mut a, mut c) = start();
+    let mut bo = Character::new("Bo");
+    both(&mut a, &mut c, |c, a| a.deposit(c, in_bag(c, 102)).unwrap());
+    let mut old = a.clone();
+    both(&mut a, &mut c, |c, a| {
+        a.withdraw(c, in_stash(a, 102)).unwrap()
+    });
+    both(&mut a, &mut c, |c, a| a.withdraw_coins(c, 500));
+    // In and out again: nothing of the 300 comes out of what else is there.
+    both(&mut a, &mut c, |c, a| a.deposit_coins(c, 300));
+    both(&mut a, &mut c, |c, a| a.withdraw_coins(c, 300));
+    both(&mut a, &mut bo, |c, a| a.withdraw_coins(c, 7));
+    both(&mut a, &mut c, |c, a| a.deposit_coins(c, 1));
+    let vault = old.stash_coins;
+    let r = settle(&mut old, true, &mut [&mut c]);
+    assert_eq!(old.stash.count_of(102), 0);
+    assert_eq!(c.bag.count_of(102), 1);
+    assert_eq!(old.stash_coins, vault - 500 + 1);
+    assert_eq!(r.loud.len(), 1, "{r:?}");
+    // Bo's file is back, with the 7 coins: they leave the stash.
+    settle(&mut old, true, &mut [&mut c, &mut bo]);
+    assert_eq!(old.stash_coins, vault - 500 + 1 - 7);
+    let again = settle(&mut old, true, &mut [&mut c, &mut bo]);
+    assert_eq!(again, Report::default());
+}
+
+/// An old save that still has the blade, and a log that begins with taking it out again.
+#[test]
+fn gear_an_old_save_still_has_does_not_come_twice() {
+    let (mut a, mut c) = start();
+    let mut old = c.clone();
+    both(&mut a, &mut c, |c, a| a.deposit(c, in_bag(c, 102)).unwrap());
+    both(&mut a, &mut c, |c, a| {
+        a.withdraw(c, in_stash(a, 102)).unwrap()
+    });
+    a.ledger.moves.remove(0);
+    let r = settle(&mut a, true, &mut [&mut old]);
+    assert_eq!((old.bag.count_of(102), r.loud.len()), (1, 1), "{r:?}");
+}

@@ -3953,6 +3953,7 @@ stash_churn() { # profile rounds
       python3 -c 'import json, sys; json.load(open(sys.argv[1]))' "$f.bak" 2>/dev/null && : >"$f" && torn=$((torn + 1))
     fi
   done
+  [ "$presses" -gt 0 ] || fail "$P: nothing was moved in $2 rounds"
   echo "   $P: $2 kills ($early while starting), $presses moves, $caught caught up, $torn torn files: $all"
 }
 

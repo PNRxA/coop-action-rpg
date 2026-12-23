@@ -1535,6 +1535,7 @@ impl Game {
                         if let Some(d) = &mut self.dress {
                             d.message = e;
                         }
+                        self.dressing_rebuild();
                         return;
                     }
                     let (slot, v) = (it.slot.unwrap_or(Slot::Top), it.variant);
