@@ -6,6 +6,7 @@ use super::super::super::defs::{MoveDef, Own, Pattern, mix};
 use super::super::super::pose::Clip;
 use super::super::super::{AttackId, Drive, EnemyBrain, Mode, Sense, projectile_id};
 use super::super::own::Hooks;
+use super::super::reach::in_sight;
 use super::super::{self as champion, Danger};
 
 fn own_move(b: &EnemyBrain) -> bool {
@@ -44,13 +45,27 @@ fn sweep_y(aim: V2, x: f32) -> f32 {
 }
 
 impl Hooks for Tether {
+    /// Beyond its string a dive only tangles it: it is tempted to that while its slips get there too.
+    fn may(&self, b: &EnemyBrain, s: &Sense, i: usize, t: V2) -> bool {
+        let moves = &champion::params(b).moves;
+        let floor = champion::floor_under(s, t).unwrap_or(t.y);
+        let to = V2::new(t.x, floor - TAIL) - peg(b);
+        to.length() <= STRING
+            || moves[i].pattern == Pattern::Barrage
+            || (t.x - s.pos.x).abs() >= 40.0 && in_sight(b, s, b.def.ai.muzzle, t)
+    }
+    fn reaches(&self, b: &EnemyBrain, s: &Sense, _m: &MoveDef, at: V2) -> Option<bool> {
+        let low = V2::new(at.x, at.y - SWEEP_LOW);
+        let near = (at.y - s.pos.y).abs() <= champion::SHOT_Y;
+        Some(near && s.footing.is_none_or(|f| f.flies(s.pos, low, b.size())))
+    }
     fn tick(&self, b: &mut EnemyBrain, s: &Sense, foes: &[V2]) -> Option<Drive> {
         let from = s.pos - peg(b);
         match b.mode {
             Mode::Chase => {
                 let t = champion::nearest(s.pos, foes)?;
                 b.face_toward(t.x, s.pos.x);
-                if b.cd <= 0.0 && champion::pick(b, s, t).is_some() {
+                if b.cd <= 0.0 && champion::choose(b, s, foes).is_some() {
                     return None;
                 }
                 let floor = champion::floor_under(s, t).unwrap_or(t.y);
@@ -58,10 +73,10 @@ impl Hooks for Tether {
                 let side = if t.x >= b.home.x { SIDE } else { -SIDE };
                 let to = V2::new(t.x + side, floor - 74.0) - peg(b);
                 let to = to * ((STRING - SLACK) / to.length().max(1.0)).min(1.0);
-                let d = to - from;
-                Some(Drive::fly(
-                    d.normalized() * (d.length() * 2.5).min(b.def.chase_speed * 2.2),
-                ))
+                // (Behind rock it waits by its peg.)
+                champion::fly_to(b, s, peg(b) + to)
+                    .or_else(|| champion::go_home(b, s))
+                    .or_else(|| Some(champion::still(b, s)))
             }
             // Before a sweep it draws back.
             Mode::Windup if own_move(b) && b.t > s.dt => {
@@ -270,6 +285,12 @@ pub fn planted(b: &EnemyBrain) -> Option<(V2, f32)> {
 }
 
 impl Hooks for Banner {
+    fn for_itself(&self) -> bool {
+        true
+    }
+    fn reaches(&self, _b: &EnemyBrain, _s: &Sense, _m: &MoveDef, _at: V2) -> Option<bool> {
+        Some(false)
+    }
     fn tick(&self, b: &mut EnemyBrain, s: &Sense, foes: &[V2]) -> Option<Drive> {
         let p = b.spot?;
         let near = (s.pos.x - p.x).abs() < WARD && (s.pos.y - p.y).abs() < WARD;
@@ -278,7 +299,7 @@ impl Hooks for Banner {
             return None;
         }
         let t = champion::nearest(s.pos, foes)?;
-        if b.cd <= 0.0 && s.on_floor && champion::pick(b, s, t).is_some() {
+        if b.cd <= 0.0 && s.on_floor && champion::choose(b, s, foes).is_some() {
             return None;
         }
         // It stands its ground: as far towards them as the banner allows, or back to it.
@@ -341,6 +362,9 @@ impl Breath {
 }
 
 impl Hooks for Breath {
+    fn for_itself(&self) -> bool {
+        true
+    }
     fn tick(&self, b: &mut EnemyBrain, s: &Sense, _foes: &[V2]) -> Option<Drive> {
         let bursting = b.mode == Mode::Attack && own_move(b);
         if matches!(b.mode, Mode::Recover | Mode::Stunned) || bursting {
@@ -381,7 +405,8 @@ impl Hooks for Breath {
 }
 
 /// Saint Nobody. `meter`: low half: hands that float round it; high half: hands lost for good.
-/// `r`: hands of this throw still to go.
+/// `r`: hands of this throw still to go. `mini.a` (authority) 1: it has knelt and not made a move since;
+/// till then it doesn't let go of its last hand, so it gets one in between any two kneels.
 pub(super) struct Hands;
 
 pub const HANDS: u8 = 6;
@@ -429,6 +454,9 @@ fn kneel(b: &mut EnemyBrain) {
 }
 
 impl Hooks for Hands {
+    fn reaches(&self, b: &EnemyBrain, s: &Sense, _m: &MoveDef, at: V2) -> Option<bool> {
+        Some(in_sight(b, s, b.def.ai.muzzle, at))
+    }
     fn wake(&self, b: &mut EnemyBrain) {
         b.meter = HANDS;
     }
@@ -436,6 +464,7 @@ impl Hooks for Hands {
         i == 0 || hands(b) > 0
     }
     fn begin(&self, b: &mut EnemyBrain, _s: &Sense, m: &MoveDef, _foes: &[V2]) {
+        b.mini.a = 0.0;
         match m.pattern {
             Pattern::Barrage => b.r = b.r.min(hands(b)),
             Pattern::Own => {
@@ -475,10 +504,12 @@ impl Hooks for Hands {
     fn recovered(&self, b: &mut EnemyBrain, _s: &Sense) {
         if hands(b) == 0 {
             set_hands(b, HANDS);
+            b.mini.a = 1.0;
         }
     }
     fn on_hit(&self, b: &mut EnemyBrain, knock: V2) {
-        if hands(b) > 0 && knock != V2::ZERO {
+        let holds_on = hands(b) == 1 && b.mini.a > 0.0;
+        if hands(b) > 0 && knock != V2::ZERO && !holds_on {
             set_hands(b, hands(b) - 1);
             kneel(b);
         }

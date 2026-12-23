@@ -12,12 +12,17 @@
 //! - `Windup` / `Attack` / `Recover`: the move. In `Recover` it is open.
 //! - `Stunned`: its own thing has gone wrong for it: open for longer.
 //! - Nobody standing within `leash` of its place for [`WAITS`] s ([`LONELY`] if nobody stands at all): it goes home, sleeps, and is whole.
+//! - A move is only made if it can touch who it is meant for ([`reach`]). With nobody it can get at it wards itself after
+//!   [`PATIENCE`] s, and after [`GIVES_UP`] s it goes to sleep, whole: nothing is won from a spot it can't answer.
+//! - It never leaves its own floor: leaps, plunges and steps through the air only go where it can get home from, and
+//!   one that ends up elsewhere all the same is put back ([`astray`]).
 
 pub mod own;
 
 pub mod own_deep;
 pub mod own_early;
 pub mod own_middle;
+mod reach;
 
 use super::super::math::{Rect, V2, approach};
 use super::defs::{MiniParams, MoveDef, Own, Pattern};
@@ -26,6 +31,7 @@ use super::{
     projectile_def, projectile_id, rouse::GRAVITY,
 };
 use crate::logic::projectile::lob_velocity;
+use reach::{fly_way, homeward, landing, reaches};
 
 /// Rising from sleep takes this long.
 const WAKE: f32 = 1.1;
@@ -35,8 +41,14 @@ const LONELY: f32 = 3.0;
 const WAITS: f32 = 8.0;
 /// ... and wards itself after this long without anyone in reach of its moves.
 const PATIENCE: f32 = 4.0;
-/// Further up or down than this a blow by hand doesn't reach.
-const REACH_Y: f32 = 52.0;
+/// It makes no move for itself any more after this long without one.
+const BUSY: f32 = 2.0;
+/// ... and lets them be after this long: asleep, and whole.
+const GIVES_UP: f32 = 16.0;
+/// Somewhere it can't get home from by itself, it is put back after this long (those that fly may
+/// only be on their way round something).
+const ASTRAY: f32 = 1.0;
+const ASTRAY_FLYING: f32 = 4.0;
 /// Its shots do.
 const SHOT_Y: f32 = 190.0;
 /// Those that fly keep this far over the floor between their moves.
@@ -52,6 +64,10 @@ const MAX_VX: f32 = 320.0;
 pub(crate) struct Local {
     /// Seconds until each move may be used again.
     pub ready: [f32; 3],
+    /// How long it had waited for somebody in its reach when it made a move for itself.
+    pub waited: f32,
+    /// For how long it has been where it can't get home from.
+    pub astray: f32,
     /// Free for its own thing.
     pub a: f32,
     pub b: f32,
@@ -101,8 +117,8 @@ pub fn engaged(b: &EnemyBrain) -> bool {
     is(b) && b.alive() && b.phase > 0
 }
 
-/// It found nobody it could get at for so long that it wards itself against far shots (`Chase`: `t`
-/// counts the seconds since its last move).
+/// It found nobody it could get at for so long that it wards itself, against blows and shots from any
+/// side (`Chase`: `t` counts the seconds since its last move that could touch somebody).
 pub fn warded(b: &EnemyBrain) -> bool {
     engaged(b) && b.mode == Mode::Chase && b.t >= PATIENCE
 }
@@ -136,7 +152,8 @@ pub(super) fn tick(b: &mut EnemyBrain, s: &Sense) -> Drive {
         if mp.wakes_at > 0.0 && s.targets.iter().any(near) {
             wake(b);
         }
-        return go_home(b, s).unwrap_or_else(|| still(b, s));
+        let d = go_home(b, s).unwrap_or_else(|| still(b, s));
+        return astray(b, s).unwrap_or(d);
     }
     // Who is still in the fight.
     let foes: Vec<V2> = s
@@ -156,7 +173,19 @@ pub(super) fn tick(b: &mut EnemyBrain, s: &Sense) -> Drive {
     } else {
         b.lonely_t = 0.0;
     }
+    if b.mode == Mode::Chase && b.t >= GIVES_UP {
+        fall_asleep(b);
+        return still(b, s);
+    }
+    if let Some(d) = astray(b, s) {
+        return d;
+    }
+    let chasing = b.mode == Mode::Chase;
     if let Some(d) = own::tick(b, s, &foes) {
+        // (`chase` counts for those whose own thing leaves the tick to it.)
+        if chasing && b.mode == Mode::Chase && !foes.is_empty() {
+            b.t += dt;
+        }
         return d;
     }
     match b.mode {
@@ -182,7 +211,7 @@ pub(super) fn tick(b: &mut EnemyBrain, s: &Sense) -> Drive {
             if b.t <= 0.0 {
                 own::recovered(b, s);
                 b.mode = Mode::Chase;
-                b.t = 0.0;
+                b.t = std::mem::take(&mut b.mini.waited);
                 b.cd = b.def.ai.cooldown;
             }
             sunk(b, s)
@@ -226,13 +255,53 @@ fn fall_asleep(b: &mut EnemyBrain) {
 fn go_home(b: &mut EnemyBrain, s: &Sense) -> Option<Drive> {
     let mp = params(b);
     if mp.flies {
-        let d = b.home - s.pos;
-        return (d.length() > 3.0).then(|| Drive::fly(d.normalized() * 70.0));
+        let to = fly_way(b, s, s.pos, b.home).unwrap_or(b.home);
+        let far = (b.home - s.pos).length() > 3.0;
+        return far.then(|| Drive::fly((to - s.pos).normalized() * 70.0));
     }
     if mp.rooted {
         return None;
     }
     b.walk_to(s, b.home.x)
+}
+
+/// Put back in its place, should it be where it has no way home from: asleep and getting nowhere, or
+/// awake on another floor than its own. (Every client sees it gone from the one and there at the
+/// other, and draws the puffs: `nodes/mini_fx`.)
+fn astray(b: &mut EnemyBrain, s: &Sense) -> Option<Drive> {
+    let mp = params(b);
+    let d = b.home - s.pos;
+    let lost = if mp.rooted {
+        false
+    } else if b.phase > 0 {
+        (mp.flies || s.on_floor) && !homeward(b, s, s.pos)
+    } else if mp.flies {
+        d.length() > 6.0 && s.vel.length() < 8.0
+    } else {
+        s.on_floor && (d.x.abs() > 10.0 || d.y.abs() > 20.0) && s.vel.x.abs() < 8.0
+    };
+    if !lost {
+        b.mini.astray = 0.0;
+        return None;
+    }
+    b.mini.astray += s.dt;
+    let flying = mp.flies && b.phase > 0;
+    // (In the middle of a move it is let finish.)
+    if b.mini.astray < if flying { ASTRAY_FLYING } else { ASTRAY }
+        || !matches!(b.mode, Mode::Chase | Mode::Idle)
+    {
+        return None;
+    }
+    b.mini.astray = 0.0;
+    b.cd = b.cd.max(0.6);
+    Some(Drive {
+        snap: Some(b.home),
+        ..if mp.flies {
+            Drive::hold()
+        } else {
+            Drive::ground(0.0)
+        }
+    })
 }
 
 /// Standing (hanging) where it is.
@@ -273,14 +342,27 @@ fn chase(b: &mut EnemyBrain, s: &Sense, foes: &[V2]) -> Drive {
     b.face_toward(t.x, s.pos.x);
     if b.cd <= 0.0
         && (mp.flies || s.on_floor)
-        && let Some(i) = pick(b, s, t)
+        && let Some((i, t)) = choose(b, s, foes)
     {
         let m = &mp.moves[i];
+        let answers = reaches(b, s, m, t);
+        b.face_toward(t.x, s.pos.x);
         b.k = i as u8;
         b.w = ((i + 1) % mp.moves.len()) as u8;
         b.mini.ready[i] = m.cooldown;
-        let aim = own::aim(b, s, t).unwrap_or_else(|| lock(m, s, t));
+        let mut aim = own::aim(b, s, t).unwrap_or_else(|| lock(m, s, t));
+        if matches!(m.pattern, Pattern::Vault | Pattern::Plunge)
+            && let Some(to) = landing(b, s, m, t)
+        {
+            aim.x = to.x;
+        }
         let secs = (m.windup * own::windup_mul(b)).max(0.42);
+        b.mini.waited = if answers {
+            0.0
+        } else {
+            // (Its patience runs on meanwhile; there is a moment left to get at somebody after it.)
+            (b.t + secs + m.time + m.recover).min(PATIENCE - 1.0)
+        };
         b.begin_windup(attack_id(m.pattern), secs, aim);
         own::windup(b, s, foes);
         return still(b, s);
@@ -292,10 +374,12 @@ fn chase(b: &mut EnemyBrain, s: &Sense, foes: &[V2]) -> Drive {
         // Over them, a little to one side.
         let floor = floor_under(s, t).unwrap_or(t.y);
         let side = if s.pos.x >= t.x { 40.0 } else { -40.0 };
-        let to = V2::new(t.x + side, floor - own::hover(b).unwrap_or(HOVER));
-        let d = to - s.pos;
-        let v = d.normalized() * (d.length() * 2.5).min(b.def.chase_speed * 2.2);
-        return Drive::fly(v);
+        let up = own::hover(b).unwrap_or(HOVER);
+        return [side, -side, 0.0]
+            .into_iter()
+            .find_map(|side| fly_to(b, s, V2::new(t.x + side, floor - up)))
+            .or_else(|| go_home(b, s))
+            .unwrap_or_else(|| still(b, s));
     }
     let dx = (t.x - s.pos.x).abs();
     if b.blocked_ahead(s) || dx < b.def.size[0] * 0.5 + 12.0 {
@@ -304,24 +388,36 @@ fn chase(b: &mut EnemyBrain, s: &Sense, foes: &[V2]) -> Drive {
     Drive::ground(f32::from(b.facing) * b.def.chase_speed * b.speed_mul() * own::speed_mul(b))
 }
 
-/// The next move in turn that fits where `t` stands.
+/// Flies towards `to`, round one corner if need be; `None` if it can't get there and home again.
+pub(super) fn fly_to(b: &EnemyBrain, s: &Sense, to: V2) -> Option<Drive> {
+    let next = fly_way(b, s, s.pos, to).filter(|_| homeward(b, s, to))?;
+    let v = ((to - s.pos).length() * 2.5).min(b.def.chase_speed * 2.2);
+    Some(Drive::fly((next - s.pos).normalized() * v))
+}
+
+/// The next move, and whom it is meant for: the one it goes for, or else whoever it can get at.
+pub(super) fn choose(b: &EnemyBrain, s: &Sense, foes: &[V2]) -> Option<(usize, V2)> {
+    if let Some(t) = own::target(b, s, foes) {
+        return pick(b, s, t).map(|i| (i, t));
+    }
+    let mut by = foes.to_vec();
+    by.sort_by(|p, q| (*p - s.pos).length().total_cmp(&(*q - s.pos).length()));
+    by.into_iter().find_map(|t| pick(b, s, t).map(|i| (i, t)))
+}
+
+/// The next move in turn that gets at somebody at `t`.
 fn pick(b: &EnemyBrain, s: &Sense, t: V2) -> Option<usize> {
     let moves = &params(b).moves;
-    let (dx, dy) = ((t.x - s.pos.x).abs(), (t.y - s.pos.y).abs());
+    let dx = (t.x - s.pos.x).abs();
     (0..moves.len())
         .map(|i| (usize::from(b.w) + i) % moves.len())
         .find(|i| {
             let m = &moves[*i];
-            let far = match m.pattern {
-                Pattern::Cleave | Pattern::Quake | Pattern::Rush => REACH_Y,
-                Pattern::Nova => m.radius,
-                Pattern::Vault => 70.0,
-                _ => SHOT_Y,
-            };
+            let for_itself = || m.pattern == Pattern::Own && own::for_itself(b) && b.t < BUSY;
             b.mini.ready[*i] <= 0.0
                 && (m.range[0]..=m.range[1]).contains(&dx)
-                && dy <= far
                 && own::may(b, s, *i, t)
+                && (reaches(b, s, m, t) || for_itself())
         })
 }
 
@@ -358,7 +454,7 @@ fn begin(b: &mut EnemyBrain, s: &Sense, foes: &[V2]) {
     match m.pattern {
         Pattern::Quake => b.r = m.waves.max(1),
         Pattern::Hail | Pattern::Barrage => {
-            b.r = (u32::from(m.shots.max(1)) + b.players.min(4) / 2) as u8;
+            b.r = shots(b, m);
             b.t = 0.0;
         }
         Pattern::Downpour => {
@@ -379,6 +475,10 @@ pub(super) fn finish(b: &mut EnemyBrain, s: &Sense, m: &MoveDef) {
 
 /// Its own thing has gone wrong for it: down for `secs`.
 pub(super) fn topple(b: &mut EnemyBrain, secs: f32) {
+    if b.mode == Mode::Chase {
+        // (Tripped up from where it gets at nobody, it doesn't forget that.)
+        b.mini.waited = b.t;
+    }
     b.mode = Mode::Stunned;
     b.t = secs;
     b.events.push(BrainEvent::Cue {
@@ -436,16 +536,25 @@ pub(super) fn lob(b: &mut EnemyBrain, s: &Sense, proj: &str, at: V2) {
     fire(b, kind, from, v, 0.0);
 }
 
+/// How many shots a hail or a barrage has: more against more.
+fn shots(b: &EnemyBrain, m: &MoveDef) -> u8 {
+    (u32::from(m.shots.max(1)) + b.players.min(4) / 2) as u8
+}
+
+/// How far the `i`-th of `n` shots is off the straight line (radians).
+fn fanned(m: &MoveDef, i: u8, n: u8) -> f32 {
+    if n > 1 {
+        (f32::from(i) / f32::from(n - 1) - 0.5) * m.fan
+    } else {
+        0.0
+    }
+}
+
 /// One straight shot of a barrage: the `i`-th of `n` over the fan.
 fn bolt(b: &mut EnemyBrain, s: &Sense, m: &MoveDef, i: u8, n: u8) {
     let from = b.muzzle(s.pos);
     let d = (b.aim - from).normalized();
-    let k = if n > 1 {
-        f32::from(i) / f32::from(n - 1) - 0.5
-    } else {
-        0.0
-    };
-    let a = d.y.atan2(d.x) + k * m.fan;
+    let a = d.y.atan2(d.x) + fanned(m, i, n);
     let v = V2::new(a.cos(), a.sin()) * m.speed.max(120.0);
     fire(b, projectile_id(&m.proj), from, v, 0.0);
 }
@@ -511,7 +620,7 @@ fn attack(b: &mut EnemyBrain, s: &Sense, foes: &[V2]) -> Drive {
         }
         Pattern::Barrage => {
             b.t -= dt;
-            let n = (u32::from(m.shots.max(1)) + b.players.min(4) / 2) as u8;
+            let n = shots(b, m);
             while b.t <= 0.0 && b.r > 0 {
                 b.r -= 1;
                 b.t += m.gap;
@@ -625,6 +734,10 @@ pub(super) fn on_hit(b: &mut EnemyBrain, knock: V2) {
         wake(b);
         return;
     }
+    own::feels(b, knock);
+    if warded(b) {
+        return;
+    }
     let mp = params(b);
     own::on_hit(b, knock);
     if mp.stagger_hits > 0 && mp.own == Own::None {
@@ -638,7 +751,12 @@ pub(super) fn on_hit(b: &mut EnemyBrain, knock: V2) {
 
 /// Percent of a blow it takes.
 pub fn damage_pct(b: &EnemyBrain, knock: V2) -> i32 {
-    own::damage_pct(b, knock)
+    let pct = own::damage_pct(b, knock);
+    if warded(b) {
+        (pct * b.def.ai.rouse.cover / 100).max(1).min(pct)
+    } else {
+        pct
+    }
 }
 
 /// A blow does nothing at all: still rising.
@@ -650,7 +768,8 @@ pub(super) fn rings_off(b: &EnemyBrain, knock: V2) -> bool {
 pub(super) fn open(b: &EnemyBrain) -> bool {
     is(b)
         && b.phase > 0
-        && (matches!(b.mode, Mode::Recover | Mode::Stunned) && !own::shut(b) || own::open(b))
+        && (matches!(b.mode, Mode::Recover | Mode::Stunned) && !own::shut(b)
+            || own::open(b) && !warded(b))
 }
 
 pub(super) fn untouchable(b: &EnemyBrain) -> bool {
@@ -821,6 +940,9 @@ mod tests;
 
 #[cfg(test)]
 mod tests_early;
+
+#[cfg(test)]
+mod tests_ground;
 
 #[cfg(test)]
 mod tests_deep;

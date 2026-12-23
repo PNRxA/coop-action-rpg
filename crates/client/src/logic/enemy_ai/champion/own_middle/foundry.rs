@@ -5,6 +5,7 @@ use super::super::super::defs::{MoveDef, Pattern};
 use super::super::super::pose::Clip;
 use super::super::super::{AttackId, Drive, EnemyBrain, Mode, Sense, projectile_id};
 use super::super::own::Hooks;
+use super::super::reach::{bolts, in_sight, level};
 use super::super::{self as champion, Danger};
 
 fn own_live(b: &EnemyBrain) -> bool {
@@ -23,6 +24,9 @@ pub fn pressure(b: &EnemyBrain) -> f32 {
 }
 
 impl Hooks for Pressure {
+    fn for_itself(&self) -> bool {
+        true
+    }
     fn may(&self, b: &EnemyBrain, _s: &Sense, i: usize, _t: V2) -> bool {
         let lets_off = b
             .def
@@ -30,7 +34,8 @@ impl Hooks for Pressure {
             .mini
             .as_ref()
             .is_some_and(|m| m.moves.get(i).is_some_and(|m| m.pattern == Pattern::Own));
-        lets_off == (b.meter >= FULL)
+        // (With nobody near his burst for so long he goes for whom he can get at.)
+        lets_off == (b.meter >= FULL) || !lets_off && champion::warded(b)
     }
     fn windup_mul(&self, b: &EnemyBrain) -> f32 {
         match b.meter {
@@ -91,6 +96,13 @@ impl Pools {
 }
 
 impl Hooks for Pools {
+    fn reaches(&self, b: &EnemyBrain, s: &Sense, _m: &MoveDef, at: V2) -> Option<bool> {
+        // (On her own floor, in front of her.)
+        let dx = (at.x - s.pos.x).abs();
+        let far = POOL_AT + POOL_STEP * 2.0;
+        let there = (at.y - s.pos.y).abs() < 12.0 && (POOL_AT - 24.0..far + 24.0).contains(&dx);
+        Some(there && s.sees(champion::middle(b, s.pos), at - V2::new(0.0, 13.0)))
+    }
     fn tick(&self, b: &mut EnemyBrain, s: &Sense, _foes: &[V2]) -> Option<Drive> {
         for p in &mut b.mini.spots {
             p.y -= s.dt;
@@ -169,6 +181,12 @@ pub fn blow(b: &EnemyBrain, feet: V2, p: V2) -> f32 {
 }
 
 impl Hooks for Blow {
+    fn reaches(&self, b: &EnemyBrain, s: &Sense, _m: &MoveDef, at: V2) -> Option<bool> {
+        // (As high as its sparks fly.)
+        let muzzle = b.def.ai.muzzle;
+        let sparks = [0.0, muzzle[1] - 22.0, BLOW_REACH, 35.0];
+        Some(level(b, s, sparks, at) && in_sight(b, s, muzzle, at))
+    }
     fn begin(&self, b: &mut EnemyBrain, _s: &Sense, m: &MoveDef, _foes: &[V2]) {
         if m.pattern == Pattern::Own {
             b.r = SPARKS;
@@ -232,6 +250,9 @@ pub fn door_open(b: &EnemyBrain) -> bool {
 }
 
 impl Hooks for Locked {
+    fn reaches(&self, b: &EnemyBrain, s: &Sense, m: &MoveDef, at: V2) -> Option<bool> {
+        Some(bolts(b, s, m, at))
+    }
     fn aim(&self, b: &EnemyBrain, _s: &Sense, t: V2) -> Option<V2> {
         (b.k == 2).then(|| t - V2::new(0.0, 13.0))
     }
@@ -328,6 +349,10 @@ impl Rail {
 }
 
 impl Hooks for Rail {
+    fn reaches(&self, _b: &EnemyBrain, s: &Sense, _m: &MoveDef, at: V2) -> Option<bool> {
+        let below = (0.0..=champion::SHOT_Y).contains(&(at.y - s.pos.y));
+        Some(below && champion::floor_under(s, at).is_some())
+    }
     fn tick(&self, b: &mut EnemyBrain, s: &Sense, foes: &[V2]) -> Option<Drive> {
         let t = champion::nearest(s.pos, foes)?;
         let rail = Self::rail(b, s, t);
@@ -335,12 +360,14 @@ impl Hooks for Rail {
             Mode::Chase => {
                 b.face_toward(t.x, s.pos.x);
                 let up = (s.pos.y - rail).abs() < 10.0;
-                if up && b.cd <= 0.0 && champion::pick(b, s, t).is_some() {
+                if up && b.cd <= 0.0 && champion::choose(b, s, foes).is_some() {
                     return None;
                 }
-                let far = (t.x - s.pos.x).abs() > 90.0;
+                // Pulled down: straight up first, or it slides in under a floor.
+                let x = if s.pos.y > rail + 10.0 { s.pos.x } else { t.x };
+                let far = (x - s.pos.x).abs() > 90.0;
                 let top = if far { TROLLEY_FAR } else { TROLLEY };
-                Some(Self::ride(rail, s, t.x, top, 0.4))
+                Some(Self::ride(rail, s, x, top, 0.4))
             }
             // The claw goes straight down: it rolls over its mark first.
             Mode::Windup if b.k == 0 && b.t > s.dt => {

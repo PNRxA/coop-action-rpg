@@ -542,9 +542,38 @@ fn a_thrown_hand_is_gone_and_a_struck_one_for_good() {
         struck(&mut r.b, "saintnobody_hand");
     }
     assert_eq!((hands_there(&r.b), hands_shown(&r.b)), (2, 2));
-    // Once they have taken their blows nothing keeps one off.
+    // Once they have taken their blows nothing keeps one off. (The last one goes when it has made a
+    // move since it knelt.)
+    r.until(|r| r.b.mode == Mode::Windup);
+    r.next(0);
+    r.foe.x = r.pos.x + 30.0;
+    r.to(0, Mode::Attack);
     r.blow(RIGHTWARDS);
     r.blow(RIGHTWARDS);
     assert_eq!(hands_shown(&r.b), 0);
     assert!(r.blow(RIGHTWARDS) >= 100);
+}
+
+#[test]
+fn saint_nobody_gets_a_move_in_between_two_kneels() {
+    let mut r = Ring::new("saintnobody", FLOOR, 30.0);
+    for _ in 0..4 {
+        struck(&mut r.b, "saintnobody_hand");
+    }
+    let (mut kneels, mut moved) = (0, true);
+    let mut was = r.b.mode;
+    for i in 0..1800 {
+        if i % 20 == 0 {
+            r.blow(RIGHTWARDS);
+        }
+        r.step();
+        if r.b.mode == Mode::Stunned && was != Mode::Stunned {
+            assert!(moved, "knelt twice without a move");
+            kneels += 1;
+            moved = false;
+        }
+        moved |= r.b.mode == Mode::Attack;
+        was = r.b.mode;
+    }
+    assert!(kneels >= 3, "{kneels}");
 }

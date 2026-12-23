@@ -26,6 +26,16 @@ pub(super) trait Hooks: Sync {
     fn may(&self, _b: &EnemyBrain, _s: &Sense, _i: usize, _t: V2) -> bool {
         true
     }
+    /// Whether its own move can touch somebody who stands at `at` (`None`: as its box, its ring or its
+    /// shots say, see [`super::reach::reaches`]).
+    fn reaches(&self, _b: &EnemyBrain, _s: &Sense, _m: &MoveDef, _at: V2) -> Option<bool> {
+        None
+    }
+    /// Its own move is for more than hurting somebody: it is made with nobody in its reach too (but
+    /// doesn't count as an answer to them: it goes on losing patience).
+    fn for_itself(&self) -> bool {
+        false
+    }
     /// What the move just picked (`b.k`) is aimed at (`None`: the usual).
     fn aim(&self, _b: &EnemyBrain, _s: &Sense, _t: V2) -> Option<V2> {
         None
@@ -57,6 +67,8 @@ pub(super) trait Hooks: Sync {
     /// An opening (or a stun) is over.
     fn recovered(&self, _b: &mut EnemyBrain, _s: &Sense) {}
     fn on_hit(&self, _b: &mut EnemyBrain, _knock: V2) {}
+    /// Any blow, one that slides off its ward too (that is all such a one does).
+    fn feels(&self, _b: &mut EnemyBrain, _knock: V2) {}
     /// Percent of a blow it takes.
     fn damage_pct(&self, _b: &EnemyBrain, _knock: V2) -> i32 {
         100
@@ -145,6 +157,15 @@ pub(super) fn target(b: &EnemyBrain, s: &Sense, foes: &[V2]) -> Option<V2> {
 }
 pub(super) fn may(b: &EnemyBrain, s: &Sense, i: usize, t: V2) -> bool {
     hooks(b).may(b, s, i, t)
+}
+pub(super) fn reaches(b: &EnemyBrain, s: &Sense, m: &MoveDef, at: V2) -> Option<bool> {
+    hooks(b).reaches(b, s, m, at)
+}
+pub(super) fn for_itself(b: &EnemyBrain) -> bool {
+    hooks(b).for_itself()
+}
+pub(super) fn feels(b: &mut EnemyBrain, knock: V2) {
+    hooks(b).feels(b, knock);
 }
 pub(super) fn aim(b: &EnemyBrain, s: &Sense, t: V2) -> Option<V2> {
     hooks(b).aim(b, s, t)
