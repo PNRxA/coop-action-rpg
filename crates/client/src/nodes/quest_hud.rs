@@ -22,6 +22,8 @@ const BANNER_Y: f32 = 116.0;
 const BANNER_SHORT: f32 = 2.2;
 /// Seconds without a change before the tracker folds (Auto mode).
 pub const FOLD_SECS: f32 = 12.0;
+/// The same when it is grown (UI scale, text size) and takes much of the view.
+pub const FOLD_SECS_GROWN: f32 = 6.0;
 
 /// What the tracker shows.
 #[derive(Debug, Clone, PartialEq, Default)]
@@ -228,7 +230,7 @@ impl QuestHud {
         if self.banner_t > 0.0 {
             self.waiting
                 .push_back((title.to_owned(), sub.to_owned(), secs));
-            self.banner_t = self.banner_t.min(BANNER_SHORT);
+            self.banner_t = self.banner_t.min(super::notices::secs(BANNER_SHORT));
             return;
         }
         super::notices::log("banner", &format!("{title}: {sub}"));
@@ -236,7 +238,7 @@ impl QuestHud {
         self.sub.set_text(sub);
         self.banner.set_visible(true);
         self.sub.set_visible(!sub.is_empty());
-        self.banner_t = secs;
+        self.banner_t = super::notices::secs(secs);
     }
 
     pub fn tick(&mut self, dt: f32) {
@@ -264,7 +266,9 @@ impl QuestHud {
         if self.panel.get_modulate().a > 0.5 {
             self.idle += dt;
         }
-        let fold = mode == TrackerMode::Auto && self.idle > FOLD_SECS;
+        let grown = super::display::ui_scale() > 1.0 || super::prefs::large_text();
+        let after = if grown { FOLD_SECS_GROWN } else { FOLD_SECS };
+        let fold = mode == TrackerMode::Auto && self.idle > super::notices::secs(after);
         if fold != self.folded {
             self.folded = fold;
             self.rebuild();

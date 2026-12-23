@@ -178,15 +178,39 @@ the card, last in the HUD priority, takes a smaller step; only when it has no ro
 the party list step down.
 
 **The player frame**, the row under it and the quiver are always at the asked UI scale, like the
-dialogue box (firm pieces, `display::hang`). Above 100 % the event or trial tracker does not fit
-beside them at that scale: it takes the lane between the grown frame and the party list, at the
-largest step that fits or at 100 % and a little narrower (`logic::display::tracker_lane`). Toasts
+dialogue box (firm pieces, `display::hang`), and so is the event or trial tracker. Above 100 % it takes
+the lane between the grown frame and the party list, narrower and on more lines
+(`logic::display::tracker_lane`); at 150 % the event tracker drops its last line (your part in it) and
+keeps name, time and goal. Only under a dialogue box may it be smaller. Toasts
 start below the frame, one at a time under a dialogue box, and the quest banner goes below them. The
 quest tracker goes out of sight while it is in the way of any of these (`display::yields`).
+
+**The interaction prompt** grown to more than 100 % would cover who stands beside the player. It
+stands at the bottom edge between the feed and the quick bar; where it is too wide for that, a boss's
+bar is there or somebody stands that low, in its old place or over the heads
+(`logic::display::prompt_spot`). Grown or with larger text the quest tracker folds after 6 s.
 
 **The dialogue box** hangs from the top edge at every UI scale (`display::hang`) and grows downwards.
 Above 100 % it is laid out narrower, so that it fills the view's width at the asked scale; lists of
 more than six choices stand in two columns there, read down each column.
+
+## For new features
+
+What a new screen, sound or effect owes to players who use the Access page ([SETTINGS.md](SETTINGS.md#access)):
+
+1. Text goes through the theme; whatever is a sentence is body text (`theme::body_text`), so it follows
+   the text size, the typeface and high contrast. No fixed heights around it.
+2. Whatever goes away by itself takes its time from `notices::secs`.
+3. Good and bad come from `theme::good()` / `theme::bad()`, with a word, sign or shape beside them.
+4. Movement and light that are only for effect ask `prefs::calm()`; flashes go through the flash limiter.
+5. A sound that tells something has a caption (`logic/captions.rs`) and something to see.
+6. A control that shows only a picture has a name for the voice.
+7. No hold without a tap in its place (`HoldMode`), no mashing.
+8. Actions, not buttons: prompts from `glyphs::prompt_row`, nothing fixed to a key or a pad button.
+9. Every screen works with keys, pad and mouse; the focus can't leave a dialog for what is behind it.
+   Text fields work with the on-screen keyboard and are never the only way on.
+10. It has a step in the UI tour, with 0 issues at 150 % and with the larger text.
+11. An option is a row in `access::OPTIONS`, not a control of its own.
 
 ## Checking a layout
 
@@ -203,7 +227,7 @@ more than six choices stand in two columns there, read down each column.
   short for its glyphs) or **overlapping** other text (inside one screen, or between two
   non-modal screens such as HUD pieces). It compares where the text is drawn (alignment and
   font metrics), not the control boxes.
-- `--ui-tour[=DIR]` opens every screen reachable solo (front end, settings tabs, HUD, a bark, dialogue
+- `--ui-tour[=DIR]` opens every screen reachable solo (the first-launch step, front end, settings tabs, every section of Access, HUD, a bark, dialogue
   with the longest line and the longest choice list,
   every menu tab, the Companions tab with made-up companions (`menu_companions*`: nobody met, some, an unmet one, a locked colour, a name being typed; the save is not touched), a skill tree, everything a ranged weapon shows in (`*ranged*`: quiver, world event, dialogue, tip, tooltip, trees, stations, looks), the dressing room, every station, the world map, a waypoint
   menu, both and the party window again with every zone known (`map_world_full`,

@@ -15,6 +15,13 @@ three or four takes (crack, debris, a low thump). `sling_whirl_loop` is slowed t
 The companion sounds were picked the same way. `companion_nose` is one bell take laid over itself a fourth higher, 0.2 s later;
 `companion_pet` has a 60 Hz high-pass and a fade; the two `companion_chirp_mid_*` were evened out in level (a limiter on `_01`).
 
+The Plumbless's sounds (act 6) were edited from takes with speed ramps, gain ramps and layers, so that wind-ups rise and blows start
+hard: regenerating one from its prompt alone gives only its raw material. `hollow_turn` is one music box note laid three times at
+three speeds; `hollow_light` is a falling glide played backwards, `hollow_heavy` the same glide slowed, plus a thump; `poise_pan` is
+a chain haul ramped up, then `poise_level`'s clang; `poise_tip` a ratchet ramped up, then `lodehulk_press`'s thump; `poise_whirl` one
+whoosh repeated faster and higher; `poise_heave`, `poise_death`, `splicer_tie`, `lacuna_step` and `thudkin_land_*` are layers;
+`lodehulk_lift` and `thudkin_windup` are ramped up in pitch and level.
+
 Auth: the scripts send no API key. In the Claude Code cloud environment the network proxy injects it.
 Elsewhere the caller must supply an `xi-api-key` header — set `ELEVENLABS_API_KEY` and the scripts send it.
 Never commit a key.

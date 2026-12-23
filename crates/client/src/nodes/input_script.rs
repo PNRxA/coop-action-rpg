@@ -183,6 +183,11 @@ impl InputScript {
                 self.pending.push((f64::from(secs), Release::Axis(a)));
                 self.wait = f64::from(secs) + 0.02;
             }
+            Step::AxisTo(a, v) => {
+                let a = JoyAxis::from_ord(a);
+                godot_print!("[input] axis {a:?} to {v}");
+                axis_event(a, v);
+            }
             Step::Type(text) => {
                 godot_print!("[input] type '{text}'");
                 self.typing = text.chars().collect();
@@ -242,6 +247,26 @@ impl InputScript {
                 self.wait = 0.8;
                 self.log_window(&format!("video {mode} {scale}"));
             }
+            Step::Layout(name) => {
+                use crate::logic::bindings::Layout;
+                match Layout::ALL.into_iter().find(|l| l.label() == name) {
+                    Some(l) => {
+                        super::prefs::update(|s| {
+                            l.apply(&mut s.controls);
+                            l.settings(s);
+                        });
+                        godot_print!("[input] layout {name}");
+                    }
+                    None => godot_error!("[input] no layout '{name}'"),
+                }
+            }
+            Step::Option(id) => match crate::logic::access::option(&id) {
+                Some(o) => {
+                    super::prefs::update(|s| (o.step)(s, 1));
+                    godot_print!("[input] option {id}: {}", (o.value)(&super::prefs::get()));
+                }
+                None => godot_error!("[input] no option '{id}'"),
+            },
             Step::Window => self.log_window("window"),
             Step::Mouse(x, y) => {
                 godot_print!("[input] mouse {x} {y}");

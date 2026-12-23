@@ -2502,6 +2502,326 @@
           7,
           38
         ]
+      },
+      {
+        "id": "mat_thud_lead",
+        "name": "Thud Lead",
+        "atlas": [
+          0,
+          39
+        ]
+      },
+      {
+        "id": "mat_glint_pinion",
+        "name": "Glint Pinion",
+        "atlas": [
+          1,
+          39
+        ]
+      },
+      {
+        "id": "mat_lacuna_scrap",
+        "name": "Lacuna Scrap",
+        "atlas": [
+          2,
+          39
+        ]
+      },
+      {
+        "id": "mat_keystone_chip",
+        "name": "Keystone Chip",
+        "atlas": [
+          3,
+          39
+        ]
+      },
+      {
+        "id": "mat_lode_heart",
+        "name": "Lode Heart",
+        "atlas": [
+          4,
+          39
+        ]
+      },
+      {
+        "id": "mat_oxblood_line",
+        "name": "Oxblood Line",
+        "atlas": [
+          5,
+          39
+        ]
+      },
+      {
+        "id": "mat_assay_weight",
+        "name": "Assay Weight",
+        "atlas": [
+          6,
+          39
+        ]
+      },
+      {
+        "id": "mat_counterpoise_eye",
+        "name": "Counterpoise Eye",
+        "atlas": [
+          7,
+          39
+        ]
+      },
+      {
+        "id": "ore_starlead",
+        "name": "Starlead",
+        "atlas": [
+          0,
+          40
+        ]
+      },
+      {
+        "id": "herb_duskbell",
+        "name": "Duskbell",
+        "atlas": [
+          1,
+          40
+        ]
+      },
+      {
+        "id": "mat_pewter",
+        "name": "Plumbwright's Pewter",
+        "atlas": [
+          2,
+          40
+        ]
+      },
+      {
+        "id": "fish_glass_loach",
+        "name": "Glass Loach",
+        "atlas": [
+          3,
+          40
+        ]
+      },
+      {
+        "id": "fish_lanternless",
+        "name": "Lanternless",
+        "atlas": [
+          4,
+          40
+        ]
+      },
+      {
+        "id": "bar_starlead",
+        "name": "Starlead Bar",
+        "atlas": [
+          5,
+          40
+        ]
+      },
+      {
+        "id": "meal_loach_broth",
+        "name": "Loach Broth",
+        "atlas": [
+          6,
+          40
+        ]
+      },
+      {
+        "id": "meal_lanternless_pie",
+        "name": "Lanternless Pie",
+        "atlas": [
+          7,
+          40
+        ]
+      },
+      {
+        "id": "feast_level_table",
+        "name": "The Level Table",
+        "atlas": [
+          0,
+          41
+        ]
+      },
+      {
+        "id": "tonic_plumbline",
+        "name": "Plumbline Bitters",
+        "atlas": [
+          1,
+          41
+        ]
+      },
+      {
+        "id": "bomb_lead",
+        "name": "Lead Bomb",
+        "atlas": [
+          2,
+          41
+        ]
+      },
+      {
+        "id": "gear_starhung_shortblade",
+        "name": "Starhung Shortblade",
+        "atlas": [
+          3,
+          41
+        ]
+      },
+      {
+        "id": "gear_starhung_longblade",
+        "name": "Starhung Longblade",
+        "atlas": [
+          4,
+          41
+        ]
+      },
+      {
+        "id": "gear_starhung_maul",
+        "name": "Starhung Maul",
+        "atlas": [
+          5,
+          41
+        ]
+      },
+      {
+        "id": "gear_starhung_pike",
+        "name": "Starhung Pike",
+        "atlas": [
+          6,
+          41
+        ]
+      },
+      {
+        "id": "gear_starhung_dagger",
+        "name": "Starhung Dagger",
+        "atlas": [
+          7,
+          41
+        ]
+      },
+      {
+        "id": "gear_starhung_hatchet",
+        "name": "Starhung Hatchet",
+        "atlas": [
+          0,
+          42
+        ]
+      },
+      {
+        "id": "gear_starhung_staff",
+        "name": "Starhung Staff",
+        "atlas": [
+          1,
+          42
+        ]
+      },
+      {
+        "id": "gear_starhung_scythe",
+        "name": "Starhung Scythe",
+        "atlas": [
+          2,
+          42
+        ]
+      },
+      {
+        "id": "gear_starhung_hood",
+        "name": "Starhung Hood",
+        "atlas": [
+          3,
+          42
+        ]
+      },
+      {
+        "id": "gear_starhung_coat",
+        "name": "Starhung Coat",
+        "atlas": [
+          4,
+          42
+        ]
+      },
+      {
+        "id": "gear_starhung_leggings",
+        "name": "Starhung Leggings",
+        "atlas": [
+          5,
+          42
+        ]
+      },
+      {
+        "id": "gear_starhung_cloak",
+        "name": "Starhung Cloak",
+        "atlas": [
+          6,
+          42
+        ]
+      },
+      {
+        "id": "relic_plumb_bob",
+        "name": "Plumb Bob",
+        "atlas": [
+          7,
+          42
+        ]
+      },
+      {
+        "id": "relic_loose_thread",
+        "name": "Loose Thread",
+        "atlas": [
+          0,
+          43
+        ]
+      },
+      {
+        "id": "relic_lead_heart",
+        "name": "Lead Heart",
+        "atlas": [
+          1,
+          43
+        ]
+      },
+      {
+        "id": "relic_star_glass_loupe",
+        "name": "Star-Glass Loupe",
+        "atlas": [
+          2,
+          43
+        ]
+      },
+      {
+        "id": "relic_even_scale",
+        "name": "Even Scale",
+        "atlas": [
+          3,
+          43
+        ]
+      },
+      {
+        "id": "relic_counterpoise_eye",
+        "name": "Eye of the Counterpoise",
+        "atlas": [
+          4,
+          43
+        ]
+      },
+      {
+        "id": "weapon_54",
+        "name": "Starhung Bow",
+        "atlas": [
+          5,
+          43
+        ]
+      },
+      {
+        "id": "weapon_55",
+        "name": "Starhung Arbalest",
+        "atlas": [
+          6,
+          43
+        ]
+      },
+      {
+        "id": "weapon_56",
+        "name": "Starhung Sling",
+        "atlas": [
+          7,
+          43
+        ]
       }
     ]
   },

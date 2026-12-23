@@ -5,7 +5,7 @@
 #
 #   boss party seed won attempts win_secs best_left_pct downs end_secs
 #
-#   scripts/boss_measure.sh                              # all four bosses, solo, 5 seeds
+#   scripts/boss_measure.sh                              # all five bosses, solo, 5 seeds
 #   BOSSES=soughmother PARTIES=1 RUNS=2 scripts/boss_measure.sh
 #   BOSSES=soughmother PARTIES=2,4 RUNS=3 JOBS=1 scripts/boss_measure.sh
 #   MIX=melee,bow PARTIES=2 scripts/boss_measure.sh      # a blade and an archer
@@ -14,14 +14,15 @@
 # Env: GODOT, OUT (log dir, default a temp dir), JOBS (parallel runs, default 2), SECS (game
 # seconds per run, default 900), RUNS / SEED0 (seeds SEED0..SEED0+RUNS-1), SKILL (competent |
 # good | novice), GEAR=forged (a full set of the level's best forged tier), MIX (the players' weapons in turn: melee or any
-# --weapon value; default all melee; one OUT per mix), DEBUG=1 (pilot decisions in the log), SERVER (relay binary). Solo runs use
+# --weapon value; default all melee; one OUT per mix), DEBUG=1 (pilot decisions in the log), SERVER (relay binary),
+# SETTINGS=<settings.json> (the first player's settings, e.g. the assist options). Solo runs use
 # --fixed-fps 60 (as fast as the CPU allows); parties run in real time against their own relay
 # server, so give those a machine that is not busy.
 set -uo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$ROOT" || exit 1
 GODOT="${GODOT:-godot}"
-BOSSES="${BOSSES:-colossus,kilnwraith,soughmother,falselight}"
+BOSSES="${BOSSES:-colossus,kilnwraith,soughmother,falselight,counterpoise}"
 PARTIES="${PARTIES:-1}"
 RUNS="${RUNS:-5}"
 SEED0="${SEED0:-1}"
@@ -35,6 +36,7 @@ for c in target/debug/coop-server target/release/coop-server; do
   [ -z "$SERVER" ] && [ -x "$c" ] && SERVER="$ROOT/$c"
 done
 PORT_BASE="${PORT_BASE:-$((30000 + RANDOM % 20000))}"
+APP="$(sed -n 's/^config\/name="\(.*\)"/\1/p' godot/project.godot)"
 "$GODOT" --headless --path godot --import >/dev/null 2>&1 || true
 
 arena() { # boss -> "zone level" (the character's level: the skill cap above 50)
@@ -43,6 +45,7 @@ arena() { # boss -> "zone level" (the character's level: the skill cap above 50)
     kilnwraith) echo "wraith_arena 42" ;;
     soughmother) echo "sough_arena 50" ;;
     falselight) echo "false_harbour ${FALSELIGHT_LEVEL:-58}" ;;
+    counterpoise) echo "great_balance ${COUNTERPOISE_LEVEL:-66}" ;;
     *) echo "unknown boss $1" >&2; exit 2 ;;
   esac
 }
@@ -57,6 +60,12 @@ one() {
   local P=(--pilot="$SKILL" --pilot-level="$LV" --pilot-sweep="$SECS")
   [ -n "${GEAR:-}" ] && P+=(--pilot-gear="$GEAR")
   [ -n "${DEBUG:-}" ] && P+=(--pilot-debug)
+  if [ -n "${SETTINGS:-}" ]; then
+    local X="$D/xdg"; local PROFILE=m
+    [ "$N" = 1 ] || { X="$D/x0"; PROFILE=m0; }
+    mkdir -p "$X/data/godot/app_userdata/$APP"
+    cp "$SETTINGS" "$X/data/godot/app_userdata/$APP/settings_$PROFILE.json"
+  fi
   local MS; local -a M
   IFS=, read -ra MS <<<"${MIX:-melee}"
   if [ "$N" = 1 ]; then

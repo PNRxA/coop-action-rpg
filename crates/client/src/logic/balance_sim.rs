@@ -1,6 +1,6 @@
 //! Balance simulation (test only): plays out the expected income of farming the zone that fits
-//! each Combat level from 1 to 50 (through the Galewell), then the Slackwater's zones (51-58) for
-//! a character at the level cap (real loot rolls, prices and zone files), time to kill by zone
+//! each Combat level from 1 to 50 (through the Galewell), then the zones of the Slackwater (51-58)
+//! and the Plumbless (59-66) for a character at the level cap (real loot rolls, prices and zone files), time to kill by zone
 //! with typical skill-tree investment (ordinary enemies, elites, the boss), the skill progression
 //! pace (Combat-level milestones, a weapon skill to 50) and the idle caps, and asserts all of it
 //! stays within the bounds in `balance.json`'s `sim` block. Run with
@@ -94,8 +94,8 @@ fn coins_per_kill(b: &Balance, rng: &mut Rng, farm: &Farm, level: u16, kills: u3
     total as f64 / f64::from(kills)
 }
 
-/// Highest character level simulated: the skill cap. Zones above it (the Slackwater, 51-58) are
-/// simulated for a character at the cap in gear of the zone's item level ([`model::typical`]);
+/// Highest character level simulated: the skill cap. Zones above it (the Slackwater, 51-58, and
+/// the Plumbless, 59-66) are simulated for a character at the cap in gear of the zone's item level ([`model::typical`]);
 /// what forged sets do is `forged_gear_is_strong_not_invincible`.
 const SIM_MAX: u16 = 50;
 
@@ -220,6 +220,10 @@ fn balance_curves_stay_sane() {
         rows.iter().filter(|r| r.level > SIM_MAX).count() >= 4,
         "the Slackwater is not simulated"
     );
+    assert!(
+        rows.iter().filter(|r| r.level > 58).count() >= 4,
+        "the Plumbless is not simulated"
+    );
 }
 
 #[test]
@@ -316,24 +320,31 @@ fn time_to_kill_by_zone_with_typical_trees() {
     }
 }
 
-/// Every Slackwater kind on its own over the levels it is met on: time to kill and hits survived
-/// within the same bounds as whole zones (which mix them).
+/// Every kind above the cap on its own over the levels it is met on: time to kill and hits
+/// survived within the same bounds as whole zones (which mix them).
 #[test]
-fn slackwater_kinds_fit_their_levels() {
+fn slackwater_and_plumbless_kinds_fit_their_levels() {
     let s = &balance().sim;
     eprintln!("kind           ttk(basic) ttk(kit)  elite hits2die");
-    for key in [
-        "wicklure",
-        "ballastback",
-        "knelljelly",
-        "inkcuttle",
-        "oarsman",
-        "brinechoir",
-        "ferrymaster",
+    for (key, levels) in [
+        ("wicklure", 51u16..=56),
+        ("ballastback", 51..=56),
+        ("knelljelly", 51..=56),
+        ("inkcuttle", 51..=56),
+        ("oarsman", 51..=56),
+        ("brinechoir", 51..=56),
+        ("ferrymaster", 51..=56),
+        ("thudkin", 59..=64),
+        ("glintwing", 59..=64),
+        ("lacuna", 59..=64),
+        ("lintelhob", 59..=64),
+        ("lodehulk", 59..=64),
+        ("splicer", 59..=64),
+        ("assayer", 59..=64),
     ] {
         // (Averaged over the levels: a single character's gear rolls swing its defence a lot.)
         let mut sum = [0.0f64; 4];
-        let levels = 51u16..=56;
+        let last = *levels.end();
         for level in levels.clone() {
             let c = model::typical(level);
             let (basic, _) = model::dps(&c, &[]);
@@ -347,12 +358,12 @@ fn slackwater_kinds_fit_their_levels() {
         }
         let [basic, kit, elite, die] = sum.map(|v| v / levels.len() as f64);
         eprintln!("{key:<14} {basic:>9.1} {kit:>8.1} {elite:>6.1} {die:>8.1}");
-        if key != "ferrymaster" {
-            within(kit, s.ttk_seconds, key, 56);
-            within(basic, s.ttk_basic_seconds, key, 56);
+        if !["ferrymaster", "assayer"].contains(&key) {
+            within(kit, s.ttk_seconds, key, last);
+            within(basic, s.ttk_basic_seconds, key, last);
         }
-        within(elite, s.elite_ttk_seconds, key, 56);
-        within(die, s.hits_to_die, key, 56);
+        within(elite, s.elite_ttk_seconds, key, last);
+        within(die, s.hits_to_die, key, last);
     }
 }
 
@@ -728,6 +739,9 @@ fn consumables_dont_trivialise_fights() {
 
 /// Damage per second, hits survived, Max HP and Defence of a character in `set` at
 /// `level`, averaged over many affix rolls (one roll swings a lot).
+///
+/// Its item level is the zone's; in the Plumbless, though, where that would be more than anyone
+/// can make, forged gear is as new: of the level cap, or of the level it is made at.
 fn gear_power(
     set: &model::GearSet,
     class: WeaponClass,
@@ -737,10 +751,16 @@ fn gear_power(
 ) -> [f64; 4] {
     const ROLLS: u32 = 24;
     let mut sum = [0.0f64; 4];
+    let forged = model::FORGED_SETS.iter().any(|s| s.weapon == set.weapon);
+    let ilvl = if forged && level > 58 {
+        set.made.max(SIM_MAX)
+    } else {
+        level
+    };
     // (The relic choice hardly depends on the rolls and is the slow part.)
     let mut worn = None;
     for seed in 0..ROLLS {
-        let c = model::geared(set, class, level, upgrades, seed);
+        let c = model::geared(set, class, level, (ilvl, upgrades), seed);
         let worn = worn.get_or_insert_with(|| model::best_relics(&c));
         let (b, a) = model::dps(&c, worn);
         let p = c.combat();
@@ -764,8 +784,8 @@ fn gear_power(
 fn forged_gear_is_strong_not_invincible() {
     let farms = farms();
     // The level each tier is met at, the levels of the printed table, the skill cap's zones.
-    let levels = [5u16, 15, 20, 30, 38, 45, 50, 55];
-    let print = [5u16, 15, 30, 45, 55];
+    let levels = [5u16, 15, 20, 30, 38, 45, 50, 55, 60, 65];
+    let print = [5u16, 15, 30, 45, 55, 60, 65];
     let check = |level: u16| -> String {
         let farm = farms.iter().rev().find(|f| f.level <= level).expect("farm");
         let hp = model::enemy_hp(&farm.kinds, level);
@@ -800,7 +820,13 @@ fn forged_gear_is_strong_not_invincible() {
                 let (kill, live) = (p[0] / typical[0], p[1] / typical[1]);
                 // (A tier the character has outgrown may fall back a little.)
                 let current = model::forged_for(level).is_some_and(|s| s.level == set.level);
-                let least = if current { 1.35 } else { 1.3 };
+                // (One as new in a zone more than ten levels over it: a little more.)
+                let far = level > 58 && level > set.made.max(SIM_MAX) + 10;
+                let least = match (current, far) {
+                    (true, _) => 1.35,
+                    (false, false) => 1.3,
+                    (false, true) => 1.2,
+                };
                 assert!((least..=2.0).contains(&kill), "{at}: kills x{kill:.2}");
                 assert!((1.8..=2.6).contains(&live), "{at}: hits x{live:.2}");
                 if let Some(l) = last {
@@ -862,7 +888,7 @@ fn forged_gear_is_strong_not_invincible() {
 }
 
 /// The rule the forged tables follow: a level counts once, so what a forged piece gives at the
-/// level it is worn at is its table, and per level of the curve every tier is a step over the
+/// level it is made at (worn at, or above the skill cap: `level`) is its table, and per level of the curve every tier is a step over the
 /// last and over the best looted piece of its slot.
 #[test]
 fn forged_tables_hold_the_stats_of_their_level() {
@@ -887,12 +913,15 @@ fn forged_tables_hold_the_stats_of_their_level() {
             .chain(armour)
         {
             let d = item_def(id).expect("forged item");
-            assert_eq!(d.base_level, d.level_req, "{}", d.name);
+            assert_eq!(d.base_level, set.made, "{}", d.name);
+            assert_eq!(d.level_req, set.level.min(SIM_MAX), "{}", d.name);
+            // Whoever may wear it can make it, and it comes out at that level.
+            assert_eq!(d.made_at(d.level_req), d.base_level, "{}", d.name);
             for (s, v) in d.base {
-                assert_eq!(plain(id, d.level_req).get(*s), *v, "{}", d.name);
+                assert_eq!(plain(id, d.base_level).get(*s), *v, "{}", d.name);
             }
             // Ten levels up is a step, not another tier's worth of stats twice over.
-            let (at, up) = (plain(id, d.level_req), plain(id, d.level_req + 10));
+            let (at, up) = (plain(id, d.base_level), plain(id, d.base_level + 10));
             let main = d.base[0].0;
             assert!(up.get(main) > at.get(main), "{}", d.name);
             assert!(up.get(main) * 10 <= at.get(main) * 15, "{}", d.name);
@@ -987,7 +1016,16 @@ fn ranged_keeps_pace_with_melee() {
     eprintln!("zones: time to kill, melee = 100     vs short blade        vs melee mean");
     eprintln!("lvl tier                     bow arbalest sling      bow arbalest sling");
     let mut out = Vec::new();
-    for (level, tier) in [(5, 1), (15, 2), (30, 3), (42, 3), (44, 4), (50, 5), (56, 5)] {
+    for (level, tier) in [
+        (5, 1),
+        (15, 2),
+        (30, 3),
+        (42, 3),
+        (44, 4),
+        (50, 5),
+        (56, 5),
+        (62, 6),
+    ] {
         let (blade, mean, ranged) = class_dps(level, tier);
         let vs = |m: f64| ranged.map(|d| m / d);
         let (a, b) = (vs(blade), vs(mean));
@@ -1077,15 +1115,17 @@ fn shooting_a_boss_is_no_shortcut() {
 
 /// The model against the pilot: the boss DPS shares it measured (docs/RANGED.md) are what
 /// [`model::played`] says, within 15% per family over the four bosses and per boss over the
-/// three families. Fails after a change to gear, trees or bosses that moves melee and ranged
+/// three families, the same bosses on both sides (the Counterpoise joins once it is measured).
+/// Fails after a change to gear, trees or bosses that moves melee and ranged
 /// apart: measure again (docs/RANGED.md, "Measuring again").
 #[test]
 fn the_model_says_what_the_pilot_measured() {
-    const MEASURED: [(&str, [f64; 3]); 4] = [
+    const MEASURED: [(&str, [f64; 3]); 5] = [
         ("colossus", [1.11, 0.84, 0.93]),
         ("kilnwraith", [0.89, 0.93, 0.94]),
         ("soughmother", [0.95, 0.97, 0.86]),
         ("falselight", [1.04, 0.97, 0.94]),
+        ("counterpoise", [0.89, 0.92, 0.79]),
     ];
     let shares = boss_shares();
     let mean = |v: &[f64]| v.iter().sum::<f64>() / v.len() as f64;
@@ -1093,12 +1133,15 @@ fn the_model_says_what_the_pilot_measured() {
         eprintln!("{what}: model {a:.2}, pilot {b:.2}");
         assert!((0.85..=1.15).contains(&(a / b)), "{what}: {a:.2} / {b:.2}");
     };
-    for (key, m) in MEASURED {
-        let s = &shares.iter().find(|s| s.0 == key).expect("simulated").1;
-        near(mean(&s[0]), mean(&m), key);
+    let measured = MEASURED.map(|(key, _)| {
+        let s = shares.iter().find(|s| s.0 == key).expect("simulated");
+        s.1[0]
+    });
+    for (s, (key, m)) in measured.iter().zip(MEASURED) {
+        near(mean(s), mean(&m), key);
     }
     for i in 0..3 {
-        let model = mean(&shares.iter().map(|s| s.1[0][i]).collect::<Vec<_>>());
+        let model = mean(&measured.iter().map(|s| s[i]).collect::<Vec<_>>());
         let pilot = mean(&MEASURED.map(|m| m.1[i]));
         near(model, pilot, ["bow", "arbalest", "sling"][i]);
     }

@@ -1,4 +1,4 @@
-"""Bows, arbalests and slings (own colours): weapon variants 33-53, in threes, plain to Geode.
+"""Bows, arbalests and slings (own colours): weapon variants 33-56, in threes, plain to Starhung.
 
 Like the melee weapons they are data, painted by `doll_weapons.paint`: points (a, b) in the weapon's
 own axes, a = along the aim, b = across. What differs is how they are held:
@@ -20,6 +20,7 @@ import math
 import artkit as K
 import raster as R
 from redraw import doll_kit as D
+from redraw import dusk_kit as DUSK
 from redraw.doll_kit import BONE, CRIMSON, GOLD, LEATHER, MOSS, NAVY, STEEL, STONE
 from redraw.doll_weapons import BARK, EMBER, SHARD, SOOT, cut, ember, leaf, paint, part, shard, trace
 
@@ -29,6 +30,11 @@ PEARL = D.own(K.ramp("22243a", "586682", "94a8a8", "c6d6c8", "eef4de", "ffffff")
 CORAL = D.own(K.ramp("381a3a", "74304c", "b04c54", "d8705c", "f0a07c", "fcd8b0"))
 LAMP = D.own(K.ramp("1a3432", "4c7a3c", "8cb844", "c4e45c", "e6ff80", "fbffd8"))      # drowned light
 HEMP = D.own(K.ramp("2a1f38", "64505a", "9a8878", "cdbf9c", "ece2c0", "fffbea"))
+MOON = {**D.own(DUSK.EDGE), 1: DUSK.NIGHT[0]}                # Starhung: silver-lilac steel, night slate, a primrose star on red thread
+SLATE = D.own(DUSK.NIGHT)
+STARLIGHT = {**D.own(DUSK.STAR), 1: DUSK.NIGHT[0]}
+THREAD = D.own(DUSK.BLOOD)
+LEAD = D.own(DUSK.PEWTER)
 IVORY = {**BONE, 1: BARK[1]}
 REACH = 8                   # arbalest: from the trigger to the hand under the fore-end
 
@@ -432,6 +438,36 @@ GEO = [
         STONES["shard"], cord=(STONE, 5, False), tail=[shard((-1, 0), (3.4, 0), 1.1)])),
 ]
 
-WEAPON = PLAIN + TEMPERED + CINDER + GALE + TIDE + MOSSY + GEO
+# --- tier VI, Starhung: a silver moon, a level beam, a star in a net -------------------------
+PALE = (STARLIGHT, 4, True)
+STAR_SHOT = dict(shaft=(MOON, 5), head=(STARLIGHT, 6), fletch=(THREAD, 5), glow=True)
+
+
+def star(a, b, r=2.0, k=0.7):
+    """A four-pointed star around (a, b)."""
+    return part(STARLIGHT, (6, 5, 4), (a - r, b), (a - k, b + k), (a, b + r), (a + k, b + k), (a + r, b), (a + k, b - k), (a, b - r),
+                (a - k, b - k), glow=True)
+
+
+def plumb(a, b):
+    """A small lead bob, its point towards -b."""
+    return part(LEAD, (6, 5, 4), (a - 1.2, b + 1.0), (a + 1.2, b + 1.0), (a + 1.2, b - 0.4), (a, b - 2.4), (a - 1.2, b - 0.4))
+
+
+STARHUNG = [
+    ("Starhung Bow", bow(                                   # a quarter moon with a star at each horn
+        [part(MOON, (6, 5, 4), (3.0, 0), (2.8, 3.8), (1.0, 7.4), (-3.0, 10.8), (-1.6, 7.6), (-0.6, 4.2), (-0.4, 0)),
+         trace(SLATE, 5, (0.2, 2.6), (-0.2, 5.0), (-1.4, 8.2)), star(-3.6, 10.6, 1.6, 0.6)],
+        [grip(THREAD, half=1.8)], string=PALE, nock=(-3.0, 9.2), shot=STAR_SHOT)),
+    ("Starhung Arbalest", arbalest(                         # a balance: the prod is its beam, a pan on each end
+        stock(SLATE, cut(THREAD, 5, (-3.6, -4), (-3.6, 2), (-2.4, 2), (-2.4, -4)), star(9.4, 0, 2.0, 0.8), butt=2.8, tones=(6, 5, 4)),
+        [limb(MOON, (7.6, 0), (8.4, 3.6), (7.6, 8.0), w=(1.4, 1.0), tones=(5, 4, 3)),
+         part(LEAD, (6, 5, 4), (6.8, 6.4), (6.8, 9.8), (5.0, 9.2), (4.4, 8.2), (5.0, 7.0))], string=PALE, nock=(6.4, 5.8), shot=STAR_SHOT)),
+    ("Starhung Sling", sling(                               # a star in a knotted net
+        [part(THREAD, (6, 5, 4), (-2.8, -0.8), (-2.8, 0.8), (-1.2, 2.6), (0.6, 2.8), (-0.6, 0.8), (-0.6, -0.8), (0.6, -2.8), (-1.2, -2.6))],
+        [star(1.8, 0, 3.0, 1.4)], cord=(THREAD, 5, False), tail=[plumb(0.4, 0.4)])),
+]
+
+WEAPON = PLAIN + TEMPERED + CINDER + GALE + TIDE + MOSSY + GEO + STARHUNG
 CLASSES = ("bow", "arbalest", "sling")
 FIRST = 33                  # number of the first one in the weapon layer

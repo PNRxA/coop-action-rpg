@@ -137,6 +137,7 @@ fn biome_art(b: Biome) -> &'static str {
         Biome::Foundry => "zone_foundry",
         Biome::Gale => "zone_gale",
         Biome::Tide => "zone_tide",
+        Biome::Dusk => "zone_dusk",
         _ => "zone_default",
     }
 }

@@ -407,6 +407,26 @@ pub fn aim_toggle() -> bool {
     with(|s| s.access.aim == HoldMode::Toggle)
 }
 
+/// The options about holding and pressing, for `logic::hands`.
+pub fn hands() -> crate::logic::hands::Opts {
+    crate::logic::hands::Opts {
+        hold_attack: hold_attack(),
+        auto_run: auto_run(),
+        full_jumps: full_jumps(),
+        aim_toggle: aim_toggle(),
+    }
+}
+
+/// The half of a gamepad that everything is on.
+pub fn pad_half() -> Option<crate::logic::bindings::Layout> {
+    with(|s| s.controls.pad_half())
+}
+
+/// The right stick walks (a layout for one half of a gamepad), so it doesn't aim.
+pub fn right_stick_moves() -> bool {
+    with(|s| s.controls.right_stick_moves())
+}
+
 pub fn ability_mod_toggle() -> bool {
     with(|s| s.access.ability_mod == HoldMode::Toggle)
 }
@@ -506,6 +526,11 @@ pub fn prompt_how(action: &str) -> Prompt {
     with(|s| s.controls.how(action, dev))
 }
 
+/// The buttons of a gamepad that confirm and go back in menus.
+pub fn menu_pad() -> (Bind, Bind) {
+    with(|s| s.controls.menu_pad())
+}
+
 /// Footer hint for menus and station screens, for the device used last: confirm, back,
 /// switch tabs (shoulder buttons / Page Up-Down) when `tabs`, close.
 pub fn menu_hint(tabs: bool) -> String {
@@ -518,8 +543,19 @@ pub fn menu_hint(tabs: bool) -> String {
             )
         }
         Device::Gamepad => {
-            let t = if tabs { "  (LB)/(RB) tabs" } else { "" };
-            format!("(A) select  (B) back{t}  {} close", bind_text("inventory"))
+            let (prev, next) = with(|s| s.controls.menu_pad_tabs());
+            let t = if tabs {
+                format!("  ({})/({}) tabs", prev.label(), next.label())
+            } else {
+                String::new()
+            };
+            let (ok, back) = menu_pad();
+            format!(
+                "({}) select  ({}) back{t}  {} close",
+                ok.label(),
+                back.label(),
+                bind_text("inventory")
+            )
         }
     }
 }
@@ -570,20 +606,28 @@ pub fn force_device(d: Device) {
 
 // -- input map ------------------------------------------------------------------------------
 
-fn gd_event(b: Bind) -> Gd<InputEvent> {
+pub fn gd_event(b: Bind) -> Gd<InputEvent> {
     match b {
         Bind::Key { code } => {
             let mut k = InputEventKey::new_gd();
             k.set_physical_keycode(Key::from_ord(code as i32));
             k.upcast()
         }
+        Bind::Mouse { button } => {
+            let mut m = InputEventMouseButton::new_gd();
+            m.set_device(ANY_DEVICE);
+            m.set_button_index(MouseButton::from_ord(i32::from(button)));
+            m.upcast()
+        }
         Bind::Button { index } => {
             let mut j = InputEventJoypadButton::new_gd();
+            j.set_device(ANY_DEVICE);
             j.set_button_index(JoyButton::from_ord(i32::from(index)));
             j.upcast()
         }
         Bind::Axis { axis, positive } => {
             let mut j = InputEventJoypadMotion::new_gd();
+            j.set_device(ANY_DEVICE);
             j.set_axis(JoyAxis::from_ord(i32::from(axis)));
             j.set_axis_value(if positive { 1.0 } else { -1.0 });
             j.upcast()
@@ -591,11 +635,15 @@ fn gd_event(b: Bind) -> Gd<InputEvent> {
     }
 }
 
+/// (Any device: an adaptive controller is often the second gamepad.)
+const ANY_DEVICE: i32 = -1;
+
 /// Rewrites the events of every action in [`ACTIONS`] (creating missing actions).
 pub fn apply_bindings() {
     // Under the developer tools: the new bindings count once the map comes back.
     let blanked = input_blanked();
     restore_input();
+    super::game::ensure_pad_ui_actions();
     let mut map = InputMap::singleton();
     let s = get();
     for d in ACTIONS {
@@ -611,6 +659,7 @@ pub fn apply_bindings() {
             }
         }
     }
+    super::hands::rebind(&s.controls, s.input.deadzone);
     if blanked {
         blank_input();
     }
@@ -825,6 +874,14 @@ pub fn path() -> String {
 fn bind_of(ev: &Gd<InputEvent>, device: Device) -> Option<Bind> {
     match device {
         Device::Keyboard => {
+            if let Ok(m) = ev.clone().try_cast::<InputEventMouseButton>() {
+                let button = m.get_button_index().ord();
+                // (Not the left one and not the wheel.)
+                let free = matches!(button, 2 | 3 | 8 | 9);
+                return (free && m.is_pressed()).then_some(Bind::Mouse {
+                    button: button as u8,
+                });
+            }
             let k = ev.clone().try_cast::<InputEventKey>().ok()?;
             if !k.is_pressed() || k.is_echo() {
                 return None;
@@ -889,7 +946,7 @@ impl INode for InputWatcher {
                 || ev
                     .clone()
                     .try_cast::<InputEventMouseButton>()
-                    .is_ok_and(|m| m.is_pressed());
+                    .is_ok_and(|m| m.is_pressed() && bind_of(&ev, want).is_none());
             let clear = ev.clone().try_cast::<InputEventKey>().is_ok_and(|k| {
                 k.is_pressed() && matches!(k.get_physical_keycode(), Key::BACKSPACE | Key::DELETE)
             });

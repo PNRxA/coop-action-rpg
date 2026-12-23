@@ -8,7 +8,7 @@
 
 use serde::{Deserialize, Serialize};
 
-use super::prefs::{HoldMode, Settings};
+use super::prefs::{HoldMode, Settings, UI_SCALES};
 
 /// A colour for outlines and the marker. Off by default everywhere.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
@@ -231,9 +231,9 @@ macro_rules! hold {
     };
 }
 
-/// A strength in quarters of the usual amount.
+/// A strength in quarters of the usual amount, up to `$most` of them (as the Gameplay page has it).
 macro_rules! quarters {
-    ($id:literal, $label:literal, $help:literal, $f:ident) => {
+    ($id:literal, $label:literal, $help:literal, $f:ident, $most:literal) => {
         Opt {
             id: $id,
             group: Group::Motion,
@@ -242,7 +242,7 @@ macro_rules! quarters {
             value: |s| format!("{:.0}%", s.gameplay.$f * 100.0),
             step: |s, d| {
                 let mut n = (s.gameplay.$f * 4.0).round() as i32;
-                cycle(&[0, 1, 2, 3, 4], &mut n, d);
+                n = (n + d).rem_euclid($most + 1);
                 s.gameplay.$f = n as f32 / 4.0;
             },
         }
@@ -298,10 +298,18 @@ pub const OPTIONS: &[Opt] = &[
         },
     },
     Opt {
+        id: "ui_scale",
+        group: Group::Seeing,
+        label: "UI scale",
+        help: "Makes the bars, prompts, messages and small windows bigger. Needs a window of 1280x720 or more.",
+        value: |s| format!("{}%", s.video.ui_scale),
+        step: |s, d| cycle(&UI_SCALES, &mut s.video.ui_scale, d),
+    },
+    Opt {
         id: "colorblind",
         group: Group::Seeing,
         label: "Status colours",
-        help: "Colours for good and bad and for foes about to strike. Blue and orange suit any colour vision.",
+        help: "Colours for good and bad and for the rims of foes about to strike. Blue and orange differ for any colour vision.",
         value: |s| {
             if s.gameplay.colorblind {
                 "Blue / orange"
@@ -493,8 +501,8 @@ pub const OPTIONS: &[Opt] = &[
     percent!(
         "hazards",
         Assist,
-        "Hazards and falls",
-        "What thorns, lava and falling cost you. You are still put back on safe ground.",
+        "Hazards",
+        "What thorns, spikes, steam and the gloom of a trial cost you. At 0% they only push you back.",
         hazards,
         HAZARDS
     ),
@@ -502,7 +510,7 @@ pub const OPTIONS: &[Opt] = &[
         "timing",
         Assist,
         "Time to react",
-        "Longer moments for dodging, deflecting, late jumps and the checks of your trades.",
+        "Longer moments to dodge and deflect, for early and late jumps and slashes, and slower checks in your trades.",
         timing,
         TIMING
     ),
@@ -510,7 +518,7 @@ pub const OPTIONS: &[Opt] = &[
         "windups",
         Assist,
         "Foes' wind-ups",
-        "Foes take longer to strike. While nobody else is in the zone, so no friend's fight changes.",
+        "Foes and bosses take longer to strike, while nobody else is in the zone.",
         windups,
         WINDUPS
     ),
@@ -518,7 +526,7 @@ pub const OPTIONS: &[Opt] = &[
         id: "aim_assist",
         group: Group::Assist,
         label: "Aim help",
-        help: "How far shots are drawn towards the foe you aim at.",
+        help: "How far shots are drawn to the foe you aim at. Strong also turns a slash to a foe right behind you.",
         value: |s| s.access.aim_assist.label().to_owned(),
         step: |s, d| cycle(&AimAssist::ALL, &mut s.access.aim_assist, d),
     },
@@ -541,21 +549,53 @@ pub const OPTIONS: &[Opt] = &[
         "shake",
         "Screen shake",
         "How much blows shake the picture.",
-        screen_shake
+        screen_shake,
+        6
     ),
     quarters!(
         "flashes",
         "Flashes",
         "How bright hits and bursts flash.",
-        flashes
+        flashes,
+        4
     ),
     quarters!(
         "hitstop",
         "Hit-stop",
         "The short freeze when a blow lands.",
-        hit_stop
+        hit_stop,
+        4
     ),
 ];
+
+/// The options a section shows. Reading has the text size too, where one looks for it.
+pub fn rows(group: Group) -> impl Iterator<Item = &'static Opt> {
+    let also = (group == Group::Reading)
+        .then(|| option("large_text"))
+        .flatten();
+    also.into_iter()
+        .chain(OPTIONS.iter().filter(move |o| o.group == group))
+}
+
+/// Puts one option back to its default.
+pub fn reset(o: &Opt, s: &mut Settings) {
+    let want = (o.value)(&Settings::default());
+    for _ in 0..16 {
+        if (o.value)(s) == want {
+            break;
+        }
+        (o.step)(s, 1);
+    }
+}
+
+/// Every option as `id=value`, for the log.
+pub fn in_effect(s: &Settings) -> String {
+    let all: Vec<String> = OPTIONS
+        .iter()
+        .map(|o| format!("{}={}", o.id, (o.value)(s).replace(' ', "_")))
+        .collect();
+    all.join(" ")
+}
 
 /// The option called `id`.
 pub fn option(id: &str) -> Option<&'static Opt> {
@@ -676,21 +716,14 @@ pub fn set_preset(p: &Preset, s: &mut Settings, on: bool) {
         (p.on)(s);
         return;
     }
-    // Back to the default, one step at a time: what another preset that is on also wants stays.
+    // Back to the defaults; what another preset that is on also wants stays.
     let kept: Vec<&'static str> = PRESETS
         .iter()
         .filter(|q| q.id != p.id && preset_on(q, s))
         .flat_map(|q| preset_options(q).map(|o| o.id))
         .collect();
-    let base = Settings::default();
     for o in preset_options(p).filter(|o| !kept.contains(&o.id)) {
-        let want = (o.value)(&base);
-        for _ in 0..16 {
-            if (o.value)(s) == want {
-                break;
-            }
-            (o.step)(s, 1);
-        }
+        reset(o, s);
     }
 }
 
@@ -739,6 +772,23 @@ mod tests {
                 assert!(values.len() >= 2, "{}", o.id);
             }
         }
+    }
+
+    #[test]
+    fn a_page_resets_and_the_log_names_every_option() {
+        let mut s = Settings::default();
+        for o in OPTIONS {
+            (o.step)(&mut s, 1);
+        }
+        let line = in_effect(&s);
+        for o in OPTIONS {
+            assert!(line.contains(&format!("{}=", o.id)), "{}", o.id);
+        }
+        for g in Group::ALL {
+            assert_eq!(rows(g).count() == 0, g == Group::Presets, "{g:?}");
+            rows(g).for_each(|o| reset(o, &mut s));
+        }
+        assert_eq!(s, Settings::default());
     }
 
     #[test]

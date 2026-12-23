@@ -25,6 +25,8 @@ use crate::logic::paperdoll::SKIN_TONES;
 use crate::logic::profiles::ProfileStore;
 use crate::logic::stats::{MAX_CRIT, Stat};
 use crate::nodes::appearance_rig::{AppearanceRig, variant_count};
+use crate::nodes::hands;
+use crate::nodes::speech;
 use crate::nodes::theme::{self, SLOT_SIZE};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -475,9 +477,9 @@ impl Game {
                 crate::nodes::audio::play(crate::logic::audio::ev::UI_MOVE);
                 self.menu_set_tab(tab);
             }
-        } else if i.is_action_just_pressed("inventory") {
+        } else if hands::just_pressed("inventory") {
             self.open_menu(Tab::Inventory);
-        } else if i.is_action_just_pressed("menu") {
+        } else if hands::just_pressed("menu") {
             self.open_pause();
         }
     }
@@ -1063,7 +1065,10 @@ impl Game {
         grid.add_theme_constant_override("v_separation", 4);
         for slot in EquipSlot::ALL {
             let mut cell = vbox(0);
-            let b = slot_button(c.equipment.get(&slot), equip_slot_tag(slot));
+            let mut b = slot_button(c.equipment.get(&slot), equip_slot_tag(slot));
+            let worn = c.equipment.get(&slot).map(Item::display_name);
+            let worn = worn.unwrap_or_else(|| "empty".to_owned());
+            speech::name(&mut b, &format!("{}: {worn}", equip_slot_name(slot)));
             b.signals()
                 .pressed()
                 .connect_other(&gd, move |g: &mut Self| g.menu_select(Sel::Equip(slot)));
@@ -1091,7 +1096,13 @@ impl Game {
         grid.add_theme_constant_override("h_separation", 2);
         grid.add_theme_constant_override("v_separation", 2);
         for i in 0..c.bag.len() {
-            let b = slot_button(c.bag.get(i), "");
+            let mut b = slot_button(c.bag.get(i), "");
+            let said = match c.bag.get(i) {
+                Some(it) if it.count > 1 => format!("{} x{}", it.display_name(), it.count),
+                Some(it) => it.display_name(),
+                None => format!("Empty slot {}", i + 1),
+            };
+            speech::name(&mut b, &said);
             b.signals()
                 .pressed()
                 .connect_other(&gd, move |g: &mut Self| g.menu_select(Sel::Bag(i)));

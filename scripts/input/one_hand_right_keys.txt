@@ -1,0 +1,69 @@
+# Smoke stage "one-hand", right hand on the keyboard: from the title into play and through the menus with the inputs of
+# one hand, one at a time.
+layout Right hand (keys)
+wait 2.0
+focus
+key Enter
+wait 0.8
+key Enter
+wait 0.8
+focus
+key Enter
+wait 3.0
+state start
+key Right
+wait 1.0
+state running
+key Right
+wait 0.6
+state stopped
+key Slash
+wait 1.0
+down Period
+wait 1.6
+up Period
+wait 0.6
+state attacked
+key Semicolon
+wait 1.6
+state charged
+key BracketLeft
+wait 1.6
+key M
+wait 0.6
+state map
+key Backspace
+wait 0.6
+state map-closed
+key I
+wait 0.6
+focus
+state menu
+key BracketRight
+wait 0.4
+focus
+key Down
+wait 0.3
+focus
+key Backspace
+wait 0.4
+state menu-closed
+key Backspace
+wait 0.6
+focus
+key Down
+wait 0.3
+focus
+key Down
+wait 0.3
+focus
+key Enter
+wait 0.8
+state settings
+check settings
+key Backspace
+wait 0.6
+key Backspace
+wait 0.6
+state end
+quit

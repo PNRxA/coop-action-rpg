@@ -137,7 +137,7 @@ impl Cursor {
 }
 
 fn just(a: &str) -> bool {
-    Input::singleton().is_action_just_pressed(a)
+    crate::nodes::hands::just_pressed(a)
 }
 
 impl Game {
@@ -560,7 +560,7 @@ impl Game {
             self.lodging_edit_refresh(s);
             self.lodging_edit_take_selected(s);
         }
-        if just("jump") || just("ui_accept") || click_l {
+        if just("jump") || (just("ui_accept") && !just("ping")) || click_l {
             self.lodging_edit_primary(s);
         }
         if just("attack") || click_r {

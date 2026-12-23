@@ -138,6 +138,6 @@ Resting: 145 tiles and 7 foes to the first shrine past town (`cargo test rest_wa
 
 - On a gamepad, moving Attack, Jump, Interact or the tonic to another button breaks the ability cast on it (older).
 - A Shellgrub knocked into the Mossgate thorn pit stays alive down there: one has to go in after it.
-- At 150 % UI scale the prompt under the player covers a companion and an NPC's feet, and tracker, tip, party list
-  and chat together leave a strip of the world.
+- At 150 % UI scale tracker, tip, party list and chat together still leave a strip of the world, and the quick bar
+  can hide spikes at the bottom of a zone. (The prompt no longer covers anybody, the event tracker follows the scale.)
 - Not looked at: a human's hands, sound, other screen shapes, more than two players in the tutorial.
