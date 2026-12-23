@@ -368,7 +368,7 @@ jobs:
     strategy:
       matrix:
         # An Intel runner, with the Apple Silicon half cross-compiled: about one job in four on
-        # macos-latest (arm64) never got a runner. It is slower, and GitHub ends it in autumn
+        # macos-latest (arm64) never got a runner. It is slower (45 min against 10), and GitHub ends it in autumn
         # 2027; macos-latest works as well.
         target:
           - { platform: macos-universal, os: macos-15-intel }

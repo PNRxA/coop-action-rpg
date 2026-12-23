@@ -39,7 +39,7 @@ ZIPS = {
 # The part of a release's text that changes when the macOS files are there.
 MACOS_BLOCK = re.compile(r"<!-- macos -->.*?<!-- /macos -->", re.S)
 MACOS_LATER = """<!-- macos -->
-**macOS:** the download follows; it is built separately and usually here within the hour. Players \
+**macOS:** the download follows; it is built separately and usually takes an hour or two. Players \
 on different protocol versions cannot play together, so until then Mac players may have to wait, \
 or everyone stays on the old version for now.
 <!-- /macos -->"""
