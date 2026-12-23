@@ -97,6 +97,19 @@ Counts grow in a straight line with Combat level; the table has them at Combat 1
   was: the sets next to the current one are kept, not rolled again.
 - **No streaks.** Nothing counts days in a row, and a missed day costs only that day's pay.
 
+## In a world that goes on
+
+A server keeps its worlds ([WORLD_STORE.md](WORLD_STORE.md)); sets, progress and pay stay in the
+player's own files, so a server that dies or restarts changes nothing in them.
+
+- What lies there already counts for nothing: foes that were down when one came, gates that stand
+  open. A kill counts when it is reported while one is in the zone.
+- The zone a session begins in is not gone to, after a reconnect either.
+- Which foe we hit is forgotten when we change zones and when it comes back to life: foes are numbered
+  anew in every zone.
+- A gate somebody opened there stays open, so more may be within reach than `walk.rs` says, never
+  less. Foes come back when someone rests, as ever.
+
 ## Per character, per account
 
 | | Where | Why |
@@ -135,7 +148,7 @@ from a newer one; also a zone it doesn't have) is dropped and its slot picked ag
 - **Friends' bonus**: half as many glints again if at least half of the steps were made with
   another player in your zone. Going somewhere is such a step if someone is there, or comes after
   you, within 5 seconds (`ARRIVAL`); online it is therefore counted that much later when you are
-  alone. Only glints: coins and material stay the same.
+  alone (counted from when the zone has answered). Only glints: coins and material stay the same.
 - A full week is 300 glints alone and 450 in company. An account holds at most 999,999.
 - All numbers are in `PAY` and `FRIENDS_PCT` (`challenges/mod.rs`).
 
@@ -238,7 +251,8 @@ piece changes whose turn the weekly reduction is, nothing else. Never take one o
   challenges, what is played afterwards survives, and a save without `settled` isn't paid twice.
 - Smoke stages: `challenges-solo` (counted and paid once, over a restart and with a second
   character; an account that can't be written; thorns and burning), `challenges-rollover` (the day turns mid-fight), `challenges-coop` (party kills, going
-  places together, the friends' bonus), `challenges-input` (the pages with real keys and a gamepad),
+  places together, the friends' bonus), `challenges-kept` (the server dies in mid-challenge),
+  `challenges-mouse` (also clicks while a friend's kills change the page), `challenges-input` (the pages with real keys and a gamepad),
   `prof` (crafts count at once), `music-tunes` (a written tune counts), `ui-audit` (the page, also while a friend plays on).
 - Test hooks: `--challenge-day=N`, `--challenge-turn=SECS`, `--challenge-set=<goal,...>`,
   `--challenge-glints=N`; the log lines start with `[challenge]`.
