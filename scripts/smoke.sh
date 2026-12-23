@@ -428,7 +428,8 @@ stage_econ() {
 board_of() { grep -o "\[bounty\] board .*" "$1" | tail -1 | sed 's/^.*\]: //'; }
 
 stage_bounty-board() {
-  # (Day 20001 has a hunt first, alone and in world "board8".)
+  # (Day 20001 has a hunt first, alone and in world "board21": not Shellgrubs, the beginner's. New
+  # foe kinds change the draw: then pick another day or world.)
   local C=(--zone=hub --shop-day=20001 --input-script="$ROOT/scripts/input/bounty_board.txt") rest n
   gd --quit-after 3000 -- --solo "${C[@]}" --quest-at=36,22 --profile=bb-new >"$D/new.log" 2>&1
   gd --quit-after 3000 -- --solo "${C[@]}" --profile=bb-road \
@@ -455,9 +456,9 @@ stage_bounty-board() {
   done
   # Online, in one world on one day: each sees their own hunt.
   start_server
-  gd -- --connect="$URL" --world=board8 --name=Alpha "${C[@]}" --profile=bb-a --console="waitfor welcome; unlock map; goto 584 368" >"$D/a.log" 2>&1 &
+  gd -- --connect="$URL" --world=board21 --name=Alpha "${C[@]}" --profile=bb-a --console="waitfor welcome; unlock map; goto 584 368" >"$D/a.log" 2>&1 &
   local A=$!
-  gd -- --connect="$URL" --world=board8 --name=Bravo "${C[@]}" --profile=bb-b \
+  gd -- --connect="$URL" --world=board21 --name=Bravo "${C[@]}" --profile=bb-b \
     --console="waitfor welcome; god; tp mossgate_walk; wait 1; tp hub; wait 1; goto 584 368" >"$D/b.log" 2>&1 &
   local B=$!
   for n in a b; do
