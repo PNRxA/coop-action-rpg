@@ -142,7 +142,12 @@ impl Game {
             return;
         };
         for id in ids {
-            let it = crate::logic::dev::content::make(id, None, level.unwrap_or(50), &mut s.rng);
+            let mut it =
+                crate::logic::dev::content::make(id, None, level.unwrap_or(50), &mut s.rng);
+            if self.pilot.as_ref().is_some_and(|p| p.opts.best) {
+                it.upgrades = crate::logic::pilot::preset::BEST as u8;
+                it.ilvl += crate::logic::pilot::preset::BEST;
+            }
             let Some(slot) = it.def().and_then(|d| d.equip_slot()) else {
                 godot_warn!("--wear={id}: no such gear");
                 continue;

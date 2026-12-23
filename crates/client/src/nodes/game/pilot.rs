@@ -91,6 +91,8 @@ pub(super) struct PilotOpts {
     pub level: Option<u16>,
     /// `--pilot-gear=forged`: the best forged set of the level instead of typical gear.
     pub forged: bool,
+    /// `--pilot-gear=best`: that set Epic and fully upgraded (named gear of `--wear` upgraded as well).
+    pub best: bool,
     pub coordinated: bool,
     pub wait: usize,
     pub limit: Option<f32>,
@@ -128,6 +130,7 @@ impl PilotOpts {
                 .unwrap_or(1),
             level: arg("--pilot-level=").and_then(|v| v.parse().ok()),
             forged: a.iter().any(|x| x == "--pilot-gear=forged"),
+            best: a.iter().any(|x| x == "--pilot-gear=best"),
             coordinated: !a.iter().any(|x| x == "--pilot-solo-minded"),
             wait: arg("--pilot-wait=")
                 .and_then(|v| v.parse().ok())
@@ -253,9 +256,9 @@ impl Game {
             return;
         };
         self.pilot_typical(l);
-        let forged = self.pilot.as_ref().filter(|p| p.opts.forged);
-        if let Some(seed) = forged.map(|p| p.opts.seed as u32) {
-            let set = crate::logic::pilot::preset::forge(&mut self.character, l, seed);
+        let forged = self.pilot.as_ref().filter(|p| p.opts.forged || p.opts.best);
+        if let Some((seed, best)) = forged.map(|p| (p.opts.seed as u32, p.opts.best)) {
+            let set = crate::logic::pilot::preset::forge(&mut self.character, l, seed, best);
             godot_print!("[pilot] wears {}", set.unwrap_or("no forged gear"));
         }
         godot_print!(
