@@ -1,13 +1,16 @@
 # Smoke stage "pad": the same flow with gamepad events only (A=0, B=1, Start=6, LB=4, D-pad up=11).
 wait 2.0
 focus
-pad 0
+pad 0                # Play
 wait 0.8
 focus
-pad 0
+pad 0                # Next (the name offered)
 wait 0.8
 focus
-pad 0
+pad 0                # Done (the look offered)
+wait 0.8
+focus
+pad 0                # Solo
 wait 3.0
 axis 0 1.0 0.1
 pad 11

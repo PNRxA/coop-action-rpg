@@ -26,6 +26,7 @@ mod settings;
 mod characters;
 mod cosmetics_play;
 mod cosmetics_test;
+mod creator;
 mod dressing;
 mod econ;
 mod econ_selftest;
@@ -33,6 +34,7 @@ mod frontend;
 mod frontend_selftest;
 mod hints;
 mod interact;
+mod joining;
 mod menus;
 mod monkey;
 mod pause;
@@ -103,6 +105,8 @@ struct Session {
     net: Option<NetClient>,
     server_url: Option<String>,
     world_code: String,
+    /// What the server said before the session was there (its welcome; `game/joining.rs`).
+    heard: Vec<NetEvent>,
     my_id: Option<PlayerId>,
     authority: Option<PlayerId>,
     /// Emote wheel, bubbles, chat, profiles, inspect (see `game/social.rs`).
@@ -324,7 +328,7 @@ impl INode for Game {
             self.show_menu();
         } else if let Some(url) = self.opts.connect.clone() {
             let world = self.last_world.clone();
-            self.start_session(Some(url), world);
+            self.begin_join(url, world);
         } else if self.opts.solo {
             self.start_session(None, String::new());
         } else if self.opts.customise {
@@ -750,6 +754,16 @@ impl Game {
     }
 }
 
+/// What the connect screen says about a server that refused us.
+fn refusal(reason: coop_protocol::RejectReason) -> String {
+    match reason {
+        coop_protocol::RejectReason::VersionMismatch { server } => {
+            crate::net::version_refusal(server, PROTOCOL_VERSION)
+        }
+        coop_protocol::RejectReason::NotJoined => "The server refused the join".into(),
+    }
+}
+
 /// Scripted input for headless smoke tests: wander, jump, slash, dash.
 fn bot_input(t: f32, prev_t: f32) -> MoveInput {
     let every = |period: f32, offset: f32| {
@@ -791,6 +805,7 @@ impl Game {
         self.settings_poll();
         self.hands_tick(delta as f32);
         self.frontend_tick(delta as f32);
+        self.joining_tick();
         self.dressing_tick(delta as f32);
         self.companions_tab_tick(delta as f32);
         self.menu_hotkeys();
@@ -833,9 +848,7 @@ impl Game {
                 godot_print!("[net] reconnecting to {url} world '{world}'");
                 self.start_session(Some(url), world);
             } else if let Some(text) = self.net_refusal.take() {
-                self.show_play_menu();
-                self.fe_status(&text, true);
-                godot_print!("[ui] connect screen: {text}");
+                self.join_failed(text);
             } else {
                 self.show_menu();
             }
@@ -1038,6 +1051,9 @@ impl Game {
             d.root.queue_free();
         }
         self.preview = None;
+        if self.fe.new.is_some() {
+            return self.fe_new_done();
+        }
         self.save_character();
         self.show_character_select();
     }
@@ -1074,10 +1090,29 @@ impl Game {
 // ---------------------------------------------------------------------------------------------
 
 impl Game {
-    fn start_session(&mut self, url: Option<String>, world: String) {
-        self.clear_ui();
+    /// What a session, and a server before it, needs of the character.
+    fn ready_to_play(&mut self) {
+        self.ensure_profile();
         self.companion_reconcile();
         self.companion_launch();
+    }
+
+    /// Starts playing at once: solo, or (a Reconnect) while still connecting to `url`.
+    fn start_session(&mut self, url: Option<String>, world: String) {
+        self.ready_to_play();
+        self.start_session_on(url, world, None);
+    }
+
+    /// Starts playing, on the connection that has been made if there is one.
+    fn start_session_on(
+        &mut self,
+        url: Option<String>,
+        world: String,
+        made: Option<joining::Welcomed>,
+    ) {
+        self.fe.joining = None;
+        self.fe.new = None;
+        self.clear_ui();
         // Local clock until a server's `Welcome` says otherwise.
         econ::set_server_time(None);
         let mut world_root = Node2D::new_alloc();
@@ -1113,7 +1148,7 @@ impl Game {
         };
         let mut kit_layer = kit_layer;
         let kit = kit::KitSession::new(&mut world_root, &mut kit_layer);
-        let enc = encounter::Encounter::new(&mut world_root);
+        let mut enc = encounter::Encounter::new(&mut world_root);
         let ranged = ranged::RangedSession::new(&mut world_root, &mut kit_layer);
         // Enemies are spawned per zone by `enter_zone`.
         let enemies = BTreeMap::new();
@@ -1139,21 +1174,17 @@ impl Game {
         let trials = trials::TrialSession::new(&mut world_root);
         let lodging = lodging::LodgingSession::new(&mut world_root);
         let world_code = normalize_world_code(&world);
-        let net = url.as_ref().map(|u| {
-            godot_print!(
-                "[net] connecting to {u} world '{world_code}' (zone '{}')",
-                zone.zone_id
-            );
-            NetClient::connect(
-                u.clone(),
-                ClientMsg::Hello {
-                    version: PROTOCOL_VERSION,
-                    name: self.character.name.clone(),
-                    world: world_code.clone(),
-                    appearance: look.clone(),
-                },
-            )
-        });
+        let (net, heard) = match (made, &url) {
+            (Some((net, heard)), _) => (Some(net), heard),
+            (None, Some(u)) => {
+                godot_print!(
+                    "[net] connecting to {u} world '{world_code}' (zone '{}')",
+                    zone.zone_id
+                );
+                (Some(self.net_connect(u, &world_code)), Vec::new())
+            }
+            (None, None) => (None, Vec::new()),
+        };
 
         // (`--seed=N`: the same loot and dice every time, for tests.)
         let seed = godot::classes::Os::singleton()
@@ -1161,7 +1192,16 @@ impl Game {
             .as_slice()
             .iter()
             .find_map(|a| a.to_string().strip_prefix("--seed=")?.parse().ok())
-            .unwrap_or_else(|| (now_secs() * 1000.0) as u32 ^ std::process::id());
+            .unwrap_or_else(|| {
+                // (The wall clock: engine time alone is nearly the same at every start.)
+                let t = std::time::SystemTime::now()
+                    .duration_since(std::time::UNIX_EPOCH)
+                    .map_or(0, |d| d.as_micros() as u64);
+                (t as u32 ^ (t >> 32) as u32 ^ std::process::id()).max(1)
+            });
+        // Which foes roll elite differs from session to session (`logic/enemy_ai/defs.rs`).
+        enc.elite_number = self.opts.elite_seed.unwrap_or(seed);
+        godot_print!("[enemies] elite number {}", enc.elite_number);
         let mut s = Session {
             world_root,
             level,
@@ -1171,6 +1211,7 @@ impl Game {
             net,
             server_url: url,
             world_code,
+            heard,
             my_id: None,
             authority: None,
             social,
@@ -1325,7 +1366,8 @@ impl Game {
 
         // 1. Network events.
         let span = perf::span(Sys::Net);
-        let events = s.net.as_ref().map(NetClient::poll).unwrap_or_default();
+        let mut events = std::mem::take(&mut s.heard);
+        events.extend(s.net.as_ref().map(NetClient::poll).unwrap_or_default());
         for ev in events {
             self.handle_net(s, ev, now);
         }
@@ -1608,6 +1650,7 @@ impl Game {
                 for e in s.enemies.values_mut() {
                     e.bind_mut().take_over();
                 }
+                self.enc_roll_elites(s);
                 self.combat_on_authority(s);
                 s.zone.awaiting_welcome = false;
                 s.zone.party.clear();
@@ -1664,17 +1707,11 @@ impl Game {
             }
             ServerMsg::Rejected(reason) => {
                 godot_print!("[net] rejected: {reason:?}");
-                let text = match reason {
-                    coop_protocol::RejectReason::VersionMismatch { server } => {
-                        crate::net::version_refusal(server, PROTOCOL_VERSION)
-                    }
-                    coop_protocol::RejectReason::NotJoined => "The server refused the join".into(),
-                };
                 // Back to the connect screen with the reason (not a session that carries on
                 // offline under a "connection lost" toast: the server closes the socket next).
                 s.server_url = None;
                 s.net = None;
-                self.net_refusal = Some(text);
+                self.net_refusal = Some(refusal(reason));
                 self.rpg.quit_requested = true;
             }
             ServerMsg::PlayerJoined(info) => {
@@ -1761,6 +1798,7 @@ impl Game {
                     for e in s.enemies.values_mut() {
                         e.bind_mut().take_over();
                     }
+                    self.enc_roll_elites(s);
                     self.combat_on_authority(s);
                 }
             }

@@ -1,0 +1,34 @@
+# Smoke stage "join-fails": an address that is none, typed into the play menu, then put right, with
+# keys only (the stage puts the relay's port where @PORT@ stands).
+wait 1.5
+key Enter            # Play
+wait 0.7
+key Enter            # the character -> play menu
+wait 0.7
+key Down             # the server's address
+wait 0.2
+type my friend's
+key Down             # the world code
+wait 0.2
+type Lamps
+key Enter            # join
+wait 1.5
+check join_garbage
+shot join_garbage
+focus                # the address, as it was typed
+key BackSpace
+key BackSpace
+key BackSpace
+key BackSpace
+key BackSpace
+key BackSpace
+key BackSpace
+key BackSpace
+key BackSpace
+key BackSpace
+key BackSpace
+type 127.0.0.1:@PORT@
+key Enter            # try again
+wait 4
+log joined
+quit

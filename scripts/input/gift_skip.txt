@@ -1,0 +1,41 @@
+# Smoke stage "weapon-gift": a new character skips the tutorial and picks its weapon with the mouse.
+wait 3.0
+key W
+wait 0.3
+key Enter
+wait 0.3
+key Enter
+wait 0.3
+key Enter
+wait 0.3
+key Enter
+wait 0.3
+key Enter
+wait 0.3
+key Enter
+wait 0.3
+key Enter            # Shall I show you...?
+wait 0.4
+key S                # Skip the tutorial
+wait 0.2
+key Enter
+wait 0.3
+key Enter
+wait 0.3
+key Enter
+wait 0.3
+key Enter            # Pick something off my rack
+wait 0.4
+shot skip_offer
+key Enter            # Show me the rack
+wait 0.3
+key Enter
+wait 0.3
+key Enter            # the end: the rack
+wait 0.7
+clickon Training Sling
+wait 0.4
+clickon Take the Training Sling
+wait 0.6
+state end
+quit
