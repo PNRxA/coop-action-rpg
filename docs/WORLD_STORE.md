@@ -227,8 +227,9 @@ text; Reconnect sends it again (`Session::world_typed`). Smoke stage: `world-pag
 - JSON: `{"format": 2, "data": {...}}` (zones and rooms: 1). Missing fields take defaults, so adding one needs no new
   format; a change of meaning does, with a step in `migrate` (`store/mod.rs`). A file of a newer format is
   left alone and its world is played but not kept.
-- `server.json` and `core.json` hold private keys: on Unix only the server's user can read them (0600). Neither
-  key is ever sent or logged.
+- `server.json` and `core.json` hold private keys: on Unix only the server's user can read them (0600), where the
+  file system stores modes (vfat and some network shares don't: the log says so, and the worlds are kept all the
+  same). Neither key is ever sent or logged.
 - One writer thread; the relay hands it a new version and goes on. Of versions of one file that
   pile up only the newest is written, at most every 50 ms. A write is: temporary file, flush to
   the disk, old version kept as `.prev` (and hourly in `.1`-`.3`), rename.
@@ -262,7 +263,7 @@ Hosting (where the folder is, backups, moving, deleting): [HOSTING.md](HOSTING.m
 
 - `cargo test -p coop-server`: files (torn, newer, backups, full disk, folder names from hostile codes),
   every custody rule, restarts, a copy of the disk taken in mid-game, ghosts, passwords, lodgings.
-  `tests/hardening.rs`: floods, made-up players, new worlds, silence, no file descriptors, a stop in
+  `tests/hardening.rs`: floods, answers to somebody who doesn't read, made-up players, new worlds, silence, no file descriptors, a stop in
   the middle of handshakes.
 - `cargo test -p coop-client custody`: either side killed after every step (above); impostors of a world.
 - `cargo test -p coop-protocol secure`: the handshake, with a test vector worked out by another

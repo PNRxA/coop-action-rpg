@@ -46,21 +46,48 @@ pub fn make_dir(dir: &Path) -> io::Result<()> {
     Ok(())
 }
 
-/// A new file; if `private`, one that only this user can read (where there is such a thing).
+/// A new file; if `private`, one that only this user can read (where the file system has such a
+/// thing: on some mounted ones every file belongs to somebody else and has one mode for all. The
+/// worlds matter more, so they are kept there too, with a word in the log).
 fn create(path: &Path, private: bool) -> io::Result<File> {
     let mut o = File::options();
     o.write(true).create(true).truncate(true);
     #[cfg(unix)]
     if private {
         use std::os::unix::fs::{OpenOptionsExt, PermissionsExt};
+        // (One left over from a crash would keep its own mode, and whoever has it open.)
+        if fs::symlink_metadata(path).is_ok_and(|m| m.is_file()) {
+            let _ = fs::remove_file(path);
+        }
         let f = o.mode(0o600).open(path)?;
-        // (One left over from a crash has kept its own mode.)
-        f.set_permissions(fs::Permissions::from_mode(0o600))?;
+        let _ = set_private(&f, path);
+        if f.metadata()
+            .map_or(true, |m| m.permissions().mode() & 0o077 != 0)
+        {
+            static SAID: std::sync::Once = std::sync::Once::new();
+            SAID.call_once(|| {
+                tracing::warn!(
+                    file = %path.display(),
+                    "this file system doesn't keep files private: others on this machine may be \
+                     able to read the server's keys"
+                );
+            });
+        }
         return Ok(f);
     }
     #[cfg(not(unix))]
     let _ = private;
     o.open(path)
+}
+
+#[cfg(unix)]
+fn set_private(f: &File, path: &Path) -> io::Result<()> {
+    use std::os::unix::fs::PermissionsExt;
+    // (Tests: a folder as on a file system that has no modes.)
+    if cfg!(test) && path.to_string_lossy().contains("-no-modes-") {
+        return Err(io::ErrorKind::PermissionDenied.into());
+    }
+    f.set_permissions(fs::Permissions::from_mode(0o600))
 }
 
 /// [`write`] for a file with a key in it: nobody else on this machine may read it. (Its backups

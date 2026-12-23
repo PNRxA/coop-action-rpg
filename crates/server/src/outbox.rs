@@ -1,9 +1,10 @@
 //! Per-connection outgoing queue with two delivery classes.
 //!
 //! - Reliable frames are queued in order and never dropped (a client that falls too far behind
-//!   is disconnected instead). Each remembers whose doing it is: if somebody floods a
-//!   recipient, they go, not the recipient ([`Outbox::push_from`]). Lists that are always sent
-//!   whole ([`View`]) replace an older one that is still waiting.
+//!   is disconnected instead). Each remembers whose doing it is ([`Cause`]): if somebody floods
+//!   a recipient, they go, not the recipient ([`Outbox::push_from`]). Nobody goes for what
+//!   others can make their game send: too many of those are left out for this recipient alone.
+//!   Lists that are always sent whole ([`View`]) replace an older one that is still waiting.
 //! - State frames are keyed (per source player, plus one slot for entity snapshots) and
 //!   latest-wins: a newer snapshot replaces an undelivered older one, so slow clients skip
 //!   stale positions rather than building up latency.
@@ -29,6 +30,32 @@ const MAX_RELIABLE_BYTES: usize = 8 * 1024 * 1024;
 const FLOOD_MESSAGES: f64 = 1000.0;
 const FLOOD_BYTES: f64 = 64.0 * 1024.0;
 
+/// What somebody's frame is, for the question who has to go when a queue is full.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Cause {
+    /// Their own doing.
+    Own,
+    /// An answer their game gives by itself (a blow resolved, a knock at the door), or meant for
+    /// one player. Whoever asks a thousand times a second would otherwise get them thrown out:
+    /// by not reading the answers, or for a third player's slow line.
+    Answer,
+    /// The party roster, sent because they changed zone. Only the newest counts, but in its
+    /// place: whoever hears that they left the zone must know where to.
+    Roster,
+}
+
+/// Who caused a frame, and whom to spare.
+#[derive(Debug, Clone, Copy)]
+pub(crate) struct Sender {
+    pub from: PlayerId,
+    pub cause: Cause,
+    /// Players in the world.
+    pub players: usize,
+    /// Who simulates the foes where the recipient is: they have the most to say, and without it
+    /// the recipient sees no fight.
+    pub authority: Option<PlayerId>,
+}
+
 /// Something sent whole each time: only the newest counts.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) enum View {
@@ -36,12 +63,46 @@ pub(crate) enum View {
     Market,
     ChestLog,
     WorldPage,
+    /// The roster after somebody came or left the world.
+    Party,
 }
 
 struct Frame {
     bytes: Bytes,
-    from: Option<PlayerId>,
+    from: Option<(PlayerId, Cause)>,
     view: Option<View>,
+}
+
+impl Frame {
+    fn is_roster(&self) -> bool {
+        self.view == Some(View::Party) || matches!(self.from, Some((_, Cause::Roster)))
+    }
+}
+
+/// Messages and bytes.
+#[derive(Debug, Default, Clone, Copy)]
+struct Load {
+    n: usize,
+    bytes: usize,
+}
+
+impl Load {
+    fn add(&mut self, bytes: usize) {
+        self.n += 1;
+        self.bytes += bytes;
+    }
+
+    /// More than an honest player's in `secs`.
+    fn is_flood(self, secs: f64) -> bool {
+        self.n as f64 > FLOOD_MESSAGES * secs || self.bytes as f64 > FLOOD_BYTES * secs
+    }
+}
+
+/// What one player sent since the recipient last took something, whatever became of it.
+#[derive(Debug, Default, Clone, Copy)]
+struct Sent {
+    own: Load,
+    answers: Load,
 }
 
 #[derive(Default)]
@@ -50,6 +111,11 @@ struct Inner {
     reliable_bytes: usize,
     /// When the recipient last took something: how long `reliable` has been filling.
     since: Option<Instant>,
+    /// Who sent how much in that time.
+    sent: HashMap<PlayerId, Sent>,
+    /// [`Sender::players`] and [`Sender::authority`], as last heard.
+    players: usize,
+    authority: Option<PlayerId>,
     player_states: BTreeMap<PlayerId, Bytes>,
     entity_states: Option<Bytes>,
     closed: bool,
@@ -60,28 +126,96 @@ impl Inner {
         self.reliable.len() > MAX_RELIABLE_BACKLOG || self.reliable_bytes > MAX_RELIABLE_BYTES
     }
 
-    /// Whose frames came faster than any honest player's, in a world of `players`.
-    fn flooders(&self, players: usize, now: Instant) -> Vec<PlayerId> {
-        let mut by: HashMap<PlayerId, (usize, usize)> = HashMap::new();
-        for f in &self.reliable {
-            if let Some(from) = f.from {
-                let (n, bytes) = by.entry(from).or_default();
-                *n += 1;
-                *bytes += f.bytes.len();
-            }
-        }
-        let filling = self.since.map_or(Duration::ZERO, |t| now - t);
-        let secs = filling.as_secs_f64().max(1.0) * crate::limits::crowds(players) as f64;
-        by.into_iter()
-            .filter(|(_, (n, bytes))| {
-                *n as f64 > FLOOD_MESSAGES * secs || *bytes as f64 > FLOOD_BYTES * secs
-            })
-            .map(|(id, _)| id)
-            .collect()
+    /// Seconds the queue has been filling, times what a world of so many players allows for.
+    fn secs(&self, now: Instant) -> f64 {
+        let filling = self
+            .since
+            .map_or(Duration::ZERO, |t| now.saturating_duration_since(t));
+        filling.as_secs_f64().max(1.0) * crate::limits::crowds(self.players) as f64
     }
 
-    fn push(&mut self, f: Frame) {
-        self.since.get_or_insert_with(Instant::now);
+    /// Counts a frame of `bytes`. `false`: one answer too many, to be left out.
+    fn count(&mut self, s: &Sender, bytes: usize, now: Instant) -> bool {
+        self.since.get_or_insert(now);
+        (self.players, self.authority) = (s.players, s.authority);
+        let secs = self.secs(now);
+        let sent = self.sent.entry(s.from).or_default();
+        if s.cause == Cause::Answer {
+            sent.answers.add(bytes);
+            !sent.answers.is_flood(secs)
+        } else {
+            sent.own.add(bytes);
+            true
+        }
+    }
+
+    /// Makes room in a full queue. Returns whose own frames came faster than any honest
+    /// player's: they have to go.
+    fn relieve(&mut self, now: Instant) -> Vec<PlayerId> {
+        let secs = self.secs(now);
+        let flooders: Vec<PlayerId> = self
+            .sent
+            .iter()
+            .filter(|(_, sent)| sent.own.is_flood(secs))
+            .map(|(id, _)| *id)
+            .collect();
+        self.drop_from(&flooders);
+        if !self.is_full() {
+            return flooders;
+        }
+        // Several who each stay below that, but together don't: a slow line can't help it. The
+        // largest senders' frames go (they themselves don't: one of them may be a friend), down
+        // to half, so that this isn't done again for the next frame. If it isn't more than one
+        // honest player might send, the line is dead, and the recipient goes.
+        let mut all = Load::default();
+        for (_, sent) in self.sent.iter().filter(|(id, _)| !flooders.contains(id)) {
+            all.n += sent.own.n + sent.answers.n;
+            all.bytes += sent.own.bytes + sent.answers.bytes;
+        }
+        if all.is_flood(secs) {
+            let mut waiting: HashMap<PlayerId, Load> = HashMap::new();
+            for f in &self.reliable {
+                if let Some((from, _)) = f.from.filter(|(p, _)| Some(*p) != self.authority) {
+                    waiting.entry(from).or_default().add(f.bytes.len());
+                }
+            }
+            let share = |l: &Load| {
+                l.n as f64 / MAX_RELIABLE_BACKLOG as f64
+                    + l.bytes as f64 / MAX_RELIABLE_BYTES as f64
+            };
+            let mut largest: Vec<(PlayerId, Load)> = waiting.into_iter().collect();
+            largest.sort_by(|a, b| share(&b.1).total_cmp(&share(&a.1)));
+            let (mut n, mut bytes) = (self.reliable.len(), self.reliable_bytes);
+            let mut out = Vec::new();
+            for (id, load) in largest {
+                if n <= MAX_RELIABLE_BACKLOG / 2 && bytes <= MAX_RELIABLE_BYTES / 2 {
+                    break;
+                }
+                n -= load.n;
+                bytes -= load.bytes;
+                out.push(id);
+            }
+            self.drop_from(&out);
+        }
+        flooders
+    }
+
+    /// Drops everything waiting from `who`, but for the newest roster.
+    fn drop_from(&mut self, who: &[PlayerId]) {
+        if who.is_empty() {
+            return;
+        }
+        let newest = self.reliable.iter().rposition(Frame::is_roster);
+        let mut n = 0;
+        self.reliable.retain(|f| {
+            n += 1;
+            Some(n - 1) == newest || f.from.is_none_or(|(p, _)| !who.contains(&p))
+        });
+        self.reliable_bytes = self.reliable.iter().map(|f| f.bytes.len()).sum();
+    }
+
+    fn push(&mut self, f: Frame, now: Instant) {
+        self.since.get_or_insert(now);
         self.reliable_bytes += f.bytes.len();
         self.reliable.push_back(f);
     }
@@ -112,31 +246,30 @@ impl Outbox {
 
     /// Queues what the server itself has to say.
     pub fn push_reliable(&self, bytes: Bytes) {
-        self.push(None, None, bytes, 1, Instant::now());
+        self.push(None, None, bytes, Instant::now());
     }
 
     /// Queues a list that is always sent whole, in place of an older one still waiting.
     pub fn push_view(&self, view: View, bytes: Bytes) {
-        self.push(None, Some(view), bytes, 1, Instant::now());
+        self.push(None, Some(view), bytes, Instant::now());
     }
 
-    /// Queues something `from` caused, in a world of `players`. Returns who has to go because
-    /// they flooded this recipient (nobody, normally); their frames are dropped.
+    /// Queues something a player caused. Returns who has to go because they flooded this
+    /// recipient (nobody, normally); their frames are dropped.
     #[must_use]
-    pub fn push_from(&self, from: PlayerId, players: usize, bytes: Bytes) -> Vec<PlayerId> {
-        self.push(Some(from), None, bytes, players, Instant::now())
+    pub fn push_from(&self, sender: Sender, bytes: Bytes) -> Vec<PlayerId> {
+        self.push(Some(sender), None, bytes, Instant::now())
     }
 
     fn push(
         &self,
-        from: Option<PlayerId>,
+        sender: Option<Sender>,
         view: Option<View>,
         bytes: Bytes,
-        players: usize,
         now: Instant,
     ) -> Vec<PlayerId> {
         let (overflow, flooders) = self.with(|i| {
-            if i.closed {
+            if i.closed || sender.is_some_and(|s| !i.count(&s, bytes.len(), now)) {
                 return (false, Vec::new());
             }
             if view.is_some()
@@ -145,15 +278,16 @@ impl Outbox {
             {
                 i.reliable_bytes -= old.bytes.len();
             }
-            i.push(Frame { bytes, from, view });
+            let from = sender.map(|s| (s.from, s.cause));
+            i.push(Frame { bytes, from, view }, now);
             if !i.is_full() {
                 return (false, Vec::new());
             }
-            let flooders = i.flooders(players, now);
-            if !flooders.is_empty() {
-                i.reliable
-                    .retain(|f| f.from.is_none_or(|p| !flooders.contains(&p)));
-                i.reliable_bytes = i.reliable.iter().map(|f| f.bytes.len()).sum();
+            let flooders = i.relieve(now);
+            // (Of a frame of the server's own nobody hears who has to go: it is said again when
+            // they next fill the queue.)
+            if sender.is_some() {
+                i.sent.retain(|id, _| !flooders.contains(id));
             }
             i.closed = i.is_full();
             (i.closed, flooders)
@@ -225,6 +359,7 @@ impl Outbox {
             let (open, got) = self.with(|i| {
                 out.extend(i.reliable.drain(..).map(|f| f.bytes));
                 i.since = None;
+                i.sent.clear();
                 i.reliable_bytes = 0;
                 let mut states: Vec<Bytes> = i.entity_states.take().into_iter().collect();
                 states.extend(std::mem::take(&mut i.player_states).into_values());
@@ -290,8 +425,22 @@ mod tests {
     }
 
     fn count(ob: &Outbox, from: Option<PlayerId>) -> usize {
-        ob.with(|i| i.reliable.iter().filter(|f| f.from == from).count())
+        ob.with(|i| {
+            let of = |f: &&Frame| f.from.map(|(p, _)| p) == from;
+            i.reliable.iter().filter(of).count()
+        })
     }
+
+    fn by(from: PlayerId, cause: Cause, players: usize) -> Sender {
+        Sender {
+            from,
+            cause,
+            players,
+            authority: Some(AUTHORITY),
+        }
+    }
+
+    const AUTHORITY: PlayerId = PlayerId(1);
 
     /// Fills `ob` for `secs` seconds with `per_sec` messages of `size` bytes from each of `who`.
     /// Returns who had to go.
@@ -304,7 +453,7 @@ mod tests {
                 for w in who.iter().map(|w| PlayerId(*w)) {
                     if !gone.contains(&w) {
                         let now = start + Duration::from_secs(s);
-                        gone.extend(ob.push(Some(w), None, bytes.clone(), 8, now));
+                        gone.extend(ob.push(Some(by(w, Cause::Own, 8)), None, bytes.clone(), now));
                     }
                 }
             }
@@ -343,6 +492,183 @@ mod tests {
         let ob = Outbox::default();
         assert_eq!(fill(&ob, &[1], 500, 40, 100), []);
         assert!(ob.is_closed());
+    }
+
+    /// Somebody sends at an even pace: so many messages a second of so many bytes.
+    #[derive(Clone, Copy)]
+    struct Talks {
+        who: u32,
+        cause: Cause,
+        per_sec: usize,
+        size: usize,
+    }
+
+    const fn talks(who: u32, cause: Cause, per_sec: usize, size: usize) -> Talks {
+        Talks {
+            who,
+            cause,
+            per_sec,
+            size,
+        }
+    }
+
+    /// `secs` seconds in a world of `players`, whose recipient has a line of `line` bytes a
+    /// second. Returns who had to go, and how many frames of each arrived.
+    fn play(
+        ob: &Outbox,
+        all: &[Talks],
+        players: usize,
+        line: f64,
+        secs: u32,
+    ) -> (Vec<u32>, HashMap<Option<u32>, usize>) {
+        let start = Instant::now();
+        let (mut gone, mut got) = (Vec::new(), HashMap::new());
+        // Bytes the line still has to take before the writer comes back for more.
+        let mut busy = 0.0;
+        for step in 0..secs * 100 {
+            let now = start + Duration::from_millis(10) * step;
+            for t in all {
+                let sent = |step: u32| step as usize * t.per_sec / 100;
+                for _ in sent(step)..sent(step + 1) {
+                    if !gone.contains(&t.who) {
+                        let bytes = Bytes::from(vec![0; t.size]);
+                        let sender = by(PlayerId(t.who), t.cause, players);
+                        let out = ob.push(Some(sender), None, bytes, now);
+                        gone.extend(out.iter().map(|p| p.0));
+                    }
+                }
+            }
+            busy -= line / 100.0;
+            if busy <= 0.0 && line > 0.0 {
+                ob.with(|i| {
+                    for f in i.reliable.drain(..) {
+                        busy += f.bytes.len() as f64;
+                        *got.entry(f.from.map(|(p, _)| p.0)).or_default() += 1;
+                    }
+                    i.reliable_bytes = 0;
+                    i.since = None;
+                    i.sent.clear();
+                });
+                busy = f64::max(busy, 0.0);
+            }
+        }
+        (gone, got)
+    }
+
+    /// Who doesn't read (or has a slow line) gets answers to thousands of questions: whoever
+    /// gave them stays. Whoever asked goes, if the questions went to a third player too.
+    #[test]
+    fn nobody_goes_for_their_answers() {
+        use Cause::{Answer, Own};
+        // Blows resolved for somebody who doesn't read, and layouts of 8 KB for knocks.
+        for answers in [talks(1, Answer, 4500, 60), talks(2, Answer, 400, 8000)] {
+            let ob = Outbox::default();
+            let (gone, _) = play(&ob, &[answers], 3, 0.0, 120);
+            assert_eq!(gone, [0; 0]);
+        }
+        // A third friend with a slow line, in the same zone, who hears both.
+        let all = [talks(1, Answer, 4500, 60), talks(7, Own, 4500, 45)];
+        for line in [0.0, 125_000.0] {
+            let ob = Outbox::default();
+            let (gone, _) = play(&ob, &all, 3, line, 30);
+            assert!(!gone.contains(&1), "{gone:?}");
+            assert!(!ob.is_closed());
+        }
+        // A line that takes less than the answers alone isn't behind by more than the rate.
+        let ob = Outbox::default();
+        let flood = [talks(7, Answer, 4500, 60), talks(3, Own, 5, 60)];
+        let (gone, got) = play(&ob, &flood, 3, 125_000.0, 60);
+        assert_eq!(gone, [0; 0]);
+        assert!(got[&Some(3)] > 250, "{got:?}");
+        ob.with(|i| assert!(i.reliable_bytes < 512 * 1024, "{}", i.reliable_bytes));
+    }
+
+    /// What friends see of all this: nothing. A hundred in one zone, its authority answering
+    /// every blow, for a fast line, one of 1 Mbit/s, and a dead one.
+    #[test]
+    fn a_hundred_friends_lose_nothing() {
+        let mut all = vec![
+            talks(1, Cause::Answer, 600, 60),
+            talks(1, Cause::Own, 60, 45),
+        ];
+        // (Swings, blows, shots.)
+        all.extend((2..100).map(|n| talks(n, Cause::Own, 9, 45)));
+        for line in [10e6, 125_000.0] {
+            let ob = Outbox::default();
+            let (gone, got) = play(&ob, &all, 100, line, 60);
+            assert_eq!(gone, [0; 0]);
+            assert!(!ob.is_closed());
+            let waiting = ob.with(|i| i.reliable.len());
+            let said: usize = all.iter().map(|t| t.per_sec * 60).sum();
+            assert_eq!(got.values().sum::<usize>() + waiting, said, "{line}");
+        }
+        let ob = Outbox::default();
+        let (gone, _) = play(&ob, &all, 100, 0.0, 15);
+        assert!(gone.is_empty() && !ob.is_closed(), "a while is borne");
+        let ob = Outbox::default();
+        let (gone, _) = play(&ob, &all, 100, 0.0, 60);
+        assert!(gone.is_empty() && ob.is_closed(), "then it is given up");
+    }
+
+    /// Many connections of one visitor, each below the rate: the slow line they fill keeps
+    /// what the friends and the authority say, and nobody is blamed.
+    #[test]
+    fn many_small_floods_cost_nobody_the_connection() {
+        let evil = (10..43).map(|n| talks(n, Cause::Own, 14, 8000));
+        let friends = [
+            talks(1, Cause::Own, 60, 45),
+            talks(2, Cause::Own, 10, 45),
+            talks(3, Cause::Answer, 10, 60),
+        ];
+        let all: Vec<Talks> = evil.chain(friends).collect();
+        let ob = Outbox::default();
+        let (gone, got) = play(&ob, &all, 37, 2_500_000.0, 60);
+        assert_eq!(gone, [0; 0]);
+        assert!(!ob.is_closed());
+        for t in friends {
+            let waiting = count(&ob, Some(PlayerId(t.who)));
+            assert_eq!(got[&Some(t.who)] + waiting, t.per_sec * 60, "{}", t.who);
+        }
+        // The same if it is the server's own word that is one too many.
+        let ob = Outbox::default();
+        let now = Instant::now();
+        while !ob.with(|i| i.reliable_bytes + 8000 > MAX_RELIABLE_BYTES) {
+            for t in &all {
+                let sender = by(PlayerId(t.who), t.cause, 37);
+                let bytes = Bytes::from(vec![0; t.size]);
+                if ob.with(|i| i.reliable_bytes + t.size <= MAX_RELIABLE_BYTES) {
+                    assert_eq!(ob.push(Some(sender), None, bytes, now), []);
+                }
+            }
+        }
+        ob.push_reliable(Bytes::from(vec![0; 8000]));
+        assert!(!ob.is_closed());
+        assert!(count(&ob, None) == 1 && count(&ob, Some(AUTHORITY)) > 10);
+    }
+
+    /// Of the rosters somebody caused who has to go, or whose frames are left out, the newest
+    /// stays: nobody may be shown in a zone they left.
+    #[test]
+    fn the_newest_roster_stays() {
+        let ob = Outbox::default();
+        let now = Instant::now();
+        let mut n = 0u32;
+        while ob
+            .push(
+                Some(by(PlayerId(7), Cause::Roster, 8)),
+                None,
+                Bytes::from([&n.to_le_bytes()[..], &[0; 9000]].concat()),
+                now,
+            )
+            .is_empty()
+        {
+            n += 1;
+        }
+        assert!(!ob.is_closed());
+        ob.with(|i| {
+            assert_eq!(i.reliable.len(), 1);
+            assert_eq!(i.reliable[0].bytes[..4], n.to_le_bytes());
+        });
     }
 
     #[tokio::test]

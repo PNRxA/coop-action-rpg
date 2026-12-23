@@ -28,6 +28,9 @@ struct Args {
     /// Most connections served at once; more are refused.
     #[arg(long, env = "COOP_MAX_CONNECTIONS", default_value_t = 1024)]
     max_connections: usize,
+    /// The same from one public address (0 = any number).
+    #[arg(long, env = "COOP_CONNECTIONS_PER_ADDRESS", value_name = "COUNT", default_value_t = Limits::default().connections_per_address)]
+    connections_per_address: usize,
     /// Relay every snapshot to everyone in the zone at full rate, unbundled (turns off the
     /// interest management; for bandwidth comparisons).
     #[arg(long, env = "COOP_PLAIN_RELAY")]
@@ -57,6 +60,9 @@ struct Args {
     /// The same from one public address (0 = any number).
     #[arg(long, env = "COOP_NEW_WORLDS_PER_ADDRESS", value_name = "COUNT", default_value_t = Limits::default().new_worlds_per_address)]
     new_worlds_per_address: u32,
+    /// Joins within a minute from one public address; further ones wait (0 = any number).
+    #[arg(long, env = "COOP_JOINS_PER_ADDRESS", value_name = "COUNT", default_value_t = Limits::default().joins_per_address)]
+    joins_per_address: u32,
     /// Events and requests read from one connection each second; more are read later (0 = any
     /// number). Every further 32 players in its world allow as many again.
     #[arg(long, env = "COOP_EVENTS_PER_SEC", value_name = "COUNT", default_value_t = Limits::default().events_per_sec)]
@@ -102,12 +108,14 @@ async fn main() -> anyhow::Result<()> {
     let listener = tokio::net::TcpListener::bind((args.bind, args.port)).await?;
     let limits = Limits {
         max_connections: args.max_connections,
+        connections_per_address: args.connections_per_address,
         events_per_sec: args.events_per_sec,
         event_bytes_per_sec: args.event_kb_per_sec.saturating_mul(1024),
         states_per_sec: args.states_per_sec,
         state_bytes_per_sec: args.state_kb_per_sec.saturating_mul(1024),
         new_worlds_per_hour: args.new_worlds_per_hour,
         new_worlds_per_address: args.new_worlds_per_address,
+        joins_per_address: args.joins_per_address,
         silence: std::time::Duration::from_secs(args.silence_secs),
     };
     coop_server::serve_stored(listener, shutdown_signal(), limits, store).await

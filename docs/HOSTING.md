@@ -63,13 +63,19 @@ friends; at the most what is said under [Limits](#limits)):
 - **Back up**: copy the data folder, at any time (every file is always whole). To have all files
   of the same moment, stop the server first. The copy holds private keys: whoever has it can pass for your
   worlds, so keep it to yourself. (On Linux and macOS only the server's own user, or root, can read
-  `server.json` and the `core.json` files.)
+  `server.json` and the `core.json` files, unless the folder is on a file system without file modes, such as a
+  mounted share: then the log says so.)
 - **Restore or move** a world: stop the server, copy its `w-<code>` folder into the other data
   folder's `worlds/`, start. Its code must stay the same: players' keys are made for it, under another
   code nobody would be recognised. The world's key is in the folder, so players' games know it again. A copy
-  from before worlds had keys (no `"key"` in its `core.json`) gets its key from the `server.json` beside it:
-  put it back into the data folder it came from, or let `server.json` move with it. Otherwise the games of players who
-  have been in it since take it for another world.
+  from before worlds had keys (no `"key"` in its `core.json`) gets its key from the `secret` in the
+  `server.json` beside it, and a `server.json` as old as that has none. So put back only the folders in
+  `worlds/` and **keep the `server.json` that is there now**. With another secret the games of players who have been
+  in the world since take it for another one: what they had on its way there stays stuck, and what the server had
+  sent them comes twice. The log warns when a server with worlds has to make a new secret; at the first start
+  after the update that is as it should be.
+- **Right after updating** from a version without keys, start the server once and make a fresh copy. If the disk is
+  lost, only a `server.json` from after the update brings the keys back.
 - **Going back** to an older copy also takes back what players put into or took out of the world
   since: something may exist twice or be gone.
 - **Delete**: stop the server, delete the folder. Nothing is ever deleted by itself unless you
@@ -256,6 +262,8 @@ set; `0` turns a rate off.
 | Limit | Flag | Environment | Default |
 | --- | --- | --- | --- |
 | Connections at once; more are closed immediately | `--max-connections` | `COOP_MAX_CONNECTIONS` | 1024 |
+| The same from one public address | `--connections-per-address` | `COOP_CONNECTIONS_PER_ADDRESS` | 256 |
+| Joins from one public address within a minute | `--joins-per-address` | `COOP_JOINS_PER_ADDRESS` | 300 |
 | Events and requests from one connection, a second | `--events-per-sec` | `COOP_EVENTS_PER_SEC` | 5000 |
 | The same in KB | `--event-kb-per-sec` | `COOP_EVENT_KB_PER_SEC` | 256 |
 | Snapshots (of itself, of the foes) from one connection, a second | `--states-per-sec` | `COOP_STATES_PER_SEC` | 500 |
@@ -270,12 +278,18 @@ set; `0` turns a rate off.
   come at once. Every further 32 players in a world allow its connections as much again.
 - **Too far behind**: a player whose line can't take what the others do is disconnected when 32768
   messages or 8 MiB wait for them. If others flooded them (more than 1000 messages or 64 KB a second
-  each, for all that time), those go instead.
+  each, for all that time), those go instead. If many did it together, each with less, they stay, but what
+  the largest of them sent is left out for that player. Nobody goes for what others can make their
+  game send (answers to blows and knocks, anything meant for one player): what is over the same rate is left out.
 - **New worlds** beyond the limit are refused with a sentence; worlds that exist (also only in memory,
   with `--no-store`) are never affected. The hour's number may come at once and then grows back
-  evenly. Addresses are counted only for direct connections from the internet: not from this machine or a
-  private network, nor with a header of a proxy (`X-Forwarded-For` and the like), as many players may
-  share those. The header is believed for nothing else.
+  evenly.
+- **By address** only visitors from the internet are counted (IPv6 by the /64), not those from this machine, a
+  private network or a carrier's or mesh VPN's (100.64.0.0/10), as many players may share those. So a proxy on
+  the same machine or beside it needs no setting. If yours, or a CDN, connects from **public** addresses, all your
+  players count as one visitor: set the three limits per address to `0`. Headers such as `X-Forwarded-For` are
+  not looked at, since anybody can write them.
+- **Joins** over the limit wait up to 5 s, then the connection is closed. 300 may come at once.
 - **Silence**: the server pings; the game answers from a thread of its own, also while it is minimised or
   loading. A computer that sleeps for longer is dropped and has to reconnect.
 - Everything before the welcome (request, hello, proof, password) must be done within 15 s, each

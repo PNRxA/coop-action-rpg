@@ -19,7 +19,7 @@ test hooks).
   asks); choose the amount and the price. *Price to* halves or doubles it or sets the fair one, so no
   price is more than a few presses away.
 - **My stall**: up to 12 listings. Take one back or change its price.
-- **Sold**: the coins waiting for you, to take when you like, and the last 30 sales with buyer and time.
+- **Sold**: the coins waiting for you, to take when you like (at most 100 million at a time), and the last 30 sales with buyer and time.
 
 The seller can be anywhere, or not playing: the server sells. They read "Bea bought ..." in the feed when
 they are here, and on joining "Sold at the market: 2 things. 340 coins wait for you there" until they
@@ -42,7 +42,7 @@ machine. ([How it survives a crash](ARCHITECTURE.md#two-files-one-move).)
 | --- | --- |
 | Price | 1 coin to 20 times the worth, at least 1000 and at most 500000 |
 | Listings | 12 a player, 400 a world, 30 days |
-| Chest | 200 parcels, 40 from one player, 256 KB; 20 gifts waiting from one player to another |
+| Chest | 200 parcels, 40 from one player, 512 KB; 20 gifts waiting from one player to another |
 | Never leaves the bag | what an active quest still needs; items in `balance.json` `market.bound` (none today); what no game could have made ([WORLD_STORE.md](WORLD_STORE.md#what-a-client-accepts)) |
 | Part of a stack | is counted out into a free slot first |
 

@@ -4,6 +4,7 @@
 
 use std::collections::HashMap;
 use std::net::IpAddr;
+use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 use coop_protocol::GameEvent;
@@ -14,6 +15,8 @@ use coop_protocol::GameEvent;
 pub struct Limits {
     /// Open connections at once (WebSocket and plain HTTP); further ones are closed at once.
     pub max_connections: usize,
+    /// The same from one public address, so that one visitor can't have all of them.
+    pub connections_per_address: usize,
     /// Messages that must arrive (events and requests: everything but snapshots) one connection
     /// may send per second, and their bytes. For worlds of up to [`CROWD`] players; more in larger
     /// ones, since whoever simulates the foes answers everybody's blows.
@@ -26,6 +29,9 @@ pub struct Limits {
     /// once.
     pub new_worlds_per_hour: u32,
     pub new_worlds_per_address: u32,
+    /// Joins within a minute from one public address; as many may come at once. Further ones
+    /// wait a little: everybody in the world hears of each.
+    pub joins_per_address: u32,
     /// A player of whom nothing at all has been heard for this long is gone (zero: never).
     pub silence: Duration,
 }
@@ -34,12 +40,15 @@ impl Default for Limits {
     fn default() -> Self {
         Self {
             max_connections: 1024,
+            // (A party of 100 in one house, and its connections that died a moment ago.)
+            connections_per_address: 256,
             events_per_sec: 5000,
             event_bytes_per_sec: 256 * 1024,
             states_per_sec: 500,
             state_bytes_per_sec: 1024 * 1024,
             new_worlds_per_hour: 360,
             new_worlds_per_address: 20,
+            joins_per_address: 300,
             silence: Duration::from_secs(60),
         }
     }
@@ -144,51 +153,71 @@ impl Pace {
     }
 }
 
-/// How many worlds are made.
-pub struct NewWorlds {
-    per_hour: f64,
-    per_address: f64,
-    all: Bucket,
-    by_address: HashMap<IpAddr, Bucket>,
+/// A [`Bucket`] for each public address.
+struct ByAddress {
+    full: f64,
+    per_sec: f64,
+    buckets: HashMap<IpAddr, Bucket>,
 }
 
 /// Addresses remembered before those that have waited long enough are forgotten.
 const ADDRESSES: usize = 4096;
+
+impl ByAddress {
+    /// `full` at once, which grow back in `secs`.
+    fn new(full: u32, secs: f64) -> Self {
+        let full = f64::from(full);
+        Self {
+            full,
+            per_sec: full / secs,
+            buckets: HashMap::new(),
+        }
+    }
+
+    /// The bucket of `from`, filled up to now. `None`: nobody is counted.
+    fn of(&mut self, from: Option<IpAddr>, now: Instant) -> Option<&mut Bucket> {
+        let (full, per_sec) = (self.full, self.per_sec);
+        let from = from.filter(|_| full > 0.0)?;
+        if self.buckets.len() >= ADDRESSES {
+            self.buckets.retain(|_, b| {
+                b.fill(full, per_sec, now);
+                b.left < full
+            });
+        }
+        let new = || Bucket::new(full, now);
+        let b = self.buckets.entry(from).or_insert_with(new);
+        b.fill(full, per_sec, now);
+        Some(b)
+    }
+}
+
+/// How many worlds are made.
+pub struct NewWorlds {
+    per_hour: f64,
+    all: Bucket,
+    by_address: ByAddress,
+}
 
 impl NewWorlds {
     pub fn new(l: &Limits, now: Instant) -> Self {
         let per_hour = f64::from(l.new_worlds_per_hour);
         Self {
             per_hour,
-            per_address: f64::from(l.new_worlds_per_address),
             all: Bucket::new(per_hour, now),
-            by_address: HashMap::new(),
+            by_address: ByAddress::new(l.new_worlds_per_address, 3600.0),
         }
     }
 
     /// Whether another may be made, by somebody at `from` ([`counted_address`]). Counts it.
     pub fn may_make(&mut self, from: Option<IpAddr>, now: Instant) -> bool {
-        let (each, all) = (self.per_address, self.per_hour);
+        let all = self.per_hour;
         if all > 0.0 {
             self.all.fill(all, all / 3600.0, now);
             if self.all.left < 1.0 {
                 return false;
             }
         }
-        if let Some(from) = from
-            && each > 0.0
-        {
-            if self.by_address.len() >= ADDRESSES {
-                self.by_address.retain(|_, b| {
-                    b.fill(each, each / 3600.0, now);
-                    b.left < each
-                });
-            }
-            let b = self
-                .by_address
-                .entry(from)
-                .or_insert_with(|| Bucket::new(each, now));
-            b.fill(each, each / 3600.0, now);
+        if let Some(b) = self.by_address.of(from, now) {
             if b.left < 1.0 {
                 return false;
             }
@@ -199,9 +228,86 @@ impl NewWorlds {
     }
 }
 
-/// The address new worlds are counted for: none for this machine and private networks, where
+/// How often somebody comes in.
+pub struct Joins(ByAddress);
+
+/// Longest a join waits: the game gives up after 10 seconds.
+const JOIN_WAIT: Duration = Duration::from_secs(5);
+
+impl Joins {
+    pub fn new(l: &Limits) -> Self {
+        Self(ByAddress::new(l.joins_per_address, 60.0))
+    }
+
+    /// How long another join from `from` has to wait. `None`: too long, so not at all (and it
+    /// isn't counted, or whoever tries on and on would never get in again).
+    pub fn wait(&mut self, from: Option<IpAddr>, now: Instant) -> Option<Duration> {
+        let (full, per_sec) = (self.0.full, self.0.per_sec);
+        let Some(b) = self.0.of(from, now) else {
+            return Some(Duration::ZERO);
+        };
+        let before = *b;
+        let wait = b.take(1.0, full, per_sec, now);
+        if wait > JOIN_WAIT {
+            *b = before;
+            return None;
+        }
+        Some(wait)
+    }
+}
+
+/// Open connections of each public address.
+#[derive(Clone, Default)]
+pub struct Places {
+    max: usize,
+    taken: Arc<Mutex<HashMap<IpAddr, usize>>>,
+}
+
+/// One of them, until it is dropped.
+pub struct Taken(Option<(Places, IpAddr)>);
+
+impl Places {
+    pub fn new(l: &Limits) -> Self {
+        Self {
+            max: l.connections_per_address,
+            taken: Arc::default(),
+        }
+    }
+
+    /// `None`: that address has as many as it may have. (`from`: [`counted_address`].)
+    pub fn take(&self, from: Option<IpAddr>) -> Option<Taken> {
+        let Some(from) = from.filter(|_| self.max > 0) else {
+            return Some(Taken(None));
+        };
+        let mut taken = self.taken.lock().unwrap_or_else(|e| e.into_inner());
+        let n = taken.entry(from).or_default();
+        if *n >= self.max {
+            return None;
+        }
+        *n += 1;
+        Some(Taken(Some((self.clone(), from))))
+    }
+}
+
+impl Drop for Taken {
+    fn drop(&mut self) {
+        let Some((places, from)) = self.0.take() else {
+            return;
+        };
+        let mut taken = places.taken.lock().unwrap_or_else(|e| e.into_inner());
+        if let Some(n) = taken.get_mut(&from) {
+            *n -= 1;
+            if *n == 0 {
+                taken.remove(&from);
+            }
+        }
+    }
+}
+
+/// The address a visitor is counted for: none for this machine and private networks, where
 /// many players may share one (a proxy, a VPN, a container's gateway). IPv6 by the /64 one
-/// household has.
+/// household has. What a request says about proxies (`X-Forwarded-For`) is not looked at: anybody
+/// can write it, and would be counted no more.
 pub fn counted_address(ip: IpAddr) -> Option<IpAddr> {
     match ip.to_canonical() {
         IpAddr::V4(a) => {
@@ -222,21 +328,6 @@ pub fn counted_address(ip: IpAddr) -> Option<IpAddr> {
             Some(IpAddr::V6((a.to_bits() >> 64 << 64).into()))
         }
     }
-}
-
-/// Whether a request head says a proxy passed it on: then the address is the proxy's. Nothing
-/// else is made of it (anybody can write it), and a head cut short counts as if it did.
-pub fn is_forwarded(head: &[u8]) -> bool {
-    let text = String::from_utf8_lossy(head).to_ascii_lowercase();
-    !text.contains("\r\n\r\n")
-        || text.lines().skip(1).any(|l| {
-            l.split_once(':').is_some_and(|(k, _)| {
-                matches!(
-                    k.trim(),
-                    "forwarded" | "x-forwarded-for" | "x-real-ip" | "via" | "cf-connecting-ip"
-                )
-            })
-        })
 }
 
 /// A line in the log at most every 30 seconds, for what may happen thousands of times.
@@ -508,10 +599,71 @@ mod tests {
         assert_eq!(a("100.128.0.1").unwrap(), "100.128.0.1");
         assert_eq!(a("2001:db8:1:2:3:4:5:6"), a("2001:db8:1:2::9"));
         assert_ne!(a("2001:db8:1:2::9"), a("2001:db8:1:3::9"));
-        let head = |h: &str| is_forwarded(format!("GET / HTTP/1.1\r\n{h}\r\n\r\n").as_bytes());
-        assert!(head("Host: a\r\nX-Forwarded-For: 1.2.3.4") && head("via: 1.1 x"));
-        assert!(!head("Host: via\r\nUpgrade: websocket"));
-        assert!(is_forwarded(b"GET / HTTP/1.1\r\nHost: a"), "cut short");
+    }
+
+    /// A hundred friends in one house, all of them thrown out and back twice, never wait.
+    /// Somebody who comes and goes all the time does, and is soon turned away; that is all it
+    /// costs, and nobody else.
+    #[test]
+    fn joins_are_counted_by_address() {
+        let a = |s: &str| counted_address(s.parse().unwrap());
+        let (house, evil) = (a("203.0.113.5"), a("203.0.113.6"));
+        let mut j = Joins::new(&Limits::default());
+        let t = Instant::now();
+        for _ in 0..300 {
+            assert_eq!(j.wait(house, t), Some(Duration::ZERO));
+        }
+        // Fifty times a second for a minute, however long each is let wait.
+        let mut waits = Vec::new();
+        for n in 0..3000 {
+            waits.extend(j.wait(evil, t + Duration::from_millis(20) * n));
+        }
+        assert!((600..=630).contains(&waits.len()), "{}", waits.len());
+        assert!(waits.iter().all(|w| *w <= JOIN_WAIT));
+        assert_eq!(j.wait(a("203.0.113.7"), t), Some(Duration::ZERO));
+        // Refusals weren't counted: five seconds later there is no wait any more.
+        let t = t + Duration::from_secs(66);
+        assert_eq!(j.wait(evil, t), Some(Duration::ZERO));
+        for _ in 0..5000 {
+            assert_eq!(j.wait(None, t), Some(Duration::ZERO));
+        }
+        let off = Limits {
+            joins_per_address: 0,
+            ..Default::default()
+        };
+        let mut j = Joins::new(&off);
+        assert!((0..5000).all(|_| j.wait(house, t) == Some(Duration::ZERO)));
+    }
+
+    #[test]
+    fn one_address_has_only_so_many_places() {
+        let a = |s: &str| counted_address(s.parse().unwrap());
+        let places = |n| {
+            Places::new(&Limits {
+                connections_per_address: n,
+                ..Default::default()
+            })
+        };
+        let p = places(3);
+        let mut held: Vec<Taken> = (0..3).filter_map(|_| p.take(a("203.0.113.5"))).collect();
+        assert_eq!(held.len(), 3);
+        assert!(p.take(a("203.0.113.5")).is_none());
+        assert!(p.take(a("203.0.113.6")).is_some());
+        // One household's IPv6 addresses are one; private ones aren't counted.
+        let six: Vec<_> = (1..=4)
+            .map(|n| p.take(a(&format!("2001:db8::{n}"))))
+            .collect();
+        assert_eq!(six.iter().flatten().count(), 3);
+        let shared: Vec<_> = (0..100).map(|_| p.take(a("100.64.0.1"))).collect();
+        assert_eq!(shared.iter().flatten().count(), 100);
+        // Whoever goes makes room.
+        held.pop();
+        assert!(p.take(a("203.0.113.5")).is_some());
+        drop((held, six, shared));
+        assert!(p.taken.lock().unwrap().is_empty());
+        let off = places(0);
+        let many: Vec<_> = (0..5000).map(|_| off.take(a("203.0.113.5"))).collect();
+        assert_eq!(many.iter().flatten().count(), 5000);
     }
 
     #[test]

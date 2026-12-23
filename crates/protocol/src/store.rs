@@ -27,6 +27,9 @@ use crate::secure::Binding;
 
 /// Most item stacks one request or one held parcel carries.
 pub const MAX_GOODS_ITEMS: usize = 16;
+/// Most coins one delivery carries: no client takes more at once. (The dearest thing at the
+/// market is half a million, [`crate::market::MAX_PRICE`].)
+pub const MAX_GOODS_COINS: u32 = 100_000_000;
 /// Longest item (client-side item JSON), in bytes.
 pub const MAX_ITEM_BYTES: usize = 1024;
 /// Longest `tag` / shared container name (`[a-z0-9_/-]`), in bytes.

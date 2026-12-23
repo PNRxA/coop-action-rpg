@@ -36,7 +36,7 @@ use tracing::{debug, info, warn};
 
 pub use hub::Hub;
 pub use limits::Limits;
-use limits::{Load, Pace, Rarely};
+use limits::{Load, Pace, Places, Rarely};
 use outbox::Outbox;
 
 static PLAIN_RELAY: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
@@ -153,15 +153,15 @@ pub async fn serve_bound(
             }
         });
     }
-    let slots = Arc::new(tokio::sync::Semaphore::new(limits.max_connections.max(1)));
     let (stop_tx, stop_rx) = watch::channel(false);
+    let mut door = Door::new(hub.clone(), limits, way, stop_rx);
     let mut tasks = JoinSet::new();
     let mut upkeep = tokio::time::interval(UPKEEP);
     upkeep.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
     let mut expiry = tokio::time::interval(EXPIRY);
     // Accepting failed (and how often in a row): not again before then.
     let (mut failures, mut pause) = (0, tokio::time::Instant::now());
-    let (mut failed, mut refused) = (Rarely::default(), Rarely::default());
+    let mut failed = Rarely::default();
     info!(addr = %listener.local_addr()?, "relay listening");
     tokio::pin!(shutdown);
     loop {
@@ -187,23 +187,7 @@ pub async fn serve_bound(
                         continue;
                     }
                 };
-                let Ok(slot) = slots.clone().try_acquire_owned() else {
-                    if let Some(times) = refused.count(Instant::now()) {
-                        warn!(%peer, max = limits.max_connections, times, "connection limit reached; refusing");
-                    }
-                    drop(stream);
-                    continue;
-                };
-                let hub = hub.clone();
-                let stop = stop_rx.clone();
-                let way = way.clone();
-                tasks.spawn(async move {
-                    let _slot = slot;
-                    let done = handle_connection(hub, stream, peer, stop, limits, &*way);
-                    if let Err(e) = done.await {
-                        debug!(%peer, "connection ended with error: {e:#}");
-                    }
-                });
+                door.enter(&mut tasks, stream, peer);
             }
             _ = upkeep.tick(), if store.is_some() => hub.upkeep(),
             _ = expiry.tick(), if store.is_some() => {
@@ -243,6 +227,61 @@ pub async fn serve_bound(
     }
     info!("shut down");
     Ok(())
+}
+
+/// Where connections come in.
+struct Door {
+    hub: Arc<Hub>,
+    limits: Limits,
+    way: Arc<Way>,
+    stop: watch::Receiver<bool>,
+    slots: Arc<tokio::sync::Semaphore>,
+    places: Places,
+    /// Refused: too many in all, and from one address.
+    full: Rarely,
+    crowded: Rarely,
+}
+
+impl Door {
+    fn new(hub: Arc<Hub>, limits: Limits, way: Arc<Way>, stop: watch::Receiver<bool>) -> Self {
+        Self {
+            hub,
+            limits,
+            way,
+            stop,
+            slots: Arc::new(tokio::sync::Semaphore::new(limits.max_connections.max(1))),
+            places: Places::new(&limits),
+            full: Rarely::default(),
+            crowded: Rarely::default(),
+        }
+    }
+
+    /// Serves `stream` in a task of its own, or closes it if there are too many.
+    fn enter(&mut self, tasks: &mut JoinSet<()>, stream: TcpStream, peer: SocketAddr) {
+        let Some(place) = self.places.take(limits::counted_address(peer.ip())) else {
+            if let Some(times) = self.crowded.count(Instant::now()) {
+                let max = self.limits.connections_per_address;
+                warn!(%peer, max, times, "too many connections from one address; refusing");
+            }
+            return;
+        };
+        let Ok(slot) = self.slots.clone().try_acquire_owned() else {
+            if let Some(times) = self.full.count(Instant::now()) {
+                let max = self.limits.max_connections;
+                warn!(%peer, max, times, "connection limit reached; refusing");
+            }
+            return;
+        };
+        let (hub, stop, way) = (self.hub.clone(), self.stop.clone(), self.way.clone());
+        let limits = self.limits;
+        tasks.spawn(async move {
+            let _held = (slot, place);
+            let done = handle_connection(hub, stream, peer, stop, limits, &*way);
+            if let Err(e) = done.await {
+                debug!(%peer, "connection ended with error: {e:#}");
+            }
+        });
+    }
 }
 
 /// What a fresh TCP connection turned out to be, from a peek at its request head.
@@ -491,7 +530,11 @@ async fn greet(
     let name = normalize_player_name(&name);
     let password = Some(who.password.0).filter(|p| !p.is_empty());
     let key_hash = who.key.map(|k| k.hash());
-    let from = limits::counted_address(peer.ip()).filter(|_| !limits::is_forwarded(&head));
+    let from = limits::counted_address(peer.ip());
+    let Some(wait) = hub.join_wait(from) else {
+        anyhow::bail!("too many joins from this address");
+    };
+    tokio::time::sleep(wait).await;
     if !hub.may_make(&world, from) {
         info!(%peer, %world, "rejected: too many new worlds");
         return reject(&mut sink, seal.as_mut(), RejectReason::NewWorlds).await;
@@ -725,7 +768,153 @@ async fn handle_connection(
 
 #[cfg(test)]
 mod tests {
-    use super::{Probe, classify_request};
+    use super::*;
+    use coop_protocol::{Appearance, Identity};
+    use tokio_tungstenite::tungstenite::client::IntoClientRequest;
+
+    /// A server whose visitors come from wherever the test says.
+    struct Far {
+        door: Door,
+        tasks: JoinSet<()>,
+        listener: TcpListener,
+        _stop: watch::Sender<bool>,
+    }
+
+    impl Far {
+        async fn new(limits: Limits) -> Self {
+            let (stop, stopped) = watch::channel(false);
+            let hub = Arc::new(Hub::limited(None, &limits));
+            let way: Arc<Way> = Arc::new(|| Some(Binding::none()));
+            Self {
+                door: Door::new(hub, limits, way, stopped),
+                tasks: JoinSet::new(),
+                listener: TcpListener::bind("127.0.0.1:0").await.unwrap(),
+                _stop: stop,
+            }
+        }
+
+        async fn connect(&mut self, from: &str) -> TcpStream {
+            let c = TcpStream::connect(self.listener.local_addr().unwrap());
+            let (c, s) = tokio::join!(c, self.listener.accept());
+            let peer = SocketAddr::new(from.parse().unwrap(), 5000);
+            self.door.enter(&mut self.tasks, s.unwrap().0, peer);
+            c.unwrap()
+        }
+
+        /// Joins `world` with a request that says a proxy passed it on.
+        async fn join(
+            &mut self,
+            from: &str,
+            world: &str,
+        ) -> Option<(ServerMsg, impl Sized + use<>)> {
+            let c = self.connect(from).await;
+            let mut req = "ws://x/".into_client_request().unwrap();
+            for (k, v) in [("x-forwarded-for", "10.0.0.1"), ("via", "1.1 x")] {
+                req.headers_mut().insert(k, v.parse().unwrap());
+            }
+            // (Every other one longer than what is looked at.)
+            if world.ends_with(['1', '3', '5', '7']) {
+                let long = "x".repeat(3000).parse().unwrap();
+                req.headers_mut().insert("x-long", long);
+            }
+            let (mut ws, _) = tokio_tungstenite::client_async(req, c).await.ok()?;
+            let hello = ClientMsg::Hello {
+                version: PROTOCOL_VERSION,
+                name: "P".into(),
+                world: world.into(),
+                appearance: Appearance::default(),
+                who: Identity::default(),
+            };
+            let hello = Message::Binary(encode(&hello).unwrap().into());
+            ws.send(hello).await.ok()?;
+            match ws.next().await? {
+                Ok(Message::Binary(b)) => Some((decode(&b).unwrap(), ws)),
+                _ => None,
+            }
+        }
+    }
+
+    /// A header doesn't take a visitor from the internet out of the count; a proxy on this
+    /// machine or beside it isn't in it.
+    #[tokio::test]
+    async fn a_header_opens_no_more_worlds() {
+        let limits = Limits {
+            new_worlds_per_address: 3,
+            ..Default::default()
+        };
+        for (from, made) in [
+            ("203.0.113.5", 3),
+            ("::ffff:203.0.113.9", 3),
+            ("2001:db8::1", 3),
+            ("127.0.0.1", 8),
+            ("172.17.0.1", 8),
+            ("100.64.3.4", 8),
+        ] {
+            let mut s = Far::new(limits).await;
+            let mut got = Vec::new();
+            for n in 0..8 {
+                got.push(s.join(from, &format!("w{n}")).await.unwrap());
+            }
+            let is_in = |m: &ServerMsg| matches!(m, ServerMsg::Welcome(_));
+            assert_eq!(got.iter().filter(|g| is_in(&g.0)).count(), made, "{from}");
+            let refused = ServerMsg::Rejected(RejectReason::NewWorlds);
+            assert!(got.iter().all(|g| is_in(&g.0) || g.0 == refused));
+        }
+    }
+
+    /// One visitor who opens all connections it can, silent ones or players that only answer
+    /// pings, leaves room for others.
+    #[tokio::test]
+    async fn one_address_cannot_hold_every_slot() {
+        let limits = Limits {
+            max_connections: 12,
+            connections_per_address: 8,
+            ..Default::default()
+        };
+        let mut s = Far::new(limits).await;
+        let mut held = Vec::new();
+        for _ in 0..3 {
+            held.push(s.join("203.0.113.5", "w").await.expect("lets some in"));
+        }
+        let mut silent = Vec::new();
+        for _ in 0..20 {
+            silent.push(s.connect("203.0.113.5").await);
+        }
+        assert!(s.join("203.0.113.5", "w").await.is_none());
+        let friend = s.join("203.0.113.6", "w").await;
+        assert!(matches!(friend, Some((ServerMsg::Welcome(_), _))));
+        // Whoever goes makes room.
+        drop(silent);
+        for _ in 0..100 {
+            if s.tasks.len() <= 4 {
+                break;
+            }
+            tokio::time::timeout(Duration::from_secs(5), s.tasks.join_next())
+                .await
+                .unwrap();
+        }
+        assert!(s.join("203.0.113.5", "w").await.is_some());
+    }
+
+    /// Somebody who joins and leaves without end is let in ever more slowly, then not at all;
+    /// others at once.
+    #[tokio::test]
+    async fn coming_and_going_all_the_time_is_slowed_down() {
+        let limits = Limits {
+            // (Ten at once, one more every six seconds.)
+            joins_per_address: 10,
+            ..Default::default()
+        };
+        let mut s = Far::new(limits).await;
+        let t = Instant::now();
+        for _ in 0..10 {
+            assert!(s.join("203.0.113.5", "w").await.is_some());
+        }
+        assert!(s.join("203.0.113.5", "w").await.is_none());
+        assert!(s.join("203.0.113.6", "w").await.is_some());
+        assert!(s.join("10.0.0.6", "w").await.is_some());
+        assert!(t.elapsed() < Duration::from_secs(4));
+    }
 
     #[test]
     fn classifies_request_heads() {

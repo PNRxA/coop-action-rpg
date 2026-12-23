@@ -395,9 +395,11 @@ impl Store {
             file.server_id = random_id();
         }
         let server_id = file.server_id;
+        let mut new_secret = false;
         let secret = match coop_protocol::secure::from_hex(&file.secret) {
             Some(s) => s,
             None => {
+                new_secret = true;
                 let mut s = [0; 32];
                 getrandom::fill(&mut s)?;
                 file.secret = coop_protocol::secure::to_hex(&s);
@@ -414,6 +416,15 @@ impl Store {
             }
         }
         info!(dir = %dir.display(), worlds = worlds.len(), "keeping worlds");
+        if new_secret && !worlds.is_empty() {
+            warn!(
+                "server.json had no secret, so the server has a new key, and so have worlds without \
+                 one of their own. That is as it should be at the first start after an update. If you \
+                 have just put back an old copy: stop the server and put back the server.json that \
+                 was here before, or players' games take these worlds for others (docs/HOSTING.md). \
+                 Make a fresh backup now."
+            );
+        }
         let shared = Arc::new(Shared {
             queue: Mutex::default(),
             wake: Condvar::new(),

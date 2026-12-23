@@ -21,7 +21,7 @@ use super::stats::Stat;
 
 /// Most coins one delivery or one side of a trade carries. (The dearest thing at the market is
 /// half a million, `coop_protocol::market::MAX_PRICE`.)
-pub const MAX_COINS: u32 = 100_000_000;
+pub const MAX_COINS: u32 = coop_protocol::store::MAX_GOODS_COINS;
 
 /// Twice what the game reaches, wherever it is about numbers.
 const SLACK: u16 = 2;

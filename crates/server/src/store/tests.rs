@@ -1009,6 +1009,35 @@ fn a_listing_sells_once_for_its_price_and_the_coins_wait() {
     assert!(c.market.view(who(2).player).sales.is_empty());
 }
 
+/// A client takes no more than so many coins at once: a fuller till is paid out in parts, and
+/// nothing of it is lost.
+#[test]
+fn a_very_full_till_is_paid_out_in_parts() {
+    const MAX: u32 = coop_protocol::store::MAX_GOODS_COINS;
+    let mut c = world_of(&[1, 2]);
+    let till = c.market.tills.entry(who(1).player).or_default();
+    (till.coins, till.sold) = (2 * MAX + 7, 450);
+    let collect = |id| ask(id, Goods::default(), StoreOp::MarketCollect);
+    for (id, left) in [(1, MAX + 7), (2, 7), (3, 0)] {
+        let a = c.request(who(1), "P1", collect(id), 8);
+        assert_eq!(answer(&a), StoreAnswer::Done);
+        // (Asked again, the same.)
+        assert_eq!(
+            answer(&c.request(who(1), "P1", collect(id), 8)),
+            StoreAnswer::Done
+        );
+        let v = c.market.view(who(1).player);
+        assert_eq!((v.coins, v.sold), (left, if left > 0 { 450 } else { 0 }));
+    }
+    assert_eq!(answer(&c.request(who(1), "P1", collect(4), 8)), GONE);
+    let got: Vec<u32> = c
+        .undelivered(who(1))
+        .iter()
+        .map(|d| d.goods.coins)
+        .collect();
+    assert_eq!(got, [MAX, MAX, 7]);
+}
+
 #[test]
 fn a_listing_is_its_owners_to_change_and_goes_home_in_time() {
     use coop_protocol::market::{LISTING_SECS, MAX_LISTINGS_EACH, MAX_PRICE};
@@ -1276,6 +1305,41 @@ fn new_versions_dont_put_off_the_next_try() {
     }
     assert_eq!(done, last);
     drop(store);
+    std::fs::remove_dir_all(&root).ok();
+}
+
+/// Where files take what is written but no modes (a mounted share), worlds are kept all the same.
+#[cfg(unix)]
+#[test]
+fn a_folder_without_file_modes_keeps_worlds() {
+    use std::os::unix::fs::PermissionsExt;
+    let root = test_dir("no-modes");
+    let open = || Store::open(Config::new(&root)).unwrap();
+    let store = open();
+    let id = store.server_id;
+    let core = Doc::Core(Arc::new(world_of(&[1])));
+    store.write("w", FileId::Core, core, store.next_seq());
+    store.close();
+    let file = FileId::Core.path(&store.world_dir("w"));
+    drop(store);
+    assert!(file.exists());
+    let store = open();
+    assert_eq!(store.server_id, id);
+    assert!(!store.load("w").unwrap().new);
+    drop(store);
+    std::fs::remove_dir_all(&root).ok();
+
+    // Where there are modes, one left over from a crash with a wide one isn't used.
+    let root = test_dir("left-over");
+    let path = root.join("server.json");
+    let tmp = disk::with_suffix(&path, ".tmp");
+    std::fs::write(&tmp, "x").unwrap();
+    std::fs::set_permissions(&tmp, std::fs::Permissions::from_mode(0o644)).unwrap();
+    let reader = std::fs::File::open(&tmp).unwrap();
+    disk::write_private(&path, b"secret").unwrap();
+    let mode = std::fs::metadata(&path).unwrap().permissions().mode();
+    assert_eq!(mode & 0o777, 0o600);
+    assert_eq!(std::io::read_to_string(reader).unwrap(), "x");
     std::fs::remove_dir_all(&root).ok();
 }
 

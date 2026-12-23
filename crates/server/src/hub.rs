@@ -35,8 +35,8 @@ use tokio_tungstenite::tungstenite::Bytes;
 use tracing::{debug, info, warn};
 
 use crate::interest::{self, Relayed};
-use crate::limits::{Limits, NewWorlds};
-use crate::outbox::{Outbox, View};
+use crate::limits::{Joins, Limits, NewWorlds};
+use crate::outbox::{Cause, Outbox, Sender, View};
 use crate::store::core::{Applied, Core, Effect, Who};
 use crate::store::{self, Doc, FileId, Loaded, NotKept, RoomRecord, Store, Written, ZoneRecord};
 
@@ -533,14 +533,20 @@ impl World {
     }
 
     /// Passes on what `from` said. Whoever floods somebody with it has to go.
-    fn pass_on(&self, from: PlayerId, to: &Member, bytes: Bytes) {
-        self.kick(to.outbox.push_from(from, self.members.len(), bytes));
+    fn pass_on(&self, from: PlayerId, cause: Cause, to: &Member, bytes: Bytes) {
+        let sender = Sender {
+            from,
+            cause,
+            players: self.members.len(),
+            authority: self.zones.get(&to.zone).and_then(|z| z.authority),
+        };
+        self.kick(to.outbox.push_from(sender, bytes));
     }
 
     /// [`Self::pass_on`] to everybody else in `zone`.
-    fn pass_on_in(&self, zone: &str, from: PlayerId, bytes: &Bytes) {
+    fn pass_on_in(&self, zone: &str, from: PlayerId, cause: Cause, bytes: &Bytes) {
         for (_, m) in self.in_zone(zone).filter(|(id, _)| **id != from) {
-            self.pass_on(from, m, bytes.clone());
+            self.pass_on(from, cause, m, bytes.clone());
         }
     }
 
@@ -556,6 +562,7 @@ impl World {
         }
     }
 
+    /// Something of the server's own, to the whole world.
     fn broadcast_all(&self, bytes: &Bytes) {
         for m in self.members.values() {
             m.outbox.push_reliable(bytes.clone());
@@ -579,13 +586,17 @@ impl World {
             return;
         };
         match mover {
-            // (Should they flood somebody with it: their leaving sends another.)
             Some(id) => {
                 for m in self.members.values() {
-                    self.pass_on(id, m, b.clone());
+                    self.pass_on(id, Cause::Roster, m, b.clone());
                 }
             }
-            None => self.broadcast_all(&b),
+            // (However often somebody comes and goes, a slow line has one of these to take.)
+            None => {
+                for m in self.members.values() {
+                    m.outbox.push_view(View::Party, b.clone());
+                }
+            }
         }
     }
 
@@ -686,6 +697,20 @@ fn merge_entities(stored: &mut Vec<EntityState>, mut states: Vec<EntityState>) {
     }
 }
 
+/// Whether others can make somebody's game send this, as often as they like. (What is sent to one
+/// player alone counts as an answer too, whatever it is.)
+fn cause_of(event: &GameEvent) -> Cause {
+    match event {
+        // A blow, a healing pulse, a foe's shot, a request to who runs a trial or an event.
+        GameEvent::HitResolved { .. }
+        | GameEvent::PlayerHealed { .. }
+        | GameEvent::ProjectileGone { .. }
+        | GameEvent::TrialState(_)
+        | GameEvent::WorldEventState { .. } => Cause::Answer,
+        _ => Cause::Own,
+    }
+}
+
 /// All worlds on this server.
 pub struct Hub {
     worlds: Mutex<HashMap<String, World>>,
@@ -696,6 +721,7 @@ pub struct Hub {
     /// One world is read from the disk at a time (so none is read twice).
     loading: tokio::sync::Mutex<()>,
     new_worlds: Mutex<NewWorlds>,
+    joins: Mutex<Joins>,
 }
 
 impl Default for Hub {
@@ -747,6 +773,7 @@ impl Hub {
             trouble: false.into(),
             loading: Default::default(),
             new_worlds: Mutex::new(NewWorlds::new(limits, Instant::now())),
+            joins: Mutex::new(Joins::new(limits)),
         }
     }
 
@@ -760,6 +787,12 @@ impl Hub {
                 .lock()
                 .unwrap_or_else(|e| e.into_inner())
                 .may_make(from, Instant::now())
+    }
+
+    /// How long somebody at `from` has to wait before they are let in ([`Joins::wait`]).
+    pub(crate) fn join_wait(&self, from: Option<IpAddr>) -> Option<Duration> {
+        let mut joins = self.joins.lock().unwrap_or_else(|e| e.into_inner());
+        joins.wait(from, Instant::now())
     }
 
     /// Whether this server keeps worlds.
@@ -1163,7 +1196,14 @@ impl Hub {
                         && !crate::plain_relay()
                         && let Some(b) = frame(&ServerMsg::EntityStates { from, states: far })
                     {
-                        flooders.extend(m.outbox.push_from(from, players, b));
+                        // (What a rest asks of them: an answer.)
+                        let sender = Sender {
+                            from,
+                            cause: Cause::Answer,
+                            players,
+                            authority: Some(from),
+                        };
+                        flooders.extend(m.outbox.push_from(sender, b));
                     }
                     let near = if crate::plain_relay() {
                         None
@@ -1225,6 +1265,7 @@ impl Hub {
                         }
                     }
                 }
+                let cause = cause_of(&event);
                 // Trades (v14) go to their partner alone, in any zone (a trade left
                 // half-done by a dropped connection is resolved wherever they meet).
                 // Lodging messages with a `to` (v16: knocks, answers, notes) likewise.
@@ -1239,7 +1280,7 @@ impl Hub {
                         && let Some(m) = world.members.get(&to)
                         && let Some(b) = frame(&ServerMsg::Event { from, event })
                     {
-                        world.pass_on(from, m, b);
+                        world.pass_on(from, Cause::Answer, m, b);
                     }
                     return;
                 }
@@ -1253,11 +1294,11 @@ impl Hub {
                     if world_wide {
                         for (id, m) in &world.members {
                             if *id != from {
-                                world.pass_on(from, m, b.clone());
+                                world.pass_on(from, cause, m, b.clone());
                             }
                         }
                     } else {
-                        world.pass_on_in(&zone, from, &b);
+                        world.pass_on_in(&zone, from, cause, &b);
                     }
                 }
             }
@@ -1271,7 +1312,7 @@ impl Hub {
                     id: from,
                     appearance,
                 }) {
-                    world.pass_on_in(&zone, from, &b);
+                    world.pass_on_in(&zone, from, Cause::Own, &b);
                 }
             }
             ClientMsg::SetZone { zone: to } => {
@@ -1293,7 +1334,7 @@ impl Hub {
             ClientMsg::ZoneMemo(memo) => Self::memo(world, from, &zone, memo),
             ClientMsg::KeepLodging(layout) => self.keep_lodging(world, world_code, from, layout),
             ClientMsg::KnockStored { owner } => Self::knock_stored(world, from, owner),
-            ClientMsg::AskWorld => self.world_page(world, from),
+            ClientMsg::AskWorld => self.world_page(world, world_code, from),
             ClientMsg::MarketLook { watch } => {
                 if let Some(m) = world.members.get_mut(&from)
                     && m.may_ask()
@@ -1398,7 +1439,7 @@ impl Hub {
             z.memos.push(memo.clone());
         }
         if let Some(b) = frame(&ServerMsg::ZoneMemo(memo)) {
-            world.pass_on_in(zone, from, &b);
+            world.pass_on_in(zone, from, Cause::Own, &b);
         }
     }
 
@@ -1512,11 +1553,11 @@ impl Hub {
                 world.keep_core(self.store(), world_code, Vec::new());
                 info!(world = world_code, player = id.0, "locked by its founder");
             }
-            self.world_page(world, id);
+            self.world_page(world, world_code, id);
         });
     }
 
-    fn world_page(&self, world: &mut World, from: PlayerId) {
+    fn world_page(&self, world: &mut World, world_code: &str, from: PlayerId) {
         let online: HashSet<PublicId> = world.members.values().map(|m| m.who.player).collect();
         let store = self.store_info(world);
         let Some(m) = world.members.get_mut(&from) else {
@@ -1530,7 +1571,8 @@ impl Hub {
             Some(k) => (
                 k.core.known(),
                 k.core.password.is_some(),
-                !me.is_none() && k.core.founder == me,
+                // (Where everybody lands who names no world: nobody's to lock.)
+                world_code != coop_protocol::DEFAULT_WORLD && !me.is_none() && k.core.founder == me,
             ),
             None => Default::default(),
         };
@@ -1761,6 +1803,58 @@ mod tests {
         assert!(real as usize <= store::MAX_ZONE_BYTES, "{real} for {bytes}");
         drop(store);
         std::fs::remove_dir_all(&root).ok();
+    }
+
+    /// Somebody comes and goes without end in a large world: a friend elsewhere in it who
+    /// doesn't read for a while has one roster of that waiting, the newest. Of somebody who
+    /// changes zone they hear where to before they hear that they left.
+    #[tokio::test]
+    async fn coming_and_going_fills_nobodys_queue() {
+        let hub = Hub::new(None);
+        let join = || {
+            let who = Newcomer {
+                name: "P".into(),
+                appearance: Appearance::default(),
+                key_hash: None,
+                character: 0,
+                transcript: None,
+            };
+            let outbox = Arc::new(Outbox::default());
+            let id = hub.join("w", who, outbox.clone(), None, None).unwrap();
+            (id, outbox)
+        };
+        let go = |id, zone: &str| {
+            let zone = zone.to_owned();
+            hub.handle("w", id, ClientMsg::SetZone { zone });
+        };
+        let (friend, outbox) = join();
+        go(friend, "hub");
+        let crowd: Vec<_> = (0..40).map(|_| join()).collect();
+        for _ in 0..500 {
+            let (id, _) = join();
+            hub.leave("w", id);
+        }
+        go(crowd[0].0, "hub");
+        go(crowd[0].0, "cave");
+        hub.leave("w", crowd[1].0);
+        assert!(!outbox.is_closed());
+        let mut out = Vec::new();
+        outbox.drain_into(&mut out).await;
+        let mut zones = Vec::new();
+        for b in &out {
+            match coop_protocol::decode(b).unwrap() {
+                ServerMsg::Party { members } => {
+                    let mover = members.iter().find(|m| m.id == crowd[0].0);
+                    zones.push((mover.map_or("?".into(), |m| m.zone.clone()), members.len()));
+                }
+                ServerMsg::PlayerLeft { .. } => zones.push(("left".into(), 0)),
+                _ => {}
+            }
+        }
+        let zones: Vec<_> = zones.iter().map(|(z, n)| (z.as_str(), *n)).collect();
+        let want = [("hub", 41), ("cave", 41), ("left", 0), ("cave", 40)];
+        assert_eq!(zones[zones.len() - 4..], want);
+        assert!(zones.len() <= 6, "{zones:?}");
     }
 
     #[test]

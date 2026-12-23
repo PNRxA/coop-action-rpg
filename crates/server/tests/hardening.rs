@@ -381,6 +381,97 @@ async fn a_flooder_is_disconnected_and_not_its_victim() {
     s.stop().await;
 }
 
+/// Somebody asks and doesn't read the answers; a third player in the zone doesn't read for a
+/// while either (a slow line). Whoever gave the answers, by itself as their game does, stays, and
+/// so does the third.
+#[tokio::test(flavor = "multi_thread")]
+async fn answers_cost_nobody_the_connection() {
+    let limits = Limits {
+        events_per_sec: 0,
+        event_bytes_per_sec: 0,
+        ..Default::default()
+    };
+    for blows in [true, false] {
+        let s = Server::start(limits, None).await;
+        let mut host = Client::join(&s.addr, None, "w").await.ok().unwrap();
+        let slow = Client::join(&s.addr, None, "w").await.ok().unwrap();
+        let mut asks = Client::join(&s.addr, None, "w").await.ok().unwrap();
+        let (attacker, slow_id) = (asks.welcome.your_id, slow.welcome.your_id);
+        let question = if blows {
+            GameEvent::EntityHit {
+                seq: 1,
+                entity: EntityId(1),
+                damage: 1,
+                crit: false,
+                knockback: [0.0; 2],
+            }
+        } else {
+            GameEvent::Lodging {
+                to: Some(host.welcome.your_id),
+                msg: LodgingMsg::Knock,
+            }
+        };
+        asks.send(ClientMsg::Event(question.clone())).await;
+        host.until(|m| match m {
+            ServerMsg::Event { event, .. } => (event == question).then_some(()),
+            _ => None,
+        })
+        .await;
+        // (As many as somebody who asks all the time gets.) More than the sockets and the
+        // queue hold.
+        let (times, size) = if blows { (150_000, 0) } else { (3000, 64) };
+        let layout = LodgingLayout {
+            items: vec![
+                LodgingItem {
+                    text: "x".repeat(LODGING_MAX_TEXT),
+                    ..Default::default()
+                };
+                size
+            ],
+            ..Default::default()
+        };
+        for seq in 0..times {
+            let answer = if blows {
+                GameEvent::HitResolved {
+                    attacker,
+                    seq,
+                    entity: EntityId(1),
+                    applied: true,
+                    damage: 1,
+                    crit: false,
+                    knockback: [0.0; 2],
+                    hp: 1_000_000,
+                    max_hp: 1_000_000,
+                    killed: false,
+                    kill_no: 0,
+                }
+            } else {
+                GameEvent::Lodging {
+                    to: Some(attacker),
+                    msg: LodgingMsg::Layout(layout.clone()),
+                }
+            };
+            host.send(ClientMsg::Event(answer)).await;
+        }
+        host.page().await;
+        assert_eq!(s.players().await, 3);
+        // The slow one catches up, and hears what is said next.
+        host.send(chat(5)).await;
+        let mut slow = slow;
+        slow.until(|m| match m {
+            ServerMsg::Event {
+                event: GameEvent::Chat { text },
+                ..
+            } => (text.len() == 5).then_some(()),
+            ServerMsg::PlayerLeft { id } => panic!("{id:?} left"),
+            _ => None,
+        })
+        .await;
+        assert_ne!(slow_id, attacker);
+        s.stop().await;
+    }
+}
+
 /// New worlds run out, those that are there don't. With and without a store.
 #[tokio::test]
 async fn only_so_many_new_worlds() {

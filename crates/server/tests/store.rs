@@ -891,7 +891,11 @@ async fn a_password_keeps_strangers_out() {
             password: WorldPassword("mine".into()),
         })
         .await;
-        assert!(!a.page().await.locked);
+        // (Nor is it offered to them.)
+        for _ in 0..2 {
+            let page = a.page().await;
+            assert_eq!((page.locked, page.founder), (false, false));
+        }
     }
     s.stop().await;
     // Nothing on the disk tells a key or the password.

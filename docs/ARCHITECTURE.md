@@ -40,9 +40,15 @@ TCP is reliable and ordered, so "unreliable" traffic is emulated by **coalescing
 - **Reliable** (joins/leaves, events, appearance, authority changes): queued in order, never
   dropped. Each remembers whose doing it is. When a client's backlog exceeds 32768 frames or
   8 MiB, those who flooded it (more than 1000 frames or 64 KiB a second each since it last took
-  something) are disconnected and their frames dropped; if there are none, the client itself is.
-  Lists that are always sent whole (a container, the market, the chest's log, the world page)
-  replace an older one still waiting. What the server reads from a connection has a rate
+  something) are disconnected and their frames dropped. If nobody did alone but all of them together
+  were over that rate, the frames of the largest senders are dropped, but not those of the zone's
+  authority, and nobody is disconnected; otherwise the client itself is (a dead line).
+  Answers a game gives by itself, and frames for one player (`outbox::Cause::Answer`: `HitResolved`,
+  trades, lodgings...), never get their sender disconnected, or whoever asks a thousand times a second
+  could have them thrown out: over the rate they are left out for that recipient. A new event that others can
+  provoke at will belongs into `hub::cause_of`.
+  Lists that are always sent whole (a container, the market, the chest's log, the world page, the roster after
+  somebody came or left) replace an older one still waiting. What the server reads from a connection has a rate
   ([HOSTING.md](HOSTING.md#limits)); beyond it that connection is read more slowly.
 - **State** (`PlayerState`, `EntityStates`): stored per recipient in a latest-wins slot keyed by
   source player (plus one slot for the entity snapshot). If a recipient is slow, older undelivered

@@ -105,3 +105,40 @@ async fn shutdown_closes_open_connections() {
     // The port no longer accepts connections.
     assert!(TcpStream::connect(&addr).await.is_err());
 }
+
+/// Old worlds under a server.json without a secret (an old copy put back, or the first start
+/// after an update): the log says what that means. Once.
+#[tokio::test]
+async fn a_new_key_for_old_worlds_is_said() {
+    let dir = std::env::temp_dir().join(format!("coop-ops-key-{}", std::process::id()));
+    std::fs::remove_dir_all(&dir).ok();
+    std::fs::create_dir_all(dir.join("worlds/w-home")).unwrap();
+    std::fs::write(
+        dir.join("server.json"),
+        r#"{"format":1,"data":{"server_id":77}}"#,
+    )
+    .unwrap();
+    for said in [true, false] {
+        let log = dir.join("log");
+        let mut server = std::process::Command::new(env!("CARGO_BIN_EXE_coop-server"))
+            .args(["--bind", "127.0.0.1", "--port", "0", "--data"])
+            .arg(&dir)
+            .stdout(std::fs::File::create(&log).unwrap())
+            .env("RUST_LOG", "info")
+            .spawn()
+            .unwrap();
+        let mut text = String::new();
+        for _ in 0..200 {
+            tokio::time::sleep(Duration::from_millis(50)).await;
+            text = std::fs::read_to_string(&log).unwrap();
+            if text.contains("relay listening") {
+                break;
+            }
+        }
+        server.kill().unwrap();
+        server.wait().unwrap();
+        assert!(text.contains("relay listening"), "{text}");
+        assert_eq!(text.contains("had no secret"), said, "{text}");
+    }
+    std::fs::remove_dir_all(&dir).ok();
+}

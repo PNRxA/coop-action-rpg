@@ -12,6 +12,7 @@ use coop_protocol::market::{
     LISTING_SECS, MAX_CHEST_LINES, MAX_LINE_ITEMS, MAX_LISTINGS, MAX_LISTINGS_EACH, MAX_PRICE,
     MAX_SALES, chest,
 };
+use coop_protocol::store::MAX_GOODS_COINS;
 use coop_protocol::{
     ChestAct, ChestLine, Goods, Held, MarketListing, MarketNews, MarketSale, MarketView, Place,
     PublicId, StoreRefusal,
@@ -236,14 +237,21 @@ impl Core {
         self.can_deliver(who)?;
         let till = self.market.tills.get_mut(&who.player);
         let till = till.filter(|t| t.coins > 0).ok_or(StoreRefusal::Gone)?;
+        // (What is more than a client takes at once waits for the next time they collect.)
+        let coins = till.coins.min(MAX_GOODS_COINS);
+        till.coins -= coins;
+        let sold = till.sold;
+        if till.coins == 0 {
+            till.sold = 0;
+        }
         let parcel = Held {
             id: super::random_id(),
             goods: Goods {
                 items: Vec::new(),
-                coins: std::mem::take(&mut till.coins),
+                coins,
             },
             tag: "market/coins".into(),
-            note: std::mem::take(&mut till.sold).to_string(),
+            note: sold.to_string(),
             from: who.player,
             from_name: String::new(),
             at: now,
