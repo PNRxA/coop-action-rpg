@@ -355,6 +355,9 @@ fn one_blow_knocks_the_neighbour_down() {
     while !(overhead(&b) && b.r == 2) {
         tick(&mut w, &mut b, t);
     }
+    // (The tick of a burn comes from nowhere.)
+    b.take_hit(1);
+    assert!(overhead(&b) && b.mode == Mode::Attack);
     b.take_hit_from(1, V2::new(0.0, -60.0));
     assert_eq!(b.mode, Mode::Stunned);
     for _ in 0..60 {
@@ -489,5 +492,31 @@ fn deadweight_has_no_room_to_swing_in_a_shaft() {
     for _ in 0..30 * 60 {
         tick(&mut w, &mut b, t);
         assert_ne!(b.n, AttackId::Own);
+    }
+}
+
+#[test]
+fn deadweight_swings_no_wider_than_a_step_in_the_floor_lets_it() {
+    // A step to the left: the swing is narrowed; one too close: it doesn't swing at all.
+    for (x, wide) in [(-90.0, Some(0..120)), (-56.0, None)] {
+        let mut w = hall(200.0);
+        w.solids.push(Rect::new(x, -16.0, 16.0, 16.0));
+        w.pos = V2::new(0.0, -60.0);
+        w.on_floor = false;
+        let t = V2::ZERO;
+        let mut b = awake("deadweight", &mut w, t);
+        let Some(wide) = wide else {
+            for _ in 0..60 * 40 {
+                tick(&mut w, &mut b, t);
+                assert_ne!(b.n, AttackId::Own);
+            }
+            continue;
+        };
+        until_own(&mut w, &mut b, t);
+        assert!(wide.contains(&i32::from(b.meter)), "{}", b.meter);
+        while b.mode != Mode::Recover {
+            tick(&mut w, &mut b, t);
+            assert!(!(live(&b) && b.r > 0) || w.wall == 0, "against the step");
+        }
     }
 }

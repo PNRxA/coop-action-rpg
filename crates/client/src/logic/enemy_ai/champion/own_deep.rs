@@ -6,6 +6,7 @@ use super::super::defs::{MoveDef, Own, Pattern};
 use super::super::pose::Clip;
 use super::super::{AttackId, Drive, EnemyBrain, Mode, Sense, projectile_id};
 use super::own::Hooks;
+use super::reach::{homeward, in_sight, level, runs_into};
 use super::{Danger, Posture, finish, fire, floor_under, mark, nearest, still, topple};
 
 pub(super) fn hooks(own: Own) -> Option<&'static dyn Hooks> {
@@ -115,6 +116,12 @@ fn way_out(b: &EnemyBrain, s: &Sense, t: V2) -> Option<V2> {
 }
 
 impl Hooks for Statues {
+    fn for_itself(&self) -> bool {
+        true
+    }
+    fn reaches(&self, _b: &EnemyBrain, _s: &Sense, _m: &MoveDef, _at: V2) -> Option<bool> {
+        Some(false)
+    }
     fn tick(&self, b: &mut EnemyBrain, s: &Sense, _foes: &[V2]) -> Option<Drive> {
         // Two stand there as soon as she has risen: she was never alone.
         if b.mode == Mode::Intro && b.meter == 0 {
@@ -123,7 +130,7 @@ impl Hooks for Statues {
                 let y = floor_under(s, p)
                     .map_or(s.pos.y, |y| if s.footing.is_some() { y } else { s.pos.y });
                 let p = V2::new(p.x, y);
-                if s.footing.is_none_or(|f| f.holds(p, b.size())) {
+                if s.footing.is_none_or(|f| f.holds(p, b.size())) && homeward(b, s, p) {
                     leave_statue(b, p);
                 }
             }
@@ -215,6 +222,9 @@ pub fn gates_open(b: &EnemyBrain) -> bool {
 }
 
 impl Hooks for Tide {
+    fn reaches(&self, b: &EnemyBrain, s: &Sense, _m: &MoveDef, at: V2) -> Option<bool> {
+        Some(runs_into(b, s, at))
+    }
     fn tick(&self, b: &mut EnemyBrain, s: &Sense, _foes: &[V2]) -> Option<Drive> {
         let k = s.water.unwrap_or_else(|| {
             // (A new authority goes on from the middle of the flood it finds.)
@@ -389,6 +399,9 @@ pub const BUBBLE: &str = "divernought_bubble";
 const HELMET: [f32; 2] = [26.0, -39.0];
 
 impl Hooks for Bubble {
+    fn reaches(&self, b: &EnemyBrain, s: &Sense, _m: &MoveDef, at: V2) -> Option<bool> {
+        Some(in_sight(b, s, HELMET, at))
+    }
     fn begin(&self, b: &mut EnemyBrain, _s: &Sense, m: &MoveDef, _foes: &[V2]) {
         if m.pattern == Pattern::Own {
             let n = u32::from(m.shots.max(1)) + b.players.min(4) / 2;
@@ -496,9 +509,13 @@ fn along(b: &mut EnemyBrain, s: &Sense, x: f32, speed: f32) -> Drive {
     let here = ceiling(b, s, s.pos.x);
     let next = ceiling(b, s, s.pos.x + dx.signum() * 6.0);
     let near = here.is_none_or(|c| top <= c + 2.0);
+    // (Never over a gap or another floor: down there it has to get home again.)
+    let below = floor_under(s, V2::new(s.pos.x + dx.signum() * 6.0, s.pos.y));
+    let safe = s.footing.is_none()
+        || below.is_some_and(|y| homeward(b, s, V2::new(s.pos.x + dx.signum() * 6.0, y)));
     // (Pressed against it, so that a ledge in the rock can't leave it hanging in the air.)
     let vy = if near { 0.0 } else { -90.0 };
-    if dx.abs() < 4.0 || next != here {
+    if dx.abs() < 4.0 || next != here || !safe {
         return Drive::fly(V2::new(0.0, vy));
     }
     b.face_toward(x, s.pos.x);
@@ -580,8 +597,9 @@ impl Hooks for Ceiling {
             }
         }
     }
-    fn on_hit(&self, b: &mut EnemyBrain, _knock: V2) {
-        if at_it(b) && b.r <= 4 {
+    /// (Damage over time and thorns come from nowhere: they knock nobody down.)
+    fn on_hit(&self, b: &mut EnemyBrain, knock: V2) {
+        if knock != V2::ZERO && at_it(b) && b.r <= 4 {
             topple(b, KNOCKED_DOWN);
         }
     }
@@ -651,6 +669,9 @@ fn sways(b: &EnemyBrain) -> bool {
 }
 
 impl Hooks for Balance {
+    fn reaches(&self, b: &EnemyBrain, s: &Sense, _m: &MoveDef, at: V2) -> Option<bool> {
+        Some(level(b, s, POLE_BOX, at) && runs_into(b, s, at))
+    }
     fn on_hit(&self, b: &mut EnemyBrain, knock: V2) {
         // (What comes from straight above or below tips nobody.)
         if matches!(b.mode, Mode::Intro | Mode::Stunned) || knock.x.abs() <= knock.y.abs() {
@@ -770,27 +791,29 @@ fn room(b: &EnemyBrain, s: &Sense, t: V2) -> Option<(V2, V2, i32)> {
             .max_by(f32::total_cmp)
     });
     let pivot = V2::new(t.x, top.unwrap_or(f32::MAX).min(low.y - LINE));
-    let half = b.size().x * 0.5 + 2.0;
-    let mid = low - V2::new(0.0, CLEAR + 20.0);
+    let body = b.size() + V2::new(4.0, 0.0);
+    // (Its whole body, all along the arc: a step in the floor is in the way of it too.)
     let free = |a: i32| {
-        [-1.0, 1.0].iter().all(|side| {
-            let end = arc_at(pivot, low, side * a as f32);
-            let inside = s.footing.is_none_or(|f| {
-                end.x - half > f.span.0
-                    && end.x + half < f.span.1
-                    && f.clear(end, end - V2::new(0.0, b.size().y))
-            });
-            inside && s.sees(mid, end + V2::new(side * half, -20.0))
+        s.footing.is_none_or(|f| {
+            (-a / 8..=a / 8).all(|i| f.fits(arc_at(pivot, low, (i * 8) as f32), body))
         })
     };
     let wide = (NARROWEST / 8..=WIDEST / 8)
         .rev()
         .map(|a| a * 8)
         .find(|a| free(*a))?;
-    Some((low, pivot, wide))
+    // It has to get up there, and home again.
+    let end = if s.pos.x <= low.x { -wide } else { wide };
+    let end = arc_at(pivot, low, end as f32);
+    let hoisted = s.footing.is_none_or(|f| f.flies(s.pos, end, b.size()));
+    (hoisted && homeward(b, s, end)).then_some((low, pivot, wide))
 }
 
 impl Hooks for Pendulum {
+    /// Low enough for its burst to meet who stands beside it.
+    fn hover(&self, _b: &EnemyBrain) -> Option<f32> {
+        Some(60.0)
+    }
     fn may(&self, b: &EnemyBrain, s: &Sense, i: usize, t: V2) -> bool {
         move_def(b, i).pattern != Pattern::Own || room(b, s, t).is_some()
     }

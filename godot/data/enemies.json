@@ -3242,7 +3242,7 @@
               "anim": "b",
               "pattern": "downpour",
               "windup": 0.8,
-              "range": [0, 260],
+              "range": [0, 300],
               "proj": "tangle_root",
               "shots": 1,
               "volleys": 3,

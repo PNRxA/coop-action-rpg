@@ -8,6 +8,8 @@ const DT: f32 = 1.0 / 60.0;
 /// A strip of terrain with real floors, walls and spikes.
 pub(super) struct World {
     pub solids: Vec<Rect>,
+    /// One-way floors.
+    pub platforms: Vec<Rect>,
     pub spikes: Vec<Rect>,
     pub span: (f32, f32),
     pub pos: V2,
@@ -26,6 +28,7 @@ impl World {
         let hi = floors.iter().map(|f| f.1).fold(f32::MIN, f32::max);
         Self {
             solids: floors.iter().map(rock).collect(),
+            platforms: Vec::new(),
             spikes: Vec::new(),
             span: (lo, hi),
             pos: V2::ZERO,
@@ -42,7 +45,7 @@ impl World {
         let d = {
             let f = Footing {
                 solids: &self.solids,
-                platforms: &[],
+                platforms: &self.platforms,
                 gates: &[],
                 span: self.span,
             };
@@ -81,7 +84,11 @@ impl World {
         }
         let y = V2::new(self.pos.x, self.pos.y + self.vel.y * DT);
         (self.on_floor, self.on_ceiling) = (false, false);
-        if let Some(r) = hits(y) {
+        let plank = self.platforms.iter().find(|r| {
+            let over = self.pos.x + half > r.pos.x && self.pos.x - half < r.pos.x + r.size.x;
+            over && self.vel.y >= 0.0 && self.pos.y <= r.pos.y + 0.01 && y.y >= r.pos.y
+        });
+        if let Some(r) = plank.copied().or_else(|| hits(y)) {
             if self.vel.y >= 0.0 {
                 self.pos.y = r.pos.y;
                 self.on_floor = true;
@@ -235,6 +242,12 @@ fn a_hiding_one_peeks_only_while_nobody_is_close() {
         assert_eq!(b.sprite_anim(V2::ZERO), "hidden");
         assert!(!b.shows_itself() && b.worth(100, V2::ZERO) == 10);
         assert_eq!(watch(&mut w, &mut b, V2::new(30.0, 0.0), 12.0), 0, "close");
+        // Nor does it turn about under somebody's nose.
+        let side = b.facing;
+        for _ in 0..600 {
+            w.step(&mut b, &[V2::new(30.0, 0.0)]);
+            assert_eq!(b.facing, side, "{} stirs", d.key);
+        }
         assert!(
             watch(&mut w, &mut b, V2::new(120.0, 0.0), 12.0) > 120,
             "far"
@@ -385,6 +398,33 @@ fn nobody_picks_a_rare_foe_off_from_afar() {
                 assert_eq!(b.hp, b.max_hp - 2);
             }
             defs::RareWay::Call => assert_eq!(calls, 1, "{}", d.key),
+        }
+    }
+}
+
+#[test]
+fn a_cornered_caller_looks_at_who_comes_and_keeps_to_it() {
+    for d in kinds(defs::RareWay::Call) {
+        for wall in [false, true] {
+            let mut w = World::new(&[(-900.0, 60.0, 0.0)]);
+            w.span.1 = 200.0;
+            if wall {
+                w.solids.push(Rect::new(60.0, -80.0, 16.0, 200.0));
+            }
+            let mut b = EnemyBrain::new(d, V2::ZERO, 5);
+            for _ in 0..600 {
+                let t = V2::new(w.pos.x - 60.0, 0.0);
+                w.step(&mut b, &[t]);
+            }
+            let (mut side, mut turns) = (b.facing, 0);
+            for _ in 0..300 {
+                let t = V2::new(w.pos.x - 60.0, 0.0);
+                w.step(&mut b, &[t]);
+                turns += u32::from(b.facing != side);
+                side = b.facing;
+            }
+            assert!(turns <= 2, "{} (wall: {wall}): {turns}", d.key);
+            assert_eq!(side, -1, "{}", d.key);
         }
     }
 }

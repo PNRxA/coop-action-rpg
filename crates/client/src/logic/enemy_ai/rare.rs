@@ -357,19 +357,23 @@ fn hide(b: &mut EnemyBrain, s: &Sense) -> Drive {
             }
         }
         Mode::Idle if b.cd <= 0.0 => {
-            // It looks one way, then the other, whichever is clear.
-            b.facing = -b.facing;
-            let ahead = |t: &V2| {
-                (t.x - s.pos.x) * f32::from(b.facing) > 0.0
-                    && dist(t) < IN_FRONT
-                    && (t.y - s.pos.y).abs() < 48.0
+            // It looks one way, then the other, whichever is clear. (Shut, it doesn't stir.)
+            let clear = |side: &i8| {
+                let ahead = |t: &V2| {
+                    (t.x - s.pos.x) * f32::from(*side) > 0.0
+                        && dist(t) < IN_FRONT
+                        && (t.y - s.pos.y).abs() < 48.0
+                };
+                !s.targets.iter().any(ahead)
             };
-            if gap < CLOSE || s.targets.iter().any(ahead) {
-                b.cd = 0.4;
-            } else {
-                b.mode = Mode::Chase;
-                b.t = PEEK + OPENING;
-                b.r = 0;
+            match [-b.facing, b.facing].into_iter().find(clear) {
+                Some(side) if gap >= CLOSE => {
+                    b.facing = side;
+                    b.mode = Mode::Chase;
+                    b.t = PEEK + OPENING;
+                    b.r = 0;
+                }
+                _ => b.cd = 0.4,
             }
         }
         _ => {}
@@ -394,6 +398,7 @@ pub fn hidden(b: &EnemyBrain) -> bool {
 // Call
 // ---------------------------------------------------------------------------------------------
 
+/// (`mini.a`: the way it was backing off when it was cornered, `mini.ready[1]`: where.)
 fn call(b: &mut EnemyBrain, s: &Sense) -> Drive {
     match b.mode {
         Mode::Windup => {
@@ -437,12 +442,22 @@ fn call(b: &mut EnemyBrain, s: &Sense) -> Drive {
         b.face_toward(t.x, s.pos.x);
         return halt(s);
     };
+    // Cornered here already: it keeps looking at who comes, until it stands elsewhere or they come
+    // from the other side.
+    let back = go == -out;
+    if back && b.mini.a == go && (s.pos.x - b.mini.ready[1]).abs() < 8.0 {
+        b.face_toward(t.x, s.pos.x);
+        return halt(s);
+    }
     let turned = f32::from(b.facing) != go;
     b.facing = go as i8;
     let far = (s.pos.x - b.home.x) * go > RANGE;
     if turned || far || b.blocked_ahead(s) || spikes_ahead(b, s) {
         // Nowhere to go: it looks at who comes.
         if !turned {
+            if back {
+                (b.mini.a, b.mini.ready[1]) = (go, s.pos.x);
+            }
             b.face_toward(t.x, s.pos.x);
         }
         return halt(s);

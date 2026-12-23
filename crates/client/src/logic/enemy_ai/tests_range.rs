@@ -679,3 +679,17 @@ fn arrows_count_half_towards_a_stagger() {
         "{arrows}"
     );
 }
+
+#[test]
+fn aim_assist_leaves_sleeping_mini_bosses_alone() {
+    for k in catalog().kinds.iter() {
+        let mut b = EnemyBrain::new(k, V2::ZERO, 1);
+        if k.archetype != Archetype::Champion {
+            assert_eq!(b.draws_aim(), b.shows_itself(), "{}", k.key);
+            continue;
+        }
+        assert!(b.shows_itself() && !b.draws_aim(), "{}", k.key);
+        b.take_hit_from(1, V2::new(40.0, 0.0));
+        assert!(b.draws_aim(), "{}", k.key);
+    }
+}

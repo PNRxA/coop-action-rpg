@@ -12,6 +12,11 @@ lodgings), and three rare creatures per biome.
   here before, stand in secret rooms of their own and still go for whoever comes in.
 - **Anyone can leave.** It doesn't follow further than `leash` px from its place. With nobody within that for
   8 s (3 s if nobody stands at all) it goes home, falls asleep and is whole again.
+- **No free spot.** It only makes a move whose danger can touch who it is meant for (`champion/reach.rs`: height, walls, the way there; else the
+  next one it can get at). With nobody it can get at for 4 s it wards itself: blows and shots from any side do a quarter and trip nothing; after
+  16 s it goes to sleep, whole. Moves it makes for itself (a drink, the dark, a banner) don't put that off.
+- **It stays on its own floor.** Leaps, plunges, steps through the air and swings only go where it can get home from. Should one end up elsewhere all the
+  same, it is put back in its place (a puff at both ends; with its HP, if it is awake). `champion/tests_ground.rs` tries all this in every one's own zone.
 - **Between an elite and an act boss**: about a minute alone in the usual gear of the zone's level; HP grows with
   the number of players as for every foe. Its bar with its name stands at the foot of the screen for everyone near it
   (at the top where it lives at the very bottom of its zone and the bar would lie over the fight: `Game::fights_low`).
@@ -101,7 +106,7 @@ The rules are in `logic/minis.rs` (tested without the engine), what a session do
 | 57 | `cantor` | Cantor Nine | `chime_spires` (46) | a `cleave` 0.60 s, b `nova` 0.75 s, c `own` 0.50 s | Sings a phrase of three notes: three spots light up one after another; then the same spots burst in the same order, half a second apart. Remember it, and dance between. | Ninth Chime (gear) |
 | 58 | `standard` | The Last Standard | `banner_bridges` (47) | a `cleave` 0.60 s, b `vault` 0.65 s, c `own` 0.70 s | Plants its banner: within 80 px of it, it stands its ground and takes 30 %. Lure it away with a leap (it always lands beside you), or strike it eight times by the banner to make it take it up again. | Last to Stand (title) |
 | 59 | `heldbreath` | The Held Breath | `breathing_hall` (48) | a `rush` 0.65 s, b `quake` 0.70 s, c `own` 1.00 s | Holds its breath: it swells all the time, and its burst (move c) is as wide as it is full, from 44 to 120 px. Every blow lets a little out: keep at it and the burst stays small. After it, it is a flat empty skin: open. | Held Breath (relic) |
-| 60 | `saintnobody` | Saint Nobody | `hollow_reliquary` (49) | a `cleave` 0.60 s, b `barrage` 0.60 s, c `own` 0.80 s | Six gold hands float round it: each one takes a blow for it, and each one it throws is gone. Without hands it kneels, empty and open, for 4 s until they come back. Strike a thrown hand back and it does not return (two always do). | Nobody's Halo (gear) |
+| 60 | `saintnobody` | Saint Nobody | `hollow_reliquary` (49) | a `cleave` 0.60 s, b `barrage` 0.60 s, c `own` 0.80 s | Six gold hands float round it: each one takes a blow for it, and each one it throws is gone. Without hands it kneels, empty and open, for 4 s until they come back. Strike a thrown hand back and it does not return (two always do). Risen again it holds on to its last hand until it has made a move. | Nobody's Halo (gear) |
 
 ### Slackwater
 

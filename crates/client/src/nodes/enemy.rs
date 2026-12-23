@@ -859,6 +859,11 @@ impl EnemyNode {
         champion::struck(&mut self.brain, key);
     }
 
+    /// Authority: where its shots still lie (x, seconds left), from what is really there.
+    pub fn set_spots(&mut self, spots: Vec<V2>) {
+        self.brain.mini.spots = spots;
+    }
+
     /// Drains the brain's pending events (hits can cause cues: stagger, phase change).
     pub fn take_events(&mut self) -> Vec<BrainEvent> {
         std::mem::take(&mut self.brain.events)

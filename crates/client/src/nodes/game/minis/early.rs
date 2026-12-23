@@ -30,10 +30,12 @@ pub fn air(b: &EnemyBrain, feet: V2, player: V2) -> AirCurrent {
 impl Game {
     pub(super) fn minis_early_tick(&mut self, s: &mut Session, _dt: f32) {
         self.toll_tick(s);
+        // Only for those in its fight: elsewhere in the zone nobody would know why, and what we last
+        // heard of one far off may be long past.
         let dark = s
             .enemies
-            .values()
-            .any(|e| own_early::dark_left(e.bind().brain()) > 0.0);
+            .iter()
+            .any(|(id, e)| own_early::dark_left(e.bind().brain()) > 0.0 && Self::mini_near(s, *id));
         s.zone.lighting.set_dark(dark);
     }
 

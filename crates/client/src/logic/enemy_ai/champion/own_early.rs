@@ -7,6 +7,7 @@ use super::super::pose::Clip;
 use super::super::roller::from_above;
 use super::super::{AttackId, Drive, EnemyBrain, Mode, Sense, projectile_id};
 use super::own::Hooks;
+use super::reach::{homeward, level};
 use super::{Danger, MARKED, fire, floor_under, into, nearest, still, topple};
 
 pub(super) fn hooks(own: Own) -> Option<&'static dyn Hooks> {
@@ -67,6 +68,12 @@ pub fn drinking(b: &EnemyBrain) -> bool {
 }
 
 impl Hooks for Drink {
+    fn for_itself(&self) -> bool {
+        true
+    }
+    fn reaches(&self, _b: &EnemyBrain, _s: &Sense, _m: &MoveDef, _at: V2) -> Option<bool> {
+        Some(false)
+    }
     fn may(&self, b: &EnemyBrain, _s: &Sense, i: usize, _t: V2) -> bool {
         // (Whole, she isn't thirsty.)
         super::params(b).moves[i].pattern != Pattern::Own || b.hp < b.max_hp
@@ -209,6 +216,11 @@ pub fn draught_pull(b: &EnemyBrain, feet: V2, at: V2) -> f32 {
 }
 
 impl Hooks for Draught {
+    fn reaches(&self, b: &EnemyBrain, s: &Sense, m: &MoveDef, at: V2) -> Option<bool> {
+        // (It draws along its own floor, and bites what gets there.)
+        let clear = s.sees(super::middle(b, s.pos), at - V2::new(0.0, 13.0));
+        Some(clear && level(b, s, m.hit, at))
+    }
     fn begin(&self, b: &mut EnemyBrain, _s: &Sense, m: &MoveDef, _foes: &[V2]) {
         if m.pattern == Pattern::Own {
             b.t = m.time + BITE;
@@ -310,7 +322,7 @@ impl Hooks for Listen {
         if b.mode != Mode::Chase || b.mini.a < CUP {
             return None;
         }
-        if b.mini.a < CUP + LEAN {
+        if b.mini.a < CUP + LEAN && !super::warded(b) {
             b.meter = 1;
             return Some(still(b, s));
         }
@@ -323,7 +335,7 @@ impl Hooks for Listen {
     fn target(&self, b: &EnemyBrain, _s: &Sense, _foes: &[V2]) -> Option<V2> {
         b.spot
     }
-    fn on_hit(&self, b: &mut EnemyBrain, knock: V2) {
+    fn feels(&self, b: &mut EnemyBrain, knock: V2) {
         if knock.x != 0.0 {
             b.mini.b = -knock.x.signum();
         } else if knock != V2::ZERO {
@@ -372,7 +384,10 @@ impl Hooks for Thread {
         // Up its thread first, out of reach, before it does anything else.
         let t = nearest(s.pos, foes)?;
         let low = floor_under(s, t).unwrap_or(t.y) - s.pos.y < CLIMB;
-        (b.mode == Mode::Chase && low).then(|| {
+        // (Under a ledge it first has to get out from there, as it flies up to anybody.)
+        let up = s.pos - V2::new(0.0, 8.0);
+        let roof = s.on_ceiling || s.footing.is_some_and(|f| !f.flies(s.pos, up, b.size()));
+        (b.mode == Mode::Chase && low && !roof).then(|| {
             b.cd = b.cd.max(0.2);
             Drive::fly(V2::new(approach(s.vel.x, 0.0, 700.0 * s.dt), -150.0))
         })
@@ -384,6 +399,12 @@ impl Hooks for Thread {
             Pattern::Own => Some(V2::new(s.pos.x, floor_under(s, s.pos).unwrap_or(t.y))),
             _ => None,
         }
+    }
+    fn reaches(&self, _b: &EnemyBrain, s: &Sense, _m: &MoveDef, at: V2) -> Option<bool> {
+        // (Wax falls straight down along its swing.)
+        let over = V2::new(at.x, s.pos.y);
+        let under = at.y > s.pos.y && (at.x - s.pos.x).abs() < SWING + 8.0;
+        Some(under && s.sees(s.pos, over) && s.sees(over, at - V2::new(0.0, 13.0)))
     }
     fn lands(&self, b: &EnemyBrain) -> V2 {
         b.aim + V2::new(0.0, LEGS)
@@ -482,6 +503,12 @@ pub fn images(b: &EnemyBrain) -> Option<[f32; 2]> {
 }
 
 impl Hooks for Mirrors {
+    fn for_itself(&self) -> bool {
+        true
+    }
+    fn reaches(&self, _b: &EnemyBrain, _s: &Sense, _m: &MoveDef, _at: V2) -> Option<bool> {
+        Some(false)
+    }
     fn wake(&self, b: &mut EnemyBrain) {
         b.meter = 1;
     }
@@ -495,7 +522,7 @@ impl Hooks for Mirrors {
             let first = (me + 1 + (h % 2) as u8) % 3;
             for to in [first, 3 - me - first] {
                 let at = s.pos + V2::new((f32::from(to) - f32::from(me)) * APART, 0.0);
-                if s.footing.is_none_or(|f| f.holds(at, b.size())) {
+                if s.footing.is_none_or(|f| f.holds(at, b.size())) && homeward(b, s, at) {
                     b.meter = to;
                     return Drive {
                         snap: Some(at),
@@ -644,6 +671,12 @@ pub fn dark_blows(b: &EnemyBrain) -> u8 {
 }
 
 impl Hooks for Dark {
+    fn for_itself(&self) -> bool {
+        true
+    }
+    fn reaches(&self, _b: &EnemyBrain, _s: &Sense, _m: &MoveDef, _at: V2) -> Option<bool> {
+        Some(false)
+    }
     fn tick(&self, b: &mut EnemyBrain, s: &Sense, foes: &[V2]) -> Option<Drive> {
         let shown = dark_left(b);
         if shown <= 0.0 {
@@ -665,7 +698,8 @@ impl Hooks for Dark {
         if b.mode != Mode::Chase || b.mini.b > 0.0 || (t.x - s.pos.x).abs() < FAR || !s.on_floor {
             return None;
         }
-        // Out of the dark beside them, on the side it came from if there is room.
+        // Out of the dark beside them, on the side it came from if there is room; never onto another
+        // floor, nor through a wall.
         let from = if s.pos.x < t.x { -1.0 } else { 1.0 };
         let y = floor_under(s, t)?;
         let at = [from, -from]
@@ -674,6 +708,7 @@ impl Hooks for Dark {
             .find(|p| {
                 s.footing.is_none_or(|f| f.holds(*p, b.size()))
                     && (p.x - b.home.x).abs() < super::params(b).leash
+                    && homeward(b, s, *p)
             })?;
         b.mini.b = STEP_EVERY;
         b.cd = b.cd.max(0.35);

@@ -31,6 +31,22 @@ impl Game {
                 shot.set_width(pool_width(full, shot.p.age), full);
             }
         }
+        // Her brain is told of those that burn: a new authority finds some another one poured.
+        if !s.is_authority() {
+            return;
+        }
+        for (id, e) in &mut s.enemies {
+            if e.bind().brain().def.own() != Own::Pools {
+                continue;
+            }
+            let shots = s.enc.shots.keys().into_iter();
+            let spots = shots
+                .filter_map(|k| s.enc.shots.get(&k))
+                .filter(|x| x.p.kind == pool && x.owner == *id)
+                .map(|x| V2::new(x.p.pos.x, x.p.delay.max(0.0) + x.p.life - x.p.age))
+                .collect();
+            e.bind_mut().set_spots(spots);
+        }
     }
 
     pub(super) fn minis_middle_hurt(&mut self, _s: &mut Session, _key: &str, _amount: i32) {}

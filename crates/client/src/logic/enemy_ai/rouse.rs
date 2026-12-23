@@ -80,6 +80,12 @@ impl EnemyBrain {
             && !rare::hidden(self)
     }
 
+    /// Whether aim assist bends a shot to it: never to a sleeping mini-boss, which is only woken on
+    /// purpose. (One aimed straight at it still lands.)
+    pub fn draws_aim(&self) -> bool {
+        self.shows_itself() && !champion::asleep(self)
+    }
+
     /// A boss asleep or still roaring.
     fn waiting(&self) -> bool {
         self.def.is_boss() && (self.phase == 0 || self.mode == Mode::Intro)
@@ -99,7 +105,8 @@ impl EnemyBrain {
         // (Nothing is won against a mini-boss from beyond its reach.)
         if champion::out_of_reach(self, from) {
             (damage / 10).max(1)
-        } else if self.guarding() && self.far_from(feet, from) {
+        } else if self.is_ordinary() && self.guarding() && self.far_from(feet, from) {
+            // (A mini-boss's ward counts from any side, in `worth`.)
             (damage * self.def.ai.rouse.cover / 100).max(1)
         } else {
             damage
