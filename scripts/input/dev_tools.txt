@@ -138,6 +138,7 @@ pad 12
 pad 12
 pad 12
 pad 12
+pad 12
 pad 12               # past "I'm stuck"
 wait 0.1
 focus

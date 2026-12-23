@@ -283,6 +283,18 @@ fn is_pool(eid: EntityId) -> bool {
     (POOL_BASE..POOL_BASE + POOL_SIZE).contains(&eid.0)
 }
 
+/// Whether a creature is sent over the event ground instead of onto it.
+fn event_flyer(a: Archetype) -> bool {
+    matches!(
+        a,
+        Archetype::Flyer
+            | Archetype::Swarm
+            | Archetype::Pulser
+            | Archetype::Jetter
+            | Archetype::Sniper
+    )
+}
+
 /// A world event's dormant pool creature, or one the developer tools spawned (summoners must
 /// never wake these).
 pub(super) fn is_pool_id(eid: EntityId) -> bool {
@@ -348,6 +360,8 @@ impl Game {
                             // (A lantern doesn't walk to the beacon; a choir alone is no foe.)
                             | Archetype::Ambusher
                             | Archetype::Mender
+                            // (A splicer alone neither.)
+                            | Archetype::Splicer
                     ))
                 .then_some((id, home))
             })
@@ -366,6 +380,10 @@ impl Game {
                     | Archetype::Lobber
                     | Archetype::Roller
                     | Archetype::Duelist
+                    | Archetype::Leaper
+                    | Archetype::Blinker
+                    | Archetype::Bearer
+                    | Archetype::Crusher
             )
         }) {
             homes.swap(0, i);
@@ -784,10 +802,13 @@ impl Game {
 
     /// Sizes and places the tracker panel; the toast column goes under it.
     fn wev_layout_tracker(s: &mut Session) {
+        let dialogue = s.quests.dialogue_open();
         let w = &mut s.coop.wev;
         // Under the top edge, right of the player frame and clear of the connection / zone
         // lines (which grow to the left from the top-right corner).
-        let width = crate::nodes::display::place_tracker(&mut w.tracker);
+        let (width, short) = crate::nodes::display::place_tracker(&mut w.tracker, dialogue);
+        let mine = !short && !w.tracker_mine.get_text().is_empty();
+        w.tracker_mine.set_visible(mine);
         w.tracker_bar_back.set_size(Vector2::new(width, 4.0));
         w.tracker_bar.set_size(Vector2::new(width * w.frac, 4.0));
         // The bitmap font draws its glyphs a couple of pixels below an 8 px line box, so the
@@ -1050,7 +1071,7 @@ impl Game {
         let size = panel.get_size();
         // Low in the middle: under the player, clear of the skill toasts up top.
         panel.set_position(Vector2::new(((640.0 - size.x) / 2.0).round(), 222.0));
-        s.coop.wev.results = Some((root, RESULTS_SECS));
+        s.coop.wev.results = Some((root, crate::nodes::notices::secs(RESULTS_SECS)));
     }
 
     fn wev_results_tick(&mut self, s: &mut Session, dt: f32) {
@@ -1129,10 +1150,7 @@ impl Game {
                     }
                 });
                 if let Some(e) = s.enemies.get_mut(&id) {
-                    let flyer = matches!(
-                        e.bind().brain().def.archetype,
-                        Archetype::Flyer | Archetype::Swarm | Archetype::Pulser | Archetype::Jetter
-                    );
+                    let flyer = event_flyer(e.bind().brain().def.archetype);
                     let home = e.bind().brain().home;
                     let pos = at.map_or(home, |p| {
                         if flyer {
@@ -1174,10 +1192,7 @@ impl Game {
                 if !e.bind().alive() {
                     continue;
                 }
-                let flyer = matches!(
-                    e.bind().brain().def.archetype,
-                    Archetype::Flyer | Archetype::Swarm | Archetype::Pulser | Archetype::Jetter
-                );
+                let flyer = event_flyer(e.bind().brain().def.archetype);
                 let target = match kind {
                     EventKind::Hunt if Some(*id) == quarry => we::roam_target(&site, now),
                     EventKind::Hunt => quarry_feet.unwrap_or(site.beacon),

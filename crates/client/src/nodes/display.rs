@@ -107,17 +107,18 @@ pub fn yields(c: &mut Gd<Control>) {
 }
 
 /// Places the panel of an event or trial tracker (`logic::display::tracker_lane`); returns the
-/// width for its lines.
-pub fn place_tracker(panel: &mut Gd<PanelContainer>) -> f32 {
+/// width for its lines and whether it has room only for the short form. Firm (at the UI scale,
+/// `firm_issues` tells when not) but under a dialogue box.
+pub fn place_tracker(panel: &mut Gd<PanelContainer>, dialogue: bool) -> (f32, bool) {
     let l = current();
-    let (f, x, w) = layout::tracker_lane(l.ui_scale, l.whole);
+    let (x, w, short) = layout::tracker_lane(l.ui_scale);
     let mut c = panel.clone().upcast::<Control>();
-    hang(&mut c, false);
-    c.set_meta(HELD, &f.to_variant());
+    hang(&mut c, !dialogue);
+    c.set_meta(HELD, &l.ui_scale.to_variant());
     c.set_custom_minimum_size(Vector2::new(w, 0.0));
     c.reset_size();
     c.set_position(Vector2::new(x, 2.0));
-    w - 8.0
+    (w - 8.0, short)
 }
 
 /// The firm pieces ([`hang`]) on screen that are not at the asked UI scale (the UI tour).
@@ -144,21 +145,24 @@ pub fn tip_and(body: crate::logic::math::Rect) -> Option<[crate::logic::math::Re
     use crate::logic::math::Rect;
     let card = TIP.with(|t| t.borrow().card.clone())?;
     let (p, s) = (card.get_position(), card.get_size() * card.get_scale());
+    Some([Rect::new(p.x, p.y, s.x, s.y), on_ui(body)?])
+}
+
+/// A rectangle of the world in the UI's 640x360 coordinates.
+pub fn on_ui(body: crate::logic::math::Rect) -> Option<crate::logic::math::Rect> {
+    use crate::logic::math::Rect;
     let view = world_viewport()?.get_canvas_transform();
     let l = current();
     let at = view * Vector2::new(body.pos.x, body.pos.y) + Vector2::new(l.origin.0, l.origin.1)
         - Vector2::new(l.ui_origin.0, l.ui_origin.1);
     let k = l.ui_layer_scale;
     let zoom = view.scale();
-    Some([
-        Rect::new(p.x, p.y, s.x, s.y),
-        Rect::new(
-            at.x / k,
-            at.y / k,
-            body.size.x * zoom.x / k,
-            body.size.y * zoom.y / k,
-        ),
-    ])
+    Some(Rect::new(
+        at.x / k,
+        at.y / k,
+        body.size.x * zoom.x / k,
+        body.size.y * zoom.y / k,
+    ))
 }
 
 /// What is wrong with the place of the hint card on screen (the UI tour): it has to be up, in
@@ -279,6 +283,9 @@ pub struct Display {
     world: Option<Gd<Node2D>>,
     world_on: bool,
     layers: Vec<Gd<CanvasLayer>>,
+    /// Controls that joined the tree this frame, with the plain typeface: many are given their
+    /// size and type right after, so they are looked at once more.
+    fresh: Vec<Gd<Control>>,
     /// Window size and settings the layout was made for.
     made_for: Option<(Vector2i, bool, u16, bool)>,
     dirty: bool,
@@ -514,7 +521,8 @@ fn scale_ui(
     let mut full = 0;
     let mut behind = Vec::new();
     for ((c, _), (p, (f, _))) in free.iter().zip(pieces.iter().zip(&plan)) {
-        if p.firm && *f < p.want - 1e-3 {
+        // (The scale asked for by the player, not what the piece settled for.)
+        if p.firm && *f < want - 1e-3 {
             behind.push(format!("{} at {:.0} %", c.get_path(), f * 100.0));
         }
     }
@@ -720,12 +728,15 @@ impl Display {
                 match n.try_cast::<CanvasLayer>() {
                     Ok(l) => d.layers.push(l),
                     Err(n) => {
-                        // High contrast / larger text on controls built with fixed colours or
-                        // the outlined font.
-                        if (super::prefs::high_contrast() || super::prefs::large_text())
+                        // High contrast and the plain typeface on controls built with fixed
+                        // colours, sizes or the outlined font.
+                        if (super::prefs::high_contrast() || super::theme::plain())
                             && let Ok(c) = n.try_cast::<Control>()
                         {
-                            super::theme::adapt_one(c);
+                            super::theme::adapt_one(c.clone());
+                            if super::theme::plain() {
+                                d.fresh.push(c);
+                            }
                         }
                     }
                 }
@@ -756,6 +767,7 @@ impl Display {
         };
         let base = layout::compute(w, integer, 1.0);
         let ui = crate::logic::prefs::effective_ui_scale(percent, base.whole);
+        super::theme::set_window(w.0, w.1, ui);
         let l = layout::compute(w, integer, ui);
         LAYOUT.with(|c| c.set(Some(l)));
         if headless {
@@ -1000,6 +1012,11 @@ impl INode for Display {
     }
 
     fn process(&mut self, _dt: f64) {
+        for c in self.fresh.drain(..) {
+            if c.is_instance_valid() && c.is_inside_tree() {
+                super::theme::adapt_one(c);
+            }
+        }
         self.relayout();
         self.sync_world();
         self.place_layers();

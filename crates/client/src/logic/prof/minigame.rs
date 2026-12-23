@@ -967,7 +967,8 @@ mod tests {
             GameKind::Reel => p.fish(match tier {
                 1..=6 => 1020 + u16::from(tier),
                 7 => 1028,
-                _ => 1030,
+                8 => 1030,
+                _ => 1042,
             }),
             _ => None,
         };
@@ -995,6 +996,60 @@ mod tests {
                     }
                 }
             }
+        }
+    }
+
+    /// The timing option slows a check's clock (`assist::check_dt`): the ideal player earns the
+    /// same, a shaky one wins at least as often.
+    #[test]
+    fn a_slower_clock_is_easier_and_pays_the_same() {
+        use crate::logic::assist::check_dt;
+        let play = |g: &mut MiniGame, timing: f32| {
+            for n in 0..20_000 {
+                let st = g.tick(check_dt(1.0 / 60.0, timing), g.bot());
+                if st != Status::Running {
+                    return (st, n);
+                }
+            }
+            (Status::Failed("timeout"), 20_000)
+        };
+        for kind in [
+            GameKind::Strike,
+            GameKind::Cut,
+            GameKind::Reel,
+            GameKind::Pry,
+        ] {
+            for tier in 1..=MAX_TIER {
+                let quality = |timing| {
+                    let (mut q, mut ticks) = (0, 0);
+                    for seed in 1..20 {
+                        let (st, n) = play(&mut game(kind, tier, seed), timing);
+                        let Status::Done(o) = st else {
+                            panic!("{kind:?} {tier} x{timing}: {st:?}");
+                        };
+                        q += o.quality as i32;
+                        ticks += n;
+                    }
+                    (q / 19, ticks)
+                };
+                let (usual, slow) = (quality(1.0), quality(2.0));
+                assert!(
+                    (usual.0 - slow.0).abs() <= 8 && slow.1 > usual.1 * 3 / 2,
+                    "{kind:?} {tier}: (quality, ticks) {usual:?} {slow:?}"
+                );
+            }
+            // (`simulate_human` runs at the usual clock: at half of it the same hands are half as
+            // far off.)
+            let won = |k: f32| {
+                (1..60)
+                    .filter(|seed| {
+                        let mut g = game(kind, 3, *seed);
+                        let (st, _) = simulate_human(&mut g, 0.22 / k, 0.5 / k, *seed);
+                        matches!(st, Status::Done(_))
+                    })
+                    .count()
+            };
+            assert!(won(2.0) >= won(1.0), "{kind:?}: {} {}", won(1.0), won(2.0));
         }
     }
 

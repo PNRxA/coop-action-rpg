@@ -246,6 +246,23 @@ impl PlayerAvatar {
         self.controller.params.dash_iframes = dash_iframes;
     }
 
+    /// Assist option: factor on the player's own timing windows.
+    pub fn set_timing(&mut self, timing: f32) {
+        self.controller.params.timing = timing;
+    }
+
+    /// A hazard that costs nothing (assist option): thrown back and safe for a moment like any
+    /// hit, without losing HP. False if it didn't land.
+    pub fn shoved(&mut self, from_x: f32, knock: f32) -> bool {
+        let mut vel = lv(self.base().get_velocity());
+        let my_x = self.feet().x;
+        if !self.controller.hurt_scaled(from_x, my_x, &mut vel, knock) {
+            return false;
+        }
+        self.base_mut().set_velocity(gv(vel));
+        true
+    }
+
     /// Drops straight to 0 HP (test hook / instant-death hazards).
     pub fn kill_now(&mut self) {
         self.hp = 0;
@@ -345,6 +362,12 @@ impl PlayerAvatar {
         self.controller.water = water;
     }
 
+    /// How heavy the place makes the player (hollows; 1 = as ever), and how much of the excess the
+    /// Loose Thread takes off (%).
+    pub fn set_weight(&mut self, place: f32, ward_pct: i32) {
+        self.controller.set_weight(place, ward_pct);
+    }
+
     /// Carried by deep water right now.
     pub fn swimming(&self) -> bool {
         self.controller.swimming(self.contacts)
@@ -365,10 +388,19 @@ impl PlayerAvatar {
                 } else {
                     0.25 + 0.2 * beat
                 };
-                set_flash(m, pulse, Color::from_rgba8(255, 210, 120, 255));
+                let warm = Color::from_rgba8(255, 210, 120, 255);
+                if super::prefs::flash_scale() <= 0.0 {
+                    super::fx::set_tint(m, 0.25, warm);
+                } else {
+                    set_flash(m, pulse, warm);
+                }
             } else if let Some(tint) = self.status_tint {
                 let pulse = 0.18 + 0.12 * (self.blink_t * 6.0).sin().abs();
-                set_flash(m, pulse, tint);
+                if super::prefs::flash_scale() <= 0.0 {
+                    super::fx::set_tint(m, 0.2, tint);
+                } else {
+                    set_flash(m, pulse, tint);
+                }
             } else {
                 set_flash(m, 0.0, Color::WHITE);
             }
@@ -385,12 +417,20 @@ impl PlayerAvatar {
         let (mut vel, events) = self.controller.step(dt, input, self.contacts, vel);
         out.events = events;
 
-        // Melee hits.
+        // Melee hits. (Shots in flight can be struck for longer with the timing option.)
         let feet = self.feet();
-        if let Some((hitbox, dir)) = self.controller.attack_hitbox(feet) {
+        let blade = self.controller.attack_hitbox(feet);
+        if let Some((strike, dir)) = self.controller.strike_hitbox(feet) {
             let swing = self.controller.swing_id();
             let mut landed = false;
             for (id, hurt) in enemies {
+                let hitbox = if id.0 >= super::projectiles::PROJ_ENTITY_BASE {
+                    strike
+                } else if let Some((r, _)) = blade {
+                    r
+                } else {
+                    continue;
+                };
                 if hitbox.intersects(hurt) && self.swing_hits.insert((swing, *id)) {
                     out.hits.push((*id, dir));
                     landed = true;
@@ -456,16 +496,23 @@ impl PlayerAvatar {
         let facing = self.controller.facing;
         self.blink_t += dt;
         let blink = self.controller.is_recovering();
-        let visible = !blink || (self.blink_t * 20.0) as i32 % 2 == 0;
+        // Just hurt: the sprite blinks; with the calm picture or Flashes at 0 it is half see-through instead.
+        let calm = super::prefs::flash_scale() <= 0.0;
+        let visible = calm || !blink || (self.blink_t * 20.0) as i32 % 2 == 0;
+        let ghost = if calm && blink { 0.55 } else { 1.0 };
         let aim = self.aim;
         if let Some(rig) = &mut self.rig {
             let mut r = rig.bind_mut();
             r.set_anim(anim);
             r.set_aim(aim);
             r.set_facing(facing);
+            r.outline = super::prefs::outline_me();
             r.advance(dt);
             drop(r);
             rig.set_visible(visible);
+            if rig.get_modulate().a != ghost {
+                rig.set_modulate(Color::from_rgba(1.0, 1.0, 1.0, ghost));
+            }
         }
         out
     }

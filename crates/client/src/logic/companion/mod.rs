@@ -29,8 +29,9 @@ pub struct Tap(Option<f32>);
 
 impl Tap {
     /// One tick. `pressed`: Up went down with the companion as its target; `held`: it still is;
-    /// `weapon`: attack or aim is down, or a shot or swing is under way. True once per tap.
-    pub fn tick(&mut self, pressed: bool, held: bool, weapon: bool, dt: f32) -> bool {
+    /// `weapon`: attack or aim is down, or a shot or swing is under way. `longest`: how long a tap
+    /// may last ([`TAP_SECS`] times the player's timing option). True once per tap.
+    pub fn tick(&mut self, pressed: bool, held: bool, weapon: bool, longest: f32, dt: f32) -> bool {
         if weapon {
             self.0 = None;
             return false;
@@ -40,8 +41,8 @@ impl Tap {
         }
         let Some(t) = self.0 else { return false };
         let t = t + dt;
-        self.0 = (held && t <= TAP_SECS).then_some(t);
-        !held && t <= TAP_SECS + dt
+        self.0 = (held && t <= longest).then_some(t);
+        !held && t <= longest + dt
     }
 }
 
@@ -74,18 +75,24 @@ mod tests {
     fn only_a_tap_of_up_pets() {
         const DT: f32 = 1.0 / 60.0;
         // (held for so many ticks, the weapon touched at that tick) -> pettings
-        let run = |hold: usize, weapon: Option<usize>| {
+        let within = |hold: usize, weapon: Option<usize>, longest: f32| {
             let mut tap = Tap::default();
             (0..60)
-                .filter(|i| tap.tick(*i == 0, *i < hold, weapon == Some(*i), DT))
+                .filter(|i| tap.tick(*i == 0, *i < hold, weapon == Some(*i), longest, DT))
                 .count()
         };
+        let run = |hold, weapon| within(hold, weapon, TAP_SECS);
         assert_eq!(run(5, None), 1, "a tap");
         assert_eq!(run(1, None), 1, "a quick one");
         assert_eq!(run(40, None), 0, "held: aiming up");
+        assert_eq!(
+            within(40, None, TAP_SECS * 3.0),
+            1,
+            "a slow tap, if asked for"
+        );
         assert_eq!(run(5, Some(0)), 0, "with the attack: a slash upwards");
         assert_eq!(run(5, Some(3)), 0, "the attack a moment later");
         let mut idle = Tap::default();
-        assert!(!idle.tick(false, false, false, DT));
+        assert!(!idle.tick(false, false, false, TAP_SECS, DT));
     }
 }

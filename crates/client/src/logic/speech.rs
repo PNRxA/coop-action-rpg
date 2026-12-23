@@ -178,6 +178,52 @@ pub fn clean(text: &str, pad: bool) -> String {
     s.trim_end_matches(',').to_owned()
 }
 
+/// What a single character is called: `a`, `capital A`, `question mark`.
+pub fn char_name(c: char) -> String {
+    const SIGNS: &[(char, &str)] = &[
+        (' ', "space"),
+        ('.', "full stop"),
+        (',', "comma"),
+        ('!', "exclamation mark"),
+        ('?', "question mark"),
+        ('-', "dash"),
+        ('_', "underscore"),
+        ('\'', "apostrophe"),
+        ('"', "quote"),
+        (':', "colon"),
+        (';', "semicolon"),
+        ('(', "open bracket"),
+        (')', "close bracket"),
+        ('[', "open square bracket"),
+        (']', "close square bracket"),
+        ('{', "open curly bracket"),
+        ('}', "close curly bracket"),
+        ('<', "less than"),
+        ('>', "greater than"),
+        ('/', "slash"),
+        ('\\', "backslash"),
+        ('|', "bar"),
+        ('@', "at"),
+        ('#', "hash"),
+        ('$', "dollar"),
+        ('%', "percent"),
+        ('^', "caret"),
+        ('&', "and sign"),
+        ('*', "star"),
+        ('+', "plus"),
+        ('=', "equals"),
+        ('~', "tilde"),
+        ('`', "backtick"),
+    ];
+    if c.is_uppercase() {
+        return format!("capital {c}");
+    }
+    SIGNS
+        .iter()
+        .find(|(s, _)| *s == c)
+        .map_or_else(|| c.to_string(), |(_, n)| (*n).to_owned())
+}
+
 /// How urgent something is to say.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum Priority {
@@ -394,6 +440,15 @@ mod tests {
         assert_eq!(c("one_two"), "one two");
         assert_eq!(c("Green / red"), "Green or red");
         assert_eq!(c("---"), "");
+    }
+
+    #[test]
+    fn every_key_of_the_on_screen_keyboard_has_a_name() {
+        for c in '!'..='~' {
+            assert!(has_words(&char_name(c)), "{c}");
+        }
+        assert_eq!(char_name('A'), "capital A");
+        assert_eq!(char_name('?'), "question mark");
     }
 
     #[test]

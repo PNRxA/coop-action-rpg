@@ -13,7 +13,9 @@ use godot::prelude::*;
 
 use super::fx::LoopSprite;
 use super::gv;
+use super::outline::SpriteOutline;
 use super::sheet_sprite::{ENEMIES_MANIFEST, SheetSprite};
+use crate::logic::access::Outline;
 use crate::logic::enemy_ai::defs::ProjectileDef;
 use crate::logic::enemy_ai::pose::Clip;
 use crate::logic::enemy_ai::projectile_def;
@@ -42,6 +44,7 @@ pub struct Shot {
     sprite: Option<SheetSprite>,
     /// Blasts and slams: their warning, then the burst (`vfx/hostile_*`).
     burst: Option<LoopSprite>,
+    outline: SpriteOutline,
     /// Where a falling one will land.
     marker: Option<LoopSprite>,
 }
@@ -57,6 +60,8 @@ pub struct ProjectileLayer {
 fn ground_look(def: &ProjectileDef) -> Option<(&'static str, [f32; 2])> {
     def.ground.then_some(match def.key.as_str() {
         "gust_shove" => ("roll", [1.0, 1.0]),
+        "thud_wave" => ("roll", [0.75, 0.8]),
+        "pan_wave" => ("shockwave", [0.7, 0.7]),
         "squall_wave" => ("shockwave", [0.8, 0.85]),
         _ => ("shockwave", [0.6, 0.85]),
     })
@@ -195,10 +200,14 @@ impl ProjectileLayer {
             let mut c = circle(def.size[0] / 2.0, Color::from_rgba8(255, 120, 70, 70), 24);
             c.set_scale(Vector2::new(1.0, def.size[1] / def.size[0]));
             node.add_child(&c);
-        } else if matches!(def.key.as_str(), "salt_puff" | "knell_ring" | "ink_cloud") {
+        } else if matches!(
+            def.key.as_str(),
+            "salt_puff" | "knell_ring" | "ink_cloud" | "press_ring"
+        ) {
             // Soft areas (the puff has no sheet; the others if theirs is missing).
             let color = match def.key.as_str() {
                 "salt_puff" => Color::from_rgba8(255, 246, 222, 130),
+                "press_ring" => Color::from_rgba8(210, 206, 236, 90),
                 "knell_ring" => Color::from_rgba8(230, 255, 128, 90),
                 _ => Color::from_rgba8(85, 52, 118, 170),
             };
@@ -240,6 +249,7 @@ impl ProjectileLayer {
                 sprite,
                 burst,
                 marker,
+                outline: SpriteOutline::default(),
             },
         );
         true
@@ -273,6 +283,11 @@ impl ProjectileLayer {
             }
             s.node.set_position(gv(s.p.pos));
             let live = s.p.live();
+            let want = if s.p.friendly {
+                Outline::Off
+            } else {
+                super::prefs::outline_foes()
+            };
             if let Some(sp) = &mut s.sprite {
                 sp.advance(dt);
                 // Shots lean into their flight; what drops straight down stays upright, as its hit
@@ -280,18 +295,20 @@ impl ProjectileLayer {
                 if !s.p.ground && s.p.vel.x.abs() > 1.0 {
                     sp.sprite.set_rotation(s.p.vel.y.atan2(s.p.vel.x) * 0.3);
                 }
+                s.outline.follow(&sp.sprite, want);
             }
             if let Some(b) = &mut s.burst {
                 if live {
                     b.set_row("burst");
                 }
                 b.advance(dt);
+                s.outline.follow(&b.sprite, want);
             } else {
                 // Telegraph: delayed shots blink until they go (below 3 Hz, and never fully out).
                 let a = if live {
                     1.0
                 } else {
-                    0.7 + 0.3 * (s.p.delay * 18.0).sin()
+                    super::prefs::steady(0.7 + 0.3 * (s.p.delay * 18.0).sin(), 0.7)
                 };
                 s.node.set_modulate(Color::from_rgba(1.0, 1.0, 1.0, a));
             }
@@ -311,7 +328,7 @@ impl ProjectileLayer {
     pub fn hits_on(&mut self, hurtbox: &Rect) -> Vec<(ShotKey, i32, f32, EntityId, bool)> {
         let mut out = Vec::new();
         for (k, s) in &mut self.shots {
-            if s.p.friendly || !s.p.live() || s.hit_me || !s.p.rect().intersects(hurtbox) {
+            if s.p.friendly || !s.p.live() || s.hit_me || !s.p.touches(hurtbox) {
                 continue;
             }
             s.hit_me = true;

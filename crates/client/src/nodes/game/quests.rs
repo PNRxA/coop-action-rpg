@@ -117,7 +117,7 @@ impl NpcView {
             }
         }
         l.set_position(r.position - gv(self.pos));
-        self.bark = Some((l, BARK_SECS));
+        self.bark = Some((l, crate::nodes::notices::secs(BARK_SECS)));
     }
 }
 
@@ -1102,7 +1102,7 @@ impl Game {
         } else {
             (
                 just("jump") || just("attack") || just("ui_accept"),
-                just("dash") || just("menu") || just("ui_cancel"),
+                crate::nodes::hands::back(),
                 just("move_up") || just("ui_up"),
                 just("move_down") || just("ui_down"),
             )

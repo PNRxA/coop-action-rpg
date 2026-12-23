@@ -119,6 +119,8 @@ pub struct LaunchOptions {
     pub companion: Option<super::dev::companion::Launch>,
     /// Testing: keep about this many ranged shots in the air (perf scene `ranged-storm`).
     pub shot_storm: Option<usize>,
+    /// Go straight to the title on a fresh install, without the first-launch accessibility step.
+    pub no_access_step: bool,
 }
 
 fn list(val: Option<String>) -> Vec<String> {
@@ -133,6 +135,22 @@ fn list(val: Option<String>) -> Vec<String> {
 }
 
 impl LaunchOptions {
+    /// Tests and bots expect the title, the flags that start a session never come to it.
+    pub fn skips_access_step(&self) -> bool {
+        self.no_access_step
+            || self.connect.is_some()
+            || self.solo
+            || self.bot
+            || self.customise
+            || self.frontend_test
+            || self.rpg_selftest
+            || self.social_test
+            || self.cosmetics_test.is_some()
+            || self.prof_test.is_some()
+            || self.monkey.is_some()
+            || self.shot_storm.is_some()
+    }
+
     pub fn parse<I, S>(args: I) -> Self
     where
         I: IntoIterator<Item = S>,
@@ -151,6 +169,7 @@ impl LaunchOptions {
                 "--name" => o.name = val,
                 "--profile" => o.profile = val.filter(|v| !v.is_empty()),
                 "--solo" => o.solo = true,
+                "--no-access-step" => o.no_access_step = true,
                 "--bot" => o.bot = true,
                 "--fight" => o.fight = true,
                 "--console" => o.console = val.filter(|v| !v.is_empty()),

@@ -109,6 +109,27 @@
       "path": "res://assets/backgrounds/tide_bg_near.png",
       "suggested_motion_scale": 1.25,
       "note": "draw in front of gameplay"
+    },
+    {
+      "name": "dusk_bg_far",
+      "biome": "dusk",
+      "path": "res://assets/backgrounds/dusk_bg_far.png",
+      "suggested_motion_scale": 0.15,
+      "note": "behind gameplay"
+    },
+    {
+      "name": "dusk_bg_mid",
+      "biome": "dusk",
+      "path": "res://assets/backgrounds/dusk_bg_mid.png",
+      "suggested_motion_scale": 0.4,
+      "note": "behind gameplay"
+    },
+    {
+      "name": "dusk_bg_near",
+      "biome": "dusk",
+      "path": "res://assets/backgrounds/dusk_bg_near.png",
+      "suggested_motion_scale": 1.25,
+      "note": "draw in front of gameplay"
     }
   ]
 }

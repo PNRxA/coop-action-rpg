@@ -650,14 +650,14 @@ impl Game {
         let Some(phase) = s.coop.trade.trade.as_ref().map(|t| t.phase) else {
             return;
         };
-        let back = just("menu") || just("ui_cancel") || just("dash");
+        let back = crate::nodes::hands::back();
         if phase == Phase::Invited {
-            if just("jump") || just("ui_accept") || just("attack") {
-                self.trade_accept(s);
-            } else if back {
+            if back && !just("ui_accept") {
                 let peer = PlayerId(s.coop.trade.trade.as_ref().map_or(0, |t| t.peer));
                 send_step(s, peer, TradeStep::Decline);
                 s.coop.trade.close();
+            } else if just("jump") || just("ui_accept") || just("attack") {
+                self.trade_accept(s);
             }
             return;
         }
@@ -668,11 +668,9 @@ impl Game {
         let bag: Vec<usize> = self.character.bag.iter().map(|(i, _)| i).collect();
         let rows = ROW_BAG + bag.len();
         let ui = &mut s.coop.trade;
-        if just("move_down") {
-            ui.sel = (ui.sel + 1) % rows;
-            ui.dirty = true;
-        } else if just("move_up") {
-            ui.sel = (ui.sel + rows - 1) % rows;
+        let step = crate::nodes::hands::list_step();
+        if step != 0 {
+            ui.sel = (ui.sel as i32 + step).rem_euclid(rows as i32) as usize;
             ui.dirty = true;
         }
         // Read aloud: the row the cursor is on, when that or what it holds changes.

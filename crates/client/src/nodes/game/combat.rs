@@ -16,21 +16,25 @@ use godot::global::{JoyButton, Key};
 use godot::prelude::*;
 
 use super::{Game, Session};
+use crate::logic::assist::{self, Harm};
 use crate::logic::audio::{MusicDirector, StepTracker, Track, ev};
 use crate::logic::coop::{
     HitLedger, HitStatus, KillBook, LifeEvent, PendingHit, ReviveChannel, ReviveUpdate, Vitals,
     revive_candidate, revive_hp, scaled_damage, scaled_max_hp, threat_nearby, weapon_class,
 };
-use crate::logic::enemy_ai::HitResult;
+use crate::logic::enemy_ai::{Archetype, Around, Footing, HitResult, splicer};
 use crate::logic::feel::HitStop;
 use crate::logic::math::{Rect, V2};
 use crate::logic::movement::{AttackDir, MoveInput};
 use crate::logic::tuning::{TUNING_PATH, Tuning};
+use crate::logic::zone::TILE;
 use crate::nodes::audio;
 use crate::nodes::camera::GameCamera;
 use crate::nodes::combat_hud::{CombatHud, PartyEntry};
 use crate::nodes::fx::{Dust, FxLayer};
+use crate::nodes::hands;
 use crate::nodes::player::{PlayerAvatar, TickOut};
+use crate::nodes::prefs;
 
 /// Reads `res://data/tuning.json` (defaults for anything missing), with the player's
 /// hit-stop setting applied.
@@ -302,28 +306,25 @@ impl Game {
         } else if !self.opts.bot && !s.social.captures_input() {
             let i = Input::singleton();
             // Hold Interact revives; not while it means something else: Back in a menu or a
-            // dialogue, ability slot 3 with the modifier, or a skill check in progress.
+            // dialogue, an ability with the modifier, or a skill check in progress.
             let held = if crate::nodes::prefs::revive_toggle() {
                 // Toggle: a tap starts reviving, a tap or moving stops it.
-                if i.is_action_just_pressed("interact") {
+                if hands::just_pressed("interact") {
                     s.combat.revive_latch = !s.combat.revive_latch;
                     godot_print!("[combat] revive toggled: {}", s.combat.revive_latch);
                 }
                 if i.is_action_pressed("move_left")
                     || i.is_action_pressed("move_right")
-                    || i.is_action_pressed("jump")
+                    || hands::pressed("jump")
                 {
                     s.combat.revive_latch = false;
                 }
                 s.combat.revive_latch
             } else {
-                i.is_action_pressed("interact")
+                hands::pressed("interact")
             };
-            interact = held
-                && !self.menu_is_open()
-                && !s.quests.dialogue_open()
-                && !i.is_action_pressed("ability_mod")
-                && !self.prof_busy(s);
+            interact =
+                held && !self.menu_is_open() && !s.quests.dialogue_open() && !self.prof_busy(s);
             // Tap: "here" ("help" while down); hold: the ping wheel (`game/coop.rs`).
             self.coop_ping_input(s, dt);
         }
@@ -455,6 +456,13 @@ impl Game {
             } else {
                 damage
             };
+            // The Counterpoise's open eye: a slash that meets it does more.
+            let damage = self.enc_weak_spot(s, eid, damage, false, |eye| {
+                s.player
+                    .bind()
+                    .attack_hitbox()
+                    .is_some_and(|(r, ..)| r.intersects(eye))
+            });
             let seq = Self::next_hit_seq(s);
 
             // A guard's shield turns side hits from the front aside: clank, no number (the
@@ -498,6 +506,11 @@ impl Game {
             s.combat.camera.bind_mut().add_trauma(trauma);
             // (With Kindred Strike's bonus, as the hit will land.)
             let shown = self.coop_kindred_preview(s, eid, damage);
+            // (Tied to a splicer: the full damage is sent, the authority takes off the same.)
+            let shown = s
+                .enemies
+                .get(&eid)
+                .map_or(shown, |e| e.bind().brain().tied_damage(shown));
             let class = self.weapon_class();
             {
                 let mut fx = s.combat.fx.bind_mut();
@@ -700,19 +713,38 @@ impl Game {
         let raw = (raw * Self::sounding_taken_pct(s) / 100).max(1);
         // Defence from the RPG stats (CombatProfile::damage_taken), then shells / the locket.
         let amount = self.character.combat().damage_taken(raw);
-        let before_shell = amount;
-        let amount = self.kit_before_damage(s, amount);
-        if amount < before_shell {
+        let harm = Harm::of(source);
+        let hit = self.kit_before_damage(s, amount, harm);
+        if hit.after_shell < amount {
             // Barkhide: a shell took (some of) the blow.
             s.skills.trainer.guarded();
+        }
+        if hit.free {
+            // Assist option "hazards cost nothing": only thrown back. (Nobody is told of a hurt
+            // that wasn't one.)
+            if !s.player.bind_mut().shoved(from_x, knock) {
+                return false;
+            }
+            audio::play(ev::HURT);
+            s.combat.last_fight_t = s.time;
+            godot_print!("[assist] {harm:?}: {} -> 0", hit.after_shell);
+            return false;
         }
         let dealt = s
             .player
             .bind_mut()
-            .take_damage_knock(amount, 0, from_x, knock);
+            .take_damage_knock(hit.amount, 0, from_x, knock);
         let Some(dealt) = dealt else {
             return false;
         };
+        // What the blow was before the assist option, for what it teaches and what thorns return.
+        let full = if hit.eased {
+            godot_print!("[assist] {harm:?}: {} -> {dealt}", hit.after_shell);
+            hit.after_shell
+        } else {
+            dealt
+        };
+        let felt = assist::felt(harm, full, dealt);
         let (feet, hp, max_hp) = {
             let p = s.player.bind();
             (p.feet(), p.hp, p.max_hp)
@@ -747,8 +779,8 @@ impl Game {
         // Barkhide: damage taken (and survived, or not).
         s.skills
             .trainer
-            .hurt(dealt as f32 * 100.0 / max_hp.max(1) as f32);
-        self.kit_after_damage(s, dealt, source);
+            .hurt(felt as f32 * 100.0 / max_hp.max(1) as f32);
+        self.kit_after_damage(s, felt, source);
         if hp <= 0 {
             self.combat_on_lethal(s, true);
         }
@@ -837,6 +869,7 @@ impl Game {
                 .map(|(id, e)| (*id, e.bind().feet()))
                 .collect();
             self.zone_return_rested(s);
+            let windups = assist::windups(prefs::windups(), true, s.remotes.len());
             // Menders: every living foe they can heal, and whether it is hurt.
             let patients: Vec<(V2, bool)> = s
                 .enemies
@@ -847,6 +880,34 @@ impl Game {
                         .then(|| (e.feet(), e.hp() < e.max_hp()))
                 })
                 .collect();
+            // Splicers: every living foe they can tie, who ties whom already, and the terrain for
+            // the kinds that look along lines or step to places (`Sense::footing`).
+            let tieable: Vec<(u32, V2)> = s
+                .enemies
+                .iter()
+                .filter_map(|(id, e)| {
+                    let e = e.bind();
+                    (e.alive() && splicer::can_tie(e.brain().def)).then(|| (id.0, e.feet()))
+                })
+                .collect();
+            let lines: Vec<(EntityId, u32)> = s
+                .enemies
+                .iter()
+                .filter_map(|(id, e)| Some((*id, splicer::link(e.bind().brain())?)))
+                .collect();
+            let gates = s
+                .zone
+                .props
+                .as_ref()
+                .map(|p| p.closed_gate_rects())
+                .unwrap_or_default();
+            let level = s.level.clone();
+            let footing = Footing {
+                solids: &level.solids,
+                platforms: &level.platforms,
+                gates: &gates,
+                span: (TILE, level.pixel_size().x - TILE),
+            };
             let mut ticks = Vec::new();
             // A sealed boss arena: enemies inside it don't see players outside the gate (a
             // player who fell and respawned at the shrine outside). Otherwise a solo wipe never
@@ -904,10 +965,32 @@ impl Game {
                         .min_by(near);
                     (p, false)
                 };
+                let (ties, looks) = {
+                    let e = e.bind();
+                    let d = e.brain().def;
+                    (d.archetype == Archetype::Splicer, d.needs_footing())
+                };
+                // (One line on a foe is enough: another splicer looks for someone else.)
+                let allies: Vec<(u32, V2)> = if ties {
+                    tieable
+                        .iter()
+                        .copied()
+                        .filter(|(a, _)| !lines.iter().any(|(by, to)| by != id && to == a))
+                        .collect()
+                } else {
+                    Vec::new()
+                };
+                let around = Around {
+                    partner,
+                    wounded,
+                    allies: &allies,
+                    footing: looks.then_some(footing),
+                };
                 // Chill slows everything the enemy does (haste quickens it).
-                let t = e
-                    .bind_mut()
-                    .simulate(dt * speed, aim, air, partner, wounded, n);
+                let mut e = e.bind_mut();
+                e.set_windups(windups);
+                let t = e.simulate(dt * speed, aim, air, &around, n);
+                drop(e);
                 if !t.is_empty() {
                     ticks.push((*id, t));
                 }
@@ -928,6 +1011,8 @@ impl Game {
                 e.bind_mut().puppet(now, dt);
             }
         }
+        self.enc_links(s, dt);
+        self.assist_log(s);
         let active = s.enemies.values().filter(|e| e.bind().alive()).count() as u32;
         crate::logic::perf::update_scene(|sc| sc.enemies_active = active);
     }
@@ -1020,7 +1105,8 @@ impl Game {
                 s.combat.heartbeat_t = fb.heartbeat_interval;
                 audio::play(ev::LOW_HEALTH);
             }
-            let pulse = (s.time * std::f32::consts::TAU / fb.heartbeat_interval).sin() * 0.5 + 0.5;
+            let beat = (s.time * std::f32::consts::TAU / fb.heartbeat_interval).sin() * 0.5 + 0.5;
+            let pulse = crate::nodes::prefs::steady(beat, 0.6);
             0.35 + 0.35 * pulse * (1.0 - frac / fb.low_health.max(0.01))
         } else {
             s.combat.heartbeat_t = 0.0;

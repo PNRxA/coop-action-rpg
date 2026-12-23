@@ -78,9 +78,37 @@ pub fn available() -> bool {
     VOICE.with(|v| matches!(*v.borrow(), Voice::Id(_)))
 }
 
-/// Whether the answer of [`available`] is final.
-pub fn settled() -> bool {
-    VOICE.with(|v| matches!(*v.borrow(), Voice::Id(_) | Voice::None))
+/// One line on the voice of this system, for the settings.
+pub fn voice_line() -> &'static str {
+    start();
+    VOICE.with(|v| match *v.borrow() {
+        Voice::Id(_) => "Says one sentence with your system's voice.",
+        Voice::None => "This computer has no voice that the game can use.",
+        _ => "Looking for your system's voice.",
+    })
+}
+
+/// Speaks `text` at once, also while Read aloud is off (to hear what it would be like).
+pub fn sample(text: &str) {
+    start();
+    let id = VOICE.with(|v| match &*v.borrow() {
+        Voice::Id(id) => Some(id.clone()),
+        _ => None,
+    });
+    godot_print!("[speech] sample | {text}");
+    if let Some(id) = id {
+        utter(text, &id, true);
+    }
+}
+
+fn utter(text: &str, voice: &str, interrupt: bool) {
+    let a = super::prefs::access();
+    DisplayServer::singleton()
+        .tts_speak_ex(text, voice)
+        .volume((a.speech_volume * 100.0).round() as i32)
+        .rate(f32::from(a.speech_rate) / 100.0)
+        .interrupt(interrupt)
+        .done();
 }
 
 fn start() {
@@ -544,17 +572,10 @@ impl Speech {
         let Some(Do::Speak { text, interrupt }) = next else {
             return;
         };
-        let a = super::prefs::access();
-        let rate = f32::from(a.speech_rate) / 100.0;
-        self.left = seconds(&text, rate);
+        self.left = seconds(&text, f32::from(super::prefs::access().speech_rate) / 100.0);
         self.since = 0.0;
         if let Some(id) = voice.filter(|_| super::prefs::speech()) {
-            DisplayServer::singleton()
-                .tts_speak_ex(&text, &id)
-                .volume((a.speech_volume * 100.0).round() as i32)
-                .rate(rate)
-                .interrupt(interrupt)
-                .done();
+            utter(&text, &id, interrupt);
         }
     }
 }

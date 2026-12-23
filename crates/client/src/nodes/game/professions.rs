@@ -18,6 +18,7 @@ use godot::classes::{
 use godot::prelude::*;
 
 use super::{Game, Session};
+use crate::logic::assist;
 use crate::logic::interact::{Candidate, Source};
 use crate::logic::items::{DefId, Item, item_def};
 use crate::logic::loot::Drop;
@@ -30,7 +31,7 @@ use crate::logic::prof::nodes::{self, Gate};
 use crate::logic::zone::ObjKind;
 use crate::nodes::sheet_sprite::{PROPS_MANIFEST, SheetSprite};
 use crate::nodes::zone_view::z;
-use crate::nodes::{audio, glyphs, gv, theme};
+use crate::nodes::{audio, glyphs, gv, prefs, theme};
 
 /// How close (px, feet to node) you must stand to work a node / use a station.
 const REACH: f32 = 26.0;
@@ -1012,7 +1013,7 @@ impl Game {
         } else {
             read_game_input()
         };
-        let st = a.game.tick(dt, input);
+        let st = a.game.tick(assist::check_dt(dt, prefs::timing()), input);
         if st != Status::Running {
             REEL_LATCH.with(|l| l.set(false));
         }
@@ -1034,7 +1035,7 @@ impl Game {
         // Fishing line from the player to the pool, bobbing.
         if let Some(l) = &mut a.line {
             let hand = feet - V2::new(-6.0 * f32::from(s.player.bind().facing()), 18.0);
-            let bob = (a.t * 6.0).sin() * 1.5;
+            let bob = crate::nodes::prefs::still((a.t * 6.0).sin() * 1.5, 0.0);
             l.clear_points();
             l.add_point(gv(hand));
             l.add_point(gv(V2::new((hand.x + pos.x) / 2.0, hand.y - 10.0)));
@@ -1656,7 +1657,7 @@ impl Game {
             let pos = g.pos;
             if let Some(l) = &mut g.line {
                 let hand = feet - V2::new(0.0, 18.0);
-                let bob = (g.t * 6.0).sin() * 1.5;
+                let bob = crate::nodes::prefs::still((g.t * 6.0).sin() * 1.5, 0.0);
                 l.clear_points();
                 l.add_point(gv(hand));
                 l.add_point(gv(V2::new((hand.x + pos.x) / 2.0, hand.y - 10.0)));

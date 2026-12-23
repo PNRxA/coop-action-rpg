@@ -29,8 +29,9 @@ fn mix(a: Color, b: Color, t: f32) -> Color {
 struct Row {
     root: Gd<PanelContainer>,
     label: Gd<Label>,
-    /// Seconds left.
+    /// Seconds left, and since it came.
     t: f32,
+    age: f32,
 }
 
 pub struct SkillToasts {
@@ -119,7 +120,8 @@ impl SkillToasts {
         self.rows.push(Row {
             root: p,
             label: l,
-            t: LEVEL_SECS,
+            t: super::notices::secs(LEVEL_SECS),
+            age: 0.0,
         });
         self.highlight = 1.6;
         while self.rows.len() > MAX_ROWS {
@@ -148,7 +150,7 @@ impl SkillToasts {
     pub fn tick(&mut self, dt: f32) {
         self.highlight = (self.highlight - dt).max(0.0);
         let pulse = if self.highlight > 0.0 {
-            0.5 + 0.5 * (self.highlight * 12.0).sin().abs()
+            super::prefs::steady(0.5 + 0.5 * (self.highlight * 12.0).sin().abs(), 1.0)
         } else {
             0.0
         };
@@ -156,12 +158,12 @@ impl SkillToasts {
             .add_theme_color_override("font_color", mix(theme::dim(), theme::COL_ACCENT, pulse));
         for r in &mut self.rows {
             r.t -= dt;
+            r.age += dt;
             let a = (r.t / 0.5).clamp(0.0, 1.0);
             let mut m = Color::from_rgba(1.0, 1.0, 1.0, a);
-            let age = LEVEL_SECS - r.t;
-            if age < 1.2 {
+            if r.age < 1.2 {
                 // Brief flash when it appears.
-                let k = (age * 10.0).sin().abs() * 0.35;
+                let k = super::prefs::steady((r.age * 10.0).sin().abs() * 0.35, 0.0);
                 m = Color::from_rgba(1.0 + k, 1.0 + k, 1.0, a);
             }
             r.root.set_modulate(m);

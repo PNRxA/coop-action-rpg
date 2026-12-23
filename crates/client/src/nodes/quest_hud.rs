@@ -22,6 +22,8 @@ const BANNER_Y: f32 = 116.0;
 const BANNER_SHORT: f32 = 2.2;
 /// Seconds without a change before the tracker folds (Auto mode).
 pub const FOLD_SECS: f32 = 12.0;
+/// The same when it is grown (UI scale, text size) and takes much of the view.
+pub const FOLD_SECS_GROWN: f32 = 6.0;
 
 /// What the tracker shows.
 #[derive(Debug, Clone, PartialEq, Default)]
@@ -88,6 +90,7 @@ impl QuestHud {
         panel.add_child(&list);
         root.add_child(&panel);
         let mut banner = label("", theme::COL_ACCENT);
+        banner.set_theme_type_variation("BannerLabel");
         banner.add_theme_font_size_override("font_size", theme::FONT);
         // Below the toast column, so a level-up and a new quest never stack.
         banner.set_position(Vector2::new(120.0, BANNER_Y));
@@ -96,6 +99,7 @@ impl QuestHud {
         banner.set_visible(false);
         root.add_child(&banner);
         let mut sub = label("", theme::COL_TEXT);
+        sub.set_theme_type_variation("BannerLabel");
         sub.set_position(Vector2::new(120.0, BANNER_Y + 14.0));
         sub.set_size(Vector2::new(400.0, 12.0));
         sub.set_horizontal_alignment(godot::global::HorizontalAlignment::CENTER);
@@ -226,7 +230,7 @@ impl QuestHud {
         if self.banner_t > 0.0 {
             self.waiting
                 .push_back((title.to_owned(), sub.to_owned(), secs));
-            self.banner_t = self.banner_t.min(BANNER_SHORT);
+            self.banner_t = self.banner_t.min(super::notices::secs(BANNER_SHORT));
             return;
         }
         super::notices::log("banner", &format!("{title}: {sub}"));
@@ -234,7 +238,7 @@ impl QuestHud {
         self.sub.set_text(sub);
         self.banner.set_visible(true);
         self.sub.set_visible(!sub.is_empty());
-        self.banner_t = secs;
+        self.banner_t = super::notices::secs(secs);
     }
 
     pub fn tick(&mut self, dt: f32) {
@@ -262,7 +266,9 @@ impl QuestHud {
         if self.panel.get_modulate().a > 0.5 {
             self.idle += dt;
         }
-        let fold = mode == TrackerMode::Auto && self.idle > FOLD_SECS;
+        let grown = super::display::ui_scale() > 1.0 || super::prefs::large_text();
+        let after = if grown { FOLD_SECS_GROWN } else { FOLD_SECS };
+        let fold = mode == TrackerMode::Auto && self.idle > super::notices::secs(after);
         if fold != self.folded {
             self.folded = fold;
             self.rebuild();

@@ -224,6 +224,8 @@ mod tests {
             "kilnwraith_roar",
             "false_roar",
             "tide_bell",
+            ev::HOLLOW_TURN,
+            "poise_roar",
             ev::ARBALEST_READY,
             ev::QUIVER_EMPTY,
             ev::SHOT_HIT_SHIELD,

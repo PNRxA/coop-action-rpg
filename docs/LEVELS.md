@@ -20,7 +20,7 @@ edge), the world-map rectangles don't overlap and every zone is reachable from t
 // Comments start with // (only in the header; `#` is solid rock in the grid).
 zone mossgate_walk           id: [a-z0-9_], must match the file name
 name Mossgate Walk           shown on the zone banner and world map
-biome ruins                  tileset + backdrop: ruins | crystal | foundry | gale
+biome ruins                  tileset + backdrop: ruins | crystal | foundry | gale | tide | dusk
 map -250 -164                top-left of the zone in world tiles (world map layout)
 start                        exactly one zone: where new players arrive (the hub)
 seed 7                       optional: decoration randomness (defaults to a hash of the id)
@@ -76,6 +76,8 @@ through it). The validator fails if no floor is found.
 | — | updraft (Galewell): a column two tiles wide rising `h` tiles from this cell that lifts players (Down sinks out); with a `period` it runs `on` s of every period, sputtering before it stops (0 = always on) | `updraft <h> [period] [phase] [on]` |
 | — | tide (Slackwater): a basin of water `w` tiles wide whose floor is the bottom of this cell (its bottom-left), the surface `low`..`high` tiles over it on the wall clock: low, a bell and bubbles for 1.6 s, rise, high, ebb. `period` 0 = still water at `high` | `tide <w> <low> <high> [period] [phase]` (default period 24) |
 | — | flood (boss arenas): a dry basin the zone's boss fills to `high` (`enc_boss_flood`) | `flood <w> <high>` |
+| — | hollow (the Plumbless): `w` x `h` tiles from this cell (its bottom-left) in which players weigh 0.42 times (`light`: a full jump is 7.9 tiles) or 1.6 times (`heavy`: 2 tiles) the usual; `turn` is light for half of `period` and heavy for the other half on the wall clock, with a chime and trembling lines 1.6 s before each change. Foes, shots and loot don't care. Where two overlap, the stronger pull counts | `hollow <w> <h> light\|heavy\|turn [period] [phase]` (default period 16, at least 10) |
+| — | scale (boss arenas): a hollow the zone's boss tips, one side heavy, the other light (`enc_boss_tilt`) | `hollow <w> <h> scale` |
 | — | the Sounding well (the endgame's entrance; Up = start or join a dive, [ENDGAME.md](ENDGAME.md)) | `sounding` |
 | — | Lantern Trials ([TRIALS.md](TRIALS.md)): the Trial Gate (hub; `place` allowed), a trial room's bell, its lantern's start and altar, a pressure plate of lock n | `trials` / `trial_bell` / `trial_lantern` / `trial_altar` / `plate <n>` |
 | `?` | secret wall: drawn as rock (autotiled with it), but you can walk through it; turns see-through while you're inside | `hidden` |
@@ -97,6 +99,33 @@ lifts you off the bed unless you hold Down; ceilings with `spikes down` over a d
 make "low water only" without ever locking anyone in. `prop tide_bell` / `prop tide_gauge` follow
 the nearest moving basin; `prop ferry_boat` / `prop drowned_light` placed inside a basin ride its
 surface.
+
+**Designing with weight.** `cargo test -p coop-client --lib reach` plays the real jumps, waiting
+allowed. For routes, plan with less than the limit:
+
+| | rise | flat gap, lip to lip | with the air dash |
+| --- | --- | --- | --- |
+| ordinary | 3 | 5 | 8 |
+| light | 6 (7 at most) | 11 (13 at most) | 13 (15 at most) |
+| heavy | 1 | 2 | 4 |
+
+- Every tile of drop on the way adds about one more tile of float in a light hollow.
+- A light hollow needs its height: seven tiles over the *highest* take-off, or the jump leaves it and
+  the player falls as ever. Hanging blocks may reach into it, not over the middle of a leap.
+- A light shaft is the cheapest way up and down: ledges on alternate sides, up to 6 tiles apart, and a
+  free column between them. Falling in one takes 6 s for 60 tiles, so give the eye something on the way.
+- A heavy hollow never holds the only way on unless steps of 1 tile do it. Use it to keep someone on
+  the ground: under a low ceiling, or with a foe whose blows are jumped elsewhere.
+- In a turning one a player can always wait, so its ledges may be 6 apart too. Periods of 14 to
+  18 s: half of it is enough for three or four leaps. Two in sight of each other get phases half a
+  period apart, never the same one. Put a `prop plumb_line` where the jump is decided and a
+  `prop turn_chime` on the floor there; both follow the nearest hollow (a chime: the nearest that
+  turns).
+- Whoever falls must get back up: let the hollow over a gap reach down to its floor, with ledges in it.
+- The dotted edge is drawn along open cells only: end a hollow at a wall, or a few tiles before one,
+  so its edge can be seen.
+- `plumb_line`, `hung_lamp`, `slab_chain`, `scale_pan` and `inverted_door` hang: their cell is the air
+  cell right under the rock.
 
 **Placing without the grid.** `place <x> <y> <legend spec>` (header line) puts a `node`,
 `station` or `npc` at cell (x, y) without editing the grid (it must be a free air cell with something to
@@ -128,7 +157,15 @@ row-major grid order (boss minions included), so keep spawners stable once a zon
   within ~6 tiles of each other so they link), `hushpiper` (summoner: put two `hushmote summon`
   spawners next to it, it wakes the dormant ones nearest it), `soughmother` (the third boss: a
   long arena with headroom; `arena_half` = the arena's half width; updrafts near its ends help
-  players reach her).
+  players reach her); act 6: `thudkin` (leaper: 4+ tiles of headroom for its arc), `glintwing`
+  (sniper: place it in the air about 5 tiles over the floor, with a long clear view; it needs a line
+  of sight, so pillars are cover), `lacuna` (blinker: it steps only to floor it can see, never over a
+  pit or through a closed gate; any room will do), `lintelhob` (bearer: room to back out of its butt),
+  `lodehulk` (crusher: 5+ tiles of floor on either side to step out to, no low steps to hop up under
+  its pull), `splicer` (place it within ~8 tiles of a tough friend, never alone), `assayer` (the
+  elite lacuna: one, for the Assay), `counterpoise` (the fifth boss: a flat floor under one
+  `hollow ... scale`, `arena_half` = the walls' distance from the spawner, which stands in the middle;
+  `glintwing summon` and `thudkin summon` spawners for its helpers).
 - **Flags**: `elite` always spawns an elite (tinted, bigger, tougher, one modifier, better
   loot) - use it for chest guards; everything else rolls elites by chance (more likely with
   more players), but in story zones below level 5 (`enemies.json` `elite.min_zone_level`): the roll
@@ -186,6 +223,19 @@ row-major grid order (boss minions included), so keep spawners stable once a zon
   Deeps (56) two room-gated halls around a tide, a galeshrike in the gallery over them, a
   shrine before the boss; the False Harbour (58) the Falselight, a flood basin over the whole
   arena, five dormant minions.
+  Round 5, the Plumbless (it leads back east, under the acts before it): the Loose Stair (59) a light
+  hollow over a missing step and a gap, a heavy one on flat ground with a thudkin, a turning one with
+  its lines and chime in view, two thudkins under a glintwing in the hall below, a secret room; Riggers'
+  Rest (60, the rest stop: waypoint, shrine, camp-fire, Edda) no fights; Upside Row (61) a road under
+  hanging houses, a light well, the upper street with a sill only a light hollow reaches, a turning
+  well down: lacunas and thudkins in the open, a splicer beside each of two groups, a heavy low cellar
+  with a chest; the Slack Lines (62) a shrine on the first pier, three spans (turning, turning half a
+  period later, light) between piers held by lintelhobs with splicers behind them, two thudkins,
+  glintwings over the gaps, ledges in every span back up from the nets, a secret wall to the Assay (63, the Assayer, two
+  chests); the Long Plumb (64) a shaft down past five great beads (light, then turning), a shrine at
+  its foot, two room-gated halls (a lodehulk under a hung tower in a heavy strip; a turning hollow in
+  the second); the Great Balance (66) the Counterpoise, the whole arena a `scale` hollow, six dormant
+  minions, a shrine by the light shaft outside.
 
 ### Rest points
 
@@ -226,6 +276,11 @@ Wreckers' Row (130,31). Stretches under 100 tiles are left out:
 | Soughing Throat, Weeping Steps, Lantern Quay | 365 / 8 | 151 / 2 + 230 / 6 |
 | Lantern Quay, Tidelocks (lever), Dregs in Wreckers' Row and back | 503 / 10 | 227 / 7 + 277 / 8 |
 | Lantern Quay, Tidelocks, Wreckers' Row, Bell Deeps | 431 / 18 | 162 / 5 + 268 / 13 |
+| False Harbour, Loose Stair, Riggers' Rest | - | 262 / 4 |
+| Riggers' Rest, Farthing in Upside Row and back | - | 301 / 4 |
+| Riggers' Rest, Upside Row, Slack Lines | - | 186 / 7 |
+| Slack Lines, Long Plumb | - | 227 / 11 |
+| Long Plumb, Great Balance | - | 176 / 13 |
 
 Side zones, which no main quest needs:
 
@@ -234,8 +289,9 @@ Side zones, which no main quest needs:
 | Lanternrest, Rootwound, Prism Chimney | 106 / 7 | same |
 | Prism Chimney, Echoing Pools, Geode Hollow | 137 / 9 | same |
 | Lantern Quay, Tidelocks, Wreckers' Row, Pearl Cellar, back up, Bell Deeps | 558 / 18 | 162 / 5 + 396 / 13 |
+| Slack Lines, the Assay and back | - | 366 / 4 |
 
-(The Pearl Cellar trip is optional and stays long. The Ember
+(The Pearl Cellar and Assay trips are optional and stay long. The Ember
 Vault and the Hushed Reliquary are on the main quests, so they are in the first table. The Ivy
 Cistern has its own waypoint.)
 
@@ -279,6 +335,9 @@ level's header with `// barrier-ok: <gate id> <reason>`. There are none today.
 | Tidelocks | `h` (12,26) | a lever on either side | Wreckers' Row |
 | Bell Deeps | `f` (72,39), `t` (24,51) | room clear, or from their far side | the second hall; the False Harbour |
 | False Harbour | `Y` (48,29) boss | open but for the fight | seals the Falselight's arena |
+| False Harbour | `D` (4,29) | the Falselight down | the Plumbless (act 6) |
+| Long Plumb | `gate0` (88,84), `gate1` (32,108) | room clear, or from their far side | the second hall; the Great Balance |
+| Great Balance | `gate0` (27,35) boss | open but for the fight | seals the Counterpoise's arena |
 | Trial rooms | `gate trial=<n>` | 0: the run starts; n: lock n | the run's next stretch |
 
 Gates, levers included, shut again in a new session. So each one also opens from its far side (a
@@ -315,20 +374,21 @@ same all the way, also for a new character who travels to a friend in the last a
 | 3: Cinderworks | the same | also Mossgrip Claws and Updraft Plume, by luck of the bosses |
 | 4: Galewell | the same; updrafts are part of the place | the same, Stormcrest Quill (another second air dash) |
 | 5: Slackwater | the same; everyone floats and rides the tide | the same |
+| 6: the Plumbless | the same; a light hollow carries everyone 7 tiles up, a turning one does so by turns, a heavy one makes it 2 | the same |
 | Co-op travel, any zone | the same | nothing: it may be a character minutes old |
 | Trials, lodgings, the Sounding | the same | nothing |
 
 **What the test does.** *Into* a place counts however it happened: every floor in the space the body
 fits in, the same flood as for [Barriers](#barriers), so also by a friend, a blow, a gust, a double
 jump. *Out* counts only by the real movement controller with that sure set (8 % slower, as
-with a Rampart Stone; whoever wears more weight can take it off), over floors, planks, moving platforms, tides and updrafts. There is no dropping
+with a Rampart Stone; whoever wears more weight can take it off), over floors, planks, moving platforms, tides, updrafts and hollows (a turning one can be waited for; a boss's `scale` counts as ordinary weight). There is no dropping
 through a plank. A gate is shut wherever one can be with it shut, and opens only if its lever or its
 foes are reached from in there; a boss is no key. *Out* is an exit, a shrine or a waypoint; in a
 trial its bell, altar or last plates, in a lodging the door, in a Sounding room the line. More tests:
 
 - `every_entrance_leads_home`: following the exits, every arrival, shrine and `P` comes to a waypoint.
 - `every_way_can_be_walked_back`: from every entrance to every other exit of the zone. The only ones
-  that can't are the boss doors of the Shardcrown Arena, the Great Kiln and the Soughing Throat, and
+  that can't are the boss doors of the Shardcrown Arena, the Great Kiln, the Soughing Throat and the False Harbour, and
   the Cinder Lift's gate from the hub's side.
 
 A failure names the zone, a cell of the pocket, how far one gets and the gates that stay shut.
@@ -509,7 +569,7 @@ members in other zones — you arrive at that zone's waypoint (or shrine) and, o
 `ZoneWelcome` tells where they stand, right next to them. Shrines offer Rest and the ally
 travel. A zone has one shrine at most: arriving at an ally, quests and the rest itself look for
 *the* shrine of the zone. Current waypoints: Lanternrest, Glimmerdeep Hall, Ivy Cistern, Geode Hollow,
-Cinderworks Gate, Cinder Lift, Windbreak Gallery.
+Cinderworks Gate, Cinder Lift, Windbreak Gallery, Lantern Quay, Riggers' Rest.
 
 Exploration moments — first visit to a zone, a secret wall found, a waypoint lit, a lever
 pulled — each go through one call site, `Game::on_discovery(Discovery::…, id)` in
