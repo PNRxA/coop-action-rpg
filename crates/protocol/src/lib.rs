@@ -69,7 +69,10 @@ pub use store::{
 /// v24: magic: `PlayerState::{glow, wisp}`, `GameEvent::{FocusCast, FocusLit}` (zone).
 /// v25: mini-bosses and rare foes: `EnemyAi::{w, spot}`; an entity's `kind` may change when it
 /// comes back (a rare foe in place of an ordinary one), so `GameEvent::EntityDied` says its `kind`.
-pub const PROTOCOL_VERSION: u16 = 25;
+/// v26: a join proves both sides for this one connection, and every frame after it has a tag
+/// (`secure.rs`): `Identity::{session, binding}`, `ServerMsg::Prove::session`, `Welcome::proof`;
+/// `WorldPage::founder`, `ClientMsg::LockWorld`, `RejectReason::{NewWorlds, WrongWay}`.
+pub const PROTOCOL_VERSION: u16 = 26;
 
 /// Default TCP port the relay server listens on.
 pub const DEFAULT_PORT: u16 = 7777;
