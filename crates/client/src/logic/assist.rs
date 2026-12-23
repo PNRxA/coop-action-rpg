@@ -322,6 +322,8 @@ mod tests {
                     airborne: &[false],
                     partner: None,
                     wounded: false,
+                    allies: &[],
+                    footing: None,
                 };
                 b.tick(&s);
                 t += s.dt;
