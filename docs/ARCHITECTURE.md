@@ -16,7 +16,7 @@
 | Crate | Kind | Role |
 | --- | --- | --- |
 | `coop-protocol` | lib | Message enums, ids, `Appearance`, items/stats, postcard codec, `PROTOCOL_VERSION` |
-| `coop-server` | lib + bin | tokio + tokio-tungstenite relay; `serve(listener, shutdown)` is reusable in tests |
+| `coop-server` | lib + bin | tokio + tokio-tungstenite relay; `serve(listener, shutdown)` is reusable in tests, `serve_entrances` in the game. What only the binary needs (`clap`, `tracing-subscriber`) is behind the default feature `cli` |
 | `coop-client` | cdylib + rlib | gdext extension. `logic/` and `net.rs` are engine-free and unit-tested; `nodes/` are thin Godot classes |
 
 ## Transport and encoding
@@ -32,6 +32,34 @@
   (read before the rest, which another version may shape differently) gets `Rejected(VersionMismatch)` and the socket is closed. Bump `PROTOCOL_VERSION` on any
   incompatible wire change, and on a change of what every client works out for itself from an id
   (the Sounding's rooms: v20 was the sixth act's, with no message changed).
+
+- Before the `Hello` a client that has only a join code may ask once `WhichWorld { version }`. The answer
+  `TheWorld { code, host }` has no tag; an empty `code` means that there are many worlds: name one. The
+  `Hello` follows on the same connection. Its version is read first too, and stands where it always will.
+
+### Entrances
+
+`serve_entrances(Serving { entrances, limits, store, only, control }, shutdown)` puts any number of listeners
+on the same worlds; every other `serve_*` is this with one. An `Entrance` has rules of its own:
+
+| | By address (`Entrance::by_address`) | For guests of a hosted world (`guests: true`) |
+| --- | --- | --- |
+| `way`: the `Binding` a `Hello` must name, asked for each | none | the tunnel's host key of the moment; `None`: nobody comes in (`Rejected(WrongWay)`) |
+| `who`: the address a connection counts for | the peer's, if it is public | what the tunnel knows about the peer |
+| Connections | `Limits::{max_connections, connections_per_address}`, shared by all such entrances | 64 in all, 4 for each `who`, apart from the others (`limits::{GUESTS, PER_GUEST}`) |
+| Plain HTTP | `/health`, 426 for the rest | closed without an answer |
+| Seats, removal, developer lines | no such rules | by `Control` |
+
+- **`only: Some(OnlyWorld)`**: the server has this one world. Any other code gets `Rejected(NotJoined)` at every
+  entrance, before the proof is asked for and before anything is looked up, so the answer tells nothing.
+  `owner` (the hash of the host's key) is the founder from the moment the world is made, also if a
+  guest comes first.
+- **`Control`** is for whoever runs the server in the same process; no message reaches it. `guests()` lists
+  who is in. `set_seats(n)` counts guests by key: the same key coming back always gets in and its older connection is
+  closed, whichever character it is; everybody without a key has a seat of their own; one too many gets `Rejected(ServerFull)`.
+  `remove(id)` says `Rejected(Removed)` (in the session, so with a tag), closes, and refuses that key until the
+  server ends. `allow_dev(true)` passes on `GameEvent::Dev` of guests, which is dropped otherwise.
+- On `shutdown` a guest who doesn't read has a second to hear the goodbye, others 4; then the worlds are written.
 
 ### Two delivery classes on one socket
 

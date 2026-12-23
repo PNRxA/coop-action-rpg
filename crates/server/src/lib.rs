@@ -611,6 +611,9 @@ async fn greet(
         }
         None => return Ok(None),
     };
+    if matches!(hello, ClientMsg::WhichWorld { .. }) && way().is_none() {
+        return reject(&mut sink, None, RejectReason::WrongWay).await;
+    }
     let ClientMsg::Hello {
         name,
         world,
