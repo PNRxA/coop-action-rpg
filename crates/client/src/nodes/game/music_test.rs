@@ -106,6 +106,10 @@ impl MusicTest {
     /// after its time, and a busy machine's frames are long.
     fn frame_secs(&self, now: f64) -> f64 {
         let [before, last] = self.frames;
+        if before == 0.0 {
+            // (Hardly begun: no frame to measure yet, and nothing is excused.)
+            return 0.0;
+        }
         now - if now - last > SAME_FRAME {
             last
         } else {

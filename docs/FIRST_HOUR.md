@@ -168,7 +168,7 @@ things over each other. Wick's rack has fourteen kinds under three headings (mel
 wrong:
 
 - **"Daily challenge done: 10 glints" in minute nine**, right after the first fall, to somebody who had heard of neither. Challenges now
-  open at Combat 5, after the first hour's story ([CHALLENGES.md](CHALLENGES.md)), and a tip says what they are when they do.
+  open at Combat 5, some way into the first hour (Combat 1 to 2 after ten minutes of story) ([CHALLENGES.md](CHALLENGES.md)), and a tip says what they are when they do.
 - **Old Tollbar** sleeps on a ledge of the first road, off the way. Nobody stumbles into him, but nothing said that he can wait, and a beginner at
   Combat 1 loses to him five or six times in a row. The first sleeping giant one comes near brings a tip ([MINIBOSSES.md](MINIBOSSES.md#measured)).
 

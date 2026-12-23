@@ -486,7 +486,7 @@ fn grow_names(
         };
         let covered = |r: Rect2| marks.iter().map(|m| overlap(r, *m)).sum::<f32>();
         let before = covered(tags[i].rect);
-        // (Its own plate and the others': no more of any is hidden than there was, or a sliver.)
+        // (Of its own plate at most what `place_names` may hide, of the others a sliver, or what there was.)
         let hides = |r: Rect2, p: Rect2| overlap(r, p) / (p.size.x * p.size.y);
         let was: Vec<f32> = zones
             .iter()
