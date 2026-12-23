@@ -250,7 +250,18 @@ pub fn steady(now: f32, rest: f32) -> f32 {
     if flash_scale() <= 0.0 { rest } else { now }
 }
 
-/// The same for a shiver or a bob, with the calm picture or Screen shake at 0.
+/// Whether what blinks faster than about twice a second holds still: with [`steady`]'s options, or
+/// with Limit flashing.
+pub fn no_fast_blinks() -> bool {
+    flash_scale() <= 0.0 || flash_limit()
+}
+
+/// [`steady`] for a blink faster than about twice a second.
+pub fn steady_fast(now: f32, rest: f32) -> f32 {
+    if no_fast_blinks() { rest } else { now }
+}
+
+/// [`steady`] for a shiver or a bob, with the calm picture or Screen shake at 0.
 pub fn still(now: f32, rest: f32) -> f32 {
     if shake_scale() <= 0.0 { rest } else { now }
 }

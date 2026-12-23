@@ -22,8 +22,8 @@ const BANNER_Y: f32 = 116.0;
 const BANNER_SHORT: f32 = 2.2;
 /// Seconds without a change before the tracker folds (Auto mode).
 pub const FOLD_SECS: f32 = 12.0;
-/// The same when it is grown (UI scale, text size) and takes much of the view.
-pub const FOLD_SECS_GROWN: f32 = 6.0;
+/// The same with the text at its largest, where it takes much of the view.
+pub const FOLD_SECS_LARGEST: f32 = 6.0;
 
 /// What the tracker shows.
 #[derive(Debug, Clone, PartialEq, Default)]
@@ -266,8 +266,11 @@ impl QuestHud {
         if self.panel.get_modulate().a > 0.5 {
             self.idle += dt;
         }
-        let grown = super::display::ui_scale() > 1.0 || super::prefs::large_text();
-        let after = if grown { FOLD_SECS_GROWN } else { FOLD_SECS };
+        let after = if super::prefs::text_size() > 1 {
+            FOLD_SECS_LARGEST
+        } else {
+            FOLD_SECS
+        };
         let fold = mode == TrackerMode::Auto && self.idle > super::notices::secs(after);
         if fold != self.folded {
             self.folded = fold;

@@ -1527,7 +1527,10 @@ impl ZoneProps {
                         Stage::Blowing if calm => (0.6, 30.0),
                         Stage::Warn if calm => (0.3, 12.0),
                         Stage::Blowing => (0.85, 260.0),
-                        Stage::Warn => (0.35 + 0.25 * (ctx.clock * 18.0).sin().abs() as f32, 40.0),
+                        Stage::Warn => {
+                            let blink = 0.35 + 0.25 * (ctx.clock * 18.0).sin().abs() as f32;
+                            (super::prefs::steady_fast(blink, 0.5), 40.0)
+                        }
                         Stage::Calm => (0.0, 0.0),
                     };
                     let w = current.area.size.x;
@@ -1558,7 +1561,7 @@ impl ZoneProps {
                         c.advance(ctx.dt);
                         let a = match now {
                             Stage::Blowing => 0.75,
-                            Stage::Warn => super::prefs::steady(
+                            Stage::Warn => super::prefs::steady_fast(
                                 0.25 + 0.3 * (ctx.clock * 14.0).sin().abs() as f32,
                                 0.4,
                             ),

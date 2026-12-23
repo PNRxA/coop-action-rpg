@@ -26,6 +26,15 @@ struct Lit {
     share: f32,
 }
 
+/// Seconds in which a light that stays comes up from the share it was dimmed to.
+const EASE: f32 = 0.6;
+
+/// Share of a light that stays for a while, `age` seconds after it began with `share`: over the
+/// limit it comes up slowly (which is no flash), because where it lies must be seen.
+pub fn come_up(share: f32, age: f32) -> f32 {
+    share + (1.0 - share) * (age / EASE).clamp(0.0, 1.0)
+}
+
 /// The flashes of the last second.
 #[derive(Debug)]
 pub struct Limiter {
@@ -89,6 +98,14 @@ impl Limiter {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn what_stays_comes_up_to_full_strength() {
+        assert_eq!(come_up(0.35, 0.0), 0.35);
+        assert!(come_up(0.35, 0.1) < 0.5, "not at once");
+        assert_eq!(come_up(0.35, 3.0), 1.0);
+        assert_eq!(come_up(1.0, 0.0), 1.0);
+    }
 
     /// Most bursts of full flashes in any second.
     fn worst(full: &[f64]) -> usize {

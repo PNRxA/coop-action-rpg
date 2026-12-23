@@ -391,11 +391,7 @@ impl Game {
                 if sure {
                     prefs::update(|p| {
                         if section == Group::Presets {
-                            PRESETS.iter().for_each(|q| {
-                                if access::preset_on(q, p) {
-                                    access::set_preset(q, p, false);
-                                }
-                            });
+                            access::reset_presets(p);
                         }
                         access::rows(section).for_each(|o| access::reset(o, p));
                         // (Bindings of the player's own stay.)
@@ -407,7 +403,11 @@ impl Game {
                             }
                         }
                     });
-                    s.settings.message = format!("{}: defaults restored", section.title());
+                    s.settings.message = if section == Group::Presets {
+                        "Quick start: all that the presets set is back at its default".to_owned()
+                    } else {
+                        format!("{}: defaults restored", section.title())
+                    };
                     godot_print!("[access] {}", s.settings.message);
                 }
                 s.settings_focus("access_reset");

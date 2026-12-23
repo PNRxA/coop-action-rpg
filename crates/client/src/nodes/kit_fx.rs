@@ -211,7 +211,14 @@ impl KitFx {
             let mut a0 = if a.mine { 1.0 } else { 0.75 };
             if let Some(k) = a.art.first() {
                 // (One cast after another of the same kind is one light.)
-                a0 *= super::fx::burst_alpha(super::fx::flash_share_held(k.as_ptr() as i64));
+                let share = super::fx::burst_alpha(super::fx::flash_share_held(k.as_ptr() as i64));
+                let mut stays =
+                    |key: &&'static str| self.sheet(key).is_some_and(|(_, d)| d.looping);
+                a0 *= if share < 1.0 && a.art.iter().any(&mut stays) {
+                    crate::logic::flash::come_up(share, a.age)
+                } else {
+                    share
+                };
             }
             for key in a.art {
                 let put = Put {

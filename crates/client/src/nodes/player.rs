@@ -389,7 +389,7 @@ impl PlayerAvatar {
                     0.25 + 0.2 * beat
                 };
                 let warm = Color::from_rgba8(255, 210, 120, 255);
-                if super::prefs::flash_scale() <= 0.0 {
+                if super::prefs::no_fast_blinks() {
                     super::fx::set_tint(m, 0.25, warm);
                 } else {
                     set_flash(m, pulse, warm);
@@ -496,8 +496,9 @@ impl PlayerAvatar {
         let facing = self.controller.facing;
         self.blink_t += dt;
         let blink = self.controller.is_recovering();
-        // Just hurt: the sprite blinks; with the calm picture or Flashes at 0 it is half see-through instead.
-        let calm = super::prefs::flash_scale() <= 0.0;
+        // Just hurt: the sprite blinks; with the calm picture, Flashes at 0 or Limit flashing it is
+        // half see-through instead.
+        let calm = super::prefs::no_fast_blinks();
         let visible = calm || !blink || (self.blink_t * 20.0) as i32 % 2 == 0;
         let ghost = if calm && blink { 0.55 } else { 1.0 };
         let aim = self.aim;

@@ -20,7 +20,7 @@ use godot::classes::{CanvasLayer, Node2D};
 use godot::prelude::*;
 
 use super::{Game, Session};
-use crate::logic::assist::{DotPart, Harm};
+use crate::logic::assist::{self, DotPart, Harm};
 use crate::logic::audio::ev;
 use crate::logic::coop::HitStatus;
 use crate::logic::kit::ability::{
@@ -1599,6 +1599,16 @@ impl Game {
                 free: false,
             };
         }
+        let shares = super::assist::shares();
+        if shares.pct(harm) == 0 {
+            // Costs nothing: it takes no shell and saves no life either.
+            return Hit {
+                amount: 0,
+                after_shell: amount,
+                eased: true,
+                free: true,
+            };
+        }
         let (mut amount, absorbed) = s.kit.status.absorb(amount);
         if absorbed {
             godot_print!("[effect] shell absorbed a hit -> {amount}");
@@ -1612,7 +1622,6 @@ impl Game {
         // The assist options come last, on what would really have hit (`logic/assist.rs`); only
         // then is it known whether it kills.
         let after_shell = amount.max(if absorbed { 0 } else { 1 });
-        let shares = super::assist::shares();
         amount = shares.hit(harm, after_shell);
         let hp = s.player.bind().hp;
         if s.kit.relics.cheat_death > 0 && s.kit.cheat_cd <= 0.0 && amount >= hp && hp > 1 {
@@ -1625,7 +1634,7 @@ impl Game {
             amount,
             after_shell,
             eased: shares.pct(harm) < 100,
-            free: shares.pct(harm) == 0,
+            free: false,
         }
     }
 
@@ -1664,14 +1673,17 @@ impl Game {
             StatusKind::Burn | StatusKind::Poison => (raw * src.2 / 100).max(1),
             _ => src.2,
         };
-        s.kit.status.apply(def, src.1, power, false);
         if def.kind == StatusKind::Burn {
-            s.kit.burn_from = if key == "steam_vent" {
+            let from = if key == "steam_vent" {
                 Harm::Hazard
             } else {
                 Harm::Blow
             };
+            let now = s.kit.status.get(StatusKind::Burn);
+            let now = now.map(|b| (s.kit.burn_from, b.power));
+            s.kit.burn_from = assist::burn_source(now, (from, power));
         }
+        s.kit.status.apply(def, src.1, power, false);
         if def.kind == StatusKind::Stagger {
             s.player.bind_mut().controller_mut().stun(src.1);
             self.kit_break_mend(s, "staggered");

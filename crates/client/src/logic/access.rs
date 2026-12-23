@@ -602,13 +602,31 @@ pub fn option(id: &str) -> Option<&'static Opt> {
     OPTIONS.iter().find(|o| o.id == id)
 }
 
-/// A group of options turned on together. Turning it off puts the same options back to their
-/// defaults and leaves everything else alone.
+/// A group of options turned on together. Turning it on never weakens a stronger choice; turning
+/// it off puts what it set back to the defaults and leaves everything else alone.
 pub struct Preset {
     pub id: &'static str,
     pub label: &'static str,
     pub help: &'static str,
     pub on: fn(&mut Settings),
+}
+
+fn text_at_least(s: &mut Settings, n: u8) {
+    set_text_size(s, text_size(s).max(n));
+}
+
+fn at_least(cur: &mut u16, v: u16) {
+    *cur = (*cur).max(v);
+}
+
+fn at_most(cur: &mut u16, v: u16) {
+    *cur = (*cur).min(v);
+}
+
+fn some_outline(cur: &mut Outline, o: Outline) {
+    if *cur == Outline::Off {
+        *cur = o;
+    }
 }
 
 pub const PRESETS: &[Preset] = &[
@@ -618,12 +636,12 @@ pub const PRESETS: &[Preset] = &[
         help: "High contrast, large text, blue and orange, outlines, a darker background, a marker.",
         on: |s| {
             s.access.high_contrast = true;
-            set_text_size(s, 1);
+            text_at_least(s, 1);
             s.gameplay.colorblind = true;
-            s.access.outline_me = Outline::White;
-            s.access.outline_foes = Outline::Orange;
-            s.access.outline_hazards = Outline::Magenta;
-            s.access.dim_background = 50;
+            some_outline(&mut s.access.outline_me, Outline::White);
+            some_outline(&mut s.access.outline_foes, Outline::Orange);
+            some_outline(&mut s.access.outline_hazards, Outline::Magenta);
+            at_least(&mut s.access.dim_background, 50);
             s.access.marker = true;
         },
     },
@@ -642,9 +660,9 @@ pub const PRESETS: &[Preset] = &[
         label: "Easier to read",
         help: "Large, plain letters, and messages that stay twice as long.",
         on: |s| {
-            set_text_size(s, 1);
+            text_at_least(s, 1);
             s.access.plain_font = true;
-            s.access.notice_time = 200;
+            at_least(&mut s.access.notice_time, 200);
         },
     },
     Preset {
@@ -653,7 +671,7 @@ pub const PRESETS: &[Preset] = &[
         help: "Menus, talk, tips and messages are spoken; messages stay twice as long.",
         on: |s| {
             s.access.speech = true;
-            s.access.notice_time = 200;
+            at_least(&mut s.access.notice_time, 200);
         },
     },
     Preset {
@@ -676,10 +694,10 @@ pub const PRESETS: &[Preset] = &[
         label: "More time to react",
         help: "Half damage, twice the time to dodge and deflect, slower foes when alone, aim help.",
         on: |s| {
-            s.access.damage_taken = 50;
-            s.access.hazards = 50;
-            s.access.timing = 200;
-            s.access.windups = 150;
+            at_most(&mut s.access.damage_taken, 50);
+            at_most(&mut s.access.hazards, 50);
+            at_least(&mut s.access.timing, 200);
+            at_least(&mut s.access.windups, 150);
             s.access.aim_assist = AimAssist::Strong;
         },
     },
@@ -704,11 +722,11 @@ pub fn preset_options(p: &Preset) -> impl Iterator<Item = &'static Opt> {
         .filter(move |o| (o.value)(&with) != (o.value)(&base))
 }
 
-/// Whether every option of the preset is as the preset sets it.
+/// Whether every option of the preset is at least as strong as the preset sets it.
 pub fn preset_on(p: &Preset, s: &Settings) -> bool {
-    let mut with = Settings::default();
+    let mut with = s.clone();
     (p.on)(&mut with);
-    preset_options(p).all(|o| (o.value)(&with) == (o.value)(s))
+    with == *s
 }
 
 pub fn set_preset(p: &Preset, s: &mut Settings, on: bool) {
@@ -716,15 +734,28 @@ pub fn set_preset(p: &Preset, s: &mut Settings, on: bool) {
         (p.on)(s);
         return;
     }
-    // Back to the defaults; what another preset that is on also wants stays.
+    // Back to the defaults. What another preset that is on also wants stays, and so does what is
+    // not as this one sets it: the player chose that.
+    let mut set = Settings::default();
+    (p.on)(&mut set);
     let kept: Vec<&'static str> = PRESETS
         .iter()
         .filter(|q| q.id != p.id && preset_on(q, s))
         .flat_map(|q| preset_options(q).map(|o| o.id))
         .collect();
     for o in preset_options(p).filter(|o| !kept.contains(&o.id)) {
-        reset(o, s);
+        if (o.value)(s) == (o.value)(&set) {
+            reset(o, s);
+        }
     }
+}
+
+/// Every option any preset sets, back to its default, whoever set it.
+pub fn reset_presets(s: &mut Settings) {
+    PRESETS
+        .iter()
+        .flat_map(preset_options)
+        .for_each(|o| reset(o, s));
 }
 
 #[cfg(test)]
@@ -828,5 +859,46 @@ mod tests {
         set_preset(of("see"), &mut s, false);
         assert!(preset_on(of("read"), &s));
         assert!(!s.access.high_contrast);
+    }
+
+    #[test]
+    fn a_preset_never_weakens_a_choice_and_gives_it_back() {
+        let mut chosen = Settings::default();
+        set_text_size(&mut chosen, 2);
+        let a = &mut chosen.access;
+        (a.notice_time, a.dim_background, a.timing) = (300, 75, 300);
+        (a.damage_taken, a.hazards) = (10, 0);
+        a.outline_foes = Outline::Cyan;
+        for p in PRESETS {
+            let mut s = chosen.clone();
+            assert!(!preset_on(p, &s), "{}", p.id);
+            set_preset(p, &mut s, true);
+            assert!(preset_on(p, &s), "{}", p.id);
+            for id in [
+                "large_text",
+                "notice_time",
+                "dim",
+                "timing",
+                "damage",
+                "hazards",
+            ] {
+                let o = option(id).unwrap();
+                assert_eq!((o.value)(&s), (o.value)(&chosen), "{}: {id}", p.id);
+            }
+            assert_eq!(s.access.outline_foes, Outline::Cyan);
+            set_preset(p, &mut s, false);
+            assert_eq!(s, chosen, "{}", p.id);
+        }
+    }
+
+    #[test]
+    fn the_reset_of_quick_start_reaches_presets_that_were_changed() {
+        let mut s = Settings::default();
+        PRESETS.iter().for_each(|p| set_preset(p, &mut s, true));
+        s.access.marker = false;
+        s.access.speech = false;
+        set_text_size(&mut s, 2);
+        reset_presets(&mut s);
+        assert_eq!(s, Settings::default());
     }
 }

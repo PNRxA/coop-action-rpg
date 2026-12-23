@@ -577,6 +577,19 @@ fn section<T: for<'de> Deserialize<'de> + Default>(root: &serde_json::Value, key
         .unwrap_or_default()
 }
 
+/// Whether a file without `access.asked` was written by an older version. The volume sliders write
+/// `audio` alone, and this version's do too, on the options page of a first launch: only the old
+/// ones know no volume for warnings.
+fn from_before_the_step(root: &serde_json::Value) -> bool {
+    const OURS: [&str; 7] = [
+        "video", "graphics", "gameplay", "input", "controls", "play", "dev",
+    ];
+    OURS.iter().any(|k| root.get(k).is_some())
+        || root
+            .get("audio")
+            .is_some_and(|a| a.is_object() && a.get("warnings").is_none())
+}
+
 fn clamp_mul(v: f32, max: f32) -> f32 {
     if v.is_finite() {
         v.clamp(0.0, max)
@@ -602,7 +615,7 @@ impl Settings {
             dev: section(&root, "dev"),
         };
         // Settings saved before the first-launch step existed: this is no first launch.
-        if root.get("gameplay").is_some() && root.pointer("/access/asked").is_none() {
+        if root.pointer("/access/asked").is_none() && from_before_the_step(&root) {
             s.access.asked = true;
         }
         s.sanitize();
@@ -780,8 +793,12 @@ mod tests {
         assert!(!old.video.large_text);
         assert_eq!(old.video.fit_filter, FitFilter::SharpBilinear);
         assert_eq!(old.graphics, Graphics::default());
-        assert_eq!(old.access, Access::default());
-        assert!(!old.access.asked);
+        let asked = Access {
+            asked: true,
+            ..Access::default()
+        };
+        assert_eq!(old.access, asked);
+        assert!(old.access.asked);
         assert_eq!(old.input, InputOpts::default());
         let mut s = Settings::default();
         s.video.vsync = false;
@@ -829,6 +846,10 @@ mod tests {
         };
         assert_eq!(old.access, want);
         assert!(old.gameplay.colorblind && old.video.large_text);
+        // Only the volume was ever changed: an old player's file, unless this version wrote it.
+        let audio = |a: &str| Settings::from_json(&format!(r#"{{"audio": {a}}}"#));
+        assert!(audio(r#"{"music": 0.3}"#).access.asked);
+        assert!(!audio(r#"{"music": 0.3, "warnings": 0.9}"#).access.asked);
         // A fresh install has not been asked; once written, the answer counts.
         assert!(!Settings::from_json("").access.asked);
         let fresh = Settings::default().merge_into_json("{}");

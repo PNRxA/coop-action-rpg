@@ -20,6 +20,7 @@ use godot::prelude::*;
 use super::fx::{LoopSprite, flash_material, inherit_material, rim_material, set_flash, set_rim};
 use super::sheet_sprite::{ENEMIES_MANIFEST, SheetSprite};
 use super::{gv, layers, lv, rect_points};
+use crate::logic::access::Outline;
 use crate::logic::enemy_ai::beacon::{self, Beam};
 use crate::logic::enemy_ai::cues;
 use crate::logic::enemy_ai::pose::{self, Clip};
@@ -146,6 +147,8 @@ pub struct EnemyNode {
     telegraph_t: f32,
     telegraph_len: f32,
     bar_t: f32,
+    /// Whether the bar, and an elite's word over it, are shown.
+    bar_shown: (bool, bool),
     shown_elite: Elite,
     /// Seconds since spawn (cosmetic pulses).
     clock: f32,
@@ -251,8 +254,8 @@ impl BeamFx {
         if live {
             // It swells in, shimmers and thins out at the end of the sweep.
             let k = (b.progress * 12.0).min((1.0 - b.progress) * 8.0 + 0.25);
-            let k =
-                k.clamp(0.25, 1.0) * super::prefs::steady(0.94 + 0.06 * (clock * 47.0).sin(), 1.0);
+            let k = k.clamp(0.25, 1.0)
+                * super::prefs::steady_fast(0.94 + 0.06 * (clock * 47.0).sin(), 1.0);
             let colors = [
                 Color::from_rgba(0.72, 0.88, 0.29, 0.28),
                 Color::from_rgba(0.9, 1.0, 0.5, 0.55),
@@ -282,7 +285,7 @@ impl BeamFx {
             self.line.set_points(&pts);
             // Blinks faster as it is about to burn.
             // (Calm: it only gets stronger and wider.)
-            let blink = super::prefs::steady(
+            let blink = super::prefs::steady_fast(
                 0.75 + 0.25 * (clock * (14.0 + 30.0 * b.progress)).sin(),
                 0.9,
             );
@@ -1198,11 +1201,11 @@ impl EnemyNode {
                 super::theme::world_text_backing(&mut l);
                 l.add_theme_font_size_override("font_size", super::theme::FONT_SMALL);
                 l.set_material(&super::lighting::unshaded_material());
+                l.set_visible(false);
                 b.add_child(&l);
                 l
             });
             l.set_text(e.label());
-            l.set_visible(e.is_elite());
             l.reset_size();
             let w = size.x.min(40.0) + 4.0;
             let x = ((w - l.get_size().x) / 2.0).round();
@@ -1220,15 +1223,37 @@ impl EnemyNode {
 
     fn refresh_bar(&mut self) {
         let frac = (self.brain.hp as f32 / self.brain.max_hp.max(1) as f32).clamp(0.0, 1.0);
-        // (Elites always, for whoever chose colours or contrast they can tell apart.)
-        let named = self.shown_elite.is_elite()
-            && (super::prefs::colorblind() || super::prefs::high_contrast());
-        let show = (self.bar_t > 0.0 || named) && self.brain.alive() && !self.brain.def.is_boss();
         if let Some(f) = &mut self.bar_fill {
             f.set_scale(Vector2::new(frac.max(0.001), 1.0));
         }
+    }
+
+    /// Shows or hides the health bar and the elite's word over it.
+    fn show_bar(&mut self) {
+        use super::prefs;
+        // Elites always, and by name, for whoever chose colours, contrast or an outline to tell
+        // foes apart by; for everybody else the bar of a foe just hit, without a word.
+        let named = self.shown_elite.is_elite()
+            && (prefs::colorblind()
+                || prefs::high_contrast()
+                || prefs::outline_foes() != Outline::Off);
+        // (A burrower under the floor is only an ash trail, its sheet's `burrow` row.)
+        let show = (self.bar_t > 0.0 || named)
+            && self.brain.alive()
+            && !self.brain.untouchable()
+            && !self.brain.def.is_boss();
+        if self.bar_shown == (show, named) {
+            return;
+        }
+        self.bar_shown = (show, named);
         if let Some(b) = &mut self.bar_root {
             b.set_visible(show);
+        }
+        if let Some(l) = &mut self.elite_word {
+            l.set_visible(named);
+            if show && named {
+                godot_print!("[look] elite named: e={}", self.id.0);
+            }
         }
     }
 
@@ -1242,12 +1267,8 @@ impl EnemyNode {
         self.changed = cues::sound(self.was_look, &self.brain).or(self.changed);
         self.was_look = cues::Look::of(&self.brain);
         self.telegraph_t = (self.telegraph_t - dt).max(0.0);
-        if self.bar_t > 0.0 {
-            self.bar_t -= dt;
-            if self.bar_t <= 0.0 {
-                self.refresh_bar();
-            }
-        }
+        self.bar_t = (self.bar_t - dt).max(0.0);
+        self.show_bar();
         let vel = lv(self.base().get_velocity());
         let alive = self.brain.alive();
         let def = self.brain.def;
@@ -1361,11 +1382,6 @@ impl EnemyNode {
         } else {
             0.0
         };
-        // A burrower under the floor is only an ash trail (its sheet's `burrow` row).
-        let show_bar_ok = !self.brain.untouchable();
-        if !show_bar_ok && let Some(b) = &mut self.bar_root {
-            b.set_visible(false);
-        }
         if let Some(v) = &mut self.visual {
             v.set_visible(alive || death_shown);
             let faded = ((self.dead_t - death_fade) / BOSS_DEATH_FADE).clamp(0.0, 1.0);
@@ -1584,7 +1600,7 @@ impl EnemyNode {
         // Settings -> Access -> Outline: foes. The rim of a wind-up or a stun takes its place.
         if let Some(s) = &self.sprite {
             let want = if look.is_some() || !alive || self.brain.untouchable() {
-                crate::logic::access::Outline::Off
+                Outline::Off
             } else {
                 super::prefs::outline_foes()
             };

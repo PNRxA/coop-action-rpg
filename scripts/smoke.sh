@@ -1808,7 +1808,7 @@ stage_look() {
   look_settings look-no '{}'
   look_settings look-own '{"access": {"outline_me": "cyan", "outline_foes": "yellow", "outline_hazards": "green", "marker": true, "dim_background": 75, "flash_limit": true}}'
   look_settings look-hc '{"access": {"high_contrast": true, "calm": true}}'
-  local F=(--solo --bot --fight --kit-bot --learn-all --kindle-full --invulnerable --zone=rootwound --seed=7) p
+  local F=(--solo --bot --fight --kit-bot --learn-all --kindle-full --invulnerable --zone=rootwound --all-elite --seed=7) p
   for p in no own hc; do
     gd --quit-after 1800 -- "${F[@]}" --profile=look-$p >"$D/$p.log" 2>&1 || true
     grep -q "\[fx\] first hit flash" "$D/$p.log" || fail "$p: nothing was hit"
@@ -1817,11 +1817,11 @@ stage_look() {
   grep "\[look\]" "$D/no.log" && fail "the defaults changed the picture"
   grep -q "first hit flash: 1.00 asked, 1.00 shown" "$D/no.log" || fail "the default hit flash changed"
   local want
-  for want in "outline 00e5ff around .*/LocalPlayer" "outline ffe000 around .*EnemyNode" "outline 5cff5c around .*_obj" "marker on" "background dimmed by 75 %"; do
+  for want in "outline 00e5ff around .*/LocalPlayer" "outline ffe000 around .*EnemyNode" "outline 5cff5c around .*_obj" "marker on" "elite named" "background dimmed by 75 %"; do
     grep -qE "\[look\] $want" "$D/own.log" || fail "chosen colours: no '$want'"
   done
   grep -q "\[fx\] flash limit: first flash held back" "$D/own.log" || fail "the flash limit held nothing back"
-  for want in "outline ffffff around" "outline ff9500 around" "outline ff4dff around" "background dimmed by 50 %"; do
+  for want in "outline ffffff around" "outline ff9500 around" "outline ff4dff around" "elite named" "background dimmed by 50 %"; do
     grep -qE "\[look\] $want" "$D/hc.log" || fail "high contrast: no '$want'"
   done
   grep -q "first hit flash: 1.00 asked, 0.00 shown" "$D/hc.log" || fail "the calm picture still flashes"

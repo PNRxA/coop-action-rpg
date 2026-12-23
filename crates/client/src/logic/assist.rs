@@ -91,6 +91,16 @@ impl DotPart {
     }
 }
 
+/// Whose burn it is after another one was lit on top: the two merge into the stronger, so that
+/// one's source decides (the older one's if they are alike). `now`, `new`: damage per tick; `now`
+/// is `None` if nothing burns.
+pub fn burn_source(now: Option<(Harm, i32)>, new: (Harm, i32)) -> Harm {
+    match now {
+        Some((harm, power)) if power >= new.1 => harm,
+        _ => new.0,
+    }
+}
+
 /// What a blow teaches (Barkhide) and what thorns give back: a foe's in full, so that the option
 /// costs nobody their training; a hazard's only as far as it hurt (else a bed of spikes that
 /// costs nothing would train somebody who just stands in it).
@@ -231,6 +241,16 @@ mod tests {
             let sum: i32 = (0..100).map(|_| part.tick(3, i32::from(pct))).sum();
             assert_eq!(sum, 3 * i32::from(pct), "{pct}%");
         }
+    }
+
+    #[test]
+    fn a_burn_belongs_to_whoever_lit_the_stronger_one() {
+        use Harm::{Blow, Hazard};
+        assert_eq!(burn_source(None, (Hazard, 1)), Hazard);
+        assert_eq!(burn_source(Some((Blow, 5)), (Hazard, 2)), Blow);
+        assert_eq!(burn_source(Some((Hazard, 5)), (Blow, 2)), Hazard);
+        assert_eq!(burn_source(Some((Hazard, 2)), (Blow, 5)), Blow);
+        assert_eq!(burn_source(Some((Hazard, 3)), (Blow, 3)), Hazard);
     }
 
     #[test]

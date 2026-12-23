@@ -60,11 +60,13 @@ impl Game {
         let help = prefs::aim_assist();
         let mut p = s.player.bind_mut();
         p.set_timing(prefs::timing());
+        // (Asked anew every tick until the swing starts: a press during a dash or a stagger turns
+        // the slash that follows, never the dash.)
+        p.controller_mut().turn_to = None;
         let level = !input.up && !input.down && input.x.abs() < 0.2;
         if help != AimAssist::Strong
-            || !input.attack_pressed
+            || !(input.attack_pressed || p.controller().attack_waiting())
             || !level
-            || p.swing_age().is_some()
             || p.controller().ranged
         {
             return;
@@ -74,9 +76,8 @@ impl Game {
             .filter(|(id, _)| id.0 < PROJ_ENTITY_BASE)
             .map(|(_, r)| *r);
         let reach = 32.0 * p.controller().params.attack_reach;
-        if let Some(f) = assist::turn_to_foe(help, p.facing(), p.hurtbox(), reach, foes) {
-            p.controller_mut().facing = f;
-        }
+        let turn = assist::turn_to_foe(help, p.facing(), p.hurtbox(), reach, foes);
+        p.controller_mut().turn_to = turn;
     }
 
     /// `--assist-log`: how long each wind-up really was on this screen (with every hit-stop in

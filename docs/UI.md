@@ -183,14 +183,14 @@ the party list step down.
 dialogue box (firm pieces, `display::hang`), and so is the event or trial tracker. Above 100 % it takes
 the lane between the grown frame and the party list, narrower and on more lines
 (`logic::display::tracker_lane`); at 150 % the event tracker drops its last line (your part in it) and
-keeps name, time and goal. Only under a dialogue box may it be smaller. Toasts
+keeps name, time and goal; an event elsewhere keeps the line that says how to get there. Only under a dialogue box may it be smaller. Toasts
 start below the frame, one at a time under a dialogue box, and the quest banner goes below them. The
 quest tracker goes out of sight while it is in the way of any of these (`display::yields`).
 
 **The interaction prompt** grown to more than 100 % would cover who stands beside the player. It
 stands at the bottom edge between the feed and the quick bar; where it is too wide for that, a boss's
 bar is there or somebody stands that low, in its old place or over the heads
-(`logic::display::prompt_spot`). Grown or with larger text the quest tracker folds after 6 s.
+(`logic::display::prompt_spot`). With the text at Largest the quest tracker folds after 6 s.
 
 **The dialogue box** hangs from the top edge at every UI scale (`display::hang`) and grows downwards.
 Above 100 % it is laid out narrower, so that it fills the view's width at the asked scale; lists of

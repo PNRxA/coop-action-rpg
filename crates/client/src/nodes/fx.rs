@@ -132,6 +132,17 @@ pub fn burst_alpha(share: f32) -> f32 {
     share.max(0.35)
 }
 
+/// Strength of what a blow or blast draws (Settings -> Flashes: at 0 a pale sketch of it is left);
+/// a large one asks the flash limit too. 1 with the options as they come.
+pub fn blow_alpha(large: bool) -> f32 {
+    let a = if large {
+        burst_alpha(flash_share())
+    } else {
+        1.0
+    };
+    a * (0.4 + 0.6 * super::prefs::flash_scale())
+}
+
 pub fn set_flash(mat: &mut Gd<ShaderMaterial>, amount: f32, color: Color) {
     // Settings -> Gameplay -> Flashes scales every hit flash.
     let asked = amount.clamp(0.0, 1.0);
@@ -461,11 +472,13 @@ impl FxLayer {
         s.set_position(gv(pos).round());
         s.set_scale(Vector2::new(flip, 1.0));
         let big = def.cell[0] * def.cell[1] >= BIG_BURST && !sheet_name.starts_with("slash_");
-        let mut a = if big { burst_alpha(flash_share()) } else { 1.0 };
-        // Settings -> Flashes on what every blow draws: at 0 a pale sketch of it is left.
-        if BLOWS.iter().any(|b| sheet_name.starts_with(b)) {
-            a *= 0.4 + 0.6 * super::prefs::flash_scale();
-        }
+        let a = if BLOWS.iter().any(|b| sheet_name.starts_with(b)) {
+            blow_alpha(big)
+        } else if big {
+            burst_alpha(flash_share())
+        } else {
+            1.0
+        };
         s.set_self_modulate(Color::from_rgba(tint.r, tint.g, tint.b, tint.a * a));
         let motion = Motion::Sheet {
             base,

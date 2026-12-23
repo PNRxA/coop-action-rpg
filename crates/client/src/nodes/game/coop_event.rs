@@ -69,6 +69,8 @@ pub(super) struct EventSession {
     /// How full its bar is.
     frac: f32,
     tracker_mine: Gd<Label>,
+    /// That line says how to get there: it stays when room is short.
+    tracker_firm: bool,
     layer: Gd<CanvasLayer>,
     /// Event ground of the current zone (beacon, spawns, the quarry's roam).
     pub(super) site: Option<we::Site>,
@@ -175,6 +177,7 @@ impl EventSession {
             tracker_bar_back,
             frac: 0.0,
             tracker_mine,
+            tracker_firm: false,
             layer: windows.clone(),
             site: None,
             beacon: None,
@@ -248,6 +251,8 @@ struct TrackerView {
     /// Progress 0..1 (`None`: no bar).
     frac: Option<f32>,
     mine: String,
+    /// `mine` stays when room is short (not our tally, but how to get there).
+    firm: bool,
 }
 
 /// Everything the tracker's text depends on (whole seconds, whole percents): the text and the
@@ -740,12 +745,14 @@ impl Game {
                         }
                     ),
                 },
+                firm: false,
             },
             TrackerKey::Complete(kind) => TrackerView {
                 title: format!("{}: complete!", kind.name()),
                 goal: String::new(),
                 frac: Some(1.0),
                 mine: String::new(),
+                firm: false,
             },
             TrackerKey::Elsewhere { left, away, .. } => TrackerView {
                 title: format!("{}  {}", ev.kind.name(), fmt_secs(left)),
@@ -759,12 +766,14 @@ impl Game {
                         super::coop::hint_line(&[("party", "travel")])
                     )
                 },
+                firm: true,
             },
             TrackerKey::Soon { secs, .. } => TrackerView {
                 title: format!("{} in {secs} s", ev.kind.name()),
                 goal: format!("in {}", zone_name(s, &ev.zone)),
                 frac: None,
                 mine: String::new(),
+                firm: false,
             },
         }
     }
@@ -787,6 +796,7 @@ impl Game {
         set(&mut w.tracker_title, &v.title);
         set(&mut w.tracker_goal, &v.goal);
         set(&mut w.tracker_mine, &v.mine);
+        w.tracker_firm = v.firm;
         let shown = v.frac.is_some();
         if let Some(mut root) = w
             .tracker_bar
@@ -807,7 +817,7 @@ impl Game {
         // Under the top edge, right of the player frame and clear of the connection / zone
         // lines (which grow to the left from the top-right corner).
         let (width, short) = crate::nodes::display::place_tracker(&mut w.tracker, dialogue);
-        let mine = !short && !w.tracker_mine.get_text().is_empty();
+        let mine = (!short || w.tracker_firm) && !w.tracker_mine.get_text().is_empty();
         w.tracker_mine.set_visible(mine);
         w.tracker_bar_back.set_size(Vector2::new(width, 4.0));
         w.tracker_bar.set_size(Vector2::new(width * w.frac, 4.0));
@@ -922,6 +932,7 @@ impl Game {
                 goal: "in The Hushed Reliquary: anyone can join".to_owned(),
                 frac: Some(0.6),
                 mine: "You left: what you did still counts".to_owned(),
+                firm: true,
             }
         } else {
             TrackerView {
@@ -929,6 +940,7 @@ impl Game {
                 goal: "Keep the beacon burning  60%".to_owned(),
                 frac: Some(0.6),
                 mine: "You: 12 kills, 2 revives".to_owned(),
+                firm: false,
             }
         };
         Self::wev_draw_tracker(s, Some(view));

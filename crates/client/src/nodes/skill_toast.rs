@@ -150,7 +150,7 @@ impl SkillToasts {
     pub fn tick(&mut self, dt: f32) {
         self.highlight = (self.highlight - dt).max(0.0);
         let pulse = if self.highlight > 0.0 {
-            super::prefs::steady(0.5 + 0.5 * (self.highlight * 12.0).sin().abs(), 1.0)
+            super::prefs::steady_fast(0.5 + 0.5 * (self.highlight * 12.0).sin().abs(), 1.0)
         } else {
             0.0
         };
@@ -163,7 +163,7 @@ impl SkillToasts {
             let mut m = Color::from_rgba(1.0, 1.0, 1.0, a);
             if r.age < 1.2 {
                 // Brief flash when it appears.
-                let k = super::prefs::steady((r.age * 10.0).sin().abs() * 0.35, 0.0);
+                let k = super::prefs::steady_fast((r.age * 10.0).sin().abs() * 0.35, 0.0);
                 m = Color::from_rgba(1.0 + k, 1.0 + k, 1.0, a);
             }
             r.root.set_modulate(m);

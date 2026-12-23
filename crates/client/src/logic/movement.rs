@@ -243,6 +243,9 @@ pub struct Controller {
     pub aim_face: Option<i8>,
     /// Running speed multiplier while drawing.
     pub aim_speed: f32,
+    /// Aim help: a side slash that starts this tick turns this way first (nothing else does: a
+    /// dash under way keeps its course). Set by the game every tick.
+    pub turn_to: Option<i8>,
 }
 
 impl Default for Controller {
@@ -299,6 +302,7 @@ impl Controller {
             drawn: false,
             aim_face: None,
             aim_speed: 1.0,
+            turn_to: None,
         }
     }
 
@@ -399,6 +403,11 @@ impl Controller {
     /// Seconds since the current swing started (`None` when not swinging).
     pub fn swing_age(&self) -> Option<f32> {
         (self.attack_t > 0.0).then_some(self.params.attack_time - self.attack_t)
+    }
+
+    /// An attack was pressed and waits for its swing to start.
+    pub fn attack_waiting(&self) -> bool {
+        self.attack_buffer_t > 0.0
     }
 
     /// Advances one physics tick and returns the new velocity.
@@ -561,6 +570,9 @@ impl Controller {
         }
         if self.attack_buffer_t > 0.0 && self.attack_cd <= 0.0 && ev.attack.is_none() {
             self.attack_buffer_t = 0.0;
+            if let Some(f) = self.turn_to.filter(|_| dir == AttackDir::Side) {
+                self.facing = f;
+            }
             self.start_swing(dir, false);
             ev.attack = Some(dir);
         }
@@ -1486,6 +1498,42 @@ mod tests {
             c.step(DT, &MoveInput::default(), GROUND, V2::ZERO);
         }
         assert!(c.hurt(10.0, 0.0, &mut v));
+    }
+
+    #[test]
+    fn the_turn_to_a_foe_waits_for_the_slash_and_leaves_the_dash_alone() {
+        let mut c = Controller::default();
+        let floor = Contacts {
+            on_floor: true,
+            ..Default::default()
+        };
+        let dt = 1.0 / 60.0;
+        let dash = MoveInput {
+            dash_pressed: true,
+            ..Default::default()
+        };
+        let (mut vel, ev) = c.step(dt, &dash, floor, V2::ZERO);
+        assert!(ev.dashed && vel.x > 0.0);
+        // Three ticks before the end of the dash, attack is pressed with a foe behind.
+        while c.dash_t > 3.5 * dt {
+            vel = c.step(dt, &MoveInput::default(), floor, vel).0;
+        }
+        c.turn_to = Some(-1);
+        let mut press = true;
+        for _ in 0..12 {
+            let input = MoveInput {
+                attack_pressed: std::mem::take(&mut press),
+                ..Default::default()
+            };
+            let (v, ev) = c.step(dt, &input, floor, vel);
+            vel = v;
+            if ev.attack.is_some() {
+                assert_eq!(c.facing, -1, "the slash turns");
+                return;
+            }
+            assert!(c.attack_waiting() && c.facing == 1 && vel.x > 0.0);
+        }
+        panic!("no slash came");
     }
 
     #[test]

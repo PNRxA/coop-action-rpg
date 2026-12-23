@@ -100,8 +100,10 @@ hit-stop on Gameplay; the layouts on Controls) are the same setting shown twice.
 | More time to react | Damage and hazards 50 %, timing 200 %, wind-ups 150 %, aim help Strong |
 | Calm picture | Calm picture, limit flashing |
 
-A preset reads On when all of its options are as it sets them. Off puts them back to their defaults,
-but for those another preset that is on wants too.
+A preset reads On when all of its options are at least as strong as it sets them. On never weakens a
+stronger choice (Largest text, messages 300 %, damage 10 %, an outline colour of your own). Off puts what it
+set back to the defaults; a value that differs from the preset's was the player's and stays, and so does
+what another preset that is on wants too. "Reset page" on Quick start puts back every option any preset sets.
 
 ### Every option
 
@@ -137,7 +139,7 @@ but for those another preset that is on wants too.
 | Aim help | Normal / Strong / Off | How far shots are drawn to the foe aimed at. |
 | **Motion, light** | | |
 | Calm picture | Off / On | No shake, hit-stop, flashes, pulsing, flicker or drift (`prefs::calm()`). |
-| Limit flashing | Off / On | At most two flashes in any second (`logic/flash.rs`). |
+| Limit flashing | Off / On | At most two flashes in any second (`logic/flash.rs`); what blinks faster than twice a second holds still (`prefs::steady_fast`). |
 | Screen shake | 100 % (0 to 150 %) | As on Gameplay. |
 | Flashes, Hit-stop | 100 % (0 to 100 %) | As on Gameplay. |
 
