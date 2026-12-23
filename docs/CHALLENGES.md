@@ -6,7 +6,7 @@ coins, a material and **glints** (chips of lamp glass), which buy looks and noth
 
 Code: rules `crates/client/src/logic/challenges/` (pure, unit-tested: `mod.rs` goals, saves and pay,
 `pool.rs` what suits whom and the picking, `board.rs` counting, paying and the page's rows, `shop.rs`
-the glint shelf), play and pages `crates/client/src/nodes/game/challenges.rs`.
+the glint shelf, `walk.rs` where one gets to alone), play and pages `crates/client/src/nodes/game/challenges.rs`.
 
 ## Playing
 
@@ -20,7 +20,7 @@ the glint shelf), play and pages `crates/client/src/nodes/game/challenges.rs`.
 - **Notices**: steps are silent. A finished challenge says one line in the feed, with a soft
   sound. No popup, no banner, no word about a new day.
 - **Opening**: once the character knows **three zones with foes** whose level is at most 8 above
-  their Combat level (`OPENS_AT_ZONES`, `party::FAR_ABOVE`). Until then the page says "Challenges
+  their Combat level and that they can get to alone (`OPENS_AT_ZONES`, see "Known" below). Until then the page says "Challenges
   open once you know three places with foes." Places a friend took a new character to, far
   above them, don't count.
 
@@ -38,7 +38,7 @@ Counts grow in a straight line with Combat level; the table has them at Combat 1
 | Defeat foes with a weapon (`style`) | 10-15 | 50-80 | your own: foes you hit with it | a usable weapon of the style is worn or in the bag, or Pell's training one is affordable |
 | Land hits off the ground (`air`) | 20-35 | 121-200 | your own hits | always |
 | Defeat foes with abilities (`ability`) | 6-10 | - | your own: foes an ability of yours hit | an ability that hurts foes is on the bar |
-| Defeat a boss again (`boss`) | - | 1 | party kills in your zone | the character has defeated it and its arena suits them |
+| Defeat a boss again (`boss`) | - | 1 | party kills in your zone | the character has defeated it and its arena is known |
 | Visit different places (`visit`) | 4-6 | 8-16 | your own steps; Lanternrest doesn't count | 3 (weekly: 8) known zones besides Lanternrest and the arenas; never more than there are |
 | Go to a zone (`reach`) | 1 | - | your own steps | a known zone two or more exits from Lanternrest, no arena |
 | Gather with a skill (`gather`) | 6-10 units | 30-50 units | your own, anywhere | 2 or more nodes the skill is high enough for. Angling asks half (3-5, 15-25): a pool gives one fish at a time |
@@ -47,12 +47,20 @@ Counts grow in a straight line with Combat level; the table has them at Combat 1
 | Clear one given trial (`trial`) | 1 | - | the same | Combat 5 |
 | Clear the featured trial (`featured`) | - | 1 | the same | Combat 5 |
 | Clear fathoms of the Sounding (`fathoms`) | 3 | 10 | your own dive, any depth | Combat 40 and the zone with the well known |
-| See world events through (`events`) | - | 2-3 | you took part, alone or together | from the next day to the week's end the real schedule has at least 96 events in known zones (3 are asked from 144 on) |
+| See world events through (`events`) | - | 2-3 | you took part, alone or together | from the next day to the week's end (not during the tutorial, when none start around a lone player) the real schedule has at least 96 events in known zones (3 are asked from 144 on) |
 | Hand in bounties (`bounties`) | - | 4 | your own | half of the board's foe kinds live in known zones, and 3 or more days of the week are left after today |
 
-- "Known" always means: discovered, and at most 8 levels above the character's Combat level.
-- **Your own kill** means you hit the foe; a friend may land the last blow. Being hit starts an
+- "Known" always means three things:
+  - discovered;
+  - at most 8 levels above the character's Combat level (`party::FAR_ABOVE`). At Combat 50, where
+    training ends, no place they have been to is too far (`pool::suits`);
+  - within reach **alone** (`walk.rs`): on foot from Lanternrest or from a waypoint they lit. An arena
+    whose boss they never beat lets nobody through, and the old lift in Lanternrest only opens from
+    below. So places a friend took them to count once they could go back there by themselves.
+- **Your own kill** means you hit the foe, with a weapon, an ability, a bomb, a shot sent back or
+  thorns; a friend may land the last blow. Losing health to anything, a burn or poison too, starts an
   unhurt run over, but the best run stays as progress.
+- **Going somewhere** counts when you come in. Already being there doesn't: leave and come back.
 - Foes that other foes call up (hushmotes, a boss's helpers) never count: there is no end of them.
 - No chest goals: chests only fill again in a new session.
 - **Every challenge can be done alone.** Company is a bonus, see [Pay](#pay).
@@ -78,6 +86,9 @@ Counts grow in a straight line with Combat level; the table has them at Combat 1
 - **A day that turns mid-fight takes nothing away.** A begun daily stays open until the end of the
   next day, a begun weekly through the first day of the next week, and pays for its own day or
   week. Untouched ones go. What you do meanwhile counts for the old one and the new ones.
+- **A Lantern Trial** counts for the day and the week it was begun in, even if the challenge was
+  untouched until then, and for those it is cleared in. The featured one counts only for the week
+  whose featured trial it was.
 - **A clock that goes back** a day or a week (solo clock against server clock) finds that day's set as it
   was: the sets next to the current one are kept, not rolled again.
 - **No streaks.** Nothing counts days in a row, and a missed day costs only that day's pay.
@@ -91,26 +102,36 @@ Counts grow in a straight line with Combat level; the table has them at Combat 1
 
 A slot (day or week, and its place in the set) **pays once per account**, whichever character finishes
 it. For the others it reads "Paid today by Ada". The ledger keeps the last 64 daily and 32 weekly
-payments (21 days, 10 weeks). A challenge that was finished but not paid (the game stopped in
-between) is paid when the character is next played.
+payments (21 days, 10 weeks). So each challenge also notes that it is **settled**: paid, or refused
+because its slot had paid before. A character nobody played for months is not paid again.
 
-Both save fields are defaulted: older saves load with none. A goal this build doesn't know (a save
-from a newer one) is dropped and its slot picked again.
+A challenge that was finished but not paid (the game stopped in between, or the account's file
+couldn't be written) is paid when the character is next played. Its set is kept until then, however
+old (16 daily and 16 weekly sets at most, the oldest go first). The page says why it isn't paid.
+The glint shelf sells nothing while the account can't be written.
+
+Both save fields are defaulted: older saves load with none. In a save from before `settled` the ledger
+decides once more. A goal this build doesn't know (a save
+from a newer one; also a zone it doesn't have) is dropped and its slot picked again.
 
 ## Pay
 
 | | Glints | With friends | Coins | Material |
 | --- | --- | --- | --- | --- |
-| Daily | 10 | 15 | 40 % of a bounty | 1-2 |
-| Weekly | 30 | 45 | a whole bounty | 3 |
+| Daily | 10 | 15 | 40 % of a level-matched bounty | 1-2 |
+| Weekly | 30 | 45 | a whole one | 3 |
 
-- A bounty pays 44 + 14 x Combat level coins, so a daily pays 23 at Combat 1, 157 at 25 and 297 at 50;
-  a weekly 58, 394 and 744.
+- The coins are a share of what a bounty pays at the character's Combat level
+  (`Balance::bounty_reward`) and follow it wherever it goes. For scale: a daily pays 23 at Combat 1 and
+  157 at 25, a weekly 58 and 394 (tested).
 - The material is one that foes drop in the biome of the hardest known zone that isn't above the
-  character. With a full bag it goes to the stash; with that full too, its worth comes as coins.
+  character. A biome whose zones all lie above Combat 50 is therefore never the paid one. With a full
+  bag it goes to the stash; with that full too, its worth comes as coins.
 - No XP and no gear.
 - **Friends' bonus**: half as many glints again if at least half of the steps were made with
-  another player in your zone. Only glints: coins and material stay the same.
+  another player in your zone. Going somewhere is such a step if someone is there, or comes after
+  you, within 5 seconds (`ARRIVAL`); online it is therefore counted that much later when you are
+  alone. Only glints: coins and material stay the same.
 - A full week is 300 glints alone and 450 in company. An account holds at most 999,999.
 - All numbers are in `PAY` and `FRIENDS_PCT` (`challenges/mod.rs`).
 
@@ -173,8 +194,9 @@ know one of its zones, not how often it turns up. Ids are saved: never rename on
 
 **A biome, zone or foe**: nothing here. Foes, elites, bosses and nodes are read from the level files,
 zone levels and materials from `balance.json`, names from `compendium::ENEMY_KINDS`. A biome without
-a table in `loot.biomes` would pay the ruins' materials. Add it to the levels listed in
-`exploits::challenge_pay_stays_modest`, which checks the pay against its materials.
+a table in `loot.biomes` would pay the ruins' materials. `exploits::challenge_pay_stays_modest` checks
+the pay against every biome's materials at Combat 50 by itself. Every zone needs its level in
+`balance.json`: a goal to go to one without is dropped.
 
 **A weapon style**: automatic. Every skill in `skills.json` with a weapon class is in the pool, once the
 character has a weapon of it or Pell sells a training one they can pay for.
@@ -194,7 +216,8 @@ piece changes whose turn the weekly reduction is, nothing else. Never take one o
 ## Tests
 
 - `cargo test -p coop-client challenges`:
-  - every set of 400 days for a new, a middle and a finished character is full, varied and possible
+  - every set of 400 days for a new, a middle and a finished character, one in the tutorial and one
+    whom a friend took past a boss is full, varied and possible
     alone, checked against the level files, recipes and schedules without the pool's own code;
   - every template turns up for the finished character and none is over 20 % of the dailies or 22 % of
     the weeklies picked (34 % for the new one, who has less to pick from); every foe, biome and
@@ -202,14 +225,16 @@ piece changes whose turn the weekly reduction is, nothing else. Never take one o
   - the ranking is pinned (a new build must pick the same); friends get the same;
   - what counts for each goal and what doesn't; the friends' bonus; a made-up named foe from pick
     to done;
-  - days, weeks and clocks; a slot pays once per account; a full bag loses nothing;
+  - days, weeks and clocks; a slot pays once per account, also when the ledger has forgotten it;
+    what is owed waits; a full bag loses nothing;
   - damaged, oversized and newer saves; the shelf sells each piece once, all or nothing, and each has
     its week.
 - `exploits::challenge_slots_pay_once_whatever_is_tried` and `exploits::challenge_pay_stays_modest`.
 - `tests/save_compat.rs` `challenges_default_and_round_trip`: saves of older versions load with no
-  challenges, and what is played afterwards survives.
+  challenges, what is played afterwards survives, and a save without `settled` isn't paid twice.
 - Smoke stages: `challenges-solo` (counted and paid once, over a restart and with a second
-  character), `challenges-rollover` (the day turns mid-fight), `challenges-coop` (party kills and the
-  friends' bonus), `challenges-input` (the pages with real keys and a gamepad).
+  character; an account that can't be written; thorns and burning), `challenges-rollover` (the day turns mid-fight), `challenges-coop` (party kills, going
+  places together, the friends' bonus), `challenges-input` (the pages with real keys and a gamepad),
+  `prof` (crafts count at once), `ui-audit` (the page, also while a friend plays on).
 - Test hooks: `--challenge-day=N`, `--challenge-turn=SECS`, `--challenge-set=<goal,...>`,
   `--challenge-glints=N`; the log lines start with `[challenge]`.
