@@ -715,7 +715,7 @@ fn steps() -> Vec<Step> {
             fake(|f| f.boss = Some(("The Upstairs Neighbour".into(), 900, 1400, 0, 0)));
             with_session(g, |_, s| {
                 let head = "First victory over The Upstairs Neighbour";
-                s.enc.hud.banner(head, 4.0);
+                s.enc.hud.banner("First victory!", 0.5);
                 s.rpg.hud.push(
                     &format!("{head}! Broom-End (relic)"),
                     crate::nodes::theme::COL_ACCENT,

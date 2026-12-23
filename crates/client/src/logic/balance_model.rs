@@ -13,7 +13,7 @@ use super::enemy_ai::{catalog, enemy_def};
 use super::items::{ITEM_DB, Item, roll_affixes};
 use super::kit::RELIC_ITEM_BASE;
 use super::kit::ability::{Caster, ability_damage, cooldown, cost};
-use super::kit::data::{AbilityKind, StatusKind, kit};
+use super::kit::data::{AbilityKind, RelicDef, StatusKind, kit};
 use super::kit::relic::{Bonuses, can_wear};
 use super::loot::Rng;
 use super::skills::SkillSave;
@@ -837,13 +837,19 @@ pub fn dps_in(c: &Character, worn: &[u16], stance: Stance) -> (f64, f64) {
     (o.dps, abilities(&c, &b, &o))
 }
 
-/// Greedy best damage relic set (slots from Total level, stacking and exclusions).
+/// Greedy best damage relic set (slots from Total level, stacking and exclusions) of those anyone
+/// comes by: what only a mini-boss brings is no part of a typical character.
 pub fn best_relics(c: &Character) -> Vec<u16> {
+    best_relics_of(c, |r| r.drop > 0 || r.shop.is_some())
+}
+
+/// [`best_relics`] of the relics `may` lets through.
+pub fn best_relics_of(c: &Character, may: impl Fn(&RelicDef) -> bool) -> Vec<u16> {
     let slots = c.relic_slots();
     let mut worn: Vec<u16> = Vec::new();
     for _ in 0..slots {
         let mut best: Option<(f64, u16)> = None;
-        for r in &kit().relics {
+        for r in kit().relics.iter().filter(|r| may(r)) {
             if can_wear(&worn, r.num, slots, c.combat_level()).is_err() {
                 continue;
             }

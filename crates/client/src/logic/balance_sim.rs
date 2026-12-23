@@ -1293,3 +1293,21 @@ const MINI_ZONES: [(&str, &str); 31] = [
     ("deadweight", "long_plumb"),
     ("assayer", "assay_room"),
 ];
+
+/// With the relics only mini-bosses bring in reach too, the best set is a little better at most: they
+/// are another way to play, not the next tier.
+#[test]
+fn mini_boss_relics_are_no_new_tier() {
+    for level in [5, 10, 16, 24, 30, 38, 46, 50, 58, 64] {
+        let c = model::typical(level);
+        let total = |worn: &[u16]| {
+            let (a, b) = model::dps(&c, worn);
+            a + b
+        };
+        let plain = total(&model::best_relics(&c));
+        let all = model::best_relics_of(&c, |_| true);
+        let more = total(&all) / plain;
+        eprintln!("{level:>3} x{more:.2} {all:?}");
+        assert!(more <= 1.12, "level {level}: x{more:.2} with {all:?}");
+    }
+}

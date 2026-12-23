@@ -208,7 +208,9 @@ impl Game {
         } else {
             format!("First victory over {name}")
         };
-        s.enc.hud.banner(&head, 4.0);
+        // (The line in the feed says over whom; a long name would run into the quest tracker.)
+        let big = if rare { &head } else { "First victory!" };
+        s.enc.hud.banner(big, 4.0);
         s.rpg
             .hud
             .push(&format!("{head}! {what}"), theme::COL_ACCENT);

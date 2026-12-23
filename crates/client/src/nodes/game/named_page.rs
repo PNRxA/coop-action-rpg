@@ -64,7 +64,7 @@ impl Game {
         }
         let mut cut = AtlasTexture::new_gd();
         cut.set_atlas(&tex);
-        cut.set_region(at.cast_float());
+        cut.set_region(at.to_rect2());
         Some(cut.upcast())
     }
 
