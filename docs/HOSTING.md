@@ -17,6 +17,9 @@ address; there are no accounts.
 | Limits for visitors | see [Limits](#limits) | | far above what the game needs |
 | Log level | | `RUST_LOG` | `info` (`debug` for per-connection detail) |
 
+Built with one more feature, the server can also be joined by a code, without an open port:
+[section 5](#5-friends-join-by-a-code).
+
 - **Health check:** `GET http://HOST:PORT/health` answers `200` with `ok` and the number of
   connected players. Any other plain HTTP request (a browser) gets a short `426` text saying
   what the port is for. `coop-server --healthcheck` runs that check against the local server
@@ -252,6 +255,47 @@ TCP** service, not a request-per-function platform (no AWS Lambda / Cloudflare W
   Railway, Render): deploy the `Dockerfile`, set `COOP_PORT` to the port the platform routes to,
   and give players the `wss://` URL it assigns. Free plans that sleep when idle will drop
   connected players when they sleep.
+
+## 5. Friends join by a code
+
+With a [Lilypad](https://github.com/PNRxA/lilypad) server the relay gets a short code like `7K3M-QX9D`. Friends
+choose *Join with code* and type it: no address, no port to forward, and the way there is encrypted. Joining by
+address works as before, beside it.
+
+The downloads and the Docker image can't do this (it would make the program about five times as large). Build it yourself:
+
+```sh
+cargo build --release -p coop-server --features lilypad
+LILYPAD_SERVER=lily.example.net:5459/KEY target/release/coop-server
+```
+
+| Setting | Flag | Environment | Default |
+| --- | --- | --- | --- |
+| Address of the Lilypad server, `HOST:PORT/KEY` | `--lilypad-server` | `LILYPAD_SERVER` | none: only by address (`off` and empty mean the same) |
+| Key file that keeps the code | `--lilypad-identity` | `LILYPAD_IDENTITY` | `lilypad.key` in the worlds' folder |
+
+- **Which server**: the one your friends' games use, or they don't find the code. The part after the slash is that server's
+  public key. If the address makes no sense, `coop-server` doesn't start.
+- **The code** is in the log: `friends can join with the code ...`. It stays the same after a restart. Friends also need the name of
+  the world: a server like this has many, and the game asks for it.
+- **The key file** is made at the first start. Back it up (it is in the worlds' folder): without it there is
+  a new code. Whoever has it can pass for your server, so keep it to yourself. **Never use one file for two
+  servers at once**; if you copy the folder to run a second server, delete `lilypad.key` in the copy. With `--no-store`, or if the
+  folder can't be used, there is a new code at every start, unless you name a file.
+- **Is it your server?** A friend's game remembers your server's key with the code, and asks before it says anything to another one
+  under the same code. If you lost the key file, tell your friends the new code. The first time it can't tell, and a world's password goes to
+  whoever answers to the code, so don't use one that opens anything else.
+- **Addresses**: friends connect to your machine directly where the networks allow it. So who has the code can learn its internet
+  address and those of all its network connections (home network, VPN), and the server learns theirs. The Lilypad server sees who
+  plays when, not what.
+- **If the Lilypad server is away**, the relay starts and runs all the same. The log says that nobody new can join by code, and
+  again when they can. Friends with a direct connection play on. If the key in the address is not that server's, or the key file can't be used, the log says that
+  joining by code is off until the next start.
+- **Limits**: `--max-connections` counts everybody. The [limits](#limits) per address count each friend alone. A friend who joins
+  anew counts as somebody new, so against somebody who means harm there are the limits for the whole server, and a password for each world.
+  There is no list of banned players; to lock everybody out who has the code, stop the server and delete the key file.
+- **Docker**: put `--features lilypad` at the end of the `cargo build` line in the `Dockerfile`, build, and set `LILYPAD_SERVER`
+  under `environment:` in `docker-compose.yml`. The key file is in the volume, with the worlds.
 
 ## Limits
 

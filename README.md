@@ -27,9 +27,10 @@ any time, with no lobby and no player cap.
 Download the game for Windows, Linux or macOS from
 [Releases](https://github.com/PNRxA/coop-action-rpg/releases) (tagged versions), or the newest Windows and Linux
 builds from the latest [Build workflow](https://github.com/PNRxA/coop-action-rpg/actions/workflows/build.yml) run.
-The builds are not signed; see [docs/PLAYING.md](docs/PLAYING.md) for how to open them.
+The builds are not signed; see [docs/PLAYING.md](docs/PLAYING.md) for how to open them. macOS has to be 11 or later.
+`THIRD_PARTY.txt` in each download has the licences of the software of others in it.
 
-To play with friends:
+To play with friends: **Play**, **Host online**, and give them the code (**Join with code**); no server needed. Or with a server of your own:
 
 1. One person runs the relay server (`coop-server-<platform>.zip`, port 7777), or you use a hosted one.
 2. Everyone enters the same server address (e.g. `ws://203.0.113.7:7777`) and world code.
@@ -64,7 +65,7 @@ crates/server/    tokio WebSocket relay (worlds, zones, authority hand-over)
 crates/client/    the GDExtension: engine-free logic/, net.rs, thin Godot nodes/
 godot/            the Godot project: scenes, assets, data/*.json, levels/*.zone
 docs/             design and reference documentation
-scripts/          smoke.sh (end-to-end test), export.sh (package a platform)
+scripts/          smoke.sh (end-to-end test), export.sh (package a platform), third_party.py (licence texts)
 tools/            artgen (pixel art and app icon), audiogen (sound and music)
 deploy/           Caddyfile for TLS; Dockerfile and docker-compose.yml are at the root
 ```

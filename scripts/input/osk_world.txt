@@ -7,6 +7,12 @@ pad 0                # the character
 wait 0.8
 pad 12
 wait 0.2
+pad 0                # Join by server address
+wait 0.8
+pad 11
+wait 0.2
+pad 11
+wait 0.2
 log address
 focus
 pad 0                # the server's address

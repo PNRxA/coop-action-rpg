@@ -224,7 +224,7 @@ impl Game {
     }
 
     fn world_view(&self, s: &Session) -> View {
-        page::view(&page::Known {
+        let mut view = page::view(&page::Known {
             code: &s.world_code,
             info: s.store.info,
             page: s.store.page.as_ref(),
@@ -236,7 +236,16 @@ impl Game {
                 .is_some_and(|p| p.len() <= page::MAX_PASSWORD),
             now: super::econ::server_now(),
             tz: time_zone(),
-        })
+        });
+        let name = s.online.world_name(&s.world_code);
+        if name != s.world_code {
+            // (A hosted world: nobody needs to know its code.)
+            view.title = name;
+        }
+        if s.online.hosted() {
+            view.about = page::about_hosted(view.state);
+        }
+        view
     }
 
     fn world_window(&mut self, s: &mut Session, view: View, from_party: bool, made_up: bool) {
@@ -587,7 +596,7 @@ impl Game {
             locked: kept && !open,
             founder: open,
         };
-        let view = page::view(&page::Known {
+        let mut view = page::view(&page::Known {
             code: "sunken-lantern-of-the-hollow-042",
             info,
             page: Some(&known),
@@ -599,6 +608,10 @@ impl Game {
             now,
             tz: 0,
         });
+        if super::ui_tour::fake(|f| f.hosted) {
+            view.title = "Tamsin-the-Bold-of-Hollo's world".into();
+            view.about = page::about_hosted(view.state);
+        }
         self.world_window(s, view, false, true);
         if last && let Some(w) = &mut s.coop.world {
             w.scroll_to(usize::MAX);

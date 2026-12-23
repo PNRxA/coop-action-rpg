@@ -76,7 +76,7 @@ pub(super) fn names(g: &Game, n: &mut Names) {
 pub(in crate::nodes::game) struct DevSave {
     /// A session to start next frame: on a server's world, or alone. (Not in the frame the old
     /// one ends: its HUD is still in the tree and the new one would mount into it.)
-    pub restart: Option<Option<(String, String)>>,
+    pub restart: Option<Option<crate::logic::online::Trip>>,
 }
 
 fn snapshot(g: &mut Game, a: &Args) -> Out {
@@ -342,7 +342,7 @@ impl Game {
     /// A solo game with the selected character, now.
     pub(super) fn dev_play_solo(&mut self) {
         self.fe.screen = FrontScreen::None;
-        self.start_session(None, String::new());
+        self.start_session(None);
     }
 
     /// Ends the session, lets `change` write saves, reads character `id` and the account from
@@ -360,11 +360,7 @@ impl Game {
         let cheats = self.dev.cheats.clone();
         let playing = self.session.take().map(|s| {
             // (A session that lost its server goes on alone, as it was.)
-            let to = s
-                .server_url
-                .clone()
-                .filter(|_| s.net.is_some())
-                .map(|u| (u, s.world_typed.clone()));
+            let to = s.trip().filter(|_| s.net.is_some());
             self.end_session(s);
             to
         });
@@ -388,8 +384,11 @@ impl Game {
     /// Starts the session a command left to start.
     pub(super) fn dev_restart_tick(&mut self) {
         match self.dev.save.restart.take() {
-            Some(Some((url, world))) => self.start_session(Some(url), world),
-            Some(None) => self.start_session(None, String::new()),
+            Some(Some(trip)) => self.travel_again(trip),
+            Some(None) => {
+                self.online_leave();
+                self.start_session(None);
+            }
             None => {}
         }
     }

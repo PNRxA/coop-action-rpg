@@ -77,7 +77,7 @@ async fn until<T>(c: &NetClient, mut f: impl FnMut(&ServerMsg) -> Option<T>) -> 
                     }
                 }
                 NetEvent::Disconnected(why) => return Err(why),
-                NetEvent::Clock { .. } => {}
+                NetEvent::Clock { .. } | NetEvent::TheWorld { .. } => {}
             }
         }
         tokio::time::sleep(Duration::from_millis(5)).await;

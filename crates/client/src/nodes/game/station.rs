@@ -729,6 +729,12 @@ impl Game {
         }
         let hunts = bounties::hunts(&s.zone.world, &s.zone.progress.discovered);
         self.open_station_with(screen, world, zones, hunts);
+        if screen.is_market()
+            && let Some(text) = Self::goods_first_time(s)
+        {
+            self.station_say(text);
+            self.station_rebuild();
+        }
         if matches!(screen, Screen::Board | Screen::Challenges) {
             self.log_board(s.zone.progress.discovered.len());
         }

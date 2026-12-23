@@ -5,7 +5,7 @@
 //!
 //! The file is shared with the audio director, which owns the `audio` key
 //! ([`super::audio::VolumeSettings`]); [`Settings::merge_into_json`] writes only this module's
-//! keys (`video`, `gameplay`, `controls`, `play`) and keeps everything else. Loading is
+//! keys (`video`, `gameplay`, `controls`, `play`, `online`, ...) and keeps everything else. Loading is
 //! tolerant: a missing or broken file, section or field takes its default and out-of-range
 //! values are clamped.
 
@@ -546,6 +546,45 @@ pub struct PlayPrefs {
     pub world: String,
 }
 
+/// More hosted worlds than anybody visits; the oldest go first.
+const GOODS_TOLD_MAX: usize = 50;
+
+/// Host online / Join with code (`logic/online.rs`).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct OnlinePrefs {
+    /// The player's own Lilypad server. Empty: the one the game was built with. `off`: none.
+    pub server: String,
+    /// Friends don't see this computer's internet address, at the price of a slower way.
+    pub hide_address: bool,
+    /// Friends at once in a world we host.
+    pub seats: u8,
+    /// The code of our world is shown as `****-****` (for pictures and streams); copying gives it.
+    pub hide_code: bool,
+    /// What friends can see of each other's addresses has been explained (before the first time
+    /// of hosting or joining with a code).
+    pub address_explained: bool,
+    /// Servers with worlds of their own that were joined by a code, by their keys.
+    pub servers: Vec<super::online::KnownServer>,
+    /// Hosted worlds whose chest or market has said with whom the things in it are (their codes,
+    /// which nobody can join by).
+    pub goods_told: Vec<String>,
+}
+
+impl Default for OnlinePrefs {
+    fn default() -> Self {
+        Self {
+            server: String::new(),
+            hide_address: false,
+            seats: super::online::SEATS,
+            hide_code: false,
+            address_explained: false,
+            servers: Vec::new(),
+            goods_told: Vec::new(),
+        }
+    }
+}
+
 /// Developer tools: the dev menu (F1) and the console (~).
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
@@ -608,6 +647,7 @@ pub struct Settings {
     pub input: InputOpts,
     pub controls: Bindings,
     pub play: PlayPrefs,
+    pub online: OnlinePrefs,
     pub dev: DevPrefs,
     pub music: MusicPrefs,
 }
@@ -653,6 +693,7 @@ impl Settings {
                 .map(Bindings::from_json)
                 .unwrap_or_default(),
             play: section(&root, "play"),
+            online: section(&root, "online"),
             dev: section(&root, "dev"),
             music: section(&root, "music"),
         };
@@ -692,6 +733,10 @@ impl Settings {
         let extra = self.music.muted.len().saturating_sub(MUTED_MAX);
         self.music.muted.drain(..extra);
         self.play.address = self.play.address.trim().chars().take(200).collect();
+        self.online.server = self.online.server.trim().chars().take(400).collect();
+        let extra = self.online.goods_told.len().saturating_sub(GOODS_TOLD_MAX);
+        self.online.goods_told.drain(..extra);
+        self.online.seats = self.online.seats.clamp(1, super::online::MAX_SEATS);
         // (With its password, `code#password`.)
         let max = super::world_page::MAX_WORLD_FIELD;
         self.play.world = self.play.world.trim().chars().take(max).collect();
@@ -716,6 +761,7 @@ impl Settings {
             put("input", serde_json::to_value(&self.input));
             put("controls", Ok(self.controls.to_json()));
             put("play", serde_json::to_value(&self.play));
+            put("online", serde_json::to_value(&self.online));
             put("dev", serde_json::to_value(&self.dev));
             put("music", serde_json::to_value(&self.music));
         }
@@ -761,6 +807,9 @@ mod tests {
         s.gameplay.damage_numbers = false;
         s.gameplay.prompts = PromptStyle::Gamepad;
         s.play.address = "example.org:7777".into();
+        s.online.server = "lily.example.org".into();
+        s.online.seats = 11;
+        s.online.address_explained = true;
         s.play.world = "amber-moth-12".into();
         s.controls
             .assign("use_potion", 0, Bind::key(keys::ch('G')))
@@ -970,5 +1019,16 @@ mod tests {
         assert_eq!(a, random_world_code(1));
         assert_ne!(a, random_world_code(2));
         assert_eq!(coop_protocol::normalize_world_code(&a), a);
+    }
+
+    #[test]
+    fn online_settings_are_tidied() {
+        let s = Settings::from_json(r#"{"online": {"seats": 0, "server": " off "}}"#);
+        assert_eq!((s.online.seats, s.online.server.as_str()), (1, "off"));
+        let s = Settings::from_json(r#"{"online": {"seats": 200}}"#);
+        assert_eq!(s.online.seats, crate::logic::online::MAX_SEATS);
+        let s = Settings::from_json("{}");
+        assert_eq!(s.online, OnlinePrefs::default());
+        assert_eq!((s.online.seats, s.online.hide_address), (7, false));
     }
 }

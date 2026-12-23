@@ -23,6 +23,7 @@ use super::{Game, Session};
 use crate::logic::custody::unpack;
 use crate::logic::items::Item;
 use crate::logic::market::{self, Ask, Filter, Good};
+use crate::logic::online;
 use crate::logic::plausible;
 use crate::nodes::theme;
 
@@ -58,7 +59,7 @@ impl Keeper {
     fn of(s: &Session) -> Self {
         let st = &s.store;
         match (s.my_id, st.info.state) {
-            (None, _) if s.server_url.is_some() => Keeper::Offline,
+            (None, _) if s.online.target.is_some() => Keeper::Offline,
             (None, _) => Keeper::Alone,
             (_, StoreState::Trouble) => Keeper::Trouble,
             (_, StoreState::Kept) if st.who.is_none() => Keeper::Nobody,
@@ -79,7 +80,8 @@ impl Keeper {
         }
     }
 
-    fn why(self, chest: bool) -> String {
+    /// `waits`: where the things are while there is no connection.
+    fn why(self, chest: bool, waits: &str) -> String {
         let what = if chest { "The chest" } else { "The market" };
         match self {
             Keeper::Alone => format!(
@@ -88,8 +90,7 @@ impl Keeper {
                  title screen to use it."
             ),
             Keeper::Offline => format!(
-                "The connection is gone, and {} is on the server. Nothing in it is lost: \
-                 reconnect from the pause menu.",
+                "The connection is gone, and {} is on the other side. {waits}",
                 what.to_lowercase()
             ),
             Keeper::Off => format!(
@@ -125,6 +126,8 @@ struct Draft {
 #[derive(Default)]
 pub(super) struct MarketUi {
     keeper: Keeper,
+    /// Where the things are when the world is out of reach.
+    waits: String,
     /// Who we are in this world.
     me: PublicId,
     goods: Vec<Good>,
@@ -196,6 +199,11 @@ impl MarketTest {
         }
         t
     }
+}
+
+fn waits(s: &Session) -> String {
+    let target = s.online.target.as_ref();
+    target.map_or_else(String::new, |t| online::goods_wait(t, &s.online.host))
 }
 
 fn coins(n: u32) -> String {
@@ -399,6 +407,7 @@ impl Game {
     pub(super) fn market_opened(&mut self, s: &Session, screen: Screen) {
         let ui = &mut self.rpg.market;
         ui.keeper = Keeper::of(s);
+        ui.waits = waits(s);
         ui.draft = None;
         ui.outbox.extend(looks(screen, true));
     }
@@ -411,6 +420,7 @@ impl Game {
         let keeper = Keeper::of(s);
         if self.rpg.market.keeper != keeper {
             self.rpg.market.keeper = keeper;
+            self.rpg.market.waits = waits(s);
             self.rpg.market.dirty = true;
         }
         self.market_test(s, dt);
@@ -632,7 +642,7 @@ impl Game {
     pub(super) fn market_hint(&self, screen: Screen, tab: usize) -> Vec<(String, Color)> {
         let ui = &self.rpg.market;
         let text = match (screen, tab) {
-            _ if ui.keeper != Keeper::Works => ui.keeper.why(screen == Screen::Chest),
+            _ if ui.keeper != Keeper::Works => ui.keeper.why(screen == Screen::Chest, &ui.waits),
             (Screen::Market, TAB_BROWSE) if ui.others().next().is_none() => {
                 "The players of this world sell to each other here, also while they are away. \
                  So far nobody does.\n\nStart with something of your own: the Sell tab."

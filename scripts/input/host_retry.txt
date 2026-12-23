@@ -1,0 +1,82 @@
+# Smoke stage "host-retry": the online server's key in the settings is wrong; put right there, and
+# "Try again" in the window. Then more friends than the code is good for, and a closed world.
+waitfor The online server is not the one this game expects
+key P
+waitfor Hosting: not online. See why
+key Down
+key Down
+wait 0.2
+key Enter
+waitfor Try again
+wait 0.3
+check failed
+key Escape
+wait 0.4
+key Escape
+wait 0.4
+key Escape           # the pause menu
+wait 0.6
+clickon Settings
+wait 0.6
+clickon Gameplay
+wait 0.5
+key Down
+key Down
+key Down
+key Down
+key Down
+key Down
+key Down
+key Down
+key Down
+key Down
+key Down
+key Down
+key Down
+key Down
+key Down
+key Down
+key Down
+key Down
+wait 0.2
+key Up               # from Back to the foot of the page: the online server
+wait 0.3
+typefile @ADDRESS@
+wait 0.5
+check settings
+key Down             # (on disk when it is left)
+wait 0.2
+key Escape
+wait 0.6
+key Escape
+wait 0.6
+key P
+waitfor Hosting: not online. See why
+key Down
+key Down
+wait 0.2
+key Enter
+waitfor Try again
+wait 0.3
+key Enter
+waitfor Friends can join with this code.
+wait 1
+clickon +
+wait 0.2
+clickon +
+wait 0.2
+clickon +
+waitfor The old code lets nobody in any more
+waitfor Friends at most: 10
+waitfor Friends can join with this code.
+wait 0.3
+check more_friends
+clickon Close to new guests
+waitfor Nobody new comes in.
+wait 0.5
+clickon +
+waitfor More than 11 needs a new code.
+waitfor Nobody new comes in.
+wait 1
+check still_closed
+quit

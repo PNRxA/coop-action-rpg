@@ -1,0 +1,43 @@
+# Smoke stage "host-quits": the host stops hosting through its question, plays on alone, hosts again
+# from the title, and then quits the game.
+waitfor Friends can join with
+key P
+waitfor Friends join with
+key Down
+key Down
+wait 0.2
+key Enter
+waitfor Hosting online
+waitfor Bryn
+wait 0.6
+clickon Stop hosting
+waitfor Stop hosting?
+wait 0.3
+check stop_question
+waitfor Bryn is still in
+key Down
+wait 0.2
+focus
+key Enter            # Stop hosting
+waitfor Your world is closed
+wait 1
+state alone
+log stopped
+key Escape
+wait 0.6
+clickon Return to title
+wait 1.5
+key Enter            # Play
+wait 0.7
+key Enter            # the character -> play menu
+wait 0.7
+key Down
+key Enter            # Host online
+waitfor Before you play with friends
+wait 0.3
+key Enter            # directly
+waitfor Friends can join with
+log hosting again
+waitfor Bryn joined your world
+wait 2
+quit

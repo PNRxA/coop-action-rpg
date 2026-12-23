@@ -31,7 +31,7 @@ the room around the content; a test fails if the margins differ.
 | Prompt (`kit/prompt.png`) | `PromptPanel` via `glyphs::prompt_panel` | the backing of a prompt over the world ("[W] talk to ...", the gathering checks) |
 | Text field (`kit/edit*.png`) | `LineEdit` | server, world code, outfit code, chat, notes |
 | Slider (`kit/slider*.png`) | `HSlider` + `theme::show_focus` | settings: a small lantern on a groove that burns up to the value |
-| Check box (`kit/check_*.png`) | `CheckBox`, `CheckButton` | an empty pane, or one with a flame |
+| Check box (`kit/check_*.png`) | `CheckBox`, `CheckButton` | an empty pane, or one with a flame; in a window with empty boxes around it (`host_window.rs`), or it is as high as a button |
 | Scrollbar (`kit/scroll_*.png`) | `VScrollBar` / `HScrollBar` | every scroll container |
 | Focus ring (`kit/focus.png`) | `focus` of every button type, `FocusRing` | keyboard / gamepad focus: a ring 3 px *outside* the control with thick corners (inside it on list rows, which touch the clipped edge of their list) |
 | Tooltip (`tooltip.png`) | `TooltipPanel`, `TooltipLabel` | mouse tooltips |
@@ -151,6 +151,11 @@ over the list (one row shorter then): Up from Close leads to it, once the list s
 What was typed as the world (`code#password`) is shown only in its field; everything else, logs too,
 uses `Session::world_code`.
 
+**Host's window** (`nodes/game/host_window.rs`, words in `logic/online_page.rs`, [HOST_ONLINE.md](HOST_ONLINE.md)): from the last row of the Party
+window, where closing it leads back to. It looks four times a second: pings are written in place, anything else builds it anew with the same control in focus (each has a
+name, `Builder::keep`; *Copy code*, gone while a new code is on its way, gets it back). The Party window's row is kept up to date as often. A question takes the window's place, so the focus can't leave it. **Play menu** (`nodes/game/play_menu.rs`): a chooser with a page behind each way; a
+failure comes back to the page one set out from. Whatever holds a join code goes through `notices::keep_secret`, or `Hud::private_message`: no log may have it.
+
 ## Onboarding
 
 `logic/hints.rs` holds every hint (id, Help topic, title, text with `{action}` placeholders)
@@ -262,7 +267,7 @@ What a new screen, sound or effect owes to players who use the Access page ([SET
   non-modal screens such as HUD pieces). It compares where the text is drawn (alignment and
   font metrics), not the control boxes.
 - `--ui-tour[=DIR]` opens every screen reachable solo (the first-launch step, front end with the new character's
-  pages, the wait for a server and a failed join, settings tabs, every section of Access, HUD, a bark, dialogue
+  pages, the wait for a server and a failed join, the play menu's pages with an online server and what can go wrong there (`front_code*`, `front_explain`, `front_host_failed`), the host's window in every state (`host_*`), settings tabs, every section of Access, HUD, a bark, dialogue
   with the longest line and the longest choice list,
   every menu tab, the challenge pages with made-up challenges (`station_challenges*`, `station_shelf*`; the save is not touched), the Companions tab with made-up companions (`menu_companions*`: nobody met, some, an unmet one, a locked colour, a name being typed; the save is not touched), a skill tree, everything a focus shows in (`*magic*`: the glow calm, bright and dark, tip, world event, tooltip, trees, stations, looks), everything a ranged weapon shows in (`*ranged*`: quiver, world event, dialogue, tip, tooltip, trees, stations, looks), the dressing room, every station, the world map, a waypoint
   menu, both and the party window again with every zone known (`map_world_full`,
@@ -279,7 +284,7 @@ screens (door, cart, room, ledger, edit mode, trophies, guest book); the quest t
   The smoke stage `ui-audit` (group `core`) runs it headless with key and pad prompts, at 125 %
   and 150 %, with larger text, with larger text + 150 % + high contrast, with the largest text, with the plain typeface, with
   that and larger text, and with it, the largest text, 150 % and high contrast; it fails on any
-  issue. Result: 0 issues in each of the ten runs (194 screens each).
+  issue. Result: 0 issues in each of the ten runs (260 screens each).
 - Input scripts can run the check with `check <name>`; any shot flag (`--party-shots`,
   `--skills-shot`, ...) runs it on each capture with `--ui-check`.
 - `scripts/ui_contrast.py <dir>` (colours read from `theme.rs`) measures text contrast on captures (median and worst

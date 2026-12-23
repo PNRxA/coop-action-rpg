@@ -197,7 +197,7 @@ pub fn say_as(kind: &str, text: &str, priority: Priority) {
     let pad = super::prefs::prompt_device() == crate::logic::bindings::Device::Gamepad;
     let text = clean(text, pad);
     if QUEUE.with(|q| q.borrow_mut().say(&text, priority)) && logging() {
-        godot_print!("[speech] {kind} | {text}");
+        godot_print!("[speech] {kind} | {}", super::notices::masked(&text));
     }
 }
 

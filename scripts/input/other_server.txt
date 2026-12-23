@@ -1,0 +1,12 @@
+# Smoke stage "code-many-worlds": the code led to a server with another key before.
+waitfor This code led to another server before
+wait 0.5
+check other_server
+key Enter
+waitfor This server has many worlds. Which one?
+wait 0.5
+type moth#hush-7
+key Enter
+waitfor In moth
+wait 3
+quit

@@ -47,6 +47,29 @@ pub fn secs(secs: f32) -> f32 {
     secs * super::prefs::notice_time()
 }
 
+thread_local! {
+    /// Join codes seen on screen: whoever has one gets in, and logs are passed around.
+    static SECRETS: std::cell::RefCell<Vec<String>> = const { std::cell::RefCell::new(Vec::new()) };
+}
+
+/// From now on `code` is in no log ([`masked`]).
+pub fn keep_secret(code: &str) {
+    SECRETS.with_borrow_mut(|s| {
+        if !code.is_empty() && !s.iter().any(|c| c == code) {
+            s.push(code.to_owned());
+        }
+    });
+}
+
+/// `text` as a log may have it.
+pub fn masked(text: &str) -> String {
+    SECRETS.with_borrow(|s| {
+        s.iter().fold(text.to_owned(), |t, code| {
+            t.replace(code.as_str(), crate::logic::online::HIDDEN_CODE)
+        })
+    })
+}
+
 /// `text` came up on screen as a `kind` (see the module's head).
 pub fn log(kind: &str, text: &str) {
     super::speech::notice(kind, text);
@@ -54,7 +77,7 @@ pub fn log(kind: &str, text: &str) {
         godot::global::godot_print!(
             "[notice] {:.1} {kind} | {}",
             clock(),
-            text.replace('\n', " / ")
+            masked(text).replace('\n', " / ")
         );
     }
 }

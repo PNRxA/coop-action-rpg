@@ -149,7 +149,7 @@ when full; a second press lets go early (a melee swing is called off, a draw is 
 
 ## On-screen keyboard
 
-A gamepad's select on a text field opens it (character and companion names, server, world code,
+A gamepad's select on a text field opens it (character and companion names, server, join code, world code,
 outfit code, lodging notes); chat opens it by itself. Done is an Enter in the field, but for server and world
 code: there is Join world for that. `logic/osk.rs`, `nodes/osk.rs`.
 

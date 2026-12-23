@@ -54,6 +54,14 @@ impl Default for Limits {
     }
 }
 
+/// Open connections of one guest of a hosted world (theirs, one or two that died a moment ago, and
+/// one that is just coming in), and of all guests together. They have places of their own: they
+/// can't take the host's.
+pub const PER_GUEST: usize = 4;
+pub const GUESTS: usize = 64;
+/// Connections at the host's own entrance: their game, and bots of the developer tools.
+pub const OWN: usize = 8;
+
 /// Players in a world the rates of one connection are meant for.
 pub const CROWD: usize = 32;
 
@@ -267,9 +275,9 @@ pub struct Places {
 pub struct Taken(Option<(Places, IpAddr)>);
 
 impl Places {
-    pub fn new(l: &Limits) -> Self {
+    pub fn new(max: usize) -> Self {
         Self {
-            max: l.connections_per_address,
+            max,
             taken: Arc::default(),
         }
     }
@@ -638,13 +646,7 @@ mod tests {
     #[test]
     fn one_address_has_only_so_many_places() {
         let a = |s: &str| counted_address(s.parse().unwrap());
-        let places = |n| {
-            Places::new(&Limits {
-                connections_per_address: n,
-                ..Default::default()
-            })
-        };
-        let p = places(3);
+        let p = Places::new(3);
         let mut held: Vec<Taken> = (0..3).filter_map(|_| p.take(a("203.0.113.5"))).collect();
         assert_eq!(held.len(), 3);
         assert!(p.take(a("203.0.113.5")).is_none());
@@ -661,7 +663,7 @@ mod tests {
         assert!(p.take(a("203.0.113.5")).is_some());
         drop((held, six, shared));
         assert!(p.taken.lock().unwrap().is_empty());
-        let off = places(0);
+        let off = Places::new(0);
         let many: Vec<_> = (0..5000).map(|_| off.take(a("203.0.113.5"))).collect();
         assert_eq!(many.iter().flatten().count(), 5000);
     }

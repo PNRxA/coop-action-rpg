@@ -1,0 +1,20 @@
+# Smoke stage "code-many-worlds": a server with many worlds asks which one; then its password.
+waitfor This server has many worlds. Which one?
+wait 0.5
+check which_world
+focus                # the world's field
+type moth
+key Enter
+waitfor This world has a password
+wait 0.5
+check password
+key BackSpace
+type h#hush-
+key Enter
+waitfor That isn't this world's password
+wait 0.5
+type 7
+key Enter
+waitfor In moth
+wait 3
+quit

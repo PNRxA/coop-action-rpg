@@ -15,7 +15,10 @@ use std::thread;
 use std::time::{Duration, Instant};
 
 use coop_protocol::secure::{Channel, Joining, checked};
-use coop_protocol::{ClientMsg, EntityState, PlayerKey, PlayerState, ServerMsg, decode, encode};
+use coop_protocol::{
+    Binding, ClientMsg, EntityState, PROTOCOL_VERSION, PlayerKey, PlayerState, ServerMsg, decode,
+    encode, normalize_player_name, normalize_world_code,
+};
 use futures_util::{SinkExt, StreamExt};
 use tokio::sync::{mpsc as tmpsc, watch};
 use tokio_tungstenite::tungstenite::Message;
@@ -29,6 +32,14 @@ pub const CONNECT_TIMEOUT: Duration = Duration::from_secs(10);
 
 /// Why the connection ended when the server didn't ask for the proof of our key.
 const UNASKED: &str = "the server did not ask who we are";
+
+/// Why the connection ended when the player has to name a world first ([`NetEvent::TheWorld`]).
+const MANY_WORLDS: &str = "the server has many worlds";
+
+/// How often a server reached by a code is asked for a sign of life ([`NetClient::unheard`]).
+const BEAT: Duration = Duration::from_secs(1);
+/// The payload of those pings, which are no measurement for [`ping`].
+const BEAT_MARK: &[u8] = b"beat";
 
 /// What may wait for the game to look, in bytes as they came. That is minutes of a zone with a
 /// hundred players in it, and hours of an ordinary one, so a game that stands still for a while
@@ -153,8 +164,30 @@ pub enum NetEvent {
         server_ms: u64,
         at: Instant,
     },
+    /// Which world this server has and whose it is (joining by code), before the `Hello`. An empty
+    /// `code`: it has many, none was named, and nothing was said to it. `only`: it has just this
+    /// one and has told its code; else the code is the one that was named.
+    TheWorld {
+        code: String,
+        host: String,
+        only: bool,
+    },
     /// Connection closed or failed. No further events follow.
     Disconnected(String),
+}
+
+/// Makes the `Hello`, and the key that goes with it, for the world with this code.
+pub type Greeting = Box<dyn FnOnce(&str) -> (ClientMsg, Option<PlayerKey>) + Send>;
+
+/// What is said first.
+enum Opening {
+    Hello(Box<ClientMsg>, Option<PlayerKey>),
+    /// Joining by code: which world is here? Then the `Hello` for it. `named`: the world to ask
+    /// for if there are many (empty: none).
+    Ask {
+        named: String,
+        greet: Greeting,
+    },
 }
 
 /// A message that has just come.
@@ -176,6 +209,33 @@ type Costed = (usize, NetEvent);
 struct Inbox {
     events: mpsc::Sender<Costed>,
     unread: Arc<AtomicUsize>,
+    heard: Arc<Heard>,
+}
+
+/// When something last came from the server, whatever it was.
+struct Heard {
+    start: Instant,
+    /// Milliseconds after `start`.
+    last: AtomicU64,
+}
+
+impl Heard {
+    fn new() -> Self {
+        Self {
+            start: Instant::now(),
+            last: AtomicU64::new(0),
+        }
+    }
+
+    fn now(&self) {
+        let ms = self.start.elapsed().as_millis() as u64;
+        self.last.store(ms, Ordering::Relaxed);
+    }
+
+    fn ago(&self) -> Duration {
+        let last = Duration::from_millis(self.last.load(Ordering::Relaxed));
+        self.start.elapsed().saturating_sub(last)
+    }
 }
 
 impl Inbox {
@@ -191,6 +251,14 @@ impl Inbox {
         self.events.send((cost, ev)).map_err(|_| ())
     }
 
+    /// Nothing follows this message.
+    fn last_word(&self, msg: ServerMsg, bytes: usize) -> String {
+        match self.message(msg, bytes) {
+            Ok(()) => "server closed the connection".into(),
+            Err(()) => "client dropped".into(),
+        }
+    }
+
     fn full(&self) -> bool {
         self.unread.load(Ordering::Relaxed) >= MAX_UNREAD
     }
@@ -202,6 +270,9 @@ pub struct NetClient {
     entities: watch::Sender<Option<Vec<EntityState>>>,
     events: mpsc::Receiver<Costed>,
     unread: Arc<AtomicUsize>,
+    /// Joined by code: the server is asked for signs of life.
+    heard: Option<Arc<Heard>>,
+    thread: Option<thread::JoinHandle<()>>,
     /// Only while `netsim` is on (or its last messages are still on the way).
     sim: RefCell<Option<Box<Sim>>>,
 }
@@ -219,16 +290,30 @@ impl NetClient {
     /// tags and checks every frame (`coop_protocol::secure`), and hands on a `Welcome::proof`
     /// only if it holds: whoever reads one can believe it.
     pub fn connect_as(url: String, hello: ClientMsg, key: Option<PlayerKey>) -> Self {
-        let url = server_url(&url);
+        Self::start(server_url(&url), Opening::Hello(Box::new(hello), key))
+    }
+
+    /// Connects through a tunnel to the server of a friend, whose address `url` is in no text and
+    /// no log. It is asked first which world it has ([`NetEvent::TheWorld`]), then `greet` says
+    /// `Hello` there. `named`: the world to join if there are many (empty: that ends it).
+    pub fn connect_by_code(url: String, named: String, greet: Greeting) -> Self {
+        Self::start(url, Opening::Ask { named, greet })
+    }
+
+    fn start(url: String, opening: Opening) -> Self {
+        let by_code = matches!(opening, Opening::Ask { .. });
         let (reliable_tx, reliable_rx) = tmpsc::unbounded_channel();
         let (state_tx, state_rx) = watch::channel(None);
         let (entities_tx, entities_rx) = watch::channel(None);
         let (event_tx, event_rx) = mpsc::channel();
         let unread = Arc::new(AtomicUsize::new(0));
+        let heard = Arc::new(Heard::new());
         let inbox = Inbox {
             events: event_tx.clone(),
             unread: unread.clone(),
+            heard: heard.clone(),
         };
+        let heard = by_code.then_some(heard);
 
         let spawn = thread::Builder::new()
             .name("coop-net".into())
@@ -243,39 +328,40 @@ impl NetClient {
                         return;
                     }
                 };
-                let reason = rt.block_on(run(
-                    url,
-                    hello,
-                    key,
-                    reliable_rx,
-                    state_rx,
-                    entities_rx,
-                    inbox,
-                ));
+                let reason =
+                    rt.block_on(run(url, opening, reliable_rx, state_rx, entities_rx, inbox));
                 let _ = event_tx.send((0, NetEvent::Disconnected(reason)));
             });
-        if let Err(e) = spawn {
-            // Unlikely; surface it through the normal path.
-            let (tx, rx) = mpsc::channel();
-            let _ = tx.send((0, NetEvent::Disconnected(format!("thread spawn: {e}"))));
-            return Self {
-                reliable: reliable_tx,
-                state: state_tx,
-                entities: entities_tx,
-                events: rx,
-                unread,
-                sim: RefCell::default(),
-            };
-        }
-
+        let (thread, events) = match spawn {
+            Ok(t) => (Some(t), event_rx),
+            Err(e) => {
+                // Unlikely; surface it through the normal path.
+                let (tx, rx) = mpsc::channel();
+                let _ = tx.send((0, NetEvent::Disconnected(format!("thread spawn: {e}"))));
+                (None, rx)
+            }
+        };
         Self {
             reliable: reliable_tx,
             state: state_tx,
             entities: entities_tx,
-            events: event_rx,
+            events,
             unread,
+            heard,
+            thread,
             sim: RefCell::default(),
         }
+    }
+
+    /// How long nothing at all has come from a server joined by code. It is asked every second, so
+    /// this is about the way there, not about whether anybody does something.
+    pub fn unheard(&self) -> Option<Duration> {
+        self.heard.as_ref().map(|h| h.ago())
+    }
+
+    /// Leaves, for whoever wants to wait until the server has been told.
+    pub fn goodbye(mut self) -> Goodbye {
+        Goodbye(self.thread.take())
     }
 
     /// Queues a reliable message.
@@ -395,6 +481,24 @@ impl Drop for NetClient {
     }
 }
 
+/// A connection that is being closed.
+pub struct Goodbye(Option<thread::JoinHandle<()>>);
+
+impl Goodbye {
+    /// Whether it is closed, by the end of this time at most.
+    pub fn wait(&self, at_most: Duration) -> bool {
+        let end = Instant::now() + at_most;
+        while self.0.as_ref().is_some_and(|t| !t.is_finished()) {
+            let left = end.saturating_duration_since(Instant::now());
+            if left.is_zero() {
+                return false;
+            }
+            thread::sleep(left.min(Duration::from_millis(2)));
+        }
+        true
+    }
+}
+
 /// Normalises a server address typed by a player into a WebSocket URL:
 /// `host:port` → `ws://host:port`, `http://` → `ws://`, `https://` → `wss://`; `ws://` and
 /// `wss://` are kept. Surrounding whitespace is ignored.
@@ -427,8 +531,7 @@ fn install_tls_provider() {
 
 async fn run(
     url: String,
-    hello: ClientMsg,
-    key: Option<PlayerKey>,
+    opening: Opening,
     mut reliable: tmpsc::UnboundedReceiver<ClientMsg>,
     mut state: watch::Receiver<Option<PlayerState>>,
     mut entities: watch::Receiver<Option<Vec<EntityState>>>,
@@ -439,6 +542,14 @@ async fn run(
         .max_message_size(Some(MAX_MESSAGE_BYTES))
         .max_frame_size(Some(MAX_MESSAGE_BYTES));
     let deadline = tokio::time::Instant::now() + CONNECT_TIMEOUT;
+    // (What the reasons say, which are logged.)
+    let by_code = matches!(opening, Opening::Ask { .. });
+    let shown = match &opening {
+        Opening::Ask { .. } => "the friend's game",
+        // (Its port is of this start only, and nobody else's business.)
+        Opening::Hello(hello, _) if to_own_game(hello) => "our own server",
+        Opening::Hello(..) => &url,
+    };
     let ws = tokio::select! {
         // (`true`: no Nagle, or a small message can wait about 40 ms for the last one's ACK.)
         r = tokio::time::timeout_at(
@@ -446,8 +557,8 @@ async fn run(
             tokio_tungstenite::connect_async_with_config(&url, Some(config), true),
         ) => match r {
             Ok(Ok((ws, _))) => ws,
-            Ok(Err(e)) => return format!("connect to {url} failed: {e}"),
-            Err(_) => return format!("connect to {url} timed out"),
+            Ok(Err(e)) => return format!("connect to {shown} failed: {e}"),
+            Err(_) => return format!("connect to {shown} timed out"),
         },
         // Cancelled meanwhile: never knock at that server.
         () = dropped(state.clone()) => return "client dropped".into(),
@@ -478,6 +589,56 @@ async fn run(
         };
     }
 
+    let (hello, key) = match opening {
+        Opening::Hello(hello, key) => (*hello, key),
+        Opening::Ask { named, greet } => {
+            // (No tag yet, on either side. What is answered only says which key of ours to take
+            // and what to call the world; the login proves the rest.)
+            send!(ClientMsg::WhichWorld {
+                version: PROTOCOL_VERSION
+            });
+            let first = tokio::time::timeout_at(deadline, first_frame(&mut source)).await;
+            let (code, host) = match first {
+                Ok(Ok((Ok(ServerMsg::TheWorld { code, host }), _))) => (code, host),
+                Ok(Ok((Ok(msg @ ServerMsg::Rejected(_)), frame))) => {
+                    return inbox.last_word(msg, frame.len());
+                }
+                Ok(Ok((Ok(_), _))) => return "protocol error: not the world asked for".into(),
+                Ok(Ok((Err(e), _))) => return format!("protocol error: {e}"),
+                Ok(Err(why)) => return why,
+                Err(_) => return format!("connect to {shown} timed out: no world"),
+            };
+            inbox.heard.now();
+            let tidy = |s: &str, f: fn(&str) -> String| match s.trim() {
+                "" => String::new(),
+                s => f(s),
+            };
+            let code = tidy(&code, normalize_world_code);
+            let host = tidy(&host, normalize_player_name);
+            let only = !code.is_empty();
+            // (What was typed for another world.)
+            let strangers = only && !named.is_empty() && named != code;
+            let world = if only { code } else { named };
+            let known = NetEvent::TheWorld {
+                code: world.clone(),
+                host,
+                only,
+            };
+            if inbox.events.send((0, known)).is_err() {
+                return "client dropped".into();
+            }
+            if world.is_empty() {
+                return MANY_WORLDS.into();
+            }
+            let (mut hello, key) = greet(&world);
+            if let (true, ClientMsg::Hello { who, .. }) = (strangers, &mut hello) {
+                // Its password is nobody's business here.
+                who.password = Default::default();
+            }
+            (hello, key)
+        }
+    };
+
     if let Some(key) = key {
         let joining = match Joining::new(hello, key) {
             Ok(j) => j,
@@ -486,19 +647,7 @@ async fn run(
         send_frame!(joining.hello().to_vec());
         // The server asks for the proof before anything else; until it has it we send nothing.
         // (Or it refuses us at once.)
-        let first = tokio::time::timeout(CONNECT_TIMEOUT, async {
-            loop {
-                match source.next().await {
-                    Some(Ok(Message::Binary(b))) => return Ok((decode::<ServerMsg>(&b), b)),
-                    Some(Ok(Message::Close(_))) | None => {
-                        return Err("server closed the connection".to_owned());
-                    }
-                    Some(Ok(_)) => {}
-                    Some(Err(e)) => return Err(format!("connection error: {e}")),
-                }
-            }
-        });
-        match first.await {
+        match tokio::time::timeout(CONNECT_TIMEOUT, first_frame(&mut source)).await {
             Ok(Ok((Ok(ServerMsg::Prove { .. }), frame))) => match joining.answer(&frame) {
                 Ok((proof, c)) => {
                     send_frame!(proof);
@@ -508,10 +657,7 @@ async fn run(
             },
             // (No tag: it says nothing that anybody in between couldn't, by hanging up.)
             Ok(Ok((Ok(msg @ ServerMsg::Rejected(_)), frame))) => {
-                return match inbox.message(msg, frame.len()) {
-                    Ok(()) => "server closed the connection".into(),
-                    Err(()) => "client dropped".into(),
-                };
+                return inbox.last_word(msg, frame.len());
             }
             // We said who we are, and somebody goes on as if we hadn't.
             Ok(Ok((Ok(_), _))) => return UNASKED.into(),
@@ -525,19 +671,30 @@ async fn run(
     let transcript = channel.as_ref().map(|c| c.transcript);
     let mut pinged: Option<Instant> = None;
     let mut answered = false;
+    let mut beat = tokio::time::interval(BEAT);
+    beat.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
+    inbox.heard.now();
 
     loop {
         tokio::select! {
             // Something took the connection and says nothing.
             () = tokio::time::sleep_until(deadline), if !answered => {
-                return format!("connect to {url} timed out: no welcome");
+                return format!("connect to {shown} timed out: no welcome");
             }
             // The game is far behind: it reads first.
             () = tokio::time::sleep(Duration::from_millis(20)), if inbox.full() => {}
+            _ = beat.tick(), if by_code => {
+                let mark = Message::Ping(BEAT_MARK.into());
+                if let Err(e) = sink.send(mark).await {
+                    return format!("send failed: {e}");
+                }
+            }
             frame = source.next(), if !inbox.full() => {
+                inbox.heard.now();
                 let bytes = match frame {
                     Some(Ok(Message::Binary(b))) => b,
                     Some(Ok(Message::Close(_))) | None => return "server closed the connection".into(),
+                    Some(Ok(Message::Pong(p))) if p[..] == *BEAT_MARK => continue,
                     Some(Ok(Message::Pong(_))) => {
                         if let Some(at) = pinged.take() {
                             ping::answered(at);
@@ -608,6 +765,36 @@ async fn run(
                 let e = entities.borrow_and_update().clone();
                 if let Some(e) = e { send!(ClientMsg::EntityStates(e)); }
             }
+        }
+    }
+}
+
+/// Whether this is for the server in our own program (or, as a bot, in the one that started us).
+fn to_own_game(hello: &ClientMsg) -> bool {
+    matches!(hello, ClientMsg::Hello { who, .. } if who.binding.kind == Binding::OWN_GAME)
+}
+
+/// The server's first binary frame, as it came and decoded.
+async fn first_frame(
+    source: &mut (
+             impl futures_util::Stream<Item = Result<Message, tokio_tungstenite::tungstenite::Error>>
+             + Unpin
+         ),
+) -> Result<
+    (
+        Result<ServerMsg, coop_protocol::CodecError>,
+        tokio_tungstenite::tungstenite::Bytes,
+    ),
+    String,
+> {
+    loop {
+        match source.next().await {
+            Some(Ok(Message::Binary(b))) => return Ok((decode::<ServerMsg>(&b), b)),
+            Some(Ok(Message::Close(_))) | None => {
+                return Err("server closed the connection".to_owned());
+            }
+            Some(Ok(_)) => {}
+            Some(Err(e)) => return Err(format!("connection error: {e}")),
         }
     }
 }
@@ -684,6 +871,32 @@ pub fn join_failure(raw: &str, url: &str) -> String {
     }
 }
 
+/// [`join_failure`] for a friend's world joined by code (`host`: whose, if known). The address of
+/// the tunnel is in neither.
+pub fn code_failure(raw: &str, host: &str) -> String {
+    use crate::logic::online::{Trouble, their, who, whose};
+    let r = raw.to_ascii_lowercase();
+    if raw == UNASKED {
+        format!(
+            "The game at the other end did not check who you are, so it may not be {}. You were \
+             not joined. Ask for the code again.",
+            whose(host)
+        )
+    } else if r.contains("timed out") {
+        Trouble::TimedOut.text(host)
+    } else if r.contains("protocol error") {
+        format!(
+            "{} game gives answers that make no sense. Try again in a moment.",
+            their(host)
+        )
+    } else {
+        format!(
+            "{} closed the connection. Try again in a moment.",
+            who(host)
+        )
+    }
+}
+
 /// What a player reads when a server refuses them for a different network version: which side
 /// has to update.
 pub fn version_refusal(server: u16, ours: u16) -> String {
@@ -739,6 +952,8 @@ mod tests {
             entities,
             events,
             unread: Default::default(),
+            heard: None,
+            thread: None,
             sim: RefCell::default(),
         };
         c.hand_over(Outgoing::State(PlayerState::default()));

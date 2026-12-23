@@ -10,8 +10,8 @@ use godot::classes::{
 use godot::global::HorizontalAlignment;
 use godot::prelude::*;
 
-use super::Game;
 use super::menus::Tab;
+use super::{Game, Session};
 use crate::logic::world_page::code_of;
 use crate::nodes::{glyphs, theme, ui};
 
@@ -91,13 +91,11 @@ impl Game {
         let mut first: Option<Gd<Button>> = None;
         type Item = (&'static str, fn(&mut Game));
         // Lost the connection to a server (and not rejected by it): offer to join again.
-        let dropped = self
-            .session
-            .as_ref()
-            .is_some_and(|s| s.server_url.is_some() && s.net.is_none());
+        let again = self.session.as_ref().and_then(Self::online_again);
+        let dropped = again.is_some();
         let mut items: Vec<Item> = vec![("Resume", |g| g.close_pause())];
-        if dropped {
-            items.push(("Reconnect", |g| g.pause_reconnect()));
+        if let Some(a) = again {
+            items.push((a.label(), |g| g.pause_reconnect()));
         }
         if !solo {
             items.push(("Party", |g| {
@@ -294,16 +292,15 @@ impl Game {
     /// Ends the offline session and joins the same server and world again (the character
     /// is saved in between, like returning to the title and joining).
     pub(super) fn pause_reconnect(&mut self) {
-        let Some((url, world)) = self
-            .session
-            .as_ref()
-            .and_then(|s| s.server_url.clone().map(|u| (u, s.world_typed.clone())))
-        else {
+        let Some(trip) = self.session.as_ref().and_then(Session::trip) else {
             return;
         };
-        godot_print!("[ui] reconnect to {url} world '{}'", code_of(&world));
+        godot_print!(
+            "[ui] reconnect to {trip:?} world '{}'",
+            code_of(&trip.world)
+        );
         self.close_pause();
-        self.reconnect = Some((url, world));
+        self.reconnect = Some(trip);
         self.rpg.quit_requested = true;
     }
 

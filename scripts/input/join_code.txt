@@ -1,0 +1,27 @@
+# Smoke stage "host-online", the guest: joins with the code (the stage puts its file where @CODE@
+# stands), with keys only.
+wait 1.5
+key Enter            # Play
+wait 0.7
+key Enter            # the character -> play menu
+wait 0.7
+key Down
+key Down
+wait 0.2
+focus
+key Enter            # Join with code
+waitfor Before you play with friends
+wait 0.3
+key Enter            # directly
+waitfor Codes look like
+wait 0.3
+check code_page
+typefile @CODE@
+wait 0.5
+key Enter            # join
+waitfor In Ada's world
+wait 0.5
+check guest_hud
+log in
+wait 4
+quit

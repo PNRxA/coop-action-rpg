@@ -182,10 +182,15 @@ crashes they notice (their standard input closes) and leave, as they do 5 s afte
 server, or after two hours. Their settings, saves and logs are in `devbots/` of the user folder,
 apart from yours, and are deleted with them. A bot takes about 10 % of a core (debug build).
 
-Bots need a server. Solo, `bots` prints the command lines to start one and the bots by hand;
+Bots need a server. In a world you host for friends they come in by your own door, as you do (what opens it is in their environment,
+`COOP_OWN_DOOR`). Solo, `bots` prints the command lines to start one and the bots by hand;
 `serve [port]` starts `coop-server` on this computer and joins it, if the program is next to the
 game (or in a folder `server` there), or built in `target/`. It stops when you quit; after a crash
 it stays, and the next `serve` joins it.
+
+`online` says how a world you host for friends stands ([HOST_ONLINE.md](HOST_ONLINE.md)) and does what the
+hosting window does: `online ban Bryn`, `online close`, `online stop`. It never prints the code; tests hand it
+on with `--host-code-file=PATH` and `--join-code-file=PATH`.
 
 Smoke stages: `dev-debug`, `dev-net`.
 
@@ -363,6 +368,7 @@ character gets up, a trial's lantern is set down.
 | `reconnect` | Drops the connection as if it broke and joins the same world again | local: only you |
 | `bots <n> [fight\|pilot\|monkey\|wander]` | Sets how many local bots play along in your zone (0: none). Each is another copy of the game without a window. fight: attacks and casts; pilot: plays like a person; monkey: random keys; wander: runs about. They need a server: solo, this prints how to start one. | local: only you |
 | `serve [port]` | Starts a server on this computer and joins it, if the server program is there | local: only you |
+| `online [do] [arg]` | Your world online for friends: how it stands, who is in, and what the hosting window can do. status; code: another one; remove NAME, ban NAME (and another code); close and open: for new guests; seats N; dev on\|off: whether the guests' developer commands count; retry; stop. It never prints the code. | local: only you |
 
 ### Console
 

@@ -79,8 +79,22 @@ pub(super) struct PartyWindow {
     /// (member, name, zone id, same zone)
     rows: Vec<(PlayerId, String, String, bool)>,
     buttons: Vec<Gd<godot::classes::Button>>,
+    /// What the buttons after the members' lead to.
+    more: Vec<More>,
     sel: usize,
 }
+
+/// Rows of the Party window below the members.
+#[derive(Clone, Copy)]
+enum More {
+    /// The World page.
+    World,
+    /// The window of a host.
+    Hosting,
+}
+
+/// Members in sight at once; more scroll.
+const PARTY_ROWS: usize = 8;
 
 #[derive(Default)]
 struct CoopTest {
@@ -111,6 +125,8 @@ pub(super) struct CoopSession {
     /// The World page (`game/world_page.rs`), in the same place.
     pub(super) world: Option<super::world_page::WorldWindow>,
     pub(super) world_test: super::world_page::WorldTest,
+    /// The window of a host, and the news of friends (`game/host_window.rs`).
+    pub(super) friends: super::host_window::Friends,
     channel: Option<Channel>,
     travel_cd: f32,
     /// Harmful statuses we put on enemies recently: entity -> (mask, time).
@@ -216,6 +232,7 @@ impl CoopSession {
             window: None,
             world: None,
             world_test: super::world_page::WorldTest::from_args(),
+            friends: Default::default(),
             channel: None,
             travel_cd: 0.0,
             my_status: HashMap::new(),
@@ -246,6 +263,7 @@ impl CoopSession {
     pub fn window_on_screen(&self) -> bool {
         self.window.is_some()
             || self.world.is_some()
+            || self.friends.window.is_some()
             || self.trade.window_open()
             || self.wheel.is_some()
             || self.channel.is_some()
@@ -255,6 +273,7 @@ impl CoopSession {
     /// Something of ours other than a trade is up (an invitation waits for it).
     pub fn window_busy(&self) -> bool {
         self.window.is_some()
+            || self.friends.window.is_some()
             || self.wheel.is_some()
             || self.channel.is_some()
             || self.wev.results_open()
@@ -274,6 +293,9 @@ impl CoopSession {
         if let Some(w) = self.world.take() {
             w.free();
         }
+        if let Some(w) = self.friends.window.take() {
+            w.free();
+        }
         if self.channel.take().is_some() {
             let hum = crate::logic::audio::ev::TRAVEL_HUM;
             audio::set_loop("travel_hum", hum, None, true);
@@ -285,6 +307,7 @@ impl CoopSession {
         self.wheel.is_some()
             || self.window.is_some()
             || self.world.is_some()
+            || self.friends.window.is_some()
             || self.trade.captures_input()
     }
 
@@ -390,6 +413,10 @@ impl Game {
         }
         if s.coop.world.is_some() {
             self.world_page_keys(s, dt);
+            return Some(MoveInput::default());
+        }
+        if s.coop.friends.window.is_some() {
+            self.host_window_keys(s);
             return Some(MoveInput::default());
         }
         if s.coop.window.is_some() {
@@ -593,6 +620,7 @@ impl Game {
         self.store_tick(s, dt);
         self.market_tick(s, dt);
         self.world_page_tick(s, dt);
+        self.friends_tick(s, dt);
     }
 
     /// Off-screen markers: party members in the zone (downed ones in red), live pings, and the
@@ -802,6 +830,8 @@ impl Game {
             l.set_custom_minimum_size(Vector2::new(236.0, 0.0));
             col.add_child(&l);
         }
+        let mut list = godot::classes::VBoxContainer::new_alloc();
+        list.add_theme_constant_override("separation", 3);
         for (i, (id, name, zone, same)) in rows.iter().enumerate() {
             let zone_name = super::travel::zone_label(s, zone);
             let level = s
@@ -856,13 +886,31 @@ impl Game {
             b.signals()
                 .mouse_entered()
                 .connect_other(&gd, move |g: &mut Self| g.party_window_hover(i));
-            col.add_child(&b);
+            list.add_child(&b);
             buttons.push(b);
         }
-        // Last: everybody who belongs to this world, also those who aren't here.
+        if rows.len() > PARTY_ROWS {
+            let mut scroll = godot::classes::ScrollContainer::new_alloc();
+            scroll
+                .set_horizontal_scroll_mode(godot::classes::scroll_container::ScrollMode::DISABLED);
+            scroll.set_follow_focus(true);
+            scroll.set_custom_minimum_size(Vector2::new(254.0, PARTY_ROWS as f32 * 27.0));
+            scroll.add_child(&list);
+            col.add_child(&scroll);
+        } else {
+            col.add_child(&list);
+        }
+        // Last: everybody who belongs to this world, also those who aren't here; and for a host
+        // the way in for friends.
+        let mut more = Vec::new();
         if Self::world_page_offered(s) {
-            let i = rows.len();
-            let mut b = crate::nodes::ui::button("World: who belongs here");
+            more.push((More::World, "World: who belongs here".to_owned()));
+        }
+        let hosting = self.host_row();
+        more.extend(hosting.map(|text| (More::Hosting, text)));
+        for (n, (_, text)) in more.iter().enumerate() {
+            let i = rows.len() + n;
+            let mut b = crate::nodes::ui::button(text);
             b.set_text_alignment(godot::global::HorizontalAlignment::LEFT);
             b.set_custom_minimum_size(Vector2::new(240.0, 18.0));
             b.signals()
@@ -901,11 +949,29 @@ impl Game {
             map: None,
             rows,
             buttons,
+            more: more.into_iter().map(|(m, _)| m).collect(),
             sel: 0,
         });
         Self::party_window_map(s);
         audio::play(crate::logic::audio::ev::INVENTORY_OPEN);
         godot_print!("[party] window opened ({} members)", s.zone.party.len());
+    }
+
+    /// The row of our world online says how it is now, not how it was when the window came up. (The
+    /// voice reads it again by itself if it is in focus.)
+    pub(super) fn party_window_look(&self, s: &mut Session) {
+        let Some(w) = &mut s.coop.window else { return };
+        let Some(n) = w.more.iter().position(|m| matches!(m, More::Hosting)) else {
+            return;
+        };
+        // (Our server can stop by itself: the feed says so.)
+        let text = self.host_row();
+        let text = text.as_deref().unwrap_or("Hosting: it has stopped");
+        if let Some(b) = w.buttons.get_mut(w.rows.len() + n)
+            && b.get_text() != text
+        {
+            b.set_text(text);
+        }
     }
 
     /// (Re)draws the map behind the list, the selected member's zone highlighted.
@@ -977,8 +1043,8 @@ impl Game {
         }
     }
 
-    /// Member `i` chosen (Enter / A / click): trade next to us, travel to another zone. The row
-    /// after the last member is the World page.
+    /// Member `i` chosen (Enter / A / click): trade next to us, travel to another zone. The rows
+    /// after the last member lead to other windows ([`More`]).
     fn party_window_pick(&mut self, i: usize) {
         let Some(mut s) = self.session.take() else {
             return;
@@ -988,7 +1054,10 @@ impl Game {
             && let Some(mut w) = s.coop.window.take()
         {
             w.root.queue_free();
-            self.world_page_open(&mut s, true);
+            match w.more.get(i - w.rows.len()) {
+                Some(More::Hosting) => self.host_window_open(&mut s),
+                _ => self.world_page_open(&mut s, true),
+            }
         }
         if let Some((who, _, _, same)) = row {
             if let Some(mut w) = s.coop.window.take() {

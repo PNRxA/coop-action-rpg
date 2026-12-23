@@ -14,6 +14,9 @@ use godot::prelude::*;
 
 use crate::logic::input_script::{Step, TAP_SECS, parse, shot_file};
 
+/// Seconds between two looks of a `waitfor` step.
+const WAIT_FOR_EVERY: f32 = 0.1;
+
 #[derive(GodotClass)]
 #[class(base = Node, init)]
 pub struct InputScript {
@@ -188,6 +191,28 @@ impl InputScript {
                 godot_print!("[input] axis {a:?} to {v}");
                 axis_event(a, v);
             }
+            Step::TypeFile(path) => {
+                // (It may hold a join code, which is in no log.)
+                let text = std::fs::read_to_string(&path).unwrap_or_default();
+                godot_print!(
+                    "[input] type what is in {path}: {} letters",
+                    text.trim().len()
+                );
+                self.typing = text.trim().chars().collect();
+            }
+            Step::WaitFor(text, secs) => {
+                if self.shows(&text) {
+                    godot_print!("[input] there: '{text}'");
+                } else if secs <= 0.0 {
+                    godot_error!("[input] '{text}' never came");
+                } else {
+                    // (Looked for again soon, as the same step.)
+                    let left = secs - WAIT_FOR_EVERY;
+                    self.next -= 1;
+                    self.steps[self.next] = Step::WaitFor(text, left);
+                    self.wait = f64::from(WAIT_FOR_EVERY);
+                }
+            }
             Step::Type(text) => {
                 godot_print!("[input] type '{text}'");
                 self.typing = text.chars().collect();
@@ -209,7 +234,7 @@ impl InputScript {
                             "[input] focus: {} ({}) '{}'",
                             c.get_path(),
                             c.get_class(),
-                            text
+                            super::notices::masked(&text)
                         );
                     }
                     None => godot_print!("[input] focus: none"),
@@ -287,6 +312,13 @@ impl InputScript {
                 }
                 None => godot_print!("[input] clickon '{text}': nothing visible shows that text"),
             },
+            Step::MouseOn(text) => match self.find_control(&text) {
+                Some((path, at)) => {
+                    godot_print!("[input] mouseon '{text}': {path} at {at:?}");
+                    self.mouse_move(at);
+                }
+                None => godot_print!("[input] mouseon '{text}': nothing visible shows that text"),
+            },
             Step::Wheel(n) => {
                 godot_print!("[input] wheel {n}");
                 let b = if n < 0 {
@@ -358,6 +390,15 @@ impl InputScript {
 
     /// The middle (view coordinates) of the first visible control whose `text` is `text`.
     fn find_control(&self, text: &str) -> Option<(String, Vector2)> {
+        self.find_shown(|t| t.trim() == text)
+    }
+
+    /// Whether some visible control has `text` in its words.
+    fn shows(&self, text: &str) -> bool {
+        self.find_shown(|t| t.contains(text)).is_some()
+    }
+
+    fn find_shown(&self, fits: impl Fn(&str) -> bool) -> Option<(String, Vector2)> {
         let root = self.base().get_tree().get_root();
         let mut stack: Vec<Gd<Node>> = vec![root.upcast()];
         while let Some(n) = stack.pop() {
@@ -371,7 +412,7 @@ impl InputScript {
                 continue;
             }
             let t = c.get("text").try_to::<GString>().map(|s| s.to_string());
-            if t.is_ok_and(|t| t.trim() == text) {
+            if t.is_ok_and(|t| fits(&t)) {
                 let r = c.get_global_rect();
                 return Some((c.get_path().to_string(), r.center()));
             }

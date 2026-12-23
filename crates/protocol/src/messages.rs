@@ -877,6 +877,12 @@ pub enum RejectReason {
     NewWorlds,
     /// `Identity::binding` isn't what this way into the server takes (`secure.rs`).
     WrongWay,
+    // ---- After protocol v26: worlds hosted from inside the game ----
+    /// As many guests are in the hosted world as its host lets in.
+    ServerFull,
+    /// The host has removed this player. Also comes in the middle of a session (with a tag, like
+    /// everything then), right before the server closes the connection.
+    Removed,
 }
 
 /// Client → server.
@@ -944,6 +950,11 @@ pub enum ClientMsg {
     /// `Hello`: that says what was typed for the server at that address, which may have led us on
     /// to this one. Answered with a new `ServerMsg::WorldPage`.
     LockWorld { password: WorldPassword },
+    // ---- After protocol v26: worlds hosted from inside the game ----
+    /// Which world is here? May come once, before the `Hello`, from somebody who has only a join
+    /// code. Answered without a tag by `ServerMsg::TheWorld`; the `Hello` follows on the same
+    /// connection. (Like the `Hello`, never moves and has the version first: `hello_version`.)
+    WhichWorld { version: u16 },
 }
 
 /// Server → client.
@@ -1041,6 +1052,13 @@ pub enum ServerMsg {
     /// Newest first.
     ChestLog {
         lines: Vec<ChestLine>,
+    },
+    // ---- After protocol v26: worlds hosted from inside the game ----
+    /// Answer to `ClientMsg::WhichWorld`. `code`: the only world here, or empty if there are many
+    /// and the player has to name one. `host`: the name of whoever hosts it, or empty.
+    TheWorld {
+        code: String,
+        host: String,
     },
 }
 

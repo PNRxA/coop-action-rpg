@@ -53,7 +53,7 @@ has been (stage `bounty-board`).
   distance). Markers sit on a dark plate edged in their colour, are measured with the font's
   metrics (always fully on screen) and stack instead of overlapping.
 - Long names are cut to fit (`~`): party rows show `Name C12` (Combat level) and the bearing;
-  the top-right line cuts the world code to 12 characters.
+  the top-right line cuts the world code, or the name of the friend whose world it is, to 12 characters.
 
 ## Companions
 
@@ -270,7 +270,7 @@ somebody alone only for zones they have been to. Alone in the tutorial, none sta
 - The world is built after the server's `Welcome` (`nodes/game/joining.rs`); until then the player sees
   "Connecting..." with a way out. So nobody plays, or earns anything, in a world that is then taken
   away. Refused, unknown name, no address, silence (10 s from the first try to the welcome,
-  `net::CONNECT_TIMEOUT`), closed early, another version: back to the connect screen with what went
+  `net::CONNECT_TIMEOUT`), closed early, another version: back to the page one set out from (`game/play_menu.rs`) with what went
   wrong and what to try (`net::join_failure`), the address and world code kept, and *Play solo
   instead* with the same character. `--connect=` does the same. A cancelled attempt never says hello.
 - A connection lost in play goes on solo in the same world at once, with a message.
@@ -279,6 +279,11 @@ somebody alone only for zones they have been to. Alone in the tutorial, none sta
   Only a refusal (the server was updated meanwhile) leads to the connect screen.
 
 Smoke stages: `join-fails`, `version-mismatch`, `reconnect`.
+
+**With a code** ([HOST_ONLINE.md](HOST_ONLINE.md)): a world hosted from inside a game. The same rules, but the texts name whose world it is, the pause
+menu offers what still makes sense (*Reconnect*, *Join again*, *Host again*, or nothing after being removed), and "NAME joined your world" is said in every zone. Host and
+guest learn of each other in the host's window and the HUD's corner. Code: `game/play_menu.rs`, `game/host_window.rs`, `game/online.rs`. Smoke stages: `host-online`,
+`join-code-fails`, `remove-guest`, `host-quits`, `relayed`, `lily-away`, `lily-hangs`, `full-party`, `host-retry`, `code-many-worlds`, `online-unset`.
 
 ## Late join
 

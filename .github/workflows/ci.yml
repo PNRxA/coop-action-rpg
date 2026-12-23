@@ -55,12 +55,25 @@ jobs:
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
           key: checks
+      # Here too, not only when packaging: a new crate may have a licence nobody has allowed yet.
+      - name: Licences of all crates
+        run: |
+          python3 scripts/test_third_party.py
+          python3 scripts/third_party.py check
       - name: fmt
         run: cargo fmt --all --check
       - name: clippy
         run: cargo clippy --workspace --all-targets -- -D warnings
       - name: test
         run: cargo test --workspace
+      # The dedicated server that can be joined by a code: a feature the steps above leave out.
+      # (`--workspace` with these targets only: the crates it needs are then the ones built above.)
+      - name: The server with the feature "lilypad"
+        env:
+          ONLY: --workspace --features coop-server/lilypad-tests --bin coop-server --test by_code
+        run: |
+          cargo clippy $ONLY -- -D warnings
+          cargo test $ONLY
 
   art:
     name: art (verify, reproduce)
@@ -118,7 +131,8 @@ jobs:
           restore-keys: godot-import-${{ env.GODOT_VERSION }}-
 
       - name: Build the extension and the server
-        run: cargo build -p coop-client -p coop-server
+        # (And an online server for the stages about hosting; the server with a way to be joined by a code.)
+        run: cargo build -p coop-client -p coop-server --features coop-server/lilypad && cargo build -p coop-client --example lily_server
       # Two stages of the full suite (coop-crowd, elite-session) want it; the core ones don't.
       - name: Build the crowd benchmark
         if: ${{ !inputs.called && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') }}

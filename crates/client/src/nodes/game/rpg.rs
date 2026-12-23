@@ -468,7 +468,7 @@ impl Game {
             name: c.name.clone(),
             title: c.title_text().map(str::to_owned),
             zone: s.zone.zone().name.clone(),
-            net: Self::net_line(s),
+            net: self.net_line(s),
             hp: p.hp,
             max_hp: p.max_hp,
             level: crate::logic::social::shown_level(c),

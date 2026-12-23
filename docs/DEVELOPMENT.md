@@ -60,6 +60,10 @@ that).
 | `--customise` | Open the character creator. |
 | `--profile=alt` | Separate saves and settings (`characters_alt/`, `settings_alt.json`). |
 | `--zone=glimmer_hall` | Start in a given zone. |
+| `--host-online` | Host our world for friends at once ([HOST_ONLINE.md](HOST_ONLINE.md)). Needs a Lilypad server, see [below](#hosting-online-on-one-computer). |
+| `--join-code=CODE` | Join a friend's world at once. (`--world=CODE` names the world if the server has many.) |
+| `--join-code-file=PATH` | The same with the code in this file, as soon as it is there (two minutes at most). |
+| `--host-code-file=PATH` | With `--host-online`: writes the code there, and every new one. The code is never logged, so this is how tests hand it on. |
 | `--no-access-step` | A fresh profile goes straight to the title, without the accessibility step ([SETTINGS.md](SETTINGS.md#access)). Give it to every script that starts at the title; `scripts/smoke.sh` does. |
 
 ### Bots and self-tests
@@ -127,6 +131,24 @@ that).
 | `--perf-harness=NAME` `--perf-warmup=N` `--perf-frames=N` `--perf-out=FILE` `--perf-quit` | Perf harness: per-system timing on, after N warm-up frames record N frames, print `[perf-summary] {json}` ([PERFORMANCE.md](PERFORMANCE.md)). |
 | `--perf-overlay` (or F3 in game) `--perf-soak=SECS` `--perf-shot=FILE` | The debug overlay; `[perf-soak]` memory / node lines every SECS; a screenshot when the harness finishes. |
 
+### Hosting online on one computer
+
+Builds made at home know no Lilypad server, and tests must never ask a real one. Start one here:
+
+```sh
+cargo build -p coop-client && cargo build -p coop-client --example lily_server
+rm -f /tmp/lily/address /tmp/lily/code                             # those of the last time lead nowhere
+target/debug/examples/lily_server /tmp/lily &                      # writes its address to /tmp/lily/address
+until [ -s /tmp/lily/address ]; do sleep 0.2; done
+export LILYPAD_SERVER=$(cat /tmp/lily/address)
+godot --path godot -- --profile=ada --name=Ada --host-online --host-code-file=/tmp/lily/code &
+godot --path godot -- --profile=bryn --name=Bryn --join-code-file=/tmp/lily/code
+```
+
+In play the console command `online` ([DEVTOOLS.md](DEVTOOLS.md)) says how it stands. `crates/client/tests/online.rs` has the Rust
+tests: our server, real tunnels and the game's client over such a server in the test's process. Don't reload the extension
+in the editor while hosting: Lilypad keeps it loaded until the process ends.
+
 ### Test hooks
 
 | Flag | Effect |
@@ -186,6 +208,12 @@ just levels    # cargo run -p coop-client --bin validate-levels: zone files + ex
 just smoke     # GODOT=/path/to/godot ./scripts/smoke.sh
 ```
 
+The dedicated server that can be joined by a code ([HOSTING.md](HOSTING.md#5-friends-join-by-a-code)) is the
+cargo feature `lilypad` of `coop-server` (`crates/server/src/by_code.rs`). It is off by default; of the above only
+`smoke.sh` builds it. `cargo test -p coop-server --features lilypad-tests` does, and runs `tests/by_code.rs`: the
+binary with a real Lilypad server on 127.0.0.1. (`lilypad-tests` adds only that server; a dev-dependency can't
+be optional.) Afterwards `target/debug/coop-server` is the one with the feature, until the next `cargo build`.
+
 `scripts/smoke.sh` is a runner of named, independent end-to-end stages (headless Godot
 clients, against a real relay server where a stage needs one):
 
@@ -206,6 +234,10 @@ own process groups. A stage that overruns its timeout is stopped; a failing stag
 reason and the tail of its logs. `--shard=I/N` splits a suite over runners (CI nightly);
 `SMOKE_LOGS=dir` keeps logs in a chosen place.
 
+Stages about hosting online start an online server of their own (`examples/lily_server.rs`, on 127.0.0.1) and give its address to
+their clients; every other stage has `LILYPAD_SERVER=off`. With `--no-build` build it first: `cargo build -p coop-client --example lily_server`; the stage
+`code-many-worlds` needs the server with its feature: `cargo build -p coop-client -p coop-server --features coop-server/lilypad`.
+
 Pacing: single-client stages run with Godot's `--fixed-fps 60` (every frame is exactly 1/60 s
 of game time, as fast as the CPU allows), so frame budgets mean the same game time on an idle
 or a busy machine. Stages with a server stay real time and wait on log events, not fixed
@@ -215,7 +247,8 @@ Play-testing with real input: `--input-script=<file>` (`logic/input_script.rs`) 
 gamepad-button, axis, mouse (move, click, click a control by its text, wheel) and text events
 through Godot's input pipeline and can take screenshots,
 log the focused control or the game's state (`state`: player, swings, open screen and developer
-tool), switch window modes and log window sizes. `scripts/input/*.txt` are
+tool), wait until something is on screen (`waitfor TEXT`: better than a fixed wait where a network or another
+player is waited for), switch window modes and log window sizes. `scripts/input/*.txt` are
 the scripts the smoke stages use; run one windowed under `xvfb-run -a godot
 --rendering-driver opengl3 --path godot -- --input-script=... --input-shots=/tmp/shots`.
 
@@ -285,7 +318,7 @@ the idle caps, and fails if a number leaves the bounds in the `sim` block of
 ## CI and downloadable builds
 
 - `.github/workflows/ci.yml` (pushes to `main` and pull requests, docs-only changes skipped):
-  fmt, clippy and tests, and in parallel the `core` smoke stages; nightly and on manual runs the
+  licences of all crates ([below](#licences-of-others)), fmt, clippy and tests (then the server's feature `lilypad`), and in parallel the `core` smoke stages; nightly and on manual runs the
   full smoke suite in two shards. The Godot binary and import cache are cached.
 - `.github/workflows/build.yml` (every push to `main`, manual runs and `v*` tags): builds the
   release extension and `coop-server` natively on Linux and Windows, and on tags and manual runs
@@ -293,7 +326,16 @@ the idle caps, and fails if a number leaves the bounds in the `sim` block of
   every platform from Linux, smoke-tests the exported Linux build (smoke stage `export`), and
   uploads `coop-action-rpg-<platform>.zip` and `coop-server-<platform>.zip` as artifacts. Tags and
   manual runs also run the tests (`ci.yml`, as on a push) and check the zips. Platforms:
-  `linux-x86_64`, `windows-x86_64`, `macos-universal`. Nothing is signed.
+  `linux-x86_64`, `windows-x86_64`, `macos-universal`. Nothing is signed. The least macOS is 11.0 for both
+  processors: `MACOSX_DEPLOYMENT_TARGET` there and `min_macos_version_*` in the export preset.
+
+**The online server's address** (hosting from inside the game, [HOST_ONLINE.md](HOST_ONLINE.md#the-address-of-the-lilypad-server))
+is compiled into the packaged game from `LILYPAD_SERVER`. `build.yml` takes the repository variable of that name (*Settings*,
+*Secrets and variables*, *Actions*, *Variables*), else the address written there: the only place in the
+repository where it may stand (`scripts/test_release.py` checks that). It has to be `HOST:PORT/KEY`, or the build fails; only
+the step that compiles the game's library gets it, the server's does not. Changed, it reaches players with the next
+release. A build made at home has no address unless you set the variable for `cargo build`.
+`scripts/smoke.sh` sets `LILYPAD_SERVER=off` for every stage, so no test asks a real server, not even with a packaged build.
 
 ## Releasing
 
@@ -345,10 +387,24 @@ GODOT=/path/to/godot scripts/export.sh linux-x86_64   # -> dist/coop-action-rpg-
 Exporting copies the extension library for the target platform from `target/release`, so build
 that platform's library first (Windows: `coop_client.dll`; macOS: a universal
 `libcoop_client.dylib` made with `lipo`). Data files read at runtime (`*.json`,
-`levels/*.zone`) are in the presets' include filter. Logs go to `dist/logs/`. The text file
-shipped next to the game is `scripts/dist-readme.txt`.
+`levels/*.zone`) are in the presets' include filter. Logs go to `dist/logs/`. The text files
+shipped next to the game are `scripts/dist-readme.txt` and `THIRD_PARTY.txt`.
 
 The relay server Docker image: `just docker`, or `docker compose up -d` ([HOSTING.md](HOSTING.md)).
+
+## Licences of others
+
+Every package has a `THIRD_PARTY.txt` with the licence texts of what is in it: all Rust crates of that platform, Rust's
+standard library and, for the game, Godot with its fonts and libraries (in the `.app` too, under `Contents/Resources`).
+`scripts/third_party.py` makes it from `cargo metadata`, the crates' own files, the Rust toolchain and the Godot program;
+`export.sh` and `build.yml` run it. Our art and sound need no notice.
+
+`python3 scripts/third_party.py check` looks at all packages and platforms without making anything. CI runs it on every push, so
+a new crate can fail there:
+
+- *"is not allowed"*: read the licence. If its terms let us ship it and the text is all it wants, add it to `ALLOWED`; else don't use the crate.
+- *"has no file with that licence's text"*: the crate was published without it. Take the file from its repository into
+  `scripts/licences/` and name it in `FROM_REPOSITORY`. (Apache-2.0 and MPL-2.0 are the same for everybody and there already.)
 
 ## Art and audio
 

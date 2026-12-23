@@ -22,6 +22,7 @@ use crate::logic::dev::bots::{
 use crate::logic::dev::netsim::{Conditions, MAX_LOSS, MAX_MS};
 use crate::logic::dev::registry::{opt, req};
 use crate::logic::dev::{Args, Kind, Section, Spec};
+use crate::logic::online::Trip;
 use crate::net::{NetEvent, conditions, set_conditions};
 use crate::nodes::game::{DEFAULT_SERVER, Game, Session};
 use crate::nodes::now_secs;
@@ -68,6 +69,19 @@ pub(super) const COMMANDS: &[Command] = &[
             .harmless(),
         serve,
     ),
+    Command::game(
+        Spec::new("online", Section::Network, "Your world online for friends: how it stands, who is in, and what the hosting window can do")
+            .args(&[opt("do", Kind::Word(ONLINE)), opt("arg", Kind::Text)])
+            .harmless()
+            .anywhere()
+            .more("status; code: another one; remove NAME, ban NAME (and another code); close and open: for new guests; seats N; dev on|off: whether the guests' developer commands count; retry; stop. It never prints the code.")
+            .examples(&["online", "online remove Bryn", "online stop"]),
+        online_cmd,
+    ),
+];
+
+const ONLINE: &[&str] = &[
+    "status", "code", "remove", "ban", "close", "open", "seats", "dev", "retry", "stop",
 ];
 
 pub(super) fn view(g: &Game, v: &mut crate::logic::dev::menu::View) {
@@ -186,7 +200,7 @@ fn online(s: &Session, what: &str) -> Result<(), String> {
     if s.net.is_some() {
         return Ok(());
     }
-    Err(if s.server_url.is_some() {
+    Err(if s.online.target.is_some() {
         format!("{what}: the connection is already gone (`reconnect` joins again)")
     } else {
         format!("{what}: you play solo, there is no connection")
@@ -230,16 +244,95 @@ fn reconnect(g: &mut Game, _: &Args) -> Out {
     let Some(mut s) = g.session.take() else {
         return Err("reconnect: needs a running game".into());
     };
-    let url = s.server_url.clone();
+    let target = s.online.target.clone();
     if s.net.is_some() {
         g.dev_drop_connection(&mut s);
     }
     g.session = Some(s);
-    let Some(url) = url else {
+    let Some(target) = target else {
         return Err("reconnect: you play solo, there is no server to join again".into());
     };
     g.pause_reconnect();
-    say(format!("joining {url} again"))
+    say(format!("joining {} again", target.log()))
+}
+
+fn online_cmd(g: &mut Game, a: &Args) -> Out {
+    let what = a.str("do").unwrap_or("status").to_owned();
+    let arg = a.str("arg").unwrap_or_default().to_owned();
+    let Some(view) = g.online_view() else {
+        let s = g.session.as_ref();
+        let mut out = vec!["online: you host nothing".to_owned()];
+        if let Some((route, ping)) = g.online_route() {
+            out.push(format!(
+                "friend: {}, {} ms",
+                route.label(),
+                ping.as_millis()
+            ));
+        }
+        out.extend(s.and_then(Game::online_silence));
+        out.extend(g.online_failed().map(|f| {
+            format!(
+                "last: {:?} (asks for a world: {}, can't keep: {})",
+                f.trip, f.asks_world, f.cant_keep
+            )
+        }));
+        return Ok(out);
+    };
+    let row = |name: &str| {
+        let r = view.rows.iter().find(|r| r.name() == name).cloned();
+        r.ok_or_else(|| format!("online: nobody here is called `{name}`"))
+    };
+    match what.as_str() {
+        "code" => match g.online_new_code() {
+            Ok(()) => say("online: another code is on its way"),
+            Err(t) => Err(format!("online: {}", t.text(""))),
+        },
+        "remove" | "ban" => {
+            let row = row(&arg)?;
+            let done = g.online_remove(&row, what == "ban");
+            say(done.map_or_else(String::new, |d| d.text(&arg, false)))
+        }
+        "close" | "open" => {
+            g.online_set_open(what == "open");
+            say(format!("online: {what} for new guests"))
+        }
+        "seats" => {
+            let n = arg.parse().map_err(|_| "online: how many seats?")?;
+            let in_play = g.session.as_ref().is_some_and(|s| s.my_id.is_some());
+            if g.online_set_seats(n, in_play) {
+                say(format!("online: {n} seats"))
+            } else {
+                Err("online: not while somebody is in".into())
+            }
+        }
+        "dev" => {
+            g.online_allow_dev(arg == "on");
+            say(format!("online: developer commands of guests: {arg}"))
+        }
+        "retry" => {
+            g.online_retry();
+            say("online: trying again")
+        }
+        "stop" => {
+            g.online_stop();
+            say("online: your world is closed")
+        }
+        _ => {
+            let mut out = vec![format!(
+                "online: {} code: {}, {} seats, kept: {}, guests' developer commands: {}",
+                view.line.text(view.open),
+                if view.code.is_some() { "there" } else { "none" },
+                view.seats,
+                view.kept,
+                view.dev
+            )];
+            for r in &view.rows {
+                let route = r.route.map_or("-", |r| r.label());
+                out.push(format!("{}: {route}, {} ms", r.name(), r.ping.as_millis()));
+            }
+            Ok(out)
+        }
+    }
 }
 
 /// How to start this game once more.
@@ -285,6 +378,12 @@ fn solo_help(l: &Launch, plan: &Plan, n: u32) -> Vec<String> {
 
 fn bots_cmd(g: &mut Game, a: &Args) -> Out {
     let n = a.int("n").unwrap_or(0) as u32;
+    let target = g.session.as_ref().and_then(|s| s.online.target.as_ref());
+    let way = target.map(|t| g.online_url_for_bots(t));
+    // (Into our own hosted world only with this.)
+    let own_way = target
+        .and_then(|t| g.online_way_in(t))
+        .and_then(|(_, way)| crate::host::own_way_to_env(&way));
     let b = &mut g.dev.net.bots;
     if n == 0 {
         let had = b.list.len();
@@ -305,12 +404,16 @@ fn bots_cmd(g: &mut Game, a: &Args) -> Out {
         return Err("bots: needs a running game".into());
     };
     let l = launch();
+    let url = match way {
+        None => DEFAULT_SERVER.to_owned(),
+        Some(Some(url)) => url,
+        Some(None) => {
+            return Err("bots: not into a friend's world, nor into one that is gone".into());
+        }
+    };
     let plan = Plan {
-        url: s
-            .server_url
-            .clone()
-            .unwrap_or_else(|| DEFAULT_SERVER.to_owned()),
-        world: if s.server_url.is_some() {
+        url,
+        world: if s.online.target.is_some() {
             // (With its password: the bots need it too.)
             s.world_typed.clone()
         } else {
@@ -322,7 +425,7 @@ fn bots_cmd(g: &mut Game, a: &Args) -> Out {
         level: g.character.combat_level(),
     };
     if s.net.is_none() {
-        if s.server_url.is_some() {
+        if s.online.target.is_some() {
             return Err("bots: the connection is gone, `reconnect` first".into());
         }
         return Ok(solo_help(&l, &plan, n));
@@ -338,8 +441,8 @@ fn bots_cmd(g: &mut Game, a: &Args) -> Out {
         let i = (1..=MAX_BOTS)
             .find(|i| b.list.iter().all(|x| x.n != *i))
             .unwrap_or(MAX_BOTS);
-        let child =
-            start_bot(&l, &plan, i, &b.dir).map_err(|e| format!("bots: could not start: {e}"))?;
+        let child = start_bot(&l, &plan, i, &b.dir, own_way.as_deref())
+            .map_err(|e| format!("bots: could not start: {e}"))?;
         out.push(format!(
             "{} starts (process {}, {}) and joins in {}",
             bot_name(i),
@@ -355,7 +458,13 @@ fn bots_cmd(g: &mut Game, a: &Args) -> Out {
     Ok(out)
 }
 
-fn start_bot(l: &Launch, plan: &Plan, n: u32, dir: &Path) -> std::io::Result<Child> {
+fn start_bot(
+    l: &Launch,
+    plan: &Plan,
+    n: u32,
+    dir: &Path,
+    own_way: Option<&str>,
+) -> std::io::Result<Child> {
     let home = dir.join(format!("bot{n}"));
     std::fs::create_dir_all(&home)?;
     let log = dir.join(format!("bot{n}.log"));
@@ -370,6 +479,9 @@ fn start_bot(l: &Launch, plan: &Plan, n: u32, dir: &Path) -> std::io::Result<Chi
         .stderr(Stdio::null());
     if cfg!(target_os = "macos") {
         c.env("HOME", &home);
+    }
+    if let Some(way) = own_way {
+        c.env(crate::host::OWN_DOOR_ENV, way);
     }
     c.spawn()
 }
@@ -432,7 +544,7 @@ fn serve(g: &mut Game, a: &Args) -> Out {
     out.push(format!("joining {url}"));
     // As the pause menu's Reconnect does: end this session (saved), start the next.
     g.close_pause();
-    g.reconnect = Some((url, g.last_world.clone()));
+    g.reconnect = Some(Trip::to_address(url, g.last_world.clone()));
     g.rpg.quit_requested = true;
     Ok(out)
 }

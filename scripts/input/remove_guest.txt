@@ -1,0 +1,44 @@
+# Smoke stage "remove-guest", the host: removes Bryn and changes the code, then closes the world,
+# with keys and the mouse. (Started with --host-online; the stage says when by who is in.)
+waitfor Friends can join with
+key P
+waitfor Friends join with
+wait 0.3
+key Down
+key Down
+key Down
+key Down
+wait 0.2
+key Enter
+waitfor Hosting online
+waitfor Cass
+wait 0.6
+focus
+key Down             # the first Remove: Bryn's, who came first
+wait 0.2
+focus
+key Enter
+waitfor Remove Bryn?
+wait 0.3
+check remove_question
+focus                # Cancel
+key Down
+wait 0.2
+focus
+key Enter            # Remove and change the code
+waitfor The code is new: tell the others.
+wait 0.3
+check removed
+log removed Bryn
+# (Pressed while somebody comes in, which makes the window anew: the click still counts.)
+mouseon Close to new guests
+wait 0.1
+mousedown
+waitfor Dee joined
+wait 0.6
+mouseup
+waitfor Nobody new comes in.
+wait 0.3
+check closed
+log closed
+wait 600

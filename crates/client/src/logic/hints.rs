@@ -274,7 +274,45 @@ pub const HINTS: &[Hint] = &[
         "Instrument in hand, {music_beat} sets a beat for everyone here. You hear each other a bar later, in time. Without it, play freely.",
         true,
     ),
+    h(
+        "host_online",
+        WITH_FRIENDS,
+        "Host online",
+        "Play, Host online: your computer runs the world while you play. Give friends the code from the Party window ({party}). It is new every time.",
+        false,
+    ),
+    h(
+        "join_code",
+        WITH_FRIENDS,
+        "Join with code",
+        "Play, Join with code: type or paste what your friend sees. Your character comes along, with its level, bag and quests.",
+        false,
+    ),
+    h(
+        "host_goods",
+        WITH_FRIENDS,
+        "What stays with the host",
+        "Chest, market, gifts and coins from sales rest on the host's computer. Nothing is lost, but you reach it only while they host.",
+        false,
+    ),
+    h(
+        "host_remove",
+        WITH_FRIENDS,
+        "Who may come in",
+        "Whoever has the code. The host can remove somebody, change the code, or close the world to new guests: {party}, last row.",
+        false,
+    ),
+    h(
+        "ip_address",
+        WITH_FRIENDS,
+        "Your IP address",
+        "Host and guests can see each other's. Settings, Gameplay, Hide my IP address: all goes through the online server then, which is slower.",
+        false,
+    ),
 ];
+
+/// The topic about hosting and joining with a code: only there if the game can do that.
+pub const WITH_FRIENDS: &str = "With friends";
 
 /// The hint with this id.
 pub fn hint(id: &str) -> Option<&'static Hint> {

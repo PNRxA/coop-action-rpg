@@ -59,6 +59,9 @@
 //! - The server reads the version before anything else; a refusal for it, or for the binding, comes
 //!   instead of step 2 and has no tag. So does whatever a client without a key gets: it joins
 //!   without steps 2 to 4, without tags, as nobody in particular.
+//! - Before frame 1 a client that has only a join code may ask once which world is here (`WhichWorld`,
+//!   answered by `TheWorld`). Neither frame has a tag, is counted or is in T: whatever code the client
+//!   then says stands in its `Hello`, and the world proves its key as always.
 //! - A `key` with `session` all zero is refused (no tag: instead of step 2). A signature is checked
 //!   with `verify_strict`; the refusal of a wrong one has a tag. Only for an Xc that makes Z all
 //!   zero is there a refusal after step 3 without one: there is no key to make it with, and no
@@ -109,6 +112,8 @@ impl Binding {
     pub const JOIN_CODE: u8 = 1;
     /// Through a tunnel that ends at the host with this key.
     pub const TUNNEL_HOST_KEY: u8 = 2;
+    /// From the very program the server runs in: a secret it has made for this start.
+    pub const OWN_GAME: u8 = 3;
 
     pub fn none() -> Self {
         Self::default()
@@ -121,7 +126,11 @@ impl Binding {
 
     /// Whether a listener that expects `self` takes a player who came by `theirs`.
     pub fn accepts(&self, theirs: &Binding) -> bool {
-        self.is_sound() && theirs.is_sound() && self == theirs
+        let same = self.kind == theirs.kind && self.bytes.len() == theirs.bytes.len();
+        // (Every byte is looked at: how long it takes says nothing about a secret one.)
+        let differ = self.bytes.iter().zip(&theirs.bytes);
+        let differ = differ.fold(0, |d, (a, b)| std::hint::black_box(d | (a ^ b)));
+        self.is_sound() && theirs.is_sound() && same && differ == 0
     }
 }
 
@@ -734,6 +743,11 @@ mod tests {
         assert!(b(2, 32).accepts(&b(2, 32)));
         for other in [b(0, 0), b(1, 32), b(2, 31), b(200, 32)] {
             assert!(!b(2, 32).accepts(&other), "{other:?}");
+        }
+        for at in [0, 31] {
+            let mut near = b(2, 32);
+            near.bytes[at] ^= 1;
+            assert!(!b(2, 32).accepts(&near), "byte {at}");
         }
         assert!(b(1, MAX_BINDING).accepts(&b(1, MAX_BINDING)));
         assert!(!b(1, MAX_BINDING + 1).accepts(&b(1, MAX_BINDING + 1)));

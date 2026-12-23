@@ -355,9 +355,23 @@ fn from_json<T: Record>(bytes: &[u8]) -> Parsed<T> {
     }
 }
 
+/// [`Store::open`] failed because another server has this folder open. (In the error it returns:
+/// `e.downcast_ref::<InUse>()`.)
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct InUse(pub PathBuf);
+
+impl std::fmt::Display for InUse {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let dir = self.0.display();
+        write!(f, "another server is using the data folder {dir}")
+    }
+}
+
+impl std::error::Error for InUse {}
+
 impl Store {
     /// Opens (or makes) the data folder and starts the writer. Fails when the folder can't be
-    /// written to or another server is using it.
+    /// written to or another server is using it ([`InUse`]).
     pub fn open(cfg: Config) -> anyhow::Result<Self> {
         let dir = &cfg.dir;
         disk::make_dir(&dir.join("worlds"))
@@ -371,7 +385,7 @@ impl Store {
         match lock.try_lock() {
             Ok(()) => {}
             Err(std::fs::TryLockError::WouldBlock) => {
-                anyhow::bail!("another server is using the data folder {}", dir.display())
+                anyhow::bail!(InUse(dir.clone()))
             }
             // (Some network file systems have no locks.)
             Err(std::fs::TryLockError::Error(e)) => warn!("can't lock the data folder: {e}"),
@@ -455,6 +469,11 @@ impl Store {
     /// Who hears about finished writes (from the writer's thread).
     pub fn on_written(&self, f: impl Fn(Written) + Send + Sync + 'static) {
         *self.shared.report.lock().unwrap_or_else(|e| e.into_inner()) = Some(Box::new(f));
+    }
+
+    /// The data folder.
+    pub fn dir(&self) -> &Path {
+        &self.cfg.dir
     }
 
     fn world_dir(&self, code: &str) -> PathBuf {
