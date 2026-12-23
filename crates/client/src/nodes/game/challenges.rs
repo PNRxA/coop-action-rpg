@@ -667,6 +667,8 @@ impl Game {
                 if !self.econ_save() {
                     // Not on disk: a restart would pay it again.
                     self.rpg.econ.restore(was.0);
+                    // (What else was new in it is written later: the failed try forgot that.)
+                    self.econ_mark_dirty();
                     self.character = was.1;
                     godot_warn!("[challenge] held {slot}: the account was not saved");
                     s.rpg
@@ -1194,6 +1196,7 @@ impl Game {
         })?;
         if !self.econ_save() {
             self.rpg.econ.restore(was.0);
+            self.econ_mark_dirty();
             self.character = was.1;
             godot_warn!("[challenge] not bought {key}: the account was not saved");
             return Err("Can't: your account could not be saved".to_owned());

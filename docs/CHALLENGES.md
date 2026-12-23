@@ -160,6 +160,9 @@ What `logic/exploits.rs` holds the pay to, at Combat 1, 10, 25 and 50:
 | A day's three, coins and average materials sold | at most half of the bounties' coins and materials |
 | A week's three, coins | at most three bounties |
 | A week's three, the dearest materials sold | at most half of three bounties' coins |
+| The same, sold by the friend who haggles best | at most three bounties' coins |
+| Goods passed round (market, chest, gifts, stash, Pell) | move no challenge; what a "bring N" bounty took is gone |
+| What glints buy | is no item: it can't be sold, listed or given away |
 | XP | none |
 | Other characters, new ones, a set thrown away, the clock a day back and forth, reloads | each slot pays once |
 

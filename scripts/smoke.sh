@@ -683,10 +683,11 @@ stage_ally-late() {
   gd --quit-after 1500 -- --connect="$URL" --world=late --name=Alpha --bot --invulnerable --zone=hub --route=2 --slow-zone=1500 --profile=late-a >"$D/a.log" 2>&1 &
   local A=$!
   wait_log "$D/a.log" "\[net\] zone welcome: zone=hub" || fail "Alpha never entered the hub"
-  gd --quit-after 6000 -- --connect="$URL" --world=late --name=Bravo --bot --zone=hub --route= --travel-to-ally --profile=late-b >"$D/b.log" 2>&1 &
+  gd --quit-after 6000 -- --connect="$URL" --world=late --name=Bravo --bot --zone=hub --route= --travel-to-ally --challenge-day=20812 --challenge-set=reach/rootwound --profile=late-b >"$D/b.log" 2>&1 &
   local B=$!
   wait_log "$D/b.log" "\[zone\] \(joined\|not joining\) ally #" 200 || fail "Bravo did nothing about the ally"
   grep -A99 "\[net\] zone welcome: zone=rootwound .*present=\[Alpha" "$D/b.log" | grep -q "\[net\] first state from #" || fail "the test is not one: Alpha's position was already known"
+  wait_log "$D/b.log" "\[challenge\] paid daily 20812/0 glints=15 .*friends=true" 60 || fail "going to Alpha was no step in company: $(grep "\[challenge\]" "$D/b.log" | tail -3)"
   grep -q "\[zone\] joined ally #" "$D/b.log" || fail "Bravo did not land next to Alpha: $(grep "not joining" "$D/b.log")"
   stop_client "$A"; stop_client "$B"
   no_errors "$D/a.log" && no_errors "$D/b.log" || fail "errors in client logs"
