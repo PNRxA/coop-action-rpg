@@ -226,19 +226,19 @@ Judged by the pilot (`logic/pilot/mage.rs`, `scripts/ranged_measure.sh` with `WE
 weapons have ([RANGED.md](RANGED.md#balance)): bosses at 85-100 % of the short blade's DPS on average over the three
 families, zones about as quick, the families within 12 % of each other.
 
-**Bosses** (15 minutes a run; the blade: means of 4-5 runs; a focus: 2 seeds, from afar 1; DPS = the boss's lost HP per second over
+**Bosses** (15 minutes a run; the blade: means of 3 seeds; a focus: 2, from afar 1; Soughmother: 9 and 4; DPS = the boss's lost HP per second over
 every attempt):
 
 | Boss (level) | Melee | Wisplamp | Spindle | Censer | Magic / melee | From afar | A cast does (`cast_pct`) |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| Lantern Colossus (30) | 281 | 236 | 280 | 276 | 0.94 | 0.90 | 72 % |
-| Kilnwraith (42) | 165 | 143 | 156 | 164 | 0.94 | 0.89 | 98 % |
-| Soughmother (50) | 111 | 116 | 113 | 65 | 0.88 | 0.87 | 50 % |
-| Falselight (58) | 277 | 254 | 234 | 263 | 0.90 | 0.88 | 75 % |
+| Lantern Colossus (30) | 277 | 236 | 280 | 276 | 0.95 | 0.91 | 72 % |
+| Kilnwraith (42) | 163 | 143 | 156 | 164 | 0.95 | 0.90 | 98 % |
+| Soughmother (50) | 128 | 138 | 116 | 81 | 0.87 | 0.85 | 57 % |
+| Falselight (58) | 279 | 254 | 234 | 263 | 0.90 | 0.87 | 75 % |
 | Counterpoise (66) | 267 | 248 | 232 | 261 | 0.93 | 0.93 | 85 % |
-| Won (of 10) | 16 of 22 | 5 | 2 | 4 | | | |
+| Won (of 12) | 16 of 21 | 6 | 5 | 4 | | | |
 
-Families over the five bosses: 0.92, 0.94, 0.90 of melee. The censer is poor against the Soughmother: she flies, and
+Families over the five bosses: 0.93, 0.92, 0.91 of melee. The censer is poor against the Soughmother: she flies, and
 coals burn on the ground.
 
 **Zones** (5 minutes a run, foes come back after 20 s; means of 2-3 seeds; harm per second swings by +-30 % from run to run):
@@ -267,8 +267,7 @@ tree nodes a censer's three coals burn about as well as they flare.)
 **Measuring again**: as [there](RANGED.md#measuring-again), with `WEAPONS=melee,magic`. One boss off for all three: its
 `cast_pct` in `enemies.json`. One family off everywhere: its `damage_pct` (`WeaponClass::params`). Then the model
 (`balance_model`): `CASTS` from the columns named in its comments, `casts` and `cast_kit` of `BOSS_FIGHTS` = the measured
-`by_weapon` over the hide, and `by_ability + by_status`, over what `focus_shares_on_paper` (an ignored test) prints, times the blade as
-played there over the blade as measured; the shares in `the_model_says_what_the_pilot_measured_of_magic`.
+`by_weapon` over the hide, and `by_ability + by_status`, over what `focus_shares_on_paper` (an ignored test) prints; the shares in `the_model_says_what_the_pilot_measured_of_magic`.
 
 ### Two players
 

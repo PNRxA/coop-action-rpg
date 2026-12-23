@@ -1143,11 +1143,11 @@ fn no_shortcut(family: [WeaponClass; 3]) {
 #[test]
 fn the_model_says_what_the_pilot_measured() {
     const MEASURED: [(&str, [f64; 3]); 5] = [
-        ("colossus", [1.11, 0.84, 0.93]),
-        ("kilnwraith", [0.89, 0.93, 0.94]),
-        ("soughmother", [0.95, 0.97, 0.86]),
-        ("falselight", [1.04, 0.97, 0.94]),
-        ("counterpoise", [0.89, 0.92, 0.79]),
+        ("colossus", [1.07, 0.81, 0.90]),
+        ("kilnwraith", [0.88, 0.96, 0.93]),
+        ("soughmother", [0.88, 1.02, 0.90]),
+        ("falselight", [0.94, 0.88, 0.86]),
+        ("counterpoise", [0.88, 0.95, 0.76]),
     ];
     says_what_was_measured(WeaponClass::RANGED, MEASURED);
 }
@@ -1156,11 +1156,11 @@ fn the_model_says_what_the_pilot_measured() {
 #[test]
 fn the_model_says_what_the_pilot_measured_of_magic() {
     const MEASURED: [(&str, [f64; 3]); 5] = [
-        ("colossus", [0.84, 0.98, 0.97]),
-        ("kilnwraith", [0.85, 0.94, 0.98]),
-        ("soughmother", [1.09, 1.04, 0.60]),
-        ("falselight", [0.92, 0.85, 0.97]),
-        ("counterpoise", [0.93, 0.87, 0.96]),
+        ("colossus", [0.85, 1.01, 1.00]),
+        ("kilnwraith", [0.88, 0.96, 1.01]),
+        ("soughmother", [1.08, 0.91, 0.63]),
+        ("falselight", [0.91, 0.84, 0.94]),
+        ("counterpoise", [0.93, 0.87, 0.98]),
     ];
     says_what_was_measured(WeaponClass::MAGIC, MEASURED);
 }
@@ -1267,16 +1267,20 @@ fn the_gold_is_where_to_be() {
 }
 
 /// `cargo test -p coop-client --lib focus_shares_on_paper -- --ignored --nocapture`: what
-/// `BOSS_FIGHTS`' `casts` and `cast_kit` are the shares of (weapon, kit, relics worn), and the
-/// blade's DPS as played, to calibrate them after measuring.
+/// `BOSS_FIGHTS` is the shares of (weapon, kit, relics worn), for the blade, the ranged weapons and
+/// the focuses, and the blade's DPS as played, to calibrate them after measuring.
 #[test]
-#[ignore = "prints numbers for docs/MAGIC.md, \"Measuring again\""]
+#[ignore = "prints numbers for docs/RANGED.md and docs/MAGIC.md, \"Measuring again\""]
 fn focus_shares_on_paper() {
     for (key, _, level) in model::bosses() {
         let c = model::typical(level);
         let blade = model::played(&c, &model::best_relics(&c), Some(&key), model::Stance::Boss);
         eprintln!("{key} blade {blade:.0}");
-        for class in WeaponClass::MAGIC {
+        for class in [WeaponClass::ShortBlade]
+            .into_iter()
+            .chain(WeaponClass::RANGED)
+            .chain(WeaponClass::MAGIC)
+        {
             let mut c = model::typical_with(level, class);
             c.kit.relics = model::best_relics(&c)
                 .iter()
