@@ -206,6 +206,8 @@ pub struct MiniParams {
     pub wakes_at: f32,
     /// It leaves whoever is further than this from its place alone.
     pub leash: f32,
+    /// It never flies further than this from its place to either side (0: as far as it likes).
+    pub roam: f32,
     /// Blows that stagger it (0: none do).
     pub stagger_hits: u8,
     pub moves: Vec<MoveDef>,
@@ -221,6 +223,7 @@ impl Default for MiniParams {
             rooted: false,
             wakes_at: 0.0,
             leash: 300.0,
+            roam: 0.0,
             stagger_hits: 0,
             moves: Vec::new(),
             reward: String::new(),

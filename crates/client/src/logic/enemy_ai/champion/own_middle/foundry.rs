@@ -406,7 +406,9 @@ impl Hooks for Rail {
         if b.t <= 0.0 {
             champion::finish(b, s, m);
         }
-        let end = s.wall == b.facing || (s.pos.x - b.home.x) * dir > champion::params(b).leash;
+        let end = s.wall == b.facing
+            || (s.pos.x - b.home.x) * dir > champion::params(b).leash
+            || champion::roams(b, s.pos.x + dir - b.home.x) != s.pos.x + dir - b.home.x;
         Drive::fly(V2::new(if end { 0.0 } else { dir * m.speed }, 0.0))
     }
     fn danger(&self, b: &EnemyBrain, _feet: V2, m: &MoveDef) -> Vec<Danger> {

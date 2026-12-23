@@ -388,8 +388,17 @@ fn chase(b: &mut EnemyBrain, s: &Sense, foes: &[V2]) -> Drive {
     Drive::ground(f32::from(b.facing) * b.def.chase_speed * b.speed_mul() * own::speed_mul(b))
 }
 
+/// `dx` from its place, or as far that way as it goes.
+pub(super) fn roams(b: &EnemyBrain, dx: f32) -> f32 {
+    match params(b).roam {
+        r if r > 0.0 => dx.clamp(-r, r),
+        _ => dx,
+    }
+}
+
 /// Flies towards `to`, round one corner if need be; `None` if it can't get there and home again.
 pub(super) fn fly_to(b: &EnemyBrain, s: &Sense, to: V2) -> Option<Drive> {
+    let to = V2::new(b.home.x + roams(b, to.x - b.home.x), to.y);
     let next = fly_way(b, s, s.pos, to).filter(|_| homeward(b, s, to))?;
     let v = ((to - s.pos).length() * 2.5).min(b.def.chase_speed * 2.2);
     Some(Drive::fly((next - s.pos).normalized() * v))

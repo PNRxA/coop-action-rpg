@@ -4226,7 +4226,7 @@
       "sprite": "gantry",
       "size": [34, 28],
       "sprite_feet": [40, 60],
-      "hp": 780,
+      "hp": 950,
       "shot_pct": 70,
       "contact": 0,
       "attack": 9,
@@ -4260,6 +4260,7 @@
           "rooted": false,
           "wakes_at": 0.0,
           "leash": 300.0,
+          "roam": 170.0,
           "reward": "Gantry Hook",
           "stagger_hits": 0,
           "moves": [
