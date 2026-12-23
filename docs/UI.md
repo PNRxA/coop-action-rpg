@@ -212,11 +212,14 @@ What a new screen, sound or effect owes to players who use the Access page ([SET
 2. Whatever goes away by itself takes its time from `notices::secs`.
 3. Good and bad come from `theme::good()` / `theme::bad()`, with a word, sign or shape beside them.
 4. Movement and light that are only for effect ask `prefs::calm()`; flashes go through the flash limiter.
-5. A sound that tells something has a caption (`logic/captions.rs`) and something to see.
+5. Every new sound gets a row in `logic/sounds.rs`: one that tells something has a caption and something
+   to see (a test fails without the row).
 6. A control that shows only a picture has a name for the voice (`speech::name`; the layout check reports
    `unnamed`), and a list with a cursor of its own says where it is (`speech::choice`).
 7. No hold without a tap in its place (`HoldMode`), no mashing.
-8. Actions, not buttons: prompts from `glyphs::prompt_row`, nothing fixed to a key or a pad button.
+8. Actions, not buttons: prompts from `glyphs::prompt_row`, nothing fixed to a key or a pad button. In
+   play ask `nodes::hands` (`just_pressed`, `pressed`, `list_step`, `back`), not `Input`: it knows the
+   ability modifier, the taps and the one-handed layouts.
 9. Every screen works with keys, pad and mouse; the focus can't leave a dialog for what is behind it.
    Text fields work with the on-screen keyboard and are never the only way on.
 10. It has a step in the UI tour, with 0 issues at 150 % and with the larger text.

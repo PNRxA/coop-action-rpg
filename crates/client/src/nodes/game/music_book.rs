@@ -804,6 +804,22 @@ impl Game {
             l.set_mouse_filter(MouseFilter::IGNORE);
             b.add_child(&l);
         }
+        // For the voice: the stars and the coin are pictures, "?" is a sheet not found yet.
+        let mut said = if r.text == "?" {
+            "A sheet you don't have yet".to_owned()
+        } else {
+            r.text.clone()
+        };
+        if r.stars > 0 {
+            said.push_str(&format!(", level {}", r.stars));
+        }
+        if !r.right.is_empty() {
+            said.push_str(&format!(", {}", r.right));
+            if r.coin {
+                said.push_str(" coins");
+            }
+        }
+        crate::nodes::speech::name(&mut b, &said);
         b
     }
 
@@ -822,6 +838,7 @@ impl Game {
         slider.set_custom_minimum_size(Vector2::new(80.0, 12.0));
         slider.set_h_size_flags(SizeFlags::EXPAND_FILL);
         slider.set_v_size_flags(SizeFlags::SHRINK_CENTER);
+        crate::nodes::speech::name(&mut slider, &r.text);
         let mut pct = small(&format!("{:.0}%", v * 100.0), theme::COL_DIM);
         pct.set_custom_minimum_size(Vector2::new(28.0, 0.0));
         pct.set_horizontal_alignment(HorizontalAlignment::RIGHT);
