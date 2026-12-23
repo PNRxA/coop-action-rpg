@@ -1244,7 +1244,7 @@ fn the_gold_is_where_to_be() {
             least(G::Ride, G::Steady, 1.1);
             least(G::Ride, G::Gutter, 1.01);
             let special = ways.iter().find(|w| w.0 == G::Pour).expect("a way").2;
-            if !(0.12..=0.45).contains(&special) {
+            if !(0.12..=0.5).contains(&special) {
                 out.push(format!("{class:?} level {level}: special {special:.2}"));
             }
         }

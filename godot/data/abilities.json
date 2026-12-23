@@ -92,6 +92,6 @@
     "sling": { "name": "Shatterstone", "power": 144, "radius": 26 },
     "wisplamp": { "name": "Wispburst", "power": 330, "radius": 40 },
     "spindle": { "name": "Drawtight", "power": 80 },
-    "censer": { "name": "Flare-up", "power": 150, "radius": 36, "status": ["burn", 3.0, 12] }
+    "censer": { "name": "Flare-up", "power": 140, "radius": 36, "status": ["burn", 3.0, 12] }
   }
 }

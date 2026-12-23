@@ -285,9 +285,9 @@ impl WeaponClass {
             WeaponClass::Sling => (174, 1.0, 0.26, 1.1, 3, 135),
             // A focus: damage of an ordinary cast (a wisp's pass, a needle, a coal's strike);
             // cooldown between two casts; `combo` = lights kept at once. Glow: `magic.json`.
-            WeaponClass::Wisplamp => (86, 1.0, 0.45, 0.6, 1, 100),
-            WeaponClass::Spindle => (113, 1.0, 0.34, 0.6, 4, 100),
-            WeaponClass::Censer => (100, 1.0, 0.50, 0.9, 3, 100),
+            WeaponClass::Wisplamp => (84, 1.0, 0.45, 0.6, 1, 100),
+            WeaponClass::Spindle => (116, 1.0, 0.34, 0.6, 4, 100),
+            WeaponClass::Censer => (92, 1.0, 0.50, 0.9, 3, 100),
         };
         WeaponParams {
             damage_pct,
