@@ -1,0 +1,11 @@
+# Smoke stage "magic-gate", the arena: needles right, at the sealed gate.
+wait 6.0
+key D 0.02
+down J
+wait 0.2
+up J
+wait 0.6
+down J
+wait 0.2
+up J
+wait 3.0

@@ -177,7 +177,7 @@ station screen, `Screen::Rack`). Wick offers it when the first quest is handed i
 skip, and in every later small talk (`gift_waiting`) until it is taken; declining changes nothing about the
 quests. While it waits he shows the `!`, and during the tutorial the tracker has a line for it in the
 hub. What is on the rack is every item that is a training weapon (`ItemDef::is_starter`); a new weapon
-class needs its line in `gift::plays`.
+class needs its line in `gift::plays`. It hangs under Melee, Ranged or Magic (`gift::section`).
 
 The weapon goes into the hand if a beginner's one is there (common, level 1, not upgraded), else into the
 bag. With a full bag nothing happens and the offer stays. Which one was taken is

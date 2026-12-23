@@ -241,6 +241,36 @@ mod tests {
         b
     }
 
+    /// Assist option: every attack's wind-up is longer by the factor, and what is worked out from
+    /// how far it is (the beam's line, a splicer's thread) still runs from 0 to 1.
+    #[test]
+    fn longer_windups_stay_in_step() {
+        for def in &catalog().kinds {
+            for n in attacks(def) {
+                let mut b = brain(def, Mode::Idle, AttackId::None, 1);
+                b.windup_mul = 1.5;
+                b.begin_windup(n, def.ai.windup, V2::ZERO);
+                let mul = if matches!(n, AttackId::Step | AttackId::Tip) {
+                    1.0
+                } else {
+                    1.5
+                };
+                let who = format!("{} {n:?}", def.key);
+                assert!((b.t - def.ai.windup * mul).abs() < 1e-4, "{who}");
+                let told = b.events.iter().any(|e| {
+                    matches!(e, super::super::BrainEvent::Telegraph { secs, .. } if *secs == b.t)
+                });
+                assert!(told, "{who}: the telegraph says another length");
+                if def.archetype == Archetype::Splicer {
+                    let far = |b: &EnemyBrain| super::super::splicer::tying(b).unwrap().1;
+                    assert!(far(&b) < 0.01, "{who}");
+                    b.t *= 0.5;
+                    assert!((far(&b) - 0.5).abs() < 0.01, "{who}");
+                }
+            }
+        }
+    }
+
     const RESTING: [&str; 17] = [
         "drift", "swim", "disguise", "idle_2", "idle_3", "walk_2", "walk_3", "idle", "walk", "run",
         "hover", "glide", "glide_2", "glide_3", "fly", "cling", "crawl",

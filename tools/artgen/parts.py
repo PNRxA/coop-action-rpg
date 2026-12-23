@@ -12,7 +12,7 @@ import numpy as np
 
 import raster as R
 from redraw import (doll_body, doll_bottoms, doll_capes, doll_dusk, doll_face, doll_face_acc, doll_hair, doll_hats, doll_hip,
-                    doll_ranged, doll_tally, doll_tide, doll_tops, doll_weapons)
+                    doll_magic, doll_ranged, doll_tally, doll_tide, doll_tops, doll_weapons)
 from redraw.doll_kit import (GOLD, H, PRIMARY, SECONDARY, T, TRIM, W, Canvas, arm, disc, head_frame,  # noqa: F401
                              torso_frame)
 
@@ -29,7 +29,7 @@ VARIANTS = {
     "cape": doll_capes.CAPE, "hair_back": doll_hair.HAIR_BACK, "body": doll_body.BODY, "bottom": doll_bottoms.BOTTOM,
     "top": doll_tops.TOP, "hip": doll_hip.HIP, "face": doll_face.FACE, "mouth": doll_face.MOUTH,
     "brows": doll_face.BROWS, "face_acc": doll_face_acc.FACE_ACC, "hair": doll_hair.HAIR,
-    "headgear": doll_hats.HEADGEAR, "weapon": doll_weapons.WEAPON + doll_ranged.WEAPON,
+    "headgear": doll_hats.HEADGEAR, "weapon": doll_weapons.WEAPON + doll_ranged.WEAPON + doll_magic.WEAPON,
 }
 for _late in (doll_tide, doll_dusk, doll_tally):    # acts 5 and 6, the challenges' shop: after the layers' own tables, append to the last
     for _layer, _rows in _late.ROWS.items():
@@ -51,11 +51,17 @@ WEAPON_INFO = [  # class, suggested reach px (from body centre), feel
 RANGED_INFO = {     # reach = how far the shot carries (godot/data/ranged.json has the real numbers)
     "bow": (230, "quick, on the move"), "arbalest": (420, "slow, heavy, far"), "sling": (300, "lobbed, bounces"),
 }
-RANGED_RARITY = {33: "common", 34: "common", 35: "common"}      # the plain ones are items like the first eight
+MAGIC_INFO = {      # reach = how far the light, needle or coal goes (godot/data/magic.json has the real numbers)
+    "wisplamp": (230, "steers its light"), "spindle": (280, "threads foes together"), "censer": (200, "lobbed, smoulders"),
+}
+RANGED_RARITY = dict.fromkeys((33, 34, 35, 57, 58, 59), "common")       # the plain ones are items like the first eight
 
 
 def weapon_class(num):
-    """Class key of weapon variant `num`: eight melee classes over and over, from 33 on three ranged ones."""
+    """Class key of weapon variant `num`: eight melee classes over and over, from 33 on three ranged ones, from 57
+    on three magic ones."""
+    if num >= doll_magic.FIRST:
+        return doll_magic.CLASSES[(num - doll_magic.FIRST) % 3]
     k = num - doll_ranged.FIRST
     return WEAPON_INFO[(num - 1) % 8][0] if k < 0 else doll_ranged.CLASSES[k % 3]
 

@@ -584,6 +584,8 @@ pub fn special_effects(
         }
         // (A ranged class's special is the full-draw shot itself: `logic/ranged.rs`.)
         W::Dagger | W::Scythe | W::Bow | W::Arbalest | W::Sling => {}
+        // (A focus's is what it lit: `game/magic.rs`.)
+        W::Wisplamp | W::Spindle | W::Censer => {}
     }
     out
 }
@@ -868,6 +870,12 @@ mod tests {
             let (status, stacks, steal) = special_hit_mods(class, sp, &c, &r);
             let something =
                 !e.shots.is_empty() || !e.areas.is_empty() || status.is_some() || steal > 0;
+            // A focus's special is what it lit (`game/magic.rs`).
+            if class.is_magic() {
+                assert!(e.shots.is_empty() && e.areas.is_empty(), "{class:?}");
+                assert!(sp.power > 0 && !sp.name.is_empty(), "{class:?}");
+                continue;
+            }
             // A ranged class's special is the full-draw shot itself (`ranged.json`).
             if let Some(d) = crate::logic::ranged::ranged(class) {
                 assert!(

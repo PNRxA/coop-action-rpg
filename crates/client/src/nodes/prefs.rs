@@ -16,8 +16,9 @@ use godot::classes::{
 use godot::global::{JoyAxis, JoyButton, Key, MouseButton};
 use godot::prelude::*;
 
+use crate::logic::access::{AimAssist, Outline};
 use crate::logic::bindings::{ACTIONS, Bind, Device, Prompt};
-use crate::logic::prefs::{PromptStyle, Settings, WindowMode};
+use crate::logic::prefs::{HoldMode, PromptStyle, Settings, WindowMode};
 
 pub const SETTINGS_PATH: &str = "user://settings.json";
 
@@ -180,6 +181,8 @@ fn change(f: impl FnOnce(&mut Settings)) -> bool {
         apply_video();
     }
     if s.video.large_text != before.video.large_text
+        || s.access.largest_text != before.access.largest_text
+        || s.access.plain_font != before.access.plain_font
         || s.access.high_contrast != before.access.high_contrast
     {
         super::theme::refresh();
@@ -205,16 +208,67 @@ fn save(s: &Settings) {
 }
 
 pub fn shake_scale() -> f32 {
-    with(|s| s.gameplay.screen_shake)
+    with(|s| {
+        if s.access.calm {
+            0.0
+        } else {
+            s.gameplay.screen_shake
+        }
+    })
 }
 
 pub fn hitstop_scale() -> f32 {
-    with(|s| s.gameplay.hit_stop)
+    with(|s| {
+        if s.access.calm {
+            0.0
+        } else {
+            s.gameplay.hit_stop
+        }
+    })
 }
 
 /// Hit flash / light pop strength (0..1).
 pub fn flash_scale() -> f32 {
-    with(|s| s.gameplay.flashes)
+    with(|s| {
+        if s.access.calm {
+            0.0
+        } else {
+            s.gameplay.flashes
+        }
+    })
+}
+
+/// Settings -> Access -> Calm picture: nothing shakes, flashes, pulses, flickers, drifts or warps
+/// for effect only. Ask this before anything new that does.
+pub fn calm() -> bool {
+    with(|s| s.access.calm)
+}
+
+/// A pulse, blink or flicker drawn to catch the eye: `now` as it is, or the steady `rest` with the
+/// calm picture or Flashes at 0 (what it says stays on screen, it just stops blinking).
+pub fn steady(now: f32, rest: f32) -> f32 {
+    if flash_scale() <= 0.0 { rest } else { now }
+}
+
+/// Whether what blinks faster than about twice a second holds still: with [`steady`]'s options, or
+/// with Limit flashing.
+pub fn no_fast_blinks() -> bool {
+    flash_scale() <= 0.0 || flash_limit()
+}
+
+/// [`steady`] for a blink faster than about twice a second.
+pub fn steady_fast(now: f32, rest: f32) -> f32 {
+    if no_fast_blinks() { rest } else { now }
+}
+
+/// [`steady`] for a shiver or a bob, with the calm picture or Screen shake at 0.
+pub fn still(now: f32, rest: f32) -> f32 {
+    if shake_scale() <= 0.0 { rest } else { now }
+}
+
+/// At most two flashes a second.
+pub fn flash_limit() -> bool {
+    with(|s| s.access.flash_limit)
 }
 
 pub fn tracker_mode() -> crate::logic::prefs::TrackerMode {
@@ -249,11 +303,17 @@ pub fn particles() -> f32 {
 }
 
 pub fn parallax() -> crate::logic::prefs::ParallaxMode {
-    with(|s| s.graphics.parallax)
+    with(|s| {
+        if s.access.calm {
+            crate::logic::prefs::ParallaxMode::Simple
+        } else {
+            s.graphics.parallax
+        }
+    })
 }
 
 pub fn ambient() -> bool {
-    with(|s| s.graphics.ambient)
+    with(|s| s.graphics.ambient && !s.access.calm)
 }
 
 pub fn detail() -> bool {
@@ -286,6 +346,128 @@ pub fn captions() -> bool {
 
 pub fn access() -> crate::logic::prefs::Access {
     with(|s| s.access.clone())
+}
+
+// One accessor for each (read every frame, no allocation).
+
+/// 0 normal, 1 large, 2 largest.
+pub fn text_size() -> u8 {
+    with(crate::logic::access::text_size)
+}
+
+pub fn outline_me() -> Outline {
+    with(|s| crate::logic::access::outlines(&s.access)[0])
+}
+
+pub fn outline_foes() -> Outline {
+    with(|s| crate::logic::access::outlines(&s.access)[1])
+}
+
+pub fn outline_hazards() -> Outline {
+    with(|s| crate::logic::access::outlines(&s.access)[2])
+}
+
+/// Darkening of the scenery, 0..1.
+pub fn dim_background() -> f32 {
+    with(|s| crate::logic::access::dimming(&s.access))
+}
+
+pub fn marker() -> bool {
+    with(|s| s.access.marker)
+}
+
+/// Captions for small cues too.
+pub fn captions_all() -> bool {
+    with(|s| s.access.captions && s.access.captions_all)
+}
+
+pub fn sound_cues() -> bool {
+    with(|s| s.access.sound_cues)
+}
+
+pub fn mono() -> bool {
+    with(|s| s.access.mono)
+}
+
+pub fn plain_font() -> bool {
+    with(|s| s.access.plain_font)
+}
+
+/// Factor on the time messages stay (1..3).
+pub fn notice_time() -> f32 {
+    with(|s| f32::from(s.access.notice_time) / 100.0)
+}
+
+pub fn speech() -> bool {
+    with(|s| s.access.speech)
+}
+
+pub fn hold_attack() -> bool {
+    with(|s| s.access.hold_attack)
+}
+
+pub fn auto_run() -> bool {
+    with(|s| s.access.auto_run)
+}
+
+pub fn full_jumps() -> bool {
+    with(|s| s.access.jump == HoldMode::Toggle)
+}
+
+pub fn aim_toggle() -> bool {
+    with(|s| s.access.aim == HoldMode::Toggle)
+}
+
+/// The options about holding and pressing, for `logic::hands`.
+pub fn hands() -> crate::logic::hands::Opts {
+    crate::logic::hands::Opts {
+        hold_attack: hold_attack(),
+        auto_run: auto_run(),
+        full_jumps: full_jumps(),
+        aim_toggle: aim_toggle(),
+    }
+}
+
+/// The half of a gamepad that everything is on.
+pub fn pad_half() -> Option<crate::logic::bindings::Layout> {
+    with(|s| s.controls.pad_half())
+}
+
+/// The right stick walks (a layout for one half of a gamepad), so it doesn't aim.
+pub fn right_stick_moves() -> bool {
+    with(|s| s.controls.right_stick_moves())
+}
+
+pub fn ability_mod_toggle() -> bool {
+    with(|s| s.access.ability_mod == HoldMode::Toggle)
+}
+
+pub fn wheel_toggle() -> bool {
+    with(|s| s.access.wheel == HoldMode::Toggle)
+}
+
+/// Factor on the damage of blows to the player's own character (0.1..1).
+pub fn damage_taken() -> f32 {
+    with(|s| f32::from(s.access.damage_taken) / 100.0)
+}
+
+/// Factor on the damage of hazards and falls (0..1).
+pub fn hazards() -> f32 {
+    with(|s| f32::from(s.access.hazards) / 100.0)
+}
+
+/// Factor on the player's own timing windows (1..3).
+pub fn timing() -> f32 {
+    with(|s| f32::from(s.access.timing) / 100.0)
+}
+
+/// Factor on foes' wind-ups (1..1.5). Only while nobody else is in the zone.
+pub fn windups() -> f32 {
+    with(|s| f32::from(s.access.windups) / 100.0)
+}
+
+pub fn aim_assist() -> AimAssist {
+    with(|s| s.access.aim_assist)
 }
 
 /// Rumble strength (0 = off).
@@ -334,6 +516,11 @@ pub fn epoch() -> u32 {
     EPOCH.with(Cell::get)
 }
 
+/// Prompts and measured text are to be built anew (the font changed under them).
+pub fn redraw_prompts() {
+    bump();
+}
+
 fn bump() {
     EPOCH.with(|e| e.set(e.get().wrapping_add(1)));
 }
@@ -350,6 +537,11 @@ pub fn prompt_how(action: &str) -> Prompt {
     with(|s| s.controls.how(action, dev))
 }
 
+/// The buttons of a gamepad that confirm and go back in menus.
+pub fn menu_pad() -> (Bind, Bind) {
+    with(|s| s.controls.menu_pad())
+}
+
 /// Footer hint for menus and station screens, for the device used last: confirm, back,
 /// switch tabs (shoulder buttons / Page Up-Down) when `tabs`, close.
 pub fn menu_hint(tabs: bool) -> String {
@@ -362,8 +554,19 @@ pub fn menu_hint(tabs: bool) -> String {
             )
         }
         Device::Gamepad => {
-            let t = if tabs { "  (LB)/(RB) tabs" } else { "" };
-            format!("(A) select  (B) back{t}  {} close", bind_text("inventory"))
+            let (prev, next) = with(|s| s.controls.menu_pad_tabs());
+            let t = if tabs {
+                format!("  ({})/({}) tabs", prev.label(), next.label())
+            } else {
+                String::new()
+            };
+            let (ok, back) = menu_pad();
+            format!(
+                "({}) select  ({}) back{t}  {} close",
+                ok.label(),
+                back.label(),
+                bind_text("inventory")
+            )
         }
     }
 }
@@ -414,20 +617,28 @@ pub fn force_device(d: Device) {
 
 // -- input map ------------------------------------------------------------------------------
 
-fn gd_event(b: Bind) -> Gd<InputEvent> {
+pub fn gd_event(b: Bind) -> Gd<InputEvent> {
     match b {
         Bind::Key { code } => {
             let mut k = InputEventKey::new_gd();
             k.set_physical_keycode(Key::from_ord(code as i32));
             k.upcast()
         }
+        Bind::Mouse { button } => {
+            let mut m = InputEventMouseButton::new_gd();
+            m.set_device(ANY_DEVICE);
+            m.set_button_index(MouseButton::from_ord(i32::from(button)));
+            m.upcast()
+        }
         Bind::Button { index } => {
             let mut j = InputEventJoypadButton::new_gd();
+            j.set_device(ANY_DEVICE);
             j.set_button_index(JoyButton::from_ord(i32::from(index)));
             j.upcast()
         }
         Bind::Axis { axis, positive } => {
             let mut j = InputEventJoypadMotion::new_gd();
+            j.set_device(ANY_DEVICE);
             j.set_axis(JoyAxis::from_ord(i32::from(axis)));
             j.set_axis_value(if positive { 1.0 } else { -1.0 });
             j.upcast()
@@ -435,11 +646,15 @@ fn gd_event(b: Bind) -> Gd<InputEvent> {
     }
 }
 
+/// (Any device: an adaptive controller is often the second gamepad.)
+const ANY_DEVICE: i32 = -1;
+
 /// Rewrites the events of every action in [`ACTIONS`] (creating missing actions).
 pub fn apply_bindings() {
     // Under the developer tools: the new bindings count once the map comes back.
     let blanked = input_blanked();
     restore_input();
+    super::game::ensure_pad_ui_actions();
     let mut map = InputMap::singleton();
     let s = get();
     for d in ACTIONS {
@@ -455,6 +670,7 @@ pub fn apply_bindings() {
             }
         }
     }
+    super::hands::rebind(&s.controls, s.input.deadzone);
     if blanked {
         blank_input();
     }
@@ -669,6 +885,14 @@ pub fn path() -> String {
 fn bind_of(ev: &Gd<InputEvent>, device: Device) -> Option<Bind> {
     match device {
         Device::Keyboard => {
+            if let Ok(m) = ev.clone().try_cast::<InputEventMouseButton>() {
+                let button = m.get_button_index().ord();
+                // (Not the left one and not the wheel.)
+                let free = matches!(button, 2 | 3 | 8 | 9);
+                return (free && m.is_pressed()).then_some(Bind::Mouse {
+                    button: button as u8,
+                });
+            }
             let k = ev.clone().try_cast::<InputEventKey>().ok()?;
             if !k.is_pressed() || k.is_echo() {
                 return None;
@@ -726,6 +950,16 @@ pub fn music_binds() -> Vec<(Bind, &'static str)> {
     })
 }
 
+/// Everything of the gamepad is on one half of it.
+pub fn pad_is_half() -> bool {
+    with(|s| s.controls.pad_half().is_some())
+}
+
+/// What puts an instrument away on `device`.
+pub fn music_away(device: Device) -> Bind {
+    with(|s| s.controls.music_away(device))
+}
+
 /// Settings -> Audio: other players' instruments, the pulse of the beat, who is muted.
 pub fn music<R>(f: impl FnOnce(&crate::logic::prefs::MusicPrefs) -> R) -> R {
     with(|s| f(&s.music))
@@ -775,7 +1009,7 @@ impl INode for InputWatcher {
                 || ev
                     .clone()
                     .try_cast::<InputEventMouseButton>()
-                    .is_ok_and(|m| m.is_pressed());
+                    .is_ok_and(|m| m.is_pressed() && bind_of(&ev, want).is_none());
             let clear = ev.clone().try_cast::<InputEventKey>().is_ok_and(|k| {
                 k.is_pressed() && matches!(k.get_physical_keycode(), Key::BACKSPACE | Key::DELETE)
             });

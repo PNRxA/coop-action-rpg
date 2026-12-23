@@ -3,7 +3,7 @@
 //! widening their API.
 
 use coop_protocol::{ClientMsg, GameEvent, Rarity};
-use godot::classes::{CanvasLayer, Input, Node2D};
+use godot::classes::{CanvasLayer, Node2D};
 use godot::prelude::*;
 
 use super::{Game, Session};
@@ -238,7 +238,7 @@ impl Game {
     /// Uses (drinks) the bag item at `slot`, applying its effect. Shares the potion cooldown.
     pub(super) fn use_bag_item(&mut self, s: &mut Session, slot: usize) -> bool {
         if s.rpg.potion_cd > 0.0 {
-            s.rpg.hud.push("Potion on cooldown", theme::COL_DIM);
+            s.rpg.hud.push("Potion on cooldown", theme::dim());
             return false;
         }
         let name = self
@@ -337,7 +337,10 @@ impl Game {
                         } else {
                             crate::logic::audio::ev::ITEM
                         });
-                        s.rpg.hud.push(&label, theme::rarity_color(rarity));
+                        s.rpg.hud.push(
+                            &crate::logic::items::in_words(label.clone(), rarity),
+                            theme::rarity_color(rarity),
+                        );
                         godot_print!("[loot] picked up {label} ({rarity:?})");
                         if rarity >= Rarity::Rare {
                             s.send(ClientMsg::Event(GameEvent::LootFound {
@@ -369,15 +372,10 @@ impl Game {
 
         let alive = s.player.bind().alive();
         let feet = s.player.bind().feet();
-        let input = Input::singleton();
         let bot = self.opts.bot;
 
-        // (Holding the ability modifier turns the potion button into ability slot 2.)
-        if accept_input
-            && !bot
-            && input.is_action_just_pressed("use_potion")
-            && !input.is_action_pressed("ability_mod")
-        {
+        // (With the ability modifier its button casts.)
+        if accept_input && !bot && crate::nodes::hands::just_pressed("use_potion") {
             self.quick_potion(s);
         }
 
@@ -432,6 +430,25 @@ impl Game {
         self.photo_tick(s, dt);
         let data = self.hud_data(s, prompt);
         s.rpg.hud.update(&data, dt);
+        if s.rpg.hud.has_prompt() {
+            use crate::logic::math::Rect;
+            let mut near = vec![s.player.bind().hurtbox()];
+            if let Some(c) = s.player.bind().companion() {
+                near.push(Rect::from_feet(c.bind().feet(), 20.0, 20.0));
+            }
+            // (Mirrored sprites and hats: a little more than a body.)
+            near.extend(
+                s.quests
+                    .light_spots()
+                    .map(|p| Rect::from_feet(p, 24.0, 44.0)),
+            );
+            let near: Vec<_> = near
+                .into_iter()
+                .filter_map(crate::nodes::display::on_ui)
+                .map(|r| (r.pos.x, r.pos.y, r.size.x, r.size.y))
+                .collect();
+            s.rpg.hud.place_prompt(&near, !s.enc.hud.shown());
+        }
     }
 
     fn hud_data(&self, s: &Session, prompt: Option<String>) -> HudData {

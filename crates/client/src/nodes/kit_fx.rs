@@ -15,6 +15,7 @@ use godot::classes::{INode2D, Node2D, Texture2D};
 use godot::prelude::*;
 
 use super::gv;
+use crate::logic::kit::data::StatusKind;
 use crate::logic::kit::status::mask_statuses;
 use crate::logic::math::V2;
 use crate::logic::vfx::SheetDef;
@@ -208,7 +209,18 @@ impl KitFx {
         }
         for a in &f.areas {
             // The last moments of a lingering area thin out; bursts end by their own frames.
-            let a0 = if a.mine { 1.0 } else { 0.75 };
+            let mut a0 = if a.mine { 1.0 } else { 0.75 };
+            if let Some(k) = a.art.first() {
+                // (One cast after another of the same kind is one light.)
+                let share = super::fx::burst_alpha(super::fx::flash_share_held(k.as_ptr() as i64));
+                let mut stays =
+                    |key: &&'static str| self.sheet(key).is_some_and(|(_, d)| d.looping);
+                a0 *= if share < 1.0 && a.art.iter().any(&mut stays) {
+                    crate::logic::flash::come_up(share, a.age)
+                } else {
+                    share
+                };
+            }
             for key in a.art {
                 let put = Put {
                     flip: a.facing < 0.0,
@@ -232,7 +244,8 @@ impl KitFx {
             let mut b = self.base_mut();
             b.draw_set_transform(Vector2::ZERO);
             for k in 0..48 {
-                let ang = (k as f32 + (f.time * 1.5).fract()) / 48.0 * TAU;
+                let ang =
+                    (k as f32 + super::prefs::steady((f.time * 1.5).fract(), 0.0)) / 48.0 * TAU;
                 let p = gv(*pos + V2::new(ang.cos(), ang.sin()) * *radius).round();
                 b.draw_rect(Rect2::new(p, Vector2::new(2.0, 1.0)), gold);
             }
@@ -248,7 +261,7 @@ impl KitFx {
             });
         }
         for (feet, frac) in &f.channels {
-            let row = if ((f.time * 8.0) as u32).is_multiple_of(2) {
+            let row = if super::prefs::calm() || ((f.time * 8.0) as u32).is_multiple_of(2) {
                 "a"
             } else {
                 "b"
@@ -279,9 +292,11 @@ impl KitFx {
             let n = defs.len() as f32;
             for (i, d) in defs.into_iter().enumerate() {
                 let x = pos.x + (i as f32 - (n - 1.0) / 2.0) * 12.0;
+                // (A focus's light has a sheet of its own.)
+                let limned = d.kind == StatusKind::Limned;
                 self.cell(
-                    "status_marks",
-                    &d.id,
+                    if limned { "limn_mark" } else { "status_marks" },
+                    if limned { "" } else { &d.id },
                     V2::new(x, pos.y),
                     Put::default(),
                     |s| s.frame_at(f.time),
@@ -350,10 +365,14 @@ mod tests {
             assert_eq!(art_of(&a.id).is_empty(), own, "{}", a.id);
         }
         for d in &kit().statuses {
+            if d.kind == crate::logic::kit::data::StatusKind::Limned {
+                assert!(m.contains_key("limn_mark"));
+                continue;
+            }
             assert!(m["status_marks"].rows.contains_key(&d.id), "{}", d.id);
         }
         for c in WeaponClass::ALL {
-            let none = matches!(c, WeaponClass::Dagger | WeaponClass::Scythe) || c.is_ranged();
+            let none = matches!(c, WeaponClass::Dagger | WeaponClass::Scythe) || c.is_far();
             assert_eq!(art_of(c.name()).is_empty(), none, "{}", c.name());
         }
     }

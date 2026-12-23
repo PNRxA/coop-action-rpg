@@ -656,6 +656,11 @@ pub struct EnemyBrain {
     pub forced_elite: bool,
     /// Lives so far (seeds the elite roll of each respawn).
     pub lives: u32,
+    /// Factor on the wind-ups that start from now on (`logic/assist.rs`; authority only, 1 with
+    /// anybody else in the zone).
+    pub windup_mul: f32,
+    /// The factor the current wind-up started with.
+    stretch: f32,
     pub events: Vec<BrainEvent>,
     players: u32,
     clock: f32,
@@ -702,6 +707,8 @@ impl EnemyBrain {
             summon_only: false,
             forced_elite: false,
             lives: 0,
+            windup_mul: 1.0,
+            stretch: 1.0,
             events: Vec::new(),
             players: 1,
             clock: home.x * 0.37,
@@ -1527,6 +1534,13 @@ impl EnemyBrain {
 
     /// Starts a telegraphed attack.
     fn begin_windup(&mut self, attack: AttackId, secs: f32, aim: V2) {
+        // (Two are no strikes, and what is drawn or heard of them is made to their length: a
+        // blinker folding away, and the Counterpoise's tell, whose clunk is the arena going.)
+        self.stretch = match attack {
+            AttackId::Step | AttackId::Tip => 1.0,
+            _ => self.windup_mul,
+        };
+        let secs = secs * self.stretch;
         self.mode = Mode::Windup;
         self.n = attack;
         self.t = secs;
@@ -1615,6 +1629,7 @@ impl EnemyBrain {
 
     /// Puppet: adopt the authority's state (also what a new authority continues from).
     pub fn restore(&mut self, ai: &EnemyAi) {
+        self.stretch = 1.0;
         self.mode = Mode::from_u8(ai.mode);
         self.t = ai.t;
         self.cd = ai.cd;

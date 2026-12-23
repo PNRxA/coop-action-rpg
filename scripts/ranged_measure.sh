@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Measures the ranged weapons against melee with the human-like player bot (`--pilot`,
-# logic/pilot; with `--weapon` it plays logic/pilot/archer.rs): ordinary zones, every boss, the
+# Measures the ranged weapons and the focuses against melee with the human-like player bot
+# (`--pilot`, logic/pilot; with `--weapon` it plays logic/pilot/archer.rs or mage.rs): ordinary zones, every boss, the
 # trials, solo, real damage and real key events, as the typical character of the place's level.
 # One TSV line per run on stdout and in $OUT/runs.tsv (columns: scripts/ranged_report.py, which
 # also turns the file into tables: scripts/ranged_report.py table $OUT/runs.tsv).
@@ -9,7 +9,9 @@
 #   PLACES=bosses WEAPONS=bow RUNS=5 scripts/ranged_measure.sh
 #   PLACES=glimmer_hall:26,wraith_arena:42 WEAPONS=melee,sling scripts/ranged_measure.sh
 #   PLACES=trials scripts/ranged_measure.sh
+#   PLACES=bosses WEAPONS=melee,magic scripts/ranged_measure.sh
 #
+# WEAPONS: melee (the short blade), any class key, `ranged` and `magic` (their three families).
 # Env: GODOT, OUT (log dir, default a temp dir; its runs.tsv is appended to), JOBS (parallel
 # runs, default 2), SKILL (competent | good | novice), FIRST (first seed, default 1), SECS
 # (game seconds in an ordinary zone, default 300), BOSS_SECS (in an arena, default 900), LIMIT (a
@@ -65,6 +67,8 @@ one() {
   rm -rf "$D"
 }
 
+WEAPONS="${WEAPONS/ranged/bow,arbalest,sling}"
+WEAPONS="${WEAPONS/magic/wisplamp,spindle,censer}"
 PLACES=",$PLACES,"
 PLACES="${PLACES/,zones,/,$ZONES,}"
 PLACES="${PLACES/,bosses,/,$BOSSES,}"

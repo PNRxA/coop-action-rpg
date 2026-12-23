@@ -59,6 +59,9 @@ pub fn describe(e: &RelicEffect, ranks: u8) -> String {
 /// What the weapon effects are called for a ranged family (its quiver has a name of its own);
 /// `None`: the general wording fits.
 fn describe_ranged(kind: EffectKind, v: i32, class: WeaponClass) -> Option<String> {
+    if class.is_magic() {
+        return describe_magic(kind, v, class);
+    }
     let (shot, quiver, special) = match class {
         WeaponClass::Bow => ("arrow", "in the quiver", "Fantail"),
         WeaponClass::Arbalest => ("bolt", "in the rack", "Throughbolt"),
@@ -79,6 +82,30 @@ fn describe_ranged(kind: EffectKind, v: i32, class: WeaponClass) -> Option<Strin
             WeaponClass::Bow => format!("{v:+}% damage while fleet"),
             WeaponClass::Arbalest => format!("{v:+}% damage to far targets"),
             _ => format!("{v:+}% damage per bounce"),
+        },
+        _ => return None,
+    })
+}
+
+/// The same for a focus.
+fn describe_magic(kind: EffectKind, v: i32, class: WeaponClass) -> Option<String> {
+    let (lights, special) = match class {
+        WeaponClass::Wisplamp => ("wisp", "Wispburst"),
+        WeaponClass::Spindle => ("knot", "Drawtight"),
+        _ => ("smoulder", "Flare-up"),
+    };
+    let s = if v == 1 { "" } else { "s" };
+    Some(match kind {
+        EffectKind::ComboExtra => format!("{v:+} {lights}{s} at once"),
+        EffectKind::ReachPct => format!("{v:+}% range"),
+        EffectKind::SwingSpeedPct => match class {
+            WeaponClass::Wisplamp => format!("wisp flies {v}% faster"),
+            _ => format!("{v:+}% casting speed"),
+        },
+        EffectKind::SpecialPowerPct => format!("{v:+}% {special} damage"),
+        EffectKind::LightSecsPct => match class {
+            WeaponClass::Wisplamp => format!("wisp stays out {v}% longer"),
+            _ => format!("{lights}s last {v}% longer"),
         },
         _ => return None,
     })
@@ -150,6 +177,12 @@ pub fn describe_for(e: &RelicEffect, ranks: u8, class: Option<WeaponClass>) -> S
         EffectKind::BounceExtra => {
             format!("{v:+} bounce{}", if v == 1 { "" } else { "s" })
         }
+        EffectKind::GlowCoolPct => format!("Glow cools {v}% faster (magic)"),
+        EffectKind::BrightPct => pct("damage while bright (magic)"),
+        EffectKind::LightSecsPct => format!("Lights last {v}% longer (magic)"),
+        EffectKind::BrightEarly => format!("Bright from {v} glow earlier (magic)"),
+        EffectKind::GutterPct => format!("Guttering is {v}% shorter (magic)"),
+        EffectKind::LimnPct => format!("Lights you limned are struck out for {v:+}% damage"),
         EffectKind::SprintPct => pct("speed while sprinting"),
         EffectKind::ZoneHastePct => format!(
             "{v:+}% speed for {:.0} s after entering a zone",
@@ -272,6 +305,11 @@ pub fn node_icon(n: &NodeDef) -> String {
         EffectKind::WaterDamagePct | EffectKind::WeightDamagePct => "attack",
         EffectKind::KillHaste => return "status_haste".into(),
         EffectKind::SkillXpPct => "xp",
+        EffectKind::GlowCoolPct
+        | EffectKind::BrightPct
+        | EffectKind::BrightEarly
+        | EffectKind::GutterPct => "glow",
+        EffectKind::LightSecsPct | EffectKind::LimnPct => "light",
         EffectKind::YieldPct | EffectKind::RichChancePct => "yield",
         EffectKind::WindowPct => "timing",
         EffectKind::RareFindPct => "find",
@@ -286,10 +324,10 @@ pub fn node_icon(n: &NodeDef) -> String {
 
 /// Every node-category icon key (tools/artgen draws one per key).
 /// (Keep in step with tools/artgen/icon_names.py.)
-pub const NODE_ICON_CATEGORIES: [&str; 23] = [
+pub const NODE_ICON_CATEGORIES: [&str; 25] = [
     "attack", "hp", "defence", "speed", "crit", "dash", "combo", "reach", "special", "kindle",
     "heal", "revive", "coin", "find", "forge", "map", "aura", "air", "xp", "yield", "timing",
-    "regrow", "brew",
+    "regrow", "brew", "glow", "light",
 ];
 
 #[cfg(test)]
@@ -349,15 +387,29 @@ mod tests {
         assert!(b.skill_xp_pct.get("wayfaring").is_some_and(|v| *v > 0));
     }
 
-    /// Ranged trees never talk of swings, combos or reach, nor do melee trees of quivers.
+    /// Ranged trees never talk of swings, combos or reach, nor do melee trees of quivers, nor
+    /// those of the focuses of either.
     #[test]
     fn weapon_trees_use_their_own_words() {
         for def in skills().skills.iter().filter(|s| s.class.is_some()) {
             let ranged = def.class.is_some_and(WeaponClass::is_ranged);
             let words: &[&str] = if ranged {
-                &["swing", "combo", "reach", "slash", "(ranged)"]
+                &["swing", "combo", "reach", "slash", "(ranged)", "glow"]
+            } else if def.class.is_some_and(WeaponClass::is_magic) {
+                &[
+                    "swing speed",
+                    "combo",
+                    "reach",
+                    "slash",
+                    "quiver",
+                    "arrow",
+                    "bolt",
+                    "bounce",
+                ]
             } else {
-                &["quiver", "arrow", "bolt", "stone ", "range", "bounce"]
+                &[
+                    "quiver", "arrow", "bolt", "stone ", "range", "bounce", "glow", "knot",
+                ]
             };
             for n in &def.tree {
                 let mut lines = describe_node(n, 1, def.class);
@@ -368,7 +420,8 @@ mod tests {
                     for w in words {
                         assert!(!low.contains(w), "{} / {}: {l}", def.id, n.id);
                     }
-                    assert!(!ranged || l.is_empty() || l.len() <= 90, "{l}");
+                    let far = def.class.is_some_and(WeaponClass::is_far);
+                    assert!(!far || l.is_empty() || l.len() <= 90, "{l}");
                 }
             }
         }

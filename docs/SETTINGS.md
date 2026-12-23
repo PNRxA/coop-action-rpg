@@ -9,7 +9,7 @@ real input and checked after a restart by the smoke stage `options` (`comfort-se
 the older Gameplay options).
 
 Code: `logic/prefs.rs` (the settings, engine-free), `nodes/prefs.rs` (load, apply, save),
-`nodes/game/settings.rs` (the screen), `nodes/display.rs` + `logic/display.rs` (window, world
+`nodes/game/settings.rs` (the screen), `logic/access.rs` + `nodes/game/access_page.rs` (Access), `nodes/display.rs` + `logic/display.rs` (window, world
 view, UI scale), `nodes/theme.rs` (larger text, high contrast), `nodes/captions.rs`.
 
 ## Video (`video`)
@@ -64,7 +64,7 @@ options; presets do not touch it. Costs per preset: [PERFORMANCE.md](PERFORMANCE
 ## Gameplay (`gameplay`)
 
 Screen shake, hit-stop, flashes, damage numbers, chat bubbles, button prompts, quest tracker,
-first-time hints (unchanged; see [UI.md](UI.md)).
+first-time hints (see [UI.md](UI.md)).
 
 **Developer tools** (`dev.tools`, On / Off, default On): the developer menu (F1) and console (~),
 [DEVTOOLS.md](DEVTOOLS.md). Off: their keys do nothing, the pause menu has no entry for them and
@@ -77,20 +77,122 @@ A volume per bus; *Players' music* is other players' instruments. **Others' inst
 pulse** (On / Off: the knock of the shared beat, the lamps stay) and the muted players are
 `music.others`, `music.pulse`, `music.muted` ([INSTRUMENTS.md](INSTRUMENTS.md#courtesy)).
 
-## Access (`access`; status colours and revive stay in `gameplay` for old files)
+## Access
+
+"Accessibility" on the title screen and in the pause menu opens this page (Back returns to that
+button). It is drawn from one table, `logic/access.rs`: `OPTIONS` (id, section, words, help line,
+values), `PRESETS` and `Group`; `nodes/game/access_page.rs` draws it. An option added to the table is
+on the page, in the log line `[access] in effect: ...` at session start and in the tests; the stage
+`access-options` lists what it expects of each and has to be told its value.
+
+The sections stand on the left; the focused one is open. The box under the rows says what the
+focused or hovered row does and what its default is. "Reset page" puts the open section back (asks
+once). All of it is body text. Seeing has a small scene (you, a foe, spikes) with the outlines, the
+dimming and the marker, Hearing a caption, Reading a message that stays as long as messages do.
+
+Saved in `access`, but for: text size and UI scale (`video`), status colours, revive, shake, flashes
+and hit-stop (`gameplay`). Options that are on another page too (UI scale on Video; shake, flashes,
+hit-stop on Gameplay; the layouts on Controls) are the same setting shown twice.
+
+### Quick start
+
+| Preset | Turns on |
+| --- | --- |
+| Easier to see | High contrast, text size Large, blue / orange, outlines (you white, foes orange, hazards magenta), background 50 % darker, the marker |
+| Playing without sound | Captions for all, sounds as signs |
+| Easier to read | Text size Large, plain typeface, messages 200 % |
+| Read to me | Read aloud, messages 200 % |
+| Easier on the hands | Hold to keep attacking, keep running, full jumps, tap in place of every hold |
+| More time to react | Damage and hazards 50 %, timing 200 %, wind-ups 150 %, aim help Strong |
+| Calm picture | Calm picture, limit flashing |
+
+A preset reads On when all of its options are at least as strong as it sets them. On never weakens a
+stronger choice (Largest text, messages 300 %, damage 10 %, an outline colour of your own). Off puts what it
+set back to the defaults; a value that differs from the preset's was the player's and stays, and so does
+what another preset that is on wants too. "Reset page" on Quick start puts back every option any preset sets.
+
+### Every option
+
+| Option | Values (default first) | Notes |
+| --- | --- | --- |
+| **Seeing** | | |
+| High contrast | Off / On | Opaque dark panels, HUD strips, toasts, hints and name plates; white body text, brighter secondary text and status colours; a thick gold focus ring; panel borders a step below the text so they never read as text; the wind-up and stun rims of enemies are wider and steady, with a dark edge. Fixed text colours set in code are swapped as controls are created (`theme::adapt_tree`). |
+| Text size | Normal / Large / Largest | Body text: dialogue, the quest tracker, toasts, hints, captions, the feed, tooltips, every description box, this page. Dense rows (inventory slots, the controls table, station lists, the map) keep the small font; the feed keeps to a lower box. Also under Reading. |
+| UI scale | 100 / 125 / 150 % | As on [Video](#video-video). |
+| Status colours | Green / red, Blue / orange | Every good / bad state, the rims of foes winding up or stunned, the lodgings edit ghost and cursor. States always carry a word or shape too (`OK` / `NO`, `DOWN`). |
+| Outline: you, foes, hazards | Off / White / Yellow / Cyan / Magenta / Orange / Green | A line around each. |
+| Dim the background | 0 / 25 / 50 / 75 % | The scenery behind the ground. |
+| Show where I am | Off / On | An arrow over your character. |
+| **Hearing** | | |
+| Sound captions | Off / Important / All | Up to three lines that say who, what and where from the player (`[Stonehorn: charge, left]`), 3 s times *Messages stay*. Important: bosses, bells, calls, events, low health. All: also ordinary foes' wind-ups, shots from out of sight, hazards, finds, doors, the checks of the trades, and one line when somebody near starts to play an instrument (`[music: a whistle, left]`; again only after 20 s of silence or with another instrument). The same cue counts up (`x2`); a full strip drops the least important. It goes where the HUD leaves room, never in the middle of the view, and over the menus in co-op. Which sounds: `logic/sounds.rs` ([ASSETS.md](ASSETS.md#what-sounds-tell)). |
+| Sounds as signs | Off / On | A sign at the edge of the view points to what is out of sight: a boss, a friend who is down or calls, a foe winding up, a shot on its way, a bell, a hazard; each a shape of its own, steady with *Calm picture* (`logic/sound_signs.rs`). |
+| Warnings (under Audio) | 0 to 100 % (90 %) | The volume of dangers and calls for help, apart from the effects. With a settings file from before it, each warning follows the slider it always did (Effects, for the calls of friends UI) until this one is moved. |
+| Mono sound | Off / On | The same in both ears: an effect on the Master bus that is only there while it is on. |
+| **Reading** | | |
+| Plain typeface | Off / On | Smooth letters in place of the pixel ones; needs 1280x720. |
+| Messages stay | 100 / 150 / 200 / 300 % | Everything that goes by itself: feed, chat and bubbles, toasts, quest, boss and zone banners, tips, barks, event and trial results, captions, and the time until the quest tracker folds (`notices::secs`). |
+| Read aloud, Reading speed | Off / On, 50 to 300 % (100 %) | The system's voice reads the control in focus with its value and its explanation, what an arrow changed, screen titles, dialogue and its choices, tips, messages, banners, prompts, low health, what a station answers, an invitation to trade and what the other one offers, joining a server and why it failed (`nodes/speech.rs`). Closing a dialogue or a sign ends its text. Its volume is under Audio, *Listen* says one sentence. Silent where there is no voice (Linux needs speech-dispatcher); with a screen reader running the menus are left to that. `--speech-log` writes what would be said. |
+| **Hands** | | In full: [CONTROLS.md](CONTROLS.md#taps-in-place-of-holds). |
+| Layout of the keys, of the pad | Standard / Left hand / Right hand (pad: left half, right half) | Sets every binding of that device ([CONTROLS.md](CONTROLS.md#playing-with-one-hand)) and turns on what "Easier on the hands" does. Bindings of your own stay among the choices ("Your own") until the game is closed; "Reset page" leaves them alone. |
+| Hold to keep attacking | Off / On | Attack repeats while held; the special is on *Charged attack* then. |
+| Keep running | Off / On | A tap of a direction runs on until the next one, Down, a blow or spikes right ahead. |
+| Jump | Hold for higher / Always full | |
+| Aim, Ability modifier, Ping wheel, Revive, Fishing reel | Hold / Tap to toggle | Prompts and toasts say "Tap" or "Hold" to match. With Ability modifier on Tap, Sharp and the octave buttons of an instrument stay on until tapped again. |
+| **Assist** | | Only you; rewards stay the same; nobody is told. In full: [GAMEPLAY.md](GAMEPLAY.md#assist-options). |
+| Damage taken | 100 / 75 / 50 / 25 / 10 % | What blows cost you. |
+| Hazards and falls | 100 / 50 / 0 % | At 0 % you are still put back on safe ground. |
+| Time to react | 100 / 150 / 200 / 300 % | Your own dodge and deflect windows, late jumps, the checks of the trades. |
+| Foes' wind-ups | 100 / 125 / 150 % | While nobody else is in the zone. |
+| Aim help | Normal / Strong / Off | How far shots and casts are drawn to the foe aimed at. |
+| **Motion, light** | | |
+| Calm picture | Off / On | No shake, hit-stop, flashes, pulsing, flicker or drift (`prefs::calm()`). |
+| Limit flashing | Off / On | At most two flashes in any second (`logic/flash.rs`); what blinks faster than twice a second holds still (`prefs::steady_fast`). |
+| Screen shake | 100 % (0 to 150 %) | As on Gameplay. |
+| Flashes, Hit-stop | 100 % (0 to 100 %) | As on Gameplay. |
+
+Nothing in the game needs mashing, and every hold has a tap in its place (the charged attack has a
+button of its own, *Charged attack*). Hearthmend starts with a tap.
+
+**First launch.** A fresh install (no settings file) shows the presets once before the title, in large
+letters: *Continue* has the focus, so one press (or Esc / B) leaves; *More options* opens this page.
+Then `access.asked` is saved. Files from before the option count as asked. The flags that start a
+session or a test, and `--no-access-step`, skip it; `scripts/smoke.sh` passes that flag to every client
+but those of the stage `first-launch`.
+
+### Seeing, motion and light: what each option does
 
 | Option | Values | Notes |
 | --- | --- | --- |
-| High contrast | Off / On | Opaque dark panels, HUD strips, toasts, hints and name plates; white body text, brighter secondary text and status colours; a thick gold focus ring; panel borders a step below the text so they never read as text; the wind-up and stun rims of enemies are wider and steady, with a dark edge. Fixed text colours set in code are swapped as controls are created (`theme::adapt_tree`). |
-| Text size | Normal / Large | The 7x10 pixel font (`tools/artgen/redraw/ui_font.py`, `pixel_font_large*`) for body text: dialogue, the quest tracker, toasts, hints, captions, the feed, tooltips and every description box. Dense rows (inventory slots, the controls table, station lists, the map) keep the 5x7 font; the feed keeps to a lower box. |
-| Status colours | Green / red, Blue / orange | Every good / bad state; also the lodgings edit ghost and cursor. States always carry a word or shape too (`OK` / `NO`, `DOWN`, thicker urgent tethers in the Tethered Hall). |
-| Sound captions | Off / On | Subtitle lines for important cues (`logic/captions.rs`): a boss winding up (`[The Lantern Colossus winds up: slam]`), boss roars, a friend going down or calling for help, the trial bell, tethers snapping, world event horns and results, the low-health heartbeat, players joining / leaving, trade requests; `<` / `>` when the sound is off to one side. Three lines at most, 3 s each, above the interaction prompt. |
-| Revive | Hold / Tap to toggle | Prompts and toasts say "Tap" or "Hold" to match. |
-| Fishing reel | Hold / Tap to toggle | Tap Slash to start reeling, tap again to stop; the prompt says so. |
+| Calm picture (`calm`) | Off / On | Shake, hit-stop and hit flashes 0, no light pops, no ambient motes, lamp flicker, water ripple, drifting fog or title motes, the far backdrop only. Everything that blinks or pulses is steady: low-health edge, charge and status tints, the hurt character (half see-through instead of blinking), aim lines, wards, gust streaks, level-up lines, tethers. Slash arcs, hit stars and deaths are pale. Whatever a blink said is still said: by a tint, a line, a word. |
+| Limit flashing (`flash_limit`) | Off / On | Hit flashes, light pops and large bursts ask `logic/flash.rs`: two bursts in any second over the view, what lights up within 50 ms is one. Later ones keep 12 % of their strength (bursts of abilities and foes' blasts 35 %, so that their reach shows; an area that stays comes up to full strength in 0.6 s). |
+| Flashes at 0 %, Screen shake at 0 % | | The same steady marks as the calm picture for all that blinks, and for all that shivers. |
+| Outlines (`outline_me`, `outline_foes`, `outline_hazards`) | Off / six colours | One pixel of colour and a dark one around it (`nodes/outline.rs`, the rim shader); two of colour with high contrast. Foes: also bosses, summons, their shots and blasts, the edge of a beam. Hazards: spikes, thorns, steam vents and their steam. During a wind-up or a stun the red or gold rim takes the outline's place. Other players and townspeople get none. |
+| Dim the background (`dim_background`) | 0 / 25 / 50 / 75 % | Backdrop, fog, light shafts and back walls; nothing one can stand on, meet or pick up. |
+| Show where I am (`marker`) | Off / On | An arrow over the character in the colour of *Outline: you* (else white), over everything in the world and always inside the view; at the top edge it stands under the feet and points up. |
+| Text size: Largest (`largest_text`) | | 9x13 letters for body text, tooltips and descriptions. Rows, buttons, names and the map stay. Hint cards keep the large letters when the UI scale is over 100 %. |
+| Plain typeface (`plain_font`) | Off / On | The engine's own smooth font (Open Sans) for the whole UI, cut to the room of the pixel font (`logic/typeface.rs`), at the window's resolution. Under 1280x720 the pixel fonts stay; so do names and numbers in the world, which is drawn at 640x360. |
 
-Hold-and-mash audit: nothing in the game needs mashing. Held inputs: reviving (toggle above),
-the fishing reel (toggle above), the ping wheel (a tap pings without it), jump height and the
-charged class special (held by design: the hold is the skill). Hearthmend starts with a tap.
+High contrast reaches the world too: outlines that are off are white (you), orange (foes) and magenta
+(hazards), the background is dimmed by at least 50 %, water is brighter, banners get a dark band.
+
+Elites keep their health bar up with their kind in a word over it (`Shielded`) while high contrast,
+blue / orange status colours or an outline for foes is on; else the bar shows after a hit, without a word.
+
+**Flashes, measured** (`scripts/flash_check.py`, after WCAG 2.3.1: at most 3 a second over a quarter
+of any 341x256 window; 45 to 65 s of a fight bot that casts all it has, alone, 30 fps). The 10 %
+column is no limit: it also counts moving bodies and scrolling, but it shows the difference.
+
+| Fight | Setting | Worst second, 25 % | Worst second, 10 % | A minute, 10 % |
+| --- | --- | --- | --- | --- |
+| Lantern Colossus | default / limit / calm | 0.5 / 0.5 / 1.0 | 5.5 / 5.0 / 5.0 | 163 / 121 / 68 |
+| Kilnwraith | default / limit / calm | 1.0 / 1.0 / 0.0 | 6.5 / 6.5 / 4.5 | 94 / 73 / 35 |
+| Elites, dagger, three area abilities | default / limit / calm | 0.0 / 0.0 / 0.0 | 2.5 / 2.0 / 1.0 | 31 / 22 / 9 |
+
+The default game stays under the limit in all of them. Not measured: a party on one boss. The runs are
+not the same fight frame by frame. The check is an approximation, not a certified test.
+
+Checked by the smoke stages `look` (each option in effect, nothing changed by default), `look-flashes`
+(the measurement, where there is xvfb) and `ui-audit` (layouts), and `scripts/test_checks.py`.
 
 ## Controls (`input`, `controls`)
 
@@ -98,13 +200,37 @@ charged class special (held by design: the hold is the skill). Hearthmend starts
 | --- | --- | --- |
 | Stick dead zone | 5-60 % (default 30 %) | Every stick action's dead zone in the input map. |
 | Vibration | 0-100 % (default 60 %) | Rumble on every camera kick (hits taken, big impacts); a short buzz when the slider moves. |
+| Layout of the keys, of the pad | see [Access](#every-option) | One for each device; the same setting as under Hands. |
 | Bindings | three keys, two pad inputs per action | Every gameplay action; conflicts swap; reset one or all ([CONTROLS.md](CONTROLS.md#rebinding)). |
 
 Prompts show the current binding everywhere (`prefs::key_label`, `glyphs::prompt_row`); the
 world map's close line, the menu footers' close key and the Hearthmend line of the kit summary
 now do too; on a gamepad the bar and Hearthmend read as the ability modifier plus a face
 button (`[LT+X]`). Menu navigation (arrows / Enter / Esc, D-pad / A / B, Page Up / Down, LB /
-RB) is fixed.
+RB) always works; a one-handed layout adds the keys and buttons in its reach
+([CONTROLS.md](CONTROLS.md#menus)).
+
+## The audit
+
+What playing the first hour and two bosses with each need in mind showed, worst first. All of it is
+fixed unless the last list says otherwise.
+
+1. A moved gamepad button took the ability cast on it along; Dash on A closed every dialogue.
+2. A gamepad alone could not type: no world code, so no friend's world.
+3. One hand on the keyboard could not move in menus; half a gamepad had no way to confirm or no stick.
+4. High contrast stopped at the menus: spikes, water, foes and shots were as dark as before.
+5. Ordinary foes' wind-ups and shots from out of sight could only be heard; captions hid under menus, told of
+   sounds too far off to hear, and called a Stonehorn a boss.
+6. With shake and flashes at 0, ten things still blinked or shook (the hurt player ten times a second).
+7. At 150 % captions covered the player and the foe; the prompt covered the companion.
+8. No help with timing (the shortest windows are 45 and 100 ms), and holds without a tap in their place.
+9. Rarity, "better" and "worse" of a dash cooldown and elites' kinds were told by colour alone.
+10. Messages went after 2.5 to 5 s whatever their length.
+11. Nothing was spoken, and many buttons had no name; the comfort options were spread over four tabs.
+
+Still open: the quick bar can hide floor spikes at 150 %; the map's marks and names
+do not grow with the UI scale when many zones are known; an invitation to
+trade waits 20 s whatever *Messages stay* says (the one who asks gives up then).
 
 ## What could not be checked here
 
@@ -114,3 +240,6 @@ before moving screens, the log line `[settings] video applied: ...` says what th
 server reports back) but were only exercised headless (the values are logged and the frame
 cap read back) and under xvfb with software OpenGL (windowed sizes, letterbox, fit filters,
 UI scale: screenshots in `coop-action-rpg-previews/options/`).
+
+Nobody with a disability has played with these options, no real voice or screen reader was heard (the lines are
+checked with `--speech-log`), no real gamepad was held, and the colour-blind pictures are simulations.

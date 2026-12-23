@@ -215,9 +215,10 @@ impl Game {
         inset.set_theme_type_variation("InsetPanel");
         inset.set_v_size_flags(SizeFlags::EXPAND_FILL);
         let mut log = theme::details_text(0.0, theme::SP_XS);
-        log.set_focus_mode(FocusMode::NONE);
         log.set_scroll_follow(true);
         log.set_selection_enabled(true);
+        // (After that: text that can be selected asks for the focus.)
+        log.set_focus_mode(FocusMode::NONE);
         // The pixel font draws a little below its line: room for the last one.
         let mut room = StyleBoxEmpty::new_gd();
         room.set_content_margin(Side::BOTTOM, px(theme::SP_M));

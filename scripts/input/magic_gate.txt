@@ -1,0 +1,21 @@
+# Smoke stage "magic-gate": cast right, over a lever; then left at the closed gate; then again
+# once it is open (the lever is pulled at 9 s; the console line of the stage moves the player).
+wait 3.0
+key D 0.02
+down J
+wait 0.9
+up J
+wait 2.1
+key A 0.02
+down J
+wait 0.9
+up J
+wait 6.0
+down J
+wait 0.9
+up J
+wait 1.0
+down J               # a wisp held out until the lamp gutters
+wait 5.6
+up J
+wait 1.0
