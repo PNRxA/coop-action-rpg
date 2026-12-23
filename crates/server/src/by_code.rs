@@ -19,8 +19,9 @@ use tracing::{error, info, warn};
 /// Never to be changed: codes are good for one name only.
 const GAME: &str = "coop-action-rpg";
 
-/// How long the goodbye to friends in tunnels may take at the end.
-const GOODBYE: Duration = Duration::from_millis(500);
+/// How long the goodbye to friends in tunnels may take at the end. (Usually a few milliseconds; more than a
+/// second only for a friend whose game doesn't hang up by itself.)
+const GOODBYE: Duration = Duration::from_millis(1700);
 /// How often we look whether we are online.
 const LOOK: Duration = Duration::from_secs(1);
 /// With a line that comes and goes, the log says so once in this time.
