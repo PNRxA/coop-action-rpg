@@ -155,7 +155,8 @@ impl Game {
                         arg,
                     }));
                     self.enc_cue(s, id, cue, arg);
-                    if cue == Cue::Reset {
+                    // (A mini-boss has no helpers: the motes about are a piper's, or an event's.)
+                    if cue == Cue::Reset && s.enemies.get(&id).is_some_and(|e| e.bind().is_boss()) {
                         Self::enc_clear_minions(s);
                     }
                 }
@@ -684,14 +685,15 @@ impl Game {
     }
 
     /// Puts the boss's living minions back to sleep, without rewards (authority): when it falls
-    /// and when the fight resets, so a new attempt never starts against the last one's helpers.
+    /// and when the fight resets, so a new attempt never starts against the last one's helpers. (A
+    /// world event's creatures are nobody's helpers, though they are woken the same way.)
     fn enc_clear_minions(s: &mut Session) {
         let minions: Vec<EntityId> = s
             .enemies
             .iter()
             .filter(|(_, e)| {
                 let e = e.bind();
-                e.brain().summon_only && e.alive() && !super::dev::is_dev_enemy(e.id)
+                e.brain().summon_only && e.alive() && !super::coop_event::is_pool_id(e.id)
             })
             .map(|(id, _)| *id)
             .collect();
@@ -788,8 +790,9 @@ impl Game {
         };
         godot_print!("[boss] {} {arg} e={} ({name})", cue_name(cue), eid.0);
         match cue {
-            // Only those near it hear a mini-boss wake; nobody else is in this fight.
-            Cue::Intro | Cue::Reset if mini && !Self::mini_near(s, eid) => {}
+            // Only those near it notice a mini-boss wake, reel or settle; nobody else is in this
+            // fight.
+            Cue::Intro | Cue::Reset | Cue::Stagger if mini && !Self::mini_near(s, eid) => {}
             Cue::Intro => {
                 audio::play_at(&roar, feet);
                 s.combat
@@ -812,12 +815,10 @@ impl Game {
                 audio::play_at(ev::CLANK, feet);
                 if mini {
                     // (Its name as it is: not every one of them is a "the".)
-                    if Self::mini_near(s, eid) {
-                        s.toast(format!("{name} is wide open - strike now!"));
-                    }
-                    return;
-                }
-                s.toast(format!("{} staggers - strike now!", the_name(&name, true)));
+                    format!("{name} is wide open - strike now!")
+                } else {
+                    format!("{} staggers - strike now!", the_name(&name, true))
+                });
             }
             Cue::Summon => {
                 audio::play_at(ev::ENEMY_SPAWNED, feet);
