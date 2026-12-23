@@ -282,13 +282,13 @@ fn a_door_needs_a_fall() {
     let w = worn(&[Power::CellarDoor]);
     let mut f = Fighter::new();
     f.tick(&w, body(0.0, false), DT);
-    assert_eq!(f.door(&w, V2::new(0.0, 20.0)), None);
-    let low = f.door(&w, V2::new(0.0, 40.0)).unwrap();
+    assert_eq!(f.door(&w, V2::new(0.0, 20.0), true), None);
+    let low = f.door(&w, V2::new(0.0, 40.0), true).unwrap();
     // (The bounce: a new flight, from there.)
-    assert_eq!(f.door(&w, V2::new(0.0, 44.0)), None);
+    assert_eq!(f.door(&w, V2::new(0.0, 44.0), true), None);
     let mut f = Fighter::new();
     f.tick(&w, body(-400.0, false), DT);
-    let high = f.door(&w, V2::new(0.0, 0.0)).unwrap();
+    let high = f.door(&w, V2::new(0.0, 0.0), true).unwrap();
     assert!(high > low && high <= 160, "{low} {high}");
 }
 
@@ -530,4 +530,22 @@ fn the_docs_list_them_all() {
     }
     let missing: Vec<&str> = table.lines().filter(|l| !doc.contains(l)).collect();
     assert!(missing.is_empty(), "{table}");
+}
+
+/// A crowd lit by one spin pays once, and a door that falls shut on the floor leaves the fall to the boots.
+#[test]
+fn one_light_pays_at_a_time_and_door_and_boots_go_together() {
+    let mut f = Fighter::new();
+    let w = Worn::of([1703, 1717].into_iter());
+    assert!(f.cued() && !f.cued());
+    let body = |y: f32, on_floor: bool| fight::Body {
+        feet: V2::new(0.0, y),
+        on_floor,
+        ..Default::default()
+    };
+    f.tick(&w, body(0.0, false), 1.0);
+    f.tick(&w, body(90.0, false), 1.0);
+    assert!(f.cued(), "after a while again");
+    assert!(f.door(&w, V2::new(0.0, 100.0), false).is_some());
+    assert!(f.tick(&w, body(100.0, true), 0.02).thump);
 }

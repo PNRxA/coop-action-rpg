@@ -53,7 +53,7 @@ traded. Rules and numbers live in `crates/client/src/logic/named/` (tested witho
 | 1702 | The Long Pause | long blade | Wait a second between blows and the next does 260% damage. Blows in a hurry do 85%. | Lantern Trials |
 | 1703 | Cellar Door | hammer | A down-slash that ends a fall of 2 tiles or more bursts all round. The deeper the fall, the harder. | Lantern Colossus |
 | 1712 | Come-Along | wisplamp | Foes within 6 tiles of your wisp go after it, not after you. The big ones know better. | The Falselight |
-| 1715 | Keyhole Helm | head | Stand still for a moment and shots from in front ring off you. | The Falselight |
+| 1715 | Keyhole Helm | head | Stand still for a moment and whatever flies at you from in front rings off, if a blade could strike it down. | The Falselight |
 | 1716 | Doorkeeper's Coat | top | Once you are hit, you stand your ground: 30% less from every blow for 4 seconds, and nothing moves you. | Lantern Colossus |
 | 1717 | Heavy Welcome | bottom | Landing from 4 tiles or more shakes everyone near you off their feet. | The Counterpoise |
 

@@ -455,7 +455,16 @@ impl Game {
             };
             // Named gear (`game/named.rs`).
             let air = !s.player.bind().on_floor();
-            let (damage, crit) = self.named_blow(s, eid, damage, crit, heavy, Some(dir), air, 1.0);
+            let push = s.combat.knockback(dir, facing, false, weapon_knock);
+            let turned = s
+                .enemies
+                .get(&eid)
+                .is_some_and(|e| e.bind().brain().blocks(push));
+            let (damage, crit) = if turned {
+                (damage, crit)
+            } else {
+                self.named_blow(s, eid, damage, crit, heavy, Some(dir), air, 1.0)
+            };
             let status = self.named_status(s, eid, dir, heavy, status);
             let damage = self.test_hit_mul(damage);
             let mut knock = s.combat.knockback(dir, facing, crit, weapon_knock) * combo_knock;
@@ -472,6 +481,7 @@ impl Game {
                     .attack_hitbox()
                     .is_some_and(|(r, ..)| r.intersects(eye))
             });
+            Self::named_echo(s, eid, damage);
             let seq = Self::next_hit_seq(s);
 
             // A guard's shield turns side hits from the front aside: clank, no number (the
@@ -753,7 +763,11 @@ impl Game {
         let (raw, knock) = match source {
             Some(_) => (
                 self.named_guarded(s, raw),
-                if Self::named_stands(s) { 0.0 } else { knock },
+                if Self::named_stands(s) {
+                    crate::logic::movement::STANDS
+                } else {
+                    knock
+                },
             ),
             None => (raw, knock),
         };

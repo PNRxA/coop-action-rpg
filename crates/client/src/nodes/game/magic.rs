@@ -1459,7 +1459,11 @@ impl Game {
         let (damage, weapon_knock, crit) = self.roll_hit(s);
         let (damage, more_knock, status) =
             self.kit_blow_worth(s, damage, crit, false, b.special, false, b.worth);
-        let (damage, crit) = self.named_blow(s, eid, damage, crit, b.special, None, b.air, b.worth);
+        let (damage, crit) = if blocked.is_some() {
+            (damage, crit)
+        } else {
+            self.named_blow(s, eid, damage, crit, b.special, None, b.air, b.worth)
+        };
         let status = b.status.or(status).or_else(|| {
             if b.worth >= 1.0 {
                 self.prof_coating_hit(s)
@@ -1474,6 +1478,7 @@ impl Game {
         let damage = self.enc_weak_spot(s, eid, damage, true, |eye| {
             b.force > 0.0 && segment_hits(b.at, on, 6.0, eye)
         });
+        Self::named_echo(s, eid, damage);
         let c = &s.combat.tuning.combat;
         let mut force =
             c.knockback_side[0].abs() * weapon_knock.clamp(0.3, 3.0) * more_knock * b.force;
@@ -1577,7 +1582,7 @@ impl Game {
             .enemies
             .get(&eid)
             .is_some_and(|e| e.bind().limned().is_some());
-        if cast || !lit {
+        if cast || !lit || Self::named_just_lit(s, eid) {
             return status;
         }
         let mut st = status.unwrap_or_else(no_status);

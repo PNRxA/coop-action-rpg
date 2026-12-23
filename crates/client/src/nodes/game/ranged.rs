@@ -1035,7 +1035,16 @@ impl Game {
         let (damage, weapon_knock, crit) = self.roll_hit(s);
         let (damage, more_knock, status) = self.kit_blow(s, damage, crit, false, heavy, l.last);
         let worth = if f.shard { 0.4 } else { 1.0 };
-        let (damage, crit) = self.named_blow(s, eid, damage, crit, f.full, None, l.air, worth);
+        // (A guard's side is decided by the way it flies alone.)
+        let turned = s.enemies.get(&eid).is_some_and(|e| {
+            let e = e.bind();
+            e.brain().blocks_shot(push.normalized(), feet, me)
+        });
+        let (damage, crit) = if turned {
+            (damage, crit)
+        } else {
+            self.named_blow(s, eid, damage, crit, f.full, None, l.air, worth)
+        };
         let status = status.or_else(|| self.prof_coating_hit(s));
         let status = if heavy {
             self.named_limns(s, eid, status)
@@ -1076,6 +1085,7 @@ impl Game {
         let damage = self.enc_weak_spot(s, eid, damage, true, |eye| {
             crate::logic::enemy_ai::footing::segment_hits(f.pos, on, 4.0, eye)
         });
+        Self::named_echo(s, eid, damage);
         // Pushed along the flight: a guard's side decides like a slash from there.
         let c = &s.combat.tuning.combat;
         let mut force = c.knockback_side[0].abs() * weapon_knock.clamp(0.3, 3.0) * more_knock;

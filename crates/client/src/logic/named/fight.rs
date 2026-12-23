@@ -83,6 +83,9 @@ pub const MEND_CHEAPER: i32 = 20;
 pub const REVIVE_MORE: i32 = 30;
 pub const SAVE_EVERY: i32 = 240;
 pub const CUE_COOLDOWN: f32 = 1.5;
+/// Not oftener than this, and a light is safe from its own maker for as long as `LIT_SAFE`.
+pub const CUE_EVERY: f32 = 1.5;
+pub const LIT_SAFE: f32 = 1.0;
 pub const CUE_PARTY: i32 = 6;
 pub const LIFT_PCT: i32 = 4;
 pub const MAX_LIFT: u8 = 8;
@@ -161,6 +164,7 @@ pub struct Fighter {
     swing_pct: i32,
     slips: HashMap<u32, (u8, f32)>,
     blows: u32,
+    cue_cd: f32,
     echo_t: f32,
     /// Blows landed without touching the ground.
     pub lift: u8,
@@ -179,7 +183,7 @@ pub struct Fighter {
 }
 
 /// What the body does this tick.
-#[derive(Debug, Clone, Copy)]
+#[derive(Debug, Clone, Copy, Default)]
 pub struct Body {
     pub feet: V2,
     pub on_floor: bool,
@@ -235,6 +239,7 @@ impl Fighter {
             &mut self.stout_t,
             &mut self.standin_cd,
             &mut self.welcome_cd,
+            &mut self.cue_cd,
         ] {
             *t = (*t - dt).max(0.0);
         }
@@ -450,14 +455,25 @@ impl Fighter {
     }
 
     /// A down-slash of the Cellar Door lands: the power of the burst, if the fall was deep enough.
-    pub fn door(&mut self, w: &Worn, feet: V2) -> Option<i32> {
+    /// `bounce`: it met a foe and springs off again (on the floor the flight ends by itself, [`Self::tick`]).
+    pub fn door(&mut self, w: &Worn, feet: V2, bounce: bool) -> Option<i32> {
         let fall = self.fall(feet);
         if !w.has(Power::CellarDoor) || fall < DOOR_FALL {
             return None;
         }
-        // (The bounce begins a new flight.)
-        self.top = Some(feet.y);
+        if bounce {
+            self.top = Some(feet.y);
+        }
         Some((DOOR_BASE + DOOR_PER_TILE * (fall / super::TILE) as i32).min(DOOR_MOST))
+    }
+
+    /// A light of ours was struck out: whether Call and Answer pays for it (not for every foe of a crowd).
+    pub fn cued(&mut self) -> bool {
+        let pays = self.cue_cd <= 0.0;
+        if pays {
+            self.cue_cd = CUE_EVERY;
+        }
+        pays
     }
 
     /// Standing at a hearth for `dt` more: whether it warms now.
@@ -504,6 +520,11 @@ pub mod sign {
 
     pub const fn is(num: u8) -> bool {
         num >= SHADE_CUT && num <= LAST
+    }
+
+    /// Its stagger is for ordinary foes only.
+    pub const fn shakes(num: u8) -> bool {
+        matches!(num, THUMP | SHELL)
     }
 
     pub const fn name(num: u8) -> &'static str {

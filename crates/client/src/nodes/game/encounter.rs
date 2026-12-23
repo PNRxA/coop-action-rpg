@@ -1286,7 +1286,8 @@ impl Game {
         if !boss && !summoned {
             s.quests.fallen.insert(kind);
         }
-        if (boss || !summoned) && !super::dev::is_dev_enemy(eid) {
+        let named = !super::dev::is_dev_enemy(eid);
+        if !boss && !summoned && named {
             self.named_after_kill(s, kind, elite, pos);
         }
         // Extra loot rolls (bosses, heavy kinds): same tables, no extra bounty/compendium count.
@@ -1317,6 +1318,10 @@ impl Game {
             ));
         } else {
             s.toast(format!("{} falls again.", the_name(&name, true)));
+        }
+        // (Last: a piece's name takes the banner's place.)
+        if named {
+            self.named_after_kill(s, kind, elite, pos);
         }
         self.save_character();
     }

@@ -1432,7 +1432,12 @@ impl Game {
             .map(|st| to_hit_status(st, info.stacks))
             .or_else(|| self.kit_roll_on_hit(s));
         let status = if named {
-            status
+            // (What shakes a foe off its feet doesn't hold a mini-boss.)
+            let mini = s
+                .enemies
+                .get(&eid)
+                .is_some_and(|e| e.bind().brain().def.is_mini());
+            status.filter(|_| !mini || !sign::shakes(info.source))
         } else {
             self.named_limns(s, eid, status)
         };
@@ -1797,6 +1802,13 @@ impl Game {
             let now = s.kit.status.get(StatusKind::Burn);
             let now = now.map(|b| (s.kit.burn_from, b.power));
             s.kit.burn_from = assist::burn_source(now, (from, power));
+        }
+        if def.kind == StatusKind::Stagger
+            && s.kit.mend.active()
+            && s.named.worn.has(crate::logic::named::Power::Blanket)
+        {
+            godot_print!("[named] the blanket holds");
+            return;
         }
         s.kit.status.apply(def, src.1, power, false);
         if def.kind == StatusKind::Stagger {

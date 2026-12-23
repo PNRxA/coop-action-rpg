@@ -11,6 +11,9 @@ use super::tide;
 use super::weight;
 
 /// Tunables, in pixels and seconds (base viewport is 640x360, tiles are 16px).
+/// A knockback for [`Controller::hurt_scaled`] that moves nobody and breaks off nothing.
+pub const STANDS: f32 = -1.0;
+
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct MoveParams {
     pub run_speed: f32,
@@ -872,6 +875,10 @@ impl Controller {
     pub fn hurt_scaled(&mut self, from_x: f32, my_x: f32, vel: &mut V2, knock: f32) -> bool {
         if self.is_invulnerable() {
             return false;
+        }
+        if knock <= STANDS {
+            self.invuln_t = self.params.invuln_time;
+            return true;
         }
         let away = if my_x >= from_x { 1.0 } else { -1.0 };
         let k = knock.clamp(0.3, 3.0);

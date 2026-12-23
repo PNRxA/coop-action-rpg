@@ -57,6 +57,10 @@ pub(super) struct NamedSession {
     pub worn: Worn,
     pub fight: Fighter,
     later: Vec<Later>,
+    /// The blow being worked out will echo.
+    echo: Option<EntityId>,
+    /// Foes our set lit, and when (session time).
+    lit: std::collections::HashMap<EntityId, f32>,
     stays: Vec<Stays>,
     /// Standing at a hearth now.
     hearth: bool,
@@ -69,6 +73,8 @@ impl NamedSession {
             worn: Worn::default(),
             fight: Fighter::new(),
             later: Vec::new(),
+            echo: None,
+            lit: Default::default(),
             stays: Vec::new(),
             hearth: false,
             was_braced: false,
@@ -78,6 +84,8 @@ impl NamedSession {
     pub(super) fn zone_reset(&mut self) {
         self.fight.new_zone();
         self.later.clear();
+        self.echo = None;
+        self.lit.clear();
         self.stays.clear();
     }
 
@@ -197,7 +205,7 @@ impl Game {
         };
         // The down-slash of the Cellar Door that meets the floor.
         if body.on_floor && down {
-            self.named_door(s, body.feet);
+            self.named_door(s, body.feet, false);
         }
         let t = s.named.fight.tick(&w, body, dt);
         if t.ready {
@@ -302,9 +310,9 @@ impl Game {
     }
 
     /// The Cellar Door falls shut, if we fell far enough.
-    fn named_door(&mut self, s: &mut Session, feet: V2) {
+    fn named_door(&mut self, s: &mut Session, feet: V2, bounce: bool) {
         let w = s.named.worn;
-        if let Some(pct) = s.named.fight.door(&w, feet) {
+        if let Some(pct) = s.named.fight.door(&w, feet, bounce) {
             godot_print!("[named] Cellar Door {pct}%");
             let at = feet - V2::new(0.0, 4.0);
             self.named_burst(s, sign::DOOR, at, 48.0, pct, 1.5, None);
@@ -405,7 +413,8 @@ impl Game {
                 e.hurtbox(),
                 e.hp(),
                 e.max_hp(),
-                d.is_boss() || d.is_mini(),
+                // (Nor does one fall at once that shrugs off a part of every blow now.)
+                d.is_boss() || d.is_mini() || e.brain().worth(100, V2::ZERO) < 100,
                 e.status_mask(),
                 e.center(),
             )
@@ -464,17 +473,27 @@ impl Game {
             self.named_regards(s, feet);
         }
         if o.echo {
-            s.named.later.push(Later {
-                t: fight::ECHO_AFTER,
-                eid,
-                damage: (damage * fight::ECHO_PCT / 100).max(1),
-                knock: V2::new(facing * 40.0, -20.0),
-            });
+            s.named.echo = Some(eid);
         }
         if swing == Some(AttackDir::Down) {
-            self.named_door(s, feet);
+            self.named_door(s, feet, true);
         }
         (damage, crit || o.sure_crit)
+    }
+
+    /// The blow that [`Self::named_blow`] looked at does `damage` in the end: its echo is worth a share of
+    /// that.
+    pub(super) fn named_echo(s: &mut Session, eid: EntityId, damage: i32) {
+        if s.named.echo.take() != Some(eid) {
+            return;
+        }
+        let facing = f32::from(s.player.bind().facing());
+        s.named.later.push(Later {
+            t: fight::ECHO_AFTER,
+            eid,
+            damage: (damage * fight::ECHO_PCT / 100).max(1),
+            knock: V2::new(facing * 40.0, -20.0),
+        });
     }
 
     /// Whether a status mask has a burn, chill or poison in it, or a light.
@@ -542,7 +561,7 @@ impl Game {
         eid: EntityId,
         status: Option<HitStatus>,
     ) -> Option<HitStatus> {
-        if !s.named.worn.two(SetId::CallAnswer) || s.magic.wielded() {
+        if !s.named.worn.two(SetId::CallAnswer) {
             return status;
         }
         // (One that is lit already is struck, not lit again.)
@@ -553,12 +572,20 @@ impl Game {
         if !dark || !s.magic.lights(eid, s.time) {
             return status;
         }
+        s.named.lit.retain(|_, t| s.time - *t < fight::LIT_SAFE);
+        s.named.lit.insert(eid, s.time);
         Some(super::magic::limning(status, 0))
+    }
+
+    /// Our own set lit this foe a moment ago: the rest of the same spin doesn't put it out again.
+    pub(super) fn named_just_lit(s: &Session, eid: EntityId) -> bool {
+        let lit = s.named.lit.get(&eid);
+        lit.is_some_and(|t| s.time - *t < fight::LIT_SAFE)
     }
 
     /// A light of ours was struck out (`magic_light_struck`).
     pub(super) fn named_light_struck(&mut self, s: &mut Session) {
-        if !s.named.worn.four(SetId::CallAnswer) {
+        if !s.named.worn.four(SetId::CallAnswer) || !s.named.fight.cued() {
             return;
         }
         godot_print!("[named] Call and Answer");

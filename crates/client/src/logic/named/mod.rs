@@ -121,7 +121,7 @@ impl Power {
                  {HEARTH_WARD}% less and gets back {HEARTH_HEAL}% every {HEARTH_EVERY} seconds."
             ),
             Power::Keyhole => {
-                "Stand still for a moment and shots from in front ring off you.".to_owned()
+                "Stand still for a moment and whatever flies at you from in front rings off, if a blade could strike it down.".to_owned()
             }
             Power::Doorkeeper => format!(
                 "Once you are hit, you stand your ground: {STOUT_WARD}% less from every blow for \

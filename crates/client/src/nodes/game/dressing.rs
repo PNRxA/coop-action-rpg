@@ -835,6 +835,17 @@ impl Game {
                     crate::logic::cosmetic_catalog::weapon_variant_class(it.variant) == Some(c)
                 })
             })
+            // (A named piece one knows only as a rumour isn't given away here.)
+            .filter(|it| {
+                use crate::logic::named::source::{Known, known};
+                it.source.kind != SourceKind::Named
+                    || it.variant == current
+                    || item_unlocked(acct, Some(&d.draft), it)
+                    || it
+                        .source
+                        .item
+                        .is_none_or(|id| known(id, &d.draft, &acct.compendium) != Known::Rumour)
+            })
             .collect();
         // Favourites first, then unlocked, then locked; catalogue order within.
         items.sort_by_key(|it| {
