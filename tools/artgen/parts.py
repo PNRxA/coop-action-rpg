@@ -12,7 +12,7 @@ import numpy as np
 
 import raster as R
 from redraw import (doll_body, doll_bottoms, doll_capes, doll_dusk, doll_face, doll_face_acc, doll_hair, doll_hats, doll_hip,
-                    doll_magic, doll_ranged, doll_tally, doll_tide, doll_tops, doll_weapons)
+                    doll_magic, doll_named, doll_ranged, doll_tally, doll_tide, doll_tops, doll_weapons)
 from redraw.doll_kit import (GOLD, H, PRIMARY, SECONDARY, T, TRIM, W, Canvas, arm, disc, head_frame,  # noqa: F401
                              torso_frame)
 
@@ -31,7 +31,8 @@ VARIANTS = {
     "brows": doll_face.BROWS, "face_acc": doll_face_acc.FACE_ACC, "hair": doll_hair.HAIR,
     "headgear": doll_hats.HEADGEAR, "weapon": doll_weapons.WEAPON + doll_ranged.WEAPON + doll_magic.WEAPON,
 }
-for _late in (doll_tide, doll_dusk, doll_tally):    # acts 5 and 6, the challenges' shop: after the layers' own tables, append to the last
+for _late in (doll_tide, doll_dusk, doll_tally, doll_named):    # acts 5 and 6, the challenges' shop, named gear: after the
+    # layers' own tables, append to the last
     for _layer, _rows in _late.ROWS.items():
         VARIANTS[_layer] = VARIANTS[_layer] + _rows
 
@@ -54,12 +55,15 @@ RANGED_INFO = {     # reach = how far the shot carries (godot/data/ranged.json h
 MAGIC_INFO = {      # reach = how far the light, needle or coal goes (godot/data/magic.json has the real numbers)
     "wisplamp": (230, "steers its light"), "spindle": (280, "threads foes together"), "censer": (200, "lobbed, smoulders"),
 }
+CLASS_INFO = {cls: (reach, feel) for cls, reach, feel in WEAPON_INFO} | RANGED_INFO | MAGIC_INFO
 RANGED_RARITY = dict.fromkeys((33, 34, 35, 57, 58, 59), "common")       # the plain ones are items like the first eight
 
 
 def weapon_class(num):
     """Class key of weapon variant `num`: eight melee classes over and over, from 33 on three ranged ones, from 57
-    on three magic ones."""
+    on three magic ones, from 81 on one named weapon of each."""
+    if num >= doll_named.FIRST:
+        return doll_named.CLASSES[(num - doll_named.FIRST) % len(doll_named.CLASSES)]
     if num >= doll_magic.FIRST:
         return doll_magic.CLASSES[(num - doll_magic.FIRST) % 3]
     k = num - doll_ranged.FIRST

@@ -3326,6 +3326,278 @@
           6,
           51
         ]
+      },
+      {
+        "id": "gear_named_1701",
+        "name": "The Other Hand",
+        "atlas": [
+          7,
+          51
+        ]
+      },
+      {
+        "id": "gear_named_1702",
+        "name": "The Long Pause",
+        "atlas": [
+          0,
+          52
+        ]
+      },
+      {
+        "id": "gear_named_1703",
+        "name": "Cellar Door",
+        "atlas": [
+          1,
+          52
+        ]
+      },
+      {
+        "id": "gear_named_1704",
+        "name": "Arm's Length",
+        "atlas": [
+          2,
+          52
+        ]
+      },
+      {
+        "id": "gear_named_1705",
+        "name": "Small Print",
+        "atlas": [
+          3,
+          52
+        ]
+      },
+      {
+        "id": "gear_named_1706",
+        "name": "Round Trip",
+        "atlas": [
+          4,
+          52
+        ]
+      },
+      {
+        "id": "gear_named_1707",
+        "name": "Kind Regards",
+        "atlas": [
+          5,
+          52
+        ]
+      },
+      {
+        "id": "gear_named_1708",
+        "name": "The Last Straw",
+        "atlas": [
+          6,
+          52
+        ]
+      },
+      {
+        "id": "gear_named_1709",
+        "name": "Homesick",
+        "atlas": [
+          7,
+          52
+        ]
+      },
+      {
+        "id": "gear_named_1710",
+        "name": "Running Repairs",
+        "atlas": [
+          0,
+          53
+        ]
+      },
+      {
+        "id": "gear_named_1711",
+        "name": "Knock-On Effect",
+        "atlas": [
+          1,
+          53
+        ]
+      },
+      {
+        "id": "gear_named_1712",
+        "name": "Come-Along",
+        "atlas": [
+          2,
+          53
+        ]
+      },
+      {
+        "id": "gear_named_1713",
+        "name": "Hand-Me-Down",
+        "atlas": [
+          3,
+          53
+        ]
+      },
+      {
+        "id": "gear_named_1714",
+        "name": "Guest Fire",
+        "atlas": [
+          4,
+          53
+        ]
+      },
+      {
+        "id": "gear_named_1715",
+        "name": "Keyhole Helm",
+        "atlas": [
+          5,
+          53
+        ]
+      },
+      {
+        "id": "gear_named_1716",
+        "name": "Doorkeeper's Coat",
+        "atlas": [
+          6,
+          53
+        ]
+      },
+      {
+        "id": "gear_named_1717",
+        "name": "Heavy Welcome",
+        "atlas": [
+          7,
+          53
+        ]
+      },
+      {
+        "id": "gear_named_1718",
+        "name": "Matron's Cap",
+        "atlas": [
+          0,
+          54
+        ]
+      },
+      {
+        "id": "gear_named_1719",
+        "name": "Nightwatch Blanket",
+        "atlas": [
+          1,
+          54
+        ]
+      },
+      {
+        "id": "gear_named_1720",
+        "name": "Lamplit Apron",
+        "atlas": [
+          2,
+          54
+        ]
+      },
+      {
+        "id": "gear_named_1721",
+        "name": "Prompter's Hat",
+        "atlas": [
+          3,
+          54
+        ]
+      },
+      {
+        "id": "gear_named_1722",
+        "name": "Echo Waistcoat",
+        "atlas": [
+          4,
+          54
+        ]
+      },
+      {
+        "id": "gear_named_1723",
+        "name": "Cue Cloak",
+        "atlas": [
+          5,
+          54
+        ]
+      },
+      {
+        "id": "gear_named_1724",
+        "name": "Stilt Breeches",
+        "atlas": [
+          6,
+          54
+        ]
+      },
+      {
+        "id": "gear_named_1725",
+        "name": "Paper Wings",
+        "atlas": [
+          7,
+          54
+        ]
+      },
+      {
+        "id": "gear_named_1726",
+        "name": "Juggler's Cap",
+        "atlas": [
+          0,
+          55
+        ]
+      },
+      {
+        "id": "gear_named_1727",
+        "name": "Moth-Eaten Duster",
+        "atlas": [
+          1,
+          55
+        ]
+      },
+      {
+        "id": "gear_named_1728",
+        "name": "Quick Goodbyes",
+        "atlas": [
+          2,
+          55
+        ]
+      },
+      {
+        "id": "gear_named_1729",
+        "name": "Stand-In",
+        "atlas": [
+          3,
+          55
+        ]
+      },
+      {
+        "id": "set_night_door",
+        "name": "Night Door",
+        "atlas": [
+          4,
+          55
+        ]
+      },
+      {
+        "id": "set_sickroom_candles",
+        "name": "Sickroom Candles",
+        "atlas": [
+          5,
+          55
+        ]
+      },
+      {
+        "id": "set_call_and_answer",
+        "name": "Call and Answer",
+        "atlas": [
+          6,
+          55
+        ]
+      },
+      {
+        "id": "set_featherweight",
+        "name": "Featherweight",
+        "atlas": [
+          7,
+          55
+        ]
+      },
+      {
+        "id": "set_close_shave",
+        "name": "Close Shave",
+        "atlas": [
+          0,
+          56
+        ]
       }
     ]
   },

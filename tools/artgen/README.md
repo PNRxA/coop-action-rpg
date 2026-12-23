@@ -78,7 +78,8 @@ Write `def robe(sk, cv): ...` in the part's `redraw/doll_*.py` (garments: `doll_
 `doll_cloth.py`, head pieces: an `Art` grid in the head frame, rules in `doll_kit.py`) and append a row
 to the module's table: numbers are saved, so append only. In the layers `redraw/doll_tide.py` and then `doll_dusk.py` add to
 (cape, bottom, top, hip, face_acc, headgear) their `ROWS` come after the layers' own tables, and the `ROWS` of
-`redraw/doll_tally.py` (the challenges' shop) after those: new rows go into the last module. Look at it with `doll_look.py`, run
+`redraw/doll_tally.py` (the challenges' shop) after those, then `redraw/doll_named.py` (named gear, weapons
+81-94 too): new rows go into the last module. Look at it with `doll_look.py`, run
 `doll_check.py <layer>`, regenerate. Add a matching icon if it is an item: its id at the end of
 `icon_names.py`, its stamp in `redraw/icons_*.py`.
 New animation: add to `rig.ANIMS` + its poses in `poses.py` (max 6 frames per row).
@@ -90,7 +91,8 @@ with an elbow set by hand (`Pose.fore`). `Pose.draw` is how far the string is dr
 ordinary row), `Pose.nocked` whether an arrow lies on it, `Pose.throw` the phase of a sling in the
 slash rows. Bows, arbalests and slings are `redraw/doll_ranged.py` (weapon 33 and up, in threes):
 the wisplamps, spindles and censers of docs/MAGIC.md are `redraw/doll_magic.py` (57 and up, in threes; lamps and
-pots are hand-placed `Stamp`s): new weapon variants go at the end of its `WEAPON`. Strings and cords are `thread`s: outlined against
+pots are hand-placed `Stamp`s); 81-94 are named gear, one per class, in `redraw/doll_named.py`: new weapon variants go in a
+module after that one, and `parts.weapon_class` has to know their classes. Strings and cords are `thread`s: outlined against
 the background, not on the body.
 
 ### Death / hats / ground
