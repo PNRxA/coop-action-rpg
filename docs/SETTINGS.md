@@ -124,7 +124,7 @@ what another preset that is on wants too. "Reset page" on Quick start puts back 
 | Dim the background | 0 / 25 / 50 / 75 % | The scenery behind the ground. |
 | Show where I am | Off / On | An arrow over your character. |
 | **Hearing** | | |
-| Sound captions | Off / Important / All | Up to three lines that say who, what and where from the player (`[Stonehorn: charge, left]`), 3 s times *Messages stay*. Important: bosses, bells, calls, events, low health. All: also ordinary foes' wind-ups, shots from out of sight, hazards, finds, doors, the checks of the trades. The same cue counts up (`x2`); a full strip drops the least important. It goes where the HUD leaves room, never in the middle of the view, and over the menus in co-op. Which sounds: `logic/sounds.rs` ([ASSETS.md](ASSETS.md#what-sounds-tell)). |
+| Sound captions | Off / Important / All | Up to three lines that say who, what and where from the player (`[Stonehorn: charge, left]`), 3 s times *Messages stay*. Important: bosses, bells, calls, events, low health. All: also ordinary foes' wind-ups, shots from out of sight, hazards, finds, doors, the checks of the trades, and one line when somebody near starts to play an instrument (`[music: a whistle, left]`; again only after 20 s of silence or with another instrument). The same cue counts up (`x2`); a full strip drops the least important. It goes where the HUD leaves room, never in the middle of the view, and over the menus in co-op. Which sounds: `logic/sounds.rs` ([ASSETS.md](ASSETS.md#what-sounds-tell)). |
 | Sounds as signs | Off / On | A sign at the edge of the view points to what is out of sight: a boss, a friend who is down or calls, a foe winding up, a shot on its way, a bell, a hazard; each a shape of its own, steady with *Calm picture* (`logic/sound_signs.rs`). |
 | Warnings (under Audio) | 0 to 100 % (90 %) | The volume of dangers and calls for help, apart from the effects. With a settings file from before it, each warning follows the slider it always did (Effects, for the calls of friends UI) until this one is moved. |
 | Mono sound | Off / On | The same in both ears: an effect on the Master bus that is only there while it is on. |
@@ -137,7 +137,7 @@ what another preset that is on wants too. "Reset page" on Quick start puts back 
 | Hold to keep attacking | Off / On | Attack repeats while held; the special is on *Charged attack* then. |
 | Keep running | Off / On | A tap of a direction runs on until the next one, Down, a blow or spikes right ahead. |
 | Jump | Hold for higher / Always full | |
-| Aim, Ability modifier, Ping wheel, Revive, Fishing reel | Hold / Tap to toggle | Prompts and toasts say "Tap" or "Hold" to match. |
+| Aim, Ability modifier, Ping wheel, Revive, Fishing reel | Hold / Tap to toggle | Prompts and toasts say "Tap" or "Hold" to match. With Ability modifier on Tap, Sharp and the octave buttons of an instrument stay on until tapped again. |
 | **Assist** | | Only you; rewards stay the same; nobody is told. In full: [GAMEPLAY.md](GAMEPLAY.md#assist-options). |
 | Damage taken | 100 / 75 / 50 / 25 / 10 % | What blows cost you. |
 | Hazards and falls | 100 / 50 / 0 % | At 0 % you are still put back on safe ground. |

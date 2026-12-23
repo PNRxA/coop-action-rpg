@@ -114,8 +114,10 @@ impl Game {
                 }
             }));
         }
-        // (One half of a gamepad has no button left for it either.)
-        if self.character.music.at_hand().is_some()
+        // (One half of a gamepad has no button left for it either. With "Reconnect" there is no
+        // room for another row.)
+        if !dropped
+            && self.character.music.at_hand().is_some()
             && matches!(
                 crate::nodes::prefs::prompt_how("instrument"),
                 crate::logic::bindings::Prompt::ViaPause(_)

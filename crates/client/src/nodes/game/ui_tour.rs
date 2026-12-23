@@ -49,6 +49,11 @@ pub(crate) struct Fake {
     pub companions: Option<Real>,
     /// A made-up world event tracker is on screen (the event tick leaves it alone).
     pub event: bool,
+    /// The real bindings and the modifier's way, while a layout for one hand is shown.
+    pub controls: Option<(
+        crate::logic::bindings::Bindings,
+        crate::logic::prefs::HoldMode,
+    )>,
     /// The real music, coins and lodging (it is given stands for instruments) while the tour
     /// shows made-up ones.
     pub music: Option<(
@@ -356,6 +361,12 @@ fn music_friend(g: &Game, s: &mut super::Session) -> coop_protocol::PlayerId {
 
 /// The real music again, the made-up one put away.
 fn music_back(g: &mut Game) {
+    if let Some((controls, tap)) = fake(|f| f.controls.take()) {
+        crate::nodes::prefs::update_unsaved(|s| {
+            s.controls = controls;
+            s.access.ability_mod = tap;
+        });
+    }
     if fake(|f| f.music.is_none()) {
         return;
     }
@@ -412,6 +423,12 @@ fn music_press(actions: &[&str]) {
                 b.set_pressed(true);
                 b.upcast()
             }
+            Some(Bind::Axis { axis, positive }) => {
+                let mut m = godot::classes::InputEventJoypadMotion::new_gd();
+                m.set_axis(godot::global::JoyAxis::from_ord(i32::from(axis)));
+                m.set_axis_value(if positive { 1.0 } else { -1.0 });
+                m.upcast()
+            }
             _ => continue,
         };
         Input::singleton().parse_input_event(&ev);
@@ -432,6 +449,28 @@ fn music_guide(g: &mut Game, tune: &str, played: usize) {
             }
         }
     });
+}
+
+/// The strip with the bindings of one hand, in the full scale or with a tune to follow.
+fn music_one_hand(
+    g: &mut Game,
+    keys: crate::logic::bindings::Layout,
+    pad: crate::logic::bindings::Layout,
+    guide: bool,
+) {
+    music_play(g, crate::logic::music::Instrument::Lute, !guide, false);
+    crate::nodes::prefs::update_unsaved(|s| {
+        let was = (s.controls.clone(), s.access.ability_mod);
+        fake(|f| {
+            f.controls.get_or_insert(was);
+        });
+        keys.apply(&mut s.controls);
+        pad.apply(&mut s.controls);
+        s.access.ability_mod = crate::logic::prefs::HoldMode::Toggle;
+    });
+    if guide {
+        music_guide(g, "pells_last_price", 5);
+    }
 }
 
 fn music_page(g: &mut Game, page: super::music_book::Page, row: usize, give: bool) {
@@ -515,6 +554,7 @@ fn only(steps: Vec<Step>, names: &str) -> Vec<Step> {
 
 fn steps() -> Vec<Step> {
     use super::music_book::Page;
+    use crate::logic::bindings::Layout;
     use crate::logic::music::Instrument;
     vec![
         // -- front end --------------------------------------------------------------------
@@ -1152,6 +1192,19 @@ fn steps() -> Vec<Step> {
         ("music_strip_guide", 60, |g| {
             music_play(g, Instrument::Fiddle, false, false);
             music_guide(g, "pells_last_price", 5);
+        }),
+        // One hand: fewer keys, what taps left on in words, and which octave the tune asks for.
+        ("music_strip_left", 60, |g| {
+            music_one_hand(g, Layout::LeftHand, Layout::LeftPad, false);
+            music_press(&["music_sharp", "note_10", "note_pad_3"]);
+        }),
+        ("music_strip_left_guide", 60, |g| {
+            music_one_hand(g, Layout::LeftHand, Layout::LeftPad, true);
+            music_press(&["music_up"]);
+        }),
+        ("music_strip_right_guide", 60, |g| {
+            music_one_hand(g, Layout::RightHand, Layout::RightPad, true);
+            music_press(&["music_down"]);
         }),
         // To the beat, a bar and more after it began.
         ("music_strip_guide_beat", 420, |g| {

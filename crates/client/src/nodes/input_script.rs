@@ -414,7 +414,12 @@ impl InputScript {
 }
 
 fn key(name: &str) -> Key {
-    let k = Os::singleton().find_keycode_from_string(name);
+    // (The engine has names for keys like `;` and `]`; their codes are the characters.)
+    let sign = name.chars().next().filter(char::is_ascii_punctuation);
+    let k = match sign.filter(|_| name.len() == 1) {
+        Some(c) => Key::from_ord(c as i32),
+        None => Os::singleton().find_keycode_from_string(name),
+    };
     if k == Key::NONE {
         godot_error!("[input] unknown key '{name}'");
     }

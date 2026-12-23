@@ -200,6 +200,7 @@ aim-up|90||real keys, then a gamepad: a bow and a blade beside a townsperson and
 ranged-coop|180|core|a bow and a blade in one zone: both screens agree on every hit and kill, the archer's shots are seen and ended on the other one
 ranged-pilot|150|core|the human-like pilot with a bow (real keys, real damage) clears foes in Rootwound: shots, hits, kills, no errors
 music-input|150|core|instruments with real keys, then a gamepad: take out, notes, held notes end, full scale and sharps, the beat, chat and the tune book over it, record, put away; no key reaches the game meanwhile and all do after
+music-one-hand|150|core|an instrument with one hand, on the keyboard and on both halves of a gamepad: taken out while running on, the five easy notes in three octaves, sharp and octave kept by a tap, the beat, the tune book, put away with a note held: no attack, no jump, no pause menu
 music-duet|150|core|two players hear each other in time: without a beat every note comes the same quarter second later, to the shared beat exactly a bar later, also behind a jittery network; a late joiner has the same beat and hears both
 music-leave|150||a player who drops with a note held falls silent for the others; a muted player and music switched off are not heard; a blow puts the instrument away
 music-tunes|150||a written tune played through to the beat is known by heart after; a tune recorded, given to a friend, kept by both after a restart
@@ -2307,6 +2308,44 @@ stage_music-input() {
   no_errors "$L" || fail "errors in the instruments script"
 }
 
+stage_music-one-hand() {
+  local h L want
+  st() { grep "\[input\] state $1:" "$L" | tail -1; }
+  has() { [[ "$(st "$1")" == *"$2"* ]] || fail "$h $1: expected $2, got: $(st "$1")"; }
+  at() { st "$1" | grep -oE "pos=[^ ]* facing=[^ ]* swings=[^ ]*"; }
+  for h in left_keys right_keys left_pad right_pad; do
+    L="$D/$h.log"
+    settings_for "mu1-$h" '{"access":{"asked":true,"speech":true}}'
+    gd --quit-after 9000 -- --solo --zone=hub --music-give=whistle --music-log --speech-log --profile="mu1-$h" --input-script="$ROOT/scripts/input/one_hand_music_$h.txt" >"$L" 2>&1
+    grep -q "\[input\] quit" "$L" || fail "$h: the script did not finish"
+    [ "$(at start)" != "$(at running)" ] || fail "$h: a tap did not run on"
+    has out "blank=true music: out=whistle notes=0 "
+    [ "$(at out)" = "$(at standing)" ] || fail "$h: runs on with an instrument out"
+    # Middle C D E G A (then the lowest C on the keys) and the C above, the same C with the octave
+    # or the sharp tapped, and without.
+    case "$h" in
+      *_keys) want="12 14 16 19 21 0 24 13 12"
+        has latched "sharp=true"; has unlatched "sharp=false" ;;
+      *) want="12 14 16 19 21 24 24 0 12"
+        has latched "octave=1 "; has other "octave=-1 "; has unlatched "octave=0 " ;;
+    esac
+    [ "$(grep -oE "\[music-test\] play .*note=[0-9]+" "$L" | grep -oE "[0-9]+$" | head -9 | xargs)" = "$want" ] ||
+      fail "$h: other notes than $want: $(grep -oE "\[music-test\] play .*note=[0-9]+" "$L" | grep -oE "[0-9]+$" | xargs)"
+    ! sed -n '/\[input\] the notes/,/state played/p' "$L" | grep "\[speech\]" || fail "$h: the voice reads the notes"
+    has played "held=0"
+    has full "full=true"
+    has beat "beat=2"; has beat "full=false"
+    has no-beat "beat=0"
+    has book "blank=false music: out=whistle"
+    has book-closed "blank=true music: out=whistle"
+    has away "screen=none tool=none blank=false music: out=- "
+    # (Two frames of a jump or a swing would show in the place or the count.)
+    [ "$(at standing)" = "$(at away)" ] && [ "$(at away)" = "$(at after)" ] || fail "$h: a key reached the game: $(at standing) -> $(at away) -> $(at after)"
+    [ "$(at moved)" != "$(at after)" ] || fail "$h: the game took no input after"
+    no_errors "$L" || fail "$h: errors in the run"
+  done
+}
+
 music_client() { # name flags... -> MUSIC_PID, $D/name.log
   local n=$1; shift
   gd -- --connect="$URL" --world=band --name="$n" --profile="mu-$n" --zone=hub --music-log "$@" >"$D/$n.log" 2>&1 &
@@ -2343,6 +2382,9 @@ PY
 
 stage_music-duet() {
   start_server
+  # (Captions: Ann has all of them, Bob the important ones.)
+  settings_for mu-Ann '{"access":{"asked":true,"captions":true,"captions_all":true}}'
+  settings_for mu-Bob '{"access":{"asked":true,"captions":true}}'
   music_client Ann --music-bot=lute --music-notes=30
   local A=$MUSIC_PID
   music_client Bob --music-bot=fiddle --music-notes=30
@@ -2351,6 +2393,9 @@ stage_music-duet() {
   for _ in $(seq 150); do [ "$(grep -c "music-test\] hear" "$D/Ann.log")" -ge 30 ] && [ "$(grep -c "music-test\] hear" "$D/Bob.log")" -ge 30 ] && break; sleep 0.2; done
   stop_client "$A"; stop_client "$B"
   music_timing Ann Bob 250 35 28; music_timing Bob Ann 250 35 28
+  [ "$(grep -c "\[caption\] \[music: a fiddle" "$D/Ann.log")" = 1 ] || fail "not one caption when Bob begins to play"
+  [ "$(grep -c "\[caption\] \[music" "$D/Ann.log")" = 1 ] || fail "Ann's own notes have captions"
+  ! grep "\[caption\] \[music" "$D/Bob.log" || fail "music is not an important caption"
   # To a beat, one of them behind a network with 60 ms and up to 80 ms more each way.
   music_client Cid --music-bot=drum --music-beat=3 --music-notes=60
   local C=$MUSIC_PID
@@ -2372,6 +2417,7 @@ stage_music-duet() {
 
 stage_music-leave() {
   start_server
+  settings_for mu-Eve '{"access":{"asked":true,"captions":true,"captions_all":true}}'
   music_client Ann --music-bot=fiddle --music-notes=6 --music-hold
   local A=$MUSIC_PID
   music_client Bob --music-watch
@@ -2384,6 +2430,7 @@ stage_music-leave() {
   sleep 1
   grep "music-test\] now" "$D/Bob.log" | tail -1 | grep -q "held=0 .*others=0" || fail "a note hangs: $(grep "music-test\] now" "$D/Bob.log" | tail -1)"
   grep -q "music-test\] hear" "$D/Eve.log" && fail "Eve hears a player she muted"
+  ! grep "\[caption\] \[music" "$D/Eve.log" || fail "a muted player has a caption"
   grep -q "\[music\] Ann took out fiddle" "$D/Eve.log" || fail "Eve never saw Ann play"
   stop_client "$B"; stop_client "$E"
   # A blow puts it away.

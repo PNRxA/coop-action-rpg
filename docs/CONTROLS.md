@@ -96,8 +96,30 @@ leaves the options. Single bindings can still be changed after.
 | Menus: select / back | Space / Esc | Enter / Backspace | LB / Back | A / B |
 | Menus: previous / next tab | Q / E | [ / ] | L3 / LT | RT / RB |
 
-Not on a half of a gamepad: the emote wheel, the aiming stance and free aim (shots go where the
+Not on a half of a gamepad: the emote wheel (an instrument is in the pause menu), the aiming stance and free aim (shots go where the
 stick points). Up or Down tapped just before Attack still aims it.
+
+### An instrument with one hand
+
+| | Left hand (keys) | Right hand (keys) | Left half (gamepad) | Right half (gamepad) |
+| --- | --- | --- | --- | --- |
+| Take it out | B | N | Pause menu: Instrument | Pause menu: Instrument |
+| Notes, upwards | Z X C V B | N M , . / | D-pad down, left, up, right, LB, LT | A, X, Y, B, RB, RT |
+| An octave higher | A S D F G | H J K L ; | tap the stick up | tap the stick up |
+| Another octave | Q W E R T | Y U I O P | (down: an octave lower) | (down: an octave lower) |
+| Easy / full scale | 1 | [ | stick right | stick right |
+| Shared beat | 2 | ] | stick left | stick left |
+| Tune book | 3 or Tab | \ | L3 | R3 |
+| Record | 4 | = | in the tune book | in the tune book |
+| Sharp (full scale) | tap Space | tap ' | - | - |
+| Put away | Esc | Backspace or Esc | Back | Start |
+
+- Five keys are the whole easy scale. The full scale has the first five notes of each octave there
+  (six on a gamepad) and no sharps on a gamepad; a tune with others in it goes to the easy scale by itself.
+- Sharp and octave stay on after a tap, until the next one (**Ability modifier: tap**, which these
+  layouts turn on); the strip says `on`. Holding works too.
+- Whistle, fiddle and bellows still sound only while a note is held. The drum has five of its seven
+  strokes on the keys, six on a gamepad.
 
 ### Menus
 
@@ -116,7 +138,7 @@ Settings -> Access -> Hands. All off by default; rules in `logic/hands.rs`.
 | Keep running | A tap of a direction (under 0.25 s) runs on. The same one again, the other one, Down on the ground, a blow, a menu, talk, another zone, or spikes right ahead stop it. A direction kept down walks as usual. Up / Down count for an attack up to 0.4 s after a tap. |
 | Jump: always full | Every jump has its full height. |
 | Aim: tap | Tap Aim to plant the feet, again to stop. |
-| Ability modifier: tap | A tap arms it (gold frames around the abilities), the next button casts. Another tap or 3 s end it. Holding works too. |
+| Ability modifier: tap | A tap arms it (gold frames around the abilities), the next button casts. Another tap or 3 s end it. Holding works too. On an instrument: Sharp and octave stay on until tapped again. |
 | Ping wheel: tap | A tap opens it: a direction, then Jump / Attack / select. Ping again or select without a direction: "here" ("help" when down). Back closes it. |
 | Revive, Fishing reel: tap | Tap to start, tap to stop. |
 

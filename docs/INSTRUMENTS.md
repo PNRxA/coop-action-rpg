@@ -43,6 +43,7 @@ walking or slashing.
 | Tune book | 3 or Tab | LB or Back |
 | Record | 4 | in the tune book |
 
+- **One hand**: the [layouts](CONTROLS.md#an-instrument-with-one-hand) for it have the easy scale in three octaves.
 - **Easy scale** (default): C D E G A, the five notes of which no two clash, in every octave. The last
   two keys of a row are the first two of the next. **Full scale**: the white notes, and the sharp
   button for the rest. Range: three octaves on both devices.
@@ -141,7 +142,7 @@ spread is mostly frames: 17 ms each.)
 - `cargo test -p coop-client --lib music`: scales, the clock through jitter, beats, batches over a
   jittery network, floods and bad messages, every tune playable and a round, recording, saves.
   `save_compat`: older saves. Relay: `music_stays_in_the_zone_and_the_clock_is_answered`.
-- Smoke stages: `music-input` (real keys and gamepad), `music-duet` (two players hear each other in
+- Smoke stages: `music-input` (real keys and gamepad), `music-one-hand` (the four layouts for one hand), `music-duet` (two players hear each other in
   time, also through simulated latency and jitter; a late joiner), `music-leave` (dropped with a note held,
   muted, a blow), `music-tunes` (a sheet played through, a tune recorded and given).
 - Test flags: `--music-give[=lute,drum]`, `--music-bot=lute` with `--music-notes=N`, `--music-beat=1..3`,
