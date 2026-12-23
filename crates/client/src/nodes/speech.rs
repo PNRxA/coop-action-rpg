@@ -231,7 +231,7 @@ fn row_label(c: &Gd<Control>, how: Naming) -> String {
         .filter(|n| {
             n.clone().try_cast::<Label>().is_ok_and(|l| {
                 let look = l.get_theme_type_variation();
-                look != StringName::from("TitleLabel") && look != StringName::from("HeaderLabel")
+                look != "TitleLabel" && look != "HeaderLabel"
             })
         })
         .filter_map(|n| label_text(&n))
@@ -349,7 +349,7 @@ fn find<R>(n: &Gd<Node>, f: &impl Fn(&Gd<Node>) -> Option<R>) -> Option<R> {
 fn title_of(screen: &Gd<Node>) -> String {
     find(screen, &|n| {
         let l = n.clone().try_cast::<Label>().ok()?;
-        let title = l.get_theme_type_variation() == StringName::from("TitleLabel")
+        let title = l.get_theme_type_variation() == "TitleLabel"
             || l.get_theme_font_size("font_size") >= super::theme::FONT_TITLE;
         (title && l.is_visible_in_tree())
             .then(|| label_text(n))
