@@ -102,7 +102,7 @@ over it and mouse clicks reach it. Its hint line follows the device you used las
 ## Trading
 
 Ask from the Party window or with Up next to them; the other player gets an invitation (a chime
-and a card for 20 s (longer with the Access options *Messages stay* and *Time to react*): Jump accept, Dash decline, or click). The card never holds anybody up: it
+and a card for 20 s (longer with the Access options *Messages stay* and *Time to react*; meanwhile the one who asked can ask somebody else, which withdraws it): Jump accept, Dash decline, or click). The card never holds anybody up: it
 takes keys only once they stand still with nothing pressed, and waits while they are down, in a
 fight, a trial, a menu or a dialogue, or playing an instrument (which is put away when a trade you
 asked for opens). If you ask each other, the trade opens.

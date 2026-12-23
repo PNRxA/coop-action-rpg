@@ -34,7 +34,7 @@ pub use pool::Known;
 pub const SLOTS: usize = 3;
 /// They open once this many zones with foes are known (and not far above the character).
 pub const OPENS_AT_ZONES: usize = 3;
-/// ... and the character has seen something of the game: its first hour belongs to the story. (One
+/// ... and the character has seen something of the game: its first quests belong to the story. (One
 /// who has sets already, from before this rule, goes on with them: [`may_open`].)
 pub const OPENS_AT_COMBAT: u16 = 5;
 /// What the page says before that.

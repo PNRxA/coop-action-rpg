@@ -47,6 +47,32 @@ const ASKED_SECS: f32 = ASK_SECS * MOST_TIME + 3.0;
 /// The most those options give (300 %).
 const MOST_TIME: f32 = 3.0;
 
+/// What becomes of a request of ours to `to`, with the trade there is (its phase and who with).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Ask {
+    Go,
+    /// The one we asked before may take a minute to answer: that request is withdrawn first.
+    Instead,
+    /// They haven't answered yet.
+    Waits,
+    Busy,
+}
+
+fn ask(live: Option<(Phase, u32)>, to: u32) -> Ask {
+    match live {
+        None => Ask::Go,
+        Some((Phase::Asked, who)) if who == to => Ask::Waits,
+        Some((Phase::Asked, _)) => Ask::Instead,
+        Some(_) => Ask::Busy,
+    }
+}
+
+/// Somebody asks us while our own request to another waits, longer than most take to answer: theirs
+/// goes first.
+fn gives_way(phase: Option<Phase>, age: f32) -> bool {
+    phase == Some(Phase::Asked) && age > ASK_SECS
+}
+
 /// How long an unanswered trade waits in `phase`, with our options (1.0 = 100 %).
 fn patience(phase: Phase, stay: f32, react: f32) -> f32 {
     match phase {
@@ -363,9 +389,19 @@ impl Game {
             godot_print!("[trade] not now: {why}");
             return;
         }
-        if s.coop.trade.trade.as_ref().is_some_and(Trade::is_live) {
-            s.toast("You are already trading");
-            return;
+        let live = s.coop.trade.trade.as_ref().filter(|t| t.is_live());
+        match ask(live.map(|t| (t.phase, t.peer)), who.0) {
+            Ask::Go => {}
+            Ask::Instead => self.trade_cancel(s),
+            Ask::Waits => {
+                let name = s.coop.trade.peer_name.clone();
+                s.toast(format!("{name} hasn't answered yet"));
+                return;
+            }
+            Ask::Busy => {
+                s.toast("You are already trading");
+                return;
+            }
         }
         let feet = s.player.bind().feet();
         let near = s
@@ -410,6 +446,9 @@ impl Game {
                 self.trade_opened(s, from);
             }
             TradeStep::Request => {
+                if gives_way(phase, s.coop.trade.age) {
+                    self.trade_cancel(s);
+                }
                 if s.coop.trade.trade.as_ref().is_some_and(Trade::is_live) && !ours {
                     send_step(s, from, TradeStep::Decline);
                     return;
@@ -1442,6 +1481,18 @@ impl Game {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn nobody_is_stuck_with_a_request_that_waits() {
+        assert_eq!(ask(None, 2), Ask::Go);
+        assert_eq!(ask(Some((Phase::Asked, 2)), 2), Ask::Waits);
+        assert_eq!(ask(Some((Phase::Asked, 2)), 3), Ask::Instead);
+        assert_eq!(ask(Some((Phase::Invited, 2)), 3), Ask::Busy);
+        assert_eq!(ask(Some((Phase::Open, 2)), 3), Ask::Busy);
+        assert!(!gives_way(Some(Phase::Asked), ASK_SECS));
+        assert!(gives_way(Some(Phase::Asked), ASK_SECS + 1.0));
+        assert!(!gives_way(Some(Phase::Open), ASKED_SECS));
+    }
 
     #[test]
     fn an_invitation_waits_as_the_options_say_and_the_asker_longer() {

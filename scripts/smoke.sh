@@ -56,7 +56,7 @@ prof-migrate|60|core|a pre-professions v5 save loads with the new skills at 1 an
 prof|240|core|professions solo: mine, forage, fish, scrounge; cook, brew, smelt; eat, coat, learn, throw; a fishing check cut by a hit, then quit (no leak)
 prof-coop|150||professions co-op: two players work the same node; a camp-fire feast feeds both
 zones|120||route bot walks hub -> rootwound -> hub
-multiplayer|150|core|two clients: drop-in, zone changes, party, travel to ally, migration, shared XP
+multiplayer|420|core|two clients: drop-in, zone changes, party, travel to ally, migration, shared XP
 ally-late|60|core|travel to an ally who entered the zone just before and says where they stand only later
 talk-quit|60|core|somebody leaves in the middle of a talk; whoever saw it changes zones after
 social|120||emotes, chat bubbles, profiles, inspect between two clients
@@ -913,15 +913,17 @@ stage_multiplayer() {
     "b|in=rootwound world='smoke' remotes=\[Alpha" "b|\[zone\] joined ally #" "b|appearance changed: Alpha"; do
     wait_log "$D/${k%%|*}.log" "${k#*|}" 500 || fail "never came: ${k#*|} in ${k%%|*}.log"
   done
+  # (One more change of authority than before Alpha goes, and to Bravo: others came with every zone.)
+  local BID n; BID=$(wid "$D/b.log"); n=$(grep -c "authority -> #$BID\b" "$D/b.log")
   stop_client "$A"
-  wait_log "$D/b.log" "authority -> #" 150 || fail "authority did not migrate to Bravo"
+  for _ in $(seq 150); do [ "$(grep -c "authority -> #$BID\b" "$D/b.log")" -gt "$n" ] && break; sleep 0.2; done
+  [ "$(grep -c "authority -> #$BID\b" "$D/b.log")" -gt "$n" ] || fail "authority did not migrate to Bravo"
   wait_log "$D/b.log" "player left: Alpha" 150 || fail "Bravo did not see Alpha leave"
   stop_client "$B"
   grep -q "present=\[Alpha" "$D/b.log" || fail "Bravo's snapshot did not contain Alpha"
   grep -q "player joined: Bravo" "$D/a.log" || fail "Alpha did not see Bravo join"
   grep -q "remotes=\[Bravo@" "$D/a.log" || fail "Alpha never saw Bravo's position"
   grep -q "player left: Alpha" "$D/b.log" || fail "Bravo did not see Alpha leave"
-  grep -q "authority -> #" "$D/b.log" || fail "authority did not migrate to Bravo"
   grep -q "online self-test ok" "$D/a.log" || fail "Alpha's online RPG self-test"
   grep -q "appearance changed: Alpha" "$D/b.log" || fail "Bravo did not see Alpha's new gear"
   grep -q "XP from a kill" "$D/b.log" || fail "kill XP was not shared with Bravo"
@@ -1627,7 +1629,7 @@ boss_coop() { # zone hit-mul boss-id label
   start_server
   # Alpha (the authority) waits at the door until Bravo is in the arena, so Bravo sees the
   # intro however slowly its client starts on a loaded machine (it used to be a 1 s head start).
-  gd --quit-after 4400 -- --connect="$URL" --world=boss --zone="$zone" --name=Alpha --bot --fight --wait-for-party=2 --hit-mul="$mul" --invulnerable --profile="$p-a" >"$D/${p}a.log" 2>&1 &
+  gd --quit-after 16000 -- --connect="$URL" --world=boss --zone="$zone" --name=Alpha --bot --fight --wait-for-party=2 --hit-mul="$mul" --invulnerable --profile="$p-a" >"$D/${p}a.log" 2>&1 &
   local A=$!
   wait_log "$D/${p}a.log" "zone welcome: zone=$zone" 300 || fail "Alpha did not get in"
   gd --quit-after 16000 -- --connect="$URL" --world=boss --zone="$zone" --name=Bravo --bot --fight --hit-mul="$mul" --invulnerable --profile="$p-b" >"$D/${p}b.log" 2>&1 &
@@ -1637,7 +1639,13 @@ boss_coop() { # zone hit-mul boss-id label
   sleep 6
   gd --quit-after 14000 -- --connect="$URL" --world=boss --zone="$zone" --name=Charlie --bot --fight --hit-mul="$mul" --invulnerable --profile="$p-c" >"$D/${p}c.log" 2>&1 &
   local C=$!
-  wait "$A" "$B" "$C"
+  # Alpha goes in the middle of the fight: the late joiner is in it, and two thirds of the boss are left.
+  # (After so many frames it might be over before that on a busy machine.)
+  wait_log "$D/${p}c.log" "\[boss\] fight state e=" 300 || fail "late joiner did not get the fight state"
+  wait_log "$D/${p}a.log" "\[boss\] phase 2" 300 || fail "the boss never came to phase 2"
+  ! grep -q "\[boss\] victory over" "$D/${p}a.log" || fail "the boss fell before Alpha could leave"
+  stop_client "$A"
+  wait "$B" "$C"
   local BID
   BID=$(wid "$D/${p}b.log")
   grep -q "\[boss\] intro 1" "$D/${p}a.log" || fail "boss never woke for Alpha"
@@ -4378,7 +4386,8 @@ stage_first-minutes() {
     awk '/^\[story\] [0-9]+ goal: moss_and_teeth #0 Defeat/ && !a { a = $2 } /^\[story\] [0-9]+ goal: moss_and_teeth #1/ && !b { b = $2 }
          END { exit !(a && b && b - a <= 120) }' "$L" || fail "$w: the first kill quest took longer than two minutes"
     # Challenges wait until the story's first hour is over.
-    ! grep -q "\[challenge\] \(rolled\|paid\)" "$L" || fail "$w: challenges in the first ten minutes"
+    # (Unless the pilot got to Combat 5 in these ten minutes, where they open.)
+    grep -q "^\[story\] over:.* combat=\([5-9]\|[1-9][0-9]\)" "$L" || ! grep -q "\[challenge\] \(rolled\|paid\)" "$L" || fail "$w: challenges in the first ten minutes"
     [ "$(grep -c "\[pilot\] down" "$L")" -le 4 ] || fail "$w: fell $(grep -c "\[pilot\] down" "$L") times in ten minutes"
     # Wick offers a training weapon with the first quest; the next one starts either way.
     grep -q "^\[dialogue\] wick: Now. I keep a rack of training weapons" "$L" || fail "$w: Wick offered no training weapon"

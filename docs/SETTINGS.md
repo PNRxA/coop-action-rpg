@@ -230,8 +230,8 @@ fixed unless the last list says otherwise.
 
 Since then: over 100 % UI scale the view goes that much further down as the quick bar grows (19 px at 150 %,
 `feel::room_for_bar`), so the lowest floor of a zone and its spikes stand above the bar; with many zones known
-the names on the map with room beside them take larger letters (`world_map::grow_names`: about half of them with every zone known), and
-none covers more of a zone than before; an
+the names on the map with room beside them take larger letters (`world_map::grow_names`: about half of them with every zone known), each covering at most a third
+of its own zone; an
 invitation to trade waits 20 s times *Messages stay* or *Time to react*, whichever is more, and the one who
 asked waits for it.
 
