@@ -13,6 +13,8 @@ address; there are no accounts.
 | Keep nothing | `--no-store` | `COOP_NO_STORE=true` | worlds are kept |
 | Most worlds kept | `--max-worlds` | `COOP_MAX_WORLDS` | `1000` (more are played, not kept) |
 | Delete unvisited worlds | `--expire-days` | `COOP_EXPIRE_DAYS` | never |
+| Most connections | `--max-connections` | `COOP_MAX_CONNECTIONS` | `1024` |
+| Limits for visitors | see [Limits](#limits) | | far above what the game needs |
 | Log level | | `RUST_LOG` | `info` (`debug` for per-connection detail) |
 
 - **Health check:** `GET http://HOST:PORT/health` answers `200` with `ok` and the number of
@@ -21,8 +23,10 @@ address; there are no accounts.
   and exits 0/1 (used by the Docker image, which has no shell or curl).
 - **Shutdown:** Ctrl+C or SIGTERM (`docker stop`, systemd) stops accepting, closes every open
   connection with a WebSocket close frame (players see "server closed the connection" and keep
-  playing solo), writes what is still open to the disk and exits within ~5 s. After a crash or
-  a power cut at most the last second or two of a fight is missing; items never are.
+  playing solo; at most 5 s, also for connections that never said anything), then writes what is
+  still open to the disk and exits: normally all of it well within a second. The writing has no
+  time limit, since what it gave up would be lost; on a slow disk it says so in the log every
+  5 s. After a crash or a power cut at most the last second or two of a fight is missing; items never are.
 - **Traffic:** while in a zone each player sends its state 20 times a second and the zone's
   authority sends enemy snapshots 15 times a second; the server forwards them to the others in
   the zone, at full rate only between players near each other (far or idle players less often,
@@ -32,7 +36,8 @@ address; there are no accounts.
 - **Security:** the server trusts clients (it is a relay, not a referee). Anyone who knows the
   address and a world code can join that world, unless it has a password: whoever makes a world
   sets one by joining as `code#password`, the first time or later (not for `public`, the world of
-  those who name none). Players are recognised
+  those who name none). That is the first player with a key to enter it, not the host of the
+  server: enter a new world yourself before you give its code away. Players are recognised
   by a private key that never leaves their machine. A world's password does travel: use `wss://`
   (section 3) on the internet if you set one.
 
@@ -52,8 +57,8 @@ doesn't start. If the default one doesn't work, it starts all the same, keeps no
 `WORLDS ARE NOT KEPT` with the reason. One server at a time per folder: give a second one on the same
 machine its own `--data`.
 
-Each world is a folder `worlds/w-<code>/` of plain JSON files (a few hundred KB at most, unless its
-players store a lot):
+Each world is a folder `worlds/w-<code>/` of plain JSON files (some hundred KB for a group of
+friends; at the most what is said under [Limits](#limits)):
 
 - **Back up**: copy the data folder, at any time (every file is always whole). To have all files
   of the same moment, stop the server first.
@@ -238,16 +243,48 @@ TCP** service, not a request-per-function platform (no AWS Lambda / Cloudflare W
 
 ## Limits
 
-The relay protects itself from broken or hostile clients: at most `--max-connections`
-(`COOP_MAX_CONNECTIONS`, default 1024) connections at once (more are closed immediately), WebSocket
-messages up to 256 KiB, a client that sends more than 64 undecodable messages or falls more than
-8192 messages / 8 MiB behind on reliable traffic is disconnected, and a connection must say
-hello within 10 s.
+The relay protects itself and its players from broken or hostile clients. The defaults are at least
+ten times what the game sends (a test of the server does the sums), so there is normally nothing to
+set; `0` turns a rate off.
 
-What a stranger can make it store is limited too ([WORLD_STORE.md](WORLD_STORE.md#files)): some
-10 MB per world, and `--max-worlds` worlds. World codes become folder names of `a-z 0-9 _ -` only. On
-a server open to everybody, a stranger can still use up the number of worlds; `--expire-days` or a
-higher `--max-worlds` help.
+| Limit | Flag | Environment | Default |
+| --- | --- | --- | --- |
+| Connections at once; more are closed immediately | `--max-connections` | `COOP_MAX_CONNECTIONS` | 1024 |
+| Events and requests from one connection, a second | `--events-per-sec` | `COOP_EVENTS_PER_SEC` | 5000 |
+| The same in KB | `--event-kb-per-sec` | `COOP_EVENT_KB_PER_SEC` | 256 |
+| Snapshots (of itself, of the foes) from one connection, a second | `--states-per-sec` | `COOP_STATES_PER_SEC` | 500 |
+| The same in KB | `--state-kb-per-sec` | `COOP_STATE_KB_PER_SEC` | 1024 |
+| New worlds within an hour | `--new-worlds-per-hour` | `COOP_NEW_WORLDS_PER_HOUR` | 360 |
+| The same from one public address | `--new-worlds-per-address` | `COOP_NEW_WORLDS_PER_ADDRESS` | 20 |
+| Players one world remembers | `--max-known-players` | `COOP_MAX_KNOWN_PLAYERS` | 1024 |
+| New players one world remembers within an hour | `--new-players-per-hour` | `COOP_NEW_PLAYERS_PER_HOUR` | 500 |
+| Seconds without any sign of life before a player is dropped | `--silence-secs` | `COOP_SILENCE_SECS` | 60 |
+
+- **Too fast**: a connection over a rate is read more slowly, not closed. Four seconds' worth may
+  come at once. Every further 32 players in a world allow its connections as much again.
+- **Too far behind**: a player whose line can't take what the others do is disconnected when 32768
+  messages or 8 MiB wait for them. If others flooded them (more than 1000 messages or 64 KB a second
+  each, for all that time), those go instead.
+- **New worlds** beyond the limit are refused with a sentence; worlds that exist (also only in memory,
+  with `--no-store`) are never affected. The hour's number may come at once and then grows back
+  evenly. Addresses are counted only for direct connections from the internet: not from this machine or a
+  private network, nor with a header of a proxy (`X-Forwarded-For` and the like), as many players may
+  share those. The header is believed for nothing else.
+- **Silence**: the server pings; the game answers from a thread of its own, also while it is minimised or
+  loading. A computer that sleeps for longer is dropped and has to reconnect.
+- Everything before the welcome (request, hello, proof, password) must be done within 15 s, each
+  step within 10 s. WebSocket messages may have 256 KiB; events 8 KiB, or 64 KiB for trades, lodgings
+  and tunes (larger ones are not passed on). More than 64 undecodable messages end the connection.
+- Out of file descriptors, the server waits (up to a second between tries), says so in the log every
+  30 s and accepts again when there are some. Each connection takes one: for more than about a
+  thousand raise the system's limit too (`ulimit -n`, `LimitNOFILE=` in systemd).
+
+What a stranger can make it store is limited too ([WORLD_STORE.md](WORLD_STORE.md#files)): `--max-worlds`
+worlds, each with at most about 12 MB for players and goods, 4 MB for zones that aren't the game's
+own, 20 KB for each of the known players' lodgings and 350 KB for each of the game's 40 zones: some
+50 MB, and up to five times as much with the backups, if somebody fills all of it on purpose. World codes become folder names of `a-z 0-9 _ -` only. On
+a server open to everybody, a patient stranger can still use up the number of worlds;
+`--expire-days`, a higher `--max-worlds` or fewer new worlds an hour help.
 
 Measured with `cargo run --release -p coop-server --example soak` on a shared
 4-core machine: 100 clients (25 worlds of 4) used about 18% of one core and 8 MiB; 400 clients
