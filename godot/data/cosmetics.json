@@ -473,6 +473,44 @@
    ]
   },
   {
+   "id": "cape_29",
+   "slot": "Cape",
+   "variant": 29,
+   "name": "Line-Coil Pack",
+   "category": "back",
+   "source": {
+    "kind": "quest",
+    "quest": "even_keel"
+   },
+   "hint": "Quest reward",
+   "thumb": 304,
+   "set": "rigger",
+   "dyes": [
+    "heather",
+    "crimson",
+    "pewter"
+   ]
+  },
+  {
+   "id": "cape_30",
+   "slot": "Cape",
+   "variant": 30,
+   "name": "Plumb-Line Mantle",
+   "category": "back",
+   "source": {
+    "kind": "boss",
+    "boss": "counterpoise"
+   },
+   "hint": "First victory over the Counterpoise",
+   "thumb": 305,
+   "set": "counterpoise",
+   "dyes": [
+    "slate",
+    "starsteel",
+    "shell_bone"
+   ]
+  },
+  {
    "id": "body_01",
    "slot": "Body",
    "variant": 1,
@@ -1081,12 +1119,32 @@
     "per_mille": 6
    },
    "hint": "Rare find in the Slackwater",
-   "thumb": 304,
+   "thumb": 306,
    "set": "saltworn",
    "dyes": [
     "wine",
     "shell_bone",
     "seafoam"
+   ]
+  },
+  {
+   "id": "bottom_32",
+   "slot": "Bottom",
+   "variant": 32,
+   "name": "Ballast Breeches",
+   "category": "bottom",
+   "source": {
+    "kind": "drop",
+    "biome": "dusk",
+    "per_mille": 6
+   },
+   "hint": "Rare find in the Plumbless",
+   "thumb": 307,
+   "set": "rigger",
+   "dyes": [
+    "heather",
+    "crimson",
+    "pewter"
    ]
   },
   {
@@ -1809,7 +1867,7 @@
     "boss": "falselight"
    },
    "hint": "First victory over the Falselight",
-   "thumb": 305,
+   "thumb": 308,
    "set": "falselight",
    "dyes": [
     "shell_bone",
@@ -1829,7 +1887,7 @@
     "per_mille": 6
    },
    "hint": "Rare find in the Slackwater",
-   "thumb": 306,
+   "thumb": 309,
    "set": "saltworn",
    "dyes": [
     "wine",
@@ -1848,12 +1906,50 @@
     "quest": "the_last_crossing"
    },
    "hint": "Quest reward",
-   "thumb": 307,
+   "thumb": 310,
    "set": "ferryfolk",
    "dyes": [
     "slate",
     "straw",
     "lantern_gold"
+   ]
+  },
+  {
+   "id": "top_48",
+   "slot": "Top",
+   "variant": 48,
+   "name": "Rigger's Line Coat",
+   "category": "top",
+   "source": {
+    "kind": "quest",
+    "quest": "riggers_rest"
+   },
+   "hint": "Quest reward",
+   "thumb": 311,
+   "set": "rigger",
+   "dyes": [
+    "heather",
+    "crimson",
+    "pewter"
+   ]
+  },
+  {
+   "id": "top_49",
+   "slot": "Top",
+   "variant": 49,
+   "name": "Coursed Stone Coat",
+   "category": "top",
+   "source": {
+    "kind": "boss",
+    "boss": "counterpoise"
+   },
+   "hint": "First victory over the Counterpoise",
+   "thumb": 312,
+   "set": "counterpoise",
+   "dyes": [
+    "slate",
+    "starsteel",
+    "shell_bone"
    ]
   },
   {
@@ -2119,7 +2215,7 @@
     "per_mille": 6
    },
    "hint": "Rare find in the Slackwater",
-   "thumb": 308,
+   "thumb": 313,
    "set": "saltworn",
    "dyes": [
     "wine",
@@ -2140,12 +2236,32 @@
     "level": 48
    },
    "hint": "Craft it (Anvilwork 48)",
-   "thumb": 309,
+   "thumb": 314,
    "set": "ferryfolk",
    "dyes": [
     "chalk",
     "drowned_light",
     "lantern_gold"
+   ]
+  },
+  {
+   "id": "hip_17",
+   "slot": "Hip",
+   "variant": 17,
+   "name": "Plumb Bob",
+   "category": "accessory",
+   "source": {
+    "kind": "drop",
+    "biome": "dusk",
+    "per_mille": 6
+   },
+   "hint": "Rare find in the Plumbless",
+   "thumb": 315,
+   "set": "rigger",
+   "dyes": [
+    "heather",
+    "crimson",
+    "pewter"
    ]
   },
   {
@@ -3045,12 +3161,31 @@
     "per_mille": 6
    },
    "hint": "Rare find in the Slackwater",
-   "thumb": 310,
+   "thumb": 316,
    "set": "saltworn",
    "dyes": [
     "wine",
     "shell_bone",
     "seafoam"
+   ]
+  },
+  {
+   "id": "face_acc_19",
+   "slot": "FaceAcc",
+   "variant": 19,
+   "name": "Level Mask",
+   "category": "accessory",
+   "source": {
+    "kind": "boss",
+    "boss": "counterpoise"
+   },
+   "hint": "First victory over the Counterpoise",
+   "thumb": 317,
+   "set": "counterpoise",
+   "dyes": [
+    "slate",
+    "starsteel",
+    "shell_bone"
    ]
   },
   {
@@ -4188,7 +4323,7 @@
     "boss": "falselight"
    },
    "hint": "First victory over the Falselight",
-   "thumb": 311,
+   "thumb": 318,
    "set": "falselight",
    "dyes": [
     "shell_bone",
@@ -4208,7 +4343,7 @@
     "per_mille": 6
    },
    "hint": "Rare find in the Slackwater",
-   "thumb": 312,
+   "thumb": 319,
    "set": "saltworn",
    "dyes": [
     "wine",
@@ -4227,12 +4362,50 @@
     "quest": "lantern_quay"
    },
    "hint": "Quest reward",
-   "thumb": 313,
+   "thumb": 320,
    "set": "ferryfolk",
    "dyes": [
     "slate",
     "straw",
     "lantern_gold"
+   ]
+  },
+  {
+   "id": "headgear_48",
+   "slot": "Headgear",
+   "variant": 48,
+   "name": "Rigger's Jib Cap",
+   "category": "head",
+   "source": {
+    "kind": "quest",
+    "quest": "dead_weight"
+   },
+   "hint": "Quest reward",
+   "thumb": 321,
+   "set": "rigger",
+   "dyes": [
+    "heather",
+    "crimson",
+    "pewter"
+   ]
+  },
+  {
+   "id": "headgear_49",
+   "slot": "Headgear",
+   "variant": 49,
+   "name": "Balance Crown",
+   "category": "head",
+   "source": {
+    "kind": "boss",
+    "boss": "counterpoise"
+   },
+   "hint": "First victory over the Counterpoise",
+   "thumb": 322,
+   "set": "counterpoise",
+   "dyes": [
+    "slate",
+    "starsteel",
+    "shell_bone"
    ]
   },
   {
@@ -4709,7 +4882,7 @@
     "kind": "gear"
    },
    "hint": "Own the matching gear, or buy the look from the merchant",
-   "thumb": 314,
+   "thumb": 323,
    "weapon_class": "bow"
   },
   {
@@ -4722,7 +4895,7 @@
     "kind": "gear"
    },
    "hint": "Own the matching gear, or buy the look from the merchant",
-   "thumb": 315,
+   "thumb": 324,
    "weapon_class": "arbalest"
   },
   {
@@ -4735,7 +4908,7 @@
     "kind": "gear"
    },
    "hint": "Own the matching gear, or buy the look from the merchant",
-   "thumb": 316,
+   "thumb": 325,
    "weapon_class": "sling"
   },
   {
@@ -4748,7 +4921,7 @@
     "kind": "gear"
    },
    "hint": "Own the matching gear, or buy the look from the merchant",
-   "thumb": 317,
+   "thumb": 326,
    "weapon_class": "bow"
   },
   {
@@ -4761,7 +4934,7 @@
     "kind": "gear"
    },
    "hint": "Own the matching gear, or buy the look from the merchant",
-   "thumb": 318,
+   "thumb": 327,
    "weapon_class": "arbalest"
   },
   {
@@ -4774,7 +4947,7 @@
     "kind": "gear"
    },
    "hint": "Own the matching gear, or buy the look from the merchant",
-   "thumb": 319,
+   "thumb": 328,
    "weapon_class": "sling"
   },
   {
@@ -4787,7 +4960,7 @@
     "kind": "gear"
    },
    "hint": "Own the matching gear, or buy the look from the merchant",
-   "thumb": 320,
+   "thumb": 329,
    "weapon_class": "bow"
   },
   {
@@ -4800,7 +4973,7 @@
     "kind": "gear"
    },
    "hint": "Own the matching gear, or buy the look from the merchant",
-   "thumb": 321,
+   "thumb": 330,
    "weapon_class": "arbalest"
   },
   {
@@ -4813,7 +4986,7 @@
     "kind": "gear"
    },
    "hint": "Own the matching gear, or buy the look from the merchant",
-   "thumb": 322,
+   "thumb": 331,
    "weapon_class": "sling"
   },
   {
@@ -4826,7 +4999,7 @@
     "kind": "gear"
    },
    "hint": "Own the matching gear, or buy the look from the merchant",
-   "thumb": 323,
+   "thumb": 332,
    "weapon_class": "bow"
   },
   {
@@ -4839,7 +5012,7 @@
     "kind": "gear"
    },
    "hint": "Own the matching gear, or buy the look from the merchant",
-   "thumb": 324,
+   "thumb": 333,
    "weapon_class": "arbalest"
   },
   {
@@ -4852,7 +5025,7 @@
     "kind": "gear"
    },
    "hint": "Own the matching gear, or buy the look from the merchant",
-   "thumb": 325,
+   "thumb": 334,
    "weapon_class": "sling"
   },
   {
@@ -4865,7 +5038,7 @@
     "kind": "gear"
    },
    "hint": "Own the matching gear, or buy the look from the merchant",
-   "thumb": 326,
+   "thumb": 335,
    "weapon_class": "bow"
   },
   {
@@ -4878,7 +5051,7 @@
     "kind": "gear"
    },
    "hint": "Own the matching gear, or buy the look from the merchant",
-   "thumb": 327,
+   "thumb": 336,
    "weapon_class": "arbalest"
   },
   {
@@ -4891,7 +5064,7 @@
     "kind": "gear"
    },
    "hint": "Own the matching gear, or buy the look from the merchant",
-   "thumb": 328,
+   "thumb": 337,
    "weapon_class": "sling"
   },
   {
@@ -4906,7 +5079,7 @@
     "level": 25
    },
    "hint": "Reach Quickstring 25",
-   "thumb": 329,
+   "thumb": 338,
    "weapon_class": "bow"
   },
   {
@@ -4921,7 +5094,7 @@
     "level": 25
    },
    "hint": "Reach Windlass 25",
-   "thumb": 330,
+   "thumb": 339,
    "weapon_class": "arbalest"
   },
   {
@@ -4936,7 +5109,7 @@
     "level": 25
    },
    "hint": "Reach Skipstone 25",
-   "thumb": 331,
+   "thumb": 340,
    "weapon_class": "sling"
   },
   {
@@ -4951,7 +5124,7 @@
     "level": 40
    },
    "hint": "Reach Quickstring 40",
-   "thumb": 332,
+   "thumb": 341,
    "weapon_class": "bow"
   },
   {
@@ -4966,7 +5139,7 @@
     "level": 40
    },
    "hint": "Reach Windlass 40",
-   "thumb": 333,
+   "thumb": 342,
    "weapon_class": "arbalest"
   },
   {
@@ -4981,7 +5154,46 @@
     "level": 40
    },
    "hint": "Reach Skipstone 40",
-   "thumb": 334,
+   "thumb": 343,
+   "weapon_class": "sling"
+  },
+  {
+   "id": "weapon_54",
+   "slot": "Weapon",
+   "variant": 54,
+   "name": "Starhung Bow",
+   "category": "weapon",
+   "source": {
+    "kind": "gear"
+   },
+   "hint": "Own the matching gear, or buy the look from the merchant",
+   "thumb": 344,
+   "weapon_class": "bow"
+  },
+  {
+   "id": "weapon_55",
+   "slot": "Weapon",
+   "variant": 55,
+   "name": "Starhung Arbalest",
+   "category": "weapon",
+   "source": {
+    "kind": "gear"
+   },
+   "hint": "Own the matching gear, or buy the look from the merchant",
+   "thumb": 345,
+   "weapon_class": "arbalest"
+  },
+  {
+   "id": "weapon_56",
+   "slot": "Weapon",
+   "variant": 56,
+   "name": "Starhung Sling",
+   "category": "weapon",
+   "source": {
+    "kind": "gear"
+   },
+   "hint": "Own the matching gear, or buy the look from the merchant",
+   "thumb": 346,
    "weapon_class": "sling"
   }
  ],
@@ -5252,6 +5464,29 @@
     "top_47",
     "cape_28",
     "hip_16"
+   ]
+  },
+  {
+   "id": "rigger",
+   "name": "Rigger",
+   "theme": "biome:dusk",
+   "pieces": [
+    "headgear_48",
+    "top_48",
+    "bottom_32",
+    "cape_29",
+    "hip_17"
+   ]
+  },
+  {
+   "id": "counterpoise",
+   "name": "Counterpoise",
+   "theme": "boss:counterpoise",
+   "pieces": [
+    "headgear_49",
+    "top_49",
+    "cape_30",
+    "face_acc_19"
    ]
   },
   {
@@ -6469,6 +6704,130 @@
     "per_mille": 25
    },
    "hint": "Nests where the Galewell's Galeshrikes hunt"
+  },
+  {
+   "id": "pennyweight",
+   "num": 21,
+   "name": "Pennyweight",
+   "sheet": "res://assets/companions/pennyweight.png",
+   "glow": "res://assets/companions/pennyweight_glow.png",
+   "light": [
+    250,
+    230,
+    170
+   ],
+   "biome": "dusk",
+   "act": 6,
+   "flies": false,
+   "size": "mid",
+   "perk": "nose",
+   "colours": [
+    {
+     "name": "Pewter",
+     "light": [
+      250,
+      230,
+      170
+     ]
+    },
+    {
+     "name": "Night Slate",
+     "light": [
+      250,
+      230,
+      170
+     ]
+    },
+    {
+     "name": "Sealing Wax",
+     "light": [
+      250,
+      230,
+      170
+     ]
+    },
+    {
+     "name": "Moonstone",
+     "light": [
+      222,
+      196,
+      255
+     ]
+    }
+   ],
+   "wears": [
+    "bow",
+    "bell",
+    "crown"
+   ],
+   "blurb": "The Counterpoise's smallest weight, grown legs. It leans towards anything worth having.",
+   "source": {
+    "kind": "boss",
+    "boss": "counterpoise"
+   },
+   "hint": "First victory over the Counterpoise"
+  },
+  {
+   "id": "kiteling",
+   "num": 22,
+   "name": "Kiteling",
+   "sheet": "res://assets/companions/kiteling.png",
+   "glow": "res://assets/companions/kiteling_glow.png",
+   "light": [
+    250,
+    230,
+    170
+   ],
+   "biome": "dusk",
+   "act": 6,
+   "flies": true,
+   "size": "mid",
+   "perk": "guide",
+   "colours": [
+    {
+     "name": "Letter Paper",
+     "light": [
+      250,
+      230,
+      170
+     ]
+    },
+    {
+     "name": "Dusk",
+     "light": [
+      250,
+      230,
+      170
+     ]
+    },
+    {
+     "name": "Rose Tissue",
+     "light": [
+      250,
+      230,
+      170
+     ]
+    },
+    {
+     "name": "Newsprint",
+     "light": [
+      250,
+      230,
+      170
+     ]
+    }
+   ],
+   "wears": [
+    "scarf",
+    "bow",
+    "bell"
+   ],
+   "blurb": "Farthing let the line out and it kept going. It has come back to show you where.",
+   "source": {
+    "kind": "quest",
+    "quest": "loose_change"
+   },
+   "hint": "Farthing's kite needs a weight. Find Farthing first, then ask what they are folding"
   }
  ],
  "accessories": [

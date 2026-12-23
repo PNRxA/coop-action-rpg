@@ -4,7 +4,7 @@ Small creatures that keep you company. They are a way to make a character yours 
 useful second: a companion never fights, heals, blocks or draws a foe.
 
 There were twelve before, as a cosmetic (one drawing each, a name, picked in the dressing room). They
-are all still here, and whoever earned one keeps it, with its name. This is what they grew into: twenty
+are all still here, and whoever earned one keeps it, with its name. This is what they grew into: twenty-two
 kinds, colours and accessories, bonding, one small perk each, and a life of their own.
 
 Table (names, colours, perks, homes): `tools/artgen/companions_data.py`; where they come from:
@@ -37,6 +37,8 @@ Table (names, colours, perks, homes): `tools/artgen/companions_data.py`; where t
 | **Thistle Wren** | Galewell | 4 | flies | rare drop (2.5 %) of Galeshrikes | Wayfinder |
 | Drowned Light | Slackwater | 5 | floats | boss: the Falselight | Lamplight |
 | Ferry Crab | Slackwater | 5 | walks | Marl's quest *Bell Ringer* | Fetcher |
+| **Pennyweight** | The Plumbless | 6 | walks | boss: the Counterpoise | Treasure Nose |
+| **Kiteling** | The Plumbless | 6 | flies | Farthing's quest *Loose Change* | Wayfinder |
 
 (Bold: new. "1+": can be had from that act on, takes longer.) Companions belong to the account, like
 every look: all your characters can take one out.
@@ -84,8 +86,8 @@ quest 12, a boss 25. Ten levels:
 
 **Why its own track and not a 28th skill.** Skills belong to a character, feed the Total level (relic
 slots, milestones, what others see) and have a tree with points. A bond belongs to one creature of
-the account, and there are twenty. As a skill it would either be one number for all of them (nothing
-to do with *this* mouse), or twenty skills that move everyone's Total and make cuddling worth power.
+the account, and there are twenty-two. As a skill it would either be one number for all of them (nothing
+to do with *this* mouse), or twenty-two skills that move everyone's Total and make cuddling worth power.
 So bond is ten plain levels per companion, no tree, no points, nothing it adds to a character.
 
 ## Making it yours

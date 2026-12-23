@@ -24,6 +24,8 @@ pub const PAD_SLOTS: usize = 2;
 pub enum Bind {
     /// Godot physical keycode.
     Key { code: u32 },
+    /// Godot `MouseButton` index; goes in the keyboard's slots. Not the left one, which clicks.
+    Mouse { button: u8 },
     /// Godot `JoyButton` index.
     Button { index: u8 },
     /// Godot `JoyAxis` index and direction.
@@ -58,7 +60,7 @@ impl Bind {
 
     pub fn device(self) -> Device {
         match self {
-            Bind::Key { .. } => Device::Keyboard,
+            Bind::Key { .. } | Bind::Mouse { .. } => Device::Keyboard,
             _ => Device::Gamepad,
         }
     }
@@ -67,6 +69,12 @@ impl Bind {
     pub fn label(self) -> String {
         match self {
             Bind::Key { code } => key_name(code),
+            Bind::Mouse { button } => match button {
+                2 => "RMB".to_owned(),
+                3 => "MMB".to_owned(),
+                // (The two at the side are 8 and 9 to the engine, 4 and 5 to people.)
+                n => format!("M{}", n.saturating_sub(4)),
+            },
             Bind::Button { index } => pad_button_name(index).to_owned(),
             Bind::Axis { axis, positive } => pad_axis_name(axis, positive).to_owned(),
         }
@@ -625,6 +633,45 @@ impl Bindings {
         (!modifier.pad.contains(&Some(b))).then_some(b)
     }
 
+    /// Every gamepad binding is on this half of it (`Layout::LeftPad` or `RightPad`), so menus
+    /// have to be worked from there as well.
+    pub fn pad_half(&self) -> Option<Layout> {
+        [Layout::LeftPad, Layout::RightPad].into_iter().find(|l| {
+            self.map
+                .values()
+                .flat_map(|b| b.pad.iter().flatten().chain(&b.layer))
+                .all(|b| l.on_half(*b))
+        })
+    }
+
+    /// The buttons that confirm and go back in menus.
+    pub fn menu_pad(&self) -> (Bind, Bind) {
+        match self.pad_half() {
+            Some(Layout::LeftPad) => (Bind::button(pad::LB), Bind::button(pad::BACK)),
+            _ => (Bind::button(pad::A), Bind::button(pad::B)),
+        }
+    }
+
+    /// The buttons for the previous and the next tab.
+    pub fn menu_pad_tabs(&self) -> (Bind, Bind) {
+        match self.pad_half() {
+            Some(Layout::LeftPad) => (Bind::button(pad::LSTICK), Bind::axis(pad::LT, true)),
+            Some(_) => (Bind::axis(pad::RT, true), Bind::button(pad::RB)),
+            None => (Bind::button(pad::LB), Bind::button(pad::RB)),
+        }
+    }
+
+    /// No arrow key moves: the keys that do have to work in menus too.
+    pub fn moves_without_arrows(&self) -> bool {
+        let arrows = [keys::LEFT, keys::RIGHT, keys::UP, keys::DOWN];
+        !MOVES.iter().any(|a| {
+            self.get(a).is_some_and(|b| {
+                (b.keys.iter().flatten())
+                    .any(|b| matches!(b, Bind::Key { code } if arrows.contains(code)))
+            })
+        })
+    }
+
     /// The right stick walks, so it can't aim.
     pub fn right_stick_moves(&self) -> bool {
         MOVES.iter().any(|a| {
@@ -1058,6 +1105,28 @@ impl Layout {
         }
     }
 
+    /// Is this input on the layout's half of a gamepad?
+    fn on_half(self, b: Bind) -> bool {
+        match (self, b) {
+            (Layout::LeftPad, Bind::Button { index }) => {
+                matches!(
+                    index,
+                    pad::BACK | pad::LSTICK | pad::LB | pad::DUP..=pad::DRIGHT
+                )
+            }
+            (Layout::LeftPad, Bind::Axis { axis, .. }) => {
+                matches!(axis, pad::LX | pad::LY | pad::LT)
+            }
+            (Layout::RightPad, Bind::Button { index }) => {
+                matches!(index, pad::A..=pad::Y | pad::START | pad::RSTICK | pad::RB)
+            }
+            (Layout::RightPad, Bind::Axis { axis, .. }) => {
+                matches!(axis, pad::RX | pad::RY | pad::RT)
+            }
+            _ => false,
+        }
+    }
+
     fn rows(self) -> &'static [Row] {
         match self {
             Layout::Standard => &[],
@@ -1472,23 +1541,7 @@ mod tests {
                 more.extend(KP_0..KP_0 + 10);
                 any("OPIJKLM,./;'[]\\-=", &more)
             }
-            Layout::LeftPad => match b {
-                Bind::Button { index } => {
-                    matches!(
-                        index,
-                        pad::BACK | pad::LSTICK | pad::LB | pad::DUP..=pad::DRIGHT
-                    )
-                }
-                Bind::Axis { axis, .. } => matches!(axis, pad::LX | pad::LY | pad::LT),
-                Bind::Key { .. } => false,
-            },
-            Layout::RightPad => match b {
-                Bind::Button { index } => {
-                    matches!(index, pad::A..=pad::Y | pad::START | pad::RSTICK | pad::RB)
-                }
-                Bind::Axis { axis, .. } => matches!(axis, pad::RX | pad::RY | pad::RT),
-                Bind::Key { .. } => false,
-            },
+            Layout::LeftPad | Layout::RightPad => l.on_half(b),
         }
     }
 
@@ -1506,6 +1559,10 @@ mod tests {
             for a in ESSENTIAL {
                 assert_ne!(b.how(a, dev), Prompt::None, "{l:?}: {a}");
             }
+            let half = (dev == Device::Gamepad).then_some(l);
+            assert_eq!(b.pad_half(), half);
+            assert_eq!(b.right_stick_moves(), l == Layout::RightPad);
+            assert_eq!(b.moves_without_arrows(), l == Layout::LeftHand);
             let mut layers = Vec::new();
             for d in ACTIONS {
                 let a = b.get(d.id).unwrap();
@@ -1575,6 +1632,10 @@ mod tests {
         assert_eq!(key_name(keys::QUOTE_LEFT), "~");
         assert_eq!(key_name(keys::KP_0 + 7), "Num7");
         assert_eq!(key_name(keys::KP_ADD), "Num+");
+        assert_eq!(Bind::Mouse { button: 8 }.label(), "M4");
+        let mut b = Bindings::default();
+        b.assign("attack", 1, Bind::Mouse { button: 2 }).unwrap();
+        assert_eq!(Bindings::from_json(&b.to_json()), b);
         let c = Bindings::default();
         assert_eq!(
             c.prompt("dev_console", Device::Keyboard).unwrap().label(),

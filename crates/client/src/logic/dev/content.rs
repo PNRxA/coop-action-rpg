@@ -372,7 +372,7 @@ pub fn make(def: DefId, rarity: Option<Rarity>, level: u16, rng: &mut Rng) -> It
     match d.kind {
         ItemKind::Equip { .. } => {
             it.rarity = rarity.unwrap_or_default();
-            it.ilvl = level.max(d.level_req).max(1);
+            it.ilvl = d.made_at(level);
             it.affixes = roll_affixes(it.rarity, it.ilvl, |n| rng.below(n));
         }
         ItemKind::Potion(e) => {

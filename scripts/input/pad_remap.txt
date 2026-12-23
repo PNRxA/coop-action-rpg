@@ -1,0 +1,59 @@
+# Smoke stage "pad-remap": Attack, Jump, the tonic, Interact, Dash and Ping sit on other buttons
+# (the stage writes the settings: X = Dash, Y = Ping, B = World map, A = Interact). With the
+# modifier (LT) the face buttons cast by their place all the same, and do nothing else.
+wait 3.0
+state before
+log cast with X
+axisto 4 1.0
+wait 0.15
+pad 2
+wait 0.2
+axisto 4 0.0
+wait 2.6
+log cast with Y
+axisto 4 1.0
+wait 0.15
+pad 3
+wait 0.2
+axisto 4 0.0
+wait 2.6
+log cast with B
+axisto 4 1.0
+wait 0.15
+pad 1
+wait 0.2
+axisto 4 0.0
+wait 2.6
+log cast with A
+axisto 4 1.0
+wait 0.15
+pad 0
+wait 0.2
+axisto 4 0.0
+wait 2.6
+state after
+log Ability 1 has a button of its own: L3
+pad 7
+wait 1.2
+log by themselves the buttons do what they are bound to
+pad 2
+wait 1.0
+pad 3
+wait 1.0
+pad 1
+wait 0.6
+state map
+pad 1
+wait 0.6
+log tap the modifier, then the button
+option ability_mod
+axis 4 1.0 0.1
+wait 1.0
+pad 3
+wait 1.5
+axis 4 1.0 0.1
+wait 3.6
+pad 3                # (too late: a ping)
+wait 1.0
+state end
+quit

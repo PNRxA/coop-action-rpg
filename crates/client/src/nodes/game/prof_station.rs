@@ -526,7 +526,12 @@ impl Game {
             i.is_action_just_pressed("attack") || i.is_action_just_pressed("jump")
         };
         // Too slow: it counts as a miss.
-        let hit = f.game.tick(dt, press).or((f.t > 6.0).then_some(Hit::Miss));
+        let timing = crate::nodes::prefs::timing();
+        let slow = crate::logic::assist::check_dt(dt, timing);
+        let hit = f
+            .game
+            .tick(slow, press)
+            .or((f.t > 6.0 * timing).then_some(Hit::Miss));
         f.show();
         let Some(hit) = hit else {
             if let Some(s) = &mut self.session {

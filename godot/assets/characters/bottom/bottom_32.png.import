@@ -1,0 +1,14 @@
+[remap]
+
+importer="image"
+type="Image"
+uid="uid://pl8v3p0flc3b"
+path="res://.godot/imported/bottom_32.png-6bef24d1d2b52af8b443bce53cccecb6.image"
+
+[deps]
+
+source_file="res://assets/characters/bottom/bottom_32.png"
+dest_files=["res://.godot/imported/bottom_32.png-6bef24d1d2b52af8b443bce53cccecb6.image"]
+
+[params]
+

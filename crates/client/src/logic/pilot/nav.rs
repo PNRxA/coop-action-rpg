@@ -10,6 +10,10 @@
 //! Moving platforms are no floor here: the reachability check has one at every place on its path
 //! at once, and the pilot, which can't wait for one, walked out onto the air over the pit.
 //!
+//! In and near a hollow (`logic/weight.rs`) hops are planned as the body weighs there. A hop through
+//! a turning one belongs to its light or its heavy half ([`Edge::turning`]): the search adds the
+//! wait for it, and the pilot stands still until it has come ([`Nav::wait`]).
+//!
 //! The graph is built lazily (a spot's hops are simulated the first time the search reaches
 //! it) and kept for the zone, so planning again after a knock-back is cheap.
 
@@ -30,8 +34,12 @@ pub struct Edge {
     pub x: f32,
     pub feet: f32,
     pub(crate) pat: Pattern,
-    /// Seconds the hop takes in the simulation.
+    /// What it costs: the seconds the hop takes in the simulation, and a little for the trouble.
     pub secs: f32,
+    /// Seconds in the air and on the way.
+    pub air: f32,
+    /// The turning hollows it goes through (bits), in the state they are in at `pat.clock`.
+    pub turning: u32,
 }
 
 impl Edge {
@@ -73,6 +81,8 @@ pub struct Nav {
     edges2: BTreeMap<Spot, Vec<Edge>>,
     /// Extra cost per edge that failed in play (from, to) -> failures.
     failed: BTreeMap<(Spot, Spot), u32>,
+    /// The shared clock now, for how long a turning hollow keeps one waiting.
+    pub clock: f64,
     /// Standing spots on floor spikes.
     spikes: BTreeSet<Spot>,
     /// Also stand on floors that lie inside a row (water, belts, moving platforms).
@@ -151,6 +161,7 @@ impl Nav {
             edges: BTreeMap::new(),
             edges2: BTreeMap::new(),
             failed: BTreeMap::new(),
+            clock: 0.0,
             spikes,
             width: z.width as f32 * TILE,
         }
@@ -250,6 +261,24 @@ impl Nav {
         self.failed.clear();
     }
 
+    /// Whether the zone has any hollows (routes through them take waiting).
+    pub fn has_hollows(&self) -> bool {
+        self.c.has_hollows()
+    }
+
+    /// Seconds from clock `now` until the hop `e` goes as planned: until the turning hollows on
+    /// its way are as light or heavy as they were then. (Plain walking works either way.)
+    pub fn wait(&self, e: &Edge, now: f64) -> f32 {
+        if e.turning == 0 || e.is_walk() {
+            return 0.0;
+        }
+        let on_way = self.c.hollows().iter().enumerate();
+        on_way
+            .filter(|(i, _)| e.turning & (1 << (i % 32)) != 0)
+            .map(|(_, h)| h.wait(e.pat.clock, now, f64::from(e.air)) as f32)
+            .fold(0.0, f32::max)
+    }
+
     /// The hops from `s`, those with two jumps too if `double`.
     fn succ(&mut self, s: Spot, double: bool) -> Vec<Edge> {
         if !self.edges.contains_key(&s) {
@@ -333,8 +362,8 @@ impl Nav {
         // Out of a pool that never rises, only climbs with room to spare (the very last pixels
         // of a jump are no route; on a tide the swimmer waits for the water to help).
         let swim = self.afloat(s) && self.still_water(V2::new(cx + TILE / 2.0, f));
-        // Best edge to each reachable spot.
-        let mut best: BTreeMap<Spot, Edge> = BTreeMap::new();
+        // Best edge to each reachable spot (and state of the turning hollows on the way).
+        let mut best: BTreeMap<(Spot, u64), Edge> = BTreeMap::new();
         for x in xs {
             if self.c.hits_solid(Collider::body(x, f)) || !self.c.on_floor(x, f) {
                 continue;
@@ -346,7 +375,7 @@ impl Nav {
                     !self.c.hits_solid(Collider::body(bx, f)) && self.c.on_floor(bx, f)
                 })
             };
-            for p in pats {
+            for p in self.c.hops_at(pats, x, f).iter() {
                 if p.running && p.dir0 != 0.0 && !runup(p.dir0) {
                     continue;
                 }
@@ -380,12 +409,20 @@ impl Nav {
                         feet: f,
                         pat: *p,
                         secs: cost,
+                        air: t,
+                        turning: h.turning,
                     };
-                    match best.get(&to) {
+                    let key = if e.turning == 0 || e.is_walk() {
+                        0
+                    } else {
+                        p.clock.to_bits()
+                    };
+                    let key = (to, key);
+                    match best.get(&key) {
                         Some(o) if o.secs <= e.secs => {}
                         _ if p.jump2_t.is_some() && !self.sturdy(x, f, *p, to) => {}
                         _ => {
-                            best.insert(to, e);
+                            best.insert(key, e);
                         }
                     }
                 }
@@ -399,13 +436,15 @@ impl Nav {
                 !d.on_floor(x, f) && !d.hits_solid(Collider::body(x, f + TILE / 2.0))
             })
         {
-            best.entry(under).or_insert(Edge {
+            best.entry((under, 0)).or_insert(Edge {
                 from: s,
                 to: under,
                 x: cx + TILE / 2.0,
                 feet: f,
                 pat: self.pats[0],
                 secs: 0.25,
+                air: 0.25,
+                turning: 0,
             });
         }
         best.into_values().collect()
@@ -482,7 +521,8 @@ impl Nav {
                 if pen >= 3 {
                     continue;
                 }
-                let ng = gs + e.secs * (1.0 + 2.0 * pen as f32);
+                let wait = self.wait(&e, self.clock + f64::from(gs));
+                let ng = gs + wait + e.secs * (1.0 + 2.0 * pen as f32);
                 if g.get(&e.to).is_none_or(|o| ng < *o) {
                     g.insert(e.to, ng);
                     came.insert(e.to, e);

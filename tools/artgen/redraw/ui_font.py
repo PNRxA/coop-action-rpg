@@ -4,6 +4,8 @@
 - BOLD     6x7 + 1: the regular letter thickened by a pixel, letters that would clog drawn by hand
 - OUTLINE  the bold with broader M, W, m, w; the dark outline is added here
 - LARGE    7x10 + 2, drawn for its size: two-pixel stems, one-pixel bars
+- LARGEST  9x13 + 2: the large letter with three rows and a column or two of its straight parts drawn
+           twice, so stems and bars keep their weight
 
 Lower case and digits are one column narrower than the capitals, so 0 and O, 8 and B, 5 and S
 differ in width as well as in shape; 1 has a flag and a foot, I two bars, l a curl.
@@ -23,8 +25,8 @@ CHARS = "".join(chr(c) for c in range(32, 127))
 COLUMNS = 16
 # Cell (width, height) per sheet.
 STYLES = {"regular": (6, 8), "bold": (7, 8), "outline": (9, 10), "large": (8, 12),
-          "large_outline": (10, 13)}
-SPACE = {"regular": 4, "bold": 4, "outline": 5, "large": 5, "large_outline": 6}
+          "large_outline": (10, 13), "largest": (10, 15)}
+SPACE = {"regular": 4, "bold": 4, "outline": 5, "large": 5, "large_outline": 6, "largest": 6}
 WHITE = (255, 255, 255, 255)
 
 # A block is a line of characters, then one line per pixel row; missing last rows are empty.
@@ -256,7 +258,7 @@ g      j    y
 # pixels as keep one clear pixel between the letters (`kerning`), at most KERN_MAX.
 KERN = [("TY", "acdegmnopqrsuvwxyz"), ("TYVWFP", ".,"), ("TYVFP", "A"), ("VF", "aceo"), ("A", "TVY"),
         ("L", "TVY'\""), ("KR", "TVY"), ("rfvwy", ".,"), ("r", "a"), ("k", "eo")]
-KERN_MAX = {"regular": 1, "bold": 1, "outline": 1, "large": 2, "large_outline": 2}
+KERN_MAX = {"regular": 1, "bold": 1, "outline": 1, "large": 2, "large_outline": 2, "largest": 2}
 
 
 def _parse(text, rows):
@@ -271,6 +273,28 @@ def _parse(text, rows):
     return out
 
 
+# Rows of the large letter drawn twice: between the bars of capitals and digits, of small letters,
+# of those with a dot (there the gap under it grows, not the dot).
+TWICE = {"caps": (1, 2, 7), "small": (1, 4, 7), "dotted": (2, 4, 7)}
+
+
+def _grown(ch, g):
+    """The largest cut of a large letter: taller by three rows, wider inside its counters."""
+    kind = "dotted" if ch in "ij" else "small" if ch.islower() else "caps"
+    g = np.repeat(g, [2 if y in TWICE[kind] else 1 for y in range(len(g))], axis=0)
+    w = g.shape[1]
+    if w < 5:
+        return g
+    # The emptiest column nearest the middle, and its mirror image where a stem stands between.
+    ink = g[:, 1:-1].sum(0)
+    mid = (w - 1) / 2
+    best = 1 + min(range(w - 2), key=lambda x: (ink[x], abs(1 + x - mid)))
+    twice = {best}
+    if ch in "MWmw" or (ink[w // 2 - 1] > ink[best - 1] and w % 2 and (g == g[:, ::-1]).all()):
+        twice.add(w - 1 - best)
+    return np.repeat(g, [2 if x in twice else 1 for x in range(w)], axis=1)
+
+
 @functools.lru_cache(maxsize=None)
 def table(style):
     """{character: rows x width mask}: the ink of `style`, without outline, trimmed at the sides."""
@@ -278,6 +302,14 @@ def table(style):
         return table("bold") | _parse(OUTLINE, 8)
     if style == "large_outline":
         return {ch: g[:11] for ch, g in table("large").items()} | _parse(LARGE_SHORT, 11)
+    if style == "largest":
+        out = {ch: _grown(ch, g) for ch, g in table("large").items()}
+        wide = max(out[d].shape[1] for d in "0123456789")
+        for d in "0123456789":
+            g = out[d]
+            out[d] = np.pad(g, ((0, 0), (0, wide - g.shape[1])))
+        out[" "] = np.zeros((15, 1), dtype=bool)
+        return out
     if style == "large":
         out = _parse(LARGE, 12)
         blank = np.zeros((12, 1), dtype=bool)

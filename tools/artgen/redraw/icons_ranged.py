@@ -1,4 +1,4 @@
-"""Bows, arbalests and slings (looks weapon_33 ... weapon_53, docs/RANGED.md) and the plates of their skills.
+"""Bows, arbalests and slings (looks weapon_33 ... weapon_53; 54-56: icons_dusk.py; docs/RANGED.md) and the plates of their skills.
 
 They aim along the diagonal to the upper right, straight into the light, so both sides of the aim are lit
 alike: a stamp here is only the half above that line (row y holds columns 0 to 15 - y) and `both` mirrors

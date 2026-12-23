@@ -214,7 +214,7 @@ impl Recipe {
             } else {
                 floor
             };
-            let ilvl = level.max(d.level_req).max(1);
+            let ilvl = d.made_at(level);
             let affixes = roll_affixes(rarity, ilvl, |n| rng.below(n));
             return Some(Crafted::Item(Item {
                 def,

@@ -999,7 +999,7 @@ impl Game {
         let acct = self.acct();
         let b = balance();
         let item_row = |key: Key, it: &Item, right: String| {
-            Entry::new(key, it.label(), right)
+            Entry::new(key, it.label_with_letter(), right)
                 .icon(Icon::Item(it.def))
                 .color(theme::rarity_color(it.rarity))
         };
@@ -1689,11 +1689,16 @@ impl Game {
                     out.push((r.name(), theme::COL_ACCENT));
                     if let Some(g) = r.out.gear {
                         let mut it = Item::new(g, 1);
-                        it.ilvl = c.combat_level().max(item_def(g).map_or(1, |d| d.level_req));
+                        let own = c.combat_level();
+                        it.ilvl = item_def(g).map_or(own, |d| d.made_at(own));
                         it.rarity = r.out.rarity.unwrap_or(Rarity::Common);
                         let lines = self.item_lines(&it);
                         out.extend(lines.into_iter().skip(1));
-                        out.push(dim("Made at your level, random affixes.".into()));
+                        out.push(dim(if it.ilvl > own {
+                            format!("Made at item level {}, random affixes.", it.ilvl)
+                        } else {
+                            "Made at your level, random affixes.".into()
+                        }));
                     } else if let Some(d) = r.out.item {
                         out.extend(self.item_lines(&Item::new(d, 1)).into_iter().skip(1));
                     } else {

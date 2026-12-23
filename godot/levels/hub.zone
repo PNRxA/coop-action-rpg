@@ -50,6 +50,8 @@ place 55 19 trials
 // your own room, or visit a friend's) and Bram's furnishing cart.
 place 66 19 lodgings
 place 61 19 furnisher
+// Farthing, once home: on the ledge between the gate and the cart (nothing to fall off).
+place 58 19 npc farthing
 grid
 ########################################################################
 ########################################################################

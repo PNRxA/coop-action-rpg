@@ -1531,7 +1531,12 @@ impl Game {
             return;
         }
         s.trials.gloom_t += dt;
-        if s.trials.gloom_t < tr::GLOOM_GRACE {
+        // (Each player's own grace: the option stretches it like their other windows.)
+        if s.trials.gloom_t < tr::GLOOM_GRACE * crate::nodes::prefs::timing() {
+            return;
+        }
+        if crate::nodes::prefs::hazards() <= 0.0 {
+            // (A bite that takes nothing would still throw the player about every second.)
             return;
         }
         s.trials.gloom_tick += dt;

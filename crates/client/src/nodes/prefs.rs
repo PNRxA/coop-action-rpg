@@ -244,6 +244,17 @@ pub fn calm() -> bool {
     with(|s| s.access.calm)
 }
 
+/// A pulse, blink or flicker drawn to catch the eye: `now` as it is, or the steady `rest` with the
+/// calm picture or Flashes at 0 (what it says stays on screen, it just stops blinking).
+pub fn steady(now: f32, rest: f32) -> f32 {
+    if flash_scale() <= 0.0 { rest } else { now }
+}
+
+/// The same for a shiver or a bob, with the calm picture or Screen shake at 0.
+pub fn still(now: f32, rest: f32) -> f32 {
+    if shake_scale() <= 0.0 { rest } else { now }
+}
+
 /// At most two flashes a second.
 pub fn flash_limit() -> bool {
     with(|s| s.access.flash_limit)
@@ -334,20 +345,20 @@ pub fn text_size() -> u8 {
 }
 
 pub fn outline_me() -> Outline {
-    with(|s| s.access.outline_me)
+    with(|s| crate::logic::access::outlines(&s.access)[0])
 }
 
 pub fn outline_foes() -> Outline {
-    with(|s| s.access.outline_foes)
+    with(|s| crate::logic::access::outlines(&s.access)[1])
 }
 
 pub fn outline_hazards() -> Outline {
-    with(|s| s.access.outline_hazards)
+    with(|s| crate::logic::access::outlines(&s.access)[2])
 }
 
 /// Darkening of the scenery, 0..1.
 pub fn dim_background() -> f32 {
-    with(|s| f32::from(s.access.dim_background) / 100.0)
+    with(|s| crate::logic::access::dimming(&s.access))
 }
 
 pub fn marker() -> bool {
@@ -394,6 +405,26 @@ pub fn full_jumps() -> bool {
 
 pub fn aim_toggle() -> bool {
     with(|s| s.access.aim == HoldMode::Toggle)
+}
+
+/// The options about holding and pressing, for `logic::hands`.
+pub fn hands() -> crate::logic::hands::Opts {
+    crate::logic::hands::Opts {
+        hold_attack: hold_attack(),
+        auto_run: auto_run(),
+        full_jumps: full_jumps(),
+        aim_toggle: aim_toggle(),
+    }
+}
+
+/// The half of a gamepad that everything is on.
+pub fn pad_half() -> Option<crate::logic::bindings::Layout> {
+    with(|s| s.controls.pad_half())
+}
+
+/// The right stick walks (a layout for one half of a gamepad), so it doesn't aim.
+pub fn right_stick_moves() -> bool {
+    with(|s| s.controls.right_stick_moves())
 }
 
 pub fn ability_mod_toggle() -> bool {
@@ -474,6 +505,11 @@ pub fn epoch() -> u32 {
     EPOCH.with(Cell::get)
 }
 
+/// Prompts and measured text are to be built anew (the font changed under them).
+pub fn redraw_prompts() {
+    bump();
+}
+
 fn bump() {
     EPOCH.with(|e| e.set(e.get().wrapping_add(1)));
 }
@@ -490,6 +526,11 @@ pub fn prompt_how(action: &str) -> Prompt {
     with(|s| s.controls.how(action, dev))
 }
 
+/// The buttons of a gamepad that confirm and go back in menus.
+pub fn menu_pad() -> (Bind, Bind) {
+    with(|s| s.controls.menu_pad())
+}
+
 /// Footer hint for menus and station screens, for the device used last: confirm, back,
 /// switch tabs (shoulder buttons / Page Up-Down) when `tabs`, close.
 pub fn menu_hint(tabs: bool) -> String {
@@ -502,8 +543,19 @@ pub fn menu_hint(tabs: bool) -> String {
             )
         }
         Device::Gamepad => {
-            let t = if tabs { "  (LB)/(RB) tabs" } else { "" };
-            format!("(A) select  (B) back{t}  {} close", bind_text("inventory"))
+            let (prev, next) = with(|s| s.controls.menu_pad_tabs());
+            let t = if tabs {
+                format!("  ({})/({}) tabs", prev.label(), next.label())
+            } else {
+                String::new()
+            };
+            let (ok, back) = menu_pad();
+            format!(
+                "({}) select  ({}) back{t}  {} close",
+                ok.label(),
+                back.label(),
+                bind_text("inventory")
+            )
         }
     }
 }
@@ -554,20 +606,28 @@ pub fn force_device(d: Device) {
 
 // -- input map ------------------------------------------------------------------------------
 
-fn gd_event(b: Bind) -> Gd<InputEvent> {
+pub fn gd_event(b: Bind) -> Gd<InputEvent> {
     match b {
         Bind::Key { code } => {
             let mut k = InputEventKey::new_gd();
             k.set_physical_keycode(Key::from_ord(code as i32));
             k.upcast()
         }
+        Bind::Mouse { button } => {
+            let mut m = InputEventMouseButton::new_gd();
+            m.set_device(ANY_DEVICE);
+            m.set_button_index(MouseButton::from_ord(i32::from(button)));
+            m.upcast()
+        }
         Bind::Button { index } => {
             let mut j = InputEventJoypadButton::new_gd();
+            j.set_device(ANY_DEVICE);
             j.set_button_index(JoyButton::from_ord(i32::from(index)));
             j.upcast()
         }
         Bind::Axis { axis, positive } => {
             let mut j = InputEventJoypadMotion::new_gd();
+            j.set_device(ANY_DEVICE);
             j.set_axis(JoyAxis::from_ord(i32::from(axis)));
             j.set_axis_value(if positive { 1.0 } else { -1.0 });
             j.upcast()
@@ -575,11 +635,15 @@ fn gd_event(b: Bind) -> Gd<InputEvent> {
     }
 }
 
+/// (Any device: an adaptive controller is often the second gamepad.)
+const ANY_DEVICE: i32 = -1;
+
 /// Rewrites the events of every action in [`ACTIONS`] (creating missing actions).
 pub fn apply_bindings() {
     // Under the developer tools: the new bindings count once the map comes back.
     let blanked = input_blanked();
     restore_input();
+    super::game::ensure_pad_ui_actions();
     let mut map = InputMap::singleton();
     let s = get();
     for d in ACTIONS {
@@ -595,6 +659,7 @@ pub fn apply_bindings() {
             }
         }
     }
+    super::hands::rebind(&s.controls, s.input.deadzone);
     if blanked {
         blank_input();
     }
@@ -809,6 +874,14 @@ pub fn path() -> String {
 fn bind_of(ev: &Gd<InputEvent>, device: Device) -> Option<Bind> {
     match device {
         Device::Keyboard => {
+            if let Ok(m) = ev.clone().try_cast::<InputEventMouseButton>() {
+                let button = m.get_button_index().ord();
+                // (Not the left one and not the wheel.)
+                let free = matches!(button, 2 | 3 | 8 | 9);
+                return (free && m.is_pressed()).then_some(Bind::Mouse {
+                    button: button as u8,
+                });
+            }
             let k = ev.clone().try_cast::<InputEventKey>().ok()?;
             if !k.is_pressed() || k.is_echo() {
                 return None;
@@ -873,7 +946,7 @@ impl INode for InputWatcher {
                 || ev
                     .clone()
                     .try_cast::<InputEventMouseButton>()
-                    .is_ok_and(|m| m.is_pressed());
+                    .is_ok_and(|m| m.is_pressed() && bind_of(&ev, want).is_none());
             let clear = ev.clone().try_cast::<InputEventKey>().is_ok_and(|k| {
                 k.is_pressed() && matches!(k.get_physical_keycode(), Key::BACKSPACE | Key::DELETE)
             });

@@ -82,9 +82,9 @@ A boss is large, slow and in sight: the pilot landed 75-98% of its shots on them
 wait, while a blade reaches it less than half the time. So a boss's hide takes only part of every
 arrow, bolt and stone: `shot_pct` of its entry in `enemies.json` (100 when left out).
 
-| | Colossus | Kilnwraith | Soughmother | Falselight | Ferrymaster |
-| --- | --- | --- | --- | --- | --- |
-| A shot does | 60% | 54% | 54% | 45% | 60% |
+| | Colossus | Kilnwraith | Soughmother | Falselight | Counterpoise | Ferrymaster | Assayer |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| A shot does | 60% | 54% | 54% | 45% | 62% | 60% | 60% |
 
 It counts for shots alone (specials and splinters too), from any distance. Abilities, burns, poison
 and blades do their full harm. The shooter's client takes it off with the rest of its damage sum
@@ -113,7 +113,12 @@ minutes; from afar 1 seed). DPS is the boss's lost HP per second over every atte
 | Kilnwraith (42) | 160 | 143 | 148 | 151 | 0.92 | 0.82 |
 | Soughmother (50) | 127 | 121 | 123 | 109 | 0.93 | 0.86 |
 | Falselight (58) | 192 | 199 | 186 | 180 | 0.98 | 0.91 |
-| Won (of 3 each) / attempts per run | 8 of 12 / 2.4 | 2 of 12 / 4.0 | 6 of 12 / 3.2 | 2 of 12 / 3.8 | | |
+| Counterpoise (66) | 264 | 235 | 242 | 208 | 0.87 | - |
+| Won (of 3 each, the first four) / attempts per run | 8 of 12 / 2.4 | 2 of 12 / 4.0 | 6 of 12 / 3.2 | 2 of 12 / 3.8 | | |
+
+The Counterpoise was measured later, in the gear of act 6 (means of 3 seeds; not from afar). A blade
+won 2 of its 3 runs there, the arbalest 2, bow and sling none (3 attempts each, 14.7 and 15 % left on
+average). With the first `shot_pct` of 45 the three did 0.72 of melee: its open eye is worth more to a blade.
 
 At equal DPS the pilot falls more often with a ranged weapon than with a blade: raise `shot_pct`, not
 the damage, if people find the same.
@@ -141,7 +146,7 @@ times what the pilot measured: `PLAY` (habits by family: zones, bosses, bosses f
 
 After a change to gear, trees or a boss (or when `the_model_says_what_the_pilot_measured` fails):
 
-1. `cargo build -p coop-client`, then with `B=shardcrown_arena:30,wraith_arena:42,sough_arena:50,false_harbour:58`:
+1. `cargo build -p coop-client`, then with `B=shardcrown_arena:30,wraith_arena:42,sough_arena:50,false_harbour:58,great_balance:66`:
    `OUT=m PLACES=$B WEAPONS=melee,bow,arbalest,sling RUNS=3 JOBS=3 scripts/ranged_measure.sh`; the
    same with `OUT=a WEAPONS=bow,arbalest,sling EXTRA=--pilot-afar`; and `OUT=z
    PLACES=rootwound:5,glimmer_hall:26,chime_spires:46` with all four. About 25 minutes on four cores.
@@ -205,12 +210,13 @@ do, and water doesn't slow them. They break what they fly through that breaks (a
 Bow and arbalest use them (front hand holds the weapon, back hand draws). The sling reuses the
 `slash_side` / `slash_up` / `slash_down` rows: frame 0 is the wind-up, 1-3 the throw.
 
-Weapon looks: variants 33-53 of the `weapon` layer, class = `[bow, arbalest, sling][(v - 33) % 3]`;
+Weapon looks: variants 33-56 of the `weapon` layer, class = `[bow, arbalest, sling][(v - 33) % 3]`;
 33-35 plain (tier I), 36-38 Tempered (II), 39-41 Cinderforged (III), 42-44 Galeborn (IV), 45-47
-Tidewrought (V), 48-50 Mossbound, 51-53 Geode (cosmetic skins).
+Tidewrought (V), 48-50 Mossbound, 51-53 Geode (cosmetic skins),
+54-56 Starhung (VI).
 
 Items: 131-133 tier I (Withy Bow, Millwright's Arbalest, Drover's Sling), 134-136 training weapons,
-1451-1453 Tempered, 1454-1456 Cinderforged, 1457-1459 Galeborn, 1460-1462 Tidewrought (order bow,
+1451-1453 Tempered, 1454-1456 Cinderforged, 1457-1459 Galeborn, 1460-1462 Tidewrought, 1463-1465 Starhung (order bow,
 arbalest, sling).
 
 ## Effect sheets
@@ -259,7 +265,7 @@ Code: `logic/enemy_ai/rouse.rs`; data: `ai.rouse` per kind in `enemies.json` (de
 - A hit is **far** when more than 90 px lie between the attacker's chest and the foe's body
   (`rouse::FAR`; the longest charged slash the controller allows reaches 83 px from the feet)
   **and** the attacker wields a ranged weapon (the authority sees its own class, other players'
-  weapon look 33-53 or `PlayerState::aim`). Damage over time is never far. Melee players never
+  weapon look 33-56 or `PlayerState::aim`). Damage over time is never far. Melee players never
   trigger any of this.
 - An ordinary foe hit from afar is **roused** for `secs` (6) after the last such hit. It sees
   `sight` px (460), chases `haste` times faster while the shooter is far, no longer flinches at far
@@ -318,6 +324,13 @@ died; hits only stunned the light ones over and over.
 | Inkcuttle | 26x15, 220 | - | jetted once | ink bolts from 420 px, jets as ever |
 | Drowned Oarsman | 18x36, 180 | - | stood there | strides at you x2.2; cover |
 | Brinechoir | 24x30, 200 | - | stood there | backs off behind its ward; its song opens it (any hit breaks it) |
+| Thudkin | 22x22, 170 | - | (new) | bounds up to 230 px, springs up 96 px; cover |
+| Glintwing | 22x14, 250 | - | (new) | shoots from 440 px, any height |
+| Lacuna | 14x34, 200 | folded: shots fly through | (new) | steps out beside you from up to 460 px, ledges too, wherever it sees you and there is floor; else cover |
+| Lintelhob | 28x26, 160 | behind and above: lobs ring off | (new) | walks at you x2.4, its soft face first; cover turns the stone to you |
+| Lodehulk | 32x42, 170 | - | (new) | comes x2.8; cover |
+| Splicer | 16x22, 200 | - | (new) | goes on tying; alone it backs off behind its ward |
+| The Assayer | 18x40, 250 | folded: shots fly through | (new) | as the Lacuna; slings its weight up to 460 px |
 | The Ferrymaster | 20x40, 260 | - | lamp up to 200 px, one floor | lamp up to 400 px and up to ledges, one throw after another |
 
 In the simulation (a shot every 0.8 s, 200 and 400 px on the level, ledges 140 and 200 px up that
@@ -336,6 +349,7 @@ the first number: nobody shoots, so it fights the way it did before; the range i
 | Kilnwraith | 26-54 -> 32-56 | 11-14 -> 15-23 | 4-7 -> 14-17 | dashes become leaps at a target 60 px up or more, and leaps then land on the ledge |
 | Soughmother | 12-16 -> 18-23 | 8-40 -> 6-34 | 3-6 -> 6-7 | lances, squalls and debris become swoops at a target 170 px up or more (they start 190 px up) |
 | Falselight | 33-59 -> 37-59 | 8-17 -> 8-17 | 6-16 -> 9-16 | walks x2; pincer, beam and scuttle become flares for a target 110 px up or more |
+| Counterpoise | 11-40 -> 11-22 | 9-20 -> 8-19 (48 px up) | 9-20 -> 8-17 (96 px up) | walks x2; pan, swing and whirl become plumbfall for a target 40 px up or more (not kept at range, someone on a ledge gets weights instead of them). During a tip a shot through its open eye does 160 % |
 
 (Lower numbers with shots than without: twelve hits stagger the Colossus.) The Colossus' top ledge
 was a bug as well: 160 px up counted as nobody there, so the fight reset after 3 s.

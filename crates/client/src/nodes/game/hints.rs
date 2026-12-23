@@ -150,6 +150,11 @@ impl Game {
         if s.zone.wet.bell_at.is_some_and(|t| s.time - t < 4.0) {
             due.push("tide_bell");
         }
+        match s.zone.felt.pull {
+            -1 => due.push("hollow_light"),
+            1 => due.push("hollow_heavy"),
+            _ => {}
+        }
         // Places tell about themselves to whoever stops there, not in passing.
         let prompt = if self.hint.stood > STAND_SECS {
             s.zone.prompt.unwrap_or_default()
@@ -195,10 +200,10 @@ impl Game {
     }
 
     /// Counts what the player did of the things hint `id` tells about: when it rises, the
-    /// card has done its job. (0 for hints without such a thing: deep water, the tide bell.)
+    /// card has done its job. (0 for hints without such a thing: deep water, the tide bell, hollows.)
     fn hint_deeds(&self, s: &Session, id: &str) -> u32 {
         let any = |on: &[bool]| u32::from(on.iter().any(|b| *b));
-        let pressed = |a: &str| godot::classes::Input::singleton().is_action_pressed(a);
+        let pressed = crate::nodes::hands::pressed;
         match id {
             // Falls with every point earned, rises with every point spent.
             "skill_point" => u32::MAX - self.character.skills.unspent_total(),
@@ -306,7 +311,7 @@ impl Game {
         let mut due = self.hints_due(s);
         // In a fight nobody reads (but for what the water is about to do).
         if s.time - s.combat.last_fight_t < CALM_SECS {
-            due.retain(|h| matches!(*h, "tide" | "tide_bell"));
+            due.retain(|h| matches!(*h, "tide" | "tide_bell" | "hollow_light" | "hollow_heavy"));
         }
         let Some(h) = hints::next_card(&self.character.hints, due.iter().copied()) else {
             return;
@@ -343,7 +348,7 @@ impl Game {
         };
         col.add_child(&line(&format!("Tip: {}", hint.title), "HintLabel"));
         let mut body = line(&render(text(hint)), "");
-        theme::body_text(&mut body);
+        theme::tip_text(&mut body);
         col.add_child(&body);
         let more = line("More in Help (pause menu)", "DimLabel");
         col.add_child(&more);

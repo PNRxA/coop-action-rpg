@@ -59,6 +59,33 @@ impl Outline {
     }
 }
 
+/// Least darkening of the scenery with high contrast.
+pub const CONTRAST_DIM: f32 = 0.5;
+
+/// The outlines in effect (you, foes, hazards): with high contrast none is off, because the people,
+/// foes and spikes of a dark cave are as dark as the rock behind them. A chosen colour stays.
+pub fn outlines(a: &super::prefs::Access) -> [Outline; 3] {
+    let or = |o: Outline, with_contrast: Outline| match o {
+        Outline::Off if a.high_contrast => with_contrast,
+        o => o,
+    };
+    [
+        or(a.outline_me, Outline::White),
+        or(a.outline_foes, Outline::Orange),
+        or(a.outline_hazards, Outline::Magenta),
+    ]
+}
+
+/// Darkening of the scenery in effect, 0..1.
+pub fn dimming(a: &super::prefs::Access) -> f32 {
+    let asked = f32::from(a.dim_background) / 100.0;
+    if a.high_contrast {
+        asked.max(CONTRAST_DIM)
+    } else {
+        asked
+    }
+}
+
 /// How much the game helps to aim ranged weapons.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -256,7 +283,7 @@ pub const OPTIONS: &[Opt] = &[
         "contrast",
         Seeing,
         "High contrast",
-        "Dark, solid panels with white text, and a thicker frame around what is selected.",
+        "Solid dark panels, white text, a thicker frame around what is selected; in play a darker background and outlines.",
         access.high_contrast
     ),
     Opt {
@@ -308,7 +335,7 @@ pub const OPTIONS: &[Opt] = &[
     outline!(
         "outline_hazards",
         "Outline: hazards",
-        "A coloured line around thorns, spikes, lava and other places that hurt.",
+        "A coloured line around thorns, spikes, steam vents and whatever else hurts to touch.",
         outline_hazards
     ),
     percent!(
@@ -474,8 +501,8 @@ pub const OPTIONS: &[Opt] = &[
     percent!(
         "hazards",
         Assist,
-        "Hazards and falls",
-        "What thorns, lava and falling cost you. You are still put back on safe ground.",
+        "Hazards",
+        "What thorns, spikes, steam and the gloom of a trial cost you. At 0% they only push you back.",
         hazards,
         HAZARDS
     ),
@@ -483,7 +510,7 @@ pub const OPTIONS: &[Opt] = &[
         "timing",
         Assist,
         "Time to react",
-        "Longer moments for dodging, deflecting, late jumps and the checks of your trades.",
+        "Longer moments to dodge and deflect, for early and late jumps and slashes, and slower checks in your trades.",
         timing,
         TIMING
     ),
@@ -491,7 +518,7 @@ pub const OPTIONS: &[Opt] = &[
         "windups",
         Assist,
         "Foes' wind-ups",
-        "Foes take longer to strike. While nobody else is in the zone, so no friend's fight changes.",
+        "Foes and bosses take longer to strike, while nobody else is in the zone.",
         windups,
         WINDUPS
     ),
@@ -499,7 +526,7 @@ pub const OPTIONS: &[Opt] = &[
         id: "aim_assist",
         group: Group::Assist,
         label: "Aim help",
-        help: "How far shots are drawn towards the foe you aim at.",
+        help: "How far shots are drawn to the foe you aim at. Strong also turns a slash to a foe right behind you.",
         value: |s| s.access.aim_assist.label().to_owned(),
         step: |s, d| cycle(&AimAssist::ALL, &mut s.access.aim_assist, d),
     },
@@ -703,6 +730,21 @@ pub fn set_preset(p: &Preset, s: &mut Settings, on: bool) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn high_contrast_reaches_the_world_and_a_chosen_colour_stays() {
+        let mut s = Settings::default();
+        assert_eq!(outlines(&s.access), [Outline::Off; 3]);
+        assert_eq!(dimming(&s.access), 0.0);
+        s.access.high_contrast = true;
+        s.access.outline_foes = Outline::Cyan;
+        let [me, foes, hazards] = outlines(&s.access);
+        assert!(me != Outline::Off && hazards != Outline::Off && me != hazards);
+        assert_eq!(foes, Outline::Cyan);
+        assert_eq!(dimming(&s.access), CONTRAST_DIM);
+        s.access.dim_background = 75;
+        assert_eq!(dimming(&s.access), 0.75);
+    }
 
     #[test]
     fn every_option_says_what_it_does_and_steps_through_its_values() {
