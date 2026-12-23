@@ -85,8 +85,8 @@ built (the blade run declines Wick's weapon, the bow run takes his bow):
 
 | | Before, blade | Before, bow | After, blade | After, bow | Now, blade | Now, bow |
 | --- | --- | --- | --- | --- | --- | --- |
-| Quests done | 1 | 1 | 5 | 5 | 5 | 5 |
-| Falls | 4 | 6 | 2 | 0 | 2 | 0 |
+| Quests done | 1 | 1 | 5 | 5 | 5 | 6 |
+| Falls | 4 | 6 | 2 | 0 | 0 | 0 |
 | First kill quest | not done | not done | 28 s | 43 s | 27 s | 43 s |
 | Most tips in a minute | 2 | 3 | 1 | 1 | 1 | 1 |
 | Most notices in a minute | | | | | 8 | 8 |
