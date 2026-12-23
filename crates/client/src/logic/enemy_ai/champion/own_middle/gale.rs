@@ -4,7 +4,7 @@
 use super::super::super::super::math::V2;
 use super::super::super::defs::{MoveDef, Own, Pattern, mix};
 use super::super::super::pose::Clip;
-use super::super::super::{Drive, EnemyBrain, Mode, Sense, projectile_id};
+use super::super::super::{AttackId, Drive, EnemyBrain, Mode, Sense, projectile_id};
 use super::super::own::Hooks;
 use super::super::{self as champion, Danger};
 
@@ -22,6 +22,8 @@ const SLACK: f32 = 24.0;
 /// Tangled for this long, the first moment of it jerked back.
 const TANGLED: f32 = 3.0;
 const JERK: f32 = 0.25;
+/// What hangs from it below its feet.
+const TAIL: f32 = 17.0;
 /// Its feet at the bottom of a sweep are this far over the floor: low enough to hit, and to jump.
 const SWEEP_LOW: f32 = 5.0;
 const SWEEP_HIGH: f32 = 80.0;
@@ -81,6 +83,17 @@ impl Hooks for Tether {
                 b.t -= s.dt;
                 Some(Drive::fly(from.normalized() * -260.0))
             }
+            // Spent: in reach, its tail just over the floor.
+            Mode::Recover | Mode::Stunned if b.t > s.dt => {
+                b.t -= s.dt;
+                let floor = match &s.footing {
+                    Some(f) => f.floor_below(s.pos - V2::new(0.0, 1.0), 300.0),
+                    None => champion::nearest(s.pos, foes).map(|t| t.y),
+                }
+                .unwrap_or(s.pos.y + TAIL);
+                let vy = ((floor - TAIL - s.pos.y) * 7.0).clamp(-150.0, 150.0);
+                Some(Drive::fly(V2::new(0.0, vy)))
+            }
             _ => None,
         }
     }
@@ -119,7 +132,10 @@ impl Hooks for Tether {
         ]
     }
     fn clip(&self, b: &EnemyBrain) -> Option<Clip> {
-        (b.mode == Mode::Attack && own_move(b)).then_some(Clip::Loop(0, 2))
+        if b.n != AttackId::Own {
+            return None;
+        }
+        Some(Clip::Loop(0, 2))
     }
 }
 
@@ -215,7 +231,10 @@ impl Hooks for Sequence {
         champion::still(b, s)
     }
     fn clip(&self, b: &EnemyBrain) -> Option<Clip> {
-        (b.mode == Mode::Attack && own_move(b)).then_some(Clip::Loop(0, 2))
+        if b.n != AttackId::Own {
+            return None;
+        }
+        Some(Clip::Loop(0, 2))
     }
 }
 
@@ -366,6 +385,8 @@ impl Hooks for Breath {
 pub(super) struct Hands;
 
 pub const HANDS: u8 = 6;
+/// It always gets this many back, however many were struck away.
+const KEPT: u8 = 2;
 /// It kneels this long until its hands come back.
 const KNEELS: f32 = 4.0;
 /// Seconds between two hands of the great throw, and how they fan out: every third one straight
@@ -491,6 +512,9 @@ impl Hooks for Hands {
         vec![Danger::Line(from, from + (to - from) * 1.4)]
     }
     fn clip(&self, b: &EnemyBrain) -> Option<Clip> {
-        (b.mode == Mode::Attack && own_move(b)).then_some(Clip::Loop(0, 2))
+        if b.n != AttackId::Own {
+            return None;
+        }
+        Some(Clip::Loop(0, 2))
     }
 }

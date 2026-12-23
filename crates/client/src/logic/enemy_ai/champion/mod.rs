@@ -647,7 +647,7 @@ pub fn struck(b: &mut EnemyBrain, shot: &str) {
     }
 }
 
-/// How its current row plays.
+/// Which frames of the row its live move shows.
 pub(super) fn clip(b: &EnemyBrain) -> Clip {
     own::clip(b).unwrap_or_default()
 }

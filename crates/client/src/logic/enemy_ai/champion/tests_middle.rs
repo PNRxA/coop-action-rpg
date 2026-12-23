@@ -333,6 +333,8 @@ fn gantrys_ingots_are_marked_ahead_of_it() {
         let me = x0 + dir * 190.0 * t;
         assert!((p.x - me) * dir > 100.0, "{i}: mark {} me {me}", p.x);
         assert!(*delay >= 0.7 && p.y == 0.0);
+        // (It has gone past whoever it is after by the end.)
+        assert!((p.x - 100.0).abs() < 130.0, "{i}: {p:?}");
         if i > 0 {
             let gap = (p.x - ingots[i - 1].1.x).abs();
             assert!(gap > 45.0, "room to stand between them: {gap}");
@@ -357,7 +359,7 @@ fn the_kite_reaches_nobody_beyond_its_string_and_hangs_when_baited() {
     r.run(0.2);
     assert!((r.pos - peg(&r.b)).length() < (at - peg(&r.b)).length() - 30.0);
     r.run(1.5);
-    assert!(r.pos.y > -4.0, "in reach of a blade: {:?}", r.pos);
+    assert!(r.pos.y > -20.0, "in reach of a blade: {:?}", r.pos);
     for _ in 0..1800 {
         r.step();
         assert!((r.pos - peg(&r.b)).length() <= STRING + 8.0);
@@ -535,10 +537,14 @@ fn a_thrown_hand_is_gone_and_a_struck_one_for_good() {
     struck(&mut r.b, "wheeze_spark");
     r.until(|r| r.b.mode == Mode::Chase);
     assert_eq!((hands_there(&r.b), hands_shown(&r.b)), (4, 4));
-    // None left at all: it fights on without, and nothing keeps a blow off.
+    // Two always come back, however many are struck away.
     for _ in 0..9 {
         struck(&mut r.b, "saintnobody_hand");
     }
+    assert_eq!((hands_there(&r.b), hands_shown(&r.b)), (2, 2));
+    // Once they have taken their blows nothing keeps one off.
+    r.blow(RIGHTWARDS);
+    r.blow(RIGHTWARDS);
     assert_eq!(hands_shown(&r.b), 0);
     r.foe.x = r.pos.x + 30.0;
     r.to(0, Mode::Recover);
