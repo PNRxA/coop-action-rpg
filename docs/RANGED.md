@@ -143,11 +143,18 @@ times what the pilot measured: `PLAY` (habits by family: zones, bosses, bosses f
 (`volleys_beat_trickling`: the best volley beats shooting each shot as it returns).
 
 **These tables are too low here and there**: the report used to miss the end of an attempt when the boss was hurt again
-before the next status line, and counted the time but not the harm (that is what made some runs "crawl"). It is
-fixed; single runs now lie within about 5 % of each other. Measured again (blade 4-5 runs, ranged 1 seed), blade / bow / arbalest / sling:
-Colossus 281 / 297 / 207 / 248, Kilnwraith 165 / 146 / 159 / 158, Soughmother 111 / 110 / 125 / 129, Falselight
-277 / 205 / 195 / 182, Counterpoise 267 / 244 / 250 / 223. Ranged over melee: 0.89, 0.93, 1.09, **0.70**, 0.90. The hides
-(`shot_pct`) and the model still follow the old tables.
+by the next status line. Corrected, 3 seeds of 15 minutes each (single runs of a kind lie within about 15 % of each other):
+
+| Boss (level) | Melee | Bow | Arbalest | Sling | Ranged / melee | Won: melee, bow, arbalest, sling (of 3) |
+| --- | --- | --- | --- | --- | --- | --- |
+| Lantern Colossus (30) | 277 | 297 | 223 | 250 | 0.93 | 2, 0, 0, 2 |
+| Kilnwraith (42) | 163 | 143 | 156 | 151 | 0.92 | 3, 0, 2, 0 |
+| Soughmother (50) | 120 | 111 | 136 | 112 | 1.00 | 2, 2, 3, 1 |
+| Falselight (58) | 279 | 204 | 193 | 182 | **0.69** | 2, 0, 0, 0 |
+| Counterpoise (66) | 267 | 235 | 254 | 201 | 0.86 | 2, 0, 3, 0 |
+
+The hides and the model (`BOSS_FIGHTS`, `MEASURED`) still follow the old tables. Tried on the Falselight, 3 seeds:
+`shot_pct` 68 instead of 45 gives 261 / 246 / 239, 0.89 of melee, one win in nine.
 
 ### Measuring again
 
