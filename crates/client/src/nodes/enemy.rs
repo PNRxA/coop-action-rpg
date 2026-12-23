@@ -30,7 +30,7 @@ use crate::logic::enemy_ai::{
 use crate::logic::feel::HitStop;
 use crate::logic::interp::InterpBuffer;
 use crate::logic::math::{Rect, V2};
-use crate::logic::telegraph_look::{Options, Tell, look};
+use crate::logic::telegraph_look::{self, Options, Tell, look};
 
 const GRAVITY: f32 = 900.0;
 /// After a reliable HP update, snapshot HP is ignored for this long (seconds).
@@ -1541,14 +1541,12 @@ impl EnemyNode {
         } else {
             self.clock
         };
-        let look = tell.map(|t| {
-            let o = Options {
-                flashes: super::prefs::flash_scale(),
-                colorblind: super::prefs::colorblind(),
-                high_contrast: super::prefs::high_contrast(),
-            };
-            look(t, clock, o)
-        });
+        let options = Options {
+            flashes: super::prefs::flash_scale(),
+            colorblind: super::prefs::colorblind(),
+            high_contrast: super::prefs::high_contrast(),
+        };
+        let look = tell.map(|t| look(t, clock, options));
         if let Some(fx) = &mut self.mini_fx {
             let left = (self.brain.t / self.telegraph_len.max(0.01)).clamp(0.0, 1.0);
             let f = super::mini_fx::Frame {
@@ -1558,7 +1556,12 @@ impl EnemyNode {
                 dt,
                 urgency: if telegraph { 1.0 - left } else { 1.0 },
             };
-            let color = look.as_ref().map_or([1.0, 0.32, 0.24], |l| l.color);
+            // (While the blow is live there is no rim: the warning's colour at its strongest.)
+            let color = if telegraph && let Some(l) = &look {
+                l.color
+            } else {
+                telegraph_look::look(Tell::Windup(1.0), 0.0, options).color
+            };
             fx.update(&f, color, self.sprite.as_mut());
         }
         if let Some(r) = &mut self.rim {

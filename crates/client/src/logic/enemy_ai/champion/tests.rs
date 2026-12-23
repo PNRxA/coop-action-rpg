@@ -9,7 +9,7 @@ fn champions() -> impl Iterator<Item = &'static EnemyDef> {
 }
 
 /// Plays `secs` on a flat endless floor, the opponent at `t`. Returns every event.
-fn play(b: &mut EnemyBrain, pos: &mut V2, t: V2, secs: f32) -> Vec<BrainEvent> {
+pub(super) fn play(b: &mut EnemyBrain, pos: &mut V2, t: V2, secs: f32) -> Vec<BrainEvent> {
     let dt = 1.0 / 60.0;
     let targets = [t];
     let mut vel = V2::ZERO;

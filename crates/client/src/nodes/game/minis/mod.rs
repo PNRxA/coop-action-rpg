@@ -54,8 +54,9 @@ impl Game {
         self.minis_deep_hurt(s, key, amount);
     }
 
-    /// We left the zone.
+    /// We leave the zone (or the game).
     pub(super) fn minis_zone_reset(&mut self, s: &mut Session) {
+        self.minis_early_leave(s);
         s.minis = Minis::default();
     }
 }

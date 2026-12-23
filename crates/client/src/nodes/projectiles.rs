@@ -20,6 +20,7 @@ use crate::logic::enemy_ai::projectile_def;
 use crate::logic::level::Level;
 use crate::logic::math::{Rect, V2};
 use crate::logic::projectile::{Projectile, Step};
+use crate::logic::sheet::{SheetAnim, SheetDef};
 
 /// Projectiles show up in the player's hit list with ids at and above this (so slashes,
 /// recoil and pogo work on them exactly like on enemies).
@@ -32,7 +33,7 @@ pub struct Shot {
     /// Enemy that fired it (damage source for `PlayerHurt`).
     pub owner: EntityId,
     pub handle: u32,
-    /// Already hurt the local player (piercing waves hit each player once).
+    /// Already hurt the local player (piercing waves hit each player once; what burns, for a while).
     pub hit_me: bool,
     /// Friendly (deflected) shots: enemies already hit.
     pub hit_enemies: Vec<EntityId>,
@@ -44,6 +45,43 @@ pub struct Shot {
     burst: Option<LoopSprite>,
     /// Where a falling one will land.
     marker: Option<LoopSprite>,
+    /// A mini-boss's marked area (its sheet has a `warn` row).
+    area: Option<Area>,
+}
+
+/// A marked area of a mini-boss: its `warn` row develops while the delay runs, then its other row
+/// plays over its life (a looping one, a burning pool, goes on at its own pace).
+struct Area {
+    row: String,
+    /// How fast the two rows are played.
+    warn_rate: f32,
+    live_rate: f32,
+    /// It burns: whoever stays in it is hurt again and again, not once.
+    burns: bool,
+    /// Seconds until it may hurt the same player again.
+    again: f32,
+}
+
+/// A burning area bites this often.
+const BURN_EVERY: f32 = 0.9;
+
+impl Area {
+    fn new(def: &SheetDef, life: f32, delay: f32) -> Option<Self> {
+        let warn = def.animations.get("warn")?;
+        let (row, a) = def.animations.iter().find(|(k, _)| *k != "warn")?;
+        let secs = |a: &SheetAnim| a.frames as f32 / a.fps.max(1.0);
+        Some(Self {
+            row: row.clone(),
+            warn_rate: secs(warn) / delay.max(0.05),
+            live_rate: if a.looping {
+                1.0
+            } else {
+                secs(a) / life.max(0.05)
+            },
+            burns: a.looping,
+            again: 0.0,
+        })
+    }
 }
 
 pub struct ProjectileLayer {
@@ -68,7 +106,7 @@ fn ground_look(def: &ProjectileDef) -> Option<(&'static str, [f32; 2])> {
 
 /// A mini-boss's (docs/MINIBOSSES.md): its sheet names its rows itself.
 fn mini_shot(key: &str) -> bool {
-    crate::logic::enemy_ai::projectile_id(key) >= 32
+    crate::logic::enemy_ai::projectile_id(key) >= crate::logic::projectile::FIRST_MINI_KIND
 }
 
 fn circle(r: f32, color: Color, n: usize) -> Gd<Polygon2D> {
@@ -166,9 +204,17 @@ impl ProjectileLayer {
         if let Some(b) = &burst {
             node.add_child(&b.sprite);
         }
+        let mut area = None;
         let mut sprite = def.sprite.as_deref().and_then(|key| {
-            let anim = ground_look(def).map_or("fly", |(row, _)| row);
+            let mut anim = ground_look(def).map_or("fly", |(row, _)| row);
             let mut s = SheetSprite::new(ENEMIES_MANIFEST, key, anim)?;
+            if mini_shot(&def.key) {
+                area = Area::new(&s.def, def.life, delay);
+            }
+            if area.is_some() {
+                anim = "warn";
+                s.play(anim);
+            }
             // A one-shot sheet (a ring, a gust) may name its only row anything.
             if !s.has_anim(anim)
                 && let Some(only) = s.def.animations.keys().next().cloned()
@@ -178,7 +224,7 @@ impl ProjectileLayer {
             Some(s)
         });
         if let Some(s) = &mut sprite {
-            if let Some((row, [w, h])) = ground_look(def) {
+            if let Some((row, [w, h])) = ground_look(def).filter(|_| area.is_none()) {
                 // It travels longer than its row: keep it moving.
                 let last = s.def.animations.get(row).map_or(0, |a| a.frames.max(1) - 1);
                 s.play_clip(row, Clip::Loop(0, last));
@@ -220,8 +266,8 @@ impl ProjectileLayer {
         }
         // Delayed shots from above: a pulsing marker on the floor where they will land.
         let mut marker = None;
-        // (A blast's own ring is its warning.)
-        if delay > 0.0 && !def.ground && burst.is_none() {
+        // (A blast's own ring and a marked area are their own warning.)
+        if delay > 0.0 && !def.ground && burst.is_none() && area.is_none() {
             let ground = level.ground_below(pos).unwrap_or(pos.y + 120.0);
             if let Some(m) = LoopSprite::new("landing_mark", "") {
                 let mut sp = m.sprite.clone();
@@ -249,6 +295,7 @@ impl ProjectileLayer {
                 sprite,
                 burst,
                 marker,
+                area,
             },
         );
         true
@@ -283,7 +330,16 @@ impl ProjectileLayer {
             s.node.set_position(gv(s.p.pos));
             let live = s.p.live();
             if let Some(sp) = &mut s.sprite {
-                sp.advance(dt);
+                let mut rate = 1.0;
+                if let Some(a) = &mut s.area {
+                    if live {
+                        sp.play(&a.row);
+                    }
+                    rate = if live { a.live_rate } else { a.warn_rate };
+                    a.again -= dt;
+                    s.hit_me &= !a.burns || a.again > 0.0;
+                }
+                sp.advance(dt * rate);
                 // Shots lean into their flight; what drops straight down stays upright, as its hit
                 // area does.
                 if !s.p.ground && s.p.vel.x.abs() > 1.0 {
@@ -295,7 +351,7 @@ impl ProjectileLayer {
                     b.set_row("burst");
                 }
                 b.advance(dt);
-            } else {
+            } else if s.area.is_none() {
                 // Telegraph: delayed shots blink until they go (below 3 Hz, and never fully out).
                 let a = if live {
                     1.0
@@ -324,6 +380,9 @@ impl ProjectileLayer {
                 continue;
             }
             s.hit_me = true;
+            if let Some(a) = &mut s.area {
+                a.again = BURN_EVERY;
+            }
             let from_x = s.p.pos.x - s.p.vel.x.signum() * 8.0;
             out.push((*k, s.p.damage, from_x, s.owner, s.p.pierce));
         }

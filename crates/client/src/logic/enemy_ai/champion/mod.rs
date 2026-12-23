@@ -16,11 +16,12 @@
 pub mod own;
 
 mod own_deep;
-mod own_early;
+pub mod own_early;
 mod own_middle;
 
 use super::super::math::{Rect, V2, approach};
 use super::defs::{MiniParams, MoveDef, Own, Pattern};
+use super::pose::Clip;
 use super::{
     Archetype, AttackId, BrainEvent, Cue, Drive, EnemyBrain, EnemyDef, Mode, Sense, projectile_def,
     projectile_id, rouse::GRAVITY,
@@ -52,6 +53,8 @@ pub(crate) struct Local {
     pub a: f32,
     pub b: f32,
     pub spots: Vec<V2>,
+    /// Things that are still to come: seconds left, where.
+    pub due: Vec<(f32, V2)>,
 }
 
 /// The wire id of a pattern.
@@ -224,9 +227,9 @@ pub(super) fn still(b: &EnemyBrain, s: &Sense) -> Drive {
     }
 }
 
-/// Spent: those that fly sink to the floor, in everybody's reach.
+/// Spent: those that fly sink to the floor, in everybody's reach (unless their own thing says not).
 fn sunk(b: &EnemyBrain, s: &Sense) -> Drive {
-    if params(b).flies && !s.on_floor {
+    if params(b).flies && !s.on_floor && own::sinks(b) {
         Drive::fly(V2::new(approach(s.vel.x, 0.0, 700.0 * s.dt), 150.0))
     } else {
         still(b, s)
@@ -709,7 +712,7 @@ pub fn danger(b: &EnemyBrain, feet: V2) -> Vec<Danger> {
             let l = f32::from(b.facing) * m.speed * m.time;
             vec![Danger::Line(V2::new(feet.x, y), V2::new(feet.x + l, y))]
         }
-        Pattern::Vault | Pattern::Plunge => vec![Danger::Spot(b.aim)],
+        Pattern::Vault | Pattern::Plunge => vec![Danger::Spot(own::lands(b))],
         Pattern::Barrage if up => {
             let from = b.muzzle(feet);
             vec![Danger::Line(from, from + (b.aim - from) * 1.4)]
@@ -754,5 +757,16 @@ pub(super) fn sprite_anim(b: &EnemyBrain, moving: bool) -> &'static str {
     }
 }
 
+/// Which frames of the row its live move shows.
+pub(super) fn clip(b: &EnemyBrain) -> Clip {
+    match current(b) {
+        Some(m) if m.pattern == Pattern::Own => own::clip(b, m),
+        _ => Clip::Row,
+    }
+}
+
 #[cfg(test)]
 mod tests;
+
+#[cfg(test)]
+mod tests_early;

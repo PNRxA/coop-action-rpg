@@ -5,6 +5,7 @@
 
 use super::super::super::math::{Rect, V2};
 use super::super::defs::{MoveDef, Own};
+use super::super::pose::Clip;
 use super::super::{Drive, EnemyBrain, Mode, Sense};
 use super::{Danger, own_deep, own_early, own_middle};
 
@@ -87,9 +88,21 @@ pub(super) trait Hooks: Sync {
             Vec::new()
         }
     }
+    /// The spot on the floor a leap or a plunge is marked at (default: where it is aimed).
+    fn lands(&self, b: &EnemyBrain) -> V2 {
+        b.aim
+    }
     /// A sheet row instead of the usual one.
     fn row(&self, _b: &EnemyBrain, _moving: bool) -> Option<&'static str> {
         None
+    }
+    /// Which frames of its own move's row (`c` rows have four and don't loop; moves can outlast them).
+    fn clip(&self, _b: &EnemyBrain, _m: &MoveDef) -> Clip {
+        Clip::Row
+    }
+    /// Those that fly: whether it sinks to the floor while it is open.
+    fn sinks(&self, _b: &EnemyBrain) -> bool {
+        true
     }
 }
 
@@ -172,4 +185,13 @@ pub(super) fn danger(b: &EnemyBrain, feet: V2, m: &MoveDef) -> Vec<Danger> {
 }
 pub(super) fn row(b: &EnemyBrain, moving: bool) -> Option<&'static str> {
     hooks(b).row(b, moving)
+}
+pub(super) fn clip(b: &EnemyBrain, m: &MoveDef) -> Clip {
+    hooks(b).clip(b, m)
+}
+pub(super) fn sinks(b: &EnemyBrain) -> bool {
+    hooks(b).sinks(b)
+}
+pub(super) fn lands(b: &EnemyBrain) -> V2 {
+    hooks(b).lands(b)
 }
