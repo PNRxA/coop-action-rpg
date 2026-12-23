@@ -22,19 +22,10 @@ use crate::logic::access::{self, Group, Opt, PRESETS, Preset};
 use crate::logic::audio::ev;
 use crate::logic::bindings::{Bindings, Device, Layout};
 use crate::logic::prefs::Settings;
+use crate::logic::speech::Priority;
 use crate::nodes::appearance_rig::AppearanceRig;
 use crate::nodes::sheet_sprite::{ENEMIES_MANIFEST, PROPS_MANIFEST, SheetSprite};
-use crate::nodes::{audio, glyphs, prefs, theme, ui};
-
-/// The voice until `nodes/speech.rs` is there (STUB, replace with `crate::nodes::speech`).
-mod speech {
-    pub fn available() -> bool {
-        false
-    }
-    pub fn say(text: &str) {
-        godot::global::godot_print!("[access] no voice yet: {text}");
-    }
-}
+use crate::nodes::{audio, glyphs, prefs, speech, theme, ui};
 
 /// Inside of the settings window, and what the sections and the preview take of it.
 const PAGE_W: f32 = 580.0;
@@ -502,7 +493,9 @@ impl Game {
             "This computer has no voice that the game can use."
         };
         b.set_h_size_flags(SizeFlags::SHRINK_BEGIN);
-        b.signals().pressed().connect(|| speech::say(SAMPLE));
+        b.signals()
+            .pressed()
+            .connect(|| speech::say(SAMPLE, Priority::Talk));
         help.explains(&b.clone().upcast(), words, "");
         list.add_child(&b);
         self.settings_widget("listen".into(), b.upcast());
@@ -750,10 +743,9 @@ impl Scene {
             n.set_name(name);
             n.set_position(Vector2::new(x, FLOOR));
             root.add_child(&n);
-            // (Once it is on screen: the line is a sprite beside the one it follows.)
-            root.signals()
-                .ready()
-                .connect(move || outlined(&n, outline));
+            if let Some(rgb) = outline.rgb() {
+                outlined(&n, rgb);
+            }
         };
         let mut rig = AppearanceRig::new_alloc();
         rig.bind_mut().set_appearance(look);
@@ -806,10 +798,7 @@ impl Scene {
 
 /// A one-pixel line around every sprite under `n` (the preview only; STUB until the outline of
 /// the play world can be used here).
-fn outlined(n: &Gd<Node2D>, want: access::Outline) {
-    let Some(rgb) = want.rgb() else {
-        return;
-    };
+fn outlined(n: &Gd<Node2D>, rgb: u32) {
     let mut shader = godot::classes::Shader::new_gd();
     shader.set_code(
         "shader_type canvas_item;\n\

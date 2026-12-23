@@ -123,25 +123,26 @@ but for those another preset that is on wants too.
 | Plain typeface | Off / On | Smooth letters in place of the pixel ones; needs 1280x720. |
 | Messages stay | 100 / 150 / 200 / 300 % | Everything that goes by itself: feed, chat and bubbles, toasts, quest, boss and zone banners, tips, barks, event and trial results, captions, and the time until the quest tracker folds (`notices::secs`). |
 | Read aloud, Reading speed | Off / On, 50 to 300 % (100 %) | The system's voice; *Listen* says one sentence. |
-| **Hands** | | |
-| Layout of the keys, of the pad | Standard / Left hand / Right hand (pad: left half, right half) | Sets every binding of that device ([CONTROLS.md](CONTROLS.md)) and turns on what "Easier on the hands" does. Bindings of your own stay among the choices ("Your own") until the game is closed; "Reset page" leaves them alone. |
-| Hold to keep attacking | Off / On | |
-| Keep running | Off / On | |
+| **Hands** | | In full: [CONTROLS.md](CONTROLS.md#taps-in-place-of-holds). |
+| Layout of the keys, of the pad | Standard / Left hand / Right hand (pad: left half, right half) | Sets every binding of that device ([CONTROLS.md](CONTROLS.md#playing-with-one-hand)) and turns on what "Easier on the hands" does. Bindings of your own stay among the choices ("Your own") until the game is closed; "Reset page" leaves them alone. |
+| Hold to keep attacking | Off / On | Attack repeats while held; the special is on *Charged attack* then. |
+| Keep running | Off / On | A tap of a direction runs on until the next one, Down, a blow or spikes right ahead. |
 | Jump | Hold for higher / Always full | |
 | Aim, Ability modifier, Ping wheel, Revive, Fishing reel | Hold / Tap to toggle | Prompts and toasts say "Tap" or "Hold" to match. |
-| **Assist** | | Only you; rewards stay the same; nobody is told. |
-| Damage taken | 100 / 75 / 50 / 25 / 10 % | |
-| Hazards and falls | 100 / 50 / 0 % | |
-| Time to react | 100 / 150 / 200 / 300 % | |
+| **Assist** | | Only you; rewards stay the same; nobody is told. In full: [GAMEPLAY.md](GAMEPLAY.md#assist-options). |
+| Damage taken | 100 / 75 / 50 / 25 / 10 % | What blows cost you. |
+| Hazards and falls | 100 / 50 / 0 % | At 0 % you are still put back on safe ground. |
+| Time to react | 100 / 150 / 200 / 300 % | Your own dodge and deflect windows, late jumps, the checks of the trades. |
 | Foes' wind-ups | 100 / 125 / 150 % | While nobody else is in the zone. |
-| Aim help | Normal / Strong / Off | |
+| Aim help | Normal / Strong / Off | How far shots are drawn to the foe aimed at. |
 | **Motion, light** | | |
-| Calm picture | Off / On | |
-| Limit flashing | Off / On | |
-| Screen shake | 100 % (0 to 150 %) | |
-| Flashes, Hit-stop | 100 % (0 to 100 %) | |
+| Calm picture | Off / On | No shake, hit-stop, flashes, pulsing, flicker or drift (`prefs::calm()`). |
+| Limit flashing | Off / On | At most two flashes in any second (`logic/flash.rs`). |
+| Screen shake | 100 % (0 to 150 %) | As on Gameplay. |
+| Flashes, Hit-stop | 100 % (0 to 100 %) | As on Gameplay. |
 
-Nothing in the game needs mashing. Hearthmend starts with a tap.
+Nothing in the game needs mashing, and every hold has a tap in its place (the charged attack has a
+button of its own, *Charged attack*). Hearthmend starts with a tap.
 
 **First launch.** A fresh install (no settings file) shows the presets once before the title, in large
 letters: *Continue* has the focus, so one press (or Esc / B) leaves; *More options* opens this page.
@@ -155,13 +156,15 @@ but those of the stage `first-launch`.
 | --- | --- | --- |
 | Stick dead zone | 5-60 % (default 30 %) | Every stick action's dead zone in the input map. |
 | Vibration | 0-100 % (default 60 %) | Rumble on every camera kick (hits taken, big impacts); a short buzz when the slider moves. |
+| Layout of the keys, of the pad | see [Access](#every-option) | One for each device; the same setting as under Hands. |
 | Bindings | three keys, two pad inputs per action | Every gameplay action; conflicts swap; reset one or all ([CONTROLS.md](CONTROLS.md#rebinding)). |
 
 Prompts show the current binding everywhere (`prefs::key_label`, `glyphs::prompt_row`); the
 world map's close line, the menu footers' close key and the Hearthmend line of the kit summary
 now do too; on a gamepad the bar and Hearthmend read as the ability modifier plus a face
 button (`[LT+X]`). Menu navigation (arrows / Enter / Esc, D-pad / A / B, Page Up / Down, LB /
-RB) is fixed.
+RB) always works; a one-handed layout adds the keys and buttons in its reach
+([CONTROLS.md](CONTROLS.md#menus)).
 
 ## What could not be checked here
 
