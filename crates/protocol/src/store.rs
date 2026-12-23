@@ -4,11 +4,12 @@
 //!
 //! **Identity.** A player's machine makes one random [`PlayerKey`] and keeps it to itself: it
 //! never leaves the machine. From it comes a key pair of its own for each world code
-//! ([`PlayerKey::for_world`]). A `Hello` carries the public half; the server answers with a
-//! number nobody has seen before ([`crate::ServerMsg::Prove`]) and lets in who can sign it. So
-//! what a host sees is of no use to it anywhere else, not even in a world of the same code on
-//! another server. The server stores a hash of the public half; everyone else sees the
-//! [`PublicId`] derived from that hash.
+//! ([`PlayerKey::for_world`]). A `Hello` carries the public half; the server lets in who signs
+//! this very connection (`secure.rs`: the exact bytes both sides said, one-time keys among
+//! them). So what a host sees is of no use to it anywhere else, not even in a world of the same
+//! code on another server. The server stores a hash of the public half; everyone else sees the
+//! [`PublicId`] derived from that hash. Server and world have keys too and sign the same, so a
+//! client knows a world by its key: a number like [`StoreInfo::world_id`] anybody can repeat.
 //!
 //! **Custody.** A [`StoreReq`] carries an id the client made up and the goods it already took
 //! out of its save into a journal. The server carries out each id once, however often it
@@ -22,6 +23,7 @@ use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 
 use crate::appearance::Appearance;
+use crate::secure::Binding;
 
 /// Most item stacks one request or one held parcel carries.
 pub const MAX_GOODS_ITEMS: usize = 16;
@@ -48,18 +50,15 @@ pub struct PlayerPublic(pub [u8; 32]);
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Proof(pub [[u8; 32]; 2]);
 
-/// What is signed: the server's number, and what for.
-fn oath(nonce: &[u8; 32], code: &str) -> [u8; 32] {
-    digest("lanterns/join", &[nonce, code.as_bytes()])
-}
-
 impl std::fmt::Debug for PlayerKey {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.write_str("PlayerKey(..)")
     }
 }
 
-fn digest(domain: &str, parts: &[&[u8]]) -> [u8; 32] {
+/// SHA-256 over what it is for, and each part with its length in front. Every use has a `domain`
+/// of its own.
+pub(crate) fn digest(domain: &str, parts: &[&[u8]]) -> [u8; 32] {
     let mut h = Sha256::new();
     h.update(domain.as_bytes());
     for p in parts {
@@ -69,43 +68,40 @@ fn digest(domain: &str, parts: &[&[u8]]) -> [u8; 32] {
     h.finalize().into()
 }
 
+/// Ed25519, for the keys of players, servers and worlds alike: what is signed says which
+/// (`secure.rs`). Also returns the public half.
+pub(crate) fn sign(secret: &[u8; 32], message: &[u8; 32]) -> ([u8; 32], Proof) {
+    let key = SigningKey::from_bytes(secret);
+    let sig = key.sign(message).to_bytes();
+    let mut halves = [[0; 32]; 2];
+    halves[0].copy_from_slice(&sig[..32]);
+    halves[1].copy_from_slice(&sig[32..]);
+    (key.verifying_key().to_bytes(), Proof(halves))
+}
+
+pub(crate) fn verify(public: &[u8; 32], message: &[u8; 32], proof: &Proof) -> bool {
+    let Ok(key) = VerifyingKey::from_bytes(public) else {
+        return false;
+    };
+    let mut sig = [0; 64];
+    sig[..32].copy_from_slice(&proof.0[0]);
+    sig[32..].copy_from_slice(&proof.0[1]);
+    key.verify_strict(message, &Signature::from_bytes(&sig))
+        .is_ok()
+}
+
 impl PlayerKey {
     /// This player's key in the world `code` (normalised), different in every world.
     pub fn for_world(&self, code: &str) -> PlayerKey {
         PlayerKey(digest("lanterns/world-key", &[&self.0, code.as_bytes()]))
     }
 
-    fn signing(&self) -> SigningKey {
-        SigningKey::from_bytes(&self.0)
-    }
-
     pub fn public(&self) -> PlayerPublic {
-        PlayerPublic(self.signing().verifying_key().to_bytes())
-    }
-
-    /// Proves to a server that this key is ours, for this one join of the world `code`.
-    pub fn prove(&self, nonce: &[u8; 32], code: &str) -> Proof {
-        let sig = self.signing().sign(&oath(nonce, code)).to_bytes();
-        let mut halves = [[0; 32]; 2];
-        halves[0].copy_from_slice(&sig[..32]);
-        halves[1].copy_from_slice(&sig[32..]);
-        Proof(halves)
+        PlayerPublic(SigningKey::from_bytes(&self.0).verifying_key().to_bytes())
     }
 }
 
 impl PlayerPublic {
-    /// Whether `proof` was made with the private half, for this number and world.
-    pub fn proves(&self, nonce: &[u8; 32], code: &str, proof: &Proof) -> bool {
-        let Ok(key) = VerifyingKey::from_bytes(&self.0) else {
-            return false;
-        };
-        let mut sig = [0; 64];
-        sig[..32].copy_from_slice(&proof.0[0]);
-        sig[32..].copy_from_slice(&proof.0[1]);
-        key.verify_strict(&oath(nonce, code), &Signature::from_bytes(&sig))
-            .is_ok()
-    }
-
     /// What a server stores to know the player again.
     pub fn hash(&self) -> [u8; 32] {
         digest("lanterns/key-hash", &[&self.0])
@@ -172,6 +168,11 @@ pub struct Identity {
     pub character: u64,
     /// The world's password, if the player typed one (`code#password`).
     pub password: WorldPassword,
+    // ---- The handshake that binds the connection (`secure.rs`) ----
+    /// This client's key for this one connection (all zero: none; then no `key` either).
+    pub session: [u8; 32],
+    /// How the player reached this server.
+    pub binding: Binding,
 }
 
 /// A world's password on its way to the server; `Debug` doesn't show it.
@@ -190,7 +191,8 @@ impl std::fmt::Debug for WorldPassword {
 pub struct StoreInfo {
     pub state: StoreState,
     /// Names this very world for good, also after a move to another server; a world made anew
-    /// under the same code has another. 0 = not stored.
+    /// under the same code has another. 0 = not stored. (A name only: what proves it is the
+    /// world's key, `Welcome::proof`.)
     pub world_id: u64,
     /// Names the server's data folder.
     pub server_id: u64,
@@ -427,6 +429,7 @@ mod tests {
             key: Some(k.public()),
             character: 5,
             password: WorldPassword("hush".into()),
+            ..Default::default()
         };
         let shown = format!("{id:?}");
         assert!(

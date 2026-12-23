@@ -375,8 +375,13 @@ mod tests {
         roundtrip(ClientMsg::KeepLodging(full_layout()));
         roundtrip(ClientMsg::KnockStored { owner: PublicId(9) });
         roundtrip(ClientMsg::AskWorld);
-        roundtrip(ClientMsg::Proof(PlayerKey([3; 32]).prove(&[9; 32], "w")));
-        roundtrip(ServerMsg::Prove { nonce: [9; 32] });
+        roundtrip(ClientMsg::Proof(
+            PlayerKey([3; 32]).prove(&Transcript::of(&[9; 32], b"w")),
+        ));
+        roundtrip(ServerMsg::Prove {
+            nonce: [9; 32],
+            session: [8; 32],
+        });
         roundtrip(ServerMsg::StoreAnswer {
             id: 7,
             answer: StoreAnswer::Refused(StoreRefusal::Gone),
@@ -420,6 +425,11 @@ mod tests {
                 key: Some(PlayerKey([3; 32]).public()),
                 character: 9,
                 password: WorldPassword("pw".into()),
+                session: [4; 32],
+                binding: Binding {
+                    kind: Binding::JOIN_CODE,
+                    bytes: vec![1, 2],
+                },
             },
         });
         stored_world_messages_roundtrip();
@@ -591,7 +601,15 @@ mod tests {
                 since: 3,
             },
             who: PublicId(77),
+            proof: Some({
+                let t = Transcript::of(b"a", b"b");
+                Box::new(HostProof {
+                    server: HostKey([1; 32]).sign(secure::Role::Server, &t),
+                    world: Some(HostKey([2; 32]).sign(secure::Role::World, &t)),
+                })
+            }),
         }));
+        roundtrip(ServerMsg::Rejected(RejectReason::WrongWay));
         roundtrip(ServerMsg::Rejected(RejectReason::VersionMismatch {
             server: 1,
         }));

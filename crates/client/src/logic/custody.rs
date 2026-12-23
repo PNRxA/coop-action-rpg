@@ -13,8 +13,19 @@
 //! Goods and the record of them are in one file, the character's save, which is replaced whole.
 //! So whenever this side dies, its save tells which side has the goods; the server's half of the
 //! bargain is that it carries out a request once and repeats a delivery until it is confirmed.
+//!
+//! A world is known by its key, which it proves on every join ([`Here::proven`]); its numbers
+//! anybody who was there can repeat. Nothing a server says changes, ends or even learns of what is
+//! between this character and a world it hasn't proven to be. Entries from before there were keys
+//! are recognised by the world's number once more and then belong to the key that came with it
+//! ([`bind`]).
 
-use coop_protocol::{Delivery, Goods, Held, StoreAnswer, StoreInfo, StoreOp, StoreReq};
+use std::collections::BTreeMap;
+
+use coop_protocol::{
+    Delivery, Goods, Held, HostProof, HostPublic, StoreAnswer, StoreInfo, StoreOp, StoreReq,
+    StoreState,
+};
 use serde::{Deserialize, Serialize};
 
 use super::character::Character;
@@ -22,10 +33,69 @@ use super::items::Item;
 
 /// What the server calls the goods of a trade (`Delivery::tag`).
 pub const TRADE_TAG: &str = "trade";
-/// Requests open at once. (Far fewer than the answers a server remembers.)
+/// Requests open at once in one world. (Far fewer than the answers a server remembers.)
 pub const MAX_OPEN: usize = 16;
-/// Delivery ids remembered in case the server repeats one. It normally tells when it won't.
+/// And in all worlds together, or a save could grow without end.
+pub const MAX_OPEN_ALL: usize = 256;
+/// Delivery ids of one world remembered in case the server repeats one. It normally tells when it
+/// won't.
 const MAX_SAVED: usize = 256;
+const MAX_SAVED_ALL: usize = 1024;
+
+/// The world we are in, as far as its server has proven it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Here {
+    pub info: StoreInfo,
+    /// The keys of server and world. `None`: no custody here.
+    pub proven: Option<Keys>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Keys {
+    pub server: HostPublic,
+    pub world: HostPublic,
+}
+
+impl Here {
+    /// From a `Welcome` whose proof was checked (`net.rs` lets no other through). A server that
+    /// says it keeps the world and us in it (`known`) and doesn't prove which one it is: for us it
+    /// keeps nothing. The flag says that this is so. (Who joined without a key isn't given any
+    /// proof, and has nothing in custody.)
+    pub fn new(mut info: StoreInfo, proof: Option<&HostProof>, known: bool) -> (Self, bool) {
+        let proven = proof.and_then(|p| {
+            Some(Keys {
+                server: p.server.key,
+                world: p.world?.key,
+            })
+        });
+        let keeps = matches!(info.state, StoreState::Kept | StoreState::Trouble);
+        let unproven = keeps && known && proven.is_none();
+        if unproven {
+            info = StoreInfo::default();
+        }
+        (Self { info, proven }, unproven)
+    }
+
+    /// The server's news about its disk. Nothing else about the world changes while we are in it,
+    /// and one that isn't kept doesn't begin to be.
+    pub fn changed(&mut self, state: StoreState) {
+        if matches!(self.info.state, StoreState::Kept | StoreState::Trouble) {
+            self.info.state = state;
+        }
+    }
+
+    fn works(&self) -> Option<Keys> {
+        self.proven.filter(|_| self.info.works())
+    }
+
+    /// Whether something recorded for (`world`, `key`) belongs here.
+    fn is(&self, world: u64, key: Option<HostPublic>) -> bool {
+        self.proven.is_some_and(|p| match key {
+            Some(k) => k == p.world,
+            None => world == self.info.world_id,
+        })
+    }
+}
 
 /// Goods between this character and the worlds that hold some for it (`CoopSave::custody`, a
 /// defaulted field added with protocol v22).
@@ -34,10 +104,49 @@ const MAX_SAVED: usize = 256;
 pub struct Custody {
     /// Requests without an answer, oldest first, with what was given along.
     pub open: Vec<Open>,
-    /// Deliveries in this save, as (world id, delivery id), that the server may still repeat.
-    pub saved: Vec<(u64, u64)>,
+    /// Deliveries in this save that the server may still repeat, oldest first.
+    pub saved: Vec<Saved>,
     /// Items that came back while the bag was full. They go in when there is room.
     pub owed: Vec<Item>,
+}
+
+/// A delivery in this save. (Before there were keys: a pair of the two numbers.)
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(from = "SavedForm")]
+pub struct Saved {
+    pub world: u64,
+    pub id: u64,
+    pub world_key: Option<HostPublic>,
+}
+
+#[derive(Deserialize)]
+#[serde(untagged)]
+enum SavedForm {
+    Old(u64, u64),
+    New {
+        world: u64,
+        id: u64,
+        #[serde(default)]
+        world_key: Option<HostPublic>,
+    },
+}
+
+impl From<SavedForm> for Saved {
+    fn from(s: SavedForm) -> Self {
+        let (world, id, world_key) = match s {
+            SavedForm::Old(world, id) => (world, id, None),
+            SavedForm::New {
+                world,
+                id,
+                world_key,
+            } => (world, id, world_key),
+        };
+        Self {
+            world,
+            id,
+            world_key,
+        }
+    }
 }
 
 /// One unanswered request.
@@ -53,6 +162,11 @@ pub struct Open {
     /// Unix seconds.
     #[serde(default)]
     pub since: u64,
+    /// The keys the world and its server proved. `None`: asked before there were keys.
+    #[serde(default)]
+    pub world_key: Option<HostPublic>,
+    #[serde(default)]
+    pub server_key: Option<HostPublic>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -100,7 +214,7 @@ pub fn unpack(goods: &Goods) -> Vec<Item> {
 /// open request `id`. Save, then send what it returns. On an error nothing has changed.
 pub fn ask(
     c: &mut Character,
-    world: &StoreInfo,
+    here: &Here,
     code: &str,
     id: u64,
     give: &[(usize, Item)],
@@ -108,10 +222,20 @@ pub fn ask(
     op: StoreOp,
     now: u64,
 ) -> Result<StoreReq, AskError> {
-    if !world.works() {
-        return Err(AskError::NoStore);
-    }
-    if c.coop.custody.open.len() >= MAX_OPEN {
+    let keys = here.works().ok_or(AskError::NoStore)?;
+    let open = &c.coop.custody.open;
+    let mine = |o: &&Open| here.is(o.world, o.world_key);
+    // With as many everywhere as there may be, one for a parcel elsewhere makes room: we send
+    // those by ourselves, so servers that never answer could keep us from asking others. (Nothing
+    // was handed over with it, and what it asked for comes without it, or stays where it is.)
+    let idle = |o: &Open| {
+        !here.is(o.world, o.world_key)
+            && matches!(o.req.op, StoreOp::Take { .. })
+            && o.req.give.is_empty()
+    };
+    let full = open.len() >= MAX_OPEN_ALL;
+    let spare = open.iter().position(idle).filter(|_| full);
+    if open.iter().filter(mine).count() >= MAX_OPEN || (full && spare.is_none()) {
         return Err(AskError::Busy);
     }
     let mut slots: Vec<usize> = give.iter().map(|(i, _)| *i).collect();
@@ -134,31 +258,61 @@ pub fn ask(
         c.bag.take(*i);
     }
     c.coins -= coins;
+    if let Some(i) = spare {
+        c.coop.custody.open.remove(i);
+    }
     let req = StoreReq {
         id: id.max(1),
         give: goods,
         op,
     };
     c.coop.custody.open.push(Open {
-        world: world.world_id,
-        server: world.server_id,
+        world: here.info.world_id,
+        server: here.info.server_id,
         code: code.to_owned(),
         req: req.clone(),
         since: now,
+        world_key: Some(keys.world),
+        server_key: Some(keys.server),
     });
     Ok(req)
 }
 
+/// Before anything is sent to this world: what was recorded for this world before there were keys
+/// belongs to its key from now on. (Whoever shows the world's number first gets it: an old entry
+/// says no more. It happens once.) Returns whether anything changed; save.
+pub fn bind(c: &mut Character, here: &Here) -> bool {
+    let Some(keys) = here.works() else {
+        return false;
+    };
+    let mut any = false;
+    let custody = &mut c.coop.custody;
+    for o in &mut custody.open {
+        if o.world_key.is_none() && o.world == here.info.world_id {
+            o.world_key = Some(keys.world);
+            o.server_key = Some(keys.server);
+            any = true;
+        }
+    }
+    for s in &mut custody.saved {
+        if s.world_key.is_none() && s.world == here.info.world_id {
+            s.world_key = Some(keys.world);
+            any = true;
+        }
+    }
+    any
+}
+
 /// Requests this world has not answered, oldest first: send them again.
-pub fn unanswered(c: &Character, world: &StoreInfo) -> Vec<StoreReq> {
-    if !world.works() {
+pub fn unanswered(c: &Character, here: &Here) -> Vec<StoreReq> {
+    if here.works().is_none() {
         return Vec::new();
     }
     c.coop
         .custody
         .open
         .iter()
-        .filter(|o| o.world == world.world_id)
+        .filter(|o| here.is(o.world, o.world_key))
         .map(|o| o.req.clone())
         .collect()
 }
@@ -168,17 +322,18 @@ pub fn unanswered(c: &Character, world: &StoreInfo) -> Vec<StoreReq> {
 /// have been carried out unheard before the world was deleted: a trade whose answer got lost, and
 /// nobody there since. Then they exist twice; the other way they might be gone.) Returns how
 /// many; save if any.
-pub fn abandon_lost(c: &mut Character, world: &StoreInfo, code: &str) -> usize {
-    if !world.works() {
+pub fn abandon_lost(c: &mut Character, here: &Here, code: &str) -> usize {
+    let Some(keys) = here.works() else {
         return 0;
-    }
+    };
     let (lost, open): (Vec<Open>, Vec<Open>) = std::mem::take(&mut c.coop.custody.open)
         .into_iter()
         .partition(|o| {
-            o.server != 0
-                && o.server == world.server_id
-                && o.code == code
-                && o.world != world.world_id
+            let same_server = match o.server_key {
+                Some(k) => k == keys.server,
+                None => o.server != 0 && o.server == here.info.server_id,
+            };
+            same_server && o.code == code && !here.is(o.world, o.world_key)
         });
     c.coop.custody.open = open;
     for o in &lost {
@@ -212,9 +367,10 @@ pub fn settle_owed(c: &mut Character) -> bool {
 }
 
 /// The server's final word on request `id`. If refused, what was given is back in the character.
-/// Returns the finished request (`None`: it was finished before); save.
-pub fn on_answer(c: &mut Character, id: u64, answer: &StoreAnswer) -> Option<Open> {
-    let i = c.coop.custody.open.iter().position(|o| o.req.id == id)?;
+/// Returns the finished request (`None`: it was finished before, or it is another world's); save.
+pub fn on_answer(c: &mut Character, here: &Here, id: u64, answer: &StoreAnswer) -> Option<Open> {
+    let mine = |o: &Open| o.req.id == id && here.is(o.world, o.world_key);
+    let i = c.coop.custody.open.iter().position(mine)?;
     let o = c.coop.custody.open.remove(i);
     if matches!(answer, StoreAnswer::Refused(_)) {
         give_back(c, &o.req.give);
@@ -268,11 +424,17 @@ pub enum Receive {
     Again,
     /// The bag has no room: nothing happened, the goods stay on the server.
     NoRoom,
+    /// From a server that hasn't proven which world it is: nothing happened.
+    Unproven,
 }
 
-/// Goods arriving from world `world`.
-pub fn receive(c: &mut Character, world: u64, d: &Delivery) -> Receive {
-    if c.coop.custody.saved.contains(&(world, d.id)) {
+/// Goods arriving from the world we are in.
+pub fn receive(c: &mut Character, here: &Here, d: &Delivery) -> Receive {
+    let Some(keys) = here.proven else {
+        return Receive::Unproven;
+    };
+    let known = |s: &Saved| s.id == d.id && here.is(s.world, s.world_key);
+    if c.coop.custody.saved.iter().any(known) {
         return Receive::Again;
     }
     let items = unpack(&d.goods);
@@ -282,31 +444,58 @@ pub fn receive(c: &mut Character, world: u64, d: &Delivery) -> Receive {
     }
     c.bag = bag;
     c.coins = c.coins.saturating_add(d.goods.coins);
-    let saved = &mut c.coop.custody.saved;
-    saved.push((world, d.id));
-    if saved.len() > MAX_SAVED {
-        saved.remove(0);
-    }
+    c.coop.custody.saved.push(Saved {
+        world: here.info.world_id,
+        id: d.id,
+        world_key: Some(keys.world),
+    });
+    trim_saved(&mut c.coop.custody.saved);
     Receive::New(items)
 }
 
-/// Deliveries of world `world` in this save of which the server hasn't said that it forgot them:
+/// Keeps the list within its bounds: the oldest entry goes, of the newest entry's world if that
+/// one has too many, else of the world with the most (so no server pushes out what another may
+/// repeat).
+fn trim_saved(saved: &mut Vec<Saved>) {
+    let whose = |s: &Saved| (s.world_key, s.world_key.map_or(s.world, |_| 0));
+    let Some(newest) = saved.last().map(whose) else {
+        return;
+    };
+    let mut count = BTreeMap::new();
+    for s in saved.iter() {
+        *count.entry(whose(s)).or_insert(0usize) += 1;
+    }
+    let crowded = if count[&newest] > MAX_SAVED {
+        Some(newest)
+    } else if saved.len() > MAX_SAVED_ALL {
+        count.into_iter().max_by_key(|(_, n)| *n).map(|(w, _)| w)
+    } else {
+        None
+    };
+    if let Some(w) = crowded
+        && let Some(i) = saved.iter().position(|s| whose(s) == w)
+    {
+        saved.remove(i);
+    }
+}
+
+/// Deliveries of this world in this save of which the server hasn't said that it forgot them:
 /// confirm them again after joining.
-pub fn unforgotten(c: &Character, world: u64) -> Vec<u64> {
+pub fn unforgotten(c: &Character, here: &Here) -> Vec<u64> {
     let saved = &c.coop.custody.saved;
     saved
         .iter()
-        .filter(|(w, _)| *w == world)
-        .map(|(_, id)| *id)
+        .filter(|s| here.is(s.world, s.world_key))
+        .map(|s| s.id)
         .collect()
 }
 
 /// The server will never send these again.
-pub fn forget(c: &mut Character, world: u64, ids: &[u64]) {
+pub fn forget(c: &mut Character, here: &Here, ids: &[u64]) {
     c.coop
         .custody
         .saved
-        .retain(|(w, id)| *w != world || !ids.contains(id));
+        .retain(|s| !here.is(s.world, s.world_key) || !ids.contains(&s.id));
 }
 
 #[cfg(test)]

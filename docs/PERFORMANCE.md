@@ -330,3 +330,17 @@ target/release/examples/soak ws://127.0.0.1:7791 400 8 10 $!       # many worlds
 All players of a benchmark run in one process and send at the same moments, so its p99 says how long
 their burst takes, not what one player on a network sees; compare columns only. Nothing the disk does
 happens under the relay's lock: the writer has its own thread.
+
+**The tag on every frame** (`crates/protocol/src/secure.rs`) is 16 bytes. That is half of a lone
+position (33 -> 49 bytes) and little of a bundle (7 players: 240 -> 256, 29 players: 988 -> 1004).
+Four runs each, before and after, by turns (CPU of single runs scatters by several points):
+
+| | received per player | CPU (one core), mean |
+| --- | --- | --- |
+| 8 players in one zone | 14.8 -> 16.6 KB/s (110 messages/s) | 3.2 -> 3.2 % |
+| 30 players in one zone | 23.2 -> 28.4 KB/s (326 messages/s) | 9.8 -> 11.5 % |
+| 100 players in 25 worlds | 70 messages/s, +1.1 KB/s | 21.8 -> 23.8 % |
+
+Bundles save less than one might think: most messages of a crowd are events, 40 to 70 bytes each and one
+frame each. Making a tag takes 0.2 us for a position and 0.8 us for 1000 bytes (with the
+processor's SHA instructions); a join costs each side about 0.1 ms more.

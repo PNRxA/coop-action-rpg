@@ -802,6 +802,9 @@ fn refusal(reason: coop_protocol::RejectReason) -> String {
         coop_protocol::RejectReason::Password { given: true } => {
             "That isn't this world's password. It goes after the code: code#password".into()
         }
+        coop_protocol::RejectReason::WrongWay => {
+            "This server can't be joined by its address. Ask its host how to get in".into()
+        }
     }
 }
 
@@ -1814,7 +1817,7 @@ impl Game {
                 // This welcome describes the default zone ""; our zone's `ZoneWelcome` (answer
                 // to the `SetZone` sent right behind the `Hello`) carries the real snapshot.
                 s.toast(format!("Joined world '{}'", w.world));
-                self.store_on_welcome(s, w.store, w.who);
+                self.store_on_welcome(s, w.store, w.who, w.proof.as_deref());
                 self.market_on_welcome(s);
             }
             ServerMsg::Rejected(reason) => {

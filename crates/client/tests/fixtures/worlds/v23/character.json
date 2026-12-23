@@ -1,0 +1,442 @@
+{
+  "version": 5,
+  "character": {
+    "name": "Ann",
+    "appearance": {
+      "skin": {
+        "r": 224,
+        "g": 172,
+        "b": 130,
+        "a": 255
+      },
+      "parts": [
+        [
+          "Body",
+          {
+            "id": 1,
+            "tint": {
+              "r": 255,
+              "g": 255,
+              "b": 255,
+              "a": 255
+            },
+            "dye2": null,
+            "dye3": null,
+            "pattern": 0
+          }
+        ],
+        [
+          "Bottom",
+          {
+            "id": 1,
+            "tint": {
+              "r": 60,
+              "g": 60,
+              "b": 70,
+              "a": 255
+            },
+            "dye2": null,
+            "dye3": null,
+            "pattern": 0
+          }
+        ],
+        [
+          "Top",
+          {
+            "id": 1,
+            "tint": {
+              "r": 60,
+              "g": 110,
+              "b": 170,
+              "a": 255
+            },
+            "dye2": null,
+            "dye3": null,
+            "pattern": 0
+          }
+        ],
+        [
+          "Face",
+          {
+            "id": 1,
+            "tint": {
+              "r": 255,
+              "g": 255,
+              "b": 255,
+              "a": 255
+            },
+            "dye2": null,
+            "dye3": null,
+            "pattern": 0
+          }
+        ],
+        [
+          "Hair",
+          {
+            "id": 1,
+            "tint": {
+              "r": 70,
+              "g": 45,
+              "b": 30,
+              "a": 255
+            },
+            "dye2": null,
+            "dye3": null,
+            "pattern": 0
+          }
+        ],
+        [
+          "Weapon",
+          {
+            "id": 1,
+            "tint": {
+              "r": 200,
+              "g": 200,
+              "b": 210,
+              "a": 255
+            },
+            "dye2": null,
+            "dye3": null,
+            "pattern": 0
+          }
+        ],
+        [
+          "Mouth",
+          {
+            "id": 1,
+            "tint": {
+              "r": 255,
+              "g": 255,
+              "b": 255,
+              "a": 255
+            },
+            "dye2": null,
+            "dye3": null,
+            "pattern": 0
+          }
+        ]
+      ],
+      "v": 1,
+      "style": {
+        "stance": 0,
+        "companion": 0,
+        "companion_name": "",
+        "badge": 0,
+        "plate": 0,
+        "companion_colour": 0,
+        "companion_wears": 0,
+        "companion_bond": 0
+      }
+    },
+    "skills": {
+      "xp": {},
+      "trees": {},
+      "last": null
+    },
+    "coins": 1071,
+    "bag": [
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+    ],
+    "equipment": {
+      "Weapon": {
+        "def": 101,
+        "rarity": "Common",
+        "ilvl": 1,
+        "count": 1
+      },
+      "Body": {
+        "def": 301,
+        "rarity": "Common",
+        "ilvl": 1,
+        "count": 1
+      },
+      "Legs": {
+        "def": 401,
+        "rarity": "Common",
+        "ilvl": 1,
+        "count": 1
+      }
+    },
+    "wardrobe": {},
+    "owned_looks": [
+      [
+        "Bottom",
+        1
+      ],
+      [
+        "Top",
+        1
+      ],
+      [
+        "Weapon",
+        1
+      ]
+    ],
+    "dyes": {},
+    "dye_ext": {},
+    "econ": {
+      "title": null,
+      "buyback": [],
+      "shop_day": 0,
+      "shop_bought": [],
+      "bounties": [],
+      "bounty_day": 0,
+      "bounties_taken": [],
+      "haggle_debt": 0,
+      "bought": []
+    },
+    "bosses_defeated": [],
+    "kit": {
+      "learned": [],
+      "bar": [
+        null,
+        null,
+        null
+      ],
+      "relics": [],
+      "moves": {
+        "wall_jump": false,
+        "double_jump": false
+      }
+    },
+    "quests": {
+      "started": false,
+      "active": {},
+      "done": [],
+      "flags": [],
+      "tracked": null,
+      "talked": {},
+      "training_weapon": null
+    },
+    "prof": {
+      "harvested": {},
+      "cycles": {},
+      "gathered": {},
+      "crafted": {}
+    },
+    "coop": {
+      "trades": [],
+      "events": {
+        "paid": [],
+        "current": null
+      },
+      "id": 77,
+      "custody": {
+        "open": [
+          {
+            "world": 10453147316327956345,
+            "server": 8130780169889588690,
+            "code": "home",
+            "req": {
+              "id": 2002,
+              "give": {
+                "items": [],
+                "coins": 0
+              },
+              "op": {
+                "Take": {
+                  "from": {
+                    "Player": "bec4b1cf06e515cb"
+                  },
+                  "held": 10101791056679885341
+                }
+              }
+            },
+            "since": 1
+          },
+          {
+            "world": 10453147316327956345,
+            "server": 8130780169889588690,
+            "code": "home",
+            "req": {
+              "id": 3001,
+              "give": {
+                "items": [
+                  "{\"def\":901,\"rarity\":\"Common\",\"ilvl\":1,\"count\":3}"
+                ],
+                "coins": 7
+              },
+              "op": {
+                "Put": {
+                  "to": {
+                    "Shared": "chest"
+                  },
+                  "tag": "gift",
+                  "note": "from long ago"
+                }
+              }
+            },
+            "since": 1
+          },
+          {
+            "world": 10453147316327956345,
+            "server": 8130780169889588690,
+            "code": "home",
+            "req": {
+              "id": 3002,
+              "give": {
+                "items": [],
+                "coins": 9
+              },
+              "op": {
+                "Put": {
+                  "to": {
+                    "Shared": "chest"
+                  },
+                  "tag": "gift",
+                  "note": "from long ago"
+                }
+              }
+            },
+            "since": 1
+          },
+          {
+            "world": 4242,
+            "server": 4343,
+            "code": "away",
+            "req": {
+              "id": 4001,
+              "give": {
+                "items": [],
+                "coins": 3
+              },
+              "op": {
+                "Put": {
+                  "to": {
+                    "Shared": "chest"
+                  },
+                  "tag": "gift",
+                  "note": "from long ago"
+                }
+              }
+            },
+            "since": 1
+          }
+        ],
+        "saved": [
+          [
+            10453147316327956345,
+            13161333262026346530
+          ]
+        ],
+        "owed": []
+      }
+    },
+    "sounding": {
+      "best": 0,
+      "week": 0,
+      "week_best": 0,
+      "paid": [
+        0,
+        0,
+        0
+      ]
+    },
+    "hints": {
+      "seen": []
+    },
+    "trials": {
+      "seals": 0,
+      "bests": {},
+      "day": 0,
+      "today": 0,
+      "featured_week": null,
+      "paid": []
+    },
+    "lodging": {
+      "owned": {},
+      "claimed": [],
+      "room": {
+        "items": [
+          {
+            "key": "straw_cot",
+            "x": 26,
+            "y": 0,
+            "flags": 0,
+            "shown": [],
+            "text": ""
+          },
+          {
+            "key": "pine_crate",
+            "x": 34,
+            "y": 0,
+            "flags": 0,
+            "shown": [],
+            "text": ""
+          },
+          {
+            "key": "tallow_lamp",
+            "x": 34,
+            "y": 2,
+            "flags": 0,
+            "shown": [],
+            "text": ""
+          },
+          {
+            "key": "plain_stool",
+            "x": 40,
+            "y": 0,
+            "flags": 0,
+            "shown": [],
+            "text": ""
+          }
+        ],
+        "wall": 0,
+        "floor": 0,
+        "mood": 0,
+        "music": 0
+      },
+      "door": 0,
+      "book": [],
+      "admire": {
+        "day": 0,
+        "given": [],
+        "received": [],
+        "earlier": {}
+      },
+      "rev": 0,
+      "visited": false
+    },
+    "music": {
+      "instruments": [],
+      "sheets": [],
+      "learned": [],
+      "last": "",
+      "full": false,
+      "own": [],
+      "waiting": [],
+      "made": 0
+    }
+  }
+}

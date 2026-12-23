@@ -23,6 +23,11 @@
 
 - WebSocket (binary frames) over TCP; one message per frame, encoded with **postcard** (a player
   snapshot is ~30 bytes). WebSocket keeps the door open for a browser build later.
+- After the join of a player with a key every binary frame ends in a 16-byte tag, one per frame in either
+  direction (a bundle has one), checked before anything is decoded: nobody on the way can add, change, repeat
+  or leave out a frame. The server adds it in the connection's writer task, since a frame that goes to many
+  is shared until there. It hides nothing (`wss://` does). Specification: the top of
+  `crates/protocol/src/secure.rs`; what it is for: [WORLD_STORE.md](WORLD_STORE.md#who-is-who).
 - First client message must be `Hello { version, name, world, appearance, who }`. A version mismatch
   (read before the rest, which another version may shape differently) gets `Rejected(VersionMismatch)` and the socket is closed. Bump `PROTOCOL_VERSION` on any
   incompatible wire change, and on a change of what every client works out for itself from an id

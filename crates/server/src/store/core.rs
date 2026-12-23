@@ -16,8 +16,8 @@ use std::collections::{BTreeMap, VecDeque};
 
 use coop_protocol::store::{MAX_STORE_NOTE, MAX_TAG, is_store_name};
 use coop_protocol::{
-    Appearance, ChestAct, ChestLine, Delivery, Goods, Held, KnownPlayer, MarketSale, Place,
-    PublicId, StoreAnswer, StoreOp, StoreRefusal, StoreReq,
+    Appearance, ChestAct, ChestLine, Delivery, Goods, Held, HostKey, KnownPlayer, MarketSale,
+    Place, PublicId, StoreAnswer, StoreOp, StoreRefusal, StoreReq,
 };
 use serde::{Deserialize, Serialize};
 
@@ -81,6 +81,26 @@ pub struct Core {
     pub market: super::market::Market,
     /// What was done at the friends' chest, newest first.
     pub chest_log: VecDeque<ChestLine>,
+    /// What proves that this is the world its players know. It moves with the folder. (`None`
+    /// only in a file from before there were keys: `Store::load` sees to it.)
+    #[serde(with = "host_key")]
+    pub key: Option<HostKey>,
+}
+
+/// In JSON: hex. One that can't be read is none: the players and goods beside it matter more.
+mod host_key {
+    use coop_protocol::HostKey;
+    use coop_protocol::secure::{from_hex, to_hex};
+    use serde::{Deserialize, Deserializer, Serialize, Serializer};
+
+    pub fn serialize<S: Serializer>(k: &Option<HostKey>, s: S) -> Result<S::Ok, S::Error> {
+        k.map(|k| to_hex(&k.0)).serialize(s)
+    }
+
+    pub fn deserialize<'de, D: Deserializer<'de>>(d: D) -> Result<Option<HostKey>, D::Error> {
+        let hex = Option::<String>::deserialize(d)?;
+        Ok(hex.as_deref().and_then(from_hex).map(HostKey))
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]

@@ -46,14 +46,41 @@ pub fn make_dir(dir: &Path) -> io::Result<()> {
     Ok(())
 }
 
+/// A new file; if `private`, one that only this user can read (where there is such a thing).
+fn create(path: &Path, private: bool) -> io::Result<File> {
+    let mut o = File::options();
+    o.write(true).create(true).truncate(true);
+    #[cfg(unix)]
+    if private {
+        use std::os::unix::fs::{OpenOptionsExt, PermissionsExt};
+        let f = o.mode(0o600).open(path)?;
+        // (One left over from a crash has kept its own mode.)
+        f.set_permissions(fs::Permissions::from_mode(0o600))?;
+        return Ok(f);
+    }
+    #[cfg(not(unix))]
+    let _ = private;
+    o.open(path)
+}
+
+/// [`write`] for a file with a key in it: nobody else on this machine may read it. (Its backups
+/// are earlier versions under other names, so the same goes for them.)
+pub fn write_private(path: &Path, contents: &[u8]) -> io::Result<()> {
+    replace(path, contents, true)
+}
+
 /// Replaces `path` by `contents`, whole and on the disk when it returns `Ok`. On an error the
 /// old version is still in place.
 pub fn write(path: &Path, contents: &[u8]) -> io::Result<()> {
+    replace(path, contents, false)
+}
+
+fn replace(path: &Path, contents: &[u8], private: bool) -> io::Result<()> {
     let dir = path.parent().unwrap_or(Path::new("."));
     make_dir(dir)?;
     let tmp = with_suffix(path, ".tmp");
     let written = (|| {
-        let mut f = File::create(&tmp)?;
+        let mut f = create(&tmp, private)?;
         f.write_all(contents)?;
         f.sync_all()
     })();

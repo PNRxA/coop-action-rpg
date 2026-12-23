@@ -11,13 +11,13 @@
 use std::collections::BTreeMap;
 
 use coop_protocol::{
-    ClientMsg, Delivery, Goods, Held, Identity, Place, PlayerKey, PublicId, ServerMsg, StoreAnswer,
-    StoreInfo, StoreOp, StoreState, WorldPage, WorldPassword,
+    ClientMsg, Delivery, Goods, Held, HostProof, Identity, Place, PlayerKey, PublicId, ServerMsg,
+    StoreAnswer, StoreInfo, StoreOp, StoreState, WorldPage, WorldPassword,
 };
 use godot::prelude::*;
 
 use super::{Game, Session, now_secs};
-use crate::logic::custody::{self, AskError, Fetch, Receive};
+use crate::logic::custody::{self, AskError, Fetch, Here, Receive};
 use crate::logic::identity::{self, Found};
 use crate::logic::items::Item;
 use crate::logic::world_page;
@@ -31,7 +31,10 @@ const ROOM_SECS: f32 = 3.0;
 /// The server's store as this session knows it.
 #[derive(Default)]
 pub(super) struct StoreSession {
+    /// (`Off` too if the server claims to keep the world and doesn't prove which it is.)
     pub info: StoreInfo,
+    /// The keys of server and world, proven for this connection.
+    proven: Option<custody::Keys>,
     /// Who we are to the others in this world.
     pub who: PublicId,
     /// What lies in the places we look into; our own waiting parcels always.
@@ -43,6 +46,15 @@ pub(super) struct StoreSession {
     told_no_room: bool,
     again_t: f32,
     room_t: f32,
+}
+
+impl StoreSession {
+    fn here(&self) -> Here {
+        Here {
+            info: self.info,
+            proven: self.proven,
+        }
+    }
 }
 
 impl Game {
@@ -90,20 +102,32 @@ impl Game {
             key: self.player_key().map(|k| k.for_world(&code).public()),
             character: self.character.coop.id,
             password: WorldPassword(password.to_owned()),
+            // (The network thread puts in the key for the connection; we came by address.)
+            ..Default::default()
         };
         (code, who)
     }
 
     /// The `Welcome` told what the server does with this world.
-    pub(super) fn store_on_welcome(&mut self, s: &mut Session, info: StoreInfo, who: PublicId) {
+    /// `proof` holds for this connection if it is there at all (`net.rs`).
+    pub(super) fn store_on_welcome(
+        &mut self,
+        s: &mut Session,
+        info: StoreInfo,
+        who: PublicId,
+        proof: Option<&HostProof>,
+    ) {
         godot_print!(
             "[store] world {:016x} on server {:016x}: {:?}, we are {who}",
             info.world_id,
             info.server_id,
             info.state
         );
+        let (here, unproven) = Here::new(info, proof, !who.is_none());
+        let info = here.info;
         s.store = StoreSession {
             info,
+            proven: here.proven,
             who,
             ..Default::default()
         };
@@ -114,7 +138,11 @@ impl Game {
         if let Some(note) = world_page::on_joining(info.state) {
             s.toast(note);
         }
-        let back = custody::abandon_lost(&mut self.character, &info, &s.world_code);
+        if unproven {
+            godot_warn!("[store] the server doesn't prove which world this is: no custody");
+            s.toast("This server can't prove which world this is: trades and chests are off here");
+        }
+        let back = custody::abandon_lost(&mut self.character, &here, &s.world_code);
         if back > 0 {
             self.store_save(s);
             s.toast("This world was made anew: what you had sent to the old one is back");
@@ -125,7 +153,9 @@ impl Game {
     pub(super) fn store_on_msg(&mut self, s: &mut Session, msg: ServerMsg) {
         match msg {
             ServerMsg::StoreAnswer { id, answer } => {
-                let Some(done) = custody::on_answer(&mut self.character, id, &answer) else {
+                let Some(done) =
+                    custody::on_answer(&mut self.character, &s.store.here(), id, &answer)
+                else {
                     return;
                 };
                 self.store_save(s);
@@ -134,7 +164,7 @@ impl Game {
             }
             ServerMsg::Delivery(d) => self.store_deliver(s, d),
             ServerMsg::DeliveriesDone { ids } => {
-                custody::forget(&mut self.character, s.store.info.world_id, &ids);
+                custody::forget(&mut self.character, &s.store.here(), &ids);
                 self.save_character_soon();
             }
             ServerMsg::Shelf { place, held } => {
@@ -147,7 +177,11 @@ impl Game {
             }
             ServerMsg::StoreChanged(info) => {
                 godot_print!("[store] {:?}", info.state);
-                let was = std::mem::replace(&mut s.store.info, info).state;
+                let was = s.store.info.state;
+                let mut here = s.store.here();
+                here.changed(info.state);
+                s.store.info = here.info;
+                let info = here.info;
                 match info.state {
                     StoreState::Trouble => s.toast(
                         "The server can't save the world at the moment. Playing on; trades and chests wait",
@@ -198,7 +232,7 @@ impl Game {
         let now = now_secs() as u64;
         let req = custody::ask(
             &mut self.character,
-            &s.store.info,
+            &s.store.here(),
             &s.world_code,
             id,
             give,
@@ -238,10 +272,12 @@ impl Game {
     /// forgot.
     fn store_resend(&mut self, s: &mut Session) {
         s.store.again_t = AGAIN_SECS;
-        let info = s.store.info;
-        let open = custody::unanswered(&self.character, &info);
-        let ids = custody::unforgotten(&self.character, info.world_id);
-        if !info.works() || (open.is_empty() && ids.is_empty()) || !self.store_save(s) {
+        let here = s.store.here();
+        // (Saved below, before anything is sent.)
+        custody::bind(&mut self.character, &here);
+        let open = custody::unanswered(&self.character, &here);
+        let ids = custody::unforgotten(&self.character, &here);
+        if !here.info.works() || (open.is_empty() && ids.is_empty()) || !self.store_save(s) {
             return;
         }
         if !open.is_empty() {
@@ -256,7 +292,7 @@ impl Game {
     }
 
     fn store_deliver(&mut self, s: &mut Session, d: Delivery) {
-        let got = custody::receive(&mut self.character, s.store.info.world_id, &d);
+        let got = custody::receive(&mut self.character, &s.store.here(), &d);
         let id = d.id;
         match &got {
             Receive::NoRoom => {
@@ -278,6 +314,7 @@ impl Game {
                 self.store_received(s, &d, items);
             }
             Receive::Again => {}
+            Receive::Unproven => return,
         }
         s.store.waiting.retain(|w| w.id != id);
         if self.store_save(s) {

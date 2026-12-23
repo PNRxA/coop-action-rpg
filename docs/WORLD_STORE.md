@@ -7,7 +7,7 @@ so it can go to any server or play alone.
 
 Code: `crates/protocol/src/store.rs` (messages), `crates/server/src/store/` (`mod.rs` files and
 writer, `disk.rs` one safe file, `core.rs` players and goods, `password.rs`), `hub.rs` (glue);
-client `logic/custody.rs`, `logic/identity.rs`, `nodes/game/custody.rs`.
+the handshake `crates/protocol/src/secure.rs`; client `logic/custody.rs`, `logic/identity.rs`, `nodes/game/custody.rs`.
 
 ## What is stored
 
@@ -47,9 +47,19 @@ With `--no-store` nothing is: a world is gone when its last player leaves.
   `player_key.json` (per `--profile`) next to the saves. It never leaves the machine and is never
   logged.
 - From it comes a key pair for each world code (`PlayerKey::for_world`, ed25519). `Hello::who.key` is
-  the public half; the server answers with a fresh random number (`ServerMsg::Prove`) and only
-  somebody who can sign it (`ClientMsg::Proof`) is let in as that player. So what a host learns about
-  its visitors opens nothing anywhere else. The server stores only a hash of the public half.
+  the public half; the server answers with `ServerMsg::Prove` and lets in as that player only who signs
+  *this connection* (`ClientMsg::Proof`): every byte of the `Hello` and the `Prove`, one-time keys of
+  both sides among them. After that every frame carries a tag made with keys only these two can work
+  out. The handshake is specified, for whoever wants to check it, at the top of
+  `crates/protocol/src/secure.rs`. So what a host learns about its visitors opens nothing anywhere
+  else, not even while they are with it. The server stores only a hash of the public half.
+- `Identity::binding` says by which way the player came: today always by address. A listener takes only
+  the way it is for (`serve_bound`).
+- **Server and world have keys too.** The server's comes from the secret in `server.json`; a world's is in its
+  `core.json`, so it goes wherever the folder goes, also into backups. In `Welcome::proof` both sign the
+  same connection. A client knows a world by that key, never by `world_id`, which every visitor knows.
+- A world from before there were keys gets one on being opened, made from the server's secret and the
+  world's id: an old copy put back into the same data folder gets the same again.
 - Everybody else sees the `PublicId` made from the stored hash (`PartyMember::who`,
   `Welcome::who`): 64 bits, the same on every visit. `PlayerId` is still per connection.
 - `Hello::who.character` is a random id made once per character and saved with it
@@ -65,6 +75,22 @@ With `--no-store` nothing is: a world is gone when its last player leaves.
 | A client of an older or newer version | refused before anything is read, with the message who must update |
 | A world's folder renamed | its players are strangers there (their keys are made for the old code) |
 | Somebody shows another player's public key | no proof, refused |
+| A host passes its guest's `Hello` on to another server | refused if it changed anything; if not, the guest is there over a detour, and the host can only listen, wait or hang up |
+| A server shows another world's `world_id` | another key: another world. What is under way to the real one is not sent, answered, given back or forgotten there |
+| A server says that it keeps the world and proves nothing, or wrongly | the game goes on without custody (as on a server that keeps nothing), and says so once |
+
+What a hostile server, or somebody on the way, **can** still do:
+
+- On `ws://` whoever is on the way reads everything, the password too, and can hold back frames or end the
+  connection. `wss://` is what hides it. They can't add, change or repeat anything, nor act as you.
+- An address typed for the first time isn't checked against anything: a password typed with it goes to
+  whoever answers there.
+- In its own world a server says what it likes, and doesn't have to keep what it is given.
+- Requests and deliveries saved **before there were keys** name their world only by its number. They go to the
+  first server that shows this number and proves any key, and belong to that key from then on. This gap
+  closes for each world with the first visit.
+- Whoever has a copy of a world's folder has its key, and can pass for it. The host of a world should give its folder
+  only to who may be its host.
 
 ## Custody
 
@@ -73,7 +99,8 @@ The server can hold items (client-side item JSON) and coins in *places*: `Place:
 world's). Three rules make it safe:
 
 1. **Out of the save first.** `custody::ask` moves what is given from the bag into the journal
-   (`coop.custody.open`), the game *saves*, then sends `ClientMsg::Store(StoreReq { id, give, op })`.
+   (`coop.custody.open`, with the keys of world and server), the game *saves*, then sends
+   `ClientMsg::Store(StoreReq { id, give, op })`.
 2. **Once.** The server carries out an id once and remembers the answer (`Done` / `Refused`) for
    repeats. Answers and deliveries leave only when the record they rest on is on the disk. A
    refused request's goods go back to the bag.
@@ -81,6 +108,10 @@ world's). Three rules make it safe:
    server, and comes again on every join, until `ClientMsg::StoreConfirm`, sent after the
    character with the goods in it was saved. The save remembers the delivery's id, so a repeat is
    only confirmed.
+
+Whatever a server says about these touches only the entries of the world it has proven to be
+(`custody::Here`). 16 requests can be open per world, 256 in all; if a request for a parcel would
+be one too many, the oldest such request to another world is dropped (it hands nothing over).
 
 `logic/custody/tests.rs` runs two characters against the server's real record, with either
 client, the server or a connection dying after every single step, in every order of messages, and
@@ -119,8 +150,8 @@ text; Reconnect sends it again (`Session::world_typed`). Smoke stage: `world-pag
 ## Files
 
 ```text
-<data>/server.json                          this folder's id
-<data>/worlds/w-<code>/core.json            players, goods, trades, password
+<data>/server.json                          this folder's id and its secret
+<data>/worlds/w-<code>/core.json            players, goods, trades, password, the world's key
 <data>/worlds/w-<code>/zones/z-<zone>.json  one zone
 <data>/worlds/w-<code>/rooms/<player>.json  one lodging
 ```
@@ -128,6 +159,8 @@ text; Reconnect sends it again (`Session::world_typed`). Smoke stage: `world-pag
 - JSON: `{"format": 1, "data": {...}}`. Missing fields take defaults, so adding one needs no new
   format; a change of meaning does, with a step in `migrate` (`store/mod.rs`). A file of a newer format is
   left alone and its world is played but not kept.
+- `server.json` and `core.json` hold private keys: on Unix only the server's user can read them (0600). Neither
+  key is ever sent or logged.
 - One writer thread; the relay hands it a new version and goes on. Of versions of one file that
   pile up only the newest is written, at most every 50 ms. A write is: temporary file, flush to
   the disk, old version kept as `.prev` (and hourly in `.1`-`.3`), rename.
@@ -154,5 +187,10 @@ Hosting (where the folder is, backups, moving, deleting): [HOSTING.md](HOSTING.m
 
 - `cargo test -p coop-server`: files (torn, newer, backups, full disk, folder names from hostile codes),
   every custody rule, restarts, a copy of the disk taken in mid-game, ghosts, passwords, lodgings.
-- `cargo test -p coop-client custody`: either side killed after every step (above).
+- `cargo test -p coop-client custody`: either side killed after every step (above); impostors of a world.
+- `cargo test -p coop-protocol secure`: the handshake, with a test vector worked out by another
+  implementation (`tools/handshake_vector.py`).
+- `cargo test -p coop-client --test handshake`: the game's network client, a real server, and a hostile host
+  between them. `--test versions`: older and newer builds. `--test old_worlds`: worlds, characters and
+  a key as v23 and v24 wrote them (`tests/fixtures/worlds/`).
 - Smoke: `kept-world`, `kept-boss`, `kept-off`, `kept-full-disk`, `old-client`, `trade-server`, `lodge-away`, `world-page`.

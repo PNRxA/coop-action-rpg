@@ -16,6 +16,7 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::{Duration, Instant};
 
+use coop_protocol::secure::Joining;
 use coop_protocol::*;
 use futures_util::{SinkExt, StreamExt};
 use tokio_tungstenite::{connect_async, tungstenite::Message};
@@ -83,24 +84,21 @@ async fn main() -> anyhow::Result<()> {
                 zone: "rootwound".into(),
             };
             // The hello, the proof the server asks for, the zone.
+            let joining = Joining::new(hello, key).unwrap();
             let greeted = tx
-                .send(Message::Binary(encode(&hello).unwrap().into()))
+                .send(Message::Binary(joining.hello().to_vec().into()))
                 .await;
             let Some(Ok(Message::Binary(b))) = rx.next().await else {
                 failures.fetch_add(1, Ordering::Relaxed);
                 return;
             };
-            let (Ok(()), Ok(ServerMsg::Prove { nonce })) = (greeted, decode(&b)) else {
+            let (Ok(()), Ok((proof, channel))) = (greeted, joining.answer(&b)) else {
                 failures.fetch_add(1, Ordering::Relaxed);
                 return;
             };
-            let proof = ClientMsg::Proof(key.prove(&nonce, &format!("soak-{}", i / per_world)));
-            for m in [proof, zone] {
-                if tx
-                    .send(Message::Binary(encode(&m).unwrap().into()))
-                    .await
-                    .is_err()
-                {
+            let (mut seal, mut open) = (channel.seal, channel.open);
+            for m in [proof, seal.seal(&encode(&zone).unwrap())] {
+                if tx.send(Message::Binary(m.into())).await.is_err() {
                     failures.fetch_add(1, Ordering::Relaxed);
                     return;
                 }
@@ -112,7 +110,8 @@ async fn main() -> anyhow::Result<()> {
                 let received = received.clone();
                 tokio::spawn(async move {
                     while let Some(Ok(m)) = rx.next().await {
-                        if matches!(m, Message::Binary(_)) {
+                        if let Message::Binary(b) = m {
+                            open.open(&b).expect("a tag that fits");
                             received.fetch_add(1, Ordering::Relaxed);
                         }
                     }
@@ -149,7 +148,7 @@ async fn main() -> anyhow::Result<()> {
                 }
                 for m in out {
                     if tx
-                        .send(Message::Binary(encode(&m).unwrap().into()))
+                        .send(Message::Binary(seal.seal(&encode(&m).unwrap()).into()))
                         .await
                         .is_err()
                     {
@@ -160,12 +159,14 @@ async fn main() -> anyhow::Result<()> {
                 }
                 if misbehaves && n.is_multiple_of(20) {
                     let _ = tx
-                        .send(Message::Binary(vec![0xff, 0x00, 0x13].into()))
+                        .send(Message::Binary(seal.seal(&[0xff, 0x00, 0x13]).into()))
                         .await;
                 }
             }
             let _ = tx
-                .send(Message::Binary(encode(&ClientMsg::Leave).unwrap().into()))
+                .send(Message::Binary(
+                    seal.seal(&encode(&ClientMsg::Leave).unwrap()).into(),
+                ))
                 .await;
             reader.abort();
         }));

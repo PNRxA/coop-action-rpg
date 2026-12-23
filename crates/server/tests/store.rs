@@ -4,6 +4,7 @@
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
+use coop_protocol::secure::{Asking, Channel, Joining, checked};
 use coop_protocol::*;
 use coop_server::store::{Config, Store};
 use futures_util::{SinkExt, StreamExt};
@@ -39,16 +40,21 @@ impl Server {
     }
 
     async fn start_with(store: Option<Store>) -> Self {
+        Self::start_bound(store, Binding::none()).await
+    }
+
+    async fn start_bound(store: Option<Store>, binding: Binding) -> Self {
         let l = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
         let addr = l.local_addr().unwrap().to_string();
         let (stop, rx) = tokio::sync::oneshot::channel::<()>();
-        let task = tokio::spawn(coop_server::serve_stored(
+        let task = tokio::spawn(coop_server::serve_bound(
             l,
             async {
                 rx.await.ok();
             },
             Default::default(),
             store,
+            binding,
         ));
         Self {
             addr,
@@ -67,6 +73,8 @@ struct Client {
     ws: WebSocketStream<MaybeTlsStream<TcpStream>>,
     pending: std::collections::VecDeque<ServerMsg>,
     welcome: Welcome,
+    /// `None`: joined without a key.
+    channel: Option<Channel>,
 }
 
 /// Keys of the test's own.
@@ -78,13 +86,13 @@ fn key(n: u8) -> Option<PlayerPublic> {
     Some(secret(n).public())
 }
 
-/// Signs for whichever of [`secret`] the `Hello` named.
-fn proof_for(hello: &ClientMsg, nonce: &[u8; 32]) -> ClientMsg {
-    let ClientMsg::Hello { world, who, .. } = hello else {
+/// Whichever of [`secret`] the `Hello` names.
+fn secret_of(hello: &ClientMsg) -> Option<PlayerKey> {
+    let ClientMsg::Hello { who, .. } = hello else {
         panic!("not a hello");
     };
-    let mine = (0..=255).map(secret).find(|k| Some(k.public()) == who.key);
-    ClientMsg::Proof(mine.unwrap().prove(nonce, &normalize_world_code(world)))
+    let public = who.key?;
+    (0..=255).map(secret).find(|k| k.public() == public)
 }
 
 fn hello(name: &str, world: &str, who: Identity) -> ClientMsg {
@@ -112,15 +120,25 @@ impl Client {
                 server_time: 0,
                 store: Default::default(),
                 who: PublicId::NONE,
+                proof: None,
             },
+            channel: None,
         };
-        c.send(msg.clone()).await;
-        let mut first = c.recv().await;
-        if let ServerMsg::Prove { nonce } = &first {
-            c.send(proof_for(&msg, nonce)).await;
-            first = c.recv().await;
+        if let Some(key) = secret_of(&msg) {
+            let joining = Joining::new(msg, key).unwrap();
+            c.send_raw(joining.hello().to_vec()).await;
+            let first = c.frame(5).await;
+            if let Ok(ServerMsg::Rejected(r)) = decode(&first) {
+                return Err(r);
+            }
+            let (proof, channel) = joining.answer(&first).unwrap();
+            c.send_raw(proof).await;
+            c.channel = Some(channel);
+        } else {
+            c.send(msg).await;
         }
-        match first {
+        let t = c.channel.as_ref().map(|c| c.transcript);
+        match checked(c.recv().await, t.as_ref()) {
             ServerMsg::Welcome(w) => {
                 c.welcome = w;
                 Ok(c)
@@ -142,10 +160,29 @@ impl Client {
     }
 
     async fn send(&mut self, m: ClientMsg) {
-        self.ws
-            .send(Message::Binary(encode(&m).unwrap().into()))
-            .await
-            .unwrap();
+        let mut b = encode(&m).unwrap();
+        if let Some(c) = &mut self.channel {
+            b = c.seal.seal(&b);
+        }
+        self.send_raw(b).await;
+    }
+
+    async fn send_raw(&mut self, b: Vec<u8>) {
+        self.ws.send(Message::Binary(b.into())).await.unwrap();
+    }
+
+    /// The next frame as it comes.
+    async fn frame(&mut self, secs: u64) -> Vec<u8> {
+        loop {
+            let f = tokio::time::timeout(Duration::from_secs(secs), self.ws.next())
+                .await
+                .expect("timed out")
+                .expect("ended")
+                .unwrap();
+            if let Message::Binary(b) = f {
+                return b.to_vec();
+            }
+        }
     }
 
     async fn recv(&mut self) -> ServerMsg {
@@ -157,18 +194,16 @@ impl Client {
             if let Some(m) = self.pending.pop_front() {
                 return m;
             }
-            let f = tokio::time::timeout(Duration::from_secs(secs), self.ws.next())
-                .await
-                .expect("timed out")
-                .expect("ended")
-                .unwrap();
-            if let Message::Binary(b) = f {
-                match decode(&b).unwrap() {
-                    ServerMsg::Bundle { frames } => self
-                        .pending
-                        .extend(frames.iter().map(|f| decode::<ServerMsg>(f).unwrap())),
-                    m => return m,
-                }
+            let f = self.frame(secs).await;
+            let b = match &mut self.channel {
+                Some(c) => c.open.open(&f).expect("a frame with a wrong tag"),
+                None => &f[..],
+            };
+            match decode(b).unwrap() {
+                ServerMsg::Bundle { frames } => self
+                    .pending
+                    .extend(frames.iter().map(|f| decode::<ServerMsg>(f).unwrap())),
+                m => return m,
             }
         }
     }
@@ -803,6 +838,7 @@ async fn a_password_keeps_strangers_out() {
         key: key(n),
         character: 1,
         password: WorldPassword(pw.into()),
+        ..Default::default()
     };
     let join = |n, pw| {
         let msg = hello("X", "w", who(n, pw));
@@ -911,6 +947,7 @@ async fn without_a_store_it_is_the_plain_relay() {
     let s = Server::start(None).await;
     let mut a = Client::join(&s, 1).await;
     assert_eq!(a.welcome.store, StoreInfo::default());
+    assert_eq!(a.welcome.proof, None);
     a.send(put(5, 1, Place::Shared("chest".into()))).await;
     a.enter("cave").await;
     a.send(ClientMsg::EntityStates(vec![foe(1, 0)])).await;
@@ -930,6 +967,31 @@ async fn without_a_store_it_is_the_plain_relay() {
     s.stop().await;
 }
 
+/// What the server says last to somebody who sends these two frames after another.
+async fn turned_away(s: &Server, first: Vec<u8>, second: impl FnOnce(&[u8]) -> Vec<u8>) {
+    let (mut ws, _) = connect_async(format!("ws://{}", s.addr)).await.unwrap();
+    ws.send(Message::Binary(first.clone().into()))
+        .await
+        .unwrap();
+    let Some(Ok(Message::Binary(prove))) = ws.next().await else {
+        panic!("no answer");
+    };
+    if decode::<ServerMsg>(&prove).unwrap() == ServerMsg::Rejected(RejectReason::NotJoined) {
+        return;
+    }
+    ws.send(Message::Binary(second(&prove).into()))
+        .await
+        .unwrap();
+    // The refusal: with a tag this side has no key for.
+    let refusal = encode(&ServerMsg::Rejected(RejectReason::NotJoined)).unwrap();
+    let Some(Ok(Message::Binary(b))) = ws.next().await else {
+        panic!("no answer");
+    };
+    assert_eq!(b[..], [&refusal[..], &b[refusal.len()..]].concat());
+    assert_eq!(b.len(), refusal.len() + secure::TAG);
+    assert!(!matches!(ws.next().await, Some(Ok(Message::Binary(_)))));
+}
+
 /// Whoever knows only the public half of a key (any host its player ever visited) is not let in
 /// as that player.
 #[tokio::test]
@@ -941,24 +1003,189 @@ async fn a_key_heard_elsewhere_opens_nothing() {
         character: 1,
         ..Default::default()
     };
-    for proof in [
-        ClientMsg::Proof(secret(2).prove(&[0; 32], "w")),
-        ClientMsg::SetZone { zone: "hub".into() },
-    ] {
-        let (mut ws, _) = connect_async(format!("ws://{}", s.addr)).await.unwrap();
-        for m in [hello("Thief", "w", who.clone()), proof] {
-            let b = encode(&m).unwrap();
-            ws.send(Message::Binary(b.into())).await.unwrap();
-        }
-        let mut last = None;
-        while let Some(Ok(Message::Binary(b))) = ws.next().await {
-            last = Some(decode::<ServerMsg>(&b).unwrap());
-        }
-        assert_eq!(last, Some(ServerMsg::Rejected(RejectReason::NotJoined)));
-    }
+    let hello = hello("Thief", "w", who);
+    // Without a key for the connection there is not even a question.
+    turned_away(&s, encode(&hello).unwrap(), |_| unreachable!()).await;
+    // Signed with another key; signed for another connection; not signed at all.
+    let j = Joining::new(hello.clone(), secret(2)).unwrap();
+    turned_away(&s, j.hello().to_vec(), |p| j.answer(p).unwrap().0).await;
+    let j = Joining::new(hello.clone(), secret(1)).unwrap();
+    turned_away(&s, j.hello().to_vec(), |_| {
+        j.answer(Asking::new().unwrap().prove()).unwrap().0
+    })
+    .await;
+    let j = Joining::new(hello, secret(1)).unwrap();
+    turned_away(&s, j.hello().to_vec(), |_| {
+        encode(&ClientMsg::SetZone { zone: "hub".into() }).unwrap()
+    })
+    .await;
     let mut a = Client::join(&s, 2).await;
     assert_eq!(a.page().await.players.len(), 1);
     s.stop().await;
+}
+
+/// The way a player came must be the one the listener is for.
+#[tokio::test]
+async fn a_listener_takes_only_those_who_came_its_way() {
+    let host_key = |n: u8| Binding {
+        kind: Binding::TUNNEL_HOST_KEY,
+        bytes: vec![n; 32],
+    };
+    let by = |keyed: bool, binding: Binding| Identity {
+        key: key(1).filter(|_| keyed),
+        character: 1,
+        binding,
+        ..Default::default()
+    };
+    let tunnel = Server::start_bound(None, host_key(7)).await;
+    let plain = Server::start(None).await;
+    let unknown = Binding {
+        kind: 200,
+        bytes: vec![7; 32],
+    };
+    let none_with_bytes = Binding {
+        kind: Binding::NONE,
+        bytes: vec![1],
+    };
+    let long = Binding {
+        kind: Binding::JOIN_CODE,
+        bytes: vec![1; secure::MAX_BINDING + 1],
+    };
+    let join = async |s: &Server, keyed, b: &Binding| {
+        Client::try_join(&s.addr, hello("A", "w", by(keyed, b.clone())))
+            .await
+            .map(|_| ())
+    };
+    for keyed in [true, false] {
+        assert_eq!(join(&tunnel, keyed, &host_key(7)).await, Ok(()));
+        for wrong in [Binding::none(), host_key(8), unknown.clone(), long.clone()] {
+            let r = join(&tunnel, keyed, &wrong).await;
+            assert_eq!(r, Err(RejectReason::WrongWay), "{wrong:?}");
+        }
+        assert_eq!(join(&plain, keyed, &Binding::none()).await, Ok(()));
+        for wrong in [host_key(7), unknown.clone(), none_with_bytes.clone()] {
+            let r = join(&plain, keyed, &wrong).await;
+            assert_eq!(r, Err(RejectReason::WrongWay), "{wrong:?}");
+        }
+    }
+    tunnel.stop().await;
+    plain.stop().await;
+}
+
+/// The keys server and world proved.
+fn keys(c: &Client) -> (HostPublic, Option<HostPublic>) {
+    let p = c.welcome.proof.as_deref().expect("a proof that holds");
+    (p.server.key, p.world.map(|w| w.key))
+}
+
+/// A world is the same one wherever its folder is, and after a backup is put back; the server's
+/// own key stays with the data folder. Players and goods come along.
+#[tokio::test]
+async fn a_world_keeps_its_key_wherever_its_folder_goes() {
+    let (dir, backup, elsewhere) = (Dir::new("key"), Dir::new("key-b"), Dir::new("key-c"));
+    let s = Server::start(Some(&dir.0)).await;
+    let mut a = Client::join(&s, 1).await;
+    let friend = Client::join(&s, 2).await;
+    let (server, world) = keys(&a);
+    assert_eq!(keys(&friend), (server, world));
+    assert!(world.is_some() && Some(server) != world);
+    a.send(put(5, 50, Place::Player(friend.welcome.who))).await;
+    assert_eq!(a.answer(5).await, StoreAnswer::Done);
+    let other = hello(
+        "A",
+        "other",
+        Identity {
+            key: key(1),
+            ..Default::default()
+        },
+    );
+    let other = Client::try_join(&s.addr, other).await.ok().unwrap();
+    assert!(
+        keys(&other).0 == server && keys(&other).1 != world,
+        "each its own"
+    );
+    s.stop().await;
+    copy_dir(&dir.0, &backup.0);
+    for f in ["server.json", "worlds/w-w/core.json"] {
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            let mode = std::fs::metadata(dir.0.join(f)).unwrap().permissions();
+            assert_eq!(mode.mode() & 0o777, 0o600, "{f}");
+        }
+        assert!(dir.0.join(f).exists());
+    }
+
+    // The game goes on; then the backup is put back.
+    let s = Server::start(Some(&dir.0)).await;
+    let mut a = Client::join(&s, 1).await;
+    a.send(put(6, 1, Place::Shared("chest".into()))).await;
+    a.answer(6).await;
+    s.stop().await;
+    std::fs::remove_dir_all(dir.0.join("worlds")).unwrap();
+    copy_dir(&backup.0.join("worlds"), &dir.0.join("worlds"));
+    let s = Server::start(Some(&dir.0)).await;
+    assert_eq!(keys(&Client::join(&s, 1).await), (server, world));
+    s.stop().await;
+
+    // Another machine, which has kept other worlds before: only the world's folder moves.
+    let s = Server::start(Some(&elsewhere.0)).await;
+    s.stop().await;
+    copy_dir(
+        &backup.0.join("worlds/w-w"),
+        &elsewhere.0.join("worlds/w-w"),
+    );
+    let s = Server::start(Some(&elsewhere.0)).await;
+    let mut b = Client::join(&s, 2).await;
+    assert_eq!(keys(&b).1, world);
+    assert_ne!(keys(&b).0, server);
+    assert_eq!(b.welcome.who, friend.welcome.who);
+    assert_eq!(b.page().await.players.len(), 2);
+    let mine = Place::Player(b.welcome.who);
+    b.send(ClientMsg::StoreLook {
+        place: mine.clone(),
+        watch: false,
+    })
+    .await;
+    let held = b
+        .until(|m| match m {
+            ServerMsg::Shelf { place, held } if place == mine => Some(held),
+            _ => None,
+        })
+        .await;
+    assert_eq!((held.len(), held[0].goods.coins), (1, 50));
+    s.stop().await;
+}
+
+/// A world from before there were keys gets one, the same again when an old copy of it is put
+/// back later, or when what stands there for a key is garbage.
+#[tokio::test]
+async fn a_world_without_a_key_gets_the_same_one_every_time() {
+    let dir = Dir::new("keyless");
+    let s = Server::start(Some(&dir.0)).await;
+    let first = keys(&Client::join(&s, 1).await);
+    s.stop().await;
+    let core = dir.0.join("worlds/w-w/core.json");
+    let mut old: serde_json::Value =
+        serde_json::from_slice(&std::fs::read(&core).unwrap()).unwrap();
+    for key in [None, Some("nonsense")] {
+        let data = old["data"].as_object_mut().unwrap();
+        data.remove("key").expect("written");
+        if let Some(k) = key {
+            data.insert("key".into(), k.into());
+        }
+        std::fs::write(&core, old.to_string()).unwrap();
+        let s = Server::start(Some(&dir.0)).await;
+        // (Nobody the server knows is here: written all the same.)
+        let nobody = Client::try_join(&s.addr, hello("X", "w", Identity::default())).await;
+        assert!(nobody.ok().unwrap().welcome.proof.is_none());
+        s.stop().await;
+        old = serde_json::from_slice(&std::fs::read(&core).unwrap()).unwrap();
+        assert_eq!(old["data"]["key"].as_str().map(str::len), Some(64));
+        let s = Server::start(Some(&dir.0)).await;
+        assert_eq!(keys(&Client::join(&s, 1).await), first);
+        s.stop().await;
+    }
 }
 
 /// A client of another version may end its `Hello` earlier or later than ours: it is told all
@@ -968,8 +1195,8 @@ async fn a_hello_of_another_shape_still_gets_an_answer() {
     let s = Server::start(None).await;
     let (mut ws, _) = connect_async(format!("ws://{}", s.addr)).await.unwrap();
     let mut old = encode(&hello("Old", "w", Identity::default())).unwrap();
-    // (Without the v22 fields, and an old number as its version.)
-    old.truncate(old.len() - 3);
+    // (It ends where v22 did, or earlier, and has an old number as its version.)
+    old.truncate(old.len() - 37);
     old[1] = 20;
     ws.send(Message::Binary(old.into())).await.unwrap();
     let Some(Ok(Message::Binary(b))) = ws.next().await else {

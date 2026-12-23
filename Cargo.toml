@@ -19,6 +19,9 @@ thiserror = "2"
 sha2 = "0.11"
 ed25519-dalek = { version = "3", default-features = false, features = ["fast", "zeroize"] }
 getrandom = "0.4"
+# The join handshake (crates/protocol/src/secure.rs).
+x25519-dalek = { version = "3", default-features = false, features = ["static_secrets", "zeroize", "precomputed-tables"] }
+hmac = { version = "0.13", features = ["zeroize"] }
 anyhow = "1"
 tokio = { version = "1", features = ["rt", "rt-multi-thread", "net", "sync", "time", "macros", "signal"] }
 tokio-tungstenite = "0.30"

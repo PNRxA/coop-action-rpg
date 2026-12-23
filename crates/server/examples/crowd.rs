@@ -14,7 +14,7 @@
 //! swing (`AttackStarted`) about twice a second while moving. The first player is the
 //! zone's authority and sends a 24-enemy snapshot at 15 Hz with realistic field values
 //! (AI timers, statuses), plus `HitResolved` acknowledgements. Reports payload bytes and
-//! messages received per client per second (WebSocket framing not counted), server CPU, and the
+//! messages received per client per second (tags counted, WebSocket framing not), server CPU, and the
 //! time from sending an event to its arrival at the others (every moving player's hits bring
 //! one, with the moment it was sent in it). The foes lose health all the time, so a server that
 //! keeps its worlds writes the zone again and again. With `goods` every player also puts coins
@@ -27,6 +27,7 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
+use coop_protocol::secure::Joining;
 use coop_protocol::*;
 use futures_util::{SinkExt, StreamExt};
 use tokio_tungstenite::{connect_async, tungstenite::Message};
@@ -154,24 +155,21 @@ async fn main() -> anyhow::Result<()> {
                 zone: "rootwound".into(),
             };
             // The hello, the proof the server asks for, the zone.
-            let sent = tx
-                .send(Message::Binary(encode(&hello).unwrap().into()))
+            let joining = Joining::new(hello, key).unwrap();
+            let greeted = tx
+                .send(Message::Binary(joining.hello().to_vec().into()))
                 .await;
             let Some(Ok(Message::Binary(b))) = rx.next().await else {
                 failures.fetch_add(1, Ordering::Relaxed);
                 return;
             };
-            let (Ok(()), Ok(ServerMsg::Prove { nonce })) = (sent, decode(&b)) else {
+            let (Ok(()), Ok((proof, channel))) = (greeted, joining.answer(&b)) else {
                 failures.fetch_add(1, Ordering::Relaxed);
                 return;
             };
-            let proof = ClientMsg::Proof(key.prove(&nonce, "crowd"));
-            for m in [proof, zone] {
-                if tx
-                    .send(Message::Binary(encode(&m).unwrap().into()))
-                    .await
-                    .is_err()
-                {
+            let (mut seal, mut open) = (channel.seal, channel.open);
+            for m in [proof, seal.seal(&encode(&zone).unwrap())] {
+                if tx.send(Message::Binary(m.into())).await.is_err() {
                     failures.fetch_add(1, Ordering::Relaxed);
                     return;
                 }
@@ -182,13 +180,14 @@ async fn main() -> anyhow::Result<()> {
                 let (received, received_msgs) = (received.clone(), received_msgs.clone());
                 tokio::spawn(async move {
                     while let Some(Ok(m)) = rx.next().await {
-                        if let Message::Binary(b) = m
-                            && Instant::now() >= measure_from
-                            && Instant::now() < end
-                        {
+                        let Message::Binary(b) = m else {
+                            continue;
+                        };
+                        let payload = open.open(&b).expect("a tag that fits");
+                        if Instant::now() >= measure_from && Instant::now() < end {
                             let now = start.elapsed().as_micros() as u64;
                             let mut took = latency.lock().unwrap();
-                            match decode::<ServerMsg>(&b) {
+                            match decode::<ServerMsg>(payload) {
                                 Ok(ServerMsg::Event {
                                     event: GameEvent::Chat { text },
                                     ..
@@ -281,7 +280,7 @@ async fn main() -> anyhow::Result<()> {
                 }
                 for m in out {
                     if tx
-                        .send(Message::Binary(encode(&m).unwrap().into()))
+                        .send(Message::Binary(seal.seal(&encode(&m).unwrap()).into()))
                         .await
                         .is_err()
                     {
@@ -291,7 +290,9 @@ async fn main() -> anyhow::Result<()> {
                 }
             }
             let _ = tx
-                .send(Message::Binary(encode(&ClientMsg::Leave).unwrap().into()))
+                .send(Message::Binary(
+                    seal.seal(&encode(&ClientMsg::Leave).unwrap()).into(),
+                ))
                 .await;
             reader.abort();
         }));

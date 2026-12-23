@@ -17,6 +17,16 @@ const INFO: StoreInfo = StoreInfo {
     since: 0,
 };
 
+const KEYS: Keys = Keys {
+    server: HostPublic([8; 32]),
+    world: HostPublic([7; 32]),
+};
+
+const HERE: Here = Here {
+    info: INFO,
+    proven: Some(KEYS),
+};
+
 fn who(i: usize) -> Who {
     Who {
         player: PublicId::of_hash(&hash(i)),
@@ -126,7 +136,7 @@ impl Sim {
     fn hand_over(&mut self, i: usize, give: &[(usize, Item)], coins: u32, op: StoreOp) {
         self.next += 1;
         let cl = &mut self.clients[i];
-        if let Ok(req) = ask(&mut cl.c, &INFO, "w", self.next, give, coins, op, self.now) {
+        if let Ok(req) = ask(&mut cl.c, &HERE, "w", self.next, give, coins, op, self.now) {
             self.save(i);
             self.clients[i].up.push_back(Up::Ask(req));
         }
@@ -136,7 +146,7 @@ impl Sim {
     fn say(&mut self, i: usize, coins: u32, op: StoreOp) {
         self.next += 1;
         let cl = &mut self.clients[i];
-        if let Ok(req) = ask(&mut cl.c, &INFO, "w", self.next, &[], coins, op, self.now) {
+        if let Ok(req) = ask(&mut cl.c, &HERE, "w", self.next, &[], coins, op, self.now) {
             self.save(i);
             self.clients[i].up.push_back(Up::Ask(req));
         }
@@ -154,7 +164,7 @@ impl Sim {
         };
         let op = StoreOp::Take { from, held };
         let cl = &mut self.clients[i];
-        if let Ok(req) = ask(&mut cl.c, &INFO, "w", self.next, &[], 0, op, self.now) {
+        if let Ok(req) = ask(&mut cl.c, &HERE, "w", self.next, &[], 0, op, self.now) {
             self.save(i);
             self.clients[i].up.push_back(Up::Ask(req));
         }
@@ -207,19 +217,19 @@ impl Sim {
                 let c = &mut self.clients[i].c;
                 match e {
                     Effect::Answer(_, id, a) => {
-                        if on_answer(c, id, &a).is_some() {
+                        if on_answer(c, &HERE, id, &a).is_some() {
                             self.save(i);
                         }
                     }
-                    Effect::Deliver(_, d) => match receive(c, 7, &d) {
+                    Effect::Deliver(_, d) => match receive(c, &HERE, &d) {
                         Receive::New(_) | Receive::Again => {
                             self.save(i);
                             self.clients[i].up.push_back(Up::Confirm(vec![d.id]));
                         }
-                        Receive::NoRoom => {}
+                        Receive::NoRoom | Receive::Unproven => {}
                     },
                     // (Saved some time, with whatever comes next.)
-                    Effect::Confirmed(_, ids) => forget(c, 7, &ids),
+                    Effect::Confirmed(_, ids) => forget(c, &HERE, &ids),
                 }
             }
         }
@@ -256,10 +266,10 @@ impl Sim {
             return;
         }
         self.clients[i].connected = true;
-        for r in unanswered(&self.clients[i].c, &INFO) {
+        for r in unanswered(&self.clients[i].c, &HERE) {
             self.clients[i].up.push_back(Up::Ask(r));
         }
-        let saved = unforgotten(&self.clients[i].c, 7);
+        let saved = unforgotten(&self.clients[i].c, &HERE);
         if !saved.is_empty() {
             self.save(i);
             self.clients[i].up.push_back(Up::Confirm(saved));
@@ -725,14 +735,14 @@ fn goods_that_do_not_fit_are_never_dropped() {
         tag: "gift".into(),
         note: String::new(),
     };
-    let r = ask(&mut c, &INFO, "w", 1, &[(0, it)], 4, op, 0).unwrap();
+    let r = ask(&mut c, &HERE, "w", 1, &[(0, it)], 4, op, 0).unwrap();
     // Meanwhile the bag fills up, then the request is refused.
     while c.bag.used() < c.bag.len() {
         c.bag.add(Item::new(112, 1)).unwrap();
     }
     let a = StoreAnswer::Refused(StoreRefusal::Full);
-    assert!(on_answer(&mut c, r.id, &a).is_some());
-    assert!(on_answer(&mut c, r.id, &a).is_none(), "only once");
+    assert!(on_answer(&mut c, &HERE, r.id, &a).is_some());
+    assert!(on_answer(&mut c, &HERE, r.id, &a).is_none(), "only once");
     assert_eq!((c.coins, c.coop.custody.owed.len()), (10, 1));
     // A delivery without room stays where it is.
     let d = Delivery {
@@ -741,7 +751,7 @@ fn goods_that_do_not_fit_are_never_dropped() {
         ..Default::default()
     };
     let before = c.clone();
-    assert_eq!(receive(&mut c, 7, &d), Receive::NoRoom);
+    assert_eq!(receive(&mut c, &HERE, &d), Receive::NoRoom);
     assert_eq!(c, before);
     // Room again: what is owed goes in first.
     c.bag.take(0);
@@ -778,15 +788,15 @@ fn a_parcel_without_goods_needs_no_room() {
         from: Place::Player(who(0).player),
         held: 2,
     };
-    ask(&mut c, &INFO, "w", 1, &[], 0, op, 0).unwrap();
+    ask(&mut c, &HERE, "w", 1, &[], 0, op, 0).unwrap();
     assert_eq!(next_parcel(&c, &shelf, false), Fetch::NoRoom);
     let d = Delivery {
         id: 2,
         note: "hello".into(),
         ..Default::default()
     };
-    assert_eq!(receive(&mut c, 7, &d), Receive::New(Vec::new()));
-    assert_eq!(receive(&mut c, 7, &d), Receive::Again);
+    assert_eq!(receive(&mut c, &HERE, &d), Receive::New(Vec::new()));
+    assert_eq!(receive(&mut c, &HERE, &d), Receive::Again);
 }
 
 #[test]
@@ -798,24 +808,17 @@ fn a_world_that_is_gone_gives_open_requests_back() {
         tag: "gift".into(),
         note: String::new(),
     };
-    ask(&mut c, &INFO, "w", 1, &[], 4, op, 0).unwrap();
+    ask(&mut c, &HERE, "w", 1, &[], 4, op, 0).unwrap();
     // Another world, another server, a server in trouble: the request waits.
-    let other = StoreInfo {
-        world_id: 99,
-        ..INFO
-    };
+    let other = here(99, [9; 32], [8; 32]);
     assert_eq!(abandon_lost(&mut c, &other, "else"), 0);
-    let moved = StoreInfo {
-        server_id: 99,
-        ..other
-    };
+    // (Its number says that it is the same server. Its key doesn't.)
+    let moved = here(99, [9; 32], [10; 32]);
     assert_eq!(abandon_lost(&mut c, &moved, "w"), 0);
-    let off = StoreInfo {
-        state: StoreState::Unreadable,
-        ..other
-    };
+    let mut off = other;
+    off.info.state = StoreState::Unreadable;
     assert_eq!(abandon_lost(&mut c, &off, "w"), 0);
-    assert!(unanswered(&c, &other).is_empty() && unanswered(&c, &INFO).len() == 1);
+    assert!(unanswered(&c, &other).is_empty() && unanswered(&c, &HERE).len() == 1);
     // The same server made this world anew: what was asked of the old one is gone with it.
     assert_eq!(abandon_lost(&mut c, &other, "w"), 1);
     assert_eq!((c.coins, c.coop.custody.open.len()), (10, 0));
@@ -837,6 +840,234 @@ fn junk_from_a_stranger_is_nothing() {
     };
     let mut c = Character::new("Ann");
     c.coins = 5;
-    assert_eq!(receive(&mut c, 7, &d), Receive::New(vec![]));
+    assert_eq!(receive(&mut c, &HERE, &d), Receive::New(vec![]));
     assert_eq!(c.coins, u32::MAX);
+}
+
+/// World number `world` with these keys on the server 8.
+fn here(world: u64, world_key: [u8; 32], server_key: [u8; 32]) -> Here {
+    Here {
+        info: StoreInfo {
+            world_id: world,
+            ..INFO
+        },
+        proven: Some(Keys {
+            server: HostPublic(server_key),
+            world: HostPublic(world_key),
+        }),
+    }
+}
+
+fn gift_to_the_chest() -> StoreOp {
+    StoreOp::Put {
+        to: chest(),
+        tag: "gift".into(),
+        note: String::new(),
+    }
+}
+
+/// A server that repeats the numbers of a world (anybody who was there knows them), with a key of
+/// its own or none: it is another world.
+fn impostors() -> [Here; 2] {
+    [
+        here(7, [66; 32], [66; 32]),
+        Here {
+            info: INFO,
+            proven: None,
+        },
+    ]
+}
+
+#[test]
+fn an_impostor_neither_learns_nor_ends_a_request() {
+    for bad in impostors() {
+        let mut c = Character::new("Ann");
+        c.coins = 100;
+        ask(&mut c, &HERE, "w", 55, &[], 100, gift_to_the_chest(), 0).unwrap();
+        let before = c.clone();
+        assert!(unanswered(&c, &bad).is_empty(), "not sent");
+        for a in [StoreAnswer::Done, StoreAnswer::Refused(StoreRefusal::Gone)] {
+            assert!(on_answer(&mut c, &bad, 55, &a).is_none());
+        }
+        assert!(!bind(&mut c, &bad));
+        // Under any code, with any number.
+        let mut anew = bad;
+        anew.info.world_id = 99;
+        assert_eq!(abandon_lost(&mut c, &bad, "w"), 0);
+        assert_eq!(abandon_lost(&mut c, &anew, "w"), 0);
+        assert_eq!(c, before);
+        // The world itself still can.
+        assert_eq!(unanswered(&c, &HERE).len(), 1);
+        assert!(on_answer(&mut c, &HERE, 55, &StoreAnswer::Done).is_some());
+    }
+}
+
+#[test]
+fn an_impostor_cannot_have_a_delivery_taken_twice() {
+    for bad in impostors() {
+        let mut c = Character::new("Ann");
+        c.coins = 0;
+        let d = Delivery {
+            id: 9,
+            goods: Goods {
+                items: vec![],
+                coins: 10,
+            },
+            ..Default::default()
+        };
+        assert_eq!(receive(&mut c, &HERE, &d), Receive::New(vec![]));
+        assert!(unforgotten(&c, &bad).is_empty());
+        forget(&mut c, &bad, &[9]);
+        assert_eq!(receive(&mut c, &HERE, &d), Receive::Again);
+        assert_eq!(c.coins, 10);
+    }
+    let mut c = Character::new("Ann");
+    let before = c.clone();
+    let d = Delivery {
+        id: 1,
+        ..Default::default()
+    };
+    assert_eq!(receive(&mut c, &impostors()[1], &d), Receive::Unproven);
+    assert_eq!(c, before);
+}
+
+/// Servers without end that take requests and never answer, or send deliveries and never forget
+/// them, take nothing from the custody of others.
+#[test]
+fn other_worlds_do_not_use_up_the_room() {
+    let mut c = Character::new("Ann");
+    c.coins = 1000;
+    let put = gift_to_the_chest;
+    ask(&mut c, &HERE, "w", 1, &[], 5, put(), 0).unwrap();
+    let d = |id| Delivery {
+        id,
+        ..Default::default()
+    };
+    receive(&mut c, &HERE, &d(1));
+    let mut id = 100;
+    for w in 0..40u8 {
+        let there = here(7, [100 + w; 32], [100 + w; 32]);
+        for n in 0..MAX_OPEN {
+            id += 1;
+            let op = StoreOp::Take {
+                from: Place::Player(who(0).player),
+                held: id,
+            };
+            let r = ask(&mut c, &there, "w", id, &[], 0, op.clone(), 0);
+            assert!(r.is_ok(), "world {w}, request {n}: {r:?}");
+        }
+        let op = StoreOp::Take {
+            from: chest(),
+            held: 1,
+        };
+        assert_eq!(
+            ask(&mut c, &there, "w", 2, &[], 0, op, 0),
+            Err(AskError::Busy),
+            "enough for one world"
+        );
+        for _ in 0..300 {
+            id += 1;
+            receive(&mut c, &there, &d(id));
+        }
+    }
+    let custody = &c.coop.custody;
+    assert!(custody.open.len() <= MAX_OPEN_ALL && custody.saved.len() <= MAX_SAVED_ALL);
+    assert_eq!(unanswered(&c, &HERE).len(), 1, "never thrown out");
+    assert_eq!(receive(&mut c, &HERE, &d(1)), Receive::Again);
+    ask(&mut c, &HERE, "w", 3, &[], 5, put(), 0).unwrap();
+    // What hands something over is never thrown out, wherever.
+    let mut c = Character::new("Ann");
+    c.coins = 1000;
+    for n in 0..MAX_OPEN_ALL {
+        let w = (n / MAX_OPEN) as u8 + 100;
+        let there = here(7, [w; 32], [w; 32]);
+        ask(&mut c, &there, "w", 1 + n as u64, &[], 1, put(), 0).unwrap();
+    }
+    let r = ask(&mut c, &HERE, "w", 999, &[], 1, put(), 0);
+    assert_eq!((r, c.coins), (Err(AskError::Busy), 744));
+}
+
+/// What a save says from before there were keys: the world's number is believed once more.
+#[test]
+fn old_entries_belong_to_the_key_that_first_comes_with_their_number() {
+    let mut c = Character::new("Ann");
+    c.coins = 100;
+    for (id, there) in [(1, HERE), (2, here(70, [70; 32], [80; 32]))] {
+        ask(&mut c, &there, "w", id, &[], 5, gift_to_the_chest(), 0).unwrap();
+        let d = Delivery {
+            id,
+            ..Default::default()
+        };
+        receive(&mut c, &there, &d);
+    }
+    let mut json: serde_json::Value = serde_json::from_str(&c.to_json()).unwrap();
+    let custody = find(&mut json, "custody");
+    for o in custody["open"].as_array_mut().unwrap() {
+        let o = o.as_object_mut().unwrap();
+        assert!(o.remove("world_key").is_some() && o.remove("server_key").is_some());
+    }
+    custody["saved"] = serde_json::json!([[7, 1], [70, 2]]);
+    let mut c = Character::from_json(&json.to_string()).unwrap();
+    assert!(c.coop.custody.open.iter().all(|o| o.world_key.is_none()));
+    assert_eq!(unforgotten(&c, &HERE), [1]);
+    // Without a proof there is nothing to bind to.
+    assert!(!bind(&mut c, &impostors()[1]));
+    assert!(bind(&mut c, &HERE) && !bind(&mut c, &HERE), "once");
+    let mut c = Character::from_json(&c.to_json()).unwrap();
+    let keys: Vec<_> = c.coop.custody.saved.iter().map(|s| s.world_key).collect();
+    assert_eq!(keys, [Some(KEYS.world), None], "the other world's waits");
+    let impostor = impostors()[0];
+    assert!(unanswered(&c, &impostor).is_empty() && unforgotten(&c, &impostor).is_empty());
+    assert_eq!(unanswered(&c, &HERE).len(), 1);
+    // An old request of a world its server (by its number) has made anew comes back.
+    assert_eq!(abandon_lost(&mut c, &HERE, "w"), 1);
+    assert_eq!(c.coins, 95);
+}
+
+/// The first value under `key`, however deep.
+fn find<'a>(v: &'a mut serde_json::Value, key: &str) -> &'a mut serde_json::Value {
+    fn path(v: &serde_json::Value, key: &str) -> Option<String> {
+        let o = v.as_object()?;
+        if o.contains_key(key) {
+            return Some(format!("/{key}"));
+        }
+        o.iter()
+            .find_map(|(k, v)| Some(format!("/{k}{}", path(v, key)?)))
+    }
+    let p = path(v, key).unwrap();
+    v.pointer_mut(&p).unwrap()
+}
+
+#[test]
+fn without_a_proof_a_kept_world_is_none() {
+    use coop_protocol::secure::Role;
+    use coop_protocol::{HostKey, Transcript};
+    let t = Transcript::of(b"a", b"b");
+    let server = HostKey([1; 32]).sign(Role::Server, &t);
+    let world = Some(HostKey([2; 32]).sign(Role::World, &t));
+    let proof = |world| Some(HostProof { server, world });
+    let (h, unproven) = Here::new(INFO, proof(world).as_ref(), true);
+    assert!(!unproven && h.info == INFO && h.proven.is_some());
+    for p in [None, proof(None)] {
+        let (mut h, unproven) = Here::new(INFO, p.as_ref(), true);
+        assert!(unproven && h.info.state == StoreState::Off && h.proven.is_none());
+        h.changed(StoreState::Kept);
+        assert!(!h.info.works(), "not later either");
+    }
+    // Honest servers that prove no world: they keep none, or not this one.
+    for state in [StoreState::Off, StoreState::Full, StoreState::Unreadable] {
+        let (h, unproven) = Here::new(StoreInfo { state, ..INFO }, proof(None).as_ref(), true);
+        assert!(!unproven && h.info.state == state);
+    }
+    // Who joined without a key still reads what the server does with the world.
+    let (mut h, unproven) = Here::new(INFO, None, false);
+    assert!(!unproven && h.info.works());
+    h.changed(StoreState::Trouble);
+    assert_eq!(h.info.state, StoreState::Trouble);
+    let mut c = Character::new("Ann");
+    let r = ask(&mut c, &HERE, "w", 1, &[], 0, gift_to_the_chest(), 0);
+    assert!(r.is_ok());
+    h.changed(StoreState::Kept);
+    let r = ask(&mut c, &h, "w", 2, &[], 0, gift_to_the_chest(), 0);
+    assert_eq!(r, Err(AskError::NoStore));
 }

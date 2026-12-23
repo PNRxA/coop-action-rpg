@@ -1,0 +1,154 @@
+//! How the files beside this were made: put into `crates/client/tests/` of the commit in
+//! question (v23: fa8b2b06, v24: 5145e96f) as `make_fixture.rs` and run with `OUT=<folder>`.
+//! Real server, real client, their own savers. What it leaves is told in `old_worlds.rs`.
+
+use std::path::PathBuf;
+use std::time::{Duration, Instant};
+
+use coop_client::logic::character::Character;
+use coop_client::logic::custody::{Receive, ask, on_answer, receive};
+use coop_client::logic::identity;
+use coop_client::logic::items::{Item, RED_TONIC};
+use coop_client::net::{NetClient, NetEvent};
+use coop_protocol::*;
+use coop_server::store::{Config, Store};
+
+fn join(addr: &str, name: &str, key: PlayerKey, character: u64) -> (NetClient, Welcome) {
+    let k = key.for_world("home");
+    let hello = ClientMsg::Hello {
+        version: PROTOCOL_VERSION,
+        name: name.into(),
+        world: "home".into(),
+        appearance: Appearance::default(),
+        who: Identity {
+            key: Some(k.public()),
+            character,
+            ..Default::default()
+        },
+    };
+    let c = NetClient::connect_as(addr.into(), hello, Some(k));
+    let w = until(&c, |m| match m {
+        ServerMsg::Welcome(w) => Some(w.clone()),
+        _ => None,
+    });
+    (c, w)
+}
+
+fn until<T>(c: &NetClient, mut f: impl FnMut(&ServerMsg) -> Option<T>) -> T {
+    let end = Instant::now() + Duration::from_secs(10);
+    while Instant::now() < end {
+        if let Some(NetEvent::Message(m)) = c.wait_event(Duration::from_millis(100))
+            && let Some(v) = f(&m)
+        {
+            return v;
+        }
+    }
+    panic!("nothing came");
+}
+
+fn answer(c: &NetClient, id: u64) -> StoreAnswer {
+    until(c, |m| match m {
+        ServerMsg::StoreAnswer { id: i, answer } if *i == id => Some(answer.clone()),
+        _ => None,
+    })
+}
+
+fn put(to: Place) -> StoreOp {
+    StoreOp::Put {
+        to,
+        tag: "gift".into(),
+        note: "from long ago".into(),
+    }
+}
+
+#[test]
+fn make() {
+    let out = PathBuf::from(std::env::var("OUT").unwrap());
+    std::fs::create_dir_all(&out).unwrap();
+    let (key, _) = identity::load_or_make(&out.join("player_key.json")).unwrap();
+    let data = out.join("data");
+    let (tx, rx) = std::sync::mpsc::channel();
+    let (stop, stopped) = tokio::sync::oneshot::channel::<()>();
+    let server = std::thread::spawn(move || {
+        let rt = tokio::runtime::Runtime::new().unwrap();
+        rt.block_on(async move {
+            let l = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+            tx.send(l.local_addr().unwrap().to_string()).unwrap();
+            let store = Store::open(Config::new(data)).unwrap();
+            let stop = async {
+                stopped.await.ok();
+            };
+            coop_server::serve_stored(l, stop, Default::default(), Some(store))
+                .await
+                .unwrap();
+        });
+    });
+    let addr = rx.recv().unwrap();
+    let mut c = Character::new("Ann");
+    c.bag = Default::default();
+    c.coins = 1000;
+    c.coop.id = 77;
+    c.bag.add(Item::new(RED_TONIC, 3)).unwrap();
+    let chest = Place::Shared("chest".into());
+
+    let (ann, wa) = join(&addr, "Ann", key, 77);
+    let (bea, _) = join(&addr, "Bea", PlayerKey([2; 32]), 5);
+    let info = wa.store;
+    ann.send(ClientMsg::SetZone { zone: "hub".into() });
+    ann.send(ClientMsg::Event(GameEvent::PropChanged {
+        id: "hub/lever0".into(),
+        state: 1,
+    }));
+    // Asked and answered.
+    let r = ask(&mut c, &info, "home", 1001, &[], 10, put(chest.clone()), 1).unwrap();
+    ann.send(ClientMsg::Store(r));
+    on_answer(&mut c, 1001, &answer(&ann, 1001)).unwrap();
+    // Three parcels for Ann.
+    let mut held = Vec::new();
+    for (id, coins) in [(1, 100), (2, 200), (3, 300)] {
+        bea.send(ClientMsg::Store(StoreReq {
+            id,
+            give: Goods {
+                items: vec![],
+                coins,
+            },
+            op: put(Place::Player(wa.who)),
+        }));
+        answer(&bea, id);
+        held = until(&ann, |m| match m {
+            ServerMsg::Shelf { held, .. } if held.len() == id as usize => Some(held.clone()),
+            _ => None,
+        });
+    }
+    // The first is in the save, the server doesn't know; of the second Ann hears nothing.
+    let take = |n: usize| StoreOp::Take {
+        from: Place::Player(wa.who),
+        held: held[n].id,
+    };
+    let r = ask(&mut c, &info, "home", 2001, &[], 0, take(0), 1).unwrap();
+    ann.send(ClientMsg::Store(r));
+    let d = until(&ann, |m| match m {
+        ServerMsg::Delivery(d) => Some(d.clone()),
+        _ => None,
+    });
+    // (It comes before the answer.)
+    on_answer(&mut c, 2001, &answer(&ann, 2001)).unwrap();
+    assert!(matches!(receive(&mut c, info.world_id, &d), Receive::New(_)));
+    let r = ask(&mut c, &info, "home", 2002, &[], 0, take(1), 1).unwrap();
+    ann.send(ClientMsg::Store(r));
+    answer(&ann, 2002);
+    // Carried out, and Ann hears nothing; never sent; for another world.
+    let tonics = (0, c.bag.get(0).cloned().unwrap());
+    let r = ask(&mut c, &info, "home", 3001, &[tonics], 7, put(chest.clone()), 1).unwrap();
+    ann.send(ClientMsg::Store(r));
+    answer(&ann, 3001);
+    ask(&mut c, &info, "home", 3002, &[], 9, put(chest.clone()), 1).unwrap();
+    let mut other = info;
+    (other.world_id, other.server_id) = (4242, 4343);
+    ask(&mut c, &other, "away", 4001, &[], 3, put(chest), 1).unwrap();
+    std::fs::write(out.join("character.json"), c.to_json()).unwrap();
+    drop((ann, bea));
+    std::thread::sleep(Duration::from_secs(2));
+    stop.send(()).unwrap();
+    server.join().unwrap();
+}

@@ -10,6 +10,7 @@ use serde::{Deserialize, Serialize};
 use crate::appearance::Appearance;
 use crate::items::Rarity;
 use crate::market::{ChestLine, MarketNews, MarketView};
+use crate::secure::HostProof;
 use crate::store::{
     Delivery, Held, Identity, Place, Proof, PublicId, StoreAnswer, StoreInfo, StoreReq, WorldPage,
     ZoneMemo,
@@ -847,6 +848,10 @@ pub struct Welcome {
     pub store: StoreInfo,
     /// Who you are in this world, to everybody else.
     pub who: PublicId,
+    // ---- `secure.rs` ----
+    /// Which server and which world this is, signed for this connection. `None`: nothing is kept
+    /// here, or the player joined without a key.
+    pub proof: Option<Box<HostProof>>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -860,6 +865,9 @@ pub enum RejectReason {
     Password {
         given: bool,
     },
+    // ---- `secure.rs` ----
+    /// `Identity::binding` isn't what this way into the server takes.
+    WrongWay,
 }
 
 /// Client → server.
@@ -1005,10 +1013,12 @@ pub enum ServerMsg {
         reason: u8,
     },
     WorldPage(WorldPage),
-    /// To a `Hello` with a key, before anything else: sign this
-    /// ([`crate::PlayerKey::prove`]) and send `ClientMsg::Proof`.
+    /// To a `Hello` with a key, before anything else: sign both and send `ClientMsg::Proof`. All
+    /// frames after that carry a tag (`secure.rs`). `session`: this server's key for this one
+    /// connection.
     Prove {
         nonce: [u8; 32],
+        session: [u8; 32],
     },
     // ---- Protocol v23: the market and the chest (`market.rs`) ----
     Market(MarketView),

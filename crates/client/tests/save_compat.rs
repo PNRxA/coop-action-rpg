@@ -227,19 +227,25 @@ fn focuses_and_magic_skills_round_trip() {
 /// what is on its way survives saving and loading.
 #[test]
 fn goods_on_their_way_round_trip_on_every_old_save() {
-    use coop_client::logic::custody::{Open, ask};
+    use coop_client::logic::custody::{Here, Keys, Open, Saved, ask};
     use coop_client::logic::items::Item;
-    use coop_protocol::{Place, StoreInfo, StoreOp, StoreState};
+    use coop_protocol::{HostPublic, Place, StoreInfo, StoreOp, StoreState};
     for c in COMMITS {
         let mut ch = Character::from_json(&read(c, "character.json")).unwrap();
         assert_eq!((ch.coop.id, &ch.coop.custody), (0, &Default::default()));
         let trades = ch.coop.trades.clone();
         ch.coop.id = u64::MAX;
-        let world = StoreInfo {
-            state: StoreState::Kept,
-            world_id: u64::MAX - 1,
-            server_id: 9,
-            since: 1,
+        let here = Here {
+            info: StoreInfo {
+                state: StoreState::Kept,
+                world_id: u64::MAX - 1,
+                server_id: 9,
+                since: 1,
+            },
+            proven: Some(Keys {
+                server: HostPublic([1; 32]),
+                world: HostPublic([255; 32]),
+            }),
         };
         let slot = (0..ch.bag.len())
             .find(|i| ch.bag.get(*i).is_some())
@@ -250,8 +256,12 @@ fn goods_on_their_way_round_trip_on_every_old_save() {
             tag: "gift".into(),
             note: String::new(),
         };
-        let req = ask(&mut ch, &world, "w", 7, &give, 21, op, 5).unwrap();
-        ch.coop.custody.saved.push((world.world_id, 12));
+        let req = ask(&mut ch, &here, "w", 7, &give, 21, op, 5).unwrap();
+        ch.coop.custody.saved.push(Saved {
+            world: u64::MAX - 1,
+            id: 12,
+            world_key: Some(HostPublic([255; 32])),
+        });
         ch.coop.custody.owed.push(Item::new(901, 2));
         let back = Character::from_json(&ch.to_json()).unwrap();
         assert_eq!(back, ch, "{c}");

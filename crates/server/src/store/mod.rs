@@ -1,7 +1,7 @@
 //! The worlds this server keeps (docs/WORLD_STORE.md).
 //!
 //! ```text
-//! <data>/server.json              the folder's own id
+//! <data>/server.json              the folder's own id and secret
 //! <data>/lock                     held while a server uses the folder
 //! <data>/worlds/w-<code>/core.json        players, goods in custody, trades (core.rs)
 //! <data>/worlds/w-<code>/zones/z-<zone>.json   one zone's shared state
@@ -24,7 +24,10 @@ use std::sync::{Arc, Condvar, Mutex, MutexGuard};
 use std::time::{Duration, Instant};
 
 use anyhow::Context;
-use coop_protocol::{EntityState, LodgingLayout, PublicId, ZoneMemo, is_run_zone};
+use coop_protocol::secure::{Role, Signed};
+use coop_protocol::{
+    EntityState, HostKey, LodgingLayout, PublicId, Transcript, ZoneMemo, is_run_zone,
+};
 use serde::{Deserialize, Serialize, de::DeserializeOwned};
 use tracing::{error, info, warn};
 
@@ -253,6 +256,8 @@ impl Shared {
 pub struct Store {
     cfg: Config,
     pub server_id: u64,
+    /// Never sent, never logged. The server's key and those of its worlds come from it.
+    secret: [u8; 32],
     shared: Arc<Shared>,
     writer: Mutex<Option<std::thread::JoinHandle<()>>>,
     /// Codes of the worlds that have a folder (or are about to).
@@ -266,6 +271,8 @@ pub struct Store {
 #[serde(default)]
 struct ServerFile {
     server_id: u64,
+    /// 64 hex digits; empty in a file from before there were keys.
+    secret: String,
 }
 
 /// Every file is an object with its version first.
@@ -342,8 +349,8 @@ impl Store {
             Err(std::fs::TryLockError::Error(e)) => warn!("can't lock the data folder: {e}"),
         }
         let path = dir.join("server.json");
-        let server_id = match disk::read(&path, from_json::<ServerFile>) {
-            Ok((f, _)) if f.server_id != 0 => f.server_id,
+        let mut file = match disk::read(&path, from_json::<ServerFile>) {
+            Ok((f, _)) => f,
             Err(ReadError::Io(e)) => {
                 return Err(e).with_context(|| format!("can't read {}", path.display()));
             }
@@ -353,10 +360,23 @@ impl Store {
                     dir.display()
                 )
             }
-            _ => random_id(),
+            Err(ReadError::Missing | ReadError::Broken(_)) => ServerFile::default(),
+        };
+        if file.server_id == 0 {
+            file.server_id = random_id();
+        }
+        let server_id = file.server_id;
+        let secret = match coop_protocol::secure::from_hex(&file.secret) {
+            Some(s) => s,
+            None => {
+                let mut s = [0; 32];
+                getrandom::fill(&mut s)?;
+                file.secret = coop_protocol::secure::to_hex(&s);
+                s
+            }
         };
         // (Written every time: it tells at once whether the folder takes files.)
-        disk::write(&path, &to_json(&ServerFile { server_id })?)
+        disk::write_private(&path, &to_json(&file)?)
             .with_context(|| format!("can't write to the data folder {}", dir.display()))?;
         let mut worlds = HashSet::new();
         for e in std::fs::read_dir(dir.join("worlds"))?.flatten() {
@@ -377,6 +397,7 @@ impl Store {
         })?;
         Ok(Self {
             server_id,
+            secret,
             shared,
             writer: Mutex::new(Some(writer)),
             worlds: Mutex::new(worlds),
@@ -384,6 +405,11 @@ impl Store {
             _lock: lock,
             cfg,
         })
+    }
+
+    /// Proves to whoever is at the other end of a connection which server this is.
+    pub fn sign(&self, t: &Transcript) -> Signed {
+        HostKey::of_server(&self.secret).sign(Role::Server, t)
     }
 
     /// Who hears about finished writes (from the writer's thread).
@@ -400,7 +426,7 @@ impl Store {
     pub fn load(&self, code: &str) -> Result<Loaded, NotKept> {
         let dir = self.world_dir(code);
         let mut new = false;
-        let core = match disk::read(&FileId::Core.path(&dir), from_json::<Core>) {
+        let mut core = match disk::read(&FileId::Core.path(&dir), from_json::<Core>) {
             Ok((mut core, _)) => {
                 if core.code != code {
                     warn!(world = code, was = %core.code, "world was renamed: its players are strangers to it");
@@ -445,6 +471,9 @@ impl Store {
                 return Err(NotKept::Unreadable);
             }
         };
+        let old_without_key = core.key.is_none() && !new;
+        core.key
+            .get_or_insert_with(|| HostKey::of_world(&self.secret, core.world_id));
         let mut out = Loaded {
             core,
             new,
@@ -493,6 +522,11 @@ impl Store {
                 }
                 Err(e) => error!(file = %path.display(), "room unreadable: {e:?}"),
             }
+        }
+        if old_without_key {
+            info!(world = code, "this world has a key now");
+            let doc = Doc::Core(Arc::new(out.core.clone()));
+            self.write(code, FileId::Core, doc, self.next_seq());
         }
         Ok(out)
     }
@@ -664,7 +698,7 @@ fn write_all(shared: &Shared, dir: &Path) {
             match &job.doc {
                 Doc::Core(c) => to_json(&**c)
                     .map_err(Into::into)
-                    .and_then(|b| disk::write(&path, &b)),
+                    .and_then(|b| disk::write_private(&path, &b)),
                 Doc::Zone(z) => to_json(&**z)
                     .map_err(Into::into)
                     .and_then(|b| disk::write(&path, &b)),

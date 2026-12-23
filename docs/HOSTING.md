@@ -56,10 +56,15 @@ Each world is a folder `worlds/w-<code>/` of plain JSON files (a few hundred KB 
 players store a lot):
 
 - **Back up**: copy the data folder, at any time (every file is always whole). To have all files
-  of the same moment, stop the server first.
+  of the same moment, stop the server first. The copy holds private keys: whoever has it can pass for your
+  worlds, so keep it to yourself. (On Linux and macOS only the server's own user, or root, can read
+  `server.json` and the `core.json` files.)
 - **Restore or move** a world: stop the server, copy its `w-<code>` folder into the other data
   folder's `worlds/`, start. Its code must stay the same: players' keys are made for it, under another
-  code nobody would be recognised.
+  code nobody would be recognised. The world's key is in the folder, so players' games know it again. A copy
+  from before worlds had keys (no `"key"` in its `core.json`) gets its key from the `server.json` beside it:
+  put it back into the data folder it came from, or let `server.json` move with it. Otherwise the games of players who
+  have been in it since take it for another world.
 - **Going back** to an older copy also takes back what players put into or took out of the world
   since: something may exist twice or be gone.
 - **Delete**: stop the server, delete the folder. Nothing is ever deleted by itself unless you

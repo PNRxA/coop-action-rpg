@@ -11,6 +11,7 @@ pub mod codec;
 pub mod items;
 pub mod market;
 pub mod messages;
+pub mod secure;
 pub mod store;
 
 pub use appearance::{
@@ -27,6 +28,7 @@ pub use messages::{
 };
 
 pub use market::{ChestAct, ChestLine, MarketListing, MarketNews, MarketSale, MarketView};
+pub use secure::{Binding, HostKey, HostProof, HostPublic, Transcript};
 pub use store::{
     Delivery, Goods, Held, Identity, KnownPlayer, Place, PlayerKey, PlayerPublic, Proof, PublicId,
     StoreAnswer, StoreInfo, StoreOp, StoreRefusal, StoreReq, StoreState, WorldPage, WorldPassword,

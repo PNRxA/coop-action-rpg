@@ -19,8 +19,9 @@ use std::net::SocketAddr;
 use std::sync::Arc;
 use std::time::Duration;
 
+use coop_protocol::secure::{self, Seal};
 use coop_protocol::{
-    ClientMsg, PROTOCOL_VERSION, RejectReason, ServerMsg, decode, encode, hello_version,
+    Binding, ClientMsg, PROTOCOL_VERSION, RejectReason, ServerMsg, decode, encode, hello_version,
     normalize_player_name, normalize_world_code,
 };
 use futures_util::{SinkExt, StreamExt};
@@ -126,6 +127,20 @@ pub async fn serve_stored(
     limits: Limits,
     store: Option<store::Store>,
 ) -> anyhow::Result<()> {
+    serve_bound(listener, shutdown, limits, store, Binding::none()).await
+}
+
+/// [`serve_stored`] for a listener that players reach in a way of its own (a tunnel): only a
+/// client that names exactly `binding` as its way gets in. The others take only those who came by
+/// address ([`Binding::none`]).
+pub async fn serve_bound(
+    listener: TcpListener,
+    shutdown: impl Future<Output = ()>,
+    limits: Limits,
+    store: Option<store::Store>,
+    binding: Binding,
+) -> anyhow::Result<()> {
+    let binding = Arc::new(binding);
     let store = store.map(Arc::new);
     let hub = Arc::new(Hub::new(store.clone()));
     if let Some(store) = &store {
@@ -162,9 +177,10 @@ pub async fn serve_stored(
                 };
                 let hub = hub.clone();
                 let stop = stop_rx.clone();
+                let binding = binding.clone();
                 tasks.spawn(async move {
                     let _slot = slot;
-                    if let Err(e) = handle_connection(hub, stream, peer, stop).await {
+                    if let Err(e) = handle_connection(hub, stream, peer, stop, &binding).await {
                         debug!(%peer, "connection ended with error: {e:#}");
                     }
                 });
@@ -279,12 +295,17 @@ fn encode_server(msg: &ServerMsg) -> Option<Vec<u8>> {
     }
 }
 
-/// Says why, and closes.
+/// Says why, and closes. (`seal`: once the handshake is through, this has a tag too.)
 async fn reject(
     sink: &mut (impl futures_util::Sink<Message, Error = tokio_tungstenite::tungstenite::Error> + Unpin),
+    seal: Option<&mut Seal>,
     why: RejectReason,
 ) -> anyhow::Result<()> {
     if let Some(b) = encode_server(&ServerMsg::Rejected(why)) {
+        let b = match seal {
+            Some(s) => s.seal(&b),
+            None => b,
+        };
         sink.send(Message::Binary(b.into())).await?;
     }
     sink.close().await.ok();
@@ -296,6 +317,7 @@ async fn handle_connection(
     stream: TcpStream,
     peer: SocketAddr,
     mut stop: watch::Receiver<bool>,
+    binding: &Binding,
 ) -> anyhow::Result<()> {
     stream.set_nodelay(true)?;
     let head = tokio::time::timeout(HELLO_TIMEOUT, peek_head(&stream)).await??;
@@ -332,7 +354,7 @@ async fn handle_connection(
                 // player should read that, not "connection lost".
                 Message::Binary(bytes) => match hello_version(&bytes) {
                     Some(v) if v != announced_version() => return Ok(Some(Err(v))),
-                    _ => return Ok(Some(Ok(decode::<ClientMsg>(&bytes)?))),
+                    _ => return Ok(Some(Ok((decode::<ClientMsg>(&bytes)?, bytes)))),
                 },
                 Message::Close(_) => return Ok(None),
                 _ => continue,
@@ -342,12 +364,12 @@ async fn handle_connection(
     })
     .await??;
 
-    let hello = match hello {
+    let (hello, hello_frame) = match hello {
         Some(Ok(m)) => m,
         Some(Err(version)) => {
             info!(%peer, version, "rejected: protocol version mismatch");
             let server = announced_version();
-            return reject(&mut sink, RejectReason::VersionMismatch { server }).await;
+            return reject(&mut sink, None, RejectReason::VersionMismatch { server }).await;
         }
         None => return Ok(()),
     };
@@ -359,15 +381,23 @@ async fn handle_connection(
         ..
     } = hello
     else {
-        return reject(&mut sink, RejectReason::NotJoined).await;
+        return reject(&mut sink, None, RejectReason::NotJoined).await;
     };
+    if !binding.accepts(&who.binding) {
+        info!(%peer, theirs = ?who.binding, "rejected: not the way into this server");
+        return reject(&mut sink, None, RejectReason::WrongWay).await;
+    }
+    // (From here on `coop_protocol::secure` says what happens and why.)
+    let mut channel = None;
     if let Some(key) = &who.key {
         // Is it theirs? (A key alone could be another's, heard at another server.)
-        let mut nonce = [0u8; 32];
-        getrandom::fill(&mut nonce)?;
-        if let Some(b) = encode_server(&ServerMsg::Prove { nonce }) {
-            sink.send(Message::Binary(b.into())).await?;
+        if who.session == [0; 32] {
+            info!(%peer, "rejected: a key without one for the connection");
+            return reject(&mut sink, None, RejectReason::NotJoined).await;
         }
+        let asking = secure::Asking::new()?;
+        sink.send(Message::Binary(asking.prove().to_vec().into()))
+            .await?;
         let answer = tokio::time::timeout(HELLO_TIMEOUT, async {
             while let Some(frame) = source.next().await {
                 if let Message::Binary(b) = frame? {
@@ -377,12 +407,19 @@ async fn handle_connection(
             Ok::<_, anyhow::Error>(None)
         })
         .await??;
-        let code = normalize_world_code(&world);
-        if !matches!(answer, Some(ClientMsg::Proof(p)) if key.proves(&nonce, &code, &p)) {
+        let Some(mut ch) = asking.agree(&hello_frame, &who.session) else {
+            info!(%peer, "rejected: no usable key for the connection");
+            return reject(&mut sink, None, RejectReason::NotJoined).await;
+        };
+        if !matches!(answer, Some(ClientMsg::Proof(p)) if key.proves(&ch.transcript, &p)) {
             info!(%peer, "rejected: no proof of the key");
-            return reject(&mut sink, RejectReason::NotJoined).await;
+            return reject(&mut sink, Some(&mut ch.seal), RejectReason::NotJoined).await;
         }
+        channel = Some(ch);
     }
+    drop(hello_frame);
+    let transcript = channel.as_ref().map(|c| c.transcript);
+    let (mut seal, mut open) = channel.map(|c| (c.seal, c.open)).unzip();
     appearance.sanitize();
     let outbox = Arc::new(Outbox::default());
     let world = normalize_world_code(&world);
@@ -414,7 +451,7 @@ async fn handle_connection(
             Ok(c) => c,
             Err(given) => {
                 info!(%peer, %world, given, "rejected: password");
-                return reject(&mut sink, RejectReason::Password { given }).await;
+                return reject(&mut sink, seal.as_mut(), RejectReason::Password { given }).await;
             }
         };
         let newcomer = hub::Newcomer {
@@ -422,6 +459,7 @@ async fn handle_connection(
             appearance: appearance.clone(),
             key_hash,
             character: who.character,
+            transcript,
         };
         match hub.join(
             &world,
@@ -448,6 +486,11 @@ async fn handle_connection(
         loop {
             let open = writer_outbox.drain_into(&mut batch).await;
             for bytes in batch.drain(..) {
+                // (Here and not earlier: one frame goes to many, each with keys of their own.)
+                let bytes = match &mut seal {
+                    Some(s) => s.seal(&bytes).into(),
+                    None => bytes,
+                };
                 if sink.feed(Message::Binary(bytes)).await.is_err() {
                     return;
                 }
@@ -473,7 +516,20 @@ async fn handle_connection(
                 Message::Close(_) => break,
                 _ => continue,
             };
-            let msg = match decode::<ClientMsg>(&bytes) {
+            let bytes = match &mut open {
+                Some(o) => {
+                    let Some(b) = o.open(&bytes) else {
+                        warn!(
+                            player = id.0,
+                            "a frame that isn't the player's; disconnecting"
+                        );
+                        break;
+                    };
+                    b
+                }
+                None => &bytes[..],
+            };
+            let msg = match decode::<ClientMsg>(bytes) {
                 Ok(m) => m,
                 Err(e) => {
                     bad += 1;

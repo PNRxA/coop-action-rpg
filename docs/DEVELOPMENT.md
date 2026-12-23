@@ -227,6 +227,9 @@ Challenges log `[challenge] ...`: `session` (day, glints, what is owed), `rolled
 another character), `held` (the account can't be written), `bought`, `not bought`. Slots read
 `daily <day>/<index>` or `weekly <week>/<index>`. Smoke stages: `challenges-*`.
 
+A test client that joins with a key uses `coop_protocol::secure::Joining` and tags its frames (see
+`crates/server/examples/soak.rs`); one without a key needs neither.
+
 Save compatibility: `cargo test -p coop-client --test save_compat` loads the golden saves of
 six older builds (`crates/client/tests/fixtures/saves/`, how they were made in its README).
 

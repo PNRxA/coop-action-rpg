@@ -12,6 +12,7 @@ use std::sync::mpsc;
 use std::thread;
 use std::time::{Duration, Instant};
 
+use coop_protocol::secure::{Channel, Joining, checked};
 use coop_protocol::{ClientMsg, EntityState, PlayerKey, PlayerState, ServerMsg, decode, encode};
 use futures_util::{SinkExt, StreamExt};
 use tokio::sync::{mpsc as tmpsc, watch};
@@ -91,7 +92,7 @@ pub fn conditions() -> Conditions {
 
 /// A message on its way out, held back by the simulation.
 enum Outgoing {
-    Msg(ClientMsg),
+    Msg(Box<ClientMsg>),
     State(PlayerState),
     Entities(Vec<EntityState>),
 }
@@ -170,7 +171,9 @@ impl NetClient {
     }
 
     /// [`Self::connect`] with the private half of the key in `hello`, to prove it is ours. It
-    /// stays in the network thread.
+    /// stays in the network thread, which also adds the key for the connection to the `Hello`,
+    /// tags and checks every frame (`coop_protocol::secure`), and hands on a `Welcome::proof`
+    /// only if it holds: whoever reads one can believe it.
     pub fn connect_as(url: String, hello: ClientMsg, key: Option<PlayerKey>) -> Self {
         let url = server_url(&url);
         let (reliable_tx, reliable_rx) = tmpsc::unbounded_channel();
@@ -226,7 +229,7 @@ impl NetClient {
 
     /// Queues a reliable message.
     pub fn send(&self, msg: ClientMsg) {
-        self.outgoing(Class::Reliable, Outgoing::Msg(msg));
+        self.outgoing(Class::Reliable, Outgoing::Msg(Box::new(msg)));
     }
 
     /// Publishes own state (latest-wins).
@@ -253,14 +256,14 @@ impl NetClient {
     fn hand_over(&self, out: Outgoing) {
         match out {
             Outgoing::Msg(m) => {
-                if matches!(m, ClientMsg::SetZone { .. }) {
+                if matches!(*m, ClientMsg::SetZone { .. }) {
                     // What was said last of the old zone and is not sent yet never is: sent after
                     // this, the server would take it for the new one (where we stand, and the
                     // health of its foes).
                     let _ = self.state.send(None);
                     let _ = self.entities.send(None);
                 }
-                let _ = self.reliable.send(m);
+                let _ = self.reliable.send(*m);
             }
             Outgoing::State(s) => {
                 let _ = self.state.send(Some(s));
@@ -387,32 +390,42 @@ async fn run(
     };
     let (mut sink, mut source) = ws.split();
 
+    let mut channel: Option<Channel> = None;
+
+    macro_rules! send_frame {
+        ($bytes:expr) => {
+            if let Err(e) = sink.send(Message::Binary($bytes.into())).await {
+                return format!("send failed: {e}");
+            }
+        };
+    }
     macro_rules! send {
         ($msg:expr) => {
             match encode(&$msg) {
-                Ok(b) => {
-                    traffic::add(&traffic::BYTES_OUT, &traffic::MSGS_OUT, b.len());
-                    if let Err(e) = sink.send(Message::Binary(b.into())).await {
-                        return format!("send failed: {e}");
+                Ok(mut b) => {
+                    if let Some(c) = &mut channel {
+                        b = c.seal.seal(&b);
                     }
+                    traffic::add(&traffic::BYTES_OUT, &traffic::MSGS_OUT, b.len());
+                    send_frame!(b);
                 }
                 Err(e) => return format!("encode failed: {e}"),
             }
         };
     }
 
-    let code = match &hello {
-        ClientMsg::Hello { world, .. } => coop_protocol::normalize_world_code(world),
-        _ => String::new(),
-    };
-    send!(hello);
     if let Some(key) = key {
+        let joining = match Joining::new(hello, key) {
+            Ok(j) => j,
+            Err(e) => return format!("can't join: {e}"),
+        };
+        send_frame!(joining.hello().to_vec());
         // The server asks for the proof before anything else; until it has it we send nothing.
         // (Or it refuses us at once.)
         let first = tokio::time::timeout(CONNECT_TIMEOUT, async {
             loop {
                 match source.next().await {
-                    Some(Ok(Message::Binary(b))) => return Ok(decode::<ServerMsg>(&b)),
+                    Some(Ok(Message::Binary(b))) => return Ok((decode::<ServerMsg>(&b), b)),
                     Some(Ok(Message::Close(_))) | None => {
                         return Err("server closed the connection".to_owned());
                     }
@@ -422,19 +435,28 @@ async fn run(
             }
         });
         match first.await {
-            Ok(Ok(Ok(ServerMsg::Prove { nonce }))) => {
-                send!(ClientMsg::Proof(key.prove(&nonce, &code)));
-            }
-            Ok(Ok(Ok(msg))) => {
-                if events.send(NetEvent::Message(msg)).is_err() {
+            Ok(Ok((Ok(ServerMsg::Prove { .. }), frame))) => match joining.answer(&frame) {
+                Ok((proof, c)) => {
+                    send_frame!(proof);
+                    channel = Some(c);
+                }
+                Err(e) => return format!("protocol error: {e}"),
+            },
+            // (A refusal; or a welcome from a server that doesn't care who we are: then it
+            // proves nothing either.)
+            Ok(Ok((Ok(msg), _))) => {
+                if events.send(NetEvent::Message(checked(msg, None))).is_err() {
                     return "client dropped".into();
                 }
             }
-            Ok(Ok(Err(e))) => return format!("protocol error: {e}"),
+            Ok(Ok((Err(e), _))) => return format!("protocol error: {e}"),
             Ok(Err(why)) => return why,
             Err(_) => return "the server timed out".into(),
         }
+    } else {
+        send!(hello);
     }
+    let transcript = channel.as_ref().map(|c| c.transcript);
     let mut pinged: Option<Instant> = None;
     let mut answered = false;
 
@@ -459,13 +481,21 @@ async fn run(
                 };
                 answered = true;
                 traffic::add(&traffic::BYTES_IN, &traffic::MSGS_IN, bytes.len());
-                match decode::<ServerMsg>(&bytes) {
+                let bytes = match &mut channel {
+                    Some(c) => match c.open.open(&bytes) {
+                        Some(b) => b,
+                        None => return "connection closed: a message was changed on the way".into(),
+                    },
+                    None => &bytes[..],
+                };
+                match decode::<ServerMsg>(bytes) {
                     Ok(ServerMsg::Bundle { frames }) => {
                         // Bundled snapshots (v13): each frame is a message of its own.
                         for f in frames {
                             match decode::<ServerMsg>(&f) {
                                 Ok(ServerMsg::Bundle { .. }) => {}
                                 Ok(msg) => {
+                                    let msg = checked(msg, transcript.as_ref());
                                     if events.send(NetEvent::Message(msg)).is_err() {
                                         return "client dropped".into();
                                     }
@@ -475,7 +505,7 @@ async fn run(
                         }
                     }
                     Ok(msg) => {
-                        if events.send(arrived(msg)).is_err() {
+                        if events.send(arrived(checked(msg, transcript.as_ref()))).is_err() {
                             return "client dropped".into();
                         }
                     }
@@ -636,9 +666,11 @@ mod tests {
         };
         c.hand_over(Outgoing::State(PlayerState::default()));
         c.hand_over(Outgoing::Entities(Vec::new()));
-        c.hand_over(Outgoing::Msg(ClientMsg::Clock { sent: 1.0 }));
+        c.hand_over(Outgoing::Msg(Box::new(ClientMsg::Clock { sent: 1.0 })));
         assert!(state_rx.borrow().is_some() && entities_rx.borrow().is_some());
-        c.hand_over(Outgoing::Msg(ClientMsg::SetZone { zone: "a".into() }));
+        c.hand_over(Outgoing::Msg(Box::new(ClientMsg::SetZone {
+            zone: "a".into(),
+        })));
         assert!(state_rx.borrow().is_none() && entities_rx.borrow().is_none());
         c.hand_over(Outgoing::State(PlayerState::default()));
         assert!(state_rx.borrow().is_some(), "the new zone's are");

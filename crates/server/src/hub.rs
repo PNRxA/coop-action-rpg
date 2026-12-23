@@ -24,6 +24,7 @@ use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
+use coop_protocol::secure::{HostProof, Role, Transcript};
 use coop_protocol::{
     Appearance, ClientMsg, EnemyAi, EntityId, EntityState, GameEvent, LodgingLayout, MarketSale,
     PartyMember, Place, PlayerId, PlayerInfo, PublicId, ServerMsg, StoreInfo, StoreReq, StoreState,
@@ -662,6 +663,8 @@ pub(crate) struct Newcomer {
     /// Hash of the player's key, if they sent one.
     pub key_hash: Option<[u8; 32]>,
     pub character: u64,
+    /// The connection their key was proven for: server and world sign it too.
+    pub transcript: Option<Transcript>,
 }
 
 /// Why a join didn't happen.
@@ -746,6 +749,18 @@ impl Hub {
                 ..Default::default()
             },
         }
+    }
+
+    /// What tells a player's client which server and world it is in.
+    fn host_proof(&self, world: &mut World, t: Option<&Transcript>) -> Option<Box<HostProof>> {
+        let (store, t) = (self.store()?, t?);
+        Some(Box::new(HostProof {
+            server: store.sign(t),
+            world: world
+                .kept()
+                .and_then(|k| k.core.key)
+                .map(|k| k.sign(Role::World, t)),
+        }))
     }
 
     /// Adds a player to `world` in the default zone `""`, queues the `Welcome` snapshot of that
@@ -863,6 +878,7 @@ impl Hub {
                     changed: false,
                 },
             );
+            let proof = self.host_proof(world, who.transcript.as_ref());
             let authority = *world
                 .zones
                 .entry(String::new())
@@ -878,6 +894,7 @@ impl Hub {
                 server_time: store::now(),
                 store: self.store_info(world),
                 who: who_here.player,
+                proof,
             });
             if let Some(b) = frame(&welcome) {
                 outbox.push_reliable(b);
