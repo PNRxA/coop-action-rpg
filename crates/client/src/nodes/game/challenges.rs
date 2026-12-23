@@ -303,7 +303,10 @@ impl Game {
             }
         }
         if let Some(a) = &mut self.chal.arrival {
-            a.left -= dt;
+            // (Until the zone has answered nobody can be seen there.)
+            if !s.zone.awaiting_welcome {
+                a.left -= dt;
+            }
             if a.left <= 0.0 || !s.remotes.is_empty() {
                 self.challenges_settle_arrival(&mut s);
             }
@@ -609,8 +612,9 @@ impl Game {
 
     /// A foe fell in our zone (`enc_kill_rewards`, once per death).
     pub(super) fn challenges_kill(&mut self, s: &mut Session, eid: EntityId) {
+        // (Not the skills' own record of fights: that one outlives a change of zone, where the
+        // foes are numbered anew.)
         let marks = self.chal.marks.remove(&eid);
-        let touched = s.skills.trainer.touched(eid.0).0;
         let Some(e) = s.enemies.get(&eid) else {
             return;
         };
@@ -626,7 +630,7 @@ impl Game {
                 elite: e.elite().is_elite(),
                 boss: e.is_boss(),
                 summoned: dev || (e.brain().summon_only && !event),
-                mine: touched || marks.is_some(),
+                mine: marks.is_some(),
                 by_ability: marks.as_ref().is_some_and(|m| m.ability),
                 styles: marks.map_or_else(Vec::new, |m| m.styles.into_iter().collect()),
             }

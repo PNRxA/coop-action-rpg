@@ -1011,6 +1011,7 @@ impl Game {
             let t = e.bind_mut().apply_state(now, st);
             let feet = e.bind().feet();
             if t.respawned {
+                self.challenges_unmark(Some(st.id));
                 audio::play_at(ev::ENEMY_SPAWNED, feet);
                 s.combat.fx.bind_mut().enemy_spawn(feet);
             }
