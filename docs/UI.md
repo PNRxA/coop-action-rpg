@@ -238,12 +238,13 @@ What a new screen, sound or effect owes to players who use the Access page ([SET
 screens (door, cart, room, ledger, edit mode, trophies, guest book); the quest tracker,
   quest banners and hint cards step aside while it is open), checks each and saves `DIR/<screen>.png` when there is a display.
   `--ui-tour-pad` uses gamepad prompts; `--ui-tour-scale=N` captures the whole N x window;
-  `--ui-tour-ui=125|150`, `--ui-tour-large-text` and `--ui-tour-contrast` run it at a UI scale,
-  with larger text, with high contrast (and log how many pieces reached the asked scale). The
+  `--ui-tour-ui=125|150`, `--ui-tour-large-text`, `--ui-tour-largest-text`, `--ui-tour-plain-font` and
+  `--ui-tour-contrast` run it at a UI scale, with larger text, with the smooth typeface, with high contrast (and log how many pieces reached the asked scale). The
   check measures text in each control's own units, so scaled pieces are checked as drawn.
   The smoke stage `ui-audit` (group `core`) runs it headless with key and pad prompts, at 125 %
-  and 150 %, with larger text, and with larger text + 150 % + high contrast, and fails on any
-  issue. Result: 0 issues in each of the six runs (122 screens each).
+  and 150 %, with larger text, with larger text + 150 % + high contrast, with the largest text, with the plain typeface, with
+  that and larger text, and with it, the largest text, 150 % and high contrast; it fails on any
+  issue. Result: 0 issues in each of the ten runs (122 screens each).
 - Input scripts can run the check with `check <name>`; any shot flag (`--party-shots`,
   `--skills-shot`, ...) runs it on each capture with `--ui-check`.
 - `scripts/ui_contrast.py <dir>` (colours read from `theme.rs`) measures text contrast on captures (median and worst
@@ -252,6 +253,8 @@ screens (door, cart, room, ledger, edit mode, trophies, guest book); the quest t
   the hint colour is missing or anywhere but in the right part of the view, and measures the card
   by itself (`[card]`). `--box=x,y,w,h` (in 640x360 units) measures one place, e.g. a bark. It matches exact colours, so art that
   happens to use one can show up as a false "below target": check flagged captures by eye.
+  `--smooth` is for captures with the plain typeface, `--expect=contrast` fails a screen that ignores
+  high contrast, `--colour=NAME:RRGGBB` measures an outline or the marker.
   Every screen of the tour at 100 % and 150 %, and with larger text + high contrast: 0 below target.
 
 Gallery (outside the repository): `coop-action-rpg-previews/ui/{before,after}/`.

@@ -111,10 +111,10 @@ impl DialogueBox {
         let mut name = label("", theme::FONT, theme::COL_ACCENT);
         theme::use_outline_font(&mut name);
         head.add_child(&name);
-        let role = label("", theme::FONT_SMALL, theme::COL_DIM);
+        let role = label("", theme::FONT_SMALL, theme::dim());
         head.add_child(&role);
         col.add_child(&head);
-        let mut text = label("", theme::FONT_SMALL, theme::COL_TEXT);
+        let mut text = label("", theme::FONT_SMALL, theme::text());
         // Settings -> Access -> Text size.
         theme::body_text(&mut text);
         text.set_autowrap_mode(godot::classes::text_server::AutowrapMode::WORD_SMART);
@@ -267,11 +267,7 @@ impl DialogueBox {
             let mut l = label(
                 &text,
                 theme::FONT_SMALL,
-                if on {
-                    theme::COL_ACCENT
-                } else {
-                    theme::COL_DIM
-                },
+                if on { theme::COL_ACCENT } else { theme::dim() },
             );
             l.set_autowrap_mode(godot::classes::text_server::AutowrapMode::WORD_SMART);
             l.set_custom_minimum_size(Vector2::new(w, 0.0));
@@ -293,9 +289,9 @@ impl DialogueBox {
             c.queue_free();
         }
         let text = if choosing { "Choose" } else { "Next" };
-        let row = glyphs::prompt_row("jump", text, theme::COL_DIM);
+        let row = glyphs::prompt_row("jump", text, theme::dim());
         self.hint.add_child(&row);
-        let row = glyphs::prompt_row("dash", "Leave", theme::COL_DIM);
+        let row = glyphs::prompt_row("dash", "Leave", theme::dim());
         self.hint.add_child(&row);
     }
 

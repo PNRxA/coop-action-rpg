@@ -75,7 +75,7 @@ impl SkillToasts {
         super::display::hang(&mut col.clone().upcast(), false);
         root.add_child(&col);
         // Under the HUD's progress bar (player frame at 2,2; bar at 36,24 inside it).
-        let mut current = outlined("", theme::COL_DIM);
+        let mut current = outlined("", theme::dim());
         current.set_position(Vector2::new(40.0, 30.0));
         current.set_size(Vector2::new(128.0, 10.0));
         current.add_theme_font_size_override("font_size", theme::FONT_SMALL);

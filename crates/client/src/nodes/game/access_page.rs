@@ -10,7 +10,7 @@ use godot::classes::control::{LayoutPreset, MouseFilter, SizeFlags};
 use godot::classes::text_server::AutowrapMode;
 use godot::classes::{
     AtlasTexture, Button, ColorRect, Control, Font, HBoxContainer, Label, Node2D, PanelContainer,
-    ScrollContainer, ShaderMaterial, Sprite2D, Texture2D, TextureRect, VBoxContainer,
+    ScrollContainer, Sprite2D, Texture2D, TextureRect, VBoxContainer,
 };
 use godot::global::HorizontalAlignment;
 use godot::prelude::*;
@@ -22,8 +22,8 @@ use crate::logic::access::{self, Group, Opt, PRESETS, Preset};
 use crate::logic::audio::ev;
 use crate::logic::bindings::{Bindings, Device, Layout};
 use crate::logic::prefs::Settings;
-use crate::logic::speech::Priority;
 use crate::nodes::appearance_rig::AppearanceRig;
+use crate::nodes::outline::{PlayerMarker, SpriteOutline};
 use crate::nodes::sheet_sprite::{ENEMIES_MANIFEST, PROPS_MANIFEST, SheetSprite};
 use crate::nodes::{audio, glyphs, prefs, speech, theme, ui};
 
@@ -240,7 +240,7 @@ impl Game {
         help.default
             .set_custom_minimum_size(Vector2::new(help_w, body_height("Default", help_w)));
         help.default
-            .add_theme_color_override("font_color", theme::COL_DIM);
+            .add_theme_color_override("font_color", theme::dim());
 
         let preview = access_preview(section, &self.character.effective_appearance(), &now);
         // (Not across the whole page: a value stands near its words.)
@@ -721,7 +721,7 @@ impl Scene {
         }
         let mut dim = ColorRect::new_alloc();
         dim.set_name("Dim");
-        dim.set_color(theme::alpha(theme::COL_SHADE, prefs::dim_background()));
+        dim.set_color(Color::from_rgba(0.0, 0.0, 0.0, prefs::dim_background()));
         dim.set_size(Vector2::new(PREVIEW_W, H));
         dim.set_mouse_filter(MouseFilter::IGNORE);
         root.add_child(&dim);
@@ -744,11 +744,13 @@ impl Scene {
             n.set_name(name);
             n.set_position(Vector2::new(x, FLOOR));
             root.add_child(&n);
-            if let Some(rgb) = outline.rgb() {
-                outlined(&n, rgb);
+            // (A figure of several sprites draws its own.)
+            if let Ok(s) = n.try_cast::<Sprite2D>() {
+                SpriteOutline::default().follow(&s, outline);
             }
         };
         let mut rig = AppearanceRig::new_alloc();
+        rig.bind_mut().outline = prefs::outline_me();
         rig.bind_mut().set_appearance(look);
         place("Player", rig.upcast(), 30.0, prefs::outline_me());
         for (name, sheet, key, anim, x, c) in [
@@ -782,53 +784,12 @@ impl Scene {
             }
         }
         if prefs::marker() {
-            let mut m = godot::classes::Polygon2D::new_alloc();
+            let mut m = PlayerMarker::preview();
             m.set_name("Marker");
-            let points: PackedVector2Array = [(-5.0, 0.0), (5.0, 0.0), (0.0, 6.0)]
-                .into_iter()
-                .map(|(x, y)| Vector2::new(x, y))
-                .collect();
-            m.set_polygon(&points);
-            m.set_color(theme::COL_ACCENT);
-            m.set_position(Vector2::new(30.0, 12.0));
+            m.set_position(Vector2::new(30.0, FLOOR - 40.0));
             root.add_child(&m);
         }
         Self { root }
-    }
-}
-
-/// A one-pixel line around every sprite under `n` (the preview only; STUB until the outline of
-/// the play world can be used here).
-fn outlined(n: &Gd<Node2D>, rgb: u32) {
-    let mut shader = godot::classes::Shader::new_gd();
-    shader.set_code(
-        "shader_type canvas_item;\n\
-         uniform vec4 line : source_color;\n\
-         void fragment() {\n\
-         vec2 p = TEXTURE_PIXEL_SIZE;\n\
-         float a = max(max(texture(TEXTURE, UV + vec2(p.x, 0.0)).a, texture(TEXTURE, UV - vec2(p.x, 0.0)).a),\n\
-         max(texture(TEXTURE, UV + vec2(0.0, p.y)).a, texture(TEXTURE, UV - vec2(0.0, p.y)).a));\n\
-         vec4 c = texture(TEXTURE, UV);\n\
-         COLOR = c.a > 0.5 ? c : vec4(line.rgb, step(0.5, a));\n\
-         }",
-    );
-    let mut m = ShaderMaterial::new_gd();
-    m.set_shader(&shader);
-    m.set_shader_parameter(
-        "line",
-        &Color::from_rgb(
-            (rgb >> 16) as f32 / 255.0,
-            (rgb >> 8 & 0xff) as f32 / 255.0,
-            (rgb & 0xff) as f32 / 255.0,
-        )
-        .to_variant(),
-    );
-    let mut stack: Vec<Gd<godot::classes::Node>> = vec![n.clone().upcast()];
-    while let Some(n) = stack.pop() {
-        stack.extend(n.get_children().iter_shared());
-        if let Ok(mut s) = n.try_cast::<Sprite2D>() {
-            s.set_material(&m);
-        }
     }
 }
 
@@ -907,11 +868,7 @@ impl Game {
             state.set_mouse_filter(MouseFilter::IGNORE);
             state.add_theme_color_override(
                 "font_color",
-                if on {
-                    theme::COL_ACCENT
-                } else {
-                    theme::COL_DIM
-                },
+                if on { theme::COL_ACCENT } else { theme::dim() },
             );
             b.add_child(&state);
             says.explains(&b.clone().upcast(), p.help, "");

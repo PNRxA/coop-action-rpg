@@ -128,6 +128,13 @@ impl PlayerMarker {
         m
     }
 
+    /// One that stays where it is put (the picture on the Access page).
+    pub fn preview() -> Gd<Self> {
+        let mut m = Self::new_alloc();
+        m.bind_mut().drawn = Some((prefs::outline_me().rgb().unwrap_or(0xffffff), false));
+        m
+    }
+
     /// Per frame. `view` is the middle of the picture.
     pub fn update(&mut self, feet: V2, view: V2, dt: f32) {
         let on = prefs::marker();

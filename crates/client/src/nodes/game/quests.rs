@@ -1033,7 +1033,7 @@ impl Game {
             (
                 self.character.name.clone(),
                 String::new(),
-                theme::COL_TEXT,
+                theme::text(),
                 String::new(),
             )
         } else {
@@ -1412,7 +1412,7 @@ impl Game {
                     godot_print!("[quest] delivered {item}x{n} to {npc}");
                     s.rpg
                         .hud
-                        .push(&format!("Handed over {name} x{n}"), theme::COL_DIM);
+                        .push(&format!("Handed over {name} x{n}"), theme::dim());
                 }
             }
         }

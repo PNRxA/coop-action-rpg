@@ -91,7 +91,7 @@ impl AbilityHud {
         plate.set_mouse_filter(MouseFilter::IGNORE);
         let mut text = Label::new_alloc();
         text.set_theme_type_variation("DimLabel");
-        text.add_theme_color_override("font_color", theme::COL_TEXT);
+        text.add_theme_color_override("font_color", theme::text());
         text.add_theme_stylebox_override("normal", &theme::name_strip(theme::COL_PIT));
         text.set_mouse_filter(MouseFilter::IGNORE);
         plate.add_child(&text);

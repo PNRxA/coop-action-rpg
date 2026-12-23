@@ -238,7 +238,7 @@ impl Game {
     /// Uses (drinks) the bag item at `slot`, applying its effect. Shares the potion cooldown.
     pub(super) fn use_bag_item(&mut self, s: &mut Session, slot: usize) -> bool {
         if s.rpg.potion_cd > 0.0 {
-            s.rpg.hud.push("Potion on cooldown", theme::COL_DIM);
+            s.rpg.hud.push("Potion on cooldown", theme::dim());
             return false;
         }
         let name = self

@@ -666,7 +666,7 @@ pub(super) fn panel_box_at(lines: &[(String, bool)], width: f32, pos: Vector2) -
             if *hl {
                 theme::COL_ACCENT
             } else {
-                theme::COL_TEXT
+                theme::text()
             },
         );
         l.set_autowrap_mode(godot::classes::text_server::AutowrapMode::WORD_SMART);
@@ -702,7 +702,7 @@ fn dim_last_line(root: &Gd<Control>) {
         .and_then(|l| l.try_cast::<Label>().ok());
     if let Some(mut l) = last {
         l.add_theme_font_size_override("font_size", theme::FONT_SMALL);
-        l.add_theme_color_override("font_color", theme::COL_DIM);
+        l.add_theme_color_override("font_color", theme::dim());
     }
 }
 

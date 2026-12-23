@@ -559,7 +559,7 @@ impl Game {
         left.add_child(&stage);
         let mut prow = hbox(2);
         let mut pp = button("<");
-        crate::nodes::speech::name(&mut pp, "Pose, previous");
+        crate::nodes::speech::name(&mut pp, "Previous pose");
         pp.signals()
             .pressed()
             .connect_other(&gd, |g: &mut Self| g.dressing_pose(-1));
@@ -578,7 +578,7 @@ impl Game {
         pl.set_horizontal_alignment(godot::global::HorizontalAlignment::CENTER);
         prow.add_child(&pl);
         let mut pn = button(">");
-        crate::nodes::speech::name(&mut pn, "Pose, next");
+        crate::nodes::speech::name(&mut pn, "Next pose");
         pn.signals()
             .pressed()
             .connect_other(&gd, |g: &mut Self| g.dressing_pose(1));
@@ -864,9 +864,9 @@ impl Game {
                 b.set_self_modulate(theme::TINT_LOCKED);
                 for (x, y, w, h, c) in [
                     (24.0, 23.0, 9.0, 10.0, theme::alpha(theme::COL_PIT, 0.9)),
-                    (26.0, 24.0, 1.0, 3.0, theme::COL_DIM),
-                    (30.0, 24.0, 1.0, 3.0, theme::COL_DIM),
-                    (26.0, 24.0, 5.0, 1.0, theme::COL_DIM),
+                    (26.0, 24.0, 1.0, 3.0, theme::dim()),
+                    (30.0, 24.0, 1.0, 3.0, theme::dim()),
+                    (26.0, 24.0, 5.0, 1.0, theme::dim()),
                     (25.0, 27.0, 7.0, 5.0, theme::bad()),
                 ] {
                     let mut r = ColorRect::new_alloc();
@@ -930,7 +930,7 @@ impl Game {
                 d.widgets.insert(DFocus::Buy, b.upcast());
             } else {
                 let mut l = small("Not in Pell's stock today.");
-                l.add_theme_color_override("font_color", theme::COL_DIM);
+                l.add_theme_color_override("font_color", theme::dim());
                 right.add_child(&l);
             }
         }
@@ -1123,7 +1123,7 @@ impl Game {
             };
             if !more.is_empty() {
                 let mut h = small(&more);
-                h.add_theme_color_override("font_color", theme::COL_DIM);
+                h.add_theme_color_override("font_color", theme::dim());
                 // (Clipped, the list was cut off mid-name at the right edge.)
                 h.set_autowrap_mode(godot::classes::text_server::AutowrapMode::WORD_SMART);
                 h.set_custom_minimum_size(Vector2::new(420.0, 0.0));
@@ -1152,7 +1152,7 @@ impl Game {
         );
         hint.set_autowrap_mode(godot::classes::text_server::AutowrapMode::WORD_SMART);
         hint.set_custom_minimum_size(Vector2::new(420.0, 0.0));
-        hint.add_theme_color_override("font_color", theme::COL_DIM);
+        hint.add_theme_color_override("font_color", theme::dim());
         mid.add_child(&hint);
     }
 
@@ -1221,7 +1221,7 @@ impl Game {
         mid.add_child(&label("Wishlist", "HeaderLabel"));
         if acct.wishlist.is_empty() {
             let mut h = small("Inspect another player and save their look here.");
-            h.add_theme_color_override("font_color", theme::COL_DIM);
+            h.add_theme_color_override("font_color", theme::dim());
             mid.add_child(&h);
         }
         let mut wl = hbox(2);

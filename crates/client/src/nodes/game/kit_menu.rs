@@ -72,7 +72,7 @@ pub(super) fn ability_lines(d: &AbilityDef, g: &Game) -> Vec<(String, Color)> {
             crate::logic::kit::ability::cooldown(d, &c, &relics),
             d.windup
         ),
-        theme::COL_DIM,
+        theme::dim(),
     ));
     if d.power > 0 {
         let per = crate::logic::kit::ability::ability_damage(d.power, p.attack, false);
@@ -121,10 +121,10 @@ pub(super) fn ability_lines(d: &AbilityDef, g: &Game) -> Vec<(String, Color)> {
     if d.kind.is_support() {
         out.push((
             format!("Reaches allies within {:.0} px", d.radius),
-            theme::COL_DIM,
+            theme::dim(),
         ));
     }
-    out.push((d.blurb.clone(), theme::COL_TEXT));
+    out.push((d.blurb.clone(), theme::text()));
     out
 }
 
@@ -289,7 +289,7 @@ impl Game {
                 Some(d) => ability_lines(d, self),
                 None => vec![(
                     format!("Slot {} is empty: pick a learned ability", i + 1),
-                    theme::COL_DIM,
+                    theme::dim(),
                 )],
             },
             Focus::KitLearned(n) => kit()
@@ -301,7 +301,7 @@ impl Game {
                 .unwrap_or_default(),
             Focus::KitWorn(i) => match c.kit.relics.get(i) {
                 Some(it) => item_lines(it, c.combat_level()),
-                None => vec![("An empty relic slot".to_owned(), theme::COL_DIM)],
+                None => vec![("An empty relic slot".to_owned(), theme::dim())],
             },
             Focus::KitBag(i) => c
                 .bag
@@ -312,7 +312,7 @@ impl Game {
         };
         // Always: the kit summary.
         let mend = &kit().mend;
-        out.push((String::new(), theme::COL_DIM));
+        out.push((String::new(), theme::dim()));
         out.push((
             format!(
                 "{} {}: {:.0} kindle, {:.1}s channel, heals {}%",
@@ -322,7 +322,7 @@ impl Game {
                 mend.channel,
                 mend.heal_pct
             ),
-            theme::COL_DIM,
+            theme::dim(),
         ));
         let wall = if c.has_wall_jump() {
             "Wall jump: yes".to_owned()
@@ -334,8 +334,8 @@ impl Game {
         } else {
             "Double jump: Vaulting tree or Updraft Plume".to_owned()
         };
-        out.push((wall, theme::COL_DIM));
-        out.push((dbl, theme::COL_DIM));
+        out.push((wall, theme::dim()));
+        out.push((dbl, theme::dim()));
         out
     }
 

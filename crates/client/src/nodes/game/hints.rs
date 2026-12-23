@@ -438,7 +438,7 @@ impl Game {
             let dev = prefs::prompt_device();
             let mut out = format!(
                 "[color=#{}]Current bindings ({}). Change them in Settings -> Controls.[/color]\n",
-                hex(theme::COL_DIM),
+                hex(theme::dim()),
                 match dev {
                     Device::Keyboard => "keyboard",
                     Device::Gamepad => "gamepad",

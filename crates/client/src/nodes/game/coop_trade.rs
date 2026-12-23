@@ -900,7 +900,7 @@ impl Game {
             col.add_child(&line(&format!("{name} wants to trade"), theme::COL_ACCENT));
             col.add_child(&line(
                 &super::coop::hint_line(&[("jump", "open the trade"), ("dash", "decline")]),
-                theme::COL_DIM,
+                theme::dim(),
             ));
             panel.add_child(&col);
             panel.set_position(Vector2::new(220.0, 40.0));
@@ -931,16 +931,16 @@ impl Game {
         } else {
             "They offer:"
         };
-        mine.add_child(&line(my_state, theme::COL_TEXT));
-        theirs.add_child(&line(their_state, theme::COL_TEXT));
+        mine.add_child(&line(my_state, theme::text()));
+        theirs.add_child(&line(their_state, theme::text()));
         for (_, it) in &t.mine {
-            mine.add_child(&line(&item_line(it), theme::COL_DIM));
+            mine.add_child(&line(&item_line(it), theme::dim()));
         }
-        mine.add_child(&line(&format!("{} coins", t.my_coins), theme::COL_DIM));
+        mine.add_child(&line(&format!("{} coins", t.my_coins), theme::dim()));
         for it in &t.theirs {
-            theirs.add_child(&line(&item_line(it), theme::COL_DIM));
+            theirs.add_child(&line(&item_line(it), theme::dim()));
         }
-        theirs.add_child(&line(&format!("{} coins", t.their_coins), theme::COL_DIM));
+        theirs.add_child(&line(&format!("{} coins", t.their_coins), theme::dim()));
         cols.add_child(&mine);
         cols.add_child(&theirs);
         col.add_child(&cols);
@@ -950,7 +950,7 @@ impl Game {
             if i == sel {
                 theme::COL_ACCENT
             } else {
-                theme::COL_TEXT
+                theme::text()
             }
         };
         let gd = self.to_gd();
@@ -1002,14 +1002,14 @@ impl Game {
                 super::coop::hint_line(&[("updown", "choose"), ("jump", "pick")]),
                 super::coop::hint_line(&[("leftright", "coins"), ("dash", "cancel")])
             ),
-            theme::COL_DIM,
+            theme::dim(),
         );
         hint.add_theme_font_size_override("font_size", theme::FONT_SMALL);
         hint.set_clip_text(false);
         hint.set_autowrap_mode(godot::classes::text_server::AutowrapMode::WORD_SMART);
         hint.set_custom_minimum_size(Vector2::new(w - 12.0, 0.0));
         col.add_child(&hint);
-        col.add_child(&line("Your bag (click or select to offer)", theme::COL_DIM));
+        col.add_child(&line("Your bag (click or select to offer)", theme::dim()));
         let bag: Vec<(usize, Item)> = self
             .character
             .bag

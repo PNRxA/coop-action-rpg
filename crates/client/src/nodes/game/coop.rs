@@ -477,7 +477,7 @@ impl Game {
             root.add_child(&l);
             labels.push(l);
         }
-        let mut hint = outlined("Ping", theme::COL_DIM);
+        let mut hint = outlined("Ping", theme::dim());
         hint.set_horizontal_alignment(godot::global::HorizontalAlignment::CENTER);
         hint.set_size(Vector2::new(40.0, 10.0));
         hint.set_position(c - Vector2::new(20.0, 5.0));
@@ -609,7 +609,7 @@ impl Game {
             }
         }
         while s.coop.marker_pool.len() < want.len() {
-            let mut l = outlined("", theme::COL_TEXT);
+            let mut l = outlined("", theme::text());
             l.set_horizontal_alignment(godot::global::HorizontalAlignment::CENTER);
             s.coop.markers.add_child(&l);
             s.coop.marker_pool.push(l);
@@ -763,7 +763,7 @@ impl Game {
             } else {
                 "Play online to see your party"
             });
-            l.add_theme_color_override("font_color", theme::COL_DIM);
+            l.add_theme_color_override("font_color", theme::dim());
             l.set_autowrap_mode(godot::classes::text_server::AutowrapMode::WORD_SMART);
             l.set_custom_minimum_size(Vector2::new(236.0, 0.0));
             col.add_child(&l);
@@ -832,7 +832,7 @@ impl Game {
             hint_line(&[("updown", "choose"), ("confirm", "go"), ("back", "close")])
         });
         hint.add_theme_font_size_override("font_size", theme::FONT_SMALL);
-        hint.add_theme_color_override("font_color", theme::COL_DIM);
+        hint.add_theme_color_override("font_color", theme::dim());
         hint.set_autowrap_mode(godot::classes::text_server::AutowrapMode::WORD_SMART);
         hint.set_custom_minimum_size(Vector2::new(254.0, 0.0));
         col.add_child(&hint);

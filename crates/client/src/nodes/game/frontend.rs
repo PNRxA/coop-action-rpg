@@ -208,7 +208,7 @@ impl Game {
             title.set_horizontal_alignment(HorizontalAlignment::CENTER);
             col.add_child(&title);
         }
-        let mut sub = outlined("a co-op descent", theme::COL_DIM, 8);
+        let mut sub = outlined("a co-op descent", theme::dim(), 8);
         sub.set_horizontal_alignment(HorizontalAlignment::CENTER);
         col.add_child(&sub);
 
@@ -253,7 +253,7 @@ impl Game {
                 env!("CARGO_PKG_VERSION"),
                 coop_protocol::PROTOCOL_VERSION
             ),
-            theme::COL_DIM,
+            theme::dim(),
             8,
         );
         ver.set_position(Vector2::new(640.0 - 4.0 - 160.0, 346.0));
@@ -330,7 +330,7 @@ impl Game {
                 if selected {
                     theme::COL_ACCENT
                 } else {
-                    theme::COL_TEXT
+                    theme::text()
                 },
                 10,
             );
@@ -348,7 +348,7 @@ impl Game {
                 }
                 d
             };
-            let mut dl = outlined(&detail, theme::COL_DIM, 8);
+            let mut dl = outlined(&detail, theme::dim(), 8);
             dl.set_mouse_filter(MouseFilter::IGNORE);
             inner.add_child(&dl);
             b.add_child(&inner);
@@ -396,7 +396,7 @@ impl Game {
         list.add_child(&new_b);
         let mut slots = outlined(
             &format!("{}/{MAX_SLOTS} slots", own.min(MAX_SLOTS)),
-            theme::COL_DIM,
+            theme::dim(),
             8,
         );
         slots.set_horizontal_alignment(HorizontalAlignment::CENTER);
@@ -432,7 +432,7 @@ impl Game {
                     .map(|t| format!("  \"{t}\""))
                     .unwrap_or_default()
             ),
-            theme::COL_TEXT,
+            theme::text(),
             10,
         ));
         let p = c.combat();
@@ -444,7 +444,7 @@ impl Game {
             format!("Coins {}   Bag {}/{}", c.coins, c.bag.used(), c.bag.len()),
             format!("Bosses defeated: {}", c.bosses_defeated.len()),
         ] {
-            info.add_child(&outlined(&line, theme::COL_DIM, 8));
+            info.add_child(&outlined(&line, theme::dim(), 8));
         }
         info.add_child(&outlined("Equipped", theme::COL_ACCENT, 10));
         let mut any = false;
@@ -461,7 +461,7 @@ impl Game {
             }
         }
         if !any {
-            info.add_child(&outlined("(nothing)", theme::COL_DIM, 8));
+            info.add_child(&outlined("(nothing)", theme::dim(), 8));
         }
         // The one a fresh install comes with: a new player shouldn't take it for the only choice.
         if !c.quests.started && c.name == "Wanderer" {
@@ -567,7 +567,7 @@ impl Game {
         let (shade, mut col) = Self::modal_frame("New character");
         col.add_child(&outlined(
             "Name (you can change the look next)",
-            theme::COL_DIM,
+            theme::dim(),
             8,
         ));
         let edit = ui::line_edit("", "name");
@@ -604,7 +604,7 @@ impl Game {
             |p| format!("{} (Combat {})", p.name, p.level),
         );
         let (shade, mut col) = Self::modal_frame("Delete character?");
-        col.add_child(&outlined(&what, theme::COL_TEXT, 10));
+        col.add_child(&outlined(&what, theme::text(), 10));
         col.add_child(&outlined(
             "Their level, gear and coins are lost for good.",
             theme::bad(),
@@ -724,7 +724,7 @@ impl Game {
         col.add_child(&row);
         let status = outlined(
             "Friends join with the same server and world code.",
-            theme::COL_DIM,
+            theme::dim(),
             8,
         );
         col.add_child(&status);

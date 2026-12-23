@@ -444,6 +444,20 @@ fn place_names(
     out
 }
 
+/// Every zone has its name, on or beside its own plate and without hiding half of another.
+fn names_hold(tags: &[Tag], zones: &[(String, String, Rect2)]) -> bool {
+    tags.len() == zones.len()
+        && tags.iter().all(|t| {
+            zones.iter().all(|(id, _, plate)| {
+                if *id == t.zone {
+                    touches(t.rect, *plate)
+                } else {
+                    overlap(t.rect, *plate) < 0.5 * plate.size.x * plate.size.y
+                }
+            })
+        })
+}
+
 /// The order to place names in: the zone we are in, then the smallest plates (they have the
 /// least room).
 fn by_need(zones: &mut [(String, String, Rect2)], current: &str) {
@@ -481,15 +495,21 @@ fn fit(text: &str, width: f32, measure: &dyn Fn(&str) -> f32) -> String {
 // ---------------------------------------------------------------------------------------------
 
 /// Text measures of the map's font (labels outside the tree can't tell their size yet).
-struct Type(Option<Gd<Font>>);
+struct Type(Option<Gd<Font>>, Option<i32>);
 
 impl Type {
     fn new() -> Self {
-        Self(theme::ui_theme().get_default_font())
+        Self(theme::ui_theme().get_default_font(), None)
+    }
+
+    /// The font of the zone names at size `n` (`theme::map_size`).
+    fn name(n: u8) -> Self {
+        let (font, px) = theme::map_font(n);
+        Self(font, Some(px))
     }
 
     fn size(&self, text: &str, font_size: i32) -> Vector2 {
-        let font_size = theme::font_px(font_size);
+        let font_size = self.1.unwrap_or_else(|| theme::font_px(font_size));
         let Some(f) = &self.0 else {
             // No font (missing assets): the fallback is about this wide.
             return Vector2::new(
@@ -610,14 +630,18 @@ fn draw_plate(parent: &mut Gd<Control>, z: &ZoneDef, r: Rect2, here: bool) {
 }
 
 /// The strip of a zone name.
-fn draw_tag(parent: &mut Gd<Control>, t: &Tag, here: bool) {
+fn draw_tag(parent: &mut Gd<Control>, t: &Tag, here: bool, size: u8) {
     let c = if here {
         theme::COL_ACCENT
     } else {
         theme::text()
     };
     let mut l = label(&t.text, t.rect, theme::FONT_SMALL, c);
-    l.set_theme_type_variation("MapLabel");
+    l.set_theme_type_variation(theme::map_type(size));
+    if size > 0 {
+        // (The type has the size of its own font.)
+        l.remove_theme_font_size_override("font_size");
+    }
     l.set_horizontal_alignment(HorizontalAlignment::CENTER);
     let art = if here { "tag_here" } else { "tag" };
     if !prefs::high_contrast()
@@ -927,13 +951,22 @@ pub fn build_in(
         .map(|z| (z.id.clone(), z.name.clone(), chart.plate(z)))
         .collect();
     by_need(&mut order, current);
-    let tags = place_names(&order, &taken, area, &|t| ty.tag(t));
+    // The largest letters with which every name still finds its place by its zone.
+    let mut names_at = theme::map_size();
+    let tags = loop {
+        let ty = Type::name(names_at);
+        let tags = place_names(&order, &taken, area, &|t| ty.tag(t));
+        if names_at == 0 || names_hold(&tags, &order) {
+            break tags;
+        }
+        names_at -= 1;
+    };
     let mut names = holder("Names");
     for t in &tags {
         if let Some(z) = order.iter().find(|z| z.0 == t.zone) {
             draw_leader(&mut sheet, t.rect, z.2);
         }
-        draw_tag(&mut names, t, t.zone == current);
+        draw_tag(&mut names, t, t.zone == current, names_at);
     }
     sheet.add_child(&names);
     sheet.add_child(&marks);
