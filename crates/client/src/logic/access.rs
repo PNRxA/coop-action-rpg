@@ -458,7 +458,7 @@ pub const OPTIONS: &[Opt] = &[
     hold!(
         "ability_mod",
         "Ability modifier",
-        "Gamepad: tap the modifier, then the ability's button. No need to hold both.",
+        "Gamepad: tap the modifier, then the ability's button. On an instrument, a tap of Sharp or an octave stays on until the next.",
         ability_mod
     ),
     hold!(

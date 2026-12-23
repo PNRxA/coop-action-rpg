@@ -828,6 +828,8 @@ pub enum Prompt {
     ViaMap(Bind, Bind),
     /// The first opens the emote wheel, the second does it there.
     ViaWheel(Bind, Bind),
+    /// It is in the pause menu, which this opens.
+    ViaPause(Bind),
     /// The right stick aims by itself (`nodes/game/ranged.rs`).
     RightStick,
     /// Nothing does it on this device.
@@ -842,6 +844,7 @@ impl Prompt {
             Prompt::Hold(a, b) => format!("[{}+{}]", a.label(), b.label()),
             Prompt::ViaMap(a, b) => format!("[{} map, then {}]", a.label(), b.label()),
             Prompt::ViaWheel(a, b) => format!("[{} wheel, then {}]", a.label(), b.label()),
+            Prompt::ViaPause(b) => format!("[{} menu]", b.label()),
             Prompt::RightStick => "[right stick]".to_owned(),
             Prompt::None => "-".to_owned(),
         }
@@ -902,10 +905,27 @@ impl Bindings {
         {
             return Prompt::ViaWheel(wheel, then);
         }
+        // (No wheel on one half of a gamepad: `game/pause.rs` has a row for it.)
+        if action == "instrument"
+            && let Some(b) = self.prompt("menu", device)
+        {
+            return Prompt::ViaPause(b);
+        }
         if action == "aim" && !self.right_stick_moves() {
             return Prompt::RightStick;
         }
         Prompt::None
+    }
+
+    /// What puts an instrument away: the pause menu's input, unless it is a note.
+    /// (Esc and Start do it as well.)
+    pub fn music_away(&self, device: Device) -> Bind {
+        self.prompt("menu", device)
+            .filter(|b| self.owner(*b, Set::Music).is_none())
+            .unwrap_or(match device {
+                Device::Keyboard => Bind::key(keys::ESCAPE),
+                Device::Gamepad => Bind::button(pad::START),
+            })
     }
 
     /// The gamepad input that does `action` while the ability modifier is on (never the modifier
@@ -921,7 +941,7 @@ impl Bindings {
     pub fn pad_half(&self) -> Option<Layout> {
         [Layout::LeftPad, Layout::RightPad].into_iter().find(|l| {
             (self.map.iter())
-                // (Notes need both hands.)
+                // (Notes are never needed in a menu.)
                 .filter(|(id, _)| set_of(id) == Set::Play)
                 .flat_map(|(_, b)| b.pad.iter().flatten().chain(&b.layer))
                 .all(|b| l.on_half(*b))
@@ -1392,6 +1412,28 @@ const LEFT_HAND: &[Row] = &[
     ("menu", &[Bind::key(keys::ESCAPE)], None),
     ("dev_menu", &[Bind::key(keys::F1)], None),
     ("dev_console", &[Bind::key(keys::QUOTE_LEFT)], None),
+    ("instrument", &[k('B')], None),
+    // Five neighbours a row: the five notes of the easy scale.
+    ("note_1", &[k('Z')], None),
+    ("note_2", &[k('X')], None),
+    ("note_3", &[k('C')], None),
+    ("note_4", &[k('V')], None),
+    ("note_5", &[k('B')], None),
+    ("note_8", &[k('A')], None),
+    ("note_9", &[k('S')], None),
+    ("note_10", &[k('D')], None),
+    ("note_11", &[k('F')], None),
+    ("note_12", &[k('G')], None),
+    ("note_15", &[k('Q')], None),
+    ("note_16", &[k('W')], None),
+    ("note_17", &[k('E')], None),
+    ("note_18", &[k('R')], None),
+    ("note_19", &[k('T')], None),
+    ("music_sharp", &[Bind::key(keys::SPACE)], None),
+    ("music_scale", &[k('1')], None),
+    ("music_beat", &[k('2')], None),
+    ("music_book", &[k('3'), Bind::key(keys::TAB)], None),
+    ("music_record", &[k('4')], None),
 ];
 
 /// No right Shift: a key's place alone doesn't tell the two apart. The number pad is a second way
@@ -1427,6 +1469,27 @@ const RIGHT_HAND: &[Row] = &[
     ),
     ("dev_menu", &[Bind::key(keys::F12)], None),
     ("dev_console", &[], None),
+    ("instrument", &[k('N')], None),
+    ("note_1", &[k('N')], None),
+    ("note_2", &[k('M')], None),
+    ("note_3", &[k(',')], None),
+    ("note_4", &[k('.')], None),
+    ("note_5", &[k('/')], None),
+    ("note_8", &[k('H')], None),
+    ("note_9", &[k('J')], None),
+    ("note_10", &[k('K')], None),
+    ("note_11", &[k('L')], None),
+    ("note_12", &[k(';')], None),
+    ("note_15", &[k('Y')], None),
+    ("note_16", &[k('U')], None),
+    ("note_17", &[k('I')], None),
+    ("note_18", &[k('O')], None),
+    ("note_19", &[k('P')], None),
+    ("music_sharp", &[k('\'')], None),
+    ("music_scale", &[k('[')], None),
+    ("music_beat", &[k(']')], None),
+    ("music_book", &[k('\\')], None),
+    ("music_record", &[k('=')], None),
 ];
 
 /// Eight buttons are too few: a press of the stick is the modifier, and each of the other seven
@@ -1451,6 +1514,18 @@ const LEFT_PAD: &[Row] = &[
     ("ping", &[], Some(b(pad::LB))),
     ("world_map", &[], Some(Bind::axis(pad::LT, true))),
     ("inventory", &[], Some(b(pad::BACK))),
+    // Six notes upwards; the stick does the rest. (An instrument comes out of the pause menu.)
+    ("note_pad_1", &[b(pad::DDOWN)], None),
+    ("note_pad_2", &[b(pad::DLEFT)], None),
+    ("note_pad_3", &[b(pad::DUP)], None),
+    ("note_pad_4", &[b(pad::DRIGHT)], None),
+    ("note_pad_5", &[b(pad::LB)], None),
+    ("note_pad_6", &[Bind::axis(pad::LT, true)], None),
+    ("music_up", &[Bind::axis(pad::LY, false)], None),
+    ("music_down", &[Bind::axis(pad::LY, true)], None),
+    ("music_beat", &[Bind::axis(pad::LX, false)], None),
+    ("music_scale", &[Bind::axis(pad::LX, true)], None),
+    ("music_book", &[b(pad::LSTICK)], None),
 ];
 
 const RIGHT_PAD: &[Row] = &[
@@ -1473,6 +1548,18 @@ const RIGHT_PAD: &[Row] = &[
     ("ping", &[], Some(b(pad::RB))),
     ("world_map", &[], Some(Bind::axis(pad::RT, true))),
     ("inventory", &[], Some(b(pad::START))),
+    // Six notes upwards; the stick does the rest. (An instrument comes out of the pause menu.)
+    ("note_pad_1", &[b(pad::A)], None),
+    ("note_pad_2", &[b(pad::X)], None),
+    ("note_pad_3", &[b(pad::Y)], None),
+    ("note_pad_4", &[b(pad::B)], None),
+    ("note_pad_5", &[b(pad::RB)], None),
+    ("note_pad_6", &[Bind::axis(pad::RT, true)], None),
+    ("music_up", &[Bind::axis(pad::RY, false)], None),
+    ("music_down", &[Bind::axis(pad::RY, true)], None),
+    ("music_beat", &[Bind::axis(pad::RX, false)], None),
+    ("music_scale", &[Bind::axis(pad::RX, true)], None),
+    ("music_book", &[b(pad::RSTICK)], None),
 ];
 
 impl Layout {
@@ -1644,7 +1731,7 @@ mod tests {
 
     fn inputs(p: Prompt) -> Vec<Bind> {
         match p {
-            Prompt::Press(b) => vec![b],
+            Prompt::Press(b) | Prompt::ViaPause(b) => vec![b],
             Prompt::Hold(a, b) | Prompt::ViaMap(a, b) | Prompt::ViaWheel(a, b) => vec![a, b],
             Prompt::RightStick | Prompt::None => Vec::new(),
         }
@@ -2151,7 +2238,7 @@ mod tests {
         match l {
             Layout::Standard => true,
             Layout::LeftHand => any(
-                "QWERTASDFGZXCV12345",
+                "QWERTASDFGZXCVB12345",
                 &[TAB, SHIFT, CAPS, SPACE, ESCAPE, F1, QUOTE_LEFT],
             ),
             Layout::RightHand => {
@@ -2160,7 +2247,7 @@ mod tests {
                     KP_PERIOD, ESCAPE,
                 ];
                 more.extend(KP_0..KP_0 + 10);
-                any("OPIJKLM,./;'[]\\-=", &more)
+                any("YUIOPHJKLNM,./;'[]\\-=", &more)
             }
             Layout::LeftPad | Layout::RightPad => l.on_half(b),
         }
@@ -2201,6 +2288,59 @@ mod tests {
             }
             assert_eq!(Bindings::from_json(&b.to_json()), b, "{l:?}");
         }
+    }
+
+    /// The five notes of the easy scale (in every octave), the beat, the book and the way back,
+    /// with the inputs of one hand.
+    #[test]
+    fn one_hand_plays_an_instrument() {
+        use crate::logic::music::scale::{Button, KEYS, PADS, Shift, note};
+        use crate::logic::music::{Instrument, Mode};
+        for l in Layout::ALL {
+            let Some(dev) = l.device() else { continue };
+            let mut b = Bindings::default();
+            l.apply(&mut b);
+            let has = |a: &str| b.prompt(a, dev).is_some();
+            assert_ne!(b.how("instrument", dev), Prompt::None, "{l:?}");
+            for a in ["music_beat", "music_book", "music_scale"] {
+                assert!(has(a), "{l:?}: {a}");
+            }
+            let away = b.music_away(dev);
+            assert!(in_reach(l, away), "{l:?}: {}", away.label());
+            assert_eq!(b.owner(away, Set::Music), None, "{l:?}");
+            let pad = dev == Device::Gamepad;
+            let octaves: &[i8] = if pad && has("music_up") && has("music_down") {
+                &[-1, 0, 1]
+            } else {
+                &[0]
+            };
+            let mut notes = Vec::new();
+            for i in 0..if pad { PADS } else { KEYS } {
+                let (id, button) = if pad {
+                    (format!("note_pad_{}", i + 1), Button::Pad(i))
+                } else {
+                    (format!("note_{}", i + 1), Button::Key(i))
+                };
+                if has(&id) {
+                    notes.extend(octaves.iter().map(|o| {
+                        let shift = Shift {
+                            sharp: false,
+                            octave: *o,
+                        };
+                        note(Instrument::Lute, Mode::Easy, button, shift)
+                    }));
+                }
+            }
+            for want in (0..3).flat_map(|o| [0, 2, 4, 7, 9].map(|n| o * 12 + n)) {
+                assert!(notes.contains(&want), "{l:?}: note {want}");
+            }
+        }
+        let away = |b: &Bindings| b.music_away(Device::Keyboard).label();
+        let mut b = Bindings::default();
+        assert_eq!(away(&b), "Esc");
+        // A pause key that is a note does not end the music.
+        b.assign("menu", 0, Bind::key(ch('Z'))).unwrap();
+        assert_eq!(away(&b), "Esc");
     }
 
     #[test]

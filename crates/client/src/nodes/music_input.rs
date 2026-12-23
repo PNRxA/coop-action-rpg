@@ -7,14 +7,13 @@
 //! `game/music.rs`.
 
 use godot::classes::notify::NodeNotification;
-use godot::classes::{INode, Input, InputEvent};
-use godot::global::{JoyButton, Key};
+use godot::classes::{INode, InputEvent};
 use godot::prelude::*;
 
 use super::music_voices::{self, Who};
-use super::{now_secs, prefs};
-use crate::logic::bindings::{Bind, keys, pad};
-use crate::logic::music::scale::{self, Button, Shift};
+use super::{hands, now_secs, prefs};
+use crate::logic::bindings::{Bind, Device, keys, pad};
+use crate::logic::music::scale::{self, Button, Latch, Shift};
 use crate::logic::music::wire::Stroke;
 use crate::logic::music::{Instrument, Mode};
 
@@ -36,6 +35,28 @@ enum Does {
     Sharp,
     Octave(i8),
     Act(Act),
+}
+
+impl Does {
+    /// What it does to the notes while held.
+    fn shift(self) -> Shift {
+        Shift {
+            sharp: self == Does::Sharp,
+            octave: match self {
+                Does::Octave(o) => o,
+                _ => 0,
+            },
+        }
+    }
+}
+
+/// A held modifier (or button of an [`Act`], which would report itself again).
+struct Mod {
+    bind: Bind,
+    does: Does,
+    since: f64,
+    /// Notes played before it.
+    before: u32,
 }
 
 fn does(action: &str) -> Option<Does> {
@@ -70,8 +91,13 @@ pub struct MusicInput {
     epoch: u32,
     /// Held inputs and the note each started.
     down: Vec<(Bind, u8)>,
-    /// Held modifiers.
-    mods: Vec<(Bind, Does)>,
+    mods: Vec<Mod>,
+    /// What taps left on (Settings -> Access -> Ability modifier: tap).
+    latch: Latch,
+    /// Notes played with these keys.
+    played: u32,
+    /// The input that put it away.
+    away_by: Option<Bind>,
     strokes: Vec<Stroke>,
     acts: Vec<Act>,
     /// The developer tools are over it: they keep the input map blank themselves.
@@ -108,7 +134,7 @@ impl INode for MusicInput {
 
     fn process(&mut self, _dt: f64) {
         if let Some(b) = self.closing
-            && !is_down(b)
+            && !hands::is_down(b)
         {
             self.closing = None;
             prefs::restore_input();
@@ -133,21 +159,6 @@ impl INode for MusicInput {
     }
 }
 
-fn is_down(b: Bind) -> bool {
-    let i = Input::singleton();
-    match b {
-        Bind::Key { code } => i.is_physical_key_pressed(Key::from_ord(code as i32)),
-        Bind::Button { index } => i
-            .get_connected_joypads()
-            .iter_shared()
-            .any(|d| i.is_joy_button_pressed(d as i32, JoyButton::from_ord(i32::from(index)))),
-        Bind::Mouse { button } => {
-            i.is_mouse_button_pressed(godot::global::MouseButton::from_ord(i32::from(button)))
-        }
-        Bind::Axis { .. } => false,
-    }
-}
-
 impl MusicInput {
     fn handled(&self) {
         if let Some(mut vp) = self.base().get_viewport() {
@@ -169,10 +180,14 @@ impl MusicInput {
     /// The game gets its input back (once `after`, the key that ended it, is up).
     pub fn end(&mut self, after: Option<Bind>) {
         self.let_go();
+        if after.is_some() {
+            self.latch = Latch::default();
+        }
         if self.inst.take().is_none() || std::mem::take(&mut self.aside) {
             return;
         }
-        self.closing = after.filter(|b| is_down(*b));
+        let by = self.away_by.take();
+        self.closing = by.or(after).filter(|b| hands::is_down(*b));
         if self.closing.is_none() {
             prefs::restore_input();
         }
@@ -216,26 +231,22 @@ impl MusicInput {
     }
 
     pub fn shift(&self) -> Shift {
+        if prefs::ability_mod_toggle() {
+            return self.latch.shift();
+        }
         Shift {
-            sharp: self.mods.iter().any(|m| m.1 == Does::Sharp),
-            octave: self
-                .mods
-                .iter()
-                .map(|m| match m.1 {
-                    Does::Octave(o) => o,
-                    _ => 0,
-                })
-                .sum(),
+            sharp: self.mods.iter().any(|m| m.does == Does::Sharp),
+            octave: self.mods.iter().map(|m| m.does.shift().octave).sum(),
         }
     }
 
-    /// The key that puts it away on `device` (fixed, like the pause menu's).
+    /// The input that puts it away (the pause menu's).
     pub fn away(gamepad: bool) -> Bind {
-        if gamepad {
-            Bind::button(pad::START)
+        prefs::music_away(if gamepad {
+            Device::Gamepad
         } else {
-            Bind::key(keys::ESCAPE)
-        }
+            Device::Keyboard
+        })
     }
 
     /// One input went down or up. True if it is ours.
@@ -253,7 +264,12 @@ impl MusicInput {
                 (Bind::Axis { axis: a, .. }, Bind::Axis { axis: b, .. }) => a == b,
                 _ => b == bind,
             };
-            self.mods.retain(|m| !same(m.0));
+            let (played, now) = (self.played, now_secs());
+            for m in self.mods.iter().filter(|m| same(m.bind)) {
+                let notes = played != m.before;
+                self.latch.release(m.does.shift(), now - m.since, notes);
+            }
+            self.mods.retain(|m| !same(m.bind));
             let Some(i) = self.down.iter().position(|d| same(d.0)) else {
                 return false;
             };
@@ -269,7 +285,9 @@ impl MusicInput {
             }
             return true;
         }
-        if [Self::away(false), Self::away(true)].contains(&bind) {
+        let fixed = [Bind::key(keys::ESCAPE), Bind::button(pad::START)];
+        if fixed.contains(&bind) || [Self::away(false), Self::away(true)].contains(&bind) {
+            self.away_by = Some(bind);
             self.acts.push(Act::PutAway);
             return true;
         }
@@ -298,17 +316,21 @@ impl MusicInput {
                     on: true,
                 });
                 self.down.push((bind, note));
+                self.played += 1;
             }
-            Does::Sharp | Does::Octave(_) => {
-                if !self.mods.iter().any(|m| m.0 == bind) {
-                    self.mods.push((bind, does));
-                }
-            }
-            Does::Act(a) => {
-                // (A trigger reports itself many times on its way down.)
-                if !self.mods.iter().any(|m| m.0 == bind) {
-                    self.mods.push((bind, does));
-                    self.acts.push(a);
+            // (A trigger or a stick reports itself many times on its way down.)
+            _ if self.mods.iter().any(|m| m.bind == bind) => {}
+            _ => {
+                self.mods.push(Mod {
+                    bind,
+                    does,
+                    since: now_secs(),
+                    before: self.played,
+                });
+                match does {
+                    Does::Act(a) => self.acts.push(a),
+                    _ if prefs::ability_mod_toggle() => self.latch.press(does.shift()),
+                    _ => {}
                 }
             }
         }

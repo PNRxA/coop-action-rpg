@@ -950,6 +950,16 @@ pub fn music_binds() -> Vec<(Bind, &'static str)> {
     })
 }
 
+/// Everything of the gamepad is on one half of it.
+pub fn pad_is_half() -> bool {
+    with(|s| s.controls.pad_half().is_some())
+}
+
+/// What puts an instrument away on `device`.
+pub fn music_away(device: Device) -> Bind {
+    with(|s| s.controls.music_away(device))
+}
+
 /// Settings -> Audio: other players' instruments, the pulse of the beat, who is muted.
 pub fn music<R>(f: impl FnOnce(&crate::logic::prefs::MusicPrefs) -> R) -> R {
     with(|s| f(&s.music))

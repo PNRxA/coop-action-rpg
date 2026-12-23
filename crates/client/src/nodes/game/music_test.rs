@@ -227,7 +227,7 @@ impl Game {
                     Pace::Beat { .. } => g.at >= g.tune.note(i).beat - 0.01,
                 };
             let note = due.then(|| g.tune.note(i).note);
-            note.and_then(|n| scale::button_for(b.inst, Mode::Easy, false, n))
+            note.and_then(|n| scale::button_for(b.inst, Mode::Easy, false, n, |_, _| true))
                 .map(|x| x.0)
         } else {
             (now >= b.next).then(|| Button::Key((b.played * 5 % 17) as u8))

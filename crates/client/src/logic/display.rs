@@ -396,6 +396,30 @@ const PROMPT_LOW: f32 = 336.0;
 const FEED_END: f32 = 164.0;
 const BAR_START: f32 = 512.0;
 
+/// Room a standing body takes to either side, and above its feet.
+const BODY: (f32, f32) = (20.0, 56.0);
+/// The feed as it is at 100 %: left edge, width, and the height its lines may take.
+pub const FEED: (f32, f32, f32) = (4.0, 160.0, 90.0);
+/// Narrower than this its lines would be scraps.
+const FEED_LEAST: f32 = 104.0;
+
+/// Width and height for the message feed (at 100 %) that keep it off the player, who stands at
+/// `feet` beside the strip of an instrument: narrower, else only under their feet. `None`: it is
+/// clear of them as it is.
+pub fn feed_room(want: f32, feet: (f32, f32)) -> Option<(f32, f32)> {
+    let (left, w, h) = FEED;
+    let (l, r) = (feet.0 - BODY.0, feet.0 + BODY.0);
+    let over = l < (left + w) * want && r > left * want && feet.1 > VIEW_H - EDGE - h * want;
+    if want <= 1.0 + 1e-4 || !over {
+        return None;
+    }
+    let beside = (l / want - left).floor();
+    if beside >= FEED_LEAST {
+        return Some((beside, h));
+    }
+    Some((w, ((VIEW_H - EDGE - feet.1) / want).clamp(0.0, h).floor()))
+}
+
 /// Middle and top (at 100 %) of the prompt's box, `width` wide as laid out. Grown, its usual place
 /// is in front of whoever stands beside the player: it takes the first place that is free of
 /// `bodies` (rectangles of the view), and keeps the one it has (`now`, a top; 0 for a new prompt) while that is free.
@@ -461,6 +485,19 @@ pub fn step_down(f: f32, whole: f32) -> f32 {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_feed_keeps_off_who_plays() {
+        assert_eq!(feed_room(1.0, (150.0, 280.0)), None, "as ever at 100 %");
+        assert_eq!(feed_room(1.5, (320.0, 280.0)), None, "beside it");
+        assert_eq!(feed_room(1.5, (228.0, 180.0)), None, "above it");
+        // Where the camera puts them for the strip at 150 %.
+        let (w, h) = feed_room(1.5, (228.0, 280.0)).unwrap();
+        assert!((FEED.0 + w) * 1.5 <= 228.0 - BODY.0 && w > 120.0 && h == FEED.2);
+        // At the edge of a zone: under their feet.
+        let (w, h) = feed_room(1.5, (100.0, 280.0)).unwrap();
+        assert!(w == FEED.1 && VIEW_H - EDGE - h * 1.5 >= 280.0 && h > 40.0);
+    }
 
     #[test]
     fn integer_windows() {

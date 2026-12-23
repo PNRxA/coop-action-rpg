@@ -42,9 +42,9 @@ const FEED_MAX: usize = 7;
 const FEED_TIME: f32 = 5.0;
 const CHAT_TIME: f32 = 9.0;
 const BAR_W: f32 = 124.0;
-const FEED_W: f32 = 160.0;
+const FEED_W: f32 = crate::logic::display::FEED.1;
 /// Height the feed's lines may take (the oldest go first; at any text size).
-const FEED_H_TEXT: f32 = 90.0;
+const FEED_H_TEXT: f32 = crate::logic::display::FEED.2;
 /// Node names of the host containers (see the module docs).
 pub const RESOURCE_HOST: &str = "HudResourceHost";
 pub const ABILITY_HOST: &str = "HudAbilityHost";
@@ -259,6 +259,8 @@ pub struct Hud {
     prompt_new: u8,
     feed: Gd<VBoxContainer>,
     feed_items: VecDeque<(Gd<Label>, f32)>,
+    /// Width and height of the feed now.
+    feed_room: (f32, f32),
     last: Option<HudData>,
     epoch: u32,
 }
@@ -460,6 +462,7 @@ impl Hud {
             prompt_new: 0,
             feed,
             feed_items: VecDeque::new(),
+            feed_room: (FEED_W, FEED_H_TEXT),
             last: None,
             epoch: u32::MAX,
         }
@@ -654,6 +657,26 @@ impl Hud {
         }
     }
 
+    /// Less room for the feed than usual (`None`: as usual).
+    pub fn set_feed_room(&mut self, room: Option<(f32, f32)>) {
+        let room = room.unwrap_or((FEED_W, FEED_H_TEXT));
+        if room == self.feed_room {
+            return;
+        }
+        self.feed_room = room;
+        for (l, _) in &mut self.feed_items {
+            l.set_custom_minimum_size(Vector2::new(room.0, 0.0));
+        }
+        self.feed.set_size(Vector2::new(room.0, 120.0));
+    }
+
+    /// The feed's lines as laid out (at 100 %, from the feed's corner), if there are any.
+    pub fn feed_box(&self) -> Option<Rect2> {
+        let first = self.feed_items.front()?.0.get_rect();
+        let all = (self.feed_items.iter()).fold(first, |a, (l, _)| a.merge(l.get_rect()));
+        Some(self.feed.get_global_transform() * all)
+    }
+
     /// Whether the second meter (kindle) is mounted in the player frame.
     pub fn res_shown(&self) -> bool {
         self.res_shown
@@ -673,7 +696,7 @@ impl Hud {
     fn feed_line(&mut self, text: &str, color: Color, secs: f32) {
         let mut l = feed_label(text, color);
         l.set_autowrap_mode(godot::classes::text_server::AutowrapMode::WORD_SMART);
-        l.set_custom_minimum_size(Vector2::new(FEED_W, 0.0));
+        l.set_custom_minimum_size(Vector2::new(self.feed_room.0, 0.0));
         self.feed.add_child(&l);
         self.feed_items.push_back((l, super::notices::secs(secs)));
         while self.feed_items.len() > FEED_MAX {
@@ -715,7 +738,7 @@ impl Hud {
         }
         // The feed keeps to its box (larger text wraps into more rows): the oldest lines go
         // first. The box stays clear of the inspect panel above it.
-        let cap = FEED_H_TEXT;
+        let cap = self.feed_room.1;
         let height = |items: &VecDeque<(Gd<Label>, f32)>| -> f32 {
             items
                 .iter()

@@ -1398,6 +1398,22 @@ impl Game {
                     godot_print!("[ui-check] {name}: strip: {i}");
                     t.issues += 1;
                 }
+                // (Grown, the feed reaches where the camera puts whoever plays.)
+                let over = self.session.as_ref().and_then(|s| {
+                    let me = Rect2::from_components(
+                        s.music.feet.x - 10.0,
+                        s.music.feet.y - 40.0,
+                        20.0,
+                        40.0,
+                    );
+                    s.rpg.hud.feed_box().filter(|f| f.intersects(me))
+                });
+                if let Some(f) = over
+                    && crate::nodes::display::ui_scale() > 1.0
+                {
+                    godot_print!("[ui-check] {name}: the feed {f:?} covers the player");
+                    t.issues += 1;
+                }
             }
             if name.starts_with("hud_hint") {
                 for i in crate::nodes::display::tip_issues() {

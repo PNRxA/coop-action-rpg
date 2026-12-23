@@ -114,6 +114,20 @@ impl Game {
                 }
             }));
         }
+        // (One half of a gamepad has no button left for it either.)
+        if self.character.music.at_hand().is_some()
+            && matches!(
+                crate::nodes::prefs::prompt_how("instrument"),
+                crate::logic::bindings::Prompt::ViaPause(_)
+            )
+        {
+            items.push(("Instrument", |g| {
+                g.close_pause();
+                if let Some(s) = &mut g.session {
+                    s.music.ask = true;
+                }
+            }));
+        }
         items.extend::<[Item; 8]>([
             ("Character", |g| {
                 g.close_pause();

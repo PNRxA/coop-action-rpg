@@ -66,7 +66,7 @@ pub fn keycap(text: &str) -> Gd<Control> {
 /// Glyphs for how `action` is done on the prompt device (a key cap with "-" if nothing does it).
 pub fn action_glyph(action: &str) -> Gd<Control> {
     match prefs::prompt_how(action) {
-        Prompt::Press(b) => glyph(b),
+        Prompt::Press(b) | Prompt::ViaPause(b) => glyph(b),
         Prompt::Hold(a, b) | Prompt::ViaMap(a, b) | Prompt::ViaWheel(a, b) => pair(a, b),
         // (The right stick's own picture.)
         Prompt::RightStick => glyph(Bind::axis(2, true)),

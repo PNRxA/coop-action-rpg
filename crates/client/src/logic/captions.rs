@@ -3,6 +3,7 @@
 //! who makes it, which lines stay when there are more than fit. `nodes::captions` shows them.
 
 use super::math::{Rect, V2};
+use super::music::Instrument;
 use super::sounds::{Cap, Rank, tell_of};
 
 /// Seconds a caption stays (times Settings -> Access -> Messages stay).
@@ -68,6 +69,35 @@ pub fn wind_up(name: &str, attack: &str, boss: bool) -> String {
 pub fn roar(boss: &str) -> String {
     let bare = boss.strip_prefix("The ").unwrap_or(boss);
     format!("the {bare} roars")
+}
+
+/// Somebody else's instrument: one line when they start to play, not one a note.
+#[derive(Debug, Clone, Copy, Default)]
+pub struct Playing(Option<(Instrument, f64)>);
+
+impl Playing {
+    /// Silent for so long, it is a new piece.
+    pub const PAUSE: f64 = 20.0;
+
+    /// A note of theirs on `inst` at `now` (seconds). Is it news?
+    pub fn note(&mut self, inst: Instrument, now: f64) -> bool {
+        let news = !matches!(self.0, Some((i, t)) if i == inst && now - t < Self::PAUSE);
+        self.0 = Some((inst, now));
+        news
+    }
+}
+
+/// `music: a whistle`.
+pub fn music(inst: Instrument) -> String {
+    let what = match inst {
+        Instrument::Bars => "glowbars",
+        Instrument::Lute => "a lute",
+        Instrument::Whistle => "a whistle",
+        Instrument::Fiddle => "a fiddle",
+        Instrument::Bellows => "a bellowbox",
+        Instrument::Drum => "a drum",
+    };
+    format!("music: {what}")
 }
 
 /// One line on screen.
@@ -315,6 +345,26 @@ mod tests {
         assert_eq!(roar("The Soughmother"), "the Soughmother roars");
         q.tick(SECS + 0.1);
         assert!(q.lines.is_empty());
+    }
+
+    #[test]
+    fn somebody_playing_is_one_line() {
+        use Instrument::{Drum, Whistle};
+        let mut p = Playing::default();
+        // Ten minutes of quick notes: one line.
+        let news = (0..6000).filter(|i| p.note(Whistle, f64::from(*i) * 0.1));
+        assert_eq!(news.count(), 1);
+        // A rest within the piece is none, a long pause is, and so is another instrument.
+        assert!(!p.note(Whistle, 600.0 + 19.0));
+        assert!(p.note(Whistle, 619.0 + 20.0));
+        assert!(p.note(Drum, 639.5));
+        assert!(!p.note(Drum, 640.0));
+        let mut q = Queue::default();
+        q.push(&music(Whistle), "left", Rank::Small, SECS);
+        assert_eq!(q.lines[0].text(), "[music: a whistle, left]");
+        for i in Instrument::ALL {
+            assert!(music(i).len() < 24, "{}", music(i));
+        }
     }
 
     #[test]

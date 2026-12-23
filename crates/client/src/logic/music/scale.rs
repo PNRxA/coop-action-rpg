@@ -70,6 +70,44 @@ pub struct Shift {
     pub octave: i8,
 }
 
+/// What a tap of the sharp or an octave button leaves on, where holding is not asked for
+/// (Settings -> Access -> Ability modifier: tap): the same again takes it back, the other octave
+/// button goes over to its own. Holding one works all the same: it ends with the hold.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct Latch(Shift);
+
+impl Latch {
+    /// Longer than a tap.
+    const HOLD: f64 = 0.4;
+
+    /// The button of `what` went down.
+    pub fn press(&mut self, what: Shift) {
+        self.0.sharp ^= what.sharp;
+        if what.octave != 0 {
+            self.0.octave = if self.0.octave == what.octave {
+                0
+            } else {
+                what.octave
+            };
+        }
+    }
+
+    /// It came up after `secs`; `played`: notes were pressed meanwhile.
+    pub fn release(&mut self, what: Shift, secs: f64, played: bool) {
+        if secs < Self::HOLD || !played {
+            return;
+        }
+        self.0.sharp &= !what.sharp;
+        if self.0.octave == what.octave {
+            self.0.octave = 0;
+        }
+    }
+
+    pub fn shift(self) -> Shift {
+        self.0
+    }
+}
+
 /// The note of `button` (semitones above the lowest C; drum: `row * 7 + stroke`).
 pub fn note(inst: Instrument, mode: Mode, button: Button, shift: Shift) -> u8 {
     let up = shift.octave.clamp(-1, 1);
@@ -120,8 +158,15 @@ pub fn level_db(inst: Instrument, note: u8) -> f32 {
     }
 }
 
-/// The button of `note`, for the guide: the plainest one (no sharp unless it takes one).
-pub fn button_for(inst: Instrument, mode: Mode, pad: bool, want: u8) -> Option<(Button, Shift)> {
+/// The button of `note`, for the guide: the plainest one (no sharp unless it takes one) of those
+/// that `can` be pressed (with what has to be held).
+pub fn button_for(
+    inst: Instrument,
+    mode: Mode,
+    pad: bool,
+    want: u8,
+    can: impl Fn(Button, Shift) -> bool,
+) -> Option<(Button, Shift)> {
     let shifts = [
         (false, 0),
         (false, 1),
@@ -135,13 +180,13 @@ pub fn button_for(inst: Instrument, mode: Mode, pad: bool, want: u8) -> Option<(
         if pad {
             (0..PADS)
                 .map(Button::Pad)
-                .find(|b| note(inst, mode, *b, shift) == want)
+                .find(|b| note(inst, mode, *b, shift) == want && can(*b, shift))
         } else if octave != 0 {
             None
         } else {
             (0..KEYS)
                 .map(Button::Key)
-                .find(|b| note(inst, mode, *b, shift) == want)
+                .find(|b| note(inst, mode, *b, shift) == want && can(*b, shift))
         }
         .map(|b| (b, shift))
     })
@@ -230,18 +275,79 @@ mod tests {
     }
 
     #[test]
+    fn the_guide_names_only_buttons_there_are() {
+        // Six buttons of a gamepad: the next C but one takes the octave button.
+        let six = |b: Button, _: Shift| matches!(b, Button::Pad(0..=5));
+        let any = |_: Button, _: Shift| true;
+        let of = |want, can: &dyn Fn(Button, Shift) -> bool| {
+            button_for(Instrument::Lute, Mode::Easy, true, want, can)
+        };
+        assert_eq!(of(26, &any), Some((Button::Pad(6), Shift::default())));
+        let up = Shift {
+            sharp: false,
+            octave: 1,
+        };
+        assert_eq!(of(26, &six), Some((Button::Pad(1), up)));
+        assert_eq!(
+            of(26, &|_, s| s.octave == 0 && six(Button::Pad(9), s)),
+            None
+        );
+    }
+
+    #[test]
+    fn a_tap_stays_until_the_next_one_and_a_hold_does_not() {
+        let up = Shift {
+            sharp: false,
+            octave: 1,
+        };
+        let down = Shift {
+            sharp: false,
+            octave: -1,
+        };
+        let sharp = Shift {
+            sharp: true,
+            octave: 0,
+        };
+        let mut l = Latch::default();
+        let mut tap = |what| {
+            l.press(what);
+            l.release(what, 0.1, true);
+            l.shift()
+        };
+        assert_eq!(tap(up), up);
+        assert_eq!(
+            tap(sharp),
+            Shift {
+                sharp: true,
+                octave: 1
+            }
+        );
+        assert_eq!(tap(sharp), up);
+        assert_eq!(tap(down), down, "straight to the other octave");
+        assert_eq!(tap(down), Shift::default());
+        // Held while notes are played: over with the hold. Held for nothing: a slow tap.
+        l.press(up);
+        l.release(up, 1.0, true);
+        assert_eq!(l.shift(), Shift::default());
+        l.press(up);
+        l.release(up, 1.0, false);
+        assert_eq!(l.shift(), up);
+    }
+
+    #[test]
     fn the_guide_finds_a_button_for_every_note_of_the_scale() {
         for pad in [false, true] {
             for mode in [Mode::Easy, Mode::Full] {
                 for want in all(mode, pad) {
-                    let (b, s) = button_for(Instrument::Fiddle, mode, pad, want).unwrap();
+                    let (b, s) =
+                        button_for(Instrument::Fiddle, mode, pad, want, |_, _| true).unwrap();
                     assert_eq!(note(Instrument::Fiddle, mode, b, s), want);
                 }
             }
         }
         // Every easy note is a plain key in the full scale too.
         for n in all(Mode::Easy, false).into_iter().filter(|n| *n < 36) {
-            let (_, s) = button_for(Instrument::Lute, Mode::Full, false, n).unwrap();
+            let (_, s) = button_for(Instrument::Lute, Mode::Full, false, n, |_, _| true).unwrap();
             assert_eq!(s, Shift::default());
         }
     }

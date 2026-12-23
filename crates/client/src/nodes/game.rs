@@ -715,6 +715,7 @@ impl Game {
                     && !s.zone.overlay_open()
                     // (Decorating uses gameplay actions.)
                     && (!s.lodging.captures_input() || s.lodging.edit.is_some())
+                    && !s.music.captures_input()
                     && !self.prof_busy(s)
             });
         super::hands::tick(free, dt);
@@ -879,6 +880,7 @@ impl Game {
             s.coop.wev.set_covered(covered);
             s.trials.set_covered(covered);
             s.rpg.hud.set_feed_lift(s.social.chat_height());
+            s.rpg.hud.set_feed_room(s.music.feed_room);
             // The toast column sits under the event tracker as it is laid out now (its
             // wrapped lines settle a frame after the text changes).
             let top = s
