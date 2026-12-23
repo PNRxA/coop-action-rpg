@@ -33,6 +33,7 @@ use super::trade_window::{Focus, Win};
 use super::{Game, Session};
 use crate::logic::items::Item;
 use crate::logic::party;
+use crate::logic::plausible;
 use crate::logic::trade::settle::{News, Settling, Settlings};
 use crate::logic::trade::{self, Out, Peer, Phase, Trade};
 use crate::logic::{custody, identity};
@@ -1192,6 +1193,12 @@ impl Game {
                 let ui = &mut s.coop.trade;
                 if let Some(i) = ui.slots.iter().position(|x| *x == slot) {
                     ui.slots.remove(i);
+                } else if let Some(it) = self.character.bag.get(slot)
+                    && !plausible::item(it)
+                {
+                    ui.say(format!("Can't: {}", trade::TradeError::Strange));
+                    audio::play(crate::logic::audio::ev::UI_CANCEL);
+                    return;
                 } else if ui.slots.len() < trade::MAX_ITEMS {
                     ui.slots.push(slot);
                 } else {
@@ -1370,7 +1377,7 @@ impl Game {
                 let last = self.character.bag.iter().map(|(i, _)| i).last();
                 s.coop.trade.slots = last.into_iter().collect();
                 if self.character.coins < 25 {
-                    self.character.coins += 100;
+                    self.character.earn(100);
                     godot_print!("[trade] test: +100 coins");
                 }
                 // The asker (lower id) adds coins, so the two offers differ.

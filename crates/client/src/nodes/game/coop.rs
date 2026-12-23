@@ -119,6 +119,8 @@ pub(super) struct CoopSession {
     pub(super) kindred_count: u32,
     /// Allies channelling Hearthmend, until when (session time).
     ally_mend: BTreeMap<PlayerId, (f32, V2)>,
+    /// What others say we did for them, as far as it earns us something.
+    pub(super) credits: crate::logic::inbound::Credits,
     hearth_heal: f32,
     hearth_xp: f32,
     hearth_on: bool,
@@ -220,6 +222,7 @@ impl CoopSession {
             kindred_last: HashMap::new(),
             kindred_count: 0,
             ally_mend: BTreeMap::new(),
+            credits: Default::default(),
             hearth_heal: 0.0,
             hearth_xp: 0.0,
             hearth_on: false,
@@ -1219,7 +1222,9 @@ impl Game {
             }
             GameEvent::CampFeast { pos, radius, .. } => {
                 let feet = s.player.bind().feet();
-                if (feet - V2::from_arr(*pos)).length() <= *radius {
+                if (feet - V2::from_arr(*pos)).length() <= *radius
+                    && s.coop.credits.feasts.take(s.time)
+                {
                     godot_print!("[coop] shared feast from #{}", from.0);
                     self.skills_flat(
                         s,

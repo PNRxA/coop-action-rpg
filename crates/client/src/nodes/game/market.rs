@@ -23,6 +23,7 @@ use super::{Game, Session};
 use crate::logic::custody::unpack;
 use crate::logic::items::Item;
 use crate::logic::market::{self, Ask, Filter, Good};
+use crate::logic::plausible;
 use crate::nodes::theme;
 
 /// The tabs of `Screen::Market`.
@@ -554,12 +555,17 @@ impl Game {
                     format!("In the chest {}", ui.held.len())
                 }));
                 for h in &ui.held {
-                    let items = unpack(&h.goods);
+                    let found = plausible::goods(&h.goods);
                     let right = if self.market_asked(h.id) {
                         "asked".to_owned()
                     } else {
                         // (Whole in the details.)
                         h.from_name.chars().take(10).collect()
+                    };
+                    let Some(items) = found else {
+                        let e = Entry::new(Key::Held(h.id), "Something odd", right);
+                        out.push(e.color(theme::dim()));
+                        continue;
                     };
                     let text = goods_text(&items, h.goods.coins);
                     let mut e = Entry::new(Key::Held(h.id), text, right);
@@ -758,10 +764,14 @@ impl Game {
                     h.from_name,
                     market::ago(h.at, now)
                 )));
+                let Some(items) = plausible::goods(&h.goods) else {
+                    out.push(dim("This can't be real: it stays in the chest.".into()));
+                    return out;
+                };
                 if h.goods.coins > 0 {
                     out.push((coins(h.goods.coins), theme::COL_COIN));
                 }
-                for it in unpack(&h.goods) {
+                for it in items {
                     out.extend(self.item_lines(&it));
                 }
             }
@@ -1040,7 +1050,8 @@ impl Game {
             (Act::MarketCollect, Key::Till) => (StoreOp::MarketCollect, "One moment...".into()),
             (Act::ChestTake, Key::Held(held)) => {
                 let h = ui.held.iter().find(|h| h.id == *held).ok_or("It is gone")?;
-                let items = unpack(&h.goods);
+                let items = plausible::goods(&h.goods)
+                    .ok_or("Can't: that can't be real, so it stays in the chest")?;
                 market::has_room(&self.character, &items, &self.market_coming()).map_err(e)?;
                 let (from, held) = (chest(), *held);
                 (StoreOp::Take { from, held }, "Taking it...".into())
@@ -1126,7 +1137,7 @@ impl Game {
         }
         let fill = std::mem::take(&mut t.coins);
         if fill > 0 {
-            self.character.coins += fill;
+            self.character.earn(fill);
             self.save_character();
             return;
         }

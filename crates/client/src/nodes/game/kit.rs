@@ -1772,7 +1772,9 @@ impl Game {
                 }
                 if heal_pct > 0 {
                     let max = s.player.bind().max_hp;
-                    let amount = (max * heal_pct * (100 + heal_bonus_pct) / 10_000).max(1);
+                    let pct = i64::from(heal_pct) * i64::from(100 + heal_bonus_pct);
+                    let amount = (i64::from(max) * pct / 10_000).clamp(1, i64::from(max.max(1)));
+                    let amount = amount as i32;
                     let healed = self.kit_heal_self(s, amount, Some(from));
                     let hp = s.player.bind().hp;
                     godot_print!("[ability] healed by #{} {who} +{healed} hp={hp}", from.0);
@@ -1800,7 +1802,7 @@ impl Game {
                     audio::play_at(ev::HEAL, feet);
                 }
                 s.kit.remote_mend.remove(&from);
-                if by.is_some() && by == s.my_id {
+                if by.is_some() && by == s.my_id && s.coop.credits.healed.take(s.time) {
                     // Tending + Kinship: we healed an ally.
                     let max = s
                         .remotes
@@ -1809,7 +1811,7 @@ impl Game {
                         .map_or(100, |st| st.max_hp.max(1));
                     s.skills
                         .trainer
-                        .healed(amount as f32 * 100.0 / max as f32, true);
+                        .healed((amount as f32 * 100.0 / max as f32).min(100.0), true);
                     let base = crate::logic::skills::skills().xp.ally_heal_xp;
                     self.skills_flat(s, crate::logic::skills::xp::ids::KINSHIP, base);
                 }

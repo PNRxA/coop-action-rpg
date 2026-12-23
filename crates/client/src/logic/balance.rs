@@ -249,6 +249,12 @@ pub fn balance() -> &'static Balance {
     B.get_or_init(|| serde_json::from_str(BALANCE_JSON).expect("data/balance.json is valid"))
 }
 
+/// `pct` percent of `v`, never past the end of the numbers: `v` may come from an item in a save
+/// that no forge ever made, or from another player's message.
+pub(crate) fn percent(v: u32, pct: u32) -> u32 {
+    (u64::from(v) * u64::from(pct) / 100).min(u64::from(u32::MAX)) as u32
+}
+
 pub(crate) fn rarity_index(r: Rarity) -> usize {
     match r {
         Rarity::Common => 0,
@@ -275,14 +281,14 @@ impl Balance {
     /// Kill XP for an enemy worth `base` XP, killed in a zone of `zone_level`.
     pub fn kill_xp(&self, base: u32, zone_level: u16) -> u32 {
         let l = u32::from(zone_level.max(1)) - 1;
-        base * (100 + self.kill_xp_per_zone_level_pct * l) / 100
+        percent(base, 100 + self.kill_xp_per_zone_level_pct * l)
     }
 
     /// [`Self::kill_xp`], multiplied for elite enemies.
     pub fn kill_xp_for(&self, base: u32, zone_level: u16, elite: bool) -> u32 {
         let xp = self.kill_xp(base, zone_level);
         if elite {
-            xp * self.elite_xp_pct / 100
+            percent(xp, self.elite_xp_pct)
         } else {
             xp
         }
@@ -291,9 +297,8 @@ impl Balance {
     /// Worth of one piece of gear (before shop markup / sell share).
     pub fn gear_value(&self, ilvl: u16, rarity: Rarity) -> u32 {
         let p = &self.prices;
-        (p.gear_base + p.gear_per_level * u32::from(ilvl.max(1)))
-            * p.rarity_pct[rarity_index(rarity)]
-            / 100
+        let plain = p.gear_base + p.gear_per_level * u32::from(ilvl.max(1));
+        percent(plain, p.rarity_pct[rarity_index(rarity)])
     }
 
     /// Price of a consumable bought by a character of `level`.
@@ -324,9 +329,8 @@ impl Balance {
         };
         match def.kind {
             ItemKind::Equip { .. } => {
-                self.gear_value(item.ilvl, item.rarity)
-                    * (100 + self.prices.upgrade_value_pct * u32::from(item.upgrades))
-                    / 100
+                let up = 100 + self.prices.upgrade_value_pct * u32::from(item.upgrades);
+                percent(self.gear_value(item.ilvl, item.rarity), up)
             }
             ItemKind::Potion(_) => self.consumable_price(def.id, 1),
             // Movement unlocks are priced like materials (`prices.materials`).
@@ -347,8 +351,8 @@ impl Balance {
         if item.def().is_some_and(super::items::ItemDef::is_starter) {
             return u32::from(item.count.max(1));
         }
-        let each = (self.unit_value(item) * pct / 100).max(1);
-        each * u32::from(item.count.max(1))
+        let each = percent(self.unit_value(item), pct).max(1);
+        each.saturating_mul(u32::from(item.count.max(1)))
     }
 
     /// Shop price of one unit of `item` for a buyer of `level`.
@@ -362,7 +366,7 @@ impl Balance {
             ItemKind::Relic(_) | ItemKind::Lorestone(_) if kit_shop_price(def.id).is_some() => {
                 kit_shop_price(def.id).unwrap_or(1)
             }
-            _ => (self.unit_value(item) * self.shop.markup_pct / 100).max(1),
+            _ => percent(self.unit_value(item), self.shop.markup_pct).max(1),
         }
     }
 
@@ -387,7 +391,7 @@ impl Balance {
         let n = u32::from(item.upgrades);
         let mut coins = u.coins_base + u.coins_per_ilvl * u32::from(item.ilvl);
         for _ in 0..n {
-            coins = coins * u.step_pct / 100;
+            coins = percent(coins, u.step_pct);
         }
         let mut items = vec![(
             self.tier_ore(item.ilvl),

@@ -31,6 +31,9 @@ use super::zone::{EnemySpawn, ObjKind, TILE, ZoneDef, ZoneObject};
 pub const PREFIX: &str = "sounding-";
 /// Every room's level (enemies, loot): the top of the story. Depth adds HP and damage instead.
 pub const LEVEL: u16 = 50;
+/// The deepest fathom there is: far below any anyone reached. (Deeper ones, in the zone name of
+/// somebody we follow, would only spoil our record.)
+pub const MAX_DEPTH: u16 = 999;
 /// A landing (vote, no foes) every this many fathoms.
 pub const LANDING_EVERY: u16 = 5;
 /// Shared prop id under which a landing's decision is stored (`state` = option index + 1).
@@ -211,7 +214,11 @@ impl RoomId {
         let run = u16::try_from(hex(it.next())?).ok()?;
         let depth = u16::try_from(hex(it.next())?).ok()?;
         let mods = u16::try_from(hex(it.next())?).ok()?;
-        if it.next().is_some() || depth == 0 || mods >= 1 << Modifier::ALL.len() {
+        if it.next().is_some()
+            || depth == 0
+            || depth > MAX_DEPTH
+            || mods >= 1 << Modifier::ALL.len()
+        {
             return None;
         }
         Some(Self {
@@ -241,7 +248,7 @@ impl RoomId {
     /// The next fathom; from a landing, with the voted modifier (if any) added.
     pub fn next(&self, picked: Option<Modifier>) -> Self {
         let mut n = *self;
-        n.depth = self.depth.saturating_add(1);
+        n.depth = self.depth.saturating_add(1).min(MAX_DEPTH);
         if let Some(m) = picked {
             n.mods |= m.bit();
         }
@@ -662,6 +669,22 @@ pub fn decided(before: Option<u8>, state: u8) -> Option<u8> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A friend's zone name can't make a record nobody could have dived to.
+    #[test]
+    fn there_is_a_deepest_fathom() {
+        let last = RoomId {
+            depth: MAX_DEPTH,
+            ..RoomId::first(7, 9)
+        };
+        assert_eq!(RoomId::parse(&last.zone_id()), Some(last));
+        assert_eq!(last.next(None), last);
+        let deeper = RoomId {
+            depth: MAX_DEPTH + 1,
+            ..last
+        };
+        assert_eq!(RoomId::parse(&deeper.zone_id()), None);
+    }
 
     #[test]
     fn going_down_with_nothing_picked_is_a_decision() {

@@ -25,6 +25,11 @@ use crate::logic::world_page;
 /// How often unanswered requests are sent again on a standing connection. (Normally the answer
 /// takes milliseconds; the server ignores what it already has.)
 const AGAIN_SECS: f32 = 20.0;
+/// Deliveries kept until there is room. (The server has at most 64 on their way to a character.)
+/// What is over that comes again with the next join.
+const MAX_WAITING: usize = 256;
+/// Places looked into at once whose contents are kept. (The server lets us watch 8.)
+const MAX_SHELVES: usize = 16;
 /// How often parcels and deliveries that found no room are tried again.
 const ROOM_SECS: f32 = 3.0;
 
@@ -41,6 +46,7 @@ pub(super) struct StoreSession {
     /// Deliveries the bag had no room for.
     waiting: Vec<Delivery>,
     told_no_room: bool,
+    told_strange: bool,
     again_t: f32,
     room_t: f32,
 }
@@ -140,7 +146,10 @@ impl Game {
             ServerMsg::Shelf { place, held } => {
                 let mine = place == Place::Player(s.store.who);
                 self.market_on_shelf(&place, &held);
-                s.store.shelves.insert(place, held);
+                let known = s.store.shelves.contains_key(&place);
+                if mine || known || s.store.shelves.len() < MAX_SHELVES {
+                    s.store.shelves.insert(place, held);
+                }
                 if mine {
                     self.store_fetch(s);
                 }
@@ -260,10 +269,19 @@ impl Game {
         let id = d.id;
         match &got {
             Receive::NoRoom => {
-                if !s.store.waiting.iter().any(|w| w.id == id) {
-                    s.store.waiting.push(d);
-                }
+                Self::store_wait(s, d);
                 self.store_no_room(s);
+                return;
+            }
+            // Not taken and not confirmed: it stays at the server, whole.
+            Receive::Strange => {
+                godot_print!(
+                    "[store] delivery {id:016x} `{}` from {} can't be right: left there",
+                    d.tag,
+                    d.from_name
+                );
+                s.store.waiting.retain(|w| w.id != id);
+                self.store_strange(s);
                 return;
             }
             // What the parcel means besides its goods belongs into the same save.
@@ -288,7 +306,25 @@ impl Game {
             s.send(ClientMsg::StoreConfirm { ids: vec![id] });
         } else {
             // In memory but not on the disk: say so later (`receive` then answers `Again`).
-            s.store.waiting.push(d);
+            Self::store_wait(s, d);
+        }
+    }
+
+    /// Keeps a delivery to try again soon.
+    fn store_wait(s: &mut Session, d: Delivery) {
+        let waiting = &mut s.store.waiting;
+        if waiting.len() < MAX_WAITING && !waiting.iter().any(|w| w.id == d.id) {
+            waiting.push(d);
+        }
+    }
+
+    /// Something for us can't be right (`logic/plausible.rs`): said once, however much there is.
+    fn store_strange(&mut self, s: &mut Session) {
+        if !std::mem::replace(&mut s.store.told_strange, true) {
+            self.market_tell(
+                s,
+                "Something left for you here can't be real: it stays with the server".into(),
+            );
         }
     }
 
@@ -312,8 +348,11 @@ impl Game {
         let held = match custody::next_parcel(&self.character, shelf, behind) {
             Fetch::Take(held) => held,
             Fetch::NoRoom => return self.store_no_room(s),
-            Fetch::Nothing => {
+            nothing => {
                 s.store.told_no_room &= behind;
+                if nothing == Fetch::Strange {
+                    self.store_strange(s);
+                }
                 return;
             }
         };

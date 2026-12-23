@@ -1297,7 +1297,7 @@ impl Game {
                 self.character.remove_items(*item, *n);
             }
             Effect::Coins(c) => {
-                self.character.coins += c;
+                self.character.earn(*c);
                 s.rpg.hud.push(&format!("+{c} coins"), theme::COL_COIN);
                 audio::play(crate::logic::audio::ev::COIN);
             }
@@ -1445,7 +1445,7 @@ impl Game {
                         theme::COL_ACCENT,
                     );
                     if r.coins > 0 {
-                        self.character.coins += r.coins;
+                        self.character.earn(r.coins);
                     }
                     // (The line above names them.)
                     for (item, n) in &r.items {

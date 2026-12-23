@@ -1606,7 +1606,7 @@ impl Game {
             self.save_character();
             return;
         };
-        self.character.coins += r.coins;
+        self.character.earn(r.coins);
         let skill = match kind {
             EventKind::Rush => None,
             _ => self.weapon_skill_id(),
