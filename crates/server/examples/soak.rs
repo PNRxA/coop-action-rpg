@@ -67,13 +67,14 @@ async fn main() -> anyhow::Result<()> {
                 return;
             };
             let (mut tx, mut rx) = ws.split();
+            let key = PlayerKey([(i % per_world) as u8 + 1; 32]);
             let hello = ClientMsg::Hello {
                 version: PROTOCOL_VERSION,
                 name: format!("Bot{i}"),
                 world: format!("soak-{}", i / per_world),
                 appearance: Appearance::default(),
                 who: Identity {
-                    key: Some(PlayerKey([(i % per_world) as u8 + 1; 32])),
+                    key: Some(key.public()),
                     character: i as u64 + 1,
                     ..Default::default()
                 },
@@ -81,7 +82,20 @@ async fn main() -> anyhow::Result<()> {
             let zone = ClientMsg::SetZone {
                 zone: "rootwound".into(),
             };
-            for m in [hello, zone] {
+            // The hello, the proof the server asks for, the zone.
+            let greeted = tx
+                .send(Message::Binary(encode(&hello).unwrap().into()))
+                .await;
+            let Some(Ok(Message::Binary(b))) = rx.next().await else {
+                failures.fetch_add(1, Ordering::Relaxed);
+                return;
+            };
+            let (Ok(()), Ok(ServerMsg::Prove { nonce })) = (greeted, decode(&b)) else {
+                failures.fetch_add(1, Ordering::Relaxed);
+                return;
+            };
+            let proof = ClientMsg::Proof(key.prove(&nonce, &format!("soak-{}", i / per_world)));
+            for m in [proof, zone] {
                 if tx
                     .send(Message::Binary(encode(&m).unwrap().into()))
                     .await

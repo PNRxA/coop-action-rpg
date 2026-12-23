@@ -326,6 +326,8 @@ mod tests {
         roundtrip(ClientMsg::KeepLodging(full_layout()));
         roundtrip(ClientMsg::KnockStored { owner: PublicId(9) });
         roundtrip(ClientMsg::AskWorld);
+        roundtrip(ClientMsg::Proof(PlayerKey([3; 32]).prove(&[9; 32], "w")));
+        roundtrip(ServerMsg::Prove { nonce: [9; 32] });
         roundtrip(ServerMsg::StoreAnswer {
             id: 7,
             answer: StoreAnswer::Refused(StoreRefusal::Gone),
@@ -366,7 +368,7 @@ mod tests {
             world: "public".into(),
             appearance: Appearance::default(),
             who: Identity {
-                key: Some(PlayerKey([3; 32])),
+                key: Some(PlayerKey([3; 32]).public()),
                 character: 9,
                 password: WorldPassword("pw".into()),
             },

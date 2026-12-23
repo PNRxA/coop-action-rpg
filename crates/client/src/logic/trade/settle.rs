@@ -51,6 +51,11 @@ impl Settlings {
         self.0.push(t);
     }
 
+    /// Who trade `id` of this session is with.
+    pub fn name_of(&self, id: u64) -> Option<String> {
+        self.0.iter().find(|t| t.id == id).map(|t| t.name.clone())
+    }
+
     fn news(&mut self, i: Option<usize>, heard: impl Fn(&mut Settling)) -> News {
         let Some(i) = i else { return News::Unknown };
         let t = &mut self.0[i];

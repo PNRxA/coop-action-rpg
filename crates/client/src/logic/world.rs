@@ -326,6 +326,28 @@ impl WorldProgress {
 mod tests {
     use super::*;
 
+    /// The server keeps the levels it knows for good; one missing there would be kept only as
+    /// long as strangers' made-up zones leave room.
+    #[test]
+    fn the_server_knows_every_level() {
+        let dir = concat!(env!("CARGO_MANIFEST_DIR"), "/../../godot/levels");
+        let mut ids: Vec<String> = std::fs::read_dir(dir)
+            .unwrap()
+            .flatten()
+            .filter_map(|e| Some(e.file_name().to_str()?.strip_suffix(".zone")?.to_owned()))
+            .collect();
+        ids.sort();
+        assert_eq!(
+            ids,
+            coop_protocol::LEVELS,
+            "update LEVELS in crates/protocol/src/lib.rs"
+        );
+        assert!(
+            ids.iter()
+                .all(|z| wire_zone(z) == *z && coop_protocol::is_level(z))
+        );
+    }
+
     fn zone(id: &str, map: (i32, i32), exits: &str, grid: &str, start: bool) -> String {
         format!(
             "zone {id}\nbiome ruins\nmap {} {}\n{}{exits}\ngrid\n{grid}end\n",

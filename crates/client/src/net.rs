@@ -12,7 +12,7 @@ use std::sync::mpsc;
 use std::thread;
 use std::time::{Duration, Instant};
 
-use coop_protocol::{ClientMsg, EntityState, PlayerState, ServerMsg, decode, encode};
+use coop_protocol::{ClientMsg, EntityState, PlayerKey, PlayerState, ServerMsg, decode, encode};
 use futures_util::{SinkExt, StreamExt};
 use tokio::sync::{mpsc as tmpsc, watch};
 use tokio_tungstenite::tungstenite::Message;
@@ -146,6 +146,12 @@ impl NetClient {
     /// through a TLS proxy; see [`server_url`] for the accepted forms) and sends `hello` once
     /// connected. Returns immediately; failures arrive as [`NetEvent::Disconnected`].
     pub fn connect(url: String, hello: ClientMsg) -> Self {
+        Self::connect_as(url, hello, None)
+    }
+
+    /// [`Self::connect`] with the private half of the key in `hello`, to prove it is ours. It
+    /// stays in the network thread.
+    pub fn connect_as(url: String, hello: ClientMsg, key: Option<PlayerKey>) -> Self {
         let url = server_url(&url);
         let (reliable_tx, reliable_rx) = tmpsc::unbounded_channel();
         let (state_tx, state_rx) = watch::channel(None);
@@ -168,6 +174,7 @@ impl NetClient {
                 let reason = rt.block_on(run(
                     url,
                     hello,
+                    key,
                     reliable_rx,
                     state_rx,
                     entities_rx,
@@ -318,6 +325,7 @@ fn install_tls_provider() {
 async fn run(
     url: String,
     hello: ClientMsg,
+    key: Option<PlayerKey>,
     mut reliable: tmpsc::UnboundedReceiver<ClientMsg>,
     mut state: watch::Receiver<Option<PlayerState>>,
     mut entities: watch::Receiver<Option<Vec<EntityState>>>,
@@ -352,7 +360,40 @@ async fn run(
         };
     }
 
+    let code = match &hello {
+        ClientMsg::Hello { world, .. } => coop_protocol::normalize_world_code(world),
+        _ => String::new(),
+    };
     send!(hello);
+    if let Some(key) = key {
+        // The server asks for the proof before anything else; until it has it we send nothing.
+        // (Or it refuses us at once.)
+        let first = tokio::time::timeout(CONNECT_TIMEOUT, async {
+            loop {
+                match source.next().await {
+                    Some(Ok(Message::Binary(b))) => return Ok(decode::<ServerMsg>(&b)),
+                    Some(Ok(Message::Close(_))) | None => {
+                        return Err("server closed the connection".to_owned());
+                    }
+                    Some(Ok(_)) => {}
+                    Some(Err(e)) => return Err(format!("connection error: {e}")),
+                }
+            }
+        });
+        match first.await {
+            Ok(Ok(Ok(ServerMsg::Prove { nonce }))) => {
+                send!(ClientMsg::Proof(key.prove(&nonce, &code)));
+            }
+            Ok(Ok(Ok(msg))) => {
+                if events.send(NetEvent::Message(msg)).is_err() {
+                    return "client dropped".into();
+                }
+            }
+            Ok(Ok(Err(e))) => return format!("protocol error: {e}"),
+            Ok(Err(why)) => return why,
+            Err(_) => return "the server timed out".into(),
+        }
+    }
     let mut pinged: Option<Instant> = None;
 
     loop {

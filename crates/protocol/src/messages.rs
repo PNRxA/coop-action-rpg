@@ -10,7 +10,7 @@ use serde::{Deserialize, Serialize};
 use crate::appearance::Appearance;
 use crate::items::Rarity;
 use crate::store::{
-    Delivery, Held, Identity, Place, PublicId, StoreAnswer, StoreInfo, StoreReq, WorldPage,
+    Delivery, Held, Identity, Place, Proof, PublicId, StoreAnswer, StoreInfo, StoreReq, WorldPage,
     ZoneMemo,
 };
 
@@ -828,6 +828,8 @@ pub enum ClientMsg {
     KnockStored { owner: PublicId },
     /// Who belongs to this world? Answered with `ServerMsg::WorldPage`.
     AskWorld,
+    /// The answer to `ServerMsg::Prove`, right after the `Hello`.
+    Proof(Proof),
 }
 
 /// Server → client.
@@ -905,6 +907,11 @@ pub enum ServerMsg {
         reason: u8,
     },
     WorldPage(WorldPage),
+    /// To a `Hello` with a key, before anything else: sign this
+    /// ([`crate::PlayerKey::prove`]) and send `ClientMsg::Proof`.
+    Prove {
+        nonce: [u8; 32],
+    },
 }
 
 impl ClientMsg {

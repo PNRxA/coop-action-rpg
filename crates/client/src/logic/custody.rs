@@ -64,6 +64,8 @@ pub enum AskError {
     /// The bag no longer holds what was to be given, or there aren't enough coins.
     Changed,
     TooMuch,
+    /// We joined without a key, or this world has no room for another player.
+    NoIdentity,
 }
 
 impl std::fmt::Display for AskError {
@@ -73,6 +75,7 @@ impl std::fmt::Display for AskError {
             AskError::Busy => "still waiting for the server's answer",
             AskError::Changed => "your bag changed; try again",
             AskError::TooMuch => "too much at once",
+            AskError::NoIdentity => "this server doesn't know you, so it can't keep that for you",
         })
     }
 }
@@ -161,8 +164,10 @@ pub fn unanswered(c: &Character, world: &StoreInfo) -> Vec<StoreReq> {
 }
 
 /// Requests for a world that is no more: its server (the same data folder) now has another one
-/// under its code. Whatever was asked went with it, so the goods return here. Returns how many;
-/// save if any.
+/// under its code. What it held went with it, so the goods return here. (One of the requests may
+/// have been carried out unheard before the world was deleted: a trade whose answer got lost, and
+/// nobody there since. Then they exist twice; the other way they might be gone.) Returns how
+/// many; save if any.
 pub fn abandon_lost(c: &mut Character, world: &StoreInfo, code: &str) -> usize {
     if !world.works() {
         return 0;

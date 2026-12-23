@@ -25,8 +25,9 @@ pub use messages::{
 };
 
 pub use store::{
-    Delivery, Goods, Held, Identity, KnownPlayer, Place, PlayerKey, PublicId, StoreAnswer,
-    StoreInfo, StoreOp, StoreRefusal, StoreReq, StoreState, WorldPage, WorldPassword, ZoneMemo,
+    Delivery, Goods, Held, Identity, KnownPlayer, Place, PlayerKey, PlayerPublic, Proof, PublicId,
+    StoreAnswer, StoreInfo, StoreOp, StoreRefusal, StoreReq, StoreState, WorldPage, WorldPassword,
+    ZoneMemo,
 };
 
 /// Bumped whenever the wire format changes incompatibly. The server rejects mismatched clients.
@@ -52,9 +53,9 @@ pub use store::{
 /// client builds from the room's id alone, so mixed builds would stand in different rooms.
 /// v21: stored worlds (`store.rs`): `Hello::who`, `Welcome::{store, who}`,
 /// `ZoneWelcome::{seed, memos}`, `PartyMember::who`, `RejectReason::Password`,
-/// `ClientMsg::{Store, StoreConfirm, StoreLook, ZoneMemo, KeepLodging, KnockStored, AskWorld}`,
+/// `ClientMsg::{Store, StoreConfirm, StoreLook, ZoneMemo, KeepLodging, KnockStored, AskWorld, Proof}`,
 /// `ServerMsg::{StoreAnswer, Delivery, DeliveriesDone, Shelf, StoreChanged, ZoneMemo,
-/// StoredLodging, WorldPage}`, `TradeStep::ReadyByServer`.
+/// StoredLodging, WorldPage, Prove}`.
 pub const PROTOCOL_VERSION: u16 = 21;
 
 /// Default TCP port the relay server listens on.
@@ -68,6 +69,55 @@ pub const MAX_WORLD_LEN: usize = 32;
 
 /// Maximum length of a zone id, in characters.
 pub const MAX_ZONE_LEN: usize = 32;
+
+/// The game's levels (`godot/levels/*.zone`; a test of the client compares them). A server keeps
+/// these for good, whatever other zone names a stranger's client makes up.
+pub const LEVELS: &[&str] = &[
+    "assay_room",
+    "banner_bridges",
+    "bell_deeps",
+    "bellows_shaft",
+    "breathing_hall",
+    "chime_spires",
+    "cinder_gate",
+    "cinder_lift",
+    "crucible_hall",
+    "echo_pools",
+    "ember_vault",
+    "false_harbour",
+    "gale_stair",
+    "geode_hollow",
+    "glimmer_hall",
+    "great_balance",
+    "hollow_drop",
+    "hollow_reliquary",
+    "hub",
+    "ivy_cistern",
+    "lantern_quay",
+    "long_plumb",
+    "loose_stair",
+    "mossgate_walk",
+    "pearl_cellar",
+    "prism_chimney",
+    "riggers_rest",
+    "rootwound",
+    "shardcrown_arena",
+    "slack_lines",
+    "slag_galleries",
+    "sough_arena",
+    "sunken_belfry",
+    "tidelocks",
+    "upside_row",
+    "weeping_steps",
+    "whisper_nook",
+    "windbreak_gallery",
+    "wraith_arena",
+    "wreckers_row",
+];
+
+pub fn is_level(zone: &str) -> bool {
+    LEVELS.binary_search(&zone).is_ok()
+}
 
 /// Zones of one Sounding dive or Lantern Trial run (instances with their own rules: the fallen
 /// there don't answer a rest).

@@ -25,7 +25,7 @@ fn who(i: usize) -> Who {
 }
 
 fn hash(i: usize) -> [u8; 32] {
-    PlayerKey([i as u8 + 1; 32]).hash()
+    PlayerKey([i as u8 + 1; 32]).public().hash()
 }
 
 fn chest() -> Place {
