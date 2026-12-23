@@ -2577,7 +2577,8 @@ stage_assist-coop() {
   # Ann has every assist on and simulates the zone; Bob, who has none, comes in later.
   access_settings asc-a '{"damage_taken":50,"hazards":0,"timing":300,"windups":150,"aim_assist":"strong"}'
   local C=(--connect="$URL" --world=asc --zone=rootwound --bot --fight --enemies=stonehorn --respawn=6 --hit-mul=4 --assist-log)
-  gd -- "${C[@]}" --name=Ann --profile=asc-a >"$D/a.log" 2>&1 &
+  # (Ann cannot die: gone before the first kill, there would be none both are paid for.)
+  gd -- "${C[@]}" --name=Ann --invulnerable --profile=asc-a >"$D/a.log" 2>&1 &
   local A=$!
   wait_log "$D/a.log" "\[assist\] windup .* others=0" 300 || fail "no wind-up while Ann was alone"
   gd -- "${C[@]}" --name=Bob --profile=asc-b >"$D/b.log" 2>&1 &
