@@ -69,9 +69,9 @@ like the gates (`biome_sheet` in `nodes/props.rs`). A new biome shows the ruins'
 | Portraits | 15 | 15 |
 | UI kit | 11 | 11 |
 | Paper doll | 14 | 14 |
-| Icons | 32 | 32 |
+| Icons | 33 | 33 |
 | Title screen | 1 | 1 |
-| Effects | 85 | 85 |
+| Effects | 102 | 102 |
 | Companions | 23 | 23 |
 | Lodgings | 5 | 5 |
 
@@ -346,9 +346,9 @@ like the gates (`biome_sheet` in `nodes/props.rs`). A new biome shows the ruins'
 | HUD: bar_fill_hp, bar_fill_mana, bar_fill_xp, bar_frame, health_pip_empty, health_pip_full, hud_plate, hud_portrait, hud_portrait_back, hud_icons, level_badge, ability_slot, cooldown_mask, status_frame, party_frame, nameplate | 16 files | **done** | ui |
 | glyphs: keycap, pad_glyphs, pointer, selector_0, selector_1 | 5 files | **done** | ui |
 | chat and emotes: chat_bubble, chat_tail, emotes, wheel_slot, wheel_slot_active | 5 files | **done** | ui |
-| panels, buttons, slots, tabs: bar_fill_kindle, button_disabled, button_hover, button_normal, button_pressed, cell, cell_hover, hud_quiver, panel, slot, slot_common, slot_epic, slot_hover, slot_legendary, slot_placeholder_accessory, slot_placeholder_bottom, slot_placeholder_cape, slot_placeholder_headgear, slot_placeholder_top, slot_placeholder_weapon, slot_rare, slot_selected, slot_uncommon, tab_active, tab_hover, tab_inactive, tooltip | 27 files | **done** | ui |
+| panels, buttons, slots, tabs: bar_fill_kindle, button_disabled, button_hover, button_normal, button_pressed, cell, cell_hover, hud_glow, hud_quiver, panel, slot, slot_common, slot_epic, slot_hover, slot_legendary, slot_placeholder_accessory, slot_placeholder_bottom, slot_placeholder_cape, slot_placeholder_headgear, slot_placeholder_top, slot_placeholder_weapon, slot_rare, slot_selected, slot_uncommon, tab_active, tab_hover, tab_inactive, tooltip | 28 files | **done** | ui |
 | ui/kit: arrow, boss_frame, check_off, check_on, edit, edit_focus, focus, hint, hud_strip, inset, pip_off, pip_on, prompt, row_hover, row_normal, row_selected, scroll_grabber, scroll_grabber_hover, scroll_track, separator, slider, slider_fill, slider_grabber, slider_grabber_hover, toast | 25 files | **done** | ui |
-| ui/cosmetics badges | 24 cells | **done** | ui |
+| ui/cosmetics badges | 28 cells | **done** | ui |
 | fonts: pixel_font_bold, pixel_font_large, pixel_font_large_outline, pixel_font_outline, pixel_font_regular | 5 x 95 glyphs | **done** | ui |
 | world map (ui/map, nodes/world_map.rs) | 15 files | **done** | ui |
 | app icon (godot/icon.png, icon.py) | 1 file | **done** | ui |
@@ -357,26 +357,26 @@ like the gates (`biome_sheet` in `nodes/props.rs`). A new biome shows the ruins'
 
 | Asset | Amount | Status | Session |
 | --- | --- | --- | --- |
-| cape | 30 variants x 128 frames | **done** | doll |
+| cape | 31 variants x 128 frames | **done** | doll |
 | hair_back | 15 variants x 128 frames | **done** | doll |
 | body | 10 variants x 128 frames | **done** | doll |
 | bottom | 32 variants x 128 frames | **done** | doll |
 | top | 49 variants x 128 frames | **done** | doll |
-| hip | 17 variants x 128 frames | **done** | doll |
+| hip | 18 variants x 128 frames | **done** | doll |
 | face | 21 variants x 128 frames | **done** | doll |
 | mouth | 20 variants x 128 frames | **done** | doll |
 | brows | 10 variants x 128 frames | **done** | doll |
 | face_acc | 19 variants x 128 frames | **done** | doll |
 | hair | 34 variants x 128 frames | **done** | doll |
-| headgear | 49 variants x 128 frames | **done** | doll |
-| weapon | 56 variants x 128 frames | **done** | doll |
+| headgear | 50 variants x 128 frames | **done** | doll |
+| weapon | 80 variants x 128 frames | **done** | doll |
 | ui/cosmetics thumbs (derived) | 302 cells | **done** | doll |
 
 ### Icons
 
 | Asset | Amount | Status | Session |
 | --- | --- | --- | --- |
-| weapon_* | 32 cells | **done** | icons |
+| weapon_* | 56 cells | **done** | icons |
 | headgear_* | 10 cells | **done** | icons |
 | top_* | 10 cells | **done** | icons |
 | bottom_* | 8 cells | **done** | icons |
@@ -392,12 +392,12 @@ like the gates (`biome_sheet` in `nodes/props.rs`). A new biome shows the ruins'
 | trinket_* | 3 cells | **done** | icons |
 | dye_vial | 1 cells | **done** | icons |
 | ability_* | 15 cells | **done** | icons |
-| status_* | 6 cells | **done** | icons |
-| relic_* | 55 cells | **done** | icons |
+| status_* | 7 cells | **done** | icons |
+| relic_* | 59 cells | **done** | icons |
 | lorestone | 1 cells | **done** | icons |
 | unlock_* | 2 cells | **done** | icons |
-| skill_* | 27 cells | **done** | icons |
-| node_* | 23 cells | **done** | icons |
+| skill_* | 30 cells | **done** | icons |
+| node_* | 25 cells | **done** | icons |
 | herb_* | 9 cells | **done** | icons |
 | fish_* | 11 cells | **done** | icons |
 | bar_* | 7 cells | **done** | icons |
@@ -408,6 +408,7 @@ like the gates (`biome_sheet` in `nodes/props.rs`). A new biome shows the ruins'
 | bomb_* | 6 cells | **done** | icons |
 | recipe_note | 1 cells | **done** | icons |
 | gear_* | 52 cells | **done** | icons |
+| glint | 1 cells | **done** | icons |
 
 ### Title screen
 
@@ -438,14 +439,18 @@ like the gates (`biome_sheet` in `nodes/props.rs`). A new biome shows the ruins'
 | aim_dot | 12 frames | **done** | effects |
 | barkward_shell | 4 frames | **done** | effects |
 | brim_wave | 4 frames | **done** | effects |
+| cast_focus | 12 frames | **done** | effects |
 | cast_gather | 4 frames | **done** | effects |
 | charge_ready | 4 frames | **done** | effects |
+| coal | 4 frames | **done** | effects |
 | damage_digits | 85 frames | **done** | effects |
 | dash_puff | 4 frames | **done** | effects |
 | death_poof | 6 frames | **done** | effects |
 | discovery | 6 frames | **done** | effects |
 | enemy_spawn | 6 frames | **done** | effects |
 | glint_rich | 6 frames | **done** | effects |
+| glow_bright | 6 frames | **done** | effects |
+| glow_gutter | 6 frames | **done** | effects |
 | heal_aura | 6 frames | **done** | effects |
 | hit_spark | 4 frames | **done** | effects |
 | hit_sparks | 20 frames | **done** | effects |
@@ -455,15 +460,20 @@ like the gates (`biome_sheet` in `nodes/props.rs`). A new biome shows the ruins'
 | hunt_mark | 4 frames | **done** | effects |
 | jump_dust | 4 frames | **done** | effects |
 | kindred_strike | 5 frames | **done** | effects |
+| knot | 8 frames | **done** | effects |
+| knot_snap | 5 frames | **done** | effects |
 | land_dust | 4 frames | **done** | effects |
 | landing_mark | 4 frames | **done** | effects |
 | level_up | 6 frames | **done** | effects |
+| limn_mark | 4 frames | **done** | effects |
+| limn_strike | 5 frames | **done** | effects |
 | loose_arbalest | 12 frames | **done** | effects |
 | loose_bow | 12 frames | **done** | effects |
 | loose_sling | 12 frames | **done** | effects |
 | loot_beam | 16 frames | **done** | effects |
 | loot_drop | 24 frames | **done** | effects |
 | mend_channel | 16 frames | **done** | effects |
+| needle | 20 frames | **done** | effects |
 | pickup_sparkle | 4 frames | **done** | effects |
 | ping_marks | 16 frames | **done** | effects |
 | plate_latch | 9 frames | **done** | effects |
@@ -491,6 +501,10 @@ like the gates (`biome_sheet` in `nodes/props.rs`). A new biome shows the ruins'
 | slash_spear | 24 frames | **done** | effects |
 | slash_staff | 24 frames | **done** | effects |
 | sling_whirl | 6 frames | **done** | effects |
+| smoulder | 16 frames | **done** | effects |
+| smoulder_flare | 5 frames | **done** | effects |
+| smoulder_light | 4 frames | **done** | effects |
+| smoulder_out | 6 frames | **done** | effects |
 | special_cleaving_whirl | 6 frames | **done** | effects |
 | special_crescent_wave | 4 frames | **done** | effects |
 | special_earthsplitter | 4 frames | **done** | effects |
@@ -503,6 +517,10 @@ like the gates (`biome_sheet` in `nodes/props.rs`). A new biome shows the ruins'
 | tether_bead | 8 frames | **done** | effects |
 | wall_dust | 4 frames | **done** | effects |
 | warn_mark | 4 frames | **done** | effects |
+| wisp | 12 frames | **done** | effects |
+| wisp_burst | 6 frames | **done** | effects |
+| wisp_out | 5 frames | **done** | effects |
+| wisp_trail | 5 frames | **done** | effects |
 | lights and fog: fog_crystal, fog_dusk, fog_foundry, fog_gale, fog_ruins, fog_tide, light_glint, light_l, light_m, light_s, shaft | 11 files | **done** | effects |
 
 ### Companions
@@ -537,7 +555,7 @@ like the gates (`biome_sheet` in `nodes/props.rs`). A new biome shows the ruins'
 
 | Asset | Amount | Status | Session |
 | --- | --- | --- | --- |
-| furnishings | 92 drawings | **done** | effects |
+| furnishings | 94 drawings | **done** | effects |
 | walls | 6 drawings | **done** | effects |
 | floors | 6 drawings | **done** | effects |
 | trophies | 8 drawings | **done** | effects |

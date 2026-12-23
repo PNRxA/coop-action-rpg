@@ -31,8 +31,11 @@ pub fn caption(event: &str) -> Option<&'static str> {
         ev::TRADE_REQUEST => "[a trade request]",
         // Ranged combat: what the weapon tells you (looses and plain hits have none).
         ev::ARBALEST_READY => "[a clunk: the arbalest is ready]",
-        ev::QUIVER_EMPTY => "[a dry click: the quiver is empty]",
+        ev::QUIVER_EMPTY => "[a dry click: the weapon isn't ready]",
         ev::SHOT_HIT_SHIELD => "[a clank: a shot is turned aside]",
+        // (A dark focus clicks like an empty quiver.) Magic: the gold of the glow, and past it.
+        ev::GLOW_BRIGHT => "[a rising ring: the focus is bright]",
+        ev::GLOW_GUTTER => "[a sputter: the focus goes dark]",
         ev::COMPANION_NOSE => "[a soft chime: something hidden is near]",
         // (The Slackwater: the bell before the water rises.)
         "tide_bell" => "[a harbour bell: the tide turns]",
@@ -127,6 +130,8 @@ mod tests {
             ev::ARBALEST_READY,
             ev::QUIVER_EMPTY,
             ev::SHOT_HIT_SHIELD,
+            ev::GLOW_BRIGHT,
+            ev::GLOW_GUTTER,
             ev::COMPANION_NOSE,
         ] {
             assert!(caption(e).is_some(), "{e}");
@@ -149,6 +154,10 @@ mod tests {
             ev::BOW_LOOSE,
             ev::SHOT_HIT_FLESH,
             ev::QUIVER_REFILL,
+            ev::NEEDLE_THROW,
+            ev::CAST_HIT,
+            ev::WISP_HUM,
+            ev::SMOULDER_LIGHT,
             ev::COMPANION_CHIRP_SMALL,
             ev::COMPANION_PET,
         ] {

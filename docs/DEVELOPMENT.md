@@ -96,6 +96,10 @@ that).
 | `--slow-zone=MS` | The first position after entering a zone is said that much later (a slow machine). |
 | `--music-bot=lute` `--music-give` `--music-beat=N` `--music-log` ... | Instruments test hooks: a bot that plays by real key events, everything owned, timing logs ([INSTRUMENTS.md](INSTRUMENTS.md#tests)). |
 | `--dev-hostile` | Developer tools test hook: on entering a zone with others in it, sends them console lines no honest client sends (smoke stage `dev-coop`, [DEVTOOLS.md](DEVTOOLS.md)). |
+| `--challenge-day=N` | The day (UTC day number) challenges use instead of the clock's; it stays that day. |
+| `--challenge-turn=SECS` | That day (or today) ends SECS after the session began and the next one starts. |
+| `--challenge-set=kind/shellgrub:3,air:20,craft/hearthcraft:2` | The first dailies of the day the session starts on, instead of the picked ones: up to three goals as the log names them, `:N` for how many (`style/thornblade`, `unhurt`, `ability`, `visit`, `reach/<zone>`, `gather/<skill>`, `trials`, `trial/<key>`, `fathoms`, `events`, `bounties`, `tunes`, `elites`, `band/<biome>`, `boss/<kind>`). A restart with the same ones goes on with them. |
+| `--challenge-glints=N` | The account's purse holds N glints at session start. |
 | `--sounding-seed=2963:1` | The Sounding dive's week and run instead of the clock's (reproducible rooms). |
 | `--sounding-bot=6` | Start a Sounding dive at the well and go deeper whenever a fathom is clear (landings: vote the first offer) until that fathom ([ENDGAME.md](ENDGAME.md)); steps next to the nearest standing foe every 4 s. |
 | `--pilot[=competent\|good\|novice]` `--pilot-level=N` `--pilot-gear=forged` `--pilot-seed=N` `--pilot-solo-minded` `--pilot-wait=N` `--pilot-limit=SECS` `--pilot-quit` `--pilot-sweep=SECS` `--pilot-debug` | The human-like player bot (`logic/pilot`): plays through real key events (input map), normal damage and vulnerability, no teleports; plans jumps with the real movement controller, reacts late, misjudges range, dodges some telegraphs, drinks potions, casts its bar, revives friends. `--pilot-level`: the typical character of that Combat level; `--pilot-gear=forged`: in a full set of that level's best forged tier instead of typical gear; in a trial it plays the trial (with or without teamwork); `--pilot-sweep`: hunt the zone's foes for SECS (or until its boss falls), then report and quit. With `--weapon=bow\|arbalest\|sling` it is the typical character who plays that weapon and fights from a distance (`logic/pilot/archer.rs`); `--pilot-afar`: from as far off as its shots carry; `--pilot-perch=X,Y`: it fights a boss from that one standing place. Logs `[pilot] ...` ([TRIALS.md](TRIALS.md#measured)). |
@@ -116,7 +120,7 @@ that).
 | Flag | Effect |
 | --- | --- |
 | `--hit-mul=6` | Multiply your damage. |
-| `--weapon=bow` | Wield the simplest weapon of a class (`bow`, `arbalest`, `sling`, `hammer`...) or an item id, `:N` for its item level. |
+| `--weapon=bow` | Wield the simplest weapon of a class (`bow`, `arbalest`, `sling`, `wisplamp`, `spindle`, `censer`, `hammer`...) or an item id, `:N` for its item level. |
 | `--companion=wickling:Pip:2:bow:7` | This companion is met and out from the start: id, then name, colour (0-3 or its name), accessory and bond level, each of which may be left out or empty (it stays as it was). A colour or accessory it isn't close enough for brings the bond it takes ([COMPANIONS.md](COMPANIONS.md)). |
 | `--shot-storm=96` | Keep about that many shots of all three ranged families in the air (perf scene `ranged-storm`). |
 | `--invulnerable` | Take no damage. |
@@ -208,6 +212,9 @@ the pilot and every weapon (`PLACES`, `WEAPONS`, `RUNS`; a TSV line per run),
 `scripts/ranged_report.py table runs.tsv` makes tables of it. `EXTRA=--pilot-afar` makes the
 pilot keep as far off as its shots carry. How to retune from it: [RANGED.md](RANGED.md#measuring-again).
 
+Focuses: the smoke stages `magic-wisplamp`, `magic-spindle`, `magic-censer`, `magic-gate` and `magic-coop`
+([MAGIC.md](MAGIC.md#code-and-tests)); `--bot --fight --weapon=censer` watches the bot cast.
+
 Trial measurements: `scripts/trial_measure.sh` runs the trials with the pilot (solo with
 `--fixed-fps`, parties against their own relay) and writes one line per run;
 `scripts/trial_report.py runs.tsv` makes the tables in [TRIALS.md](TRIALS.md#measured).
@@ -216,6 +223,10 @@ Boss measurements: `scripts/boss_measure.sh` does the same for the boss fights (
 win, length of the winning fight; `GEAR=forged` for forged sets), `scripts/boss_report.py --table
 runs.tsv` makes the tables in [GAMEPLAY.md](GAMEPLAY.md#bosses-measured).
 
+Challenges log `[challenge] ...`: `session` (day, glints, what is owed), `rolled`, `still open`
+(yesterday's or last week's), `step`, `run over`, `done`, `paid`, `refused` (the slot was paid to
+another character), `held` (the account can't be written), `bought`, `not bought`. Slots read
+`daily <day>/<index>` or `weekly <week>/<index>`. Smoke stages: `challenges-*`.
 Mini-boss measurements: `scripts/mini_measure.sh` sends the pilot to the named mini-bosses
 ([MINIBOSSES.md](MINIBOSSES.md)): `MINIS=tollbar,clapper RUNS=3 WEAPON=bow`, `PLAYERS=2` for a party
 over its own relay, `GEAR=forged`, `NEAR=1` to skip the walk there, `JOBS=2` runs at a time; levels are the zones', 50 at most.

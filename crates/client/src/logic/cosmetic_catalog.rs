@@ -51,6 +51,8 @@ pub enum SourceKind {
     Sounding,
     /// The Lantern Trials' shop: bought with trial seals (`price`).
     Trial,
+    /// The challenges' glint shelf: bought with glints (`price`).
+    Challenge,
     /// Hooked while fishing in a biome (`per_mille` per catch).
     Catch,
     /// World events seen through to their goal (`count`).
@@ -339,12 +341,17 @@ pub fn catalog() -> &'static Catalog {
 
 /// First ranged weapon look: from here on skins of a class share `(variant - 33) % 3`.
 pub const RANGED_LOOKS: u16 = 33;
+/// First look of a focus: from here on skins of a class share `(variant - 57) % 3`.
+pub const MAGIC_LOOKS: u16 = 57;
 
 /// Weapon class of a weapon variant (melee skins of a class share `(variant - 1) % 8`).
 pub fn weapon_variant_class(variant: u16) -> Option<WeaponClass> {
     use WeaponClass::*;
     if variant == 0 {
         return None;
+    }
+    if variant >= MAGIC_LOOKS {
+        return Some(WeaponClass::MAGIC[usize::from((variant - MAGIC_LOOKS) % 3)]);
     }
     if variant >= RANGED_LOOKS {
         return Some(WeaponClass::RANGED[usize::from((variant - RANGED_LOOKS) % 3)]);
@@ -717,7 +724,7 @@ mod tests {
                         it.id
                     );
                 }
-                SourceKind::Shop | SourceKind::Trial => {
+                SourceKind::Shop | SourceKind::Trial | SourceKind::Challenge => {
                     assert!(it.source.price.unwrap_or(0) > 0, "{}", it.id)
                 }
                 SourceKind::Craft => assert!(
@@ -846,15 +853,18 @@ mod tests {
         assert!(item_unlocked(&acct, Some(&c), gear));
     }
 
-    /// The ranged skills reward the same four levels as the melee ones, and every badge and title
+    /// The ranged and the magic skills reward the same four levels as the melee ones, and every badge and title
     /// style keeps its number and fits an outfit code (5 and 4 bits).
     #[test]
-    fn ranged_skills_grant_a_badge_and_a_title_style() {
+    fn ranged_and_magic_skills_grant_a_badge_and_a_title_style() {
         let cat = catalog();
         for (skill, badge, plate) in [
             ("quickstring", (22, "bow"), (7, "fletched")),
             ("windlass", (23, "arbalest"), (8, "arbalester")),
             ("skipstone", (24, "sling"), (9, "rippled")),
+            ("mothlight", (26, "wisplamp"), (11, "mothlit")),
+            ("threadwork", (27, "spindle"), (12, "threadbound")),
+            ("smoulder", (28, "censer"), (13, "smouldering")),
         ] {
             for (kind, (num, id), level) in [(Extra::Badge, badge, 10), (Extra::Plate, plate, 50)] {
                 let e = cat.extra(kind, num).unwrap();
@@ -912,7 +922,9 @@ mod tests {
             "scythe",
         ];
         for it in catalog().slot_items(Slot::Weapon) {
-            let name = if it.variant >= RANGED_LOOKS {
+            let name = if it.variant >= MAGIC_LOOKS {
+                ["wisplamp", "spindle", "censer"][usize::from((it.variant - MAGIC_LOOKS) % 3)]
+            } else if it.variant >= RANGED_LOOKS {
                 ["bow", "arbalest", "sling"][usize::from((it.variant - RANGED_LOOKS) % 3)]
             } else {
                 names[usize::from((it.variant - 1) % 8)]

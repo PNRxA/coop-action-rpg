@@ -81,7 +81,7 @@
      "say": "There it is. Nice clean swing. You'll want to aim it down at things in mid-air, too: you bounce."
     },
     {
-     "say": "Now. I keep a rack of training weapons. Swords, staves, bows. Pick one. It's yours to keep.",
+     "say": "Now. I keep a rack of training weapons. Swords, staves, bows, lamps. Pick one. It's yours to keep.",
      "choices": [
       {
        "say": "Show me the rack.",
@@ -598,7 +598,7 @@
          "met": "pell"
         }
        },
-       "say": "A new face! Pell's the name, wares are the game. Wick gives you one blade or bow; I sell the rest. Priced fairly. Fair to me, mostly."
+       "say": "A new face! Pell's the name, wares are the game. Wick gives you one blade, bow or lamp; I sell the rest. Priced fairly. Fair to me, mostly."
       },
       {
        "when": {

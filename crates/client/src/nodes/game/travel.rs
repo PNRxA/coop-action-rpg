@@ -780,6 +780,7 @@ impl Game {
         s.zone.props = None;
         s.zone.backdrop = None;
         s.enemies.clear();
+        self.challenges_settle_arrival(s);
         for (_, mut r) in std::mem::take(&mut s.remotes) {
             r.queue_free();
         }
@@ -893,6 +894,7 @@ impl Game {
         load_marks.push(("prof", load_t0.elapsed()));
         // Entity ids restart per zone: forget recent kills.
         s.combat.rewarded.clear();
+        self.challenges_unmark(None);
         if s.net.is_none() {
             // Solo: we simulate this zone, from what we left it as if we were here recently
             // (online: on our `ZoneWelcome`).
@@ -965,6 +967,9 @@ impl Game {
             // Wayfaring: a known zone is worth a little (a new one a lot, `on_discovery`).
             let x = crate::logic::skills::skills().xp.zone_enter;
             self.skills_flat(s, crate::logic::skills::xp::ids::WAYFARING, x);
+        }
+        if !room && from != "(start)" {
+            self.challenges_entered(s, id, zone.start);
         }
         // Stride trees: haste for a few seconds after entering a zone.
         s.skills.on_zone_entered();
@@ -1848,6 +1853,21 @@ impl Game {
                         s.combat.scale_players.max(1),
                         &s.combat.tuning.coop,
                     ));
+                }
+                // The zone's own foes are back at their homes. An event's creature has none:
+                // what it was built with is any spawner's place, a ledge nobody can climb
+                // perhaps. It is where it was left.
+                if super::coop_event::is_pool(st.id) && e.alive() {
+                    let at = V2::from_arr(st.pos);
+                    if at.x.is_finite() && at.y.is_finite() {
+                        e.stand_at(at);
+                        godot_print!(
+                            "[zone] event creature e={} where it was left: ({:.0},{:.0})",
+                            st.id.0,
+                            at.x,
+                            at.y
+                        );
+                    }
                 }
                 if e.brain().rest_pending() {
                     e.return_now();

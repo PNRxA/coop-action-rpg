@@ -610,6 +610,26 @@ impl EnemyNode {
         }
     }
 
+    /// The light a focus left on it: seconds left, and how much more (percent) the blow that
+    /// strikes it out does.
+    pub fn limned(&self) -> Option<(f32, i32)> {
+        use crate::logic::kit::data::StatusKind;
+        if !self.puppet_mode {
+            return self
+                .statuses
+                .get(StatusKind::Limned)
+                .map(|st| (st.secs, st.power));
+        }
+        let d = crate::logic::kit::kit().status_by_kind(StatusKind::Limned)?;
+        let i = usize::from(d.num);
+        (self.shown_status & (1 << d.num) != 0).then(|| {
+            (
+                f32::from(self.shown_status_secs[i]) / 10.0,
+                i32::from(self.shown_status_power[i]),
+            )
+        })
+    }
+
     pub fn kind_key(&self) -> &'static str {
         self.brain.def.key.as_str()
     }
@@ -813,8 +833,10 @@ impl EnemyNode {
             self.brain.roused() && shooter.is_some_and(|(p, _)| self.brain.far_from(feet, p));
         let (r, damage) = match shooter {
             Some((from, class)) => {
-                self.brain.blow_pct =
-                    crate::logic::ranged::ranged(class).map_or(100, |d| d.stagger_pct);
+                self.brain.blow_pct = crate::logic::ranged::ranged(class).map_or_else(
+                    || crate::logic::magic::magic(class).map_or(100, |d| d.focus.stagger_pct),
+                    |d| d.stagger_pct,
+                );
                 let worth = self.brain.shot_damage(damage, feet, from);
                 let worth = self.brain.worth(worth, knockback);
                 (self.brain.take_shot(damage, knockback, feet, from), worth)
@@ -960,6 +982,13 @@ impl EnemyNode {
     /// Authority: wake a dormant boss minion at `pos`.
     pub fn activate(&mut self, pos: V2) {
         self.brain.activate(pos);
+        let mut base = self.base_mut();
+        base.set_global_position(gv(pos));
+        base.set_velocity(Vector2::ZERO);
+    }
+
+    /// Stands at `pos` from now on, as it is (a remembered place).
+    pub fn stand_at(&mut self, pos: V2) {
         let mut base = self.base_mut();
         base.set_global_position(gv(pos));
         base.set_velocity(Vector2::ZERO);
@@ -1202,6 +1231,8 @@ impl EnemyNode {
     /// the displayed position, the last replicated velocity, HP, AI state and respawn countdown.
     pub fn take_over(&mut self) {
         self.interp = InterpBuffer::default();
+        // (From here on `statuses` is the truth, for the hits replayed before the first tick too.)
+        self.puppet_mode = false;
         // Statuses continue with their replicated durations and strengths (protocol v9);
         // anything without a duration gets a short tail at a nominal strength.
         let dot = (self.brain.max_hp / 60).max(1);

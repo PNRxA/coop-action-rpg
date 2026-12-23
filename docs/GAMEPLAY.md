@@ -74,15 +74,16 @@ conveyors, breakables and moving platforms.
 
 ## RPG layer
 
-- **Skills**: everything you do trains one of 27 skills, each levelling 1-50 with its own tree.
+- **Skills**: everything you do trains one of 30 skills, each levelling 1-50 with its own tree.
   **Combat level** (weapon, Barkhide, Emberlore) drives enemy and loot scaling and what others
   see; **Total level** (the sum) unlocks relic slots. Character menu -> Skills. Full details in
   [SKILLS.md](SKILLS.md).
 - **Stats**: Max HP, Attack, Defence, Move speed, Crit chance, Dash cooldown, from gear and
   skill trees (no automatic growth). How gear adds up: [Gear stats](#gear-stats).
 - **Weapons** come in 8 melee classes (short blade, long blade, hammer, spear, dagger, axe, staff,
-  scythe) that change hitbox reach, swing speed, damage and knockback, and 3 ranged ones (bow,
-  arbalest, sling: [RANGED.md](RANGED.md)). Wick gives everyone one training
+  scythe) that change hitbox reach, swing speed, damage and knockback, 3 ranged ones (bow,
+  arbalest, sling: [RANGED.md](RANGED.md)) and 3 focuses that cast (wisplamp, spindle, censer:
+  [MAGIC.md](MAGIC.md)). Wick gives everyone one training
   weapon of their choice after the first quest ([QUESTS.md](QUESTS.md#wicks-training-rack)), Pell sells
   every class from level 1 (they sell back for a coin or two and salvage into one scrap bundle); all classes drop, are forged in six tiers and train a skill of their own.
 - **Loot** is rolled per player (instanced): kills and treasure chests pop out coins, gear,
@@ -111,8 +112,8 @@ keyboard and gamepad navigable (Esc / B backs out), and pause the game only in s
   in the same world see the same stock (base item and item level adapt to each viewer's level);
   sell anything (a share of its value, by rarity and item level); buy back the last 6 things you
   sold at the price you got. **Cosmetics**: 28 merchant dyes and every gear look as an
-  appearance-only unlock, shared by all your characters (65 dyes in total; the rest come from
-  forge recipes, compendium milestones and quests).
+  appearance-only unlock, shared by all your characters (68 dyes in total; the rest come from
+  forge recipes, compendium milestones, quests and the glint shelf).
 - **Forge**: data-driven recipes (`crates/client/data/recipes.json`: brews, refined materials,
   gear made at your level, gem dyes); **upgrade** gear +1 to +10 (each +1 raises the item level;
   coins + tier ore, rising cost); **reroll** one affix into a different stat; **salvage** gear
@@ -128,10 +129,14 @@ keyboard and gamepad navigable (Esc / B backs out), and pause the game only in s
   XP and a material. Hunts are only posted for foes that live in zones this character has
   visited (at least two of the kind there); the notice names up to three of those places. Before
   the first road out of town the notice says that instead. Whoever has been everywhere gets the
-  plain draw; a bounty already taken stays as it was.
+  plain draw; a bounty already taken stays as it was. Its other
+  tabs are the [daily and weekly challenges](CHALLENGES.md) and the glint shelf.
 - **Compendium** (character menu -> Compendium): companions met, items found, gear looks and dyes, foes
   defeated, zones found, milestones with permanent rewards (dyes, titles, stash rows, coins) and
   **titles** (pick one on the character sheet; they show under your nameplate).
+- **Challenges** (character menu -> Challenges, or the Bounty Board): three small goals a day and three
+  bigger ones a week, picked to suit the character, for coins, a material and glints, which buy looks:
+  [CHALLENGES.md](CHALLENGES.md).
 - **Materials** drop by enemy kind (`enemies.json` ids, with tables for every kind including
   those not yet in the game), by zone biome, plus rare gems; zone levels scale kill XP and loot
   level.
@@ -269,7 +274,13 @@ tables to the rule.
   and floors, harder each time, and come back if they skipped before they hit; full draw
   **Shatterstone** (bursts). They kill about as fast as melee weapons; a boss's thick
   hide takes only part of a shot; nothing bounces you off a down-shot.
-- **Relics** (`godot/data/relics.json`, 43; the Galewell's six: Stormcrest Quill (a second air
+- **Focuses** cast, and casting makes them glow: from 60 on every cast does more, at 100 the focus goes dark for
+  two seconds, and the special pours the glow out, stronger the more there was. Wisplamp: hold and
+  steer a wisp through foes; let go in the gold, **Wispburst**. Spindle: needles tie knots, knotted foes feel each other's needles;
+  **Drawtight** pulls them together. Censer: coals leave burning ground; **Flare-up** sets it all off.
+  Foes they hit are **limned**: the next blow that isn't a focus's (a friend's, or any ability) does 60 % more and cools the
+  caster. Details: [MAGIC.md](MAGIC.md).
+- **Relics** (`godot/data/relics.json`, 47; the Galewell's six: Stormcrest Quill (a second air
   dash and +30% airborne damage for less Max HP), Soughing Gill (kindle while airborne), Galeglass
   Lens (gusts and inhales barely move you), Cairn Heart (Defence and thorns, slower), Shrike Talon
   (haste after kills, harder crits), Lantern-Line Knot (a co-op aura of Defence and regen, fast
@@ -355,7 +366,7 @@ tables to the rule.
     (strike it down).
 - Every attack is telegraphed (red pulse + warning mark, at least 0.35 s) with fixed timings;
   down-slash pogo works on all of them.
-- **Shot from afar** (bow, arbalest, sling) a foe is roused: walkers come running, Shellgrubs and
+- **Shot from afar** (bow, arbalest, sling, or cast at with a focus) a foe is roused: walkers come running, Shellgrubs and
   Driplurks spring up to a ledge, spitters, Cinderpots, Inkcuttles and the Ferrymaster answer at
   two to three times their range. Who can't get to you backs off behind a pale ward (far shots do a
   quarter) and tries again. Shots flatter than 45 degrees ring off an Anvilback's slab, lobbed stones

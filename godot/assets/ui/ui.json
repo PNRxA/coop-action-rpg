@@ -2824,227 +2824,507 @@
         ]
       },
       {
-        "id": "relic_bent_toll_penny",
-        "name": "Bent Toll Penny",
+        "id": "glint",
+        "name": "Glint",
         "atlas": [
           0,
           44
+        ]
+      },
+      {
+        "id": "skill_mothlight",
+        "name": "Mothlight",
+        "atlas": [
+          1,
+          44
+        ]
+      },
+      {
+        "id": "skill_threadwork",
+        "name": "Threadwork",
+        "atlas": [
+          2,
+          44
+        ]
+      },
+      {
+        "id": "skill_smoulder",
+        "name": "Smoulder",
+        "atlas": [
+          3,
+          44
+        ]
+      },
+      {
+        "id": "node_glow",
+        "name": "Node: glow",
+        "atlas": [
+          4,
+          44
+        ]
+      },
+      {
+        "id": "node_light",
+        "name": "Node: lights",
+        "atlas": [
+          5,
+          44
+        ]
+      },
+      {
+        "id": "status_limned",
+        "name": "Limned",
+        "atlas": [
+          6,
+          44
+        ]
+      },
+      {
+        "id": "relic_smoked_glass",
+        "name": "Smoked Glass",
+        "atlas": [
+          7,
+          44
+        ]
+      },
+      {
+        "id": "relic_snuffers_cap",
+        "name": "Snuffer's Cap",
+        "atlas": [
+          0,
+          45
+        ]
+      },
+      {
+        "id": "relic_moth_locket",
+        "name": "Moth Locket",
+        "atlas": [
+          1,
+          45
+        ]
+      },
+      {
+        "id": "relic_wickbinders_cord",
+        "name": "Wickbinder's Cord",
+        "atlas": [
+          2,
+          45
+        ]
+      },
+      {
+        "id": "weapon_57",
+        "name": "Fenlight Lamp",
+        "atlas": [
+          3,
+          45
+        ]
+      },
+      {
+        "id": "weapon_58",
+        "name": "Carder's Spindle",
+        "atlas": [
+          4,
+          45
+        ]
+      },
+      {
+        "id": "weapon_59",
+        "name": "Chandler's Censer",
+        "atlas": [
+          5,
+          45
+        ]
+      },
+      {
+        "id": "weapon_60",
+        "name": "Tempered Wisplamp",
+        "atlas": [
+          6,
+          45
+        ]
+      },
+      {
+        "id": "weapon_61",
+        "name": "Tempered Spindle",
+        "atlas": [
+          7,
+          45
+        ]
+      },
+      {
+        "id": "weapon_62",
+        "name": "Tempered Censer",
+        "atlas": [
+          0,
+          46
+        ]
+      },
+      {
+        "id": "weapon_63",
+        "name": "Cinderforged Wisplamp",
+        "atlas": [
+          1,
+          46
+        ]
+      },
+      {
+        "id": "weapon_64",
+        "name": "Cinderforged Spindle",
+        "atlas": [
+          2,
+          46
+        ]
+      },
+      {
+        "id": "weapon_65",
+        "name": "Cinderforged Censer",
+        "atlas": [
+          3,
+          46
+        ]
+      },
+      {
+        "id": "weapon_66",
+        "name": "Galeborn Wisplamp",
+        "atlas": [
+          4,
+          46
+        ]
+      },
+      {
+        "id": "weapon_67",
+        "name": "Galeborn Spindle",
+        "atlas": [
+          5,
+          46
+        ]
+      },
+      {
+        "id": "weapon_68",
+        "name": "Galeborn Censer",
+        "atlas": [
+          6,
+          46
+        ]
+      },
+      {
+        "id": "weapon_69",
+        "name": "Tidewrought Wisplamp",
+        "atlas": [
+          7,
+          46
+        ]
+      },
+      {
+        "id": "weapon_70",
+        "name": "Tidewrought Spindle",
+        "atlas": [
+          0,
+          47
+        ]
+      },
+      {
+        "id": "weapon_71",
+        "name": "Tidewrought Censer",
+        "atlas": [
+          1,
+          47
+        ]
+      },
+      {
+        "id": "weapon_72",
+        "name": "Starhung Wisplamp",
+        "atlas": [
+          2,
+          47
+        ]
+      },
+      {
+        "id": "weapon_73",
+        "name": "Starhung Spindle",
+        "atlas": [
+          3,
+          47
+        ]
+      },
+      {
+        "id": "weapon_74",
+        "name": "Starhung Censer",
+        "atlas": [
+          4,
+          47
+        ]
+      },
+      {
+        "id": "weapon_75",
+        "name": "Mossbound Wisplamp",
+        "atlas": [
+          5,
+          47
+        ]
+      },
+      {
+        "id": "weapon_76",
+        "name": "Mossbound Spindle",
+        "atlas": [
+          6,
+          47
+        ]
+      },
+      {
+        "id": "weapon_77",
+        "name": "Mossbound Censer",
+        "atlas": [
+          7,
+          47
+        ]
+      },
+      {
+        "id": "weapon_78",
+        "name": "Geode Wisplamp",
+        "atlas": [
+          0,
+          48
+        ]
+      },
+      {
+        "id": "weapon_79",
+        "name": "Geode Spindle",
+        "atlas": [
+          1,
+          48
+        ]
+      },
+      {
+        "id": "weapon_80",
+        "name": "Geode Censer",
+        "atlas": [
+          2,
+          48
+        ]
+      },
+      {
+        "id": "relic_bent_toll_penny",
+        "name": "Bent Toll Penny",
+        "atlas": [
+          3,
+          48
         ]
       },
       {
         "id": "relic_cracked_clapper",
         "name": "Cracked Clapper",
         "atlas": [
-          1,
-          44
+          4,
+          48
         ]
       },
       {
         "id": "relic_wick_spinneret",
         "name": "Wick Spinneret",
         "atlas": [
-          2,
-          44
+          5,
+          48
         ]
       },
       {
         "id": "relic_second_tone",
         "name": "Second Tone",
         "atlas": [
-          3,
-          44
+          6,
+          48
         ]
       },
       {
         "id": "relic_snuffers_cone",
         "name": "Snuffer's Cone",
         "atlas": [
-          4,
-          44
+          7,
+          48
         ]
       },
       {
         "id": "relic_slag_ladle",
         "name": "Slag Ladle",
         "atlas": [
-          5,
-          44
+          0,
+          49
         ]
       },
       {
         "id": "relic_vault_key",
         "name": "Vault Key",
         "atlas": [
-          6,
-          44
+          1,
+          49
         ]
       },
       {
         "id": "relic_cobs_tailfeather",
         "name": "Cob's Tail-feather",
         "atlas": [
-          7,
-          44
+          2,
+          49
         ]
       },
       {
         "id": "relic_held_breath",
         "name": "Held Breath",
         "atlas": [
-          0,
-          45
+          3,
+          49
         ]
       },
       {
         "id": "relic_prow_nail",
         "name": "Prow Nail",
         "atlas": [
-          1,
-          45
+          4,
+          49
         ]
       },
       {
         "id": "relic_broom_end",
         "name": "Broom-End",
         "atlas": [
-          2,
-          45
+          5,
+          49
         ]
       },
       {
         "id": "relic_dead_weight",
         "name": "Dead Weight",
         "atlas": [
-          3,
-          45
+          6,
+          49
         ]
       },
       {
         "id": "gear_mini_tangle",
         "name": "Tangleroot Switch",
         "atlas": [
-          4,
-          45
+          7,
+          49
         ]
       },
       {
         "id": "gear_mini_siphon",
         "name": "Siphon Waders",
         "atlas": [
-          5,
-          45
+          0,
+          50
         ]
       },
       {
         "id": "gear_mini_eavesdrop",
         "name": "Eavesdropper's Hood",
         "atlas": [
-          6,
-          45
+          1,
+          50
         ]
       },
       {
         "id": "gear_mini_sevenfold",
         "name": "Seventh Face",
         "atlas": [
-          7,
-          45
+          2,
+          50
         ]
       },
       {
         "id": "gear_mini_clutchstone",
         "name": "Geode Coat",
         "atlas": [
-          0,
-          46
+          3,
+          50
         ]
       },
       {
         "id": "gear_mini_grist",
         "name": "Foreman's Shovel",
         "atlas": [
-          1,
-          46
+          4,
+          50
         ]
       },
       {
         "id": "gear_mini_wheeze",
         "name": "Bellows Cloak",
         "atlas": [
-          2,
-          46
+          5,
+          50
         ]
       },
       {
         "id": "gear_mini_gantry",
         "name": "Gantry Hook",
         "atlas": [
-          3,
-          46
+          6,
+          50
         ]
       },
       {
         "id": "gear_mini_kiteabbot",
         "name": "Abbot's Kite",
         "atlas": [
-          4,
-          46
+          7,
+          50
         ]
       },
       {
         "id": "gear_mini_cantor",
         "name": "Ninth Chime",
         "atlas": [
-          5,
-          46
+          0,
+          51
         ]
       },
       {
         "id": "gear_mini_saintnobody",
         "name": "Nobody's Halo",
         "atlas": [
-          6,
-          46
+          1,
+          51
         ]
       },
       {
         "id": "gear_mini_saltwidow",
         "name": "Widow's Veil",
         "atlas": [
-          7,
-          46
+          2,
+          51
         ]
       },
       {
         "id": "gear_mini_sluicejaw",
         "name": "Sluice Plate",
         "atlas": [
-          0,
-          47
+          3,
+          51
         ]
       },
       {
         "id": "gear_mini_divernought",
         "name": "Lead Boots",
         "atlas": [
-          1,
-          47
+          4,
+          51
         ]
       },
       {
         "id": "gear_mini_stairwright",
         "name": "Riser",
         "atlas": [
-          2,
-          47
+          5,
+          51
         ]
       },
       {
         "id": "gear_mini_linewalker",
         "name": "Balancing Pole",
         "atlas": [
-          3,
-          47
+          6,
+          51
         ]
       }
     ]
@@ -3404,6 +3684,100 @@
       "last": 2,
       "filling": 3
     }
+  },
+  "hud_glow": {
+    "path": "res://assets/ui/hud_glow.png",
+    "size": [
+      56,
+      10
+    ],
+    "inner": [
+      3,
+      3,
+      50,
+      4
+    ],
+    "gold_band": [
+      0.6,
+      1.0
+    ],
+    "rects": {
+      "frame": [
+        0,
+        0,
+        56,
+        10
+      ],
+      "fill": [
+        0,
+        10,
+        56,
+        10
+      ],
+      "fill_bright": [
+        0,
+        20,
+        56,
+        10
+      ],
+      "fill_out": [
+        0,
+        30,
+        56,
+        10
+      ]
+    },
+    "lights": {
+      "size": [
+        8,
+        8
+      ],
+      "rects": {
+        "wisp": {
+          "on": [
+            0,
+            40,
+            8,
+            8
+          ],
+          "off": [
+            8,
+            40,
+            8,
+            8
+          ]
+        },
+        "knot": {
+          "on": [
+            0,
+            48,
+            8,
+            8
+          ],
+          "off": [
+            8,
+            48,
+            8,
+            8
+          ]
+        },
+        "coal": {
+          "on": [
+            0,
+            56,
+            8,
+            8
+          ],
+          "off": [
+            8,
+            56,
+            8,
+            8
+          ]
+        }
+      }
+    },
+    "note": "draw rects.frame, then of a fill only the part `inner` (offset into its rect) cut to glow/100 of its width"
   },
   "menu_background": {
     "path": "res://assets/ui/menu_background.png",

@@ -37,6 +37,16 @@ pub enum StatusKind {
     Stagger,
     Shielded,
     Haste,
+    /// Lit up by a focus: the next blow that isn't a focus's strikes it out (docs/MAGIC.md).
+    Limned,
+}
+
+impl StatusKind {
+    /// Whether players can have it. (Only foes are limned: whatever a message says, no player
+    /// gets it or shows it.)
+    pub fn on_players(self) -> bool {
+        self != StatusKind::Limned
+    }
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -333,6 +343,19 @@ pub enum EffectKind {
     SweetSpotPct,
     /// Stones skip this many more times.
     BounceExtra,
+    // Focuses (docs/MAGIC.md; `logic/magic_build.rs` applies them). They do nothing for others.
+    /// Glow cools faster, percent.
+    GlowCoolPct,
+    /// More damage while bright, points.
+    BrightPct,
+    /// Lights (knots, smoulders) last longer and the wisp flies further, percent.
+    LightSecsPct,
+    /// The bright band begins this much earlier, points.
+    BrightEarly,
+    /// A gutter is this much shorter, percent.
+    GutterPct,
+    /// A blow that strikes out a light we limned does this much more, points, and cools us more.
+    LimnPct,
     /// Extra move speed after running for a moment (`skills.json` `sprint`).
     SprintPct,
     /// Extra move speed for a few seconds after entering a zone.
@@ -483,6 +506,9 @@ fn class_key(c: WeaponClass) -> &'static str {
         WeaponClass::Bow => "bow",
         WeaponClass::Arbalest => "arbalest",
         WeaponClass::Sling => "sling",
+        WeaponClass::Wisplamp => "wisplamp",
+        WeaponClass::Spindle => "spindle",
+        WeaponClass::Censer => "censer",
     }
 }
 
@@ -635,9 +661,15 @@ mod tests {
             StatusKind::Stagger,
             StatusKind::Shielded,
             StatusKind::Haste,
+            StatusKind::Limned,
         ] {
             assert!(c.status_by_kind(k).is_some(), "{k:?}");
         }
+        // Only a focus limns, and only foes (`game/magic.rs`).
+        let limned = c.status_by_kind(StatusKind::Limned).unwrap();
+        assert!(!limned.kind.on_players());
+        assert_eq!(c.statuses.iter().filter(|d| d.kind.on_players()).count(), 6);
+        assert!(!c.enemy_sources.values().any(|st| st.0 == limned.id));
         assert_eq!(c.specials.len(), WeaponClass::ALL.len());
         // Every ability can be obtained somehow (drops, the shop or a skill tree).
         let from_tree = |id: &str| {

@@ -279,7 +279,7 @@ fn fmt_secs(s: u64) -> String {
     format!("{}:{:02}", s / 60, s % 60)
 }
 
-fn is_pool(eid: EntityId) -> bool {
+pub(super) fn is_pool(eid: EntityId) -> bool {
     (POOL_BASE..POOL_BASE + POOL_SIZE).contains(&eid.0)
 }
 

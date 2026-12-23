@@ -239,6 +239,10 @@ pub const TITLES: &[(&str, &str)] = &[
     ("harbourmaster", "Harbourmaster"),
     ("plumbwright", "Plumbwright"),
     ("levelheaded", "the Levelheaded"),
+    // The challenges' glint shelf.
+    ("day_keeper", "Day-Keeper"),
+    ("wick_trimmer", "Wick-Trimmer"),
+    ("the_everlit", "the Everlit"),
     // Mini-bosses and rare foes (`logic/minis.rs`).
     ("last_to_stand", "Last to Stand"),
     ("ferrymans_due", "Ferryman's Due"),

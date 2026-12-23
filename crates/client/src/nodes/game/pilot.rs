@@ -589,6 +589,7 @@ impl Game {
             potions: self.character.healing_potions(),
             reach: 30.0 * params.attack_reach.clamp(0.5, 2.0),
             ranged: s.ranged.state(),
+            magic: s.magic.state(),
             arms: self.pilot_arms(s, me),
             swinging: p.swing_age().is_some(),
             foes,

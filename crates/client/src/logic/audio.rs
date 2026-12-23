@@ -179,6 +179,21 @@ pub mod ev {
     pub const SHOT_HIT_SHIELD: &str = "shot_hit_shield";
     pub const QUIVER_EMPTY: &str = "quiver_empty";
     pub const QUIVER_REFILL: &str = "quiver_refill";
+    // Magic (docs/MAGIC.md). `WISP_HUM` loops.
+    pub const WISP_OUT: &str = "wisp_out";
+    pub const WISP_HUM: &str = "wisp_hum";
+    pub const WISP_HOME: &str = "wisp_home";
+    pub const WISP_BURST: &str = "wisp_burst";
+    pub const NEEDLE_THROW: &str = "needle_throw";
+    pub const KNOT_TIE: &str = "knot_tie";
+    pub const THREADS_SNAP: &str = "threads_snap";
+    pub const COAL_LOB: &str = "coal_lob";
+    pub const SMOULDER_LIGHT: &str = "smoulder_light";
+    pub const SMOULDER_FLARE: &str = "smoulder_flare";
+    pub const CAST_HIT: &str = "cast_hit";
+    pub const GLOW_BRIGHT: &str = "glow_bright";
+    pub const GLOW_GUTTER: &str = "glow_gutter";
+    pub const LIMN_STRIKE: &str = "limn_strike";
     // Lantern Trials (`game/trials.rs`).
     pub const TRIAL_BELL: &str = "trial_bell";
     pub const TRIAL_PLATE: &str = "trial_plate";
@@ -401,6 +416,34 @@ pub fn event_mix(event: &str, category: &str) -> EventMix {
             ..EventMix::sfx(-5.0, 1, 0.2)
         },
         ev::QUIVER_REFILL => EventMix::sfx(-12.0, 1, 0.12),
+        // Magic: casts come as often as shots do and sit at their level; the specials stand out.
+        ev::WISP_OUT => EventMix::sfx(-7.0, 2, 0.08),
+        ev::WISP_HUM => EventMix {
+            pitch_jitter: 0.0,
+            volume_jitter_db: 0.0,
+            ..EventMix::sfx(-20.0, 2, 0.0)
+        },
+        ev::WISP_HOME => EventMix::sfx(-11.0, 2, 0.1),
+        ev::WISP_BURST => EventMix::sfx(0.0, 2, 0.1),
+        ev::NEEDLE_THROW => EventMix::sfx(-7.0, 3, 0.05),
+        ev::KNOT_TIE => EventMix::sfx(-7.0, 3, 0.05),
+        ev::THREADS_SNAP => EventMix::sfx(-6.0, 2, 0.1),
+        ev::COAL_LOB => EventMix::sfx(-5.0, 3, 0.05),
+        ev::SMOULDER_LIGHT => EventMix::sfx(-4.0, 3, 0.06),
+        ev::SMOULDER_FLARE => EventMix::sfx(-2.0, 2, 0.1),
+        ev::CAST_HIT => EventMix::sfx(-4.0, 3, 0.05),
+        // Heard at every climb into the bright band: quiet, and always the same.
+        ev::GLOW_BRIGHT => EventMix {
+            pitch_jitter: 0.0,
+            volume_jitter_db: 0.0,
+            ..EventMix::sfx(-12.0, 1, 0.3)
+        },
+        ev::GLOW_GUTTER => EventMix {
+            pitch_jitter: 0.02,
+            volume_jitter_db: 0.0,
+            ..EventMix::sfx(-4.0, 1, 0.3)
+        },
+        ev::LIMN_STRIKE => EventMix::sfx(-2.0, 3, 0.05),
         // Mini-bosses and rare foes (`tools/audiogen/build_minis.py`). Steady, bright sounds are
         // several dB hotter than the ones made of knocks: the first arm of a pair evens them out.
         "grist_wake" | "deadweight_wake" | "weathercock_wake" | "saltwidow_wake"
@@ -1077,6 +1120,21 @@ mod tests {
             ev::SHOT_HIT_SHIELD,
             ev::QUIVER_EMPTY,
             ev::QUIVER_REFILL,
+            // Magic.
+            ev::WISP_OUT,
+            ev::WISP_HUM,
+            ev::WISP_HOME,
+            ev::WISP_BURST,
+            ev::NEEDLE_THROW,
+            ev::KNOT_TIE,
+            ev::THREADS_SNAP,
+            ev::COAL_LOB,
+            ev::SMOULDER_LIGHT,
+            ev::SMOULDER_FLARE,
+            ev::CAST_HIT,
+            ev::GLOW_BRIGHT,
+            ev::GLOW_GUTTER,
+            ev::LIMN_STRIKE,
         ] {
             assert!(bank.get(e).is_some(), "manifest lacks event {e}");
         }
@@ -1116,6 +1174,7 @@ mod tests {
             ev::STONE_SKIP,
             ev::SHOT_HIT_FLESH,
             ev::SHOT_HIT_STONE,
+            ev::NEEDLE_THROW,
         ] {
             assert_eq!(bank.get(e).unwrap().paths.len(), 3, "{e}");
             assert!(!bank.get(e).unwrap().looping, "{e}");
@@ -1125,10 +1184,14 @@ mod tests {
             ev::COMPANION_CHIRP_MID,
             "thudkin_land",
             "glintwing_shot",
+            ev::KNOT_TIE,
+            ev::COAL_LOB,
+            ev::CAST_HIT,
         ] {
             assert_eq!(bank.get(e).unwrap().paths.len(), 2, "{e}");
         }
         assert!(bank.get(ev::SLING_WHIRL).unwrap().looping);
+        assert!(bank.get(ev::WISP_HUM).unwrap().looping);
         assert!(bank.get(ev::AMBIENCE_CAVE).unwrap().looping);
         assert_eq!(bank.get(ev::AMBIENCE_CAVE).unwrap().mix.bus, Bus::Ambience);
         let music = include_str!("../../../../godot/assets/audio/music/manifest.json");

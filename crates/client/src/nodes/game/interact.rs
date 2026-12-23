@@ -67,8 +67,9 @@ impl Game {
             held: i.is_action_pressed("move_up"),
             attacking: i.is_action_pressed("attack")
                 || s.player.bind().swing_age().is_some()
-                || s.ranged.aiming(),
-            ranged: s.ranged.wielded(),
+                || s.ranged.aiming()
+                || s.magic.aiming(),
+            ranged: s.ranged.wielded() || s.magic.wielded(),
         };
         let used = s.interact_up.step(s.time, keys, target);
         if let Some(t) = used {

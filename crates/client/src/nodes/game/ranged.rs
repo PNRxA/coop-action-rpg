@@ -48,6 +48,8 @@ struct Live {
     f: Flight,
     draw: f32,
     fleet: bool,
+    /// Loosed off the ground (challenges: a hit counts by where the archer was then).
+    air: bool,
     reach: f32,
     last: bool,
     /// The attack it belongs to has paid a special's kindle (shared by a Fantail's arrows).
@@ -73,13 +75,13 @@ impl Live {
 }
 
 /// The surroundings an aim is worked out in.
-struct Scene {
+pub(super) struct Scene {
     /// Feet and chest of the shooter, and the side they face.
-    feet: V2,
-    chest: V2,
-    facing: i8,
-    targets: Vec<Target>,
-    solids: Vec<Rect>,
+    pub feet: V2,
+    pub chest: V2,
+    pub facing: i8,
+    pub targets: Vec<Target>,
+    pub solids: Vec<Rect>,
 }
 
 pub(super) struct RangedSession {
@@ -210,6 +212,11 @@ impl RangedSession {
         self.shots.iter().map(|l| (l.f.rect(), l.mine))
     }
 
+    /// An impact of `shot_hit` (casts use its shield and stone).
+    pub(super) fn fx_impact(&mut self, row: &'static str, pos: V2, dir: V2) {
+        self.fx.bind_mut().impact("shot_hit", row, pos, dir);
+    }
+
     /// The developer cheat `infinite`: never empty.
     pub(super) fn refill(&mut self) {
         let q = &mut self.shooter.quiver;
@@ -218,7 +225,7 @@ impl RangedSession {
 }
 
 /// The right stick of whichever gamepad pushes one furthest.
-fn right_stick() -> V2 {
+pub(super) fn right_stick() -> V2 {
     let i = Input::singleton();
     let mut best = V2::ZERO;
     for pad in 0..4 {
@@ -305,6 +312,7 @@ impl Game {
                     f,
                     draw: 1.0,
                     fleet: false,
+                    air: false,
                     reach: 1.0,
                     last: false,
                     paid: Rc::default(),
@@ -577,13 +585,13 @@ impl Game {
 
     /// Foes that can be hit and what stands in the way, around the weapon. A sleeping mini-boss draws no
     /// aim (it is only woken on purpose), but with `--mini`, whose bot is sent for it.
-    fn ranged_scene(&self, s: &Session, def: &RangedDef, reach: f32) -> Scene {
+    pub(super) fn ranged_scene(&self, s: &Session, range: f32) -> Scene {
         let sleepers = self.opts.mini.is_some();
         let (feet, from, facing) = {
             let p = s.player.bind();
             (p.feet(), p.chest(), p.facing())
         };
-        let r = (def.range * reach).min(480.0);
+        let r = range.min(480.0);
         let area = Rect::new(from.x - r, from.y - r, r * 2.0, r * 2.0);
         let targets = s
             .enemies
@@ -676,7 +684,7 @@ impl Game {
         } else {
             (1.0, false)
         };
-        let scene = self.ranged_scene(s, def, tune.reach);
+        let scene = self.ranged_scene(s, def.range * tune.reach);
         let (aim, keys) = (s.ranged.aim, s.ranged.by_keys);
         let Some((mut f, bent)) =
             Self::ranged_launch(class, def, &scene, aim, keys, power, tune.reach)
@@ -722,7 +730,7 @@ impl Game {
         l: Loose,
         fleet: bool,
     ) {
-        let scene = self.ranged_scene(s, def, tune.reach);
+        let scene = self.ranged_scene(s, def.range * tune.reach);
         let (aim, keys) = (s.ranged.aim, s.ranged.by_keys);
         let Some((f, bent)) =
             Self::ranged_launch(class, def, &scene, aim, keys, (l.draw, l.full), tune.reach)
@@ -730,6 +738,7 @@ impl Game {
             return;
         };
         s.ranged.since = 0.0;
+        let air = Self::in_the_air(s);
         let id = weapon_class(Some(class)) | if l.full { 0x80 } else { 0 };
         let pose = ranged::pose(aim, phase::LOOSE, class);
         let paid: Rc<Cell<bool>> = Rc::default();
@@ -761,6 +770,7 @@ impl Game {
                 f,
                 draw: l.draw,
                 fleet,
+                air,
                 reach: tune.reach,
                 last: l.last,
                 paid: paid.clone(),
@@ -1115,6 +1125,7 @@ impl Game {
             audio::play(ev::QUIVER_REFILL);
         }
         self.skills_weapon_hit(s, eid, damage);
+        self.challenges_weapon_landed(s, l.air);
         self.send_enemy_hit_ex(s, seq, eid, damage, crit, knock, status);
         true
     }
@@ -1256,6 +1267,7 @@ impl Game {
                     f,
                     draw: 0.0,
                     fleet: false,
+                    air: false,
                     reach: 1.0,
                     last: false,
                     paid: Rc::default(),
@@ -1379,7 +1391,7 @@ impl Game {
             } else {
                 (1.0, false)
             };
-            let scene = self.ranged_scene(s, def, tune.reach);
+            let scene = self.ranged_scene(s, def.range * tune.reach);
             let mut best = None;
             for (x, up, down) in [
                 (dx.signum(), false, false),

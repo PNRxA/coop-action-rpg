@@ -84,7 +84,7 @@ arrow, bolt and stone: `shot_pct` of its entry in `enemies.json` (100 when left 
 
 | | Colossus | Kilnwraith | Soughmother | Falselight | Counterpoise | Ferrymaster | Assayer |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| A shot does | 60% | 54% | 54% | 45% | 62% | 60% | 60% |
+| A shot does | 60% | 54% | 54% | 68% | 62% | 60% | 60% |
 
 It counts for shots alone (specials and splinters too), from any distance. Abilities, burns, poison
 and blades do their full harm. The shooter's client takes it off with the rest of its damage sum
@@ -104,24 +104,27 @@ Judged by the pilot (`scripts/ranged_measure.sh`), solo, as the typical characte
 - zones: kills per minute and time to kill within about 15% of melee;
 - the families within about 12% of each other.
 
-Measured on the numbers of now (gear formula and bosses of main e9e2ea2; medians of 3 seeds of 15
-minutes; from afar 1 seed). DPS is the boss's lost HP per second over every attempt:
+Bosses, runs of 15 minutes, means of 3 seeds (Soughmother: melee 9, ranged 6; single runs lie within about 20 % of
+each other). DPS is the boss's lost HP per second over every attempt:
 
-| Boss (level) | Melee | Bow | Arbalest | Sling | Ranged / melee | From afar |
+| Boss (level) | Melee | Bow | Arbalest | Sling | Ranged / melee | From afar (model) |
 | --- | --- | --- | --- | --- | --- | --- |
-| Lantern Colossus (30) | 267 | 297 | 223 | 247 | 0.96 | 0.89 |
-| Kilnwraith (42) | 160 | 143 | 148 | 151 | 0.92 | 0.82 |
-| Soughmother (50) | 127 | 121 | 123 | 109 | 0.93 | 0.86 |
-| Falselight (58) | 192 | 199 | 186 | 180 | 0.98 | 0.91 |
-| Counterpoise (66) | 264 | 235 | 242 | 208 | 0.87 | - |
-| Won (of 3 each, the first four) / attempts per run | 8 of 12 / 2.4 | 2 of 12 / 4.0 | 6 of 12 / 3.2 | 2 of 12 / 3.8 | | |
+| Lantern Colossus (30) | 277 | 297 | 223 | 250 | 0.93 | 0.89 |
+| Kilnwraith (42) | 163 | 143 | 156 | 151 | 0.92 | 0.87 |
+| Soughmother (50) | 128 | 113 | 130 | 115 | 0.93 | 0.88 |
+| Falselight (58) | 279 | 261 | 246 | 239 | 0.89 | 0.84 |
+| Counterpoise (66) | 267 | 235 | 254 | 201 | 0.86 | 0.81 |
+| Runs won | 16 of 21 | 2 of 18 | 10 of 18 | 5 of 18 | | |
 
-The Counterpoise was measured later, in the gear of act 6 (means of 3 seeds; not from afar). A blade
-won 2 of its 3 runs there, the arbalest 2, bow and sling none (3 attempts each, 14.7 and 15 % left on
-average). With the first `shot_pct` of 45 the three did 0.72 of melee: its open eye is worth more to a blade.
+(The Falselight's hide let 45 % through before: 0.69 of melee. Older tables here missed the end of an attempt when the
+boss was hurt again by the next status line, and read too low, the blade's most of all.)
 
-At equal DPS the pilot falls more often with a ranged weapon than with a blade: raise `shot_pct`, not
-the damage, if people find the same.
+**Why bow and sling win so seldom.** Not corners: they take 11 and 16 % of their hits at the arena's wall, a blade 13 %.
+Not healing either: every weapon loses 0.53-0.58 of a health bar a minute and gets 0.31-0.36 back. It is the length of
+the fight: a pilot lasts about 220-250 s whatever it holds, and a win takes 230-350 s, so a little less damage decides:
+the best attempt of a 15-minute run (a win = 0) leaves the boss 2 % on average with a blade, 7 % with the arbalest, 8 % with
+the sling, 12 % with the bow. What hurts a shooter most is the boss running into it (well over a third of the harm), then
+its bolts and orbs.
 
 | Zone (level) | | Melee (4 seeds) | Bow | Arbalest | Sling (2 seeds each) |
 | --- | --- | --- | --- | --- | --- |
@@ -157,9 +160,8 @@ After a change to gear, trees or a boss (or when `the_model_says_what_the_pilot_
    three `damage_pct`, then the hides the other way.
 4. Bring the model along: `PLAY` from the columns named in its comments; `BOSS_FIGHTS` = `by_weapon`
    (for ranged over the hide, for melee over 1 / 0.65) and `by_ability + by_status` over what
-   `basic_in` and `abilities` say for `typical_with` in its `best_relics`; the shares in the test's
-   `MEASURED`. Use medians: one melee run in twelve crawled (Kilnwraith,
-   seed 1: a single attempt of 12 minutes at a third of the usual DPS; why is not known).
+   `focus_shares_on_paper` (an ignored test) prints; the shares in the test's `MEASURED`. Use means of three seeds or more: one
+   seed can be off by 20 %, and the Soughmother needed six.
 5. Zones need `RESPAWN` (the script's default, 20 s): foes don't come back by themselves.
 
 ## Aiming
@@ -264,8 +266,8 @@ Code: `logic/enemy_ai/rouse.rs`; data: `ai.rouse` per kind in `enemies.json` (de
 
 - A hit is **far** when more than 90 px lie between the attacker's chest and the foe's body
   (`rouse::FAR`; the longest charged slash the controller allows reaches 83 px from the feet)
-  **and** the attacker wields a ranged weapon (the authority sees its own class, other players'
-  weapon look 33-56 or `PlayerState::aim`). Damage over time is never far. Melee players never
+  **and** the attacker wields a ranged weapon or a focus ([MAGIC.md](MAGIC.md)) (the authority sees its own class, other players'
+  weapon look 33-80 or `PlayerState::aim`). Damage over time is never far. Melee players never
   trigger any of this.
 - An ordinary foe hit from afar is **roused** for `secs` (6) after the last such hit. It sees
   `sight` px (460), chases `haste` times faster while the shooter is far, no longer flinches at far

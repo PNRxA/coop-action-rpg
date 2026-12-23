@@ -10,11 +10,22 @@ use super::quests::{QuestSave, state::FIRST_QUEST};
 use super::skills::skills;
 use super::stats::WeaponClass;
 
-/// What is on the rack: every training weapon there is, what one swings before what shoots.
+/// What is on the rack: every training weapon there is: what one swings, what shoots, what casts.
 pub fn rack() -> Vec<&'static ItemDef> {
     let mut v: Vec<&ItemDef> = ITEM_DB.iter().filter(|d| d.is_starter()).collect();
-    v.sort_by_key(|d| (d.weapon_class().is_some_and(WeaponClass::is_ranged), d.id));
+    v.sort_by_key(|d| (d.weapon_class().map_or(0, |c| section(c).0), d.id));
     v
+}
+
+/// Where a kind of weapon hangs: its place in the order and the heading over it.
+pub const fn section(class: WeaponClass) -> (u8, &'static str) {
+    if class.is_magic() {
+        (2, "Magic")
+    } else if class.is_ranged() {
+        (1, "Ranged")
+    } else {
+        (0, "Melee")
+    }
 }
 
 /// How a kind of weapon plays, in one line.
@@ -31,6 +42,9 @@ pub const fn plays(class: WeaponClass) -> &'static str {
         WeaponClass::Bow => "Quick arrows from afar. Best while you jump and dash.",
         WeaponClass::Arbalest => "Hold to draw one heavy bolt. Best from far away.",
         WeaponClass::Sling => "Thrown stones that bounce, and hit harder for it.",
+        WeaponClass::Wisplamp => "Hold, and steer a light through your foes. Let go in time.",
+        WeaponClass::Spindle => "Needles tie foes together; then pull the thread tight.",
+        WeaponClass::Censer => "Lob coals that burn where they land, then flare them up.",
     }
 }
 

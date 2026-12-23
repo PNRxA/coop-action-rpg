@@ -169,6 +169,11 @@ pub enum WeaponClass {
     Bow,
     Arbalest,
     Sling,
+    // Focuses (`logic/magic.rs`, docs/MAGIC.md): `combo` is how many lights they keep (knots,
+    // smoulders), never a finisher.
+    Wisplamp,
+    Spindle,
+    Censer,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -197,7 +202,7 @@ pub const UNARMED: WeaponParams = WeaponParams {
 };
 
 impl WeaponClass {
-    pub const ALL: [WeaponClass; 11] = [
+    pub const ALL: [WeaponClass; 14] = [
         WeaponClass::ShortBlade,
         WeaponClass::LongBlade,
         WeaponClass::Hammer,
@@ -209,11 +214,33 @@ impl WeaponClass {
         WeaponClass::Bow,
         WeaponClass::Arbalest,
         WeaponClass::Sling,
+        WeaponClass::Wisplamp,
+        WeaponClass::Spindle,
+        WeaponClass::Censer,
     ];
 
     /// The families that shoot (`logic/ranged.rs`).
     pub const RANGED: [WeaponClass; 3] =
         [WeaponClass::Bow, WeaponClass::Arbalest, WeaponClass::Sling];
+
+    /// The focuses (`logic/magic.rs`).
+    pub const MAGIC: [WeaponClass; 3] = [
+        WeaponClass::Wisplamp,
+        WeaponClass::Spindle,
+        WeaponClass::Censer,
+    ];
+
+    pub const fn is_magic(self) -> bool {
+        matches!(
+            self,
+            WeaponClass::Wisplamp | WeaponClass::Spindle | WeaponClass::Censer
+        )
+    }
+
+    /// Fights from a distance: it doesn't swing, and foes it hits from afar are roused.
+    pub const fn is_far(self) -> bool {
+        self.is_ranged() || self.is_magic()
+    }
 
     pub const fn is_ranged(self) -> bool {
         matches!(
@@ -235,6 +262,9 @@ impl WeaponClass {
             WeaponClass::Bow => "Bow",
             WeaponClass::Arbalest => "Arbalest",
             WeaponClass::Sling => "Sling",
+            WeaponClass::Wisplamp => "Wisplamp",
+            WeaponClass::Spindle => "Spindle",
+            WeaponClass::Censer => "Censer",
         }
     }
 
@@ -253,6 +283,11 @@ impl WeaponClass {
             WeaponClass::Bow => (140, 1.0, 0.30, 0.6, 5, 150),
             WeaponClass::Arbalest => (203, 1.0, 0.30, 1.7, 1, 100),
             WeaponClass::Sling => (174, 1.0, 0.26, 1.1, 3, 135),
+            // A focus: damage of an ordinary cast (a wisp's pass, a needle, a coal's strike);
+            // cooldown between two casts; `combo` = lights kept at once. Glow: `magic.json`.
+            WeaponClass::Wisplamp => (84, 1.0, 0.45, 0.6, 1, 100),
+            WeaponClass::Spindle => (116, 1.0, 0.34, 0.6, 4, 100),
+            WeaponClass::Censer => (92, 1.0, 0.50, 0.9, 3, 100),
         };
         WeaponParams {
             damage_pct,
@@ -365,7 +400,8 @@ impl CombatProfile {
     }
 
     pub fn is_finisher(&self, step: u8) -> bool {
-        self.weapon.combo > 1 && step + 1 == self.weapon.combo
+        // (A focus's `combo` counts its lights: none of them finishes anything.)
+        self.weapon.finisher_pct > 100 && self.weapon.combo > 1 && step + 1 == self.weapon.combo
     }
 
     /// Damage actually taken from a raw hit, after defence.
@@ -447,7 +483,13 @@ mod tests {
             );
             assert!(seen.insert(key), "{c:?} feels like another class");
             let prof = CombatProfile::new(&s, Some(c));
-            if p.combo > 1 {
+            if c.is_magic() {
+                // (Its `combo` is how many lights it keeps: every cast is worth the same.)
+                for step in 0..p.combo {
+                    assert!(!prof.is_finisher(step), "{c:?}");
+                    assert_eq!(prof.combo_damage(false, step), prof.combo_damage(false, 0));
+                }
+            } else if p.combo > 1 {
                 assert!(prof.combo_damage(false, p.combo - 1) > prof.combo_damage(false, 0));
                 assert!(!prof.is_finisher(0));
             } else {

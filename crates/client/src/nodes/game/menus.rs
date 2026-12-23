@@ -71,6 +71,7 @@ pub(super) enum Focus {
     Tab(Tab),
     Resume,
     Collection,
+    Challenges,
     Bag(usize),
     Equip(EquipSlot),
     Action(usize),
@@ -989,6 +990,16 @@ impl Game {
         note.set_h_size_flags(SizeFlags::EXPAND_FILL);
         note.set_autowrap_mode(godot::classes::text_server::AutowrapMode::WORD_SMART);
         footer.add_child(&note);
+        let mut goals = button("Challenges");
+        goals.add_theme_font_size_override("font_size", theme::FONT_SMALL);
+        goals
+            .signals()
+            .pressed()
+            .connect_other(&gd, |g: &mut Self| {
+                g.open_station_here(super::station::Screen::Challenges);
+            });
+        footer.add_child(&goals);
+        m.widgets.insert(Focus::Challenges, goals.upcast());
         let mut book = button("Compendium");
         book.add_theme_font_size_override("font_size", theme::FONT_SMALL);
         book.signals().pressed().connect_other(&gd, |g: &mut Self| {
@@ -1227,6 +1238,10 @@ impl Game {
                 // (Faster hands refill as much faster as they shoot.)
                 d.refill_secs * w.cooldown / plain.cooldown
             ),
+            None if c.wielded().is_some_and(|k| k.is_magic()) => c
+                .wielded()
+                .and_then(|k| crate::logic::magic_build::sheet(k, &c.bonuses(), w))
+                .unwrap_or_default(),
             None => format!(
                 "Damage {}%  Reach {:.0}%\nSwing {:.2}s  Knockback {:.0}%",
                 w.damage_pct,

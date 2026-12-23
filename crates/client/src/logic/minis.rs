@@ -798,7 +798,7 @@ mod tests {
         let mut rng = Rng::new(9);
         let got = mini_win(&mut c, &mut acct, "tollbar", 3, &mut rng);
         assert!(got.first);
-        assert_eq!(got.keep.unwrap().def, RELIC_ITEM_BASE + 44);
+        assert_eq!(got.keep.unwrap().def, RELIC_ITEM_BASE + 48);
         assert!(got.drops.contains(&Drop::Coins(75)));
         assert!(got.drops.iter().any(
             |d| matches!(d, Drop::Item(i) if i.rarity >= Rarity::Rare && i.def().unwrap().equip_slot().is_some())

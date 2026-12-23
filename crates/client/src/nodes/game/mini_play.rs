@@ -216,6 +216,10 @@ impl Game {
                 first: spoils.first,
             }
         });
+        if real && def.is_mini() {
+            let id = key.to_owned();
+            self.challenges_deed(s, &crate::logic::challenges::Deed::Named { id });
+        }
         self.econ_save();
         self.save_character();
         true

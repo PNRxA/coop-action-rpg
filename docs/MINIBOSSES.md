@@ -49,7 +49,7 @@ The rules are in `logic/minis.rs` (tested without the engine), what a session do
 - **Every later win**: three plain loot rolls (two if it has little health: `minis::STURDY`) and an elite's chance of a relic; XP by how long it takes (`minis::repeat_xp`), so
   that a minute of it is worth less XP and coins than a minute among the zone's ordinary foes (`a_repeat_mini_boss_is_no_farm`).
 - The Ferrymaster and the Assayer (`ai.mini` without moves) follow the same rules and keep their own brains and spawners.
-- **Relics** 744-755 (`relics.json`, `drop: 0`) and **gear** 1601-1616 (`logic/mini_gear.rs`) come from nowhere else. The gear is always
+- **Relics** 748-759 (`relics.json`, `drop: 0`) and **gear** 1601-1616 (`logic/mini_gear.rs`) come from nowhere else. The gear is always
   Epic, keeps to the level curve like all looted gear (docs/GAMEPLAY.md, "Gear stats"), stays under what the forge makes for that level, and has one
   small effect of its own (its *twist*, about half a relic's) while worn.
 - **Rare foes**: 6 x level coins, a gem or two good materials, an elite's XP and loot; the first of a kind (account) its dye, accessory or title.
@@ -61,6 +61,7 @@ The rules are in `logic/minis.rs` (tested without the engine), what a session do
   a rare foe is calm (`minis::starts_over`); handed over in the middle of a fight, the fight goes on.
 - **For other code**: `QuestEvent::MiniBeaten { key, first }` and `QuestEvent::RareFound { kind }` are pushed to `s.quests` for everyone who is paid,
   next to the usual `Kill` (`elite: true, boss: false`).
+  The mini-bosses are the named foes of the challenges (`NAMED` in `logic/challenges/mod.rs`, `Deed::Named`); rare foes are not, for one can look for them all week.
 - Never a rare foe: in the hub, lodgings, trials and Sounding rooms, zones with a boss or a gate that waits for every foe; in place of a foe
   a room gate waits for, an elite, a called minion, a flyer or the only one of its kind; below zone level 5 while the opening quests run.
 
@@ -193,6 +194,7 @@ each; *lost*: not beaten within 300 s, falls off the shelf and fresh starts incl
 Two players: Old Tollbar 39, Old Siphon 60, The Snuffer 108, Foreman Grist 62, Cantor Nine 44, The Salt Widow 58, Deadweight 40 s. Four: Old Tollbar 28, Foreman Grist 54, Cantor Nine 40, Deadweight 35 s.
 At high water the bot floats over Sluicejaw and hardly strikes it: how hard it is for a person is not known.
 Wheeze's wind sends a bow back down now and then.
+The focuses (one run each): wisplamp, spindle and censer win in 40 to 117 s; the Weathercock's lee side is hard on the wisplamp.
 
 ## Sheets
 

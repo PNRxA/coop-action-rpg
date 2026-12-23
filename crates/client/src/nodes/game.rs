@@ -23,6 +23,7 @@ mod lodging_test;
 mod market;
 mod settings;
 
+mod challenges;
 mod characters;
 mod cosmetics_play;
 mod cosmetics_test;
@@ -35,6 +36,7 @@ mod frontend_selftest;
 mod hints;
 mod interact;
 mod joining;
+mod magic;
 mod menus;
 mod mini_play;
 mod minis;
@@ -145,6 +147,7 @@ struct Session {
     kit: kit::KitSession,
     /// Bow, arbalest, sling: aiming, quiver, every shot in the air (see `game/ranged.rs`).
     ranged: ranged::RangedSession,
+    magic: magic::MagicSession,
     /// Skill XP, toasts, sprint / zone haste, auras (see `game/skills.rs`).
     skills: skills::SkillSession,
     /// NPCs, dialogue, quests, the quest tracker (see `game/quests.rs`).
@@ -255,6 +258,8 @@ pub struct Game {
     hint: hints::HintState,
     /// Developer tools: the dev menu, the console, cheats (see `game/dev/`).
     dev: dev::DevState,
+    /// Daily and weekly challenges (see `game/challenges.rs`).
+    chal: challenges::ChalState,
 }
 
 #[godot_api]
@@ -372,6 +377,7 @@ impl INode for Game {
     }
 
     fn exit_tree(&mut self) {
+        self.challenges_quit();
         if let Some(mut s) = self.session.take() {
             // (What a mini-boss still holds of ours comes back before we save.)
             self.minis_zone_reset(&mut s);
@@ -773,6 +779,7 @@ impl Game {
         self.dressing_tick(delta as f32);
         self.companions_tab_tick(delta as f32);
         self.menu_hotkeys();
+        self.challenges_frame(delta);
         // Professions: the focus hit over a station screen (runs while paused).
         self.prof_frame(delta as f32);
         let paused = self.sim_paused();
@@ -1038,7 +1045,7 @@ impl Game {
 
     /// Saves the character; `true` once it is on the disk.
     fn try_save_character(&self) -> bool {
-        if self.save_path.as_os_str().is_empty() || ui_tour::made_up_companions() {
+        if self.save_path.as_os_str().is_empty() || ui_tour::made_up() {
             return false;
         }
         let _span = perf::span(Sys::Save);
@@ -1055,7 +1062,7 @@ impl Game {
     /// level-ups, harvests). Same file, same order; a later [`Self::save_character`] (trades,
     /// menus, quitting) waits for it.
     fn save_character_soon(&self) {
-        if self.save_path.as_os_str().is_empty() || ui_tour::made_up_companions() {
+        if self.save_path.as_os_str().is_empty() || ui_tour::made_up() {
             return;
         }
         let _span = perf::span(Sys::Save);
@@ -1093,6 +1100,7 @@ impl Game {
         self.clear_ui();
         // Local clock until a server's `Welcome` says otherwise.
         econ::set_server_time(None);
+        self.challenges_begin();
         let mut world_root = Node2D::new_alloc();
         world_root.set_name("World");
         self.base_mut().add_child(&world_root);
@@ -1130,6 +1138,7 @@ impl Game {
         let kit = kit::KitSession::new(&mut world_root, &mut kit_layer);
         let mut enc = encounter::Encounter::new(&mut world_root);
         let ranged = ranged::RangedSession::new(&mut world_root, &mut kit_layer);
+        let magic = magic::MagicSession::new(&mut world_root, &mut kit_layer);
         // Enemies are spawned per zone by `enter_zone`.
         let enemies = BTreeMap::new();
 
@@ -1211,6 +1220,7 @@ impl Game {
             zone,
             kit,
             ranged,
+            magic,
             skills,
             quests,
             prof,
@@ -1306,6 +1316,7 @@ impl Game {
         }
         self.combat_end(&mut s);
         self.minis_zone_reset(&mut s);
+        self.challenges_settle_arrival(&mut s);
         self.lodging_session_ends(&mut s);
         self.dev_session_ended();
         self.close_menu();
@@ -1319,6 +1330,7 @@ impl Game {
             mut social,
             mut kit,
             mut ranged,
+            mut magic,
             mut skills,
             mut quests,
             mut prof,
@@ -1333,6 +1345,7 @@ impl Game {
         skills.free();
         kit.free();
         ranged.free();
+        magic.free();
         rpg.free();
         zone.free();
         social.free();
@@ -1394,6 +1407,8 @@ impl Game {
         Self::minis_input(s, &input);
         // Ranged weapons: attack draws and looses, the aim turns the body.
         let input = self.ranged_input(s, input);
+        // Focuses: attack casts, the aim steers.
+        let input = self.magic_input(s, input);
 
         // 3. Local player.
         let boxes: Vec<_> = s
@@ -1409,6 +1424,7 @@ impl Game {
         // Swing/hit/move feedback, combat events and hits (authority applies, others send).
         self.combat_after_player(s, &out, dt);
         self.ranged_after_player(s, &out, dt);
+        self.magic_after_player(s, dt);
         self.combat_hold_hits_tick(s);
         // Skill XP from moving/fighting, sprint, auras, toasts (`game/skills.rs`).
         self.skills_after_player(s, &out, dt);
@@ -1451,6 +1467,7 @@ impl Game {
         self.enc_tick(s, dt);
         self.minis_tick(s, dt);
         self.ranged_tick(s, dt);
+        self.magic_tick(s, dt);
         drop(span);
         // 5c. Abilities, statuses, Hearthmend, kit HUD.
         let span = perf::span(Sys::Kit);
@@ -1747,6 +1764,7 @@ impl Game {
                 self.combat_on_player_left(s, id, elsewhere.is_none());
                 self.kit_on_player_left(s, id);
                 self.ranged_on_player_left(s, id);
+                self.magic_on_player_left(s, id);
                 self.coop_on_player_left(s, id);
                 self.music_on_player_left(s, id);
                 s.toast(match elsewhere {
@@ -1891,6 +1909,9 @@ impl Game {
             | GameEvent::TrialNotice { .. }) => self.trials_handle_event(s, from, ev),
             ev @ (GameEvent::ShotLoosed { .. } | GameEvent::ShotEnded { .. }) => {
                 self.ranged_on_event(s, from, ev)
+            }
+            ev @ (GameEvent::FocusCast { .. } | GameEvent::FocusLit { .. }) => {
+                self.magic_on_event(s, from, ev)
             }
             GameEvent::Lodging { to, msg } => self.lodging_handle_event(s, from, to, msg),
             GameEvent::Companion { act } => self.companion_on_event(s, from, act),

@@ -1609,6 +1609,121 @@
    "influence": 0.6,
    "text": "One arrow slipped into a leather quiver, soft light wooden tap and leather rustle, subtle, game sfx, dry"
   },
+  "player/wisp_out": {
+   "event": "wisp_out",
+   "duration": 0.7,
+   "influence": 0.6,
+   "text": "One soft muted harp string plucked, round mid-pitched note, with a short gentle puff of breath rising after it, light, game sfx, dry"
+  },
+  "player/wisp_hum_loop": {
+   "event": "wisp_hum",
+   "duration": 3.0,
+   "influence": 0.6,
+   "loop": true,
+   "text": "Soft sustained glass harmonica note, low and warm, steady gentle drone, no hiss, no melody, seamless loop"
+  },
+  "player/wisp_home": {
+   "event": "wisp_home",
+   "duration": 0.5,
+   "influence": 0.6,
+   "text": "Two tiny soft muted kalimba notes going down, then one small brass latch click, quiet, short, game sfx, dry"
+  },
+  "player/wisp_burst": {
+   "event": "wisp_burst",
+   "duration": 1.0,
+   "influence": 0.6,
+   "text": "Small ball of bright light bursting, sparkling glassy flash over one short low soft thump, quick decay, punchy magic explosion, game sfx, dry"
+  },
+  "player/needle_throw_01": {
+   "event": "needle_throw",
+   "duration": 0.5,
+   "influence": 0.6,
+   "text": "Thin needle with a silk thread thrown fast, light quick high zip through the air, thread whizzing, very short, no impact, game sfx, dry"
+  },
+  "player/needle_throw_02": {
+   "event": "needle_throw",
+   "duration": 0.5,
+   "influence": 0.6,
+   "text": "Thin needle with a silk thread thrown fast, light quick high zip through the air, thread whizzing, very short, no impact, game sfx, dry"
+  },
+  "player/needle_throw_03": {
+   "event": "needle_throw",
+   "duration": 0.5,
+   "influence": 0.6,
+   "text": "Thin needle with a silk thread thrown fast, light quick high zip through the air, thread whizzing, very short, no impact, game sfx, dry"
+  },
+  "player/knot_tie_01": {
+   "event": "knot_tie",
+   "duration": 0.5,
+   "influence": 0.6,
+   "text": "One small taut tick, a thin string pulled tight into a knot, tiny crisp pluck, very short, game sfx, dry"
+  },
+  "player/knot_tie_02": {
+   "event": "knot_tie",
+   "duration": 0.5,
+   "influence": 0.6,
+   "text": "One small taut tick, a thin string pulled tight into a knot, tiny crisp pluck, very short, game sfx, dry"
+  },
+  "player/threads_snap": {
+   "event": "threads_snap",
+   "duration": 0.8,
+   "influence": 0.6,
+   "text": "Several taut threads pulled tight at once with a quick rising creak and then torn, sharp string snaps and cloth rip, strong, short, game sfx, dry"
+  },
+  "player/coal_lob_01": {
+   "event": "coal_lob",
+   "duration": 0.7,
+   "influence": 0.6,
+   "text": "Heavy iron chain clinks twice as a pot is swung, then one low deep whoosh of a heavy object thrown through air, low and mid pitched, no impact, game sfx, dry"
+  },
+  "player/coal_lob_02": {
+   "event": "coal_lob",
+   "duration": 0.7,
+   "influence": 0.6,
+   "text": "Heavy iron chain clinks twice as a pot is swung, then one low deep whoosh of a heavy object thrown through air, low and mid pitched, no impact, game sfx, dry"
+  },
+  "player/smoulder_light": {
+   "event": "smoulder_light",
+   "duration": 0.9,
+   "influence": 0.6,
+   "text": "Hot coal lands on stone with a small dull thud and catches fire, soft puff of flame and a little crackle, short, game sfx, dry"
+  },
+  "player/smoulder_flare": {
+   "event": "smoulder_flare",
+   "duration": 1.2,
+   "influence": 0.6,
+   "text": "Whoomp of fire flaring up from the ground, deep soft gas ignition burst with a rush of flame, powerful, quick decay, game sfx, dry"
+  },
+  "player/cast_hit_01": {
+   "event": "cast_hit",
+   "duration": 0.5,
+   "influence": 0.6,
+   "text": "Felt mallet knocks a wooden marimba bar together with a dull soft punch, mid-pitched round bright knock, very short, game sfx, dry"
+  },
+  "player/cast_hit_02": {
+   "event": "cast_hit",
+   "duration": 0.5,
+   "influence": 0.6,
+   "text": "Felt mallet knocks a wooden marimba bar together with a dull soft punch, mid-pitched round bright knock, very short, game sfx, dry"
+  },
+  "player/glow_bright": {
+   "event": "glow_bright",
+   "duration": 0.8,
+   "influence": 0.6,
+   "text": "Very short rising glassy chime, two tiny soft glass notes going up, gentle and discreet, warm, quiet notification, game sfx, dry"
+  },
+  "player/glow_gutter": {
+   "event": "glow_gutter",
+   "duration": 1.2,
+   "influence": 0.6,
+   "text": "Oil lamp flame sputtering out, two weak low fluttering puffs of fire, then a soft hiss of steam falling in pitch and fading out, no voice, no person, game sfx, dry"
+  },
+  "player/limn_strike": {
+   "event": "limn_strike",
+   "duration": 0.6,
+   "influence": 0.6,
+   "text": "Thin glass struck and cracked by one sharp blow, crisp bright glassy crack with a very short sparkle, game sfx, dry"
+  },
   "enemies/poise_roar": {
    "event": "poise_roar",
    "duration": 2.2,

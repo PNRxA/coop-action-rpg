@@ -257,6 +257,8 @@ somebody alone only for zones they have been to. Alone in the tutorial, none sta
   tethered foe together, escorting the lantern ([TRIALS.md](TRIALS.md#rewards-no-farm)).
 - Side quests: Hask's **Many Lanterns** (complete a world event with a friend) and **Kindred
   Strikes** (5 combos), Pell's **Fair Exchange** (trade with a friend).
+- [Challenges](CHALLENGES.md) done at least half with a friend in your zone pay half as many glints
+  again. All of them can be done alone.
 
 ## Joining, and losing, a server
 
@@ -313,6 +315,13 @@ beat the zone shares. Tunes can be recorded and given. [INSTRUMENTS.md](INSTRUME
 foes (`EntityHit`, like a slash) and says with `ShotEnded` where it stopped. No friendly fire. Someone
 shooting from afar rouses foes, someone in melee keeps a boss to its normal pattern. Limits, wire
 format: [RANGED.md](RANGED.md#network-protocol-v18).
+
+## Focuses (protocol v24)
+
+`FocusCast` and `FocusLit` show a friend's needles, coals, knots and burning ground, `PlayerState::wisp` their wisp. No
+friendly fire. Foes they hit are **limned**: your next blow, shot or ability on such a foe does 60 % more, strikes the light out and cools
+the caster's focus, so a caster and a friend who hits hard feed each other. Wire format, limits:
+[MAGIC.md](MAGIC.md#network-protocol-v24).
 
 ## The Galewell and the Sounding (act 4)
 

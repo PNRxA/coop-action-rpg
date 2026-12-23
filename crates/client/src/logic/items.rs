@@ -2,7 +2,8 @@
 //!
 //! Definitions are static data; ids are stable because they are saved. The id scheme groups
 //! them: weapons `100 + variant` (training
-//! weapons `110 + v`; ranged weapons 131-133, their training versions 134-136: looks 33-35), headgear `200 + v`, tops `300 + v`, bottoms `400 + v`, capes
+//! weapons `110 + v`; ranged weapons 131-133, their training versions 134-136: looks 33-35; focuses
+//! 141-143, training 144-146: looks 57-59), headgear `200 + v`, tops `300 + v`, bottoms `400 + v`, capes
 //! `500 + v`, trinkets `600 + n`, relics `700 + n` and Lorestones `800 + n` (kit data), movement
 //! unlocks `850 + n`, potions `900 + n`, materials `950 + n`; professions (`godot/data/
 //! professions.json`): gathered materials `1000-1099`, refined `1100-1199`, meals `1200-1299`,
@@ -194,11 +195,14 @@ const fn ranged_weapon(
 /// already level 1).
 pub const STARTER_WEAPONS: std::ops::RangeInclusive<DefId> = 112..=118;
 pub const STARTER_RANGED: std::ops::RangeInclusive<DefId> = 134..=136;
+pub const STARTER_MAGIC: std::ops::RangeInclusive<DefId> = 144..=146;
 
 impl ItemDef {
     /// Training weapons are only bought (never loot / rotating stock).
     pub fn is_starter(&self) -> bool {
-        STARTER_WEAPONS.contains(&self.id) || STARTER_RANGED.contains(&self.id)
+        STARTER_WEAPONS.contains(&self.id)
+            || STARTER_RANGED.contains(&self.id)
+            || STARTER_MAGIC.contains(&self.id)
     }
 }
 
@@ -710,6 +714,61 @@ pub const ITEM_DB: &[ItemDef] = &[
         &[(ATK, 2)],
         "For practice. Hold to wind up: stones skip off walls.",
     ),
+    // Focuses (docs/MAGIC.md): 141-143, their training versions 144-146.
+    ranged_weapon(
+        141,
+        57,
+        "Fenlight Lamp",
+        Wisplamp,
+        2,
+        &[(ATK, 5)],
+        "Something lives in it. It likes to be let out.",
+    ),
+    ranged_weapon(
+        142,
+        58,
+        "Carder's Spindle",
+        Spindle,
+        3,
+        &[(ATK, 4), (CRIT, 2)],
+        "Spins wool, gossip and trouble into one thread.",
+    ),
+    ranged_weapon(
+        143,
+        59,
+        "Chandler's Censer",
+        Censer,
+        5,
+        &[(ATK, 5), (HP, 4)],
+        "Smells of tallow. Everything near it does, afterwards.",
+    ),
+    ranged_weapon(
+        144,
+        57,
+        "Training Wisplamp",
+        Wisplamp,
+        1,
+        &[(ATK, 2)],
+        "For practice. Hold attack and steer the light; let go to call it home.",
+    ),
+    ranged_weapon(
+        145,
+        58,
+        "Training Spindle",
+        Spindle,
+        1,
+        &[(ATK, 1), (CRIT, 1)],
+        "For practice. Tie knots, then hold and let go to pull them tight.",
+    ),
+    ranged_weapon(
+        146,
+        59,
+        "Training Censer",
+        Censer,
+        1,
+        &[(ATK, 2)],
+        "For practice. Lob coals where foes will walk; hold and let go to flare them.",
+    ),
 ];
 
 pub fn item_def(id: DefId) -> Option<&'static ItemDef> {
@@ -793,10 +852,18 @@ pub fn ranged_gear_looks() -> impl Iterator<Item = u16> {
     (33..=47).chain(54..=56)
 }
 
+/// Weapon looks that focuses show (57-74: three families, tiers I to VI).
+pub fn magic_gear_looks() -> impl Iterator<Item = u16> {
+    57..=74
+}
+
 /// Whether some gear shows this look (so it can be owned as a gear look).
 pub fn is_gear_look(slot: Slot, variant: u16) -> bool {
     (1..=part_variants(slot)).contains(&variant)
-        || (slot == Slot::Weapon && ranged_gear_looks().any(|v| v == variant))
+        || (slot == Slot::Weapon
+            && ranged_gear_looks()
+                .chain(magic_gear_looks())
+                .any(|v| v == variant))
 }
 
 /// Number of art variants per appearance slot (the asset spec's target set; ranged weapons'
@@ -1001,6 +1068,9 @@ impl Item {
                 Bow => "BOW",
                 Arbalest => "ARB",
                 Sling => "SLG",
+                Wisplamp => "LMP",
+                Spindle => "SPN",
+                Censer => "CEN",
             },
             ItemKind::Equip { slot, .. } => equip_slot_tag(slot),
             ItemKind::Potion(PotionEffect::Heal(_)) => "POT",
@@ -1075,7 +1145,9 @@ pub fn tooltip(item: &Item, equipped: Option<&Item>, combat_level: u16) -> Vec<(
             out.push((format!("{kind}  (ilvl {})", item.ilvl), Tone::Dim));
             if let Some(c) = class {
                 let p = c.params();
-                if let Some(lines) = super::ranged_build::describe(c) {
+                let far =
+                    super::ranged_build::describe(c).or_else(|| super::magic_build::describe(c));
+                if let Some(lines) = far {
                     out.extend(lines.map(|l| (l, Tone::Dim)));
                 } else {
                     out.push((
@@ -1291,12 +1363,15 @@ mod tests {
                     // Ranged weapons: 131-133 show looks 33-35, so do their training versions.
                     131..=133 => d.id + 2,
                     134..=136 => d.id - 1,
+                    // Focuses: 141-143 and 144-146 show 57-59.
+                    141..=143 => d.id + 16,
+                    144..=146 => d.id + 13,
                     id => id,
                 };
                 assert_eq!(base % 100, v, "{}", d.name);
                 assert_eq!(
                     d.is_starter(),
-                    matches!(d.id, 112..=118 | 134..=136),
+                    matches!(d.id, 112..=118 | 134..=136 | 144..=146),
                     "{}",
                     d.name
                 );
@@ -1319,7 +1394,10 @@ mod tests {
         ] {
             for v in (1..=100).filter(|v| is_gear_look(slot, *v)) {
                 let d = def_for_part(slot, v).unwrap_or_else(|| panic!("{slot:?} {v}"));
-                if ranged_gear_looks().any(|r| r == v) {
+                if ranged_gear_looks()
+                    .chain(magic_gear_looks())
+                    .any(|r| r == v)
+                {
                     let look = super::super::cosmetic_catalog::weapon_variant_class(v);
                     assert_eq!(d.weapon_class(), look, "{}", d.name);
                 }
@@ -1328,6 +1406,7 @@ mod tests {
         // Tier I looks cover every class exactly once.
         let classes: Vec<_> = (1..=8)
             .chain(33..=35)
+            .chain(57..=59)
             .filter_map(|v| def_for_part(Slot::Weapon, v).and_then(ItemDef::weapon_class))
             .collect();
         for c in WeaponClass::ALL {
@@ -1407,6 +1486,22 @@ mod tests {
                 .any(|(t, _)| t.contains("Reach") || t.contains("Swing"))
         );
         assert!(!lines.iter().any(|(t, _)| t.contains("Quiver")));
+        // Focuses show what a cast costs in glow and what their special is called.
+        for (id, words) in [
+            (141, ["Glow 20/s", "Wispburst"]),
+            (142, ["Knots 4", "Drawtight"]),
+            (143, ["Smoulders 3", "Flare-up"]),
+        ] {
+            let t = tooltip(&Item::new(id, 1), Some(&old), 5);
+            for w in words {
+                assert!(t.iter().any(|(l, _)| l.contains(w)), "{id}: {w} in {t:?}");
+            }
+            assert!(
+                !t.iter().any(|(l, _)| l.contains("Reach")
+                    || l.contains("Swing")
+                    || l.contains("Quiver"))
+            );
+        }
         let share = |t: &[(String, Tone)]| t.iter().any(|(l, _)| l.contains("Dmg per hit"));
         assert!(share(&bow), "{bow:?}");
         let same = tooltip(&old, Some(&old), 1);

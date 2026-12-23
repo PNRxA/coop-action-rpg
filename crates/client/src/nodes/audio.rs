@@ -69,6 +69,11 @@ pub fn play_at(event: &str, pos: V2) {
     with(|d| d.play_event(event, Some(pos), 0.0));
 }
 
+/// [`play_at`] without its caption: a friend's sound whose words speak of our own gear.
+pub fn play_at_uncaptioned(event: &str, pos: V2) {
+    with(|d| d.play_event(event, Some(pos), 0.0));
+}
+
 /// Starts/updates (`Some(pos)`) or stops (`None`) a keyed looping event, e.g. a wall slide.
 /// `pos` is ignored for `local` loops (the local player's own).
 pub fn set_loop(key: &str, event: &str, pos: Option<V2>, local: bool) {

@@ -93,6 +93,8 @@ mod tests {
             aura: 0b101,
             kindle: 85,
             aim: 0b10_1010,
+            glow: 72,
+            wisp: Some([-120, 45]),
         }
     }
 
@@ -188,6 +190,19 @@ mod tests {
         roundtrip(GameEvent::ShotEnded {
             seq: 7,
             pos: [98.0, -30.0],
+            how: 2,
+        });
+        // Magic (v24).
+        roundtrip(GameEvent::FocusCast {
+            seq: 3,
+            cast: 13 | 0x80,
+            pos: [12.0, 40.5],
+            vel: [0.8, 0.0],
+        });
+        roundtrip(GameEvent::FocusLit {
+            seq: 4,
+            pos: [98.0, -30.0],
+            entity: Some(EntityId(12)),
             how: 2,
         });
         // Companions (v19).

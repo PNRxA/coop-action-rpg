@@ -41,12 +41,14 @@ pub(crate) struct Fake {
     pub boss_top: bool,
     /// The real bag while a step shows a made-up one.
     pub bag: Option<crate::logic::inventory::Inventory>,
-    /// The real weapon while the ranged steps wield theirs.
+    /// The real weapon while the ranged and magic steps wield theirs.
     pub weapon: Option<Option<crate::logic::items::Item>>,
     /// A made-up Lantern Trial tracker is on screen (the trial tick leaves it alone).
     pub trial: bool,
     /// The real companions (unlocks, records, who is out) while the tour shows made-up ones.
     pub companions: Option<Real>,
+    /// The real challenges and purse while the tour shows made-up ones.
+    pub challenges: Option<super::challenges::Real>,
     /// A made-up world event tracker is on screen (the event tick leaves it alone).
     pub event: bool,
     /// Menus and windows show what they have online.
@@ -224,7 +226,7 @@ const FULL_PARTY: [(&str, &str); 11] = [
     ("Thistle", "chime_spires"),
 ];
 
-/// The item of the tour's ranged steps: the longest name of `class`, legendary (three affixes).
+/// The item of the tour's ranged and magic steps: the longest name of `class`, legendary (three affixes).
 fn ranged_item(g: &mut Game, class: WeaponClass) -> Option<Item> {
     let def = crate::logic::items::ITEM_DB
         .iter()
@@ -237,7 +239,7 @@ fn ranged_item(g: &mut Game, class: WeaponClass) -> Option<Item> {
     ))
 }
 
-/// Wields a ranged weapon of `class` (the real one comes back with [`unwield`]).
+/// Wields a ranged weapon or a focus of `class` (the real one comes back with [`unwield`]).
 fn wield(g: &mut Game, class: WeaponClass) {
     let Some(it) = ranged_item(g, class) else {
         return;
@@ -306,9 +308,9 @@ fn companions_made_up(g: &mut Game, some: bool) {
     g.character.appearance.style = style;
 }
 
-/// Made-up companions or music are shown: nothing may be saved now.
-pub(crate) fn made_up_companions() -> bool {
-    fake(|f| f.companions.is_some() || f.music.is_some())
+/// Made-up companions, challenges or music are shown: nothing may be saved now.
+pub(crate) fn made_up() -> bool {
+    fake(|f| f.companions.is_some() || f.challenges.is_some() || f.music.is_some())
 }
 
 /// Made-up music: every instrument, most sheets, two tunes of our own, one given.
@@ -456,9 +458,22 @@ fn companions_back(g: &mut Game) {
         (acct.cosmetics, acct.companions) = (cosmetics, companions);
         g.character.appearance.style = style;
     }
+    if let Some(real) = fake(|f| f.challenges.take()) {
+        g.challenges_tour_end(real);
+    }
 }
 
-/// A ranged skill's tree, its longest node text in the details column.
+/// Opens the challenge pages (or the board's tabs of them) with made-up challenges, tab `tab`,
+/// the row that holds `row` in focus.
+fn challenges(g: &mut Game, screen: Screen, tab: usize, row: &str) {
+    close_all(g);
+    let real = g.challenges_tour(true);
+    fake(|f| f.challenges = Some(real));
+    g.open_station_here(screen);
+    g.station_tour_focus(tab, row);
+}
+
+/// A ranged or magic skill's tree, its longest node text in the details column.
 fn ranged_tree(g: &mut Game, class: WeaponClass) {
     let id = crate::logic::skills::data::class_key(class);
     let Some(def) = crate::logic::skills::data::skills()
@@ -531,6 +546,14 @@ fn needs(name: &str) -> &'static [&'static str] {
             "menu_ranged_bag",
             "ranged_done",
         ],
+        "hud_hint_magic" => &["hud_hub", "magic_done"],
+        "menu_magic_bag" | "hud_hint_magic_busy" => &["hud_hub", "hud_hint_magic", "magic_done"],
+        n if n.starts_with("menu_magic_") => {
+            &["hud_hub", "hud_hint_magic", "menu_magic_bag", "magic_done"]
+        }
+        n if n.contains("_magic") || n == "magic_done" => {
+            &["hud_hub", "hud_hint_magic", "magic_done"]
+        }
         n if n.contains("_ranged") || n == "ranged_done" => {
             &["hud_hub", "hud_hint_ranged", "ranged_done"]
         }
@@ -771,6 +794,9 @@ fn steps() -> Vec<Step> {
             g.open_station_here(Screen::Rack);
         }),
         ("station_rack_bow", 20, |g| g.station_tour_focus(0, "Bow")),
+        ("station_rack_censer", 20, |g| {
+            g.station_tour_focus(0, "Censer")
+        }),
         ("station_board", 30, |g| {
             close_all(g);
             // (A day whose board has a hunt: a new character's says why there is none yet.)
@@ -856,6 +882,67 @@ fn steps() -> Vec<Step> {
         ("station_camp", 30, |g| {
             close_all(g);
             g.open_station_here(Screen::Camp);
+        }),
+        // Challenges, made up: the longest words there are, rows of every kind.
+        ("station_challenges_soon", 30, |g| {
+            close_all(g);
+            let real = g.challenges_tour(false);
+            fake(|f| f.challenges = Some(real));
+            g.open_station_here(Screen::Challenges);
+        }),
+        ("station_challenges", 30, |g| {
+            challenges(g, Screen::Challenges, 0, "Defeat")
+        }),
+        ("station_challenges_live", 30, |g| {
+            challenges(g, Screen::Challenges, 0, "Defeat");
+            g.challenges_tour_live();
+        }),
+        ("station_challenges_done", 30, |g| {
+            challenges(g, Screen::Challenges, 0, "Go to")
+        }),
+        ("station_challenges_paid", 30, |g| {
+            challenges(g, Screen::Challenges, 0, "Make")
+        }),
+        ("station_challenges_late", 30, |g| {
+            challenges(g, Screen::Challenges, 0, "in a row")
+        }),
+        ("station_challenges_week", 30, |g| {
+            challenges(g, Screen::Challenges, 0, " + ")
+        }),
+        ("station_challenges_unpaid", 30, |g| {
+            challenges(g, Screen::Challenges, 0, "Hand in")
+        }),
+        ("station_challenges_bounty", 30, |g| {
+            challenges(g, Screen::Challenges, 0, "Bounty")
+        }),
+        ("station_challenges_trial", 30, |g| {
+            challenges(g, Screen::Challenges, 0, "bonus")
+        }),
+        ("station_challenges_sounding", 30, |g| {
+            challenges(g, Screen::Challenges, 0, "Sounding")
+        }),
+        ("station_shelf", 30, |g| {
+            challenges(g, Screen::Challenges, 1, "dye")
+        }),
+        ("station_shelf_poor", 30, |g| {
+            challenges(g, Screen::Challenges, 1, "Everlit")
+        }),
+        ("station_shelf_buy", 30, |g| {
+            challenges(g, Screen::Challenges, 1, "Pocket Almanac");
+            g.station_tour_choose();
+        }),
+        // The last rows: the badge, the title style, the furnishings.
+        ("station_shelf_badge", 30, |g| {
+            challenges(g, Screen::Challenges, 1, "badge")
+        }),
+        ("station_shelf_furnishing", 30, |g| {
+            challenges(g, Screen::Challenges, 1, "furnishing")
+        }),
+        ("station_board_challenges", 30, |g| {
+            challenges(g, Screen::Board, 1, "Defeat")
+        }),
+        ("station_board_shelf", 30, |g| {
+            challenges(g, Screen::Board, 2, "dye")
         }),
         ("map_world", 30, |g| {
             close_all(g);
@@ -1308,6 +1395,128 @@ fn steps() -> Vec<Step> {
             g.dressing_set_tab(super::dressing::DTab::Weapon, 0);
         }),
         ("ranged_done", 10, |g| {
+            close_all(g);
+            unwield(g);
+        }),
+        // The same with a focus: the glow meter in its three states, tooltips, trees, stations.
+        ("hud_hint_magic", 300, |g| {
+            close_all(g);
+            fake(|f| *f = Fake::default());
+            wield(g, WeaponClass::Spindle);
+            g.hints_show("magic", true);
+        }),
+        ("hud_hint_magic_busy", 60, |g| {
+            fake(|f| {
+                f.party = (1..8).map(|i| party_row(i, "Bramblewick", None)).collect();
+                f.boss = Some(("The Lantern Colossus".into(), 3400, 5200, 2, 3));
+                f.event = true;
+            });
+            with_session(g, |_, s| Game::wev_tour_tracker(s, false));
+            g.hints_show("magic", true);
+        }),
+        ("hud_magic_calm", 20, |g| {
+            close_all(g);
+            fake(|f| *f = Fake::default());
+            with_session(g, |_, s| s.magic.tour_glow(35.0, 0.0));
+        }),
+        ("hud_magic_bright", 20, |g| {
+            with_session(g, |_, s| s.magic.tour_glow(85.0, 0.0));
+        }),
+        ("hud_magic_guttered", 20, |g| {
+            with_session(g, |_, s| s.magic.tour_glow(100.0, 1.6));
+        }),
+        // The widest meter (most pips) beside a world event, a full party and level-ups.
+        ("hud_event_magic", 60, |g| {
+            close_all(g);
+            fake(|f| {
+                f.event = true;
+                f.party = full_party();
+            });
+            with_session(g, |_, s| {
+                s.magic.tour_glow(85.0, 0.0);
+                Game::wev_tour_tracker(s, false);
+                s.skills
+                    .toasts
+                    .level_up("Stride", "stride", 7, "Tree point");
+            });
+        }),
+        ("hud_dialogue_magic", 90, |g| {
+            close_all(g);
+            with_session(g, |g, s| {
+                g.quests_talk_to(s, "wick");
+                s.quests.tour_dialogue(true);
+            });
+        }),
+        ("menu_magic_bag", 30, |g| {
+            close_all(g);
+            let real = g.character.bag.clone();
+            fake(|f| {
+                f.bag.get_or_insert(real);
+            });
+            for c in [WeaponClass::Censer, WeaponClass::Wisplamp] {
+                if let Some(it) = ranged_item(g, c) {
+                    let _ = g.character.bag.add(it);
+                }
+            }
+            let at = g.character.bag.iter().find(|(_, it)| {
+                it.def().and_then(|d| d.weapon_class()) == Some(WeaponClass::Censer)
+            });
+            let at = at.map_or(0, |(i, _)| i);
+            g.open_menu(Tab::Inventory);
+            g.menu_focus(super::menus::Focus::Bag(at));
+        }),
+        ("menu_magic_worn", 20, |g| {
+            g.menu_focus(super::menus::Focus::Equip(EquipSlot::Weapon))
+        }),
+        ("menu_magic_character", 20, |g| {
+            g.menu_set_tab(Tab::Character)
+        }),
+        ("menu_magic_tree_wisplamp", 20, |g| {
+            ranged_tree(g, WeaponClass::Wisplamp)
+        }),
+        ("menu_magic_tree_spindle", 20, |g| {
+            ranged_tree(g, WeaponClass::Spindle)
+        }),
+        ("menu_magic_tree_censer", 20, |g| {
+            ranged_tree(g, WeaponClass::Censer)
+        }),
+        ("menu_magic_kit", 20, |g| g.menu_set_tab(Tab::Abilities)),
+        ("station_magic_craft", 30, |g| {
+            close_all(g);
+            g.open_station_here(Screen::Forge);
+            g.station_tour_focus(0, "Wisplamp");
+        }),
+        ("station_magic_upgrade", 20, |g| {
+            g.station_tour_focus(1, "Spindle")
+        }),
+        ("station_magic_reroll", 20, |g| {
+            g.station_tour_focus(2, "Censer")
+        }),
+        ("station_magic_buy", 20, |g| {
+            close_all(g);
+            g.open_station_here(Screen::Shop);
+            g.station_tour_focus(0, "Training Wisplamp");
+        }),
+        ("station_magic_items", 20, |g| {
+            close_all(g);
+            for d in crate::logic::items::ITEM_DB {
+                if d.weapon_class().is_some_and(|c| c.is_magic()) {
+                    g.account().compendium.items.insert(d.id);
+                    g.account().compendium.looks.extend(d.visual);
+                }
+            }
+            g.open_station_here(Screen::Compendium);
+            g.station_tour_focus(1, "Wisplamp");
+        }),
+        ("station_magic_looks", 20, |g| {
+            g.station_tour_focus(2, "Censer")
+        }),
+        ("dressing_magic", 30, |g| {
+            close_all(g);
+            g.open_dressing(false);
+            g.dressing_set_tab(super::dressing::DTab::Weapon, 0);
+        }),
+        ("magic_done", 10, |g| {
             close_all(g);
             unwield(g);
         }),

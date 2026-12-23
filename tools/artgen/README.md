@@ -51,7 +51,7 @@ The art pass: rules in [docs/ART_STYLE.md](../../docs/ART_STYLE.md), what is lef
 | `font.py`, `redraw/ui_font.py` | ASCII pixel fonts (5x7 regular / bold / outline, 7x10 large): the letters as text, and their spacing and kerning, written into the sheets' `.import` files |
 | `ui.py` | packs the item icon atlas (`redraw/icons_*.py`) and writes `ui/ui.json` |
 | `ui_kit.py`, `frontend_art.py` | the manifests `ui/kit/kit.json` and `ui/frontend.json` |
-| `redraw/ui_*.py` | the interface (docs/art/UI_STYLE.md): `ui_frames` every nine-slice, bar and fitting, `ui_font` the letters, `ui_glyphs` gamepad buttons, `ui_icons` HUD icons and emotes, `ui_marks` quest marks and badges, `ui_small` cursor, bubbles and slot silhouettes, `ui_title` title screen and logo, `ui_map` the world map, `ui_quiver` the ranged weapons' quiver |
+| `redraw/ui_*.py` | the interface (docs/art/UI_STYLE.md): `ui_frames` every nine-slice, bar and fitting, `ui_font` the letters, `ui_glyphs` gamepad buttons, `ui_icons` HUD icons and emotes, `ui_marks` quest marks and badges, `ui_small` cursor, bubbles and slot silhouettes, `ui_title` title screen and logo, `ui_map` the world map, `ui_quiver` the ranged weapons' quiver, `ui_glow` the focuses' glow meter |
 | `ui_sheet.py` | all frames at a realistic size on one sheet (`docs/art/ui_pieces.png`) |
 | `npc_art.py` | manifest of the named people (`npcs/npcs.json`) with the stalls and quest marks; the people themselves: `redraw/people_kit.py`, `redraw/portraits.py` and one module per person |
 | `instruments_art.py`, `redraw/instruments_*.py`, `redraw/furnish_music.py` | the playable instruments: manifest with the doll rows each one uses, cells held over the doll, notes, icons, lodging stands; run it for the look-at sheet `docs/art/instruments.png` |
@@ -77,7 +77,8 @@ front forearm show over a jacket while the engine just stacks PNGs in a fixed or
 Write `def robe(sk, cv): ...` in the part's `redraw/doll_*.py` (garments: `doll_garment.py`, cloth:
 `doll_cloth.py`, head pieces: an `Art` grid in the head frame, rules in `doll_kit.py`) and append a row
 to the module's table: numbers are saved, so append only. In the layers `redraw/doll_tide.py` and then `doll_dusk.py` add to
-(cape, bottom, top, hip, face_acc, headgear) the `ROWS` of `doll_dusk.py` come last: new rows go there. Look at it with `doll_look.py`, run
+(cape, bottom, top, hip, face_acc, headgear) their `ROWS` come after the layers' own tables, and the `ROWS` of
+`redraw/doll_tally.py` (the challenges' shop) after those: new rows go into the last module. Look at it with `doll_look.py`, run
 `doll_check.py <layer>`, regenerate. Add a matching icon if it is an item: its id at the end of
 `icon_names.py`, its stamp in `redraw/icons_*.py`.
 New animation: add to `rig.ANIMS` + its poses in `poses.py` (max 6 frames per row).
@@ -88,7 +89,8 @@ the aim, the far arm (`arm_b`) stretched out with the bow, the near one drawing 
 with an elbow set by hand (`Pose.fore`). `Pose.draw` is how far the string is drawn (None = an
 ordinary row), `Pose.nocked` whether an arrow lies on it, `Pose.throw` the phase of a sling in the
 slash rows. Bows, arbalests and slings are `redraw/doll_ranged.py` (weapon 33 and up, in threes):
-new weapon variants go at the end of its `WEAPON`. Strings and cords are `thread`s: outlined against
+the wisplamps, spindles and censers of docs/MAGIC.md are `redraw/doll_magic.py` (57 and up, in threes; lamps and
+pots are hand-placed `Stamp`s): new weapon variants go at the end of its `WEAPON`. Strings and cords are `thread`s: outlined against
 the background, not on the body.
 
 ### Death / hats / ground

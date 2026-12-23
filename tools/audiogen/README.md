@@ -25,6 +25,16 @@ per prompt and edited further than `process.sh` does: tails cut short with a fad
 the treble of the brightest ones lowered 6 dB above 5 kHz, takes of one event evened out in level. `stone_shatter_*` are layers of
 three or four takes (crack, debris, a low thump). `sling_whirl_loop` is slowed to 82 % and starts in a lull.
 
+The magic sounds (`player/wisp_*`, `needle_throw_*`, `knot_tie_*`, `threads_snap`, `coal_lob_*`, `smoulder_*`, `cast_hit_*`, `glow_*`,
+`limn_strike`) were picked, trimmed, high-passed and faded the same way, with the treble of the brightest ones lowered 4 to 9 dB above
+about 5 kHz, a soft limiter on the peakiest, and the peak at -2.9 dBFS on the densest (hum, needles, wisp out / home, `glow_bright`).
+`prompts.json` holds the prompt of each one's main take; most are layers. `wisp_hum_loop` is two sustained glass notes tuned to 220,
+330 and 440 Hz, each looped in phase, with a slow swell; `wisp_home` and `glow_bright` are one note laid twice, a fourth down and a
+fourth up; `wisp_out` is a pluck plus a breath of air; `glow_gutter` three flame puffs, a hiss and a pluck both slowed to fall;
+`threads_snap` a creak sped up, then another take's tear; `coal_lob_*` a chain plus a whoosh cut from `smoulder_flare`'s fire;
+`cast_hit_*` a mallet knock, a thump and a sparkle from a `wisp_burst` take. Prompts that said "magic", "airy" or "light" mostly gave
+hiss above 10 kHz: name a physical source instead.
+
 The companion sounds were picked the same way. `companion_nose` is one bell take laid over itself a fourth higher, 0.2 s later;
 `companion_pet` has a 60 Hz high-pass and a fade; the two `companion_chirp_mid_*` were evened out in level (a limiter on `_01`).
 

@@ -278,6 +278,25 @@
     "loop": true,
     "note": "relic crescent at full health, turned along its flight; hit radius 8"
   },
+  "cast_focus": {
+    "cell": [
+      32,
+      32
+    ],
+    "anchor": [
+      16,
+      16
+    ],
+    "frames": 4,
+    "fps": 20,
+    "loop": false,
+    "rows": {
+      "wisplamp": 0,
+      "spindle": 1,
+      "censer": 2
+    },
+    "note": "a cast at the focus"
+  },
   "cast_gather": {
     "cell": [
       64,
@@ -305,6 +324,20 @@
     "fps": 14,
     "loop": false,
     "note": "Heavy swing charged; at the feet, facing right."
+  },
+  "coal": {
+    "cell": [
+      24,
+      24
+    ],
+    "anchor": [
+      12,
+      12
+    ],
+    "frames": 4,
+    "fps": 14,
+    "loop": true,
+    "note": "a censer's coal in flight"
   },
   "damage_digits": {
     "cell": [
@@ -398,6 +431,34 @@
     "fps": 10,
     "loop": false,
     "note": "Over a glowfall-rich node."
+  },
+  "glow_bright": {
+    "cell": [
+      24,
+      24
+    ],
+    "anchor": [
+      12,
+      12
+    ],
+    "frames": 6,
+    "fps": 10,
+    "loop": true,
+    "note": "sparks round a focus in the gold band"
+  },
+  "glow_gutter": {
+    "cell": [
+      32,
+      32
+    ],
+    "anchor": [
+      16,
+      20
+    ],
+    "frames": 6,
+    "fps": 14,
+    "loop": false,
+    "note": "the focus goes dark; anchor = the focus"
   },
   "heal_aura": {
     "cell": [
@@ -540,6 +601,38 @@
     "loop": false,
     "note": "Two players' hits join, centred on the foe."
   },
+  "knot": {
+    "cell": [
+      16,
+      16
+    ],
+    "anchor": [
+      8,
+      8
+    ],
+    "frames": 4,
+    "fps": 7,
+    "loop": true,
+    "rows": {
+      "calm": 0,
+      "bright": 1
+    },
+    "note": "a knot tied on a foe; bright = tied in the gold band"
+  },
+  "knot_snap": {
+    "cell": [
+      48,
+      48
+    ],
+    "anchor": [
+      24,
+      24
+    ],
+    "frames": 5,
+    "fps": 18,
+    "loop": false,
+    "note": "Drawtight: a knot pulled tight and torn"
+  },
   "land_dust": {
     "cell": [
       48,
@@ -581,6 +674,34 @@
     "fps": 12,
     "loop": false,
     "note": "Level gained, at the feet."
+  },
+  "limn_mark": {
+    "cell": [
+      16,
+      16
+    ],
+    "anchor": [
+      8,
+      8
+    ],
+    "frames": 4,
+    "fps": 6,
+    "loop": true,
+    "note": "over a limned foe: lit up, hit it with something else"
+  },
+  "limn_strike": {
+    "cell": [
+      48,
+      48
+    ],
+    "anchor": [
+      24,
+      24
+    ],
+    "frames": 5,
+    "fps": 18,
+    "loop": false,
+    "note": "the limned light is struck out"
   },
   "loose_arbalest": {
     "cell": [
@@ -698,6 +819,27 @@
       "b": 1
     },
     "note": "frame = progress in eighths; rows = two flicker states"
+  },
+  "needle": {
+    "cell": [
+      56,
+      56
+    ],
+    "anchor": [
+      28,
+      28
+    ],
+    "frames": 4,
+    "fps": 16,
+    "loop": true,
+    "rows": {
+      "a0": 0,
+      "a22": 1,
+      "a45": 2,
+      "a67": 3,
+      "a90": 4
+    },
+    "note": "a spindle's needle; anchor = its hit circle, rows = degrees upwards"
   },
   "pickup_sparkle": {
     "cell": [
@@ -1189,6 +1331,66 @@
     "loop": true,
     "note": "the wound-up cord; anchor = the raised hand"
   },
+  "smoulder": {
+    "cell": [
+      64,
+      40
+    ],
+    "anchor": [
+      32,
+      39
+    ],
+    "frames": 8,
+    "fps": 10,
+    "loop": true,
+    "rows": {
+      "fresh": 0,
+      "low": 1
+    },
+    "note": "burning ground, 52 px wide; anchor = its middle on the ground; low = the last second"
+  },
+  "smoulder_flare": {
+    "cell": [
+      84,
+      48
+    ],
+    "anchor": [
+      42,
+      43
+    ],
+    "frames": 5,
+    "fps": 16,
+    "loop": false,
+    "note": "Flare-up, radius 36 round the anchor, which is on the ground"
+  },
+  "smoulder_light": {
+    "cell": [
+      64,
+      40
+    ],
+    "anchor": [
+      32,
+      39
+    ],
+    "frames": 4,
+    "fps": 16,
+    "loop": false,
+    "note": "a coal settles; same anchor as smoulder"
+  },
+  "smoulder_out": {
+    "cell": [
+      64,
+      40
+    ],
+    "anchor": [
+      32,
+      39
+    ],
+    "frames": 6,
+    "fps": 12,
+    "loop": false,
+    "note": "the patch dies; same anchor as smoulder"
+  },
   "special_cleaving_whirl": {
     "cell": [
       96,
@@ -1373,5 +1575,65 @@
     "fps": 12,
     "loop": true,
     "note": "over a winding-up enemy; grey, multiplied with the warning colour"
+  },
+  "wisp": {
+    "cell": [
+      24,
+      24
+    ],
+    "anchor": [
+      12,
+      12
+    ],
+    "frames": 6,
+    "fps": 12,
+    "loop": true,
+    "rows": {
+      "calm": 0,
+      "bright": 1
+    },
+    "note": "the wisplamp's steered light; bright = in the gold band"
+  },
+  "wisp_burst": {
+    "cell": [
+      88,
+      88
+    ],
+    "anchor": [
+      44,
+      44
+    ],
+    "frames": 6,
+    "fps": 18,
+    "loop": false,
+    "note": "Wispburst, radius 40"
+  },
+  "wisp_out": {
+    "cell": [
+      24,
+      24
+    ],
+    "anchor": [
+      12,
+      12
+    ],
+    "frames": 5,
+    "fps": 16,
+    "loop": false,
+    "note": "the wisp goes out or is home"
+  },
+  "wisp_trail": {
+    "cell": [
+      16,
+      16
+    ],
+    "anchor": [
+      8,
+      8
+    ],
+    "frames": 5,
+    "fps": 16,
+    "loop": false,
+    "note": "a mote the wisp leaves behind"
   }
 }

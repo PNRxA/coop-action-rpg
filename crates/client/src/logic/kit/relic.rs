@@ -73,6 +73,13 @@ pub struct RelicBonuses {
     pub quiver_refill_pct: i32,
     pub sweet_spot_pct: i32,
     pub bounce_extra: i32,
+    /// Focuses only (read through `magic_build::tuned`).
+    pub glow_cool_pct: i32,
+    pub bright_pct: i32,
+    pub light_secs_pct: i32,
+    pub bright_early: i32,
+    pub gutter_pct: i32,
+    pub limn_pct: i32,
     pub sprint_pct: i32,
     pub zone_haste_pct: i32,
     pub ability_damage_pct: i32,
@@ -166,6 +173,12 @@ impl RelicBonuses {
             EffectKind::QuiverRefillPct => &mut self.quiver_refill_pct,
             EffectKind::SweetSpotPct => &mut self.sweet_spot_pct,
             EffectKind::BounceExtra => &mut self.bounce_extra,
+            EffectKind::GlowCoolPct => &mut self.glow_cool_pct,
+            EffectKind::BrightPct => &mut self.bright_pct,
+            EffectKind::LightSecsPct => &mut self.light_secs_pct,
+            EffectKind::BrightEarly => &mut self.bright_early,
+            EffectKind::GutterPct => &mut self.gutter_pct,
+            EffectKind::LimnPct => &mut self.limn_pct,
             EffectKind::SprintPct => &mut self.sprint_pct,
             EffectKind::ZoneHastePct => &mut self.zone_haste_pct,
             EffectKind::AbilityDamagePct => &mut self.ability_damage_pct,
@@ -259,6 +272,12 @@ impl RelicBonuses {
             quiver_refill_pct,
             sweet_spot_pct,
             bounce_extra,
+            glow_cool_pct,
+            bright_pct,
+            light_secs_pct,
+            bright_early,
+            gutter_pct,
+            limn_pct,
             sprint_pct,
             zone_haste_pct,
             ability_damage_pct,
@@ -337,6 +356,12 @@ impl RelicBonuses {
         self.quiver_refill_pct = self.quiver_refill_pct.clamp(0, 60);
         self.sweet_spot_pct = self.sweet_spot_pct.clamp(0, 60);
         self.bounce_extra = self.bounce_extra.clamp(0, 3);
+        self.glow_cool_pct = self.glow_cool_pct.clamp(0, 60);
+        self.bright_pct = self.bright_pct.clamp(0, 40);
+        self.light_secs_pct = self.light_secs_pct.clamp(0, 60);
+        self.bright_early = self.bright_early.clamp(0, 25);
+        self.gutter_pct = self.gutter_pct.clamp(0, 70);
+        self.limn_pct = self.limn_pct.clamp(0, 60);
         self.shop_slots = self.shop_slots.clamp(0, 6);
         for v in self.prof.values_mut() {
             *v = v.clamped();

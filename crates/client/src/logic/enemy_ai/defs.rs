@@ -923,6 +923,9 @@ pub struct EnemyDef {
     /// something that large is never missed (docs/RANGED.md, "Thick hides").
     #[serde(default = "hundred")]
     pub shot_pct: i32,
+    /// The same for casts of a focus (docs/MAGIC.md); what a shot does when left out.
+    #[serde(default)]
+    pub cast_pct: Option<i32>,
     #[serde(default = "hit_stun")]
     pub hit_stun: f32,
     /// Loot rolls on a kill (the boss bursts).
@@ -937,6 +940,11 @@ pub struct EnemyDef {
 impl EnemyDef {
     pub fn size_v(&self) -> V2 {
         V2::new(self.size[0], self.size[1])
+    }
+
+    /// What a cast of a focus does to it, percent.
+    pub fn cast_hide(&self) -> i32 {
+        self.cast_pct.unwrap_or(self.shot_pct)
     }
 
     pub fn is_boss(&self) -> bool {

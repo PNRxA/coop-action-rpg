@@ -87,6 +87,11 @@ pub struct PlayerState {
     /// 4 down-diagonal, 5 down), bits 3-4 phase (0 raising, 1 full draw, 2 loose,
     /// 3 follow-through), bit 5 a throw (sling).
     pub aim: u8,
+    // ---- Protocol v24: magic ----
+    /// Glow of the wielded focus in percent (0-100); 255 = guttered.
+    pub glow: u8,
+    /// Where the sender's wisp flies, px from `pos` (none = it is in its lamp).
+    pub wisp: Option<[i16; 2]>,
 }
 
 /// State of one world entity, simulated by the world's authority client.
@@ -148,7 +153,7 @@ pub struct EnemyAi {
     pub phase: u8,
     /// Boss stagger meter (hits taken towards the next stagger).
     pub meter: u8,
-    // ---- Protocol v24: mini-bosses ----
+    // ---- Protocol v25: mini-bosses ----
     /// Mini-bosses: a second counter (which move comes next).
     pub w: u8,
     /// Mini-bosses: the place of something of theirs that stays (a planted banner, an anchor...).
@@ -534,6 +539,25 @@ pub enum GameEvent {
     Music {
         to: Option<PlayerId>,
         msg: MusicMsg,
+    },
+    // ---- Magic (protocol v24). Append new variants below; never reorder. ----
+    /// The sender cast with a focus (`coop_client::logic::magic`, docs/MAGIC.md). `cast`: weapon
+    /// class id as in `AttackStarted`; top bit = the special (everything they had lit goes up;
+    /// `vel[0]` = its strength 0..1). Otherwise a needle or a coal leaves `pos` with `vel`: every
+    /// client flies it, only the sender's tests it against foes. `seq` counts the sender's casts.
+    FocusCast {
+        seq: u32,
+        cast: u8,
+        pos: [f32; 2],
+        vel: [f32; 2],
+    },
+    /// What became of the sender's cast `seq`, at `pos`, on `entity` if any (`how`: client-side
+    /// id: gone, a smoulder on the ground, a knot on a foe...).
+    FocusLit {
+        seq: u32,
+        pos: [f32; 2],
+        entity: Option<EntityId>,
+        how: u8,
     },
 }
 

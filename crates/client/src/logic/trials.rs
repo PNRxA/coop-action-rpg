@@ -135,7 +135,8 @@ impl TrialKind {
 }
 
 /// The week a run counts in for the featured bonus: the week it was when the run began (seen
-/// leaving the lobby), so a run that crosses the week's end keeps the bonus it started for.
+/// leaving the lobby), so a run that crosses the week's end keeps the bonus it started for. (Days
+/// lock the same way, for the challenges.)
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct WeekLock(pub Option<u32>);
 
