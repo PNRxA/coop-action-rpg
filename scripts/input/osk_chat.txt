@@ -6,6 +6,7 @@ shot pause
 check pause
 pad 12
 pad 12
+pad 12
 wait 0.2
 focus
 pad 0                # Chat
@@ -25,6 +26,7 @@ pad 6
 wait 0.5
 pad 12
 pad 12
+pad 12
 wait 0.2
 pad 0
 wait 1.0
@@ -34,6 +36,7 @@ wait 0.8
 state cancelled
 pad 6                # a keyboard's Enter ends it: nothing else is heard until it is up
 wait 0.5
+pad 12
 pad 12
 pad 12
 wait 0.2
