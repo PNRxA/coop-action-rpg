@@ -19,15 +19,15 @@
 //! pre-encoded frames into outboxes (no I/O, no awaits), so this is fine for a relay. If it ever
 //! shows up in profiles, shard by world.
 
-use std::collections::{BTreeMap, HashMap, HashSet, VecDeque};
+use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet, VecDeque};
 use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 use coop_protocol::{
-    Appearance, ClientMsg, EnemyAi, EntityId, EntityState, GameEvent, LodgingLayout, PartyMember,
-    Place, PlayerId, PlayerInfo, PublicId, ServerMsg, StoreInfo, StoreReq, StoreState, Welcome,
-    WorldPage, ZoneMemo, ZoneWelcome, is_run_zone, normalize_zone,
+    Appearance, ClientMsg, EnemyAi, EntityId, EntityState, GameEvent, LodgingLayout, MarketSale,
+    PartyMember, Place, PlayerId, PlayerInfo, PublicId, ServerMsg, StoreInfo, StoreReq, StoreState,
+    Welcome, WorldPage, ZoneMemo, ZoneWelcome, is_run_zone, normalize_zone,
 };
 use tokio_tungstenite::tungstenite::Bytes;
 use tracing::{debug, info};
@@ -52,6 +52,9 @@ const REQUESTS_PER_SEC: f32 = 16.0;
 /// Without a store, an empty zone's snapshot is kept this long; after that it starts fresh.
 const ZONE_MEMORY: Duration = Duration::from_secs(60 * 60);
 
+/// Shared places and the market are shown to their watchers at most this often.
+const VIEW_EVERY: Duration = Duration::from_millis(300);
+
 struct Member {
     info: PlayerInfo,
     outbox: Arc<Outbox>,
@@ -66,6 +69,7 @@ struct Member {
     who: Who,
     /// Places whose changes this member hears about (besides their own parcels).
     watching: Vec<Place>,
+    watching_market: bool,
     /// Combat level and title, once told; and whether these or the look are news to the store.
     level: Option<u16>,
     title: String,
@@ -210,6 +214,11 @@ struct World {
     members: BTreeMap<PlayerId, Member>,
     zones: HashMap<String, Zone>,
     keeping: Keeping,
+    /// What its watchers haven't been shown yet, and when they last were ([`Self::send_views`]).
+    stale: BTreeSet<Place>,
+    stale_market: bool,
+    stale_chest: bool,
+    views_at: Option<Instant>,
 }
 
 impl World {
@@ -225,6 +234,10 @@ impl World {
             }
         };
         Self {
+            stale: BTreeSet::new(),
+            stale_market: false,
+            stale_chest: false,
+            views_at: None,
             members: BTreeMap::new(),
             zones: loaded
                 .zones
@@ -375,7 +388,80 @@ impl World {
         }
         self.send_waiting();
         for place in done.places {
+            match place {
+                // (Everything in it, to everybody who looks: soon, but not for every change.)
+                Place::Shared(_) => {
+                    self.stale.insert(place);
+                }
+                _ => self.send_shelf(&place),
+            }
+        }
+        self.stale_market |= done.market;
+        self.stale_chest |= done.chest;
+        self.send_views();
+        for (seller, sale) in done.sold {
+            self.send_market_news(seller, Some(sale));
+        }
+    }
+
+    /// Shows the watchers of shared places and the market what has changed, at most every
+    /// [`VIEW_EVERY`]; what comes in between goes out with the next upkeep.
+    fn send_views(&mut self) {
+        let nothing = self.stale.is_empty() && !self.stale_market && !self.stale_chest;
+        if nothing || self.views_at.is_some_and(|t| t.elapsed() < VIEW_EVERY) {
+            return;
+        }
+        self.views_at = Some(Instant::now());
+        for place in std::mem::take(&mut self.stale) {
             self.send_shelf(&place);
+        }
+        if std::mem::take(&mut self.stale_market) {
+            self.send_market(None);
+        }
+        if std::mem::take(&mut self.stale_chest) {
+            self.send_chest_log(None);
+        }
+    }
+
+    /// The market as each of its watchers sees it (`only`: that member, watching or not).
+    fn send_market(&mut self, only: Option<PlayerId>) {
+        let Some(k) = self.kept() else { return };
+        let core = k.core.clone();
+        for (id, m) in &self.members {
+            if only.map_or(m.watching_market, |o| o == *id)
+                && let Some(b) = frame(&ServerMsg::Market(core.market.view(m.who.player)))
+            {
+                m.outbox.push_reliable(b);
+            }
+        }
+    }
+
+    /// Tells a seller, if they are here, what was sold; without `sale` only if coins wait.
+    fn send_market_news(&mut self, seller: PublicId, sale: Option<MarketSale>) {
+        let Some(k) = self.kept() else { return };
+        let news = k.core.market.news(seller, sale);
+        if seller.is_none() || (news.sale.is_none() && news.coins == 0) {
+            return;
+        }
+        let Some(b) = frame(&ServerMsg::MarketNews(news)) else {
+            return;
+        };
+        for m in self.members.values().filter(|m| m.who.player == seller) {
+            m.outbox.push_reliable(b.clone());
+        }
+    }
+
+    fn send_chest_log(&mut self, only: Option<PlayerId>) {
+        let Some(k) = self.kept() else { return };
+        let lines = k.core.chest_log.iter().cloned().collect();
+        let Some(b) = frame(&ServerMsg::ChestLog { lines }) else {
+            return;
+        };
+        let chest = coop_protocol::market::chest();
+        for (id, m) in &self.members {
+            if only.map_or(m.watching.contains(&chest), |o| o == *id) {
+                m.outbox.push_reliable(b.clone());
+            }
         }
     }
 
@@ -770,6 +856,7 @@ impl Hub {
                     in_range: HashSet::new(),
                     who: who_here,
                     watching: Vec::new(),
+                    watching_market: false,
                     budget: (REQUESTS, Instant::now()),
                     level: None,
                     title: String::new(),
@@ -822,6 +909,7 @@ impl Hub {
                 if let Some(b) = frame(&ServerMsg::Shelf { place, held }) {
                     outbox.push_reliable(b);
                 }
+                world.send_market_news(who_here.player, None);
             }
             Ok(id)
         })
@@ -1036,7 +1124,7 @@ impl Hub {
                         }
                         return;
                     }
-                    // Chat, rests and trial notices (v15) are party-wide; everything else stays
+                    // Chat, rests, trial notices (v15) are party-wide; everything else stays
                     // in the zone.
                     let world_wide = matches!(
                         event,
@@ -1091,6 +1179,19 @@ impl Hub {
                 }
                 ClientMsg::KnockStored { owner } => Self::knock_stored(world, from, owner),
                 ClientMsg::AskWorld => self.world_page(world, from),
+                ClientMsg::MarketLook { watch } => {
+                    if let Some(m) = world.members.get_mut(&from)
+                        && m.may_ask()
+                    {
+                        m.watching_market = watch;
+                        world.send_market(Some(from));
+                    }
+                }
+                ClientMsg::ChestLook => {
+                    if world.members.get_mut(&from).is_some_and(Member::may_ask) {
+                        world.send_chest_log(Some(from));
+                    }
+                }
                 ClientMsg::Hello { .. } | ClientMsg::Proof(_) | ClientMsg::Leave => {}
             }
         });
@@ -1136,7 +1237,7 @@ impl Hub {
         let done = Applied {
             changed,
             effects: vec![Effect::Confirmed(who, ids)],
-            places: Vec::new(),
+            ..Default::default()
         };
         world.settle(self.store(), code, done);
     }
@@ -1347,6 +1448,7 @@ impl Hub {
                         z.unsaved = false;
                     }
                 }
+                world.send_views();
                 let now = store::now();
                 if let Some(k) = world.kept()
                     && k.core
@@ -1355,6 +1457,12 @@ impl Hub {
                         .any(|t| now.abs_diff(t.at) >= store::core::TRADE_WAIT)
                 {
                     let done = Arc::make_mut(&mut k.core).trades_overdue(now);
+                    world.settle(Some(store), code, done);
+                }
+                if let Some(k) = world.kept()
+                    && k.core.market.listings.iter().any(|l| l.until <= now)
+                {
+                    let done = Arc::make_mut(&mut k.core).market_overdue(now);
                     world.settle(Some(store), code, done);
                 }
                 let done = world.members.is_empty() && !store.is_writing(code);

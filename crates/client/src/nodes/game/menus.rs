@@ -172,6 +172,7 @@ pub(super) struct RpgState {
     pub peaceful: bool,
     /// Account save, hub stations, compendium (see `game/econ.rs`, `game/station.rs`).
     pub econ: super::econ::EconState,
+    pub market: super::market::MarketUi,
     /// `--menu-shot`: physics frames counted (see `game/kit_menu.rs`).
     pub kit_shot_frames: u32,
     /// `--skills-shot`: physics frames counted (see `game/skills_menu.rs`).

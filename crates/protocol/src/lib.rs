@@ -9,6 +9,7 @@
 pub mod appearance;
 pub mod codec;
 pub mod items;
+pub mod market;
 pub mod messages;
 pub mod store;
 
@@ -25,6 +26,7 @@ pub use messages::{
     TradeStep, TrialSnap, Welcome, ZoneWelcome,
 };
 
+pub use market::{ChestAct, ChestLine, MarketListing, MarketNews, MarketSale, MarketView};
 pub use store::{
     Delivery, Goods, Held, Identity, KnownPlayer, Place, PlayerKey, PlayerPublic, Proof, PublicId,
     StoreAnswer, StoreInfo, StoreOp, StoreRefusal, StoreReq, StoreState, WorldPage, WorldPassword,
@@ -59,7 +61,10 @@ pub use store::{
 /// `ClientMsg::{Store, StoreConfirm, StoreLook, ZoneMemo, KeepLodging, KnockStored, AskWorld, Proof}`,
 /// `ServerMsg::{StoreAnswer, Delivery, DeliveriesDone, Shelf, StoreChanged, ZoneMemo,
 /// StoredLodging, WorldPage, Prove}`.
-pub const PROTOCOL_VERSION: u16 = 22;
+/// v23: the market and the friends' chest (`market.rs`): `StoreOp::{MarketList, MarketBuy,
+/// MarketPrice, MarketCancel, MarketCollect}`, `ClientMsg::{MarketLook, ChestLook}`,
+/// `ServerMsg::{Market, MarketNews, ChestLog}`.
+pub const PROTOCOL_VERSION: u16 = 23;
 
 /// Default TCP port the relay server listens on.
 pub const DEFAULT_PORT: u16 = 7777;

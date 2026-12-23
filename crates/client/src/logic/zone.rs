@@ -383,6 +383,8 @@ impl ObjKind {
             "stash" => ObjKind::Station(Station::Stash),
             "board" => ObjKind::Station(Station::Board),
             "mirror" => ObjKind::Station(Station::Mirror),
+            "market" => ObjKind::Station(Station::Market),
+            "friends_chest" => ObjKind::Station(Station::Chest),
             "deco" => ObjKind::Deco(args.first().ok_or("deco: missing name")?.to_string()),
             "waypoint" => ObjKind::Waypoint,
             "vent" => ObjKind::Vent {
@@ -532,6 +534,10 @@ pub enum Station {
     Board,
     /// The dressing mirror: opens the dressing room (`nodes/game/dressing.rs`).
     Mirror,
+    /// The market between players (`nodes/game/market.rs`).
+    Market,
+    /// The chest a world's players share (same).
+    Chest,
 }
 
 impl Station {
@@ -541,6 +547,8 @@ impl Station {
             Station::Stash => "stash",
             Station::Board => "board",
             Station::Mirror => "mirror",
+            Station::Market => "market",
+            Station::Chest => "friends_chest",
         }
     }
 }
@@ -1003,13 +1011,13 @@ impl ZoneDef {
                         ObjKind::Node { .. }
                             | ObjKind::Craft(_)
                             | ObjKind::Npc(_)
-                            | ObjKind::Station(Station::Mirror)
+                            | ObjKind::Station(Station::Mirror | Station::Market | Station::Chest)
                             | ObjKind::TrialGate
                             | ObjKind::Lodge(_)
                     ) {
                         return Err(err(
-                            "place: only `node`, `station`, `npc`, `mirror`, `trials` and lodging \
-                             objects"
+                            "place: only `node`, `station`, `npc`, `mirror`, `market`, `friends_chest`, \
+                             `trials` and lodging objects"
                                 .into(),
                         ));
                     }
