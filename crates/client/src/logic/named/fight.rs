@@ -55,7 +55,7 @@ const WELCOME_EVERY: f32 = 1.5;
 pub const MATRON_OWN: i32 = 20;
 pub const APRON_PCT: i32 = 4;
 pub const PROMPT_SECS: f32 = 2.5;
-pub const ECHO_PCT: i32 = 60;
+pub const ECHO_PCT: i32 = 50;
 /// Seconds an ability's echo waits for a blow, and between the two blows.
 const ECHO_WAITS: f32 = 4.0;
 pub const ECHO_AFTER: f32 = 0.22;
@@ -65,7 +65,7 @@ pub const STILT_BOUNCE: f32 = 1.155;
 pub const GLIDE_SECS: f32 = 1.5;
 pub const JUGGLE_SECS: f32 = 0.7;
 const JUGGLE_EVERY: f32 = 3.0;
-pub const DUSTER_PCT: i32 = 70;
+pub const DUSTER_PCT: i32 = 60;
 /// Between two cuts, or two dashes given back, by the same foe.
 const THROUGH_EVERY: f32 = 1.5;
 pub const STANDIN_SECS: f32 = 2.0;
@@ -83,11 +83,11 @@ pub const REVIVE_MORE: i32 = 30;
 pub const SAVE_EVERY: i32 = 240;
 pub const CUE_COOLDOWN: f32 = 1.5;
 pub const CUE_PARTY: i32 = 6;
-pub const LIFT_PCT: i32 = 5;
+pub const LIFT_PCT: i32 = 4;
 pub const MAX_LIFT: u8 = 8;
 pub const LIFT_BURST: u8 = 3;
 /// Power of the burst for each blow in it.
-const LIFT_BURST_PCT: i32 = 32;
+const LIFT_BURST_PCT: i32 = 26;
 /// Time on the ground that ends a flight (px and ticks of a slope or a ledge don't).
 const LANDED: f32 = 0.08;
 pub const SHAVE_KINDLE: i32 = 12;

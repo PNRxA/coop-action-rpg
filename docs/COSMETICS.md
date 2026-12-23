@@ -91,6 +91,7 @@ catalogue entry has a `source`.
 | `shop` | Pell's cosmetics stock: six pieces a day, the same for the whole party (shared day) |
 | `secret` | two secrets (try dancing in front of the mirror; take a group photo with friends) |
 | `sounding` | the Sounding's depth milestones ([ENDGAME.md](ENDGAME.md)) |
+| `named` | a piece of [named gear](NAMED_GEAR.md): its look stays with the account once any character has had it |
 | `trial` | the Lantern Trials' shop: bought with trial seals at the Trial Gate (the Seal-Bearer set, a badge, a title style; [TRIALS.md](TRIALS.md)) |
 | `challenge` | the challenges' glint shelf: bought with glints, `price` 90-180 (the Tallykeeper set, the Tally Lamp badge, the Glintworked title style). Three dyes (Tallowlight, Wickblue, Lampblack Rose) are sold there too: `DyeSource::Challenge` |
 

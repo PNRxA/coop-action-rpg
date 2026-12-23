@@ -43,6 +43,7 @@ machine. ([How it survives a crash](ARCHITECTURE.md#two-files-one-move).)
 | Price | 1 coin to 20 times the worth, at least 1000 and at most 500000 |
 | Listings | 12 a player, 400 a world, 30 days |
 | Chest | 200 parcels, 40 from one player, 512 KB; 20 gifts waiting from one player to another |
+| Never on a stall | named gear (`balance.json` `market.named`): it is traded face to face, given as a gift or left in the chest ([NAMED_GEAR.md](NAMED_GEAR.md)) |
 | Never leaves the bag | what an active quest still needs; items in `balance.json` `market.bound` (none today); what no game could have made ([WORLD_STORE.md](WORLD_STORE.md#what-a-client-accepts)) |
 | Part of a stack | is counted out into a free slot first |
 

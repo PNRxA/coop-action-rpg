@@ -362,7 +362,7 @@ fn featherweight_lasts_until_the_feet_are_down() {
     f.tick(&w, body(0.0, false), DT);
     assert!(f.lift > 0);
     let burst = (0..10).find_map(|_| f.tick(&w, body(0.0, true), DT).burst);
-    assert!(burst.is_some_and(|b| b > 200), "{burst:?}");
+    assert!(burst.is_some_and(|b| b > 180), "{burst:?}");
     assert_eq!(f.lift, 0);
     // Two pieces only lift.
     let two = set(SetId::Featherweight, 2);
@@ -474,4 +474,46 @@ fn old_saves_and_the_market() {
     let back = Character::from_json(&c.to_json()).unwrap();
     assert_eq!(back.bag, c.bag);
     assert_eq!(back.named, c.named);
+}
+
+/// docs/NAMED_GEAR.md lists every piece with its source and every set (a failure prints the table to put
+/// there).
+#[test]
+fn the_docs_list_them_all() {
+    let doc = include_str!("../../../../../docs/NAMED_GEAR.md");
+    let mut table = String::new();
+    for s in SetId::ALL {
+        let [two, four] = s.describe();
+        table += &format!(
+            "\n### {}\n\n*{}* Two pieces: {two} Four: {four}\n\n",
+            s.name(),
+            s.about()
+        );
+        table += "| Id | Piece | | Effect | Source |\n| --- | --- | --- | --- | --- |\n";
+        for p in s.pieces() {
+            let d = &p.def;
+            let what = d.weapon_class().map_or(
+                crate::logic::items::equip_slot_name(d.equip_slot().unwrap()),
+                |c| c.name(),
+            );
+            let src = match Source::of(d.id).unwrap() {
+                Source::Boss(k) | Source::Mini(k) | Source::Rare(k) => {
+                    catalog().by_name(k).unwrap().name.clone()
+                }
+                Source::Zone(z) => format!("foes of `{z}`"),
+                Source::Trials => "Lantern Trials".into(),
+                Source::Sounding => "the Sounding".into(),
+            };
+            table += &format!(
+                "| {} | {} | {} | {} | {} |\n",
+                d.id,
+                d.name,
+                what.to_lowercase(),
+                p.power.describe(),
+                src
+            );
+        }
+    }
+    let missing: Vec<&str> = table.lines().filter(|l| !doc.contains(l)).collect();
+    assert!(missing.is_empty(), "{table}");
 }

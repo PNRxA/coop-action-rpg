@@ -215,7 +215,7 @@ impl Game {
         }
         if t.thump {
             godot_print!("[named] Heavy Welcome");
-            let at = body.feet - V2::new(0.0, 8.0);
+            let at = body.feet - V2::new(0.0, 4.0);
             self.named_burst(
                 s,
                 sign::THUMP,
@@ -299,7 +299,12 @@ impl Game {
         let mut hit = HitInfo::new(num, self.named_power(pct));
         hit.knock = knock;
         hit.status = status;
-        Self::named_area(s, Area::new(at, radius, 1, 0.1, hit), 1.0);
+        let mut a = Area::new(at, radius, 1, 0.1, hit);
+        if matches!(num, sign::DOOR | sign::THUMP) {
+            // (A ring along the floor, as it is drawn: wide and low.)
+            a.half = Some(V2::new(radius, 22.0));
+        }
+        Self::named_area(s, a, 1.0);
     }
 
     /// The Cellar Door falls shut, if we fell far enough.
@@ -307,7 +312,7 @@ impl Game {
         let w = s.named.worn;
         if let Some(pct) = s.named.fight.door(&w, feet) {
             godot_print!("[named] Cellar Door {pct}%");
-            let at = feet - V2::new(0.0, 8.0);
+            let at = feet - V2::new(0.0, 4.0);
             self.named_burst(s, sign::DOOR, at, 48.0, pct, 1.5, None);
             s.combat.camera.bind_mut().add_trauma(0.25);
             audio::play(ev::LAND);
@@ -642,6 +647,7 @@ impl Game {
             return;
         }
         let hit = HitInfo::new(sign::HOMESICK, self.named_power(fight::HOMESICK_PCT));
+        godot_print!("[named] Homesick");
         let to = s.player.bind().chest() - pos;
         let shot = Shot::homing(pos, to, 330.0, 6.0, hit);
         Self::named_say(s, sign::HOMESICK, pos, [to.x.signum(), 0.0]);

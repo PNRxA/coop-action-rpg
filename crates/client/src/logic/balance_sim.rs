@@ -1618,9 +1618,9 @@ fn named_gear_is_a_step_sideways() {
         let set = name.contains(" + ");
         let ok = if set {
             // (Four slots given up: something must come of it, but never both ways.)
-            (0.8..=1.25).contains(&hit) && (0.7..=1.0).contains(&hold) && hit * hold <= 1.1
+            (0.8..=1.15).contains(&hit) && (0.7..=1.0).contains(&hold) && hit * hold <= 1.05
         } else {
-            (0.88..=1.1).contains(&hit) && (0.88..=1.04).contains(&hold)
+            (0.88..=1.08).contains(&hit) && (0.88..=1.04).contains(&hold)
         };
         if !ok {
             bad.push(format!("{name}: x{hit:.2} x{hold:.2}"));

@@ -1462,7 +1462,7 @@ pub fn set_gain(s: named::SetId, four: bool, class: WeaponClass) -> f64 {
         (S::CallAnswer, true) => 60.0 / (4.0 * rate) + 3.0,
         // One blow in three from the air, two to three on top of each other.
         (S::Featherweight, false) => 0.5 * 2.5 * f64::from(f::LIFT_PCT),
-        (S::Featherweight, true) => 0.5 * 2.5 * f64::from(f::LIFT_PCT) + 128.0 / (6.0 * rate),
+        (S::Featherweight, true) => 0.5 * 2.5 * f64::from(f::LIFT_PCT) + 104.0 / (6.0 * rate),
         // A late dodge every six seconds.
         (S::CloseShave, _) => 100.0 / (6.0 * rate),
     }
