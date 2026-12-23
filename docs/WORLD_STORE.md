@@ -170,6 +170,8 @@ bench, shop or console command reaches (a test makes tens of thousands of items 
 - A delivery with anything implausible in it is not taken, in no part, and **not confirmed**: it stays on
   the server. The player is told once. Everything else goes on. Such parcels aren't fetched; in the
   chest they show as "Something odd".
+- What was thrown away is remembered like something saved, until the server says it has forgotten it.
+- Deliveries that come together are saved together, at most four times a second.
 - At most 256 deliveries wait for room in the bag. More come again with the next join.
 - An absurd item that is in a save already stays there. The save loads, and what is reckoned from
   the item is bounded (`stats::STAT_LIMIT`). It just can't be passed on.
@@ -179,6 +181,20 @@ lists to 4096 entries (players: 16,384), XP of a kill to twice what the foe is w
 zone doesn't have: nothing), songs and feasts to twice what the best cook or singer manages. What others
 only *say* we did for them ("you healed me") earns XP at a bounded rate. A trial run by another player
 counts only if it took a believable time.
+
+**Numbers with a fraction.** Places, speeds and times go straight into the engine, where one that is no
+number spreads and stops the game. Each message is searched for them as a whole (`inbound/floats.rs`), so
+one added later is judged too: whatever is not a number or beyond 100,000 (px, s) is put right where the
+rest of its message matters (a knock becomes none, a foe that is nowhere is left out), else the message is
+dropped.
+
+**How much.** A zone's authority settles at most 400 hits a second of one player (2000 at once), a door
+answers one knock a second (20 at once), and 512 shots of one player's fly at a time. What is over that is
+as if it hadn't come. Nobody plays near it; but answers go out in our name, and a stream of them would make
+the server take *us* for the one who floods.
+
+**Panics.** A message that still stops the game's code is skipped; if the game itself stops, the session
+ends, saved, with a sentence on the menu (`nodes/game/broken.rs`).
 
 **The connection.** A message of more than 16 MB ends it. When 256 MB wait because the game stands still,
 the client stops reading until it has caught up; nothing is dropped.

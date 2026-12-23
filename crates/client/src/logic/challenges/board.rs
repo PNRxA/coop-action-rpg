@@ -6,8 +6,9 @@
 //!   the begun, unfinished challenges of the day before. Those stay until that next day ends and
 //!   pay for their own day. A week's stay through the first day of the next week.
 //! - The sets of the day (week) before and after are kept, so a clock that goes back a day finds
-//!   its set as it was, and the ledger refuses a slot that was paid. Older sets go, except those
-//!   with something finished whose pay is still to come.
+//!   its set as it was, and the ledger refuses a slot that was paid. That holds for the server's
+//!   clock and for this computer's, which may be days apart. Older sets go, except those with
+//!   something finished whose pay is still to come.
 
 use super::pool::{Known, fill};
 use super::{
@@ -37,15 +38,18 @@ pub fn stale(c: &CharChallenges, day: u32) -> bool {
 }
 
 /// Rolls the day's and the week's set if they aren't there yet, fills slots a load had to drop,
-/// and forgets sets more than a day (a week) away that owe nothing. True if anything changed. Nothing is rolled
-/// before challenges open ([`Known::open`]).
-pub fn see(c: &mut CharChallenges, k: &Known, day: u32) -> bool {
+/// and forgets sets more than a day (a week) away that owe nothing. True if anything changed.
+/// Nothing is rolled before challenges open ([`Known::open`]).
+///
+/// `own`: the day by this computer. Online `day` is the server's, and one whose clock is far off
+/// takes nothing away: the sets of the real day wait for us to come back.
+pub fn see(c: &mut CharChallenges, k: &Known, day: u32, own: u32) -> bool {
     if !stale(c, day) || !k.open() {
         return false;
     }
     let week = week_of_day(day);
-    forget(&mut c.weekly, week);
-    forget(&mut c.daily, day);
+    forget(&mut c.weekly, [week, week_of_day(own)]);
+    forget(&mut c.daily, [day, own]);
     let keys = |sets: &[Set], when: u32| -> Vec<String> {
         let now = sets.iter().filter(|s| s.when == when);
         now.flat_map(|s| &s.list).map(|c| c.goal.key()).collect()
@@ -59,8 +63,8 @@ pub fn see(c: &mut CharChallenges, k: &Known, day: u32) -> bool {
 
 /// Drops the sets that are over and owe nothing, and the oldest that do beyond [`SETS_KEPT`]
 /// (with room for the one that is rolled next).
-fn forget(sets: &mut Vec<Set>, now: u32) {
-    let near = |s: &Set| s.when.abs_diff(now) <= 1;
+fn forget(sets: &mut Vec<Set>, now: [u32; 2]) {
+    let near = |s: &Set| now.iter().any(|n| s.when.abs_diff(*n) <= 1);
     sets.retain(|s| near(s) || s.list.iter().any(Challenge::owed));
     while sets.len() >= SETS_KEPT {
         let old = (0..sets.len()).filter(|i| !near(&sets[*i]));

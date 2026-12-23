@@ -30,7 +30,7 @@ use crate::logic::enemy_ai::{
 };
 use crate::logic::feel::HitStop;
 use crate::logic::interp::InterpBuffer;
-use crate::logic::math::{Rect, V2};
+use crate::logic::math::{Rect, V2, between};
 use crate::logic::telegraph_look::{self, Options, Tell, look};
 
 const GRAVITY: f32 = 900.0;
@@ -1109,7 +1109,7 @@ impl EnemyNode {
                 let mut p = self.feet();
                 if p.x - half < lo || p.x + half > hi {
                     wall = if p.x - half < lo { -1 } else { 1 };
-                    p.x = p.x.clamp(lo + half, (hi - half).max(lo + half));
+                    p.x = between(p.x, lo + half, (hi - half).max(lo + half));
                     let mut base = self.base_mut();
                     base.set_global_position(gv(p));
                     let v = base.get_velocity();

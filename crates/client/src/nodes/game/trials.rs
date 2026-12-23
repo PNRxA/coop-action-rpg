@@ -1747,9 +1747,9 @@ impl Game {
             return;
         };
         let mut o: Outcome = run.outcome();
-        // The clock is another player's: it can't have run shorter than we were there, and a
-        // record of no time at all would stand for good.
-        o.secs = o.secs.max(s.trials.present - 2.0);
+        if !s.is_authority() {
+            o.secs = tr::told_secs(o.secs, s.trials.present);
+        }
         let believable = s.is_authority() || o.secs >= tr::SHORTEST;
         let need = tr::MIN_PRESENT.min(run.secs * 0.5);
         let mut lines: Vec<(String, Color)> = vec![(

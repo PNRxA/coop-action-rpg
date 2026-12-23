@@ -1,6 +1,6 @@
 # Hosting from inside the game (plan)
 
-**Status: a plan. Nothing of this is built yet.** Checked against main `fa8b2b0` (protocol v23) and
+**Status: a plan. Nothing of this is built yet.** Checked against protocol v26 and
 Lilypad v0.1.2 (see the end). When it is built, this file is rewritten to say what is.
 
 A player chooses *Host online* and gets a short code. Friends type the code and are in: no server to set
@@ -32,48 +32,35 @@ gets rules of its own: the session's code in the login proof, limits per guest, 
 ([WORLD_STORE.md](WORLD_STORE.md#files)). Never the default folder of `coop-server`: there a guest could walk
 into every other world of the host. The first version has one world per profile (`1`); the number leaves room.
 
-### Changes to the server
+### What v26 has done already
 
-"Needed" means that hosting for others is not safe or not correct without it.
+The faults this plan had found in the server and the client are fixed for every server (protocol v26, [WORLD_STORE.md](WORLD_STORE.md),
+[HOSTING.md](HOSTING.md)): the login covers the whole handshake and is good for one connection only; worlds and servers prove who they are by keys; limits for floods, new worlds,
+connections and known players; a quick stop; checks of everything a server sends. A listener can already be told which *channel binding* it expects (`serve_bound`).
 
-| | Change | Why |
-| --- | --- | --- |
-| needed | `serve_*` takes several listeners ("doors"), each with its own rules | above |
-| needed | **Only one world**: any other code gets one and the same refusal, and nothing is made | today a guest may enter every world of the folder that has no password, and make new ones (1000 in about a second, tested), after which the host's own is not kept |
-| needed | **The owner is named**: the host's key hash makes them the founder | today the first player *with a key* founds a world and may set its password for good. The host also goes in before the code exists |
-| needed | **The proof says where it is for** (below) | today a hostile host can sign in elsewhere as its guest |
-| needed | A pause after a failed `accept`; at most 64 connections, 4 per guest | out of file descriptors the loop spins a core and floods the log; here those descriptors are the game's own, its saves included |
-| needed | Shutdown also reaches connections that are still shaking hands | one silent connection holds it up for the full 5 s |
-| needed | Limits per connection on rate and size of events | one guest can push others over the 8 MiB backlog, which disconnects them |
-| needed | "Folder in use" as an error of its own | to say it in words |
-| needed | Remove a player (called in process, never by a message from the net): closes the connection, refuses that key until hosting ends | the tunnel is the library's part (0.1.1), the player is ours |
-| soon | Answers per player capped in bytes, goods counted as they lie in the JSON; a letter to oneself protects no place among the known players | one guest with made-up keys can fill the 256 places for good |
-| soon | Silent connections are dropped | a ghost can stay the authority of a zone, whose foes then stand still |
-| soon | `clap` and `tracing-subscriber` behind a feature | only the binary needs them |
+### What is left to do in the server
 
-### The login proof
+| Change | Why |
+| --- | --- |
+| Several listeners ("doors") on one hub, each with its own binding and rules (`serve_bound` makes a hub of its own today) | above |
+| **Only one world**: any other code gets one and the same refusal, and nothing is made | today a guest may enter every world of the folder that has no password |
+| **The owner is named**: the host's key makes them the founder | today that is the first player with a key. The host also goes in before the code exists |
+| Limits per guest on the guest door | there all come from 127.0.0.1, which is not counted: up to 4 connections and the rate for joins per tunnel |
+| "Folder in use" as an error of its own | to say it in words |
+| Remove a player (called in process, never by a message from the net): closes the connection, refuses that key until hosting ends | the tunnel is the library's part, the player is ours |
+| `clap` and `tracing-subscriber` behind a feature | only the binary needs them |
 
-Today `Proof` signs the server's number and the world code. Neither says *which* server asks. A hostile host
-A can ask host B for a number, pass it to a player who is just joining A, and enter B's world as that player,
-if both worlds have the same code (`public` is one such code on every server). Tested against the present
-server. The guide of Lilypad suggests one fixed world code for all hosts; with our keys, which are made per
-world code, that would open this to every pair of hosts.
+### The login
 
-1. **What the player is connected to is signed too** (the *channel binding* in `Hello`, prepared with v26): the tunnel's host key, 32 bytes, which TLS has proven to the guest (`Joining::host_id()`). The guest door
-   accepts only the `Hosting::host_id()` of the moment, asked anew for every connection (a new one after every `lily.host`, the same after `new_code()`), and nobody while there is none. A's guests then sign for A only, those inside reconnect after a new code, and not
-   even whoever runs the Lilypad server can stand in between. The normal door takes connections without a binding only. No `host_id` for a game joined by code: do not say `Hello` at all.
+1. **What the player is connected to is signed**: the binding is the tunnel's host key, 32 bytes, which TLS has proven to the guest (`Joining::host_id()`; `Binding::TUNNEL_HOST_KEY`). The guest door
+   accepts only the `Hosting::host_id()` of the moment, asked anew for every connection (a new one after every `lily.host`, the same after `new_code()`), and nobody while there is none. A dishonest host's guests then sign for that host only, those inside
+   reconnect after a new code, and not even whoever runs the Lilypad server can stand in between. The normal door takes connections without a binding only. No `host_id` for a game joined by code: do not say `Hello` at all.
 
    Compared with the scheme in Lilypad's guide (section 6: the player signs purpose, protocol, challenge, save id and host key), ours signs the same things and more: the whole `Hello` as sent, with the character and the password, and one-time keys of both sides, from
    which every later message gets a check code. The server and the world sign as well, which the guide has as an extra. So ours stays. Their required tests 5 to 8 are taken over.
 2. **Each hosted world has a random code of its own** (`h-` and 20 characters), which no player sees or types.
-   Before `Hello` the client asks for it (`WhichWorld`); a dedicated server with many worlds answers "name one"
-   and the client then shows the world code field. So different hosts see different keys of the same player, as
-   [WORLD_STORE.md](WORLD_STORE.md#who-is-who) promises, and shops and bounties differ from world to world.
-3. The server signs as well, with a key kept in its folder, and the client remembers which key belongs to a
-   `world_id`. Today a client believes the `world_id` a server claims, so a hostile host that knows the id of another
-   world can answer the open requests meant for that one (goods lost or doubled, tested).
-
-This changes messages, so `PROTOCOL_VERSION` rises once. `PlayerKey::for_world` stays as it is.
+   Before `Hello` the client asks for it (`WhichWorld`, a new message); a dedicated server with many worlds answers "name one"
+   and the client then shows the world code field. So different hosts see different keys of the same player, and shops and bounties differ from world to world.
 
 ## Screens
 
@@ -257,7 +244,7 @@ relayed ones are lost after 30 s, and nobody new gets in; when it is back the ol
 | **The router** | Is asked for a port by UPnP / NAT-PMP |
 | **A stranger** | Codes have 40 bits and come from a keyed hash; tries are limited per address and in all. Finding any one of 100 open games takes years |
 | **A hostile guest** | Reaches the guest door only. Can take every free place (one computer can be many guests, tested), spoil the world's chest, levers and foes, and be removed, for good with a new code. Any header they send (`X-Forwarded-For`) is worth nothing: our server reads none, and must never do so on this door. Limits above |
-| **A hostile host** | Runs the server, so whatever a server can do. Hence on the client: messages at most 1 MB (today 64 MB), items checked on arrival (affixes, values, level: today absurd ones are saved), at most 16 open requests *per world* rather than in all, and developer commands of others are off in hosted games unless the host allows them |
+| **A hostile host** | Runs the server, so whatever a server can do ([WORLD_STORE.md](WORLD_STORE.md) lists it; the client checks what it is sent). Developer commands of others are off in hosted games unless the host allows them |
 
 ## Tests
 
@@ -274,8 +261,8 @@ relayed ones are lost after 30 s, and nobody new gets in; when it is back the ol
 
 ## Order of work
 
-1. Server: doors, one world, owner, limits, stop; the proof and `WhichWorld` (one protocol version, after those of magic and rare spawns).
-2. Client: session target, `host.rs`, quitting; checks on what a host sends.
+1. Server: doors, one world, owner, limits of the guest door; `WhichWorld` (a protocol version of its own).
+2. Client: session target, `host.rs`, quitting.
 3. Lilypad: dependency at a fixed revision, licence texts, address lookup, build variable.
 4. Screens A to E, tour, smoke.
 5. Dedicated server options. Docs: PLAYING, HOSTING, WORLD_STORE, ARCHITECTURE, UI, SETTINGS, DEVELOPMENT, README, `scripts/dist-readme.txt`.

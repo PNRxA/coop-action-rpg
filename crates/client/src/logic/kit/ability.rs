@@ -387,9 +387,7 @@ impl Decoy {
 }
 
 pub fn circle_hits_rect(c: V2, r: f32, rect: &Rect) -> bool {
-    let x = c.x.clamp(rect.pos.x, rect.pos.x + rect.size.x);
-    let y = c.y.clamp(rect.pos.y, rect.pos.y + rect.size.y);
-    (V2::new(x, y) - c).length() <= r
+    (rect.nearest(c) - c).length() <= r
 }
 
 /// The things a cast puts into the world, built from the definition and the caster.
@@ -902,5 +900,14 @@ mod tests {
         );
         assert_eq!(h.shots.len(), 2);
         assert!(h.shots[0].vel.x * h.shots[1].vel.x < 0.0);
+    }
+
+    #[test]
+    fn a_body_at_no_place_is_not_hit() {
+        for bad in [f32::NAN, f32::INFINITY, f32::NEG_INFINITY] {
+            let body = Rect::from_feet(V2::new(bad, 0.0), 10.0, 20.0);
+            circle_hits_rect(V2::ZERO, 50.0, &body);
+            assert!(!circle_hits_rect(V2::new(bad, bad), 50.0, &body));
+        }
     }
 }

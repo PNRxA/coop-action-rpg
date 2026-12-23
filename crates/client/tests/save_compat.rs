@@ -536,7 +536,7 @@ fn challenges_default_and_round_trip() {
         let mut paid = 0;
         for d in [day, day + 1] {
             let known = Known::of(&ch, &everywhere, &world);
-            assert!(see(&mut ch.challenges, &known, d), "{c}");
+            assert!(see(&mut ch.challenges, &known, d, d), "{c}");
             let mut deeds = vec![Deed::AirHit; 40];
             for z in ["rootwound", "mossgate_walk", "echo_pools", "ivy_cistern"] {
                 deeds.push(Deed::Zone {

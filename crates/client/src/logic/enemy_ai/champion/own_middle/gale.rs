@@ -1,7 +1,7 @@
 //! Galewell: the Kite-Abbot, the Weathercock, Cantor Nine, the Last Standard, the Held Breath,
 //! Saint Nobody.
 
-use super::super::super::super::math::V2;
+use super::super::super::super::math::{V2, between};
 use super::super::super::defs::{MoveDef, Own, Pattern, mix};
 use super::super::super::pose::Clip;
 use super::super::super::{AttackId, Drive, EnemyBrain, Mode, Sense, projectile_id};
@@ -304,7 +304,7 @@ impl Hooks for Banner {
         }
         // It stands its ground: as far towards them as the banner allows, or back to it.
         let reach = WARD - 24.0;
-        let x = t.x.clamp(p.x - reach, p.x + reach);
+        let x = between(t.x, p.x - reach, p.x + reach);
         let close = near && (t.x - s.pos.x).abs() < 30.0;
         if !close && let Some(d) = b.walk_to(s, x) {
             return Some(d);

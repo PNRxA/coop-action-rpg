@@ -3,16 +3,27 @@
 //! to what the game can bring about (docs/WORLD_STORE.md#what-a-client-accepts). Pure; the
 //! network thread calls [`tidy`] on every message (`net.rs`).
 //!
+//! Numbers with a fraction (places, speeds, seconds) are what reaches the engine and the maths of
+//! the game, where one that is no number spreads, or stops the game. Here is the one place that
+//! judges them: a few are put right, because the rest of their message still counts; then
+//! `floats.rs` looks at every one that is left, whatever message it is in, and [`tidy`] drops a
+//! message that still has a bad one. A new field needs nothing here, unless it may honestly be
+//! larger than [`FAR`].
+//!
 //! Goods are not touched here beyond their size: `logic/plausible.rs` judges them, and what it
 //! refuses stays whole on the server.
 
+use std::collections::BTreeMap;
+
 use coop_protocol::store::{MAX_GOODS_ITEMS, MAX_ITEM_BYTES, MAX_STORE_NOTE};
 use coop_protocol::{
-    ChestLine, GameEvent, Goods, Held, LODGING_MAX_NOTE, LODGING_MAX_SHOWN, LODGING_MAX_TEXT,
-    LODGING_MAX_TROPHIES, LodgingLayout, LodgingMsg, MAX_NAME_LEN, MAX_WORLD_LEN, MAX_ZONE_LEN,
-    MUSIC_MAX_NOTES, MUSIC_MAX_TUNE, MarketSale, MusicMsg, PartyMember, PlayerInfo, PlayerProfile,
-    ServerMsg, TradeStep, ZoneMemo,
+    ChestLine, EnemyAi, EntityState, GameEvent, Goods, Held, LODGING_MAX_NOTE, LODGING_MAX_SHOWN,
+    LODGING_MAX_TEXT, LODGING_MAX_TROPHIES, LodgingLayout, LodgingMsg, MAX_NAME_LEN, MAX_WORLD_LEN,
+    MAX_ZONE_LEN, MUSIC_MAX_NOTES, MUSIC_MAX_TUNE, MarketSale, MusicMsg, PartyMember, PlayerId,
+    PlayerInfo, PlayerProfile, PlayerState, ServerMsg, TradeStep, ZoneMemo,
 };
+
+mod floats;
 
 /// Largest message a server may send: twice what it would hold back for one client altogether
 /// before it gives that client up. (The largest honest ones are a full letter box, a world page
@@ -33,6 +44,27 @@ const MAX_CLOCK: u64 = 7_258_118_400;
 /// Most damage of one hit (health is an `i32`: what is left of it after a hit must be, too).
 const MAX_DAMAGE: i32 = i32::MAX / 4;
 
+/// Farthest place (px), highest speed, longest time (s): forty times the widest level, and more
+/// than a day.
+const FAR: f32 = 1e5;
+/// Of a foe's [`EnemyAi::spot`] and `aim`, which carry more than places: a mini-boss packs where
+/// its statues stand into two whole numbers, as large as a float holds exactly.
+const PACKED: f32 = 16_777_216.0;
+/// Widest circle in which a song, a feast or a photo reaches anybody (px): ten times the widest.
+const MAX_REACH: f32 = 2000.0;
+/// Longest warning before a shot, a blow or a cast (s). The longest in the game's data is under
+/// two; bosses' volleys and the channel of the self-heal stay under this too.
+const MAX_WARNING: f32 = 10.0;
+
+/// Cuts a list to `max`. A list that was over it gives its memory back too: the bounds on what
+/// waits and what is kept would mean little otherwise.
+fn cut<T>(list: &mut Vec<T>, max: usize) {
+    if list.len() > max {
+        list.truncate(max);
+        list.shrink_to_fit();
+    }
+}
+
 /// Cuts `s` to `max` letters and drops control characters. (A text of more lines than one, or
 /// one that rings the terminal's bell, is no name.)
 fn text(s: &mut String, max: usize) {
@@ -48,7 +80,7 @@ fn name(s: &mut String) {
 
 /// Goods too large to be true stay too large (or become empty texts), so that they are refused.
 fn goods(g: &mut Goods) {
-    g.items.truncate(MAX_GOODS_ITEMS + 1);
+    cut(&mut g.items, MAX_GOODS_ITEMS + 1);
     g.items.iter_mut().for_each(item);
 }
 
@@ -79,6 +111,46 @@ fn line(l: &mut ChestLine) {
 fn player(p: &mut PlayerInfo) {
     name(&mut p.name);
     p.appearance.sanitize();
+    // (They come without one until their first.)
+    p.state = p.state.filter(standing);
+}
+
+/// Whether a place or a speed can be one.
+fn near(p: &[f32; 2]) -> bool {
+    p.iter().all(|x| x.abs() <= FAR)
+}
+
+fn standing(s: &PlayerState) -> bool {
+    near(&s.pos) && near(&s.vel)
+}
+
+/// A knock (or a direction) that can't be one is none: what it came with still counts.
+fn push(k: &mut [f32; 2]) {
+    if !near(k) {
+        *k = [0.0; 2];
+    }
+}
+
+/// Foes that are nowhere are left out (the next snapshot says where they are); what is wrong with
+/// the mind of one is forgotten.
+fn foes(list: &mut Vec<EntityState>) {
+    cut(list, MAX_ENTRIES);
+    list.retain(|e| near(&e.pos) && near(&e.vel));
+    for e in list {
+        let packed = |p: &[f32; 2]| floats::sane(p, PACKED);
+        let EnemyAi {
+            t, cd, aim, spot, ..
+        } = &mut e.ai;
+        for secs in [t, cd] {
+            if !floats::sane(&*secs, FAR) {
+                *secs = 0.0;
+            }
+        }
+        if !packed(aim) {
+            *aim = e.pos;
+        }
+        *spot = spot.filter(packed);
+    }
 }
 
 fn member(m: &mut PartyMember) {
@@ -88,26 +160,26 @@ fn member(m: &mut PartyMember) {
 
 fn memo(m: &mut ZoneMemo) {
     text(&mut m.key, coop_protocol::store::MAX_MEMO_KEY);
-    m.value.truncate(coop_protocol::store::MAX_MEMO_BYTES);
+    cut(&mut m.value, coop_protocol::store::MAX_MEMO_BYTES);
 }
 
 fn layout(l: &mut LodgingLayout) {
     // (`lodging::wire` keeps `LODGING_MAX_ITEMS` of them, and counts what it drops.)
-    l.items.truncate(MAX_ENTRIES);
+    cut(&mut l.items, MAX_ENTRIES);
     for i in &mut l.items {
-        i.shown.truncate(LODGING_MAX_SHOWN);
+        cut(&mut i.shown, LODGING_MAX_SHOWN);
         text(&mut i.text, LODGING_MAX_TEXT);
     }
-    l.trophies.truncate(LODGING_MAX_TROPHIES);
+    cut(&mut l.trophies, LODGING_MAX_TROPHIES);
 }
 
 fn profile(p: &mut PlayerProfile) {
     text(&mut p.title, MAX_LABEL);
-    p.gear.truncate(16);
+    cut(&mut p.gear, 16);
     for g in &mut p.gear {
         text(&mut g.name, MAX_LABEL);
     }
-    p.top_skills.truncate(16);
+    cut(&mut p.top_skills, 16);
 }
 
 /// The most XP any foe is worth before its zone's level counts, with room to spare: that is all
@@ -124,15 +196,46 @@ pub fn foe_xp(said: u32, own: u32) -> u32 {
 
 fn event(e: &mut GameEvent) {
     match e {
-        GameEvent::HitEntity { damage, .. }
-        | GameEvent::EntityHit { damage, .. }
-        | GameEvent::EntityHitStatus { damage, .. } => *damage = (*damage).clamp(0, MAX_DAMAGE),
+        GameEvent::HitEntity {
+            damage, knockback, ..
+        }
+        | GameEvent::EntityHit {
+            damage, knockback, ..
+        } => {
+            *damage = (*damage).clamp(0, MAX_DAMAGE);
+            push(knockback);
+        }
+        GameEvent::EntityHitStatus {
+            damage,
+            knockback,
+            secs,
+            ..
+        } => {
+            *damage = (*damage).clamp(0, MAX_DAMAGE);
+            push(knockback);
+            *secs = within(*secs, 600.0);
+        }
+        // (The answer itself must arrive: it ends the hit in everybody's ledger.)
+        GameEvent::HitResolved { knockback, .. } => push(knockback),
         GameEvent::EntityDied { xp, pos, .. } => {
             *xp = (*xp).min(max_kill_xp());
-            if !pos.iter().all(|p| p.is_finite()) {
-                // (Nowhere: no loot falls there.)
-                *pos = [0.0; 2];
-            }
+            // (Nowhere: no loot falls there.)
+            push(pos);
+        }
+        // (Its `aim` may be packed like the foe's own, and nobody reads it.)
+        GameEvent::EnemyTelegraph { secs, aim, .. } => {
+            *secs = within(*secs, MAX_WARNING);
+            push(aim);
+        }
+        GameEvent::ProjectileFired { delay, .. } => *delay = within(*delay, MAX_WARNING),
+        GameEvent::AbilityCast { dir, windup, .. } => {
+            push(dir);
+            *windup = within(*windup, MAX_WARNING);
+        }
+        GameEvent::PlayerDowned { bleed_out } => *bleed_out = within(*bleed_out, 600.0),
+        GameEvent::GroupPhoto { radius, secs, .. } => {
+            *radius = within(*radius, MAX_REACH);
+            *secs = within(*secs, 60.0);
         }
         GameEvent::LootFound { name, .. } => text(name, MAX_LABEL),
         GameEvent::Chat { text: t } => text(t, MAX_CHAT),
@@ -145,18 +248,26 @@ fn event(e: &mut GameEvent) {
         // What an ally's song or feast does to us: at most twice what the best cook or healer
         // could manage. (What is not a number is nothing.)
         GameEvent::SupportPulse {
+            radius,
             heal_pct,
             heal_bonus_pct,
             secs,
             power,
             ..
         } => {
+            *radius = within(*radius, MAX_REACH);
             *heal_pct = (*heal_pct).clamp(0, 100);
             *heal_bonus_pct = (*heal_bonus_pct).clamp(0, 400);
             *secs = within(*secs, 60.0);
             *power = (*power).clamp(0, 300);
         }
-        GameEvent::CampFeast { secs, power, .. } => {
+        GameEvent::CampFeast {
+            radius,
+            secs,
+            power,
+            ..
+        } => {
+            *radius = within(*radius, MAX_REACH);
             *secs = within(*secs, 3600.0);
             *power = (*power).clamp(100, 300);
         }
@@ -166,10 +277,15 @@ fn event(e: &mut GameEvent) {
             step: TradeStep::Offer { items, .. },
             ..
         } => {
-            items.truncate(MAX_GOODS_ITEMS + 1);
+            cut(items, MAX_GOODS_ITEMS + 1);
             items.iter_mut().for_each(item);
         }
-        GameEvent::TrialState(t) => t.timers.truncate(256),
+        GameEvent::TrialState(t) => {
+            cut(&mut t.timers, 256);
+            // (A run may stand open for as long as its zone does.)
+            t.secs = within(t.secs, FAR);
+            t.stage_at = within(t.stage_at, FAR);
+        }
         GameEvent::TrialNotice { zone, .. } => text(zone, MAX_ZONE_LEN),
         GameEvent::Lodging { msg, .. } => match msg {
             LodgingMsg::Layout(l) => layout(l),
@@ -177,11 +293,11 @@ fn event(e: &mut GameEvent) {
             _ => {}
         },
         GameEvent::Music { msg, .. } => match msg {
-            MusicMsg::Notes { notes, .. } => notes.truncate(MUSIC_MAX_NOTES),
+            MusicMsg::Notes { notes, .. } => cut(notes, MUSIC_MAX_NOTES),
             MusicMsg::Give(t) => {
                 name(&mut t.name);
                 name(&mut t.by);
-                t.notes.truncate(MUSIC_MAX_TUNE);
+                cut(&mut t.notes, MUSIC_MAX_TUNE);
             }
             _ => {}
         },
@@ -189,42 +305,52 @@ fn event(e: &mut GameEvent) {
     }
 }
 
-fn within(secs: f32, max: f32) -> f32 {
-    if secs.is_finite() {
-        secs.clamp(0.0, max)
+fn within(x: f32, max: f32) -> f32 {
+    if x.is_finite() {
+        x.clamp(0.0, max)
     } else {
         0.0
     }
 }
 
-/// `msg`, cut to size. An honest one comes out as it went in.
-pub fn tidy(mut msg: ServerMsg) -> ServerMsg {
+/// `msg`, cut to size. An honest one comes out as it went in; one with a number that can't be right
+/// doesn't come out at all.
+pub fn tidy(mut msg: ServerMsg) -> Option<ServerMsg> {
+    let mut most = FAR;
     match &mut msg {
         ServerMsg::Welcome(w) => {
             text(&mut w.world, MAX_WORLD_LEN);
-            w.players.truncate(MAX_PEOPLE);
+            cut(&mut w.players, MAX_PEOPLE);
             w.players.iter_mut().for_each(player);
-            w.entities.truncate(MAX_ENTRIES);
+            foes(&mut w.entities);
+            most = PACKED;
             if w.server_time > MAX_CLOCK {
                 w.server_time = 0;
             }
         }
         ServerMsg::PlayerJoined(p) => player(p),
+        ServerMsg::PlayerState { state, .. } if !standing(state) => return None,
         ServerMsg::AppearanceChanged { appearance, .. } => appearance.sanitize(),
-        ServerMsg::EntityStates { states, .. } => states.truncate(MAX_ENTRIES),
+        ServerMsg::EntityStates { states, .. } => {
+            foes(states);
+            most = PACKED;
+        }
         ServerMsg::Event { event: e, .. } => event(e),
         ServerMsg::ZoneWelcome(z) => {
             text(&mut z.zone, MAX_ZONE_LEN);
-            z.players.truncate(MAX_PEOPLE);
+            cut(&mut z.players, MAX_PEOPLE);
             z.players.iter_mut().for_each(player);
-            z.entities.truncate(MAX_ENTRIES);
-            z.props.truncate(MAX_ENTRIES);
+            foes(&mut z.entities);
+            most = PACKED;
+            // (A kept world may stand empty for years; a day of it does what a year does.)
+            z.empty_secs = within(z.empty_secs, FAR);
+            cut(&mut z.props, MAX_ENTRIES);
             z.props.iter_mut().for_each(|(id, _)| text(id, MAX_LABEL));
-            z.memos.truncate(MAX_ENTRIES);
+            cut(&mut z.memos, MAX_ENTRIES);
             z.memos.iter_mut().for_each(memo);
         }
         ServerMsg::Party { members } => {
-            members.truncate(MAX_PEOPLE);
+            cut(members, MAX_PEOPLE);
             members.iter_mut().for_each(member);
         }
         ServerMsg::Delivery(d) => {
@@ -234,9 +360,10 @@ pub fn tidy(mut msg: ServerMsg) -> ServerMsg {
             name(&mut d.from_name);
         }
         ServerMsg::Shelf { held: list, .. } => {
-            list.truncate(MAX_ENTRIES);
+            cut(list, MAX_ENTRIES);
             list.iter_mut().for_each(held);
         }
+        ServerMsg::DeliveriesDone { ids } => cut(ids, MAX_ENTRIES),
         ServerMsg::ZoneMemo(m) => memo(m),
         ServerMsg::StoredLodging {
             name: n, layout: l, ..
@@ -247,7 +374,7 @@ pub fn tidy(mut msg: ServerMsg) -> ServerMsg {
             }
         }
         ServerMsg::WorldPage(p) => {
-            p.players.truncate(MAX_PEOPLE);
+            cut(&mut p.players, MAX_PEOPLE);
             for p in &mut p.players {
                 name(&mut p.name);
                 text(&mut p.title, MAX_LABEL);
@@ -257,12 +384,12 @@ pub fn tidy(mut msg: ServerMsg) -> ServerMsg {
             }
         }
         ServerMsg::Market(m) => {
-            m.goods.truncate(MAX_ENTRIES);
+            cut(&mut m.goods, MAX_ENTRIES);
             for l in &mut m.goods {
                 item(&mut l.item);
                 name(&mut l.seller_name);
             }
-            m.sales.truncate(MAX_ENTRIES);
+            cut(&mut m.sales, MAX_ENTRIES);
             m.sales.iter_mut().for_each(sale);
         }
         ServerMsg::MarketNews(n) => {
@@ -271,12 +398,12 @@ pub fn tidy(mut msg: ServerMsg) -> ServerMsg {
             }
         }
         ServerMsg::ChestLog { lines } => {
-            lines.truncate(MAX_ENTRIES);
+            cut(lines, MAX_ENTRIES);
             lines.iter_mut().for_each(line);
         }
         _ => {}
     }
-    msg
+    floats::sane(&msg, most).then_some(msg)
 }
 
 /// How often something others merely say may earn us something ("you healed me", "you revived
@@ -300,15 +427,74 @@ impl Allowance {
         }
     }
 
+    fn now(&self, now: f32) -> f32 {
+        (self.left + (now - self.at).max(0.0) * self.per_sec).min(self.most)
+    }
+
+    fn full(&self, now: f32) -> bool {
+        self.now(now) >= self.most
+    }
+
     /// Whether it counts, `now` seconds into the session.
     pub fn take(&mut self, now: f32) -> bool {
-        self.left = (self.left + (now - self.at).max(0.0) * self.per_sec).min(self.most);
+        self.left = self.now(now);
         self.at = now;
         let ok = self.left >= 1.0;
         if ok {
             self.left -= 1.0;
         }
         ok
+    }
+}
+
+/// An [`Allowance`] for each player who makes us answer: how much of it we do. What we say then
+/// goes out in our name, so somebody who asks without end would make us flood others.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Answers {
+    each: Allowance,
+    by: BTreeMap<PlayerId, Allowance>,
+    /// When those who have been quiet were last left out.
+    swept: f32,
+}
+
+impl Answers {
+    /// Blows of one player we settle as a zone's authority. A whirl among forty foes is 400 in
+    /// half a second, and nobody goes on like that; the server minds a sender from 1000 messages a
+    /// second on.
+    pub const fn hits() -> Self {
+        Self::new(Allowance::new(2000.0, 400.0))
+    }
+
+    /// Knocks at our door (and praise for the room) of one player.
+    pub const fn knocks() -> Self {
+        Self::new(Allowance::new(20.0, 1.0))
+    }
+
+    const fn new(each: Allowance) -> Self {
+        Self {
+            each,
+            by: BTreeMap::new(),
+            swept: 0.0,
+        }
+    }
+
+    /// Whether `who` gets an answer, `now` seconds into the session.
+    pub fn to(&mut self, who: PlayerId, now: f32) -> bool {
+        if self.by.len() >= MAX_PEOPLE && !self.by.contains_key(&who) {
+            // (Whoever has been quiet for long enough counts as new anyway.)
+            if now >= self.swept + 1.0 {
+                self.swept = now;
+                self.by.retain(|_, a| !a.full(now));
+            }
+            if self.by.len() >= MAX_PEOPLE {
+                return false;
+            }
+        }
+        let new = Allowance {
+            at: now,
+            ..self.each
+        };
+        self.by.entry(who).or_insert(new).take(now)
     }
 }
 
@@ -334,3 +520,5 @@ impl Default for Credits {
 
 #[cfg(test)]
 mod tests;
+#[cfg(test)]
+mod tests_floats;
