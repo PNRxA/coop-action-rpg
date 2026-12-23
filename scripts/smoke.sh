@@ -195,7 +195,7 @@ ranged-coop|180|core|a bow and a blade in one zone: both screens agree on every 
 ranged-pilot|150|core|the human-like pilot with a bow (real keys, real damage) clears foes in Rootwound: shots, hits, kills, no errors
 music-input|150|core|instruments with real keys, then a gamepad: take out, notes, held notes end, full scale and sharps, the beat, chat and the tune book over it, record, put away; no key reaches the game meanwhile and all do after
 music-duet|150|core|two players hear each other in time: without a beat every note comes the same quarter second later, to the shared beat exactly a bar later, also behind a jittery network; a late joiner has the same beat and hears both
-music-leave|150||a player who drops with a note held falls silent for the others; a muted player and music switched off are not heard; a blow puts the instrument away
+music-leave|240||a player who drops with a note held falls silent for the others; a muted player is not heard; one who comes back, changes instrument, or is met again after a walk through the next zone is; a blow puts the instrument away
 music-tunes|150||a written tune played through to the beat is known by heart after; a tune recorded, given to a friend, kept by both after a restart
 companion-quest|150|core|companions: a character that did the first quest hears of the candle ends from Odile (real dialogue), follows the wax along the Mossgate Walk, the wickling comes along at once and home to Odile; account and character are saved with it, after a restart it is out
 companion-travel|150|core|a companion is beside its owner after walking through a zone's exit, after waypoint travel both ways and after a respawn; asleep while its owner rests at the shrine; Up pets it when nothing else is in reach
@@ -2048,15 +2048,22 @@ stage_music-duet() {
   wait_log "$D/Dora.log" "music-test\] hear" 250 || fail "Dora heard nothing"
   music_client Late
   local F=$MUSIC_PID
+  # One whose first tick comes so late that everybody's answers are read in it.
+  music_client Slow --slow-start=2000
+  local G=$MUSIC_PID
   wait_log "$D/Late.log" "\[music\] beat tempo=3" 150 || fail "the late joiner does not know the beat"
   wait_log "$D/Late.log" "\[music\] Cid took out drum" 150 || fail "the late joiner does not know who plays"
-  wait_log "$D/Late.log" "music-test\] hear" 150 || fail "the late joiner hears nothing"
+  for l in Late Slow; do
+    wait_log "$D/$l.log" "music-test\] hear" 150 || fail "the late joiner $l hears nothing"
+  done
   for _ in $(seq 100); do [ "$(grep -c "music-test\] hear" "$D/Cid.log")" -ge 58 ] && break; sleep 0.2; done
   # A bar at 120 beats a minute is 2000 ms.
   music_timing Cid Dora 2000 40 50; music_timing Dora Cid 2000 40 50; music_timing Cid Late 2000 40 5
+  # Both newcomers hear both players.
+  music_timing Dora Late 2000 40 5; music_timing Cid Slow 2000 40 5; music_timing Dora Slow 2000 40 5
   grep -q "\[music\] played together with" "$D/Cid.log" || fail "playing together was not noticed"
-  stop_client "$C"; stop_client "$E"; stop_client "$F"
-  for l in Ann Bob Cid Dora Late; do no_errors "$D/$l.log" || fail "errors in $l"; done
+  stop_client "$C"; stop_client "$E"; stop_client "$F"; stop_client "$G"
+  for l in Ann Bob Cid Dora Late Slow; do no_errors "$D/$l.log" || fail "errors in $l"; done
 }
 
 stage_music-leave() {
@@ -2074,11 +2081,33 @@ stage_music-leave() {
   grep "music-test\] now" "$D/Bob.log" | tail -1 | grep -q "held=0 .*others=0" || fail "a note hangs: $(grep "music-test\] now" "$D/Bob.log" | tail -1)"
   grep -q "music-test\] hear" "$D/Eve.log" && fail "Eve hears a player she muted"
   grep -q "\[music\] Ann took out fiddle" "$D/Eve.log" || fail "Eve never saw Ann play"
-  stop_client "$B"; stop_client "$E"
+  stop_client "$E"
+  # Ann comes back, plays, and changes to another instrument; Rover walks to the next zone and home
+  # again meanwhile. Bob hears every note, Rover hears Ann again.
+  mv "$D/Ann.log" "$D/Ann1.log"
+  local HEARD
+  HEARD=$(grep -c "music-test\] hear" "$D/Bob.log")
+  gd -- --connect="$URL" --world=band --name=Rover --profile=mu-Rover --zone=hub --music-log --bot --route=2,1 >"$D/Rover.log" 2>&1 &
+  local R=$!
+  wait_log "$D/Rover.log" "\[net\] zone welcome: zone=hub" 200 || fail "Rover never got in"
+  music_client Ann --music-bot=fiddle --music-then=drum --music-notes=200
+  A=$MUSIC_PID
+  wait_log "$D/Bob.log" "\[music\] Ann took out drum" 400 || fail "Bob never saw Ann change instrument"
+  local N
+  N=$(grep -c "music-test\] hear" "$D/Bob.log")
+  [ $((N - HEARD)) -ge 95 ] || fail "Bob heard only $((N - HEARD)) of Ann's first 100 notes"
+  wait_log "$D/Rover.log" "entered hub from" 300 || fail "Rover never came home"
+  wait_log "$D/Ann.log" "music-test\] played all" 300 || fail "Ann did not finish"
+  sleep 1
+  N=$(grep -c "music-test\] hear" "$D/Bob.log")
+  [ $((N - HEARD)) -ge 190 ] || fail "Bob heard only $((N - HEARD)) of Ann's 200 notes"
+  N=$(sed -n '/entered hub from/,$p' "$D/Rover.log" | grep -c "music-test\] hear")
+  [ "$N" -ge 5 ] || fail "Rover is deaf to Ann after coming home ($N notes)"
+  stop_client "$A"; stop_client "$B"; stop_client "$R"
   # A blow puts it away.
   gd --quit-after 2400 -- --solo --zone=hub --profile=mu-hurt --music-bot=drum --music-notes=200 --hurt-self=6 >"$D/hurt.log" 2>&1
   grep -q "\[music\] put away drum .*fight" "$D/hurt.log" || fail "a blow did not put the drum away"
-  for l in Bob Eve hurt; do no_errors "$D/$l.log" || fail "errors in $l"; done
+  for l in Ann Bob Eve Rover hurt; do no_errors "$D/$l.log" || fail "errors in $l"; done
 }
 
 stage_music-tunes() {
