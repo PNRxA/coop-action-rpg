@@ -550,7 +550,7 @@ impl Game {
             }
             icon.set_position(c - Vector2::new(9.0, 10.0));
             root.add_child(&icon);
-            let mut n = outlined(&((i + 1) % 10).to_string(), theme::COL_DIM);
+            let mut n = outlined(&((i + 1) % 10).to_string(), theme::dim());
             n.set_position(c + Vector2::new(6.0, 3.0));
             root.add_child(&n);
             slots.push((socket, icon));
@@ -561,7 +561,7 @@ impl Game {
         caption.set_position(WHEEL_CENTER - Vector2::new(40.0, r + 12.0));
         caption.set_size(Vector2::new(80.0, 10.0));
         root.add_child(&caption);
-        let mut hint = outlined("aim + confirm, or 1-0", theme::COL_DIM);
+        let mut hint = outlined("aim + confirm, or 1-0", theme::dim());
         hint.set_horizontal_alignment(godot::global::HorizontalAlignment::CENTER);
         hint.set_position(WHEEL_CENTER + Vector2::new(-70.0, WHEEL_R + 21.0));
         hint.set_size(Vector2::new(140.0, 10.0));
@@ -841,7 +841,7 @@ impl Game {
             None => format!("Combat {level}"),
         });
         lv.set_theme_type_variation("DimLabel");
-        lv.add_theme_color_override("font_color", theme::COL_TEXT);
+        lv.add_theme_color_override("font_color", theme::text());
         head.add_child(&lv);
         col.add_child(&head);
         if let Some(t) = profile
@@ -957,9 +957,9 @@ impl Game {
         prompts.add_child(&glyphs::prompt_row(
             "interact",
             "save this look to your wishlist",
-            theme::COL_DIM,
+            theme::dim(),
         ));
-        prompts.add_child(&glyphs::prompt_row("inspect", "close", theme::COL_DIM));
+        prompts.add_child(&glyphs::prompt_row("inspect", "close", theme::dim()));
         col.add_child(&prompts);
         panel.add_child(&col);
         root.add_child(&panel);

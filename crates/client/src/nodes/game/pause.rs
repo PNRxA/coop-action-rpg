@@ -167,7 +167,7 @@ impl Game {
                 first = Some(b);
             }
         }
-        let mut hint = glyphs::prompt_row("menu", "resume", theme::COL_DIM);
+        let mut hint = glyphs::prompt_row("menu", "resume", theme::dim());
         hint.set_alignment(godot::classes::box_container::AlignmentMode::CENTER);
         col.add_child(&hint);
         panel.add_child(&col);

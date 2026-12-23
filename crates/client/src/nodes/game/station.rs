@@ -210,7 +210,7 @@ impl Entry {
             label: label.into(),
             right: right.into(),
             icon: Icon::None,
-            color: theme::COL_TEXT,
+            color: theme::text(),
             poor: false,
         }
     }
@@ -325,7 +325,7 @@ fn item_name(d: DefId) -> &'static str {
 /// The price in the details box; one the player can't pay says so.
 fn price_line(price: u32, coins: u32, each: &str) -> (String, Color) {
     if coins >= price {
-        return (format!("Price {price} coins{each}"), theme::COL_TEXT);
+        return (format!("Price {price} coins{each}"), theme::text());
     }
     let text = format!("Price {price} coins{each} (you have {coins})");
     (text, theme::bad())
@@ -1030,7 +1030,7 @@ impl Game {
                     let mut row = item_row(Key::Gear(i), it, right)
                         .poor(!sold && c.coins < shop::price_for(c, it));
                     if sold {
-                        row = row.color(theme::COL_DIM);
+                        row = row.color(theme::dim());
                     }
                     out.push(row);
                 }
@@ -1088,9 +1088,9 @@ impl Game {
                             .icon(Icon::Swatch(d.rgb))
                             .poor(!owned && c.coins < p)
                             .color(if owned {
-                                theme::COL_DIM
+                                theme::dim()
                             } else {
-                                theme::COL_TEXT
+                                theme::text()
                             }),
                         );
                     }
@@ -1113,7 +1113,7 @@ impl Game {
                         row = row.icon(Icon::Item(d.id));
                     }
                     if owned {
-                        row = row.color(theme::COL_DIM);
+                        row = row.color(theme::dim());
                     }
                     out.push(row);
                 }
@@ -1144,7 +1144,7 @@ impl Game {
                     out.push(
                         Entry::new(Key::Recipe(i), r.name(), right)
                             .icon(icon)
-                            .color(if ok { theme::COL_TEXT } else { theme::COL_DIM }),
+                            .color(if ok { theme::text() } else { theme::dim() }),
                     );
                 }
             }
@@ -1216,9 +1216,9 @@ impl Game {
                             if taken { "taken" } else { "" },
                         )
                         .color(if taken {
-                            theme::COL_DIM
+                            theme::dim()
                         } else {
-                            theme::COL_TEXT
+                            theme::text()
                         }),
                     );
                 }
@@ -1242,7 +1242,7 @@ impl Game {
                         .color(if done {
                             theme::good()
                         } else {
-                            theme::COL_TEXT
+                            theme::text()
                         }),
                     );
                 }
@@ -1264,7 +1264,7 @@ impl Game {
                         .color(if done {
                             theme::good()
                         } else {
-                            theme::COL_TEXT
+                            theme::text()
                         }),
                     );
                 }
@@ -1281,8 +1281,7 @@ impl Game {
                         Entry::new(Key::ItemDef(d.id), d.name, kind_tag(d.kind))
                             .icon(Icon::Item(d.id))
                     } else {
-                        Entry::new(Key::ItemDef(d.id), "???", kind_tag(d.kind))
-                            .color(theme::COL_DIM)
+                        Entry::new(Key::ItemDef(d.id), "???", kind_tag(d.kind)).color(theme::dim())
                     });
                 }
             }
@@ -1304,7 +1303,7 @@ impl Game {
                     if seen && let Some(d) = def_for_part(slot, v) {
                         row = row.icon(Icon::Item(d.id));
                     } else if !seen {
-                        row = row.color(theme::COL_DIM);
+                        row = row.color(theme::dim());
                     }
                     out.push(row);
                 }
@@ -1319,8 +1318,7 @@ impl Game {
                         Entry::new(Key::Dye(d.id), d.name, dye_source(d.source))
                             .icon(Icon::Swatch(d.rgb))
                     } else {
-                        Entry::new(Key::Dye(d.id), "???", dye_source(d.source))
-                            .color(theme::COL_DIM)
+                        Entry::new(Key::Dye(d.id), "???", dye_source(d.source)).color(theme::dim())
                     });
                 }
             }
@@ -1339,9 +1337,9 @@ impl Game {
                             n.to_string(),
                         )
                         .color(if n > 0 {
-                            theme::COL_TEXT
+                            theme::text()
                         } else {
-                            theme::COL_DIM
+                            theme::dim()
                         }),
                     );
                 }
@@ -1359,9 +1357,9 @@ impl Game {
                             format!("Lv{}", balance().zone_level(id)),
                         )
                         .color(if seen {
-                            theme::COL_TEXT
+                            theme::text()
                         } else {
-                            theme::COL_DIM
+                            theme::dim()
                         }),
                     );
                 }
@@ -1399,7 +1397,7 @@ impl Game {
                     out.push(if seen {
                         Entry::new(Key::Recipe(i), r.name(), format!("Lv{}", r.level))
                     } else {
-                        Entry::new(Key::Recipe(i), "???", how).color(theme::COL_DIM)
+                        Entry::new(Key::Recipe(i), "???", how).color(theme::dim())
                     });
                 }
             }
@@ -1427,7 +1425,7 @@ impl Game {
                         } else {
                             Entry::new(key, view::UNKNOWN, "not met")
                                 .icon(Icon::Companion(e.num, None))
-                                .color(theme::COL_DIM)
+                                .color(theme::dim())
                         });
                     }
                 }
@@ -1446,9 +1444,9 @@ impl Game {
                         .color(if active {
                             theme::COL_ACCENT
                         } else if have {
-                            theme::COL_TEXT
+                            theme::text()
                         } else {
-                            theme::COL_DIM
+                            theme::dim()
                         }),
                     );
                 }
@@ -1480,9 +1478,9 @@ impl Game {
             }
         };
         vec![
-            (text.to_owned(), theme::COL_DIM),
-            (String::new(), theme::COL_DIM),
-            (crate::nodes::prefs::menu_hint(false), theme::COL_DIM),
+            (text.to_owned(), theme::dim()),
+            (String::new(), theme::dim()),
+            (crate::nodes::prefs::menu_hint(false), theme::dim()),
         ]
     }
 
@@ -1501,8 +1499,8 @@ impl Game {
         if self.acct().compendium.items.contains(&it.def) {
             let src = crate::logic::prof::find::sources(it.def);
             if !src.is_empty() {
-                out.push(("Where to find:".to_owned(), theme::COL_DIM));
-                out.extend(src.into_iter().map(|l| (format!("  {l}"), theme::COL_DIM)));
+                out.push(("Where to find:".to_owned(), theme::dim()));
+                out.extend(src.into_iter().map(|l| (format!("  {l}"), theme::dim())));
             }
         }
         out
@@ -1539,8 +1537,8 @@ impl Game {
         let c = &self.character;
         let acct = self.acct();
         let b = balance();
-        let dim = |s: String| (s, theme::COL_DIM);
-        let norm = |s: String| (s, theme::COL_TEXT);
+        let dim = |s: String| (s, theme::dim());
+        let norm = |s: String| (s, theme::text());
         let mut out = Vec::new();
         match key {
             Key::Header => return self.station_hint(),
@@ -1679,7 +1677,7 @@ impl Game {
                     out.push(("Undiscovered recipe".into(), theme::COL_ACCENT));
                     out.push((
                         crate::nodes::game::prof_station::requirement_text(r),
-                        theme::COL_DIM,
+                        theme::dim(),
                     ));
                     out.extend(self.prof_recipe_extra(r));
                 }
@@ -1707,7 +1705,7 @@ impl Game {
                     out.push((
                         crate::nodes::game::prof_station::requirement_text(r),
                         if crafting::skill_ok(c, r) {
-                            theme::COL_DIM
+                            theme::dim()
                         } else {
                             theme::bad()
                         },
@@ -1888,7 +1886,7 @@ impl Game {
                 v.extend(self.cost_lines(&cost));
                 v
             }
-            None => vec![("No affixes to reroll".into(), theme::COL_DIM)],
+            None => vec![("No affixes to reroll".into(), theme::dim())],
         }
     }
 
@@ -1938,13 +1936,10 @@ impl Game {
     fn bounty_reward_lines(&self, mat: (DefId, u16)) -> Vec<(String, Color)> {
         let (coins, xp) = balance().bounty_reward(self.character.combat_level());
         vec![
-            ("Reward:".to_owned(), theme::COL_TEXT),
+            ("Reward:".to_owned(), theme::text()),
             (format!("  {coins} coins"), theme::COL_COIN),
             (format!("  {xp} skill XP"), theme::COL_XP),
-            (
-                format!("  {} x{}", item_name(mat.0), mat.1),
-                theme::COL_TEXT,
-            ),
+            (format!("  {} x{}", item_name(mat.0), mat.1), theme::text()),
         ]
     }
 

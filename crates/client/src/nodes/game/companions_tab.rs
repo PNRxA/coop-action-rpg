@@ -359,7 +359,7 @@ impl Game {
         holder.set_clip_contents(true);
         m.comp.portrait = Portrait::new(&mut holder, e, met);
         if !met {
-            let mut l = crate::nodes::hud::outlined("?", theme::COL_TEXT);
+            let mut l = crate::nodes::hud::outlined("?", theme::text());
             l.set_position(Vector2::new(PORTRAIT.x / 2.0 - 3.0, 38.0));
             holder.add_child(&l);
         }

@@ -164,7 +164,7 @@ impl Captions {
                 l.set_horizontal_alignment(godot::global::HorizontalAlignment::CENTER);
                 l.set_autowrap_mode(godot::classes::text_server::AutowrapMode::WORD_SMART);
                 l.set_custom_minimum_size(Vector2::new(W, 0.0));
-                l.add_theme_color_override("font_color", super::theme::COL_TEXT);
+                l.add_theme_color_override("font_color", super::theme::text());
                 l.set_mouse_filter(MouseFilter::IGNORE);
                 l.set_visible(false);
                 col.add_child(&l);

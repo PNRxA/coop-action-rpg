@@ -1389,7 +1389,7 @@ impl EnemyNode {
                 sh.set_color(Color::from_rgba(0.55, 0.8, 1.0, a.min(0.45)));
             } else if tied && !ward {
                 // Behind a splicer's thread: an oxblood haze.
-                let a = 0.1 + 0.05 * (self.clock * 3.0).sin().abs();
+                let a = super::prefs::steady(0.1 + 0.05 * (self.clock * 3.0).sin().abs(), 0.14);
                 sh.set_color(Color::from_rgba(0.75, 0.16, 0.24, a));
             } else {
                 // Linked wardens, and foes in cover from far shots: a pale ward, breathing.

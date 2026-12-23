@@ -262,7 +262,7 @@ fn slot_button(item: Option<&Item>, empty: &str) -> Gd<Button> {
             if it.count > 1 {
                 // Bottom right, as on the quick bar.
                 let text = it.count.to_string();
-                let mut n = crate::nodes::hud::outlined(&text, theme::COL_TEXT);
+                let mut n = crate::nodes::hud::outlined(&text, theme::text());
                 let w = theme::text_width(&n, &text);
                 n.set_position(Vector2::new(SLOT_SIZE - 1.0 - w, SLOT_SIZE - 12.0));
                 b.add_child(&n);
@@ -289,7 +289,7 @@ fn slot_button(item: Option<&Item>, empty: &str) -> Gd<Button> {
                 }
                 None => {
                     b.set_text(empty);
-                    b.add_theme_color_override("font_color", theme::COL_DIM);
+                    b.add_theme_color_override("font_color", theme::dim());
                 }
             }
         }
@@ -864,16 +864,16 @@ impl Game {
             // discovered) where it comes from.
             Focus::Bag(i) => match c.bag.get(i) {
                 Some(it) => self.item_lines(it),
-                None => vec![("Empty slot".to_owned(), theme::COL_DIM)],
+                None => vec![("Empty slot".to_owned(), theme::dim())],
             },
             Focus::Equip(s) => match c.equipment.get(&s) {
                 Some(it) => item_lines(it, None),
                 None => vec![(
                     format!("{}: nothing equipped", equip_slot_name(s)),
-                    theme::COL_DIM,
+                    theme::dim(),
                 )],
             },
-            Focus::Sort => vec![("Merge stacks and order the bag".to_owned(), theme::COL_DIM)],
+            Focus::Sort => vec![("Merge stacks and order the bag".to_owned(), theme::dim())],
             Focus::KitSlot(_) | Focus::KitLearned(_) | Focus::KitWorn(_) | Focus::KitBag(_) => {
                 self.kit_details(f)
             }
@@ -894,7 +894,7 @@ impl Game {
                     }
                     _ => "Point at an item for its stats and how it compares to what you wear.",
                 };
-                vec![(text.to_owned(), theme::COL_DIM)]
+                vec![(text.to_owned(), theme::dim())]
             }
         }
     }

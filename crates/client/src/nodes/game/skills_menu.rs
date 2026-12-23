@@ -294,7 +294,7 @@ impl Game {
             } else {
                 format!("{}%", cur * 100 / need.max(1))
             },
-            theme::COL_DIM,
+            theme::dim(),
         );
         xpl.set_tooltip_text(&format!("{cur}/{need} XP"));
         head.add_child(&xpl);
@@ -305,7 +305,7 @@ impl Game {
             if unspent > 0 {
                 theme::good()
             } else {
-                theme::COL_DIM
+                theme::dim()
             },
         );
         head.add_child(&pts);
@@ -359,7 +359,7 @@ impl Game {
             let mut l = small(
                 &format!("{req}"),
                 if lvl >= req {
-                    theme::COL_DIM
+                    theme::dim()
                 } else {
                     theme::COL_IRON
                 },
@@ -470,8 +470,8 @@ impl Game {
                 &text,
                 match st {
                     NodeState::Maxed | NodeState::Bought => theme::COL_ACCENT,
-                    NodeState::Available => theme::COL_TEXT,
-                    _ => theme::COL_DIM,
+                    NodeState::Available => theme::text(),
+                    _ => theme::dim(),
                 },
             );
             // Centred under the node, whole; nodes in a row are at least two columns apart, so
@@ -512,8 +512,8 @@ impl Game {
         let c = &self.character;
         let cat = skills();
         let open = self.rpg.menu.as_ref().and_then(|m| m.skill_open);
-        let dim = |s: String| (s, theme::COL_DIM);
-        let txt = |s: String| (s, theme::COL_TEXT);
+        let dim = |s: String| (s, theme::dim());
+        let txt = |s: String| (s, theme::text());
         let mut out = Vec::new();
         match f {
             Focus::Skill(i) => {
@@ -546,7 +546,7 @@ impl Game {
                         if wielding {
                             theme::good()
                         } else {
-                            theme::COL_DIM
+                            theme::dim()
                         },
                     ));
                 }
@@ -583,7 +583,7 @@ impl Game {
                         "Next rank:".into()
                     }));
                     for l in describe_node(n, rank + 1, d.class) {
-                        out.push((format!("  {l}"), theme::COL_TEXT));
+                        out.push((format!("  {l}"), theme::text()));
                     }
                 }
                 out.push(dim(format!("Needs {} level {}", d.name, n.req)));

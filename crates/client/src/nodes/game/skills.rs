@@ -210,7 +210,7 @@ impl Game {
         godot_print!("[skills] {name} reached {what} {level} (combat {combat})");
         s.rpg.hud.push(
             &format!("{name}: {what} {level}"),
-            crate::nodes::theme::COL_DIM,
+            crate::nodes::theme::dim(),
         );
     }
 

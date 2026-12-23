@@ -147,8 +147,8 @@ impl EventSession {
             l
         };
         let tracker_title = mk(theme::COL_ACCENT);
-        let tracker_goal = mk(theme::COL_TEXT);
-        let tracker_mine = mk(theme::COL_DIM);
+        let tracker_goal = mk(theme::text());
+        let tracker_mine = mk(theme::dim());
         let mut bar_root = Control::new_alloc();
         bar_root.set_custom_minimum_size(Vector2::new(0.0, 4.0));
         bar_root.set_mouse_filter(godot::classes::control::MouseFilter::IGNORE);
@@ -1015,7 +1015,7 @@ impl Game {
                 progress.participants,
                 if progress.participants == 1 { "" } else { "s" }
             ),
-            theme::COL_TEXT,
+            theme::text(),
         ));
         let what = match kind {
             EventKind::Rush => format!("{} gathered", mine.gathered),
@@ -1032,7 +1032,7 @@ impl Game {
                 (mine.present as u32) / 60,
                 (mine.present as u32) % 60
             ),
-            theme::COL_DIM,
+            theme::dim(),
         ));
         match r {
             Some(r) => {
@@ -1051,17 +1051,14 @@ impl Game {
                     theme::COL_ACCENT,
                 ));
                 if !xp_line.is_empty() {
-                    col.add_child(&line(xp_line, theme::COL_DIM));
+                    col.add_child(&line(xp_line, theme::dim()));
                 }
             }
-            None => col.add_child(&line(
-                "You took no part: no reward this time",
-                theme::COL_DIM,
-            )),
+            None => col.add_child(&line("You took no part: no reward this time", theme::dim())),
         }
         col.add_child(&line(
             &super::coop::hint_line(&[("confirm", "close")]),
-            theme::COL_DIM,
+            theme::dim(),
         ));
         panel.add_child(&col);
         panel.set_custom_minimum_size(Vector2::new(300.0, 0.0));

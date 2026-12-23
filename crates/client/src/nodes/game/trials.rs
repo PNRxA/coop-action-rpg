@@ -224,8 +224,8 @@ impl TrialSession {
             l
         };
         let title = mk(theme::COL_ACCENT);
-        let goal = mk(theme::COL_TEXT);
-        let mine = mk(theme::COL_DIM);
+        let goal = mk(theme::text());
+        let mine = mk(theme::dim());
         let mut bar_root = Control::new_alloc();
         bar_root.set_custom_minimum_size(Vector2::new(0.0, 4.0));
         bar_root.set_mouse_filter(godot::classes::control::MouseFilter::IGNORE);
@@ -1734,7 +1734,7 @@ impl Game {
                 o.party,
                 if o.party == 1 { "" } else { "s" }
             ),
-            theme::COL_TEXT,
+            theme::text(),
         ));
         godot_print!(
             "[trial] result {} rank={} score={} time={:.1} falls={} bonus={} party={} present={:.0}s",
@@ -1753,7 +1753,7 @@ impl Game {
                     "Score {} (you came in at the very end: no reward)",
                     o.score()
                 ),
-                theme::COL_DIM,
+                theme::dim(),
             ));
         } else {
             let day = super::econ::now_day();
@@ -1764,7 +1764,7 @@ impl Game {
                     godot_print!("[trial] run {} already paid", room.zone_id());
                     lines.push((
                         format!("Score {} (this run was already paid)", o.score()),
-                        theme::COL_DIM,
+                        theme::dim(),
                     ));
                 }
                 Some(rec) => {
@@ -1776,7 +1776,7 @@ impl Game {
                         } else {
                             format!("Score {}  (best {best})", rec.score)
                         },
-                        theme::COL_TEXT,
+                        theme::text(),
                     ));
                     self.character.coins += r.coins;
                     let allies = s.net.is_some() && o.party > 1;
@@ -1819,7 +1819,7 @@ impl Game {
                         (false, true) => "This week's featured trial: bonus seals",
                         (false, false) => "Cleared again today: seals only",
                     };
-                    lines.push((why.to_owned(), theme::COL_DIM));
+                    lines.push((why.to_owned(), theme::dim()));
                     godot_print!(
                         "[trial] reward seals={} coins={} xp={} loot={} first_today={} featured={} new_best={} total_seals={}",
                         r.seals,
@@ -1864,7 +1864,7 @@ impl Game {
                 "{}   Bell: leave",
                 super::coop::hint_line(&[("confirm", "close")])
             ),
-            theme::COL_DIM,
+            theme::dim(),
         ));
         for (text, color) in &all {
             let mut l = Label::new_alloc();
@@ -1936,19 +1936,16 @@ impl Game {
             ),
             (
                 "Time 4:38   Falls 1   Locks in step 88%   4 players".to_owned(),
-                theme::COL_TEXT,
+                theme::text(),
             ),
-            (
-                "Score 880  (new personal best!)".to_owned(),
-                theme::COL_TEXT,
-            ),
+            ("Score 880  (new personal best!)".to_owned(), theme::text()),
             (
                 "+26 seals   +260 coins   +540 XP   3 trial cache".to_owned(),
                 theme::COL_ACCENT,
             ),
             (
                 "First clear today, and this week's featured trial!".to_owned(),
-                theme::COL_DIM,
+                theme::dim(),
             ),
         ];
         Self::trials_results_show(s, &lines);

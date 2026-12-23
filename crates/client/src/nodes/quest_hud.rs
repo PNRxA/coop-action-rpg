@@ -98,7 +98,7 @@ impl QuestHud {
         banner.set_horizontal_alignment(godot::global::HorizontalAlignment::CENTER);
         banner.set_visible(false);
         root.add_child(&banner);
-        let mut sub = label("", theme::COL_TEXT);
+        let mut sub = label("", theme::text());
         sub.set_theme_type_variation("BannerLabel");
         sub.set_position(Vector2::new(120.0, BANNER_Y + 14.0));
         sub.set_size(Vector2::new(400.0, 12.0));
@@ -196,14 +196,14 @@ impl QuestHud {
             if folded {
                 // Folded: the next open objective only.
                 if let Some((text, _, _)) = t.lines.iter().find(|(_, done, opt)| !done && !opt) {
-                    let mut l = label(&format!("- {text}"), theme::COL_TEXT);
+                    let mut l = label(&format!("- {text}"), theme::text());
                     l.set_autowrap_mode(godot::classes::text_server::AutowrapMode::WORD_SMART);
                     l.set_custom_minimum_size(Vector2::new(WIDTH, 0.0));
                     self.list.add_child(&l);
                 }
                 return;
             }
-            let mut step = label(&t.step, theme::COL_TEXT);
+            let mut step = label(&t.step, theme::text());
             step.set_autowrap_mode(godot::classes::text_server::AutowrapMode::WORD_SMART);
             step.set_custom_minimum_size(Vector2::new(WIDTH, 0.0));
             self.list.add_child(&step);
@@ -212,9 +212,9 @@ impl QuestHud {
                 let color = if *done {
                     theme::good().darkened(0.2)
                 } else if *optional {
-                    theme::COL_DIM
+                    theme::dim()
                 } else {
-                    theme::COL_TEXT
+                    theme::text()
                 };
                 let mut l = label(&format!("{mark} {text}"), color);
                 l.set_autowrap_mode(godot::classes::text_server::AutowrapMode::WORD_SMART);

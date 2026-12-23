@@ -183,7 +183,7 @@ impl QuickSlot {
         sweep.set_step(0.0);
         sweep.set_mouse_filter(MouseFilter::IGNORE);
         root.add_child(&sweep);
-        let mut count = outlined("", theme::COL_TEXT);
+        let mut count = outlined("", theme::text());
         // (Its outline reads over any icon; placed by `set_count`.)
         count.set_horizontal_alignment(HorizontalAlignment::RIGHT);
         count.set_z_index(1);
@@ -311,7 +311,7 @@ impl Hud {
         badge.add_child(&level);
         frame.add_child(&badge);
 
-        let mut name = outlined("", theme::COL_TEXT);
+        let mut name = outlined("", theme::text());
         name.set_position(Vector2::new(36.0, 2.0));
         name.set_size(Vector2::new(BAR_W, 10.0));
         name.set_clip_text(true);
@@ -370,7 +370,7 @@ impl Hud {
         net_row.add_theme_constant_override("separation", 3);
         let mut net_icon = tex_rect(theme::hud_icon("solo"), Vector2::ZERO);
         net_icon.set_stretch_mode(godot::classes::texture_rect::StretchMode::KEEP_CENTERED);
-        let net = outlined("", theme::COL_TEXT);
+        let net = outlined("", theme::text());
         net_row.add_child(&net);
         net_row.add_child(&net_icon);
         tr.add_child(&net_row);
@@ -530,7 +530,7 @@ impl Hud {
             if d.potions == 0 {
                 theme::bad()
             } else {
-                theme::COL_TEXT
+                theme::text()
             },
         );
         self.potion.icon.set_modulate(if d.potions == 0 {
@@ -554,7 +554,7 @@ impl Hud {
 
     fn set_net(&mut self, n: &NetLine) {
         let (icon, text, col) = match n {
-            NetLine::Solo => ("solo", "Solo".to_owned(), theme::COL_DIM),
+            NetLine::Solo => ("solo", "Solo".to_owned(), theme::dim()),
             NetLine::Offline => ("offline", "Offline - solo".to_owned(), theme::bad()),
             NetLine::Connecting(url) => {
                 ("connecting", format!("Connecting {url}"), theme::COL_ACCENT)
@@ -682,7 +682,7 @@ impl Hud {
     /// A game message (zone, party, system).
     pub fn message(&mut self, text: &str) {
         super::notices::log("msg", text);
-        self.feed_line(text, theme::COL_DIM.lightened(0.25), FEED_TIME);
+        self.feed_line(text, theme::dim().lightened(0.25), FEED_TIME);
     }
 
     /// A chat line.

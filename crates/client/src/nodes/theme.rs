@@ -304,6 +304,15 @@ fn apply_access(t: &mut Gd<Theme>) {
     if plain() {
         apply_plain(t);
     }
+    for n in 1..=2 {
+        let ty = map_type(n);
+        t.set_type_variation(ty, "MapLabel");
+        let (font, px) = map_font(n);
+        if let Some(f) = font {
+            t.set_font("font", ty, &f);
+        }
+        t.set_font_size("font_size", ty, px);
+    }
     // High contrast: opaque dark panels and strips with the same margins, white text, a thicker ring.
     if hc {
         for ty in ["Label", "BodyLabel", "FeedLabel", "TooltipLabel"] {
@@ -476,6 +485,37 @@ fn apply_plain(t: &mut Gd<Theme>) {
     }
 }
 
+/// How large the names on the world map may be (0..2): as the text size says, and with the UI scale,
+/// which the full-screen map itself cannot follow.
+pub fn map_size() -> u8 {
+    let scale = super::display::ui_scale();
+    let by_scale = if scale > 1.3 {
+        2
+    } else {
+        u8::from(scale > 1.0)
+    };
+    super::prefs::text_size().max(by_scale)
+}
+
+/// Theme type of a map name of size `n`.
+pub fn map_type(n: u8) -> &'static str {
+    match n {
+        0 => "MapLabel",
+        1 => "MapLabelLarge",
+        _ => "MapLabelLargest",
+    }
+}
+
+/// Font and size of a map name of size `n`, to measure it.
+pub fn map_font(n: u8) -> (Option<Gd<Font>>, i32) {
+    if plain() {
+        let cut = Cut::Body(n);
+        return (Some(plain_cut(cut)), typeface::setting(cut).px);
+    }
+    let path = [FONT_REGULAR, FONT_LARGE, FONT_LARGEST][usize::from(n.min(2))];
+    (try_load::<Font>(path), FONT_SMALL)
+}
+
 /// The size to measure or draw text of the pixel font's `size` with, in the font in effect
 /// (labels are changed by themselves, [`adapt_tree`]).
 pub fn font_px(size: i32) -> i32 {
@@ -549,6 +589,9 @@ fn adapt_font(c: &mut Gd<godot::classes::Control>, plain: bool) {
         let p = f.get_path().to_string();
         if !p.is_empty() {
             path = p;
+        } else if !marked {
+            // Made with the smooth font by a screen that measures its text itself.
+            return;
         }
     }
     if !plain {
@@ -594,6 +637,10 @@ fn adapt_font(c: &mut Gd<godot::classes::Control>, plain: bool) {
     let outlined = path == FONT_OUTLINE;
     let cut = if outlined {
         Cut::Outlined
+    } else if path == FONT_LARGE {
+        Cut::Body(1)
+    } else if path == FONT_LARGEST {
+        Cut::Body(2)
     } else if px == 0 {
         // Nothing of its own: the theme says it all.
         return;
@@ -1167,8 +1214,8 @@ pub fn rarity_color(r: Rarity) -> Color {
 pub fn tone_color(t: Tone) -> Color {
     match t {
         Tone::Title(r) => rarity_color(r),
-        Tone::Normal => COL_TEXT,
-        Tone::Dim => COL_DIM,
+        Tone::Normal => text(),
+        Tone::Dim => dim(),
         Tone::Good => good(),
         Tone::Bad => bad(),
     }

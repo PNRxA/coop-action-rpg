@@ -161,7 +161,7 @@ impl GameView {
             &mut root,
             Vector2::new(x0, -2.0),
             Vector2::new(2.0, BAR_H + 4.0),
-            theme::COL_TEXT,
+            theme::text(),
         );
         let mut info = Label::new_alloc();
         info.set_position(Vector2::new(x0 - 8.0, BAR_H + 2.0));
@@ -214,7 +214,7 @@ impl GameView {
             let mut l = Label::new_alloc();
             l.set_text(*text);
             l.add_theme_font_size_override("font_size", theme::FONT_SMALL);
-            l.add_theme_color_override("font_color", theme::COL_TEXT);
+            l.add_theme_color_override("font_color", theme::text());
             l.add_theme_color_override("font_outline_color", theme::COL_INK);
             l.add_theme_constant_override("outline_size", 2);
             crate::nodes::theme::text_shadow(&mut l);
@@ -304,7 +304,7 @@ impl GameView {
                 self.marker.set_color(if tension > hi {
                     theme::bad()
                 } else {
-                    theme::COL_TEXT
+                    theme::text()
                 });
                 let mut t = if pulling {
                     "It pulls!".to_owned()
@@ -737,7 +737,7 @@ impl Game {
             }
         }
         if had_meal && s.prof.buffs.meal.is_none() {
-            s.rpg.hud.push("Your meal wore off", theme::COL_DIM);
+            s.rpg.hud.push("Your meal wore off", theme::dim());
             godot_print!("[prof] meal wore off");
             self.apply_character(s);
         }
@@ -1132,7 +1132,7 @@ impl Game {
             sp.sprite.set_scale(Vector2::new(1.0, 1.0));
         }
         if let Some(r) = reason {
-            s.rpg.hud.push(r, theme::COL_DIM);
+            s.rpg.hud.push(r, theme::dim());
         }
         Self::cosmetic_gather_pose(s, &skill, false);
         s.send(ClientMsg::Event(GameEvent::Gathering {

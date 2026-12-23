@@ -331,7 +331,7 @@ impl Game {
         slider.set_value(value);
         slider.set_custom_minimum_size(Vector2::new(200.0, 12.0));
         let mut pct = caption(&format!("{:.0}%", value * 100.0), 40.0);
-        pct.add_theme_color_override("font_color", theme::COL_DIM);
+        pct.add_theme_color_override("font_color", theme::dim());
         let mut pct2 = pct.clone();
         slider.signals().value_changed().connect(move |v: f64| {
             pct2.set_text(&format!("{:.0}%", v * 100.0));
@@ -798,9 +798,9 @@ impl Game {
         );
         let mut preview = hbox(6);
         preview.add_child(&caption("Prompt preview", 150.0));
-        preview.add_child(&glyphs::prompt_row("jump", "jump", theme::COL_TEXT));
-        preview.add_child(&glyphs::prompt_row("attack", "slash", theme::COL_TEXT));
-        preview.add_child(&glyphs::prompt_row("use_potion", "tonic", theme::COL_TEXT));
+        preview.add_child(&glyphs::prompt_row("jump", "jump", theme::text()));
+        preview.add_child(&glyphs::prompt_row("attack", "slash", theme::text()));
+        preview.add_child(&glyphs::prompt_row("use_potion", "tonic", theme::text()));
         body.add_child(&preview);
     }
 
@@ -817,7 +817,7 @@ impl Game {
         dz.set_value(f64::from(all.input.deadzone));
         dz.set_custom_minimum_size(Vector2::new(110.0, 12.0));
         let mut dz_pct = caption(&format!("{:.0}%", all.input.deadzone * 100.0), 32.0);
-        dz_pct.add_theme_color_override("font_color", theme::COL_DIM);
+        dz_pct.add_theme_color_override("font_color", theme::dim());
         let mut dz_pct2 = dz_pct.clone();
         dz.signals().value_changed().connect(move |v: f64| {
             dz_pct2.set_text(&format!("{:.0}%", v * 100.0));
@@ -835,7 +835,7 @@ impl Game {
         vib.set_value(f64::from(all.input.vibration));
         vib.set_custom_minimum_size(Vector2::new(110.0, 12.0));
         let mut vib_pct = caption(&format!("{:.0}%", all.input.vibration * 100.0), 32.0);
-        vib_pct.add_theme_color_override("font_color", theme::COL_DIM);
+        vib_pct.add_theme_color_override("font_color", theme::dim());
         let mut vib_pct2 = vib_pct.clone();
         vib.signals().value_changed().connect(move |v: f64| {
             vib_pct2.set_text(&format!("{:.0}%", v * 100.0));
@@ -875,7 +875,7 @@ impl Game {
             c.add_theme_color_override(
                 "font_color",
                 if i < KEY_SLOTS {
-                    theme::COL_DIM
+                    theme::dim()
                 } else {
                     theme::COL_XP
                 },
@@ -897,7 +897,7 @@ impl Game {
             let mut row = hbox(4);
             let mut name = caption(d.label, 112.0);
             if d.required {
-                name.add_theme_color_override("font_color", theme::COL_TEXT);
+                name.add_theme_color_override("font_color", theme::text());
             }
             row.add_child(&name);
             for (dev, n) in [(Device::Keyboard, KEY_SLOTS), (Device::Gamepad, PAD_SLOTS)] {
@@ -922,7 +922,7 @@ impl Game {
                         btn.add_child(&c);
                     } else {
                         btn.set_text("-");
-                        btn.add_theme_color_override("font_color", theme::COL_DIM);
+                        btn.add_theme_color_override("font_color", theme::dim());
                     }
                     let id = d.id;
                     btn.signals()

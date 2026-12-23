@@ -1700,7 +1700,7 @@ impl Game {
             inset.set_theme_type_variation("InsetPanel");
             let mut d = Label::new_alloc();
             d.add_theme_font_size_override("font_size", theme::FONT_SMALL);
-            d.add_theme_color_override("font_color", theme::COL_DIM);
+            d.add_theme_color_override("font_color", theme::dim());
             d.set_autowrap_mode(AutowrapMode::WORD_SMART);
             d.set_custom_minimum_size(Vector2::new(304.0, 40.0));
             inset.add_child(&d);
@@ -1714,7 +1714,7 @@ impl Game {
             ("back", "close"),
         ]));
         hint.add_theme_font_size_override("font_size", theme::FONT_SMALL);
-        hint.add_theme_color_override("font_color", theme::COL_DIM);
+        hint.add_theme_color_override("font_color", theme::dim());
         hint.set_autowrap_mode(AutowrapMode::WORD_SMART);
         hint.set_custom_minimum_size(Vector2::new(312.0, 0.0));
         col.add_child(&hint);
