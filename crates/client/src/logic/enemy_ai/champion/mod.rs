@@ -11,7 +11,7 @@
 //! - `Chase`: walks up (hovers, if it flies) until a move's range fits, taking its moves in turn.
 //! - `Windup` / `Attack` / `Recover`: the move. In `Recover` it is open.
 //! - `Stunned`: its own thing has gone wrong for it: open for longer.
-//! - Nobody standing within `leash` of its place for [`LONELY`] s: it goes home, sleeps, and is whole.
+//! - Nobody standing within `leash` of its place for [`WAITS`] s ([`LONELY`] if nobody stands at all): it goes home, sleeps, and is whole.
 
 pub mod own;
 
@@ -29,8 +29,10 @@ use crate::logic::projectile::lob_velocity;
 
 /// Rising from sleep takes this long.
 const WAKE: f32 = 1.1;
-/// It gives up this long after the last of its opponents is gone.
+/// It gives up this long after the last of its opponents has fallen or left the zone...
 const LONELY: f32 = 3.0;
+/// ... or after this long while someone still stands somewhere (off its shelf, on the way back up).
+const WAITS: f32 = 8.0;
 /// ... and wards itself after this long without anyone in reach of its moves.
 const PATIENCE: f32 = 4.0;
 /// Further up or down than this a blow by hand doesn't reach.
@@ -146,7 +148,8 @@ pub(super) fn tick(b: &mut EnemyBrain, s: &Sense) -> Drive {
     b.aggro = !foes.is_empty();
     if foes.is_empty() {
         b.lonely_t += dt;
-        if b.lonely_t >= LONELY && !matches!(b.mode, Mode::Attack) {
+        let patience = if s.targets.is_empty() { LONELY } else { WAITS };
+        if b.lonely_t >= patience && !matches!(b.mode, Mode::Attack) {
             fall_asleep(b);
             return still(b, s);
         }

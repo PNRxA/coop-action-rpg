@@ -10,8 +10,8 @@ lodgings), and three rare creatures per biome.
   until somebody strikes it (`ai.mini.wakes_at` px, 0 for all: change it to have one notice whoever comes that close). So nobody
   stumbles into one, and a new character can walk by. No gate shuts. The Ferrymaster and the Assayer, who were
   here before, stand in secret rooms of their own and still go for whoever comes in.
-- **Anyone can leave.** It doesn't follow further than `leash` px from its place. With nobody standing within that for
-  3 s it goes home, falls asleep and is whole again.
+- **Anyone can leave.** It doesn't follow further than `leash` px from its place. With nobody within that for
+  8 s (3 s if nobody stands at all) it goes home, falls asleep and is whole again.
 - **Between an elite and an act boss**: about a minute alone in the usual gear of the zone's level; HP grows with
   the number of players as for every foe. Its bar with its name stands at the foot of the screen for everyone near it.
 - **Two or three moves**, each with its own wind-up row held until the blow, the danger drawn on the ground in the warm warning

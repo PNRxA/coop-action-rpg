@@ -71,6 +71,10 @@ def run(a):
         falls += max((int(d[1]) for d in downs if d), default=0)
         if over:
             end = max(end, float(re.search(r"secs=(\d+)", over[-1])[1]))
+    # (The Ferrymaster and the Assayer never sleep: no waking to time them from, but their fall is told.)
+    if not fights and any(x.startswith(f"[mini] beat {mini} ") for t in texts for x in t):
+        fights, woken = [("won", float(end), 0)], 0
+        won = fights[0]
     left = 0 if won else min((f[2] for f in fights), default=100)
     print(mini, zone, level, weapon, party, seed, "yes" if won else "no",
           f"{won[1]:.0f}" if won else "0", len(fights), falls, left,
