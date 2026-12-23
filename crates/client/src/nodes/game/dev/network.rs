@@ -298,7 +298,8 @@ fn online_cmd(g: &mut Game, a: &Args) -> Out {
         }
         "seats" => {
             let n = arg.parse().map_err(|_| "online: how many seats?")?;
-            if g.online_set_seats(n) {
+            let in_play = g.session.as_ref().is_some_and(|s| s.my_id.is_some());
+            if g.online_set_seats(n, in_play) {
                 say(format!("online: {n} seats"))
             } else {
                 Err("online: not while somebody is in".into())

@@ -93,6 +93,8 @@ remove-guest|240||the host removes a guest and changes the code: told why, no wa
 host-quits|240||the host stops hosting, hosts again and quits, then a host is killed: each time the guest reads that the world is closed and plays on alone; Join again
 relayed|120||a guest who hides their address plays through the online server, and both see so
 lily-away|240||the online server goes in the middle of a game: who is connected directly plays on, the host is told; when it is back the old code works again
+host-retry|150||the host's troubles: the world can't be saved, and is hosted without keeping it; the online server's key is wrong, is put right in the settings, and Try again brings the world online; more friends than before get a new code, and a closed world stays closed
+code-many-worlds|120||a dedicated server with many worlds, joined by its code: the page asks which world, a password missing or wrong comes back to that field, and in
 lily-hangs|90||an online server that takes connections and says nothing: the host plays, and quitting takes no time and crashes nothing
 full-party|150||a guest is killed in a full party and gets back in at once; a stranger does not
 reconnect|90|core|server unreachable -> clear message on the connect screen; server drops mid-session -> offline, pause menu Reconnect rejoins
@@ -322,7 +324,8 @@ for w in "${WANT[@]}"; do
 done
 
 if [ "$BUILD" = 1 ]; then
-  cargo build -p coop-client -p coop-server || exit 1
+  # (The server with the way to be joined by a code, which is off without an online server.)
+  cargo build -p coop-client -p coop-server --features coop-server/lilypad || exit 1
   cargo build -p coop-server --example crowd || exit 1
   cargo build -p coop-client --example lily_server || exit 1
 fi
@@ -3824,6 +3827,64 @@ stage_lily-away() {
   stop_client "$B"; stop_client "$A"
 }
 
+stage_host-retry() {
+  local A UD="$XDG_DATA_HOME/godot/app_userdata/coop-action-rpg" good
+  # A file where the folder of the worlds would be.
+  start_lily
+  mkdir -p "$UD"; : >"$UD/hosted_worlds_on-Kim"
+  friend Kim --host-online --host-code-file="$D/code_kim" --input-script="$(steps "waitfor Your world can't be saved\nwait 0.3\ncheck cant_keep\nfocus\nkey Down\nwait 0.2\nfocus\nkey Enter\nwaitfor Friends can join with\nlog hosts\nwait 600\n")"; A=$FRIEND_PID
+  wait_log "$D/Kim.log" "\[input\] hosts" || fail "no hosting without keeping it: $(grep "never came" "$D/Kim.log")"
+  grep -q "our server runs (kept: false)" "$D/Kim.log" || fail "kept all the same"
+  friend Bryn --join-code-file="$D/code_kim" --bot --route=
+  wait_log "$D/Bryn.log" "\[net\] welcome: " || fail "nobody gets into the world that is not kept"
+  stop_client "$A"
+  # The wrong key, in the settings this time.
+  good=$(cat "$D/lily/address")
+  export LILYPAD_SERVER=
+  "$ROOT/target/debug/examples/lily_server" "$D/other" "$((PORT + 4))" >"$D/other.log" 2>&1 &
+  for _ in $(seq 100); do [ -s "$D/other/address" ] && break; sleep 0.1; done
+  settings_for on-Ada "{\"access\":{\"asked\":true},\"online\":{\"server\":\"${good%%/*}/$(sed 's#.*/##' "$D/other/address")\"}}"
+  sed "s#@ADDRESS@#$D/lily/address#" "$ROOT/scripts/input/host_retry.txt" >"$D/host_retry.txt"
+  friend Ada --host-online --host-code-file="$D/code_now" --input-script="$D/host_retry.txt"; A=$FRIEND_PID
+  wait_code "$D/code_now"; cp "$D/code_now" "$D/code1"
+  wait_code "$D/code_now" "$(cat "$D/code1")"; cp "$D/code_now" "$D/code2"
+  wait "$A"
+  grep -q "\[input\] quit" "$D/Ada.log" || fail "the host's script did not finish"
+  ! grep "never came\|nothing visible" "$D/Ada.log" || fail "something was not on the host's screen"
+  grep -q "\[online\] Failed(NotTrusted)" "$D/Ada.log" || fail "the test is not one: the wrong key was taken"
+  # (Three presses, then one.)
+  [ "$(grep -c "friends at most: .*set: true" "$D/Ada.log")" = 2 ] || fail "every press asked for a code"
+  grep -q "friends at most: 10 (set: true, new code: true)" "$D/Ada.log" || fail "not ten friends"
+  rm "$D/code_now"
+  # (The address in the settings is that of this computer.)
+  ! grep -v "LineEdit\|online server" "$D/Ada.log" | grep "127\.0\.0\.1" || fail "an address in the log"
+  sed -i '/LineEdit/d' "$D/Ada.log"
+  online_logs_ok Ada Bryn Kim
+}
+
+stage_code-many-worlds() {
+  local S i code
+  start_lily
+  "$SERVER_BIN" --help | grep -q lilypad-server || fail "coop-server is built without its feature \`lilypad\`"
+  "$SERVER_BIN" --bind 127.0.0.1 --port "$PORT" --data "$D/worlds" >"$D/server.log" 2>&1 &
+  S=$!
+  wait_log "$D/server.log" "friends can join with the code" || fail "the server has no code"
+  code=$(grep -oE "join with the code [0-9A-Z]{4}-[0-9A-Z]{4}" "$D/server.log" | head -1 | grep -oE "[0-9A-Z]{4}-[0-9A-Z]{4}")
+  echo -n "$code" >"$D/code"
+  # Bryn makes the world, with a password. Cass is asked which, and forgets that first.
+  friend Bryn --join-code-file="$D/code" --world="moth#hush-7" --bot --route=
+  wait_log "$D/Bryn.log" "\[net\] welcome: .*world='moth'" || fail "the world named at once: not in"
+  settings_for on-Cass '{"access":{"asked":true},"online":{"address_explained":true}}'
+  friend Cass --join-code-file="$D/code" --speech-log --input-script="$ROOT/scripts/input/many_worlds.txt"
+  wait "$FRIEND_PID"
+  grep -q "\[input\] quit" "$D/Cass.log" || fail "the script did not finish"
+  ! grep "never came\|nothing visible" "$D/Cass.log" || fail "something was not on the screen"
+  grep -q "\[net\] welcome: .*world='moth'" "$D/Cass.log" || fail "Cass did not get in"
+  ! grep "hush" "$D/Cass.log" "$D/Bryn.log" | grep -v "\[input\] type" || fail "the password is in a log"
+  online_logs_ok Bryn Cass
+  kill "$S"; wait "$S" 2>/dev/null; return 0
+}
+
 stage_lily-hangs() {
   local A S T0
   start_lily; stop_lily
@@ -3858,14 +3919,18 @@ stage_full-party() {
   settings_for on-Ada '{"access":{"asked":true},"online":{"seats":2}}'
   friend Ada --host-online --host-code-file="$D/code" --bot --route=; A=$FRIEND_PID
   friend Bryn --join-code-file="$D/code" --bot --route=; B=$FRIEND_PID
-  friend Cass --join-code-file="$D/code" --bot --route=
+  friend Cass --join-code-file="$D/code" --bot --route= --zone=rootwound
   wait_log "$D/Bryn.log" "\[net\] zone welcome" && wait_log "$D/Cass.log" "\[net\] zone welcome" || fail "the two did not get in"
+  # Said in every zone, to host and guests, and only once.
+  wait_log "$D/Ada.log" "\[game\] Cass joined your world" || fail "the host in the hub was not told of Cass in Rootwound"
   G=$(pgrep -P "$B"); kill -9 "$G"; wait "$B" 2>/dev/null
   mv "$D/Bryn.log" "$D/Bryn1.log"
   friend Bryn --join-code-file="$D/code" --bot --route=
   wait_log "$D/Bryn.log" "\[net\] welcome: " 60 || fail "Bryn did not get back in: $(grep "connect screen" "$D/Bryn.log")"
   friend Dee --join-code-file="$D/code"
   wait_log "$D/Dee.log" "\[ui\] connect screen: Ada's world is full" || fail "a stranger got in, or was not told"
+  wait_log "$D/Cass.log" "\[game\] Bryn joined Ada's world" || fail "Cass in Rootwound was not told of Bryn"
+  [ "$(grep -c "Cass joined\|Cass dropped in" "$D/Ada.log")" = 1 ] || fail "told more than once"
   online_logs_ok Ada Bryn Cass Dee
   stop_client "$A"
 }

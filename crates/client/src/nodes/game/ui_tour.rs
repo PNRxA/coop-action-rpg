@@ -668,6 +668,7 @@ fn hosting(line: Line, n: usize) -> host_window::Shown {
         open: true,
         rows: rows.map(guest).collect(),
         seats: 7,
+        code_seats: 7,
         kept: true,
         dev: false,
     }

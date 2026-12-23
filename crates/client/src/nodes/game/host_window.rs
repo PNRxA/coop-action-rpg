@@ -34,6 +34,8 @@ const ROWS: usize = 4;
 const ROW_H: f32 = 20.0;
 /// Seconds between two looks at how things are.
 const LOOK_EVERY: f32 = 0.25;
+/// How long a chosen number of friends may still be changed.
+const SEATS_SECS: f32 = 1.5;
 /// "NAME joined your world" and "NAME dropped in" are not both said within this long.
 const SAID_SECS: f32 = 5.0;
 
@@ -45,6 +47,7 @@ pub(super) struct Shown {
     pub open: bool,
     pub rows: Vec<Row<PeerKey>>,
     pub seats: usize,
+    pub code_seats: usize,
     pub kept: bool,
     pub dev: bool,
 }
@@ -57,6 +60,7 @@ impl From<HostView> for Shown {
             open: v.open,
             rows: v.rows,
             seats: v.seats,
+            code_seats: v.code_seats,
             kept: v.kept,
             dev: v.dev,
         }
@@ -72,7 +76,8 @@ impl Shown {
         self.line == o.line
             && self.code == o.code
             && self.open == o.open
-            && (self.seats, self.kept, self.dev) == (o.seats, o.kept, o.dev)
+            && (self.seats, self.code_seats) == (o.seats, o.code_seats)
+            && (self.kept, self.dev) == (o.kept, o.dev)
             && self.rows.len() == o.rows.len()
             && self.rows.iter().zip(&o.rows).all(|(a, b)| row(a, b))
     }
@@ -104,6 +109,9 @@ pub(super) struct HostWindow {
     /// The last one removed, and the code there was then.
     removed: Option<(Removal, String, Option<String>)>,
     look_t: f32,
+    /// Friends at most as chosen, and seconds until that counts: not at every press, for each
+    /// step up may cost the code.
+    seats: Option<(u8, f32)>,
     /// Made-up content of the UI tour.
     made_up: bool,
 }
@@ -187,6 +195,7 @@ impl Game {
             said: String::new(),
             removed: None,
             look_t: LOOK_EVERY,
+            seats: None,
             made_up,
         });
         self.host_window_build(s);
@@ -208,9 +217,35 @@ impl Game {
 
     /// Closed by the player: back to the Party window.
     fn host_window_back(&mut self, s: &mut Session) {
+        self.host_window_seats(s, f32::INFINITY);
         self.host_window_close(s);
         godot_print!("[online] window closed");
         self.party_window_open(s);
+    }
+
+    /// The chosen number of friends counts once nobody has changed it for a moment.
+    fn host_window_seats(&mut self, s: &mut Session, dt: f32) {
+        let Some(w) = &mut s.coop.friends.window else {
+            return;
+        };
+        let Some((n, t)) = &mut w.seats else { return };
+        *t -= dt;
+        if *t > 0.0 {
+            return;
+        }
+        let n = *n;
+        w.seats = None;
+        let new_code = usize::from(n) > w.shown.code_seats && w.shown.code.is_some();
+        let set = self.online_set_seats(n, s.my_id.is_some());
+        godot_print!("[online] friends at most: {n} (set: {set}, new code: {new_code})");
+        if let Some(w) = &mut s.coop.friends.window {
+            match (set, new_code) {
+                (false, _) => w.say("Not while somebody is in."),
+                (true, true) => w.say("The old code lets nobody in any more: there is a new one."),
+                (true, false) => {}
+            }
+        }
+        self.host_window_look(s, true);
     }
 
     /// A press in the window: `f` with the session at hand, then the window as it is now.
@@ -353,6 +388,7 @@ impl Game {
                 s.rpg.hud.warning(&text);
             }
         }
+        self.host_window_seats(s, dt);
         let Some(w) = &mut s.coop.friends.window else {
             return;
         };
@@ -617,7 +653,7 @@ fn main_page(
         col.add_child(&dev);
     }
     b.next_line();
-    seats(b, col, v);
+    seats(b, col, v, w.seats.map_or(v.seats, |(n, _)| usize::from(n)));
     b.next_line();
     if !note.is_empty() {
         col.add_child(&sentence(&note, theme::COL_ACCENT, WIDTH));
@@ -699,9 +735,9 @@ fn guests(
     col.add_child(&scroll);
 }
 
-/// Friends at most: only while nobody is in.
-fn seats(b: &mut Builder, col: &mut Gd<VBoxContainer>, v: &Shown) {
-    let text = format!("Friends at most: {}", v.seats);
+/// Friends at most: only while nobody is in. `n`: as chosen, before it counts.
+fn seats(b: &mut Builder, col: &mut Gd<VBoxContainer>, v: &Shown, n: usize) {
+    let text = format!("Friends at most: {n}");
     if !v.rows.is_empty() {
         let text = format!("{text}. To be changed while nobody is in.");
         return col.add_child(&sentence(&text, theme::dim(), WIDTH));
@@ -710,16 +746,14 @@ fn seats(b: &mut Builder, col: &mut Gd<VBoxContainer>, v: &Shown) {
     let mut l = ui::label(&text, theme::FONT);
     l.set_h_size_flags(SizeFlags::EXPAND_FILL);
     row.add_child(&l);
-    let n = v.seats;
     for (key, sign, to, name) in [
         ("fewer", "-", n.saturating_sub(1), "Fewer friends"),
         ("more", "+", n + 1, "More friends"),
     ] {
         let mut x = b.button(key, sign, 24.0, move |g| {
-            let set = g.online_set_seats(to as u8);
             g.host_window_do(|_, s| {
-                if let (false, Some(w)) = (set, &mut s.coop.friends.window) {
-                    w.say("Not while somebody is in.");
+                if let Some(w) = &mut s.coop.friends.window {
+                    w.seats = Some((to as u8, SEATS_SECS));
                 }
             });
         });
@@ -729,6 +763,10 @@ fn seats(b: &mut Builder, col: &mut Gd<VBoxContainer>, v: &Shown) {
         row.add_child(&x);
     }
     col.add_child(&row);
+    if v.code.is_some() && v.code_seats < usize::from(MAX_SEATS) {
+        let text = format!("More than {} needs a new code.", v.code_seats);
+        col.add_child(&sentence(&text, theme::dim(), WIDTH));
+    }
 }
 
 fn remove_page(b: &mut Builder, col: &mut Gd<VBoxContainer>, row: &Row<PeerKey>) {

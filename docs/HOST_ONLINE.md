@@ -99,7 +99,7 @@ commands* is there only for a host who has the developer tools on. Going online 
 - That key lock is only a courtesy: anybody can make a new key. The new code is what keeps somebody out.
 - The online server has to be Lilypad 0.1.1 or later for a new code. On `ServerTooOld`, or if it is away or refuses, the window says so and
   points to *Close to new guests*.
-- *Close to new guests* (`set_open(false)`): who loses the connection meanwhile can't come back; the window says so.
+- *Close to new guests* (`set_open(false)`, kept when the world goes online again): who loses the connection meanwhile can't come back; the window says so.
 - What they had put into the chest or the market stays; goods waiting for them stay theirs.
 - A tunnel without a player for 15 s has a row too ("Somebody without a name"), so a place that is held without playing can be seen and freed.
 
@@ -165,7 +165,7 @@ process ends, rather than making the player wait.
 | --- | --- |
 | The Lilypad server's address | [below](#the-address-of-the-lilypad-server) |
 | Settings → Gameplay → *Hide my IP address* | Off. Lilypad's "relay only", for hosting and joining. "Slower. Otherwise the friends you play with can see your internet address and the addresses in your home network." It stands in Help too, and is shown with the choice before somebody hosts or joins by code for the first time |
-| Friends at most | 7 at first, up to 31; in the host's window while nobody is in (more than before needs a new code). **Our server counts the seats**, by player key, and says "Ada's world is full." `max_guests` is 4 higher: a friend whose game crashed still has a dead tunnel for some 30 s, and must get back into a full party. The same character joining again closes its older connection, as today |
+| Friends at most | 7 at first, up to 31; in the host's window while nobody is in. More than the code was made for means going online again with a new code: the window says so before, and waits a moment after the last press. **Our server counts the seats**, by player key, and says "Ada's world is full." `max_guests` is 4 higher: a friend whose game crashed still has a dead tunnel for some 30 s, and must get back into a full party. The same character joining again closes its older connection, as today |
 | `play.address` | Never a `127.0.0.1` tunnel. The session gets a *target* (own world / address / code) in place of a URL, and every text, log and Reconnect goes by that |
 | Dedicated server | `--lilypad-server` / `LILYPAD_SERVER`, `--lilypad-identity` / `LILYPAD_IDENTITY` (default `lilypad.key` in the data folder, so the code stays). Off without an address. It opens a guest door beside the normal port, does not wait for it, and prints the code. Cargo feature `lilypad` of `coop-server`, not in the packages ([HOSTING.md](HOSTING.md#5-friends-join-by-a-code)) |
 
@@ -214,7 +214,7 @@ relayed ones are lost after 30 s, and nobody new gets in; when it is back the ol
   worlds, limits, seats, removal, signatures for another host's key, somebody in between, a server that says it can't give out codes, quick stops.
 - **Unit**: `logic/online.rs`, `logic/online_page.rs`, `tunnel.rs`, `host.rs`.
 - **Smoke** (real clients, `examples/lily_server.rs` on 127.0.0.1): `host-online`, `join-code-fails`, `online-unset` on every push; `remove-guest`,
-  `host-quits`, `relayed`, `lily-away`, `lily-hangs`, `full-party` in the full suite. `scripts/smoke.sh --list` says what each covers. Clients hand on the code by
+  `host-quits`, `relayed`, `lily-away`, `lily-hangs`, `full-party`, `host-retry` (can't be saved, a wrong key put right, more friends) and `code-many-worlds` in the full suite. `scripts/smoke.sh --list` says what each covers. Clients hand on the code by
   `--host-code-file=` and `--join-code-file=` ([DEVELOPMENT.md](DEVELOPMENT.md#launch-flags)).
 - **Tour**: every page and state, in all runs of `ui-audit`.
 

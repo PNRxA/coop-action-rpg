@@ -198,8 +198,8 @@ just smoke     # GODOT=/path/to/godot ./scripts/smoke.sh
 ```
 
 The dedicated server that can be joined by a code ([HOSTING.md](HOSTING.md#5-friends-join-by-a-code)) is the
-cargo feature `lilypad` of `coop-server` (`crates/server/src/by_code.rs`). It is off by default, so none of the
-above builds it. `cargo test -p coop-server --features lilypad-tests` does, and runs `tests/by_code.rs`: the
+cargo feature `lilypad` of `coop-server` (`crates/server/src/by_code.rs`). It is off by default; of the above only
+`smoke.sh` builds it. `cargo test -p coop-server --features lilypad-tests` does, and runs `tests/by_code.rs`: the
 binary with a real Lilypad server on 127.0.0.1. (`lilypad-tests` adds only that server; a dev-dependency can't
 be optional.) Afterwards `target/debug/coop-server` is the one with the feature, until the next `cargo build`.
 
@@ -224,7 +224,8 @@ reason and the tail of its logs. `--shard=I/N` splits a suite over runners (CI n
 `SMOKE_LOGS=dir` keeps logs in a chosen place.
 
 Stages about hosting online start an online server of their own (`examples/lily_server.rs`, on 127.0.0.1) and give its address to
-their clients; every other stage has `LILYPAD_SERVER=off`. With `--no-build` build it first: `cargo build -p coop-client --example lily_server`.
+their clients; every other stage has `LILYPAD_SERVER=off`. With `--no-build` build it first: `cargo build -p coop-client --example lily_server`; the stage
+`code-many-worlds` needs the server with its feature: `cargo build -p coop-client -p coop-server --features coop-server/lilypad`.
 
 Pacing: single-client stages run with Godot's `--fixed-fps 60` (every frame is exactly 1/60 s
 of game time, as fast as the CPU allows), so frame budgets mean the same game time on an idle

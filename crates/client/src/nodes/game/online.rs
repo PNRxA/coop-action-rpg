@@ -72,6 +72,10 @@ struct Hosting {
     /// The code the feed told last (to tell of a new one).
     told_code: Option<String>,
     seats: usize,
+    /// As many as this code is good for: the tunnels' own limit, set on going online.
+    code_seats: usize,
+    /// Whether anybody new may come in, also after going online once more.
+    open: bool,
     /// Whether anything is kept.
     kept: bool,
     /// Whether the guests' developer commands count.
@@ -161,6 +165,8 @@ pub(super) struct HostView {
     pub open: bool,
     pub rows: Vec<Row<PeerKey>>,
     pub seats: usize,
+    /// More than this need another code.
+    pub code_seats: usize,
     /// The world is kept for another day.
     pub kept: bool,
     /// The guests' developer commands count.
@@ -325,6 +331,8 @@ impl Game {
                 told: Line::Starting,
                 told_code: None,
                 seats: o.seats,
+                code_seats: o.seats,
+                open: true,
                 kept: o.kept,
                 dev: false,
                 makes_rows: Rows::default(),
@@ -513,6 +521,10 @@ impl Game {
             .get()
             .map(str::to_owned)
             .and_then(|a| tunnels.host(&a, door, h.seats, hide, &h.keeper));
+        if let (false, Ok(l)) = (h.open, &line) {
+            l.set_open(false);
+        }
+        h.code_seats = h.seats;
         godot_print!("[online] going online");
         h.told = Line::Starting;
         h.told_code = None;
@@ -695,9 +707,10 @@ impl Game {
         Some(HostView {
             line: h.state(),
             code: h.up().and_then(tunnel::Hosting::code),
-            open: h.up().is_none_or(tunnel::Hosting::is_open),
+            open: h.open,
             rows: h.rows.clone(),
             seats: h.seats,
+            code_seats: h.code_seats,
             kept: h.kept,
             dev: h.dev,
         })
@@ -747,20 +760,24 @@ impl Game {
 
     /// Whether anybody new gets in. (While it is closed, who loses the connection can't come back.)
     pub(super) fn online_set_open(&mut self, open: bool) {
-        if let Some(l) = self.online.hosting.as_ref().and_then(Hosting::up) {
-            l.set_open(open);
+        if let Some(h) = &mut self.online.hosting {
+            h.open = open;
+            if let Some(l) = h.up() {
+                l.set_open(open);
+            }
         }
     }
 
     /// Friends at once, for this world and the next ones. Not while somebody is in (`false`).
-    pub(super) fn online_set_seats(&mut self, seats: u8) -> bool {
+    /// `in_play`: we are in our world.
+    pub(super) fn online_set_seats(&mut self, seats: u8, in_play: bool) -> bool {
         let seats = seats.clamp(1, online::MAX_SEATS);
         if let Some(h) = &mut self.online.hosting {
             if !h.hosted.control().guests().is_empty() {
                 return false;
             }
             let n = usize::from(seats);
-            if n > h.seats && h.line.is_some() {
+            if n > h.code_seats && h.line.is_some() {
                 // (The tunnels have a limit of their own, set when we went online: once more,
                 // with a new code.)
                 h.line = None;
@@ -774,7 +791,7 @@ impl Game {
             .hosting
             .as_ref()
             .is_some_and(|h| h.line.is_none())
-            && self.session.as_ref().is_some_and(|s| s.my_id.is_some())
+            && in_play
         {
             self.online_go_online();
         }
@@ -827,6 +844,13 @@ pub(super) fn refusal(reason: RejectReason, target: &Target, host: &str) -> Stri
             online::friend_version(Some(server), coop_protocol::PROTOCOL_VERSION)
         }
         RejectReason::ServerFull => Trouble::HostFull.text(host),
+        // (Two codes stand on that page.)
+        RejectReason::Password { given: false } => {
+            "This world has a password. Type it after the world code: world#password".into()
+        }
+        RejectReason::Password { given: true } => {
+            "That isn't this world's password. It goes after the world code: world#password".into()
+        }
         RejectReason::Removed => Trouble::Kicked.text(host),
         // The key at the other end of the tunnel is not the one of the game that answered.
         RejectReason::WrongWay => format!(

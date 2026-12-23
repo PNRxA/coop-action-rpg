@@ -283,7 +283,7 @@ Smoke stages: `join-fails`, `version-mismatch`, `reconnect`.
 **With a code** ([HOST_ONLINE.md](HOST_ONLINE.md)): a world hosted from inside a game. The same rules, but the texts name whose world it is, the pause
 menu offers what still makes sense (*Reconnect*, *Join again*, *Host again*, or nothing after being removed), and "NAME joined your world" is said in every zone. Host and
 guest learn of each other in the host's window and the HUD's corner. Code: `game/play_menu.rs`, `game/host_window.rs`, `game/online.rs`. Smoke stages: `host-online`,
-`join-code-fails`, `remove-guest`, `host-quits`, `relayed`, `lily-away`, `lily-hangs`, `full-party`, `online-unset`.
+`join-code-fails`, `remove-guest`, `host-quits`, `relayed`, `lily-away`, `lily-hangs`, `full-party`, `host-retry`, `code-many-worlds`, `online-unset`.
 
 ## Late join
 

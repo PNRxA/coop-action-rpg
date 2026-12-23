@@ -882,6 +882,8 @@ impl Game {
         let mut e = ui::line_edit(&o.server, "empty: the game's own, if it has one");
         e.set_custom_minimum_size(Vector2::new(300.0, 0.0));
         e.set_max_length(400);
+        // (Another one is pasted over it, not put right letter by letter.)
+        e.set_select_all_on_focus(true);
         types_at_once(&e);
         row.add_child(&e);
         body.add_child(&row);
