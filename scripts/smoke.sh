@@ -445,9 +445,12 @@ stage_one-hand() {
     case "$h" in
       left_keys) [ "$n" = sa ] ;;
       right_keys) [ "$n" = bob ] ;;
-      *) grep -q "\[osk\] opened" "$L" && [ "$n" = "$(grep -o "name offered: .*" "$L" | cut -d' ' -f3)g" ] ;;
+      # (A gamepad is on Next again. One letter was added to the name offered.)
+      *) n=$(grep -o "\[osk\] Done: '.*'" "$L" | cut -d"'" -f2)
+        [ "$n" = "$(grep -o "name offered: .*" "$L" | cut -d' ' -f3)g" ] ;;
     esac || fail "$h: the name is '$n'"
     [ "$(grep "created character" "$L" | cut -d"'" -f2)" = "$n" ] || fail "$h: not one character called '$n'"
+    [ "$(grep -c "screen NewCharacter" "$L")" = 2 ] || fail "$h: no step back from the look to the name"
     ! grep -q "left: nothing saved" "$L" || fail "$h: thrown out of the new character"
     [ "$(st_x "$L" start)" != "$(st_x "$L" running)" ] || fail "$h: a tap did not run on"
     grep -q "\[hands\] runs on: 0" "$L" || fail "$h: the same way again did not stop"
@@ -482,7 +485,12 @@ stage_one-hand() {
     grep -q "\[input\] quit" "$L" || fail "join $h: the script did not finish"
     # The button, then the way back.
     [ "$(grep -c "\[net\] joining cancelled" "$L")" = 2 ] || fail "join $h: no way out while connecting"
-    grep -q "\[ui\] connect screen: .* is not a server address" "$L" || fail "join $h: no other address typed"
+    # (With one letter too many it is a name nobody answers to.)
+    case "$h" in
+      *_pad) n="Can't reach the server at 127.0.0.1:${PORT}g" ;;
+      *) n='"no server" is not a server address' ;;
+    esac
+    grep -qF "[ui] connect screen: $n" "$L" || fail "join $h: no message about the other address"
     case "$h" in
       *_pad) grep -q "\[osk\] Done: '.*127.0.0.1:${PORT}g'" "$L" || fail "join $h: the on-screen keyboard did not write the address" ;;
       right_keys) grep -q "focus: .*LineEdit) 'no server'" "$L" || fail "join $h: Backspace did not take back a letter" ;;
