@@ -623,6 +623,12 @@ impl Run {
         })
     }
 
+    /// Whether a state somebody sends is taken over. The authority's is. Another player's (sent
+    /// to a new authority) only by who knows nothing yet or is behind: it may be a little old.
+    pub fn believes(&self, other: &Run, unsynced: bool, from_authority: bool) -> bool {
+        unsynced || from_authority || other.phase > self.phase
+    }
+
     /// Merges a state heard from the authority into ours. The authority's state wins (its
     /// clock is the run's clock, even when ours ran ahead between states), except that the
     /// phase never goes back (a stale message from an earlier phase is ignored; done stays
@@ -1531,6 +1537,20 @@ mod tests {
         assert!(z.objects.iter().all(|o| o.id.starts_with(&z.id)));
         assert_eq!(plates(&z), plates(&rooms[1]));
         assert_eq!(z, build_run(&rooms[1], &r), "deterministic");
+    }
+
+    #[test]
+    fn a_new_authority_that_came_late_is_told_of_the_run() {
+        let lobby = Run::new(TrialKind::Plates, V2::new(10.0, 20.0));
+        let mut running = lobby.clone();
+        running.phase = Phase::Running;
+        // It had begun afresh already.
+        assert!(lobby.believes(&running, false, false));
+        assert!(lobby.believes(&running, true, false));
+        // One who knows the run keeps their own: what others send may be a little old.
+        assert!(!running.believes(&running, false, false));
+        assert!(!running.believes(&lobby, false, false));
+        assert!(running.believes(&running, false, true), "the authority's");
     }
 
     #[test]

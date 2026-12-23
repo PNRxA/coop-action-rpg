@@ -1,9 +1,8 @@
-//! Trade window (face-to-face gifting / trading; rules in `logic/trade.rs`, wire steps in
-//! `coop_protocol::TradeStep`). Started from the party window next to a player; the other
-//! player gets an invitation (Jump accept, Dash decline). In the window: Up/Down choose a
-//! row, Jump toggles a bag item into / out of your offer or presses Ready / Cancel,
-//! Left/Right change the coins (by 10; by 100 with Ctrl or the ability modifier); the mouse
-//! clicks rows and the coin buttons. Ready locks your offer.
+//! Trading face to face: the steps on the wire (`coop_protocol::TradeStep`), who settles it and
+//! the keys; what it looks like is in `trade_window.rs`, the rules in `logic/trade.rs`. Started
+//! from the party window or with Up next to a player; the other one gets an invitation: a card
+//! that waits while they are busy and takes keys only once they stand still. Ready locks your
+//! offer.
 //!
 //! When both are ready on the same offers, and both said they can use the server's store, each
 //! side hands its half to the server (`StoreOp::Trade` through `Game::store_ask`) and the
@@ -26,44 +25,63 @@
 use coop_protocol::{
     ClientMsg, Delivery, GameEvent, Goods, PlayerId, PublicId, StoreAnswer, StoreOp, TradeStep,
 };
-use godot::classes::control::{LayoutPreset, MouseFilter};
-use godot::classes::{CanvasLayer, Control, Input, Label, Os, PanelContainer, VBoxContainer};
+use godot::builtin::Side;
+use godot::classes::{CanvasLayer, Control, Input, Os};
 use godot::prelude::*;
 
+use super::trade_window::{Focus, Win};
 use super::{Game, Session};
 use crate::logic::items::Item;
-use crate::logic::loot::Drop;
 use crate::logic::party;
 use crate::logic::trade::settle::{News, Settling, Settlings};
-use crate::logic::trade::{self, Out, Phase, Trade};
+use crate::logic::trade::{self, Out, Peer, Phase, Trade};
 use crate::logic::{custody, identity};
 use crate::nodes::audio;
-use crate::nodes::theme;
 
 /// An unanswered invitation / request lapses after this long.
 const ASK_SECS: f32 = 20.0;
 /// The window waits this long for the server (which gives up on a trade after 30 s). The
 /// outcome is told whenever it comes.
 const SETTLE_SECS: f32 = 40.0;
-/// Rows before the bag items in the window.
-const ROW_COINS: usize = 0;
-const ROW_READY: usize = 1;
-const ROW_CANCEL: usize = 2;
-const ROW_BAG: usize = 3;
-/// Bag rows shown at once.
-const BAG_VISIBLE: usize = 7;
+/// Standing still this long before an invitation takes keys.
+const ARM_SECS: f32 = 0.35;
+/// An open trade ends when the two are further apart than this (somebody was knocked away or
+/// fell).
+const FAR: f32 = trade::RANGE * 2.0;
+/// After the other side changed its offer, Ready waits this long.
+const LOOK_SECS: f32 = 1.0;
+/// While the coins run, they are told to the other side this often.
+const COINS_EVERY: f32 = 0.3;
 
 pub(super) struct TradeUi {
-    layer: Gd<CanvasLayer>,
-    root: Option<Gd<Control>>,
+    pub(super) layer: Gd<CanvasLayer>,
+    /// The invitation on screen.
+    pub(super) card: Option<Gd<Control>>,
+    pub(super) win: Option<Win>,
     pub(super) trade: Option<Trade>,
-    peer_name: String,
+    pub(super) peer_name: String,
     age: f32,
-    sel: usize,
+    pub(super) focus: Focus,
     /// Bag slots in our offer (the window's working copy).
-    slots: Vec<usize>,
-    coins: u32,
-    dirty: bool,
+    pub(super) slots: Vec<usize>,
+    pub(super) coins: u32,
+    pub(super) dirty: bool,
+    /// A line in the window instead of the key hints.
+    pub(super) msg: Option<String>,
+    /// Where the mouse was when it last chose a row.
+    pub(super) mouse: Option<Vector2>,
+    /// The invitation waits: we are in a menu, a fight...
+    pub(super) hidden: bool,
+    /// The invitation takes keys (we stand still).
+    pub(super) armed: bool,
+    /// How long we have stood still.
+    still: f32,
+    hold: trade::CoinHold,
+    /// The coins changed and the other side doesn't know yet; seconds since they were told.
+    untold: bool,
+    told_t: f32,
+    /// Seconds since the other side changed its offer.
+    theirs_t: f32,
     /// Partners that already paid trade XP this session.
     xp: trade::XpLedger,
     test: bool,
@@ -74,6 +92,10 @@ pub(super) struct TradeUi {
     settle_id: u64,
     /// Our journal entry for the live trade (after we prepared).
     live_nonce: u64,
+    /// Whom that trade is with.
+    live_peer: Option<PlayerId>,
+    /// Unfinished trades the player was told about.
+    told: std::collections::BTreeSet<u64>,
     /// Seconds to the next resolution round for unfinished journal entries.
     sync_t: f32,
     crash_at: Option<String>,
@@ -88,14 +110,24 @@ impl TradeUi {
             .any(|a| *a == "--trade-test");
         Self {
             layer: layer.clone(),
-            root: None,
+            card: None,
+            win: None,
             trade: None,
             peer_name: String::new(),
             age: 0.0,
-            sel: ROW_READY,
+            focus: Focus::Ready,
             slots: Vec::new(),
             coins: 0,
             dirty: true,
+            msg: None,
+            mouse: None,
+            hidden: false,
+            armed: false,
+            still: 0.0,
+            hold: Default::default(),
+            untold: false,
+            told_t: 0.0,
+            theirs_t: 0.0,
             xp: Default::default(),
             test,
             test_t: 0.0,
@@ -103,6 +135,8 @@ impl TradeUi {
             settling: Settlings::default(),
             settle_id: 0,
             live_nonce: 0,
+            live_peer: None,
+            told: Default::default(),
             sync_t: 3.0,
             crash_at: Os::singleton()
                 .get_cmdline_user_args()
@@ -116,16 +150,23 @@ impl TradeUi {
         }
     }
 
-    /// Invitation or window up (not while just waiting for an answer to our request).
+    pub(super) fn phase(&self) -> Option<Phase> {
+        self.trade.as_ref().map(|t| t.phase)
+    }
+
+    /// The window is up, or an invitation we stand still for (not while just waiting for an
+    /// answer to our request, nor while the invitation leaves us be).
     pub fn captures_input(&self) -> bool {
-        self.trade
-            .as_ref()
-            .is_some_and(|t| matches!(t.phase, Phase::Invited | Phase::Open | Phase::Settling))
-            && !self.test
+        !self.test
+            && match self.phase() {
+                Some(Phase::Open | Phase::Settling) => true,
+                Some(Phase::Invited) => self.armed && !self.hidden,
+                _ => false,
+            }
     }
 
     /// The window waits for the server's word.
-    fn is_settling(&self) -> bool {
+    pub(super) fn is_settling(&self) -> bool {
         let t = self.trade.as_ref();
         t.is_some_and(|t| t.phase == Phase::Settling)
     }
@@ -151,22 +192,33 @@ impl TradeUi {
 
     /// The trade window (not just an invitation) is on screen.
     pub fn window_open(&self) -> bool {
-        self.root.is_some()
-            && self
-                .trade
-                .as_ref()
-                .is_some_and(|t| matches!(t.phase, Phase::Open | Phase::Settling))
+        self.win.is_some() && matches!(self.phase(), Some(Phase::Open | Phase::Settling))
     }
 
-    fn close(&mut self) {
-        if let Some(mut r) = self.root.take() {
+    /// Takes the card or the window down and forgets the trade (tells nobody).
+    pub(super) fn close(&mut self) {
+        if let Some(mut r) = self.card.take() {
             r.queue_free();
+        }
+        if let Some(mut w) = self.win.take() {
+            w.root.queue_free();
         }
         self.trade = None;
         self.settle_id = 0;
         self.slots.clear();
         self.coins = 0;
-        self.sel = ROW_READY;
+        self.msg = None;
+        self.hidden = false;
+        self.armed = false;
+        self.still = 0.0;
+        self.hold = Default::default();
+        self.untold = false;
+    }
+
+    /// A line in the window (toasts are hidden under it).
+    fn say(&mut self, text: impl Into<String>) {
+        self.msg = Some(text.into());
+        self.dirty = true;
     }
 }
 
@@ -184,62 +236,13 @@ fn just(action: &str) -> bool {
     Input::singleton().is_action_just_pressed(action)
 }
 
-fn line(text: &str, color: Color) -> Gd<Label> {
-    let mut l = Label::new_alloc();
-    l.set_text(text);
-    l.add_theme_font_size_override("font_size", theme::FONT);
-    l.add_theme_color_override("font_color", color);
-    l.set_clip_text(true);
-    // (Clipped labels measure short: without this the glyphs' bottoms were cut off.)
-    l.set_custom_minimum_size(Vector2::new(0.0, 12.0));
-    l
-}
-
-/// A clickable row of the trade window: mouse picks it (keyboard / gamepad move the `>`
-/// marker themselves, so the button never takes focus).
-fn row_button(text: &str, color: Color, row: usize, gd: &Gd<Game>) -> Gd<godot::classes::Button> {
-    let mut b = godot::classes::Button::new_alloc();
-    b.set_text(text);
-    b.set_flat(true);
-    b.set_focus_mode(godot::classes::control::FocusMode::NONE);
-    // On press, not release: hovering redraws the window (the `>` marker follows the mouse),
-    // and a release would land on the redrawn button.
-    b.set_action_mode(godot::classes::base_button::ActionMode::PRESS);
-    b.set_text_alignment(godot::global::HorizontalAlignment::LEFT);
-    b.set_clip_text(true);
-    b.add_theme_font_size_override("font_size", theme::FONT);
-    for st in ["font_color", "font_hover_color", "font_pressed_color"] {
-        b.add_theme_color_override(st, color);
-    }
-    b.add_theme_constant_override("h_separation", 0);
-    let mut sb = godot::classes::StyleBoxEmpty::new_gd();
-    sb.set_content_margin_all(0.0);
-    for st in ["normal", "hover", "pressed", "focus"] {
-        b.add_theme_stylebox_override(st, &sb);
-    }
-    b.set_custom_minimum_size(Vector2::new(0.0, 12.0));
-    b.signals()
-        .pressed()
-        .connect_other(gd, move |g: &mut Game| g.trade_click(row, 0));
-    b.signals()
-        .mouse_entered()
-        .connect_other(gd, move |g: &mut Game| g.trade_hover(row));
-    b
-}
-
-/// The kit's opaque window panel (the window must read over a bright zone).
-fn solid_panel() -> Gd<PanelContainer> {
-    let mut panel = PanelContainer::new_alloc();
-    theme::apply(&mut panel);
-    panel
-}
-
-fn item_line(it: &Item) -> String {
-    if it.count > 1 {
-        format!("{} x{}", it.display_name(), it.count)
-    } else {
-        it.display_name()
-    }
+/// The id of a player's character (0 = unknown): two players may have the same name, and one
+/// player several characters.
+fn peer_uid(s: &Session, id: PlayerId) -> u64 {
+    s.zone
+        .party
+        .get(&id)
+        .map_or(0, |m| trade::uid(m.who, &m.name))
 }
 
 /// A party member's name (roster: they may be in another zone).
@@ -342,7 +345,13 @@ impl Game {
             .trade
             .as_ref()
             .is_some_and(|t| t.peer == from.0 && t.is_live());
+        let phase = s.coop.trade.phase();
         match step {
+            // We asked each other at the same moment: that is a yes from both.
+            TradeStep::Request if ours && phase == Some(Phase::Asked) => {
+                godot_print!("[trade] we both asked: #{}", from.0);
+                self.trade_opened(s, from);
+            }
             TradeStep::Request => {
                 if s.coop.trade.trade.as_ref().is_some_and(Trade::is_live) && !ours {
                     send_step(s, from, TradeStep::Decline);
@@ -355,20 +364,20 @@ impl Game {
                 s.coop.trade.peer_name = name.clone();
                 s.coop.trade.age = 0.0;
                 s.coop.trade.dirty = true;
-                s.toast(format!("{name} wants to trade"));
+                if self.trade_busy(s).is_some() {
+                    // (The card waits until they are free; else it says so itself.)
+                    s.toast(format!("{name} wants to trade"));
+                }
                 audio::play(crate::logic::audio::ev::TRADE_REQUEST);
             }
             TradeStep::Accept if ours => {
                 godot_print!("[trade] accepted by #{}", from.0);
-                if let Some(t) = &mut s.coop.trade.trade {
-                    t.open();
-                }
-                s.coop.trade.dirty = true;
+                self.trade_opened(s, from);
             }
             TradeStep::Decline if ours => {
                 let name = s.coop.trade.peer_name.clone();
                 s.coop.trade.close();
-                s.toast(format!("{name} declined"));
+                s.toast(format!("{name} doesn't want to trade now"));
             }
             TradeStep::Offer { rev, items, coins } if ours => {
                 godot_print!(
@@ -379,6 +388,7 @@ impl Game {
                 if let Some(t) = &mut s.coop.trade.trade {
                     t.on_offer(rev, items, coins);
                 }
+                s.coop.trade.theirs_t = 0.0;
                 s.coop.trade.dirty = true;
             }
             TradeStep::Ready { rev, peer_rev } if ours => {
@@ -411,13 +421,20 @@ impl Game {
                 let id = s.coop.trade.settle_id;
                 self.trade_call_off(s, |t| t.id == id);
                 s.coop.trade.close();
-                s.toast(format!("{name} cancelled the trade"));
+                s.toast(if phase == Some(Phase::Invited) {
+                    format!("{name} no longer asks to trade")
+                } else {
+                    format!("{name} cancelled the trade")
+                });
                 audio::play(crate::logic::audio::ev::UI_CANCEL);
             }
             TradeStep::Cancel => {
                 self.trade_call_off(s, |t| t.peer == from.0);
                 // They gave up before preparing (their bag changed): our escrow comes back.
-                let n = s.coop.trade.live_nonce;
+                // (Only from the peer of that trade: anybody else's late Cancel took our escrow
+                // back while the peer went on and got it too.)
+                let ours = s.coop.trade.live_peer == Some(from);
+                let n = if ours { s.coop.trade.live_nonce } else { 0 };
                 let mut j = std::mem::take(&mut self.character.coop.trades);
                 let r = trade::abort_unheard(&mut j, &mut self.character, n);
                 self.character.coop.trades = j;
@@ -433,11 +450,15 @@ impl Game {
                 let name = member_name(s, from);
                 let live = s.coop.trade.live_nonce;
                 godot_print!("[trade] {name}#{} prepared nonce={nonce}", from.0);
+                let who = Peer {
+                    name: &name,
+                    uid: peer_uid(s, from),
+                };
                 let mut j = std::mem::take(&mut self.character.coop.trades);
                 let r = trade::on_peer(
                     &mut j,
                     &mut self.character,
-                    &name,
+                    who,
                     nonce,
                     live,
                     Some(trade::JState::Prepared),
@@ -457,11 +478,15 @@ impl Game {
                     "[trade] sync from {name}#{}: theirs={mine} ours={yours} state={state} reply={reply}",
                     from.0
                 );
+                let who = Peer {
+                    name: &name,
+                    uid: peer_uid(s, from),
+                };
                 let mut j = std::mem::take(&mut self.character.coop.trades);
                 let r = trade::on_peer(
                     &mut j,
                     &mut self.character,
-                    &name,
+                    who,
                     mine,
                     yours,
                     trade::JState::from_wire(state),
@@ -474,14 +499,20 @@ impl Game {
         }
     }
 
+    /// What didn't fit into the bag: kept in the save, and put into the bag when there is room
+    /// (`custody::settle_owed`). The caller saves.
+    fn keep_safe(&mut self, s: &mut Session, items: Vec<Item>) {
+        if items.is_empty() {
+            return;
+        }
+        godot_print!("[trade] no room for {} stack(s): kept", items.len());
+        self.character.coop.custody.owed.extend(items);
+        s.toast("Your bag is full: the rest is kept for you until there is room");
+    }
+
     /// Applies what the journal did with a peer's message: saves first, then tells the peer.
     fn trade_resolved(&mut self, s: &mut Session, peer: PlayerId, r: trade::Resolution) {
-        if !r.overflow.is_empty() {
-            // Never lose anything: what didn't fit pops out at our feet.
-            let feet = s.player.bind().feet();
-            let drops = r.overflow.iter().cloned().map(Drop::Item).collect();
-            self.spawn_drops(s, feet, drops, 0.1);
-        }
+        self.keep_safe(s, r.overflow.clone());
         if r.changed {
             self.save_character();
             self.sync_character(s);
@@ -489,6 +520,7 @@ impl Game {
         if let Some(e) = &r.committed {
             if s.coop.trade.live_nonce == e.nonce {
                 s.coop.trade.live_nonce = 0;
+                s.coop.trade.live_peer = None;
             }
             self.trade_done(
                 s,
@@ -515,6 +547,7 @@ impl Game {
             );
             if s.coop.trade.live_nonce == e.nonce {
                 s.coop.trade.live_nonce = 0;
+                s.coop.trade.live_peer = None;
             }
             s.toast(format!(
                 "The trade with {} didn't go through: your items are back",
@@ -544,7 +577,7 @@ impl Game {
     /// A trade happened, one way or the other: the news, the quest, the XP.
     fn trade_done(&mut self, s: &mut Session, d: &Done) {
         let list = |items: &[Item]| {
-            let lines: Vec<String> = items.iter().map(item_line).collect();
+            let lines: Vec<String> = items.iter().map(Item::label).collect();
             lines.join(", ")
         };
         let after = self.character.coins;
@@ -781,13 +814,25 @@ impl Game {
             if e.nonce == live && now < e.since + 5 {
                 continue;
             }
-            let peer = s
+            let here = s
                 .zone
                 .party
                 .iter()
-                .find(|(id, m)| Some(**id) != s.my_id && m.name == e.peer_name)
-                .map(|(id, _)| *id);
-            let Some(peer) = peer else { continue };
+                .filter(|(id, _)| Some(**id) != s.my_id)
+                .map(|(id, m)| {
+                    let uid = peer_uid(s, *id);
+                    (*id, Peer { name: &m.name, uid })
+                });
+            let Some(peer) = e.pick_peer(here) else {
+                if s.coop.trade.told.insert(e.nonce) {
+                    godot_print!("[trade] unfinished with {}: not here", e.peer_name);
+                    s.toast(format!(
+                        "Your trade with {} is unfinished: it is settled when you both play here",
+                        e.peer_name
+                    ));
+                }
+                continue;
+            };
             godot_print!(
                 "[trade] resolving nonce={} with {}#{} (we are {:?})",
                 e.nonce,
@@ -837,14 +882,19 @@ impl Game {
                 let peer = PlayerId(t.peer);
                 send_out(s, peer, out);
             }
-            Err(e) => s.toast(format!("Trade: {e}")),
+            Err(e) => s.coop.trade.say(format!("Can't: {e}")),
         }
+        s.coop.trade.untold = false;
+        s.coop.trade.told_t = 0.0;
         s.coop.trade.dirty = true;
     }
 
     fn trade_ready(&mut self, s: &mut Session) {
         if s.coop.trade.is_settling() {
             return;
+        }
+        if s.coop.trade.untold {
+            self.trade_push_offer(s);
         }
         let peer = s.coop.trade.trade.as_ref().map(|t| PlayerId(t.peer));
         let by_server = peer.is_some_and(|p| Self::trade_peer_who(s, p).is_some());
@@ -865,7 +915,7 @@ impl Game {
                 self.trade_try_commit(s);
             }
             Err(e) => {
-                s.toast(format!("Trade: {e}"));
+                s.coop.trade.say(format!("Can't: {e}"));
                 audio::play(crate::logic::audio::ev::UI_CANCEL);
             }
         }
@@ -878,6 +928,11 @@ impl Game {
         let Some(t) = &mut s.coop.trade.trade else {
             return;
         };
+        if t.crossed() {
+            let peer = PlayerId(t.peer);
+            self.trade_refuse(s, peer, "your bag changed at the last moment, trade again");
+            return;
+        }
         if !t.agreed() {
             return;
         }
@@ -887,6 +942,7 @@ impl Game {
         }
         let peer = PlayerId(t.peer);
         let name = member_name(s, peer);
+        let uid = peer_uid(s, peer);
         let Some(t) = &mut s.coop.trade.trade else {
             return;
         };
@@ -895,7 +951,7 @@ impl Game {
             t,
             &mut self.character,
             &mut j,
-            &name,
+            Peer { name: &name, uid },
             nonce(),
             super::econ::server_now(),
         );
@@ -907,6 +963,7 @@ impl Game {
                 godot_print!("[trade] prepared nonce={n} with {name}#{}", peer.0);
                 s.coop.trade.crash_test("prepared");
                 s.coop.trade.live_nonce = n;
+                s.coop.trade.live_peer = Some(peer);
                 send_step(s, peer, TradeStep::Prepared { nonce: n });
                 s.toast(format!("Trade with {name} agreed..."));
                 // The window closes; the trade finishes when they confirm.
@@ -943,88 +1000,257 @@ impl Game {
         godot_print!("[trade] accepted #{}", peer.0);
         send_step(s, peer, TradeStep::Accept);
         s.coop.trade.dirty = true;
+        s.coop.trade.theirs_t = 0.0;
         // An empty offer, so the other side knows our rev.
         self.trade_push_offer(s);
     }
 
-    /// Window input (only while it captures input).
-    pub(super) fn trade_keys(&mut self, s: &mut Session) {
-        let Some(phase) = s.coop.trade.trade.as_ref().map(|t| t.phase) else {
-            return;
-        };
-        let back = just("menu") || just("ui_cancel") || just("dash");
-        if phase == Phase::Invited {
-            if just("jump") || just("ui_accept") || just("attack") {
-                self.trade_accept(s);
-            } else if back {
-                let peer = PlayerId(s.coop.trade.trade.as_ref().map_or(0, |t| t.peer));
-                send_step(s, peer, TradeStep::Decline);
-                s.coop.trade.close();
+    /// The invitation's answer.
+    pub(super) fn trade_answer(&mut self, s: &mut Session, yes: bool) {
+        if yes {
+            self.trade_accept(s);
+        } else {
+            let peer = PlayerId(s.coop.trade.trade.as_ref().map_or(0, |t| t.peer));
+            godot_print!("[trade] declined #{}", peer.0);
+            send_step(s, peer, TradeStep::Decline);
+            s.coop.trade.close();
+            audio::play(crate::logic::audio::ev::UI_CANCEL);
+        }
+    }
+
+    /// They said yes (or asked us too). We may have opened something while we waited: a look
+    /// into the bag gives way to the trade.
+    fn trade_opened(&mut self, s: &mut Session, peer: PlayerId) {
+        if !s.coop.trade.test {
+            self.close_menu();
+            self.close_station();
+            self.close_pause();
+            s.zone.close_overlay();
+            self.music_put_away(s, None);
+            // (Else it holds the keys until the next tick, and we would count as busy.)
+            s.social.music_hold = false;
+            if let Some(why) = self.trade_busy(s) {
+                self.trade_stop(s, why);
+                return;
             }
-            return;
+        }
+        if let Some(t) = &mut s.coop.trade.trade {
+            t.open();
+        }
+        s.coop.trade.dirty = true;
+        s.coop.trade.theirs_t = 0.0;
+        godot_print!("[trade] window open with #{}", peer.0);
+    }
+
+    /// Why a trade can't be on screen now.
+    fn trade_busy(&self, s: &Session) -> Option<&'static str> {
+        if !s.combat.vitals.is_alive() {
+            Some("you are down")
+        } else if s.trials.running() {
+            Some("a trial is on")
+        } else if s.trade_wait().is_some() {
+            Some("you are in a fight")
+        } else if self.menu_is_open()
+            || s.quests.captures_input()
+            || s.quests.dialogue_open()
+            || s.social.captures_input()
+            || s.lodging.captures_input()
+            || s.zone.overlay_open()
+            || s.zone.fade_active()
+            || s.coop.window_busy()
+            || self.prof_busy(s)
+        {
+            Some("you are busy")
+        } else {
+            None
+        }
+    }
+
+    /// Ends the trade for a reason of ours, and says it.
+    fn trade_stop(&mut self, s: &mut Session, why: &str) {
+        godot_print!("[trade] stopped: {why}");
+        self.trade_cancel(s);
+        s.toast(format!("Trade cancelled: {why}"));
+    }
+
+    /// Keys while the window or an invitation has them.
+    pub(super) fn trade_keys(&mut self, s: &mut Session) {
+        // (Dash is no way out of the window: it is Shift and RB, easily pressed in passing.)
+        let back = just("menu") || just("ui_cancel");
+        match s.coop.trade.phase() {
+            Some(Phase::Invited) => {
+                if just("jump") || just("ui_accept") {
+                    self.trade_answer(s, true);
+                } else if back || just("dash") {
+                    self.trade_answer(s, false);
+                }
+                return;
+            }
+            Some(Phase::Open | Phase::Settling) => {}
+            _ => return,
         }
         if back {
             self.trade_cancel(s);
             return;
         }
-        let bag: Vec<usize> = self.character.bag.iter().map(|(i, _)| i).collect();
-        let rows = ROW_BAG + bag.len();
+        let ui = &s.coop.trade;
+        let Some(w) = &ui.win else { return };
+        // Jump / Attack confirm too (Enter / A press the focused row themselves).
+        if (just("jump") || just("attack")) && !just("ui_accept") {
+            w.press(ui.focus);
+        }
+        for (key, engine, side) in [
+            ("move_up", "ui_up", Side::TOP),
+            ("move_down", "ui_down", Side::BOTTOM),
+            ("move_left", "ui_left", Side::LEFT),
+            ("move_right", "ui_right", Side::RIGHT),
+        ] {
+            if just(key) && !just(engine) {
+                w.step(ui.focus, side);
+            }
+        }
+    }
+
+    /// A row of the window was picked.
+    pub(super) fn trade_do(&mut self, s: &mut Session, f: Focus) {
+        let Some(t) = &s.coop.trade.trade else { return };
+        let (locked, empty) = (t.my_ready.is_some(), !t.moves_anything());
+        s.coop.trade.msg = None;
+        s.coop.trade.dirty = true;
+        match f {
+            Focus::Cancel => self.trade_cancel(s),
+            _ if s.coop.trade.is_settling() => {
+                s.coop
+                    .trade
+                    .say("The server has your offer: wait, or cancel");
+            }
+            Focus::Ready if locked => s.coop.trade.say("Waiting for them to be ready"),
+            Focus::Ready if empty && s.coop.trade.coins == 0 => {
+                s.coop.trade.say("Nobody has offered anything yet");
+            }
+            Focus::Ready if s.coop.trade.theirs_t < LOOK_SECS => {
+                s.coop
+                    .trade
+                    .say("They just changed their offer: look again");
+            }
+            Focus::Ready => self.trade_ready(s),
+            Focus::Bag(_) if locked => {
+                s.coop
+                    .trade
+                    .say("Your offer is locked: cancel to change it");
+            }
+            Focus::Bag(slot) => {
+                let ui = &mut s.coop.trade;
+                if let Some(i) = ui.slots.iter().position(|x| *x == slot) {
+                    ui.slots.remove(i);
+                } else if ui.slots.len() < trade::MAX_ITEMS {
+                    ui.slots.push(slot);
+                } else {
+                    ui.say(format!("At most {} stacks at a time", trade::MAX_ITEMS));
+                    audio::play(crate::logic::audio::ev::UI_CANCEL);
+                    return;
+                }
+                audio::play(crate::logic::audio::ev::UI_MOVE);
+                self.trade_push_offer(s);
+            }
+            Focus::Coins | Focus::Theirs(_) => {}
+        }
+    }
+
+    /// The coins: Left / Right or the mouse on - / +, held.
+    fn trade_coins(&mut self, s: &mut Session, dt: f32) {
+        let (dir, big) = Self::trade_coin_keys(s);
         let ui = &mut s.coop.trade;
-        if just("move_down") {
-            ui.sel = (ui.sel + 1) % rows;
-            ui.dirty = true;
-        } else if just("move_up") {
-            ui.sel = (ui.sel + rows - 1) % rows;
-            ui.dirty = true;
-        }
-        // By 100 with the ability modifier (LT) or Ctrl (Shift is a Dash key: it would
-        // cancel the trade).
-        let step = if Input::singleton().is_action_pressed("ability_mod")
-            || Input::singleton().is_key_pressed(godot::global::Key::CTRL)
-        {
-            100
-        } else {
-            10
-        };
-        let locked = ui.trade.as_ref().is_some_and(|t| t.my_ready.is_some());
-        let mut changed = false;
-        if ui.sel == ROW_COINS && !locked {
-            if just("move_right") {
-                ui.coins = (ui.coins + step).min(self.character.coins);
-                changed = true;
-            } else if just("move_left") {
-                ui.coins = ui.coins.saturating_sub(step);
-                changed = true;
+        ui.told_t += dt;
+        let by = ui.hold.tick(dt, dir, big);
+        if by != 0 && ui.trade.as_ref().is_some_and(|t| t.my_ready.is_some()) {
+            ui.say("Your offer is locked: cancel to change it");
+        } else if by != 0 {
+            let coins = trade::step_coins(ui.coins, by, self.character.coins);
+            if coins != ui.coins {
+                ui.coins = coins;
+                ui.untold = true;
+                ui.msg = None;
+                ui.dirty = true;
+                audio::play(crate::logic::audio::ev::UI_MOVE);
             }
         }
-        let confirm = just("jump") || just("ui_accept") || just("attack");
-        if confirm {
-            match ui.sel {
-                ROW_READY => {
-                    self.trade_ready(s);
-                    return;
-                }
-                ROW_CANCEL => {
-                    self.trade_cancel(s);
-                    return;
-                }
-                ROW_COINS => {}
-                n if !locked => {
-                    let slot = bag[n - ROW_BAG];
-                    if let Some(i) = ui.slots.iter().position(|x| *x == slot) {
-                        ui.slots.remove(i);
-                    } else if ui.slots.len() < trade::MAX_ITEMS {
-                        ui.slots.push(slot);
-                    }
-                    changed = true;
-                }
-                _ => s.toast("Your offer is locked (you are ready); cancel to change it"),
-            }
-        }
-        if changed {
-            audio::play(crate::logic::audio::ev::UI_MOVE);
+        if ui.untold && (dir == 0 || ui.told_t >= COINS_EVERY) {
             self.trade_push_offer(s);
         }
+    }
+
+    /// An invitation waits while we are busy, and takes keys only once we stand still with
+    /// nothing pressed (it came in mid-jump, and Jump is the yes).
+    fn trade_invited(&mut self, s: &mut Session, dt: f32) {
+        let hidden = self.trade_busy(s).is_some();
+        let i = Input::singleton();
+        let pressed = [
+            "move_left",
+            "move_right",
+            "move_up",
+            "move_down",
+            "jump",
+            "attack",
+            "dash",
+        ]
+        .iter()
+        .any(|a| i.is_action_pressed(*a));
+        let ui = &mut s.coop.trade;
+        if hidden || pressed || !s.player.bind().on_floor() {
+            ui.still = 0.0;
+        } else {
+            ui.still += dt;
+        }
+        let armed = ui.still >= ARM_SECS;
+        if hidden != ui.hidden || armed != ui.armed {
+            (ui.hidden, ui.armed) = (hidden, armed);
+            ui.dirty = true;
+        }
+    }
+
+    /// The open trade against the world around it: ends it when we are down, a fight or a trial
+    /// began or we are too far apart; offers again when the bag changed under the offer.
+    fn trade_watch(&mut self, s: &mut Session, dt: f32) {
+        let Some(peer) = s.coop.trade.trade.as_ref().map(|t| PlayerId(t.peer)) else {
+            return;
+        };
+        s.coop.trade.theirs_t += dt;
+        let feet = s.player.bind().feet();
+        let near = s
+            .remotes
+            .get(&peer)
+            .is_some_and(|r| (r.bind().feet() - feet).length() <= FAR);
+        let why = if s.coop.trade.test {
+            None
+        } else if near {
+            self.trade_busy(s)
+        } else {
+            Some("you are too far apart")
+        };
+        if let Some(why) = why {
+            self.trade_stop(s, why);
+            return;
+        }
+        let again = s
+            .coop
+            .trade
+            .trade
+            .as_mut()
+            .and_then(|t| t.refresh(&self.character).map(|out| (out, t.my_coins)));
+        if let Some((out, coins)) = again {
+            godot_print!("[trade] our bag changed: offered again");
+            send_out(s, peer, out);
+            let ui = &mut s.coop.trade;
+            ui.slots = ui
+                .trade
+                .iter()
+                .flat_map(|t| t.mine.iter().map(|(i, _)| *i))
+                .collect();
+            ui.coins = ui.coins.min(coins);
+            ui.say("Your bag changed, and your offer with it: look again");
+        }
+        self.trade_coins(s, dt);
     }
 
     pub(super) fn trade_tick(&mut self, s: &mut Session, dt: f32) {
@@ -1033,11 +1259,25 @@ impl Game {
             return;
         };
         s.coop.trade.age += dt;
-        self.trade_settle_tick(s);
+        if !super::ui_tour::fake(|f| f.bag.is_some()) {
+            // (The UI tour's made-up trade waits for no server.)
+            self.trade_settle_tick(s);
+        }
         if matches!(phase, Phase::Asked | Phase::Invited) && s.coop.trade.age > ASK_SECS {
             godot_print!("[trade] no answer: dropped");
+            if phase == Phase::Asked {
+                s.toast(format!("{} didn't answer", s.coop.trade.peer_name));
+            }
             self.trade_cancel(s);
             return;
+        }
+        // (Alone there is nobody to trade with: the UI tour's made-up window.)
+        if s.my_id.is_some() {
+            match phase {
+                Phase::Invited => self.trade_invited(s, dt),
+                Phase::Open => self.trade_watch(s, dt),
+                _ => {}
+            }
         }
         self.trade_test(s, dt);
         if s.coop.trade.dirty {
@@ -1107,228 +1347,5 @@ impl Game {
         {
             self.trade_request(s, who);
         }
-    }
-
-    /// Mouse: a row was clicked (`dir` -1 / +1 for the coin buttons).
-    fn trade_click(&mut self, row: usize, dir: i32) {
-        let Some(mut s) = self.session.take() else {
-            return;
-        };
-        s.coop.trade.sel = row;
-        s.coop.trade.dirty = true;
-        let locked = s
-            .coop
-            .trade
-            .trade
-            .as_ref()
-            .is_some_and(|t| t.my_ready.is_some());
-        match row {
-            ROW_READY => self.trade_ready(&mut s),
-            ROW_CANCEL => self.trade_cancel(&mut s),
-            ROW_COINS if !locked && dir != 0 => {
-                let ui = &mut s.coop.trade;
-                ui.coins = if dir > 0 {
-                    (ui.coins + 10).min(self.character.coins)
-                } else {
-                    ui.coins.saturating_sub(10)
-                };
-                self.trade_push_offer(&mut s);
-            }
-            ROW_COINS => {}
-            n if !locked => {
-                let bag: Vec<usize> = self.character.bag.iter().map(|(i, _)| i).collect();
-                if let Some(slot) = bag.get(n - ROW_BAG).copied() {
-                    let ui = &mut s.coop.trade;
-                    if let Some(i) = ui.slots.iter().position(|x| *x == slot) {
-                        ui.slots.remove(i);
-                    } else if ui.slots.len() < trade::MAX_ITEMS {
-                        ui.slots.push(slot);
-                    }
-                    audio::play(crate::logic::audio::ev::UI_MOVE);
-                    self.trade_push_offer(&mut s);
-                }
-            }
-            _ => s.toast("Your offer is locked (you are ready); cancel to change it"),
-        }
-        self.session = Some(s);
-    }
-
-    /// Mouse over a row: the `>` marker follows.
-    fn trade_hover(&mut self, row: usize) {
-        if let Some(s) = &mut self.session
-            && s.coop.trade.sel != row
-        {
-            s.coop.trade.sel = row;
-            s.coop.trade.dirty = true;
-        }
-    }
-
-    fn trade_draw(&mut self, s: &mut Session) {
-        // The window owns the screen centre: a ping wheel still up closes (it drew into it).
-        s.coop.close_ping_wheel();
-        if let Some(mut r) = s.coop.trade.root.take() {
-            r.queue_free();
-        }
-        let Some(t) = s.coop.trade.trade.clone() else {
-            return;
-        };
-        if t.phase == Phase::Asked || !t.is_live() {
-            return;
-        }
-        let name = s.coop.trade.peer_name.clone();
-        let mut root = Control::new_alloc();
-        root.set_anchors_preset(LayoutPreset::FULL_RECT);
-        root.set_mouse_filter(MouseFilter::IGNORE);
-        theme::apply(&mut root);
-        let mut panel = solid_panel();
-        let mut col = VBoxContainer::new_alloc();
-        col.add_theme_constant_override("separation", 1);
-        if t.phase == Phase::Invited {
-            col.add_child(&line(&format!("{name} wants to trade"), theme::COL_ACCENT));
-            col.add_child(&line(
-                &super::coop::hint_line(&[("jump", "open the trade"), ("dash", "decline")]),
-                theme::COL_DIM,
-            ));
-            panel.add_child(&col);
-            panel.set_position(Vector2::new(220.0, 40.0));
-            panel.set_custom_minimum_size(Vector2::new(200.0, 0.0));
-            root.add_child(&panel);
-            s.coop.trade.layer.add_child(&root);
-            s.coop.trade.root = Some(root);
-            return;
-        }
-        let w = 360.0;
-        col.add_child(&line(&format!("Trade with {name}"), theme::COL_ACCENT));
-        let mut cols = godot::classes::HBoxContainer::new_alloc();
-        let mut mine = VBoxContainer::new_alloc();
-        let mut theirs = VBoxContainer::new_alloc();
-        mine.add_theme_constant_override("separation", 1);
-        theirs.add_theme_constant_override("separation", 1);
-        mine.set_custom_minimum_size(Vector2::new(w / 2.0 - 6.0, 0.0));
-        theirs.set_custom_minimum_size(Vector2::new(w / 2.0 - 6.0, 0.0));
-        let my_state = if t.my_ready.is_some() {
-            "You: READY"
-        } else {
-            "You offer:"
-        };
-        let their_state = if t.their_ready == Some((t.their_rev, t.my_rev)) {
-            "They: READY"
-        } else if t.they_changed {
-            "They changed it!"
-        } else {
-            "They offer:"
-        };
-        mine.add_child(&line(my_state, theme::COL_TEXT));
-        theirs.add_child(&line(their_state, theme::COL_TEXT));
-        for (_, it) in &t.mine {
-            mine.add_child(&line(&item_line(it), theme::COL_DIM));
-        }
-        mine.add_child(&line(&format!("{} coins", t.my_coins), theme::COL_DIM));
-        for it in &t.theirs {
-            theirs.add_child(&line(&item_line(it), theme::COL_DIM));
-        }
-        theirs.add_child(&line(&format!("{} coins", t.their_coins), theme::COL_DIM));
-        cols.add_child(&mine);
-        cols.add_child(&theirs);
-        col.add_child(&cols);
-        let sel = s.coop.trade.sel;
-        let mark = |i: usize| if i == sel { "> " } else { "  " };
-        let hl = |i: usize| {
-            if i == sel {
-                theme::COL_ACCENT
-            } else {
-                theme::COL_TEXT
-            }
-        };
-        let gd = self.to_gd();
-        let mut coins_row = godot::classes::HBoxContainer::new_alloc();
-        coins_row.add_theme_constant_override("separation", 4);
-        let mut cb = row_button(
-            &format!(
-                "{}Coins: {}  (of {})",
-                mark(ROW_COINS),
-                s.coop.trade.coins,
-                self.character.coins
-            ),
-            hl(ROW_COINS),
-            ROW_COINS,
-            &gd,
-        );
-        cb.set_custom_minimum_size(Vector2::new(170.0, 0.0));
-        coins_row.add_child(&cb);
-        for (text, dir) in [("[-10]", -1), ("[+10]", 1)] {
-            let mut b = row_button(text, theme::COL_ACCENT, ROW_COINS, &gd);
-            b.set_custom_minimum_size(Vector2::new(42.0, 12.0));
-            b.signals()
-                .pressed()
-                .connect_other(&gd, move |g: &mut Game| g.trade_click(ROW_COINS, dir));
-            coins_row.add_child(&b);
-        }
-        col.add_child(&coins_row);
-        let ready_text = if t.phase == Phase::Settling {
-            "Settling with the server..."
-        } else if t.my_ready.is_some() {
-            "Waiting for them..."
-        } else {
-            "Ready (locks your offer)"
-        };
-        col.add_child(&row_button(
-            &format!("{}{ready_text}", mark(ROW_READY)),
-            hl(ROW_READY),
-            ROW_READY,
-            &gd,
-        ));
-        col.add_child(&row_button(
-            &format!("{}Cancel trade", mark(ROW_CANCEL)),
-            hl(ROW_CANCEL),
-            ROW_CANCEL,
-            &gd,
-        ));
-        // Two deliberate lines (one wrapped line left "cancel" alone on the second).
-        let mut hint = line(
-            &format!(
-                "{}\n{}",
-                super::coop::hint_line(&[("updown", "choose"), ("jump", "pick")]),
-                super::coop::hint_line(&[("leftright", "coins"), ("dash", "cancel")])
-            ),
-            theme::COL_DIM,
-        );
-        hint.add_theme_font_size_override("font_size", theme::FONT_SMALL);
-        hint.set_clip_text(false);
-        hint.set_autowrap_mode(godot::classes::text_server::AutowrapMode::WORD_SMART);
-        hint.set_custom_minimum_size(Vector2::new(w - 12.0, 0.0));
-        col.add_child(&hint);
-        col.add_child(&line("Your bag (click or select to offer)", theme::COL_DIM));
-        let bag: Vec<(usize, Item)> = self
-            .character
-            .bag
-            .iter()
-            .map(|(i, it)| (i, it.clone()))
-            .collect();
-        let first = sel
-            .saturating_sub(ROW_BAG)
-            .saturating_sub(BAG_VISIBLE / 2)
-            .min(bag.len().saturating_sub(BAG_VISIBLE));
-        for (n, (slot, it)) in bag.iter().enumerate().skip(first).take(BAG_VISIBLE) {
-            let row = ROW_BAG + n;
-            let on = s.coop.trade.slots.contains(slot);
-            col.add_child(&row_button(
-                &format!(
-                    "{}[{}] {}",
-                    mark(row),
-                    if on { "x" } else { " " },
-                    item_line(it)
-                ),
-                hl(row),
-                row,
-                &gd,
-            ));
-        }
-        panel.add_child(&col);
-        panel.set_custom_minimum_size(Vector2::new(w, 0.0));
-        panel.set_position(Vector2::new((640.0 - w) / 2.0, 116.0));
-        root.add_child(&panel);
-        s.coop.trade.layer.add_child(&root);
-        s.coop.trade.root = Some(root);
     }
 }

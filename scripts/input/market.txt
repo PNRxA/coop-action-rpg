@@ -1,0 +1,81 @@
+# Smoke stage "market-input": the market with real keys, a gamepad and the mouse. Pat (this
+# script) stands at the stall in the hub; Bea (--market-sell) offers three things from elsewhere.
+wait 7
+shot stall
+log open: keyboard
+key W
+wait 0.8
+focus
+check browse
+shot browse
+log filter: gamepad, up to the buttons and press the first
+pad 11
+wait 0.3
+pad 0
+wait 0.3
+focus
+shot filtered
+log filter back: mouse
+clickon Weapons
+wait 0.3
+clickon Brews & food
+wait 0.3
+clickon Materials
+wait 0.3
+focus
+log buy: gamepad, down to the first row
+pad 12
+wait 0.3
+focus
+pad 0
+wait 0.4
+focus
+check buy
+shot buy
+pad 0
+wait 2.5
+shot bought
+log sell: keyboard
+key PageDown
+wait 0.4
+key Down
+wait 0.3
+key Enter
+wait 0.4
+focus
+key Down
+wait 0.2
+key Enter
+wait 0.2
+focus
+check sell
+shot sell
+key Up
+wait 0.2
+key Enter
+wait 0.6
+log another price: mouse
+clickon My stall 1
+wait 0.4
+key Down
+wait 0.2
+key Enter
+wait 0.3
+clickon +1
+wait 0.3
+check stall
+shot stall_price
+key Up
+wait 0.2
+focus
+key Enter
+wait 0.5
+log record: gamepad
+pad 10
+wait 0.4
+check record
+shot record
+pad 1
+wait 0.5
+log done
+quit

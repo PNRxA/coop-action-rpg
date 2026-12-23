@@ -987,10 +987,15 @@ impl Game {
             return;
         }
         let first = !s.trials.synced;
+        if !run.believes(&heard, first, Some(from) == s.authority) {
+            return;
+        }
         s.trials.synced = true;
         let before = run.phase;
         let was = run.clone();
         run.merge(&heard);
+        // (Counted on from there, should we run it one day.)
+        s.trials.falls = s.trials.falls.max(run.falls);
         // The authority plays these where it applies them; everyone else hears them from the
         // state (bell, lantern taken / delivered, a tether felled).
         if !first {
@@ -1033,6 +1038,14 @@ impl Game {
     /// Someone entered our zone: the authority shares the run at once.
     pub(super) fn trials_on_player_joined(&mut self, s: &mut Session) {
         if s.is_authority() && s.trials.room.is_some() {
+            Self::trials_send_state(s);
+        }
+    }
+
+    /// Someone else runs the zone now: they hear how the run stands, in case they came too late
+    /// to know and would start it afresh.
+    pub(super) fn trials_on_new_authority(&mut self, s: &mut Session) {
+        if s.trials.room.is_some() && s.trials.synced {
             Self::trials_send_state(s);
         }
     }

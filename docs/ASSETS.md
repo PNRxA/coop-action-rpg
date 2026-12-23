@@ -278,6 +278,12 @@ fall back to the table above. Names must match the table.
   Crystal: quartz, frost, shards; foundry: iron, brass, soot and ash; gale: worn sandstone, bleached wood, rose cloth (limp until the waypoint or shrine is lit); tide: coral, tarred wood, salt, barnacles, weed;
   dusk: dressed blocks, pewter, a street lamp turned over, plumb bobs that lie slack until the thing is lit. The light
   of a shrine and the gold that swells in a rest lean to the biome: `shrine_glow`, `rest_glow` in `nodes/lighting.rs`.
+- **Players' market** (`market_stall.png`, 48x48, `idle` 6 frames, `redraw/hub_furniture.py`): a tarred cabinet of
+  lockers with price tags on strings, a great price tag on top, a brass scale on the counter and a lantern on an
+  arm. Its light is small and sits at the lantern (`PropLight::Market`): the forge below already lights the boards.
+- **Friends' chest** (`friends_chest.png`, 48x40, `closed` 4 frames, `open` 1, `redraw/hub_furniture.py`): a long, low
+  sea chest with rope handles and four ribbons in four colours round the lid, each with a name tag. The lid stands
+  open while you are at it, like the stash's.
 - **Biomes**: `ruins` (Mossy Ruins), `crystal` (Crystal Caverns), `foundry` (Cinderworks:
   soot-black brick under a brass edge plate, slotted iron gratings; decorations as ash tufts and bent
   wire, chains with hooks, slag lumps, furnace lamps, slag blisters, clinker, drip pipes, broken cogs), `gale` (the

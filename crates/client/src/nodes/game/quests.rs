@@ -204,6 +204,14 @@ impl QuestSession {
         self.events.push(ev);
     }
 
+    /// Their bubble goes. Before the player's node does: it hangs on that, and would be a freed
+    /// node to whoever touched it later.
+    pub fn stops_talking(&mut self, who: PlayerId) {
+        if let Some(mut b) = self.talking.remove(&who) {
+            b.queue_free();
+        }
+    }
+
     pub fn dialogue_open(&self) -> bool {
         self.talk.is_some()
     }
@@ -1469,9 +1477,7 @@ impl Game {
         from: PlayerId,
         active: bool,
     ) {
-        if let Some(mut b) = s.quests.talking.remove(&from) {
-            b.queue_free();
-        }
+        s.quests.stops_talking(from);
         if !active {
             return;
         }

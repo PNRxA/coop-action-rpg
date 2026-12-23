@@ -365,7 +365,7 @@ impl Game {
                 let i = pick
                     .and_then(|m| r.offers().iter().position(|o| *o == m))
                     .map_or(0, |i| i as u8 + 1);
-                s.sounding.decision = pick.and(Some(i.saturating_sub(1)));
+                s.sounding.decision = Some(i.checked_sub(1).unwrap_or(sd::NO_PICK));
                 s.send(ClientMsg::Event(GameEvent::PropChanged {
                     id: DECISION_PROP.to_owned(),
                     state: if i == 0 { 255 } else { i },
@@ -403,14 +403,7 @@ impl Game {
             return true;
         }
         if id == DECISION_PROP {
-            // 255 = "nothing picked" (no votes).
-            s.sounding.decision = match state {
-                0 | 255 => s.sounding.decision.or(Some(u8::MAX)),
-                v => Some(v - 1),
-            };
-            if s.sounding.decision == Some(u8::MAX) {
-                s.sounding.decision = None;
-            }
+            s.sounding.decision = sd::decided(s.sounding.decision, state);
             return true;
         }
         false

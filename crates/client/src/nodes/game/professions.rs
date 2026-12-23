@@ -1524,6 +1524,20 @@ impl Game {
 
     // -- other players ---------------------------------------------------------------------------
 
+    /// Someone entered our zone: they see what we are gathering.
+    pub(super) fn prof_on_player_joined(&mut self, s: &mut Session) {
+        let Some(a) = &s.prof.active else { return };
+        let n = &s.prof.nodes[a.node];
+        let Some(def) = prof().node(&n.kind) else {
+            return;
+        };
+        s.send(ClientMsg::Event(GameEvent::Gathering {
+            node: n.id.clone(),
+            skill: skill_num(&def.skill),
+            active: true,
+        }));
+    }
+
     /// Professions events from other players.
     pub(super) fn prof_on_event(&mut self, s: &mut Session, from: PlayerId, event: GameEvent) {
         match event {

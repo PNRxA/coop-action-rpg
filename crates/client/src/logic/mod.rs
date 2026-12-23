@@ -43,6 +43,7 @@ pub mod kit;
 pub mod level;
 pub mod lodging;
 pub mod loot;
+pub mod market;
 pub mod math;
 pub mod monkey;
 pub mod movement;
