@@ -152,6 +152,9 @@ impl Game {
             godot_warn!("[store] the server doesn't prove which world this is: no custody");
             s.toast("This server can't prove which world this is: trades and chests are off here");
         }
+        if custody::bind(&mut self.character, &here, &s.world_code) {
+            self.save_character_soon();
+        }
         let back = custody::abandon_lost(&mut self.character, &here, &s.world_code);
         if back > 0 {
             self.store_save(s);
@@ -286,8 +289,6 @@ impl Game {
     fn store_resend(&mut self, s: &mut Session) {
         s.store.again_t = AGAIN_SECS;
         let here = s.store.here();
-        // (Saved below, before anything is sent.)
-        custody::bind(&mut self.character, &here);
         let open = custody::unanswered(&self.character, &here);
         let ids = custody::unforgotten(&self.character, &here);
         if !here.info.works() || (open.is_empty() && ids.is_empty()) || !self.store_save(s) {

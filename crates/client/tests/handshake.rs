@@ -5,7 +5,7 @@ use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
-use coop_client::net::{NetClient, NetEvent};
+use coop_client::net::{NetClient, NetEvent, join_failure};
 use coop_protocol::secure::{Asking, HostProof, TAG};
 use coop_protocol::*;
 use coop_server::store::{Config, Store};
@@ -312,8 +312,115 @@ async fn whatever_is_done_to_a_frame_ends_the_connection() {
     }
 }
 
-/// A server that welcomes without asking who we are, or signs something else, has proven nothing,
-/// whatever it claims to be.
+/// A `Hello` with the key taken out of it: the server would let nobody in particular in, without
+/// tags, and whoever did it could say and change what they like. The client doesn't go along.
+#[tokio::test]
+async fn a_hello_robbed_of_its_key_leads_nowhere() {
+    let dir = Dir::new("strip");
+    let server = honest(&dir).await;
+    let friend = join(&server, PlayerKey([2; 32]));
+    welcome(&friend).await.unwrap();
+    let evil = relay(
+        server.clone(),
+        Arc::new(|way, n, f| match (way, n) {
+            (Way::ToServer, 0) => {
+                let ClientMsg::Hello {
+                    version,
+                    name,
+                    world,
+                    appearance,
+                    mut who,
+                } = decode(&f).unwrap()
+                else {
+                    panic!("not a hello");
+                };
+                (who.key, who.session) = (None, [0; 32]);
+                let hello = ClientMsg::Hello {
+                    version,
+                    name,
+                    world,
+                    appearance,
+                    who,
+                };
+                vec![encode(&hello).unwrap()]
+            }
+            _ => vec![f],
+        }),
+    )
+    .await;
+    let victim = join(&evil, MASTER);
+    victim.send(ClientMsg::Event(GameEvent::Chat {
+        text: "never heard".into(),
+    }));
+    let why = until(&victim, |m| panic!("{m:?} was believed") as Option<()>)
+        .await
+        .unwrap_err();
+    let text = join_failure(&why, &evil);
+    assert!(text.contains("did not check who you are"), "{text}");
+    // Nobody heard anything of them but that somebody came and went.
+    friend.send(ClientMsg::AskWorld);
+    until(&friend, |m| match m {
+        ServerMsg::Event { .. } => panic!("{m:?}"),
+        ServerMsg::WorldPage(_) => Some(()),
+        _ => None,
+    })
+    .await
+    .unwrap();
+}
+
+/// The founder types `code#password` for another server, which leads them on to their own world:
+/// that doesn't lock it. They can do so themselves.
+#[tokio::test]
+async fn a_password_typed_elsewhere_locks_nothing() {
+    let dir = Dir::new("plant");
+    let server = honest(&dir).await;
+    let join_with = |addr: &str, key: PlayerKey, password: &str| {
+        let hello = hello(key, "P", password);
+        NetClient::connect_as(addr.to_owned(), hello, Some(key.for_world("home")))
+    };
+    welcome(&join_with(&server, MASTER, "")).await.unwrap();
+    let evil = relay(server.clone(), Arc::new(|_, _, f| vec![f])).await;
+    let founder = join_with(&evil, MASTER, "apw");
+    welcome(&founder).await.unwrap();
+    let page = async |c: &NetClient| {
+        until(c, |m| match m {
+            ServerMsg::WorldPage(p) => Some((p.locked, p.founder)),
+            _ => None,
+        })
+        .await
+        .unwrap()
+    };
+    founder.send(ClientMsg::AskWorld);
+    assert_eq!(page(&founder).await, (false, true));
+    let friend = join_with(&server, PlayerKey([3; 32]), "");
+    welcome(&friend).await.unwrap();
+    // Not theirs to lock.
+    let lock = |p: &str| ClientMsg::LockWorld {
+        password: WorldPassword(p.into()),
+    };
+    friend.send(lock("mine"));
+    assert_eq!(page(&friend).await, (false, false));
+    // The founder: not with nothing or with too much, then once.
+    for (typed, locked) in [("", false), (&*"x".repeat(65), false), ("hush", true)] {
+        founder.send(lock(typed));
+        assert_eq!(page(&founder).await, (locked, true), "{typed}");
+    }
+    founder.send(lock("another"));
+    assert_eq!(page(&founder).await, (true, true));
+    drop((founder, friend));
+    for (password, gets_in) in [("", false), ("another", false), ("hush", true)] {
+        let c = join_with(&server, PlayerKey([3; 32]), password);
+        let said = until(&c, |m| match m {
+            ServerMsg::Welcome(_) => Some(true),
+            ServerMsg::Rejected(RejectReason::Password { .. }) => Some(false),
+            _ => None,
+        });
+        assert_eq!(said.await, Ok(gets_in), "{password}");
+    }
+}
+
+/// A server that signs something else has proven nothing, whatever it claims to be; one that
+/// doesn't even ask who we are isn't joined.
 #[tokio::test]
 async fn a_server_that_proves_nothing_is_not_believed() {
     let dir = Dir::new("claim");
@@ -344,7 +451,13 @@ async fn a_server_that_proves_nothing_is_not_believed() {
             ws.send(Message::Binary(b.into())).await.unwrap();
             while let Some(Ok(_)) = ws.next().await {}
         });
-        let w = welcome(&join(&addr, MASTER)).await.unwrap();
+        let c = join(&addr, MASTER);
+        let w = welcome(&c).await;
+        if !asks {
+            assert!(w.is_err(), "welcomed without a question");
+            continue;
+        }
+        let w = w.unwrap();
         assert_eq!(w.store.world_id, real.store.world_id, "it can say that");
         assert_eq!(w.proof, None, "but not that it is");
     }

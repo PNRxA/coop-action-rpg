@@ -791,7 +791,7 @@ JSON
   grep -qE "\[save\] migrated v4 save 'Old Hero': combat (2[2-9]|3[0-9]) total [0-9]+ unspent [0-9]+ wall_jump=true double_jump=true skills=\[stonebreak 27" "$D/migrate.log" || fail "v4 save not migrated fairly"
   grep -q "Session started (solo) as Old Hero" "$D/migrate.log" || fail "migrated character did not play"
   no_errors "$D/migrate.log" || fail "errors loading a migrated save"
-  grep -q '"version": 5' "$UD/characters_smoke-mig/old-hero.json" || fail "migrated save was not written back as v5"
+  grep -q '"version": 6' "$UD/characters_smoke-mig/old-hero.json" || fail "migrated save was not written back as v6"
 }
 
 stage_saves() {
@@ -3647,6 +3647,26 @@ stage_world-page() {
   wait "$A"
   [ "$(grep -c "\[net\] zone welcome" "$D/back.log")" -ge 2 ] || fail "Reconnect did not send the password"
   ! grep -q "hush" "$D/back.log" || fail "the password is in the log of a reconnect"
+  kill "$S"; wait "$S" 2>/dev/null
+  # The founder of an open world types a password later: that alone sets none, the page offers it.
+  # With the keys, and in another world with a gamepad.
+  start_server
+  S=$!
+  for w in keys pad; do
+    world 400 Alpha --world="late-$w" --bot --route= --world-page=0 >"$D/open-$w.log" 2>&1
+    grep -q "\[world\] Kept: " "$D/open-$w.log" && ! grep -q "\[world\] offered" "$D/open-$w.log" || fail "$w: a founder who typed no password is offered to set one"
+    world 9000 Alpha --world="late-$w#hush-9" --speech-log --input-script="$ROOT/scripts/input/world_lock_$w.txt" >"$D/lock-$w.log" 2>&1
+    grep -q "\[world\] Kept: .*Has no password" "$D/lock-$w.log" || fail "$w: joining with a password set it by itself"
+    grep -q "\[speech\] focus .*Set the password you typed" "$D/lock-$w.log" || fail "$w: the button is not read aloud"
+    grep -q "\[ui-check\] world_lock.* 0 issue" "$D/lock-$w.log" || { grep "ui-check" "$D/lock-$w.log"; fail "$w: layout issues with the button"; }
+    sed -n "/asked to set the password/,\$p" "$D/lock-$w.log" | grep -q "\[world\] Kept: .*Has a password" || fail "$w: the founder could not lock the world"
+    sed -n "/asked to set the password/,\$p" "$D/lock-$w.log" | grep -q "\[speech\] focus .*Close" || fail "$w: the focus did not go back to Close"
+    grep -q "\[world\] page closed" "$D/lock-$w.log" || fail "$w: the page did not close afterwards"
+    ! grep -h "hush" "$D/lock-$w.log" "$D/server.log" | grep -v "^\[input\]" | grep . || fail "$w: the password is in a log"
+    world 600 Dora --world="late-$w" >"$D/dora-$w.log" 2>&1
+    grep -q "\[ui\] connect screen: This world has a password" "$D/dora-$w.log" || fail "$w: the world is still open"
+    no_errors "$D/lock-$w.log" || fail "errors in lock-$w"
+  done
   kill "$S"; wait "$S" 2>/dev/null
   # A server that keeps nothing says so.
   "$SERVER_BIN" --bind 127.0.0.1 --port "$PORT" --no-store >"$D/plain.log" 2>&1 &

@@ -95,7 +95,8 @@ impl Game {
         let old_version = std::fs::read_to_string(store.path_of(id))
             .ok()
             .and_then(|t| Character::save_version_of(&t))
-            .filter(|v| *v < crate::logic::character::SAVE_VERSION);
+            // (5 brought the skills, which is what there is to tell.)
+            .filter(|v| *v < 5);
         match store.load(id) {
             Ok(c) => {
                 if let Some(v) = old_version {

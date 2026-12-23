@@ -1054,7 +1054,7 @@ fn an_impostor_neither_learns_nor_ends_a_request() {
         for a in [StoreAnswer::Done, StoreAnswer::Refused(StoreRefusal::Gone)] {
             assert!(on_answer(&mut c, &bad, 55, &a).is_none());
         }
-        assert!(!bind(&mut c, &bad));
+        assert!(!bind(&mut c, &bad, "w"));
         // Under any code, with any number.
         let mut anew = bad;
         anew.info.world_id = 99;
@@ -1184,12 +1184,24 @@ fn old_entries_belong_to_the_key_that_first_comes_with_their_number() {
         assert!(o.remove("world_key").is_some() && o.remove("server_key").is_some());
     }
     custody["saved"] = serde_json::json!([[7, 1], [70, 2]]);
+    json["version"] = 5.into();
     let mut c = Character::from_json(&json.to_string()).unwrap();
     assert!(c.coop.custody.open.iter().all(|o| o.world_key.is_none()));
-    assert_eq!(unforgotten(&c, &HERE), [1]);
-    // Without a proof there is nothing to bind to.
-    assert!(!bind(&mut c, &impostors()[1]));
-    assert!(bind(&mut c, &HERE) && !bind(&mut c, &HERE), "once");
+    assert_eq!(c.coop.custody.saved.len(), 2);
+    // Without a proof there is nothing to bind to. Under another code the world's number says
+    // nothing about a request.
+    let old = c.clone();
+    assert!(!bind(&mut c, &impostors()[1], "w"));
+    assert_eq!(c, old);
+    c.coop.custody.saved.clear();
+    assert!(!bind(&mut c, &HERE, "elsewhere"));
+    assert_eq!(abandon_lost(&mut c, &HERE, "elsewhere"), 0);
+    assert!(unanswered(&c, &HERE).is_empty());
+    let mut c = old;
+    assert!(
+        bind(&mut c, &HERE, "w") && !bind(&mut c, &HERE, "w"),
+        "once"
+    );
     let mut c = Character::from_json(&c.to_json()).unwrap();
     let keys: Vec<_> = c.coop.custody.saved.iter().map(|s| s.world_key).collect();
     assert_eq!(keys, [Some(KEYS.world), None], "the other world's waits");
@@ -1213,6 +1225,41 @@ fn find<'a>(v: &'a mut serde_json::Value, key: &str) -> &'a mut serde_json::Valu
     }
     let p = path(v, key).unwrap();
     v.pointer_mut(&p).unwrap()
+}
+
+/// A request without a code (from before it was written down) is known by the number alone.
+#[test]
+fn an_old_request_without_a_code_is_found_by_its_number() {
+    let mut c = Character::new("Ann");
+    ask(&mut c, &HERE, "", 1, &[], 0, gift_to_the_chest(), 0).unwrap();
+    (
+        c.coop.custody.open[0].world_key,
+        c.coop.custody.open[0].server_key,
+    ) = (None, None);
+    assert!(bind(&mut c, &HERE, "w"));
+    assert_eq!(unanswered(&c, &HERE).len(), 1);
+}
+
+/// A request for a parcel open in another world, by chance or on purpose under the same number,
+/// hides nothing that lies here.
+#[test]
+fn a_parcel_of_another_world_hides_none_here() {
+    let mut c = Character::new("Ann");
+    let there = here(70, [70; 32], [80; 32]);
+    let op = StoreOp::Take {
+        from: Place::Player(who(0).player),
+        held: 5,
+    };
+    ask(&mut c, &there, "w", 1, &[], 0, op.clone(), 0).unwrap();
+    let shelf = [Held {
+        id: 5,
+        note: "hello".into(),
+        ..Default::default()
+    }];
+    assert_eq!(next_parcel(&c, &there, &shelf, false), Fetch::Nothing);
+    assert_eq!(next_parcel(&c, &HERE, &shelf, false), Fetch::Take(5));
+    ask(&mut c, &HERE, "w", 2, &[], 0, op, 0).unwrap();
+    assert_eq!(next_parcel(&c, &HERE, &shelf, false), Fetch::Nothing);
 }
 
 #[test]

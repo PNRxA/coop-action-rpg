@@ -27,6 +27,9 @@ use crate::logic::inbound::{self, MAX_MESSAGE_BYTES};
 /// How long a server may take to be reached and to welcome us (its name looked up included).
 pub const CONNECT_TIMEOUT: Duration = Duration::from_secs(10);
 
+/// Why the connection ended when the server didn't ask for the proof of our key.
+const UNASKED: &str = "the server did not ask who we are";
+
 /// What may wait for the game to look, in bytes as they came. That is minutes of a zone with a
 /// hundred players in it, and hours of an ordinary one, so a game that stands still for a while
 /// (loading, a dragged window, a slow machine) never gets there. Beyond it nothing is thrown away:
@@ -499,13 +502,15 @@ async fn run(
                 }
                 Err(e) => return format!("protocol error: {e}"),
             },
-            // (A refusal; or a welcome from a server that doesn't care who we are: then it
-            // proves nothing either.)
-            Ok(Ok((Ok(msg), frame))) => {
-                if inbox.message(checked(msg, None), frame.len()).is_err() {
-                    return "client dropped".into();
-                }
+            // (No tag: it says nothing that anybody in between couldn't, by hanging up.)
+            Ok(Ok((Ok(msg @ ServerMsg::Rejected(_)), frame))) => {
+                return match inbox.message(msg, frame.len()) {
+                    Ok(()) => "server closed the connection".into(),
+                    Err(()) => "client dropped".into(),
+                };
             }
+            // We said who we are, and somebody goes on as if we hadn't.
+            Ok(Ok((Ok(_), _))) => return UNASKED.into(),
             Ok(Ok((Err(e), _))) => return format!("protocol error: {e}"),
             Ok(Err(why)) => return why,
             Err(_) => return "the server timed out".into(),
@@ -631,7 +636,12 @@ pub fn join_failure(raw: &str, url: &str) -> String {
     };
     let has = |words: &[&str]| words.iter().any(|w| r.contains(w));
     let closed = format!("{shown} closed the connection. {port}, or try again in a moment.");
-    if has(&["dns", "lookup", "resolve", "no such host", "not known"]) {
+    if raw == UNASKED {
+        format!(
+            "{shown} did not check who you are, so somebody may be in between. You were not \
+             joined. Try another network, or a wss:// address if the server has one."
+        )
+    } else if has(&["dns", "lookup", "resolve", "no such host", "not known"]) {
         format!("There is no server called {shown}. Check the spelling, and that you are online.")
     } else if has(&["url error", "uri", "invalid socket address", "http format"]) {
         format!(
@@ -690,7 +700,9 @@ pub fn version_refusal(server: u16, ours: u16) -> String {
 /// A player-facing explanation of a lost / failed connection (the raw reason goes to the log).
 pub fn friendly_reason(raw: &str) -> String {
     let r = raw.to_ascii_lowercase();
-    if r.contains("refused") || r.contains("unreachable") || r.contains("no route") {
+    if raw == UNASKED {
+        "The server did not check who you are: not joined, somebody may be in between".into()
+    } else if r.contains("refused") || r.contains("unreachable") || r.contains("no route") {
         "Can't reach the server (is it running? check the address and port)".into()
     } else if r.contains("dns") || r.contains("lookup") || r.contains("resolve") {
         "Unknown server address (check the spelling)".into()

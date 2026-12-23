@@ -153,7 +153,13 @@ pub struct View {
     /// The line over the list.
     pub count: String,
     pub rows: Vec<Row>,
+    /// Offer [`LOCK`]: we founded this world, it has no password, and we typed one to get in.
+    pub can_lock: bool,
 }
+
+/// What the button says that gives the world the password typed on joining. (By itself that only
+/// happens when the join founds the world: a server at another address could have led us here.)
+pub const LOCK: &str = "Set the password you typed";
 
 /// What a [`View`] is made of.
 pub struct Known<'a> {
@@ -167,7 +173,7 @@ pub struct Known<'a> {
     pub me: PublicId,
     pub my_id: Option<PlayerId>,
     pub my_name: &'a str,
-    /// We typed a password to get in.
+    /// We typed a password to get in (one a server takes).
     pub typed_password: bool,
     pub now: u64,
     pub tz: i64,
@@ -192,6 +198,7 @@ pub fn view(k: &Known) -> View {
     let rows = rows(k, players);
     let here = rows.iter().filter(|r| r.here).count();
     View {
+        can_lock: kept && !locked && k.typed_password && k.page.is_some_and(|p| p.founder),
         title: format!("World '{}'", k.code),
         state: k.info.state,
         about: about(k.info.state),
@@ -456,6 +463,27 @@ mod tests {
         assert_eq!(v.count, "4 players belong here, 3 here now");
         assert_eq!(v.notes, "Since 3 March 2026  -  Has a password");
         assert_eq!(v.rows[3].detail, "Combat 7  -  Lampwright");
+    }
+
+    #[test]
+    fn only_a_founder_who_typed_a_password_is_offered_to_set_it() {
+        for n in 0..32u8 {
+            let has = |bit: u8| n & (1 << bit) != 0;
+            let page = WorldPage {
+                founder: has(0),
+                locked: has(1),
+                ..Default::default()
+            };
+            let state = if has(3) {
+                StoreState::Kept
+            } else {
+                StoreState::Off
+            };
+            let mut k = base(state, has(4).then_some(&page), vec![]);
+            k.typed_password = has(2);
+            let want = has(0) && !has(1) && has(2) && has(3) && has(4);
+            assert_eq!(view(&k).can_lock, want, "{n:05b}");
+        }
     }
 
     #[test]

@@ -13,7 +13,7 @@ use crate::market::{ChestLine, MarketNews, MarketView};
 use crate::secure::HostProof;
 use crate::store::{
     Delivery, Held, Identity, Place, Proof, PublicId, StoreAnswer, StoreInfo, StoreReq, WorldPage,
-    ZoneMemo,
+    WorldPassword, ZoneMemo,
 };
 
 /// Server-assigned player id, unique for the lifetime of the server process.
@@ -939,6 +939,11 @@ pub enum ClientMsg {
     /// Who did what at the friends' chest: answered with `ServerMsg::ChestLog`. (Its contents:
     /// `StoreLook` at [`crate::market::chest`]; who watches those also gets the log on every change.)
     ChestLook,
+    // ---- After protocol v25 ----
+    /// Gives this world, which its founder (the sender) made without one, a password. Not in the
+    /// `Hello`: that says what was typed for the server at that address, which may have led us on
+    /// to this one. Answered with a new `ServerMsg::WorldPage`.
+    LockWorld { password: WorldPassword },
 }
 
 /// Server → client.

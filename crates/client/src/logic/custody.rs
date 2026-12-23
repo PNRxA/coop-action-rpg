@@ -90,12 +90,10 @@ impl Here {
         self.proven.filter(|_| self.info.works())
     }
 
-    /// Whether something recorded for (`world`, `key`) belongs here.
-    fn is(&self, world: u64, key: Option<HostPublic>) -> bool {
-        self.proven.is_some_and(|p| match key {
-            Some(k) => k == p.world,
-            None => world == self.info.world_id,
-        })
+    /// Whether something recorded for the world with this key belongs here. (What has none yet
+    /// belongs nowhere before [`bind`].)
+    fn is(&self, key: Option<HostPublic>) -> bool {
+        key.is_some() && key == self.proven.map(|p| p.world)
     }
 }
 
@@ -112,43 +110,14 @@ pub struct Custody {
     pub owed: Vec<Item>,
 }
 
-/// A delivery in this save. (Before there were keys: a pair of the two numbers.)
+/// A delivery in this save.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(from = "SavedForm")]
 pub struct Saved {
     pub world: u64,
     pub id: u64,
+    /// `None`: saved before there were keys.
+    #[serde(default)]
     pub world_key: Option<HostPublic>,
-}
-
-#[derive(Deserialize)]
-#[serde(untagged)]
-enum SavedForm {
-    Old(u64, u64),
-    New {
-        world: u64,
-        id: u64,
-        #[serde(default)]
-        world_key: Option<HostPublic>,
-    },
-}
-
-impl From<SavedForm> for Saved {
-    fn from(s: SavedForm) -> Self {
-        let (world, id, world_key) = match s {
-            SavedForm::Old(world, id) => (world, id, None),
-            SavedForm::New {
-                world,
-                id,
-                world_key,
-            } => (world, id, world_key),
-        };
-        Self {
-            world,
-            id,
-            world_key,
-        }
-    }
 }
 
 /// One unanswered request.
@@ -222,7 +191,7 @@ pub fn unpack(goods: &Goods) -> Vec<Item> {
 /// handed over with it, and what it asked for comes without it, or stays where it is.)
 fn room(c: &Character, here: &Here) -> Option<Option<usize>> {
     let open = &c.coop.custody.open;
-    let mine = |o: &Open| here.is(o.world, o.world_key);
+    let mine = |o: &Open| here.is(o.world_key);
     if open.iter().filter(|o| mine(o)).count() >= MAX_OPEN {
         return None;
     }
@@ -294,17 +263,19 @@ pub fn ask(
     Ok(req)
 }
 
-/// Before anything is sent to this world: what was recorded for this world before there were keys
-/// belongs to its key from now on. (Whoever shows the world's number first gets it: an old entry
-/// says no more. It happens once.) Returns whether anything changed; save.
-pub fn bind(c: &mut Character, here: &Here) -> bool {
-    let Some(keys) = here.works() else {
+/// On joining, before anything else: what was recorded for this world before there were keys
+/// belongs to its key from now on. Such an entry names its world only by the number, and a request
+/// by the code too: whoever shows them first gets it. It happens once. Returns whether anything
+/// changed; save some time (until then it is only found again).
+pub fn bind(c: &mut Character, here: &Here, code: &str) -> bool {
+    let Some(keys) = here.proven else {
         return false;
     };
     let mut any = false;
     let custody = &mut c.coop.custody;
     for o in &mut custody.open {
-        if o.world_key.is_none() && o.world == here.info.world_id {
+        let named = o.world == here.info.world_id && (o.code.is_empty() || o.code == code);
+        if o.world_key.is_none() && named {
             o.world_key = Some(keys.world);
             o.server_key = Some(keys.server);
             any = true;
@@ -328,7 +299,7 @@ pub fn unanswered(c: &Character, here: &Here) -> Vec<StoreReq> {
         .custody
         .open
         .iter()
-        .filter(|o| here.is(o.world, o.world_key))
+        .filter(|o| here.is(o.world_key))
         .map(|o| o.req.clone())
         .collect()
 }
@@ -349,7 +320,10 @@ pub fn abandon_lost(c: &mut Character, here: &Here, code: &str) -> usize {
                 Some(k) => k == keys.server,
                 None => o.server != 0 && o.server == here.info.server_id,
             };
-            same_server && o.code == code && !here.is(o.world, o.world_key)
+            // (An old request may name this very world by its number: not lost then.)
+            let this =
+                here.is(o.world_key) || o.world_key.is_none() && o.world == here.info.world_id;
+            same_server && o.code == code && !this
         });
     c.coop.custody.open = open;
     for o in &lost {
@@ -385,7 +359,7 @@ pub fn settle_owed(c: &mut Character) -> bool {
 /// The server's final word on request `id`. If refused, what was given is back in the character.
 /// Returns the finished request (`None`: it was finished before, or it is another world's); save.
 pub fn on_answer(c: &mut Character, here: &Here, id: u64, answer: &StoreAnswer) -> Option<Open> {
-    let mine = |o: &Open| o.req.id == id && here.is(o.world, o.world_key);
+    let mine = |o: &Open| o.req.id == id && here.is(o.world_key);
     let i = c.coop.custody.open.iter().position(mine)?;
     let o = c.coop.custody.open.remove(i);
     if matches!(answer, StoreAnswer::Refused(_)) {
@@ -415,7 +389,7 @@ pub fn next_parcel(c: &Character, here: &Here, parcels: &[Held], behind: bool) -
             .custody
             .open
             .iter()
-            .filter(|o| here.is(o.world, o.world_key))
+            .filter(|o| here.is(o.world_key))
             .any(|o| matches!(o.req.op, StoreOp::Take { held, .. } if held == h.id));
         if asked {
             continue;
@@ -480,7 +454,7 @@ pub fn receive(c: &mut Character, here: &Here, d: &Delivery) -> Receive {
     let Some(keys) = here.proven else {
         return Receive::Unproven;
     };
-    let known = |s: &Saved| s.id == d.id && here.is(s.world, s.world_key);
+    let known = |s: &Saved| s.id == d.id && here.is(s.world_key);
     if c.coop.custody.saved.iter().any(known) {
         return Receive::Again;
     }
@@ -534,7 +508,7 @@ pub fn unforgotten(c: &Character, here: &Here) -> Vec<u64> {
     let saved = &c.coop.custody.saved;
     saved
         .iter()
-        .filter(|s| here.is(s.world, s.world_key))
+        .filter(|s| here.is(s.world_key))
         .map(|s| s.id)
         .collect()
 }
@@ -544,7 +518,7 @@ pub fn forget(c: &mut Character, here: &Here, ids: &[u64]) {
     c.coop
         .custody
         .saved
-        .retain(|s| !here.is(s.world, s.world_key) || !ids.contains(&s.id));
+        .retain(|s| !here.is(s.world_key) || !ids.contains(&s.id));
 }
 
 #[cfg(test)]

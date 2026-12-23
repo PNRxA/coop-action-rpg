@@ -327,6 +327,24 @@ fn encode_server(msg: &ServerMsg) -> Option<Vec<u8>> {
     }
 }
 
+/// One password is hashed at a time.
+static HASHING: tokio::sync::Semaphore = tokio::sync::Semaphore::const_new(1);
+
+/// `ClientMsg::LockWorld`.
+async fn lock_world(hub: &Hub, world: &str, id: PlayerId, password: String) -> anyhow::Result<()> {
+    let stored = if hub.may_lock(world, id)
+        && (1..=store::password::MAX_LEN).contains(&password.len())
+    {
+        let _one_at_a_time = HASHING.acquire().await;
+        let hashed = tokio::task::spawn_blocking(move || store::password::Stored::new(&password));
+        Some(hashed.await?)
+    } else {
+        None
+    };
+    hub.lock_world(world, id, stored);
+    Ok(())
+}
+
 /// Says why, and closes. (`seal`: once the handshake is through, this has a tag too.)
 async fn reject<T>(
     sink: &mut (impl futures_util::Sink<Message, Error = tokio_tungstenite::tungstenite::Error> + Unpin),
@@ -486,7 +504,6 @@ async fn greet(
         let (checked, new_password) = if wanted.is_none() && password.is_none() {
             (Ok(None), None)
         } else {
-            static HASHING: tokio::sync::Semaphore = tokio::sync::Semaphore::const_new(1);
             let _one_at_a_time = HASHING.acquire().await;
             let password = password.clone().filter(|_| hub.keeps());
             tokio::task::spawn_blocking(move || match (wanted, password) {
@@ -684,6 +701,9 @@ async fn handle_connection(
                         bytes = bytes.len(),
                         "event too large; not passed on"
                     );
+                }
+                ClientMsg::LockWorld { password } => {
+                    lock_world(&hub, &world, id, password.0).await?;
                 }
                 other => players = hub.handle(&world, id, other),
             }

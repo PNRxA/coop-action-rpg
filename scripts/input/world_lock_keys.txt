@@ -1,0 +1,23 @@
+# Smoke stage "world-page": the founder gives the world the password typed on joining, with keys.
+wait 6
+key Escape
+wait 0.5
+key Down
+wait 0.2
+key Down
+wait 0.2
+key Enter
+wait 2
+check world_lock_keys
+shot world_lock
+key Up
+wait 0.4
+focus
+key Enter
+wait 1.5
+focus
+key Escape
+wait 0.5
+state after
+log done
+quit

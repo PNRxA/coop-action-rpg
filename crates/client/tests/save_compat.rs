@@ -19,6 +19,10 @@ const COMMITS: [&str; 6] = [
     "074fdc8", "b1f64e6", "2ceb930", "0190feb", "a836e30", "4d460b1",
 ];
 
+/// The version a character is saved with. (All of [`COMMITS`] wrote 5; 6 came with the keys of
+/// worlds, `coop.custody`, and only with them.)
+const SAVED_AS: u32 = 6;
+
 /// The first of them that keeps companions' bonds, names and looks.
 const BONDS: &str = "4d460b1";
 
@@ -120,7 +124,10 @@ fn every_golden_character_loads_without_loss() {
         );
         let new = ch.to_json();
         let mut out = Vec::new();
-        lost(&json(&old), &json(&new), "", &mut out);
+        assert_eq!(json(&new)["version"], SAVED_AS, "{c}");
+        let mut old = json(&old);
+        old["version"] = SAVED_AS.into();
+        lost(&old, &json(&new), "", &mut out);
         assert!(
             out.is_empty(),
             "{c}: character lost data:\n{}",
@@ -156,10 +163,7 @@ fn ranged_weapons_and_skills_round_trip() {
             let look = Item::new(def, 1).def().unwrap().visual.unwrap();
             ch.owned_looks.insert(look);
             let text = ch.to_json();
-            assert_eq!(
-                json(&text)["version"],
-                json(&read(commit, "character.json"))["version"]
-            );
+            assert_eq!(json(&text)["version"], SAVED_AS);
             let back = Character::from_json(&text).unwrap();
             assert_eq!(back, ch, "{commit}: {skill}");
             assert_eq!(back.wielded(), Some(class));
@@ -200,10 +204,7 @@ fn focuses_and_magic_skills_round_trip() {
             let look = Item::new(def, 1).def().unwrap().visual.unwrap();
             ch.owned_looks.insert(look);
             let text = ch.to_json();
-            assert_eq!(
-                json(&text)["version"],
-                json(&read(commit, "character.json"))["version"]
-            );
+            assert_eq!(json(&text)["version"], SAVED_AS);
             let back = Character::from_json(&text).unwrap();
             assert_eq!(back, ch, "{commit}: {skill}");
             assert_eq!(back.wielded(), Some(class));
@@ -592,12 +593,9 @@ fn challenges_default_and_round_trip() {
         }
         assert_eq!(a3, a2, "{c}: paid twice");
         assert_eq!(old, ch, "{c}");
-        // The version stays: an older game still opens both files.
-        for (new, old) in [
-            (ch.to_json(), "character.json"),
-            (a.to_json(), "account.json"),
-        ] {
-            assert_eq!(json(&new)["version"], json(&read(c, old))["version"], "{c}");
-        }
+        // This raised neither version.
+        assert_eq!(json(&ch.to_json())["version"], SAVED_AS, "{c}");
+        let old = json(&read(c, "account.json"));
+        assert_eq!(json(&a.to_json())["version"], old["version"], "{c}");
     }
 }

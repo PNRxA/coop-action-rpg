@@ -78,6 +78,10 @@ With `--no-store` nothing is: a world is gone when its last player leaves.
 | A host passes its guest's `Hello` on to another server | refused if it changed anything; if not, the guest is there over a detour, and the host can only listen, wait or hang up |
 | A server shows another world's `world_id` | another key: another world. What is under way to the real one is not sent, answered, given back or forgotten there |
 | A server says that it keeps the world and proves nothing, or wrongly | the game goes on without custody (as on a server that keeps nothing), and says so once |
+| A server doesn't ask who we are although we said so (somebody on the way took our key out of the `Hello`) | not joined, with a sentence that somebody may be in between |
+| A host passes on a founder's `Hello` with a password typed for the host | sets nothing: only the join that founds a world gives it a password. Later its founder does so on the World page (`ClientMsg::LockWorld`) |
+| A world's folder is copied and runs on two servers | both prove that they are this world, with one key. What was under way to one can be answered by the other, so something may exist twice, or be missing in one of them |
+| Hosts of worlds with the same code compare notes | they see the same `PublicId` for the same player (the key is made from the code, not from the server), so they can tell that it is the same person. It opens nothing |
 
 What a hostile server, or somebody on the way, **can** still do:
 
@@ -87,8 +91,8 @@ What a hostile server, or somebody on the way, **can** still do:
   whoever answers there.
 - In its own world a server says what it likes, and doesn't have to keep what it is given.
 - Requests and deliveries saved **before there were keys** name their world only by its number. They go to the
-  first server that shows this number and proves any key, and belong to that key from then on. This gap
-  closes for each world with the first visit.
+  first server that shows this number (and for a request the same code) and proves any key, and belong to that key from
+  then on. This gap closes for each world with the first visit.
 - Whoever has a copy of a world's folder has its key, and can pass for it. The host of a world should give its folder
   only to who may be its host.
 
@@ -189,7 +193,8 @@ The World page (pause menu, Party window; `logic/world_page.rs`) says in words w
 is, since when the world exists, whether it has a password, and lists `WorldPage::players`; who is
 here now comes from the party. It asks (`AskWorld`) when it opens, when somebody comes or goes, and
 every 10 s. On joining, only `Trouble`, `Full` and `Unreadable` are worth a line in the feed. The
-password is typed after the code (`code#password`) and kept with it in the player's settings, as plain
+password is typed after the code (`code#password`). Only the join that makes the world sets it. If its founder typed
+one later and the world has none, the page offers "Set the password you typed". It is kept with it in the player's settings, as plain
 text; Reconnect sends it again (`Session::world_typed`). Smoke stage: `world-page`.
 
 ### Building on it
@@ -219,7 +224,7 @@ text; Reconnect sends it again (`Session::world_typed`). Smoke stage: `world-pag
 <data>/worlds/w-<code>/rooms/<player>.json  one lodging
 ```
 
-- JSON: `{"format": 1, "data": {...}}`. Missing fields take defaults, so adding one needs no new
+- JSON: `{"format": 2, "data": {...}}` (zones and rooms: 1). Missing fields take defaults, so adding one needs no new
   format; a change of meaning does, with a step in `migrate` (`store/mod.rs`). A file of a newer format is
   left alone and its world is played but not kept.
 - `server.json` and `core.json` hold private keys: on Unix only the server's user can read them (0600). Neither

@@ -59,10 +59,17 @@
 //! - The server reads the version before anything else; a refusal for it, or for the binding, comes
 //!   instead of step 2 and has no tag. So does whatever a client without a key gets: it joins
 //!   without steps 2 to 4, without tags, as nobody in particular.
-//! - A `key` with `session` all zero is refused. A signature is checked with `verify_strict`.
-//! - A client that sent a key and is answered without step 2 goes on without tags, and takes the
-//!   server as proving nothing whatever its `Welcome` says ([`checked`]): nothing in custody there.
-//! - The same if a signature in the `Welcome` is wrong.
+//! - A `key` with `session` all zero is refused (no tag: instead of step 2). A signature is checked
+//!   with `verify_strict`; the refusal of a wrong one has a tag. Only for an Xc that makes Z all
+//!   zero is there a refusal after step 3 without one: there is no key to make it with, and no
+//!   honest client sends such an Xc.
+//! - A client that sent a key takes only `Prove` or `Rejected` for frame 2, and ends the connection
+//!   after a `Rejected`. Anything else ends it at once: somebody between the two could have taken
+//!   the key out of the `Hello`, and all the rest would go on without tags.
+//! - If a signature in the (tagged) `Welcome` is missing or wrong, the client plays there but takes the server
+//!   as proving nothing ([`checked`]): nothing goes into its custody.
+//! - What a password typed for one server can do at another: a `Hello` passed on unchanged reaches
+//!   it as it is. So a server only compares it, or gives it to the world this very join founds.
 //! - [`Binding`] says how the player reached the server. The server compares it with what the
 //!   listener it came in by expects, never the other way round. It is part of frame 1, so it is in
 //!   T and under all three signatures.
@@ -283,7 +290,7 @@ impl HostProof {
 }
 
 /// What a client may believe of a message: a `Welcome` keeps its proof only if it holds for this
-/// connection (`None`: the server never asked for ours).
+/// connection (`None`: we joined without a key, so there is nothing it could hold for).
 pub fn checked(mut msg: ServerMsg, t: Option<&Transcript>) -> ServerMsg {
     if let ServerMsg::Welcome(w) = &mut msg {
         w.proof = (w.proof.take()).filter(|p| t.is_some_and(|t| p.holds(t)));

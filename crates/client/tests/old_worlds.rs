@@ -90,7 +90,7 @@ async fn visit(addr: &str, key: PlayerKey, c: &mut Character) -> (Welcome, Here,
             if let ServerMsg::Welcome(w) = msg {
                 let (here, unproven) = Here::new(w.store, w.proof.as_deref(), true);
                 assert!(!unproven);
-                custody::bind(c, &here);
+                custody::bind(c, &here, "home");
                 assert_eq!(custody::abandon_lost(c, &here, "home"), 0);
                 for r in custody::unanswered(c, &here) {
                     net.send(ClientMsg::Store(r));
@@ -155,6 +155,9 @@ async fn what_v23_and_v24_left_goes_on() {
         let (key, found) = identity::load_or_make(&dir.join("player_key.json")).unwrap();
         assert_eq!(found, Found::Kept, "{v}");
         let mut c = Character::from_json(&read("character.json")).unwrap();
+        // The same for the character: it is too new for the game that wrote this (version 5).
+        assert_eq!(Character::save_version_of(&read("character.json")), Some(5));
+        assert_eq!(Character::save_version_of(&c.to_json()), Some(6));
         assert_eq!(
             (c.coop.custody.open.len(), c.coop.custody.saved.len()),
             (4, 1)
@@ -182,6 +185,10 @@ async fn what_v23_and_v24_left_goes_on() {
         };
         settled(&c, &chest);
         s.stop().await;
+        // (An older server that finds these says that they are from a newer one, and leaves them.)
+        for f in [core, "data/server.json"] {
+            assert!(read(f).starts_with("{\"format\":2,"), "{v}: {f}");
+        }
         // It has its key now, and keeps it; a restart changes nothing more.
         assert!(read(core).contains("\"key\"") && read("data/server.json").contains("secret"));
         let props = "data/worlds/w-home/zones/z-hub.json";

@@ -35,8 +35,8 @@ address; there are no accounts.
   `--plain-relay` (`COOP_PLAIN_RELAY`) turns that off for comparisons.
 - **Security:** the server trusts clients (it is a relay, not a referee). Anyone who knows the
   address and a world code can join that world, unless it has a password: whoever makes a world
-  sets one by joining as `code#password`, the first time or later (not for `public`, the world of
-  those who name none). That is the first player with a key to enter it, not the host of the
+  sets one by joining as `code#password` the first time. Later they join in the same way, open **World** in the pause
+  menu and choose "Set the password you typed" (not for `public`, the world of those who name none). That is the first player with a key to enter it, not the host of the
   server: enter a new world yourself before you give its code away. Players are recognised
   by a private key that never leaves their machine. A world's password does travel: use `wss://`
   (section 3) on the internet if you set one.
@@ -80,7 +80,8 @@ The server keeps the version before the current one (`.prev`) and up to three ol
 (`.1` to `.3`, at least an hour apart) of every file, and uses them by itself if a file can't be
 read; the bad one is renamed `.broken-...` and kept. If no version of a world's `core.json` can be read,
 that world is played but not kept until you put a good copy there or move the folder away. Files from a
-newer server are left alone in the same way, so don't go back to an older version.
+newer server are left alone in the same way, so don't go back to an older version: one from before
+worlds had keys doesn't start on a folder that has them.
 
 **When the disk is full** everybody plays on. Players are told that the world isn't saved at the
 moment, trades and chests wait, and the server writes everything as soon as there is room.

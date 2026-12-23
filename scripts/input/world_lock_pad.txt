@@ -1,0 +1,22 @@
+# Smoke stage "world-page": the same as world_lock_keys.txt with a gamepad.
+wait 6
+pad 6
+wait 0.5
+pad 12
+wait 0.2
+pad 12
+wait 0.2
+pad 0
+wait 2
+check world_lock_pad
+pad 11
+wait 0.4
+focus
+pad 0
+wait 1.5
+focus
+pad 1
+wait 0.5
+state after
+log done
+quit

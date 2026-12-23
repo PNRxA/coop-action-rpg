@@ -393,8 +393,8 @@ fn a_core_survives_its_file() {
         Parsed::Ok(_)
     ));
     assert!(matches!(
-        from_json::<Core>(br#"{"format":2,"data":[]}"#),
-        Parsed::Newer(2)
+        from_json::<Core>(br#"{"format":3,"data":[]}"#),
+        Parsed::Newer(3)
     ));
 }
 

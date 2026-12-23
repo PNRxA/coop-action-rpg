@@ -264,6 +264,15 @@ impl World {
         }
     }
 
+    /// See [`Hub::may_lock`].
+    fn lockable_by(&mut self, world_code: &str, id: PlayerId) -> bool {
+        let who = self.members.get(&id).map(|m| m.who.player);
+        let Some(k) = self.kept() else { return false };
+        world_code != coop_protocol::DEFAULT_WORLD
+            && k.core.password.is_none()
+            && who.is_some_and(|w| !w.is_none() && w == k.core.founder)
+    }
+
     fn kept(&mut self) -> Option<&mut Kept> {
         match &mut self.keeping {
             Keeping::Kept(k) => Some(k),
@@ -895,6 +904,7 @@ impl Hub {
             {
                 let core = Arc::make_mut(&mut k.core);
                 let now = store::now();
+                let nobodys = core.founder.is_none();
                 let known =
                     core.player_joins(me.player, hash, &who.name, &who.appearance, now, |p| {
                         online.contains(&p)
@@ -902,6 +912,10 @@ impl Hub {
                 if !known {
                     who_here = Who::default();
                 } else if core.password.is_none()
+                    // (Only now that it is founded. Later the same `Hello` may have been meant for
+                    // another server that passes it on, and lock the founder's friends out:
+                    // `ClientMsg::LockWorld` is the way then.)
+                    && nobodys
                     && core.founder == me.player
                     // (Where everybody lands who names no world: nobody's to lock.)
                     && world_code != coop_protocol::DEFAULT_WORLD
@@ -1293,6 +1307,8 @@ impl Hub {
                     world.send_chest_log(Some(from));
                 }
             }
+            // (`lock_world`: the password has to be hashed first, away from this lock.)
+            ClientMsg::LockWorld { .. } => {}
             ClientMsg::Hello { .. } | ClientMsg::Proof(_) | ClientMsg::Leave => {}
         }
     }
@@ -1467,6 +1483,39 @@ impl Hub {
         }
     }
 
+    /// Whether `id` may give the world a password now: they founded it, and it has none.
+    /// (Where everybody lands who names no world: nobody's to lock.)
+    pub(crate) fn may_lock(&self, world_code: &str, id: PlayerId) -> bool {
+        self.with_worlds(|worlds| {
+            worlds
+                .get_mut(world_code)
+                .is_some_and(|w| w.lockable_by(world_code, id))
+        })
+    }
+
+    /// The world's founder gives it a password. Whether or not that happened, they get a new page.
+    pub(crate) fn lock_world(
+        &self,
+        world_code: &str,
+        id: PlayerId,
+        password: Option<store::password::Stored>,
+    ) {
+        self.with_worlds(|worlds| {
+            let Some(world) = worlds.get_mut(world_code) else {
+                return;
+            };
+            if password.is_some()
+                && world.lockable_by(world_code, id)
+                && let Some(k) = world.kept()
+            {
+                Arc::make_mut(&mut k.core).password = password;
+                world.keep_core(self.store(), world_code, Vec::new());
+                info!(world = world_code, player = id.0, "locked by its founder");
+            }
+            self.world_page(world, id);
+        });
+    }
+
     fn world_page(&self, world: &mut World, from: PlayerId) {
         let online: HashSet<PublicId> = world.members.values().map(|m| m.who.player).collect();
         let store = self.store_info(world);
@@ -1476,9 +1525,13 @@ impl Hub {
         if !m.may_ask() {
             return;
         }
-        let outbox = m.outbox.clone();
-        let (mut players, locked) = match world.kept() {
-            Some(k) => (k.core.known(), k.core.password.is_some()),
+        let (outbox, me) = (m.outbox.clone(), m.who.player);
+        let (mut players, locked, founder) = match world.kept() {
+            Some(k) => (
+                k.core.known(),
+                k.core.password.is_some(),
+                !me.is_none() && k.core.founder == me,
+            ),
             None => Default::default(),
         };
         for p in &mut players {
@@ -1496,6 +1549,7 @@ impl Hub {
             store,
             players,
             locked,
+            founder,
         };
         if let Some(b) = frame(&ServerMsg::WorldPage(page)) {
             outbox.push_view(View::WorldPage, b);

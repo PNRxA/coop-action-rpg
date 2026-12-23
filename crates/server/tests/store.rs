@@ -876,6 +876,24 @@ async fn a_password_keeps_strangers_out() {
         .unwrap();
     Client::try_join(&s.addr, public("")).await.ok().unwrap();
     s.stop().await;
+    // In a world that is there already, typing one sets none.
+    let s = Server::start(Some(&dir.0)).await;
+    for pw in ["", "late"] {
+        let mut a = Client::try_join(&s.addr, hello("X", "open", who(1, pw)))
+            .await
+            .ok()
+            .unwrap();
+        let page = a.page().await;
+        assert_eq!((page.locked, page.founder), (false, true));
+        // `public` is nobody's to lock, not even by who came first.
+        let mut a = Client::try_join(&s.addr, public("")).await.ok().unwrap();
+        a.send(ClientMsg::LockWorld {
+            password: WorldPassword("mine".into()),
+        })
+        .await;
+        assert!(!a.page().await.locked);
+    }
+    s.stop().await;
     // Nothing on the disk tells a key or the password.
     let mut text = String::new();
     read_all(&dir.0, &mut text);
@@ -1206,6 +1224,32 @@ async fn a_world_without_a_key_gets_the_same_one_every_time() {
         assert_eq!(keys(&Client::join(&s, 1).await), first);
         s.stop().await;
     }
+}
+
+/// A server from before there were keys would drop them when it writes, and every world would
+/// turn into another one. It reads the number first, and leaves alone what is newer than itself.
+#[tokio::test]
+async fn an_older_server_leaves_the_keys_alone() {
+    let dir = Dir::new("rollback");
+    let s = Server::start(Some(&dir.0)).await;
+    Client::join(&s, 1).await.enter("cave").await;
+    s.stop().await;
+    let format = |f: &str| {
+        let text = std::fs::read(dir.0.join(f)).unwrap();
+        let v: serde_json::Value = serde_json::from_slice(&text).unwrap();
+        v["format"].as_u64().unwrap()
+    };
+    // (Those servers know 1.)
+    assert_eq!(format("server.json"), 2);
+    assert_eq!(format("worlds/w-w/core.json"), 2);
+    // The same rule in this one: a number it doesn't know, and it neither starts nor writes.
+    let path = dir.0.join("server.json");
+    let newer = std::fs::read_to_string(&path)
+        .unwrap()
+        .replace("\"format\":2", "\"format\":3");
+    std::fs::write(&path, &newer).unwrap();
+    assert!(Store::open(Config::new(&dir.0)).is_err());
+    assert_eq!(std::fs::read_to_string(&path).unwrap(), newer);
 }
 
 /// A client of another version may end its `Hello` earlier or later than ours: it is told all

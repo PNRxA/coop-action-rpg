@@ -79,6 +79,70 @@ mod tests {
         );
     }
 
+    /// What two builds must agree on byte for byte before either can say anything: the frames of
+    /// the handshake (`secure.rs`). If this hash changes, so must [`PROTOCOL_VERSION`], or an
+    /// older build meets a handshake it can't follow instead of the sentence who has to update.
+    /// **The number and the hash below change together, and only together.**
+    #[test]
+    fn the_handshake_changes_only_with_the_version() {
+        use sha2::Digest;
+        const PINNED: (u16, &str) = (
+            25,
+            "7460bdf307c343afb47c54a627fe7c80765b22e58899373e8d68a6ac8c285ae0",
+        );
+        let key = PlayerKey([3; 32]);
+        let t = Transcript::of(b"hello", b"prove");
+        let mut frames = sha2::Sha256::new();
+        for f in [
+            encode(&ClientMsg::Hello {
+                version: 1,
+                name: "Ada".into(),
+                world: "public".into(),
+                appearance: Appearance::default(),
+                who: Identity {
+                    key: Some(key.public()),
+                    character: 9,
+                    password: WorldPassword("pw".into()),
+                    session: [4; 32],
+                    binding: Binding {
+                        kind: Binding::JOIN_CODE,
+                        bytes: vec![1, 2],
+                    },
+                },
+            }),
+            encode(&ServerMsg::Prove {
+                nonce: [9; 32],
+                session: [8; 32],
+            }),
+            encode(&ClientMsg::Proof(key.prove(&t))),
+            encode(&ServerMsg::Welcome(Welcome {
+                your_id: PlayerId(3),
+                world: "w".into(),
+                authority: PlayerId(2),
+                players: vec![],
+                entities: vec![],
+                server_time: 1_766_300_000,
+                store: StoreInfo {
+                    state: StoreState::Kept,
+                    world_id: 1,
+                    server_id: 2,
+                    since: 3,
+                },
+                who: PublicId(77),
+                proof: Some(Box::new(HostProof {
+                    server: HostKey([1; 32]).sign(secure::Role::Server, &t),
+                    world: Some(HostKey([2; 32]).sign(secure::Role::World, &t)),
+                })),
+            })),
+        ] {
+            let f = f.unwrap();
+            frames.update((f.len() as u64).to_le_bytes());
+            frames.update(f);
+        }
+        let hash = secure::to_hex(&frames.finalize().into());
+        assert_eq!((PROTOCOL_VERSION, hash.as_str()), PINNED);
+    }
+
     fn sample_state() -> PlayerState {
         PlayerState {
             pos: [12.5, -3.0],
@@ -375,6 +439,9 @@ mod tests {
         roundtrip(ClientMsg::KeepLodging(full_layout()));
         roundtrip(ClientMsg::KnockStored { owner: PublicId(9) });
         roundtrip(ClientMsg::AskWorld);
+        roundtrip(ClientMsg::LockWorld {
+            password: WorldPassword("pw".into()),
+        });
         roundtrip(ClientMsg::Proof(
             PlayerKey([3; 32]).prove(&Transcript::of(&[9; 32], b"w")),
         ));

@@ -145,6 +145,8 @@ with a picture (`Icon::Picture`) shows it small in the list and large over the d
 menu and the last row of the Party window (closing it leads back there). Its list has seven row
 controls and writes other players into them when it scrolls. Names are strangers' text: every label of
 a row sits in a clipping box, since letters our font hasn't come from a system font and are taller.
+A founder who typed a password for a world that has none gets a button "Set the password you typed" in a row
+over the list (one row shorter then): Up from Close leads to it, once the list stands at its top.
 What was typed as the world (`code#password`) is shown only in its field; everything else, logs too,
 uses `Session::world_code`.
 

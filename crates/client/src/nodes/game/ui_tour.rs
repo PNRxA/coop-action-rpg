@@ -629,7 +629,7 @@ fn only(steps: Vec<Step>, names: &str) -> Vec<Step> {
 
 fn world_page(g: &mut Game, state: StoreState, last: bool) {
     close_all(g);
-    with_session(g, |g, s| g.world_page_tour(s, state, last));
+    with_session(g, |g, s| g.world_page_tour(s, state, last, false));
 }
 
 fn steps() -> Vec<Step> {
@@ -1028,11 +1028,18 @@ fn steps() -> Vec<Step> {
                 with_full_world(s, |s| g.party_window_open(s));
             });
         }),
-        // The World page: a kept world with many players (its start, its end), one that isn't
+        // The World page: a kept world with many players (its start, its end), our own without a password, one that isn't
         // kept, and everything else a server may say.
         ("world_kept", 90, |g| world_page(g, StoreState::Kept, false)),
         ("world_kept_end", 90, |g| {
             world_page(g, StoreState::Kept, true)
+        }),
+        // Our own, still without the password we typed.
+        ("world_open", 90, |g| {
+            close_all(g);
+            with_session(g, |g, s| {
+                g.world_page_tour(s, StoreState::Kept, false, true)
+            });
         }),
         ("world_not_kept", 30, |g| {
             world_page(g, StoreState::Off, false)

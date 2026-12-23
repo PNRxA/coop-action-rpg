@@ -166,7 +166,8 @@ pub struct Identity {
     pub key: Option<PlayerPublic>,
     /// The character played (random, made once per character and saved with it; 0 = none).
     pub character: u64,
-    /// The world's password, if the player typed one (`code#password`).
+    /// The world's password, if the player typed one (`code#password`). A world this very join
+    /// founds gets it; any other only compares.
     pub password: WorldPassword,
     // ---- The handshake that binds the connection (`secure.rs`) ----
     /// This client's key for this one connection (all zero: none; then no `key` either).
@@ -405,6 +406,8 @@ pub struct WorldPage {
     pub players: Vec<KnownPlayer>,
     /// The world has a password.
     pub locked: bool,
+    /// Whoever asked founded it and may give it one (`ClientMsg::LockWorld`).
+    pub founder: bool,
 }
 
 /// Whether `s` is usable as a tag, a shared container's or a memo's name.

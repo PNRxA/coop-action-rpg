@@ -36,7 +36,8 @@ game). The builds are not code-signed or notarised:
    address and code are remembered. **Solo** needs no server.
 4. A server normally keeps its worlds: they go on after everybody left. To lock one of your own, add
    a password to its code the first time you join it (`amber-moth-12#hush`); from then on everybody
-   types it like that. **World** in the pause menu says whether this world is kept, who belongs to it
+   types it like that. If you didn't, join your world with the password behind the code and choose "Set the password
+   you typed" under **World** in the pause menu; only whoever made the world can. **World** in the pause menu says whether this world is kept, who belongs to it
    and when they were last here.
 
 ## Your first weapon

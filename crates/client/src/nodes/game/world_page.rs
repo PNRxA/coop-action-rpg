@@ -13,6 +13,7 @@
 use coop_protocol::{
     Appearance, ClientMsg, KnownPlayer, PartyMember, PlayerId, PublicId, StoreState,
 };
+use godot::builtin::Side;
 use godot::classes::control::{FocusMode, LayoutPreset, MouseFilter, SizeFlags};
 use godot::classes::text_server::AutowrapMode;
 use godot::classes::{
@@ -35,7 +36,7 @@ const ROW_H: f32 = 26.0;
 /// Widths of a row's second line and of when somebody was here.
 const DETAIL_W: f32 = 238.0;
 const SEEN_W: f32 = 104.0;
-/// Rows on screen at once.
+/// Rows on screen at once; one less with the button to lock the world over them.
 const ROWS: usize = 7;
 const BAR_W: f32 = 8.0;
 /// Where a row's text begins beside its portrait, and the name over the second line.
@@ -66,6 +67,11 @@ pub(super) struct WorldWindow {
     about: Gd<Label>,
     notes: Gd<Label>,
     count: Gd<Label>,
+    /// "Set the password you typed", in a row of its own ([`View::can_lock`]).
+    lock: Gd<Button>,
+    /// It had the focus at the last look: the key that led here or away scrolls nothing.
+    on_lock: bool,
+    close: Gd<Button>,
     list: Gd<Control>,
     slots: Vec<Slot>,
     bar: Gd<VScrollBar>,
@@ -226,7 +232,8 @@ impl Game {
             me: s.store.who,
             my_id: s.my_id,
             my_name: &self.character.name,
-            typed_password: page::password_of(&s.world_typed).is_some(),
+            typed_password: page::password_of(&s.world_typed)
+                .is_some_and(|p| p.len() <= page::MAX_PASSWORD),
             now: super::econ::server_now(),
             tz: time_zone(),
         })
@@ -261,6 +268,16 @@ impl Game {
         col.add_child(&about);
         let notes = label(theme::FONT_SMALL, theme::COL_DIM);
         col.add_child(&notes);
+        let mut lock: Gd<Button> = ui::button(page::LOCK);
+        lock.set_h_size_flags(SizeFlags::SHRINK_BEGIN);
+        lock.set_visible(false);
+        lock.signals().pressed().connect_other(&gd, |g: &mut Self| {
+            if let Some(mut s) = g.session.take() {
+                g.world_page_lock(&mut s);
+                g.session = Some(s);
+            }
+        });
+        col.add_child(&lock);
         let count = label(theme::FONT_SMALL, theme::COL_ACCENT);
         col.add_child(&count);
 
@@ -308,6 +325,16 @@ impl Game {
         center.add_child(&panel);
         root.add_child(&center);
         s.coop.window_layer_add(&root);
+        // Up and down lead between the two buttons; the list has no focus of its own.
+        for (b, side, to) in [
+            (&mut lock.clone(), Side::BOTTOM, &close),
+            (&mut close.clone(), Side::TOP, &lock),
+        ] {
+            for own in [Side::LEFT, Side::RIGHT, Side::TOP, Side::BOTTOM] {
+                b.set_focus_neighbor(own, ".");
+            }
+            b.set_focus_neighbor(side, &to.get_path());
+        }
         close.call_deferred("grab_focus", &[]);
         let _ = crate::nodes::prefs::take_wheel();
         let mut w = WorldWindow {
@@ -316,6 +343,9 @@ impl Game {
             about,
             notes,
             count,
+            lock,
+            on_lock: false,
+            close,
             list,
             slots,
             bar,
@@ -352,6 +382,19 @@ impl Game {
             self.party_window_open(s);
         } else {
             audio::play(ev::INVENTORY_CLOSE);
+        }
+    }
+
+    /// The founder gives the world the password they typed on joining. The server answers with a
+    /// new page.
+    fn world_page_lock(&mut self, s: &mut Session) {
+        let Some(w) = &mut s.coop.world else { return };
+        let typed = page::password_of(&s.world_typed);
+        if let (false, true, Some(p)) = (w.made_up, w.view.can_lock, typed) {
+            // (Never the password itself.)
+            godot_print!("[world] asked to set the password");
+            let password = coop_protocol::WorldPassword(p.to_owned());
+            s.send(ClientMsg::LockWorld { password });
         }
     }
 
@@ -409,7 +452,7 @@ impl Game {
             self.world_page_back(s);
             return;
         }
-        let page = ROWS as i32;
+        let page = w.fit() as i32;
         let i = Input::singleton();
         let held = [
             ("ui_up", -1),
@@ -425,6 +468,11 @@ impl Game {
         .find(|(a, _)| i.is_action_pressed(*a))
         .map(|(_, by)| by);
         let mut by = crate::nodes::prefs::take_wheel();
+        let on_lock = w.lock.has_focus();
+        if std::mem::replace(&mut w.on_lock, on_lock) || on_lock {
+            // Up and down are the way to the button and back.
+            w.held = held.map(|d| (d, REPEAT_AFTER));
+        }
         match (held, &mut w.held) {
             (None, h) => *h = None,
             (Some(d), Some((was, t))) if d == *was => {
@@ -444,6 +492,7 @@ impl Game {
             w.scroll_to((w.top as i32).saturating_add(by).max(0) as usize);
             if w.top != was {
                 audio::play(ev::UI_MOVE);
+                w.link();
                 if speech::on() {
                     speech::choice(&w.rows_said());
                 }
@@ -465,7 +514,7 @@ impl Game {
         };
         if s.coop.world_test.sample {
             if up(&mut s.coop.world_test.open_in) {
-                self.world_page_tour(s, StoreState::Kept, false);
+                self.world_page_tour(s, StoreState::Kept, false, false);
                 godot_print!("[world] sample opened");
             }
         } else if s.my_id.is_some()
@@ -485,7 +534,14 @@ impl Game {
 
     /// The page with made-up content, for the UI tour: many players with the longest names there
     /// can be, or few in a world that isn't kept.
-    pub(super) fn world_page_tour(&mut self, s: &mut Session, state: StoreState, last: bool) {
+    /// `open`: our own world, without the password we typed.
+    pub(super) fn world_page_tour(
+        &mut self,
+        s: &mut Session,
+        state: StoreState,
+        last: bool,
+        open: bool,
+    ) {
         const NAMES: [&str; 6] = [
             "Bramblewick",
             "WWWWWWWWWWWWWWWWWWWWWWWW",
@@ -528,7 +584,8 @@ impl Game {
         let known = coop_protocol::WorldPage {
             store: info,
             players,
-            locked: kept,
+            locked: kept && !open,
+            founder: open,
         };
         let view = page::view(&page::Known {
             code: "sunken-lantern-of-the-hollow-042",
@@ -553,17 +610,41 @@ fn world_log(s: &Session) {
     let Some(w) = &s.coop.world else { return };
     let v = &w.view;
     godot_print!("[world] {:?}: {} | {}", v.state, v.count, v.notes);
+    if v.can_lock {
+        godot_print!("[world] offered: {}", page::LOCK);
+    }
     for r in v.rows.iter().take(8) {
         godot_print!("[world] row '{}': {} | {}", r.name, r.seen, r.detail);
     }
 }
 
 impl WorldWindow {
+    /// Rows that fit.
+    fn fit(&self) -> usize {
+        ROWS - usize::from(self.view.can_lock)
+    }
+
+    /// Up from Close leads to the button to lock the world, if it is there and the list isn't to
+    /// be scrolled up first.
+    fn link(&mut self) {
+        let to = if self.view.can_lock && self.top == 0 {
+            self.lock.get_path()
+        } else {
+            ".".into()
+        };
+        self.close.set_focus_neighbor(Side::TOP, &to);
+    }
+
     /// Shows `view`, at the same place of the list if it still has one.
     fn show(&mut self, view: View) {
         let news = self.view.title != view.title
             || self.view.about != view.about
-            || self.view.notes != view.notes;
+            || self.view.notes != view.notes
+            || self.view.can_lock != view.can_lock;
+        if self.view.can_lock && !view.can_lock && self.lock.has_focus() {
+            self.close.grab_focus();
+        }
+        self.lock.set_visible(view.can_lock);
         self.title.set_text(&view.title);
         self.about.set_text(view.about);
         let col = match view.state {
@@ -576,17 +657,18 @@ impl WorldWindow {
         self.count.set_text(&view.count);
         self.view = view;
         let n = self.view.rows.len();
-        let shown = n.clamp(1, ROWS);
+        let fit = self.fit();
+        let shown = n.clamp(1, fit);
         self.list
             .set_custom_minimum_size(Vector2::new(WIDTH - 10.0, shown as f32 * ROW_H));
-        let more = n > ROWS;
+        let more = n > fit;
         self.bar.set_visible(more);
         if more {
             self.bar
                 .set_position(Vector2::new(WIDTH - 10.0 - BAR_W, 0.0));
-            self.bar.set_size(Vector2::new(BAR_W, ROWS as f32 * ROW_H));
+            self.bar.set_size(Vector2::new(BAR_W, fit as f32 * ROW_H));
             self.bar.set_max(n as f64);
-            self.bar.set_page(ROWS as f64);
+            self.bar.set_page(fit as f64);
         }
         self.hint.set_text(&if more {
             hint_line(&[
@@ -598,9 +680,16 @@ impl WorldWindow {
             hint_line(&[("back", "close")])
         });
         self.scroll_to(self.top);
+        self.link();
         if news {
             let v = &self.view;
-            let all = [&v.title, v.about, &v.notes, &v.count];
+            let button = if v.can_lock {
+                "Up from Close: Set the password you typed"
+            } else {
+                ""
+            };
+            let all = [&v.title, v.about, &v.notes, button, &v.count];
+            let all: Vec<&str> = all.into_iter().filter(|t| !t.is_empty()).collect();
             speech::say_as(
                 "world",
                 &format!("{}. {}", all.join(". "), self.rows_said()),
@@ -611,20 +700,22 @@ impl WorldWindow {
 
     /// The rows in view for the voice (the list has no cursor).
     fn rows_said(&self) -> String {
-        (self.view.rows.iter().skip(self.top).take(ROWS))
+        (self.view.rows.iter().skip(self.top).take(self.fit()))
             .map(|r| format!("{}, {}, {}", r.name, r.detail, r.seen))
             .collect::<Vec<_>>()
             .join(". ")
     }
 
     fn scroll_to(&mut self, top: usize) {
-        self.top = top.min(self.view.rows.len().saturating_sub(ROWS));
+        self.top = top.min(self.view.rows.len().saturating_sub(self.fit()));
         // (Without its signal: the game is busy when this comes from its own tick.)
         self.bar.set_value_no_signal(self.top as f64);
         // (Where nothing is kept, nobody has a portrait: no empty column then.)
         let looks = self.view.rows.iter().any(|r| r.look.is_some());
+        let fit = self.fit();
         for (i, slot) in self.slots.iter_mut().enumerate() {
-            slot.show(self.view.rows.get(self.top + i), looks);
+            let row = self.view.rows.get(self.top + i).filter(|_| i < fit);
+            slot.show(row, looks);
         }
     }
 }

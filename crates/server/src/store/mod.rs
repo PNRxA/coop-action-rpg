@@ -34,9 +34,29 @@ use tracing::{error, info, warn};
 use self::core::Core;
 use self::disk::{Parsed, ReadError};
 
-/// Version of the files. A file of an older version is brought up to date on loading
-/// ([`migrate`]); one of a newer version is left alone.
-pub const FORMAT: u32 = 1;
+/// What is kept in a file, and the version of it. A file of an older version is brought up to
+/// date on loading ([`migrate`]); one of a newer version is left alone.
+///
+/// A new field with a default needs no new version, unless an older server that reads the file and
+/// writes it back would lose something for good by dropping the field.
+trait Record: Serialize + DeserializeOwned {
+    const FORMAT: u32;
+}
+
+/// 2: the secret that all keys come from.
+impl Record for ServerFile {
+    const FORMAT: u32 = 2;
+}
+/// 2: the world's key.
+impl Record for Core {
+    const FORMAT: u32 = 2;
+}
+impl Record for ZoneRecord {
+    const FORMAT: u32 = 1;
+}
+impl Record for RoomRecord {
+    const FORMAT: u32 = 1;
+}
 /// Zones kept per world besides the game's own levels: rooms of dives, and whatever names a
 /// stranger's client makes up. And their bytes, about.
 pub const MAX_ZONES: usize = 128;
@@ -286,25 +306,29 @@ struct Envelope<'a, T> {
     data: &'a T,
 }
 
-fn to_json<T: Serialize>(data: &T) -> Result<Vec<u8>, serde_json::Error> {
+fn to_json<T: Record>(data: &T) -> Result<Vec<u8>, serde_json::Error> {
     let mut b = serde_json::to_vec(&Envelope {
-        format: FORMAT,
+        format: T::FORMAT,
         data,
     })?;
     b.push(b'\n');
     Ok(b)
 }
 
-/// Brings the contents of a file of version `from` up to [`FORMAT`], step by step.
-fn migrate(from: u32, data: serde_json::Value) -> Result<serde_json::Value, String> {
-    match from {
-        // 2 => step from 1 to 2, and so on, falling through to the newest.
-        FORMAT => Ok(data),
-        other => Err(format!("unknown format {other}")),
+/// Brings the contents of a file of version `from` up to `T`'s, step by step.
+fn migrate<T: Record>(from: u32, data: serde_json::Value) -> Result<serde_json::Value, String> {
+    for step in from..T::FORMAT {
+        match step {
+            // To 2 (`server.json`, `core.json`): nothing to change. What is missing, the secret
+            // and the key, is made by whoever reads the file.
+            1 => {}
+            other => return Err(format!("unknown format {other}")),
+        }
     }
+    Ok(data)
 }
 
-fn from_json<T: DeserializeOwned>(bytes: &[u8]) -> Parsed<T> {
+fn from_json<T: Record>(bytes: &[u8]) -> Parsed<T> {
     #[derive(Deserialize)]
     struct Raw {
         format: u32,
@@ -316,7 +340,7 @@ fn from_json<T: DeserializeOwned>(bytes: &[u8]) -> Parsed<T> {
         format: u32,
     }
     match serde_json::from_slice::<Version>(bytes) {
-        Ok(v) if v.format > FORMAT => return Parsed::Newer(v.format),
+        Ok(v) if v.format > T::FORMAT => return Parsed::Newer(v.format),
         Ok(_) => {}
         Err(e) => return Parsed::Bad(e.to_string()),
     }
@@ -324,7 +348,7 @@ fn from_json<T: DeserializeOwned>(bytes: &[u8]) -> Parsed<T> {
         Ok(r) => r,
         Err(e) => return Parsed::Bad(e.to_string()),
     };
-    match migrate(raw.format, raw.data).map(serde_json::from_value) {
+    match migrate::<T>(raw.format, raw.data).map(serde_json::from_value) {
         Ok(Ok(v)) => Parsed::Ok(v),
         Ok(Err(e)) => Parsed::Bad(e.to_string()),
         Err(e) => Parsed::Bad(e),
@@ -360,8 +384,9 @@ impl Store {
             }
             Err(ReadError::Newer(v)) => {
                 anyhow::bail!(
-                    "the data folder {} was written by a newer server (format {v}, this one knows {FORMAT})",
-                    dir.display()
+                    "the data folder {} was written by a newer server (format {v}, this one knows {})",
+                    dir.display(),
+                    ServerFile::FORMAT
                 )
             }
             Err(ReadError::Missing | ReadError::Broken(_)) => ServerFile::default(),
