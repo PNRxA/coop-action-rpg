@@ -282,6 +282,33 @@ async fn version_mismatch_is_rejected() {
     );
 }
 
+/// The game sends more right behind its `Hello`. The connection still ends in good order, not with
+/// a reset: that can take the answer along, on some systems and in a tunnel.
+#[tokio::test]
+async fn the_reason_arrives_though_the_client_goes_on_talking() {
+    let (addr, _shutdown) = start_server().await;
+    let (ws, _) = connect_async(format!("ws://{addr}")).await.unwrap();
+    let mut c = TestClient {
+        ws,
+        pending: Default::default(),
+    };
+    c.send(ClientMsg::Hello {
+        version: PROTOCOL_VERSION + 1,
+        name: "x".into(),
+        world: "w".into(),
+        appearance: Appearance::default(),
+        who: Default::default(),
+    })
+    .await;
+    tokio::time::sleep(Duration::from_millis(100)).await;
+    c.send(ClientMsg::SetZone { zone: "hub".into() }).await;
+    tokio::time::sleep(Duration::from_millis(100)).await;
+    assert!(matches!(c.recv().await, ServerMsg::Rejected(_)));
+    while let Some(m) = c.ws.next().await {
+        assert!(m.is_ok(), "{m:?}");
+    }
+}
+
 /// A client one version behind (v14 joining a v15 relay) is told the server's version and the
 /// socket closes at once: its connect screen can say "update your game", it never hangs.
 #[tokio::test]

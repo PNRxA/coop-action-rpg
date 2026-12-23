@@ -556,9 +556,13 @@ async fn lock_world(hub: &Hub, world: &str, id: PlayerId, password: String) -> a
     Ok(())
 }
 
+/// How long somebody who was refused may take to hang up.
+const HANG_UP: Duration = Duration::from_secs(1);
+
 /// Says why, and closes. (`seal`: once the handshake is through, this has a tag too.)
 async fn reject<T>(
     sink: &mut (impl futures_util::Sink<Message, Error = tokio_tungstenite::tungstenite::Error> + Unpin),
+    source: &mut SplitStream<Socket>,
     seal: Option<&mut Seal>,
     why: RejectReason,
 ) -> anyhow::Result<Option<T>> {
@@ -570,6 +574,10 @@ async fn reject<T>(
         sink.send(Message::Binary(b.into())).await?;
     }
     sink.close().await.ok();
+    // Closed with something unread, a connection is reset, and that may throw away what we just
+    // said: a client sends more right behind its `Hello`.
+    let rest = async { while let Some(Ok(_)) = source.next().await {} };
+    tokio::time::timeout(HANG_UP, rest).await.ok();
     Ok(None)
 }
 
@@ -670,12 +678,18 @@ async fn greet(
         Some(Err(version)) => {
             info!(%peer, version, "rejected: protocol version mismatch");
             let server = announced_version();
-            return reject(&mut sink, None, RejectReason::VersionMismatch { server }).await;
+            return reject(
+                &mut sink,
+                &mut source,
+                None,
+                RejectReason::VersionMismatch { server },
+            )
+            .await;
         }
         None => return Ok(None),
     };
     if matches!(hello, ClientMsg::WhichWorld { .. }) && (rules.own || way().is_none()) {
-        return reject(&mut sink, None, RejectReason::WrongWay).await;
+        return reject(&mut sink, &mut source, None, RejectReason::WrongWay).await;
     }
     let ClientMsg::Hello {
         name,
@@ -685,22 +699,22 @@ async fn greet(
         ..
     } = hello
     else {
-        return reject(&mut sink, None, RejectReason::NotJoined).await;
+        return reject(&mut sink, &mut source, None, RejectReason::NotJoined).await;
     };
     if !way().is_some_and(|w| w.accepts(&who.binding)) {
         info!(%peer, theirs = ?who.binding, "rejected: not the way into this server");
-        return reject(&mut sink, None, RejectReason::WrongWay).await;
+        return reject(&mut sink, &mut source, None, RejectReason::WrongWay).await;
     }
     if rules.own && who.key.is_none() {
         info!(%peer, "rejected: no key");
-        return reject(&mut sink, None, RejectReason::NotJoined).await;
+        return reject(&mut sink, &mut source, None, RejectReason::NotJoined).await;
     }
     let world = normalize_world_code(&world);
     if hub.is_elsewhere(&world) {
         // (Before anything is asked, made or looked up: whether it exists, or once did, can't be
         // told from the answer.)
         info!(%peer, "rejected: not the world that is here");
-        return reject(&mut sink, None, RejectReason::NotJoined).await;
+        return reject(&mut sink, &mut source, None, RejectReason::NotJoined).await;
     }
     // (From here on `coop_protocol::secure` says what happens and why.)
     let mut channel = None;
@@ -708,7 +722,7 @@ async fn greet(
         // Is it theirs? (A key alone could be another's, heard at another server.)
         if who.session == [0; 32] {
             info!(%peer, "rejected: a key without one for the connection");
-            return reject(&mut sink, None, RejectReason::NotJoined).await;
+            return reject(&mut sink, &mut source, None, RejectReason::NotJoined).await;
         }
         let asking = secure::Asking::new()?;
         sink.send(Message::Binary(asking.prove().to_vec().into()))
@@ -724,11 +738,17 @@ async fn greet(
         .await??;
         let Some(mut ch) = asking.agree(&hello_frame, &who.session) else {
             info!(%peer, "rejected: no usable key for the connection");
-            return reject(&mut sink, None, RejectReason::NotJoined).await;
+            return reject(&mut sink, &mut source, None, RejectReason::NotJoined).await;
         };
         if !matches!(answer, Some(ClientMsg::Proof(p)) if key.proves(&ch.transcript, &p)) {
             info!(%peer, "rejected: no proof of the key");
-            return reject(&mut sink, Some(&mut ch.seal), RejectReason::NotJoined).await;
+            return reject(
+                &mut sink,
+                &mut source,
+                Some(&mut ch.seal),
+                RejectReason::NotJoined,
+            )
+            .await;
         }
         channel = Some(ch);
     }
@@ -744,7 +764,7 @@ async fn greet(
         && let Some(why) = hub.control().refusal(key_hash.as_ref())
     {
         info!(%peer, ?why, "rejected");
-        return reject(&mut sink, seal.as_mut(), why).await;
+        return reject(&mut sink, &mut source, seal.as_mut(), why).await;
     }
     let Some(wait) = hub.join_wait(from) else {
         anyhow::bail!("too many joins from this address");
@@ -752,7 +772,13 @@ async fn greet(
     tokio::time::sleep(wait).await;
     if !hub.may_make(&world, from) {
         info!(%peer, %world, "rejected: too many new worlds");
-        return reject(&mut sink, seal.as_mut(), RejectReason::NewWorlds).await;
+        return reject(
+            &mut sink,
+            &mut source,
+            seal.as_mut(),
+            RejectReason::NewWorlds,
+        )
+        .await;
     }
     let mut tries = 0;
     let id = loop {
@@ -778,7 +804,13 @@ async fn greet(
             Ok(c) => c,
             Err(given) => {
                 info!(%peer, %world, given, "rejected: password");
-                return reject(&mut sink, seal.as_mut(), RejectReason::Password { given }).await;
+                return reject(
+                    &mut sink,
+                    &mut source,
+                    seal.as_mut(),
+                    RejectReason::Password { given },
+                )
+                .await;
             }
         };
         let newcomer = hub::Newcomer {
@@ -800,7 +832,7 @@ async fn greet(
             // The last place went to somebody else meanwhile, or the host was quick.
             Err(hub::JoinError::Guest(why)) => {
                 info!(%peer, ?why, "rejected");
-                return reject(&mut sink, seal.as_mut(), why).await;
+                return reject(&mut sink, &mut source, seal.as_mut(), why).await;
             }
             // Put away, or given a password, since it was opened: once more.
             Err(e) if tries < 10 => {

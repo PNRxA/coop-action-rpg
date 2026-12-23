@@ -22,7 +22,7 @@ use super::online::HostView;
 use super::play_menu::sentence;
 use super::{Game, Session};
 use crate::logic::audio::ev;
-use crate::logic::online::{Line, MAX_SEATS, Removal, Route, Row, Target};
+use crate::logic::online::{Line, MAX_SEATS, Removal, Route, Row, Target, is_hosted_code};
 use crate::logic::online_page as words;
 use crate::nodes::{audio, hands, notices, prefs, speech, theme, ui};
 use crate::tunnel::PeerKey;
@@ -403,7 +403,7 @@ impl Game {
 
     /// `id` has come into the world we are in, wherever they are.
     pub(super) fn friend_joined(&mut self, s: &mut Session, id: PlayerId, name: &str) {
-        let Some(target) = &s.online.target else {
+        let (true, Some(target)) = (among_friends(s), &s.online.target) else {
             return;
         };
         let Some(text) = words::joined(name, target, &s.online.host) else {
@@ -418,7 +418,7 @@ impl Game {
 
     /// Whether it was just said that `id` is here now; from now on it was.
     pub(super) fn host_window_said(&mut self, s: &mut Session, id: PlayerId) -> bool {
-        if matches!(s.online.target, None | Some(Target::Address(_))) {
+        if !among_friends(s) {
             return false;
         }
         let now = s.time;
@@ -434,7 +434,9 @@ impl Game {
     /// The first time the chest or the market of somebody's world is opened: with whom the things
     /// in it are. (The screen says it once per world.)
     pub(super) fn goods_first_time(s: &Session) -> Option<String> {
-        s.my_id?;
+        if s.my_id.is_none() || !among_friends(s) {
+            return None;
+        }
         let text = words::goods_rest_with(s.online.target.as_ref()?, &s.online.host)?;
         let code = s.world_code.clone();
         if prefs::get().online.goods_told.contains(&code) {
@@ -443,6 +445,12 @@ impl Game {
         prefs::update(|p| p.online.goods_told.push(code));
         Some(text)
     }
+}
+
+/// Whether we are in a world hosted from inside a game, ours or a friend's. (A server for many can
+/// have a join code too.)
+fn among_friends(s: &Session) -> bool {
+    !matches!(s.online.target, None | Some(Target::Address(_))) && is_hosted_code(&s.world_code)
 }
 
 fn focusable(c: &Gd<Control>) -> bool {
