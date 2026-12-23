@@ -29,6 +29,7 @@ impl TestClient {
             name: name.into(),
             world: world.into(),
             appearance: Appearance::default(),
+            who: Default::default(),
         })
         .await;
         match c.recv().await {
@@ -270,6 +271,7 @@ async fn version_mismatch_is_rejected() {
         name: "x".into(),
         world: "w".into(),
         appearance: Appearance::default(),
+        who: Default::default(),
     })
     .await;
     assert_eq!(
@@ -295,6 +297,7 @@ async fn an_older_client_is_told_and_disconnected_not_left_hanging() {
         name: "old".into(),
         world: "w".into(),
         appearance: Appearance::default(),
+        who: Default::default(),
     })
     .await;
     assert_eq!(
@@ -800,32 +803,39 @@ async fn zone_memory_survives_an_empty_zone_until_a_rest() {
     assert!(zt.empty_secs > 0.0);
 }
 
-/// The seed of a zone's elites is one of its props: handed out like the others and kept while the
-/// zone is empty, but forgotten with the enemies when a rest makes the empty zone start fresh. In
-/// an occupied zone it stays.
+/// The zone's seed (which foes are elites, and whatever else is rolled for them) is the same for
+/// everyone, kept while the zone is empty, and another once a rest makes the empty zone start
+/// fresh. In an occupied zone it stays.
 #[tokio::test]
-async fn an_elite_seed_lasts_until_a_rest_empties_the_zone() {
+async fn a_zones_seed_lasts_until_a_rest_empties_the_zone() {
     let (addr, _stop) = start_server().await;
     let (mut a, _) = TestClient::join(&addr, "A", "seeds").await;
     let (mut b, _) = TestClient::join(&addr, "B", "seeds").await;
-    let prop = |id: &str| (id.to_owned(), 1u8);
-    let both = vec![prop("@elite/0badcafe"), prop("pit/gate0")];
-    set_zone(&mut a, "pit").await;
-    for (id, state) in both.clone() {
-        a.send(ClientMsg::Event(GameEvent::PropChanged { id, state }))
-            .await;
-    }
+    let gate = vec![("pit/gate0".to_owned(), 1u8)];
+    let seed = set_zone(&mut a, "pit").await.seed;
+    assert_ne!(seed, 0);
+    a.send(ClientMsg::Event(GameEvent::PropChanged {
+        id: "pit/gate0".into(),
+        state: 1,
+    }))
+    .await;
     tokio::time::sleep(Duration::from_millis(100)).await;
     // Someone rests elsewhere while A is there, then the zone empties: B still gets the seed.
     b.send(ClientMsg::Event(GameEvent::WorldRested)).await;
     tokio::time::sleep(Duration::from_millis(100)).await;
-    set_zone(&mut a, "hub").await;
-    assert_eq!(set_zone(&mut b, "pit").await.props, both);
+    // (Also while A is still in it.)
+    assert_eq!(set_zone(&mut b, "pit").await.seed, seed);
     set_zone(&mut b, "hub").await;
-    // A rest with nobody in the zone: the gate stays open, the seed is gone.
+    set_zone(&mut a, "hub").await;
+    let zb = set_zone(&mut b, "pit").await;
+    assert_eq!((zb.seed, zb.props), (seed, gate.clone()));
+    set_zone(&mut b, "hub").await;
+    // A rest with nobody in the zone: the gate stays open, the seed is another.
     b.send(ClientMsg::Event(GameEvent::WorldRested)).await;
     tokio::time::sleep(Duration::from_millis(100)).await;
-    assert_eq!(set_zone(&mut a, "pit").await.props, vec![prop("pit/gate0")]);
+    let za = set_zone(&mut a, "pit").await;
+    assert_eq!(za.props, gate);
+    assert!(za.seed != 0 && za.seed != seed);
 }
 
 /// A rest while a zone is occupied marks its remembered fallen as called back

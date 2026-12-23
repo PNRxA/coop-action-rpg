@@ -3,20 +3,29 @@
 //! player gets an invitation (Jump accept, Dash decline). In the window: Up/Down choose a
 //! row, Jump toggles a bag item into / out of your offer or presses Ready / Cancel,
 //! Left/Right change the coins (by 10; by 100 with Ctrl or the ability modifier); the mouse
-//! clicks rows and the coin buttons. Ready
-//! locks your offer; when both are ready on the same offers each side moves what it gives
-//! into its saved trade journal (escrow) and says so (`Prepared`), and takes what it gets once
-//! it has heard the other side is prepared too (`logic/trade.rs`: a dropped connection or a
-//! crash in between is resolved the next time both are online, never duplicating or losing
-//! anything).
+//! clicks rows and the coin buttons. Ready locks your offer.
+//!
+//! When both are ready on the same offers, and both said they can use the server's store, each
+//! side hands its half to the server (`StoreOp::Trade` through `Game::store_ask`) and the
+//! window waits for the outcome ([`Phase::Settling`], `logic/trade/settle.rs`). The goods don't
+//! depend on the window: it may close, the connection drop or the game end; the outcome comes
+//! with the next join at the latest, whatever the other side does.
+//!
+//! Without a store each side moves what it gives into its saved trade journal (escrow) and says
+//! so (`Prepared`), and takes what it gets once it has heard the other side is prepared too
+//! (`logic/trade.rs`: a dropped connection or a crash in between is resolved the next time both
+//! are online, never duplicating or losing anything).
 //!
 //! Test hook `--trade-crash=prepared|committed`: the process exits right after saving that
-//! step (before telling the peer), like a crash or a pulled cable; the next start resolves it.
+//! step (our half in the journal; the goods we got) and before telling anyone, like a crash or
+//! a pulled cable; the next start resolves it.
 //!
 //! Test hook `--trade-test`: two bots next to each other trade (the lower id asks, the other
 //! accepts); each offers its last bag item (the asker also 25 coins), then both get ready.
 
-use coop_protocol::{ClientMsg, GameEvent, PlayerId, TradeStep};
+use coop_protocol::{
+    ClientMsg, Delivery, GameEvent, Goods, PlayerId, PublicId, StoreAnswer, StoreOp, TradeStep,
+};
 use godot::classes::control::{LayoutPreset, MouseFilter};
 use godot::classes::{CanvasLayer, Control, Input, Label, Os, PanelContainer, VBoxContainer};
 use godot::prelude::*;
@@ -25,12 +34,17 @@ use super::{Game, Session};
 use crate::logic::items::Item;
 use crate::logic::loot::Drop;
 use crate::logic::party;
+use crate::logic::trade::settle::{News, Settling, Settlings};
 use crate::logic::trade::{self, Out, Phase, Trade};
+use crate::logic::{custody, identity};
 use crate::nodes::audio;
 use crate::nodes::theme;
 
 /// An unanswered invitation / request lapses after this long.
 const ASK_SECS: f32 = 20.0;
+/// The window waits this long for the server (which gives up on a trade after 30 s). The
+/// outcome is told whenever it comes.
+const SETTLE_SECS: f32 = 40.0;
 /// Rows before the bag items in the window.
 const ROW_COINS: usize = 0;
 const ROW_READY: usize = 1;
@@ -55,6 +69,9 @@ pub(super) struct TradeUi {
     test: bool,
     test_t: f32,
     test_step: u8,
+    /// Trades the server is settling, and the one of them the window shows.
+    settling: Settlings,
+    settle_id: u64,
     /// Our journal entry for the live trade (after we prepared).
     live_nonce: u64,
     /// Seconds to the next resolution round for unfinished journal entries.
@@ -83,6 +100,8 @@ impl TradeUi {
             test,
             test_t: 0.0,
             test_step: 0,
+            settling: Settlings::default(),
+            settle_id: 0,
             live_nonce: 0,
             sync_t: 3.0,
             crash_at: Os::singleton()
@@ -101,13 +120,42 @@ impl TradeUi {
     pub fn captures_input(&self) -> bool {
         self.trade
             .as_ref()
-            .is_some_and(|t| matches!(t.phase, Phase::Invited | Phase::Open))
+            .is_some_and(|t| matches!(t.phase, Phase::Invited | Phase::Open | Phase::Settling))
             && !self.test
+    }
+
+    /// The window waits for the server's word.
+    fn is_settling(&self) -> bool {
+        let t = self.trade.as_ref();
+        t.is_some_and(|t| t.phase == Phase::Settling)
+    }
+
+    /// Trade `id` is over: its window closes, if it is still up.
+    fn settled(&mut self, id: u64) {
+        if self.is_settling() && self.settle_id == id {
+            self.close();
+        }
+    }
+
+    /// `--trade-crash=<at>`: the process ends here.
+    pub fn crash_test(&self, at: &str) {
+        if self.crash_at.as_deref() != Some(at) {
+            return;
+        }
+        godot_print!(
+            "[trade] test: crashing after the {} was saved",
+            if at == "prepared" { "escrow" } else { "commit" }
+        );
+        std::process::exit(3);
     }
 
     /// The trade window (not just an invitation) is on screen.
     pub fn window_open(&self) -> bool {
-        self.root.is_some() && self.trade.as_ref().is_some_and(|t| t.phase == Phase::Open)
+        self.root.is_some()
+            && self
+                .trade
+                .as_ref()
+                .is_some_and(|t| matches!(t.phase, Phase::Open | Phase::Settling))
     }
 
     fn close(&mut self) {
@@ -115,10 +163,21 @@ impl TradeUi {
             r.queue_free();
         }
         self.trade = None;
+        self.settle_id = 0;
         self.slots.clear();
         self.coins = 0;
         self.sel = ROW_READY;
     }
+}
+
+/// A trade that happened, for the news of it.
+struct Done<'a> {
+    /// Raw `PlayerId` (0: not here any more).
+    peer: u32,
+    name: &'a str,
+    gave: (&'a [Item], u32),
+    got: (&'a [Item], u32),
+    nonce: u64,
 }
 
 fn just(action: &str) -> bool {
@@ -208,15 +267,17 @@ fn send_step(s: &Session, to: PlayerId, step: TradeStep) {
 
 fn send_out(s: &Session, to: PlayerId, out: Out) {
     let step = match out {
-        Out::Offer { rev, items, coins } => TradeStep::Offer {
-            rev,
-            items: items
-                .iter()
-                .filter_map(|it| serde_json::to_string(it).ok())
-                .collect(),
-            coins,
-        },
+        Out::Offer { rev, items, coins } => TradeStep::Offer { rev, items, coins },
         Out::Ready { rev, peer_rev } => TradeStep::Ready { rev, peer_rev },
+        Out::ReadyByServer {
+            rev,
+            peer_rev,
+            nonce,
+        } => TradeStep::ReadyByServer {
+            rev,
+            peer_rev,
+            nonce,
+        },
     };
     send_step(s, to, step);
 }
@@ -310,11 +371,6 @@ impl Game {
                 s.toast(format!("{name} declined"));
             }
             TradeStep::Offer { rev, items, coins } if ours => {
-                let items: Vec<Item> = items
-                    .iter()
-                    .filter_map(|j| serde_json::from_str::<Item>(j).ok())
-                    .filter(Item::is_valid)
-                    .collect();
                 godot_print!(
                     "[trade] offer from #{} rev={rev} items={} coins={coins}",
                     from.0,
@@ -333,14 +389,33 @@ impl Game {
                 s.coop.trade.dirty = true;
                 self.trade_try_commit(s);
             }
+            TradeStep::ReadyByServer {
+                rev,
+                peer_rev,
+                nonce,
+            } if ours => {
+                godot_print!(
+                    "[trade] #{} ready rev={rev}/{peer_rev}, by the server",
+                    from.0
+                );
+                if let Some(t) = &mut s.coop.trade.trade {
+                    t.on_ready_by_server(rev, peer_rev, nonce);
+                }
+                s.coop.trade.dirty = true;
+                self.trade_try_commit(s);
+            }
             TradeStep::Cancel if ours => {
                 let name = s.coop.trade.peer_name.clone();
                 godot_print!("[trade] cancelled by #{}", from.0);
+                // (Our half may be with the server already, waiting for theirs.)
+                let id = s.coop.trade.settle_id;
+                self.trade_call_off(s, |t| t.id == id);
                 s.coop.trade.close();
                 s.toast(format!("{name} cancelled the trade"));
                 audio::play(crate::logic::audio::ev::UI_CANCEL);
             }
-            TradeStep::Cancel if s.coop.trade.live_nonce != 0 => {
+            TradeStep::Cancel => {
+                self.trade_call_off(s, |t| t.peer == from.0);
                 // They gave up before preparing (their bag changed): our escrow comes back.
                 let n = s.coop.trade.live_nonce;
                 let mut j = std::mem::take(&mut self.character.coop.trades);
@@ -412,34 +487,23 @@ impl Game {
             self.sync_character(s);
         }
         if let Some(e) = &r.committed {
-            let gave: Vec<String> = e.gave.iter().map(item_line).collect();
-            let got: Vec<String> = e.got.iter().map(item_line).collect();
-            let after = self.character.coins;
-            let before = after + e.gave_coins - e.got_coins;
-            godot_print!(
-                "[trade] done with #{}: gave=[{}]+{}c got=[{}]+{}c coins {before}->{after} nonce={}",
-                peer.0,
-                gave.join(", "),
-                e.gave_coins,
-                got.join(", "),
-                e.got_coins,
-                e.nonce
-            );
             if s.coop.trade.live_nonce == e.nonce {
                 s.coop.trade.live_nonce = 0;
             }
-            s.toast(format!("Traded with {}", e.peer_name));
-            audio::play(crate::logic::audio::ev::TRADE_DONE);
-            s.quests.push(crate::logic::quests::QuestEvent::Trade);
-            // Kinship once per partner (no farming by passing an item back and forth).
-            let xp = s.coop.trade.xp.xp_for(&e.peer_name, e.moves_anything());
-            if xp > 0.0 {
-                self.skills_flat(s, crate::logic::skills::xp::ids::KINSHIP, xp);
-            }
-            if s.coop.trade.crash_at.as_deref() == Some("committed") {
-                godot_print!("[trade] test: crashing after the commit was saved");
-                std::process::exit(3);
-            }
+            self.trade_done(
+                s,
+                &Done {
+                    peer: peer.0,
+                    name: &e.peer_name,
+                    gave: (&e.gave, e.gave_coins),
+                    got: (&e.got, e.got_coins),
+                    nonce: e.nonce,
+                },
+            );
+            let coins = e.gave_coins.max(e.got_coins);
+            let moved = coins > 0 || !e.gave.is_empty() || !e.got.is_empty();
+            self.trade_reward(s, &e.peer_name, moved);
+            s.coop.trade.crash_test("committed");
         }
         if let Some(e) = &r.aborted {
             godot_print!(
@@ -476,6 +540,228 @@ impl Game {
             );
         }
     }
+
+    /// A trade happened, one way or the other: the news, the quest, the XP.
+    fn trade_done(&mut self, s: &mut Session, d: &Done) {
+        let list = |items: &[Item]| {
+            let lines: Vec<String> = items.iter().map(item_line).collect();
+            lines.join(", ")
+        };
+        let after = self.character.coins;
+        let before = after.saturating_add(d.gave.1).saturating_sub(d.got.1);
+        godot_print!(
+            "[trade] done with #{}: gave=[{}]+{}c got=[{}]+{}c coins {before}->{after} nonce={}",
+            d.peer,
+            list(d.gave.0),
+            d.gave.1,
+            list(d.got.0),
+            d.got.1,
+            d.nonce
+        );
+        s.toast(format!("Traded with {}", d.name));
+        audio::play(crate::logic::audio::ev::TRADE_DONE);
+    }
+
+    /// What a trade with `name` earns, once it is certain (the goods may still be on their way).
+    fn trade_reward(&mut self, s: &mut Session, name: &str, moved: bool) {
+        s.quests.push(crate::logic::quests::QuestEvent::Trade);
+        // Kinship once per partner (no farming by passing an item back and forth).
+        let xp = s.coop.trade.xp.xp_for(name, moved);
+        if xp > 0.0 {
+            self.skills_flat(s, crate::logic::skills::xp::ids::KINSHIP, xp);
+        }
+    }
+
+    // -- By the server ----------------------------------------------------------------------
+
+    /// Who `peer` is to the server, if it can settle a trade between us as far as we know.
+    fn trade_peer_who(s: &Session, peer: PlayerId) -> Option<PublicId> {
+        let me = s.store.who;
+        let who = s.zone.party.get(&peer)?.who;
+        // (Two characters of one player are one to the server.)
+        (s.store.info.works() && !me.is_none() && !who.is_none() && who != me).then_some(who)
+    }
+
+    /// Both agreed that the server settles it: our half leaves for the server, through the
+    /// saved journal.
+    fn trade_settle(&mut self, s: &mut Session, id: u64) {
+        let Some(t) = s.coop.trade.trade.clone() else {
+            return;
+        };
+        let peer = PlayerId(t.peer);
+        let name = member_name(s, peer);
+        let (gave, want) = (t.give(), t.want());
+        let sent = match (t.check(&self.character), Self::trade_peer_who(s, peer)) {
+            (Err(e), _) => Err(e.to_string()),
+            (_, None) => Err(custody::AskError::NoStore.to_string()),
+            (Ok(()), Some(who)) => {
+                let op = StoreOp::Trade {
+                    trade: id,
+                    peer: who,
+                    want: want.clone(),
+                };
+                self.store_ask(s, &t.mine, t.my_coins, op)
+                    .map(|_| who)
+                    .map_err(|e| e.to_string())
+            }
+        };
+        match sent {
+            Ok(who) => {
+                godot_print!(
+                    "[trade] settling with the server nonce={id} with {name}#{}",
+                    peer.0
+                );
+                let ui = &mut s.coop.trade;
+                ui.settling.sent(Settling {
+                    id,
+                    who,
+                    peer: peer.0,
+                    name,
+                    gave,
+                    want,
+                    ..Default::default()
+                });
+                ui.settle_id = id;
+                ui.age = 0.0;
+                if let Some(t) = &mut ui.trade {
+                    t.phase = Phase::Settling;
+                }
+                ui.dirty = true;
+            }
+            Err(e) => self.trade_refuse(s, peer, &e),
+        }
+    }
+
+    /// We can't hold our side of what was agreed: nothing of ours moved, and they must not wait.
+    fn trade_refuse(&mut self, s: &mut Session, peer: PlayerId, why: &str) {
+        godot_print!("[trade] commit refused: {why}");
+        s.toast(format!("Trade: {why}"));
+        send_step(s, peer, TradeStep::Cancel);
+        s.coop.trade.close();
+    }
+
+    /// Asks the server to call off the trades `pick` chooses. (Too late, and nothing changes.)
+    fn trade_call_off(&mut self, s: &mut Session, pick: impl Fn(&Settling) -> bool) {
+        for trade in s.coop.trade.settling.call_off(pick) {
+            godot_print!("[trade] calling off nonce={trade}");
+            if let Err(e) = self.store_ask(s, &[], 0, StoreOp::TradeCancel { trade }) {
+                // The server gives up by itself.
+                godot_print!("[trade] can't call it off: {e}");
+            }
+        }
+    }
+
+    /// The server's word on a trade. If it is off, `gave` is ours again by now.
+    pub(super) fn trade_answered(
+        &mut self,
+        s: &mut Session,
+        id: u64,
+        who: PublicId,
+        gave: &Goods,
+        want: &Goods,
+        answer: &StoreAnswer,
+    ) {
+        if matches!(answer, StoreAnswer::Done) {
+            let name = s.coop.trade.settling.name_of(id);
+            let name = name.unwrap_or_else(|| Self::trade_partner(s, who).1);
+            self.trade_reward(s, &name, !gave.is_empty() || !want.is_empty());
+            self.save_character_soon();
+            let over = match s.coop.trade.settling.on_done(id) {
+                News::Over(t) => t,
+                News::Half => {
+                    // Their goods follow (at once, or when the bag has room).
+                    s.coop.trade.settled(id);
+                    return;
+                }
+                // Agreed before a restart: the server's word is all the news there will be.
+                News::Unknown => {
+                    let (peer, name) = Self::trade_partner(s, who);
+                    Settling {
+                        id,
+                        who,
+                        peer,
+                        name,
+                        gave: gave.clone(),
+                        want: want.clone(),
+                        ..Default::default()
+                    }
+                }
+            };
+            self.trade_over(s, &over);
+            return;
+        }
+        let name = match s.coop.trade.settling.on_refused(id) {
+            Some(t) => t.name,
+            None => Self::trade_partner(s, who).1,
+        };
+        godot_print!(
+            "[trade] aborted nonce={id} with {name}: escrow back ({} items, {} coins)",
+            gave.items.len(),
+            gave.coins
+        );
+        s.coop.trade.settled(id);
+        s.toast(format!(
+            "The trade with {name} didn't go through: your items are back"
+        ));
+    }
+
+    /// Their goods are in our bag (about to be saved). `false`: from a trade before a restart.
+    pub(super) fn trade_received(&mut self, s: &mut Session, d: &Delivery) -> bool {
+        match s.coop.trade.settling.on_goods(d.from, &d.goods) {
+            News::Over(t) => self.trade_over(s, &t),
+            News::Half => {}
+            News::Unknown => {
+                godot_print!("[trade] goods of an earlier trade with {}", d.from_name);
+                return false;
+            }
+        }
+        true
+    }
+
+    fn trade_over(&mut self, s: &mut Session, t: &Settling) {
+        s.coop.trade.settled(t.id);
+        self.trade_done(
+            s,
+            &Done {
+                peer: t.peer,
+                name: &t.name,
+                gave: (&custody::unpack(&t.gave), t.gave.coins),
+                got: (&custody::unpack(&t.want), t.want.coins),
+                nonce: t.id,
+            },
+        );
+    }
+
+    /// The connection id (0: not here) and name of the player `who`.
+    fn trade_partner(s: &Session, who: PublicId) -> (u32, String) {
+        s.zone
+            .party
+            .iter()
+            .find(|(_, m)| m.who == who)
+            .map_or((0, "your partner".into()), |(id, m)| (id.0, m.name.clone()))
+    }
+
+    /// The window doesn't wait where no answer can come now, nor for ever.
+    fn trade_settle_tick(&mut self, s: &mut Session) {
+        if !s.coop.trade.is_settling() {
+            return;
+        }
+        let name = s.coop.trade.peer_name.clone();
+        let why = if s.net.is_none() {
+            format!("The server settles the trade with {name}: you hear of it when you are back")
+        } else if !s.store.info.works() {
+            format!("The trade with {name} waits until the server can save again")
+        } else if s.coop.trade.age > SETTLE_SECS {
+            format!("No word on the trade with {name} yet: the server will tell")
+        } else {
+            return;
+        };
+        godot_print!("[trade] the window stops waiting");
+        s.coop.trade.close();
+        s.toast(why);
+    }
+
+    // -- Without a store: the journal between the two ----------------------------------------
 
     /// Unfinished journal entries (a dropped connection mid-trade): ask the peer whenever they
     /// are online in this world, until resolved.
@@ -529,6 +815,11 @@ impl Game {
             .as_ref()
             .is_some_and(|t| t.peer == id.0 && t.is_live())
         {
+            if s.coop.trade.is_settling() {
+                // The server has our half, and settles it without them.
+                s.coop.trade.dirty = true;
+                return;
+            }
             godot_print!("[trade] partner left: cancelled");
             s.coop.trade.close();
             s.toast("Trade cancelled: they left");
@@ -552,10 +843,20 @@ impl Game {
     }
 
     fn trade_ready(&mut self, s: &mut Session) {
+        if s.coop.trade.is_settling() {
+            return;
+        }
+        let peer = s.coop.trade.trade.as_ref().map(|t| PlayerId(t.peer));
+        let by_server = peer.is_some_and(|p| Self::trade_peer_who(s, p).is_some());
         let Some(t) = &mut s.coop.trade.trade else {
             return;
         };
-        match t.ready(&self.character) {
+        let ready = if by_server {
+            t.ready_by_server(&self.character, identity::random_id())
+        } else {
+            t.ready(&self.character)
+        };
+        match ready {
             Ok(out) => {
                 let peer = PlayerId(t.peer);
                 godot_print!("[trade] ready");
@@ -571,13 +872,17 @@ impl Game {
         s.coop.trade.dirty = true;
     }
 
-    /// Both ready on the same offers: move what we give into the journal (escrow), save, tell
-    /// them. We take what we get when we hear they are prepared too (`trade_resolved`).
+    /// Both ready on the same offers: the server settles it if both said so; else move what we
+    /// give into the journal (escrow), save, tell them. We take what we get when we hear they are prepared too (`trade_resolved`).
     fn trade_try_commit(&mut self, s: &mut Session) {
         let Some(t) = &mut s.coop.trade.trade else {
             return;
         };
         if !t.agreed() {
+            return;
+        }
+        if let Some(id) = t.by_server() {
+            self.trade_settle(s, id);
             return;
         }
         let peer = PlayerId(t.peer);
@@ -600,23 +905,14 @@ impl Game {
                 self.save_character();
                 self.sync_character(s);
                 godot_print!("[trade] prepared nonce={n} with {name}#{}", peer.0);
-                if s.coop.trade.crash_at.as_deref() == Some("prepared") {
-                    godot_print!("[trade] test: crashing after the escrow was saved");
-                    std::process::exit(3);
-                }
+                s.coop.trade.crash_test("prepared");
                 s.coop.trade.live_nonce = n;
                 send_step(s, peer, TradeStep::Prepared { nonce: n });
                 s.toast(format!("Trade with {name} agreed..."));
                 // The window closes; the trade finishes when they confirm.
                 s.coop.trade.close();
             }
-            Err(e) => {
-                godot_print!("[trade] commit refused: {e}");
-                s.toast(format!("Trade: {e}"));
-                // We can't hold our side: they must not wait for us.
-                send_step(s, peer, TradeStep::Cancel);
-                s.coop.trade.close();
-            }
+            Err(e) => self.trade_refuse(s, peer, &e.to_string()),
         }
     }
 
@@ -628,6 +924,12 @@ impl Game {
             }
         }
         godot_print!("[trade] cancelled");
+        if s.coop.trade.is_settling() {
+            // The outcome is told when the server says it (it may have happened already).
+            let id = s.coop.trade.settle_id;
+            self.trade_call_off(s, |t| t.id == id);
+            s.toast("Calling the trade off...");
+        }
         s.coop.trade.close();
         audio::play(crate::logic::audio::ev::UI_CANCEL);
     }
@@ -755,6 +1057,7 @@ impl Game {
             return;
         };
         s.coop.trade.age += dt;
+        self.trade_settle_tick(s);
         if matches!(phase, Phase::Asked | Phase::Invited) && s.coop.trade.age > ASK_SECS {
             godot_print!("[trade] no answer: dropped");
             self.trade_cancel(s);
@@ -986,7 +1289,9 @@ impl Game {
             coins_row.add_child(&b);
         }
         col.add_child(&coins_row);
-        let ready_text = if t.my_ready.is_some() {
+        let ready_text = if t.phase == Phase::Settling {
+            "Settling with the server..."
+        } else if t.my_ready.is_some() {
             "Waiting for them..."
         } else {
             "Ready (locks your offer)"

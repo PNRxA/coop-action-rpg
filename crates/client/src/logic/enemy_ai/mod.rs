@@ -1292,6 +1292,17 @@ impl EnemyBrain {
         self.haste = 1.0;
     }
 
+    /// Zone memory: a boss everyone left in the middle of its fight has given it up, as after a
+    /// wipe, once it was alone as long as that takes. True if it did (it stands at home again).
+    pub fn left_alone(&mut self, empty_secs: f32) -> bool {
+        let over = self.fight_active() && empty_secs >= self.def.ai.boss.reset_after;
+        if over {
+            self.hp = self.max_hp;
+            self.reset_state();
+        }
+        over
+    }
+
     /// It just died: how long it stays dead.
     fn start_dead(&mut self) {
         self.rested = false;

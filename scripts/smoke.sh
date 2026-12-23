@@ -81,6 +81,7 @@ kit-coop|90||party buff, shell and party heal seen by both clients
 exits|900||every exit of every zone walked through
 waypoints|180||light a waypoint, fast travel, persisted unlock
 conveyor|60||a conveyor belt carries a player standing still on it
+world-page|240|core|the World page: a player who left is listed with when they were last here, also after the server restarted; from the pause menu and the Party window with real keys; a --no-store server says it keeps nothing; a world locked by its maker: no or a wrong password leads back to the connect screen with the reason, typed right there it lets one in, the password in no log
 version-mismatch|90||a relay one network version older, then one newer: the connect screen says who must update (no hang, no offline session)
 join-fails|120|core|a server that can't be joined (refused, no address, silent, no such name) leads back to the connect screen with the address and world code kept: with keys Play solo instead, or the address put right and in; cancelled while connecting; the same with a gamepad; lost in play, a Reconnect that fails goes on solo
 reconnect|90|core|server unreachable -> clear message on the connect screen; server drops mid-session -> offline, pause menu Reconnect rejoins
@@ -116,7 +117,8 @@ world-event-solo|240||each event kind completed solo (vigil, hunt, glowfall), pa
 net-interest|240||interest management: a far client measures a fighter's motion at 5 Hz (no jumps), sees the zone right after teleporting to the fight, takes over from it mid-fight, and a late joiner gets the whole zone
 coop-eight|240||eight real clients fighting in one zone: everyone sees everyone, kills agree, smooth motion, traffic per client
 coop-input|150||real keyboard, mouse and gamepad events on the co-op screens: Party window (P, R3+Y, click), trade by mouse, ping wheel, Up on a player
-trade-crash|240||a client killed after saving its escrow / after committing: on restart both sides resolve, nothing lost or duplicated
+trade-crash|240||a server that keeps nothing: a client killed after saving its escrow / after committing: on restart both sides resolve, nothing lost or duplicated
+trade-server|420||a server that keeps the world settles trades: a client killed before its half is sent, after it was, and after saving what it got: the other one has its outcome while it is gone, nothing lost or duplicated
 coop-crowd|180||30 simulated players + 2 game clients in one zone: bandwidth per client and relay CPU; no errors
 gale-walk|240||route bot across the Banner Bridges into the Breathing Hall (wind moves it) and down the Cinder Lift's shaft into the Sighing Stair
 kind-galeshrike|120||solo bot fights galeshrikes (anti-air rakes)
@@ -161,11 +163,12 @@ trials-abandon|180||a run everyone left mid-way, entered again by its id while t
 critical-path|5200|nightly measure|the main path's fights with the human-like pilot (real keys, real damage) at each zone's level: every story zone from Mossgate to the Long Plumb swept for 4 min, the five bosses fought to the end; prints downs per zone (difficulty spikes); fails on a zone that can't be played or a boss that can't be beaten
 lodge-solo|90|core|lodgings solo: the hub door into your own room, a sparse room bought and placed through the room rules; after a restart the room is the same (hash); Odile's quest counts it and pays its five furnishings
 lodge-visit|240||lodgings co-op: a visitor knocks at the hub door, is let in, sees the owner's room and every live edit (same layout hash as the owner)
-lodge-owner-leaves|300||lodgings co-op: the owner walks out while a visitor is inside, then disconnects: the visitor keeps the last layout, read-only, without errors; the owner comes back (a new id): the visitor follows to the new room
+lodge-owner-leaves|300||lodgings co-op: the owner walks out while a visitor is inside, then disconnects: the visitor keeps the last layout, read-only, without errors; the owner comes back to the same room id: the visitor notices, stays where they are and gets the owner's live layout, also after the owner walks in
+lodge-away|420||lodgings in a kept world: the owner decorates and leaves, the server restarts; visitors find the room at the hub door (away), see the same layout, sign and admire; the owner comes back into the room they are in and gets the note and the admire once; a closed door refuses while the owner is away
 lodge-door|240||lodgings co-op: a party-only door admits a player who met the owner and refuses one who didn't; a closed door refuses everyone
 lodge-guestbook|240||lodgings co-op: a visitor signs the guest book and admires the room (Kinship for both, once a day); the note survives the owner's restart; a second admire the same day is refused
 lodge-eight|300||lodgings co-op: eight players in one room (five knock at the door, two follow the owner in from the Party window); all seven end on the owner's layout after live edits
-lodge-input|300||lodgings through real input: decorating (palette by keys and the mouse wheel, place, flip, move, store, done) with keys, then a gamepad; nothing covers the room while decorating; a visitor signs the guest book by typing (keyboard) and with a ready-made note (gamepad)
+lodge-input|420||lodgings through real input: decorating (palette by keys and the mouse wheel, place, flip, move, store, done) with keys, then a gamepad; nothing covers the room while decorating; a visitor signs the guest book by typing (keyboard) and with a ready-made note (gamepad); the hub door's list with keys, gamepad and mouse, to an owner who is away
 lodge-hostile|240||lodgings co-op: an owner's client sends hostile layouts (thousands of pieces, junk ids and text) and an oversized note: the visitor clamps them, keeps running, and follows the next real edit
 monkey|240|nightly|30 min of random input solo (keys, menus, dialogue, stations): no errors, no stuck player, no bad numbers, the save loads
 monkey-coop|300|nightly|four clients of random input in one world for 2.5 min: no errors, no stuck player, no bad numbers, saves load
@@ -209,6 +212,10 @@ companion-travel|150|core|a companion is beside its owner after walking through 
 companion-coop|180||two clients see each other's companion with name, colour, accessory and bond; a new name and colour arrive live; a late joiner sees both as they are now; petting and calling reach the others
 companion-fetch|150||two clients with a fetcher each and drops of their own lying among the other's, out of the magnet's reach: each gets exactly its own coins, once, and what lies too far for one stays there
 companion-pilot|180||the human-like pilot sweeps Rootwound with a fetcher out as without one: foes fall, it never gets stuck, its companion never takes an Up press or a prompt from the zone, no errors
+kept-world|300|core|the server keeps the world: a lever pulled and foes felled are so after a polite restart, after a kill -9, and after everyone left; a rest while the zone is empty brings the foes back, for good
+kept-boss|240||the server killed in the middle of a boss fight: the next visitor finds the arena open and the boss whole, not a sealed door or a half-fought boss
+kept-off|120||--no-store: a world is gone when its last player leaves, as before
+old-client|60|core|a client of the version before (its Hello ends earlier) is told which side must update, and so is one of a version to come
 "
 STAGE_GROUPS="core nightly full export perf measure"
 
@@ -348,9 +355,10 @@ kills_consistent() {
          END { exit bad }'
 }
 wid() { grep -o "welcome: id=[0-9]*" "$1" | head -1 | cut -d= -f2; }
-start_server() {
+start_server() { # [server flags...]; again after stopping the first: the same worlds
   [ -n "$SERVER_BIN" ] || fail "no coop-server binary (build it or set SMOKE_SERVER)"
-  "$SERVER_BIN" --bind 127.0.0.1 --port "$PORT" >"$D/server.log" 2>&1 &
+  "$SERVER_BIN" --bind 127.0.0.1 --port "$PORT" --data "$D/worlds" "$@" >>"$D/server.log" 2>&1 &
+  SERVER_PID=$!
   for _ in $(seq 50); do
     (exec 3<>"/dev/tcp/127.0.0.1/$PORT") 2>/dev/null && break
     sleep 0.1
@@ -1300,9 +1308,8 @@ stage_elite-session() {
   [ "$(grep -o "elite number [0-9]*" "$D/sclock.log")" != "$(grep -o "elite number [0-9]*" "$D/sclockb.log")" ] || fail "two launches with one number"
   ! grep -q "elite number 0$" "$D/sclock.log" "$D/sclockb.log" || fail "a launch without a number of its own"
 
-  # Online: every player has another number, but the zone has one seed, drawn by the first in it
-  # and kept with its props on the relay, and one set of elites. (Keeper stays in town: the relay
-  # forgets a world with nobody left in it.)
+  # Online: every player has another number, but the zone has one seed, the server's, and
+  # one set of elites. (Keeper stays in town, so the world is never empty.)
   start_server
   local C=(--connect="$URL" --world=elites --invulnerable) want seed P=() l
   join() { # name log number zone flags...
@@ -1359,8 +1366,10 @@ stage_elite-session() {
   sleep 1
   gd -- --connect="$URL" --world=crowd --zone=rootwound --invulnerable --name=Echo --elite-seed=11 --profile=es-echo >"$D/e.log" 2>&1 &
   P+=($!)
-  wait_log "$D/e.log" "elites in rootwound: \\[\\] seed=none (told)" 100 || fail "Echo was not second in the zone"
+  # (Echo knows the zone's seed at once: it is the server's, whoever was there first.)
+  wait_log "$D/e.log" "elites in rootwound: \\[\\] seed=[0-9a-f]* (told)" 100 || fail "Echo was not second in the zone"
   wait_log "$D/e.log" "elites in rootwound: \\[0:.*we run it, [1-9][0-9]* rolled" 200 || fail "nobody rolled the zone the mute authority left"
+  [ "$(grep -o "elites in rootwound: .*" "$D/e.log" | grep -o "seed=[0-9a-z]*" | sort -u | wc -l)" = 1 ] || fail "Echo rolled with another seed than the zone's"
   stop_client "${P[7]}"
   for l in a b c d e f g k; do no_errors "$D/$l.log" || fail "errors in $l"; done
 }
@@ -2505,21 +2514,89 @@ stage_lodge-owner-leaves() {
   for _ in $(seq 100); do [ "$(grep -c "\[status\]" "$D/b.log")" -ge $((S + 2)) ] && break; sleep 0.2; done
   [ "$(grep -c "\[status\]" "$D/b.log")" -ge $((S + 2)) ] || fail "Bravo stopped running after Alpha dropped"
   [ "$(grep -c "\[zone\] entered" "$D/b.log")" -eq "$Z" ] || fail "Bravo was moved out of the room"
-  # Alpha comes back: a reconnect is a new player id, so a new room id. Bravo, in the stale
-  # copy, follows Alpha (known by name) to the new room and gets the same layout from it.
+  # Alpha comes back: a new player id, but the same room. Bravo, still in it, notices, asks
+  # Alpha for the room and gets the same layout; then Alpha walks in.
+  local ROOM
+  ROOM=$(lodge_room "$D/b.log")
+  case "$ROOM" in lodge-p*) ;; *) fail "the room $ROOM is not named after who Alpha is" ;; esac
   lodge_owner l "$D/a2.log" --lodge-home
   A=$LODGE_A
   wait_log "$D/a2.log" "welcome: id=" 300 || fail "Alpha never came back"
   local NEW
   NEW=$(wid "$D/a2.log")
-  wait_log "$D/b.log" "\[lodge\] the owner Alpha is back as #$NEW (was #[0-9]*): following them to lodge-" 300 || { grep "\[lodge\]" "$D/b.log" | tail -4; fail "Bravo did not notice Alpha's return"; }
-  wait_log "$D/b.log" "\[lodge\] Alpha opened the door: travelling to lodge-" 300 || fail "Alpha's client did not let Bravo into the new room"
+  wait_log "$D/b.log" "\[lodge\] the owner Alpha is back as #$NEW: asking them for the room" 300 || { grep "\[lodge\]" "$D/b.log" | tail -4; fail "Bravo did not notice Alpha's return"; }
   wait_log "$D/b.log" "\[lodge\] layout from #$NEW: .*hash=$H" 300 || { grep "\[lodge\]" "$D/b.log" | tail -4; fail "Bravo did not get Alpha's room ($H) from the new id"; }
+  wait_log "$D/a2.log" "\[lodge\] entered $ROOM (owner #$NEW, mine" 300 || { grep "\[lodge\] entered" "$D/a2.log"; fail "Alpha's door did not lead to the room Bravo is in ($ROOM)"; }
+  wait_log "$D/a2.log" "\[lodge\] layout sent .*hash=$H visitors=1" 300 || fail "Alpha, home again, did not find Bravo there"
+  [ "$(grep -c "\[zone\] entered" "$D/b.log")" -eq "$Z" ] || fail "Bravo was moved out of the room when Alpha came back"
   stop_client "$A"
   stop_client "$B"
   no_errors "$D/b.log" || fail "errors in b"
   no_errors "$D/a2.log" || fail "errors in a2"
-  echo "   Bravo kept hash $H after Alpha walked out and dropped, and followed Alpha back to #$NEW's room"
+  echo "   Bravo kept hash $H after Alpha walked out and dropped, and met Alpha (#$NEW) in the same room $ROOM"
+}
+
+# The room a client entered last.
+lodge_room() { grep -o "\[lodge\] entered lodge-[0-9a-z]*" "$1" | tail -1 | sed 's/.*entered //'; }
+
+stage_lodge-away() {
+  start_server
+  local SRV=$!
+  # Alpha decorates and leaves the game: what the server hasn't got by then goes out on leaving.
+  gd --quit-after 6000 -- --connect="$URL" --world=lodgeaw --zone=hub --name=Alpha --bot --route= --invulnerable --lodge-decorate=sparse --lodge-quit --profile=lodgeaw-a >"$D/a.log" 2>&1
+  local H
+  H=$(lodge_hash "$D/a.log" "\[lodge\] decorated")
+  [ -n "$H" ] || fail "no layout hash"
+  grep -q "\[lodge\] room given to the server: .*hash=$H" "$D/a.log" || { grep "\[lodge\]" "$D/a.log" | tail -5; fail "Alpha's room ($H) was not given to the server"; }
+  wait_log "$D/server.log" "left.*player.*1" 100 || fail "the server never saw Alpha leave"
+  # The server restarts with nobody there.
+  sleep 1
+  stop_client "$SRV"
+  start_server
+  # Bravo and Charlie choose Alpha's door from the list, and meet in the room.
+  lodge_visitor aw Charlie "$D/c.log" --lodge-visit-away=Alpha
+  local C=$LODGE_V
+  lodge_visitor aw Bravo "$D/b.log" --lodge-visit-away=Alpha "--lodge-sign=Lovely room, Alpha!" --lodge-admire --lodge-leave-after=2
+  local B=$LODGE_V l
+  for l in b c; do
+    wait_log "$D/$l.log" "\[lodge\] Alpha is away, the door is open" 300 || { grep "\[lodge\]" "$D/$l.log" | tail -4; fail "$l was not let in while Alpha is away"; }
+    wait_log "$D/$l.log" "\[lodge\] layout from the server: .*dropped=0 hash=$H" 300 || { grep "\[lodge\]" "$D/$l.log" | tail -4; fail "$l did not see Alpha's room ($H)"; }
+  done
+  local ROOM
+  ROOM=$(lodge_room "$D/c.log")
+  [ "$(lodge_room "$D/b.log")" = "$ROOM" ] || fail "Bravo and Charlie are not in the same room"
+  wait_log "$D/b.log" "\[lodge\] the note waits for Alpha" 300 || { grep "\[lodge\]" "$D/b.log" | tail -4; fail "Bravo's note was not left with the server"; }
+  wait_log "$D/b.log" "\[lodge\] kinship for an admire (visitor, the owner is away)" 300 || fail "no Kinship for the visitor"
+  wait_log "$D/b.log" "\[lodge\] leaving to Lanternrest" 300 || fail "Bravo did not leave"
+  stop_client "$B"
+  # The same day again: refused before anything is sent.
+  lodge_visitor aw Bravo "$D/b2.log" --lodge-visit-away=Alpha --lodge-admire
+  B=$LODGE_V
+  wait_log "$D/b2.log" "\[lodge\] already admired Alpha's room today" 300 || fail "a second admire the same day was not refused"
+  stop_client "$B"
+  # Alpha comes home, into the room Charlie is in, and finds what Bravo left.
+  lodge_owner aw "$D/a2.log" --lodge-home
+  local A=$LODGE_A
+  wait_log "$D/a2.log" "\[lodge\] entered $ROOM (owner #[0-9]*, mine" 300 || fail "Alpha's own door does not lead to $ROOM"
+  wait_log "$D/a2.log" "\[lodge\] note from Bravo, left while we were away: Lovely room, Alpha!" 300 || { grep "\[store\]\|\[lodge\]" "$D/a2.log" | tail -8; fail "Alpha did not get Bravo's note"; }
+  wait_log "$D/a2.log" "\[lodge\] admired by Bravo while we were away (counted)" 300 || fail "Alpha did not hear of the admire"
+  wait_log "$D/a2.log" "While you were away: Bravo signed your guest book; Bravo admired your lodging" 300 || fail "Alpha was not told"
+  wait_log "$D/c.log" "\[lodge\] layout from #$(wid "$D/a2.log"): .*hash=$H" 300 || { grep "\[lodge\]" "$D/c.log" | tail -4; fail "Alpha's live room did not take over for Charlie"; }
+  stop_client "$A"; stop_client "$C"
+  # Once: not again on the next visit. Alpha closes the door and leaves at once.
+  gd --quit-after 3000 -- --connect="$URL" --world=lodgeaw --zone=hub --name=Alpha --bot --route= --lodge-door=closed --lodge-check --profile=lodgeaw-a >"$D/a3.log" 2>&1
+  grep -qE "\[lodge\] room check: .* book=1 hash=$H" "$D/a3.log" || { grep "room check" "$D/a3.log"; fail "the guest book does not hold the one note"; }
+  for l in "note from Bravo" "admired by Bravo" "kinship for an admire (owner)"; do
+    [ "$(cat "$D/a2.log" "$D/a3.log" | grep -c "\[lodge\] $l")" -eq 1 ] || fail "'$l' came more than once"
+  done
+  grep -q "\[lodge\] room given to the server: .*door=2" "$D/a3.log" || fail "the closed door did not reach the server"
+  lodge_visitor aw Bravo "$D/b3.log" --lodge-visit-away=Alpha
+  B=$LODGE_V
+  wait_log "$D/b3.log" "\[lodge\] refused by Alpha (away): The door is closed" 300 || { grep "\[lodge\]" "$D/b3.log" | tail -4; fail "Bravo was not refused by the closed door"; }
+  grep -q "\[lodge\] entered lodge-" "$D/b3.log" && fail "Bravo got in through a closed door"
+  stop_client "$B"
+  for l in a a2 a3 b b2 b3 c; do no_errors "$D/$l.log" || fail "errors in $l"; done
+  echo "   the room $ROOM (hash $H) outlived Alpha's visit and the server; one note, one admire"
 }
 
 stage_lodge-door() {
@@ -2636,14 +2713,26 @@ stage_lodge-input() {
   local A=$!
   wait_log "$D/a.log" "\[lodge\] entered lodge-" 300 || fail "Alpha never went home"
   local Z
-  Z=$(grep -o "\[lodge\] entered lodge-[0-9a-f]*" "$D/a.log" | head -1 | sed 's/.*entered //')
+  Z=$(lodge_room "$D/a.log")
   gd --quit-after 9000 -- --connect="$URL" --world=lodgei --zone="$Z" --name=Bravo --input-script="$ROOT/scripts/input/lodge_sign.txt" --profile=lodgei-b >"$D/b.log" 2>&1
   grep -q "\[input\] script done" "$D/b.log" || fail "keyboard visitor: the script did not finish"
   wait_log "$D/a.log" "\[lodge\] note from Bravo: Lovely lanterns" 100 || { grep "\[lodge\]" "$D/b.log" | tail -5; fail "the typed note did not reach Alpha's guest book"; }
   gd --quit-after 9000 -- --connect="$URL" --world=lodgei --zone="$Z" --name=Charlie --input-script="$ROOT/scripts/input/lodge_sign_pad.txt" --profile=lodgei-c >"$D/c.log" 2>&1
   grep -q "\[input\] script done" "$D/c.log" || fail "pad visitor: the script did not finish"
   wait_log "$D/a.log" "\[lodge\] note from Charlie: What a lovely room!" 100 || { grep "\[lodge\]" "$D/c.log" | tail -5; fail "the gamepad's ready-made note did not reach Alpha's guest book"; }
+  # Alpha leaves; the hub door lists them as away: chosen by keyboard, gamepad and mouse.
+  wait_log "$D/a.log" "\[lodge\] room given to the server" 100 || fail "Alpha's room was not given to the server"
   stop_client "$A"
+  wait_log "$D/server.log" "left.*player.*1" 100 || fail "the server never saw Alpha leave"
+  sleep 1
+  local w
+  for w in doors doors_pad doors_mouse; do
+    gd --quit-after 9000 -- --connect="$URL" --world=lodgei --zone=hub --quest-at=66,19 --name="V_$w" --input-script="$ROOT/scripts/input/lodge_$w.txt" --profile="lodgei-$w" >"$D/$w.log" 2>&1
+    grep -q "\[lodge\] window Doors" "$D/$w.log" || fail "$w: Up at the lodging door opened no list"
+    grep -q "\[lodge\] Alpha is away, the door is open: travelling to $Z" "$D/$w.log" || { grep "\[lodge\]\|\[input\]" "$D/$w.log" | tail -8; fail "$w: choosing Alpha's door did not lead into the room"; }
+    grep -q "\[lodge\] layout from the server" "$D/$w.log" || fail "$w: no room was shown"
+    no_errors "$D/$w.log" || fail "errors in $w"
+  done
   for l in "$K" "$P" "$D/a.log" "$D/b.log" "$D/c.log"; do no_errors "$l" || fail "errors in $(basename "$l")"; done
 }
 
@@ -2806,6 +2895,76 @@ stage_reconnect() {
   no_errors "$D/client.log" || fail "errors in the reconnect run"
 }
 
+stage_world-page() {
+  start_server
+  local S=$! A B
+  world() { gd --quit-after "$1" -- --connect="$URL" --zone=hub --invulnerable --profile="wp-$2" --name="$2" "${@:3}"; }
+  # Bravo comes and goes; Alpha's page, open all the while, follows.
+  world 9000 Alpha --world=keep --bot --route= --world-page >"$D/alpha.log" 2>&1 &
+  A=$!
+  wait_log "$D/alpha.log" "\[world\] Kept: 1 player belongs here, 1 here now | Since " || fail "Alpha's page does not say that the world is kept"
+  world 9000 Bravo --world=keep --bot --route= >"$D/bravo.log" 2>&1 &
+  B=$!
+  wait_log "$D/alpha.log" "\[world\] row 'Bravo': here now" || fail "Bravo is not on Alpha's page"
+  stop_client "$B"
+  wait_log "$D/alpha.log" "\[world\] row 'Bravo': today" || fail "Bravo, who left, is not listed with when they were last here"
+  stop_client "$A"
+  # The server starts anew: it still knows both.
+  kill "$S"; wait "$S" 2>/dev/null
+  start_server
+  S=$!
+  world 9000 Alpha --world=keep --input-script="$ROOT/scripts/input/world_page.txt" >"$D/again.log" 2>&1
+  grep -q "\[input\] script done\|\[input\] quit" "$D/again.log" || fail "the input script did not finish"
+  grep -q "\[world\] Kept: 2 players belong here, 1 here now" "$D/again.log" || fail "the restarted server does not know both"
+  grep -q "\[world\] row 'Alpha': you" "$D/again.log" && grep -q "\[world\] row 'Bravo': today" "$D/again.log" || fail "the restarted server's page misses somebody"
+  [ "$(grep -c "\[world\] page opened" "$D/again.log")" -eq 2 ] || fail "the page did not open from the pause menu and from the Party window"
+  [ "$(grep -c "\[party\] window opened" "$D/again.log")" -eq 2 ] || fail "closing the page did not lead back to the Party window"
+  [ "$(grep -c "\[ui-check\] world.* 0 issue" "$D/again.log")" -eq 2 ] || { grep "ui-check" "$D/again.log"; fail "layout issues on the page"; }
+  # A world with a password: its maker sets it, then everybody needs it. Carol has none, then a
+  # wrong one, and types the right one on the connect screen.
+  world 400 Alpha --world="lock#hush-7" --bot --route= --world-page=0 >"$D/maker.log" 2>&1
+  grep -q "\[world\] Kept: .*Has a password" "$D/maker.log" || fail "the maker's password did not lock the world"
+  world 600 Carol --world=lock >"$D/none.log" 2>&1
+  grep -q "\[ui\] connect screen: This world has a password" "$D/none.log" || fail "no password: the connect screen does not say why"
+  world 9000 Carol --world="lock#hush-" --speech-log --input-script="$ROOT/scripts/input/world_password.txt" >"$D/carol.log" 2>&1
+  grep -q "\[speech\] focus .*lock, with a password" "$D/carol.log" || fail "read aloud: the world field is not said, or not that it has a password"
+  grep -q "\[ui\] connect screen: That isn't this world's password" "$D/carol.log" || fail "wrong password: the connect screen does not say why"
+  grep -q "\[net\] welcome: .*world='lock'" "$D/carol.log" || fail "the right password, typed after the wrong one, did not let Carol in"
+  ! grep -h "hush" "$D/maker.log" "$D/carol.log" "$D/server.log" | grep -v "^\[input\]" | grep . || fail "a password is in a log"
+  ! grep -q "hush" "$D/server.log" || fail "the password is in the server's log"
+  # Back in after the connection broke, without typing it again.
+  world 9000 Carol --world="lock#hush-7" --input-script="$ROOT/scripts/input/reconnect.txt" >"$D/back.log" 2>&1 &
+  A=$!
+  wait_log "$D/back.log" "zone welcome" || fail "Carol did not get in with the password"
+  kill "$S"; wait "$S" 2>/dev/null
+  sleep 1
+  start_server
+  S=$!
+  wait "$A"
+  [ "$(grep -c "\[net\] zone welcome" "$D/back.log")" -ge 2 ] || fail "Reconnect did not send the password"
+  ! grep -q "hush" "$D/back.log" || fail "the password is in the log of a reconnect"
+  kill "$S"; wait "$S" 2>/dev/null
+  # A server that keeps nothing says so.
+  "$SERVER_BIN" --bind 127.0.0.1 --port "$PORT" --no-store >"$D/plain.log" 2>&1 &
+  for _ in $(seq 50); do (exec 3<>"/dev/tcp/127.0.0.1/$PORT") 2>/dev/null && break; sleep 0.1; done
+  world 400 Alpha --world=keep --bot --route= --world-page >"$D/off.log" 2>&1
+  grep -q "\[world\] Off: 1 here now" "$D/off.log" || fail "a server without a store: the page does not say so"
+  # Many players (made up): the list scrolls with everything one plays with.
+  URL="" gd --quit-after 6000 -- --solo --zone=hub --world-page=sample --profile=wp-scroll --speech-log --input-script="$ROOT/scripts/input/world_scroll.txt" >"$D/scroll.log" 2>&1
+  grep -q "\[speech\] choice .*Odessa.*\. " "$D/scroll.log" || fail "read aloud: the rows are not said when the list scrolls"
+  for r in 2 9 54 1; do
+    sed -n "/ keys$/,/ held$/p" "$D/scroll.log" | grep -q "\\[world\\] from row $r of 60" || fail "keys: the list never stood at row $r"
+  done
+  sed -n "/ held$/,/ gamepad$/p" "$D/scroll.log" | grep -q "\\[world\\] from row 8 of 60" || fail "a held key does not go on scrolling"
+  for r in 2 9; do
+    sed -n "/ gamepad$/,/ wheel$/p" "$D/scroll.log" | grep -q "\\[world\\] from row $r of 60" || fail "gamepad: the list never stood at row $r"
+  done
+  sed -n "/ wheel$/,/ scroll bar$/p" "$D/scroll.log" | grep -q "\\[world\\] from row 4 of 60" || fail "the mouse wheel does not scroll"
+  grep -q "\\[world\\] scroll bar: from row " "$D/scroll.log" || fail "the scroll bar does not scroll"
+  grep -q "\\[world\\] page closed" "$D/scroll.log" || fail "B did not close the page"
+  for l in alpha bravo again maker none carol back off scroll; do no_errors "$D/$l.log" || fail "errors in $l"; done
+}
+
 stage_version-mismatch() {
   local v
   for v in older newer; do
@@ -2845,6 +3004,127 @@ stage_memory() {
   grep -q "\[zone\] rested: the world's enemies return" "$D/memb.log" || fail "Bravo did not rest"
   grep -qE "\[zone\] [1-9][0-9]* fallen enemies return in rootwound" "$D/memb.log" || fail "the rest did not bring rootwound's dead back"
   for l in mema memb; do no_errors "$D/$l.log" || fail "errors in $l"; done
+}
+
+# Foes still down by the last "[zone] memory: N enemies, M still down" line of a log.
+still_down() { grep -oE "\[zone\] memory: [0-9]+ enemies, [0-9]+ still down" "$1" | tail -1 | grep -oE "[0-9]+ still" | grep -oE "[0-9]+" || echo 0; }
+
+stage_kept-world() {
+  local C=(--world=kept --bot --invulnerable) A N Z=mossgate_walk
+  start_server
+  # Alpha pulls the lever and fells some foes; the server is stopped politely and started again.
+  gd --quit-after 40000 -- --connect="$URL" "${C[@]}" --zone=$Z --name=Alpha --fight --hit-mul=30 --pull-levers-after=3 --profile=kept-a >"$D/a1.log" 2>&1 &
+  A=$!
+  wait_log "$D/a1.log" "gate opened: $Z/gate" 300 || fail "the gate never opened"
+  wait_log "$D/a1.log" "\[combat\] kill e=[0-9]* n=1" 300 || fail "Alpha felled nothing"
+  sleep 3
+  kill "$SERVER_PID"; wait "$SERVER_PID" 2>/dev/null
+  wait_log "$D/a1.log" "connection to the server was lost" 100 || fail "Alpha did not notice the server going"
+  stop_client "$A"
+  start_server
+  gd --quit-after 40000 -- --connect="$URL" "${C[@]}" --zone=$Z --name=Alpha --fight --hit-mul=30 --profile=kept-a >"$D/a2.log" 2>&1 &
+  A=$!
+  wait_log "$D/a2.log" "\[store\] world [0-9a-f]* on server [0-9a-f]*: Kept" 300 || fail "the world isn't kept"
+  wait_log "$D/a2.log" "\[zone\] memory: " 300 || fail "no zone memory after the restart"
+  N=$(still_down "$D/a2.log")
+  [ "$N" -ge 1 ] || fail "the fallen came back with the restart"
+  wait_log "$D/a2.log" "gate opened: $Z/gate" 100 || fail "the gate is shut after the restart"
+  [ "$(grep -o "\[store\] world.*" "$D/a1.log" | head -1)" = "$(grep -o "\[store\] world.*" "$D/a2.log" | head -1)" ] || fail "not the same world and player"
+  # More fall; two seconds later the server dies without a word.
+  wait_log "$D/a2.log" "\[combat\] kill e=[0-9]* n=" 300 || fail "nothing more fell"
+  sleep 3
+  kill -KILL "$SERVER_PID"; wait "$SERVER_PID" 2>/dev/null
+  stop_client "$A"
+  local K
+  K=$(grep -c "\[combat\] kill e=" "$D/a2.log")
+  start_server
+  gd --quit-after 900 -- --connect="$URL" "${C[@]}" --zone=$Z --name=Bravo --route= --profile=kept-b >"$D/b1.log" 2>&1
+  local M
+  M=$(still_down "$D/b1.log")
+  # (Foes felled in the last moment may be missing; Alpha went on fighting offline too.)
+  [ "$M" -gt "$N" ] || fail "after kill -9 $M foes are down, $N were before the last fight ($K kills)"
+  grep -q "gate opened: $Z/gate" "$D/b1.log" || fail "the gate is shut after kill -9"
+  # Nobody is here for a while. Then Charlie rests in the hub and walks over.
+  sleep 4
+  gd --quit-after 900 -- --connect="$URL" "${C[@]}" --zone=$Z --name=Charlie --route= --profile=kept-c >"$D/c1.log" 2>&1
+  [ "$(still_down "$D/c1.log")" = "$M" ] || fail "an empty world changed: $(still_down "$D/c1.log") down, not $M"
+  gd --quit-after 1500 -- --connect="$URL" "${C[@]}" --zone=hub --name=Charlie --route= --rest-after=3 --profile=kept-c >"$D/c2.log" 2>&1
+  grep -q "\[zone\] rested: the world's enemies return" "$D/c2.log" || fail "Charlie did not rest"
+  kill -KILL "$SERVER_PID"; wait "$SERVER_PID" 2>/dev/null
+  start_server
+  gd --quit-after 900 -- --connect="$URL" "${C[@]}" --zone=$Z --name=Bravo --route= --profile=kept-b >"$D/b2.log" 2>&1
+  grep -q "zone welcome: zone=$Z .*entities=0 props=[1-9]" "$D/b2.log" || fail "the rest did not last, or the lever did not"
+  grep -q "gate opened: $Z/gate" "$D/b2.log" || fail "the rest shut the gate"
+  for l in a1 a2 b1 b2 c1 c2; do no_errors "$D/$l.log" || fail "errors in $l"; done
+  ! grep -q " ERROR \|panicked" "$D/server.log" || fail "errors in the server's log"
+  echo "   $N down after the restart, $M after kill -9 and an empty world; a rest brought them back"
+}
+
+stage_kept-boss() {
+  local Z=shardcrown_arena
+  start_server
+  gd --quit-after 40000 -- --connect="$URL" --world=kb --zone=$Z --name=Alpha --bot --fight --hit-mul=20 --invulnerable --profile=kb-a >"$D/a.log" 2>&1 &
+  local A=$!
+  wait_log "$D/a.log" "\[boss\] arena gate sealed" 300 || fail "the fight never began"
+  wait_log "$D/a.log" "\[boss\] phase 2" 400 || fail "the boss was never wounded"
+  sleep 3
+  kill -KILL "$SERVER_PID"; wait "$SERVER_PID" 2>/dev/null
+  stop_client "$A"
+  sleep 4
+  start_server
+  # Bravo only stands at the door.
+  gd --quit-after 1200 -- --connect="$URL" --world=kb --zone=$Z --name=Bravo --bot --route= --invulnerable --profile=kb-b >"$D/b.log" 2>&1
+  grep -q "zone welcome: zone=$Z .*entities=[1-9][0-9]* props=[1-9]" "$D/b.log" || fail "the arena was not kept"
+  grep -q "\[boss\] the fight nobody was left in is over" "$D/b.log" || fail "the boss is still half-fought"
+  ! grep -q "\[boss\] pulled into the arena" "$D/b.log" || fail "Bravo was pulled into a fight long over"
+  ! grep -q "\[boss\] arena gate sealed" "$D/b.log" || grep -q "\[boss\] intro 1" "$D/b.log" || fail "the arena is sealed without a fight"
+  no_errors "$D/b.log" || fail "errors in b"
+}
+
+stage_kept-off() {
+  start_server --no-store
+  local C=(--world=off --zone=rootwound --bot --invulnerable)
+  gd --quit-after 3000 -- --connect="$URL" "${C[@]}" --name=Alpha --fight --hit-mul=30 --profile=off-a >"$D/a.log" 2>&1
+  grep -q "\[combat\] kill e=" "$D/a.log" || fail "Alpha felled nothing"
+  grep -q "\[store\] world 0* on server 0*: Off" "$D/a.log" || fail "the server claims to keep the world"
+  gd --quit-after 600 -- --connect="$URL" "${C[@]}" --name=Bravo --route= --profile=off-b >"$D/b.log" 2>&1
+  grep -q "zone welcome: zone=rootwound .*entities=0 props=0" "$D/b.log" || fail "something was left of the world"
+  [ ! -e "$D/worlds" ] || fail "--no-store wrote to the disk"
+  for l in a b; do no_errors "$D/$l.log" || fail "errors in $l"; done
+}
+
+stage_old-client() {
+  start_server
+  local PV
+  PV=$(grep -oE "PROTOCOL_VERSION: u16 = [0-9]+" "$ROOT/crates/protocol/src/lib.rs" | grep -oE "[0-9]+$")
+  python3 - "$PORT" "$PV" <<'PY' || fail "a client of another version got no answer it understands"
+import os, socket, struct, sys
+port, ours = int(sys.argv[1]), int(sys.argv[2])
+
+def ask(version, rest):
+    s = socket.create_connection(("127.0.0.1", port), 5)
+    s.settimeout(5)
+    s.sendall(b"GET / HTTP/1.1\r\nHost: x\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n"
+              b"Sec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\nSec-WebSocket-Version: 13\r\n\r\n")
+    head = b""
+    while not head.endswith(b"\r\n\r\n"):
+        head += s.recv(1)
+    # Hello { version, name: "Old", world: "w", and as much as that version had after it }
+    body = bytes([0, version]) + b"\x03Old\x01w" + rest
+    mask = os.urandom(4)
+    s.sendall(bytes([0x82, 0x80 | len(body)]) + mask + bytes(b ^ mask[i % 4] for i, b in enumerate(body)))
+    _, n = s.recv(1), s.recv(1)[0]
+    return s.recv(n)
+
+# ServerMsg::Rejected(VersionMismatch { server }): pinned bytes every version reads.
+want = bytes([1, 0, ours])
+for name, got in [("older", ask(ours - 1, b"")), ("much older", ask(14, b"\x00")),
+                  ("newer", ask(ours + 1, b"\xff" * 40))]:
+    print(f"   {name} client: {list(got)}")
+    if got != want:
+        sys.exit(f"{name}: expected {list(want)}")
+PY
+  ! grep -q "joined" "$D/server.log" || fail "somebody got in"
 }
 
 # How many of a zone's enemies the last [combat-status] line before `[dev] MARK` shows standing.
@@ -3765,11 +4045,16 @@ stage_coop-input() {
   no_errors "$D/ib.log" || fail "errors in Bravo"
 }
 
+coins_of() { # profile: the coins in its character's save
+  grep -ho '"coins": [0-9]*' "$XDG_DATA_HOME/godot/app_userdata/coop-action-rpg/characters_$1/"*.json 2>/dev/null |
+    head -1 | grep -o '[0-9]*$'
+}
+
 stage_trade-crash() {
-  start_server
-  local UD="$XDG_DATA_HOME/godot/app_userdata/coop-action-rpg"
+  # The way between the two players themselves, for servers without a store.
+  start_server --no-store
+  grep -q "worlds are not kept" "$D/server.log" || fail "the server keeps worlds: this would test the other way"
   local C=(--connect="$URL" --world=tc --zone=hub --bot --route= --invulnerable)
-  coins_of() { grep -ho '"coins": [0-9]*' "$UD/characters_$1/"*.json 2>/dev/null | head -1 | grep -o '[0-9]*$'; }
   # 1. Alpha saves its escrow and dies before telling Bravo: on restart both abort.
   gd --quit-after 6000 -- "${C[@]}" --name=Alpha --trade-test --trade-crash=prepared --profile=tc-a >"$D/a1.log" 2>&1 &
   local A=$!
@@ -3808,6 +4093,91 @@ stage_trade-crash() {
   [ "$CA" = 75 ] && [ "$CB" = 125 ] || fail "coins not conserved (Alpha $CA, Bravo $CB)"
   # (a1 / a3 end in a hard exit: the engine's shutdown complaints there are expected.)
   for l in a2 a4 b1 b3; do no_errors "$D/$l.log" || fail "errors in $l"; done
+}
+
+stage_trade-server() {
+  start_server
+  local C=(--connect="$URL" --zone=hub --bot --route= --invulnerable) A B l CA CB
+  local OVER="\\[trade\\] \\(done with\\|aborted nonce=\\)"
+  # Alpha asks and is ready first, so its word is out when it dies. 25 of its coins are in the trade.
+  pair_up() { # world, Alpha's crash point, profile prefix, log suffix
+    gd --quit-after 90000 -- "${C[@]}" --world="$1" --name=Alpha --trade-test --trade-crash="$2" --profile="$3-a" >"$D/a$4.log" 2>&1 &
+    A=$!
+    sleep 1
+    gd --quit-after 90000 -- "${C[@]}" --world="$1" --name=Bravo --trade-test --profile="$3-b" >"$D/b$4.log" 2>&1 &
+    B=$!
+    wait "$A"
+    grep -q "\[trade\] test: crashing after" "$D/a$4.log" || fail "Alpha never reached the crash point '$2'"
+    wait_log "$D/b$4.log" "\\[trade\\] settling with the server" 100 || fail "Bravo did not turn to the server"
+    ! grep -q "\[trade\] prepared" "$D/a$4.log" "$D/b$4.log" || fail "a side used the journal between players"
+  }
+  back() { # world, name, profile, log: comes back and never trades again
+    gd --quit-after 90000 -- "${C[@]}" --world="$1" --name="$2" --profile="$3" >"$D/$4.log" 2>&1 &
+    BACK=$!
+  }
+  # The saves say what happened to the coins, and that nothing is open any more.
+  settled() { # what, Alpha's profile, its coins, Bravo's profile, its coins
+    local p
+    for _ in $(seq 100); do
+      CA=$(coins_of "$2"); CB=$(coins_of "$4")
+      [ "$CA" = "$3" ] && [ "$CB" = "$5" ] && break
+      sleep 0.2
+    done
+    echo "   $1: Alpha $CA coins, Bravo $CB coins"
+    for p in "$2" "$4"; do
+      for _ in $(seq 50); do grep -qs '"req":' "$XDG_DATA_HOME/godot/app_userdata/coop-action-rpg/characters_$p/"*.json || break; sleep 0.2; done
+      ! grep -qs '"req":' "$XDG_DATA_HOME/godot/app_userdata/coop-action-rpg/characters_$p/"*.json || fail "$1: $p still has an open request"
+    done
+    [ "$CA" = "$3" ] && [ "$CB" = "$5" ] || fail "$1: coins not as they should be (Alpha $CA, Bravo $CB)"
+  }
+  local BACK
+
+  # 1. Alpha dies with its half in its save, not sent. The server gives up on it by itself:
+  # Bravo has everything back while Alpha is gone.
+  pair_up ts1 prepared t1 1
+  wait_log "$D/b1.log" "$OVER" 400 || fail "Bravo's half did not come back while Alpha was gone"
+  ! grep -q "\[trade\] done with" "$D/b1.log" || fail "Bravo traded with nobody"
+  [ "$(coins_of t1-b)" = 100 ] || fail "Bravo has $(coins_of t1-b) coins after the trade was off"
+  stop_client "$B"
+  # Alpha's half reaches the server late, waits alone and comes back too.
+  grep -q '"req":' "$XDG_DATA_HOME/godot/app_userdata/coop-action-rpg/characters_t1-a/"*.json || fail "no open request in Alpha's save"
+  [ "$(coins_of t1-a)" = 75 ] || fail "Alpha's half was not in its journal"
+  back ts1 Alpha t1-a a1r
+  wait_log "$D/a1r.log" "$OVER" 500 || fail "Alpha's half did not come back"
+  settled "off" t1-a 100 t1-b 100
+  stop_client "$BACK"
+
+  # 2. Alpha dies with what it got in its save, before anybody hears of that. Bravo is done.
+  # The server repeats the goods to Alpha, who has them already.
+  pair_up ts2 committed t2 2
+  wait_log "$D/b2.log" "\\[trade\\] done with" 100 || fail "Bravo's trade did not go through while Alpha was gone"
+  grep -q "\[trade\] done with .*+25c coins 100->125" "$D/b2.log" || fail "Bravo did not get Alpha's coins"
+  back ts2 Alpha t2-a a2r
+  wait_log "$D/a2r.log" "zone welcome: zone=hub" || fail "Alpha did not get back in"
+  sleep 4
+  settled "goods saved, then killed" t2-a 75 t2-b 125
+  ! grep -q "\[store\] delivery" "$D/a2r.log" || fail "Alpha took the goods twice"
+  stop_client "$BACK" ; stop_client "$B"
+
+  # 3. Alpha dies before sending, Bravo is killed while its half waits at the server. Alpha
+  # comes back alone and sends its half: it has its outcome without Bravo, and so has Bravo later.
+  pair_up ts3 prepared t3 3
+  sleep 0.5
+  stop_client "$B" KILL
+  ! grep -q "$OVER" "$D/b3.log" || fail "Bravo was not waiting any more"
+  back ts3 Alpha t3-a a3r
+  A=$BACK
+  wait_log "$D/a3r.log" "$OVER" 500 || fail "Alpha has no outcome while Bravo is gone"
+  # (On a very slow machine the server gave up on Bravo's half first: off for both, then.)
+  local WA=75 WB=125
+  if grep -q "\[trade\] aborted" "$D/a3r.log"; then WA=100 WB=100; fi
+  back ts3 Bravo t3-b b3r
+  wait_log "$D/b3r.log" "$OVER" 500 || fail "Bravo has no outcome after coming back"
+  settled "one after the other" t3-a "$WA" t3-b "$WB"
+  stop_client "$A"; stop_client "$BACK"
+
+  # (a1 / a2 / a3 / b3 were cut off hard: the engine's complaints there are expected.)
+  for l in b1 b2 a1r a2r a3r b3r; do no_errors "$D/$l.log" || fail "errors in $l"; done
 }
 
 stage_coop-crowd() {

@@ -25,7 +25,7 @@ use godot::prelude::*;
 
 use super::{Game, Session};
 use crate::logic::balance::balance;
-use crate::logic::enemy_ai::defs::parse_elite_seed_prop;
+use crate::logic::enemy_ai::defs::online_elite_seed;
 use crate::logic::level::Level;
 use crate::logic::math::V2;
 use crate::logic::movement::MoveInput;
@@ -259,6 +259,10 @@ pub(super) struct ZoneFlow {
     pub prompt: Option<&'static str>,
     /// Props this player used this session (local, not replicated; see `nodes/props.rs`).
     used: HashSet<String>,
+    /// What the server keeps about this zone besides its foes and props: the seed of its
+    /// population (`ZoneWelcome::seed`; 0 alone) and its memos ([`Game::zone_memo`]).
+    pub(super) seed: u64,
+    pub(super) memos: Vec<coop_protocol::ZoneMemo>,
     pub(super) progress: WorldProgress,
     progress_path: PathBuf,
     pub events: Gd<ZoneEvents>,
@@ -510,6 +514,8 @@ impl ZoneFlow {
             secrets: SecretWalls::default(),
             prompt: None,
             used: HashSet::new(),
+            seed: 0,
+            memos: Vec::new(),
             progress,
             progress_path: path,
             events,
@@ -955,6 +961,7 @@ impl Game {
                 zone: wire_zone(id),
             });
             s.zone.awaiting_welcome = true;
+            (s.zone.seed, s.zone.memos) = Default::default();
             s.authority = None;
             s.state_timer = 0.0;
             s.entity_timer = 0.0;
@@ -1028,7 +1035,7 @@ impl Game {
     }
 
     /// Our `ZoneWelcome`: who is in the zone, its authority, enemies and shared props.
-    pub(super) fn on_zone_welcome(&mut self, s: &mut Session, mut zw: ZoneWelcome, now: f64) {
+    pub(super) fn on_zone_welcome(&mut self, s: &mut Session, zw: ZoneWelcome, now: f64) {
         if zw.zone != wire_zone(&s.zone.zone_id) {
             // An answer to an earlier SetZone (we moved on again); the right one follows.
             return;
@@ -1048,15 +1055,12 @@ impl Game {
             zw.props.len()
         );
         s.authority = Some(zw.authority);
-        // The zone's elite seed comes among its props: taken out first, for the rolls below go by
-        // it (and it is no sign of a run someone played).
-        let (seeds, props): (Vec<_>, Vec<_>) = std::mem::take(&mut zw.props)
-            .into_iter()
-            .partition(|(id, _)| parse_elite_seed_prop(id).is_some());
-        for (id, state) in seeds {
-            self.apply_shared_prop(s, &id, state);
-        }
-        zw.props = props;
+        s.zone.seed = zw.seed;
+        s.zone.memos = zw.memos;
+        s.enc.zone_elite_seed = Some(match self.opts.elite_seed {
+            Some(0) => 0,
+            _ => online_elite_seed(zw.seed),
+        });
         let alone = zw.players.is_empty();
         let ally = s
             .zone
@@ -1079,6 +1083,9 @@ impl Game {
             // memory: the dead stay dead until someone rests).
             if !zw.entities.is_empty() {
                 self.zone_memory_apply(s, &zw.entities, zw.empty_secs);
+                // Their health may be that of foes for a party that left all at once: scale
+                // them anew for who is here (the next tick does).
+                s.combat.scale_players = 0;
             }
             // (A fresh zone: all its elites.)
             self.enc_roll_elites(s);
@@ -1097,6 +1104,23 @@ impl Game {
         }
         // A trial run everyone left mid-way is over: not a lobby with its old gates and foes.
         self.trials_on_welcome(s, alone, stale, zw.empty_secs);
+    }
+
+    /// As the zone's authority: something about this zone the next one must know (docs/
+    /// WORLD_STORE.md). An empty value forgets the key.
+    #[allow(dead_code)] // (For features that need it; the server side is tested.)
+    pub(super) fn zone_memo(s: &mut Session, memo: coop_protocol::ZoneMemo) {
+        if s.is_authority() {
+            s.send(ClientMsg::ZoneMemo(memo.clone()));
+            Self::zone_memo_heard(s, memo);
+        }
+    }
+
+    pub(super) fn zone_memo_heard(s: &mut Session, memo: coop_protocol::ZoneMemo) {
+        s.zone.memos.retain(|m| m.key != memo.key);
+        if !memo.value.is_empty() {
+            s.zone.memos.push(memo);
+        }
     }
 
     /// The world roster changed (`ServerMsg::Party`).
@@ -1130,11 +1154,6 @@ impl Game {
     /// Someone in our zone opened a gate / pulled a lever (or it was already so on arrival).
     pub(super) fn apply_shared_prop(&mut self, s: &mut Session, id: &str, state: u8) {
         if self.sounding_prop(s, id, state) {
-            return;
-        }
-        if let Some(seed) = parse_elite_seed_prop(id) {
-            // (Drawn only where there is none, so there is one. If ever two, all take the lower.)
-            s.enc.zone_elite_seed = Some(s.enc.zone_elite_seed.map_or(seed, |n| n.min(seed)));
             return;
         }
         if s.zone.props.as_ref().is_some_and(|p| p.is_boss_gate(id)) {
@@ -1775,10 +1794,16 @@ impl Game {
     ) {
         let now = Time::singleton().get_ticks_msec() as f64 / 1000.0;
         let (mut dead, mut back) = (0, 0);
+        let mut abandoned = false;
         for st in snap {
             self.dev_adopt_enemy(s, st);
             if let Some(e) = s.enemies.get_mut(&st.id) {
                 let mut e = e.bind_mut();
+                if e.kind() != st.kind {
+                    // The level has changed since (a newer game): not this foe's state. (It is
+                    // rolled like a new one.)
+                    continue;
+                }
                 e.apply_state(now, st);
                 if e.brain().rest_pending() {
                     e.return_now();
@@ -1789,8 +1814,14 @@ impl Game {
                     e.set_respawn_in((left - empty_secs).max(0.0));
                     // (Dormant minions and event creatures aren't fallen.)
                     dead += usize::from(!e.brain().summon_only);
+                } else if e.left_alone(empty_secs) {
+                    godot_print!("[boss] the fight nobody was left in is over: e={}", st.id.0);
+                    abandoned = true;
                 }
             }
+        }
+        if abandoned {
+            Self::enc_clear_minions(s);
         }
         godot_print!(
             "[zone] memory: {} enemies, {dead} still down, {back} back from a rest (empty {:.0}s)",
@@ -2922,8 +2953,8 @@ impl Game {
 /// A zone's name for lists (party rows, travel): a lodging is "<owner>'s Lodging".
 pub(super) fn zone_label(s: &Session, zone: &str) -> String {
     if let Some(o) = crate::logic::lodging::owner_of(zone) {
-        return match s.zone.party.get(&PlayerId(o)) {
-            Some(m) => format!("{}'s Lodging", m.name),
+        return match super::lodging::owner_name(s, o) {
+            Some(name) => format!("{name}'s Lodging"),
             None => "a Lodging".to_owned(),
         };
     }

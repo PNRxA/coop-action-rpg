@@ -1,0 +1,13 @@
+# Smoke stage "lodge-input": the hub door's list with real keys. Starts at the door in
+# Lanternrest (--quest-at=66,19); Alpha, away, was the last one here: the first below our own.
+wait 4.0
+key W                # Up at the door
+wait 1.0
+focus
+key S
+wait 0.3
+focus
+check doors
+key Space            # knock
+wait 4.0
+quit

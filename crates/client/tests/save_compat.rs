@@ -176,6 +176,46 @@ fn ranged_weapons_and_skills_round_trip() {
     assert!(!b.looks.contains(&(Slot::Weapon, 200)));
 }
 
+/// Kept worlds added the character's id and the journal of goods between it and a server
+/// (`coop.id`, `coop.custody`): old saves have neither, a trade pending in one stays pending, and
+/// what is on its way survives saving and loading.
+#[test]
+fn goods_on_their_way_round_trip_on_every_old_save() {
+    use coop_client::logic::custody::{Open, ask};
+    use coop_client::logic::items::Item;
+    use coop_protocol::{Place, StoreInfo, StoreOp, StoreState};
+    for c in COMMITS {
+        let mut ch = Character::from_json(&read(c, "character.json")).unwrap();
+        assert_eq!((ch.coop.id, &ch.coop.custody), (0, &Default::default()));
+        let trades = ch.coop.trades.clone();
+        ch.coop.id = u64::MAX;
+        let world = StoreInfo {
+            state: StoreState::Kept,
+            world_id: u64::MAX - 1,
+            server_id: 9,
+            since: 1,
+        };
+        let slot = (0..ch.bag.len())
+            .find(|i| ch.bag.get(*i).is_some())
+            .unwrap();
+        let give = [(slot, ch.bag.get(slot).cloned().unwrap())];
+        let op = StoreOp::Put {
+            to: Place::Shared("chest".into()),
+            tag: "gift".into(),
+            note: String::new(),
+        };
+        let req = ask(&mut ch, &world, "w", 7, &give, 21, op, 5).unwrap();
+        ch.coop.custody.saved.push((world.world_id, 12));
+        ch.coop.custody.owed.push(Item::new(901, 2));
+        let back = Character::from_json(&ch.to_json()).unwrap();
+        assert_eq!(back, ch, "{c}");
+        assert_eq!(back.coins, 4300, "{c}");
+        assert_eq!(back.coop.trades, trades, "{c}");
+        let Open { req: again, .. } = &back.coop.custody.open[0];
+        assert_eq!(*again, req, "{c}: must be sent again exactly as it was");
+    }
+}
+
 /// Wick's training weapon (`quests.training_weapon`, a defaulted field): every older character
 /// that has the first quest behind it can still take one, and only one.
 #[test]

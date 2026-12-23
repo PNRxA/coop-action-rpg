@@ -10,33 +10,46 @@
 //! makes every empty zone start fresh; the fallen of an occupied zone are marked as called back
 //! (`EnemyAi::RESTED`) and its authority returns them out of the players' sight.
 //!
+//! **Kept worlds** (v22, docs/WORLD_STORE.md): with a [`Store`], a world is read from the disk
+//! when somebody comes ([`Hub::open`]) and stays in memory until everyone has left and all of it
+//! is written. The hub hands changed records to the store's writer and never waits for it; what
+//! depends on a record being on the disk (answers, deliveries) waits in [`Kept::waiting`].
+//!
 //! A single mutex guards all worlds. Critical sections only touch in-memory maps and push
 //! pre-encoded frames into outboxes (no I/O, no awaits), so this is fine for a relay. If it ever
 //! shows up in profiles, shard by world.
 
-use std::collections::{BTreeMap, HashMap, HashSet};
-use std::sync::atomic::{AtomicU32, Ordering};
+use std::collections::{BTreeMap, HashMap, HashSet, VecDeque};
+use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 use coop_protocol::{
-    Appearance, ClientMsg, EnemyAi, EntityId, EntityState, GameEvent, PartyMember, PlayerId,
-    PlayerInfo, ServerMsg, Welcome, ZoneWelcome, is_run_zone, normalize_zone,
+    Appearance, ClientMsg, EnemyAi, EntityId, EntityState, GameEvent, LodgingLayout, PartyMember,
+    Place, PlayerId, PlayerInfo, PublicId, ServerMsg, StoreInfo, StoreReq, StoreState, Welcome,
+    WorldPage, ZoneMemo, ZoneWelcome, is_run_zone, normalize_zone,
 };
 use tokio_tungstenite::tungstenite::Bytes;
-use tracing::info;
+use tracing::{debug, info};
 
 use crate::interest::{self, Relayed};
 use crate::outbox::Outbox;
+use crate::store::core::{Applied, Core, Effect, Who};
+use crate::store::{self, Doc, FileId, Loaded, NotKept, RoomRecord, Store, Written, ZoneRecord};
 
 /// Max shared prop states remembered per zone (ids are short level-defined strings).
 const MAX_PROPS_PER_ZONE: usize = 1024;
 const MAX_PROP_ID_LEN: usize = 64;
-/// The prop that holds which of a zone's enemies are elites (its id is this and the seed in hex;
-/// the client's `defs::ELITE_SEED_PROP`). Unlike gates and levers it goes with the enemies: a
-/// rest that makes an empty zone start fresh drops it. Everything else keeps it.
-const ELITE_SEED_PROP: &str = "@elite/";
-/// An empty zone's snapshot is kept this long (zone memory); after that it starts fresh.
+/// Enemies remembered per zone (a level has a few dozen; ids come from the authority).
+const MAX_ENTITIES_PER_ZONE: usize = 256;
+/// Memos remembered per zone.
+const MAX_MEMOS_PER_ZONE: usize = 64;
+/// Places one member watches.
+const MAX_WATCHED: usize = 8;
+/// Requests to the store a member may send at once, and how many more each second.
+const REQUESTS: f32 = 64.0;
+const REQUESTS_PER_SEC: f32 = 16.0;
+/// Without a store, an empty zone's snapshot is kept this long; after that it starts fresh.
 const ZONE_MEMORY: Duration = Duration::from_secs(60 * 60);
 
 struct Member {
@@ -49,6 +62,26 @@ struct Member {
     /// comes into range gets its remembered state at once, even dead / dormant ones the
     /// authority only sends in its full snapshots.
     in_range: HashSet<EntityId>,
+    /// Who this is across visits (`NONE`: no key, or a stranger the world has no room for).
+    who: Who,
+    /// Places whose changes this member hears about (besides their own parcels).
+    watching: Vec<Place>,
+    /// Combat level and title, once told; and whether these or the look are news to the store.
+    level: Option<u16>,
+    title: String,
+    changed: bool,
+    /// Store requests left, and when that was counted.
+    budget: (f32, Instant),
+}
+
+impl Member {
+    fn may_ask(&mut self) -> bool {
+        let now = Instant::now();
+        let (left, at) = self.budget;
+        let left = (left + (now - at).as_secs_f32() * REQUESTS_PER_SEC).min(REQUESTS);
+        self.budget = ((left - 1.0).max(0.0), now);
+        left >= 1.0
+    }
 }
 
 #[derive(Default)]
@@ -57,9 +90,118 @@ struct Zone {
     /// Last entity snapshot from the zone's authority (handed to newcomers / a new authority).
     /// Kept while the zone is empty (zone memory), with the time it emptied.
     entities: Vec<EntityState>,
-    emptied_at: Option<Instant>,
+    /// (Unix milliseconds: it counts on while the server is down.)
+    emptied_at: Option<u64>,
     /// Shared prop states (`GameEvent::PropChanged`); kept for the world's lifetime.
     props: BTreeMap<String, u8>,
+    /// See `ZoneWelcome::seed`.
+    seed: u64,
+    memos: Vec<ZoneMemo>,
+    /// [`Self::essence`] of the version last given to the store, and about how large it was.
+    stored: Option<u64>,
+    bytes: usize,
+    /// It changed while nobody is in it (they left, a rest renewed it): [`Hub::upkeep`] looks
+    /// at it once more.
+    unsaved: bool,
+}
+
+impl Zone {
+    fn unvisited() -> Self {
+        Self {
+            seed: store::random_id(),
+            ..Default::default()
+        }
+    }
+
+    fn from_record(r: ZoneRecord) -> Self {
+        let mut z = Self {
+            entities: r.entities,
+            emptied_at: Some(r.emptied_ms),
+            props: r.props,
+            seed: if r.seed == 0 {
+                store::random_id()
+            } else {
+                r.seed
+            },
+            memos: r.memos,
+            ..Default::default()
+        };
+        z.stored = Some(z.essence());
+        z.bytes = z.size();
+        z
+    }
+
+    fn record(&self, name: &str) -> ZoneRecord {
+        let mut r = ZoneRecord {
+            zone: name.to_owned(),
+            seed: self.seed,
+            entities: self.entities.clone(),
+            props: self.props.clone(),
+            memos: self.memos.clone(),
+            // While somebody is in it: now, or a crash would count from their coming.
+            emptied_ms: self.emptied_at.unwrap_or_else(store::now_ms),
+        };
+        r.settle();
+        r
+    }
+
+    /// Bytes of its file, about.
+    fn size(&self) -> usize {
+        let props: usize = self.props.keys().map(|k| k.len() + 8).sum();
+        let memos: usize = self.memos.iter().map(|m| 100 + 4 * m.value.len()).sum();
+        200 + 450 * self.entities.len() + props + memos
+    }
+
+    /// A number that changes with whatever is worth writing the zone for: not with foes merely
+    /// walking about.
+    fn essence(&self) -> u64 {
+        use std::hash::{DefaultHasher, Hash, Hasher};
+        let mut h = DefaultHasher::new();
+        for e in &self.entities {
+            let ai = &e.ai;
+            (e.id, e.kind, e.hp, e.max_hp, e.elite, e.shield, ai.phase).hash(&mut h);
+            if e.hp <= 0 {
+                ai.k.hash(&mut h);
+            }
+        }
+        (&self.props, self.seed, self.emptied_at).hash(&mut h);
+        for m in &self.memos {
+            (&m.key, &m.value, m.until_rest).hash(&mut h);
+        }
+        h.finish()
+    }
+
+    /// The zone's population starts over (a rest nobody is there to see).
+    fn renew(&mut self) {
+        self.entities.clear();
+        self.emptied_at = None;
+        self.seed = store::random_id();
+        self.memos.retain(|m| !m.until_rest);
+        self.unsaved = true;
+    }
+}
+
+/// What the server keeps of a world besides its zones.
+struct Kept {
+    core: Arc<Core>,
+    rooms: HashMap<PublicId, LodgingLayout>,
+    /// Version of `core` in memory, and the newest on the disk.
+    seq: u64,
+    on_disk: u64,
+    /// Messages that may go out once the version they belong to is on the disk.
+    waiting: VecDeque<(u64, Effect)>,
+    /// Made just now: its core has never been written.
+    unwritten: bool,
+}
+
+#[derive(Default)]
+enum Keeping {
+    /// The server keeps no worlds.
+    #[default]
+    Off,
+    Kept(Box<Kept>),
+    /// This one isn't kept, though others are.
+    Not(NotKept),
 }
 
 #[derive(Default)]
@@ -67,9 +209,217 @@ struct World {
     /// Ordered by id, i.e. by join order (ids are monotonically increasing).
     members: BTreeMap<PlayerId, Member>,
     zones: HashMap<String, Zone>,
+    keeping: Keeping,
 }
 
 impl World {
+    /// `seq`: where the versions of its core count from.
+    fn from_disk(loaded: Result<Loaded, NotKept>, seq: u64) -> Self {
+        let loaded = match loaded {
+            Ok(l) => l,
+            Err(why) => {
+                return Self {
+                    keeping: Keeping::Not(why),
+                    ..Default::default()
+                };
+            }
+        };
+        Self {
+            members: BTreeMap::new(),
+            zones: loaded
+                .zones
+                .into_iter()
+                .map(|z| (z.zone.clone(), Zone::from_record(z)))
+                .collect(),
+            keeping: Keeping::Kept(Box::new(Kept {
+                unwritten: loaded.new,
+                core: Arc::new(loaded.core),
+                rooms: loaded
+                    .rooms
+                    .into_iter()
+                    .map(|r| (r.owner, r.layout))
+                    .collect(),
+                seq,
+                on_disk: seq,
+                waiting: VecDeque::new(),
+            })),
+        }
+    }
+
+    fn kept(&mut self) -> Option<&mut Kept> {
+        match &mut self.keeping {
+            Keeping::Kept(k) => Some(k),
+            _ => None,
+        }
+    }
+
+    /// Gives the store the zone as it is, if anything in it is worth that.
+    fn keep_zone(&mut self, store: Option<&Store>, world_code: &str, zone: &str) {
+        let (Some(store), Keeping::Kept(_)) = (store, &self.keeping) else {
+            return;
+        };
+        if !store::is_kept_zone(zone) {
+            return;
+        }
+        let Some(z) = self.zones.get(zone) else {
+            return;
+        };
+        let (essence, bytes) = (z.essence(), z.size());
+        if z.stored == Some(essence) {
+            return;
+        }
+        // The game's own zones always have a place. Others (dives, and names a stranger's
+        // client makes up) share what is set aside for them.
+        if !coop_protocol::is_level(zone) {
+            let others = self.zones.iter().filter(|(n, z)| {
+                z.stored.is_some() && n.as_str() != zone && !coop_protocol::is_level(n)
+            });
+            let (count, total) = others.fold((0, 0), |(n, b), (_, z)| (n + 1, b + z.bytes));
+            if count >= store::MAX_ZONES || total + bytes > store::MAX_ZONE_BYTES {
+                return;
+            }
+        }
+        let Some(z) = self.zones.get_mut(zone) else {
+            return;
+        };
+        z.stored = Some(essence);
+        z.bytes = bytes;
+        let doc = Doc::Zone(Box::new(z.record(zone)));
+        store.write(world_code, FileId::Zone(zone.to_owned()), doc, 0);
+        // (A world only nameless clients have been in: it needs its own file all the same.)
+        if self
+            .kept()
+            .is_some_and(|k| std::mem::take(&mut k.unwritten))
+        {
+            self.keep_core(Some(store), world_code, Vec::new());
+        }
+    }
+
+    /// Before a zone nobody has been in is added: of the zones that aren't the game's own
+    /// levels (rooms of dives, trials and lodgings, made anew for every run; made-up names) the
+    /// one left longest ago goes, if there are many.
+    fn make_room(&mut self, store: Option<&Store>, world_code: &str) {
+        let extra = |n: &str| !n.is_empty() && !coop_protocol::is_level(n);
+        if self.zones.keys().filter(|n| extra(n)).count() < store::MAX_ZONES {
+            return;
+        }
+        let oldest = self
+            .zones
+            .iter()
+            .filter(|(n, z)| z.authority.is_none() && extra(n))
+            .min_by_key(|(_, z)| z.emptied_at)
+            .map(|(n, _)| n.clone());
+        let Some(name) = oldest else { return };
+        let stored = self.zones.remove(&name).is_some_and(|z| z.stored.is_some());
+        if let (true, Some(store)) = (stored, store) {
+            store.write(world_code, FileId::Zone(name), Doc::Gone, 0);
+        }
+    }
+
+    /// Writes down what members changed about themselves since the last look: a client that
+    /// changes its look all the time costs one copy of the record a second, not one each time.
+    fn take_notes(&mut self, store: Option<&Store>, world_code: &str) {
+        let mut news = Vec::new();
+        for m in self
+            .members
+            .values_mut()
+            .filter(|m| !m.who.player.is_none())
+        {
+            if std::mem::take(&mut m.changed) {
+                news.push((
+                    m.who.player,
+                    m.info.appearance.clone(),
+                    m.level,
+                    m.title.clone(),
+                ));
+            }
+        }
+        if news.is_empty() {
+            return;
+        }
+        let Some(k) = self.kept() else { return };
+        let core = Arc::make_mut(&mut k.core);
+        for (who, look, level, title) in news {
+            if let Some(p) = core.players.get_mut(&who) {
+                p.look = Some(look);
+                // (None said yet on this visit: what it was.)
+                if let Some(level) = level {
+                    p.level = level;
+                    p.title = title;
+                }
+            }
+        }
+        self.keep_core(store, world_code, Vec::new());
+    }
+
+    /// Gives the store the changed core; `effects` go out when it is on the disk.
+    fn keep_core(&mut self, store: Option<&Store>, world_code: &str, effects: Vec<Effect>) {
+        let (Some(store), Some(k)) = (store, self.kept()) else {
+            return;
+        };
+        k.seq = store.next_seq();
+        k.unwritten = false;
+        k.waiting.extend(effects.into_iter().map(|e| (k.seq, e)));
+        let doc = Doc::Core(k.core.clone());
+        store.write(world_code, FileId::Core, doc, k.seq);
+    }
+
+    /// The outcome of a request: written first if it changed anything, then told.
+    fn settle(&mut self, store: Option<&Store>, world_code: &str, done: Applied) {
+        if done.changed {
+            self.keep_core(store, world_code, done.effects);
+        } else if let Some(k) = self.kept() {
+            // An answer given before: that version may still be on its way to the disk.
+            k.waiting
+                .extend(done.effects.into_iter().map(|e| (k.seq, e)));
+        }
+        self.send_waiting();
+        for place in done.places {
+            self.send_shelf(&place);
+        }
+    }
+
+    /// Sends what is on the disk by now to those it is for (gone players hear it on their
+    /// return: requests are repeated, deliveries stay in the record).
+    fn send_waiting(&mut self) {
+        let mut out = Vec::new();
+        if let Some(k) = self.kept() {
+            while k.waiting.front().is_some_and(|(seq, _)| *seq <= k.on_disk) {
+                out.extend(k.waiting.pop_front().map(|(_, e)| e));
+            }
+        }
+        for effect in out {
+            let (who, msg) = match effect {
+                Effect::Answer(who, id, answer) => (who, ServerMsg::StoreAnswer { id, answer }),
+                Effect::Deliver(who, d) => (who, ServerMsg::Delivery(d)),
+                Effect::Confirmed(who, ids) => (who, ServerMsg::DeliveriesDone { ids }),
+            };
+            if let Some(m) = self.members.values().find(|m| m.who == who)
+                && let Some(b) = frame(&msg)
+            {
+                m.outbox.push_reliable(b);
+            }
+        }
+    }
+
+    /// Shows a place to everyone who watches it.
+    fn send_shelf(&mut self, place: &Place) {
+        let Some(k) = self.kept() else { return };
+        let held = k.core.shelf(place);
+        let Some(b) = frame(&ServerMsg::Shelf {
+            place: place.clone(),
+            held,
+        }) else {
+            return;
+        };
+        for m in self.members.values() {
+            let own = matches!(place, Place::Player(p) if *p == m.who.player);
+            if own || m.watching.contains(place) {
+                m.outbox.push_reliable(b.clone());
+            }
+        }
+    }
+
     fn in_zone<'a>(&'a self, zone: &'a str) -> impl Iterator<Item = (&'a PlayerId, &'a Member)> {
         self.members.iter().filter(move |(_, m)| m.zone == zone)
     }
@@ -97,6 +447,7 @@ impl World {
                 id: m.info.id,
                 name: m.info.name.clone(),
                 zone: m.zone.clone(),
+                who: m.who.player,
             })
             .collect();
         if let Some(b) = frame(&ServerMsg::Party { members }) {
@@ -123,7 +474,10 @@ impl World {
                 // Nobody left to simulate it: keep its last snapshot (zone memory) and when it
                 // emptied; the next authority continues from it. Prop state stays too.
                 z.authority = None;
-                z.emptied_at = Some(Instant::now());
+                z.emptied_at = Some(store::now_ms());
+                z.unsaved = true;
+                // Nobody is left in there to fight: a sealed arena opens.
+                store::unseal(zone, &mut z.props);
             }
             Some(next) if z.authority == Some(id) || z.authority.is_none() => {
                 z.authority = Some(next);
@@ -160,7 +514,7 @@ impl World {
         let authority = *self
             .zones
             .entry(zone.to_owned())
-            .or_default()
+            .or_insert_with(Zone::unvisited)
             .authority
             .get_or_insert(id);
         if let Some(m) = self.members.get(&id)
@@ -180,15 +534,20 @@ impl World {
 }
 
 /// Replaces the stored state of every entity in `states` (by id) and appends new ones.
-fn merge_entities(stored: &mut Vec<EntityState>, states: Vec<EntityState>) {
+fn merge_entities(stored: &mut Vec<EntityState>, mut states: Vec<EntityState>) {
     if stored.is_empty() {
+        states.truncate(MAX_ENTITIES_PER_ZONE);
         *stored = states;
         return;
     }
     for st in states {
         match stored.iter_mut().find(|e| e.id == st.id) {
             Some(e) => *e = st,
-            None => stored.push(st),
+            None => {
+                if stored.len() < MAX_ENTITIES_PER_ZONE {
+                    stored.push(st);
+                }
+            }
         }
     }
 }
@@ -197,15 +556,35 @@ fn merge_entities(stored: &mut Vec<EntityState>, states: Vec<EntityState>) {
 pub struct Hub {
     worlds: Mutex<HashMap<String, World>>,
     next_id: AtomicU32,
+    store: Option<Arc<Store>>,
+    /// The store's disk refuses writes.
+    trouble: AtomicBool,
+    /// One world is read from the disk at a time (so none is read twice).
+    loading: tokio::sync::Mutex<()>,
 }
 
 impl Default for Hub {
     fn default() -> Self {
-        Self {
-            worlds: Mutex::new(HashMap::new()),
-            next_id: AtomicU32::new(1),
-        }
+        Self::new(None)
     }
+}
+
+/// Who wants in.
+pub(crate) struct Newcomer {
+    pub name: String,
+    pub appearance: Appearance,
+    /// Hash of the player's key, if they sent one.
+    pub key_hash: Option<[u8; 32]>,
+    pub character: u64,
+}
+
+/// Why a join didn't happen.
+#[derive(Debug, PartialEq, Eq)]
+pub(crate) enum JoinError {
+    /// The world isn't in memory (any more): [`Hub::open`] it (again).
+    NotOpen,
+    /// Its password isn't the one that was checked.
+    Password,
 }
 
 fn frame(msg: &ServerMsg) -> Option<Bytes> {
@@ -218,22 +597,166 @@ impl Hub {
         f(&mut guard)
     }
 
-    /// Adds a player to `world` (creating it) in the default zone `""`, queues the `Welcome`
-    /// snapshot of that zone on their outbox, announces them, and sends the party roster.
+    /// A hub that keeps its worlds in `store`, if given.
+    pub fn new(store: Option<Arc<Store>>) -> Self {
+        Self {
+            worlds: Mutex::new(HashMap::new()),
+            next_id: AtomicU32::new(1),
+            store,
+            trouble: false.into(),
+            loading: Default::default(),
+        }
+    }
+
+    /// Whether this server keeps worlds.
+    pub(crate) fn keeps(&self) -> bool {
+        self.store.is_some()
+    }
+
+    fn store(&self) -> Option<&Store> {
+        self.store.as_deref()
+    }
+
+    /// Makes sure `world` is in memory, reading it from the disk if it is kept. Returns its
+    /// password, if it has one.
+    pub(crate) async fn open(&self, world_code: &str) -> Option<store::password::Stored> {
+        let Some(store) = &self.store else {
+            return None;
+        };
+        let password = |w: &mut World| w.kept().and_then(|k| k.core.password.clone());
+        let _one_at_a_time = self.loading.lock().await;
+        if let Some(p) = self.with_worlds(|w| w.get_mut(world_code).map(password)) {
+            return p;
+        }
+        let (store, code) = (store.clone(), world_code.to_owned());
+        let loaded = tokio::task::spawn_blocking(move || store.load(&code))
+            .await
+            .unwrap_or(Err(NotKept::Unreadable));
+        let mut world = World::from_disk(loaded, self.store().map_or(0, Store::next_seq));
+        let p = password(&mut world);
+        self.with_worlds(|w| w.insert(world_code.to_owned(), world));
+        p
+    }
+
+    fn store_info(&self, world: &mut World) -> StoreInfo {
+        let state = match &world.keeping {
+            Keeping::Off => StoreState::Off,
+            Keeping::Kept(_) if self.trouble.load(Ordering::Relaxed) => StoreState::Trouble,
+            Keeping::Kept(_) => StoreState::Kept,
+            Keeping::Not(NotKept::Full) => StoreState::Full,
+            Keeping::Not(NotKept::Unreadable) => StoreState::Unreadable,
+        };
+        let server_id = self.store().map_or(0, |s| s.server_id);
+        match world.kept() {
+            Some(k) => StoreInfo {
+                state,
+                world_id: k.core.world_id,
+                server_id,
+                since: k.core.since,
+            },
+            None => StoreInfo {
+                state,
+                server_id,
+                ..Default::default()
+            },
+        }
+    }
+
+    /// Adds a player to `world` in the default zone `""`, queues the `Welcome` snapshot of that
+    /// zone on their outbox, announces them, and sends the party roster. `checked` is the
+    /// password (as stored) they were found to know; `new_password` the one they'd give a world
+    /// of theirs that has none.
     pub(crate) fn join(
         &self,
         world_code: &str,
-        name: String,
-        appearance: Appearance,
+        who: Newcomer,
         outbox: Arc<Outbox>,
-    ) -> PlayerId {
-        let id = PlayerId(self.next_id.fetch_add(1, Ordering::Relaxed));
+        checked: Option<&store::password::Stored>,
+        new_password: Option<store::password::Stored>,
+    ) -> Result<PlayerId, JoinError> {
         self.with_worlds(|worlds| {
-            let world = worlds.entry(world_code.to_owned()).or_default();
+            let world = match worlds.entry(world_code.to_owned()) {
+                std::collections::hash_map::Entry::Occupied(w) => w.into_mut(),
+                std::collections::hash_map::Entry::Vacant(v) if self.store.is_none() => {
+                    v.insert(World::default())
+                }
+                std::collections::hash_map::Entry::Vacant(_) => return Err(JoinError::NotOpen),
+            };
+            if let Some(k) = world.kept()
+                && k.core.password.is_some()
+                && k.core.password.as_ref() != checked
+            {
+                return Err(JoinError::Password);
+            }
+            let id = PlayerId(self.next_id.fetch_add(1, Ordering::Relaxed));
+            let me = Who {
+                player: who
+                    .key_hash
+                    .as_ref()
+                    .map_or(PublicId::NONE, PublicId::of_hash),
+                character: who.character,
+            };
+            // The same character again: the older connection is a ghost of a dropped one (or a
+            // second copy of the game; goods must not go to both).
+            if !me.player.is_none() && me.character != 0 && world.kept().is_some() {
+                let ghosts: Vec<PlayerId> = world
+                    .members
+                    .iter()
+                    .filter(|(_, m)| m.who == me)
+                    .map(|(id, _)| *id)
+                    .collect();
+                for ghost in ghosts {
+                    info!(
+                        world = world_code,
+                        player = ghost.0,
+                        "replaced by a newer connection"
+                    );
+                    if let Some(m) = world.members.remove(&ghost) {
+                        m.outbox.close();
+                        world.send_party();
+                        world.left_zone(world_code, &m.zone, ghost);
+                    }
+                }
+            }
+            let mut who_here = me;
+            let online: HashSet<PublicId> = world.members.values().map(|m| m.who.player).collect();
+            if let Some(k) = world.kept()
+                && let Some(hash) = &who.key_hash
+            {
+                let core = Arc::make_mut(&mut k.core);
+                let now = store::now();
+                let known =
+                    core.player_joins(me.player, hash, &who.name, &who.appearance, now, |p| {
+                        online.contains(&p)
+                    });
+                if !known {
+                    who_here = Who::default();
+                } else if core.password.is_none()
+                    && core.founder == me.player
+                    // (Where everybody lands who names no world: nobody's to lock.)
+                    && world_code != coop_protocol::DEFAULT_WORLD
+                {
+                    core.password = new_password;
+                }
+                // Rooms of players the world had to forget go with them.
+                let gone: Vec<PublicId> = k
+                    .rooms
+                    .keys()
+                    .filter(|p| !k.core.players.contains_key(p))
+                    .copied()
+                    .collect();
+                for p in gone {
+                    k.rooms.remove(&p);
+                    if let Some(store) = self.store() {
+                        store.write(world_code, FileId::Room(p), Doc::Gone, 0);
+                    }
+                }
+                world.keep_core(self.store(), world_code, Vec::new());
+            }
             let info = PlayerInfo {
                 id,
-                name,
-                appearance,
+                name: who.name,
+                appearance: who.appearance,
                 state: None,
             };
             let players = world.others_in_zone("", id);
@@ -245,12 +768,18 @@ impl Hub {
                     zone: String::new(),
                     relayed: HashMap::new(),
                     in_range: HashSet::new(),
+                    who: who_here,
+                    watching: Vec::new(),
+                    budget: (REQUESTS, Instant::now()),
+                    level: None,
+                    title: String::new(),
+                    changed: false,
                 },
             );
             let authority = *world
                 .zones
                 .entry(String::new())
-                .or_default()
+                .or_insert_with(Zone::unvisited)
                 .authority
                 .get_or_insert(id);
             let welcome = ServerMsg::Welcome(Welcome {
@@ -259,21 +788,47 @@ impl Hub {
                 authority,
                 players,
                 entities: world.zones[""].entities.clone(),
-                server_time: std::time::SystemTime::now()
-                    .duration_since(std::time::UNIX_EPOCH)
-                    .map_or(0, |d| d.as_secs()),
+                server_time: store::now(),
+                store: self.store_info(world),
+                who: who_here.player,
             });
             if let Some(b) = frame(&welcome) {
                 outbox.push_reliable(b);
             }
             world.entered_zone("", id);
             world.send_party();
-        });
-        id
+            // What waits for them: goods on their way (again), and their parcels. (Deliveries
+            // whose version isn't on the disk yet follow when it is.)
+            if let Some(k) = world.kept()
+                && !who_here.player.is_none()
+            {
+                let not_yet: HashSet<u64> = k
+                    .waiting
+                    .iter()
+                    .filter_map(|(_, e)| match e {
+                        Effect::Deliver(_, d) => Some(d.id),
+                        _ => None,
+                    })
+                    .collect();
+                for d in k.core.undelivered(who_here) {
+                    if !not_yet.contains(&d.id)
+                        && let Some(b) = frame(&ServerMsg::Delivery(d))
+                    {
+                        outbox.push_reliable(b);
+                    }
+                }
+                let place = Place::Player(who_here.player);
+                let held = k.core.shelf(&place);
+                if let Some(b) = frame(&ServerMsg::Shelf { place, held }) {
+                    outbox.push_reliable(b);
+                }
+            }
+            Ok(id)
+        })
     }
 
     /// Moves `id` to `zone` within its world (in place, same connection).
-    fn set_zone(world: &mut World, world_code: &str, id: PlayerId, zone: &str) {
+    fn set_zone(&self, world: &mut World, world_code: &str, id: PlayerId, zone: &str) {
         let Some(m) = world.members.get_mut(&id) else {
             return;
         };
@@ -287,12 +842,15 @@ impl Hub {
         // went (so clients can tell "moved on" from "left the world").
         world.send_party();
         world.left_zone(world_code, &old, id);
+        if !world.zones.contains_key(zone) {
+            world.make_room(self.store(), world_code);
+        }
+        let kept = matches!(world.keeping, Keeping::Kept(_));
         let empty_secs = world.zones.get_mut(zone).map_or(0.0, |z| {
-            let secs = z
-                .emptied_at
-                .take()
-                .map_or(0.0, |t| t.elapsed().as_secs_f32());
-            if secs > ZONE_MEMORY.as_secs_f32() {
+            let secs = z.emptied_at.take().map_or(0.0, |t| {
+                store::now_ms().saturating_sub(t).max(1) as f32 / 1000.0
+            });
+            if !kept && secs > ZONE_MEMORY.as_secs_f32() {
                 z.entities.clear();
                 0.0
             } else {
@@ -308,11 +866,42 @@ impl Hub {
             entities: z.entities.clone(),
             props: z.props.iter().map(|(k, v)| (k.clone(), *v)).collect(),
             empty_secs,
+            seed: z.seed,
+            memos: z.memos.clone(),
         });
         if let Some(b) = frame(&welcome) {
             outbox.reset_states_then_push(b);
         }
+        self.note_company(world, world_code, id, zone);
         info!(world = world_code, player = id.0, from = %old, to = zone, "zone change");
+    }
+
+    /// Remembers who shared a zone with whom (a lodging's "party only" door). Not in the
+    /// default zone, where everyone starts.
+    fn note_company(&self, world: &mut World, world_code: &str, id: PlayerId, zone: &str) {
+        let Some(me) = world.members.get(&id).map(|m| m.who.player) else {
+            return;
+        };
+        if me.is_none() || zone.is_empty() {
+            return;
+        }
+        let others: Vec<PublicId> = world
+            .in_zone(zone)
+            .map(|(_, m)| m.who.player)
+            .filter(|p| !p.is_none() && *p != me)
+            .collect();
+        let Some(k) = world.kept() else { return };
+        // (Looked at first: `make_mut` copies the record while the writer still has it.)
+        let knows =
+            |a: &PublicId, b: &PublicId| k.core.players.get(a).is_none_or(|p| p.met.contains(b));
+        if others.iter().all(|o| knows(&me, o) && knows(o, &me)) {
+            return;
+        }
+        let core = Arc::make_mut(&mut k.core);
+        for o in others {
+            core.met(me, o);
+        }
+        world.keep_core(self.store(), world_code, Vec::new());
     }
 
     /// Routes one message from `from`.
@@ -359,7 +948,7 @@ impl Hub {
                     // Merged by id (v13): snapshots between full ones leave out the dead /
                     // dormant, whose last state stays remembered.
                     merge_entities(&mut z.entities, states.clone());
-                    let World { members, zones } = world;
+                    let World { members, zones, .. } = world;
                     let stored = &zones[&zone].entities;
                     // Each recipient gets the enemies near it (v13), plus the remembered state
                     // of any that just came into its range (v14); the stored snapshot (zone
@@ -395,12 +984,18 @@ impl Hub {
                 ClientMsg::Event(event) => {
                     if let GameEvent::PropChanged { id, state } = &event {
                         // Remembered for newcomers (bounded; ids are level-defined).
-                        let z = world.zones.entry(zone.clone()).or_default();
+                        let z = world
+                            .zones
+                            .entry(zone.clone())
+                            .or_insert_with(Zone::unvisited);
                         if id.len() <= MAX_PROP_ID_LEN
                             && (z.props.len() < MAX_PROPS_PER_ZONE || z.props.contains_key(id))
                         {
                             z.props.insert(id.clone(), *state);
                         }
+                    }
+                    if let GameEvent::Profile(p) = &event {
+                        Self::note_profile(world, from, p);
                     }
                     if matches!(event, GameEvent::WorldRested) {
                         // Every empty zone starts fresh; in occupied ones the authority brings
@@ -415,9 +1010,7 @@ impl Hub {
                                 continue;
                             }
                             if !occupied.contains(name) {
-                                z.entities.clear();
-                                z.props.retain(|id, _| !id.starts_with(ELITE_SEED_PROP));
-                                z.emptied_at = None;
+                                z.renew();
                             } else {
                                 for e in z.entities.iter_mut().filter(|e| e.hp <= 0) {
                                     e.ai.k = EnemyAi::RESTED;
@@ -467,6 +1060,7 @@ impl Hub {
                     appearance.sanitize();
                     if let Some(m) = world.members.get_mut(&from) {
                         m.info.appearance = appearance.clone();
+                        m.changed = true;
                     }
                     if let Some(b) = frame(&ServerMsg::AppearanceChanged {
                         id: from,
@@ -477,22 +1071,315 @@ impl Hub {
                 }
                 ClientMsg::SetZone { zone: to } => {
                     let to = normalize_zone(&to);
-                    Self::set_zone(world, world_code, from, &to);
+                    self.set_zone(world, world_code, from, &to);
                 }
                 ClientMsg::Clock { sent } => {
                     let answer = ServerMsg::Clock {
                         sent,
-                        server_ms: std::time::SystemTime::now()
-                            .duration_since(std::time::UNIX_EPOCH)
-                            .map_or(0, |d| d.as_millis() as u64),
+                        server_ms: store::now_ms(),
                     };
                     if let (Some(m), Some(b)) = (world.members.get(&from), frame(&answer)) {
                         m.outbox.push_reliable(b);
                     }
                 }
-                ClientMsg::Hello { .. } | ClientMsg::Leave => {}
+                ClientMsg::Store(req) => self.store_request(world, world_code, from, req),
+                ClientMsg::StoreConfirm { ids } => self.store_confirm(world, world_code, from, ids),
+                ClientMsg::StoreLook { place, watch } => Self::look(world, from, place, watch),
+                ClientMsg::ZoneMemo(memo) => Self::memo(world, from, &zone, memo),
+                ClientMsg::KeepLodging(layout) => {
+                    self.keep_lodging(world, world_code, from, layout)
+                }
+                ClientMsg::KnockStored { owner } => Self::knock_stored(world, from, owner),
+                ClientMsg::AskWorld => self.world_page(world, from),
+                ClientMsg::Hello { .. } | ClientMsg::Proof(_) | ClientMsg::Leave => {}
             }
         });
+    }
+
+    fn store_request(&self, world: &mut World, code: &str, from: PlayerId, req: StoreReq) {
+        let Some(m) = world.members.get_mut(&from) else {
+            return;
+        };
+        // No answer while nothing can be promised: the client asks again (on
+        // `StoreChanged`, on its next join, now and then).
+        if m.who.player.is_none()
+            || m.who.character == 0
+            || !m.may_ask()
+            || self.trouble.load(Ordering::Relaxed)
+        {
+            return;
+        }
+        let (who, name) = (m.who, m.info.name.clone());
+        let Some(k) = world.kept() else { return };
+        let done = Arc::make_mut(&mut k.core).request(who, &name, req, store::now());
+        world.settle(self.store(), code, done);
+    }
+
+    fn store_confirm(&self, world: &mut World, code: &str, from: PlayerId, ids: Vec<u64>) {
+        let Some(m) = world.members.get_mut(&from) else {
+            return;
+        };
+        // (Like a request: the client confirms again until it hears.)
+        if m.who.player.is_none()
+            || ids.len() > store::core::MAX_CONFIRMED
+            || !m.may_ask()
+            || self.trouble.load(Ordering::Relaxed)
+        {
+            return;
+        }
+        let who = m.who;
+        let Some(k) = world.kept() else { return };
+        let waiting = k.core.undelivered(who);
+        let changed = waiting.iter().any(|d| ids.contains(&d.id))
+            && Arc::make_mut(&mut k.core).confirm(who, &ids);
+        // (Also when they were confirmed before: the client may not have heard.)
+        let done = Applied {
+            changed,
+            effects: vec![Effect::Confirmed(who, ids)],
+            places: Vec::new(),
+        };
+        world.settle(self.store(), code, done);
+    }
+
+    fn look(world: &mut World, from: PlayerId, place: Place, watch: bool) {
+        let Some(m) = world.members.get_mut(&from) else {
+            return;
+        };
+        // Other players' parcels are theirs to look at.
+        if matches!(&place, Place::Player(p) if *p != m.who.player) || !m.may_ask() {
+            return;
+        }
+        m.watching.retain(|p| *p != place);
+        if watch && m.watching.len() < MAX_WATCHED {
+            m.watching.push(place.clone());
+        }
+        let outbox = m.outbox.clone();
+        let Some(k) = world.kept() else { return };
+        let held = k.core.shelf(&place);
+        if let Some(b) = frame(&ServerMsg::Shelf { place, held }) {
+            outbox.push_reliable(b);
+        }
+    }
+
+    fn memo(world: &mut World, from: PlayerId, zone: &str, memo: ZoneMemo) {
+        use coop_protocol::store::{MAX_MEMO_BYTES, MAX_MEMO_KEY, is_store_name};
+        let Some(z) = world.zones.get_mut(zone) else {
+            return;
+        };
+        if z.authority != Some(from)
+            || !is_store_name(&memo.key, MAX_MEMO_KEY)
+            || memo.value.len() > MAX_MEMO_BYTES
+        {
+            return;
+        }
+        z.memos.retain(|m| m.key != memo.key);
+        if !memo.value.is_empty() {
+            if z.memos.len() >= MAX_MEMOS_PER_ZONE {
+                return;
+            }
+            z.memos.push(memo.clone());
+        }
+        if let Some(b) = frame(&ServerMsg::ZoneMemo(memo)) {
+            world.broadcast_zone(zone, Some(from), &b);
+        }
+    }
+
+    fn note_profile(world: &mut World, from: PlayerId, profile: &coop_protocol::PlayerProfile) {
+        let title: String = profile.title.chars().take(40).collect();
+        if let Some(m) = world.members.get_mut(&from)
+            && (m.level != Some(profile.level) || m.title != title)
+        {
+            m.level = Some(profile.level);
+            m.title = title;
+            m.changed = true;
+        }
+    }
+
+    fn keep_lodging(
+        &self,
+        world: &mut World,
+        code: &str,
+        from: PlayerId,
+        mut layout: LodgingLayout,
+    ) {
+        use coop_protocol::{
+            LODGING_MAX_ITEMS, LODGING_MAX_SHOWN, LODGING_MAX_TEXT, LODGING_MAX_TROPHIES,
+        };
+        let Some(m) = world.members.get_mut(&from) else {
+            return;
+        };
+        if m.who.player.is_none() || !m.may_ask() {
+            return;
+        }
+        let owner = m.who.player;
+        layout.items.truncate(LODGING_MAX_ITEMS);
+        layout.trophies.truncate(LODGING_MAX_TROPHIES);
+        for i in &mut layout.items {
+            i.shown.truncate(LODGING_MAX_SHOWN);
+            if i.text.len() > LODGING_MAX_TEXT {
+                i.text.clear();
+            }
+        }
+        let Some(k) = world.kept() else { return };
+        if k.rooms.get(&owner) == Some(&layout) {
+            return;
+        }
+        k.rooms.insert(owner, layout.clone());
+        if let Some(store) = self.store() {
+            let doc = Doc::Room(Box::new(RoomRecord { owner, layout }));
+            store.write(code, FileId::Room(owner), doc, 0);
+        }
+    }
+
+    fn knock_stored(world: &mut World, from: PlayerId, owner: PublicId) {
+        let Some(m) = world.members.get_mut(&from) else {
+            return;
+        };
+        if !m.may_ask() {
+            return;
+        }
+        let (me, outbox) = (m.who.player, m.outbox.clone());
+        let Some(k) = world.kept() else { return };
+        let known = k.core.players.get(&owner);
+        let layout = k.rooms.get(&owner);
+        // The door's own rule (`LodgingLayout::door`): 0 open, 1 for those who have shared a
+        // zone with the owner, 2 closed. The reasons are those of `LodgingMsg::Refused`: 0
+        // closed, 1 party only.
+        let (layout, reason) = match (known, layout) {
+            (Some(p), Some(l)) => match l.door {
+                0 => (Some(l.clone()), 0),
+                1 if p.met.contains(&me) || owner == me => (Some(l.clone()), 0),
+                1 => (None, 1),
+                _ => (None, 0),
+            },
+            _ => (None, 255),
+        };
+        let msg = ServerMsg::StoredLodging {
+            owner,
+            name: known.map_or_else(String::new, |p| p.name.clone()),
+            layout,
+            reason,
+        };
+        if let Some(b) = frame(&msg) {
+            outbox.push_reliable(b);
+        }
+    }
+
+    fn world_page(&self, world: &mut World, from: PlayerId) {
+        let online: HashSet<PublicId> = world.members.values().map(|m| m.who.player).collect();
+        let store = self.store_info(world);
+        let Some(m) = world.members.get_mut(&from) else {
+            return;
+        };
+        if !m.may_ask() {
+            return;
+        }
+        let outbox = m.outbox.clone();
+        let (mut players, locked) = match world.kept() {
+            Some(k) => (k.core.known(), k.core.password.is_some()),
+            None => Default::default(),
+        };
+        for p in &mut players {
+            p.online = online.contains(&p.who);
+            p.lodging = world.kept().is_some_and(|k| k.rooms.contains_key(&p.who));
+        }
+        let page = WorldPage {
+            store,
+            players,
+            locked,
+        };
+        if let Some(b) = frame(&ServerMsg::WorldPage(page)) {
+            outbox.push_reliable(b);
+        }
+    }
+
+    /// The writer's news.
+    pub(crate) fn written(&self, w: Written) {
+        match w {
+            Written::Done {
+                world,
+                file: FileId::Core,
+                seq,
+            } => self.with_worlds(|worlds| {
+                let Some(world) = worlds.get_mut(&world) else {
+                    return;
+                };
+                if let Some(k) = world.kept() {
+                    k.on_disk = k.on_disk.max(seq);
+                }
+                world.send_waiting();
+            }),
+            Written::Done { .. } => {}
+            Written::Trouble(on) => {
+                self.trouble.store(on, Ordering::Relaxed);
+                self.with_worlds(|worlds| {
+                    for world in worlds.values_mut() {
+                        if world.kept().is_none() {
+                            continue;
+                        }
+                        let info = self.store_info(world);
+                        if let Some(b) = frame(&ServerMsg::StoreChanged(info)) {
+                            world.broadcast_all(&b);
+                        }
+                    }
+                });
+            }
+        }
+    }
+
+    /// Every second (the only place zones are written from: whatever a client sends in between
+    /// costs nothing extra): writes zones that changed, settles overdue trades, and lets go of
+    /// worlds nobody is in.
+    pub(crate) fn upkeep(&self) {
+        let Some(store) = self.store() else { return };
+        self.with_worlds(|worlds| {
+            worlds.retain(|code, world| {
+                world.take_notes(Some(store), code);
+                let zones: Vec<String> = world
+                    .zones
+                    .iter()
+                    .filter(|(_, z)| z.authority.is_some() || z.unsaved)
+                    .map(|(name, _)| name.clone())
+                    .collect();
+                for z in zones {
+                    world.keep_zone(Some(store), code, &z);
+                    if let Some(z) = world.zones.get_mut(&z) {
+                        z.unsaved = false;
+                    }
+                }
+                let now = store::now();
+                if let Some(k) = world.kept()
+                    && k.core
+                        .trades
+                        .iter()
+                        .any(|t| now.abs_diff(t.at) >= store::core::TRADE_WAIT)
+                {
+                    let done = Arc::make_mut(&mut k.core).trades_overdue(now);
+                    world.settle(Some(store), code, done);
+                }
+                let done = world.members.is_empty() && !store.is_writing(code);
+                if done {
+                    debug!(world = %code, "world empty; put away");
+                    store.forget(code);
+                }
+                !done
+            });
+        });
+    }
+
+    /// Deletes worlds nobody has visited for as long as the host allows (none by default).
+    pub(crate) async fn expire(self: Arc<Self>) {
+        let Some(store) = self.store.clone() else {
+            return;
+        };
+        // (Nobody can open one meanwhile.)
+        let _none_opened = self.loading.lock().await;
+        let hub = self.clone();
+        tokio::task::spawn_blocking(move || {
+            store.expire(|code| hub.with_worlds(|w| w.contains_key(code)));
+        })
+        .await
+        .ok();
     }
 
     /// Removes a player, tells their zone and the world, and migrates the zone's authority.
@@ -501,16 +1388,25 @@ impl Hub {
             let Some(world) = worlds.get_mut(world_code) else {
                 return;
             };
+            world.take_notes(self.store(), world_code);
             let Some(m) = world.members.remove(&id) else {
                 return;
             };
-            if world.members.is_empty() {
+            if world.members.is_empty() && !matches!(world.keeping, Keeping::Kept(_)) {
                 worlds.remove(world_code);
                 info!(world = world_code, "world empty; removed");
                 return;
             }
             world.send_party();
             world.left_zone(world_code, &m.zone, id);
+            if let Some(k) = world.kept()
+                && k.core.players.contains_key(&m.who.player)
+            {
+                if let Some(p) = Arc::make_mut(&mut k.core).players.get_mut(&m.who.player) {
+                    p.last_seen = store::now();
+                }
+                world.keep_core(self.store(), world_code, Vec::new());
+            }
         });
     }
 
@@ -524,6 +1420,78 @@ impl Hub {
 mod tests {
     use super::*;
     use coop_protocol::EntityId;
+
+    #[test]
+    fn dives_and_made_up_zones_never_crowd_out_the_world() {
+        let root = store::test_dir("crowded");
+        let store = Store::open(store::Config::new(&root)).unwrap();
+        let mut w = World::from_disk(store.load("w"), 0);
+        let add = |w: &mut World, name: &str, at: u64| {
+            if !w.zones.contains_key(name) {
+                w.make_room(Some(&store), "w");
+            }
+            let mut z = Zone::unvisited();
+            z.props.insert("lever".into(), 1);
+            z.emptied_at = Some(at);
+            w.zones.insert(name.into(), z);
+            w.keep_zone(Some(&store), "w", name);
+            w.zones[name].stored.is_some()
+        };
+        assert!(add(&mut w, "mossgate_walk", 1));
+        // Weeks of dives in a world that never empties.
+        for n in 0..1000 {
+            assert!(add(&mut w, &format!("sounding-{n}"), 2 + n));
+        }
+        assert!(!w.zones.contains_key("sounding-0"));
+        // A client that makes up names pushes out only such.
+        for n in 0..2000 {
+            add(&mut w, &format!("junk{n}"), 9000 + n);
+        }
+        // Zones of the game first seen after all that are kept like any other.
+        assert!(add(&mut w, "rootwound", 1) && add(&mut w, "hub", 1));
+        assert!(w.zones["mossgate_walk"].stored.is_some());
+        assert!(w.zones.len() <= store::MAX_ZONES + 3);
+        store.close();
+        let files = std::fs::read_dir(root.join("worlds/w-w/zones"))
+            .unwrap()
+            .flatten()
+            .filter(|e| e.path().extension().is_some_and(|x| x == "json"))
+            .count();
+        assert!(files <= store::MAX_ZONES + 3, "{files}");
+        drop(store);
+        std::fs::remove_dir_all(&root).ok();
+    }
+
+    #[test]
+    fn a_world_of_huge_zones_stops_growing_on_the_disk() {
+        let root = store::test_dir("huge");
+        let store = Store::open(store::Config::new(&root)).unwrap();
+        let mut w = World::from_disk(store.load("w"), 0);
+        for n in 0..200 {
+            let name = format!("z{n}");
+            let mut z = Zone::unvisited();
+            let foes = (0..MAX_ENTITIES_PER_ZONE as u32 * 2).map(|id| EntityState {
+                id: EntityId(id),
+                ..Default::default()
+            });
+            merge_entities(&mut z.entities, foes.collect());
+            assert_eq!(z.entities.len(), MAX_ENTITIES_PER_ZONE);
+            w.zones.insert(name.clone(), z);
+            w.keep_zone(Some(&store), "w", &name);
+        }
+        let kept = w.zones.values().filter(|z| z.stored.is_some());
+        let bytes: usize = kept.map(|z| z.bytes).sum();
+        assert!(bytes > store::MAX_ZONE_BYTES / 2 && bytes <= store::MAX_ZONE_BYTES);
+        store.close();
+        let real: u64 = std::fs::read_dir(root.join("worlds/w-w/zones"))
+            .unwrap()
+            .flatten()
+            .map(|e| e.metadata().unwrap().len())
+            .sum();
+        assert!(real as usize <= store::MAX_ZONE_BYTES, "{real} for {bytes}");
+        drop(store);
+        std::fs::remove_dir_all(&root).ok();
+    }
 
     #[test]
     fn partial_snapshots_merge_into_the_zone_memory() {

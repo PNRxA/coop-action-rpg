@@ -108,6 +108,9 @@ pub(super) struct CoopSession {
     ping_cd: f32,
     wheel: Option<Wheel>,
     pub(super) window: Option<PartyWindow>,
+    /// The World page (`game/world_page.rs`), in the same place.
+    pub(super) world: Option<super::world_page::WorldWindow>,
+    pub(super) world_test: super::world_page::WorldTest,
     channel: Option<Channel>,
     travel_cd: f32,
     /// Harmful statuses we put on enemies recently: entity -> (mask, time).
@@ -209,6 +212,8 @@ impl CoopSession {
             ping_cd: 0.0,
             wheel: None,
             window: None,
+            world: None,
+            world_test: super::world_page::WorldTest::from_args(),
             channel: None,
             travel_cd: 0.0,
             my_status: HashMap::new(),
@@ -237,6 +242,7 @@ impl CoopSession {
     /// A co-op window (party window, trade, ping wheel, travel channel) is on screen.
     pub fn window_on_screen(&self) -> bool {
         self.window.is_some()
+            || self.world.is_some()
             || self.trade.window_open()
             || self.wheel.is_some()
             || self.channel.is_some()
@@ -254,6 +260,9 @@ impl CoopSession {
         if let Some(mut w) = self.window.take() {
             w.root.queue_free();
         }
+        if let Some(w) = self.world.take() {
+            w.free();
+        }
         if self.channel.take().is_some() {
             let hum = crate::logic::audio::ev::TRAVEL_HUM;
             audio::set_loop("travel_hum", hum, None, true);
@@ -262,7 +271,14 @@ impl CoopSession {
     }
 
     pub fn captures_input(&self) -> bool {
-        self.wheel.is_some() || self.window.is_some() || self.trade.captures_input()
+        self.wheel.is_some()
+            || self.window.is_some()
+            || self.world.is_some()
+            || self.trade.captures_input()
+    }
+
+    pub(super) fn window_layer_add(&mut self, root: &Gd<Control>) {
+        self.window_layer.add_child(root);
     }
 
     pub fn free(&mut self) {
@@ -353,12 +369,16 @@ impl Game {
     // -----------------------------------------------------------------------------------------
 
     /// Input while the co-op layer captures it (ping wheel, party / trade window).
-    pub(super) fn coop_input(&mut self, s: &mut Session) -> Option<MoveInput> {
+    pub(super) fn coop_input(&mut self, s: &mut Session, dt: f32) -> Option<MoveInput> {
         if self.opts.bot {
             return None;
         }
         if s.coop.trade.captures_input() {
             self.trade_keys(s);
+            return Some(MoveInput::default());
+        }
+        if s.coop.world.is_some() {
+            self.world_page_keys(s, dt);
             return Some(MoveInput::default());
         }
         if s.coop.window.is_some() {
@@ -559,6 +579,8 @@ impl Game {
         self.coop_test_hooks(s, dt);
         self.wev_tick(s, dt);
         self.trade_tick(s, dt);
+        self.store_tick(s, dt);
+        self.world_page_tick(s, dt);
     }
 
     /// Off-screen markers: party members in the zone (downed ones in red), live pings, and the
@@ -825,8 +847,26 @@ impl Game {
             col.add_child(&b);
             buttons.push(b);
         }
+        // Last: everybody who belongs to this world, also those who aren't here.
+        if Self::world_page_offered(s) {
+            let i = rows.len();
+            let mut b = crate::nodes::ui::button("World: who belongs here");
+            b.set_text_alignment(godot::global::HorizontalAlignment::LEFT);
+            b.set_custom_minimum_size(Vector2::new(240.0, 18.0));
+            b.signals()
+                .pressed()
+                .connect_other(&gd, move |g: &mut Self| g.party_window_pick(i));
+            b.signals()
+                .focus_entered()
+                .connect_other(&gd, move |g: &mut Self| g.party_window_select(i));
+            b.signals()
+                .mouse_entered()
+                .connect_other(&gd, move |g: &mut Self| g.party_window_hover(i));
+            col.add_child(&b);
+            buttons.push(b);
+        }
         let mut hint = Label::new_alloc();
-        hint.set_text(&if rows.is_empty() {
+        hint.set_text(&if buttons.is_empty() {
             hint_line(&[("back", "close")])
         } else {
             hint_line(&[("updown", "choose"), ("confirm", "go"), ("back", "close")])
@@ -925,12 +965,19 @@ impl Game {
         }
     }
 
-    /// Member `i` chosen (Enter / A / click): trade next to us, travel to another zone.
+    /// Member `i` chosen (Enter / A / click): trade next to us, travel to another zone. The row
+    /// after the last member is the World page.
     fn party_window_pick(&mut self, i: usize) {
         let Some(mut s) = self.session.take() else {
             return;
         };
         let row = s.coop.window.as_ref().and_then(|w| w.rows.get(i).cloned());
+        if row.is_none()
+            && let Some(mut w) = s.coop.window.take()
+        {
+            w.root.queue_free();
+            self.world_page_open(&mut s, true);
+        }
         if let Some((who, _, _, same)) = row {
             if let Some(mut w) = s.coop.window.take() {
                 w.root.queue_free();
@@ -955,7 +1002,7 @@ impl Game {
             return;
         }
         // Jump / Slash confirm too (Enter / A press the focused button themselves).
-        if (just("jump") || just("attack")) && !just("ui_accept") && !w.rows.is_empty() {
+        if (just("jump") || just("attack")) && !just("ui_accept") {
             let sel = w.sel;
             if let Some(b) = w.buttons.get(sel) {
                 // Deferred: the handler needs the game, which is busy with this tick.

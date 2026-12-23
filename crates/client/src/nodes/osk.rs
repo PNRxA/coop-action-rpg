@@ -352,7 +352,7 @@ impl OnScreenKeyboard {
         }
         if super::speech::on() && did {
             // What was typed, then how it reads now.
-            let text = v.osk.text();
+            let text = super::speech::readable(&v.edit, &v.osk.text());
             super::speech::choice(&match cell {
                 Cell::Char(c) => format!("{}. {text}", char_name(c)),
                 Cell::Space | Cell::Delete => format!("{}. {text}", cell_name(cell)),

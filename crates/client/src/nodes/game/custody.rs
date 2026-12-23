@@ -1,0 +1,389 @@
+//! Worlds a server keeps, as the running game meets them: who we are there, goods in its
+//! custody, and what it tells about itself. The rules are in `logic/custody.rs`
+//! (docs/WORLD_STORE.md).
+//!
+//! For other features (a market, a shared chest, trades):
+//! - `s.store.info.works()`: whether this world is kept right now;
+//! - [`Game::store_ask`]: hand goods over with a [`StoreOp`] (or take some);
+//! - `s.store.shelves`: what lies in the places we look into (`ClientMsg::StoreLook`);
+//! - [`Game::store_answered`], [`Game::store_received`]: hooks by operation and by tag.
+
+use std::collections::BTreeMap;
+
+use coop_protocol::{
+    ClientMsg, Delivery, Goods, Held, Identity, Place, PlayerKey, PublicId, ServerMsg, StoreAnswer,
+    StoreInfo, StoreOp, StoreState, WorldPage, WorldPassword,
+};
+use godot::prelude::*;
+
+use super::{Game, Session, now_secs};
+use crate::logic::custody::{self, AskError, Fetch, Receive};
+use crate::logic::identity::{self, Found};
+use crate::logic::items::Item;
+use crate::logic::world_page;
+
+/// How often unanswered requests are sent again on a standing connection. (Normally the answer
+/// takes milliseconds; the server ignores what it already has.)
+const AGAIN_SECS: f32 = 20.0;
+/// How often parcels and deliveries that found no room are tried again.
+const ROOM_SECS: f32 = 3.0;
+
+/// The server's store as this session knows it.
+#[derive(Default)]
+pub(super) struct StoreSession {
+    pub info: StoreInfo,
+    /// Who we are to the others in this world.
+    pub who: PublicId,
+    /// What lies in the places we look into; our own waiting parcels always.
+    pub shelves: BTreeMap<Place, Vec<Held>>,
+    /// The last world page asked for.
+    pub page: Option<WorldPage>,
+    /// Deliveries the bag had no room for.
+    waiting: Vec<Delivery>,
+    told_no_room: bool,
+    again_t: f32,
+    room_t: f32,
+}
+
+impl Game {
+    /// This player's key, made on the first join ever. `None` when it can't be kept: then we
+    /// join as nobody in particular.
+    fn player_key(&mut self) -> Option<PlayerKey> {
+        if self.player_key.is_none() {
+            let dir = std::path::PathBuf::from(
+                godot::classes::Os::singleton()
+                    .get_user_data_dir()
+                    .to_string(),
+            );
+            let file = self
+                .opts
+                .save_file_name()
+                .replacen("character", "player_key", 1);
+            match identity::load_or_make(&dir.join(file)) {
+                Ok((k, found)) => {
+                    // (Never the key itself.)
+                    godot_print!("[store] player key: {found:?}");
+                    if found == Found::Lost {
+                        self.store_note = Some(
+                            "Your player key couldn't be read: servers take you for a new player"
+                                .into(),
+                        );
+                    }
+                    self.player_key = Some(k);
+                }
+                Err(e) => godot_warn!("[store] no player key ({e}): joining without one"),
+            }
+        }
+        self.player_key
+    }
+
+    /// Splits what was typed as the world into its code and a password (`code#password`), and
+    /// says who we are there.
+    pub(super) fn store_identity(&mut self, world: &str) -> (String, Identity) {
+        let code = coop_protocol::normalize_world_code(world_page::code_of(world));
+        let password = world_page::password_of(world).unwrap_or_default();
+        if self.character.coop.id == 0 {
+            self.character.coop.id = identity::random_id();
+            self.save_character();
+        }
+        let who = Identity {
+            key: self.player_key().map(|k| k.for_world(&code).public()),
+            character: self.character.coop.id,
+            password: WorldPassword(password.to_owned()),
+        };
+        (code, who)
+    }
+
+    /// The `Welcome` told what the server does with this world.
+    pub(super) fn store_on_welcome(&mut self, s: &mut Session, info: StoreInfo, who: PublicId) {
+        godot_print!(
+            "[store] world {:016x} on server {:016x}: {:?}, we are {who}",
+            info.world_id,
+            info.server_id,
+            info.state
+        );
+        s.store = StoreSession {
+            info,
+            who,
+            ..Default::default()
+        };
+        if let Some(note) = self.store_note.take() {
+            s.toast(note);
+        }
+        // Not on every join: only when a server that keeps worlds doesn't keep this one.
+        if let Some(note) = world_page::on_joining(info.state) {
+            s.toast(note);
+        }
+        let back = custody::abandon_lost(&mut self.character, &info, &s.world_code);
+        if back > 0 {
+            self.store_save(s);
+            s.toast("This world was made anew: what you had sent to the old one is back");
+        }
+        self.store_resend(s);
+    }
+
+    pub(super) fn store_on_msg(&mut self, s: &mut Session, msg: ServerMsg) {
+        match msg {
+            ServerMsg::StoreAnswer { id, answer } => {
+                let Some(done) = custody::on_answer(&mut self.character, id, &answer) else {
+                    return;
+                };
+                self.store_save(s);
+                godot_print!("[store] request {id:016x}: {answer:?}");
+                self.store_answered(s, &done.req.op, &done.req.give, &answer);
+            }
+            ServerMsg::Delivery(d) => self.store_deliver(s, d),
+            ServerMsg::DeliveriesDone { ids } => {
+                custody::forget(&mut self.character, s.store.info.world_id, &ids);
+                self.save_character_soon();
+            }
+            ServerMsg::Shelf { place, held } => {
+                let mine = place == Place::Player(s.store.who);
+                s.store.shelves.insert(place, held);
+                if mine {
+                    self.store_fetch(s);
+                }
+            }
+            ServerMsg::StoreChanged(info) => {
+                godot_print!("[store] {:?}", info.state);
+                let was = std::mem::replace(&mut s.store.info, info).state;
+                match info.state {
+                    StoreState::Trouble => s.toast(
+                        "The server can't save the world at the moment. Playing on; trades and chests wait",
+                    ),
+                    StoreState::Kept if was == StoreState::Trouble => {
+                        s.toast("The server saves the world again");
+                        self.store_resend(s);
+                    }
+                    _ => {}
+                }
+            }
+            ServerMsg::StoredLodging {
+                owner,
+                name,
+                layout,
+                reason,
+            } => self.lodging_on_stored(s, owner, &name, layout, reason),
+            ServerMsg::ZoneMemo(m) if !s.zone.awaiting_welcome => Self::zone_memo_heard(s, m),
+            ServerMsg::WorldPage(page) => {
+                s.store.page = Some(page);
+                self.lodging_page_arrived(s);
+                self.world_page_refresh(s);
+            }
+            _ => {}
+        }
+    }
+
+    /// Sends a request, with these bag slots (and what each holds) and coins. The goods are in
+    /// the saved journal before anything is sent; the outcome comes to [`Self::store_answered`].
+    pub(super) fn store_ask(
+        &mut self,
+        s: &mut Session,
+        give: &[(usize, Item)],
+        coins: u32,
+        op: StoreOp,
+    ) -> Result<u64, AskError> {
+        if s.store.who.is_none() {
+            // The server wouldn't answer, now or ever.
+            return Err(AskError::NoIdentity);
+        }
+        let before = self.character.clone();
+        let id = identity::random_id();
+        let now = now_secs() as u64;
+        let req = custody::ask(
+            &mut self.character,
+            &s.store.info,
+            &s.world_code,
+            id,
+            give,
+            coins,
+            op,
+            now,
+        )?;
+        if !self.store_save(s) {
+            // Nothing has been sent: as if it had never been asked.
+            self.character = before;
+            return Err(AskError::NoStore);
+        }
+        godot_print!(
+            "[store] request {id:016x}: {} items, {} coins",
+            req.give.items.len(),
+            req.give.coins
+        );
+        if matches!(req.op, StoreOp::Trade { .. }) {
+            s.coop.trade.crash_test("prepared");
+        }
+        s.send(ClientMsg::Store(req));
+        Ok(id)
+    }
+
+    /// Saves the character *now* and shows the change. `false`: the disk didn't take it, so
+    /// nothing may be promised to the server.
+    fn store_save(&mut self, s: &mut Session) -> bool {
+        self.sync_character(s);
+        let saved = self.try_save_character();
+        if !saved {
+            godot_warn!("[store] the character can't be saved: telling the server nothing");
+        }
+        saved
+    }
+
+    /// Sends what the server hasn't answered: open requests, and deliveries it hasn't said it
+    /// forgot.
+    fn store_resend(&mut self, s: &mut Session) {
+        s.store.again_t = AGAIN_SECS;
+        let info = s.store.info;
+        let open = custody::unanswered(&self.character, &info);
+        let ids = custody::unforgotten(&self.character, info.world_id);
+        if !info.works() || (open.is_empty() && ids.is_empty()) || !self.store_save(s) {
+            return;
+        }
+        if !open.is_empty() {
+            godot_print!("[store] asking again: {} open requests", open.len());
+        }
+        for r in open {
+            s.send(ClientMsg::Store(r));
+        }
+        if !ids.is_empty() {
+            s.send(ClientMsg::StoreConfirm { ids });
+        }
+    }
+
+    fn store_deliver(&mut self, s: &mut Session, d: Delivery) {
+        let got = custody::receive(&mut self.character, s.store.info.world_id, &d);
+        let id = d.id;
+        match &got {
+            Receive::NoRoom => {
+                if !s.store.waiting.iter().any(|w| w.id == id) {
+                    s.store.waiting.push(d);
+                }
+                self.store_no_room(s);
+                return;
+            }
+            // What the parcel means besides its goods belongs into the same save.
+            Receive::New(items) => {
+                godot_print!(
+                    "[store] delivery {id:016x} `{}` from {}: {} items, {} coins",
+                    d.tag,
+                    d.from_name,
+                    items.len(),
+                    d.goods.coins
+                );
+                self.store_received(s, &d, items);
+            }
+            Receive::Again => {}
+        }
+        s.store.waiting.retain(|w| w.id != id);
+        if self.store_save(s) {
+            if d.tag == custody::TRADE_TAG {
+                s.coop.trade.crash_test("committed");
+            }
+            s.send(ClientMsg::StoreConfirm { ids: vec![id] });
+        } else {
+            // In memory but not on the disk: say so later (`receive` then answers `Again`).
+            s.store.waiting.push(d);
+        }
+    }
+
+    fn store_no_room(&mut self, s: &mut Session) {
+        if !std::mem::replace(&mut s.store.told_no_room, true) {
+            s.toast("Something is waiting for you: make room in your bag");
+        }
+    }
+
+    /// Fetches the parcels waiting for us, one after another.
+    fn store_fetch(&mut self, s: &mut Session) {
+        let me = Place::Player(s.store.who);
+        if s.store.who.is_none() || !s.store.info.works() {
+            return;
+        }
+        let shelf = s.store.shelves.get(&me).map_or(&[][..], Vec::as_slice);
+        let behind = !s.store.waiting.is_empty();
+        let held = match custody::next_parcel(&self.character, shelf, behind) {
+            Fetch::Take(held) => held,
+            Fetch::NoRoom => return self.store_no_room(s),
+            Fetch::Nothing => {
+                s.store.told_no_room &= behind;
+                return;
+            }
+        };
+        if let Err(e) = self.store_ask(s, &[], 0, StoreOp::Take { from: me, held }) {
+            godot_print!("[store] can't fetch a parcel: {e}");
+        }
+    }
+
+    pub(super) fn store_tick(&mut self, s: &mut Session, dt: f32) {
+        s.store.room_t -= dt;
+        if s.store.room_t <= 0.0 {
+            s.store.room_t = ROOM_SECS;
+            if !self.character.coop.custody.owed.is_empty()
+                && custody::settle_owed(&mut self.character)
+            {
+                self.store_save(s);
+            }
+            for d in std::mem::take(&mut s.store.waiting) {
+                self.store_deliver(s, d);
+            }
+            self.store_fetch(s);
+        }
+        let mine = &self.character.coop.custody;
+        if s.net.is_none() || (mine.open.is_empty() && mine.saved.is_empty()) {
+            s.store.again_t = AGAIN_SECS;
+            return;
+        }
+        s.store.again_t -= dt;
+        if s.store.again_t <= 0.0 {
+            self.store_resend(s);
+        }
+    }
+
+    // -- Hooks ------------------------------------------------------------------------------
+
+    /// A request has its final answer (saved). If refused, `give` is back in the bag (or owed
+    /// until there is room).
+    fn store_answered(&mut self, s: &mut Session, op: &StoreOp, give: &Goods, a: &StoreAnswer) {
+        match (op, a) {
+            (StoreOp::Put { to, tag, note }, _) if tag.starts_with("lodge/") => {
+                self.lodging_answered(s, to, tag, note, a);
+            }
+            (StoreOp::Trade { trade, peer, want }, _) => {
+                self.trade_answered(s, *trade, *peer, give, want, a);
+            }
+            (StoreOp::Put { .. }, StoreAnswer::Refused(_)) => {
+                s.toast("The server had no place for it: it is back in your bag");
+            }
+            (StoreOp::Take { from, .. }, StoreAnswer::Refused(_))
+                if *from != Place::Player(s.store.who) =>
+            {
+                s.toast("Somebody else was faster");
+            }
+            _ => {}
+        }
+    }
+
+    /// A delivery is in the character (not saved yet: that follows, with whatever changes here).
+    fn store_received(&mut self, s: &mut Session, d: &Delivery, items: &[Item]) {
+        let from = match d.tag.as_str() {
+            "gift" if d.from != s.store.who => format!("From {}", d.from_name),
+            // (The trade's own news says it all, if it was agreed in this session.)
+            custody::TRADE_TAG if !self.trade_received(s, d) => {
+                format!("From your trade with {}", d.from_name)
+            }
+            tag if tag.starts_with("lodge/") => {
+                self.lodging_received(s, d);
+                if d.goods.is_empty() {
+                    return;
+                }
+                format!("From {}", d.from_name)
+            }
+            _ => return,
+        };
+        let what = match (items.len(), d.goods.coins) {
+            (0, c) => format!("{c} coins"),
+            (1, 0) => items[0].display_name(),
+            (n, 0) => format!("{n} things"),
+            (n, c) => format!("{n} things and {c} coins"),
+        };
+        s.toast(format!("{from}: {what}"));
+    }
+}

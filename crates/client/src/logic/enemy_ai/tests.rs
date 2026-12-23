@@ -465,28 +465,16 @@ fn elites_vary_by_session_and_hold_within_one() {
     assert_ne!(defs::draw_elite_seed(1, 1), defs::draw_elite_seed(2, 0));
 }
 
+/// Online the zone's own seed decides, and it is never the one of the fixed roll.
 #[test]
-fn the_elite_seed_travels_as_one_prop() {
-    for seed in [0, 1, 0x0bad_cafe, u32::MAX] {
-        let id = defs::elite_seed_prop(seed);
-        assert_eq!(defs::parse_elite_seed_prop(&id), Some(seed));
-    }
-    assert_eq!(defs::elite_seed_prop(16), "@elite/00000010");
-    for id in [
-        "@elite/",
-        "@elite/12",
-        "@elite/zzzzzzzz",
-        "@elite/000000100",
-        "hub#1/lever",
-    ] {
-        assert_eq!(defs::parse_elite_seed_prop(id), None, "{id}");
-    }
-    // The relay drops it after a rest by the same prefix.
-    let relay = include_str!("../../../../server/src/hub.rs");
-    assert!(relay.contains(&format!(
-        "ELITE_SEED_PROP: &str = {:?};",
-        defs::ELITE_SEED_PROP
-    )));
+fn a_servers_seed_is_one_elite_seed_for_all() {
+    assert_eq!(defs::online_elite_seed(0), 1);
+    assert_eq!(defs::online_elite_seed(u64::MAX), 1);
+    assert_ne!(
+        defs::online_elite_seed(1 << 32),
+        defs::online_elite_seed(5 << 32)
+    );
+    assert_ne!(defs::online_elite_seed(7), defs::online_elite_seed(8));
 }
 
 #[test]
@@ -683,6 +671,25 @@ fn boss_scales_its_volley_with_players_and_resets_on_wipe() {
     assert!(cues.contains(&(Cue::Reset, 0)));
     assert_eq!((b.phase, b.hp), (0, b.max_hp));
     assert_eq!(sim.pos, V2::ZERO, "back home");
+}
+
+#[test]
+fn a_boss_left_mid_fight_is_not_half_fought_for_the_next_visitor() {
+    let mut b = EnemyBrain::new(def("colossus"), V2::ZERO, 1);
+    let mut sim = Sim::at(V2::ZERO);
+    run_boss(&mut b, &mut sim, &[V2::new(100.0, 0.0)], 1, 60 * 5, 30, 5);
+    assert!(b.fight_active() && b.hp < b.max_hp);
+    // A short break of the connection: the fight goes on.
+    assert!(!b.left_alone(1.0) && b.fight_active());
+    assert!(b.left_alone(60.0));
+    assert_eq!((b.fight_active(), b.hp), (false, b.max_hp));
+    // Not again, not for a dead one, and not for others.
+    assert!(!b.left_alone(60.0));
+    b.despawn();
+    assert!(!b.left_alone(60.0) && !b.alive());
+    let mut foe = brain("shellgrub");
+    foe.take_hit(1);
+    assert!(!foe.left_alone(60.0));
 }
 
 #[test]

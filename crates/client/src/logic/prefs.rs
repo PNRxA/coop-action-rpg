@@ -692,7 +692,9 @@ impl Settings {
         let extra = self.music.muted.len().saturating_sub(MUTED_MAX);
         self.music.muted.drain(..extra);
         self.play.address = self.play.address.trim().chars().take(200).collect();
-        self.play.world = self.play.world.trim().chars().take(64).collect();
+        // (With its password, `code#password`.)
+        let max = super::world_page::MAX_WORLD_FIELD;
+        self.play.world = self.play.world.trim().chars().take(max).collect();
     }
 
     /// Writes this module's sections into an existing settings file, keeping its other keys.

@@ -1368,6 +1368,27 @@ pub fn fit_banner(l: &mut Gd<godot::classes::Label>, full: f32) {
     l.set_position(Vector2::new(((640.0 - w) / 2.0).round(), y));
 }
 
+/// A single line of `size` in a box `room` wide: with the plain typeface, whose capitals are wider than
+/// the pixel font's the box was made for, it is drawn as much smaller as it takes to fit.
+pub fn fit_width(l: &mut Gd<godot::classes::Label>, size: i32, room: f32) {
+    let k = if plain() {
+        let cut = typeface::cut_of(size, false, 0);
+        let w = plain_cut(cut)
+            .get_string_size_ex(&l.get_text())
+            .font_size(typeface::setting(cut).px)
+            .done()
+            .x;
+        (room / (w + 1.0)).min(1.0)
+    } else {
+        1.0
+    };
+    if l.get_scale().x != k {
+        l.set_scale(Vector2::new(k, k));
+        let h = l.get_size().y;
+        l.set_size(Vector2::new(room / k, h));
+    }
+}
+
 /// Width of `text` in the UI's own font at the small size, for a label that is not in the tree
 /// yet (it doesn't know its font before).
 pub fn small_text_width(text: &str) -> f32 {

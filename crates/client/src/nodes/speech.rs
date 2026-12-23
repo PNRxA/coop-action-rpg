@@ -29,6 +29,8 @@ use crate::logic::speech::{
 
 /// Meta of the box with the details of the item in focus ([`details_box`]).
 const DETAILS: &str = "speech_details";
+/// Meta of a text field with a password behind a `#` ([`has_password`]).
+const PASSWORD: &str = "speech_password";
 /// Meta of a screen's heading that does not look like one ([`title`]).
 const TITLE: &str = "speech_title";
 /// Times in a row the voice service may fail to finish a text before the game gives up on it.
@@ -168,6 +170,19 @@ fn probe(dt: f32) {
         }
         *v = next;
     });
+}
+
+/// What stands behind a `#` in this field is a password: never read out (nor logged).
+pub fn has_password(e: &mut Gd<LineEdit>) {
+    e.set_meta(PASSWORD, &true.to_variant());
+}
+
+/// `text`, which is or will be in field `e`, as it may be read out.
+pub fn readable(e: &Gd<LineEdit>, text: &str) -> String {
+    match text.split_once('#') {
+        Some((open, _)) if e.has_meta(PASSWORD) => format!("{open}, with a password"),
+        _ => text.to_owned(),
+    }
 }
 
 /// Says `text`; `kind` only names it in the log.
@@ -371,7 +386,7 @@ fn read(c: &Gd<Control>) -> Focus {
     } else if let Ok(e) = c.clone().try_cast::<LineEdit>() {
         f.role = Role::Edit;
         f.disabled = !e.is_editable();
-        f.value = e.get_text().to_string();
+        f.value = readable(&e, &e.get_text().to_string());
         f.text = e.get_placeholder().to_string();
     } else if let Ok(r) = c.clone().try_cast::<Range>() {
         f.role = Role::Slider;
