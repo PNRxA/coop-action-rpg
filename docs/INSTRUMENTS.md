@@ -76,11 +76,16 @@ How it works (protocol v21):
 - **Playback** (`wire::Inbox`): played time + the fixed delay, on the sender's clock as first seen in
   the phrase, or on the shared clock with a beat. More than 60 ms too late: left out. A release is never
   left out.
-- **The clock**: `ClientMsg::Clock` is answered with the server's time; the quickest of the last twelve
-  answers sets it, and while notes sound it moves by 1.5 ms at a time at most.
+- **The clock**: `ClientMsg::Clock` is answered with the server's time; the quickest of the answers
+  of the last two minutes sets it. No note is placed by it before the fourth answer (under a second); the first
+  five seconds of answers set it at once, later ones move it by 1.5 ms at a time
+  at most while notes sound, and what waits to be played moves with it.
 - **The beat** is a tempo and when it was set; the newest wins. Beat `k` falls at `k * 60000 / bpm` ms of
   the server's clock, so there is nothing to send per beat, and late joiners have it at once (whoever
   is there tells them, and what they hold).
+- **Newcomers**: what somebody holds is said once, not with every note, so what we were told is cleared only
+  with our own `SetZone` (`music_new_zone`, `logic/music/band.rs`), never later: the answers may be read in
+  the very next tick. Notes to a beat that come before the clock is known wait for it.
 - **No stuck notes**: a note ends with its release, when its player puts the instrument away, leaves,
   drops or is muted, when a menu, the chat, the book or another window takes the keys, and after 8 s
   whatever happens.
@@ -142,11 +147,13 @@ spread is mostly frames: 17 ms each.)
 - `cargo test -p coop-client --lib music`: scales, the clock through jitter, beats, batches over a
   jittery network, floods and bad messages, every tune playable and a round, recording, saves.
   `save_compat`: older saves. Relay: `music_stays_in_the_zone_and_the_clock_is_answered`.
-- Smoke stages: `music-input` (real keys and gamepad), `music-one-hand` (the four layouts for one hand), `music-duet` (two players hear each other in
-  time, also through simulated latency and jitter; a late joiner), `music-leave` (dropped with a note held,
-  muted, a blow), `music-tunes` (a sheet played through, a tune recorded and given).
+- Smoke stages: `music-input` (real keys and gamepad), `music-one-hand` (the four
+  layouts for one hand), `music-duet` (two players hear each other in
+  time, also through simulated latency and jitter; two late joiners, one with a slow first tick, hear both),
+  `music-leave` (dropped with a note held, muted, back again, another instrument, met again after a walk
+  through the next zone, a blow), `music-tunes` (a sheet played through, a tune recorded and given).
 - Test flags: `--music-give[=lute,drum]`, `--music-bot=lute` with `--music-notes=N`, `--music-beat=1..3`,
-  `--music-tune=<id>`, `--music-hold`, `--music-give-tune`, `--music-wait=SECS`, `--music-quit=SECS`;
+  `--music-tune=<id>`, `--music-then=drum`, `--music-hold`, `--music-give-tune`, `--music-wait=SECS`, `--music-quit=SECS`;
   `--music-watch`, `--music-log`, `--music-mute=Name`, `--netsim=ms,jitter`, `--music-sound` (voices also
   play headless). Details: `nodes/game/music_test.rs`.
 

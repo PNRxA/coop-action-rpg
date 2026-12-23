@@ -334,10 +334,10 @@ impl Game {
             here: s
                 .remotes
                 .keys()
-                .map(|id| (*id, s.music.others.get(id).map_or(0, |m| m.inst.num())))
+                .map(|id| (*id, s.music.band.others.get(id).map_or(0, |m| m.inst.num())))
                 .collect(),
             waiting: self.character.music.waiting.len(),
-            tempo: s.music.beat.tempo,
+            tempo: s.music.band.beat.tempo,
             join: s.music.to_join().map(|j| j.0),
         }
     }
@@ -391,7 +391,7 @@ impl Game {
                     .act("Join in", Do::PlayAlong(t)),
             );
         }
-        let paced = if s.music.beat.bpm().is_some() {
+        let paced = if s.music.band.beat.bpm().is_some() {
             "The shared beat is on: the tune runs with it, and friends can join in."
         } else {
             "No beat is on: the tune waits for each of your notes."
@@ -496,7 +496,7 @@ impl Game {
     fn music_rows_players(s: &Session) -> Vec<Row> {
         let on = |b: bool| if b { "On" } else { "Off" };
         let p = prefs::get().music;
-        let tempo = s.music.beat.tempo;
+        let tempo = s.music.band.beat.tempo;
         let mut beat = Row::new(ICON_BEAT, "Shared beat")
             .right(match TEMPI.get(usize::from(tempo).wrapping_sub(1)) {
                 Some(t) => t.1,
@@ -529,7 +529,7 @@ impl Game {
         ];
         for id in s.remotes.keys() {
             let name = s.remote_name(*id);
-            let inst = s.music.others.get(id).map(|m| m.inst);
+            let inst = s.music.band.others.get(id).map(|m| m.inst);
             let muted = p.is_muted(&name);
             let what = match inst {
                 Some(i) => format!("{name} has the {} out.", i.name()),

@@ -259,7 +259,7 @@ impl Game {
         };
         if s.music.playing().is_some() && !self.hint.duet {
             let feet = s.player.bind().feet();
-            self.hint.duet = s.music.others.keys().any(|id| {
+            self.hint.duet = s.music.band.others.keys().any(|id| {
                 s.remotes
                     .get(id)
                     .is_some_and(|r| (r.bind().feet() - feet).length() < MUSIC_NEAR)

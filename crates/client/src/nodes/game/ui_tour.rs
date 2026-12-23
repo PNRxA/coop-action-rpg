@@ -380,8 +380,8 @@ fn music_back(g: &mut Game) {
             b.free();
         }
         g.music_put_away(s, None);
-        s.music.others.clear();
-        s.music.beat = Default::default();
+        s.music.band.others.clear();
+        s.music.band.beat = Default::default();
         if let Some(mut r) = s.remotes.remove(&FRIEND) {
             r.queue_free();
         }

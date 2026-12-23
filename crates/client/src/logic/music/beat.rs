@@ -16,7 +16,11 @@ pub const TEMPI: [(u16, &str); 3] = [(72, "Slow"), (96, "Walking"), (120, "Livel
 pub const BAR: u32 = 4;
 
 /// Answers kept to pick the quickest from.
-const KEEP: usize = 12;
+const KEEP: usize = 32;
+/// ...and for how long (seconds): two clocks run apart by a few ms in that time.
+const KEEP_SECS: f64 = 120.0;
+/// Answers before it is trusted: a single one can be far off when the machine is busy.
+const TRUST: usize = 4;
 /// While notes sound the clock is moved by no more than this per answer (ms).
 const SLEW_MS: f64 = 1.5;
 /// Further off than this it is set at once.
@@ -29,8 +33,8 @@ const AHEAD_MS: i32 = 10_000;
 /// server times milliseconds since 1970.
 #[derive(Debug, Clone, Default)]
 pub struct SharedClock {
-    /// (round trip, server minus local), ms.
-    samples: VecDeque<(f64, f64)>,
+    /// (round trip, server minus local, ms; when, local seconds).
+    samples: VecDeque<(f64, f64, f64)>,
     offset: Option<f64>,
 }
 
@@ -51,8 +55,10 @@ impl SharedClock {
             return;
         }
         let offset = server_ms as f64 - (sent + now) * 500.0;
-        self.samples.push_back((rtt, offset));
-        if self.samples.len() > KEEP {
+        self.samples.push_back((rtt, offset, now));
+        while self.samples.len() > KEEP
+            || self.samples.front().is_some_and(|s| now - s.2 > KEEP_SECS)
+        {
             self.samples.pop_front();
         }
         let best = self
@@ -70,6 +76,11 @@ impl SharedClock {
 
     pub fn ready(&self) -> bool {
         self.offset.is_some()
+    }
+
+    /// Known well enough to place notes by.
+    pub fn trusted(&self) -> bool {
+        self.ready() && (self.samples.is_empty() || self.samples.len() >= TRUST)
     }
 
     /// The quickest round trip of late (ms).
@@ -225,6 +236,25 @@ mod tests {
         let at = c.at(4.0);
         c.answer(4.0, 3.0, 1, false);
         assert_eq!(c.at(4.0), at);
+    }
+
+    /// One answer may be far off (a busy machine): it takes some before notes are placed by it.
+    #[test]
+    fn the_clock_is_trusted_after_a_few_answers() {
+        let mut c = SharedClock::default();
+        for i in 0..8 {
+            assert_eq!(c.trusted(), i >= TRUST, "answer {i}");
+            let t = 1.0 + i as f64 * 0.1;
+            // The first is slow and 50 ms off.
+            let (rtt, off) = if i == 0 { (0.1, 50.0) } else { (0.01, 0.0) };
+            let server = 1_000_000.0 + (t - rtt / 2.0) * 1000.0 + off;
+            c.answer(t - rtt, t, server as u64, false);
+        }
+        assert!((c.at(9.0) - 1_009_000.0).abs() < 3.0, "{}", c.at(9.0));
+        assert!(
+            SharedClock::solo(5, 1.0).trusted(),
+            "alone there is nobody to ask"
+        );
     }
 
     #[test]
