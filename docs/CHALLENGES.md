@@ -19,9 +19,10 @@ the glint shelf, `walk.rs` where one gets to alone), play and pages `crates/clie
   [Lantern Trial](TRIALS.md) and the [Sounding](ENDGAME.md), so one page shows all that starts anew.
 - **Notices**: steps are silent. A finished challenge says one line in the feed, with a soft
   sound. No popup, no banner, no word about a new day.
-- **Opening**: once the character knows **three zones with foes** whose level is at most 8 above
+- **Opening**: at Combat 5, so that the first hour belongs to the story, and once the character knows **three zones with foes** whose level is at most 8 above
   their Combat level and that they can get to alone (`OPENS_AT_ZONES`, see "Known" below). Until then the page says "Challenges
-  open once you know three places with foes." Places a friend took a new character to, far
+  open at Combat 5, once you know three places with foes." and which of the two is missing. A character of an older build who has a set
+  already goes on (`may_open`). When they open, one tip says what they are and where to find them. Places a friend took a new character to, far
   above them, don't count.
 
 ## The goals

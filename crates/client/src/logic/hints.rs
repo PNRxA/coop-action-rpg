@@ -75,7 +75,7 @@ pub const HINTS: &[Hint] = &[
         "hides",
         "Basics",
         "Thick hides",
-        "Bosses shrug off part of every arrow, bolt, stone and cast. The number you see is what it lost. Abilities and blades do their full harm.",
+        "Bosses shrug off part of every arrow, stone and cast; blades and abilities do full harm. A shooter or caster they bump into is thrown clear and hurt less.",
         false,
     ),
     h(
@@ -125,7 +125,7 @@ pub const HINTS: &[Hint] = &[
         "Growing",
         "Challenges",
         "Three small goals a day, three bigger ones a week: Challenges, at the foot of your menu ({inventory}). They pay glints, which buy looks; with a friend, more.",
-        false,
+        true,
     ),
     h(
         "waypoint",
@@ -139,6 +139,13 @@ pub const HINTS: &[Hint] = &[
         "World",
         "The fallen stay down",
         "Foes you beat don't come back by themselves. At a shrine or waypoint, {move_up}, then Rest: they return, all over the world.",
+        true,
+    ),
+    h(
+        "mini_asleep",
+        "World",
+        "A sleeping giant",
+        "It wakes only when struck, and it is strong. Leave it for later if you like: walk away and it sleeps again. Beaten, it gives something of its own.",
         true,
     ),
     h(

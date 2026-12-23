@@ -655,6 +655,20 @@ fn materials_fit_the_level_and_are_no_boss_spoils() {
 // ---------------------------------------------------------------------------------------------
 
 #[test]
+fn the_first_hour_has_none_and_who_has_some_keeps_them() {
+    let mut ch = CharChallenges::default();
+    assert!(!may_open(&ch, 1) && !may_open(&ch, OPENS_AT_COMBAT - 1));
+    assert!(may_open(&ch, OPENS_AT_COMBAT));
+    assert!(NOT_OPEN.contains(&format!("Combat {OPENS_AT_COMBAT}")));
+    // A character of an older build, below that level, with sets already.
+    ch.daily.push(Set {
+        when: DAY,
+        list: Vec::new(),
+    });
+    assert!(may_open(&ch, 1));
+}
+
+#[test]
 fn they_open_at_three_zones_with_foes() {
     let c = Character::new("Nia");
     let some = |z: &[&str]| Known::of(&c, &progress(z.iter().map(|s| s.to_string())), world());
