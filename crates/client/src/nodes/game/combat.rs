@@ -1802,8 +1802,15 @@ impl Game {
         }
     }
 
-    pub(super) fn combat_on_player_joined(&mut self) {
+    pub(super) fn combat_on_player_joined(&mut self, s: &mut Session) {
         audio::play(ev::JOINED);
+        // Said on a change of the number too, but one may leave and another come between two
+        // ticks (somebody who reconnects): the number stays, and who came doesn't know it.
+        if s.is_authority() {
+            s.send(coop_protocol::ClientMsg::Event(GameEvent::EnemyScale {
+                players: s.player_count().min(255) as u8,
+            }));
+        }
     }
 
     pub(super) fn combat_end(&mut self, s: &mut Session) {

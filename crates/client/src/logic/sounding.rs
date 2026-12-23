@@ -636,9 +636,37 @@ pub fn line_feet(z: &ZoneDef) -> Option<V2> {
         .map(|o| o.feet())
 }
 
+/// A landing's decision when the first one went down with nothing picked. (Not an offer's index:
+/// who follows picks nothing either, whatever is voted since, and lands in the same room.)
+pub const NO_PICK: u8 = u8::MAX;
+
+/// The decision after hearing the shared prop `state` (an offer's index + 1; 255: nothing).
+pub fn decided(before: Option<u8>, state: u8) -> Option<u8> {
+    match state {
+        0 => before,
+        255 => before.or(Some(NO_PICK)),
+        v => Some(v - 1),
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn going_down_with_nothing_picked_is_a_decision() {
+        assert_eq!(decided(None, 0), None);
+        assert_eq!(decided(None, 2), Some(1));
+        let none = decided(None, 255);
+        assert_eq!(none, Some(NO_PICK), "kept: a vote after it changes nothing");
+        assert_eq!(decided(Some(1), 255), Some(1), "a pick stands");
+        for r in (0..40).map(|d| RoomId {
+            depth: d,
+            ..RoomId::first(7, 9)
+        }) {
+            assert!(r.offers().get(usize::from(NO_PICK)).is_none());
+        }
+    }
     use crate::logic::world::WorldDef;
 
     fn world() -> WorldDef {

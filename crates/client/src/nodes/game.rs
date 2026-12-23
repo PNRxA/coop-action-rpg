@@ -1473,6 +1473,7 @@ impl Game {
         drop(span);
         // Party markers, pings, travel channel, synergies, trades, world events.
         let span = perf::span(Sys::Coop);
+        self.join_ally_look(s, dt);
         self.coop_tick(s, dt);
         self.companions_tick(s, dt);
         self.music_tick(s, dt);
@@ -1638,7 +1639,8 @@ impl Game {
                 s.store = Default::default();
                 s.my_id = None;
                 s.authority = None;
-                for (_, mut r) in std::mem::take(&mut s.remotes) {
+                for (id, mut r) in std::mem::take(&mut s.remotes) {
+                    s.quests.stops_talking(id);
                     r.queue_free();
                 }
                 for e in s.enemies.values_mut() {
@@ -1718,11 +1720,11 @@ impl Game {
             }
             ServerMsg::PlayerJoined(info) => {
                 godot_print!("[net] player joined: {}#{}", info.name, info.id.0);
-                let name = info.name.clone();
+                let (id, name) = (info.id, info.name.clone());
                 self.spawn_remote(s, info, now);
-                self.combat_on_player_joined();
+                self.combat_on_player_joined(s);
                 s.social.resend_profile();
-                if let Some(id) = s.remotes.keys().next_back().copied() {
+                if s.remotes.contains_key(&id) {
                     self.coop_on_player_joined(s, id);
                     self.lodging_on_player_joined(s, id);
                     self.music_on_player_joined(s);
@@ -1738,6 +1740,7 @@ impl Game {
                     Some(z) => godot_print!("[net] player left the zone: {name}#{} -> {z}", id.0),
                     None => godot_print!("[net] player left: {name}#{}", id.0),
                 }
+                s.quests.stops_talking(id);
                 if let Some(mut r) = s.remotes.remove(&id) {
                     r.queue_free();
                 }
@@ -1818,6 +1821,10 @@ impl Game {
                     }
                     self.enc_roll_elites(s);
                     self.combat_on_authority(s);
+                } else {
+                    // (They may have come too late to be told by the last one.)
+                    self.trials_on_new_authority(s);
+                    self.wev_on_new_authority(s);
                 }
             }
         }

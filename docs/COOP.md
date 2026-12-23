@@ -87,6 +87,11 @@ over it and mouse clicks reach it. Its hint line follows the device you used las
   down, not within 5 s of fighting, not out of a sealed boss arena, a 20 s cooldown. Travelling
   *into* a boss fight is allowed (late join is supported). The existing shrine / waypoint
   "travel to ally" stays.
+- You land next to them (`logic::party::JoinAlly`). If they came only just before you and have not
+  said yet where they stand, you wait up to 4 s for it at the waypoint; the wish ends when you
+  move, are hurt or busy, they leave, or the arena seals.
+- What is said once must be said again to a newcomer (`*_on_player_joined`), and to a new
+  authority (`*_on_new_authority`): events of the past are not kept by the server.
 - **Trade** with a member standing next to you (within 72 px). You can also walk up to a
   player and press **Up** ("Up: trade with ..."): players are candidates of the interaction
   arbiter, but only win when no NPC, station, prop or node is in reach. Not during a running
@@ -390,6 +395,7 @@ in one zone.
   (trading mints nothing), `interest` and `hub` in the relay, relay tests for the hand-over
   snapshot, range entry and trades routed across zones.
 - Smoke stages: `coop-party` (pings, mid-dialogue late join, a saved trade), `coop-travel`,
+  `ally-late` (the ally's position comes late), `talk-quit` (someone leaves mid-dialogue),
   `world-event` (a vigil to its goal with late joiners; a client killed mid-event resumes and is
   paid once; a paid client that restarts isn't paid again), `world-event-hunt` (the quarry
   roams; the authority quits mid-hunt), `world-event-rush` (Glowfall with three gatherers),
