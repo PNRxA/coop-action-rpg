@@ -1154,6 +1154,8 @@ impl EnemyNode {
     /// the displayed position, the last replicated velocity, HP, AI state and respawn countdown.
     pub fn take_over(&mut self) {
         self.interp = InterpBuffer::default();
+        // (From here on `statuses` is the truth, for the hits replayed before the first tick too.)
+        self.puppet_mode = false;
         // Statuses continue with their replicated durations and strengths (protocol v9);
         // anything without a duration gets a short tail at a nominal strength.
         let dot = (self.brain.max_hp / 60).max(1);

@@ -582,7 +582,7 @@ impl Game {
         let own = status.and_then(|st| crate::logic::magic::split_status(st.status).0);
         let damage = self.coop_our_hit(s, eid, damage, own);
         // A limned foe's light is struck out by any hit but a focus's.
-        let status = self.magic_striking(s, eid, status);
+        let status = Self::magic_striking(s, eid, status);
         let me = s.me();
         if s.is_authority() {
             self.apply_hit_ex(s, me, Some(seq), eid, damage, crit, knock, status);
@@ -1487,7 +1487,10 @@ impl Game {
         }
         let (damage, struck) = self.magic_struck(s, eid, damage, status);
         // (Damage over time, without a number, comes from nowhere.)
-        let shooter = seq.and_then(|_| self.shooter_at(s, attacker));
+        let shooter = seq.and_then(|_| {
+            self.magic_caster(s, attacker, status)
+                .or_else(|| self.shooter_at(s, attacker))
+        });
         let Some(e) = s.enemies.get_mut(&eid) else {
             return;
         };
