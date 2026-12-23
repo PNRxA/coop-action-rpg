@@ -15,16 +15,19 @@ use godot::classes::control::{LayoutPreset, MouseFilter, SizeFlags};
 use godot::classes::image::Format;
 use godot::classes::scroll_container::ScrollMode;
 use godot::classes::text_server::OverrunBehavior;
+use godot::classes::texture_rect::{ExpandMode, StretchMode};
 use godot::classes::{
     Button, CanvasLayer, ColorRect, Control, HBoxContainer, Image, ImageTexture, Input, Label,
-    PanelContainer, RichTextLabel, ScrollContainer, Texture2D, VBoxContainer,
+    PanelContainer, RichTextLabel, ScrollContainer, Texture2D, TextureRect, VBoxContainer,
 };
 use godot::prelude::*;
 
+use super::challenges::{self, Also};
 use super::econ::{now_day, ui_event};
 use super::{Game, Session};
 use crate::logic::balance::{Cost, balance};
 use crate::logic::bounties::{self, Goal};
+use crate::logic::challenges::{Deed, shop as shelf};
 use crate::logic::character::item_for_look;
 use crate::logic::companion::{Row, bond, view};
 use crate::logic::compendium::{self, ENEMY_KINDS, MILESTONES, TITLES};
@@ -41,6 +44,8 @@ const PANEL_W: f32 = 608.0;
 const PANEL_H: f32 = 332.0;
 const LIST_W: f32 = 300.0;
 const ROW_H: f32 = 20.0;
+/// Room for the picture over the details: a paper doll's thumbnail at twice its size.
+const PICTURE_H: f32 = 64.0;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Screen {
@@ -49,6 +54,8 @@ pub(crate) enum Screen {
     Stash,
     Board,
     Compendium,
+    /// Daily and weekly challenges and the glint shelf (`game/challenges.rs`).
+    Challenges,
     /// Professions (`game/prof_station.rs`): the hub kitchen, the still, a camp-fire.
     Kitchen,
     Still,
@@ -83,6 +90,7 @@ impl Screen {
             Screen::Stash => "Stash",
             Screen::Board => "Bounty Board",
             Screen::Compendium => "Compendium",
+            Screen::Challenges => "Challenges",
             Screen::Kitchen => "Hearth Kitchen",
             Screen::Still => "Copper Still",
             Screen::Camp => "Camp-fire",
@@ -92,12 +100,13 @@ impl Screen {
         }
     }
 
-    fn tabs(self) -> &'static [&'static str] {
+    pub(super) fn tabs(self) -> &'static [&'static str] {
         match self {
             Screen::Shop => &["Buy", "Sell", "Buy back", "Cosmetics"],
             Screen::Forge => &["Craft", "Upgrade", "Reroll", "Salvage"],
             Screen::Stash => &["Deposit", "Withdraw"],
-            Screen::Board => &["Bounties"],
+            Screen::Board => &["Bounties", "Challenges", "Glint shelf"],
+            Screen::Challenges => &["Challenges", "Glint shelf"],
             Screen::Compendium => &[
                 "Milestones",
                 "Items",
@@ -166,6 +175,12 @@ pub(crate) enum Key {
     Companion(u8),
     /// Professions: try something new with what you carry.
     Experiment,
+    /// A challenge: weekly or not, its day or week, its slot.
+    Challenge(bool, u32, u8),
+    /// What else the day has to offer.
+    Also(Also),
+    /// A piece of the glint shelf.
+    Glint(String),
     /// The market (`game/market.rs`): somebody's listing, one of ours (by id), the coins
     /// waiting, a sale. The friends' chest: something in it, a line of its log.
     Good(u64),
@@ -240,6 +255,7 @@ pub(super) enum Icon {
     Swatch(Rgba8),
     /// A companion in a colour; not met yet: its shape.
     Companion(u8, Option<u8>),
+    Picture(Gd<Texture2D>),
 }
 
 #[derive(Clone)]
@@ -311,6 +327,8 @@ pub(crate) struct Station {
     focus: SFocus,
     widgets: HashMap<SFocus, Gd<Control>>,
     details: Option<Gd<RichTextLabel>>,
+    /// What the row in focus looks like, over the details (the glint shelf).
+    picture: Option<Gd<TextureRect>>,
     root: Option<Gd<Control>>,
     message: String,
     world: String,
@@ -320,6 +338,43 @@ pub(crate) struct Station {
     /// (zone id, display name) of every zone, for the compendium.
     zones: Vec<(String, String)>,
     entries: Vec<Entry>,
+    /// The section titles on screen, by row.
+    headers: Vec<(usize, Gd<Label>)>,
+    /// The words at the right end of the rows on screen, by row.
+    rights: HashMap<usize, Gd<Label>>,
+    /// What the player has to spend, in the window's header.
+    purse: Option<Gd<Label>>,
+}
+
+impl Station {
+    /// The picture of the chosen row, else of the one in focus.
+    fn show_picture(&mut self) {
+        let at = self.sel.or(match self.focus {
+            SFocus::Entry(i) => Some(i),
+            _ => None,
+        });
+        let icon = at.and_then(|i| self.entries.get(i)).map(|e| &e.icon);
+        let Some(p) = &mut self.picture else { return };
+        if let Some(Icon::Picture(t)) = icon {
+            p.set_texture(t);
+            // (Whole pixels: twice or three times its size, once if it is tall.)
+            let h = t.get_height().max(1) as f32;
+            let size = h * (PICTURE_H / h).floor().clamp(1.0, 3.0);
+            p.set_custom_minimum_size(Vector2::new(0.0, size));
+            p.set_visible(true);
+        } else {
+            p.set_visible(false);
+        }
+    }
+}
+
+/// The words at the right end of a row: red for what the player can't pay.
+fn right_color(l: &mut Gd<Label>, poor: bool) {
+    if poor {
+        l.add_theme_color_override("font_color", theme::bad());
+    } else {
+        l.remove_theme_color_override("font_color");
+    }
 }
 
 fn label(text: &str, variation: &str) -> Gd<Label> {
@@ -410,6 +465,10 @@ pub(super) fn price_line(price: u32, coins: u32, each: &str) -> (String, Color) 
     }
     let text = format!("Price {price} coins{each} (you have {coins})");
     (text, theme::bad())
+}
+
+fn dim_line(text: String) -> (String, Color) {
+    (text, theme::COL_DIM)
 }
 
 /// A stack's actions at the stash: all of it, half, one.
@@ -604,12 +663,13 @@ impl Game {
             .map(|z| (z.id.clone(), z.name.clone()))
             .collect();
         let world = Self::econ_world(s);
+        self.challenges_page_opens(s);
         if screen.is_market() {
             self.market_opened(s, screen);
         }
         let hunts = bounties::hunts(&s.zone.world, &s.zone.progress.discovered);
         self.open_station_with(screen, world, zones, hunts);
-        if screen == Screen::Board {
+        if matches!(screen, Screen::Board | Screen::Challenges) {
             self.log_board(s.zone.progress.discovered.len());
         }
     }
@@ -632,6 +692,13 @@ impl Game {
             st.hunts.keys().cloned().collect::<Vec<_>>().join(" "),
             text.join(" | ")
         );
+        // The same on the challenges' page.
+        let rows = self.challenges_entries(challenges::Page::List, &self.station_board(st));
+        let also = rows
+            .iter()
+            .filter(|e| matches!(e.key, Key::Also(Also::Bounty(_))));
+        let text: Vec<&str> = also.map(|e| e.label.as_str()).collect();
+        godot_print!("[challenge] also today: {}", text.join(" | "));
     }
 
     /// Today for the station screens (`--shop-day=N` for tests).
@@ -666,6 +733,7 @@ impl Game {
             focus: SFocus::Entry(0),
             widgets: HashMap::new(),
             details: None,
+            picture: None,
             root: None,
             message: String::new(),
             world,
@@ -673,6 +741,9 @@ impl Game {
             hunts,
             zones,
             entries: Vec::new(),
+            headers: Vec::new(),
+            rights: HashMap::new(),
+            purse: None,
         });
         ui_event("station_open");
         godot_print!("[ui] station opened: {}", screen.title());
@@ -745,16 +816,56 @@ impl Game {
         self.station_rebuild();
     }
 
-    /// UI tour: tab `tab` with the first row whose name holds `name` in focus.
+    /// UI tour: tab `tab` with the first row that says `name` in focus.
     pub(super) fn station_tour_focus(&mut self, tab: usize, name: &str) {
         self.station_set_tab(tab);
         if let Some(st) = &mut self.rpg.econ.station {
-            match st.entries.iter().position(|e| e.label.contains(name)) {
+            match st
+                .entries
+                .iter()
+                .position(|e| e.label.contains(name) || e.right.contains(name))
+            {
                 Some(i) => st.focus = SFocus::Entry(i),
                 None => godot_error!("[ui-tour] no row `{name}` on tab {tab}"),
             }
         }
         self.station_rebuild();
+    }
+
+    /// UI tour: chooses the row in focus (its buttons show).
+    pub(super) fn station_tour_choose(&mut self) {
+        if let Some(SFocus::Entry(i)) = self.rpg.econ.station.as_ref().map(|st| st.focus) {
+            self.station_select(i);
+        }
+    }
+
+    /// UI tour: puts the keyboard's focus on Close.
+    pub(super) fn station_tour_on_close(&mut self) {
+        let st = self.rpg.econ.station.as_mut();
+        if let Some(w) = st.and_then(|st| st.widgets.get_mut(&SFocus::Close)) {
+            w.grab_focus();
+        }
+    }
+
+    /// UI tour: an error unless Close has the focus (`now`: at once, not only after the rebuild
+    /// under way), some row says `right` at its end, and the purse is `purse`.
+    pub(super) fn station_tour_check_close(&mut self, now: bool, right: &str, purse: &str) {
+        let Some(st) = &self.rpg.econ.station else {
+            return;
+        };
+        let close = st.widgets.get(&SFocus::Close);
+        let kept = if now {
+            close.is_some_and(|w| w.has_focus())
+        } else {
+            st.focus == SFocus::Close
+        };
+        let row = st.rights.values().any(|l| l.get_text() == right);
+        let paid = st.purse.as_ref().is_some_and(|l| l.get_text() == purse);
+        if !(kept && row && paid) {
+            godot_error!(
+                "[ui-tour] an open page moved: focus kept {kept}, `{right}` {row}, `{purse}` {paid}"
+            );
+        }
     }
 
     fn station_cancel(&mut self) {
@@ -816,6 +927,9 @@ impl Game {
             .and_then(|st| st.details.as_mut())
         {
             write_lines(rt, &lines);
+        }
+        if let Some(st) = &mut self.rpg.econ.station {
+            st.show_picture();
         }
     }
 
@@ -941,6 +1055,7 @@ impl Game {
             (Screen::Compendium, _, Key::Title(id)) if self.acct().titles.contains(*id) => {
                 vec![("Use this title".into(), Act::UseTitle)]
             }
+            (_, _, Key::Glint(k)) => self.challenges_actions(k),
             (sc, _, k @ (Key::Recipe(_) | Key::Experiment)) if sc.is_prof() => {
                 self.prof_station_actions(k)
             }
@@ -1017,6 +1132,18 @@ impl Game {
             };
             if let Some(ev) = ev {
                 self.quest_event_now(ev);
+            }
+            // (What the professions' stations make counts in `on_crafted`.)
+            let deed = match (*event, &key) {
+                ("forge_craft", Key::Recipe(i)) => recipes().get(*i).map(|r| Deed::Craft {
+                    skill: r.skill.clone(),
+                    count: 1,
+                }),
+                ("bounty_complete", _) => Some(Deed::Bounty),
+                _ => None,
+            };
+            if let Some(d) = deed {
+                self.challenges_deed_here(&d);
             }
         }
         let ok = result.is_ok();
@@ -1130,6 +1257,7 @@ impl Game {
             (Act::BuyBack, Key::Buyback(i)) => shop::buy_back(&mut self.character, *i)
                 .map(|it| ("shop_buyback", format!("Bought back {}", it.label())))
                 .map_err(|x| e(&x)),
+            (Act::Buy(_), Key::Glint(k)) => self.challenges_buy(k),
             (Act::Unlock, Key::Dye(id)) => {
                 let mut c = std::mem::take(&mut self.character);
                 let r = shop::buy_dye(&mut c, self.account(), id);
@@ -1357,6 +1485,9 @@ impl Game {
                 .icon(Icon::Item(it.def))
                 .color(theme::rarity_color(it.rarity))
         };
+        if let Some(p) = challenges::page(st.screen, st.tab) {
+            return self.challenges_entries(p, &self.station_board(st));
+        }
         let mut out = Vec::new();
         match (st.screen, st.tab) {
             (Screen::Shop, 0) => {
@@ -1806,6 +1937,7 @@ impl Game {
                     }
                 }
             }
+            (Screen::Challenges, _) => {}
             (Screen::Rack, _) => {
                 let mut ranged = None;
                 for d in crate::logic::gift::rack() {
@@ -1856,6 +1988,15 @@ impl Game {
         let Some(st) = &self.rpg.econ.station else {
             return Vec::new();
         };
+        let keys = [
+            dim_line(String::new()),
+            dim_line(crate::nodes::prefs::menu_hint(false)),
+        ];
+        if let Some(p) = challenges::page(st.screen, st.tab) {
+            let mut out = self.challenges_hint(p);
+            out.extend(keys);
+            return out;
+        }
         let text = match st.screen {
             Screen::Shop => {
                 "Pell's wares change every day.\nFriends in your world see the same stock."
@@ -1869,6 +2010,7 @@ impl Game {
             Screen::Compendium => {
                 "Everything you've found, across all your characters.\nMilestones grant dyes, titles and stash space."
             }
+            Screen::Challenges => "",
             Screen::Rack => {
                 "One is yours, for nothing.\nPell sells every kind if you want another later."
             }
@@ -1876,11 +2018,9 @@ impl Game {
                 return self.prof_station_hint(st.screen);
             }
         };
-        vec![
-            (text.to_owned(), theme::COL_DIM),
-            (String::new(), theme::COL_DIM),
-            (crate::nodes::prefs::menu_hint(false), theme::COL_DIM),
-        ]
+        let mut out = vec![dim_line(text.to_owned())];
+        out.extend(keys);
+        out
     }
 
     pub(super) fn item_lines(&self, it: &Item) -> Vec<(String, Color)> {
@@ -2134,6 +2274,9 @@ impl Game {
                 }
             }
             Key::Experiment => out = self.prof_experiment_lines(),
+            Key::Challenge(..) | Key::Also(_) | Key::Glint(_) => {
+                out = self.challenges_details(key, &self.station_board(st));
+            }
             Key::Known => {
                 out.push(norm("Goes on the stacks in the stash:".into()));
                 for (i, n) in acct.known_materials(c) {
@@ -2284,6 +2427,9 @@ impl Game {
                 if let Some(h) = how {
                     out.push(dim(format!("Earned by: {h}")));
                 }
+                if shelf::TITLES.iter().any(|(t, _)| t == id) {
+                    out.push(dim("On the glint shelf (Challenges).".into()));
+                }
             }
             // (The market's, above.)
             Key::Good(_)
@@ -2372,7 +2518,7 @@ impl Game {
         }
     }
 
-    fn bounty_reward_lines(&self, mat: (DefId, u16)) -> Vec<(String, Color)> {
+    pub(super) fn bounty_reward_lines(&self, mat: (DefId, u16)) -> Vec<(String, Color)> {
         let (coins, xp) = balance().bounty_reward(self.character.combat_level());
         vec![
             ("Reward:".to_owned(), theme::COL_TEXT),
@@ -2385,6 +2531,122 @@ impl Game {
         ]
     }
 
+    // -- the challenge pages ----------------------------------------------------------------------
+
+    /// The notices this character finds on the Bounty Board today, a hunt with where its prey
+    /// lives.
+    fn station_board(&self, st: &Station) -> Vec<(bounties::Notice, Option<String>)> {
+        let all = bounties::board(&self.character, &st.world, self.station_day(), &st.hunts);
+        let prey = |n: &bounties::Notice| match &n.offer()?.goal {
+            Goal::Defeat { kind, .. } => Some(prey_line(st, kind)),
+            _ => None,
+        };
+        all.into_iter().map(|n| (n.clone(), prey(&n))).collect()
+    }
+
+    /// What the open challenge page shows now, if one is open.
+    pub(super) fn station_page_rows(&self) -> Option<Vec<Entry>> {
+        let st = self.rpg.econ.station.as_ref()?;
+        let page = challenges::page(st.screen, st.tab)?;
+        Some(self.challenges_entries(page, &self.station_board(st)))
+    }
+
+    /// Shows rows (and a `purse`) that may have changed since they were built. While they are the
+    /// same rows, what they say is written in place: whatever has the focus, is held down or
+    /// scrolled to stays so. Other rows rebuild the screen, with the same thing in focus. True if
+    /// anything changed but section titles and the purse.
+    pub(super) fn station_update(&mut self, rows: Vec<Entry>, purse: &str) -> bool {
+        let day = self.station_day();
+        let Some(st) = &mut self.rpg.econ.station else {
+            return false;
+        };
+        let write = |l: &mut Gd<Label>, text: &str| {
+            if l.get_text() != text {
+                l.set_text(text);
+            }
+        };
+        if let Some(l) = &mut st.purse {
+            write(l, purse);
+        }
+        // (Rows with and without words at the right end are built differently.)
+        let shape = |e: &Entry| (e.key.clone(), e.right.is_empty());
+        if rows.iter().map(shape).eq(st.entries.iter().map(shape)) {
+            for (i, l) in &mut st.headers {
+                if let Some(e) = rows.get(*i) {
+                    write(l, &e.label);
+                }
+            }
+            let mut changed = false;
+            for (i, (e, old)) in rows.iter().zip(&st.entries).enumerate() {
+                let what = |e: &Entry| (e.label.clone(), e.right.clone(), e.poor, e.color);
+                if e.key == Key::Header || what(e) == what(old) {
+                    continue;
+                }
+                changed = true;
+                let b = st.widgets.get(&SFocus::Entry(i)).cloned();
+                if let Some(mut b) = b.and_then(|b| b.try_cast::<Button>().ok()) {
+                    b.set_text(&e.label);
+                    if st.sel != Some(i) {
+                        b.add_theme_color_override("font_color", e.color);
+                    }
+                }
+                if let Some(r) = st.rights.get_mut(&i) {
+                    r.set_text(&e.right);
+                    right_color(r, e.poor);
+                }
+            }
+            st.entries = rows;
+            return changed;
+        }
+        // The player may be on a tab, Close or a button, which nothing else keeps note of. (A row
+        // under the mouse is in `focus` without having the keyboard's.)
+        let on = st.widgets.iter().find(|(f, w)| {
+            !matches!(f, SFocus::Entry(_)) && w.is_instance_valid() && w.has_focus()
+        });
+        if let Some((f, _)) = on {
+            st.focus = *f;
+        }
+        let find = |i: usize| {
+            let key = &st.entries.get(i)?.key;
+            rows.iter().position(|e| e.key == *key)
+        };
+        let sel = st.sel.and_then(find);
+        if let SFocus::Entry(i) = st.focus {
+            st.focus = SFocus::Entry(find(i).unwrap_or(0));
+        }
+        if st.sel.is_some() && sel.is_none() {
+            st.focus = SFocus::Entry(0);
+            st.confirm = false;
+        }
+        st.sel = sel;
+        // (The board's own tab too, when the day has turned.)
+        st.day = day;
+        self.station_rebuild();
+        true
+    }
+
+    /// The details of the row that is chosen or in focus.
+    pub(super) fn station_live_details(&self) -> Vec<(String, Color)> {
+        let Some(st) = &self.rpg.econ.station else {
+            return Vec::new();
+        };
+        let at = st.sel.or(match st.focus {
+            SFocus::Entry(i) => Some(i),
+            _ => None,
+        });
+        match at.and_then(|i| st.entries.get(i)) {
+            Some(e) => self.station_details(&e.key),
+            None => self.station_hint(),
+        }
+    }
+
+    pub(super) fn station_write_details(&mut self, lines: &[(String, Color)]) {
+        let st = self.rpg.econ.station.as_mut();
+        if let Some(rt) = st.and_then(|st| st.details.as_mut()) {
+            write_lines(rt, lines);
+        }
+    }
+
     // -- building -------------------------------------------------------------------------------
 
     pub(super) fn station_rebuild(&mut self) {
@@ -2395,7 +2657,11 @@ impl Game {
             r.queue_free();
         }
         st.widgets.clear();
+        st.headers.clear();
+        st.rights.clear();
+        st.purse = None;
         st.details = None;
+        st.picture = None;
         st.entries = self.station_entries(&st);
         // The selection may have moved (item sold, list changed).
         if st
@@ -2461,11 +2727,24 @@ impl Game {
             }
         }
         header.add_child(&spacer());
+        let purse = match challenges::page(screen, tab) {
+            Some(_) => self.challenges_purse(),
+            None => format!("{} coins", self.character.coins),
+        };
+        if challenges::page(screen, tab).is_some()
+            && let Some(t) = theme::icon_by_key("glint")
+        {
+            let mut icon = TextureRect::new_alloc();
+            icon.set_texture(&t);
+            icon.set_stretch_mode(StretchMode::KEEP_CENTERED);
+            header.add_child(&icon);
+        }
         // (Nothing on the rack costs anything.)
         if screen != Screen::Rack {
-            let mut coins = label(&format!("{} coins", self.character.coins), "");
+            let mut coins = label(&purse, "");
             coins.add_theme_color_override("font_color", theme::COL_COIN);
             header.add_child(&coins);
+            st.purse = Some(coins);
         }
         let close = button("Close");
         close
@@ -2520,6 +2799,7 @@ impl Game {
                 l.set_custom_minimum_size(Vector2::new(0.0, 15.0));
                 l.set_vertical_alignment(godot::global::VerticalAlignment::CENTER);
                 list.add_child(&l);
+                st.headers.push((i, l));
                 continue;
             }
             let mut b = Button::new_alloc();
@@ -2535,6 +2815,7 @@ impl Game {
             let icon = match &e.icon {
                 Icon::Item(d) => theme::item_icon(*d),
                 Icon::Swatch(c) => swatch(*c),
+                Icon::Picture(t) => Some(t.clone()),
                 Icon::Companion(n, c) => {
                     if let Some(c) = c {
                         Companion::frame_icon(*n, *c, Row::Idle, 0).map(|t| t.upcast())
@@ -2552,18 +2833,21 @@ impl Game {
             };
             if let Some(icon) = icon {
                 b.set_button_icon(&icon);
+                if matches!(e.icon, Icon::Picture(_)) {
+                    // (Rows stay one height; the details show it large.)
+                    b.add_theme_constant_override("icon_max_width", 16);
+                }
             }
             if !e.right.is_empty() {
                 let mut r = label(&e.right, "DimLabel");
-                if e.poor {
-                    r.add_theme_color_override("font_color", theme::bad());
-                }
+                right_color(&mut r, e.poor);
                 r.set_horizontal_alignment(godot::global::HorizontalAlignment::RIGHT);
                 r.set_vertical_alignment(godot::global::VerticalAlignment::CENTER);
                 r.set_anchors_preset(LayoutPreset::FULL_RECT);
                 r.set_offset(godot::builtin::Side::RIGHT, -6.0);
                 r.set_mouse_filter(MouseFilter::IGNORE);
                 b.add_child(&r);
+                st.rights.insert(i, r);
             }
             b.signals()
                 .pressed()
@@ -2585,6 +2869,12 @@ impl Game {
         side.set_theme_type_variation("InsetPanel");
         side.set_h_size_flags(SizeFlags::EXPAND_FILL);
         let mut dcol = vbox(4);
+        let mut picture = TextureRect::new_alloc();
+        picture.set_expand_mode(ExpandMode::IGNORE_SIZE);
+        picture.set_stretch_mode(StretchMode::KEEP_ASPECT_CENTERED);
+        picture.set_visible(false);
+        dcol.add_child(&picture);
+        st.picture = Some(picture);
         let mut rt = theme::details_text(250.0, 2);
         dcol.add_child(&rt);
         if st.sel.is_some() {
@@ -2717,6 +3007,7 @@ impl Game {
         };
         write_lines(&mut rt, &lines);
         st.details = Some(rt);
+        st.show_picture();
         self.rpg.econ.station = Some(st);
     }
 }
@@ -2739,5 +3030,6 @@ fn dye_source(s: DyeSource) -> &'static str {
         DyeSource::Craft => "forge",
         DyeSource::Reward => "milestone",
         DyeSource::Quest => "quest",
+        DyeSource::Challenge(_) => "challenges",
     }
 }

@@ -1,0 +1,59 @@
+# Smoke stage "challenges-mouse": the challenge pages with the mouse alone (keys only open the
+# menu and the board). Starts beside the Bounty Board (--zone=hub --quest-at=36,19) with the
+# dailies the stage names and 130 glints.
+wait 2.0
+clickon Play
+wait 0.8
+key Enter            # the character slot -> play menu
+wait 0.8
+clickon Solo
+wait 4.0
+key I                # the character menu
+wait 0.6
+clickon Challenges   # its footer
+wait 0.8
+check page
+clickon Land 5 hits off the ground
+wait 0.3
+focus
+check row
+clickon Glint shelf
+wait 0.5
+clickon Wickblue dye
+wait 0.4
+check buttons
+clickon Cancel
+wait 0.4
+log cancelled
+clickon Tallowlight dye
+wait 0.4
+clickon Buy for 60 glints
+wait 0.6
+check bought
+clickon Challenges
+wait 0.4
+clickon Close
+wait 0.6
+state closed
+key W                # Up at the notice board: its keeper greets who is new
+wait 4.0
+key Enter            # "Read the bounty board."
+wait 0.8
+clickon Glint shelf
+wait 0.5
+clickon Wickblue dye
+wait 0.3
+clickon Cancel
+wait 0.3
+clickon Challenges
+wait 0.5
+clickon Land 5 hits off the ground
+wait 0.2
+check board
+clickon Bounties
+wait 0.4
+clickon Close
+wait 0.6
+state closed
+log end
+quit

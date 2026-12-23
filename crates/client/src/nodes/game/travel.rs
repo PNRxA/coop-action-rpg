@@ -777,6 +777,7 @@ impl Game {
         s.zone.props = None;
         s.zone.backdrop = None;
         s.enemies.clear();
+        self.challenges_settle_arrival(s);
         for (_, mut r) in std::mem::take(&mut s.remotes) {
             r.queue_free();
         }
@@ -892,7 +893,7 @@ impl Game {
         load_marks.push(("prof", load_t0.elapsed()));
         // Entity ids restart per zone: forget recent kills, and who hit whom.
         s.combat.rewarded.clear();
-        s.skills.trainer.zone_changed();
+        self.forget_hits(s, None);
         if s.net.is_none() {
             // Solo: we simulate this zone, from what we left it as if we were here recently
             // (online: on our `ZoneWelcome`).
@@ -965,6 +966,9 @@ impl Game {
             // Wayfaring: a known zone is worth a little (a new one a lot, `on_discovery`).
             let x = crate::logic::skills::skills().xp.zone_enter;
             self.skills_flat(s, crate::logic::skills::xp::ids::WAYFARING, x);
+        }
+        if !room && from != "(start)" {
+            self.challenges_entered(s, id, zone.start);
         }
         // Stride trees: haste for a few seconds after entering a zone.
         s.skills.on_zone_entered();

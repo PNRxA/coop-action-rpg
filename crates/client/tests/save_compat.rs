@@ -417,3 +417,92 @@ fn every_golden_settings_file_loads_without_loss() {
         );
     }
 }
+
+/// Challenges added a field to the character and one to the account: files from before load with
+/// none, and what is played afterwards survives saving and loading, both files.
+#[test]
+fn challenges_default_and_round_trip() {
+    use coop_client::logic::challenges::{Deed, Known, on_deed, pay, see, shop, unpaid};
+    use coop_client::logic::world::WorldDef;
+    let levels = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../godot/levels");
+    let world = WorldDef::load_dir(&levels).unwrap();
+    let day = 20_602;
+    for c in COMMITS {
+        assert!(json(&read(c, "character.json"))["character"]["challenges"].is_null());
+        let mut ch = Character::from_json(&read(c, "character.json")).unwrap();
+        let mut a = Account::from_json(&read(c, "account.json")).unwrap();
+        assert_eq!(ch.challenges, Default::default(), "{c}");
+        assert_eq!(a.challenges, Default::default(), "{c}");
+        let everywhere = WorldProgress {
+            discovered: world.zones.keys().cloned().collect(),
+            ..Default::default()
+        };
+        // Two days of sets (and what was begun of them), some of it finished and paid.
+        let mut paid = 0;
+        for d in [day, day + 1] {
+            let known = Known::of(&ch, &everywhere, &world);
+            assert!(see(&mut ch.challenges, &known, d), "{c}");
+            let mut deeds = vec![Deed::AirHit; 40];
+            for z in ["rootwound", "mossgate_walk", "echo_pools", "ivy_cistern"] {
+                deeds.push(Deed::Zone {
+                    id: z.into(),
+                    below: true,
+                });
+            }
+            for skill in ["delving", "foraging", "angling", "scrounging"] {
+                deeds.push(Deed::Gather {
+                    skill: skill.into(),
+                    count: 60,
+                });
+            }
+            for skill in ["hearthcraft", "stillwork", "anvilwork"] {
+                deeds.push(Deed::Craft {
+                    skill: skill.into(),
+                    count: 20,
+                });
+            }
+            for (i, deed) in deeds.iter().enumerate() {
+                for done in on_deed(&mut ch.challenges, deed, i % 2 == 0, d) {
+                    pay(&mut a, &mut ch, &done).unwrap();
+                    paid += 1;
+                }
+            }
+        }
+        assert!(paid > 0, "{c}: nothing was finished");
+        a.challenges.glints += 200;
+        shop::buy(&mut a, &mut ch, "title/the_everlit", 3).unwrap();
+        shop::buy(&mut a, &mut ch, "dye/wickblue", 3).unwrap();
+        let ch2 = Character::from_json(&ch.to_json()).unwrap();
+        let a2 = Account::from_json(&a.to_json()).unwrap();
+        assert_eq!(ch2, ch, "{c}");
+        assert_eq!(a2, a, "{c}");
+        assert!(unpaid(&ch2.challenges).is_empty(), "{c}");
+        // A save from before `settled`: the ledger still refuses what was paid, and then it is
+        // noted.
+        let mut v = json(&ch.to_json());
+        for sets in ["daily", "weekly"] {
+            let sets = v["character"]["challenges"][sets].as_array_mut().unwrap();
+            for one in sets
+                .iter_mut()
+                .flat_map(|s| s["list"].as_array_mut().unwrap())
+            {
+                assert!(one.as_object_mut().unwrap().remove("settled").is_some());
+            }
+        }
+        let (mut old, mut a3) = (Character::from_json(&v.to_string()).unwrap(), a2.clone());
+        let again = unpaid(&old.challenges);
+        assert_eq!(again.len(), paid, "{c}");
+        for done in &again {
+            pay(&mut a3, &mut old, done).unwrap_err();
+        }
+        assert_eq!(a3, a2, "{c}: paid twice");
+        assert_eq!(old, ch, "{c}");
+        // The version stays: an older game still opens both files.
+        for (new, old) in [
+            (ch.to_json(), "character.json"),
+            (a.to_json(), "account.json"),
+        ] {
+            assert_eq!(json(&new)["version"], json(&read(c, old))["version"], "{c}");
+        }
+    }
+}

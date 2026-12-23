@@ -226,6 +226,10 @@ pub const TITLES: &[(&str, &str)] = &[
     ("harbourmaster", "Harbourmaster"),
     ("plumbwright", "Plumbwright"),
     ("levelheaded", "the Levelheaded"),
+    // The challenges' glint shelf.
+    ("day_keeper", "Day-Keeper"),
+    ("wick_trimmer", "Wick-Trimmer"),
+    ("the_everlit", "the Everlit"),
 ];
 
 /// Title everyone starts with.

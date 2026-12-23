@@ -209,6 +209,12 @@
           "name": "Plumb-Line Mantle",
           "path": "res://assets/characters/cape/cape_30.png",
           "slot": "back"
+        },
+        {
+          "id": "cape_31",
+          "name": "Tallykeeper's Mantle",
+          "path": "res://assets/characters/cape/cape_31.png",
+          "slot": "back"
         }
       ]
     },
@@ -1086,6 +1092,12 @@
           "id": "hip_17",
           "name": "Plumb Bob",
           "path": "res://assets/characters/hip/hip_17.png",
+          "slot": "appearance"
+        },
+        {
+          "id": "hip_18",
+          "name": "Pocket Almanac",
+          "path": "res://assets/characters/hip/hip_18.png",
           "slot": "appearance"
         }
       ]
@@ -2130,6 +2142,12 @@
           "id": "headgear_49",
           "name": "Balance Crown",
           "path": "res://assets/characters/headgear/headgear_49.png",
+          "slot": "head"
+        },
+        {
+          "id": "headgear_50",
+          "name": "Glintglass Brim",
+          "path": "res://assets/characters/headgear/headgear_50.png",
           "slot": "head"
         }
       ]
