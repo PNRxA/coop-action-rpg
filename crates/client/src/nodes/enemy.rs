@@ -60,6 +60,8 @@ pub struct SpawnInfo {
     pub ceiling: Option<V2>,
     pub forced_elite: bool,
     pub summon_only: bool,
+    /// Percent of its harm (0: all of it).
+    pub harm_pct: i32,
 }
 
 /// After a boss's death row ends, its last frame stays this long (s from the death), then the
@@ -339,6 +341,9 @@ impl EnemyNode {
         brain.set_ceiling(info.ceiling);
         if info.summon_only {
             brain.make_summon_only();
+        }
+        if info.harm_pct > 0 {
+            brain.harm_pct = info.harm_pct;
         }
         self.brain = brain;
         let size = self.brain.size();

@@ -159,6 +159,8 @@ pub struct Foe {
     pub wind_left: f32,
     /// Singing a healing song that a hit breaks.
     pub chanting: bool,
+    /// Called up by a boss, and it shoots at people ([`boss_fight`]).
+    pub gunner: bool,
     /// Its open weak spot (the Counterpoise's eye while the arena is tipped).
     pub eye: Option<V2>,
     /// A named mini-boss (docs/MINIBOSSES.md): asleep until struck; `danger` marks where its blow
@@ -230,6 +232,25 @@ pub enum Fight {
     /// These foes first (by id), then nothing else.
     Only(Vec<u32>),
 }
+
+/// Whom to fight while a boss is awake: whatever is on us, then (`far_weapon`: whoever shoots or casts) a
+/// helper that shoots at us, then the boss. (Not every helper: chasing a summoned flyer up an updraft
+/// left the fight, which then reset. But one that shoots shoots until it is gone.)
+pub fn boss_fight(foes: &[Foe], feet: V2, far_weapon: bool) -> Option<Vec<u32>> {
+    let boss = foes.iter().find(|f| f.boss && f.aggro)?;
+    let far = |f: &Foe| (f.center - feet).length();
+    let mut first: Vec<&Foe> = foes
+        .iter()
+        .filter(|f| {
+            !f.boss && (far(f) < 70.0 || far_weapon && f.gunner && f.aggro && far(f) < GUNNER)
+        })
+        .collect();
+    first.sort_by(|a, b| far(a).total_cmp(&far(b)));
+    Some(first.into_iter().map(|f| f.id).chain([boss.id]).collect())
+}
+
+/// How far off a boss's helper that shoots is gone after (px).
+const GUNNER: f32 = 230.0;
 
 /// What the strategy wants this frame.
 #[derive(Debug, Clone, Default, PartialEq)]
@@ -2215,6 +2236,33 @@ mod tests {
             tip(20.0).iter().any(|(_, k)| k.jump),
             "beside the pillar: up"
         );
+    }
+
+    #[test]
+    fn a_helper_that_shoots_goes_down_before_the_boss() {
+        let boss = Foe {
+            boss: true,
+            ..foe_at(60.0)
+        };
+        let at = |id, dx, gunner, aggro| Foe {
+            id,
+            gunner,
+            aggro,
+            ..foe_at(dx)
+        };
+        let feet = V2::new(200.0, 160.0);
+        let boss_id = boss.id;
+        let order = |f: Foe| boss_fight(&[boss, f], feet, true).unwrap();
+        assert_eq!(order(at(8, 150.0, true, true)), [8, boss_id]);
+        // Hanging about up there, far off, or no shooter: the boss.
+        assert_eq!(order(at(8, 150.0, true, false)), [boss_id]);
+        assert_eq!(order(at(8, 400.0, true, true)), [boss_id]);
+        assert_eq!(order(at(8, 150.0, false, true)), [boss_id]);
+        assert_eq!(order(at(8, 40.0, false, true)), [8, boss_id], "on us");
+        assert!(boss_fight(&[at(8, 40.0, true, true)], feet, true).is_none());
+        // With a blade it would only be led away by a flyer.
+        let blade = boss_fight(&[boss, at(8, 150.0, true, true)], feet, false);
+        assert_eq!(blade.unwrap(), [boss_id]);
     }
 
     #[test]

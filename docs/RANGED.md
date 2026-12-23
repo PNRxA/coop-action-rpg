@@ -138,8 +138,8 @@ bolts, waves and the floor's dangers do what they always did, and a blade gets n
 | Now | the same | 4 of 15, 10 % | 8 of 15, 6 % | 6 of 15, 7 % | 6 of 15, 5 % | 6 of 15, 10 % | 6 of 15, 11 % | **36 of 90** |
 
 By boss (all six, before / now): Colossus 8 / 12 of 18, Kilnwraith 3 / 4, Soughmother 6 / 12, Falselight 0 / 0, Counterpoise 3 / 8. DPS is
-the same (0.9 of the blade's). The Falselight fells nearly everybody who comes alone, the blade too (1 of 3). A thinner hide
-(73 / 80 % let through) was tried: DPS then passed the blade's and still only 2 of 24 won, so it stayed as it was.
+the same (0.9 of the blade's). (The Falselight's helpers have been made lighter since: [GAMEPLAY.md](GAMEPLAY.md#the-falselights-helpers).) A thinner hide
+for it (73 / 80 % let through) was tried first: DPS then passed the blade's and still only 2 of 24 won, so the hide stayed as it was.
 
 | Zone (level) | | Melee (4 seeds) | Bow | Arbalest | Sling (2 seeds each) |
 | --- | --- | --- | --- | --- | --- |

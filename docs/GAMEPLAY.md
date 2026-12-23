@@ -572,6 +572,31 @@ first attempt; fully upgraded Epic sets are about
 Attack on its gear and hits about half again as hard as the average roll, which is why Cinderforged gear hardly shortens the Colossus.)
 
 
+#### The Falselight's helpers
+
+Alone, the typical character of level 58 nearly always lost to it, whatever the weapon: with everything but the blade 2 of 30
+fifteen-minute runs were won. The logs and pictures of the lost fights showed why. Its own blows had been made light when the gear
+stats changed (a barnacle does 12 of 195 health); the helpers it calls from phase 2 on had not: one bolt of an Inkcuttle did 36
+to 44, a fifth of the bar. A single cuttle did more harm to a shooter than the boss, two thirds of all harm in phase 3, where two cuttles and two
+Knelljellies can be out at once. Everything has its wind-up and a dash goes through it; nothing of the boss itself had to change.
+
+- Its helpers do 45 % of what they do out in their own zones (`helper_harm_pct` of its entry in `enemies.json`; 100 turns it off; no other
+  boss has it).
+- The bot, with a bow or a focus, now shoots a helper that shoots at it before it goes on with the boss (`pilot::boss_fight`), as a person would.
+  It used to leave them alive for a minute and more. With a blade it keeps to the boss as ever: chasing a flyer cost it the fight.
+
+Runs of 15 minutes won, and what the boss had left in a lost attempt, on average (3 to 7 seeds before, 6 now for the first three, 3 for the others):
+
+| | Blade | Bow | Wisplamp | Arbalest | Sling | Spindle | Censer |
+|---|---|---|---|---|---|---|---|
+| Before | 3 of 7, 18 % | 1 of 7, 29 % | 1 of 7, 19 % | 0 of 3, 17 % | 0 of 3, 22 % | 0 of 3, 32 % | 0 of 7, 24 % |
+| Now | 5 of 6, 16 % | 0 of 6, 18 % | 6 of 6, 10 % | 3 of 3 | 0 of 3, 19 % | 0 of 3, 23 % | 0 of 3, 19 % |
+
+Two players, a blade and a bow, ten minutes, three seeds each: before 2 of 3, 290, 298 s, 8 falls; now 3 of 3, 246, 270, 278 s, no falls.
+
+Also tried: only the bot's change, helpers at full strength (blade 1 of 3, bow 0 of 3, wisplamp 2 of 3); 5000 instead of 5400 HP on top (3 of 3, 1 of 3,
+3 of 3), left out so that it stays a long, hard fight. The bow is still the weakest here: barnacles and the bolts of phase 3 wear it down.
+
 #### The Counterpoise
 
 Same commands (`BOSSES=counterpoise`), the typical character of level 66 in the gear of act 6, runs of
