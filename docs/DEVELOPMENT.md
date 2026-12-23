@@ -31,13 +31,13 @@ cargo run -p coop-server -- --port 7777    # just server
 session. Release extension: `cargo build -p coop-client --release` (`just client-release`);
 `godot/coop_client.gdextension` maps release export templates to `target/release`.
 
-**Keeping `target/` small.** Cargo keeps every incremental state of every kind of build (check, clippy, tests, debug, each for all
+**Keeping `target/` small.** One build of all tests from nothing (`cargo test --workspace`) takes 18 GB. Cargo keeps every incremental state of every kind of build (check, clippy, tests, debug, each for all
 crates); after some days of work `target/debug/incremental` holds up to 17 GB. It is only a cache:
 
 - `rm -rf target/debug/incremental` at any time; the next build is a full one of our own crates (2 to 4 minutes);
 - `CARGO_INCREMENTAL=0` (what CI does) writes none. A change to the client then rebuilds the whole crate: about 80 s for
   the game and three minutes for its tests, on four cores. Good for a machine short of disk, or for a last run before a push;
-- `cargo clean -p coop-client` drops the old test binaries too (`target/debug/deps`, some 400 MB each).
+- `cargo clean -p coop-client` drops the old test binaries too (`target/debug/deps`, some 800 MB each).
 
 Server flags, Docker and TLS: [HOSTING.md](HOSTING.md).
 
