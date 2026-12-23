@@ -1,8 +1,10 @@
-//! Test hooks for a client killed at the stash (smoke stage `stash-kill`). They press the
+//! Test hooks for a client killed at the stash or the glint shelf (smoke stages `stash-kill`,
+//! `glint-kill`). They press the
 //! station's own buttons:
 //!
 //! - `--stash-do=TAB:ROW:BUTTON`: at the open stash, on that tab, the first row whose name holds
-//!   ROW, the first button whose name begins with BUTTON (`0:Crawler Shell:Deposit all`).
+//!   ROW, the first button whose name begins with BUTTON (`0:Crawler Shell:Deposit all`). TAB
+//!   `shelf`: the glint shelf. `--stash-do=owed`: no press, but the first challenge that is paid.
 //! - `--stash-stop=before|account|character|both`: that press goes no further than before the two
 //!   saves, after the account's, after the character's, after both; it waits there to be killed.
 //! - `--stash-churn=SEED`: buttons at random, one after another, until killed.
@@ -20,7 +22,8 @@ use crate::logic::loot::Rng;
 #[derive(Default)]
 pub(super) struct StashTest {
     read: bool,
-    press: Option<(usize, String, String)>,
+    /// Where, row, button.
+    press: Option<(Screen, usize, String, String)>,
     churn: Option<Rng>,
     stop: String,
     go: Option<PathBuf>,
@@ -35,8 +38,13 @@ impl StashTest {
             let a = a.to_string();
             if let Some(v) = a.strip_prefix("--stash-do=") {
                 if let [tab, row, button] = v.splitn(3, ':').collect::<Vec<_>>()[..] {
-                    self.press = Some((tab.parse().unwrap_or(0), row.into(), button.into()));
+                    let (screen, tab) = match tab {
+                        "shelf" => (Screen::Challenges, 1),
+                        n => (Screen::Stash, n.parse().unwrap_or(0)),
+                    };
+                    self.press = Some((screen, tab, row.into(), button.into()));
                 }
+                self.armed = v == "owed";
             } else if let Some(v) = a.strip_prefix("--stash-stop=") {
                 v.clone_into(&mut self.stop);
             } else if let Some(v) = a.strip_prefix("--stash-churn=") {
@@ -76,8 +84,9 @@ impl Game {
         if self.session.as_ref().is_none_or(|s| s.time < 0.5) {
             return;
         }
-        if self.station_screen() != Some(Screen::Stash) {
-            self.open_station_here(Screen::Stash);
+        let screen = t.press.as_ref().map_or(Screen::Stash, |p| p.0);
+        if self.station_screen() != Some(screen) {
+            self.open_station_here(screen);
             godot_print!("[stash] test: ready");
             return;
         }
@@ -86,7 +95,7 @@ impl Game {
             return;
         }
         t.go = None;
-        if let Some((tab, row, button)) = t.press.take() {
+        if let Some((_, tab, row, button)) = t.press.take() {
             t.armed = true;
             let ok = self.station_press(tab, |r| r.contains(&row), |b| b.starts_with(&button));
             self.rpg.econ.stash_test.armed = false;

@@ -10,9 +10,9 @@
 //!   against a death reported twice; what we hit a foe with is kept here ([`Marks`]) until it
 //!   falls or we leave the zone. Online a zone we went into counts a few seconds later
 //!   ([`Game::challenges_settle_arrival`]): only then is it known who else is there.
-//! - **Paying** ([`Game::challenges_finish`]): the account (ledger and glints) is on disk before
-//!   the character gets its coins on disk: a crash between the two loses that payment's coins and
-//!   never pays twice. When the account can't be written (made by a newer version, a full disk)
+//! - **Paying** ([`Game::challenges_finish`]): glints and the paid slot are the account's, coins,
+//!   material and `settled` the character's: a move between the two files (`logic/ledger.rs`), so
+//!   a crash between their saves neither loses any of it nor pays twice. When the account can't be written (made by a newer version, a full disk)
 //!   nothing is paid at all: the challenge stays done and is paid at a later session's start.
 //!
 //! Test hooks: `--challenge-day=N`, `--challenge-turn=SECS`, `--challenge-set=<goal,...>`,
@@ -673,25 +673,21 @@ impl Game {
             }
             return;
         }
-        let was = (self.account().clone(), self.character.clone());
-        let mut c = std::mem::take(&mut self.character);
-        let paid = rules::pay(self.account(), &mut c, d);
-        self.character = c;
+        let paid = self.with_account(|c, a| {
+            let was = (a.clone(), c.clone());
+            rules::pay(a, c, d).map(|p| (p, was))
+        });
+        let Ok(paid) = paid else { return };
         match paid {
-            Ok(p) => {
-                if !self.econ_save() {
+            Ok((p, was)) => {
+                if !self.save_both_or_undo(was) {
                     // Not on disk: a restart would pay it again.
-                    self.rpg.econ.restore(was.0);
-                    // (What else was new in it is written later: the failed try forgot that.)
-                    self.econ_mark_dirty();
-                    self.character = was.1;
                     godot_warn!("[challenge] held {slot}: the account was not saved");
                     s.rpg
                         .hud
                         .push(&format!("{what} challenge: {NOT_SAVED}"), theme::COL_DIM);
                     return;
                 }
-                self.save_character();
                 self.chal.save_t = None;
                 godot_print!(
                     "[challenge] paid {slot} glints={} coins={} material={} went={:?} friends={} owed={owed} purse={}",
@@ -1193,26 +1189,19 @@ impl Game {
         vec![(format!("Buy for {price} glints"), Act::Buy(1))]
     }
 
-    /// Buys a piece. The account is on disk before the character may have it (a furnishing is the
-    /// character's): when it can't be written, nothing was bought.
+    /// Buys a piece (a furnishing is the character's, all else the account's). When the two files
+    /// can't be written, nothing was bought.
     pub(super) fn challenges_buy(&mut self, key: &str) -> Result<(&'static str, String), String> {
-        self.account();
-        if self.rpg.econ.readonly {
-            return Err("Can't: your account was saved by a newer version of the game".to_owned());
-        }
         let week = self.challenges_week();
-        let was = (self.account().clone(), self.character.clone());
-        let mut c = std::mem::take(&mut self.character);
-        let r = shelf::buy(self.account(), &mut c, key, week);
-        self.character = c;
-        let cost = r.map_err(|e| {
+        let r = self.with_account(|c, a| {
+            let was = (a.clone(), c.clone());
+            shelf::buy(a, c, key, week).map(|cost| (cost, was))
+        })?;
+        let (cost, was) = r.map_err(|e| {
             godot_print!("[challenge] not bought {key}: {e}");
             format!("Can't: {e}")
         })?;
-        if !self.econ_save() {
-            self.rpg.econ.restore(was.0);
-            self.econ_mark_dirty();
-            self.character = was.1;
+        if !self.save_both_or_undo(was) {
             godot_warn!("[challenge] not bought {key}: the account was not saved");
             return Err("Can't: your account could not be saved".to_owned());
         }

@@ -1,5 +1,6 @@
 use super::*;
 use crate::logic::account::STASH_BASE_SLOTS;
+use crate::logic::challenges::{self, Challenge, Goal, Set, shop as shelf};
 use crate::logic::custody::settle_owed;
 use crate::logic::items::{CRAWLER_SHELL, RED_TONIC};
 use crate::logic::loot::Rng;
@@ -36,14 +37,12 @@ type Side = (BTreeMap<String, u32>, u64, BTreeSet<String>);
 fn sides(a: &Account, c: &Character) -> (Side, Side) {
     let mut known = unlocks(a);
     known.extend(a.looks.iter().map(|l| format!("{l:?}")));
+    known.insert(format!("{} glints", a.challenges.glints));
+    let own = [format!("{:?} {:?}", c.lodging.owned, c.challenges)];
     let nobody = Account::default();
     (
         (items_in(a, &[]), coins_in(a, &[]), known),
-        (
-            items_in(&nobody, &[c]),
-            coins_in(&nobody, &[c]),
-            BTreeSet::new(),
-        ),
+        (items_in(&nobody, &[c]), coins_in(&nobody, &[c]), own.into()),
     )
 }
 
@@ -52,6 +51,37 @@ fn saved(a: &Account, c: &Character) -> (Account, Character) {
         Account::from_json(&a.to_json()).unwrap(),
         Character::from_json(&c.to_json()).unwrap(),
     )
+}
+
+/// A set whose three challenges are finished and not paid yet.
+fn finished(weekly: bool) -> Set {
+    let goal = Goal::Elites {
+        count: if weekly { 9 } else { 5 },
+    };
+    let list = (0..3).map(|i| Challenge {
+        progress: goal.count(),
+        ..Challenge::new(i, goal.clone(), (ORE, 2))
+    });
+    Set {
+        when: if weekly { 2973 } else { 20_812 },
+        list: list.collect(),
+    }
+}
+
+/// Pays the first challenge that is owed.
+fn paid(c: &mut Character, a: &mut Account, weekly: bool) {
+    let owed = challenges::unpaid(&c.challenges);
+    let d = owed.iter().find(|d| d.weekly == weekly).unwrap();
+    challenges::pay(a, c, d).unwrap();
+}
+
+/// Buys the first piece of a kind that the shelf still has.
+fn bought(c: &mut Character, a: &mut Account, what: &str) {
+    let all = shelf::all();
+    let mut of = all.iter().filter(|p| p.what.name() == what);
+    let p = of.find(|p| !shelf::owned(a, c, p)).unwrap();
+    assert!(shelf::buy(a, c, &p.key, 7).unwrap() > 0);
+    assert!(shelf::owned(a, c, p));
 }
 
 /// An account that has its id and a character with some of everything.
@@ -66,6 +96,9 @@ fn start() -> (Account, Character) {
     (blade.rarity, blade.ilvl, blade.upgrades) = (Rarity::Rare, 9, 2);
     c.add_item(blade).unwrap();
     (c.coins, a.stash_coins) = (5000, 700);
+    a.challenges.glints = 900;
+    c.challenges.daily = vec![finished(false)];
+    c.challenges.weekly = vec![finished(true)];
     let r = settle(&mut a, false, &mut [&mut c]);
     assert!(r.new_id && r.account && r.loud.is_empty() && r.chars.is_empty());
     assert!(begin(&mut a, &mut c) && !begin(&mut a, &mut c));
@@ -129,6 +162,14 @@ fn moves() -> Vec<(&'static str, Do)> {
             assert!(coins > 0 && !got.is_empty());
             c.coins += coins;
         }),
+        ("daily", |c, a| paid(c, a, false)),
+        ("weekly", |c, a| paid(c, a, true)),
+        ("glint dye", |c, a| bought(c, a, "dye")),
+        ("glint title", |c, a| bought(c, a, "title")),
+        ("glint look", |c, a| bought(c, a, "look")),
+        ("glint badge", |c, a| bought(c, a, "badge")),
+        ("glint title style", |c, a| bought(c, a, "title style")),
+        ("glint furnishing", |c, a| bought(c, a, "furnishing")),
         ("recipe", |_, a| {
             assert!(crate::logic::prof::craft::learn(a, "cook_bellcap_pie"));
         }),
@@ -690,4 +731,74 @@ fn gear_an_old_save_still_has_does_not_come_twice() {
     a.ledger.moves.remove(0);
     let r = settle(&mut a, true, &mut [&mut old]);
     assert_eq!((old.bag.count_of(102), r.loud.len()), (1, 1), "{r:?}");
+}
+
+/// A payment is one move with the slot it was for: the account that lacks it does not pay that slot
+/// to another, and an older save of the character does not begin the challenge again.
+#[test]
+fn a_paid_challenge_stays_paid_on_both_sides() {
+    let (mut a, mut c) = start();
+    let mut other = c.clone();
+    (other.name, other.ledger) = ("Bo".into(), CharLog::default());
+    let mut old_a = a.clone();
+    let mut old_c = c.clone();
+    old_c.challenges.daily[0].list[0].progress = 1;
+    // (No room in the bag: the material goes into the stash.)
+    while c.bag.add(Item::new(101, 1)).is_ok() {}
+    c.bag.take(in_bag(&c, ORE));
+    c.bag.add(Item::new(201, 1)).unwrap();
+    let ore = a.stash.count_of(ORE);
+    both(&mut a, &mut c, |c, a| paid(c, a, false));
+    assert_eq!(a.stash.count_of(ORE), ore + 2);
+
+    let r = settle(&mut old_a, true, &mut [&mut c, &mut other]);
+    assert!(r.loud.is_empty(), "{r:?}");
+    assert_eq!(old_a.challenges, a.challenges);
+    assert_eq!(old_a.stash, a.stash);
+    let owed = challenges::unpaid(&other.challenges);
+    let refused = both(&mut old_a, &mut other, |c, a| {
+        challenges::pay(a, c, &owed[0])
+    });
+    assert_eq!(refused.unwrap_err().by, "Ada");
+    assert_eq!(old_a.ledger.at, 1, "a refusal is no move");
+
+    let coins = old_c.coins;
+    settle(&mut a, true, &mut [&mut old_c]);
+    assert!(old_c.coins > coins);
+    let one = &old_c.challenges.daily[0].list[0];
+    assert!(one.done() && one.settled);
+    assert_eq!(challenges::unpaid(&old_c.challenges).len(), 5);
+}
+
+/// What a slot was paid for is kept in the log as it was, whatever the character is called.
+#[test]
+fn a_paid_slot_is_read_as_it_was_written() {
+    let mut a = Account::default();
+    a.challenges.note_paid("weekly/2973/2/A/b:c d");
+    a.challenges.note_paid("weekly/2973/2/Bo");
+    a.challenges.note_paid("monthly/1/2/Bo");
+    a.challenges.note_paid("daily/x/2/Bo");
+    let all: Vec<String> = a.challenges.paid().collect();
+    assert_eq!(all, ["weekly/2973/2/A/b:c d"]);
+}
+
+/// Glints before a gap are as the vault's coins: paid out, they are gone, paid in, not done again.
+#[test]
+fn glints_before_a_hole_only_go() {
+    let (mut a, mut c) = start();
+    let mut bo = Character::new("Bo");
+    let mut old = a.clone();
+    both(&mut a, &mut c, |c, a| paid(c, a, false));
+    both(&mut a, &mut c, |c, a| bought(c, a, "furnishing"));
+    let cost = 910 - a.challenges.glints;
+    both(&mut a, &mut bo, |c, a| {
+        c.coins = 7;
+        a.deposit_coins(c, 7)
+    });
+    both(&mut a, &mut c, |c, a| paid(c, a, false));
+    settle(&mut old, true, &mut [&mut c]);
+    assert_eq!(old.challenges.glints, 900 - (cost - 10) + 10);
+    assert_eq!(old.challenges.paid().count(), 2);
+    let again = settle(&mut old, true, &mut [&mut c]);
+    assert_eq!(again, Report::default());
 }

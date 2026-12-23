@@ -18,10 +18,12 @@ use coop_protocol::Slot;
 use serde::{Deserialize, Serialize};
 
 use super::account::{Account, Stash};
+use super::challenges::MAX_GLINTS;
 use super::character::{Character, GEAR_LOOK_SLOTS};
 use super::identity::random_id;
 use super::inventory::Inventory;
 use super::items::{Item, is_gear_look};
+use super::lodging::catalog::catalog as furnishings;
 
 /// Moves kept in each log. A file is normally one save behind, two if its backup had to do.
 pub const KEEP: usize = 32;
@@ -60,8 +62,12 @@ pub struct Move {
     pub bag: Delta,
     #[serde(skip_serializing_if = "none")]
     pub purse: i64,
+    /// To and from the account's glints.
+    #[serde(skip_serializing_if = "none")]
+    pub glints: i64,
     /// What the account learned: `dye:crimson`, `title:..`, `cosmetic:..`, `milestone:..`,
-    /// `recipe:..`. Strings, so that one this version doesn't know is no error.
+    /// `recipe:..`; `challenge:..`, a slot paid (both sides note it); `furnishing:..`, what came
+    /// into the character's lodging. Strings, so that one this version doesn't know is no error.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub unlocks: Vec<String>,
     #[serde(skip_serializing_if = "Vec::is_empty")]
@@ -196,12 +202,14 @@ struct Before {
     vault: u32,
     bag: Inventory,
     purse: u32,
+    glints: u32,
+    furnishings: BTreeMap<String, u16>,
     unlocks: BTreeSet<String>,
     looks: BTreeSet<(Slot, u16)>,
 }
 
 fn unlocks(a: &Account) -> BTreeSet<String> {
-    [
+    let known = [
         ("dye", &a.dyes),
         ("title", &a.titles),
         ("cosmetic", &a.cosmetics),
@@ -209,8 +217,9 @@ fn unlocks(a: &Account) -> BTreeSet<String> {
         ("recipe", &a.compendium.recipes),
     ]
     .into_iter()
-    .flat_map(|(kind, ids)| ids.iter().map(move |id| format!("{kind}:{id}")))
-    .collect()
+    .flat_map(|(kind, ids)| ids.iter().map(move |id| format!("{kind}:{id}")));
+    let paid = a.challenges.paid().map(|k| format!("challenge:{k}"));
+    known.chain(paid).collect()
 }
 
 impl Before {
@@ -220,6 +229,8 @@ impl Before {
             vault: a.stash_coins,
             bag: c.bag.clone(),
             purse: c.coins,
+            glints: a.challenges.glints,
+            furnishings: c.lodging.owned.clone(),
             unlocks: unlocks(a),
             looks: a.looks.clone(),
         }
@@ -229,6 +240,7 @@ impl Before {
     fn since(self, a: &Account, c: &Character) -> Option<Move> {
         let mut m = Move {
             vault: i64::from(a.stash_coins) - i64::from(self.vault),
+            glints: i64::from(a.challenges.glints) - i64::from(self.glints),
             unlocks: unlocks(a).difference(&self.unlocks).cloned().collect(),
             looks: a.looks.difference(&self.looks).copied().collect(),
             ..Default::default()
@@ -241,6 +253,11 @@ impl Before {
         }
         m.bag = delta(items(self.bag.iter()), items(c.bag.iter()));
         m.purse = i64::from(c.coins) - i64::from(self.purse);
+        for (key, n) in &c.lodging.owned {
+            if self.furnishings.get(key).is_none_or(|had| had < n) {
+                m.unlocks.push(format!("furnishing:{key}"));
+            }
+        }
         Some(m)
     }
 }
@@ -360,10 +377,19 @@ fn on_account(a: &mut Account, m: &Move) -> Vec<String> {
     if short > 0 {
         missing.push(format!("{short} coins"));
     }
+    let glints = &mut a.challenges.glints;
+    let short = add_coins(glints, m.glints);
+    *glints = (*glints).min(MAX_GLINTS);
+    if short > 0 {
+        missing.push(format!("{short} glints"));
+    }
     for u in &m.unlocks {
         let Some((kind, id)) = u.split_once(':') else {
             continue;
         };
+        if kind == "challenge" {
+            a.challenges.note_paid(id);
+        }
         let (known, set) = match kind {
             "dye" => (super::cosmetics::dye(id).is_some(), &mut a.dyes),
             "title" => (super::compendium::title_name(id).is_some(), &mut a.titles),
@@ -398,6 +424,7 @@ fn on_account(a: &mut Account, m: &Move) -> Vec<String> {
 struct NotThere {
     items: Vec<Item>,
     coins: i64,
+    glints: i64,
 }
 
 impl NotThere {
@@ -408,10 +435,15 @@ impl NotThere {
             it.count = take_from_list(&mut self.items, it, it.count);
         }
         m.stash.del.retain(|it| it.count > 0);
-        if m.vault < 0 {
-            let n = self.coins.min(-m.vault);
-            self.coins -= n;
-            m.vault += n;
+        for (held, by) in [
+            (&mut self.coins, &mut m.vault),
+            (&mut self.glints, &mut m.glints),
+        ] {
+            if *by < 0 {
+                let n = (*held).min(-*by);
+                *held -= n;
+                *by += n;
+            }
         }
         m
     }
@@ -421,7 +453,8 @@ impl NotThere {
         let mut m = self.spared(m);
         self.items.append(&mut m.stash.add);
         self.coins += m.vault.max(0);
-        m.vault = m.vault.min(0);
+        self.glints += m.glints.max(0);
+        (m.vault, m.glints) = (m.vault.min(0), m.glints.min(0));
         m
     }
 }
@@ -456,6 +489,17 @@ fn on_character(c: &mut Character, m: &Move) -> (Vec<String>, Vec<String>) {
             c.coop.custody.owed.push(rest);
         }
     }
+    for u in &m.unlocks {
+        if let Some(key) = u.strip_prefix("challenge:") {
+            c.challenges.settle_paid(key);
+        }
+        // (What crosses the two files is sold once to each character.)
+        if let Some(key) = u.strip_prefix("furnishing:")
+            && c.lodging.owned_count(furnishings(), key) == 0
+        {
+            c.lodging.grant(furnishings(), key);
+        }
+    }
     let short = add_coins(&mut c.coins, m.purse);
     if short > 0 {
         missing.push(format!("{short} coins"));
@@ -481,6 +525,9 @@ fn describe(m: &Move) -> String {
     }
     if m.vault != 0 {
         out.push(format!("{:+} coins", m.vault));
+    }
+    if m.glints != 0 {
+        out.push(format!("{:+} glints", m.glints));
     }
     out.extend(m.unlocks.iter().cloned());
     out.extend(m.looks.iter().map(|(s, v)| format!("look:{s:?}/{v}")));

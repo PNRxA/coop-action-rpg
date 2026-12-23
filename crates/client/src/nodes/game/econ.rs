@@ -87,13 +87,6 @@ pub(super) struct EconState {
 /// Nothing may be moved into a file that will not be saved.
 const NEWER_ACCOUNT: &str = "Can't: your stash was saved by a newer version of the game";
 
-impl EconState {
-    /// Puts back the account as it was before a change that could not be saved.
-    pub(super) fn restore(&mut self, was: Account) {
-        self.account = Some(was);
-    }
-}
-
 fn empty_account() -> &'static Account {
     static A: OnceLock<Account> = OnceLock::new();
     A.get_or_init(Account::default)
@@ -272,16 +265,36 @@ impl Game {
 
     /// Saves both files. The character first: if it ends in between, the account catches up from
     /// the log, while the log doesn't have all a move did to the character (XP, quests, seals).
-    pub(super) fn save_both(&mut self) {
+    /// False: one of them is not on disk.
+    pub(super) fn save_both(&mut self) -> bool {
         self.stash_test_dies("before");
         if self.rpg.econ.stash_test.account_first() {
             self.econ_save();
             self.stash_test_dies("account");
         }
-        self.save_character();
+        let character = self.save_path.as_os_str().is_empty() || self.try_save_character();
         self.stash_test_dies("character");
-        self.econ_save();
+        let account = self.econ_save();
         self.stash_test_dies("both");
+        character && account
+    }
+
+    /// [`Self::save_both`]; if that fails, everything is again as it `was` before the move, in the
+    /// files as well.
+    pub(super) fn save_both_or_undo(&mut self, was: (Account, Character)) -> bool {
+        if self.save_both() {
+            return true;
+        }
+        self.rpg.econ.account = Some(was.0);
+        self.character = was.1;
+        // (Twice: the backups must not know of the move either.)
+        for _ in 0..2 {
+            self.save_character();
+            self.econ_save();
+        }
+        // (What else was new in the account is written later, if it still can't be now.)
+        self.econ_mark_dirty();
+        false
     }
 
     /// Forgets the loaded account (it is re-read from disk on next use, and settled again before

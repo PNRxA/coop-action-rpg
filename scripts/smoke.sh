@@ -131,6 +131,7 @@ trade-server|420||a server that keeps the world settles trades: a client killed 
 market|240|core|the market on the server: the seller leaves, the server is killed and started again, two buyers reach for one thing (one gets it), the seller comes back to the news and collects; saves and the world's record add up
 market-crash|300||a client killed right after asking (putting up, buying, collecting) and right after a delivery was saved, and the server killed while they are away: after a restart exactly one owner and the price paid once
 stash-kill|300||a client killed (-9) at the stash before, between (either file first) and after the two saves of each kind of move, solo and on a server, then at random moments while two characters move things without pause (STASH_ROUNDS=160 of those), now and then with a torn file: after each restart both files together hold exactly what there was; a lost stash file is said and nothing is done again; one of a newer version takes nothing
+glint-kill|240||a client killed (-9) before, between (either file first) and after the two saves while challenges are paid and a dye, a look, a title and a furnishing are bought for glints: after a restart both files are as if nobody had died
 chest|180||the friends' chest: put in, taken by a friend who joins later, a gift for somebody who is away, the log; a server without storage says so and takes nothing
 market-input|180||the market with real keys, a gamepad and the mouse: filters, buy, put up, another price, the chest
 coop-crowd|180||30 simulated players + 2 game clients in one zone: bandwidth per client and relay CPU; no errors
@@ -1824,6 +1825,7 @@ stage_challenges-input() {
   grep -q "\[challenge\] not bought dye/.*: the account was not saved" "$N" || fail "unsaved account: the purchase was not refused"
   ! grep -q "\[challenge\] bought" "$N" || fail "unsaved account: bought all the same"
   grep -q "\[ui\] Challenges: Can't: your account could not be saved" "$N" || fail "unsaved account: the player was not told"
+  jq -se 'all(.character.ledger.last == 0)' "$UD/characters_chi-no/ash.json" "$UD/characters_chi-no/ash.json.bak" >/dev/null || fail "unsaved account: the purchase is still in the character's log"
   for l in "$K" "$P"; do
     ! grep "\[ui-check\]" "$l" | grep -qv " 0 issue" || fail "layout issues: $(grep "\[ui-check\]" "$l" | grep -v " 0 issue" | head -3)"
   done
@@ -4313,6 +4315,87 @@ stage_stash-kill() {
   for p in "${pids[@]}"; do wait "$p" || exit 1; done
   URL=""
   stash_lost sk-character
+}
+
+# Stash, spread and glints of profile $1, for comparing with the same done without dying.
+glint_state() {
+  stash_state "$1"
+  python3 - "$XDG_DATA_HOME/godot/app_userdata/coop-action-rpg/characters_$1" <<'PY'
+import json, sys
+c = json.load(open(sys.argv[1] + "/ada.json"))["character"]
+a = json.load(open(sys.argv[1] + ".account.json"))["account"]
+own = {*a["dyes"], *a["titles"], *a["cosmetics"], *c["lodging"]["owned"]}
+names = {"tallowlight", "day_keeper", "item/hip_18", "badge/tally", "jar_of_glints"}
+s = [(x["progress"], x["settled"]) for d in c["challenges"]["daily"] for x in d["list"] if d["when"] == 20812]
+print(a["challenges"]["glints"], "glints", sorted(own & names), "slots", s, a["challenges"]["daily"])
+PY
+}
+
+# Three challenges are owed and paid, then things are bought. At $2 = none nobody dies and the
+# states are written down; else each step is killed there and has to come to the same.
+glint_steps() { # profile stop
+  local P=$1 at=$2 n=0 k PID L GO D20=--challenge-day=20812 press now
+  local dir="$XDG_DATA_HOME/godot/app_userdata/coop-action-rpg/characters_$P" want="$D/state"
+  stash_fixture "$P"
+  stash_open "$P-0" "$D20" --stash-do="9:nothing:"
+  wait_log "$L" "\\[stash\\] test: ready" 300 || fail "$P: did not start"
+  stop_client "$PID" KILL
+  python3 - "$dir" <<'PY'
+import json, sys
+f = sys.argv[1] + "/ada.json"
+s = json.load(open(f))
+one = lambda i: {"index": i, "goal": {"Elites": {"count": 2}}, "progress": 2, "with_friends": i, "material": [955, 2]}
+s["character"]["challenges"] = {"daily": [{"when": 20812, "list": [one(i) for i in range(3)]}], "weekly": []}
+json.dump(s, open(f, "w"))
+f = sys.argv[1] + ".account.json"
+s = json.load(open(f))
+s["account"]["challenges"]["glints"] = 400
+json.dump(s, open(f, "w"))
+PY
+  if [ "$at" != none ]; then
+    for k in $([ "$at" = before ] && echo 1 || echo 1 2 3); do
+      stash_open "$P-owed$k" "$D20" --stash-do=owed --stash-stop="$at"
+      wait_log "$L" "\\[stash\\] test: waits to be killed ($at)" 300 || fail "$P: payment $k did not get to '$at'"
+      stop_client "$PID" KILL
+      no_errors "$L" || fail "errors in $L"
+    done
+  fi
+  for press in "9:nothing:" "shelf:Tallowlight:Buy" "shelf:Title:Buy" "shelf:Pocket Almanac:Buy" "shelf:Jar of Glints:Buy" ""; do
+    n=$((n + 1))
+    stash_open "$P-$n" "$D20" --stash-stop="$at" --stash-do="${press:-9:nothing:}"
+    wait_log "$L" "\\[stash\\] test: ready" 300 || fail "$P $n: not at the shelf"
+    now=$(glint_state "$P")
+    if [ "$at" = none ]; then
+      echo "$now" >"$want$n"
+    else
+      k=$([ "$at" = before ] && echo 1 || echo "$n")
+      [ "$now" = "$(cat "$want$k")" ] || fail "$P $n, killed at '$at': $now, and without dying: $(cat "$want$k")"
+    fi
+    if [ "${press%%:*}" = shelf ]; then
+      touch "$GO"
+      if [ "$at" = none ]; then
+        wait_log "$L" "\\[stash\\] test: pressed (true)" 100 || fail "$P $n: '$press' was not bought"
+      else
+        wait_log "$L" "\\[stash\\] test: waits to be killed ($at)" 100 || fail "$P $n: '$press' did not get to '$at'"
+      fi
+    fi
+    stop_client "$PID" KILL
+    no_errors "$L" || fail "errors in $L"
+  done
+}
+
+stage_glint-kill() {
+  local at pids=() p
+  glint_steps gk-none none || exit 1
+  echo "   $(tail -1 "$D/state1")"
+  echo "   $(tail -1 "$D/state6")"
+  # (Three were paid, 10 and twice 15 with friends, and four things bought: without that this would prove nothing.)
+  grep -q "^440 glints \[\] slots .*(2, True), (2, True), (2, True)" "$D/state1" || fail "not three payments"
+  grep -q "day_keeper.*item/hip_18.*jar_of_glints.*tallowlight" "$D/state6" || fail "not everything was bought"
+  for at in before account character both; do
+    glint_steps "gk-$at" "$at" & pids+=($!)
+  done
+  for p in "${pids[@]}"; do wait "$p" || exit 1; done
 }
 
 # The stash file of profile $1 is lost, then there is one of a newer version of the game.
