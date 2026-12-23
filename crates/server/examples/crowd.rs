@@ -15,6 +15,8 @@
 //! zone's authority and sends a 24-enemy snapshot at 15 Hz with realistic field values
 //! (AI timers, statuses), plus `HitResolved` acknowledgements. Reports payload bytes and
 //! messages received per client per second (WebSocket framing not counted), and server CPU.
+//! With `CROWD_MUTE=1` the authority never sends a snapshot, as if it had left before its first
+//! one (smoke stage `elite-session`: the next authority has to make the zone up itself).
 
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -93,6 +95,7 @@ async fn main() -> anyhow::Result<()> {
     let players: usize = args.get(2).and_then(|v| v.parse().ok()).unwrap_or(8);
     let secs: u64 = args.get(3).and_then(|v| v.parse().ok()).unwrap_or(20);
     let pid: Option<u32> = args.get(4).and_then(|v| v.parse().ok());
+    let mute = std::env::var_os("CROWD_MUTE").is_some();
 
     let received = Arc::new(AtomicU64::new(0));
     let received_msgs = Arc::new(AtomicU64::new(0));
@@ -189,7 +192,7 @@ async fn main() -> anyhow::Result<()> {
                     aura: 0,
                     ..Default::default()
                 })];
-                if authority && !n.is_multiple_of(4) {
+                if authority && !mute && !n.is_multiple_of(4) {
                     out.push(ClientMsg::EntityStates(
                         (0..24).map(|e| enemy(e, n)).collect(),
                     ));

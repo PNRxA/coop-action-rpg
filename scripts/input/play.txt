@@ -7,9 +7,13 @@ shot title
 focus
 key Enter            # Play
 wait 0.8
-shot characters
+shot new_name
 focus
-key Enter            # the character slot -> play menu
+key Enter            # a name of its own -> the look
+wait 0.8
+shot new_look
+focus
+key Enter            # Done -> play menu
 wait 0.8
 shot play_menu
 focus

@@ -20,7 +20,7 @@ use godot::prelude::*;
 use super::{Game, Session};
 use crate::logic::audio::{Track, ev};
 use crate::logic::coop::scaled_damage;
-use crate::logic::enemy_ai::defs::mix;
+use crate::logic::enemy_ai::defs::{draw_elite_seed, elite_roll, elite_seed_prop};
 use crate::logic::enemy_ai::{Archetype, AttackId, BrainEvent, Cue, Elite, EliteTuning, catalog};
 use crate::logic::loot::{Drop, roll_equipment, roll_kill_in};
 use crate::logic::math::V2;
@@ -54,10 +54,15 @@ pub(super) struct Encounter {
     root: Gd<Node2D>,
     /// Logged the boss's state since this fight became visible to us (late joiners).
     logged_state: bool,
-    /// Rests of the world this session has heard of (which rare foes there are, `game/rares.rs`).
-    pub(super) rests: u32,
     /// The mini-boss whose bar shows.
     pub(super) mini_seen: Option<EntityId>,
+    /// The elite seed of the zone we are in, once someone drew it: shared like a prop (the relay
+    /// hands it to newcomers and keeps it when the zone empties), solo in the zone's memory.
+    pub zone_elite_seed: Option<u32>,
+    /// What we draw one from as the authority of a zone that has none: this session's number (0:
+    /// the fixed rolls) and the rests heard of since it began.
+    pub elite_number: u32,
+    pub rests: u32,
 }
 
 impl Encounter {
@@ -75,8 +80,10 @@ impl Encounter {
             threads: Default::default(),
             root: world_root.clone(),
             logged_state: false,
-            rests: 0,
             mini_seen: None,
+            zone_elite_seed: None,
+            elite_number: 0,
+            rests: 0,
         }
     }
 
@@ -531,10 +538,12 @@ impl Game {
         let all = self.opts.all_elite;
         let coop = s.combat.tuning.coop.clone();
         let tide_rule = Self::room_scaling(s).elite_third;
+        let elite_seed = Self::enc_zone_elite_seed(s);
         // (The first zone of the story rolls none; a trial goes by its own level.)
         let calm = s.trials.room.is_none()
-            && crate::logic::balance::balance().zone_level(&s.zone.zone_id)
-                < catalog().elite.min_zone_level;
+            && !catalog()
+                .elite
+                .rolls_at(crate::logic::balance::balance().zone_level(&s.zone.zone_id));
         let Some(e) = s.enemies.get_mut(&id) else {
             return;
         };
@@ -544,6 +553,7 @@ impl Game {
             let b = e.brain();
             (b.summon_only, b.def.is_boss(), b.forced_elite, b.lives)
         };
+        e.bind_mut().known = true;
         if boss || !e.bind().alive() {
             return;
         }
@@ -556,8 +566,7 @@ impl Game {
         let elite = if own_kind || (summon || calm && !all) && !forced {
             Elite::None
         } else {
-            let roll_seed =
-                mix(seed ^ id.0.wrapping_mul(0x9e37_79b9) ^ lives.wrapping_mul(0x85eb_ca6b));
+            let roll_seed = elite_roll(elite_seed, seed, id.0, lives);
             // The Sounding's Elite Tide: every third spawner is an elite.
             let tide = tide_rule && id.0.is_multiple_of(3);
             tuning.roll(roll_seed, players, forced || all || tide)
@@ -577,13 +586,76 @@ impl Game {
         }
     }
 
-    /// Rolls elites for every enemy of a zone we just started simulating from scratch.
+    /// The seed our rolls in this zone go by (authority): the zone's own, or if nobody has drawn
+    /// one yet, ours from now on, told to the relay and everyone here.
+    pub(super) fn enc_zone_elite_seed(s: &mut Session) -> u32 {
+        // A trial and a Sounding dive are the same for everyone who plays them (records, the
+        // featured trial, the week's rooms): no seed of their own, nothing shared.
+        if coop_protocol::is_run_zone(&s.zone.zone_id) {
+            return 0;
+        }
+        if let Some(seed) = s.enc.zone_elite_seed {
+            return seed;
+        }
+        let seed = draw_elite_seed(s.enc.elite_number, s.enc.rests);
+        s.enc.zone_elite_seed = Some(seed);
+        godot_print!(
+            "[enemies] elite seed of {} drawn: {seed:08x}",
+            s.zone.zone_id
+        );
+        s.send(ClientMsg::Event(GameEvent::PropChanged {
+            id: elite_seed_prop(seed),
+            state: 1,
+        }));
+        seed
+    }
+
+    /// We simulate the zone from now on: rolls elites for every enemy nobody told us about. In a
+    /// fresh zone that is all of them; after a hand-over only those the last authority left
+    /// without ever sending them (it was gone before its first snapshot), or, offline after a
+    /// lost connection, those too far away to have been sent.
     pub(super) fn enc_roll_elites(&mut self, s: &mut Session) {
-        self.rare_afresh(s);
-        let ids: Vec<EntityId> = s.enemies.keys().copied().collect();
+        // (Nobody told us of any: a fresh zone. Those of one handed over are what they are.)
+        if s.enemies.values().all(|e| !e.bind().known) {
+            self.rare_afresh(s);
+        }
+        let ids: Vec<EntityId> = s
+            .enemies
+            .iter()
+            .filter(|(_, e)| !e.bind().known)
+            .map(|(id, _)| *id)
+            .collect();
+        // (Also with nothing left to roll: whoever comes after us must find a seed. A lodging has
+        // no foes and needs none.)
+        if !s.enemies.is_empty() {
+            Self::enc_zone_elite_seed(s);
+        }
+        let mut n = 0;
         for id in ids {
             self.enc_on_respawn(s, id);
+            // (Sleeping minions and event creatures have nothing to roll.)
+            n += usize::from(!s.enemies[&id].bind().brain().summon_only);
         }
+        Self::enc_log_elites(s, &format!("we run it, {n} rolled"));
+    }
+
+    /// One line with the zone's elites as this client has them (the smoke stages compare it
+    /// between clients).
+    pub(super) fn enc_log_elites(s: &Session, how: &str) {
+        let list: Vec<String> = s
+            .enemies
+            .iter()
+            .filter(|(_, e)| e.bind().elite().is_elite())
+            .map(|(id, e)| format!("{}:{}", id.0, e.bind().elite().label()))
+            .collect();
+        godot_print!(
+            "[enemies] elites in {}: [{}] seed={} ({how})",
+            s.zone.zone_id,
+            list.join(" "),
+            s.enc
+                .zone_elite_seed
+                .map_or("none".to_owned(), |n| format!("{n:08x}"))
+        );
     }
 
     /// An enemy died (authority): volatile blast, boss clean-up.

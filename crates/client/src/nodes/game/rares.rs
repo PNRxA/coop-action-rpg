@@ -22,15 +22,11 @@ use crate::logic::zone::ZoneDef;
 const CALM_BELOW: u16 = 5;
 
 impl Game {
-    /// What the world's own dice start from. The one place it comes from: a stored seed of the world
-    /// goes here.
-    fn world_seed(s: &Session) -> u32 {
-        minis::rare_seed(s.seed, &s.world_code, 0)
-    }
-
-    /// Seed of this zone's rare roll (another one after every rest).
-    pub(super) fn rare_seed(s: &Session) -> u32 {
-        minis::rare_seed(Self::world_seed(s), &s.zone.zone_id, s.enc.rests)
+    /// Seed of this zone's rare roll: from the number the zone's elites are rolled from (shared, and
+    /// kept with the zone), and another one after every rest.
+    pub(super) fn rare_seed(s: &mut Session) -> u32 {
+        let zone = Self::enc_zone_elite_seed(s);
+        minis::rare_seed(zone, &s.zone.zone_id, s.enc.rests)
     }
 
     /// Whether this zone can have a rare foe at all now.
@@ -87,7 +83,7 @@ impl Game {
     }
 
     /// The real roll (none for test bots that didn't ask for one, nor with `--rare=off`).
-    fn rare_dice(&self, s: &Session, open: &[u32]) -> Option<(u32, &'static EnemyDef)> {
+    fn rare_dice(&self, s: &mut Session, open: &[u32]) -> Option<(u32, &'static EnemyDef)> {
         let off = match self.opts.rare.as_deref() {
             Some(asked) => asked == "off",
             None => self.opts.bot,

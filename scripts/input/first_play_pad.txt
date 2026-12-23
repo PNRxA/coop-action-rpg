@@ -1,0 +1,38 @@
+# Smoke stage "first-play": a fresh install with a gamepad: other names and looks, one step back and
+# on again, then A.
+wait 1.5
+pad 0                # Play
+wait 0.7
+focus
+pad 11               # up: another name
+wait 0.2
+focus
+pad 0
+wait 0.2
+pad 14               # beside it: another look
+wait 0.2
+focus
+pad 0
+wait 0.2
+check new_name_pad
+shot new_name_pad
+pad 12               # down and left: on
+wait 0.2
+pad 13
+wait 0.2
+focus
+pad 0
+wait 1
+focus
+pad 1                # B: back to the name
+wait 0.7
+focus
+pad 0                # and on again
+wait 1
+check new_look_pad
+shot new_look_pad
+pad 0                # Done
+wait 0.7
+pad 0                # Solo
+wait 2
+quit

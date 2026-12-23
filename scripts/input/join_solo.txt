@@ -1,0 +1,13 @@
+# Smoke stage "join-fails": launched with an address nobody answers at; "Play solo instead" with keys.
+wait 2
+check join_refused
+shot join_refused
+focus
+key Down             # world code
+key Down             # Host / Join
+key Down
+wait 0.2
+focus
+key Enter            # Play solo instead
+wait 2
+quit

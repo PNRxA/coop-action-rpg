@@ -11,7 +11,8 @@ use crate::logic::profiles::ProfileStore;
 
 impl Game {
     /// Opens the profile directory for this launch, imports a legacy single save, and selects
-    /// the last-played character (creating one if there is none).
+    /// the last-played character. With none there, a launch that skips the menus (or names its
+    /// character) gets a ready-made one; else the first Play makes it (`game/creator.rs`).
     pub(super) fn init_profiles(&mut self, user_dir: PathBuf) {
         let dir = match &self.opts.profile {
             Some(_) => {
@@ -37,10 +38,17 @@ impl Game {
         self.rpg.store = Some(store);
         match pick {
             Some(id) => self.select_profile(&id),
-            None => {
-                let name = self.opts.name.clone().unwrap_or_else(|| "Wanderer".into());
-                self.create_profile(&name);
-            }
+            None if self.opts.ready_made() => self.ensure_profile(),
+            None => {}
+        }
+    }
+
+    /// A session needs a character: a ready-made one if none is selected (launch flags, the
+    /// developer tools; the menus lead through the creator).
+    pub(super) fn ensure_profile(&mut self) {
+        if self.rpg.profile_id.is_none() {
+            let name = self.opts.name.clone().unwrap_or_else(|| "Wanderer".into());
+            self.create_profile(&name);
         }
     }
 
@@ -97,9 +105,13 @@ impl Game {
 
     /// Creates and selects a new character.
     pub(super) fn create_profile(&mut self, name: &str) -> Option<String> {
+        self.add_profile(&Character::new(normalize_player_name(name)))
+    }
+
+    /// Saves `c` as a new character and selects it.
+    pub(super) fn add_profile(&mut self, c: &Character) -> Option<String> {
         let store = self.rpg.store.clone()?;
-        let c = Character::new(normalize_player_name(name));
-        match store.create(&c) {
+        match store.create(c) {
             Ok(id) => {
                 godot_print!("[game] created character '{}' as profile '{id}'", c.name);
                 self.select_profile(&id);
@@ -112,7 +124,7 @@ impl Game {
         }
     }
 
-    /// Deletes a profile; if it was the active one, switches to another (or a fresh one).
+    /// Deletes a profile; if it was the active one, switches to another, if there is one.
     pub(super) fn delete_profile(&mut self, id: &str) {
         let Some(store) = self.rpg.store.clone() else {
             return;
@@ -125,11 +137,9 @@ impl Game {
         if self.rpg.profile_id.as_deref() == Some(id) {
             self.rpg.profile_id = None;
             self.save_path = PathBuf::new();
-            match store.list().into_iter().find(|p| !p.broken) {
-                Some(p) => self.select_profile(&p.id),
-                None => {
-                    self.create_profile("Wanderer");
-                }
+            self.character = Character::default();
+            if let Some(p) = store.list().into_iter().find(|p| !p.broken) {
+                self.select_profile(&p.id);
             }
         }
     }
