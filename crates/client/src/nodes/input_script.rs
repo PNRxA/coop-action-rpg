@@ -194,7 +194,10 @@ impl InputScript {
             Step::TypeFile(path) => {
                 // (It may hold a join code, which is in no log.)
                 let text = std::fs::read_to_string(&path).unwrap_or_default();
-                godot_print!("[input] type what is in {path}: {} letters", text.trim().len());
+                godot_print!(
+                    "[input] type what is in {path}: {} letters",
+                    text.trim().len()
+                );
                 self.typing = text.trim().chars().collect();
             }
             Step::WaitFor(text, secs) => {

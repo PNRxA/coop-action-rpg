@@ -7,7 +7,9 @@
 
 use godot::classes::control::SizeFlags;
 use godot::classes::text_server::AutowrapMode;
-use godot::classes::{Button, Control, DisplayServer, Label, LineEdit, PanelContainer, VBoxContainer};
+use godot::classes::{
+    Button, Control, DisplayServer, Label, LineEdit, PanelContainer, VBoxContainer,
+};
 use godot::prelude::*;
 
 use super::frontend::{
@@ -88,6 +90,10 @@ fn write_on(e: &mut Gd<LineEdit>) {
     let end = e.get_text().len() as i32;
     e.set_caret_column(end);
     e.call_deferred("grab_focus", &[]);
+    // (Enter has ended the typing, and a field that has the focus already does not start it anew.)
+    if prefs::prompt_device() == Device::Keyboard {
+        e.call_deferred("edit", &[]);
+    }
 }
 
 impl Game {
@@ -360,10 +366,15 @@ impl Game {
         let Some(line) = line else {
             p.note.set_text("There is no text to paste.");
             p.note.add_theme_color_override("font_color", theme::dim());
-            speech::say_as("status", "There is no text to paste", speech::Priority::Normal);
+            speech::say_as(
+                "status",
+                "There is no text to paste",
+                speech::Priority::Normal,
+            );
             return;
         };
-        p.code.set_text(&line.trim().chars().take(80).collect::<String>());
+        p.code
+            .set_text(&line.trim().chars().take(80).collect::<String>());
         // (Setting it tells nobody.)
         self.fe_code_note(false);
     }

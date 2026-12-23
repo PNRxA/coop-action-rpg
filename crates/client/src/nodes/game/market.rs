@@ -410,7 +410,6 @@ impl Game {
         ui.waits = waits(s);
         ui.draft = None;
         ui.outbox.extend(looks(screen, true));
-
     }
 
     pub(super) fn market_closed(&mut self, screen: Screen) {
@@ -643,9 +642,7 @@ impl Game {
     pub(super) fn market_hint(&self, screen: Screen, tab: usize) -> Vec<(String, Color)> {
         let ui = &self.rpg.market;
         let text = match (screen, tab) {
-            _ if ui.keeper != Keeper::Works => {
-                ui.keeper.why(screen == Screen::Chest, &ui.waits)
-            }
+            _ if ui.keeper != Keeper::Works => ui.keeper.why(screen == Screen::Chest, &ui.waits),
             (Screen::Market, TAB_BROWSE) if ui.others().next().is_none() => {
                 "The players of this world sell to each other here, also while they are away. \
                  So far nobody does.\n\nStart with something of your own: the Sell tab."

@@ -33,6 +33,9 @@ key Enter            # the character -> play menu
 wait 0.7
 key Down
 key Enter            # Host online
+waitfor Before you play with friends
+wait 0.3
+key Enter            # directly
 waitfor Friends can join with
 log hosting again
 waitfor Bryn joined your world

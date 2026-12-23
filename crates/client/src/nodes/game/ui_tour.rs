@@ -25,8 +25,8 @@ use godot::prelude::*;
 
 use coop_protocol::{EquipSlot, Rarity, StoreState};
 
-use super::host_window::{self, Page};
 use super::Game;
+use super::host_window::{self, Page};
 use super::menus::{Focus, Tab};
 use super::station::Screen;
 use crate::logic::access::Group;
@@ -754,10 +754,7 @@ fn steps() -> Vec<Step> {
             };
             if let Ok(a) = l.local_addr() {
                 let world = "lantern-friends".into();
-                g.begin_join(Trip::to_address(
-                    format!("ws://{a}"),
-                    world,
-                ));
+                g.begin_join(Trip::to_address(format!("ws://{a}"), world));
             }
             std::mem::forget(l);
         }),
@@ -1865,11 +1862,15 @@ fn steps() -> Vec<Step> {
         ("music_book_sheets_missing", 20, |g| {
             music_page(g, Music::Sheets, 5, false)
         }),
-        ("music_book_own", 20, |g| music_page(g, Music::Own, 1, false)),
+        ("music_book_own", 20, |g| {
+            music_page(g, Music::Own, 1, false)
+        }),
         ("music_book_own_given", 20, |g| {
             music_page(g, Music::Own, 0, false)
         }),
-        ("music_book_give", 20, |g| music_page(g, Music::Own, 1, true)),
+        ("music_book_give", 20, |g| {
+            music_page(g, Music::Own, 1, true)
+        }),
         ("music_book_players", 20, |g| {
             music_page(g, Music::Players, 0, false)
         }),

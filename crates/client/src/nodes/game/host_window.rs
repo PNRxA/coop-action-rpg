@@ -6,6 +6,7 @@
 //! Each question has the window to itself, so the focus can't leave it for what is behind.
 
 use coop_protocol::PlayerId;
+use godot::builtin::Side;
 use godot::classes::control::{FocusMode, LayoutPreset, SizeFlags};
 use godot::classes::scroll_container::ScrollMode;
 use godot::classes::{
@@ -291,6 +292,8 @@ impl Game {
         let mut b = Builder {
             gd,
             keys: Vec::new(),
+            lines: Vec::new(),
+            line: 0,
         };
         let mut pings = Vec::new();
         match &w.page {
@@ -304,7 +307,7 @@ impl Game {
         w.root.queue_free();
         w.root = root;
         w.pings = pings;
-        w.keys = b.keys;
+        w.keys = std::mem::take(&mut b.keys);
         let key = |k: &str| {
             let found = w.keys.iter().find(|(n, c)| n == k && focusable(c));
             found.map(|(_, c)| c.clone())
@@ -313,7 +316,11 @@ impl Game {
             .or_else(|| key("copy"))
             .or_else(|| key("close"))
             .or_else(|| key("cancel"));
-        s.coop.window_layer_add(&s.coop.friends.window.as_ref().expect("above").root.clone());
+        s.coop
+            .window_layer_add(&s.coop.friends.window.as_ref().expect("above").root.clone());
+        if let Some(w) = &s.coop.friends.window {
+            link(&w.keys, &b.lines);
+        }
         if let Some(mut c) = at {
             c.call_deferred("grab_focus", &[]);
         }
@@ -403,7 +410,10 @@ impl Game {
 }
 
 fn focusable(c: &Gd<Control>) -> bool {
-    let off = c.clone().try_cast::<Button>().is_ok_and(|b| b.is_disabled());
+    let off = c
+        .clone()
+        .try_cast::<Button>()
+        .is_ok_and(|b| b.is_disabled());
     !off && c.get_focus_mode() != FocusMode::NONE
 }
 
@@ -424,9 +434,46 @@ fn ping_text(r: &Row<PeerKey>) -> String {
 struct Builder {
     gd: Gd<Game>,
     keys: Vec<(String, Gd<Control>)>,
+    /// The line each of them stands in, from the top.
+    lines: Vec<usize>,
+    line: usize,
+}
+
+/// Up and down go line by line, left and right stay in one: by themselves they would go to
+/// whatever is nearest, past the buttons at the right edge.
+fn link(keys: &[(String, Gd<Control>)], lines: &[usize]) {
+    let all: Vec<(usize, Gd<Control>)> = keys
+        .iter()
+        .zip(lines)
+        .filter(|((_, c), _)| focusable(c))
+        .map(|((_, c), l)| (*l, c.clone()))
+        .collect();
+    for (i, (line, c)) in all.iter().enumerate() {
+        let place = all[..i].iter().filter(|(l, _)| l == line).count();
+        let in_line = |l: usize, n: usize| {
+            let there: Vec<_> = all.iter().filter(|(x, _)| *x == l).collect();
+            there.get(n).or(there.last()).map(|(_, c)| c.clone())
+        };
+        let up = all.iter().rev().map(|(l, _)| *l).find(|l| l < line);
+        let down = all.iter().map(|(l, _)| *l).find(|l| l > line);
+        let beside = |n: Option<usize>| n.and_then(|n| in_line(*line, n)).filter(|x| x != c);
+        for (side, to) in [
+            (Side::TOP, up.and_then(|l| in_line(l, place))),
+            (Side::BOTTOM, down.and_then(|l| in_line(l, place))),
+            (Side::LEFT, beside(place.checked_sub(1))),
+            (Side::RIGHT, beside(Some(place + 1))),
+        ] {
+            let path = to.map_or(".".into(), |t| c.get_path_to(&t));
+            c.clone().set_focus_neighbor(side, &path);
+        }
+    }
 }
 
 impl Builder {
+    fn next_line(&mut self) {
+        self.line += 1;
+    }
+
     /// `c` is known as `key`: the focus finds it again.
     fn keep(&mut self, key: &str, c: Gd<Control>) {
         let k = key.to_owned();
@@ -439,6 +486,7 @@ impl Builder {
                 }
             });
         self.keys.push((key.to_owned(), c));
+        self.lines.push(self.line);
     }
 
     fn button(
@@ -539,6 +587,7 @@ fn main_page(
         row.add_child(&show);
         col.add_child(&row);
     }
+    b.next_line();
     if matches!(v.line, Line::Failed(_)) {
         let again = b.button("retry", "Try again", WIDTH, |g| {
             g.online_retry();
@@ -547,6 +596,7 @@ fn main_page(
         col.add_child(&again);
     }
     guests(b, col, v, pings);
+    b.next_line();
     if !matches!(v.line, Line::Starting | Line::Failed(_)) {
         let closed = b.check("closed", "Close to new guests", !v.open, |g, on| {
             g.online_set_open(!on);
@@ -554,6 +604,7 @@ fn main_page(
         });
         col.add_child(&closed);
     }
+    b.next_line();
     if dev_here {
         let text = "Guests may use developer commands";
         let dev = b.check("dev", text, v.dev, |g, on| {
@@ -562,7 +613,9 @@ fn main_page(
         });
         col.add_child(&dev);
     }
+    b.next_line();
     seats(b, col, v);
+    b.next_line();
     let note = w.note();
     if !note.is_empty() {
         col.add_child(&sentence(&note, theme::COL_ACCENT, WIDTH));
@@ -587,12 +640,7 @@ fn main_page(
 }
 
 /// Who is in: name, way, ping, *Remove*.
-fn guests(
-    b: &mut Builder,
-    col: &mut Gd<VBoxContainer>,
-    v: &Shown,
-    pings: &mut Vec<Gd<Label>>,
-) {
+fn guests(b: &mut Builder, col: &mut Gd<VBoxContainer>, v: &Shown, pings: &mut Vec<Gd<Label>>) {
     if v.rows.is_empty() {
         col.add_child(&sentence("Nobody else is in yet.", theme::dim(), WIDTH));
         return;
@@ -620,6 +668,7 @@ fn guests(
         row.add_child(&ping);
         pings.push(ping);
         let who = r.clone();
+        b.next_line();
         let mut remove = b.button(&format!("remove:{i}"), "Remove", 56.0, move |g| {
             g.host_window_page(Page::Remove(who.clone()));
         });
@@ -680,13 +729,16 @@ fn remove_page(b: &mut Builder, col: &mut Gd<VBoxContainer>, row: &Row<PeerKey>)
     let text = words::remove_question(&name);
     col.add_child(&sentence(&text, theme::text(), WIDTH));
     speech::say_as("dialog", &text, speech::Priority::Normal);
-    let cancel = b.button("cancel", "Cancel", WIDTH, |g| g.host_window_page(Page::Main));
+    let cancel = b.button("cancel", "Cancel", WIDTH, |g| {
+        g.host_window_page(Page::Main)
+    });
     col.add_child(&cancel);
     for (key, text, new_code) in [
         ("remove_code", "Remove and change the code", true),
         ("remove", "Remove", false),
     ] {
         let row = row.clone();
+        b.next_line();
         let x = b.button(key, text, WIDTH, move |g| {
             let old = g.online_view().and_then(|v| v.code);
             let done = g.online_remove(&row, new_code);
@@ -715,8 +767,11 @@ fn stop_page(b: &mut Builder, col: &mut Gd<VBoxContainer>, v: &Shown) {
     let text = words::stop_question(&v.names(), v.kept);
     col.add_child(&sentence(&text, theme::text(), WIDTH));
     speech::say_as("dialog", &text, speech::Priority::Normal);
-    let cancel = b.button("cancel", "Cancel", WIDTH, |g| g.host_window_page(Page::Main));
+    let cancel = b.button("cancel", "Cancel", WIDTH, |g| {
+        g.host_window_page(Page::Main)
+    });
     col.add_child(&cancel);
+    b.next_line();
     let stop = b.button("stop_now", "Stop hosting", WIDTH, |g| {
         if let Some(s) = &mut g.session
             && let Some(w) = s.coop.friends.window.take()

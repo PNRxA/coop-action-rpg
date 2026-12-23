@@ -149,7 +149,10 @@ mod tests {
     #[test]
     fn a_hidden_code_is_in_no_row() {
         let row = |l: &Line, open, hide| party_row(l, open, Some("7K3M-QX9D"), hide);
-        assert_eq!(row(&Line::Online, true, false), "Friends join with 7K3M-QX9D");
+        assert_eq!(
+            row(&Line::Online, true, false),
+            "Friends join with 7K3M-QX9D"
+        );
         for l in [
             Line::Starting,
             Line::Online,

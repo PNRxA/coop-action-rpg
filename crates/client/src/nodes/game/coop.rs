@@ -891,9 +891,8 @@ impl Game {
         }
         if rows.len() > PARTY_ROWS {
             let mut scroll = godot::classes::ScrollContainer::new_alloc();
-            scroll.set_horizontal_scroll_mode(
-                godot::classes::scroll_container::ScrollMode::DISABLED,
-            );
+            scroll
+                .set_horizontal_scroll_mode(godot::classes::scroll_container::ScrollMode::DISABLED);
             scroll.set_follow_focus(true);
             scroll.set_custom_minimum_size(Vector2::new(254.0, PARTY_ROWS as f32 * 27.0));
             scroll.add_child(&list);

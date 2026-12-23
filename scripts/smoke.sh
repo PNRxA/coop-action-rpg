@@ -2625,7 +2625,7 @@ stage_speech() {
   heard "$A" "focus \| Back, button"
   heard "$A" "focus \| Play as Wanderer .*Solo, button"
   heard "$A" "focus \| Server, .*text field"
-  heard "$A" "status \| Connecting to .*World code"
+  heard "$A" "status \| Connecting.*World code"
   [ "$(grep -c "\[speech\] status" "$A")" = 2 ] || fail "not said why the server can't be joined"
   heard "$A" "focus \| New character\. Name, [A-Z]"
   heard "$A" "focus \| Choose your character\. Wanderer"
@@ -3638,6 +3638,7 @@ online_logs_ok() { # names; codes in $D/code*
     ! grep "\[ui-check\]" "$D/$n.log" | grep -v " 0 issue" || fail "$n: layout"
     ! grep -n "127\.0\.0\.1" "$D/$n.log" || fail "$n: the address of a tunnel or of our own server is in the log"
     for c in "$D"/code*; do
+      [ -s "$c" ] || continue
       ! grep -niF "$(cat "$c")" "$D/$n.log" || fail "$n: the code is in the log"
     done
   done
@@ -3795,7 +3796,7 @@ stage_relayed() {
   start_lily
   settings_for on-Bryn '{"access":{"asked":true},"online":{"hide_address":true,"address_explained":true}}'
   friend Ada --host-online --host-code-file="$D/code" --input-script="$(steps 'waitfor Friends can join with\nkey P\nwaitfor Friends join with\nkey Down\nkey Down\nwait 0.2\nkey Enter\nwaitfor Hosting online\nwaitfor relayed\nlog sees it\nwait 600\n')"; A=$FRIEND_PID
-  friend Bryn --join-code-file="$D/code" --input-script="$(steps 'waitfor , relayed\ncheck relayed\nlog sees it\nwait 600\n')"
+  friend Bryn --join-code-file="$D/code" --input-script="$(steps 'waitfor , relayed\nwait 1.5\ncheck relayed\nlog sees it\nwait 600\n')"
   wait_log "$D/Bryn.log" "\[input\] sees it" || fail "the guest does not see that it is relayed"
   wait_log "$D/Ada.log" "\[input\] sees it" || fail "the host does not see that Bryn is relayed"
   online_logs_ok Ada Bryn

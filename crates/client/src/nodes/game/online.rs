@@ -245,7 +245,10 @@ impl Game {
             self.online_launch_join(&code);
         } else if since.elapsed().as_secs() > CODE_FILE_SECS {
             self.online.code_file = None;
-            self.join_failed("There is no code in the file of --join-code-file".into(), None);
+            self.join_failed(
+                "There is no code in the file of --join-code-file".into(),
+                None,
+            );
         }
     }
 }
