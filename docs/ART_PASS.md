@@ -489,7 +489,7 @@ like the gates (`biome_sheet` in `nodes/props.rs`). A new biome shows the ruins'
 
 | Asset | Amount | Status | Session |
 | --- | --- | --- | --- |
-| furnishings | 88 drawings | **done** | effects |
+| furnishings | 94 drawings | **done** | effects |
 | walls | 6 drawings | **done** | effects |
 | floors | 6 drawings | **done** | effects |
 | trophies | 8 drawings | **done** | effects |

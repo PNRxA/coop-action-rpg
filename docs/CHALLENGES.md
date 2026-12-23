@@ -49,6 +49,7 @@ Counts grow in a straight line with Combat level; the table has them at Combat 1
 | Clear fathoms of the Sounding (`fathoms`) | 3 | 10 | your own dive, any depth | Combat 40 and the zone with the well known |
 | See world events through (`events`) | - | 2-3 | you took part, alone or together | from the next day to the week's end (not during the tutorial, when none start around a lone player) the real schedule has at least 96 events in known zones (3 are asked from 144 on) |
 | Hand in bounties (`bounties`) | - | 4 | your own | at least half of the hunts the board can post for them are of known zones, and 5 or more days of the week are left after today |
+| Play written tunes (`tunes`) | 3-5 | 12-20 | your own: a [sheet](INSTRUMENTS.md) played through well (six notes in ten), any one, again or not | an instrument and at least one sheet are theirs |
 
 - "Known" always means three things:
   - discovered;
@@ -62,6 +63,9 @@ Counts grow in a straight line with Combat level; the table has them at Combat 1
   unhurt run over, but the best run stays as progress.
 - **Going somewhere** counts when you come in. Already being there doesn't: leave and come back.
 - Foes that other foes call up (hushmotes, a boss's helpers) never count: there is no end of them.
+- **A tune** has to be played: nothing counts while nobody touches a key, nor when it ends sooner after
+  the last one than half the time it is written for (`in_tempo`: on a drum any stroke is right, so
+  drumming on the keys would get through a sheet in seconds).
 - No chest goals: chests only fill again in a new session.
 - **Every challenge can be done alone.** Company is a bonus, see [Pay](#pay).
 
@@ -73,7 +77,7 @@ Counts grow in a straight line with Combat level; the table has them at Combat 1
 - World code, class and name play no part. Friends who can do the same get the same set, and
   knowing one more place changes little (tested: with one zone fewer, at least 85 % of the dailies are
   the same).
-- Slot 1 is a fight (Fight, Style or Boss), slot 2 something calmer (Explore, Craft or Together), slot 3
+- Slot 1 is a fight (Fight, Style or Boss), slot 2 something calmer (Explore, Craft, Together or Music), slot 3
   anything. No category turns up twice in a set, and no goal is in the day's and the week's set at
   once. The categories are in `Goal::category`.
 - A set is rolled when its day or week is first seen and **stored whole**. Levelling up, learning or
@@ -235,6 +239,6 @@ piece changes whose turn the weekly reduction is, nothing else. Never take one o
 - Smoke stages: `challenges-solo` (counted and paid once, over a restart and with a second
   character; an account that can't be written; thorns and burning), `challenges-rollover` (the day turns mid-fight), `challenges-coop` (party kills, going
   places together, the friends' bonus), `challenges-input` (the pages with real keys and a gamepad),
-  `prof` (crafts count at once), `ui-audit` (the page, also while a friend plays on).
+  `prof` (crafts count at once), `music-tunes` (a written tune counts), `ui-audit` (the page, also while a friend plays on).
 - Test hooks: `--challenge-day=N`, `--challenge-turn=SECS`, `--challenge-set=<goal,...>`,
   `--challenge-glints=N`; the log lines start with `[challenge]`.

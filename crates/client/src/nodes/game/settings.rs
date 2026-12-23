@@ -19,7 +19,7 @@ use godot::prelude::*;
 use super::Game;
 use super::frontend::FrontScreen;
 use crate::logic::audio::{Bus, ev};
-use crate::logic::bindings::{ACTIONS, Assigned, Device, KEY_SLOTS, PAD_SLOTS};
+use crate::logic::bindings::{ACTIONS, Assigned, Device, KEY_SLOTS, PAD_SLOTS, Set, set_of};
 use crate::logic::prefs::{
     FRAME_CAPS, FitFilter, Graphics, GraphicsPreset, LightingQuality, MAX_SCALE, ParallaxMode,
     PromptStyle, TrackerMode, UI_SCALES, Video, WindowMode,
@@ -124,6 +124,13 @@ impl Game {
     pub(super) fn settings_open_tab(&mut self, tab: SettingsTab) {
         self.settings.tab = tab;
         self.settings.focus = format!("tab:{tab:?}");
+        self.show_settings();
+    }
+
+    /// Tab `tab` with the control `key` in view (UI tour).
+    pub(super) fn settings_tour_at(&mut self, tab: SettingsTab, key: &str) {
+        self.settings.tab = tab;
+        self.settings_focus(key);
         self.show_settings();
     }
 
@@ -395,6 +402,39 @@ impl Game {
                     }
                 },
             );
+        }
+        body.add_child(&label("Instruments", "HeaderLabel"));
+        let m = prefs::get().music;
+        self.choice_row(
+            body,
+            "others_music",
+            "Others' instruments",
+            Self::on_off(m.others),
+            |_, _| prefs::update(|s| s.music.others = !s.music.others),
+        );
+        self.choice_row(
+            body,
+            "pulse",
+            "Beat pulse",
+            Self::on_off(m.pulse),
+            |_, _| prefs::update(|s| s.music.pulse = !s.music.pulse),
+        );
+        if !m.muted.is_empty() {
+            let gd = self.to_gd();
+            let mut row = hbox(4);
+            row.add_child(&caption(
+                &format!("Muted players: {}", m.muted.len()),
+                150.0,
+            ));
+            let b = ui::button("Unmute all");
+            b.signals().pressed().connect_other(&gd, |g: &mut Self| {
+                prefs::update(|s| s.music.muted.clear());
+                g.settings_focus("pulse:val");
+                g.settings_rebuild();
+            });
+            row.add_child(&b);
+            body.add_child(&row);
+            self.settings_widget("unmute".into(), b.upcast());
         }
     }
 
@@ -931,8 +971,18 @@ impl Game {
         let mut rows = VBoxContainer::new_alloc();
         rows.add_theme_constant_override("separation", 1);
         rows.set_h_size_flags(SizeFlags::EXPAND_FILL);
+        let mut set = Set::Play;
         for d in ACTIONS {
             let Some(b) = binds.get(d.id) else { continue };
+            if set_of(d.id) != set {
+                set = set_of(d.id);
+                // (After the notes come the developer tools' two keys.)
+                let head = match set {
+                    Set::Music => "With an instrument in hand",
+                    Set::Play => "Developer tools",
+                };
+                rows.add_child(&label(head, "HeaderLabel"));
+            }
             let mut row = hbox(4);
             let mut name = caption(d.label, 112.0);
             if d.required {

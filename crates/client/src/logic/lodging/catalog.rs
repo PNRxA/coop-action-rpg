@@ -7,6 +7,8 @@ use std::sync::OnceLock;
 
 use serde::Deserialize;
 
+use crate::logic::music::Instrument;
+
 /// The catalogue, compiled in (the art tool writes the file and the atlas together).
 pub const FURNISHINGS_EMBEDDED: &str = include_str!("../../../../../godot/data/furnishings.json");
 
@@ -50,6 +52,8 @@ pub enum Func {
     MusicBox,
     /// The owner's account stash (the same storage Odile keeps).
     Stash,
+    /// Up: play it (whoever owns that instrument).
+    Instrument,
 }
 
 impl Func {
@@ -98,6 +102,8 @@ pub enum Source {
     Event { event: String },
     /// The Sounding: deepest fathom cleared.
     Sounding { depth: u16 },
+    /// Owning the instrument (`logic::music`).
+    Instrument { instrument: String },
 }
 
 impl Source {
@@ -118,6 +124,10 @@ impl Source {
             Source::Boss { boss } => format!("First victory over the {}", boss_name(boss)),
             Source::Event { event } => format!("A {} world event, completed", event_name(event)),
             Source::Sounding { depth } => format!("The Sounding, fathom {depth}"),
+            Source::Instrument { instrument } => format!(
+                "Comes with your {}",
+                Instrument::from_key(instrument).map_or("instrument", |i| i.name())
+            ),
         }
     }
 }
@@ -175,6 +185,14 @@ pub struct FurnDef {
 impl FurnDef {
     pub fn is(&self, f: Func) -> bool {
         self.func == Some(f)
+    }
+
+    /// The instrument on this stand.
+    pub fn instrument(&self) -> Option<Instrument> {
+        match &self.source {
+            Source::Instrument { instrument } => Instrument::from_key(instrument),
+            _ => None,
+        }
     }
 
     pub fn seat(&self) -> bool {
@@ -267,6 +285,12 @@ mod tests {
                 Source::Glints => assert!((60..=200).contains(&f.price), "{}", f.key),
                 _ => assert_eq!(f.price, 0, "{} has a price but no shop", f.key),
             }
+            assert_eq!(
+                f.is(Func::Instrument),
+                f.instrument().is_some(),
+                "{}",
+                f.key
+            );
             if f.func.is_some_and(Func::displays) {
                 assert_eq!(f.mount, Mount::Wall, "{}", f.key);
             }
@@ -288,11 +312,25 @@ mod tests {
             "CompanionBed",
             "MusicBox",
             "Stash",
+            "Instrument",
         ] {
             assert!(funcs.contains(want), "no {want}");
         }
         assert_eq!(c.walls.len(), 6);
         assert_eq!(c.floors.len(), 6);
+    }
+
+    #[test]
+    fn every_instrument_has_one_stand() {
+        let on: Vec<Instrument> = catalog()
+            .all()
+            .iter()
+            .filter_map(FurnDef::instrument)
+            .collect();
+        assert_eq!(on.len(), Instrument::ALL.len());
+        for i in Instrument::ALL {
+            assert!(on.contains(&i), "no stand for the {}", i.name());
+        }
     }
 
     #[test]
@@ -310,11 +348,20 @@ mod tests {
                 Source::Boss { .. } => "boss",
                 Source::Event { .. } => "event",
                 Source::Sounding { .. } => "sounding",
+                Source::Instrument { .. } => "instrument",
             };
             *count.entry(k).or_default() += 1;
         }
         for k in [
-            "starter", "quest", "vendor", "seals", "craft", "boss", "event", "sounding",
+            "starter",
+            "quest",
+            "vendor",
+            "seals",
+            "craft",
+            "boss",
+            "event",
+            "sounding",
+            "instrument",
         ] {
             assert!(count.get(k).copied().unwrap_or(0) >= 3, "{k}: {count:?}");
         }

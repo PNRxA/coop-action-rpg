@@ -35,7 +35,9 @@ use crate::logic::challenges::{
 use crate::logic::cosmetic_catalog::{Extra, catalog};
 use crate::logic::cosmetics;
 use crate::logic::items::item_def;
+use crate::logic::music::tunes;
 use crate::logic::quests::QuestEvent;
+use crate::logic::quests::data::MusicDeed;
 use crate::logic::shop::{DAY_SECS, day_number};
 use crate::logic::zone::ObjKind;
 use crate::nodes::theme;
@@ -87,6 +89,8 @@ pub(super) struct ChalState {
     well: Option<String>,
     marks: HashMap<EntityId, Marks>,
     arrival: Option<Arrival>,
+    /// When the last written tune was over (`clock`).
+    tune_t: f64,
     /// What the open page's details say.
     details: Vec<(String, Color)>,
 }
@@ -200,6 +204,7 @@ fn goal(text: &str) -> Option<Goal> {
         "events" => Goal::Events { count },
         "bounties" => Goal::Bounties { count },
         "named" => Goal::Named { id },
+        "tunes" => Goal::Tunes { count },
         _ => return None,
     })
 }
@@ -506,6 +511,20 @@ impl Game {
                 QuestEvent::WorldEvent {
                     kind, done: true, ..
                 } if kind != "trial" => Deed::Event,
+                QuestEvent::Music {
+                    what: MusicDeed::Tune,
+                    tune,
+                    ..
+                } => {
+                    let secs = tunes::by_id(tune).map_or(0.0, tunes::Tune::secs);
+                    let since = self.chal.clock - self.chal.tune_t;
+                    self.chal.tune_t = self.chal.clock;
+                    if !rules::in_tempo(since, secs) {
+                        godot_print!("[challenge] {tune} in {since:.1} s: too fast to count");
+                        continue;
+                    }
+                    Deed::Tune
+                }
                 _ => continue,
             };
             self.challenges_deed(s, &d);

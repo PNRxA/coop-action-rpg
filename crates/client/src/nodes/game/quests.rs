@@ -471,6 +471,7 @@ fn objective_skill_key(o: &crate::logic::quests::data::Objective) -> &'static st
         K::Combo => "combo",
         K::Trade => "trade",
         K::WorldEvent { .. } => "world_event",
+        K::Music { .. } => "music",
     }
 }
 
@@ -791,7 +792,9 @@ impl Game {
             let near = self.quests_near_things(s);
             let mut notes = Vec::new();
             for mut ev in events {
-                if let QuestEvent::Emote { near: n, .. } = &mut ev {
+                if let QuestEvent::Emote { near: n, .. } | QuestEvent::Music { near: n, .. } =
+                    &mut ev
+                {
                     *n = near.clone();
                 }
                 notes.extend(self.with_quests(s, |q, w| q.on_event(cat, &ev, w)));
@@ -1217,10 +1220,16 @@ impl Game {
             }
         }
         self.save_character();
+        if t.open == Some(OpenScreen::Instruments) {
+            self.music_open_shelf(s);
+        }
         // (Left before the end, the first quest isn't handed in: the rack would refuse everything.
         // Wick asks again.)
         let shut = !finished && !crate::logic::gift::waiting(&self.character.quests);
-        if let Some(screen) = t.open.filter(|o| !(*o == OpenScreen::Rack && shut)) {
+        if let Some(screen) = t
+            .open
+            .filter(|o| *o != OpenScreen::Instruments && !(*o == OpenScreen::Rack && shut))
+        {
             self.open_station(s, screen_of(screen));
         }
     }
@@ -1498,6 +1507,8 @@ fn screen_of(o: OpenScreen) -> super::station::Screen {
         OpenScreen::Forge => Screen::Forge,
         OpenScreen::Stash => Screen::Stash,
         OpenScreen::Board => Screen::Board,
+        // (`quests_station` sends these to `game/music_book.rs`.)
+        OpenScreen::Instruments => Screen::Shop,
         OpenScreen::Rack => Screen::Rack,
     }
 }

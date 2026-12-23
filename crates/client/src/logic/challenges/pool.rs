@@ -20,6 +20,7 @@ use crate::logic::crafting::{Discover, recipes};
 use crate::logic::enemy_ai::{enemy_def, kind_id};
 use crate::logic::items::DefId;
 use crate::logic::kit::kit;
+use crate::logic::music::tunes;
 use crate::logic::party::FAR_ABOVE;
 use crate::logic::prof::data::ids as prof_ids;
 use crate::logic::prof::prof;
@@ -97,6 +98,8 @@ pub struct Known {
     pub named: Vec<Named>,
     /// World events run around them when they play alone: not before the tutorial is done.
     pub events: bool,
+    /// They own an instrument and the sheet of a written tune.
+    pub music: bool,
 }
 
 impl Known {
@@ -192,6 +195,8 @@ impl Known {
             bosses,
             named: named.collect(),
             events: !c.quests.onboarding(quests()),
+            music: c.music.at_hand().is_some()
+                && c.music.sheets.iter().any(|t| tunes::by_id(t).is_some()),
             zones,
         }
     }
@@ -515,6 +520,12 @@ const TEMPLATES: &[Template] = &[
             count: 4,
         })
     }),
+    t("tunes", Category::Music, BOTH, |a| {
+        // (Half a minute each when it goes well, the same one again or not.)
+        one(a.known.music, || Goal::Tunes {
+            count: a.n(Span(3, 5), Span(12, 20)),
+        })
+    }),
 ];
 
 fn one(can: bool, goal: impl FnOnce() -> Goal) -> Vec<Goal> {
@@ -547,7 +558,7 @@ fn fits(index: usize, c: Category) -> bool {
     use Category::*;
     match index {
         0 => matches!(c, Fight | Style | Boss),
-        1 => matches!(c, Explore | Craft | Together),
+        1 => matches!(c, Explore | Craft | Together | Music),
         _ => true,
     }
 }

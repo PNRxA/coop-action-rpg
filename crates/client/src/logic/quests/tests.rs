@@ -1483,6 +1483,15 @@ impl<'a> Sim<'a> {
             ),
             ObjKind::Combo => ev(self, QuestEvent::Combo),
             ObjKind::Trade => ev(self, QuestEvent::Trade),
+            ObjKind::Music { what, tune, near } => ev(
+                self,
+                QuestEvent::Music {
+                    what: *what,
+                    tune: tune.clone().unwrap_or_default(),
+                    near: near.iter().cloned().collect(),
+                    count: 1,
+                },
+            ),
             ObjKind::WorldEvent { kind, with_ally } => ev(
                 self,
                 QuestEvent::WorldEvent {

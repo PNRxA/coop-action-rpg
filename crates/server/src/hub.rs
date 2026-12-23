@@ -431,6 +431,7 @@ impl Hub {
                     let direct = match &event {
                         GameEvent::Trade { to, .. } => Some(*to),
                         GameEvent::Lodging { to: Some(to), .. } => Some(*to),
+                        GameEvent::Music { to: Some(to), .. } => Some(*to),
                         _ => None,
                     };
                     if let Some(to) = direct {
@@ -477,6 +478,17 @@ impl Hub {
                 ClientMsg::SetZone { zone: to } => {
                     let to = normalize_zone(&to);
                     Self::set_zone(world, world_code, from, &to);
+                }
+                ClientMsg::Clock { sent } => {
+                    let answer = ServerMsg::Clock {
+                        sent,
+                        server_ms: std::time::SystemTime::now()
+                            .duration_since(std::time::UNIX_EPOCH)
+                            .map_or(0, |d| d.as_millis() as u64),
+                    };
+                    if let (Some(m), Some(b)) = (world.members.get(&from), frame(&answer)) {
+                        m.outbox.push_reliable(b);
+                    }
                 }
                 ClientMsg::Hello { .. } | ClientMsg::Leave => {}
             }

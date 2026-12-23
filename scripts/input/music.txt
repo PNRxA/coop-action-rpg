@@ -1,0 +1,115 @@
+# Instruments with real keys, then a gamepad (smoke stage music-input). `state` lines carry
+# "music: out=... notes=... held=...".
+wait 3
+state start
+key N
+wait 0.3
+state out
+# Three notes; none of these keys (menu, map, moving, attack) may reach the game.
+key Z
+key X
+key M
+key D
+key J
+key I
+wait 0.2
+state played
+# Two held (a whistle sounds as long as its keys), one let go.
+down Q
+wait 0.2
+down E
+wait 0.3
+state two-held
+up Q
+wait 0.3
+state one-held
+up E
+wait 0.3
+state none-held
+# The full scale, a sharp, the beat.
+key 1
+down Space
+wait 0.1
+key C
+up Space
+key 1
+key 2
+wait 0.3
+state beat
+key 2
+key 2
+key 2
+wait 0.3
+state no-beat
+# Chat over it: its letters are only letters, held notes end, the instrument stays out.
+down A
+wait 0.2
+key Enter
+wait 0.3
+type zxcv
+wait 0.2
+state chatting
+up A
+key Escape
+wait 0.4
+key B
+wait 0.2
+state after-chat
+# Recording.
+key 4
+wait 0.2
+key A
+key S
+key D
+wait 0.2
+key 4
+wait 0.2
+# The book opens and closes; a held note does not hang.
+down W
+wait 0.1
+key 3
+wait 0.5
+state book
+up W
+key Escape
+wait 0.4
+state book-closed
+# Away with Esc (held a little: no pause menu from it).
+key Escape 0.5
+wait 0.4
+state away
+key D 0.4
+wait 0.2
+state moved
+# Gamepad: emote wheel, Y; the eight buttons, LT and RT, RB; Start puts it away.
+pad 7 0.1
+wait 0.3
+pad 3
+wait 0.4
+state pad-out
+pad 12
+pad 13
+pad 11
+pad 14
+pad 0
+pad 2
+pad 3
+pad 1
+wait 0.2
+state pad-played
+axis 5 1.0 0.3
+pad 0
+paddown 0
+wait 0.3
+state pad-held
+padup 0
+wait 0.2
+state pad-let-go
+pad 6
+wait 0.4
+state pad-away
+axis 0 -1.0 0.4
+wait 0.3
+state pad-moved
+log end
+quit

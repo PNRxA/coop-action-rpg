@@ -113,6 +113,7 @@ pub enum Category {
     Depths,
     Boss,
     Together,
+    Music,
 }
 
 /// What to do. Saved: append only, never rename. (A goal this build doesn't know is dropped on
@@ -157,6 +158,8 @@ pub enum Goal {
     Bounties { count: u32 },
     /// Defeat a named foe ([`NAMED`]). Party kills count.
     Named { id: String },
+    /// Play written tunes through, any of them.
+    Tunes { count: u32 },
 }
 
 /// Something that happened, as the game reports it to [`on_deed`].
@@ -195,6 +198,16 @@ pub enum Deed {
     Bounty,
     /// A named foe fell in the player's zone, to anyone in the party.
     Named { id: String },
+    /// The player played a written tune through well (`Finished::learned`), in a time it can be
+    /// played in ([`in_tempo`]).
+    Tune,
+}
+
+/// Whether a written tune of `secs` seconds can have been played through in the `since` seconds
+/// after the one before it. Without a beat the notes may come as fast as one likes, and on a drum
+/// any stroke is right: drumming on the keys is not playing it.
+pub fn in_tempo(since: f64, secs: f64) -> bool {
+    since >= secs / 2.0
 }
 
 /// A fallen foe.
@@ -234,7 +247,8 @@ impl Goal {
             | Goal::Trials { count }
             | Goal::Fathoms { count }
             | Goal::Events { count }
-            | Goal::Bounties { count } => *count,
+            | Goal::Bounties { count }
+            | Goal::Tunes { count } => *count,
             Goal::Reach { .. }
             | Goal::Trial { .. }
             | Goal::Featured
@@ -257,6 +271,7 @@ impl Goal {
             Goal::Fathoms { .. } => Category::Depths,
             Goal::Boss { .. } => Category::Boss,
             Goal::Events { .. } | Goal::Bounties { .. } => Category::Together,
+            Goal::Tunes { .. } => Category::Music,
         }
     }
 
@@ -282,6 +297,7 @@ impl Goal {
             Goal::Events { .. } => "events".into(),
             Goal::Bounties { .. } => "bounties".into(),
             Goal::Named { id } => format!("named/{id}"),
+            Goal::Tunes { .. } => "tunes".into(),
         }
     }
 

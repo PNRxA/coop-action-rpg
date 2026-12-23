@@ -220,7 +220,8 @@ fn step(c: &mut Challenge, when: u32, d: &Deed) -> u32 {
         (Goal::Featured, Deed::Trial { featured, .. }) => yes(*featured == Some(when)),
         (Goal::Fathoms { .. }, Deed::Fathom)
         | (Goal::Events { .. }, Deed::Event)
-        | (Goal::Bounties { .. }, Deed::Bounty) => 1,
+        | (Goal::Bounties { .. }, Deed::Bounty)
+        | (Goal::Tunes { .. }, Deed::Tune) => 1,
         (Goal::Named { id }, Deed::Named { id: n }) => yes(n == id),
         _ => 0,
     }
@@ -440,6 +441,7 @@ pub fn title(g: &Goal, when: u32) -> String {
         Goal::Boss { kind } => format!("Defeat the {} again", one_kind(kind)),
         Goal::Events { count } => format!("See {} through", some(*count, "world event")),
         Goal::Bounties { count } => format!("Hand in {count} bounties"),
+        Goal::Tunes { count } => format!("Play {}", some(*count, "written tune")),
         Goal::Named { id } => {
             let n = NAMED.iter().find(|n| n.id == id);
             format!("Defeat {}", n.map_or(id.as_str(), |n| n.name))
@@ -490,6 +492,7 @@ pub fn detail(g: &Goal) -> &'static str {
         Goal::Fathoms { .. } => "Any run, any depth.",
         Goal::Events { .. } => "Take part until the goal is met, alone or together.",
         Goal::Bounties { .. } => "From the notice board in Lanternrest.",
+        Goal::Tunes { .. } => "Any sheet in your tune book, played through in good time.",
     }
 }
 

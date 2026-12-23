@@ -16,6 +16,7 @@ use crate::logic::balance::balance;
 use crate::logic::character::Character;
 use crate::logic::enemy_ai::{enemy_def, kind_id};
 use crate::logic::items::Item;
+use crate::logic::music::{Instrument, tunes};
 use crate::logic::skills::skills;
 use crate::logic::trials::TrialKind;
 use crate::logic::world::{WorldDef, WorldProgress};
@@ -71,6 +72,8 @@ fn middling() -> (Character, WorldProgress) {
     c.kit.learn("cinder_bolt");
     c.bosses_defeated.insert("colossus".into());
     c.bosses_defeated.insert("kilnwraith".into());
+    c.music.give(Instrument::Lute);
+    c.music.give_sheet("mossgate_step");
     (c, in_biomes(&["ruins", "crystal", "foundry"]))
 }
 
@@ -85,6 +88,10 @@ fn finished() -> (Character, WorldProgress) {
                 c.bosses_defeated.insert(e.kind);
             }
         }
+    }
+    c.music.give(Instrument::Drum);
+    for t in tunes::tunes() {
+        c.music.give_sheet(&t.id);
     }
     (c, progress(world().zones.keys().cloned()))
 }
@@ -402,6 +409,13 @@ impl<'a> Judge<'a> {
                 let worlds = ["solo", "AB12CD", "lantern", "goldworld", "zz"];
                 worlds.iter().all(|w| self.bounties(w, day) >= *count)
             }
+            Goal::Tunes { count } => {
+                // The longest one they have, three times as slow as it is written.
+                let sheets = self.c.music.sheets.iter().filter_map(|t| tunes::by_id(t));
+                let long = sheets.map(tunes::Tune::secs).max_by(f64::total_cmp);
+                self.c.music.owned().count() > 0
+                    && long.is_some_and(|t| t * 3.0 * f64::from(*count) <= f64::from(secs))
+            }
             Goal::Named { id } => NAMED
                 .iter()
                 .find(|n| n.id == id)
@@ -437,7 +451,7 @@ fn every_set_of_400_days_is_full_varied_and_possible_alone() {
                     use Category::*;
                     assert!(matches!(set[0].goal.category(), Fight | Style | Boss));
                     let calm = set[1].goal.category();
-                    assert!(matches!(calm, Explore | Craft | Together));
+                    assert!(matches!(calm, Explore | Craft | Together | Music));
                 }
             }
             // (What the week asks was fit for the day it was rolled on, which is a fresh one's.)
@@ -829,6 +843,41 @@ fn kinds_go_by_the_boards_rule() {
     assert_eq!(asked, k.hunts.keys().cloned().collect());
 }
 
+/// Written tunes are for whoever can play one now.
+#[test]
+fn tunes_are_asked_of_who_has_an_instrument_and_a_sheet() {
+    let offered = |c: &Character, weekly: bool| {
+        let k = known(&(c.clone(), newcomer().1));
+        (DAY / 7..DAY / 7 + 400).any(|w| {
+            let c = rolled(&k, w * 7);
+            let set = if weekly {
+                list(&c.weekly, w)
+            } else {
+                list(&c.daily, w * 7)
+            };
+            set.iter().any(|c| matches!(c.goal, Goal::Tunes { .. }))
+        })
+    };
+    let mut c = newcomer().0;
+    assert!(!offered(&c, false) && !offered(&c, true));
+    c.music.give(Instrument::Whistle);
+    assert!(!offered(&c, false) && !offered(&c, true), "nothing to play");
+    c.music.sheets.insert("a_tune_of_a_newer_game".into());
+    assert!(!known(&(c.clone(), newcomer().1)).music);
+    c.music.give_sheet("wick_trims_the_flame");
+    assert!(offered(&c, false) && offered(&c, true));
+    c.music.instruments.clear();
+    assert!(
+        !offered(&c, false) && !offered(&c, true),
+        "nothing to play it on"
+    );
+    // Drumming on the keys gets through a sheet in seconds. Nobody plays at twice the pace.
+    for t in tunes::tunes() {
+        assert!(in_tempo(t.secs() * 0.8, t.secs()));
+        assert!(!in_tempo(t.len() as f64 / 20.0, t.secs()), "{}", t.id);
+    }
+}
+
 /// Alone in the tutorial no world event starts: none is asked for.
 #[test]
 fn no_events_are_asked_for_during_the_tutorial() {
@@ -1065,6 +1114,11 @@ fn each_goal_counts_its_own_deeds() {
             vec![Deed::Bounty],
             vec![Deed::Event],
         ),
+        (
+            Goal::Tunes { count: 2 },
+            vec![Deed::Tune],
+            vec![Deed::Bounty, Deed::Event],
+        ),
     ];
     for (goal, yes, no) in cases {
         for d in &no {
@@ -1230,6 +1284,7 @@ fn deed_for(g: &Goal, when: u32, day: u32) -> Deed {
         Goal::Fathoms { .. } => return Deed::Fathom,
         Goal::Events { .. } => return Deed::Event,
         Goal::Bounties { .. } => return Deed::Bounty,
+        Goal::Tunes { .. } => return Deed::Tune,
         Goal::Named { id } => return Deed::Named { id: s(id) },
     }
     Deed::Kill(k)
