@@ -564,6 +564,8 @@ pub struct OnlinePrefs {
     /// What friends can see of each other's addresses has been explained (before the first time
     /// of hosting or joining with a code).
     pub address_explained: bool,
+    /// Servers with worlds of their own that were joined by a code, by their keys.
+    pub servers: Vec<super::online::KnownServer>,
     /// Hosted worlds whose chest or market has said with whom the things in it are (their codes,
     /// which nobody can join by).
     pub goods_told: Vec<String>,
@@ -577,6 +579,7 @@ impl Default for OnlinePrefs {
             seats: super::online::SEATS,
             hide_code: false,
             address_explained: false,
+            servers: Vec::new(),
             goods_told: Vec::new(),
         }
     }

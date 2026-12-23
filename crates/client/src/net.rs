@@ -16,8 +16,8 @@ use std::time::{Duration, Instant};
 
 use coop_protocol::secure::{Channel, Joining, checked};
 use coop_protocol::{
-    ClientMsg, EntityState, PROTOCOL_VERSION, PlayerKey, PlayerState, ServerMsg, decode, encode,
-    normalize_player_name, normalize_world_code,
+    Binding, ClientMsg, EntityState, PROTOCOL_VERSION, PlayerKey, PlayerState, ServerMsg, decode,
+    encode, normalize_player_name, normalize_world_code,
 };
 use futures_util::{SinkExt, StreamExt};
 use tokio::sync::{mpsc as tmpsc, watch};
@@ -542,7 +542,12 @@ async fn run(
     let deadline = tokio::time::Instant::now() + CONNECT_TIMEOUT;
     // (What the reasons say, which are logged.)
     let by_code = matches!(opening, Opening::Ask { .. });
-    let shown = if by_code { "the friend's game" } else { &url };
+    let shown = match &opening {
+        Opening::Ask { .. } => "the friend's game",
+        // (Its port is of this start only, and nobody else's business.)
+        Opening::Hello(hello, _) if to_own_game(hello) => "our own server",
+        Opening::Hello(..) => &url,
+    };
     let ws = tokio::select! {
         // (`true`: no Nagle, or a small message can wait about 40 ms for the last one's ACK.)
         r = tokio::time::timeout_at(
@@ -751,6 +756,11 @@ async fn run(
             }
         }
     }
+}
+
+/// Whether this is for the server in our own program (or, as a bot, in the one that started us).
+fn to_own_game(hello: &ClientMsg) -> bool {
+    matches!(hello, ClientMsg::Hello { who, .. } if who.binding.kind == Binding::OWN_GAME)
 }
 
 /// The server's first binary frame, as it came and decoded.

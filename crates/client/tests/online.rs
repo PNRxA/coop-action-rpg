@@ -8,9 +8,10 @@ use std::sync::atomic::{AtomicU32, Ordering};
 use std::time::{Duration, Instant};
 
 use coop_client::host::{HostPlan, Hosted};
-use coop_client::logic::online::{self, Line, Link, Over, Route, Trouble};
+use coop_client::hosting;
+use coop_client::logic::online::{self, Line, Link, Over, Removal, Route, Row, Trouble};
 use coop_client::net::{Greeting, NetClient, NetEvent};
-use coop_client::tunnel::{Doorkeeper, Hosting, Joining, Tunnels};
+use coop_client::tunnel::{Doorkeeper, Hosting, Joining, PeerKey, Tunnels};
 use coop_protocol::*;
 use futures_util::{SinkExt, StreamExt};
 use tokio_tungstenite::tungstenite::{Message, client::IntoClientRequest};
@@ -193,7 +194,7 @@ impl Host {
 
     /// Ada's own game.
     fn own(&self) -> NetClient {
-        let (hello, key) = greeting("Ada", Some(ADA), Binding::none())(self.hosted.world());
+        let (hello, key) = greeting("Ada", Some(ADA), self.hosted.own_way())(self.hosted.world());
         NetClient::connect_as(self.hosted.own_url(), hello, key)
     }
 
@@ -201,6 +202,29 @@ impl Host {
         let door = self.hosted.guest_door();
         let t = &mut self.tunnels;
         t.host(&pond.address, door, 7, false, &self.keeper).unwrap()
+    }
+
+    /// The row of the host's window with this player, as it is now.
+    fn row(&self, id: PlayerId) -> Row<PeerKey> {
+        let guests = self.hosted.control().guests();
+        let g = guests.iter().find(|g| g.id == id).expect("in");
+        Row {
+            players: vec![(id, g.name.clone())],
+            tunnel: self.keeper.tunnel(g.from),
+            route: None,
+            ping: Duration::ZERO,
+        }
+    }
+
+    /// As `Game::online_remove`, with what its ticks do after it.
+    fn remove(&self, line: &Hosting, row: &Row<PeerKey>, new_code: bool) -> Removal {
+        let control = self.hosted.control();
+        let mut done = hosting::remove(control, Some(line), &self.keeper, row, new_code);
+        until("the cuts", || {
+            hosting::cut_due(Some(line), &mut done.cuts);
+            done.cuts.is_empty().then_some(())
+        });
+        done.how
     }
 
     fn names(&self) -> Vec<String> {
@@ -389,9 +413,8 @@ fn forwarded_addresses_are_not_believed() {
         refused > 0,
         "one guest has as many connections as they like"
     );
-    // The host's own door has no such limit.
-    let own: Vec<_> = (0..12).map(|_| host.own()).collect();
-    assert!(answer(&own[11]).is_ok());
+    // The host's own door has places of its own.
+    assert!(answer(&host.own()).is_ok());
 }
 
 /// Somebody has the code, joins, and hosts what they reached on under a code of their own: as a
@@ -449,9 +472,9 @@ fn another_day_is_the_same_world_with_a_new_code() {
 
     // Stopped as the game does: the server, then the tunnel. The guest hears both.
     let t = Instant::now();
-    assert!(host.hosted.stop().wait(Duration::from_secs(5)));
+    let closing = hosting::close(None, host.hosted, Some(line)).unwrap();
+    closing.join().unwrap();
     assert!(t.elapsed() < Duration::from_secs(2), "{:?}", t.elapsed());
-    drop(line);
     let (removed, why) = end(&net);
     assert!(!removed && !why.contains("127.0.0.1"), "{why}");
     let gone = Instant::now();
@@ -482,17 +505,19 @@ fn whoever_is_removed_stays_out() {
     let id = answer(&b).unwrap().welcome.your_id;
     answer(&c).unwrap();
 
-    let guests = host.hosted.control().guests();
-    let from = guests.iter().find(|g| g.id == id).unwrap().from;
-    let tunnel = host.keeper.tunnel(from).unwrap();
-    line.new_code().unwrap();
-    assert!(host.hosted.control().remove(id));
+    let row = host.row(id);
+    let control = host.hosted.control();
+    let mut done = hosting::remove(control, Some(&line), &host.keeper, &row, true);
+    assert_eq!((done.how, done.cuts.len()), (Removal::NewCode, 1));
     let (removed, _) = end(&b);
     assert!(removed, "told why");
     // Still in the tunnel, but the key is refused.
     let back = bryn.enter("Bryn", BRYN);
     assert_eq!(answer(&back).err(), Some(RejectReason::Removed));
-    assert!(line.kick(tunnel));
+    until("the cut", || {
+        hosting::cut_due(Some(&line), &mut done.cuts);
+        done.cuts.is_empty().then_some(())
+    });
     assert_eq!(bryn.ended(), Trouble::Kicked);
     assert_eq!(
         online::verdict(false, Some(&bryn.way.link()), Duration::ZERO),
@@ -508,6 +533,121 @@ fn whoever_is_removed_stays_out() {
     line.set_open(false);
     assert_eq!(find(&pond, &new).err(), Some(Trouble::HostClosed));
     page(&c);
+}
+
+/// The question whether to remove somebody stands open for a while: they have come back since then
+/// over another tunnel, or are gone.
+#[test]
+fn a_row_of_a_moment_ago_still_finds_its_player() {
+    let (pond, dir) = (pond(), Dir::new());
+    let mut host = Host::new(&dir, 7);
+    let line = host.go_online(&pond);
+    let code = code(&line);
+    let first = find(&pond, &code).unwrap();
+    let net = first.enter("Bryn", BRYN);
+    let row = host.row(answer(&net).unwrap().welcome.your_id);
+    drop((net, first));
+    let second = find(&pond, &code).unwrap();
+    let net = second.enter("Bryn", BRYN);
+    answer(&net).unwrap();
+    assert_eq!(host.remove(&line, &row, false), Removal::CanComeBack);
+    assert!(end(&net).0, "told why");
+    assert_eq!(second.ended(), Trouble::Kicked);
+
+    // Nobody there at that moment: the key is refused all the same.
+    let cass = find(&pond, &code).unwrap();
+    let net = cass.enter("Cass", CASS);
+    let row = host.row(answer(&net).unwrap().welcome.your_id);
+    drop((net, cass));
+    until("Cass to be gone", || {
+        (host.names().is_empty() && line.peers().is_empty()).then_some(())
+    });
+    assert_eq!(host.remove(&line, &row, false), Removal::KeptOut);
+    let back = find(&pond, &code).unwrap();
+    let refused = answer(&back.enter("Cass", CASS)).err();
+    assert_eq!(refused, Some(RejectReason::Removed));
+
+    // Nor anything to know them by: it is said.
+    let row = Row {
+        players: Vec::new(),
+        ..row
+    };
+    assert_eq!(host.remove(&line, &row, false), Removal::Nobody);
+    let new = host.remove(&line, &row, true);
+    assert_eq!(new, Removal::NobodyNewCode);
+}
+
+/// Who is removed with a new code holds a second tunnel, to come back with another key.
+#[test]
+fn a_new_code_leaves_no_tunnel_to_come_back_by() {
+    let (pond, dir) = (pond(), Dir::new());
+    let mut host = Host::new(&dir, 7);
+    let line = host.go_online(&pond);
+    let old = code(&line);
+    let (bryn, spare) = (find(&pond, &old).unwrap(), find(&pond, &old).unwrap());
+    let (cass, dee) = (find(&pond, &old).unwrap(), find(&pond, &old).unwrap());
+    let (b, c) = (bryn.enter("Bryn", BRYN), cass.enter("Cass", CASS));
+    let id = answer(&b).unwrap().welcome.your_id;
+    answer(&c).unwrap();
+    until("four tunnels", || (line.peers().len() == 4).then_some(()));
+    // (Without a new code they stay: anybody could come back anyway.)
+    let nobody = Row {
+        players: Vec::new(),
+        tunnel: None,
+        ..host.row(id)
+    };
+    assert_eq!(host.remove(&line, &nobody, false), Removal::Nobody);
+    assert_eq!(line.peers().len(), 4);
+
+    assert_eq!(host.remove(&line, &host.row(id), true), Removal::NewCode);
+    assert!(end(&b).0);
+    assert_eq!(spare.ended(), Trouble::Kicked);
+    assert!(spare.way.way_in().is_none(), "a way back");
+    assert_eq!(bryn.ended(), Trouble::Kicked);
+    // Dee, a friend, was just on the way in, and reads what to do.
+    let why = dee.ended().on_the_way();
+    assert_eq!(why, Trouble::CodeChanged);
+    assert!(why.text("Ada").contains("Ask for the new one"));
+    // Who plays plays on.
+    page(&c);
+    assert_eq!(host.names(), ["Cass"]);
+    let dee = find(&pond, &code(&line)).unwrap();
+    assert!(answer(&dee.enter("Dee", PlayerKey([4; 32]))).is_ok());
+}
+
+/// A page open in a browser: on the host's computer, and on a guest's, whose tunnel ends there.
+/// And another program on the host's computer that is no browser.
+#[test]
+fn only_the_game_gets_in_from_the_same_computer() {
+    let (pond, dir) = (pond(), Dir::new());
+    let mut host = Host::new(&dir, 7);
+    let line = host.go_online(&pond);
+    let bryn = find(&pond, &code(&line)).unwrap();
+    let (tunnel, _) = bryn.way.way_in().unwrap();
+    let rt = runtime();
+    for url in [host.hosted.own_url(), tunnel] {
+        let mut page = url.as_str().into_client_request().unwrap();
+        let origin = "https://a.example".parse().unwrap();
+        page.headers_mut().insert("origin", origin);
+        let e = rt.block_on(tokio_tungstenite::connect_async(page)).err();
+        assert!(e.unwrap().to_string().contains("403"));
+        // (The game's own way to connect goes through.)
+        let game = rt.block_on(tokio_tungstenite::connect_async(url));
+        assert!(game.is_ok());
+    }
+    let url = host.hosted.own_url();
+    let c = NetClient::connect_by_code(
+        url.clone(),
+        String::new(),
+        greeting("Mallory", Some(CASS), Binding::none()),
+    );
+    assert_eq!(answer(&c).err(), Some(RejectReason::WrongWay), "the code");
+    let (hello, key) = greeting("Mallory", Some(CASS), Binding::none())(host.hosted.world());
+    let c = NetClient::connect_as(url, hello, key);
+    assert_eq!(answer(&c).err(), Some(RejectReason::WrongWay));
+    let ada = host.own();
+    answer(&ada).unwrap();
+    assert_eq!(page(&ada).players.len(), 1);
 }
 
 #[test]
@@ -579,10 +719,8 @@ fn a_server_that_hangs_does_not_hold_up_quitting() {
     assert_eq!(way.link(), Link::Connecting);
     // As `Game::online_quit`.
     let t = Instant::now();
-    assert!(ada.goodbye().wait(Duration::from_millis(300)));
-    assert!(host.hosted.stop().wait(Duration::from_secs(2)));
-    drop((line, way));
-    host.tunnels.shut_down(online::quit_tunnels(true));
+    let closing = hosting::close(Some(ada.goodbye()), host.hosted, Some(line));
+    hosting::quit(None, closing, Some(way), &mut host.tunnels);
     let most = Duration::from_millis(2500);
     assert!(t.elapsed() < most, "{:?}", t.elapsed());
     assert!(held.join().unwrap() > 0, "it was asked");
@@ -612,9 +750,8 @@ fn quitting_says_goodbye_to_a_guest_that_does_not_hang_up() {
     std::thread::sleep(Duration::from_millis(500));
     // As `Game::online_quit`.
     let t = Instant::now();
-    assert!(host.hosted.stop().wait(online::QUIT_SERVER));
-    drop(line);
-    host.tunnels.shut_down(online::quit_tunnels(true));
+    let closing = hosting::close(None, host.hosted, Some(line));
+    hosting::quit(None, closing, None, &mut host.tunnels);
     let took = t.elapsed();
     assert!(took < Duration::from_millis(3700), "{took:?}");
     for friend in [&bryn, &stuck] {
@@ -731,10 +868,11 @@ fn a_server_with_many_worlds_wants_a_name() {
 /// A quiet world is not a silent host.
 #[test]
 fn a_silent_host_is_noticed_and_a_quiet_one_is_not() {
-    let dir = Dir::new();
-    let host = Host::new(&dir, 7);
-    let greet = greeting("Ada", Some(ADA), Binding::none());
-    let c = NetClient::connect_by_code(host.hosted.own_url(), String::new(), greet);
+    let (pond, dir) = (pond(), Dir::new());
+    let mut host = Host::new(&dir, 7);
+    let line = host.go_online(&pond);
+    let bryn = find(&pond, &code(&line)).unwrap();
+    let c = bryn.enter("Bryn", BRYN);
     assert_eq!(answer(&c).unwrap().host, "Ada");
     let mut most = Duration::ZERO;
     for _ in 0..80 {
@@ -796,6 +934,19 @@ fn the_address_of_a_tunnel_is_not_in_the_log() {
         !why.contains("127.0.0.1") && text.starts_with("Ada closed"),
         "{text}"
     );
+}
+
+/// Nor that of our own server.
+#[test]
+fn the_address_of_our_own_server_is_not_in_the_log() {
+    let dir = Dir::new();
+    let host = Host::new(&dir, 7);
+    let (hello, key) = greeting("Ada", Some(ADA), host.hosted.own_way())(host.hosted.world());
+    let url = host.hosted.own_url();
+    assert!(host.hosted.stop().wait(Duration::from_secs(5)));
+    let (_, why) = end(&NetClient::connect_as(url, hello, key));
+    assert!(why.starts_with("connect to our own server failed"), "{why}");
+    assert!(!why.contains("127.0.0.1"), "{why}");
 }
 
 // ---- A Lilypad server of the first version ----

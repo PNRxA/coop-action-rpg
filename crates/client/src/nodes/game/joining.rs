@@ -20,7 +20,7 @@ use super::frontend::{FrontScreen, backdrop, footer, modal_frame, outlined, wide
 use super::online::{self, Failed};
 use super::play_menu::Way;
 use crate::host::HostError;
-use crate::logic::online::{Link, Target, Trip, Trouble, is_hosted_code};
+use crate::logic::online::{ANOTHER_SERVER, Link, Target, Trip, Trouble, VERDICT, is_hosted_code};
 use crate::logic::world_page::{code_of, password_of};
 use crate::net::{CONNECT_TIMEOUT, NetClient, NetEvent, code_failure, join_failure};
 use crate::nodes::{speech, theme};
@@ -37,6 +37,8 @@ pub(super) struct Joining {
     /// The code of the world, once it is known.
     world: String,
     since: Instant,
+    /// The connection through a tunnel broke then, for this reason: the tunnel may know a better one.
+    lost: Option<(Instant, String)>,
     left: Option<Gd<Label>>,
 }
 
@@ -88,6 +90,7 @@ impl Game {
         if trip.target == Target::Own && self.online_way_in(&Target::Own).is_none() {
             return self.begin_host(true);
         }
+        self.online_note_agreed();
         self.ready_to_play();
         self.fe.join_error = None;
         self.online_note_failed(None);
@@ -144,6 +147,7 @@ impl Game {
             trip,
             host: String::new(),
             since: Instant::now(),
+            lost: None,
             left: None,
         });
         self.joining_ask();
@@ -158,6 +162,17 @@ impl Game {
         let Some(mut j) = self.fe.joining.take() else {
             return;
         };
+        if matches!(j.stage, Stage::Seeking)
+            && let Some(key) = self.online_led_elsewhere(&j.trip)
+        {
+            // (Before anything is said to it.)
+            godot_print!("[online] the code leads to another server than before");
+            let failed = Failed {
+                new_key: Some(key),
+                ..Failed::at(j.trip)
+            };
+            return self.join_failed(ANOTHER_SERVER.into(), Some(failed));
+        }
         if matches!(j.stage, Stage::Seeking)
             && let Some(net) = self.net_connect(&j.trip)
         {
@@ -281,6 +296,21 @@ impl Game {
             }
         }
         self.joining_listen();
+        self.joining_verdict();
+    }
+
+    /// The connection through the tunnel is gone. If the host has closed it with the tunnel, that
+    /// one says why, in a moment.
+    fn joining_verdict(&mut self) {
+        let Some(j) = &self.fe.joining else { return };
+        let Some((when, raw)) = &j.lost else { return };
+        let (trip, host) = (j.trip.clone(), j.host.clone());
+        if let Some(Link::Ended(t)) = self.online_link() {
+            self.trip_failed(trip, &t, &host);
+        } else if when.elapsed() >= VERDICT {
+            let text = code_failure(raw, &host);
+            self.join_failed(text, Some(Failed::at(trip)));
+        }
     }
 
     fn joining_listen(&mut self) {
@@ -319,13 +349,10 @@ impl Game {
                     let text = match &trip.target {
                         Target::Address(url) => join_failure(&raw, url),
                         Target::Own => HostError::Other("it does not answer".into()).text(),
-                        // (The tunnel may know better.)
+                        // (`joining_verdict` goes on.)
                         Target::Code(_) => {
-                            let host = j.host.clone();
-                            match self.online_link() {
-                                Some(Link::Ended(t)) => return self.trip_failed(trip, &t, &host),
-                                _ => code_failure(&raw, &host),
-                            }
+                            j.lost = Some((Instant::now(), raw));
+                            return;
                         }
                     };
                     return self.join_failed(text, Some(Failed::at(trip)));
@@ -361,6 +388,7 @@ impl Game {
 
     /// There is no way to the world of `trip`.
     fn trip_failed(&mut self, trip: Trip, why: &Trouble, host: &str) {
+        let why = why.clone().on_the_way();
         godot_print!("[online] no way there: {why:?}");
         self.join_failed(why.text(host), Some(Failed::at(trip)));
     }

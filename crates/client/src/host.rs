@@ -12,7 +12,7 @@ use std::sync::mpsc::{self, RecvTimeoutError};
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Duration;
 
-use coop_protocol::PlayerKey;
+use coop_protocol::{Binding, PlayerKey};
 use coop_server::store::{self, InUse, Store};
 use coop_server::{Control, Entrance, OnlyWorld, Serving, serve_entrances};
 use tokio::net::TcpListener;
@@ -74,8 +74,30 @@ impl From<anyhow::Error> for HostError {
     }
 }
 
+/// A bot of the developer tools (`bots`) finds here how to get in at our own door: 64 hex digits.
+/// (Not on its command line, which every program can read.)
+pub const OWN_DOOR_ENV: &str = "COOP_OWN_DOOR";
+
+/// [`OWN_DOOR_ENV`] for `way`, which is [`Hosted::own_way`].
+pub fn own_way_to_env(way: &Binding) -> Option<String> {
+    let own = way.kind == Binding::OWN_GAME;
+    own.then(|| way.bytes.iter().map(|b| format!("{b:02x}")).collect())
+}
+
+pub fn own_way_from_env(said: &str) -> Option<Binding> {
+    let digits = said.len() == 64 && said.bytes().all(|b| b.is_ascii_hexdigit());
+    let byte = |i: usize| u8::from_str_radix(&said[2 * i..2 * i + 2], 16).ok();
+    let bytes = digits.then(|| (0..32).map(byte).collect::<Option<Vec<u8>>>())??;
+    Some(Binding {
+        kind: Binding::OWN_GAME,
+        bytes,
+    })
+}
+
 /// What the server's thread says once both doors listen.
 struct Ready {
+    /// Opens our own door, for this start only.
+    secret: [u8; 32],
     own: SocketAddr,
     guests: SocketAddr,
 }
@@ -135,6 +157,15 @@ impl Hosted {
     /// Where the host's own game connects. (Of this computer and this session: never to be saved.)
     pub fn own_url(&self) -> String {
         format!("ws://{}", self.ready.own)
+    }
+
+    /// What the host's own game says there, or it is not let in: any program on this computer can
+    /// find the port. (Never to be saved, shown or logged.)
+    pub fn own_way(&self) -> Binding {
+        Binding {
+            kind: Binding::OWN_GAME,
+            bytes: self.ready.secret.to_vec(),
+        }
     }
 
     /// The door for friends: for the tunnel only.
@@ -214,7 +245,10 @@ fn run(
     let served = rt.block_on(async {
         let own = TcpListener::bind("127.0.0.1:0").await.map_err(other)?;
         let guests = TcpListener::bind("127.0.0.1:0").await.map_err(other)?;
+        let mut secret = [0; 32];
+        getrandom::fill(&mut secret).map_err(|e| HostError::Other(e.to_string()))?;
         let ready = Ready {
+            secret,
             own: own.local_addr().map_err(other)?,
             guests: guests.local_addr().map_err(other)?,
         };
@@ -224,11 +258,13 @@ fn run(
             way: Arc::new(move || way.way()),
             who: Arc::new(move |from| Some(who.who(from))),
             guests: true,
+            own: false,
+            web: false,
         };
         // (Without a key nobody is the founder: nobody could prove to be.)
         let owner = plan.key.map(|k| k.for_world(&world).public().hash());
         let serving = Serving {
-            entrances: vec![Entrance::by_address(own), guests],
+            entrances: vec![Entrance::own(own, secret), guests],
             limits: Default::default(),
             store,
             only: Some(OnlyWorld {
@@ -365,6 +401,20 @@ mod tests {
         assert!(t.elapsed() < Duration::from_secs(2), "{:?}", t.elapsed());
         let again = Hosted::start(plan(Some(dir.0.clone()))).unwrap();
         assert_eq!(again.world(), world);
+    }
+
+    #[test]
+    fn every_start_has_a_secret_of_its_own() {
+        let ways = [(); 2].map(|()| Hosted::start(plan(None)).unwrap().own_way());
+        assert_ne!(ways[0], ways[1]);
+        assert_eq!((ways[0].kind, ways[0].bytes.len()), (Binding::OWN_GAME, 32));
+        // As a bot gets it.
+        let said = own_way_to_env(&ways[0]).unwrap();
+        assert_eq!(own_way_from_env(&said), Some(ways[0].clone()));
+        assert_eq!(own_way_to_env(&Binding::none()), None);
+        for bad in ["", "ab", &"é".repeat(32), &"g".repeat(64)] {
+            assert_eq!(own_way_from_env(bad), None, "{bad}");
+        }
     }
 
     #[test]

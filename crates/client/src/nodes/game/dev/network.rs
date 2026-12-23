@@ -380,6 +380,10 @@ fn bots_cmd(g: &mut Game, a: &Args) -> Out {
     let n = a.int("n").unwrap_or(0) as u32;
     let target = g.session.as_ref().and_then(|s| s.online.target.as_ref());
     let way = target.map(|t| g.online_url_for_bots(t));
+    // (Into our own hosted world only with this.)
+    let own_way = target
+        .and_then(|t| g.online_way_in(t))
+        .and_then(|(_, way)| crate::host::own_way_to_env(&way));
     let b = &mut g.dev.net.bots;
     if n == 0 {
         let had = b.list.len();
@@ -437,8 +441,8 @@ fn bots_cmd(g: &mut Game, a: &Args) -> Out {
         let i = (1..=MAX_BOTS)
             .find(|i| b.list.iter().all(|x| x.n != *i))
             .unwrap_or(MAX_BOTS);
-        let child =
-            start_bot(&l, &plan, i, &b.dir).map_err(|e| format!("bots: could not start: {e}"))?;
+        let child = start_bot(&l, &plan, i, &b.dir, own_way.as_deref())
+            .map_err(|e| format!("bots: could not start: {e}"))?;
         out.push(format!(
             "{} starts (process {}, {}) and joins in {}",
             bot_name(i),
@@ -454,7 +458,13 @@ fn bots_cmd(g: &mut Game, a: &Args) -> Out {
     Ok(out)
 }
 
-fn start_bot(l: &Launch, plan: &Plan, n: u32, dir: &Path) -> std::io::Result<Child> {
+fn start_bot(
+    l: &Launch,
+    plan: &Plan,
+    n: u32,
+    dir: &Path,
+    own_way: Option<&str>,
+) -> std::io::Result<Child> {
     let home = dir.join(format!("bot{n}"));
     std::fs::create_dir_all(&home)?;
     let log = dir.join(format!("bot{n}.log"));
@@ -469,6 +479,9 @@ fn start_bot(l: &Launch, plan: &Plan, n: u32, dir: &Path) -> std::io::Result<Chi
         .stderr(Stdio::null());
     if cfg!(target_os = "macos") {
         c.env("HOME", &home);
+    }
+    if let Some(way) = own_way {
+        c.env(crate::host::OWN_DOOR_ENV, way);
     }
     c.spawn()
 }

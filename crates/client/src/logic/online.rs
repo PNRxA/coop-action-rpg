@@ -252,6 +252,46 @@ fn is_dash(c: char) -> bool {
 /// In place of a code where it is not to be seen.
 pub const HIDDEN_CODE: &str = "****-****";
 
+/// A server with worlds of its own that was joined by a code. It keeps its code, unlike a world
+/// hosted from inside the game, and so it can be known again.
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub struct KnownServer {
+    pub code: String,
+    /// The key at the other end of the tunnel, in hex.
+    pub key: String,
+}
+
+/// So many are remembered.
+const KNOWN_SERVERS: usize = 50;
+
+fn hex(bytes: &[u8]) -> String {
+    bytes.iter().map(|b| format!("{b:02x}")).collect()
+}
+
+/// Whether `code` led to a server with another key before.
+pub fn leads_elsewhere(known: &[KnownServer], code: &str, key: &[u8]) -> bool {
+    known.iter().any(|k| k.code == code && k.key != hex(key))
+}
+
+/// Remembers the server behind `code`. `false`: it was known already.
+pub fn note_server(known: &mut Vec<KnownServer>, code: &str, key: &[u8]) -> bool {
+    let new = KnownServer {
+        code: code.to_owned(),
+        key: hex(key),
+    };
+    if known.contains(&new) {
+        return false;
+    }
+    known.retain(|k| k.code != code);
+    known.push(new);
+    known.drain(..known.len().saturating_sub(KNOWN_SERVERS));
+    true
+}
+
+/// What the player reads then, with the page to join on.
+pub const ANOTHER_SERVER: &str = "This code led to another server before. If its owner has told you \
+     that it is a new one, join once more. If not, don't: whoever runs it would read your password.";
+
 /// What went wrong with the tunnel, on either side.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Trouble {
@@ -276,6 +316,8 @@ pub enum Trouble {
     HostGone,
     /// The host does not answer.
     TimedOut,
+    /// The host has changed the code while we were on our way in.
+    CodeChanged,
     /// The Lilypad server can't give out a new code.
     ServerTooOld,
     /// Something on this computer. The text is technical: for the log.
@@ -302,6 +344,15 @@ pub fn their(host: &str) -> String {
 }
 
 impl Trouble {
+    /// The same for somebody who has not been in the world yet. The host has not removed them: with
+    /// a new code everybody goes who is not in at that moment (`crate::hosting::remove`).
+    pub fn on_the_way(self) -> Self {
+        match self {
+            Trouble::Kicked => Trouble::CodeChanged,
+            t => t,
+        }
+    }
+
     /// What the player reads. `host`: whose world it is, if known by now.
     pub fn text(&self, host: &str) -> String {
         let their = their(host);
@@ -331,6 +382,10 @@ impl Trouble {
             }
             Trouble::Kicked => format!("{} has removed you from this world.", who(host)),
             Trouble::HostGone => format!("{} has closed the world.", who(host)),
+            Trouble::CodeChanged => format!(
+                "{} has changed the code just now, before you were in. Ask for the new one.",
+                who(host)
+            ),
             Trouble::TimedOut => {
                 format!("{their} computer does not answer. Try again in a moment.")
             }
@@ -478,6 +533,14 @@ impl Again {
 }
 
 impl Over {
+    /// The same for a Reconnect that had not got into the world yet ([`Trouble::on_the_way`]).
+    pub fn on_the_way(self) -> Self {
+        match self {
+            Over::Removed => Over::Tunnel(Trouble::Kicked.on_the_way()),
+            o => o,
+        }
+    }
+
     /// What the player reads, `host` being whose world it was.
     pub fn text(&self, host: &str) -> String {
         const ALONE: &str = "You play on alone.";
@@ -493,7 +556,8 @@ impl Over {
     /// What can be done about it. (Whoever was removed is not invited to try again.)
     pub fn again(&self) -> Option<Again> {
         match self {
-            Over::Removed => None,
+            // (Nor anybody whose code is void.)
+            Over::Removed | Over::Tunnel(Trouble::CodeChanged) => None,
             Over::Closed | Over::Tunnel(_) => Some(Again::Join),
             Over::Lost => Some(Again::Reconnect),
             Over::OwnStopped => Some(Again::Host),
@@ -613,9 +677,28 @@ pub enum Removal {
     /// A new one was wanted, but the Lilypad server is too old: close the world, or they can
     /// come back.
     CodeStays,
+    /// They had left by themselves. Their key is refused all the same.
+    KeptOut,
+    /// There is nobody to remove any more, and nothing to know them by.
+    Nobody,
+    /// The same, but the code is new.
+    NobodyNewCode,
 }
 
 impl Removal {
+    /// `new_code`: whether there is one, if one was wanted. `found`: a player or a tunnel was there
+    /// to be cut. `kept_out`: their key is refused from now on.
+    pub fn of(new_code: Option<bool>, found: bool, kept_out: bool) -> Self {
+        match (new_code, found) {
+            (Some(false), _) => Removal::CodeStays,
+            (Some(true), true) => Removal::NewCode,
+            (Some(true), false) => Removal::NobodyNewCode,
+            (None, true) => Removal::CanComeBack,
+            (None, false) if kept_out => Removal::KeptOut,
+            (None, false) => Removal::Nobody,
+        }
+    }
+
     pub fn text(self, name: &str, code_there: bool) -> String {
         match self {
             Removal::CanComeBack => {
@@ -627,6 +710,19 @@ impl Removal {
             Removal::NewCode => {
                 format!("{name} was removed. The old code lets nobody in; waiting for a new code.")
             }
+            Removal::KeptOut => format!(
+                "{name} had left already, and can't come back as the same player. Change the code \
+                 to keep them out for good."
+            ),
+            Removal::Nobody => {
+                format!("{name} had left already. They can come back with the code.")
+            }
+            Removal::NobodyNewCode if code_there => {
+                format!("{name} had left already. The code is new: tell the others.")
+            }
+            Removal::NobodyNewCode => format!(
+                "{name} had left already. The old code lets nobody in; waiting for a new code."
+            ),
             Removal::CodeStays => format!(
                 "The online server can't give out a new code yet. Close your world to new guests, \
                  or {name} can come back."
@@ -717,6 +813,51 @@ mod tests {
         assert_eq!(t.target.shown(), "7K3M-QX9D");
         let a = Target::Address("ws://h:1".into());
         assert_eq!((a.log().as_str(), a.shown().as_str()), ("ws://h:1", "h:1"));
+    }
+
+    #[test]
+    fn a_server_is_known_again_by_its_key() {
+        let (code, mut known) = ("7K3M-QX9D", Vec::new());
+        assert!(!leads_elsewhere(&known, code, &[1; 32]), "the first time");
+        assert!(note_server(&mut known, code, &[1; 32]));
+        assert!(!note_server(&mut known, code, &[1; 32]));
+        assert!(!leads_elsewhere(&known, code, &[1; 32]));
+        assert!(leads_elsewhere(&known, code, &[2; 32]));
+        assert!(!leads_elsewhere(&known, "AAAA-AAAA", &[2; 32]));
+        // Told that it is right.
+        assert!(note_server(&mut known, code, &[2; 32]));
+        assert!(!leads_elsewhere(&known, code, &[2; 32]));
+        for n in 0..60 {
+            note_server(&mut known, &n.to_string(), &[3; 32]);
+        }
+        assert_eq!((known.len(), known[0].code.as_str()), (KNOWN_SERVERS, "10"));
+    }
+
+    #[test]
+    fn who_is_not_in_yet_was_not_removed() {
+        let t = Trouble::Kicked.on_the_way();
+        assert!(t.text("Ada").starts_with("Ada has changed the code"));
+        assert_eq!(Trouble::HostFull.on_the_way(), Trouble::HostFull);
+        let over = Over::Removed.on_the_way();
+        assert!(over.text("Ada").contains("changed the code"));
+        assert_eq!(over.again(), None, "the code is void");
+        assert_eq!(Over::Closed.on_the_way(), Over::Closed);
+    }
+
+    #[test]
+    fn a_removal_says_whether_anybody_was_there() {
+        let text = |r: Removal| r.text("Bryn", true);
+        assert_eq!(Removal::of(None, true, true), Removal::CanComeBack);
+        assert_eq!(Removal::of(Some(false), false, false), Removal::CodeStays);
+        for (of, says) in [
+            ((None, false, true), "can't come back as the same player"),
+            ((None, false, false), "They can come back"),
+            ((Some(true), false, true), "The code is new"),
+        ] {
+            let t = text(Removal::of(of.0, of.1, of.2));
+            assert!(t.contains("left already") && t.contains(says), "{t}");
+        }
+        assert!(text(Removal::of(Some(true), true, true)).contains("was removed"));
     }
 
     #[test]
