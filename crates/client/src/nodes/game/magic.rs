@@ -114,12 +114,8 @@ pub(super) struct MagicSession {
     friends: HashMap<PlayerId, Friend>,
     /// Foes we limned (seconds we count it as ours).
     mine: HashMap<EntityId, f32>,
-    /// Seconds left of every limned foe's light, as last seen.
-    lit: HashMap<EntityId, f32>,
     /// Authority: foes that can't be limned again yet (session time).
     rest: HashMap<EntityId, f32>,
-    /// Limned foes' lights struck out while we watched, and those that were ours.
-    struck: u32,
     fx: Gd<MagicFx>,
     hud: GlowHud,
     /// Test bot: next look, the aim, casts so far, getting away.
@@ -154,9 +150,7 @@ impl MagicSession {
             bites: HashMap::new(),
             friends: HashMap::new(),
             mine: HashMap::new(),
-            lit: HashMap::new(),
             rest: HashMap::new(),
-            struck: 0,
             fx,
             hud: GlowHud::new(layer),
             bot_t: 0.0,
@@ -887,7 +881,11 @@ impl Game {
     // -----------------------------------------------------------------------------------------
 
     pub(super) fn magic_tick(&mut self, s: &mut Session, dt: f32) {
-        self.magic_marks(s, dt);
+        // (How long a light we left counts as ours.)
+        s.magic.mine.retain(|_, t| {
+            *t -= dt;
+            *t > 0.0
+        });
         if let (Some(class), Some(def)) = (s.magic.class, s.magic.def()) {
             let tune = Tune::new(class, &self.character.combat(), 1.0, 0.0);
             if s.magic.wisp.is_some() {
@@ -1441,6 +1439,10 @@ impl Game {
         let again = magic::magic(WeaponClass::Wisplamp).map_or(1.5, |d| d.limn.again_secs);
         s.magic.rest.insert(eid, s.time + again);
         godot_print!("[magic] light of e={} struck out by #{}", eid.0, by.0);
+        if let Some(at) = s.enemies.get(&eid).map(|e| e.bind().center()) {
+            Self::magic_send_lit(s, 0, at, Some(eid), Lit::Struck);
+            self.magic_light_struck(s, eid, at);
+        }
     }
 
     /// Authority: limns a foe a cast landed on; what is left of the status is the hit's own.
@@ -1474,37 +1476,17 @@ impl Game {
         })
     }
 
-    /// Every client: whose lights were struck out since the last tick (a mark that goes long
-    /// before its time). One of ours cools our focus.
-    fn magic_marks(&mut self, s: &mut Session, dt: f32) {
-        s.magic.mine.retain(|_, t| {
-            *t -= dt;
-            *t > 0.0
-        });
-        let mut struck = Vec::new();
-        for (id, e) in &s.enemies {
-            let e = e.bind();
-            let left = e.limned().map_or(0.0, |(secs, _)| secs);
-            let was = if left > 0.0 {
-                s.magic.lit.insert(*id, left)
-            } else {
-                s.magic.lit.remove(id)
-            };
-            if left <= 0.0 && was.is_some_and(|w| w > 0.4) && e.alive() {
-                struck.push((*id, e.center()));
-            }
-        }
-        for (id, at) in struck {
-            s.magic.struck += 1;
-            s.magic.fx.bind_mut().once("limn_strike", "", at);
-            audio::play_at(ev::LIMN_STRIKE, at);
-            if s.magic.mine.remove(&id).is_some()
-                && let Some(d) = s.magic.def()
-            {
-                let more = 100 + s.kit.relics.limn_pct;
-                s.magic.focus.vent(d.glow.strike_vent * more as f32 / 100.0);
-                godot_print!("[magic] our light on e={} struck out", id.0);
-            }
+    /// Every client, told by the authority: the light on a foe was struck out. One of ours cools
+    /// our focus.
+    fn magic_light_struck(&mut self, s: &mut Session, id: EntityId, at: V2) {
+        s.magic.fx.bind_mut().once("limn_strike", "", at);
+        audio::play_at(ev::LIMN_STRIKE, at);
+        if s.magic.mine.remove(&id).is_some()
+            && let Some(d) = s.magic.def()
+        {
+            let more = 100 + s.kit.relics.limn_pct;
+            s.magic.focus.vent(d.glow.strike_vent * more as f32 / 100.0);
+            godot_print!("[magic] our light on e={} struck out", id.0);
         }
     }
 
@@ -1575,6 +1557,12 @@ impl Game {
                 let how = Lit::from_u8(how);
                 let at = V2::from_arr(pos);
                 if !(at.x.is_finite() && at.y.is_finite()) || at.length() > 1.0e5 {
+                    return;
+                }
+                if how == Lit::Struck {
+                    if let Some(id) = entity {
+                        self.magic_light_struck(s, id, at);
+                    }
                     return;
                 }
                 let i = s
@@ -1714,7 +1702,6 @@ impl Game {
         m.smoulders.clear();
         m.bites.clear();
         m.mine.clear();
-        m.lit.clear();
         m.rest.clear();
         m.wisp = None;
         m.focus = Focus::default();

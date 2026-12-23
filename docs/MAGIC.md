@@ -165,16 +165,15 @@ While anything of this is going on, Up is a direction and opens nothing.
 - `GameEvent::FocusCast { seq, cast, pos, vel }` (zone): a cast. `cast` = class id, top bit = the special
   (`vel[0]` is then its strength 0..1). Every client flies the same needle or coal from it (`Bolt`, fixed steps of 1/240 s).
 - `GameEvent::FocusLit { seq, pos, entity, how }`: what became of it: 0 gone, 1 a smoulder, 2 a knot on `entity`,
-  3 turned by a guard, 4 a smoulder went out (`seq` 0).
+  3 turned by a guard, 4 a smoulder went out, 5 the light on `entity` was struck out (both `seq` 0).
 - `PlayerState::glow` (0-100, 255 = guttered) and `PlayerState::wisp` (px from the player, none = in its lamp): friends see the wisp
   glide after it. `PlayerState::aim` carries the pose, as for ranged weapons.
 - Only the caster's client tests its casts against foes; hits go through `EntityHit` -> `HitResolved`.
 - **Limned** rides in the hit's status byte: `0x80` it limns, `0x40` it strikes a light out, the low six bits the status it carries
   itself (`0x3f` none). The caster's `limn_pct` is in the high half of the stacks, in tens. The foe's authority
   decides, multiplies the blow and replicates the status like any other.
-- Every client sees a light go before its time (`magic_marks`) and shows it; the caster whose light it was cools. A light
-  struck out within a tenth of a second or so may come and go between two snapshots: then the blow still did its
-  60 %, but the caster on another client isn't cooled.
+- When a blow strikes a light out, the authority says so (`FocusLit` with `how` 5 and the foe): every client
+  shows it, and the caster whose light it was cools.
 - Receivers refuse NaN, absurd positions and speeds, and keep at most 12 bolts and 6 lights per friend; a friend's
   light nobody ends goes out by itself (smoulders 10 s, knots 7 s).
 

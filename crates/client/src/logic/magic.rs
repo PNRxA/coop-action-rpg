@@ -785,6 +785,8 @@ pub enum Lit {
     Turned,
     /// A smoulder went out.
     Out,
+    /// The authority: the light on a limned foe was struck out.
+    Struck,
 }
 
 impl Lit {
@@ -794,6 +796,7 @@ impl Lit {
             2 => Lit::Knot,
             3 => Lit::Turned,
             4 => Lit::Out,
+            5 => Lit::Struck,
             _ => Lit::Gone,
         }
     }
