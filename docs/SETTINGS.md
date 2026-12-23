@@ -228,7 +228,7 @@ fixed unless the last list says otherwise.
 10. Messages went after 2.5 to 5 s whatever their length.
 11. Nothing was spoken, and many buttons had no name; the comfort options were spread over four tabs.
 
-Still open: the quick bar can hide floor spikes at 150 %; instruments need both hands; the map's marks and names
+Still open: the quick bar can hide floor spikes at 150 %; the map's marks and names
 do not grow with the UI scale when many zones are known; in a trade the other's changes are not read aloud.
 
 ## What could not be checked here
