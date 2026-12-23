@@ -117,6 +117,7 @@ world-event-solo|240||each event kind completed solo (vigil, hunt, glowfall), pa
 net-interest|240||interest management: a far client measures a fighter's motion at 5 Hz (no jumps), sees the zone right after teleporting to the fight, takes over from it mid-fight, and a late joiner gets the whole zone
 coop-eight|240||eight real clients fighting in one zone: everyone sees everyone, kills agree, smooth motion, traffic per client
 coop-input|150||real keyboard, mouse and gamepad events on the co-op screens: Party window (P, R3+Y, click), trade by mouse, ping wheel, Up on a player
+trade-music|120||trading and instruments: no note answers an invitation, the card comes once the instrument is away; a yes to our own request puts it away and opens the window
 trade-crash|240||a server that keeps nothing: a client killed after saving its escrow / after committing: on restart both sides resolve, nothing lost or duplicated
 trade-server|420||a server that keeps the world settles trades: a client killed before its half is sent, after it was, and after saving what it got: the other one has its outcome while it is gone, nothing lost or duplicated
 market|240|core|the market on the server: the seller leaves, the server is killed and started again, two buyers reach for one thing (one gets it), the seller comes back to the news and collects; saves and the world's record add up
@@ -193,6 +194,10 @@ ranged-gate|120||real keys: shots stop at a closed gate and fly through once it 
 aim-up|90||real keys, then a gamepad: a bow and a blade beside a townsperson and a shrine; Up with an attack (before, with or after it) opens nothing, Up alone does
 ranged-coop|180|core|a bow and a blade in one zone: both screens agree on every hit and kill, the archer's shots are seen and ended on the other one
 ranged-pilot|150|core|the human-like pilot with a bow (real keys, real damage) clears foes in Rootwound: shots, hits, kills, no errors
+music-input|150|core|instruments with real keys, then a gamepad: take out, notes, held notes end, full scale and sharps, the beat, chat and the tune book over it, record, put away; no key reaches the game meanwhile and all do after
+music-duet|150|core|two players hear each other in time: without a beat every note comes the same quarter second later, to the shared beat exactly a bar later, also behind a jittery network; a late joiner has the same beat and hears both
+music-leave|150||a player who drops with a note held falls silent for the others; a muted player and music switched off are not heard; a blow puts the instrument away
+music-tunes|150||a written tune played through to the beat is known by heart after; a tune recorded, given to a friend, kept by both after a restart
 companion-quest|150|core|companions: a character that did the first quest hears of the candle ends from Odile (real dialogue), follows the wax along the Mossgate Walk, the wickling comes along at once and home to Odile; account and character are saved with it, after a restart it is out
 companion-travel|150|core|a companion is beside its owner after walking through a zone's exit, after waypoint travel both ways and after a respawn; asleep while its owner rests at the shrine; Up pets it when nothing else is in reach
 companion-coop|180||two clients see each other's companion with name, colour, accessory and bond; a new name and colour arrive live; a late joiner sees both as they are now; petting and calling reach the others
@@ -1819,6 +1824,148 @@ lodge_visitor() { # tag name log extra-flags...
   LODGE_V=$!
 }
 
+# -- instruments (docs/INSTRUMENTS.md) --
+
+stage_music-input() {
+  local L="$D/music.log"
+  gd --quit-after 9000 -- --solo --zone=hub --music-give=whistle --profile=music-in --input-script="$ROOT/scripts/input/music.txt" >"$L" 2>&1
+  grep -q "\[input\] end" "$L" || fail "the script did not finish"
+  st() { grep "\[input\] state $1:" "$L" | tail -1; }
+  has() { [[ "$(st "$1")" == *"$2"* ]] || fail "$1: expected $2, got: $(st "$1")"; }
+  at() { st "$1" | grep -oE "pos=[^ ]* facing=[^ ]* swings=[^ ]*"; }
+  has start "blank=false music: out=- "
+  has out "blank=true music: out=whistle notes=0 "
+  # (I is no note key: it does nothing.)
+  has played "out=whistle notes=5 held=0"
+  has two-held "notes=7 held=2"
+  has one-held "held=1"
+  has none-held "held=0"
+  has beat "beat=2"
+  has no-beat "beat=0"
+  has chatting "blank=false music: out=whistle notes=9 held=0"
+  has after-chat "blank=true music: out=whistle notes=10 held=0"
+  grep -q "\[music\] recorded .* notes=3 " "$L" || fail "nothing was recorded"
+  has book "blank=false music: out=whistle notes=14 held=0"
+  has book-closed "blank=true music: out=whistle"
+  has away "screen=none tool=none blank=false music: out=- "
+  [ "$(at start)" = "$(at away)" ] || fail "keys reached the game: $(at start) -> $(at away)"
+  [ "$(at moved)" != "$(at away)" ] || fail "the game took no input after"
+  has pad-out "blank=true music: out=whistle notes=0 "
+  has pad-played "notes=8 held=0"
+  has pad-held "held=1"
+  has pad-let-go "held=0"
+  has pad-away "screen=none tool=none blank=false music: out=- "
+  [ "$(at pad-out)" = "$(at pad-away)" ] || fail "the gamepad reached the game"
+  [ "$(at pad-moved)" != "$(at pad-away)" ] || fail "the stick did nothing after"
+  no_errors "$L" || fail "errors in the instruments script"
+}
+
+music_client() { # name flags... -> MUSIC_PID, $D/name.log
+  local n=$1; shift
+  gd -- --connect="$URL" --world=band --name="$n" --profile="mu-$n" --zone=hub --music-log "$@" >"$D/$n.log" 2>&1 &
+  MUSIC_PID=$!
+}
+
+# How long after they were played notes were heard: `music_timing player listener ms spread least`
+# fails unless the median is within 30 ms of ms and 9 of 10 notes within `spread` of the median.
+# (Both processes read the same machine's clock. A busy machine draws frames late: the spread is
+# generous here, docs/INSTRUMENTS.md has the measured one.)
+music_timing() {
+  python3 - "$D/$1.log" "$D/$2.log" "$3" "$4" "$5" <<'PY' || fail "$2 did not hear $1 in time"
+import re, statistics, sys
+def notes(f, what):
+    return [(int(m[1]), float(m[2])) for m in
+            re.finditer(r"\[music-test\] %s.*?note=(\d+) unix=([\d.]+)" % what, open(f).read())]
+want, spread, least = map(float, sys.argv[3:6])
+me = re.search(r"welcome: id=(\d+)", open(sys.argv[1]).read())[1]
+played, heard = notes(sys.argv[1], "play"), notes(sys.argv[2], f"hear from=#{me} ")
+off = []
+for note, at in heard:
+    # The press of this note nearest to when it should have been (a late joiner misses the first).
+    near = min((at - t for n, t in played if n == note), key=lambda d: abs(d - want), default=None)
+    if near is not None and abs(near - want) < 1000:
+        off.append(near)
+if len(off) < least:
+    sys.exit(f"   only {len(off)} of {len(played)} notes heard")
+mid = statistics.median(off)
+wide = sorted(abs(o - mid) for o in off)[int(0.9 * (len(off) - 1))]
+print(f"   {len(off)} of {len(played)} notes, {mid:.0f} ms after they were played (wanted {want:.0f}), 9 of 10 within {wide:.1f} ms")
+sys.exit(0 if abs(mid - want) <= 30 and wide <= spread else 1)
+PY
+}
+
+stage_music-duet() {
+  start_server
+  music_client Ann --music-bot=lute --music-notes=30
+  local A=$MUSIC_PID
+  music_client Bob --music-bot=fiddle --music-notes=30
+  local B=$MUSIC_PID
+  wait_log "$D/Ann.log" "\[music\] took out lute" 200 || fail "Ann never played"
+  for _ in $(seq 150); do [ "$(grep -c "music-test\] hear" "$D/Ann.log")" -ge 30 ] && [ "$(grep -c "music-test\] hear" "$D/Bob.log")" -ge 30 ] && break; sleep 0.2; done
+  stop_client "$A"; stop_client "$B"
+  music_timing Ann Bob 250 35 28; music_timing Bob Ann 250 35 28
+  # To a beat, one of them behind a network with 60 ms and up to 80 ms more each way.
+  music_client Cid --music-bot=drum --music-beat=3 --music-notes=60
+  local C=$MUSIC_PID
+  music_client Dora --music-bot=bars --music-beat=3 --music-notes=60 --netsim=60,80
+  local E=$MUSIC_PID
+  wait_log "$D/Dora.log" "music-test\] hear" 250 || fail "Dora heard nothing"
+  music_client Late
+  local F=$MUSIC_PID
+  wait_log "$D/Late.log" "\[music\] beat tempo=3" 150 || fail "the late joiner does not know the beat"
+  wait_log "$D/Late.log" "\[music\] Cid took out drum" 150 || fail "the late joiner does not know who plays"
+  wait_log "$D/Late.log" "music-test\] hear" 150 || fail "the late joiner hears nothing"
+  for _ in $(seq 100); do [ "$(grep -c "music-test\] hear" "$D/Cid.log")" -ge 58 ] && break; sleep 0.2; done
+  # A bar at 120 beats a minute is 2000 ms.
+  music_timing Cid Dora 2000 40 50; music_timing Dora Cid 2000 40 50; music_timing Cid Late 2000 40 5
+  grep -q "\[music\] played together with" "$D/Cid.log" || fail "playing together was not noticed"
+  stop_client "$C"; stop_client "$E"; stop_client "$F"
+  for l in Ann Bob Cid Dora Late; do no_errors "$D/$l.log" || fail "errors in $l"; done
+}
+
+stage_music-leave() {
+  start_server
+  music_client Ann --music-bot=fiddle --music-notes=6 --music-hold
+  local A=$MUSIC_PID
+  music_client Bob --music-watch
+  local B=$MUSIC_PID
+  music_client Eve --music-watch --music-mute=Ann
+  local E=$MUSIC_PID
+  wait_log "$D/Bob.log" "music-test\] now .*held=1 .*others=1" 250 || fail "Bob never heard Ann's held note"
+  stop_client "$A" KILL
+  wait_log "$D/Bob.log" "\[music\] #[0-9]* is gone, silenced" 100 || fail "Ann's note was not ended"
+  sleep 1
+  grep "music-test\] now" "$D/Bob.log" | tail -1 | grep -q "held=0 .*others=0" || fail "a note hangs: $(grep "music-test\] now" "$D/Bob.log" | tail -1)"
+  grep -q "music-test\] hear" "$D/Eve.log" && fail "Eve hears a player she muted"
+  grep -q "\[music\] Ann took out fiddle" "$D/Eve.log" || fail "Eve never saw Ann play"
+  stop_client "$B"; stop_client "$E"
+  # A blow puts it away.
+  gd --quit-after 2400 -- --solo --zone=hub --profile=mu-hurt --music-bot=drum --music-notes=200 --hurt-self=6 >"$D/hurt.log" 2>&1
+  grep -q "\[music\] put away drum .*fight" "$D/hurt.log" || fail "a blow did not put the drum away"
+  for l in Bob Eve hurt; do no_errors "$D/$l.log" || fail "errors in $l"; done
+}
+
+stage_music-tunes() {
+  start_server
+  music_client Bob --music-watch
+  local B=$MUSIC_PID
+  music_client Ann --music-bot=whistle --music-notes=12 --music-give-tune --music-quit=2
+  local A=$MUSIC_PID
+  # (Meanwhile: a sheet to the beat, alone.)
+  gd -- --solo --zone=hub --profile=mu-tune --music-bot=bars --music-beat=3 --music-give --music-tune=brans_second_hammer --music-notes=60 >"$D/tune.log" 2>&1 &
+  local T=$!
+  wait_log "$D/Bob.log" "\[music\] Ann gave '" 250 || fail "Bob got no tune"
+  wait "$A"
+  stop_client "$B"
+  local UD="$XDG_DATA_HOME/godot/app_userdata/coop-action-rpg"
+  grep -q '"own": *\[ *{' "$UD"/characters_mu-Ann/*.json || grep -Pzq '"own":\s*\[\s*\{' "$UD"/characters_mu-Ann/*.json || fail "Ann's recording is not in her save"
+  grep -Pzq '"waiting":\s*\[\s*\{' "$UD"/characters_mu-Bob/*.json || fail "the tune is not in Bob's save"
+  wait_log "$D/tune.log" "\[music\] finished brans_second_hammer hits=[0-9]* of=[0-9]*" 300 || fail "the tune never ended"
+  grep -q "by heart" "$D/tune.log" || fail "playing it well did not count: $(grep "\[music\] finished" "$D/tune.log")"
+  stop_client "$T"
+  for l in Ann Bob tune; do no_errors "$D/$l.log" || fail "errors in $l"; done
+}
+
 stage_lodge-visit() {
   start_server
   lodge_owner v "$D/a.log" --lodge-home --lodge-wait=2 --lodge-edits=6
@@ -3390,6 +3537,54 @@ stage_coop-input() {
   grep -q "\[party\] ping sent kind=Loot" "$L" || fail "the ping wheel did not send Loot"
   no_errors "$L" || fail "errors in the scripted client"
   no_errors "$D/ib.log" || fail "errors in Bravo"
+}
+
+stage_trade-music() {
+  start_server
+  local C=(--connect="$URL" --world=ci --zone=hub --invulnerable) L="$D/pat.log"
+  # Bravo comes first: the lower id asks.
+  gd --quit-after 9000 -- "${C[@]}" --name=Bravo --bot --route= --trade-test --profile=tm-b >"$D/bravo.log" 2>&1 &
+  local B=$!
+  wait_log "$D/bravo.log" "zone welcome: zone=hub" || fail "Bravo did not get in"
+  gd --quit-after 9000 -- "${C[@]}" --name=Pat --music-give=whistle --input-script="$ROOT/scripts/input/trade_music.txt" --profile=tm-a >"$L" 2>&1 &
+  local A=$!
+  wait_log "$L" "\\[input\\] done" 300 || fail "the input script did not finish"
+  wait "$A"
+  stop_client "$B"
+  line() { grep -n "$1" "$L" | head -1 | cut -d: -f1; }
+  local ASKED PLAYED AWAY YES
+  ASKED=$(line "\[trade\] Bravo#[0-9]* asks to trade")
+  PLAYED=$(line "\[input\] state played:.*out=whistle")
+  AWAY=$(line "\[input\] state away:.*out=- ")
+  YES=$(line "\[trade\] accepted #")
+  echo "   asked at line ${ASKED:-?}, notes done ${PLAYED:-?}, away ${AWAY:-?}, yes ${YES:-?}"
+  [ -n "$ASKED" ] && [ -n "$PLAYED" ] && [ -n "$AWAY" ] && [ -n "$YES" ] || fail "a step is missing"
+  [ "$ASKED" -lt "$PLAYED" ] || fail "the invitation did not come before the notes"
+  [ "$AWAY" -lt "$YES" ] || fail "a note accepted the trade"
+  grep -q "\[trade\] declined" "$L" && fail "a note declined the trade"
+  no_errors "$L" || fail "errors in Pat"
+  no_errors "$D/bravo.log" || fail "errors in Bravo"
+  # The other way round: Pat asks, plays while waiting, and Bravo says yes.
+  L="$D/pat2.log"
+  gd --quit-after 9000 -- "${C[@]}" --name=Pat --music-give=whistle --input-script="$ROOT/scripts/input/trade_music_ask.txt" --profile=tm-a >"$L" 2>&1 &
+  A=$!
+  wait_log "$L" "zone welcome: zone=hub" || fail "Pat did not get in again"
+  gd --quit-after 9000 -- "${C[@]}" --name=Bravo --bot --route= --trade-test --profile=tm-b >"$D/bravo2.log" 2>&1 &
+  B=$!
+  wait_log "$L" "\\[input\\] done" 300 || fail "the second input script did not finish"
+  wait "$A"
+  stop_client "$B"
+  local OUT OPEN
+  ASKED=$(line "\[trade\] asking Bravo")
+  OUT=$(line "\[music\] took out whistle")
+  AWAY=$(line "\[music\] put away whistle")
+  OPEN=$(line "\[trade\] window open with")
+  echo "   asked at line ${ASKED:-?}, playing ${OUT:-?}, away ${AWAY:-?}, window ${OPEN:-?}"
+  [ -n "$ASKED" ] && [ -n "$OUT" ] && [ -n "$AWAY" ] && [ -n "$OPEN" ] || fail "a step of the second part is missing"
+  [ "$ASKED" -lt "$OUT" ] && [ "$OUT" -lt "$AWAY" ] && [ "$AWAY" -lt "$OPEN" ] || fail "the steps are out of order"
+  grep -q "\[trade\] stopped" "$L" && fail "the trade stopped by itself"
+  no_errors "$L" || fail "errors in Pat (asking)"
+  no_errors "$D/bravo2.log" || fail "errors in Bravo (accepting)"
 }
 
 coins_of() { # profile: the coins in its character's save

@@ -35,6 +35,7 @@ Every row of the table in [ARCHITECTURE.md](ARCHITECTURE.md#authority-model):
 | World events | no: the schedule is the clock's; a running event's progress lasts as long as someone is there (its players keep their own share) |
 | Lantern Trial runs | no: a run ends when everybody leaves it |
 | Rooms of a Sounding dive | foes for a day, for a party that comes back after a restart; votes not |
+| Music: notes, the instrument in hand, the zone's beat | no: moments. (Tunes a player keeps are the character's) |
 | Crumbling ledges, pots, vents, tides, platforms | no: they reset by themselves or follow the clock |
 | Companions | no: part of the character's look |
 

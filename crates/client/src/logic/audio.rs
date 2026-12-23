@@ -20,10 +20,19 @@ pub enum Bus {
     Sfx,
     Ui,
     Ambience,
+    /// Other players' instruments (`nodes/music_voices.rs`).
+    Players,
 }
 
 impl Bus {
-    pub const ALL: [Bus; 5] = [Bus::Master, Bus::Music, Bus::Sfx, Bus::Ui, Bus::Ambience];
+    pub const ALL: [Bus; 6] = [
+        Bus::Master,
+        Bus::Music,
+        Bus::Sfx,
+        Bus::Ui,
+        Bus::Ambience,
+        Bus::Players,
+    ];
 
     pub const fn name(self) -> &'static str {
         match self {
@@ -32,6 +41,7 @@ impl Bus {
             Bus::Sfx => "SFX",
             Bus::Ui => "UI",
             Bus::Ambience => "Ambience",
+            Bus::Players => "Players' music",
         }
     }
 }
@@ -750,6 +760,8 @@ pub struct VolumeSettings {
     pub sfx: f32,
     pub ui: f32,
     pub ambience: f32,
+    /// Other players' instruments.
+    pub players: f32,
 }
 
 impl Default for VolumeSettings {
@@ -760,6 +772,7 @@ impl Default for VolumeSettings {
             sfx: 0.9,
             ui: 0.8,
             ambience: 0.7,
+            players: 0.8,
         }
     }
 }
@@ -772,6 +785,7 @@ impl VolumeSettings {
             Bus::Sfx => self.sfx,
             Bus::Ui => self.ui,
             Bus::Ambience => self.ambience,
+            Bus::Players => self.players,
         }
     }
 
@@ -787,6 +801,7 @@ impl VolumeSettings {
             Bus::Sfx => self.sfx = v,
             Bus::Ui => self.ui = v,
             Bus::Ambience => self.ambience = v,
+            Bus::Players => self.players = v,
         }
     }
 

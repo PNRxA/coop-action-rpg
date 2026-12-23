@@ -33,7 +33,7 @@
 //! "none" from a peer that knows our nonce can't come from a committed peer; a peer that never
 //! heard our nonce can't have committed either (it needed our `Prepared`), so it aborts too.
 //!
-//! **Settled by the server (v21).** In a world the server keeps, nobody has to wait for the
+//! **Settled by the server (v22).** In a world the server keeps, nobody has to wait for the
 //! other: each side hands its half to the server (`StoreOp::Trade`, docs/WORLD_STORE.md), which
 //! swaps both or gives each back its own. The two sides must choose the same way, and what a
 //! client knows of the server can differ from what the other knows. So the choice is part of

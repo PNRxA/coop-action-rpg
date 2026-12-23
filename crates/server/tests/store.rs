@@ -424,7 +424,7 @@ async fn goods_wait_for_an_absent_player_until_they_are_saved() {
     s.stop().await;
 }
 
-/// v22: a listing outlives its seller's visit and the server; who watches the market sees it
+/// v23: a listing outlives its seller's visit and the server; who watches the market sees it
 /// change, but nobody else's coins; the seller hears of a sale at once, or on coming back.
 #[tokio::test]
 async fn the_market_sells_for_a_seller_who_is_away() {
@@ -791,7 +791,7 @@ async fn a_hello_of_another_shape_still_gets_an_answer() {
     let s = Server::start(None).await;
     let (mut ws, _) = connect_async(format!("ws://{}", s.addr)).await.unwrap();
     let mut old = encode(&hello("Old", "w", Identity::default())).unwrap();
-    // (Without the v21 fields, and v20 as its version.)
+    // (Without the v22 fields, and an old number as its version.)
     old.truncate(old.len() - 3);
     old[1] = 20;
     ws.send(Message::Binary(old.into())).await.unwrap();

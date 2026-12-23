@@ -598,6 +598,8 @@ pub struct AppearanceRig {
     /// A look being composed in the background (`set_appearance_async`): its key and layers.
     pending: Option<(u64, Vec<LayerSpec>)>,
     clothes_only: bool,
+    /// An instrument in hand (`nodes/music_fx.rs`): it says which frame the body shows.
+    held: Option<super::music_fx::Held>,
 }
 
 #[godot_api]
@@ -679,6 +681,9 @@ impl AppearanceRig {
         let mut specs = render_layers(appearance);
         if self.clothes_only {
             specs.retain(|s| s.layer.worn());
+        }
+        if self.held.is_some() {
+            specs.retain(|s| s.layer != RenderLayer::Weapon);
         }
         specs
     }
@@ -818,6 +823,18 @@ impl AppearanceRig {
             let node: Gd<godot::classes::Node> = self.base().clone().upcast();
             super::fx::inherit_material(&node);
         }
+        // Under what is in the hands.
+        if self.held.is_some() {
+            let body = [&self.sprite, &self.glow];
+            let body: Vec<Gd<Sprite2D>> = body.into_iter().flatten().cloned().collect();
+            for (i, s) in body.iter().enumerate() {
+                self.base_mut().move_child(s, i as i32);
+            }
+            let skin = self.skin();
+            if let Some(h) = &mut self.held {
+                h.refresh(skin);
+            }
+        }
         self.apply_frame();
     }
 
@@ -841,6 +858,43 @@ impl AppearanceRig {
             self.anim_t = 0.0;
             self.apply_frame();
         }
+    }
+
+    /// Takes an instrument in hand, or puts it away. `step`: 0 at rest, else the how-manieth note
+    /// is being played.
+    /// (`look`: what the character wears; the weapon is put aside meanwhile.)
+    pub fn set_instrument(
+        &mut self,
+        inst: Option<crate::logic::music::Instrument>,
+        step: u32,
+        look: &Appearance,
+    ) {
+        let had = self.held.is_some();
+        let skin = self.skin();
+        let rig = self.base().clone().upcast::<Node2D>();
+        let changed = super::music_fx::hold(&rig, &mut self.held, inst, step, skin);
+        if had != self.held.is_some() {
+            // (Never composed on this thread: it may be somebody just coming into view.)
+            self.set_appearance_async(look);
+        }
+        if changed {
+            self.apply_frame();
+        }
+    }
+
+    fn skin(&self) -> Color {
+        let body = self.specs.iter().find(|s| s.layer == RenderLayer::Body);
+        body.map_or(Color::WHITE, |s| color(s.tint))
+    }
+
+    /// The frame of an instrument's pose, unless the body does something else.
+    fn held_frame(&self) -> Option<u32> {
+        if self.anim != AnimState::Idle {
+            return None;
+        }
+        let (row, frame) = self.held.as_ref()?.pose();
+        let a = self.sheet.get(row)?;
+        Some(a.row * self.sheet.columns + frame.min(a.frames.saturating_sub(1)))
     }
 
     pub fn set_facing(&mut self, facing: i8) {
@@ -895,8 +949,13 @@ impl AppearanceRig {
     }
 
     fn apply_frame(&mut self) {
+        let playing = self.anim == AnimState::Idle;
+        if let Some(h) = &mut self.held {
+            h.set_shown(playing);
+        }
         let frame = self
-            .aim_frame()
+            .held_frame()
+            .or_else(|| self.aim_frame())
             .unwrap_or_else(|| self.sheet.frame_index_named(self.row_name(), self.anim_t))
             as i32;
         if layered() && self.art_layers > 0 {

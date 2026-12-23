@@ -1026,6 +1026,9 @@ impl Game {
             self.close_station();
             self.close_pause();
             s.zone.close_overlay();
+            self.music_put_away(s, None);
+            // (Else it holds the keys until the next tick, and we would count as busy.)
+            s.social.music_hold = false;
             if let Some(why) = self.trade_busy(s) {
                 self.trade_stop(s, why);
                 return;

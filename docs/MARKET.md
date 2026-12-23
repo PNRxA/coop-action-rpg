@@ -2,7 +2,7 @@
 
 Two stations in the hub for the players of one world, both kept by the server
 ([WORLD_STORE.md](WORLD_STORE.md)): what is in them stays while its owner is away and when the server
-restarts. Protocol v22.
+restarts. Protocol v23.
 
 Code: `crates/protocol/src/market.rs` (what players are shown), `crates/server/src/store/market.rs`
 (whose is what), client `logic/market.rs` (prices, limits, filters), `nodes/game/market.rs` (screens,

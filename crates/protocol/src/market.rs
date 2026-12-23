@@ -1,4 +1,4 @@
-//! The market of a world its server keeps, and the friends' chest (protocol v22,
+//! The market of a world its server keeps, and the friends' chest (protocol v23,
 //! docs/MARKET.md). Everything that moves goods is a [`crate::StoreOp`] with the promises of
 //! `store.rs`; here is what the players are shown.
 

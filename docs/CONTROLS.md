@@ -23,6 +23,7 @@ Default bindings. Every binding can be changed in **Settings -> Controls**.
 | Trade with the player next to you | Up (when nothing else is in reach) | D-Up |
 | Trade window: coins by 100 | hold Ctrl with Left / Right | hold LT with D-pad Left / Right |
 | Pet your companion | stand still, Up (when nothing and nobody else is in reach) | D-Up |
+| Take out an instrument ([INSTRUMENTS.md](INSTRUMENTS.md#playing): its own keys) | N | emote wheel, then Y |
 | Call your companion | emote wheel -> Call companion | same |
 | Inventory | Tab or I | Back / Select |
 | World map | M | Right stick press |
@@ -44,7 +45,8 @@ device you are using.
   Page Up / Down, LB / RB) is fixed, and so are the face buttons that, with the ability
   modifier held, cast the bar (X / Y / B) and Hearthmend (A).
 - Keyboard has three slots per action, gamepad two.
-- Binding an input that another action already uses swaps the two.
+- Binding an input that another action already uses swaps the two. (Note keys and the keys of play are two
+  sets: they may share an input.)
 - Backspace clears a slot; reset one action or all of them.
 - Esc is reserved for the pause menu.
 - Button prompts show keys or gamepad buttons for the device used last, or a fixed style chosen

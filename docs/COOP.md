@@ -99,7 +99,8 @@ over it and mouse clicks reach it. Its hint line follows the device you used las
 Ask from the Party window or with Up next to them; the other player gets an invitation (a chime
 and a card for 20 s: Jump accept, Dash decline, or click). The card never holds anybody up: it
 takes keys only once they stand still with nothing pressed, and waits while they are down, in a
-fight, a trial, a menu or a dialogue. If you ask each other, the trade opens.
+fight, a trial, a menu or a dialogue, or playing an instrument (which is put away when a trade you
+asked for opens). If you ask each other, the trade opens.
 
 The window (`nodes/game/trade_window.rs`) has your bag on the left, both offers in the middle and
 the details of the row in focus on the right, for their goods too: stats, the difference to what
@@ -113,7 +114,7 @@ A bag that changes under an offer (a pickup lands on an offered stack, coins are
 again as it is now, and you are told. The trade ends when somebody goes down, a fight or a trial
 begins, or the two are more than twice the asking distance apart.
 
-**Settled by the server (v21).** In a world the server keeps
+**Settled by the server (v22).** In a world the server keeps
 ([WORLD_STORE.md](WORLD_STORE.md#custody)) nobody has to wait for the other player:
 
 1. A side that can use the server gets ready with `TradeStep::ReadyByServer { rev, peer_rev,
@@ -296,6 +297,11 @@ they edit, sign the guest book and admire it once a day (Kinship for both). The 
 open, party only (players who shared a zone with them this session) or closed. Details:
 [LODGINGS.md](LODGINGS.md).
 
+## Music (protocol v21)
+
+Players hear each other's instruments in time: a fixed quarter second late, or exactly a bar late to a
+beat the zone shares. Tunes can be recorded and given. [INSTRUMENTS.md](INSTRUMENTS.md#playing-together).
+
 ## Ranged weapons (protocol v18)
 
 `ShotLoosed` starts the same flight on every screen in the zone; only the shooter tests it against
@@ -390,7 +396,7 @@ in one zone.
   `world-event-solo` (each kind completed alone), `trade-crash` (no store), `trade-server` (a client dies
   before its half is sent, while it waits at the server, and with the goods just saved),
   `net-interest`, `coop-eight`,
-  `coop-input` (real keyboard, mouse and gamepad on the co-op screens), `coop-crowd`; plus the
+  `trade-music` (no note answers an invitation), `coop-input` (real keyboard, mouse and gamepad on the co-op screens), `coop-crowd`; plus the
   existing `boss-coop`, and for act 4 `boss3-coop` and `sounding-coop` (a third player drops
   into a running dive).
 - `--world-event=<kind>[@zone][:period[:duration]]` replaces the schedule (every client of a test

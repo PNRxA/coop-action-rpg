@@ -14,7 +14,7 @@ pub struct CoopSave {
     /// World events paid and the running one's contribution.
     pub events: super::world_events::EventSave,
     /// This character's id for servers that keep their worlds (random, made on its first join;
-    /// 0 = not yet). Added with protocol v21, like `custody`.
+    /// 0 = not yet). Added with protocol v22, like `custody`.
     pub id: u64,
     /// Goods in a server's custody on their way out of or into this save.
     pub custody: super::custody::Custody,

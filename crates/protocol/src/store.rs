@@ -1,4 +1,4 @@
-//! What a server that keeps its worlds says and hears about them (protocol v21,
+//! What a server that keeps its worlds says and hears about them (protocol v22,
 //! docs/WORLD_STORE.md): who a returning player is, and goods (items and coins) in the
 //! server's custody.
 //!
@@ -308,7 +308,7 @@ pub enum StoreOp {
     },
     /// Calls the sender's side of a trade off, unless it has happened.
     TradeCancel { trade: u64 },
-    // ---- The market (protocol v22, `market.rs`) ----
+    // ---- The market (protocol v23, `market.rs`) ----
     /// Puts `give` (one stack) up for `price` coins. It stays with the server until it is
     /// bought, taken back or its time is up.
     MarketList { price: u32 },

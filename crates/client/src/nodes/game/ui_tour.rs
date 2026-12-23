@@ -49,6 +49,13 @@ pub(crate) struct Fake {
     pub event: bool,
     /// Menus and windows show what they have online.
     pub online: bool,
+    /// The real music, coins and lodging (it is given stands for instruments) while the tour
+    /// shows made-up ones.
+    pub music: Option<(
+        crate::logic::music::MusicSave,
+        u32,
+        crate::logic::lodging::LodgingSave,
+    )>,
 }
 
 /// The account's cosmetics and companions and the character's style.
@@ -111,6 +118,7 @@ fn close_all(g: &mut Game) {
     g.dev_close();
     // (Closing a station saves the account: the real one.)
     companions_back(g);
+    music_back(g);
     g.close_menu();
     g.close_station();
     g.close_pause();
@@ -291,9 +299,148 @@ fn companions_made_up(g: &mut Game, some: bool) {
     g.character.appearance.style = style;
 }
 
-/// Made-up companions are shown: nothing may be saved now.
+/// Made-up companions or music are shown: nothing may be saved now.
 pub(crate) fn made_up_companions() -> bool {
-    fake(|f| f.companions.is_some())
+    fake(|f| f.companions.is_some() || f.music.is_some())
+}
+
+/// Made-up music: every instrument, most sheets, two tunes of our own, one given.
+fn music_made_up(g: &mut Game, coins: u32) {
+    use crate::logic::music::wire::Stroke;
+    use crate::logic::music::{Instrument, MusicSave, tunes};
+    let c = &g.character;
+    let real = (c.music.clone(), c.coins, c.lodging.clone());
+    fake(|f| {
+        f.music.get_or_insert(real);
+    });
+    let mut m = MusicSave::default();
+    for i in Instrument::ALL {
+        m.give(i);
+    }
+    for t in tunes::tunes().iter().filter(|t| t.id != "galewell_rope") {
+        m.give_sheet(&t.id);
+    }
+    m.learned.insert("mossgate_step".into());
+    let mut play = |by: &str, inst, secs: f64| {
+        let k = |at, on| Stroke { at, note: 4, on };
+        m.keep(by, inst, &[k(0.0, true), k(1.0, false), k(secs, true)]);
+    };
+    play("Tamsin-the-Bold", Instrument::Bellows, 31.0);
+    play("Wanderer", Instrument::Lute, 12.0);
+    play("Wanderer", Instrument::Whistle, 38.0);
+    let given = m.own.remove(0);
+    m.receive(given);
+    g.character.music = m;
+    g.character.coins = coins;
+}
+
+const FRIEND: coop_protocol::PlayerId = coop_protocol::PlayerId(9_002);
+
+/// A made-up player beside us.
+fn music_friend(g: &Game, s: &mut super::Session) -> coop_protocol::PlayerId {
+    use crate::logic::math::V2;
+    let mut r = crate::nodes::remote_player::RemotePlayer::new_alloc();
+    s.world_root.add_child(&r);
+    let look = g.character.effective_appearance();
+    r.bind_mut().setup("Tamsin-the-Bold", &look);
+    let feet = s.player.bind().feet() + V2::new(28.0, 0.0);
+    let state = coop_protocol::PlayerState {
+        pos: feet.arr(),
+        facing: -1,
+        hp: 74,
+        max_hp: 90,
+        ..Default::default()
+    };
+    let now = crate::nodes::now_secs();
+    r.bind_mut().push_state(now, state);
+    r.bind_mut().update(now + 0.2, 0.0);
+    s.remotes.insert(FRIEND, r);
+    FRIEND
+}
+
+/// The real music again, the made-up one put away.
+fn music_back(g: &mut Game) {
+    if fake(|f| f.music.is_none()) {
+        return;
+    }
+    with_session(g, |g, s| {
+        if let Some(mut b) = s.music.book.take() {
+            b.free();
+        }
+        g.music_put_away(s, None);
+        s.music.others.clear();
+        s.music.beat = Default::default();
+        if let Some(mut r) = s.remotes.remove(&FRIEND) {
+            r.queue_free();
+        }
+    });
+    if let Some((music, coins, lodging)) = fake(|f| f.music.take()) {
+        let c = &mut g.character;
+        (c.music, c.coins, c.lodging) = (music, coins, lodging);
+    }
+}
+
+/// `inst` in hand, everything owned. `friend`: somebody beside us plays the fiddle.
+fn music_play(g: &mut Game, inst: crate::logic::music::Instrument, full: bool, friend: bool) {
+    close_all(g);
+    music_made_up(g, 300);
+    g.character.music.full = full;
+    with_session(g, |g, s| {
+        g.music_take_out(s, inst);
+        if friend {
+            use coop_protocol::MusicMsg;
+            let id = music_friend(g, s);
+            g.music_on_event(s, id, MusicMsg::Hold { instrument: 3 });
+            g.music_set_beat(s, 2);
+            g.music_on_event(s, id, MusicMsg::Tune { tune: 7, bar: 1 });
+        }
+    });
+}
+
+/// Presses a note key (`note_N` / `note_pad_N`) of the device the prompts are for.
+fn music_press(actions: &[&str]) {
+    use crate::logic::bindings::Bind;
+    use godot::classes::{Input, InputEvent, InputEventJoypadButton, InputEventKey};
+    use godot::global::{JoyButton, Key};
+    for a in actions {
+        let ev: Gd<InputEvent> = match crate::nodes::prefs::prompt_bind(a) {
+            Some(Bind::Key { code }) => {
+                let mut k = InputEventKey::new_gd();
+                k.set_physical_keycode(Key::from_ord(code as i32));
+                k.set_pressed(true);
+                k.upcast()
+            }
+            Some(Bind::Button { index }) => {
+                let mut b = InputEventJoypadButton::new_gd();
+                b.set_button_index(JoyButton::from_ord(i32::from(index)));
+                b.set_pressed(true);
+                b.upcast()
+            }
+            _ => continue,
+        };
+        Input::singleton().parse_input_event(&ev);
+    }
+}
+
+/// Opens the sheet of `tune` on the strip, the first `played` notes already played.
+fn music_guide(g: &mut Game, tune: &str, played: usize) {
+    with_session(g, |g, s| {
+        let Some(t) = crate::logic::music::tunes::by_id(tune) else {
+            return;
+        };
+        g.music_start_tune(s, t);
+        let inst = s.music.playing();
+        if let (Some(gd), Some(inst)) = (&mut s.music.guide, inst) {
+            for i in 0..played {
+                gd.press(inst, t.note(i).note);
+            }
+        }
+    });
+}
+
+fn music_page(g: &mut Game, page: super::music_book::Page, row: usize, give: bool) {
+    music_play(g, crate::logic::music::Instrument::Lute, false, true);
+    with_session(g, |g, s| g.music_book_tour(s, page, row, give));
 }
 
 fn companions_back(g: &mut Game) {
@@ -361,6 +508,7 @@ fn needs(name: &str) -> &'static [&'static str] {
         "front_new_look" => &["front_new_name"],
         n if n.starts_with("front_") || n == "settings_audio" => &[],
         n if n.starts_with("settings_") => &["settings_audio"],
+        n if n.starts_with("music_") => &["hud_hub", "music_done"],
         "hud_dialogue_toast" => &["hud_hub", "hud_dialogue"],
         n if n.starts_with("menu_companions") => &["hud_hub"],
         "hud_dialogue_long" | "hud_dialogue_choices" => &["hud_hub", "hud_dialogue"],
@@ -414,6 +562,8 @@ fn world_page(g: &mut Game, state: StoreState, last: bool) {
 }
 
 fn steps() -> Vec<Step> {
+    use super::music_book::Page;
+    use crate::logic::music::Instrument;
     vec![
         // -- front end --------------------------------------------------------------------
         ("front_title", 40, |g| g.show_title()),
@@ -477,6 +627,10 @@ fn steps() -> Vec<Step> {
         }),
         ("settings_controls", 20, |g| {
             g.settings_open_tab(super::settings::SettingsTab::Controls)
+        }),
+        ("settings_controls_music", 20, |g| {
+            let key = "bind:note_1:Keyboard:0";
+            g.settings_tour_at(super::settings::SettingsTab::Controls, key);
         }),
         ("settings_graphics", 20, |g| {
             g.settings_open_tab(super::settings::SettingsTab::Graphics)
@@ -1103,6 +1257,92 @@ fn steps() -> Vec<Step> {
             close_all(g);
             unwield(g);
         }),
+        // Instruments: the strip with keys down in both scales, a drum, with company; following a
+        // tune; the tune book's pages; Jory's shelf.
+        ("music_strip", 40, |g| {
+            music_play(g, Instrument::Lute, false, false);
+            music_press(&["note_6", "note_pad_3"]);
+        }),
+        ("music_strip_full", 40, |g| {
+            music_play(g, Instrument::Whistle, true, false);
+            with_session(g, |g, s| {
+                g.music_set_beat(s, 2);
+                g.music_toggle_record(s);
+            });
+            music_press(&["note_11", "note_pad_5"]);
+        }),
+        ("music_strip_drum", 40, |g| {
+            music_play(g, Instrument::Drum, false, false);
+            music_press(&["note_20", "note_pad_6"]);
+        }),
+        ("music_strip_join", 40, |g| {
+            music_play(g, Instrument::Bellows, false, true);
+        }),
+        ("music_strip_guide", 60, |g| {
+            music_play(g, Instrument::Fiddle, false, false);
+            music_guide(g, "pells_last_price", 5);
+        }),
+        // To the beat, a bar and more after it began.
+        ("music_strip_guide_beat", 420, |g| {
+            music_play(g, Instrument::Lute, true, true);
+            music_guide(g, "glimmer_hall_both_ways", 0);
+        }),
+        ("music_strip_guide_wait", 60, |g| {
+            music_play(g, Instrument::Bars, false, false);
+            with_session(g, |g, s| g.music_set_beat(s, 1));
+            music_guide(g, "slack_before_the_turn", 0);
+        }),
+        ("music_strip_guide_drum", 60, |g| {
+            music_play(g, Instrument::Drum, false, false);
+            music_guide(g, "brans_second_hammer", 3);
+        }),
+        // The longest messages beside the strip.
+        ("music_strip_feed", 60, |g| {
+            music_play(g, Instrument::Whistle, true, false);
+            with_session(g, |_, s| {
+                for _ in 0..3 {
+                    s.toast("Tamsin-the-Bold gives you a tune: Slow Lantern (in your tune book)");
+                }
+            });
+            music_guide(g, "pells_last_price", 12);
+        }),
+        ("music_book_instruments", 20, |g| {
+            music_page(g, Page::Instruments, 2, false)
+        }),
+        // Nothing owned but the drum: where the others are.
+        ("music_book_instruments_few", 20, |g| {
+            music_page(g, Page::Instruments, 0, false);
+            with_session(g, |g, s| {
+                g.character.music = Default::default();
+                g.character.music.give(Instrument::Drum);
+                g.music_book_tour(s, Page::Instruments, 4, false);
+            });
+        }),
+        ("music_book_sheets", 20, |g| {
+            music_page(g, Page::Sheets, 2, false)
+        }),
+        ("music_book_sheets_missing", 20, |g| {
+            music_page(g, Page::Sheets, 5, false)
+        }),
+        ("music_book_own", 20, |g| music_page(g, Page::Own, 1, false)),
+        ("music_book_own_given", 20, |g| {
+            music_page(g, Page::Own, 0, false)
+        }),
+        ("music_book_give", 20, |g| music_page(g, Page::Own, 1, true)),
+        ("music_book_players", 20, |g| {
+            music_page(g, Page::Players, 0, false)
+        }),
+        ("music_book_players_mute", 20, |g| {
+            music_page(g, Page::Players, 4, false)
+        }),
+        ("music_shelf", 20, |g| {
+            close_all(g);
+            music_made_up(g, 300);
+            g.character.music = Default::default();
+            g.character.music.give(Instrument::Drum);
+            with_session(g, |g, s| g.music_book_tour(s, Page::Shelf, 2, false));
+        }),
+        ("music_done", 10, close_all),
         // Lodgings (last: it travels into the room): the hub door, Bram's cart, the room, its
         // ledger, edit mode, the trophies, the guest book and signing it.
         ("lodge_door", 30, |g| {
@@ -1275,6 +1515,13 @@ impl Game {
         if let Some(name) = t.pending.take() {
             let root = self.base().get_tree().get_root().upcast::<Node>();
             t.issues += crate::nodes::ui_check::check_and_log(root, name);
+            if name.starts_with("music_strip") {
+                let drawn = self.session.as_ref().map(|s| s.music.strip_issues());
+                for i in drawn.into_iter().flatten() {
+                    godot_print!("[ui-check] {name}: strip: {i}");
+                    t.issues += 1;
+                }
+            }
             if name.starts_with("hud_hint") {
                 for i in crate::nodes::display::tip_issues() {
                     godot_print!("[ui-check] {name}: place {i}");

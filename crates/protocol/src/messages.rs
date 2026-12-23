@@ -521,6 +521,63 @@ pub enum GameEvent {
     Companion {
         act: u8,
     },
+    // ---- Instruments (protocol v21). Append new variants below; never reorder. ----
+    /// Playing music (`docs/INSTRUMENTS.md`). With `to` it is delivered to that player alone, in
+    /// any zone (a tune given); without, to the sender's zone. The relay looks at nothing else.
+    Music {
+        to: Option<PlayerId>,
+        msg: MusicMsg,
+    },
+}
+
+/// Most notes one [`MusicMsg::Notes`] carries.
+pub const MUSIC_MAX_NOTES: usize = 32;
+/// Most presses and releases of a tune given away.
+pub const MUSIC_MAX_TUNE: usize = 400;
+
+/// What musicians tell each other (`GameEvent::Music`). Append only.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub enum MusicMsg {
+    /// The instrument in the sender's hands (client-side number; 0: put away, every note ends).
+    /// Said on every change, and again when someone comes into the zone.
+    Hold { instrument: u8 },
+    /// What the sender played since the last batch (at most every 80 ms). `at`: the low 32 bits
+    /// of the server's clock (ms) when this was sent. `beat`: the tempo it was played to
+    /// (0 = none): then everyone hears it exactly one bar later, else after a short fixed delay.
+    Notes {
+        at: u32,
+        beat: u8,
+        notes: Vec<MusicNote>,
+    },
+    /// The zone's beat as the sender knows it: tempo (0 = off), when it was set (as `at`) and by
+    /// whom. The newest wins.
+    Beat { tempo: u8, set: u32, by: PlayerId },
+    /// The written tune the sender plays to the beat (client-side number; 0 = none any more) and
+    /// the bar it began at (counted from the server clock's zero at that tempo), so others can
+    /// join in at the same place.
+    Tune { tune: u16, bar: u32 },
+    /// A tune of the sender's own, for `to` to keep.
+    Give(MusicTune),
+}
+
+/// One press or release.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct MusicNote {
+    /// Milliseconds before the batch was sent.
+    pub ago: u8,
+    /// Semitones above the instrument's lowest note (a drum: its stroke); bit 7: released.
+    pub key: u8,
+}
+
+/// A recorded tune.
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
+pub struct MusicTune {
+    pub name: String,
+    /// Who made it.
+    pub by: String,
+    pub instrument: u8,
+    /// (Hundredths of a second from its start, key as in [`MusicNote`]).
+    pub notes: Vec<(u16, u8)>,
 }
 
 /// Most furnishings a layout carries (`LodgingLayout::items`); receivers drop the rest.
@@ -665,7 +722,7 @@ pub enum TradeStep {
         state: u8,
         reply: bool,
     },
-    // ---- Protocol v21: trades settled by a server that keeps the world. Append below. ----
+    // ---- Protocol v22: trades settled by a server that keeps the world. Append below. ----
     /// `Ready`, and more: the sender can hand its half to the server (`StoreOp::Trade`). When
     /// both sides' last word for the agreed offers is this one, both do, and the two `nonce`s
     /// (new with every message) make the trade's number. Otherwise `Prepared` / `Sync` it is.
@@ -711,7 +768,7 @@ pub struct PartyMember {
     pub name: String,
     /// Normalised zone id (`""` until the client sent its first `SetZone`).
     pub zone: String,
-    // ---- Protocol v21: stored worlds ----
+    // ---- Protocol v22: stored worlds ----
     /// Who they are across visits ([`PublicId::NONE`]: a client that sent no key).
     pub who: PublicId,
 }
@@ -736,7 +793,7 @@ pub struct ZoneWelcome {
     /// authority continues from it (the dead stay dead until someone rests; an enemy with a
     /// finite countdown in `EnemyAi::t` had it running meanwhile).
     pub empty_secs: f32,
-    // ---- Protocol v21: stored worlds ----
+    // ---- Protocol v22: stored worlds ----
     /// A random number of this zone's current population: new when the zone is first visited
     /// and when a rest renews it while empty, else the same for everyone and across restarts.
     /// Whatever a client rolls for the zone's foes (elites, rare ones) starts from it.
@@ -761,7 +818,7 @@ pub struct Welcome {
     /// rotations (shop stock, bounties) from it, so a party agrees on "today" whatever their
     /// own clocks and time zones say.
     pub server_time: u64,
-    // ---- Protocol v21: stored worlds ----
+    // ---- Protocol v22: stored worlds ----
     /// Whether the server keeps this world.
     pub store: StoreInfo,
     /// Who you are in this world, to everybody else.
@@ -774,7 +831,7 @@ pub enum RejectReason {
         server: u16,
     },
     NotJoined,
-    // ---- Protocol v21 ----
+    // ---- Protocol v22 ----
     /// The world has a password: none was given, or another one (`given`).
     Password {
         given: bool,
@@ -790,7 +847,7 @@ pub enum ClientMsg {
         name: String,
         world: String,
         appearance: Appearance,
-        // ---- Protocol v21 ----
+        // ---- Protocol v22 ----
         who: Identity,
     },
     /// Own character snapshot (latest-wins).
@@ -807,7 +864,10 @@ pub enum ClientMsg {
     /// Move to another zone of the same world on this connection (in-place; no reconnect).
     /// Answered with `ServerMsg::ZoneWelcome`. Clients start in zone `""`.
     SetZone { zone: String },
-    // ---- Protocol v21: stored worlds (`store.rs`, docs/WORLD_STORE.md) ----
+    // ---- Protocol v21 ----
+    /// Asks for the server's clock (`ServerMsg::Clock`); `sent` comes back untouched.
+    Clock { sent: f64 },
+    // ---- Protocol v22: stored worlds (`store.rs`, docs/WORLD_STORE.md) ----
     /// Hand goods to the server, take or move them. Answered with `ServerMsg::StoreAnswer` once
     /// it is on the server's disk; not at all while the world isn't kept (ask again later).
     Store(StoreReq),
@@ -831,7 +891,7 @@ pub enum ClientMsg {
     AskWorld,
     /// The answer to `ServerMsg::Prove`, right after the `Hello`.
     Proof(Proof),
-    // ---- Protocol v22: the market and the chest (`market.rs`) ----
+    // ---- Protocol v23: the market and the chest (`market.rs`) ----
     /// Look at the market: answered with `ServerMsg::Market` now and, with `watch`, on every
     /// change until the next `MarketLook` without.
     MarketLook { watch: bool },
@@ -884,7 +944,13 @@ pub enum ServerMsg {
     Bundle {
         frames: Vec<Vec<u8>>,
     },
-    // ---- Protocol v21: stored worlds (`store.rs`, docs/WORLD_STORE.md) ----
+    // ---- Protocol v21 ----
+    /// Answer to `ClientMsg::Clock`: the server's clock (Unix milliseconds) when it answered.
+    Clock {
+        sent: f64,
+        server_ms: u64,
+    },
+    // ---- Protocol v22: stored worlds (`store.rs`, docs/WORLD_STORE.md) ----
     /// The final answer to the request `id`.
     StoreAnswer {
         id: u64,
@@ -920,7 +986,7 @@ pub enum ServerMsg {
     Prove {
         nonce: [u8; 32],
     },
-    // ---- Protocol v22: the market and the chest (`market.rs`) ----
+    // ---- Protocol v23: the market and the chest (`market.rs`) ----
     Market(MarketView),
     /// Something of yours was sold, or (on joining) had been sold while you were away.
     MarketNews(MarketNews),
