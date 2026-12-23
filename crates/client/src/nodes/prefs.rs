@@ -913,6 +913,48 @@ fn bind_of(ev: &Gd<InputEvent>, device: Device) -> Option<Bind> {
     }
 }
 
+/// The input of an event and whether it went down (`None`: echoes, the mouse, a stick between).
+/// A stick or trigger is down past its first mark and up under the second.
+pub fn bind_event(ev: &Gd<InputEvent>) -> Option<(Bind, bool)> {
+    if let Ok(m) = ev.clone().try_cast::<InputEventJoypadMotion>() {
+        let (axis, v) = (m.get_axis().ord() as u8, m.get_axis_value());
+        return match v.abs() {
+            a if a > 0.5 => Some((Bind::axis(axis, v > 0.0), true)),
+            a if a < 0.35 => Some((Bind::axis(axis, true), false)),
+            _ => None,
+        };
+    }
+    if let Some(b) = bind_of(ev, Device::Keyboard).or_else(|| bind_of(ev, Device::Gamepad)) {
+        return Some((b, true));
+    }
+    if ev.is_pressed() {
+        return None;
+    }
+    if let Ok(k) = ev.clone().try_cast::<InputEventKey>() {
+        return Some((Bind::key(k.get_physical_keycode().ord() as u32), false));
+    }
+    let b = ev.clone().try_cast::<InputEventJoypadButton>().ok()?;
+    Some((Bind::button(b.get_button_index().ord() as u8), false))
+}
+
+/// Every input of the actions that count with an instrument in hand.
+pub fn music_binds() -> Vec<(Bind, &'static str)> {
+    use crate::logic::bindings::{Set, set_of};
+    with(|s| {
+        ACTIONS
+            .iter()
+            .filter(|a| set_of(a.id) == Set::Music)
+            .filter_map(|a| s.controls.get(a.id).map(|b| (a.id, b)))
+            .flat_map(|(id, b)| b.all().map(move |x| (x, id)))
+            .collect()
+    })
+}
+
+/// Settings -> Audio: other players' instruments, the pulse of the beat, who is muted.
+pub fn music<R>(f: impl FnOnce(&crate::logic::prefs::MusicPrefs) -> R) -> R {
+    with(|s| f(&s.music))
+}
+
 /// The device an event comes from (`None`: mouse motion, a stick at rest).
 fn device_of(ev: &Gd<InputEvent>) -> Option<Device> {
     if ev.clone().try_cast::<InputEventKey>().is_ok()

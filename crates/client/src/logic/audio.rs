@@ -22,16 +22,19 @@ pub enum Bus {
     Ambience,
     /// Dangers and calls for help (`logic/sounds.rs` says which).
     Warnings,
+    /// Other players' instruments (`nodes/music_voices.rs`).
+    Players,
 }
 
 impl Bus {
-    pub const ALL: [Bus; 6] = [
+    pub const ALL: [Bus; 7] = [
         Bus::Master,
         Bus::Music,
         Bus::Sfx,
         Bus::Warnings,
         Bus::Ui,
         Bus::Ambience,
+        Bus::Players,
     ];
 
     pub const fn name(self) -> &'static str {
@@ -42,6 +45,7 @@ impl Bus {
             Bus::Ui => "UI",
             Bus::Ambience => "Ambience",
             Bus::Warnings => "Warnings",
+            Bus::Players => "Players' music",
         }
     }
 }
@@ -774,6 +778,8 @@ pub struct VolumeSettings {
     pub ambience: f32,
     /// Files from before it: as loud as the effects were (where these sounds came from).
     pub warnings: f32,
+    /// Other players' instruments.
+    pub players: f32,
 }
 
 impl Default for VolumeSettings {
@@ -785,6 +791,7 @@ impl Default for VolumeSettings {
             ui: 0.8,
             ambience: 0.7,
             warnings: 0.9,
+            players: 0.8,
         }
     }
 }
@@ -798,6 +805,7 @@ impl VolumeSettings {
             Bus::Ui => self.ui,
             Bus::Ambience => self.ambience,
             Bus::Warnings => self.warnings,
+            Bus::Players => self.players,
         }
     }
 
@@ -814,6 +822,7 @@ impl VolumeSettings {
             Bus::Ui => self.ui = v,
             Bus::Ambience => self.ambience = v,
             Bus::Warnings => self.warnings = v,
+            Bus::Players => self.players = v,
         }
     }
 

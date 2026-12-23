@@ -1466,6 +1466,41 @@ mod tests {
         assert!(bad.is_empty(), "soft locks:\n{}", bad.join("\n"));
     }
 
+    /// Every sheet of music that lies about can be walked up to by a new character: its tile is one
+    /// to stand in, with nothing else in it or next to it (one Up, one thing).
+    #[test]
+    fn found_sheets_are_reachable() {
+        use crate::logic::music::catalog::{Source, sources};
+        let (w, reached) = world();
+        let mut found = 0;
+        for (id, src) in &sources().sheets {
+            let Source::Found { zone, x, y } = src else {
+                continue;
+            };
+            found += 1;
+            let z = w.zone(zone).unwrap_or_else(|| panic!("{id}: no {zone}"));
+            assert!(
+                reached
+                    .get(zone)
+                    .is_some_and(|r| r.spots.contains(&(*x, *y))),
+                "{id}: ({x},{y}) in {zone} can't be stood in"
+            );
+            for o in &z.objects {
+                assert!(
+                    o.cell.1 != *y || (o.cell.0 - x).abs() > 1,
+                    "{id}: on top of {}",
+                    o.id
+                );
+            }
+            let at = V2::new((*x as f32 + 0.5) * TILE, (*y + 1) as f32 * TILE);
+            let ins = z.exits.iter().map(|e| e.arrival).chain([z.spawn]);
+            for p in ins {
+                assert!((p - at).length() > 2.0 * TILE, "{id}: where players arrive");
+            }
+        }
+        assert!(found >= 4, "{found} sheets to find");
+    }
+
     /// No room gate waits for a foe on its far side: from one of the zone's entries, with the
     /// gate still shut, a player gets to the gate and to everything it counts (or the gate is
     /// latched, with its foes beyond it).

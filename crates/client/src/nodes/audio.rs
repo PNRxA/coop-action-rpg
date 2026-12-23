@@ -36,6 +36,8 @@ use crate::logic::tuning::MusicTuning;
 pub const SETTINGS_PATH: &str = "user://settings.json";
 /// Name of the effect of the mono option.
 const MONO: &str = "mono";
+/// How far the game's music steps back while players play (it is in other keys).
+const DUCK_DB: f32 = -30.0;
 const POOL_2D: usize = 32;
 const POOL_FLAT: usize = 24;
 
@@ -113,6 +115,12 @@ pub fn volumes() -> VolumeSettings {
     with(|d| d.volumes.clone()).unwrap_or_default()
 }
 
+/// Somebody plays an instrument here: the game's own music steps back (eased) until then
+/// (`now_secs`; a pause doesn't stop this clock).
+pub fn duck_music(until: f64) {
+    with(|d| d.duck = until);
+}
+
 /// Sets a bus volume (linear 0..1), applies it and persists the settings.
 pub fn set_volume(bus: Bus, v: f32) {
     with(|d| {
@@ -175,6 +183,9 @@ pub struct AudioDirector {
     music_name: Option<&'static str>,
     listener: V2,
     mono: bool,
+    /// Players make the music until then, and how far the game's own has stepped back (0..1).
+    duck: f64,
+    ducked: f32,
     volumes: VolumeSettings,
     played: BTreeMap<String, u32>,
     culled: u32,
@@ -238,6 +249,7 @@ impl INode for AudioDirector {
         self.follow_mono();
         self.update_music(delta as f32);
         self.update_ambience(delta as f32);
+        self.update_duck(delta as f32);
     }
 }
 
@@ -414,7 +426,13 @@ impl AudioDirector {
         for bus in Bus::ALL {
             let idx = server.get_bus_index(bus.name());
             if idx >= 0 {
-                server.set_bus_volume_db(idx, linear_to_db(self.volumes.get(bus)));
+                let own = linear_to_db(self.volumes.get(bus));
+                let back = if bus == Bus::Music {
+                    DUCK_DB * self.ducked
+                } else {
+                    0.0
+                };
+                server.set_bus_volume_db(idx, (own + back).max(-80.0));
             }
         }
     }
@@ -449,6 +467,21 @@ impl AudioDirector {
 
     fn panning(&self) -> f32 {
         mono_mix(self.mono).1
+    }
+
+    fn update_duck(&mut self, dt: f32) {
+        // Away within a second, back slowly: a short rest in the playing shouldn't bring it up.
+        let (goal, secs) = if now_secs() < self.duck {
+            (1.0, 0.8)
+        } else {
+            (0.0, 4.0)
+        };
+        if self.ducked == goal {
+            return;
+        }
+        let step = dt / secs;
+        self.ducked += (goal - self.ducked).clamp(-step, step);
+        self.apply_volumes();
     }
 
     fn stats_line(&self) -> String {

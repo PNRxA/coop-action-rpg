@@ -360,6 +360,18 @@
      }
     },
     {
+     "when": {
+      "ready": "nobody_came_back"
+     },
+     "start": "odile_whistle_done"
+    },
+    {
+     "when": {
+      "ready": "three_tunes"
+     },
+     "start": "odile_tunes_done"
+    },
+    {
      "start": "odile_greet"
     }
    ]
@@ -987,6 +999,12 @@
       "ready": "line_and_sinker"
      },
      "start": "nell_boots_done"
+    },
+    {
+     "when": {
+      "ready": "a_smaller_bellows"
+     },
+     "start": "nell_bellows_done"
     },
     {
      "start": "nell_greet"

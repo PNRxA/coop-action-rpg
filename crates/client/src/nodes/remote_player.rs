@@ -273,6 +273,17 @@ impl RemotePlayer {
         self.apply_style();
     }
 
+    /// An instrument in hand (`game/music.rs`).
+    pub fn set_instrument(&mut self, inst: Option<crate::logic::music::Instrument>, step: u32) {
+        if let Some(rig) = &mut self.rig {
+            rig.bind_mut().set_instrument(inst, step, &self.appearance);
+        }
+    }
+
+    pub fn facing(&self) -> i8 {
+        self.last.map_or(1, |s| s.facing)
+    }
+
     pub fn flash(&mut self, secs: f32) {
         self.flash_t = self.flash_t.max(secs);
     }

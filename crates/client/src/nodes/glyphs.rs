@@ -67,7 +67,7 @@ pub fn keycap(text: &str) -> Gd<Control> {
 pub fn action_glyph(action: &str) -> Gd<Control> {
     match prefs::prompt_how(action) {
         Prompt::Press(b) => glyph(b),
-        Prompt::Hold(a, b) | Prompt::ViaMap(a, b) => pair(a, b),
+        Prompt::Hold(a, b) | Prompt::ViaMap(a, b) | Prompt::ViaWheel(a, b) => pair(a, b),
         // (The right stick's own picture.)
         Prompt::RightStick => glyph(Bind::axis(2, true)),
         Prompt::None => keycap("-"),

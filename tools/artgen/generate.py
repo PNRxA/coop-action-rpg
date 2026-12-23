@@ -19,7 +19,7 @@ ROOT = os.path.abspath(os.path.join(HERE, "..", ".."))
 OUT = os.path.join(ROOT, "godot", "assets")
 
 STEPS = ("characters", "enemies", "tiles", "backgrounds", "vfx", "ui", "frontend_art", "props", "font",
-         "lighting_art", "npc_art", "cos_catalog", "ui_kit", "lodgings_art")
+         "lighting_art", "npc_art", "cos_catalog", "ui_kit", "lodgings_art", "instruments_art")
 # Steps that read what another step wrote: the catalogue's thumbnails use the character sheets.
 NEEDS = {"cos_catalog": ("characters",)}
 
