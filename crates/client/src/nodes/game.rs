@@ -1754,10 +1754,15 @@ impl Game {
                 }
             }
             GameEvent::EntityDied {
-                entity, xp, pos, ..
+                entity,
+                xp,
+                pos,
+                kind,
+                ..
             } => {
                 self.enc_kill_rewards(s, entity, xp, V2::from_arr(pos));
             }
+                self.rare_fell(s, entity, kind);
             GameEvent::LootFound { name, .. } => {
                 let who = s.remote_name(from);
                 s.toast(format!("{who} found {name}"));

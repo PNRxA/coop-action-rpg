@@ -448,6 +448,7 @@ mod tests {
                 pos: [0.0, 0.0],
                 xp: 10,
                 seed: 42,
+                kind: 80,
             },
         });
         roundtrip(ServerMsg::AuthorityChanged {

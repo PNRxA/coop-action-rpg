@@ -184,6 +184,8 @@ pub enum GameEvent {
         xp: u32,
         /// Seed so effects/loot tables can be deterministic per kill if desired.
         seed: u32,
+        /// What it was: it may have become another kind out of the recipient's sight.
+        kind: u16,
     },
     /// Cosmetic: a player picked up loot (for a toast/VFX on other screens).
     LootFound {

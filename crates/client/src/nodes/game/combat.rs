@@ -1526,7 +1526,7 @@ impl Game {
         };
         let (result, damage) = e.bind_mut().take_hit(damage, knock, shooter);
         let events = e.bind_mut().take_events();
-        let (hp, max_hp, feet, center, color, xp, kind) = {
+        let (hp, max_hp, feet, center, color, xp, kind, kind_no) = {
             let e = e.bind();
             (
                 e.hp(),
@@ -1537,6 +1537,7 @@ impl Game {
                 e.xp(),
                 e.kind_key(),
             )
+                e.kind(),
         };
         let applied = result != HitResult::Ignored;
         let killed = result == HitResult::Killed;
@@ -1592,6 +1593,7 @@ impl Game {
                 xp,
                 seed,
             }));
+                kind: kind_no,
             self.enc_on_kill(s, eid);
             self.enc_kill_rewards(s, eid, xp, feet);
         }
