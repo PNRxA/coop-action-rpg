@@ -580,5 +580,7 @@ the catalogue and all sizes; `python tools/artgen/lodgings_art.py --sheet OUT.pn
 
 ## Licensing
 
+The repository is under the [MIT licence](../LICENSE), except the sounds and music in `godot/assets/audio/`, which it does not cover.
+
 Only commit assets we have the rights to ship (generated in-house, or permissive licences such as
 CC0/OFL with attribution recorded in `godot/assets/CREDITS.md`).
