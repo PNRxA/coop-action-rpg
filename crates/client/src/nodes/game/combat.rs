@@ -979,7 +979,7 @@ impl Game {
                     let feet = s.enemies[&id].bind().feet();
                     // Its next death is a new kill.
                     s.combat.rewarded.remove(&id);
-                    self.challenges_unmark(Some(id));
+                    self.forget_hits(s, Some(id));
                     self.enc_on_respawn(s, id);
                     audio::play_at(ev::ENEMY_SPAWNED, feet);
                     s.combat.fx.bind_mut().enemy_spawn(feet);
@@ -1011,7 +1011,7 @@ impl Game {
             let t = e.bind_mut().apply_state(now, st);
             let feet = e.bind().feet();
             if t.respawned {
-                self.challenges_unmark(Some(st.id));
+                self.forget_hits(s, Some(st.id));
                 audio::play_at(ev::ENEMY_SPAWNED, feet);
                 s.combat.fx.bind_mut().enemy_spawn(feet);
             }
@@ -1764,6 +1764,16 @@ impl Game {
         if left_world {
             audio::play(ev::LEFT);
         }
+    }
+
+    /// A foe came back to life (`None`: another zone, whose foes have the same numbers): who hit it
+    /// before, and how, has no part in its next death. All that is kept of our hits goes here.
+    pub(super) fn forget_hits(&mut self, s: &mut Session, eid: Option<EntityId>) {
+        match eid {
+            Some(e) => s.skills.trainer.foe_returned(e.0),
+            None => s.skills.trainer.zone_changed(),
+        }
+        self.challenges_unmark(eid);
     }
 
     pub(super) fn combat_on_player_joined(&mut self, s: &mut Session) {

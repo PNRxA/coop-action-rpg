@@ -33,6 +33,8 @@ Code: rules `crates/client/src/logic/lodging/` (pure, unit-tested: `catalog.rs`,
   (open / party only / closed), *Guest book* (read, clear), *Trophies*.
 - **The ledger (visitor)**: *Sign the guest book* (type a note, or pick one of five ready-made
   ones with a gamepad), *Admire the room* (once a day), *Trophies*.
+  In a kept world a note always goes by way of the server, so one signed for an owner whose
+  connection has silently died is there when they come back.
 - A visitor can also emote, inspect the owner and other visitors as anywhere, sit, read the
   trophies, look closer at racks (what they hold), save the mannequin's outfit to their
   wishlist, use the mirror, and play an instrument on its stand if they own one like it.

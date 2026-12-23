@@ -33,6 +33,9 @@ const REST: f64 = 0.7;
 /// The clock is asked this often until it is known well, then now and then.
 const ASK_FAST: f32 = 0.2;
 const ASK_SLOW: f32 = 5.0;
+/// ...and this often while somebody here has an instrument out: behind an uneven network the
+/// clock gets better with every answer.
+const ASK_MUSIC: f32 = 1.0;
 const ASK_FIRST: u32 = 24;
 /// The game's own music stays back this long after the last note.
 const DUCK_SECS: f64 = 6.0;
@@ -639,7 +642,14 @@ impl Game {
 
     // -- network ------------------------------------------------------------------------------------------
 
-    pub(super) fn music_on_clock(&mut self, s: &mut Session, sent: f64, server_ms: u64) {
+    /// The server's answer, `waited` seconds after it came.
+    pub(super) fn music_on_clock(
+        &mut self,
+        s: &mut Session,
+        sent: f64,
+        server_ms: u64,
+        waited: f64,
+    ) {
         let now = now_secs();
         // (The first answers of a busy start can be far off: the clock settles on the best of them
         // before it is only eased, whoever plays already.)
@@ -647,7 +657,7 @@ impl Game {
         let music = &mut s.music;
         let known = music.clock.ready();
         let was = music.clock.local(server_ms as f64);
-        music.clock.answer(sent, now, server_ms, busy);
+        music.clock.answer(sent, now - waited, server_ms, busy);
         let by = if known {
             music.clock.local(server_ms as f64) - was
         } else {
@@ -883,8 +893,11 @@ impl Game {
             if s.music.asked == 0 {
                 s.music.clock = SharedClock::default();
             }
+            let here = s.music.out.is_some() || !s.music.band.others.is_empty();
             s.music.ask_t = if s.music.asked < ASK_FIRST {
                 ASK_FAST
+            } else if here {
+                ASK_MUSIC
             } else {
                 ASK_SLOW
             };

@@ -129,8 +129,27 @@ fn class_of(ev: &NetEvent) -> Class {
 #[derive(Debug, Clone, PartialEq)]
 pub enum NetEvent {
     Message(ServerMsg),
+    /// `ServerMsg::Clock`, and when it came: until the game looks, up to a frame passes, always on
+    /// the way back and never on the way there, and the clock would be off by half of it.
+    Clock {
+        sent: f64,
+        server_ms: u64,
+        at: Instant,
+    },
     /// Connection closed or failed. No further events follow.
     Disconnected(String),
+}
+
+/// A message that has just come.
+fn arrived(msg: ServerMsg) -> NetEvent {
+    match msg {
+        ServerMsg::Clock { sent, server_ms } => NetEvent::Clock {
+            sent,
+            server_ms,
+            at: Instant::now(),
+        },
+        m => NetEvent::Message(m),
+    }
 }
 
 pub struct NetClient {
@@ -276,9 +295,21 @@ impl NetClient {
             self.hand_over(o);
         }
         for ev in self.events.try_iter() {
-            sim.inbound.push(now, &c, class_of(&ev), ev);
+            // (Its simulated way begins when it came.)
+            let came = match &ev {
+                NetEvent::Clock { at, .. } => at.duration_since(sim.start).as_secs_f64(),
+                _ => now,
+            };
+            sim.inbound.push(came, &c, class_of(&ev), ev);
         }
-        std::iter::from_fn(|| sim.inbound.pop(now)).collect()
+        std::iter::from_fn(|| sim.inbound.pop(now))
+            .map(|ev| match ev {
+                NetEvent::Clock {
+                    sent, server_ms, ..
+                } => arrived(ServerMsg::Clock { sent, server_ms }),
+                ev => ev,
+            })
+            .collect()
     }
 
     /// Blocks up to `timeout` for the next event (tests / tools only; never on the game thread).
@@ -444,7 +475,7 @@ async fn run(
                         }
                     }
                     Ok(msg) => {
-                        if events.send(NetEvent::Message(msg)).is_err() {
+                        if events.send(arrived(msg)).is_err() {
                             return "client dropped".into();
                         }
                     }

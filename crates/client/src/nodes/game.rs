@@ -1611,6 +1611,14 @@ impl Game {
     fn handle_net(&mut self, s: &mut Session, ev: NetEvent, now: f64) {
         let msg = match ev {
             NetEvent::Message(m) => m,
+            NetEvent::Clock {
+                sent,
+                server_ms,
+                at,
+            } => {
+                self.music_on_clock(s, sent, server_ms, at.elapsed().as_secs_f64());
+                return;
+            }
             NetEvent::Disconnected(reason) => {
                 godot_print!("[net] disconnected: {reason}");
                 if self.net_refusal.is_some() {
@@ -1774,7 +1782,8 @@ impl Game {
                 self.on_zone_welcome(s, zw, now);
                 s.social.resend_profile();
             }
-            ServerMsg::Clock { sent, server_ms } => self.music_on_clock(s, sent, server_ms),
+            // (`NetEvent::Clock`)
+            ServerMsg::Clock { .. } => {}
             ServerMsg::Party { members } => {
                 self.on_party(s, members);
                 self.trials_on_party(s);

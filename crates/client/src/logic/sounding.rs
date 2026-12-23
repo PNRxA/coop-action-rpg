@@ -591,7 +591,14 @@ pub struct SoundingSave {
     pub week_best: u16,
     /// The run fathom rewards were last paid in, and the deepest paid: `(week, run, depth)`.
     pub paid: (u32, u16, u16),
+    /// The same for the last [`RUNS_KEPT`] runs one was in, the latest last (since save field
+    /// `paid` alone, a cleared room of one run paid again after a visit to another's).
+    pub runs: Vec<(u32, u16, u16)>,
 }
+
+/// Runs remembered as paid. The only way back into the cleared room of another run is to a
+/// friend who stands there, so this is more than there can be in turn.
+const RUNS_KEPT: usize = 64;
 
 impl SoundingSave {
     /// Records a cleared fathom; returns whether its reward is due (once per run and depth).
@@ -602,17 +609,20 @@ impl SoundingSave {
             self.week_best = 0;
         }
         self.week_best = self.week_best.max(id.depth);
-        let (w, r, d) = self.paid;
-        let same = (w, r) == (id.week, id.run);
-        let due = !same || id.depth > d;
-        if due {
-            self.paid = (
-                id.week,
-                id.run,
-                if same { d.max(id.depth) } else { id.depth },
-            );
+        // (A save from before `runs` knows the last one only.)
+        let here = |(w, r, _): &(u32, u16, u16)| (*w, *r) == (id.week, id.run);
+        let known = match self.runs.iter().position(here) {
+            Some(i) => Some(self.runs.remove(i)),
+            None => Some(self.paid).filter(here),
+        };
+        let before = known.map_or(0, |k| k.2);
+        let now = (id.week, id.run, before.max(id.depth));
+        if self.runs.len() >= RUNS_KEPT {
+            self.runs.remove(0);
         }
-        due
+        self.runs.push(now);
+        self.paid = now;
+        id.depth > before
     }
 
     /// This week's deepest fathom as of `week`.
@@ -879,6 +889,28 @@ mod tests {
         let old = Character::from_json(&v.to_string()).unwrap();
         assert_eq!(old.sounding, SoundingSave::default());
         assert_eq!(old.name, "Old");
+    }
+
+    #[test]
+    fn going_back_and_forth_between_runs_pays_nothing_again() {
+        let at = |run, depth| RoomId {
+            depth,
+            ..RoomId::first(10, run)
+        };
+        let mut s = SoundingSave::default();
+        assert!(s.cleared(&at(1, 7)) && s.cleared(&at(2, 9)));
+        // Friends stand in cleared rooms of two runs; one's own new dives in between.
+        for own in 100..300 {
+            assert!(s.cleared(&at(own, 1)), "a new dive pays");
+            assert!(!s.cleared(&at(1, 7)) && !s.cleared(&at(2, 9)));
+        }
+        assert!(s.cleared(&at(1, 8)), "deeper in a run one was in does");
+        assert_eq!(s.runs.len(), RUNS_KEPT);
+        // An older save: its last run is paid, and stays so.
+        let mut old: SoundingSave =
+            serde_json::from_str(r#"{"best":7,"week":10,"week_best":7,"paid":[10,1,7]}"#).unwrap();
+        assert!(!old.cleared(&at(1, 7)));
+        assert!(old.cleared(&at(2, 1)) && !old.cleared(&at(1, 7)));
     }
 
     #[test]
