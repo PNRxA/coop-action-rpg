@@ -407,6 +407,7 @@ mod tests {
             ..Default::default()
         }));
         roundtrip(ServerMsg::Rejected(RejectReason::Password { given: true }));
+        roundtrip(ServerMsg::Rejected(RejectReason::NewWorlds));
     }
 
     #[test]

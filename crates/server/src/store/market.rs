@@ -18,7 +18,7 @@ use coop_protocol::{
 };
 use serde::{Deserialize, Serialize};
 
-use super::core::{Applied, Core, MAX_PARCEL_BYTES, Who};
+use super::core::{Applied, Core, MAX_PARCEL_BYTES, RECORD_BYTES, Who, bytes_of, text_bytes};
 
 /// `Core::market`.
 #[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
@@ -42,13 +42,20 @@ pub struct Till {
 
 /// Bytes of listings (everybody at the market is sent all of them), and of the sales written
 /// down: history, so the oldest give way instead of taking room from goods.
-pub const MAX_LISTING_BYTES: usize = 192 * 1024;
-pub const MAX_SALE_BYTES: usize = 256 * 1024;
+pub const MAX_LISTING_BYTES: usize = 384 * 1024;
+pub const MAX_SALE_BYTES: usize = 512 * 1024;
+/// Bytes of the chest's log; its oldest lines give way too.
+pub const MAX_CHEST_LOG_BYTES: usize = 256 * 1024;
+
+/// What a listing takes in the file.
+fn listing_bytes(item: &str, seller: &str) -> usize {
+    text_bytes(item) + text_bytes(seller) + RECORD_BYTES
+}
 
 impl Market {
     /// Drops the oldest sales while they take too much room.
     fn trim_sales(&mut self) {
-        let size = |s: &MarketSale| s.item.len() + s.buyer_name.len() + 32;
+        let size = |s: &MarketSale| text_bytes(&s.item) + text_bytes(&s.buyer_name) + 80;
         let mut all: usize = self.tills.values().flat_map(|t| &t.sales).map(size).sum();
         while all > MAX_SALE_BYTES {
             let oldest = self
@@ -64,7 +71,8 @@ impl Market {
     }
 
     pub fn bytes(&self) -> usize {
-        self.listings.iter().map(|l| l.item.len() + 64).sum()
+        let size = |l: &MarketListing| listing_bytes(&l.item, &l.seller_name);
+        self.listings.iter().map(size).sum()
     }
 
     /// Has something here that would be lost with the player.
@@ -127,10 +135,11 @@ impl Core {
             return Err(StoreRefusal::Invalid);
         }
         let all = &self.market.listings;
+        let new = listing_bytes(item, name);
         if all.len() >= MAX_LISTINGS
             || all.iter().filter(|l| l.seller == who.player).count() >= MAX_LISTINGS_EACH
-            || self.market.bytes() + item.len() + 64 > MAX_LISTING_BYTES
-            || self.goods_bytes() + item.len() + 64 > MAX_PARCEL_BYTES
+            || self.market.bytes() + new > MAX_LISTING_BYTES
+            || self.goods_bytes() + new > MAX_PARCEL_BYTES
         {
             return Err(StoreRefusal::Full);
         }
@@ -298,6 +307,15 @@ impl Core {
             to,
         });
         self.chest_log.truncate(MAX_CHEST_LINES);
+        let mut left = MAX_CHEST_LOG_BYTES;
+        let fit = self.chest_log.iter().take_while(|l| {
+            let size = bytes_of(&l.goods) + text_bytes(&l.name) + text_bytes(&l.to);
+            let fits = size <= left;
+            left = left.saturating_sub(size);
+            fits
+        });
+        let fit = fit.count();
+        self.chest_log.truncate(fit);
         done.chest = true;
     }
 }

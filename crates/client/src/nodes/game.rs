@@ -802,6 +802,11 @@ fn refusal(reason: coop_protocol::RejectReason) -> String {
         coop_protocol::RejectReason::Password { given: true } => {
             "That isn't this world's password. It goes after the code: code#password".into()
         }
+        coop_protocol::RejectReason::NewWorlds => {
+            "There is no world with this code yet, and this server has made many new ones just \
+             now. Check the code, or try again in a few minutes"
+                .into()
+        }
     }
 }
 

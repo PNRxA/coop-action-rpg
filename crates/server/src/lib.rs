@@ -11,27 +11,31 @@
 
 mod hub;
 mod interest;
+mod limits;
 mod outbox;
 pub mod store;
 
 use std::future::Future;
 use std::net::SocketAddr;
 use std::sync::Arc;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use coop_protocol::{
-    ClientMsg, PROTOCOL_VERSION, RejectReason, ServerMsg, decode, encode, hello_version,
+    ClientMsg, PROTOCOL_VERSION, PlayerId, RejectReason, ServerMsg, decode, encode, hello_version,
     normalize_player_name, normalize_world_code,
 };
+use futures_util::stream::{SplitSink, SplitStream};
 use futures_util::{SinkExt, StreamExt};
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::{TcpListener, TcpStream};
 use tokio::sync::watch;
 use tokio::task::JoinSet;
-use tokio_tungstenite::tungstenite::Message;
+use tokio_tungstenite::tungstenite::{Bytes, Message};
 use tracing::{debug, info, warn};
 
 pub use hub::Hub;
+pub use limits::Limits;
+use limits::{Load, Pace, Rarely};
 use outbox::Outbox;
 
 static PLAIN_RELAY: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
@@ -63,8 +67,15 @@ pub(crate) fn plain_relay() -> bool {
 /// How long a fresh connection may take to send its `Hello`.
 const HELLO_TIMEOUT: Duration = Duration::from_secs(10);
 
+/// How long everything before the welcome may take together: the request, the `Hello`, the
+/// proof, the password, the world's files. (The game itself gives up after 10 seconds.)
+const HANDSHAKE_TIMEOUT: Duration = Duration::from_secs(15);
+
 /// How long shutdown waits for open connections to close cleanly before giving up on them.
 const SHUTDOWN_GRACE: Duration = Duration::from_secs(5);
+
+/// How long a closed connection may take to hear the last of what was queued for it.
+const LAST_WORDS: Duration = Duration::from_secs(4);
 
 /// Largest WebSocket message (and frame) a client may send. The biggest legitimate one is an
 /// authority's entity snapshot (a few KB); tungstenite's default (64 MiB) let one client make
@@ -74,21 +85,6 @@ pub const MAX_MESSAGE_BYTES: usize = 256 * 1024;
 /// Undecodable messages a connection may send before it is dropped (a wrong or broken client;
 /// a few stray frames are tolerated).
 const MAX_BAD_MESSAGES: u32 = 64;
-
-/// Server limits (`serve_with`); `Limits::default()` is what `serve` uses.
-#[derive(Debug, Clone, Copy)]
-pub struct Limits {
-    /// Open connections at once (WebSocket and plain HTTP); further ones are closed at once.
-    pub max_connections: usize,
-}
-
-impl Default for Limits {
-    fn default() -> Self {
-        Self {
-            max_connections: 1024,
-        }
-    }
-}
 
 /// Accepts connections on `listener` until `shutdown` resolves, then closes every open
 /// connection (WebSocket close frame, so clients see "server closed the connection") and waits
@@ -127,7 +123,7 @@ pub async fn serve_stored(
     store: Option<store::Store>,
 ) -> anyhow::Result<()> {
     let store = store.map(Arc::new);
-    let hub = Arc::new(Hub::new(store.clone()));
+    let hub = Arc::new(Hub::limited(store.clone(), &limits));
     if let Some(store) = &store {
         let weak = Arc::downgrade(&hub);
         store.on_written(move |w| {
@@ -142,21 +138,38 @@ pub async fn serve_stored(
     let mut upkeep = tokio::time::interval(UPKEEP);
     upkeep.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
     let mut expiry = tokio::time::interval(EXPIRY);
+    // Accepting failed (and how often in a row): not again before then.
+    let (mut failures, mut pause) = (0, tokio::time::Instant::now());
+    let (mut failed, mut refused) = (Rarely::default(), Rarely::default());
     info!(addr = %listener.local_addr()?, "relay listening");
     tokio::pin!(shutdown);
     loop {
         tokio::select! {
             _ = &mut shutdown => break,
-            accepted = listener.accept() => {
+            accepted = async {
+                tokio::time::sleep_until(pause).await;
+                listener.accept().await
+            } => {
                 let (stream, peer) = match accepted {
-                    Ok(v) => v,
+                    Ok(v) => {
+                        failures = 0;
+                        v
+                    }
                     Err(e) => {
-                        warn!("accept failed: {e}");
+                        // (Out of file descriptors every try fails at once: without a pause
+                        // this would take a whole core and fill the log.)
+                        pause = tokio::time::Instant::now() + limits::accept_pause(failures);
+                        failures += 1;
+                        if let Some(times) = failed.count(Instant::now()) {
+                            warn!(times, "accept failed: {e}");
+                        }
                         continue;
                     }
                 };
                 let Ok(slot) = slots.clone().try_acquire_owned() else {
-                    warn!(%peer, max = limits.max_connections, "connection limit reached; refusing");
+                    if let Some(times) = refused.count(Instant::now()) {
+                        warn!(%peer, max = limits.max_connections, times, "connection limit reached; refusing");
+                    }
                     drop(stream);
                     continue;
                 };
@@ -164,7 +177,7 @@ pub async fn serve_stored(
                 let stop = stop_rx.clone();
                 tasks.spawn(async move {
                     let _slot = slot;
-                    if let Err(e) = handle_connection(hub, stream, peer, stop).await {
+                    if let Err(e) = handle_connection(hub, stream, peer, stop, limits).await {
                         debug!(%peer, "connection ended with error: {e:#}");
                     }
                 });
@@ -195,7 +208,15 @@ pub async fn serve_stored(
     }
     if let Some(store) = store {
         hub.upkeep();
-        tokio::task::spawn_blocking(move || store.close()).await?;
+        // Every file is tried once more, however long the disk takes over it: what is given up
+        // here would be gone. (A disk that hangs is for whoever stops the process to judge.)
+        let mut writing = tokio::task::spawn_blocking(move || store.close());
+        while tokio::time::timeout(SHUTDOWN_GRACE, &mut writing)
+            .await
+            .is_err()
+        {
+            warn!("still writing the worlds to the disk");
+        }
     }
     info!("shut down");
     Ok(())
@@ -256,7 +277,11 @@ async fn peek_head(stream: &TcpStream) -> std::io::Result<Vec<u8>> {
     }
 }
 
-async fn answer_http(mut stream: TcpStream, status: &str, body: &str) -> anyhow::Result<()> {
+async fn answer_http<T>(
+    mut stream: TcpStream,
+    status: &str,
+    body: &str,
+) -> anyhow::Result<Option<T>> {
     // Read (and discard) the request so closing does not reset the connection under the reply.
     let mut scratch = [0u8; 2048];
     let _ = tokio::time::timeout(Duration::from_millis(50), stream.read(&mut scratch)).await;
@@ -266,7 +291,7 @@ async fn answer_http(mut stream: TcpStream, status: &str, body: &str) -> anyhow:
     );
     stream.write_all(reply.as_bytes()).await?;
     stream.shutdown().await.ok();
-    Ok(())
+    Ok(None)
 }
 
 fn encode_server(msg: &ServerMsg) -> Option<Vec<u8>> {
@@ -280,23 +305,35 @@ fn encode_server(msg: &ServerMsg) -> Option<Vec<u8>> {
 }
 
 /// Says why, and closes.
-async fn reject(
+async fn reject<T>(
     sink: &mut (impl futures_util::Sink<Message, Error = tokio_tungstenite::tungstenite::Error> + Unpin),
     why: RejectReason,
-) -> anyhow::Result<()> {
+) -> anyhow::Result<Option<T>> {
     if let Some(b) = encode_server(&ServerMsg::Rejected(why)) {
         sink.send(Message::Binary(b.into())).await?;
     }
     sink.close().await.ok();
-    Ok(())
+    Ok(None)
 }
 
-async fn handle_connection(
-    hub: Arc<Hub>,
+type Socket = tokio_tungstenite::WebSocketStream<TcpStream>;
+
+/// Somebody the hub has let in.
+struct Joined {
+    id: PlayerId,
+    world: String,
+    outbox: Arc<Outbox>,
+    sink: SplitSink<Socket, Message>,
+    source: SplitStream<Socket>,
+}
+
+/// Everything from the first byte to the hub's yes (`None`: answered and done). Dropped where it
+/// waits when it takes too long or the server stops, so nothing may wait after `Hub::join`.
+async fn greet(
+    hub: &Arc<Hub>,
     stream: TcpStream,
     peer: SocketAddr,
-    mut stop: watch::Receiver<bool>,
-) -> anyhow::Result<()> {
+) -> anyhow::Result<Option<Joined>> {
     stream.set_nodelay(true)?;
     let head = tokio::time::timeout(HELLO_TIMEOUT, peek_head(&stream)).await??;
     match classify_request(&head) {
@@ -349,7 +386,7 @@ async fn handle_connection(
             let server = announced_version();
             return reject(&mut sink, RejectReason::VersionMismatch { server }).await;
         }
-        None => return Ok(()),
+        None => return Ok(None),
     };
     let ClientMsg::Hello {
         name,
@@ -389,6 +426,11 @@ async fn handle_connection(
     let name = normalize_player_name(&name);
     let password = Some(who.password.0).filter(|p| !p.is_empty());
     let key_hash = who.key.map(|k| k.hash());
+    let from = limits::counted_address(peer.ip()).filter(|_| !limits::is_forwarded(&head));
+    if !hub.may_make(&world, from) {
+        info!(%peer, %world, "rejected: too many new worlds");
+        return reject(&mut sink, RejectReason::NewWorlds).await;
+    }
     let mut tries = 0;
     let id = loop {
         let wanted = hub.open(&world).await;
@@ -440,13 +482,58 @@ async fn handle_connection(
         }
     };
     info!(%peer, player = id.0, %name, %world, "joined");
+    Ok(Some(Joined {
+        id,
+        world,
+        outbox,
+        sink,
+        source,
+    }))
+}
+
+async fn handle_connection(
+    hub: Arc<Hub>,
+    stream: TcpStream,
+    peer: SocketAddr,
+    mut stop: watch::Receiver<bool>,
+    limits: Limits,
+) -> anyhow::Result<()> {
+    let joined = tokio::select! {
+        joined = tokio::time::timeout(HANDSHAKE_TIMEOUT, greet(&hub, stream, peer)) => joined??,
+        _ = stop.wait_for(|s| *s) => return Ok(()),
+    };
+    let Some(joined) = joined else {
+        return Ok(());
+    };
+    let Joined {
+        id,
+        world,
+        outbox,
+        mut sink,
+        mut source,
+    } = joined;
 
     // --- Writer task -----------------------------------------------------------------------
     let writer_outbox = outbox.clone();
-    let writer = tokio::spawn(async move {
+    let silence = limits.silence;
+    let mut writer = tokio::spawn(async move {
         let mut batch = Vec::new();
+        // A live client's network thread answers a ping whatever its game is doing.
+        const DAY: Duration = Duration::from_secs(86_400);
+        let every = if silence.is_zero() { DAY } else { silence / 3 };
+        let mut ping = tokio::time::interval(every.max(Duration::from_millis(1)));
+        ping.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
+        ping.tick().await;
         loop {
-            let open = writer_outbox.drain_into(&mut batch).await;
+            let open = tokio::select! {
+                open = writer_outbox.drain_into(&mut batch) => open,
+                _ = ping.tick() => {
+                    if sink.send(Message::Ping(Bytes::new())).await.is_err() {
+                        return;
+                    }
+                    continue;
+                }
+            };
             for bytes in batch.drain(..) {
                 if sink.feed(Message::Binary(bytes)).await.is_err() {
                     return;
@@ -462,20 +549,44 @@ async fn handle_connection(
     // --- Reader loop -----------------------------------------------------------------------
     let result: anyhow::Result<()> = async {
         let mut bad = 0u32;
+        let mut pace = Pace::new(&limits, Instant::now());
+        // Players in the world at the last message.
+        let mut players = 1;
+        let mut wait = Duration::ZERO;
         loop {
+            if !wait.is_zero() {
+                // Over its rate: what it sends stays in the line meanwhile.
+                tokio::select! {
+                    () = tokio::time::sleep(wait) => {}
+                    _ = stop.wait_for(|s| *s) => {}
+                    () = outbox.closed() => {}
+                }
+            }
             let frame = tokio::select! {
                 frame = source.next() => frame,
                 _ = stop.wait_for(|s| *s) => break,
+                // Too far behind on reliable traffic, a flooder, or a ghost: the hub kicked us.
+                () = outbox.closed() => break,
+                // Not even an answer to our pings: the other end is gone (a cut line says
+                // nothing), and must not go on simulating a zone for others.
+                () = tokio::time::sleep(silence), if !silence.is_zero() => {
+                    info!(player = id.0, "nothing heard for {silence:?}; dropped");
+                    break;
+                }
             };
             let Some(frame) = frame else { break };
             let bytes = match frame? {
                 Message::Binary(b) => b,
                 Message::Close(_) => break,
-                _ => continue,
+                other => {
+                    wait = pace.take(Load::Event, other.len(), players, Instant::now());
+                    continue;
+                }
             };
             let msg = match decode::<ClientMsg>(&bytes) {
                 Ok(m) => m,
                 Err(e) => {
+                    wait = pace.take(Load::Event, bytes.len(), players, Instant::now());
                     bad += 1;
                     debug!(player = id.0, bad, "dropping undecodable message: {e}");
                     if bad > MAX_BAD_MESSAGES {
@@ -488,15 +599,24 @@ async fn handle_connection(
                     continue;
                 }
             };
+            let load = match &msg {
+                ClientMsg::State(_) | ClientMsg::EntityStates(_) => Load::State,
+                ClientMsg::SetZone { .. } => Load::Zone,
+                _ => Load::Event,
+            };
             match msg {
                 ClientMsg::Leave => break,
                 ClientMsg::Hello { .. } => {}
-                other => hub.handle(&world, id, other),
+                ClientMsg::Event(e) if bytes.len() > limits::max_event_bytes(&e) => {
+                    debug!(
+                        player = id.0,
+                        bytes = bytes.len(),
+                        "event too large; not passed on"
+                    );
+                }
+                other => players = hub.handle(&world, id, other),
             }
-            if outbox.is_closed() {
-                // Too far behind on reliable traffic; hub kicked us.
-                break;
-            }
+            wait = pace.take(load, bytes.len(), players, Instant::now());
         }
         Ok(())
     }
@@ -504,7 +624,10 @@ async fn handle_connection(
 
     hub.leave(&world, id);
     outbox.close();
-    writer.await.ok();
+    // (Whoever is gone takes nothing more, and would hold the connection for good.)
+    if tokio::time::timeout(LAST_WORDS, &mut writer).await.is_err() {
+        writer.abort();
+    }
     info!(player = id.0, %world, "left");
     result
 }

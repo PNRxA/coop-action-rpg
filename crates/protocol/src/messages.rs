@@ -860,6 +860,9 @@ pub enum RejectReason {
     Password {
         given: bool,
     },
+    // ---- After protocol v24 ----
+    /// The world doesn't exist, and the server has made as many new ones lately as it may.
+    NewWorlds,
 }
 
 /// Client → server.

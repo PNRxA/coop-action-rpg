@@ -66,6 +66,30 @@ With `--no-store` nothing is: a world is gone when its last player leaves.
 | A world's folder renamed | its players are strangers there (their keys are made for the old code) |
 | Somebody shows another player's public key | no proof, refused |
 
+### Who is remembered
+
+A world remembers 1024 players (`--max-known-players`): name, look, whom they met, their lodging. When
+it is full and somebody new comes, whoever would be missed least is forgotten. A stranger can make up any
+number of keys, and with each of them coins, gifts, letters and a lodging. The one thing that can't be made up in a
+hurry is time, so that is what counts:
+
+1. First go those who only looked in (all their visits within 10 minutes), then those who were here on
+   one day only (all visits within 24 hours); of these the one away longest.
+2. Then those who came back after a day or more, or who have something waiting from somebody who did
+   (or from the world's founder): the one away longest for the time they were around, so friends of months
+   go after visitors of two days.
+3. Never: who is here, who has a trade open, and the founder.
+
+Goods protect nobody's place, and need not: **forgetting somebody never touches what is theirs**.
+Parcels, listings and coins stay under their id, unconfirmed deliveries and the last answers move to `Core::left`,
+and when they come back they are known again and have it all, also when the world is full. What
+they lose is what others see of them meanwhile; their look, name and lodging come with them again. (Nobody can
+send them something while they are forgotten: that is refused, and stays with the sender.)
+
+More than 500 new players within an hour (`--new-players-per-hour`): each further one takes the place of
+one of those who only looked in. If there is none, they play without being known on this visit: nothing
+is kept for them.
+
 ## Custody
 
 The server can hold items (client-side item JSON) and coins in *places*: `Place::Player(id)`
@@ -138,12 +162,19 @@ text; Reconnect sends it again (`Session::world_typed`). Smoke stage: `world-pag
   again when it hears that the server saves again (and on every join, and every 20 s).
 - Zones are looked at once a second and written if something but walking changed, so a crash
   costs about that much.
-- Limits: 256 known players (when full, one who only looked in is forgotten first, then the one
-  away longest; nobody who has something here). The game's own levels always have a place; other
-  zones (dives, made-up names) share 128 places and 4 MB. 256 foes, 1024 props and 64 memos per zone.
-  2 MB of goods: parcels may use 1.5 MB of it, shared containers 1 MB, one player 256 KB, the rest is
-  kept for trades. 32 containers of 200 parcels, 100 parcels per letter box and 20 of them from one
-  sender, 16 items of 1 KB per parcel, 8 open trades, 16 requests per second and player.
+- Limits: 1024 known players and 500 new ones an hour ([below](#who-is-remembered)). The game's own
+  levels always have a place; other zones (dives, made-up names) share 128 places and 4 MB. 256
+  foes, 1024 props and 64 memos per zone. 4 MB of goods: parcels may use 3 MB of it, shared
+  containers 2 MB, one container and one player 512 KB each, the rest is kept for trades. Bytes are
+  counted as they may lie in the file at worst: 240 for a parcel or listing and two for each byte of its
+  texts, since an item is JSON inside JSON. 32 containers of 200 parcels, 100 parcels per letter box
+  and 20 of them from one sender, 16 items of 1 KB per parcel, 8 open trades, 16 requests per second
+  and player.
+- Answers are remembered for requests that come again: 256 for a character, 512 for a player, 20 000
+  for a world. The longest lists give way, but the 16 newest of a character that is played stay (a client
+  has no more open).
+- So `core.json` has at most about 12 MB, whatever clients send (a test fills one); a group of
+  friends has some 100 KB.
 - A new level goes into `LEVELS` (`crates/protocol/src/lib.rs`); a test says so.
 - A world the host deletes (or lets expire) takes with it what it held. If a trade there was
   settled and one side never heard, that side's client gives its goods back: they exist twice.
@@ -154,5 +185,7 @@ Hosting (where the folder is, backups, moving, deleting): [HOSTING.md](HOSTING.m
 
 - `cargo test -p coop-server`: files (torn, newer, backups, full disk, folder names from hostile codes),
   every custody rule, restarts, a copy of the disk taken in mid-game, ghosts, passwords, lodgings.
+  `tests/hardening.rs`: floods, made-up players, new worlds, silence, no file descriptors, a stop in
+  the middle of handshakes.
 - `cargo test -p coop-client custody`: either side killed after every step (above).
 - Smoke: `kept-world`, `kept-boss`, `kept-off`, `kept-full-disk`, `old-client`, `trade-server`, `lodge-away`, `world-page`.

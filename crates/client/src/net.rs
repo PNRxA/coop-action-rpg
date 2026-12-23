@@ -895,4 +895,39 @@ mod tests {
         assert!(super::friendly_reason("connection closed by server").contains("lost"));
         assert!(super::friendly_reason("weird").contains("Connection problem"));
     }
+
+    /// The game may stand still (minimised, loading, a debugger) for as long as it likes: the
+    /// network thread answers the server's pings by itself, and the server keeps us.
+    #[test]
+    fn a_game_that_stands_still_is_not_dropped() {
+        let (tx, rx) = std::sync::mpsc::channel();
+        thread::spawn(move || {
+            let rt = tokio::runtime::Builder::new_current_thread()
+                .enable_all()
+                .build()
+                .unwrap();
+            rt.block_on(async move {
+                let l = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+                tx.send(l.local_addr().unwrap()).unwrap();
+                let limits = coop_server::Limits {
+                    silence: Duration::from_millis(900),
+                    ..Default::default()
+                };
+                let forever = std::future::pending();
+                coop_server::serve_with(l, forever, limits).await.unwrap();
+            });
+        });
+        let c = NetClient::connect(format!("ws://{}", rx.recv().unwrap()), hello("A"));
+        welcome(&c);
+        thread::sleep(Duration::from_secs(4));
+        c.send(ClientMsg::Clock { sent: 5.0 });
+        let deadline = Instant::now() + Duration::from_secs(5);
+        loop {
+            match c.wait_event(Duration::from_secs(5)) {
+                Some(NetEvent::Clock { sent, .. }) => break assert_eq!(sent, 5.0),
+                Some(NetEvent::Message(_)) if Instant::now() < deadline => {}
+                other => panic!("{other:?}"),
+            }
+        }
+    }
 }

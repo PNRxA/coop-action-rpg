@@ -2,6 +2,8 @@ use std::net::IpAddr;
 use std::path::PathBuf;
 
 use clap::Parser;
+use coop_server::Limits;
+use coop_server::store::core::Known;
 use coop_server::store::{Config, Store};
 use tracing::{info, warn};
 use tracing_subscriber::EnvFilter;
@@ -43,6 +45,34 @@ struct Args {
     /// Delete worlds nobody has visited for this many days (default: never).
     #[arg(long, env = "COOP_EXPIRE_DAYS", value_name = "DAYS")]
     expire_days: Option<u32>,
+    /// Players one world remembers; beyond that somebody who only looked in is forgotten.
+    #[arg(long, env = "COOP_MAX_KNOWN_PLAYERS", value_name = "COUNT", default_value_t = Known::default().max)]
+    max_known_players: usize,
+    /// New players one world remembers within an hour (0 = any number).
+    #[arg(long, env = "COOP_NEW_PLAYERS_PER_HOUR", value_name = "COUNT", default_value_t = Known::default().new_per_hour)]
+    new_players_per_hour: usize,
+    /// New worlds made within an hour (0 = any number).
+    #[arg(long, env = "COOP_NEW_WORLDS_PER_HOUR", value_name = "COUNT", default_value_t = Limits::default().new_worlds_per_hour)]
+    new_worlds_per_hour: u32,
+    /// The same from one public address (0 = any number).
+    #[arg(long, env = "COOP_NEW_WORLDS_PER_ADDRESS", value_name = "COUNT", default_value_t = Limits::default().new_worlds_per_address)]
+    new_worlds_per_address: u32,
+    /// Events and requests read from one connection each second; more are read later (0 = any
+    /// number). Every further 32 players in its world allow as many again.
+    #[arg(long, env = "COOP_EVENTS_PER_SEC", value_name = "COUNT", default_value_t = Limits::default().events_per_sec)]
+    events_per_sec: u32,
+    /// The same in KB.
+    #[arg(long, env = "COOP_EVENT_KB_PER_SEC", value_name = "KB", default_value_t = Limits::default().event_bytes_per_sec / 1024)]
+    event_kb_per_sec: u32,
+    /// Snapshots (of players and foes) read from one connection each second, likewise.
+    #[arg(long, env = "COOP_STATES_PER_SEC", value_name = "COUNT", default_value_t = Limits::default().states_per_sec)]
+    states_per_sec: u32,
+    /// The same in KB.
+    #[arg(long, env = "COOP_STATE_KB_PER_SEC", value_name = "KB", default_value_t = Limits::default().state_bytes_per_sec / 1024)]
+    state_kb_per_sec: u32,
+    /// Drop a player whose machine has not even answered a ping for this long (0 = never).
+    #[arg(long, env = "COOP_SILENCE_SECS", value_name = "SECONDS", default_value_t = Limits::default().silence.as_secs())]
+    silence_secs: u64,
     /// Test hook: answer the handshake as a relay of this network version.
     #[arg(long, hide = true)]
     test_protocol_version: Option<u16>,
@@ -70,8 +100,15 @@ async fn main() -> anyhow::Result<()> {
     }
     let store = open_store(&args)?;
     let listener = tokio::net::TcpListener::bind((args.bind, args.port)).await?;
-    let limits = coop_server::Limits {
+    let limits = Limits {
         max_connections: args.max_connections,
+        events_per_sec: args.events_per_sec,
+        event_bytes_per_sec: args.event_kb_per_sec.saturating_mul(1024),
+        states_per_sec: args.states_per_sec,
+        state_bytes_per_sec: args.state_kb_per_sec.saturating_mul(1024),
+        new_worlds_per_hour: args.new_worlds_per_hour,
+        new_worlds_per_address: args.new_worlds_per_address,
+        silence: std::time::Duration::from_secs(args.silence_secs),
     };
     coop_server::serve_stored(listener, shutdown_signal(), limits, store).await
 }
@@ -91,6 +128,10 @@ fn open_store(args: &Args) -> anyhow::Result<Option<Store>> {
     let config = |dir: PathBuf| Config {
         max_worlds: args.max_worlds,
         expire_days: args.expire_days,
+        known: Known {
+            max: args.max_known_players,
+            new_per_hour: args.new_players_per_hour,
+        },
         ..Config::new(dir)
     };
     if let Some(dir) = named {
