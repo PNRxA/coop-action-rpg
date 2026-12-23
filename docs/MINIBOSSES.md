@@ -151,6 +151,49 @@ The rules are in `logic/minis.rs` (tested without the engine), what a session do
 | 96 | `keyhole` | Keyhole | Plumbless | hide | a lock with no door | wear:latch_key |
 | 97 | `threadbare` | Threadbare | Plumbless | call | a tug on a red thread | title:hanging_by_a_thread |
 
+## Measured
+
+`scripts/mini_measure.sh` (the human-like bot, competent, usual gear of the zone's level but 50 at most; seconds of the fight that was won, two runs
+each; *lost*: not beaten within 300 s, falls off the shelf and fresh starts included):
+
+| Level | Mini-boss | Alone, short blade | Alone, bow |
+| --- | --- | --- | --- |
+| 3 | Old Tollbar | 47, 94 | 51, 159 |
+| 5 | Mother Tangle | 40, 50 | 60, 82 |
+| 8 | The Cracked Bell | 78, 110 (1 fall) | 108 (1 fall), 102 (1 fall) |
+| 10 | Old Siphon | 72, 62 | 109, 106 |
+| 11 | The Eavesdropper | 53, 82 | 91, 92 |
+| 14 | Wickweaver | 40, 34 | 93, 92 |
+| 18 | Sevenfold | 84, 87 | lost, lost |
+| 22 | The Twice-Heard | 66, 77 | 50, 62 |
+| 24 | Clutchstone | 76, 77 | 112, 113 |
+| 26 | The Snuffer | 86, 93 | 94, 88 |
+| 32 | Foreman Grist | 82, 84 | 74, 96 |
+| 34 | The Slagwife | 85, 89 | 74, 103 (1 fall) |
+| 36 | Wheeze | 74, 70 | 83, lost |
+| 38 | The Strongbox | 70, 61 | 80, 100 |
+| 38 | Old Gantry | 58, 97 | 69, 93 |
+| 44 | The Kite-Abbot | 48, 66 | 54, 88 |
+| 45 | The Weathercock | 64, 51 | 67, 92 |
+| 46 | Cantor Nine | 53, 58 | 58, 50 |
+| 47 | The Last Standard | 51, 90 | 78, 99 |
+| 48 | The Held Breath | 90, 108 | 74, 71 |
+| 49 | Saint Nobody | 77, 84 | 71, 67 |
+| 50 | The Salt Widow | 73, 76 | 102, 72 |
+| 50 | The Figurehead | 66, 77 | 63, 61 |
+| 50 | The Ferrymaster | 72 (1 fall), 51 (1 fall) | 45, 65 (1 fall) |
+| 50 | Sluicejaw | lost, 54 | lost, lost |
+| 50 | Diver Nought | 84, 72 (1 fall) | 85, 90 |
+| 50 | The Stairwright | 88, 88 | 123, lost |
+| 50 | The Upstairs Neighbour | 47, 76 | 93, 98 |
+| 50 | The Assayer | 49, 54 (1 fall) | 70, 65 |
+| 50 | The Linewalker | 69, 83 | 80, 81 |
+| 50 | Deadweight | 62, 56 | 69, 77 (1 fall) |
+
+Two players: Old Tollbar 39, Old Siphon 60, The Snuffer 108, Foreman Grist 62, Cantor Nine 44, The Salt Widow 58, Deadweight 40 s. Four: Foreman Grist 54, Cantor Nine 40, Deadweight 35 s.
+At high water the bot floats over Sluicejaw and hardly strikes it: how hard it is for a person is not known.
+Wheeze's wind sends a bow back down now and then.
+
 ## Sheets
 
 One sheet each (`tools/artgen/redraw/mini_<biome>.py`, `rare_<biome>.py`), facing right, feet on the anchor row; names, cells, rows and effect sheets are in `tools/artgen/layout.json`.
