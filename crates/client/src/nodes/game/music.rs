@@ -33,6 +33,9 @@ const REST: f64 = 0.7;
 /// The clock is asked this often until it is known well, then now and then.
 const ASK_FAST: f32 = 0.2;
 const ASK_SLOW: f32 = 5.0;
+/// ...and this often while somebody here has an instrument out: behind an uneven network the
+/// clock gets better with every answer.
+const ASK_MUSIC: f32 = 1.0;
 const ASK_FIRST: u32 = 24;
 /// The game's own music stays back this long after the last note.
 const DUCK_SECS: f64 = 6.0;
@@ -883,8 +886,11 @@ impl Game {
             if s.music.asked == 0 {
                 s.music.clock = SharedClock::default();
             }
+            let here = s.music.out.is_some() || !s.music.band.others.is_empty();
             s.music.ask_t = if s.music.asked < ASK_FIRST {
                 ASK_FAST
+            } else if here {
+                ASK_MUSIC
             } else {
                 ASK_SLOW
             };
