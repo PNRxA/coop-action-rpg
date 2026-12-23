@@ -22,6 +22,7 @@ use godot::classes::{CanvasLayer, Input, Label, Node2D};
 use godot::prelude::*;
 
 use super::{Game, Session};
+use crate::logic::account::Account;
 use crate::logic::character::Character;
 use crate::logic::interact::{Candidate, Source};
 use crate::logic::items::{Item, item_def};
@@ -1321,14 +1322,14 @@ impl Game {
                 self.quests_xp(s, skill, base);
             }
             Effect::Title(t) => {
-                if self.account().titles.insert(t.clone()) {
+                if self.quests_unlock(s, |a| a.titles.insert(t.clone())) {
                     let name = crate::logic::compendium::title_name(t).unwrap_or(t);
                     s.toast(format!("Title unlocked: {name}"));
                     self.econ_mark_dirty();
                 }
             }
             Effect::Dye(d) => {
-                if self.account().dyes.insert(d.clone()) {
+                if self.quests_unlock(s, |a| a.dyes.insert(d.clone())) {
                     let name = crate::logic::cosmetics::DYE_CATALOG
                         .iter()
                         .find(|x| x.id == d)
@@ -1339,10 +1340,10 @@ impl Game {
             }
             // (`game/companions.rs` announces it and takes it out.)
             Effect::Companion(id) => {
-                if crate::logic::companion::bond::grant(self.account(), id) {
-                    self.econ_mark_dirty();
-                } else {
-                    self.companion_again(s, id);
+                match self.with_account(|_, a| crate::logic::companion::bond::grant(a, id)) {
+                    Ok(true) => self.econ_mark_dirty(),
+                    Ok(false) => self.companion_again(s, id),
+                    Err(e) => s.toast(e),
                 }
             }
             Effect::SkipOnboarding => {
@@ -1351,6 +1352,14 @@ impl Game {
                 self.quests_notes(s, notes);
             }
         }
+    }
+
+    /// A quest's reward for the account. False if it had that (or can't be saved: it says so).
+    fn quests_unlock(&mut self, s: &mut Session, f: impl FnOnce(&mut Account) -> bool) -> bool {
+        self.with_account(|_, a| f(a)).unwrap_or_else(|e| {
+            s.toast(e);
+            false
+        })
     }
 
     /// Into the bag, or at the feet if it is full; `named`: something on screen said what it is.

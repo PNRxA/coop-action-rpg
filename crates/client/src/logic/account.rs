@@ -54,6 +54,13 @@ impl Stash {
         }
     }
 
+    /// Slots it had to grow beyond `cap` ([`Self::add_beyond`]) go once they are empty.
+    fn trim(&mut self, cap: usize) {
+        while self.slots.len() > cap && self.slots.last().is_some_and(Option::is_none) {
+            self.slots.pop();
+        }
+    }
+
     pub fn len(&self) -> usize {
         self.slots.len()
     }
@@ -112,6 +119,18 @@ impl Stash {
             .filter(|i| i.def == def)
             .map(|i| u32::from(i.count))
             .sum()
+    }
+
+    pub(super) fn slots_mut(&mut self) -> &mut [Option<Item>] {
+        &mut self.slots
+    }
+
+    /// Adds an item in any case, with more slots if there have to be.
+    pub(super) fn add_beyond(&mut self, item: Item) {
+        while self.room(&item) < u32::from(item.count) && item.is_valid() {
+            self.slots.push(None);
+        }
+        let _ = self.add(item);
     }
 
     /// Adds an item (merging stacks first). On failure nothing changes and the item comes back.
@@ -175,6 +194,10 @@ pub struct Account {
     /// The companions met (`companion::bond`): how close, what they are called and wear, by
     /// catalogue id. Added within account version 1 (older files load with none).
     pub companions: BTreeMap<String, super::companion::Bond>,
+    /// The last moves between this file and the characters'. Added within account version 1
+    /// (older files load with none).
+    #[serde(skip_serializing_if = "super::ledger::AcctLog::is_empty")]
+    pub ledger: super::ledger::AcctLog,
     /// Glints and which challenge slots were paid. Added within account version 1 (older files
     /// load with none).
     pub challenges: super::challenges::AcctChallenges,
@@ -195,6 +218,7 @@ impl Default for Account {
             wishlist: Vec::new(),
             favourites: BTreeSet::new(),
             companions: BTreeMap::new(),
+            ledger: super::ledger::AcctLog::default(),
             challenges: super::challenges::AcctChallenges::default(),
         };
         a.sanitize();
@@ -228,6 +252,8 @@ impl Account {
     pub fn sanitize(&mut self) {
         let cap = self.stash_capacity();
         self.stash.ensure(cap);
+        self.stash.trim(cap);
+        self.ledger.sanitize();
         self.titles.insert(DEFAULT_TITLE.to_owned());
         self.dyes.retain(|d| cosmetics::dye(d).is_some());
         self.looks.retain(|(s, v)| {

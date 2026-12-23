@@ -137,6 +137,10 @@ pub struct Character {
     /// Instruments, sheets and tunes (`logic/music`). A defaulted field within save v5 (older
     /// saves load with none).
     pub music: crate::logic::music::MusicSave,
+    /// The last moves between this save and the account's. A defaulted field within save v5
+    /// (older saves load with none).
+    #[serde(skip_serializing_if = "crate::logic::ledger::CharLog::is_empty")]
+    pub ledger: crate::logic::ledger::CharLog,
 }
 
 /// Result of using a kit item (Lorestone, movement unlock) from the bag.
@@ -184,6 +188,7 @@ impl Character {
             lodging: crate::logic::lodging::LodgingSave::default(),
             challenges: crate::logic::challenges::CharChallenges::default(),
             music: crate::logic::music::MusicSave::default(),
+            ledger: crate::logic::ledger::CharLog::default(),
         };
         for def in [101, 301, 401] {
             let it = Item::new(def, 1);
@@ -569,6 +574,7 @@ impl Character {
     /// Restores invariants after loading (unknown items dropped, ranges clamped).
     pub fn sanitize(&mut self) {
         self.appearance.sanitize();
+        self.ledger.sanitize();
         self.skills.sanitize();
         self.equipment
             .retain(|slot, it| it.def().and_then(|d| d.equip_slot()) == Some(*slot));

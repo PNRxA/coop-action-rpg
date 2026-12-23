@@ -632,6 +632,7 @@ fn steps() -> Vec<Step> {
     vec![
         // -- front end --------------------------------------------------------------------
         ("front_access_step", 40, |g| g.show_access_step("see")),
+        ("front_in_use", 30, |g| g.show_in_use()),
         ("front_title", 40, |g| g.show_title()),
         ("front_characters", 30, |g| g.show_character_select()),
         // (Nobody made yet, or the last one deleted.)

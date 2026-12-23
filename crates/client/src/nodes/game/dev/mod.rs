@@ -536,6 +536,12 @@ impl Game {
             });
         };
         let spec = &cmd.spec;
+        if self.fe.in_use && spec.name != "quit" {
+            return Err(format!(
+                "{}: first answer the question on the screen",
+                spec.name
+            ));
+        }
         if spec.session && self.session.is_none() {
             return Err(format!(
                 "{}: needs a running game (start one: `play`)",

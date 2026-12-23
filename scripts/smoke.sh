@@ -131,6 +131,9 @@ trade-crash|240||a server that keeps nothing: a client killed after saving its e
 trade-server|420||a server that keeps the world settles trades: a client killed before its half is sent, after it was, and after saving what it got: the other one has its outcome while it is gone, nothing lost or duplicated
 market|240|core|the market on the server: the seller leaves, the server is killed and started again, two buyers reach for one thing (one gets it), the seller comes back to the news and collects; saves and the world's record add up
 market-crash|300||a client killed right after asking (putting up, buying, collecting) and right after a delivery was saved, and the server killed while they are away: after a restart exactly one owner and the price paid once
+stash-kill|300||a client killed (-9) at the stash before, between (either file first) and after the two saves of each kind of move, solo and on a server, then at random moments while two characters move things without pause (STASH_ROUNDS=160 of those), now and then with a torn file: after each restart both files together hold exactly what there was; a lost stash file is said and nothing is done again; one of a newer version takes nothing
+glint-kill|240||a client killed (-9) before, between (either file first) and after the two saves while challenges are paid and a dye, a look, a title and a furnishing are bought for glints: after a restart both files are as if nobody had died
+second-window|90||a second game on the same characters says so before it reads or writes anything: Quit (keys), Play anyway (keys, gamepad, mouse); a launch that skips the menus only logs it; after a kill -9 of the first one a new game starts as always
 chest|180||the friends' chest: put in, taken by a friend who joins later, a gift for somebody who is away, the log; a server without storage says so and takes nothing
 market-input|180||the market with real keys, a gamepad and the mouse: filters, buy, put up, another price, the chest
 market-one-hand|240||one hand on the keyboard or on either half of a gamepad puts something up at the market for twice its price; on the left half an invitation to trade is declined, the next accepted, coins given by taps, the window left
@@ -2177,6 +2180,7 @@ stage_challenges-input() {
   grep -q "\[challenge\] not bought dye/.*: the account was not saved" "$N" || fail "unsaved account: the purchase was not refused"
   ! grep -q "\[challenge\] bought" "$N" || fail "unsaved account: bought all the same"
   grep -q "\[ui\] Challenges: Can't: your account could not be saved" "$N" || fail "unsaved account: the player was not told"
+  jq -se 'all(.character.ledger.last == 0)' "$UD/characters_chi-no/ash.json" "$UD/characters_chi-no/ash.json.bak" >/dev/null || fail "unsaved account: the purchase is still in the character's log"
   for l in "$K" "$P"; do
     ! grep "\[ui-check\]" "$l" | grep -qv " 0 issue" || fail "layout issues: $(grep "\[ui-check\]" "$l" | grep -v " 0 issue" | head -3)"
   done
@@ -4863,6 +4867,313 @@ market_turn() { # log at pattern "crash flag" client flags...
   fi
   stop_client "$A"
   no_errors "$D/$l.log" || fail "errors in $l"
+}
+
+# The saves of profile $1: line 1 all there is, line 2 how it is spread over the files.
+stash_state() {
+  python3 - "$XDG_DATA_HOME/godot/app_userdata/coop-action-rpg/characters_$1" <<'PY'
+import collections, glob, json, sys
+total, coins, spread = collections.Counter(), 0, []
+def load(f):  # as the game does: the backup if the file is torn
+    try:
+        return json.load(open(f))
+    except ValueError:
+        return json.load(open(f + ".bak"))
+def add(name, n, items):
+    global coins
+    have = collections.Counter()
+    for i in filter(None, items):
+        have[f'{i["def"]}+{i.get("upgrades", 0)}'] += i.get("count", 1)
+    total.update(have); coins += n
+    spread.append(f"{name}: {n}c {sorted(have.items())}")
+for f in sorted(glob.glob(sys.argv[1] + "/*.json")):
+    c = load(f)["character"]
+    away = c.get("kit", {}).get("relics", []) + c.get("coop", {}).get("custody", {}).get("owed", [])
+    add(c["name"], c["coins"], c["bag"] + [*c["equipment"].values()] + away)
+a = load(sys.argv[1] + ".account.json")["account"]
+add("stash", a["stash_coins"], a["stash"])
+print(f"{coins}c {sorted(total.items())}")
+print(" | ".join(spread))
+PY
+}
+
+# Two characters and a stash with a bit of everything, saved by a version without the log. The
+# milestones are claimed: they would pay coins meanwhile.
+stash_fixture() { # profile
+  python3 - "$XDG_DATA_HOME/godot/app_userdata/coop-action-rpg/characters_$1" "$ROOT/crates/client/src/logic/compendium.rs" <<'PY'
+import json, os, re, sys
+d, src = sys.argv[1:]
+os.makedirs(d)
+for n, name in enumerate(["Ada", "Bo"]):
+    bag = [{"def": 951, "count": 30}, {"def": 955, "count": 12}, {"def": 901, "count": 3},
+           {"def": 102, "rarity": "Rare", "ilvl": 3, "upgrades": 1 + n}, {"def": 201}]
+    c = {"name": name, "coins": 500, "bag": bag, "equipment": {"Weapon": {"def": 101}}}
+    json.dump({"version": 5, "character": c}, open(f"{d}/{name.lower()}.json", "w"))
+done = re.findall(r'\bms\("(\w+)"', open(src).read())
+stash = [{"def": 951, "count": 7}, {"def": 955, "count": 7}, {"def": 963}]
+json.dump({"version": 1, "account": {"stash": stash, "stash_coins": 700, "milestones": done}}, open(d + ".account.json", "w"))
+open(d + "/last.txt", "w").write("ada")
+PY
+}
+
+# Starts a client of profile $P for the stash and waits until it is there: by then the files are
+# brought together. $PID, $L, $GO.
+stash_open() { # log flags...
+  L="$D/$1.log"; GO="$D/$1.go"; shift
+  if [ -n "${URL:-}" ]; then
+    gd --quit-after 90000 -- --connect="$URL" --world="$P" --zone=hub --invulnerable --profile="$P" --stash-go="$GO" "$@" >"$L" 2>&1 &
+  else
+    gd --quit-after 900000 -- --solo --zone=hub --invulnerable --profile="$P" --stash-go="$GO" "$@" >"$L" 2>&1 &
+  fi
+  PID=$!
+}
+
+# One move after another, each killed at $2; the next start is the check.
+stash_steps() { # profile stop
+  local P=$1 at=$2 n=0 was now all press PID L GO
+  stash_fixture "$P"
+  all=$(stash_state "$P" | sed -n 1p); was=""
+  [ -n "$all" ] || fail "$P: no saves"
+  for press in "0:Crawler Shell:Deposit half" "1:Crawler Shell:Withdraw 1" "0:Crawler Shell:Deposit all" \
+    "1:Crawler Shell:Withdraw all" "0:Materials you already store:Put them away" "0:Coins:Deposit 100" \
+    "1:Coins:Withdraw 100" ""; do
+    n=$((n + 1))
+    stash_open "$P-$n" --stash-stop="$at" --stash-do="${press:-9:nothing:}"
+    wait_log "$L" "\\[stash\\] test: ready" 300 || fail "$P $n: not at the stash"
+    now=$(stash_state "$P")
+    [ "$(head -1 <<<"$now")" = "$all" ] || fail "$P: after move $((n - 1)) killed at '$at': $now, there was $all"
+    if [ -n "$was" ]; then
+      if [ "$at" = before ]; then
+        [ "$now" = "$was" ] || fail "$P: move $((n - 1)) happened without a save: $now"
+      else
+        [ "$now" != "$was" ] || fail "$P: move $((n - 1)) was saved in one file and undone: $now"
+      fi
+    fi
+    was=$now
+    if [ -n "$press" ]; then
+      touch "$GO"
+      wait_log "$L" "\\[stash\\] test: waits to be killed ($at)" 100 || fail "$P $n: '$press' did not get to '$at'"
+    fi
+    stop_client "$PID" KILL
+    no_errors "$L" || fail "errors in $L"
+  done
+}
+
+# Two characters by turns, buttons at random without pause, killed at any moment, also while
+# starting; now and then a file is torn and its backup has to do.
+stash_churn() { # profile rounds
+  local P=$1 r n now all f who PID L GO presses=0 caught=0 torn=0 early=0
+  local dir="$XDG_DATA_HOME/godot/app_userdata/coop-action-rpg/characters_$P"
+  RANDOM=$(cksum <<<"$P" | cut -d' ' -f1)
+  stash_fixture "$P"
+  all=$(stash_state "$P" | sed -n 1p)
+  [ -n "$all" ] || fail "$P: no saves"
+  for r in $(seq "$2") last; do
+    who=$([ $((RANDOM % 3)) = 0 ] && echo bo || echo ada)
+    echo "$who" >"$dir/last.txt"
+    stash_open "$P-$r" --stash-churn="$RANDOM"
+    if [ "$r" != last ] && [ $((RANDOM % 6)) = 0 ]; then
+      early=$((early + 1))
+      for _ in $(seq 100); do grep -q "\[econ\] account loaded" "$L" 2>/dev/null && break; sleep 0.02; done
+      sleep "0.0$((RANDOM % 10))"
+      stop_client "$PID" KILL
+      caught=$((caught + $(grep -c "catches up" "$L")))
+      continue
+    fi
+    wait_log "$L" "\\[stash\\] test: ready" 300 || fail "$P $r: not at the stash"
+    now=$(stash_state "$P")
+    [ "$(head -1 <<<"$now")" = "$all" ] || fail "$P round $r: $now, there was $all ($(grep "\[stash\]" "$L" | head -5))"
+    ! grep "\[stash\] told" "$L" | grep -v "bag is full" || fail "$P round $r: something is said to be lost"
+    caught=$((caught + $(grep -c "catches up" "$L")))
+    if [ "$r" != last ]; then
+      touch "$GO"
+      n=$((RANDOM % 700)); sleep "0.$(printf %03d "$n")"
+    fi
+    stop_client "$PID" KILL
+    presses=$((presses + $(grep -c "\[ui\] Stash: \(Stored\|Took\)" "$L")))
+    no_errors "$L" || fail "errors in $L"
+    if [ $((RANDOM % 5)) = 0 ]; then
+      f=$([ $((RANDOM % 2)) = 0 ] && echo "$dir.account.json" || echo "$dir/$who.json")
+      python3 -c 'import json, sys; json.load(open(sys.argv[1]))' "$f.bak" 2>/dev/null && : >"$f" && torn=$((torn + 1))
+    fi
+  done
+  [ "$presses" -gt 0 ] || fail "$P: nothing was moved in $2 rounds"
+  echo "   $P: $2 kills ($early while starting), $presses moves, $caught caught up, $torn torn files: $all"
+}
+
+stage_stash-kill() {
+  local at pids=() p n="${STASH_ROUNDS:-160}" secs=$SECONDS
+  for at in before account character both; do
+    stash_steps "sk-$at" "$at" & pids+=($!)
+  done
+  for p in "${pids[@]}"; do wait "$p" || exit 1; done
+  start_server
+  pids=()
+  for at in before account character both; do
+    stash_steps "sks-$at" "$at" & pids+=($!)
+  done
+  for p in "${pids[@]}"; do wait "$p" || exit 1; done
+  echo "   56 moves killed at a known point ($((SECONDS - secs))s)"
+  pids=()
+  stash_churn sc-s1 $((n / 4)) & pids+=($!)
+  stash_churn sc-s2 $((n / 4)) & pids+=($!)
+  (URL=""; stash_churn sc-1 $((n / 4))) & pids+=($!)
+  (URL=""; stash_churn sc-2 $((n - n / 4 * 3))) & pids+=($!)
+  for p in "${pids[@]}"; do wait "$p" || exit 1; done
+  URL=""
+  stash_lost sk-character
+}
+
+# Stash, spread and glints of profile $1, for comparing with the same done without dying.
+glint_state() {
+  stash_state "$1"
+  python3 - "$XDG_DATA_HOME/godot/app_userdata/coop-action-rpg/characters_$1" <<'PY'
+import json, sys
+c = json.load(open(sys.argv[1] + "/ada.json"))["character"]
+a = json.load(open(sys.argv[1] + ".account.json"))["account"]
+own = {*a["dyes"], *a["titles"], *a["cosmetics"], *c["lodging"]["owned"]}
+names = {"tallowlight", "day_keeper", "item/hip_18", "badge/tally", "jar_of_glints"}
+s = [(x["progress"], x["settled"]) for d in c["challenges"]["daily"] for x in d["list"] if d["when"] == 20812]
+print(a["challenges"]["glints"], "glints", sorted(own & names), "slots", s, a["challenges"]["daily"])
+PY
+}
+
+# Three challenges are owed and paid, then things are bought. At $2 = none nobody dies and the
+# states are written down; else each step is killed there and has to come to the same.
+glint_steps() { # profile stop
+  local P=$1 at=$2 n=0 k PID L GO D20=--challenge-day=20812 press now
+  local dir="$XDG_DATA_HOME/godot/app_userdata/coop-action-rpg/characters_$P" want="$D/state"
+  stash_fixture "$P"
+  stash_open "$P-0" "$D20" --stash-do="9:nothing:"
+  wait_log "$L" "\\[stash\\] test: ready" 300 || fail "$P: did not start"
+  stop_client "$PID" KILL
+  python3 - "$dir" <<'PY'
+import json, sys
+f = sys.argv[1] + "/ada.json"
+s = json.load(open(f))
+one = lambda i: {"index": i, "goal": {"Elites": {"count": 2}}, "progress": 2, "with_friends": i, "material": [955, 2]}
+s["character"]["challenges"] = {"daily": [{"when": 20812, "list": [one(i) for i in range(3)]}], "weekly": []}
+json.dump(s, open(f, "w"))
+f = sys.argv[1] + ".account.json"
+s = json.load(open(f))
+s["account"]["challenges"]["glints"] = 400
+json.dump(s, open(f, "w"))
+PY
+  if [ "$at" != none ]; then
+    for k in $([ "$at" = before ] && echo 1 || echo 1 2 3); do
+      stash_open "$P-owed$k" "$D20" --stash-do=owed --stash-stop="$at"
+      wait_log "$L" "\\[stash\\] test: waits to be killed ($at)" 300 || fail "$P: payment $k did not get to '$at'"
+      stop_client "$PID" KILL
+      no_errors "$L" || fail "errors in $L"
+    done
+  fi
+  for press in "9:nothing:" "shelf:Tallowlight:Buy" "shelf:Title:Buy" "shelf:Pocket Almanac:Buy" "shelf:Jar of Glints:Buy" ""; do
+    n=$((n + 1))
+    stash_open "$P-$n" "$D20" --stash-stop="$at" --stash-do="${press:-9:nothing:}"
+    wait_log "$L" "\\[stash\\] test: ready" 300 || fail "$P $n: not at the shelf"
+    now=$(glint_state "$P")
+    if [ "$at" = none ]; then
+      echo "$now" >"$want$n"
+    else
+      k=$([ "$at" = before ] && echo 1 || echo "$n")
+      [ "$now" = "$(cat "$want$k")" ] || fail "$P $n, killed at '$at': $now, and without dying: $(cat "$want$k")"
+    fi
+    if [ "${press%%:*}" = shelf ]; then
+      touch "$GO"
+      if [ "$at" = none ]; then
+        wait_log "$L" "\\[stash\\] test: pressed (true)" 100 || fail "$P $n: '$press' was not bought"
+      else
+        wait_log "$L" "\\[stash\\] test: waits to be killed ($at)" 100 || fail "$P $n: '$press' did not get to '$at'"
+      fi
+    fi
+    stop_client "$PID" KILL
+    no_errors "$L" || fail "errors in $L"
+  done
+}
+
+stage_glint-kill() {
+  local at pids=() p
+  glint_steps gk-none none || exit 1
+  echo "   $(tail -1 "$D/state1")"
+  echo "   $(tail -1 "$D/state6")"
+  # (Three were paid, 10 and twice 15 with friends, and four things bought: without that this would prove nothing.)
+  grep -q "^440 glints \[\] slots .*(2, True), (2, True), (2, True)" "$D/state1" || fail "not three payments"
+  grep -q "day_keeper.*item/hip_18.*jar_of_glints.*tallowlight" "$D/state6" || fail "not everything was bought"
+  for at in before account character both; do
+    glint_steps "gk-$at" "$at" & pids+=($!)
+  done
+  for p in "${pids[@]}"; do wait "$p" || exit 1; done
+}
+
+# The stash file of profile $1 is lost, then there is one of a newer version of the game.
+stash_lost() {
+  local P=$1 PID L GO was now
+  local dir="$XDG_DATA_HOME/godot/app_userdata/coop-action-rpg/characters_$P"
+  was=$(stash_state "$P" | sed -n 2p)
+  rm -f "$dir.account.json" "$dir.account.json.bak"
+  stash_open "$P-lost" --speech-log --stash-do="0:Crawler Shell:Deposit all"
+  wait_log "$L" "\\[stash\\] test: ready" 300 || fail "lost: not at the stash"
+  now=$(stash_state "$P" | sed -n 2p)
+  [ "${now% | stash*}" = "${was% | stash*}" ] && [ "${now#* | stash}" = ": 0c []" ] || fail "a lost stash file changed something else: $now"
+  touch "$GO"
+  wait_log "$L" "\\[ui\\] Stash: Stored Crawler Shell" 100 || fail "the new stash takes nothing"
+  grep -q "\[stash\] told: Your stash file is gone" "$L" || fail "nobody was told of the lost stash"
+  grep -q "\[speech\] msg | Your stash file is gone" "$L" || fail "the lost stash was not read aloud"
+  stop_client "$PID" KILL
+  no_errors "$L" || fail "errors in $L"
+  echo '{"version": 99, "account": {}}' >"$dir.account.json"
+  was=$(cat "$dir/ada.json")
+  stash_open "$P-newer" --speech-log --stash-do="0:Coins:Deposit all"
+  touch "$GO"
+  wait_log "$L" "\\[ui\\] Stash: Can't: your stash was saved by a newer version" 300 || fail "a stash that can't be saved took something"
+  wait_log "$L" "\\[speech\\] station | Can't: your stash was saved" 20 || fail "the refusal was not read aloud"
+  stop_client "$PID" KILL
+  [ "$(cat "$dir.account.json")" = '{"version": 99, "account": {}}' ] || fail "a newer stash file was written over"
+  grep -q "$(grep '"coins"' <<<"$was" | head -1)" "$dir/ada.json" || fail "coins went into a stash that can't be saved"
+}
+
+stage_second-window() {
+  local A l again="\[game\] another running game has these characters"
+  gd --quit-after 900000 -- --solo --zone=hub --name=Ann --profile=sw >"$D/first.log" 2>&1 &
+  A=$!
+  wait_log "$D/first.log" "Session started (solo) as Ann" 100 || fail "the first game did not start"
+  ! grep -q "$again" "$D/first.log" || fail "the first game was warned"
+  window() { # script [flags...]
+    printf '%s\n' "wait 1" focus "check in_use" "$2" "wait 1" focus "clickon Quit" "wait 1" >"$D/$1.txt"
+    gd --quit-after 4000 -- --speech-log --input-script="$D/$1.txt" --profile=sw >"$D/$1.log" 2>&1
+    grep -q "$again" "$D/$1.log" && grep -q "\[frontend\] screen InUse" "$D/$1.log" || fail "$1: the second window was not warned"
+    grep -m1 "\[input\] focus:" "$D/$1.log" | grep -q "'Quit'" || fail "$1: the safe choice is not in focus"
+    ! grep "\[ui-check\]" "$D/$1.log" | grep -v " 0 issue" || fail "$1: layout issues"
+    grep -q "\[speech\] focus | The game is already running\. Quit, button" "$D/$1.log" && grep -q "\[speech\] dialog | Another window is open" "$D/$1.log" || fail "$1: the warning was not read aloud"
+    grep -q "\[frontend\] quit" "$D/$1.log" || fail "$1: did not quit by the button"
+    no_errors "$D/$1.log" || fail "errors in $1"
+  }
+  window quit "key Enter"
+  window back "key Escape"
+  for l in quit back; do
+    ! grep -q "\[frontend\] screen Title\|\[game\] character '\|\[econ\] account loaded" "$D/$l.log" || fail "$l: went on, or read the saves"
+  done
+  window keys "$(printf 'key Right\nkey Enter')"
+  window pad "$(printf 'pad 14\npad 0')"
+  window mouse "clickon Play anyway"
+  for l in keys pad mouse; do
+    grep -q "\[frontend\] plays anyway" "$D/$l.log" && grep -q "\[game\] character 'Ann'" "$D/$l.log" && grep -q "\[frontend\] screen Title" "$D/$l.log" || fail "$l: could not go on"
+  done
+  gd --quit-after 300 -- --solo --zone=hub --profile=sw >"$D/solo.log" 2>&1
+  grep -q "$again" "$D/solo.log" && grep -q "Session started (solo) as Ann" "$D/solo.log" || fail "a launch without menus was held up or not logged"
+  # One that went on beside the first has the characters once that one is gone.
+  gd --quit-after 900000 -- --solo --zone=hub --profile=sw >"$D/second.log" 2>&1 &
+  local B=$!
+  wait_log "$D/second.log" "Session started (solo) as Ann" 100 || fail "the second game did not start"
+  ! grep -q "the other game is gone" "$D/second.log" || fail "the second took the characters of a running game"
+  stop_client "$A" KILL
+  wait_log "$D/second.log" "\[game\] the other game is gone" 100 || fail "the second did not notice that the first is gone"
+  window third "key Enter"
+  stop_client "$B" KILL
+  printf '%s\n' "wait 1" focus "clickon Quit" "wait 1" >"$D/after.txt"
+  gd --quit-after 4000 -- --input-script="$D/after.txt" --profile=sw >"$D/after.log" 2>&1
+  ! grep -q "$again" "$D/after.log" && grep -q "\[frontend\] screen Title" "$D/after.log" || fail "a killed game still counts as running"
+  for l in solo second after; do no_errors "$D/$l.log" || fail "errors in $l"; done
 }
 
 stage_chest() {

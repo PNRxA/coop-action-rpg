@@ -63,6 +63,7 @@ mod skills;
 mod skills_menu;
 mod social;
 mod sounding;
+mod stash_test;
 mod station;
 mod stuck;
 mod trade_window;
