@@ -206,7 +206,8 @@ What a new screen, sound or effect owes to players who use the Access page ([SET
 3. Good and bad come from `theme::good()` / `theme::bad()`, with a word, sign or shape beside them.
 4. Movement and light that are only for effect ask `prefs::calm()`; flashes go through the flash limiter.
 5. A sound that tells something has a caption (`logic/captions.rs`) and something to see.
-6. A control that shows only a picture has a name for the voice.
+6. A control that shows only a picture has a name for the voice (`speech::name`; the layout check reports
+   `unnamed`), and a list with a cursor of its own says where it is (`speech::choice`).
 7. No hold without a tap in its place (`HoldMode`), no mashing.
 8. Actions, not buttons: prompts from `glyphs::prompt_row`, nothing fixed to a key or a pad button.
 9. Every screen works with keys, pad and mouse; the focus can't leave a dialog for what is behind it.

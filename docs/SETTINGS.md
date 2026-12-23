@@ -116,13 +116,13 @@ but for those another preset that is on wants too.
 | Dim the background | 0 / 25 / 50 / 75 % | The scenery behind the ground. |
 | Show where I am | Off / On | An arrow over your character. |
 | **Hearing** | | |
-| Sound captions | Off / Important / All | Lines for important cues (`logic/captions.rs`), with `<` / `>` when the sound is off to one side; All: also what ordinary foes do. |
-| Sounds as signs | Off / On | A sign at the edge of the view for dangers out of sight. |
-| Mono sound | Off / On | The same in both ears. |
+| Sound captions | Off / Important / All | Up to three lines that say who, what and where from the player (`[Stonehorn: charge, left]`), 3 s times *Messages stay*. Important: bosses, bells, calls, events, low health. All: also ordinary foes' wind-ups, shots from out of sight, hazards, finds, doors, the checks of the trades. The same cue counts up (`x2`); a full strip drops the least important. It goes where the HUD leaves room, never in the middle of the view, and over the menus in co-op. Which sounds: `logic/sounds.rs` ([ASSETS.md](ASSETS.md#what-sounds-tell)). |
+| Sounds as signs | Off / On | A sign at the edge of the view points to what is out of sight: a boss, a friend who is down or calls, a foe winding up, a shot on its way, a bell, a hazard; each a shape of its own, steady with *Calm picture* (`logic/sound_signs.rs`). |
+| Mono sound | Off / On | The same in both ears: an effect on the Master bus that is only there while it is on. |
 | **Reading** | | |
 | Plain typeface | Off / On | Smooth letters in place of the pixel ones; needs 1280x720. |
 | Messages stay | 100 / 150 / 200 / 300 % | Everything that goes by itself: feed, chat and bubbles, toasts, quest, boss and zone banners, tips, barks, event and trial results, captions, and the time until the quest tracker folds (`notices::secs`). |
-| Read aloud, Reading speed | Off / On, 50 to 300 % (100 %) | The system's voice; *Listen* says one sentence. |
+| Read aloud, Reading speed | Off / On, 50 to 300 % (100 %) | The system's voice reads the control in focus with its value, screen titles, dialogue and its choices, tips, messages, banners, prompts, low health (`nodes/speech.rs`). Its volume is under Audio, *Listen* says one sentence. Silent where there is no voice (Linux needs speech-dispatcher); with a screen reader running the menus are left to that. `--speech-log` writes what would be said. |
 | **Hands** | | In full: [CONTROLS.md](CONTROLS.md#taps-in-place-of-holds). |
 | Layout of the keys, of the pad | Standard / Left hand / Right hand (pad: left half, right half) | Sets every binding of that device ([CONTROLS.md](CONTROLS.md#playing-with-one-hand)) and turns on what "Easier on the hands" does. Bindings of your own stay among the choices ("Your own") until the game is closed; "Reset page" leaves them alone. |
 | Hold to keep attacking | Off / On | Attack repeats while held; the special is on *Charged attack* then. |
