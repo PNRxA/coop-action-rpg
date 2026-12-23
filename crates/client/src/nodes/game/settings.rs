@@ -872,7 +872,20 @@ impl Game {
         );
         hide.add_child(&sentence(
             "Slower. Otherwise the friends you play with can see your internet address and the \
-             addresses in your home network.",
+             addresses in your home network. Counts from the next time you host or join.",
+            theme::dim(),
+            540.0,
+        ));
+        self.choice_row(
+            &mut hide,
+            "hide_code",
+            "Hide code",
+            Self::on_off(o.hide_code),
+            |_, _| prefs::update(|s| s.online.hide_code = !s.online.hide_code),
+        );
+        hide.add_child(&sentence(
+            "While you host, the code for friends is shown as ****-****, for pictures and streams. \
+             Copying it still works.",
             theme::dim(),
             540.0,
         ));

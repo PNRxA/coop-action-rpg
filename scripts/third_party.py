@@ -318,8 +318,10 @@ def main():
     text = HEAD + (godot_part(a.godot) if a.godot else "") + crates_part(crates) + rust_part()
     a.out.parent.mkdir(parents=True, exist_ok=True)
     # Windows' older editors want its line ends.
-    a.out.write_text(text, encoding="utf-8",
-                     newline="\r\n" if a.platform.startswith("windows") else "\n")
+    newline = "\r\n" if a.platform.startswith("windows") else "\n"
+    # (`write_text` has no `newline` in Python 3.9, which is the one a Mac may have.)
+    with open(a.out, "w", encoding="utf-8", newline=newline) as f:
+        f.write(text)
     print(f"{a.out}: {len(crates)} crates, {len(text) // 1024} KB")
 
 

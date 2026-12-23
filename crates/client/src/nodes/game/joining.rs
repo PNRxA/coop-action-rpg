@@ -20,7 +20,7 @@ use super::frontend::{FrontScreen, backdrop, footer, modal_frame, outlined, wide
 use super::online::{self, Failed};
 use super::play_menu::Way;
 use crate::host::HostError;
-use crate::logic::online::{ANOTHER_SERVER, Link, Target, Trip, Trouble, VERDICT, is_hosted_code};
+use crate::logic::online::{ANOTHER_SERVER, Link, Target, Trip, Trouble, VERDICT};
 use crate::logic::world_page::{code_of, password_of};
 use crate::net::{CONNECT_TIMEOUT, NetClient, NetEvent, code_failure, join_failure};
 use crate::nodes::{speech, theme};
@@ -36,6 +36,8 @@ pub(super) struct Joining {
     host: String,
     /// The code of the world, once it is known.
     world: String,
+    /// The server has only this one, and has told its code.
+    only: bool,
     since: Instant,
     /// The connection through a tunnel broke then, for this reason: the tunnel may know a better one.
     lost: Option<(Instant, String)>,
@@ -58,6 +60,8 @@ pub(super) struct Welcomed {
     /// The code of the world we are in, and whose it is.
     pub world: String,
     pub host: String,
+    /// It is the only one there, by what the server said (`Trip::told`).
+    pub only: bool,
 }
 
 impl Game {
@@ -120,6 +124,7 @@ impl Game {
         let trip = Trip {
             target: Target::Own,
             world: String::new(),
+            told: false,
         };
         self.joining_way(&trip);
         if let Err(t) = self.online_open(keep) {
@@ -134,9 +139,8 @@ impl Game {
         if let Target::Code(code) = &trip.target {
             crate::nodes::notices::keep_secret(code);
             self.fe.code.clone_from(code);
-            // (Its own code, once it has told: that is none to type.)
-            let typed = !is_hosted_code(code_of(&trip.world));
-            self.fe.code_world = if typed { &trip.world } else { "" }.to_owned();
+            // (What the server has told is nothing to type.)
+            self.fe.code_world = if trip.told { "" } else { &trip.world }.to_owned();
         }
     }
 
@@ -146,6 +150,7 @@ impl Game {
             world: normalize_world_code(code_of(&trip.world)),
             trip,
             host: String::new(),
+            only: false,
             since: Instant::now(),
             lost: None,
             left: None,
@@ -333,7 +338,7 @@ impl Game {
                     let failed = Failed::refused(j.trip.clone(), password);
                     return self.join_failed(text, Some(failed));
                 }
-                NetEvent::TheWorld { code, host } if code.is_empty() => {
+                NetEvent::TheWorld { code, host, .. } if code.is_empty() => {
                     let failed = Failed {
                         asks_world: true,
                         ..Failed::at(j.trip.clone())
@@ -342,7 +347,9 @@ impl Game {
                     let text = "This server has many worlds. Which one?".into();
                     return self.join_failed(text, Some(failed));
                 }
-                NetEvent::TheWorld { code, host } => (j.world, j.host) = (code, host),
+                NetEvent::TheWorld { code, host, only } => {
+                    (j.world, j.host, j.only) = (code, host, only);
+                }
                 NetEvent::Disconnected(raw) => {
                     godot_print!("[net] could not join: {raw}");
                     let trip = j.trip.clone();
@@ -372,6 +379,7 @@ impl Game {
             heard: std::iter::once(first).chain(events).collect(),
             world: j.world,
             host: j.host,
+            only: j.only,
         };
         self.fe.screen = FrontScreen::None;
         self.start_session_on(Some(j.trip), Some(made));

@@ -141,6 +141,8 @@ pub(super) const COMMANDS: &[Command] = &[
                 return Err("title: no game is running".into());
             };
             g.end_session(s);
+            // (Nor does our world stay online, or the way to a friend's.)
+            g.online_leave();
             g.show_title();
             say("back on the title screen")
         },

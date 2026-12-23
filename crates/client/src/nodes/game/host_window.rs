@@ -22,7 +22,7 @@ use super::online::HostView;
 use super::play_menu::sentence;
 use super::{Game, Session};
 use crate::logic::audio::ev;
-use crate::logic::online::{Line, MAX_SEATS, Removal, Route, Row, Target, is_hosted_code};
+use crate::logic::online::{Line, MAX_SEATS, Removal, Route, Row};
 use crate::logic::online_page as words;
 use crate::nodes::{audio, hands, notices, prefs, speech, theme, ui};
 use crate::tunnel::PeerKey;
@@ -92,7 +92,17 @@ pub(super) enum Page {
     Main,
     /// Remove whom?
     Remove(Row<PeerKey>),
+    /// Another code?
+    NewCode,
     Stop,
+}
+
+/// What a question led to, with the code there was before it: the note under the buttons goes on
+/// when the new one is there.
+enum Done {
+    Removed(Removal, String, Option<String>),
+    /// Whether there is to be one.
+    NewCode(bool, Option<String>),
 }
 
 pub(super) struct HostWindow {
@@ -104,11 +114,11 @@ pub(super) struct HostWindow {
     /// The controls by name, and which has the focus: found again when the window is built anew.
     keys: Vec<(String, Gd<Control>)>,
     focus: String,
+    /// *Copy code* had it and is gone while a new code is on its way: what stands in for it.
+    stand_in: Option<&'static str>,
     /// What the last press did.
     said: String,
-    /// The last one removed, and the code there was then.
-    removed: Option<(Removal, String, Option<String>)>,
-    look_t: f32,
+    done: Option<Done>,
     /// Friends at most as chosen, and seconds until that counts: not at every press, for each
     /// step up may cost the code.
     seats: Option<(u8, f32)>,
@@ -120,6 +130,8 @@ pub(super) struct HostWindow {
 #[derive(Default)]
 pub(super) struct Friends {
     pub window: Option<HostWindow>,
+    /// Until the next look at how things are, for that window and the row that leads to it.
+    look_t: f32,
     /// Who was said to have joined, and when.
     said: Vec<(PlayerId, f32)>,
     /// The host's silence has been told.
@@ -133,17 +145,16 @@ impl HostWindow {
 
     /// Under the buttons: what the last press did.
     fn note(&self) -> String {
-        match &self.removed {
-            Some((how, name, old)) => {
-                let new = self.shown.code.is_some() && self.shown.code != *old;
-                how.text(name, new)
-            }
+        let new = |old: &Option<String>| self.shown.code.is_some() && self.shown.code != *old;
+        match &self.done {
+            Some(Done::Removed(how, name, old)) => how.text(name, new(old)),
+            Some(Done::NewCode(done, old)) => words::new_code_note(*done, new(old)).into(),
             None => self.said.clone(),
         }
     }
 
     fn say(&mut self, text: &str) {
-        self.removed = None;
+        self.done = None;
         text.clone_into(&mut self.said);
         speech::say_as("status", text, speech::Priority::Normal);
     }
@@ -192,9 +203,9 @@ impl Game {
             pings: Vec::new(),
             keys: Vec::new(),
             focus: focus.into(),
+            stand_in: None,
             said: String::new(),
-            removed: None,
-            look_t: LOOK_EVERY,
+            done: None,
             seats: None,
             made_up,
         });
@@ -204,7 +215,15 @@ impl Game {
     /// UI tour: the window as it is after somebody was removed.
     pub(super) fn host_window_tour_removed(&mut self, s: &mut Session, how: Removal, name: &str) {
         if let Some(w) = &mut s.coop.friends.window {
-            w.removed = Some((how, name.to_owned(), None));
+            w.done = Some(Done::Removed(how, name.to_owned(), None));
+        }
+        self.host_window_build(s);
+    }
+
+    /// UI tour: the same after asking for another code. (`old`: the one before.)
+    pub(super) fn host_window_tour_code(&mut self, s: &mut Session, done: bool, old: &str) {
+        if let Some(w) = &mut s.coop.friends.window {
+            w.done = Some(Done::NewCode(done, Some(old.to_owned())));
         }
         self.host_window_build(s);
     }
@@ -263,6 +282,7 @@ impl Game {
             if let Some(w) = &mut s.coop.friends.window {
                 w.focus = match (&page, &w.page) {
                     (Page::Main, Page::Stop) => "stop",
+                    (Page::Main, Page::NewCode) => "new_code",
                     (Page::Main, _) => "copy",
                     _ => "cancel",
                 }
@@ -334,6 +354,7 @@ impl Game {
         match &w.page {
             Page::Main => main_page(&mut b, &mut col, w, dev_here, &mut pings),
             Page::Remove(row) => remove_page(&mut b, &mut col, row),
+            Page::NewCode => new_code_page(&mut b, &mut col),
             Page::Stop => stop_page(&mut b, &mut col, &w.shown),
         }
         panel.add_child(&col);
@@ -347,10 +368,15 @@ impl Game {
             let found = w.keys.iter().find(|(n, c)| n == k && focusable(c));
             found.map(|(_, c)| c.clone())
         };
-        let at = key(&w.focus)
-            .or_else(|| key("copy"))
-            .or_else(|| key("close"))
-            .or_else(|| key("cancel"));
+        if w.stand_in.take().is_some_and(|k| w.focus == k) {
+            w.focus = "copy".into();
+        }
+        let at = key(&w.focus).or_else(|| {
+            let mut others = ["copy", "close", "cancel"].into_iter();
+            let (name, c) = others.find_map(|k| Some((k, key(k)?)))?;
+            w.stand_in = (w.focus == "copy").then_some(name);
+            Some(c)
+        });
         s.coop
             .window_layer_add(&s.coop.friends.window.as_ref().expect("above").root.clone());
         if let Some(w) = &s.coop.friends.window {
@@ -373,7 +399,11 @@ impl Game {
         if matches!(w.page, Page::Main) {
             return self.host_window_back(s);
         }
-        w.focus = "copy".into();
+        w.focus = match w.page {
+            Page::NewCode => "new_code",
+            _ => "copy",
+        }
+        .into();
         w.page = Page::Main;
         self.host_window_build(s);
     }
@@ -389,13 +419,11 @@ impl Game {
             }
         }
         self.host_window_seats(s, dt);
-        let Some(w) = &mut s.coop.friends.window else {
-            return;
-        };
-        w.look_t -= dt;
-        if w.look_t <= 0.0 {
-            w.look_t = LOOK_EVERY;
+        s.coop.friends.look_t -= dt;
+        if s.coop.friends.look_t <= 0.0 {
+            s.coop.friends.look_t = LOOK_EVERY;
             self.host_window_look(s, false);
+            self.party_window_look(s);
         }
     }
 
@@ -437,7 +465,8 @@ impl Game {
         if s.my_id.is_none() || !among_friends(s) {
             return None;
         }
-        let text = words::goods_rest_with(s.online.target.as_ref()?, &s.online.host)?;
+        let state = s.store.info.state;
+        let text = words::goods_rest_with(s.online.target.as_ref()?, &s.online.host, state)?;
         let code = s.world_code.clone();
         if prefs::get().online.goods_told.contains(&code) {
             return None;
@@ -447,10 +476,9 @@ impl Game {
     }
 }
 
-/// Whether we are in a world hosted from inside a game, ours or a friend's. (A server for many can
-/// have a join code too.)
+/// Whether we are in a world hosted from inside a game, ours or a friend's.
 fn among_friends(s: &Session) -> bool {
-    !matches!(s.online.target, None | Some(Target::Address(_))) && is_hosted_code(&s.world_code)
+    s.online.hosted()
 }
 
 fn focusable(c: &Gd<Control>) -> bool {
@@ -610,8 +638,8 @@ fn main_page(
     col.add_child(&line);
     if let Some(code) = v.code.clone() {
         let mut row = hbox(4);
-        let half = (WIDTH - 4.0) / 2.0;
-        let mut copy = b.button("copy", "Copy code", half, move |g| {
+        let third = (WIDTH - 8.0) / 3.0;
+        let mut copy = b.button("copy", "Copy code", third, move |g| {
             DisplayServer::singleton().clipboard_set(&code);
             g.host_window_do(|_, s| {
                 if let Some(w) = &mut s.coop.friends.window {
@@ -623,12 +651,16 @@ fn main_page(
             speech::value(&mut copy, code);
         }
         let text = if hide { "Show code" } else { "Hide code" };
-        let show = b.button("hide", text, half, move |g| {
+        let show = b.button("hide", text, third, move |g| {
             prefs::update(|p| p.online.hide_code = !hide);
             g.host_window_do(|_, _| {});
         });
+        let new = b.button("new_code", "New code", third, |g| {
+            g.host_window_page(Page::NewCode);
+        });
         row.add_child(&copy);
         row.add_child(&show);
+        row.add_child(&new);
         col.add_child(&row);
     }
     b.next_line();
@@ -640,8 +672,12 @@ fn main_page(
         col.add_child(&again);
     }
     let note = w.note();
-    // (Room for what the note says, in the largest text too.)
-    let in_sight = ROWS - usize::from(!note.is_empty());
+    // (Room for what the note says, in the largest text too, and more if much is said above.)
+    let in_sight = match (note.is_empty(), bad || !v.open) {
+        (true, _) => ROWS,
+        (false, false) => ROWS - 1,
+        (false, true) => ROWS - 2,
+    };
     guests(b, col, v, in_sight, pings);
     b.next_line();
     if !matches!(v.line, Line::Starting | Line::Failed(_)) {
@@ -806,7 +842,7 @@ fn remove_page(b: &mut Builder, col: &mut Gd<VBoxContainer>, row: &Row<PeerKey>)
                         _ => "copy",
                     }
                     .into();
-                    w.removed = done.map(|d| (d, name, old));
+                    w.done = done.map(|d| Done::Removed(d, name, old));
                     let note = w.note();
                     speech::say_as("status", &note, speech::Priority::Normal);
                 }
@@ -814,6 +850,32 @@ fn remove_page(b: &mut Builder, col: &mut Gd<VBoxContainer>, row: &Row<PeerKey>)
         });
         col.add_child(&x);
     }
+}
+
+fn new_code_page(b: &mut Builder, col: &mut Gd<VBoxContainer>) {
+    title(col, "New code?");
+    let text = words::NEW_CODE_QUESTION;
+    col.add_child(&sentence(text, theme::text(), WIDTH));
+    speech::say_as("dialog", text, speech::Priority::Normal);
+    let cancel = b.button("cancel", "Cancel", WIDTH, |g| {
+        g.host_window_page(Page::Main)
+    });
+    col.add_child(&cancel);
+    b.next_line();
+    let new = b.button("new_code_now", "New code", WIDTH, |g| {
+        let old = g.online_view().and_then(|v| v.code);
+        let done = g.online_new_code().is_ok();
+        g.host_window_do(|_, s| {
+            if let Some(w) = &mut s.coop.friends.window {
+                w.page = Page::Main;
+                // (Closing is what the note offers without one.)
+                w.focus = if done { "copy" } else { "closed" }.into();
+                w.done = Some(Done::NewCode(done, old));
+                speech::say_as("status", &w.note(), speech::Priority::Normal);
+            }
+        });
+    });
+    col.add_child(&new);
 }
 
 fn stop_page(b: &mut Builder, col: &mut Gd<VBoxContainer>, v: &Shown) {

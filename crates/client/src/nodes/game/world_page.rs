@@ -242,6 +242,9 @@ impl Game {
             // (A hosted world: nobody needs to know its code.)
             view.title = name;
         }
+        if s.online.hosted() {
+            view.about = page::about_hosted(view.state);
+        }
         view
     }
 
@@ -593,7 +596,7 @@ impl Game {
             locked: kept && !open,
             founder: open,
         };
-        let view = page::view(&page::Known {
+        let mut view = page::view(&page::Known {
             code: "sunken-lantern-of-the-hollow-042",
             info,
             page: Some(&known),
@@ -605,6 +608,10 @@ impl Game {
             now,
             tz: 0,
         });
+        if super::ui_tour::fake(|f| f.hosted) {
+            view.title = "Tamsin-the-Bold-of-Hollo's world".into();
+            view.about = page::about_hosted(view.state);
+        }
         self.world_window(s, view, false, true);
         if last && let Some(w) = &mut s.coop.world {
             w.scroll_to(usize::MAX);

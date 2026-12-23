@@ -86,13 +86,13 @@ conveyor|60||a conveyor belt carries a player standing still on it
 world-page|240|core|the World page: a player who left is listed with when they were last here, also after the server restarted; from the pause menu and the Party window with real keys; a --no-store server says it keeps nothing; a world locked by its maker: no or a wrong password leads back to the connect screen with the reason, typed right there it lets one in, the password in no log
 version-mismatch|90||a relay one network version older, then one newer: the connect screen says who must update (no hang, no offline session)
 join-fails|120|core|a server that can't be joined (refused, no address, silent, no such name) leads back to the connect screen with the address and world code kept: with keys Play solo instead, or the address put right and in; cancelled while connecting; the same with a gamepad; lost in play, a Reconnect that fails goes on solo
-host-online|240|core|a world hosted from the menus and joined with its code, all with keys: the explanation first, the code copied, hidden and shown, the guest in the window; both leave; the same world again under a new code, with both fighting; neither code nor a tunnel's address in any log
+host-online|240|core|a world hosted from the menus and joined with its code, all with keys: the explanation first, the code copied, hidden and shown, another one asked for, the guest in the window; both leave; the same world again under a new code, with both fighting; neither code nor a tunnel's address in any log
 join-code-fails|150|core|no code, an address in its place, a code nobody has, a full world, a dead online server: each says so on the page with the code still there, and solo is a way on
 online-unset|60|core|without an online server nothing of hosting and codes is in the play menu, the settings or Help
 remove-guest|240||the host removes a guest and changes the code: told why, no way back with the old code or their key, the friend who is in plays on, somebody else comes in with the new code; a closed world lets nobody new in
-host-quits|240||the host stops hosting, hosts again and quits, then a host is killed: each time the guest reads that the world is closed and plays on alone; Join again
+host-quits|240||the host stops hosting, hosts again and quits, then a host is killed: each time the guest reads that the world is closed and plays on alone; Join again; the developer command title closes it too
 relayed|120||a guest who hides their address plays through the online server, and both see so
-lily-away|240||the online server goes in the middle of a game: who is connected directly plays on, the host is told; when it is back the old code works again
+lily-away|240||the online server goes in the middle of a game: who is connected directly plays on, the host is told, also by the open Party window; when it is back the old code works again
 host-retry|150||the host's troubles: the world can't be saved, and is hosted without keeping it; the online server's key is wrong, is put right in the settings, and Try again brings the world online; more friends than before get a new code, and a closed world stays closed
 code-many-worlds|120||a dedicated server with many worlds, joined by its code: the page asks which world, a password missing or wrong comes back to that field, and in
 lily-hangs|90||an online server that takes connections and says nothing: the host plays, and quitting takes no time and crashes nothing
@@ -514,8 +514,8 @@ stage_one-hand() {
       left_keys) [ "$n" = sa ] ;;
       right_keys) [ "$n" = bob ] ;;
       # (A gamepad is on Next again. One letter was added to the name offered.)
-      *) n=$(grep -o "\[osk\] Done: '.*'" "$L" | cut -d"'" -f2)
-        [ "$n" = "$(grep -o "name offered: .*" "$L" | cut -d' ' -f3)g" ] ;;
+      *) n=$(grep -o "name offered: .*" "$L" | cut -d' ' -f3)g
+        grep -q "\[osk\] Done: ${#n} characters" "$L" ;;
     esac || fail "$h: the name is '$n'"
     [ "$(grep "created character" "$L" | cut -d"'" -f2)" = "$n" ] || fail "$h: not one character called '$n'"
     [ "$(grep -c "screen NewCharacter" "$L")" = 2 ] || fail "$h: no step back from the look to the name"
@@ -560,7 +560,7 @@ stage_one-hand() {
     esac
     grep -qF "[ui] connect screen: $n" "$L" || fail "join $h: no message about the other address"
     case "$h" in
-      *_pad) grep -q "\[osk\] Done: '.*127.0.0.1:${PORT}g'" "$L" || fail "join $h: the on-screen keyboard did not write the address" ;;
+      *_pad) grep -q "\[osk\] Done: [0-9]* characters" "$L" || fail "join $h: the on-screen keyboard did not write the address" ;;
       right_keys) grep -q "focus: .*LineEdit) 'no server'" "$L" || fail "join $h: Backspace did not take back a letter" ;;
     esac
     sed -n '/\[input\] failed$/,$p' "$L" | grep -q "focus: .*'Play solo instead'" || fail "join $h: no way to 'Play solo instead'"
@@ -579,16 +579,18 @@ stage_osk() {
   n=$(sed -n '/\[input\] offered$/,$p' "$A" | grep -m1 -o "LineEdit) '.*'" | cut -d"'" -f2)
   [ -n "$n" ] || fail "the gamepad did not reach the name"
   sed -n '/\[input\] page$/,$p' "$A" | grep -m1 "focus:" | grep -q "'Next'" || fail "a gamepad did not start on Next"
-  grep -q "\[osk\] Cancel: '${n}g'" "$A" || fail "B did not cancel"
+  grep -q "\[osk\] Cancel: $((${#n} + 1)) characters" "$A" || fail "B did not cancel"
   sed -n '/\[input\] kept$/,$p' "$A" | grep -m1 "focus:" | grep -q "LineEdit) '$n'" || fail "cancel changed the field"
   grep -q "created character 'Gda'" "$A" || fail "no character named by gamepad"
   settings_for osk2 '{"access":{"asked":true,"largest_text":true},"video":{"ui_scale":150,"large_text":true}}'
   gd --quit-after 6000 -- --name=Ann --input-script="$ROOT/scripts/input/osk_world.txt" --profile=osk2 >"$B" 2>&1
   grep -q "\[input\] quit" "$B" || fail "the second script did not finish"
-  grep -q "\[osk\] Done: 'ws://.*g'" "$B" && grep -q "focus: .*LineEdit) 'ws://.*g'" "$B" || fail "no server address by gamepad"
+  # (The log has only how long the text is: what is typed can be a code or a password.)
+  ! grep "\[osk\]" "$A" "$B" | grep "ws://\|Gda\|go7" || fail "the on-screen keyboard logs what is typed"
+  grep -q "\[osk\] Done: [0-9]* characters" "$B" && grep -q "focus: .*LineEdit) 'ws://.*g'" "$B" || fail "no server address by gamepad"
   ! grep -q "\[net\] connecting" "$B" || fail "Done in one field joined before the other was filled in"
   grep -q "focus: .*LineEdit) 'go7'" "$B" || fail "no world code by gamepad and mouse"
-  grep -q "\[osk\] Done: 'ws://.*h'" "$B" || fail "the left half of a gamepad did not type"
+  grep -q "focus: .*LineEdit) 'ws://.*h'" "$B" || fail "the left half of a gamepad did not type"
   grep -B1 "state end" "$B" | grep -q "LineEdit) 'ws://[^g]*h'" || fail "Back did not cancel"
   for l in "$A" "$B"; do
     grep -q "Session started" "$l" && fail "a press went through to the screen behind"
@@ -649,7 +651,7 @@ stage_osk-chat() {
   settings_for oskchat '{"access":{"asked":true}}'
   gd -- --connect="$URL" --world=oskchat --zone=hub --name=Pad --input-script="$ROOT/scripts/input/osk_chat.txt" --profile=oskchat >"$L" 2>&1
   grep -q "\[input\] quit" "$L" || fail "the script did not finish"
-  grep -q "\[osk\] Done: 'g g'" "$L" || fail "nothing typed"
+  grep -q "\[osk\] Done: 3 characters" "$L" || fail "nothing typed"
   [ "$(grep -c "sent chat: g g" "$L")" = 1 ] && [ "$(grep -c "sent chat:" "$L")" = 2 ] || fail "not exactly the two lines sent"
   grep "state chat:" "$L" | grep -q "screen=overlay" || fail "no chat line"
   grep "state sent:" "$L" | grep -q "screen=none" || fail "the chat line stayed"
@@ -3634,6 +3636,7 @@ stop_lily() { kill "$LILY_PID" 2>/dev/null; wait "$LILY_PID" 2>/dev/null; return
 # A player in real time (the network is); `$D/NAME.log`, profile and first character by that name.
 friend() { # name flags... -> FRIEND_PID
   local n="$1"; shift
+  : >"$D/$n.log" # (Here: until the background has got to it, the last run's lines would still count.)
   URL=x gd -- --name="$n" --profile="on-$n" --invulnerable "$@" >"$D/$n.log" 2>&1 &
   FRIEND_PID=$!
 }
@@ -3735,7 +3738,7 @@ stage_online-unset() {
   local L="$D/off.log" t
   gd --quit-after 9000 -- --name=Ann --profile=off --input-script="$ROOT/scripts/input/online_unset.txt" >"$L" 2>&1
   grep -q "\[input\] quit" "$L" || fail "the script did not finish"
-  for t in "Host online" "Join with code" "Hide my IP address" "With friends"; do
+  for t in "Host online" "Join with code" "Hide my IP address" "Hide code" "With friends"; do
     grep -q "clickon '$t': nothing visible" "$L" || fail "'$t' is there"
   done
   # (The way to have one, and what was there before.)
@@ -3809,8 +3812,13 @@ stage_host-quits() {
   wait_log "$D/Bryn.log" "\[game\] Kim has closed the world. You play on alone" 300 || fail "killed: the guest was not told"
   sleep 3
   grep "\[status\]" "$D/Bryn.log" | tail -1 | grep -q "online=false" || fail "killed: the guest does not play on"
+  # The developer command `title` ends hosting as the menu's entry does.
+  friend Lou --host-online --host-code-file="$D/code4" --console="waitfor welcome; wait 3; title"; A=$FRIEND_PID
+  wait_log "$D/Lou.log" "\[dev\] back on the title screen" || fail "title: not there"
+  wait_log "$D/Lou.log" "\[online\] our server stops" 50 || fail "title: the world stays online"
+  stop_client "$A"
   rm "$D/code_now"
-  online_logs_ok Ada Bryn
+  online_logs_ok Ada Bryn Lou
 }
 
 stage_relayed() {
@@ -3829,11 +3837,13 @@ stage_relayed() {
 stage_lily-away() {
   local A B
   start_lily
-  friend Ada --host-online --host-code-file="$D/code" --input-script="$(steps 'waitfor Friends can join with\nkey P\nwaitfor Friends join with\nkey Down\nkey Down\nwait 0.2\nkey Enter\nwaitfor Hosting online\nwaitfor Bryn\nlog ready\nwaitfor Trying again...\nwait 0.3\ncheck away\nlog away\nwaitfor Friends can join with this code.\nlog back\nwait 600\n')"; A=$FRIEND_PID
+  friend Ada --host-online --host-code-file="$D/code" --input-script="$(steps 'waitfor Friends can join with\nkey P\nwaitfor Friends join with\nkey Down\nkey Down\nwait 0.2\nkey Enter\nwaitfor Hosting online\nwaitfor Bryn\nlog ready\nwaitfor Trying again...\nwait 0.3\ncheck away\nlog away\nkey Escape\nwaitfor Hosting: friends can'"'"'t join now\nlog the row says it\nwaitfor Friends join with\nkey Down\nkey Down\nwait 0.2\nkey Enter\nwaitfor Friends can join with this code.\nlog back\nwait 600\n')"; A=$FRIEND_PID
   friend Bryn --join-code-file="$D/code" --bot --route=; B=$FRIEND_PID
   wait_log "$D/Ada.log" "\[input\] ready" || fail "Bryn is not in the window"
   stop_lily
   wait_log "$D/Ada.log" "\[input\] away" || fail "the host was not told"
+  # The Party window's row goes with it while that is open, there and back.
+  wait_log "$D/Ada.log" "\[input\] the row says it" || fail "the Party window does not say it"
   sleep 5
   start_lily
   wait_log "$D/Ada.log" "\[input\] back" 500 || fail "the world did not come back online"

@@ -19,6 +19,11 @@ key P                # the Party window
 waitfor Friends join with
 wait 0.3
 check host_party
+clickon World: who belongs here
+waitfor This world is kept on the host's computer.
+key Escape
+waitfor Friends join with
+wait 0.3
 key Down
 wait 0.2
 focus
@@ -35,6 +40,29 @@ key Enter            # Hide code
 waitfor ****-****
 key Enter            # Show code
 waitfor Hide code
+key Right
+wait 0.2
+focus
+key Enter            # New code
+waitfor New code?
+wait 0.3
+check host_new_code
+focus                # Cancel
+key Escape
+waitfor Copy code
+wait 0.3
+focus                # New code
+key Enter
+waitfor New code?
+wait 0.3
+key Down
+wait 0.2
+focus
+key Enter            # New code
+waitfor The code is new
+wait 0.5
+focus                # Copy code
+check host_code_new
 log the window is open
 waitfor Bryn
 wait 0.6

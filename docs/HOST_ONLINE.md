@@ -29,7 +29,7 @@ What players read about it: [PLAYING.md](PLAYING.md#play-with-friends). In texts
 | `crates/server/src/lib.rs`, `guests.rs` | `serve_entrances`: several doors on one hub, only one world, seats, removal, all of it steered in process (`Control`), never by a message from the net |
 | `crates/client/src/host.rs` | Our server on a thread of its own: start, stop, the world's folder |
 | `crates/client/src/tunnel.rs` | The only file that names Lilypad |
-| `crates/client/src/hosting.rs` | What has to happen in a certain order: removing somebody, stopping, quitting. Without Godot, so the tests go through the same functions as the game |
+| `crates/client/src/hosting.rs` | What has to happen in a certain order: a new code, removing somebody, stopping, quitting. Without Godot, so the tests go through the same functions as the game |
 | `logic/online.rs` | Address, codes, targets, states and failures, and what they read like |
 | `logic/online_page.rs` | The words of the screens |
 | `nodes/game/online.rs` | Keeps server and tunnels for the running game and ends them in the right order |
@@ -79,18 +79,19 @@ only there if `online_address().offered()`. The form with server and world code 
 the page one set out from (`fe.way`), with the reason on top, what was typed as it was, and *Play solo instead*.
 
 **Before the first time** of either way a page explains who can see whose internet address, with the choice: directly, or hidden and
-slower. It is asked once (`online.address_explained`); *Hide my IP address* in the settings changes it.
+slower. It is asked once (`online.address_explained`); *Hide my IP address* in the settings changes it, from the next time of hosting or joining on (Lilypad
+fixes it for as long as a way stands), and says so.
 
 **Join with code**: a wrong length or letter is said without asking anybody. Something with `.`, `:` or `/` is "a server address",
-and a button takes it to the other page. The code is not kept. The field for a world's code is only there when a server with many
+and a button takes it to the other page. The code is not kept. A password typed for one world is not sent to another one that a code leads to (`net.rs`, `password_for`). The field for a world's code is only there when a server with many
 worlds has asked for one, or for a password (`code#password` as everywhere). The search takes up to about 25 s, then the usual 10 s for the welcome.
 
 **The host's world could not be opened**: why, *Try again*, and if the folder takes no files *Host without keeping it*.
 
 **The host's window**, from the last row of the Party window (closing it leads back there): the code at 16 px, *Copy code*,
-*Hide code* (`****-****` in window, row and feed, for streams; copying gives it all the same), who is in with way and ping, *Remove*,
+*Hide code* (`****-****` in window, row and feed, for streams; copying gives it all the same; also in the settings, to be set before the first code is there), *New code* with its question, who is in with way and ping, *Remove*,
 *Close to new guests*, *Friends at most* while nobody is in, *Stop hosting* with its question. *Guests may use developer
-commands* is there only for a host who has the developer tools on. Going online never holds up the host.
+commands* is there only for a host who has the developer tools on. Going online never holds up the host. The row of the Party window says how it stands while that is open.
 
 | Lilypad says | Window | Feed, once |
 | --- | --- | --- |
@@ -99,12 +100,15 @@ commands* is there only for a host who has the developer tools on. Going online 
 | `Retrying` | the code, greyed, with the reason and "Trying again... Friends who are in play on." | "New friends can't join at the moment" |
 | `Failed` | the reason, *Try again* | the same reason |
 
+**New code** asks first ("Those who are in stay. The old code lets nobody in any more."), then `hosting::new_code`: `new_code()`, and every tunnel without a player
+at that moment is cut, since it was made with the old one. Without a new one (`ServerTooOld`) the note says that the old one goes on, and the focus is on *Close to new guests*.
+
 **Removing a guest** opens a question with the focus on *Cancel*:
 
 | Choice | What happens |
 | --- | --- |
 | *Remove and change the code* | `new_code()`, then every tunnel without a player at that moment is cut, then our server closes their connection and tells them why, then `kick(id)`: nobody comes in with the old code from the first moment, nor through a second tunnel that was held ready. Those inside play on |
-| *Remove* | The same without the new code: they can come back with the old one (but not with the same key while this world is hosted) |
+| *Remove* | The same without the new code. Their key is refused as long as this world is hosted, so they can't come back as the same player; the texts say so, and that a new code keeps them out for good |
 
 - The question may stand open for a while. So the player is looked for by their key (`Control::ban`): whoever has come back over another connection
   since is removed there, and the key of one who has left is refused all the same. The window says if nobody was there any more.
@@ -130,6 +134,7 @@ address only "dropped in", as before). The first time the chest or the market of
 | Online server away, joining | "The online server can't be reached..." |
 | ... hosting | The game runs; the window is retrying |
 | ... during a game | Direct friends play on. Relayed ones freeze; Lilypad gives up after 30 s |
+| The host's own connection to their server breaks | "The connection to your own world was lost. You play on alone.", with *Reconnect*: the server runs on |
 | Host silent for 3 s | "No answer from Ada's computer...": a warning in the feed, and in the HUD's corner until it speaks or the tunnel ends |
 | Host stops or quits | "Ada has closed the world. You play on alone." The pause menu has *Join again*, with the same code |
 | Host's program dies | The same after up to 30 s |
@@ -140,7 +145,7 @@ address only "dropped in", as before). The first time the chest or the market of
 | The server thread ends by itself | The host plays on alone, is told, and the pause menu has *Host again* |
 | Goods waiting in a world whose host is away | The market and the chest say that they wait in Ada's world until it is open again |
 
-**Nothing of this goes into a log**: join codes (`notices::keep_secret` masks those that were on screen, `Hud::private_message`), and the
+**Nothing of this goes into a log**: join codes (`notices::keep_secret` masks those that were on screen, `Hud::private_message`; the on-screen keyboard logs only how many characters were typed), and the
 `127.0.0.1` addresses of tunnels and of our own server, which are not shown or saved either: a session knows how it got there by its
 `Target`. The smoke stages check it.
 
@@ -172,7 +177,7 @@ process ends, rather than making the player wait.
 - The host may play alone in the hosted world. The menu is not paused there, unlike solo.
 - **Same world tomorrow**: yes, the folder is kept, friends are recognised, only the code is new.
 - **What rests with the host**: chest, market goods, coins from sales, letters, parcels under way. None of it is lost when the host quits, but nobody can fetch it until
-  that host hosts again; if the host deletes the folder, it is gone. The chest and the market say so once per hosted world.
+  that host hosts again; if the host deletes the folder, it is gone. The chest and the market say so once per hosted world. (*Host without keeping it*: chest and market don't work there, and nothing is said.)
 - **What a host can see and change**: everything in the folder, it is plain JSON: names, looks, when somebody was there, all goods. Not the players' keys or other worlds.
 - The world can move to a dedicated server: copy its `w-h-...` folder ([HOSTING.md](HOSTING.md#worlds-on-disk)).
 
@@ -181,7 +186,8 @@ process ends, rather than making the player wait.
 | | |
 | --- | --- |
 | The Lilypad server's address | [below](#the-address-of-the-lilypad-server) |
-| Settings → Gameplay → *Hide my IP address* | Off. Lilypad's "relay only", for hosting and joining. "Slower. Otherwise the friends you play with can see your internet address and the addresses in your home network." It stands in Help too, and is shown with the choice before somebody hosts or joins by code for the first time |
+| Settings → Gameplay → *Hide my IP address* | Off. Lilypad's "relay only", for hosting and joining. "Slower. Otherwise the friends you play with can see your internet address and the addresses in your home network. Counts from the next time you host or join." It stands in Help too, and is shown with the choice before somebody hosts or joins by code for the first time |
+| Settings → Gameplay → *Hide code* | Off. The same as the button in the host's window |
 | Friends at most | 7 at first, up to 31; in the host's window while nobody is in. More than the code was made for means going online again with a new code: the window says so before, and waits a moment after the last press. **Our server counts the seats**, by player key, and says "Ada's world is full." `max_guests` is 4 higher: a friend whose game crashed still has a dead tunnel for some 30 s, and must get back into a full party. The same character joining again closes its older connection, as today |
 | `play.address` | Never a `127.0.0.1` tunnel. The session gets a *target* (own world / address / code) in place of a URL, and every text, log and Reconnect goes by that |
 | Dedicated server | `--lilypad-server` / `LILYPAD_SERVER`, `--lilypad-identity` / `LILYPAD_IDENTITY` (default `lilypad.key` in the data folder, so the code stays). Off without an address. It opens a guest door beside the normal port, does not wait for it, and prints the code. Cargo feature `lilypad` of `coop-server`, not in the packages ([HOSTING.md](HOSTING.md#5-friends-join-by-a-code)) |
@@ -220,7 +226,7 @@ relayed ones are lost after 30 s, and nobody new gets in; when it is back the ol
 | --- | --- |
 | **Friends in the game** | Host and guest learn each other's internet address and **those of all network connections of the computer** (home network, VPN), however the game travels; the host's go to anybody who has had the code, from the moment they knock. Guests do not learn each other's. *Hide my IP address* keeps back one's own. Name, look, level as in every world |
 | **The Lilypad server** | Both internet addresses, the game's name and version, codes, who plays with whom, when and how much. Passing on, it sees no content. But whoever *runs* it could pose as host to the guest and as guest to the host, and then read and change everything, passwords included: the code is all the library checks, and the server knows it. With the host key in our login (above) nobody can stand *in between* any more, for everybody who joins with a player key. They can still *be* the other end: see below |
-| **Whoever answers to a code** | Gets what is said to a server there: name, look, the key for that world, and **a password typed with the code** (`code#password`), in the clear for them. A code says nothing about who that is; whoever runs the Lilypad server can answer to any code themselves, posing as your friend's dedicated server. So the game remembers the key of every server with worlds of its own that it joined by a code (`online.servers`) and asks before it says anything to another one under the same code. The first time there is nothing to compare: use a password for that world only. (Worlds hosted from inside the game have a new code and key each time and need no password) |
+| **Whoever answers to a code** | Gets what is said to a server there: name, look, the key for that world, and **a password typed with the code** (`code#password`), in the clear for them. A code says nothing about who that is; whoever runs the Lilypad server can answer to any code themselves, posing as your friend's dedicated server. So the game remembers the key of every server that it joined by a code and that did not name its only world, as a world hosted in the game does (`online.servers`; a hosted world that has moved there counts, whatever its name) and asks before it says anything to another one under the same code. The first time there is nothing to compare: use a password for that world only. (Worlds hosted from inside the game have a new code and key each time and need no password) |
 | **Programs on the host's computer** | Find the own door's port but not its secret, and at the guest door they are nobody's guest: refused at both. A program that can read the game's memory or files can do whatever the host can. One that holds all 8 places of the own door can keep the host from reconnecting |
 | **Web pages**, open at the host's or a guest's | Can't connect at all (`Origin`, above) |
 | **The router** | Is asked for a port by UPnP / NAT-PMP |

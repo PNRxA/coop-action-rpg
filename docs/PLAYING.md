@@ -32,15 +32,16 @@ There are two ways.
 No server, no router settings. (Builds of the release page can do this; without an online server these entries aren't there.)
 
 1. One of you chooses **Play**, a character, **Play**, **Host online**. You are in your own world at once; a moment later the feed and the
-   last row of the **Party** window (P) say the code, like `7K3M-QX9D`. That row opens the hosting window: copy or hide the code, see who is in, remove somebody,
+   last row of the **Party** window (P) say the code, like `7K3M-QX9D`. That row opens the hosting window: copy or hide the code or get a new one, see who is in, remove somebody,
    close the world to new guests, set how many friends may come (7 at first), stop hosting.
 2. The others choose **Join with code** and type or paste it. The host has to stay in the game: when they stop, everybody plays on alone where they are.
 3. Tomorrow it is the same world with a new code. Friends are recognised. What lies in its chest and market, and coins from sales, rest on the host's computer:
    nothing is lost, but you reach it only while they host.
 
 **Who sees your IP address**: host and guests can see each other's, and the addresses in their home networks, because the computers talk to each other directly where they can. The game asks before the first time;
-**Settings -> Gameplay -> Hide my IP address** sends everything through the online server instead, which is slower. **Whoever has the code can come in**, so give it to friends
-only. *Remove and change the code* keeps somebody out. If a server's code leads to another server than last time, the game says so before it joins: ask its owner.
+**Settings -> Gameplay -> Hide my IP address** sends everything through the online server instead, which is slower; it counts from the next time you host or join. **Whoever has the code can come in**, so give it to friends
+only. *New code* makes the old one useless, and whoever is in stays; *Remove and change the code* keeps somebody out. Whoever was just removed can't come back as the same player while you host. For streams, *Hide code* (in that
+window, or in the settings before you host) shows `****-****`. If a server's code leads to another server than last time, the game says so before it joins: ask its owner.
 
 If the connection to the host is lost, you play on alone; the pause menu has *Join again* or *Reconnect*.
 
@@ -96,8 +97,8 @@ never fights and nothing can hurt it. More: [COMPANIONS.md](COMPANIONS.md).
   Esc / B goes back a step.
 - **Play menu**: Solo; with friends: Host online, Join with code, Join by server address
   ([above](#play-with-friends)).
-- **Connecting**: the game starts once the server has answered (at most 10 s; Cancel, Esc or B
-  gives up). If it can't be joined you are back where you typed the address or code, told why, with both
+- **Connecting**: the game starts once the server has answered (at most 10 s, with a code up to about
+  35 s; Cancel, Esc or B gives up). If it can't be joined you are back where you typed the address or code, told why, with both
   as you typed them and *Play solo instead* below. A connection lost while playing never stops
   the game: it goes on solo, and the pause menu has *Reconnect*.
 - **Pause menu** (Esc / Start in game): resume, party and world (co-op), character, settings, **Help**,
