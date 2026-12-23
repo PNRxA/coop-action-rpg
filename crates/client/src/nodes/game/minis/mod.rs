@@ -14,7 +14,6 @@ use crate::logic::wind::AirCurrent;
 #[derive(Default)]
 pub(super) struct Minis {
     pub early: early::State,
-    pub middle: middle::State,
     pub deep: deep::State,
 }
 

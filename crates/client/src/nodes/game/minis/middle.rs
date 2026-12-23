@@ -11,9 +11,6 @@ use crate::logic::math::V2;
 use crate::logic::projectile::FRIENDLY_BIT;
 use crate::logic::wind::AirCurrent;
 
-#[derive(Default)]
-pub struct State {}
-
 pub fn air(b: &EnemyBrain, feet: V2, player: V2) -> AirCurrent {
     if b.def.own() != Own::Blow {
         return AirCurrent::default();

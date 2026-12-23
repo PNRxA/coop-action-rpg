@@ -219,7 +219,7 @@ fn every_kind_does_something_about_a_shooter_within_three_seconds() {
                 Archetype::Ambusher => assert_eq!(o.landed, 0, "{}", k.key),
                 // A mini-boss leaves whoever stands beyond its leash alone, and goes to sleep whole
                 // again: nothing is won from out there.
-                Archetype::Champion if from.x.abs() > k.ai.mini.as_ref().unwrap().leash => {
+                Archetype::Champion if from.x.abs() >= k.ai.mini.as_ref().unwrap().leash => {
                     assert!(o.through <= 25, "{} at {name}: {o:?}", k.key);
                     for _ in 0..(12.0 / DT) as u32 {
                         w.step(&mut b, &[from]);

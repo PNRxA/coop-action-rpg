@@ -96,7 +96,10 @@ impl EnemyBrain {
 
     /// What a shot by someone at `from` does to it, in damage: less behind its guard.
     pub fn shot_damage(&self, damage: i32, feet: V2, from: V2) -> i32 {
-        if self.guarding() && self.far_from(feet, from) {
+        // (Nothing is won against a mini-boss from beyond its reach.)
+        if champion::out_of_reach(self, from) {
+            (damage / 10).max(1)
+        } else if self.guarding() && self.far_from(feet, from) {
             (damage * self.def.ai.rouse.cover / 100).max(1)
         } else {
             damage
@@ -149,7 +152,8 @@ impl EnemyBrain {
 
     /// Its guard is up against far shots (shown as a ward by every client).
     pub fn guarding(&self) -> bool {
-        self.alive() && self.is_ordinary() && self.phase == COVER && free(self)
+        self.alive()
+            && (self.is_ordinary() && self.phase == COVER && free(self) || champion::warded(self))
     }
 
     /// How far it notices players.
