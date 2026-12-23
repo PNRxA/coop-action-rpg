@@ -123,12 +123,17 @@ fn body(text: &str, w: f32) -> Gd<Label> {
     l
 }
 
-/// A button in body text.
+/// A button in body text. The font comes with a small theme of its own, not as an override: what
+/// adapts overrides to the typeface in use would change it a second time.
 fn body_button(text: &str) -> Gd<Button> {
-    let mut b = ui::button(text);
+    let mut b = Button::new_alloc();
+    b.set_text(text);
+    ui::add_sounds(&b);
     if let Some((f, s)) = body_font() {
-        b.add_theme_font_override("font", &f);
-        b.add_theme_font_size_override("font_size", s);
+        let mut t = godot::classes::Theme::new_gd();
+        t.set_font("font", "Button", &f);
+        t.set_font_size("font_size", "Button", s);
+        b.set_theme(&t);
     }
     b
 }
@@ -215,7 +220,7 @@ impl Game {
             .iter()
             .map(|g| g.title())
             .chain([RESET, RESET_SURE])
-            .map(|t| body_width(t) + 14.0)
+            .map(|t| body_width(t) + 18.0)
             .fold(SECTIONS_W, f32::max);
         let mut cols = hbox(6);
         cols.set_v_size_flags(SizeFlags::EXPAND_FILL);
@@ -269,7 +274,7 @@ impl Game {
         } else {
             0.0
         };
-        let value_w = (value_w.max(layouts) + 14.0).max(70.0);
+        let value_w = (value_w.max(layouts) + 18.0).max(70.0);
         let mut list = VBoxContainer::new_alloc();
         list.add_theme_constant_override("separation", 4);
         list.set_h_size_flags(SizeFlags::EXPAND_FILL);
@@ -378,7 +383,7 @@ impl Game {
         let mut reset = body_button(if self.settings.access.confirm {
             RESET_SURE
         } else {
-            "Reset this page"
+            RESET
         });
         if self.settings.access.confirm {
             reset.add_theme_color_override("font_color", theme::bad());
@@ -745,9 +750,10 @@ impl Scene {
             n.set_name(name);
             n.set_position(Vector2::new(x, FLOOR));
             root.add_child(&n);
-            if let Some(rgb) = outline.rgb() {
-                outlined(&n, rgb);
-            }
+            // (Once it is on screen: the line is a sprite beside the one it follows.)
+            root.signals()
+                .ready()
+                .connect(move || outlined(&n, outline));
         };
         let mut rig = AppearanceRig::new_alloc();
         rig.bind_mut().set_appearance(look);
@@ -800,7 +806,10 @@ impl Scene {
 
 /// A one-pixel line around every sprite under `n` (the preview only; STUB until the outline of
 /// the play world can be used here).
-fn outlined(n: &Gd<Node2D>, rgb: u32) {
+fn outlined(n: &Gd<Node2D>, want: access::Outline) {
+    let Some(rgb) = want.rgb() else {
+        return;
+    };
     let mut shader = godot::classes::Shader::new_gd();
     shader.set_code(
         "shader_type canvas_item;\n\

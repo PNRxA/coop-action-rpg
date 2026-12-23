@@ -282,7 +282,7 @@ pub const OPTIONS: &[Opt] = &[
         id: "colorblind",
         group: Group::Seeing,
         label: "Status colours",
-        help: "Colours for good and bad and for the rims of foes about to strike. Blue and orange differ for any colour vision.",
+        help: "Colours for good and bad and for foes about to strike. Blue and orange suit any colour vision.",
         value: |s| {
             if s.gameplay.colorblind {
                 "Blue / orange"

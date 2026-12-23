@@ -255,6 +255,8 @@ pub struct Hud {
     quickbar: Gd<HBoxContainer>,
     prompt_box: Gd<CenterContainer>,
     prompt_text: String,
+    /// Frames until a new prompt keeps its place (it knows its width once the old one is gone).
+    prompt_new: u8,
     feed: Gd<VBoxContainer>,
     feed_items: VecDeque<(Gd<Label>, f32)>,
     last: Option<HudData>,
@@ -455,6 +457,7 @@ impl Hud {
             quickbar: qb,
             prompt_box,
             prompt_text: String::new(),
+            prompt_new: 0,
             feed,
             feed_items: VecDeque::new(),
             last: None,
@@ -592,6 +595,7 @@ impl Hud {
     /// "Up: open chest" -> [glyph of move_up] "open chest" (other prompts are shown as is).
     fn set_prompt(&mut self, text: &str) {
         self.prompt_text = text.to_owned();
+        self.prompt_new = 3;
         for mut c in self.prompt_box.get_children().iter_shared() {
             c.queue_free();
         }
@@ -615,8 +619,14 @@ impl Hud {
     pub fn place_prompt(&mut self, bodies: &[(f32, f32, f32, f32)], low: bool) {
         let want = super::display::ui_scale();
         let at = self.prompt_box.get_position();
+        let now = if self.prompt_new > 0 {
+            self.prompt_new -= 1;
+            0.0
+        } else {
+            at.y
+        };
         let w = self.prompt_box.get_combined_minimum_size().x;
-        let (x, y) = crate::logic::display::prompt_spot(want, w, bodies, low, at.y);
+        let (x, y) = crate::logic::display::prompt_spot(want, w, bodies, low, now);
         let to = Vector2::new(x - self.prompt_box.get_size().x / 2.0, y);
         if at != to {
             self.prompt_box.set_position(to);
