@@ -270,6 +270,16 @@ tree nodes a censer's three coals burn about as well as they flare.)
 `by_weapon` over the hide, and `by_ability + by_status`, over what `focus_shares_on_paper` (an ignored test) prints, times the blade as
 played there over the blade as measured; the shares in `the_model_says_what_the_pilot_measured_of_magic`.
 
+### Two players
+
+Two pilots against a boss, one run each (`MIX=melee,<focus> PARTIES=2 scripts/boss_measure.sh`), seconds to the win.
+Every pair won at the first attempt with nobody down. The blade struck out a light every two to three seconds.
+
+| Boss (level) | Two blades | Blade and wisplamp | Blade and spindle | Blade and censer | Blade and bow |
+| --- | --- | --- | --- | --- | --- |
+| Lantern Colossus (30) | 178 | 173 | 161 | 163 | 171 |
+| Kilnwraith (42) | 184 | 202 | 161 | 190 | 182 |
+
 ## Code and tests
 
 `logic/magic.rs` (pure: glow, presses to casts, wisp, bolts, lights), `logic/magic_build.rs` (bonuses, the words of tooltip
