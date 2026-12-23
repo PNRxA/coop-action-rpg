@@ -1302,6 +1302,11 @@ impl Game {
         count: u32,
     ) {
         crate::logic::bounties::on_craft(&mut self.character, skill, count);
+        // (Not from the quest events: they wait while the station pauses solo play.)
+        self.challenges_deed_here(&crate::logic::challenges::Deed::Craft {
+            skill: skill.to_owned(),
+            count,
+        });
         self.quest_event_now(crate::logic::quests::QuestEvent::Produce {
             skill: skill.to_owned(),
             recipe: recipe.to_owned(),
@@ -1417,6 +1422,7 @@ impl Game {
                 power,
                 stacks: 1,
             };
+            self.challenges_mark_hit(*eid);
             self.send_enemy_hit_ex(s, seq, *eid, damage, false, knock, Some(status));
         }
         godot_print!(

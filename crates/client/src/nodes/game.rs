@@ -25,6 +25,7 @@ mod lodging_test;
 mod market;
 mod settings;
 
+mod challenges;
 mod characters;
 mod cosmetics_play;
 mod cosmetics_test;
@@ -256,6 +257,8 @@ pub struct Game {
     hint: hints::HintState,
     /// Developer tools: the dev menu, the console, cheats (see `game/dev/`).
     dev: dev::DevState,
+    /// Daily and weekly challenges (see `game/challenges.rs`).
+    chal: challenges::ChalState,
 }
 
 #[godot_api]
@@ -378,6 +381,7 @@ impl INode for Game {
     }
 
     fn exit_tree(&mut self) {
+        self.challenges_quit();
         if let Some(mut s) = self.session.take() {
             self.lodging_session_ends(&mut s);
             self.session = Some(s);
@@ -840,6 +844,7 @@ impl Game {
         self.dressing_tick(delta as f32);
         self.companions_tab_tick(delta as f32);
         self.menu_hotkeys();
+        self.challenges_frame(delta);
         // Professions: the focus hit over a station screen (runs while paused).
         self.prof_frame(delta as f32);
         let paused = self.sim_paused();
@@ -1116,7 +1121,7 @@ impl Game {
 
     /// Saves the character; `true` once it is on the disk.
     fn try_save_character(&self) -> bool {
-        if self.save_path.as_os_str().is_empty() || ui_tour::made_up_companions() {
+        if self.save_path.as_os_str().is_empty() || ui_tour::made_up() {
             return false;
         }
         let _span = perf::span(Sys::Save);
@@ -1133,7 +1138,7 @@ impl Game {
     /// level-ups, harvests). Same file, same order; a later [`Self::save_character`] (trades,
     /// menus, quitting) waits for it.
     fn save_character_soon(&self) {
-        if self.save_path.as_os_str().is_empty() || ui_tour::made_up_companions() {
+        if self.save_path.as_os_str().is_empty() || ui_tour::made_up() {
             return;
         }
         let _span = perf::span(Sys::Save);
@@ -1171,6 +1176,7 @@ impl Game {
         self.clear_ui();
         // Local clock until a server's `Welcome` says otherwise.
         econ::set_server_time(None);
+        self.challenges_begin();
         let mut world_root = Node2D::new_alloc();
         world_root.set_name("World");
         self.base_mut().add_child(&world_root);
@@ -1391,6 +1397,7 @@ impl Game {
             g.free();
         }
         self.combat_end(&mut s);
+        self.challenges_settle_arrival(&mut s);
         self.lodging_session_ends(&mut s);
         self.dev_session_ended();
         self.close_menu();

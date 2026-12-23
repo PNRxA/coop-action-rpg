@@ -40,7 +40,12 @@ pub fn act_rows() -> Vec<Vec<Act>> {
 
 /// The place a companion comes from.
 pub fn place(e: &CosExtra) -> &'static str {
-    match e.biome.as_deref().and_then(Biome::parse) {
+    biome_place(e.biome.as_deref().and_then(Biome::parse))
+}
+
+/// What a biome is called (none: the hub).
+pub fn biome_place(b: Option<Biome>) -> &'static str {
+    match b {
         Some(Biome::Ruins) => "Mossy Ruins",
         Some(Biome::Crystal) => "Crystal Caverns",
         Some(Biome::Foundry) => "Cinderworks",

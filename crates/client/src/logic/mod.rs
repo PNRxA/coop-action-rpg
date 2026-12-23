@@ -15,6 +15,7 @@ mod barriers;
 pub mod bindings;
 pub mod bounties;
 pub mod captions;
+pub mod challenges;
 pub mod character;
 pub mod companion;
 pub mod compendium;

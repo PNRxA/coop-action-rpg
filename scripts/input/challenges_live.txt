@@ -1,0 +1,174 @@
+# Smoke stage "challenges-mouse", online: the challenge page is open while a friend's kills keep
+# changing it (twice a second), and every click still lands: a tab, a row, Cancel. What a lost click
+# would have brought up is not there for the next one.
+wait 1.0
+key I                # the character menu
+wait 0.6
+clickon Challenges
+wait 0.6
+clickon Glint shelf
+wait 0.31
+clickon Wickblue dye
+wait 0.23
+clickon Cancel
+wait 0.27
+clickon Challenges
+wait 0.37
+clickon Land 5 hits off the ground
+wait 0.37
+clickon Defeat 400 Shellgrubs
+wait 0.41
+clickon Land 5 hits off the ground
+wait 0.37
+clickon Defeat 400 Shellgrubs
+wait 0.41
+clickon Land 5 hits off the ground
+wait 0.37
+clickon Defeat 400 Shellgrubs
+wait 0.41
+clickon Glint shelf
+wait 0.31
+clickon Wickblue dye
+wait 0.23
+clickon Cancel
+wait 0.27
+clickon Challenges
+wait 0.37
+clickon Land 5 hits off the ground
+wait 0.37
+clickon Defeat 400 Shellgrubs
+wait 0.41
+clickon Land 5 hits off the ground
+wait 0.37
+clickon Defeat 400 Shellgrubs
+wait 0.41
+clickon Land 5 hits off the ground
+wait 0.37
+clickon Defeat 400 Shellgrubs
+wait 0.41
+clickon Glint shelf
+wait 0.31
+clickon Wickblue dye
+wait 0.23
+clickon Cancel
+wait 0.27
+clickon Challenges
+wait 0.37
+clickon Land 5 hits off the ground
+wait 0.37
+clickon Defeat 400 Shellgrubs
+wait 0.41
+clickon Land 5 hits off the ground
+wait 0.37
+clickon Defeat 400 Shellgrubs
+wait 0.41
+clickon Land 5 hits off the ground
+wait 0.37
+clickon Defeat 400 Shellgrubs
+wait 0.41
+clickon Glint shelf
+wait 0.31
+clickon Wickblue dye
+wait 0.23
+clickon Cancel
+wait 0.27
+clickon Challenges
+wait 0.37
+clickon Land 5 hits off the ground
+wait 0.37
+clickon Defeat 400 Shellgrubs
+wait 0.41
+clickon Land 5 hits off the ground
+wait 0.37
+clickon Defeat 400 Shellgrubs
+wait 0.41
+clickon Land 5 hits off the ground
+wait 0.37
+clickon Defeat 400 Shellgrubs
+wait 0.41
+clickon Glint shelf
+wait 0.31
+clickon Wickblue dye
+wait 0.23
+clickon Cancel
+wait 0.27
+clickon Challenges
+wait 0.37
+clickon Land 5 hits off the ground
+wait 0.37
+clickon Defeat 400 Shellgrubs
+wait 0.41
+clickon Land 5 hits off the ground
+wait 0.37
+clickon Defeat 400 Shellgrubs
+wait 0.41
+clickon Land 5 hits off the ground
+wait 0.37
+clickon Defeat 400 Shellgrubs
+wait 0.41
+clickon Glint shelf
+wait 0.31
+clickon Wickblue dye
+wait 0.23
+clickon Cancel
+wait 0.27
+clickon Challenges
+wait 0.37
+clickon Land 5 hits off the ground
+wait 0.37
+clickon Defeat 400 Shellgrubs
+wait 0.41
+clickon Land 5 hits off the ground
+wait 0.37
+clickon Defeat 400 Shellgrubs
+wait 0.41
+clickon Land 5 hits off the ground
+wait 0.37
+clickon Defeat 400 Shellgrubs
+wait 0.41
+clickon Glint shelf
+wait 0.31
+clickon Wickblue dye
+wait 0.23
+clickon Cancel
+wait 0.27
+clickon Challenges
+wait 0.37
+clickon Land 5 hits off the ground
+wait 0.37
+clickon Defeat 400 Shellgrubs
+wait 0.41
+clickon Land 5 hits off the ground
+wait 0.37
+clickon Defeat 400 Shellgrubs
+wait 0.41
+clickon Land 5 hits off the ground
+wait 0.37
+clickon Defeat 400 Shellgrubs
+wait 0.41
+clickon Glint shelf
+wait 0.31
+clickon Wickblue dye
+wait 0.23
+clickon Cancel
+wait 0.27
+clickon Challenges
+wait 0.37
+clickon Land 5 hits off the ground
+wait 0.37
+clickon Defeat 400 Shellgrubs
+wait 0.41
+clickon Land 5 hits off the ground
+wait 0.37
+clickon Defeat 400 Shellgrubs
+wait 0.41
+clickon Land 5 hits off the ground
+wait 0.37
+clickon Defeat 400 Shellgrubs
+wait 0.41
+check live
+clickon Close
+wait 0.6
+state closed
+log end
+quit

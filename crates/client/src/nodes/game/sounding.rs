@@ -205,6 +205,7 @@ impl Game {
         crate::nodes::audio::play(crate::logic::audio::ev::SOUNDING_CLEAR);
         if due {
             self.character.coins += rw.coins;
+            self.challenges_deed(s, &crate::logic::challenges::Deed::Fathom);
             let x = crate::logic::skills::skills().xp.zone_new * rw.xp_mul;
             self.skills_flat(s, crate::logic::skills::xp::ids::WAYFARING, x);
             s.toast(format!(
