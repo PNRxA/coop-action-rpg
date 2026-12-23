@@ -5,6 +5,21 @@ wait 2.0
 focus
 key Enter
 wait 0.8
+log page
+type bobby
+key Backspace        # one letter less, not back to the title
+key Backspace
+wait 0.4
+log typed
+focus
+key Enter
+wait 1.0
+key Backspace
+wait 0.8
+log back
+focus                # the name, kept
+key Enter
+wait 1.0
 key Enter
 wait 0.8
 focus

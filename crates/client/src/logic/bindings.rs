@@ -495,12 +495,6 @@ impl ActionBinds {
     pub fn first(&self, device: Device) -> Option<Bind> {
         self.slots(device).iter().flatten().next().copied()
     }
-
-    /// Ways to do it on `device` (with the modifier counts).
-    fn count(&self, device: Device) -> usize {
-        let layer = device == Device::Gamepad && self.layer.is_some();
-        self.slots(device).iter().flatten().count() + usize::from(layer)
-    }
 }
 
 /// What [`Bindings::assign`] did besides setting the binding.
@@ -690,13 +684,37 @@ impl Bindings {
     }
 
     /// The modifier moved from `old` to an input that casts with it: what that cast is done with
-    /// now is the input the modifier left.
+    /// now is the input the modifier left. One more modifier, or that input casts already: the
+    /// cast stays where it is, hidden ([`Self::layer`]) until the modifier leaves its input.
     fn modifier_moved(&mut self, old: Option<Bind>, new: Bind) {
+        if old.is_none() || self.map.values().any(|b| b.layer == old) {
+            return;
+        }
         for b in self.map.values_mut() {
             if b.layer == Some(new) {
                 b.layer = old;
             }
         }
+    }
+
+    /// Can `action` be done on `device`: by itself, or with a modifier there is?
+    fn reachable(&self, action: &str, device: Device) -> bool {
+        self.prompt(action, device).is_some()
+            || device == Device::Gamepad
+                && self.layer(action).is_some()
+                && self.prompt("ability_mod", device).is_some()
+    }
+
+    /// The first required action that can't be done here, but could be in `before`.
+    fn lost_since(&self, before: &Self) -> Option<&'static str> {
+        let lost = |id: &str| {
+            [Device::Keyboard, Device::Gamepad]
+                .into_iter()
+                .any(|dev| before.reachable(id, dev) && !self.reachable(id, dev))
+        };
+        (ACTIONS.iter())
+            .find(|d| d.required && lost(d.id))
+            .map(|d| d.id)
     }
 
     /// Which action (and slot) currently has `bind`.
@@ -728,80 +746,122 @@ impl Bindings {
             return Ok(Assigned::Plain);
         }
         let owner = self.owner(bind);
-        if let Some((other, _)) = owner
-            && other != def.id
-        {
-            let other_def = action_def(other).expect("known action");
-            if other_def.required && old.is_none() && self.map[other].count(dev) == 1 {
-                return Err(BindError::WouldUnbind(other_def.id));
-            }
-        }
+        let mut next = self.clone();
         if dev == Device::Gamepad {
             if def.id == "ability_mod" {
-                self.modifier_moved(old, bind);
+                next.modifier_moved(old, bind);
             } else if let (Some(("ability_mod", _)), Some(old)) = (owner, old) {
                 // (The modifier gets this slot's button.)
-                self.modifier_moved(Some(bind), old);
+                next.modifier_moved(Some(bind), old);
             }
         }
-        match owner {
-            Some((other, j)) if other == def.id => {
-                let slots = self.map.get_mut(def.id).expect("action").slots_mut(dev);
-                slots.swap(slot, j);
-                Ok(Assigned::Moved)
-            }
-            Some((other, j)) => {
-                let other_def = action_def(other).expect("known action");
-                self.map.get_mut(other).expect("action").slots_mut(dev)[j] = old;
-                self.map.get_mut(def.id).expect("action").slots_mut(dev)[slot] = Some(bind);
-                Ok(Assigned::Swapped {
-                    other: other_def.id,
-                    gave: old,
-                })
-            }
-            None => {
-                self.map.get_mut(def.id).expect("action").slots_mut(dev)[slot] = Some(bind);
-                Ok(Assigned::Plain)
-            }
+        // (Within one action this swaps the two slots.)
+        if let Some((other, j)) = owner {
+            next.slots_mut(other, dev)[j] = old;
         }
+        next.slots_mut(def.id, dev)[slot] = Some(bind);
+        if let Some(lost) = next.lost_since(self) {
+            return Err(BindError::WouldUnbind(lost));
+        }
+        *self = next;
+        Ok(match owner {
+            Some((other, _)) if other == def.id => Assigned::Moved,
+            Some((other, _)) => Assigned::Swapped { other, gave: old },
+            None => Assigned::Plain,
+        })
     }
 
-    /// Removes a binding (refused for the last binding of a required action).
+    fn slots_mut(&mut self, action: &str, dev: Device) -> &mut [Option<Bind>] {
+        self.map.get_mut(action).expect("action").slots_mut(dev)
+    }
+
+    /// Removes a binding (refused for the last way to a required action).
     pub fn clear(&mut self, action: &str, device: Device, slot: usize) -> Result<(), BindError> {
         let def = action_def(action).ok_or(BindError::UnknownAction)?;
         if slot >= device.slots() {
             return Err(BindError::BadSlot);
         }
-        let b = self.map.get_mut(def.id).expect("action");
-        if b.slots(device)[slot].is_none() {
-            return Ok(());
+        let mut next = self.clone();
+        next.slots_mut(def.id, device)[slot] = None;
+        if let Some(lost) = next.lost_since(self) {
+            return Err(BindError::WouldUnbind(lost));
         }
-        if def.required && b.count(device) == 1 {
-            return Err(BindError::WouldUnbind(def.id));
-        }
-        b.slots_mut(device)[slot] = None;
+        *self = next;
         Ok(())
     }
 
+    /// Gives `action` its defaults, taken back from whoever has them now. An action that has to
+    /// stay reachable gets an input `action` had in return; when there is none it keeps its own,
+    /// and `action` goes without that default (without any: it stays as it is on that device).
     pub fn reset_action(&mut self, action: &str) {
         if let Some(d) = action_def(action) {
-            // Take the defaults back from whoever has them now.
-            let fresh = ActionBinds::from_def(d);
-            for bind in fresh.all() {
-                if let Some((other, j)) = self.owner(bind)
-                    && other != d.id
-                {
-                    self.map
-                        .get_mut(other)
-                        .expect("action")
-                        .slots_mut(bind.device())[j] = None;
+            self.reset_on(d, Device::Keyboard);
+            self.reset_on(d, Device::Gamepad);
+        }
+    }
+
+    fn reset_on(&mut self, d: &'static ActionDef, dev: Device) {
+        let fresh = ActionBinds::from_def(d);
+        let old = self.map[d.id].clone();
+        let wanted = fresh.slots(dev);
+        let mut spare: Vec<Bind> = (old.slots(dev).iter().flatten())
+            .filter(|b| !wanted.contains(&Some(**b)))
+            .copied()
+            .collect();
+        let mut next = self.clone();
+        next.slots_mut(d.id, dev).fill(None);
+        let modifier = d.id == "ability_mod" && dev == Device::Gamepad;
+        if modifier && let Some(to) = fresh.pad[0] {
+            next.modifier_moved(old.pad[0], to);
+        }
+        for (slot, bind) in wanted.iter().enumerate() {
+            let Some(bind) = *bind else { continue };
+            let without = next.clone();
+            if let Some((other, j)) = next.owner(bind) {
+                next.slots_mut(other, dev)[j] = None;
+                next.slots_mut(d.id, dev)[slot] = Some(bind);
+                if next.lost_since(self).is_some_and(|l| l != d.id) {
+                    let Some(gave) = spare.first().copied() else {
+                        next = without;
+                        continue;
+                    };
+                    spare.remove(0);
+                    next.slots_mut(other, dev)[j] = Some(gave);
+                    if other == "ability_mod" {
+                        next.modifier_moved(Some(bind), gave);
+                    }
                 }
             }
-            if d.id == "ability_mod" {
-                let old = self.map[d.id].pad[0];
-                self.modifier_moved(old, fresh.pad[0].expect("a default modifier"));
+            next.slots_mut(d.id, dev)[slot] = Some(bind);
+        }
+        if fresh.first(dev).is_some() && next.prompt(d.id, dev).is_none() {
+            return;
+        }
+        if dev == Device::Gamepad {
+            next.reset_layer(d.id);
+            if modifier {
+                // A cast hidden under the modifier goes back to its own button.
+                for a in ACTIONS {
+                    if next.map[a.id].layer.is_some() && next.layer(a.id).is_none() {
+                        next.reset_layer(a.id);
+                    }
+                }
             }
-            self.map.insert(d.id, fresh);
+        }
+        if next.lost_since(self).is_none() {
+            *self = next;
+        }
+    }
+
+    /// The default input with the modifier, unless that is taken.
+    fn reset_layer(&mut self, action: &'static str) {
+        let to = layer_default(action);
+        let taken = to.is_some_and(|b| {
+            self.map["ability_mod"].pad.contains(&Some(b))
+                || (self.map.iter()).any(|(id, a)| *id != action && a.layer == Some(b))
+        });
+        if !taken {
+            self.map.get_mut(action).expect("action").layer = to;
         }
     }
 
@@ -880,18 +940,12 @@ impl Bindings {
             read("keys", Device::Keyboard, &mut clean.keys);
             read("pad", Device::Gamepad, &mut clean.pad);
             if d.required
-                && (clean.count(Device::Keyboard) == 0 || clean.count(Device::Gamepad) == 0)
+                && (clean.first(Device::Keyboard).is_none()
+                    || clean.first(Device::Gamepad).is_none() && clean.layer.is_none())
             {
                 continue;
             }
             out.map.insert(d.id, clean);
-        }
-        let mut layers = std::collections::HashSet::new();
-        for d in ACTIONS {
-            let b = out.map.get_mut(d.id).expect("action");
-            if b.layer.is_some_and(|l| !layers.insert(l)) {
-                b.layer = None;
-            }
         }
         // Resolve duplicates: the later action in table order loses the input, and an action
         // newer than the save never takes one the player gave to something else.
@@ -910,13 +964,69 @@ impl Bindings {
                 }
             }
         }
-        for d in ACTIONS.iter().filter(|d| d.required) {
-            let b = &out.map[d.id];
-            if b.count(Device::Keyboard) == 0 || b.count(Device::Gamepad) == 0 {
-                out.reset_action(d.id);
+        // Before the casts were part of the bindings they went by the place of the face buttons.
+        // With the modifier on one of them, its cast was done with what the button's own action
+        // had moved to.
+        for d in ACTIONS {
+            let new = (obj.get(d.id)).is_none_or(|a| a.get("layer").is_none());
+            let Some(face) = layer_default(d.id).filter(|_| new) else {
+                continue;
+            };
+            if !out.map["ability_mod"].pad.contains(&Some(face)) {
+                continue;
+            }
+            let moved = (ACTIONS.iter())
+                .find(|a| a.id != "ability_mod" && a.pad.contains(&face))
+                .and_then(|a| out.prompt(a.id, Device::Gamepad))
+                .filter(|to| {
+                    !out.map["ability_mod"].pad.contains(&Some(*to))
+                        && !out.map.values().any(|b| b.layer == Some(*to))
+                });
+            if moved.is_some() {
+                out.map.get_mut(d.id).expect("action").layer = moved;
             }
         }
+        let mut layers = std::collections::HashSet::new();
+        for d in ACTIONS {
+            let b = out.map.get_mut(d.id).expect("action");
+            if b.layer.is_some_and(|l| !layers.insert(l)) {
+                b.layer = None;
+            }
+        }
+        out.repair();
         out
+    }
+
+    /// Every required action can be done on both devices afterwards.
+    fn repair(&mut self) {
+        let lost = |s: &Self, dev| {
+            (ACTIONS.iter())
+                .filter(|d| d.required && !s.reachable(d.id, dev))
+                .map(|d| d.id)
+                .collect::<Vec<_>>()
+        };
+        // Only the modifier is missing: a press of the stick on the half in use, or its default.
+        if !lost(self, Device::Gamepad).is_empty()
+            && self.prompt("ability_mod", Device::Gamepad).is_none()
+        {
+            let half = self.pad_half();
+            let to = [
+                Bind::axis(pad::LT, true),
+                Bind::button(pad::LSTICK),
+                Bind::button(pad::RSTICK),
+            ]
+            .into_iter()
+            .find(|b| self.owner(*b).is_none() && half.is_none_or(|h| h.on_half(*b)));
+            self.slots_mut("ability_mod", Device::Gamepad)[0] = to;
+        }
+        for dev in [Device::Keyboard, Device::Gamepad] {
+            for id in lost(self, dev) {
+                self.reset_on(action_def(id).expect("known action"), dev);
+            }
+            if !lost(self, dev).is_empty() {
+                self.take_device(&Self::default(), dev);
+            }
+        }
     }
 }
 
@@ -1494,6 +1604,154 @@ mod tests {
             assert_eq!(text(&b, "ability_2"), "[X+Y]");
             b.reset_action("ability_mod");
             assert_eq!(text(&b, "ability_1"), "[LT+X]");
+        }
+    }
+
+    fn assert_all_reachable(b: &Bindings, what: &str) {
+        for d in ACTIONS.iter().filter(|d| d.required) {
+            for dev in [Device::Keyboard, Device::Gamepad] {
+                assert!(b.reachable(d.id, dev), "{what}: no {} on {dev:?}", d.id);
+                assert_ne!(b.how(d.id, dev), Prompt::None, "{what}: {}", d.id);
+            }
+        }
+        assert!(b.duplicates().is_empty(), "{what}: {:?}", b.duplicates());
+    }
+
+    #[test]
+    fn no_single_change_of_any_layout_loses_a_required_action() {
+        let mut inputs: Vec<Bind> = Vec::new();
+        for l in Layout::ALL {
+            let mut b = Bindings::default();
+            l.apply(&mut b);
+            for a in b.map.values() {
+                inputs.extend(a.all().chain(a.layer));
+            }
+        }
+        inputs.sort();
+        inputs.dedup();
+        for l in Layout::ALL {
+            let mut start = Bindings::default();
+            l.apply(&mut start);
+            assert_all_reachable(&start, l.label());
+            for d in ACTIONS {
+                let what = |did: &str| format!("{l:?}: {did} {}", d.id);
+                let mut b = start.clone();
+                b.reset_action(d.id);
+                assert_all_reachable(&b, &what("reset"));
+                assert_eq!(Bindings::from_json(&b.to_json()), b, "{}", what("reset"));
+                for dev in [Device::Keyboard, Device::Gamepad] {
+                    for slot in 0..dev.slots() {
+                        let mut b = start.clone();
+                        if b.clear(d.id, dev, slot).is_err() {
+                            assert_eq!(b, start);
+                        }
+                        assert_all_reachable(&b, &what("clear"));
+                        for i in inputs.iter().filter(|i| i.device() == dev) {
+                            let mut b = start.clone();
+                            if b.assign(d.id, slot, *i).is_err() {
+                                assert_eq!(b, start);
+                            }
+                            let what = what(&format!("{} for", i.label()));
+                            assert_all_reachable(&b, &what);
+                            if slot == 0 {
+                                assert_eq!(Bindings::from_json(&b.to_json()), b, "{what}");
+                            }
+                            // And back.
+                            b.reset_action(d.id);
+                            assert_all_reachable(&b, &format!("{what}, reset"));
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn a_reset_gives_a_required_action_something_in_return() {
+        let mut b = Bindings::default();
+        Layout::LeftHand.apply(&mut b);
+        b.reset_action("aim");
+        assert_eq!(b.how("aim", Device::Keyboard).text(), "[L]");
+        assert_eq!(b.how("attack", Device::Keyboard).text(), "[C]");
+        // Nothing to give: the row stays.
+        Layout::LeftPad.apply(&mut b);
+        let was = b.clone();
+        b.reset_action("ping");
+        assert_eq!(b.how("ping", Device::Gamepad).text(), "[L3+LB]");
+        b.reset_action("inventory");
+        assert_eq!(b.how("inventory", Device::Gamepad).text(), "[L3+Back]");
+        assert_eq!(b.map["jump"].pad, was.map["jump"].pad);
+        b.reset_action("ability_mod");
+        assert_eq!(b.how("attack", Device::Gamepad).text(), "[L3]");
+        assert_eq!(b.how("world_map", Device::Gamepad).text(), "[LT+L3]");
+    }
+
+    #[test]
+    fn the_modifier_stays_while_a_required_action_needs_it() {
+        for (l, stick) in [
+            (Layout::LeftPad, pad::LSTICK),
+            (Layout::RightPad, pad::RSTICK),
+        ] {
+            let mut b = Bindings::default();
+            l.apply(&mut b);
+            let needs = Err(BindError::WouldUnbind("inventory"));
+            assert_eq!(b.clear("ability_mod", Device::Gamepad, 0), needs);
+            assert_eq!(
+                b.assign("emote", 0, Bind::button(stick)).map(|_| ()),
+                needs,
+                "{l:?}"
+            );
+            // A file without it gets it back, and keeps the rest.
+            let mut bad = b.clone();
+            bad.slots_mut("ability_mod", Device::Gamepad).fill(None);
+            let r = Bindings::from_json(&bad.to_json());
+            assert_all_reachable(&r, l.label());
+            assert_eq!(r.pad_half(), Some(l));
+            assert_eq!(r.map["jump"], b.map["jump"]);
+            // Once the inventory has a button of its own, the modifier can go.
+            let free = Bind::button(pad::GUIDE);
+            b.assign("inventory", 0, free).unwrap();
+            b.clear("ability_mod", Device::Gamepad, 0).unwrap();
+        }
+    }
+
+    #[test]
+    fn a_second_modifier_only_hides_the_cast_under_it() {
+        let mut b = Bindings::default();
+        let text = |b: &Bindings, a: &str| b.how(a, Device::Gamepad).text();
+        b.assign("ability_mod", 1, Bind::button(pad::Y)).unwrap();
+        assert_eq!(b.layer("ability_2"), None);
+        // On to another face button: that one is hidden now, the first is back.
+        b.assign("ability_mod", 1, Bind::button(pad::B)).unwrap();
+        assert_eq!(text(&b, "ability_2"), "[LT+Y]");
+        assert_eq!(b.layer("ability_3"), None);
+        let mut b = Bindings::from_json(&b.to_json());
+        let mut reset = b.clone();
+        reset.reset_action("ability_mod");
+        b.clear("ability_mod", Device::Gamepad, 1).unwrap();
+        for b in [b, reset] {
+            assert_eq!(text(&b, "ability_2"), "[LT+Y]");
+            assert_eq!(text(&b, "ability_3"), "[LT+B]");
+        }
+    }
+
+    #[test]
+    fn an_old_file_with_the_modifier_on_a_face_button_still_casts() {
+        for (face, cast, owner) in [
+            (pad::X, "ability_1", "attack"),
+            (pad::Y, "ability_2", "use_potion"),
+            (pad::B, "ability_3", "interact"),
+            (pad::A, "mend", "jump"),
+        ] {
+            let mut b = Bindings::default();
+            b.assign("ability_mod", 0, Bind::button(face)).unwrap();
+            assert_eq!(b.how(owner, Device::Gamepad).text(), "[LT]");
+            let mut old = b.to_json();
+            for a in old.as_object_mut().unwrap().values_mut() {
+                a.as_object_mut().unwrap().remove("layer");
+            }
+            assert_eq!(Bindings::from_json(&old), b, "{cast}");
+            assert_eq!(b.layer(cast), Some(Bind::axis(pad::LT, true)));
         }
     }
 

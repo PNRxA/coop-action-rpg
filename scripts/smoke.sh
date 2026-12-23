@@ -179,10 +179,10 @@ dev-coop|300||developer tools with friends: a non-authority's spawn runs on the 
 speech|120|core|Read aloud with real keys (its log, no voice needed): title, settings, character select, creator, character menu, a dialogue and the pause menu say something sensible at every focus change; no control without a name
 sound-cues|120|core|captions and signs for sounds: an ordinary foe's wind-up beside the player and a boss's out of sight are told by name with their direction, the boss gets a sign at the edge; nothing with the options off
 pad-remap|120|core|gamepad only, with Attack, Jump, the tonic, Interact, Dash and Ping on other buttons: LT + X / Y / B / A cast the three abilities and Hearthmend and do nothing else; an ability on a button of its own; without LT each button does what it is bound to; the tap-to-toggle modifier casts once and gives up after 3 s
-one-hand|150|core|the left-hand keyboard layout and both halves of a gamepad, each from the title into play with that hand's inputs only: runs on after a tap, jumps, repeats attacks while held, charges with one press, casts, opens the menu, changes its tab, closes it, pauses and resumes
+one-hand|240|core|the layouts for one hand on the keyboard and both halves of a gamepad, each from the title through the first character into play, and out of a connection that waits or fails, with that hand's inputs only: runs on after a tap, jumps, repeats attacks while held, charges with one press, casts, opens the menu, changes its tab, closes it, pauses and resumes
 taps|120|core|taps in place of holds with real keys and a bow: the ping wheel (pick, "here" on the second tap, cancel), aiming, shots while Attack is held, the charged attack with one press, running on and stopping for a menu
 osk-chat|120|core|a line of chat by gamepad in co-op: Pause -> Chat, the on-screen keyboard, Done sends, Cancel does not; the character walks again after
-osk|120|core|the on-screen keyboard by gamepad: names a character, types a world code, cancels; by the left half of a gamepad and with the mouse; nothing reaches the screen behind; no layout issue at 100 and 150 % UI
+osk|120|core|the on-screen keyboard by gamepad: names the first character, types a server address and a world code, cancels; by the left half of a gamepad and with the mouse; nothing reaches the screen behind; no layout issue at 100 and 150 % UI
 options|150|core|Settings with real keys and clicks: frame cap, UI scale, vsync, fit filter, fit scaling (kept), a window size left unanswered (reverted after 10 s), graphics preset Low, high contrast, large text, captions, reel toggle, dead zone, vibration; after a restart each is in effect
 access-options|150|core|the Access page with real keys: every preset turned on, one option on its own, one page reset, Back to where one came from; a restart has them all in effect; then the pause menu's entry with a gamepad
 first-launch|120|core|a fresh profile gets the accessibility step before the title: presets by keys, More options and back, Continue; not again after a restart; another fresh profile leaves it with one press on a gamepad
@@ -439,7 +439,16 @@ stage_one-hand() {
     settings_for "$h" '{"access":{"asked":true}}'
     gd --quit-after 9000 -- --learn-all --kindle-full --bar=cinder_bolt,rootquake,spore_veil --input-script="$ROOT/scripts/input/one_hand_$h.txt" --profile="$h" >"$L" 2>&1
     grep -q "\[input\] quit" "$L" || fail "$h: the script did not finish"
-    grep -q "Session started (solo)" "$L" || fail "$h: no way through the title and the play menu"
+    grep -q "Session started (solo)" "$L" || fail "$h: no way through the title, the new character and the play menu"
+    # The first character: its name typed with that hand, one step back from the look, and on again.
+    n=$(sed -n '/\[input\] back$/,$p' "$L" | grep -m1 -o "LineEdit) '.*'" | cut -d"'" -f2)
+    case "$h" in
+      left_keys) [ "$n" = sa ] ;;
+      right_keys) [ "$n" = bob ] ;;
+      *) grep -q "\[osk\] opened" "$L" && [ "$n" = "$(grep -o "name offered: .*" "$L" | cut -d' ' -f3)g" ] ;;
+    esac || fail "$h: the name is '$n'"
+    [ "$(grep "created character" "$L" | cut -d"'" -f2)" = "$n" ] || fail "$h: not one character called '$n'"
+    ! grep -q "left: nothing saved" "$L" || fail "$h: thrown out of the new character"
     [ "$(st_x "$L" start)" != "$(st_x "$L" running)" ] || fail "$h: a tap did not run on"
     grep -q "\[hands\] runs on: 0" "$L" || fail "$h: the same way again did not stop"
     n=$(st_swings "$L" stopped); n=$(($(st_swings "$L" attacked) - n))
@@ -457,20 +466,51 @@ stage_one-hand() {
     grep "\[ui-check\]" "$L" | grep -qv " 0 issue" && fail "$h: layout issues"
     no_errors "$L" || fail "$h: errors in the run"
   done
+  # Joining (in real time: the network is), from a server that says nothing.
+  python3 -c "import socket, time; s = socket.create_server(('127.0.0.1', $PORT)); time.sleep(140)" &
+  local SP=$! P=()
+  sleep 0.5
+  for h in left_keys right_keys left_pad right_pad; do
+    settings_for "join-$h" '{"access":{"asked":true}}'
+    URL=x gd --quit-after 9000 -- --connect="127.0.0.1:$PORT" --world=lamps --name=Ann --input-script="$ROOT/scripts/input/one_hand_join_$h.txt" --profile="join-$h" >"$D/join-$h.log" 2>&1 &
+    P+=($!)
+  done
+  wait "${P[@]}"
+  kill "$SP" 2>/dev/null
+  for h in left_keys right_keys left_pad right_pad; do
+    L="$D/join-$h.log"
+    grep -q "\[input\] quit" "$L" || fail "join $h: the script did not finish"
+    # The button, then the way back.
+    [ "$(grep -c "\[net\] joining cancelled" "$L")" = 2 ] || fail "join $h: no way out while connecting"
+    grep -q "\[ui\] connect screen: .* is not a server address" "$L" || fail "join $h: no other address typed"
+    case "$h" in
+      *_pad) grep -q "\[osk\] Done: '.*127.0.0.1:${PORT}g'" "$L" || fail "join $h: the on-screen keyboard did not write the address" ;;
+      right_keys) grep -q "focus: .*LineEdit) 'no server'" "$L" || fail "join $h: Backspace did not take back a letter" ;;
+    esac
+    sed -n '/\[input\] failed$/,$p' "$L" | grep -q "focus: .*'Play solo instead'" || fail "join $h: no way to 'Play solo instead'"
+    grep -q "Session started (solo) as Ann" "$L" || fail "join $h: no game after the failed connection"
+    grep "\[ui-check\]" "$L" | grep -qv " 0 issue" && fail "join $h: layout issues"
+    no_errors "$L" || fail "join $h: errors in the run"
+  done
   return 0
 }
 stage_osk() {
-  local A="$D/name.log" B="$D/world.log"
+  local A="$D/name.log" B="$D/world.log" n
   settings_for osk '{"access":{"asked":true}}'
   gd --quit-after 6000 -- --input-script="$ROOT/scripts/input/osk.txt" --profile=osk >"$A" 2>&1
   grep -q "\[input\] quit" "$A" || fail "the script did not finish"
   [ "$(grep -c "\[osk\] opened" "$A")" = 2 ] || fail "A on the name did not open the keyboard twice"
-  grep -q "\[osk\] Cancel: 'g'" "$A" || fail "B did not cancel"
-  grep -A1 "\[osk\] Cancel" "$A" | grep -q "LineEdit) ''" || fail "cancel changed the field"
+  n=$(sed -n '/\[input\] offered$/,$p' "$A" | grep -m1 -o "LineEdit) '.*'" | cut -d"'" -f2)
+  [ -n "$n" ] || fail "the gamepad did not reach the name"
+  sed -n '/\[input\] page$/,$p' "$A" | grep -m1 "focus:" | grep -q "'Next'" || fail "a gamepad did not start on Next"
+  grep -q "\[osk\] Cancel: '${n}g'" "$A" || fail "B did not cancel"
+  sed -n '/\[input\] kept$/,$p' "$A" | grep -m1 "focus:" | grep -q "LineEdit) '$n'" || fail "cancel changed the field"
   grep -q "created character 'Gda'" "$A" || fail "no character named by gamepad"
   settings_for osk2 '{"access":{"asked":true,"largest_text":true},"video":{"ui_scale":150,"large_text":true}}'
-  gd --quit-after 6000 -- --input-script="$ROOT/scripts/input/osk_world.txt" --profile=osk2 >"$B" 2>&1
+  gd --quit-after 6000 -- --name=Ann --input-script="$ROOT/scripts/input/osk_world.txt" --profile=osk2 >"$B" 2>&1
   grep -q "\[input\] quit" "$B" || fail "the second script did not finish"
+  grep -q "\[osk\] Done: 'ws://.*g'" "$B" && grep -q "focus: .*LineEdit) 'ws://.*g'" "$B" || fail "no server address by gamepad"
+  ! grep -q "\[net\] connecting" "$B" || fail "Done in one field joined before the other was filled in"
   grep -q "focus: .*LineEdit) 'go7'" "$B" || fail "no world code by gamepad and mouse"
   grep -q "\[osk\] Done: 'ws://.*h'" "$B" || fail "the left half of a gamepad did not type"
   grep -B1 "state end" "$B" | grep -q "LineEdit) 'ws://[^g]*h'" || fail "Back did not cancel"
@@ -509,11 +549,13 @@ stage_osk-chat() {
   gd -- --connect="$URL" --world=oskchat --zone=hub --name=Pad --input-script="$ROOT/scripts/input/osk_chat.txt" --profile=oskchat >"$L" 2>&1
   grep -q "\[input\] quit" "$L" || fail "the script did not finish"
   grep -q "\[osk\] Done: 'g g'" "$L" || fail "nothing typed"
-  [ "$(grep -c "sent chat:" "$L")" = 1 ] || fail "not exactly one line sent"
+  [ "$(grep -c "sent chat: g g" "$L")" = 1 ] && [ "$(grep -c "sent chat:" "$L")" = 2 ] || fail "not exactly the two lines sent"
   grep "state chat:" "$L" | grep -q "screen=overlay" || fail "no chat line"
   grep "state sent:" "$L" | grep -q "screen=none" || fail "the chat line stayed"
   [ "$(st_x "$L" sent)" != "$(st_x "$L" walked)" ] || fail "the game did not get its input back"
   grep "state cancelled:" "$L" | grep -q "screen=none" || fail "cancel left the chat line open"
+  grep "state held:" "$L" | grep -q "screen=none" || fail "the game had its input back while Enter was down"
+  grep "state let-go:" "$L" | grep -q "screen=pause" || fail "no input after Enter came up"
   grep "\[ui-check\]" "$L" | grep -v " 0 issue" && fail "layout issues"
   no_errors "$L" || fail "errors in the run"
 }

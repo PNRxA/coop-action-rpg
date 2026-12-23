@@ -369,11 +369,9 @@ impl OnScreenKeyboard {
         let Some(v) = &self.view else { return };
         let (mut edit, text) = (v.edit.clone(), v.osk.text());
         godot_print!("[osk] {end:?}: '{text}'");
-        self.close();
+        // (First: the input stays blank until this is up.)
         self.closing = by;
-        if by.is_none() {
-            prefs::restore_input();
-        }
+        self.close();
         OUTCOME.set(Some((edit.instance_id(), end)));
         if end == End::Done {
             edit.set_text(&text);

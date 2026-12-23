@@ -41,6 +41,13 @@ pub struct Key {
     pub held: bool,
 }
 
+/// One step in a list by two actions that share inputs but not their dead zone (what moves the
+/// character, the menus' keys): one push of a stick is one step, whichever notices it first.
+pub fn one_step(a: Key, b: Key) -> bool {
+    let held = |k: Key| k.held && !k.pressed;
+    (a.pressed || b.pressed) && !held(a) && !held(b)
+}
+
 /// The gamepad's ability modifier. While it is on, an input with a second use does that one and
 /// its own is muted, until it is let go.
 #[derive(Debug, Clone, Default)]
@@ -151,6 +158,8 @@ pub struct Hands {
     jump_t: f32,
     /// Winding up the special by itself, for how long.
     charge: Option<f32>,
+    /// Attack was down when something else had the input: it has to come up first.
+    attack_wait: bool,
 }
 
 impl Hands {
@@ -163,6 +172,7 @@ impl Hands {
             dir_t: TAP,
             aim_key: self.aim_key,
             down_key: self.down_key,
+            attack_wait: true,
             ..Self::default()
         };
     }
@@ -192,6 +202,7 @@ impl Hands {
             };
             out.jump_held |= self.jump_t > 0.0;
         }
+        self.attack_wait &= raw.attack_held && !raw.attack_pressed;
         self.step_attack(o, raw, charge, body, dt, &mut out);
         out
     }
@@ -288,11 +299,12 @@ impl Hands {
         if !o.hold_attack {
             return;
         }
+        let held = raw.attack_held && !self.attack_wait;
         if body.ranged && body.draws {
-            out.attack_held = raw.attack_held && body.draw.is_none_or(|d| d < LOOSE_AT);
+            out.attack_held = held && body.draw.is_none_or(|d| d < LOOSE_AT);
         } else {
             out.attack_held = false;
-            out.attack_pressed |= raw.attack_held && body.ready;
+            out.attack_pressed |= held && body.ready;
         }
     }
 }
@@ -623,6 +635,57 @@ mod tests {
         assert!(h.step(ALL, raw, false, body(Some(0.5)), DT).attack_held);
         assert!(!h.step(ALL, raw, false, body(Some(0.9)), DT).attack_held);
         assert!(h.step(ALL, raw, false, body(None), DT).attack_held);
+    }
+
+    #[test]
+    fn an_attack_that_confirmed_something_does_not_swing() {
+        let held = MoveInput {
+            attack_held: true,
+            ..MoveInput::default()
+        };
+        let pressed = MoveInput {
+            attack_pressed: true,
+            ..held
+        };
+        let bow = Body {
+            ranged: true,
+            draws: true,
+            ..FLOOR
+        };
+        let acts = |i: MoveInput, b: Body| {
+            if b.draws {
+                i.attack_held
+            } else {
+                i.attack_pressed
+            }
+        };
+        for body in [FLOOR, bow] {
+            // Let go first, or pressed again.
+            for then in [MoveInput::default(), pressed] {
+                let mut h = Hands::default();
+                h.rest();
+                for _ in 0..30 {
+                    assert!(!acts(h.step(ALL, held, false, body, DT), body));
+                }
+                h.step(ALL, then, false, body, DT);
+                assert!(acts(h.step(ALL, held, false, body, DT), body));
+            }
+            // Without the option a held button is what it was.
+            let mut h = Hands::default();
+            h.rest();
+            assert_eq!(h.step(Opts::default(), held, false, body, DT), held);
+        }
+    }
+
+    #[test]
+    fn one_push_of_a_stick_is_one_step() {
+        // Past one dead zone first, a tick or more later past the other; either way round.
+        for (a, b) in [(0, 3), (3, 0), (2, 2)] {
+            let at = |n: i32, from: i32| key(n == from, n >= from);
+            let steps = (0..10).filter(|n| one_step(at(*n, a), at(*n, b))).count();
+            assert_eq!(steps, 1, "{a} {b}");
+        }
+        assert!(one_step(key(true, true), key(false, false)));
     }
 
     #[test]

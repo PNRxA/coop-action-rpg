@@ -6,6 +6,16 @@ wait 0.8
 pad 0                # the character
 wait 0.8
 pad 12
+wait 0.2
+log address
+focus
+pad 0                # the server's address
+wait 0.5
+check osk
+pad 0                # g
+pad 6                # done: takes the text, joins nothing
+wait 0.5
+focus
 pad 12
 wait 0.2
 focus

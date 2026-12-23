@@ -5,6 +5,30 @@ wait 2.0
 focus
 key Space
 wait 0.8
+log page
+type s               # the name: a letter that moves the choice elsewhere
+type a
+key Tab              # out of the field: another name, another look, Next
+wait 0.2
+key Tab
+wait 0.2
+key Tab
+wait 0.2
+focus
+key Space
+wait 1.0
+key Escape
+wait 0.8
+log back
+focus                # the name, kept
+key Tab
+wait 0.2
+key Tab
+wait 0.2
+key Tab
+wait 0.2
+key Space
+wait 1.0
 key Space
 wait 0.8
 focus

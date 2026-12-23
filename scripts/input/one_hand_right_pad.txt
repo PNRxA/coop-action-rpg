@@ -5,6 +5,24 @@ wait 2.0
 focus
 pad 0
 wait 0.8
+log page
+focus                # on Next
+axis 3 -1.0 0.1
+wait 0.2
+axis 3 -1.0 0.1
+wait 0.2
+focus
+pad 0
+wait 0.5
+pad 0                # one letter more
+pad 6
+wait 1.0
+pad 1
+wait 0.8
+log back
+focus                # the name, kept
+pad 0
+wait 1.0
 pad 0
 wait 0.8
 focus

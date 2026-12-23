@@ -1036,9 +1036,8 @@ impl Game {
             return;
         }
         if let Some(target) = s.social.inspect.as_ref().map(|i| i.target)
+            // (Also when it goes back in menus, as B does: the prompt offers this.)
             && input.is_action_just_pressed("interact")
-            // (The button that goes back goes back.)
-            && !input.is_action_just_pressed("ui_cancel")
         {
             self.wishlist_save(s, target);
             return;
