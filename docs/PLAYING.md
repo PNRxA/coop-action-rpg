@@ -5,7 +5,8 @@
 Get the game from the [Releases page](https://github.com/PNRxA/coop-action-rpg/releases)
 (tagged versions) or from the artifacts of the latest run of the
 [Build workflow](https://github.com/PNRxA/coop-action-rpg/actions/workflows/build.yml), which
-builds every push to `main`:
+builds every push to `main` for Windows and Linux (macOS comes with releases and with runs
+started by hand):
 
 - `coop-action-rpg-windows-x86_64.zip`, `coop-action-rpg-linux-x86_64.zip`,
   `coop-action-rpg-macos-universal.zip`: the game.
