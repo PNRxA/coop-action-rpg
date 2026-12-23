@@ -1520,9 +1520,9 @@ def saintnobody_hand():
     return {"fly": fly, "orbit": orbit}
 
 
-ENEMIES = {"kiteabbot": by_name(abbot_frames), "weathercock": by_name(cock_frames), "cantor": by_name(cantor_frames), "standard": by_name(bearer_frames),
+ENEMIES = {"kiteabbot": K.framed(by_name(abbot_frames), "b"), "weathercock": by_name(cock_frames), "cantor": by_name(cantor_frames), "standard": by_name(bearer_frames),
            "heldbreath": by_name(bag_frames), "saintnobody": by_name(saint_frames)}
-ENEMY_FX = {"kiteabbot_slip": by_name(kiteabbot_slip), "weathercock_quill": by_name(weathercock_quill), "cantor_chime": by_name(cantor_chime),
-            "standard_wave": by_name(standard_wave), "standard_banner": by_name(standard_banner), "heldbreath_gust": by_name(heldbreath_gust),
-            "saintnobody_hand": by_name(saintnobody_hand)}
+ENEMY_FX = {"kiteabbot_slip": by_name(kiteabbot_slip), "weathercock_quill": K.framed(by_name(weathercock_quill), "lr"), "cantor_chime": by_name(cantor_chime),
+            "standard_wave": K.framed(by_name(standard_wave), "l"), "standard_banner": by_name(standard_banner), "heldbreath_gust": by_name(heldbreath_gust),
+            "saintnobody_hand": K.framed(by_name(saintnobody_hand), "lrtb")}
 ENEMY_GLOW = dict.fromkeys(ENEMIES, glow_overlay)

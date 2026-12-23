@@ -1207,8 +1207,8 @@ def figurehead_anchor_fx():
 
 ENEMIES = {"saltwidow": rows(widow_frames), "figurehead": rows(figurehead_frames), "sluicejaw": rows(sluicejaw_frames), "divernought": rows(diver_frames)}
 ENEMY_FX = {"saltwidow_tear": rows(widow_tear_fx), "saltwidow_statue": rows(widow_statue_fx),
-            "figurehead_splinter": rows(figurehead_splinter_fx), "figurehead_anchor": rows(figurehead_anchor_fx),
-            "sluicejaw_jet": rows(sluice_jet_fx),
-            "divernought_silt": rows(diver_silt_fx),
+            "figurehead_splinter": K.framed(rows(figurehead_splinter_fx), "lr"), "figurehead_anchor": K.framed(rows(figurehead_anchor_fx), "lrb"),
+            "sluicejaw_jet": K.framed(rows(sluice_jet_fx), "r"),
+            "divernought_silt": K.framed(rows(diver_silt_fx), "lr"),
             "divernought_bubble": rows(diver_bubble_fx)}
 ENEMY_GLOW = dict.fromkeys(ENEMIES, T.glow_overlay)
