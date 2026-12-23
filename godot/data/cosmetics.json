@@ -511,6 +511,25 @@
    ]
   },
   {
+   "id": "cape_31",
+   "slot": "Cape",
+   "variant": 31,
+   "name": "Tallykeeper's Mantle",
+   "category": "back",
+   "source": {
+    "kind": "challenge",
+    "price": 180
+   },
+   "hint": "Challenges: the glint shelf, 180 glints",
+   "thumb": 306,
+   "set": "tallykeeper",
+   "dyes": [
+    "lampblack_rose",
+    "tallowlight",
+    "sough_breath"
+   ]
+  },
+  {
    "id": "body_01",
    "slot": "Body",
    "variant": 1,
@@ -1119,7 +1138,7 @@
     "per_mille": 6
    },
    "hint": "Rare find in the Slackwater",
-   "thumb": 306,
+   "thumb": 307,
    "set": "saltworn",
    "dyes": [
     "wine",
@@ -1139,7 +1158,7 @@
     "per_mille": 6
    },
    "hint": "Rare find in the Plumbless",
-   "thumb": 307,
+   "thumb": 308,
    "set": "rigger",
    "dyes": [
     "heather",
@@ -1867,7 +1886,7 @@
     "boss": "falselight"
    },
    "hint": "First victory over the Falselight",
-   "thumb": 308,
+   "thumb": 309,
    "set": "falselight",
    "dyes": [
     "shell_bone",
@@ -1887,7 +1906,7 @@
     "per_mille": 6
    },
    "hint": "Rare find in the Slackwater",
-   "thumb": 309,
+   "thumb": 310,
    "set": "saltworn",
    "dyes": [
     "wine",
@@ -1906,7 +1925,7 @@
     "quest": "the_last_crossing"
    },
    "hint": "Quest reward",
-   "thumb": 310,
+   "thumb": 311,
    "set": "ferryfolk",
    "dyes": [
     "slate",
@@ -1925,7 +1944,7 @@
     "quest": "riggers_rest"
    },
    "hint": "Quest reward",
-   "thumb": 311,
+   "thumb": 312,
    "set": "rigger",
    "dyes": [
     "heather",
@@ -1944,7 +1963,7 @@
     "boss": "counterpoise"
    },
    "hint": "First victory over the Counterpoise",
-   "thumb": 312,
+   "thumb": 313,
    "set": "counterpoise",
    "dyes": [
     "slate",
@@ -2215,7 +2234,7 @@
     "per_mille": 6
    },
    "hint": "Rare find in the Slackwater",
-   "thumb": 313,
+   "thumb": 314,
    "set": "saltworn",
    "dyes": [
     "wine",
@@ -2236,7 +2255,7 @@
     "level": 48
    },
    "hint": "Craft it (Anvilwork 48)",
-   "thumb": 314,
+   "thumb": 315,
    "set": "ferryfolk",
    "dyes": [
     "chalk",
@@ -2256,12 +2275,31 @@
     "per_mille": 6
    },
    "hint": "Rare find in the Plumbless",
-   "thumb": 315,
+   "thumb": 316,
    "set": "rigger",
    "dyes": [
     "heather",
     "crimson",
     "pewter"
+   ]
+  },
+  {
+   "id": "hip_18",
+   "slot": "Hip",
+   "variant": 18,
+   "name": "Pocket Almanac",
+   "category": "accessory",
+   "source": {
+    "kind": "challenge",
+    "price": 100
+   },
+   "hint": "Challenges: the glint shelf, 100 glints",
+   "thumb": 317,
+   "set": "tallykeeper",
+   "dyes": [
+    "tanbark",
+    "shell_bone",
+    "sough_breath"
    ]
   },
   {
@@ -3161,7 +3199,7 @@
     "per_mille": 6
    },
    "hint": "Rare find in the Slackwater",
-   "thumb": 316,
+   "thumb": 318,
    "set": "saltworn",
    "dyes": [
     "wine",
@@ -3180,7 +3218,7 @@
     "boss": "counterpoise"
    },
    "hint": "First victory over the Counterpoise",
-   "thumb": 317,
+   "thumb": 319,
    "set": "counterpoise",
    "dyes": [
     "slate",
@@ -4323,7 +4361,7 @@
     "boss": "falselight"
    },
    "hint": "First victory over the Falselight",
-   "thumb": 318,
+   "thumb": 320,
    "set": "falselight",
    "dyes": [
     "shell_bone",
@@ -4343,7 +4381,7 @@
     "per_mille": 6
    },
    "hint": "Rare find in the Slackwater",
-   "thumb": 319,
+   "thumb": 321,
    "set": "saltworn",
    "dyes": [
     "wine",
@@ -4362,7 +4400,7 @@
     "quest": "lantern_quay"
    },
    "hint": "Quest reward",
-   "thumb": 320,
+   "thumb": 322,
    "set": "ferryfolk",
    "dyes": [
     "slate",
@@ -4381,7 +4419,7 @@
     "quest": "dead_weight"
    },
    "hint": "Quest reward",
-   "thumb": 321,
+   "thumb": 323,
    "set": "rigger",
    "dyes": [
     "heather",
@@ -4400,12 +4438,31 @@
     "boss": "counterpoise"
    },
    "hint": "First victory over the Counterpoise",
-   "thumb": 322,
+   "thumb": 324,
    "set": "counterpoise",
    "dyes": [
     "slate",
     "starsteel",
     "shell_bone"
+   ]
+  },
+  {
+   "id": "headgear_50",
+   "slot": "Headgear",
+   "variant": 50,
+   "name": "Glintglass Brim",
+   "category": "head",
+   "source": {
+    "kind": "challenge",
+    "price": 150
+   },
+   "hint": "Challenges: the glint shelf, 150 glints",
+   "thumb": 325,
+   "set": "tallykeeper",
+   "dyes": [
+    "straw",
+    "cocoa",
+    "sough_breath"
    ]
   },
   {
@@ -4882,7 +4939,7 @@
     "kind": "gear"
    },
    "hint": "Own the matching gear, or buy the look from the merchant",
-   "thumb": 323,
+   "thumb": 326,
    "weapon_class": "bow"
   },
   {
@@ -4895,7 +4952,7 @@
     "kind": "gear"
    },
    "hint": "Own the matching gear, or buy the look from the merchant",
-   "thumb": 324,
+   "thumb": 327,
    "weapon_class": "arbalest"
   },
   {
@@ -4908,7 +4965,7 @@
     "kind": "gear"
    },
    "hint": "Own the matching gear, or buy the look from the merchant",
-   "thumb": 325,
+   "thumb": 328,
    "weapon_class": "sling"
   },
   {
@@ -4921,7 +4978,7 @@
     "kind": "gear"
    },
    "hint": "Own the matching gear, or buy the look from the merchant",
-   "thumb": 326,
+   "thumb": 329,
    "weapon_class": "bow"
   },
   {
@@ -4934,7 +4991,7 @@
     "kind": "gear"
    },
    "hint": "Own the matching gear, or buy the look from the merchant",
-   "thumb": 327,
+   "thumb": 330,
    "weapon_class": "arbalest"
   },
   {
@@ -4947,7 +5004,7 @@
     "kind": "gear"
    },
    "hint": "Own the matching gear, or buy the look from the merchant",
-   "thumb": 328,
+   "thumb": 331,
    "weapon_class": "sling"
   },
   {
@@ -4960,7 +5017,7 @@
     "kind": "gear"
    },
    "hint": "Own the matching gear, or buy the look from the merchant",
-   "thumb": 329,
+   "thumb": 332,
    "weapon_class": "bow"
   },
   {
@@ -4973,7 +5030,7 @@
     "kind": "gear"
    },
    "hint": "Own the matching gear, or buy the look from the merchant",
-   "thumb": 330,
+   "thumb": 333,
    "weapon_class": "arbalest"
   },
   {
@@ -4986,7 +5043,7 @@
     "kind": "gear"
    },
    "hint": "Own the matching gear, or buy the look from the merchant",
-   "thumb": 331,
+   "thumb": 334,
    "weapon_class": "sling"
   },
   {
@@ -4999,7 +5056,7 @@
     "kind": "gear"
    },
    "hint": "Own the matching gear, or buy the look from the merchant",
-   "thumb": 332,
+   "thumb": 335,
    "weapon_class": "bow"
   },
   {
@@ -5012,7 +5069,7 @@
     "kind": "gear"
    },
    "hint": "Own the matching gear, or buy the look from the merchant",
-   "thumb": 333,
+   "thumb": 336,
    "weapon_class": "arbalest"
   },
   {
@@ -5025,7 +5082,7 @@
     "kind": "gear"
    },
    "hint": "Own the matching gear, or buy the look from the merchant",
-   "thumb": 334,
+   "thumb": 337,
    "weapon_class": "sling"
   },
   {
@@ -5038,7 +5095,7 @@
     "kind": "gear"
    },
    "hint": "Own the matching gear, or buy the look from the merchant",
-   "thumb": 335,
+   "thumb": 338,
    "weapon_class": "bow"
   },
   {
@@ -5051,7 +5108,7 @@
     "kind": "gear"
    },
    "hint": "Own the matching gear, or buy the look from the merchant",
-   "thumb": 336,
+   "thumb": 339,
    "weapon_class": "arbalest"
   },
   {
@@ -5064,7 +5121,7 @@
     "kind": "gear"
    },
    "hint": "Own the matching gear, or buy the look from the merchant",
-   "thumb": 337,
+   "thumb": 340,
    "weapon_class": "sling"
   },
   {
@@ -5079,7 +5136,7 @@
     "level": 25
    },
    "hint": "Reach Quickstring 25",
-   "thumb": 338,
+   "thumb": 341,
    "weapon_class": "bow"
   },
   {
@@ -5094,7 +5151,7 @@
     "level": 25
    },
    "hint": "Reach Windlass 25",
-   "thumb": 339,
+   "thumb": 342,
    "weapon_class": "arbalest"
   },
   {
@@ -5109,7 +5166,7 @@
     "level": 25
    },
    "hint": "Reach Skipstone 25",
-   "thumb": 340,
+   "thumb": 343,
    "weapon_class": "sling"
   },
   {
@@ -5124,7 +5181,7 @@
     "level": 40
    },
    "hint": "Reach Quickstring 40",
-   "thumb": 341,
+   "thumb": 344,
    "weapon_class": "bow"
   },
   {
@@ -5139,7 +5196,7 @@
     "level": 40
    },
    "hint": "Reach Windlass 40",
-   "thumb": 342,
+   "thumb": 345,
    "weapon_class": "arbalest"
   },
   {
@@ -5154,7 +5211,7 @@
     "level": 40
    },
    "hint": "Reach Skipstone 40",
-   "thumb": 343,
+   "thumb": 346,
    "weapon_class": "sling"
   },
   {
@@ -5167,7 +5224,7 @@
     "kind": "gear"
    },
    "hint": "Own the matching gear, or buy the look from the merchant",
-   "thumb": 344,
+   "thumb": 347,
    "weapon_class": "bow"
   },
   {
@@ -5180,7 +5237,7 @@
     "kind": "gear"
    },
    "hint": "Own the matching gear, or buy the look from the merchant",
-   "thumb": 345,
+   "thumb": 348,
    "weapon_class": "arbalest"
   },
   {
@@ -5193,7 +5250,7 @@
     "kind": "gear"
    },
    "hint": "Own the matching gear, or buy the look from the merchant",
-   "thumb": 346,
+   "thumb": 349,
    "weapon_class": "sling"
   },
   {
@@ -5206,7 +5263,7 @@
     "kind": "gear"
    },
    "hint": "Own the matching gear, or buy the look from the merchant",
-   "thumb": 347,
+   "thumb": 350,
    "weapon_class": "wisplamp"
   },
   {
@@ -5219,7 +5276,7 @@
     "kind": "gear"
    },
    "hint": "Own the matching gear, or buy the look from the merchant",
-   "thumb": 348,
+   "thumb": 351,
    "weapon_class": "spindle"
   },
   {
@@ -5232,7 +5289,7 @@
     "kind": "gear"
    },
    "hint": "Own the matching gear, or buy the look from the merchant",
-   "thumb": 349,
+   "thumb": 352,
    "weapon_class": "censer"
   },
   {
@@ -5245,7 +5302,7 @@
     "kind": "gear"
    },
    "hint": "Own the matching gear, or buy the look from the merchant",
-   "thumb": 350,
+   "thumb": 353,
    "weapon_class": "wisplamp"
   },
   {
@@ -5258,7 +5315,7 @@
     "kind": "gear"
    },
    "hint": "Own the matching gear, or buy the look from the merchant",
-   "thumb": 351,
+   "thumb": 354,
    "weapon_class": "spindle"
   },
   {
@@ -5271,7 +5328,7 @@
     "kind": "gear"
    },
    "hint": "Own the matching gear, or buy the look from the merchant",
-   "thumb": 352,
+   "thumb": 355,
    "weapon_class": "censer"
   },
   {
@@ -5284,7 +5341,7 @@
     "kind": "gear"
    },
    "hint": "Own the matching gear, or buy the look from the merchant",
-   "thumb": 353,
+   "thumb": 356,
    "weapon_class": "wisplamp"
   },
   {
@@ -5297,7 +5354,7 @@
     "kind": "gear"
    },
    "hint": "Own the matching gear, or buy the look from the merchant",
-   "thumb": 354,
+   "thumb": 357,
    "weapon_class": "spindle"
   },
   {
@@ -5310,7 +5367,7 @@
     "kind": "gear"
    },
    "hint": "Own the matching gear, or buy the look from the merchant",
-   "thumb": 355,
+   "thumb": 358,
    "weapon_class": "censer"
   },
   {
@@ -5323,7 +5380,7 @@
     "kind": "gear"
    },
    "hint": "Own the matching gear, or buy the look from the merchant",
-   "thumb": 356,
+   "thumb": 359,
    "weapon_class": "wisplamp"
   },
   {
@@ -5336,7 +5393,7 @@
     "kind": "gear"
    },
    "hint": "Own the matching gear, or buy the look from the merchant",
-   "thumb": 357,
+   "thumb": 360,
    "weapon_class": "spindle"
   },
   {
@@ -5349,7 +5406,7 @@
     "kind": "gear"
    },
    "hint": "Own the matching gear, or buy the look from the merchant",
-   "thumb": 358,
+   "thumb": 361,
    "weapon_class": "censer"
   },
   {
@@ -5362,7 +5419,7 @@
     "kind": "gear"
    },
    "hint": "Own the matching gear, or buy the look from the merchant",
-   "thumb": 359,
+   "thumb": 362,
    "weapon_class": "wisplamp"
   },
   {
@@ -5375,7 +5432,7 @@
     "kind": "gear"
    },
    "hint": "Own the matching gear, or buy the look from the merchant",
-   "thumb": 360,
+   "thumb": 363,
    "weapon_class": "spindle"
   },
   {
@@ -5388,7 +5445,7 @@
     "kind": "gear"
    },
    "hint": "Own the matching gear, or buy the look from the merchant",
-   "thumb": 361,
+   "thumb": 364,
    "weapon_class": "censer"
   },
   {
@@ -5401,7 +5458,7 @@
     "kind": "gear"
    },
    "hint": "Own the matching gear, or buy the look from the merchant",
-   "thumb": 362,
+   "thumb": 365,
    "weapon_class": "wisplamp"
   },
   {
@@ -5414,7 +5471,7 @@
     "kind": "gear"
    },
    "hint": "Own the matching gear, or buy the look from the merchant",
-   "thumb": 363,
+   "thumb": 366,
    "weapon_class": "spindle"
   },
   {
@@ -5427,7 +5484,7 @@
     "kind": "gear"
    },
    "hint": "Own the matching gear, or buy the look from the merchant",
-   "thumb": 364,
+   "thumb": 367,
    "weapon_class": "censer"
   },
   {
@@ -5442,7 +5499,7 @@
     "level": 25
    },
    "hint": "Reach Mothlight 25",
-   "thumb": 365,
+   "thumb": 368,
    "weapon_class": "wisplamp"
   },
   {
@@ -5457,7 +5514,7 @@
     "level": 25
    },
    "hint": "Reach Threadwork 25",
-   "thumb": 366,
+   "thumb": 369,
    "weapon_class": "spindle"
   },
   {
@@ -5472,7 +5529,7 @@
     "level": 25
    },
    "hint": "Reach Smoulder 25",
-   "thumb": 367,
+   "thumb": 370,
    "weapon_class": "censer"
   },
   {
@@ -5487,7 +5544,7 @@
     "level": 40
    },
    "hint": "Reach Mothlight 40",
-   "thumb": 368,
+   "thumb": 371,
    "weapon_class": "wisplamp"
   },
   {
@@ -5502,7 +5559,7 @@
     "level": 40
    },
    "hint": "Reach Threadwork 40",
-   "thumb": 369,
+   "thumb": 372,
    "weapon_class": "spindle"
   },
   {
@@ -5517,7 +5574,7 @@
     "level": 40
    },
    "hint": "Reach Smoulder 40",
-   "thumb": 370,
+   "thumb": 373,
    "weapon_class": "censer"
   }
  ],
@@ -5821,6 +5878,16 @@
     "headgear_36",
     "top_36",
     "face_acc_04"
+   ]
+  },
+  {
+   "id": "tallykeeper",
+   "name": "Tallykeeper",
+   "theme": "endgame:challenges",
+   "pieces": [
+    "headgear_50",
+    "cape_31",
+    "hip_18"
    ]
   }
  ],
@@ -7472,10 +7539,21 @@
    "hint": "Reach Skipstone 10"
   },
   {
-   "id": "wisplamp",
+   "id": "tally",
    "num": 25,
-   "name": "Loosed Wisp",
+   "name": "Tally Lamp",
    "atlas": 24,
+   "source": {
+    "kind": "challenge",
+    "price": 90
+   },
+   "hint": "Challenges: the glint shelf, 90 glints"
+  },
+  {
+   "id": "wisplamp",
+   "num": 26,
+   "name": "Loosed Wisp",
+   "atlas": 25,
    "source": {
     "kind": "skill",
     "skill": "mothlight",
@@ -7485,9 +7563,9 @@
   },
   {
    "id": "spindle",
-   "num": 26,
+   "num": 27,
    "name": "Wound Spindle",
-   "atlas": 25,
+   "atlas": 26,
    "source": {
     "kind": "skill",
     "skill": "threadwork",
@@ -7497,9 +7575,9 @@
   },
   {
    "id": "censer",
-   "num": 27,
+   "num": 28,
    "name": "Lit Censer",
-   "atlas": 26,
+   "atlas": 27,
    "source": {
     "kind": "skill",
     "skill": "smoulder",
@@ -7673,8 +7751,24 @@
    "hint": "Reach Skipstone 50"
   },
   {
-   "id": "mothlit",
+   "id": "glintworked",
    "num": 10,
+   "name": "Glintworked",
+   "rgb": [
+    206,
+    250,
+    226
+   ],
+   "glow": true,
+   "source": {
+    "kind": "challenge",
+    "price": 120
+   },
+   "hint": "Challenges: the glint shelf, 120 glints"
+  },
+  {
+   "id": "mothlit",
+   "num": 11,
    "name": "Mothlit",
    "rgb": [
     206,
@@ -7691,7 +7785,7 @@
   },
   {
    "id": "threadbound",
-   "num": 11,
+   "num": 12,
    "name": "Threadbound",
    "rgb": [
     255,
@@ -7708,7 +7802,7 @@
   },
   {
    "id": "smouldering",
-   "num": 12,
+   "num": 13,
    "name": "Smouldering",
    "rgb": [
     255,

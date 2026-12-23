@@ -116,7 +116,7 @@ def rows():
         all(f"ui/{m}.png" in files for m in left), "ui")
     kit = pngs("ui/kit")
     add("UI kit", "ui/kit: " + ", ".join(kit), f"{len(kit)} files", all(f"ui/kit/{m}.png" in files for m in kit), "ui")
-    add("UI kit", "ui/cosmetics badges", "27 cells", "ui/cosmetics/badges.png" in files, "ui")
+    add("UI kit", "ui/cosmetics badges", "28 cells", "ui/cosmetics/badges.png" in files, "ui")
     add("UI kit", "fonts: " + ", ".join(pngs("fonts")), f"{len(pngs('fonts'))} x 95 glyphs", all(f"fonts/{m}.png" in files for m in pngs("fonts")), "ui")
     add("UI kit", "world map (ui/map, nodes/world_map.rs)", f"{len(pngs('ui/map'))} files", all(f"ui/map/{m}.png" in files for m in pngs("ui/map")), "ui")
     add("UI kit", "app icon (godot/icon.png, icon.py)", "1 file", True, "ui")

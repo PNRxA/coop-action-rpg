@@ -51,6 +51,8 @@ pub enum SourceKind {
     Sounding,
     /// The Lantern Trials' shop: bought with trial seals (`price`).
     Trial,
+    /// The challenges' glint shelf: bought with glints (`price`).
+    Challenge,
     /// Hooked while fishing in a biome (`per_mille` per catch).
     Catch,
     /// World events seen through to their goal (`count`).
@@ -709,7 +711,7 @@ mod tests {
                         it.id
                     );
                 }
-                SourceKind::Shop | SourceKind::Trial => {
+                SourceKind::Shop | SourceKind::Trial | SourceKind::Challenge => {
                     assert!(it.source.price.unwrap_or(0) > 0, "{}", it.id)
                 }
                 SourceKind::Craft => assert!(
@@ -847,9 +849,9 @@ mod tests {
             ("quickstring", (22, "bow"), (7, "fletched")),
             ("windlass", (23, "arbalest"), (8, "arbalester")),
             ("skipstone", (24, "sling"), (9, "rippled")),
-            ("mothlight", (25, "wisplamp"), (10, "mothlit")),
-            ("threadwork", (26, "spindle"), (11, "threadbound")),
-            ("smoulder", (27, "censer"), (12, "smouldering")),
+            ("mothlight", (26, "wisplamp"), (11, "mothlit")),
+            ("threadwork", (27, "spindle"), (12, "threadbound")),
+            ("smoulder", (28, "censer"), (13, "smouldering")),
         ] {
             for (kind, (num, id), level) in [(Extra::Badge, badge, 10), (Extra::Plate, plate, 50)] {
                 let e = cat.extra(kind, num).unwrap();

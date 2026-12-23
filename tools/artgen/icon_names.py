@@ -361,6 +361,7 @@ ICONS = [
     ("weapon_54", "Starhung Bow"),
     ("weapon_55", "Starhung Arbalest"),
     ("weapon_56", "Starhung Sling"),
+    ("glint", "Glint"),
     ("skill_mothlight", "Mothlight"),
     ("skill_threadwork", "Threadwork"),
     ("skill_smoulder", "Smoulder"),

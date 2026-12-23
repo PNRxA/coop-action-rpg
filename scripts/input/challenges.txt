@@ -1,0 +1,83 @@
+# Smoke stage "challenges-input": the challenge pages with real key events. Starts beside the
+# Bounty Board (--zone=hub --quest-at=36,19 --challenge-glints=130): character menu ->
+# Challenges -> the glint shelf -> buy a dye; then the board's tabs, open while the day turns
+# (--challenge-turn).
+wait 2.0
+key Enter            # Play
+wait 0.8
+key Enter            # the character slot -> play menu
+wait 0.8
+key Enter            # Solo
+wait 4.0
+key I                # the character menu
+wait 0.6
+key Down
+wait 0.15
+key Down
+wait 0.15
+key Down
+wait 0.15
+key Down
+wait 0.15
+key Down
+wait 0.15
+key Down
+wait 0.15
+key Down
+wait 0.2
+focus                # the footer's 'Challenges'
+key Enter
+wait 0.8
+shot page
+check page
+focus                # the first challenge
+key Down
+wait 0.2
+shot page_second
+key PageDown         # the glint shelf
+wait 0.6
+key Down
+wait 0.2
+focus                # the piece of the week
+key Down
+wait 0.2
+focus                # the first dye
+shot shelf
+check shelf
+key Enter            # its buttons
+wait 0.4
+focus                # 'Buy for ...'
+shot shelf_buy
+check shelf_buy
+key Enter
+wait 0.6
+shot shelf_bought
+check shelf_bought
+key Escape
+wait 0.6
+key W                # Up at the notice board: its keeper greets who is new
+wait 4.0
+key Enter            # "Read the bounty board."
+wait 0.8
+key PageDown         # its Challenges tab
+wait 0.5
+key PageDown         # its Glint shelf
+wait 0.5
+shot board_shelf
+check board_shelf
+key PageUp           # back to the challenges
+wait 0.5
+key Down
+wait 0.2
+focus
+shot board_before
+log before-the-turn
+wait 16.0            # the day turns
+focus
+shot board_after
+check board_after
+key Escape
+wait 0.6
+state closed
+log end
+quit

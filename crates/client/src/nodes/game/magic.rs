@@ -57,6 +57,8 @@ struct LiveBolt {
     b: Bolt,
     /// Damage of the glow it was cast in, percent.
     pct: i32,
+    /// Cast off the ground (challenges: a hit counts by where the caster was then).
+    air: bool,
     /// Foes it has struck.
     hits: Vec<EntityId>,
 }
@@ -88,6 +90,8 @@ struct Blow {
     at: V2,
     what: &'static str,
     status: Option<HitStatus>,
+    /// Off the ground (never for what burns or echoes by itself).
+    air: bool,
 }
 
 pub(super) struct MagicSession {
@@ -660,6 +664,7 @@ impl Game {
                 mine: true,
                 b,
                 pct,
+                air: Self::in_the_air(s),
                 hits: Vec::new(),
             });
             out
@@ -753,6 +758,7 @@ impl Game {
                     at,
                     what: "special",
                     status,
+                    air: Self::in_the_air(s),
                 };
                 g.magic_hit(s, id, blow);
             };
@@ -1043,6 +1049,7 @@ impl Game {
                     at: w.pos,
                     what: "wisp",
                     status: None,
+                    air: Self::in_the_air(s),
                 };
                 if !self.magic_hit(s, *id, blow) && !w.home {
                     // A guard turns it back.
@@ -1104,6 +1111,7 @@ impl Game {
                 at: V2::new(body.center().x, body.pos.y + body.size.y - 6.0),
                 what: "smoulder",
                 status: None,
+                air: false,
             };
             self.magic_hit(s, id, blow);
         }
@@ -1255,6 +1263,7 @@ impl Game {
                 at: l.b.f.pos,
                 what: if spindle { "needle" } else { "coal" },
                 status: None,
+                air: l.air,
             };
             if !self.magic_hit(s, *id, blow) {
                 return Some((Lit::Turned, Some(*id)));
@@ -1296,6 +1305,7 @@ impl Game {
                 at: c,
                 what: "echo",
                 status: None,
+                air: false,
             };
             if let Some(a) = from {
                 s.magic.fx.bind_mut().pluck(a, c);
@@ -1423,6 +1433,7 @@ impl Game {
         }
         godot_print!("[magic] hit e={} {} dmg={damage}", eid.0, b.what);
         self.skills_weapon_hit(s, eid, damage);
+        self.challenges_weapon_landed(s, b.air);
         let secs = s.magic.def().map_or(0.0, |d| d.limn.secs);
         // (While it rests from the last one, a foe takes no light.)
         if !s.magic.rest.get(&eid).is_some_and(|t| *t > s.time) {
@@ -1611,6 +1622,7 @@ impl Game {
                     mine: false,
                     b,
                     pct: 100,
+                    air: false,
                     hits: Vec::new(),
                 });
             }

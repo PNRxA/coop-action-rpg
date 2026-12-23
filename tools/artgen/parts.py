@@ -12,7 +12,7 @@ import numpy as np
 
 import raster as R
 from redraw import (doll_body, doll_bottoms, doll_capes, doll_dusk, doll_face, doll_face_acc, doll_hair, doll_hats, doll_hip,
-                    doll_magic, doll_ranged, doll_tide, doll_tops, doll_weapons)
+                    doll_magic, doll_ranged, doll_tally, doll_tide, doll_tops, doll_weapons)
 from redraw.doll_kit import (GOLD, H, PRIMARY, SECONDARY, T, TRIM, W, Canvas, arm, disc, head_frame,  # noqa: F401
                              torso_frame)
 
@@ -31,8 +31,8 @@ VARIANTS = {
     "brows": doll_face.BROWS, "face_acc": doll_face_acc.FACE_ACC, "hair": doll_hair.HAIR,
     "headgear": doll_hats.HEADGEAR, "weapon": doll_weapons.WEAPON + doll_ranged.WEAPON + doll_magic.WEAPON,
 }
-for _act in (doll_tide, doll_dusk):                 # acts 5 and 6, after the layers' own tables: append new rows to the last
-    for _layer, _rows in _act.ROWS.items():
+for _late in (doll_tide, doll_dusk, doll_tally):    # acts 5 and 6, the challenges' shop: after the layers' own tables, append to the last
+    for _layer, _rows in _late.ROWS.items():
         VARIANTS[_layer] = VARIANTS[_layer] + _rows
 
 # Item data of the equippable variants (the first ones of each layer; later ones are looks only).

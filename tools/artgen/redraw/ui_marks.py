@@ -272,6 +272,17 @@ BADGE = {
         "K88655447K",
         "KK888777KK",
         ".KKKKKKKK."],
+    "tally": [                              # four lit glass candles and the brass stroke that makes five
+        ".K.K.K.K..",
+        "KmKmKmKmKK",
+        "KEKEKEKKfK",
+        "KEKEKKffKK",
+        "KEKKffKKK.",
+        "KKffKKKDK.",
+        "KeeKKDKDK.",
+        "KKKDKDKDK.",
+        "KCKCKCKCK.",
+        "KKKKKKKKK."],
     "wisplamp": [                           # the light is out of its cage
         "..KKKKKK..",
         ".KKDFEKK..",

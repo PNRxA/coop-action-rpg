@@ -48,6 +48,8 @@ struct Live {
     f: Flight,
     draw: f32,
     fleet: bool,
+    /// Loosed off the ground (challenges: a hit counts by where the archer was then).
+    air: bool,
     reach: f32,
     last: bool,
     /// The attack it belongs to has paid a special's kindle (shared by a Fantail's arrows).
@@ -310,6 +312,7 @@ impl Game {
                     f,
                     draw: 1.0,
                     fleet: false,
+                    air: false,
                     reach: 1.0,
                     last: false,
                     paid: Rc::default(),
@@ -731,6 +734,7 @@ impl Game {
             return;
         };
         s.ranged.since = 0.0;
+        let air = Self::in_the_air(s);
         let id = weapon_class(Some(class)) | if l.full { 0x80 } else { 0 };
         let pose = ranged::pose(aim, phase::LOOSE, class);
         let paid: Rc<Cell<bool>> = Rc::default();
@@ -762,6 +766,7 @@ impl Game {
                 f,
                 draw: l.draw,
                 fleet,
+                air,
                 reach: tune.reach,
                 last: l.last,
                 paid: paid.clone(),
@@ -1116,6 +1121,7 @@ impl Game {
             audio::play(ev::QUIVER_REFILL);
         }
         self.skills_weapon_hit(s, eid, damage);
+        self.challenges_weapon_landed(s, l.air);
         self.send_enemy_hit_ex(s, seq, eid, damage, crit, knock, status);
         true
     }
@@ -1257,6 +1263,7 @@ impl Game {
                     f,
                     draw: 0.0,
                     fleet: false,
+                    air: false,
                     reach: 1.0,
                     last: false,
                     paid: Rc::default(),
