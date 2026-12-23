@@ -828,7 +828,7 @@ impl Game {
             self.save_character_now();
             godot_print!("[trial] bought {} for {} seals", e.key, e.price);
             s.toast(format!("Unlocked: {} (see the dressing room)", e.name));
-            audio::play(crate::logic::audio::ev::EVENT_FANFARE);
+            audio::play_untold(crate::logic::audio::ev::EVENT_FANFARE, None);
         }
         self.trials_shop(s, i);
     }
@@ -1279,7 +1279,9 @@ impl Game {
         let mut changed = started;
         if started {
             godot_print!("[trial] started: {} with {players} player(s)", room.title());
-            audio::play(crate::logic::audio::ev::EVENT_START);
+            audio::play_untold(crate::logic::audio::ev::EVENT_START, None);
+            let main = crate::logic::sounds::Rank::Main;
+            crate::nodes::captions::always("the trial begins", None, main);
         }
         match room.kind {
             TrialKind::Lantern => {
@@ -1843,7 +1845,9 @@ impl Game {
             self.sync_character(s);
             self.save_character_now();
         }
-        audio::play(crate::logic::audio::ev::EVENT_FANFARE);
+        audio::play_untold(crate::logic::audio::ev::EVENT_FANFARE, None);
+        let main = crate::logic::sounds::Rank::Main;
+        crate::nodes::captions::always("fanfare: the trial is won", None, main);
         s.trials.last_results = Some(lines.clone());
         Self::trials_results_show(s, &lines);
     }

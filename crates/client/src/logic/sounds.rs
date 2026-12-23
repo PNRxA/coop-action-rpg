@@ -96,7 +96,7 @@ use Rank::{Main, Near, Small, Vital};
 #[rustfmt::skip]
 pub const TELLS: &[Tell] = &[
     // -- bosses
-    roar("boss_roar"), roar("kilnwraith_roar"), roar("sough_roar"), roar("false_roar"),
+    roar("boss_roar"), roar("kilnwraith_roar"), roar("sough_roar"), roar("false_roar"), roar("poise_roar"),
     // -- foes about to strike
     wind_up("flyer_dive_attack"), wind_up("bulwark_bash"), wind_up("burrower_erupt"),
     wind_up("lobber_launch"), wind_up("swarm_dart"), wind_up("kilnwraith_dash"),
@@ -110,6 +110,10 @@ pub const TELLS: &[Tell] = &[
     wind_up("choir_chant"), wind_up("ferrymaster_throw"), wind_up("false_pincer"),
     wind_up("false_beam"), wind_up("false_barnacles"), wind_up("false_surge"),
     wind_up("false_scuttle"), wind_up("false_flares"),
+    wind_up("thudkin_windup"), wind_up("glintwing_aim"), wind_up("lacuna_fade"),
+    wind_up("lodehulk_lift"), wind_up("splicer_tie"), wind_up("assayer_throw"),
+    wind_up("poise_pan"), wind_up("poise_swing"), wind_up("poise_tip"), wind_up("poise_heave"),
+    wind_up("poise_whirl"),
     // -- foes otherwise
     tell("enemy_spawned", "more foes are here", "a burst of light where they appear", All("foes appear", Near)),
     tell("crawler_idle", "a foe is near", "the foe; out of sight, a sign at the edge once it strikes", Unseen("something scuttles")),
@@ -120,6 +124,13 @@ pub const TELLS: &[Tell] = &[
     tell("bulwark_block", "the blow met a shield", "a spark on the shield, no number", All("a clang: blocked", Near)),
     tell("warden_block", "the blow met a shield", "a spark on the shield, no number", All("a clang: blocked", Near)),
     tell("ballast_clang", "the blow met a shell", "a spark on the shell, no number", All("a clang: blocked", Near)),
+    tell("lintelhob_clang", "the blow met the lintel", "a spark on the stone, no number", All("a clang: blocked", Near)),
+    tell("glintwing_shot", "a glass bolt is on its way", "the bolt; out of sight, a sign at the edge", Unseen("a glass bolt is shot")),
+    tell("lacuna_step", "it steps out of nothing, close by", "the ring on the ground, then the foe", All("something steps out of nothing", Near)),
+    tell("assayer_step", "it steps out of nothing, close by", "the ring on the ground, then the foe", All("something steps out of nothing", Near)),
+    tell("splicer_snap", "a splicer's thread snapped", "the thread between the foes is gone", All("a thread snaps", Near)),
+    tell("poise_level", "the great beam is level: it stands open", "the beam stands still, the foe leans", All("a clang: the beam is level", Near)),
+    tell("poise_line_snap", "a line of the scale snapped: the last phase", "the line is gone, the news across the screen", Always("a steel line snaps", Main)),
     tell("knell_toll", "the ring of a knell goes out", "the ring itself", All("a bell tolls: a ring spreads", Near)),
     tell("choir_heal", "foes were mended", "green sparks and numbers on them", All("a chord: foes are mended", Near)),
     tell("lobber_burst", "a bomb went off", "the burst", Unseen("a bomb bursts")),
@@ -135,6 +146,9 @@ pub const TELLS: &[Tell] = &[
     tell("hazard_gust", "a gust blows", "leaves and streaks in the wind", All("a gust blows", Small)),
     tell("hazard_crumble", "a ledge gives way", "it shakes, then falls", All("a ledge crumbles", Small)),
     warn("tide_bell", "the water rises in a moment", "the bell swings, the water's edge glows", Always("a harbour bell: the tide turns", Main)),
+    warn("hollow_turn", "weight is about to turn", "the edge of the hollow trembles, the motes stand still", Always("a music box chime: weight is about to turn", Main)),
+    tell("hollow_light", "everything is light now", "round dots far apart at the edge, the motes drift up", All("a rising tone: light", Near)),
+    tell("hollow_heavy", "everything is heavy now", "dashes close together at the edge, the motes stream down", All("a falling tone: heavy", Near)),
     tell("tide_rise", "the water rises", "the water", All("the water rises", Near)),
     // -- friends and the party
     warn("ping_help", "a friend asks for help", "their mark in the world, a marker at the edge", Always("a call for help", Main)),
@@ -165,7 +179,7 @@ pub const TELLS: &[Tell] = &[
     // -- chests, doors, finds
     tell("chest_opened", "a chest is open", "its lid, what falls out", All("a chest opens", Small)),
     tell("door_opened", "a door is open", "the door", All("a door opens", Small)),
-    tell("rare_item_dropped", "something rare", "its beam of light, the feed", All("a chime: something rare", Small)),
+    tell("rare_item_dropped", "something rare", "its beam of light, the feed", Words("the feed, or the screen it is bought on")),
     tell("companion_nose", "the companion found something hidden", "sparkles there", Always("a soft chime: something hidden is near", Main)),
     tell("companion_found", "a new companion", "a message", Words("a message")),
     tell("cosmetic_unlock", "a new look", "a message", Words("a message")),
@@ -212,7 +226,12 @@ pub const PLAIN: &[(&str, &[&str])] = &[
     ("a foe's end, which is seen (and is no danger any more)", &[
         "crawler_died", "shrike_death", "reelhook_death", "warden_death", "piper_death", "mote_pop",
         "sough_death", "wicklure_death", "ballast_death", "knell_death", "cuttle_death",
-        "oarsman_death", "choir_death", "false_death",
+        "oarsman_death", "choir_death", "false_death", "thudkin_death", "glintwing_death",
+        "lacuna_death", "lintelhob_death", "lodehulk_death", "splicer_death", "assayer_death",
+        "poise_death",
+    ]),
+    ("a foe's blow landing, after the wind-up that was told", &[
+        "thudkin_land", "lacuna_reave", "lintelhob_butt", "lodehulk_press",
     ]),
     ("the player's own abilities, shots and bombs", &[
         "ability_bolt_cast", "ability_bolt_impact", "ability_slam", "ability_blink", "ability_spin",
@@ -239,7 +258,7 @@ pub const PLAIN: &[(&str, &[&str])] = &[
         "waypoint_travel", "travel_hum_loop", "sounding_descend",
     ]),
     ("mood", &[
-        "ambience_cave", "ambience_crystal", "ambience_foundry", "ambience_gale", "ambience_tide",
+        "ambience_cave", "ambience_crystal", "ambience_foundry", "ambience_gale", "ambience_tide", "ambience_dusk",
         "campfire_loop", "shared_hearth_loop", "hazard_conveyor",
     ]),
 ];

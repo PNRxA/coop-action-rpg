@@ -487,16 +487,17 @@ impl Game {
 
     fn access_listen_row(&mut self, list: &mut Gd<VBoxContainer>, help: &HelpBox) {
         let mut b = body_button("Listen");
-        let words = if speech::available() {
-            "Says one sentence with your system's voice."
-        } else {
-            "This computer has no voice that the game can use."
-        };
+        // (Starts looking for a voice, which takes a moment.)
+        speech::available();
         b.set_h_size_flags(SizeFlags::SHRINK_BEGIN);
-        b.signals()
-            .pressed()
-            .connect(|| speech::say(SAMPLE, Priority::Talk));
-        help.explains(&b.clone().upcast(), words, "");
+        b.signals().pressed().connect(|| speech::sample(SAMPLE));
+        // What it says about the voice is asked when it is looked at.
+        let show = {
+            let h = help.clone();
+            move || h.clone().show(speech::voice_line(), "")
+        };
+        b.signals().focus_entered().connect(show.clone());
+        b.signals().mouse_entered().connect(show);
         list.add_child(&b);
         self.settings_widget("listen".into(), b.upcast());
     }

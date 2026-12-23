@@ -76,6 +76,8 @@ impl SoundSigns {
                     None => at.set_atlas(Gd::<Texture2D>::null_arg()),
                 }
                 let mut r = TextureRect::new_alloc();
+                // (Else it is at least as large as the whole sheet.)
+                r.set_expand_mode(godot::classes::texture_rect::ExpandMode::IGNORE_SIZE);
                 r.set_texture(&at);
                 r.set_mouse_filter(MouseFilter::IGNORE);
                 r.set_size(Vector2::new(SIZE, SIZE));
@@ -149,7 +151,10 @@ impl SoundSigns {
                 Vector2::new(col as f32 * SIZE, f32::from(s.dir) * SIZE),
                 Vector2::new(SIZE, SIZE),
             ));
-            r.set_position(Vector2::new(s.at.x - SIZE / 2.0, s.at.y - SIZE / 2.0));
+            // (Grown, it still ends at the view's edge.)
+            let half = SIZE / 2.0 * scale + 2.0;
+            let x = s.at.x.clamp(half, 640.0 - half);
+            r.set_position(Vector2::new(x - SIZE / 2.0, s.at.y - SIZE / 2.0));
             r.set_scale(Vector2::new(scale, scale));
             r.set_modulate(Color::from_rgba(1.0, 1.0, 1.0, swell));
             r.set_visible(true);

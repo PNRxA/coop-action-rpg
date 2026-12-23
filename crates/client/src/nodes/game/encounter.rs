@@ -1037,7 +1037,13 @@ impl Game {
             "[boss] arena gate {}",
             if sealed { "sealed" } else { "opened" }
         );
-        audio::play(ev::CHEST);
+        let what = if sealed {
+            "the arena's gate shuts"
+        } else {
+            "the arena's gate opens"
+        };
+        audio::play_untold(ev::CHEST, None);
+        crate::nodes::captions::always(what, None, crate::logic::sounds::Rank::Main);
         if !sealed {
             return;
         }

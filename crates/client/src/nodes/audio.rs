@@ -432,7 +432,7 @@ impl AudioDirector {
         for i in (0..server.get_bus_effect_count(master)).rev() {
             if server
                 .get_bus_effect(master, i)
-                .is_some_and(|e| e.get_name() == GString::from(MONO))
+                .is_some_and(|e| e.get_name() == MONO)
             {
                 server.remove_bus_effect(master, i);
             }

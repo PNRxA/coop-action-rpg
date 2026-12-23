@@ -408,6 +408,14 @@ impl Game {
                 },
             );
         }
+        // Settings -> Access -> Read aloud.
+        self.slider_row(
+            body,
+            "vol:voice",
+            "Voice (read aloud)",
+            (0.0, 1.0, 0.05, f64::from(prefs::access().speech_volume)),
+            |v| prefs::update(|s| s.access.speech_volume = v as f32),
+        );
     }
 
     fn on_off(on: bool) -> &'static str {

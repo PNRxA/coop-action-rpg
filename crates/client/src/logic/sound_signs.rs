@@ -47,7 +47,7 @@ impl Kind {
     pub fn of_sound(event: &str) -> Option<(Kind, f32)> {
         Some(match event {
             "ping_help" | "ping_danger" => (Kind::Friend, 4.0),
-            "tide_bell" | "trial_bell" => (Kind::Bell, 4.0),
+            "tide_bell" | "trial_bell" | "hollow_turn" => (Kind::Bell, 4.0),
             "hazard_vent_warning" | "hazard_gust_warning" => (Kind::Hazard, 1.5),
             e if e.ends_with("_roar") => (Kind::Boss, 3.0),
             _ => return None,

@@ -78,9 +78,37 @@ pub fn available() -> bool {
     VOICE.with(|v| matches!(*v.borrow(), Voice::Id(_)))
 }
 
-/// Whether the answer of [`available`] is final.
-pub fn settled() -> bool {
-    VOICE.with(|v| matches!(*v.borrow(), Voice::Id(_) | Voice::None))
+/// One line on the voice of this system, for the settings.
+pub fn voice_line() -> &'static str {
+    start();
+    VOICE.with(|v| match *v.borrow() {
+        Voice::Id(_) => "Says one sentence with your system's voice.",
+        Voice::None => "This computer has no voice that the game can use.",
+        _ => "Looking for your system's voice.",
+    })
+}
+
+/// Speaks `text` at once, also while Read aloud is off (to hear what it would be like).
+pub fn sample(text: &str) {
+    start();
+    let id = VOICE.with(|v| match &*v.borrow() {
+        Voice::Id(id) => Some(id.clone()),
+        _ => None,
+    });
+    godot_print!("[speech] sample | {text}");
+    if let Some(id) = id {
+        utter(text, &id, true);
+    }
+}
+
+fn utter(text: &str, voice: &str, interrupt: bool) {
+    let a = super::prefs::access();
+    DisplayServer::singleton()
+        .tts_speak_ex(text, voice)
+        .volume((a.speech_volume * 100.0).round() as i32)
+        .rate(f32::from(a.speech_rate) / 100.0)
+        .interrupt(interrupt)
+        .done();
 }
 
 fn start() {
@@ -197,33 +225,53 @@ fn inner_text(n: &Gd<Node>, out: &mut Vec<String>) {
     }
 }
 
-/// The label in front of `c` in its row, or right above a field or slider that has none beside it.
-fn row_label(c: &Gd<Control>, above: bool) -> String {
+/// Which labels name a control.
+#[derive(Clone, Copy, PartialEq)]
+enum Naming {
+    /// The first one of its row (what the row is about).
+    Row,
+    /// All in front of it in its row: `Skin, Tone 3` for the arrow behind them.
+    Before,
+    /// The one right in front of it (rows with several sliders).
+    Next,
+    /// The one right above it in a column.
+    Above,
+}
+
+/// The words of the labels in front of `c`; headings of a screen don't count in a row.
+fn row_label(c: &Gd<Control>, how: Naming) -> String {
     let Some(parent) = c.get_parent() else {
         return String::new();
     };
-    if !above && parent.clone().try_cast::<HBoxContainer>().is_err() {
+    if how == Naming::Above {
+        let above = c.get_index() - 1;
+        return (above >= 0)
+            .then(|| parent.get_child(above))
+            .flatten()
+            .and_then(|n| label_text(&n))
+            .unwrap_or_default();
+    }
+    if parent.clone().try_cast::<HBoxContainer>().is_err() {
         return String::new();
     }
-    let mut i = c.get_index() - 1;
-    while i >= 0 {
-        if let Some(n) = parent.get_child(i)
-            && let Ok(l) = n.clone().try_cast::<Label>()
-        {
-            let heading = ["TitleLabel", "HeaderLabel"]
-                .iter()
-                .any(|v| l.get_theme_type_variation() == StringName::from(*v));
-            return match label_text(&n) {
-                Some(t) if above || !heading => t,
-                _ => String::new(),
-            };
+    let mut words: Vec<String> = (0..c.get_index())
+        .filter_map(|i| parent.get_child(i))
+        .filter(|n| {
+            n.clone().try_cast::<Label>().is_ok_and(|l| {
+                let look = l.get_theme_type_variation();
+                look != "TitleLabel" && look != "HeaderLabel"
+            })
+        })
+        .filter_map(|n| label_text(&n))
+        .collect();
+    match how {
+        Naming::Row => words.truncate(1),
+        Naming::Next => {
+            words.drain(..words.len().saturating_sub(1));
         }
-        if above {
-            break;
-        }
-        i -= 1;
+        _ => {}
     }
-    String::new()
+    words.join(", ")
 }
 
 /// Reads a control off the screen.
@@ -274,19 +322,28 @@ fn read(c: &Gd<Control>) -> Focus {
             .and_then(|p| p.get_child(c.get_index() + 1))
             .and_then(|n| label_text(&n));
         f.value = shown.unwrap_or_else(|| format!("{}", (r.get_value() * 100.0).round() / 100.0));
+    } else if let Ok(r) = c.clone().try_cast::<RichTextLabel>() {
+        // (A box one can scroll.)
+        f.role = Role::Plain;
+        f.text = r.get_parsed_text().to_string();
     } else {
         f.role = Role::Plain;
         f.text = label_text(&c.clone().upcast()).unwrap_or_default();
     }
     if f.name.is_empty() {
         if f.role != Role::Tab {
-            f.row = row_label(c, false);
+            let how = match f.role {
+                Role::Slider | Role::Edit => Naming::Next,
+                _ if f.text.chars().any(char::is_alphanumeric) => Naming::Row,
+                _ => Naming::Before,
+            };
+            f.row = row_label(c, how);
         }
         if describe(&f).is_none() {
             f.text = c.get_tooltip_text().to_string();
         }
         if describe(&f).is_none() || f.role == Role::Edit && f.row.is_empty() {
-            f.row = row_label(c, true);
+            f.row = row_label(c, Naming::Above);
         }
     }
     f
@@ -320,7 +377,7 @@ fn find<R>(n: &Gd<Node>, f: &impl Fn(&Gd<Node>) -> Option<R>) -> Option<R> {
 fn title_of(screen: &Gd<Node>) -> String {
     find(screen, &|n| {
         let l = n.clone().try_cast::<Label>().ok()?;
-        let title = l.get_theme_type_variation() == StringName::from("TitleLabel")
+        let title = l.get_theme_type_variation() == "TitleLabel"
             || l.get_theme_font_size("font_size") >= super::theme::FONT_TITLE;
         (title && l.is_visible_in_tree())
             .then(|| label_text(n))
@@ -515,17 +572,10 @@ impl Speech {
         let Some(Do::Speak { text, interrupt }) = next else {
             return;
         };
-        let a = super::prefs::access();
-        let rate = f32::from(a.speech_rate) / 100.0;
-        self.left = seconds(&text, rate);
+        self.left = seconds(&text, f32::from(super::prefs::access().speech_rate) / 100.0);
         self.since = 0.0;
         if let Some(id) = voice.filter(|_| super::prefs::speech()) {
-            DisplayServer::singleton()
-                .tts_speak_ex(&text, &id)
-                .volume((a.speech_volume * 100.0).round() as i32)
-                .rate(rate)
-                .interrupt(interrupt)
-                .done();
+            utter(&text, &id, interrupt);
         }
     }
 }

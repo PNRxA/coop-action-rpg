@@ -167,6 +167,19 @@ pub const FIGHT: (f32, f32) = (138.0, 292.0);
 /// Room kept to the view's edges.
 const EDGE: f32 = 4.0;
 
+/// How the strip gives in where the HUD leaves little room: the widest it may be (unscaled, longer
+/// lines wrap) and the lines it keeps, best first.
+pub const FITS: [(f32, usize); 8] = [
+    (260.0, 3),
+    (190.0, 3),
+    (134.0, 3),
+    (260.0, 2),
+    (190.0, 2),
+    (134.0, 2),
+    (260.0, 1),
+    (134.0, 1),
+];
+
 /// Where a strip of `size` (as drawn, so with the UI scale) goes: under the fight, else over it,
 /// touching none of `taken` (the HUD, a dialogue, the player). It stays at `now` while that is
 /// free. `None`: no room for this much.
@@ -182,16 +195,18 @@ pub fn place(size: V2, taken: &[Rect], now: Option<V2>) -> Option<V2> {
         return Some(at);
     }
     let mid = (640.0 - size.x) / 2.0;
-    let xs = [0.0, -30.0, 30.0, -60.0, 60.0, -90.0, 90.0, -120.0, 120.0].map(|d| {
-        (mid + d)
-            .round()
-            .clamp(EDGE, (640.0 - EDGE - size.x).max(EDGE))
-    });
+    // Middle first, then further and further to the sides.
+    let xs = (0..64)
+        .map(|i| {
+            let d = 10.0 * ((i + 1) / 2) as f32;
+            (mid + if i % 2 == 0 { d } else { -d }).round()
+        })
+        .filter(|x| *x >= EDGE && x + size.x <= 640.0 - EDGE);
     // As near to the fight as there is room: down from its lower edge, then up from its upper one.
     let low = (0..16).map(|i| FIGHT.1 + 4.0 * i as f32);
     let high = (0..32).map(|i| FIGHT.0 - size.y - 4.0 * i as f32);
     low.chain(high)
-        .flat_map(|y| xs.map(|x| V2::new(x, y.floor())))
+        .flat_map(|y| xs.clone().map(move |x| V2::new(x, y.floor())))
         .find(free)
 }
 
@@ -310,6 +325,16 @@ mod tests {
         // Free: under the fight, where subtitles are.
         let at = place(V2::new(260.0, 40.0), &[me], None).unwrap();
         assert_eq!((at.x, at.y), (190.0, FIGHT.1));
+        // 150 % with a full feed and the quick bar: narrow, between them.
+        let taken = [
+            me,
+            Rect::new(2.0, 220.0, 246.0, 136.0),
+            Rect::new(448.0, 308.0, 190.0, 50.0),
+            Rect::new(4.0, 2.0, 256.0, 196.0),
+            Rect::new(496.0, 2.0, 140.0, 34.0),
+            Rect::new(208.0, 74.0, 224.0, 36.0),
+        ];
+        assert!(place(V2::new(134.0, 26.0) * 1.5, &taken, None).is_some());
         // A full screen has no room; the caller shows fewer lines.
         let all = Rect::new(0.0, 0.0, 640.0, 360.0);
         assert_eq!(place(V2::new(260.0, 14.0), &[all], None), None);
