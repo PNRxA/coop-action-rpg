@@ -6,6 +6,7 @@
 //! flight and the same aim assist the game shows as dots and a bracket). The assist's last word
 //! is the game's, at the moment the shot leaves.
 
+use super::super::access::AimAssist;
 use super::super::enemy_ai::AttackId;
 use super::super::math::{Rect, V2};
 use super::super::ranged::{self, Flight, Step, Target};
@@ -167,7 +168,7 @@ fn would_hit(
     if f.touches(&arms.walls) {
         f.pos = chest;
     }
-    let dir = match ranged::assist(&f, aim, foes, &arms.walls) {
+    let dir = match ranged::assist(&f, aim, foes, &arms.walls, AimAssist::Normal) {
         Some(a) => a.dir,
         None if aim.y.abs() < 0.1 => ranged::turned(aim, -def.loft_deg * aim.x.signum()),
         None => aim,
@@ -1071,13 +1072,14 @@ mod tests {
                     vel: V2::ZERO,
                 };
                 let seen: &[Target] = if f.hidden { &[] } else { &[target] };
-                let dir = match crate::logic::ranged::assist(&s, aim, seen, &walls) {
-                    Some(a) => a.dir,
-                    None if aim.y.abs() < 0.1 => {
-                        crate::logic::ranged::turned(aim, -def.loft_deg * aim.x.signum())
-                    }
-                    None => aim,
-                };
+                let dir =
+                    match crate::logic::ranged::assist(&s, aim, seen, &walls, AimAssist::Normal) {
+                        Some(a) => a.dir,
+                        None if aim.y.abs() < 0.1 => {
+                            crate::logic::ranged::turned(aim, -def.loft_deg * aim.x.signum())
+                        }
+                        None => aim,
+                    };
                 s.vel = dir * speed;
                 flights.push(s);
                 out.loosed

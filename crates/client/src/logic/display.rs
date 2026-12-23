@@ -363,26 +363,105 @@ const PARTY_START: f32 = 504.0;
 const TRACKER_X: f32 = 178.0;
 const TRACKER_W: f32 = 196.0;
 const TRACKER_FRAME: f32 = 2.0;
-/// Its lines still read well this narrow.
+/// All its lines still read well this narrow; narrower, it takes its short form.
 const TRACKER_LEAST: f32 = 164.0;
 
 /// The place of the event or trial tracker at the top, between the player frame and the party
-/// list, both grown to `want`: (scale, left edge at 100 %, width asked for). It takes the
-/// largest step at which it is not too narrow there, or 100 % and what width there is.
-pub fn tracker_lane(want: f32, whole: f32) -> (f32, f32, f32) {
+/// list, both grown to `want`: (left edge at 100 %, width asked for, short form). It is always
+/// at the asked scale: where that leaves it narrow, it says only what matters most (name, time,
+/// goal) on wrapped lines.
+pub fn tracker_lane(want: f32) -> (f32, f32, bool) {
     if want <= 1.0 + 1e-4 {
-        return (1.0, TRACKER_X, TRACKER_W);
+        return (TRACKER_X, TRACKER_W, false);
     }
     let left = FRAME_END * want + EDGE;
     let right = VIEW_W - (VIEW_W - PARTY_START) * want - EDGE;
     let room = right - left;
     let full = TRACKER_W + TRACKER_FRAME;
-    let f = steps(want, room / TRACKER_LEAST, whole)[0];
+    let f = want;
     let w = full.min((room / f).floor());
     // It grows about the middle of the top edge.
     let x = left + (room - w * f) / 2.0;
     let x = VIEW_W / 2.0 + (x - VIEW_W / 2.0) / f;
-    (f, x.round(), w - TRACKER_FRAME)
+    (x.round(), w - TRACKER_FRAME, w < TRACKER_LEAST)
+}
+
+/// The box of the interaction prompt at 100 %: its top and height.
+pub const PROMPT_Y: f32 = 300.0;
+pub const PROMPT_H: f32 = 16.0;
+/// Its places above 100 %, best first: at the bottom edge, where it was, over the heads.
+const PROMPT_PLACES: [f32; 3] = [PROMPT_LOW, PROMPT_Y, 210.0];
+const PROMPT_LOW: f32 = 336.0;
+/// Right edge of the feed and left edge of the quick bar at 100 %.
+const FEED_END: f32 = 164.0;
+const BAR_START: f32 = 512.0;
+
+/// Room a standing body takes to either side, and above its feet.
+const BODY: (f32, f32) = (20.0, 56.0);
+/// The feed as it is at 100 %: left edge, width, and the height its lines may take.
+pub const FEED: (f32, f32, f32) = (4.0, 160.0, 90.0);
+/// Narrower than this its lines would be scraps.
+const FEED_LEAST: f32 = 104.0;
+
+/// Width and height for the message feed (at 100 %) that keep it off the player, who stands at
+/// `feet` beside the strip of an instrument: narrower, else only under their feet. `None`: it is
+/// clear of them as it is.
+pub fn feed_room(want: f32, feet: (f32, f32)) -> Option<(f32, f32)> {
+    let (left, w, h) = FEED;
+    let (l, r) = (feet.0 - BODY.0, feet.0 + BODY.0);
+    let over = l < (left + w) * want && r > left * want && feet.1 > VIEW_H - EDGE - h * want;
+    if want <= 1.0 + 1e-4 || !over {
+        return None;
+    }
+    let beside = (l / want - left).floor();
+    if beside >= FEED_LEAST {
+        return Some((beside, h));
+    }
+    Some((w, ((VIEW_H - EDGE - feet.1) / want).clamp(0.0, h).floor()))
+}
+
+/// Middle and top (at 100 %) of the prompt's box, `width` wide as laid out. Grown, its usual place
+/// is in front of whoever stands beside the player: it takes the first place that is free of
+/// `bodies` (rectangles of the view), and keeps the one it has (`now`, a top; 0 for a new prompt) while that is free.
+/// At the bottom edge it stands between the feed and the quick bar, if it fits there and nothing
+/// else does (`low`; a boss's bar).
+pub fn prompt_spot(
+    want: f32,
+    width: f32,
+    bodies: &[(f32, f32, f32, f32)],
+    low: bool,
+    now: f32,
+) -> (f32, f32) {
+    let mid = VIEW_W / 2.0;
+    if want <= 1.0 + 1e-4 {
+        return (mid, PROMPT_Y);
+    }
+    let (from, to) = (FEED_END * want, VIEW_W - (VIEW_W - BAR_START) * want);
+    let spot = |y: f32| {
+        // (Scaled about the middle of the view.)
+        let x = if y == PROMPT_LOW {
+            mid + ((from + to) / 2.0 - mid) / want
+        } else {
+            mid
+        };
+        (x.round(), y)
+    };
+    let free = |y: f32| {
+        if y == PROMPT_LOW && (!low || width * want > to - from) {
+            return false;
+        }
+        // (The panel around its text is a little higher than the box.)
+        let r = (spot(y).0 - width / 2.0, y - 3.0, width, PROMPT_H + 6.0);
+        let r = scaled(r, anchor(r), want);
+        !bodies.iter().any(|b| overlap(r, *b))
+    };
+    let y = if PROMPT_PLACES.contains(&now) && free(now) {
+        now
+    } else {
+        let first = PROMPT_PLACES.into_iter().find(|y| free(*y));
+        first.unwrap_or(PROMPT_Y)
+    };
+    spot(y)
 }
 
 /// The height the party list (top at `y`, drawn at `want`) may have at 100 % so that a piece of
@@ -406,6 +485,19 @@ pub fn step_down(f: f32, whole: f32) -> f32 {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_feed_keeps_off_who_plays() {
+        assert_eq!(feed_room(1.0, (150.0, 280.0)), None, "as ever at 100 %");
+        assert_eq!(feed_room(1.5, (320.0, 280.0)), None, "beside it");
+        assert_eq!(feed_room(1.5, (228.0, 180.0)), None, "above it");
+        // Where the camera puts them for the strip at 150 %.
+        let (w, h) = feed_room(1.5, (228.0, 280.0)).unwrap();
+        assert!((FEED.0 + w) * 1.5 <= 228.0 - BODY.0 && w > 120.0 && h == FEED.2);
+        // At the edge of a zone: under their feet.
+        let (w, h) = feed_room(1.5, (100.0, 280.0)).unwrap();
+        assert!(w == FEED.1 && VIEW_H - EDGE - h * 1.5 >= 280.0 && h > 40.0);
+    }
 
     #[test]
     fn integer_windows() {
@@ -516,25 +608,46 @@ mod tests {
 
     #[test]
     fn a_tracker_stands_between_the_grown_frame_and_party_list() {
-        assert_eq!(tracker_lane(1.0, 2.0), (1.0, 178.0, 196.0));
-        for (want, whole) in [
-            (1.25, 2.0),
-            (1.25, 4.0),
-            (1.5, 2.0),
-            (1.5, 3.0),
-            (4.0 / 3.0, 3.0),
-        ] {
-            let (f, x, w) = tracker_lane(want, whole);
-            let r = scaled((x, 2.0, w + TRACKER_FRAME, 40.0), (VIEW_W / 2.0, 0.0), f);
+        assert_eq!(tracker_lane(1.0), (178.0, 196.0, false));
+        for want in [1.25, 4.0 / 3.0, 1.5] {
+            let (x, w, short) = tracker_lane(want);
+            let r = scaled((x, 2.0, w + TRACKER_FRAME, 40.0), (VIEW_W / 2.0, 0.0), want);
             let frame = scaled((2.0, 2.0, 170.0, 46.0), (0.0, 0.0), want);
             let party = scaled((504.0, 30.0, 132.0, 150.0), (VIEW_W, 0.0), want);
             assert!(
                 r.0 >= frame.0 + frame.2 && r.0 + r.2 <= party.0,
                 "{want}: {r:?}"
             );
-            assert!(w >= 160.0, "{want}: {w}");
-            assert!(want > 1.4 || f == want, "{want}: {f}");
+            assert!(w >= if short { 104.0 } else { 160.0 }, "{want}: {w}");
+            assert!(want > 1.4 || !short, "{want}");
         }
+    }
+
+    #[test]
+    fn a_grown_prompt_stays_off_the_people() {
+        let me = (312.0, 220.0, 16.0, 30.0);
+        let beside = (330.0, 262.0, 20.0, 30.0);
+        let top = |want, w, bodies: &[_], low, now| prompt_spot(want, w, bodies, low, now).1;
+        assert_eq!(
+            prompt_spot(1.0, 110.0, &[me, beside], true, 0.0),
+            (320.0, PROMPT_Y)
+        );
+        // The bottom edge, between the feed and the quick bar: not when it is too wide for that,
+        // a boss's bar is there or somebody stands that low.
+        assert_eq!(top(1.5, 110.0, &[me, beside], true, PROMPT_Y), PROMPT_LOW);
+        let (x, _) = prompt_spot(1.5, 110.0, &[], true, 0.0);
+        let r = scaled((x - 55.0, 333.0, 110.0, 22.0), (320.0, 360.0), 1.5);
+        assert!(
+            r.0 >= FEED_END * 1.5 && r.0 + r.2 <= 640.0 - 128.0 * 1.5,
+            "{r:?}"
+        );
+        assert_eq!(top(1.5, 180.0, &[me], true, PROMPT_Y), PROMPT_Y);
+        assert_eq!(top(1.5, 110.0, &[me], false, PROMPT_Y), PROMPT_Y);
+        let deep = (340.0, 320.0, 16.0, 30.0);
+        assert_eq!(top(1.5, 110.0, &[deep], true, PROMPT_LOW), PROMPT_Y);
+        // Both: over the heads. It stays there until that is no good.
+        assert_eq!(top(1.5, 110.0, &[deep, beside], true, PROMPT_LOW), 210.0);
+        assert_eq!(top(1.5, 110.0, &[], true, 210.0), 210.0);
     }
 
     #[test]

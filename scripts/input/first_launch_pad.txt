@@ -1,0 +1,8 @@
+# Smoke stage "first-launch", another fresh profile with a gamepad: one press leaves the step.
+wait 2.0
+focus
+pad 0
+wait 0.8
+focus
+log end
+quit

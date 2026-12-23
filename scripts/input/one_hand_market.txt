@@ -1,0 +1,40 @@
+# Smoke stage "market-one-hand": something put up at the market for twice its fair price, with the
+# inputs of one hand. The stage fills in the layout and its keys (@open @down @right @up @ok @next @back).
+layout @layout
+wait 7
+@open
+wait 1
+focus
+@next
+wait 0.5
+@down
+wait 0.3
+focus
+@ok
+wait 0.4
+focus
+@down
+wait 0.3
+@down
+wait 0.3
+@down
+wait 0.3
+@right
+wait 0.3
+focus
+@ok
+wait 0.4
+@up
+wait 0.3
+@up
+wait 0.3
+@up
+wait 0.3
+focus
+check sell
+@ok
+wait 1.5
+@back
+wait 0.6
+log done
+quit

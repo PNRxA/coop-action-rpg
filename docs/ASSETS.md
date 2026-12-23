@@ -512,6 +512,27 @@ Headless runs use Godot's dummy driver: the director then routes and counts ever
 request (logged as `[audio] ... played: event=count`) and decodes every stream once at startup,
 but starts no playback (a stream still playing when the engine quits is reported as a leak).
 
+### What sounds tell
+
+Nothing in the game is told by sound alone. `crates/client/src/logic/sounds.rs` puts every event of the SFX
+manifest and of `audio::ev` on one of two lists, and the test `every_sound_is_classified_once` fails
+for one that is on neither:
+
+- `TELLS`: a hearing player learns something from it. The row says what it tells, what **shows** the
+  same, and its caption: `Always` (captions on), `All` (captions on All), `Unseen` (All, and only
+  while its source is off screen), `WindUp` (whoever plays it says who and what) or `Words` (the
+  game says it in words at that moment, and where). `warn(...)` rows are dangers and calls for
+  help: they are on the **Warnings** bus and need a sign in `logic/sound_signs.rs`.
+- `PLAIN`: feedback on what the player is looking at, or mood, by reason.
+
+A new sound: add the file and its manifest entry, a mix in `logic/audio.rs` if the default of its
+category does not fit, then its row here. A sound that is used for something else than its name says
+(or by a foe with a name) is played with `audio::play_untold` and captioned by the caller
+(`captions::always`, `captions::tell`, `captions::wind_up`).
+
+Signs: `ui/sound_signs.png` (`redraw/ui_signs.py`), 24x24 cells, one column per kind (boss, friend, foe,
+shot, bell, hazard; each its own picture and plate) and one row per direction, clockwise from the right.
+
 ## NPCs and quest audio
 
 - `npcs/` (`tools/artgen/redraw/<name>.py` on `redraw/people_kit.py`; the manifest and marks: `npc_art.py`): one sheet per NPC (48x48, Mott 48x64: rows `idle` 4 and

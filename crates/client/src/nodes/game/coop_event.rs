@@ -69,6 +69,8 @@ pub(super) struct EventSession {
     /// How full its bar is.
     frac: f32,
     tracker_mine: Gd<Label>,
+    /// That line says how to get there: it stays when room is short.
+    tracker_firm: bool,
     layer: Gd<CanvasLayer>,
     /// Event ground of the current zone (beacon, spawns, the quarry's roam).
     pub(super) site: Option<we::Site>,
@@ -147,8 +149,8 @@ impl EventSession {
             l
         };
         let tracker_title = mk(theme::COL_ACCENT);
-        let tracker_goal = mk(theme::COL_TEXT);
-        let tracker_mine = mk(theme::COL_DIM);
+        let tracker_goal = mk(theme::text());
+        let tracker_mine = mk(theme::dim());
         let mut bar_root = Control::new_alloc();
         bar_root.set_custom_minimum_size(Vector2::new(0.0, 4.0));
         bar_root.set_mouse_filter(godot::classes::control::MouseFilter::IGNORE);
@@ -175,6 +177,7 @@ impl EventSession {
             tracker_bar_back,
             frac: 0.0,
             tracker_mine,
+            tracker_firm: false,
             layer: windows.clone(),
             site: None,
             beacon: None,
@@ -248,6 +251,8 @@ struct TrackerView {
     /// Progress 0..1 (`None`: no bar).
     frac: Option<f32>,
     mine: String,
+    /// `mine` stays when room is short (not our tally, but how to get there).
+    firm: bool,
 }
 
 /// Everything the tracker's text depends on (whole seconds, whole percents): the text and the
@@ -653,6 +658,8 @@ impl Game {
         {
             None
         } else if super::ui_tour::fake(|f| f.event) {
+            // (Laid out every tick, as a real one is.)
+            Self::wev_layout_tracker(s);
             return;
         } else {
             tkey
@@ -740,12 +747,14 @@ impl Game {
                         }
                     ),
                 },
+                firm: false,
             },
             TrackerKey::Complete(kind) => TrackerView {
                 title: format!("{}: complete!", kind.name()),
                 goal: String::new(),
                 frac: Some(1.0),
                 mine: String::new(),
+                firm: false,
             },
             TrackerKey::Elsewhere { left, away, .. } => TrackerView {
                 title: format!("{}  {}", ev.kind.name(), fmt_secs(left)),
@@ -759,12 +768,14 @@ impl Game {
                         super::coop::hint_line(&[("party", "travel")])
                     )
                 },
+                firm: true,
             },
             TrackerKey::Soon { secs, .. } => TrackerView {
                 title: format!("{} in {secs} s", ev.kind.name()),
                 goal: format!("in {}", zone_name(s, &ev.zone)),
                 frac: None,
                 mine: String::new(),
+                firm: false,
             },
         }
     }
@@ -787,6 +798,7 @@ impl Game {
         set(&mut w.tracker_title, &v.title);
         set(&mut w.tracker_goal, &v.goal);
         set(&mut w.tracker_mine, &v.mine);
+        w.tracker_firm = v.firm;
         let shown = v.frac.is_some();
         if let Some(mut root) = w
             .tracker_bar
@@ -802,10 +814,14 @@ impl Game {
 
     /// Sizes and places the tracker panel; the toast column goes under it.
     fn wev_layout_tracker(s: &mut Session) {
+        let dialogue = s.quests.dialogue_open();
         let w = &mut s.coop.wev;
         // Under the top edge, right of the player frame and clear of the connection / zone
         // lines (which grow to the left from the top-right corner).
-        let width = crate::nodes::display::place_tracker(&mut w.tracker);
+        let (width, short) = crate::nodes::display::place_tracker(&mut w.tracker, dialogue);
+        let mine =
+            (!short || (w.tracker_firm && !dialogue)) && !w.tracker_mine.get_text().is_empty();
+        w.tracker_mine.set_visible(mine);
         w.tracker_bar_back.set_size(Vector2::new(width, 4.0));
         w.tracker_bar.set_size(Vector2::new(width * w.frac, 4.0));
         // The bitmap font draws its glyphs a couple of pixels below an 8 px line box, so the
@@ -919,6 +935,7 @@ impl Game {
                 goal: "in The Hushed Reliquary: anyone can join".to_owned(),
                 frac: Some(0.6),
                 mine: "You left: what you did still counts".to_owned(),
+                firm: true,
             }
         } else {
             TrackerView {
@@ -926,6 +943,7 @@ impl Game {
                 goal: "Keep the beacon burning  60%".to_owned(),
                 frac: Some(0.6),
                 mine: "You: 12 kills, 2 revives".to_owned(),
+                firm: false,
             }
         };
         Self::wev_draw_tracker(s, Some(view));
@@ -1012,7 +1030,7 @@ impl Game {
                 progress.participants,
                 if progress.participants == 1 { "" } else { "s" }
             ),
-            theme::COL_TEXT,
+            theme::text(),
         ));
         let what = match kind {
             EventKind::Rush => format!("{} gathered", mine.gathered),
@@ -1029,7 +1047,7 @@ impl Game {
                 (mine.present as u32) / 60,
                 (mine.present as u32) % 60
             ),
-            theme::COL_DIM,
+            theme::dim(),
         ));
         match r {
             Some(r) => {
@@ -1048,17 +1066,14 @@ impl Game {
                     theme::COL_ACCENT,
                 ));
                 if !xp_line.is_empty() {
-                    col.add_child(&line(xp_line, theme::COL_DIM));
+                    col.add_child(&line(xp_line, theme::dim()));
                 }
             }
-            None => col.add_child(&line(
-                "You took no part: no reward this time",
-                theme::COL_DIM,
-            )),
+            None => col.add_child(&line("You took no part: no reward this time", theme::dim())),
         }
         col.add_child(&line(
             &super::coop::hint_line(&[("confirm", "close")]),
-            theme::COL_DIM,
+            theme::dim(),
         ));
         panel.add_child(&col);
         panel.set_custom_minimum_size(Vector2::new(300.0, 0.0));
@@ -1068,7 +1083,7 @@ impl Game {
         let size = panel.get_size();
         // Low in the middle: under the player, clear of the skill toasts up top.
         panel.set_position(Vector2::new(((640.0 - size.x) / 2.0).round(), 222.0));
-        s.coop.wev.results = Some((root, RESULTS_SECS));
+        s.coop.wev.results = Some((root, crate::nodes::notices::secs(RESULTS_SECS)));
     }
 
     fn wev_results_tick(&mut self, s: &mut Session, dt: f32) {

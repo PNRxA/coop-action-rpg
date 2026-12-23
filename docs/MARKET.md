@@ -16,7 +16,8 @@ test hooks).
   and classes need nothing here. Details compare with what you wear. A price over three times the worth
   is asked twice.
 - **Sell**: a stack from the bag with a fair price (80 % of its worth: more than Pell pays, less than he
-  asks); choose the amount and the price.
+  asks); choose the amount and the price. *Price to* halves or doubles it or sets the fair one, so no
+  price is more than a few presses away.
 - **My stall**: up to 12 listings. Take one back or change its price.
 - **Sold**: the coins waiting for you, to take when you like, and the last 30 sales with buyer and time.
 
@@ -70,7 +71,7 @@ whose seller changed the price in that moment.
   dying after every single step, and 2000 random stories of market days with several deaths each.
 - `cargo test -p coop-client market`: prices, limits, filters, what stays in the bag.
 - Smoke: `market` (away seller, killed server, two buyers at once, collecting), `market-crash` (real
-  clients and the server killed at each step), `chest`, `market-input` (keys, gamepad, mouse).
+  clients and the server killed at each step), `chest`, `market-input` (keys, gamepad, mouse), `market-one-hand`.
 - Hooks: `--market-sell=ITEM:COUNT:PRICE,...` `--market-buy=N` `--market-collect` `--market-coins=N`
   `--chest-put=ITEM:COUNT` `--chest-take=N` `--chest-gift=NAME:ITEM:COUNT`
   `--market-crash=asked|saved` ([DEVELOPMENT.md](DEVELOPMENT.md#bots-and-self-tests)).

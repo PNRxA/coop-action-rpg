@@ -63,8 +63,18 @@ key Enter
 wait 0.3
 clickon +1
 wait 0.3
+log price: two presses, then a large step
+key Enter
+wait 0.4
+key Enter
+wait 0.4
+clickon double
+wait 0.4
+focus
 check stall
 shot stall_price
+key Up
+wait 0.2
 key Up
 wait 0.2
 focus

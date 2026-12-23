@@ -36,6 +36,7 @@ use crate::logic::zone::{ObjKind, TILE};
 use crate::nodes::dialogue_box::{DialogueBox, NPCS_MANIFEST};
 use crate::nodes::quest_hud::{QuestHud, Tracked};
 use crate::nodes::sheet_sprite::SheetSprite;
+use crate::nodes::speech;
 use crate::nodes::zone_view::z;
 use crate::nodes::{audio, gv, theme};
 
@@ -117,7 +118,7 @@ impl NpcView {
             }
         }
         l.set_position(r.position - gv(self.pos));
-        self.bark = Some((l, BARK_SECS));
+        self.bark = Some((l, crate::nodes::notices::secs(BARK_SECS)));
     }
 }
 
@@ -328,6 +329,7 @@ impl QuestSession {
     pub fn free(&mut self) {
         if let Some(mut t) = self.talk.take() {
             t.ui.free();
+            speech::end_talk();
         }
         self.clear_npcs();
         self.hud.free();
@@ -557,6 +559,7 @@ impl Game {
         }
         if let Some(mut t) = s.quests.talk.take() {
             t.ui.free();
+            speech::end_talk();
         }
         let cat = quests();
         let zone = s.zone.zone().clone();
@@ -1085,7 +1088,7 @@ impl Game {
             (
                 self.character.name.clone(),
                 String::new(),
-                theme::COL_TEXT,
+                theme::text(),
                 String::new(),
             )
         } else {
@@ -1107,6 +1110,17 @@ impl Game {
         };
         let text = fill_keys(&view.text, &crate::nodes::prefs::key_label);
         t.ui.show_line(&name, &role, color, &portrait, &text);
+        if speech::on() {
+            let mut said = format!("{name}: {text}");
+            if !view.choices.is_empty() {
+                // (The first one is chosen: say where the list begins.)
+                said.push_str("\nYou can say");
+                for (i, (_, c)) in view.choices.iter().enumerate() {
+                    said.push_str(&format!("\n{}, {c}", i + 1));
+                }
+            }
+            speech::say_as("dialogue", &said, speech::Priority::Talk);
+        }
         t.choices = view.choices;
         t.sel = 0;
         t.ui.set_hint(false);
@@ -1136,6 +1150,11 @@ impl Game {
         }
         let i = Input::singleton();
         let just = |a: &str| !bot && i.is_action_just_pressed(a);
+        let step = if bot {
+            0
+        } else {
+            crate::nodes::hands::list_step()
+        };
         let (confirm, cancel, up, down) = if bot {
             // Scripted: next / first choice every 0.2 s.
             let go = (t.age * 5.0) as u32 != ((t.age - dt) * 5.0) as u32;
@@ -1143,9 +1162,9 @@ impl Game {
         } else {
             (
                 just("jump") || just("attack") || just("ui_accept"),
-                just("dash") || just("menu") || just("ui_cancel"),
-                just("move_up") || just("ui_up"),
-                just("move_down") || just("ui_down"),
+                crate::nodes::hands::back(),
+                step < 0,
+                step > 0,
             )
         };
         if cancel {
@@ -1171,6 +1190,7 @@ impl Game {
             };
             let c: Vec<String> = t.choices.iter().map(|(_, c)| c.clone()).collect();
             t.ui.set_choices(&c, t.sel);
+            speech::choice(&c[t.sel]);
             audio::play(crate::logic::audio::ev::UI_MOVE);
         }
         if !confirm {
@@ -1209,6 +1229,7 @@ impl Game {
             return;
         };
         t.ui.free();
+        speech::end_talk();
         s.send(ClientMsg::Event(GameEvent::Talking { active: false }));
         let npc = t.run.npc.clone();
         godot_print!(
@@ -1279,7 +1300,7 @@ impl Game {
             Effect::Coins(c) => {
                 self.character.coins += c;
                 s.rpg.hud.push(&format!("+{c} coins"), theme::COL_COIN);
-                audio::play("coin_pickup");
+                audio::play(crate::logic::audio::ev::COIN);
             }
             Effect::Pay(c) => {
                 self.character.coins = self.character.coins.saturating_sub(*c);
@@ -1469,7 +1490,7 @@ impl Game {
                     godot_print!("[quest] delivered {item}x{n} to {npc}");
                     s.rpg
                         .hud
-                        .push(&format!("Handed over {name} x{n}"), theme::COL_DIM);
+                        .push(&format!("Handed over {name} x{n}"), theme::dim());
                 }
             }
         }

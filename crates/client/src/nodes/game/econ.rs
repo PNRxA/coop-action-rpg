@@ -459,7 +459,7 @@ impl Game {
         }
         for n in std::mem::take(&mut self.rpg.econ.news) {
             godot_print!("[stash] told: {n}");
-            s.toast(n);
+            s.rpg.hud.warning(&n);
         }
         let e = &mut self.rpg.econ;
         e.sync_t -= dt;

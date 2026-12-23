@@ -23,7 +23,7 @@ use crate::logic::prefs::random_world_code;
 use crate::logic::profiles::ProfileInfo;
 use crate::logic::world_page;
 use crate::nodes::appearance_rig::AppearanceRig;
-use crate::nodes::{glyphs, prefs, theme, ui};
+use crate::nodes::{glyphs, prefs, speech, theme, ui};
 
 /// The title in plain text: shown when the drawn logo is missing.
 pub const GAME_TITLE: &str = "LANTERNS BELOW";
@@ -44,6 +44,8 @@ pub(super) enum FrontScreen {
     Settings,
     /// Another running game has the same characters.
     InUse,
+    /// The first-launch step (`access_page.rs`).
+    Access,
 }
 
 /// Front-end state on `Game` (outside sessions).
@@ -132,6 +134,17 @@ pub(super) fn backdrop(dim: f32) -> Gd<Control> {
     root
 }
 
+/// Nothing under `root` takes the focus: the arrow keys must not leave a dialog for the buttons
+/// behind it.
+fn no_focus(root: &Gd<Control>) {
+    for c in root.get_children().iter_shared() {
+        if let Ok(mut c) = c.try_cast::<Control>() {
+            c.set_focus_mode(godot::classes::control::FocusMode::NONE);
+            no_focus(&c);
+        }
+    }
+}
+
 /// A text field among buttons. By itself the engine's waits for Enter before it takes letters when
 /// reached with the arrow keys (a gamepad passing through needs that), and lets nobody out with
 /// them once it does: here one types at once, and Up and Down always lead on.
@@ -204,7 +217,9 @@ pub(super) fn modal_frame(title: &str) -> (Gd<Control>, Gd<VBoxContainer>) {
     let mut panel = PanelContainer::new_alloc();
     let mut col = vbox(6);
     col.set_custom_minimum_size(Vector2::new(240.0, 0.0));
-    col.add_child(&outlined(title, theme::COL_ACCENT, 10));
+    let mut head = outlined(title, theme::COL_ACCENT, 10);
+    speech::title(&mut head);
+    col.add_child(&head);
     panel.add_child(&col);
     center.add_child(&panel);
     shade.add_child(&center);
@@ -244,6 +259,7 @@ impl Game {
             FrontScreen::Connecting => self.cancel_join(),
             FrontScreen::Settings => self.settings_back(),
             FrontScreen::InUse => self.quit_game(),
+            FrontScreen::Access => self.access_step_done(),
             _ => {}
         }
     }
@@ -251,16 +267,17 @@ impl Game {
     // -- title --------------------------------------------------------------------------------
 
     /// The game is open twice on the same characters: quit, or go on all the same.
-    fn show_in_use(&mut self) {
+    pub(super) fn show_in_use(&mut self) {
         let gd = self.to_gd();
         let mut root = backdrop(0.0);
         let (mut shade, mut col) = modal_frame("The game is already running");
-        for line in [
-            "Another window is open with these characters.",
-            "If you play in both, what you do in one can be lost.",
-        ] {
-            col.add_child(&outlined(line, theme::COL_TEXT, 8));
-        }
+        let text = "Another window is open with these characters. If you play in both, what you do in one can be lost.";
+        let mut l = label(text, "");
+        theme::body_text(&mut l);
+        l.set_autowrap_mode(godot::classes::text_server::AutowrapMode::WORD_SMART);
+        l.set_custom_minimum_size(Vector2::new(260.0, 0.0));
+        col.add_child(&l);
+        speech::say_as("dialog", text, speech::Priority::Normal);
         let quit = wide_button("Quit", 110.0);
         quit.signals()
             .pressed()
@@ -309,7 +326,7 @@ impl Game {
             title.set_horizontal_alignment(HorizontalAlignment::CENTER);
             col.add_child(&title);
         }
-        let mut sub = outlined("a co-op descent", theme::COL_DIM, 8);
+        let mut sub = outlined("a co-op descent", theme::dim(), 8);
         sub.set_horizontal_alignment(HorizontalAlignment::CENTER);
         col.add_child(&sub);
 
@@ -327,11 +344,20 @@ impl Game {
             .signals()
             .pressed()
             .connect_other(&gd, |g: &mut Self| g.show_settings());
+        let access = wide_button("Accessibility", 120.0);
+        access
+            .signals()
+            .pressed()
+            .connect_other(&gd, |g: &mut Self| {
+                g.settings.access.from_title = true;
+                g.access_show();
+                g.show_settings();
+            });
         let quit = wide_button("Quit", 120.0);
         quit.signals()
             .pressed()
             .connect_other(&gd, |g: &mut Self| g.quit_game());
-        for b in [&play, &settings, &quit] {
+        for b in [&play, &settings, &access, &quit] {
             let mut c = godot::classes::CenterContainer::new_alloc();
             c.add_child(b);
             buttons.add_child(&c);
@@ -345,7 +371,7 @@ impl Game {
                 env!("CARGO_PKG_VERSION"),
                 coop_protocol::PROTOCOL_VERSION
             ),
-            theme::COL_DIM,
+            theme::dim(),
             8,
         );
         ver.set_position(Vector2::new(640.0 - 4.0 - 160.0, 346.0));
@@ -357,7 +383,12 @@ impl Game {
         self.fe.new = None;
         self.fe.joining = None;
         self.fe_set(FrontScreen::Title, root);
-        let mut p = play;
+        // Back from the Accessibility page: on its button.
+        let mut p = if std::mem::take(&mut self.settings.access.from_title) {
+            access
+        } else {
+            play
+        };
         p.call_deferred("grab_focus", &[]);
     }
 
@@ -420,7 +451,7 @@ impl Game {
                 if selected {
                     theme::COL_ACCENT
                 } else {
-                    theme::COL_TEXT
+                    theme::text()
                 },
                 10,
             );
@@ -438,7 +469,7 @@ impl Game {
                 }
                 d
             };
-            let mut dl = outlined(&detail, theme::COL_DIM, 8);
+            let mut dl = outlined(&detail, theme::dim(), 8);
             dl.set_mouse_filter(MouseFilter::IGNORE);
             inner.add_child(&dl);
             b.add_child(&inner);
@@ -485,7 +516,7 @@ impl Game {
         list.add_child(&new_b);
         let mut slots = outlined(
             &format!("{}/{MAX_SLOTS} slots", own.min(MAX_SLOTS)),
-            theme::COL_DIM,
+            theme::dim(),
             8,
         );
         slots.set_horizontal_alignment(HorizontalAlignment::CENTER);
@@ -522,7 +553,7 @@ impl Game {
                     .map(|t| format!("  \"{t}\""))
                     .unwrap_or_default()
             ),
-            theme::COL_TEXT,
+            theme::text(),
             10,
         ));
         let p = c.combat();
@@ -534,22 +565,24 @@ impl Game {
             format!("Coins {}   Bag {}/{}", c.coins, c.bag.used(), c.bag.len()),
             format!("Bosses defeated: {}", c.bosses_defeated.len()),
         ] {
-            info.add_child(&outlined(&line, theme::COL_DIM, 8));
+            info.add_child(&outlined(&line, theme::dim(), 8));
         }
         info.add_child(&outlined("Equipped", theme::COL_ACCENT, 10));
         let mut any = false;
         for slot in EquipSlot::ALL {
             if let Some(it) = c.equipment.get(&slot) {
                 any = true;
+                // (The grade in words too, not by its colour alone.)
+                let grade = crate::logic::items::rarity_name(it.rarity);
                 info.add_child(&outlined(
-                    &it.display_name(),
+                    &format!("{} ({grade})", it.display_name()),
                     theme::rarity_color(it.rarity),
                     8,
                 ));
             }
         }
         if !any {
-            info.add_child(&outlined("(nothing)", theme::COL_DIM, 8));
+            info.add_child(&outlined("(nothing)", theme::dim(), 8));
         }
         // The one older versions gave a fresh install: a new player shouldn't take it for the only
         // choice.
@@ -581,7 +614,7 @@ impl Game {
                 g.show_creator();
             });
         let mut del = wide_button("Delete", 56.0);
-        del.add_theme_color_override("font_color", theme::COL_BAD);
+        del.add_theme_color_override("font_color", theme::bad());
         let id = self.rpg.profile_id.clone().unwrap_or_default();
         del.signals()
             .pressed()
@@ -616,6 +649,9 @@ impl Game {
         let mut focus: Gd<Control> = cur_btn
             .or(first)
             .map_or_else(|| new_b.clone().upcast(), Gd::upcast);
+        if self.fe.modal.is_some() {
+            no_focus(&root);
+        }
         match self.fe.modal.clone() {
             Some(Modal::ConfirmDelete(id)) => {
                 let (m, cancel) = self.delete_modal(&id);
@@ -636,15 +672,15 @@ impl Game {
             |p| format!("{} (Combat {})", p.name, p.level),
         );
         let (shade, mut col) = modal_frame("Delete character?");
-        col.add_child(&outlined(&what, theme::COL_TEXT, 10));
+        col.add_child(&outlined(&what, theme::text(), 10));
         col.add_child(&outlined(
             "Their level, gear and coins are lost for good.",
-            theme::COL_BAD,
+            theme::bad(),
             8,
         ));
         let mut row = hbox(4);
         let mut del = wide_button("Delete", 70.0);
-        del.add_theme_color_override("font_color", theme::COL_BAD);
+        del.add_theme_color_override("font_color", theme::bad());
         let id = id.to_owned();
         del.signals()
             .pressed()
@@ -682,7 +718,7 @@ impl Game {
         let mut panel = PanelContainer::new_alloc();
         let mut col = vbox(5);
         col.set_custom_minimum_size(Vector2::new(300.0, 0.0));
-        col.add_child(&outlined(
+        let mut head = outlined(
             &format!(
                 "Play as {} (Combat {})",
                 self.character.name,
@@ -690,7 +726,9 @@ impl Game {
             ),
             theme::COL_ACCENT,
             10,
-        ));
+        );
+        speech::title(&mut head);
+        col.add_child(&head);
         let solo_text = if failed.is_some() {
             "Play solo instead"
         } else {
@@ -721,9 +759,15 @@ impl Game {
         }
         col.add_child(&ui::row("Server", &address));
         for e in [&address, &world] {
+            let field = e.clone();
             e.signals()
                 .text_submitted()
-                .connect_other(&gd, |g: &mut Self, _t: GString| g.fe_join());
+                .connect_other(&gd, move |g: &mut Self, _t: GString| {
+                    // (Done on the on-screen keyboard: there may be the other field to fill in.)
+                    if crate::nodes::osk::outcome(&field).is_none() {
+                        g.fe_join();
+                    }
+                });
         }
         let mut wrow = ui::row("World code", &world);
         let random = ui::button("New code");
@@ -759,7 +803,7 @@ impl Game {
         col.add_child(&row);
         col.add_child(&outlined(
             "Friends join with the same server and world code.",
-            theme::COL_DIM,
+            theme::dim(),
             8,
         ));
         if failed.is_some() {
@@ -784,6 +828,7 @@ impl Game {
             address.call_deferred("grab_focus", &[]);
         }
         self.address_edit = Some(address);
+        speech::has_password(&mut world);
         self.world_edit = Some(world);
     }
 
@@ -821,6 +866,7 @@ impl Game {
         if let Some(e) = &mut self.world_edit {
             let typed = e.get_text().to_string();
             e.set_text(&world_page::with_new_code(&typed, &self.last_world, &code));
+            speech::say_as("value", &code, speech::Priority::Focus);
         }
     }
 

@@ -16,11 +16,11 @@
 use std::collections::BTreeMap;
 
 use coop_protocol::{ClientMsg, EntityId, EquipSlot, GameEvent, PlayerId};
-use godot::classes::{CanvasLayer, Input, InputEventJoypadMotion, InputEventKey, InputMap, Node2D};
-use godot::global::{JoyAxis, JoyButton, Key};
+use godot::classes::{CanvasLayer, Node2D};
 use godot::prelude::*;
 
 use super::{Game, Session};
+use crate::logic::assist::{self, DotPart, Harm};
 use crate::logic::audio::ev;
 use crate::logic::coop::HitStatus;
 use crate::logic::kit::ability::{
@@ -36,6 +36,7 @@ use crate::logic::movement::{AttackDir, MoveInput};
 use crate::logic::stats::{Stat, WeaponClass};
 use crate::nodes::ability_hud::{AbilityHud, AbilityView};
 use crate::nodes::audio;
+use crate::nodes::hands;
 use crate::nodes::kit_fx::{self, FxArea, FxRing, FxShot, KitFrame, KitFx};
 use crate::nodes::player::TickOut;
 
@@ -44,40 +45,6 @@ const ABILITY_ACTIONS: [&str; SLOTS] = ["ability_1", "ability_2", "ability_3"];
 const NO_STATUS: u8 = 255;
 /// Seconds without being hurt / fighting before relic regeneration starts.
 const REGEN_DELAY: f32 = 4.0;
-
-/// Adds the kit's input actions if `project.godot` doesn't define them: ability slots on 1/2/3,
-/// Hearthmend on R; on a gamepad, hold the left trigger (`ability_mod`) and press
-/// X/Y/B for the slots or A for Hearthmend.
-pub(super) fn ensure_kit_actions() {
-    let mut map = InputMap::singleton();
-    let keys: [(&str, &[Key]); 4] = [
-        ("ability_1", &[Key::KEY_1]),
-        ("ability_2", &[Key::KEY_2]),
-        ("ability_3", &[Key::KEY_3]),
-        ("mend", &[Key::R]),
-    ];
-    for (action, ks) in keys {
-        if map.has_action(action) {
-            continue;
-        }
-        map.add_action(action);
-        for k in ks {
-            let mut e = InputEventKey::new_gd();
-            e.set_physical_keycode(*k);
-            map.action_add_event(action, &e);
-        }
-    }
-    if !map.has_action("ability_mod") {
-        map.add_action("ability_mod");
-        let mut m = InputEventJoypadMotion::new_gd();
-        m.set_axis(JoyAxis::TRIGGER_LEFT);
-        m.set_axis_value(1.0);
-        map.action_add_event("ability_mod", &m);
-    }
-}
-
-/// Gamepad buttons that cast while `ability_mod` is held: slots 1-3, then Hearthmend.
-const PAD_CASTS: [JoyButton; 4] = [JoyButton::X, JoyButton::Y, JoyButton::B, JoyButton::A];
 
 struct LiveShot {
     shot: Shot,
@@ -166,6 +133,17 @@ struct Pending {
     dir: f32,
 }
 
+/// A hit on our character after shells, the assist options and relics.
+pub(super) struct Hit {
+    pub amount: i32,
+    /// Before the assist options.
+    pub after_shell: i32,
+    /// An assist option took part of it.
+    pub eased: bool,
+    /// It costs nothing at all (hazards at 0%).
+    pub free: bool,
+}
+
 /// Per-session kit state.
 pub(super) struct KitSession {
     pub kindle: Kindle,
@@ -173,6 +151,9 @@ pub(super) struct KitSession {
     pub cds: Cooldowns,
     /// The local player's statuses.
     pub status: StatusSet,
+    /// What lit the burn on us, and the part of a tick below 1 HP (assist options).
+    burn_from: Harm,
+    dot_part: DotPart,
     pub relics: RelicBonuses,
     pub caster: Caster,
     shots: Vec<LiveShot>,
@@ -210,7 +191,6 @@ pub(super) struct KitSession {
 
 impl KitSession {
     pub(super) fn new(world_root: &mut Gd<Node2D>, layer: &mut Gd<CanvasLayer>) -> Self {
-        ensure_kit_actions();
         let mut fx = KitFx::new_alloc();
         fx.set_name("KitFx");
         world_root.add_child(&fx);
@@ -224,6 +204,8 @@ impl KitSession {
             mend: Mend::default(),
             cds: Cooldowns::default(),
             status: StatusSet::default(),
+            burn_from: Harm::default(),
+            dot_part: DotPart::default(),
             relics: RelicBonuses::default(),
             caster: Caster {
                 attack: 1,
@@ -458,8 +440,7 @@ impl Game {
     // Input
     // -----------------------------------------------------------------------------------------
 
-    /// Ability / Hearthmend presses (or the kit bot). May swallow gamepad presses used with the
-    /// ability modifier.
+    /// Ability / Hearthmend presses (or the kit bot).
     pub(super) fn kit_input(
         &mut self,
         s: &mut Session,
@@ -517,24 +498,11 @@ impl Game {
         {
             // (Not while typing a chat line or picking an emote with the number row, in a
             // dialogue, or while a skill check has the buttons.)
-            let i = Input::singleton();
+            // (On a gamepad also with the ability modifier: `nodes/hands.rs`.)
             for (n, a) in ABILITY_ACTIONS.iter().enumerate() {
-                casts[n] = i.is_action_just_pressed(*a);
+                casts[n] = hands::just_pressed(a);
             }
-            mend = i.is_action_just_pressed("mend");
-            let held = i.is_action_pressed("ability_mod");
-            if held {
-                // Gamepad: modifier + face buttons cast; the buttons' own actions are muted.
-                let pressed = |b: JoyButton| (0..4).any(|d| i.is_joy_button_pressed(d, b));
-                let now: Vec<bool> = PAD_CASTS.iter().map(|b| pressed(*b)).collect();
-                for (n, down) in now.iter().enumerate().take(SLOTS) {
-                    casts[n] |= *down && i.is_action_just_pressed(pad_action(n));
-                }
-                mend |= now[3] && i.is_action_just_pressed("jump");
-                input.attack_pressed = false;
-                input.attack_held = false;
-                input.jump_pressed = false;
-            }
+            mend = hands::just_pressed("mend");
         }
         for (slot, go) in casts.iter().enumerate() {
             if *go {
@@ -1422,7 +1390,15 @@ impl Game {
         }
         let safe = self.opts.invulnerable || self.dev.cheats.untouchable();
         if t.dot > 0 && alive && !safe && !self.rpg.peaceful {
-            let dealt = s.player.bind_mut().take_dot(t.dot);
+            // The assist options: by what lit the burn (poison only ever comes from foes).
+            let harm = if s.kit.status.has(StatusKind::Poison) {
+                Harm::Blow
+            } else {
+                s.kit.burn_from
+            };
+            let pct = super::assist::shares().pct(harm);
+            let dot = s.kit.dot_part.tick(t.dot, pct);
+            let dealt = s.player.bind_mut().take_dot(dot);
             if dealt > 0 {
                 let (feet, hp) = {
                     let p = s.player.bind();
@@ -1616,9 +1592,25 @@ impl Game {
     }
 
     /// Damage about to hit the local player: Shielded absorbs, the locket saves a lethal blow.
-    pub(super) fn kit_before_damage(&mut self, s: &mut Session, amount: i32) -> i32 {
+    pub(super) fn kit_before_damage(&mut self, s: &mut Session, amount: i32, harm: Harm) -> Hit {
         if s.player.bind().controller().is_invulnerable() {
-            return amount;
+            // (It won't land.)
+            return Hit {
+                amount,
+                after_shell: amount,
+                eased: false,
+                free: false,
+            };
+        }
+        let shares = super::assist::shares();
+        if shares.pct(harm) == 0 {
+            // Costs nothing: it takes no shell and saves no life either.
+            return Hit {
+                amount: 0,
+                after_shell: amount,
+                eased: true,
+                free: true,
+            };
         }
         let (mut amount, absorbed) = s.kit.status.absorb(amount);
         if absorbed {
@@ -1630,6 +1622,10 @@ impl Game {
                 .bind_mut()
                 .hit_spark(feet - V2::new(0.0, 16.0), V2::new(0.0, -30.0), false);
         }
+        // The assist options come last, on what would really have hit (`logic/assist.rs`); only
+        // then is it known whether it kills.
+        let after_shell = amount.max(if absorbed { 0 } else { 1 });
+        amount = shares.hit(harm, after_shell);
         let hp = s.player.bind().hp;
         if s.kit.relics.cheat_death > 0 && s.kit.cheat_cd <= 0.0 && amount >= hp && hp > 1 {
             amount = hp - 1;
@@ -1637,7 +1633,12 @@ impl Game {
             s.toast("Second Wind!");
             godot_print!("[effect] lethal blow survived (relic)");
         }
-        amount.max(if absorbed { 0 } else { 1 })
+        Hit {
+            amount,
+            after_shell,
+            eased: shares.pct(harm) < 100,
+            free: false,
+        }
     }
 
     /// The local player was hurt (after the damage landed): breaks Hearthmend, thorns,
@@ -1676,6 +1677,16 @@ impl Game {
             StatusKind::Burn | StatusKind::Poison => (raw * src.2 / 100).max(1),
             _ => src.2,
         };
+        if def.kind == StatusKind::Burn {
+            let from = if key == "steam_vent" {
+                Harm::Hazard
+            } else {
+                Harm::Blow
+            };
+            let now = s.kit.status.get(StatusKind::Burn);
+            let now = now.map(|b| (s.kit.burn_from, b.power));
+            s.kit.burn_from = assist::burn_source(now, (from, power));
+        }
         s.kit.status.apply(def, src.1, power, false);
         if def.kind == StatusKind::Stagger {
             s.player.bind_mut().controller_mut().stun(src.1);
@@ -1947,17 +1958,9 @@ impl Game {
             .filter_map(|st| kit().status_by_num(st.num).map(|d| (d.num, d.icon.clone())))
             .collect();
         k.hud.set_statuses(&list);
+        k.hud.set_armed(hands::armed());
         let hidden = self.menu_is_open();
         k.hud.set_visible(!hidden);
-    }
-}
-
-/// Input action name of the face button paired with slot `n` while the modifier is held.
-fn pad_action(n: usize) -> &'static str {
-    match n {
-        0 => "attack",
-        1 => "use_potion",
-        _ => "interact",
     }
 }
 

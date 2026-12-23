@@ -51,7 +51,10 @@ key Enter            # High -> Low
 wait 0.4
 clickon Access
 wait 0.4
-key Down             # High contrast
+key Down             # Quick start
+key Down             # Seeing
+wait 0.2
+key Right            # High contrast
 wait 0.2
 key Enter            # On
 wait 0.3
@@ -59,13 +62,27 @@ key Down             # Text size
 wait 0.2
 key Enter            # Large
 wait 0.3
-key Down             # Status colours
-key Down             # Sound captions
+check access-seeing
+clickon Hearing
+wait 0.3
+key Right            # Sound captions
 wait 0.2
 focus
-key Enter            # On
+key Enter            # Important
 wait 0.3
-key Down             # Revive
+clickon Hands
+wait 0.3
+key Enter            # Enter on a section goes to its first row
+wait 0.2
+focus
+key Down
+key Down
+key Down
+key Down
+key Down
+key Down
+key Down
+key Down
 key Down             # Fishing reel
 wait 0.2
 focus

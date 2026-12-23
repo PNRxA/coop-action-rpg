@@ -350,6 +350,7 @@ pub fn build_zone_tiles(zone: &ZoneDef, parent: &mut Gd<Node2D>) -> SecretWalls 
     parent.add_child(&shade);
     parent.add_child(&inlay);
     parent.add_child(&front);
+    secrets.backwall = Some(backwall.clone());
     secrets.detail = vec![shade, inlay, backwall, front];
     secrets.apply_detail();
     secrets
@@ -367,6 +368,9 @@ pub struct SecretWalls {
     /// whether they are shown.
     detail: Vec<Gd<TileMapLayer>>,
     detail_on: Option<bool>,
+    /// The back rock face, darkened by Settings -> Access -> Dim the background.
+    backwall: Option<Gd<TileMapLayer>>,
+    dim: f32,
 }
 
 impl SecretWalls {
@@ -412,6 +416,13 @@ impl SecretWalls {
 
     pub fn update(&mut self, feet: crate::logic::math::V2, dt: f32) -> Option<usize> {
         self.apply_detail();
+        let dim = super::prefs::dim_background();
+        if self.dim != dim {
+            self.dim = dim;
+            if let Some(b) = &mut self.backwall {
+                b.set_self_modulate(dimmed(dim));
+            }
+        }
         let tile = crate::logic::zone::TILE;
         let cx = (feet.x / tile).floor() as i32;
         let body = [
@@ -458,6 +469,14 @@ pub struct Backdrop {
     /// Light shafts (god rays): (sprite, x in the 700 px period).
     shafts: Vec<(Gd<Sprite2D>, f32)>,
     size: Vector2,
+    /// Settings -> Access -> Dim the background, applied last.
+    dim: f32,
+}
+
+/// The shade "Dim the background" lays over scenery.
+fn dimmed(dim: f32) -> Color {
+    let k = 1.0 - dim;
+    Color::from_rgb(k, k, k)
 }
 
 const BACKDROP_LAYERS: [(&str, f32, i32, f32); 3] = [
@@ -543,6 +562,7 @@ impl Backdrop {
             layers,
             shafts,
             size,
+            dim: 0.0,
         }
     }
 
@@ -581,9 +601,25 @@ impl Backdrop {
                 s.set_visible(full);
             }
         }
+        // (Not the near layer: it hangs in front of the play, where darker means in the way.)
+        let dim = super::prefs::dim_background();
+        if self.dim != dim {
+            self.dim = dim;
+            godot_print!("[look] background dimmed by {:.0} %", dim * 100.0);
+            let far = self.layers.iter_mut().filter(|(_, scale, _)| *scale <= 1.0);
+            for s in far
+                .map(|(s, _, _)| s)
+                .chain(self.shafts.iter_mut().map(|(s, _)| s))
+            {
+                s.set_self_modulate(dimmed(dim));
+            }
+        }
         let half = self.size / 2.0;
         self.root.set_position((view_centre - half).round());
-        let t = godot::classes::Time::singleton().get_ticks_msec() as f32 / 1000.0;
+        let t = super::prefs::steady(
+            godot::classes::Time::singleton().get_ticks_msec() as f32 / 1000.0,
+            0.0,
+        );
         for (s, scale, drift) in &mut self.layers {
             let off = (view_centre.x * *scale + t * *drift)
                 .rem_euclid(self.size.x)
