@@ -4,6 +4,7 @@
 //! `res://data/tuning.json` at startup. Every field has a default (the values below), and the
 //! file may contain any subset of them, so a missing or partial file is fine.
 
+use super::stats::WeaponClass;
 use serde::{Deserialize, Serialize};
 
 /// Path of the tuning file inside the Godot project.
@@ -148,6 +149,23 @@ pub struct CombatTuning {
     /// Charged heavy swing: damage and knockback multipliers.
     pub heavy_damage_mul: f32,
     pub heavy_knock_mul: f32,
+    /// A boss's or mini-boss's body against somebody who shoots or casts ([`Self::body_blow`]):
+    /// percent of its harm, and of how far it throws.
+    pub clear_harm_pct: i32,
+    pub clear_knock_pct: i32,
+}
+
+impl CombatTuning {
+    /// What the body of a boss or mini-boss does to somebody with a weapon of `class` in hand:
+    /// (harm, throw). Who fights from afar has nothing to answer it with that close, so it does less
+    /// and throws them clear, back to where their weapon works.
+    pub fn body_blow(&self, class: Option<WeaponClass>, harm: i32, knock: f32) -> (i32, f32) {
+        if !class.is_some_and(|c| c.is_ranged() || c.is_magic()) || harm <= 0 {
+            return (harm, knock);
+        }
+        let harm = (harm * self.clear_harm_pct / 100).max(1);
+        (harm, knock * self.clear_knock_pct as f32 / 100.0)
+    }
 }
 
 impl Default for CombatTuning {
@@ -163,6 +181,8 @@ impl Default for CombatTuning {
             parry_damage_mul: 1.5,
             heavy_damage_mul: 2.2,
             heavy_knock_mul: 1.7,
+            clear_harm_pct: 75,
+            clear_knock_pct: 130,
         }
     }
 }
@@ -279,6 +299,20 @@ mod tests {
         assert_eq!(t.hitstop.crit, HitStopTuning::default().crit);
         assert_eq!(t.coop, CoopTuning::default());
         assert_eq!(Tuning::from_json("{}").unwrap(), Tuning::default());
+    }
+
+    #[test]
+    fn a_boss_brushes_shooters_and_casters_aside() {
+        let t = CombatTuning::default();
+        for c in WeaponClass::ALL {
+            let far = c.is_ranged() || c.is_magic();
+            let want = if far { (30, 1.3) } else { (40, 1.0) };
+            assert_eq!(t.body_blow(Some(c), 40, 1.0), want, "{c:?}");
+        }
+        assert_eq!(t.body_blow(None, 40, 1.0), (40, 1.0));
+        // Harmless stays harmless, a scratch stays a scratch.
+        assert_eq!(t.body_blow(Some(WeaponClass::Bow), 0, 1.0), (0, 1.0));
+        assert_eq!(t.body_blow(Some(WeaponClass::Bow), 1, 1.0).0, 1);
     }
 
     #[test]

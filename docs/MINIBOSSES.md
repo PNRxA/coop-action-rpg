@@ -206,7 +206,13 @@ Sluicejaw is measured in real time (the tide goes by the wall clock). At high wa
 makes it ward itself or fall asleep; holding Down one sinks to it and stays on the bed, its gates shut but for the breath after a move. In two of the three
 runs with a bow the bot backed out through the spiked drain, and the fight began anew.
 Wheeze's wind sends a bow back down now and then.
-The focuses (six mini-bosses, one run each, 240 s): 16 of 18 won, in 40 to 127 s; the wisplamp lost to the Weathercock and the censer to Deadweight.
+The focuses, set down beside each of the 31 (one run each, 240 s, everything else as above): censer 29 won, spindle 29, wisplamp 21; wins took 42 to
+160 s, 86 on average. Censer and spindle lost one or two each to Sluicejaw, Deadweight and Wheeze. Six of the wisplamp's ten lost runs had no fall in
+them: its pilot backs off the ledge to keep its distance and steers from underneath, where the mini-boss can't get at it, so it wards itself and goes
+back to sleep, as it should. That is the bot's footwork (docs/MAGIC.md, `logic/pilot/mage.rs`), not the fight; no number was changed for it.
+
+At Combat 1 to 3 Old Tollbar is a fair first one for a competent player: with a blade 2 of 3 won at Combat 1 (1 to 3 tries), all at 2 and 3 (45 to 51 s); a beginner
+wins at 2 after a fall or two and loses again and again at 1. So the first sleeping giant one comes near brings a tip: it wakes only when struck, and can wait.
 
 ## Sheets
 
