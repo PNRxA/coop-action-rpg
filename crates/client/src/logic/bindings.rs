@@ -1188,14 +1188,23 @@ impl Bindings {
     }
 
     /// JSON object `{ action: { keys: [...], pad: [...] } }` (all actions).
+    /// (An input with the modifier is only written when it is not the default, so that files
+    /// stay as older versions wrote them; under the modifier itself it is, or reading would take the
+    /// file for an old one and move it.)
     pub fn to_json(&self) -> serde_json::Value {
-        serde_json::to_value(
-            self.map
-                .iter()
-                .map(|(k, v)| (k.to_string(), v.clone()))
-                .collect::<BTreeMap<_, _>>(),
-        )
-        .unwrap_or_default()
+        let mut all = serde_json::Map::new();
+        for (id, b) in &self.map {
+            let mut v = serde_json::to_value(b).unwrap_or_default();
+            let hidden = b.layer.is_some() && self.map["ability_mod"].pad.contains(&b.layer);
+            if b.layer == layer_default(id)
+                && !hidden
+                && let Some(o) = v.as_object_mut()
+            {
+                o.remove("layer");
+            }
+            all.insert((*id).to_owned(), v);
+        }
+        all.into()
     }
 
     /// Reads saved bindings over the defaults: unknown actions are ignored, missing ones keep
@@ -1873,6 +1882,27 @@ mod tests {
         assert_eq!(r.get("use_potion").unwrap().first(Device::Keyboard), None);
         assert_eq!(r.get("jump"), Bindings::default().get("jump"));
         assert!(r.duplicates().is_empty());
+    }
+
+    #[test]
+    fn casts_are_written_when_they_differ_and_read_back() {
+        let plain = Bindings::default();
+        assert!(!plain.to_json().to_string().contains("layer"));
+        let mut all = vec![plain.clone()];
+        for l in Layout::ALL {
+            let mut b = plain.clone();
+            l.apply(&mut b);
+            all.push(b);
+        }
+        // The modifier on a cast's button: in place of the usual one, and beside it.
+        for slot in [0, 1] {
+            let mut b = plain.clone();
+            b.assign("ability_mod", slot, Bind::button(pad::B)).unwrap();
+            all.push(b);
+        }
+        for b in all {
+            assert_eq!(Bindings::from_json(&b.to_json()), b);
+        }
     }
 
     #[test]
