@@ -239,6 +239,81 @@ pub fn can_travel(c: &TravelCheck) -> Result<(), &'static str> {
     Ok(())
 }
 
+/// How long one waits, on arriving, for the ally one travelled to (seconds). They may have
+/// entered the zone themselves only a moment before and not said yet where they stand.
+pub const JOIN_WAIT: f32 = 4.0;
+/// Feet further than this from where one arrived: walked off (settling on the ground isn't).
+const JOIN_MOVED: f32 = 12.0;
+
+/// "Take me to them": the wish of somebody who travelled to an ally, from the moment they enter
+/// the zone until the ally's position there is known.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct JoinAlly<Id> {
+    pub who: Id,
+    /// Where we arrived.
+    from: V2,
+    hp: i32,
+    waited: f32,
+}
+
+/// What is known when the wish is looked at.
+#[derive(Debug, Clone, Copy)]
+pub struct JoinCheck {
+    /// The ally is in our zone.
+    pub here: bool,
+    /// Where they stand, once they said so.
+    pub ally: Option<V2>,
+    pub feet: V2,
+    pub hp: i32,
+    /// In a fight, down, resting, at a menu or in a talk: not to be moved.
+    pub busy: bool,
+    /// A boss arena here is sealed.
+    pub sealed: bool,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum Join {
+    Wait,
+    /// Next to them, here.
+    Go(V2),
+    /// Not any more, and why.
+    Drop(&'static str),
+}
+
+impl<Id> JoinAlly<Id> {
+    pub fn new(who: Id, from: V2, hp: i32) -> Self {
+        Self {
+            who,
+            from,
+            hp,
+            waited: 0.0,
+        }
+    }
+
+    /// `dt` after the last look (0: just arrived). Nobody is moved who has begun something else,
+    /// and nobody who waited is put into an arena that is sealed by now.
+    pub fn look(&mut self, c: &JoinCheck, dt: f32) -> Join {
+        self.waited += dt;
+        if !c.here {
+            Join::Drop("they left")
+        } else if (c.feet - self.from).length() > JOIN_MOVED {
+            Join::Drop("you moved")
+        } else if c.hp < self.hp {
+            Join::Drop("you were hurt")
+        } else if c.busy {
+            Join::Drop("you are busy")
+        } else if c.sealed {
+            Join::Drop("the arena is sealed")
+        } else if let Some(at) = c.ally {
+            Join::Go(at + V2::new(-14.0, 0.0))
+        } else if self.waited >= JOIN_WAIT {
+            Join::Drop("no word from them")
+        } else {
+            Join::Wait
+        }
+    }
+}
+
 // ---------------------------------------------------------------------------------------------
 // Co-op synergies (all feed the Kinship skill)
 // ---------------------------------------------------------------------------------------------
@@ -277,6 +352,67 @@ pub const EVENT_WITH_ALLIES_XP: u32 = 60;
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn arrived() -> (JoinAlly<u32>, JoinCheck) {
+        let from = V2::new(100.0, 368.0);
+        let c = JoinCheck {
+            here: true,
+            ally: None,
+            feet: from,
+            hp: 35,
+            busy: false,
+            sealed: false,
+        };
+        (JoinAlly::new(1, from, 35), c)
+    }
+
+    #[test]
+    fn one_lands_next_to_an_ally_whose_position_comes_late() {
+        let at = V2::new(40.0, 368.0);
+        let to = Join::Go(at + V2::new(-14.0, 0.0));
+        // Known on arrival.
+        let (mut j, mut c) = arrived();
+        c.ally = Some(at);
+        assert_eq!(j.look(&c, 0.0), to);
+        // They came just before us and say it later (settling on the ground is not walking off).
+        let (mut j, mut c) = arrived();
+        assert_eq!(j.look(&c, 0.0), Join::Wait);
+        c.feet.y += 4.0;
+        for _ in 0..60 {
+            assert_eq!(j.look(&c, 1.0 / 60.0), Join::Wait);
+        }
+        c.ally = Some(at);
+        assert_eq!(j.look(&c, 1.0 / 60.0), to);
+    }
+
+    #[test]
+    fn the_wish_to_join_ends_when_something_else_began() {
+        type Change = fn(&mut JoinCheck);
+        let ends: [(Change, &str); 5] = [
+            (|c| c.here = false, "they left"),
+            (|c| c.feet.x += 20.0, "you moved"),
+            (|c| c.hp -= 1, "you were hurt"),
+            (|c| c.busy = true, "you are busy"),
+            (|c| c.sealed = true, "the arena is sealed"),
+        ];
+        for (change, why) in ends {
+            // Also when their position comes in that very moment.
+            for ally in [None, Some(V2::new(40.0, 368.0))] {
+                let (mut j, mut c) = arrived();
+                assert_eq!(j.look(&c, 0.0), Join::Wait);
+                change(&mut c);
+                c.ally = ally;
+                assert_eq!(j.look(&c, 0.1), Join::Drop(why));
+            }
+        }
+    }
+
+    #[test]
+    fn nobody_waits_for_an_ally_for_long() {
+        let (mut j, c) = arrived();
+        assert_eq!(j.look(&c, JOIN_WAIT - 0.1), Join::Wait);
+        assert_eq!(j.look(&c, 0.2), Join::Drop("no word from them"));
+    }
 
     #[test]
     fn nobody_at_the_cap_is_told_to_train() {
