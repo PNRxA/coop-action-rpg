@@ -182,6 +182,7 @@ impl BossHud {
     pub fn banner(&mut self, text: &str, secs: f32) {
         super::notices::log("boss", text);
         self.banner.set_text(text);
+        theme::fit_banner(&mut self.banner, 640.0);
         self.banner.set_visible(true);
         self.banner_t = super::notices::secs(secs);
     }

@@ -980,6 +980,7 @@ impl Game {
         s.skills.on_zone_entered();
         s.zone.save_progress();
         s.zone.banner.set_text(&zone.name);
+        theme::fit_banner(&mut s.zone.banner, 300.0);
         crate::nodes::notices::log("zone", &zone.name);
         // Nothing else tells how strong the foes of a place are; the story leads into places far
         // above a new character. (Said once a session for each.)

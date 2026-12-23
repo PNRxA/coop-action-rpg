@@ -141,8 +141,9 @@ impl QuestHud {
     pub fn make_room(&mut self, toasts: Option<f32>) {
         let y = toasts.map_or(BANNER_Y, |b| BANNER_Y.max(b + 2.0));
         if self.banner_t > 0.0 && self.banner.get_position().y != y {
-            self.banner.set_position(Vector2::new(120.0, y));
-            self.sub.set_position(Vector2::new(120.0, y + 14.0));
+            let (a, b) = (self.banner.get_position().x, self.sub.get_position().x);
+            self.banner.set_position(Vector2::new(a, y));
+            self.sub.set_position(Vector2::new(b, y + 14.0));
         }
     }
 
@@ -236,6 +237,8 @@ impl QuestHud {
         super::notices::log("banner", &format!("{title}: {sub}"));
         self.banner.set_text(title);
         self.sub.set_text(sub);
+        theme::fit_banner(&mut self.banner, 400.0);
+        theme::fit_banner(&mut self.sub, 400.0);
         self.banner.set_visible(true);
         self.sub.set_visible(!sub.is_empty());
         self.banner_t = super::notices::secs(secs);

@@ -1349,6 +1349,25 @@ pub fn text_width(l: &Gd<godot::classes::Label>, text: &str) -> f32 {
     })
 }
 
+/// A centred line over the game (`BannerLabel`, `BannerTitle`), after its text changed: its dark band
+/// with high contrast is no wider than the words, or it would lie over the party list. Without a band
+/// the label is `full` wide.
+pub fn fit_banner(l: &mut Gd<godot::classes::Label>, full: f32) {
+    let w = if super::prefs::high_contrast() {
+        let text = l.get_text().to_string();
+        (text_width(l, &text) + 10.0).ceil().min(full)
+    } else {
+        full
+    };
+    if l.get_size().x == w {
+        return;
+    }
+    let (h, y) = (l.get_size().y, l.get_position().y);
+    l.set_custom_minimum_size(Vector2::new(0.0, 0.0));
+    l.set_size(Vector2::new(w, h));
+    l.set_position(Vector2::new(((640.0 - w) / 2.0).round(), y));
+}
+
 /// Width of `text` in the UI's own font at the small size, for a label that is not in the tree
 /// yet (it doesn't know its font before).
 pub fn small_text_width(text: &str) -> f32 {
