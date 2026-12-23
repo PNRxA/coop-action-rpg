@@ -1,5 +1,6 @@
-# Smoke stage "speech": through the title screen, the creator, the settings, the menu, a dialogue
-# and the pause menu with real keys; `--speech-log` writes what a player with Read aloud hears.
+# Smoke stage "speech": the title, the settings, the first character, a server that can't be joined,
+# the character select and the dressing room with real keys; `--speech-log` writes what a player with
+# Read aloud hears.
 wait 2.0
 log at title
 key Down
@@ -23,13 +24,49 @@ key Down             # Seeing
 wait 0.4
 key Right            # its first row
 wait 0.4
+key Right            # the arrow behind its value
+wait 0.4
+key Enter            # On
+wait 0.6
+key Enter            # and Off again
+wait 0.6
 key Down
 wait 0.4
 key Escape
 wait 0.8
-log at characters
+log at first character
 clickon Play
 wait 0.8
+key Down             # Another name
+wait 0.5
+key Enter
+wait 0.5
+key Right            # Another look
+wait 0.4
+key Down             # Back
+wait 0.4
+key Left             # Next
+wait 0.4
+key Up
+wait 0.4
+key Up               # the name again
+wait 0.4
+type Wanderer
+wait 0.4
+key Enter            # on to the look
+wait 1.0
+clickon Done
+wait 0.8
+log at play menu
+key Down             # the server's address
+wait 0.4
+type my friend's
+wait 0.4
+key Enter            # join
+wait 2.0
+key Escape
+wait 0.8
+log at characters
 key Down
 wait 0.5
 clickon + New character

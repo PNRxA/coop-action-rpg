@@ -673,24 +673,8 @@ impl Game {
             ui.sel = (ui.sel as i32 + step).rem_euclid(rows as i32) as usize;
             ui.dirty = true;
         }
-        // Read aloud: the row the cursor is on, when that or what it holds changes.
-        if crate::nodes::speech::on() && ui.dirty {
-            let row = match ui.sel {
-                ROW_READY => "Ready".to_owned(),
-                ROW_CANCEL => "Cancel".to_owned(),
-                ROW_COINS => format!("Coins: {}", ui.coins),
-                n => bag
-                    .get(n - ROW_BAG)
-                    .and_then(|slot| {
-                        let it = self.character.bag.get(*slot)?;
-                        let on = ui.slots.contains(slot);
-                        let on = if on { ", offered" } else { "" };
-                        Some(format!("{} x{}{on}", it.display_name(), it.count))
-                    })
-                    .unwrap_or_default(),
-            };
-            crate::nodes::speech::choice(&row);
-        }
+        // (Also when the window has just opened.)
+        let moved = ui.dirty;
         // By 100 with the ability modifier (LT) or Ctrl (Shift is a Dash key: it would
         // cancel the trade).
         let step = if Input::singleton().is_action_pressed("ability_mod")
@@ -738,6 +722,30 @@ impl Game {
         if changed {
             audio::play(crate::logic::audio::ev::UI_MOVE);
             self.trade_push_offer(s);
+        }
+        if (moved || changed) && crate::nodes::speech::on() {
+            crate::nodes::speech::choice(&self.trade_row_said(&s.coop.trade, &bag));
+        }
+    }
+
+    /// Read aloud: the row the cursor is on, with what it holds.
+    fn trade_row_said(&self, ui: &TradeUi, bag: &[usize]) -> String {
+        match ui.sel {
+            ROW_READY => "Ready".to_owned(),
+            ROW_CANCEL => "Cancel".to_owned(),
+            ROW_COINS => format!("Coins: {}", ui.coins),
+            n => bag
+                .get(n - ROW_BAG)
+                .and_then(|slot| {
+                    let it = self.character.bag.get(*slot)?;
+                    let on = if ui.slots.contains(slot) {
+                        ", offered"
+                    } else {
+                        ""
+                    };
+                    Some(format!("{} x{}{on}", it.display_name(), it.count))
+                })
+                .unwrap_or_default(),
         }
     }
 

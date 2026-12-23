@@ -622,7 +622,10 @@ impl ZoneFlow {
         match self.overlay.take() {
             Some(
                 Overlay::Map(mut c) | Overlay::Sign(mut c, _) | Overlay::Shrine { root: mut c, .. },
-            ) => c.queue_free(),
+            ) => {
+                c.queue_free();
+                crate::nodes::speech::end_talk();
+            }
             None => {}
         }
     }
@@ -764,6 +767,10 @@ impl Game {
             "(start)".to_owned()
         };
         s.zone.close_overlay();
+        // (Moved within the zone, the places of its last sounds still hold.)
+        if from != id {
+            crate::nodes::sound_signs::clear();
+        }
         // Solo zone memory: remember what the zone we leave looked like (online, the server
         // keeps the authority's last snapshot instead).
         if s.net.is_none() && s.zone.root.is_some() && !s.enemies.is_empty() {

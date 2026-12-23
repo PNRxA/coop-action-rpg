@@ -2174,7 +2174,9 @@ impl Game {
 
         // Header: title, tabs, coins, close.
         let mut header = hbox(3);
-        header.add_child(&label(screen.title(), "HeaderLabel"));
+        let mut head = label(screen.title(), "HeaderLabel");
+        crate::nodes::speech::title(&mut head);
+        header.add_child(&head);
         header.add_child(&spacer());
         let tabs = screen.tabs();
         if tabs.len() > 1 {

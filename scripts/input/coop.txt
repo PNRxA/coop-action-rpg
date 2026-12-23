@@ -31,6 +31,15 @@ focus
 click 505 62
 wait 3
 shot trade_window
+log trade window: keyboard (the first bag row, offered and taken back)
+key Down
+wait 0.3
+key Down
+wait 0.3
+key Enter
+wait 0.4
+key Enter
+wait 0.4
 log trade window: mouse
 clickon [+10]
 wait 0.3

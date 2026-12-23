@@ -320,6 +320,7 @@ impl QuestSession {
     pub fn free(&mut self) {
         if let Some(mut t) = self.talk.take() {
             t.ui.free();
+            speech::end_talk();
         }
         self.clear_npcs();
         self.hud.free();
@@ -548,6 +549,7 @@ impl Game {
         }
         if let Some(mut t) = s.quests.talk.take() {
             t.ui.free();
+            speech::end_talk();
         }
         let cat = quests();
         let zone = s.zone.zone().clone();
@@ -1209,6 +1211,7 @@ impl Game {
             return;
         };
         t.ui.free();
+        speech::end_talk();
         s.send(ClientMsg::Event(GameEvent::Talking { active: false }));
         let npc = t.run.npc.clone();
         godot_print!(

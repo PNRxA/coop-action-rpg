@@ -17,7 +17,7 @@ use godot::prelude::*;
 use super::Game;
 use super::frontend::{FrontScreen, backdrop, footer, modal_frame, outlined, wide_button};
 use crate::net::{CONNECT_TIMEOUT, NetClient, NetEvent, join_failure};
-use crate::nodes::theme;
+use crate::nodes::{speech, theme};
 
 /// An attempt to join, not welcomed yet.
 pub(super) struct Joining {
@@ -69,6 +69,12 @@ impl Game {
         let world = normalize_world_code(&j.world);
         let mut root = backdrop(0.55);
         let (shade, mut col) = modal_frame("Connecting...");
+        // (The seconds that count down are not read.)
+        speech::say_as(
+            "status",
+            &format!("Connecting to {shown}. World code: {world}. Waiting for an answer"),
+            speech::Priority::Normal,
+        );
         for (text, color, size) in [
             (shown, theme::COL_TEXT, 10),
             (format!("World code: {world}"), theme::COL_DIM, 8),
@@ -158,6 +164,7 @@ impl Game {
     pub(super) fn join_failed(&mut self, text: String) {
         self.fe.joining = None;
         godot_print!("[ui] connect screen: {text}");
+        speech::say_as("status", &text, speech::Priority::Important);
         self.fe.join_error = Some(text);
         // (Launched with `--connect=`, or thrown out of a session: no title music yet.)
         crate::nodes::audio::music(Some(crate::logic::audio::Track::Title));

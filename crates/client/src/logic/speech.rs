@@ -35,7 +35,7 @@ pub struct Focus {
 }
 
 /// Words for buttons that only show a sign. They need the row's label to mean anything.
-fn sign_word(text: &str) -> Option<&'static str> {
+pub fn sign_word(text: &str) -> Option<&'static str> {
     Some(match text.trim() {
         "<" | "<-" | "<<" => "previous",
         ">" | "->" | ">>" => "next",
@@ -62,6 +62,13 @@ pub fn describe(f: &Focus) -> Option<String> {
     } else {
         let row = has_words(&f.row).then(|| f.row.trim().trim_end_matches(':').to_owned());
         match (row, has_words(&f.text), sign_word(&f.text)) {
+            // (A filled field does not show its placeholder.)
+            (Some(r), true, _)
+                if r.eq_ignore_ascii_case(f.text.trim())
+                    || (f.role == Role::Edit && has_words(&f.value)) =>
+            {
+                parts.push(r);
+            }
             (Some(r), true, _) => parts.extend([r, f.text.trim().to_owned()]),
             (Some(r), false, Some(w)) => parts.extend([r, w.to_owned()]),
             (Some(r), false, None) => parts.push(r),
@@ -250,9 +257,13 @@ pub struct Saying {
 
 /// Waiting texts at once, beyond which the oldest small ones go.
 const MAX_WAITING: usize = 6;
+/// Unexpectedly long: this many times what a text should take, plus some seconds, and the voice
+/// service is taken for dead.
+const OVERDUE: (f32, f32) = (3.0, 5.0);
 /// The same text again within this time is one text.
 const SAME_SECS: f32 = 2.5;
-/// Messages that waited longer are old news (never the important ones).
+/// Messages that waited longer are old news (never the important ones, nor the control that still
+/// has the focus).
 const STALE_SECS: f32 = 15.0;
 /// Letters a second at normal speed (where the system does not say when it is done).
 const LETTERS_PER_SEC: f32 = 15.0;
@@ -260,6 +271,12 @@ const LETTERS_PER_SEC: f32 = 15.0;
 /// Seconds a voice needs for `text` at `rate` (1 = normal).
 pub fn seconds(text: &str, rate: f32) -> f32 {
     0.3 + text.chars().count() as f32 / LETTERS_PER_SEC / rate.max(0.1)
+}
+
+/// Whether a voice that is still busy after `since` seconds with a text that should take
+/// `expected` will never say that it is done.
+pub fn overdue(expected: f32, since: f32) -> bool {
+    since > expected * OVERDUE.0 + OVERDUE.1
 }
 
 /// What is being said and what waits.
@@ -298,18 +315,35 @@ impl Queue {
             waited: 0.0,
         });
         while self.waiting.len() > MAX_WAITING {
+            // (The oldest of the least urgent.)
             let i = self
                 .waiting
                 .iter()
                 .enumerate()
                 .min_by_key(|(_, w)| w.priority)
                 .map_or(0, |(i, _)| i);
-            if self.waiting[i].priority == Priority::Important {
-                break;
-            }
             self.waiting.remove(i);
         }
         true
+    }
+
+    /// The dialogue or sign is closed: nothing of it is said any more. Returns whether the voice
+    /// is in the middle of it and has to stop.
+    pub fn end_talk(&mut self) -> bool {
+        self.waiting.retain(|w| w.priority != Priority::Talk);
+        let talking = self
+            .now
+            .as_ref()
+            .is_some_and(|n| n.priority == Priority::Talk);
+        if talking {
+            self.now = None;
+        }
+        talking
+    }
+
+    /// Nothing has the focus any more: a control that still waits to be read is gone.
+    pub fn end_focus(&mut self) {
+        self.waiting.retain(|w| w.priority != Priority::Focus);
     }
 
     /// Silence (the option was turned off).
@@ -323,8 +357,9 @@ impl Queue {
         for w in &mut self.waiting {
             w.waited += dt;
         }
-        self.waiting
-            .retain(|w| w.priority == Priority::Important || w.waited < STALE_SECS);
+        self.waiting.retain(|w| {
+            matches!(w.priority, Priority::Important | Priority::Focus) || w.waited < STALE_SECS
+        });
         if !speaking {
             self.now = None;
         }
@@ -403,6 +438,22 @@ mod tests {
             ..focus("", "Audio", Role::Tab)
         };
         assert_eq!(d(&tab), "Audio, tab, selected");
+        // An arrow says what its row holds; a field named twice says it once.
+        let arrow = Focus {
+            value: "50%".into(),
+            ..focus("Damage taken", ">", Role::Button)
+        };
+        assert_eq!(d(&arrow), "Damage taken, next, 50%, button");
+        let field = Focus {
+            value: "Emric".into(),
+            ..focus("Name", "name", Role::Edit)
+        };
+        assert_eq!(d(&field), "Name, Emric, text field");
+        let field = Focus {
+            value: "relay".into(),
+            ..focus("Server", "ws://127.0.0.1:7777", Role::Edit)
+        };
+        assert_eq!(d(&field), "Server, relay, text field");
         let slider = Focus {
             value: "80%".into(),
             ..focus("Music", "", Role::Slider)
@@ -498,6 +549,56 @@ mod tests {
             panic!()
         };
         assert_eq!(text, "Low health");
+    }
+
+    #[test]
+    fn a_closed_dialogue_makes_way_for_the_menu() {
+        let mut q = Queue::default();
+        q.say("a long sign", Priority::Talk);
+        assert!(q.tick(0.1, false).is_some());
+        q.say("Paused. Resume, button", Priority::Focus);
+        assert_eq!(q.tick(0.1, true), None, "the sign is still open");
+        assert!(q.end_talk());
+        assert!(!q.end_talk());
+        assert!(q.tick(0.1, true).is_some());
+        // While it stays open the control waits as long as it takes.
+        q.say("a longer sign", Priority::Talk);
+        q.say("Settings, button", Priority::Focus);
+        assert!(q.tick(0.1, true).is_some());
+        for _ in 0..40 {
+            assert_eq!(q.tick(1.0, true), None);
+        }
+        let Some(Do::Speak { text, .. }) = q.tick(0.1, false) else {
+            panic!("the control was dropped")
+        };
+        assert_eq!(text, "Settings, button");
+        // Unless it is gone by then.
+        q.say("a sign", Priority::Talk);
+        assert!(q.tick(0.1, false).is_some());
+        q.say("Back, button", Priority::Focus);
+        q.end_focus();
+        assert_eq!(q.tick(0.1, false), None);
+    }
+
+    #[test]
+    fn a_flood_of_important_messages_has_an_end() {
+        let mut q = Queue::default();
+        for i in 0..50 {
+            q.say(&format!("{i} is down!"), Priority::Important);
+        }
+        let mut said = Vec::new();
+        while let Some(Do::Speak { text, .. }) = q.tick(0.1, false) {
+            said.push(text);
+        }
+        assert_eq!(said.len(), MAX_WAITING);
+        assert_eq!(said.last().unwrap(), "49 is down!");
+    }
+
+    #[test]
+    fn only_a_dead_voice_is_overdue() {
+        let secs = seconds("A line of dialogue, as long as they come here.", 1.0);
+        assert!(!overdue(secs, secs * 2.0));
+        assert!(overdue(secs, secs * 3.0 + 6.0));
     }
 
     #[test]

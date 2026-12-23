@@ -200,6 +200,8 @@ pub struct EventMix {
     pub cooldown: f64,
     /// World sounds from other sources are attenuated/culled beyond this distance (px).
     pub max_distance: f32,
+    /// A warning's bus and volume while the player has not set the Warnings volume.
+    pub unset: Option<(Bus, f32)>,
 }
 
 impl EventMix {
@@ -212,6 +214,7 @@ impl EventMix {
             max_voices,
             cooldown,
             max_distance: 420.0,
+            unset: None,
         }
     }
 
@@ -224,6 +227,20 @@ impl EventMix {
             max_voices: 2,
             cooldown,
             max_distance: f32::INFINITY,
+            unset: None,
+        }
+    }
+
+    /// The mix to play with: with a settings file from before the Warnings volume, warnings stay
+    /// on the bus they came from until the player moves that slider.
+    pub fn with(self, v: &VolumeSettings) -> Self {
+        match self.unset {
+            Some((bus, volume_db)) if v.warnings.is_none() => Self {
+                bus,
+                volume_db,
+                ..self
+            },
+            _ => self,
         }
     }
 }
@@ -235,7 +252,8 @@ pub fn event_mix(event: &str, category: &str) -> EventMix {
     let mut mix = base_mix(event, category);
     if super::sounds::is_warning(event) {
         let v = VolumeSettings::default();
-        mix.volume_db += linear_to_db(v.get(mix.bus)) - linear_to_db(v.warnings);
+        mix.unset = Some((mix.bus, mix.volume_db));
+        mix.volume_db += linear_to_db(v.get(mix.bus)) - linear_to_db(v.get(Bus::Warnings));
         mix.bus = Bus::Warnings;
     }
     mix
@@ -772,8 +790,10 @@ pub struct VolumeSettings {
     pub sfx: f32,
     pub ui: f32,
     pub ambience: f32,
-    /// Files from before it: as loud as the effects were (where these sounds came from).
-    pub warnings: f32,
+    /// `None` (a file from before it, until the slider is moved): each warning is as loud as the
+    /// bus it came from makes it ([`EventMix::with`]).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub warnings: Option<f32>,
 }
 
 impl Default for VolumeSettings {
@@ -784,7 +804,7 @@ impl Default for VolumeSettings {
             sfx: 0.9,
             ui: 0.8,
             ambience: 0.7,
-            warnings: 0.9,
+            warnings: Some(0.9),
         }
     }
 }
@@ -797,7 +817,8 @@ impl VolumeSettings {
             Bus::Sfx => self.sfx,
             Bus::Ui => self.ui,
             Bus::Ambience => self.ambience,
-            Bus::Warnings => self.warnings,
+            // (Not set: most of them are effects.)
+            Bus::Warnings => self.warnings.unwrap_or(self.sfx),
         }
     }
 
@@ -813,7 +834,7 @@ impl VolumeSettings {
             Bus::Sfx => self.sfx = v,
             Bus::Ui => self.ui = v,
             Bus::Ambience => self.ambience = v,
-            Bus::Warnings => self.warnings = v,
+            Bus::Warnings => self.warnings = Some(v),
         }
     }
 
@@ -822,17 +843,12 @@ impl VolumeSettings {
         serde_json::from_str::<serde_json::Value>(src)
             .ok()
             .and_then(|v| v.get("audio").cloned())
-            .and_then(|a| {
-                let old = a.get("warnings").is_none();
-                let mut s = serde_json::from_value::<VolumeSettings>(a).ok()?;
-                if old {
-                    s.warnings = s.sfx;
-                }
-                Some(s)
-            })
+            .and_then(|a| serde_json::from_value::<VolumeSettings>(a).ok())
             .map(|mut s| {
                 for bus in Bus::ALL {
-                    s.set(bus, s.get(bus));
+                    if bus != Bus::Warnings || s.warnings.is_some() {
+                        s.set(bus, s.get(bus));
+                    }
                 }
                 s
             })
@@ -1161,13 +1177,56 @@ mod tests {
             let db = |m: &EventMix| m.volume_db + linear_to_db(v.get(m.bus));
             assert!((db(&was) - db(&is)).abs() < 1e-4, "{}", e.event);
         }
-        // A file from before the slider: what the player had set for the effects.
-        let old = VolumeSettings::from_settings_json(r#"{"audio":{"sfx":0.35,"ui":0.5}}"#);
-        assert_eq!((old.warnings, old.sfx), (0.35, 0.35));
         let new = VolumeSettings::from_settings_json(r#"{"audio":{"sfx":0.35,"warnings":1.0}}"#);
-        assert_eq!(new.warnings, 1.0);
+        assert_eq!(new.get(Bus::Warnings), 1.0);
         let back = VolumeSettings::from_settings_json(&new.merge_into_settings_json("{}"));
         assert_eq!(back, new);
+    }
+
+    #[test]
+    fn an_old_settings_file_keeps_every_warning_as_loud_as_it_was() {
+        let json = include_str!("../../../../godot/assets/audio/sfx/manifest.json");
+        let categories: BTreeMap<String, String> = serde_json::from_str::<SfxManifest>(json)
+            .unwrap()
+            .sounds
+            .into_iter()
+            .map(|s| (s.event, s.category))
+            .collect();
+        let bank = AudioBank::from_manifest(json).unwrap();
+        let mut from_ui = 0;
+        for (sfx, ui) in [(0.0, 0.8), (0.9, 0.0), (0.35, 0.8), (0.9, 0.2), (0.5, 0.5)] {
+            let file = format!(r#"{{"audio":{{"sfx":{sfx},"ui":{ui}}}}}"#);
+            let mut v = VolumeSettings::from_settings_json(&file);
+            let db = |m: &EventMix, v: &VolumeSettings| m.volume_db + linear_to_db(v.get(m.bus));
+            for (event, e) in &bank.events {
+                let was = base_mix(event, &categories[event]);
+                assert_eq!(
+                    e.mix.with(&v),
+                    EventMix {
+                        unset: e.mix.unset,
+                        ..was
+                    },
+                    "{event}"
+                );
+                assert_eq!(db(&e.mix.with(&v), &v), db(&was, &v), "{event}: {file}");
+                from_ui += i32::from(e.mix.unset.is_some_and(|u| u.0 == Bus::Ui));
+            }
+            // Saving something else keeps it so, also after a restart.
+            v.set(Bus::Music, 0.1);
+            let saved = v.merge_into_settings_json(&file);
+            assert_eq!(VolumeSettings::from_settings_json(&saved), v);
+            assert_eq!((v.warnings, v.get(Bus::Warnings)), (None, sfx));
+            // The slider takes them all over.
+            v.set(Bus::Warnings, 0.6);
+            let v = VolumeSettings::from_settings_json(&v.merge_into_settings_json(&saved));
+            for t in crate::logic::sounds::TELLS.iter().filter(|t| t.warning) {
+                assert_eq!(bank.events[t.event].mix.with(&v).bus, Bus::Warnings);
+            }
+            assert_eq!(v.get(Bus::Warnings), 0.6);
+        }
+        assert!(from_ui >= 10, "the two pings are warnings from the UI bus");
+        // No settings yet: the slider counts from the start.
+        assert_eq!(VolumeSettings::from_settings_json("{}").warnings, Some(0.9));
     }
 
     #[test]
