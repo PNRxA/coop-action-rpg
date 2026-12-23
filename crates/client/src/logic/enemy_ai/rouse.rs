@@ -21,8 +21,8 @@
 
 use super::super::math::{V2, approach};
 use super::{
-    Archetype, AttackId, Drive, EnemyBrain, HitResult, Mode, Sense, ambusher, blinker, roller,
-    splicer, warden,
+    Archetype, AttackId, Drive, EnemyBrain, HitResult, Mode, Sense, ambusher, blinker, rare,
+    roller, splicer, warden,
 };
 
 /// A hit from further than this (px from the shooter's chest to the body) is a far one. The
@@ -77,6 +77,7 @@ impl EnemyBrain {
             && !self.untouchable()
             && !self.hanging()
             && !(self.def.archetype == Archetype::Ambusher && ambusher::disguised(self))
+            && !rare::hidden(self)
     }
 
     /// A boss asleep or still roaring.
@@ -138,7 +139,7 @@ impl EnemyBrain {
     }
 
     /// Uses the stages below (neither boss, mini-boss nor rare foe).
-    pub(super) fn is_ordinary(&self) -> bool {
+    pub fn is_ordinary(&self) -> bool {
         !self.def.is_boss() && !matches!(self.def.archetype, Archetype::Champion | Archetype::Rare)
     }
 

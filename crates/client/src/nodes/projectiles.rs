@@ -84,6 +84,16 @@ impl Area {
     }
 }
 
+impl Shot {
+    /// Hits (and is drawn) only `w` of its `full` px wide: a pool that cools from its edges in.
+    pub fn set_width(&mut self, w: f32, full: f32) {
+        self.p.size.x = w;
+        if let Some(s) = &mut self.sprite {
+            s.sprite.set_scale(Vector2::new(w / full.max(1.0), 1.0));
+        }
+    }
+}
+
 pub struct ProjectileLayer {
     root: Gd<Node2D>,
     shots: BTreeMap<ShotKey, Shot>,
@@ -224,6 +234,10 @@ impl ProjectileLayer {
             Some(s)
         });
         if let Some(s) = &mut sprite {
+            // (An anchor that has bitten.)
+            if vel == V2::ZERO && s.has_anim("stuck") {
+                s.play("stuck");
+            }
             if let Some((row, [w, h])) = ground_look(def).filter(|_| area.is_none()) {
                 // It travels longer than its row: keep it moving.
                 let last = s.def.animations.get(row).map_or(0, |a| a.frames.max(1) - 1);

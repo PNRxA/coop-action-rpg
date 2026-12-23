@@ -98,8 +98,11 @@ impl Hooks for Drink {
             }
         }
     }
-    fn clip(&self, _b: &EnemyBrain, _m: &MoveDef) -> Clip {
-        Clip::Loop(0, 3)
+    fn clip(&self, b: &EnemyBrain) -> Option<Clip> {
+        if b.n != AttackId::Own {
+            return None;
+        }
+        Some(Clip::Loop(0, 3))
     }
 }
 
@@ -168,8 +171,11 @@ impl Hooks for Ring {
         r.size.x += way;
         vec![Danger::Box(r)]
     }
-    fn clip(&self, _b: &EnemyBrain, _m: &MoveDef) -> Clip {
-        Clip::Loop(0, 3)
+    fn clip(&self, b: &EnemyBrain) -> Option<Clip> {
+        if b.n != AttackId::Own {
+            return None;
+        }
+        Some(Clip::Loop(0, 3))
     }
 }
 
@@ -223,12 +229,16 @@ impl Hooks for Draught {
             Vec::new()
         }
     }
-    fn clip(&self, b: &EnemyBrain, _m: &MoveDef) -> Clip {
-        if b.t > BITE {
+    fn clip(&self, b: &EnemyBrain) -> Option<Clip> {
+        if b.n != AttackId::Own {
+            return None;
+        }
+        let shown = if b.t > BITE {
             Clip::Loop(0, 2)
         } else {
             Clip::Hold(3)
-        }
+        };
+        Some(shown)
     }
 }
 
@@ -434,14 +444,18 @@ impl Hooks for Thread {
         let spot = |x: f32| Danger::Spot(V2::new(b.aim.x + x * SWING, b.aim.y));
         [-1.0, 0.0, 1.0].map(spot).to_vec()
     }
-    fn clip(&self, b: &EnemyBrain, m: &MoveDef) -> Clip {
+    fn clip(&self, b: &EnemyBrain) -> Option<Clip> {
+        if b.n != AttackId::Own {
+            return None;
+        }
+        let m = super::current(b)?;
         // The row tilts right, straight, left, straight.
         let k = into(b, m) / m.time;
-        Clip::Hold(match (k * 8.0) as u32 {
+        Some(Clip::Hold(match (k * 8.0) as u32 {
             1 | 2 => 0,
             5 | 6 => 2,
             _ => 1,
-        })
+        }))
     }
 }
 
@@ -556,8 +570,11 @@ impl Hooks for Echo {
         }
         still(b, s)
     }
-    fn clip(&self, _b: &EnemyBrain, _m: &MoveDef) -> Clip {
-        Clip::Loop(0, 3)
+    fn clip(&self, b: &EnemyBrain) -> Option<Clip> {
+        if b.n != AttackId::Own {
+            return None;
+        }
+        Some(Clip::Loop(0, 3))
     }
 }
 

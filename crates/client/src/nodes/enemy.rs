@@ -25,7 +25,7 @@ use crate::logic::enemy_ai::cues;
 use crate::logic::enemy_ai::pose::{self, Clip};
 use crate::logic::enemy_ai::{
     Archetype, Around, AttackId, BrainEvent, Elite, EnemyBrain, HitResult, Mode, Sense, blinker,
-    champion, enemy_def, leaper, scales, wraith,
+    champion, enemy_def, leaper, rare, scales, wraith,
 };
 use crate::logic::feel::HitStop;
 use crate::logic::interp::InterpBuffer;
@@ -114,6 +114,8 @@ pub struct EnemyNode {
     mark_loop: Option<LoopSprite>,
     /// Mini-bosses: the marks of their moves and what only they have.
     mini_fx: Option<super::mini_fx::MiniFx>,
+    /// Rare foes: what gives one away.
+    rare_fx: Option<super::rare_fx::RareFx>,
     /// How far a lodehulk's press reaches, while it winds up.
     reach_ring: Option<Gd<Line2D>>,
     /// Sprite-sheet visual (placeholder shapes if missing).
@@ -554,6 +556,10 @@ impl EnemyNode {
             let mut me = self.base().clone().upcast::<Node2D>();
             self.mini_fx = Some(super::mini_fx::MiniFx::new(&mut me, def.own()));
         }
+        if def.is_rare() {
+            let mut me = self.base().clone().upcast::<Node2D>();
+            self.rare_fx = Some(super::rare_fx::RareFx::new(&mut me, id.0));
+        }
         if def.is_boss() && def.ai.boss.style == "beacon" {
             let mut me = self.base().clone().upcast::<Node2D>();
             self.beam = Some(BeamFx::new(&mut me));
@@ -843,6 +849,11 @@ impl EnemyNode {
         self.brain.rouse();
     }
 
+    /// Authority: somebody struck one of its shots (its key) out of the air.
+    pub fn shot_struck(&mut self, key: &str) {
+        champion::struck(&mut self.brain, key);
+    }
+
     /// Drains the brain's pending events (hits can cause cues: stagger, phase change).
     pub fn take_events(&mut self) -> Vec<BrainEvent> {
         std::mem::take(&mut self.brain.events)
@@ -953,6 +964,8 @@ impl EnemyNode {
             wounded: around.wounded,
             allies: around.allies,
             footing: around.footing,
+            hazards: around.hazards,
+            water: around.water,
         };
         let drive = self.brain.tick(&sense);
         out.events = std::mem::take(&mut self.brain.events);
@@ -1225,7 +1238,10 @@ impl EnemyNode {
         self.dead_t = if alive { 0.0 } else { self.dead_t + dt };
         // The death row plays out under the death burst (a boss lies there a moment longer);
         // nothing touches the body any more: only the picture stays.
+        // (A rare foe that got away leaves no body.)
+        let gone = rare::gone(&self.brain);
         self.seen_alive |= alive && (!self.puppet_mode || !self.interp.is_empty());
+        self.seen_alive &= !gone;
         // (when it starts to fade, when it is gone)
         let (death_fade, death_end) = self
             .sprite
@@ -1338,11 +1354,20 @@ impl EnemyNode {
             b.set_visible(false);
         }
         if let Some(v) = &mut self.visual {
-            v.set_visible(alive || death_shown);
+            v.set_visible(alive && !gone || death_shown);
             let faded = ((self.dead_t - death_fade) / BOSS_DEATH_FADE).clamp(0.0, 1.0);
             v.set_modulate(Color::from_rgba(1.0, 1.0, 1.0, 1.0 - faded));
-            v.set_scale(Vector2::new(facing * sx * scale, sy * scale));
-            v.set_position(Vector2::new(shake, 0.0));
+            let p = champion::posture(&self.brain);
+            let side = if p.side == 0 { facing } else { p.side.into() };
+            // (Head down on the ceiling: turned over within its hurtbox.)
+            let (flip, up) = if p.turned {
+                (-1.0, -self.brain.size().y)
+            } else {
+                (1.0, 0.0)
+            };
+            v.set_scale(Vector2::new(side * sx * scale, sy * scale * flip));
+            v.set_position(Vector2::new(shake, up));
+            v.set_rotation(p.tilt);
         }
         if let Some(w) = &mut self.warn {
             w.sprite.set_visible(telegraph);
@@ -1563,6 +1588,9 @@ impl EnemyNode {
                 telegraph_look::look(Tell::Windup(1.0), 0.0, options).color
             };
             fx.update(&f, color, self.sprite.as_mut());
+        }
+        if let Some(fx) = &mut self.rare_fx {
+            fx.update(&self.brain, dt);
         }
         if let Some(r) = &mut self.rim {
             r.sprite.set_visible(look.is_some());

@@ -15,16 +15,15 @@
 
 pub mod own;
 
-mod own_deep;
+pub mod own_deep;
 pub mod own_early;
-mod own_middle;
+pub mod own_middle;
 
 use super::super::math::{Rect, V2, approach};
 use super::defs::{MiniParams, MoveDef, Own, Pattern};
-use super::pose::Clip;
 use super::{
-    Archetype, AttackId, BrainEvent, Cue, Drive, EnemyBrain, EnemyDef, Mode, Sense, projectile_def,
-    projectile_id, rouse::GRAVITY,
+    Archetype, AttackId, BrainEvent, Cue, Drive, EnemyBrain, EnemyDef, Mode, Sense, pose::Clip,
+    projectile_def, projectile_id, rouse::GRAVITY,
 };
 use crate::logic::projectile::lob_velocity;
 
@@ -627,11 +626,30 @@ pub(super) fn rings_off(b: &EnemyBrain, knock: V2) -> bool {
 
 /// Open to blows right now (drawn in gold, extra damage).
 pub(super) fn open(b: &EnemyBrain) -> bool {
-    is(b) && b.phase > 0 && (matches!(b.mode, Mode::Recover | Mode::Stunned) || own::open(b))
+    is(b)
+        && b.phase > 0
+        && (matches!(b.mode, Mode::Recover | Mode::Stunned) && !own::shut(b) || own::open(b))
 }
 
 pub(super) fn untouchable(b: &EnemyBrain) -> bool {
     is(b) && own::untouchable(b)
+}
+
+/// How big it is right now (the Held Breath swells).
+pub fn scale(b: &EnemyBrain) -> f32 {
+    if is(b) { own::scale(b) } else { 1.0 }
+}
+
+/// Authority: somebody struck one of its shots (its key) out of the air.
+pub fn struck(b: &mut EnemyBrain, shot: &str) {
+    if engaged(b) {
+        own::struck(b, shot);
+    }
+}
+
+/// How its current row plays.
+pub(super) fn clip(b: &EnemyBrain) -> Clip {
+    own::clip(b).unwrap_or_default()
 }
 
 /// Damage of touching its body now: only as it leaps, rushes or plunges.
@@ -741,6 +759,25 @@ pub(super) fn windup_row(def: &EnemyDef, attack: AttackId) -> &'static str {
     m.map_or("a_windup", |m| rows(&m.anim).0)
 }
 
+/// How its body is drawn beyond the sheet.
+#[derive(Debug, Clone, Copy, PartialEq, Default)]
+pub struct Posture {
+    /// Head down, on the ceiling.
+    pub turned: bool,
+    /// Tilted about its feet by this much (radians, to the right).
+    pub tilt: f32,
+    /// Drawn facing this way whatever way it faces (0: as it faces).
+    pub side: i8,
+}
+
+pub fn posture(b: &EnemyBrain) -> Posture {
+    if is(b) && b.alive() && b.phase > 0 {
+        own::posture(b)
+    } else {
+        Posture::default()
+    }
+}
+
 pub(super) fn sprite_anim(b: &EnemyBrain, moving: bool) -> &'static str {
     if b.phase == 0 {
         return if moving { "walk" } else { "rest" };
@@ -757,16 +794,14 @@ pub(super) fn sprite_anim(b: &EnemyBrain, moving: bool) -> &'static str {
     }
 }
 
-/// Which frames of the row its live move shows.
-pub(super) fn clip(b: &EnemyBrain) -> Clip {
-    match current(b) {
-        Some(m) if m.pattern == Pattern::Own => own::clip(b, m),
-        _ => Clip::Row,
-    }
-}
-
 #[cfg(test)]
 mod tests;
 
 #[cfg(test)]
 mod tests_early;
+
+#[cfg(test)]
+mod tests_deep;
+
+#[cfg(test)]
+mod tests_middle;

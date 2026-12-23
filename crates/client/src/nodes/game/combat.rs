@@ -497,7 +497,12 @@ impl Game {
                 e.flash();
                 e.freeze(stop);
             }
-            audio::play(ev::HIT);
+            // (Iron, plumage, a hand in the way: hardly anything gets through.)
+            let rings = s
+                .enemies
+                .get(&eid)
+                .is_some_and(|e| e.bind().brain().worth(100, knock) <= 30);
+            audio::play(if rings { ev::CLANK } else { ev::HIT });
             if dir == AttackDir::Down {
                 audio::play(ev::POGO);
             }
@@ -506,15 +511,20 @@ impl Game {
             s.combat.camera.bind_mut().add_trauma(trauma);
             // (With Kindred Strike's bonus, as the hit will land.)
             let shown = self.coop_kindred_preview(s, eid, damage);
-            // (Tied to a splicer: the full damage is sent, the authority takes off the same.)
+            // (Tied to a splicer, a mini-boss's shell: the full damage is sent, the authority takes
+            // off the same.)
             let shown = s
                 .enemies
                 .get(&eid)
-                .map_or(shown, |e| e.bind().brain().tied_damage(shown));
+                .map_or(shown, |e| e.bind().brain().worth(shown, knock));
             let class = self.weapon_class();
             {
                 let mut fx = s.combat.fx.bind_mut();
-                fx.weapon_hit(center, knock, crit, class);
+                if rings {
+                    fx.clank(center, knock);
+                } else {
+                    fx.weapon_hit(center, knock, crit, class);
+                }
                 fx.damage_number(
                     center - V2::new(0.0, 10.0),
                     shown,
@@ -900,6 +910,11 @@ impl Game {
                 gates: &gates,
                 span: (TILE, level.pixel_size().x - TILE),
             };
+            let hazards = if s.enemies.values().any(|e| e.bind().brain().def.is_rare()) {
+                crate::logic::enemy_ai::rare::spikes(s.zone.zone())
+            } else {
+                Vec::new()
+            };
             let mut ticks = Vec::new();
             // A sealed boss arena: enemies inside it don't see players outside the gate (a
             // player who fell and respawned at the shrine outside). Otherwise a solo wipe never
@@ -972,11 +987,17 @@ impl Game {
                 } else {
                     Vec::new()
                 };
+                let own = e.bind().brain().def.own();
+                let water = (own == crate::logic::enemy_ai::defs::Own::Tide)
+                    .then(|| s.zone.props.as_ref()?.tide_at(feet, s.zone.clock))
+                    .flatten();
                 let around = Around {
                     partner,
                     wounded,
                     allies: &allies,
                     footing: looks.then_some(footing),
+                    hazards: &hazards,
+                    water,
                 };
                 // Chill slows everything the enemy does (haste quickens it).
                 let t = e.bind_mut().simulate(dt * speed, aim, air, &around, n);

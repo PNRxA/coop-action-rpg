@@ -148,6 +148,7 @@ impl Game {
                 }
                 BrainEvent::Summon { count } => self.enc_summon(s, id, count),
                 BrainEvent::Heal { range, pct } => Self::enc_heal(s, id, range, pct),
+                BrainEvent::Call { range } => Self::enc_call(s, id, range),
                 BrainEvent::Respawned => {}
             }
         }
@@ -293,6 +294,22 @@ impl Game {
             }
         }
         godot_print!("[enemies] chord e={} mended {n} foe(s) for {total}", by.0);
+    }
+
+    /// A rare foe calls (authority): every living ordinary foe within `range` comes.
+    fn enc_call(s: &mut Session, by: EntityId, range: f32) {
+        let Some(at) = s.enemies.get(&by).map(|e| e.bind().feet()) else {
+            return;
+        };
+        let mut n = 0;
+        for e in s.enemies.values_mut() {
+            let mut e = e.bind_mut();
+            if e.alive() && e.brain().is_ordinary() && (e.feet() - at).length() <= range {
+                e.rouse();
+                n += 1;
+            }
+        }
+        godot_print!("[enemies] e={} calls: {n} foe(s) come", by.0);
     }
 
     /// Cosmetic cues of attacks going live, derived on every client from the replicated state:
@@ -644,6 +661,10 @@ impl Game {
                 );
             }
             GameEvent::ProjectileGone { by, seq, struck } => {
+                let of = s.enc.shots.get(&(by, seq)).map(|x| (x.owner, x.p.kind));
+                if let Some((owner, kind)) = of.filter(|_| struck) {
+                    Self::minis_shot_struck(s, owner, kind);
+                }
                 if let Some(at) = s.enc.shots.remove(&(by, seq))
                     && struck
                 {
@@ -728,6 +749,7 @@ impl Game {
         };
         let (pos, owner, kind) = (shot.p.pos, shot.owner, shot.p.kind);
         s.enc.shots.remove(&key);
+        Self::minis_shot_struck(s, owner, kind);
         s.send(ClientMsg::Event(GameEvent::ProjectileGone {
             by: key.0,
             seq: key.1,
@@ -793,9 +815,13 @@ impl Game {
         let Some(key) = s.enc.shots.key_for(eid) else {
             return false;
         };
+        let of = s.enc.shots.get(&key).map(|x| (x.owner, x.p.kind));
         let Some(pos) = s.enc.shots.remove(&key) else {
             return false;
         };
+        if let Some((owner, kind)) = of {
+            Self::minis_shot_struck(s, owner, kind);
+        }
         s.send(ClientMsg::Event(GameEvent::ProjectileGone {
             by: key.0,
             seq: key.1,
