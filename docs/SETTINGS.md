@@ -73,7 +73,7 @@ first-time hints (see [UI.md](UI.md)).
 | Hide my IP address (`hide_address`) | Off / On | Everything goes through the online server, when hosting and when joining with a code. Slower. Not there without an online server. |
 | Online server (`server`) | text | Empty: the one the build was given. `off`: none, then hosting online and joining with a code are not offered. `LILYPAD_SERVER` in the environment comes first. |
 
-In the host's window: friends at most (`seats`, 7, 1 to 31) and whether the code is shown (`hide_code`). Not options: `address_explained`, `goods_told`. The rows are on the
+In the host's window: friends at most (`seats`, 7, 1 to 31) and whether the code is shown (`hide_code`). Not options: `address_explained`, `goods_told`, `servers` (codes of dedicated servers with the servers' keys, to notice another one; the last 50). The rows are on the
 Gameplay page and not in the table of the Access page, for they are not about access. Smoke stages `relayed`, `online-unset`.
 
 **Developer tools** (`dev.tools`, On / Off, default On): the developer menu (F1) and console (~),

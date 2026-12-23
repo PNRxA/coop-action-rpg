@@ -282,6 +282,9 @@ LILYPAD_SERVER=lily.example.net:5459/KEY target/release/coop-server
   a new code. Whoever has it can pass for your server, so keep it to yourself. **Never use one file for two
   servers at once**; if you copy the folder to run a second server, delete `lilypad.key` in the copy. With `--no-store`, or if the
   folder can't be used, there is a new code at every start, unless you name a file.
+- **Is it your server?** A friend's game remembers your server's key with the code, and asks before it says anything to another one
+  under the same code. If you lost the key file, tell your friends the new code. The first time it can't tell, and a world's password goes to
+  whoever answers to the code, so don't use one that opens anything else.
 - **Addresses**: friends connect to your machine directly where the networks allow it. So who has the code can learn its internet
   address and those of all its network connections (home network, VPN), and the server learns theirs. The Lilypad server sees who
   plays when, not what.

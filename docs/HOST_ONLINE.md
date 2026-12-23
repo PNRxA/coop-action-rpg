@@ -29,6 +29,7 @@ What players read about it: [PLAYING.md](PLAYING.md#play-with-friends). In texts
 | `crates/server/src/lib.rs`, `guests.rs` | `serve_entrances`: several doors on one hub, only one world, seats, removal, all of it steered in process (`Control`), never by a message from the net |
 | `crates/client/src/host.rs` | Our server on a thread of its own: start, stop, the world's folder |
 | `crates/client/src/tunnel.rs` | The only file that names Lilypad |
+| `crates/client/src/hosting.rs` | What has to happen in a certain order: removing somebody, stopping, quitting. Without Godot, so the tests go through the same functions as the game |
 | `logic/online.rs` | Address, codes, targets, states and failures, and what they read like |
 | `logic/online_page.rs` | The words of the screens |
 | `nodes/game/online.rs` | Keeps server and tunnels for the running game and ends them in the right order |
@@ -38,6 +39,15 @@ What players read about it: [PLAYING.md](PLAYING.md#play-with-friends). In texts
 
 **Two doors, one hub.** The host's own client uses one listener, Lilypad the other. The guest door
 has rules of its own: the session's key in the login proof, limits per guest (4 connections, 64 in all), no `/health`.
+
+**The own door is for this very game.** Any program on the computer can find its port, so it takes nobody who doesn't name a secret of 32 random
+bytes, made at every start and handed over in the process (`Hosted::own_way`, `Binding::OWN_GAME`; it is never shown, saved or logged). Without a player key
+nobody gets in either, and it tells nobody the world's code. It has 8 places, and nobody is dropped for being silent: on Windows the clock
+goes on while the computer sleeps. The developers' `bots` get the secret in an environment variable (`COOP_OWN_DOOR`), never on their command line.
+
+**No door is for web pages.** A page in any browser may connect to ports of its own computer: to both doors at the host's, and at a guest's to the
+port their tunnel begins at. A browser always sends the header `Origin` with that, and our game never does. So both doors, and the one for codes of a dedicated
+server, refuse every request that has one (403) before a word is said (`Entrance::web`). Ordinary servers don't care, as ever.
 
 **One hosted world, one folder**: `user://hosted_worlds[_<profile>]/1/`, an ordinary data folder
 ([WORLD_STORE.md](WORLD_STORE.md#files)). Never the default folder of `coop-server`: there a guest could walk
@@ -50,7 +60,7 @@ refusal, and nothing is made.
 
 1. **What the player is connected to is signed**: the binding is the tunnel's host key, 32 bytes, which TLS has proven to the guest (`Joining::host_id()`; `Binding::TUNNEL_HOST_KEY`). The guest door
    accepts only the `Hosting::host_id()` of the moment, asked anew for every connection (a new one after every `lily.host`, the same after `new_code()`), and nobody while there is none. A dishonest host's guests then sign for that host only, those inside
-   reconnect after a new code, and not even whoever runs the Lilypad server can stand in between. The normal door takes connections without a binding only. No `host_id` for a game joined by code: do not say `Hello` at all.
+   reconnect after a new code, and not even whoever runs the Lilypad server can stand in between. The own door wants its secret, and a server's normal port takes connections without a binding only. No `host_id` for a game joined by code: do not say `Hello` at all.
 
    Compared with the scheme in Lilypad's guide (section 6: the player signs purpose, protocol, challenge, save id and host key), ours signs the same things and more: the whole `Hello` as sent, with the character and the password, and one-time keys of both sides, from
    which every later message gets a check code. The server and the world sign as well, which the guide has as an extra. So ours stays. Their required tests 5 to 8 are taken over.
@@ -93,9 +103,14 @@ commands* is there only for a host who has the developer tools on. Going online 
 
 | Choice | What happens |
 | --- | --- |
-| *Remove and change the code* | `new_code()`, then our server closes their connection and tells them why, then `kick(id)`: nobody comes in with the old code from the first moment. Those inside play on |
+| *Remove and change the code* | `new_code()`, then every tunnel without a player at that moment is cut, then our server closes their connection and tells them why, then `kick(id)`: nobody comes in with the old code from the first moment, nor through a second tunnel that was held ready. Those inside play on |
 | *Remove* | The same without the new code: they can come back with the old one (but not with the same key while this world is hosted) |
 
+- The question may stand open for a while. So the player is looked for by their key (`Control::ban`): whoever has come back over another connection
+  since is removed there, and the key of one who has left is refused all the same. The window says if nobody was there any more.
+- A friend who was just on the way in when the code changed loses the tunnel too, and reads "Ada has changed the code just now, before you were in. Ask for the
+  new one.", not that they were removed.
+- Who holds a second tunnel *with a player in it*, under another key, is another player for us: they have a row of their own.
 - That key lock is only a courtesy: anybody can make a new key. The new code is what keeps somebody out.
 - The online server has to be Lilypad 0.1.1 or later for a new code. On `ServerTooOld`, or if it is away or refuses, the window says so and
   points to *Close to new guests*.
@@ -118,6 +133,8 @@ address only "dropped in", as before). The first time the chest or the market of
 | Host silent for 3 s | "No answer from Ada's computer...": a warning in the feed, and in the HUD's corner until it speaks or the tunnel ends |
 | Host stops or quits | "Ada has closed the world. You play on alone." The pause menu has *Join again*, with the same code |
 | Host's program dies | The same after up to 30 s |
+| Code changed on the way in | "Ada has changed the code just now, before you were in. Ask for the new one." |
+| A dedicated server's code leads to another server than before | "This code led to another server before...": *Join* once more goes on |
 | Removed | "Ada has removed you from this world. You play on alone.", without *Join again* |
 | Folder in use (second game of the same profile) | "This world is already open in another window." |
 | The server thread ends by itself | The host plays on alone, is told, and the pause menu has *Host again* |
@@ -202,7 +219,10 @@ relayed ones are lost after 30 s, and nobody new gets in; when it is back the ol
 | Who | |
 | --- | --- |
 | **Friends in the game** | Host and guest learn each other's internet address and **those of all network connections of the computer** (home network, VPN), however the game travels; the host's go to anybody who has had the code, from the moment they knock. Guests do not learn each other's. *Hide my IP address* keeps back one's own. Name, look, level as in every world |
-| **The Lilypad server** | Both internet addresses, the game's name and version, codes, who plays with whom, when and how much. Passing on, it sees no content. But whoever *runs* it could pose as host to the guest and as guest to the host, and then read and change everything, passwords included: the code is all the library checks, and the server knows it. With the host key in our login (above) that ends for everybody who joins with a player key |
+| **The Lilypad server** | Both internet addresses, the game's name and version, codes, who plays with whom, when and how much. Passing on, it sees no content. But whoever *runs* it could pose as host to the guest and as guest to the host, and then read and change everything, passwords included: the code is all the library checks, and the server knows it. With the host key in our login (above) nobody can stand *in between* any more, for everybody who joins with a player key. They can still *be* the other end: see below |
+| **Whoever answers to a code** | Gets what is said to a server there: name, look, the key for that world, and **a password typed with the code** (`code#password`), in the clear for them. A code says nothing about who that is; whoever runs the Lilypad server can answer to any code themselves, posing as your friend's dedicated server. So the game remembers the key of every server with worlds of its own that it joined by a code (`online.servers`) and asks before it says anything to another one under the same code. The first time there is nothing to compare: use a password for that world only. (Worlds hosted from inside the game have a new code and key each time and need no password) |
+| **Programs on the host's computer** | Find the own door's port but not its secret, and at the guest door they are nobody's guest: refused at both. A program that can read the game's memory or files can do whatever the host can. One that holds all 8 places of the own door can keep the host from reconnecting |
+| **Web pages**, open at the host's or a guest's | Can't connect at all (`Origin`, above) |
 | **The router** | Is asked for a port by UPnP / NAT-PMP |
 | **A stranger** | Codes have 40 bits and come from a keyed hash; tries are limited per address and in all. Finding any one of 100 open games takes years |
 | **A hostile guest** | Reaches the guest door only. Can take every free place (one computer can be many guests, tested), spoil the world's chest, levers and foes, and be removed, for good with a new code. Any header they send (`X-Forwarded-For`) is worth nothing: our server reads none, and must never do so on this door. Limits above |
@@ -211,8 +231,8 @@ relayed ones are lost after 30 s, and nobody new gets in; when it is back the ol
 ## Tests
 
 - **Rust, with a real Lilypad server in the process** (`crates/client/tests/online.rs`, `crates/server/tests/hosted.rs`): founder, passwords, other
-  worlds, limits, seats, removal, signatures for another host's key, somebody in between, a server that says it can't give out codes, quick stops.
-- **Unit**: `logic/online.rs`, `logic/online_page.rs`, `tunnel.rs`, `host.rs`.
+  worlds, limits, seats, removal, web pages, the own door's secret, signatures for another host's key, somebody in between, a server that says it can't give out codes, quick stops.
+- **Unit**: `logic/online.rs`, `logic/online_page.rs`, `tunnel.rs`, `host.rs`, `crates/server/src/guests.rs`.
 - **Smoke** (real clients, `examples/lily_server.rs` on 127.0.0.1): `host-online`, `join-code-fails`, `online-unset` on every push; `remove-guest`,
   `host-quits`, `relayed`, `lily-away`, `lily-hangs`, `full-party`, `host-retry` (can't be saved, a wrong key put right, more friends) and `code-many-worlds` in the full suite. `scripts/smoke.sh --list` says what each covers. Clients hand on the code by
   `--host-code-file=` and `--join-code-file=` ([DEVELOPMENT.md](DEVELOPMENT.md#launch-flags)).

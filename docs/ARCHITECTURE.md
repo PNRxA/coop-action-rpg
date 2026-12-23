@@ -42,13 +42,19 @@
 `serve_entrances(Serving { entrances, limits, store, only, control }, shutdown)` puts any number of listeners
 on the same worlds; every other `serve_*` is this with one. An `Entrance` has rules of its own:
 
-| | By address (`Entrance::by_address`) | For guests of a hosted world (`guests: true`) |
-| --- | --- | --- |
-| `way`: the `Binding` a `Hello` must name, asked for each | none | the tunnel's host key of the moment; `None`: nobody comes in (`Rejected(WrongWay)`) |
-| `who`: the address a connection counts for | the peer's, if it is public | what the tunnel knows about the peer |
-| Connections | `Limits::{max_connections, connections_per_address}`, shared by all such entrances | 64 in all, 4 for each `who`, apart from the others (`limits::{GUESTS, PER_GUEST}`) |
-| Plain HTTP | `/health`, 426 for the rest | closed without an answer |
-| Seats, removal, developer lines | no such rules | by `Control` |
+| | By address (`Entrance::by_address`) | For guests of a hosted world (`guests: true`) | For the game the server runs in (`Entrance::own`) |
+| --- | --- | --- | --- |
+| `way`: the `Binding` a `Hello` must name, asked for each | none | the tunnel's host key of the moment; `None`: nobody comes in (`Rejected(WrongWay)`) | a secret made for this start (`OWN_GAME`) |
+| `who`: the address a connection counts for | the peer's, if it is public | what the tunnel knows about the peer | not counted |
+| Connections | `Limits::{max_connections, connections_per_address}`, shared by all such entrances | 64 in all, 4 for each `who`, apart from the others (`limits::{GUESTS, PER_GUEST}`) | 8 of its own (`limits::OWN`) |
+| Without a player key | yes | yes | refused |
+| `WhichWorld` | answered | answered | refused |
+| `web`: requests with an `Origin` header, which only browsers send | yes | refused (403) | refused (403) |
+| Plain HTTP | `/health`, 426 for the rest | closed without an answer | closed without an answer |
+| Dropped when silent | `Limits::silence` | `Limits::silence` | never (a computer that slept) |
+| Seats, removal, developer lines | no such rules | by `Control` | no such rules |
+
+The entrance for join codes of a dedicated server is one by address with the tunnel's `way` and `who`, and without `web`.
 
 - **`only: Some(OnlyWorld)`**: the server has this one world. Any other code gets `Rejected(NotJoined)` at every
   entrance, before the proof is asked for and before anything is looked up, so the answer tells nothing.
@@ -58,7 +64,7 @@ on the same worlds; every other `serve_*` is this with one. An `Entrance` has ru
   who is in. `set_seats(n)` counts guests by key: the same key coming back always gets in and its older connection is
   closed, whichever character it is; everybody without a key has a seat of their own; one too many gets `Rejected(ServerFull)`.
   `remove(id)` says `Rejected(Removed)` (in the session, so with a tag), closes, and refuses that key until the
-  server ends. `allow_dev(true)` passes on `GameEvent::Dev` of guests, which is dropped otherwise.
+  server ends. `ban(id)` does so for whoever came as `id`, also if they have left or are back under another id. `allow_dev(true)` passes on `GameEvent::Dev` of guests, which is dropped otherwise.
 - On `shutdown` a guest who doesn't read has a second to hear the goodbye, others 4; then the worlds are written.
 
 #### Hosting online and joining with a code, in the client
@@ -69,6 +75,7 @@ What it is for and how it looks to players: [HOST_ONLINE.md](HOST_ONLINE.md).
 | --- | --- |
 | `host.rs` | `Hosted`: our server on a thread of its own with both entrances, the world's random code (`hosted.json` in the folder; if the file is lost, the world in the folder is taken) |
 | `tunnel.rs` | The only file that names Lilypad: `Tunnels` (one per program), `Hosting`, `Joining`, and the `Doorkeeper`, which the guest entrance asks for `way` and `who` |
+| `hosting.rs` | Removing somebody, stopping and quitting in the right order, for `nodes/game/online.rs` and the tests |
 | `logic/online.rs` | Address lookup, reading a code, `Target` (own world, address, code), and the words for every state |
 | `net.rs` | `NetClient::connect_by_code`: `WhichWorld`, then the `Hello` for that world on the same connection. It also pings once a second, so that a silent host is told from a quiet world (`unheard`) |
 | `nodes/game/online.rs`, `joining.rs` | When what starts and ends |
@@ -81,7 +88,7 @@ What it is for and how it looks to players: [HOST_ONLINE.md](HOST_ONLINE.md).
   Reconnect takes the same tunnel again. After the end of the tunnel it is *Join again*, from the start.
 - **Without a host key nothing is said**: `Joining::way_in` gives the address only together with the binding.
 - **Logs**: a code or a tunnel's address is in no log. `Target` prints without them, a feed line with a code goes through
-  `Hud::private_message`, and the reasons `net.rs` gives name "the friend's game".
+  `Hud::private_message`, and the reasons `net.rs` gives name "the friend's game" or "our own server".
 
 ### Two delivery classes on one socket
 

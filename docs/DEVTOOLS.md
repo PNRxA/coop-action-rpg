@@ -182,7 +182,8 @@ crashes they notice (their standard input closes) and leave, as they do 5 s afte
 server, or after two hours. Their settings, saves and logs are in `devbots/` of the user folder,
 apart from yours, and are deleted with them. A bot takes about 10 % of a core (debug build).
 
-Bots need a server. Solo, `bots` prints the command lines to start one and the bots by hand;
+Bots need a server. In a world you host for friends they come in by your own door, as you do (what opens it is in their environment,
+`COOP_OWN_DOOR`). Solo, `bots` prints the command lines to start one and the bots by hand;
 `serve [port]` starts `coop-server` on this computer and joins it, if the program is next to the
 game (or in a folder `server` there), or built in `target/`. It stops when you quit; after a crash
 it stays, and the next `serve` joins it.

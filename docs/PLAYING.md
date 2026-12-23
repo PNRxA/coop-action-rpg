@@ -40,7 +40,7 @@ No server, no router settings. (Builds of the release page can do this; without 
 
 **Who sees your IP address**: host and guests can see each other's, and the addresses in their home networks, because the computers talk to each other directly where they can. The game asks before the first time;
 **Settings -> Gameplay -> Hide my IP address** sends everything through the online server instead, which is slower. **Whoever has the code can come in**, so give it to friends
-only. *Remove and change the code* keeps somebody out.
+only. *Remove and change the code* keeps somebody out. If a server's code leads to another server than last time, the game says so before it joins: ask its owner.
 
 If the connection to the host is lost, you play on alone; the pause menu has *Join again* or *Reconnect*.
 

@@ -53,8 +53,8 @@ With `--no-store` nothing is: a world is gone when its last player leaves.
   out. The handshake is specified, for whoever wants to check it, at the top of
   `crates/protocol/src/secure.rs`. So what a host learns about its visitors opens nothing anywhere
   else, not even while they are with it. The server stores only a hash of the public half.
-- `Identity::binding` says by which way the player came: by address, or through a tunnel that ends at
-  the host with a certain key. An entrance takes only the way it is for
+- `Identity::binding` says by which way the player came: by address, through a tunnel that ends at
+  the host with a certain key, or from the very game the server runs in, by a secret. An entrance takes only the way it is for
   ([ARCHITECTURE.md](ARCHITECTURE.md#entrances)).
 - The founder is the first player with a key, except on a server for one world (`OnlyWorld`): there it is
   the host, named when the world is made, whoever comes first. A password in a `Hello` sets nothing there; the host does so
