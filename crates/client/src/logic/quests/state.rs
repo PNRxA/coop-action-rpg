@@ -136,6 +136,13 @@ pub enum QuestEvent {
         allies: bool,
         done: bool,
     },
+    /// Played an instrument; `near` as for an emote.
+    Music {
+        what: super::data::MusicDeed,
+        tune: String,
+        near: Vec<String>,
+        count: u32,
+    },
     /// Beat a mini-boss (`first`: this character's first win over it), with a `Kill` of its own.
     MiniBeaten {
         key: String,
@@ -935,6 +942,20 @@ fn match_event(o: &Objective, ev: &QuestEvent, w: &dyn QuestWorld) -> u32 {
                 done,
             },
         ) => *done && kind.as_ref().is_none_or(|x| x == k) && (!*with_ally || *allies),
+        (
+            ObjKind::Music { what, tune, near },
+            QuestEvent::Music {
+                what: w2,
+                tune: t,
+                near: n,
+                count,
+            },
+        ) => {
+            let ok = what == w2
+                && tune.as_ref().is_none_or(|x| x == t)
+                && near.as_ref().is_none_or(|x| n.contains(x));
+            return if ok { *count } else { 0 };
+        }
         _ => false,
     };
     u32::from(hit)

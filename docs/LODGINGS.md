@@ -23,8 +23,8 @@ Code: rules `crates/client/src/logic/lodging/` (pure, unit-tested: `catalog.rs`,
   works too: you knock on arrival and are sent back to Lanternrest if the door says no.
 - **In the room**: the door by the entrance leads back to Lanternrest; the **ledger** next to it
   is the owner's control panel (and the visitors' guest book). Pieces with a function answer Up:
-  seats and beds (sit), the mirror (the dressing room), the mannequin, racks, the music box and
-  the keeper's chest. The **trophy board** on the west wall answers Up with every plaque's text.
+  seats and beds (sit), the mirror (the dressing room), the mannequin, racks, the music box,
+  the keeper's chest and instruments on their stands. The **trophy board** on the west wall answers Up with every plaque's text.
 - **The ledger (owner)**: *Decorate* (edit mode), *Walls*, *Floor*, *Lighting* (cycle the six
   wall styles, six floor styles and four moods: Lanternlight, Moonlit, Bright Morning, Candle
   Dusk), *Music box* (a tune for everyone in the room, once a music box stands in it), *Door*
@@ -33,7 +33,7 @@ Code: rules `crates/client/src/logic/lodging/` (pure, unit-tested: `catalog.rs`,
   ones with a gamepad), *Admire the room* (once a day), *Trophies*.
 - A visitor can also emote, inspect the owner and other visitors as anywhere, sit, read the
   trophies, look closer at racks (what they hold), save the mannequin's outfit to their
-  wishlist, and use the mirror.
+  wishlist, use the mirror, and play an instrument on its stand if they own one like it.
 
 ### Decorating (edit mode)
 
@@ -70,7 +70,7 @@ when the mouse moves (the camera follows the cursor, so a resting mouse never pu
   A room at the budget stays inside the performance budgets (perf scene `lodge-full`, below).
 - You can place as many of a piece as you own (up to 9 of each).
 
-## Furnishings (86)
+## Furnishings (92)
 
 | Source | Count | How |
 | --- | --- | --- |
@@ -82,8 +82,9 @@ when the mouse moves (the camera follows the cursor, so a resting mouse never pu
 | Bosses | 5 | the first victory over the Lantern Colossus, the Kilnwraith, the Soughmother, the Falselight, the Counterpoise |
 | World events | 3 | the first Lantern Vigil, Elite Hunt and Glowfall completed |
 | The Sounding | 3 | fathoms 5, 10 and 15 |
+| Your instruments | 6 | a stand for each instrument you own, as soon as you own it ([INSTRUMENTS.md](INSTRUMENTS.md)) |
 
-Earned pieces (quest, boss, event, depth) are granted by rule from the save every couple of
+Earned pieces (quest, boss, event, depth, instrument) are granted by rule from the save every couple of
 seconds, once each (`LodgingSave::claimed`), so a character from before lodgings gets what it
 already earned the first time it plays.
 
@@ -94,7 +95,8 @@ the gear or the stash, and a piece you sell or trade away simply disappears from
 the **mirror** opens the dressing room; the **companion bed** has your companion nap on it while
 you are home (it stops following you in the room); the **music box** plays the chosen tune for
 everyone in the room (six tracks; without a box the room plays Lanternrest's own theme); the
-**keeper's chest** opens your account stash.
+**keeper's chest** opens your account stash; an **instrument on its stand** takes that instrument
+out to play (Up; the owner, or a visitor who owns one too: others only get to look).
 
 **The stash chest is the existing account stash**, not new storage: the same slots Odile keeps,
 the same code path, owner only. There is no second store of items, so there is no new way to

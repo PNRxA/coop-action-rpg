@@ -69,7 +69,8 @@ don't add up, for neither knows of the other.
 
 A companion grows fond of you while it is out: kills 2, harvests 3, petting 3 (once in 3 minutes), a
 rest 6 (if at least three kills or harvests lie between it and the last), a new zone 10, a finished
-quest 12, a boss 25. Ten levels:
+quest 12, a boss 25. Playing it 16 notes on an instrument counts like a petting (and shares its three
+minutes). Ten levels:
 
 | Level | Bond in all | Brings |
 | --- | --- | --- |

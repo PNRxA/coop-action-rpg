@@ -103,6 +103,8 @@ pub(in crate::nodes::game) struct SocialSession {
     test: Option<SocialTest>,
     /// The developer tools' free camera has the keys: the character stands still.
     pub dev_hold: bool,
+    /// An instrument (or its book) has the keys (`game/music.rs`).
+    pub music_hold: bool,
     /// Last emote this player sent (tests).
     pub last_emote: Option<u8>,
 }
@@ -139,6 +141,7 @@ impl SocialSession {
             inspect: None,
             test,
             dev_hold: false,
+            music_hold: false,
             last_emote: None,
         }
     }
@@ -155,7 +158,7 @@ impl SocialSession {
     }
 
     pub fn captures_input(&self) -> bool {
-        self.wheel.is_some() || self.chat.is_some() || self.dev_hold
+        self.wheel.is_some() || self.chat.is_some() || self.dev_hold || self.music_hold
     }
 
     /// The inspect panel is open (the quest tracker and hint cards step aside for it).
@@ -165,7 +168,7 @@ impl SocialSession {
 
     /// Chat line or inspect panel open: other hotkeys (menus) stay off.
     pub fn blocks_hotkeys(&self) -> bool {
-        self.wheel.is_some() || self.chat.is_some() || self.inspect.is_some()
+        self.wheel.is_some() || self.chat.is_some() || self.inspect.is_some() || self.music_hold
     }
 
     /// Next profile tick re-sends (someone joined the zone / we entered one).
@@ -554,7 +557,11 @@ impl Game {
         caption.set_position(WHEEL_CENTER - Vector2::new(40.0, r + 12.0));
         caption.set_size(Vector2::new(80.0, 10.0));
         root.add_child(&caption);
-        let mut hint = outlined("aim + confirm, or 1-0", theme::COL_DIM);
+        let hint_text = format!(
+            "aim + confirm, or 1-0   {} instrument",
+            crate::nodes::prefs::key_label("use_potion")
+        );
+        let mut hint = outlined(&hint_text, theme::COL_DIM);
         hint.set_horizontal_alignment(godot::global::HorizontalAlignment::CENTER);
         hint.set_position(WHEEL_CENTER + Vector2::new(-70.0, WHEEL_R + 21.0));
         hint.set_size(Vector2::new(140.0, 10.0));
@@ -643,6 +650,13 @@ impl Game {
         let toggled = !w.held && input.is_action_just_pressed("emote");
         if input.is_action_just_pressed("ui_cancel") || input.is_action_just_pressed("menu") {
             s.social.close_wheel();
+            return None;
+        }
+        // (Every button of a gamepad is taken in play: the wheel is the way to an instrument.)
+        if input.is_action_just_pressed("use_potion") || input.is_action_just_pressed("instrument")
+        {
+            s.social.close_wheel();
+            s.music.ask = true;
             return None;
         }
         let pick = picked
@@ -997,6 +1011,7 @@ impl Game {
         let ui_now = self.menu_is_open()
             || s.quests.dialogue_open()
             || s.lodging.captures_input()
+            || s.music.captures_input() && s.social.chat.is_none()
             || s.zone.overlay_open()
             || s.coop.captures_input()
             // (An event's results panel only keeps its closing Enter from opening the chat.)

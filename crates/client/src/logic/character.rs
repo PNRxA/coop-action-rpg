@@ -131,6 +131,9 @@ pub struct Character {
     /// Lodgings: furnishings owned, the room's arrangement, the door, the guest book. A
     /// defaulted field within save v5 (older saves load with the starter room).
     pub lodging: crate::logic::lodging::LodgingSave,
+    /// Instruments, sheets and tunes (`logic/music`). A defaulted field within save v5 (older
+    /// saves load with none).
+    pub music: crate::logic::music::MusicSave,
     /// Mini-bosses this character has beaten (kind key: how often; the first win brings the reward)
     /// and met (struck, or seen fighting: they are on the map). Defaulted fields within save v5
     /// (older saves load with none).
@@ -184,6 +187,7 @@ impl Character {
             hints: crate::logic::hints::HintSave::default(),
             trials: crate::logic::trials::TrialSave::default(),
             lodging: crate::logic::lodging::LodgingSave::default(),
+            music: crate::logic::music::MusicSave::default(),
             minis_beaten: BTreeMap::new(),
             minis_met: BTreeSet::new(),
             minis_owed: Vec::new(),

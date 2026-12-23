@@ -25,6 +25,10 @@ pub mod lighting;
 pub mod loot_visuals;
 pub mod mini_fx;
 pub mod monkey;
+pub mod music_fx;
+pub mod music_hud;
+pub mod music_input;
+pub mod music_voices;
 pub mod nameplate;
 pub mod notices;
 pub mod perf;
@@ -76,6 +80,21 @@ pub(crate) fn rect_points(r: [f32; 4]) -> PackedVector2Array {
     ]
     .into_iter()
     .collect()
+}
+
+/// Was this user argument given on the command line?
+pub(crate) fn arg_given(name: &str) -> bool {
+    arg_value(name).is_some()
+}
+
+/// The value of `--name=value` (empty for a bare `--name`).
+pub(crate) fn arg_value(name: &str) -> Option<String> {
+    let args = godot::classes::Os::singleton().get_cmdline_user_args();
+    args.as_slice().iter().find_map(|a| {
+        let a = a.to_string();
+        let rest = a.strip_prefix(name)?;
+        (rest.is_empty() || rest.starts_with('=')).then(|| rest.trim_start_matches('=').to_owned())
+    })
 }
 
 /// Seconds since engine start (monotonic), for interpolation timestamps.

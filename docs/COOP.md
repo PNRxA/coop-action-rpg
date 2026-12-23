@@ -246,6 +246,11 @@ they edit, sign the guest book and admire it once a day (Kinship for both). The 
 open, party only (players who shared a zone with them this session) or closed. Details:
 [LODGINGS.md](LODGINGS.md).
 
+## Music (protocol v21)
+
+Players hear each other's instruments in time: a fixed quarter second late, or exactly a bar late to a
+beat the zone shares. Tunes can be recorded and given. [INSTRUMENTS.md](INSTRUMENTS.md#playing-together).
+
 ## Ranged weapons (protocol v18)
 
 `ShotLoosed` starts the same flight on every screen in the zone; only the shooter tests it against
