@@ -148,9 +148,9 @@ counts only if it took a believable time.
 **The connection.** A message of more than 16 MB ends it. When 256 MB wait because the game stands still,
 the client stops reading until it has caught up; nothing is dropped.
 
-What this leaves: another player who runs a zone can still make its own foes die again and again, and a
-friend's letter box can be filled with parcels nobody fetches (100, 20 from one sender) until the host
-clears it.
+What this leaves: another player who runs a zone can still make its own foes die again and again. Parcels
+in a letter box that can't be right go back to whoever sent them, or away if the sender can't get them, so
+they don't fill it.
 
 ### What players see
 

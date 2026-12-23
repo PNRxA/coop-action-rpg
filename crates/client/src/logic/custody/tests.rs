@@ -890,6 +890,33 @@ fn a_strange_parcel_is_not_fetched_and_holds_nothing_up() {
     assert_eq!(next_parcel(&c, &shelf[..1], false), Fetch::Strange);
 }
 
+#[test]
+fn a_strange_parcel_goes_back_once() {
+    let c = Character::new("Ann");
+    let (me, other) = (PublicId(1), PublicId(2));
+    let parcel = |id, from, item: &str| Held {
+        id,
+        from,
+        goods: Goods {
+            items: vec![item.to_owned()],
+            coins: 0,
+        },
+        ..Default::default()
+    };
+    let bad = r#"{"def":101,"count":9}"#;
+    let good = pack(&Item::new(RED_TONIC, 1)).unwrap();
+    let shelf = [
+        parcel(1, other, &good),
+        parcel(2, me, bad),
+        parcel(3, other, bad),
+        parcel(4, PublicId::NONE, bad),
+    ];
+    let mut tried = std::collections::BTreeSet::new();
+    assert_eq!(to_send_back(&c, &shelf, me, &tried), Some((3, other)));
+    tried.insert(3);
+    assert_eq!(to_send_back(&c, &shelf, me, &tried), None);
+}
+
 /// The way out has the same judge; the way home from one's own journal has none.
 #[test]
 fn what_nobody_would_take_is_not_sent() {

@@ -8,11 +8,11 @@
 //! - `s.store.shelves`: what lies in the places we look into (`ClientMsg::StoreLook`);
 //! - [`Game::store_answered`], [`Game::store_received`]: hooks by operation and by tag.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 use coop_protocol::{
     ClientMsg, Delivery, Goods, Held, Identity, Place, PlayerKey, PublicId, ServerMsg, StoreAnswer,
-    StoreInfo, StoreOp, StoreState, WorldPage, WorldPassword,
+    StoreInfo, StoreOp, StoreRefusal, StoreState, WorldPage, WorldPassword,
 };
 use godot::prelude::*;
 
@@ -47,6 +47,9 @@ pub(super) struct StoreSession {
     waiting: Vec<Delivery>,
     told_no_room: bool,
     told_strange: bool,
+    /// Parcels that can't be right and went back to their sender; those the sender can't get.
+    sent_back: BTreeSet<u64>,
+    unwanted: BTreeSet<u64>,
     again_t: f32,
     room_t: f32,
 }
@@ -274,6 +277,10 @@ impl Game {
                 return;
             }
             // Not taken and not confirmed: it stays at the server, whole.
+            Receive::Strange if s.store.unwanted.remove(&id) => {
+                s.send(ClientMsg::StoreConfirm { ids: vec![id] });
+                return;
+            }
             Receive::Strange => {
                 godot_print!(
                     "[store] delivery {id:016x} `{}` from {} can't be right: left there",
@@ -323,7 +330,7 @@ impl Game {
         if !std::mem::replace(&mut s.store.told_strange, true) {
             self.market_tell(
                 s,
-                "Something left for you here can't be real: it stays with the server".into(),
+                "Something left for you here can't be real: it goes back".into(),
             );
         }
     }
@@ -345,6 +352,18 @@ impl Game {
         }
         let shelf = s.store.shelves.get(&me).map_or(&[][..], Vec::as_slice);
         let behind = !s.store.waiting.is_empty();
+        if let Some((held, to)) =
+            custody::to_send_back(&self.character, shelf, s.store.who, &s.store.sent_back)
+        {
+            s.store.sent_back.insert(held);
+            let to = Place::Player(to);
+            let from = me.clone();
+            self.store_strange(s);
+            if let Err(e) = self.store_ask(s, &[], 0, StoreOp::Move { from, held, to }) {
+                godot_print!("[store] can't send a parcel back: {e}");
+            }
+            return;
+        }
         let held = match custody::next_parcel(&self.character, shelf, behind) {
             Fetch::Take(held) => held,
             Fetch::NoRoom => return self.store_no_room(s),
@@ -401,6 +420,19 @@ impl Game {
             }
             (StoreOp::Put { .. }, StoreAnswer::Refused(_)) => {
                 s.toast("The server had no place for it: it is back in your bag");
+            }
+            // The sender has no room for it, or isn't known any more. No game would take it (nor
+            // send it), so it goes.
+            (StoreOp::Move { from, held, .. }, StoreAnswer::Refused(why))
+                if *from == Place::Player(s.store.who)
+                    && *why != StoreRefusal::Gone
+                    && s.store.sent_back.contains(held) =>
+            {
+                s.store.unwanted.insert(*held);
+                let (from, held) = (from.clone(), *held);
+                if let Err(e) = self.store_ask(s, &[], 0, StoreOp::Take { from, held }) {
+                    godot_print!("[store] can't clear a parcel away: {e}");
+                }
             }
             (StoreOp::Take { from, .. }, StoreAnswer::Refused(_))
                 if *from != Place::Player(s.store.who) =>

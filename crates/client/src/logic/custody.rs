@@ -15,7 +15,9 @@
 //! So whenever this side dies, its save tells which side has the goods; the server's half of the
 //! bargain is that it carries out a request once and repeats a delivery until it is confirmed.
 
-use coop_protocol::{Delivery, Goods, Held, StoreAnswer, StoreInfo, StoreOp, StoreReq};
+use std::collections::BTreeSet;
+
+use coop_protocol::{Delivery, Goods, Held, PublicId, StoreAnswer, StoreInfo, StoreOp, StoreReq};
 use serde::{Deserialize, Serialize};
 
 use super::character::Character;
@@ -273,6 +275,28 @@ pub fn next_parcel(c: &Character, parcels: &[Held], behind: bool) -> Fetch {
     } else {
         Fetch::Nothing
     }
+}
+
+/// A parcel lying there for `me` that can't be right, and who gets it back: else a stranger's could
+/// fill the letter box for good. Each once (`tried`), so that two games can't play ball with it.
+pub fn to_send_back(
+    c: &Character,
+    parcels: &[Held],
+    me: PublicId,
+    tried: &BTreeSet<u64>,
+) -> Option<(u64, PublicId)> {
+    if c.coop.custody.open.len() >= MAX_OPEN {
+        return None;
+    }
+    parcels
+        .iter()
+        .find(|h| {
+            !h.from.is_none()
+                && h.from != me
+                && !tried.contains(&h.id)
+                && plausible::goods(&h.goods).is_none()
+        })
+        .map(|h| (h.id, h.from))
 }
 
 #[derive(Debug, Clone, PartialEq)]
