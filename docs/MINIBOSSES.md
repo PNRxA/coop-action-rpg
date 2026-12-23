@@ -194,7 +194,7 @@ each; *lost*: not beaten within 300 s, falls off the shelf and fresh starts incl
 Two players: Old Tollbar 39, Old Siphon 60, The Snuffer 108, Foreman Grist 62, Cantor Nine 44, The Salt Widow 58, Deadweight 40 s. Four: Old Tollbar 28, Foreman Grist 54, Cantor Nine 40, Deadweight 35 s.
 At high water the bot floats over Sluicejaw and hardly strikes it: how hard it is for a person is not known.
 Wheeze's wind sends a bow back down now and then.
-The focuses (one run each): wisplamp, spindle and censer win in 40 to 117 s; the Weathercock's lee side is hard on the wisplamp.
+The focuses (six mini-bosses, one run each, 240 s): 16 of 18 won, in 40 to 127 s; the wisplamp lost to the Weathercock and the censer to Deadweight.
 
 ## Sheets
 
