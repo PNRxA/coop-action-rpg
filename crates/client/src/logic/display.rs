@@ -398,7 +398,7 @@ const BAR_START: f32 = 512.0;
 
 /// Middle and top (at 100 %) of the prompt's box, `width` wide as laid out. Grown, its usual place
 /// is in front of whoever stands beside the player: it takes the first place that is free of
-/// `bodies` (rectangles of the view), and keeps the one it has (`now`, a top) while that is free.
+/// `bodies` (rectangles of the view), and keeps the one it has (`now`, a top; 0 for a new prompt) while that is free.
 /// At the bottom edge it stands between the feed and the quick bar, if it fits there and nothing
 /// else does (`low`; a boss's bar).
 pub fn prompt_spot(
@@ -598,7 +598,7 @@ mod tests {
         // The bottom edge, between the feed and the quick bar: not when it is too wide for that,
         // a boss's bar is there or somebody stands that low.
         assert_eq!(top(1.5, 110.0, &[me, beside], true, PROMPT_Y), PROMPT_LOW);
-        let (x, _) = prompt_spot(1.5, 110.0, &[], true, PROMPT_Y);
+        let (x, _) = prompt_spot(1.5, 110.0, &[], true, 0.0);
         let r = scaled((x - 55.0, 333.0, 110.0, 22.0), (320.0, 360.0), 1.5);
         assert!(
             r.0 >= FEED_END * 1.5 && r.0 + r.2 <= 640.0 - 128.0 * 1.5,

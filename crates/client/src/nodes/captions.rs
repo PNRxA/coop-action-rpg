@@ -20,7 +20,7 @@ thread_local! {
     static PLAYER: Cell<V2> = const { Cell::new(V2::new(0.0, 0.0)) };
 }
 
-/// Width of the caption column.
+/// Width of the caption column at first.
 const W: f32 = 260.0;
 /// Above the menus: in co-op the world goes on behind them.
 const LAYER: i32 = 101;
@@ -66,6 +66,12 @@ pub fn cue(event: &str, pos: Option<V2>) {
     if let Some((text, rank)) = logic::caption(event, super::prefs::captions_all(), seen) {
         push(text, pos, rank);
     }
+}
+
+/// A line of its own whenever captions are on: a sound that means something else here than its
+/// name says (played with `audio::play_untold`).
+pub fn always(what: &str, pos: Option<V2>, rank: Rank) {
+    push(what, pos, rank);
 }
 
 /// Something worth a line that is more than a sound's name (captions on All).
@@ -135,8 +141,12 @@ pub struct Captions {
     labels: Vec<Gd<Label>>,
     /// Where the strip is. It stays while its lines do, unless something comes there.
     at: Option<V2>,
-    /// Lines there is room for.
-    room: usize,
+    /// How far it had to give in ([`logic::FITS`]).
+    fit: usize,
+    /// Width of the column, of each line's text, and the frames until its height is right.
+    w: f32,
+    widths: [f32; MAX_LINES],
+    settle: u8,
     /// The other pieces on screen, looked up ten times a second while there are captions.
     taken: Vec<Rect>,
     taken_t: f32,
@@ -179,7 +189,10 @@ impl Captions {
             col,
             labels,
             at: None,
-            room: MAX_LINES,
+            fit: 0,
+            w: W,
+            widths: [0.0; MAX_LINES],
+            settle: 0,
             taken: Vec::new(),
             taken_t: 0.0,
         }
@@ -195,25 +208,39 @@ impl Captions {
         let any = QUEUE.with(|q| {
             let mut q = q.borrow_mut();
             q.tick(dt);
-            let shown = q.best(self.room);
+            let (widest, room) = logic::FITS[self.fit];
+            let shown = q.best(room);
+            let mut w: f32 = 0.0;
             for (i, l) in self.labels.iter_mut().enumerate() {
                 let line = shown.get(i).and_then(|i| q.lines.get(*i));
                 if let Some(line) = line {
                     let text = line.text();
                     if l.get_text() != text.as_str() {
                         l.set_text(&text);
+                        self.widths[i] = super::theme::text_width(l, &text) + 10.0;
                     }
+                    w = w.max(self.widths[i]);
                 }
                 if l.is_visible() != line.is_some() {
                     l.set_visible(line.is_some());
                 }
+            }
+            // Only as wide as the longest line.
+            let w = w.min(widest).ceil();
+            if !q.lines.is_empty() && w != self.w {
+                self.w = w;
+                for l in &mut self.labels {
+                    l.set_custom_minimum_size(Vector2::new(w, 0.0));
+                }
+                self.col.set_size(Vector2::new(w, 0.0));
+                self.settle = 2;
             }
             !q.lines.is_empty()
         });
         self.layer.set_visible(any);
         if !any {
             self.at = None;
-            self.room = MAX_LINES;
+            self.fit = 0;
             self.taken_t = 0.0;
             return;
         }
@@ -226,9 +253,9 @@ impl Captions {
         // (Wrapped lines know their height only after a layout pass: every frame.)
         let h = self.col.get_combined_minimum_size().y;
         if self.col.get_size().y > h {
-            self.col.set_size(Vector2::new(W, h));
+            self.col.set_size(Vector2::new(self.w, h));
         }
-        let size = V2::new(W, h) * scale;
+        let size = V2::new(self.w, h) * scale;
         if cover == Cover::Menu {
             // Over the menu's foot: the world goes on behind it.
             self.at = None;
@@ -241,6 +268,14 @@ impl Captions {
             self.taken_t = 0.1;
             self.taken = super::display::drawn_pieces();
         }
+        if self.settle > 0 {
+            // (Its height is not known yet.)
+            self.settle -= 1;
+            if self.at.is_none() {
+                self.layer.set_visible(false);
+            }
+            return;
+        }
         let before = self.taken.len();
         self.taken.extend(player);
         let at = logic::place(size, &self.taken, self.at);
@@ -250,8 +285,13 @@ impl Captions {
                 self.at = Some(at);
                 self.put(Vector2::new(at.x, at.y));
             }
-            // No room for all of them: the most important ones.
-            None if self.room > 1 => self.room -= 1,
+            // No room for it like this: narrower, then only the most important lines.
+            None if self.fit + 1 < logic::FITS.len() => {
+                self.fit += 1;
+                self.settle = 2;
+                self.at = None;
+                self.layer.set_visible(false);
+            }
             // The view is full (a menu of its own kind): the very bottom.
             None => self.put(Vector2::new((640.0 - size.x) / 2.0, 356.0 - size.y)),
         }

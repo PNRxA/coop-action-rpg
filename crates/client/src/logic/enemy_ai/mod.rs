@@ -1523,8 +1523,13 @@ impl EnemyBrain {
 
     /// Starts a telegraphed attack.
     fn begin_windup(&mut self, attack: AttackId, secs: f32, aim: V2) {
-        let secs = secs * self.windup_mul;
-        self.stretch = self.windup_mul;
+        // (Two are no strikes, and what is drawn or heard of them is made to their length: a
+        // blinker folding away, and the Counterpoise's tell, whose clunk is the arena going.)
+        self.stretch = match attack {
+            AttackId::Step | AttackId::Tip => 1.0,
+            _ => self.windup_mul,
+        };
+        let secs = secs * self.stretch;
         self.mode = Mode::Windup;
         self.n = attack;
         self.t = secs;

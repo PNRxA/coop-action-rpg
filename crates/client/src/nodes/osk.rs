@@ -22,6 +22,7 @@ use super::{audio, prefs, theme, ui};
 use crate::logic::audio::ev;
 use crate::logic::bindings::{Bind, Device, Layout, pad};
 use crate::logic::osk::{COLS, Cell, End, Osk, ROWS, Shift, TOOLS};
+use crate::logic::speech::char_name;
 
 /// Over every screen, under the developer tools.
 const LAYER: i32 = 60;
@@ -249,6 +250,7 @@ impl OnScreenKeyboard {
         prefs::blank_input();
         audio::play(ev::INVENTORY_OPEN);
         godot_print!("[osk] opened for {}", edit.get_name());
+        super::speech::say_as("title", "On-screen keyboard", super::speech::Priority::Talk);
         self.view = Some(View {
             layer,
             text,
@@ -334,6 +336,7 @@ impl OnScreenKeyboard {
             Nav::Step(x, y) => {
                 v.osk.step(x, y);
                 audio::play(ev::UI_MOVE);
+                super::speech::choice(&cell_name(v.osk.chosen()));
                 self.refresh();
                 return;
             }
@@ -346,6 +349,15 @@ impl OnScreenKeyboard {
         } else if by.is_some() {
             // (A click has its own sound.)
             audio::play(ev::UI_CONFIRM);
+        }
+        if super::speech::on() && did {
+            // What was typed, then how it reads now.
+            let text = v.osk.text();
+            super::speech::choice(&match cell {
+                Cell::Char(c) => format!("{}. {text}", char_name(c)),
+                Cell::Space | Cell::Delete => format!("{}. {text}", cell_name(cell)),
+                _ => cell_name(cell),
+            });
         }
         self.refresh();
         if let Some(end) = end {
@@ -508,6 +520,22 @@ impl OnScreenKeyboard {
         };
         self.nav(nav, by);
     }
+}
+
+/// What Read aloud calls a key: this keyboard has a cursor of its own, not the focus.
+fn cell_name(c: Cell) -> String {
+    match c {
+        Cell::Char(c) => return char_name(c),
+        Cell::Shift => "capital letters",
+        Cell::Page => "signs or letters",
+        Cell::Left => "cursor left",
+        Cell::Right => "cursor right",
+        Cell::Space => "space",
+        Cell::Delete => "delete",
+        Cell::Done => "done",
+        _ => "cancel",
+    }
+    .to_owned()
 }
 
 pub fn install(parent: &mut Gd<Node>) {

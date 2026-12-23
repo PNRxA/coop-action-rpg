@@ -25,17 +25,7 @@ use crate::logic::prefs::Settings;
 use crate::nodes::appearance_rig::AppearanceRig;
 use crate::nodes::outline::{PlayerMarker, SpriteOutline};
 use crate::nodes::sheet_sprite::{ENEMIES_MANIFEST, PROPS_MANIFEST, SheetSprite};
-use crate::nodes::{audio, glyphs, prefs, theme, ui};
-
-/// The voice until `nodes/speech.rs` is there (STUB, replace with `crate::nodes::speech`).
-mod speech {
-    pub fn available() -> bool {
-        false
-    }
-    pub fn say(text: &str) {
-        godot::global::godot_print!("[access] no voice yet: {text}");
-    }
-}
+use crate::nodes::{audio, glyphs, prefs, speech, theme, ui};
 
 /// Inside of the settings window, and what the sections and the preview take of it.
 const PAGE_W: f32 = 580.0;
@@ -124,12 +114,17 @@ fn body(text: &str, w: f32) -> Gd<Label> {
     l
 }
 
-/// A button in body text.
+/// A button in body text. The font comes with a small theme of its own, not as an override: what
+/// adapts overrides to the typeface in use would change it a second time.
 fn body_button(text: &str) -> Gd<Button> {
-    let mut b = ui::button(text);
+    let mut b = Button::new_alloc();
+    b.set_text(text);
+    ui::add_sounds(&b);
     if let Some((f, s)) = body_font() {
-        b.add_theme_font_override("font", &f);
-        b.add_theme_font_size_override("font_size", s);
+        let mut t = godot::classes::Theme::new_gd();
+        t.set_font("font", "Button", &f);
+        t.set_font_size("font_size", "Button", s);
+        b.set_theme(&t);
     }
     b
 }
@@ -216,7 +211,7 @@ impl Game {
             .iter()
             .map(|g| g.title())
             .chain([RESET, RESET_SURE])
-            .map(|t| body_width(t) + 14.0)
+            .map(|t| body_width(t) + 18.0)
             .fold(SECTIONS_W, f32::max);
         let mut cols = hbox(6);
         cols.set_v_size_flags(SizeFlags::EXPAND_FILL);
@@ -270,7 +265,7 @@ impl Game {
         } else {
             0.0
         };
-        let value_w = (value_w.max(layouts) + 14.0).max(70.0);
+        let value_w = (value_w.max(layouts) + 18.0).max(70.0);
         let mut list = VBoxContainer::new_alloc();
         list.add_theme_constant_override("separation", 4);
         list.set_h_size_flags(SizeFlags::EXPAND_FILL);
@@ -379,7 +374,7 @@ impl Game {
         let mut reset = body_button(if self.settings.access.confirm {
             RESET_SURE
         } else {
-            "Reset this page"
+            RESET
         });
         if self.settings.access.confirm {
             reset.add_theme_color_override("font_color", theme::bad());
@@ -492,14 +487,17 @@ impl Game {
 
     fn access_listen_row(&mut self, list: &mut Gd<VBoxContainer>, help: &HelpBox) {
         let mut b = body_button("Listen");
-        let words = if speech::available() {
-            "Says one sentence with your system's voice."
-        } else {
-            "This computer has no voice that the game can use."
-        };
+        // (Starts looking for a voice, which takes a moment.)
+        speech::available();
         b.set_h_size_flags(SizeFlags::SHRINK_BEGIN);
-        b.signals().pressed().connect(|| speech::say(SAMPLE));
-        help.explains(&b.clone().upcast(), words, "");
+        b.signals().pressed().connect(|| speech::sample(SAMPLE));
+        // What it says about the voice is asked when it is looked at.
+        let show = {
+            let h = help.clone();
+            move || h.clone().show(speech::voice_line(), "")
+        };
+        b.signals().focus_entered().connect(show.clone());
+        b.signals().mouse_entered().connect(show);
         list.add_child(&b);
         self.settings_widget("listen".into(), b.upcast());
     }

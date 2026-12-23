@@ -1005,8 +1005,18 @@ mod tests {
     fn a_slower_clock_is_easier_and_pays_the_same() {
         use crate::logic::assist::check_dt;
         let play = |g: &mut MiniGame, timing: f32| {
+            // (One cut each time the plant opens. The bot alone would press at every tick: sixty
+            // cuts a second, and the longer an opening the more of them, so at the top tiers the
+            // slower clock took it less time.)
+            let mut cut = false;
             for n in 0..20_000 {
-                let st = g.tick(check_dt(1.0 / 60.0, timing), g.bot());
+                let mut input = g.bot();
+                if let MiniGame::Cut(c) = &*g {
+                    cut &= c.ripe() >= c.threshold();
+                    input.primary &= !cut;
+                    cut |= input.primary;
+                }
+                let st = g.tick(check_dt(1.0 / 60.0, timing), input);
                 if st != Status::Running {
                     return (st, n);
                 }
@@ -1040,16 +1050,19 @@ mod tests {
             }
             // (`simulate_human` runs at the usual clock: at half of it the same hands are half as
             // far off.)
-            let won = |k: f32| {
-                (1..60)
-                    .filter(|seed| {
-                        let mut g = game(kind, 3, *seed);
-                        let (st, _) = simulate_human(&mut g, 0.22 / k, 0.5 / k, *seed);
-                        matches!(st, Status::Done(_))
-                    })
-                    .count()
-            };
-            assert!(won(2.0) >= won(1.0), "{kind:?}: {} {}", won(1.0), won(2.0));
+            for tier in 1..=MAX_TIER {
+                let won = |k: f32| {
+                    (1..60)
+                        .filter(|seed| {
+                            let mut g = game(kind, tier, *seed);
+                            let (st, _) = simulate_human(&mut g, 0.22 / k, 0.5 / k, *seed);
+                            matches!(st, Status::Done(_))
+                        })
+                        .count()
+                };
+                let (usual, slow) = (won(1.0), won(2.0));
+                assert!(slow >= usual, "{kind:?} {tier}: won {usual}, slower {slow}");
+            }
         }
     }
 
