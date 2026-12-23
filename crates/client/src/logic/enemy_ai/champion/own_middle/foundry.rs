@@ -201,11 +201,10 @@ impl Hooks for Blow {
             feet,
         ))]
     }
-    fn clip(&self, b: &EnemyBrain) -> Option<Clip> {
+    fn clip(&self, b: &EnemyBrain, m: &MoveDef) -> Clip {
         // The bellows go down as the breath goes out.
-        let m = champion::current(b).filter(|_| own_live(b))?;
         let k = (champion::into(b, m) / m.time).clamp(0.0, 0.99);
-        Some(Clip::Hold((k * 3.5) as u32))
+        Clip::Hold((k * 3.5) as u32)
     }
 }
 
@@ -274,8 +273,8 @@ impl Hooks for Locked {
     fn row(&self, b: &EnemyBrain, _moving: bool) -> Option<&'static str> {
         (b.mode == Mode::Recover && !door_open(b)).then_some("idle")
     }
-    fn clip(&self, b: &EnemyBrain) -> Option<Clip> {
-        own_live(b).then_some(Clip::Loop(0, 2))
+    fn clip(&self, _b: &EnemyBrain, _m: &MoveDef) -> Clip {
+        Clip::Loop(0, 2)
     }
 }
 
@@ -385,7 +384,7 @@ impl Hooks for Rail {
         let reach = |secs: f32| V2::new(x + dir * m.speed * secs, y);
         vec![Danger::Line(reach(INGOT_MARK * 0.9), reach(m.time - 0.2))]
     }
-    fn clip(&self, b: &EnemyBrain) -> Option<Clip> {
-        own_live(b).then_some(Clip::Loop(0, 3))
+    fn clip(&self, _b: &EnemyBrain, _m: &MoveDef) -> Clip {
+        Clip::Loop(0, 3)
     }
 }

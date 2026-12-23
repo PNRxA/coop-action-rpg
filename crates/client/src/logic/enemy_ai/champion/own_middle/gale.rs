@@ -131,8 +131,8 @@ impl Hooks for Tether {
             Danger::Line(at(0.7), at(1.0)),
         ]
     }
-    fn clip(&self, b: &EnemyBrain) -> Option<Clip> {
-        (b.mode == Mode::Attack && own_move(b)).then_some(Clip::Loop(0, 2))
+    fn clip(&self, _b: &EnemyBrain, _m: &MoveDef) -> Clip {
+        Clip::Loop(0, 2)
     }
 }
 
@@ -227,8 +227,8 @@ impl Hooks for Sequence {
         }
         champion::still(b, s)
     }
-    fn clip(&self, b: &EnemyBrain) -> Option<Clip> {
-        (b.mode == Mode::Attack && own_move(b)).then_some(Clip::Loop(0, 2))
+    fn clip(&self, _b: &EnemyBrain, _m: &MoveDef) -> Clip {
+        Clip::Loop(0, 2)
     }
 }
 
@@ -503,7 +503,7 @@ impl Hooks for Hands {
         let to = b.aim - V2::new(0.0, 13.0);
         vec![Danger::Line(from, from + (to - from) * 1.4)]
     }
-    fn clip(&self, b: &EnemyBrain) -> Option<Clip> {
-        (b.mode == Mode::Attack && own_move(b)).then_some(Clip::Loop(0, 2))
+    fn clip(&self, _b: &EnemyBrain, _m: &MoveDef) -> Clip {
+        Clip::Loop(0, 2)
     }
 }

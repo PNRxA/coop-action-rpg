@@ -102,9 +102,9 @@ pub(super) trait Hooks: Sync {
     fn row(&self, _b: &EnemyBrain, _moving: bool) -> Option<&'static str> {
         None
     }
-    /// How the row plays (`None`: as the sheet says).
-    fn clip(&self, _b: &EnemyBrain) -> Option<Clip> {
-        None
+    /// Which frames of its own move's row (`c` rows have four and don't loop; moves can outlast them).
+    fn clip(&self, _b: &EnemyBrain, _m: &MoveDef) -> Clip {
+        Clip::Row
     }
 }
 
@@ -197,6 +197,6 @@ pub(super) fn scale(b: &EnemyBrain) -> f32 {
 pub(super) fn struck(b: &mut EnemyBrain, shot: &str) {
     hooks(b).struck(b, shot);
 }
-pub(super) fn clip(b: &EnemyBrain) -> Option<Clip> {
-    hooks(b).clip(b)
+pub(super) fn clip(b: &EnemyBrain, m: &MoveDef) -> Clip {
+    hooks(b).clip(b, m)
 }
