@@ -120,13 +120,14 @@ non-authority enemies are rendered ~100 ms in the past and interpolated
 | Party heals / buffs | each receiving player applies them to itself | `Event::SupportPulse` → `Event::PlayerHealed` (v5) |
 | Lure decoys | whoever simulates the enemies honours them | from `AbilityCast` |
 | Ping wheel (here / help / loot / danger) | anyone | `Event::Ping { kind }` (kinds 3/4 in v13) |
-| Trades | in a world the server keeps: the server swaps both halves (v21, [COOP.md](COOP.md#trading)). Else each side moves only its own items: escrow in its saved journal when both are ready on the same offers, takes its half once the peer is prepared too; resolved after a dropped connection | `Event::Trade { to, step }` (v13; `Prepared` / `Sync` and delivery to `to` in any zone, v14; `ReadyByServer`, `StoreOp::Trade`, v21) |
+| Trades | in a world the server keeps: the server swaps both halves (v22, [COOP.md](COOP.md#trading)). Else each side moves only its own items: escrow in its saved journal when both are ready on the same offers, takes its half once the peer is prepared too; resolved after a dropped connection | `Event::Trade { to, step }` (v13; `Prepared` / `Sync` and delivery to `to` in any zone, v14; `ReadyByServer`, `StoreOp::Trade`, v21) |
 | World event schedule | nobody: a function of the server clock (`Welcome::server_time`) | — |
 | World event progress (waves, the hunt elite) | the zone's authority | `Event::WorldEventState` (v13), gatherers' `WorldEventPoints` |
 | World event contribution and rewards | each player, locally (paid once per event, saved) | — |
 | Kindle (party list) | each player | `PlayerState::kindle` (v13) |
 | Lantern Trial run (phase, clocks, the lantern's bearer, plates, tether waves, falls) | the trial zone's authority | `Event::TrialState` (v15); requests `Event::TrialAct`; world-wide `Event::TrialNotice` |
 | Trial score, records, rewards | each player, locally (paid once per run, saved) | — |
+| Notes, the instrument in hand, the zone's beat | the player; the newest beat wins | `Event::Music` (v21) |
 | A lodging's layout, door, guest book | its owner (character save) | `Event::Lodging` (v16): `Layout` to knockers, arrivals and the room; `Knock` / `Note` / `Admire` to the owner in any zone |
 
 - The server makes the **first player in a zone its authority**. When the authority leaves the
@@ -492,6 +493,13 @@ bond level, and one event: `Companion { act }` (petted, called, cheer), relayed 
 message is a prefix of its v19 form, but as with every version the server only takes clients of its
 own. What a companion does otherwise follows from its owner's replicated animation. See
 [COMPANIONS.md](COMPANIONS.md#co-op).
+
+## Instruments (protocol v21)
+
+One event was appended, `Music { to, msg }` (routed like `Lodging`), and `ClientMsg::Clock` /
+`ServerMsg::Clock`: the server answers with its time in milliseconds, so clients share a beat without
+sending one. Notes travel in batches with their timing and are played a fixed time later. See
+[INSTRUMENTS.md](INSTRUMENTS.md#playing-together).
 
 ## Scaling notes / future work
 

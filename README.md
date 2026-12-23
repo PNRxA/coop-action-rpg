@@ -19,6 +19,7 @@ any time, with no lobby and no player cap.
 - Co-op extras: party markers and a ping wheel, travel to a friend, face-to-face trading and timed world events anyone can join.
 - A dressing room with ~290 looks, dye channels, patterns, poses and shareable outfit codes, earned across the game.
 - Twenty-two [companions](docs/COMPANIONS.md) to find, name, dress and grow close to.
+- Six [instruments](docs/INSTRUMENTS.md) you really play, alone or in time with friends, and tunes to collect.
 - Every binding can be remapped; keyboard and gamepad are both supported. Display, graphics and accessibility options: [docs/SETTINGS.md](docs/SETTINGS.md).
 
 ## Play
@@ -78,6 +79,7 @@ deploy/           Caddyfile for TLS; Dockerfile and docker-compose.yml are at th
 - [QUESTS.md](docs/QUESTS.md): NPCs, dialogue and quests: story, data formats, co-op rules.
 - [COOP.md](docs/COOP.md): party HUD, pings, travel to player, trading, world events, co-op synergies, scaling.
 - [TRIALS.md](docs/TRIALS.md): Lantern Trials, the co-op challenge rooms: mechanics, scaling, ranks, rewards, netcode.
+- [INSTRUMENTS.md](docs/INSTRUMENTS.md): playing instruments: keys, playing together in time, tunes, adding one.
 - [LODGINGS.md](docs/LODGINGS.md): every character's own decoratable room, furnishings, trophies and visiting friends.
 - [PROFESSIONS.md](docs/PROFESSIONS.md): gathering nodes, skill checks, stations, recipes and the economy loop.
 - [HOSTING.md](docs/HOSTING.md): running the server on a PC, VPS, Docker or behind TLS.

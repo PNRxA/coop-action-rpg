@@ -18,7 +18,7 @@
 //! - **The ledger** (owner): decorate, wall / floor / lighting / music box / door settings, the
 //!   guest book, the trophies; (visitors): sign the guest book, admire the room, read the
 //!   trophies. **Pieces** with a function answer Up (seats, the mirror, the mannequin, racks,
-//!   the music box, the stash chest).
+//!   the music box, the stash chest, instruments on their stands).
 //! - Edit mode is `game/lodging_edit.rs`, test hooks `game/lodging_test.rs`.
 
 use std::collections::{BTreeMap, BTreeSet};
@@ -37,7 +37,7 @@ use godot::prelude::*;
 
 use super::travel::{Arrival, MenuOpt};
 use super::{Game, Session};
-use crate::logic::lodging::catalog::{self, Func, MOODS, MUSIC, Mount, catalog};
+use crate::logic::lodging::catalog::{self, Func, FurnDef, MOODS, MUSIC, Mount, catalog};
 use crate::logic::lodging::{self as lg, Owner, guest, trophies, visit, wire};
 use crate::logic::math::V2;
 use crate::nodes::appearance_rig::AppearanceRig;
@@ -1157,6 +1157,17 @@ impl Game {
             (_, Some(Func::MusicBox)) if mine => "Up: choose the music box's tune".to_owned(),
             (_, Some(Func::MusicBox)) => "Up: listen to the music box".to_owned(),
             (_, Some(Func::Stash)) => "Up: open your stash".to_owned(),
+            (_, Some(Func::Instrument)) => {
+                let Some(inst) = def.and_then(FurnDef::instrument) else {
+                    return;
+                };
+                let verb = if self.character.music.has(inst) {
+                    "play"
+                } else {
+                    "look at"
+                };
+                format!("Up: {verb} the {}", inst.name())
+            }
             _ => return,
         };
         s.lodging.prompt = Some(prompt);
@@ -1240,6 +1251,19 @@ impl Game {
             }
             Some(Func::Stash) if mine => {
                 self.open_station(s, super::station::Screen::Stash);
+            }
+            Some(Func::Instrument) => {
+                let Some(inst) = d.instrument() else { return };
+                if self.character.music.has(inst) {
+                    godot_print!("[lodge] played {}", p.key);
+                    self.music_take_out(s, inst);
+                } else {
+                    let owner = self.lodging_owner_name(s);
+                    s.toast(format!(
+                        "{owner}'s {}. With one of your own you could play here",
+                        inst.name()
+                    ));
+                }
             }
             _ => {}
         }

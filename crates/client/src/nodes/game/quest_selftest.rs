@@ -525,7 +525,9 @@ impl Game {
                 self.start_travel(s, z, Arrival::Spawn);
             }
             other => {
-                if let ObjKind::Emote { near: Some(n), .. } = other {
+                if let ObjKind::Emote { near: Some(n), .. } | ObjKind::Music { near: Some(n), .. } =
+                    other
+                {
                     let zone = s.zone.zone();
                     let at = match n.as_str() {
                         "shrine" => zone.shrine().map(|o| o.feet()),
@@ -553,6 +555,12 @@ impl Game {
                     ObjKind::Emote { emote, .. } => QuestEvent::Emote {
                         name: emote.clone().unwrap_or_else(|| "wave".into()),
                         near: Vec::new(),
+                    },
+                    ObjKind::Music { what, tune, .. } => QuestEvent::Music {
+                        what: *what,
+                        tune: tune.clone().unwrap_or_default(),
+                        near: Vec::new(),
+                        count: 8,
                     },
                     _ => return,
                 };

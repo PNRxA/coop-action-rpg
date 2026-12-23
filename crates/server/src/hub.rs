@@ -10,7 +10,7 @@
 //! makes every empty zone start fresh; the fallen of an occupied zone are marked as called back
 //! (`EnemyAi::RESTED`) and its authority returns them out of the players' sight.
 //!
-//! **Kept worlds** (v21, docs/WORLD_STORE.md): with a [`Store`], a world is read from the disk
+//! **Kept worlds** (v22, docs/WORLD_STORE.md): with a [`Store`], a world is read from the disk
 //! when somebody comes ([`Hub::open`]) and stays in memory until everyone has left and all of it
 //! is written. The hub hands changed records to the store's writer and never waits for it; what
 //! depends on a record being on the disk (answers, deliveries) waits in [`Kept::waiting`].
@@ -1024,6 +1024,7 @@ impl Hub {
                     let direct = match &event {
                         GameEvent::Trade { to, .. } => Some(*to),
                         GameEvent::Lodging { to: Some(to), .. } => Some(*to),
+                        GameEvent::Music { to: Some(to), .. } => Some(*to),
                         _ => None,
                     };
                     if let Some(to) = direct {
@@ -1071,6 +1072,15 @@ impl Hub {
                 ClientMsg::SetZone { zone: to } => {
                     let to = normalize_zone(&to);
                     self.set_zone(world, world_code, from, &to);
+                }
+                ClientMsg::Clock { sent } => {
+                    let answer = ServerMsg::Clock {
+                        sent,
+                        server_ms: store::now_ms(),
+                    };
+                    if let (Some(m), Some(b)) = (world.members.get(&from), frame(&answer)) {
+                        m.outbox.push_reliable(b);
+                    }
                 }
                 ClientMsg::Store(req) => self.store_request(world, world_code, from, req),
                 ClientMsg::StoreConfirm { ids } => self.store_confirm(world, world_code, from, ids),

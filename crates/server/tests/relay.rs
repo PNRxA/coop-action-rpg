@@ -1606,3 +1606,82 @@ async fn a_welcome_carries_companions() {
     assert_eq!(wb.players.len(), 1);
     assert_eq!(wb.players[0].appearance.style, look.style);
 }
+
+/// Notes stay in the sender's zone, in order; a tune given goes to its player alone, wherever they
+/// are; the clock is answered to whoever asks.
+#[tokio::test]
+async fn music_stays_in_the_zone_and_the_clock_is_answered() {
+    use coop_protocol::{MusicMsg, MusicNote, MusicTune};
+    let (addr, _shutdown) = start_server().await;
+    let (mut a, wa) = TestClient::join(&addr, "Ann", "band").await;
+    let (mut b, _) = TestClient::join(&addr, "Bob", "band").await;
+    let (mut far, wf) = TestClient::join(&addr, "Far", "band").await;
+    set_zone(&mut a, "hub").await;
+    set_zone(&mut b, "hub").await;
+    set_zone(&mut far, "cave").await;
+    let zone = |msg| GameEvent::Music { to: None, msg };
+    let batch = |i: u32| {
+        zone(MusicMsg::Notes {
+            at: 1000 + i,
+            beat: 0,
+            notes: vec![MusicNote {
+                ago: 3,
+                key: i as u8,
+            }],
+        })
+    };
+    a.send(ClientMsg::Event(zone(MusicMsg::Hold { instrument: 1 })))
+        .await;
+    for i in 0..20 {
+        a.send(ClientMsg::Event(batch(i))).await;
+    }
+    let give = GameEvent::Music {
+        to: Some(wf.your_id),
+        msg: MusicMsg::Give(MusicTune {
+            name: "Slow Drip".into(),
+            ..Default::default()
+        }),
+    };
+    a.send(ClientMsg::Event(give.clone())).await;
+    a.send(ClientMsg::Event(zone(MusicMsg::Hold { instrument: 0 })))
+        .await;
+    let mut heard = Vec::new();
+    while heard.len() < 22 {
+        match b.recv_until(|m| matches!(m, ServerMsg::Event { .. })).await {
+            ServerMsg::Event { from, event } => {
+                assert_eq!(from, wa.your_id);
+                heard.push(event);
+            }
+            _ => unreachable!(),
+        }
+    }
+    assert_eq!(heard[0], zone(MusicMsg::Hold { instrument: 1 }));
+    assert_eq!(heard[21], zone(MusicMsg::Hold { instrument: 0 }));
+    assert!((0..20).all(|i| heard[i as usize + 1] == batch(i)));
+    // The first thing Far hears is the tune.
+    match far
+        .recv_until(|m| matches!(m, ServerMsg::Event { .. }))
+        .await
+    {
+        ServerMsg::Event { event, .. } => assert_eq!(event, give),
+        _ => unreachable!(),
+    }
+    let unix = || {
+        let now = std::time::SystemTime::now();
+        now.duration_since(std::time::UNIX_EPOCH)
+            .unwrap()
+            .as_millis() as u64
+    };
+    let before = unix();
+    far.send(ClientMsg::Clock { sent: 12.5 }).await;
+    match far
+        .recv_until(|m| matches!(m, ServerMsg::Clock { .. }))
+        .await
+    {
+        ServerMsg::Clock { sent, server_ms } => {
+            assert!(sent.to_bits() == 12.5f64.to_bits());
+            assert!((before..=unix()).contains(&server_ms));
+        }
+        _ => unreachable!(),
+    }
+}

@@ -47,6 +47,11 @@ godot/assets/
     music/                    loops (.ogg)
 ```
 
+`instruments/` holds what players play ([INSTRUMENTS.md](INSTRUMENTS.md)): `held*.png` and `hands.png` (48x48
+cells on the doll's anchor, a row per instrument, shown over an existing row of the doll as
+`instruments.json` says; hands in the skin's colour), `icons.png`, `notes.png`. Samples:
+`audio/instruments/`.
+
 ## Paper-doll characters (final)
 
 ### Sheet layout
@@ -515,7 +520,7 @@ but starts no playback (a stream still playing when the engine quits is reported
 
 ## Lodgings (`tools/artgen/lodgings_art.py`, `redraw/furnish_*.py`, `redraw/lodge_*.py`)
 
-`lodgings/furnishings.png`: an atlas of 86 furnishings drawn at their grid size (8 px cells), packed
+`lodgings/furnishings.png`: an atlas of 92 furnishings drawn at their grid size (8 px cells), packed
 in catalogue order; rectangles in `data/furnishings.json`. The catalogue is `lodgings_art.py`, the
 drawings are the `FURNISH` tables. Around them: `shell.png` (768x368: ceiling, walls and foundation
 over the zone's rock), `trim.png` (skirting, cornice, posts on the wallpaper), `walls.png` (six 32x32

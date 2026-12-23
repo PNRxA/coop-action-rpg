@@ -1,4 +1,4 @@
-//! What a server that keeps its worlds says and hears about them (protocol v21,
+//! What a server that keeps its worlds says and hears about them (protocol v22,
 //! docs/WORLD_STORE.md): who a returning player is, and goods (items and coins) in the
 //! server's custody.
 //!

@@ -1,0 +1,21 @@
+{
+ "_doc": "Where instruments and written tunes come from: docs/INSTRUMENTS.md. `shelf`: Jory's pack, for coins; `quest`: when it is done (`start`: as soon as it begins); `found`: lies in a zone (tiles). Tunes: tunes.json; samples: assets/audio/instruments/manifest.json.",
+ "instruments": {
+  "whistle": {"kind": "quest", "quest": "nobody_came_back", "start": true},
+  "drum": {"kind": "shelf", "price": 160},
+  "lute": {"kind": "shelf", "price": 240},
+  "fiddle": {"kind": "shelf", "price": 520},
+  "bellows": {"kind": "quest", "quest": "a_smaller_bellows"},
+  "bars": {"kind": "quest", "quest": "three_tunes"}
+ },
+ "sheets": {
+  "wick_trims_the_flame": {"kind": "quest", "quest": "nobody_came_back", "start": true},
+  "mossgate_step": {"kind": "shelf", "price": 30},
+  "pells_last_price": {"kind": "shelf", "price": 120},
+  "brans_second_hammer": {"kind": "quest", "quest": "a_smaller_bellows"},
+  "fens_evening_count": {"kind": "found", "zone": "echo_pools", "x": 14, "y": 26},
+  "glimmer_hall_both_ways": {"kind": "found", "zone": "glimmer_hall", "x": 36, "y": 25},
+  "galewell_rope": {"kind": "found", "zone": "gale_stair", "x": 4, "y": 21},
+  "slack_before_the_turn": {"kind": "found", "zone": "lantern_quay", "x": 42, "y": 23}
+ }
+}

@@ -677,7 +677,7 @@ async fn a_hello_of_another_shape_still_gets_an_answer() {
     let s = Server::start(None).await;
     let (mut ws, _) = connect_async(format!("ws://{}", s.addr)).await.unwrap();
     let mut old = encode(&hello("Old", "w", Identity::default())).unwrap();
-    // (Without the v21 fields, and v20 as its version.)
+    // (Without the v22 fields, and an old number as its version.)
     old.truncate(old.len() - 3);
     old[1] = 20;
     ws.send(Message::Binary(old.into())).await.unwrap();

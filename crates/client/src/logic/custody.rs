@@ -28,7 +28,7 @@ pub const MAX_OPEN: usize = 16;
 const MAX_SAVED: usize = 256;
 
 /// Goods between this character and the worlds that hold some for it (`CoopSave::custody`, a
-/// defaulted field added with protocol v21).
+/// defaulted field added with protocol v22).
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Custody {

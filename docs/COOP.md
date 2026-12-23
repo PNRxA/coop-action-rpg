@@ -102,7 +102,7 @@ Up/Down and Jump, Left/Right for coins, by 100 with Ctrl / LT; or click rows and
 `[-10]` / `[+10]` buttons), then presses **Ready**, which locks that offer. Any change of the
 other side's offer withdraws your readiness.
 
-**Settled by the server (v21).** In a world the server keeps
+**Settled by the server (v22).** In a world the server keeps
 ([WORLD_STORE.md](WORLD_STORE.md#custody)) nobody has to wait for the other player:
 
 1. A side that can use the server gets ready with `TradeStep::ReadyByServer { rev, peer_rev,
@@ -274,6 +274,11 @@ a friend who is home from the Party window), see the room as its owner arranged 
 they edit, sign the guest book and admire it once a day (Kinship for both). The owner's door is
 open, party only (players who shared a zone with them this session) or closed. Details:
 [LODGINGS.md](LODGINGS.md).
+
+## Music (protocol v21)
+
+Players hear each other's instruments in time: a fixed quarter second late, or exactly a bar late to a
+beat the zone shares. Tunes can be recorded and given. [INSTRUMENTS.md](INSTRUMENTS.md#playing-together).
 
 ## Ranged weapons (protocol v18)
 
