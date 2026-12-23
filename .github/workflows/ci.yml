@@ -66,6 +66,14 @@ jobs:
         run: cargo clippy --workspace --all-targets -- -D warnings
       - name: test
         run: cargo test --workspace
+      # The dedicated server that can be joined by a code: a feature the steps above leave out.
+      # (`--workspace` with these targets only: the crates it needs are then the ones built above.)
+      - name: The server with the feature "lilypad"
+        env:
+          ONLY: --workspace --features coop-server/lilypad-tests --bin coop-server --test by_code
+        run: |
+          cargo clippy $ONLY -- -D warnings
+          cargo test $ONLY
 
   art:
     name: art (verify, reproduce)

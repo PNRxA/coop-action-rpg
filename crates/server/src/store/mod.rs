@@ -471,6 +471,11 @@ impl Store {
         *self.shared.report.lock().unwrap_or_else(|e| e.into_inner()) = Some(Box::new(f));
     }
 
+    /// The data folder.
+    pub fn dir(&self) -> &Path {
+        &self.cfg.dir
+    }
+
     fn world_dir(&self, code: &str) -> PathBuf {
         self.cfg.dir.join("worlds").join(folder(code))
     }
