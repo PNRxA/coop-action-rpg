@@ -183,7 +183,7 @@ the party list step down.
 dialogue box (firm pieces, `display::hang`), and so is the event or trial tracker. Above 100 % it takes
 the lane between the grown frame and the party list, narrower and on more lines
 (`logic::display::tracker_lane`); at 150 % the event tracker drops its last line (your part in it) and
-keeps name, time and goal; an event elsewhere keeps the line that says how to get there. Only under a dialogue box may it be smaller. Toasts
+keeps name, time and goal; an event elsewhere keeps the line that says how to get there, except under a dialogue box. Only under a dialogue box may it be smaller. Toasts
 start below the frame, one at a time under a dialogue box, and the quest banner goes below them. The
 quest tracker goes out of sight while it is in the way of any of these (`display::yields`).
 

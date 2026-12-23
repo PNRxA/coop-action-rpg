@@ -817,7 +817,8 @@ impl Game {
         // Under the top edge, right of the player frame and clear of the connection / zone
         // lines (which grow to the left from the top-right corner).
         let (width, short) = crate::nodes::display::place_tracker(&mut w.tracker, dialogue);
-        let mine = (!short || w.tracker_firm) && !w.tracker_mine.get_text().is_empty();
+        let mine =
+            (!short || (w.tracker_firm && !dialogue)) && !w.tracker_mine.get_text().is_empty();
         w.tracker_mine.set_visible(mine);
         w.tracker_bar_back.set_size(Vector2::new(width, 4.0));
         w.tracker_bar.set_size(Vector2::new(width * w.frac, 4.0));

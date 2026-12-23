@@ -1934,7 +1934,7 @@ stage_access-options() {
   grep -q "\[access\] shake=125%" "$A" || fail "the screen shake was not changed on the page"
   grep -q "\[access\] Motion, light: defaults restored" "$A" || fail "the page was not reset"
   grep "\[input\] focus" "$A" | tail -1 | grep -q "'Accessibility'" || fail "Back did not lead to the title's button"
-  gd --quit-after 6000 -- --input-script="$ROOT/scripts/input/access_options_check.txt" --zone=hub --profile=access >"$B" 2>&1
+  gd --quit-after 6000 -- --input-script="$ROOT/scripts/input/access_options_check.txt" --name=Ash --zone=hub --profile=access >"$B" 2>&1
   grep -q "\[input\] end" "$B" || fail "the check script did not finish"
   local L want
   L=$(grep "\[access\] in effect" "$B" | tail -1)
