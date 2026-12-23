@@ -102,8 +102,15 @@ async fn shutdown_closes_open_connections() {
         .expect("serve returns after shutdown")
         .unwrap()
         .unwrap();
-    // The port no longer accepts connections.
-    assert!(TcpStream::connect(&addr).await.is_err());
+    // The port no longer accepts connections. (A program that another test starts at this very
+    // moment holds a copy of it until it runs, or gets the same number.)
+    for _ in 0..100 {
+        if TcpStream::connect(&addr).await.is_err() {
+            return;
+        }
+        tokio::time::sleep(Duration::from_millis(50)).await;
+    }
+    panic!("still open");
 }
 
 /// Old worlds under a server.json without a secret (an old copy put back, or the first start
@@ -141,4 +148,33 @@ async fn a_new_key_for_old_worlds_is_said() {
         assert_eq!(text.contains("had no secret"), said, "{text}");
     }
     std::fs::remove_dir_all(&dir).ok();
+}
+
+/// The packaged server can't be joined by a code, and says so to somebody who asks for it.
+#[cfg(not(feature = "lilypad"))]
+#[tokio::test]
+async fn a_build_without_codes_says_so() {
+    let log = std::env::temp_dir().join(format!("coop-ops-code-{}", std::process::id()));
+    for (address, said) in [("lily.test:5459", true), ("", false), ("off", false)] {
+        let mut server = std::process::Command::new(env!("CARGO_BIN_EXE_coop-server"))
+            .args(["--bind", "127.0.0.1", "--port", "0", "--no-store"])
+            .stdout(std::fs::File::create(&log).unwrap())
+            .env("RUST_LOG", "info")
+            .env("LILYPAD_SERVER", address)
+            .spawn()
+            .unwrap();
+        let mut text = String::new();
+        for _ in 0..200 {
+            tokio::time::sleep(Duration::from_millis(50)).await;
+            text = std::fs::read_to_string(&log).unwrap();
+            if text.contains("relay listening") {
+                break;
+            }
+        }
+        server.kill().unwrap();
+        server.wait().unwrap();
+        assert!(text.contains("relay listening"), "{text}");
+        assert_eq!(text.matches("LILYPAD_SERVER").count(), said as usize);
+    }
+    std::fs::remove_file(&log).ok();
 }

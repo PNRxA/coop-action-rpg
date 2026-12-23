@@ -19,6 +19,16 @@ required-features = ["cli"]
 default = ["cli"]
 # What only the binary needs: the game has the library inside it.
 cli = ["dep:clap", "dep:tracing-subscriber"]
+# The binary can also be joined by a code (docs/HOSTING.md, src/by_code.rs). Not in the packaged
+# one: it would be five times as large.
+lilypad = ["cli", "dep:lilypad"]
+# Also builds tests/by_code.rs, which needs a Lilypad server. (A feature, for a dev-dependency can't
+# be optional: every other test run would build it.)
+lilypad-tests = ["lilypad", "dep:lilypad-server"]
+
+[[test]]
+name = "by_code"
+required-features = ["lilypad-tests"]
 
 [dependencies]
 coop-protocol.workspace = true
@@ -33,6 +43,8 @@ serde.workspace = true
 serde_json.workspace = true
 sha2.workspace = true
 getrandom.workspace = true
+lilypad = { workspace = true, optional = true }
+lilypad-server = { workspace = true, optional = true }
 
 [lints]
 workspace = true

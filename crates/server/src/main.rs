@@ -1,10 +1,13 @@
+#[cfg(feature = "lilypad")]
+mod by_code;
+
 use std::net::IpAddr;
 use std::path::PathBuf;
 
 use clap::Parser;
-use coop_server::Limits;
 use coop_server::store::core::Known;
 use coop_server::store::{Config, Store};
+use coop_server::{Control, Entrance, Limits, Serving, serve_entrances};
 use tracing::{info, warn};
 use tracing_subscriber::EnvFilter;
 
@@ -79,6 +82,16 @@ struct Args {
     /// Drop a player whose machine has not even answered a ping for this long (0 = never).
     #[arg(long, env = "COOP_SILENCE_SECS", value_name = "SECONDS", default_value_t = Limits::default().silence.as_secs())]
     silence_secs: u64,
+    /// Lilypad server (`HOST:PORT/KEY`) through which friends can also join by a code, without any
+    /// port forwarded; the log says the code. Empty or `off`: only by address.
+    #[cfg(feature = "lilypad")]
+    #[arg(long, env = "LILYPAD_SERVER", value_name = "ADDRESS")]
+    lilypad_server: Option<String>,
+    /// The key file that keeps the code the same, made if it is missing [default: `lilypad.key`
+    /// in the worlds' folder]. Never for two servers at once.
+    #[cfg(feature = "lilypad")]
+    #[arg(long, env = "LILYPAD_IDENTITY", value_name = "FILE")]
+    lilypad_identity: Option<std::ffi::OsString>,
     /// Test hook: answer the handshake as a relay of this network version.
     #[arg(long, hide = true)]
     test_protocol_version: Option<u16>,
@@ -86,9 +99,15 @@ struct Args {
 
 #[tokio::main]
 async fn main() -> anyhow::Result<()> {
+    // (The network library under Lilypad says much that is of no use to a host.)
+    let usual = if cfg!(feature = "lilypad") {
+        "info,iroh=error"
+    } else {
+        "info"
+    };
     tracing_subscriber::fmt()
         .with_env_filter(
-            EnvFilter::try_from_default_env().unwrap_or_else(|_| EnvFilter::new("info")),
+            EnvFilter::try_from_default_env().unwrap_or_else(|_| EnvFilter::new(usual)),
         )
         .init();
     let args = Args::parse();
@@ -118,7 +137,49 @@ async fn main() -> anyhow::Result<()> {
         joins_per_address: args.joins_per_address,
         silence: std::time::Duration::from_secs(args.silence_secs),
     };
-    coop_server::serve_stored(listener, shutdown_signal(), limits, store).await
+    #[cfg_attr(not(feature = "lilypad"), expect(unused_mut))]
+    let mut entrances = vec![Entrance::by_address(listener)];
+    // (After the folder is locked and the port ours: a second server started by mistake must not
+    // go online with the key of the first.)
+    #[cfg(feature = "lilypad")]
+    let by_code = match tunnel_server(args.lilypad_server.as_deref()) {
+        Some(server) => {
+            let named = args.lilypad_identity.as_ref().filter(|p| !p.is_empty());
+            let key = named
+                .map(PathBuf::from)
+                .or_else(|| Some(store.as_ref()?.dir().join("lilypad.key")));
+            let (online, entrance) = by_code::open(server, key, args.max_connections).await?;
+            entrances.push(entrance);
+            Some(online)
+        }
+        None => None,
+    };
+    #[cfg(not(feature = "lilypad"))]
+    if tunnel_server(std::env::var("LILYPAD_SERVER").ok().as_deref()).is_some() {
+        warn!(
+            "LILYPAD_SERVER is set, but this build can't be joined by a code: it lacks the \
+             feature `lilypad` (docs/HOSTING.md)"
+        );
+    }
+    let serving = Serving {
+        entrances,
+        limits,
+        store,
+        only: None,
+        control: Control::default(),
+    };
+    let serve = serve_entrances(serving, shutdown_signal());
+    #[cfg(feature = "lilypad")]
+    if let Some(online) = by_code {
+        return online.during(serve).await;
+    }
+    serve.await
+}
+
+/// The Lilypad server asked for, if any.
+fn tunnel_server(said: Option<&str>) -> Option<&str> {
+    let said = said?.trim();
+    (!said.is_empty() && !said.eq_ignore_ascii_case("off")).then_some(said)
 }
 
 /// The store the settings ask for. A folder the host named must work; the default one need not:

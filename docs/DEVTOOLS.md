@@ -367,6 +367,7 @@ character gets up, a trial's lantern is set down.
 | `reconnect` | Drops the connection as if it broke and joins the same world again | local: only you |
 | `bots <n> [fight\|pilot\|monkey\|wander]` | Sets how many local bots play along in your zone (0: none). Each is another copy of the game without a window. fight: attacks and casts; pilot: plays like a person; monkey: random keys; wander: runs about. They need a server: solo, this prints how to start one. | local: only you |
 | `serve [port]` | Starts a server on this computer and joins it, if the server program is there | local: only you |
+| `online [do] [arg]` | Your world online for friends: how it stands, who is in, and what the hosting window can do. status; code: another one; remove NAME, ban NAME (and another code); close and open: for new guests; seats N; dev on\|off: whether the guests' developer commands count; retry; stop. It never prints the code. | local: only you |
 
 ### Console
 

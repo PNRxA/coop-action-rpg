@@ -49,12 +49,13 @@ that).
 | --- | --- |
 | `--solo` | Straight into a solo session. |
 | `--connect=ws://host:7777 --world=friends --name=Ada` | Join a world directly; if that fails, the connect screen (a bot waits there too). |
-| `--host-online` | Host the profile's own world for friends at once ([HOST_ONLINE.md](HOST_ONLINE.md)). Needs an online server: `LILYPAD_SERVER`, e.g. that of `cargo run -p coop-client --example lily_server -- FOLDER`, which writes its address to `FOLDER/address`. |
-| `--join-code=7K3M-QX9D` `--join-code-file=PATH` | Join a friend's world at once; with the code in that file as soon as there is one (`--world=` names one of many). |
-| `--host-code-file=PATH` | Tests: write the code of the world we host there, whenever there is a new one. It is in no log. |
 | `--customise` | Open the character creator. |
 | `--profile=alt` | Separate saves and settings (`characters_alt/`, `settings_alt.json`). |
 | `--zone=glimmer_hall` | Start in a given zone. |
+| `--host-online` | Host our world for friends at once ([HOST_ONLINE.md](HOST_ONLINE.md)). Needs a Lilypad server, see [below](#hosting-online-on-one-computer). |
+| `--join-code=CODE` | Join a friend's world at once. (`--world=CODE` names the world if the server has many.) |
+| `--join-code-file=PATH` | The same with the code in this file, as soon as it is there (two minutes at most). |
+| `--host-code-file=PATH` | With `--host-online`: writes the code there, and every new one. The code is never logged, so this is how tests hand it on. |
 | `--no-access-step` | A fresh profile goes straight to the title, without the accessibility step ([SETTINGS.md](SETTINGS.md#access)). Give it to every script that starts at the title; `scripts/smoke.sh` does. |
 
 ### Bots and self-tests
@@ -122,6 +123,21 @@ that).
 | `--perf-harness=NAME` `--perf-warmup=N` `--perf-frames=N` `--perf-out=FILE` `--perf-quit` | Perf harness: per-system timing on, after N warm-up frames record N frames, print `[perf-summary] {json}` ([PERFORMANCE.md](PERFORMANCE.md)). |
 | `--perf-overlay` (or F3 in game) `--perf-soak=SECS` `--perf-shot=FILE` | The debug overlay; `[perf-soak]` memory / node lines every SECS; a screenshot when the harness finishes. |
 
+### Hosting online on one computer
+
+Builds made at home know no Lilypad server, and tests must never ask a real one. Start one here:
+
+```sh
+cargo run -p coop-client --example lily_server -- /tmp/lily &      # writes its address to /tmp/lily/address
+export LILYPAD_SERVER=$(cat /tmp/lily/address)
+godot --path godot -- --profile=ada --name=Ada --host-online --host-code-file=/tmp/lily/code &
+godot --path godot -- --profile=bryn --name=Bryn --join-code-file=/tmp/lily/code
+```
+
+In play the console command `online` ([DEVTOOLS.md](DEVTOOLS.md)) says how it stands. `crates/client/tests/online.rs` has the Rust
+tests: our server, real tunnels and the game's client over such a server in the test's process. Don't reload the extension
+in the editor while hosting: Lilypad keeps it loaded until the process ends.
+
 ### Test hooks
 
 | Flag | Effect |
@@ -180,6 +196,12 @@ just check     # cargo fmt --all --check; cargo clippy --workspace --all-targets
 just levels    # cargo run -p coop-client --bin validate-levels: zone files + exit graph
 just smoke     # GODOT=/path/to/godot ./scripts/smoke.sh
 ```
+
+The dedicated server that can be joined by a code ([HOSTING.md](HOSTING.md#5-friends-join-by-a-code)) is the
+cargo feature `lilypad` of `coop-server` (`crates/server/src/by_code.rs`). It is off by default, so none of the
+above builds it. `cargo test -p coop-server --features lilypad-tests` does, and runs `tests/by_code.rs`: the
+binary with a real Lilypad server on 127.0.0.1. (`lilypad-tests` adds only that server; a dev-dependency can't
+be optional.) Afterwards `target/debug/coop-server` is the one with the feature, until the next `cargo build`.
 
 `scripts/smoke.sh` is a runner of named, independent end-to-end stages (headless Godot
 clients, against a real relay server where a stage needs one):
@@ -278,7 +300,7 @@ the idle caps, and fails if a number leaves the bounds in the `sim` block of
 ## CI and downloadable builds
 
 - `.github/workflows/ci.yml` (pushes to `main` and pull requests, docs-only changes skipped):
-  licences of all crates ([below](#licences-of-others)), fmt, clippy and tests, and in parallel the `core` smoke stages; nightly and on manual runs the
+  licences of all crates ([below](#licences-of-others)), fmt, clippy and tests (then the server's feature `lilypad`), and in parallel the `core` smoke stages; nightly and on manual runs the
   full smoke suite in two shards. The Godot binary and import cache are cached.
 - `.github/workflows/build.yml` (every push to `main`, manual runs and `v*` tags): builds the
   release extension and `coop-server` natively on Linux and Windows, and on tags and manual runs

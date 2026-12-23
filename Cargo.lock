@@ -526,6 +526,8 @@ dependencies = [
  "coop-protocol",
  "futures-util",
  "getrandom 0.4.4",
+ "lilypad",
+ "lilypad-server",
  "serde",
  "serde_json",
  "sha2",

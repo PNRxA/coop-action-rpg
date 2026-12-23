@@ -167,6 +167,7 @@ process ends, rather than making the player wait.
 | Settings → Gameplay → *Hide my IP address* | Off. Lilypad's "relay only", for hosting and joining. "Slower. Otherwise the friends you play with can see your internet address and the addresses in your home network." It stands in Help too, and is shown with the choice before somebody hosts or joins by code for the first time |
 | Friends at most | 7 at first, up to 31; in the host's window while nobody is in (more than before needs a new code). **Our server counts the seats**, by player key, and says "Ada's world is full." `max_guests` is 4 higher: a friend whose game crashed still has a dead tunnel for some 30 s, and must get back into a full party. The same character joining again closes its older connection, as today |
 | `play.address` | Never a `127.0.0.1` tunnel. The session gets a *target* (own world / address / code) in place of a URL, and every text, log and Reconnect goes by that |
+| Dedicated server | `--lilypad-server` / `LILYPAD_SERVER`, `--lilypad-identity` / `LILYPAD_IDENTITY` (default `lilypad.key` in the data folder, so the code stays). Off without an address. It opens a guest door beside the normal port, does not wait for it, and prints the code. Cargo feature `lilypad` of `coop-server`, not in the packages ([HOSTING.md](HOSTING.md#5-friends-join-by-a-code)) |
 
 ### The address of the Lilypad server
 
@@ -222,7 +223,6 @@ joining, and whether macOS asks about the local network (the library looks for t
 
 ## Not built
 
-- A code for a dedicated server: `--lilypad-server` / `LILYPAD_SERVER` and an identity file, so that its code stays. The client is ready: it asks which world.
 - *Host online* from the solo pause menu. The dev command `serve` shows that it works, but dead foes, a running dive or trial are lost on the way.
 - More than one hosted world per profile.
 - Slow lines: up to 9 MB lie in the tunnel before our server notices a slow reader, so "newest state wins" works less well than on a plain connection. To be measured with a slow relay.
