@@ -521,11 +521,11 @@ pub const BOSS_FIGHTS: [BossFight; 5] = [
     },
     BossFight {
         key: "soughmother",
-        swings: 0.20,
+        swings: 0.23,
         shots: 0.63,
-        swing_kit: 0.16,
+        swing_kit: 0.18,
         shot_kit: 0.10,
-        casts: 0.58,
+        casts: 0.59,
         cast_kit: 0.06,
     },
     BossFight {

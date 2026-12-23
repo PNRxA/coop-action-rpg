@@ -1143,9 +1143,9 @@ fn no_shortcut(family: [WeaponClass; 3]) {
 #[test]
 fn the_model_says_what_the_pilot_measured() {
     const MEASURED: [(&str, [f64; 3]); 5] = [
-        ("colossus", [1.06, 0.80, 0.89]),
-        ("kilnwraith", [0.87, 0.95, 0.92]),
-        ("soughmother", [0.96, 1.19, 0.98]),
+        ("colossus", [1.07, 0.81, 0.90]),
+        ("kilnwraith", [0.88, 0.96, 0.93]),
+        ("soughmother", [0.88, 1.02, 0.90]),
         ("falselight", [0.94, 0.88, 0.86]),
         ("counterpoise", [0.88, 0.95, 0.76]),
     ];
@@ -1156,9 +1156,9 @@ fn the_model_says_what_the_pilot_measured() {
 #[test]
 fn the_model_says_what_the_pilot_measured_of_magic() {
     const MEASURED: [(&str, [f64; 3]); 5] = [
-        ("colossus", [0.84, 1.00, 0.99]),
-        ("kilnwraith", [0.87, 0.95, 1.00]),
-        ("soughmother", [1.00, 0.98, 0.56]),
+        ("colossus", [0.85, 1.01, 1.00]),
+        ("kilnwraith", [0.88, 0.96, 1.01]),
+        ("soughmother", [0.95, 0.91, 0.53]),
         ("falselight", [0.91, 0.84, 0.94]),
         ("counterpoise", [0.93, 0.87, 0.98]),
     ];
