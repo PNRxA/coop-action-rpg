@@ -3,7 +3,7 @@
 //! effects of shown lines and picked choices are returned to the caller, which applies them
 //! (quest effects through [`QuestSave`], the rest in the game).
 
-use super::data::{Cond, Effect, QuestCatalog};
+use super::data::{Cond, Effect, OpenScreen, QuestCatalog};
 use super::state::{QuestSave, QuestWorld};
 
 /// The dialogue an NPC starts now: the first rule whose condition holds.
@@ -130,6 +130,13 @@ impl Run {
         self.go(cat, target, c.effects.clone())
     }
 
+    /// Whether picking choice `i` opens `screen` when the dialogue ends.
+    pub fn opens(&self, cat: &QuestCatalog, i: usize, screen: OpenScreen) -> bool {
+        cat.dialogue(&self.id)
+            .and_then(|d| d.lines.get(self.line)?.choices.get(i))
+            .is_some_and(|c| c.effects.contains(&Effect::Open(screen)))
+    }
+
     /// Whether picking choice `i` starts quest `quest`, at once or through the choices it leads to.
     pub fn offers(&self, cat: &QuestCatalog, i: usize, quest: &str) -> bool {
         let Some(d) = cat.dialogue(&self.id) else {
@@ -195,6 +202,10 @@ pub fn cond_refs<'a>(c: &'a Cond, out: &mut Vec<(&'static str, &'a str)>) {
         Cond::Boss(b) => out.push(("enemy", b)),
         Cond::Met(n) | Cond::Since { npc: n, .. } => out.push(("npc", n)),
         Cond::Flag(f) => out.push(("flag", f)),
-        Cond::Item { .. } | Cond::Coins(_) | Cond::Onboarding | Cond::Always => {}
+        Cond::Item { .. }
+        | Cond::Coins(_)
+        | Cond::Onboarding
+        | Cond::GiftWaiting
+        | Cond::Always => {}
     }
 }

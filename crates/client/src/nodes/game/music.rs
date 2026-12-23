@@ -1164,6 +1164,9 @@ impl Game {
             if let Some(mut h) = s.music.hud.take() {
                 h.free();
             }
+            if s.music.out.is_none() {
+                s.combat.camera.bind_mut().look_aside(0.0);
+            }
             return;
         };
         let now = now_secs();
@@ -1182,6 +1185,11 @@ impl Game {
             (at + Vector2::new(l.origin.0 - l.ui_origin.0, l.origin.1 - l.ui_origin.1))
                 / l.ui_layer_scale
         };
+        {
+            let mut cam = s.combat.camera.bind_mut();
+            let by = music_hud::make_way(feet, cam.shifted());
+            cam.look_aside(by);
+        }
         let m = &s.music;
         let i = m.input.bind();
         let view = music_hud::View {

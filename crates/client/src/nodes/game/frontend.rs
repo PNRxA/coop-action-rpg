@@ -1,21 +1,24 @@
 //! Front end: title screen -> character select (save slots: create / customise / delete with
 //! confirmation, level + paper-doll preview) -> play menu (solo, host or join a world by code
 //! and server address, remembered in the settings) -> in game. The pause menu's "Return to
-//! title" comes back here (`Game::show_menu`).
+//! title" comes back here (`Game::show_menu`). Making a character: `game/creator.rs` (also what
+//! Play does while there is none); joining: `game/joining.rs`.
 //!
 //! Launch flags (`--solo`, `--connect=`, `--customise`, self-tests) skip all of this.
 //! Screens are rebuilt on every change and grab focus deferred (see `menus.rs`).
 
-use coop_protocol::{EquipSlot, normalize_player_name, normalize_world_code};
+use coop_protocol::{EquipSlot, normalize_world_code};
+use godot::builtin::Side;
 use godot::classes::control::{LayoutPreset, MouseFilter, SizeFlags};
 use godot::classes::{
-    Button, ColorRect, Control, HBoxContainer, Label, LineEdit, PanelContainer, TextureRect,
-    VBoxContainer,
+    Button, ColorRect, Control, HBoxContainer, InputEvent, Label, LineEdit, PanelContainer,
+    TextureRect, VBoxContainer,
 };
 use godot::global::HorizontalAlignment;
 use godot::prelude::*;
 
 use super::{DEFAULT_SERVER, Game};
+use crate::logic::bindings::Device;
 use crate::logic::prefs::random_world_code;
 use crate::logic::profiles::ProfileInfo;
 use crate::nodes::appearance_rig::AppearanceRig;
@@ -31,7 +34,11 @@ pub(super) enum FrontScreen {
     None,
     Title,
     Characters,
+    /// The name of a new character.
+    NewCharacter,
     Play,
+    /// Waiting for a server's answer.
+    Connecting,
     Creator,
     Settings,
 }
@@ -42,15 +49,18 @@ pub(super) struct FrontState {
     pub screen: FrontScreen,
     /// Modal over the character select.
     pub modal: Option<Modal>,
-    pub name_edit: Option<Gd<LineEdit>>,
-    pub status: Option<Gd<Label>>,
+    /// The character in the making.
+    pub new: Option<super::creator::NewCharacter>,
+    /// The server being joined.
+    pub joining: Option<super::joining::Joining>,
+    /// Why the last server could not be joined (the play menu says it until one leaves it).
+    pub join_error: Option<String>,
     /// Rigs animated while a front-end screen is up.
     pub rigs: Vec<Gd<AppearanceRig>>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(super) enum Modal {
-    NewCharacter,
     ConfirmDelete(String),
 }
 
@@ -63,7 +73,7 @@ fn label(text: &str, variation: &str) -> Gd<Label> {
     l
 }
 
-fn outlined(text: &str, color: Color, size: i32) -> Gd<Label> {
+pub(super) fn outlined(text: &str, color: Color, size: i32) -> Gd<Label> {
     let mut l = label(text, "");
     l.add_theme_font_size_override("font_size", size);
     l.add_theme_color_override("font_color", color);
@@ -73,26 +83,26 @@ fn outlined(text: &str, color: Color, size: i32) -> Gd<Label> {
     l
 }
 
-fn wide_button(text: &str, w: f32) -> Gd<Button> {
+pub(super) fn wide_button(text: &str, w: f32) -> Gd<Button> {
     let mut b = ui::button(text);
     b.set_custom_minimum_size(Vector2::new(w, 18.0));
     b
 }
 
-fn vbox(sep: i32) -> Gd<VBoxContainer> {
+pub(super) fn vbox(sep: i32) -> Gd<VBoxContainer> {
     let mut v = VBoxContainer::new_alloc();
     v.add_theme_constant_override("separation", sep);
     v
 }
 
-fn hbox(sep: i32) -> Gd<HBoxContainer> {
+pub(super) fn hbox(sep: i32) -> Gd<HBoxContainer> {
     let mut h = HBoxContainer::new_alloc();
     h.add_theme_constant_override("separation", sep);
     h
 }
 
 /// Full-screen root with the menu backdrop (dimmed by `dim`).
-fn backdrop(dim: f32) -> Gd<Control> {
+pub(super) fn backdrop(dim: f32) -> Gd<Control> {
     let mut root = Control::new_alloc();
     root.set_anchors_preset(LayoutPreset::FULL_RECT);
     root.set_size(Vector2::new(640.0, 360.0));
@@ -117,8 +127,45 @@ fn backdrop(dim: f32) -> Gd<Control> {
     root
 }
 
+/// A text field among buttons. By itself the engine's waits for Enter before it takes letters when
+/// reached with the arrow keys (a gamepad passing through needs that), and lets nobody out with
+/// them once it does: here one types at once, and Up and Down always lead on.
+pub(super) fn types_at_once(edit: &Gd<LineEdit>) {
+    let e = edit.clone();
+    edit.signals().focus_entered().connect(move || {
+        if prefs::prompt_device() != Device::Keyboard {
+            return;
+        }
+        let mut e = e.clone();
+        Callable::from_fn("types_at_once", move |_| {
+            // (`edit` takes the focus: two fields that both still want it, one of a screen being
+            // replaced, would pass it to and fro without end.)
+            if e.is_instance_valid() && e.has_focus() {
+                e.edit();
+                if e.is_select_all_on_focus() {
+                    e.select_all();
+                }
+            }
+        })
+        .call_deferred(&[]);
+    });
+    let e = edit.clone();
+    edit.signals()
+        .gui_input()
+        .connect(move |ev: Gd<InputEvent>| {
+            for (action, side) in [("ui_up", Side::TOP), ("ui_down", Side::BOTTOM)] {
+                if ev.is_action_pressed(action)
+                    && let Some(mut to) = e.find_valid_focus_neighbor(side)
+                {
+                    to.grab_focus();
+                    e.clone().accept_event();
+                }
+            }
+        });
+}
+
 /// Footer hint: `[glyph] select  [glyph] back`.
-fn footer(root: &mut Gd<Control>) {
+pub(super) fn footer(root: &mut Gd<Control>) {
     let mut h = hbox(10);
     h.set_position(Vector2::new(8.0, 344.0));
     h.add_child(&glyphs::ui_prompt(true, "select"));
@@ -126,7 +173,11 @@ fn footer(root: &mut Gd<Control>) {
     root.add_child(&h);
 }
 
-fn rig_preview(look: &coop_protocol::Appearance, scale: f32, feet: Vector2) -> Gd<AppearanceRig> {
+pub(super) fn rig_preview(
+    look: &coop_protocol::Appearance,
+    scale: f32,
+    feet: Vector2,
+) -> Gd<AppearanceRig> {
     let mut rig = AppearanceRig::new_alloc();
     rig.set_position(feet);
     rig.set_scale(Vector2::new(scale, scale));
@@ -134,8 +185,29 @@ fn rig_preview(look: &coop_protocol::Appearance, scale: f32, feet: Vector2) -> G
     rig
 }
 
+/// A dialog over the whole screen: (its root, the column to fill).
+pub(super) fn modal_frame(title: &str) -> (Gd<Control>, Gd<VBoxContainer>) {
+    let mut shade = Control::new_alloc();
+    shade.set_anchors_preset(LayoutPreset::FULL_RECT);
+    shade.set_size(Vector2::new(640.0, 360.0));
+    let mut dim = ColorRect::new_alloc();
+    dim.set_color(Color::from_rgba(0.0, 0.0, 0.0, 0.6));
+    dim.set_size(Vector2::new(640.0, 360.0));
+    shade.add_child(&dim);
+    let mut center = godot::classes::CenterContainer::new_alloc();
+    center.set_size(Vector2::new(640.0, 360.0));
+    let mut panel = PanelContainer::new_alloc();
+    let mut col = vbox(6);
+    col.set_custom_minimum_size(Vector2::new(240.0, 0.0));
+    col.add_child(&outlined(title, theme::COL_ACCENT, 10));
+    panel.add_child(&col);
+    center.add_child(&panel);
+    shade.add_child(&center);
+    (shade, col)
+}
+
 impl Game {
-    fn fe_set(&mut self, screen: FrontScreen, root: Gd<Control>) {
+    pub(super) fn fe_set(&mut self, screen: FrontScreen, root: Gd<Control>) {
         self.set_ui(root);
         self.fe.screen = screen;
         godot_print!("[frontend] screen {screen:?}");
@@ -163,6 +235,8 @@ impl Game {
             }
             FrontScreen::Characters => self.show_title(),
             FrontScreen::Play => self.show_character_select(),
+            FrontScreen::NewCharacter => self.fe_new_cancel(),
+            FrontScreen::Connecting => self.cancel_join(),
             FrontScreen::Settings => self.settings_back(),
             _ => {}
         }
@@ -206,7 +280,7 @@ impl Game {
         let play = wide_button("Play", 120.0);
         play.signals()
             .pressed()
-            .connect_other(&gd, |g: &mut Self| g.show_character_select());
+            .connect_other(&gd, |g: &mut Self| g.fe_play());
         let settings = wide_button("Settings", 120.0);
         settings
             .signals()
@@ -239,6 +313,8 @@ impl Game {
         root.add_child(&ver);
         footer(&mut root);
         self.fe.modal = None;
+        self.fe.new = None;
+        self.fe.joining = None;
         self.fe_set(FrontScreen::Title, root);
         let mut p = play;
         p.call_deferred("grab_focus", &[]);
@@ -255,7 +331,7 @@ impl Game {
 
     // -- character select ---------------------------------------------------------------------
 
-    fn profiles(&self) -> Vec<ProfileInfo> {
+    pub(super) fn profiles(&self) -> Vec<ProfileInfo> {
         self.rpg
             .store
             .as_ref()
@@ -264,6 +340,7 @@ impl Game {
     }
 
     pub(super) fn show_character_select(&mut self) {
+        self.fe.join_error = None;
         let gd = self.to_gd();
         let mut root = backdrop(0.55);
         let mut head = outlined("Choose your character", theme::COL_ACCENT, 16);
@@ -362,8 +439,7 @@ impl Game {
             .signals()
             .pressed()
             .connect_other(&gd, |g: &mut Self| {
-                g.fe.modal = Some(Modal::NewCharacter);
-                g.show_character_select();
+                g.fe_new_character(false);
             });
         list.add_child(&new_b);
         let mut slots = outlined(
@@ -379,6 +455,7 @@ impl Game {
         let mut panel = PanelContainer::new_alloc();
         panel.set_position(Vector2::new(236.0, 44.0));
         panel.set_custom_minimum_size(Vector2::new(384.0, 270.0));
+        panel.set_visible(current.is_some());
         let mut body = hbox(8);
         let mut stage = Control::new_alloc();
         stage.set_custom_minimum_size(Vector2::new(150.0, 250.0));
@@ -433,7 +510,8 @@ impl Game {
         if !any {
             info.add_child(&outlined("(nothing)", theme::COL_DIM, 8));
         }
-        // The one a fresh install comes with: a new player shouldn't take it for the only choice.
+        // The one older versions gave a fresh install: a new player shouldn't take it for the only
+        // choice.
         if !c.quests.started && c.name == "Wanderer" {
             let mut l = outlined(
                 "Ready to play as they are. To pick a name and a look, make your own with \
@@ -477,6 +555,12 @@ impl Game {
         body.add_child(&info);
         panel.add_child(&body);
         root.add_child(&panel);
+        if current.is_none() {
+            // The last one was deleted, or none of them can be read.
+            let mut l = outlined("No character to play yet: make one.", theme::COL_DIM, 10);
+            l.set_position(Vector2::new(240.0, 54.0));
+            root.add_child(&l);
+        }
 
         let back = wide_button("Back", 60.0);
         back.signals()
@@ -492,75 +576,15 @@ impl Game {
             .or(first)
             .map_or_else(|| new_b.clone().upcast(), Gd::upcast);
         match self.fe.modal.clone() {
-            Some(Modal::NewCharacter) => {
-                let (m, edit) = self.new_character_modal();
-                root.add_child(&m);
-                focus = edit.clone().upcast();
-                self.fe.name_edit = Some(edit);
-            }
             Some(Modal::ConfirmDelete(id)) => {
                 let (m, cancel) = self.delete_modal(&id);
                 root.add_child(&m);
                 focus = cancel.upcast();
             }
-            None => self.fe.name_edit = None,
+            None => {}
         }
         self.fe_set(FrontScreen::Characters, root);
         focus.call_deferred("grab_focus", &[]);
-    }
-
-    fn modal_frame(title: &str) -> (Gd<Control>, Gd<VBoxContainer>) {
-        let mut shade = Control::new_alloc();
-        shade.set_anchors_preset(LayoutPreset::FULL_RECT);
-        shade.set_size(Vector2::new(640.0, 360.0));
-        let mut dim = ColorRect::new_alloc();
-        dim.set_color(Color::from_rgba(0.0, 0.0, 0.0, 0.6));
-        dim.set_size(Vector2::new(640.0, 360.0));
-        shade.add_child(&dim);
-        let mut center = godot::classes::CenterContainer::new_alloc();
-        center.set_size(Vector2::new(640.0, 360.0));
-        let mut panel = PanelContainer::new_alloc();
-        let mut col = vbox(6);
-        col.set_custom_minimum_size(Vector2::new(240.0, 0.0));
-        col.add_child(&outlined(title, theme::COL_ACCENT, 10));
-        panel.add_child(&col);
-        center.add_child(&panel);
-        shade.add_child(&center);
-        (shade, col)
-    }
-
-    fn new_character_modal(&mut self) -> (Gd<Control>, Gd<LineEdit>) {
-        let gd = self.to_gd();
-        let (shade, mut col) = Self::modal_frame("New character");
-        col.add_child(&outlined(
-            "Name (you can change the look next)",
-            theme::COL_DIM,
-            8,
-        ));
-        let edit = ui::line_edit("", "name");
-        let gd2 = gd.clone();
-        edit.signals()
-            .text_submitted()
-            .connect_other(&gd2, |g: &mut Self, _t: GString| g.fe_create_confirm());
-        col.add_child(&edit);
-        let mut row = hbox(4);
-        let create = wide_button("Create", 70.0);
-        create
-            .signals()
-            .pressed()
-            .connect_other(&gd, |g: &mut Self| g.fe_create_confirm());
-        let cancel = wide_button("Cancel", 70.0);
-        cancel
-            .signals()
-            .pressed()
-            .connect_other(&gd, |g: &mut Self| {
-                g.fe.modal = None;
-                g.show_character_select();
-            });
-        row.add_child(&create);
-        row.add_child(&cancel);
-        col.add_child(&row);
-        (shade, edit)
     }
 
     fn delete_modal(&mut self, id: &str) -> (Gd<Control>, Gd<Button>) {
@@ -570,7 +594,7 @@ impl Game {
             || id.to_owned(),
             |p| format!("{} (Combat {})", p.name, p.level),
         );
-        let (shade, mut col) = Self::modal_frame("Delete character?");
+        let (shade, mut col) = modal_frame("Delete character?");
         col.add_child(&outlined(&what, theme::COL_TEXT, 10));
         col.add_child(&outlined(
             "Their level, gear and coins are lost for good.",
@@ -598,24 +622,6 @@ impl Game {
         (shade, cancel)
     }
 
-    /// Creates the character named in the dialog and opens the look editor for it.
-    pub(super) fn fe_create_confirm(&mut self) {
-        let name = self
-            .fe
-            .name_edit
-            .as_ref()
-            .map(|e| e.get_text().to_string())
-            .unwrap_or_default();
-        let name = normalize_player_name(&name);
-        self.fe.modal = None;
-        if self.create_profile(&name).is_some() {
-            self.fe.screen = FrontScreen::Creator;
-            self.show_creator();
-        } else {
-            self.show_character_select();
-        }
-    }
-
     pub(super) fn fe_delete_confirm(&mut self, id: &str) {
         self.fe.modal = None;
         self.delete_profile(id);
@@ -624,22 +630,11 @@ impl Game {
 
     // -- play menu ----------------------------------------------------------------------------
 
-    /// A line under the play menu's buttons (a refused join says why there).
-    pub(super) fn fe_status(&mut self, text: &str, bad: bool) {
-        if let Some(l) = &mut self.fe.status
-            && l.is_instance_valid()
-        {
-            l.set_text(text);
-            l.set_autowrap_mode(godot::classes::text_server::AutowrapMode::WORD_SMART);
-            l.set_custom_minimum_size(Vector2::new(300.0, 0.0));
-            if bad {
-                l.add_theme_color_override("font_color", theme::bad());
-            }
-        }
-    }
-
+    /// Solo, host or join. After a server that could not be joined, this is where the player ends up:
+    /// what went wrong, the address and code as they were, and solo as a choice of its own.
     pub(super) fn show_play_menu(&mut self) {
         let gd = self.to_gd();
+        let failed = self.fe.join_error.clone();
         let mut root = backdrop(0.55);
         let mut center = godot::classes::CenterContainer::new_alloc();
         center.set_size(Vector2::new(640.0, 360.0));
@@ -655,15 +650,39 @@ impl Game {
             theme::COL_ACCENT,
             10,
         ));
-        let solo = wide_button("Solo", 300.0);
+        let solo_text = if failed.is_some() {
+            "Play solo instead"
+        } else {
+            "Solo"
+        };
+        let mut solo = wide_button(solo_text, 300.0);
         solo.signals()
             .pressed()
             .connect_other(&gd, |g: &mut Self| g.fe_solo());
-        col.add_child(&solo);
-        col.add_child(&outlined("Online", theme::COL_ACCENT, 10));
-        let address = ui::line_edit(&self.last_address, DEFAULT_SERVER);
-        let world = ui::line_edit(&self.last_world, "world code");
+        if let Some(text) = &failed {
+            let mut l = outlined(text, theme::bad(), 10);
+            l.set_autowrap_mode(godot::classes::text_server::AutowrapMode::WORD_SMART);
+            l.set_custom_minimum_size(Vector2::new(300.0, 0.0));
+            col.add_child(&l);
+        } else {
+            col.add_child(&solo);
+            col.add_child(&outlined("Online", theme::COL_ACCENT, 10));
+        }
+        let mut address = ui::line_edit(&self.last_address, DEFAULT_SERVER);
+        let mut world = ui::line_edit(&self.last_world, "world code");
+        for e in [&mut address, &mut world] {
+            types_at_once(e);
+            // Typing replaces what is there; after a failure it is to be put right instead.
+            e.set_select_all_on_focus(failed.is_none());
+            let end = e.get_text().len() as i32;
+            e.set_caret_column(end);
+        }
         col.add_child(&ui::row("Server", &address));
+        for e in [&address, &world] {
+            e.signals()
+                .text_submitted()
+                .connect_other(&gd, |g: &mut Self, _t: GString| g.fe_join());
+        }
         let mut wrow = ui::row("World code", &world);
         let random = ui::button("New code");
         random
@@ -682,19 +701,21 @@ impl Game {
         host.signals()
             .pressed()
             .connect_other(&gd, |g: &mut Self| g.fe_host());
-        let join = wide_button("Join world", 148.0);
+        let mut join = wide_button("Join world", 148.0);
         join.signals()
             .pressed()
             .connect_other(&gd, |g: &mut Self| g.fe_join());
         row.add_child(&host);
         row.add_child(&join);
         col.add_child(&row);
-        let status = outlined(
+        col.add_child(&outlined(
             "Friends join with the same server and world code.",
             theme::COL_DIM,
             8,
-        );
-        col.add_child(&status);
+        ));
+        if failed.is_some() {
+            col.add_child(&solo);
+        }
         let back = wide_button("Back", 300.0);
         back.signals()
             .pressed()
@@ -705,11 +726,16 @@ impl Game {
         root.add_child(&center);
         footer(&mut root);
         self.fe_set(FrontScreen::Play, root);
+        if failed.is_none() {
+            solo.call_deferred("grab_focus", &[]);
+        } else if prefs::prompt_device() == Device::Gamepad {
+            join.call_deferred("grab_focus", &[]);
+        } else {
+            // Most likely the address is wrong: the cursor stands behind it, Enter tries again.
+            address.call_deferred("grab_focus", &[]);
+        }
         self.address_edit = Some(address);
         self.world_edit = Some(world);
-        self.fe.status = Some(status);
-        let mut s = solo;
-        s.call_deferred("grab_focus", &[]);
     }
 
     pub(super) fn read_play_fields(&mut self) {
@@ -729,6 +755,7 @@ impl Game {
     pub(super) fn fe_solo(&mut self) {
         self.read_play_fields();
         self.save_character();
+        self.fe.join_error = None;
         self.fe.screen = FrontScreen::None;
         self.start_session(None, String::new());
     }
@@ -752,7 +779,6 @@ impl Game {
             crate::net::server_url(&self.last_address)
         };
         let world = normalize_world_code(&self.last_world);
-        self.fe.screen = FrontScreen::None;
-        self.start_session(Some(url), world);
+        self.begin_join(url, world);
     }
 }

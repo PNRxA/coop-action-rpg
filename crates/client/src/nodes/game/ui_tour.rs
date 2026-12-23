@@ -463,6 +463,7 @@ fn ranged_tree(g: &mut Game, class: WeaponClass) {
 /// Earlier steps a step builds on (it only turns a page of their screen).
 fn needs(name: &str) -> &'static [&'static str] {
     match name {
+        "front_new_look" => &["front_new_name"],
         n if n.starts_with("front_") || n == "settings_audio" => &[],
         n if n.starts_with("settings_") => &["settings_audio"],
         n if n.starts_with("music_") => &["hud_hub", "music_done"],
@@ -517,7 +518,37 @@ fn steps() -> Vec<Step> {
         // -- front end --------------------------------------------------------------------
         ("front_title", 40, |g| g.show_title()),
         ("front_characters", 30, |g| g.show_character_select()),
-        ("front_play_menu", 30, |g| g.show_play_menu()),
+        // (Nobody made yet, or the last one deleted.)
+        ("front_characters_none", 30, |g| {
+            let real = (g.rpg.store.take(), g.rpg.profile_id.take());
+            g.show_character_select();
+            (g.rpg.store, g.rpg.profile_id) = real;
+        }),
+        ("front_new_name", 30, |g| g.fe_new_character(true)),
+        ("front_new_look", 40, |g| g.fe_create_confirm()),
+        ("front_play_menu", 30, |g| {
+            g.close_dressing(false);
+            g.fe_new_cancel();
+            g.show_play_menu();
+        }),
+        ("front_connecting", 30, |g| {
+            // (A port of our own that takes the connection and says nothing.)
+            let Ok(l) = std::net::TcpListener::bind("127.0.0.1:0") else {
+                return;
+            };
+            if let Ok(a) = l.local_addr() {
+                g.begin_join(format!("ws://{a}"), "lantern-friends".into());
+            }
+            std::mem::forget(l);
+        }),
+        ("front_join_failed", 30, |g| {
+            g.cancel_join();
+            let url = "wss://relay.a-rather-long-name.example.com";
+            let text = crate::net::join_failure("timed out", url);
+            // (Twice in a frame: the fields of both screens want the focus, and it must settle.)
+            g.join_failed(text.clone());
+            g.join_failed(text);
+        }),
         ("front_creator", 40, |g| g.show_creator()),
         ("front_creator_weapon", 30, |g| {
             g.show_creator();
@@ -668,9 +699,23 @@ fn steps() -> Vec<Step> {
             close_all(g);
             g.open_station_here(Screen::Stash);
         }),
+        ("station_rack", 30, |g| {
+            close_all(g);
+            g.open_station_here(Screen::Rack);
+        }),
+        ("station_rack_bow", 20, |g| g.station_tour_focus(0, "Bow")),
         ("station_board", 30, |g| {
             close_all(g);
+            // (A day whose board has a hunt: a new character's says why there is none yet.)
+            let day = g.opts.shop_day.replace(20_001);
             g.open_station_here(Screen::Board);
+            g.opts.shop_day = day;
+        }),
+        ("station_board_far", 30, |g| {
+            close_all(g);
+            with_session(g, |g, s| {
+                with_full_world(s, |s| g.open_station(s, Screen::Board));
+            });
         }),
         ("station_compendium", 30, |g| {
             close_all(g);

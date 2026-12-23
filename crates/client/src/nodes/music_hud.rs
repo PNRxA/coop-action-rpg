@@ -1127,11 +1127,43 @@ impl MusicHud {
     }
 }
 
+/// Room a standing body takes to either side.
+const BODY: f32 = 18.0;
+
+/// How far the camera has to look aside for the strip to stand beside the player rather than over
+/// them (a grown strip fits neither in the middle nor at the edge). `shifted`: how far it does now.
+pub fn make_way(feet: Vector2, shifted: f32) -> f32 {
+    let scale = display::ui_scale();
+    way(
+        Vector2::new(feet.x + shifted, feet.y),
+        scale,
+        prefs::large_text(),
+    )
+}
+
+fn way(feet: Vector2, scale: f32, large: bool) -> f32 {
+    const MOST: f32 = 160.0;
+    let right = display_w() - EDGE - OUTER_W * scale;
+    let half = display_w() / 2.0;
+    let over =
+        feet.y > strip_top(scale, large) && (feet.x - half).abs() < OUTER_W / 2.0 * scale + BODY;
+    let need = (feet.x + BODY + 6.0 - right).ceil();
+    if over && need > 0.0 && need <= MOST {
+        need
+    } else {
+        0.0
+    }
+}
+
+/// Top of the strip with a tune on it.
+fn strip_top(scale: f32, large: bool) -> f32 {
+    360.0 - BOTTOM - if large { 165.0 } else { 126.0 } * scale
+}
+
 /// Would the strip (with a tune on it, so that opening one moves nothing) lie over somebody
 /// standing at `feet`, and not at the right edge?
 fn covers(feet: Vector2, scale: f32, large: bool) -> bool {
-    const BODY: f32 = 18.0;
-    let top = 360.0 - BOTTOM - if large { 165.0 } else { 126.0 } * scale;
+    let top = strip_top(scale, large);
     let right = display_w() - EDGE - OUTER_W * scale;
     let half = display_w() / 2.0;
     feet.y > top && (feet.x - half).abs() < OUTER_W / 2.0 * scale + BODY && feet.x + BODY < right
@@ -1169,5 +1201,29 @@ mod tests {
         assert!(!at(500.0, 285.0, 1.0), "beside it");
         assert!(!at(400.0, 285.0, 1.0), "the right edge covers them too");
         assert!(!at(310.0, 285.0, 1.5), "no room at 150 %");
+    }
+
+    #[test]
+    fn the_camera_makes_way_for_a_grown_strip() {
+        let feet = Vector2::new(320.0, 280.0);
+        assert_eq!(way(feet, 1.0, false), 0.0, "there is room at the edge");
+        for scale in [1.25, 1.5] {
+            let by = way(feet, scale, true);
+            assert!(by > 0.0, "{scale}");
+            assert!(
+                covers(Vector2::new(320.0 - by, 280.0), scale, true),
+                "moves to the edge"
+            );
+        }
+        assert_eq!(
+            way(Vector2::new(320.0, 90.0), 1.5, false),
+            0.0,
+            "far above it"
+        );
+        assert_eq!(
+            way(Vector2::new(600.0, 280.0), 1.5, false),
+            0.0,
+            "never for that much"
+        );
     }
 }
