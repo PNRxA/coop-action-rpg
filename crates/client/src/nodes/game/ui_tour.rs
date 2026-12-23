@@ -7,7 +7,8 @@
 //!
 //! `--ui-tour-pad` shows gamepad prompts instead of keys (the gallery's pad variant);
 //! `--ui-tour-ui=125|150` runs it at that UI scale, `--ui-tour-large-text` with the larger
-//! font and `--ui-tour-contrast` with the high-contrast UI (each saved in the run's profile);
+//! font, `--ui-tour-largest-text` with the largest, `--ui-tour-plain-font` with the smooth
+//! typeface and `--ui-tour-contrast` with the high-contrast UI (each saved in the run's profile);
 //! `--ui-tour-only=a,b` runs only the named steps (and the ones they build on, [`needs`]);
 //! `--ui-tour-scale=N` captures the whole window (N x 640x360, set by the caller with
 //! `--resolution` and the saved window size) instead of the 640x360 view, through X11's
@@ -27,6 +28,7 @@ use coop_protocol::{EquipSlot, Rarity};
 use super::Game;
 use super::menus::{Focus, Tab};
 use super::station::Screen;
+use crate::logic::access::Group;
 use crate::logic::companion::{Bond, bond};
 use crate::logic::items::Item;
 use crate::logic::stats::WeaponClass;
@@ -365,6 +367,7 @@ fn only(steps: Vec<Step>, names: &str) -> Vec<Step> {
 fn steps() -> Vec<Step> {
     vec![
         // -- front end --------------------------------------------------------------------
+        ("front_access_step", 40, |g| g.show_access_step("see")),
         ("front_title", 40, |g| g.show_title()),
         ("front_characters", 30, |g| g.show_character_select()),
         ("front_play_menu", 30, |g| g.show_play_menu()),
@@ -390,8 +393,22 @@ fn steps() -> Vec<Step> {
         ("settings_graphics", 20, |g| {
             g.settings_open_tab(super::settings::SettingsTab::Graphics)
         }),
-        ("settings_access", 20, |g| {
-            g.settings_open_tab(super::settings::SettingsTab::Access)
+        ("settings_access", 20, |g| g.access_tour(Group::Presets)),
+        ("settings_access_seeing", 20, |g| {
+            g.access_tour(Group::Seeing)
+        }),
+        ("settings_access_hearing", 20, |g| {
+            g.access_tour(Group::Hearing)
+        }),
+        ("settings_access_reading", 20, |g| {
+            g.access_tour(Group::Reading)
+        }),
+        ("settings_access_hands", 20, |g| g.access_tour(Group::Hands)),
+        ("settings_access_assist", 20, |g| {
+            g.access_tour(Group::Assist)
+        }),
+        ("settings_access_motion", 20, |g| {
+            g.access_tour(Group::Motion)
         }),
         ("settings_video_keep", 20, |g| {
             g.settings_open_tab(super::settings::SettingsTab::Video);
@@ -664,6 +681,10 @@ fn steps() -> Vec<Step> {
         ("hud_hint_tide_bell", 30, |g| {
             g.hints_show("tide_bell", true)
         }),
+        ("hud_hint_hollow", 30, |g| {
+            g.hints_show("hollow_light", true)
+        }),
+        ("hud_hint_heavy", 30, |g| g.hints_show("hollow_heavy", true)),
         ("hud_hint_skill", 30, |g| g.hints_show("skill_point", true)),
         ("hud_hint_event", 30, |g| g.hints_show("world_event", true)),
         // The tallest card with the least room: a full party, a boss, a trial's tracker.
@@ -992,19 +1013,25 @@ impl Game {
             // The audit at each UI scale / text size / contrast (smoke stage `ui-audit`).
             let ui = arg("--ui-tour-ui=").and_then(|v| v.parse::<u16>().ok());
             let large = arg("--ui-tour-large-text").is_some();
+            let largest = arg("--ui-tour-largest-text").is_some();
+            let plain = arg("--ui-tour-plain-font").is_some();
             let contrast = arg("--ui-tour-contrast").is_some();
             crate::nodes::prefs::update(|s| {
                 if let Some(ui) = ui {
                     s.video.ui_scale = ui;
                 }
-                s.video.large_text = large;
+                s.video.large_text = large || largest;
+                s.access.largest_text = largest;
+                s.access.plain_font = plain;
                 s.access.high_contrast = contrast;
             });
             let v = crate::nodes::prefs::get();
             godot_print!(
-                "[ui-tour] started (UI {}%, large text {}, high contrast {})",
+                "[ui-tour] started (UI {}%, large text {}, largest {}, plain font {}, high contrast {})",
                 v.video.ui_scale,
                 v.video.large_text,
+                v.access.largest_text,
+                crate::nodes::theme::plain(),
                 v.access.high_contrast
             );
         }

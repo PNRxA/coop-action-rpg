@@ -23,6 +23,8 @@ use crate::logic::zone::{TILE, ZoneDef};
 const SHALLOW: (f32, f32, f32) = (0.122, 0.322, 0.275);
 const DEEP: (f32, f32, f32) = (0.055, 0.184, 0.165);
 const FOAM: (f32, f32, f32) = (0.875, 0.961, 0.847);
+/// With high contrast: a body of water told from the dark air by its brightness.
+const CLEAR: (f32, f32, f32) = (0.20, 0.52, 0.56);
 const BACK_ALPHA: f32 = 0.66;
 const FRONT_ALPHA: f32 = 0.24;
 /// A basin further than this from the player is neither redrawn nor heard.
@@ -144,6 +146,7 @@ impl INode2D for WaterView {
         let bubble = self.bubble.clone();
         let (area, n) = (self.area, self.bubbles);
         let swell = if self.ripple { clock } else { 0.0 };
+        let clear = super::prefs::high_contrast();
         let mut b = self.base_mut();
         for (r, spans) in rows.iter().enumerate() {
             let bottom = floor_y - r as f32 * TILE;
@@ -153,7 +156,11 @@ impl INode2D for WaterView {
             }
             // Deeper is darker (by the grid row, so the bands stand still as the level moves).
             let k = 1.0 - (r as f32 + 0.5) * TILE / high.max(TILE);
-            let c = mix(SHALLOW, DEEP, k, alpha);
+            let c = if clear {
+                mix(CLEAR, SHALLOW, k * 0.5, alpha)
+            } else {
+                mix(SHALLOW, DEEP, k, alpha)
+            };
             for s in spans {
                 b.draw_rect(
                     Rect2::new(

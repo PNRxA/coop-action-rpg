@@ -300,6 +300,10 @@ pub enum EffectKind {
     AirborneKindle,
     /// Slackwater relic: more damage while the water is deep enough to carry you.
     WaterDamagePct,
+    /// Plumbless relics: more damage while loose weight works for you (light in a hollow, or
+    /// falling hard in a heavy one); less of a heavy weight.
+    WeightDamagePct,
+    WeightWardPct,
     /// Haste for this many tenths of a second after each kill you land.
     KillHaste,
     // ---- Skill-tree effects (`skills.json`; relics may use them too) ----

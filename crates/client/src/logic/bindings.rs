@@ -805,6 +805,19 @@ impl Bindings {
         }
     }
 
+    /// Takes over the bindings `from` has on one device.
+    pub fn take_device(&mut self, from: &Bindings, dev: Device) {
+        for (id, b) in &from.map {
+            let Some(to) = self.map.get_mut(id) else {
+                continue;
+            };
+            match dev {
+                Device::Keyboard => to.keys = b.keys,
+                Device::Gamepad => (to.pad, to.layer) = (b.pad, b.layer),
+            }
+        }
+    }
+
     pub fn reset_all(&mut self) {
         *self = Self::default();
     }

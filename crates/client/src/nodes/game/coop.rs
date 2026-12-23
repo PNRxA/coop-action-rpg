@@ -337,6 +337,16 @@ fn to_screen(s: &Session, p: V2) -> Vector2 {
     xf * Vector2::new(p.x, p.y)
 }
 
+impl CoopSession {
+    /// Where the edge markers on screen are (the signs for sounds keep clear of them).
+    pub(super) fn marker_rects(&self) -> impl Iterator<Item = crate::logic::math::Rect> + '_ {
+        self.marker_pool.iter().filter(|l| l.is_visible()).map(|l| {
+            let (p, s) = (l.get_position(), l.get_size());
+            crate::logic::math::Rect::new(p.x, p.y, s.x, s.y)
+        })
+    }
+}
+
 impl Game {
     // -----------------------------------------------------------------------------------------
     // Per tick
@@ -394,6 +404,9 @@ impl Game {
                     let on = Some(n) == sel;
                     l.set_modulate(if on { Color::WHITE } else { theme::FADED });
                 }
+                if let Some(n) = sel {
+                    crate::nodes::speech::choice(PINGS[n].name);
+                }
                 audio::play(crate::logic::audio::ev::UI_MOVE);
             }
             // Held: letting go picks. Tapped open: a button does, or the ping input again, and
@@ -433,7 +446,7 @@ impl Game {
                 s.coop.ping_down = None;
                 let kind = if s.combat.vitals.is_downed() { 1 } else { 0 };
                 self.coop_send_ping(s, kind);
-            } else if *t >= PING_HOLD {
+            } else if *t >= PING_HOLD * crate::nodes::prefs::timing() {
                 s.coop.ping_down = None;
                 // Not over a trade or party window (it drew under / into it); a tap still
                 // pings.
@@ -494,12 +507,12 @@ impl Game {
             kind,
         }));
         let name = self.character.name.clone();
-        Self::coop_show_ping(s, pos, &name, kind);
+        Self::coop_show_ping(s, pos, &name, kind, true);
         godot_print!("[party] ping sent kind={}", party::ping_kind(kind).name);
     }
 
     /// A ping (ours or someone's): marker in the world, edge marker, sound.
-    pub(super) fn coop_show_ping(s: &mut Session, pos: V2, who: &str, kind: u8) {
+    pub(super) fn coop_show_ping(s: &mut Session, pos: V2, who: &str, kind: u8, mine: bool) {
         s.combat.fx.bind_mut().ping(pos, who, kind);
         use crate::logic::audio::ev;
         let sound = match kind {
@@ -508,7 +521,11 @@ impl Game {
             4 => ev::PING_DANGER,
             _ => ev::PING_HERE,
         };
-        audio::play(sound);
+        audio::play_untold(sound, None);
+        if !mine {
+            crate::nodes::captions::ping(who, kind, pos);
+            crate::nodes::sound_signs::heard(sound, pos);
+        }
         s.coop.pings.push(PingMark {
             pos,
             kind,
@@ -776,7 +793,7 @@ impl Game {
                 match party::can_travel(&self.travel_check(s, *id)) {
                     Ok(()) => {
                         let foes = crate::logic::balance::balance().zone_level(zone);
-                        let far = foes > self.character.combat_level() + party::FAR_ABOVE;
+                        let far = party::far_above(foes, self.character.combat_level());
                         warn = far;
                         if far {
                             format!("{zone_name}: Travel to (danger: foes level {foes})")
@@ -1226,7 +1243,7 @@ impl Game {
                     "[party] ping from {name} kind={}",
                     party::ping_kind(kind).name
                 );
-                Self::coop_show_ping(s, V2::from_arr(pos), &name, kind);
+                Self::coop_show_ping(s, V2::from_arr(pos), &name, kind, false);
             }
             GameEvent::Trade { to, step } => self.trade_on_event(s, from, to, step),
             GameEvent::WorldEventState {

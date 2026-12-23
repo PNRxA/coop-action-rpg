@@ -36,7 +36,7 @@ Server flags, Docker and TLS: [HOSTING.md](HOSTING.md).
 
 Game options go after `--`: `godot --path godot -- --solo`, or `just play --solo`.
 Flags that start a session (`--solo`, `--connect=`, `--customise`, the self-tests) skip the
-menus.
+menus and the accessibility step of a fresh install.
 
 ### Sessions
 
@@ -47,6 +47,7 @@ menus.
 | `--customise` | Open the character creator. |
 | `--profile=alt` | Separate saves and settings (`characters_alt/`, `settings_alt.json`). |
 | `--zone=glimmer_hall` | Start in a given zone. |
+| `--no-access-step` | A fresh profile goes straight to the title, without the accessibility step ([SETTINGS.md](SETTINGS.md#access)). Give it to every script that starts at the title; `scripts/smoke.sh` does. |
 
 ### Bots and self-tests
 
@@ -62,6 +63,7 @@ menus.
 | `--travel-to-player=N` | After N s, travel to a party member in another zone through the Party window's channel. |
 | `--ping-test` / `--trade-test` | Send every ping kind / trade with the nearest player (both bots pass it). |
 | `--trade-crash=prepared\|committed` | Exit right after saving that step of a trade (journal tests, [COOP.md](COOP.md#trading)). |
+| `--assist-log` | How long each foe's wind-up was set to be and took on this screen (`[assist] windup`, [GAMEPLAY.md](GAMEPLAY.md#assist-options)). |
 | `--interp-log` | Every 5 s, how smoothly each remote player moved on screen (`[interp]`: jumps, stalls, delay). |
 | `--walk-to=SECS:X` | The fight bot stops fighting after SECS and walks to x = X. |
 | `--world-event=vigil@mossgate_walk:60:50` | Test schedule for world events: kind, zone, period, duration ([COOP.md](COOP.md#tests)). |
@@ -198,7 +200,7 @@ Trial measurements: `scripts/trial_measure.sh` runs the trials with the pilot (s
 `scripts/trial_report.py runs.tsv` makes the tables in [TRIALS.md](TRIALS.md#measured).
 
 Boss measurements: `scripts/boss_measure.sh` does the same for the boss fights (attempts to the
-win, length of the winning fight; `GEAR=forged` for forged sets), `scripts/boss_report.py --table
+win, length of the winning fight; `GEAR=forged` for forged sets, `SETTINGS=<file>` for a player with those settings), `scripts/boss_report.py --table
 runs.tsv` makes the tables in [GAMEPLAY.md](GAMEPLAY.md#bosses-measured).
 
 Save compatibility: `cargo test -p coop-client --test save_compat` loads the golden saves of

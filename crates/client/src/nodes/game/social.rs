@@ -430,7 +430,13 @@ impl Game {
 
     fn show_chat(s: &mut Session, owner: Owner, text: &str) {
         let node = chat_bubble(text);
-        Self::attach_bubble(s, owner, node, None, chat_secs(text));
+        Self::attach_bubble(
+            s,
+            owner,
+            node,
+            None,
+            crate::nodes::notices::secs(chat_secs(text)),
+        );
     }
 
     /// Plays emote `id` locally and sends it.
@@ -599,7 +605,8 @@ impl Game {
         }
         w.caption
             .set_text(hover.map_or("Emote", |i| EMOTES[i].name));
-        if hover.is_some() {
+        if let Some(i) = hover {
+            crate::nodes::speech::choice(EMOTES[i].name);
             crate::nodes::audio::play(crate::logic::audio::ev::UI_MOVE);
         }
     }
@@ -890,7 +897,7 @@ impl Game {
                         row.add_child(&t);
                     }
                     let mut l = Label::new_alloc();
-                    l.set_text(&g.name);
+                    l.set_text(&crate::logic::items::in_words(g.name.clone(), g.rarity));
                     l.set_theme_type_variation("DimLabel");
                     l.add_theme_color_override("font_color", theme::rarity_color(g.rarity));
                     l.set_tooltip_text(&format!(

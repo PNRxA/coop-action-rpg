@@ -337,7 +337,10 @@ impl Game {
                         } else {
                             crate::logic::audio::ev::ITEM
                         });
-                        s.rpg.hud.push(&label, theme::rarity_color(rarity));
+                        s.rpg.hud.push(
+                            &crate::logic::items::in_words(label.clone(), rarity),
+                            theme::rarity_color(rarity),
+                        );
                         godot_print!("[loot] picked up {label} ({rarity:?})");
                         if rarity >= Rarity::Rare {
                             s.send(ClientMsg::Event(GameEvent::LootFound {
@@ -427,6 +430,25 @@ impl Game {
         self.photo_tick(s, dt);
         let data = self.hud_data(s, prompt);
         s.rpg.hud.update(&data, dt);
+        if s.rpg.hud.has_prompt() {
+            use crate::logic::math::Rect;
+            let mut near = vec![s.player.bind().hurtbox()];
+            if let Some(c) = s.player.bind().companion() {
+                near.push(Rect::from_feet(c.bind().feet(), 20.0, 20.0));
+            }
+            // (Mirrored sprites and hats: a little more than a body.)
+            near.extend(
+                s.quests
+                    .light_spots()
+                    .map(|p| Rect::from_feet(p, 24.0, 44.0)),
+            );
+            let near: Vec<_> = near
+                .into_iter()
+                .filter_map(crate::nodes::display::on_ui)
+                .map(|r| (r.pos.x, r.pos.y, r.size.x, r.size.y))
+                .collect();
+            s.rpg.hud.place_prompt(&near, !s.enc.hud.shown());
+        }
     }
 
     fn hud_data(&self, s: &Session, prompt: Option<String>) -> HudData {

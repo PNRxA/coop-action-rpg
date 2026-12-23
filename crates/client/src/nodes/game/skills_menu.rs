@@ -439,6 +439,16 @@ impl Game {
                 _ => Color::WHITE,
             });
             b.set_tooltip_text(&n.name);
+            let state = match st {
+                NodeState::Maxed => "complete",
+                NodeState::Bought => "learned, more ranks to learn",
+                NodeState::Available => "can be learned",
+                NodeState::NoPoints => "no points",
+                NodeState::Locked => "locked",
+                NodeState::Excluded => "closed by another choice",
+            };
+            let said = format!("{}, {rank}/{}, {state}", n.name, n.ranks);
+            crate::nodes::speech::name(&mut b, &said);
             let skill = def.id.clone();
             let node = n.id.clone();
             b.signals()

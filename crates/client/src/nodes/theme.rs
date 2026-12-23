@@ -15,6 +15,7 @@ use godot::classes::{
 use godot::prelude::*;
 
 use crate::logic::items::{ItemKind, PotionEffect, Tone, item_def, rarity_rgb};
+use crate::logic::typeface::{self, Cut};
 
 /// A complete Godot theme resource; if present it replaces the generated one.
 const UI_THEME: &str = "res://assets/ui/theme.tres";
@@ -48,7 +49,8 @@ pub const FONT_BOLD: &str = "res://assets/fonts/pixel_font_bold.png";
 pub const FONT_OUTLINE: &str = "res://assets/fonts/pixel_font_outline.png";
 /// Settings -> Access -> Text size: Large (`tools/artgen/redraw/ui_font.py`: 7x10 glyphs).
 pub const FONT_LARGE: &str = "res://assets/fonts/pixel_font_large.png";
-pub const FONT_LARGE_OUTLINE: &str = "res://assets/fonts/pixel_font_large_outline.png";
+/// Text size: Largest (the same letters grown to 9x13).
+pub const FONT_LARGEST: &str = "res://assets/fonts/pixel_font_largest.png";
 const FONT_REGULAR: &str = "res://assets/fonts/pixel_font_regular.png";
 
 /// High-contrast text colours (Settings -> Access -> High contrast).
@@ -271,17 +273,36 @@ fn apply_access(t: &mut Gd<Theme>) {
     let fresh = try_load::<Theme>(UI_THEME).unwrap_or_else(build_theme);
     t.clear();
     t.merge_with(&fresh);
-    let large = super::prefs::large_text();
     let hc = super::prefs::high_contrast();
+    // Lines that appear over the game (a boss's name, a new quest, the zone) stand on the bare
+    // picture; high contrast puts a dark band behind them.
+    for (ty, base) in [("BannerTitle", "TitleLabel"), ("BannerLabel", "Label")] {
+        t.set_type_variation(ty, base);
+        if hc {
+            let band = name_strip(alpha(HC_PIT, 0.85));
+            t.set_stylebox("normal", ty, &band);
+        }
+    }
     // Titles keep the regular font (drawn at 2x it is the biggest text already).
     if let Some(regular) = try_load::<Font>(FONT_REGULAR) {
         t.set_font("font", "TitleLabel", &regular);
     }
-    if large && let Some(big) = try_load::<Font>(FONT_LARGE) {
-        for ty in ["BodyLabel", "HintLabel", "FeedLabel", "TooltipLabel"] {
+    t.set_type_variation("TipLabel", "Label");
+    let large = |n: u8| match n {
+        0 => None,
+        1 => try_load::<Font>(FONT_LARGE),
+        _ => try_load::<Font>(FONT_LARGEST),
+    };
+    for ty in BODY_TYPES {
+        if let Some(big) = large(size_of(ty)) {
             t.set_font("font", ty, &big);
         }
+    }
+    if let Some(big) = large(super::prefs::text_size()) {
         t.set_font("normal_font", "RichTextLabel", &big);
+    }
+    if plain() {
+        apply_plain(t);
     }
     // High contrast: opaque dark panels and strips with the same margins, white text, a thicker ring.
     if hc {
@@ -356,58 +377,245 @@ fn apply_access(t: &mut Gd<Theme>) {
     }
 }
 
-/// Swaps text colour and font overrides set on controls under `root` (and on the control
-/// itself) to the current accessibility options: dim / body text colours to the
-/// high-contrast ones and back, the outlined HUD font to its large variant and back. Run on
-/// every control that joins the tree (`nodes/display.rs`) and on the whole tree when an
-/// option changes.
-pub fn adapt_tree(root: Gd<godot::classes::Node>) {
-    let hc = super::prefs::high_contrast();
-    let large = super::prefs::large_text();
-    let fonts = (
-        try_load::<Font>(FONT_OUTLINE),
-        try_load::<Font>(FONT_LARGE_OUTLINE),
-    );
-    fn walk(
-        n: Gd<godot::classes::Node>,
-        hc: bool,
-        large: bool,
-        fonts: &(Option<Gd<Font>>, Option<Gd<Font>>),
-    ) {
-        if let Ok(c) = n.clone().try_cast::<godot::classes::Control>() {
-            adapt_control(c, hc, large, fonts);
-        }
-        for ch in n.get_children().iter_shared() {
-            walk(ch, hc, large, fonts);
+/// Theme types of body text: the ones that grow with Settings -> Access -> Text size.
+const BODY_TYPES: [&str; 5] = [
+    "BodyLabel",
+    "HintLabel",
+    "TipLabel",
+    "FeedLabel",
+    "TooltipLabel",
+];
+
+/// Text size of a hint card (`HintLabel`, `TipLabel`). With the UI scale over 100 % the largest
+/// letters stop at large: scaled, those are larger still, and the card has to fit under a full
+/// party list.
+fn tip_size() -> u8 {
+    let n = super::prefs::text_size();
+    if SCALED.with(std::cell::Cell::get) {
+        n.min(1)
+    } else {
+        n
+    }
+}
+
+/// Text size of a theme type of body text.
+fn size_of(ty: &str) -> u8 {
+    match ty {
+        "HintLabel" | "TipLabel" => tip_size(),
+        _ => super::prefs::text_size(),
+    }
+}
+
+thread_local! {
+    /// The window is large enough for the smooth font (`nodes/display.rs`).
+    static ROOMY: std::cell::Cell<bool> = const { std::cell::Cell::new(true) };
+    /// The UI is drawn larger than 100 %.
+    static SCALED: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+    static PLAIN_FONTS: RefCell<std::collections::HashMap<Cut, Gd<Font>>> = RefCell::default();
+}
+
+/// Settings -> Access -> Plain typeface, in effect: asked for, and the window is large enough.
+pub fn plain() -> bool {
+    super::prefs::plain_font() && ROOMY.with(std::cell::Cell::get)
+}
+
+/// The window's size or the UI scale changed: below 1280x720 the pixel fonts stay, and see
+/// [`tip_size`].
+pub fn set_window(w: f32, h: f32, ui_scale: f32) {
+    let ok = w >= typeface::MIN_WINDOW.0 && h >= typeface::MIN_WINDOW.1;
+    let scaled = ui_scale > 1.0;
+    let font = ROOMY.with(|r| r.replace(ok)) != ok && super::prefs::plain_font();
+    let tips = SCALED.with(|r| r.replace(scaled)) != scaled && super::prefs::text_size() > 1;
+    if font || tips {
+        refresh();
+        super::prefs::redraw_prompts();
+    }
+}
+
+/// The engine's own smooth font, cut to the room of a pixel font. Its glyphs are made at the
+/// window's resolution, so they are sharp at every size.
+fn plain_cut(cut: Cut) -> Gd<Font> {
+    PLAIN_FONTS.with(|m| {
+        m.borrow_mut()
+            .entry(cut)
+            .or_insert_with(|| {
+                use godot::classes::text_server::SpacingType;
+                let mut f = godot::classes::FontVariation::new_gd();
+                if let Some(base) = godot::classes::ThemeDb::singleton().get_fallback_font() {
+                    f.set_base_font(&base);
+                }
+                let s = typeface::setting(cut);
+                f.set_spacing(SpacingType::TOP, s.top);
+                f.set_spacing(SpacingType::BOTTOM, s.bottom);
+                f.upcast()
+            })
+            .clone()
+    })
+}
+
+/// Every font and size of the theme in the smooth font.
+fn apply_plain(t: &mut Gd<Theme>) {
+    let px = |cut| typeface::setting(cut).px;
+    t.set_default_font(&plain_cut(Cut::Regular));
+    t.set_default_font_size(px(Cut::Regular));
+    for ty in t.get_font_size_type_list().as_slice() {
+        let ty = ty.to_string();
+        let body = BODY_TYPES.contains(&ty.as_str()) || ty == "RichTextLabel";
+        for item in t.get_font_size_list(&ty).as_slice() {
+            let item = item.to_string();
+            let cut = typeface::cut_of(t.get_font_size(&item, &ty), body, size_of(&ty));
+            t.set_font_size(&item, &ty, px(cut));
+            t.set_font(&item.replace("_size", ""), &ty, &plain_cut(cut));
         }
     }
-    walk(root, hc, large, &fonts);
+    // (These have no size of their own in the theme.)
+    for ty in ["BodyLabel", "HintLabel", "TipLabel", "FeedLabel"] {
+        let cut = Cut::Body(size_of(ty));
+        t.set_font("font", ty, &plain_cut(cut));
+        t.set_font_size("font_size", ty, px(cut));
+    }
+}
+
+/// The size to measure or draw text of the pixel font's `size` with, in the font in effect
+/// (labels are changed by themselves, [`adapt_tree`]).
+pub fn font_px(size: i32) -> i32 {
+    if plain() {
+        typeface::setting(typeface::cut_of(size, false, 0)).px
+    } else {
+        size
+    }
+}
+
+/// Swaps the text colours, fonts and sizes set on controls under `root` (and on the control
+/// itself) to the current accessibility options and back. Run on every control that joins the
+/// tree (`nodes/display.rs`) and on the whole tree when an option changes.
+pub fn adapt_tree(root: Gd<godot::classes::Node>) {
+    let (hc, plain) = (super::prefs::high_contrast(), plain());
+    fn walk(n: Gd<godot::classes::Node>, hc: bool, plain: bool) {
+        if let Ok(c) = n.clone().try_cast::<godot::classes::Control>() {
+            adapt_control(c, hc, plain);
+        }
+        for ch in n.get_children().iter_shared() {
+            walk(ch, hc, plain);
+        }
+    }
+    walk(root, hc, plain);
 }
 
 /// [`adapt_tree`] for one control (no children).
 pub fn adapt_one(c: Gd<godot::classes::Control>) {
-    let fonts = (
-        try_load::<Font>(FONT_OUTLINE),
-        try_load::<Font>(FONT_LARGE_OUTLINE),
-    );
-    adapt_control(
-        c,
-        super::prefs::high_contrast(),
-        super::prefs::large_text(),
-        &fonts,
-    );
+    adapt_control(c, super::prefs::high_contrast(), plain());
+}
+
+/// What a control asked for before the plain typeface changed it: its font size, and whether it had
+/// the outlined font.
+const ASKED_PX: &str = "asked_px";
+const ASKED_FONT: &str = "asked_font";
+
+/// Puts one control's own font and size into the smooth font, or back.
+fn adapt_font(c: &mut Gd<godot::classes::Control>, plain: bool) {
+    use godot::classes::canvas_item::TextureFilter;
+    let marked = c.has_meta(ASKED_PX);
+    if !plain && !marked {
+        return;
+    }
+    let rich = c.is_class("RichTextLabel");
+    let label = rich || c.is_class("Label");
+    let (font, size) = if rich {
+        ("normal_font", "normal_font_size")
+    } else {
+        ("font", "font_size")
+    };
+    // What it asked for: remembered, or (first time, or set anew since) what it says now.
+    let now = c
+        .has_theme_font_size_override(size)
+        .then(|| c.get_theme_font_size(size));
+    let (mut px, mut path) = if marked {
+        (
+            c.get_meta(ASKED_PX).to::<i32>(),
+            c.get_meta(ASKED_FONT).to::<GString>().to_string(),
+        )
+    } else {
+        (0, String::new())
+    };
+    if let Some(n) = now
+        && !(marked && n == c.get_meta("given_px").to::<i32>())
+    {
+        px = n;
+    }
+    if c.has_theme_font_override(font)
+        && let Some(f) = c.get_theme_font(font)
+    {
+        let p = f.get_path().to_string();
+        if !p.is_empty() {
+            path = p;
+        }
+    }
+    if !plain {
+        for m in [ASKED_PX, ASKED_FONT, "given_px"] {
+            c.remove_meta(m);
+        }
+        c.remove_theme_font_size_override(size);
+        if px > 0 {
+            c.add_theme_font_size_override(size, px);
+        }
+        c.remove_theme_font_override(font);
+        if !path.is_empty()
+            && let Some(f) = try_load::<Font>(&path)
+        {
+            c.add_theme_font_override(font, &f);
+        }
+        if path == FONT_OUTLINE {
+            c.remove_theme_constant_override("outline_size");
+            c.remove_theme_color_override("font_outline_color");
+        }
+        if label {
+            c.set_texture_filter(TextureFilter::PARENT_NODE);
+        }
+        return;
+    }
+    c.set_meta(ASKED_PX, &px.to_variant());
+    c.set_meta(ASKED_FONT, &path.to_variant());
+    c.set_meta("given_px", &0i32.to_variant());
+    // Text in the world is drawn at the world's 640x360: the smooth font would be a blur there.
+    if c.is_inside_tree() && c.get_canvas_layer_node().is_none() {
+        if label
+            && path.is_empty()
+            && let Some(f) = try_load::<Font>(FONT_REGULAR)
+        {
+            c.add_theme_font_override(font, &f);
+        }
+        return;
+    }
+    if label {
+        c.set_texture_filter(TextureFilter::LINEAR);
+    }
+    let ty = c.get_theme_type_variation().to_string();
+    let outlined = path == FONT_OUTLINE;
+    let cut = if outlined {
+        Cut::Outlined
+    } else if px == 0 {
+        // Nothing of its own: the theme says it all.
+        return;
+    } else {
+        let body = rich || BODY_TYPES.contains(&ty.as_str());
+        typeface::cut_of(px, body, size_of(&ty))
+    };
+    let s = typeface::setting(cut);
+    c.set_meta("given_px", &s.px.to_variant());
+    c.add_theme_font_size_override(size, s.px);
+    c.add_theme_font_override(font, &plain_cut(cut));
+    if outlined {
+        c.add_theme_constant_override("outline_size", 3);
+        c.add_theme_color_override("font_outline_color", COL_INK);
+    }
 }
 
 fn close(a: Color, b: Color) -> bool {
     (a.r - b.r).abs() < 0.01 && (a.g - b.g).abs() < 0.01 && (a.b - b.b).abs() < 0.01
 }
 
-fn adapt_control(
-    mut c: Gd<godot::classes::Control>,
-    hc: bool,
-    large: bool,
-    fonts: &(Option<Gd<Font>>, Option<Gd<Font>>),
-) {
+fn adapt_control(mut c: Gd<godot::classes::Control>, hc: bool, plain: bool) {
     for item in ["font_color", "default_color"] {
         if !c.has_theme_color_override(item) {
             continue;
@@ -428,15 +636,14 @@ fn adapt_control(
             c.add_theme_color_override(item, Color::from_rgba(w.r, w.g, w.b, col.a));
         }
     }
-    // Larger text: only labels marked as body text (`body_text`, the theme's body types) and
-    // the feed take the large font; the outlined HUD numbers and names packed into the player
-    // frame and the quick bar keep theirs.
-    let _ = (large, fonts);
+    // (Larger text needs nothing here: labels marked as body text take the theme's larger font.)
+    adapt_font(&mut c, plain);
 }
 
 /// Drops the cached theme (call on shutdown so it isn't reported as leaked).
 pub fn release() {
     THEME.with(|t| t.borrow_mut().take());
+    PLAIN_FONTS.with(|m| m.borrow_mut().clear());
 }
 
 /// Applies the skin to a screen root.
@@ -463,6 +670,11 @@ pub fn outline_font() -> Option<Gd<Font>> {
     try_load::<Font>(FONT_OUTLINE)
 }
 
+/// A font from `res://assets/fonts/...` if it exists.
+pub fn font_file(path: &str) -> Option<Gd<Font>> {
+    try_load::<Font>(path)
+}
+
 /// Makes `l` use the outlined bitmap font (falls back to the regular one).
 pub fn use_outline_font(l: &mut Gd<godot::classes::Label>) {
     if let Some(f) = outline_font() {
@@ -475,6 +687,17 @@ pub fn use_outline_font(l: &mut Gd<godot::classes::Label>) {
 /// larger font with Settings -> Access -> Text size (theme type `BodyLabel`).
 pub fn body_text(l: &mut Gd<godot::classes::Label>) {
     l.set_theme_type_variation("BodyLabel");
+}
+
+/// The text of a hint card: body text whose largest size waits for room ([`tip_size`]).
+pub fn tip_text(l: &mut Gd<godot::classes::Label>) {
+    l.set_theme_type_variation("TipLabel");
+}
+
+/// Height of a row of small text that cuts what is too long: a clipping label needs two pixels
+/// more than its font.
+pub fn clipping_row_h() -> f32 {
+    font_px(FONT_SMALL) as f32 + 2.0
 }
 
 /// A real backing for text drawn over the game world: image fonts ignore `outline_size`, so
@@ -1083,7 +1306,10 @@ pub fn text_width(l: &Gd<godot::classes::Label>, text: &str) -> f32 {
 /// yet (it doesn't know its font before).
 pub fn small_text_width(text: &str) -> f32 {
     ui_theme().get_default_font().map_or(0.0, |f| {
-        f.get_string_size_ex(text).font_size(FONT_SMALL).done().x
+        f.get_string_size_ex(text)
+            .font_size(font_px(FONT_SMALL))
+            .done()
+            .x
     })
 }
 
@@ -1113,6 +1339,7 @@ pub fn set_row<T: Inherits<godot::classes::Control>>(b: &mut Gd<T>, selected: bo
 /// bottom of its box when the text is long.
 pub fn details_text(min_width: f32, line_separation: i32) -> Gd<godot::classes::RichTextLabel> {
     let mut rt = godot::classes::RichTextLabel::new_alloc();
+    super::speech::details_box(&mut rt);
     rt.set_fit_content(false);
     rt.set_custom_minimum_size(Vector2::new(min_width, 24.0));
     rt.set_v_size_flags(godot::classes::control::SizeFlags::EXPAND_FILL);

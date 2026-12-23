@@ -15,6 +15,7 @@ use super::menus::Tab;
 use crate::nodes::{glyphs, theme, ui};
 
 const DEV_ENTRY: &str = "Developer tools";
+const ACCESS_ENTRY: &str = "Accessibility";
 const STUCK_ENTRY: &str = "I'm stuck";
 /// Width of the rows (and of what is written under one).
 const ROW_W: f32 = 150.0;
@@ -26,6 +27,9 @@ pub(super) struct PauseMenu {
     /// "I'm stuck", the line under it, and what that says now.
     stuck: Option<(Gd<Button>, Gd<Label>)>,
     stuck_note: Option<Result<String, &'static str>>,
+    /// "Accessibility", and whether it opened the settings (Back returns to it).
+    access: Option<Gd<Button>>,
+    by_access: bool,
     /// Settings opened from here (the panel is hidden meanwhile).
     pub in_settings: bool,
     /// Help opened from here (`game/hints.rs`).
@@ -110,12 +114,19 @@ impl Game {
                 }
             }));
         }
-        items.extend::<[Item; 7]>([
+        items.extend::<[Item; 8]>([
             ("Character", |g| {
                 g.close_pause();
                 g.open_menu(Tab::Character);
             }),
             ("Settings", |g| g.pause_settings()),
+            (ACCESS_ENTRY, |g| {
+                g.access_show();
+                g.pause_settings();
+                if let Some(p) = &mut g.pause {
+                    p.by_access = true;
+                }
+            }),
             ("Help", |g| g.open_help()),
             (STUCK_ENTRY, |g| g.stuck_go()),
             (DEV_ENTRY, |g| {
@@ -126,6 +137,7 @@ impl Game {
             ("Quit game", |g| g.quit_game()),
         ]);
         let mut dev = None;
+        let mut access = None;
         let mut stuck = None;
         for (text, f) in items {
             let mut b = ui::button(text);
@@ -137,6 +149,9 @@ impl Game {
             if text == DEV_ENTRY {
                 b.set_visible(self.dev_enabled());
                 dev = Some(b.clone());
+            }
+            if text == ACCESS_ENTRY {
+                access = Some(b.clone());
             }
             if text == STUCK_ENTRY {
                 // Where it leads, or why not now: always room for two lines.
@@ -169,6 +184,8 @@ impl Game {
         self.pause = Some(PauseMenu {
             root,
             dev,
+            access,
+            by_access: false,
             stuck,
             stuck_note: None,
             in_settings: false,
@@ -231,8 +248,12 @@ impl Game {
             }
             p.in_settings = false;
             p.root.set_visible(true);
-            // Focus the first button again.
-            if let Some(mut b) = p
+            // Focus the button we came from, or the first one.
+            if std::mem::take(&mut p.by_access)
+                && let Some(b) = &mut p.access
+            {
+                b.call_deferred("grab_focus", &[]);
+            } else if let Some(mut b) = p
                 .root
                 .find_child_ex("*Button*")
                 .recursive(true)

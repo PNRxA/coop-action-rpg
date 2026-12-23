@@ -423,6 +423,8 @@ impl Game {
                     "spikes" | "vent" => RED,
                     "gate" => ORANGE,
                     "gust" | "updraft" => YELLOW,
+                    "light" => WHITE,
+                    "heavy" => PINK,
                     _ => GREEN,
                 };
                 pen.rect(r, c, if live { 0.3 } else { 0.0 });

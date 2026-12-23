@@ -35,6 +35,7 @@ use crate::logic::zone::{ObjKind, TILE};
 use crate::nodes::dialogue_box::{DialogueBox, NPCS_MANIFEST};
 use crate::nodes::quest_hud::{QuestHud, Tracked};
 use crate::nodes::sheet_sprite::SheetSprite;
+use crate::nodes::speech;
 use crate::nodes::zone_view::z;
 use crate::nodes::{audio, gv, theme};
 
@@ -116,7 +117,7 @@ impl NpcView {
             }
         }
         l.set_position(r.position - gv(self.pos));
-        self.bark = Some((l, BARK_SECS));
+        self.bark = Some((l, crate::nodes::notices::secs(BARK_SECS)));
     }
 }
 
@@ -1054,6 +1055,17 @@ impl Game {
         };
         let text = fill_keys(&view.text, &crate::nodes::prefs::key_label);
         t.ui.show_line(&name, &role, color, &portrait, &text);
+        if speech::on() {
+            let mut said = format!("{name}: {text}");
+            if !view.choices.is_empty() {
+                // (The first one is chosen: say where the list begins.)
+                said.push_str("\nYou can say");
+                for (i, (_, c)) in view.choices.iter().enumerate() {
+                    said.push_str(&format!("\n{}, {c}", i + 1));
+                }
+            }
+            speech::say_as("dialogue", &said, speech::Priority::Talk);
+        }
         t.choices = view.choices;
         t.sel = 0;
         t.ui.set_hint(false);
@@ -1118,6 +1130,7 @@ impl Game {
             };
             let c: Vec<String> = t.choices.iter().map(|(_, c)| c.clone()).collect();
             t.ui.set_choices(&c, t.sel);
+            speech::choice(&c[t.sel]);
             audio::play(crate::logic::audio::ev::UI_MOVE);
         }
         if !confirm {
@@ -1217,7 +1230,7 @@ impl Game {
             Effect::Coins(c) => {
                 self.character.coins += c;
                 s.rpg.hud.push(&format!("+{c} coins"), theme::COL_COIN);
-                audio::play("coin_pickup");
+                audio::play(crate::logic::audio::ev::COIN);
             }
             Effect::Pay(c) => {
                 self.character.coins = self.character.coins.saturating_sub(*c);

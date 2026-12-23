@@ -18,7 +18,7 @@ from redraw.ui_font import CHARS, COLUMNS, STYLES
 
 # (ascent, descent) per style.
 METRICS = {"regular": (7, 1), "bold": (7, 1), "outline": (8, 2), "large": (10, 2),
-           "large_outline": (11, 2)}
+           "large_outline": (11, 2), "largest": (13, 2)}
 ROWS = -(-len(CHARS) // COLUMNS)
 
 

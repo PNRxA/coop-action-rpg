@@ -3,6 +3,7 @@
 
 pub mod access;
 pub mod account;
+pub mod assist;
 pub mod audio;
 pub mod autotile;
 pub mod balance;
@@ -29,6 +30,7 @@ pub mod econ;
 pub mod enemy_ai;
 pub mod exploits;
 pub mod feel;
+pub mod flash;
 pub mod hands;
 pub mod hints;
 pub mod input_script;
@@ -40,6 +42,7 @@ pub mod kit;
 pub mod level;
 pub mod lodging;
 pub mod loot;
+pub mod marker;
 pub mod math;
 pub mod monkey;
 pub mod movement;
@@ -70,7 +73,10 @@ pub mod skills;
 pub mod social;
 #[cfg(test)]
 mod soft_light;
+pub mod sound_signs;
 pub mod sounding;
+pub mod sounds;
+pub mod speech;
 pub mod stats;
 pub mod stuck;
 pub mod telegraph_look;
@@ -79,9 +85,11 @@ pub mod tide;
 pub mod trade;
 pub mod trials;
 pub mod tuning;
+pub mod typeface;
 pub mod vfx;
 #[cfg(test)]
 mod way_out;
+pub mod weight;
 pub mod wind;
 pub mod world;
 pub mod world_events;

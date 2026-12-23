@@ -40,7 +40,10 @@ def attempts(lines):
         elif "[boss] reset" in line and start is not None:
             out.append((start, t, "lost", left))
             start = None
-        elif "[boss] victory over" in line and start is not None:
+        # (The pilot of a client that isn't the authority may quit before the victory reaches it.)
+        elif start is not None and (
+            "[boss] victory over" in line or f"[combat] kill e={boss} " in line
+        ):
             out.append((start, t, "won", 0.0))
             start = None
     if start is not None and t - start > 20.0:
