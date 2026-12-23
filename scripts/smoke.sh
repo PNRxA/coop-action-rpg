@@ -2492,7 +2492,7 @@ stage_lodge-deaf() {
   wait_log "$D/b.log" "\[lodge\] layout from #" 300 || fail "Bravo never saw the room"
   stop_client "$B"
   # Bravo comes again and signs; by then Alpha hears nothing more, and never hangs up.
-  lodge_visitor d Bravo "$D/b2.log" --lodge-visit=Alpha "--lodge-sign=Are you there?"
+  lodge_visitor d Bravo "$D/b2.log" --lodge-visit=Alpha "--lodge-sign=Are you there?" --lodge-sign-after=10
   B=$LODGE_V
   wait_log "$D/b2.log" "\[lodge\] layout from #" 300 || fail "Bravo never got in again"
   pkill -STOP -P "$A"; kill -STOP "$A"
