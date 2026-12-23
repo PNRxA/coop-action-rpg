@@ -44,7 +44,7 @@ The rules are in `logic/minis.rs` (tested without the engine), what a session do
 `nodes/game/mini_play.rs` (bar, map mark, pay) and `nodes/game/rares.rs` (who stands in for whom).
 
 - **First win of a character** (`Character::minis_beaten`, so it is the character's, not the world's): the signature
-  reward goes straight into the bag (full: the stash; both full: it is owed, `Character::minis_owed`, and comes with the first free slot), a Rare or better piece at the zone's level and 25 x level coins burst out.
+  reward goes straight into the bag (full: it is owed, `Character::minis_owed`, and comes with the first free slot), a Rare or better piece at the zone's level and 25 x level coins burst out.
   Everyone in the zone is paid when their client hears of the kill, standing or down.
 - **Every later win**: three plain loot rolls (two if it has little health: `minis::STURDY`) and an elite's chance of a relic; XP by how long it takes (`minis::repeat_xp`), so
   that a minute of it is worth less XP and coins than a minute among the zone's ordinary foes (`a_repeat_mini_boss_is_no_farm`).

@@ -233,19 +233,16 @@ impl Game {
     fn mini_spoils(&mut self, s: &mut Session, name: &str, rare: bool, got: Spoils, pos: V2) {
         self.spawn_drops(s, pos + V2::new(0.0, -10.0), got.drops, 0.6);
         if let Some(it) = got.keep {
-            // It comes only once: never on the floor of a zone we may leave. With no room for it
-            // anywhere it is owed (`econ_tick` hands it over).
+            // It comes only once: never on the floor of a zone we may leave, nor into the stash, which is
+            // in another file than the win (a crash between the two, or an account of a newer game that
+            // can't be written, would lose it). With no room in the bag it is owed (`econ_tick` hands it
+            // over).
             let mut c = std::mem::take(&mut self.character);
             let over = c.add_item(it).err();
+            c.minis_owed.extend(over.clone());
             self.character = c;
-            if let Some(it) = over {
-                match self.account().stash.add(it) {
-                    Ok(()) => s.toast("Your bag is full: it waits in your stash"),
-                    Err(it) => {
-                        self.character.minis_owed.push(it);
-                        s.toast("No room in bag or stash: it comes once your bag has a free slot");
-                    }
-                }
+            if over.is_some() {
+                s.toast("Your bag is full: it comes as soon as a slot is free");
             }
         }
         if !got.first {

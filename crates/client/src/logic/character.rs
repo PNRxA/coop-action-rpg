@@ -142,7 +142,7 @@ pub struct Character {
     /// (older saves load with none).
     pub minis_beaten: BTreeMap<String, u32>,
     pub minis_met: BTreeSet<String>,
-    /// Once-only rewards that found no room in the bag or the stash; handed over as soon as there is
+    /// Once-only rewards that found no room in the bag; handed over as soon as there is
     /// some ([`Character::take_owed`]). A defaulted field within save v5.
     pub minis_owed: Vec<Item>,
     /// Coins of ours in Old Tollbar's box: out of the purse, not lost. Saved with it, so a session that
