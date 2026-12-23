@@ -822,17 +822,19 @@ impl Game {
         if self.account().cosmetics.contains(&e.key) {
             return;
         }
-        if !self.character.trials.spend(e.price) {
+        let bought = self.with_account(|c, a| {
+            c.trials.spend(e.price) && crate::logic::cosmetic_catalog::grant_key(a, &e.key)
+        });
+        if let Err(e) = bought {
+            s.toast(e);
+        } else if bought == Ok(false) {
             s.toast(format!(
                 "{} needs {} seals (you have {})",
                 e.name, e.price, self.character.trials.seals
             ));
             audio::play(crate::logic::audio::ev::UI_LOCKED);
         } else {
-            crate::logic::cosmetic_catalog::grant_key(self.account(), &e.key);
-            // Seals (character) and the look (account) are saved together at once.
-            self.econ_save();
-            self.save_character_now();
+            self.save_both();
             godot_print!("[trial] bought {} for {} seals", e.key, e.price);
             s.toast(format!("Unlocked: {} (see the dressing room)", e.name));
             audio::play_untold(crate::logic::audio::ev::EVENT_FANFARE, None);

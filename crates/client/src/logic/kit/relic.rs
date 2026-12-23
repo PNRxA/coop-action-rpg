@@ -7,7 +7,7 @@
 
 use std::collections::BTreeMap;
 
-use super::data::{EffectKind, RelicDef, StackRule, kit};
+use super::data::{EffectKind, RelicDef, RelicEffect, StackRule, kit};
 use crate::logic::stats::StatBlock;
 
 /// Every relic effect, summed over the worn relics.
@@ -513,44 +513,58 @@ pub fn can_wear(worn: &[u16], new: u16, slots: usize, level: u16) -> Result<(), 
 pub fn describe(def: &RelicDef) -> Vec<String> {
     def.effects
         .iter()
-        .map(|e| {
-            let v = e.value;
-            match e.kind {
-                EffectKind::KindleOnHitPct => format!("+{v}% kindle from hits"),
-                EffectKind::AirDashes => format!("+{v} air dash"),
-                EffectKind::FullHpWave => format!("Full HP: attacks throw a wave ({v}% ATK)"),
-                EffectKind::ThornsPct => format!("Thorns: {v}% of damage taken"),
-                EffectKind::MagnetPct => format!("+{v}% pickup reach"),
-                EffectKind::CoinPct => format!("+{v}% coins"),
-                EffectKind::IframesPct => format!("+{v}% invulnerability after a hit"),
-                EffectKind::CritHealPct => format!("Crits heal {v}% Max HP"),
-                EffectKind::AirborneDamagePct => format!("+{v}% damage while airborne"),
-                EffectKind::ReviveSpeedPct => format!("Revive allies {v}% faster"),
-                EffectKind::ReviveHpPct => format!("Get up from a revive with +{v}% HP"),
-                EffectKind::OnHitBurn => format!("{v}% chance on hit: Burn"),
-                EffectKind::OnHitChill => format!("{v}% chance on hit: Chill"),
-                EffectKind::OnHitPoison => format!("{v}% chance on hit: Poison"),
-                EffectKind::DashHaste => format!("Dash: Haste for {:.1}s", v as f32 / 10.0),
-                EffectKind::CooldownPct => format!("-{v}% ability cooldowns"),
-                EffectKind::MaxKindle => format!("+{v} max kindle"),
-                EffectKind::PeriodicShield => format!("A free shell every {v}s"),
-                EffectKind::LowHpDamagePct => format!("+{v}% damage below 1/3 HP"),
-                EffectKind::PogoDamagePct => format!("+{v}% down-slash damage"),
-                EffectKind::PogoKindle => format!("+{v} kindle per pogo"),
-                EffectKind::Stat => e.stat.map_or_else(String::new, |s| s.format_mod(v)),
-                EffectKind::RegenPct => format!("Regenerate {v}% Max HP/s out of combat"),
-                EffectKind::AbilityCostPct => format!("-{v}% ability kindle cost"),
-                EffectKind::StatusSecsPct => format!("+{v}% status duration"),
-                EffectKind::CheatDeath => format!("Survive a lethal blow (every {v}s)"),
-                EffectKind::MendHealPct => format!("+{v}% Hearthmend healing"),
-                EffectKind::WindWardPct => format!("-{v}% push from gusts and great breaths"),
-                EffectKind::AirborneKindle => format!("+{v} kindle per second airborne"),
-                EffectKind::KillHaste => format!("Kill: Haste for {:.1}s", v as f32 / 10.0),
-                // Skill-tree kinds: the shared wording.
-                _ => crate::logic::skills::effects::describe(e, 1),
-            }
-        })
+        .map(|e| describe_effect(e.kind, e.value, e.stat))
         .collect()
+}
+
+/// What an effect of `v` does, in words.
+pub fn describe_effect(
+    kind: EffectKind,
+    v: i32,
+    stat: Option<crate::logic::stats::Stat>,
+) -> String {
+    match kind {
+        EffectKind::KindleOnHitPct => format!("+{v}% kindle from hits"),
+        EffectKind::AirDashes => format!("+{v} air dash"),
+        EffectKind::FullHpWave => format!("Full HP: attacks throw a wave ({v}% ATK)"),
+        EffectKind::ThornsPct => format!("Thorns: {v}% of damage taken"),
+        EffectKind::MagnetPct => format!("+{v}% pickup reach"),
+        EffectKind::CoinPct => format!("+{v}% coins"),
+        EffectKind::IframesPct => format!("+{v}% invulnerability after a hit"),
+        EffectKind::CritHealPct => format!("Crits heal {v}% Max HP"),
+        EffectKind::AirborneDamagePct => format!("+{v}% damage while airborne"),
+        EffectKind::ReviveSpeedPct => format!("Revive allies {v}% faster"),
+        EffectKind::ReviveHpPct => format!("Get up from a revive with +{v}% HP"),
+        EffectKind::OnHitBurn => format!("{v}% chance on hit: Burn"),
+        EffectKind::OnHitChill => format!("{v}% chance on hit: Chill"),
+        EffectKind::OnHitPoison => format!("{v}% chance on hit: Poison"),
+        EffectKind::DashHaste => format!("Dash: Haste for {:.1}s", v as f32 / 10.0),
+        EffectKind::CooldownPct => format!("-{v}% ability cooldowns"),
+        EffectKind::MaxKindle => format!("+{v} max kindle"),
+        EffectKind::PeriodicShield => format!("A free shell every {v}s"),
+        EffectKind::LowHpDamagePct => format!("+{v}% damage below 1/3 HP"),
+        EffectKind::PogoDamagePct => format!("+{v}% down-slash damage"),
+        EffectKind::PogoKindle => format!("+{v} kindle per pogo"),
+        EffectKind::Stat => stat.map_or_else(String::new, |s| s.format_mod(v)),
+        EffectKind::RegenPct => format!("Regenerate {v}% Max HP/s out of combat"),
+        EffectKind::AbilityCostPct => format!("-{v}% ability kindle cost"),
+        EffectKind::StatusSecsPct => format!("+{v}% status duration"),
+        EffectKind::CheatDeath => format!("Survive a lethal blow (every {v}s)"),
+        EffectKind::MendHealPct => format!("+{v}% Hearthmend healing"),
+        EffectKind::WindWardPct => format!("-{v}% push from gusts and great breaths"),
+        EffectKind::AirborneKindle => format!("+{v} kindle per second airborne"),
+        EffectKind::KillHaste => format!("Kill: Haste for {:.1}s", v as f32 / 10.0),
+        // Skill-tree kinds: the shared wording.
+        _ => crate::logic::skills::effects::describe(
+            &RelicEffect {
+                kind,
+                value: v,
+                stat,
+                ability: None,
+            },
+            1,
+        ),
+    }
 }
 
 #[cfg(test)]

@@ -17,6 +17,8 @@ use super::{Game, Session};
 use crate::logic::account::{Account, account_path};
 use crate::logic::balance::balance;
 use crate::logic::bounties;
+use crate::logic::character::Character;
+use crate::logic::ledger;
 use crate::logic::loot::{KillCtx, Rng};
 use crate::logic::math::V2;
 use crate::nodes::sheet_sprite::enemy_sheet_key;
@@ -64,6 +66,14 @@ pub(super) struct EconState {
     /// The account file was written by a newer game version: play with a fresh account in
     /// memory and never write over that file.
     pub(super) readonly: bool,
+    /// There was an account file to load.
+    found: bool,
+    /// The account and the character files have been brought together since it was loaded
+    /// (`logic/ledger.rs`).
+    settled: bool,
+    /// What the player should hear of that, once there is a session to say it in.
+    news: Vec<String>,
+    pub stash_test: super::stash_test::StashTest,
     pub station: Option<Station>,
     pub layer: Option<Gd<godot::classes::CanvasLayer>>,
     pub selftest: Option<super::econ_selftest::EconSelfTest>,
@@ -74,12 +84,8 @@ pub(super) struct EconState {
     pub bought: Option<crate::logic::items::Item>,
 }
 
-impl EconState {
-    /// Puts back the account as it was before a change that could not be saved.
-    pub(super) fn restore(&mut self, was: Account) {
-        self.account = Some(was);
-    }
-}
+/// Nothing may be moved into a file that will not be saved.
+const NEWER_ACCOUNT: &str = "Can't: your stash was saved by a newer version of the game";
 
 fn empty_account() -> &'static Account {
     static A: OnceLock<Account> = OnceLock::new();
@@ -147,6 +153,8 @@ impl Game {
         let e = &mut self.rpg.econ;
         if e.account.is_none() || e.path != path {
             e.readonly = false;
+            e.settled = false;
+            e.found = path.exists() || crate::logic::savefile::backup_path(&path).exists();
             let acct = if path.as_os_str().is_empty() {
                 Account::default()
             } else {
@@ -165,6 +173,7 @@ impl Game {
                         // Keep the unreadable file for inspection instead of overwriting it.
                         godot_warn!("account save unreadable ({err}); starting a fresh one");
                         std::fs::rename(&path, path.with_extension("json.broken")).ok();
+                        e.found = false;
                         Account::default()
                     }
                 }
@@ -185,7 +194,111 @@ impl Game {
             .unwrap_or_else(|| empty_account())
     }
 
-    /// Forgets the loaded account (it is re-read from disk on next use).
+    /// Brings the account and the characters' saves together (`logic/ledger.rs`): with every
+    /// character the first time after the account was loaded, then with the one being played.
+    /// Not from [`Self::account`]: that may run while the character is taken out of `self`.
+    pub(super) fn stash_settle(&mut self) {
+        self.account();
+        let Some(store) = self.rpg.store.clone().filter(|_| !self.rpg.econ.readonly) else {
+            return;
+        };
+        let mut acct = self.rpg.econ.account.take().unwrap_or_default();
+        let active = self.rpg.profile_id.clone();
+        let first = !std::mem::replace(&mut self.rpg.econ.settled, true);
+        let mut others = if first {
+            store.others(active.as_deref())
+        } else {
+            Vec::new()
+        };
+        let mut chars: Vec<&mut Character> = others.iter_mut().map(|(_, c)| c).collect();
+        if active.is_some() {
+            chars.push(&mut self.character);
+        }
+        let r = ledger::settle(&mut acct, self.rpg.econ.found, &mut chars);
+        let begins = active.is_some() && ledger::begin(&mut acct, &mut self.character);
+        self.rpg.econ.account = Some(acct);
+        for l in &r.log {
+            godot_print!("[stash] {l}");
+        }
+        self.rpg.econ.news.extend(r.loud.iter().cloned());
+        if r.account {
+            self.econ_save();
+        }
+        // (Twice: the backup must know its id as well, or it could not be told that it is behind.)
+        if r.new_id {
+            self.econ_save();
+        }
+        for i in r.chars {
+            if let Some((id, c)) = others.get(i) {
+                if let Err(e) = store.save(id, c) {
+                    godot_warn!("failed to save character '{id}': {e}");
+                }
+            } else {
+                self.save_character();
+            }
+        }
+        if begins {
+            self.save_character();
+            self.save_character();
+        }
+    }
+
+    /// Does something that may move things between the character and the account: both logs hear
+    /// of it (`logic/ledger.rs`). Save both files after it ([`Self::save_both`]). Refused if the
+    /// account can't be saved.
+    pub(super) fn with_account<R>(
+        &mut self,
+        f: impl FnOnce(&mut Character, &mut Account) -> R,
+    ) -> Result<R, String> {
+        self.account();
+        if self.rpg.econ.readonly {
+            return Err(NEWER_ACCOUNT.to_owned());
+        }
+        if !self.rpg.econ.settled {
+            self.stash_settle();
+        }
+        let mut c = std::mem::take(&mut self.character);
+        let r = ledger::both(self.account(), &mut c, f);
+        self.character = c;
+        Ok(r)
+    }
+
+    /// Saves both files. The character first: if it ends in between, the account catches up from
+    /// the log, while the log doesn't have all a move did to the character (XP, quests, seals).
+    /// False: one of them is not on disk.
+    pub(super) fn save_both(&mut self) -> bool {
+        self.stash_test_dies("before");
+        if self.rpg.econ.stash_test.account_first() {
+            self.econ_save();
+            self.stash_test_dies("account");
+        }
+        let character = self.save_path.as_os_str().is_empty() || self.try_save_character();
+        self.stash_test_dies("character");
+        let account = self.econ_save();
+        self.stash_test_dies("both");
+        character && account
+    }
+
+    /// [`Self::save_both`]; if that fails, everything is again as it `was` before the move, in the
+    /// files as well.
+    pub(super) fn save_both_or_undo(&mut self, was: (Account, Character)) -> bool {
+        if self.save_both() {
+            return true;
+        }
+        self.rpg.econ.account = Some(was.0);
+        self.character = was.1;
+        // (Twice: the backups must not know of the move either.)
+        for _ in 0..2 {
+            self.save_character();
+            self.econ_save();
+        }
+        // (What else was new in the account is written later, if it still can't be now.)
+        self.econ_mark_dirty();
+        false
+    }
+
+    /// Forgets the loaded account (it is re-read from disk on next use, and settled again before
+    /// anything moves).
     pub(super) fn reload_account(&mut self) {
         self.rpg.econ.account = None;
     }
@@ -249,12 +362,16 @@ impl Game {
     /// Shares unlocks with the active character, records discoveries and grants milestones.
     /// Returns the milestone messages (already logged and saved).
     fn econ_claim(&mut self) -> Vec<String> {
-        let mut c = std::mem::take(&mut self.character);
-        let acct = self.account();
-        acct.sync_character(&mut c);
-        let (reached, coins) = acct.claim_milestones();
-        c.coins = c.coins.saturating_add(coins);
-        self.character = c;
+        let claimed = self.with_account(|c, acct| {
+            acct.sync_character(c);
+            let (reached, coins) = acct.claim_milestones();
+            c.coins = c.coins.saturating_add(coins);
+            reached
+        });
+        // (Of an account that can't be saved everything would be claimed again each time.)
+        let Ok(reached) = claimed else {
+            return Vec::new();
+        };
         let mut names: Vec<String> = reached
             .iter()
             .map(|m| format!("{}: {}", m.metric.name(), m.reward.describe()))
@@ -266,8 +383,7 @@ impl Game {
             for n in &names {
                 godot_print!("[econ] milestone reached: {n}");
             }
-            self.econ_save();
-            self.save_character();
+            self.save_both();
         }
         names
     }
@@ -335,11 +451,37 @@ impl Game {
     }
 
     /// Per-tick: zone discovery, periodic sync/milestones and autosave.
+    /// A mini-boss's reward that found no room when it was won, once there is some.
+    fn pay_owed(&mut self, s: &mut Session) {
+        if self.character.minis_owed.is_empty() {
+            return;
+        }
+        let got = self.character.take_owed();
+        if got.is_empty() {
+            return;
+        }
+        for it in &got {
+            self.account().compendium.see_item(it.def);
+            s.rpg.hud.push(
+                &format!("Received: {}", it.label()),
+                theme::rarity_color(it.rarity),
+            );
+            godot_print!("[mini] owed reward handed over: {}", it.label());
+        }
+        crate::nodes::audio::play(crate::logic::audio::ev::RARE_ITEM);
+        self.econ_mark_dirty();
+        self.save_character();
+    }
+
     pub(super) fn econ_tick(&mut self, s: &mut Session, dt: f32) {
         let zone = s.zone.zone_id.clone();
         if self.account().compendium.see_zone(&zone) {
             godot_print!("[econ] compendium: found zone {zone}");
             self.econ_mark_dirty();
+        }
+        for n in std::mem::take(&mut self.rpg.econ.news) {
+            godot_print!("[stash] told: {n}");
+            s.rpg.hud.warning(&n);
         }
         let e = &mut self.rpg.econ;
         e.sync_t -= dt;
@@ -351,6 +493,7 @@ impl Game {
                     .hud
                     .push(&format!("Compendium! {n}"), theme::COL_ACCENT);
             }
+            self.pay_owed(s);
         }
         if self.rpg.econ.dirty && self.rpg.econ.save_t <= 0.0 {
             self.rpg.econ.save_t = 3.0;

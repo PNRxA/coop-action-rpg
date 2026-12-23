@@ -33,6 +33,9 @@ use crate::logic::world::{WorldDef, WorldProgress};
 use crate::logic::world_events::{PERIOD, ScheduleCfg, event_of_slot};
 use crate::logic::zone::ObjKind;
 
+/// A named foe's zone may be this many levels above the character.
+const NAMED_ABOVE: u16 = 2;
+
 /// Combat level the Sounding's rooms (level 50) are fair at.
 pub const SOUNDING_LEVEL: u16 = 40;
 /// Combat level a trial is fair at: a weapon that was used a little, the basics learned.
@@ -179,7 +182,7 @@ impl Known {
             .filter(|b| c.bosses_defeated.contains(*b))
             .cloned()
             .collect();
-        let named = NAMED.iter().filter(|n| n.known_in(&zones)).copied();
+        let named = NAMED.iter().filter(|n| n.known_in(&zones, level)).copied();
         Self {
             level,
             hunts,
@@ -259,8 +262,10 @@ impl Known {
 }
 
 impl Named {
-    fn known_in(&self, zones: &[KnownZone]) -> bool {
-        zones.iter().any(|z| self.zones.contains(&z.id.as_str()))
+    /// In a known zone, and no harder than its level makes it: these are fights of their own.
+    fn known_in(&self, zones: &[KnownZone], level: u16) -> bool {
+        let mut here = zones.iter().filter(|z| self.zones.contains(&z.id.as_str()));
+        here.any(|z| z.level.min(MAX_LEVEL) <= level + NAMED_ABOVE)
     }
 }
 

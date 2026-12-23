@@ -46,7 +46,12 @@ impl Footing<'_> {
 
     /// Nothing solid between two points (as wide as a small shot).
     pub fn clear(&self, a: V2, b: V2) -> bool {
-        !self.walls().any(|r| segment_hits(a, b, 2.0, r))
+        self.clear_for(a, b, 2.0)
+    }
+
+    /// The same for something `half` as wide to each side.
+    pub fn clear_for(&self, a: V2, b: V2, half: f32) -> bool {
+        !self.walls().any(|r| segment_hits(a, b, half, r))
     }
 
     /// The first floor under `p`, at most `within` px down (`y` of its top).
@@ -74,6 +79,40 @@ impl Footing<'_> {
             self.floor_below(feet + V2::new(*dx, 0.0), 2.0)
                 .is_some_and(|y| (y - feet.y).abs() <= 2.0)
         })
+    }
+
+    /// A body of `size` fits at `feet`, in the air or not.
+    pub fn fits(&self, feet: V2, size: V2) -> bool {
+        self.flies(feet, feet, size)
+    }
+
+    /// A body of `size` can fly straight from `a` to `b` (feet), touching nothing solid.
+    pub fn flies(&self, a: V2, b: V2, size: V2) -> bool {
+        // (Lying against something is not being in it.)
+        let (hw, h) = (size.x / 2.0 - 1.0, size.y - 2.0);
+        let inside = |p: V2| p.x - hw > self.span.0 && p.x + hw < self.span.1;
+        let up = V2::new(0.0, size.y / 2.0);
+        inside(a)
+            && inside(b)
+            && !self.walls().any(|r| {
+                let grown = Rect::new(
+                    r.pos.x - hw,
+                    r.pos.y - h / 2.0,
+                    r.size.x + hw * 2.0,
+                    r.size.y + h,
+                );
+                segment_hits(a - up, b - up, 0.0, &grown)
+            })
+    }
+
+    /// Someone of `size` can walk from `a` to `x` on one level floor: no gap, no step, no wall.
+    pub fn walks(&self, a: V2, x: f32, size: V2) -> bool {
+        let steps = ((x - a.x).abs() / 8.0).ceil();
+        let on = |i: i32| {
+            let p = V2::new(a.x + (x - a.x) * i as f32 / steps.max(1.0), a.y);
+            self.floor_below(p, 2.0).is_some()
+        };
+        self.flies(a, V2::new(x, a.y), size) && (0..=steps as i32).all(on)
     }
 }
 
@@ -112,5 +151,15 @@ mod tests {
         assert!(f.clear(V2::new(20.0, 80.0), V2::new(150.0, 80.0)));
         assert!(!f.clear(V2::new(20.0, 80.0), V2::new(190.0, 80.0)));
         assert!(f.clear(V2::new(64.0, 90.0), V2::new(64.0, 20.0)), "one-way");
+        // Walking: up to the edge, not over the pit, nor into the gate.
+        let small = V2::new(10.0, 20.0);
+        assert!(f.walks(V2::new(24.0, 100.0), 150.0, small));
+        assert!(!f.walks(V2::new(24.0, 100.0), 190.0, small), "a gate");
+        assert!(!f.walks(V2::new(190.0, 100.0), 280.0, small), "a pit");
+        // Flying: over the pit, not through the wall, not half into it.
+        assert!(f.flies(V2::new(190.0, 90.0), V2::new(280.0, 90.0), small));
+        assert!(!f.flies(V2::new(190.0, 90.0), V2::new(330.0, 90.0), small));
+        assert!(f.fits(V2::new(294.0, 90.0), small) && !f.fits(V2::new(297.0, 90.0), small));
+        assert!(f.fits(V2::new(120.0, 100.0), size), "on the floor");
     }
 }

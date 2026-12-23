@@ -34,7 +34,7 @@ Counts grow in a straight line with Combat level; the table has them at Combat 1
 | Defeat foes in a biome (`band`) | - | 50-90 | party kills in your zone | 10 or more spawners there in known zones, placed elites too |
 | Defeat elites (`elites`) | - | 5-10 | party kills in your zone | 2 or more elites placed in known zones by the level files, at most 3 times as many as there are. Which other foes turn out elite is rolled anew each session: those count too, but nothing is asked on their account |
 | Defeat foes in a row unhurt (`unhurt`) | 5-8 | - | your own | always |
-| Defeat a named foe (`named`) | 1 | 1 | party kills in your zone | one of its zones is known. The list (`NAMED`) is empty for now |
+| Defeat a named foe (`named`) | 1 | 1 | party kills in your zone | its zone is known and at most 2 levels above. The list (`NAMED`) is the 31 mini-bosses |
 | Defeat foes with a weapon (`style`) | 10-15 | 50-80 | your own: foes you hit with it | a usable weapon of the style is worn or in the bag, or Pell's training one is affordable |
 | Land hits off the ground (`air`) | 20-35 | 121-200 | your own hits; an arrow, needle or coal counts by where you stood when it left your hand, echoes and burning ground never | always |
 | Defeat foes with abilities (`ability`) | 6-10 | - | your own: foes an ability of yours hit | an ability that hurts foes is on the bar |
@@ -126,6 +126,11 @@ A challenge that was finished but not paid (the game stopped in between, or the 
 couldn't be written) is paid when the character is next played. Its set is kept until then, however
 old (16 daily and 16 weekly sets at most, the oldest go first). The page says why it isn't paid.
 The glint shelf sells nothing while the account can't be written.
+
+Pay and purchases change both files (glints, paid slots and most pieces are the account's; coins, the
+material, `settled` and furnishings the character's), so both are moves in the log between them
+([ARCHITECTURE.md](ARCHITECTURE.md#two-files-one-move)): after a crash between the two saves the file
+that is behind gets its side. If either can't be written, both go back to what they were.
 
 Both save fields are defaulted: older saves load with none. In a save from before `settled` the ledger
 decides once more. A goal this build doesn't know (a save
@@ -255,6 +260,7 @@ piece changes whose turn the weekly reduction is, nothing else. Never take one o
 - Smoke stages: `challenges-solo` (counted and paid once, over a restart and with a second
   character; an account that can't be written; thorns and burning), `challenges-rollover` (the day turns mid-fight), `challenges-coop` (party kills, going
   places together, the friends' bonus), `challenges-kept` (the server dies in mid-challenge),
+  `glint-kill` (killed between the saves of pay and purchases),
   `challenges-mouse` (also clicks while a friend's kills change the page), `challenges-input` (the pages with real keys and a gamepad),
   `prof` (crafts count at once), `music-tunes` (a written tune counts), `ui-audit` (the page, also while a friend plays on).
 - Test hooks: `--challenge-day=N`, `--challenge-turn=SECS`, `--challenge-set=<goal,...>`,

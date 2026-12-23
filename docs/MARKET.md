@@ -34,7 +34,7 @@ collect. After
 - **Log**: the last 60 times somebody put in, took or left a gift (of a gift only that it was one).
 
 Whose stash is whose stays as it was: the stash is one player's, for all their characters, on their own
-machine.
+machine. ([How it survives a crash](ARCHITECTURE.md#two-files-one-move).)
 
 ## Limits
 

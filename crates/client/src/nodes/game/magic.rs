@@ -640,7 +640,7 @@ impl Game {
         tune: &Tune,
         pct: i32,
     ) {
-        let scene = Self::ranged_scene(s, def.focus.range * tune.reach);
+        let scene = self.ranged_scene(s, def.focus.range * tune.reach);
         let aim = s.magic.aim;
         s.magic.seq = s.magic.seq.wrapping_add(1);
         let seq = s.magic.seq;
@@ -1017,12 +1017,16 @@ impl Game {
         };
         let lamp = focus_hand(feet, s.magic.aim, facing);
         let bodies = self.magic_bodies(s);
+        let sleepers = self.opts.mini.is_some();
         let noses: Vec<V2> = bodies
             .iter()
             .filter(|(id, _)| {
-                s.enemies
-                    .get(id)
-                    .is_some_and(|e| e.bind().brain().shows_itself())
+                // (Nor to a sleeping mini-boss, but for `--mini`, whose bot is sent for it.)
+                s.enemies.get(id).is_some_and(|e| {
+                    let e = e.bind();
+                    let b = e.brain();
+                    b.draws_aim() || sleepers && b.shows_itself()
+                })
             })
             .map(|(_, b)| b.center())
             .collect();
@@ -1995,7 +1999,7 @@ impl Game {
         } else {
             if m.bot_t <= 0.0 {
                 m.bot_t = 0.1;
-                let scene = Self::ranged_scene(s, def.focus.range * tune.reach);
+                let scene = self.ranged_scene(s, def.focus.range * tune.reach);
                 let mut best = None;
                 for (x, up, down) in [
                     (dx.signum(), false, false),

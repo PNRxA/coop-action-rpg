@@ -489,6 +489,8 @@ mod tests {
                 r: 2,
                 phase: 2,
                 meter: 5,
+                w: 2,
+                spot: Some([40.0, -8.0]),
             },
             ..Default::default()
         }]));
@@ -609,6 +611,7 @@ mod tests {
                 pos: [0.0, 0.0],
                 xp: 10,
                 seed: 42,
+                kind: 80,
             },
         });
         roundtrip(ServerMsg::AuthorityChanged {

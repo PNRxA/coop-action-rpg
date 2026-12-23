@@ -71,6 +71,7 @@ that).
 | `--world-page[=SECS]` `--world-page=sample` `--world-page-shots=DIR` | Open the World page N seconds after joining (default 1) and log what it says (`[world]`); 60 made-up players instead, also solo; a screenshot of it. |
 | `--trade-crash=prepared\|committed` | Exit right after saving that step of a trade: our half in the journal, or the goods we got ([COOP.md](COOP.md#trading)). |
 | `--market-sell=ITEM:COUNT:PRICE,...` `--market-buy=N` `--market-collect` `--market-coins=N` `--chest-put=ITEM:COUNT` `--chest-take=N` `--chest-gift=NAME:ITEM:COUNT` `--market-crash=asked\|saved` | Put things (given first) up at the market, buy the N cheapest of others, fetch the coins, with N coins more in the purse; put into and take from the friends' chest, leave a gift; exit right after a request was sent / a delivery was saved ([MARKET.md](MARKET.md#tests)). |
+| `--stash-do=TAB:ROW:BUTTON` `--stash-stop=before\|account\|character\|both` `--stash-churn=SEED` `--stash-go=FILE` | At the stash: press that button of the first row whose name holds ROW (`0:Crawler Shell:Deposit all`), but go no further than before the two saves, after the account's (made first then), after the character's, after both, and wait there to be killed; press at random without pause; TAB `shelf` is the glint shelf, `--stash-do=owed` the first challenge that is paid; not before FILE exists ([ARCHITECTURE.md](ARCHITECTURE.md#two-files-one-move)). Smoke stages `glint-kill` and `stash-kill`; `STASH_ROUNDS=2000` with `--timeout-mul=6` for a long one. |
 | `--interp-log` | Every 5 s, how smoothly each remote player moved on screen (`[interp]`: jumps, stalls, delay). |
 | `--walk-to=SECS:X` | The fight bot stops fighting after SECS and walks to x = X. |
 | `--world-event=vigil@mossgate_walk:60:50` | Test schedule for world events: kind, zone, period, duration ([COOP.md](COOP.md#tests)). |
@@ -105,9 +106,10 @@ that).
 | `--sounding-seed=2963:1` | The Sounding dive's week and run instead of the clock's (reproducible rooms). |
 | `--sounding-bot=6` | Start a Sounding dive at the well and go deeper whenever a fathom is clear (landings: vote the first offer) until that fathom ([ENDGAME.md](ENDGAME.md)); steps next to the nearest standing foe every 4 s. |
 | `--pilot[=competent\|good\|novice]` `--pilot-level=N` `--pilot-gear=forged` `--pilot-seed=N` `--pilot-solo-minded` `--pilot-wait=N` `--pilot-limit=SECS` `--pilot-quit` `--pilot-sweep=SECS` `--pilot-debug` | The human-like player bot (`logic/pilot`): plays through real key events (input map), normal damage and vulnerability, no teleports; plans jumps with the real movement controller, reacts late, misjudges range, dodges some telegraphs, drinks potions, casts its bar, revives friends. `--pilot-level`: the typical character of that Combat level; `--pilot-gear=forged`: in a full set of that level's best forged tier instead of typical gear; in a trial it plays the trial (with or without teamwork); `--pilot-sweep`: hunt the zone's foes for SECS (or until its boss falls), then report and quit. With `--weapon=bow\|arbalest\|sling` it is the typical character who plays that weapon and fights from a distance (`logic/pilot/archer.rs`); `--pilot-afar`: from as far off as its shots carry; `--pilot-perch=X,Y`: it fights a boss from that one standing place. Logs `[pilot] ...` ([TRIALS.md](TRIALS.md#measured)). |
+| `--pilot-mini[=SECS]` | With `--pilot`: goes to the zone's mini-boss, wakes it with a blow and fights it until it falls or SECS (300) are over, then quits. It answers the marks every player sees on the ground (`logic/pilot/mini.rs`) and knows nothing else about any of them; after a fall it walks back from the shrine, and when it is stuck on the way for 40 s it uses the pause menu's *I'm stuck*. `--pilot-mini-near`: set down beside it each time instead, to measure only the fight. Logs `[mini] engaged\|reset\|beaten key= secs= falls=`. |
 | `--pilot-story[=SECS]` `--pilot-until=<quest>` `--story-side=a,b` `--story-gift=bow` `--story-shots=DIR` | The pilot plays the main quests like a new player: reads dialogue, follows the tracker on foot, fights, rests, looks into the menu; logs `[story]`, `[notice]` and `[story-ui]` (layout findings). It is helped on where it can't climb (`helped on to`). `--story-gift=` takes that kind (`bow`, `hammer`...) off Wick's rack, else it declines; `--weapon=` starts with one ([FIRST_HOUR.md](FIRST_HOUR.md)). |
 | `--seed=N` | The same dice (loot, crits, drops, elites) in every session, instead of the clock's. |
-| `--elite-seed=N` | Which foes roll elite: the number this session draws a zone's elite seed from ([ARCHITECTURE.md](ARCHITECTURE.md)), over `--seed`; online the server's seed of the zone decides, except for `0`. `0` = the fixed roll (the same in every session, rests included), which `scripts/smoke.sh` and `scripts/perf.sh` give every launch without the flag; anything but a number = the clock's. `SMOKE_ELITE_SEED=clock` lets the smoke stages vary. |
+| `--elite-seed=N` | Which foes roll elite: the number this session draws a zone's elite seed from ([ARCHITECTURE.md](ARCHITECTURE.md)), over `--seed`; online the server's seed of the zone decides, except for `0`. `0` = the fixed roll (the same in every session, rests included), which `scripts/smoke.sh` and `scripts/perf.sh` give every launch without the flag; anything but a number = the clock's. `SMOKE_ELITE_SEED=clock` lets the smoke stages vary. A zone's rare foe is rolled from the same number. `0` = the fixed roll (the same in every session, rests included), which `scripts/smoke.sh` and `scripts/perf.sh` give every launch without the flag; anything but a number = the clock's. `SMOKE_ELITE_SEED=clock` lets the smoke stages vary. |
 | `--shop-day=N` | The shop and the bounty board show the stock and notices of this day (days since 1970). |
 | `--notice-log` | Log every message on screen with its game time (`[notice] 40.8 tip \| ...`). |
 | `--monkey=SECS` `--monkey-seed=N` | Soak test: random keys, menus, dialogue and stations through the real input map for SECS of game time, then save and quit; logs `[monkey] BAD ...` for a stuck player or a bad number (`logic/monkey.rs`). |
@@ -130,6 +132,8 @@ that).
 | `--hurt-self=6` | Drop to 40% HP N seconds in (tests heals, Hearthmend). |
 | `--enemies=stonehorn` | Every spawner spawns that kind. |
 | `--all-elite` | Every enemy is an elite. |
+| `--mini=tollbar` | That mini-boss sleeps near the start of every zone one enters (not the hub); the fight bot goes for it (it leaves sleeping ones alone otherwise). Every client of a test needs the flag. |
+| `--rare=cutpurse` | The first roll of every zone puts that rare foe in; the rolls after a rest are real ones. `--rare=off`: none at all, `--rare=any`: only real rolls. `--bot` games have none without the flag, and the smoke stages turn them off. |
 | `--respawn=12` | Regular enemies respawn after N seconds (without it: only when someone rests). |
 | `--rest-after=30` | Rest (the world's fallen enemies return) after N seconds. |
 | `--learn-all` | Every ability and both movement unlocks. |
@@ -226,6 +230,11 @@ Challenges log `[challenge] ...`: `session` (day, glints, what is owed), `rolled
 (yesterday's or last week's), `step`, `run over`, `done`, `paid`, `refused` (the slot was paid to
 another character), `held` (the account can't be written), `bought`, `not bought`. Slots read
 `daily <day>/<index>` or `weekly <week>/<index>`. Smoke stages: `challenges-*`.
+Mini-boss measurements: `scripts/mini_measure.sh` sends the pilot to the named mini-bosses
+([MINIBOSSES.md](MINIBOSSES.md)): `MINIS=tollbar,clapper RUNS=3 WEAPON=bow`, `PLAYERS=2` for a party
+over its own relay, `GEAR=forged`, `NEAR=1` to skip the walk there, `JOBS=2` runs at a time; levels are the zones', 50 at most.
+`scripts/mini_report.py --table runs.tsv` makes a table of the runs, `--places` lists who lives where,
+`--hurts LOG...` what hurt the pilot.
 
 Save compatibility: `cargo test -p coop-client --test save_compat` loads the golden saves of
 six older builds (`crates/client/tests/fixtures/saves/`, how they were made in its README).
@@ -241,6 +250,8 @@ has a reachable node of every tier (`REACH_ZONE=<id> cargo test -p coop-client -
 dbg_map -- --ignored --nocapture` prints a zone with its reachable spots). `--lib rest_walk --
 --nocapture` prints how far it is between rest points along the main quests, and fails when a
 stretch gets too long ([LEVELS.md](LEVELS.md#rest-points)).
+`--lib mini_places` checks where the mini-bosses live: off every way, with room to fight, reached and
+left with starting movement ([LEVELS.md](LEVELS.md#mini-bosses-places)).
 `--lib way_out` checks that a new character gets out of every place anyone can get into
 ([LEVELS.md](LEVELS.md#ways-out)).
 `cargo run --release -p coop-server --example soak -- ws://127.0.0.1:<port> 100 4 30 <pid>`
@@ -260,11 +271,46 @@ the idle caps, and fails if a number leaves the bounds in the `sim` block of
   full smoke suite in two shards. The Godot binary and import cache are cached.
 - `.github/workflows/build.yml` (every push to `main`, manual runs and `v*` tags): builds the
   release extension and `coop-server` natively on Linux and Windows, and on tags and manual runs
-  also on macOS (a universal library; left out of pushes because its runners are scarce), exports every platform from Linux, smoke-tests the exported Linux build (smoke
-  stage `export`), and
-  uploads `coop-action-rpg-<platform>.zip` and `coop-server-<platform>.zip` as artifacts. For
-  `v*` tags it attaches them to a GitHub Release. Platforms: `linux-x86_64`, `windows-x86_64`,
-  `macos-universal`. Nothing is signed.
+  also on macOS (a universal library; left out of pushes because its runners are scarce), exports
+  every platform from Linux, smoke-tests the exported Linux build (smoke stage `export`), and
+  uploads `coop-action-rpg-<platform>.zip` and `coop-server-<platform>.zip` as artifacts. Tags and
+  manual runs also run the tests (`ci.yml`, as on a push) and check the zips. Platforms:
+  `linux-x86_64`, `windows-x86_64`, `macos-universal`. Nothing is signed.
+
+## Releasing
+
+The version is `version` under `[workspace.package]` in `Cargo.toml`. The title screen, the server
+(`--version` and its first log line) and the tag `vX.Y.Z` take it from there; the `.app` and the
+`.exe` get theirs from `config/version` in `godot/project.godot` (the version fields in
+`export_presets.cfg` stay empty). Every Build run fails if they disagree.
+
+1. Raise the version, on `main`: `scripts/release.py set 0.2.0` changes `Cargo.toml`, `Cargo.lock`
+   and `project.godot`; commit and push them. Only plain `X.Y.Z` works.
+2. GitHub, *Actions*, *Build*, *Run workflow*: branch `main`, tick *Publish this version as a
+   release*, *Run workflow*. Without the tick it is a trial: everything but the release.
+3. The release appears on the Releases page as soon as the tests and the Windows and Linux builds
+   have passed, with their four zips and `SHA256SUMS`. The two macOS zips are added later in the same run, and the
+   release's text then says so. A green run means that everything is there.
+
+It refuses at once if the run is not on `main`, or if the tag or the release exists already, and
+publishes nothing unless every test and the Windows and Linux builds succeeded.
+
+- **Only macOS failed**: the release is out and stays as it is, the run is red. *Re-run failed jobs*
+  tries macOS alone. It may also come after a newer release: the files go to their own version, and
+  "latest" stays where it is. A published zip is never replaced, only missing ones are added.
+- **Another job failed or never got a runner**: *Re-run failed jobs* on the run's page goes on from there
+  (within 14 days, while the finished zips are kept). GitHub offers it once the run has ended: if
+  macOS is still waiting, *Cancel workflow* first; the cancelled jobs are run again too. A real bug needs a fix on `main` and a new run.
+- **"Resource not accessible by integration"** in the last job: GitHub does not let a workflow tag a
+  commit that changes `.github/workflows/` once `main` has moved past it. Start a new run on the
+  newer `main`, or push the tag by hand.
+- **By hand**: pushing a tag `vX.Y.Z`, or creating a release with a new one on GitHub, runs the same
+  tests and builds and then attaches the zips, macOS last. The tag has to match the version.
+- A change of `PROTOCOL_VERSION` means that all players and the server update together; the
+  release notes say which protocol a release speaks (`scripts/release.py`, `notes`).
+
+macOS is built on `macos-15-intel`, with the Apple Silicon half cross-compiled: `macos-latest`
+(arm64) often had no runner to give. Nothing else waits for it. GitHub ends that image in autumn 2027.
 
 ## Packaging locally
 

@@ -299,6 +299,19 @@ mod tests {
         ] {
             assert!(caption(e, false, true).is_some(), "{e}");
         }
+        // Every mini-boss's wake and every rare foe's idle sound in the roster has a caption.
+        for k in &crate::logic::enemy_ai::catalog().kinds {
+            for e in [&k.sounds.roar, &k.sounds.idle].into_iter().flatten() {
+                if e.ends_with("_wake") {
+                    let said = caption(e, false, true).unwrap();
+                    let want = format!("{} wakes", k.name);
+                    assert!(said.0.eq_ignore_ascii_case(&want), "{e}");
+                    assert_eq!(said.1, Rank::Main);
+                } else if e.ends_with("_idle") && e != ev::ENEMY_IDLE {
+                    assert!(caption(e, false, false).is_some(), "{e}");
+                }
+            }
+        }
         for e in [
             ev::FOOTSTEP,
             ev::SWING,

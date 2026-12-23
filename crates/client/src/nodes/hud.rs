@@ -40,9 +40,12 @@ use crate::logic::social::compact;
 
 const FEED_MAX: usize = 7;
 const FEED_TIME: f32 = 5.0;
+const WARNING_TIME: f32 = 14.0;
 const CHAT_TIME: f32 = 9.0;
 const BAR_W: f32 = 124.0;
 const FEED_W: f32 = crate::logic::display::FEED.1;
+/// The feed's box.
+const FEED_H: f32 = 120.0;
 /// Height the feed's lines may take (the oldest go first; at any text size).
 const FEED_H_TEXT: f32 = crate::logic::display::FEED.2;
 /// Node names of the host containers (see the module docs).
@@ -258,7 +261,8 @@ pub struct Hud {
     /// Frames until a new prompt keeps its place (it knows its width once the old one is gone).
     prompt_new: u8,
     feed: Gd<VBoxContainer>,
-    feed_items: VecDeque<(Gd<Label>, f32)>,
+    /// Line, time left, and whether it stays that long whatever comes after it (a warning).
+    feed_items: VecDeque<(Gd<Label>, f32, bool)>,
     /// Width and height of the feed now.
     feed_room: (f32, f32),
     last: Option<HudData>,
@@ -417,8 +421,8 @@ impl Hud {
         // -- bottom left: feed ---------------------------------------------------------------
         let mut feed = VBoxContainer::new_alloc();
         feed.set_name("MessageFeed");
-        feed.set_position(Vector2::new(4.0, 360.0 - 4.0 - 120.0));
-        feed.set_size(Vector2::new(FEED_W, 120.0));
+        feed.set_position(Vector2::new(4.0, 360.0 - 4.0 - FEED_H));
+        feed.set_size(Vector2::new(FEED_W, FEED_H));
         feed.set_alignment(godot::classes::box_container::AlignmentMode::END);
         feed.add_theme_constant_override("separation", 1);
         feed.set_mouse_filter(MouseFilter::IGNORE);
@@ -651,7 +655,7 @@ impl Hud {
 
     /// Raises the feed by `px` (the chat line takes its bottom while open).
     pub fn set_feed_lift(&mut self, px: f32) {
-        let y = 360.0 - 4.0 - 120.0 - px;
+        let y = 360.0 - 4.0 - FEED_H - px;
         if (self.feed.get_position().y - y).abs() > 0.5 {
             self.feed.set_position(Vector2::new(4.0, y));
         }
@@ -664,16 +668,16 @@ impl Hud {
             return;
         }
         self.feed_room = room;
-        for (l, _) in &mut self.feed_items {
+        for (l, ..) in &mut self.feed_items {
             l.set_custom_minimum_size(Vector2::new(room.0, 0.0));
         }
-        self.feed.set_size(Vector2::new(room.0, 120.0));
+        self.feed.set_size(Vector2::new(room.0, FEED_H));
     }
 
     /// The feed's lines as laid out (at 100 %, from the feed's corner), if there are any.
     pub fn feed_box(&self) -> Option<Rect2> {
         let first = self.feed_items.front()?.0.get_rect();
-        let all = (self.feed_items.iter()).fold(first, |a, (l, _)| a.merge(l.get_rect()));
+        let all = (self.feed_items.iter()).fold(first, |a, (l, ..)| a.merge(l.get_rect()));
         Some(self.feed.get_global_transform() * all)
     }
 
@@ -693,62 +697,86 @@ impl Hud {
 
     // -- feed ---------------------------------------------------------------------------------
 
-    fn feed_line(&mut self, text: &str, color: Color, secs: f32) {
+    fn feed_line(&mut self, text: &str, color: Color, secs: f32, keep: bool) {
         let mut l = feed_label(text, color);
         l.set_autowrap_mode(godot::classes::text_server::AutowrapMode::WORD_SMART);
         l.set_custom_minimum_size(Vector2::new(self.feed_room.0, 0.0));
         self.feed.add_child(&l);
-        self.feed_items.push_back((l, super::notices::secs(secs)));
-        while self.feed_items.len() > FEED_MAX {
-            if let Some((mut old, _)) = self.feed_items.pop_front() {
-                old.queue_free();
-            }
+        self.feed_items
+            .push_back((l, super::notices::secs(secs), keep));
+        while self.feed_items.len() > FEED_MAX && self.feed_drop() {}
+    }
+
+    /// Makes room: the oldest line goes, a warning only if there is nothing but warnings. The
+    /// newest stays (false: there is no other).
+    fn feed_drop(&mut self) -> bool {
+        let older = self.feed_items.len().saturating_sub(1);
+        if older == 0 {
+            return false;
         }
+        let plain = (self.feed_items.iter().take(older)).position(|(.., keep)| !keep);
+        if let Some((mut l, ..)) = self.feed_items.remove(plain.unwrap_or(0)) {
+            l.queue_free();
+        }
+        true
     }
 
     /// Adds a line to the pickup feed.
     pub fn push(&mut self, text: &str, color: Color) {
         super::notices::log("feed", text);
-        self.feed_line(text, color, FEED_TIME);
+        self.feed_line(text, color, FEED_TIME, false);
     }
 
     /// A game message (zone, party, system).
     pub fn message(&mut self, text: &str) {
         super::notices::log("msg", text);
-        self.feed_line(text, theme::dim().lightened(0.25), FEED_TIME);
+        self.feed_line(text, theme::dim().lightened(0.25), FEED_TIME, false);
+    }
+
+    /// Something may be wrong with the player's things: stays longer than a message.
+    pub fn warning(&mut self, text: &str) {
+        let line = format!("! {text}");
+        super::notices::log("msg", text);
+        self.feed_line(&line, theme::bad(), WARNING_TIME, true);
     }
 
     /// A chat line.
     pub fn chat(&mut self, who: &str, text: &str) {
         let line = format!("{who}: {text}");
         super::speech::notice("chat", &line);
-        self.feed_line(&line, theme::COL_CHAT, CHAT_TIME);
+        self.feed_line(&line, theme::COL_CHAT, CHAT_TIME, false);
     }
 
     fn tick_feed(&mut self, dt: f32) {
-        for (l, t) in &mut self.feed_items {
+        for (l, t, _) in &mut self.feed_items {
             *t -= dt;
             let a = (*t / 0.6).clamp(0.0, 1.0);
             l.set_modulate(Color::from_rgba(1.0, 1.0, 1.0, a));
         }
-        while self.feed_items.front().is_some_and(|(_, t)| *t <= 0.0) {
-            if let Some((mut l, _)) = self.feed_items.pop_front() {
+        self.feed_items.retain_mut(|(l, t, _)| {
+            if *t <= 0.0 {
                 l.queue_free();
             }
-        }
+            *t > 0.0
+        });
         // The feed keeps to its box (larger text wraps into more rows): the oldest lines go
-        // first. The box stays clear of the inspect panel above it.
-        let cap = self.feed_room.1;
-        let height = |items: &VecDeque<(Gd<Label>, f32)>| -> f32 {
+        // first. The box stays clear of the inspect panel above it; a warning may use all of it.
+        let warned = self.feed_items.iter().any(|(.., keep)| *keep);
+        let cap = if warned && self.feed_room == (FEED_W, FEED_H_TEXT) {
+            FEED_H
+        } else {
+            self.feed_room.1
+        };
+        let height = |items: &VecDeque<(Gd<Label>, f32, bool)>| -> f32 {
             items
                 .iter()
-                .map(|(l, _)| l.get_combined_minimum_size().y + 1.0)
+                .map(|(l, ..)| l.get_combined_minimum_size().y + 1.0)
                 .sum()
         };
-        while self.feed_items.len() > 1 && height(&self.feed_items) > cap {
-            if let Some((mut l, _)) = self.feed_items.pop_front() {
-                l.queue_free();
-            }
+        while height(&self.feed_items) > cap && self.feed_drop() {}
+        // (Lines that were wrapped for less room push the box open; it doesn't close by itself.)
+        if self.feed.get_size().y > FEED_H + 0.5 {
+            self.feed.set_size(Vector2::new(self.feed_room.0, FEED_H));
         }
     }
 
@@ -756,7 +784,7 @@ impl Hud {
     pub fn feed_texts(&self) -> Vec<String> {
         self.feed_items
             .iter()
-            .map(|(l, _)| l.get_text().to_string())
+            .map(|(l, ..)| l.get_text().to_string())
             .collect()
     }
 

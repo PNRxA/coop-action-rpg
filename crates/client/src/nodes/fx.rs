@@ -762,6 +762,20 @@ impl FxLayer {
         self.add("sparkle", p.upcast(), 0.9, Motion::Wait);
     }
 
+    /// Coins knocked out of a purse, on their way to whoever took them.
+    pub fn coins_fly(&mut self, from: V2, to: V2) {
+        for i in 0..5 {
+            let mut c = Polygon2D::new_alloc();
+            c.set_polygon(&circle(2.5, 6));
+            c.set_color(super::theme::COL_COIN);
+            let start = gv(from) + Vector2::new(i as f32 * 3.0 - 6.0, (i % 3) as f32 * -4.0);
+            c.set_position(start);
+            let life = 0.3 + 0.06 * i as f32;
+            let vel = (gv(to) - start) / life;
+            self.add("coins_fly", c.upcast(), life, Motion::Drift { start, vel });
+        }
+    }
+
     /// The `burst` row of an enemy projectile's sheet, where it broke.
     pub fn shot_burst(&mut self, at: V2, key: &str) {
         use super::sheet_sprite::{ENEMIES_MANIFEST, SheetSprite};

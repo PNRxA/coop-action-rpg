@@ -96,7 +96,165 @@ pub struct Named {
     pub zones: &'static [&'static str],
 }
 
-pub const NAMED: &[Named] = &[];
+/// The mini-bosses (docs/MINIBOSSES.md): each always sleeps in its place, and is back after a rest. Not
+/// the rare foes, which one may look for all week in vain.
+pub const NAMED: &[Named] = &[
+    Named {
+        id: "tollbar",
+        name: "Old Tollbar",
+        zones: &["mossgate_walk"],
+    },
+    Named {
+        id: "tangle",
+        name: "Mother Tangle",
+        zones: &["rootwound"],
+    },
+    Named {
+        id: "clapper",
+        name: "the Cracked Bell",
+        zones: &["sunken_belfry"],
+    },
+    Named {
+        id: "siphon",
+        name: "Old Siphon",
+        zones: &["ivy_cistern"],
+    },
+    Named {
+        id: "eavesdrop",
+        name: "the Eavesdropper",
+        zones: &["whisper_nook"],
+    },
+    Named {
+        id: "wickweaver",
+        name: "Wickweaver",
+        zones: &["hollow_drop"],
+    },
+    Named {
+        id: "sevenfold",
+        name: "Sevenfold",
+        zones: &["prism_chimney"],
+    },
+    Named {
+        id: "echoheron",
+        name: "the Twice-Heard",
+        zones: &["echo_pools"],
+    },
+    Named {
+        id: "clutchstone",
+        name: "Clutchstone",
+        zones: &["geode_hollow"],
+    },
+    Named {
+        id: "snuffer",
+        name: "the Snuffer",
+        zones: &["glimmer_hall"],
+    },
+    Named {
+        id: "grist",
+        name: "Foreman Grist",
+        zones: &["cinder_gate"],
+    },
+    Named {
+        id: "slagwife",
+        name: "the Slagwife",
+        zones: &["slag_galleries"],
+    },
+    Named {
+        id: "wheeze",
+        name: "Wheeze",
+        zones: &["bellows_shaft"],
+    },
+    Named {
+        id: "gantry",
+        name: "Old Gantry",
+        zones: &["crucible_hall"],
+    },
+    Named {
+        id: "strongbox",
+        name: "the Strongbox",
+        zones: &["ember_vault"],
+    },
+    Named {
+        id: "kiteabbot",
+        name: "the Kite-Abbot",
+        zones: &["gale_stair"],
+    },
+    Named {
+        id: "weathercock",
+        name: "the Weathercock",
+        zones: &["windbreak_gallery"],
+    },
+    Named {
+        id: "cantor",
+        name: "Cantor Nine",
+        zones: &["chime_spires"],
+    },
+    Named {
+        id: "standard",
+        name: "the Last Standard",
+        zones: &["banner_bridges"],
+    },
+    Named {
+        id: "heldbreath",
+        name: "the Held Breath",
+        zones: &["breathing_hall"],
+    },
+    Named {
+        id: "saintnobody",
+        name: "Saint Nobody",
+        zones: &["hollow_reliquary"],
+    },
+    Named {
+        id: "saltwidow",
+        name: "the Salt Widow",
+        zones: &["weeping_steps"],
+    },
+    Named {
+        id: "sluicejaw",
+        name: "Sluicejaw",
+        zones: &["tidelocks"],
+    },
+    Named {
+        id: "figurehead",
+        name: "the Figurehead",
+        zones: &["wreckers_row"],
+    },
+    Named {
+        id: "ferrymaster",
+        name: "the Ferrymaster",
+        zones: &["pearl_cellar"],
+    },
+    Named {
+        id: "divernought",
+        name: "Diver Nought",
+        zones: &["bell_deeps"],
+    },
+    Named {
+        id: "stairwright",
+        name: "the Stairwright",
+        zones: &["loose_stair"],
+    },
+    Named {
+        id: "upstairs",
+        name: "the Upstairs Neighbour",
+        zones: &["upside_row"],
+    },
+    Named {
+        id: "linewalker",
+        name: "the Linewalker",
+        zones: &["slack_lines"],
+    },
+    Named {
+        id: "assayer",
+        name: "the Assayer",
+        zones: &["assay_room"],
+    },
+    Named {
+        id: "deadweight",
+        name: "Deadweight",
+        zones: &["long_plumb"],
+    },
+];
 
 // ---------------------------------------------------------------------------------------------
 // Goals and deeds
@@ -497,7 +655,54 @@ impl From<Value> for AcctChallenges {
     }
 }
 
+/// A paid slot in the log of moves between the two files (`logic/ledger.rs`):
+/// `daily/<day>/<index>/<by>`.
+fn read_paid(key: &str) -> Option<(bool, u32, u8, &str)> {
+    let mut parts = key.splitn(4, '/');
+    let weekly = match parts.next()? {
+        "daily" => false,
+        "weekly" => true,
+        _ => return None,
+    };
+    let (when, index) = (parts.next()?.parse().ok()?, parts.next()?.parse().ok()?);
+    Some((weekly, when, index, parts.next()?))
+}
+
+impl CharChallenges {
+    /// The account paid this slot to the character: done and settled, also in an older save.
+    pub fn settle_paid(&mut self, key: &str) {
+        let Some((weekly, when, index, _)) = read_paid(key) else {
+            return;
+        };
+        let sets = if weekly {
+            &mut self.weekly
+        } else {
+            &mut self.daily
+        };
+        for s in sets.iter_mut().filter(|s| s.when == when) {
+            for c in s.list.iter_mut().filter(|c| c.index == index) {
+                c.progress = c.goal.count();
+                c.settled = true;
+            }
+        }
+    }
+}
+
 impl AcctChallenges {
+    /// Every paid slot, as [`Self::note_paid`] reads it.
+    pub fn paid(&self) -> impl Iterator<Item = String> + '_ {
+        [("daily", &self.daily), ("weekly", &self.weekly)]
+            .into_iter()
+            .flat_map(|(what, l)| l.iter().map(move |e| (what, e)))
+            .map(|(what, e)| format!("{what}/{}/{}/{}", e.when, e.index, e.by))
+    }
+
+    pub fn note_paid(&mut self, key: &str) {
+        if let Some((weekly, when, index, by)) = read_paid(key) {
+            self.note(weekly, when, index, by);
+        }
+    }
+
     fn ledger(&self, weekly: bool) -> &Vec<Entry> {
         if weekly { &self.weekly } else { &self.daily }
     }

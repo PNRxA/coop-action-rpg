@@ -8,6 +8,7 @@
 use std::path::PathBuf;
 
 use super::{Command, Out, say};
+use crate::logic::account::Account;
 use crate::logic::character::{Character, SAVE_VERSION};
 use crate::logic::dev::names::{Found, Named, find};
 use crate::logic::dev::registry::{opt, req};
@@ -123,11 +124,16 @@ fn snapshot(g: &mut Game, a: &Args) -> Out {
         g.dev.forget_names();
         return say(format!("deleted `{name}`"));
     }
-    let files = snap::load(&root, &name)?;
+    let mut files = snap::load(&root, &name)?;
     let c = snap::check(&files).map_err(|e| format!("snapshot `{name}`: {e}"))?;
     g.dev_can_swap()?;
     // Only now: the backup may clean up the very automatic one asked for.
     g.dev_backup_now()?;
+    // The stash as it was then: without a log, no character's later moves are done to it again.
+    if let Some(Ok(mut acct)) = files.account.as_deref().map(Account::from_json) {
+        acct.ledger = Default::default();
+        files.account = Some(acct.to_json());
+    }
     g.dev_replace(&files)?;
     say(format!(
         "loaded `{name}`: {}, Combat {}",

@@ -153,6 +153,14 @@ impl Tide {
         self.low + (self.high - self.low) * k
     }
 
+    /// How far a turning tide has risen round someone standing in its basin (or on its rim).
+    pub fn risen_at(&self, feet: V2, clock: f64) -> Option<f32> {
+        let beside = feet.x >= self.x && feet.x <= self.x + self.w;
+        let level = feet.y <= self.floor_y + 8.0 && feet.y >= self.floor_y - self.high - 32.0;
+        (!self.flood && !self.is_still() && beside && level)
+            .then(|| (self.level(clock, 0.0) - self.low) / (self.high - self.low))
+    }
+
     pub fn surface_y(&self, clock: f64, flood: f32) -> f32 {
         self.floor_y - self.level(clock, flood)
     }

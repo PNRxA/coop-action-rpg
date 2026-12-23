@@ -26,12 +26,12 @@ use crate::logic::enemy_ai::cues;
 use crate::logic::enemy_ai::pose::{self, Clip};
 use crate::logic::enemy_ai::{
     Archetype, Around, AttackId, BrainEvent, Elite, EnemyBrain, HitResult, Mode, Sense, blinker,
-    enemy_def, leaper, scales, wraith,
+    champion, enemy_def, leaper, rare, scales, wraith,
 };
 use crate::logic::feel::HitStop;
 use crate::logic::interp::InterpBuffer;
 use crate::logic::math::{Rect, V2};
-use crate::logic::telegraph_look::{Options, Tell, look};
+use crate::logic::telegraph_look::{self, Options, Tell, look};
 
 const GRAVITY: f32 = 900.0;
 /// After a reliable HP update, snapshot HP is ignored for this long (seconds).
@@ -113,6 +113,10 @@ pub struct EnemyNode {
     /// The spot a bound or a step is headed for.
     mark: Option<SheetSprite>,
     mark_loop: Option<LoopSprite>,
+    /// Mini-bosses: the marks of their moves and what only they have.
+    mini_fx: Option<super::mini_fx::MiniFx>,
+    /// Rare foes: what gives one away.
+    rare_fx: Option<super::rare_fx::RareFx>,
     /// How far a lodehulk's press reaches, while it winds up.
     reach_ring: Option<Gd<Line2D>>,
     /// Sprite-sheet visual (placeholder shapes if missing).
@@ -390,8 +394,8 @@ impl EnemyNode {
         // big bright bodies would wash out (see `hit_flash.gdshader`).
         mat.set_shader_parameter("self_lit", &0.3f32.to_variant());
         // A boss is large and struck without a pause by a whole party: all white it is a blank shape
-        // and glares, so its outline and seams stay out of the flash.
-        if def.is_boss() {
+        // and glares, so its outline and seams stay out of the flash. (A mini-boss as well.)
+        if def.is_boss() || def.archetype == Archetype::Champion {
             mat.set_shader_parameter("keep_lines", &1.0f32.to_variant());
         }
         visual.set_material(&mat);
@@ -567,6 +571,14 @@ impl EnemyNode {
             let n: Gd<Node2D> = n;
             self.base_mut().add_child(&n);
         }
+        if def.archetype == Archetype::Champion {
+            let mut me = self.base().clone().upcast::<Node2D>();
+            self.mini_fx = Some(super::mini_fx::MiniFx::new(&mut me, def.own()));
+        }
+        if def.is_rare() {
+            let mut me = self.base().clone().upcast::<Node2D>();
+            self.rare_fx = Some(super::rare_fx::RareFx::new(&mut me, id.0));
+        }
         if def.is_boss() && def.ai.boss.style == "beacon" {
             let mut me = self.base().clone().upcast::<Node2D>();
             self.beam = Some(BeamFx::new(&mut me));
@@ -668,6 +680,8 @@ impl EnemyNode {
     pub fn threatens(&self, at: V2) -> bool {
         let d = (self.feet() - at).length();
         self.alive()
+            // (A mini-boss lets everyone be until it is struck.)
+            && !champion::asleep(&self.brain)
             && if self.puppet_mode {
                 d < self.brain.def.aggro
             } else {
@@ -715,6 +729,8 @@ impl EnemyNode {
             Archetype::Bearer => Color::from_rgba8(150, 90, 130, 255),
             Archetype::Crusher => Color::from_rgba8(100, 104, 130, 255),
             Archetype::Splicer => Color::from_rgba8(160, 36, 52, 255),
+            Archetype::Champion => Color::from_rgba8(230, 170, 90, 255),
+            Archetype::Rare => Color::from_rgba8(255, 226, 140, 255),
         }
     }
 
@@ -730,6 +746,13 @@ impl EnemyNode {
     /// A live melee strike (oar, claw, snapping neck): box, damage, knockback multiplier.
     pub fn strike(&self) -> Option<(Rect, i32, f32)> {
         self.brain.strike(self.feet())
+    }
+
+    /// A mini-boss's live burst all round: middle, radius, damage, knockback multiplier.
+    pub fn burst(&self) -> Option<(V2, f32, i32, f32)> {
+        let d = self.brain.def;
+        champion::burst(&self.brain, self.feet())
+            .map(|(c, r)| (c, r, self.brain.scale_damage(d.attack), d.knockback))
     }
 
     /// The Falselight's beam as this client sees it.
@@ -831,18 +854,23 @@ impl EnemyNode {
                     |d| d.stagger_pct,
                 );
                 let worth = self.brain.shot_damage(damage, feet, from);
+                let worth = self.brain.worth(worth, knockback);
                 (self.brain.take_shot(damage, knockback, feet, from), worth)
             }
-            None => (self.brain.take_hit_from(damage, knockback), damage),
+            None => {
+                // (What a splicer's line or a mini-boss's shell takes off it, as it stands now.)
+                let worth = self.brain.worth(damage, knockback);
+                (self.brain.take_hit_from(damage, knockback), worth)
+            }
         };
-        // (What a splicer's line takes off it.)
-        let damage = self.brain.tied_damage(damage);
+
         if matches!(
             r,
             HitResult::Damaged | HitResult::Killed | HitResult::Shielded
         ) {
             let def = self.brain.def;
             let k = if def.is_boss()
+                || def.archetype == Archetype::Champion
                 || self.brain.hanging()
                 || def.archetype == crate::logic::enemy_ai::Archetype::Ambusher
             {
@@ -862,6 +890,16 @@ impl EnemyNode {
     /// Authority: it was called by a foe someone shoots at from afar.
     pub fn rouse(&mut self) {
         self.brain.rouse();
+    }
+
+    /// Authority: somebody struck one of its shots (its key) out of the air.
+    pub fn shot_struck(&mut self, key: &str) {
+        champion::struck(&mut self.brain, key);
+    }
+
+    /// Authority: where its shots still lie (x, seconds left), from what is really there.
+    pub fn set_spots(&mut self, spots: Vec<V2>) {
+        self.brain.mini.spots = spots;
     }
 
     /// Drains the brain's pending events (hits can cause cues: stagger, phase change).
@@ -918,6 +956,21 @@ impl EnemyNode {
     /// Authority: a dead regular enemy returns on the next tick (true if it does).
     pub fn return_now(&mut self) -> bool {
         self.brain.return_now()
+    }
+
+    /// Authority, picking a zone up from memory: whole and back in its place, as if nothing had been.
+    pub fn start_over(&mut self, max_hp: i32) {
+        self.brain.start_over(max_hp);
+        self.statuses = Default::default();
+        self.shown_status = 0;
+        self.knockback = V2::ZERO;
+        let home = self.brain.home;
+        self.interp = InterpBuffer::default();
+        let mut base = self.base_mut();
+        base.set_global_position(gv(home));
+        base.set_velocity(Vector2::ZERO);
+        drop(base);
+        self.refresh_bar();
     }
 
     /// Zone memory: a boss everyone left mid-fight goes home (`EnemyBrain::left_alone`).
@@ -1002,6 +1055,8 @@ impl EnemyNode {
             wounded: around.wounded,
             allies: around.allies,
             footing: around.footing,
+            hazards: around.hazards,
+            water: around.water,
         };
         let drive = self.brain.tick(&sense);
         out.events = std::mem::take(&mut self.brain.events);
@@ -1283,7 +1338,9 @@ impl EnemyNode {
         let show = (self.bar_t > 0.0 || named)
             && self.brain.alive()
             && !self.brain.untouchable()
-            && !self.brain.def.is_boss();
+            // (Theirs stand at the foot of the screen.)
+            && !self.brain.def.is_boss()
+            && !self.brain.def.is_mini();
         if self.bar_shown == (show, named) {
             return;
         }
@@ -1317,7 +1374,10 @@ impl EnemyNode {
         self.dead_t = if alive { 0.0 } else { self.dead_t + dt };
         // The death row plays out under the death burst (a boss lies there a moment longer);
         // nothing touches the body any more: only the picture stays.
+        // (A rare foe that got away leaves no body.)
+        let gone = rare::gone(&self.brain);
         self.seen_alive |= alive && (!self.puppet_mode || !self.interp.is_empty());
+        self.seen_alive &= !gone;
         // (when it starts to fade, when it is gone)
         let (death_fade, death_end) = self
             .sprite
@@ -1425,11 +1485,20 @@ impl EnemyNode {
             0.0
         };
         if let Some(v) = &mut self.visual {
-            v.set_visible(alive || death_shown);
+            v.set_visible(alive && !gone || death_shown);
             let faded = ((self.dead_t - death_fade) / BOSS_DEATH_FADE).clamp(0.0, 1.0);
             v.set_modulate(Color::from_rgba(1.0, 1.0, 1.0, 1.0 - faded));
-            v.set_scale(Vector2::new(facing * sx * scale, sy * scale));
-            v.set_position(Vector2::new(shake, 0.0));
+            let p = champion::posture(&self.brain);
+            let side = if p.side == 0 { facing } else { p.side.into() };
+            // (Head down on the ceiling: turned over within its hurtbox.)
+            let (flip, up) = if p.turned {
+                (-1.0, -self.brain.size().y)
+            } else {
+                (1.0, 0.0)
+            };
+            v.set_scale(Vector2::new(side * sx * scale, sy * scale * flip));
+            v.set_position(Vector2::new(shake, up));
+            v.set_rotation(p.tilt);
         }
         if let Some(w) = &mut self.warn {
             w.sprite.set_visible(telegraph);
@@ -1628,14 +1697,32 @@ impl EnemyNode {
         } else {
             self.clock
         };
-        let look = tell.map(|t| {
-            let o = Options {
-                flashes: super::prefs::flash_scale(),
-                colorblind: super::prefs::colorblind(),
-                high_contrast: super::prefs::high_contrast(),
+        let options = Options {
+            flashes: super::prefs::flash_scale(),
+            colorblind: super::prefs::colorblind(),
+            high_contrast: super::prefs::high_contrast(),
+        };
+        let look = tell.map(|t| look(t, clock, options));
+        if let Some(fx) = &mut self.mini_fx {
+            let left = (self.brain.t / self.telegraph_len.max(0.01)).clamp(0.0, 1.0);
+            let f = super::mini_fx::Frame {
+                b: &self.brain,
+                feet: feet_now,
+                clock: self.clock,
+                dt,
+                urgency: if telegraph { 1.0 - left } else { 1.0 },
             };
-            look(t, clock, o)
-        });
+            // (While the blow is live there is no rim: the warning's colour at its strongest.)
+            let color = if telegraph && let Some(l) = &look {
+                l.color
+            } else {
+                telegraph_look::look(Tell::Windup(1.0), 0.0, options).color
+            };
+            fx.update(&f, color, self.sprite.as_mut());
+        }
+        if let Some(fx) = &mut self.rare_fx {
+            fx.update(&self.brain, dt);
+        }
         if let Some(r) = &mut self.rim {
             r.sprite.set_visible(look.is_some());
         }

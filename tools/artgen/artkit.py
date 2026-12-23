@@ -357,6 +357,25 @@ class Spr:
 
 
 # --- checks ----------------------------------------------------------------------------------
+def framed(fn, sides="lrt"):
+    """`fn` of a sheet ({row: frames}) with nothing on the cells' outer `sides` (l, r, t, b): what reached them
+    gets its ink line one pixel further in."""
+    def edge(a, k):
+        return {"l": a[:, k], "r": a[:, -1 - k], "t": a[k], "b": a[-1 - k]}
+
+    def frame(f):
+        a = np.array(getattr(f, "rgba", f), np.uint8)
+        for side in sides:
+            line = edge(a, 0)[side]
+            hit = line[:, 3] > 0
+            inner = edge(a, 1)[side]
+            inner[hit & (inner[:, 3] > 0)] = (*INK[:3], 255)
+            line[:] = 0
+        return a
+
+    return lambda: {name: [frame(f) for f in frames] for name, frames in fn().items()}
+
+
 def strays(rgba):
     """Pixels with no 8-neighbour of the same colour and no same-colour run: the sprite's noise.
     Deliberate glints count too, so read it as a level, not as an error list."""

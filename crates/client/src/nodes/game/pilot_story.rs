@@ -442,7 +442,7 @@ impl Game {
                     .iter()
                     .filter(|(_, e)| {
                         let e = e.bind();
-                        e.alive()
+                        super::combat::bot_fights(&e, false)
                             && !e.brain().summon_only
                             && open.contains(&(
                                 (e.center().x / TILE).floor() as i32,

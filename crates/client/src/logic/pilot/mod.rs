@@ -19,6 +19,7 @@
 
 pub mod archer;
 pub mod mage;
+pub mod mini;
 pub mod nav;
 pub mod preset;
 pub mod trial;
@@ -26,6 +27,7 @@ pub mod trial;
 use std::collections::VecDeque;
 
 use super::enemy_ai::AttackId;
+use super::enemy_ai::champion::Danger;
 use super::math::{Rect, V2};
 use super::movement::MoveParams;
 use super::projectile::Projectile;
@@ -159,6 +161,10 @@ pub struct Foe {
     pub chanting: bool,
     /// Its open weak spot (the Counterpoise's eye while the arena is tipped).
     pub eye: Option<V2>,
+    /// A named mini-boss (docs/MINIBOSSES.md): asleep until struck; `danger` marks where its blow
+    /// will fall, as everybody sees them drawn.
+    pub mini: bool,
+    pub danger: [Option<Danger>; mini::MARKS],
     /// In hiding (up on the ceiling, posing as a lantern): nobody shoots at it yet.
     pub hidden: bool,
 }
@@ -242,6 +248,8 @@ pub struct Order {
     pub leash: Option<(V2, f32)>,
     /// A shooter fights from this very spot (a ledge a boss may not get to).
     pub perch: Option<V2>,
+    /// The fight is on the floor under this place: once up there, don't back off its edge.
+    pub floor_of: Option<V2>,
 }
 
 /// Keys to hold this frame (the node turns changes into press / release events).
@@ -380,6 +388,15 @@ pub struct Pilot {
     evade_jump: bool,
     /// The boss move we judged: (foe, attack, answer it).
     boss_judged: Option<(u32, AttackId, bool)>,
+    mini_judged: Option<(u32, AttackId, bool)>,
+    /// The dash or the jump against that move is spent.
+    sprung: bool,
+    /// The marks of the mini-boss's move, as last drawn (they go out as the blow falls).
+    /// Where the fight is, the height of its floor, and whether we are up there.
+    level: Option<(V2, f32, bool)>,
+    /// Swam this lately (s): there is deep water over the bed we stand on.
+    wet_t: f32,
+    marks: Vec<Danger>,
     /// Range factor for the next swing.
     range_k: f32,
     tapped: bool,
@@ -396,6 +413,8 @@ pub struct Pilot {
     mage: mage::Mage,
     pub stats: Stats,
     pub params: MoveParams,
+    /// Spots a route may be searched over (a far goal across a big zone needs more).
+    pub search: usize,
     /// Debug notes (`--pilot-debug` prints them).
     /// With a ranged weapon: plays it safe, from the greatest distance (`--pilot-afar`).
     pub afar: bool,
@@ -431,6 +450,11 @@ impl Pilot {
             sidestep: None,
             evade_jump: false,
             boss_judged: None,
+            mini_judged: None,
+            sprung: false,
+            level: None,
+            wet_t: 0.0,
+            marks: Vec::new(),
             range_k,
             tapped: false,
             tap_key: None,
@@ -442,6 +466,7 @@ impl Pilot {
             mage: mage::Mage::default(),
             stats: Stats::default(),
             params,
+            search: 4_000,
             afar: false,
             debug: false,
             notes: Vec::new(),
@@ -488,6 +513,13 @@ impl Pilot {
 
     /// One frame: the keys to hold.
     pub fn tick(&mut self, v: &View, nav: &mut Nav, o: &Order) -> Keys {
+        let k = self.keys(v, nav, o);
+        let k = self.mind_the_edge(v, nav, o, k);
+        let k = self.dive(v, o, k);
+        self.finish(k)
+    }
+
+    fn keys(&mut self, v: &View, nav: &mut Nav, o: &Order) -> Keys {
         let dt = v.dt.max(1e-4);
         self.seen.push_back((v.t, v.foes.clone()));
         while self.seen.len() > 2 && self.seen.get(1).is_some_and(|(t, _)| *t < v.t - 1.0) {
@@ -575,6 +607,16 @@ impl Pilot {
                 bk.potion |= k.potion;
                 self.keep_draw(v, &mut bk);
                 return self.finish(bk);
+            }
+        }
+        // A mini-boss's moves, from the marks on the ground.
+        if let Some(mut mk) = self.mini_move(v, nav, &foes) {
+            if archer && mk == Keys::default() {
+                rooted = true;
+            } else {
+                mk.potion |= k.potion;
+                self.keep_draw(v, &mut mk);
+                return self.finish(mk);
             }
         }
         // Under the lamp while its beam burns.
@@ -1227,8 +1269,9 @@ impl Pilot {
         // A foe on a ledge above is fought from the ledge (jump-slashes from below rarely
         // land); flyers come down to a jump.
         let high = if f.flyer { 95.0 } else { 40.0 };
-        // A flyer that hasn't noticed us: get close enough for it to (it then dives).
-        let lure = f.flyer && !f.aggro;
+        // A flyer that hasn't noticed us: get close enough for it to (it then dives). (A sleeping
+        // mini-boss never does: it is struck.)
+        let lure = f.flyer && !f.aggro && !f.mini;
         let strike = move |p: V2| {
             if lure {
                 (p.x - c.x).abs() <= 48.0 && (p - V2::new(0.0, 13.0) - c).length() <= 122.0
@@ -1245,6 +1288,10 @@ impl Pilot {
             }
             // Nowhere to hit it from (a flyer up under the ceiling): get under it and wait
             // for it to come down.
+            if !v.on_floor {
+                // (Jumping at it meanwhile: look for a way again in time.)
+                self.mover.replan_t -= v.dt;
+            }
         }
         if self.mover.hop.is_some() && !v.on_floor {
             // Finish a hop in progress first.
@@ -1272,7 +1319,7 @@ impl Pilot {
         }
         if gap > want {
             k.x(dx.signum());
-        } else if gap < if f.boss { 7.0 } else { 2.0 } {
+        } else if gap < if f.boss || f.mini { 7.0 } else { 2.0 } {
             // Too close: step back (contact hurts; a boss walks into you).
             k.x(-dx.signum());
         } else if f32::from(v.facing) * dx < 0.0 {
@@ -1281,6 +1328,11 @@ impl Pilot {
         }
         // A flyer above: jump and slash up at it.
         let above = f.center.y < v.feet.y - 34.0;
+        if f.mini && f.flyer && above && v.on_floor && dx.abs() > 18.0 {
+            // (It hangs still: right under it first.)
+            k.x(dx.signum());
+            return k;
+        }
         let jump_now = above && dx.abs() < 26.0 && v.on_floor && !self.last.jump;
         let keep_rising = !v.on_floor && self.last.jump && v.vel.y < 0.0;
         if jump_now || keep_rising {
@@ -1395,7 +1447,7 @@ impl Pilot {
             || self.mover.replan_t <= 0.0
         {
             let g = |s: (i32, i32)| goal(nav::spot_feet(s));
-            match nav.plan(cur, &g, to, 4_000) {
+            match nav.plan(cur, &g, to, self.search) {
                 Some(p) => {
                     self.mover.plan = p;
                     self.mover.replan_t = 3.0;

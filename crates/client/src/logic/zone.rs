@@ -719,6 +719,9 @@ pub struct ZoneDef {
     /// checkpoint here starts a session at that exit's arrival, not at the spawn (which lies
     /// past a barrier they haven't opened).
     pub resume: Option<(char, String)>,
+    /// `place <x> <y> miniboss <kind>`: the zone's mini-boss and where its feet are (docs/MINIBOSSES.md).
+    /// Not one of [`Self::enemy_spawners`]: gates, quests, dives and entity ids don't know it.
+    pub miniboss: Option<(String, V2)>,
 }
 
 impl ZoneDef {
@@ -793,6 +796,8 @@ impl ZoneDef {
             }
         }
         z.exits.clear();
+        // (A mini-boss belongs to its zone, not to what is built from it.)
+        z.miniboss = None;
         z.resume = None;
         z.id = id.to_owned();
         z.name = name.to_owned();
@@ -918,6 +923,7 @@ impl ZoneDef {
         let mut grid_done = false;
         // `place <x> <y> <kind args>` lines: objects at a cell without touching the grid.
         let mut placed: Vec<(i32, i32, ObjKind)> = Vec::new();
+        let mut miniboss: Option<(String, i32, i32)> = None;
 
         for (ln, raw) in src.lines().enumerate() {
             let ln = ln + 1;
@@ -1029,6 +1035,12 @@ impl ZoneDef {
                         y.parse::<i32>()
                             .map_err(|_| err("place: y must be an integer".into()))?,
                     );
+                    if let Some(kind) = spec.trim().strip_prefix("miniboss ") {
+                        if miniboss.replace((kind.trim().to_owned(), x, y)).is_some() {
+                            return Err(err("only one mini-boss per zone".into()));
+                        }
+                        continue;
+                    }
                     let kind = ObjKind::parse(spec).map_err(err)?;
                     if !matches!(
                         kind,
@@ -1099,6 +1111,7 @@ impl ZoneDef {
             objects: Vec::new(),
             spawn: V2::ZERO,
             resume,
+            miniboss: None,
         };
 
         let mut exit_cells: BTreeMap<char, Vec<(i32, i32)>> = BTreeMap::new();
@@ -1181,6 +1194,13 @@ impl ZoneDef {
             ));
         }
         // Placed nodes / stations (ids continue the grid's counters).
+        if let Some((kind, x, y)) = miniboss {
+            if z.cell(x, y) != Cell::Air {
+                return Err(format!("miniboss {kind}: ({x},{y}) is not a free cell"));
+            }
+            let feet = V2::new((x as f32 + 0.5) * TILE, (y + 1) as f32 * TILE);
+            z.miniboss = Some((kind, feet));
+        }
         for (x, y, kind) in placed {
             if x < 0 || y < 0 || x >= width || y >= height {
                 return Err(format!("place {x} {y}: outside the grid"));

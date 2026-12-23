@@ -33,7 +33,7 @@ use super::zone::{
 
 /// The moves of a new character, 8 % slower for a margin (a Rampart Stone; relics that weigh more
 /// can be taken off, so they trap nobody).
-fn moves() -> MoveParams {
+pub(super) fn moves() -> MoveParams {
     let d = MoveParams::default();
     MoveParams {
         run_speed: d.run_speed * 0.92,

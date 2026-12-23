@@ -90,6 +90,7 @@ fn honest_messages_are_untouched() {
                 pos: [1.0, 2.0],
                 xp: 860,
                 seed: 3,
+                kind: 1,
             },
         },
         // The best cook there is, and the strongest song.
@@ -149,6 +150,7 @@ fn numbers_that_would_spoil_a_save_are_cut() {
         pos: [f32::NAN, 0.0],
         xp: u32::MAX,
         seed: 0,
+        kind: u16::MAX,
     }) {
         GameEvent::EntityDied { xp, pos, .. } => {
             assert_eq!((xp, pos), (max_kill_xp(), [0.0; 2]));
