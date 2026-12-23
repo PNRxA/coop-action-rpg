@@ -12,12 +12,18 @@ START THE GAME
 
   Keep every file of the folder together (the .pck and the coop_client library are the game).
 
-PLAY WITH FRIENDS
+PLAY WITH FRIENDS WITH A CODE
+  One of you: Play -> a character -> Play -> Host online. The code is in the feed and in the Party
+  window (P). The others: Join with code. The host has to stay in the game. Whoever has the code can
+  come in, and host and guests can see each other's IP address: Settings -> Gameplay -> "Hide my IP
+  address" sends everything through the online server instead, which is slower.
+
+PLAY WITH FRIENDS ON A SERVER
   1. One person runs the relay server (coop-server, a separate download), or you use a hosted
      one. Default port: 7777.
-  2. Everyone starts the game (Play -> pick or create a character -> Play), enters the same
-     server address and world code, and presses Join world ("Host new world" makes up a code
-     to share). Addresses look like:
+  2. Everyone starts the game (Play -> pick or create a character -> Play -> Join by server
+     address), enters the same address and world code, and presses Join world ("New world here"
+     makes up a code to share). Addresses look like:
          ws://203.0.113.7:7777       (a server on a home PC or VPS, port forwarded/open)
          wss://relay.example.com     (a server behind a TLS reverse proxy)
      A bare "host:port" means ws://host:port.

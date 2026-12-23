@@ -390,10 +390,10 @@ inspect panel, `--social-test`).
 ## Front end, settings, HUD (client)
 
 - `nodes/game/frontend.rs`: title -> character select (save slots on top of
-  `logic/profiles.rs`) -> play menu; `nodes/game/creator.rs`: a new character's name and look
+  `logic/profiles.rs`) -> play menu (`nodes/game/play_menu.rs`: solo, host online, join with a code or by address); `nodes/game/creator.rs`: a new character's name and look
   (offered by `logic/first_look.rs`, saved only at the end); `nodes/game/joining.rs`: the wait for a
   server's `Welcome`, before the session is built (it then gets the open connection and what was
-  said on it), and the way back to the play menu; `nodes/game/pause.rs`: the in-game system menu (pauses only
+  said on it), and the way back to the page one set out from; `nodes/game/online.rs` and `host_window.rs`: hosting from inside the game ([HOST_ONLINE.md](HOST_ONLINE.md)); `nodes/game/pause.rs`: the in-game system menu (pauses only
   solo, like every menu: `Game::sim_paused`); `nodes/game/settings.rs`: the settings screen;
   `nodes/game/frontend_selftest.rs`: `--frontend-test`.
 - Settings are `logic/prefs.rs::Settings` (pure, unit-tested, tolerant JSON) owned at runtime by

@@ -30,7 +30,7 @@ builds from the latest [Build workflow](https://github.com/PNRxA/coop-action-rpg
 The builds are not signed; see [docs/PLAYING.md](docs/PLAYING.md) for how to open them. macOS has to be 11 or later.
 `THIRD_PARTY.txt` in each download has the licences of the software of others in it.
 
-To play with friends:
+To play with friends: **Play**, **Host online**, and give them the code (**Join with code**); no server needed. Or with a server of your own:
 
 1. One person runs the relay server (`coop-server-<platform>.zip`, port 7777), or you use a hosted one.
 2. Everyone enters the same server address (e.g. `ws://203.0.113.7:7777`) and world code.

@@ -16,8 +16,6 @@ key Tab
 wait 0.2
 key Tab
 wait 0.2
-key Tab
-wait 0.2
 focus
 key Space
 wait 0.6
@@ -27,8 +25,6 @@ key Escape
 wait 0.6
 log back
 focus
-key Tab
-wait 0.2
 type no server
 wait 0.2
 focus

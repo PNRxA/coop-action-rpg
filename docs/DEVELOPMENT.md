@@ -49,6 +49,9 @@ that).
 | --- | --- |
 | `--solo` | Straight into a solo session. |
 | `--connect=ws://host:7777 --world=friends --name=Ada` | Join a world directly; if that fails, the connect screen (a bot waits there too). |
+| `--host-online` | Host the profile's own world for friends at once ([HOST_ONLINE.md](HOST_ONLINE.md)). Needs an online server: `LILYPAD_SERVER`, e.g. that of `cargo run -p coop-client --example lily_server -- FOLDER`, which writes its address to `FOLDER/address`. |
+| `--join-code=7K3M-QX9D` `--join-code-file=PATH` | Join a friend's world at once; with the code in that file as soon as there is one (`--world=` names one of many). |
+| `--host-code-file=PATH` | Tests: write the code of the world we host there, whenever there is a new one. It is in no log. |
 | `--customise` | Open the character creator. |
 | `--profile=alt` | Separate saves and settings (`characters_alt/`, `settings_alt.json`). |
 | `--zone=glimmer_hall` | Start in a given zone. |

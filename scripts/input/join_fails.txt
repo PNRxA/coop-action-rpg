@@ -5,8 +5,9 @@ key Enter            # Play
 wait 0.7
 key Enter            # the character -> play menu
 wait 0.7
-key Down             # the server's address
-wait 0.2
+key Down
+key Enter            # Join by server address, with the cursor in it
+wait 0.5
 type my friend's
 key Down             # the world code
 wait 0.2

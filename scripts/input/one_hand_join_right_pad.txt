@@ -8,13 +8,6 @@ pad 0
 wait 0.6
 log cancelled
 focus
-axis 3 1.0 0.1
-wait 0.2
-axis 3 1.0 0.1
-wait 0.2
-axis 3 1.0 0.1
-wait 0.2
-focus
 pad 0
 wait 0.6
 log again
@@ -23,7 +16,9 @@ pad 1
 wait 0.6
 log back
 focus
-axis 3 1.0 0.1
+axis 3 -1.0 0.1
+wait 0.2
+axis 3 -1.0 0.1
 wait 0.2
 focus
 pad 0

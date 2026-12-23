@@ -1,0 +1,47 @@
+# Smoke stage "host-online", the host: from the title into a world of their own that a friend joins,
+# with keys only. The window with the code is reached from the last row of the Party window.
+wait 1.5
+key Enter            # Play
+wait 0.7
+key Enter            # the character -> play menu
+wait 0.7
+check host_play_menu
+key Down
+wait 0.2
+focus
+key Enter            # Host online
+waitfor Before you play with friends
+wait 0.3
+check host_explain
+key Enter            # directly
+waitfor Friends can join with
+key P                # the Party window
+waitfor Friends join with
+wait 0.3
+check host_party
+key Down
+wait 0.2
+focus
+key Enter
+waitfor Hosting online
+wait 0.3
+check host_window
+focus
+key Enter            # Copy code
+waitfor Code copied to the clipboard.
+key Right
+wait 0.2
+key Enter            # Hide code
+waitfor ****-****
+key Enter            # Show code
+waitfor Hide code
+log the window is open
+waitfor Bryn
+wait 0.6
+check host_guest
+key Escape
+wait 0.4
+key Escape
+log playing
+waitfor Bryn left
+quit

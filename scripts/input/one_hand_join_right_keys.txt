@@ -8,9 +8,6 @@ key Enter
 wait 0.6
 log cancelled
 focus
-key Down
-wait 0.2
-focus
 key Enter
 wait 0.6
 log again
@@ -19,8 +16,6 @@ key Backspace
 wait 0.6
 log back
 focus
-key Down
-wait 0.2
 type no serverx
 key Backspace        # takes the letter back, and leaves the screen up
 wait 0.2

@@ -86,6 +86,15 @@ conveyor|60||a conveyor belt carries a player standing still on it
 world-page|240|core|the World page: a player who left is listed with when they were last here, also after the server restarted; from the pause menu and the Party window with real keys; a --no-store server says it keeps nothing; a world locked by its maker: no or a wrong password leads back to the connect screen with the reason, typed right there it lets one in, the password in no log
 version-mismatch|90||a relay one network version older, then one newer: the connect screen says who must update (no hang, no offline session)
 join-fails|120|core|a server that can't be joined (refused, no address, silent, no such name) leads back to the connect screen with the address and world code kept: with keys Play solo instead, or the address put right and in; cancelled while connecting; the same with a gamepad; lost in play, a Reconnect that fails goes on solo
+host-online|240|core|a world hosted from the menus and joined with its code, all with keys: the explanation first, the code copied, hidden and shown, the guest in the window; both leave; the same world again under a new code, with both fighting; neither code nor a tunnel's address in any log
+join-code-fails|150|core|no code, an address in its place, a code nobody has, a full world, a dead online server: each says so on the page with the code still there, and solo is a way on
+online-unset|60|core|without an online server nothing of hosting and codes is in the play menu, the settings or Help
+remove-guest|240||the host removes a guest and changes the code: told why, no way back with the old code or their key, the friend who is in plays on, somebody else comes in with the new code; a closed world lets nobody new in
+host-quits|240||the host stops hosting, hosts again and quits, then a host is killed: each time the guest reads that the world is closed and plays on alone; Join again
+relayed|120||a guest who hides their address plays through the online server, and both see so
+lily-away|240||the online server goes in the middle of a game: who is connected directly plays on, the host is told; when it is back the old code works again
+lily-hangs|90||an online server that takes connections and says nothing: the host plays, and quitting takes no time and crashes nothing
+full-party|150||a guest is killed in a full party and gets back in at once; a stranger does not
 reconnect|90|core|server unreachable -> clear message on the connect screen; server drops mid-session -> offline, pause menu Reconnect rejoins
 panic-kept|90|core|the code of the game panics: over a message from the network that message is skipped and the game goes on; in a tick the session ends saved, with a sentence on the connect screen, solo too
 memory|420||zone memory across leave/re-enter with two clients; a rest revives
@@ -315,6 +324,7 @@ done
 if [ "$BUILD" = 1 ]; then
   cargo build -p coop-client -p coop-server || exit 1
   cargo build -p coop-server --example crowd || exit 1
+  cargo build -p coop-client --example lily_server || exit 1
 fi
 # No stage may ask a real Lilypad server, also not a packaged build, which has the address of one
 # in it. A stage about hosting sets that of the server it starts itself. (Not above: the client is
@@ -3582,6 +3592,280 @@ stage_join-fails() {
     ! grep "\[ui-check\]" "$D/$L.log" | grep -v " 0 issue" || fail "$L: layout"
     no_errors "$D/$L.log" || fail "errors in $L"
   done
+}
+
+# ---------------------------------------------------------------------------------------------
+# Hosting online (docs/HOST_ONLINE.md)
+# ---------------------------------------------------------------------------------------------
+# An online server on this computer; again after stopping it: the same address.
+start_lily() {
+  local bin="$ROOT/target/debug/examples/lily_server"
+  [ -x "$bin" ] || fail "no lily_server (cargo build -p coop-client --example lily_server)"
+  rm -f "$D/lily/address"
+  "$bin" "$D/lily" "$((PORT + 3))" >>"$D/lily.log" 2>&1 &
+  LILY_PID=$!
+  for _ in $(seq 100); do [ -s "$D/lily/address" ] && break; sleep 0.1; done
+  LILYPAD_SERVER=$(cat "$D/lily/address") || fail "the online server did not start"
+  export LILYPAD_SERVER
+}
+stop_lily() { kill "$LILY_PID" 2>/dev/null; wait "$LILY_PID" 2>/dev/null; return 0; }
+# A player in real time (the network is); `$D/NAME.log`, profile and first character by that name.
+friend() { # name flags... -> FRIEND_PID
+  local n="$1"; shift
+  URL=x gd -- --name="$n" --profile="on-$n" --invulnerable "$@" >"$D/$n.log" 2>&1 &
+  FRIEND_PID=$!
+}
+steps() { # an input script, `\n` between its lines -> its file
+  local f; f=$(mktemp "$D/steps.XXXXXX")
+  printf '%b' "$1" >"$f"
+  echo "$f"
+}
+script_with() { # script code-file -> $D/script
+  sed "s#@CODE@#$2#" "$ROOT/scripts/input/$1" >"$D/$1"
+}
+# What a player got to read, and the way the codes and the tunnels' addresses must not go.
+wait_code() { # file [not this one]
+  for _ in $(seq 300); do
+    [ -s "$1" ] && [ "$(cat "$1")" != "${2:-}" ] && return 0
+    sleep 0.2
+  done
+  fail "no code in $(basename "$1")"
+}
+online_logs_ok() { # names; codes in $D/code*
+  local n c
+  for n in "$@"; do
+    no_errors "$D/$n.log" || fail "errors in $n"
+    ! grep "\[ui-check\]" "$D/$n.log" | grep -v " 0 issue" || fail "$n: layout"
+    ! grep -n "127\.0\.0\.1" "$D/$n.log" || fail "$n: the address of a tunnel or of our own server is in the log"
+    for c in "$D"/code*; do
+      ! grep -niF "$(cat "$c")" "$D/$n.log" || fail "$n: the code is in the log"
+    done
+  done
+}
+
+stage_host-online() {
+  local A B W N
+  start_lily
+  friend Ada --host-code-file="$D/code" --input-script="$ROOT/scripts/input/host_online.txt"
+  A=$FRIEND_PID
+  wait_code "$D/code"
+  wait_log "$D/Ada.log" "\[input\] the window is open" || fail "the host did not get to the window"
+  script_with join_code.txt "$D/code"
+  friend Bryn --input-script="$D/join_code.txt"
+  B=$FRIEND_PID
+  wait "$A" "$B"
+  grep -q "\[input\] quit" "$D/Ada.log" && grep -q "\[input\] quit" "$D/Bryn.log" || fail "a script did not finish"
+  ! grep "never came\|nothing visible" "$D/Ada.log" "$D/Bryn.log" || fail "something was not on the screen"
+  # The chooser, the window's row in the Party window, the window.
+  grep -q "focus: .*'Host online'" "$D/Ada.log" && grep -q "focus: .*'Join with code'" "$D/Bryn.log" || fail "the ways are not where they were"
+  grep -q "\[online\] window opened" "$D/Ada.log" || fail "no window"
+  grep -q "\[game\] Bryn joined your world" "$D/Ada.log" || fail "the host was not told of the guest"
+  ! grep -q "Bryn dropped in" "$D/Ada.log" || fail "told twice"
+  grep -q "\[ui\] return to title\|screen Explain" "$D/Bryn.log" || fail "the addresses were not explained"
+  online_logs_ok Ada Bryn
+  # Again: the same world, another code; both fight.
+  mv "$D/Ada.log" "$D/Ada1.log"; mv "$D/Bryn.log" "$D/Bryn1.log"
+  W=$(grep -o "\[net\] welcome: .*world='h-[a-z0-9]*'" "$D/Ada1.log" | grep -o "'h-.*'")
+  [ -n "$W" ] || fail "no world of our own"
+  N="--bot --fight --zone=rootwound --route= --hit-mul=3 --respawn=12"
+  friend Ada --host-online --host-code-file="$D/code2" $N; A=$FRIEND_PID
+  friend Bryn --join-code-file="$D/code2" $N; B=$FRIEND_PID
+  wait_log "$D/Bryn.log" "\[combat\] kill e=.* n=3" 400 || fail "no fight in the friend's world"
+  wait_log "$D/Ada.log" "\[combat\] kill e=" || fail "the host did not see it"
+  stop_client "$B"; stop_client "$A"
+  grep -qF "world=$W" "$D/Ada.log" && grep -qF "world=$W" "$D/Bryn.log" || fail "not the same world as before"
+  ! cmp -s "$D/code" "$D/code2" || fail "the code is the old one"
+  kills_consistent "$D/Ada.log" && kills_consistent "$D/Bryn.log" || fail "kills lost or counted twice"
+  online_logs_ok Ada Bryn
+}
+
+stage_join-code-fails() {
+  local A
+  start_lily
+  friend Ann --input-script="$ROOT/scripts/input/join_code_fails.txt"
+  wait "$FRIEND_PID"
+  grep -q "\[input\] quit" "$D/Ann.log" || fail "the script did not finish"
+  ! grep "never came\|nothing visible" "$D/Ann.log" || fail "something was not on the screen"
+  grep -q "focus: .*(LineEdit) '.*play.example:7777'" "$D/Ann.log" || fail "the address did not go to its page"
+  [ "$(grep -c "screen Explain" "$D/Ann.log")" = 1 ] || fail "the addresses were not explained once"
+  [ "$(grep -c "a friend's world by code" "$D/Ann.log")" = 1 ] || fail "asked for something that is no code"
+  grep -q "Session started (solo) as Ann" "$D/Ann.log" || fail "no solo game instead"
+  # One seat, and it is taken.
+  settings_for on-Ada '{"access":{"asked":true},"online":{"seats":1}}'
+  friend Ada --host-online --host-code-file="$D/code" --bot --route=; A=$FRIEND_PID
+  friend Bryn --join-code-file="$D/code" --bot --route=
+  wait_log "$D/Bryn.log" "\[net\] welcome: " || fail "Bryn did not get in"
+  friend Cass --join-code-file="$D/code"
+  wait_log "$D/Cass.log" "\[ui\] connect screen: Ada's world is full\." || fail "a full world: not said"
+  # Nobody at the online server's address.
+  stop_lily
+  friend Dee --join-code-file="$D/code"
+  wait_log "$D/Dee.log" "\[ui\] connect screen: The online server can't be reached\." || fail "no online server: not said"
+  ! grep -q "Session started" "$D/Cass.log" "$D/Dee.log" || fail "a game started all the same"
+  echo -n 7K3M-QX9D >"$D/code_typed"
+  online_logs_ok Ann Ada Bryn Cass Dee
+  # (What Ann typed, as they typed it, stands in the log of the script alone.)
+  stop_client "$A"
+}
+
+stage_online-unset() {
+  local L="$D/off.log" t
+  gd --quit-after 9000 -- --name=Ann --profile=off --input-script="$ROOT/scripts/input/online_unset.txt" >"$L" 2>&1
+  grep -q "\[input\] quit" "$L" || fail "the script did not finish"
+  for t in "Host online" "Join with code" "Hide my IP address" "With friends"; do
+    grep -q "clickon '$t': nothing visible" "$L" || fail "'$t' is there"
+  done
+  # (The way to have one, and what was there before.)
+  for t in "Online server" "Together"; do
+    ! grep -q "clickon '$t': nothing visible" "$L" || fail "'$t' is not there"
+  done
+  grep "\[ui-check\]" "$L" | grep -qv " 0 issue" && fail "layout"
+  no_errors "$L" || fail "errors"
+}
+
+stage_remove-guest() {
+  local A B C
+  start_lily
+  friend Ada --host-online --host-code-file="$D/code_now" --input-script="$ROOT/scripts/input/remove_guest.txt"; A=$FRIEND_PID
+  wait_code "$D/code_now"; cp "$D/code_now" "$D/code1"
+  friend Bryn --join-code-file="$D/code1" --bot --route=; B=$FRIEND_PID
+  wait_log "$D/Bryn.log" "\[net\] zone welcome" || fail "Bryn did not get in"
+  friend Cass --join-code-file="$D/code1" --bot --route=; C=$FRIEND_PID
+  wait_log "$D/Ada.log" "\[input\] removed Bryn" || fail "Bryn was not removed: $(grep "never came" "$D/Ada.log")"
+  wait_log "$D/Bryn.log" "\[game\] Ada has removed you from this world. You play on alone" || fail "Bryn was not told why"
+  ! grep "has removed you" "$D/Bryn.log" | grep -q "Join again\|Reconnect" || fail "Bryn is asked to come again"
+  wait_log "$D/Bryn.log" "\[status\] .* online=false" || fail "Bryn does not play on"
+  wait_code "$D/code_now" "$(cat "$D/code1")"; cp "$D/code_now" "$D/code2"
+  stop_client "$B"
+  # The old code, and the new one with the same key.
+  friend Bryn --join-code-file="$D/code1"; B=$FRIEND_PID
+  wait_log "$D/Bryn.log" "\[ui\] connect screen: No game with that code is online" || fail "the old code still works"
+  stop_client "$B"
+  friend Bryn --join-code-file="$D/code2"; B=$FRIEND_PID
+  wait_log "$D/Bryn.log" "\[ui\] connect screen: Ada has removed you from this world" || fail "their key is not refused"
+  stop_client "$B"
+  friend Dee --join-code-file="$D/code2" --bot --route=
+  wait_log "$D/Dee.log" "\[net\] welcome: " || fail "the new code does not work"
+  wait_log "$D/Ada.log" "\[input\] closed" || fail "the world was not closed"
+  friend Eli --join-code-file="$D/code2"
+  wait_log "$D/Eli.log" "\[ui\] connect screen: .* world is not letting anybody new in at the moment" || fail "a closed world: not said"
+  # Cass has been in all the while.
+  grep "\[status\]" "$D/Cass.log" | tail -1 | grep -q "online=true" || fail "Cass lost the world"
+  [ "$(grep -c "\[net\] welcome: " "$D/Cass.log")" = 1 ] || fail "Cass had to come in again"
+  ! grep "never came" "$D/Ada.log" || fail "something was not on the host's screen"
+  rm "$D/code_now"
+  online_logs_ok Ada Bryn Cass Dee Eli
+  stop_client "$A"
+}
+
+stage_host-quits() {
+  local A B G
+  # As the player would: stopped in the window; hosted again from the title; the game quit.
+  start_lily
+  friend Ada --host-online --host-code-file="$D/code_now" --input-script="$ROOT/scripts/input/host_quits.txt"; A=$FRIEND_PID
+  wait_code "$D/code_now"; cp "$D/code_now" "$D/code1"
+  friend Bryn --join-code-file="$D/code1" --bot --route=; B=$FRIEND_PID
+  wait_log "$D/Ada.log" "\[input\] stopped" || fail "the host did not stop hosting: $(grep "never came" "$D/Ada.log")"
+  closed() { wait_log "$D/$1.log" "\[game\] Ada has closed the world. You play on alone\. .* -> Join again" "$2"; }
+  closed Bryn 50 || fail "stopped: the guest was not told"
+  wait_log "$D/Bryn.log" "\[status\] .* online=false" || fail "stopped: the guest does not play on"
+  stop_client "$B"
+  wait_code "$D/code_now" "$(cat "$D/code1")"; cp "$D/code_now" "$D/code2"
+  friend Bryn --join-code-file="$D/code2" --bot --route=; B=$FRIEND_PID
+  wait "$A"
+  grep -q "\[input\] quit" "$D/Ada.log" || fail "the host's script did not finish"
+  ! grep "never came\|nothing visible" "$D/Ada.log" || fail "something was not on the host's screen"
+  closed Bryn 25 || fail "quit: the guest was not told at once"
+  stop_client "$B"
+  # Killed: nobody says goodbye, so it takes Bryn's side half a minute.
+  friend Kim --host-online --host-code-file="$D/code3" --bot --route=; A=$FRIEND_PID
+  friend Bryn --join-code-file="$D/code3" --bot --route=; B=$FRIEND_PID
+  wait_log "$D/Bryn.log" "\[net\] zone welcome" || fail "Bryn did not get into the third world"
+  G=$(pgrep -P "$A"); kill -9 "$G"
+  wait_log "$D/Bryn.log" "\[online\] the host is silent: true" 60 || fail "killed: the silence was not told"
+  wait_log "$D/Bryn.log" "\[game\] Kim has closed the world. You play on alone" 300 || fail "killed: the guest was not told"
+  sleep 3
+  grep "\[status\]" "$D/Bryn.log" | tail -1 | grep -q "online=false" || fail "killed: the guest does not play on"
+  rm "$D/code_now"
+  online_logs_ok Ada Bryn
+}
+
+stage_relayed() {
+  local A
+  start_lily
+  settings_for on-Bryn '{"access":{"asked":true},"online":{"hide_address":true,"address_explained":true}}'
+  friend Ada --host-online --host-code-file="$D/code" --input-script="$(steps 'waitfor Friends can join with\nkey P\nwaitfor Friends join with\nkey Down\nkey Down\nwait 0.2\nkey Enter\nwaitfor Hosting online\nwaitfor relayed\nlog sees it\nwait 600\n')"; A=$FRIEND_PID
+  friend Bryn --join-code-file="$D/code" --input-script="$(steps 'waitfor , relayed\ncheck relayed\nlog sees it\nwait 600\n')"
+  wait_log "$D/Bryn.log" "\[input\] sees it" || fail "the guest does not see that it is relayed"
+  wait_log "$D/Ada.log" "\[input\] sees it" || fail "the host does not see that Bryn is relayed"
+  online_logs_ok Ada Bryn
+  stop_client "$A"
+}
+
+stage_lily-away() {
+  local A B
+  start_lily
+  friend Ada --host-online --host-code-file="$D/code" --input-script="$(steps 'waitfor Friends can join with\nkey P\nwaitfor Friends join with\nkey Down\nkey Down\nwait 0.2\nkey Enter\nwaitfor Hosting online\nwaitfor Bryn\nlog ready\nwaitfor Trying again...\nwait 0.3\ncheck away\nlog away\nwaitfor Friends can join with this code.\nlog back\nwait 600\n')"; A=$FRIEND_PID
+  friend Bryn --join-code-file="$D/code" --bot --route=; B=$FRIEND_PID
+  wait_log "$D/Ada.log" "\[input\] ready" || fail "Bryn is not in the window"
+  stop_lily
+  wait_log "$D/Ada.log" "\[input\] away" || fail "the host was not told"
+  sleep 5
+  start_lily
+  wait_log "$D/Ada.log" "\[input\] back" 500 || fail "the world did not come back online"
+  friend Cass --join-code-file="$D/code" --bot --route=
+  wait_log "$D/Cass.log" "\[net\] welcome: " || fail "the old code does not work again"
+  grep "\[status\]" "$D/Bryn.log" | tail -1 | grep -q "online=true" || fail "Bryn, connected directly, lost the world"
+  [ "$(grep -c "\[net\] welcome: " "$D/Bryn.log")" = 1 ] || fail "Bryn had to come in again"
+  ! grep "never came" "$D/Ada.log" || fail "something was not on the host's screen"
+  online_logs_ok Ada Bryn Cass
+  stop_client "$B"; stop_client "$A"
+}
+
+stage_lily-hangs() {
+  local A S T0
+  start_lily; stop_lily
+  # Something at its address takes the connection and says nothing, by TCP and by UDP.
+  python3 - "$((PORT + 3))" <<'PY' &
+import socket, sys, time
+port = int(sys.argv[1])
+t = socket.create_server(("127.0.0.1", port), backlog=64)
+u = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+u.bind(("127.0.0.1", port))
+time.sleep(300)
+PY
+  S=$!
+  friend Ada --host-online --bot --route=; A=$FRIEND_PID
+  wait_log "$D/Ada.log" "\[status\] t=[3-9].*online=true" || fail "the host does not play"
+  stop_client "$A"
+  friend Ada --host-online --input-script="$(steps 'waitfor Your world\nwait 1\nlog quits\nquit\n')"; A=$FRIEND_PID
+  wait_log "$D/Ada.log" "\[input\] quits" || fail "the host does not play the second time"
+  T0=$SECONDS
+  wait "$A"; local rc=$?
+  [ "$rc" = 0 ] || fail "quitting ended with $rc"
+  [ $((SECONDS - T0)) -le 10 ] || fail "quitting took $((SECONDS - T0)) s"
+  friend Bryn --join-code=7K3M-QX9D
+  wait_log "$D/Bryn.log" "\[ui\] connect screen: The online server can't be reached" 200 || fail "joining: no end to it"
+  kill "$S" 2>/dev/null
+  online_logs_ok Ada Bryn
+}
+
+stage_full-party() {
+  local A B G
+  start_lily
+  settings_for on-Ada '{"access":{"asked":true},"online":{"seats":2}}'
+  friend Ada --host-online --host-code-file="$D/code" --bot --route=; A=$FRIEND_PID
+  friend Bryn --join-code-file="$D/code" --bot --route=; B=$FRIEND_PID
+  friend Cass --join-code-file="$D/code" --bot --route=
+  wait_log "$D/Bryn.log" "\[net\] zone welcome" && wait_log "$D/Cass.log" "\[net\] zone welcome" || fail "the two did not get in"
+  G=$(pgrep -P "$B"); kill -9 "$G"; wait "$B" 2>/dev/null
+  mv "$D/Bryn.log" "$D/Bryn1.log"
+  friend Bryn --join-code-file="$D/code" --bot --route=
+  wait_log "$D/Bryn.log" "\[net\] welcome: " 60 || fail "Bryn did not get back in: $(grep "connect screen" "$D/Bryn.log")"
+  friend Dee --join-code-file="$D/code"
+  wait_log "$D/Dee.log" "\[ui\] connect screen: Ada's world is full" || fail "a stranger got in, or was not told"
+  online_logs_ok Ada Bryn Cass Dee
+  stop_client "$A"
 }
 
 stage_panic-kept() {

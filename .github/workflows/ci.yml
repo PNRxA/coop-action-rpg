@@ -123,7 +123,8 @@ jobs:
           restore-keys: godot-import-${{ env.GODOT_VERSION }}-
 
       - name: Build the extension and the server
-        run: cargo build -p coop-client -p coop-server
+        # (And an online server for the stages about hosting.)
+        run: cargo build -p coop-client -p coop-server && cargo build -p coop-client --example lily_server
 
       - name: Smoke stages
         env:

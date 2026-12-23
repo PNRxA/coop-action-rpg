@@ -97,8 +97,8 @@ pub fn stop_question(guests: &[String], kept: bool) -> String {
 /// Under *Remove NAME?*.
 pub fn remove_question(name: &str) -> String {
     format!(
-        "{name} plays on alone. With the code they can come back, unless you change it. Friends who \
-         are in play on either way, but whoever joins later needs the new code."
+        "{name} plays on alone. With the code they could come back: change it, and they can't. The \
+         friends who are in stay in either way."
     )
 }
 

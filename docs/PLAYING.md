@@ -25,11 +25,32 @@ game). The builds are not code-signed or notarised:
 
 ## Play with friends
 
+There are two ways.
+
+### With a code
+
+No server, no router settings. (Builds of the release page can do this; without an online server these entries aren't there.)
+
+1. One of you chooses **Play**, a character, **Play**, **Host online**. You are in your own world at once; a moment later the feed and the
+   last row of the **Party** window (P) say the code, like `7K3M-QX9D`. That row opens the hosting window: copy or hide the code, see who is in, remove somebody,
+   close the world to new guests, set how many friends may come (7 at first), stop hosting.
+2. The others choose **Join with code** and type or paste it. The host has to stay in the game: when they stop, everybody plays on alone where they are.
+3. Tomorrow it is the same world with a new code. Friends are recognised. What lies in its chest and market, and coins from sales, rest on the host's computer:
+   nothing is lost, but you reach it only while they host.
+
+**Who sees your IP address**: host and guests can see each other's, and the addresses in their home networks, because the computers talk to each other directly where they can. The game asks before the first time;
+**Settings -> Gameplay -> Hide my IP address** sends everything through the online server instead, which is slower. **Whoever has the code can come in**, so give it to friends
+only. *Remove and change the code* keeps somebody out.
+
+If the connection to the host is lost, you play on alone; the pause menu has *Join again* or *Reconnect*.
+
+### With a server's address
+
 1. One person runs the relay server (`coop-server`, port 7777; forward TCP 7777 on the router,
    or use a VPS, Docker or a TLS proxy; see [HOSTING.md](HOSTING.md)), or everyone uses a server
    someone already hosts.
-2. Everyone goes to title screen, **Play**, picks or creates a character, **Play**, then types
-   the same server address and world code and presses **Join world**. **Host new world** makes
+2. Everyone goes to title screen, **Play**, picks or creates a character, **Play**, **Join by server
+   address**, then types the same server address and world code and presses **Join world**. **New world here** makes
    up a code to share. Addresses look like `ws://203.0.113.7:7777` (a plain server) or
    `wss://relay.example.com` (behind TLS); a bare `host:port` means `ws://host:port`.
 3. Players can join and leave at any time; the world code is just a name you agree on. The last
@@ -73,17 +94,17 @@ never fights and nothing can hurt it. More: [COMPANIONS.md](COMPANIONS.md).
   by chance, so pressing on makes somebody of your own; type over the name, or roll again with
   *Another name* and *Another look* (*Randomise* on the look's page). Nothing is saved before *Done*;
   Esc / B goes back a step.
-- **Play menu**: Solo; Host a new world (picks a shareable code); Join a world by code and
-  server address.
+- **Play menu**: Solo; with friends: Host online, Join with code, Join by server address
+  ([above](#play-with-friends)).
 - **Connecting**: the game starts once the server has answered (at most 10 s; Cancel, Esc or B
-  gives up). If it can't be joined you are back at the play menu, told why, with the address and code
+  gives up). If it can't be joined you are back where you typed the address or code, told why, with both
   as you typed them and *Play solo instead* below. A connection lost while playing never stops
   the game: it goes on solo, and the pause menu has *Reconnect*.
 - **Pause menu** (Esc / Start in game): resume, party and world (co-op), character, settings, **Help**,
   **I'm stuck**, return to title, quit. Menus pause the game only in solo; in co-op the world keeps
   running. *I'm stuck* takes you back to your last rest point (home to Lanternrest if you have none
   or stand at it); it costs nothing and heals nothing, and waits until a fight is over.
-- **Help**: how to play, by topic (basics, growing, world, together, style), and the controls
+- **Help**: how to play, by topic (basics, growing, world, together, style, with friends), and the controls
   for the device you are using, with your current bindings.
 - **Hints**: the first time something new matters (a skill point to spend, a resource node, a
   relic, a waypoint, foes that stay down, the mirror, the Sounding, the Trial Gate,
@@ -114,7 +135,7 @@ kept and revert after 10 s). **Graphics**: Low / Medium / High presets, lighting
 parallax, ambient effects, rock detail. **Gameplay**: screen shake, hit-stop and flash
 intensity, damage numbers, chat bubbles, button prompt style, the quest tracker (Auto folds it
 to the next step after a while and hides it during boss fights, world events and windows;
-Always full; Off), first-time hints. **Access**: high contrast, larger text, status colours
+Always full; Off), first-time hints; for playing with friends, hiding your IP address and the online server. **Access**: high contrast, larger text, status colours
 (green / red or the colour-blind-safe blue / orange; states always carry a word or a sign too),
 sound captions, revive and fishing reel by holding or by tapping to toggle. **Controls**: stick
 dead zone, vibration and key / gamepad bindings ([CONTROLS.md](CONTROLS.md)). Every option:

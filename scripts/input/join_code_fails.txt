@@ -1,0 +1,49 @@
+# Smoke stage "join-code-fails": what is no code is said at once, an address is recognised, a code
+# nobody has comes back with a sentence and the code still there, and then solo.
+wait 1.5
+key Enter            # Play
+wait 0.7
+key Enter            # the character -> play menu
+wait 0.7
+key Down
+key Down
+key Enter            # Join with code
+waitfor Before you play with friends
+wait 0.3
+key Down             # Hide my IP address
+key Enter
+waitfor Codes look like
+wait 0.3
+type 7K3M
+key Enter
+waitfor That is too short for a code
+wait 0.3
+check code_short
+key BackSpace
+key BackSpace
+key BackSpace
+key BackSpace
+type play.example:7777
+waitfor That is a server address, not a code.
+wait 0.3
+check code_address
+clickon Join by this server address
+waitfor New world here
+wait 0.3
+focus                # the address
+key Escape
+wait 0.5
+focus                # Join by server address
+key Up
+key Enter            # Join with code: nothing is explained twice
+waitfor Codes look like
+wait 0.3
+type 7k3m qx9d
+key Enter
+waitfor No game with that code is online
+wait 0.5
+check code_unknown
+focus
+clickon Play solo instead
+wait 2
+quit

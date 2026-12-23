@@ -1,0 +1,37 @@
+# Smoke stage "online-unset": without an online server nothing of hosting and codes is there: not in
+# the play menu, the settings, or Help.
+wait 1.5
+key Enter            # Play
+wait 0.7
+key Enter            # the character -> play menu
+wait 0.7
+check play_plain
+clickon Host online
+clickon Join with code
+key Escape
+wait 0.5
+key Escape
+wait 0.7
+clickon Settings
+wait 0.7
+clickon Gameplay
+wait 0.6
+check settings_plain
+clickon Hide my IP address
+clickon Online server
+key Escape
+wait 0.7
+key Enter            # Play
+wait 0.7
+key Enter
+wait 0.7
+key Enter            # Solo
+wait 2.5
+key Escape
+wait 0.6
+clickon Help
+wait 0.6
+clickon With friends
+clickon Together
+wait 0.4
+quit

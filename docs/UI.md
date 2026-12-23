@@ -31,7 +31,7 @@ the room around the content; a test fails if the margins differ.
 | Prompt (`kit/prompt.png`) | `PromptPanel` via `glyphs::prompt_panel` | the backing of a prompt over the world ("[W] talk to ...", the gathering checks) |
 | Text field (`kit/edit*.png`) | `LineEdit` | server, world code, outfit code, chat, notes |
 | Slider (`kit/slider*.png`) | `HSlider` + `theme::show_focus` | settings: a small lantern on a groove that burns up to the value |
-| Check box (`kit/check_*.png`) | `CheckBox`, `CheckButton` | an empty pane, or one with a flame |
+| Check box (`kit/check_*.png`) | `CheckBox`, `CheckButton` | an empty pane, or one with a flame; in a window with empty boxes around it (`host_window.rs`), or it is as high as a button |
 | Scrollbar (`kit/scroll_*.png`) | `VScrollBar` / `HScrollBar` | every scroll container |
 | Focus ring (`kit/focus.png`) | `focus` of every button type, `FocusRing` | keyboard / gamepad focus: a ring 3 px *outside* the control with thick corners (inside it on list rows, which touch the clipped edge of their list) |
 | Tooltip (`tooltip.png`) | `TooltipPanel`, `TooltipLabel` | mouse tooltips |
@@ -149,6 +149,11 @@ A founder who typed a password for a world that has none gets a button "Set the 
 over the list (one row shorter then): Up from Close leads to it, once the list stands at its top.
 What was typed as the world (`code#password`) is shown only in its field; everything else, logs too,
 uses `Session::world_code`.
+
+**Host's window** (`nodes/game/host_window.rs`, words in `logic/online_page.rs`, [HOST_ONLINE.md](HOST_ONLINE.md)): from the last row of the Party
+window, where closing it leads back to. It looks four times a second: pings are written in place, anything else builds it anew with the same control in focus (each has a
+name, `Builder::keep`). A question takes the window's place, so the focus can't leave it. **Play menu** (`nodes/game/play_menu.rs`): a chooser with a page behind each way; a
+failure comes back to the page one set out from. Whatever holds a join code goes through `notices::keep_secret`, or `Hud::private_message`: no log may have it.
 
 ## Onboarding
 

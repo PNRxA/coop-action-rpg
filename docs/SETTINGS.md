@@ -66,6 +66,16 @@ options; presets do not touch it. Costs per preset: [PERFORMANCE.md](PERFORMANCE
 Screen shake, hit-stop, flashes, damage numbers, chat bubbles, button prompts, quest tracker,
 first-time hints (see [UI.md](UI.md)).
 
+**Playing with friends** (`online`, [HOST_ONLINE.md](HOST_ONLINE.md)):
+
+| Option | Values | Notes |
+| --- | --- | --- |
+| Hide my IP address (`hide_address`) | Off / On | Everything goes through the online server, when hosting and when joining with a code. Slower. Not there without an online server. |
+| Online server (`server`) | text | Empty: the one the build was given. `off`: none, then hosting online and joining with a code are not offered. `LILYPAD_SERVER` in the environment comes first. |
+
+In the host's window: friends at most (`seats`, 7, 1 to 31) and whether the code is shown (`hide_code`). Not options: `address_explained`, `goods_told`. The rows are on the
+Gameplay page and not in the table of the Access page, for they are not about access. Smoke stages `relayed`, `online-unset`.
+
 **Developer tools** (`dev.tools`, On / Off, default On): the developer menu (F1) and console (~),
 [DEVTOOLS.md](DEVTOOLS.md). Off: their keys do nothing, the pause menu has no entry for them and
 commands are refused. `--no-dev-tools` turns them off for one run whatever this says. Set with

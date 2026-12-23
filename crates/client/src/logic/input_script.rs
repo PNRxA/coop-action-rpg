@@ -30,6 +30,9 @@
 //! mousedown / mouseup     # press / release the left button at the cursor (then `mouse` drags)
 //! clickon Resume          # left click the middle of the visible button / control with
 //!                         # that text (logs what it hit, or that nothing matched)
+//! waitfor Bryn joined     # wait until something visible has that in its text (60 s at most,
+//!                         # then an error in the log, and on)
+//! typefile /tmp/code      # type what is in a file (a join code; it is not logged)
 //! wheel -1                # mouse wheel at the cursor (negative = up)
 //! check menu              # run the layout check (`nodes/ui_check.rs`) on what is on screen
 //! quit                  # end the game

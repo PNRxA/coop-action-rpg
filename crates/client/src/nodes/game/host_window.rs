@@ -10,9 +10,9 @@ use godot::classes::control::{FocusMode, LayoutPreset, SizeFlags};
 use godot::classes::scroll_container::ScrollMode;
 use godot::classes::{
     Button, CenterContainer, CheckBox, ColorRect, Control, DisplayServer, HBoxContainer, Label,
-    PanelContainer, ScrollContainer, VBoxContainer,
+    PanelContainer, ScrollContainer, StyleBoxEmpty, VBoxContainer,
 };
-use godot::global::HorizontalAlignment;
+use godot::global::{HorizontalAlignment, VerticalAlignment};
 use godot::prelude::*;
 
 use super::coop::hint_line;
@@ -464,6 +464,11 @@ impl Builder {
         let mut c = CheckBox::new_alloc();
         c.set_text(text);
         c.add_theme_font_size_override("font_size", ui::FONT);
+        // (A line of text, not a button on a lip.)
+        let bare = StyleBoxEmpty::new_gd();
+        for state in ["normal", "hover", "pressed", "hover_pressed", "disabled"] {
+            c.add_theme_stylebox_override(state, &bare);
+        }
         // (Before the signal: only a press is to do something.)
         c.set_pressed(on);
         ui::add_sounds(&c.clone().upcast());
@@ -599,6 +604,7 @@ fn guests(
         let mut name = ui::label(&r.name(), theme::FONT);
         // (A stranger's text, as long as they like.)
         name.set_clip_text(true);
+        name.set_vertical_alignment(VerticalAlignment::CENTER);
         name.set_h_size_flags(SizeFlags::EXPAND_FILL);
         name.set_custom_minimum_size(Vector2::new(0.0, ROW_H - 4.0));
         row.add_child(&name);

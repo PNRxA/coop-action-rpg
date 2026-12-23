@@ -58,12 +58,16 @@ wait 1.0
 clickon Done
 wait 0.8
 log at play menu
-key Down             # the server's address
+key Down
 wait 0.4
+key Enter            # Join by server address
+wait 0.8
 type my friend's
 wait 0.4
 key Enter            # join
 wait 2.0
+key Escape
+wait 0.8
 key Escape
 wait 0.8
 log at characters

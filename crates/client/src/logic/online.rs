@@ -393,6 +393,9 @@ impl Line {
             Line::Starting => "Going online...".into(),
             Line::Online if !open => "Nobody new comes in.".into(),
             Line::Online => "Friends can join with this code.".into(),
+            Line::Retrying(Trouble::Unreachable) => "The online server can't be reached. Trying \
+                                                     again... Friends who are in play on."
+                .into(),
             Line::Retrying(t) => {
                 format!("{} Trying again... Friends who are in play on.", t.text(""))
             }
