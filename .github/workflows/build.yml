@@ -42,10 +42,11 @@ permissions:
   contents: read
 
 concurrency:
-  # Publishing runs go one after the other, and nothing cancels them half-way (one waits; a
-  # third would take its place). Superseded pushes to main and trials may be cancelled.
-  group: build-${{ (inputs.publish || github.event_name == 'push' && startsWith(github.ref, 'refs/tags/')) && 'publish' || github.ref }}
-  cancel-in-progress: ${{ !(inputs.publish || github.event_name == 'push' && startsWith(github.ref, 'refs/tags/')) }}
+  # Runs started with `publish` go one after the other, a tag has a group of its own, and nothing
+  # cancels either half-way (the release job is never in two runs at once). Superseded pushes to
+  # main and trials may be cancelled.
+  group: build-${{ inputs.publish && 'publish' || github.ref }}
+  cancel-in-progress: ${{ !inputs.publish && !startsWith(github.ref, 'refs/tags/') }}
 
 env:
   CARGO_TERM_COLOR: always
@@ -356,6 +357,9 @@ jobs:
     if: needs.plan.outputs.publish == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    concurrency:
+      group: release
+      cancel-in-progress: false
     permissions:
       contents: write # to create the release and its tag
     steps:
