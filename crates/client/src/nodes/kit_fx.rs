@@ -323,6 +323,7 @@ impl INode2D for KitFx {
 
 #[cfg(test)]
 mod tests {
+    use crate::logic::kit::data::StatusKind;
     use super::{ART, art_of};
     use crate::logic::kit::data::AbilityKind;
     use crate::logic::kit::kit;
