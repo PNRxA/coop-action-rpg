@@ -22,7 +22,7 @@ use std::cell::RefCell;
 use godot::classes::{DisplayServer, Os};
 use godot::prelude::*;
 
-use coop_protocol::{EquipSlot, Rarity};
+use coop_protocol::{EquipSlot, Rarity, StoreState};
 
 use super::Game;
 use super::menus::{Focus, Tab};
@@ -47,6 +47,8 @@ pub(crate) struct Fake {
     pub companions: Option<Real>,
     /// A made-up world event tracker is on screen (the event tick leaves it alone).
     pub event: bool,
+    /// Menus and windows show what they have online.
+    pub online: bool,
 }
 
 /// The account's cosmetics and companions and the character's style.
@@ -104,6 +106,7 @@ fn close_all(g: &mut Game) {
     fake(|f| {
         f.party.clear();
         f.boss = None;
+        f.online = false;
     });
     g.dev_close();
     // (Closing a station saves the account: the real one.)
@@ -124,6 +127,7 @@ fn close_all(g: &mut Game) {
         if let Some(mut w) = s.coop.window.take() {
             w.root.queue_free();
         }
+        g.world_page_close(s);
         if fake(|f| std::mem::take(&mut f.event)) {
             Game::wev_tour_clear(s);
         }
@@ -363,12 +367,28 @@ fn only(steps: Vec<Step>, names: &str) -> Vec<Step> {
     steps.into_iter().filter(|s| keep.contains(&s.0)).collect()
 }
 
+fn world_page(g: &mut Game, state: StoreState, last: bool) {
+    close_all(g);
+    with_session(g, |g, s| g.world_page_tour(s, state, last));
+}
+
 fn steps() -> Vec<Step> {
     vec![
         // -- front end --------------------------------------------------------------------
         ("front_title", 40, |g| g.show_title()),
         ("front_characters", 30, |g| g.show_character_select()),
         ("front_play_menu", 30, |g| g.show_play_menu()),
+        // Refused by a server: why, under the longest thing one can have typed.
+        ("front_play_refused", 30, |g| {
+            let was = std::mem::replace(
+                &mut g.last_world,
+                "sunken-lantern-of-the-hollow-042#a password of some length".into(),
+            );
+            g.show_play_menu();
+            g.last_world = was;
+            g.fe_status(&crate::net::version_refusal(1, 2), true);
+            g.fe_focus_world();
+        }),
         ("front_creator", 40, |g| g.show_creator()),
         ("front_creator_weapon", 30, |g| {
             g.show_creator();
@@ -602,9 +622,26 @@ fn steps() -> Vec<Step> {
         }),
         ("map_party_full", 30, |g| {
             close_all(g);
+            fake(|f| f.online = true);
             with_session(g, |g, s| {
                 with_full_world(s, |s| g.party_window_open(s));
             });
+        }),
+        // The World page: a kept world with many players (its start, its end), one that isn't
+        // kept, and everything else a server may say.
+        ("world_kept", 90, |g| world_page(g, StoreState::Kept, false)),
+        ("world_kept_end", 90, |g| {
+            world_page(g, StoreState::Kept, true)
+        }),
+        ("world_not_kept", 30, |g| {
+            world_page(g, StoreState::Off, false)
+        }),
+        ("world_trouble", 30, |g| {
+            world_page(g, StoreState::Trouble, false)
+        }),
+        ("world_full", 30, |g| world_page(g, StoreState::Full, false)),
+        ("world_unreadable", 30, |g| {
+            world_page(g, StoreState::Unreadable, false)
         }),
         ("map_sounding_well", 30, |g| {
             close_all(g);
@@ -643,6 +680,12 @@ fn steps() -> Vec<Step> {
             g.open_pause();
         }),
         ("pause_settings", 30, |g| g.pause_settings()),
+        // The longer menu online (Party, World).
+        ("pause_menu_online", 30, |g| {
+            close_all(g);
+            fake(|f| f.online = true);
+            g.open_pause();
+        }),
         ("pause_help", 30, |g| {
             close_all(g);
             g.open_pause();

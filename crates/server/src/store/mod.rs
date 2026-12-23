@@ -135,8 +135,8 @@ pub fn unseal(zone: &str, props: &mut BTreeMap<String, u8>) {
     }
 }
 
-/// Whether a zone's state is kept at all: not a lodging (it is its owner's, `rooms/`, and named
-/// after a connection) nor a trial run (over when everyone has left).
+/// Whether a zone's state is kept at all: not a lodging (what is in it is its owner's, `rooms/`)
+/// nor a trial run (over when everyone has left).
 pub fn is_kept_zone(zone: &str) -> bool {
     !zone.is_empty() && !zone.starts_with("lodge-") && !zone.starts_with("trial-")
 }

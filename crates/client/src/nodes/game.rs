@@ -57,6 +57,7 @@ mod stuck;
 mod travel;
 mod trials;
 mod ui_tour;
+mod world_page;
 
 use std::collections::BTreeMap;
 use std::path::PathBuf;
@@ -86,6 +87,7 @@ use crate::logic::movement::MoveInput;
 use crate::logic::options::LaunchOptions;
 use crate::logic::paperdoll::{DYES, SKIN_TONES};
 use crate::logic::perf::{self, Sys};
+use crate::logic::world_page::code_of;
 use crate::net::{NetClient, NetEvent};
 
 const STATE_RATE: f32 = 1.0 / 20.0;
@@ -102,6 +104,9 @@ struct Session {
     net: Option<NetClient>,
     server_url: Option<String>,
     world_code: String,
+    /// What was typed to get here, with the password if there was one (`code#password`): for
+    /// joining again. Never shown or logged; that is `world_code`.
+    world_typed: String,
     my_id: Option<PlayerId>,
     authority: Option<PlayerId>,
     /// Emote wheel, bubbles, chat, profiles, inspect (see `game/social.rs`).
@@ -213,7 +218,8 @@ pub struct Game {
     /// Physics frame on which a screen closed on a key press (other screens ignore that press).
     keys_used_frame: u64,
     /// Why the last server refused us (shown on the connect screen once the session ended).
-    net_refusal: Option<String>,
+    /// `true`: over the password, so the world field is where to go on.
+    net_refusal: Option<(String, bool)>,
     /// This player's private key, once read (`game/custody.rs`), and what to say about it.
     player_key: Option<coop_protocol::PlayerKey>,
     store_note: Option<String>,
@@ -348,6 +354,10 @@ impl INode for Game {
     }
 
     fn exit_tree(&mut self) {
+        if let Some(mut s) = self.session.take() {
+            self.lodging_session_ends(&mut s);
+            self.session = Some(s);
+        }
         self.save_character();
         self.econ_flush();
         // Every background save is on disk before the game goes.
@@ -750,11 +760,14 @@ impl Game {
         } else {
             self.end_session(s);
             if let Some((url, world)) = self.reconnect.take() {
-                godot_print!("[net] reconnecting to {url} world '{world}'");
+                godot_print!("[net] reconnecting to {url} world '{}'", code_of(&world));
                 self.start_session(Some(url), world);
-            } else if let Some(text) = self.net_refusal.take() {
+            } else if let Some((text, password)) = self.net_refusal.take() {
                 self.show_play_menu();
                 self.fe_status(&text, true);
+                if password {
+                    self.fe_focus_world();
+                }
                 godot_print!("[ui] connect screen: {text}");
             } else {
                 self.show_menu();
@@ -1015,6 +1028,7 @@ impl Game {
         super::display::adopt_world(&mut world_root);
         let mut host = self.base().clone().upcast::<Node>();
         self.captions = Some(super::captions::Captions::new(&mut host));
+        let world_typed = world.clone();
         let (world, who) = if url.is_some() {
             self.store_identity(&world)
         } else {
@@ -1105,6 +1119,7 @@ impl Game {
             net,
             server_url: url,
             world_code,
+            world_typed,
             my_id: None,
             authority: None,
             social,
@@ -1210,6 +1225,7 @@ impl Game {
             c.free();
         }
         self.combat_end(&mut s);
+        self.lodging_session_ends(&mut s);
         self.dev_session_ended();
         self.close_menu();
         self.close_pause();
@@ -1260,7 +1276,7 @@ impl Game {
         let span = perf::span(Sys::Player);
 
         // 2. Input.
-        let coop_input = self.coop_input(s);
+        let coop_input = self.coop_input(s, dt);
         let zone_input = self.zone_input(s, dt);
         let prof_input = self.prof_input(s);
         let input = if self.menu_is_open()
@@ -1590,23 +1606,25 @@ impl Game {
             }
             ServerMsg::Rejected(reason) => {
                 godot_print!("[net] rejected: {reason:?}");
+                let password = matches!(reason, coop_protocol::RejectReason::Password { .. });
                 let text = match reason {
                     coop_protocol::RejectReason::VersionMismatch { server } => {
                         crate::net::version_refusal(server, PROTOCOL_VERSION)
                     }
                     coop_protocol::RejectReason::NotJoined => "The server refused the join".into(),
                     coop_protocol::RejectReason::Password { given: false } => {
-                        "This world has a password. Type it after its name: name#password".into()
+                        "This world has a password. Type it after the code: code#password".into()
                     }
                     coop_protocol::RejectReason::Password { given: true } => {
-                        "That isn't this world's password".into()
+                        "That isn't this world's password. It goes after the code: code#password"
+                            .into()
                     }
                 };
                 // Back to the connect screen with the reason (not a session that carries on
                 // offline under a "connection lost" toast: the server closes the socket next).
                 s.server_url = None;
                 s.net = None;
-                self.net_refusal = Some(text);
+                self.net_refusal = Some((text, password));
                 self.rpg.quit_requested = true;
             }
             ServerMsg::PlayerJoined(info) => {

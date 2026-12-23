@@ -1,0 +1,7 @@
+# Smoke stage "lodge-input": the hub door's list with the mouse.
+wait 4.0
+key W                # Up at the door
+wait 1.0
+clickon Visit Alpha's lodging (away)
+wait 4.0
+quit

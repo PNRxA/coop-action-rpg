@@ -5,8 +5,12 @@
 //!   are); the owner's client answers with the layout (`Layout`) or a refusal (the door is closed
 //!   or open to party members only), and the visitor travels in. Travelling to a player who is
 //!   in a lodging (Party window) knocks on arrival the same way.
-//! - **A room** is an instanced zone, `lodge-<owner id>`, built on demand from
-//!   `levels/lodgings/lodge.zone` ([`Game::lodging_ensure`]). Its furnishings are drawn from the
+//! - **Away**: a server that keeps the world has everybody's room (the owner's client gives it
+//!   with `KeepLodging`, `logic::lodging::keep`). Knocking on an absent player's door asks the
+//!   server (`KnockStored`), which applies the door setting; notes and admires wait in its
+//!   custody (`lodge/note`, `lodge/admire`) until the owner is back.
+//! - **A room** is an instanced zone named after its owner (`logic::lodging::Owner`), built on
+//!   demand from `levels/lodgings/lodge.zone` ([`Game::lodging_ensure`]). Its furnishings are drawn from the
 //!   layout: the owner's own save, or for a visitor the owner's last `Layout` (validated,
 //!   `logic::lodging::wire`). The owner is the authority: arrivals get the layout, every change
 //!   in edit mode goes to the room (at most every `wire::SEND_EVERY`). When the owner leaves or
@@ -19,7 +23,10 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use coop_protocol::{ClientMsg, GameEvent, LodgingLayout, LodgingMsg, PlayerId};
+use coop_protocol::{
+    ClientMsg, Delivery, GameEvent, LodgingLayout, LodgingMsg, Place, PlayerId, PublicId,
+    StoreAnswer, StoreOp, StoreRefusal, StoreState,
+};
 use godot::classes::control::{LayoutPreset, MouseFilter};
 use godot::classes::text_server::AutowrapMode;
 use godot::classes::{
@@ -31,7 +38,7 @@ use godot::prelude::*;
 use super::travel::{Arrival, MenuOpt};
 use super::{Game, Session};
 use crate::logic::lodging::catalog::{self, Func, MOODS, MUSIC, Mount, catalog};
-use crate::logic::lodging::{self as lg, guest, trophies, wire};
+use crate::logic::lodging::{self as lg, Owner, guest, trophies, visit, wire};
 use crate::logic::math::V2;
 use crate::nodes::appearance_rig::AppearanceRig;
 use crate::nodes::{audio, theme};
@@ -46,6 +53,11 @@ const BOARD_FEET: V2 = V2::new(112.0, FLOOR_Y);
 const PLAQUE_COLS: usize = 7;
 /// A knock not answered within this long gives up.
 const KNOCK_WAIT: f32 = 6.0;
+/// Notes and admires left for an absent owner, as parcels in the server's custody.
+const TAG_NOTE: &str = "lodge/note";
+const TAG_ADMIRE: &str = "lodge/admire";
+/// What visitors left is told in one line, once nothing more has come for this long.
+const NEWS_AFTER: f32 = 2.0;
 /// Rule-based furnishings are checked this often.
 const CLAIM_EVERY: f32 = 2.0;
 
@@ -67,6 +79,7 @@ pub(super) fn px_cell(p: V2) -> (i32, i32) {
 pub(super) enum LodgeAct {
     EnterMine,
     Visit(PlayerId, String),
+    VisitAway(PublicId, String),
     Decorate,
     Wall,
     Floor,
@@ -85,13 +98,29 @@ pub(super) enum LodgeAct {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) struct Here {
-    pub owner: u32,
+    pub owner: Owner,
     pub mine: bool,
 }
 
 struct Knock {
-    owner: PlayerId,
+    owner: Owner,
     name: String,
+    t: f32,
+}
+
+/// Whom we asked for the room we stand in.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Asked {
+    Nobody,
+    Server,
+    Owner(PlayerId),
+}
+
+/// What visitors left while we were away (told in one line).
+#[derive(Default)]
+struct News {
+    signed: Vec<String>,
+    admired: Vec<String>,
     t: f32,
 }
 
@@ -122,6 +151,7 @@ pub(super) struct Window {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum WinKind {
+    Doors,
     Vendor,
     Trophies,
     Book,
@@ -135,6 +165,8 @@ enum WinAct {
     ClearBook,
     Say(String),
     SendTyped,
+    Go(LodgeAct),
+    MoreDoors,
     Close,
     Info,
 }
@@ -148,21 +180,36 @@ pub(super) struct LodgingSession {
     /// Owner: the layout changed and the room hasn't been told yet.
     pub dirty: bool,
     send_t: f32,
-    /// The last layout heard from each owner (a knock's answer), by player id.
-    pub(super) heard: BTreeMap<u32, LodgingLayout>,
+    /// The last layout heard from each owner, or from the server for them (a knock's answer).
+    pub(super) heard: BTreeMap<Owner, LodgingLayout>,
+    /// Names of owners who are away.
+    names: BTreeMap<Owner, String>,
     knock: Option<Knock>,
+    asked: Asked,
+    /// The owner came back while we were in the room: they needn't let us in again.
+    let_in: bool,
+    /// We just came home: visitors who are in already get the room as it is now.
+    greet: bool,
+    /// Doors of absent players listed.
+    doors: usize,
+    /// When the server gets our room.
+    keeper: lg::keep::Keeper,
+    news: News,
     /// Players who shared a zone with us this session ("party only" doors).
     pub met: BTreeSet<PlayerId>,
     /// Visitors we let in by a knock (the arrival check doesn't refuse them).
     admitted: BTreeSet<PlayerId>,
     /// A layout waiting to be shown (applied once per tick: changes coalesce).
-    pending: Option<(PlayerId, LodgingLayout)>,
+    /// From the owner, or (`None`) from the server.
+    pending: Option<(Option<PlayerId>, LodgingLayout)>,
     /// The owner of the room we visit was seen gone (logged once).
     owner_gone: bool,
-    /// The name of the owner of the room we visit (to know them again after a reconnect,
-    /// which gives them a new player id and so a new room id).
+    /// The owner's last connection.
+    owner_id: Option<PlayerId>,
+    /// The name of the owner of the room we visit. One without an identity is known again by it
+    /// after a reconnect, which gives them a new room id.
     owner_name: Option<String>,
-    /// A returned owner (new id) we already knocked on to follow them to their room.
+    /// Such a returned owner we already knocked on to follow them to their room.
     followed: Option<PlayerId>,
     pub edit: Option<super::lodging_edit::Edit>,
     pub window: Option<Window>,
@@ -192,11 +239,19 @@ impl LodgingSession {
             dirty: false,
             send_t: 0.0,
             heard: BTreeMap::new(),
+            names: BTreeMap::new(),
             knock: None,
+            asked: Asked::Nobody,
+            let_in: false,
+            greet: false,
+            doors: visit::PAGE,
+            keeper: Default::default(),
+            news: News::default(),
             met: BTreeSet::new(),
             admitted: BTreeSet::new(),
             pending: None,
             owner_gone: false,
+            owner_id: None,
             owner_name: None,
             followed: None,
             edit: None,
@@ -305,6 +360,53 @@ fn name_of(s: &Session, id: PlayerId) -> String {
         .unwrap_or_else(|| s.remote_name(id))
 }
 
+/// Whose room player `id` lives in.
+fn owner_key(s: &Session, id: PlayerId) -> Owner {
+    let who = s.zone.party.get(&id).map_or(PublicId::NONE, |m| m.who);
+    Owner::new(id, who)
+}
+
+/// Our own.
+fn my_key(s: &Session) -> Owner {
+    Owner::new(s.my_id.unwrap_or(PlayerId(0)), s.store.who)
+}
+
+/// The owner's connection, if they are in the world. (One player can be here with two
+/// characters: then the one in our zone.)
+fn owner_online(s: &Session, owner: Owner) -> Option<PlayerId> {
+    let mut found = None;
+    for (id, m) in &s.zone.party {
+        if Some(*id) == s.my_id || Owner::new(*id, m.who) != owner {
+            continue;
+        }
+        if m.zone == s.zone.zone_id {
+            return Some(*id);
+        }
+        found = found.or(Some(*id));
+    }
+    found
+}
+
+/// The owner's name, here or away.
+pub(super) fn owner_name(s: &Session, owner: Owner) -> Option<String> {
+    s.my_id
+        .filter(|_| owner == my_key(s))
+        .or_else(|| owner_online(s, owner))
+        .and_then(|id| s.zone.party.get(&id))
+        .map(|m| m.name.clone())
+        .or_else(|| s.lodging.names.get(&owner).cloned())
+        .or_else(|| {
+            let known = &s.store.page.as_ref()?.players;
+            let p = known.iter().find(|p| Owner::Known(p.who) == owner)?;
+            Some(guest::sanitize_name(&p.name))
+        })
+}
+
+/// The server keeps rooms of this world (its disk may be in trouble: it still has them).
+fn rooms_kept(s: &Session) -> bool {
+    matches!(s.store.info.state, StoreState::Kept | StoreState::Trouble)
+}
+
 /// A stable hash of what a room shows (the smoke tests compare owner and visitors).
 pub(super) fn room_hash(r: &crate::logic::lodging::layout::Room) -> u64 {
     use std::hash::{Hash, Hasher};
@@ -325,11 +427,11 @@ impl Game {
         }
         if let Some(mut z) = build_zone(zone) {
             // Named after its owner (the zone banner, the party list).
-            let owner = lg::owner_of(zone).map(PlayerId);
-            let name = if owner == Some(s.my_id.unwrap_or(PlayerId(0))) {
+            let owner = lg::owner_of(zone);
+            let name = if owner == Some(my_key(s)) {
                 Some(self.character.name.clone())
             } else {
-                owner.and_then(|o| s.zone.party.get(&o).map(|m| m.name.clone()))
+                owner.and_then(|o| owner_name(s, o))
             };
             if let Some(n) = name {
                 z.name = format!("{n}'s Lodging");
@@ -341,9 +443,9 @@ impl Game {
         }
     }
 
-    /// My own lodging's zone id (solo: player 0).
+    /// My own lodging's zone id.
     pub(super) fn lodging_my_zone(s: &Session) -> String {
-        lg::zone_id(s.my_id.map_or(0, |p| p.0))
+        my_key(s).zone_id()
     }
 
     /// Entering any zone (before it is built): who owns the room, what it shows.
@@ -357,9 +459,11 @@ impl Game {
         s.lodging.owner_gone = false;
         s.lodging.away_t = 0.0;
         s.lodging.followed = None;
-        s.lodging.owner_name = lg::owner_of(zone)
-            .and_then(|o| s.zone.party.get(&PlayerId(o)))
-            .map(|m| m.name.clone());
+        s.lodging.asked = Asked::Nobody;
+        s.lodging.let_in = false;
+        s.lodging.pending = None;
+        s.lodging.owner_id = lg::owner_of(zone).and_then(|o| owner_online(s, o));
+        s.lodging.owner_name = lg::owner_of(zone).and_then(|o| owner_name(s, o));
         let Some(owner) = lg::owner_of(zone) else {
             if s.lodging.here.take().is_some() {
                 s.player.bind_mut().set_companion_hidden(false);
@@ -367,9 +471,9 @@ impl Game {
             s.lodging.shown = None;
             return;
         };
-        let me = s.my_id.map_or(0, |p| p.0);
-        let mine = owner == me;
+        let mine = owner == my_key(s);
         s.lodging.here = Some(Here { owner, mine });
+        s.lodging.greet = mine && s.net.is_some();
         if mine {
             self.lodging_refresh_own(s);
             if !self.character.lodging.visited {
@@ -385,12 +489,9 @@ impl Game {
                 .heard
                 .get(&owner)
                 .map(|l| wire::from_wire(l, catalog()));
-            // Knock on arrival (followed someone in, or a reconnect): the owner answers with
-            // the layout, or a refusal that sends us out.
-            s.send(ClientMsg::Event(GameEvent::Lodging {
-                to: Some(PlayerId(owner)),
-                msg: LodgingMsg::Knock,
-            }));
+            // Knock on arrival (followed someone in, or a reconnect): the answer is the layout,
+            // or a refusal that sends us out.
+            self.lodging_ask_for_room(s);
         }
         let (n, rev) = s
             .lodging
@@ -398,13 +499,69 @@ impl Game {
             .as_ref()
             .map_or((0, 0), |sh| (sh.room.items.len(), sh.rev));
         godot_print!(
-            "[lodge] entered {zone} (owner #{owner}{}, {n} pieces, rev {rev})",
+            "[lodge] entered {zone} (owner {}{}, {n} pieces, rev {rev})",
+            match (mine, s.lodging.owner_id) {
+                (true, _) => format!("#{}", s.my_id.map_or(0, |p| p.0)),
+                (_, Some(id)) => format!("#{}", id.0),
+                (_, None) => match owner {
+                    Owner::Conn(id) => format!("#{id}"),
+                    Owner::Known(_) => "away".to_owned(),
+                },
+            },
             if mine { ", mine" } else { "" }
         );
     }
 
+    /// Asks for the layout of the room we stand in: the owner if they are in the world, else the
+    /// server. Once each; again when the owner comes back (their live room takes over from the
+    /// kept one).
+    fn lodging_ask_for_room(&mut self, s: &mut Session) {
+        let Some(Here { owner, mine: false }) = s.lodging.here else {
+            return;
+        };
+        // (Who is in the world isn't known before the first roster.)
+        if s.my_id
+            .is_none_or(|me| !s.zone.party.contains_key(&me) || s.net.is_none())
+        {
+            return;
+        }
+        match (owner_online(s, owner), owner) {
+            (Some(id), _) if s.lodging.asked != Asked::Owner(id) => {
+                if s.lodging.asked != Asked::Nobody {
+                    s.lodging.let_in = s.lodging.shown.is_some();
+                    godot_print!(
+                        "[lodge] the owner {} is back as #{}: asking them for the room",
+                        name_of(s, id),
+                        id.0
+                    );
+                }
+                s.lodging.asked = Asked::Owner(id);
+                s.send(ClientMsg::Event(GameEvent::Lodging {
+                    to: Some(id),
+                    msg: LodgingMsg::Knock,
+                }));
+            }
+            (None, Owner::Known(who))
+                if rooms_kept(s)
+                    && s.lodging.asked != Asked::Server
+                    && (s.lodging.asked == Asked::Nobody || s.lodging.shown.is_none()) =>
+            {
+                s.lodging.asked = Asked::Server;
+                s.send(ClientMsg::KnockStored { owner: who });
+            }
+            _ => {}
+        }
+    }
+
     /// The owner's room as the save has it (trophies, companion), validated like any layout.
     pub(super) fn lodging_refresh_own(&mut self, s: &mut Session) {
+        self.lodging_tidy_own();
+        let layout = self.lodging_layout();
+        s.lodging.shown = Some(wire::from_wire(&layout, catalog()));
+    }
+
+    /// Takes out of the room what is no longer owned or no longer fits.
+    fn lodging_tidy_own(&mut self) {
         let cat = catalog();
         let c = &mut self.character;
         let owned = lg::LodgingSave {
@@ -418,8 +575,31 @@ impl Game {
         // (The account is loaded first: a stashed weapon on a rack must still count as owned.)
         let acct = self.account().clone();
         lg::prune_displays(&mut self.character, &acct);
-        let layout = self.lodging_layout();
-        s.lodging.shown = Some(wire::from_wire(&layout, cat));
+    }
+
+    /// Gives our room to the server for visitors while we are away, if it hasn't got it as it is.
+    fn lodging_keep(&mut self, s: &mut Session) {
+        if s.net.is_none() || s.store.who.is_none() || !s.store.info.works() {
+            return;
+        }
+        self.lodging_tidy_own();
+        let l = self.lodging_layout();
+        if !s.lodging.keeper.offer(&l) {
+            return;
+        }
+        godot_print!(
+            "[lodge] room given to the server: rev={} items={} door={} hash={:08x}",
+            l.rev,
+            l.items.len(),
+            l.door,
+            room_hash(&wire::from_wire(&l, catalog()).room)
+        );
+        s.send(ClientMsg::KeepLodging(l));
+    }
+
+    /// The session ends: what the server hasn't got yet goes out before we leave.
+    pub(super) fn lodging_session_ends(&mut self, s: &mut Session) {
+        self.lodging_keep(s);
     }
 
     /// The owner's layout for the wire.
@@ -763,6 +943,23 @@ impl Game {
                 godot_print!("[lodge] knock on {name}: no answer");
             }
         }
+        // (Not while a piece is in the hand.)
+        if s.lodging.edit.is_none()
+            && s.net.is_some()
+            && s.store.info.works()
+            && s.lodging.keeper.tick(dt)
+        {
+            self.lodging_keep(s);
+        }
+        s.lodging.news.t -= dt;
+        if s.lodging.news.t <= 0.0
+            && let News {
+                signed, admired, ..
+            } = std::mem::take(&mut s.lodging.news)
+            && let Some(line) = guest::away_news(&signed, &admired)
+        {
+            s.toast(line);
+        }
         self.lodging_test_tick(s, dt);
         let Some(here) = s.lodging.here else {
             self.lodging_window_keys(s);
@@ -773,6 +970,10 @@ impl Game {
         }
         if here.mine {
             s.lodging.send_t -= dt;
+            if s.lodging.greet && !s.zone.awaiting_welcome {
+                s.lodging.greet = false;
+                s.lodging.dirty |= !s.remotes.is_empty();
+            }
             if s.lodging.dirty && s.lodging.send_t <= 0.0 {
                 s.lodging.dirty = false;
                 s.lodging.send_t = wire::SEND_EVERY;
@@ -790,50 +991,55 @@ impl Game {
                 }));
             }
         } else {
+            self.lodging_ask_for_room(s);
             // The owner left the room (or the world): keep the last layout, read-only.
-            let present = s.remotes.contains_key(&PlayerId(here.owner));
+            let online = owner_online(s, here.owner);
+            let present = online.is_some_and(|id| s.remotes.contains_key(&id));
+            s.lodging.owner_id = online.or(s.lodging.owner_id);
             s.lodging.away_t = if present { 0.0 } else { s.lodging.away_t + dt };
             if s.lodging.away_t > 1.0 && !s.lodging.owner_gone {
                 s.lodging.owner_gone = true;
                 let rev = s.lodging.shown.as_ref().map_or(0, |sh| sh.rev);
-                let online = s.zone.party.contains_key(&PlayerId(here.owner));
                 godot_print!(
-                    "[lodge] the owner #{} is not in the room ({}): keeping layout rev={rev} hash={:08x}, read-only",
-                    here.owner,
-                    if online { "elsewhere" } else { "offline" },
+                    "[lodge] the owner {} is not in the room ({}): keeping layout rev={rev} hash={:08x}, read-only",
+                    match (s.lodging.owner_id, here.owner) {
+                        (Some(PlayerId(id)), _) | (None, Owner::Conn(id)) => format!("#{id}"),
+                        _ => self.lodging_owner_name(s),
+                    },
+                    if online.is_some() {
+                        "elsewhere"
+                    } else {
+                        "offline"
+                    },
                     s.lodging.hash
                 );
             } else if present && s.lodging.owner_gone {
                 s.lodging.owner_gone = false;
             }
-            if present && s.lodging.owner_name.is_none() {
-                s.lodging.owner_name = s
-                    .zone
-                    .party
-                    .get(&PlayerId(here.owner))
-                    .map(|m| m.name.clone());
+            if let Some(name) = owner_name(s, here.owner) {
+                s.lodging.owner_name = Some(name);
             }
-            // The owner dropped and came back: a reconnect is a new player id, and so a new
-            // room id. Knock on the returned owner (known by name) and follow them to it,
-            // instead of staying in a stale copy nobody can update.
+            // An owner without an identity dropped and came back: a reconnect is a new player
+            // id, and so a new room id. Knock on the returned owner (known by name) and follow
+            // them to it, instead of staying in a stale copy nobody can update.
             if s.lodging.owner_gone
-                && !s.zone.party.contains_key(&PlayerId(here.owner))
+                && online.is_none()
+                && let Owner::Conn(old) = here.owner
                 && let Some(name) = s.lodging.owner_name.clone()
                 && let Some(new_id) = s
                     .zone
                     .party
                     .iter()
-                    .find(|(id, m)| Some(**id) != s.my_id && id.0 != here.owner && m.name == name)
+                    .find(|(id, m)| Some(**id) != s.my_id && id.0 != old && m.name == name)
                     .map(|(id, _)| *id)
                 && s.lodging.followed != Some(new_id)
                 && s.lodging.knock.is_none()
             {
                 s.lodging.followed = Some(new_id);
                 godot_print!(
-                    "[lodge] the owner {name} is back as #{} (was #{}): following them to {}",
+                    "[lodge] the owner {name} is back as #{} (was #{old}): following them to {}",
                     new_id.0,
-                    here.owner,
-                    lg::zone_id(new_id.0)
+                    owner_key(s, new_id).zone_id()
                 );
                 self.lodging_knock(s, new_id, &name);
             }
@@ -863,7 +1069,9 @@ impl Game {
         });
         if here.mine {
             s.player.bind_mut().set_companion_hidden(napping);
-        } else if let Some(r) = s.remotes.get_mut(&PlayerId(here.owner)) {
+        } else if let Some(id) = owner_online(s, here.owner)
+            && let Some(r) = s.remotes.get_mut(&id)
+        {
             r.bind_mut().set_companion_hidden(napping);
         }
         self.lodging_edit_tick(s, dt);
@@ -1040,11 +1248,9 @@ impl Game {
     fn lodging_owner_name(&self, s: &Session) -> String {
         match s.lodging.here {
             Some(h) if h.mine => self.character.name.clone(),
-            Some(h) => s
-                .zone
-                .party
-                .get(&PlayerId(h.owner))
-                .map_or_else(|| "Someone".to_owned(), |m| m.name.clone()),
+            Some(h) => owner_name(s, h.owner)
+                .or_else(|| s.lodging.owner_name.clone())
+                .unwrap_or_else(|| "Someone".to_owned()),
             None => String::new(),
         }
     }
@@ -1064,27 +1270,92 @@ impl Game {
         }
     }
 
+    /// Whose lodging? Ours, those of the players who are here, and in a kept world those of the
+    /// players who are away.
     pub(super) fn lodging_door_menu(&mut self, s: &mut Session) {
-        let mut opts = vec![(
+        s.lodging.doors = visit::PAGE;
+        if s.net.is_some() && rooms_kept(s) {
+            s.send(ClientMsg::AskWorld);
+        }
+        let rows = self.lodging_door_rows(s);
+        self.lodging_window_open(s, WinKind::Doors, "Lodgings", rows, false);
+    }
+
+    fn lodging_door_rows(&self, s: &Session) -> Vec<(String, WinAct, String)> {
+        let go = |act| WinAct::Go(act);
+        let mut rows = vec![(
             "Enter your lodging".to_owned(),
-            MenuOpt::Lodge(LodgeAct::EnterMine),
+            go(LodgeAct::EnterMine),
+            String::new(),
         )];
+        let me = my_key(s);
+        let mut here = BTreeSet::new();
         for (id, m) in &s.zone.party {
-            if Some(*id) == s.my_id {
+            here.insert(m.who);
+            let owner = Owner::new(*id, m.who);
+            if Some(*id) == s.my_id || owner == me {
                 continue;
             }
-            let at_home = lg::owner_of(&m.zone) == Some(id.0);
-            opts.push((
+            let at_home = lg::owner_of(&m.zone) == Some(owner);
+            rows.push((
                 format!(
                     "Visit {}'s lodging{}",
                     m.name,
                     if at_home { " (home)" } else { "" }
                 ),
-                MenuOpt::Lodge(LodgeAct::Visit(*id, m.name.clone())),
+                go(LodgeAct::Visit(*id, m.name.clone())),
+                if at_home {
+                    "At home right now.".to_owned()
+                } else {
+                    "Out and about; they answer the door from wherever they are.".to_owned()
+                },
             ));
         }
-        opts.push(("Close".to_owned(), MenuOpt::Lodge(LodgeAct::Close)));
-        self.show_list_menu(s, "Lodgings", opts, 0);
+        if let Some(page) = s.store.page.as_ref().filter(|_| rooms_kept(s)) {
+            let (away, more) = visit::away(&page.players, &here, s.store.who, s.lodging.doors);
+            let today = super::econ::now_day();
+            for a in away {
+                rows.push((
+                    format!("Visit {}'s lodging (away)", a.name),
+                    go(LodgeAct::VisitAway(a.who, a.name)),
+                    format!(
+                        "Last here {}. A note you leave waits for them.",
+                        visit::last_here(today, a.last_seen)
+                    ),
+                ));
+            }
+            if more > 0 {
+                rows.push((
+                    format!("Show more ({more})"),
+                    WinAct::MoreDoors,
+                    String::new(),
+                ));
+            }
+        }
+        rows.push(("Close".to_owned(), WinAct::Close, String::new()));
+        rows
+    }
+
+    /// The server told who belongs to this world, or more is to be shown: into the open list.
+    /// What is chosen there stays chosen.
+    pub(super) fn lodging_page_arrived(&mut self, s: &mut Session) {
+        let rows = self.lodging_door_rows(s);
+        let Some(w) = s
+            .lodging
+            .window
+            .as_ref()
+            .filter(|w| w.kind == WinKind::Doors && w.rows != rows)
+        else {
+            return;
+        };
+        let chosen = w.rows.get(w.sel).map(|r| r.1.clone());
+        // (*Show more* turns into the first of what it showed.)
+        let sel = rows
+            .iter()
+            .position(|r| Some(&r.1) == chosen.as_ref() && r.1 != WinAct::MoreDoors)
+            .unwrap_or(w.sel)
+            .min(rows.len() - 1);
+        self.lodging_window_open_at(s, WinKind::Doors, "Lodgings", rows, false, sel);
     }
 
     pub(super) fn lodging_ledger_menu(&mut self, s: &mut Session, sel: usize) {
@@ -1188,6 +1459,7 @@ impl Game {
                 self.start_travel(s, &zone, Arrival::Spawn);
             }
             LodgeAct::Visit(id, name) => self.lodging_knock(s, id, &name),
+            LodgeAct::VisitAway(who, name) => self.lodging_knock_away(s, who, &name),
             LodgeAct::Decorate => self.lodging_open_edit(s),
             LodgeAct::Wall | LodgeAct::Floor | LodgeAct::Mood | LodgeAct::Door => {
                 let l = &mut self.character.lodging;
@@ -1303,6 +1575,7 @@ impl Game {
 
     pub(super) fn lodging_changed(&mut self, s: &mut Session) {
         self.character.lodging.touch();
+        s.lodging.keeper.changed();
         self.save_character_soon();
         if s.lodging.in_own() {
             self.lodging_refresh_own(s);
@@ -1405,7 +1678,7 @@ impl Game {
         s.toast(format!("Knocking on {name}'s door..."));
         audio::play(crate::logic::audio::ev::UI_CONFIRM);
         s.lodging.knock = Some(Knock {
-            owner,
+            owner: owner_key(s, owner),
             name: name.to_owned(),
             t: KNOCK_WAIT,
         });
@@ -1413,6 +1686,81 @@ impl Game {
             to: Some(owner),
             msg: LodgingMsg::Knock,
         }));
+    }
+
+    /// Knocks at the door of a player who is away: the server answers for them.
+    fn lodging_knock_away(&mut self, s: &mut Session, who: PublicId, name: &str) {
+        let owner = Owner::Known(who);
+        if let Some(id) = owner_online(s, owner) {
+            // (They came back while we were reading the list.)
+            return self.lodging_knock(s, id, name);
+        }
+        if s.net.is_none() {
+            s.toast("Play online to visit friends");
+            return;
+        }
+        godot_print!("[lodge] knocking on {name}'s door (away)");
+        s.toast(format!("Knocking on {name}'s door..."));
+        audio::play(crate::logic::audio::ev::UI_CONFIRM);
+        s.lodging.names.insert(owner, name.to_owned());
+        s.lodging.knock = Some(Knock {
+            owner,
+            name: name.to_owned(),
+            t: KNOCK_WAIT,
+        });
+        s.send(ClientMsg::KnockStored { owner: who });
+    }
+
+    /// The server's answer for an absent owner: their room as they left it (a stranger's client
+    /// made it: validated like one from a player), or why the door stays shut.
+    pub(super) fn lodging_on_stored(
+        &mut self,
+        s: &mut Session,
+        who: PublicId,
+        name: &str,
+        layout: Option<LodgingLayout>,
+        reason: u8,
+    ) {
+        let owner = Owner::Known(who);
+        let knocked = s.lodging.knock.as_ref().is_some_and(|k| k.owner == owner);
+        let inside = s.lodging.here.is_some_and(|h| !h.mine && h.owner == owner);
+        if !knocked && !inside {
+            godot_print!("[lodge] ignored a kept room nobody asked for");
+            return;
+        }
+        if !name.is_empty() {
+            s.lodging.names.insert(owner, guest::sanitize_name(name));
+        }
+        let name = owner_name(s, owner).unwrap_or_else(|| "Someone".to_owned());
+        // They came back meanwhile: they answer for themselves.
+        if let Some(id) = owner_online(s, owner) {
+            if knocked {
+                self.lodging_knock(s, id, &name);
+            }
+            return;
+        }
+        if knocked {
+            s.lodging.knock = None;
+        }
+        let Some(l) = layout else {
+            let why = lg::stored_refusal_text(reason);
+            godot_print!("[lodge] refused by {name} (away): {why}");
+            s.toast(format!("{name} is away: {why}"));
+            if inside {
+                self.lodging_leave(s);
+            }
+            return;
+        };
+        s.lodging.heard.insert(owner, l.clone());
+        if inside {
+            s.lodging.pending = Some((None, l));
+            return;
+        }
+        let zone = owner.zone_id();
+        godot_print!("[lodge] {name} is away, the door is open: travelling to {zone}");
+        audio::play(crate::logic::audio::ev::LODGE_DOOR);
+        self.lodging_ensure(s, &zone);
+        self.start_travel(s, &zone, Arrival::Spawn);
     }
 
     /// Someone (new) is in our zone: an owner at home sends them the room (or sends them out).
@@ -1487,8 +1835,9 @@ impl Game {
             }
             LodgingMsg::Layout(l) => {
                 // Only the room's owner speaks for it.
-                let ours = s.lodging.here.is_some_and(|h| !h.mine && h.owner == from.0);
-                let knocked = s.lodging.knock.as_ref().is_some_and(|k| k.owner == from);
+                let owner = owner_key(s, from);
+                let ours = s.lodging.here.is_some_and(|h| !h.mine && h.owner == owner);
+                let knocked = s.lodging.knock.as_ref().is_some_and(|k| k.owner == owner);
                 if !ours && !knocked {
                     godot_print!(
                         "[lodge] ignored a layout from #{} (not the room's owner)",
@@ -1497,8 +1846,8 @@ impl Game {
                     return;
                 }
                 if knocked && let Some(k) = s.lodging.knock.take() {
-                    let zone = lg::zone_id(from.0);
-                    s.lodging.heard.insert(from.0, l.clone());
+                    let zone = owner.zone_id();
+                    s.lodging.heard.insert(owner, l.clone());
                     godot_print!("[lodge] {} opened the door: travelling to {zone}", k.name);
                     audio::play(crate::logic::audio::ev::LODGE_DOOR);
                     if !ours {
@@ -1507,15 +1856,22 @@ impl Game {
                         return;
                     }
                 }
-                s.lodging.heard.insert(from.0, l.clone());
-                s.lodging.pending = Some((from, l));
+                s.lodging.heard.insert(owner, l.clone());
+                s.lodging.pending = Some((Some(from), l));
             }
             LodgingMsg::Refused { reason } => {
                 let name = name_of(s, from);
+                let owner = owner_key(s, from);
+                let inside = s.lodging.here.is_some_and(|h| !h.mine && h.owner == owner);
+                if inside && s.lodging.let_in {
+                    // We were let in before they came back: nobody is thrown out for that.
+                    godot_print!("[lodge] {name} is back; we stay with the room as it was");
+                    return;
+                }
                 godot_print!("[lodge] refused by {name}: {}", lg::refusal_text(reason));
                 s.toast(format!("{name}: {}", lg::refusal_text(reason)));
                 s.lodging.knock = None;
-                if s.lodging.here.is_some_and(|h| !h.mine && h.owner == from.0) {
+                if inside {
                     self.lodging_leave(s);
                 }
             }
@@ -1577,9 +1933,9 @@ impl Game {
     }
 
     /// A visitor shows the owner's (validated) layout.
-    fn lodging_show_layout(&mut self, s: &mut Session, from: PlayerId, l: LodgingLayout) {
-        let Some(here) = s.lodging.here else { return };
-        if here.mine || here.owner != from.0 {
+    /// (It was found to be this room's on arrival, and entering a room drops what was pending.)
+    fn lodging_show_layout(&mut self, s: &mut Session, from: Option<PlayerId>, l: LodgingLayout) {
+        if s.lodging.here.is_none_or(|h| h.mine) {
             return;
         }
         // (One sender's reliable messages arrive in order: the latest is the owner's newest.)
@@ -1588,8 +1944,8 @@ impl Game {
         s.lodging.shown = Some(shown);
         self.lodging_redraw(s);
         godot_print!(
-            "[lodge] layout from #{}: rev={rev} items={n} dropped={dropped} hash={:08x}",
-            from.0,
+            "[lodge] layout from {}: rev={rev} items={n} dropped={dropped} hash={:08x}",
+            from.map_or_else(|| "the server".to_owned(), |id| format!("#{}", id.0)),
             s.lodging.hash
         );
     }
@@ -1608,12 +1964,22 @@ impl Game {
             return;
         }
         godot_print!("[lodge] admiring {owner}'s room");
-        self.save_character_soon();
+        match owner_online(s, here.owner) {
+            Some(to) => {
+                self.save_character_soon();
+                s.send(ClientMsg::Event(GameEvent::Lodging {
+                    to: Some(to),
+                    msg: LodgingMsg::Admire { day },
+                }));
+            }
+            // (That we gave it is in the same save as the request.)
+            None if !self.lodging_leave_word(s, here.owner, TAG_ADMIRE, day.to_string()) => {
+                self.character.lodging.admire.take_back(&owner, day);
+                return;
+            }
+            None => {}
+        }
         audio::play(crate::logic::audio::ev::UI_CONFIRM);
-        s.send(ClientMsg::Event(GameEvent::Lodging {
-            to: Some(PlayerId(here.owner)),
-            msg: LodgingMsg::Admire { day },
-        }));
     }
 
     /// Sends a note to the owner of the room we're in.
@@ -1623,12 +1989,150 @@ impl Game {
             s.toast("Write something first");
             return;
         };
+        let Some(to) = owner_online(s, here.owner) else {
+            if !here.mine && self.lodging_leave_word(s, here.owner, TAG_NOTE, text.clone()) {
+                godot_print!("[lodge] signed the guest book (owner away): {text}");
+            }
+            return;
+        };
         godot_print!("[lodge] signed the guest book: {text}");
         s.send(ClientMsg::Event(GameEvent::Lodging {
-            to: Some(PlayerId(here.owner)),
+            to: Some(to),
             msg: LodgingMsg::Note { text },
         }));
         s.toast("You signed the guest book");
+    }
+
+    /// Leaves a note or an admire with the server for an owner who is away; the answer comes to
+    /// [`Self::lodging_answered`]. `false` (and told why): it can't be left.
+    fn lodging_leave_word(
+        &mut self,
+        s: &mut Session,
+        owner: Owner,
+        tag: &str,
+        note: String,
+    ) -> bool {
+        let name = self.lodging_owner_name(s);
+        let Owner::Known(who) = owner else {
+            s.toast(format!("{name} isn't here to see it"));
+            return false;
+        };
+        let op = StoreOp::Put {
+            to: Place::Player(who),
+            tag: tag.to_owned(),
+            note,
+        };
+        match self.store_ask(s, &[], 0, op) {
+            Ok(_) => true,
+            Err(e) => {
+                godot_print!("[lodge] nothing left for {name}: {e}");
+                s.toast(format!("{name} is away, and {e}"));
+                false
+            }
+        }
+    }
+
+    /// The server took (or refused) what we left for an absent owner.
+    pub(super) fn lodging_answered(
+        &mut self,
+        s: &mut Session,
+        to: &Place,
+        tag: &str,
+        note: &str,
+        a: &StoreAnswer,
+    ) {
+        let Place::Player(who) = to else { return };
+        let owner = Owner::Known(*who);
+        // (Asked again after a restart, the name may not be known.)
+        let name = owner_name(s, owner);
+        let shown = name.clone().unwrap_or_else(|| "Your host".to_owned());
+        let admire = tag == TAG_ADMIRE;
+        match a {
+            StoreAnswer::Done if admire => {
+                self.lodging_kinship_now(s);
+                godot_print!("[lodge] kinship for an admire (visitor, the owner is away)");
+                s.toast(format!(
+                    "{shown} will hear that you admired the room (Kinship)"
+                ));
+                self.save_character_soon();
+            }
+            StoreAnswer::Done => {
+                godot_print!("[lodge] the note waits for {shown}");
+                s.toast(format!(
+                    "You signed the guest book: {shown} will read it when they are back"
+                ));
+            }
+            StoreAnswer::Refused(why) => {
+                if admire
+                    && let Some(name) = &name
+                    && let Ok(day) = note.parse()
+                {
+                    self.character.lodging.admire.take_back(name, day);
+                    self.save_character_soon();
+                }
+                godot_print!("[lodge] {tag} for {shown} refused: {why:?}");
+                s.toast(match why {
+                    StoreRefusal::Full => {
+                        format!("{shown}'s letter box is full: leave it until they have been back")
+                    }
+                    _ => format!("Nothing can be left for {shown} here"),
+                });
+            }
+        }
+    }
+
+    /// What a visitor left while we were away. (Saved with whatever changes here, once.)
+    pub(super) fn lodging_received(&mut self, s: &mut Session, d: &Delivery) {
+        if d.from == s.store.who {
+            return;
+        }
+        let name = guest::sanitize_name(&d.from_name);
+        match d.tag.as_str() {
+            TAG_NOTE => {
+                let day = crate::logic::shop::day_number(d.at);
+                let book = &mut self.character.lodging.book;
+                match guest::sign(book, &name, &d.note, day) {
+                    Ok(()) => {
+                        let text = book.last().map_or("", |n| n.text.as_str());
+                        godot_print!("[lodge] note from {name}, left while we were away: {text}");
+                        s.lodging.news.signed.push(name);
+                    }
+                    Err(e) => godot_print!("[lodge] note from {name} not kept ({e:?})"),
+                }
+            }
+            TAG_ADMIRE => {
+                let day = guest::admire_day(&d.note, d.at);
+                let today = super::econ::now_day();
+                let me = self.character.name.clone();
+                let log = &mut self.character.lodging.admire;
+                let ok = log.receive_late(&me, &name, day, today);
+                godot_print!(
+                    "[lodge] admired by {name} while we were away{}",
+                    if ok {
+                        " (counted)"
+                    } else {
+                        " (not again that day)"
+                    }
+                );
+                if ok {
+                    self.lodging_kinship_now(s);
+                    godot_print!("[lodge] kinship for an admire (owner)");
+                    s.lodging.news.admired.push(name);
+                }
+            }
+            _ => return,
+        }
+        s.lodging.news.t = NEWS_AFTER;
+    }
+
+    /// The Kinship for an admire, into the character at once (it belongs into the save that
+    /// follows).
+    fn lodging_kinship_now(&mut self, s: &mut Session) {
+        use crate::logic::skills::{skills, xp};
+        let id = xp::ids::KINSHIP;
+        let level = self.character.skill_level(id);
+        let xp = xp::scaled(skills(), guest::ADMIRE_XP, level).round() as u32;
+        self.skills_grant(s, id, xp);
     }
 
     // -----------------------------------------------------------------------------------------
@@ -1643,6 +2147,20 @@ impl Game {
         rows: Vec<(String, WinAct, String)>,
         input: bool,
     ) {
+        self.lodging_window_open_at(s, kind, title, rows, input, 0);
+    }
+
+    /// The same with row `sel` chosen.
+    fn lodging_window_open_at(
+        &mut self,
+        s: &mut Session,
+        kind: WinKind,
+        title: &str,
+        rows: Vec<(String, WinAct, String)>,
+        input: bool,
+        sel: usize,
+    ) {
+        let again = s.lodging.window_kind() == Some(kind);
         s.lodging.close_window();
         let mut root = Control::new_alloc();
         root.set_anchors_preset(LayoutPreset::FULL_RECT);
@@ -1728,22 +2246,24 @@ impl Game {
                 e.clone().call_deferred("grab_focus", &[]);
             }
             None => {
-                if let Some(b) = buttons.first() {
+                if let Some(b) = buttons.get(sel) {
                     b.clone().call_deferred("grab_focus", &[]);
                 }
             }
         }
         if let Some(d) = &mut detail {
-            d.set_text(rows.first().map_or("", |r| r.2.as_str()));
+            d.set_text(rows.get(sel).map_or("", |r| r.2.as_str()));
         }
-        audio::play(crate::logic::audio::ev::INVENTORY_OPEN);
+        if !again {
+            audio::play(crate::logic::audio::ev::INVENTORY_OPEN);
+        }
         godot_print!("[lodge] window {kind:?} ({} rows)", rows.len());
         s.lodging.window = Some(Window {
             root,
             rows,
             buttons,
             detail,
-            sel: 0,
+            sel,
             kind,
             input: field,
         });
@@ -1788,6 +2308,21 @@ impl Game {
             self.lodging_window_act(&mut s, act);
         }
         self.session = Some(s);
+    }
+
+    /// Chooses the row of the open window that reads `label` (test hooks).
+    pub(super) fn lodging_window_choose(&mut self, s: &mut Session, label: &str) -> bool {
+        let act = s
+            .lodging
+            .window
+            .as_ref()
+            .and_then(|w| w.rows.iter().find(|r| r.0 == label))
+            .map(|r| r.1.clone());
+        let found = act.is_some();
+        if let Some(act) = act {
+            self.lodging_window_act(s, act);
+        }
+        found
     }
 
     fn lodging_window_act(&mut self, s: &mut Session, act: WinAct) {
@@ -1860,6 +2395,14 @@ impl Game {
                 s.lodging.close_window();
                 audio::play(crate::logic::audio::ev::INVENTORY_CLOSE);
             }
+            WinAct::Go(act) => {
+                s.lodging.close_window();
+                self.lodging_menu_pick(s, act);
+            }
+            WinAct::MoreDoors => {
+                s.lodging.doors += visit::PAGE;
+                self.lodging_page_arrived(s);
+            }
             WinAct::Info => {}
         }
     }
@@ -1883,6 +2426,25 @@ impl Game {
             if i.is_action_just_pressed("ui_accept") && enter {
                 self.lodging_window_act(s, WinAct::SendTyped);
             }
+            return;
+        }
+        // The keys that walk choose too, as in every other list (arrows and D-pad are the
+        // engine's own focus keys).
+        let pressed = |game: &str, engine: &str| {
+            i.is_action_just_pressed(game) && !i.is_action_just_pressed(engine)
+        };
+        let n = w.buttons.len();
+        let step = if pressed("move_down", "ui_down") {
+            1
+        } else if pressed("move_up", "ui_up") {
+            n - 1
+        } else {
+            0
+        };
+        if step > 0
+            && let Some(b) = w.buttons.get((w.sel + step) % n)
+        {
+            b.clone().call_deferred("grab_focus", &[]);
             return;
         }
         if (i.is_action_just_pressed("jump") || i.is_action_just_pressed("attack"))

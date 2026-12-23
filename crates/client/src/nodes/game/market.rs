@@ -1091,7 +1091,12 @@ impl Game {
         if t.t < 3.0 || ui.keeper != Keeper::Works {
             return;
         }
-        self.character.coins += std::mem::take(&mut t.coins);
+        let fill = std::mem::take(&mut t.coins);
+        if fill > 0 {
+            self.character.coins += fill;
+            self.save_character();
+            return;
+        }
         let busy = t.buy > 0
             || t.take > 0
             || t.collect

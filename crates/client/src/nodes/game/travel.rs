@@ -2892,8 +2892,8 @@ impl Game {
 /// A zone's name for lists (party rows, travel): a lodging is "<owner>'s Lodging".
 pub(super) fn zone_label(s: &Session, zone: &str) -> String {
     if let Some(o) = crate::logic::lodging::owner_of(zone) {
-        return match s.zone.party.get(&PlayerId(o)) {
-            Some(m) => format!("{}'s Lodging", m.name),
+        return match super::lodging::owner_name(s, o) {
+            Some(name) => format!("{name}'s Lodging"),
             None => "a Lodging".to_owned(),
         };
     }

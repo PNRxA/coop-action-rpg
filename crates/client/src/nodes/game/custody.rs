@@ -17,9 +17,10 @@ use coop_protocol::{
 use godot::prelude::*;
 
 use super::{Game, Session, now_secs};
-use crate::logic::custody::{self, AskError, Receive};
+use crate::logic::custody::{self, AskError, Fetch, Receive};
 use crate::logic::identity::{self, Found};
 use crate::logic::items::Item;
+use crate::logic::world_page;
 
 /// How often unanswered requests are sent again on a standing connection. (Normally the answer
 /// takes milliseconds; the server ignores what it already has.)
@@ -79,8 +80,8 @@ impl Game {
     /// Splits what was typed as the world into its code and a password (`code#password`), and
     /// says who we are there.
     pub(super) fn store_identity(&mut self, world: &str) -> (String, Identity) {
-        let (code, password) = world.split_once('#').unwrap_or((world, ""));
-        let code = coop_protocol::normalize_world_code(code);
+        let code = coop_protocol::normalize_world_code(world_page::code_of(world));
+        let password = world_page::password_of(world).unwrap_or_default();
         if self.character.coop.id == 0 {
             self.character.coop.id = identity::random_id();
             self.save_character();
@@ -88,7 +89,7 @@ impl Game {
         let who = Identity {
             key: self.player_key().map(|k| k.for_world(&code)),
             character: self.character.coop.id,
-            password: WorldPassword(password.trim().to_owned()),
+            password: WorldPassword(password.to_owned()),
         };
         (code, who)
     }
@@ -107,6 +108,10 @@ impl Game {
             ..Default::default()
         };
         if let Some(note) = self.store_note.take() {
+            s.toast(note);
+        }
+        // Not on every join: only when a server that keeps worlds doesn't keep this one.
+        if let Some(note) = world_page::on_joining(info.state) {
             s.toast(note);
         }
         let back = custody::abandon_lost(&mut self.character, &info, &s.world_code);
@@ -158,10 +163,18 @@ impl Game {
                     _ => {}
                 }
             }
+            ServerMsg::StoredLodging {
+                owner,
+                name,
+                layout,
+                reason,
+            } => self.lodging_on_stored(s, owner, &name, layout, reason),
             ServerMsg::ZoneMemo(m) if !s.zone.awaiting_welcome => Self::zone_memo_heard(s, m),
             ServerMsg::WorldPage(page) => {
                 self.market_on_page(&page.players);
                 s.store.page = Some(page);
+                self.lodging_page_arrived(s);
+                self.world_page_refresh(s);
             }
             msg
             @ (ServerMsg::Market(_) | ServerMsg::MarketNews(_) | ServerMsg::ChestLog { .. }) => {
@@ -282,38 +295,20 @@ impl Game {
     /// Fetches the parcels waiting for us, one after another.
     fn store_fetch(&mut self, s: &mut Session) {
         let me = Place::Player(s.store.who);
-        if s.store.who.is_none() || !s.store.info.works() || !s.store.waiting.is_empty() {
+        if s.store.who.is_none() || !s.store.info.works() {
             return;
         }
-        let asked = |held: u64, c: &crate::logic::character::Character| {
-            c.coop
-                .custody
-                .open
-                .iter()
-                .any(|o| matches!(o.req.op, StoreOp::Take { held: h, .. } if h == held))
+        let shelf = s.store.shelves.get(&me).map_or(&[][..], Vec::as_slice);
+        let behind = !s.store.waiting.is_empty();
+        let held = match custody::next_parcel(&self.character, shelf, behind) {
+            Fetch::Take(held) => held,
+            Fetch::NoRoom => return self.store_no_room(s),
+            Fetch::Nothing => {
+                s.store.told_no_room &= behind;
+                return;
+            }
         };
-        let Some(next) = s
-            .store
-            .shelves
-            .get(&me)
-            .and_then(|v| v.iter().find(|h| !asked(h.id, &self.character)))
-            .cloned()
-        else {
-            return;
-        };
-        let mut bag = self.character.bag.clone();
-        if custody::unpack(&next.goods)
-            .into_iter()
-            .any(|it| bag.add(it).is_err())
-        {
-            self.store_no_room(s);
-            return;
-        }
-        let op = StoreOp::Take {
-            from: me,
-            held: next.id,
-        };
-        if let Err(e) = self.store_ask(s, &[], 0, op) {
+        if let Err(e) = self.store_ask(s, &[], 0, StoreOp::Take { from: me, held }) {
             godot_print!("[store] can't fetch a parcel: {e}");
         }
     }
@@ -330,10 +325,7 @@ impl Game {
             for d in std::mem::take(&mut s.store.waiting) {
                 self.store_deliver(s, d);
             }
-            if s.store.waiting.is_empty() {
-                s.store.told_no_room = false;
-                self.store_fetch(s);
-            }
+            self.store_fetch(s);
         }
         if s.net.is_none() || self.character.coop.custody.open.is_empty() {
             s.store.again_t = AGAIN_SECS;
@@ -352,6 +344,9 @@ impl Game {
     fn store_answered(&mut self, s: &mut Session, op: &StoreOp, give: &Goods, a: &StoreAnswer) {
         self.market_answered(s, op, a);
         match (op, a) {
+            (StoreOp::Put { to, tag, note }, _) if tag.starts_with("lodge/") => {
+                self.lodging_answered(s, to, tag, note, a);
+            }
             (StoreOp::Trade { trade, peer, want }, _) => {
                 self.trade_answered(s, *trade, *peer, give, want, a);
             }
@@ -375,6 +370,13 @@ impl Game {
             // (The trade's own news says it all, if it was agreed in this session.)
             custody::TRADE_TAG if !self.trade_received(s, d) => {
                 format!("From your trade with {}", d.from_name)
+            }
+            tag if tag.starts_with("lodge/") => {
+                self.lodging_received(s, d);
+                if d.goods.is_empty() {
+                    return;
+                }
+                format!("From {}", d.from_name)
             }
             _ => return,
         };

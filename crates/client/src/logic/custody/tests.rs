@@ -749,6 +749,46 @@ fn goods_that_do_not_fit_are_never_dropped() {
     assert_eq!(c.bag.count_of(RED_TONIC), 3);
 }
 
+/// A note for the guest book reaches a player whose bag is full.
+#[test]
+fn a_parcel_without_goods_needs_no_room() {
+    let mut c = Character::new("Ann");
+    let parcel = |id, items: &[Item]| Held {
+        id,
+        goods: Goods {
+            items: items.iter().filter_map(pack).collect(),
+            coins: 0,
+        },
+        tag: "lodge/note".into(),
+        note: "hello".into(),
+        ..Default::default()
+    };
+    let shelf = [parcel(1, &[Item::new(RED_TONIC, 1)]), parcel(2, &[])];
+    c.bag = Default::default();
+    assert_eq!(next_parcel(&c, &shelf, false), Fetch::Take(1));
+    assert_eq!(next_parcel(&c, &shelf, true), Fetch::Take(2));
+    while c.bag.used() < c.bag.len() {
+        c.bag.add(Item::new(112, 1)).unwrap();
+    }
+    assert_eq!(next_parcel(&c, &shelf, false), Fetch::Take(2));
+    assert_eq!(next_parcel(&c, &shelf[..1], false), Fetch::NoRoom);
+    assert_eq!(next_parcel(&c, &[], true), Fetch::Nothing);
+    // On its way already: not twice.
+    let op = StoreOp::Take {
+        from: Place::Player(who(0).player),
+        held: 2,
+    };
+    ask(&mut c, &INFO, "w", 1, &[], 0, op, 0).unwrap();
+    assert_eq!(next_parcel(&c, &shelf, false), Fetch::NoRoom);
+    let d = Delivery {
+        id: 2,
+        note: "hello".into(),
+        ..Default::default()
+    };
+    assert_eq!(receive(&mut c, 7, &d), Receive::New(Vec::new()));
+    assert_eq!(receive(&mut c, 7, &d), Receive::Again);
+}
+
 #[test]
 fn a_world_that_is_gone_gives_open_requests_back() {
     let mut c = Character::new("Ann");

@@ -99,7 +99,7 @@ pub fn clean_own_name(raw: &str) -> Result<String, String> {
 }
 
 /// (year, month, day, hour, minute, second), UTC.
-fn civil(unix: u64) -> (i64, i64, i64, u64, u64, u64) {
+pub(crate) fn civil(unix: u64) -> (i64, i64, i64, u64, u64, u64) {
     let t = unix % 86_400;
     // Days since 0000-03-01, in 400-year eras.
     let z = (unix / 86_400) as i64 + 719_468;
