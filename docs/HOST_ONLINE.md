@@ -193,8 +193,9 @@ have today: nobody waits for the client's own goodbye. After `shut_down` a `Lily
 **Crash, kill, power cut**: the folder's lock is the system's and goes with the process. Items are safe, the last second or two of a fight is not. Guests notice after
 up to 30 s.
 
-**Threads**: ours one, Lilypad two, more only for a moment. The extension must not be unloaded while they run (`reloadable = true`): `exit_tree` waits, and hot reload while
-hosting is refused in the developer notes.
+**Threads**: ours one, Lilypad two, more only for a moment. The extension must not be unloaded while they run: the program would crash on quitting.
+`shut_down` does not promise that they are gone: while the Lilypad server hangs they can outlive it by some 3 s (0.1.2). So as soon as a `Lilypad` is made the library is kept loaded until the process ends (`dlopen` with
+`RTLD_NODELETE`, `GetModuleHandleEx` with `PIN` on Windows; one small `unsafe` function), rather than making the player wait. Hot reload while hosting is refused in the developer notes.
 
 ## Characters and worlds
 
@@ -215,7 +216,7 @@ hosting is refused in the developer notes.
 | --- | --- |
 | The Lilypad server's address | [below](#the-address-of-the-lilypad-server) |
 | Settings → Gameplay → *Hide my IP address* | Off. Lilypad's "relay only", for hosting and joining. "Slower. Otherwise the friends you play with can see your internet address and the addresses in your home network." It stands in Help too, and is shown with the choice before somebody hosts or joins by code for the first time |
-| Friends at most | 7 at first; the player can set more, in window D when nobody is in (`max_guests`) |
+| Friends at most | 7 at first; the player can set more, in window D when nobody is in. **Our server counts the seats**, by player key, and says "Ada's world is full." `max_guests` is 4 higher: a friend whose game crashed still has a dead tunnel for some 30 s, and must get back into a full party. The same character joining again closes its older connection, as today |
 | `play.address` | Never a `127.0.0.1` tunnel. The session gets a *target* (own world / address / code) in place of a URL, and every text, log and Reconnect goes by that |
 | Dedicated server | `--lilypad-server` / `LILYPAD_SERVER`, `--lilypad-identity` / `LILYPAD_IDENTITY` (default `lilypad.key` in the data folder, so the code stays). Off without an address. It opens a guest door beside the normal port, does not wait for it, and prints the code |
 
@@ -267,7 +268,7 @@ relayed ones are lost after 30 s, and nobody new gets in; when it is back the ol
   Somebody in between (three `Lilypad`s: host, one who joins and hosts it on, guest) gets nothing, and no new player either; after stopping and hosting again a guest with the new code is recognised. A silent connection does not hold up a stop. The tunnel's address is never saved nor logged.
 - **Unit**: address lookup (order, empty, `off`, nonsense), code or address, target → texts and Reconnect, states → words.
 - **Smoke** (two clients, `examples/lily_server.rs` on 127.0.0.1): `host-online` (code, join, fight together, both leave, same world again with a new code), `join-code-fails` (wrong code, full, other version,
-  no server), `remove-guest` (told why, place free again, chest untouched, key refused, new code works and the old one does not, the others play on; the same with a server that says it is 0.1.0), `host-quits` (clean and killed: the guest plays on, its open request survives), `relayed`, `lily-away` (server gone in mid-game and back), `online-unset` (no trace of it in the menus, `join-fails` still passes).
+  no server), `remove-guest` (told why, place free again, chest untouched, key refused, new code works and the old one does not, the others play on; the same with a server that says it is 0.1.0), `host-quits` (clean and killed: the guest plays on, its open request survives), `relayed`, `lily-away` (server gone in mid-game and back), `lily-hangs` (a server that takes connections and never answers, then quit: no crash, no wait), `full-party` (a guest is killed in a full party and gets back in at once), `online-unset` (no trace of it in the menus, `join-fails` still passes).
 - **Tour**: the new pages in every state, `ui-audit` in its six runs. `join_fails.txt` and `join_mute.txt` walk today's play menu and change with it.
 - By hand: two homes with different routers, one phone network; Windows firewall; a real pad.
 
