@@ -2692,6 +2692,11 @@ stage_weapon-gift() {
   grep -q "\[quest\] tutorial skipped" "$D/skip.log" || fail "the tutorial was not skipped"
   grep -q "^\[gift\] took Training Sling (136) in_hand=true" "$D/skip.log" || fail "a skipper got no sling with the mouse"
   gift_saved "$XDG_DATA_HOME" "characters_gift-skip/*" 136 136 || fail "the skipper's weapon is not saved"
+  # The same for the last of the rack's Magic section, below the fold.
+  sed 's/^clickon Training Sling/mouse 150 200\nwheel 12\nwait 0.4\nclickon Training Censer/; s/Training Sling/Training Censer/' "$I/gift_skip.txt" >"$D/gift_magic.txt"
+  gd --quit-after 6000 -- "${H[@]}" --profile=gift-magic --input-script="$D/gift_magic.txt" >"$D/magic.log" 2>&1
+  grep -q "^\[gift\] took Training Censer (146) in_hand=true" "$D/magic.log" || fail "no focus off the rack with the mouse"
+  gift_saved "$XDG_DATA_HOME" "characters_gift-magic/*" 146 146 || fail "the caster's weapon is not saved"
   # An old save from before the rack (and before quests), with a gamepad: its own weapon stays in hand.
   mkdir -p "$UD/characters_gift-old"
   cp "$ROOT/crates/client/tests/fixtures/saves/4d460b1/character.json" "$UD/characters_gift-old/golden-hand.json"
@@ -2700,7 +2705,7 @@ stage_weapon-gift() {
   grep -q "\[dialogue\] chose: About that training weapon" "$D/old.log" || fail "an old character was offered nothing"
   grep -q "^\[gift\] took Training Maul (113) in_hand=false" "$D/old.log" || fail "an old character got no maul with the gamepad, or lost the weapon in its hand"
   gift_saved "$XDG_DATA_HOME" "characters_gift-old/*" 113 102 || fail "the old character's weapon is not saved"
-  for L in keys again skip old; do no_errors "$D/$L.log" || fail "errors in $L"; done
+  for L in keys again skip magic old; do no_errors "$D/$L.log" || fail "errors in $L"; done
   # Two friends at Wick's: Ann takes hers, Bea's is still there afterwards.
   start_server
   local C=(--connect="$URL" --world=gift --zone=hub --quest-at=22,24 --quest-done=first_light) A B
