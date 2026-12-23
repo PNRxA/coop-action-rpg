@@ -931,6 +931,7 @@ impl Game {
             cam.snap(feet);
         }
 
+        self.music_new_zone(s);
         if announce && s.net.is_some() {
             godot_print!("[net] SetZone -> '{id}'");
             s.send(ClientMsg::SetZone {
