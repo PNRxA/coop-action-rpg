@@ -229,6 +229,7 @@ companion-pilot|180||the human-like pilot sweeps Rootwound with a fetcher out as
 kept-world|300|core|the server keeps the world: a lever pulled and foes felled are so after a polite restart, after a kill -9, and after everyone left; a rest while the zone is empty brings the foes back, for good
 kept-boss|240||the server killed in the middle of a boss fight: the next visitor finds the arena open and the boss whole, not a sealed door or a half-fought boss
 kept-off|120||--no-store: a world is gone when its last player leaves, as before
+kept-full-disk|180||a player whose request the server never took down comes back while the disk refuses: told so and promised nothing; when the disk takes writes again the client asks again by itself and it is carried out once
 old-client|60|core|a client of the version before (its Hello ends earlier) is told which side must update, and so is one of a version to come
 "
 STAGE_GROUPS="core nightly full export perf measure"
@@ -4584,6 +4585,40 @@ stage_market-crash() {
     grep -q '"coins": 80' "$XDG_DATA_HOME/godot/app_userdata/coop-action-rpg/characters_mx-s$n/"*.json || fail "$step: the seller does not have the 80 coins"
     start_server
   done
+}
+
+stage_kept-full-disk() {
+  start_server
+  local C=(--world=fd --zone=hub --bot --route= --invulnerable --name=Sela --profile=fd-s) A T
+  local W="$D/worlds/worlds/w-fd"
+  # The world as it was before she asked for anything...
+  gd --quit-after 400 -- --connect="$URL" "${C[@]}" >"$D/first.log" 2>&1
+  kill "$SERVER_PID"; wait "$SERVER_PID" 2>/dev/null
+  cp -a "$W" "$D/before"
+  # ... is what the server has when she comes back with her request open.
+  start_server
+  gd --quit-after 9000 -- --connect="$URL" "${C[@]}" --market-sell=964:5:80 --market-crash=asked >"$D/asked.log" 2>&1
+  grep -q "\[market\] test: crashing (asked)" "$D/asked.log" || fail "she asked for nothing"
+  kill -KILL "$SERVER_PID"; wait "$SERVER_PID" 2>/dev/null
+  rm -rf "$W"; mv "$D/before" "$W"
+  # (A folder where the new version would be written: every write of the world's file fails.)
+  mkdir "$W/core.json.tmp"
+  start_server
+  gd --quit-after 9000 -- --connect="$URL" "${C[@]}" >"$D/s.log" 2>&1 &
+  A=$!
+  wait_log "$D/s.log" "\[store\] Trouble" 300 || fail "she was not told of the disk"
+  # (Longer than it takes the server to try again.)
+  sleep 7
+  ! grep -q "\[store\] request" "$D/s.log" || fail "promised without a disk"
+  rmdir "$W/core.json.tmp"
+  wait_log "$D/s.log" "\[store\] request [0-9a-f]*: Done" 150 || fail "her request got no answer after the disk was back"
+  sed -n '/\[store\] Kept/,$p' "$D/s.log" | grep -q "asking again: 1 open" || echo "   (taken before the trouble showed)"
+  sleep 1
+  stop_client "$A"
+  kill "$SERVER_PID"; wait "$SERVER_PID" 2>/dev/null
+  T=$(market_total fd 964 fd-s) || fail "something is still open"
+  [ "$T" = "0 5" ] || fail "the save and the world do not add up: $T"
+  no_errors "$D/s.log" || fail "errors in the client"
 }
 
 # One player's turn at the market of stage market-crash ($C, $W): runs until the log says $3; with

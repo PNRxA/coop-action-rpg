@@ -225,6 +225,21 @@ fn time_left(secs: u64) -> String {
     }
 }
 
+/// "paid to Ada", beside a row's title: a long name is cut to what the title leaves room for.
+fn paid_to(by: &str, title: &str) -> String {
+    /// Letters a row holds, title and right side together.
+    const ROW: usize = 58;
+    let room = ROW.saturating_sub(title.chars().count() + "paid to ".len());
+    if by.chars().count() <= room {
+        format!("paid to {by}")
+    } else if room >= 4 {
+        let name: String = by.chars().take(room - 1).collect();
+        format!("paid to {name}~")
+    } else {
+        "paid".to_owned()
+    }
+}
+
 /// `daily 20812/0`: a slot in the log.
 fn slot_name(weekly: bool, when: u32, index: u8) -> String {
     let w = if weekly { "weekly" } else { "daily" };
@@ -805,7 +820,7 @@ impl Game {
             let (right, color) = match (r.done, &r.paid_by) {
                 (true, None) if r.owed => ("done, not paid".to_owned(), theme::good()),
                 (true, _) => ("done".to_owned(), theme::good()),
-                (_, Some(_)) => (format!("paid  {}/{}", r.progress, r.count), theme::dim()),
+                (_, Some(by)) => (paid_to(by, &r.title), theme::dim()),
                 _ => (format!("{}/{}", r.progress, r.count), theme::text()),
             };
             let key = Key::Challenge(r.weekly, r.when, r.index);
@@ -1263,9 +1278,13 @@ impl Game {
             let foes = self.chal.known.zones.iter().flat_map(|z| z.foes.keys());
             let kind = foes.max_by_key(|k| bounties::kind_plural(k).len());
             let kind = kind.cloned().unwrap_or_default();
-            let mat = crate::logic::items::ITEM_DB
-                .iter()
-                .filter(|d| d.kind == crate::logic::items::ItemKind::Material)
+            // (One that such a character is really paid, the longest name of them.)
+            let ruins = crate::logic::zone::Biome::Ruins.id();
+            let table = crate::logic::balance::balance().loot.biomes.get(ruins);
+            let mat = table
+                .into_iter()
+                .flat_map(|t| &t.table)
+                .filter_map(|(d, _)| item_def(*d))
                 .max_by_key(|d| d.name.len())
                 .map_or(crate::logic::items::COPPER_ORE, |d| d.id);
             let one = |index, goal: Goal, progress, with_friends| Challenge {
