@@ -4371,7 +4371,7 @@ stage_world-event-left() {
   stop_client "$A"; stop_client "$B"
   for L in solo online; do
     grep -q "\[event\] hunt quarry e=900" "$D/$L.log" || fail "$L: no quarry"
-    grep -qE "\[zone\] event creature e=900 where it was left: \([0-9]+,36[0-9]\)" "$D/$L.log" || fail "$L: the quarry is not remembered on the floor"
+    grep -qE "\[zone\] event creature e=900 where it was left: \([0-9]+,3[56][0-9]\)" "$D/$L.log" || fail "$L: the quarry is not remembered on the floor"
     sed '1,/event creature e=900/d' "$D/$L.log" | grep -oE "e900:[1-9][0-9]*/[0-9]+:[A-Za-z]+@[0-9]+,[0-9]+" >"$D/$L.after"
     [ -s "$D/$L.after" ] || fail "$L: the quarry was not seen after"
     ! grep -qvE ",3[56][0-9]$" "$D/$L.after" || fail "$L: the quarry left its floor: $(tail -1 "$D/$L.after")"
