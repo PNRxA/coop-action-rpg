@@ -223,7 +223,9 @@ What a new screen, sound or effect owes to players who use the Access page ([SET
    to see (a test fails without the row).
 6. A control that shows only a picture has a name for the voice (`speech::name`; the layout check reports
    `unnamed`), and a list with a cursor of its own says where it is (`speech::choice`).
-7. No hold without a tap in its place (`HoldMode`), no mashing.
+   A button that changes a value elsewhere says the value (`speech::value`); a screen built anew by itself calls
+   `speech::rebuilt`, so that the focus is not read again.
+7. No hold without a tap in its place (`HoldMode`), no mashing: large numbers have large steps.
 8. Actions, not buttons: prompts from `glyphs::prompt_row`, nothing fixed to a key or a pad button. In
    play ask `nodes::hands` (`just_pressed`, `pressed`, `list_step`, `back`), not `Input`: it knows the
    ability modifier, the taps and the one-handed layouts.
@@ -265,7 +267,7 @@ screens (door, cart, room, ledger, edit mode, trophies, guest book); the quest t
   The smoke stage `ui-audit` (group `core`) runs it headless with key and pad prompts, at 125 %
   and 150 %, with larger text, with larger text + 150 % + high contrast, with the largest text, with the plain typeface, with
   that and larger text, and with it, the largest text, 150 % and high contrast; it fails on any
-  issue. Result: 0 issues in each of the ten runs (139 screens each).
+  issue. Result: 0 issues in each of the ten runs (187 screens each).
 - Input scripts can run the check with `check <name>`; any shot flag (`--party-shots`,
   `--skills-shot`, ...) runs it on each capture with `--ui-check`.
 - `scripts/ui_contrast.py <dir>` (colours read from `theme.rs`) measures text contrast on captures (median and worst

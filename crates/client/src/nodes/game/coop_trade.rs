@@ -1122,7 +1122,8 @@ impl Game {
         match s.coop.trade.phase() {
             Some(Phase::Invited) => {
                 // (One button may do two of these things; the one that confirms menus says yes.)
-                if hands::back() && !ok {
+                // (Dash is also a direction of the menus on half a gamepad: here nothing moves.)
+                if (hands::back() || hands::just_pressed("dash")) && !ok {
                     self.trade_answer(s, false);
                 } else if hands::just_pressed("jump") || ok {
                     self.trade_answer(s, true);

@@ -111,8 +111,10 @@ The window (`nodes/game/trade_window.rs`) has your bag on the left, both offers 
 the details of the row in focus on the right, for their goods too: stats, the difference to what
 you wear, what it sells for. On **Ready** the details list all that changes hands. Pick a bag row
 to give it, again to take it back (up to 8 stacks). On the coins Left / Right give by 10, faster
-when held, by 100 with Ctrl / LT; the mouse holds `-10` / `+10`. Esc / B / Start cancels; Dash does
-not. **Ready** locks your offer. A change of the other side's offer withdraws your readiness, and
+when held; Confirm (or a click) on them changes the step (10, 100, 1000, 10000, 1), so that large sums
+need no holding; Ctrl / LT is ten times the step. The mouse has `-10` / `+10`. Esc / B / Start cancels;
+Dash does not. Read aloud says the invitation with its keys, what the other side offers once it has
+stood for 0.8 s, and that they are ready. **Ready** locks your offer. A change of the other side's offer withdraws your readiness, and
 Ready waits a second after one.
 
 A bag that changes under an offer (a pickup lands on an offered stack, coins are lost) is offered
@@ -402,7 +404,7 @@ in one zone.
   `world-event-solo` (each kind completed alone), `trade-crash` (no store), `trade-server` (a client dies
   before its half is sent, while it waits at the server, and with the goods just saved),
   `net-interest`, `coop-eight`,
-  `trade-music` (no note answers an invitation), `coop-input` (real keyboard, mouse and gamepad on the co-op screens), `coop-crowd`; plus the
+  `trade-music` (no note answers an invitation), `market-one-hand` (trade and market with one hand), `coop-input` (real keyboard, mouse and gamepad on the co-op screens), `coop-crowd`; plus the
   existing `boss-coop`, and for act 4 `boss3-coop` and `sounding-coop` (a third player drops
   into a running dive).
 - `--world-event=<kind>[@zone][:period[:duration]]` replaces the schedule (every client of a test

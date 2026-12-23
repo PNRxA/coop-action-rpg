@@ -126,6 +126,7 @@ market|240|core|the market on the server: the seller leaves, the server is kille
 market-crash|300||a client killed right after asking (putting up, buying, collecting) and right after a delivery was saved, and the server killed while they are away: after a restart exactly one owner and the price paid once
 chest|180||the friends' chest: put in, taken by a friend who joins later, a gift for somebody who is away, the log; a server without storage says so and takes nothing
 market-input|180||the market with real keys, a gamepad and the mouse: filters, buy, put up, another price, the chest
+market-one-hand|240||one hand on the keyboard or on either half of a gamepad puts something up at the market for twice its price; on the left half an invitation to trade is declined, the next accepted, coins given by taps, the window left
 coop-crowd|180||30 simulated players + 2 game clients in one zone: bandwidth per client and relay CPU; no errors
 gale-walk|240||route bot across the Banner Bridges into the Breathing Hall (wind moves it) and down the Cinder Lift's shaft into the Sighing Stair
 kind-galeshrike|120||solo bot fights galeshrikes (anti-air rakes)
@@ -4414,6 +4415,45 @@ stage_market-input() {
   ! grep "\[ui-check\]" "$L" | grep -v " 0 issue" || fail "layout issues"
   no_errors "$L" || fail "errors in the scripted client"
   no_errors "$D/mb.log" || fail "errors in Bea"
+}
+
+stage_market-one-hand() {
+  start_server
+  local C=(--connect="$URL" --invulnerable) h L K B
+  for h in left_keys right_keys left_pad right_pad; do
+    case "$h" in
+      left_keys) K=("Left hand (keys)" "key W" "key S" "key D" "key W" "key Space" "key E" "key Escape") ;;
+      right_keys) K=("Right hand (keys)" "key Up" "key Down" "key Right" "key Up" "key Enter" "key BracketRight" "key Backspace") ;;
+      left_pad) K=("Left half (gamepad)" "axis 1 -1.0 0.1" "axis 1 1.0 0.1" "axis 0 1.0 0.1" "axis 1 -1.0 0.1" "pad 9" "axis 4 1.0 0.1" "pad 4") ;;
+      right_pad) K=("Right half (gamepad)" "axis 3 -1.0 0.1" "axis 3 1.0 0.1" "axis 2 1.0 0.1" "axis 3 -1.0 0.1" "pad 0" "pad 10" "pad 1") ;;
+    esac
+    sed "s/@layout/${K[0]}/; s/^@open/${K[1]}/; s/^@down/${K[2]}/; s/^@right/${K[3]}/; s/^@up/${K[4]}/; s/^@ok/${K[5]}/; s/^@next/${K[6]}/; s/^@back/${K[7]}/" \
+      "$ROOT/scripts/input/one_hand_market.txt" >"$D/$h.txt"
+    settings_for "mo-$h" '{"access":{"asked":true}}'
+    L="$D/$h.log"
+    gd --quit-after 9000 -- "${C[@]}" --world="mo-$h" --zone=hub --quest-at="$(hub_at market)" --name=Pat --speech-log --input-script="$D/$h.txt" --profile="mo-$h" >"$L" 2>&1
+    grep -q "\[input\] done" "$L" || fail "$h: the script did not finish"
+    # 28 is the fair price of three tonics.
+    grep -q "\[speech\] value | 56 coins" "$L" || fail "$h: one press did not double the price"
+    grep -q "On offer now for 56 coins" "$L" || fail "$h: nothing was put up"
+    grep -q "\[ui\] station closed: Market" "$L" || fail "$h: no way out of the market"
+    ! grep "\[ui-check\]" "$L" | grep -v " 0 issue" || fail "$h: layout issues"
+    no_errors "$L" || fail "$h: errors in the run"
+  done
+  gd --quit-after 9000 -- "${C[@]}" --world=mo-t --zone=hub --name=Bravo --bot --route= --trade-test --profile=mo-b >"$D/bravo.log" 2>&1 &
+  B=$!
+  wait_log "$D/bravo.log" "zone welcome: zone=hub" || fail "Bravo did not get in"
+  L="$D/trade.log"
+  settings_for mo-t '{"access":{"asked":true}}'
+  gd --quit-after 9000 -- "${C[@]}" --world=mo-t --zone=hub --name=Pat --market-coins=5000 --speech-log --input-script="$ROOT/scripts/input/one_hand_trade.txt" --profile=mo-t >"$L" 2>&1
+  stop_client "$B"
+  grep -q "\[input\] done" "$L" || fail "the trade script did not finish"
+  sed -n '/\[input\] no$/,/\[input\] yes$/p' "$L" | grep -q "\[trade\] declined" || fail "Dash did not decline"
+  sed -n '/\[input\] yes$/,$p' "$L" | grep -q "\[trade\] accepted" || fail "Jump did not accept"
+  grep -q "\[speech\] value | steps of 100$" "$L" || fail "no larger step of the coins"
+  grep -q "\[speech\] value | Give 100 coins" "$L" || fail "one push did not add 100 coins"
+  sed -n '/\[input\] coins$/,$p' "$L" | grep -q "\[trade\] cancelled" || fail "no way out of the window"
+  no_errors "$L" || fail "errors in Pat"
 }
 
 # Where a thing of the hub's `place` lines stands, as --quest-at takes it.
