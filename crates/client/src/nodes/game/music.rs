@@ -642,7 +642,14 @@ impl Game {
 
     // -- network ------------------------------------------------------------------------------------------
 
-    pub(super) fn music_on_clock(&mut self, s: &mut Session, sent: f64, server_ms: u64) {
+    /// The server's answer, `waited` seconds after it came.
+    pub(super) fn music_on_clock(
+        &mut self,
+        s: &mut Session,
+        sent: f64,
+        server_ms: u64,
+        waited: f64,
+    ) {
         let now = now_secs();
         // (The first answers of a busy start can be far off: the clock settles on the best of them
         // before it is only eased, whoever plays already.)
@@ -650,7 +657,7 @@ impl Game {
         let music = &mut s.music;
         let known = music.clock.ready();
         let was = music.clock.local(server_ms as f64);
-        music.clock.answer(sent, now, server_ms, busy);
+        music.clock.answer(sent, now - waited, server_ms, busy);
         let by = if known {
             music.clock.local(server_ms as f64) - was
         } else {
