@@ -1770,6 +1770,21 @@ impl Game {
                     continue;
                 }
                 e.apply_state(now, st);
+                // The zone's own foes are back at their homes. An event's creature has none:
+                // what it was built with is any spawner's place, a ledge nobody can climb
+                // perhaps. It is where it was left.
+                if super::coop_event::is_pool(st.id) && e.alive() {
+                    let at = V2::from_arr(st.pos);
+                    if at.x.is_finite() && at.y.is_finite() {
+                        e.stand_at(at);
+                        godot_print!(
+                            "[zone] event creature e={} where it was left: ({:.0},{:.0})",
+                            st.id.0,
+                            at.x,
+                            at.y
+                        );
+                    }
+                }
                 if e.brain().rest_pending() {
                     e.return_now();
                     back += 1;

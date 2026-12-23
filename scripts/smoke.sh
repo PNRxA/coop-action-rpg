@@ -112,6 +112,7 @@ coop-party|150|core|two clients: every ping kind both ways, a late joiner sees a
 coop-travel|150||travel to player: party window, channel, lands next to an ally in another zone
 world-event|420||vigil to its goal: 3 clients (late joiners), one restarts mid-event (resumes, paid once), one after it was paid (not again)
 world-event-hunt|780||elite hunt to its goal: the quarry roams, 2 clients + a late joiner, the authority quits mid-hunt
+world-event-left|120||the hunters leave the zone and come back, solo and online: the quarry is where it was left on the event's floor, not on a ledge
 world-event-rush|300||glowfall to its goal: gatherers on 2 clients + a late joiner, points relayed to the authority
 world-event-solo|240||each event kind completed solo (vigil, hunt, glowfall), paid once
 net-interest|240||interest management: a far client measures a fighter's motion at 5 Hz (no jumps), sees the zone right after teleporting to the fight, takes over from it mid-fight, and a late joiner gets the whole zone
@@ -3469,6 +3470,28 @@ event_period() { # window lead
     [ $((at % p)) -le 10 ] && { echo "$p"; return; }
   done
   echo $(($1 + 10))
+}
+
+stage_world-event-left() {
+  # Out to town and back while the quarry stands: its zone comes back from memory (this game's own,
+  # then the relay's). It is on Rootwound's floor (y 368) again, and at once.
+  local HOP="god; waitfor event 600; wait 3; tp hub; wait 2; tp rootwound; wait 5; echo done" L EV
+  EV="--world-event=hunt@rootwound:$(event_period 300 5):300"
+  start_server
+  gd -- --solo --zone=rootwound --bot --route= "$EV" --profile=el-a --console="$HOP" >"$D/solo.log" 2>&1 &
+  local A=$!
+  gd -- --connect="$URL" --world=left --zone=rootwound --bot --route= "$EV" --profile=el-b --name=Ada --console="waitfor welcome; $HOP" >"$D/online.log" 2>&1 &
+  local B=$!
+  for L in solo online; do wait_log "$D/$L.log" "\\[dev\\].*done" 600 || fail "$L: the script did not finish: $(tail -2 "$D/$L.log")"; done
+  stop_client "$A"; stop_client "$B"
+  for L in solo online; do
+    grep -q "\[event\] hunt quarry e=900" "$D/$L.log" || fail "$L: no quarry"
+    grep -qE "\[zone\] event creature e=900 where it was left: \([0-9]+,36[0-9]\)" "$D/$L.log" || fail "$L: the quarry is not remembered on the floor"
+    sed '1,/event creature e=900/d' "$D/$L.log" | grep -oE "e900:[1-9][0-9]*/[0-9]+:[A-Za-z]+@[0-9]+,[0-9]+" >"$D/$L.after"
+    [ -s "$D/$L.after" ] || fail "$L: the quarry was not seen after"
+    ! grep -qvE ",3[56][0-9]$" "$D/$L.after" || fail "$L: the quarry left its floor: $(tail -1 "$D/$L.after")"
+    no_errors "$D/$L.log" || fail "errors in $L"
+  done
 }
 
 stage_world-event-hunt() {

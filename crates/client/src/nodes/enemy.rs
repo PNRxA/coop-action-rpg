@@ -934,6 +934,13 @@ impl EnemyNode {
         base.set_velocity(Vector2::ZERO);
     }
 
+    /// Stands at `pos` from now on, as it is (a remembered place).
+    pub fn stand_at(&mut self, pos: V2) {
+        let mut base = self.base_mut();
+        base.set_global_position(gv(pos));
+        base.set_velocity(Vector2::ZERO);
+    }
+
     /// Authority: AI + physics.
     pub fn simulate(
         &mut self,

@@ -512,6 +512,8 @@ each zone, steps into each exit and checks it arrives in the named zone, standin
   after everyone has left and after a restart of the server ([WORLD_STORE.md](WORLD_STORE.md)). Gates
   and levers persist too (shared prop state, below); chests stay per player for the session. A boss
   everyone left in mid-fight is whole and at home again, its arena open.
+  The zone's own foes are back at their homes; a world event's creatures stand where they were left (their
+  built place can be a ledge nobody climbs). Smoke stage: `world-event-left`.
 - **Who comes back, and when.** Regular enemies have no timer: they stay dead until someone
   **rests** at a shrine or waypoint (dying, zone changes and empty zones don't count). A rest
   sends `GameEvent::WorldRested` to the whole world. The server forgets the snapshots of empty
