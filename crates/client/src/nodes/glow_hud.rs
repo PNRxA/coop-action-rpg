@@ -10,6 +10,8 @@ use super::theme;
 const POS: Vector2 = Vector2::new(6.0, 62.0);
 const UI_MANIFEST: &str = "res://assets/ui/ui.json";
 const GAP: f32 = 2.0;
+/// The tick at the gold band's beginning reaches this far to either side.
+const TICK: f32 = 2.0;
 
 #[derive(Debug, Clone, Copy, PartialEq, Default)]
 pub struct GlowView {
@@ -33,6 +35,8 @@ struct Sheet {
     rects: std::collections::HashMap<String, [f32; 4]>,
     /// The part of a cell that fills up.
     inner: [f32; 4],
+    /// Where the gold band is drawn, 0..1 of the inner part.
+    gold_band: [f32; 2],
     lights: Lights,
 }
 
@@ -86,7 +90,23 @@ impl IControl for GlowMeter {
         let Some(frame) = s.rects.get("frame").copied() else {
             return;
         };
-        piece(frame, 0.0, 0.0, frame[2]);
+        // The gold band is drawn from 60 % on; for someone who is bright sooner its beginning (the
+        // tick) moves left and the gold behind it is drawn on.
+        let gold = |k: f32| s.inner[0] + (k * s.inner[2]).round();
+        let (drawn, from) = (gold(s.gold_band[0]) - TICK, gold(v.from) - TICK);
+        let part = |x: f32, w: f32| [frame[0] + x, frame[1], w, frame[3]];
+        let shift = (drawn - from).clamp(0.0, drawn - 4.0);
+        if shift > 0.0 {
+            let after = drawn + 2.0 * TICK + 2.0;
+            piece(part(0.0, drawn - shift), 0.0, 0.0, frame[2]);
+            piece(part(drawn, after - drawn), drawn - shift, 0.0, frame[2]);
+            for i in 0..shift as u8 {
+                piece(part(after, 1.0), after - shift + f32::from(i), 0.0, 1.0);
+            }
+            piece(part(after, frame[2] - after), after, 0.0, frame[2]);
+        } else {
+            piece(frame, 0.0, 0.0, frame[2]);
+        }
         let fill = match (v.out, v.bright) {
             (true, _) => "fill_out",
             (_, true) => "fill_bright",

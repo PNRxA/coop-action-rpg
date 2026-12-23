@@ -437,6 +437,8 @@ pub struct Wisp {
     pub vel: V2,
     /// On its way back: straight to the lamp, through everything.
     pub home: bool,
+    /// On its way back it went through rock: it can only be let out anew from the lamp.
+    pub through: bool,
     pub age: f32,
     /// Foes it struck lately and can't strike yet: (id, seconds).
     tired: Vec<(u32, f32)>,
@@ -452,6 +454,7 @@ impl Wisp {
             pos,
             vel: dir.normalized() * (d.speed * tune.rate),
             home: false,
+            through: false,
             age: 0.0,
             tired: Vec::new(),
         }
@@ -498,6 +501,7 @@ impl Wisp {
             }
             self.vel = back.normalized() * (speed * HOME_SPEED);
             self.pos += self.vel * dt;
+            self.through |= solids.iter().any(|r| r.contains(self.pos));
             return true;
         }
         let mut want = aim.map(V2::normalized).or_else(|| {
@@ -531,6 +535,9 @@ impl Wisp {
                 turned(now, turn * side)
             };
             self.vel = dir * speed;
+        } else if self.vel != V2::ZERO {
+            // (A wall took some of its way, never of its speed for good.)
+            self.vel = self.vel.normalized() * speed;
         }
         // Walls turn it along themselves, one axis at a time.
         let hit = |p: V2| {
@@ -791,8 +798,9 @@ pub enum Lit {
 }
 
 impl Lit {
+    /// (The high half of the byte is how many lights the caster keeps, with a knot.)
     pub fn from_u8(v: u8) -> Self {
-        match v {
+        match v & 15 {
             1 => Lit::Smoulder,
             2 => Lit::Knot,
             3 => Lit::Turned,
@@ -1024,6 +1032,16 @@ mod tests {
             }
         }
         assert!((3..=10).contains(&near), "{near}");
+        // Turned loose between two walls it keeps its speed.
+        let walls = [
+            Rect::new(40.0, -50.0, 16.0, 100.0),
+            Rect::new(-56.0, -50.0, 16.0, 100.0),
+        ];
+        let mut loose = Wisp::new(V2::ZERO, V2::new(1.0, 0.0), &d, &tu);
+        for _ in 0..300 {
+            loose.step(None, V2::ZERO, &[], &walls, &d, &tu, DT);
+        }
+        assert!(loose.vel.length() >= d.speed * 0.45, "{:?}", loose.vel);
         w.home = true;
         assert!((0..120).any(|_| !w.step(None, V2::ZERO, &[], &wall, &d, &tu, DT)));
     }
