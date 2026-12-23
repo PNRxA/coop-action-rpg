@@ -255,7 +255,7 @@ adds the side zones).
 **The rule**: a stretch gets a shrine when it is more than about half as long again as the longest
 one that plays well without (Glimmerdeep Hall to the Geode Hollow, 206 tiles): **310 tiles**, or
 when it has more foes than the busiest of those (**14**, the Banner Bridges). The test fails past
-either. Mossgate Walk stays as it is: 145 tiles and 7 foes to the belfry's shrine. Put a shrine
+either. Mossgate Walk stays as it is: 152 tiles and 7 foes to the belfry's shrine. Put a shrine
 where no foe's aggro range reaches from its rounds (the test checks this too), on a ledge off the
 fight floor. `travel to ally` arrives there in a zone without a waypoint, and whoever falls comes
 back there, so mind on which side of a gate it stands (none of the four below shares its zone with
@@ -266,8 +266,8 @@ Wreckers' Row (130,31). Stretches under 100 tiles are left out:
 
 | Stretch | Before: tiles / foes | After: tiles / foes |
 | --- | --- | --- |
-| Lanternrest, Mott in the belfry and back | 132 / 2 | same |
-| Lanternrest to the Sunken Belfry | 145 / 7 | same |
+| Lanternrest, Mott in the belfry and back | 132 / 2 | 152 / 2 (a cellar under the belfry since) |
+| Lanternrest to the Sunken Belfry | 145 / 7 | 152 / 7 |
 | Glimmerdeep Hall, Sister Fen, Geode Hollow | 206 / 14 | same |
 | Cinderworks Gate, Slag Galleries (lever), Bellows Shaft, Ember Vault and back | 643 / 16 | 309 / 11 + 135 / 3 + 199 / 5 |
 | Cinderworks Gate, Slag Galleries, Bellows Shaft, Crucible Hall, Great Kiln | 452 / 19 | 222 / 7 + 230 / 12 |
@@ -316,43 +316,45 @@ boss), checks each place and prints the table below:
   they are back it has gone home and is whole.
 
 A new shelf must not become a short cut: the planner takes it, and the way then leads past the sleeper.
-A dead end does it (a wall behind, one way up), and steps on the side the ways don't come from.
+A dead end does it (a wall behind, one way up), and steps on the side the ways don't come from. Leave no
+plank over the fight floor (a leaper lands on it and stays there), and give a high shelf a step of one
+tile about three from its open end (room to land outside it), so that nobody is knocked off.
 `MINI_ZONE=<id> cargo test -p coop-client --lib dbg_ways -- --ignored --nocapture` draws a zone with its
 ways and says how far each level floor is from them.
 
 | Zone (level) | Mini-boss | Cell | Where | Level floor (tiles) | From the ways (px) |
 | --- | --- | --- | --- | --- | --- |
-| Mossgate Walk (3) | Old Tollbar | (5,11) | the old high road over the west end; up from the scaffold | 17 | 262 |
+| Mossgate Walk (3) | Old Tollbar | (5,11) | the old high road over the west end; up from the scaffold | 14 | 262 |
 | Rootwound Terrace (5) | Mother Tangle | (76,12) | behind the chest ledge | 16 | 140 |
-| Sunken Belfry (8) | The Cracked Bell | (25,53) | the cellar under the tower, off the shaft down | 14 | 87 |
+| Sunken Belfry (8) | The Cracked Bell | (25,53) | the cellar under the tower, off the shaft down | 14 | 120 |
 | Ivy Cistern (10) | Old Siphon | (28,31) | the sump under the gauge room | 20 | 190 |
 | Whisper Nook (11) | The Eavesdropper | (18,19) | a cellar under the nook | 20 | 108 |
 | Hollow Drop (14) | Wickweaver | (3,47) | a ledge half-way down, west | 14 | 128 |
 | Prism Chimney (18) | Sevenfold | (3,21) | the pocket under the top ledge, west | 15 | 107 |
-| Echoing Pools (22) | The Twice-Heard | (7,14) | the terrace over the pools, west | 19 | 134 |
+| Echoing Pools (22) | The Twice-Heard | (7,14) | the terrace over the pools, west | 15 | 134 |
 | Geode Hollow (24) | Clutchstone | (6,11) | a shelf under the roof, west | 18 | 154 |
 | Glimmerdeep Hall (26) | The Snuffer | (91,10) | the lamp loft over the east door | 14 | 86 |
-| Cinderworks Gate (32) | Foreman Grist | (51,8) | the catwalk under the roof | 16 | 86 |
-| Slag Galleries (34) | The Slagwife | (97,10) | the pouring shelf, top east | 16 | 104 |
+| Cinderworks Gate (32) | Foreman Grist | (51,8) | the catwalk under the roof | 18 | 86 |
+| Slag Galleries (34) | The Slagwife | (97,10) | the pouring shelf, top east | 14 | 104 |
 | Bellows Shaft (36) | Wheeze | (4,64) | a ledge beside the flue, west | 14 | 116 |
-| Crucible Hall (38) | Old Gantry | (94,12) | the crane shed, up the east wall | 18 | 246 |
+| Crucible Hall (38) | Old Gantry | (94,12) | the crane shed, up the east wall | 14 | 246 |
 | Ember Vault (38) | The Strongbox | (18,21) | the vault under the vault | 21 | 104 |
 | The Sighing Stair (44) | The Kite-Abbot | (40,12) | a cell in the cliff, east | 29 | 237 |
-| Windbreak Gallery (45) | The Weathercock | (88,10) | the high sill, east | 18 | 214 |
+| Windbreak Gallery (45) | The Weathercock | (88,10) | the high sill, east | 14 | 214 |
 | The Chime Spires (46) | Cantor Nine | (15,69) | the crypt under the spires | 22 | 94 |
-| Banner Bridges (47) | The Last Standard | (6,11) | the bridgehead, top west | 17 | 166 |
+| Banner Bridges (47) | The Last Standard | (6,11) | the bridgehead, top west | 14 | 166 |
 | The Breathing Hall (48) | The Held Breath | (82,13) | a shelf over the second room, east | 18 | 198 |
 | The Hushed Reliquary (49) | Saint Nobody | (41,13) | the niche behind the chest | 21 | 288 |
 | The Weeping Steps (51) | The Salt Widow | (51,40) | the dry cellar beside the drying loft's chest | 15 | 88 |
 | The Tidelocks (53) | Sluicejaw | (16,56) | the deep end of the lock basin | 23 | 88 |
-| Wreckers' Row (54) | The Figurehead | (6,12) | the cliff over the west shore | 16 | 86 |
+| Wreckers' Row (54) | The Figurehead | (6,12) | the cliff over the west shore | 14 | 86 |
 | The Pearl Cellar (55) | The Ferrymaster | (24,35) | the cellar itself | 36 | its own room |
 | The Bell Deeps (56) | Diver Nought | (99,12) | the diving-loft over the gallery | 16 | 86 |
-| The Loose Stair (59) | The Stairwright | (61,33) | a landing off the west cave | 19 | 262 |
-| Upside Row (61) | The Upstairs Neighbour | (126,13) | the attic at the end of the upper street | 19 | 361 |
+| The Loose Stair (59) | The Stairwright | (61,33) | a landing off the west cave | 15 | 262 |
+| Upside Row (61) | The Upstairs Neighbour | (126,13) | the attic at the end of the upper street | 15 | 361 |
 | The Slack Lines (62) | The Linewalker | (9,51) | the practice cellar, west | 26 | 351 |
 | The Assay (63) | The Assayer | (45,33) | the hall itself | 51 | its own room |
-| The Long Plumb (64) | Deadweight | (56,14) | the winding room off the first shaft | 23 | 325 |
+| The Long Plumb (64) | Deadweight | (56,14) | the winding room off the first shaft | 21 | 325 |
 
 (The Ferrymaster and the Assayer are the ordinary foes of rooms made for them.)
 
