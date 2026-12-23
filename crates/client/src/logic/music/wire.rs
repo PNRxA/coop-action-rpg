@@ -135,11 +135,20 @@ impl Outbox {
     }
 }
 
+/// A stroke waiting for its time.
+#[derive(Debug, Clone, Copy)]
+struct Due {
+    k: Stroke,
+    /// The instrument it was played on.
+    inst: u8,
+    /// Its time is of the shared clock (it was played to the beat).
+    shared: bool,
+}
+
 /// One other player's notes, waiting for their time.
 #[derive(Debug, Clone)]
 pub struct Inbox {
-    /// With the instrument each was played on.
-    due: Vec<(Stroke, u8)>,
+    due: Vec<Due>,
     /// Per note, how much later than played its last press sounds: its release keeps to that, also
     /// when the beat changed in between.
     after: Vec<(u8, f64)>,
@@ -182,7 +191,7 @@ impl Inbox {
         inst: u8,
         notes: &[MusicNote],
     ) {
-        if !clock.ready() && tempo_bpm(tempo).is_some() {
+        if !clock.trusted() && tempo_bpm(tempo).is_some() {
             if self.early.len() < EARLY {
                 let notes = notes.iter().take(MUSIC_MAX_NOTES).copied().collect();
                 self.early.push((at, tempo, inst, notes));
@@ -199,16 +208,16 @@ impl Inbox {
         let bar = tempo_bpm(tempo).map(|b| bar_ms(b) / 1000.0);
         // By the shared clock a bar later; if the clocks are worlds apart (not asked yet), as
         // without a beat.
-        let (sent, base, delay) =
+        let (shared, base, delay) =
             match bar.filter(|_| clock.ready() && (-0.1..5.0).contains(&transit)) {
-                Some(bar) => (sent, sent, bar),
+                Some(bar) => (true, sent, bar),
                 None => {
                     let a = match self.anchor.filter(|a| !pause && (transit - a).abs() < 2.0) {
                         Some(a) => a,
                         None => transit,
                     };
                     self.anchor = Some(a);
-                    (sent, sent + a, DELAY)
+                    (false, sent + a, DELAY)
                 }
             };
         for n in notes.iter().take(MUSIC_MAX_NOTES) {
@@ -240,25 +249,34 @@ impl Inbox {
             } else if self.due.len() >= 2 * QUEUE {
                 continue;
             }
-            let i = self.due.partition_point(|d| d.0.at <= at);
-            self.due.insert(i, (Stroke { at, note, on }, inst));
+            let i = self.due.partition_point(|d| d.k.at <= at);
+            let k = Stroke { at, note, on };
+            self.due.insert(i, Due { k, inst, shared });
         }
     }
 
     /// The clock is known: what waited for it gets its time (or is too late by now).
     pub fn settle(&mut self, now: f64, clock: &SharedClock) {
-        if clock.ready() {
+        if clock.trusted() {
             for (at, tempo, inst, notes) in std::mem::take(&mut self.early) {
                 self.hear(now, clock, at, tempo, inst, &notes);
             }
         }
     }
 
+    /// We know the shared clock better: what waits for a time of it moves by so much (seconds).
+    pub fn shift(&mut self, by: f64) {
+        for d in self.due.iter_mut().filter(|d| d.shared) {
+            d.k.at += by;
+        }
+        self.due.sort_by(|a, b| a.k.at.total_cmp(&b.k.at));
+    }
+
     /// What is due until `now` (seconds; ask for half a frame ahead, so notes start as close to
     /// their time as frames allow).
     pub fn take(&mut self, now: f64) -> Vec<(Stroke, u8)> {
-        let n = self.due.partition_point(|d| d.0.at <= now);
-        self.due.drain(..n).collect()
+        let n = self.due.partition_point(|d| d.k.at <= now);
+        self.due.drain(..n).map(|d| (d.k, d.inst)).collect()
     }
 
     /// Put away: nothing more of theirs is played, but what is on the way ends properly.
@@ -285,9 +303,7 @@ mod tests {
 
     /// A clock whose owner started `boot` seconds before the server's reference.
     fn clock(boot: f64, error_ms: f64) -> SharedClock {
-        let mut c = SharedClock::default();
-        c.answer(boot, boot, (SERVER + error_ms) as u64, false);
-        c
+        SharedClock::solo((SERVER + error_ms) as u64, boot)
     }
 
     /// Plays strokes through an outbox, a jittery ordered network and an inbox; returns, per

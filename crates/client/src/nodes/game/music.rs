@@ -31,9 +31,9 @@ const HALF_TICK: f64 = 1.0 / 120.0;
 /// Back to the resting pose after this long without a note (seconds).
 const REST: f64 = 0.7;
 /// The clock is asked this often until it is known well, then now and then.
-const ASK_FAST: f32 = 0.25;
-const ASK_SLOW: f32 = 8.0;
-const ASK_FIRST: u32 = 12;
+const ASK_FAST: f32 = 0.2;
+const ASK_SLOW: f32 = 5.0;
+const ASK_FIRST: u32 = 24;
 /// The game's own music stays back this long after the last note.
 const DUCK_SECS: f64 = 6.0;
 /// Notes that make a companion's day, and the same with another musician for Kinship.
@@ -644,9 +644,16 @@ impl Game {
         // (The first answers of a busy start can be far off: the clock settles on the best of them
         // before it is only eased, whoever plays already.)
         let busy = s.music.asked >= ASK_FIRST && now - s.music.heard < 2.0;
-        s.music.clock.answer(sent, now, server_ms, busy);
         let music = &mut s.music;
-        music.band.settle(now, &music.clock);
+        let known = music.clock.ready();
+        let was = music.clock.local(server_ms as f64);
+        music.clock.answer(sent, now, server_ms, busy);
+        let by = if known {
+            music.clock.local(server_ms as f64) - was
+        } else {
+            0.0
+        };
+        music.band.settle(now, &music.clock, by);
         s.music.asked += 1;
     }
 

@@ -55,9 +55,10 @@ impl Band {
         std::mem::take(&mut self.others).into_keys().collect()
     }
 
-    /// The server answered what time it is.
-    pub fn settle(&mut self, now: f64, clock: &SharedClock) {
+    /// The server answered what time it is; `by`: what waits moves by so much (seconds).
+    pub fn settle(&mut self, now: f64, clock: &SharedClock, by: f64) {
         for m in self.others.values_mut() {
+            m.inbox.shift(by);
             m.inbox.settle(now, clock);
         }
     }
@@ -194,8 +195,8 @@ mod tests {
                         band.tell(*who, m, true, t, &clock);
                     }
                     Clock => {
-                        clock.answer(t, t, (SERVER + t * 1000.0) as u64, false);
-                        band.settle(t, &clock);
+                        clock = SharedClock::solo((SERVER + t * 1000.0) as u64, t);
+                        band.settle(t, &clock, 0.0);
                     }
                 }
                 next += 1;
@@ -275,13 +276,27 @@ mod tests {
                 let t = f64::from(i) * 0.02;
                 told(note(CID, t, 3, i as u8), t + 0.01, &clock);
             }
-            clock.answer(
-                clock_at,
-                clock_at,
-                (SERVER + clock_at * 1000.0) as u64,
-                false,
-            );
-            b.settle(clock_at, &clock);
+            // The first answer is 90 ms off; nothing is played by it alone. The fifth finds the time
+            // for what is waiting already, too.
+            let server = |off: f64| (SERVER + clock_at * 1000.0 + off) as u64;
+            for (rtt, off) in [
+                (0.2, 90.0),
+                (0.15, 60.0),
+                (0.15, 60.0),
+                (0.1, 40.0),
+                (0.0, 0.0),
+            ] {
+                assert!(rtt != 0.2 || !clock.trusted());
+                let was = clock.local(SERVER);
+                let first = !clock.ready();
+                clock.answer(clock_at - rtt, clock_at, server(off - rtt * 500.0), false);
+                let by = if first {
+                    0.0
+                } else {
+                    clock.local(SERVER) - was
+                };
+                b.settle(clock_at, &clock, by);
+            }
             let due = b.others.get_mut(&CID).unwrap().inbox.take(99.0);
             assert_eq!(due.len(), 4, "clock at {clock_at}");
             for (i, (k, _)) in due.iter().enumerate() {
