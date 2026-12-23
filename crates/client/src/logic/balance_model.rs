@@ -793,7 +793,11 @@ fn tended(
                 _ => next < brink,
             };
             t.pressed = !held && wait <= 0.0 && s.ready() && cast;
-            held = if held { !s.charged(f) } else { t.pressed && special };
+            held = if held {
+                !s.charged(f)
+            } else {
+                t.pressed && special
+            };
             t.held = held;
         }
         let bright = f64::from(s.glow.damage_pct(&d.glow)) / 100.0;
@@ -828,12 +832,15 @@ fn tended(
             out.hits += 0.35 * lights.min(1.0);
         }
         if let Some((strength, gold)) = e.special {
-            let glow = 1.0 + if gold { f64::from(d.glow.bright_pct) / 100.0 } else { 0.0 };
+            let glow = 1.0
+                + if gold {
+                    f64::from(d.glow.bright_pct) / 100.0
+                } else {
+                    0.0
+                };
             let caught = match class {
                 WeaponClass::Wisplamp => play.catches,
-                WeaponClass::Spindle => {
-                    lights * play.catches * f64::from(pull_pct(1, 1)) / 100.0
-                }
+                WeaponClass::Spindle => lights * play.catches * f64::from(pull_pct(1, 1)) / 100.0,
                 _ => stacked(lights * play.catches / play.stands),
             };
             let burst = power * f64::from(strength) * glow * caught;

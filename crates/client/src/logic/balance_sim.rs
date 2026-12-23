@@ -1285,7 +1285,11 @@ fn focus_shares_on_paper() {
             let b = c.bonuses();
             let o = model::basic_in(&c, &b, model::Stance::Boss);
             let kit = model::abilities(&c, &b, &o) + o.dot;
-            eprintln!("{key} {class:?} {:.0} {kit:.0} {:?}", o.dps - o.dot, c.kit.relic_nums());
+            eprintln!(
+                "{key} {class:?} {:.0} {kit:.0} {:?}",
+                o.dps - o.dot,
+                c.kit.relic_nums()
+            );
         }
     }
 }

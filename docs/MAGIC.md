@@ -236,7 +236,7 @@ every attempt):
 | Soughmother (50) | 111 | 116 | 113 | 65 | 0.88 | 0.87 | 50 % |
 | Falselight (58) | 277 | 254 | 234 | 263 | 0.90 | 0.88 | 75 % |
 | Counterpoise (66) | 267 | 248 | 232 | 261 | 0.93 | 0.93 | 85 % |
-| Won (of 10) | 16 of 21 | 5 | 2 | 4 | | | |
+| Won (of 10) | 16 of 22 | 5 | 2 | 4 | | | |
 
 Families over the five bosses: 0.92, 0.94, 0.90 of melee. The censer is poor against the Soughmother: she flies, and
 coals burn on the ground.

@@ -78,7 +78,11 @@ impl Line {
     pub(super) fn towards(to: V2) -> Self {
         let lean = 0.38 * to.length();
         Line {
-            x: if to.x.abs() > lean { to.x.signum() } else { 0.0 },
+            x: if to.x.abs() > lean {
+                to.x.signum()
+            } else {
+                0.0
+            },
             up: to.y < -lean,
             down: to.y > lean,
             bounces: 0,
@@ -592,7 +596,13 @@ impl Pilot {
         };
     }
 
-    pub(super) fn cast_from_afar(&mut self, v: &View, t: &Foe, gap: f32, side: f32) -> Option<Keys> {
+    pub(super) fn cast_from_afar(
+        &mut self,
+        v: &View,
+        t: &Foe,
+        gap: f32,
+        side: f32,
+    ) -> Option<Keys> {
         let arms = v.arms.as_ref()?;
         let n = usize::from(v.abilities).min(3);
         let busy = v.ranged.as_ref().is_some_and(|w| w.draw.is_some()) || self.mage.busy();
@@ -886,7 +896,14 @@ impl Pilot {
     }
 
     /// No line: to a place that has one.
-    pub(super) fn seek(&mut self, v: &View, nav: &mut Nav, t: &Foe, mut k: Keys, rooted: bool) -> Keys {
+    pub(super) fn seek(
+        &mut self,
+        v: &View,
+        nav: &mut Nav,
+        t: &Foe,
+        mut k: Keys,
+        rooted: bool,
+    ) -> Keys {
         if rooted || !v.on_floor {
             return k;
         }

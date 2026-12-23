@@ -599,9 +599,7 @@ mod tests {
                     .collect();
                 let dir = match ranged::assist_in(&b.f, aim, fd.assist_deg, &targets, &walls) {
                     Some(a) => a.dir,
-                    None if aim.y.abs() < 0.1 => {
-                        ranged::turned(aim, -fd.loft_deg * aim.x.signum())
-                    }
+                    None if aim.y.abs() < 0.1 => ranged::turned(aim, -fd.loft_deg * aim.x.signum()),
                     None => aim,
                 };
                 b.f.vel = dir * fd.speed;
@@ -623,7 +621,10 @@ mod tests {
                         .iter()
                         .filter(|s| s.rect(r).intersects(&body(f)))
                         .count(),
-                    _ => wisp.iter().filter(|w| (w.pos - f.center).length() < r).count(),
+                    _ => wisp
+                        .iter()
+                        .filter(|w| (w.pos - f.center).length() < r)
+                        .count(),
                 };
                 let had: Vec<usize> = around.iter().map(lights).filter(|n| *n > 0).collect();
                 out.specials.push((t, glow, had.len(), had.iter().sum()));
