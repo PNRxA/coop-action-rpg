@@ -193,7 +193,7 @@ each; *lost*: not beaten within 300 s, falls off the shelf and fresh starts incl
 | 50 | The Salt Widow | 73, 76 | 102, 72 |
 | 50 | The Figurehead | 66, 77 | 63, 61 |
 | 50 | The Ferrymaster | 72 (1 fall), 51 (1 fall) | 45, 65 (1 fall) |
-| 50 | Sluicejaw | 110, 123, 85 (1 fall) | 68, 58 (1 fall) |
+| 50 | Sluicejaw | 110, 123, 85 (1 fall) | 68, 79 (2 falls), 62 (2 falls) |
 | 50 | Diver Nought | 84, 72 (1 fall) | 85, 90 |
 | 50 | The Stairwright | 88, 88 | 123, lost |
 | 50 | The Upstairs Neighbour | 47, 76 | 93, 98 |
@@ -203,8 +203,8 @@ each; *lost*: not beaten within 300 s, falls off the shelf and fresh starts incl
 
 Two players: Old Tollbar 39, Old Siphon 60, The Snuffer 108, Foreman Grist 62, Cantor Nine 44, The Salt Widow 58, Deadweight 40 s. Four: Old Tollbar 28, Foreman Grist 54, Cantor Nine 40, Deadweight 35 s.
 Sluicejaw is measured in real time (the tide goes by the wall clock). At high water it shoots straight up at whoever floats over it, so the tide never
-makes it ward itself or fall asleep; holding Down one sinks to it and stays on the bed, its gates shut but for the breath after a move. The first bow run is from before
-it lost 15 % of its health; in the second the bot got away from its place six times before it won.
+makes it ward itself or fall asleep; holding Down one sinks to it and stays on the bed, its gates shut but for the breath after a move. In two of the three
+runs with a bow the bot backed out through the spiked drain, and the fight began anew.
 Wheeze's wind sends a bow back down now and then.
 The focuses (six mini-bosses, one run each, 240 s): 16 of 18 won, in 40 to 127 s; the wisplamp lost to the Weathercock and the censer to Deadweight.
 
