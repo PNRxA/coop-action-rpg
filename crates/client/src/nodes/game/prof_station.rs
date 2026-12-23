@@ -336,10 +336,11 @@ impl Game {
         if !self.rpg.econ.readonly || r.out.dye.is_some() || r.out.cosmetic.is_some() {
             return self.with_account(f);
         }
-        let mut c = std::mem::take(&mut self.character);
-        let out = f(&mut c, self.account());
-        self.character = c;
-        Ok(out)
+        Ok(crate::logic::lend::lend(
+            self,
+            |g| &mut g.character,
+            |g, c| f(c, g.account()),
+        ))
     }
 
     /// Crafts recipe `i` up to `n` times with an optional focus hit; grants XP, runs the hooks.

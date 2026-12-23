@@ -46,6 +46,7 @@ pub mod inventory;
 pub mod items;
 pub mod kit;
 pub mod ledger;
+pub mod lend;
 pub mod level;
 pub mod lodging;
 pub mod loot;

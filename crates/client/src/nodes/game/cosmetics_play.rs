@@ -77,15 +77,19 @@ impl Game {
     /// Rule-based cosmetic unlocks (skills, bosses, quests, bounties, compendium), claimed with
     /// the compendium sync. Returns toast lines.
     pub(super) fn cosmetics_claim(&mut self) -> Vec<String> {
-        let c = std::mem::take(&mut self.character);
-        let got = cosmetic_catalog::claim_earned(self.account(), &c);
-        self.character = c;
+        let got = crate::logic::lend::lend(
+            self,
+            |g| &mut g.character,
+            |g, c| cosmetic_catalog::claim_earned(g.account(), c),
+        );
         if got.is_empty() {
             return Vec::new();
         }
-        let mut c = std::mem::take(&mut self.character);
-        self.account().sync_character(&mut c);
-        self.character = c;
+        crate::logic::lend::lend(
+            self,
+            |g| &mut g.character,
+            |g, c| g.account().sync_character(c),
+        );
         self.econ_mark_dirty();
         Self::earned_lines(&got)
     }
@@ -115,9 +119,11 @@ impl Game {
         let got = cosmetic_catalog::roll_drop(self.account(), biome, roll);
         if let Some(e) = got {
             self.econ_mark_dirty();
-            let mut c = std::mem::take(&mut self.character);
-            self.account().sync_character(&mut c);
-            self.character = c;
+            crate::logic::lend::lend(
+                self,
+                |g| &mut g.character,
+                |g, c| g.account().sync_character(c),
+            );
             let lines = Self::earned_lines(&[e]);
             Self::cosmetics_toast(s, &lines);
         }
@@ -131,9 +137,11 @@ impl Game {
         }
         godot_print!("[cosmetics] secret found: {secret}");
         self.econ_mark_dirty();
-        let mut c = std::mem::take(&mut self.character);
-        self.account().sync_character(&mut c);
-        self.character = c;
+        crate::logic::lend::lend(
+            self,
+            |g| &mut g.character,
+            |g, c| g.account().sync_character(c),
+        );
         let lines = Self::earned_lines(&got);
         Self::cosmetics_toast(s, &lines);
     }

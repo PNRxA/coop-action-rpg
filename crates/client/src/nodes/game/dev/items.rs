@@ -277,9 +277,11 @@ impl Game {
 
     /// The account was changed: this character gets its share, and it is saved.
     fn dev_account_changed(&mut self) {
-        let mut c = std::mem::take(&mut self.character);
-        self.account().sync_character(&mut c);
-        self.character = c;
+        crate::logic::lend::lend(
+            self,
+            |g| &mut g.character,
+            |g, c| g.account().sync_character(c),
+        );
         self.econ_save();
     }
 }

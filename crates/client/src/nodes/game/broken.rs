@@ -86,7 +86,7 @@ impl Game {
     /// Ends a session that can't go on, as far as it lets us.
     pub(super) fn session_broke(&mut self, s: Session) {
         godot_warn!("[game] the session can't go on: saving, back to the menu");
-        self.save_character();
+        contained(|| self.save_character());
         let mut world = s.world_root.clone();
         if contained(|| self.end_session(s)).is_none() && world.is_instance_valid() {
             world.queue_free();

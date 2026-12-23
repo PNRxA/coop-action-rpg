@@ -262,10 +262,11 @@ impl Game {
         if !self.rpg.econ.settled {
             self.stash_settle();
         }
-        let mut c = std::mem::take(&mut self.character);
-        let r = ledger::both(self.account(), &mut c, f);
-        self.character = c;
-        Ok(r)
+        Ok(crate::logic::lend::lend(
+            self,
+            |g| &mut g.character,
+            |g, c| ledger::both(g.account(), c, f),
+        ))
     }
 
     /// Saves both files. The character first: if it ends in between, the account catches up from

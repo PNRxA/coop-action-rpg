@@ -1423,9 +1423,11 @@ impl Game {
                     .get(*i)
                     .map(Item::label)
                     .unwrap_or_default();
-                let mut c = std::mem::take(&mut self.character);
-                let r = crafting::salvage(&mut c, self.account(), *i);
-                self.character = c;
+                let r = crate::logic::lend::lend(
+                    self,
+                    |g| &mut g.character,
+                    |g, c| crafting::salvage(c, g.account(), *i),
+                );
                 r.map(|got| {
                     let list: Vec<String> = got.iter().map(Item::label).collect();
                     (

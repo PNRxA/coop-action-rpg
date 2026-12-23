@@ -493,21 +493,24 @@ impl Game {
         s: &Session,
         f: impl FnOnce(&mut QuestSave, &mut dyn QuestWorld) -> R,
     ) -> R {
-        let mut q = std::mem::take(&mut self.character.quests);
         let feet = s.player.bind().feet();
         let start = s.zone.world.start.clone();
-        let mut w = Qw {
-            c: &mut self.character,
-            zone: &s.zone.zone_id,
-            tile: (feet.x / TILE, feet.y / TILE),
-            allies: s.remotes.len(),
-            discovered: &s.zone.progress.discovered,
-            waypoints: &s.zone.progress.waypoints,
-            start: &start,
-        };
-        let r = f(&mut q, &mut w);
-        self.character.quests = q;
-        r
+        crate::logic::lend::lend(
+            &mut self.character,
+            |c| &mut c.quests,
+            |c, q| {
+                let mut w = Qw {
+                    c,
+                    zone: &s.zone.zone_id,
+                    tile: (feet.x / TILE, feet.y / TILE),
+                    allies: s.remotes.len(),
+                    discovered: &s.zone.progress.discovered,
+                    waypoints: &s.zone.progress.waypoints,
+                    start: &start,
+                };
+                f(q, &mut w)
+            },
+        )
     }
 
     /// First thing in a session: place the character in the story (new characters start the

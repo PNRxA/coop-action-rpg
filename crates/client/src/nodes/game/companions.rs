@@ -98,8 +98,12 @@ impl Game {
         if num != 0 && bond::owned(self.acct(), num).is_none() {
             return false;
         }
-        let mut style = std::mem::take(&mut self.character.appearance.style);
-        bond::dress(self.account(), &mut style, num);
+        crate::logic::lend::lend(
+            self,
+            |g| &mut g.character.appearance.style,
+            |g, style| bond::dress(g.account(), style, num),
+        );
+        let style = &self.character.appearance.style;
         godot_print!(
             "[companion] out: {num} name='{}' colour={} wears={} bond={}",
             style.companion_name,
@@ -107,7 +111,6 @@ impl Game {
             style.companion_wears,
             style.companion_bond
         );
-        self.character.appearance.style = style;
         true
     }
 
@@ -121,9 +124,11 @@ impl Game {
         f(acct.companions.entry(e.id.clone()).or_default());
         bond::sanitize(acct);
         if self.character.appearance.style.companion == num {
-            let mut style = std::mem::take(&mut self.character.appearance.style);
-            bond::dress(self.account(), &mut style, num);
-            self.character.appearance.style = style;
+            crate::logic::lend::lend(
+                self,
+                |g| &mut g.character.appearance.style,
+                |g, style| bond::dress(g.account(), style, num),
+            );
         }
         self.companion_changed();
     }
@@ -142,12 +147,16 @@ impl Game {
     /// Brings the character's companion and the account's record of it together (a character is
     /// loaded, an outfit was put on).
     pub(super) fn companion_reconcile(&mut self) {
-        let mut c = std::mem::take(&mut self.character);
-        let acct = self.account();
-        let before = acct.companions.len();
-        bond::reconcile(acct, &mut c.appearance);
-        let new = acct.companions.len() != before;
-        self.character = c;
+        let new = crate::logic::lend::lend(
+            self,
+            |g| &mut g.character,
+            |g, c| {
+                let acct = g.account();
+                let before = acct.companions.len();
+                bond::reconcile(acct, &mut c.appearance);
+                acct.companions.len() != before
+            },
+        );
         if new {
             self.econ_mark_dirty();
         }
@@ -248,9 +257,11 @@ impl Game {
             );
         }
         audio::play(ev::COSMETIC_UNLOCK);
-        let mut style = std::mem::take(&mut self.character.appearance.style);
-        bond::dress(self.account(), &mut style, num);
-        self.character.appearance.style = style;
+        crate::logic::lend::lend(
+            self,
+            |g| &mut g.character.appearance.style,
+            |g, style| bond::dress(g.account(), style, num),
+        );
         self.sync_character(s);
         self.companion_act(s, Act::Cheer);
     }

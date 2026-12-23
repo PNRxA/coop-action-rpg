@@ -300,9 +300,11 @@ impl Game {
             d.root.queue_free();
         }
         // Share account unlocks with the character before showing what it owns.
-        let mut c = std::mem::take(&mut self.character);
-        self.account().sync_character(&mut c);
-        self.character = c;
+        crate::logic::lend::lend(
+            self,
+            |g| &mut g.character,
+            |g, c| g.account().sync_character(c),
+        );
         // (From the character select: another character may have renamed the companion.)
         self.companion_reconcile();
         let draft = self.character.clone();

@@ -244,10 +244,8 @@ impl Game {
             // in another file than the win (a crash between the two, or an account of a newer game that
             // can't be written, would lose it). With no room in the bag it is owed (`econ_tick` hands it
             // over).
-            let mut c = std::mem::take(&mut self.character);
-            let over = c.add_item(it).err();
-            c.minis_owed.extend(over.clone());
-            self.character = c;
+            let over = self.character.add_item(it).err();
+            self.character.minis_owed.extend(over.clone());
             if over.is_some() {
                 s.toast("Your bag is full: it comes as soon as a slot is free");
             }

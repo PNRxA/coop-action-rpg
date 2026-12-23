@@ -479,9 +479,11 @@ impl Game {
                 // back while the peer went on and got it too.)
                 let ours = s.coop.trade.live_peer == Some(from);
                 let n = if ours { s.coop.trade.live_nonce } else { 0 };
-                let mut j = std::mem::take(&mut self.character.coop.trades);
-                let r = trade::abort_unheard(&mut j, &mut self.character, n);
-                self.character.coop.trades = j;
+                let r = crate::logic::lend::lend(
+                    &mut self.character,
+                    |c| &mut c.coop.trades,
+                    |c, j| trade::abort_unheard(j, c, n),
+                );
                 if let Some(r) = r {
                     godot_print!("[trade] cancelled by #{} before they prepared", from.0);
                     self.trade_resolved(s, from, r);
@@ -498,17 +500,13 @@ impl Game {
                     name: &name,
                     uid: peer_uid(s, from),
                 };
-                let mut j = std::mem::take(&mut self.character.coop.trades);
-                let r = trade::on_peer(
-                    &mut j,
+                let r = crate::logic::lend::lend(
                     &mut self.character,
-                    who,
-                    nonce,
-                    live,
-                    Some(trade::JState::Prepared),
-                    false,
+                    |c| &mut c.coop.trades,
+                    |c, j| {
+                        trade::on_peer(j, c, who, nonce, live, Some(trade::JState::Prepared), false)
+                    },
                 );
-                self.character.coop.trades = j;
                 self.trade_resolved(s, from, r);
             }
             TradeStep::Sync {
@@ -526,17 +524,21 @@ impl Game {
                     name: &name,
                     uid: peer_uid(s, from),
                 };
-                let mut j = std::mem::take(&mut self.character.coop.trades);
-                let r = trade::on_peer(
-                    &mut j,
+                let r = crate::logic::lend::lend(
                     &mut self.character,
-                    who,
-                    mine,
-                    yours,
-                    trade::JState::from_wire(state),
-                    reply,
+                    |c| &mut c.coop.trades,
+                    |c, j| {
+                        trade::on_peer(
+                            j,
+                            c,
+                            who,
+                            mine,
+                            yours,
+                            trade::JState::from_wire(state),
+                            reply,
+                        )
+                    },
                 );
-                self.character.coop.trades = j;
                 self.trade_resolved(s, from, r);
             }
             _ => {}
@@ -990,16 +992,20 @@ impl Game {
         let Some(t) = &mut s.coop.trade.trade else {
             return;
         };
-        let mut j = std::mem::take(&mut self.character.coop.trades);
-        let r = trade::prepare(
-            t,
+        let r = crate::logic::lend::lend(
             &mut self.character,
-            &mut j,
-            Peer { name: &name, uid },
-            nonce(),
-            super::econ::server_now(),
+            |c| &mut c.coop.trades,
+            |c, j| {
+                trade::prepare(
+                    t,
+                    c,
+                    j,
+                    Peer { name: &name, uid },
+                    nonce(),
+                    super::econ::server_now(),
+                )
+            },
         );
-        self.character.coop.trades = j;
         match r {
             Ok(n) => {
                 self.save_character();
