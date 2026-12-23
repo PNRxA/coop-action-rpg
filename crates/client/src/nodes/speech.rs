@@ -202,8 +202,9 @@ pub fn name<T: Inherits<Control>>(c: &mut Gd<T>, name: &str) {
 }
 
 /// Marks the box that shows the details of whatever is in focus: its first lines are read too.
-pub fn details_box(rt: &mut Gd<RichTextLabel>) {
-    rt.set_meta(DETAILS, &true.to_variant());
+pub fn details_box<T: Inherits<Control> + Inherits<godot::classes::Object>>(c: &mut Gd<T>) {
+    c.upcast_mut::<Control>()
+        .set_meta(DETAILS, &true.to_variant());
 }
 
 fn label_text(n: &Gd<Node>) -> Option<String> {
@@ -390,6 +391,9 @@ fn details_of(screen: &Gd<Node>) -> String {
     find(screen, &|n| {
         if !n.has_meta(DETAILS) {
             return None;
+        }
+        if let Ok(l) = n.clone().try_cast::<Label>() {
+            return l.is_visible_in_tree().then(|| l.get_text().to_string());
         }
         let rt = n.clone().try_cast::<RichTextLabel>().ok()?;
         rt.is_visible_in_tree()

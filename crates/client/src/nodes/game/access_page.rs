@@ -235,6 +235,7 @@ impl Game {
             .chain([about(section)])
             .map(|t| body_height(t, help_w))
             .fold(0.0, f32::max);
+        speech::details_box(&mut help.text);
         help.text
             .set_custom_minimum_size(Vector2::new(help_w, tallest));
         help.default

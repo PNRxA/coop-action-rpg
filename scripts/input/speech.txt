@@ -17,9 +17,11 @@ key Right            # Master, one step
 wait 0.5
 clickon Access
 wait 0.6
-key Down
+key Down             # the first section
 wait 0.4
-key Down
+key Down             # Seeing
+wait 0.4
+key Right            # its first row
 wait 0.4
 key Down
 wait 0.4
