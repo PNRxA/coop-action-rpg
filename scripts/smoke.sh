@@ -111,7 +111,8 @@ world-event-solo|240||each event kind completed solo (vigil, hunt, glowfall), pa
 net-interest|240||interest management: a far client measures a fighter's motion at 5 Hz (no jumps), sees the zone right after teleporting to the fight, takes over from it mid-fight, and a late joiner gets the whole zone
 coop-eight|240||eight real clients fighting in one zone: everyone sees everyone, kills agree, smooth motion, traffic per client
 coop-input|150||real keyboard, mouse and gamepad events on the co-op screens: Party window (P, R3+Y, click), trade by mouse, ping wheel, Up on a player
-trade-crash|240||a client killed after saving its escrow / after committing: on restart both sides resolve, nothing lost or duplicated
+trade-crash|240||a server that keeps nothing: a client killed after saving its escrow / after committing: on restart both sides resolve, nothing lost or duplicated
+trade-server|420||a server that keeps the world settles trades: a client killed before its half is sent, after it was, and after saving what it got: the other one has its outcome while it is gone, nothing lost or duplicated
 market|240|core|the market on the server: the seller leaves, the server is killed and started again, two buyers reach for one thing (one gets it), the seller comes back to the news and collects; saves and the world's record add up
 market-crash|300||a client killed right after asking (putting up, buying, collecting) and right after a delivery was saved, and the server killed while they are away: after a restart exactly one owner and the price paid once
 chest|180||the friends' chest: put in, taken by a friend who joins later, a gift for somebody who is away, the log; a server without storage says so and takes nothing
@@ -2890,11 +2891,16 @@ stage_coop-input() {
   no_errors "$D/ib.log" || fail "errors in Bravo"
 }
 
+coins_of() { # profile: the coins in its character's save
+  grep -ho '"coins": [0-9]*' "$XDG_DATA_HOME/godot/app_userdata/coop-action-rpg/characters_$1/"*.json 2>/dev/null |
+    head -1 | grep -o '[0-9]*$'
+}
+
 stage_trade-crash() {
-  start_server
-  local UD="$XDG_DATA_HOME/godot/app_userdata/coop-action-rpg"
+  # The way between the two players themselves, for servers without a store.
+  start_server --no-store
+  grep -q "worlds are not kept" "$D/server.log" || fail "the server keeps worlds: this would test the other way"
   local C=(--connect="$URL" --world=tc --zone=hub --bot --route= --invulnerable)
-  coins_of() { grep -ho '"coins": [0-9]*' "$UD/characters_$1/"*.json 2>/dev/null | head -1 | grep -o '[0-9]*$'; }
   # 1. Alpha saves its escrow and dies before telling Bravo: on restart both abort.
   gd --quit-after 6000 -- "${C[@]}" --name=Alpha --trade-test --trade-crash=prepared --profile=tc-a >"$D/a1.log" 2>&1 &
   local A=$!
@@ -3095,9 +3101,9 @@ PY
 stage_market-input() {
   start_server
   local C=(--connect="$URL" --world=mi --invulnerable) B
-  gd --quit-after 9000 -- "${C[@]}" --zone=rootwound --name=Bea --bot --route= --market-sell=101:1:90,963:1:70,901:4:30 --profile=mi-b >"$D/mb.log" 2>&1 &
+  gd --quit-after 9000 -- "${C[@]}" --zone=rootwound --name=Bea --bot --route= --market-sell=101:1:90,963:1:70,901:4:30 --chest-put=964:5 --profile=mi-b >"$D/mb.log" 2>&1 &
   B=$!
-  wait_log "$D/mb.log" "on offer 3 (ours 3)" 300 || fail "Bea put nothing up"
+  wait_log "$D/mb.log" "It is in the chest" 300 || fail "Bea put nothing up or in"
   # (She needn't be there.)
   stop_client "$B"
   gd --quit-after 9000 -- "${C[@]}" --zone=hub --quest-at="$(hub_at market)" --name=Pat --quest-give=955:9 --market-coins=50 --input-script="$ROOT/scripts/input/market.txt" --profile=mi-a >"$D/ma.log" 2>&1
@@ -3108,6 +3114,16 @@ stage_market-input() {
   grep -q "On offer now for " "$L" || fail "the keyboard put nothing up"
   grep -q "\[ui\] Market: Now for " "$L" || fail "the mouse did not change the price"
   grep -q "\[ui\] station closed: Market" "$L" || fail "the gamepad did not close the market"
+  # The chest: Bea's things in it, a part of a stack put in, a gift for her while she is away.
+  L="$D/mc.log"
+  gd --quit-after 9000 -- "${C[@]}" --zone=hub --quest-at="$(hub_at friends_chest)" --name=Pat --input-script="$ROOT/scripts/input/chest.txt" --profile=mi-a >"$L" 2>&1
+  grep -q "\[input\] done" "$L" || fail "the chest's input script did not finish"
+  grep -q "\[ui\] Market: Took Starsteel Ore x5 from the chest" "$L" || fail "the gamepad took nothing from the chest"
+  grep -q "\[ui\] Market: It is in the chest" "$L" || fail "the keyboard put nothing in"
+  grep -q "\[ui\] Market: Left for them" "$L" || fail "no gift was left"
+  ! grep "\[ui-check\]" "$L" | grep -v " 0 issue" || fail "layout issues at the chest"
+  no_errors "$L" || fail "errors at the chest"
+  L="$D/ma.log"
   ! grep "\[ui-check\]" "$L" | grep -v " 0 issue" || fail "layout issues"
   no_errors "$L" || fail "errors in the scripted client"
   no_errors "$D/mb.log" || fail "errors in Bea"
@@ -3115,6 +3131,91 @@ stage_market-input() {
 
 # Where a thing of the hub's `place` lines stands, as --quest-at takes it.
 hub_at() { awk -v k="$1" '$1=="place" && $4==k {print $2","$3; exit}' "$ROOT/godot/levels/hub.zone"; }
+
+stage_trade-server() {
+  start_server
+  local C=(--connect="$URL" --zone=hub --bot --route= --invulnerable) A B l CA CB
+  local OVER="\\[trade\\] \\(done with\\|aborted nonce=\\)"
+  # Alpha asks and is ready first, so its word is out when it dies. 25 of its coins are in the trade.
+  pair_up() { # world, Alpha's crash point, profile prefix, log suffix
+    gd --quit-after 90000 -- "${C[@]}" --world="$1" --name=Alpha --trade-test --trade-crash="$2" --profile="$3-a" >"$D/a$4.log" 2>&1 &
+    A=$!
+    sleep 1
+    gd --quit-after 90000 -- "${C[@]}" --world="$1" --name=Bravo --trade-test --profile="$3-b" >"$D/b$4.log" 2>&1 &
+    B=$!
+    wait "$A"
+    grep -q "\[trade\] test: crashing after" "$D/a$4.log" || fail "Alpha never reached the crash point '$2'"
+    wait_log "$D/b$4.log" "\\[trade\\] settling with the server" 100 || fail "Bravo did not turn to the server"
+    ! grep -q "\[trade\] prepared" "$D/a$4.log" "$D/b$4.log" || fail "a side used the journal between players"
+  }
+  back() { # world, name, profile, log: comes back and never trades again
+    gd --quit-after 90000 -- "${C[@]}" --world="$1" --name="$2" --profile="$3" >"$D/$4.log" 2>&1 &
+    BACK=$!
+  }
+  # The saves say what happened to the coins, and that nothing is open any more.
+  settled() { # what, Alpha's profile, its coins, Bravo's profile, its coins
+    local p
+    for _ in $(seq 100); do
+      CA=$(coins_of "$2"); CB=$(coins_of "$4")
+      [ "$CA" = "$3" ] && [ "$CB" = "$5" ] && break
+      sleep 0.2
+    done
+    echo "   $1: Alpha $CA coins, Bravo $CB coins"
+    for p in "$2" "$4"; do
+      for _ in $(seq 50); do grep -qs '"req":' "$XDG_DATA_HOME/godot/app_userdata/coop-action-rpg/characters_$p/"*.json || break; sleep 0.2; done
+      ! grep -qs '"req":' "$XDG_DATA_HOME/godot/app_userdata/coop-action-rpg/characters_$p/"*.json || fail "$1: $p still has an open request"
+    done
+    [ "$CA" = "$3" ] && [ "$CB" = "$5" ] || fail "$1: coins not as they should be (Alpha $CA, Bravo $CB)"
+  }
+  local BACK
+
+  # 1. Alpha dies with its half in its save, not sent. The server gives up on it by itself:
+  # Bravo has everything back while Alpha is gone.
+  pair_up ts1 prepared t1 1
+  wait_log "$D/b1.log" "$OVER" 400 || fail "Bravo's half did not come back while Alpha was gone"
+  ! grep -q "\[trade\] done with" "$D/b1.log" || fail "Bravo traded with nobody"
+  [ "$(coins_of t1-b)" = 100 ] || fail "Bravo has $(coins_of t1-b) coins after the trade was off"
+  stop_client "$B"
+  # Alpha's half reaches the server late, waits alone and comes back too.
+  grep -q '"req":' "$XDG_DATA_HOME/godot/app_userdata/coop-action-rpg/characters_t1-a/"*.json || fail "no open request in Alpha's save"
+  [ "$(coins_of t1-a)" = 75 ] || fail "Alpha's half was not in its journal"
+  back ts1 Alpha t1-a a1r
+  wait_log "$D/a1r.log" "$OVER" 500 || fail "Alpha's half did not come back"
+  settled "off" t1-a 100 t1-b 100
+  stop_client "$BACK"
+
+  # 2. Alpha dies with what it got in its save, before anybody hears of that. Bravo is done.
+  # The server repeats the goods to Alpha, who has them already.
+  pair_up ts2 committed t2 2
+  wait_log "$D/b2.log" "\\[trade\\] done with" 100 || fail "Bravo's trade did not go through while Alpha was gone"
+  grep -q "\[trade\] done with .*+25c coins 100->125" "$D/b2.log" || fail "Bravo did not get Alpha's coins"
+  back ts2 Alpha t2-a a2r
+  wait_log "$D/a2r.log" "zone welcome: zone=hub" || fail "Alpha did not get back in"
+  sleep 4
+  settled "goods saved, then killed" t2-a 75 t2-b 125
+  ! grep -q "\[store\] delivery" "$D/a2r.log" || fail "Alpha took the goods twice"
+  stop_client "$BACK" ; stop_client "$B"
+
+  # 3. Alpha dies before sending, Bravo is killed while its half waits at the server. Alpha
+  # comes back alone and sends its half: it has its outcome without Bravo, and so has Bravo later.
+  pair_up ts3 prepared t3 3
+  sleep 0.5
+  stop_client "$B" KILL
+  ! grep -q "$OVER" "$D/b3.log" || fail "Bravo was not waiting any more"
+  back ts3 Alpha t3-a a3r
+  A=$BACK
+  wait_log "$D/a3r.log" "$OVER" 500 || fail "Alpha has no outcome while Bravo is gone"
+  # (On a very slow machine the server gave up on Bravo's half first: off for both, then.)
+  local WA=75 WB=125
+  if grep -q "\[trade\] aborted" "$D/a3r.log"; then WA=100 WB=100; fi
+  back ts3 Bravo t3-b b3r
+  wait_log "$D/b3r.log" "$OVER" 500 || fail "Bravo has no outcome after coming back"
+  settled "one after the other" t3-a "$WA" t3-b "$WB"
+  stop_client "$A"; stop_client "$BACK"
+
+  # (a1 / a2 / a3 / b3 were cut off hard: the engine's complaints there are expected.)
+  for l in b1 b2 a1r a2r a3r b3r; do no_errors "$D/$l.log" || fail "errors in $l"; done
+}
 
 stage_coop-crowd() {
   start_server

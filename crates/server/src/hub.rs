@@ -41,7 +41,7 @@ use crate::store::{self, Doc, FileId, Loaded, NotKept, RoomRecord, Store, Writte
 const MAX_PROPS_PER_ZONE: usize = 1024;
 const MAX_PROP_ID_LEN: usize = 64;
 /// Enemies remembered per zone (a level has a few dozen; ids come from the authority).
-const MAX_ENTITIES_PER_ZONE: usize = 512;
+const MAX_ENTITIES_PER_ZONE: usize = 256;
 /// Memos remembered per zone.
 const MAX_MEMOS_PER_ZONE: usize = 64;
 /// Places one member watches.
@@ -94,8 +94,9 @@ struct Zone {
     /// See `ZoneWelcome::seed`.
     seed: u64,
     memos: Vec<ZoneMemo>,
-    /// [`Self::essence`] of the version last given to the store.
+    /// [`Self::essence`] of the version last given to the store, and about how large it was.
     stored: Option<u64>,
+    bytes: usize,
 }
 
 impl Zone {
@@ -120,6 +121,7 @@ impl Zone {
             ..Default::default()
         };
         z.stored = Some(z.essence());
+        z.bytes = z.size();
         z
     }
 
@@ -135,6 +137,13 @@ impl Zone {
         };
         r.settle();
         r
+    }
+
+    /// Bytes of its file, about.
+    fn size(&self) -> usize {
+        let props: usize = self.props.keys().map(|k| k.len() + 8).sum();
+        let memos: usize = self.memos.iter().map(|m| 100 + 4 * m.value.len()).sum();
+        200 + 450 * self.entities.len() + props + memos
     }
 
     /// A number that changes with whatever is worth writing the zone for: not with foes merely
@@ -241,20 +250,60 @@ impl World {
         if !store::is_kept_zone(zone) {
             return;
         }
-        let is_new = self.zones.get(zone).is_some_and(|z| z.stored.is_none());
-        if is_new && self.zones.values().filter(|z| z.stored.is_some()).count() >= store::MAX_ZONES
-        {
+        let Some(z) = self.zones.get(zone) else {
+            return;
+        };
+        let (essence, bytes) = (z.essence(), z.size());
+        if z.stored == Some(essence) {
+            return;
+        }
+        // (Only a stranger's client gets this far: names and foes of its own making.)
+        let others = self
+            .zones
+            .iter()
+            .filter(|(n, z)| z.stored.is_some() && n.as_str() != zone);
+        let (count, total) = others.fold((0, 0), |(n, b), (_, z)| (n + 1, b + z.bytes));
+        if count >= store::MAX_ZONES || total + bytes > store::MAX_ZONE_BYTES {
             return;
         }
         let Some(z) = self.zones.get_mut(zone) else {
             return;
         };
-        let essence = z.essence();
-        if z.stored.replace(essence) == Some(essence) {
-            return;
-        }
+        z.stored = Some(essence);
+        z.bytes = bytes;
         let doc = Doc::Zone(Box::new(z.record(zone)));
         store.write(world_code, FileId::Zone(zone.to_owned()), doc, 0);
+    }
+
+    /// Before a zone nobody has been in is added: in a world that has many, the room of a dive
+    /// or trial left longest ago goes (they are made anew for every run), so they never crowd
+    /// out the world's own.
+    fn make_room(&mut self, store: Option<&Store>, world_code: &str) {
+        if self.zones.len() < store::MAX_ZONES {
+            return;
+        }
+        let oldest = self
+            .zones
+            .iter()
+            .filter(|(n, z)| z.authority.is_none() && (is_run_zone(n) || !store::is_kept_zone(n)))
+            .min_by_key(|(_, z)| z.emptied_at)
+            .map(|(n, _)| n.clone())
+            // Else one that isn't kept anyway: somebody made up hundreds of names.
+            .or_else(|| {
+                self.zones
+                    .iter()
+                    .find(|(_, z)| {
+                        z.authority.is_none()
+                            && z.stored.is_none()
+                            && matches!(self.keeping, Keeping::Kept(_))
+                    })
+                    .map(|(n, _)| n.clone())
+            });
+        let Some(name) = oldest else { return };
+        let stored = self.zones.remove(&name).is_some_and(|z| z.stored.is_some());
+        if let (true, Some(store)) = (stored, store) {
+            store.write(world_code, FileId::Zone(name), Doc::Gone, 0);
+        }
     }
 
     /// Gives the store the changed core; `effects` go out when it is on the disk.
@@ -562,6 +611,11 @@ impl Hub {
         }
     }
 
+    /// Whether this server keeps worlds.
+    pub(crate) fn keeps(&self) -> bool {
+        self.store.is_some()
+    }
+
     fn store(&self) -> Option<&Store> {
         self.store.as_deref()
     }
@@ -681,7 +735,11 @@ impl Hub {
                     });
                 if !known {
                     who_here = Who::default();
-                } else if core.password.is_none() && core.founder == me.player {
+                } else if core.password.is_none()
+                    && core.founder == me.player
+                    // (Where everybody lands who names no world: nobody's to lock.)
+                    && world_code != coop_protocol::DEFAULT_WORLD
+                {
                     core.password = new_password;
                 }
                 // Rooms of players the world had to forget go with them.
@@ -788,6 +846,9 @@ impl Hub {
         world.send_party();
         world.left_zone(world_code, &old, id);
         world.keep_zone(self.store(), world_code, &old);
+        if !world.zones.contains_key(zone) {
+            world.make_room(self.store(), world_code);
+        }
         let kept = matches!(world.keeping, Keeping::Kept(_));
         let empty_secs = world.zones.get_mut(zone).map_or(0.0, |z| {
             let secs = z
@@ -1389,6 +1450,78 @@ impl Hub {
 mod tests {
     use super::*;
     use coop_protocol::EntityId;
+
+    #[test]
+    fn dives_and_made_up_zones_never_crowd_out_the_world() {
+        let root = store::test_dir("crowded");
+        let store = Store::open(store::Config::new(&root)).unwrap();
+        let mut w = World::from_disk(store.load("w"));
+        let add = |w: &mut World, name: &str, at: u64| {
+            if !w.zones.contains_key(name) {
+                w.make_room(Some(&store), "w");
+            }
+            let mut z = Zone::unvisited();
+            z.props.insert("lever".into(), 1);
+            z.emptied_at = Some(at);
+            w.zones.insert(name.into(), z);
+            w.keep_zone(Some(&store), "w", name);
+            w.zones[name].stored.is_some()
+        };
+        assert!(add(&mut w, "cave", 1));
+        // Weeks of dives in a world that never empties.
+        for n in 0..1000 {
+            assert!(add(&mut w, &format!("sounding-{n}"), 2 + n));
+        }
+        assert!(add(&mut w, "mine", 5000) && w.zones["cave"].stored.is_some());
+        assert_eq!(w.zones.len(), store::MAX_ZONES);
+        assert!(!w.zones.contains_key("sounding-0"));
+        // A client that makes up names: the first few hundred are kept, the rest is forgotten.
+        for n in 0..2000 {
+            add(&mut w, &format!("junk{n}"), 9000);
+        }
+        assert!(w.zones.len() <= store::MAX_ZONES + 1);
+        assert!(w.zones["cave"].stored.is_some() && w.zones["mine"].stored.is_some());
+        store.close();
+        let files = std::fs::read_dir(root.join("worlds/w-w/zones"))
+            .unwrap()
+            .flatten()
+            .filter(|e| e.path().extension().is_some_and(|x| x == "json"))
+            .count();
+        assert!(files <= store::MAX_ZONES, "{files}");
+        drop(store);
+        std::fs::remove_dir_all(&root).ok();
+    }
+
+    #[test]
+    fn a_world_of_huge_zones_stops_growing_on_the_disk() {
+        let root = store::test_dir("huge");
+        let store = Store::open(store::Config::new(&root)).unwrap();
+        let mut w = World::from_disk(store.load("w"));
+        for n in 0..200 {
+            let name = format!("z{n}");
+            let mut z = Zone::unvisited();
+            let foes = (0..MAX_ENTITIES_PER_ZONE as u32 * 2).map(|id| EntityState {
+                id: EntityId(id),
+                ..Default::default()
+            });
+            merge_entities(&mut z.entities, foes.collect());
+            assert_eq!(z.entities.len(), MAX_ENTITIES_PER_ZONE);
+            w.zones.insert(name.clone(), z);
+            w.keep_zone(Some(&store), "w", &name);
+        }
+        let kept = w.zones.values().filter(|z| z.stored.is_some());
+        let bytes: usize = kept.map(|z| z.bytes).sum();
+        assert!(bytes > store::MAX_ZONE_BYTES / 2 && bytes <= store::MAX_ZONE_BYTES);
+        store.close();
+        let real: u64 = std::fs::read_dir(root.join("worlds/w-w/zones"))
+            .unwrap()
+            .flatten()
+            .map(|e| e.metadata().unwrap().len())
+            .sum();
+        assert!(real as usize <= store::MAX_ZONE_BYTES, "{real} for {bytes}");
+        drop(store);
+        std::fs::remove_dir_all(&root).ok();
+    }
 
     #[test]
     fn partial_snapshots_merge_into_the_zone_memory() {

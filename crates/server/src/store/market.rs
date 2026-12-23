@@ -42,7 +42,13 @@ pub struct Till {
 
 impl Market {
     pub fn bytes(&self) -> usize {
-        self.listings.iter().map(|l| l.item.len() + 64).sum()
+        let sales = self.tills.values().flat_map(|t| &t.sales);
+        self.listings
+            .iter()
+            .map(|l| &l.item)
+            .chain(sales.map(|s| &s.item))
+            .map(|i| i.len() + 64)
+            .sum()
     }
 
     /// Has something here that would be lost with the player.

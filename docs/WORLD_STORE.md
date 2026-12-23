@@ -98,8 +98,9 @@ and the market's ([MARKET.md](MARKET.md)).
   one request changes is saved together. Add your operations to `custody/tests.rs`.
 - **Zones**: `ZoneWelcome::seed` is a random number of the zone's current population (renewed by
   a rest nobody is there to see); roll elites and rare foes from it. The zone's authority keeps
-  anything else with `ClientMsg::ZoneMemo { key, value, until_rest }`; it comes back in
-  `ZoneWelcome::memos` and is relayed to the zone.
+  anything else with `Game::zone_memo` (`ClientMsg::ZoneMemo { key, value, until_rest }`); it comes
+  back in `ZoneWelcome::memos` and is relayed to the zone: `s.zone.seed`, `s.zone.memos`. Playing
+  alone there is no server and the seed is 0: roll your own for the session.
 
 ## Files
 
@@ -121,7 +122,7 @@ and the market's ([MARKET.md](MARKET.md)).
 - If the disk refuses, the server keeps relaying, tells the players (`StoreChanged`), takes no new
   goods, and tries again every 5 s.
 - Limits: 256 known players (then the one away longest who has nothing here is forgotten), 256
-  zones, 512 foes and 1024 props per zone, 2 MB of goods, 32 containers of 200 parcels, 100
+  zones (8 MB together), 256 foes and 1024 props per zone, 2 MB of goods, 32 containers of 200 parcels, 100
   parcels per letter box and 20 of them from one sender, 16 items of 1 KB per parcel, 16 requests
   per second and player.
 

@@ -8,6 +8,7 @@ use coop_server::store::core::{Core, Effect, TRADE_WAIT, Who};
 
 use super::*;
 use crate::logic::items::{HEARTY_DRAUGHT, RED_TONIC};
+use crate::logic::trade::{Out, Trade};
 
 const INFO: StoreInfo = StoreInfo {
     state: StoreState::Kept,
@@ -58,6 +59,8 @@ struct Sim {
     server: Server,
     now: u64,
     next: u64,
+    /// The number of the last trade.
+    trade: u64,
 }
 
 /// One thing that can happen next.
@@ -105,6 +108,7 @@ impl Sim {
             },
             now: 10,
             next: 1000,
+            trade: 0,
         }
     }
 
@@ -114,11 +118,15 @@ impl Sim {
 
     /// The player gives everything in slot 0 and some coins.
     fn give(&mut self, i: usize, coins: u32, op: StoreOp) {
+        let item = self.clients[i].c.bag.get(0).cloned();
+        let give: Vec<_> = item.into_iter().map(|it| (0, it)).collect();
+        self.hand_over(i, &give, coins, op);
+    }
+
+    fn hand_over(&mut self, i: usize, give: &[(usize, Item)], coins: u32, op: StoreOp) {
         self.next += 1;
         let cl = &mut self.clients[i];
-        let item = cl.c.bag.get(0).cloned();
-        let give: Vec<_> = item.into_iter().map(|it| (0, it)).collect();
-        if let Ok(req) = ask(&mut cl.c, &INFO, "w", self.next, &give, coins, op, self.now) {
+        if let Ok(req) = ask(&mut cl.c, &INFO, "w", self.next, give, coins, op, self.now) {
             self.save(i);
             self.clients[i].up.push_back(Up::Ask(req));
         }
@@ -359,21 +367,51 @@ fn chest_script(s: &mut Sim, n: usize) {
     }
 }
 
-fn trade_script(s: &mut Sim, n: usize) {
-    if n > 0 {
-        return;
-    }
-    let goods = |i: usize, coins| Goods {
-        items: vec![pack(&Item::new([RED_TONIC, HEARTY_DRAUGHT][i], 3)).unwrap()],
-        coins,
+/// The two trade windows, up to where both are ready: everything in the bag for everything in
+/// the bag, 40 coins for 15.
+fn agreed(s: &Sim) -> [Trade; 2] {
+    let mut t = [Trade::asked(2), Trade::invited(1)];
+    let hear = |t: &mut Trade, o: Out| match o {
+        Out::Offer { rev, items, coins } => t.on_offer(rev, items, coins),
+        Out::Ready { rev, peer_rev } => t.on_ready(rev, peer_rev),
+        Out::ReadyByServer {
+            rev,
+            peer_rev,
+            nonce,
+        } => t.on_ready_by_server(rev, peer_rev, nonce),
     };
-    for (i, coins, want) in [(0, 40, goods(1, 15)), (1, 15, goods(0, 40))] {
-        let op = StoreOp::Trade {
-            trade: 5,
-            peer: who(1 - i).player,
-            want,
-        };
-        s.give(i, coins, op);
+    t[0].open();
+    t[1].open();
+    for (i, coins) in [(0, 40), (1, 15)] {
+        let c = &s.clients[i].c;
+        let slots: Vec<usize> = c.bag.iter().map(|(slot, _)| slot).collect();
+        let o = t[i].set_offer(c, &slots, coins).unwrap();
+        hear(&mut t[1 - i], o);
+    }
+    for i in 0..2 {
+        let nonce = s.next + i as u64;
+        let o = t[i].ready_by_server(&s.clients[i].c, nonce).unwrap();
+        hear(&mut t[1 - i], o);
+    }
+    t
+}
+
+/// What the window does when both are ready (`Game::trade_settle`).
+fn settle(s: &mut Sim, i: usize, t: &Trade) {
+    let op = StoreOp::Trade {
+        trade: t.by_server().unwrap(),
+        peer: who(1 - i).player,
+        want: t.want(),
+    };
+    s.hand_over(i, &t.mine, t.my_coins, op);
+}
+
+fn trade_script(s: &mut Sim, n: usize) {
+    if n == 0 {
+        let [a, b] = agreed(s);
+        settle(s, 0, &a);
+        settle(s, 1, &b);
+        s.trade = a.by_server().unwrap();
     }
 }
 
@@ -415,9 +453,28 @@ fn market_script(s: &mut Sim, n: usize) {
 fn fickle_script(s: &mut Sim, n: usize) {
     match n {
         0 => trade_script(s, 0),
-        1 => s.give(0, 0, StoreOp::TradeCancel { trade: 5 }),
+        1 => call_off(s, 0),
         _ => {}
     }
+}
+
+/// The same while both halves are still on their way; then the two agree again.
+fn hasty_script(s: &mut Sim, n: usize) {
+    match n {
+        0 => {
+            trade_script(s, 0);
+            call_off(s, 0);
+        }
+        // (The half that came after the cancel waits alone, until the server gives up on it.)
+        1 => s.time_passes(),
+        2 if s.clients.iter().all(|c| c.c.coop.custody.open.is_empty()) => trade_script(s, 0),
+        _ => {}
+    }
+}
+
+fn call_off(s: &mut Sim, i: usize) {
+    let trade = s.trade;
+    s.hand_over(i, &[], 0, StoreOp::TradeCancel { trade });
 }
 
 /// Plays `script`, letting `order` choose what happens next and killing `victim` after `at`
@@ -465,6 +522,7 @@ fn whoever_dies_at_any_step_nothing_is_lost_or_doubled() {
         ("trade", trade_script as Script),
         ("fickle", fickle_script as Script),
         ("market", market_script as Script),
+        ("hasty", hasty_script as Script),
     ] {
         for order in 0..4 {
             let mut moments = 0;
@@ -578,6 +636,81 @@ fn market_days_full_of_deaths_lose_nothing() {
         sales > 300 && deaths > 3000,
         "{sales} sales, {deaths} deaths"
     );
+}
+
+/// One player is gone for good right after their half reached the server: the other has what
+/// they agreed on, without them.
+#[test]
+fn the_other_side_needs_nobody_to_come_back() {
+    for goer in 0..2 {
+        let mut s = Sim::new();
+        let t = agreed(&s);
+        settle(&mut s, goer, &t[goer]);
+        s.step(Step::Up(goer));
+        s.step(Step::Commit);
+        s.kill(goer);
+        let stayer = 1 - goer;
+        settle(&mut s, stayer, &t[stayer]);
+        while let Some(next) = s.steps().first().copied() {
+            s.step(next);
+        }
+        let c = &s.clients[stayer].c;
+        assert_eq!(c.coins, [75, 125][stayer]);
+        assert_eq!(c.bag.count_of([HEARTY_DRAUGHT, RED_TONIC][stayer]), 3);
+        assert!(c.coop.custody.open.is_empty());
+        s.finish(&mut |_| 0);
+        s.assert_settled(&format!("{goer} gone"));
+        assert_eq!(s.clients[goer].c.coins, [75, 125][goer]);
+    }
+}
+
+/// One side can't send its half after all (its bag changed, its disk is full): it cancels, and
+/// the other asks to call it off, or doesn't even get to that.
+#[test]
+fn a_half_that_never_comes_gives_the_other_back() {
+    for told in [true, false] {
+        let mut s = Sim::new();
+        let [a, _] = agreed(&s);
+        settle(&mut s, 0, &a);
+        assert_eq!(s.clients[0].c.coins, 60);
+        if told {
+            let trade = a.by_server().unwrap();
+            s.hand_over(0, &[], 0, StoreOp::TradeCancel { trade });
+        }
+        while let Some(next) = s.steps().first().copied() {
+            s.step(next);
+        }
+        assert_eq!(s.clients[0].c.coins == 100, told);
+        s.time_passes();
+        while let Some(next) = s.steps().first().copied() {
+            s.step(next);
+        }
+        s.assert_settled(&format!("told: {told}"));
+        assert_eq!(s.clients[0].c.coins, 100);
+    }
+}
+
+/// The same two trade twice in a row, the second time what they just got: two numbers, two
+/// swaps, everybody has their own again.
+#[test]
+fn two_trades_in_a_row_are_two() {
+    let mut s = Sim::new();
+    let mut numbers = Vec::new();
+    for _ in 0..2 {
+        let t = agreed(&s);
+        assert_eq!(t[0].by_server(), t[1].by_server());
+        numbers.push(t[0].by_server().unwrap());
+        settle(&mut s, 0, &t[0]);
+        settle(&mut s, 1, &t[1]);
+        while let Some(next) = s.steps().first().copied() {
+            s.step(next);
+        }
+        s.assert_settled("in a row");
+    }
+    assert_ne!(numbers[0], numbers[1]);
+    assert_eq!(s.clients[0].c.coins, 50);
+    assert_eq!(s.clients[0].c.bag.count_of(RED_TONIC), 3);
+    assert_eq!(s.clients[1].c.bag.count_of(HEARTY_DRAUGHT), 3);
 }
 
 #[test]

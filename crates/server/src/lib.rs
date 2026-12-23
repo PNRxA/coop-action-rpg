@@ -370,9 +370,14 @@ async fn handle_connection(
     let mut tries = 0;
     let id = loop {
         let wanted = hub.open(&world).await;
-        // (Hashing a password takes a while on purpose.)
-        let (checked, new_password) = {
-            let password = password.clone();
+        // (Hashing a password takes a while on purpose; one at a time, so that a stranger who
+        // tries many can't keep the machine from relaying.)
+        let (checked, new_password) = if wanted.is_none() && password.is_none() {
+            (Ok(None), None)
+        } else {
+            static HASHING: tokio::sync::Semaphore = tokio::sync::Semaphore::const_new(1);
+            let _one_at_a_time = HASHING.acquire().await;
+            let password = password.clone().filter(|_| hub.keeps());
             tokio::task::spawn_blocking(move || match (wanted, password) {
                 (Some(w), Some(p)) if w.matches(&p) => (Ok(Some(w)), None),
                 (Some(_), p) => (Err(p.is_some()), None),

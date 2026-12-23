@@ -32,9 +32,24 @@
 //! A side commits only after hearing the peer's nonce from a prepared or committed peer, so
 //! "none" from a peer that knows our nonce can't come from a committed peer; a peer that never
 //! heard our nonce can't have committed either (it needed our `Prepared`), so it aborts too.
+//!
+//! **Settled by the server (v21).** In a world the server keeps, nobody has to wait for the
+//! other: each side hands its half to the server (`StoreOp::Trade`, docs/WORLD_STORE.md), which
+//! swaps both or gives each back its own. The two sides must choose the same way, and what a
+//! client knows of the server can differ from what the other knows. So the choice is part of
+//! being ready: a side that can use the server says so in the same message
+//! ([`Trade::ready_by_server`]), and [`Trade::by_server`] looks only at what both *said* about
+//! the agreed offers, which both know alike. If the server has trouble after that, the side
+//! that notices cancels; the other's half comes back, at the latest when the server gives up
+//! waiting. What happens after the halves are sent is in [`settle`].
+
+use coop_protocol::Goods;
 
 use super::character::Character;
+use super::custody;
 use super::items::Item;
+
+pub mod settle;
 
 /// Most item stacks one side can offer.
 pub const MAX_ITEMS: usize = 8;
@@ -49,6 +64,8 @@ pub enum Phase {
     Invited,
     /// Both windows open.
     Open,
+    /// Our half is on its way to the server: waiting for the outcome.
+    Settling,
     Done,
     Cancelled,
 }
@@ -58,12 +75,19 @@ pub enum Phase {
 pub enum Out {
     Offer {
         rev: u16,
-        items: Vec<Item>,
+        /// As they go over the wire ([`custody::pack`]).
+        items: Vec<String>,
         coins: u32,
     },
     Ready {
         rev: u16,
         peer_rev: u16,
+    },
+    /// Ready, and able to let the server settle it.
+    ReadyByServer {
+        rev: u16,
+        peer_rev: u16,
+        nonce: u64,
     },
 }
 
@@ -78,6 +102,8 @@ pub enum TradeError {
     NoRoom,
     /// The bag slot no longer holds what we offered.
     Changed,
+    /// They offer something this game can't read: it would be lost.
+    Unknown,
 }
 
 impl std::fmt::Display for TradeError {
@@ -89,6 +115,7 @@ impl std::fmt::Display for TradeError {
             TradeError::NotEnoughCoins => "not enough coins",
             TradeError::NoRoom => "your bag can't hold what you'd get",
             TradeError::Changed => "your bag changed; offer again",
+            TradeError::Unknown => "they offer something your game doesn't know",
         })
     }
 }
@@ -103,12 +130,19 @@ pub struct Trade {
     pub my_coins: u32,
     pub my_rev: u16,
     pub theirs: Vec<Item>,
+    /// `theirs` exactly as it came (the server compares it with what they hand over).
+    theirs_raw: Vec<String>,
     pub their_coins: u32,
     pub their_rev: u16,
     /// Our readiness: (our rev, their rev) we agreed to.
     pub my_ready: Option<(u16, u16)>,
     /// Their readiness: (their rev, our rev) they agreed to.
     pub their_ready: Option<(u16, u16)>,
+    /// With `my_ready` / `their_ready`: that side can let the server settle it.
+    my_nonce: Option<u64>,
+    their_nonce: Option<u64>,
+    /// What we were ready for when our bag changed.
+    withdrawn: Option<(u16, u16)>,
     /// They changed their offer after we were ready (shown in the window).
     pub they_changed: bool,
 }
@@ -130,10 +164,14 @@ impl Trade {
             my_coins: 0,
             my_rev: 0,
             theirs: Vec::new(),
+            theirs_raw: Vec::new(),
             their_coins: 0,
             their_rev: 0,
             my_ready: None,
             their_ready: None,
+            my_nonce: None,
+            their_nonce: None,
+            withdrawn: None,
             they_changed: false,
         }
     }
@@ -145,7 +183,10 @@ impl Trade {
     }
 
     pub fn is_live(&self) -> bool {
-        matches!(self.phase, Phase::Asked | Phase::Invited | Phase::Open)
+        matches!(
+            self.phase,
+            Phase::Asked | Phase::Invited | Phase::Open | Phase::Settling
+        )
     }
 
     /// Replaces our offer (bag slots + coins), checked against `c`. Withdraws nothing on the
@@ -168,7 +209,7 @@ impl Trade {
         if coins > c.coins {
             return Err(TradeError::NotEnoughCoins);
         }
-        let mut mine = Vec::new();
+        let mut mine: Vec<(usize, Item)> = Vec::new();
         for &i in slots {
             if mine.iter().any(|(j, _)| *j == i) {
                 continue;
@@ -176,19 +217,23 @@ impl Trade {
             let it = c.bag.get(i).ok_or(TradeError::Changed)?;
             mine.push((i, it.clone()));
         }
+        let items = mine.iter().filter_map(|(_, it)| custody::pack(it));
+        let items: Vec<String> = items.collect();
         self.mine = mine;
         self.my_coins = coins;
         self.my_rev = self.my_rev.wrapping_add(1);
+        // They agreed to the previous one. (The count goes round some day.)
+        self.their_ready = None;
         Ok(Out::Offer {
             rev: self.my_rev,
-            items: self.mine.iter().map(|(_, it)| it.clone()).collect(),
+            items,
             coins,
         })
     }
 
-    /// The peer's new offer.
-    pub fn on_offer(&mut self, rev: u16, items: Vec<Item>, coins: u32) {
-        if !self.is_live() {
+    /// The peer's new offer (items as they came over the wire).
+    pub fn on_offer(&mut self, rev: u16, items: Vec<String>, coins: u32) {
+        if !self.is_live() || self.phase == Phase::Settling {
             return;
         }
         self.open();
@@ -197,8 +242,15 @@ impl Trade {
         }
         // Our agreement was to their previous offer.
         self.my_ready = None;
+        self.my_nonce = None;
         self.their_rev = rev;
-        self.theirs = items.into_iter().take(MAX_ITEMS).collect();
+        self.theirs = items
+            .iter()
+            .take(MAX_ITEMS)
+            .filter_map(|j| serde_json::from_str::<Item>(j).ok())
+            .filter(Item::is_valid)
+            .collect();
+        self.theirs_raw = items;
         self.their_coins = coins;
     }
 
@@ -208,8 +260,13 @@ impl Trade {
         if self.phase != Phase::Open {
             return Err(TradeError::NotOpen);
         }
+        if self.my_ready.is_some() {
+            // (Said already. A second word could choose the other way to settle it.)
+            return Err(TradeError::Locked);
+        }
         self.check(c)?;
         self.my_ready = Some((self.my_rev, self.their_rev));
+        self.my_nonce = None;
         self.they_changed = false;
         Ok(Out::Ready {
             rev: self.my_rev,
@@ -217,9 +274,59 @@ impl Trade {
         })
     }
 
+    /// [`Self::ready`] on a side that can let the server settle it. `nonce`: random, new every
+    /// time. (Goods the server wouldn't take go the other way.)
+    pub fn ready_by_server(&mut self, c: &Character, nonce: u64) -> Result<Out, TradeError> {
+        let out = self.ready(c)?;
+        if !self.give().fits() || !self.want().fits() {
+            return Ok(out);
+        }
+        self.my_nonce = Some(nonce);
+        Ok(Out::ReadyByServer {
+            rev: self.my_rev,
+            peer_rev: self.their_rev,
+            nonce,
+        })
+    }
+
     pub fn on_ready(&mut self, rev: u16, peer_rev: u16) {
         if self.phase == Phase::Open {
             self.their_ready = Some((rev, peer_rev));
+            self.their_nonce = None;
+        }
+    }
+
+    pub fn on_ready_by_server(&mut self, rev: u16, peer_rev: u16, nonce: u64) {
+        if self.phase == Phase::Open {
+            self.their_ready = Some((rev, peer_rev));
+            self.their_nonce = Some(nonce);
+        }
+    }
+
+    /// The trade's number, if it is agreed and both sides said the server shall settle it. Both
+    /// sides get the same answer.
+    pub fn by_server(&self) -> Option<u64> {
+        let (a, b) = (self.my_nonce?, self.their_nonce?);
+        self.agreed().then(|| trade_number(a, b))
+    }
+
+    /// Our offer as the server gets it.
+    pub fn give(&self) -> Goods {
+        Goods {
+            items: self
+                .mine
+                .iter()
+                .filter_map(|(_, it)| custody::pack(it))
+                .collect(),
+            coins: self.my_coins,
+        }
+    }
+
+    /// Their offer, to the letter.
+    pub fn want(&self) -> Goods {
+        Goods {
+            items: self.theirs_raw.clone(),
+            coins: self.their_coins,
         }
     }
 
@@ -238,8 +345,8 @@ impl Trade {
 
     /// The bag or the purse changed under our offer (a pickup merged into an offered stack,
     /// coins were lost): offers what those slots hold now, and withdraws our readiness. `None`
-    /// when the offer still holds. An agreement the peer reached on the old offer is refused by
-    /// the journal: they hear that we never prepared, and take theirs back.
+    /// when the offer still holds. (They may agree to the old one before they hear of it:
+    /// [`Self::crossed`].)
     pub fn refresh(&mut self, c: &Character) -> Option<Out> {
         if self.phase != Phase::Open
             || (self.my_coins <= c.coins
@@ -255,17 +362,30 @@ impl Trade {
             })
             .collect();
         self.my_coins = self.my_coins.min(c.coins);
-        self.my_ready = None;
+        self.withdrawn = self.my_ready.take().or(self.withdrawn);
+        self.my_nonce = None;
+        self.their_ready = None;
         self.my_rev = self.my_rev.wrapping_add(1);
         Some(Out::Offer {
             rev: self.my_rev,
-            items: self.mine.iter().map(|(_, it)| it.clone()).collect(),
+            items: self.give().items,
             coins: self.my_coins,
         })
     }
 
+    /// They got ready for a pair of offers we had been ready for and then took back
+    /// ([`Self::refresh`]): for them it is agreed, and their half is on its way. They must be told
+    /// that ours isn't (`Cancel`).
+    pub fn crossed(&self) -> bool {
+        self.withdrawn
+            .is_some_and(|(mine, theirs)| self.their_ready == Some((theirs, mine)))
+    }
+
     /// Whether committing would work on `c` right now.
     pub fn check(&self, c: &Character) -> Result<(), TradeError> {
+        if self.theirs.len() != self.theirs_raw.len() {
+            return Err(TradeError::Unknown);
+        }
         if c.coins < self.my_coins {
             return Err(TradeError::NotEnoughCoins);
         }
@@ -315,6 +435,18 @@ impl Trade {
         self.phase = Phase::Done;
         Ok(overflow)
     }
+}
+
+/// One number from both sides' nonces, the same whichever side computes it.
+fn trade_number(a: u64, b: u64) -> u64 {
+    let mut x = 0;
+    for n in [a.min(b), a.max(b)] {
+        x = (x ^ n).wrapping_add(0x9e37_79b9_7f4a_7c15);
+        x = (x ^ (x >> 30)).wrapping_mul(0xbf58_476d_1ce4_e5b9);
+        x = (x ^ (x >> 27)).wrapping_mul(0x94d0_49bb_1331_11eb);
+        x ^= x >> 31;
+    }
+    x.max(1)
 }
 
 /// Journal entry state (`TradeStep::Sync::state`: 0 = no entry).
@@ -417,10 +549,6 @@ impl PendingTrade {
         });
         let first = named.next()?;
         named.next().is_none().then_some(first.0)
-    }
-
-    pub fn moves_anything(&self) -> bool {
-        !self.gave.is_empty() || !self.got.is_empty() || self.gave_coins > 0 || self.got_coins > 0
     }
 }
 
@@ -687,6 +815,11 @@ mod tests {
         match out {
             Out::Offer { rev, items, coins } => t.on_offer(rev, items, coins),
             Out::Ready { rev, peer_rev } => t.on_ready(rev, peer_rev),
+            Out::ReadyByServer {
+                rev,
+                peer_rev,
+                nonce,
+            } => t.on_ready_by_server(rev, peer_rev, nonce),
         }
     }
 
@@ -778,6 +911,97 @@ mod tests {
         assert!(ta.ready(&a).is_ok());
     }
 
+    // ---- By the server: both sides choose alike ----
+
+    /// Both offer, then get ready: `can` says who can use the server at that moment.
+    fn agree(can: [bool; 2], nonces: [u64; 2]) -> (Trade, Trade) {
+        let (a, b, mut ta, mut tb) = pair();
+        deliver(&mut tb, ta.set_offer(&a, &[0], 120).unwrap());
+        deliver(&mut ta, tb.set_offer(&b, &[0], 7).unwrap());
+        let ready = |t: &mut Trade, c: &Character, can: bool, n: u64| {
+            if can {
+                t.ready_by_server(c, n).unwrap()
+            } else {
+                t.ready(c).unwrap()
+            }
+        };
+        // (Their messages cross.)
+        let ra = ready(&mut ta, &a, can[0], nonces[0]);
+        let rb = ready(&mut tb, &b, can[1], nonces[1]);
+        deliver(&mut tb, ra);
+        deliver(&mut ta, rb);
+        assert!(ta.agreed() && tb.agreed());
+        (ta, tb)
+    }
+
+    #[test]
+    fn both_sides_choose_the_same_way_whatever_each_knows_of_the_server() {
+        for can in [[true, true], [true, false], [false, true], [false, false]] {
+            let (ta, tb) = agree(can, [5, 9]);
+            assert_eq!(ta.by_server(), tb.by_server(), "{can:?}");
+            assert_eq!(ta.by_server().is_some(), can == [true, true], "{can:?}");
+            assert_eq!((ta.give(), ta.want()), (tb.want(), tb.give()));
+        }
+    }
+
+    #[test]
+    fn every_trade_has_a_number_of_its_own() {
+        let n = |nonces| agree([true; 2], nonces).0.by_server().unwrap();
+        // The same two, the same offers, again; and who asks doesn't matter.
+        assert_ne!(n([5, 9]), n([5, 10]));
+        assert_ne!(n([5, 9]), n([6, 9]));
+        assert_ne!(n([5, 5]), n([6, 6]), "equal nonces don't cancel out");
+        assert_eq!(n([5, 9]), n([9, 5]));
+    }
+
+    #[test]
+    fn an_older_word_on_the_server_does_not_count() {
+        let (a, b, mut ta, mut tb) = pair();
+        // Bea was ready by the server, for an offer Ann then changes.
+        deliver(&mut ta, tb.ready_by_server(&b, 9).unwrap());
+        deliver(&mut tb, ta.set_offer(&a, &[], 10).unwrap());
+        deliver(&mut tb, ta.ready_by_server(&a, 5).unwrap());
+        assert_eq!((ta.by_server(), tb.by_server()), (None, None));
+        // Now the server has trouble, as Bea knows and Ann doesn't.
+        deliver(&mut ta, tb.ready(&b).unwrap());
+        assert!(ta.agreed() && tb.agreed());
+        assert_eq!((ta.by_server(), tb.by_server()), (None, None));
+        // Ready is said once: no second word that chooses otherwise.
+        assert_eq!(tb.ready_by_server(&b, 11), Err(TradeError::Locked));
+        assert_eq!(tb.by_server(), None);
+    }
+
+    /// Rev counters that went all the way round: the pair of numbers says nothing about the
+    /// choice from the round before.
+    #[test]
+    fn revs_that_wrap_change_nothing() {
+        let (a, b, mut ta, mut tb) = pair();
+        deliver(&mut tb, ta.set_offer(&a, &[], 1).unwrap());
+        deliver(&mut ta, tb.ready_by_server(&b, 9).unwrap());
+        for n in 0..=u16::MAX {
+            let coins = u32::from(n % 100);
+            deliver(&mut tb, ta.set_offer(&a, &[], coins).unwrap());
+        }
+        assert_eq!(ta.my_rev, 1);
+        deliver(&mut tb, ta.ready_by_server(&a, 5).unwrap());
+        assert!(!ta.agreed() && !tb.agreed(), "Bea has to look again");
+        deliver(&mut ta, tb.ready(&b).unwrap());
+        assert_eq!((ta.by_server(), tb.by_server()), (None, None));
+    }
+
+    #[test]
+    fn what_we_want_is_their_offer_to_the_letter() {
+        let (a, _, mut ta, _) = pair();
+        // Written differently than we would, with a field we don't have.
+        let odd = r#"{ "count":2, "def":902, "shine":1 }"#.to_owned();
+        ta.on_offer(1, vec![odd.clone()], 3);
+        assert_eq!(ta.theirs, [bag_item(HEARTY_DRAUGHT, 2)]);
+        assert_eq!(ta.want().items, [odd]);
+        // Something nobody here can read is no offer to agree to.
+        ta.on_offer(2, vec![r#"{"def":65000}"#.into()], 3);
+        assert_eq!(ta.ready(&a), Err(TradeError::Unknown));
+    }
+
     // ---- Journal: a client killed at every step of a trade ----
 
     #[derive(Clone, Debug)]
@@ -833,6 +1057,7 @@ mod tests {
                         match o {
                             Out::Offer { rev, items, coins } => t.on_offer(rev, items, coins),
                             Out::Ready { rev, peer_rev } => t.on_ready(rev, peer_rev),
+                            Out::ReadyByServer { .. } => unreachable!("no server here"),
                         }
                     }
                     self.try_prepare(out, peer);
@@ -1185,13 +1410,14 @@ mod tests {
         // A tonic is picked up into the offered stack, some coins are lost.
         a.bag.add(bag_item(RED_TONIC, 1)).unwrap();
         a.coins = 100;
-        assert_eq!(ta.ready(&a), Err(TradeError::NotEnoughCoins));
+        assert_eq!(ta.check(&a), Err(TradeError::NotEnoughCoins));
         let out = ta.refresh(&a).expect("offered again");
         assert!(ta.my_ready.is_none(), "not agreed to by us");
         // They agree to the old offer before they hear of it: that is no agreement.
         let late = tb.ready(&b).unwrap();
+        assert!(!ta.crossed());
         deliver(&mut ta, late);
-        assert!(!ta.agreed());
+        assert!(!ta.agreed() && ta.crossed(), "they have to be told");
         deliver(&mut tb, out);
         assert_eq!((tb.theirs[0].count, tb.their_coins), (4, 100));
         assert!(tb.my_ready.is_none());

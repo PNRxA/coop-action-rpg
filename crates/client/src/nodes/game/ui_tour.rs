@@ -855,6 +855,9 @@ fn steps() -> Vec<Step> {
         ("trade_window_ready", 20, |g| {
             with_session(g, |g, s| g.trade_tour(s, 2));
         }),
+        ("trade_window_settling", 20, |g| {
+            with_session(g, |g, s| g.trade_tour(s, 4));
+        }),
         ("hud_trade_invitation", 30, |g| {
             if let Some(bag) = fake(|f| f.bag.take()) {
                 g.character.bag = bag;

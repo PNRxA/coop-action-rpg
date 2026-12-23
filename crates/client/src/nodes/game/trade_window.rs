@@ -220,7 +220,7 @@ impl Game {
             b.set_h_size_flags(SizeFlags::EXPAND_FILL);
             b.signals()
                 .pressed()
-                .connect_other(&gd, move |g: &mut Self| g.trade_answered(yes));
+                .connect_other(&gd, move |g: &mut Self| g.trade_card_pressed(yes));
             btns.add_child(&b);
         }
         col.add_child(&btns);
@@ -375,7 +375,7 @@ impl Game {
         };
         match t.phase {
             Phase::Invited if !s.coop.trade.hidden => self.trade_card(s),
-            Phase::Open => {
+            Phase::Open | Phase::Settling => {
                 // The window owns the screen: a ping wheel still up closes.
                 s.coop.close_ping_wheel();
                 if s.coop.trade.win.is_none() {
@@ -391,6 +391,7 @@ impl Game {
         let ui = &mut s.coop.trade;
         let Some(mut w) = ui.win.take() else { return };
         let first = w.bag_shown.is_none();
+        let settling = t.phase == Phase::Settling;
         w.purse.set_text(&format!("{} coins", self.character.coins));
         let bag: Vec<(usize, Item)> = self
             .character
@@ -414,7 +415,8 @@ impl Game {
         }
         for (i, it) in &bag {
             if let Some(b) = w.widgets.get_mut(&Focus::Bag(*i)) {
-                let on = ui.slots.contains(i);
+                // (Settling, what we give has left the bag, and its slots may hold something new.)
+                let on = !settling && ui.slots.contains(i);
                 theme::set_row(b, on);
                 b.add_theme_color_override("font_color", theme::rarity_color(it.rarity));
             }
@@ -436,6 +438,7 @@ impl Game {
         } else if !w.widgets.contains_key(&ui.focus) {
             ui.focus = match ui.focus {
                 Focus::Theirs(i) => nearest(i, t.theirs.len()),
+                _ if settling => Focus::Ready,
                 _ => Focus::Coins,
             };
         }
@@ -480,7 +483,9 @@ impl Game {
         );
         w.get_coins.set_text(&format!("+ {} coins", t.their_coins));
         if let Some(b) = w.widgets.get_mut(&Focus::Ready) {
-            b.set_text(if t.my_ready.is_some() {
+            b.set_text(if settling {
+                "Settling with the server..."
+            } else if t.my_ready.is_some() {
                 "Waiting for them..."
             } else {
                 "Ready (locks your offer)"
@@ -601,7 +606,7 @@ impl Game {
         self.session = Some(s);
     }
 
-    fn trade_answered(&mut self, yes: bool) {
+    fn trade_card_pressed(&mut self, yes: bool) {
         let Some(mut s) = self.session.take() else {
             return;
         };
@@ -628,7 +633,7 @@ impl Game {
     }
 
     /// UI tour: the window at its fullest, with a made-up bag and offers (`step` 0: a bag row
-    /// in focus, 1: something of theirs, 2: Ready), or an invitation (3).
+    /// in focus, 1: something of theirs, 2: Ready, 4: settling), or an invitation (3).
     pub(super) fn trade_tour(&mut self, s: &mut Session, step: u8) {
         let ui = &mut s.coop.trade;
         ui.close();
@@ -651,8 +656,16 @@ impl Game {
             .skip(trade::MAX_ITEMS)
             .map(|(_, it)| it.clone())
             .collect();
+        let theirs = theirs
+            .iter()
+            .filter_map(crate::logic::custody::pack)
+            .collect();
         t.on_offer(3, theirs, 98_765);
         t.on_ready(3, t.my_rev);
+        if step == 4 {
+            let _ = t.ready(&self.character);
+            t.phase = Phase::Settling;
+        }
         ui.trade = Some(t);
         self.trade_draw(s);
         let ui = &mut s.coop.trade;

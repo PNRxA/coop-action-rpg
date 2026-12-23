@@ -243,6 +243,10 @@ pub(super) struct ZoneFlow {
     pub prompt: Option<&'static str>,
     /// Props this player used this session (local, not replicated; see `nodes/props.rs`).
     used: HashSet<String>,
+    /// What the server keeps about this zone besides its foes and props: the seed of its
+    /// population (`ZoneWelcome::seed`; 0 alone) and its memos ([`Game::zone_memo`]).
+    pub(super) seed: u64,
+    pub(super) memos: Vec<coop_protocol::ZoneMemo>,
     pub(super) progress: WorldProgress,
     progress_path: PathBuf,
     pub events: Gd<ZoneEvents>,
@@ -491,6 +495,8 @@ impl ZoneFlow {
             secrets: SecretWalls::default(),
             prompt: None,
             used: HashSet::new(),
+            seed: 0,
+            memos: Vec::new(),
             progress,
             progress_path: path,
             events,
@@ -928,6 +934,7 @@ impl Game {
                 zone: wire_zone(id),
             });
             s.zone.awaiting_welcome = true;
+            (s.zone.seed, s.zone.memos) = Default::default();
             s.authority = None;
             s.state_timer = 0.0;
             s.entity_timer = 0.0;
@@ -1020,6 +1027,8 @@ impl Game {
             zw.props.len()
         );
         s.authority = Some(zw.authority);
+        s.zone.seed = zw.seed;
+        s.zone.memos = zw.memos;
         let alone = zw.players.is_empty();
         let ally = s
             .zone
@@ -1060,6 +1069,23 @@ impl Game {
         }
         // A trial run everyone left mid-way is over: not a lobby with its old gates and foes.
         self.trials_on_welcome(s, alone, stale, zw.empty_secs);
+    }
+
+    /// As the zone's authority: something about this zone the next one must know (docs/
+    /// WORLD_STORE.md). An empty value forgets the key.
+    #[allow(dead_code)] // (For features that need it; the server side is tested.)
+    pub(super) fn zone_memo(s: &mut Session, memo: coop_protocol::ZoneMemo) {
+        if s.is_authority() {
+            s.send(ClientMsg::ZoneMemo(memo.clone()));
+            Self::zone_memo_heard(s, memo);
+        }
+    }
+
+    pub(super) fn zone_memo_heard(s: &mut Session, memo: coop_protocol::ZoneMemo) {
+        s.zone.memos.retain(|m| m.key != memo.key);
+        if !memo.value.is_empty() {
+            s.zone.memos.push(memo);
+        }
     }
 
     /// The world roster changed (`ServerMsg::Party`).

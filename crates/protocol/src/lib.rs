@@ -56,7 +56,7 @@ pub use store::{
 /// `ZoneWelcome::{seed, memos}`, `PartyMember::who`, `RejectReason::Password`,
 /// `ClientMsg::{Store, StoreConfirm, StoreLook, ZoneMemo, KeepLodging, KnockStored, AskWorld}`,
 /// `ServerMsg::{StoreAnswer, Delivery, DeliveriesDone, Shelf, StoreChanged, ZoneMemo,
-/// StoredLodging, WorldPage}`.
+/// StoredLodging, WorldPage}`, `TradeStep::ReadyByServer`.
 /// v22: the market and the friends' chest (`market.rs`): `StoreOp::{MarketList, MarketBuy,
 /// MarketPrice, MarketCancel, MarketCollect}`, `ClientMsg::{MarketLook, ChestLook}`,
 /// `ServerMsg::{Market, MarketNews, ChestLog}`.

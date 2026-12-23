@@ -8,7 +8,8 @@
 //! Arguments: server URL, clients, players per world, seconds, and optionally the server's PID
 //! (then its CPU time and peak memory are read from /proc and reported). Every client sends its
 //! state at 20 Hz and a chat line every few seconds; the first player of each world also sends
-//! a 24-enemy snapshot at 15 Hz (like an authority). Reports messages received per client.
+//! a 24-enemy snapshot at 15 Hz (like an authority), whose foes lose health all the time, so a
+//! server that keeps its worlds has something to write for each of them every second. Reports messages received per client.
 //! A handful of clients also misbehave (garbage frames) to make sure nobody else suffers.
 
 use std::sync::Arc;
@@ -71,15 +72,24 @@ async fn main() -> anyhow::Result<()> {
                 name: format!("Bot{i}"),
                 world: format!("soak-{}", i / per_world),
                 appearance: Appearance::default(),
-                who: Default::default(),
+                who: Identity {
+                    key: Some(PlayerKey([(i % per_world) as u8 + 1; 32])),
+                    character: i as u64 + 1,
+                    ..Default::default()
+                },
             };
-            if tx
-                .send(Message::Binary(encode(&hello).unwrap().into()))
-                .await
-                .is_err()
-            {
-                failures.fetch_add(1, Ordering::Relaxed);
-                return;
+            let zone = ClientMsg::SetZone {
+                zone: "rootwound".into(),
+            };
+            for m in [hello, zone] {
+                if tx
+                    .send(Message::Binary(encode(&m).unwrap().into()))
+                    .await
+                    .is_err()
+                {
+                    failures.fetch_add(1, Ordering::Relaxed);
+                    return;
+                }
             }
             let authority = i % per_world == 0;
             let misbehaves = i % 37 == 5;
@@ -110,7 +120,7 @@ async fn main() -> anyhow::Result<()> {
                         (0..24)
                             .map(|e| EntityState {
                                 id: EntityId(e),
-                                hp: 100,
+                                hp: 100 - (n / 15) as i32 % 90,
                                 max_hp: 100,
                                 pos: [e as f32 * 16.0, 200.0],
                                 ..Default::default()
