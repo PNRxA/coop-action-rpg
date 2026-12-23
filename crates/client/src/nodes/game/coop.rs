@@ -1236,6 +1236,7 @@ impl Game {
         if s.quests.dialogue_open() {
             s.send(ClientMsg::Event(GameEvent::Talking { active: true }));
         }
+        self.prof_on_player_joined(s);
         self.wev_on_player_joined(s);
         self.trials_on_player_joined(s);
     }

@@ -123,7 +123,13 @@ impl Band {
                     set: *set,
                     by: by.0,
                 };
-                if self.beat.hear(beat, clock.at(now)) {
+                // (Until we know what time it is, we can't tell a beat from the far future.)
+                let now_ms = if clock.ready() {
+                    clock.at(now)
+                } else {
+                    f64::from(beat.set)
+                };
+                if self.beat.hear(beat, now_ms) {
                     News::Beat
                 } else {
                     News::Nothing
@@ -150,6 +156,23 @@ mod tests {
     const CID: PlayerId = PlayerId(3);
     const DORA: PlayerId = PlayerId(4);
     const SERVER: f64 = 1_790_000_000_000.0;
+
+    /// What time it is as a beat says it (32 bits of milliseconds) is above 2^31 for weeks on end.
+    #[test]
+    fn a_beat_heard_before_the_clock_is_kept_in_any_month() {
+        for days in 0..60 {
+            let server = SERVER + f64::from(days) * 86_400_000.0;
+            let msg = MusicMsg::Beat {
+                tempo: 2,
+                set: beat::short(server - 5000.0),
+                by: CID,
+            };
+            let mut b = Band::default();
+            let news = b.tell(CID, &msg, true, 0.1, &SharedClock::default());
+            assert!(matches!(news, News::Beat), "day {days}");
+            assert_eq!(b.beat.tempo, 2);
+        }
+    }
 
     enum What {
         Msg(PlayerId, MusicMsg),

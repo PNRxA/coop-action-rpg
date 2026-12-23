@@ -57,6 +57,8 @@ prof|240|core|professions solo: mine, forage, fish, scrounge; cook, brew, smelt;
 prof-coop|150||professions co-op: two players work the same node; a camp-fire feast feeds both
 zones|120||route bot walks hub -> rootwound -> hub
 multiplayer|150|core|two clients: drop-in, zone changes, party, travel to ally, migration, shared XP
+ally-late|60|core|travel to an ally who entered the zone just before and says where they stand only later
+talk-quit|60|core|somebody leaves in the middle of a talk; whoever saw it changes zones after
 social|120||emotes, chat bubbles, profiles, inspect between two clients
 combat|180|core|shared combat: two bots agree on every hit and kill; downed + revived
 authority-quits|180|core|three bots; the authority quits mid-fight: replay, kill numbering
@@ -655,6 +657,36 @@ stage_multiplayer() {
   grep -q "bot picks shrine option 'Travel to Alpha (Rootwound Terrace)'" "$D/b.log" || fail "travel to ally"
   grep -q "\[zone\] joined ally #" "$D/b.log" || fail "travel to ally did not land next to Alpha"
   no_errors "$D/a.log" && no_errors "$D/b.log" || fail "errors in client logs"
+}
+
+stage_ally-late() {
+  start_server
+  gd --quit-after 1500 -- --connect="$URL" --world=late --name=Alpha --bot --invulnerable --zone=hub --route=2 --slow-zone=1500 --profile=late-a >"$D/a.log" 2>&1 &
+  local A=$!
+  wait_log "$D/a.log" "\[net\] zone welcome: zone=hub" || fail "Alpha never entered the hub"
+  gd --quit-after 6000 -- --connect="$URL" --world=late --name=Bravo --bot --zone=hub --route= --travel-to-ally --profile=late-b >"$D/b.log" 2>&1 &
+  local B=$!
+  wait_log "$D/b.log" "\[zone\] \(joined\|not joining\) ally #" 200 || fail "Bravo did nothing about the ally"
+  grep -A99 "\[net\] zone welcome: zone=rootwound .*present=\[Alpha" "$D/b.log" | grep -q "\[net\] first state from #" || fail "the test is not one: Alpha's position was already known"
+  grep -q "\[zone\] joined ally #" "$D/b.log" || fail "Bravo did not land next to Alpha: $(grep "not joining" "$D/b.log")"
+  stop_client "$A"; stop_client "$B"
+  no_errors "$D/a.log" && no_errors "$D/b.log" || fail "errors in client logs"
+}
+
+stage_talk-quit() {
+  start_server
+  gd --quit-after 6000 -- --connect="$URL" --world=talk --name=Alpha --bot --route= --invulnerable --zone=hub --quest-talk=wick@1 --profile=talk-a >"$D/a.log" 2>&1 &
+  local A=$!
+  wait_log "$D/a.log" "\[dialogue\] wick" || fail "Alpha never opened a dialogue"
+  gd --quit-after 6000 -- --connect="$URL" --world=talk --name=Bravo --bot --route=2 --invulnerable --zone=hub --profile=talk-b >"$D/b.log" 2>&1 &
+  local B=$!
+  wait_log "$D/b.log" "\[quest\] #[0-9]* is talking" || fail "Bravo did not see Alpha talk"
+  stop_client "$A"
+  wait_log "$D/b.log" "\[net\] player left: Alpha" || fail "Bravo did not see Alpha leave"
+  grep -q "entered rootwound" "$D/b.log" && fail "the test is not one: Bravo changed zones first"
+  wait_log "$D/b.log" "\[zone\] in=rootwound" 200 || fail "Bravo did not get to the next zone: $(grep -m1 -A1 "panicked" "$D/b.log")"
+  stop_client "$B"
+  no_errors "$D/b.log" || fail "errors in b"
 }
 
 stage_social() {
