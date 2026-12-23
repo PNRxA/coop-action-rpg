@@ -100,7 +100,7 @@ impl Here {
 /// Goods between this character and the worlds that hold some for it (`CoopSave::custody`, a
 /// defaulted field added with protocol v22).
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
-#[serde(default)]
+#[serde(from = "OnDisk", into = "OnDisk")]
 pub struct Custody {
     /// Requests without an answer, oldest first, with what was given along.
     pub open: Vec<Open>,
@@ -111,13 +111,58 @@ pub struct Custody {
 }
 
 /// A delivery in this save.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Saved {
     pub world: u64,
     pub id: u64,
     /// `None`: saved before there were keys.
-    #[serde(default)]
     pub world_key: Option<HostPublic>,
+}
+
+/// [`Custody`] as it is written. `saved` keeps the shape it had before there were keys, so that an
+/// older game still opens the save; it drops `saved_keys`, and its entries count as old ones then.
+#[derive(Clone, Default, Serialize, Deserialize)]
+#[serde(default)]
+struct OnDisk {
+    open: Vec<Open>,
+    saved: Vec<(u64, u64)>,
+    /// One for each of `saved`.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    saved_keys: Vec<Option<HostPublic>>,
+    owed: Vec<Item>,
+}
+
+impl From<Custody> for OnDisk {
+    fn from(c: Custody) -> Self {
+        Self {
+            open: c.open,
+            saved: c.saved.iter().map(|s| (s.world, s.id)).collect(),
+            saved_keys: c.saved.iter().map(|s| s.world_key).collect(),
+            owed: c.owed,
+        }
+    }
+}
+
+impl From<OnDisk> for Custody {
+    fn from(d: OnDisk) -> Self {
+        let keys = if d.saved_keys.len() == d.saved.len() {
+            d.saved_keys
+        } else {
+            vec![None; d.saved.len()]
+        };
+        let saved = d.saved.into_iter().zip(keys);
+        Self {
+            open: d.open,
+            saved: saved
+                .map(|((world, id), world_key)| Saved {
+                    world,
+                    id,
+                    world_key,
+                })
+                .collect(),
+            owed: d.owed,
+        }
+    }
 }
 
 /// One unanswered request.

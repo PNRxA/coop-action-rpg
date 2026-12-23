@@ -791,7 +791,7 @@ JSON
   grep -qE "\[save\] migrated v4 save 'Old Hero': combat (2[2-9]|3[0-9]) total [0-9]+ unspent [0-9]+ wall_jump=true double_jump=true skills=\[stonebreak 27" "$D/migrate.log" || fail "v4 save not migrated fairly"
   grep -q "Session started (solo) as Old Hero" "$D/migrate.log" || fail "migrated character did not play"
   no_errors "$D/migrate.log" || fail "errors loading a migrated save"
-  grep -q '"version": 6' "$UD/characters_smoke-mig/old-hero.json" || fail "migrated save was not written back as v6"
+  grep -q '"version": 5' "$UD/characters_smoke-mig/old-hero.json" || fail "migrated save was not written back as v5"
 }
 
 stage_saves() {

@@ -32,9 +32,7 @@ use super::stats::{CombatProfile, StatBlock, WeaponClass, base_stats};
 /// unlocks). v3 saves load as-is (the kit defaults).
 /// 5: use-based skills (`skills`: XP per skill, bought tree nodes) replace the single level,
 /// level XP and attribute points; v1-v4 saves are converted (`skills::migrate`).
-/// 6: goods on their way name their world by its key (`coop.custody`). An older game could not
-/// read `saved` any more, and must say that the save is too new instead of setting it aside.
-pub const SAVE_VERSION: u32 = 6;
+pub const SAVE_VERSION: u32 = 5;
 /// Share of carried coins dropped on death, percent.
 pub const DEATH_COIN_PCT: u32 = 10;
 
@@ -675,7 +673,6 @@ impl Character {
             // v2 -> v3 -> v4 only added fields (`econ`, item `upgrades`, `kit`), which default;
             // v4 -> v5 replaced the level with skills.
             2..=4 => migrate_v4(ch)?,
-            5 => serde_json::from_value(migrate_v5(ch))?,
             _ => serde_json::from_value(ch)?,
         };
         c.sanitize();
@@ -754,17 +751,6 @@ fn apply_legacy(c: &mut Character, level: u16, xp: u32, attrs: OldAttributes) {
     if level >= OLD_DOUBLE_JUMP_LEVEL {
         c.kit.moves.double_jump = true;
     }
-}
-
-/// Version 5 saves: `coop.custody.saved` was a list of pairs (world, delivery).
-fn migrate_v5(mut v: Value) -> Value {
-    let saved = v.pointer_mut("/coop/custody/saved");
-    for s in saved.and_then(Value::as_array_mut).into_iter().flatten() {
-        if let Some([world, id]) = s.as_array().map(Vec::as_slice) {
-            *s = serde_json::json!({ "world": world, "id": id });
-        }
-    }
-    v
 }
 
 /// Version 2-4 saves: everything as today except `level`, `xp`, `attributes`, `points`.
@@ -1084,7 +1070,7 @@ mod tests {
     fn rejects_future_saves() {
         let json = Character::new("x")
             .to_json()
-            .replace("\"version\": 6", "\"version\": 999");
+            .replace("\"version\": 5", "\"version\": 999");
         assert!(matches!(
             Character::from_json(&json),
             Err(SaveError::TooNew(999))
@@ -1136,7 +1122,7 @@ mod tests {
         assert!(c.owns_look(Slot::Headgear, 2));
         // Saving writes the current version, which loads back identically.
         let json = c.to_json();
-        assert!(json.contains("\"version\": 6"));
+        assert!(json.contains("\"version\": 5"));
         assert!(!json.contains("\"attributes\""));
         assert_eq!(Character::from_json(&json).unwrap(), c);
     }
@@ -1207,7 +1193,7 @@ mod tests {
         assert!(c.stats().get(Stat::MaxHp) > fresh.stats().get(Stat::MaxHp) + 60);
         assert!(c.combat().hit_damage(false) > fresh.combat().hit_damage(false));
         assert!(c.skills.unspent_total() <= 18 * 3);
-        // Loads back identically.
+        // Loads back identically as v5.
         let back = Character::from_json(&c.to_json()).unwrap();
         assert_eq!(back, c);
         assert_eq!(Character::save_version_of(&c.to_json()), Some(SAVE_VERSION));

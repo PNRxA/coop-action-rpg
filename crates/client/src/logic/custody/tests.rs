@@ -1295,3 +1295,26 @@ fn without_a_proof_a_kept_world_is_none() {
     let r = ask(&mut c, &h, "w", 2, &[], 0, gift_to_the_chest(), 0);
     assert_eq!(r, Err(AskError::NoStore));
 }
+
+/// An older game opens the save too: `saved` is what it was, and only the keys are extra.
+#[test]
+fn an_older_game_still_reads_what_is_saved() {
+    let key = HostPublic([7; 32]);
+    let saved = |id, world_key| Saved {
+        world: 9,
+        id,
+        world_key,
+    };
+    let c = Custody {
+        saved: vec![saved(1, None), saved(2, Some(key))],
+        ..Default::default()
+    };
+    let mut v = serde_json::to_value(&c).unwrap();
+    assert_eq!(v["saved"], serde_json::json!([[9, 1], [9, 2]]));
+    assert_eq!(serde_json::from_value::<Custody>(v.clone()).unwrap(), c);
+    // It writes the save without what it doesn't know: then those are old entries.
+    v.as_object_mut().unwrap().remove("saved_keys");
+    v["saved"].as_array_mut().unwrap().remove(0);
+    let back: Custody = serde_json::from_value(v).unwrap();
+    assert_eq!(back.saved, [saved(2, None)]);
+}

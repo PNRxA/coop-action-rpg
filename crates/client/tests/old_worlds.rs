@@ -155,9 +155,11 @@ async fn what_v23_and_v24_left_goes_on() {
         let (key, found) = identity::load_or_make(&dir.join("player_key.json")).unwrap();
         assert_eq!(found, Found::Kept, "{v}");
         let mut c = Character::from_json(&read("character.json")).unwrap();
-        // The same for the character: it is too new for the game that wrote this (version 5).
-        assert_eq!(Character::save_version_of(&read("character.json")), Some(5));
-        assert_eq!(Character::save_version_of(&c.to_json()), Some(6));
+        // (The character's version stays: the game that wrote this still opens it.)
+        assert_eq!(
+            Character::save_version_of(&c.to_json()),
+            Character::save_version_of(&read("character.json"))
+        );
         assert_eq!(
             (c.coop.custody.open.len(), c.coop.custody.saved.len()),
             (4, 1)
