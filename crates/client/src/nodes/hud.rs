@@ -750,6 +750,13 @@ impl Hud {
         self.feed_line(text, theme::dim().lightened(0.25), FEED_TIME, false);
     }
 
+    /// [`Self::message`] with something in it that is for the eyes only: `logged` goes to the logs
+    /// and to the voice, which has a log too.
+    pub fn private_message(&mut self, text: &str, logged: &str) {
+        super::notices::log("msg", logged);
+        self.feed_line(text, theme::dim().lightened(0.25), FEED_TIME, false);
+    }
+
     /// Something may be wrong with the player's things: stays longer than a message.
     pub fn warning(&mut self, text: &str) {
         let line = format!("! {text}");

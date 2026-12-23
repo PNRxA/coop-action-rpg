@@ -35,9 +35,6 @@ use crate::tunnel::{self, Doorkeeper, PeerKey, Tunnels};
 const WORLD: &str = "1";
 /// How long our goodbye to a server may hold up what comes next.
 const GOODBYE: Duration = Duration::from_millis(300);
-/// How long quitting waits for our server, and then for the tunnels' goodbyes.
-const QUIT_SERVER: Duration = Duration::from_secs(2);
-const QUIT_TUNNELS: Duration = Duration::from_millis(500);
 /// Between our server telling a removed guest why and the end of their tunnel.
 const LAST_WORDS: Duration = Duration::from_millis(400);
 /// How often the list of guests is made anew.
@@ -77,6 +74,8 @@ struct Hosting {
     seats: usize,
     /// Whether anything is kept.
     kept: bool,
+    /// Whether the guests' developer commands count.
+    dev: bool,
     makes_rows: Rows<PeerKey>,
     rows: Vec<Row<PeerKey>>,
     rows_t: f32,
@@ -164,6 +163,8 @@ pub(super) struct HostView {
     pub seats: usize,
     /// The world is kept for another day.
     pub kept: bool,
+    /// The guests' developer commands count.
+    pub dev: bool,
 }
 
 // ---- Before a game ----
@@ -322,6 +323,7 @@ impl Game {
                 told_code: None,
                 seats: o.seats,
                 kept: o.kept,
+                dev: false,
                 makes_rows: Rows::default(),
                 rows: Vec::new(),
                 rows_t: 0.0,
@@ -421,7 +423,9 @@ impl Game {
             g.wait(GOODBYE);
         }
         self.online_close();
-        let end = Instant::now() + QUIT_SERVER;
+        // (Also if it has stopped just now: its guests may not have heard of it.)
+        let hosting = self.online.closing.is_some();
+        let end = Instant::now() + online::QUIT_SERVER;
         while let Some(t) = &self.online.closing
             && !t.is_finished()
             && Instant::now() < end
@@ -429,7 +433,7 @@ impl Game {
             std::thread::sleep(Duration::from_millis(2));
         }
         self.online.way = None;
-        self.online.tunnels.shut_down(QUIT_TUNNELS);
+        self.online.tunnels.shut_down(online::quit_tunnels(hosting));
     }
 }
 
@@ -529,9 +533,14 @@ impl Game {
         let Some(mut s) = self.session.take() else {
             return;
         };
-        if let Some(text) = news {
-            // (Not logged: there may be a code in it.)
-            s.rpg.hud.message(&text);
+        if let Some((line, code)) = news {
+            let text = |code: &str| line.news(Some(code)).unwrap_or_default();
+            let hidden = text(online::HIDDEN_CODE);
+            let shown = match prefs::get().online.hide_code {
+                true => hidden.clone(),
+                false => text(&code),
+            };
+            s.rpg.hud.private_message(&shown, &hidden);
         }
         self.online_verdict(&mut s);
         self.session = Some(s);
@@ -623,8 +632,8 @@ impl Hosting {
         }
     }
 
-    /// What the feed has to say now.
-    fn tick(&mut self, dt: f32, code_file: Option<&Path>) -> Option<String> {
+    /// What the feed has to tell now, and the code it may need (never to be logged).
+    fn tick(&mut self, dt: f32, code_file: Option<&Path>) -> Option<(Line, String)> {
         let now = Instant::now();
         let due = |k: &(Instant, PeerKey)| k.0 <= now;
         for (_, key) in self.kicks.extract_if(.., |k| due(k)).collect::<Vec<_>>() {
@@ -656,7 +665,9 @@ impl Hosting {
                 }
             }
         }
-        self.told.news(self.told_code.as_deref())
+        self.told.news(Some(""))?;
+        let code = self.told_code.clone().unwrap_or_default();
+        Some((self.told.clone(), code))
     }
 
     fn make_rows(&mut self, now: Instant) {
@@ -685,6 +696,7 @@ impl Game {
             rows: h.rows.clone(),
             seats: h.seats,
             kept: h.kept,
+            dev: h.dev,
         })
     }
 
@@ -768,7 +780,8 @@ impl Game {
 
     /// Whether the guests' developer commands count. (Not at first.)
     pub(super) fn online_allow_dev(&mut self, on: bool) {
-        if let Some(h) = &self.online.hosting {
+        if let Some(h) = &mut self.online.hosting {
+            h.dev = on;
             h.hosted.control().allow_dev(on);
         }
     }
