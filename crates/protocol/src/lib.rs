@@ -19,8 +19,9 @@ pub use items::{EquipSlot, ItemId, ItemInstance, Rarity, Stats};
 pub use messages::{
     AnimState, ClientMsg, EnemyAi, EntityId, EntityState, GameEvent, GearInfo, LODGING_MAX_ITEMS,
     LODGING_MAX_NOTE, LODGING_MAX_SHOWN, LODGING_MAX_TEXT, LODGING_MAX_TROPHIES, LodgingItem,
-    LodgingLayout, LodgingMsg, PartyMember, PlayerId, PlayerInfo, PlayerProfile, PlayerState,
-    RejectReason, ServerMsg, TradeStep, TrialSnap, Welcome, ZoneWelcome,
+    LodgingLayout, LodgingMsg, MUSIC_MAX_NOTES, MUSIC_MAX_TUNE, MusicMsg, MusicNote, MusicTune,
+    PartyMember, PlayerId, PlayerInfo, PlayerProfile, PlayerState, RejectReason, ServerMsg,
+    TradeStep, TrialSnap, Welcome, ZoneWelcome,
 };
 
 /// Bumped whenever the wire format changes incompatibly. The server rejects mismatched clients.
@@ -44,8 +45,10 @@ pub use messages::{
 /// `GameEvent::Companion` (zone).
 /// v20: act 6 content, no message changed: the Sounding's room pool and rosters, which every
 /// client builds from the room's id alone, so mixed builds would stand in different rooms.
-/// v21: magic: `PlayerState::{glow, wisp}`, `GameEvent::{FocusCast, FocusLit}` (zone).
-pub const PROTOCOL_VERSION: u16 = 21;
+/// v21: instruments: `GameEvent::Music` (`MusicMsg`; to its `to` alone in any zone, else the
+/// sender's zone), `ClientMsg::Clock` / `ServerMsg::Clock` (the server's clock to the millisecond).
+/// v22: magic: `PlayerState::{glow, wisp}`, `GameEvent::{FocusCast, FocusLit}` (zone).
+pub const PROTOCOL_VERSION: u16 = 22;
 
 /// Default TCP port the relay server listens on.
 pub const DEFAULT_PORT: u16 = 7777;

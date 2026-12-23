@@ -1,0 +1,296 @@
+{
+ "instruments": {
+  "lute": {
+   "kind": "ring",
+   "base": 48,
+   "gain_db": 0.0,
+   "release_ms": 90,
+   "samples": [
+    {
+     "midi": 48,
+     "path": "res://assets/audio/instruments/lute/lute_48.wav"
+    },
+    {
+     "midi": 52,
+     "path": "res://assets/audio/instruments/lute/lute_52.wav"
+    },
+    {
+     "midi": 56,
+     "path": "res://assets/audio/instruments/lute/lute_56.wav"
+    },
+    {
+     "midi": 60,
+     "path": "res://assets/audio/instruments/lute/lute_60.wav"
+    },
+    {
+     "midi": 64,
+     "path": "res://assets/audio/instruments/lute/lute_64.wav"
+    },
+    {
+     "midi": 68,
+     "path": "res://assets/audio/instruments/lute/lute_68.wav"
+    },
+    {
+     "midi": 72,
+     "path": "res://assets/audio/instruments/lute/lute_72.wav"
+    },
+    {
+     "midi": 76,
+     "path": "res://assets/audio/instruments/lute/lute_76.wav"
+    },
+    {
+     "midi": 80,
+     "path": "res://assets/audio/instruments/lute/lute_80.wav"
+    },
+    {
+     "midi": 84,
+     "path": "res://assets/audio/instruments/lute/lute_84.wav"
+    }
+   ]
+  },
+  "whistle": {
+   "kind": "hold",
+   "base": 60,
+   "gain_db": 0.0,
+   "release_ms": 70,
+   "samples": [
+    {
+     "midi": 60,
+     "path": "res://assets/audio/instruments/whistle/whistle_60.wav"
+    },
+    {
+     "midi": 64,
+     "path": "res://assets/audio/instruments/whistle/whistle_64.wav"
+    },
+    {
+     "midi": 68,
+     "path": "res://assets/audio/instruments/whistle/whistle_68.wav"
+    },
+    {
+     "midi": 72,
+     "path": "res://assets/audio/instruments/whistle/whistle_72.wav"
+    },
+    {
+     "midi": 76,
+     "path": "res://assets/audio/instruments/whistle/whistle_76.wav"
+    },
+    {
+     "midi": 80,
+     "path": "res://assets/audio/instruments/whistle/whistle_80.wav"
+    },
+    {
+     "midi": 84,
+     "path": "res://assets/audio/instruments/whistle/whistle_84.wav"
+    },
+    {
+     "midi": 88,
+     "path": "res://assets/audio/instruments/whistle/whistle_88.wav"
+    },
+    {
+     "midi": 92,
+     "path": "res://assets/audio/instruments/whistle/whistle_92.wav"
+    },
+    {
+     "midi": 96,
+     "path": "res://assets/audio/instruments/whistle/whistle_96.wav"
+    }
+   ]
+  },
+  "fiddle": {
+   "kind": "hold",
+   "base": 48,
+   "gain_db": 0.0,
+   "release_ms": 110,
+   "samples": [
+    {
+     "midi": 48,
+     "path": "res://assets/audio/instruments/fiddle/fiddle_48.wav"
+    },
+    {
+     "midi": 52,
+     "path": "res://assets/audio/instruments/fiddle/fiddle_52.wav"
+    },
+    {
+     "midi": 56,
+     "path": "res://assets/audio/instruments/fiddle/fiddle_56.wav"
+    },
+    {
+     "midi": 60,
+     "path": "res://assets/audio/instruments/fiddle/fiddle_60.wav"
+    },
+    {
+     "midi": 64,
+     "path": "res://assets/audio/instruments/fiddle/fiddle_64.wav"
+    },
+    {
+     "midi": 68,
+     "path": "res://assets/audio/instruments/fiddle/fiddle_68.wav"
+    },
+    {
+     "midi": 72,
+     "path": "res://assets/audio/instruments/fiddle/fiddle_72.wav"
+    },
+    {
+     "midi": 76,
+     "path": "res://assets/audio/instruments/fiddle/fiddle_76.wav"
+    },
+    {
+     "midi": 80,
+     "path": "res://assets/audio/instruments/fiddle/fiddle_80.wav"
+    },
+    {
+     "midi": 84,
+     "path": "res://assets/audio/instruments/fiddle/fiddle_84.wav"
+    }
+   ]
+  },
+  "bars": {
+   "kind": "ring",
+   "base": 60,
+   "gain_db": 0.0,
+   "release_ms": 160,
+   "samples": [
+    {
+     "midi": 60,
+     "path": "res://assets/audio/instruments/bars/bars_60.wav"
+    },
+    {
+     "midi": 64,
+     "path": "res://assets/audio/instruments/bars/bars_64.wav"
+    },
+    {
+     "midi": 68,
+     "path": "res://assets/audio/instruments/bars/bars_68.wav"
+    },
+    {
+     "midi": 72,
+     "path": "res://assets/audio/instruments/bars/bars_72.wav"
+    },
+    {
+     "midi": 76,
+     "path": "res://assets/audio/instruments/bars/bars_76.wav"
+    },
+    {
+     "midi": 80,
+     "path": "res://assets/audio/instruments/bars/bars_80.wav"
+    },
+    {
+     "midi": 84,
+     "path": "res://assets/audio/instruments/bars/bars_84.wav"
+    },
+    {
+     "midi": 88,
+     "path": "res://assets/audio/instruments/bars/bars_88.wav"
+    },
+    {
+     "midi": 92,
+     "path": "res://assets/audio/instruments/bars/bars_92.wav"
+    },
+    {
+     "midi": 96,
+     "path": "res://assets/audio/instruments/bars/bars_96.wav"
+    }
+   ]
+  },
+  "bellows": {
+   "kind": "hold",
+   "base": 48,
+   "gain_db": 0.0,
+   "release_ms": 80,
+   "samples": [
+    {
+     "midi": 48,
+     "path": "res://assets/audio/instruments/bellows/bellows_48.wav"
+    },
+    {
+     "midi": 52,
+     "path": "res://assets/audio/instruments/bellows/bellows_52.wav"
+    },
+    {
+     "midi": 56,
+     "path": "res://assets/audio/instruments/bellows/bellows_56.wav"
+    },
+    {
+     "midi": 60,
+     "path": "res://assets/audio/instruments/bellows/bellows_60.wav"
+    },
+    {
+     "midi": 64,
+     "path": "res://assets/audio/instruments/bellows/bellows_64.wav"
+    },
+    {
+     "midi": 68,
+     "path": "res://assets/audio/instruments/bellows/bellows_68.wav"
+    },
+    {
+     "midi": 72,
+     "path": "res://assets/audio/instruments/bellows/bellows_72.wav"
+    },
+    {
+     "midi": 76,
+     "path": "res://assets/audio/instruments/bellows/bellows_76.wav"
+    },
+    {
+     "midi": 80,
+     "path": "res://assets/audio/instruments/bellows/bellows_80.wav"
+    },
+    {
+     "midi": 84,
+     "path": "res://assets/audio/instruments/bellows/bellows_84.wav"
+    }
+   ]
+  },
+  "drum": {
+   "kind": "drum",
+   "base": 0,
+   "gain_db": 0.0,
+   "release_ms": 0,
+   "samples": [
+    {
+     "midi": 0,
+     "path": "res://assets/audio/instruments/drum/drum_0.wav"
+    },
+    {
+     "midi": 1,
+     "path": "res://assets/audio/instruments/drum/drum_1.wav"
+    },
+    {
+     "midi": 2,
+     "path": "res://assets/audio/instruments/drum/drum_2.wav"
+    },
+    {
+     "midi": 3,
+     "path": "res://assets/audio/instruments/drum/drum_3.wav"
+    },
+    {
+     "midi": 4,
+     "path": "res://assets/audio/instruments/drum/drum_4.wav"
+    },
+    {
+     "midi": 5,
+     "path": "res://assets/audio/instruments/drum/drum_5.wav"
+    },
+    {
+     "midi": 6,
+     "path": "res://assets/audio/instruments/drum/drum_6.wav"
+    }
+   ]
+  },
+  "metronome": {
+   "kind": "drum",
+   "base": 0,
+   "gain_db": 0.0,
+   "release_ms": 0,
+   "samples": [
+    {
+     "midi": 0,
+     "path": "res://assets/audio/instruments/metronome/metronome_0.wav"
+    },
+    {
+     "midi": 1,
+     "path": "res://assets/audio/instruments/metronome/metronome_1.wav"
+    }
+   ]
+  }
+ }
+}

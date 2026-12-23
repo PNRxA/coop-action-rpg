@@ -42,6 +42,11 @@ def C(skill, station, level, inputs, coins):
     return {"kind": "craft", "skill": skill, "station": station, "level": level, "in": inputs, "coins": coins}
 
 
+def tuned(key):
+    """Comes with the instrument of that key."""
+    return {"kind": "instrument", "instrument": key}
+
+
 FURNISHINGS = [
     # Starter set: every character owns these.
     ("straw_cot", "Straw Cot", "Beds", 5, 2, "floor", 3, "bed", None, "starter", 0,
@@ -232,6 +237,19 @@ FURNISHINGS = [
      "It is the right way up. Ask anyone in Upside Row."),
     ("level_scale", "Level Scale", "Trophies", 4, 4, "floor", 2, None, (250, 230, 170, 2),
      "boss:counterpoise", 0, "It weighs nothing now, and is happier for it."),
+    # Instruments at home (redraw/furnish_music.py).
+    ("stand_lute", "Wicklute on a Stand", "Functional", 2, 3, "floor", 2, "instrument", None, tuned("lute"), 0,
+     "Up: play. The light in it is not a candle. Do not check."),
+    ("stand_whistle", "Reed Whistle Rack", "Functional", 2, 2, "small", 2, "instrument", None, tuned("whistle"), 0,
+     "Up: play. One reed, six holes, no excuses."),
+    ("stand_fiddle", "Moth Fiddle Stand", "Functional", 2, 3, "floor", 2, "instrument", None, tuned("fiddle"), 0,
+     "Up: play. Keep it away from the lamps. It drifts."),
+    ("stand_bars", "Glowbars on a Stand", "Functional", 3, 3, "floor", 2, "instrument", None, tuned("bars"), 0,
+     "Up: play. Hums a little when nobody is looking."),
+    ("stand_bellows", "Bellowbox on a Stool", "Functional", 2, 3, "floor", 2, "instrument", None, tuned("bellows"), 0,
+     "Up: play. It sighs when you put it down."),
+    ("stand_drum", "Hearth Drum Stand", "Functional", 2, 3, "floor", 2, "instrument", None, tuned("drum"), 0,
+     "Up: play. Your neighbours already know."),
 ]
 
 WALL_STYLES = ["Lamplit Plaster", "Oak Panelling", "Blue Stripe Paper", "Old Stone", "Moss Damask", "Plum Velvet"]

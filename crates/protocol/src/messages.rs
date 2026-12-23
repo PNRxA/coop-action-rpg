@@ -82,7 +82,7 @@ pub struct PlayerState {
     /// 4 down-diagonal, 5 down), bits 3-4 phase (0 raising, 1 full draw, 2 loose,
     /// 3 follow-through), bit 5 a throw (sling).
     pub aim: u8,
-    // ---- Protocol v21: magic ----
+    // ---- Protocol v22: magic ----
     /// Glow of the wielded focus in percent (0-100); 255 = guttered.
     pub glow: u8,
     /// Where the sender's wisp flies, px from `pos` (none = it is in its lamp).
@@ -519,7 +519,14 @@ pub enum GameEvent {
     Companion {
         act: u8,
     },
-    // ---- Magic (protocol v21). Append new variants below; never reorder. ----
+    // ---- Instruments (protocol v21). Append new variants below; never reorder. ----
+    /// Playing music (`docs/INSTRUMENTS.md`). With `to` it is delivered to that player alone, in
+    /// any zone (a tune given); without, to the sender's zone. The relay looks at nothing else.
+    Music {
+        to: Option<PlayerId>,
+        msg: MusicMsg,
+    },
+    // ---- Magic (protocol v22). Append new variants below; never reorder. ----
     /// The sender cast with a focus (`coop_client::logic::magic`, docs/MAGIC.md). `cast`: weapon
     /// class id as in `AttackStarted`; top bit = the special (everything they had lit goes up;
     /// `vel[0]` = its strength 0..1). Otherwise a needle or a coal leaves `pos` with `vel`: every
@@ -538,6 +545,56 @@ pub enum GameEvent {
         entity: Option<EntityId>,
         how: u8,
     },
+}
+
+/// Most notes one [`MusicMsg::Notes`] carries.
+pub const MUSIC_MAX_NOTES: usize = 32;
+/// Most presses and releases of a tune given away.
+pub const MUSIC_MAX_TUNE: usize = 400;
+
+/// What musicians tell each other (`GameEvent::Music`). Append only.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub enum MusicMsg {
+    /// The instrument in the sender's hands (client-side number; 0: put away, every note ends).
+    /// Said on every change, and again when someone comes into the zone.
+    Hold { instrument: u8 },
+    /// What the sender played since the last batch (at most every 80 ms). `at`: the low 32 bits
+    /// of the server's clock (ms) when this was sent. `beat`: the tempo it was played to
+    /// (0 = none): then everyone hears it exactly one bar later, else after a short fixed delay.
+    Notes {
+        at: u32,
+        beat: u8,
+        notes: Vec<MusicNote>,
+    },
+    /// The zone's beat as the sender knows it: tempo (0 = off), when it was set (as `at`) and by
+    /// whom. The newest wins.
+    Beat { tempo: u8, set: u32, by: PlayerId },
+    /// The written tune the sender plays to the beat (client-side number; 0 = none any more) and
+    /// the bar it began at (counted from the server clock's zero at that tempo), so others can
+    /// join in at the same place.
+    Tune { tune: u16, bar: u32 },
+    /// A tune of the sender's own, for `to` to keep.
+    Give(MusicTune),
+}
+
+/// One press or release.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct MusicNote {
+    /// Milliseconds before the batch was sent.
+    pub ago: u8,
+    /// Semitones above the instrument's lowest note (a drum: its stroke); bit 7: released.
+    pub key: u8,
+}
+
+/// A recorded tune.
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
+pub struct MusicTune {
+    pub name: String,
+    /// Who made it.
+    pub by: String,
+    pub instrument: u8,
+    /// (Hundredths of a second from its start, key as in [`MusicNote`]).
+    pub notes: Vec<(u16, u8)>,
 }
 
 /// Most furnishings a layout carries (`LodgingLayout::items`); receivers drop the rest.
@@ -787,6 +844,9 @@ pub enum ClientMsg {
     /// Move to another zone of the same world on this connection (in-place; no reconnect).
     /// Answered with `ServerMsg::ZoneWelcome`. Clients start in zone `""`.
     SetZone { zone: String },
+    // ---- Protocol v21 ----
+    /// Asks for the server's clock (`ServerMsg::Clock`); `sent` comes back untouched.
+    Clock { sent: f64 },
 }
 
 /// Server → client.
@@ -832,6 +892,12 @@ pub enum ServerMsg {
     /// nested; decode each frame as a `ServerMsg` in order.
     Bundle {
         frames: Vec<Vec<u8>>,
+    },
+    // ---- Protocol v21 ----
+    /// Answer to `ClientMsg::Clock`: the server's clock (Unix milliseconds) when it answered.
+    Clock {
+        sent: f64,
+        server_ms: u64,
     },
 }
 

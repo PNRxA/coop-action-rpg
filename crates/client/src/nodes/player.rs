@@ -126,6 +126,18 @@ impl PlayerAvatar {
         super::companion::sync(&mut owner, &mut self.companion, &appearance.style);
     }
 
+    /// An instrument in hand (`game/music.rs`).
+    pub fn set_instrument(
+        &mut self,
+        inst: Option<crate::logic::music::Instrument>,
+        step: u32,
+        look: &Appearance,
+    ) {
+        if let Some(rig) = &mut self.rig {
+            rig.bind_mut().set_instrument(inst, step, look);
+        }
+    }
+
     /// White hit flash for `secs`.
     pub fn flash(&mut self, secs: f32) {
         self.flash_t = self.flash_t.max(secs);

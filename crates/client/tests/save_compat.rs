@@ -350,6 +350,33 @@ fn companions_keep_their_bond_name_and_look() {
     }
 }
 
+/// Instruments: files from before have none, and what is collected comes back after a save.
+#[test]
+fn old_saves_have_no_instruments_and_new_ones_keep_them() {
+    use coop_client::logic::music::wire::Stroke;
+    use coop_client::logic::music::{Instrument, MusicSave};
+    for c in COMMITS {
+        let mut ch = Character::from_json(&read(c, "character.json")).unwrap();
+        assert_eq!(ch.music, MusicSave::default(), "{c}");
+        ch.music.give(Instrument::Bars);
+        assert!(ch.music.give_sheet("mossgate_step"));
+        ch.music.learned.insert("mossgate_step".into());
+        ch.music.full = true;
+        ch.music.last = "bars".into();
+        let press = |at, on| Stroke { at, note: 7, on };
+        let notes = [press(1.0, true), press(1.5, false)];
+        ch.music.keep("Ann", Instrument::Bars, &notes).unwrap();
+        let given = ch.music.own[0].clone();
+        assert!(ch.music.receive(coop_client::logic::music::OwnTune {
+            by: "Bob".into(),
+            ..given
+        }));
+        let again = Character::from_json(&ch.to_json()).unwrap();
+        assert_eq!(again.music, ch.music, "{c}");
+        assert_eq!((again.music.own.len(), again.music.waiting.len()), (1, 1));
+    }
+}
+
 #[test]
 fn every_golden_world_progress_loads_without_loss() {
     for c in COMMITS {

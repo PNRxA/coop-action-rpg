@@ -435,6 +435,46 @@ impl Default for DevPrefs {
     }
 }
 
+/// Instruments (docs/INSTRUMENTS.md). (How loud others play is a volume, `audio.players`.)
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct MusicPrefs {
+    /// Other players' instruments are heard.
+    pub others: bool,
+    /// The pulse of the shared beat is heard (the lamp shows it either way).
+    pub pulse: bool,
+    /// Names of players whose instruments are not heard.
+    pub muted: Vec<String>,
+}
+
+impl Default for MusicPrefs {
+    fn default() -> Self {
+        Self {
+            others: true,
+            pulse: true,
+            muted: Vec::new(),
+        }
+    }
+}
+
+/// Most names kept in [`MusicPrefs::muted`]; the oldest goes.
+const MUTED_MAX: usize = 64;
+
+impl MusicPrefs {
+    pub fn hears(&self, name: &str) -> bool {
+        self.others && !self.is_muted(name)
+    }
+    pub fn is_muted(&self, name: &str) -> bool {
+        self.muted.iter().any(|n| n == name)
+    }
+    pub fn set_muted(&mut self, name: &str, muted: bool) {
+        self.muted.retain(|n| n != name);
+        if muted {
+            self.muted.push(name.to_owned());
+        }
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Default)]
 pub struct Settings {
     pub video: Video,
@@ -445,6 +485,7 @@ pub struct Settings {
     pub controls: Bindings,
     pub play: PlayPrefs,
     pub dev: DevPrefs,
+    pub music: MusicPrefs,
 }
 
 fn section<T: for<'de> Deserialize<'de> + Default>(root: &serde_json::Value, key: &str) -> T {
@@ -476,6 +517,7 @@ impl Settings {
                 .unwrap_or_default(),
             play: section(&root, "play"),
             dev: section(&root, "dev"),
+            music: section(&root, "music"),
         };
         s.sanitize();
         s
@@ -505,6 +547,8 @@ impl Settings {
         self.gameplay.screen_shake = clamp_mul(self.gameplay.screen_shake, 1.5);
         self.gameplay.hit_stop = clamp_mul(self.gameplay.hit_stop, 1.0);
         self.gameplay.flashes = clamp_mul(self.gameplay.flashes, 1.0);
+        let extra = self.music.muted.len().saturating_sub(MUTED_MAX);
+        self.music.muted.drain(..extra);
         self.play.address = self.play.address.trim().chars().take(200).collect();
         self.play.world = self.play.world.trim().chars().take(64).collect();
     }
@@ -529,6 +573,7 @@ impl Settings {
             put("controls", Ok(self.controls.to_json()));
             put("play", serde_json::to_value(&self.play));
             put("dev", serde_json::to_value(&self.dev));
+            put("music", serde_json::to_value(&self.music));
         }
         serde_json::to_string_pretty(&root).unwrap_or_default()
     }
@@ -589,6 +634,29 @@ mod tests {
         // ...and the audio director writing again keeps ours.
         let json2 = VolumeSettings::default().merge_into_settings_json(&json);
         assert_eq!(Settings::from_json(&json2), s);
+    }
+
+    #[test]
+    fn muted_musicians_are_kept() {
+        let mut s = Settings::from_json("{}");
+        assert!(
+            s.music.hears("Ann") && s.music.pulse,
+            "old files hear everyone"
+        );
+        s.music.set_muted("Ann", true);
+        s.music.set_muted("Ann", true);
+        let mut s = Settings::from_json(&s.merge_into_json(""));
+        assert_eq!(s.music.muted, ["Ann"]);
+        assert!(!s.music.hears("Ann") && s.music.hears("Bob"));
+        s.music.set_muted("Ann", false);
+        s.music.others = false;
+        assert!(!s.music.hears("Ann") && !s.music.is_muted("Ann"));
+        (0..200).for_each(|i| s.music.set_muted(&i.to_string(), true));
+        s.sanitize();
+        assert_eq!(
+            (s.music.muted.len(), s.music.is_muted("199")),
+            (MUTED_MAX, true)
+        );
     }
 
     #[test]

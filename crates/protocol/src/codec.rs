@@ -173,7 +173,7 @@ mod tests {
             pos: [98.0, -30.0],
             how: 2,
         });
-        // Magic (v21).
+        // Magic (v22).
         roundtrip(GameEvent::FocusCast {
             seq: 3,
             cast: 13 | 0x80,
@@ -188,6 +188,40 @@ mod tests {
         });
         // Companions (v19).
         roundtrip(GameEvent::Companion { act: 2 });
+        let music = |msg| GameEvent::Music { to: None, msg };
+        roundtrip(music(MusicMsg::Hold { instrument: 3 }));
+        roundtrip(music(MusicMsg::Beat {
+            tempo: 2,
+            set: 77,
+            by: PlayerId(4),
+        }));
+        roundtrip(music(MusicMsg::Tune { tune: 1, bar: 9 }));
+        roundtrip(GameEvent::Music {
+            to: Some(PlayerId(3)),
+            msg: MusicMsg::Give(MusicTune {
+                name: "Slow Drip".into(),
+                by: "Ann".into(),
+                instrument: 1,
+                notes: vec![(0, 4), (50, 0x84)],
+            }),
+        });
+        // A lively hand: a press and a release a batch.
+        let note = |ago, key| MusicNote { ago, key };
+        let batch = GameEvent::Music {
+            to: None,
+            msg: MusicMsg::Notes {
+                at: u32::MAX,
+                beat: 3,
+                notes: vec![note(80, 12), note(3, 0x8c)],
+            },
+        };
+        assert!(
+            encode(&crate::ClientMsg::Event(batch.clone()))
+                .unwrap()
+                .len()
+                <= 18
+        );
+        roundtrip(batch);
         // Lodgings (v16).
         for msg in [
             crate::LodgingMsg::Knock,

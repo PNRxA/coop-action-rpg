@@ -218,9 +218,9 @@ impl Game {
         self.dev.ui.input = Some(input);
     }
 
-    /// The developer menu or console is on screen.
-    pub(in crate::nodes::game) fn dev_tool_open(&self) -> bool {
-        self.dev.ui.view.is_some()
+    /// The developer menu or console is up.
+    pub(in crate::nodes::game) fn dev_ui_open(&self) -> bool {
+        self.dev.ui.open().is_some()
     }
 
     pub(super) fn dev_menu_open(&self) -> bool {
@@ -494,8 +494,12 @@ impl Game {
             Some(Tool::Menu) => "menu",
             Some(Tool::Console) => "console",
         };
+        let music = self
+            .session
+            .as_ref()
+            .map_or(String::new(), Self::music_line);
         format!(
-            "pos={pos} facing={facing} swings={swings} screen={screen} tool={tool} blank={}",
+            "pos={pos} facing={facing} swings={swings} screen={screen} tool={tool} blank={} music: {music}",
             prefs::input_blanked()
         )
     }

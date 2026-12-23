@@ -246,6 +246,11 @@ they edit, sign the guest book and admire it once a day (Kinship for both). The 
 open, party only (players who shared a zone with them this session) or closed. Details:
 [LODGINGS.md](LODGINGS.md).
 
+## Music (protocol v21)
+
+Players hear each other's instruments in time: a fixed quarter second late, or exactly a bar late to a
+beat the zone shares. Tunes can be recorded and given. [INSTRUMENTS.md](INSTRUMENTS.md#playing-together).
+
 ## Ranged weapons (protocol v18)
 
 `ShotLoosed` starts the same flight on every screen in the zone; only the shooter tests it against
@@ -253,12 +258,12 @@ foes (`EntityHit`, like a slash) and says with `ShotEnded` where it stopped. No 
 shooting from afar rouses foes, someone in melee keeps a boss to its normal pattern. Limits, wire
 format: [RANGED.md](RANGED.md#network-protocol-v18).
 
-## Focuses (protocol v21)
+## Focuses (protocol v22)
 
 `FocusCast` and `FocusLit` show a friend's needles, coals, knots and burning ground, `PlayerState::wisp` their wisp. No
 friendly fire. Foes they hit are **limned**: your next blow, shot or ability on such a foe does 60 % more, strikes the light out and cools
 the caster's focus, so a caster and a friend who hits hard feed each other. Wire format, limits:
-[MAGIC.md](MAGIC.md#network-protocol-v21).
+[MAGIC.md](MAGIC.md#network-protocol-v22).
 
 ## The Galewell and the Sounding (act 4)
 

@@ -22,6 +22,9 @@ pub struct GameCamera {
     trauma: Trauma,
     cam: CameraTuning,
     shake: ShakeTuning,
+    want_aside: f32,
+    aside: f32,
+    shifted: f32,
 }
 
 #[godot_api]
@@ -91,6 +94,17 @@ impl GameCamera {
         }
     }
 
+    /// Look this far to the right of the player (px; eased, never past the zone's edge), so that
+    /// something on the screen has room beside them.
+    pub fn look_aside(&mut self, px: f32) {
+        self.want_aside = px;
+    }
+
+    /// How far it does look aside now.
+    pub fn shifted(&self) -> f32 {
+        self.shifted
+    }
+
     pub fn snap(&mut self, target: V2) {
         match &mut self.follow {
             Some(f) => f.snap(target, &self.cam),
@@ -116,10 +130,18 @@ impl GameCamera {
             .follow
             .get_or_insert_with(|| CameraFollow::new(target, &cam));
         let pos = follow.update(dt, target, vel, facing, on_floor, &cam);
-        let pos = match self.limits {
+        let within = |pos| match self.limits {
             Some(l) => clamp_view(pos, l),
             None => pos,
         };
+        let plain = within(pos);
+        self.aside += (self.want_aside - self.aside) * (dt * 5.0).min(1.0);
+        let pos = if self.aside.abs() < 0.5 {
+            plain
+        } else {
+            within(V2::new(plain.x + self.aside.round(), plain.y))
+        };
+        self.shifted = pos.x - plain.x;
         self.trauma.tick(dt, self.shake.decay);
         let (offset, roll) = self.trauma.offset(&self.shake);
         // Player setting: screen shake intensity (0 = off).

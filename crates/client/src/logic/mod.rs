@@ -45,6 +45,7 @@ pub mod magic_build;
 pub mod math;
 pub mod monkey;
 pub mod movement;
+pub mod music;
 pub mod nameplates;
 pub mod options;
 pub mod outfit;

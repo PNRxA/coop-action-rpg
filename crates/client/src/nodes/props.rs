@@ -1778,7 +1778,9 @@ mod tests {
                 Some(OpenScreen::Forge) => Station::Forge,
                 Some(OpenScreen::Stash) => Station::Stash,
                 Some(OpenScreen::Board) => Station::Board,
-                Some(OpenScreen::Shop | OpenScreen::Rack) | None => continue,
+                Some(OpenScreen::Shop | OpenScreen::Instruments | OpenScreen::Rack) | None => {
+                    continue;
+                }
             };
             let at = hub.objects.iter().find(|s| s.kind == ObjKind::Station(st));
             let gap = (at.unwrap().feet().x - o.feet().x).abs();

@@ -292,7 +292,7 @@ impl Game {
         let was_mouse = s.magic.mouse;
         // (Not a click on a developer tool, which leaves the game running, nor during a fade.)
         let mouse = live
-            && !self.dev_tool_open()
+            && !self.dev_ui_open()
             && !s.zone.fade_active()
             && Input::singleton().is_mouse_button_pressed(MouseButton::LEFT);
         let (on_floor, facing, chest, pointer) = {

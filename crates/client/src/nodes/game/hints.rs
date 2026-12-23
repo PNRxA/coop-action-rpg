@@ -35,6 +35,9 @@ const STAND_SECS: f32 = 0.4;
 /// No new card this soon after a blow given or taken.
 const CALM_SECS: f32 = 3.0;
 
+/// Another musician this near plays with us (px).
+const MUSIC_NEAR: f32 = 240.0;
+
 /// The card on screen.
 struct Card {
     hint: &'static Hint,
@@ -68,6 +71,9 @@ pub(super) struct HintState {
     stood: f32,
     /// Seconds since the last card came up.
     since: f32,
+    /// Another player held an instrument close by while we held ours (the card about the beat waits
+    /// for a moment when cards may show).
+    duet: bool,
     /// The Help screen is open (from the pause menu).
     pub help_open: bool,
     help_topic: usize,
@@ -85,7 +91,8 @@ pub(super) fn render(text: &str) -> String {
 
 /// The hint's text for the device in use.
 fn text(h: &Hint) -> &'static str {
-    h.text_for(prefs::stick_aims())
+    let pad = prefs::prompt_device() == Device::Gamepad;
+    h.text_for(pad, prefs::stick_aims())
 }
 
 /// `rrggbb` for BBCode colours.
@@ -199,6 +206,13 @@ impl Game {
         if s.coop.wev.announced() {
             due.push("world_event");
         }
+        if self.hint.duet && self.character.music.at_hand().is_some() {
+            due.push("music_beat");
+        }
+        // Last: it waits until there is nothing else to say.
+        if self.character.music.at_hand().is_some() && s.music.playing().is_none() {
+            due.push("instrument");
+        }
         due
     }
 
@@ -233,6 +247,8 @@ impl Game {
             ]),
             "lodging" => any(&[s.lodging.here.is_some(), s.lodging.window_kind().is_some()]),
             "decorating" => any(&[s.lodging.edit.is_some()]),
+            "instrument" => any(&[s.music.playing().is_some()]),
+            "music_beat" => any(&[s.music.beat_now().is_some()]),
             _ => 0,
         }
     }
@@ -245,6 +261,14 @@ impl Game {
         } else {
             0.0
         };
+        if s.music.playing().is_some() && !self.hint.duet {
+            let feet = s.player.bind().feet();
+            self.hint.duet = s.music.others.keys().any(|id| {
+                s.remotes
+                    .get(id)
+                    .is_some_and(|r| (r.bind().feet() - feet).length() < MUSIC_NEAR)
+            });
+        }
         if let Some(mut c) = self.hint.card.take() {
             // The other player has gone on: nothing to say about them now.
             if c.hint.id == "player_near" && s.remotes.is_empty() && !c.forced {
@@ -448,7 +472,8 @@ impl Game {
                     Device::Gamepad => "gamepad",
                 }
             );
-            for a in ACTIONS {
+            // (The note keys are drawn on the instrument's own strip.)
+            for a in ACTIONS.iter().filter(|a| !a.id.starts_with("note_")) {
                 out.push_str(&format!(
                     "{}  [color=#{}]{}[/color]\n",
                     a.label,

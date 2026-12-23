@@ -221,6 +221,7 @@ pub fn claim_earned(c: &mut Character, event_kinds_done: &BTreeSet<String>) -> V
             Source::Boss { boss } => c.bosses_defeated.contains(boss),
             Source::Event { event } => event_kinds_done.contains(event),
             Source::Sounding { depth } => c.sounding.best >= *depth,
+            Source::Instrument { instrument } => c.music.instruments.contains(instrument),
             _ => false,
         };
         if earned {
@@ -415,6 +416,16 @@ mod tests {
         let sp = cat.get("seal_banner").unwrap().price;
         assert_eq!(s.buy_with_seals(cat, "seal_banner", &mut seals), Ok(sp));
         assert_eq!(seals, 100 - sp);
+    }
+
+    #[test]
+    fn an_instrument_brings_its_stand() {
+        let mut c = Character::new("Fiddler");
+        let none = BTreeSet::new();
+        assert!(claim_earned(&mut c, &none).is_empty());
+        c.music.give(crate::logic::music::Instrument::Fiddle);
+        assert_eq!(claim_earned(&mut c, &none), ["stand_fiddle"]);
+        assert!(claim_earned(&mut c, &none).is_empty());
     }
 
     #[test]

@@ -124,6 +124,7 @@ non-authority enemies are rendered ~100 ms in the past and interpolated
 | Kindle (party list) | each player | `PlayerState::kindle` (v13) |
 | Lantern Trial run (phase, clocks, the lantern's bearer, plates, tether waves, falls) | the trial zone's authority | `Event::TrialState` (v15); requests `Event::TrialAct`; world-wide `Event::TrialNotice` |
 | Trial score, records, rewards | each player, locally (paid once per run, saved) | — |
+| Notes, the instrument in hand, the zone's beat | the player; the newest beat wins | `Event::Music` (v21) |
 | A lodging's layout, door, guest book | its owner (character save) | `Event::Lodging` (v16): `Layout` to knockers, arrivals and the room; `Knock` / `Note` / `Admire` to the owner in any zone |
 
 - The server makes the **first player in a zone its authority**. When the authority leaves the
@@ -485,11 +486,11 @@ everyone in the sender's zone. The relay routes it like any zone event. Receiver
 line, only of the world commands, and only with their developer tools on. See
 [DEVTOOLS.md](DEVTOOLS.md#playing-with-friends).
 
-## Magic (protocol v21)
+## Magic (protocol v22)
 
 Two fields were appended to `PlayerState` (`glow`, `wisp`) and two events: `FocusCast { seq, cast, pos, vel }` and
 `FocusLit { seq, pos, entity, how }`, relayed in the zone like any zone event. The status byte of a hit got two flags on top
-(it limns, it strikes a light out). See [MAGIC.md](MAGIC.md#network-protocol-v21).
+(it limns, it strikes a light out). See [MAGIC.md](MAGIC.md#network-protocol-v22).
 
 ## Companions (protocol v19)
 
@@ -498,6 +499,13 @@ bond level, and one event: `Companion { act }` (petted, called, cheer), relayed 
 message is a prefix of its v19 form, but as with every version the server only takes clients of its
 own. What a companion does otherwise follows from its owner's replicated animation. See
 [COMPANIONS.md](COMPANIONS.md#co-op).
+
+## Instruments (protocol v21)
+
+One event was appended, `Music { to, msg }` (routed like `Lodging`), and `ClientMsg::Clock` /
+`ServerMsg::Clock`: the server answers with its time in milliseconds, so clients share a beat without
+sending one. Notes travel in batches with their timing and are played a fixed time later. See
+[INSTRUMENTS.md](INSTRUMENTS.md#playing-together).
 
 ## Scaling notes / future work
 

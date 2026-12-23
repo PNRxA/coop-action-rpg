@@ -54,6 +54,7 @@ The art pass: rules in [docs/ART_STYLE.md](../../docs/ART_STYLE.md), what is lef
 | `redraw/ui_*.py` | the interface (docs/art/UI_STYLE.md): `ui_frames` every nine-slice, bar and fitting, `ui_font` the letters, `ui_glyphs` gamepad buttons, `ui_icons` HUD icons and emotes, `ui_marks` quest marks and badges, `ui_small` cursor, bubbles and slot silhouettes, `ui_title` title screen and logo, `ui_map` the world map, `ui_quiver` the ranged weapons' quiver, `ui_glow` the focuses' glow meter |
 | `ui_sheet.py` | all frames at a realistic size on one sheet (`docs/art/ui_pieces.png`) |
 | `npc_art.py` | manifest of the named people (`npcs/npcs.json`) with the stalls and quest marks; the people themselves: `redraw/people_kit.py`, `redraw/portraits.py` and one module per person |
+| `instruments_art.py`, `redraw/instruments_*.py`, `redraw/furnish_music.py` | the playable instruments: manifest with the doll rows each one uses, cells held over the doll, notes, icons, lodging stands; run it for the look-at sheet `docs/art/instruments.png` |
 | `icon.py` | application icon (hanging lantern in an arch, 32x32 scaled 8x to 256x256); standalone |
 | `compose.py`, `preview.py`, `preview_all.py` | tinting/stacking helpers + preview output |
 
