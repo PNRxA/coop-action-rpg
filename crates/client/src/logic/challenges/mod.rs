@@ -4,7 +4,8 @@
 //! - this module: goals, what happened ([`Deed`]), the saved parts and what things pay ([`PAY`]);
 //! - [`pool`]: what a character can do now ([`Known`]) and the templates sets are picked from;
 //! - [`board`]: rolling sets, counting deeds, paying, the rows the page shows;
-//! - [`shop`]: what glints buy.
+//! - [`shop`]: what glints buy;
+//! - `walk`: which zones a character can get to alone.
 //!
 //! Each character has its own sets and progress (`Character::challenges`); the account holds the
 //! glints and the ledger (`Account::challenges`): a slot (day or week, index) pays once per
@@ -17,6 +18,7 @@ pub mod pool;
 pub mod shop;
 #[cfg(test)]
 pub(crate) mod tests;
+mod walk;
 
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
@@ -180,8 +182,10 @@ pub enum Deed {
     /// The player cleared a trial (once per run: `TrialSave::record` returned something).
     Trial {
         trial: String,
-        /// `RunId::is_featured` in the run's own week (`WeekLock`).
-        featured: bool,
+        /// The day the run began (left its lobby): it counts for that day's set too.
+        began: u32,
+        /// The week whose featured trial it was: the run's own (`WeekLock`), if it was one.
+        featured: Option<u32>,
     },
     /// The player cleared a fathom (once per run and depth: `SoundingSave::cleared`).
     Fathom,
@@ -296,6 +300,7 @@ impl Goal {
                 .iter()
                 .any(|k| k.key() == trial),
             Goal::Named { id } => NAMED.iter().any(|n| n.id == id),
+            Goal::Reach { zone, .. } => super::balance::balance().zone_levels.contains_key(zone),
             _ => true,
         }
     }
@@ -324,9 +329,33 @@ pub struct Challenge {
     pub seen: Vec<String>,
     /// The material it pays.
     pub material: (DefId, u16),
+    /// Finished and dealt with: paid, or refused because the slot had paid someone before. Kept
+    /// here because the account's ledger forgets old payments. A save without it: `false`, and
+    /// the ledger is asked again.
+    #[serde(default)]
+    pub settled: bool,
 }
 
 impl Challenge {
+    /// As it is picked, nothing done yet.
+    pub fn new(index: u8, goal: Goal, material: (DefId, u16)) -> Self {
+        Self {
+            index,
+            goal,
+            progress: 0,
+            with_friends: 0,
+            run: 0,
+            seen: Vec::new(),
+            material,
+            settled: false,
+        }
+    }
+
+    /// Finished, and its pay is still to come.
+    pub fn owed(&self) -> bool {
+        self.done() && !self.settled
+    }
+
     pub fn done(&self) -> bool {
         self.progress >= self.goal.count()
     }
@@ -351,6 +380,7 @@ impl Challenge {
         self.run = self.run.min(n);
         self.seen.truncate(n as usize);
         self.material.1 = self.material.1.clamp(1, PAY[1].material.1);
+        self.settled &= self.done();
         true
     }
 }
@@ -367,8 +397,9 @@ pub struct Set {
     pub list: Vec<Challenge>,
 }
 
-/// Sets kept: the current one and its neighbours (yesterday's begun ones, a clock that went back).
-const SETS_KEPT: usize = 3;
+/// Most sets kept: the current one and its neighbours (yesterday's begun ones, a clock that went
+/// back), and older ones with something finished that was never paid ([`Challenge::owed`]).
+const SETS_KEPT: usize = 16;
 
 /// A character's challenges (`Character::challenges`).
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]

@@ -6,12 +6,13 @@
 //!   the begun, unfinished challenges of the day before. Those stay until that next day ends and
 //!   pay for their own day. A week's stay through the first day of the next week.
 //! - The sets of the day (week) before and after are kept, so a clock that goes back a day finds
-//!   its set as it was, and the ledger refuses a slot that was paid.
+//!   its set as it was, and the ledger refuses a slot that was paid. Older sets go, except those
+//!   with something finished whose pay is still to come.
 
 use super::pool::{Known, fill};
 use super::{
     AcctChallenges, Category, Challenge, CharChallenges, Deed, FRIENDS_PCT, Goal, MAX_GLINTS,
-    NAMED, PAY, SLOTS, Set, week_of_day,
+    NAMED, PAY, SETS_KEPT, SLOTS, Set, week_of_day,
 };
 use crate::logic::account::Account;
 use crate::logic::balance::balance;
@@ -36,15 +37,15 @@ pub fn stale(c: &CharChallenges, day: u32) -> bool {
 }
 
 /// Rolls the day's and the week's set if they aren't there yet, fills slots a load had to drop,
-/// and forgets sets more than a day (a week) away. True if anything changed. Nothing is rolled
+/// and forgets sets more than a day (a week) away that owe nothing. True if anything changed. Nothing is rolled
 /// before challenges open ([`Known::open`]).
 pub fn see(c: &mut CharChallenges, k: &Known, day: u32) -> bool {
     if !stale(c, day) || !k.open() {
         return false;
     }
     let week = week_of_day(day);
-    c.weekly.retain(|s| s.when.abs_diff(week) <= 1);
-    c.daily.retain(|s| s.when.abs_diff(day) <= 1);
+    forget(&mut c.weekly, week);
+    forget(&mut c.daily, day);
     let keys = |sets: &[Set], when: u32| -> Vec<String> {
         let now = sets.iter().filter(|s| s.when == when);
         now.flat_map(|s| &s.list).map(|c| c.goal.key()).collect()
@@ -54,6 +55,20 @@ pub fn see(c: &mut CharChallenges, k: &Known, day: u32) -> bool {
     let other = keys(&c.weekly, week);
     fill(set_of(&mut c.daily, day), k, false, day, &other);
     true
+}
+
+/// Drops the sets that are over and owe nothing, and the oldest that do beyond [`SETS_KEPT`]
+/// (with room for the one that is rolled next).
+fn forget(sets: &mut Vec<Set>, now: u32) {
+    let near = |s: &Set| s.when.abs_diff(now) <= 1;
+    sets.retain(|s| near(s) || s.list.iter().any(Challenge::owed));
+    while sets.len() >= SETS_KEPT {
+        let old = (0..sets.len()).filter(|i| !near(&sets[*i]));
+        let Some(i) = old.min_by_key(|i| sets[*i].when) else {
+            break;
+        };
+        sets.remove(i);
+    }
 }
 
 fn set_of(sets: &mut Vec<Set>, when: u32) -> &mut Vec<Challenge> {
@@ -133,11 +148,14 @@ pub fn on_deed(c: &mut CharChallenges, d: &Deed, with_friend: bool, day: u32) ->
             if st == Standing::Shut {
                 continue;
             }
+            // (A trial that began in the set's own time began the challenge.)
+            let begun = matches!(d, Deed::Trial { began, .. }
+                if standing(weekly, s.when, *began) == Standing::Now);
             for c in &mut s.list {
-                if c.done() || (st == Standing::Late && c.progress == 0) {
+                if c.done() || (st == Standing::Late && c.progress == 0 && !begun) {
                     continue;
                 }
-                let n = step(c, d).min(c.goal.count() - c.progress);
+                let n = step(c, s.when, d).min(c.goal.count() - c.progress);
                 c.progress += n;
                 if with_friend {
                     c.with_friends += n;
@@ -162,8 +180,9 @@ pub fn wants(c: &CharChallenges, day: u32, f: impl Fn(&Goal) -> bool) -> bool {
         .any(|c| !c.done() && f(&c.goal))
 }
 
-/// How many steps `d` is for `c` (and what it remembers between them).
-fn step(c: &mut Challenge, d: &Deed) -> u32 {
+/// How many steps `d` is for `c` (and what it remembers between them). `when`: its set's day or
+/// week.
+fn step(c: &mut Challenge, when: u32, d: &Deed) -> u32 {
     let yes = |b: bool| u32::from(b);
     match (&c.goal, d) {
         (Goal::Unhurt { .. }, Deed::Hurt) => {
@@ -198,7 +217,7 @@ fn step(c: &mut Challenge, d: &Deed) -> u32 {
         }
         (Goal::Trials { .. }, Deed::Trial { .. }) => 1,
         (Goal::Trial { trial }, Deed::Trial { trial: t, .. }) => yes(t == trial),
-        (Goal::Featured, Deed::Trial { featured, .. }) => yes(*featured),
+        (Goal::Featured, Deed::Trial { featured, .. }) => yes(*featured == Some(when)),
         (Goal::Fathoms { .. }, Deed::Fathom)
         | (Goal::Events { .. }, Deed::Event)
         | (Goal::Bounties { .. }, Deed::Bounty) => 1,
@@ -250,8 +269,19 @@ pub fn coins(weekly: bool, level: u16) -> u32 {
 }
 
 /// Pays a finished challenge, once per slot and account. Nothing is ever lost to a full bag.
-/// Save both files after it.
+/// Paid or refused, the challenge is settled. Save both files after it.
 pub fn pay(acct: &mut Account, c: &mut Character, d: &Done) -> Result<Payout, AlreadyPaid> {
+    let ch = &mut c.challenges;
+    let sets = if d.weekly {
+        &mut ch.weekly
+    } else {
+        &mut ch.daily
+    };
+    for s in sets.iter_mut().filter(|s| s.when == d.when) {
+        for c in s.list.iter_mut().filter(|c| c.index == d.index) {
+            c.settled = c.done();
+        }
+    }
     if !acct.challenges.note(d.weekly, d.when, d.index, &c.name) {
         let by = acct.challenges.paid_by(d.weekly, d.when, d.index);
         return Err(AlreadyPaid {
@@ -281,17 +311,15 @@ pub fn pay(acct: &mut Account, c: &mut Character, d: &Done) -> Result<Payout, Al
     })
 }
 
-/// Finished challenges whose slot was never paid (the game stopped between the two): pay these
-/// when a character is loaded.
-pub fn unpaid(c: &CharChallenges, a: &AcctChallenges) -> Vec<Done> {
+/// Finished challenges that were never settled (the game stopped between the two, the account
+/// couldn't be written): pay these when a character is loaded. [`pay`] still refuses a slot the
+/// ledger knows.
+pub fn unpaid(c: &CharChallenges) -> Vec<Done> {
     let mut out = Vec::new();
     for (weekly, sets) in [(false, &c.daily), (true, &c.weekly)] {
         for s in sets {
-            for c in s.list.iter().filter(|c| c.done()) {
-                if a.paid_by(weekly, s.when, c.index).is_none() {
-                    out.push(done(weekly, s.when, c));
-                }
-            }
+            let owed = s.list.iter().filter(|c| c.owed());
+            out.extend(owed.map(|c| done(weekly, s.when, c)));
         }
     }
     out
@@ -316,6 +344,8 @@ pub struct Row {
     pub progress: u32,
     pub count: u32,
     pub done: bool,
+    /// Finished, and its pay is still to come.
+    pub owed: bool,
     /// Begun yesterday (last week) and still open.
     pub late: bool,
     /// Seconds until it closes.
@@ -353,6 +383,7 @@ pub fn view(c: &CharChallenges, a: &AcctChallenges, level: u16, now: u64) -> Vec
                     progress: c.progress,
                     count: c.goal.count(),
                     done: c.done(),
+                    owed: c.owed(),
                     late,
                     left: closes(weekly, s.when, want).saturating_sub(now),
                     paid_by: a.paid_by(weekly, s.when, c.index).map(str::to_owned),
@@ -403,7 +434,7 @@ pub fn title(g: &Goal, when: u32) -> String {
         Goal::Trial { trial } => format!("Clear the {}", trial_name(trial)),
         Goal::Featured => {
             let (k, m) = featured(when);
-            format!("Clear the featured trial: {} + {}", k.name(), m.name())
+            format!("Featured trial: {} + {}", k.name(), m.name())
         }
         Goal::Fathoms { count } => format!("Clear {} of the Sounding", some(*count, "fathom")),
         Goal::Boss { kind } => format!("Defeat the {} again", one_kind(kind)),
@@ -450,7 +481,7 @@ pub fn detail(g: &Goal) -> &'static str {
         Goal::Unhurt { .. } => "Your own. A hit starts the run over; your best run is kept.",
         Goal::Ability { .. } => "Your own: foes an ability of yours hit.",
         Goal::Visit { .. } => "Your own steps. Lanternrest doesn't count.",
-        Goal::Reach { .. } => "Your own steps: walk or travel there.",
+        Goal::Reach { .. } => "Walk or travel there yourself. There already? Leave and come back.",
         Goal::Gather { .. } => "What you gather yourself, anywhere.",
         Goal::Craft { .. } => "What you make yourself.",
         Goal::Trials { .. } => "At the Trial Gate. The same one again is fine.",

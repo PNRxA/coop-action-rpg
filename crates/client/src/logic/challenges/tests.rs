@@ -89,6 +89,22 @@ fn finished() -> (Character, WorldProgress) {
     (c, progress(world().zones.keys().cloned()))
 }
 
+/// The newcomer with the tutorial still to finish.
+fn learning() -> (Character, WorldProgress) {
+    let (mut c, p) = newcomer();
+    c.quests
+        .active
+        .insert("first_light".into(), Default::default());
+    (c, p)
+}
+
+/// Level 26, no boss beaten; a friend took them past the Shardcrown.
+fn carried() -> (Character, WorldProgress) {
+    let mut p = in_biomes(&["ruins", "crystal"]);
+    p.discovered.insert("slag_galleries".into());
+    (at_level("Cal", 26), p)
+}
+
 type Someone = (&'static str, (Character, WorldProgress));
 
 fn everyone() -> [Someone; 3] {
@@ -128,14 +144,37 @@ struct Judge<'a> {
 
 impl<'a> Judge<'a> {
     fn new((c, p): &'a (Character, WorldProgress)) -> Self {
-        let top = c.combat_level() + 8;
+        // (Nobody gets past Combat 50: there no place is too far.)
+        let level = c.combat_level();
+        let top = if level >= 50 { u16::MAX } else { level + 8 };
+        let alone = Self::alone(c, p);
         let been = p.discovered.iter().map(|id| world().zone(id).unwrap());
         Self {
             c,
             zones: been
                 .filter(|z| balance().zone_levels[&z.id] <= top)
+                .filter(|z| alone.contains(z.id.as_str()))
                 .collect(),
         }
+    }
+
+    /// Where they get to without a friend, from town and the waypoints they lit: an arena lets
+    /// nobody through before its boss is beaten, and the old lift in town only opens from below.
+    fn alone(c: &Character, p: &WorldProgress) -> BTreeSet<&'static str> {
+        let mut seen = BTreeSet::new();
+        let mut todo: Vec<&str> = vec!["hub"];
+        todo.extend(p.waypoints.iter().map(String::as_str));
+        while let Some(id) = todo.pop() {
+            let z = &world().zones[id];
+            let mut foes = z.enemy_spawners().into_iter();
+            let shut =
+                foes.any(|(e, _)| Self::boss(&e.kind) && !c.bosses_defeated.contains(&e.kind));
+            if seen.insert(z.id.as_str()) && !shut {
+                let ways = z.exits.iter().map(|e| e.target_zone.as_str());
+                todo.extend(ways.filter(|to| (id, *to) != ("hub", "cinder_lift")));
+            }
+        }
+        seen
     }
 
     /// Foes up from the start that `f` picks. (Resting brings them back.)
@@ -342,7 +381,7 @@ impl<'a> Judge<'a> {
             Goal::Events { count } => {
                 // An hour a day, at almost any hour of it.
                 let fine = (0..24).filter(|h| self.events_at(*h, day) >= *count);
-                fine.count() >= 20
+                fine.count() >= 20 && !self.c.quests.onboarding(crate::logic::quests::quests())
             }
             Goal::Bounties { count } => {
                 let worlds = ["solo", "AB12CD", "lantern", "goldworld", "zz"];
@@ -360,7 +399,8 @@ impl<'a> Judge<'a> {
 #[test]
 fn every_set_of_400_days_is_full_varied_and_possible_alone() {
     let mut bad = Vec::new();
-    for (name, who) in &everyone() {
+    let more = [("learning", learning()), ("carried", carried())];
+    for (name, who) in everyone().iter().chain(&more) {
         let k = known(who);
         assert!(k.open(), "{name}");
         let judge = Judge::new(who);
@@ -556,6 +596,118 @@ fn they_open_at_three_zones_with_foes() {
     assert!(!see(&mut ch, &k, DAY), "nothing to do the second time");
 }
 
+/// Combat stops at 50 and the zones go on past it: up there nothing is too far, below it the
+/// rule of eight levels stays. With a made-up zone of level 66, a boss in it.
+#[test]
+fn nothing_is_too_far_at_the_top_level() {
+    assert_eq!(crate::logic::stats::MAX_LEVEL, 50);
+    assert!(pool::suits(66, 50) && pool::suits(57, 49) && pool::suits(9, 1));
+    assert!(!pool::suits(58, 49) && !pool::suits(66, 49) && !pool::suits(10, 1));
+    let mut w = world().clone();
+    let mut deep = w.zones["shardcrown_arena"].clone();
+    (deep.id, deep.name) = ("deepest".into(), "Deepest".into());
+    for z in w.zones.values_mut() {
+        for e in &mut z.exits {
+            if e.target_zone == "shardcrown_arena" {
+                e.target_zone = "deepest".into();
+            }
+        }
+    }
+    w.zones.remove("shardcrown_arena");
+    w.zones.insert(deep.id.clone(), deep);
+    let known = |level: u16, beaten: bool| {
+        let (mut c, _) = finished();
+        c.skills = at_level("Fay", level).skills;
+        if !beaten {
+            c.bosses_defeated.clear();
+        }
+        let p = progress(w.zones.keys().cloned());
+        Known::with_levels(&c, &p, &w, |z| match z {
+            "deepest" => 66,
+            z => balance().zone_level(z),
+        })
+    };
+    let deepest = |k: &Known| k.zones.iter().any(|z| z.id == "deepest" && z.level == 66);
+    let boss = |k: &Known| k.bosses.contains(&"colossus".to_owned());
+    let top = known(50, true);
+    assert!(deepest(&top) && boss(&top));
+    assert!(deepest(&known(50, false)) && !boss(&known(50, false)));
+    for level in [42, 49] {
+        let k = known(level, true);
+        assert_eq!(k.level, level);
+        assert!(!deepest(&k) && !boss(&k), "{level}");
+    }
+}
+
+/// Places a friend took someone to count once they can get there alone.
+#[test]
+fn only_places_one_can_get_to_alone_count() {
+    let has = |(c, p): &(Character, WorldProgress), z: &str| {
+        Known::of(c, p, world()).zones.iter().any(|x| x.id == z)
+    };
+    let mut who = carried();
+    assert!(has(&who, "glimmer_hall"));
+    assert!(has(&who, "shardcrown_arena"), "up to the boss");
+    assert!(!has(&who, "slag_galleries"));
+    // The waypoint next door, or the boss that stood in the way.
+    let mut lit = who.clone();
+    lit.1.unlock_waypoint("cinder_gate");
+    assert!(has(&lit, "slag_galleries"));
+    who.0.bosses_defeated.insert("colossus".into());
+    assert!(has(&who, "slag_galleries"));
+    // The old lift opens from below only.
+    let mut lift = carried();
+    lift.0.skills = at_level("Cal", 50).skills;
+    lift.1
+        .discovered
+        .extend(["cinder_lift".into(), "gale_stair".into()]);
+    assert!(!has(&lift, "cinder_lift") && !has(&lift, "gale_stair"));
+    lift.1.unlock_waypoint("cinder_lift");
+    assert!(has(&lift, "cinder_lift") && has(&lift, "gale_stair"));
+    // Near in steps, far on foot: "nearest places" goes by the second.
+    let k = known(&finished());
+    let zone = |id: &str| k.zones.iter().find(|z| z.id == id).unwrap();
+    assert_eq!(zone("cinder_lift").hops, 1);
+    assert!(zone("cinder_lift").way > zone("crucible_hall").way);
+}
+
+/// With every boss beaten the walk goes everywhere, and only the lift is shut from town. (So a
+/// new gate that shuts something off is noticed here.)
+#[test]
+fn the_walk_goes_everywhere_but_through_the_lift() {
+    let all = walk::from(["hub"], world(), |_| true);
+    let everything: Vec<&str> = world().zones.keys().map(String::as_str).collect();
+    assert_eq!(all.keys().copied().collect::<Vec<_>>(), everything);
+    let graph = |id: &str| {
+        known(&finished())
+            .zones
+            .iter()
+            .find(|z| z.id == id)
+            .unwrap()
+            .hops
+    };
+    let longer: Vec<_> = everything.iter().filter(|z| all[**z] > graph(z)).collect();
+    assert!(longer.contains(&&"cinder_lift"), "{longer:?}");
+    assert!(!longer.contains(&&"cinder_gate"), "{longer:?}");
+    // And a character who has beaten nobody gets as far as the first boss.
+    let none = walk::from(["hub"], world(), |_| false);
+    assert!(none.contains_key("shardcrown_arena") && !none.contains_key("cinder_gate"));
+}
+
+/// Alone in the tutorial no world event starts: none is asked for.
+#[test]
+fn no_events_are_asked_for_during_the_tutorial() {
+    let offered = |k: &Known| {
+        (DAY / 7..DAY / 7 + 400).any(|w| {
+            let c = rolled(k, w * 7);
+            let mut of = list(&c.weekly, w).iter();
+            of.any(|c| matches!(c.goal, Goal::Events { .. }))
+        })
+    };
+    assert!(known(&newcomer()).events && offered(&known(&newcomer())));
+    assert!(!known(&learning()).events && !offered(&known(&learning())));
+}
+
 /// Everybody agrees on the ranking, in this build and the next.
 #[test]
 fn the_ranking_is_pinned() {
@@ -607,15 +759,7 @@ fn one_goal(goal: Goal) -> CharChallenges {
     CharChallenges {
         daily: vec![Set {
             when: DAY,
-            list: vec![Challenge {
-                index: 0,
-                goal,
-                progress: 0,
-                with_friends: 0,
-                run: 0,
-                seen: Vec::new(),
-                material: (953, 1),
-            }],
+            list: vec![Challenge::new(0, goal, (953, 1))],
         }],
         weekly: Vec::new(),
     }
@@ -666,9 +810,11 @@ fn each_goal_counts_its_own_deeds() {
         skill: s.into(),
         count: 1,
     };
-    let trial = |t: &str, featured| Deed::Trial {
+    let trial = |t: &str, featured: bool| Deed::Trial {
         trial: t.into(),
-        featured,
+        began: DAY,
+        // (`one_goal`'s set is `DAY`'s.)
+        featured: featured.then_some(DAY),
     };
     let s = |x: &str| x.to_owned();
     // (goal, what counts, what doesn't)
@@ -893,8 +1039,8 @@ fn begin(sets: &mut [Set], when: u32, index: usize, n: u32) {
     s.list[index].progress = n;
 }
 
-/// The deed that moves `g`.
-fn deed_for(g: &Goal) -> Deed {
+/// The deed that moves `g`, of a set of day or week `when`, on `day`.
+fn deed_for(g: &Goal, when: u32, day: u32) -> Deed {
     let mut k = grub();
     let s = String::clone;
     match g {
@@ -935,13 +1081,15 @@ fn deed_for(g: &Goal) -> Deed {
         Goal::Trials { .. } | Goal::Featured => {
             return Deed::Trial {
                 trial: "twinlock_vault".into(),
-                featured: true,
+                began: day,
+                featured: Some(when),
             };
         }
         Goal::Trial { trial } => {
             return Deed::Trial {
                 trial: s(trial),
-                featured: false,
+                began: day,
+                featured: None,
             };
         }
         Goal::Fathoms { .. } => return Deed::Fathom,
@@ -962,7 +1110,7 @@ pub(crate) fn play_out(c: &mut CharChallenges, day: u32) -> Vec<Done> {
         };
         let sets = if r.weekly { &c.weekly } else { &c.daily };
         let open = list(sets, r.when).iter().find(|c| c.index == r.index);
-        let d = deed_for(&open.unwrap().goal);
+        let d = deed_for(&open.unwrap().goal, r.when, day);
         out.extend(on_deed(c, &d, false, day));
     }
 }
@@ -988,7 +1136,7 @@ fn a_begun_day_stays_open_until_the_next_one_ends() {
     // It is finished the day after and pays for its own day.
     begin(&mut c.daily, day, 0, goal.count().saturating_sub(1).max(1));
     if goal.count() > 1 {
-        let done = on_deed(&mut c, &deed_for(&goal), false, day + 1);
+        let done = on_deed(&mut c, &deed_for(&goal, day, day + 1), false, day + 1);
         assert!(
             done.iter()
                 .any(|d| !d.weekly && (d.when, d.index) == (day, 0))
@@ -1040,6 +1188,49 @@ fn a_begun_week_stays_open_through_the_first_day_of_the_next() {
     }
 }
 
+/// A trial that crosses midnight counts for the day and week it began in, and the featured one
+/// only for its own week.
+#[test]
+fn a_trial_counts_where_it_began() {
+    let last = DAY / 7 * 7 + 6;
+    let week = last / 7;
+    let own = |goal: Goal, when: u32| Set {
+        when,
+        list: vec![Challenge::new(0, goal, (953, 1))],
+    };
+    let hall = Goal::Trial {
+        trial: "tethered_hall".into(),
+    };
+    let fresh = CharChallenges {
+        daily: vec![own(hall.clone(), last), own(hall, last + 1)],
+        weekly: vec![own(Goal::Featured, week), own(Goal::Featured, week + 1)],
+    };
+    let run = |began: u32, featured: Option<u32>, day: u32| {
+        let mut c = fresh.clone();
+        let d = Deed::Trial {
+            trial: "tethered_hall".into(),
+            began,
+            featured,
+        };
+        let done = on_deed(&mut c, &d, false, day);
+        let done = done.iter().map(|d| (d.weekly, d.when));
+        done.collect::<Vec<_>>()
+    };
+    // Rung in before midnight, cleared after it: the old week's, never the new one's.
+    assert_eq!(
+        run(last, Some(week), last + 1),
+        [(false, last), (false, last + 1), (true, week)]
+    );
+    // Begun after midnight: nothing untouched of the day before starts now.
+    assert_eq!(
+        run(last + 1, Some(week + 1), last + 1),
+        [(false, last + 1), (true, week + 1)]
+    );
+    assert_eq!(run(last + 1, None, last + 1), [(false, last + 1)]);
+    // A run left standing for days is too late for its week.
+    assert_eq!(run(last, Some(week), last + 2), []);
+}
+
 #[test]
 fn a_clock_that_goes_back_and_forth_finds_the_same_sets() {
     let who = finished();
@@ -1081,13 +1272,13 @@ fn a_slot_pays_one_character_of_the_account() {
     bo.challenges = rolled(&known(&newcomer()), DAY);
     let done = play_out(&mut ada.challenges, DAY);
     assert_eq!(done.len(), 6);
-    assert_eq!(unpaid(&ada.challenges, &acct.challenges).len(), 6);
+    assert_eq!(unpaid(&ada.challenges).len(), 6);
     for d in &done {
         pay(&mut acct, &mut ada, d).unwrap();
         let again = pay(&mut acct, &mut ada, d);
         assert_eq!(again, Err(AlreadyPaid { by: "Ada".into() }));
     }
-    assert!(unpaid(&ada.challenges, &acct.challenges).is_empty());
+    assert!(unpaid(&ada.challenges).is_empty());
     assert_eq!(acct.challenges.glints, 3 * 10 + 3 * 30);
     // The other one's slots say who had them, and pay nothing.
     let rows = view(&bo.challenges, &acct.challenges, 1, u64::from(DAY) * 86_400);
@@ -1109,6 +1300,95 @@ fn a_slot_pays_one_character_of_the_account() {
         next.iter()
             .all(|d| pay(&mut acct, &mut bo, d).is_ok() || d.weekly)
     );
+}
+
+/// A character nobody played for weeks: the ledger has forgotten its slots by then, it hasn't.
+#[test]
+fn a_parked_character_is_not_paid_again() {
+    let k = known(&finished());
+    let mut acct = Account::default();
+    let (mut ada, mut bo) = (Character::new("Ada"), Character::new("Bo"));
+    ada.challenges = rolled(&k, DAY);
+    bo.challenges = rolled(&k, DAY);
+    for d in play_out(&mut ada.challenges, DAY) {
+        pay(&mut acct, &mut ada, &d).unwrap();
+    }
+    // Refused is settled too.
+    for d in play_out(&mut bo.challenges, DAY) {
+        pay(&mut acct, &mut bo, &d).unwrap_err();
+    }
+    for day in DAY + 1..DAY + 300 {
+        for index in 0..3 {
+            for (weekly, when) in [(false, day), (true, day / 7)] {
+                acct.challenges.note(weekly, when, index, "Cy");
+            }
+        }
+    }
+    assert_eq!(acct.challenges.paid_by(false, DAY, 0), None, "forgotten");
+    assert_eq!(acct.challenges.paid_by(true, DAY / 7, 0), None);
+    for c in [&ada, &bo] {
+        let back = Character::from_json(&c.to_json()).unwrap();
+        assert_eq!(unpaid(&back.challenges), [], "{}", c.name);
+    }
+}
+
+/// Finished while the account couldn't be written: it waits, however many days go by.
+#[test]
+fn what_is_owed_waits_for_its_pay() {
+    let k = known(&finished());
+    let (mut acct, mut ada) = (Account::default(), Character::new("Ada"));
+    ada.challenges = rolled(&k, DAY);
+    let owed = play_out(&mut ada.challenges, DAY);
+    assert_eq!(owed.len(), 6);
+    let row = &view(
+        &ada.challenges,
+        &acct.challenges,
+        1,
+        u64::from(DAY) * 86_400,
+    )[0];
+    assert!(row.done && row.owed);
+    for day in DAY + 1..DAY + 40 {
+        see(&mut ada.challenges, &k, day);
+        ada = Character::from_json(&ada.to_json()).unwrap();
+        let rows = view(
+            &ada.challenges,
+            &acct.challenges,
+            1,
+            u64::from(day) * 86_400,
+        );
+        assert!(
+            rows.iter().all(|r| !r.done),
+            "the page has only what is open"
+        );
+        // Days without anything owed are forgotten as before.
+        assert!(ada.challenges.daily.len() <= 4 && ada.challenges.weekly.len() <= 4);
+    }
+    assert_eq!(unpaid(&ada.challenges), owed);
+    for d in &owed {
+        pay(&mut acct, &mut ada, d).unwrap();
+    }
+    assert_eq!(acct.challenges.glints, 120);
+    see(&mut ada.challenges, &k, DAY + 40);
+    assert!(list(&ada.challenges.daily, DAY).is_empty());
+    // Bounded: the oldest goes first, what is open now never.
+    let mut c = CharChallenges::default();
+    for day in DAY..DAY + 60 {
+        see(&mut c, &k, day);
+        play_out(&mut c, day);
+        assert!(c.daily.len() <= SETS_KEPT && c.weekly.len() <= SETS_KEPT);
+        assert_eq!(list(&c.daily, day).len(), 3);
+        assert_eq!(list(&c.weekly, day / 7).len(), 3);
+    }
+    assert_eq!(c.daily.len(), SETS_KEPT);
+    assert_eq!(c.daily[0].when, DAY + 60 - SETS_KEPT as u32);
+}
+
+/// The figures in docs/CHALLENGES.md.
+#[test]
+fn the_pay_is_what_the_docs_say() {
+    for (level, daily, weekly) in [(1, 23, 58), (25, 157, 394)] {
+        assert_eq!((coins(false, level), coins(true, level)), (daily, weekly));
+    }
 }
 
 #[test]
@@ -1169,6 +1449,19 @@ fn what_a_newer_game_wrote_is_left_out_and_its_slot_filled() {
         list(&c.challenges.daily, DAY)[0],
         "the rest is as it was"
     );
+    // Nor can anyone go to a zone that isn't there. (Every one that is has a level.)
+    let reach = |zone: &str| Goal::Reach {
+        zone: zone.into(),
+        name: "Somewhere".into(),
+    };
+    for (goal, stays) in [(reach("moon_pier"), 0), (reach("rootwound"), 1)] {
+        c.challenges = one_goal(goal);
+        let back = Character::from_json(&c.to_json()).unwrap();
+        assert_eq!(list(&back.challenges.daily, DAY).len(), stays);
+    }
+    for z in world().zones.keys() {
+        assert!(balance().zone_levels.contains_key(z), "{z} has no level");
+    }
     // Nonsense for the whole field is an empty field, not a lost character.
     for x in [
         serde_json::json!("?"),
@@ -1192,7 +1485,7 @@ fn what_is_loaded_is_bounded() {
     let set = serde_json::json!({"when": 1, "list": [one, one, far, huge]});
     let v = serde_json::json!({"daily": vec![set; 50], "weekly": 3});
     let c: CharChallenges = serde_json::from_value(v).unwrap();
-    assert_eq!((c.daily.len(), c.weekly.len()), (3, 0));
+    assert_eq!((c.daily.len(), c.weekly.len()), (SETS_KEPT, 0));
     assert_eq!(c.daily[0].list.len(), 1);
     let x = &c.daily[0].list[0];
     assert_eq!((x.progress, x.with_friends, x.run), (5, 5, 5));

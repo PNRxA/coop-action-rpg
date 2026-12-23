@@ -565,6 +565,10 @@ fn steps() -> Vec<Step> {
         ("station_challenges", 30, |g| {
             challenges(g, Screen::Challenges, 0, "Defeat")
         }),
+        ("station_challenges_live", 30, |g| {
+            challenges(g, Screen::Challenges, 0, "Defeat");
+            g.challenges_tour_live();
+        }),
         ("station_challenges_done", 30, |g| {
             challenges(g, Screen::Challenges, 0, "Go to")
         }),
@@ -575,7 +579,7 @@ fn steps() -> Vec<Step> {
             challenges(g, Screen::Challenges, 0, "in a row")
         }),
         ("station_challenges_week", 30, |g| {
-            challenges(g, Screen::Challenges, 0, "featured")
+            challenges(g, Screen::Challenges, 0, " + ")
         }),
         ("station_challenges_unpaid", 30, |g| {
             challenges(g, Screen::Challenges, 0, "Hand in")
@@ -584,7 +588,7 @@ fn steps() -> Vec<Step> {
             challenges(g, Screen::Challenges, 0, "Bounty")
         }),
         ("station_challenges_trial", 30, |g| {
-            challenges(g, Screen::Challenges, 0, "Featured trial")
+            challenges(g, Screen::Challenges, 0, "bonus")
         }),
         ("station_challenges_sounding", 30, |g| {
             challenges(g, Screen::Challenges, 0, "Sounding")

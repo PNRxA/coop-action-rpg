@@ -750,6 +750,7 @@ impl Game {
         s.zone.props = None;
         s.zone.backdrop = None;
         s.enemies.clear();
+        self.challenges_settle_arrival(s);
         for (_, mut r) in std::mem::take(&mut s.remotes) {
             r.queue_free();
         }

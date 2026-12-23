@@ -8,7 +8,8 @@
 //! - **Counting** ([`Game::challenges_deed`]): most deeds come out of the quest event queue
 //!   ([`Game::challenges_quest_events`]). Kills come from `enc_kill_rewards`, behind its guard
 //!   against a death reported twice; what we hit a foe with is kept here ([`Marks`]) until it
-//!   falls or we leave the zone.
+//!   falls or we leave the zone. Online a zone we went into counts a few seconds later
+//!   ([`Game::challenges_settle_arrival`]): only then is it known who else is there.
 //! - **Paying** ([`Game::challenges_finish`]): the account (ledger and glints) is on disk before
 //!   the character gets its coins on disk: a crash between the two loses that payment's coins and
 //!   never pays twice. When the account can't be written (made by a newer version, a full disk)
@@ -43,6 +44,20 @@ use crate::nodes::theme;
 const CHECK_EVERY: f64 = 0.5;
 /// Progress is on disk this long after it was made, at the latest.
 const SAVE_AFTER: f64 = 2.0;
+/// Seconds after we arrive in a zone in which a friend who is there, or comes after us, makes it
+/// a step in company.
+const ARRIVAL: f64 = 5.0;
+
+/// A zone we went into online that wasn't counted yet.
+struct Arrival {
+    id: String,
+    /// It isn't the start zone.
+    below: bool,
+    /// The day we came in.
+    day: u32,
+    /// Seconds until it counts as gone to alone.
+    left: f64,
+}
 
 /// What we hit a living foe with.
 #[derive(Debug, Default)]
@@ -71,6 +86,7 @@ pub(super) struct ChalState {
     /// The name of the zone with the Sounding's well, once the character has been there.
     well: Option<String>,
     marks: HashMap<EntityId, Marks>,
+    arrival: Option<Arrival>,
     /// What the open page's details say.
     details: Vec<(String, Color)>,
 }
@@ -242,7 +258,7 @@ impl Game {
         }
     }
 
-    fn challenges_day(&self) -> u32 {
+    pub(super) fn challenges_day(&self) -> u32 {
         day_number(self.challenges_now())
     }
 
@@ -275,13 +291,21 @@ impl Game {
                 self.save_character_soon();
             }
         }
+        if let Some(a) = &mut self.chal.arrival {
+            a.left -= dt;
+            if a.left <= 0.0 || !s.remotes.is_empty() {
+                self.challenges_settle_arrival(&mut s);
+            }
+        }
         self.chal.check_t -= dt;
         let look = self.chal.check_t <= 0.0;
         if look {
             self.chal.check_t = CHECK_EVERY;
             if self.challenges_ready(&s) {
                 self.challenges_start(&mut s);
-                self.challenges_see(&s, false);
+                if self.chal.arrival.is_none() {
+                    self.challenges_see(&s, false);
+                }
             }
         }
         self.session = Some(s);
@@ -302,7 +326,7 @@ impl Game {
         // (Before the sets roll over, which forgets the old ones.)
         let owed = {
             self.account();
-            rules::unpaid(&self.character.challenges, &self.acct().challenges)
+            rules::unpaid(&self.character.challenges)
         };
         godot_print!(
             "[challenge] session: day {} glints {} owed {} readonly {}",
@@ -339,6 +363,11 @@ impl Game {
             .find(|z| z.objects.iter().any(|o| o.kind == ObjKind::Sounding))
             .filter(|z| s.zone.progress.discovered.contains(&z.id))
             .map(|z| z.name.clone());
+        if self.chal.arrival.is_some() {
+            // (The set a zone is first seen in doesn't count it: that zone goes first.)
+            self.chal.seen = None;
+            return;
+        }
         let mut new = self.challenges_force_set(day);
         new |= rules::see(&mut self.character.challenges, &self.chal.known, day);
         if new {
@@ -365,15 +394,9 @@ impl Game {
         if let Some(i) = old {
             sets.remove(i);
         }
-        let list = want.into_iter().enumerate().map(|(i, goal)| Challenge {
-            index: i as u8,
-            goal,
-            progress: 0,
-            with_friends: 0,
-            run: 0,
-            seen: Vec::new(),
-            material: (crate::logic::items::COPPER_ORE, 1),
-        });
+        let mat = (crate::logic::items::COPPER_ORE, 1);
+        let list = want.into_iter().enumerate();
+        let list = list.map(|(i, goal)| Challenge::new(i as u8, goal, mat));
         sets.push(Set {
             when: day,
             list: list.collect(),
@@ -416,11 +439,16 @@ impl Game {
             return;
         }
         let day = self.challenges_day();
-        // The day turned since the last look. (Not for a zone we go into: the set it is first
-        // seen in doesn't count it.)
-        if !matches!(d, Deed::Zone { .. }) && self.chal.seen.is_none_or(|x| x.0 != day) {
+        // The day turned since the last look.
+        if self.chal.seen.is_none_or(|x| x.0 != day) {
+            self.challenges_settle_arrival(s);
             self.challenges_see(s, false);
         }
+        self.challenges_count(s, d, day);
+    }
+
+    /// Counts a deed of `day` for the sets there are.
+    fn challenges_count(&mut self, s: &mut Session, d: &Deed, day: u32) {
         let friend = s.net.is_some() && !s.remotes.is_empty();
         let before = self.character.challenges.clone();
         let done = rules::on_deed(&mut self.character.challenges, d, friend, day);
@@ -468,10 +496,6 @@ impl Game {
                     skill: skill.clone(),
                     count: *count,
                 },
-                QuestEvent::Produce { skill, count, .. } => Deed::Craft {
-                    skill: skill.clone(),
-                    count: *count,
-                },
                 // (Trials done together come as one too; they have a deed of their own.)
                 QuestEvent::WorldEvent {
                     kind, done: true, ..
@@ -482,13 +506,47 @@ impl Game {
         }
     }
 
-    /// We went from a zone into zone `id`.
+    /// We went from a zone into zone `id`. Alone it counts at once; online we don't know yet who
+    /// is there.
     pub(super) fn challenges_entered(&mut self, s: &mut Session, id: &str, start: bool) {
-        let d = Deed::Zone {
+        if !self.challenges_ready(s) {
+            return;
+        }
+        self.chal.arrival = Some(Arrival {
             id: id.to_owned(),
             below: !start,
-        };
-        self.challenges_deed(s, &d);
+            day: self.challenges_day(),
+            left: ARRIVAL,
+        });
+        if s.net.is_none() {
+            self.challenges_settle_arrival(s);
+        }
+    }
+
+    /// Counts the zone we last went into, if it wasn't yet: in company if someone else is there
+    /// now. (Also when we leave it or the session ends.) It is for the sets there were when we
+    /// came in, so nothing is rolled before it.
+    pub(super) fn challenges_settle_arrival(&mut self, s: &mut Session) {
+        if let Some(a) = self.chal.arrival.take() {
+            let Arrival { id, below, day, .. } = a;
+            self.challenges_count(s, &Deed::Zone { id, below }, day);
+        }
+    }
+
+    /// The game closes: the zone we last went into still counts. (What that finishes is paid when
+    /// the character is next played: the tree is coming down.)
+    pub(super) fn challenges_quit(&mut self) {
+        if let Some(a) = self.chal.arrival.take() {
+            let Arrival { id, below, day, .. } = a;
+            let sets = &mut self.character.challenges;
+            rules::on_deed(sets, &Deed::Zone { id, below }, false, day);
+        }
+    }
+
+    /// Something of ours other than a weapon's blow or an ability hits a foe (a bomb, a shot sent
+    /// back, thorns). Before the hit is sent: it may fell it.
+    pub(super) fn challenges_mark_hit(&mut self, eid: EntityId) {
+        self.chal.marks.entry(eid).or_default();
     }
 
     /// Our weapon's hit landed on a foe (`skill`: the weapon's; none for bare hands).
@@ -582,6 +640,9 @@ impl Game {
                     self.rpg.econ.restore(was.0);
                     self.character = was.1;
                     godot_warn!("[challenge] held {slot}: the account was not saved");
+                    s.rpg
+                        .hud
+                        .push(&format!("{what} challenge: {NOT_SAVED}"), theme::COL_DIM);
                     return;
                 }
                 self.save_character();
@@ -603,6 +664,10 @@ impl Game {
             Err(e) => {
                 godot_print!("[challenge] refused {slot}: paid to {}", e.by);
                 self.save_character();
+                if owed {
+                    // Said when it was finished; only the character's file didn't know.
+                    return;
+                }
                 let when = if d.weekly { "that week" } else { "that day" };
                 let text = format!("{what} challenge done (already paid {when}, to {})", e.by);
                 s.rpg.hud.push(&text, theme::COL_DIM);
@@ -616,6 +681,10 @@ impl Game {
 // ---------------------------------------------------------------------------------------------
 
 type Line = (String, Color);
+
+/// Why something finished isn't paid when the account's file can't be written.
+const NOT_SAVED: &str =
+    "Done, not paid yet: your account could not be saved. It pays when you next start playing.";
 
 fn dim(s: impl Into<String>) -> Line {
     (s.into(), theme::COL_DIM)
@@ -701,7 +770,7 @@ impl Game {
                 )));
             }
             let (right, color) = match (r.done, &r.paid_by) {
-                (true, None) => ("done, not paid".to_owned(), theme::good()),
+                (true, None) if r.owed => ("done, not paid".to_owned(), theme::good()),
                 (true, _) => ("done".to_owned(), theme::good()),
                 (_, Some(_)) => (format!("paid  {}/{}", r.progress, r.count), theme::COL_DIM),
                 _ => (format!("{}/{}", r.progress, r.count), theme::COL_TEXT),
@@ -833,24 +902,27 @@ impl Game {
                 out.push(dim("Each pays once for all your characters together."));
                 return out;
             }
-            None if r.done => {
-                out.push((
+            None if r.owed => {
+                let why = if self.rpg.econ.readonly {
                     "Done, not paid yet: your account was saved by a newer version of the game. It pays there."
-                        .to_owned(),
-                    theme::bad(),
-                ));
+                } else {
+                    NOT_SAVED
+                };
+                out.push((why.to_owned(), theme::bad()));
             }
+            None if r.done => out.push((format!("Done and paid {day}."), theme::good())),
             None => {}
         }
-        let mat = item_def(r.material.0).map_or("?", |d| d.name);
-        out.push(norm(if r.done && r.paid_by.is_some() {
-            "Paid:"
+        if r.done && !r.owed {
+            // (What the coins came to then, and where the material went, isn't kept.)
+            out.push((format!("Paid: {} glints", r.glints), theme::COL_ACCENT));
         } else {
-            "Pays:"
-        }));
-        out.push((format!("  {} glints", r.glints), theme::COL_ACCENT));
-        out.push((format!("  {} coins", r.coins), theme::COL_COIN));
-        out.push(norm(format!("  {mat} x{}", r.material.1)));
+            let mat = item_def(r.material.0).map_or("?", |d| d.name);
+            out.push(norm("Pays:"));
+            out.push((format!("  {} glints", r.glints), theme::COL_ACCENT));
+            out.push((format!("  {} coins", r.coins), theme::COL_COIN));
+            out.push(norm(format!("  {mat} x{}", r.material.1)));
+        }
         let more = board_glints(r.weekly, true);
         if r.friends {
             out.push((
@@ -1060,13 +1132,15 @@ impl Game {
         vec![(format!("Buy for {price} glints"), Act::Buy(1))]
     }
 
-    /// Buys a piece (the station screen saves the account, then the character, after it).
+    /// Buys a piece. The account is on disk before the character may have it (a furnishing is the
+    /// character's): when it can't be written, nothing was bought.
     pub(super) fn challenges_buy(&mut self, key: &str) -> Result<(&'static str, String), String> {
         self.account();
         if self.rpg.econ.readonly {
             return Err("Can't: your account was saved by a newer version of the game".to_owned());
         }
         let week = self.challenges_week();
+        let was = (self.account().clone(), self.character.clone());
         let mut c = std::mem::take(&mut self.character);
         let r = shelf::buy(self.account(), &mut c, key, week);
         self.character = c;
@@ -1074,6 +1148,12 @@ impl Game {
             godot_print!("[challenge] not bought {key}: {e}");
             format!("Can't: {e}")
         })?;
+        if !self.econ_save() {
+            self.rpg.econ.restore(was.0);
+            self.character = was.1;
+            godot_warn!("[challenge] not bought {key}: the account was not saved");
+            return Err("Can't: your account could not be saved".to_owned());
+        }
         let left = self.acct().challenges.glints;
         godot_print!("[challenge] bought {key} for {cost} glints, {left} left");
         let all = shelf::all();
@@ -1094,7 +1174,7 @@ impl Game {
             return;
         };
         let rows = self.challenges_entries(p, &world);
-        if self.station_update(rows) {
+        if self.station_update(rows, &self.challenges_purse()) {
             godot_print!("[challenge] page: what it shows changed");
         }
         let lines = self.station_live_details();
@@ -1147,13 +1227,10 @@ impl Game {
                 .max_by_key(|d| d.name.len())
                 .map_or(crate::logic::items::COPPER_ORE, |d| d.id);
             let one = |index, goal: Goal, progress, with_friends| Challenge {
-                index,
-                goal,
                 progress,
                 with_friends,
                 run: 2,
-                seen: Vec::new(),
-                material: (mat, 3),
+                ..Challenge::new(index, goal, (mat, 3))
             };
             let set = |when, list| Set { when, list };
             let paid = |when, index, by: &str| rules::Entry {
@@ -1196,7 +1273,10 @@ impl Game {
                     ],
                 ),
             ];
+            // (Finished and paid; the week's `Bounties` is the one still to be paid.)
+            sets.daily[1].list[2].settled = true;
             acct.daily = vec![paid(DAY, 1, "Tamsin-the-Bold-"), paid(DAY, 2, &me)];
+            acct.weekly = vec![paid(DAY / 7, 2, "Tamsin-the-Bold-")];
         }
         self.chal.hooks = Some(Hooks {
             day: Some(DAY),
@@ -1206,6 +1286,19 @@ impl Game {
         let had = std::mem::replace(&mut self.character.challenges, sets);
         let purse = std::mem::replace(&mut self.account().challenges, acct);
         (had, purse, hooks)
+    }
+
+    /// The made-up page while a friend plays on: what it says changes, the player's focus (on
+    /// Close) doesn't, neither with the same rows nor with others.
+    pub(super) fn challenges_tour_live(&mut self) {
+        self.station_tour_on_close();
+        self.character.challenges.daily[1].list[0].progress += 1;
+        self.account().challenges.glints += 5;
+        self.challenges_page_tick();
+        self.station_tour_check_close(true, "8/16", "120 glints");
+        self.character.challenges.weekly.remove(0);
+        self.challenges_page_tick();
+        self.station_tour_check_close(false, "8/16", "120 glints");
     }
 
     pub(super) fn challenges_tour_end(&mut self, real: Real) {

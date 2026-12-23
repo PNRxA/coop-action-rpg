@@ -275,6 +275,10 @@ pub(crate) struct Station {
     entries: Vec<Entry>,
     /// The section titles on screen, by row.
     headers: Vec<(usize, Gd<Label>)>,
+    /// The words at the right end of the rows on screen, by row.
+    rights: HashMap<usize, Gd<Label>>,
+    /// What the player has to spend, in the window's header.
+    purse: Option<Gd<Label>>,
 }
 
 impl Station {
@@ -296,6 +300,15 @@ impl Station {
         } else {
             p.set_visible(false);
         }
+    }
+}
+
+/// The words at the right end of a row: red for what the player can't pay.
+fn right_color(l: &mut Gd<Label>, poor: bool) {
+    if poor {
+        l.add_theme_color_override("font_color", theme::bad());
+    } else {
+        l.remove_theme_color_override("font_color");
     }
 }
 
@@ -486,6 +499,8 @@ impl Game {
             zones,
             entries: Vec::new(),
             headers: Vec::new(),
+            rights: HashMap::new(),
+            purse: None,
         });
         ui_event("station_open");
         godot_print!("[ui] station opened: {}", screen.title());
@@ -553,11 +568,15 @@ impl Game {
         self.station_rebuild();
     }
 
-    /// UI tour: tab `tab` with the first row whose name holds `name` in focus.
+    /// UI tour: tab `tab` with the first row that says `name` in focus.
     pub(super) fn station_tour_focus(&mut self, tab: usize, name: &str) {
         self.station_set_tab(tab);
         if let Some(st) = &mut self.rpg.econ.station {
-            match st.entries.iter().position(|e| e.label.contains(name)) {
+            match st
+                .entries
+                .iter()
+                .position(|e| e.label.contains(name) || e.right.contains(name))
+            {
                 Some(i) => st.focus = SFocus::Entry(i),
                 None => godot_error!("[ui-tour] no row `{name}` on tab {tab}"),
             }
@@ -569,6 +588,35 @@ impl Game {
     pub(super) fn station_tour_choose(&mut self) {
         if let Some(SFocus::Entry(i)) = self.rpg.econ.station.as_ref().map(|st| st.focus) {
             self.station_select(i);
+        }
+    }
+
+    /// UI tour: puts the keyboard's focus on Close.
+    pub(super) fn station_tour_on_close(&mut self) {
+        let st = self.rpg.econ.station.as_mut();
+        if let Some(w) = st.and_then(|st| st.widgets.get_mut(&SFocus::Close)) {
+            w.grab_focus();
+        }
+    }
+
+    /// UI tour: an error unless Close has the focus (`now`: at once, not only after the rebuild
+    /// under way), some row says `right` at its end, and the purse is `purse`.
+    pub(super) fn station_tour_check_close(&mut self, now: bool, right: &str, purse: &str) {
+        let Some(st) = &self.rpg.econ.station else {
+            return;
+        };
+        let close = st.widgets.get(&SFocus::Close);
+        let kept = if now {
+            close.is_some_and(|w| w.has_focus())
+        } else {
+            st.focus == SFocus::Close
+        };
+        let row = st.rights.values().any(|l| l.get_text() == right);
+        let paid = st.purse.as_ref().is_some_and(|l| l.get_text() == purse);
+        if !(kept && row && paid) {
+            godot_error!(
+                "[ui-tour] an open page moved: focus kept {kept}, `{right}` {row}, `{purse}` {paid}"
+            );
         }
     }
 
@@ -797,7 +845,7 @@ impl Game {
             if let Some(ev) = ev {
                 self.quest_event_now(ev);
             }
-            // (What the professions' stations make is counted from the quest events.)
+            // (What the professions' stations make counts in `on_crafted`.)
             let deed = match (*event, &key) {
                 ("forge_craft", Key::Recipe(i)) => recipes().get(*i).map(|r| Deed::Craft {
                     skill: r.skill.clone(),
@@ -2042,26 +2090,59 @@ impl Game {
         Some((challenges::page(st.screen, st.tab)?, st.world.clone()))
     }
 
-    /// Shows rows that may have changed since they were built: new section titles are written in
-    /// place; anything else rebuilds the screen with the same row in focus. True if it did.
-    pub(super) fn station_update(&mut self, rows: Vec<Entry>) -> bool {
+    /// Shows rows (and a `purse`) that may have changed since they were built. While they are the
+    /// same rows, what they say is written in place: whatever has the focus, is held down or
+    /// scrolled to stays so. Other rows rebuild the screen, with the same thing in focus. True if
+    /// anything changed but section titles and the purse.
+    pub(super) fn station_update(&mut self, rows: Vec<Entry>, purse: &str) -> bool {
         let Some(st) = &mut self.rpg.econ.station else {
             return false;
         };
-        let what = |e: &Entry| {
-            let name = (e.key != Key::Header).then(|| (e.label.clone(), e.right.clone()));
-            (e.key.clone(), name, e.poor)
+        let write = |l: &mut Gd<Label>, text: &str| {
+            if l.get_text() != text {
+                l.set_text(text);
+            }
         };
-        if rows.iter().map(what).eq(st.entries.iter().map(what)) {
+        if let Some(l) = &mut st.purse {
+            write(l, purse);
+        }
+        // (Rows with and without words at the right end are built differently.)
+        let shape = |e: &Entry| (e.key.clone(), e.right.is_empty());
+        if rows.iter().map(shape).eq(st.entries.iter().map(shape)) {
             for (i, l) in &mut st.headers {
-                if let Some(e) = rows.get(*i)
-                    && l.get_text() != GString::from(&e.label)
-                {
-                    l.set_text(&e.label);
+                if let Some(e) = rows.get(*i) {
+                    write(l, &e.label);
+                }
+            }
+            let mut changed = false;
+            for (i, (e, old)) in rows.iter().zip(&st.entries).enumerate() {
+                let what = |e: &Entry| (e.label.clone(), e.right.clone(), e.poor, e.color);
+                if e.key == Key::Header || what(e) == what(old) {
+                    continue;
+                }
+                changed = true;
+                let b = st.widgets.get(&SFocus::Entry(i)).cloned();
+                if let Some(mut b) = b.and_then(|b| b.try_cast::<Button>().ok()) {
+                    b.set_text(&e.label);
+                    if st.sel != Some(i) {
+                        b.add_theme_color_override("font_color", e.color);
+                    }
+                }
+                if let Some(r) = st.rights.get_mut(&i) {
+                    r.set_text(&e.right);
+                    right_color(r, e.poor);
                 }
             }
             st.entries = rows;
-            return false;
+            return changed;
+        }
+        // The player may be on a tab, Close or a button, which nothing else keeps note of. (A row
+        // under the mouse is in `focus` without having the keyboard's.)
+        let on = st.widgets.iter().find(|(f, w)| {
+            !matches!(f, SFocus::Entry(_)) && w.is_instance_valid() && w.has_focus()
+        });
+        if let Some((f, _)) = on {
+            st.focus = *f;
         }
         let find = |i: usize| {
             let key = &st.entries.get(i)?.key;
@@ -2115,6 +2196,8 @@ impl Game {
         }
         st.widgets.clear();
         st.headers.clear();
+        st.rights.clear();
+        st.purse = None;
         st.details = None;
         st.picture = None;
         st.entries = self.station_entries(&st);
@@ -2193,6 +2276,7 @@ impl Game {
         let mut coins = label(&purse, "");
         coins.add_theme_color_override("font_color", theme::COL_COIN);
         header.add_child(&coins);
+        st.purse = Some(coins);
         let close = button("Close");
         close
             .signals()
@@ -2265,15 +2349,14 @@ impl Game {
             }
             if !e.right.is_empty() {
                 let mut r = label(&e.right, "DimLabel");
-                if e.poor {
-                    r.add_theme_color_override("font_color", theme::bad());
-                }
+                right_color(&mut r, e.poor);
                 r.set_horizontal_alignment(godot::global::HorizontalAlignment::RIGHT);
                 r.set_vertical_alignment(godot::global::VerticalAlignment::CENTER);
                 r.set_anchors_preset(LayoutPreset::FULL_RECT);
                 r.set_offset(godot::builtin::Side::RIGHT, -6.0);
                 r.set_mouse_filter(MouseFilter::IGNORE);
                 b.add_child(&r);
+                st.rights.insert(i, r);
             }
             b.signals()
                 .pressed()

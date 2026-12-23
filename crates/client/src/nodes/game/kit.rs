@@ -1430,6 +1430,7 @@ impl Game {
                     source: None,
                 }));
                 godot_print!("[effect] me dot {dealt} hp={hp}");
+                self.challenges_deed(s, &crate::logic::challenges::Deed::Hurt);
                 if hp <= 0 {
                     self.kit_break_mend(s, "down");
                     self.combat_on_lethal(s, true);
@@ -1644,6 +1645,7 @@ impl Game {
             let dmg = self.test_hit_mul(dmg);
             let seq = Self::next_hit_seq(s);
             godot_print!("[ability] thorns e={} dmg={dmg}", eid.0);
+            self.challenges_mark_hit(eid);
             self.send_enemy_hit_ex(s, seq, eid, dmg, false, V2::ZERO, None);
         }
     }

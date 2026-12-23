@@ -344,6 +344,7 @@ impl INode for Game {
     }
 
     fn exit_tree(&mut self) {
+        self.challenges_quit();
         self.save_character();
         self.econ_flush();
         // Every background save is on disk before the game goes.
@@ -1192,6 +1193,7 @@ impl Game {
             c.free();
         }
         self.combat_end(&mut s);
+        self.challenges_settle_arrival(&mut s);
         self.dev_session_ended();
         self.close_menu();
         self.close_pause();

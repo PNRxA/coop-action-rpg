@@ -786,6 +786,7 @@ impl Game {
                 drop(e);
                 s.combat.fx.bind_mut().hit_spark(center, knock, crit);
             }
+            self.challenges_mark_hit(eid);
             self.send_enemy_hit(s, seq, eid, dmg, crit, knock);
             s.enc.shots.remove(&key);
             s.send(ClientMsg::Event(GameEvent::ProjectileGone {

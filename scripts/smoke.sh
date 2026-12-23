@@ -499,7 +499,7 @@ JSON
 
 stage_prof() {
   local L="$D/prof.log"
-  gd --quit-after 2400 -- --solo --zone=hub --prof-test --skill-xp=foraging:7000 --profile=smoke-prof >"$L" 2>&1
+  gd --quit-after 2400 -- --solo --zone=hub --prof-test --skill-xp=foraging:7000 --challenge-day=20812 --challenge-set=craft/hearthcraft:100,craft/stillwork:100 --profile=smoke-prof >"$L" 2>&1
   grep -q "\[prof\] self-test ok" "$L" || fail "professions self-test did not finish"
   grep -q "\[prof\] zone hub: 5 nodes, stations \[kitchen, still, campfire\]" "$L" || fail "hub nodes / stations not built"
   for k in delving foraging angling scrounging; do
@@ -517,6 +517,13 @@ stage_prof() {
   grep -q "\[prof\] learned recipe" "$L" || fail "recipe note not learned"
   grep -q "\[prof\] threw Spore Bomb" "$L" || fail "no bomb thrown"
   grep -q "\[prof\] hook gathered" "$L" && grep -q "\[prof\] hook crafted" "$L" && grep -q "\[prof\] hook caught" "$L" || fail "quest hooks not called"
+  # A challenge counts what is made while the station is up and pauses the game: at once, once.
+  local made
+  for k in hearthcraft stillwork; do
+    made=$(grep -oE "\[prof\] hook crafted [a-z_]+ \($k\) .* x[0-9]+" "$L" | grep -oE "[0-9]+$" | awk '{n += $1} END {print n + 0}')
+    grep -B1 "\[prof\] hook crafted [a-z_]* ($k)" "$L" | grep -q "\[challenge\] step daily 20812/. craft/$k " || fail "a $k craft did not count at once"
+    [ "$(grep "\[challenge\] step daily 20812/. craft/$k " "$L" | tail -1 | grep -oE "[0-9]+/100" | cut -d/ -f1)" = "$made" ] || fail "$k: $made made, but counted otherwise"
+  done
   no_errors "$L" || fail "errors in the professions run"
   # A fishing check knocked out by a hit, then quitting at once: nothing left behind.
   local I="$D/prof-interrupt.log"
@@ -1444,7 +1451,24 @@ stage_challenges-solo() {
   gd --quit-after 200 -- --solo --zone=hub --challenge-day=20812 --profile=chn >"$D/new4.log" 2>&1
   [ "$(cat "$D/new3.log" "$D/new4.log" | grep -c "\[challenge\] paid daily 20812/0 .*owed=true")" -eq 1 ] || fail "what was owed was not paid exactly once"
   [ "$(glints_of chn)" = 10 ] && [ "$(coins_of chn cleo)" -gt "$before" ] || fail "the owed pay is not in the saves"
-  for L in ada again bea new0 new1 new2 new3 new4; do no_errors "$D/$L.log" || fail "errors in $L"; done
+  # An account file that can't be written (its temporary file is in the way): held, and paid at the
+  # next start.
+  mkdir -p "$UD/characters_chw.account.json.tmp"
+  gd --quit-after 3600 -- "${RUN[@]}" "$SET" --name=Dot --profile=chw >"$D/full1.log" 2>&1
+  grep -q "\[challenge\] held daily 20812/0: the account was not saved" "$D/full1.log" || fail "account not written: not held"
+  ! grep -q "\[challenge\] paid" "$D/full1.log" || fail "account not written: paid all the same"
+  rmdir "$UD/characters_chw.account.json.tmp"
+  gd --quit-after 200 -- --solo --zone=hub --challenge-day=20812 --profile=chw >"$D/full2.log" 2>&1
+  [ "$(grep -c "\[challenge\] paid daily 20812/0 .*owed=true" "$D/full2.log")" -eq 1 ] || fail "account not written: not paid at the next start"
+  # Thorns: a foe felled by them alone is an own kill; its fire goes on burning, which is being hurt
+  # and starts the run over.
+  L="$D/thorns.log"
+  gd --quit-after 2400 -- --solo --zone=rootwound --enemies=slagworm --seed=7 --respawn=4 --hit-mul=99 --challenge-day=20812 \
+    --challenge-set=unhurt:9 --console="level 50; kit 50; relic thornbark_husk; goto 420 368" --profile=chu >"$L" 2>&1
+  grep -q "\[ability\] thorns e=" "$L" || fail "thorns: nothing pricked itself"
+  grep -q "\[challenge\] step daily 20812/0 unhurt 1/9" "$L" || fail "a foe felled by thorns alone is no own kill"
+  grep "\[challenge\] run over daily 20812/0 at\|\[effect\] me dot" "$L" | grep -A1 "me dot" | grep -q "run over" || fail "burning did not start the run over"
+  for L in ada again bea new0 new1 new2 new3 new4 full1 full2 thorns; do no_errors "$D/$L.log" || fail "errors in $L"; done
   echo "   blade kills: $n, then on; Bea refused; owed pay came once"
 }
 
@@ -1490,6 +1514,20 @@ stage_challenges-coop() {
   grep -q "\[challenge\] done daily 20812/1 style/thornblade" "$D/a.log" || fail "Ada's own kills with the blade did not count"
   ! grep -q "\[challenge\] step daily 20812/1 " "$D/b.log" || fail "Bea was credited with a hit of Ada's"
   [ "$(glints_of chc-b)" = 15 ] && [ "$(glints_of chc-a)" -ge 30 ] || fail "purses: Ada $(glints_of chc-a), Bea $(glints_of chc-b)"
+  # Going places together: whoever goes first is in company once the other has come after, and
+  # where nobody comes one was alone.
+  local WALK=(--connect="$URL" --world=chalw --zone=hub --challenge-day=20812 --challenge-set=reach/mossgate_walk,visit:3)
+  gd --quit-after 60000 -- "${WALK[@]}" --name=Bea --console="waitfor friend 60; wait 3.5; tp mossgate_walk; wait 9; tp hub; wait 2; quit" --profile=chw-b >"$D/wb.log" 2>&1 &
+  B=$!
+  gd --quit-after 60000 -- "${WALK[@]}" --name=Ada --console="waitfor friend 60; wait 1.5; tp mossgate_walk; wait 7; tp rootwound; wait 8; quit" --profile=chw-a >"$D/wa.log" 2>&1 &
+  A=$!
+  wait "$A" "$B"
+  for l in wa wb; do
+    grep -q "\[challenge\] step daily 20812/1 visit 1/3 friend=true" "$D/$l.log" || fail "$l: a place visited together was no step in company"
+    [ "$(grep -c "\[challenge\] paid daily 20812/0 glints=15 .*friends=true" "$D/$l.log")" -eq 1 ] || fail "$l: going there together was not paid with the friends' bonus"
+    no_errors "$D/$l.log" || fail "errors in $l"
+  done
+  grep -q "\[challenge\] step daily 20812/1 visit 2/3 friend=false" "$D/wa.log" || fail "a place gone to alone was not counted as such"
 }
 
 stage_challenges-input() {
@@ -1514,10 +1552,17 @@ stage_challenges-input() {
   grep -q "\[input\] end" "$P" || fail "pad: the script did not finish"
   grep -q "\[ui\] station opened: Challenges" "$P" || fail "pad: the menu's button did not open the page"
   [ "$(grep -c "\[challenge\] bought dye/" "$P")" -eq 1 ] || fail "pad: no dye bought"
+  # The account can't be written: nothing is bought, and the player is told.
+  local N="$D/unsaved.log" UD="$XDG_DATA_HOME/godot/app_userdata/coop-action-rpg"
+  mkdir -p "$UD/characters_chi-no.account.json.tmp"
+  gd --quit-after 12000 -- --input-script="$ROOT/scripts/input/challenges_pad.txt" "${AT[@]}" --challenge-glints=130 --console="unlock map" --profile=chi-no >"$N" 2>&1
+  grep -q "\[challenge\] not bought dye/.*: the account was not saved" "$N" || fail "unsaved account: the purchase was not refused"
+  ! grep -q "\[challenge\] bought" "$N" || fail "unsaved account: bought all the same"
+  grep -q "\[ui\] Challenges: Can't: your account could not be saved" "$N" || fail "unsaved account: the player was not told"
   for l in "$K" "$P"; do
     ! grep "\[ui-check\]" "$l" | grep -qv " 0 issue" || fail "layout issues: $(grep "\[ui-check\]" "$l" | grep -v " 0 issue" | head -3)"
   done
-  for l in "$K" "$R" "$P"; do no_errors "$l" || fail "errors in $(basename "$l")"; done
+  for l in "$K" "$R" "$P" "$N"; do no_errors "$l" || fail "errors in $(basename "$l")"; done
 }
 
 stage_comfort-settings() {

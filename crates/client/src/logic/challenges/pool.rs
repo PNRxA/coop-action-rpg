@@ -10,7 +10,9 @@
 
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
 
-use super::{Category, Challenge, Goal, NAMED, Named, OPENS_AT_ZONES, PAY, SLOTS, week_of_day};
+use super::{
+    Category, Challenge, Goal, NAMED, Named, OPENS_AT_ZONES, PAY, SLOTS, walk, week_of_day,
+};
 use crate::logic::balance::balance;
 use crate::logic::character::Character;
 use crate::logic::crafting::{Discover, recipes};
@@ -20,8 +22,10 @@ use crate::logic::kit::kit;
 use crate::logic::party::FAR_ABOVE;
 use crate::logic::prof::data::ids as prof_ids;
 use crate::logic::prof::prof;
+use crate::logic::quests::quests;
 use crate::logic::shop as pell;
 use crate::logic::skills::skills;
+use crate::logic::stats::MAX_LEVEL;
 use crate::logic::trials::TrialKind;
 use crate::logic::world::{WorldDef, WorldProgress};
 use crate::logic::world_events::{PERIOD, ScheduleCfg, event_of_slot};
@@ -32,7 +36,13 @@ pub const SOUNDING_LEVEL: u16 = 40;
 /// Combat level a trial is fair at: a weapon that was used a little, the basics learned.
 pub const TRIALS_LEVEL: u16 = 5;
 
-/// A zone the character knows and that isn't far above them.
+/// Whether a zone of `zone` suits a character of Combat level `level`: at most [`FAR_ABOVE`]
+/// above them. Nobody gets past [`MAX_LEVEL`], so there nothing is too far.
+pub fn suits(zone: u16, level: u16) -> bool {
+    level >= MAX_LEVEL || zone <= level + FAR_ABOVE
+}
+
+/// A zone the character knows, can get to alone, and that isn't far above them.
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct KnownZone {
     pub id: String,
@@ -44,6 +54,9 @@ pub struct KnownZone {
     pub start: bool,
     /// Exits to go through from the start zone.
     pub hops: u32,
+    /// The same on foot, without the ways that only open from the far side: how far it is for
+    /// someone who starts in town.
+    pub way: u32,
     /// Ordinary spawners per kind: no elites, no bosses, none that wait to be called up. (The
     /// fallen come back when someone rests, so they never run out.)
     pub foes: BTreeMap<String, u32>,
@@ -75,27 +88,46 @@ pub struct Known {
     pub bosses: Vec<String>,
     /// Named foes that turn up in a zone of `zones`.
     pub named: Vec<Named>,
+    /// World events run around them when they play alone: not before the tutorial is done.
+    pub events: bool,
 }
 
 impl Known {
     /// Reads it off the save and the level files. It walks every known zone's objects: not for
     /// every frame (see [`super::stale`]).
     pub fn of(c: &Character, p: &WorldProgress, w: &WorldDef) -> Self {
+        Self::with_levels(c, p, w, |z| balance().zone_level(z))
+    }
+
+    /// [`Self::of`] with the zones' levels as `level_of` says.
+    pub(super) fn with_levels(
+        c: &Character,
+        p: &WorldProgress,
+        w: &WorldDef,
+        level_of: impl Fn(&str) -> u16,
+    ) -> Self {
         let level = c.combat_level();
         let hops = hops(w);
+        let way = walk::from([w.start.as_str()], w, |_| true);
+        let lit = p.waypoints.iter().map(String::as_str);
+        let reach = walk::from(lit.chain([w.start.as_str()]), w, |boss| {
+            c.bosses_defeated.contains(boss)
+        });
         let zones: Vec<KnownZone> = w
             .zones
             .values()
             .filter(|z| z.start || p.discovered.contains(&z.id))
-            .filter(|z| balance().zone_level(&z.id) <= level + FAR_ABOVE)
+            .filter(|z| reach.contains_key(z.id.as_str()))
+            .filter(|z| suits(level_of(&z.id), level))
             .map(|z| {
                 let mut k = KnownZone {
                     id: z.id.clone(),
                     name: z.name.clone(),
-                    level: balance().zone_level(&z.id),
+                    level: level_of(&z.id),
                     biome: z.biome.id().to_owned(),
                     start: z.start,
                     hops: hops.get(z.id.as_str()).copied().unwrap_or(0),
+                    way: way.get(z.id.as_str()).copied().unwrap_or(u32::MAX),
                     ..Default::default()
                 };
                 for o in &z.objects {
@@ -143,6 +175,7 @@ impl Known {
             crafts: crafts(c, &zones),
             bosses,
             named: named.collect(),
+            events: !c.quests.onboarding(quests()),
             zones,
         }
     }
@@ -192,7 +225,7 @@ impl Known {
                 _ => false,
             })
             .collect();
-        z.sort_by_key(|z| (z.hops, z.level));
+        z.sort_by_key(|z| (z.way, z.level));
         z.into_iter().map(|z| z.name.as_str()).collect()
     }
 
@@ -456,7 +489,7 @@ const TEMPLATES: &[Template] = &[
     t("events", Category::Together, WEEK, |a| {
         // Enough for someone who plays an hour a day (one in 24 of them) to see twice as many.
         let seen = events_in(a.known, a.day) / 24;
-        one(seen >= 4, || Goal::Events {
+        one(a.known.events && seen >= 4, || Goal::Events {
             count: if seen >= 6 { 3 } else { 2 },
         })
     }),
@@ -551,15 +584,8 @@ pub(super) fn fill(list: &mut Vec<Challenge>, k: &Known, weekly: bool, day: u32,
                 .min_by_key(|g| rank(weekly, when, i, &g.key()))
         });
         if let Some(goal) = goal {
-            list.push(Challenge {
-                index: i as u8,
-                goal,
-                progress: 0,
-                with_friends: 0,
-                run: 0,
-                seen: Vec::new(),
-                material: material(k, weekly, when, i),
-            });
+            let mat = material(k, weekly, when, i);
+            list.push(Challenge::new(i as u8, goal, mat));
         }
     }
     list.sort_by_key(|c| c.index);
