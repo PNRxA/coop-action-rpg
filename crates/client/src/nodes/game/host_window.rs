@@ -785,7 +785,8 @@ fn guests(
 fn seats(b: &mut Builder, col: &mut Gd<VBoxContainer>, v: &Shown, n: usize) {
     let text = format!("Friends at most: {n}");
     if !v.rows.is_empty() {
-        let text = format!("{text}. To be changed while nobody is in.");
+        let friends = if n == 1 { "friend" } else { "friends" };
+        let text = format!("Up to {n} {friends}. You can change this while nobody is in.");
         return col.add_child(&sentence(&text, theme::dim(), WIDTH));
     }
     let mut row = hbox(4);
