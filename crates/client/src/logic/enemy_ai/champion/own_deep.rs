@@ -615,7 +615,12 @@ impl Hooks for Ceiling {
         })
     }
     fn clip(&self, b: &EnemyBrain) -> Option<Clip> {
-        (at_it(b) && b.r == 5).then_some(Clip::Hold(0))
+        at_it(b).then_some(match b.r {
+            5 => Clip::Hold(0),
+            // (Crouched as its wind-up left it, until it lets go of the floor.)
+            0 | 6.. => Clip::Hold(2),
+            _ => Clip::Row,
+        })
     }
 }
 

@@ -1524,7 +1524,10 @@ impl EnemyBrain {
         {
             // The beam, the flood, the tip (and a hole folding shut) are functions of `t`: keep it
             // running between snapshots.
-            self.t = (self.t - dt).max(0.0);
+            // (Looking for someone to get at, a mini-boss counts up.)
+            if self.mode != Mode::Chase {
+                self.t = (self.t - dt).max(0.0);
+            }
         }
     }
 

@@ -21,8 +21,8 @@
 
 use super::super::math::{V2, approach};
 use super::{
-    Archetype, AttackId, Drive, EnemyBrain, HitResult, Mode, Sense, ambusher, blinker, rare,
-    roller, splicer, warden,
+    Archetype, AttackId, Drive, EnemyBrain, HitResult, Mode, Sense, ambusher, blinker, champion,
+    rare, roller, splicer, warden,
 };
 
 /// A hit from further than this (px from the shooter's chest to the body) is a far one. The

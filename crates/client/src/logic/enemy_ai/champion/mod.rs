@@ -31,6 +31,8 @@ use crate::logic::projectile::lob_velocity;
 const WAKE: f32 = 1.1;
 /// It gives up this long after the last of its opponents is gone.
 const LONELY: f32 = 3.0;
+/// ... and wards itself after this long without anyone in reach of its moves.
+const PATIENCE: f32 = 4.0;
 /// Further up or down than this a blow by hand doesn't reach.
 const REACH_Y: f32 = 52.0;
 /// Its shots do.
@@ -97,6 +99,20 @@ pub fn engaged(b: &EnemyBrain) -> bool {
     is(b) && b.alive() && b.phase > 0
 }
 
+/// It found nobody it could get at for so long that it wards itself against far shots (`Chase`: `t`
+/// counts the seconds since its last move).
+pub fn warded(b: &EnemyBrain) -> bool {
+    engaged(b) && b.mode == Mode::Chase && b.t >= PATIENCE
+}
+
+/// Someone at `from` stands further from its place than it ever goes.
+pub fn out_of_reach(b: &EnemyBrain, from: V2) -> bool {
+    is(b) && {
+        let (d, leash) = (from - b.home, params(b).leash);
+        d.x.abs() >= leash || d.y.abs() >= leash
+    }
+}
+
 pub fn asleep(b: &EnemyBrain) -> bool {
     is(b) && b.alive() && b.phase == 0
 }
@@ -145,6 +161,7 @@ pub(super) fn tick(b: &mut EnemyBrain, s: &Sense) -> Drive {
             b.t -= dt;
             if b.t <= 0.0 {
                 b.mode = Mode::Chase;
+                b.t = 0.0;
                 b.cd = 0.3;
             }
             still(b, s)
@@ -162,6 +179,7 @@ pub(super) fn tick(b: &mut EnemyBrain, s: &Sense) -> Drive {
             if b.t <= 0.0 {
                 own::recovered(b, s);
                 b.mode = Mode::Chase;
+                b.t = 0.0;
                 b.cd = b.def.ai.cooldown;
             }
             sunk(b, s)
@@ -248,6 +266,7 @@ fn chase(b: &mut EnemyBrain, s: &Sense, foes: &[V2]) -> Drive {
         return go_home(b, s).unwrap_or_else(|| still(b, s));
     };
     b.mode = Mode::Chase;
+    b.t += s.dt;
     b.face_toward(t.x, s.pos.x);
     if b.cd <= 0.0
         && (mp.flies || s.on_floor)
