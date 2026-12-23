@@ -1925,7 +1925,9 @@ impl Game {
             return Some(input);
         }
         let glow = m.focus.glow.cur;
-        let pour = glow >= def.glow.bright_from + 22.0;
+        // (A wisp heats steadily, casts by leaps: those are poured as soon as it shines.)
+        let over = if class == WeaponClass::Wisplamp { 22.0 } else { 0.0 };
+        let pour = glow >= def.glow.bright_from + over;
         if class == WeaponClass::Wisplamp {
             if let Some(w) = m.wisp.as_ref().filter(|w| !w.home) {
                 // Feet planted, the keys steer.
