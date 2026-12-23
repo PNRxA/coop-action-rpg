@@ -19,6 +19,9 @@ const COMMITS: [&str; 7] = [
     "074fdc8", "b1f64e6", "2ceb930", "0190feb", "a836e30", "4d460b1", "0907971",
 ];
 
+/// Release 0.1.0: it has all that came after the others, so far unused.
+const RELEASE: &str = "0907971";
+
 /// Those that keep companions' bonds, names and looks.
 const BONDS: [&str; 2] = ["4d460b1", "0907971"];
 
@@ -312,7 +315,10 @@ fn old_characters_can_still_take_the_training_weapon() {
     use coop_client::logic::quests::{quests, state::FIRST_QUEST};
     for commit in COMMITS {
         let old = read(commit, "character.json");
-        assert!(!old.contains("training_weapon"), "{commit}");
+        assert!(
+            commit == RELEASE || !old.contains("training_weapon"),
+            "{commit}"
+        );
         let mut ch = Character::from_json(&old).unwrap();
         assert_eq!(ch.quests.training_weapon, None, "{commit}");
         ch.quests.mark_done(quests(), FIRST_QUEST);
@@ -523,7 +529,8 @@ fn challenges_default_and_round_trip() {
     let world = WorldDef::load_dir(&levels).unwrap();
     let day = 20_602;
     for c in COMMITS {
-        assert!(json(&read(c, "character.json"))["character"]["challenges"].is_null());
+        let old = &json(&read(c, "character.json"))["character"]["challenges"];
+        assert!(c == RELEASE || old.is_null(), "{c}");
         let mut ch = Character::from_json(&read(c, "character.json")).unwrap();
         let mut a = Account::from_json(&read(c, "account.json")).unwrap();
         assert_eq!(ch.challenges, Default::default(), "{c}");
