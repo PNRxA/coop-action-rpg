@@ -122,7 +122,8 @@ mod tests {
             assert!(t.focus.glow_per_sec <= base.focus.glow_per_sec);
             assert!(describe(c).is_some());
             let own = sheet(c, &b, &c.params()).unwrap();
-            assert!(own.contains("Bright from 50: +30%"), "{own}");
+            let gold = format!("Bright from 50: +{}%", base.glow.bright_pct + 5);
+            assert!(own.contains(&gold), "{own}");
         }
     }
 }

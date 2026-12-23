@@ -508,7 +508,7 @@ pub const BOSS_FIGHTS: [BossFight; 5] = [
         swing_kit: 0.33,
         shot_kit: 0.34,
         casts: 1.00,
-        cast_kit: 0.16,
+        cast_kit: 0.15,
     },
     BossFight {
         key: "kilnwraith",
@@ -525,8 +525,8 @@ pub const BOSS_FIGHTS: [BossFight; 5] = [
         shots: 0.63,
         swing_kit: 0.17,
         shot_kit: 0.09,
-        casts: 0.66,
-        cast_kit: 0.08,
+        casts: 0.67,
+        cast_kit: 0.07,
     },
     BossFight {
         key: "falselight",

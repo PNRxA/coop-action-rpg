@@ -142,6 +142,13 @@ times what the pilot measured: `PLAY` (habits by family: zones, bosses, bosses f
 (`the_model_says_what_the_pilot_measured`), and the rhythm to its purpose
 (`volleys_beat_trickling`: the best volley beats shooting each shot as it returns).
 
+**These tables are too low here and there**: the report used to miss the end of an attempt when the boss was hurt again
+before the next status line, and counted the time but not the harm (that is what made some runs "crawl"). It is
+fixed; single runs now lie within about 5 % of each other. Measured again (blade 4-5 runs, ranged 1 seed), blade / bow / arbalest / sling:
+Colossus 281 / 297 / 207 / 248, Kilnwraith 165 / 146 / 159 / 158, Soughmother 111 / 110 / 125 / 129, Falselight
+277 / 205 / 195 / 182, Counterpoise 267 / 244 / 250 / 223. Ranged over melee: 0.89, 0.93, 1.09, **0.70**, 0.90. The hides
+(`shot_pct`) and the model still follow the old tables.
+
 ### Measuring again
 
 After a change to gear, trees or a boss (or when `the_model_says_what_the_pilot_measured` fails):

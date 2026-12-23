@@ -1156,11 +1156,11 @@ fn the_model_says_what_the_pilot_measured() {
 #[test]
 fn the_model_says_what_the_pilot_measured_of_magic() {
     const MEASURED: [(&str, [f64; 3]); 5] = [
-        ("colossus", [0.84, 0.98, 0.96]),
-        ("kilnwraith", [0.84, 0.95, 1.00]),
-        ("soughmother", [1.09, 1.04, 0.62]),
+        ("colossus", [0.84, 0.98, 0.97]),
+        ("kilnwraith", [0.85, 0.94, 0.98]),
+        ("soughmother", [1.09, 1.04, 0.60]),
         ("falselight", [0.92, 0.85, 0.97]),
-        ("counterpoise", [0.93, 0.86, 0.99]),
+        ("counterpoise", [0.93, 0.87, 0.96]),
     ];
     says_what_was_measured(WeaponClass::MAGIC, MEASURED);
 }

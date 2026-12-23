@@ -222,7 +222,53 @@ smoulder_flare cast_hit glow_bright glow_gutter limn_strike`; a dark focus click
 
 ## Balance
 
-(Measured tables: to come.)
+Judged by the pilot (`logic/pilot/mage.rs`, `scripts/ranged_measure.sh` with `WEAPONS=melee,magic`) by the bounds the ranged
+weapons have ([RANGED.md](RANGED.md#balance)): bosses at 85-100 % of the short blade's DPS on average over the three
+families, zones about as quick, the families within 12 % of each other.
+
+**Bosses** (15 minutes a run; the blade: means of 4-5 runs; a focus: 2 seeds, from afar 1; DPS = the boss's lost HP per second over
+every attempt):
+
+| Boss (level) | Melee | Wisplamp | Spindle | Censer | Magic / melee | From afar | A cast does (`cast_pct`) |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| Lantern Colossus (30) | 281 | 236 | 280 | 276 | 0.94 | 0.90 | 72 % |
+| Kilnwraith (42) | 165 | 143 | 156 | 164 | 0.94 | 0.89 | 98 % |
+| Soughmother (50) | 111 | 116 | 113 | 65 | 0.88 | 0.87 | 50 % |
+| Falselight (58) | 277 | 254 | 234 | 263 | 0.90 | 0.88 | 75 % |
+| Counterpoise (66) | 267 | 248 | 232 | 261 | 0.93 | 0.93 | 85 % |
+| Won (of 10) | 16 of 21 | 5 | 2 | 4 | | | |
+
+Families over the five bosses: 0.92, 0.94, 0.90 of melee. The censer is poor against the Soughmother: she flies, and
+coals burn on the ground.
+
+**Zones** (5 minutes a run, foes come back after 20 s; means of 2-3 seeds; harm per second swings by +-30 % from run to run):
+
+| Zone (level) | | Melee | Wisplamp | Spindle | Censer |
+| --- | --- | --- | --- | --- | --- |
+| Rootwound (5) | kills a minute | 2.9 | 4.0 | 5.4 | 4.7 |
+| | median seconds to kill | 10.5 | 9.2 | 7.5 | 14.1 |
+| | harm to a foe per second | 9 | 11 | 17 | 11 |
+| Glimmer Hall (26) | | 5.5 / 15.5 / 32 | 3.1 / 15.3 / 41 | 4.3 / 16.1 / 34 | 4.9 / 13.3 / 30 |
+| Chime Spires (46) | | 1.1 / 7.4 / 143 | 3.1 / 9.1 / 110 | 4.1 / 4.1 / 156 | 2.4 / 7.7 / 66 |
+| Slack Lines (62) | | 2.2 / 5.6 / 370 | 2.5 / 5.8 / 244 | 2.7 / 4.1 / 198 | 2.2 / 5.0 / 334 |
+
+**The glow** (`balance_sim::the_gold_is_where_to_be`): sustained damage on one target, in plain hits a second, level 30, with a person's
+rhythm:
+
+| | Under the gold | In the gold, no special | Up to the top, then the special (its share) | Hammering, it gutters |
+| --- | --- | --- | --- | --- |
+| Wisplamp | 1.4 | 2.8 (bursts at once) | 3.0 (33 %) | 1.6 |
+| Spindle | 1.1 | 1.5 | 2.7 (39 %) | 1.4 |
+| Censer | 1.7 | 2.3 | 2.8 (43 %) | 1.8 |
+
+In play the pilot has it bright 16-33 % of a boss fight and lets it gutter 0.1-0.8 times a minute. (Before the first
+tree nodes a censer's three coals burn about as well as they flare.)
+
+**Measuring again**: as [there](RANGED.md#measuring-again), with `WEAPONS=melee,magic`. One boss off for all three: its
+`cast_pct` in `enemies.json`. One family off everywhere: its `damage_pct` (`WeaponClass::params`). Then the model
+(`balance_model`): `CASTS` from the columns named in its comments, `casts` and `cast_kit` of `BOSS_FIGHTS` = the measured
+`by_weapon` over the hide, and `by_ability + by_status`, over what `focus_shares_on_paper` (an ignored test) prints, times the blade as
+played there over the blade as measured; the shares in `the_model_says_what_the_pilot_measured_of_magic`.
 
 ## Code and tests
 
