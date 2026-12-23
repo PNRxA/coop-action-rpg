@@ -201,6 +201,9 @@ own process groups. A stage that overruns its timeout is stopped; a failing stag
 reason and the tail of its logs. `--shard=I/N` splits a suite over runners (CI nightly);
 `SMOKE_LOGS=dir` keeps logs in a chosen place.
 
+Stages about hosting online start an online server of their own (`examples/lily_server.rs`, on 127.0.0.1) and give its address to
+their clients; every other stage has `LILYPAD_SERVER=off`. With `--no-build` build it first: `cargo build -p coop-client --example lily_server`.
+
 Pacing: single-client stages run with Godot's `--fixed-fps 60` (every frame is exactly 1/60 s
 of game time, as fast as the CPU allows), so frame budgets mean the same game time on an idle
 or a busy machine. Stages with a server stay real time and wait on log events, not fixed
@@ -210,7 +213,8 @@ Play-testing with real input: `--input-script=<file>` (`logic/input_script.rs`) 
 gamepad-button, axis, mouse (move, click, click a control by its text, wheel) and text events
 through Godot's input pipeline and can take screenshots,
 log the focused control or the game's state (`state`: player, swings, open screen and developer
-tool), switch window modes and log window sizes. `scripts/input/*.txt` are
+tool), wait until something is on screen (`waitfor TEXT`: better than a fixed wait where a network or another
+player is waited for), switch window modes and log window sizes. `scripts/input/*.txt` are
 the scripts the smoke stages use; run one windowed under `xvfb-run -a godot
 --rendering-driver opengl3 --path godot -- --input-script=... --input-shots=/tmp/shots`.
 

@@ -266,7 +266,7 @@ What a new screen, sound or effect owes to players who use the Access page ([SET
   non-modal screens such as HUD pieces). It compares where the text is drawn (alignment and
   font metrics), not the control boxes.
 - `--ui-tour[=DIR]` opens every screen reachable solo (the first-launch step, front end with the new character's
-  pages, the wait for a server and a failed join, settings tabs, every section of Access, HUD, a bark, dialogue
+  pages, the wait for a server and a failed join, the play menu's pages with an online server and what can go wrong there (`front_code*`, `front_explain`, `front_host_failed`), the host's window in every state (`host_*`), settings tabs, every section of Access, HUD, a bark, dialogue
   with the longest line and the longest choice list,
   every menu tab, the challenge pages with made-up challenges (`station_challenges*`, `station_shelf*`; the save is not touched), the Companions tab with made-up companions (`menu_companions*`: nobody met, some, an unmet one, a locked colour, a name being typed; the save is not touched), a skill tree, everything a focus shows in (`*magic*`: the glow calm, bright and dark, tip, world event, tooltip, trees, stations, looks), everything a ranged weapon shows in (`*ranged*`: quiver, world event, dialogue, tip, tooltip, trees, stations, looks), the dressing room, every station, the world map, a waypoint
   menu, both and the party window again with every zone known (`map_world_full`,
@@ -283,7 +283,7 @@ screens (door, cart, room, ledger, edit mode, trophies, guest book); the quest t
   The smoke stage `ui-audit` (group `core`) runs it headless with key and pad prompts, at 125 %
   and 150 %, with larger text, with larger text + 150 % + high contrast, with the largest text, with the plain typeface, with
   that and larger text, and with it, the largest text, 150 % and high contrast; it fails on any
-  issue. Result: 0 issues in each of the ten runs (194 screens each).
+  issue. Result: 0 issues in each of the ten runs (260 screens each).
 - Input scripts can run the check with `check <name>`; any shot flag (`--party-shots`,
   `--skills-shot`, ...) runs it on each capture with `--ui-check`.
 - `scripts/ui_contrast.py <dir>` (colours read from `theme.rs`) measures text contrast on captures (median and worst

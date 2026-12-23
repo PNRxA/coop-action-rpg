@@ -28,7 +28,7 @@ use crate::nodes::{audio, hands, notices, prefs, speech, theme, ui};
 use crate::tunnel::PeerKey;
 
 /// Width of the window's content.
-const WIDTH: f32 = 264.0;
+const WIDTH: f32 = 284.0;
 /// Guests in sight at once.
 const ROWS: usize = 4;
 const ROW_H: f32 = 20.0;
@@ -595,7 +595,10 @@ fn main_page(
         });
         col.add_child(&again);
     }
-    guests(b, col, v, pings);
+    let note = w.note();
+    // (Room for what the note says, in the largest text too.)
+    let in_sight = ROWS - usize::from(!note.is_empty());
+    guests(b, col, v, in_sight, pings);
     b.next_line();
     if !matches!(v.line, Line::Starting | Line::Failed(_)) {
         let closed = b.check("closed", "Close to new guests", !v.open, |g, on| {
@@ -616,7 +619,6 @@ fn main_page(
     b.next_line();
     seats(b, col, v);
     b.next_line();
-    let note = w.note();
     if !note.is_empty() {
         col.add_child(&sentence(&note, theme::COL_ACCENT, WIDTH));
     }
@@ -640,7 +642,13 @@ fn main_page(
 }
 
 /// Who is in: name, way, ping, *Remove*.
-fn guests(b: &mut Builder, col: &mut Gd<VBoxContainer>, v: &Shown, pings: &mut Vec<Gd<Label>>) {
+fn guests(
+    b: &mut Builder,
+    col: &mut Gd<VBoxContainer>,
+    v: &Shown,
+    in_sight: usize,
+    pings: &mut Vec<Gd<Label>>,
+) {
     if v.rows.is_empty() {
         col.add_child(&sentence("Nobody else is in yet.", theme::dim(), WIDTH));
         return;
@@ -676,13 +684,13 @@ fn guests(b: &mut Builder, col: &mut Gd<VBoxContainer>, v: &Shown, pings: &mut V
         row.add_child(&remove);
         list.add_child(&row);
     }
-    if v.rows.len() <= ROWS {
+    if v.rows.len() <= in_sight {
         return col.add_child(&list);
     }
     let mut scroll = ScrollContainer::new_alloc();
     scroll.set_horizontal_scroll_mode(ScrollMode::DISABLED);
     scroll.set_follow_focus(true);
-    scroll.set_custom_minimum_size(Vector2::new(WIDTH, ROWS as f32 * (ROW_H + 2.0)));
+    scroll.set_custom_minimum_size(Vector2::new(WIDTH, in_sight as f32 * (ROW_H + 2.0)));
     scroll.add_child(&list);
     let count = format!("{} friends are in", v.rows.len());
     let mut l = ui::label(&count, theme::FONT_SMALL);
