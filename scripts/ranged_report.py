@@ -175,6 +175,10 @@ def row(place, level, weapon, seed, path):
                 m := re.search(rf"[\[ ]e{boss}:(-?\d+)/(\d+):", l)
             ):
                 hp, top = int(m.group(1)), int(m.group(2))
+                # (A status line can miss the full bar between two tries: the next one is on.)
+                if cur and hp > cur["hp"] + top * 0.2:
+                    tries.append(cur | {"end": t})
+                    cur = None
                 if cur and (hp == top or hp <= 0):
                     tries.append(cur | {"end": t, "hp": min(cur["hp"], hp) if hp <= 0 else cur["hp"]})
                     cur = None

@@ -1240,7 +1240,8 @@ fn the_gold_is_where_to_be() {
             // (Four coals are in the gold already: there it is nearly the same.)
             least(G::Pour, G::Early, 0.98);
             least(G::Pour, G::Gutter, 1.12);
-            least(G::Pour, G::Ride, 1.0);
+            // (A new censer's three coals burn about as well as they flare.)
+            least(G::Pour, G::Ride, if level < 10 { 0.97 } else { 1.1 });
             least(G::Ride, G::Steady, 1.1);
             least(G::Ride, G::Gutter, 1.01);
             let special = ways.iter().find(|w| w.0 == G::Pour).expect("a way").2;
