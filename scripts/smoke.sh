@@ -2624,7 +2624,7 @@ stage_speech() {
   heard "$A" "focus \| Next, button"
   heard "$A" "focus \| Back, button"
   heard "$A" "focus \| Play as Wanderer .*Solo, button"
-  heard "$A" "focus \| Server, .*text field"
+  heard "$A" "focus \| .*\. Server, .*text field"
   heard "$A" "status \| Connecting.*World code"
   [ "$(grep -c "\[speech\] status" "$A")" = 2 ] || fail "not said why the server can't be joined"
   heard "$A" "focus \| New character\. Name, [A-Z]"
@@ -3793,9 +3793,10 @@ stage_host-quits() {
 
 stage_relayed() {
   local A
+  # (The host with a gamepad: world map, Y, the last row, the first Remove and back.)
   start_lily
   settings_for on-Bryn '{"access":{"asked":true},"online":{"hide_address":true,"address_explained":true}}'
-  friend Ada --host-online --host-code-file="$D/code" --input-script="$(steps 'waitfor Friends can join with\nkey P\nwaitfor Friends join with\nkey Down\nkey Down\nwait 0.2\nkey Enter\nwaitfor Hosting online\nwaitfor relayed\nlog sees it\nwait 600\n')"; A=$FRIEND_PID
+  friend Ada --host-online --host-code-file="$D/code" --input-script="$(steps 'waitfor Friends can join with\npad 8\nwait 0.6\npad 3\nwaitfor Friends join with\npad 12\npad 12\nwait 0.2\nfocus\npad 0\nwaitfor Hosting online\nwaitfor relayed\npad 12\nwait 0.2\nfocus\npad 0\nwaitfor Remove Bryn?\nwait 0.3\ncheck question\npad 1\nwaitfor Close to new guests\nlog sees it\nwait 600\n')"; A=$FRIEND_PID
   friend Bryn --join-code-file="$D/code" --input-script="$(steps 'waitfor , relayed\nwait 1.5\ncheck relayed\nlog sees it\nwait 600\n')"
   wait_log "$D/Bryn.log" "\[input\] sees it" || fail "the guest does not see that it is relayed"
   wait_log "$D/Ada.log" "\[input\] sees it" || fail "the host does not see that Bryn is relayed"

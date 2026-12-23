@@ -794,7 +794,6 @@ impl Game {
             Self::on_off(g.damage_numbers),
             |_, _| prefs::update(|s| s.gameplay.damage_numbers = !s.gameplay.damage_numbers),
         );
-        self.settings_online(body);
         body.add_child(&label("Interface", "HeaderLabel"));
         self.choice_row(
             body,
@@ -855,6 +854,7 @@ impl Game {
         preview.add_child(&glyphs::prompt_row("attack", "slash", theme::text()));
         preview.add_child(&glyphs::prompt_row("use_potion", "tonic", theme::text()));
         body.add_child(&preview);
+        self.settings_online(body);
     }
 
     /// Playing with friends (docs/HOST_ONLINE.md). Without an online server only its field is there.
