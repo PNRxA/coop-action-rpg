@@ -1,0 +1,51 @@
+# Smoke stage "one-hand", right half of a gamepad: out of the Connecting screen, both ways,
+# and on from the message of a failed one.
+layout Right half (gamepad)
+wait 1.5
+log connecting
+focus
+pad 0
+wait 0.6
+log cancelled
+focus
+axis 3 1.0 0.1
+wait 0.2
+axis 3 1.0 0.1
+wait 0.2
+axis 3 1.0 0.1
+wait 0.2
+focus
+pad 0
+wait 0.6
+log again
+focus
+pad 1
+wait 0.6
+log back
+focus
+axis 3 1.0 0.1
+wait 0.2
+focus
+pad 0
+wait 0.5
+pad 0                # one letter too many
+pad 6
+wait 0.5
+focus
+axis 3 1.0 0.1
+wait 0.2
+axis 3 1.0 0.1
+wait 0.2
+focus
+pad 0
+wait 1.0
+log failed
+check failed
+focus
+axis 3 1.0 0.1
+wait 0.2
+focus
+pad 0
+wait 2.0
+state end
+quit

@@ -55,7 +55,9 @@ device you are using.
   in keyboard slots (`RMB`, `MMB`, `M4`, `M5`); the left one stays the click.
 - Binding an input that another action already uses swaps the two. (Note keys and the keys of play
   are two sets: they may share an input.)
-- Backspace clears a slot; reset one action or all of them.
+- Backspace clears a slot; reset one action or all of them. Neither takes the last way to an action
+  that has to stay (moving, Jump, Attack, Inventory, Pause): a reset gives it an input in return, or
+  leaves the default where it is.
 - Esc is reserved for the pause menu.
 - Button prompts show keys or gamepad buttons for the device used last, or a fixed style chosen
   in **Settings -> Gameplay**.
@@ -124,7 +126,8 @@ when full; a second press lets go early (a melee swing is called off, a draw is 
 ## On-screen keyboard
 
 A gamepad's select on a text field opens it (character and companion names, server, world code,
-outfit code, lodging notes); chat opens it by itself. `logic/osk.rs`, `nodes/osk.rs`.
+outfit code, lodging notes); chat opens it by itself. Done is an Enter in the field, but for server and world
+code: there is Join world for that. `logic/osk.rs`, `nodes/osk.rs`.
 
 | | Gamepad | Left half |
 | --- | --- | --- |

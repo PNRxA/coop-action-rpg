@@ -1140,6 +1140,11 @@ impl Game {
         }
         let i = Input::singleton();
         let just = |a: &str| !bot && i.is_action_just_pressed(a);
+        let step = if bot {
+            0
+        } else {
+            crate::nodes::hands::list_step()
+        };
         let (confirm, cancel, up, down) = if bot {
             // Scripted: next / first choice every 0.2 s.
             let go = (t.age * 5.0) as u32 != ((t.age - dt) * 5.0) as u32;
@@ -1148,8 +1153,8 @@ impl Game {
             (
                 just("jump") || just("attack") || just("ui_accept"),
                 crate::nodes::hands::back(),
-                just("move_up") || just("ui_up"),
-                just("move_down") || just("ui_down"),
+                step < 0,
+                step > 0,
             )
         };
         if cancel {

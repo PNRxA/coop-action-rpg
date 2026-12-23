@@ -7,13 +7,13 @@
 
 use std::cell::RefCell;
 
-use godot::classes::{Input, InputEvent, InputMap, LineEdit, TextEdit};
+use godot::classes::{Input, InputEvent, InputEventKey, InputMap, LineEdit, TextEdit};
 use godot::global::{JoyAxis, JoyButton, Key as GdKey, MouseButton};
 use godot::prelude::*;
 
 use super::prefs;
 use crate::logic::bindings::{ACTIONS, Bind, Bindings, Device, Layout, pad};
-use crate::logic::hands::{Key, LAYER, ModKeys, Modifier};
+use crate::logic::hands::{Key, LAYER, ModKeys, Modifier, one_step};
 
 /// An action whose own binding is an input with a second use.
 struct Shared {
@@ -38,6 +38,8 @@ struct State {
     dropped: Vec<(StringName, Gd<InputEvent>)>,
     /// A text field has the keys: menu keys that are letters are out of the input map.
     typing: bool,
+    /// The keys of the pause menu meanwhile, but for Esc (Backspace for the right hand).
+    menu_keys: Vec<Gd<InputEvent>>,
 }
 
 thread_local! {
@@ -107,6 +109,8 @@ fn menu_keys(c: &Bindings) {
             map.action_add_event(&a, &e);
         }
         s.typing = false;
+        // (All of the game's own actions were just bound anew.)
+        s.menu_keys.clear();
     });
     let mut add: Vec<(&str, Bind)> = Vec::new();
     let keys = |a: &str| -> Vec<Bind> {
@@ -184,7 +188,7 @@ pub fn release() {
     STATE.take();
 }
 
-/// Every frame: letters that work menus are letters while a text field has the keys.
+/// Every frame: keys that work menus write (or delete) while a text field has them.
 pub fn watch_typing(focus: Option<Gd<godot::classes::Control>>) {
     let typing = focus.is_some_and(|c| {
         c.clone().try_cast::<LineEdit>().is_ok() || c.try_cast::<TextEdit>().is_ok()
@@ -200,6 +204,19 @@ pub fn watch_typing(focus: Option<Gd<godot::classes::Control>>) {
                 map.action_erase_event(a, e);
             } else {
                 map.action_add_event(a, e);
+            }
+        }
+        if !typing {
+            for e in s.menu_keys.drain(..) {
+                map.action_add_event("menu", &e);
+            }
+            return;
+        }
+        for e in map.action_get_events("menu").iter_shared() {
+            let key = e.clone().try_cast::<InputEventKey>();
+            if key.is_ok_and(|k| k.get_physical_keycode() != GdKey::ESCAPE) {
+                map.action_erase_event("menu", &e);
+                s.menu_keys.push(e);
             }
         }
     });
@@ -246,8 +263,12 @@ pub fn back() -> bool {
 /// Up or Down in lists of the game's own: what moves the character, or the menus' keys.
 pub fn list_step() -> i32 {
     let i = Input::singleton();
-    let just = |a: &str, b: &str| i.is_action_just_pressed(a) || i.is_action_just_pressed(b);
-    i32::from(just("move_down", "ui_down")) - i32::from(just("move_up", "ui_up"))
+    let key = |a: &str| Key {
+        pressed: i.is_action_just_pressed(a),
+        held: i.is_action_pressed(a),
+    };
+    let step = |a: &str, b: &str| i32::from(one_step(key(a), key(b)));
+    step("move_down", "ui_down") - step("move_up", "ui_up")
 }
 
 /// Tapped and waiting for a button (Settings -> Access -> Ability modifier).

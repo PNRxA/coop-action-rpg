@@ -716,9 +716,15 @@ impl Game {
         }
         col.add_child(&ui::row("Server", &address));
         for e in [&address, &world] {
+            let field = e.clone();
             e.signals()
                 .text_submitted()
-                .connect_other(&gd, |g: &mut Self, _t: GString| g.fe_join());
+                .connect_other(&gd, move |g: &mut Self, _t: GString| {
+                    // (Done on the on-screen keyboard: there may be the other field to fill in.)
+                    if crate::nodes::osk::outcome(&field).is_none() {
+                        g.fe_join();
+                    }
+                });
         }
         let mut wrow = ui::row("World code", &world);
         let random = ui::button("New code");
