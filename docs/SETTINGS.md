@@ -210,6 +210,27 @@ button (`[LT+X]`). Menu navigation (arrows / Enter / Esc, D-pad / A / B, Page Up
 RB) always works; a one-handed layout adds the keys and buttons in its reach
 ([CONTROLS.md](CONTROLS.md#menus)).
 
+## The audit
+
+What playing the first hour and two bosses with each need in mind showed, worst first. All of it is
+fixed unless the last list says otherwise.
+
+1. A moved gamepad button took the ability cast on it along; Dash on A closed every dialogue.
+2. A gamepad alone could not type: no world code, so no friend's world.
+3. One hand on the keyboard could not move in menus; half a gamepad had no way to confirm or no stick.
+4. High contrast stopped at the menus: spikes, water, foes and shots were as dark as before.
+5. Ordinary foes' wind-ups and shots from out of sight could only be heard; captions hid under menus, told of
+   sounds too far off to hear, and called a Stonehorn a boss.
+6. With shake and flashes at 0, ten things still blinked or shook (the hurt player ten times a second).
+7. At 150 % captions covered the player and the foe; the prompt covered the companion.
+8. No help with timing (the shortest windows are 45 and 100 ms), and holds without a tap in their place.
+9. Rarity, "better" and "worse" of a dash cooldown and elites' kinds were told by colour alone.
+10. Messages went after 2.5 to 5 s whatever their length.
+11. Nothing was spoken, and many buttons had no name; the comfort options were spread over four tabs.
+
+Still open: the quick bar can hide floor spikes at 150 %; instruments need both hands; the map's marks and names
+do not grow with the UI scale when many zones are known; in a trade the other's changes are not read aloud.
+
 ## What could not be checked here
 
 The build machine has no GPU and no display: fullscreen and exclusive modes, vsync, screen
@@ -218,3 +239,6 @@ before moving screens, the log line `[settings] video applied: ...` says what th
 server reports back) but were only exercised headless (the values are logged and the frame
 cap read back) and under xvfb with software OpenGL (windowed sizes, letterbox, fit filters,
 UI scale: screenshots in `coop-action-rpg-previews/options/`).
+
+Nobody with a disability has played with these options, no real voice or screen reader was heard (the lines are
+checked with `--speech-log`), no real gamepad was held, and the colour-blind pictures are simulations.
