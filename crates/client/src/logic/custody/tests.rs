@@ -1318,3 +1318,131 @@ fn an_older_game_still_reads_what_is_saved() {
     let back: Custody = serde_json::from_value(v).unwrap();
     assert_eq!(back.saved, [saved(2, None)]);
 }
+
+/// A parcel no game takes, on its way to be thrown away: the request, and the delivery that comes.
+fn thrown_away(c: &mut Character) -> Delivery {
+    let odd = delivery(77, &["{}".to_owned()], 5);
+    assert_eq!(receive(c, &HERE, &odd), Receive::Strange, "stays there");
+    let take = StoreOp::Take {
+        from: Place::Player(who(0).player),
+        held: odd.id,
+    };
+    ask(c, &HERE, "w", 1, &[], 0, take, 0).unwrap();
+    discard(c, 1);
+    odd
+}
+
+/// Quitting and starting again: only the save is left.
+fn restarted(c: &Character) -> Character {
+    let json = serde_json::to_string(&c.coop.custody).unwrap();
+    let mut back = c.clone();
+    back.coop.custody = serde_json::from_str(&json).unwrap();
+    back
+}
+
+#[test]
+fn what_is_thrown_away_is_confirmed_until_the_server_hears_it() {
+    for (answer_first, restart) in [(true, false), (true, true), (false, false), (false, true)] {
+        let mut c = Character::new("Ann");
+        let (coins, bag) = (c.coins, c.bag.clone());
+        let odd = thrown_away(&mut c);
+        let done = |c: &mut Character| on_answer(c, &HERE, 1, &StoreAnswer::Done).is_some();
+        if answer_first {
+            assert!(done(&mut c));
+        }
+        if restart {
+            c = restarted(&c);
+        }
+        assert_eq!(receive(&mut c, &HERE, &odd), Receive::Again);
+        // The confirmation is lost (too many at once, or the disk is in trouble), and we go.
+        c = restarted(&c);
+        assert_eq!(unforgotten(&c, &HERE), [odd.id], "said again");
+        assert_eq!(receive(&mut c, &HERE, &odd), Receive::Again);
+        if !answer_first {
+            assert!(done(&mut c));
+        }
+        assert_eq!(c.coop.custody.saved.len(), 1);
+        assert_eq!((c.coins, &c.bag), (coins, &bag), "nothing of it is taken");
+        forget(&mut c, &HERE, &[odd.id]);
+        assert_eq!(c.coop.custody, Custody::default());
+    }
+}
+
+/// Sixty-four of them, and a server that hears only every third confirmation.
+#[test]
+fn thrown_away_parcels_never_stay_for_good() {
+    let mut c = Character::new("Ann");
+    let mut there: Vec<Delivery> = Vec::new();
+    for id in 1..=64 {
+        let mut d = delivery(id, &["{}".to_owned()], 0);
+        d.tag = "gift".into();
+        let take = StoreOp::Take {
+            from: Place::Player(who(0).player),
+            held: id,
+        };
+        ask(&mut c, &HERE, "w", 1000 + id, &[], 0, take, 0).unwrap();
+        discard(&mut c, 1000 + id);
+        on_answer(&mut c, &HERE, 1000 + id, &StoreAnswer::Done).unwrap();
+        assert_eq!(receive(&mut c, &HERE, &d), Receive::Again);
+        if id % 3 != 0 {
+            there.push(d);
+        } else {
+            forget(&mut c, &HERE, &[id]);
+        }
+    }
+    let ids = unforgotten(&c, &HERE);
+    there.retain(|d| !ids.contains(&d.id));
+    assert!(there.is_empty(), "{there:?}");
+}
+
+#[test]
+fn a_parcel_that_is_right_after_all_is_not_thrown_away() {
+    let mut c = Character::new("Ann");
+    let coins = c.coins;
+    let take = StoreOp::Take {
+        from: Place::Player(who(0).player),
+        held: 5,
+    };
+    ask(&mut c, &HERE, "w", 1, &[], 0, take, 0).unwrap();
+    discard(&mut c, 1);
+    assert_eq!(
+        receive(&mut c, &HERE, &delivery(5, &[], 9)),
+        Receive::New(vec![])
+    );
+    assert_eq!(c.coins, coins + 9);
+}
+
+/// A hundred thousand deliveries in a frame, and on for ten seconds: the disk is asked four times
+/// a second, and every delivery is confirmed after a save.
+#[test]
+fn a_stream_of_deliveries_is_saved_together() {
+    let mut w = Confirms::default();
+    let (mut saves, mut told) = (0, BTreeSet::new());
+    for id in 0..100_000 {
+        w.add(id);
+    }
+    for frame in 0..600u64 {
+        w.add(frame % 7);
+        w.add(200_000 + frame);
+        if w.start(frame as f32 / 60.0) {
+            saves += 1;
+            told.extend(w.saved());
+        }
+    }
+    assert!((35..=41).contains(&saves), "{saves}");
+    if w.start(11.0) {
+        told.extend(w.saved());
+    }
+    assert_eq!(told.len(), 100_600);
+    // Nothing to say, nothing to save; the first one after a quiet time is not kept waiting.
+    assert!(!w.start(20.0));
+    w.add(1);
+    assert!(w.start(20.0));
+    // The disk didn't take it: again when asked to, with the same ones.
+    assert!(!w.start(30.0));
+    w.again();
+    assert!(w.start(33.0));
+    assert_eq!(w.saved(), [1]);
+    w.again();
+    assert!(!w.start(40.0));
+}

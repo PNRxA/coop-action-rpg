@@ -87,6 +87,7 @@ world-page|240|core|the World page: a player who left is listed with when they w
 version-mismatch|90||a relay one network version older, then one newer: the connect screen says who must update (no hang, no offline session)
 join-fails|120|core|a server that can't be joined (refused, no address, silent, no such name) leads back to the connect screen with the address and world code kept: with keys Play solo instead, or the address put right and in; cancelled while connecting; the same with a gamepad; lost in play, a Reconnect that fails goes on solo
 reconnect|90|core|server unreachable -> clear message on the connect screen; server drops mid-session -> offline, pause menu Reconnect rejoins
+panic-kept|90|core|the code of the game panics: over a message from the network that message is skipped and the game goes on; in a tick the session ends saved, with a sentence on the connect screen, solo too
 memory|420||zone memory across leave/re-enter with two clients; a rest revives
 rest-rule|180||a cleared zone stays cleared: well past the old 150 s timer, after leaving and coming back, after dying; the quest that wants more says to rest; a rest brings everyone back
 rest-moment|60||the rest itself with real keys at the hub's shrine: refused right after a hit; then sit, light, bell, and health and kindle fill within 1.5 s
@@ -3575,6 +3576,29 @@ stage_join-fails() {
     ! grep "\[ui-check\]" "$D/$L.log" | grep -v " 0 issue" || fail "$L: layout"
     no_errors "$D/$L.log" || fail "errors in $L"
   done
+}
+
+stage_panic-kept() {
+  start_server
+  gd --quit-after 3000 -- --connect="$URL" --world=pk --name=Ann --profile=pk --bot --test-panic=3,14 >"$D/online.log" 2>&1 &
+  local G=$!
+  # Somebody who comes is something to say to Ann.
+  wait_log "$D/online.log" "\[status\] t=4" || fail "Ann never got in"
+  gd --quit-after 3000 -- --connect="$URL" --world=pk --name=Bea --profile=pkb --bot >"$D/other.log" 2>&1 &
+  local B=$!
+  wait_log "$D/online.log" "\[ui\] connect screen: Something went wrong" 300 || fail "no way back to the menu"
+  # Still running, and with a menu it can be quit from.
+  sleep 1
+  kill -0 "$G" 2>/dev/null || fail "the game ended"
+  stop_client "$G"; stop_client "$B"
+  no_errors "$D/other.log" || fail "errors at the friend's"
+  grep -q "a message stopped the game: skipped (1)" "$D/online.log" || fail "the message was not skipped"
+  awk '/skipped \(1\)/ { s = 1 } /\[status\]/ && s { ok = 1 } END { exit !ok }' "$D/online.log" || fail "the game did not go on after the message"
+  grep -q "\[game\] session ended" "$D/online.log" || fail "the session was not ended properly"
+  [ "$(grep -c "panicked\|--test-panic" "$D/online.log")" -ge 2 ] || fail "the test hook did nothing"
+  find "$D" -path "*characters_pk/ann.json" | grep -q . || fail "no character saved"
+  URL="" gd --quit-after 900 -- --solo --bot --profile=pk2 --test-panic=9999,3 >"$D/solo.log" 2>&1
+  grep -q "\[ui\] connect screen: Something went wrong" "$D/solo.log" || fail "solo: no way back to the menu"
 }
 
 stage_reconnect() {

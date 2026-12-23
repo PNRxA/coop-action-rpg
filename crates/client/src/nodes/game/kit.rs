@@ -133,6 +133,14 @@ struct Pending {
     dir: f32,
 }
 
+/// Casts of one player's shown at once. One after another is what anybody does; many come together
+/// only when this game stood still for a while.
+const CASTS_OF_ONE: usize = 64;
+
+fn room_to_cast(pending: &[Pending], who: PlayerId) -> bool {
+    pending.iter().filter(|p| p.who == Some(who)).count() < CASTS_OF_ONE
+}
+
 /// A hit on our character after shells, the assist options and relics.
 pub(super) struct Hit {
     pub amount: i32,
@@ -1736,6 +1744,9 @@ impl Game {
                     s.kit.remote_mend.insert(from, (0.0, windup.max(0.1)));
                     return;
                 }
+                if !room_to_cast(&s.kit.pending, from) {
+                    return;
+                }
                 if windup > 0.0 {
                     let ring = Ring::cast(Anchor::Remote(from), windup, ability);
                     s.kit.rings.push(ring);
@@ -2001,4 +2012,30 @@ fn status_id(num: u8) -> String {
     kit()
         .status_by_num(num)
         .map_or_else(|| format!("status{num}"), |d| d.id.clone())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn one_player_does_not_fill_the_casts_shown() {
+        let mut pending = Vec::new();
+        let mut cast = |who: u32, n: usize| {
+            for _ in 0..n {
+                if room_to_cast(&pending, PlayerId(who)) {
+                    pending.push(Pending {
+                        who: Some(PlayerId(who)),
+                        num: 1,
+                        t: 1.0,
+                        pos: V2::ZERO,
+                        dir: 1.0,
+                    });
+                }
+            }
+            pending.len()
+        };
+        assert_eq!(cast(1, 5000), CASTS_OF_ONE);
+        assert_eq!(cast(2, 3), CASTS_OF_ONE + 3);
+    }
 }

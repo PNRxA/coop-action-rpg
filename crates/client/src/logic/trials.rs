@@ -1073,6 +1073,18 @@ pub struct Outcome {
     pub party: u8,
 }
 
+/// The time of a run whose clock another player kept (`theirs`), for somebody who was there for
+/// `present` seconds of it by their own. Theirs counts, as for everybody: a slow machine, or one
+/// that stood still for a moment, counts fewer seconds than passed. Only one that says hardly
+/// anything did is not believed, since a record of no time at all would stand for good.
+pub fn told_secs(theirs: f32, present: f32) -> f32 {
+    if theirs < present * 0.5 {
+        present - 2.0
+    } else {
+        theirs
+    }
+}
+
 impl Outcome {
     /// Par for this party (solo runs get a fifth more time).
     pub fn par(&self) -> f32 {
@@ -1919,5 +1931,24 @@ mod tests {
         assert_eq!(clock(0.0), "0:00");
         assert_eq!(clock(61.4), "1:01");
         assert_eq!(clock(-3.0), "0:00");
+    }
+
+    #[test]
+    fn the_time_of_a_run_is_what_its_host_says_unless_that_is_absurd() {
+        // A host who lost 28 s to a slow machine: their time, as in their own results.
+        assert_eq!(told_secs(300.0, 328.0), 300.0);
+        assert_eq!(told_secs(300.0, 12.0), 300.0, "a late joiner");
+        assert_eq!(told_secs(170.0, 330.0), 170.0);
+        let of = |secs| Outcome {
+            kind: TrialKind::Plates,
+            secs,
+            falls: 0,
+            bonus: 100,
+            party: 2,
+        };
+        let (host, friend) = (of(300.0), of(told_secs(300.0, 328.0)));
+        assert_eq!((host.score(), host.rank()), (friend.score(), friend.rank()));
+        // A clock that stands still.
+        assert_eq!(told_secs(0.0, 330.0), 328.0);
     }
 }

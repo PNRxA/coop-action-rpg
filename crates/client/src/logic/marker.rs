@@ -1,7 +1,7 @@
 //! Settings -> Access -> Show where I am: where the arrow over the player's own character goes and
 //! what it looks like, engine-free (drawn by `nodes/outline.rs`).
 
-use super::math::V2;
+use super::math::{V2, between};
 
 /// Half the size of the world's picture.
 const HALF: V2 = V2::new(320.0, 180.0);
@@ -54,12 +54,15 @@ impl Point {
 /// arrow stands under the feet pointing up (at the top of the picture, where it has no room above).
 pub fn place(feet: V2, view: V2) -> (V2, bool) {
     let (w, h) = (ART[0].len() as f32 / 2.0 + EDGE, ART.len() as f32 + EDGE);
-    let x = feet.x.clamp(view.x - HALF.x + w, view.x + HALF.x - w);
+    let x = between(feet.x, view.x - HALF.x + w, view.x + HALF.x - w);
     let (top, bottom) = (view.y - HALF.y + h, view.y + HALF.y);
     if feet.y - OVER < top && feet.y + UNDER + h <= bottom {
         return (V2::new(x, (feet.y + UNDER).max(top - h + EDGE)), true);
     }
-    (V2::new(x, (feet.y - OVER).clamp(top, bottom - EDGE)), false)
+    (
+        V2::new(x, between(feet.y - OVER, top, bottom - EDGE)),
+        false,
+    )
 }
 
 /// The nod: one pixel up and down, slowly.
@@ -104,6 +107,14 @@ mod tests {
         for r in ART {
             assert_eq!(r.len(), ART[0].len());
             assert_eq!(r.chars().rev().collect::<String>(), r);
+        }
+    }
+
+    #[test]
+    fn it_stands_anywhere_without_a_panic() {
+        for bad in [f32::NAN, f32::INFINITY, f32::NEG_INFINITY] {
+            place(V2::new(bad, bad), V2::ZERO);
+            place(V2::ZERO, V2::new(bad, bad));
         }
     }
 }

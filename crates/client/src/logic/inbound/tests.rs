@@ -8,7 +8,7 @@ use super::*;
 const FROM: PlayerId = PlayerId(9);
 
 fn heard(event: GameEvent) -> GameEvent {
-    match tidy(ServerMsg::Event { from: FROM, event }) {
+    match tidy(ServerMsg::Event { from: FROM, event }).unwrap() {
         ServerMsg::Event { event, .. } => event,
         m => panic!("{m:?}"),
     }
@@ -121,7 +121,7 @@ fn honest_messages_are_untouched() {
     for m in msgs {
         let size = coop_protocol::encode(&m).unwrap().len();
         assert!(size * 4 < MAX_MESSAGE_BYTES, "{size}");
-        assert_eq!(tidy(m.clone()), m);
+        assert_eq!(tidy(m.clone()), Some(m));
     }
 }
 
@@ -205,7 +205,7 @@ fn numbers_that_would_spoil_a_save_are_cut() {
 #[test]
 fn lists_and_texts_are_cut() {
     let long = "x".repeat(100_000);
-    let ServerMsg::WorldPage(p) = tidy(page(MAX_PEOPLE + 5)) else {
+    let Some(ServerMsg::WorldPage(p)) = tidy(page(MAX_PEOPLE + 5)) else {
         panic!();
     };
     assert_eq!(p.players.len(), MAX_PEOPLE);
@@ -213,7 +213,7 @@ fn lists_and_texts_are_cut() {
     let mut big = parcel(1000, &long);
     big.note.clone_from(&long);
     big.from_name = format!("A\u{7}\n{long}");
-    let ServerMsg::Shelf { held, .. } = tidy(ServerMsg::Shelf {
+    let Some(ServerMsg::Shelf { held, .. }) = tidy(ServerMsg::Shelf {
         place: Place::Player(PublicId(1)),
         held: vec![big; 3],
     }) else {
@@ -226,7 +226,7 @@ fn lists_and_texts_are_cut() {
     assert!(crate::logic::plausible::goods(&held[0].goods).is_none());
     assert_eq!(held[0].note.len(), MAX_STORE_NOTE);
     assert!(held[0].from_name.starts_with("Axx") && held[0].from_name.len() == MAX_NAME_LEN);
-    let ServerMsg::Welcome(w) = tidy(ServerMsg::Welcome(Welcome {
+    let Some(ServerMsg::Welcome(w)) = tidy(ServerMsg::Welcome(Welcome {
         your_id: FROM,
         world: long.clone(),
         authority: FROM,

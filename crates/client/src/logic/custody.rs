@@ -9,6 +9,7 @@
 //! | delivery | [`receive`]: goods into the bag and the id into [`Custody::saved`], together | **saves**, then confirms |
 //! | the same again | [`receive`] says [`Receive::Again`] | confirms |
 //! | delivery that can't be right | [`receive`] says [`Receive::Strange`] | leaves it at the server |
+//! | the same, taken to be thrown away ([`discard`]) | [`receive`] says [`Receive::Again`] | **saves**, then confirms |
 //! | forgotten by the server | [`forget`] | saves some time |
 //!
 //! Goods and the record of them are in one file, the character's save, which is replaced whole.
@@ -183,6 +184,19 @@ pub struct Open {
     pub world_key: Option<HostPublic>,
     #[serde(default)]
     pub server_key: Option<HostPublic>,
+    /// It takes a parcel that can't be right only to be rid of it: see [`receive`].
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub discard: bool,
+}
+
+impl Open {
+    /// The parcel it takes to throw away.
+    fn discards(&self) -> Option<u64> {
+        match self.req.op {
+            StoreOp::Take { held, .. } if self.discard => Some(held),
+            _ => None,
+        }
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -304,8 +318,18 @@ pub fn ask(
         since: now,
         world_key: Some(keys.world),
         server_key: Some(keys.server),
+        discard: false,
     });
     Ok(req)
+}
+
+/// Marks request `id`, just asked: the parcel it takes is thrown away when it comes. (In the
+/// journal, because the parcel may come after a restart.)
+pub fn discard(c: &mut Character, id: u64) {
+    let open = &mut c.coop.custody.open;
+    if let Some(o) = open.iter_mut().find(|o| o.req.id == id) {
+        o.discard = true;
+    }
 }
 
 /// On joining, before anything else: what was recorded for this world before there were keys
@@ -409,6 +433,9 @@ pub fn on_answer(c: &mut Character, here: &Here, id: u64, answer: &StoreAnswer) 
     let o = c.coop.custody.open.remove(i);
     if matches!(answer, StoreAnswer::Refused(_)) {
         give_back(c, &o.req.give);
+    } else if let Some(parcel) = o.discards() {
+        // (Its delivery has the parcel's number. We forget the request, so this remembers it.)
+        note_saved(c, here, parcel);
     }
     Some(o)
 }
@@ -484,7 +511,7 @@ pub fn to_send_back(
 pub enum Receive {
     /// In the character now: save, then confirm.
     New(Vec<Item>),
-    /// It was saved before; the server didn't hear. Confirm (once the save is on the disk).
+    /// It was saved before (or there is nothing to save); the server didn't hear. Confirm (once the save is on the disk).
     Again,
     /// The bag has no room: nothing happened, the goods stay on the server.
     NoRoom,
@@ -496,14 +523,21 @@ pub enum Receive {
 
 /// Goods arriving from the world we are in.
 pub fn receive(c: &mut Character, here: &Here, d: &Delivery) -> Receive {
-    let Some(keys) = here.proven else {
+    if here.proven.is_none() {
         return Receive::Unproven;
-    };
-    let known = |s: &Saved| s.id == d.id && here.is(s.world_key);
-    if c.coop.custody.saved.iter().any(known) {
+    }
+    if is_saved(c, here, d.id) {
         return Receive::Again;
     }
     let Some(items) = plausible::goods(&d.goods) else {
+        // One we wanted to be rid of counts as saved, without its goods: like those it is then
+        // confirmed until the server has heard it. (Or it would lie there for good, and 64 of them
+        // leave no place for anything we buy or trade.)
+        let mut open = c.coop.custody.open.iter();
+        if open.any(|o| here.is(o.world_key) && o.discards() == Some(d.id)) {
+            note_saved(c, here, d.id);
+            return Receive::Again;
+        }
         return Receive::Strange;
     };
     let mut bag = c.bag.clone();
@@ -512,13 +546,69 @@ pub fn receive(c: &mut Character, here: &Here, d: &Delivery) -> Receive {
     }
     c.bag = bag;
     c.coins = c.coins.saturating_add(d.goods.coins);
-    c.coop.custody.saved.push(Saved {
-        world: here.info.world_id,
-        id: d.id,
-        world_key: Some(keys.world),
-    });
-    trim_saved(&mut c.coop.custody.saved);
+    note_saved(c, here, d.id);
     Receive::New(items)
+}
+
+fn is_saved(c: &Character, here: &Here, id: u64) -> bool {
+    let known = |s: &Saved| s.id == id && here.is(s.world_key);
+    c.coop.custody.saved.iter().any(known)
+}
+
+/// Remembers that this save is done with a delivery.
+fn note_saved(c: &mut Character, here: &Here, id: u64) {
+    let Some(keys) = here.proven else {
+        return;
+    };
+    if !is_saved(c, here, id) {
+        c.coop.custody.saved.push(Saved {
+            world: here.info.world_id,
+            id,
+            world_key: Some(keys.world),
+        });
+        trim_saved(&mut c.coop.custody.saved);
+    }
+}
+
+/// Deliveries in the character whose save, and the word to the server that follows it, is still to
+/// come. One save does for all of them, with a pause before the next: each waits for the disk, and
+/// how many deliveries come, or come again, is up to the server.
+#[derive(Debug, Default)]
+pub struct Confirms {
+    ids: BTreeSet<u64>,
+    due: bool,
+    /// No save before this (seconds into the session).
+    from: f32,
+}
+
+impl Confirms {
+    /// The shortest time between two saves.
+    const EVERY: f32 = 0.25;
+
+    pub fn add(&mut self, id: u64) {
+        self.ids.insert(id);
+        self.due = true;
+    }
+
+    /// The disk didn't take the last ones: once more.
+    pub fn again(&mut self) {
+        self.due = !self.ids.is_empty();
+    }
+
+    /// Whether to save now. Then [`Self::saved`], if it worked.
+    pub fn start(&mut self, now: f32) -> bool {
+        if !self.due || now < self.from {
+            return false;
+        }
+        self.due = false;
+        self.from = now + Self::EVERY;
+        true
+    }
+
+    /// The deliveries to confirm.
+    pub fn saved(&mut self) -> Vec<u64> {
+        std::mem::take(&mut self.ids).into_iter().collect()
+    }
 }
 
 /// Keeps the list within its bounds: the oldest entry goes, of the newest entry's world if that

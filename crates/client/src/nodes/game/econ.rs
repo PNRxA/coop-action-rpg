@@ -128,6 +128,11 @@ pub(super) fn cycle_clock() -> f64 {
     }
 }
 
+/// Today by this computer's own clock, whatever a server says.
+pub(super) fn own_day() -> u32 {
+    crate::logic::shop::day_number(local_unix_secs())
+}
+
 /// Today's shop / bounty day. Online it follows the server's clock, so a party near
 /// midnight UTC (or with a wrong local clock) still sees the same stock and notices.
 pub(super) fn now_day() -> u32 {

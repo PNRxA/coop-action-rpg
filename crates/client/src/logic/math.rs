@@ -114,12 +114,27 @@ impl Rect {
             && p.y < self.pos.y + self.size.y
     }
 
+    /// The point in it nearest to `p`. (Not `f32::clamp`: that stops the game if a rectangle has
+    /// come to stand at a place that is no number.)
+    pub fn nearest(&self, p: V2) -> V2 {
+        V2::new(
+            between(p.x, self.pos.x, self.pos.x + self.size.x),
+            between(p.y, self.pos.y, self.pos.y + self.size.y),
+        )
+    }
+
     pub fn intersects(&self, o: &Rect) -> bool {
         self.pos.x < o.pos.x + o.size.x
             && o.pos.x < self.pos.x + self.size.x
             && self.pos.y < o.pos.y + o.size.y
             && o.pos.y < self.pos.y + self.size.y
     }
+}
+
+/// `x` kept within `lo..=hi`, like `f32::clamp`, for bounds that come from where something stands:
+/// it never panics, whatever they are (`hi` wins if they are the wrong way round).
+pub fn between(x: f32, lo: f32, hi: f32) -> f32 {
+    x.max(lo).min(hi)
 }
 
 /// Moves `current` toward `target` by at most `max_delta`.
@@ -142,6 +157,19 @@ mod tests {
         assert!(!a.intersects(&Rect::new(10.0, 0.0, 5.0, 5.0)));
         let f = Rect::from_feet(V2::new(0.0, 0.0), 10.0, 20.0);
         assert_eq!(f.pos, V2::new(-5.0, -20.0));
+    }
+
+    #[test]
+    fn between_is_a_clamp_that_never_panics() {
+        for x in [-3.0f32, 0.0, 0.5, 1.0, 7.0] {
+            assert_eq!(between(x, 0.0, 1.0), x.clamp(0.0, 1.0));
+        }
+        for bad in [f32::NAN, f32::INFINITY, f32::NEG_INFINITY] {
+            between(bad, 0.0, 1.0);
+            between(0.0, bad, 1.0);
+            between(0.0, 0.0, bad);
+            Rect::new(bad, bad, bad, bad).nearest(V2::ZERO);
+        }
     }
 
     #[test]

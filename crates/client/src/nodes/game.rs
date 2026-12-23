@@ -8,6 +8,7 @@
 
 mod access_page;
 mod assist;
+mod broken;
 mod combat;
 mod companions;
 mod companions_tab;
@@ -127,6 +128,8 @@ struct Session {
     world_typed: String,
     /// What the server said before the session was there (its welcome; `game/joining.rs`).
     heard: Vec<NetEvent>,
+    /// Messages that stopped the game and were skipped (`game/broken.rs`).
+    skipped: u32,
     my_id: Option<PlayerId>,
     authority: Option<PlayerId>,
     /// Emote wheel, bubbles, chat, profiles, inspect (see `game/social.rs`).
@@ -883,7 +886,12 @@ impl Game {
             s.interact_up.drop_press();
         }
         let t0 = godot::classes::Time::singleton().get_ticks_usec();
-        let keep = !quit && (paused || self.tick_session(&mut s, delta as f32));
+        let ticked = self.tick_safely(&mut s, |g, s| {
+            !quit && (paused || g.tick_session(s, delta as f32))
+        });
+        let Some(keep) = ticked else {
+            return self.session_broke(s);
+        };
         use super::captions::Cover;
         let cover = if self.dev_hud_hidden() || paused {
             Cover::Frozen
@@ -1306,6 +1314,7 @@ impl Game {
             world_code,
             world_typed,
             heard,
+            skipped: 0,
             my_id: None,
             authority: None,
             social,
@@ -1478,8 +1487,9 @@ impl Game {
         let mut events = std::mem::take(&mut s.heard);
         events.extend(s.net.as_ref().map(NetClient::poll).unwrap_or_default());
         for ev in events {
-            self.handle_net(s, ev, now);
+            self.handle_net_safely(s, ev, now);
         }
+        self.store_settle(s);
         drop(span);
         let span = perf::span(Sys::Player);
 
@@ -1745,7 +1755,10 @@ impl Game {
     }
 
     fn spawn_remote(&mut self, s: &mut Session, info: PlayerInfo, now: f64) {
-        if Some(info.id) == s.my_id || s.remotes.contains_key(&info.id) {
+        if Some(info.id) == s.my_id
+            || s.remotes.contains_key(&info.id)
+            || s.remotes.len() >= crate::logic::inbound::MAX_PEOPLE
+        {
             return;
         }
         let mut r = RemotePlayer::new_alloc();

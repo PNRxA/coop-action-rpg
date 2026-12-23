@@ -12,7 +12,7 @@
 //! Weight only changes how players move (each client its own player), never foes, shots or loot,
 //! and because it is a function of the shared clock no message is needed.
 
-use super::math::{Rect, V2};
+use super::math::{Rect, V2, between};
 use super::zone::{ObjKind, TILE, ZoneDef, ZoneObject};
 
 /// Gravity multipliers. A full jump is 3.3 tiles, 7.9 in a light hollow, 2 in a heavy one.
@@ -112,7 +112,7 @@ impl Tilt {
     /// what is empty.
     pub fn cut(&self, run: Rect) -> impl Iterator<Item = (Rect, f32)> {
         let (x0, x1) = (run.pos.x, run.pos.x + run.size.x);
-        let at = self.x.clamp(x0, x1);
+        let at = between(self.x, x0, x1);
         [(x0, at, -1.0), (at, x1, 1.0)]
             .into_iter()
             .filter(|(a, b, _)| b > a)
@@ -250,11 +250,7 @@ impl Hollow {
 
     /// The point of it nearest to `p`.
     pub fn closest(&self, p: V2) -> V2 {
-        let a = &self.area;
-        V2::new(
-            p.x.clamp(a.pos.x, a.pos.x + a.size.x),
-            p.y.clamp(a.pos.y, a.pos.y + a.size.y),
-        )
+        self.area.nearest(p)
     }
 
     /// How far `p` is outside it (px; 0 inside).

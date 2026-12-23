@@ -194,6 +194,8 @@ pub(super) struct LodgingSession {
     doors: usize,
     /// When the server gets our room.
     keeper: lg::keep::Keeper,
+    /// Knocks we answer.
+    answers: crate::logic::inbound::Answers,
     news: News,
     /// Players who shared a zone with us this session ("party only" doors).
     pub met: BTreeSet<PlayerId>,
@@ -246,6 +248,7 @@ impl LodgingSession {
             greet: false,
             doors: visit::PAGE,
             keeper: Default::default(),
+            answers: crate::logic::inbound::Answers::knocks(),
             news: News::default(),
             met: BTreeSet::new(),
             admitted: BTreeSet::new(),
@@ -1828,6 +1831,11 @@ impl Game {
         msg: LodgingMsg,
     ) {
         if to.is_some() && to != s.my_id {
+            return;
+        }
+        // (Else who knocks without end has us send our room without end.)
+        let asks = matches!(msg, LodgingMsg::Knock | LodgingMsg::Admire { .. });
+        if asks && !s.lodging.answers.to(from, s.time) {
             return;
         }
         match msg {

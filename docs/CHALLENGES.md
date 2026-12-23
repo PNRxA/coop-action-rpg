@@ -94,7 +94,8 @@ Counts grow in a straight line with Combat level; the table has them at Combat 1
   untouched until then, and for those it is cleared in. The featured one counts only for the week
   whose featured trial it was.
 - **A clock that goes back** a day or a week (solo clock against server clock) finds that day's set as it
-  was: the sets next to the current one are kept, not rolled again.
+  was: the sets next to the current one are kept, not rolled again. So are those of this computer's
+  own day and week, next to those of a server whose clock is far off: a visit there costs nothing.
 - **No streaks.** Nothing counts days in a row, and a missed day costs only that day's pay.
 
 ## In a world that goes on

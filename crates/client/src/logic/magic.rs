@@ -801,10 +801,7 @@ impl Smoulder {
 
 /// The straight way from `from` to the nearest point of `body` meets nothing solid.
 pub fn sees(from: V2, body: &Rect, solids: &[Rect]) -> bool {
-    let to = V2::new(
-        from.x.clamp(body.pos.x, body.pos.x + body.size.x),
-        from.y.clamp(body.pos.y, body.pos.y + body.size.y),
-    );
+    let to = body.nearest(from);
     !solids.iter().any(|s| segment_hits(from, to, -0.5, s))
 }
 
@@ -1251,5 +1248,13 @@ mod tests {
             assert_eq!(split_status(st | LIMNS), (Some(st), true, false));
         }
         assert_eq!(split_status(NO_STATUS | STRIKES), (None, false, true));
+    }
+
+    #[test]
+    fn a_body_at_no_place_is_looked_for_without_a_panic() {
+        for bad in [f32::NAN, f32::INFINITY, f32::NEG_INFINITY] {
+            let body = Rect::from_feet(V2::new(bad, bad), 10.0, 20.0);
+            sees(V2::ZERO, &body, &[body]);
+        }
     }
 }

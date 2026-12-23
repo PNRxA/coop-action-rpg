@@ -23,7 +23,7 @@ use std::collections::{BTreeSet, HashMap};
 use coop_protocol::{EntityId, Rgba8};
 use godot::prelude::*;
 
-use super::econ::{now_day, server_now, ui_event};
+use super::econ::{now_day, own_day, server_now, ui_event};
 use super::station::{Act, Entry, Icon, Key, Screen};
 use super::{Game, Session};
 use crate::logic::bounties;
@@ -398,7 +398,12 @@ impl Game {
             return;
         }
         let mut new = self.challenges_force_set(day);
-        new |= rules::see(&mut self.character.challenges, &self.chal.known, day);
+        new |= rules::see(
+            &mut self.character.challenges,
+            &self.chal.known,
+            day,
+            own_day(),
+        );
         if new {
             self.challenges_log_sets(day);
             self.save_character_soon();

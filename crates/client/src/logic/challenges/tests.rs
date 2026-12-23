@@ -132,6 +132,11 @@ fn list(sets: &[Set], when: u32) -> &[Challenge] {
         .map_or(&[], |s| &s.list)
 }
 
+/// With a clock like the server's.
+fn see(c: &mut CharChallenges, k: &Known, day: u32) -> bool {
+    super::see(c, k, day, day)
+}
+
 fn rolled(k: &Known, day: u32) -> CharChallenges {
     let mut c = CharChallenges::default();
     see(&mut c, k, day);
@@ -1859,4 +1864,26 @@ fn the_featured_goal_names_the_weeks_trial() {
     let (k, m) = crate::logic::trials::featured(week);
     let t = title(&Goal::Featured, week);
     assert!(t.contains(k.name()) && t.contains(m.name()), "{t}");
+}
+
+/// Playing for a while on a server that thinks it is the year 2199 (or 1970) costs nothing here.
+#[test]
+fn a_server_with_a_wrong_clock_takes_nothing_away() {
+    let k = known(&finished());
+    for wrong in [83_900, 7, DAY + 30, DAY - 30] {
+        let mut c = rolled(&k, DAY);
+        for s in c.daily.iter_mut().chain(&mut c.weekly) {
+            s.list[0].progress = 1;
+        }
+        let before = c.clone();
+        for day in wrong..wrong + 20 {
+            super::see(&mut c, &k, day, DAY);
+            assert_eq!(list(&c.daily, day).len(), SLOTS);
+            assert!(c.daily.len() <= SETS_KEPT && c.weekly.len() <= SETS_KEPT);
+        }
+        super::see(&mut c, &k, DAY, DAY);
+        assert_eq!(list(&c.daily, DAY), list(&before.daily, DAY), "{wrong}");
+        let week = week_of_day(DAY);
+        assert_eq!(list(&c.weekly, week), list(&before.weekly, week), "{wrong}");
+    }
 }

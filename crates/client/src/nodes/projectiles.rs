@@ -21,7 +21,7 @@ use crate::logic::enemy_ai::pose::Clip;
 use crate::logic::enemy_ai::projectile_def;
 use crate::logic::level::Level;
 use crate::logic::math::{Rect, V2};
-use crate::logic::projectile::{Projectile, Step};
+use crate::logic::projectile::{Projectile, Step, has_room};
 use crate::logic::sheet::{SheetAnim, SheetDef};
 
 /// Projectiles show up in the player's hit list with ids at and above this (so slashes,
@@ -236,7 +236,7 @@ impl ProjectileLayer {
         let Some(def) = projectile_def(kind & !crate::logic::projectile::FRIENDLY_BIT) else {
             return false;
         };
-        if self.shots.contains_key(&key) {
+        if self.shots.contains_key(&key) || !has_room(&self.shots, key.0) {
             return false;
         }
         let mut p = Projectile::new(def, pos, vel, delay);

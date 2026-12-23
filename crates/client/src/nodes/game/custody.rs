@@ -30,6 +30,8 @@ const AGAIN_SECS: f32 = 20.0;
 const MAX_WAITING: usize = 256;
 /// Places looked into at once whose contents are kept. (The server lets us watch 8.)
 const MAX_SHELVES: usize = 16;
+/// How long after the server's disk works again we ask again.
+const AGAIN_SOON: f32 = 1.0;
 /// How often parcels and deliveries that found no room are tried again.
 const ROOM_SECS: f32 = 3.0;
 
@@ -50,10 +52,13 @@ pub(super) struct StoreSession {
     waiting: Vec<Delivery>,
     told_no_room: bool,
     told_strange: bool,
-    /// Parcels that can't be right and went back to their sender; those the sender can't get.
+    /// Parcels that can't be right and went back to their sender.
     /// (Of the world proven for this session, like all in here: a new welcome starts afresh.)
     sent_back: BTreeSet<u64>,
-    unwanted: BTreeSet<u64>,
+    /// Deliveries in the character that the server hears of once it is saved.
+    confirms: custody::Confirms,
+    /// One of them is a trade's goods.
+    traded: bool,
     again_t: f32,
     room_t: f32,
 }
@@ -204,7 +209,8 @@ impl Game {
                     ),
                     StoreState::Kept if was == StoreState::Trouble => {
                         s.toast("The server saves the world again");
-                        self.store_resend(s);
+                        // (Not at once: it may say so any number of times, and we save first.)
+                        s.store.again_t = s.store.again_t.min(AGAIN_SOON);
                     }
                     _ => {}
                 }
@@ -239,6 +245,18 @@ impl Game {
         coins: u32,
         op: StoreOp,
     ) -> Result<u64, AskError> {
+        self.store_ask_for(s, give, coins, op, false)
+    }
+
+    /// [`Self::store_ask`]; `discard`: for a parcel that is thrown away when it comes.
+    fn store_ask_for(
+        &mut self,
+        s: &mut Session,
+        give: &[(usize, Item)],
+        coins: u32,
+        op: StoreOp,
+        discard: bool,
+    ) -> Result<u64, AskError> {
         if s.store.who.is_none() {
             // The server wouldn't answer, now or ever.
             return Err(AskError::NoIdentity);
@@ -256,6 +274,9 @@ impl Game {
             op,
             now,
         )?;
+        if discard {
+            custody::discard(&mut self.character, id);
+        }
         if !self.store_save(s) {
             // Nothing has been sent: as if it had never been asked.
             self.character = before;
@@ -315,10 +336,6 @@ impl Game {
                 return;
             }
             // Not taken and not confirmed: it stays at the server, whole.
-            Receive::Strange if s.store.unwanted.remove(&id) => {
-                s.send(ClientMsg::StoreConfirm { ids: vec![id] });
-                return;
-            }
             Receive::Strange => {
                 godot_print!(
                     "[store] delivery {id:016x} `{}` from {} can't be right: left there",
@@ -344,16 +361,26 @@ impl Game {
             Receive::Unproven => return,
         }
         s.store.waiting.retain(|w| w.id != id);
-        if self.store_save(s) {
-            self.market_crash("saved");
-            if d.tag == custody::TRADE_TAG {
-                s.coop.trade.crash_test("committed");
-            }
-            s.send(ClientMsg::StoreConfirm { ids: vec![id] });
-        } else {
-            // In memory but not on the disk: say so later (`receive` then answers `Again`).
-            Self::store_wait(s, d);
+        s.store.confirms.add(id);
+        s.store.traded |= d.tag == custody::TRADE_TAG;
+    }
+
+    /// After the messages of a tick: saves the character with what was delivered, once for all of
+    /// it, and tells the server.
+    pub(super) fn store_settle(&mut self, s: &mut Session) {
+        if !s.store.confirms.start(s.time) {
+            return;
         }
+        if !self.store_save(s) {
+            // In memory but not on the disk: say so later ([`Self::store_tick`]).
+            return;
+        }
+        self.market_crash("saved");
+        if std::mem::take(&mut s.store.traded) {
+            s.coop.trade.crash_test("committed");
+        }
+        let ids = s.store.confirms.saved();
+        s.send(ClientMsg::StoreConfirm { ids });
     }
 
     /// Keeps a delivery to try again soon.
@@ -433,6 +460,8 @@ impl Game {
             {
                 self.store_save(s);
             }
+            // (Those that couldn't be saved.)
+            s.store.confirms.again();
             for d in std::mem::take(&mut s.store.waiting) {
                 self.store_deliver(s, d);
             }
@@ -472,9 +501,9 @@ impl Game {
                     && *why != StoreRefusal::Gone
                     && s.store.sent_back.contains(held) =>
             {
-                s.store.unwanted.insert(*held);
                 let (from, held) = (from.clone(), *held);
-                if let Err(e) = self.store_ask(s, &[], 0, StoreOp::Take { from, held }) {
+                let take = StoreOp::Take { from, held };
+                if let Err(e) = self.store_ask_for(s, &[], 0, take, true) {
                     godot_print!("[store] can't clear a parcel away: {e}");
                 }
             }

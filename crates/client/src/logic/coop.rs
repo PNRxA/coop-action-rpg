@@ -8,6 +8,7 @@ use std::collections::{BTreeMap, HashMap, HashSet, VecDeque};
 
 use coop_protocol::{EntityId, PlayerId};
 
+use super::inbound::Answers;
 use super::math::V2;
 use super::stats::WeaponClass;
 use super::tuning::CoopTuning;
@@ -126,6 +127,14 @@ impl HitLedger {
         }
         self.remember_applied(key);
         true
+    }
+
+    /// Authority: whether to settle a hit now, `now` seconds into the session: not one of before
+    /// ([`Self::begin_apply`]), nor more of one player's than anybody lands (`answers`; `None`: our
+    /// own). One that is refused is as if it had never come: not applied, not answered and not
+    /// remembered, so whoever has the zone next may still settle it, and nobody twice.
+    pub fn admit(&mut self, key: HitKey, answers: Option<&mut Answers>, now: f32) -> bool {
+        answers.is_none_or(|a| a.to(key.0, now)) && self.begin_apply(key)
     }
 
     fn remember_applied(&mut self, key: HitKey) {
@@ -747,5 +756,56 @@ mod tests {
         }
         assert_eq!(weapon_from_id(0), None);
         assert_eq!(weapon_from_id(200), None);
+    }
+
+    /// B hits without end while C fights as fast as anybody can; then the authority goes. Nothing
+    /// is settled twice, everything of C's once, and B has got only so many answers.
+    #[test]
+    fn a_stream_of_hits_is_not_answered_and_the_ledger_stays_right() {
+        let (b, c) = (PlayerId(2), PlayerId(3));
+        let (mut old, mut new) = (HitLedger::default(), HitLedger::default());
+        let (mut old_answers, mut new_answers) = (Answers::hits(), Answers::hits());
+        let mut settled: BTreeMap<HitKey, u32> = BTreeMap::new();
+        let mut sent = [0, 0];
+        let ms = 20_000;
+        for t in 0..ms {
+            let now = t as f32 / 1000.0;
+            // (B five a millisecond; C forty foes every 0.1 s for half a second out of two.)
+            let whirl = t % 100 == 0 && t % 2000 < 500;
+            let hits = [(b, 5), (c, if whirl { 40 } else { 0 })];
+            for (who, n) in hits {
+                for _ in 0..n {
+                    let seq = &mut sent[usize::from(who == c)];
+                    *seq += 1;
+                    let key = (who, *seq);
+                    new.record(PendingHit {
+                        attacker: who,
+                        ..hit(who.0, *seq, f64::from(now))
+                    });
+                    // (The authority goes in the middle of a whirl, with hits on their way.)
+                    if t < ms - 1900 && old.admit(key, Some(&mut old_answers), now) {
+                        *settled.entry(key).or_default() += 1;
+                        new.ack(key);
+                    }
+                }
+            }
+            new.expire(f64::from(now), 4.0);
+        }
+        let of = |s: &BTreeMap<HitKey, u32>, p| s.keys().filter(|k| k.0 == p).count();
+        let secs = (ms / 1000) as usize;
+        assert!(of(&settled, b) <= 2000 + 400 * secs);
+        let end = ms as f32 / 1000.0;
+        for h in new.take_for_replay() {
+            let key = (h.attacker, h.seq);
+            if new.admit(key, Some(&mut new_answers), end) {
+                *settled.entry(key).or_default() += 1;
+            }
+        }
+        assert!(of(&settled, b) <= 2 * 2000 + 400 * secs);
+        assert_eq!(of(&settled, c), sent[1] as usize, "none of C's is lost");
+        assert!(settled.values().all(|n| *n == 1), "and none counts twice");
+        // Our own are never refused.
+        let mine = (0..50_000).filter(|i| old.admit((PlayerId(1), *i), None, end));
+        assert_eq!(mine.count(), 50_000);
     }
 }

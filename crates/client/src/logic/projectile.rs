@@ -5,6 +5,10 @@
 //! checks its own character against projectiles (victim-authoritative damage) and anyone can
 //! strike a strikable one down with a slash (`GameEvent::ProjectileGone`).
 
+use std::collections::BTreeMap;
+
+use coop_protocol::PlayerId;
+
 use super::enemy_ai::defs::ProjectileDef;
 use super::math::{Rect, V2};
 
@@ -14,6 +18,17 @@ pub const FRIENDLY_BIT: u8 = 0x80;
 
 /// The mini-bosses' projectiles have ids from here on (docs/MINIBOSSES.md).
 pub const FIRST_MINI_KIND: u8 = 32;
+
+/// Shots of one player's in the air at once, and of all together. Whoever simulates a zone fires
+/// for all of its foes: some forty, each with a volley of a handful at most, and a boss's rain.
+const MOST_OF_ONE: usize = 512;
+const MOST: usize = 2048;
+
+/// Whether another shot of `from`'s may fly, with these `(sender, seq)` in the air.
+pub fn has_room<T>(shots: &BTreeMap<(PlayerId, u32), T>, from: PlayerId) -> bool {
+    let theirs = shots.range((from, 0)..=(from, u32::MAX));
+    shots.len() < MOST && theirs.count() < MOST_OF_ONE
+}
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct Projectile {
@@ -91,9 +106,7 @@ impl Projectile {
         if !self.round {
             return self.rect().intersects(r);
         }
-        let dx = self.pos.x - self.pos.x.clamp(r.pos.x, r.pos.x + r.size.x);
-        let dy = self.pos.y - self.pos.y.clamp(r.pos.y, r.pos.y + r.size.y);
-        V2::new(dx, dy).length() < self.size.x / 2.0
+        (self.pos - r.nearest(self.pos)).length() < self.size.x / 2.0
     }
 
     /// Advances by `dt` against level geometry (`solids`: walls/floors; one-way platforms are
@@ -308,5 +321,37 @@ mod tests {
                 "{key}: {end:?} after {n}"
             );
         }
+    }
+
+    #[test]
+    fn a_round_one_meets_a_body_at_no_place_without_a_panic() {
+        let mut defs = (0..=u8::MAX).filter_map(crate::logic::enemy_ai::projectile_def);
+        let def = defs.next().unwrap();
+        let mut p = Projectile::new(def, V2::ZERO, V2::ZERO, 0.0);
+        p.round = true;
+        for bad in [f32::NAN, f32::INFINITY, f32::NEG_INFINITY] {
+            p.touches(&Rect::new(bad, bad, 10.0, 10.0));
+        }
+    }
+
+    #[test]
+    fn one_player_does_not_fill_the_air() {
+        let mut air = BTreeMap::new();
+        let mut fly = |from: u32, n: u32| -> usize {
+            let flew = (0..n).filter(|seq| {
+                let room = has_room(&air, PlayerId(from));
+                if room {
+                    air.insert((PlayerId(from), *seq), ());
+                }
+                room
+            });
+            flew.count()
+        };
+        // (Forty foes with a volley of eight each.)
+        assert_eq!(fly(1, 320), 320);
+        assert_eq!(fly(2, 50_000), MOST_OF_ONE);
+        assert_eq!(fly(3, 320), 320, "the others' still fly");
+        let more: usize = (4..100).map(|p| fly(p, 5000)).sum();
+        assert_eq!(more + 320 + 320 + MOST_OF_ONE, MOST);
     }
 }

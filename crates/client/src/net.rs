@@ -181,9 +181,13 @@ struct Inbox {
 impl Inbox {
     /// A message of `bytes` on the wire. `Err`: the game has let go.
     fn message(&self, msg: ServerMsg, bytes: usize) -> Result<(), ()> {
+        // (What can't be right is as if it had never come.)
+        let Some(msg) = inbound::tidy(msg) else {
+            return Ok(());
+        };
         let cost = bytes.max(MIN_COST);
         self.unread.fetch_add(cost, Ordering::Relaxed);
-        let ev = arrived(inbound::tidy(msg));
+        let ev = arrived(msg);
         self.events.send((cost, ev)).map_err(|_| ())
     }
 

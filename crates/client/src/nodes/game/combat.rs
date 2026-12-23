@@ -24,6 +24,7 @@ use crate::logic::coop::{
 };
 use crate::logic::enemy_ai::{Archetype, Around, Footing, HitResult, splicer};
 use crate::logic::feel::HitStop;
+use crate::logic::inbound::Answers;
 use crate::logic::math::{Rect, V2};
 use crate::logic::movement::{AttackDir, MoveInput};
 use crate::logic::tuning::{TUNING_PATH, Tuning};
@@ -98,6 +99,8 @@ pub(super) struct Combat {
     pub(super) vitals: Vitals,
     revive: ReviveChannel,
     ledger: HitLedger,
+    /// Other players' hits we settle and answer.
+    answers: Answers,
     kills: KillBook,
     hit_seq: u32,
     /// Player count enemies are scaled for (as announced by the authority).
@@ -167,6 +170,7 @@ impl Combat {
             vitals: Vitals::default(),
             revive: ReviveChannel::default(),
             ledger: HitLedger::default(),
+            answers: Answers::hits(),
             kills: KillBook::default(),
             hit_seq: 0,
             scale_players: 1,
@@ -665,14 +669,10 @@ impl Game {
                 return Some((*id, dmg, knock, e.feet().x, e.kind_key(), mode));
             }
             // A burst all round (a circle).
-            if let Some((_, _, dmg, knock)) = e.burst().filter(|(c, r, _, _)| {
-                let d = *c
-                    - V2::new(
-                        c.x.clamp(hb.pos.x, hb.pos.x + hb.size.x),
-                        c.y.clamp(hb.pos.y, hb.pos.y + hb.size.y),
-                    );
-                d.length() < *r
-            }) {
+            if let Some((_, _, dmg, knock)) = e
+                .burst()
+                .filter(|(c, r, _, _)| (*c - hb.nearest(*c)).length() < *r)
+            {
                 let mode = e.brain().mode;
                 return Some((*id, dmg, knock, e.center().x, e.kind_key(), mode));
             }
@@ -1547,10 +1547,13 @@ impl Game {
         knock: V2,
         status: Option<HitStatus>,
     ) {
-        if let Some(seq) = seq
-            && !s.combat.ledger.begin_apply((attacker, seq))
-        {
-            return;
+        if let Some(seq) = seq {
+            let (own, now) = (attacker == s.me(), s.time);
+            let c = &mut s.combat;
+            let answers = (!own).then_some(&mut c.answers);
+            if !c.ledger.admit((attacker, seq), answers, now) {
+                return;
+            }
         }
         if attacker != s.me() {
             // Someone else hit it too (Kinship assists).
@@ -2402,11 +2405,8 @@ fn solid_contact(solids: &[Rect], hitbox: Rect, feet: V2) -> Option<V2> {
     if probe.size.y <= 0.0 {
         return None;
     }
-    solids.iter().find(|r| r.intersects(&probe)).map(|r| {
-        let x = (hitbox.center().x).clamp(r.pos.x, r.pos.x + r.size.x);
-        let y = (hitbox.center().y).clamp(r.pos.y, r.pos.y + r.size.y);
-        V2::new(x, y)
-    })
+    let hit = solids.iter().find(|r| r.intersects(&probe));
+    hit.map(|r| r.nearest(hitbox.center()))
 }
 
 /// "Hold" or "Tap" for revive prompts (Settings -> Access -> Revive).
