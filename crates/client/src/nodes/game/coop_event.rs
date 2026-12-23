@@ -410,6 +410,7 @@ impl Game {
                     ceiling: None,
                     forced_elite: false,
                     summon_only: true,
+                    harm_pct: 0,
                 },
             );
             e.bind_mut().set_bounds(16.0, w - 16.0);

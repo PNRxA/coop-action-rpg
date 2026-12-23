@@ -707,6 +707,8 @@ pub struct EnemyBrain {
     pub has_ceiling: bool,
     /// Boss minion: stays dormant until summoned, never respawns on its own or from a rest.
     pub summon_only: bool,
+    /// Percent of its harm (a boss's helper: `BossParams::helper_harm_pct`).
+    pub harm_pct: i32,
     /// Spawner always spawns an elite.
     pub forced_elite: bool,
     /// Lives so far (seeds the elite roll of each respawn).
@@ -763,6 +765,7 @@ impl EnemyBrain {
             aggro: false,
             has_ceiling: false,
             summon_only: false,
+            harm_pct: 100,
             forced_elite: false,
             lives: 0,
             windup_mul: 1.0,
@@ -832,6 +835,11 @@ impl EnemyBrain {
     /// Damage scaled by level and elite (not by player count; the victim does that).
     pub fn scale_damage(&self, base: i32) -> i32 {
         let d = catalog().level_scaling.damage(base, self.level);
+        let d = if d > 0 {
+            (d * self.harm_pct / 100).max(1)
+        } else {
+            d
+        };
         let d = if d > 0 {
             ((d as f32) * room_mul(&ROOM_DMG)).round().max(1.0) as i32
         } else {

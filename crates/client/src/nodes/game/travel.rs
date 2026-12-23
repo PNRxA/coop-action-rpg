@@ -3297,6 +3297,17 @@ fn route_input(s: &mut Session, dt: f32) -> MoveInput {
     }
 }
 
+/// What the helpers of the zone's boss do, percent of their usual harm. (From the level files and the
+/// roster alone: every client, who judges its own hurts, has the same.)
+fn helper_harm(zone: &ZoneDef) -> i32 {
+    let kinds = zone.enemy_spawns().into_iter().map(|(k, _)| k);
+    kinds
+        .filter_map(|k| enemy_kind_id(&k))
+        .map(crate::logic::enemy_ai::enemy_def)
+        .find(|d| d.is_boss())
+        .map_or(100, |d| d.ai.boss.helper_harm_pct)
+}
+
 /// The foe of one of the zone's spawners, as `kind` (its own, or a rare one standing in for it).
 pub(super) fn spawner_enemy(
     zone: &ZoneDef,
@@ -3318,6 +3329,7 @@ pub(super) fn spawner_enemy(
         ceiling,
         forced_elite: spawn.elite,
         summon_only: spawn.summon,
+        harm_pct: if spawn.summon { helper_harm(zone) } else { 0 },
     };
     e.bind_mut().setup(id, kind, home, info);
     e.bind_mut().set_bounds(16.0, zone.pixel_size().x - 16.0);
@@ -3336,4 +3348,32 @@ fn ceiling_above(zone: &ZoneDef, feet: V2, search: f32, height: f32) -> Option<V
         zone.solid(cx, y - 1)
             .then(|| V2::new(feet.x, y as f32 * tile + height))
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::logic::enemy_ai::{EnemyBrain, enemy_def};
+
+    /// The Falselight's helpers strike at less than half their usual strength; everybody else's foes,
+    /// its kinds out in their own zones too, at all of it.
+    #[test]
+    fn only_the_falselights_helpers_are_lighter() {
+        let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../godot/levels");
+        let w = crate::logic::world::WorldDef::load_dir(&dir).unwrap();
+        for z in w.zones.values() {
+            let want = if z.id == "false_harbour" { 45 } else { 100 };
+            assert_eq!(helper_harm(z), want, "{}", z.id);
+        }
+        let kind = enemy_kind_id("inkcuttle").unwrap();
+        let mut b = EnemyBrain::new(enemy_def(kind), V2::ZERO, 58);
+        let full = b.scale_damage(6);
+        b.harm_pct = 45;
+        assert_eq!(b.scale_damage(6), full * 45 / 100);
+        assert_eq!(b.scale_damage(0), 0, "harmless stays harmless");
+        // Called up again it is still a helper.
+        b.make_summon_only();
+        b.activate(V2::ZERO);
+        assert_eq!(b.harm_pct, 45);
+    }
 }

@@ -286,6 +286,9 @@ pub struct BossParams {
     pub summon_windup: f32,
     /// Minions per summon by phase.
     pub summon_count: Vec<u8>,
+    /// What its helpers' blows and shots do, percent of what the same foe does out in its zones: an
+    /// arena's are one more thing beside the boss, whose own blows are light and many.
+    pub helper_harm_pct: i32,
     pub shards_windup: f32,
     pub shard_count: u8,
     pub shard_delay: f32,
@@ -456,6 +459,7 @@ impl Default for BossParams {
             orb_pace: 140.0,
             summon_windup: 0.8,
             summon_count: vec![0, 2, 3],
+            helper_harm_pct: 100,
             shards_windup: 0.8,
             shard_count: 5,
             shard_delay: 1.0,

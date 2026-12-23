@@ -530,6 +530,11 @@ impl Game {
                     attack: b.n,
                     mode_left: b.t,
                     aim: b.aim,
+                    gunner: b.summon_only
+                        && matches!(
+                            b.def.archetype,
+                            Archetype::Jetter | Archetype::Sniper | Archetype::Lobber
+                        ),
                     ranged: matches!(
                         b.def.archetype,
                         Archetype::Turret | Archetype::Lobber | Archetype::Jetter
@@ -624,21 +629,9 @@ impl Game {
             {
                 return o;
             }
-            // In a boss fight a player keeps to the boss: minions only when they are on us
-            // (chasing a summoned flyer up an updraft left the fight, which then reset).
-            if let Some(boss) = view.foes.iter().find(|f| f.boss && f.aggro) {
-                let mut near: Vec<&Foe> = view
-                    .foes
-                    .iter()
-                    .filter(|f| !f.boss && (f.center - view.feet).length() < 70.0)
-                    .collect();
-                near.sort_by(|a, b| {
-                    (a.center - view.feet)
-                        .length()
-                        .total_cmp(&(b.center - view.feet).length())
-                });
-                let mut ids: Vec<u32> = near.into_iter().map(|f| f.id).collect();
-                ids.push(boss.id);
+            if let Some(ids) =
+                crate::logic::pilot::boss_fight(&view.foes, view.feet, view.shooter().is_some())
+            {
                 return Order {
                     fight: Fight::Only(ids),
                     perch: run.opts.perch,

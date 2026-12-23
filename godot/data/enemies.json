@@ -2481,6 +2481,7 @@
           "surge_ebb": 1.3,
           "wave_speed": 150.0,
           "summon_windup": 0.9,
+          "helper_harm_pct": 45,
           "summon_count": [
             0,
             1,

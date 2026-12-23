@@ -437,6 +437,7 @@ impl Game {
                     ceiling: None,
                     forced_elite: elite,
                     summon_only: true,
+                    harm_pct: 0,
                 },
             );
             e.set_bounds(16.0, s.zone.zone().pixel_size().x - 16.0);
