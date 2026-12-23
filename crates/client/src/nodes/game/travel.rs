@@ -890,8 +890,9 @@ impl Game {
         // This player's copies of the zone's resource nodes, and its stations.
         self.prof_enter_zone(s);
         load_marks.push(("prof", load_t0.elapsed()));
-        // Entity ids restart per zone: forget recent kills.
+        // Entity ids restart per zone: forget recent kills, and who hit whom.
         s.combat.rewarded.clear();
+        s.skills.trainer.zone_changed();
         if s.net.is_none() {
             // Solo: we simulate this zone, from what we left it as if we were here recently
             // (online: on our `ZoneWelcome`).

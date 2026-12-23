@@ -977,6 +977,7 @@ impl Game {
                     let feet = s.enemies[&id].bind().feet();
                     // Its next death is a new kill.
                     s.combat.rewarded.remove(&id);
+                    s.skills.trainer.foe_returned(id.0);
                     self.enc_on_respawn(s, id);
                     audio::play_at(ev::ENEMY_SPAWNED, feet);
                     s.combat.fx.bind_mut().enemy_spawn(feet);
@@ -1008,6 +1009,7 @@ impl Game {
             let t = e.bind_mut().apply_state(now, st);
             let feet = e.bind().feet();
             if t.respawned {
+                s.skills.trainer.foe_returned(st.id.0);
                 audio::play_at(ev::ENEMY_SPAWNED, feet);
                 s.combat.fx.bind_mut().enemy_spawn(feet);
             }
