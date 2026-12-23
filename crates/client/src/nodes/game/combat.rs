@@ -1991,9 +1991,12 @@ impl Game {
                     e.bind_mut().telegraph(0.38);
                 }
             }
+            GameEvent::ProjectileGone { by, seq, struck } => {
+                Self::minis_shot_gone(s, from, &(by, seq), struck);
+                self.enc_handle_event(s, from, event);
+            }
             GameEvent::EnemyTelegraph { .. }
             | GameEvent::ProjectileFired { .. }
-            | GameEvent::ProjectileGone { .. }
             | GameEvent::EnemyCue { .. } => self.enc_handle_event(s, from, event),
             GameEvent::PlayerHurt { amount, .. } => {
                 if let Some(r) = s.remotes.get_mut(&from) {

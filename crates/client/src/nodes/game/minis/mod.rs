@@ -6,7 +6,12 @@ mod deep;
 mod early;
 mod middle;
 
+use std::collections::BTreeMap;
+
+use coop_protocol::EntityId;
+
 use super::{Game, Session};
+use crate::logic::enemy_ai::champion;
 use crate::logic::math::V2;
 use crate::logic::wind::AirCurrent;
 
@@ -15,14 +20,46 @@ use crate::logic::wind::AirCurrent;
 pub(super) struct Minis {
     pub early: early::State,
     pub deep: deep::State,
+    /// Where each living mini-boss was a tick ago.
+    stood: BTreeMap<EntityId, V2>,
 }
+
+/// Further than this in one tick it was put back in its place (px).
+const PUT_BACK: f32 = 24.0;
 
 impl Game {
     /// Every tick, on every client, after the foes moved.
     pub(super) fn minis_tick(&mut self, s: &mut Session, dt: f32) {
+        Self::minis_put_back(s);
         self.minis_early_tick(s, dt);
         self.minis_middle_tick(s, dt);
         self.minis_deep_tick(s, dt);
+    }
+
+    /// One that couldn't get home from where it was is there all at once: a puff where it was, and one
+    /// where it is now.
+    fn minis_put_back(s: &mut Session) {
+        let mut puffs = Vec::new();
+        let was = std::mem::take(&mut s.minis.stood);
+        for (id, e) in &s.enemies {
+            let e = e.bind();
+            let b = e.brain();
+            if !champion::is(b) || !b.alive() {
+                continue;
+            }
+            let feet = e.feet();
+            s.minis.stood.insert(*id, feet);
+            let Some(from) = was.get(id) else {
+                continue;
+            };
+            let home = (feet - b.home).length() < 12.0;
+            if home && !b.attacking() && (feet - *from).length() > PUT_BACK {
+                puffs.extend([*from, feet].map(|p| champion::middle(b, p)));
+            }
+        }
+        for at in puffs {
+            s.combat.fx.bind_mut().play("death_poof", "", at, 1.0);
+        }
     }
 
     /// Air on our player standing at `feet` from a mini-boss that draws or blows.
@@ -30,7 +67,7 @@ impl Game {
         let mut air = AirCurrent::default();
         for e in s.enemies.values() {
             let e = e.bind();
-            if crate::logic::enemy_ai::champion::engaged(e.brain()) {
+            if champion::engaged(e.brain()) {
                 air.add(early::air(e.brain(), e.feet(), feet));
                 air.add(middle::air(e.brain(), e.feet(), feet));
                 air.add(deep::air(e.brain(), e.feet(), feet));
