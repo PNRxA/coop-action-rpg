@@ -182,7 +182,10 @@ enum Opening {
     Hello(Box<ClientMsg>, Option<PlayerKey>),
     /// Joining by code: which world is here? Then the `Hello` for it. `named`: the world to ask
     /// for if there are many (empty: none).
-    Ask { named: String, greet: Greeting },
+    Ask {
+        named: String,
+        greet: Greeting,
+    },
 }
 
 /// A message that has just come.
@@ -323,14 +326,8 @@ impl NetClient {
                         return;
                     }
                 };
-                let reason = rt.block_on(run(
-                    url,
-                    opening,
-                    reliable_rx,
-                    state_rx,
-                    entities_rx,
-                    inbox,
-                ));
+                let reason =
+                    rt.block_on(run(url, opening, reliable_rx, state_rx, entities_rx, inbox));
                 let _ = event_tx.send((0, NetEvent::Disconnected(reason)));
             });
         let (thread, events) = match spawn {
@@ -758,9 +755,17 @@ async fn run(
 
 /// The server's first binary frame, as it came and decoded.
 async fn first_frame(
-    source: &mut (impl futures_util::Stream<Item = Result<Message, tokio_tungstenite::tungstenite::Error>> + Unpin),
-) -> Result<(Result<ServerMsg, coop_protocol::CodecError>, tokio_tungstenite::tungstenite::Bytes), String>
-{
+    source: &mut (
+             impl futures_util::Stream<Item = Result<Message, tokio_tungstenite::tungstenite::Error>>
+             + Unpin
+         ),
+) -> Result<
+    (
+        Result<ServerMsg, coop_protocol::CodecError>,
+        tokio_tungstenite::tungstenite::Bytes,
+    ),
+    String,
+> {
     loop {
         match source.next().await {
             Some(Ok(Message::Binary(b))) => return Ok((decode::<ServerMsg>(&b), b)),

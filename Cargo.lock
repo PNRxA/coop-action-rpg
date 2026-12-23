@@ -483,6 +483,7 @@ dependencies = [
 name = "coop-client"
 version = "0.1.0"
 dependencies = [
+ "anyhow",
  "coop-protocol",
  "coop-server",
  "futures-util",
@@ -491,11 +492,13 @@ dependencies = [
  "lilypad",
  "lilypad-server",
  "png",
+ "rcgen",
  "rustls",
  "serde",
  "serde_json",
  "thiserror 2.0.21",
  "tokio",
+ "tokio-rustls",
  "tokio-tungstenite",
 ]
 

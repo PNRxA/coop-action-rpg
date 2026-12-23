@@ -22,8 +22,8 @@ use crate::logic::dev::bots::{
 use crate::logic::dev::netsim::{Conditions, MAX_LOSS, MAX_MS};
 use crate::logic::dev::registry::{opt, req};
 use crate::logic::dev::{Args, Kind, Section, Spec};
-use crate::net::{NetEvent, conditions, set_conditions};
 use crate::logic::online::Trip;
+use crate::net::{NetEvent, conditions, set_conditions};
 use crate::nodes::game::{DEFAULT_SERVER, Game, Session};
 use crate::nodes::now_secs;
 
@@ -69,6 +69,18 @@ pub(super) const COMMANDS: &[Command] = &[
             .harmless(),
         serve,
     ),
+    Command::game(
+        Spec::new("online", Section::Network, "Your world online for friends: how it stands, who is in, and what the hosting window can do")
+            .args(&[opt("do", Kind::Word(ONLINE)), opt("arg", Kind::Text)])
+            .harmless()
+            .more("status; code: another one; remove NAME, ban NAME (and another code); close and open: for new guests; seats N; dev on|off: whether the guests' developer commands count; retry; stop. It never prints the code.")
+            .examples(&["online", "online remove Bryn", "online stop"]),
+        online_cmd,
+    ),
+];
+
+const ONLINE: &[&str] = &[
+    "status", "code", "remove", "ban", "close", "open", "seats", "dev", "retry", "stop",
 ];
 
 pub(super) fn view(g: &Game, v: &mut crate::logic::dev::menu::View) {
@@ -243,6 +255,83 @@ fn reconnect(g: &mut Game, _: &Args) -> Out {
     say(format!("joining {} again", target.log()))
 }
 
+fn online_cmd(g: &mut Game, a: &Args) -> Out {
+    let what = a.str("do").unwrap_or("status").to_owned();
+    let arg = a.str("arg").unwrap_or_default().to_owned();
+    let Some(view) = g.online_view() else {
+        let s = g.session.as_ref();
+        let mut out = vec!["online: you host nothing".to_owned()];
+        if let Some((route, ping)) = g.online_route() {
+            out.push(format!(
+                "friend: {}, {} ms",
+                route.label(),
+                ping.as_millis()
+            ));
+        }
+        out.extend(s.and_then(Game::online_silence));
+        out.extend(g.online_failed().map(|f| {
+            format!(
+                "last: {:?} (asks for a world: {}, can't keep: {})",
+                f.trip, f.asks_world, f.cant_keep
+            )
+        }));
+        return Ok(out);
+    };
+    let row = |name: &str| {
+        let r = view.rows.iter().find(|r| r.name() == name).cloned();
+        r.ok_or_else(|| format!("online: nobody here is called `{name}`"))
+    };
+    match what.as_str() {
+        "code" => match g.online_new_code() {
+            Ok(()) => say("online: another code is on its way"),
+            Err(t) => Err(format!("online: {}", t.text(""))),
+        },
+        "remove" | "ban" => {
+            let row = row(&arg)?;
+            let done = g.online_remove(&row, what == "ban");
+            say(done.map_or_else(String::new, |d| d.text(&arg, false)))
+        }
+        "close" | "open" => {
+            g.online_set_open(what == "open");
+            say(format!("online: {what} for new guests"))
+        }
+        "seats" => {
+            let n = arg.parse().map_err(|_| "online: how many seats?")?;
+            if g.online_set_seats(n) {
+                say(format!("online: {n} seats"))
+            } else {
+                Err("online: not while somebody is in".into())
+            }
+        }
+        "dev" => {
+            g.online_allow_dev(arg == "on");
+            say(format!("online: developer commands of guests: {arg}"))
+        }
+        "retry" => {
+            g.online_retry();
+            say("online: trying again")
+        }
+        "stop" => {
+            g.online_stop();
+            say("online: your world is closed")
+        }
+        _ => {
+            let mut out = vec![format!(
+                "online: {} code: {}, {} seats, kept: {}",
+                view.line.text(view.open),
+                if view.code.is_some() { "there" } else { "none" },
+                view.seats,
+                view.kept
+            )];
+            for r in &view.rows {
+                let route = r.route.map_or("-", |r| r.label());
+                out.push(format!("{}: {route}, {} ms", r.name(), r.ping.as_millis()));
+            }
+            Ok(out)
+        }
+    }
+}
+
 /// How to start this game once more.
 fn launch() -> Launch {
     let project = PathBuf::from(
@@ -286,6 +375,8 @@ fn solo_help(l: &Launch, plan: &Plan, n: u32) -> Vec<String> {
 
 fn bots_cmd(g: &mut Game, a: &Args) -> Out {
     let n = a.int("n").unwrap_or(0) as u32;
+    let target = g.session.as_ref().and_then(|s| s.online.target.as_ref());
+    let way = target.map(|t| g.online_url_for_bots(t));
     let b = &mut g.dev.net.bots;
     if n == 0 {
         let had = b.list.len();
@@ -306,12 +397,12 @@ fn bots_cmd(g: &mut Game, a: &Args) -> Out {
         return Err("bots: needs a running game".into());
     };
     let l = launch();
-    let url = match &s.online.target {
+    let url = match way {
         None => DEFAULT_SERVER.to_owned(),
-        Some(t) => match g.online_url_for_bots(t) {
-            Some(url) => url,
-            None => return Err("bots: not into a friend's world, nor into one that is gone".into()),
-        },
+        Some(Some(url)) => url,
+        Some(None) => {
+            return Err("bots: not into a friend's world, nor into one that is gone".into());
+        }
     };
     let plan = Plan {
         url,

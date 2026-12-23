@@ -201,7 +201,10 @@ fn run(
             let world = world_code(dir).map_err(|e| HostError::CantWrite(e.to_string()))?;
             (Some(store), world)
         }
-        None => (None, new_code().map_err(|e| HostError::Other(e.to_string()))?),
+        None => (
+            None,
+            new_code().map_err(|e| HostError::Other(e.to_string()))?,
+        ),
     };
     let other = |e: std::io::Error| HostError::Other(e.to_string());
     let rt = tokio::runtime::Builder::new_current_thread()

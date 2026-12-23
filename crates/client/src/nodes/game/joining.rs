@@ -10,7 +10,7 @@
 
 use std::time::{Duration, Instant};
 
-use coop_protocol::{Binding, RejectReason, ServerMsg, normalize_world_code};
+use coop_protocol::{RejectReason, ServerMsg, normalize_world_code};
 use godot::classes::Label;
 use godot::global::HorizontalAlignment;
 use godot::prelude::*;
@@ -216,7 +216,9 @@ impl Game {
     /// Every frame: is the way open, has the server answered?
     pub(super) fn joining_tick(&mut self) {
         let Some(j) = &self.fe.joining else { return };
-        match (&j.stage, &j.trip.target) {
+        // (Cheap: once a frame while the player waits.)
+        let trip = j.trip.clone();
+        match (&j.stage, &trip.target) {
             (Stage::Opening, _) => match self.online_opened() {
                 None => return self.joining_note(),
                 Some(Ok(())) => {
@@ -225,7 +227,6 @@ impl Game {
                     }
                 }
                 Some(Err(e)) => {
-                    let trip = j.trip.clone();
                     godot_print!("[online] our server did not start: {e:?}");
                     self.join_failed(e.text());
                     return self.online_note_failed(Some(Failed {
@@ -239,7 +240,7 @@ impl Game {
                 Some(Link::Up { .. }) => {}
                 Some(Link::Connecting) => return self.joining_note(),
                 ended => {
-                    let (trip, host) = (j.trip.clone(), j.host.clone());
+                    let host = j.host.clone();
                     let t = match ended {
                         Some(Link::Ended(t)) => t,
                         _ => Trouble::HostGone,
@@ -255,11 +256,8 @@ impl Game {
         };
         if seeking(self) {
             self.joining_ask();
-            if seeking(self)
-                && let Some(j) = &self.fe.joining
-            {
+            if seeking(self) {
                 // The way is open, but nobody has proven to be at its end.
-                let trip = j.trip.clone();
                 let t = Trouble::Here("no key of the host".into());
                 return self.trip_failed(trip, &t, "");
             }
@@ -268,7 +266,9 @@ impl Game {
     }
 
     fn joining_listen(&mut self) {
-        let Some(j) = &mut self.fe.joining else { return };
+        let Some(j) = &mut self.fe.joining else {
+            return;
+        };
         let Stage::Asking(net) = &j.stage else { return };
         let mut events = net.poll().into_iter();
         let mut welcomed = None;

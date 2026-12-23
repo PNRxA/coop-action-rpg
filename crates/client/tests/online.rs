@@ -51,7 +51,7 @@ impl Drop for Dir {
 /// A Lilypad server on this computer.
 struct Pond {
     address: String,
-    _server: lilypad_server::Server,
+    _server: Option<lilypad_server::Server>,
     _rt: tokio::runtime::Runtime,
 }
 
@@ -70,7 +70,7 @@ fn pond() -> Pond {
     });
     Pond {
         address: server.address("127.0.0.1").to_string(),
-        _server: server,
+        _server: Some(server),
         _rt: rt,
     }
 }
@@ -259,7 +259,9 @@ impl Friend {
 }
 
 fn worlds(dir: &Dir) -> usize {
-    std::fs::read_dir(dir.0.join("world/worlds")).unwrap().count()
+    std::fs::read_dir(dir.0.join("world/worlds"))
+        .unwrap()
+        .count()
 }
 
 #[test]
@@ -357,8 +359,13 @@ fn forwarded_addresses_are_not_believed() {
         // (Each a computer of its own, says this guest.)
         for i in 0..12 {
             let mut r = url.as_str().into_client_request().unwrap();
-            let from = if i == 0 { "127.0.0.1".into() } else { format!("203.0.113.{i}") };
-            r.headers_mut().insert("X-Forwarded-For", from.parse().unwrap());
+            let from = if i == 0 {
+                "127.0.0.1".into()
+            } else {
+                format!("203.0.113.{i}")
+            };
+            r.headers_mut()
+                .insert("X-Forwarded-For", from.parse().unwrap());
             match tokio_tungstenite::connect_async(r).await {
                 Ok((ws, _)) => open.push(ws),
                 Err(_) => break,
@@ -367,13 +374,21 @@ fn forwarded_addresses_are_not_believed() {
         // Local still they are not: the binding is asked for.
         let (hello, _) = greeting("Bryn", None, Binding::none())("home");
         let ws = &mut open[0];
-        ws.send(Message::Binary(encode(&hello).unwrap().into())).await.unwrap();
+        ws.send(Message::Binary(encode(&hello).unwrap().into()))
+            .await
+            .unwrap();
         let first = ws.next().await.unwrap().unwrap().into_data();
         let msg = decode::<ServerMsg>(&first).unwrap();
-        assert!(matches!(msg, ServerMsg::Rejected(RejectReason::WrongWay)), "{msg:?}");
+        assert!(
+            matches!(msg, ServerMsg::Rejected(RejectReason::WrongWay)),
+            "{msg:?}"
+        );
         12 - open.len()
     });
-    assert!(refused > 0, "one guest has as many connections as they like");
+    assert!(
+        refused > 0,
+        "one guest has as many connections as they like"
+    );
     // The host's own door has no such limit.
     let own: Vec<_> = (0..12).map(|_| host.own()).collect();
     assert!(answer(&own[11]).is_ok());
@@ -554,7 +569,10 @@ fn a_server_that_hangs_does_not_hold_up_quitting() {
     let ada = host.own();
     answer(&ada).unwrap();
     let door = host.hosted.guest_door();
-    let line = host.tunnels.host(&pond, door, 7, false, &host.keeper).unwrap();
+    let line = host
+        .tunnels
+        .host(&pond, door, 7, false, &host.keeper)
+        .unwrap();
     let way = host.tunnels.join(&pond, "7K3M-QX9D", false).unwrap();
     std::thread::sleep(Duration::from_secs(1));
     assert_eq!((line.line(), line.code()), (Line::Starting, None));
@@ -574,13 +592,13 @@ fn a_server_that_hangs_does_not_hold_up_quitting() {
 fn an_old_lilypad_server_keeps_the_code() {
     let (pond, dir) = (pond_of_old(), Dir::new());
     let mut host = Host::new(&dir, 7);
-    let line = host.go_online(&pond.0);
+    let line = host.go_online(&pond);
     let old = code(&line);
     assert_eq!(line.new_code(), Err(Trouble::ServerTooOld));
     assert_eq!(line.code(), Some(old.clone()), "it stays");
     // Closing works with any.
     line.set_open(false);
-    assert_eq!(find(&pond.0, &old).err(), Some(Trouble::HostClosed));
+    assert_eq!(find(&pond, &old).err(), Some(Trouble::HostClosed));
 }
 
 #[test]
@@ -603,7 +621,9 @@ fn other_versions_and_wrong_codes_are_told_apart() {
     // Away altogether.
     let address = pond.address.clone();
     drop((hosting, theirs, pond));
-    let gone = Tunnels::default().join(&address, "7K3M-QX9D", false).unwrap();
+    let gone = Tunnels::default()
+        .join(&address, "7K3M-QX9D", false)
+        .unwrap();
     let t = until("the end", || match gone.link() {
         Link::Ended(t) => Some(t),
         _ => None,
@@ -618,7 +638,9 @@ fn hidden_addresses_go_over_the_server() {
     let line = host.go_online(&pond);
     let mut tunnels = Tunnels::default();
     let way = tunnels.join(&pond.address, &code(&line), true).unwrap();
-    until("the way", || matches!(way.link(), Link::Up { .. }).then_some(()));
+    until("the way", || {
+        matches!(way.link(), Link::Up { .. }).then_some(())
+    });
     let friend = Friend { tunnels, way };
     answer(&friend.enter("Bryn", BRYN)).unwrap();
     std::thread::sleep(Duration::from_secs(2));
@@ -657,7 +679,9 @@ fn a_server_with_many_worlds_wants_a_name() {
         all.extend(c.poll());
         std::thread::sleep(Duration::from_millis(5));
     }
-    assert!(matches!(&all[0], NetEvent::TheWorld { code, host } if code.is_empty() && host.is_empty()));
+    assert!(
+        matches!(&all[0], NetEvent::TheWorld { code, host } if code.is_empty() && host.is_empty())
+    );
     assert_eq!(all.len(), 2, "{all:?}");
     assert_eq!(answer(&ask("moth")).unwrap().welcome.world, "moth");
 }
@@ -692,7 +716,9 @@ fn a_silent_host_is_noticed_and_a_quiet_one_is_not() {
                 code: "x".into(),
                 host: " \u{1b}[31mEve\n".into(),
             };
-            ws.send(Message::Binary(encode(&world).unwrap().into())).await.unwrap();
+            ws.send(Message::Binary(encode(&world).unwrap().into()))
+                .await
+                .unwrap();
             ws.next().await;
             tokio::time::sleep(LONG).await;
         });
@@ -705,7 +731,9 @@ fn a_silent_host_is_noticed_and_a_quiet_one_is_not() {
         })
     });
     assert_eq!(host, normalize_player_name(" \u{1b}[31mEve\n"), "tidied");
-    let silence = until("the silence", || online::silence("Eve", c.unheard().unwrap()));
+    let silence = until("the silence", || {
+        online::silence("Eve", c.unheard().unwrap())
+    });
     assert_eq!(silence, "No answer from Eve's computer...");
 }
 
@@ -717,16 +745,22 @@ fn the_address_of_a_tunnel_is_not_in_the_log() {
     drop(l);
     let c = NetClient::connect_by_code(url, String::new(), greeting("Bryn", None, Binding::none()));
     let (_, why) = end(&c);
-    assert!(why.starts_with("connect to the friend's game failed"), "{why}");
+    assert!(
+        why.starts_with("connect to the friend's game failed"),
+        "{why}"
+    );
     let text = coop_client::net::code_failure(&why, "Ada");
-    assert!(!why.contains("127.0.0.1") && text.starts_with("Ada closed"), "{text}");
+    assert!(
+        !why.contains("127.0.0.1") && text.starts_with("Ada closed"),
+        "{text}"
+    );
 }
 
 // ---- A Lilypad server of the first version ----
 
 /// The one of today behind something that takes its word for "I can give out new codes" out of its
 /// answers, which is all that tells the two apart.
-fn pond_of_old() -> (String, tokio::runtime::Runtime) {
+fn pond_of_old() -> Pond {
     use tokio_rustls::{TlsAcceptor, rustls};
     let (rt, dir) = (runtime(), Dir::new());
     let mut config = lilypad_server::Config::new(
@@ -736,7 +770,10 @@ fn pond_of_old() -> (String, tokio::runtime::Runtime) {
     config.tls = lilypad_server::Tls::BehindProxy;
     let key = rcgen::KeyPair::generate_for(&rcgen::PKCS_ED25519).unwrap();
     let names = vec!["lilypad.invalid".to_owned()];
-    let cert = rcgen::CertificateParams::new(names).unwrap().self_signed(&key).unwrap();
+    let cert = rcgen::CertificateParams::new(names)
+        .unwrap()
+        .self_signed(&key)
+        .unwrap();
     let der = rustls::pki_types::PrivatePkcs8KeyDer::from(key.serialize_der());
     #[allow(deprecated)]
     let ring = rustls::crypto::ring::default_provider();
@@ -774,7 +811,11 @@ fn pond_of_old() -> (String, tokio::runtime::Runtime) {
         });
         addr
     });
-    (format!("{addr}/{}", base32(key.public_key_raw())), rt)
+    Pond {
+        address: format!("{addr}/{}", base32(key.public_key_raw())),
+        _server: None,
+        _rt: rt,
+    }
 }
 
 async fn pass_on(

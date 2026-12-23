@@ -10,8 +10,8 @@ use godot::classes::{
 use godot::global::HorizontalAlignment;
 use godot::prelude::*;
 
-use super::{Game, Session};
 use super::menus::Tab;
+use super::{Game, Session};
 use crate::logic::world_page::code_of;
 use crate::nodes::{glyphs, theme, ui};
 

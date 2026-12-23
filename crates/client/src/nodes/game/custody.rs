@@ -12,8 +12,8 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use coop_protocol::{
     Binding, ClientMsg, Delivery, Goods, Held, HostProof, Identity, PROTOCOL_VERSION, Place,
-    PlayerKey, PublicId, ServerMsg,
-    StoreAnswer, StoreInfo, StoreOp, StoreRefusal, StoreState, WorldPage, WorldPassword,
+    PlayerKey, PublicId, ServerMsg, StoreAnswer, StoreInfo, StoreOp, StoreRefusal, StoreState,
+    WorldPage, WorldPassword,
 };
 use godot::prelude::*;
 

@@ -672,7 +672,10 @@ fn steps() -> Vec<Step> {
             };
             if let Ok(a) = l.local_addr() {
                 let world = "lantern-friends".into();
-                g.begin_join(crate::logic::online::Trip::to_address(format!("ws://{a}"), world));
+                g.begin_join(crate::logic::online::Trip::to_address(
+                    format!("ws://{a}"),
+                    world,
+                ));
             }
             std::mem::forget(l);
         }),

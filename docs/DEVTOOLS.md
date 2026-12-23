@@ -187,6 +187,10 @@ Bots need a server. Solo, `bots` prints the command lines to start one and the b
 game (or in a folder `server` there), or built in `target/`. It stops when you quit; after a crash
 it stays, and the next `serve` joins it.
 
+`online` says how a world you host for friends stands ([HOST_ONLINE.md](HOST_ONLINE.md)) and does what the
+hosting window does: `online ban Bryn`, `online close`, `online stop`. It never prints the code; tests hand it
+on with `--host-code-file=PATH` and `--join-code-file=PATH`.
+
 Smoke stages: `dev-debug`, `dev-net`.
 
 ## Playing with friends

@@ -493,7 +493,7 @@ impl Game {
         let mut news = None;
         let mut stopped = None;
         if let Some(h) = &mut self.online.hosting {
-            news = h.tick(dt, self.opts.host_code_file.as_deref());
+            news = h.tick(dt, self.opts.host_code_file.as_deref().map(Path::new));
             stopped = h.hosted.ended();
         }
         if let Some(why) = stopped {
@@ -729,7 +729,11 @@ impl Game {
             h.hosted.control().set_seats(n);
         }
         prefs::update(|p| p.online.seats = seats);
-        if self.online.hosting.as_ref().is_some_and(|h| h.line.is_none())
+        if self
+            .online
+            .hosting
+            .as_ref()
+            .is_some_and(|h| h.line.is_none())
             && self.session.as_ref().is_some_and(|s| s.my_id.is_some())
         {
             self.online_go_online();

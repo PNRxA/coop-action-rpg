@@ -84,7 +84,7 @@ async fn visit(addr: &str, key: PlayerKey, c: &mut Character) -> (Welcome, Here,
             quiet = Instant::now();
             let msg = match ev {
                 NetEvent::Message(m) => m,
-                NetEvent::Clock { .. } => continue,
+                NetEvent::Clock { .. } | NetEvent::TheWorld { .. } => continue,
                 NetEvent::Disconnected(why) => panic!("{why}"),
             };
             if let ServerMsg::Welcome(w) = msg {

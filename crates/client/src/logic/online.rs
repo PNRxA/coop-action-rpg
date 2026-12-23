@@ -63,7 +63,12 @@ impl Address {
 /// The first of these that is not empty: the environment, the player's setting, the build's.
 pub fn server_address(env: Option<&str>, setting: &str, built_in: Option<&str>) -> Address {
     let all = [env, Some(setting), built_in];
-    let Some(a) = all.into_iter().flatten().map(str::trim).find(|a| !a.is_empty()) else {
+    let Some(a) = all
+        .into_iter()
+        .flatten()
+        .map(str::trim)
+        .find(|a| !a.is_empty())
+    else {
         return Address::Unset;
     };
     if a.eq_ignore_ascii_case("off") {
@@ -213,7 +218,10 @@ pub fn read_code(typed: &str) -> Typed {
         return Typed::Code(code);
     }
     let letters = |c: &char| !c.is_whitespace() && !"-_".contains(*c) && !is_dash(*c);
-    if t.chars().filter(letters).any(|c| !c.is_ascii_alphanumeric()) {
+    if t.chars()
+        .filter(letters)
+        .any(|c| !c.is_ascii_alphanumeric())
+    {
         return Typed::Nothing("A code has only letters and digits. It looks like 7K3M-QX9D");
     }
     match t.chars().filter(letters).count().cmp(&CODE_LEN) {
@@ -287,9 +295,7 @@ impl Trouble {
         let their = their(host);
         match self {
             Trouble::NotSetUp => "Online play is not set up in this build.".into(),
-            Trouble::BadAddress => {
-                "The online server address in the settings is not valid.".into()
-            }
+            Trouble::BadAddress => "The online server address in the settings is not valid.".into(),
             Trouble::Unreachable => {
                 "The online server can't be reached. Check your internet connection and try again."
                     .into()
@@ -316,9 +322,7 @@ impl Trouble {
             Trouble::TimedOut => {
                 format!("{their} computer does not answer. Try again in a moment.")
             }
-            Trouble::ServerTooOld => {
-                "The online server can't give out a new code yet.".into()
-            }
+            Trouble::ServerTooOld => "The online server can't give out a new code yet.".into(),
             Trouble::Here(_) => {
                 "Online play has a problem on this computer. Try again, or restart the game.".into()
             }
@@ -605,9 +609,9 @@ impl Removal {
             Removal::NewCode if code_there => {
                 format!("{name} was removed. The code is new: tell the others.")
             }
-            Removal::NewCode => format!(
-                "{name} was removed. The old code lets nobody in; waiting for a new code."
-            ),
+            Removal::NewCode => {
+                format!("{name} was removed. The old code lets nobody in; waiting for a new code.")
+            }
             Removal::CodeStays => format!(
                 "The online server can't give out a new code yet. Close your world to new guests, \
                  or {name} can come back."
@@ -632,14 +636,20 @@ mod tests {
         assert_eq!(server_address(Some("  "), " ", Some(&built)), ok(&built));
         assert_eq!(server_address(None, "", Some("")), Address::Unset);
         assert_eq!(server_address(None, "", None), Address::Unset);
-        assert_eq!(server_address(Some("off"), &set, Some(&built)), Address::Off);
+        assert_eq!(
+            server_address(Some("off"), &set, Some(&built)),
+            Address::Off
+        );
         assert_eq!(server_address(None, " OFF ", Some(&built)), Address::Off);
         // Nonsense is not skipped for the next one.
         let bad = server_address(None, "what is this", Some(&built));
         assert_eq!(bad, Address::Bad("what is this".into()));
         assert_eq!(bad.get(), Err(Trouble::BadAddress));
         assert!(bad.offered() && !Address::Off.offered() && !Address::Unset.offered());
-        assert_eq!(server_address(Some(&format!(" {env}\n")), "", None), ok(&env));
+        assert_eq!(
+            server_address(Some(&format!(" {env}\n")), "", None),
+            ok(&env)
+        );
     }
 
     /// No test may ever ask the real server.
@@ -662,7 +672,12 @@ mod tests {
         for t in ["7K3M-QX9D", " 7k3m qx9d\n", "7k3mqx9d", "7K3M\u{2013}QX9D"] {
             assert_eq!(read_code(t), code, "{t}");
         }
-        for t in ["play.example.org", "10.0.0.5:7777", "wss://x", "localhost:7777"] {
+        for t in [
+            "play.example.org",
+            "10.0.0.5:7777",
+            "wss://x",
+            "localhost:7777",
+        ] {
             assert_eq!(read_code(t), Typed::Address(t.into()));
         }
         let why = |t: &str| match read_code(t) {
@@ -783,7 +798,11 @@ mod tests {
         let news = Line::Online.news(Some("7K3M-QX9D")).unwrap();
         assert_eq!(news, "Friends can join with 7K3M-QX9D");
         assert!(Line::Online.text(false).contains("Nobody new"));
-        assert!(Removal::CodeStays.text("Bryn", true).contains("Close your world"));
+        assert!(
+            Removal::CodeStays
+                .text("Bryn", true)
+                .contains("Close your world")
+        );
         assert!(Removal::NewCode.text("Bryn", false).contains("waiting"));
     }
 
