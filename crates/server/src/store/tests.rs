@@ -102,6 +102,35 @@ fn a_request_counts_once_however_often_it_comes() {
     assert!(c.undelivered(who(2)).is_empty());
 }
 
+/// It is a character's save that repeats a request, however long another one has been played.
+#[test]
+fn a_character_away_for_long_is_still_answered() {
+    use super::core::{ANSWERING_CHARACTERS, ANSWERS};
+    let mut c = world_of(&[1]);
+    let r = put(9, 50, chest());
+    c.request(who(1), "P1", r.clone(), 5);
+    let other = |character| Who {
+        character,
+        ..who(1)
+    };
+    let nothing = |id| StoreReq {
+        id,
+        give: Goods::default(),
+        op: StoreOp::TradeCancel { trade: 1 },
+    };
+    for n in 0..ANSWERS as u64 + 50 {
+        c.request(other(7), "P1", nothing(100 + n), 6);
+    }
+    assert!(!c.request(who(1), "P1", r, 7).changed);
+    assert_eq!(c.shelf(&chest()).len(), 1);
+    // Made-up characters don't fill the record.
+    for n in 0..200 {
+        c.request(other(1000 + n), "P1", nothing(9000 + n), 8);
+    }
+    let kept = &c.players[&who(1).player].answers;
+    assert_eq!(kept.len(), ANSWERING_CHARACTERS);
+}
+
 #[test]
 fn strangers_requests_are_refused_and_change_nothing() {
     let mut c = world_of(&[1, 2]);

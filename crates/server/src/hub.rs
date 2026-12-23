@@ -797,10 +797,9 @@ impl Hub {
         }
         let kept = matches!(world.keeping, Keeping::Kept(_));
         let empty_secs = world.zones.get_mut(zone).map_or(0.0, |z| {
-            let secs = z
-                .emptied_at
-                .take()
-                .map_or(0.0, |t| store::now_ms().saturating_sub(t) as f32 / 1000.0);
+            let secs = z.emptied_at.take().map_or(0.0, |t| {
+                store::now_ms().saturating_sub(t).max(1) as f32 / 1000.0
+            });
             if !kept && secs > ZONE_MEMORY.as_secs_f32() {
                 z.renew();
                 0.0

@@ -34,7 +34,9 @@ pub const MAX_CONTAINERS: usize = 32;
 pub const MAX_GOODS_BYTES: usize = 2 * 1024 * 1024;
 /// Undelivered goods of one player. (Requests beyond are refused, so nothing is dropped.)
 pub const MAX_DELIVERIES: usize = 64;
-/// Answers remembered per player, for requests that come again. A client has at most a few
+/// Characters of one player whose answers are remembered (the ones played longest ago go).
+pub const ANSWERING_CHARACTERS: usize = 32;
+/// Answers remembered per character, for requests that come again. A client has at most a few
 /// requests open and repeats the oldest first, so an open one is never that far back.
 pub const ANSWERS: usize = 256;
 /// A side of a trade waits this long for the other (seconds).
@@ -78,10 +80,21 @@ pub struct Player {
     pub last_seen: u64,
     /// Players this one has shared a zone with (lodging doors open to the party).
     pub met: Vec<PublicId>,
-    /// Final answers to the newest requests, oldest first.
-    pub answers: VecDeque<(u64, StoreAnswer)>,
+    /// Final answers to the newest requests of each character (it is a character's save that
+    /// repeats a request, however long another one has been played since).
+    #[serde(rename = "answers_of")]
+    pub answers: BTreeMap<u64, Answers>,
     /// Goods sent out and not confirmed.
     pub deliveries: Vec<Outgoing>,
+}
+
+#[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Answers {
+    /// The player's visit it was last added to ([`Player::last_seen`]).
+    pub at: u64,
+    /// Oldest first.
+    pub list: VecDeque<(u64, StoreAnswer)>,
 }
 
 /// A delivery and the character whose save it goes into.
@@ -134,7 +147,8 @@ impl Core {
         let Some(p) = self.players.get(&who.player) else {
             return done;
         };
-        if let Some((_, a)) = p.answers.iter().find(|(id, _)| *id == req.id) {
+        let before = p.answers.get(&who.character);
+        if let Some((_, a)) = before.and_then(|b| b.list.iter().find(|(id, _)| *id == req.id)) {
             done.effects.push(Effect::Answer(who, req.id, a.clone()));
             return done;
         }
@@ -383,9 +397,18 @@ impl Core {
 
     fn answer(&mut self, who: Who, id: u64, answer: StoreAnswer, done: &mut Applied) {
         if let Some(p) = self.players.get_mut(&who.player) {
-            p.answers.push_back((id, answer.clone()));
-            while p.answers.len() > ANSWERS {
-                p.answers.pop_front();
+            let mine = p.answers.entry(who.character).or_default();
+            mine.at = p.last_seen;
+            mine.list.push_back((id, answer.clone()));
+            while mine.list.len() > ANSWERS {
+                mine.list.pop_front();
+            }
+            while p.answers.len() > ANSWERING_CHARACTERS {
+                let others = p.answers.iter().filter(|(c, _)| **c != who.character);
+                let Some(c) = others.min_by_key(|(_, a)| a.at).map(|(c, _)| *c) else {
+                    break;
+                };
+                p.answers.remove(&c);
             }
         }
         done.effects.push(Effect::Answer(who, id, answer));
