@@ -158,6 +158,14 @@ pub fn zone_view_limits(w: f32, h: f32) -> [f32; 4] {
     [l, t, r, b]
 }
 
+/// How much further down the view may go at a UI scale over 100 % (px): the quick bar at the bottom edge
+/// grows by that much, and the lowest floor of a zone (its spikes!) must not lie behind it.
+pub fn room_for_bar(ui_scale: f32) -> f32 {
+    /// The quick bar with its keys and its gap to the edge.
+    const BAR: f32 = 38.0;
+    (BAR * (ui_scale - 1.0).clamp(0.0, 1.0)).ceil()
+}
+
 /// Keeps a view centred at `c` inside `limits` (centred when the bounds are only view-sized).
 pub fn clamp_view(c: V2, [l, t, r, b]: [f32; 4]) -> V2 {
     let (hw, hh) = (VIEW.x / 2.0, VIEW.y / 2.0);
@@ -314,6 +322,16 @@ mod tests {
         let small = zone_view_limits(400.0, 200.0);
         assert_eq!(small, [-120.0, -80.0, 520.0, 280.0]);
         assert_eq!(clamp_view(V2::new(0.0, 0.0), small), V2::new(200.0, 100.0));
+    }
+
+    #[test]
+    fn the_lowest_floor_stays_above_a_grown_quick_bar() {
+        assert_eq!(room_for_bar(1.0), 0.0);
+        assert_eq!(room_for_bar(1.5), 19.0);
+        let mut l = zone_view_limits(2000.0, 800.0);
+        l[3] += room_for_bar(1.5);
+        let low = clamp_view(V2::new(900.0, 790.0), l);
+        assert_eq!(low.y, 639.0);
     }
 
     #[test]

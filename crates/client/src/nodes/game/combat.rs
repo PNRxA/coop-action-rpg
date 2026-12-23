@@ -661,6 +661,8 @@ impl Game {
             return;
         }
         let hb = s.player.bind().hurtbox();
+        let class = self.weapon_class();
+        let tuning = &s.combat.tuning.combat;
         let hit = s.enemies.iter().find_map(|(id, e)| {
             let e = e.bind();
             // A swung oar, claw or neck first (it hits harder than the body behind it).
@@ -679,8 +681,11 @@ impl Game {
             if !e.alive() || !e.contact_box().intersects(&hb) {
                 return None;
             }
-            e.contact_damage()
-                .map(|(dmg, knock)| (*id, dmg, knock, e.feet().x, e.kind_key(), e.brain().mode))
+            let (mut dmg, mut knock) = e.contact_damage()?;
+            if e.is_boss() || e.brain().def.is_mini() {
+                (dmg, knock) = tuning.body_blow(class, dmg, knock);
+            }
+            Some((*id, dmg, knock, e.feet().x, e.kind_key(), e.brain().mode))
         });
         let Some((source, base, knock, from_x, kind, mode)) = hit else {
             return;

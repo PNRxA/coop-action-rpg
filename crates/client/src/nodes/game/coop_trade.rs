@@ -37,10 +37,23 @@ use crate::logic::plausible;
 use crate::logic::trade::settle::{News, Settling, Settlings};
 use crate::logic::trade::{self, Out, Peer, Phase, Trade};
 use crate::logic::{custody, identity};
-use crate::nodes::{audio, hands, prefs, speech};
+use crate::nodes::{audio, hands, notices, prefs, speech};
 
-/// An unanswered invitation / request lapses after this long.
+/// An unanswered invitation lapses after this long, longer with Settings -> Access -> Messages stay
+/// or Time to react ([`patience`]).
 const ASK_SECS: f32 = 20.0;
+/// Who asked waits for the slowest of friends: their game says so when the invitation lapses.
+const ASKED_SECS: f32 = ASK_SECS * MOST_TIME + 3.0;
+/// The most those options give (300 %).
+const MOST_TIME: f32 = 3.0;
+
+/// How long an unanswered trade waits in `phase`, with our options (1.0 = 100 %).
+fn patience(phase: Phase, stay: f32, react: f32) -> f32 {
+    match phase {
+        Phase::Asked => ASKED_SECS,
+        _ => ASK_SECS * stay.max(react).clamp(1.0, MOST_TIME),
+    }
+}
 /// The window waits this long for the server (which gives up on a trade after 30 s). The
 /// outcome is told whenever it comes.
 const SETTLE_SECS: f32 = 40.0;
@@ -465,10 +478,11 @@ impl Game {
                 let id = s.coop.trade.settle_id;
                 self.trade_call_off(s, |t| t.id == id);
                 s.coop.trade.close();
-                s.toast(if phase == Some(Phase::Invited) {
-                    format!("{name} no longer asks to trade")
-                } else {
-                    format!("{name} cancelled the trade")
+                s.toast(match phase {
+                    Some(Phase::Invited) => format!("{name} no longer asks to trade"),
+                    // (Their invitation lapsed: a no would have been a Decline.)
+                    Some(Phase::Asked) => format!("{name} didn't answer"),
+                    _ => format!("{name} cancelled the trade"),
                 });
                 audio::play(crate::logic::audio::ev::UI_CANCEL);
             }
@@ -1337,7 +1351,8 @@ impl Game {
             // (The UI tour's made-up trade waits for no server.)
             self.trade_settle_tick(s);
         }
-        if matches!(phase, Phase::Asked | Phase::Invited) && s.coop.trade.age > ASK_SECS {
+        let wait = patience(phase, notices::secs(1.0), prefs::timing());
+        if matches!(phase, Phase::Asked | Phase::Invited) && s.coop.trade.age > wait {
             godot_print!("[trade] no answer: dropped");
             if phase == Phase::Asked {
                 s.toast(format!("{} didn't answer", s.coop.trade.peer_name));
@@ -1421,5 +1436,20 @@ impl Game {
         {
             self.trade_request(s, who);
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn an_invitation_waits_as_the_options_say_and_the_asker_longer() {
+        assert_eq!(patience(Phase::Invited, 1.0, 1.0), 20.0);
+        assert_eq!(patience(Phase::Invited, 2.0, 1.0), 40.0);
+        assert_eq!(patience(Phase::Invited, 1.0, 3.0), 60.0);
+        // Never shorter than usual, and the one who asked is still there at the slowest answer.
+        assert_eq!(patience(Phase::Invited, 0.5, 0.0), 20.0);
+        assert!(patience(Phase::Asked, 1.0, 1.0) > patience(Phase::Invited, 9.0, 9.0));
     }
 }

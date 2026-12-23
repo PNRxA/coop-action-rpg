@@ -165,6 +165,9 @@ impl Game {
             1 => due.push("hollow_heavy"),
             _ => {}
         }
+        if Self::mini_sleeps_near(s) {
+            due.push("mini_asleep");
+        }
         // Places tell about themselves to whoever stops there, not in passing.
         let prompt = if self.hint.stood > STAND_SECS {
             s.zone.prompt.unwrap_or_default()
@@ -209,6 +212,13 @@ impl Game {
         if self.hint.duet && self.character.music.at_hand().is_some() {
             due.push("music_beat");
         }
+        // They have opened: else the first one paid says "glints" to somebody who never heard of them.
+        let ch = &self.character.challenges;
+        if !quests.onboarding(crate::logic::quests::quests())
+            && !(ch.daily.is_empty() && ch.weekly.is_empty())
+        {
+            due.push("challenges");
+        }
         // Last: it waits until there is nothing else to say.
         if self.character.music.at_hand().is_some() && s.music.playing().is_none() {
             due.push("instrument");
@@ -247,6 +257,7 @@ impl Game {
             ]),
             "lodging" => any(&[s.lodging.here.is_some(), s.lodging.window_kind().is_some()]),
             "decorating" => any(&[s.lodging.edit.is_some()]),
+            "challenges" => self.challenges_pages_opened(),
             "instrument" => any(&[s.music.playing().is_some()]),
             "music_beat" => any(&[s.music.beat_now().is_some()]),
             _ => 0,

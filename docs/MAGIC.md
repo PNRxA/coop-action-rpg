@@ -241,6 +241,9 @@ every attempt):
 Families over the five bosses: 0.93, 0.92, 0.91 of melee. The censer is poor against the Soughmother: she flies, and
 coals burn on the ground.
 
+(Measured before bosses threw casters clear: since then the three win 18 of 45 instead of 11, with the same DPS, see
+[RANGED.md](RANGED.md#balance), "Thrown clear".)
+
 **Zones** (5 minutes a run, foes come back after 20 s; means of 2-3 seeds; harm per second swings by +-30 % from run to run):
 
 | Zone (level) | | Melee | Wisplamp | Spindle | Censer |

@@ -102,7 +102,7 @@ over it and mouse clicks reach it. Its hint line follows the device you used las
 ## Trading
 
 Ask from the Party window or with Up next to them; the other player gets an invitation (a chime
-and a card for 20 s: Jump accept, Dash decline, or click). The card never holds anybody up: it
+and a card for 20 s (longer with the Access options *Messages stay* and *Time to react*): Jump accept, Dash decline, or click). The card never holds anybody up: it
 takes keys only once they stand still with nothing pressed, and waits while they are down, in a
 fight, a trial, a menu or a dialogue, or playing an instrument (which is put away when a trade you
 asked for opens). If you ask each other, the trade opens.
@@ -363,7 +363,16 @@ the caster's focus, so a caster and a friend who hits hard feed each other. Wire
 
 ## Scale
 
-Measured on the shared 4-core development machine (debug game builds, release relay).
+**Fights.** Foes gain 60 % HP and 20 % damage per further player, for up to eight. Mixed parties of pilots (blade, bow, wisplamp, spindle,
+censer, arbalest, blade, sling in that order; one run each) beat the bosses at the first try with nobody down, a little faster the
+more they are:
+
+| Boss (level) | 2 players | 4 | 8 |
+| --- | --- | --- | --- |
+| Lantern Colossus (30) | 163 s | 141 s | 121 s |
+| Counterpoise (66) | 238 s | 222 s | 188 s |
+
+**The network.** Measured on the shared 4-core development machine (debug game builds, release relay).
 
 **Fake players, one zone** (`cargo run --release -p coop-server --example crowd -- URL N 15
 PID`: everyone in Rootwound, two thirds running back and forth over 2400 px, one third idle,

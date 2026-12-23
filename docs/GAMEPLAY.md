@@ -145,6 +145,26 @@ keyboard and gamepad navigable (Esc / B backs out), and pause the game only in s
   `godot/data/skills.json`. The balance simulation is described in
   [DEVELOPMENT.md](DEVELOPMENT.md#tests).
 
+### Coins in and out
+
+`cargo test -p coop-client --lib coins_in_and_out -- --nocapture` prints this from the real loot rolls and prices, and fails
+if, from level 10 on, the challenges of a day come near half an hour of play or one first win pays more than an hour of it. An hour is 180
+ordinary foes, the pilot's pace with walking and resting, drops sold to Pell. Trial: a first S rank.
+
+| Level | In: an hour's foes | the day's three bounties | the day's challenges | a mini-boss: first / again | a rare foe | trial | Out: tonic | uncommon piece | rare piece | one piece to +10 |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| 1 | 3575 | 174 | 94 | 68 / 33 | 26 | 36 | 12 | 121 | 215 | 2552 |
+| 5 | 4581 | 342 | 186 | 201 / 76 | 51 | 78 | 15 | 247 | 440 | 3517 |
+| 10 | 6922 | 552 | 300 | 373 / 112 | 80 | 130 | 20 | 405 | 720 | 4653 |
+| 24 | 13466 | 1140 | 619 | 854 / 231 | 194 | 276 | 34 | 845 | 1503 | 9674 |
+| 40 | 21540 | 1812 | 984 | 1412 / 354 | 271 | 442 | 49 | 1350 | 2400 | 13901 |
+| 50 | 26982 | 3432 | 1863 | 1743 / 452 | 348 | 546 | 59 | 1665 | 2960 | 19641 |
+| 64 | 34531 | 3432 | 1863 | 2224 / 383 | 435 | 692 | 59 | 2105 | 3743 | 23749 |
+
+So everything the calendar and the new foes pay is a bonus of 5 to 20 % on an evening's play, and the forge
+takes what is earned: a full set of six pieces to +10 is four to five hours. The market asks 80 % of a thing's worth, between what Pell
+gives (20 % for gear, 60 % for goods) and what he asks, so a sale helps both sides at every level.
+
 ## Mini-bosses and rare foes
 
 Every story zone where one fights has a named mini-boss, asleep off the way: it never starts a fight, and whoever leaves is let go. Its first win brings each

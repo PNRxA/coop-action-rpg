@@ -152,9 +152,29 @@ Resting: 145 tiles and 7 foes to the first shrine past town (`cargo test rest_wa
 2. **A friend's kills.** Next to a level-15 friend a newcomer went from Combat 1 to 4 in nine kills they hardly
    touched. Recommended: count a foe as at most 5 levels above you for shared XP.
 
+## With everything on
+
+Seven large features landed after the tables above. Looked at again with four runs of ten minutes (blade with two seeds, bow, sling) and a picture
+every ten seconds:
+
+| | Blade, seed 7 | Blade, seed 11 | Bow | Sling |
+| --- | --- | --- | --- | --- |
+| Most notices / tips in a minute | 8 / 1 | 8 / 1 | 9 / 1 | 8 / 1 |
+| Notices / tips in ten minutes | 27 / 2 | 27 / 2 | 29 / 3 | 28 / 3 |
+| Falls | 1 | 1 | 1 | 1 |
+
+On screen there is the player frame, one quest and its next step, the quick bar and the zone's name; a tip or a banner now and then, never two
+things over each other. Wick's rack has fourteen kinds under three headings (melee, ranged, magic) and "Let me think" is an answer. Two things were
+wrong:
+
+- **"Daily challenge done: 10 glints" in minute nine**, right after the first fall, to somebody who had heard of neither. Challenges now
+  open at Combat 5, after the first hour's story ([CHALLENGES.md](CHALLENGES.md)), and a tip says what they are when they do.
+- **Old Tollbar** sleeps on a ledge of the first road, off the way. Nobody stumbles into him, but nothing said that he can wait, and a beginner at
+  Combat 1 loses to him five or six times in a row. The first sleeping giant one comes near brings a tip ([MINIBOSSES.md](MINIBOSSES.md#measured)).
+
 ## Known, not fixed
 
 - A Shellgrub knocked into the Mossgate thorn pit stays alive down there: one has to go in after it.
-- At 150 % UI scale tracker, tip, party list and chat together still leave a strip of the world, and the quick bar
-  can hide spikes at the bottom of a zone. (The prompt no longer covers anybody, the event tracker follows the scale.)
+- At 150 % UI scale tracker, tip, party list and chat together still leave only a strip of the world. (The prompt no longer covers
+  anybody, the event tracker follows the scale, the quick bar no longer hides the lowest floor.)
 - Not looked at: a human's hands, sound, other screen shapes, more than two players in the tutorial.

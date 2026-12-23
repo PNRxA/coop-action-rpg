@@ -30,7 +30,7 @@ use crate::logic::bounties;
 use crate::logic::challenges::shop::{self as shelf, What};
 use crate::logic::challenges::{
     self as rules, Challenge, Deed, Done, FRIENDS_TEXT, Goal, Kill, Known, NOT_OPEN,
-    OPENS_AT_ZONES, Row, SLOTS, Set, week_of_day,
+    OPENS_AT_COMBAT, OPENS_AT_ZONES, Row, SLOTS, Set, week_of_day,
 };
 use crate::logic::cosmetic_catalog::{Extra, catalog};
 use crate::logic::cosmetics;
@@ -81,6 +81,8 @@ pub(super) struct ChalState {
     day0: u32,
     started: bool,
     check_t: f64,
+    /// Times the Challenges screen was opened this session.
+    opened: u32,
     /// Seconds until the progress made is saved.
     save_t: Option<f64>,
     seen: Option<Seen>,
@@ -398,12 +400,14 @@ impl Game {
             return;
         }
         let mut new = self.challenges_force_set(day);
-        new |= rules::see(
-            &mut self.character.challenges,
-            &self.chal.known,
-            day,
-            own_day(),
-        );
+        if rules::may_open(&self.character.challenges, sig.2) {
+            new |= rules::see(
+                &mut self.character.challenges,
+                &self.chal.known,
+                day,
+                own_day(),
+            );
+        }
         if new {
             self.challenges_log_sets(day);
             self.save_character_soon();
@@ -776,6 +780,15 @@ impl Game {
         }
     }
 
+    /// How often a screen with our pages was opened (the first-time card asks).
+    pub(super) fn challenges_pages_opened(&self) -> u32 {
+        self.chal.opened
+    }
+
+    pub(super) fn challenges_page_seen(&mut self) {
+        self.chal.opened += 1;
+    }
+
     /// "120 glints", for the window's header.
     pub(super) fn challenges_purse(&self) -> String {
         format!("{} glints", self.acct().challenges.glints)
@@ -793,15 +806,14 @@ impl Game {
         let rows = self.challenges_rows();
         if rows.is_empty() {
             let known = self.challenges_foe_zones();
+            let combat = self.character.combat_level();
+            let soon = if combat < OPENS_AT_COMBAT {
+                format!("Combat {combat}/{OPENS_AT_COMBAT}")
+            } else {
+                format!("places {known}/{OPENS_AT_ZONES}")
+            };
             out.push(Entry::header("Challenges"));
-            out.push(
-                Entry::new(
-                    Key::Also(Also::Soon),
-                    "Not open yet",
-                    format!("places {known}/{OPENS_AT_ZONES}"),
-                )
-                .color(theme::dim()),
-            );
+            out.push(Entry::new(Key::Also(Also::Soon), "Not open yet", soon).color(theme::dim()));
         }
         let mut group = None;
         for r in &rows {

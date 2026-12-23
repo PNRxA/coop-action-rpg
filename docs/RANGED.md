@@ -126,6 +126,21 @@ the best attempt of a 15-minute run (a win = 0) leaves the boss 2 % on average w
 the sling, 12 % with the bow. What hurts a shooter most is the boss running into it (well over a third of the harm), then
 its bolts and orbs.
 
+**Thrown clear.** The body of a boss or mini-boss (walking into you, or in a rush, a leap, a swoop) does 25 % less harm to
+somebody with a ranged weapon or a focus in hand, and throws them 30 % further: back to where their weapon works. Its blows, claws,
+bolts, waves and the floor's dangers do what they always did, and a blade gets nothing of it (`CombatTuning::body_blow`,
+`tuning.json` `clear_harm_pct`, `clear_knock_pct`; 100 and 100 turn it off). Fifteen-minute runs, three seeds each (blade: 16 runs), won
+/ least the boss had left on average (0 = won):
+
+| | Blade | Bow | Arbalest | Sling | Wisplamp | Spindle | Censer | All six |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Before | 10 of 16, 2 % | 3 of 15, 11 % | 4 of 15, 9 % | 2 of 15, 11 % | 4 of 15, 8 % | 1 of 15, 13 % | 6 of 15, 15 % | **20 of 90** |
+| Now | the same | 4 of 15, 10 % | 8 of 15, 6 % | 6 of 15, 7 % | 6 of 15, 5 % | 6 of 15, 10 % | 6 of 15, 11 % | **36 of 90** |
+
+By boss (all six, before / now): Colossus 8 / 12 of 18, Kilnwraith 3 / 4, Soughmother 6 / 12, Falselight 0 / 0, Counterpoise 3 / 8. DPS is
+the same (0.9 of the blade's). The Falselight fells nearly everybody who comes alone, the blade too (1 of 3). A thinner hide
+(73 / 80 % let through) was tried: DPS then passed the blade's and still only 2 of 24 won, so it stayed as it was.
+
 | Zone (level) | | Melee (4 seeds) | Bow | Arbalest | Sling (2 seeds each) |
 | --- | --- | --- | --- | --- | --- |
 | Rootwound (5) | kills per minute | 3.4 | 3.6 | 3.7 | 4.7 |

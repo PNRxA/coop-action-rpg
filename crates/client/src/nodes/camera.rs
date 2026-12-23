@@ -6,7 +6,7 @@ use godot::classes::{Camera2D, ICamera2D};
 use godot::prelude::*;
 
 use super::gv;
-use crate::logic::feel::{CameraFollow, Trauma, clamp_view, zone_view_limits};
+use crate::logic::feel::{CameraFollow, Trauma, clamp_view, room_for_bar, zone_view_limits};
 use crate::logic::math::V2;
 use crate::logic::tuning::{CameraTuning, ShakeTuning};
 
@@ -111,8 +111,9 @@ impl GameCamera {
             None => self.follow = Some(CameraFollow::new(target, &self.cam)),
         }
         if let Some(f) = self.follow {
+            let low = room_for_bar(super::display::ui_scale());
             let pos = match self.limits {
-                Some(l) => clamp_view(f.pos, l),
+                Some([l, t, r, b]) => clamp_view(f.pos, [l, t, r, b + low]),
                 None => f.pos,
             };
             self.base_mut().set_global_position(gv(pos));
@@ -130,8 +131,9 @@ impl GameCamera {
             .follow
             .get_or_insert_with(|| CameraFollow::new(target, &cam));
         let pos = follow.update(dt, target, vel, facing, on_floor, &cam);
+        let low = room_for_bar(super::display::ui_scale());
         let within = |pos| match self.limits {
-            Some(l) => clamp_view(pos, l),
+            Some([l, t, r, b]) => clamp_view(pos, [l, t, r, b + low]),
             None => pos,
         };
         let plain = within(pos);

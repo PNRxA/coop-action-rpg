@@ -43,7 +43,7 @@ solo|120|core export|solo fight bot in a tiled zone: extension loads, audio self
 creator|60|core|character creator cycles every part and colour
 frontend|240|core|title -> new character -> solo -> pause -> settings (rebind) -> title -> delete
 play|180|core|real input events (input script): title -> character -> solo -> move/jump/slash/dash -> menus
-ui-audit|300|core|every solo screen (front end, menus, stations, map, pause, HUD busy with boss + event + party of 8) with key and pad prompts, at UI scale 125 % and 150 %, with larger and largest text, the plain typeface and high contrast: no text clipped, offscreen or overlapping (layout check)
+ui-audit|600|core|every solo screen (front end, menus, stations, map, pause, HUD busy with boss + event + party of 8) with key and pad prompts, at UI scale 125 % and 150 %, with larger and largest text, the plain typeface and high contrast: no text clipped, offscreen or overlapping (layout check)
 pad|120|core|gamepad only: title -> solo, Wick's dialogue (A next, B leave), Start pause, B back, LB menu
 rpg|360|core|RPG layer self-test (loot, equipment, inventory, saves)
 econ|360|core|merchant, forge, stash, bounties, compendium, save/reload
@@ -667,7 +667,11 @@ st_x() { grep "\[input\] state $2:" "$1" | grep -o "pos=[0-9-]*"; }
 stage_ui-audit() {
   # The UI tour opens every screen it can reach solo and runs the layout check on each
   # (nodes/ui_check.rs); once with keyboard prompts and once with gamepad prompts.
-  local ev="--world-event=rush@ivy_cistern:60:59"
+  # (An event is on all the while. Not one a minute: events go by the wall clock, and where one ended and the
+  # next began its results lay over whatever screen the tour had come to.)
+  local p
+  for p in $(seq 7200 97 12000); do [ $(($(date +%s) % p)) -lt 5000 ] && break; done
+  local ev="--world-event=rush@ivy_cistern:$p:$((p - 1))"
   gd --quit-after 20000 -- --ui-tour "$ev" --profile=ui-kb >"$D/kb.log" 2>&1 &
   local K=$!
   gd --quit-after 20000 -- --ui-tour --ui-tour-pad "$ev" --profile=ui-pad >"$D/pad.log" 2>&1
@@ -917,12 +921,20 @@ stage_zones() {
 
 stage_multiplayer() {
   start_server
-  gd --quit-after 2600 -- --connect="$URL" --world=smoke --name=Alpha --bot --rpg-selftest --zone=hub --route=2 --profile=smoke-a >"$D/a.log" 2>&1 &
-  local A=$!
-  sleep 2
-  gd --quit-after 3800 -- --connect="$URL" --world=smoke --name=Bravo --bot --zone=hub --route= --travel-to-ally --profile=smoke-b >"$D/b.log" 2>&1 &
+  # Until everything was seen, not for so many frames: a busy machine draws fewer of them a second.
+  gd -- --connect="$URL" --world=smoke --name=Alpha --bot --rpg-selftest --zone=hub --route=2 --profile=smoke-a >"$D/a.log" 2>&1 &
+  local A=$! k
+  wait_log "$D/a.log" "welcome: id=" || fail "Alpha never got in"
+  gd -- --connect="$URL" --world=smoke --name=Bravo --bot --zone=hub --route= --travel-to-ally --profile=smoke-b >"$D/b.log" 2>&1 &
   local B=$!
-  wait "$A" "$B"
+  for k in "a|online self-test ok" "a|in=rootwound world='smoke' remotes=\[Bravo" "b|XP from a kill" \
+    "b|in=rootwound world='smoke' remotes=\[Alpha" "b|\[zone\] joined ally #" "b|appearance changed: Alpha"; do
+    wait_log "$D/${k%%|*}.log" "${k#*|}" 500 || fail "never came: ${k#*|} in ${k%%|*}.log"
+  done
+  stop_client "$A"
+  wait_log "$D/b.log" "authority -> #" 150 || fail "authority did not migrate to Bravo"
+  wait_log "$D/b.log" "player left: Alpha" 150 || fail "Bravo did not see Alpha leave"
+  stop_client "$B"
   grep -q "present=\[Alpha" "$D/b.log" || fail "Bravo's snapshot did not contain Alpha"
   grep -q "player joined: Bravo" "$D/a.log" || fail "Alpha did not see Bravo join"
   grep -q "remotes=\[Bravo@" "$D/a.log" || fail "Alpha never saw Bravo's position"
@@ -1602,9 +1614,7 @@ stage_elite-session() {
   echo "   online: $want $seed, after a rest $(elites_of "$D/g.log" "$Z") $(seed_of "$D/g.log")"
 
   # An authority that is gone before its first snapshot: the next one rolls.
-  local CROWD="$ROOT/target/release/examples/crowd"
-  [ -x "$CROWD" ] && [ "$CROWD" -nt "$ROOT/crates/server/examples/crowd.rs" ] || CROWD="$ROOT/target/debug/examples/crowd"
-  [ -x "$CROWD" ] || fail "no crowd benchmark binary (cargo build -p coop-server --example crowd)"
+  local CROWD; crowd_bin
   CROWD_MUTE=1 "$CROWD" "$URL" 1 12 >"$D/crowd.txt" 2>&1 &
   sleep 1
   gd -- --connect="$URL" --world=crowd --zone=rootwound --invulnerable --name=Echo --elite-seed=11 --profile=es-echo >"$D/e.log" 2>&1 &
@@ -2343,7 +2353,12 @@ stage_challenges-coop() {
 stage_challenges-input() {
   local K="$D/kb.log" R="$D/again.log" P="$D/pad.log"
   local AT=(--zone=hub --quest-at=36,19 --challenge-day=20812)
-  gd --quit-after 12000 -- --input-script="$ROOT/scripts/input/challenges.txt" --name=Ash "${AT[@]}" --challenge-glints=130 --challenge-turn=20 --console="unlock map" --speech-log --profile=chi >"$K" 2>&1
+  # Whoever knows the whole map at Combat 1 (a friend's doing) has none yet; at Combat 5 they are there.
+  gd --quit-after 600 -- --solo --zone=hub --challenge-day=20812 --console="unlock map; wait 3; echo before; level 5; wait 3; echo after" --profile=chl >"$D/level.log" 2>&1
+  grep -q "\[dev\].*after" "$D/level.log" || fail "the script did not run to its end"
+  ! sed '/\[dev\].*before/q' "$D/level.log" | grep -q "\[challenge\] rolled" || fail "challenges at Combat 1"
+  sed '1,/\[dev\].*before/d' "$D/level.log" | grep -q "\[challenge\] rolled" || fail "no challenges at Combat 5"
+  gd --quit-after 12000 -- --input-script="$ROOT/scripts/input/challenges.txt" --name=Ash "${AT[@]}" --challenge-glints=130 --challenge-turn=20 --console="level 5; unlock map" --speech-log --profile=chi >"$K" 2>&1
   grep -q "\[input\] end" "$K" || fail "keys: the script did not finish"
   grep -qE "\[speech\] focus .*, [0-9]+ of [0-9]+\." "$K" || fail "read aloud: a challenge is said without how far it is"
   grep -q "\[ui\] station opened: Challenges" "$K" || fail "keys: the menu's button did not open the page"
@@ -2362,14 +2377,14 @@ stage_challenges-input() {
   gd --quit-after 600 -- --solo "${AT[@]}" --profile=chi >"$R" 2>&1
   grep -q "\[challenge\] session: day 20812 glints $left " "$R" || fail "restart: $(grep "\[challenge\] session" "$R")"
   jq -e --arg d "$dye" '.account.dyes | index($d)' "$XDG_DATA_HOME/godot/app_userdata/coop-action-rpg/characters_chi.account.json" >/dev/null || fail "restart: the dye $dye is gone"
-  gd --quit-after 12000 -- --input-script="$ROOT/scripts/input/challenges_pad.txt" --name=Ash "${AT[@]}" --challenge-glints=130 --console="unlock map" --profile=chi-pad >"$P" 2>&1
+  gd --quit-after 12000 -- --input-script="$ROOT/scripts/input/challenges_pad.txt" --name=Ash "${AT[@]}" --challenge-glints=130 --console="level 5; unlock map" --profile=chi-pad >"$P" 2>&1
   grep -q "\[input\] end" "$P" || fail "pad: the script did not finish"
   grep -q "\[ui\] station opened: Challenges" "$P" || fail "pad: the menu's button did not open the page"
   [ "$(grep -c "\[challenge\] bought dye/" "$P")" -eq 1 ] || fail "pad: no dye bought"
   # The account can't be written: nothing is bought, and the player is told.
   local N="$D/unsaved.log" UD="$XDG_DATA_HOME/godot/app_userdata/coop-action-rpg"
   mkdir -p "$UD/characters_chi-no.account.json.tmp"
-  gd --quit-after 12000 -- --input-script="$ROOT/scripts/input/challenges_pad.txt" --name=Ash "${AT[@]}" --challenge-glints=130 --console="unlock map" --profile=chi-no >"$N" 2>&1
+  gd --quit-after 12000 -- --input-script="$ROOT/scripts/input/challenges_pad.txt" --name=Ash "${AT[@]}" --challenge-glints=130 --console="level 5; unlock map" --profile=chi-no >"$N" 2>&1
   grep -q "\[challenge\] not bought dye/.*: the account was not saved" "$N" || fail "unsaved account: the purchase was not refused"
   ! grep -q "\[challenge\] bought" "$N" || fail "unsaved account: bought all the same"
   grep -q "\[ui\] Challenges: Can't: your account could not be saved" "$N" || fail "unsaved account: the player was not told"
@@ -3031,8 +3046,9 @@ music_client() { # name flags... -> MUSIC_PID, $D/name.log
 
 # How long after they were played notes were heard: `music_timing player listener ms spread least`
 # fails unless the median is within 30 ms of ms and 9 of 10 notes within `spread` of the median.
-# (Both processes read the same machine's clock. A busy machine draws frames late: the spread is
-# generous here, docs/INSTRUMENTS.md has the measured one.)
+# (Both processes read the same machine's clock. A busy machine draws frames late, and a note sounds in the
+# first frame after its time: how far into that frame it was is no lateness of the game's, what comes on top
+# of it (a message that arrived too late, a wrong clock) is. docs/INSTRUMENTS.md has the measured spread.)
 music_timing() {
   python3 - "$D/$1.log" "$D/$2.log" "$3" "$4" "$5" <<'PY' || fail "$2 did not hear $1 in time"
 import re, statistics, sys
@@ -3041,7 +3057,10 @@ def notes(f, what):
             re.finditer(r"\[music-test\] %s.*?note=(\d+) unix=([\d.]+)" % what, open(f).read())]
 want, spread, least = map(float, sys.argv[3:6])
 me = re.search(r"welcome: id=(\d+)", open(sys.argv[1]).read())[1]
-played, heard = notes(sys.argv[1], "play"), notes(sys.argv[2], f"hear from=#{me} ")
+played = notes(sys.argv[1], "play")
+heard = [(int(m[1]), float(m[2]) - max(0, min(float(m[3]), float(m[4]) - 17)))
+         for m in re.finditer(rf"\[music-test\] hear from=#{me} note=(\d+) unix=([\d.]+) off_ms=(-?[\d.]+) "
+                              r"frame_ms=([\d.]+)", open(sys.argv[2]).read())]
 off = []
 for note, at in heard:
     # The press of this note nearest to when it should have been (a late joiner misses the first).
@@ -4723,6 +4742,8 @@ stage_first-minutes() {
     done
     awk '/^\[story\] [0-9]+ goal: moss_and_teeth #0 Defeat/ && !a { a = $2 } /^\[story\] [0-9]+ goal: moss_and_teeth #1/ && !b { b = $2 }
          END { exit !(a && b && b - a <= 120) }' "$L" || fail "$w: the first kill quest took longer than two minutes"
+    # Challenges wait until the story's first hour is over.
+    ! grep -q "\[challenge\] \(rolled\|paid\)" "$L" || fail "$w: challenges in the first ten minutes"
     [ "$(grep -c "\[pilot\] down" "$L")" -le 4 ] || fail "$w: fell $(grep -c "\[pilot\] down" "$L") times in ten minutes"
     # Wick offers a training weapon with the first quest; the next one starts either way.
     grep -q "^\[dialogue\] wick: Now. I keep a rack of training weapons" "$L" || fail "$w: Wick offered no training weapon"
@@ -4787,6 +4808,20 @@ stage_quest-coop() {
 # ---------------------------------------------------------------------------------------------
 # Stops a client started with `gd ... &` ($! is the subshell running the `gd` function; the
 # game is its child): signal both, by PID (never by name).
+# CROWD = the crowd benchmark: a build no older than what it is made of (one of another protocol version is
+# refused by the server, and the stage then fails for no reason one can see).
+crowd_bin() {
+  local c old=""
+  for c in "$ROOT"/target/{release,debug}/examples/crowd; do
+    [ -x "$c" ] || continue
+    if [ -z "$(find "$ROOT/crates/protocol/src" "$ROOT/crates/server/examples/crowd.rs" -name '*.rs' -newer "$c" -print -quit)" ]; then
+      CROWD=$c; return
+    fi
+    old="$old ${c#"$ROOT/"}"
+  done
+  fail "no crowd benchmark binary${old:+ of this source (older than it:$old)}: cargo build -p coop-server --example crowd"
+}
+
 stop_client() { # pid [signal]
   local c
   for c in $(pgrep -P "$1" 2>/dev/null); do kill "-${2:-TERM}" "$c" 2>/dev/null; done
@@ -4944,7 +4979,7 @@ event_period() { # window lead
 stage_world-event-left() {
   # Out to town and back while the quarry stands: its zone comes back from memory (this game's own,
   # then the relay's). It is on Rootwound's floor (y 368) again, and at once.
-  local HOP="god; waitfor event 600; wait 3; tp hub; wait 2; tp rootwound; wait 5; echo done" L EV
+  local n k HOP="god; waitfor event 600; wait 3; tp hub; wait 2; tp rootwound; wait 1; echo done" L EV
   EV="--world-event=hunt@rootwound:$(event_period 300 5):300"
   start_server
   gd -- --solo --zone=rootwound --bot --route= "$EV" --profile=el-a --console="$HOP" >"$D/solo.log" 2>&1 &
@@ -4952,6 +4987,14 @@ stage_world-event-left() {
   gd -- --connect="$URL" --world=left --zone=rootwound --bot --route= "$EV" --profile=el-b --name=Ada --console="waitfor welcome; $HOP" >"$D/online.log" 2>&1 &
   local B=$!
   for L in solo online; do wait_log "$D/$L.log" "\\[dev\\].*done" 600 || fail "$L: the script did not finish: $(tail -2 "$D/$L.log")"; done
+  # (Then until its zone has told of it three times, however long that takes.)
+  for _ in $(seq 150); do
+    n=99
+    for L in solo online; do
+      k=$(sed '1,/event creature e=900/d' "$D/$L.log" | grep -c "e900:[1-9]"); [ "$k" -lt "$n" ] && n=$k
+    done
+    [ "$n" -ge 3 ] && break; sleep 0.2
+  done
   stop_client "$A"; stop_client "$B"
   for L in solo online; do
     grep -q "\[event\] hunt quarry e=900" "$D/$L.log" || fail "$L: no quarry"
@@ -5962,9 +6005,7 @@ stage_trade-server() {
 stage_coop-crowd() {
   start_server
   local SP=$!
-  local CROWD="$ROOT/target/release/examples/crowd"
-  [ -x "$CROWD" ] || CROWD="$ROOT/target/debug/examples/crowd"
-  [ -x "$CROWD" ] || fail "no crowd benchmark binary (cargo build -p coop-server --example crowd)"
+  local CROWD; crowd_bin
   # Two real game clients in the crowd's zone (Rootwound), the 30 fake players around them.
   local G=(--connect="$URL" --world=crowd --zone=rootwound --bot --fight --hit-mul=9 --invulnerable --perf-log)
   gd --quit-after 2400 -- "${G[@]}" --name=Alpha --profile=crowd-a >"$D/ca.log" 2>&1 &

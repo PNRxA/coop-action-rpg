@@ -6,6 +6,9 @@
 
 #![allow(dead_code)]
 
+use std::collections::BTreeMap;
+use std::sync::{Mutex, PoisonError};
+
 use coop_protocol::{EquipSlot, Rarity};
 
 use super::character::Character;
@@ -716,12 +719,18 @@ fn casting(
     r: &Bonuses,
     stance: Stance,
 ) -> Volley {
-    // (The other two are only there to be worse: `the_gold_is_where_to_be`.)
-    [Glowing::Early, Glowing::Ride, Glowing::Pour]
-        .into_iter()
-        .map(|g| tended(class, p, r, stance, g).0)
-        .max_by(|a, b| a.damage.total_cmp(&b.damage))
-        .unwrap_or_default()
+    use super::magic::Tune;
+    let d = super::magic_build::tuned(class, r);
+    let tune = Tune::new(class, p, 1.0, 0.0);
+    let key = format!("{:?}", (class, stance, d, tune, p.special_pct));
+    once(key, || {
+        // (The other two are only there to be worse: `the_gold_is_where_to_be`.)
+        [Glowing::Early, Glowing::Ride, Glowing::Pour]
+            .into_iter()
+            .map(|g| tended(class, p, r, stance, g).0)
+            .max_by(|a, b| a.damage.total_cmp(&b.damage))
+            .unwrap_or_default()
+    })
 }
 
 fn tended(
@@ -995,10 +1004,33 @@ fn shooting(
     r: &Bonuses,
     stance: Stance,
 ) -> Volley {
-    all_ways()
-        .map(|(s, w)| habit(class, p, r, stance, s, w))
-        .max_by(|a, b| a.damage.total_cmp(&b.damage))
-        .unwrap_or_default()
+    use super::ranged::Tune;
+    // (All that [`habit`] looks at: most relics change none of it.)
+    let d = super::ranged_build::tuned(class, r);
+    let hand = (p.weapon.finisher_pct, p.special_pct);
+    let key = format!(
+        "{:?}",
+        (class, stance, d, Tune::new(class, p, 1.0, 0.0), hand)
+    );
+    once(key, || {
+        all_ways()
+            .map(|(s, w)| habit(class, p, r, stance, s, w))
+            .max_by(|a, b| a.damage.total_cmp(&b.damage))
+            .unwrap_or_default()
+    })
+}
+
+/// What two minutes of shooting or casting came to, kept by everything it depends on (`key`): choosing
+/// relics asks for the same ones hundreds of times.
+fn once(key: String, play: impl FnOnce() -> Volley) -> Volley {
+    static KEPT: Mutex<BTreeMap<String, Volley>> = Mutex::new(BTreeMap::new());
+    let kept = || KEPT.lock().unwrap_or_else(PoisonError::into_inner);
+    if let Some(v) = kept().get(&key) {
+        return *v;
+    }
+    let v = play();
+    kept().insert(key, v);
+    v
 }
 
 fn habit(

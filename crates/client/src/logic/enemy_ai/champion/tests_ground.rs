@@ -132,7 +132,7 @@ impl Fight {
 }
 
 /// What the opponent does all the while.
-#[derive(Debug, Clone, Copy)]
+#[derive(Debug, Clone, Copy, PartialEq)]
 enum Way {
     Stands,
     Hops,
@@ -173,8 +173,9 @@ fn nobody_has_a_spot_none_of_them_answers() {
         for (i, (x, y)) in SPOTS.into_iter().enumerate() {
             let at = V2::new(x, y);
             let way = [Way::Stands, Way::Hops, Way::Paces][i % 3];
-            for way in [way, Way::Stands] {
-                bad.extend(meets(d, cellar(), home(d), at, way, 60.0));
+            bad.extend(meets(d, cellar(), home(d), at, way, 60.0));
+            if way != Way::Stands {
+                bad.extend(meets(d, cellar(), home(d), at, Way::Stands, 60.0));
             }
         }
     }

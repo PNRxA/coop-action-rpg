@@ -41,6 +41,18 @@ impl Game {
         })
     }
 
+    /// Whether we are close to a mini-boss that sleeps: one blow from a fight.
+    pub(super) fn mini_sleeps_near(s: &Session) -> bool {
+        let me = s.player.bind().feet();
+        s.enemies.values().any(|e| {
+            let e = e.bind();
+            let b = e.brain();
+            let d = me - b.home;
+            let asleep = champion::is(b) && b.alive() && !champion::engaged(b);
+            asleep && d.x.abs() < 130.0 && d.y.abs() < 80.0
+        })
+    }
+
     /// Whether mini-boss `eid` lives so near the zone's bottom edge, where the camera stops, that a bar
     /// at the foot of the screen would lie over the fight.
     fn fights_low(s: &Session, eid: EntityId) -> bool {

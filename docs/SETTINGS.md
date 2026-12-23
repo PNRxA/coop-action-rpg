@@ -238,9 +238,14 @@ fixed unless the last list says otherwise.
 10. Messages went after 2.5 to 5 s whatever their length.
 11. Nothing was spoken, and many buttons had no name; the comfort options were spread over four tabs.
 
-Still open: the quick bar can hide floor spikes at 150 %; the map's marks and names
-do not grow with the UI scale when many zones are known; an invitation to
-trade waits 20 s whatever *Messages stay* says (the one who asks gives up then).
+Since then: over 100 % UI scale the view goes that much further down as the quick bar grows (19 px at 150 %,
+`feel::room_for_bar`), so the lowest floor of a zone and its spikes stand above the bar; with many zones known
+the names on the map with room beside them take larger letters (`world_map::grow_names`: about half of them with every zone known), and
+none covers more of a zone than before; an
+invitation to trade waits 20 s times *Messages stay* or *Time to react*, whichever is more, and the one who
+asked waits for it.
+
+Still open: the map's marks do not grow, and in its crowded corners names stay small.
 
 ## What could not be checked here
 

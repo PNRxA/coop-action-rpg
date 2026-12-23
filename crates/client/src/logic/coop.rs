@@ -789,7 +789,10 @@ mod tests {
                     }
                 }
             }
-            new.expire(f64::from(now), 4.0);
+            // (Once a frame, as the game does.)
+            if t % 16 == 0 {
+                new.expire(f64::from(now), 4.0);
+            }
         }
         let of = |s: &BTreeMap<HitKey, u32>, p| s.keys().filter(|k| k.0 == p).count();
         let secs = (ms / 1000) as usize;

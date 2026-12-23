@@ -360,6 +360,8 @@ struct Tag {
     zone: String,
     text: String,
     rect: Rect2,
+    /// Size of its letters (`theme::map_type`).
+    size: u8,
 }
 
 /// Places the zone names: on their plate if possible, never on each other, off the marks, and
@@ -410,6 +412,7 @@ fn place_names(
                             zone: id.clone(),
                             text: text.clone(),
                             rect,
+                            size: 0,
                         };
                         best = Some((cost, tag));
                     }
@@ -444,6 +447,7 @@ fn place_names(
                     zone: id.clone(),
                     text,
                     rect,
+                    size: 0,
                 })
         });
         out.extend(tag);
@@ -463,6 +467,62 @@ fn names_hold(tags: &[Tag], zones: &[(String, String, Rect2)]) -> bool {
                 }
             })
         })
+}
+
+/// Where all names are too many for larger letters: each one, the most important first, in the
+/// largest letters it has room for beside the others where it stands. `size`: of a text in letters of
+/// size `n`.
+fn grow_names(
+    tags: &mut [Tag],
+    zones: &[(String, String, Rect2)],
+    marks: &[Rect2],
+    area: Rect2,
+    most: u8,
+    size: &dyn Fn(&str, u8) -> Vector2,
+) {
+    for i in 0..tags.len() {
+        let Some((id, name, plate)) = zones.iter().find(|z| z.0 == tags[i].zone) else {
+            continue;
+        };
+        let covered = |r: Rect2| marks.iter().map(|m| overlap(r, *m)).sum::<f32>();
+        let before = covered(tags[i].rect);
+        // (Its own plate and the others': no more of any is hidden than there was, or a sliver.)
+        let hides = |r: Rect2, p: Rect2| overlap(r, p) / (p.size.x * p.size.y);
+        let was: Vec<f32> = zones
+            .iter()
+            .map(|z| hides(tags[i].rect, z.2).max(if z.0 == *id { MAX_HIDDEN } else { 0.05 }))
+            .collect();
+        let fits = |r: Rect2| {
+            within(r, area)
+                && touches(r, *plate)
+                && tags
+                    .iter()
+                    .enumerate()
+                    .all(|(k, t)| k == i || overlap(r, t.rect) == 0.0)
+                && covered(r) <= before
+                && zones.iter().zip(&was).all(|(z, was)| hides(r, z.2) <= *was)
+        };
+        let old = tags[i].rect.center();
+        let found = (1..=most).rev().find_map(|n| {
+            let forms = [Some(name.clone()), two_lines(name)];
+            forms.into_iter().flatten().find_map(|text| {
+                let s = size(&text, n);
+                let at = |dx: i32, dy: i32| {
+                    let off = Vector2::new(dx as f32 * 2.0, dy as f32 * 2.0);
+                    Rect2::new((old - s / 2.0).round() + off, s)
+                };
+                (-6i32..=6)
+                    .flat_map(|dy| (-12i32..=12).map(move |dx| (dx, dy)))
+                    .filter(|(dx, dy)| fits(at(*dx, *dy)))
+                    .min_by_key(|(dx, dy)| dx.abs() + dy.abs() * 2)
+                    .map(|(dx, dy)| (at(dx, dy), text, n))
+            })
+        });
+        if let Some((rect, text, n)) = found {
+            let t = &mut tags[i];
+            (t.rect, t.text, t.size) = (rect, text, n);
+        }
+    }
 }
 
 /// The order to place names in: the zone we are in, then the smallest plates (they have the
@@ -637,7 +697,8 @@ fn draw_plate(parent: &mut Gd<Control>, z: &ZoneDef, r: Rect2, here: bool) {
 }
 
 /// The strip of a zone name.
-fn draw_tag(parent: &mut Gd<Control>, t: &Tag, here: bool, size: u8) {
+fn draw_tag(parent: &mut Gd<Control>, t: &Tag, here: bool) {
+    let size = t.size;
     let c = if here {
         theme::COL_ACCENT
     } else {
@@ -958,22 +1019,31 @@ pub fn build_in(
         .map(|z| (z.id.clone(), z.name.clone(), chart.plate(z)))
         .collect();
     by_need(&mut order, current);
-    // The largest letters with which every name still finds its place by its zone.
-    let mut names_at = theme::map_size();
-    let tags = loop {
-        let ty = Type::name(names_at);
-        let tags = place_names(&order, &taken, area, &|t| ty.tag(t));
-        if names_at == 0 || names_hold(&tags, &order) {
+    // The largest letters with which every name still finds its place by its zone; then whichever
+    // names have the room larger ones.
+    let most = theme::map_size();
+    let types: Vec<Type> = (0..=most).map(Type::name).collect();
+    let mut all = most;
+    let mut tags = loop {
+        let mut tags = place_names(&order, &taken, area, &|t| types[usize::from(all)].tag(t));
+        if all == 0 || names_hold(&tags, &order) {
+            tags.iter_mut().for_each(|t| t.size = all);
             break tags;
         }
-        names_at -= 1;
+        all -= 1;
     };
+    if all < most {
+        // (One step at most: names of three sizes make a restless chart.)
+        let most = all + 1;
+        let size = |t: &str, n: u8| types[usize::from(n)].tag(t);
+        grow_names(&mut tags, &order, &taken, area, most, &size);
+    }
     let mut names = holder("Names");
     for t in &tags {
         if let Some(z) = order.iter().find(|z| z.0 == t.zone) {
             draw_leader(&mut sheet, t.rect, z.2);
         }
-        draw_tag(&mut names, t, t.zone == current, names_at);
+        draw_tag(&mut names, t, t.zone == current);
     }
     sheet.add_child(&names);
     sheet.add_child(&marks);
@@ -1295,6 +1365,34 @@ mod tests {
                     assert!(hidden < 0.5, "{t:?} hides {hidden:.2} of {id} {plate:?}");
                 }
             }
+        }
+    }
+
+    /// Larger letters where not all names have the room: many still get them, none is lost, and
+    /// they keep to their zones and off each other.
+    #[test]
+    fn names_with_room_grow() {
+        let w = levels();
+        for (area, least) in [(AREA, 12), (PARTY_AREA, 3)] {
+            let chart = Chart::new(&w, area);
+            let mut zones: Vec<_> = w
+                .zones
+                .values()
+                .map(|z| (z.id.clone(), z.name.clone(), chart.plate(z)))
+                .collect();
+            by_need(&mut zones, "hub");
+            let mut tags = place_names(&zones, &[], area, &size);
+            let n = tags.len();
+            let held = names_hold(&tags, &zones);
+            let larger = |t: &str, n: u8| size(t) * (1.0 + 0.25 * f32::from(n));
+            grow_names(&mut tags, &zones, &[], area, 2, &larger);
+            assert_eq!(tags.len(), n);
+            assert_eq!(names_hold(&tags, &zones), held);
+            for (i, a) in tags.iter().enumerate() {
+                assert!(tags[..i].iter().all(|b| overlap(a.rect, b.rect) == 0.0));
+            }
+            let grown = tags.iter().filter(|t| t.size > 0).count();
+            assert!(grown >= least, "only {grown} of {n} names grew");
         }
     }
 

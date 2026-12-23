@@ -46,6 +46,7 @@ fight bot, respawning foes) and `combat-elite`; `ranged-storm` (the same fight w
 `sounding` (a dive measured from fathom ~5 on, with a voted modifier); `zone-hop` (the exit
 tour through all 54 links); `net-crowd30` (one game client among 30 relayed players, the
 `crowd` example); `net-coop8` (eight real clients fighting: the authority P1 and a viewer P8);
+`combat-magic`, `town-band` and `boss5-party` ([With everything on](#with-everything-on));
 `w-*` are the windowed variants. Each run prints one `[perf-summary] {json}` line and writes
 `summary.json` (frame time avg/p50/p95/p99/max, per-system ms, allocations, draw calls,
 nodes, orphans, lights, remotes, texture / static / RSS memory, net KB/s, startup ms, and the
@@ -231,6 +232,25 @@ reused, and friends who don't whirl a sling cost nothing. The doll sheets grew b
 288x1584, the aiming rows): the local player's first look takes 12-16 -> 17-19 ms, a friend's look on the
 main thread 1.3 -> 1.2 ms at the median (p95 3.9 -> 6.3), and each distinct look on screen
 0.6 MB more video memory plus its copy.
+
+### With everything on
+
+After the market, challenges, instruments, access options, magic and mini-bosses (release build, headless, one run each on a quiet 4-core machine;
+all 77 budgets held, the new scenes have their own since):
+
+| | tick avg / p99 ms | frame avg / worst ms | allocs / frame p50 | nodes | RSS MB |
+|---|---|---|---|---|---|
+| hub idle | 0.20 / 0.38 | 0.45 / 1.5 | 37 | 373 | 176 |
+| 30 dressed players arrive | 0.45 / 3.7 | 0.77 / 24 | 102 | 841 | 351 |
+| combat, a blade | 0.64 / 1.1 | 0.96 / 6.3 | 48 | 657 | 190 |
+| `combat-magic`: the same with a censer | 0.61 / 1.1 | 0.93 / 6.5 | 70 | 675 | 200 |
+| `ranged-storm` (96 shots) | 0.78 / 2.0 | 1.25 / 8.7 | 75 | 761 | 198 |
+| `town-band`: 30 puppets, five players making music | 0.35 / 1.2 | real time | 1 | 996 | 358 |
+| `boss5-party`: a blade and three focuses at the Counterpoise | 0.31 / 1.4 | real time | 0 | 503 | 250 |
+
+A zone now takes 21 ms to build at the median and 59 at worst (10 and 26 in the first table; 13 of them are its tiles, the worst are foes seen for the first time), and the engine 25 to 80 ms after it: more art
+and more things in every zone. It happens under the fade to black and is within its budget (60 / 200), but it is the
+next thing to look at.
 
 ## Debug overlay
 

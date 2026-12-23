@@ -12,7 +12,7 @@ any time, with no lobby and no player cap.
 - Instanced loot, fourteen weapon classes (three shoot, three cast), abilities, relics and status effects.
 - A hub town with a merchant, forge, shared stash, daily bounties and a compendium.
 - Fifteen NPCs with dialogue, a 37-quest story in six acts, side quests, a quest log and a skippable tutorial.
-- Forty zones across six biomes, five bosses, waypoints, secrets, gusts, updrafts, tides and places where weight comes loose.
+- Forty zones across six biomes, five bosses, 31 [mini-bosses](docs/MINIBOSSES.md) and rare foes, waypoints, secrets, gusts, updrafts, tides and places where weight comes loose.
 - The Sounding: a weekly-seeded endgame dive through remixed rooms with voted modifiers, solo or with friends.
 - Lantern Trials: short co-op challenge rooms (carry a lantern, paired plates, tethered foes) with ranks, a weekly featured trial and a seal shop ([docs/TRIALS.md](docs/TRIALS.md)).
 - Drop-in co-op through a small server that keeps your world while nobody is online: shared combat, revives, trading, a player market and a shared chest, emotes and chat.

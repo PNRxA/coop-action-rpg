@@ -47,7 +47,9 @@
     "parry_window": 0.1,
     "parry_damage_mul": 1.5,
     "heavy_damage_mul": 2.2,
-    "heavy_knock_mul": 1.7
+    "heavy_knock_mul": 1.7,
+    "clear_harm_pct": 75,
+    "clear_knock_pct": 130
   },
   "coop": {
     "hp_per_player": 0.6,

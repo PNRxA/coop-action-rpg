@@ -2069,7 +2069,41 @@ mod tests {
     }
 
     #[test]
-    fn no_single_change_of_any_layout_loses_a_required_action() {
+    fn no_single_change_of_the_standard_layout_loses_a_required_action() {
+        changes_of(Layout::Standard);
+    }
+
+    #[test]
+    fn no_single_change_of_the_left_hand_loses_a_required_action() {
+        changes_of(Layout::LeftHand);
+    }
+
+    #[test]
+    fn no_single_change_of_the_right_hand_loses_a_required_action() {
+        changes_of(Layout::RightHand);
+    }
+
+    #[test]
+    fn no_single_change_of_the_left_pad_loses_a_required_action() {
+        changes_of(Layout::LeftPad);
+    }
+
+    #[test]
+    fn no_single_change_of_the_right_pad_loses_a_required_action() {
+        changes_of(Layout::RightPad);
+    }
+
+    /// Every action of layout `l` reset, cleared and given every input any layout uses, in every slot.
+    /// (A test for each layout: they run side by side.)
+    fn changes_of(l: Layout) {
+        // (Fails to compile with another layout, which wants a test of its own.)
+        match l {
+            Layout::Standard
+            | Layout::LeftHand
+            | Layout::RightHand
+            | Layout::LeftPad
+            | Layout::RightPad => {}
+        }
         let mut inputs: Vec<Bind> = Vec::new();
         for l in Layout::ALL {
             let mut b = Bindings::default();
@@ -2080,36 +2114,44 @@ mod tests {
         }
         inputs.sort();
         inputs.dedup();
-        for l in Layout::ALL {
-            let mut start = Bindings::default();
-            l.apply(&mut start);
-            assert_all_reachable(&start, l.label());
-            for d in ACTIONS {
-                let what = |did: &str| format!("{l:?}: {did} {}", d.id);
-                let mut b = start.clone();
-                b.reset_action(d.id);
-                assert_all_reachable(&b, &what("reset"));
-                assert_eq!(Bindings::from_json(&b.to_json()), b, "{}", what("reset"));
-                for dev in [Device::Keyboard, Device::Gamepad] {
-                    for slot in 0..dev.slots() {
+        let mut start = Bindings::default();
+        l.apply(&mut start);
+        assert_all_reachable(&start, l.label());
+        for d in ACTIONS {
+            let what = |did: &str| format!("{l:?}: {did} {}", d.id);
+            let mut reset = start.clone();
+            reset.reset_action(d.id);
+            assert_all_reachable(&reset, &what("reset"));
+            assert_eq!(
+                Bindings::from_json(&reset.to_json()),
+                reset,
+                "{}",
+                what("reset")
+            );
+            for dev in [Device::Keyboard, Device::Gamepad] {
+                for slot in 0..dev.slots() {
+                    let mut b = start.clone();
+                    if b.clear(d.id, dev, slot).is_err() {
+                        assert_eq!(b, start);
+                    }
+                    assert_all_reachable(&b, &what("clear"));
+                    for i in inputs.iter().filter(|i| i.device() == dev) {
                         let mut b = start.clone();
-                        if b.clear(d.id, dev, slot).is_err() {
+                        if b.assign(d.id, slot, *i).is_err() {
+                            // (As it was: looked at above.)
                             assert_eq!(b, start);
-                        }
-                        assert_all_reachable(&b, &what("clear"));
-                        for i in inputs.iter().filter(|i| i.device() == dev) {
-                            let mut b = start.clone();
-                            if b.assign(d.id, slot, *i).is_err() {
-                                assert_eq!(b, start);
-                            }
+                        } else {
                             let what = what(&format!("{} for", i.label()));
                             assert_all_reachable(&b, &what);
                             if slot == 0 {
                                 assert_eq!(Bindings::from_json(&b.to_json()), b, "{what}");
                             }
-                            // And back.
-                            b.reset_action(d.id);
-                            assert_all_reachable(&b, &format!("{what}, reset"));
+                        }
+                        // And back.
+                        b.reset_action(d.id);
+                        if b != reset {
+                            let what = what(&format!("{} for, reset", i.label()));
+                            assert_all_reachable(&b, &what);
                         }
                     }
                 }

@@ -721,6 +721,9 @@ impl Game {
             .collect();
         let world = Self::econ_world(s);
         self.challenges_page_opens(s);
+        if screen == Screen::Challenges {
+            self.challenges_page_seen();
+        }
         if screen.is_market() {
             self.market_opened(s, screen);
         }

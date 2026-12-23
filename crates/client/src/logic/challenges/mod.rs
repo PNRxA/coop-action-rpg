@@ -34,8 +34,17 @@ pub use pool::Known;
 pub const SLOTS: usize = 3;
 /// They open once this many zones with foes are known (and not far above the character).
 pub const OPENS_AT_ZONES: usize = 3;
+/// ... and the character has seen something of the game: its first hour belongs to the story. (One
+/// who has sets already, from before this rule, goes on with them: [`may_open`].)
+pub const OPENS_AT_COMBAT: u16 = 5;
 /// What the page says before that.
-pub const NOT_OPEN: &str = "Challenges open once you know three places with foes.";
+pub const NOT_OPEN: &str = "Challenges open at Combat 5, once you know three places with foes.";
+/// Whether sets may be rolled for a character of this Combat level: at [`OPENS_AT_COMBAT`], and for
+/// whoever has had some.
+pub fn may_open(c: &CharChallenges, combat: u16) -> bool {
+    combat >= OPENS_AT_COMBAT || !c.daily.is_empty() || !c.weekly.is_empty()
+}
+
 /// Said wherever the bonus is explained: company helps, nobody needs it.
 pub const FRIENDS_TEXT: &str = "Every challenge can be done alone. Do at least half of one with a friend in your zone for half as many glints again.";
 
