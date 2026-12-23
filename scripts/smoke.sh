@@ -1809,24 +1809,24 @@ named_run() { # name "patterns, one a line" [flags...] -> plays until every patt
 }
 
 stage_named() {
-  local pids=() p bad=0 Z=(--bot --fight --kit-bot --kindle-full --learn-all --bar=cinder_bolt)
+  local pids=() p bad=0 Z=(--bot --route= --fight --kit-bot --kindle-full --learn-all --bar=cinder_bolt)
   local P=(--pilot --pilot-level=8 --pilot-seed=3 --pilot-sweep=3000)
   named_run blade $'\\[named\\] the shade slashes\n\\[named\\] dash again\n\\[named\\] hit e=[0-9]* dash' \
     "${P[@]}" --zone=rootwound --wear=1701,1727,1728,1729:10 & pids+=($!)
   named_run hammer $'\\[named\\] Cellar Door\n\\[named\\] Night Door shell\n\\[named\\] hit e=.* echo' \
     "${P[@]}" --zone=rootwound --wear=1703,1722,1717,1715:10 & pids+=($!)
   named_run bow $'\\[named\\] Homesick\n\\[ability\\] hit e=[0-9]* by Homesick' \
-    --bot --fight --zone=rootwound --wear=1709,1724,1725,1726:10 & pids+=($!)
+    --bot --route= --fight --zone=rootwound --wear=1709,1724,1725,1726:10 & pids+=($!)
   named_run dagger $'\\[named\\] small print\n+limned\n\\[named\\] Call and Answer' \
     "${Z[@]}" --zone=rootwound --wear=1705,1721,1722,1723:10 & pids+=($!)
   for p in "${pids[@]}"; do wait "$p" || bad=1; done
   pids=()
   named_run staff $'\\[named\\] Kind Regards\n\\[named\\] a light for us' \
-    --bot --fight --zone=rootwound --wear=1707,1718,1719,1720:10 --hurt-self=3 & pids+=($!)
+    --bot --route= --fight --zone=rootwound --wear=1707,1718,1719,1720:10 --hurt-self=3 & pids+=($!)
   named_run axe $'\\[named\\] Round Trip\n\\[ability\\] hit e=[0-9]* by Round Trip' \
-    --bot --fight --zone=rootwound --wear=1706:10 & pids+=($!)
-  named_run sling 'by Knock-On Effect' --bot --fight --zone=rootwound --wear=1711:10 & pids+=($!)
-  named_run spindle 'knots handed down' --bot --fight --zone=rootwound --wear=1713:10 & pids+=($!)
+    --bot --route= --fight --zone=rootwound --wear=1706:10 & pids+=($!)
+  named_run sling 'by Knock-On Effect' --bot --route= --fight --zone=rootwound --wear=1711:10 & pids+=($!)
+  named_run spindle 'knots handed down' --bot --route= --fight --zone=rootwound --wear=1713:10 & pids+=($!)
   for p in "${pids[@]}"; do wait "$p" || bad=1; done
   # A source: the Snuffer brings its blanket, once the count says so.
   local S=(--solo --zone=glimmer_hall --profile=named-src)
@@ -1846,7 +1846,7 @@ stage_named() {
 
 stage_named-coop() {
   start_server
-  local C=(--connect="$URL" --world=named --zone=rootwound --bot --fight --respawn=6)
+  local C=(--connect="$URL" --world=named --zone=rootwound --bot --route= --fight --respawn=6)
   # Alpha keeps the door, Bravo is the one who gets hit (and gets tired of it slowly).
   gd --quit-after 200000 -- "${C[@]}" --name=Alpha --wear=1703,1715,1716,1717:20 --invulnerable --profile=named-a >"$D/a.log" 2>&1 &
   local A=$!
