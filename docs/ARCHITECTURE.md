@@ -17,7 +17,7 @@
 | --- | --- | --- |
 | `coop-protocol` | lib | Message enums, ids, `Appearance`, items/stats, postcard codec, `PROTOCOL_VERSION` |
 | `coop-server` | lib + bin | tokio + tokio-tungstenite relay; `serve(listener, shutdown)` is reusable in tests, `serve_entrances` in the game. What only the binary needs (`clap`, `tracing-subscriber`) is behind the default feature `cli` |
-| `coop-client` | cdylib + rlib | gdext extension. `logic/` and `net.rs` are engine-free and unit-tested; `nodes/` are thin Godot classes |
+| `coop-client` | cdylib + rlib | gdext extension. `logic/`, `net.rs`, `host.rs` and `tunnel.rs` are engine-free and unit-tested; `nodes/` are thin Godot classes |
 
 ## Transport and encoding
 
@@ -60,6 +60,28 @@ on the same worlds; every other `serve_*` is this with one. An `Entrance` has ru
   `remove(id)` says `Rejected(Removed)` (in the session, so with a tag), closes, and refuses that key until the
   server ends. `allow_dev(true)` passes on `GameEvent::Dev` of guests, which is dropped otherwise.
 - On `shutdown` a guest who doesn't read has a second to hear the goodbye, others 4; then the worlds are written.
+
+#### Hosting online and joining with a code, in the client
+
+What it is for and how it looks to players: [HOST_ONLINE.md](HOST_ONLINE.md).
+
+| Where | |
+| --- | --- |
+| `host.rs` | `Hosted`: our server on a thread of its own with both entrances, the world's random code (`hosted.json` in the folder; if the file is lost, the world in the folder is taken) |
+| `tunnel.rs` | The only file that names Lilypad: `Tunnels` (one per program), `Hosting`, `Joining`, and the `Doorkeeper`, which the guest entrance asks for `way` and `who` |
+| `logic/online.rs` | Address lookup, reading a code, `Target` (own world, address, code), and the words for every state |
+| `net.rs` | `NetClient::connect_by_code`: `WhichWorld`, then the `Hello` for that world on the same connection. It also pings once a second, so that a silent host is told from a quiet world (`unheard`) |
+| `nodes/game/online.rs`, `joining.rs` | When what starts and ends |
+
+- **Starting**: folder and entrances (off the main thread) → the host's own join → with its `Welcome`, the tunnel. So the
+  host is in before anybody can have a code.
+- **Ending**: the character is saved, the host's own connection closed, the server stopped, then the tunnel dropped, on a
+  closing thread; hosting again waits for it. Quitting waits for the same with limits (`QUIT_SERVER`, `quit_tunnels`).
+- **A lost connection**: the tunnel has up to 2 s to say why (`online::verdict`): removed, closed, or only lost, where a
+  Reconnect takes the same tunnel again. After the end of the tunnel it is *Join again*, from the start.
+- **Without a host key nothing is said**: `Joining::way_in` gives the address only together with the binding.
+- **Logs**: a code or a tunnel's address is in no log. `Target` prints without them, a feed line with a code goes through
+  `Hud::private_message`, and the reasons `net.rs` gives name "the friend's game".
 
 ### Two delivery classes on one socket
 

@@ -52,6 +52,10 @@ that).
 | `--customise` | Open the character creator. |
 | `--profile=alt` | Separate saves and settings (`characters_alt/`, `settings_alt.json`). |
 | `--zone=glimmer_hall` | Start in a given zone. |
+| `--host-online` | Host our world for friends at once ([HOST_ONLINE.md](HOST_ONLINE.md)). Needs a Lilypad server, see [below](#hosting-online-on-one-computer). |
+| `--join-code=CODE` | Join a friend's world at once. (`--world=CODE` names the world if the server has many.) |
+| `--join-code-file=PATH` | The same with the code in this file, as soon as it is there (two minutes at most). |
+| `--host-code-file=PATH` | With `--host-online`: writes the code there, and every new one. The code is never logged, so this is how tests hand it on. |
 | `--no-access-step` | A fresh profile goes straight to the title, without the accessibility step ([SETTINGS.md](SETTINGS.md#access)). Give it to every script that starts at the title; `scripts/smoke.sh` does. |
 
 ### Bots and self-tests
@@ -118,6 +122,21 @@ that).
 | `--soak-hop=SECS` | With `--monkey`: every SECS travel to the next zone of a fixed tour, every other time in a new outfit (`scripts/soak.sh`). |
 | `--perf-harness=NAME` `--perf-warmup=N` `--perf-frames=N` `--perf-out=FILE` `--perf-quit` | Perf harness: per-system timing on, after N warm-up frames record N frames, print `[perf-summary] {json}` ([PERFORMANCE.md](PERFORMANCE.md)). |
 | `--perf-overlay` (or F3 in game) `--perf-soak=SECS` `--perf-shot=FILE` | The debug overlay; `[perf-soak]` memory / node lines every SECS; a screenshot when the harness finishes. |
+
+### Hosting online on one computer
+
+Builds made at home know no Lilypad server, and tests must never ask a real one. Start one here:
+
+```sh
+cargo run -p coop-client --example lily_server -- /tmp/lily &      # writes its address to /tmp/lily/address
+export LILYPAD_SERVER=$(cat /tmp/lily/address)
+godot --path godot -- --profile=ada --name=Ada --host-online --host-code-file=/tmp/lily/code &
+godot --path godot -- --profile=bryn --name=Bryn --join-code-file=/tmp/lily/code
+```
+
+In play the console command `online` ([DEVTOOLS.md](DEVTOOLS.md)) says how it stands. `crates/client/tests/online.rs` has the Rust
+tests: our server, real tunnels and the game's client over such a server in the test's process. Don't reload the extension
+in the editor while hosting: Lilypad keeps it loaded until the process ends.
 
 ### Test hooks
 
