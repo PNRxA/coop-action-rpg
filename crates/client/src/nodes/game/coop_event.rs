@@ -658,6 +658,8 @@ impl Game {
         {
             None
         } else if super::ui_tour::fake(|f| f.event) {
+            // (Laid out every tick, as a real one is.)
+            Self::wev_layout_tracker(s);
             return;
         } else {
             tkey

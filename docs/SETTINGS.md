@@ -157,7 +157,7 @@ but those of the stage `first-launch`.
 | Option | Values | Notes |
 | --- | --- | --- |
 | Calm picture (`calm`) | Off / On | Shake, hit-stop and hit flashes 0, no light pops, no ambient motes, lamp flicker, water ripple, drifting fog or title motes, the far backdrop only. Everything that blinks or pulses is steady: low-health edge, charge and status tints, the hurt character (half see-through instead of blinking), aim lines, wards, gust streaks, level-up lines, tethers. Slash arcs, hit stars and deaths are pale. Whatever a blink said is still said: by a tint, a line, a word. |
-| Limit flashing (`flash_limit`) | Off / On | Hit flashes, light pops and large bursts ask `logic/flash.rs`: two bursts in any second over the view, what lights up within 50 ms is one. Later ones keep 12 % of their strength (bursts of abilities 35 %, so that their reach shows). |
+| Limit flashing (`flash_limit`) | Off / On | Hit flashes, light pops and large bursts ask `logic/flash.rs`: two bursts in any second over the view, what lights up within 50 ms is one. Later ones keep 12 % of their strength (bursts of abilities and foes' blasts 35 %, so that their reach shows; an area that stays comes up to full strength in 0.6 s). |
 | Flashes at 0 %, Screen shake at 0 % | | The same steady marks as the calm picture for all that blinks, and for all that shivers. |
 | Outlines (`outline_me`, `outline_foes`, `outline_hazards`) | Off / six colours | One pixel of colour and a dark one around it (`nodes/outline.rs`, the rim shader); two of colour with high contrast. Foes: also bosses, summons, their shots and blasts, the edge of a beam. Hazards: spikes, thorns, steam vents and their steam. During a wind-up or a stun the red or gold rim takes the outline's place. Other players and townspeople get none. |
 | Dim the background (`dim_background`) | 0 / 25 / 50 / 75 % | Backdrop, fog, light shafts and back walls; nothing one can stand on, meet or pick up. |
@@ -167,6 +167,9 @@ but those of the stage `first-launch`.
 
 High contrast reaches the world too: outlines that are off are white (you), orange (foes) and magenta
 (hazards), the background is dimmed by at least 50 %, water is brighter, banners get a dark band.
+
+Elites keep their health bar up with their kind in a word over it (`Shielded`) while high contrast,
+blue / orange status colours or an outline for foes is on; else the bar shows after a hit, without a word.
 
 **Flashes, measured** (`scripts/flash_check.py`, after WCAG 2.3.1: at most 3 a second over a quarter
 of any 341x256 window; 45 to 65 s of a fight bot that casts all it has, alone, 30 fps). The 10 %
