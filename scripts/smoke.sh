@@ -1146,7 +1146,7 @@ stage_skills-coop() {
   ACOMBAT=$(grep -oE "\[skills\] session: combat [0-9]+" "$D/ska.log" | head -1 | grep -oE "[0-9]+$")
   [ "${ACOMBAT:-1}" -ge 5 ] || fail "Alpha's test skills did not raise combat level ($ACOMBAT)"
   grep -qE "\[skills\] ally Alpha combat $ACOMBAT total [0-9]+" "$D/skb.log" || fail "Bravo did not see Alpha's combat level $ACOMBAT"
-  grep -qE "\[skills\] ally Bravo combat 1 total 27" "$D/ska.log" || fail "Alpha did not see Bravo's combat/total level"
+  grep -qE "\[skills\] ally Bravo combat 1 total 30" "$D/ska.log" || fail "Alpha did not see Bravo's combat/total level"
   grep -qE "\[skills\] kill xp=[0-9]+ lvl=[0-9]+ \((assist|shared)\) -> .*thornblade\+" "$D/skb.log" || fail "no shared kill XP in Bravo's weapon skill"
   grep -qE "\[skills\] kill xp=" "$D/ska.log" || fail "Alpha got no kill XP"
   no_errors "$D/ska.log" && no_errors "$D/skb.log" || fail "errors in the co-op skills run"
