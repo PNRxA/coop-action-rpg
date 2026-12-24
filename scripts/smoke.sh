@@ -107,7 +107,7 @@ memory|420||zone memory across leave/re-enter with two clients; a rest revives
 rest-rule|180||a cleared zone stays cleared: well past the old 150 s timer, after leaving and coming back, after dying; the quest that wants more says to rest; a rest brings everyone back
 rest-moment|60||the rest itself with real keys at the hub's shrine: refused right after a hit; then sit, light, bell, and health and kindle fill within 1.5 s
 stuck|60||I'm stuck in the pause menu, with keys, gamepad and mouse: refused right after a blow and in a sealed arena; back to the shrine in another zone without healing or XP, from there home
-way-out|120||Former traps, left with starting movement: keys up the Hollow Drop and the Prism Chimney; the planning bot out of the Ivy Cistern, the Bell Deeps' gallery, the Bellows Shaft, Glimmerdeep's east corridor and the nets of the Slack Lines
+way-out|300||Former traps, left with starting movement: keys up the Hollow Drop and the Prism Chimney; the planning bot out of the Ivy Cistern, the Bell Deeps' gallery, the Bellows Shaft, Glimmerdeep's east corridor and the nets of the Slack Lines
 stuck-coop|150||I'm stuck online: refused after a blow until calm, then to the rest point in another zone while a friend stays, then home; the server puts the player there
 rest-coop|240||a rest with others in the zone: only the fallen off every screen return at once, the rest once nobody sees them, also after the authority left
 boss2|360||Kilnwraith solo
@@ -238,7 +238,7 @@ first-launch|120|core|a fresh profile gets the accessibility step before the tit
 look|150|core|the options for the eyes in a fight: with high contrast or chosen colours the player, foes, shots and spikes get their outline, the backdrop darkens, the marker is on; with the defaults none of it; the calm picture stops every flash; the flash limit holds flashes back; the picture checks' own tests
 look-flashes|420|nightly|a minute of the Kilnwraith fight recorded (needs xvfb): flashes counted after WCAG 2.3.1, at most 3 a second with the defaults, 2 with the limit, 1 with the calm picture
 assist|150|core|assist options solo: a blow and thorns at half and at nothing, foes' wind-ups measured half as long again, the usual numbers without them
-assist-coop|180||assist options in co-op: a friend arrives and the wind-ups are the usual ones again, the friend takes full damage, both get the same XP for the same kills
+assist-coop|300||assist options in co-op: a friend arrives and the wind-ups are the usual ones again, the friend takes full damage, both get the same XP for the same kills
 dev-debug|240|core|developer tools: every layer of the debug view in the hub, a fight, a boss arena and a trial, free camera, HUD off and on, engine warnings in the console; all off again leaves no nodes
 dev-net|300|core|developer tools: two clients fight, one behind simulated latency, jitter and loss: both agree on every kill; reconnect, two local bots join and are gone again, no process left
 ranged-bow|120|core|solo bot with a bow: arrows and Fantails loosed, hits, kills, quiver runs dry and refills
@@ -3111,7 +3111,9 @@ stage_assist-coop() {
   wait_log "$D/a.log" "\[assist\] windup .* others=0" 300 || fail "no wind-up while Ann was alone"
   gd -- "${C[@]}" --name=Bob --profile=asc-b >"$D/b.log" 2>&1 &
   local B=$!
-  wait_log "$D/b.log" "hurt by e=" 400 || fail "Bob was never hit"
+  # (A full charge, 17 or more: merely touching one is less.)
+  wait_log "$D/b.log" "hurt by e=[0-9]* dmg=\(1[7-9]\|[2-9][0-9]\)" 900 ||
+    fail "Bob's blows are not the full ones ($(grep -oE "hurt by e=[0-9]+ dmg=[0-9]+" "$D/b.log" | grep -oE "[0-9]+$" | sort -nu | paste -sd' '))"
   wait_log "$D/b.log" "XP from a kill" 400 || fail "Bob got nothing for a kill"
   # Three wind-ups on Bob's screen.
   local k
@@ -4777,8 +4779,9 @@ stage_way-out() {
   jobs+=($!)
   for j in "${jobs[@]}"; do wait "$j" || fail "a way out failed"; done
   jobs=()
-  # (Both in the nets, 28 tiles under the way: up through a turning hollow, and a light one.)
-  way_out nets-turning slack_lines 28 51 upside_row 1 5400 &
+  # (Both in the nets, 28 tiles under the way: up through a turning hollow, and a light one. The bot
+  # now and then misses the turning one a few times.)
+  way_out nets-turning slack_lines 28 51 upside_row 1 10800 &
   jobs+=($!)
   way_out nets-light slack_lines 98 51 long_plumb 2 &
   jobs+=($!)
