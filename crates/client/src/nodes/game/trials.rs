@@ -601,7 +601,7 @@ impl Game {
         s.trials.visuals = Some(v);
     }
 
-    /// Is this zone a trial (no last-zone save, no checkpoint travel on respawn)?
+    /// Is this zone a trial (no last-zone save; `coop::life_travels` for a respawn)?
     pub(super) fn trials_is_room(zone: &str) -> bool {
         tr::is_trial(zone)
     }

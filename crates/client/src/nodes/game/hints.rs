@@ -92,7 +92,7 @@ pub(super) fn render(text: &str) -> String {
 /// The hint's text for the device in use.
 fn text(h: &Hint) -> &'static str {
     let pad = prefs::prompt_device() == Device::Gamepad;
-    h.text_for(pad, prefs::stick_aims(), prefs::pad_is_half())
+    h.text_for(pad, prefs::prompt_how("aim"), prefs::pad_is_half())
 }
 
 /// `rrggbb` for BBCode colours.

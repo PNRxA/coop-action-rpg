@@ -298,7 +298,6 @@ pub(super) struct ZoneFlow {
     pub(super) clock: f64,
     route: Option<RouteBot>,
     tour: Option<Tour>,
-    pub(super) was_alive: bool,
     log_t: f32,
     travel_to_ally: bool,
     hop_after: Option<f32>,
@@ -551,7 +550,6 @@ impl ZoneFlow {
                 ..Default::default()
             }),
             tour,
-            was_alive: true,
             log_t: 0.0,
             travel_to_ally: args.travel_to_ally,
             hop_after: args.hop_after,
@@ -2111,7 +2109,11 @@ impl Game {
 
     /// `--zone-hop-after` / `--pull-levers-after` (smoke tests): change zone mid-fight through
     /// the first exit, and pull every lever (shared with the zone like a real pull).
-    fn zone_test_hooks(&mut self, s: &mut Session) {
+    fn zone_test_hooks(&mut self, s: &mut Session, dt: f32) {
+        if self.party_missing(s) {
+            let clocks = [&mut s.zone.hop_after, &mut s.zone.levers_after];
+            clocks.into_iter().flatten().for_each(|t| *t += dt);
+        }
         if s.zone.hop_after.is_some_and(|t| s.time >= t)
             && s.player.bind().alive()
             && s.zone.fade.is_none()
@@ -2212,7 +2214,7 @@ impl Game {
     pub(super) fn tick_zone(&mut self, s: &mut Session, dt: f32) {
         self.bot_travel_to_ally(s);
         self.stand_beside(s);
-        self.zone_test_hooks(s);
+        self.zone_test_hooks(s, dt);
         self.waypoint_tour_hook(s, dt);
         self.exit_tour_hook(s, dt);
         if s.zone
@@ -2330,19 +2332,6 @@ impl Game {
                 s.toast("A hidden passage!");
             }
         }
-
-        // Death -> respawn at the checkpoint, which may be in another zone.
-        // (Not out of a Lantern Trial: you respawn in its antechamber and walk back in.)
-        if alive
-            && !s.zone.was_alive
-            && let Some((z, p)) = s.zone.progress.checkpoint.clone()
-            && z != s.zone.zone_id
-            && !self.opts.stay
-            && !Self::trials_is_room(&s.zone.zone_id)
-        {
-            self.start_travel(s, &z, Arrival::Pos(V2::from_arr(p)));
-        }
-        s.zone.was_alive = alive;
 
         // Exits (a downed player can't leave: `alive` is false while down).
         if s.zone.fade.is_none() && alive && s.zone.tour.is_none() && !self.opts.stay {
@@ -3340,7 +3329,7 @@ pub(super) fn spawner_enemy(
 ) -> Gd<EnemyNode> {
     let def = crate::logic::enemy_ai::enemy_def(kind);
     let ceiling = (def.archetype == crate::logic::enemy_ai::Archetype::Dropper)
-        .then(|| ceiling_above(zone, home, def.ai.ceiling_search, def.size[1]))
+        .then(|| zone.ceiling_above(home, def.ai.ceiling_search, def.size[1]))
         .flatten();
     let mut e = EnemyNode::new_alloc();
     root.add_child(&e);
@@ -3354,20 +3343,6 @@ pub(super) fn spawner_enemy(
     e.bind_mut().setup(id, kind, home, info);
     e.bind_mut().set_bounds(16.0, zone.pixel_size().x - 16.0);
     e
-}
-
-/// Hanging position (feet) under the ceiling above a spawner, if there is one within `search`
-/// pixels (droppers): the body hangs from the ceiling's underside.
-fn ceiling_above(zone: &ZoneDef, feet: V2, search: f32, height: f32) -> Option<V2> {
-    let tile = crate::logic::zone::TILE;
-    let cx = (feet.x / tile).floor() as i32;
-    let cy = (feet.y / tile).floor() as i32 - 1;
-    let max = (search / tile).ceil() as i32;
-    (0..=max).find_map(|d| {
-        let y = cy - d;
-        zone.solid(cx, y - 1)
-            .then(|| V2::new(feet.x, y as f32 * tile + height))
-    })
 }
 
 #[cfg(test)]

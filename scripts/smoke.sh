@@ -57,15 +57,16 @@ prof|240|core|professions solo: mine, forage, fish, scrounge; cook, brew, smelt;
 prof-coop|150||professions co-op: two players work the same node; a camp-fire feast feeds both
 zones|120||route bot walks hub -> rootwound -> hub
 multiplayer|420|core|two clients: drop-in, zone changes, party, travel to ally, migration, shared XP
-ally-late|60|core|travel to an ally who entered the zone just before and says where they stand only later
-talk-quit|60|core|somebody leaves in the middle of a talk; whoever saw it changes zones after
-social|120||emotes, chat bubbles, profiles, inspect between two clients
-combat|180|core|shared combat: two bots agree on every hit and kill; downed + revived
-authority-quits|180|core|three bots; the authority quits mid-fight: replay, kill numbering
-authority-hops|180||three bots; the authority walks into another zone mid-fight
-hit-handover|150|core|the authority leaves between a hit and its acknowledgement: the next one replays it, once
-skills-coop|150||shared kill XP in each player's weapon skill; combat/total level seen
-gate|120||shared lever/gate, late joiner gets the prop state
+ally-late|180|core|travel to an ally who entered the zone just before and says where they stand only later
+talk-quit|240|core|somebody leaves in the middle of a talk; whoever saw it changes zones after
+social|240||emotes, chat bubbles, profiles, inspect between two clients
+combat|300|core|shared combat: two bots agree on every hit and kill; downed + revived
+revive-far|180|core|a player whose last shrine is in another zone goes down beside a friend: revived, they get up where they lay; bled out, and dead alone, they get up at that shrine
+authority-quits|300|core|three bots; the authority quits mid-fight: replay, kill numbering
+authority-hops|300||three bots; the authority walks into another zone mid-fight
+hit-handover|300|core|the authority leaves between a hit and its acknowledgement: the next one replays it, once
+skills-coop|300||shared kill XP in each player's weapon skill; combat/total level seen
+gate|240||shared lever/gate, late joiner gets the prop state
 kind-shellgrub|120||solo bot fights shellgrubs
 kind-gloam_moth|120||solo bot fights gloam moths
 kind-bloomspitter|120||solo bot fights bloomspitters
@@ -79,7 +80,7 @@ elite|120||every spawn elite; shielded elite seen and killed
 elite-session|240||which foes roll elite: another set in another session, the same with the same seed, others after a rest, none in the first zone; online a second player, a late joiner, two hand-overs (one after a rest) and a return to the emptied zone all agree on the elites and their seed, a rest with nobody there brings another; an authority that left before its first snapshot
 boss|300|core|Lantern Colossus solo: intro, phases, victory, gate
 boss-coop|420||Colossus co-op: late joiner, authority quits mid-fight, phases agree
-kit-coop|90||party buff, shell and party heal seen by both clients
+kit-coop|300||party buff, shell and party heal seen by both clients
 exits|900||every exit of every zone walked through
 waypoints|180||light a waypoint, fast travel, persisted unlock
 conveyor|60||a conveyor belt carries a player standing still on it
@@ -101,7 +102,7 @@ code-many-worlds|120||a dedicated server with many worlds, joined by its code: t
 lily-hangs|90||an online server that takes connections and says nothing: the host plays, and quitting takes no time and crashes nothing
 full-party|150||a guest is killed in a full party and gets back in at once; a stranger does not
 reconnect|90|core|server unreachable -> clear message on the connect screen; server drops mid-session -> offline, pause menu Reconnect rejoins
-panic-kept|90|core|the code of the game panics: over a message from the network that message is skipped and the game goes on; in a tick the session ends saved, with a sentence on the connect screen, solo too
+panic-kept|180|core|the code of the game panics: over a message from the network that message is skipped and the game goes on; in a tick the session ends saved, with a sentence on the connect screen, solo too
 memory|420||zone memory across leave/re-enter with two clients; a rest revives
 rest-rule|180||a cleared zone stays cleared: well past the old 150 s timer, after leaving and coming back, after dying; the quest that wants more says to rest; a rest brings everyone back
 rest-moment|60||the rest itself with real keys at the hub's shrine: refused right after a hit; then sit, light, bell, and health and kindle fill within 1.5 s
@@ -116,11 +117,11 @@ first-play|60|core|a fresh install: only Enter (then a gamepad) from the title m
 first-minutes|420||a fresh install played for ten minutes by the human-like pilot after real menu keys (new character, Wick, the tutorial, the first companion, the belfry), once with the blade (Wick's training weapon declined) and once with the bow taken from Wick: at most 2 tips and 10 notices in any minute, nothing said twice, no HUD piece on another, no key name that doesn't exist, the first kill quest done within two minutes, few falls
 weapon-gift|240|core|Wick's free training weapon: with real keys declined, looked at, the bow taken off his rack (in hand and in the save together), with a gamepad after a restart not offered again; a skipper picks with the mouse; a character from an old save takes one into the bag; two clients: a friend's choice leaves one's own
 quest-ff|600||quests: the main chain fast-forwarded to its end (real travel and dialogue)
-quest-coop|150||quests co-op: shared kills count for both, hand-ins are individual
+quest-coop|240||quests co-op: shared kills count for both, hand-ins are individual
 trials-input|240||real keys, then a gamepad: Trial Gate board, trial shop (buy the badge, wear it from the dressing room), open a trial, ring the bell, leave from the bell, Help and its topics; a restart keeps the seals and shows no hint card twice
 challenges-solo|240|core|challenges solo: a fight bot finishes a forced daily, paid once; after a restart progress and glints are kept and it isn't paid again; a second character of the account finishes the same slot and is refused; with an account of a newer game version nothing is paid until that file can be written again
 challenges-rollover|180||challenges: the day turns mid-fight: the begun daily stays, is finished and paid for its own day; the untouched ones go and new ones come
-challenges-coop|180||challenges with two: party kills count for both, each is paid by its own ledger with the friends' bonus; kills with a weapon only count for who hit
+challenges-coop|300||challenges with two: party kills count for both, each is paid by its own ledger with the friends' bonus; kills with a weapon only count for who hit
 challenges-input|240||challenges with real keys, then a gamepad: character menu -> Challenges -> glint shelf -> buy a dye, the Bounty Board's tabs, the page turning with the day; a restart keeps the dye and the glints
 challenges-mouse|180||challenges with the mouse: menu -> page -> a row, the shelf, Cancel, buy, Close, the Bounty Board's tabs; online every click lands while a friend's kills keep changing the open page
 challenges-kept|240||challenges in a kept world: the server dies and comes back in mid-challenge: progress goes on, foes that lie there and the zone one wakes up in count for nothing, a place gone to is paid once
@@ -129,10 +130,10 @@ wardrobe|120|core|real input events: character menu -> Wardrobe -> dressing room
 companion-tab|120|core|the Companions tab with real keys, a gamepad and the mouse: focus, send home / take out, typing a name (menu keys are only letters), Esc drops only the edit, a colour not earned yet
 outfit-codes|90|core|outfit codes: wear a code in the dressing room, save an outfit slot, reload the account
 cosmetics-migrate|60|core|a pre-cosmetics save's look (old face = eyes + mouth + brows) loads and plays
-cosmetics-coop|150||two clients: a live look change, a companion and a group photo seen by the other; wishlist from inspect
+cosmetics-coop|240||two clients: a live look change, a companion and a group photo seen by the other; wishlist from inspect
 cosmetics-crowd|90||20 dressed puppets: composed looks cached, draw calls logged, no errors; background-composed looks pixel-identical to Godot-loaded ones
-coop-party|150|core|two clients: every ping kind both ways, a late joiner sees a dialogue in progress, a trade (items + coins, saved)
-coop-travel|150||travel to player: party window, channel, lands next to an ally in another zone
+coop-party|300|core|two clients: every ping kind both ways, a late joiner sees a dialogue in progress, a trade (items + coins, saved)
+coop-travel|240||travel to player: party window, channel, lands next to an ally in another zone
 world-event|420||vigil to its goal: 3 clients (late joiners), one restarts mid-event (resumes, paid once), one after it was paid (not again)
 world-event-hunt|780||elite hunt to its goal: the quarry roams, 2 clients + a late joiner, the authority quits mid-hunt
 world-event-left|120||the hunters leave the zone and come back, solo and online: the quarry is where it was left on the event's floor, not on a ledge
@@ -187,6 +188,7 @@ mini-kept|300||a kept world whose server dies in the middle of a fight with a mi
 named|300|core|named gear solo: every weapon's and armour piece's effect goes off in real fights (blade, hammer, bow, dagger, staff, focuses), the mini-boss that is a source brings its piece, which is in the save and heard of in the compendium after a restart
 dusk|300|core|a darker world alone: strays, Smouldering and Warding elites and their fire, the dark that falls at a boss and the piece it brings, the three dark pieces at work, a fall that costs a weak character nothing
 dusk-coop|240|core|a darker world on a server: only its founder sets it, everyone inside hears, whoever is too weak is told before they are let in, and it is still dark after a restart
+foe-falls|180|core|foes stay in the zone: Stonehorns charging at the open shaft stop at its rim; one that falls in is brought back for both players, by the next authority too, and is no kill
 named-coop|300||named gear between friends: the Night Door's shell reaches a friend and its keeper takes a part of a friend's blow; both see each other's pieces at work and know them from then on
 mini-kill|300||a first win over a mini-boss whose reward is a title, the game killed before, between and after its two saves: a win that counts always has its title, and is paid once
 sounding|300||the Sounding solo: three fixed-seed dives (Pack Hunters, a shaft room, Squalls) from the well to a cleared fathom 6
@@ -213,7 +215,7 @@ lodge-deaf|180||lodgings in a kept world: the owner's client hangs without closi
 lodge-eight|300||lodgings co-op: eight players in one room (five knock at the door, two follow the owner in from the Party window); all seven end on the owner's layout after live edits
 lodge-input|420||lodgings through real input: decorating (palette by keys and the mouse wheel, place, flip, move, store, done) with keys, then a gamepad; nothing covers the room while decorating; a visitor signs the guest book by typing (keyboard) and with a ready-made note (gamepad); the hub door's list with keys, gamepad and mouse, to an owner who is away
 lodge-hostile|240||lodgings co-op: an owner's client sends hostile layouts (thousands of pieces, junk ids and text) and an oversized note: the visitor clamps them, keeps running, and follows the next real edit
-monkey|240|nightly|30 min of random input solo (keys, menus, dialogue, stations): no errors, no stuck player, no bad numbers, the save loads
+monkey|480|nightly|30 min of random input solo (keys, menus, dialogue, stations): no errors, no stuck player, no bad numbers, the save loads
 monkey-coop|300|nightly|four clients of random input in one world for 2.5 min: no errors, no stuck player, no bad numbers, saves load
 perf|1800|perf|release build: perf harness budget scenes (scripts/perf.sh --check budget, 3 runs each) within scripts/perf-budgets.txt
 dev-character|180|core|developer tools: levels, items, kit, unlocks and quests set by commands; a snapshot brings everything back, also after a restart; automatic backup, export / import, test characters; god mode and one-hit kills in a fight; noclip through a wall
@@ -238,13 +240,14 @@ look-flashes|420|nightly|a minute of the Kilnwraith fight recorded (needs xvfb):
 assist|150|core|assist options solo: a blow and thorns at half and at nothing, foes' wind-ups measured half as long again, the usual numbers without them
 assist-coop|180||assist options in co-op: a friend arrives and the wind-ups are the usual ones again, the friend takes full damage, both get the same XP for the same kills
 dev-debug|240|core|developer tools: every layer of the debug view in the hub, a fight, a boss arena and a trial, free camera, HUD off and on, engine warnings in the console; all off again leaves no nodes
-dev-net|240|core|developer tools: two clients fight, one behind simulated latency, jitter and loss: both agree on every kill; reconnect, two local bots join and are gone again, no process left
+dev-net|300|core|developer tools: two clients fight, one behind simulated latency, jitter and loss: both agree on every kill; reconnect, two local bots join and are gone again, no process left
 ranged-bow|120|core|solo bot with a bow: arrows and Fantails loosed, hits, kills, quiver runs dry and refills
 ranged-arbalest|120||solo bot with an arbalest: Throughbolts through more than one foe, kills
 ranged-sling|120||solo bot with a sling: hits off a bounce, Shatterstone splinters, kills
 ranged-gate|120||real keys: shots stop at a closed gate and fly through once it is open; they pass a sleeping boss and stop at its sealed gate
+ranged-mouse|120|core|real mouse with an arbalest, a sling and a bow: held and let go the shot goes to the pointer (the bow's special too), not where the player faces; a menu over a draw, or right after the click, lets it down, a button held through a menu or clicked on one looses nothing; the keys aim as ever, and what the right stick drew goes where it was pushed; with Hold to keep attacking it goes on shooting while held
 aim-up|90||real keys, then a gamepad: a bow and a blade beside a townsperson and a shrine; Up with an attack (before, with or after it) opens nothing, Up alone does
-ranged-coop|180|core|a bow and a blade in one zone: both screens agree on every hit and kill, the archer's shots are seen and ended on the other one
+ranged-coop|300|core|a bow and a blade in one zone: both screens agree on every hit and kill, the archer's shots are seen and ended on the other one
 ranged-pilot|150|core|the human-like pilot with a bow (real keys, real damage) clears foes in Rootwound: shots, hits, kills, no errors
 music-input|150|core|instruments with real keys, then a gamepad: take out, notes, held notes end, full scale and sharps, the beat, chat and the tune book over it, record, put away; no key reaches the game meanwhile and all do after
 music-one-hand|150|core|an instrument with one hand, on the keyboard and on both halves of a gamepad: taken out while running on, the five easy notes in three octaves, sharp and octave kept by a tap, the beat, the tune book, put away with a note held: no attack, no jump, no pause menu
@@ -255,7 +258,7 @@ magic-wisplamp|120|core|solo bot with a wisplamp: the wisp is let out and steere
 magic-spindle|120||solo bot with a spindle: needles tie knots, knotted foes echo, Drawtight, kills
 magic-censer|120||solo bot with a censer: coals smoulder where they land and bite, Flare-up, kills
 magic-gate|180||real keys: wisp, needle and coal pull no lever, stop at a closed gate and pass once it is open; a needle stops at a sealed boss gate; a wisp kept out too long gutters the lamp
-magic-coop|180|core|a censer and a blade in one zone: both screens agree on every hit and kill, the caster's coals are seen and ended on the other one, the blade strikes out lights the caster limned
+magic-coop|300|core|a censer and a blade in one zone: both screens agree on every hit and kill, the caster's coals are seen and ended on the other one, the blade strikes out lights the caster limned
 companion-quest|150|core|companions: a character that did the first quest hears of the candle ends from Odile (real dialogue), follows the wax along the Mossgate Walk, the wickling comes along at once and home to Odile; account and character are saved with it, after a restart it is out
 companion-travel|150|core|a companion is beside its owner after walking through a zone's exit, after waypoint travel both ways and after a respawn; asleep while its owner rests at the shrine; Up pets it when nothing else is in reach
 companion-coop|180||two clients see each other's companion with name, colour, accessory and bond; a new name and colour arrive live; a late joiner sees both as they are now; petting and calling reach the others
@@ -966,10 +969,10 @@ stage_multiplayer() {
 
 stage_ally-late() {
   start_server
-  gd --quit-after 1500 -- --connect="$URL" --world=late --name=Alpha --bot --invulnerable --zone=hub --route=2 --slow-zone=1500 --profile=late-a >"$D/a.log" 2>&1 &
+  gd --quit-after 200000 -- --connect="$URL" --world=late --name=Alpha --bot --invulnerable --zone=hub --route=2 --slow-zone=1500 --profile=late-a >"$D/a.log" 2>&1 &
   local A=$!
   wait_log "$D/a.log" "\[net\] zone welcome: zone=hub" || fail "Alpha never entered the hub"
-  gd --quit-after 6000 -- --connect="$URL" --world=late --name=Bravo --bot --zone=hub --route= --travel-to-ally --challenge-day=20812 --challenge-set=reach/rootwound --profile=late-b >"$D/b.log" 2>&1 &
+  gd --quit-after 200000 -- --connect="$URL" --world=late --name=Bravo --bot --zone=hub --route= --travel-to-ally --challenge-day=20812 --challenge-set=reach/rootwound --profile=late-b >"$D/b.log" 2>&1 &
   local B=$!
   wait_log "$D/b.log" "\[zone\] \(joined\|not joining\) ally #" 200 || fail "Bravo did nothing about the ally"
   grep -A99 "\[net\] zone welcome: zone=rootwound .*present=\[Alpha" "$D/b.log" | grep -q "\[net\] first state from #" || fail "the test is not one: Alpha's position was already known"
@@ -981,28 +984,38 @@ stage_ally-late() {
 
 stage_talk-quit() {
   start_server
-  gd --quit-after 6000 -- --connect="$URL" --world=talk --name=Alpha --bot --route= --invulnerable --zone=hub --quest-talk=wick@1 --profile=talk-a >"$D/a.log" 2>&1 &
+  # Alpha never gets to the end of the talk (nine players don't come), and Bravo goes on to the next
+  # zone when told to.
+  gd --quit-after 200000 -- --connect="$URL" --world=talk --name=Alpha --bot --route= --invulnerable --zone=hub --quest-talk=wick@1 --wait-for-party=9 --profile=talk-a >"$D/a.log" 2>&1 &
   local A=$!
   wait_log "$D/a.log" "\[dialogue\] wick" || fail "Alpha never opened a dialogue"
-  gd --quit-after 6000 -- --connect="$URL" --world=talk --name=Bravo --bot --route=2 --invulnerable --zone=hub --profile=talk-b >"$D/b.log" 2>&1 &
-  local B=$!
-  wait_log "$D/b.log" "\[quest\] #[0-9]* is talking" || fail "Bravo did not see Alpha talk"
+  gd --quit-after 200000 -- --connect="$URL" --world=talk --name=Bravo --bot --route= --invulnerable --zone=hub --profile=talk-b --go="$D/go" \
+    --console="waitfor go 300; tp rootwound" >"$D/b.log" 2>&1 &
+  local B=$! TWO=("$D/a.log=Alpha" "$D/b.log=Bravo")
+  wait_log "$D/b.log" "\[net\] zone welcome: zone=hub .*present=\[Alpha" || fail "Bravo did not meet Alpha in the hub"
+  wait_log "$D/b.log" "\[quest\] #[0-9]* is talking" || fail "$(apart "Bravo did not see Alpha talk" "${TWO[@]}")"
   stop_client "$A"
   wait_log "$D/b.log" "\[net\] player left: Alpha" || fail "Bravo did not see Alpha leave"
-  grep -q "entered rootwound" "$D/b.log" && fail "the test is not one: Bravo changed zones first"
-  wait_log "$D/b.log" "\[zone\] in=rootwound" 200 || fail "Bravo did not get to the next zone: $(grep -m1 -A1 "panicked" "$D/b.log")"
+  touch "$D/go"
+  wait_log "$D/b.log" "\[zone\] in=rootwound" || fail "Bravo did not get to the next zone: $(grep -m1 -A1 "panicked" "$D/b.log")"
   stop_client "$B"
   no_errors "$D/b.log" || fail "errors in b"
 }
 
 stage_social() {
   start_server
-  gd --quit-after 3000 -- --connect="$URL" --world=social --name=Alpha --bot --zone=hub --route= --social-test --profile=social-a >"$D/sa.log" 2>&1 &
+  gd --quit-after 200000 -- --connect="$URL" --world=social --name=Alpha --bot --zone=hub --route= --social-test --profile=social-a >"$D/sa.log" 2>&1 &
   local A=$!
-  sleep 1
-  gd --quit-after 3000 -- --connect="$URL" --world=social --name=Bravo --bot --zone=hub --route= --social-test --profile=social-b >"$D/sb.log" 2>&1 &
+  wait_log "$D/sa.log" "zone welcome: zone=hub" || fail "Alpha did not get in"
+  gd --quit-after 200000 -- --connect="$URL" --world=social --name=Bravo --bot --zone=hub --route= --social-test --profile=social-b >"$D/sb.log" 2>&1 &
   local B=$!
-  wait "$A" "$B"
+  for pair in "sa Bravo" "sb Alpha"; do
+    set -- $pair
+    for k in "emote from $2: " "chat bubble $2: hi! $2 here" "inspect $2 combat=" "self-test ok"; do
+      wait_log "$D/$1.log" "\[social\] $k" || fail "$(apart "never in $1.log: $k" "$D/sa.log=Alpha" "$D/sb.log=Bravo")"
+    done
+  done
+  stop_client "$B"; stop_client "$A"
   for pair in "sa Bravo" "sb Alpha"; do
     set -- $pair
     grep -q "\[social\] emote from $2: " "$D/$1.log" || fail "$1 never saw an emote from $2"
@@ -1069,12 +1082,14 @@ JSON
 
 stage_cosmetics-coop() {
   start_server
-  gd --quit-after 4000 -- --connect="$URL" --world=dress --name=Alpha --bot --zone=hub --route= --cosmetics-test=coop-a --profile=cos-a >"$D/ca.log" 2>&1 &
+  gd --quit-after 200000 -- --connect="$URL" --world=dress --name=Alpha --bot --zone=hub --route= --cosmetics-test=coop-a --profile=cos-a >"$D/ca.log" 2>&1 &
   local A=$!
-  sleep 1
-  gd --quit-after 4000 -- --connect="$URL" --world=dress --name=Bravo --bot --zone=hub --route= --cosmetics-test=coop-b --profile=cos-b >"$D/cb.log" 2>&1 &
+  wait_log "$D/ca.log" "zone welcome: zone=hub" || fail "Alpha did not get in"
+  gd --quit-after 200000 -- --connect="$URL" --world=dress --name=Bravo --bot --zone=hub --route= --cosmetics-test=coop-b --profile=cos-b >"$D/cb.log" 2>&1 &
   local B=$!
-  wait "$A" "$B"
+  wait_log "$D/ca.log" "\[cos-test\] coop-a ok" || fail "$(apart "Alpha did not get through" "$D/ca.log=Alpha" "$D/cb.log=Bravo")"
+  wait_log "$D/cb.log" "\[cos-test\] coop-b ok" || fail "$(apart "Bravo did not get through" "$D/ca.log=Alpha" "$D/cb.log=Bravo")"
+  stop_client "$B"; stop_client "$A"
   grep -q "\[cos-test\] look changed hat=[0-9]* companion=1" "$D/ca.log" || fail "Alpha did not dress up"
   grep -q "\[net\] appearance changed: Alpha code=LB2-.* companion=1" "$D/cb.log" || fail "Bravo never got Alpha's new look"
   grep -q "\[cos-test\] remote companion seen species=1" "$D/cb.log" || fail "Bravo never saw Alpha's companion"
@@ -1108,20 +1123,30 @@ stage_combat() {
   # (World events pinned to the hub: a scheduled vigil in Rootwound spawned mid-stage
   # depending on the wall clock.)
   local EV=--world-event=vigil@hub:100000:60
-  gd --quit-after 5700 -- --connect="$URL" --world=fight --zone=rootwound --name=Alpha --bot --fight --hit-mul=9 --invulnerable --respawn=6 "$EV" --profile=fight-a >"$D/fa.log" 2>&1 &
+  gd --quit-after 200000 -- --connect="$URL" --world=fight --zone=rootwound --name=Alpha --bot --stay --fight --hit-mul=9 --invulnerable --respawn=6 "$EV" --profile=fight-a >"$D/fa.log" 2>&1 &
   local A=$!
-  sleep 1
-  gd --quit-after 6200 -- --connect="$URL" --world=fight --zone=rootwound --name=Bravo --bot --fight --hit-mul=9 --down-after=14 --respawn=6 "$EV" --profile=fight-b >"$D/fb.log" 2>&1 &
+  wait_log "$D/fa.log" "zone welcome: zone=rootwound" || fail "Alpha did not get in"
+  gd --quit-after 200000 -- --connect="$URL" --world=fight --zone=rootwound --name=Bravo --bot --stay --fight --hit-mul=9 --down-after=14 --respawn=6 "$EV" --profile=fight-b >"$D/fb.log" 2>&1 &
   local B=$!
-  wait "$A" "$B"
-  local AID BID MAXES
+  wait_log "$D/fb.log" "zone welcome: zone=rootwound" || fail "Bravo did not get in"
+  local AID BID MAXES TWO=("$D/fa.log=Alpha" "$D/fb.log=Bravo")
   AID=$(wid "$D/fa.log"); BID=$(wid "$D/fb.log")
+  wait_log "$D/fb.log" "\[combat\] downed" 450 || fail "$(apart "Bravo never went down" "${TWO[@]}")"
+  wait_log "$D/fb.log" "revived by #$AID" || fail "$(apart "Alpha never revived Bravo" "${TWO[@]}")"
+  wait_log "$D/fa.log" "\[combat\] hit e=[0-9]* by=#$BID:" || fail "$(apart "authority never applied a hit from Bravo" "${TWO[@]}")"
+  wait_count "$D/fb.log" "\[combat\] hit e=.*auth=#$AID" 12 || fail "$(apart "too few shared hits" "${TWO[@]}")"
+  wait_count "$D/fb.log" "\[combat\] kill e=.*auth=#$AID" 3 || fail "$(apart "too few shared kills" "${TWO[@]}")"
+  stop_client "$B"; sleep 1; stop_client "$A"
   grep -q "authority scaled enemies for 2 players" "$D/fb.log" || fail "Bravo never got the 2-player enemy scaling"
   # While both were present (max HPs scaled for 2 players: the values Bravo ever saw), every
   # hit/kill the authority resolved must appear identically in Bravo's log, and vice versa.
   MAXES=$(grep -oE "\[combat\] (hit|kill) e=.*auth=#$AID" "$D/fb.log" | grep -oE "(/|max=)[0-9]+ " | grep -oE "[0-9]+" | sort -u | paste -sd'|')
   pick() { grep -o "\[combat\] $2 e=.*auth=#$AID" "$1" | grep -E "(/|max=)($MAXES) " | sort -u; }
-  pick "$D/fa.log" hit >"$D/fa.hits"; pick "$D/fb.log" hit >"$D/fb.hits"
+  pick "$D/fb.log" hit >"$D/fb.hits"
+  # (Up to the last hit both saw, as in magic-coop.)
+  awk 'NR==FNR { seen[$0]=1; next } { l[FNR]=$0; if ($0 in seen) last=FNR }
+    END { for (n=1; n<=last; n++) print l[n] }' "$D/fb.hits" "$D/fa.log" >"$D/fa.both"
+  pick "$D/fa.both" hit >"$D/fa.hits"
   pick "$D/fa.log" kill >"$D/fa.kills"; pick "$D/fb.log" kill >"$D/fb.kills"
   echo "   hits: A=$(wc -l <"$D/fa.hits") B=$(wc -l <"$D/fb.hits")  kills: A=$(wc -l <"$D/fa.kills") B=$(wc -l <"$D/fb.kills")"
   [ "$(wc -l <"$D/fb.hits")" -ge 3 ] || fail "too few shared hits to compare"
@@ -1136,6 +1161,38 @@ stage_combat() {
   grep -q "revived by #$AID" "$D/fb.log" || fail "Alpha never revived Bravo"
   kills_consistent "$D/fa.log" && kills_consistent "$D/fb.log" || fail "kill numbering"
   no_errors "$D/fa.log" && no_errors "$D/fb.log" || fail "errors in combat logs"
+}
+
+stage_revive-far() {
+  start_server
+  local C=(--connect="$URL" --world=far --invulnerable) L="$D/pat.log" W
+  # Alpha holds Interact beside the place where Pat goes down first; the second time Pat is out of reach.
+  printf 'wait 1\ndown E\n' >"$D/hold.txt"
+  gd --quit-after 90000 -- "${C[@]}" --zone=rootwound --name=Alpha --profile=far-a \
+    --console="waitfor welcome; wait 1; kill all; wait 1; goto 250 368; echo READY" --input-script="$D/hold.txt" >"$D/alpha.log" 2>&1 &
+  local A=$!
+  wait_log "$D/alpha.log" "^\[dev\] READY" || fail "Alpha is not in place"
+  gd --quit-after 90000 -- "${C[@]}" --zone=hub --quest-at=22,24 --name=Pat --profile=far-b \
+    --console="waitfor welcome; goto 440 400; wait 1; tp rootwound; wait 1; goto 240 368; waitfor friend; wait 1; echo FIRST; die; waitfor alive; wait 3; echo SECOND; goto 480 368; wait 1; die; waitfor alive 40; wait 3; echo THIRD; wait 2.5; echo END" >"$L" 2>&1 &
+  local B=$!
+  wait_log "$L" "^\[dev\] END" 400 || fail "Pat's script did not finish"
+  stop_client "$B"; stop_client "$A"
+  part() { sed -n "/^\[dev\] $1/,/^\[dev\] $2/p" "$L"; }
+  part FIRST SECOND | grep -q "\[combat\] revived by #$(wid "$D/alpha.log")" || fail "Alpha never revived Pat"
+  part FIRST SECOND | grep "entered " && fail "the revived player was taken to another zone"
+  W=$(part FIRST SECOND | grep "\[status\]" | tail -1)
+  echo "$W" | grep -qE "pos=\(2[34][0-9]," || fail "not where they lay after the revive: ${W:-no status}"
+  part SECOND THIRD | grep -q "\[combat\] died (bled out)" || fail "Pat did not bleed out"
+  part SECOND THIRD | grep -q "entered hub from rootwound" || fail "bled out: not back in the zone of the last shrine"
+  W=$(part THIRD END | grep "\[status\]" | tail -1)
+  echo "$W" | grep -qE "pos=\(4[234][0-9],400\)" || fail "bled out: not at the last shrine: ${W:-no status}"
+  no_errors "$L" && no_errors "$D/alpha.log" || fail "errors in the logs"
+  # Alone.
+  L="$D/solo.log"
+  URL="" gd --quit-after 1500 -- --solo --zone=hub --quest-at=22,24 --profile=far-s \
+    --console="wait 1; goto 440 400; wait 1; tp rootwound; wait 1; echo FIRST; die; waitfor alive; wait 3; echo END" >"$L" 2>&1
+  part FIRST END | grep -q "entered hub from rootwound" || fail "dead alone: not back in the zone of the last shrine"
+  no_errors "$L" || fail "errors alone"
 }
 
 # A fight bot with ranged weapon $1 in Rootwound.
@@ -1193,6 +1250,53 @@ stage_aim-up() {
   done
 }
 
+stage_ranged-mouse() {
+  local w L n X Y
+  part() { sed -n "/^\[input\] $1/,/^\[input\] $2/p" "$L" | grep "\[ranged\] loosed"; }
+  # Shots of a part that go up at the pointer (`to=`), which is $1 (-1 left, 1 right) and above the
+  # player: within 14 degrees (the Fantail's outer arrows are 11 off), a lobbed stone higher.
+  aimed() { # side
+    awk -v w="$w" -v s="$1" -v x="$X" -v y="$Y" '
+      { a = $0; sub(/.* aim=/, "", a); a += 0
+        t = $0; if (!sub(/.* to=\(/, "", t)) next
+        split(t, p, /[,)]/); dx = p[1] - x; dy = y - 17 - p[2]
+        want = atan2(dy, dx) * 57.29578; off = (a - want) * s
+        if (dx * s > 80 && dy > 50 && off > -14 && off < (w == "sling" ? 50 : 14)) n++ }
+      END { print n + 0 }'
+  }
+  for w in arbalest sling bow; do
+    L="$D/$w.log"
+    gd --quit-after 3000 -- --solo --zone=hub --weapon="$w" --input-script="$ROOT/scripts/input/ranged_mouse.txt" --profile="mouse-$w" >"$L" 2>&1
+    grep -q "\[input\] done" "$L" || fail "$w: the script did not finish"
+    read -r X Y < <(grep "state stands:" "$L" | grep -oE "pos=[0-9]+,[0-9]+" | tr '=,' '  ' | cut -d' ' -f2-)
+    part "at the pointer" "the pointer moves" >"$D/$w.at"
+    part "the pointer moves" "a menu over it" >"$D/$w.moved"
+    echo "   $w at $X,$Y: $(grep -ohE "aim=.*" "$D/$w.at" "$D/$w.moved" | paste -sd';')"
+    # (The bow shoots on the press, then three arrows as it is let go.)
+    n=$([ "$w" = bow ] && echo 4 || echo 1)
+    [ "$(wc -l <"$D/$w.at")" = "$n" ] && [ "$(aimed -1 <"$D/$w.at")" = "$n" ] || fail "$w: held and let go, not $n shot(s) at the pointer"
+    grep -q " full" "$D/$w.at" || fail "$w: a full draw was not the special"
+    if [ "$w" = bow ]; then n=1; else
+      n=0
+      [ "$(wc -l <"$D/$w.moved")" = 1 ] && [ "$(aimed 1 <"$D/$w.moved")" = 1 ] || fail "$w: not one shot to where the pointer was as the button came up"
+    fi
+    [ "$(part "a menu over it" "a menu at once" | wc -l)" = "$n" ] || fail "$w: a draw under a menu was loosed"
+    [ "$(part "a menu at once" "held through a menu" | wc -l)" = "$n" ] || fail "$w: a click just before a menu shot after it"
+    [ "$(part "held through a menu" "a click on a menu" | wc -l)" = "$n" ] || fail "$w: the button held through a menu shot after it"
+    [ "$(part "a click on a menu" "by keys" | wc -l)" = 0 ] || fail "$w: the click that closed the menu shot"
+    grep "state played on" "$L" | grep -q "screen=none" || fail "$w: the menu is still open"
+    part "by keys" "by stick" >"$D/$w.keys"
+    [ "$(wc -l <"$D/$w.keys")" = 1 ] && ! grep -q " to=" "$D/$w.keys" || fail "$w: the key did not shoot by the keys"
+    part "by stick" "on by itself" >"$D/$w.stick"
+    [ -s "$D/$w.stick" ] && ! grep -v " aim=90 " "$D/$w.stick" || fail "$w: what the stick drew did not go up where it was pushed"
+    # Settings -> Access -> Hold to keep attacking.
+    part "on by itself" "done" >"$D/$w.on"
+    n=$(wc -l <"$D/$w.on")
+    [ "$n" -ge 3 ] && [ "$(aimed -1 <"$D/$w.on")" = "$n" ] || fail "$w: holding the button does not go on shooting at the pointer ($n)"
+    no_errors "$L" || fail "$w: errors in the run"
+  done
+}
+
 stage_ranged-gate() {
   # Mossgate's old gate is the cell x 176-192; the archer stands right of it.
   local L="$D/lever.log" n
@@ -1222,18 +1326,26 @@ stage_ranged-gate() {
 
 stage_ranged-coop() {
   start_server
-  gd --quit-after 4500 -- --connect="$URL" --world=ranged --zone=rootwound --name=Blade --bot --fight --hit-mul=9 --invulnerable --respawn=6 --profile=ranged-a >"$D/ra.log" 2>&1 &
+  gd --quit-after 200000 -- --connect="$URL" --world=ranged --zone=rootwound --name=Blade --bot --stay --fight --hit-mul=9 --invulnerable --respawn=6 --profile=ranged-a >"$D/ra.log" 2>&1 &
   local A=$!
-  sleep 1
-  gd --quit-after 3600 -- --connect="$URL" --world=ranged --zone=rootwound --name=Archer --bot --fight --weapon=bow --hit-mul=9 --invulnerable --respawn=6 --profile=ranged-b >"$D/rb.log" 2>&1 &
+  wait_log "$D/ra.log" "zone welcome: zone=rootwound" || fail "the blade did not get in"
+  gd --quit-after 200000 -- --connect="$URL" --world=ranged --zone=rootwound --name=Archer --bot --stay --fight --weapon=bow --hit-mul=9 --invulnerable --respawn=6 --profile=ranged-b >"$D/rb.log" 2>&1 &
   local B=$!
-  wait "$A" "$B"
-  local AID BID MAXES
+  wait_log "$D/rb.log" "zone welcome: zone=rootwound" || fail "the archer did not get in"
+  local AID BID MAXES TWO=("$D/ra.log=Blade" "$D/rb.log=Archer")
   AID=$(wid "$D/ra.log"); BID=$(wid "$D/rb.log")
+  wait_count "$D/rb.log" "\[ranged\] loosed seq=" 30 || fail "$(apart "too few shots" "${TWO[@]}")"
+  wait_count "$D/rb.log" "\[combat\] hit e=.*by=#$BID:.*auth=#$AID" 12 || fail "$(apart "too few hits by the archer" "${TWO[@]}")"
+  wait_count "$D/rb.log" "\[combat\] kill e=.*auth=#$AID" 5 || fail "$(apart "too few shared kills" "${TWO[@]}")"
+  stop_client "$B"; sleep 1; stop_client "$A"
   # The same hits and kills on both screens while both were there (as in `combat`).
   MAXES=$(grep -oE "\[combat\] (hit|kill) e=.*auth=#$AID" "$D/rb.log" | grep -oE "(/|max=)[0-9]+ " | grep -oE "[0-9]+" | sort -u | paste -sd'|')
   pick() { grep -o "\[combat\] $2 e=.*auth=#$AID" "$1" | grep -E "(/|max=)($MAXES) " | sort -u; }
-  for k in hit kill; do pick "$D/ra.log" $k >"$D/ra.$k"; pick "$D/rb.log" $k >"$D/rb.$k"; done
+  for k in hit kill; do pick "$D/rb.log" $k >"$D/rb.$k"; done
+  # (Up to the last hit both saw, as in magic-coop.)
+  awk 'NR==FNR { seen[$0]=1; next } { l[FNR]=$0; if ($0 in seen) last=FNR }
+    END { for (n=1; n<=last; n++) print l[n] }' "$D/rb.hit" "$D/ra.log" >"$D/ra.both"
+  pick "$D/ra.both" hit >"$D/ra.hit"; pick "$D/ra.log" kill >"$D/ra.kill"
   echo "   hits: blade's screen $(wc -l <"$D/ra.hit"), archer's $(wc -l <"$D/rb.hit"); kills $(wc -l <"$D/ra.kill"), $(wc -l <"$D/rb.kill")"
   [ "$(grep -c "by=#$BID:" "$D/rb.hit")" -ge 5 ] || fail "too few hits by the archer"
   [ "$(wc -l <"$D/rb.kill")" -ge 1 ] || fail "no shared kill"
@@ -1334,14 +1446,21 @@ stage_magic-gate() {
 
 stage_magic-coop() {
   start_server
-  gd --quit-after 6900 -- --connect="$URL" --world=magic --zone=rootwound --name=Blade --bot --fight --hit-mul=2 --invulnerable --respawn=6 --profile=magic-a >"$D/ma.log" 2>&1 &
+  gd --quit-after 200000 -- --connect="$URL" --world=magic --zone=rootwound --name=Blade --bot --stay --fight --hit-mul=2 --invulnerable --respawn=6 --profile=magic-a >"$D/ma.log" 2>&1 &
   local A=$!
-  sleep 1
-  gd --quit-after 6000 -- --connect="$URL" --world=magic --zone=rootwound --name=Caster --bot --fight --weapon=censer --hit-mul=2 --invulnerable --respawn=6 --profile=magic-b >"$D/mb.log" 2>&1 &
+  wait_log "$D/ma.log" "zone welcome: zone=rootwound" || fail "the blade did not get in"
+  gd --quit-after 200000 -- --connect="$URL" --world=magic --zone=rootwound --name=Caster --bot --stay --fight --weapon=censer --hit-mul=2 --invulnerable --respawn=6 --profile=magic-b >"$D/mb.log" 2>&1 &
   local B=$!
-  wait "$A" "$B"
-  local AID BID MAXES k
+  wait_log "$D/mb.log" "zone welcome: zone=rootwound" || fail "the caster did not get in"
+  local AID BID MAXES k TWO=("$D/ma.log=Blade" "$D/mb.log=Caster")
   AID=$(wid "$D/ma.log"); BID=$(wid "$D/mb.log")
+  wait_count "$D/mb.log" "\[magic\] cast seq=" 25 || fail "$(apart "too few casts" "${TWO[@]}")"
+  wait_count "$D/mb.log" "\[combat\] hit e=.*by=#$BID:.*auth=#$AID" 8 || fail "$(apart "too few hits by the caster" "${TWO[@]}")"
+  wait_log "$D/ma.log" "\[magic\] remote cast by #$BID seq=[0-9]* Censer special" 450 || fail "$(apart "no Flare-up seen on the other screen" "${TWO[@]}")"
+  wait_log "$D/ma.log" "\[magic\] light of e=.* struck out by #$AID" 450 || fail "$(apart "the blade struck out no light" "${TWO[@]}")"
+  wait_log "$D/mb.log" "\[magic\] our light on e=.* struck out" || fail "$(apart "the caster never noticed" "${TWO[@]}")"
+  wait_count "$D/mb.log" "\[combat\] kill e=.*auth=#$AID" 3 450 || fail "$(apart "too few shared kills" "${TWO[@]}")"
+  stop_client "$B"; sleep 1; stop_client "$A"
   # The same hits and kills on both screens while both were there (as in `combat`).
   MAXES=$(grep -oE "\[combat\] (hit|kill) e=.*auth=#$AID" "$D/mb.log" | grep -oE "(/|max=)[0-9]+ " | grep -oE "[0-9]+" | sort -u | paste -sd'|')
   pick() { grep -o "\[combat\] $2 e=.*auth=#$AID" "$1" | grep -E "(/|max=)($MAXES) " | sort -u; }
@@ -1384,21 +1503,27 @@ stage_authority-quits() {
   start_server
   # Rootwound is a level-5 mixed group: level-1 test bots hit harder (--hit-mul) and, where only
   # the authority hand-over is under test, take no damage.
-  gd --quit-after 2500 -- --connect="$URL" --world=mig --zone=rootwound --name=Alpha --bot --fight --hit-mul=9 --invulnerable --respawn=12 --profile=mig-a >"$D/ma.log" 2>&1 &
+  gd --quit-after 200000 -- --connect="$URL" --world=mig --zone=rootwound --name=Alpha --bot --stay --fight --hit-mul=9 --invulnerable --respawn=12 --profile=mig-a >"$D/ma.log" 2>&1 &
   local A=$!
-  sleep 1
-  gd --quit-after 5000 -- --connect="$URL" --world=mig --zone=rootwound --name=Bravo --bot --fight --hit-mul=9 --invulnerable --respawn=12 --profile=mig-b >"$D/mb.log" 2>&1 &
+  wait_log "$D/ma.log" "zone welcome: zone=rootwound" || fail "Alpha did not get in"
+  gd --quit-after 200000 -- --connect="$URL" --world=mig --zone=rootwound --name=Bravo --bot --stay --fight --hit-mul=9 --invulnerable --respawn=12 --profile=mig-b >"$D/mb.log" 2>&1 &
   local B=$!
-  sleep 1  # Bravo must be older than Charlie (it inherits the zone)
-  gd --quit-after 5000 -- --connect="$URL" --world=mig --zone=rootwound --name=Charlie --bot --fight --hit-mul=9 --invulnerable --respawn=12 --profile=mig-c >"$D/mc.log" 2>&1 &
+  wait_log "$D/mb.log" "zone welcome: zone=rootwound" || fail "Bravo did not get in"  # older than Charlie: Bravo inherits the zone
+  gd --quit-after 200000 -- --connect="$URL" --world=mig --zone=rootwound --name=Charlie --bot --stay --fight --hit-mul=9 --invulnerable --respawn=12 --profile=mig-c >"$D/mc.log" 2>&1 &
   local C=$!
-  wait "$A" "$B" "$C"
-  local BID
-  BID=$(wid "$D/mb.log")
-  grep -q "authority scaled enemies for 3 players" "$D/mc.log" || fail "no 3-player scaling"
-  grep -q "took over authority: replaying" "$D/mb.log" || fail "Bravo did not take over"
-  grep -q "authority scaled enemies for 2 players" "$D/mc.log" || fail "no re-scaling after the authority left"
-  grep -q "\[combat\] kill e=.*auth=#$BID" "$D/mc.log" || fail "no kill under the new authority"
+  wait_log "$D/mc.log" "zone welcome: zone=rootwound" || fail "Charlie did not get in"
+  local ALL=("$D/ma.log=Alpha" "$D/mb.log=Bravo" "$D/mc.log=Charlie") AID BID
+  AID=$(wid "$D/ma.log"); BID=$(wid "$D/mb.log")
+  wait_log "$D/mc.log" "authority scaled enemies for 3 players" || fail "$(apart "no 3-player scaling" "${ALL[@]}")"
+  # All three are in the fight when Alpha goes.
+  for l in "$BID" "$(wid "$D/mc.log")"; do
+    wait_log "$D/mc.log" "\[combat\] hit e=.*by=#$l:.*auth=#$AID" || fail "$(apart "#$l hit nothing" "${ALL[@]}")"
+  done
+  stop_client "$A"
+  wait_log "$D/mb.log" "took over authority: replaying" || fail "Bravo did not take over"
+  wait_log "$D/mc.log" "authority scaled enemies for 2 players" || fail "$(apart "no re-scaling after the authority left" "${ALL[@]:1}")"
+  wait_count "$D/mc.log" "\[combat\] kill e=.*auth=#$BID" 2 || fail "$(apart "no kills under the new authority" "${ALL[@]:1}")"
+  stop_client "$C"; stop_client "$B"
   grep -o "\[combat\] kill e=.*auth=#$BID" "$D/mb.log" | sort -u >"$D/mb.kills"
   grep -o "\[combat\] kill e=.*auth=#$BID" "$D/mc.log" | sort -u >"$D/mc.kills"
   [ -z "$(comm -13 "$D/mb.kills" "$D/mc.kills")" ] || fail "Charlie saw kills the new authority never made"
@@ -1410,25 +1535,28 @@ stage_authority-quits() {
 
 stage_authority-hops() {
   start_server
-  gd --quit-after 4500 -- --connect="$URL" --world=hop --zone=rootwound --name=Alpha --bot --fight --hit-mul=9 --invulnerable --zone-hop-after=12 --respawn=12 --profile=hop-a >"$D/ha.log" 2>&1 &
+  # Alpha's clock runs from when all three are there; it stays in the hub.
+  gd --quit-after 200000 -- --connect="$URL" --world=hop --zone=rootwound --name=Alpha --bot --stay --fight --hit-mul=9 --invulnerable --wait-for-party=3 --zone-hop-after=8 --respawn=12 --profile=hop-a >"$D/ha.log" 2>&1 &
   local A=$!
-  sleep 1
-  gd --quit-after 4500 -- --connect="$URL" --world=hop --zone=rootwound --name=Bravo --bot --fight --hit-mul=9 --invulnerable --respawn=12 --profile=hop-b >"$D/hb.log" 2>&1 &
+  wait_log "$D/ha.log" "zone welcome: zone=rootwound" || fail "Alpha did not get in"
+  gd --quit-after 200000 -- --connect="$URL" --world=hop --zone=rootwound --name=Bravo --bot --stay --fight --hit-mul=9 --invulnerable --respawn=12 --profile=hop-b >"$D/hb.log" 2>&1 &
   local B=$!
-  sleep 1  # Bravo must be older than Charlie (it inherits the zone)
-  gd --quit-after 4500 -- --connect="$URL" --world=hop --zone=rootwound --name=Charlie --bot --fight --hit-mul=9 --invulnerable --respawn=12 --profile=hop-c >"$D/hc.log" 2>&1 &
+  wait_log "$D/hb.log" "zone welcome: zone=rootwound" || fail "Bravo did not get in"  # older than Charlie: Bravo inherits the zone
+  gd --quit-after 200000 -- --connect="$URL" --world=hop --zone=rootwound --name=Charlie --bot --stay --fight --hit-mul=9 --invulnerable --respawn=12 --profile=hop-c >"$D/hc.log" 2>&1 &
   local C=$!
-  wait "$A" "$B" "$C"
-  local AID BID
+  wait_log "$D/hc.log" "zone welcome: zone=rootwound" || fail "Charlie did not get in"
+  local AID BID TWO=("$D/hb.log=Bravo" "$D/hc.log=Charlie")
   AID=$(wid "$D/ha.log"); BID=$(wid "$D/hb.log")
-  grep -q "test hook: leaving rootwound for hub mid-fight" "$D/ha.log" || fail "Alpha never left mid-fight"
-  grep -q "entered hub from rootwound" "$D/ha.log" || fail "Alpha did not arrive in the hub"
-  grep -q "zone welcome: zone=hub authority=$AID" "$D/ha.log" || fail "Alpha should simulate the empty hub"
-  grep -q "player left the zone: Alpha#$AID -> " "$D/hb.log" || fail "Bravo did not see Alpha change zone"
-  grep -q "took over authority: replaying" "$D/hb.log" || fail "Bravo did not take over the zone"
-  grep -q "\[combat\] kill e=.*auth=#$BID" "$D/hc.log" || fail "no kill under the zone's new authority"
-  grep -q "authority scaled enemies for 2 players" "$D/hc.log" || fail "no re-scaling after the authority moved on"
-  grep -q "\[party\] Alpha is in hub" "$D/hc.log" || fail "party roster did not follow Alpha"
+  wait_log "$D/ha.log" "test hook: leaving rootwound for hub mid-fight" || fail "$(apart "Alpha never left mid-fight" "$D/ha.log=Alpha" "${TWO[@]}")"
+  wait_log "$D/ha.log" "entered hub from rootwound" || fail "Alpha did not arrive in the hub"
+  wait_log "$D/ha.log" "zone welcome: zone=hub authority=$AID" || fail "Alpha should simulate the empty hub"
+  wait_log "$D/hb.log" "player left the zone: Alpha#$AID -> " || fail "Bravo did not see Alpha change zone"
+  wait_log "$D/hb.log" "took over authority: replaying" || fail "Bravo did not take over the zone"
+  wait_count "$D/hc.log" "\[combat\] kill e=.*auth=#$BID" 2 || fail "$(apart "no kills under the zone's new authority" "${TWO[@]}")"
+  wait_log "$D/hc.log" "authority scaled enemies for 2 players" || fail "no re-scaling after the authority moved on"
+  wait_log "$D/hc.log" "\[party\] Alpha is in hub" || fail "party roster did not follow Alpha"
+  stop_client "$C"; stop_client "$B"; stop_client "$A"
+  [ "$(grep -c "\[zone\] entered" "$D/ha.log")" -eq 2 ] || fail "Alpha did not stay in the hub"
   grep -o "\[combat\] kill e=.*auth=#$BID" "$D/hb.log" | sort -u >"$D/hb.kills"
   grep -o "\[combat\] kill e=.*auth=#$BID" "$D/hc.log" | sort -u >"$D/hc.kills"
   [ -z "$(comm -13 "$D/hb.kills" "$D/hc.kills")" ] || fail "Charlie saw kills the zone's authority never made"
@@ -1440,21 +1568,25 @@ stage_authority-hops() {
 
 stage_hit-handover() {
   start_server
-  # Alpha (authority) stops resolving Bravo's hits 12 s in and leaves 2.5 s later: those hits
-  # are in flight (sent, never acknowledged). Bravo inherits the zone and must apply each held
-  # hit exactly once.
-  gd --quit-after 4000 -- --connect="$URL" --world=handover --zone=rootwound --name=Alpha --bot --fight --hit-mul=9 --invulnerable --respawn=6 --hold-hits-after=8 --profile=ho-a >"$D/ha.log" 2>&1 &
+  # Alpha (authority) stops resolving Bravo's hits 5 s after Bravo came and leaves 0.6 s after the
+  # first: those hits are in flight (sent, never acknowledged). Bravo, always next to Alpha,
+  # inherits the zone and must apply each held hit exactly once.
+  gd --quit-after 200000 -- --connect="$URL" --world=handover --zone=rootwound --name=Alpha --bot --stay --fight --hit-mul=9 --invulnerable --respawn=6 --wait-for-party=2 --hold-hits-after=5 --profile=ho-a >"$D/ha.log" 2>&1 &
   local A=$!
-  sleep 1
-  gd --quit-after 4000 -- --connect="$URL" --world=handover --zone=rootwound --name=Bravo --bot --fight --hit-mul=9 --invulnerable --respawn=6 --profile=ho-b >"$D/hb.log" 2>&1 &
+  wait_log "$D/ha.log" "zone welcome: zone=rootwound" || fail "Alpha did not get in"
+  gd --quit-after 200000 -- --connect="$URL" --world=handover --zone=rootwound --name=Bravo --beside=Alpha --bot --stay --fight --hit-mul=9 --invulnerable --respawn=6 --profile=ho-b >"$D/hb.log" 2>&1 &
   local B=$!
-  wait "$A" "$B"
-  local BID held n
+  wait_log "$D/hb.log" "zone welcome: zone=rootwound" || fail "Bravo did not get in"
+  local BID held n q TWO=("$D/ha.log=Alpha" "$D/hb.log=Bravo")
   BID=$(wid "$D/hb.log")
-  grep -q "test hook: leaving with held hits" "$D/ha.log" || fail "Alpha never left with held hits"
+  wait_log "$D/ha.log" "test hook: leaving with held hits" || fail "$(apart "Alpha never left with held hits" "${TWO[@]}")"
   held=$(grep -oE "holding hit #$BID:[0-9]+" "$D/ha.log" | grep -oE "[0-9]+$" | sort -u)
-  [ -n "$held" ] || fail "no hit of Bravo's was in flight when Alpha left"
-  grep -qE "took over authority: replaying [1-9][0-9]* pending" "$D/hb.log" || fail "Bravo replayed nothing"
+  [ -n "$held" ] || fail "$(apart "no hit of Bravo's was in flight when Alpha left" "${TWO[@]}")"
+  wait_count "$D/hb.log" "took over authority: replaying [1-9][0-9]* pending" 1 || fail "Bravo replayed nothing"
+  stop_client "$A" # (at the title screen by now)
+  # Bravo fights on: a hit applied late, or twice, would show.
+  wait_count "$D/hb.log" "\[combat\] kill e=.*auth=#$BID" 2 || fail "no kills under the new authority"
+  stop_client "$B"
   # Each held hit is processed exactly once by the new authority (a replay line: applied, or
   # ignored when its enemy is already down) and never applied twice or by the old authority.
   local AID r applied=0
@@ -1481,35 +1613,37 @@ stage_skills-coop() {
   start_server
   # Alpha is trained to combat level 9; both fight in mossgate_walk. Bravo must see Alpha's
   # combat level, and kill XP must land in each player's own weapon skill.
-  gd --quit-after 3600 -- --connect="$URL" --world=skills --zone=mossgate_walk --name=Alpha --bot --fight --hit-mul=6 --invulnerable --respawn=8 --skill-xp=thornblade:6000,barkhide:6000,emberlore:6000 --profile=skills-a >"$D/ska.log" 2>&1 &
+  gd --quit-after 200000 -- --connect="$URL" --world=skills --zone=mossgate_walk --name=Alpha --bot --stay --fight --hit-mul=6 --invulnerable --respawn=8 --skill-xp=thornblade:6000,barkhide:6000,emberlore:6000 --profile=skills-a >"$D/ska.log" 2>&1 &
   local A=$!
-  sleep 1
-  gd --quit-after 3600 -- --connect="$URL" --world=skills --zone=mossgate_walk --name=Bravo --bot --fight --hit-mul=6 --invulnerable --respawn=8 --profile=skills-b >"$D/skb.log" 2>&1 &
+  wait_log "$D/ska.log" "zone welcome: zone=mossgate_walk" || fail "Alpha did not get in"
+  gd --quit-after 200000 -- --connect="$URL" --world=skills --zone=mossgate_walk --name=Bravo --beside=Alpha --bot --stay --fight --hit-mul=6 --invulnerable --respawn=8 --profile=skills-b >"$D/skb.log" 2>&1 &
   local B=$!
-  wait "$A" "$B"
-  local ACOMBAT
+  wait_log "$D/skb.log" "zone welcome: zone=mossgate_walk" || fail "Bravo did not get in"
+  local ACOMBAT TWO=("$D/ska.log=Alpha" "$D/skb.log=Bravo")
   ACOMBAT=$(grep -oE "\[skills\] session: combat [0-9]+" "$D/ska.log" | head -1 | grep -oE "[0-9]+$")
   [ "${ACOMBAT:-1}" -ge 5 ] || fail "Alpha's test skills did not raise combat level ($ACOMBAT)"
-  grep -qE "\[skills\] ally Alpha combat $ACOMBAT total [0-9]+" "$D/skb.log" || fail "Bravo did not see Alpha's combat level $ACOMBAT"
-  grep -qE "\[skills\] ally Bravo combat 1 total 30" "$D/ska.log" || fail "Alpha did not see Bravo's combat/total level"
-  grep -qE "\[skills\] kill xp=[0-9]+ lvl=[0-9]+ \((assist|shared)\) -> .*thornblade\+" "$D/skb.log" || fail "no shared kill XP in Bravo's weapon skill"
-  grep -qE "\[skills\] kill xp=" "$D/ska.log" || fail "Alpha got no kill XP"
+  wait_count "$D/skb.log" "\[skills\] ally Alpha combat $ACOMBAT total [0-9]+" 1 || fail "$(apart "Bravo did not see Alpha's combat level $ACOMBAT" "${TWO[@]}")"
+  wait_count "$D/ska.log" "\[skills\] ally Bravo combat 1 total 30" 1 || fail "$(apart "Alpha did not see Bravo's combat/total level" "${TWO[@]}")"
+  wait_count "$D/skb.log" "\[skills\] kill xp=[0-9]+ lvl=[0-9]+ \((assist|shared)\) -> .*thornblade\+" 2 || fail "$(apart "no shared kill XP in Bravo's weapon skill" "${TWO[@]}")"
+  wait_count "$D/ska.log" "\[skills\] kill xp=" 2 || fail "$(apart "Alpha got no kill XP" "${TWO[@]}")"
+  stop_client "$B"; stop_client "$A"
   no_errors "$D/ska.log" && no_errors "$D/skb.log" || fail "errors in the co-op skills run"
 }
 
 stage_gate() {
   start_server
-  gd --quit-after 3000 -- --connect="$URL" --world=gate --zone=mossgate_walk --name=Alpha --bot --route= --pull-levers-after=5 --profile=gate-a >"$D/ga.log" 2>&1 &
+  gd --quit-after 200000 -- --connect="$URL" --world=gate --zone=mossgate_walk --name=Alpha --bot --route= --wait-for-party=2 --pull-levers-after=3 --profile=gate-a >"$D/ga.log" 2>&1 &
   local A=$!
-  sleep 1
-  gd --quit-after 3000 -- --connect="$URL" --world=gate --zone=mossgate_walk --name=Bravo --bot --route= --profile=gate-b >"$D/gb.log" 2>&1 &
+  wait_log "$D/ga.log" "zone welcome: zone=mossgate_walk" || fail "Alpha did not get in"
+  gd --quit-after 200000 -- --connect="$URL" --world=gate --zone=mossgate_walk --name=Bravo --bot --route= --profile=gate-b >"$D/gb.log" 2>&1 &
   local B=$!
   # The late joiner arrives once the lever is pulled (not on a fixed delay).
-  for _ in $(seq 300); do grep -qE "lever pulled|pulled mossgate_walk/lever" "$D/ga.log" 2>/dev/null && break; sleep 0.1; done
-  sleep 1
-  gd --quit-after 800 -- --connect="$URL" --world=gate --zone=mossgate_walk --name=Charlie --bot --route= --profile=gate-c >"$D/gc.log" 2>&1 &
+  wait_count "$D/ga.log" "lever pulled|pulled mossgate_walk/lever" 1 || fail "$(apart "Alpha did not pull the lever" "$D/ga.log=Alpha" "$D/gb.log=Bravo")"
+  wait_log "$D/gb.log" "gate opened: mossgate_walk/gate" || fail "$(apart "Bravo's gate did not open" "$D/ga.log=Alpha" "$D/gb.log=Bravo")"
+  gd --quit-after 200000 -- --connect="$URL" --world=gate --zone=mossgate_walk --name=Charlie --bot --route= --profile=gate-c >"$D/gc.log" 2>&1 &
   local C=$!
-  wait "$A" "$B" "$C"
+  wait_log "$D/gc.log" "gate opened: mossgate_walk/gate" || fail "late joiner's gate is closed"
+  stop_client "$C"; stop_client "$B"; stop_client "$A"
   grep -qE "test hook: pulled mossgate_walk/lever|lever pulled: mossgate_walk/lever" "$D/ga.log" || fail "Alpha did not pull the lever"
   grep -q "gate opened: mossgate_walk/gate" "$D/ga.log" || fail "Alpha's gate did not open"
   grep -q "shared prop mossgate_walk/lever.* opened by the party" "$D/gb.log" || fail "Bravo never got the lever"
@@ -1771,7 +1905,7 @@ stage_mini-solo() {
 # Alpha and Bravo wake it, Charlie comes in the middle, Alpha (the authority) goes: the others end it.
 stage_mini-coop() {
   start_server
-  local C=(--connect="$URL" --world=mini --zone=mossgate_walk --mini=tollbar --bot --fight --hit-mul=1.5 --invulnerable)
+  local C=(--connect="$URL" --world=mini --zone=mossgate_walk --mini=tollbar --bot --stay --fight --hit-mul=1.5 --invulnerable)
   gd --quit-after 90000 -- "${C[@]}" --name=Alpha --wait-for-party=2 --profile=mini-a >"$D/a.log" 2>&1 &
   local A=$!
   wait_log "$D/a.log" "zone welcome: zone=mossgate_walk" || fail "Alpha did not get in"
@@ -1897,13 +2031,45 @@ stage_dusk-coop() {
   for l in a b c b2; do no_errors "$D/$l.log" || fail "errors in $l"; done
 }
 
+stage_foe-falls() {
+  start_server
+  # Rootwound Terrace: floor y=368, the shaft down to the Prism Chimney x=1152..1200, its gate open.
+  # A charge ends after 368 px in a skid of up to 57: from these places one of them ends at the rim.
+  local C=(--connect="$URL" --world=falls --zone=rootwound --stay --invulnerable --profile) RUN="open; goto 860 368" x
+  for x in 768 776 784 792 800; do RUN="$RUN; spawn stonehorn 1 normal here $x 368"; done
+  gd --quit-after 200000 -- --solo --stay --invulnerable --zone=rootwound --profile=falls-s --name=Solo \
+    --console="$RUN; wait 6; echo charged" >"$D/solo.log" 2>&1 &
+  local S=$!
+  wait_log "$D/solo.log" "^\[dev\] charged" || fail "the charges did not end"
+  stop_client "$S"
+  [ "$(grep -c "k=stonehorn authority charge" "$D/solo.log")" -ge 3 ] || fail "too few charges"
+  ! grep "\[foe\] .* brought home" "$D/solo.log" || fail "a charging Stonehorn fell out"
+  # One set down in the shaft falls out, and is back at its home, for both.
+  gd --quit-after 200000 -- "${C[@]}=falls-a" --name=Alpha \
+    --console="waitfor friend 60; open; wait 1; spawn stonehorn 1 normal here 1000 368; put 5000 1176 420; wait 5; spawn shellgrub 1 normal here 1000 368; freeze on; put 5001 1176 370; wait 1.5; quit" >"$D/a.log" 2>&1 &
+  local A=$!
+  wait_log "$D/a.log" "zone welcome: zone=rootwound" || fail "Alpha did not get in"
+  gd --quit-after 200000 -- "${C[@]}=falls-b" --name=Bravo >"$D/b.log" 2>&1 &
+  local B=$! E F
+  wait_log "$D/a.log" "\[foe\] e=[0-9]* brought home from .*Outside" || fail "$(apart "Alpha brought nobody back" "$D/a.log=Alpha" "$D/b.log=Bravo")"
+  E=$(grep -o "\[foe\] e=[0-9]* brought" "$D/a.log" | head -1 | grep -o "[0-9]*")
+  wait_count "$D/b.log" "combat-status.* e$E:([0-9]+)/\1:[A-Za-z]+@[0-9]+,368" 1 || fail "Bravo does not see e=$E back on its floor"
+  # Alpha leaves the next one hanging in the shaft (frozen): it falls in Bravo's game, and is brought
+  # back by it.
+  wait_log "$D/b.log" "\[foe\] e=[0-9]* brought home from .*Outside" || fail "the next authority brought nobody back"
+  F=$(grep -o "\[foe\] e=[0-9]* brought" "$D/b.log" | tail -1 | grep -o "[0-9]*")
+  [ "$F" != "$E" ] || fail "e=$E fell out again"
+  wait_count "$D/b.log" "combat-status.* auth=#$(wid "$D/b.log") .* e$F:([0-9]+)/\1:[A-Za-z]+@[0-9]+,368" 1 || fail "e=$F is not back on its floor"
+  stop_client "$B"; wait "$A" 2>/dev/null
+  ! grep "\[combat\] kill e=" "$D/a.log" "$D/b.log" || fail "it counted as a kill"
+  [ "$(cat "$D/a.log" "$D/b.log" | grep -c "\[foe\] .* brought home")" -eq 2 ] || fail "somebody was brought back more than once"
+  for x in solo a b; do no_errors "$D/$x.log" || fail "errors in $x"; done
+}
+
 stage_named-coop() {
   start_server
   # They never leave the zone and Bravo is always next to Alpha: who isn't, is what failed.
-  apart() {
-    [ "$(grep -c "\[zone\] entered" "$D/a.log")" = 1 ] && [ "$(grep -c "\[zone\] entered" "$D/b.log")" = 1 ] || { echo "the bots are not in one zone: $1"; return; }
-    grep "^\[status\]" "$D/a.log" | tail -1 | grep -q "Bravo@" && echo "$1" || echo "Alpha does not see Bravo: $1"
-  }
+  local TWO=("$D/a.log=Alpha" "$D/b.log=Bravo")
   local C=(--connect="$URL" --world=named --zone=rootwound --bot --stay --fight --respawn=6)
   # Alpha keeps the door, Bravo is the one who gets hit: lightly dressed, as Alpha's part of a blow
   # of less than 4 is nothing.
@@ -1913,10 +2079,10 @@ stage_named-coop() {
   gd --quit-after 200000 -- "${C[@]}" --name=Bravo --beside=Alpha --wear=1706:10 --profile=named-b >"$D/b.log" 2>&1 &
   local B=$!
   # (Hammer or boots, whichever of her falls comes first.)
-  wait_log "$D/b.log" "\[named\] #[0-9]*: \(Cellar Door\|Heavy Welcome\)" 900 || fail "$(apart "Bravo never saw Alpha's gear at work")"
-  wait_log "$D/a.log" "\[named\] #[0-9]*: Round Trip" 900 || fail "$(apart "Alpha never saw Bravo's axe fly")"
-  wait_log "$D/b.log" "\[effect\] me +shielded from" 900 || fail "$(apart "Alpha's shell did not reach Bravo")"
-  wait_log "$D/a.log" "\[named\] took [0-9]* for" 900 || fail "$(apart "Alpha took no part of Bravo's blows")"
+  wait_log "$D/b.log" "\[named\] #[0-9]*: \(Cellar Door\|Heavy Welcome\)" 900 || fail "$(apart "Bravo never saw Alpha's gear at work" "${TWO[@]}")"
+  wait_log "$D/a.log" "\[named\] #[0-9]*: Round Trip" 900 || fail "$(apart "Alpha never saw Bravo's axe fly" "${TWO[@]}")"
+  wait_log "$D/b.log" "\[effect\] me +shielded from" 900 || fail "$(apart "Alpha's shell did not reach Bravo" "${TWO[@]}")"
+  wait_log "$D/a.log" "\[named\] took [0-9]* for" 900 || fail "$(apart "Alpha took no part of Bravo's blows" "${TWO[@]}")"
   sleep 2
   stop_client "$A"; stop_client "$B"
   local UD="$XDG_DATA_HOME/godot/app_userdata/coop-action-rpg"
@@ -2461,11 +2627,17 @@ stage_challenges-coop() {
   # (The authority, Bea, brings the fallen back.)
   local ALL=(--connect="$URL" --world=chal --zone=rootwound --bot --invulnerable --enemies=shellgrub --respawn=6 --challenge-day=20812
     --challenge-set=kind/shellgrub:2,style/thornblade:3,ability:50)
-  gd --quit-after 11000 -- "${ALL[@]}" --name=Bea --route= --profile=chc-b >"$D/b.log" 2>&1 &
+  gd --quit-after 200000 -- "${ALL[@]}" --name=Bea --route= --go="$D/go" --console="waitfor go 400; quit" --profile=chc-b >"$D/b.log" 2>&1 &
   local B=$!
   for _ in $(seq 100); do grep -q "zone welcome" "$D/b.log" && break; sleep 0.2; done
-  gd --quit-after 8500 -- "${ALL[@]}" --name=Ada --fight --hit-mul=9 --wait-for-party=2 --profile=chc-a >"$D/a.log" 2>&1 &
+  gd --quit-after 200000 -- "${ALL[@]}" --name=Ada --stay --fight --hit-mul=9 --wait-for-party=2 --go="$D/go" --console="waitfor go 400; quit" --profile=chc-a >"$D/a.log" 2>&1 &
   local A=$!
+  for l in a b; do
+    wait_log "$D/$l.log" "\[challenge\] paid daily 20812/0 " 450 || fail "$(apart "$l: the party's kills were not paid" "$D/a.log=Ada" "$D/b.log=Bea")"
+  done
+  wait_log "$D/a.log" "\[challenge\] paid daily 20812/1 " 300 || fail "Ada's own kills with the blade were not paid"
+  sleep 2
+  touch "$D/go"
   wait "$A" "$B"
   for l in a b; do
     [ "$(grep -c "\[challenge\] paid daily 20812/0 glints=15 .*friends=true .*" "$D/$l.log")" -eq 1 ] || fail "$l: the party's kills were not paid once, with the friends' bonus"
@@ -2478,10 +2650,13 @@ stage_challenges-coop() {
   # Going places together: whoever goes first is in company once the other has come after, and
   # where nobody comes one was alone.
   local WALK=(--connect="$URL" --world=chalw --zone=hub --challenge-day=20812 --challenge-set=reach/mossgate_walk,visit:3)
-  gd --quit-after 60000 -- "${WALK[@]}" --name=Bea --console="waitfor friend 60; wait 3.5; tp mossgate_walk; wait 9; tp hub; wait 2; quit" --profile=chw-b >"$D/wb.log" 2>&1 &
+  gd --quit-after 200000 -- "${WALK[@]}" --name=Bea --go="$D/went" --console="waitfor friend 120; waitfor go 120; tp mossgate_walk; waitfor friend 60; wait 7; tp hub; wait 2; quit" --profile=chw-b >"$D/wb.log" 2>&1 &
   B=$!
-  gd --quit-after 60000 -- "${WALK[@]}" --name=Ada --console="waitfor friend 60; wait 1.5; tp mossgate_walk; wait 7; tp rootwound; wait 8; quit" --profile=chw-a >"$D/wa.log" 2>&1 &
+  gd --quit-after 200000 -- "${WALK[@]}" --name=Ada --console="waitfor friend 120; wait 3; tp mossgate_walk; waitfor friend 60; wait 3; tp rootwound; wait 8; quit" --profile=chw-a >"$D/wa.log" 2>&1 &
   A=$!
+  # (Bea follows once Ada is there: the game waits a few seconds for company.)
+  wait_log "$D/wa.log" "\[zone\] entered mossgate_walk" 600 || fail "Ada never went to Mossgate Walk"
+  touch "$D/went"
   wait "$A" "$B"
   for l in wa wb; do
     grep -q "\[challenge\] step daily 20812/1 visit 1/3 friend=true" "$D/$l.log" || fail "$l: a place visited together was no step in company"
@@ -2550,7 +2725,7 @@ stage_challenges-mouse() {
   # that close are taken for one.)
   start_server
   local ALL=(--connect="$URL" --world=chm --zone=rootwound --invulnerable --enemies=shellgrub --challenge-day=20812 --challenge-set=kind/shellgrub:400,air:5)
-  gd -- "${ALL[@]}" --name=Bea --bot --fight --hit-mul=30 --respawn=5.5 --profile=chm-b >"$D/b.log" 2>&1 &
+  gd -- "${ALL[@]}" --name=Bea --bot --stay --fight --hit-mul=30 --respawn=5.5 --profile=chm-b >"$D/b.log" 2>&1 &
   local B=$!
   wait_log "$D/b.log" "\[combat\] kill e=[0-9]* n=2" 300 || fail "Bea fells nothing"
   gd -- "${ALL[@]}" --name=Ada --challenge-glints=130 --input-script="$ROOT/scripts/input/challenges_live.txt" --profile=chm-a >"$D/a.log" 2>&1
@@ -2929,7 +3104,7 @@ stage_assist-coop() {
   start_server
   # Ann has every assist on and simulates the zone; Bob, who has none, comes in later.
   access_settings asc-a '{"damage_taken":50,"hazards":0,"timing":300,"windups":150,"aim_assist":"strong"}'
-  local C=(--connect="$URL" --world=asc --zone=rootwound --bot --fight --enemies=stonehorn --respawn=6 --hit-mul=4 --assist-log)
+  local C=(--connect="$URL" --world=asc --zone=rootwound --bot --stay --fight --enemies=stonehorn --respawn=6 --hit-mul=4 --assist-log)
   # (Ann cannot die: gone before the first kill, there would be none both are paid for.)
   gd -- "${C[@]}" --name=Ann --invulnerable --profile=asc-a >"$D/a.log" 2>&1 &
   local A=$!
@@ -3652,20 +3827,21 @@ stage_lodge-hostile() {
 
 stage_kit-coop() {
   start_server
-  gd --quit-after 1800 -- --connect="$URL" --world=kit --zone=hub --name=Alpha --bot --kit-bot --kindle-full --bar=lantern_pulse,quickening_chime --profile=kit-a >"$D/ka.log" 2>&1 &
+  gd --quit-after 200000 -- --connect="$URL" --world=kit --zone=hub --name=Alpha --bot --stay --kit-bot --kindle-full --bar=lantern_pulse,quickening_chime --profile=kit-a >"$D/ka.log" 2>&1 &
   local A=$!
-  sleep 1
-  gd --quit-after 1500 -- --connect="$URL" --world=kit --zone=hub --name=Bravo --bot --kit-bot --kindle-full --bar=barkward --hurt-self=6 --profile=kit-b >"$D/kb.log" 2>&1 &
+  wait_log "$D/ka.log" "zone welcome: zone=hub" || fail "Alpha did not get in"
+  gd --quit-after 200000 -- --connect="$URL" --world=kit --zone=hub --name=Bravo --bot --stay --beside=Alpha --kit-bot --kindle-full --bar=barkward --hurt-self=6 --profile=kit-b >"$D/kb.log" 2>&1 &
   local B=$!
-  wait "$A" "$B"
-  local AID BID
+  wait_log "$D/kb.log" "zone welcome: zone=hub" || fail "Bravo did not get in"
+  local AID BID TWO=("$D/ka.log=Alpha" "$D/kb.log=Bravo")
   AID=$(wid "$D/ka.log"); BID=$(wid "$D/kb.log")
-  grep -q "\[ability\] remote cast by #$AID Alpha: Quickening Chime" "$D/kb.log" || fail "Bravo did not see Alpha's chime"
-  grep -q "\[effect\] me +haste from #$AID" "$D/kb.log" || fail "Alpha's party haste did not reach Bravo"
-  grep -q "\[effect\] remote Bravo#$BID +shielded" "$D/ka.log" || fail "Alpha did not see Bravo's shell"
-  grep -q "\[ability\] remote cast by #$AID Alpha: Lantern Pulse" "$D/kb.log" || fail "Bravo did not see Alpha's pulse"
-  grep -qE "\[ability\] healed by #$AID Alpha \+[1-9]" "$D/kb.log" || fail "the party heal did not land on Bravo"
-  grep -qE "\[ability\] #$BID healed \+[1-9][0-9]* by me" "$D/ka.log" || fail "Alpha did not see its heal land"
+  wait_count "$D/kb.log" "\[ability\] remote cast by #$AID Alpha: Quickening Chime" 1 || fail "$(apart "Bravo did not see Alpha's chime" "${TWO[@]}")"
+  wait_count "$D/kb.log" "\[effect\] me \+haste from #$AID" 1 || fail "$(apart "Alpha's party haste did not reach Bravo" "${TWO[@]}")"
+  wait_count "$D/ka.log" "\[effect\] remote Bravo#$BID \+shielded" 1 || fail "$(apart "Alpha did not see Bravo's shell" "${TWO[@]}")"
+  wait_count "$D/kb.log" "\[ability\] remote cast by #$AID Alpha: Lantern Pulse" 1 || fail "$(apart "Bravo did not see Alpha's pulse" "${TWO[@]}")"
+  wait_count "$D/kb.log" "\[ability\] healed by #$AID Alpha \+[1-9]" 1 || fail "$(apart "the party heal did not land on Bravo" "${TWO[@]}")"
+  wait_count "$D/ka.log" "\[ability\] #$BID healed \+[1-9][0-9]* by me" 1 || fail "$(apart "Alpha did not see its heal land" "${TWO[@]}")"
+  stop_client "$B"; stop_client "$A"
   for l in ka kb; do no_errors "$D/$l.log" || fail "errors in $l"; done
 }
 
@@ -4195,11 +4371,11 @@ stage_full-party() {
 
 stage_panic-kept() {
   start_server
-  gd --quit-after 3000 -- --connect="$URL" --world=pk --name=Ann --profile=pk --bot --test-panic=3,14 >"$D/online.log" 2>&1 &
+  gd --quit-after 200000 -- --connect="$URL" --world=pk --name=Ann --profile=pk --bot --stay --test-panic=3,14 >"$D/online.log" 2>&1 &
   local G=$!
   # Somebody who comes is something to say to Ann.
   wait_log "$D/online.log" "\[status\] t=4" || fail "Ann never got in"
-  gd --quit-after 3000 -- --connect="$URL" --world=pk --name=Bea --profile=pkb --bot >"$D/other.log" 2>&1 &
+  gd --quit-after 200000 -- --connect="$URL" --world=pk --name=Bea --profile=pkb --bot --stay >"$D/other.log" 2>&1 &
   local B=$!
   wait_log "$D/online.log" "\[ui\] connect screen: Something went wrong" 300 || fail "no way back to the menu"
   # Still running, and with a menu it can be quit from.
@@ -4353,12 +4529,20 @@ stage_memory() {
   # Bravo waits in the hub (keeping the world alive). Alpha clears part of rootwound and leaves
   # the world; rootwound is now empty. Bravo walks in: it simulates the zone from Alpha's last
   # snapshot (the dead stay dead), then rests: the fallen come back.
-  gd --quit-after 16000 -- --connect="$URL" --world=memory --zone=hub --name=Bravo --bot --route= --invulnerable --enter-zone-after=40:rootwound --rest-after=55 --profile=mem-b >"$D/memb.log" 2>&1 &
+  gd --quit-after 200000 -- --connect="$URL" --world=memory --zone=hub --name=Bravo --bot --route= --invulnerable --profile=mem-b --go="$D/go" \
+    --console="waitfor go 400; tp rootwound; wait 5; rest" >"$D/memb.log" 2>&1 &
   local B=$!
-  sleep 2
-  gd --quit-after 4000 -- --connect="$URL" --world=memory --zone=rootwound --name=Alpha --bot --fight --hit-mul=24 --invulnerable --profile=mem-a >"$D/mema.log" 2>&1 &
+  wait_log "$D/memb.log" "zone welcome: zone=hub" || fail "Bravo did not get in"
+  gd --quit-after 200000 -- --connect="$URL" --world=memory --zone=rootwound --name=Alpha --bot --stay --fight --hit-mul=24 --invulnerable --profile=mem-a >"$D/mema.log" 2>&1 &
   local A=$!
-  wait "$A" "$B"
+  wait_count "$D/mema.log" "\[combat\] kill e=" 1 || fail "Alpha killed nothing in rootwound"
+  # (A few seconds for the zone's last snapshots.)
+  sleep 4
+  stop_client "$A"
+  wait_log "$D/server.log" "left.*player.*2" || fail "the server never saw Alpha leave"
+  touch "$D/go"
+  wait_count "$D/memb.log" "\[zone\] [1-9][0-9]* fallen enemies return in rootwound" 1 || fail "the rest did not bring rootwound's dead back"
+  stop_client "$B"
   local BID
   BID=$(wid "$D/memb.log")
   grep -q "\[combat\] kill e=" "$D/mema.log" || fail "Alpha killed nothing in rootwound"
@@ -4770,18 +4954,15 @@ stage_dev-debug() {
 stage_dev-net() {
   start_server
   local A="$D/ada.log" B="$D/bea.log" EV=--world-event=vigil@hub:100000:60 p i
-  gd -- --connect="$URL" --world=dev --zone=rootwound --name=Ada --bot --fight --hit-mul=9 --invulnerable --respawn=6 "$EV" --profile=dev-a >"$A" 2>&1 &
+  gd -- --connect="$URL" --world=dev --zone=rootwound --name=Ada --bot --stay --fight --hit-mul=9 --invulnerable --respawn=6 "$EV" --profile=dev-a >"$A" 2>&1 &
   local PA=$!
-  for _ in $(seq 300); do grep -q "\[net\] zone welcome" "$A" && break; sleep 0.1; done
+  wait_log "$A" "\[net\] zone welcome" || fail "Ada did not get in"
   # Bea is not the authority: her hits and everyone's kills cross the bad connection.
-  gd -- --connect="$URL" --world=dev --zone=rootwound --name=Bea --bot --fight --hit-mul=9 --invulnerable --respawn=6 "$EV" --profile=dev-b \
+  gd -- --connect="$URL" --world=dev --zone=rootwound --name=Bea --bot --stay --fight --hit-mul=9 --invulnerable --respawn=6 "$EV" --profile=dev-b \
     --console="netsim 150 30 5; view net on; echo fight" >"$B" 2>&1 &
   local PB=$! AID KA KB
-  for _ in $(seq 900); do
-    [ "$(grep -c "\[combat\] kill e=" "$B")" -ge 4 ] && break
-    sleep 0.1
-  done
   AID=$(wid "$A")
+  wait_count "$B" "\[combat\] kill e=.*auth=#$AID" 4 450 || fail "$(apart "too few shared kills" "$A=Ada" "$B=Bea")"
   sleep 2 # (what is still on its way)
   kill "$PA"; wait "$PA" 2>/dev/null
   grep -q "\[dev\] netsim: 150 ms +0-30, 5 % loss each way" "$B" || fail "netsim did not start"
@@ -4789,7 +4970,6 @@ stage_dev-net() {
   grep -oE "\[combat\] kill e=.*auth=#$AID" "$B" | sort >"$D/b.kills"
   grep -oE "\[combat\] kill e=.*auth=#$AID" "$A" | sort >"$D/a.kills"
   echo "   kills: Ada $(wc -l <"$D/a.kills"), Bea $(wc -l <"$D/b.kills")"
-  [ "$(wc -l <"$D/b.kills")" -ge 3 ] || fail "too few shared kills"
   [ -z "$(uniq -d "$D/b.kills")" ] || fail "Bea saw a kill twice"
   [ -z "$(comm -13 "$D/a.kills" "$D/b.kills")" ] || fail "Bea saw kills the authority never made"
   kills_consistent "$A" && kills_consistent "$B" || fail "kill numbering"
@@ -5009,7 +5189,7 @@ stage_quest-coop() {
   local QC=(--connect="$URL" --world=quests --zone=rootwound --enemies=shellgrub --respawn=10 --invulnerable --quest-start=grub_cull,jorys_pack)
   # Under load a fixed run length left Ann too few kills (scale-2 shellgrubs at hit-mul 3): hit
   # harder, and run until both conditions are seen (or the stage times out), not a frame count.
-  gd --quit-after 60000 -- "${QC[@]}" --name=Ann --profile=smoke-qa --bot --fight --hit-mul=9 --quest-give=961:2 --quest-talk=jory@20 >"$D/quest-a.log" 2>&1 &
+  gd --quit-after 60000 -- "${QC[@]}" --name=Ann --profile=smoke-qa --bot --stay --fight --hit-mul=9 --wait-for-party=2 --quest-give=961:2 --quest-talk=jory@20 >"$D/quest-a.log" 2>&1 &
   local A=$!
   sleep 2
   gd --quit-after 60000 -- "${QC[@]}" --name=Bea --profile=smoke-qb >"$D/quest-b.log" 2>&1 &
@@ -5064,19 +5244,47 @@ wait_log() { # file pattern tries(0.2 s each)
   for _ in $(seq "${3:-300}"); do grep -q -- "$2" "$1" 2>/dev/null && return 0; sleep 0.2; done
   return 1
 }
+# The same, for the N-th line that matches.
+wait_count() { # file pattern n tries(0.2 s each)
+  for _ in $(seq "${4:-300}"); do [ "$(grep -cE -- "$2" "$1" 2>/dev/null)" -ge "$3" ] && return 0; sleep 0.2; done
+  return 1
+}
+# A co-op stage failed while its bots run: "$1", and whether they were apart. Then log=Name of
+# everyone who should be in one zone.
+apart() {
+  local what=$1 p q
+  shift
+  for p; do
+    [ "$(grep -c "\[zone\] entered" "${p%=*}")" -eq 1 ] || { echo "the bots are not in one zone (${p##*=}): $what"; return; }
+  done
+  for p; do
+    for q; do
+      [ "$p" = "$q" ] || grep "^\[status\]" "${p%=*}" | tail -1 | grep -q "[[ ,]${q##*=}@" ||
+        { echo "${p##*=} does not see ${q##*=}: $what"; return; }
+    done
+  done
+  echo "$what"
+}
 
 stage_coop-party() {
   start_server
-  # Alpha opens a dialogue with Wick before Bravo arrives: Bravo must still see the bubble.
-  gd --quit-after 2400 -- --connect="$URL" --world=party --zone=hub --name=Alpha --bot --route= --invulnerable --trade-test --ping-test --quest-talk=wick@1 --profile=party-a >"$D/pa.log" 2>&1 &
+  # Alpha opens a dialogue with Wick before Bravo arrives, and stays in it until then: Bravo must
+  # still see the bubble.
+  gd --quit-after 200000 -- --connect="$URL" --world=party --zone=hub --name=Alpha --bot --route= --invulnerable --trade-test --ping-test --quest-talk=wick@1 --wait-for-party=2 --profile=party-a >"$D/pa.log" 2>&1 &
   local A=$!
   wait_log "$D/pa.log" "\[dialogue\] wick" || fail "Alpha never opened a dialogue"
-  gd --quit-after 2000 -- --connect="$URL" --world=party --zone=hub --name=Bravo --bot --route= --invulnerable --trade-test --ping-test --profile=party-b >"$D/pb.log" 2>&1 &
+  gd --quit-after 200000 -- --connect="$URL" --world=party --zone=hub --name=Bravo --bot --route= --invulnerable --trade-test --ping-test --profile=party-b >"$D/pb.log" 2>&1 &
   local B=$!
-  wait "$A" "$B"
-  local AID BID
+  wait_log "$D/pb.log" "zone welcome: zone=hub" || fail "Bravo did not get in"
+  local AID BID TWO=("$D/pa.log=Alpha" "$D/pb.log=Bravo")
   AID=$(wid "$D/pa.log"); BID=$(wid "$D/pb.log")
-  grep -q "\[quest\] #$AID is talking" "$D/pb.log" || fail "the late joiner did not see Alpha's dialogue in progress"
+  wait_log "$D/pb.log" "\[quest\] #$AID is talking" || fail "$(apart "the late joiner did not see Alpha's dialogue in progress" "${TWO[@]}")"
+  wait_log "$D/pa.log" "\[trade\] done with #$BID: " || fail "$(apart "the trade did not complete for Alpha" "${TWO[@]}")"
+  wait_log "$D/pb.log" "\[trade\] done with #$AID: " || fail "$(apart "the trade did not complete for Bravo" "${TWO[@]}")"
+  wait_log "$D/pa.log" "\[party\] ping from Bravo kind=Danger" || fail "$(apart "Alpha did not get Bravo's pings" "${TWO[@]}")"
+  wait_log "$D/pb.log" "\[party\] ping from Alpha kind=Danger" || fail "$(apart "Bravo did not get Alpha's pings" "${TWO[@]}")"
+  sleep 2
+  stop_client "$B"; stop_client "$A"
   for k in Here "Help!" Loot Danger; do
     grep -q "\[party\] ping from Alpha kind=$k" "$D/pb.log" || fail "Bravo did not get Alpha's $k ping"
     grep -q "\[party\] ping from Bravo kind=$k" "$D/pa.log" || fail "Alpha did not get Bravo's $k ping"
@@ -5103,12 +5311,13 @@ stage_coop-party() {
 
 stage_coop-travel() {
   start_server
-  gd --quit-after 3000 -- --connect="$URL" --world=trav --zone=hub --name=Alpha --bot --route=2 --invulnerable --profile=trav-a >"$D/ta.log" 2>&1 &
+  gd --quit-after 200000 -- --connect="$URL" --world=trav --zone=hub --name=Alpha --bot --route=2 --invulnerable --profile=trav-a >"$D/ta.log" 2>&1 &
   local A=$!
-  sleep 1
-  gd --quit-after 2600 -- --connect="$URL" --world=trav --zone=hub --name=Bravo --bot --route= --invulnerable --travel-to-player=10 --profile=trav-b >"$D/tb.log" 2>&1 &
+  wait_log "$D/ta.log" "\[net\] zone welcome: zone=rootwound" || fail "Alpha did not get to Rootwound"
+  gd --quit-after 200000 -- --connect="$URL" --world=trav --zone=hub --name=Bravo --bot --route= --invulnerable --travel-to-player=5 --profile=trav-b >"$D/tb.log" 2>&1 &
   local B=$!
-  wait "$A" "$B"
+  wait_log "$D/tb.log" "\[zone\] joined ally #" || fail "Bravo did not land next to Alpha: $(grep "\[party\]\|\[zone\]" "$D/tb.log" | tail -2)"
+  stop_client "$B"; stop_client "$A"
   grep -q "\[party\] window opened" "$D/tb.log" || fail "the party window did not open"
   grep -q "\[party\] travel channel to Alpha in rootwound" "$D/tb.log" || fail "no travel channel to Alpha"
   ! grep -q "\[party\] travel channel broken" "$D/tb.log" || fail "the channel broke"
@@ -5132,7 +5341,7 @@ stage_world-event() {
   # (The window was 80 s: under heavy load the vigil ran out of time, or Bravo's restart came
   # after the window had closed and so never saw the event it was paid for.)
   local EV=--world-event=vigil@mossgate_walk:130:120
-  local C=(--connect="$URL" --world=event --zone=mossgate_walk --bot --fight --hit-mul=9 --invulnerable "$EV")
+  local C=(--connect="$URL" --world=event --zone=mossgate_walk --bot --stay --fight --hit-mul=9 --invulnerable "$EV")
   gd --quit-after 90000 -- "${C[@]}" --name=Alpha --profile=ev-a >"$D/ea.log" 2>&1 &
   local A=$!
   # An event Alpha is in from its first seconds (not the tail of one already running).
@@ -5246,7 +5455,7 @@ stage_world-event-hunt() {
   # stops coming, draws the bots' blows (728 of 1029 damage in the 150 s it once had).
   local EV="--world-event=hunt@rootwound:$(event_period 600 15):600"
   # (Plain damage: the hunt must last a few of the quarry's 18 s roam legs.)
-  local C=(--connect="$URL" --world=hunt --zone=rootwound --bot --fight --invulnerable "$EV")
+  local C=(--connect="$URL" --world=hunt --zone=rootwound --bot --stay --fight --invulnerable "$EV")
   gd --quit-after 200000 -- "${C[@]}" --name=Alpha --profile=eh-a >"$D/ha.log" 2>&1 &
   local A=$!
   wait_log "$D/ha.log" "\\[event\\] joined slot=[0-9]* kind=hunt zone=rootwound players=1 t+[0-9]\{1,2\}s" 450 || fail "the hunt never started for Alpha"
@@ -5289,7 +5498,7 @@ stage_world-event-rush() {
   # Glowfall in Ivy Cistern: Alpha and Bravo gather from their own (replenished, rich) node
   # copies; Bravo's items reach the authority as points; Charlie joins late.
   local EV=--world-event=rush@ivy_cistern:120:110
-  local C=(--connect="$URL" --world=glow --zone=ivy_cistern --bot --prof-test=gather --prof-bot --invulnerable "$EV"
+  local C=(--connect="$URL" --world=glow --zone=ivy_cistern --bot --stay --prof-test=gather --prof-bot --invulnerable "$EV"
     --skill-xp=delving:40000,foraging:40000,angling:40000,scrounging:40000)
   gd --quit-after 90000 -- "${C[@]}" --name=Alpha --profile=er-a >"$D/ra.log" 2>&1 &
   local A=$!
@@ -5351,7 +5560,7 @@ stage_net-interest() {
   # Slag Galleries is 1600 px wide: Alpha fights all over it, Bravo stays at the entrance,
   # so Alpha crosses the near / far boundary (720 px) again and again.
   local C=(--connect="$URL" --world=far --zone=slag_galleries --invulnerable)
-  gd --quit-after 90000 -- "${C[@]}" --name=Alpha --bot --fight --hit-mul=9 --walk-to=30:120 --zone-hop-after=60 --profile=ni-a >"$D/na.log" 2>&1 &
+  gd --quit-after 90000 -- "${C[@]}" --name=Alpha --bot --stay --fight --hit-mul=9 --walk-to=30:120 --zone-hop-after=60 --profile=ni-a >"$D/na.log" 2>&1 &
   local A=$!
   wait_log "$D/na.log" "zone welcome: zone=slag_galleries" || fail "Alpha did not get in"
   # Bravo waits at the far (west) end; Alpha comes in at the east end and fights westwards.
@@ -6238,15 +6447,16 @@ stage_coop-crowd() {
   local SP=$!
   local CROWD; crowd_bin
   # Two real game clients in the crowd's zone (Rootwound), the 30 fake players around them.
-  local G=(--connect="$URL" --world=crowd --zone=rootwound --bot --fight --hit-mul=9 --invulnerable --perf-log)
-  gd --quit-after 2400 -- "${G[@]}" --name=Alpha --profile=crowd-a >"$D/ca.log" 2>&1 &
+  local G=(--connect="$URL" --world=crowd --zone=rootwound --bot --stay --fight --hit-mul=9 --invulnerable --perf-log)
+  gd --quit-after 200000 -- "${G[@]}" --name=Alpha --profile=crowd-a >"$D/ca.log" 2>&1 &
   local A=$!
   wait_log "$D/ca.log" "zone welcome: zone=rootwound" || fail "Alpha did not get in"
-  gd --quit-after 2200 -- "${G[@]}" --name=Bravo --profile=crowd-b >"$D/cb.log" 2>&1 &
+  gd --quit-after 200000 -- "${G[@]}" --name=Bravo --profile=crowd-b >"$D/cb.log" 2>&1 &
   local B=$!
   wait_log "$D/cb.log" "zone welcome: zone=rootwound" || fail "Bravo did not get in"
   "$CROWD" "$URL" 30 25 "$SP" >"$D/crowd.txt" 2>&1 || fail "crowd benchmark failed"
-  wait "$A" "$B"
+  wait_count "$D/ca.log" "\[net\] traffic .*remotes=3[0-9]" 1 || true
+  stop_client "$B"; stop_client "$A"
   sed 's/^/   /' "$D/crowd.txt"
   grep -q "failures 0" "$D/crowd.txt" || fail "crowd players failed to connect / send"
   grep -qE "\[net\] traffic .*remotes=3[0-9]" "$D/ca.log" || fail "Alpha never saw the crowd"

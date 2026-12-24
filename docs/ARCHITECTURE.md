@@ -267,9 +267,16 @@ displays, applies damage (after its Defence) and tells others with `PlayerHurt` 
 sound). At 0 HP with teammates present it is **downed** (`PlayerDowned`, `AnimState::Downed`,
 enemies ignore it) for a 15 s bleed-out; alone, or when the bleed-out ends or the last teammate
 leaves, it **dies** (`PlayerDied`): the RPG death penalty applies and it respawns at the last
-shrine (`PlayerRespawned`). A teammate standing within 30 px and holding interact channels for
+shrine (`PlayerRespawned`), travelling there if that is in another zone. A teammate standing within 30 px and holding interact channels for
 1.5 s (`Reviving { active }` shows progress to everyone), then sends `ReviveRequest`; only the
-downed player's own client applies it (if still downed) and broadcasts `PlayerRevived { by, hp }`.
+downed player's own client applies it (if still downed) and broadcasts `PlayerRevived { by, hp }`:
+it gets up where it lay, wherever its last shrine is (`coop::life_travels`).
+
+**Foes stay in their zone** (`logic/enemy_ai/keep.rs`). Exits in the floor are open shafts. No foe on foot
+gets over one, by its legs or by a blow, unless its own leap comes down on a floor beyond. Whoever is outside
+all the same is put back at its home by the zone's authority at once (bosses after 2 s), and an ordinary foe
+that can't walk home and has nobody to fight after 20 s (40 s in sight). It keeps its health and is no kill,
+comes back beside a player who stands there, and shows the puff of a foe that appears. Tests: `tests_keep.rs`, smoke stage `foe-falls`.
 
 **Hit-stop** never pauses the game: it freezes the local attacker's avatar and the struck enemy
 (on the authority that delays its simulation; elsewhere only the display) for 55–110 ms, and other

@@ -23,6 +23,7 @@ use super::{gv, layers, lv, rect_points};
 use crate::logic::access::Outline;
 use crate::logic::enemy_ai::beacon::{self, Beam};
 use crate::logic::enemy_ai::cues;
+use crate::logic::enemy_ai::keep;
 use crate::logic::enemy_ai::pose::{self, Clip};
 use crate::logic::enemy_ai::{
     Archetype, Around, AttackId, BrainEvent, Elite, EnemyBrain, HitResult, Mode, Sense, blinker,
@@ -41,6 +42,8 @@ const HP_LOCK: f64 = 0.4;
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct EnemyTick {
     pub respawned: bool,
+    /// Put back at its home, alive.
+    pub returned: bool,
     pub died: bool,
     /// Brain events (authority only): telegraphs, projectiles, cues, summons.
     pub events: Vec<BrainEvent>,
@@ -48,7 +51,7 @@ pub struct EnemyTick {
 
 impl EnemyTick {
     pub fn is_empty(&self) -> bool {
-        !self.respawned && !self.died && self.events.is_empty()
+        !self.respawned && !self.returned && !self.died && self.events.is_empty()
     }
 }
 
@@ -168,6 +171,8 @@ pub struct EnemyNode {
     pub known: bool,
     /// Horizontal limits (zone edges minus a tile): enemies never wander out through exits.
     bounds: Option<(f32, f32)>,
+    /// Authority: whether it has to be put back at its home.
+    keep: keep::Keep,
 }
 
 #[godot_api]
@@ -893,6 +898,7 @@ impl EnemyNode {
                 1.0
             };
             self.knockback = knockback * k;
+            self.keep.touched();
             self.bar_t = 3.0;
             self.refresh_bar();
         }
@@ -1070,6 +1076,31 @@ impl EnemyNode {
             hazards: around.hazards,
             water: around.water,
         };
+        if let Some(why) = around
+            .bounds
+            .and_then(|z| self.keep.tick(&self.brain, &z, &sense))
+        {
+            godot_print!(
+                "[foe] e={} brought home from ({:.0},{:.0}): {why:?}",
+                self.id.0,
+                pos.x,
+                pos.y
+            );
+            let mut to = self.brain.home;
+            if let Some(z) = around.bounds {
+                // (One made over a shaft gets the floor beside it for a home.)
+                to = z.settle(to, self.brain.size(), self.brain.def.flies());
+                self.brain.home = to;
+                to = z.way_back(&self.brain, targets).unwrap_or(to);
+            }
+            self.brain.brought_home();
+            self.knockback = V2::ZERO;
+            self.wall = 0;
+            self.stand_at(to);
+            out.returned = true;
+            self.refresh_visual(dt);
+            return out;
+        }
         let drive = self.brain.tick(&sense);
         out.events = std::mem::take(&mut self.brain.events);
         if out.events.contains(&BrainEvent::Respawned) {
@@ -1094,12 +1125,21 @@ impl EnemyNode {
             if let Some(vy) = drive.vy {
                 vel.y = vy;
             }
-            if self.knockback != V2::ZERO {
+            let struck = self.knockback != V2::ZERO;
+            let legs = self.keep.legs(drive.vy, self.on_floor, struck);
+            if struck {
                 vel = self.knockback;
                 self.knockback = V2::ZERO;
             }
             if drive.gravity {
                 vel.y = (vel.y + GRAVITY * dt).min(400.0);
+                if let Some(z) = &around.bounds {
+                    let step = self.base().get_physics_process_delta_time() as f32;
+                    let size = self.brain.size();
+                    if let Some(vx) = keep::brink(z, pos, vel, size, legs, step) {
+                        vel.x = vx;
+                    }
+                }
             }
             let mut base = self.base_mut();
             base.set_velocity(gv(vel));
@@ -1126,6 +1166,22 @@ impl EnemyNode {
                     base.set_global_position(gv(p));
                     let v = base.get_velocity();
                     base.set_velocity(Vector2::new(0.0, v.y));
+                }
+            }
+            // What flies doesn't leave through an exit in the floor or the ceiling either. (Bosses and
+            // mini-bosses have moves of their own up there.)
+            let mut ceiling = ceiling;
+            let big = self.brain.def.is_boss() || self.brain.def.archetype == Archetype::Champion;
+            if let Some(z) = around.bounds.filter(|_| !drive.gravity && !big) {
+                let mut p = self.feet();
+                let y = between(p.y, self.brain.size().y, z.height);
+                if y != p.y {
+                    ceiling |= y > p.y;
+                    p.y = y;
+                    let mut base = self.base_mut();
+                    base.set_global_position(gv(p));
+                    let v = base.get_velocity();
+                    base.set_velocity(Vector2::new(v.x, 0.0));
                 }
             }
             self.wall = wall;
@@ -1228,10 +1284,15 @@ impl EnemyNode {
         self.brain.facing = s.facing;
         self.snap_anim = s.anim;
         // Teleports (respawn, dropper snapping to its ceiling, boss reset) don't interpolate.
-        let jump = self
-            .interp
-            .sample(now)
-            .is_some_and(|p| (p - pos).length() > 48.0);
+        let leap = self.interp.sample(now).map_or(0.0, |p| (p - pos).length());
+        let jump = leap > 48.0;
+        // (Its authority put it back: it is calm, at home, and came a long way at once.)
+        out.returned = !out.respawned
+            && self.brain.alive()
+            && self.brain.is_ordinary()
+            && leap > 96.0
+            && matches!(self.brain.mode, Mode::Idle | Mode::Prowl)
+            && (pos - self.brain.home).length() < 200.0;
         if out.respawned || self.interp.is_empty() || jump {
             self.interp.reset(now, pos);
         } else {
@@ -1269,6 +1330,7 @@ impl EnemyNode {
     /// the displayed position, the last replicated velocity, HP, AI state and respawn countdown.
     pub fn take_over(&mut self) {
         self.interp = InterpBuffer::default();
+        self.keep = keep::Keep::default();
         // (From here on `statuses` is the truth, for the hits replayed before the first tick too.)
         self.puppet_mode = false;
         // Statuses continue with their replicated durations and strengths (protocol v9);

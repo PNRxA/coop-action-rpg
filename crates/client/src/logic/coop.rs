@@ -295,6 +295,20 @@ impl Vitals {
     }
 }
 
+/// Where a turn in our player's life sends them: `Respawned`, they get up at their `checkpoint`,
+/// also in another zone than `here`. (Not out of a Lantern Trial: that is in its antechamber, from
+/// where they walk back in.) Revived by a teammate, they stay where they lay.
+pub fn life_travels(
+    ev: LifeEvent,
+    checkpoint: Option<&(String, [f32; 2])>,
+    here: &str,
+) -> Option<(String, [f32; 2])> {
+    (ev == LifeEvent::Respawned && !super::trials::is_trial(here))
+        .then_some(checkpoint)?
+        .filter(|(zone, _)| zone != here)
+        .cloned()
+}
+
 /// HP a revive restores.
 pub fn revive_hp(max_hp: i32, t: &CoopTuning) -> i32 {
     ((max_hp as f32 * t.revive_hp).round() as i32).clamp(1, max_hp.max(1))
@@ -653,6 +667,33 @@ mod tests {
         assert_eq!(v.tick(1.0, true, &t), None);
         assert_eq!(v.revive(), Some(LifeEvent::Revived));
         assert_eq!(v.revive(), None);
+    }
+
+    #[test]
+    fn only_a_respawn_goes_to_the_checkpoint() {
+        let t = t();
+        let far = ("hub".to_owned(), [440.0, 400.0]);
+        let go = |ev, here| life_travels(ev, Some(&far), here);
+        // Down, and up again with a teammate's help: nowhere.
+        let mut v = Vitals::default();
+        let down = v.on_lethal(true, &t).unwrap();
+        assert_eq!(go(down, "rootwound"), None);
+        assert_eq!(go(v.revive().unwrap(), "rootwound"), None);
+        // Bled out, and dead alone: to the checkpoint, once the wait is over.
+        for allies in [true, false] {
+            let mut v = Vitals::default();
+            let mut evs = vec![v.on_lethal(allies, &t).unwrap()];
+            for _ in 0..60 * 20 {
+                evs.extend(v.tick(1.0 / 60.0, allies, &t));
+            }
+            let went: Vec<_> = evs.iter().filter_map(|e| go(*e, "rootwound")).collect();
+            assert_eq!(went, std::slice::from_ref(&far), "{evs:?}");
+        }
+        // In the zone of the checkpoint they are there already; a trial has a place of its own.
+        assert_eq!(go(LifeEvent::Respawned, "hub"), None);
+        let trial = format!("{}lantern", crate::logic::trials::PREFIX);
+        assert_eq!(go(LifeEvent::Respawned, &trial), None);
+        assert_eq!(life_travels(LifeEvent::Respawned, None, "rootwound"), None);
     }
 
     #[test]
