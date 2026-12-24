@@ -385,39 +385,42 @@ pub fn total(a: &Account) -> (usize, usize) {
 }
 
 impl Gift {
-    /// "60 coins", "Dye: Paprika", "Title: Elsewhere", "Look: Tin Mug".
+    /// "60 coins", "Paprika (dye)", "Usually Elsewhere (title)", "Tin Mug (hip)".
     pub fn describe(self) -> String {
-        use super::cosmetic_catalog as cos;
-        match self {
-            Gift::Coins(n) => format!("{n} coins"),
+        let (name, what) = match self {
+            Gift::Coins(n) => return format!("{n} coins"),
             Gift::Dye(id) => {
-                format!("Dye: {}", super::cosmetics::dye(id).map_or(id, |d| d.name))
+                let d = super::cosmetics::dye(id);
+                (d.map_or(id, |d| d.name).to_owned(), "dye")
             }
             Gift::Title(id) => {
-                format!("Title: {}", super::compendium::title_name(id).unwrap_or(id))
+                let t = super::compendium::title_name(id);
+                (t.unwrap_or(id).to_owned(), "title")
             }
             Gift::Look(key) => {
                 let what = match key.split_once('/') {
-                    Some(("badge", _)) => "Badge",
-                    Some(("plate", _)) => "Title style",
-                    Some(("stance", _)) => "Stance",
+                    Some(("badge", _)) => "badge",
+                    Some(("plate", _)) => "title style",
+                    Some(("stance", _)) => "stance",
                     Some(("item", id)) => match id.split('_').next() {
-                        Some("headgear") => "Hat",
-                        Some("cape") => "Back",
-                        Some("hip") => "Hip",
-                        Some("face") => "Face",
-                        _ => "Look",
+                        Some("headgear") => "hat",
+                        Some("cape") => "back",
+                        Some("hip") => "hip",
+                        Some("face") => "face",
+                        _ => "look",
                     },
-                    _ => "Look",
+                    _ => "look",
                 };
-                let name = cos::key_name(key).unwrap_or_else(|| key.to_owned());
-                format!("{what}: {name}")
+                let name = super::cosmetic_catalog::key_name(key);
+                (name.unwrap_or_else(|| key.to_owned()), what)
             }
             Gift::Furnishing(key) => {
                 let d = super::lodging::catalog::catalog().get(key);
-                format!("Furnishing: {}", d.map_or(key, |d| d.name.as_str()))
+                let name = d.map_or(key, |d| d.name.as_str());
+                (name.to_owned(), "furnishing")
             }
-        }
+        };
+        format!("{name} ({what})")
     }
 }
 

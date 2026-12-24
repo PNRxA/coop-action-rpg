@@ -848,6 +848,35 @@ fn seconds_in_the_air_count_in_the_plumbless() {
     assert!(elsewhere.is_empty());
 }
 
+/// The first shaft of the Long Plumb, light for 36 tiles, is enough with one plain jump, played with
+/// the real movement: nobody needs a second jump, wings or luck.
+#[test]
+fn hang_time_needs_only_the_long_plumb() {
+    use crate::logic::movement::{Contacts, Controller, MoveInput, MoveParams};
+    let mut c = Controller::new(MoveParams::default());
+    c.set_weight(crate::logic::weight::LIGHT, 0);
+    let (mut y, mut vel, mut secs) = (0.0, V2::ZERO, 0.0);
+    let dt = 1.0 / 60.0;
+    let mut floor = true;
+    while y < 34.0 * TILE && secs < 20.0 {
+        let input = MoveInput {
+            jump_pressed: floor,
+            jump_held: true,
+            ..Default::default()
+        };
+        let on = Contacts {
+            on_floor: floor,
+            ..Default::default()
+        };
+        vel = c.step(dt, &input, on, vel).0;
+        floor = false;
+        y += vel.y * dt;
+        secs += dt;
+    }
+    let need = deed("hang_time").unwrap().most() as f32;
+    assert!(secs > need + 0.4, "{secs:.1} s in the air");
+}
+
 #[test]
 fn falls_are_measured_from_where_they_began() {
     // A third of a tile a tick.

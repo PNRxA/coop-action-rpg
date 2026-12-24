@@ -2839,7 +2839,7 @@ stage_challenges-input() {
   ! grep -q "\[challenge\] bought" "$N" || fail "unsaved account: bought all the same"
   grep -q "\[ui\] Challenges: Can't: your account could not be saved" "$N" || fail "unsaved account: the player was not told"
   # (The deeds of a known map are there, and wait for the account.)
-  jq -se 'all(.character.ledger.moves[]?.unlocks[]?; startswith("dye:tallow") or startswith("dye:wick") or startswith("dye:lamp") | not)' "$UD/characters_chi-no/ash.json" "$UD/characters_chi-no/ash.json.bak" >/dev/null || fail "unsaved account: the purchase is still in the character's log"
+  jq -se 'all(.[].character.ledger.moves[]?.unlocks[]?; startswith("dye:tallow") or startswith("dye:wick") or startswith("dye:lamp") | not)' "$UD/characters_chi-no/ash.json" "$UD/characters_chi-no/ash.json.bak" >/dev/null || fail "unsaved account: the purchase is still in the character's log"
   for l in "$K" "$P"; do
     ! grep "\[ui-check\]" "$l" | grep -qv " 0 issue" || fail "layout issues: $(grep "\[ui-check\]" "$l" | grep -v " 0 issue" | head -3)"
   done

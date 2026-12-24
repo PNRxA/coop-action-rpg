@@ -217,9 +217,9 @@ pub const DEEDS: &[Deed] = &[
         "hang_time",
         Places,
         "Hang Time",
-        "Stay in the air of the Plumbless for five seconds, touching neither floor nor wall.",
+        "Stay in the air of the Plumbless for four seconds, touching neither floor nor wall.",
         Live,
-        &[s(5, &[Coins(60)])],
+        &[s(4, &[Coins(60)])],
     ),
     d(
         32,
