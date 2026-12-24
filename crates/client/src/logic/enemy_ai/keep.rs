@@ -27,6 +27,8 @@ const UNSEEN: f32 = 380.0;
 const ROOM: f32 = 64.0;
 /// This close to home nobody is lost.
 const NEAR: f32 = 48.0;
+/// How often it is asked whether a foe has a way home.
+const LOOK_EVERY: f32 = 0.5;
 /// What flies and hasn't come home by itself is stuck behind something: this far off.
 const FAR_OFF: f32 = 140.0;
 const GRAVITY: f32 = 900.0;
@@ -36,6 +38,8 @@ const FALL: f32 = 400.0;
 #[derive(Debug, Clone, Copy)]
 pub struct Bounds<'a> {
     pub ground: Footing<'a>,
+    /// [`crate::logic::level::Level::deepest`].
+    pub deepest: &'a [f32],
     pub height: f32,
 }
 
@@ -49,7 +53,11 @@ pub enum Lost {
 impl Bounds<'_> {
     /// Nothing to land on under `p`.
     pub fn bottomless(&self, p: V2) -> bool {
-        self.ground.floor_below(p, f32::INFINITY).is_none()
+        let col = (p.x / TILE).floor();
+        let floor = (col >= 0.0)
+            .then(|| self.deepest.get(col as usize))
+            .flatten();
+        floor.is_none_or(|y| p.y > *y + 2.0)
     }
 
     /// A body of `size` with its feet there is out of the zone.
@@ -174,6 +182,7 @@ pub fn brink(z: &Bounds, feet: V2, vel: V2, size: V2, legs: Legs, dt: f32) -> Op
 pub struct Keep {
     out_t: f32,
     astray_t: f32,
+    look_t: f32,
     leaping: bool,
 }
 
@@ -215,11 +224,20 @@ impl Keep {
             && !b.roused()
             && !b.hanging()
             && matches!(b.mode, Mode::Idle | Mode::Chase | Mode::Prowl);
-        if !calm || !astray(b, z, s) {
+        if !calm {
+            (self.astray_t, self.look_t) = (0.0, 0.0);
+            return None;
+        }
+        self.look_t += s.dt;
+        if self.look_t < LOOK_EVERY {
+            return None;
+        }
+        let past = std::mem::take(&mut self.look_t);
+        if !astray(b, z, s) {
             self.astray_t = 0.0;
             return None;
         }
-        self.astray_t += s.dt;
+        self.astray_t += past;
         let seen = s
             .targets
             .iter()

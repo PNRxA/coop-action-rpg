@@ -211,7 +211,7 @@ lodge-deaf|180||lodgings in a kept world: the owner's client hangs without closi
 lodge-eight|300||lodgings co-op: eight players in one room (five knock at the door, two follow the owner in from the Party window); all seven end on the owner's layout after live edits
 lodge-input|420||lodgings through real input: decorating (palette by keys and the mouse wheel, place, flip, move, store, done) with keys, then a gamepad; nothing covers the room while decorating; a visitor signs the guest book by typing (keyboard) and with a ready-made note (gamepad); the hub door's list with keys, gamepad and mouse, to an owner who is away
 lodge-hostile|240||lodgings co-op: an owner's client sends hostile layouts (thousands of pieces, junk ids and text) and an oversized note: the visitor clamps them, keeps running, and follows the next real edit
-monkey|240|nightly|30 min of random input solo (keys, menus, dialogue, stations): no errors, no stuck player, no bad numbers, the save loads
+monkey|480|nightly|30 min of random input solo (keys, menus, dialogue, stations): no errors, no stuck player, no bad numbers, the save loads
 monkey-coop|300|nightly|four clients of random input in one world for 2.5 min: no errors, no stuck player, no bad numbers, saves load
 perf|1800|perf|release build: perf harness budget scenes (scripts/perf.sh --check budget, 3 runs each) within scripts/perf-budgets.txt
 dev-character|180|core|developer tools: levels, items, kit, unlocks and quests set by commands; a snapshot brings everything back, also after a restart; automatic backup, export / import, test characters; god mode and one-hit kills in a fight; noclip through a wall

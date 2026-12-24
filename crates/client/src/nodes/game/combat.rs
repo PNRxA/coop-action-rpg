@@ -975,6 +975,7 @@ impl Game {
             };
             let bounds = crate::logic::enemy_ai::keep::Bounds {
                 ground: footing,
+                deepest: &level.deepest,
                 height: level.pixel_size().y,
             };
             let hazards = if s.enemies.values().any(|e| e.bind().brain().def.is_rare()) {

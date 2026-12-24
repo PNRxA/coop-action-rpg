@@ -36,6 +36,7 @@ fn bounds(l: &Level) -> Bounds<'_> {
             gates: &[],
             span: (TILE, l.pixel_size().x - TILE),
         },
+        deepest: &l.deepest,
         height: l.pixel_size().y,
     }
 }
@@ -529,4 +530,20 @@ fn every_foe_stands_inside_its_zone() {
         }
     }
     assert!(n > 200, "{n}");
+}
+
+/// The table of the deepest floors says the same as looking for a floor.
+#[test]
+fn the_deepest_floors_are_the_deepest() {
+    for z in &zones() {
+        let l = Level::from_zone(z);
+        let b = bounds(&l);
+        for x in 0..z.width {
+            for y in 0..=z.height {
+                let p = V2::new((x as f32 + 0.5) * TILE, y as f32 * TILE);
+                let looked = b.ground.floor_below(p, f32::INFINITY).is_none();
+                assert_eq!(b.bottomless(p), looked, "{}: {p:?}", z.id);
+            }
+        }
+    }
 }
