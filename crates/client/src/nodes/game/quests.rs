@@ -1132,6 +1132,8 @@ impl Game {
 
     fn quests_dialogue_tick(&mut self, s: &mut Session, dt: f32) {
         let bot = self.opts.bot || s.quests.test.as_ref().is_some_and(|t| t.autopilot());
+        // (`--wait-for-party=N`: it stays in its talk until they are there.)
+        let stays = bot && self.party_missing(s);
         let Some(t) = &mut s.quests.talk else { return };
         t.age += dt;
         let typed = t.ui.type_on(dt);
@@ -1161,7 +1163,7 @@ impl Game {
         let (confirm, cancel, up, down) = if bot {
             // Scripted: next / first choice every 0.2 s.
             let go = (t.age * 5.0) as u32 != ((t.age - dt) * 5.0) as u32;
-            (go, false, false, false)
+            (go && !stays, false, false, false)
         } else {
             (
                 just("jump") || just("attack") || just("ui_accept"),
