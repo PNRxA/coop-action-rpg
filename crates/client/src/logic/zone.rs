@@ -845,6 +845,19 @@ impl ZoneDef {
         self.cell(x, y) != Cell::Air
     }
 
+    /// Hanging position (feet) under the ceiling above a spawner, if there is one within `search`
+    /// pixels (droppers): the body hangs from the ceiling's underside.
+    pub fn ceiling_above(&self, feet: V2, search: f32, height: f32) -> Option<V2> {
+        let cx = (feet.x / TILE).floor() as i32;
+        let cy = (feet.y / TILE).floor() as i32 - 1;
+        let max = (search / TILE).ceil() as i32;
+        (0..=max).find_map(|d| {
+            let y = cy - d;
+            self.solid(cx, y - 1)
+                .then(|| V2::new(feet.x, y as f32 * TILE + height))
+        })
+    }
+
     pub fn exit_at(&self, x: i32, y: i32) -> Option<&ExitDef> {
         if x < 0 || y < 0 || x >= self.width || y >= self.height {
             return None;
