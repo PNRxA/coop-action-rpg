@@ -95,6 +95,15 @@ impl Game {
         let again = self.session.as_ref().and_then(Self::online_again);
         let dropped = again.is_some();
         let mut items: Vec<Item> = vec![("Resume", |g| g.close_pause())];
+        if self.session.as_ref().is_some_and(|s| s.coop.duel.on()) {
+            items.push(("Give up the duel", |g| {
+                g.close_pause();
+                if let Some(mut s) = g.session.take() {
+                    g.duel_give_up(&mut s, "asked to");
+                    g.session = Some(s);
+                }
+            }));
+        }
         if let Some(a) = again {
             items.push((a.label(), |g| g.pause_reconnect()));
         }

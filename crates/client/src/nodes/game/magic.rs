@@ -280,6 +280,22 @@ impl MagicSession {
         self.focus.glow.pretend(cur, dark);
     }
 
+    pub(super) fn focus(&self) -> &Focus {
+        &self.focus
+    }
+
+    /// (Whatever was lit is out by now.)
+    pub(super) fn set_focus(&mut self, f: Focus) {
+        let glow = f.glow;
+        self.focus = Focus::default();
+        self.focus.glow = glow;
+    }
+
+    /// A cold focus, for a new round of a duel.
+    pub(super) fn cool(&mut self) {
+        self.focus = Focus::default();
+    }
+
     /// The developer cheat `infinite`: it never goes out.
     pub(super) fn refill(&mut self) {
         let g = &mut self.focus.glow;
@@ -423,7 +439,7 @@ impl Game {
     }
 
     /// Everything of ours goes out, and the others hear of it.
-    fn magic_put_out(&mut self, s: &mut Session) {
+    pub(super) fn magic_put_out(&mut self, s: &mut Session) {
         if let Some(w) = s.magic.wisp.take() {
             s.magic.fx.bind_mut().once("wisp_out", "", w.pos);
         }
@@ -477,9 +493,9 @@ impl Game {
         let free = free || (dashing && class == WeaponClass::Wisplamp && s.magic.focus.wisp_out());
         let tune = Tune::new(
             class,
-            &self.character.combat(),
+            &self.combat_now(s),
             slow,
-            s.combat.tuning.combat.attack_buffer * prefs::timing(),
+            s.combat.tuning.combat.attack_buffer * s.timing(),
         )
         .with_help(prefs::aim_assist());
         let pullable = s
@@ -822,8 +838,7 @@ impl Game {
                     .into_iter()
                     .filter_map(|(id, n)| {
                         let id = EntityId(id);
-                        let e = s.enemies.get(&id)?.bind();
-                        e.alive().then(|| (id, n, e.center()))
+                        Some((id, n, s.living(id)?))
                     })
                     .collect();
                 audio::play(ev::THREADS_SNAP);
@@ -898,6 +913,9 @@ impl Game {
 
     /// A cast of ours can touch foe `id` now.
     fn magic_reaches(s: &Session, id: EntityId) -> bool {
+        if id == super::duel::OPPONENT {
+            return s.living(id).is_some();
+        }
         let me = s.player.bind().feet();
         s.enemies.get(&id).is_some_and(|e| {
             let e = e.bind();
@@ -929,6 +947,9 @@ impl Game {
 
     /// Foes that a cast of ours can touch now, and their bodies.
     fn magic_bodies(&self, s: &Session) -> Vec<(EntityId, Rect)> {
+        if let Some(b) = s.duel_bodies() {
+            return b;
+        }
         let me = s.player.bind().feet();
         s.enemies
             .iter()
@@ -984,7 +1005,7 @@ impl Game {
         });
         if let (Some(class), Some(def)) = (s.magic.class, s.magic.def()) {
             let tune =
-                Tune::new(class, &self.character.combat(), 1.0, 0.0).with_help(prefs::aim_assist());
+                Tune::new(class, &self.combat_now(s), 1.0, 0.0).with_help(prefs::aim_assist());
             if s.magic.wisp.is_some() {
                 self.magic_fly_wisp(s, &def, &tune, dt);
             }
@@ -1031,6 +1052,9 @@ impl Game {
         let noses: Vec<V2> = bodies
             .iter()
             .filter(|(id, _)| {
+                if *id == super::duel::OPPONENT {
+                    return true;
+                }
                 // (Nor to a sleeping mini-boss, but for `--mini`, whose bot is sent for it.)
                 s.enemies.get(id).is_some_and(|e| {
                     let e = e.bind();
@@ -1170,15 +1194,13 @@ impl Game {
         if s.named.worn.has(crate::logic::named::Power::HandMeDown) {
             Self::magic_hand_down(s);
         }
-        let enemies = &s.enemies;
-        s.magic.knots.retain_mut(|k| {
+        let mut knots = std::mem::take(&mut s.magic.knots);
+        knots.retain_mut(|k| {
             k.left -= dt;
-            let near = enemies.get(&EntityId(k.foe)).is_some_and(|e| {
-                let e = e.bind();
-                e.alive() && (e.center() - me).length() < THREAD
-            });
-            k.left > 0.0 && near
+            let at = s.living(EntityId(k.foe));
+            k.left > 0.0 && at.is_some_and(|c| (c - me).length() < THREAD)
         });
+        s.magic.knots = knots;
     }
 
     /// Hand-Me-Down: the knots of who fell go to the nearest foe that has none.
@@ -1338,8 +1360,7 @@ impl Game {
             }
         }
         for (id, _) in bodies.iter().filter(|(_, r)| r.intersects(&body)) {
-            let alive = s.enemies.get(id).is_some_and(|e| e.bind().alive());
-            if !alive || l.hits.contains(id) {
+            if s.living(*id).is_none() || l.hits.contains(id) {
                 continue;
             }
             l.hits.push(*id);
@@ -1372,9 +1393,7 @@ impl Game {
 
     /// A needle of ours landed: a knot, and every other knotted foe feels it.
     fn magic_tie(&mut self, s: &mut Session, def: &MagicDef, tune: &Tune, id: EntityId, pct: i32) {
-        let alive =
-            |s: &Session, id: EntityId| s.enemies.get(&id).is_some_and(|e| e.bind().alive());
-        if alive(s, id) {
+        if s.living(id).is_some() {
             magic::tie(&mut s.magic.knots, id.0, tune.lights, def.focus.light_secs);
             audio::play(ev::KNOT_TIE);
         }
@@ -1426,8 +1445,29 @@ impl Game {
     // Hits and marks
     // -----------------------------------------------------------------------------------------
 
+    /// One hit of a focus of ours on the opponent of a duel: as good as the glow and the lights made
+    /// it, compared with a plain one.
+    fn magic_duel_hit(&mut self, s: &mut Session, b: &Blow) {
+        use crate::logic::duel::weights::Kind;
+        let (Some(class), Some(def)) = (s.magic.class, s.magic.def()) else {
+            return;
+        };
+        let (kind, plain) = match b.what {
+            "special" => (Kind::Burst, kit().special(class).power),
+            "smoulder" => (Kind::Ground, def.focus.tick_pct),
+            _ => (Kind::Cast, def.focus.cast_pct),
+        };
+        let share = b.pct as f32 / plain.max(1) as f32;
+        let from = b.at - b.push.normalized() * 20.0;
+        self.duel_weapon(s, kind, share, from, b.at);
+    }
+
     /// One hit of a focus of ours. False: a guard turned it.
     fn magic_hit(&mut self, s: &mut Session, eid: EntityId, b: Blow) -> bool {
+        if eid == super::duel::OPPONENT {
+            self.magic_duel_hit(s, &b);
+            return true;
+        }
         let me = s.player.bind().feet();
         let Some((center, feet, hide, blocked)) = s.enemies.get(&eid).map(|e| {
             let e = e.bind();
@@ -1927,14 +1967,16 @@ impl Game {
         };
         v.things.clear();
         v.tied.clear();
-        let centre = |foe: u32| {
-            let e = s.enemies.get(&EntityId(foe))?.bind();
-            e.alive().then(|| e.center())
+        // (`by`: a friend, whose opponent in a duel isn't ours.)
+        let centre = |foe: u32, by: Option<PlayerId>| match by {
+            Some(by) if EntityId(foe) == super::duel::OPPONENT => s.opponent_of(by),
+            _ => s.living(EntityId(foe)),
         };
-        let threads = |v: &mut View, from: V2, knots: &[Knot], bright: bool, mine: bool| {
+        let threads = |v: &mut View, from: V2, knots: &[Knot], bright: bool, by| {
+            let mine = by == None;
             let foes: Vec<(V2, u8)> = magic::knotted(knots)
                 .into_iter()
-                .filter_map(|(foe, n)| Some((centre(foe)?, n)))
+                .filter_map(|(foe, n)| Some((centre(foe, by)?, n)))
                 .collect();
             if !foes.is_empty() {
                 v.tied.push(Tied {
@@ -1959,7 +2001,7 @@ impl Game {
                 let row = if sm.left < 1.0 { "low" } else { "fresh" };
                 v.things.push(Ornament::new("smoulder", row, sm.pos, true));
             }
-            threads(v, hand, &m.knots, bright, true);
+            threads(v, hand, &m.knots, bright, None);
         }
         for (id, f) in &m.friends {
             let bright = f.glow != magic::GUTTERED && f.glow >= 60;
@@ -1973,7 +2015,7 @@ impl Game {
             }
             if let Some(r) = s.remotes.get(id) {
                 let hand = r.bind().feet() - V2::new(0.0, 16.0);
-                threads(v, hand, &f.knots, bright, false);
+                threads(v, hand, &f.knots, bright, Some(*id));
             }
         }
         for l in &m.bolts {

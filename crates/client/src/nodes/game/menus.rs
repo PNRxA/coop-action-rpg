@@ -349,7 +349,10 @@ impl Game {
     }
 
     pub(super) fn open_menu(&mut self, tab: Tab) {
-        if self.session.is_none() {
+        let Some(s) = &mut self.session else {
+            return;
+        };
+        if s.duel_forbids("No rummaging") {
             return;
         }
         self.close_menu();

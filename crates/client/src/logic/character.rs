@@ -159,6 +159,10 @@ pub struct Character {
     /// (older saves load with none).
     #[serde(skip_serializing_if = "crate::logic::ledger::CharLog::is_empty")]
     pub ledger: crate::logic::ledger::CharLog,
+    /// Friendly duels fought to an end, and won. A defaulted field within save v5 (older saves load
+    /// with none).
+    #[serde(skip_serializing_if = "crate::logic::duel::Tally::is_empty")]
+    pub duels: crate::logic::duel::Tally,
 }
 
 /// Result of using a kit item (Lorestone, movement unlock) from the bag.
@@ -218,6 +222,7 @@ impl Character {
             named: crate::logic::named::source::NamedSave::default(),
             dusk: 0,
             ledger: crate::logic::ledger::CharLog::default(),
+            duels: crate::logic::duel::Tally::default(),
         };
         for def in [101, 301, 401] {
             let it = Item::new(def, 1);

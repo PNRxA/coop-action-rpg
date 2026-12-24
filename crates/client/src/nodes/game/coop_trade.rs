@@ -204,6 +204,11 @@ impl TradeUi {
         }
     }
 
+    /// A trade, or a request for one, is on.
+    pub(super) fn is_live(&self) -> bool {
+        self.trade.as_ref().is_some_and(Trade::is_live)
+    }
+
     pub(super) fn phase(&self) -> Option<Phase> {
         self.trade.as_ref().map(|t| t.phase)
     }
@@ -321,7 +326,7 @@ fn just(action: &str) -> bool {
 
 /// The id of a player's character (0 = unknown): two players may have the same name, and one
 /// player several characters.
-fn peer_uid(s: &Session, id: PlayerId) -> u64 {
+pub(super) fn peer_uid(s: &Session, id: PlayerId) -> u64 {
     s.zone
         .party
         .get(&id)
@@ -336,7 +341,7 @@ fn member_name(s: &Session, id: PlayerId) -> String {
         .map_or_else(|| s.remote_name(id), |m| m.name.clone())
 }
 
-fn nonce() -> u64 {
+pub(super) fn nonce() -> u64 {
     let t = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
         .map_or(0, |d| d.as_nanos() as u64);
@@ -383,6 +388,9 @@ impl Session {
 impl Game {
     /// Ask `who` (in our zone) to trade.
     pub(super) fn trade_request(&mut self, s: &mut Session, who: PlayerId) {
+        if s.duel_forbids("No trading") {
+            return;
+        }
         if let Some(why) = s.trade_wait() {
             // (The Party window's trade too: not while a trial or a fight is on.)
             s.toast(why);
@@ -449,7 +457,10 @@ impl Game {
                 if gives_way(phase, s.coop.trade.age) {
                     self.trade_cancel(s);
                 }
-                if s.coop.trade.trade.as_ref().is_some_and(Trade::is_live) && !ours {
+                if s.coop.trade.is_live() && !ours
+                    || s.coop.duel.on()
+                    || !prefs::trade_requests()
+                {
                     send_step(s, from, TradeStep::Decline);
                     return;
                 }
@@ -1146,7 +1157,7 @@ impl Game {
     }
 
     /// Why a trade can't be on screen now.
-    fn trade_busy(&self, s: &Session) -> Option<&'static str> {
+    pub(super) fn trade_busy(&self, s: &Session) -> Option<&'static str> {
         if !s.combat.vitals.is_alive() {
             Some("you are down")
         } else if s.trials.running() {
@@ -1161,6 +1172,7 @@ impl Game {
             || s.zone.overlay_open()
             || s.zone.fade_active()
             || s.coop.window_busy()
+            || s.coop.duel.on()
             || self.prof_busy(s)
         {
             Some("you are busy")

@@ -17,11 +17,13 @@ use std::collections::BTreeMap;
 
 use coop_protocol::store::{MAX_GOODS_ITEMS, MAX_ITEM_BYTES, MAX_STORE_NOTE};
 use coop_protocol::{
-    ChestLine, EnemyAi, EntityState, GameEvent, Goods, Held, LODGING_MAX_NOTE, LODGING_MAX_SHOWN,
+    ChestLine, DUEL_MAX_ROUNDS, DuelMsg, EnemyAi, EntityState, GameEvent, Goods, Held, LODGING_MAX_NOTE, LODGING_MAX_SHOWN,
     LODGING_MAX_TEXT, LODGING_MAX_TROPHIES, LodgingLayout, LodgingMsg, MAX_NAME_LEN, MAX_WORLD_LEN,
     MAX_ZONE_LEN, MUSIC_MAX_NOTES, MUSIC_MAX_TUNE, MarketSale, MusicMsg, PartyMember, PlayerId,
     PlayerInfo, PlayerProfile, PlayerState, ServerMsg, TradeStep, ZoneMemo,
 };
+
+use super::duel;
 
 mod floats;
 
@@ -290,6 +292,30 @@ fn event(e: &mut GameEvent) {
         GameEvent::Lodging { msg, .. } => match msg {
             LodgingMsg::Layout(l) => layout(l),
             LodgingMsg::Note { text: t } => text(t, LODGING_MAX_NOTE * 4),
+            _ => {}
+        },
+        GameEvent::Duel { msg, .. } => match msg {
+            DuelMsg::State(s) => {
+                cut(&mut s.ends, DUEL_MAX_ROUNDS);
+                s.light = s.light.min(duel::FULL);
+                s.left = within(s.left, 600.0);
+                s.rules = duel::sane_rules(s.rules);
+            }
+            DuelMsg::Ask { rules, .. } => *rules = duel::sane_rules(*rules),
+            DuelMsg::Blow {
+                weight,
+                from,
+                knock,
+                ..
+            } => {
+                *weight = (*weight).min(duel::weights::MOST);
+                *knock = (*knock).min(300);
+                push(from);
+            }
+            DuelMsg::Met { cost, light, .. } => {
+                *cost = (*cost).min(duel::FULL);
+                *light = (*light).min(duel::FULL);
+            }
             _ => {}
         },
         GameEvent::Music { msg, .. } => match msg {

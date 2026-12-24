@@ -779,6 +779,7 @@ impl Game {
         } else {
             "(start)".to_owned()
         };
+        self.duel_leaves_zone(s);
         s.zone.close_overlay();
         // (Moved within the zone, the places of its last sounds still hold.)
         if from != id {

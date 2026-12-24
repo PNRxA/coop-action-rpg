@@ -1362,6 +1362,60 @@ async fn trades_go_to_the_partner_in_any_zone() {
     }
 }
 
+/// v30: asking for a duel and answering goes to that player alone, in any zone; what the fighters say
+/// goes to everybody in their zone and nobody else.
+#[tokio::test]
+async fn duels_ask_one_and_tell_the_zone() {
+    use coop_protocol::{DuelMsg, DuelRules};
+    let (addr, _shutdown) = start_server().await;
+    let (mut a, wa) = TestClient::join(&addr, "Alice", "duel").await;
+    set_zone(&mut a, "hub").await;
+    let (mut b, wb) = TestClient::join(&addr, "Bob", "duel").await;
+    set_zone(&mut b, "mines").await;
+    let (mut c, _) = TestClient::join(&addr, "Cleo", "duel").await;
+    set_zone(&mut c, "hub").await;
+    let ask = GameEvent::Duel {
+        to: Some(wb.your_id),
+        msg: DuelMsg::Ask {
+            id: 5,
+            rules: DuelRules {
+                hits: true,
+                best_of: 3,
+                even: true,
+            },
+        },
+    };
+    let met = GameEvent::Duel {
+        to: None,
+        msg: DuelMsg::Met {
+            id: 5,
+            seq: 1,
+            how: 0,
+            cost: 200,
+            light: 800,
+        },
+    };
+    a.send(ClientMsg::Event(ask.clone())).await;
+    a.send(ClientMsg::Event(met.clone())).await;
+    a.send(ClientMsg::Event(GameEvent::Chat { text: "hi".into() }))
+        .await;
+    let chat = GameEvent::Chat { text: "hi".into() };
+    for (who, wants) in [(&mut b, [&ask, &chat]), (&mut c, [&met, &chat])] {
+        for want in wants {
+            match who
+                .recv_until(|m| matches!(m, ServerMsg::Event { .. }))
+                .await
+            {
+                ServerMsg::Event { from, event } => {
+                    assert_eq!(from, wa.your_id);
+                    assert_eq!(&event, want);
+                }
+                _ => unreachable!(),
+            }
+        }
+    }
+}
+
 /// v15: a trial's notice reaches the whole world (the hub lists open trials); its state and
 /// the players' requests stay inside the trial zone, like every zone event.
 #[tokio::test]

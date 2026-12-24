@@ -243,6 +243,9 @@ impl Game {
 
     /// Takes `inst` out (or changes to it).
     pub(super) fn music_take_out(&mut self, s: &mut Session, inst: Instrument) {
+        if s.duel_forbids("No music") {
+            return;
+        }
         if let Some(why) = self.music_wait(s) {
             s.toast(why);
             return;

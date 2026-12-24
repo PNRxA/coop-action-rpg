@@ -501,6 +501,8 @@ mod tests {
             title: "x".repeat(40),
             gear: vec![gear; 10],
             top_skills: vec![(1, 300); 5],
+            duels: 9,
+            duels_won: 4,
             ..Default::default()
         };
         fits("a profile", GameEvent::Profile(profile), 10);

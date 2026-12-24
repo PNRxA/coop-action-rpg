@@ -89,7 +89,15 @@ impl Game {
     /// and broadcasts the look if it changed.
     pub(super) fn apply_character(&self, s: &mut Session) {
         // Meals raise Max HP / Defence / speed / crit (`game/professions.rs`).
-        let profile = s.prof.buffs.apply(self.character.combat());
+        let own = s.prof.buffs.apply(self.character.combat());
+        let profile = if s.coop.duel.even() {
+            crate::logic::stats::CombatProfile {
+                max_hp: own.max_hp,
+                ..self.combat_now(s)
+            }
+        } else {
+            own
+        };
         s.player
             .bind_mut()
             .apply_combat(&profile, self.character.combat_level());
@@ -234,6 +242,9 @@ impl Game {
 
     /// Quick-use: drinks the smallest healing potion. Returns true if one was drunk.
     pub(super) fn quick_potion(&mut self, s: &mut Session) -> bool {
+        if s.duel_forbids("No tonics") {
+            return false;
+        }
         if s.rpg.potion_cd > 0.0 || !s.player.bind().alive() {
             return false;
         }
@@ -246,6 +257,9 @@ impl Game {
 
     /// Uses (drinks) the bag item at `slot`, applying its effect. Shares the potion cooldown.
     pub(super) fn use_bag_item(&mut self, s: &mut Session, slot: usize) -> bool {
+        if s.duel_forbids("Nothing from the bag") {
+            return false;
+        }
         if s.rpg.potion_cd > 0.0 {
             s.rpg.hud.push("Potion on cooldown", theme::dim());
             return false;
@@ -485,6 +499,7 @@ impl Game {
             potion_cd: s.rpg.potion_cd / POTION_COOLDOWN,
             points: c.skills.unspent_total().min(u32::from(u16::MAX)) as u16,
             fury: s.rpg.fury,
+            duel: s.coop.duel.live().map(|d| (d.light, d.rules.hits)),
             prompt,
         }
     }

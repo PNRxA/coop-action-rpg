@@ -141,7 +141,9 @@ pub(super) struct CoopSession {
     hearth_xp: f32,
     hearth_on: bool,
     pub(super) trade: super::coop_trade::TradeUi,
-    /// "Up: trade with ..." when the interaction arbiter picked a player.
+    /// Friendly duels: ours, and those we watch (`game/duel.rs`).
+    pub(super) duel: super::duel::DuelUi,
+    /// "Up: Ada" when the interaction arbiter picked a player.
     pub(super) prompt: Option<String>,
     pub(super) wev: super::coop_event::EventSession,
     test: CoopTest,
@@ -219,6 +221,7 @@ impl CoopSession {
         let wev = super::coop_event::EventSession::new(&mut layer, &window_layer);
         // Above the HUD: its full-screen controls would swallow the window's mouse clicks.
         let trade = super::coop_trade::TradeUi::new(&mut window_layer);
+        let duel = super::duel::DuelUi::new(&mut window_layer, &mut layer);
         Self {
             layer,
             window_layer,
@@ -244,6 +247,7 @@ impl CoopSession {
             hearth_xp: 0.0,
             hearth_on: false,
             trade,
+            duel,
             prompt: None,
             wev,
             test,
@@ -265,6 +269,7 @@ impl CoopSession {
             || self.world.is_some()
             || self.friends.window.is_some()
             || self.trade.window_open()
+            || self.duel.menu.is_some()
             || self.wheel.is_some()
             || self.channel.is_some()
             || self.wev.results_open()
@@ -309,6 +314,7 @@ impl CoopSession {
             || self.world.is_some()
             || self.friends.window.is_some()
             || self.trade.captures_input()
+            || self.duel.captures_input()
     }
 
     pub(super) fn window_layer_add(&mut self, root: &Gd<Control>) {
@@ -617,6 +623,7 @@ impl Game {
         self.coop_test_hooks(s, dt);
         self.wev_tick(s, dt);
         self.trade_tick(s, dt);
+        self.duel_tick(s, dt);
         self.store_tick(s, dt);
         self.market_tick(s, dt);
         self.world_page_tick(s, dt);
@@ -746,14 +753,14 @@ impl Game {
         }
     }
 
-    /// The interaction arbiter picked another player: "Up: trade with ...", Up asks them.
+    /// The interaction arbiter picked another player: "Up: Ada", Up faces them.
     fn coop_player_interact(&mut self, s: &mut Session) {
         use crate::logic::interact::Source;
         let picked = s
             .interact
             .of(Source::Player)
             .and_then(|i| s.remotes.keys().nth(i).copied());
-        let prompt = picked.map(|id| format!("Up: trade with {}", s.remote_name(id)));
+        let prompt = picked.map(|id| format!("Up: {}", s.remote_name(id)));
         if prompt.is_some() && prompt != s.coop.prompt {
             godot_print!("[coop] prompt: {}", prompt.as_deref().unwrap_or(""));
         }
@@ -762,7 +769,7 @@ impl Game {
             && let Some(i) = s.interact.of(Source::Player)
             && s.interact.pressed_on(Source::Player, i)
         {
-            self.trade_request(s, id);
+            self.duel_menu_open(s, id, false);
         }
     }
 
@@ -844,10 +851,10 @@ impl Game {
             let what = if *same {
                 match s.remotes.get(id).map(|r| r.bind().feet()) {
                     Some(p) if (p - feet).length() <= crate::logic::trade::RANGE => {
-                        "here: Trade".to_owned()
+                        "here: trade or duel".to_owned()
                     }
                     Some(p) => format!(
-                        "here {}{}m: walk up to trade",
+                        "here {}{}m: walk up to them",
                         party::arrow(feet, p),
                         party::distance_m(feet, p)
                     ),
@@ -1063,8 +1070,14 @@ impl Game {
             if let Some(mut w) = s.coop.window.take() {
                 w.root.queue_free();
             }
-            if same {
-                self.trade_request(&mut s, who);
+            let feet = s.player.bind().feet();
+            let near = s.remotes.get(&who).is_some_and(|r| {
+                (r.bind().feet() - feet).length() <= crate::logic::trade::RANGE
+            });
+            if same && (near || s.coop.duel.on()) {
+                self.duel_menu_open(&mut s, who, false);
+            } else if same {
+                s.toast("Walk up to them first");
             } else {
                 self.coop_travel_start(&mut s, who);
             }
@@ -1095,6 +1108,9 @@ impl Game {
 
     /// Starts the travel channel to party member `who` (in another zone).
     pub(super) fn coop_travel_start(&mut self, s: &mut Session, who: PlayerId) {
+        if s.duel_forbids("No travelling") {
+            return;
+        }
         if let Err(why) = party::can_travel(&self.travel_check(s, who)) {
             s.toast(format!("Can't travel: {why}"));
             audio::play(crate::logic::audio::ev::UI_CANCEL);
@@ -1364,6 +1380,7 @@ impl Game {
         self.prof_on_player_joined(s);
         self.wev_on_player_joined(s);
         self.trials_on_player_joined(s);
+        Self::duel_say_again(s);
     }
 
     pub(super) fn coop_on_player_left(&mut self, s: &mut Session, id: PlayerId) {

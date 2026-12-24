@@ -404,6 +404,62 @@
     "loop": false,
     "note": "A waypoint or shrine wakes."
   },
+  "duel_chalk": {
+    "cell": [
+      16,
+      4
+    ],
+    "anchor": [
+      8,
+      0
+    ],
+    "frames": 4,
+    "fps": 1,
+    "loop": true,
+    "note": "one tile of the line between the posts: a frame is a variant"
+  },
+  "duel_dodge": {
+    "cell": [
+      32,
+      32
+    ],
+    "anchor": [
+      16,
+      16
+    ],
+    "frames": 4,
+    "fps": 14,
+    "loop": false,
+    "note": "a blow that met nobody"
+  },
+  "duel_place": {
+    "cell": [
+      32,
+      40
+    ],
+    "anchor": [
+      16,
+      33
+    ],
+    "frames": 4,
+    "fps": 6,
+    "loop": true,
+    "note": "where a fighter is asked to stand"
+  },
+  "duel_post": {
+    "cell": [
+      24,
+      48
+    ],
+    "anchor": [
+      10,
+      46
+    ],
+    "frames": 4,
+    "fps": 5,
+    "loop": true,
+    "note": "stands at each end of a duel's ring; anchor = its foot; mirrored on the right"
+  },
   "dusk_fall": {
     "cell": [
       80,

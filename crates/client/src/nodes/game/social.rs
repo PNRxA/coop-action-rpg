@@ -382,6 +382,8 @@ impl Game {
                 .collect(),
             total_level: c.total_level().min(u32::from(u16::MAX)) as u16,
             top_skills: c.skills.top(4),
+            duels: c.duels.fought,
+            duels_won: c.duels.won,
         }
     }
 
@@ -792,6 +794,7 @@ impl Game {
         p.level = 31;
         p.total_level = 412;
         p.title = "Warden of the Lower Wells".into();
+        (p.duels, p.duels_won) = (17, 9);
         if p.gear.is_empty() {
             p.gear = [(EquipSlot::Weapon, 103u16), (EquipSlot::Body, 205u16)]
                 .into_iter()
@@ -896,6 +899,16 @@ impl Game {
             hp.set_text(&format!("HP {}/{}", st.hp.max(0), st.max_hp));
             hp.set_theme_type_variation("DimLabel");
             gear.add_child(&hp);
+        }
+        let duels = profile.as_ref().and_then(|p| {
+            let (fought, won) = (p.duels, p.duels_won);
+            crate::logic::duel::Tally { fought, won }.text()
+        });
+        if let Some(text) = duels {
+            let mut l = Label::new_alloc();
+            l.set_text(&text);
+            l.set_theme_type_variation("DimLabel");
+            gear.add_child(&l);
         }
         let zone = s.zone.zone().name.clone();
         let mut z = Label::new_alloc();

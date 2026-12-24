@@ -800,7 +800,11 @@ impl Game {
             self.quests_dialogue_tick(s, dt);
         }
         // Events.
-        let events = std::mem::take(&mut s.quests.events);
+        let mut events = std::mem::take(&mut s.quests.events);
+        if s.coop.duel.on() {
+            // (What one does in a duel is no lesson learnt.)
+            events.retain(|e| !matches!(e, QuestEvent::Action(_) | QuestEvent::Ability { .. }));
+        }
         self.challenges_quest_events(s, &events);
         if !events.is_empty() {
             let cat = quests();

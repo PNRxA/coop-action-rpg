@@ -63,6 +63,8 @@ pub struct PlayerAvatar {
     pub fly: Option<f32>,
     /// Downed (co-op): replicated as `AnimState::Downed`.
     pub downed: bool,
+    /// In a friendly duel: health is out of play, nothing heals either (`game/duel.rs`).
+    pub dueling: bool,
     flash_mat: Option<Gd<ShaderMaterial>>,
     flash_t: f32,
     /// Active statuses (replicated in `PlayerState::status`), set by the kit layer.
@@ -221,7 +223,7 @@ impl PlayerAvatar {
 
     /// Restores HP (capped); returns what was actually healed.
     pub fn heal(&mut self, amount: i32) -> i32 {
-        if !self.alive() || self.downed {
+        if !self.alive() || self.downed || self.dueling {
             return 0;
         }
         let before = self.hp;
@@ -563,6 +565,16 @@ impl PlayerAvatar {
         self.base_mut().set_velocity(gv(vel));
         self.flash(0.1);
         Some(dealt)
+    }
+
+    /// A blow of a friendly duel: thrown back like by any other, but no health lost.
+    pub fn duel_hurt(&mut self, from_x: f32, knock: f32, safe: f32) {
+        let mut vel = lv(self.base().get_velocity());
+        let my_x = self.feet().x;
+        self.controller
+            .duel_hurt(from_x, my_x, &mut vel, knock, safe);
+        self.base_mut().set_velocity(gv(vel));
+        self.flash(0.1);
     }
 
     pub fn state(&self) -> PlayerState {

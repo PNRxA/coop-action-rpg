@@ -93,6 +93,9 @@ pub struct HudData {
     pub points: u16,
     /// Seconds left on the attack buff.
     pub fury: f32,
+    /// In a friendly duel: what is left of our light, and whether it is counted in hits. It stands
+    /// in the place of health meanwhile.
+    pub duel: Option<(u16, bool)>,
     /// Interaction hint (e.g. "Up: open chest").
     pub prompt: Option<String>,
     pub zone: String,
@@ -527,6 +530,21 @@ impl Hud {
         self.hp_bar
             .set_value(f64::from(hp) / f64::from(d.max_hp.max(1)));
         self.hp_text.set_text(&format!("{hp}/{}", d.max_hp));
+        if let Some((light, hits)) = d.duel {
+            use crate::logic::duel::{FULL, hits_left, shown};
+            self.hp_bar.set_value(f64::from(light) / f64::from(FULL));
+            self.hp_text.set_text(&match (hits, hits_left(light)) {
+                (true, 1) => "1 hit left".to_owned(),
+                (true, n) => format!("{n} hits left"),
+                (false, _) => format!("light {}", shown(light)),
+            });
+        }
+        // (Pale lilac for a duel's light: the red of the bar turned round.)
+        self.hp_bar.set_self_modulate(if d.duel.is_some() {
+            Color::from_rgb(0.95, 1.9, 4.2)
+        } else {
+            Color::WHITE
+        });
         self.xp_bar
             .set_value(f64::from(d.progress.1) / f64::from(d.progress.2.max(1)));
         self.xp_bar.set_tooltip_text(&format!(

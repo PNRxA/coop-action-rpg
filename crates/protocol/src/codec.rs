@@ -97,7 +97,7 @@ mod tests {
     fn the_handshake_changes_only_with_the_version() {
         use sha2::Digest;
         const PINNED: (u16, &str) = (
-            29,
+            30,
             "de92f2d8ec5b590e3b6fdd7ab9c857399590e916479df1da224fed76e7d77d04",
         );
         let key = PlayerKey([3; 32]);
@@ -251,6 +251,64 @@ mod tests {
             phase: 1,
             players: 4,
         });
+        // Friendly duels (v30).
+        let (rules, ring) = (
+            DuelRules {
+                hits: true,
+                best_of: 3,
+                even: false,
+            },
+            DuelRing {
+                x0: 96.0,
+                x1: 384.5,
+                y: 240.0,
+            },
+        );
+        for msg in [
+            DuelMsg::Ask {
+                id: u32::MAX,
+                rules,
+            },
+            DuelMsg::Accept { id: 7, ring },
+            DuelMsg::Decline { id: 7, why: 2 },
+            DuelMsg::Withdraw { id: 7 },
+            DuelMsg::State(DuelSnap {
+                id: 7,
+                foe: PlayerId(2),
+                rules,
+                ring,
+                phase: 3,
+                left: 81.5,
+                light: 640,
+                ends: vec![0, 1000, 350],
+                gave_up: true,
+                might: 81_000,
+            }),
+            DuelMsg::Off { id: 7, why: 1 },
+            DuelMsg::Blow {
+                id: 7,
+                round: 1,
+                seq: 40,
+                kind: 2,
+                weight: 95,
+                from: [120.0, 230.5],
+                knock: 130,
+            },
+            DuelMsg::Met {
+                id: 7,
+                seq: 40,
+                how: 1,
+                cost: 95,
+                light: 545,
+            },
+        ] {
+            for to in [None, Some(PlayerId(9))] {
+                roundtrip(GameEvent::Duel {
+                    to,
+                    msg: msg.clone(),
+                });
+            }
+        }
         // Developer tools (v17).
         roundtrip(GameEvent::Dev {
             line: "spawn crawler 3".into(),
@@ -636,6 +694,8 @@ mod tests {
             }],
             total_level: 210,
             top_skills: vec![(3, 31), (11, 22)],
+            duels: 9,
+            duels_won: 4,
         })));
         roundtrip(ClientMsg::Event(GameEvent::HazardTriggered {
             id: "cinder_gate/crumble3".into(),

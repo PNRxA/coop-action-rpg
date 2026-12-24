@@ -424,6 +424,12 @@ impl Game {
 
         // Grant whole points.
         let drained = s.skills.trainer.drain();
+        // (A duel teaches nothing: what gathers meanwhile goes with it, `game/duel.rs`.)
+        let drained = if s.coop.duel.on() {
+            Default::default()
+        } else {
+            drained
+        };
         for (skill, n) in drained {
             self.skills_grant(s, &skill, n);
         }

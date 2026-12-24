@@ -473,7 +473,7 @@ impl Game {
 
     /// Something happened that may count.
     pub(super) fn challenges_deed(&mut self, s: &mut Session, d: &Deed) {
-        if !self.challenges_ready(s) {
+        if !self.challenges_ready(s) || s.coop.duel.on() {
             return;
         }
         let day = self.challenges_day();

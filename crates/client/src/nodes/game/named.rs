@@ -167,7 +167,12 @@ impl Game {
 
     /// Called with everything else that follows from what is worn (`kit_refresh`).
     pub(super) fn named_refresh(&self, s: &mut Session) {
-        s.named.worn = self.character.named_worn();
+        // (A duel is no matter for it.)
+        s.named.worn = if s.coop.duel.on() {
+            Default::default()
+        } else {
+            self.character.named_worn()
+        };
         let w = s.named.worn;
         let base = crate::logic::movement::MoveParams::default().pogo_velocity;
         let mut p = s.player.bind_mut();
