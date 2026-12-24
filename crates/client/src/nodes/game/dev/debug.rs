@@ -62,6 +62,26 @@ pub(super) const COMMANDS: &[Command] = &[
             say(state("hud", on))
         },
     ),
+    Command::game(
+        Spec::new("atmosphere", Section::Debug, "Mist, shade and lamps: the level for this run, or their file read anew")
+            .args(&[opt("what", Kind::Word(&["off", "reduced", "full", "setting", "reload"]))])
+            .harmless()
+            .anywhere()
+            .more("reload: `data/atmosphere.json` as it is on disk, for tuning while playing. setting: what the settings say again."),
+        |_, a| {
+            use crate::logic::prefs::Atmosphere;
+            use crate::nodes::atmosphere;
+            let what = a.str("what").unwrap_or("setting").to_owned();
+            match what.as_str() {
+                "reload" => atmosphere::reload().map_err(|e| format!("atmosphere: {e}"))?,
+                "off" => atmosphere::force(Some(Atmosphere::Off)),
+                "reduced" => atmosphere::force(Some(Atmosphere::Reduced)),
+                "full" => atmosphere::force(Some(Atmosphere::Full)),
+                _ => atmosphere::force(None),
+            }
+            say(format!("atmosphere: {what}"))
+        },
+    ),
     Command::session(
         Spec::new("freecam", Section::Debug, "Flies the camera with the move keys; your character stands still")
             .args(&[ON])

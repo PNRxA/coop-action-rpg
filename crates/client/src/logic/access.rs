@@ -8,7 +8,7 @@
 
 use serde::{Deserialize, Serialize};
 
-use super::prefs::{HoldMode, Settings, UI_SCALES};
+use super::prefs::{Atmosphere, HoldMode, Settings, UI_SCALES};
 
 /// A colour for outlines and the marker. Off by default everywhere.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
@@ -346,6 +346,18 @@ pub const OPTIONS: &[Opt] = &[
         dim_background,
         DIMMING
     ),
+    Opt {
+        id: "atmosphere",
+        group: Group::Seeing,
+        label: "Atmosphere",
+        help: Atmosphere::HELP,
+        value: |s| s.graphics.atmosphere.label().to_owned(),
+        step: |s, d| {
+            let mut a = s.graphics.atmosphere;
+            cycle(&Atmosphere::ALL, &mut a, d);
+            s.set_atmosphere(a);
+        },
+    },
     flag!(
         "marker",
         Seeing,
@@ -577,8 +589,13 @@ pub fn rows(group: Group) -> impl Iterator<Item = &'static Opt> {
         .chain(OPTIONS.iter().filter(move |o| o.group == group))
 }
 
-/// Puts one option back to its default.
+/// Puts one option back to its default. (The atmosphere's is what the graphics presets have with the
+/// lighting in use: a slow machine on Medium does not get the full one.)
 pub fn reset(o: &Opt, s: &mut Settings) {
+    if o.id == "atmosphere" {
+        s.set_atmosphere(Atmosphere::with_lighting(s.video.lighting));
+        return;
+    }
     let want = (o.value)(&Settings::default());
     for _ in 0..16 {
         if (o.value)(s) == want {
@@ -633,7 +650,7 @@ pub const PRESETS: &[Preset] = &[
     Preset {
         id: "see",
         label: "Easier to see",
-        help: "High contrast, large text, blue and orange, outlines, a darker background, a marker.",
+        help: "High contrast, large text, blue and orange, outlines, a darker background without mist, a marker.",
         on: |s| {
             s.access.high_contrast = true;
             text_at_least(s, 1);
@@ -643,6 +660,10 @@ pub const PRESETS: &[Preset] = &[
             some_outline(&mut s.access.outline_hazards, Outline::Magenta);
             at_least(&mut s.access.dim_background, 50);
             s.access.marker = true;
+            // Off, not Reduced: the shade between the lamps hides people and foes too.
+            if s.graphics.atmosphere != Atmosphere::Off {
+                s.set_atmosphere(Atmosphere::Off);
+            }
         },
     },
     Preset {
@@ -888,6 +909,24 @@ mod tests {
             assert_eq!(s.access.outline_foes, Outline::Cyan);
             set_preset(p, &mut s, false);
             assert_eq!(s, chosen, "{}", p.id);
+        }
+    }
+
+    #[test]
+    fn the_atmosphere_goes_back_to_that_of_the_graphics_preset() {
+        use crate::logic::prefs::{Graphics, GraphicsPreset};
+        let see = &PRESETS[0];
+        for g in GraphicsPreset::PICK {
+            let mut s = Settings {
+                graphics: Graphics::preset(g),
+                ..Settings::default()
+            };
+            s.video.lighting = Graphics::preset_lighting(g);
+            let before = s.clone();
+            set_preset(see, &mut s, true);
+            assert_eq!(s.graphics.atmosphere, Atmosphere::Off);
+            set_preset(see, &mut s, false);
+            assert_eq!(s, before, "{g:?}");
         }
     }
 

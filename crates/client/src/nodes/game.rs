@@ -12,6 +12,7 @@ mod broken;
 mod combat;
 mod companions;
 mod companions_tab;
+mod contrast;
 mod coop;
 mod coop_event;
 mod coop_trade;
@@ -287,6 +288,8 @@ pub struct Game {
     dress: Option<dressing::Dressing>,
     /// Group photo, cosmetic unlocks in play (see `game/cosmetics_play.rs`).
     cos: cosmetics_play::CosPlay,
+    /// `--contrast-shots` (see `game/contrast.rs`).
+    contrast: contrast::ContrastTour,
     /// `--ui-tour`: every screen, checked and captured (see `game/ui_tour.rs`).
     tour: Option<ui_tour::UiTour>,
     /// Sound captions of the session (Settings -> Access).
@@ -950,7 +953,8 @@ impl Game {
         }
         let t0 = godot::classes::Time::singleton().get_ticks_usec();
         let ticked = self.tick_safely(&mut s, |g, s| {
-            !quit && (paused || g.tick_session(s, delta as f32))
+            let still = g.contrast_tick(s);
+            !quit && (paused || still || g.tick_session(s, delta as f32))
         });
         let Some(keep) = ticked else {
             return self.session_broke(s);
@@ -1459,7 +1463,7 @@ impl Game {
             let hc = t.get_color("font_color", "DimLabel") == super::theme::HC_DIM;
             let dz = godot::classes::InputMap::singleton().action_get_deadzone("move_left");
             godot_print!(
-                "[options] in effect: max_fps={} ui_scale={:.2} integer={} filter={} vsync={} large_font={} high_contrast={} captions={} reel={:?} deadzone={:.2} vibration={:.2} preset={:?} lighting={:?} particles={:.2} parallax={:?} ambient={} detail={}",
+                "[options] in effect: max_fps={} ui_scale={:.2} integer={} filter={} vsync={} large_font={} high_contrast={} captions={} reel={:?} deadzone={:.2} vibration={:.2} preset={:?} lighting={:?} particles={:.2} parallax={:?} ambient={} detail={} atmosphere={:?} atmosphere_moves={}",
                 godot::classes::Engine::singleton().get_max_fps(),
                 l.ui_scale,
                 all.video.pixel_perfect,
@@ -1476,7 +1480,9 @@ impl Game {
                 p::particles(),
                 p::parallax(),
                 p::ambient(),
-                p::detail()
+                p::detail(),
+                p::atmosphere(),
+                p::atmosphere_moves()
             );
             godot_print!(
                 "[access] in effect: {}",

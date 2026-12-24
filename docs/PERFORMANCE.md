@@ -286,8 +286,8 @@ an integrated GPU, at 1x and fullscreen:
 ## Graphics presets
 
 Settings -> Graphics ([SETTINGS.md](SETTINGS.md#graphics-graphics-plus-videolighting)):
-Low / Medium / High presets over lighting, particles, parallax, ambient effects and rock
-detail. Scenes `*-low`, `*-medium` (`scripts/perf.sh presets`, `--graphics=`); High is the
+Low / Medium / High presets over lighting, particles, parallax, ambient effects, rock
+detail and atmosphere. Scenes `*-low`, `*-medium` (`scripts/perf.sh presets`, `--graphics=`); High is the
 default scene. Release build, median of 3; windowed = xvfb + software GL at 1280x720 (draw
 calls, lights and texture memory exact; frame times are the software rasteriser's, only the
 relative order means anything, and one shared-machine run in three is noisy).
@@ -323,6 +323,23 @@ that change, base 13.0).
 
 Quality settings beyond these were not added: lights cast no shadows and there are no post
 effects to turn down.
+
+## The air between the lamps
+
+[ATMOSPHERE.md](ATMOSPHERE.md). Release build, two runs of each on a quiet machine; windowed = software GL, where only the
+order means anything (`PERF_EXTRA=--atmosphere=off scripts/perf.sh hub-idle w-hub-idle ...`):
+
+| scene | | Off | Reduced | Full |
+|---|---|---|---|---|
+| hub idle, windowed | frame ms | 22-27 | 24-26 | 29-30 |
+| hub, 30 players, windowed | frame ms | 32-33 | 35 | 40-44 |
+| combat (22 foes), windowed | frame ms | 23 | 26 | 31-35 |
+| hub, 30 players, windowed | game tick ms | 2.4 | 2.8-3.0 | 2.9-3.6 |
+| hub, 30 players, windowed | draw calls, nodes | 476, 844 | 481, 856 | 485, 860 |
+| any, headless | tick, nodes, allocations | as without it | the same | the same |
+
+The first draft, with six passes that each worked out every lamp for every pixel, took twice the frame of Off. What a GPU
+makes of the two passes has not been measured; they cover 640x360 pixels at any window size.
 
 ## The server, keeping worlds
 
