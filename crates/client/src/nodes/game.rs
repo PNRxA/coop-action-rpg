@@ -1563,9 +1563,10 @@ impl Game {
         let input = self.kit_input(s, input, dt);
         let input = self.quest_input(s, input);
         // Test hook `--wait-for-party=N`: hold still until N players share the zone.
-        let input = match self.opts.wait_for_party {
-            Some(n) if self.opts.bot && s.remotes.len() + 1 < n => MoveInput::default(),
-            _ => input,
+        let input = if self.opts.bot && self.party_missing(s) {
+            MoveInput::default()
+        } else {
+            input
         };
         // Lantern Trials: the lantern's bearer can't attack or dash.
         let input = self.trials_input(s, input);
@@ -1592,7 +1593,7 @@ impl Game {
         self.combat_after_player(s, &out, dt);
         self.ranged_after_player(s, &out, dt);
         self.magic_after_player(s, dt);
-        self.combat_hold_hits_tick(s);
+        self.combat_hold_hits_tick(s, dt);
         // Skill XP from moving/fighting, sprint, auras, toasts (`game/skills.rs`).
         self.skills_after_player(s, &out, dt);
         self.quests_after_player(s, &out);
