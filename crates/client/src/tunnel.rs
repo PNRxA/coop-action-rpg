@@ -26,7 +26,8 @@ const GAME: &str = "coop-action-rpg";
 
 /// Whether a host who hides covers the guests as well: they hear of it from the online server before
 /// they connect, and go over it whatever they chose. Not with this version of Lilypad: there
-/// everybody hides their own address only. (With [`Joining::host_hides`] all there is to change.)
+/// everybody hides their own address only. (With [`Joining::host_hides`] all the code
+/// there is to change. The docs that say that each hides only their own: HOST_ONLINE, PLAYING.)
 pub const HOST_HIDES_ALL: bool = false;
 
 /// Whether this can be the address of a Lilypad server (`HOST:PORT/KEY`).

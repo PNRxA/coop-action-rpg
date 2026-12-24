@@ -248,6 +248,7 @@ pub(super) fn modal_frame(title: &str) -> (Gd<Control>, Gd<VBoxContainer>) {
 impl Game {
     pub(super) fn fe_set(&mut self, screen: FrontScreen, root: Gd<Control>) {
         self.set_ui(root);
+        crate::nodes::speech::end_note();
         self.fe.screen = screen;
         godot_print!("[frontend] screen {screen:?}");
     }

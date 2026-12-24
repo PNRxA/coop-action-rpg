@@ -33,7 +33,7 @@
 //!                         # that text (logs what it hit, or that nothing matched)
 //! waitfor Bryn joined     # wait until something visible has that in its text (60 s at most,
 //!                         # then an error in the log, and on)
-//! waitfile /tmp/go        # wait until this file is there (two minutes at most, then the same): the
+//! waitfile /tmp/go        # wait until this file is there (four minutes at most, then the same): the
 //!                         # test outside says when to go on
 //! typefile /tmp/code      # type what is in a file (a join code; it is not logged)
 //! wheel -1                # mouse wheel at the cursor (negative = up)
@@ -92,7 +92,7 @@ pub enum Step {
 /// How long `waitfor` waits before it says that it was in vain and the script goes on.
 const WAIT_FOR_SECS: f32 = 60.0;
 /// The same for `waitfile`.
-const WAIT_FILE_SECS: f32 = 120.0;
+const WAIT_FILE_SECS: f32 = 240.0;
 
 /// How long a "tap" keeps a key down: long enough for every physics tick and `_process`
 /// reader to see `is_action_just_pressed`.

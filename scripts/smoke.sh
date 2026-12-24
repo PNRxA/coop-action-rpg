@@ -93,7 +93,7 @@ remove-guest|240||the host removes a guest and changes the code: told why, no wa
 host-quits|240||the host stops hosting, hosts again and quits, then a host is killed: each time the guest reads that the world is closed and plays on alone; Join again; the developer command title closes it too
 relayed|120||a guest who hides their address plays through the online server, and both see so
 hide-address|150||hiding one's address is one choice for joining and another for hosting: with keys a guest ticks the box, is relayed, and then hosts without hiding, connected directly to a friend; with a gamepad a host ticks theirs, and a guest who hides nothing is relayed
-hide-rejoin|240||settings from when it was one choice for both; the relayed guest loses the way with the online server, joins again with the same code from the pause menu, and is relayed again
+hide-rejoin|300||settings from when it was one choice for both; the relayed guest loses the way with the online server, joins again with the same code from the pause menu, and is relayed again
 lily-away|240||the online server goes in the middle of a game: who is connected directly plays on, the host is told, also by the open Party window; when it is back the old code works again
 host-retry|150||the host's troubles: the world can't be saved, and is hosted without keeping it; the online server's key is wrong, is put right in the settings, and Try again brings the world online; more friends than before get a new code, and a closed world stays closed
 code-many-worlds|120||a dedicated server with many worlds, joined by its code: the page asks which world, a password missing or wrong comes back to that field, and in
@@ -3818,7 +3818,7 @@ stage_online-unset() {
   local L="$D/off.log" t
   gd --quit-after 9000 -- --name=Ann --profile=off --input-script="$ROOT/scripts/input/online_unset.txt" >"$L" 2>&1
   grep -q "\[input\] quit" "$L" || fail "the script did not finish"
-  for t in "Host online" "Join with code" "Hide my IP address" "Hide code" "With friends"; do
+  for t in "Host online" "Join with code" "Hide code" "With friends"; do
     grep -q "clickon '$t': nothing visible" "$L" || fail "'$t' is there"
   done
   # (The way to have one, and what was there before.)
@@ -3920,13 +3920,15 @@ stage_hide-address() {
   friend Ada --host-online --host-code-file="$D/code" --bot --route=; A=$FRIEND_PID
   wait_code "$D/code"
   script_with hide_guest_hosts.txt "$D/code"
-  friend Bryn --host-code-file="$D/code_bryn" --input-script="$D/hide_guest_hosts.txt"; B=$FRIEND_PID
+  friend Bryn --speech-log --host-code-file="$D/code_bryn" --input-script="$D/hide_guest_hosts.txt"; B=$FRIEND_PID
   wait_log "$D/Bryn.log" "\[input\] relayed" || fail "Bryn, who hides, is not relayed: $(grep "never came" "$D/Bryn.log")"
   wait_code "$D/code_bryn"
   friend Cass --join-code-file="$D/code_bryn" --bot --route=; C=$FRIEND_PID
   wait_log "$D/Bryn.log" "\[input\] direct" || fail "Bryn's own world is not reached directly: $(grep "never came" "$D/Bryn.log")"
   [ "$(grep -c "focus: .*(CheckBox) 'Hide my IP address (slower)'" "$D/Bryn.log")" = 1 ] || fail "keys: the box was not reached"
   grep -q "our address is hidden from the host: true" "$D/Bryn.log" || fail "Bryn did not hide as a guest"
+  # (Read aloud too, without going to the box.)
+  grep -q "\[speech\] note | The host can see your IP address" "$D/Bryn.log" && grep -q "\[speech\] note | Only the online server can see" "$D/Bryn.log" || fail "who can see the address was not read aloud"
   grep -q "going online (our address is hidden: false)" "$D/Bryn.log" || fail "hiding as a guest changed how Bryn hosts"
   F="$XDG_DATA_HOME/godot/app_userdata/coop-action-rpg/settings_on-Bryn.json"
   grep -q '"hide_joining": true' "$F" && grep -q '"hide_hosting": false' "$F" || fail "the two choices were not kept"

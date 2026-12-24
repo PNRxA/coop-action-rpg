@@ -201,6 +201,23 @@ pub fn say_as(kind: &str, text: &str, priority: Priority) {
     }
 }
 
+/// Says how something on this page stands, in place of what was said of it before.
+pub fn note(text: &str) {
+    if !on() {
+        return;
+    }
+    let pad = super::prefs::prompt_device() == crate::logic::bindings::Device::Gamepad;
+    let text = clean(text, pad);
+    if QUEUE.with(|q| q.borrow_mut().say_note(&text)) && logging() {
+        godot_print!("[speech] note | {}", super::notices::masked(&text));
+    }
+}
+
+/// Another page: what the last one had to say of itself is not said any more.
+pub fn end_note() {
+    QUEUE.with(|q| q.borrow_mut().end_note());
+}
+
 /// Says `text`.
 pub fn say(text: &str, priority: Priority) {
     say_as("say", text, priority);

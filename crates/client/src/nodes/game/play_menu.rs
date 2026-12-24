@@ -65,8 +65,7 @@ struct HideBox {
 
 impl HideBox {
     fn say(&self) {
-        let note = self.note.get_text().to_string();
-        speech::say_as("status", &note, speech::Priority::Normal);
+        speech::note(&self.note.get_text().to_string());
     }
 }
 
@@ -347,9 +346,11 @@ impl Game {
             world,
             note,
             to_address,
-            hide,
+            hide: hide.clone(),
         });
         self.fe_code_note(false);
+        // (Enter in the field joins: whoever can't see the box has heard of it.)
+        hide.say();
     }
 
     /// What was typed, kept for when the page is shown again.
@@ -397,8 +398,12 @@ impl Game {
         let on = locked || prefs::get().online.hide_joining;
         if let Some(CodePage { hide, .. }) = &mut self.fe.code_page {
             hide.tick.set_pressed_no_signal(on);
+            let news = hide.tick.is_disabled() != locked;
             hide.tick.set_disabled(locked);
             hide.note.set_text(words::guest_address_note(on, locked));
+            if news {
+                hide.say();
+            }
         }
     }
 
@@ -452,10 +457,10 @@ impl Game {
             |on| words::host_address_note(on, crate::tunnel::HOST_HIDES_ALL),
             |p, on| p.hide_hosting = on,
         );
-        hide.say();
         let mut start = self.page_button(&mut col, "Start hosting", |g| g.fe_host_online(true));
         self.page_button(&mut col, "Back", Self::play_menu_back);
         self.fe_set(FrontScreen::Host, root);
+        hide.say();
         start.call_deferred("grab_focus", &[]);
     }
 

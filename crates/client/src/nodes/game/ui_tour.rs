@@ -707,14 +707,15 @@ fn front_code(g: &mut Game, code: &str, world: &str, failed: Option<(Trouble, bo
 
 /// `f` with the address hidden in both ways. (Not in the file.)
 fn hiding(f: impl FnOnce()) {
-    let set = |on: bool| {
+    let set = |both: (bool, bool)| {
         crate::nodes::prefs::update_unsaved(|p| {
-            (p.online.hide_hosting, p.online.hide_joining) = (on, on);
+            (p.online.hide_hosting, p.online.hide_joining) = both;
         });
     };
-    set(true);
+    let real = crate::nodes::prefs::get().online;
+    set((true, true));
     f();
-    set(false);
+    set((real.hide_hosting, real.hide_joining));
 }
 
 fn hud_net(g: &mut Game, silent: Option<String>) {

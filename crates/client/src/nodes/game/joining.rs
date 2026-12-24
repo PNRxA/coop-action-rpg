@@ -267,7 +267,7 @@ impl Game {
         {
             c.set_visible(true);
             let note = words::guest_address_note(true, true);
-            speech::say_as("status", note, speech::Priority::Normal);
+            speech::note(note);
         }
     }
 
