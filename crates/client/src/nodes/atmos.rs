@@ -245,20 +245,20 @@ fn look(b: Biome) -> Look {
             haze: [0.32, 0.46, 0.72],
             mist: [0.45, 0.6, 0.85],
             shaft: [0.16, 0.28, 0.36],
-            low: [0.84, 0.72, 1.24],
-            high: [0.96, 1.12, 1.16],
-            sat: 1.2,
+            low: [0.9, 0.78, 1.12],
+            high: [0.98, 1.1, 1.12],
+            sat: 1.08,
             mote: [1.0, 0.62, 0.92],
             rising: false,
             drip: [0.6, 0.9, 1.0],
         },
         // Soot and slag: plum shade, copper light.
         Biome::Foundry => Look {
-            haze: [0.42, 0.32, 0.35],
-            mist: [0.5, 0.37, 0.35],
-            shaft: [0.32, 0.17, 0.08],
-            low: [1.08, 0.66, 0.8],
-            high: [1.32, 1.0, 0.7],
+            haze: [0.33, 0.33, 0.43],
+            mist: [0.42, 0.38, 0.45],
+            shaft: [0.17, 0.13, 0.13],
+            low: [0.8, 0.8, 1.06],
+            high: [1.32, 1.02, 0.7],
             sat: 1.15,
             mote: [1.0, 0.6, 0.2],
             rising: true,
@@ -639,6 +639,8 @@ pub struct Atmos {
     pub doors: Vec<Vector2>,
     /// Lamps the style hung.
     pub lamps: Vec<Vector2>,
+    /// Chests: a glint of their own, so that a darker room still shows them.
+    pub chests: Vec<Vector2>,
     at: PackedVector4Array,
     tint: PackedVector4Array,
 }
@@ -673,6 +675,15 @@ impl Atmos {
             taken: Vec::new(),
             doors,
             lamps: Vec::new(),
+            chests: zone
+                .objects
+                .iter()
+                .filter(|o| matches!(o.kind, crate::logic::zone::ObjKind::Chest { .. }))
+                .map(|o| {
+                    let f = crate::logic::zone::cell_feet(o.cell.0, o.cell.1);
+                    Vector2::new(f.x, f.y - 9.0)
+                })
+                .collect(),
             at: PackedVector4Array::new(),
             tint: PackedVector4Array::new(),
         };
@@ -716,6 +727,15 @@ impl Atmos {
         self.built = s;
         if s == NOW {
             return;
+        }
+        // (The town is a warm, clear place: a breath of all that weather is enough.)
+        let mut s = s;
+        if self.zone.start {
+            s.shade *= 0.8;
+            s.haze *= 0.6;
+            s.mid_fog *= 0.6;
+            s.ground *= 0.6;
+            s.shafts *= 0.65;
         }
         let l = look(self.zone.biome);
         if s.shade > 0.0 || s.grade > 0.0 {
@@ -769,7 +789,7 @@ impl Atmos {
             fog(
                 self,
                 "MidFog",
-                z::BACKDROP_MID + 3,
+                z::BACKWALL + 1,
                 l.mist,
                 &[
                     ("amount", s.mid_fog.to_variant()),
@@ -792,6 +812,7 @@ impl Atmos {
             }
         }
         if s.ground > 0.0
+            && let Some(kept) = self.kept()
             && let Some(tex) = self.floors()
         {
             let cells = Vector2::new(self.zone.width as f32, self.zone.height as f32);
@@ -804,6 +825,7 @@ impl Atmos {
                     ("amount", s.ground.to_variant()),
                     ("ground", 1.0f32.to_variant()),
                     ("floors", tex.to_variant()),
+                    ("kept", kept.to_variant()),
                     ("cells", cells.to_variant()),
                     ("size", Vector2::new(64.0, 13.0).to_variant()),
                     ("drift", 9.0f32.to_variant()),
@@ -942,13 +964,22 @@ impl Atmos {
             let (x, y) = o.cell;
             match o.kind {
                 K::Deco(_) | K::Enemy(_) | K::Spawn | K::Hidden | K::Prop(_) | K::Npc(_) => {}
-                K::Spikes { .. } => {
-                    put(x, y, 0.8);
-                    put(x, y + 1, 0.4);
+                K::Spikes { .. } | K::Vent { .. } => {
+                    // (Their neighbours too: the map is read smoothly.)
+                    for (dx, dy) in [(0, 0), (-1, 0), (1, 0), (0, -1), (0, 1)] {
+                        put(x + dx, y + dy, 1.0);
+                    }
+                }
+                K::Chest { .. } => {
+                    for d in 0..2 {
+                        put(x, y - d, 1.0);
+                        put(x - 1, y - d, 0.8);
+                        put(x + 1, y - d, 0.8);
+                    }
                 }
                 _ => {
                     for d in 0..3 {
-                        put(x, y - d, 0.6 - 0.15 * d as f32);
+                        put(x, y - d, 0.9 - 0.2 * d as f32);
                     }
                 }
             }
@@ -1200,6 +1231,7 @@ impl Atmos {
         &mut self,
         view: Vector2,
         dt: f32,
+        fight: bool,
         lights: &[(Source, f32)],
         bodies: &[(Vector2, Vector2)],
     ) {
@@ -1239,6 +1271,8 @@ impl Atmos {
             m.set_shader_parameter("time", &self.time.to_variant());
         }
         for f in &mut self.front {
+            // (Nothing before the ground a boss marks.)
+            f.sprite.set_visible(f.top || !fight);
             let off = (origin.x * 1.6).round().rem_euclid(f.size.x);
             f.sprite.set_region_rect(Rect2::new(
                 Vector2::new(off, 0.0),

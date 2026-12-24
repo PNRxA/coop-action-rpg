@@ -19,6 +19,8 @@ uniform vec2 rise = vec2(1.0, 1.0);
 uniform float levels = 4.0;
 uniform float ground = 0.0;
 uniform sampler2D floors : filter_linear, repeat_disable;
+// (Not over what must be read: the same map as in atmos_world.)
+uniform sampler2D kept : filter_linear, repeat_disable, hint_default_black;
 uniform vec2 cells = vec2(1.0);
 // What lamps add to it.
 uniform float glow = 0.0;
@@ -45,6 +47,7 @@ void fragment() {
 		// (The ragged top: the fog reaches higher where the noise is thick.)
 		vec2 cell = (w + vec2(0.5, 0.5 + (n - 0.5) * 14.0)) / (16.0 * cells);
 		a = texture(floors, cell).r * (0.35 + 0.9 * n);
+		a *= 1.0 - 0.9 * smoothstep(0.35, 0.7, texture(kept, (w + 0.5) / (16.0 * cells)).r);
 	}
 	a = stepped(a, levels, w);
 	vec3 c = tone;

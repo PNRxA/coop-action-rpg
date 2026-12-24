@@ -1,0 +1,8 @@
+#! --zone=sough_arena
+# The Soughmother in her last phase: quills falling on their marks, the lure lit.
+kit
+spend all
+goto 480 479
+wait 10
+phase 3
+wait 8.8

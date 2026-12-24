@@ -709,6 +709,11 @@ impl Lighting {
                         s
                     }));
             }
+            for at in &a.chests {
+                let gold = Color::from_rgba(1.0, 0.86, 0.6, 1.0);
+                self.dynamics
+                    .push(Source::new(*at, gold, 0.42, LightSize::Small).halo(0.0));
+            }
             for at in &a.doors {
                 let pale = Color::from_rgba(0.72, 0.82, 1.0, 1.0);
                 self.dynamics
@@ -945,7 +950,13 @@ impl Lighting {
             }
         }
         if let Some(a) = &mut self.atmos {
-            a.tick(view, dt, &self.shining, &self.bodies);
+            a.tick(
+                view,
+                dt,
+                matches!(self.mood, Mood::Boss { .. }),
+                &self.shining,
+                &self.bodies,
+            );
         }
     }
 

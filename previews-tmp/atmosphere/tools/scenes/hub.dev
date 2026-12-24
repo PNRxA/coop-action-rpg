@@ -1,0 +1,6 @@
+#! --zone=hub
+# The plaza: shrine and Mott left, notice board, merchant, forge, waypoint and Trial Gate right.
+kit
+spend all
+goto 635 367
+wait 6
