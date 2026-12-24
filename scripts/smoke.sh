@@ -1107,16 +1107,19 @@ stage_combat() {
   # Whoever enters a zone first runs its enemies, and the oldest one left inherits them, so here
   # and below a client starts only once the one before it is in. Alpha stands still until then
   # (--wait-for-party): what it hit alone is not for Bravo's log. Headless frames come at 145/s
-  # at most: Alpha stays 49 s, enough for 20 s of Bravo's start-up, and goes before Bravo.
+  # at most, so Alpha stays 54 s or more: room for 10 s of Bravo's start-up, the 24 s until it is
+  # down and the 15 s to revive it. Bravo stays until Alpha is gone.
   # (World events pinned to the hub: a scheduled vigil in Rootwound spawned mid-stage
   # depending on the wall clock.)
   local EV=--world-event=vigil@hub:100000:60
-  gd --quit-after 7200 -- --connect="$URL" --world=fight --zone=rootwound --name=Alpha --bot --fight --wait-for-party=2 --hit-mul=9 --invulnerable --respawn=6 "$EV" --profile=fight-a >"$D/fa.log" 2>&1 &
+  gd --quit-after 7900 -- --connect="$URL" --world=fight --zone=rootwound --name=Alpha --bot --fight --wait-for-party=2 --hit-mul=9 --invulnerable --respawn=6 "$EV" --profile=fight-a >"$D/fa.log" 2>&1 &
   local A=$!
   wait_log "$D/fa.log" "zone welcome: zone=rootwound" || fail "Alpha did not get in"
-  gd --quit-after 7700 -- --connect="$URL" --world=fight --zone=rootwound --name=Bravo --bot --fight --hit-mul=9 --down-after=14 --respawn=6 "$EV" --profile=fight-b >"$D/fb.log" 2>&1 &
+  gd --quit-after 90000 -- --connect="$URL" --world=fight --zone=rootwound --name=Bravo --bot --fight --hit-mul=9 --down-after=14 --respawn=6 "$EV" --profile=fight-b >"$D/fb.log" 2>&1 &
   local B=$!
-  wait "$A" "$B"
+  wait "$A"
+  wait_log "$D/fb.log" "took over authority" || fail "Bravo did not see Alpha leave"
+  stop_client "$B"
   local AID BID MAXES
   AID=$(wid "$D/fa.log"); BID=$(wid "$D/fb.log")
   grep -q "authority scaled enemies for 2 players" "$D/fb.log" || fail "Bravo never got the 2-player enemy scaling"
@@ -1518,6 +1521,9 @@ stage_authority-hops() {
   grep -q "zone welcome: zone=hub authority=$AID" "$D/ha.log" || fail "Alpha should simulate the empty hub"
   grep -q "player left the zone: Alpha#$AID -> " "$D/hb.log" || fail "Bravo did not see Alpha change zone"
   grep -q "took over authority: replaying" "$D/hb.log" || fail "Bravo did not take over the zone"
+  # (In this order: Alpha walks back in at once, and then there are three again.)
+  awk '/authority scaled enemies for 3 players/ { three=1 } /\[party\] Alpha is in hub/ { exit } END { exit !three }' "$D/hc.log" ||
+    fail "Charlie was not in the zone yet when Alpha left it"
   grep -q "\[combat\] kill e=.*auth=#$BID" "$D/hc.log" || fail "no kill under the zone's new authority"
   grep -q "authority scaled enemies for 2 players" "$D/hc.log" || fail "no re-scaling after the authority moved on"
   grep -q "\[party\] Alpha is in hub" "$D/hc.log" || fail "party roster did not follow Alpha"
