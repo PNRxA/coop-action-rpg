@@ -274,8 +274,8 @@ downed player's own client applies it (if still downed) and broadcasts `PlayerRe
 **Foes stay in their zone** (`logic/enemy_ai/keep.rs`). Exits in the floor are open shafts. No foe on foot
 gets over one, by its legs or by a blow, unless its own leap comes down on a floor beyond. Whoever is outside
 all the same is put back at its home by the zone's authority at once (bosses after 2 s), and an ordinary foe
-that can't walk home and has nobody to fight after 20 s (40 s in sight). It keeps its health and is no kill;
-others see it jump there like any teleport. Tests: `tests_keep.rs`, smoke stage `foe-falls`.
+that can't walk home and has nobody to fight after 20 s (40 s in sight). It keeps its health and is no kill,
+comes back beside a player who stands there, and shows the puff of a foe that appears. Tests: `tests_keep.rs`, smoke stage `foe-falls`.
 
 **Hit-stop** never pauses the game: it freezes the local attacker's avatar and the struck enemy
 (on the authority that delays its simulation; elsewhere only the display) for 55–110 ms, and other

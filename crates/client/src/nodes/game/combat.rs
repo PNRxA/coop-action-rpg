@@ -1080,6 +1080,10 @@ impl Game {
                 }
             }
             for (id, t) in ticks {
+                if t.returned {
+                    let feet = s.enemies[&id].bind().feet();
+                    s.combat.fx.bind_mut().enemy_spawn(feet);
+                }
                 if t.respawned {
                     let feet = s.enemies[&id].bind().feet();
                     // Its next death is a new kill.
@@ -1117,6 +1121,9 @@ impl Game {
             };
             let t = e.bind_mut().apply_state(now, st);
             let feet = e.bind().feet();
+            if t.returned {
+                s.combat.fx.bind_mut().enemy_spawn(feet);
+            }
             if t.respawned {
                 self.forget_hits(s, Some(st.id));
                 audio::play_at(ev::ENEMY_SPAWNED, feet);

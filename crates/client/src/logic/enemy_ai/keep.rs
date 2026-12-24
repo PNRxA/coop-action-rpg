@@ -5,7 +5,7 @@
 //!
 //! - [`brink`]: nobody on foot gets over a drop without a floor under it, by its own legs, by a blow or
 //!   in a hop a blow gave it (in the air a brain sees no ledge, [`Sense::ledge`]). Only a leap of its
-//!   own that comes down on a floor beyond goes on.
+//!   own that comes down on a floor beyond goes on. (Struck in the middle of that it may still fall in.)
 //! - [`Keep`]: whoever is outside all the same, or somewhere it can't walk home from with nobody to
 //!   fight, is put back at its home by the zone's authority. It keeps its health; nobody killed it.
 
@@ -23,6 +23,8 @@ const BOSS_OUT: f32 = 2.0;
 const ASTRAY: f32 = 20.0;
 const ASTRAY_SEEN: f32 = 40.0;
 const UNSEEN: f32 = 380.0;
+/// Nobody is put down this close to a player, who would be hurt out of nowhere.
+const ROOM: f32 = 64.0;
 /// This close to home nobody is lost.
 const NEAR: f32 = 48.0;
 /// What flies and hasn't come home by itself is stuck behind something: this far off.
@@ -76,6 +78,31 @@ impl Bounds<'_> {
             .filter(|p| self.ground.holds(*p, size) && !self.bottomless(*p))
             .min_by(|p, q| (*p - home).length().total_cmp(&(*q - home).length()))
             .unwrap_or(home)
+    }
+
+    /// Where a foe comes back to: home, or a little beside it on the same floor if a player stands there.
+    /// `None`: they stand all over the place.
+    pub fn way_back(&self, b: &EnemyBrain, targets: &[V2]) -> Option<V2> {
+        let (size, flies) = (b.size(), b.def.flies());
+        let home = self.settle(b.home, size, flies);
+        let free = |p: &V2| !targets.iter().any(|t| (*t - *p).length() < ROOM);
+        // (Up at its ceiling it isn't in anybody's way.)
+        if b.def.archetype == Archetype::Dropper || free(&home) {
+            return Some(home);
+        }
+        let floor = self.ground.floor_below(home, f32::INFINITY);
+        [96.0, -96.0, 160.0, -160.0]
+            .into_iter()
+            .filter_map(|dx| {
+                if flies {
+                    let p = home + V2::new(dx, 0.0);
+                    return self.ground.flies(home, p, size).then_some(p);
+                }
+                let at = V2::new(home.x, floor?);
+                let p = at + V2::new(dx, 0.0);
+                (self.ground.holds(p, size) && self.ground.walks(at, p.x, size)).then_some(p)
+            })
+            .find(free)
     }
 
     /// Going on like this through the air, does it come down on a floor?
@@ -148,8 +175,6 @@ pub struct Keep {
     out_t: f32,
     astray_t: f32,
     leaping: bool,
-    /// An event leads it about: its home is wherever that is.
-    pub led: bool,
 }
 
 impl Keep {
@@ -186,7 +211,6 @@ impl Keep {
         self.out_t = 0.0;
         // (Mini-bosses and rare foes find home by their own rules, a boss's arena is its home.)
         let calm = b.is_ordinary()
-            && !self.led
             && !b.aggro
             && !b.roused()
             && !b.hanging()
@@ -200,7 +224,8 @@ impl Keep {
             .targets
             .iter()
             .any(|t| (*t - s.pos).length() < UNSEEN || (*t - b.home).length() < UNSEEN);
-        (self.astray_t >= if seen { ASTRAY_SEEN } else { ASTRAY }).then(|| {
+        let long = self.astray_t >= if seen { ASTRAY_SEEN } else { ASTRAY };
+        (long && z.way_back(b, s.targets).is_some()).then(|| {
             self.astray_t = 0.0;
             Lost::Astray
         })

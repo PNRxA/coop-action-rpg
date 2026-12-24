@@ -1962,7 +1962,7 @@ stage_foe-falls() {
   ! grep "\[foe\] .* brought home" "$D/solo.log" || fail "a charging Stonehorn fell out"
   # One set down in the shaft falls out, and is back at its home, for both.
   gd --quit-after 200000 -- "${C[@]}=falls-a" --name=Alpha \
-    --console="waitfor friend 60; open; wait 1; spawn stonehorn 1 normal here 1000 368; put 5000 1176 420; wait 5; spawn shellgrub 1 normal here 1000 368; put 5001 1176 370; wait 0.4; echo going; quit" >"$D/a.log" 2>&1 &
+    --console="waitfor friend 60; open; wait 1; spawn stonehorn 1 normal here 1000 368; put 5000 1176 420; wait 5; spawn shellgrub 1 normal here 1000 368; put 5001 1176 100; wait 0.4; echo going; quit" >"$D/a.log" 2>&1 &
   local A=$!
   wait_log "$D/a.log" "zone welcome: zone=rootwound" || fail "Alpha did not get in"
   gd --quit-after 200000 -- "${C[@]}=falls-b" --name=Bravo >"$D/b.log" 2>&1 &
@@ -2565,10 +2565,13 @@ stage_challenges-coop() {
   # Going places together: whoever goes first is in company once the other has come after, and
   # where nobody comes one was alone.
   local WALK=(--connect="$URL" --world=chalw --zone=hub --challenge-day=20812 --challenge-set=reach/mossgate_walk,visit:3)
-  gd --quit-after 200000 -- "${WALK[@]}" --name=Bea --console="waitfor friend 120; wait 8; tp mossgate_walk; waitfor friend 60; wait 7; tp hub; wait 2; quit" --profile=chw-b >"$D/wb.log" 2>&1 &
+  gd --quit-after 200000 -- "${WALK[@]}" --name=Bea --go="$D/went" --console="waitfor friend 120; waitfor go 120; tp mossgate_walk; waitfor friend 60; wait 7; tp hub; wait 2; quit" --profile=chw-b >"$D/wb.log" 2>&1 &
   B=$!
   gd --quit-after 200000 -- "${WALK[@]}" --name=Ada --console="waitfor friend 120; wait 3; tp mossgate_walk; waitfor friend 60; wait 3; tp rootwound; wait 8; quit" --profile=chw-a >"$D/wa.log" 2>&1 &
   A=$!
+  # (Bea follows once Ada is there: the game waits a few seconds for company.)
+  wait_log "$D/wa.log" "\[zone\] entered mossgate_walk" 600 || fail "Ada never went to Mossgate Walk"
+  touch "$D/went"
   wait "$A" "$B"
   for l in wa wb; do
     grep -q "\[challenge\] step daily 20812/1 visit 1/3 friend=true" "$D/$l.log" || fail "$l: a place visited together was no step in company"

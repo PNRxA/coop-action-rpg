@@ -15,6 +15,19 @@ fn world() -> WorldDef {
     WorldDef::load_dir(&dir).unwrap()
 }
 
+/// Every zone: the world's, the Lantern Trials' and the lodging.
+fn zones() -> Vec<ZoneDef> {
+    let levels = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../godot/levels");
+    let mut all: Vec<ZoneDef> = world().zones.into_values().collect();
+    for dir in ["trials", "lodgings"] {
+        for f in std::fs::read_dir(levels.join(dir)).unwrap() {
+            let src = std::fs::read_to_string(f.unwrap().path()).unwrap();
+            all.push(ZoneDef::parse(&src).unwrap());
+        }
+    }
+    all
+}
+
 fn bounds(l: &Level) -> Bounds<'_> {
     Bounds {
         ground: Footing {
@@ -313,14 +326,11 @@ fn whoever_is_outside_is_brought_home() {
     let l = Level::from_zone(w.zone("rootwound").unwrap());
     let home = V2::new(HOME, FLOOR);
     for d in &catalog().kinds {
-        for led in [false, true] {
+        {
             let mut b = EnemyBrain::new(d, home, 5);
             b.hp = (b.max_hp / 3).max(1);
             let (hp, lives) = (b.hp, b.lives);
-            let mut k = Keep {
-                led,
-                ..Default::default()
-            };
+            let mut k = Keep::default();
             let out = V2::new(1171.0, l.pixel_size().y + 200.0);
             let mut s = Sense::new(DT, out, &[]);
             s.on_floor = false;
@@ -381,6 +391,18 @@ fn whoever_cannot_walk_home_is_brought_there() {
         None,
         "a fight"
     );
+    // Somebody stands at its home: it comes back beside them, not onto them.
+    let b = brain("stonehorn", home);
+    let back = bounds(&l).way_back(&b, &[home]).unwrap();
+    assert!(
+        back.y == home.y && (90.0..170.0).contains(&(back.x - home.x).abs()),
+        "{back:?}"
+    );
+    let crowd: Vec<V2> = (-10..=10)
+        .map(|n| V2::new(home.x + n as f32 * 40.0, home.y))
+        .collect();
+    assert_eq!(bounds(&l).way_back(&b, &crowd), None);
+    assert_eq!(bounds(&l).way_back(&b, &[]), Some(home));
     // On its own floor it walks home.
     let far = V2::new(home.x + 200.0, home.y);
     assert_eq!(secs(&mut brain("stonehorn", home), far, &[]), None);
@@ -391,9 +413,8 @@ fn whoever_cannot_walk_home_is_brought_there() {
 /// none falls out.
 #[test]
 fn no_foe_can_be_driven_out_of_any_zone() {
-    let w = world();
-    let mut zones = 0;
-    for z in w.zones.values() {
+    let mut shafted = 0;
+    for z in &zones() {
         let l = Level::from_zone(z);
         let b = bounds(&l);
         let shafts: Vec<f32> = (0..z.width)
@@ -403,7 +424,7 @@ fn no_foe_can_be_driven_out_of_any_zone() {
         let Some(mid) = shafts.get(shafts.len() / 2).copied() else {
             continue;
         };
-        zones += 1;
+        shafted += 1;
         // The floors that end at the shaft.
         let mut rims = std::collections::BTreeSet::new();
         for y in 0..z.height {
@@ -453,16 +474,15 @@ fn no_foe_can_be_driven_out_of_any_zone() {
             }
         }
     }
-    assert!(zones >= 13, "{zones}");
+    assert!(shafted >= 13, "{shafted}");
 }
 
 /// Where every foe stands: inside, on a floor (or hanging over one), and up and down its patrol
 /// there is nothing it could walk out by.
 #[test]
 fn every_foe_stands_inside_its_zone() {
-    let w = world();
     let mut n = 0;
-    for z in w.zones.values() {
+    for z in &zones() {
         let l = Level::from_zone(z);
         let b = bounds(&l);
         let own = z.enemy_spawners().into_iter().map(|(s, p)| (s.kind, p));

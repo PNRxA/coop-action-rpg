@@ -42,6 +42,8 @@ const HP_LOCK: f64 = 0.4;
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct EnemyTick {
     pub respawned: bool,
+    /// Put back at its home, alive.
+    pub returned: bool,
     pub died: bool,
     /// Brain events (authority only): telegraphs, projectiles, cues, summons.
     pub events: Vec<BrainEvent>,
@@ -49,7 +51,7 @@ pub struct EnemyTick {
 
 impl EnemyTick {
     pub fn is_empty(&self) -> bool {
-        !self.respawned && !self.died && self.events.is_empty()
+        !self.respawned && !self.returned && !self.died && self.events.is_empty()
     }
 }
 
@@ -617,7 +619,6 @@ impl EnemyNode {
     /// Authority: where it patrols / converges (world events steer their creatures).
     pub fn set_home(&mut self, home: V2) {
         self.brain.home = home;
-        self.keep.led = true;
     }
 
     pub fn brain(&self) -> &EnemyBrain {
@@ -1085,14 +1086,18 @@ impl EnemyNode {
                 pos.x,
                 pos.y
             );
-            let home = self.brain.home;
-            let to = around.bounds.map_or(home, |z| {
-                z.settle(home, self.brain.size(), self.brain.def.flies())
-            });
+            let mut to = self.brain.home;
+            if let Some(z) = around.bounds {
+                // (One made over a shaft gets the floor beside it for a home.)
+                to = z.settle(to, self.brain.size(), self.brain.def.flies());
+                self.brain.home = to;
+                to = z.way_back(&self.brain, targets).unwrap_or(to);
+            }
             self.brain.brought_home();
             self.knockback = V2::ZERO;
             self.wall = 0;
             self.stand_at(to);
+            out.returned = true;
             self.refresh_visual(dt);
             return out;
         }
@@ -1279,10 +1284,15 @@ impl EnemyNode {
         self.brain.facing = s.facing;
         self.snap_anim = s.anim;
         // Teleports (respawn, dropper snapping to its ceiling, boss reset) don't interpolate.
-        let jump = self
-            .interp
-            .sample(now)
-            .is_some_and(|p| (p - pos).length() > 48.0);
+        let leap = self.interp.sample(now).map_or(0.0, |p| (p - pos).length());
+        let jump = leap > 48.0;
+        // (Its authority put it back: it is calm, at home, and came a long way at once.)
+        out.returned = !out.respawned
+            && self.brain.alive()
+            && self.brain.is_ordinary()
+            && leap > 96.0
+            && matches!(self.brain.mode, Mode::Idle | Mode::Prowl)
+            && (pos - self.brain.home).length() < 200.0;
         if out.respawned || self.interp.is_empty() || jump {
             self.interp.reset(now, pos);
         } else {
@@ -1320,6 +1330,7 @@ impl EnemyNode {
     /// the displayed position, the last replicated velocity, HP, AI state and respawn countdown.
     pub fn take_over(&mut self) {
         self.interp = InterpBuffer::default();
+        self.keep = keep::Keep::default();
         // (From here on `statuses` is the truth, for the hits replayed before the first tick too.)
         self.puppet_mode = false;
         // Statuses continue with their replicated durations and strengths (protocol v9);
