@@ -62,6 +62,12 @@ levels:
 world-shots DIR: client
     {{godot}} --rendering-driver opengl3 --path godot -- --solo --world-shots={{DIR}}
 
+# Does the air between the lamps hide anything? Pictures of every zone into DIR, then the measurement (needs xvfb).
+contrast DIR: client
+    xvfb-run -a -s "-screen 0 1280x720x24" {{godot}} --rendering-driver opengl3 --path godot --resolution 640x360 --fixed-fps 60 \
+        -- --solo --invulnerable --rare=off --elite-seed=0 --contrast-shots={{DIR}}
+    python3 scripts/contrast_check.py {{DIR}} --csv={{DIR}}/contrast.csv
+
 # Headless end-to-end stages (scripts/smoke.sh --list; e.g. `just smoke core`).
 smoke *STAGES:
     GODOT={{godot}} ./scripts/smoke.sh {{STAGES}}

@@ -346,6 +346,7 @@ character gets up, a trial's lantern is set down.
 | `view [layer\|all] [on\|off]` | Draws a layer of the debug view over the world. Without a layer, lists what is on. reach: where a character without unlocks can get to, worked out once per zone. | local: only you |
 | `perf [on\|off]` | Shows the frame time overlay (F3) | local: only you |
 | `hud [on\|off]` | Shows or hides the whole HUD, for clean pictures. Menus still show while they are open. | local: only you |
+| `atmosphere [off\|reduced\|full\|setting\|reload]` | Mist, shade and lamps: the level for this run, or their file read anew. reload: `data/atmosphere.json` as it is on disk, for tuning while playing. setting: what the settings say again. | local: only you |
 | `freecam [on\|off]` | Flies the camera with the move keys; your character stands still. Page Up / Page Down zoom, Dash flies faster. The world keeps running. Ends with a zone change. | local: only you |
 | `shot [name]` | Saves a picture of the window, without the menu and the console. Into the folder screenshots of the game's user folder; prints the full path. | local: only you |
 | `where` | Prints zone, position, tile, authority and build | local: only you |

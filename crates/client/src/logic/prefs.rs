@@ -195,6 +195,46 @@ impl ParallaxMode {
     }
 }
 
+/// What hangs in the air of a zone and lives in it: mist, light shafts, shade between the lamps,
+/// drifting shapes, swaying plants.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Default, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Atmosphere {
+    /// The look before there was any of it.
+    Off,
+    /// Colours and lamps; no moving mist, dust or insects.
+    Reduced,
+    #[default]
+    Full,
+}
+
+impl Atmosphere {
+    pub const ALL: [Atmosphere; 3] = [Atmosphere::Off, Atmosphere::Reduced, Atmosphere::Full];
+    /// What it does, on the Graphics and the Access page.
+    pub const HELP: &'static str = "Mist, light and shade in the zones. Reduced: colours and lamps, no moving mist, dust or insects. Off: the look without it.";
+    pub fn label(self) -> &'static str {
+        match self {
+            Atmosphere::Off => "Off",
+            Atmosphere::Reduced => "Reduced",
+            Atmosphere::Full => "Full",
+        }
+    }
+    /// The value called `name` (`--atmosphere=`).
+    pub fn named(name: &str) -> Option<Self> {
+        Self::ALL
+            .into_iter()
+            .find(|a| a.label().eq_ignore_ascii_case(name))
+    }
+    /// The one the graphics presets have with this lighting: the default to go back to.
+    pub fn with_lighting(q: LightingQuality) -> Self {
+        match q {
+            LightingQuality::Off => Atmosphere::Off,
+            LightingQuality::Low => Atmosphere::Reduced,
+            LightingQuality::High => Atmosphere::Full,
+        }
+    }
+}
+
 /// How an action that is normally held works.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -291,6 +331,8 @@ pub struct Graphics {
     pub ambient: bool,
     /// Interior rock detail: shading, buried features, back walls, foreground accents.
     pub detail: bool,
+    /// As chosen; in effect: [`Settings::atmosphere`]. Changed with [`Settings::set_atmosphere`].
+    pub atmosphere: Atmosphere,
 }
 
 impl Default for Graphics {
@@ -309,6 +351,7 @@ impl Graphics {
                 parallax: ParallaxMode::Simple,
                 ambient: false,
                 detail: false,
+                atmosphere: Atmosphere::Off,
             },
             GraphicsPreset::Medium => Self {
                 preset: p,
@@ -316,6 +359,7 @@ impl Graphics {
                 parallax: ParallaxMode::Full,
                 ambient: true,
                 detail: true,
+                atmosphere: Atmosphere::Reduced,
             },
             GraphicsPreset::High | GraphicsPreset::Custom => Self {
                 preset: p,
@@ -323,6 +367,7 @@ impl Graphics {
                 parallax: ParallaxMode::Full,
                 ambient: true,
                 detail: true,
+                atmosphere: Atmosphere::Full,
             },
         }
     }
@@ -714,8 +759,36 @@ impl Settings {
         if root.pointer("/access/asked").is_none() && from_before_the_step(&root) {
             s.access.asked = true;
         }
+        // Saved before there was an atmosphere: the one its preset has now.
+        if root.pointer("/graphics/atmosphere").is_none() {
+            s.graphics.atmosphere = Graphics::preset(s.graphics.preset).atmosphere;
+        }
         s.sanitize();
         s
+    }
+
+    /// Changes the atmosphere. The preset is then the one all the options make up, else Custom.
+    pub fn set_atmosphere(&mut self, a: Atmosphere) {
+        self.graphics.atmosphere = a;
+        self.graphics.preset = GraphicsPreset::PICK
+            .into_iter()
+            .find(|&p| {
+                let mut g = self.graphics.clone();
+                g.preset = p;
+                g == Graphics::preset(p) && self.video.lighting == Graphics::preset_lighting(p)
+            })
+            .unwrap_or(GraphicsPreset::Custom);
+    }
+
+    /// The atmosphere in effect: none without lighting, nothing that drifts with the calm picture.
+    pub fn atmosphere(&self) -> Atmosphere {
+        if self.video.lighting == LightingQuality::Off {
+            Atmosphere::Off
+        } else if self.access.calm {
+            self.graphics.atmosphere.min(Atmosphere::Reduced)
+        } else {
+            self.graphics.atmosphere
+        }
     }
 
     pub fn sanitize(&mut self) {
@@ -1014,6 +1087,45 @@ mod tests {
         assert_eq!(effective_ui_scale(150, 2.0), 1.5);
         assert_eq!(effective_ui_scale(125, 3.0), 1.25);
         assert_eq!(effective_ui_scale(50, 3.0), 1.0);
+    }
+
+    #[test]
+    fn the_atmosphere_follows_the_preset_the_lighting_and_the_calm_picture() {
+        use Atmosphere::{Full, Off, Reduced};
+        for (p, a) in GraphicsPreset::PICK.into_iter().zip([Off, Reduced, Full]) {
+            assert_eq!(Graphics::preset(p).atmosphere, a);
+            assert_eq!(
+                Atmosphere::with_lighting(Graphics::preset_lighting(p)),
+                a,
+                "{p:?}"
+            );
+        }
+        let mut s = Settings::default();
+        assert_eq!(s.atmosphere(), Full);
+        // Alone it makes the preset Custom; put back, the preset is itself again.
+        s.set_atmosphere(Reduced);
+        assert_eq!(s.graphics.preset, GraphicsPreset::Custom);
+        assert_eq!(Settings::from_json(&s.merge_into_json("{}")), s);
+        s.set_atmosphere(Full);
+        assert_eq!(s, Settings::default());
+        s.access.calm = true;
+        assert_eq!((s.atmosphere(), s.graphics.atmosphere), (Reduced, Full));
+        s.set_atmosphere(Off);
+        assert_eq!(s.atmosphere(), Off);
+        s.access.calm = false;
+        s.set_atmosphere(Full);
+        s.video.lighting = LightingQuality::Off;
+        assert_eq!(s.atmosphere(), Off);
+        // Files from before it, and one with a word nobody knows.
+        let of = |g: &str| Settings::from_json(&format!(r#"{{"graphics": {g}}}"#)).graphics;
+        assert_eq!(of("{}").atmosphere, Full);
+        assert_eq!(of(r#"{"preset": "medium"}"#).atmosphere, Reduced);
+        assert_eq!(of(r#"{"preset": "low"}"#).atmosphere, Off);
+        assert_eq!(of(r#"{"preset": "custom"}"#).atmosphere, Full);
+        assert_eq!(of(r#"{"atmosphere": "off"}"#).atmosphere, Off);
+        assert_eq!(of(r#"{"atmosphere": "thick"}"#).atmosphere, Full);
+        assert_eq!(Atmosphere::named("reduced"), Some(Reduced));
+        assert_eq!(Atmosphere::named("thick"), None);
     }
 
     #[test]

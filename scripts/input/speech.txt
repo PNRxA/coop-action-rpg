@@ -16,6 +16,23 @@ key Down
 wait 0.5
 key Right            # Master, one step
 wait 0.5
+clickon Graphics
+wait 0.6
+key Down             # Preset
+key Down
+key Down
+key Down
+key Down
+key Down
+wait 0.4
+key Down             # Atmosphere
+wait 0.4
+key Enter            # Full -> Off
+wait 0.6
+pad 0                # Reduced
+wait 0.6
+clickon Reduced      # and Full again
+wait 0.6
 clickon Access
 wait 0.6
 key Down             # the first section
