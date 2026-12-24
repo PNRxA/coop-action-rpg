@@ -363,7 +363,9 @@ Stride, ledges → Vaulting). Meeting someone for the first time pays `met` to `
     pilot (real keys, real damage, the typical character of the zone's level) sweeps every story
     zone from Mossgate Walk to the Long Plumb for 4 minutes and fights the five bosses to
     the end; it prints downs per zone and fails on a zone that can't be played or a boss that
-    isn't beaten in 25 minutes (about six attempts); a sweep stays in its zone (walked back in
+    isn't beaten: 25 minutes (about six attempts) in the gear one finds, then, as a player would,
+    25 more in forged gear (8 of 8 runs against the Counterpoise won so at the first try, 6 of 6
+    against each of the others); a sweep stays in its zone (walked back in
     once if it leaves);
   - each boss's mechanics: `boss` to `boss5` (fast fights) and their co-op stages.
 
