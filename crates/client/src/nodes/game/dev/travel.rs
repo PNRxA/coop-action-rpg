@@ -268,7 +268,7 @@ fn go(g: &mut Game, f: impl FnOnce(&mut Game, &mut Session) -> Out) -> Out {
     out
 }
 
-/// A downed or dead player stands up where they are (and isn't sent to the checkpoint).
+/// A downed or dead player stands up where they are.
 fn get_up(s: &mut Session) {
     let fallen = !s.combat.vitals.is_alive() || !s.player.bind().alive();
     if !fallen {
@@ -280,7 +280,6 @@ fn get_up(s: &mut Session) {
         let hp = p.max_hp;
         p.revive_in_place(hp);
     }
-    s.zone.was_alive = true;
     s.send(ClientMsg::Event(GameEvent::PlayerRespawned));
 }
 

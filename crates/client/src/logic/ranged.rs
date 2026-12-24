@@ -574,9 +574,20 @@ impl Shooter {
         self.draw(def) == Some(1.0)
     }
 
+    /// A shot can still come of what was pressed before: a draw is on, or an early press waits.
+    pub fn due(&self) -> bool {
+        self.drawing || self.buffer > 0.0
+    }
+
     /// Ready to loose at a press.
     pub fn ready(&self) -> bool {
         self.cooldown <= 0.0 && self.quiver.cur > 0
+    }
+
+    /// What was pressed is off, also a press that still waits.
+    pub fn let_down(&mut self) {
+        self.drop_draw();
+        self.buffer = 0.0;
     }
 
     fn drop_draw(&mut self) -> bool {

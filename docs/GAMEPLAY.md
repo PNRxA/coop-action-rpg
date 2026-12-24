@@ -679,8 +679,8 @@ before the cap pay far more for a bounty (`reward_coins_late`): they stand for e
 
 - Everyone sees and hears every swing, hit, number and kill; enemy HP and damage scale with the
   number of players present.
-- In co-op, 0 HP means **downed** (15 s bleed-out; teammates revive by holding E nearby). A
-  full death (bleed-out, or solo) applies the death penalty and respawns you at the last shrine.
+- In co-op, 0 HP means **downed** (15 s bleed-out; teammates revive by holding E nearby, and you
+  get up where you lie). A full death (bleed-out, or solo) applies the death penalty and respawns you at the last shrine.
 - Party list (top right: Combat level, health, Kindle, direction and distance), markers at the
   screen edge for party members and pings off screen, a ping wheel (here / help / loot /
   danger), the Party window (P: travel to a player anywhere after a short channel, trade face

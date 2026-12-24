@@ -1,0 +1,69 @@
+# Smoke stage "ranged-mouse": the left mouse button with a ranged weapon, away from where the
+# player faces (right); then a menu over a draw, a click on a menu, the keys and the right stick.
+wait 3.0
+key D 0.02
+state stands
+log at the pointer
+mouse 120 60
+mousedown
+wait 0.9
+mouseup
+wait 1.5
+log the pointer moves
+mouse 120 60
+mousedown
+wait 0.3
+mouse 500 40
+wait 0.1
+mouseup
+wait 1.5
+log a menu over it
+mousedown
+wait 0.3
+key Tab
+wait 0.3
+mouseup
+wait 0.3
+key Tab
+wait 1.0
+log a menu at once
+mousedown
+wait 0.05
+key Tab
+wait 0.3
+mouseup
+wait 0.3
+key Tab
+wait 1.0
+log held through a menu
+mousedown
+wait 0.3
+key Tab
+wait 0.3
+key Tab
+wait 1.2
+mouseup
+wait 1.0
+log a click on a menu
+key Escape
+wait 0.5
+clickon Resume
+wait 1.0
+state played on
+log by keys
+down J
+wait 0.3
+up J
+wait 1.5
+log by stick
+axis 3 -1.0 0.4
+wait 1.5
+option hold_attack
+log on by itself
+mouse 120 60
+mousedown
+wait 5.0
+mouseup
+wait 1.0
+log done
+quit

@@ -1321,6 +1321,8 @@ impl Game {
         ]
         .iter()
         .any(|a| i.is_action_pressed(*a));
+        // (The left mouse button and the right stick are no actions: the weapon is up.)
+        let pressed = pressed || s.ranged.aiming() || s.magic.aiming();
         let ui = &mut s.coop.trade;
         let moves = s.player.bind().velocity().x.abs() > STILL_SPEED;
         if hidden || pressed || moves || !s.player.bind().on_floor() {

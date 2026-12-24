@@ -298,7 +298,6 @@ pub(super) struct ZoneFlow {
     pub(super) clock: f64,
     route: Option<RouteBot>,
     tour: Option<Tour>,
-    pub(super) was_alive: bool,
     log_t: f32,
     travel_to_ally: bool,
     hop_after: Option<f32>,
@@ -551,7 +550,6 @@ impl ZoneFlow {
                 ..Default::default()
             }),
             tour,
-            was_alive: true,
             log_t: 0.0,
             travel_to_ally: args.travel_to_ally,
             hop_after: args.hop_after,
@@ -2330,19 +2328,6 @@ impl Game {
                 s.toast("A hidden passage!");
             }
         }
-
-        // Death -> respawn at the checkpoint, which may be in another zone.
-        // (Not out of a Lantern Trial: you respawn in its antechamber and walk back in.)
-        if alive
-            && !s.zone.was_alive
-            && let Some((z, p)) = s.zone.progress.checkpoint.clone()
-            && z != s.zone.zone_id
-            && !self.opts.stay
-            && !Self::trials_is_room(&s.zone.zone_id)
-        {
-            self.start_travel(s, &z, Arrival::Pos(V2::from_arr(p)));
-        }
-        s.zone.was_alive = alive;
 
         // Exits (a downed player can't leave: `alive` is false while down).
         if s.zone.fade.is_none() && alive && s.zone.tour.is_none() && !self.opts.stay {
