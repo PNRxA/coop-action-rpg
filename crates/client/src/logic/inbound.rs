@@ -364,6 +364,8 @@ pub fn tidy(mut msg: ServerMsg) -> Option<ServerMsg> {
             list.iter_mut().for_each(held);
         }
         ServerMsg::DeliveriesDone { ids } => cut(ids, MAX_ENTRIES),
+        ServerMsg::Dusk { by, .. } => name(by),
+        ServerMsg::DuskRefused(coop_protocol::DuskRefusal::Fight { name: who }) => name(who),
         ServerMsg::ZoneMemo(m) => memo(m),
         ServerMsg::StoredLodging {
             name: n, layout: l, ..

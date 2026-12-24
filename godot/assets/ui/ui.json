@@ -3598,6 +3598,30 @@
           0,
           56
         ]
+      },
+      {
+        "id": "gear_named_1730",
+        "name": "Candle Thief",
+        "atlas": [
+          1,
+          56
+        ]
+      },
+      {
+        "id": "gear_named_1731",
+        "name": "Long Shadow",
+        "atlas": [
+          2,
+          56
+        ]
+      },
+      {
+        "id": "gear_named_1732",
+        "name": "Yesterday's Coat",
+        "atlas": [
+          3,
+          56
+        ]
       }
     ]
   },

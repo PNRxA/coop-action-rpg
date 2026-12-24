@@ -303,7 +303,13 @@ impl Game {
     }
 
     /// Death penalty: lose a share of coins, dropped where you fell (recoverable).
+    /// (Not in a world darker than one is ready for, docs/DUSK.md.)
     pub(super) fn on_player_died(&mut self, s: &mut Session) {
+        if self.dusk_spares() {
+            godot_print!("[dusk] a fall costs nothing here");
+            self.save_character();
+            return;
+        }
         let lost = self.character.apply_death_penalty();
         if lost > 0 {
             let pos = s.player.bind().feet();

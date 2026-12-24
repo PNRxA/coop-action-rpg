@@ -137,6 +137,14 @@ pub struct LaunchOptions {
     pub wear: Option<(Vec<u16>, Option<u16>)>,
     /// Testing: the next try at any source of named gear brings a piece.
     pub named_luck: bool,
+    /// Testing: no doorway and no fall leads out of the zone.
+    pub stay: bool,
+    /// Testing: always next to this player while they are in our zone (set down there if need be).
+    pub beside: Option<String>,
+    /// Testing: the solo world is this dark.
+    pub dusk: Option<u8>,
+    /// Testing: after `.1` seconds ask for the world to be this dark, story or not.
+    pub dusk_ask: Option<(u8, f32)>,
     /// Testing: this companion is met and out from the start, looking like this
     /// (`--companion=wickling[:name[:colour[:accessory[:bond]]]]`).
     pub companion: Option<super::dev::companion::Launch>,
@@ -229,6 +237,15 @@ impl LaunchOptions {
                     });
                 }
                 "--named-luck" => o.named_luck = true,
+                "--stay" => o.stay = true,
+                "--beside" => o.beside = val,
+                "--dusk" => o.dusk = val.and_then(|v| v.parse().ok()),
+                "--dusk-ask" => {
+                    o.dusk_ask = val.and_then(|v| {
+                        let (n, t) = v.split_once('@').unwrap_or((&v, "3"));
+                        Some((n.parse().ok()?, t.parse().ok()?))
+                    });
+                }
                 "--companion" => {
                     o.companion = val.and_then(|v| super::dev::companion::Launch::parse(&v));
                 }

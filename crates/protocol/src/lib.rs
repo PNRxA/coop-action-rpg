@@ -20,11 +20,11 @@ pub use appearance::{
 pub use codec::{CodecError, decode, encode, hello_version};
 pub use items::{EquipSlot, ItemId, ItemInstance, Rarity, Stats};
 pub use messages::{
-    AnimState, ClientMsg, EnemyAi, EntityId, EntityState, GameEvent, GearInfo, LODGING_MAX_ITEMS,
-    LODGING_MAX_NOTE, LODGING_MAX_SHOWN, LODGING_MAX_TEXT, LODGING_MAX_TROPHIES, LodgingItem,
-    LodgingLayout, LodgingMsg, MUSIC_MAX_NOTES, MUSIC_MAX_TUNE, MusicMsg, MusicNote, MusicTune,
-    PartyMember, PlayerId, PlayerInfo, PlayerProfile, PlayerState, RejectReason, ServerMsg,
-    TradeStep, TrialSnap, Welcome, ZoneWelcome,
+    AnimState, ClientMsg, DuskRefusal, EnemyAi, EntityId, EntityState, GameEvent, GearInfo,
+    LODGING_MAX_ITEMS, LODGING_MAX_NOTE, LODGING_MAX_SHOWN, LODGING_MAX_TEXT, LODGING_MAX_TROPHIES,
+    LodgingItem, LodgingLayout, LodgingMsg, MUSIC_MAX_NOTES, MUSIC_MAX_TUNE, MusicMsg, MusicNote,
+    MusicTune, PartyMember, PlayerId, PlayerInfo, PlayerProfile, PlayerState, RejectReason,
+    ServerMsg, TradeStep, TrialSnap, Welcome, ZoneWelcome,
 };
 
 pub use market::{ChestAct, ChestLine, MarketListing, MarketNews, MarketSale, MarketView};
@@ -76,7 +76,10 @@ pub use store::{
 /// `ClientMsg::WhichWorld`, `ServerMsg::TheWorld`, `RejectReason::{ServerFull, Removed}`.
 /// v28: named gear (docs/NAMED_GEAR.md): items 1701-1729, and `GameEvent::AbilityCast` / `SupportPulse`
 /// numbers 100-139 for what they do. No new message; an older client wouldn't know the items.
-pub const PROTOCOL_VERSION: u16 = 28;
+/// v29: darker worlds (docs/DUSK.md): `Identity::dusk`, `Welcome::dusk`, `RejectReason::Darker`,
+/// `ClientMsg::{SetDusk, Fighting}`, `ServerMsg::{Dusk, DuskRefused}`; items 1730-1732, elite kinds 4 and
+/// 5, projectile 68.
+pub const PROTOCOL_VERSION: u16 = 29;
 
 /// Default TCP port the relay server listens on.
 pub const DEFAULT_PORT: u16 = 7777;

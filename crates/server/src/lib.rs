@@ -820,6 +820,7 @@ async fn greet(
             character: who.character,
             transcript,
             guest: rules.guests.then_some(peer),
+            dusk: who.dusk,
         };
         match hub.join(
             &world,
@@ -832,6 +833,11 @@ async fn greet(
             // The last place went to somebody else meanwhile, or the host was quick.
             Err(hub::JoinError::Guest(why)) => {
                 info!(%peer, ?why, "rejected");
+                return reject(&mut sink, &mut source, seal.as_mut(), why).await;
+            }
+            Err(hub::JoinError::Darker(step)) => {
+                info!(%peer, %world, step, "rejected: darker than they know");
+                let why = RejectReason::Darker { step };
                 return reject(&mut sink, &mut source, seal.as_mut(), why).await;
             }
             // Put away, or given a password, since it was opened: once more.

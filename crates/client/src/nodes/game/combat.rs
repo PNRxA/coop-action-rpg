@@ -507,6 +507,7 @@ impl Game {
                 self.send_enemy_hit(s, seq, eid, damage, crit, knock);
                 continue;
             }
+            Self::named_goes_on(s, eid, damage);
 
             // Instant local feedback (the HP change itself waits for the authority).
             let hs = &s.combat.tuning.hitstop;
@@ -775,6 +776,9 @@ impl Game {
         // Defence from the RPG stats (CombatProfile::damage_taken), then shells / the locket.
         let amount = self.character.combat().damage_taken(raw);
         let harm = Harm::of(source);
+        if source.is_some() && self.named_rewinds(s, amount) {
+            return false;
+        }
         let hit = self.kit_before_damage(s, amount, harm);
         if hit.after_shell < amount {
             // Barkhide: a shell took (some of) the blow.
@@ -1492,8 +1496,10 @@ impl Game {
             }
             _ => {}
         }
-        if let Some((zone, at)) = event
-            .and_then(|ev| life_travels(ev, s.zone.progress.checkpoint.as_ref(), &s.zone.zone_id))
+        if !self.opts.stay
+            && let Some((zone, at)) = event.and_then(|ev| {
+                life_travels(ev, s.zone.progress.checkpoint.as_ref(), &s.zone.zone_id)
+            })
         {
             self.start_travel(s, &zone, super::travel::Arrival::Pos(V2::from_arr(at)));
         }

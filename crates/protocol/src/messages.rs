@@ -859,6 +859,20 @@ pub struct Welcome {
     /// Which server and which world this is, signed for this connection. `None`: nothing is kept
     /// here, or the player joined without a key.
     pub proof: Option<Box<HostProof>>,
+    // ---- After protocol v28: darker worlds (docs/DUSK.md) ----
+    /// How dark this world is, 0 (as usual) to [`crate::store::MAX_DUSK`].
+    pub dusk: u8,
+}
+
+/// Why a world stays as dark as it is ([`ServerMsg::DuskRefused`]). Append only.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub enum DuskRefusal {
+    /// Only whoever made the world may, and nobody in a world without a founder.
+    NotYours,
+    /// `name` is in a fight.
+    Fight { name: String },
+    /// The server doesn't keep this world now, so it couldn't remember.
+    NotKept,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -883,6 +897,11 @@ pub enum RejectReason {
     /// The host has removed this player. Also comes in the middle of a session (with a tag, like
     /// everything then), right before the server closes the connection.
     Removed,
+    // ---- After protocol v28: darker worlds ----
+    /// The world is darker than the player said they would enter (`Identity::dusk`): `step`.
+    Darker {
+        step: u8,
+    },
 }
 
 /// Client → server.
@@ -955,6 +974,12 @@ pub enum ClientMsg {
     /// code. Answered without a tag by `ServerMsg::TheWorld`; the `Hello` follows on the same
     /// connection. (Like the `Hello`, never moves and has the version first: `hello_version`.)
     WhichWorld { version: u16 },
+    // ---- After protocol v28: darker worlds (docs/DUSK.md) ----
+    /// The world's founder: make it this dark. Answered with `ServerMsg::Dusk` to everybody, or
+    /// `ServerMsg::DuskRefused` to the sender.
+    SetDusk { step: u8 },
+    /// The sender is in a fight now, or no longer. Sent when it changes.
+    Fighting(bool),
 }
 
 /// Server → client.
@@ -1060,6 +1085,14 @@ pub enum ServerMsg {
         code: String,
         host: String,
     },
+    // ---- After protocol v28: darker worlds (docs/DUSK.md) ----
+    /// `by` has made the world this dark. Every zone's foes start over: the empty ones on the server,
+    /// the others at their authority.
+    Dusk {
+        step: u8,
+        by: String,
+    },
+    DuskRefused(DuskRefusal),
 }
 
 impl ClientMsg {

@@ -59,6 +59,9 @@ pub enum Power {
     Duster,
     Goodbyes,
     StandIn,
+    CandleThief,
+    LongShadow,
+    Yesterday,
 }
 
 impl Power {
@@ -169,6 +172,19 @@ impl Power {
             Power::Goodbyes => {
                 "Dash through a foe and you may dash again at once.".to_owned()
             }
+            Power::CandleThief => format!(
+                "When an elite falls near you, you take what made it one: its shell, haste or cover for \
+                 {THEFT_SECS} seconds, or its fire goes off among the others."
+            ),
+            Power::LongShadow => format!(
+                "A blow of yours that fells a foe goes on: the next one within {} tiles takes {REACH_PCT}% \
+                 of it.",
+                REACH / TILE
+            ),
+            Power::Yesterday => format!(
+                "A blow that would cost you {REWIND_SHARE}% of your health or more doesn't: you are where you \
+                 stood {REWIND_BACK} seconds ago. It needs {REWIND_EVERY} seconds for the next."
+            ),
             Power::StandIn => format!(
                 "When you are hit, a stand-in takes your place for {STANDIN_SECS} seconds and foes go for \
                  it. It needs {STANDIN_EVERY} seconds to dress again."
@@ -323,7 +339,7 @@ use SetId::*;
 
 /// Append only: the id is the place in the table.
 #[rustfmt::skip]
-const ROWS: [Row; 29] = [
+const ROWS: [Row; 32] = [
     Row("The Other Hand", "gear_named_1701", Weapon, Some(ShortBlade), (Slot::Weapon, 81), &[(ATK, 14), (CRIT, 4)],
         Power::Shade, Some(CloseShave), "The guard is a glove. It has never been found empty."),
     Row("The Long Pause", "gear_named_1702", Weapon, Some(LongBlade), (Slot::Weapon, 82), &[(ATK, 25), (CRIT, 3)],
@@ -382,6 +398,13 @@ const ROWS: [Row; 29] = [
         Power::Goodbyes, Some(CloseShave), "Buckled for leaving. The tags say where from."),
     Row("Stand-In", "gear_named_1729", Back, None, (Slot::Cape, 35), &[(DASH, 28), (HP, 5), (SPD, 6)],
         Power::StandIn, Some(CloseShave), "A second coat on a hanger. It has been hit more often than you."),
+    // Only in darker worlds (docs/DUSK.md); no set.
+    Row("Candle Thief", "gear_named_1730", Head, None, (Slot::Headgear, 55), &[(HP, 28), (DEF, 15), (CRIT, 2)],
+        Power::CandleThief, None, "Every one of these was somebody's last light. They can have them back later."),
+    Row("Long Shadow", "gear_named_1731", Back, None, (Slot::Cape, 36), &[(DASH, 24), (HP, 10), (SPD, 6)],
+        Power::LongShadow, None, "It is always late in the day where you stand."),
+    Row("Yesterday's Coat", "gear_named_1732", Body, None, (Slot::Top, 54), &[(HP, 38), (DEF, 14)],
+        Power::Yesterday, None, "One half remembers what the other half is about to do."),
 ];
 
 /// Their affixes are rolled as an Epic piece's, at the forge too: what is Legendary about them is what

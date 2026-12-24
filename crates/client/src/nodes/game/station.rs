@@ -66,6 +66,8 @@ pub(crate) enum Screen {
     Chest,
     /// Wick's free training weapon (`logic/gift.rs`), opened from his dialogue.
     Rack,
+    /// How dark the world is (`game/dusk.rs`).
+    Dusk,
 }
 
 impl From<zone::Station> for Screen {
@@ -97,6 +99,7 @@ impl Screen {
             Screen::Market => "Market",
             Screen::Chest => "Friends' Chest",
             Screen::Rack => "Wick's Training Rack",
+            Screen::Dusk => "Darker Worlds",
         }
     }
 
@@ -124,6 +127,7 @@ impl Screen {
             Screen::Market => &["Browse", "Sell", "My stall", "Sold"],
             Screen::Chest => &["Take", "Put in", "Gift", "Log"],
             Screen::Rack => &["Training weapons"],
+            Screen::Dusk => &["This world"],
         }
     }
 
@@ -197,6 +201,8 @@ pub(crate) enum Key {
     Line(usize),
     /// A training weapon on Wick's rack.
     Gift(DefId),
+    /// A step of dusk.
+    Dusk(u8),
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -242,6 +248,8 @@ pub(crate) enum Act {
     MarketPriceTo(PriceTo),
     /// The free training weapon.
     Take,
+    /// The world gets this dark.
+    Dusk(u8),
 }
 
 /// A price in one press.
@@ -1132,6 +1140,7 @@ impl Game {
             (Screen::Rack, _, Key::Gift(d)) => {
                 vec![(format!("Take the {}", item_name(*d)), Act::Take)]
             }
+            (Screen::Dusk, _, Key::Dusk(n)) => self.dusk_actions(*n),
             _ => Vec::new(),
         };
         if !v.is_empty() {
@@ -1174,6 +1183,9 @@ impl Game {
         if act == Act::Cancel {
             self.station_cancel();
             return true;
+        }
+        if let Act::Dusk(n) = act {
+            return self.dusk_choose(n);
         }
         if self.market_adjust(act) {
             crate::nodes::speech::rebuilt();
@@ -1937,7 +1949,7 @@ impl Game {
                         Entry::new(
                             Key::Zone(id.clone()),
                             if seen { name.as_str() } else { "???" },
-                            format!("Lv{}", balance().zone_level(id)),
+                            format!("Lv{}", crate::logic::dusk::foe_level(id)),
                         )
                         .color(if seen {
                             theme::text()
@@ -2036,6 +2048,7 @@ impl Game {
                     out.push(row.icon(Icon::Item(d.id)));
                 }
             }
+            (Screen::Dusk, _) => self.dusk_entries(&mut out),
             (Screen::Compendium, _) => {
                 out.push(Entry::header("Titles - shown on your character sheet"));
                 for (id, text) in TITLES {
@@ -2090,6 +2103,9 @@ impl Game {
                 "Everything you've found, across all your characters.\nMilestones grant dyes, titles and stash space."
             }
             Screen::Challenges => "",
+            Screen::Dusk => {
+                "Whoever made a world decides how dark it is.\nEveryone in it is told when that changes."
+            }
             Screen::Rack => {
                 "One is yours, for nothing.\nPell sells every kind if you want another later."
             }
@@ -2465,7 +2481,10 @@ impl Game {
                     .map(|(_, n)| n.as_str());
                 if seen {
                     out.push((name.unwrap_or(id).to_owned(), theme::COL_ACCENT));
-                    out.push(norm(format!("Zone level {}", b.zone_level(id))));
+                    out.push(norm(format!(
+                        "Zone level {}",
+                        crate::logic::dusk::foe_level(id)
+                    )));
                 } else {
                     out.push(dim("Not yet found".into()));
                 }
@@ -2491,6 +2510,7 @@ impl Game {
             }
             Key::Named(id) => out = self.named_lines(*id),
             Key::NamedGear(id) => out = self.named_gear_lines(*id),
+            Key::Dusk(n) => out = self.dusk_lines(*n),
             Key::Title(id) => {
                 let have = acct.titles.contains(*id);
                 let how = MILESTONES

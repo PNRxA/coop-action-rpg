@@ -1444,6 +1444,10 @@ pub fn named_gain(p: named::Power, class: WeaponClass) -> f64 {
         P::Stilts | P::Prompter => 3.0,
         P::CueCloak => 2.0,
         P::Juggler => 2.0,
+        // One blow in six fells something, half the time with another foe near.
+        P::LongShadow => f64::from(f::REACH_PCT) / 12.0,
+        // An elite every other minute, a burst or a guard from it.
+        P::CandleThief => 1.0,
         _ => 0.0,
     }
 }

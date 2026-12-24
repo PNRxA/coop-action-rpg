@@ -104,6 +104,8 @@ pub struct Core {
     /// Who made the world: may set its password.
     pub founder: PublicId,
     pub password: Option<super::password::Stored>,
+    /// How dark its founder made it (`Welcome::dusk`, docs/DUSK.md).
+    pub dusk: u8,
     pub players: BTreeMap<PublicId, Player>,
     /// Parcels by place, oldest first. No empty lists.
     #[serde(with = "places")]

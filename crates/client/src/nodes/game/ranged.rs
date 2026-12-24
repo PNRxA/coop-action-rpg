@@ -1171,6 +1171,7 @@ impl Game {
             self.send_enemy_hit(s, seq, eid, damage, crit, knock);
             return false;
         }
+        Self::named_goes_on(s, eid, damage);
         // Feedback in proportion: an arrow taps, a bolt thumps. The archer stands far off, so
         // the foe stops longer than they do.
         let weight = match class {
