@@ -1962,7 +1962,7 @@ stage_foe-falls() {
   ! grep "\[foe\] .* brought home" "$D/solo.log" || fail "a charging Stonehorn fell out"
   # One set down in the shaft falls out, and is back at its home, for both.
   gd --quit-after 200000 -- "${C[@]}=falls-a" --name=Alpha \
-    --console="waitfor friend 60; open; wait 1; spawn stonehorn 1 normal here 1000 368; put 5000 1176 420; wait 5; spawn shellgrub 1 normal here 1000 368; put 5001 1176 100; wait 0.4; echo going; quit" >"$D/a.log" 2>&1 &
+    --console="waitfor friend 60; open; wait 1; spawn stonehorn 1 normal here 1000 368; put 5000 1176 420; wait 5; spawn shellgrub 1 normal here 1000 368; freeze on; put 5001 1176 370; wait 1.5; quit" >"$D/a.log" 2>&1 &
   local A=$!
   wait_log "$D/a.log" "zone welcome: zone=rootwound" || fail "Alpha did not get in"
   gd --quit-after 200000 -- "${C[@]}=falls-b" --name=Bravo >"$D/b.log" 2>&1 &
@@ -1970,7 +1970,8 @@ stage_foe-falls() {
   wait_log "$D/a.log" "\[foe\] e=[0-9]* brought home from .*Outside" || fail "$(apart "Alpha brought nobody back" "$D/a.log=Alpha" "$D/b.log=Bravo")"
   E=$(grep -o "\[foe\] e=[0-9]* brought" "$D/a.log" | head -1 | grep -o "[0-9]*")
   wait_count "$D/b.log" "combat-status.* e$E:([0-9]+)/\1:[A-Za-z]+@[0-9]+,368" 1 || fail "Bravo does not see e=$E back on its floor"
-  # Alpha leaves while the next one falls: Bravo's game brings it back.
+  # Alpha leaves the next one hanging in the shaft (frozen): it falls in Bravo's game, and is brought
+  # back by it.
   wait_log "$D/b.log" "\[foe\] e=[0-9]* brought home from .*Outside" || fail "the next authority brought nobody back"
   F=$(grep -o "\[foe\] e=[0-9]* brought" "$D/b.log" | tail -1 | grep -o "[0-9]*")
   [ "$F" != "$E" ] || fail "e=$E fell out again"
