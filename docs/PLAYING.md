@@ -39,7 +39,7 @@ No server, no router settings. (Builds of the release page can do this; without 
    nothing is lost, but you reach it only while they host.
 
 **Who sees your IP address**: host and guests can see each other's, and the addresses in their home networks, because the computers talk to each other directly where they can. Guests can't see each other's.
-Tick **Hide my IP address (slower)** where you start hosting or type the code, and only the online server can see yours: everything goes through it then. The two boxes are separate, and the game remembers both. Each of you hides your own address only.
+Tick **Hide my IP address (slower)** where you start hosting or type the code, and only the online server can see yours: everything goes through it then. The two boxes are separate, and the game remembers both. A host who hides hides everyone's address; a guest hides their own.
 **Whoever has the code can come in**, so give it to friends
 only. *New code* makes the old one useless, and whoever is in stays; *Remove and change the code* keeps somebody out. Whoever was just removed can't come back as the same player while you host. For streams, *Hide code* (in that
 window, or in the settings before you host) shows `****-****`. If a server's code leads to another server than last time, the game says so before it joins: ask its owner.

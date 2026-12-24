@@ -44,27 +44,22 @@ pub fn code_note(typed: &str, done: bool) -> Note {
 /// choice of its own.
 pub const HIDE_ADDRESS: &str = "Hide my IP address (slower)";
 
-/// Under the box when hosting: who can see whose address. `all`: a host who hides covers the guests
-/// too (`tunnel::HOST_HIDES_ALL`).
-pub fn host_address_note(hide: bool, all: bool) -> &'static str {
-    match (hide, all) {
-        (false, _) => {
-            "Whoever has the code can see your IP address and the addresses in your home network."
-        }
-        (true, true) => {
-            "Only the online server can see your IP address. Your friends' addresses are hidden too."
-        }
-        (true, false) => {
-            "Only the online server can see your IP address. This does not hide your friends' \
-             addresses from you."
-        }
+/// Under the box when hosting: who can see whose address. A host who hides covers the guests too.
+pub fn host_address_note(hide: bool) -> &'static str {
+    if hide {
+        "Only the online server can see your IP address. Your friends' addresses are hidden too."
+    } else {
+        "Whoever has the code can see your IP address and the addresses in your home network."
     }
 }
 
-/// Under the box when joining with a code. `host_hides`: the host has decided it for everybody.
+/// The host has decided it for everybody: in place of the note, and in the feed on coming in.
+pub const HOST_HIDES: &str = "This host hides everyone's IP address.";
+
+/// Under the box when joining with a code. `host_hides`: see [`HOST_HIDES`].
 pub fn guest_address_note(hide: bool, host_hides: bool) -> &'static str {
     match (hide, host_hides) {
-        (_, true) => "This host hides everyone's IP address.",
+        (_, true) => HOST_HIDES,
         (false, _) => "The host can see your IP address and the addresses in your home network.",
         (true, _) => {
             "Only the online server can see your IP address. This does not hide the host's address \
@@ -196,12 +191,9 @@ mod tests {
     fn the_box_says_who_sees_whose_address() {
         assert_eq!(HIDE_ADDRESS, "Hide my IP address (slower)");
         let both = "Your friends' addresses are hidden too.";
-        assert!(host_address_note(true, true).ends_with(both));
-        // Not before it is so.
-        for (hide, all) in [(true, false), (false, false), (false, true)] {
-            assert!(!host_address_note(hide, all).contains(both));
-        }
-        assert!(host_address_note(false, true).starts_with("Whoever has the code can see your"));
+        assert!(host_address_note(true).ends_with(both));
+        assert!(host_address_note(false).starts_with("Whoever has the code can see your"));
+        assert!(!host_address_note(false).contains(both));
         // A guest hides their own and nobody else's; a host may hide everybody's.
         assert!(guest_address_note(true, false).contains("does not hide the host's"));
         assert!(guest_address_note(false, false).starts_with("The host can see your"));

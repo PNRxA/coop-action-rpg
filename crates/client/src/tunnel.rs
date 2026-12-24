@@ -24,12 +24,6 @@ use crate::logic::online::{Line, Link, Peer, Route, SPARE_TUNNELS, Trouble};
 /// The game's name at the Lilypad server. Never to be changed: codes are good for one name only.
 const GAME: &str = "coop-action-rpg";
 
-/// Whether a host who hides covers the guests as well: they hear of it from the online server before
-/// they connect, and go over it whatever they chose. Not with this version of Lilypad: there
-/// everybody hides their own address only. (With [`Joining::host_hides`] all the code
-/// there is to change. The docs that say that each hides only their own: HOST_ONLINE, PLAYING.)
-pub const HOST_HIDES_ALL: bool = false;
-
 /// Whether this can be the address of a Lilypad server (`HOST:PORT/KEY`).
 pub fn is_address(s: &str) -> bool {
     s.parse::<ServerAddr>().is_ok()
@@ -58,6 +52,7 @@ fn trouble(e: Error) -> Trouble {
         Error::HostGone => Trouble::HostGone,
         Error::TimedOut => Trouble::TimedOut,
         Error::ServerTooOld => Trouble::ServerTooOld,
+        Error::ServerCannotHide => Trouble::CantHide,
         // (New ones too: the log has them in full.)
         e => Trouble::Here(e.to_string()),
     }
@@ -110,8 +105,9 @@ impl Tunnels {
     }
 
     /// Puts the guest door at `door` online. `keeper`: the one the server behind it asks.
-    /// `hide`: keep our internet address from the guests, and theirs from us if
-    /// [`HOST_HIDES_ALL`] (slower).
+    /// `hide`: nobody in this world sees anybody's internet address (slower). The guests' games hear
+    /// of it from the online server before they connect; an older one than Lilypad 0.1.5 can't tell
+    /// them, and then the world does not go online ([`Trouble::CantHide`]).
     pub fn host(
         &mut self,
         address: &str,
@@ -242,10 +238,11 @@ impl Doorkeeper {
 pub struct Joining(lilypad::Joining);
 
 impl Joining {
-    /// Whether the host hides everybody's address, once that is known: then this goes over the
-    /// online server, whatever we asked for. (See [`HOST_HIDES_ALL`].)
+    /// Whether the host hides everybody's address: then this goes over the online server, whatever we
+    /// asked for. Known once that server has answered, before anything goes to the host, and still
+    /// after the end. (`false`: not, or not known yet.)
     pub fn host_hides(&self) -> bool {
-        false
+        self.0.relay_only() == Some(true)
     }
 
     pub fn link(&self) -> Link {

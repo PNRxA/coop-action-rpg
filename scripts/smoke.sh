@@ -92,7 +92,7 @@ online-unset|60|core|without an online server nothing of hosting and codes is in
 remove-guest|240||the host removes a guest and changes the code: told why, no way back with the old code or their key, the friend who is in plays on, somebody else comes in with the new code; a closed world lets nobody new in
 host-quits|240||the host stops hosting, hosts again and quits, then a host is killed: each time the guest reads that the world is closed and plays on alone; Join again; the developer command title closes it too
 relayed|120||a guest who hides their address plays through the online server, and both see so
-hide-address|150||hiding one's address is one choice for joining and another for hosting: with keys a guest ticks the box, is relayed, and then hosts without hiding, connected directly to a friend; with a gamepad a host ticks theirs, and a guest who hides nothing is relayed
+hide-address|150||hiding one's address is one choice for joining and another for hosting: with keys a guest ticks the box, is relayed, and then hosts without hiding, connected directly to a friend; with a gamepad a host ticks theirs, which covers a guest who hides nothing: relayed, told so, their own choice as it was; for one who finds that world full the box is ticked and locked, for this code only
 hide-rejoin|300||settings from when it was one choice for both; the relayed guest loses the way with the online server, joins again with the same code from the pause menu, and is relayed again
 hide-dusk|150||a guest who hides is told that the host's world is too dark for them, joins once more from that page all the same, and is relayed both times
 lily-away|240||the online server goes in the middle of a game: who is connected directly plays on, the host is told, also by the open Party window; when it is back the old code works again
@@ -3992,7 +3992,8 @@ stage_hide-address() {
   grep -q '"hide_joining": true' "$F" && grep -q '"hide_hosting": false' "$F" || fail "the two choices were not kept"
   stop_client "$C"; stop_client "$B"; stop_client "$A"
   mv "$D/Cass.log" "$D/Cass1.log"
-  # The other way round, with a gamepad.
+  # The other way round, with a gamepad, and room for one.
+  settings_for on-Dee '{"access":{"asked":true},"online":{"seats":1}}'
   friend Dee --host-code-file="$D/code_dee" --input-script="$ROOT/scripts/input/hide_host_pad.txt"; D1=$FRIEND_PID
   wait_code "$D/code_dee"
   friend Cass --join-code-file="$D/code_dee" --input-script="$(steps 'waitfor , relayed\nlog relayed\nwait 600\n')"; C=$FRIEND_PID
@@ -4000,8 +4001,15 @@ stage_hide-address() {
   grep -q "our address is hidden from the host: false" "$D/Cass.log" || fail "the test is not one: Cass hides too"
   grep -q "going online (our address is hidden: true)" "$D/Dee.log" || fail "Dee does not hide as the host"
   grep -q "focus: .*(CheckBox) 'Hide my IP address (slower)'" "$D/Dee.log" || fail "gamepad: the box was not reached"
-  ! grep "never came\|nothing visible" "$D/Bryn.log" "$D/Dee.log" "$D/Cass.log" || fail "something was not on the screen"
-  online_logs_ok Ada Bryn Cass1 Cass Dee
+  wait_log "$D/Cass.log" "\[game\] This host hides everyone's IP address" || fail "Cass was not told that the host hides everyone"
+  F="$XDG_DATA_HOME/godot/app_userdata/coop-action-rpg/settings_on-Cass.json"
+  ! grep -q '"hide_joining": true' "$F" 2>/dev/null || fail "the host's choice was taken for Cass's own"
+  script_with hide_locked.txt "$D/code_dee"
+  friend Eli --join-code-file="$D/code_dee" --input-script="$D/hide_locked.txt"
+  wait_log "$D/Eli.log" "\[input\] free again" || fail "Eli's box was not locked for this code, or for others too: $(grep "never came" "$D/Eli.log")"
+  ! grep -q "hide our address" "$D/Eli.log" || fail "the locked box could be changed"
+  ! grep "never came\|nothing visible" "$D/Bryn.log" "$D/Dee.log" "$D/Cass.log" "$D/Eli.log" || fail "something was not on the screen"
+  online_logs_ok Ada Bryn Cass1 Cass Dee Eli
   stop_client "$C"; stop_client "$D1"
 }
 

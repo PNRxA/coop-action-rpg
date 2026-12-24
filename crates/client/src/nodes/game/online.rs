@@ -27,6 +27,7 @@ use crate::hosting;
 use crate::logic::online::{
     self, Address, Again, Line, Link, Over, Removal, Route, Row, Rows, Target, Trip, Trouble, Typed,
 };
+use crate::logic::online_page as words;
 use crate::logic::world_page;
 use crate::net::Goodbye;
 use crate::nodes::prefs;
@@ -553,6 +554,13 @@ impl Game {
     pub(super) fn online_on_welcome(&mut self, s: &mut Session) {
         s.online.over = None;
         s.online.gone = None;
+        if !s.online.been_in
+            && matches!(s.online.target, Some(Target::Code(_)))
+            && self.online_host_hides()
+        {
+            // (The wait, where the box said so, may have been over in a blink.)
+            s.toast(words::HOST_HIDES);
+        }
         s.online.been_in = true;
         if let Some(Target::Code(code)) = &s.online.target
             && !s.online.told

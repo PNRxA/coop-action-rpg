@@ -454,7 +454,7 @@ impl Game {
         let hide = self.hide_box(
             &mut col,
             prefs::get().online.hide_hosting,
-            |on| words::host_address_note(on, crate::tunnel::HOST_HIDES_ALL),
+            words::host_address_note,
             |p, on| p.hide_hosting = on,
         );
         let mut start = self.page_button(&mut col, "Start hosting", |g| g.fe_host_online(true));

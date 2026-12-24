@@ -1271,6 +1271,11 @@ fn steps() -> Vec<Step> {
         ("host_failed", 30, |g| {
             host_page(g, hosting(Line::Failed(Trouble::NotTrusted), 1), Page::Main);
         }),
+        ("host_cant_hide", 30, |g| {
+            let mut v = hosting(Line::Retrying(Trouble::CantHide), 0);
+            v.code = None;
+            host_page(g, v, Page::Main);
+        }),
         ("host_too_old", 30, |g| {
             host_page(g, hosting(Line::Online, 7), Page::Main);
             with_session(g, |g, s| {

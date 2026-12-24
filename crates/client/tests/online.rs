@@ -12,7 +12,7 @@ use coop_client::hosting;
 use coop_client::logic::online::{self, Line, Link, Over, Removal, Route, Row, Trouble};
 use coop_client::logic::prefs::Settings;
 use coop_client::net::{Greeting, NetClient, NetEvent};
-use coop_client::tunnel::{Doorkeeper, HOST_HIDES_ALL, Hosting, Joining, PeerKey, Tunnels};
+use coop_client::tunnel::{Doorkeeper, Hosting, Joining, PeerKey, Tunnels};
 use coop_protocol::*;
 use futures_util::{SinkExt, StreamExt};
 use tokio_tungstenite::tungstenite::{Message, client::IntoClientRequest};
@@ -896,10 +896,10 @@ fn a_guest_who_hides_hosts_as_they_chose_for_that() {
     drop(way);
 }
 
-/// Of the two ends it takes only one that hides; joining again with the same code is no other than the
-/// first time.
+/// A host who hides covers the guests, who chose nothing: their games hear of it before they connect,
+/// also when they come again. What they chose for themselves is asked for as ever elsewhere.
 #[test]
-fn a_host_who_hides_is_reached_over_the_server() {
+fn a_host_who_hides_hides_everyone() {
     let (pond, dir) = (pond(), Dir::new());
     let mut host = Host::new(&dir, 7);
     let door = host.hosted.guest_door();
@@ -909,10 +909,38 @@ fn a_host_who_hides_is_reached_over_the_server() {
     let line = line.unwrap();
     for _ in 0..2 {
         let friend = find(&pond, &code(&line)).unwrap();
+        assert!(friend.way.host_hides());
+        answer(&friend.enter("Bryn", BRYN)).unwrap();
         stays_relayed(&friend.way);
-        // (Whether the guests' addresses are hidden too is for the library to say.)
-        assert_eq!(friend.way.host_hides(), HOST_HIDES_ALL);
     }
+    let friend = find(&pond, &code(&line)).unwrap();
+    drop(line);
+    assert_eq!(friend.ended(), Trouble::HostGone);
+    assert!(friend.way.host_hides(), "still known, for the next try");
+
+    let line = host.go_online(&pond);
+    let friend = find(&pond, &code(&line)).unwrap();
+    assert!(!friend.way.host_hides());
+}
+
+/// An online server that can't tell the guests: a host who hides gets no code there, and reads why;
+/// without hiding it works.
+#[test]
+fn an_old_lilypad_server_has_no_hiding_hosts() {
+    let (pond, dir) = (pond_of_old(), Dir::new());
+    let mut host = Host::new(&dir, 7);
+    let door = host.hosted.guest_door();
+    let line = host
+        .tunnels
+        .host(&pond.address, door, 7, true, &host.keeper);
+    let line = line.unwrap();
+    until("the reason", || {
+        (line.line() == Line::Retrying(Trouble::CantHide)).then_some(())
+    });
+    assert_eq!(line.code(), None);
+    drop(line);
+    let line = host.go_online(&pond);
+    assert!(find(&pond, &code(&line)).is_ok());
 }
 
 /// A way that could be direct is so within a moment.
@@ -1113,7 +1141,8 @@ fn the_address_of_our_own_server_is_not_in_the_log() {
 // ---- A Lilypad server of the first version ----
 
 /// The one of today behind something that takes its word for "I can give out new codes" out of its
-/// answers, which is all that tells the two apart.
+/// answers, and out of the requests what a server before 0.1.5 does not know (so that the signature is
+/// wrong for it): all that tells them apart.
 fn pond_of_old() -> Pond {
     use tokio_rustls::{TlsAcceptor, rustls};
     let (rt, dir) = (runtime(), Dir::new());
@@ -1175,20 +1204,22 @@ fn pond_of_old() -> Pond {
 async fn pass_on(
     mut from: impl tokio::io::AsyncRead + Unpin,
     mut to: impl tokio::io::AsyncWrite + Unpin,
-    older: bool,
+    answers: bool,
 ) -> std::io::Result<()> {
     use tokio::io::{AsyncReadExt, AsyncWriteExt};
-    const WORD: &[u8] = b"\"renews\"";
+    // (Of the same length; what nobody knows is skipped.)
+    let (word, other): (&[u8], &[u8]) = match answers {
+        true => (b"\"renews\"", b"\"xxxxxx\""),
+        false => (b"\"relay_only\"", b"\"xxxxxxxxxx\""),
+    };
     let mut buf = vec![0; 32 * 1024];
     loop {
         let n = from.read(&mut buf).await?;
         if n == 0 {
             return to.shutdown().await;
         }
-        let at = buf[..n].windows(WORD.len()).position(|w| w == WORD);
-        if let Some(i) = at.filter(|_| older) {
-            // (Of the same length; what nobody knows is skipped.)
-            buf[i..i + WORD.len()].copy_from_slice(b"\"xxxxxx\"");
+        if let Some(i) = buf[..n].windows(word.len()).position(|w| w == word) {
+            buf[i..i + word.len()].copy_from_slice(other);
         }
         to.write_all(&buf[..n]).await?;
         to.flush().await?;

@@ -13,9 +13,9 @@ publish = false
 coop-protocol = { path = "crates/protocol" }
 # (Without its command line, which only its own binary needs.)
 coop-server = { path = "crates/server", default-features = false }
-# Playing with friends by a code (docs/HOST_ONLINE.md): v0.1.4.
-lilypad = { git = "https://github.com/PNRxA/lilypad", rev = "763495e687a12f7cbc32eff968d8061d64d0e8d2" }
-lilypad-server = { git = "https://github.com/PNRxA/lilypad", rev = "763495e687a12f7cbc32eff968d8061d64d0e8d2" }
+# Playing with friends by a code (docs/HOST_ONLINE.md): v0.1.5.
+lilypad = { git = "https://github.com/PNRxA/lilypad", rev = "c61c6a784b52e1d5a5f39a6f9d58db87bb4e3362" }
+lilypad-server = { git = "https://github.com/PNRxA/lilypad", rev = "c61c6a784b52e1d5a5f39a6f9d58db87bb4e3362" }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 postcard = { version = "1", features = ["alloc"] }

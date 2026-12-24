@@ -361,6 +361,8 @@ pub enum Trouble {
     CodeChanged,
     /// The Lilypad server can't give out a new code.
     ServerTooOld,
+    /// It can't tell guests that we hide everybody's address, so it is not told of our world.
+    CantHide,
     /// Something on this computer. The text is technical: for the log.
     Here(String),
 }
@@ -435,6 +437,11 @@ impl Trouble {
                 format!("{their} computer does not answer. Try again in a moment.")
             }
             Trouble::ServerTooOld => "The online server can't give out a new code yet.".into(),
+            Trouble::CantHide => {
+                "The online server needs an update before it can hide IP addresses, so nobody new \
+                 can join."
+                    .into()
+            }
             Trouble::Here(_) => {
                 "Online play has a problem on this computer. Try again, or restart the game.".into()
             }
@@ -454,7 +461,9 @@ pub fn friend_version(theirs: Option<u16>, ours: u16) -> String {
             "Your friend has an older version of the game {}. They need to update theirs.",
             both(t)
         ),
-        _ => "Your friend has another version of the game. Both of you need the same one.".into(),
+        _ => "Your friend has another version of the game. Update the game on both sides to play \
+              together."
+            .into(),
     }
 }
 
@@ -496,6 +505,11 @@ impl Line {
             Line::Retrying(Trouble::Unreachable) => "The online server can't be reached. Trying \
                                                      again... Friends who are in play on."
                 .into(),
+            // (The host can do something about it.)
+            Line::Retrying(t @ Trouble::CantHide) => format!(
+                "{} Trying again... To host now, stop hosting and start again without hiding yours.",
+                t.text("")
+            ),
             Line::Retrying(t) => {
                 format!("{} Trying again... Friends who are in play on.", t.text(""))
             }
@@ -508,6 +522,9 @@ impl Line {
         match self {
             Line::Starting => None,
             Line::Online => code.map(|c| format!("Friends can join with {c}")),
+            Line::Retrying(Trouble::CantHide) => {
+                Some("Friends can't join: the online server can't hide IP addresses yet".into())
+            }
             Line::Retrying(_) => Some("New friends can't join at the moment".into()),
             Line::Failed(t) => Some(t.text("")),
         }
@@ -1019,6 +1036,7 @@ mod tests {
             HostGone,
             TimedOut,
             ServerTooOld,
+            CantHide,
             Here("os error 5".into()),
         ];
         for t in all {

@@ -226,8 +226,7 @@ impl Game {
         locked.set_disabled(true);
         locked.set_focus_mode(FocusMode::NONE);
         hidden.add_child(&locked);
-        let note = words::guest_address_note(true, true);
-        hidden.add_child(&sentence(note, theme::dim(), 240.0));
+        hidden.add_child(&sentence(words::HOST_HIDES, theme::dim(), 240.0));
         hidden.set_visible(false);
         col.add_child(&hidden);
         let mut cancel = wide_button("Cancel", 240.0);
@@ -267,8 +266,7 @@ impl Game {
             && c.is_instance_valid()
         {
             c.set_visible(true);
-            let note = words::guest_address_note(true, true);
-            speech::note(note);
+            speech::note(words::HOST_HIDES);
         }
     }
 
