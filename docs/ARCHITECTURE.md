@@ -267,9 +267,10 @@ displays, applies damage (after its Defence) and tells others with `PlayerHurt` 
 sound). At 0 HP with teammates present it is **downed** (`PlayerDowned`, `AnimState::Downed`,
 enemies ignore it) for a 15 s bleed-out; alone, or when the bleed-out ends or the last teammate
 leaves, it **dies** (`PlayerDied`): the RPG death penalty applies and it respawns at the last
-shrine (`PlayerRespawned`). A teammate standing within 30 px and holding interact channels for
+shrine (`PlayerRespawned`), travelling there if that is in another zone. A teammate standing within 30 px and holding interact channels for
 1.5 s (`Reviving { active }` shows progress to everyone), then sends `ReviveRequest`; only the
-downed player's own client applies it (if still downed) and broadcasts `PlayerRevived { by, hp }`.
+downed player's own client applies it (if still downed) and broadcasts `PlayerRevived { by, hp }`:
+it gets up where it lay, wherever its last shrine is (`coop::life_travels`).
 
 **Hit-stop** never pauses the game: it freezes the local attacker's avatar and the struck enemy
 (on the authority that delays its simulation; elsewhere only the display) for 55–110 ms, and other

@@ -8,7 +8,7 @@ Default bindings. Every binding can be changed in **Settings -> Controls**.
 | Aim attacks up / down (ranged weapons and focuses: eight ways) | W/S or ↑/↓ | Left stick / D-pad |
 | Jump (hold for higher) | Space or Z | A / Cross |
 | Attack (slash; shoot with a bow, arbalest or sling; cast with a focus) | J or X | X / Square |
-| Cast at the pointer (focuses; hold to steer the wisp after it) | Left mouse button | - |
+| Attack at the pointer (ranged weapons: a bow shoots on the press, the others when you let go; focuses: hold to steer the wisp after it) | Left mouse button | - |
 | Charged class special (ranged: full draw; wisplamp: let go in the gold) | hold Attack, release | hold X, release |
 | Charged attack with one press: winds up, lets go when full; again: early | not bound | not bound |
 | Aim (ranged weapons and focuses): feet planted, the direction keys only aim or steer; flight line of a shot | hold L or F | - |
@@ -178,7 +178,8 @@ Implementation: `crates/client/src/logic/bindings.rs` (the action table; default
   Attack follows within 0.075 s. That short wait is there for every Up. With a ranged weapon or a focus in
   hand a held Up is aim for longer: it uses when you let go, or after 0.25 s.
 - Ranged weapons ([RANGED.md](RANGED.md)): with a bow every press is an arrow; with an arbalest or a
-  sling hold to draw and let go. A dash breaks a draw. No pogo from a shot.
+  sling hold to draw and let go. A dash breaks a draw. No pogo from a shot. The left mouse button does the same
+  towards the pointer, a full draw's special too.
 - Focuses ([MAGIC.md](MAGIC.md)): with a spindle or a censer every press casts, held and let go it pours the
   glow out; with a wisplamp hold to keep the wisp out and steer it. The left mouse button is not rebindable; the
   Attack key does the same towards where you steer.

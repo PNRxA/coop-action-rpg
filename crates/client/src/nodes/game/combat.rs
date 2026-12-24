@@ -20,7 +20,8 @@ use crate::logic::assist::{self, Harm};
 use crate::logic::audio::{MusicDirector, StepTracker, Track, ev};
 use crate::logic::coop::{
     HitLedger, HitStatus, KillBook, LifeEvent, PendingHit, ReviveChannel, ReviveUpdate, Vitals,
-    revive_candidate, revive_hp, scaled_damage, scaled_max_hp, threat_nearby, weapon_class,
+    life_travels, revive_candidate, revive_hp, scaled_damage, scaled_max_hp, threat_nearby,
+    weapon_class,
 };
 use crate::logic::enemy_ai::{Archetype, Around, Footing, HitResult, splicer};
 use crate::logic::feel::HitStop;
@@ -1494,6 +1495,13 @@ impl Game {
                 godot_print!("[combat] respawned");
             }
             _ => {}
+        }
+        if !self.opts.stay
+            && let Some((zone, at)) = event.and_then(|ev| {
+                life_travels(ev, s.zone.progress.checkpoint.as_ref(), &s.zone.zone_id)
+            })
+        {
+            self.start_travel(s, &zone, super::travel::Arrival::Pos(V2::from_arr(at)));
         }
     }
 
