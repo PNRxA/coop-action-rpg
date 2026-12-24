@@ -1,0 +1,65 @@
+# Smoke stage "hide-address", Bryn, with keys only: ticks the box on the page to join, plays over the
+# online server, and then hosts without hiding. (The stage puts the code's file where @CODE@ stands.)
+waitfor Accessibility
+wait 0.5
+key Enter            # Play
+waitfor Choose your character
+wait 0.5
+key Enter            # the character -> play menu
+waitfor Join with code
+wait 0.3
+key Down
+key Down
+wait 0.2
+key Enter            # Join with code
+waitfor The host can see your IP address
+wait 0.3
+typefile @CODE@
+wait 0.5
+key Down
+wait 0.2
+focus                # Hide my IP address
+key Enter
+waitfor Only the online server can see your IP address.
+wait 0.3
+check code_hidden
+key Down
+wait 0.2
+focus                # Join
+key Enter
+waitfor , relayed
+log relayed
+key Escape           # the pause menu
+waitfor Return to title
+wait 0.3
+clickon Return to title
+waitfor Accessibility
+wait 0.5
+key Enter
+waitfor Choose your character
+wait 0.5
+key Enter
+waitfor Join with code
+wait 0.3
+key Down
+wait 0.2
+key Enter            # Host online: that choice is another one
+waitfor Whoever has the code can see your IP address
+wait 0.3
+check host_open
+key Enter            # Start hosting
+waitfor Friends can join with
+key P
+waitfor Friends join with
+wait 0.3
+key Down
+key Down
+wait 0.2
+key Enter
+waitfor Hosting online
+waitfor Cass
+waitfor direct
+wait 0.3
+check direct
+log direct
+wait 600

@@ -286,6 +286,8 @@ pub struct Queue {
     waiting: VecDeque<Saying>,
     last: String,
     since_last: f32,
+    /// What the page says of how something on it stands ([`Queue::say_note`]).
+    note: Option<String>,
 }
 
 /// What the voice has to do.
@@ -325,6 +327,29 @@ impl Queue {
             self.waiting.remove(i);
         }
         true
+    }
+
+    /// How something on the page stands now: in place of what was said of it before, which may not be
+    /// true any more, and also if it was the same just now.
+    pub fn say_note(&mut self, text: &str) -> bool {
+        self.end_note();
+        if self.last == text {
+            self.last.clear();
+        }
+        self.note = Some(text.to_owned());
+        self.say(text, Priority::Normal)
+    }
+
+    /// The page is gone, or says something else: its note is not said any more, nor once more after
+    /// what cuts it off.
+    pub fn end_note(&mut self) {
+        let Some(note) = self.note.take() else {
+            return;
+        };
+        self.waiting.retain(|w| w.text != note);
+        if let Some(n) = self.now.as_mut().filter(|n| n.text == note) {
+            n.priority = Priority::Low;
+        }
     }
 
     /// The dialogue or sign is closed: nothing of it is said any more. Returns whether the voice
@@ -578,6 +603,35 @@ mod tests {
         q.say("Back, button", Priority::Focus);
         q.end_focus();
         assert_eq!(q.tick(0.1, false), None);
+    }
+
+    #[test]
+    fn a_note_takes_the_place_of_the_one_before() {
+        let speak = |q: &mut Queue| q.tick(0.1, false).map(|Do::Speak { text, .. }| text);
+        let mut q = Queue::default();
+        q.say_note("they see it");
+        assert_eq!(speak(&mut q).as_deref(), Some("they see it"));
+        // Ticked in the middle of it: the box cuts it off, and it does not come back.
+        q.say_note("nobody sees it");
+        q.say("on", Priority::Focus);
+        assert_eq!(
+            q.tick(0.1, true),
+            Some(Do::Speak {
+                text: "on".into(),
+                interrupt: true
+            })
+        );
+        assert_eq!(speak(&mut q).as_deref(), Some("nobody sees it"));
+        assert_eq!(speak(&mut q), None);
+        // There and back at once: the last one counts, though it was said just now.
+        q.say_note("they see it");
+        q.say_note("nobody sees it");
+        assert_eq!(speak(&mut q).as_deref(), Some("nobody sees it"));
+        assert_eq!(speak(&mut q), None);
+        // Another page.
+        q.say_note("they see it");
+        q.end_note();
+        assert_eq!(speak(&mut q), None);
     }
 
     #[test]

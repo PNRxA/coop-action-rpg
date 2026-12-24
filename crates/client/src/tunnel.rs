@@ -52,6 +52,7 @@ fn trouble(e: Error) -> Trouble {
         Error::HostGone => Trouble::HostGone,
         Error::TimedOut => Trouble::TimedOut,
         Error::ServerTooOld => Trouble::ServerTooOld,
+        Error::ServerCannotHide => Trouble::CantHide,
         // (New ones too: the log has them in full.)
         e => Trouble::Here(e.to_string()),
     }
@@ -104,7 +105,9 @@ impl Tunnels {
     }
 
     /// Puts the guest door at `door` online. `keeper`: the one the server behind it asks.
-    /// `hide`: keep our internet address from the guests (slower).
+    /// `hide`: nobody in this world sees anybody's internet address (slower). The guests' games hear
+    /// of it from the online server before they connect; an older one than Lilypad 0.1.5 can't tell
+    /// them, and then the world does not go online ([`Trouble::CantHide`]).
     pub fn host(
         &mut self,
         address: &str,
@@ -125,7 +128,7 @@ impl Tunnels {
         Ok(Hosting(hosting))
     }
 
-    /// The way to the game with this code.
+    /// The way to the game with this code. `hide`: keep our internet address from the host (slower).
     pub fn join(&mut self, address: &str, code: &str, hide: bool) -> Result<Joining, Trouble> {
         let options = JoinOptions { relay_only: hide };
         let lily = self.lily(address)?;
@@ -235,6 +238,13 @@ impl Doorkeeper {
 pub struct Joining(lilypad::Joining);
 
 impl Joining {
+    /// Whether the host hides everybody's address: then this goes over the online server, whatever we
+    /// asked for. Known once that server has answered, before anything goes to the host, and still
+    /// after the end.
+    pub fn host_hides(&self) -> Option<bool> {
+        self.0.relay_only()
+    }
+
     pub fn link(&self) -> Link {
         match self.0.status() {
             JoinStatus::Connecting => Link::Connecting,

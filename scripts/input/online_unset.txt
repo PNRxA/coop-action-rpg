@@ -17,7 +17,6 @@ wait 0.7
 clickon Gameplay
 wait 0.6
 check settings_plain
-clickon Hide my IP address
 clickon Hide code
 clickon Online server
 key Escape

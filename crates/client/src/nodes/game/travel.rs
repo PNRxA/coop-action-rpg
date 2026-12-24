@@ -869,6 +869,7 @@ impl Game {
             .map(ZoneProps::lights)
             .unwrap_or_default();
         s.zone.lighting.set_zone(zone, &prop_lights, &mut root);
+        s.zone.lighting.set_walls(s.zone.secrets.cells());
         load_marks.push(("lighting", load_t0.elapsed()));
         let belts = s.zone.props.as_ref().and_then(ZoneProps::conveyor_centre);
         crate::nodes::audio::set_loop("conveyor", "hazard_conveyor", belts, false);
@@ -2109,7 +2110,11 @@ impl Game {
 
     /// `--zone-hop-after` / `--pull-levers-after` (smoke tests): change zone mid-fight through
     /// the first exit, and pull every lever (shared with the zone like a real pull).
-    fn zone_test_hooks(&mut self, s: &mut Session) {
+    fn zone_test_hooks(&mut self, s: &mut Session, dt: f32) {
+        if self.party_missing(s) {
+            let clocks = [&mut s.zone.hop_after, &mut s.zone.levers_after];
+            clocks.into_iter().flatten().for_each(|t| *t += dt);
+        }
         if s.zone.hop_after.is_some_and(|t| s.time >= t)
             && s.player.bind().alive()
             && s.zone.fade.is_none()
@@ -2210,7 +2215,7 @@ impl Game {
     pub(super) fn tick_zone(&mut self, s: &mut Session, dt: f32) {
         self.bot_travel_to_ally(s);
         self.stand_beside(s);
-        self.zone_test_hooks(s);
+        self.zone_test_hooks(s, dt);
         self.waypoint_tour_hook(s, dt);
         self.exit_tour_hook(s, dt);
         if s.zone
@@ -2301,12 +2306,7 @@ impl Game {
         let view = s.combat.camera.get_screen_center_position();
         let me = s.player.bind().feet() - V2::new(0.0, 16.0);
         crate::nodes::captions::set_view(crate::nodes::lv(view), me);
-        self.tick_lighting(s, view, dt);
-        let tint = s.zone.lighting.backdrop_tint();
-        if let Some(b) = &mut s.zone.backdrop {
-            b.follow(view, s.zone.lighting.breath());
-            b.set_tint(tint);
-        }
+        self.look_from(s, view, dt, true);
         let own_feet = s.player.bind().feet();
         s.zone
             .marker
@@ -2376,7 +2376,7 @@ impl Game {
         // The shared clock everything that cycles runs on. A bot playing alone uses the
         // session's own time instead: under `--fixed-fps` a frame budget then means the same
         // tides, platforms and gusts on any machine.
-        let clock = if (self.opts.bot || crate::nodes::atmos::still_clock()) && s.net.is_none() {
+        let clock = if self.opts.bot && s.net.is_none() {
             f64::from(s.time)
         } else {
             super::econ::cycle_clock()
@@ -2776,6 +2776,20 @@ impl Game {
         })
     }
 
+    /// The light, the air and the scenery of a view with this middle. (`scenery`: it moves along too; its
+    /// drift goes by the wall clock.)
+    pub(super) fn look_from(&mut self, s: &mut Session, view: Vector2, dt: f32, scenery: bool) {
+        self.tick_lighting(s, view, dt);
+        let tint = s.zone.lighting.backdrop_tint();
+        if let Some(b) = &mut s.zone.backdrop {
+            if scenery {
+                b.follow(view);
+            }
+            b.set_tint(tint);
+            b.set_haze(s.zone.lighting.haze());
+        }
+    }
+
     /// Lights for this frame: every player's lantern (local and remote), the boss, and the
     /// boss-phase mood; then the rig assigns its light pool (see `nodes/lighting.rs`).
     fn tick_lighting(&mut self, s: &mut Session, view: Vector2, dt: f32) {
@@ -2784,8 +2798,15 @@ impl Game {
         let lodge_lights = Self::lodging_lights(s);
         let lodge_mood = s.lodging.mood();
         let beacon = Self::wev_light(s);
+        let zoom = s.combat.camera.get_zoom().x;
+        let props = s.zone.props.as_ref();
         let l = &mut s.zone.lighting;
-        l.begin();
+        l.whole = zoom < 0.99;
+        l.begin(|id| props.is_some_and(|p| p.is_done(id)));
+        l.walls.extend(s.zone.secrets.solid());
+        l.seen.extend(s.rpg.pickups.iter().map(|p| p.body.pos));
+        l.seen.extend(s.quests.light_spots());
+        l.seen.extend(s.enc.shots.iter().map(|shot| shot.p.pos));
         for t in trial_lights.into_iter().chain(lodge_lights).chain(beacon) {
             l.push(t);
         }
@@ -2796,12 +2817,14 @@ impl Game {
                 lamp.energy *= 0.45;
             }
             l.push(lamp);
-            // (Mock-up: what brushes past plants, `nodes/atmos.rs`.)
-            l.bodies.push((gv(p.feet()), gv(p.velocity())));
+            l.bodies.push((p.feet(), p.velocity()));
+            l.clear.push((p.feet() - V2::new(0.0, 16.0), 46.0));
         }
         for (id, r) in &s.remotes {
             let r = r.bind();
             l.push(lighting::lantern(gv(r.feet()), id.0 as f32 * 3.7));
+            l.bodies.push((r.feet(), V2::ZERO));
+            l.clear.push((r.feet() - V2::new(0.0, 16.0), 40.0));
         }
         // Glowing companions (cosmetic) carry a small light of their own colour.
         let pets = s.player.bind().companion_light().into_iter().chain(
@@ -2840,6 +2863,7 @@ impl Game {
         }
         // Projectiles glow (enemy fire warm, deflected shots green).
         for (pos, friendly) in s.enc.shots.glows() {
+            l.clear.push((pos, 30.0));
             let color = if friendly {
                 Color::from_rgba(0.6, 1.0, 0.7, 1.0)
             } else {
@@ -2855,8 +2879,14 @@ impl Game {
             if !e.alive() {
                 continue;
             }
-            l.bodies.push((gv(e.feet()), Vector2::ZERO));
             let b = e.brain();
+            // (Nothing gives away one that hides.)
+            if b.shows_itself() {
+                let body = e.hurtbox();
+                l.bodies.push((e.feet(), V2::ZERO));
+                let room = body.size.x.max(body.size.y) * 0.5 + 26.0;
+                l.clear.push((body.pos + body.size * 0.5, room));
+            }
             if e.is_boss() {
                 use crate::logic::enemy_ai::{beacon, scales};
                 use lighting::BossLight;
@@ -3328,7 +3358,7 @@ pub(super) fn spawner_enemy(
 ) -> Gd<EnemyNode> {
     let def = crate::logic::enemy_ai::enemy_def(kind);
     let ceiling = (def.archetype == crate::logic::enemy_ai::Archetype::Dropper)
-        .then(|| ceiling_above(zone, home, def.ai.ceiling_search, def.size[1]))
+        .then(|| zone.ceiling_above(home, def.ai.ceiling_search, def.size[1]))
         .flatten();
     let mut e = EnemyNode::new_alloc();
     root.add_child(&e);
@@ -3342,20 +3372,6 @@ pub(super) fn spawner_enemy(
     e.bind_mut().setup(id, kind, home, info);
     e.bind_mut().set_bounds(16.0, zone.pixel_size().x - 16.0);
     e
-}
-
-/// Hanging position (feet) under the ceiling above a spawner, if there is one within `search`
-/// pixels (droppers): the body hangs from the ceiling's underside.
-fn ceiling_above(zone: &ZoneDef, feet: V2, search: f32, height: f32) -> Option<V2> {
-    let tile = crate::logic::zone::TILE;
-    let cx = (feet.x / tile).floor() as i32;
-    let cy = (feet.y / tile).floor() as i32 - 1;
-    let max = (search / tile).ceil() as i32;
-    (0..=max).find_map(|d| {
-        let y = cy - d;
-        zone.solid(cx, y - 1)
-            .then(|| V2::new(feet.x, y as f32 * tile + height))
-    })
 }
 
 #[cfg(test)]

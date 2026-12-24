@@ -195,6 +195,46 @@ impl ParallaxMode {
     }
 }
 
+/// What hangs in the air of a zone and lives in it: mist, light shafts, shade between the lamps,
+/// drifting shapes, swaying plants.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Default, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Atmosphere {
+    /// The look before there was any of it.
+    Off,
+    /// Colours and lamps; no moving mist, dust or insects.
+    Reduced,
+    #[default]
+    Full,
+}
+
+impl Atmosphere {
+    pub const ALL: [Atmosphere; 3] = [Atmosphere::Off, Atmosphere::Reduced, Atmosphere::Full];
+    /// What it does, on the Graphics and the Access page.
+    pub const HELP: &'static str = "Mist, light and shade in the zones. Reduced: colours and lamps, no moving mist, dust or insects. Off: the look without it.";
+    pub fn label(self) -> &'static str {
+        match self {
+            Atmosphere::Off => "Off",
+            Atmosphere::Reduced => "Reduced",
+            Atmosphere::Full => "Full",
+        }
+    }
+    /// The value called `name` (`--atmosphere=`).
+    pub fn named(name: &str) -> Option<Self> {
+        Self::ALL
+            .into_iter()
+            .find(|a| a.label().eq_ignore_ascii_case(name))
+    }
+    /// The one the graphics presets have with this lighting: the default to go back to.
+    pub fn with_lighting(q: LightingQuality) -> Self {
+        match q {
+            LightingQuality::Off => Atmosphere::Off,
+            LightingQuality::Low => Atmosphere::Reduced,
+            LightingQuality::High => Atmosphere::Full,
+        }
+    }
+}
+
 /// How an action that is normally held works.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -291,6 +331,8 @@ pub struct Graphics {
     pub ambient: bool,
     /// Interior rock detail: shading, buried features, back walls, foreground accents.
     pub detail: bool,
+    /// As chosen; in effect: [`Settings::atmosphere`]. Changed with [`Settings::set_atmosphere`].
+    pub atmosphere: Atmosphere,
 }
 
 impl Default for Graphics {
@@ -309,6 +351,7 @@ impl Graphics {
                 parallax: ParallaxMode::Simple,
                 ambient: false,
                 detail: false,
+                atmosphere: Atmosphere::Off,
             },
             GraphicsPreset::Medium => Self {
                 preset: p,
@@ -316,6 +359,7 @@ impl Graphics {
                 parallax: ParallaxMode::Full,
                 ambient: true,
                 detail: true,
+                atmosphere: Atmosphere::Reduced,
             },
             GraphicsPreset::High | GraphicsPreset::Custom => Self {
                 preset: p,
@@ -323,6 +367,7 @@ impl Graphics {
                 parallax: ParallaxMode::Full,
                 ambient: true,
                 detail: true,
+                atmosphere: Atmosphere::Full,
             },
         }
     }
@@ -555,15 +600,15 @@ const GOODS_TOLD_MAX: usize = 50;
 pub struct OnlinePrefs {
     /// The player's own Lilypad server. Empty: the one the game was built with. `off`: none.
     pub server: String,
-    /// Friends don't see this computer's internet address, at the price of a slower way.
-    pub hide_address: bool,
+    /// Friends don't see this computer's internet address, at the price of a slower way: when we
+    /// host,
+    pub hide_hosting: bool,
+    /// and when we join with a code. Each is chosen on its own page.
+    pub hide_joining: bool,
     /// Friends at once in a world we host.
     pub seats: u8,
     /// The code of our world is shown as `****-****` (for pictures and streams); copying gives it.
     pub hide_code: bool,
-    /// What friends can see of each other's addresses has been explained (before the first time
-    /// of hosting or joining with a code).
-    pub address_explained: bool,
     /// Servers with worlds of their own that were joined by a code, by their keys.
     pub servers: Vec<super::online::KnownServer>,
     /// Hosted worlds whose chest or market has said with whom the things in it are (their codes,
@@ -575,10 +620,10 @@ impl Default for OnlinePrefs {
     fn default() -> Self {
         Self {
             server: String::new(),
-            hide_address: false,
+            hide_hosting: false,
+            hide_joining: false,
             seats: super::online::SEATS,
             hide_code: false,
-            address_explained: false,
             servers: Vec::new(),
             goods_told: Vec::new(),
         }
@@ -658,6 +703,19 @@ fn section<T: for<'de> Deserialize<'de> + Default>(root: &serde_json::Value, key
         .unwrap_or_default()
 }
 
+/// The `online` section. Whoever hid their address when there was one setting for both ways
+/// (`hide_address`) goes on hiding it in both, until they choose otherwise. (Read by themselves:
+/// a value nobody can read elsewhere in the section must not show anybody's address.)
+fn online_section(root: &serde_json::Value) -> OnlinePrefs {
+    let on = |key: &str| root.get("online")?.get(key)?.as_bool();
+    let before = on("hide_address").unwrap_or(false);
+    OnlinePrefs {
+        hide_hosting: on("hide_hosting").unwrap_or(before),
+        hide_joining: on("hide_joining").unwrap_or(before),
+        ..section(root, "online")
+    }
+}
+
 /// Whether a file without `access.asked` was written by an older version. The volume sliders write
 /// `audio` alone, and this version's do too, on the options page of a first launch: only the old
 /// ones know no volume for warnings.
@@ -693,7 +751,7 @@ impl Settings {
                 .map(Bindings::from_json)
                 .unwrap_or_default(),
             play: section(&root, "play"),
-            online: section(&root, "online"),
+            online: online_section(&root),
             dev: section(&root, "dev"),
             music: section(&root, "music"),
         };
@@ -701,8 +759,36 @@ impl Settings {
         if root.pointer("/access/asked").is_none() && from_before_the_step(&root) {
             s.access.asked = true;
         }
+        // Saved before there was an atmosphere: the one its preset has now.
+        if root.pointer("/graphics/atmosphere").is_none() {
+            s.graphics.atmosphere = Graphics::preset(s.graphics.preset).atmosphere;
+        }
         s.sanitize();
         s
+    }
+
+    /// Changes the atmosphere. The preset is then the one all the options make up, else Custom.
+    pub fn set_atmosphere(&mut self, a: Atmosphere) {
+        self.graphics.atmosphere = a;
+        self.graphics.preset = GraphicsPreset::PICK
+            .into_iter()
+            .find(|&p| {
+                let mut g = self.graphics.clone();
+                g.preset = p;
+                g == Graphics::preset(p) && self.video.lighting == Graphics::preset_lighting(p)
+            })
+            .unwrap_or(GraphicsPreset::Custom);
+    }
+
+    /// The atmosphere in effect: none without lighting, nothing that drifts with the calm picture.
+    pub fn atmosphere(&self) -> Atmosphere {
+        if self.video.lighting == LightingQuality::Off {
+            Atmosphere::Off
+        } else if self.access.calm {
+            self.graphics.atmosphere.min(Atmosphere::Reduced)
+        } else {
+            self.graphics.atmosphere
+        }
     }
 
     pub fn sanitize(&mut self) {
@@ -809,7 +895,7 @@ mod tests {
         s.play.address = "example.org:7777".into();
         s.online.server = "lily.example.org".into();
         s.online.seats = 11;
-        s.online.address_explained = true;
+        s.online.hide_joining = true;
         s.play.world = "amber-moth-12".into();
         s.controls
             .assign("use_potion", 0, Bind::key(keys::ch('G')))
@@ -1004,6 +1090,45 @@ mod tests {
     }
 
     #[test]
+    fn the_atmosphere_follows_the_preset_the_lighting_and_the_calm_picture() {
+        use Atmosphere::{Full, Off, Reduced};
+        for (p, a) in GraphicsPreset::PICK.into_iter().zip([Off, Reduced, Full]) {
+            assert_eq!(Graphics::preset(p).atmosphere, a);
+            assert_eq!(
+                Atmosphere::with_lighting(Graphics::preset_lighting(p)),
+                a,
+                "{p:?}"
+            );
+        }
+        let mut s = Settings::default();
+        assert_eq!(s.atmosphere(), Full);
+        // Alone it makes the preset Custom; put back, the preset is itself again.
+        s.set_atmosphere(Reduced);
+        assert_eq!(s.graphics.preset, GraphicsPreset::Custom);
+        assert_eq!(Settings::from_json(&s.merge_into_json("{}")), s);
+        s.set_atmosphere(Full);
+        assert_eq!(s, Settings::default());
+        s.access.calm = true;
+        assert_eq!((s.atmosphere(), s.graphics.atmosphere), (Reduced, Full));
+        s.set_atmosphere(Off);
+        assert_eq!(s.atmosphere(), Off);
+        s.access.calm = false;
+        s.set_atmosphere(Full);
+        s.video.lighting = LightingQuality::Off;
+        assert_eq!(s.atmosphere(), Off);
+        // Files from before it, and one with a word nobody knows.
+        let of = |g: &str| Settings::from_json(&format!(r#"{{"graphics": {g}}}"#)).graphics;
+        assert_eq!(of("{}").atmosphere, Full);
+        assert_eq!(of(r#"{"preset": "medium"}"#).atmosphere, Reduced);
+        assert_eq!(of(r#"{"preset": "low"}"#).atmosphere, Off);
+        assert_eq!(of(r#"{"preset": "custom"}"#).atmosphere, Full);
+        assert_eq!(of(r#"{"atmosphere": "off"}"#).atmosphere, Off);
+        assert_eq!(of(r#"{"atmosphere": "thick"}"#).atmosphere, Full);
+        assert_eq!(Atmosphere::named("reduced"), Some(Reduced));
+        assert_eq!(Atmosphere::named("thick"), None);
+    }
+
+    #[test]
     fn controls_partial_file_merges_defaults() {
         let s = Settings::from_json(
             r#"{"controls": {"jump": {"keys": [{"t":"key","code":80}, null, null], "pad": [{"t":"button","index":0}, null]}}}"#,
@@ -1029,6 +1154,34 @@ mod tests {
         assert_eq!(s.online.seats, crate::logic::online::MAX_SEATS);
         let s = Settings::from_json("{}");
         assert_eq!(s.online, OnlinePrefs::default());
-        assert_eq!((s.online.seats, s.online.hide_address), (7, false));
+        assert_eq!(s.online.seats, 7);
+        assert!(!s.online.hide_hosting && !s.online.hide_joining);
+    }
+
+    #[test]
+    fn whoever_hid_their_address_goes_on_hiding_it() {
+        let hides = |online: &str| {
+            let s = Settings::from_json(&format!(r#"{{"online": {online}}}"#));
+            (s.online.hide_hosting, s.online.hide_joining)
+        };
+        // One setting for both, as it was.
+        let old = r#"{"hide_address": true, "address_explained": true, "seats": 3}"#;
+        assert_eq!(hides(old), (true, true));
+        assert_eq!(hides(r#"{"hide_address": false}"#), (false, false));
+        assert_eq!(hides("{}"), (false, false));
+        // Also if something else there makes no sense.
+        let broken = r#"{"hide_address": true, "seats": "many"}"#;
+        assert_eq!(hides(broken), (true, true));
+        let broken = r#"{"hide_joining": true, "seats": "many"}"#;
+        assert_eq!(hides(broken), (false, true));
+        // What is chosen since then counts, each by itself, and the old one is gone from the file.
+        let file = format!(r#"{{"online": {old}}}"#);
+        let mut s = Settings::from_json(&file);
+        s.online.hide_hosting = false;
+        let file = s.merge_into_json(&file);
+        assert!(!file.contains("hide_address") && !file.contains("address_explained"));
+        let s = Settings::from_json(&file);
+        assert!(!s.online.hide_hosting && s.online.hide_joining);
+        assert_eq!(s.online.seats, 3);
     }
 }

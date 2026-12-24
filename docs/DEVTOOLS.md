@@ -210,7 +210,7 @@ at most 200 characters and 32 waiting. They don't wait for that client's own scr
 dropped if it has left the zone meanwhile. Anything else a friend's client sends is dropped with
 `[dev] ignored a line from #n`: no line touches your character's items, skills or save. With
 developer tools off (Settings -> Gameplay, or `--no-dev-tools`) all lines are dropped. So `spawn`,
-`freeze`, `phase` and events need the tools on where the enemies run.
+`freeze`, `put`, `phase` and events need the tools on where the enemies run.
 
 What each world command does with friends about:
 
@@ -319,6 +319,7 @@ character gets up, a trial's lantern is set down.
 | `rest` | Rests as at a shrine: heals you, the world's fallen enemies return. Regular enemies stay down until someone rests. Where other players are, those in anyone's sight wait until nobody can see them. | local: only you |
 | `rare [kind]` | A rare foe stands in for the zone's foe nearest to you. One of the biome's, or the one named; any other rare foe here is an ordinary one again. | the zone's authority runs it (sent there if that isn't you) |
 | `freeze [on\|off]` | Enemies stand still, or move again. Boss timers stop too; shots already in the air fly on, and touching an enemy still hurts. Ends when you change zones. | the zone's authority runs it (sent there if that isn't you) |
+| `put <id> <x> <y>` | Sets an enemy down anywhere, over a drop too. Its feet go exactly there, in rock or out of the zone if you say so; its home stays where it was. `spawn` says an enemy's number. | the zone's authority runs it (sent there if that isn't you) |
 | `phase <n>` | Skips the zone's boss to a phase (1 starts the fight over) | the zone's authority runs it (sent there if that isn't you) |
 | `event <event> <start\|advance\|end> [zone] [at]` | Starts, advances or ends a world event. start: here, or in the zone named (you travel there), instead of the schedule until it is over; it pays like a real one. advance: a quarter of the goal, credited to everyone here. end: time is up. (at: the start second friends' clients are told.) | every client in the zone runs it |
 | `trialtime <seconds>` | Sets the running trial's clock | the zone's authority runs it (sent there if that isn't you) |
@@ -345,6 +346,7 @@ character gets up, a trial's lantern is set down.
 | `view [layer\|all] [on\|off]` | Draws a layer of the debug view over the world. Without a layer, lists what is on. reach: where a character without unlocks can get to, worked out once per zone. | local: only you |
 | `perf [on\|off]` | Shows the frame time overlay (F3) | local: only you |
 | `hud [on\|off]` | Shows or hides the whole HUD, for clean pictures. Menus still show while they are open. | local: only you |
+| `atmosphere [off\|reduced\|full\|setting\|reload]` | Mist, shade and lamps: the level for this run, or their file read anew. reload: `data/atmosphere.json` as it is on disk, for tuning while playing. setting: what the settings say again. | local: only you |
 | `freecam [on\|off]` | Flies the camera with the move keys; your character stands still. Page Up / Page Down zoom, Dash flies faster. The world keeps running. Ends with a zone change. | local: only you |
 | `shot [name]` | Saves a picture of the window, without the menu and the console. Into the folder screenshots of the game's user folder; prints the full path. | local: only you |
 | `where` | Prints zone, position, tile, authority and build | local: only you |
@@ -381,6 +383,6 @@ character gets up, a trial's lantern is set down.
 | `bind [key] [line]` | Runs a line of commands when a key is pressed in play. Keys by Godot name (F5, KP 1, H). `bind <key>` alone removes it, `bind` lists them. | local: only you |
 | `exec <file>` | Runs the commands of a file (one per line, # comments). A path, or a file in the game's user folder. Zone changes finish before the next command. | local: only you |
 | `wait <seconds>` | In a script: waits this many seconds of game time | local: only you |
-| `waitfor <what> [seconds]` | In a script: waits until something is so. clear: no enemy stands; boss / noboss: a boss fight runs / doesn't; mini / nomini: the same of a mini-boss near you; event / noevent: a world event runs here / doesn't; alive: you do; welcome: the server answered; friend: another player is in your zone; bots: every local bot is in your zone; reach: the reach check is done. Gives up after 30 s unless told otherwise. | local: only you |
+| `waitfor <what> [seconds]` | In a script: waits until something is so. clear: no enemy stands; boss / noboss: a boss fight runs / doesn't; mini / nomini: the same of a mini-boss near you; event / noevent: a world event runs here / doesn't; alive: you do; welcome: the server answered; friend: another player is in your zone; bots: every local bot is in your zone; reach: the reach check is done; go: the file named by `--go=FILE` is there. Gives up after 30 s unless told otherwise. | local: only you |
 
 <!-- /commands -->

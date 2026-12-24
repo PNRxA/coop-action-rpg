@@ -251,6 +251,17 @@ fall back to the table above. Names must match the table.
 - `fog_<biome>.png` (640x120, tiles horizontally): the low haze band of the backdrop.
 - `shaft.png` (64x240): a slanted god ray, additive, in the backdrop and on the title screen.
 - How the game uses them: `crates/client/src/nodes/lighting.rs` (see README, *Lighting*).
+- `assets/atmosphere/` (`redraw/atmosphere.py`, `atmosphere_front.py`, `atmosphere_lamps.py`):
+  - `mist.png` (256x128, wraps both ways; data): R wide low fog banks, G small torn wisps. Every
+    value is equally common, so a cut at `t` leaves the share `1 - t` of the picture standing.
+  - `shafts.png` (512x2, wraps sideways; data, sample rows with nearest): row 0 the profile across
+    five light shafts (255 core, 128 edge, 0 dark), row 1 the phase of the nearest shaft, 0-255 = one turn.
+  - `front_<biome>_top.png` (1280x110) and `_bottom.png` (1280x80, shapes at most 60 px high): dark
+    shapes close to the camera, in front of the play; wrap sideways.
+  - `insects.png`: four 8x8 frames of a moth (wings up, half, down, half).
+  - `lamps.png` (32x192): cells of 16x32, column 0 hanging (anchor top middle, flame 14 px below it),
+    column 1 standing (foot at the bottom middle, flame 20 px above it); rows ruins, crystal, foundry,
+    gale, tide, dusk. Drawn unshaded. Every flame sits in a frame, so it can't pass for a shot or a pickup.
 - **Soft light**: lit art has a material with a `light()` function
   (`godot/shaders/soft_light.gdshaderinc`) and the lights use the MIX blend: a light takes a pixel
   towards a ceiling below white, with a shoulder for bright tones, however many lights overlap.

@@ -13,10 +13,11 @@ START THE GAME
   Keep every file of the folder together (the .pck and the coop_client library are the game).
 
 PLAY WITH FRIENDS WITH A CODE
-  One of you: Play -> a character -> Play -> Host online. The code is in the feed and in the Party
-  window (P). The others: Join with code. The host has to stay in the game. Whoever has the code can
-  come in, and host and guests can see each other's IP address: Settings -> Gameplay -> "Hide my IP
-  address" sends everything through the online server instead, which is slower.
+  One of you: Play -> a character -> Play -> Host online -> Start hosting. The code is in the feed
+  and in the Party window (P). The others: Join with code. The host has to stay in the game. Whoever
+  has the code can come in, and host and guests can see each other's IP address. To hide yours, tick
+  "Hide my IP address (slower)" where you start hosting or type the code: everything goes through
+  the online server then. A host who hides hides everyone's address, a guest their own.
 
 PLAY WITH FRIENDS ON A SERVER
   1. One person runs the relay server (coop-server, a separate download), or you use a hosted

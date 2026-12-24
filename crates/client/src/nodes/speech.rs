@@ -29,6 +29,8 @@ use crate::logic::speech::{
 
 /// Meta of the box with the details of the item in focus ([`details_box`]).
 const DETAILS: &str = "speech_details";
+/// Meta of a control with an explanation of its own ([`explain`]).
+const EXPLAINED: &str = "speech_explained";
 /// Meta of a text field with a password behind a `#` ([`has_password`]).
 const PASSWORD: &str = "speech_password";
 /// Meta of a button that changes a value: what the value is now ([`value`]).
@@ -201,6 +203,23 @@ pub fn say_as(kind: &str, text: &str, priority: Priority) {
     }
 }
 
+/// Says how something on this page stands, in place of what was said of it before.
+pub fn note(text: &str) {
+    if !on() {
+        return;
+    }
+    let pad = super::prefs::prompt_device() == crate::logic::bindings::Device::Gamepad;
+    let text = clean(text, pad);
+    if QUEUE.with(|q| q.borrow_mut().say_note(&text)) && logging() {
+        godot_print!("[speech] note | {}", super::notices::masked(&text));
+    }
+}
+
+/// Another page: what the last one had to say of itself is not said any more.
+pub fn end_note() {
+    QUEUE.with(|q| q.borrow_mut().end_note());
+}
+
 /// Says `text`.
 pub fn say(text: &str, priority: Priority) {
     say_as("say", text, priority);
@@ -252,6 +271,11 @@ pub fn rebuilt() {
 /// Marks a label as its screen's title, said when the screen opens (large ones are found without).
 pub fn title(l: &mut Gd<Label>) {
     l.set_meta(TITLE, &true.to_variant());
+}
+
+/// What `c` does, said after its name in place of the screen's details box.
+pub fn explain(c: &mut Gd<Control>, text: &str) {
+    c.set_meta(EXPLAINED, &text.to_variant());
 }
 
 /// Marks the box that shows the details of whatever is in focus (a text, or a box of labels): its
@@ -682,7 +706,12 @@ impl Speech {
         }
         all.push_str(&text);
         if f.role == Role::Plain || f.role == Role::Button {
-            let lines: Vec<String> = details_of(&screen)
+            let details = if c.has_meta(EXPLAINED) {
+                c.get_meta(EXPLAINED).to_string()
+            } else {
+                details_of(&screen)
+            };
+            let lines: Vec<String> = details
                 .lines()
                 .map(|l| l.trim().to_owned())
                 .filter(|l| !l.is_empty() && !text.contains(l.as_str()))

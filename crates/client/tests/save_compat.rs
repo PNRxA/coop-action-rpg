@@ -483,6 +483,34 @@ fn every_golden_world_progress_loads_without_loss() {
     }
 }
 
+/// Hiding one's address was one setting for hosting and joining; each has its own now, and both begin
+/// with what it was. (That the page about it had been shown is nothing to keep: there is none.)
+fn in_two_choices(settings: &mut serde_json::Value) {
+    let Some(online) = settings.get_mut("online").and_then(|o| o.as_object_mut()) else {
+        return;
+    };
+    online.remove("address_explained");
+    if let Some(hide) = online.remove("hide_address") {
+        online.insert("hide_hosting".into(), hide.clone());
+        online.insert("hide_joining".into(), hide);
+    }
+}
+
+/// Whoever hid their address in release 0.1.0 is not shown by the update, either way.
+#[test]
+fn an_address_hidden_in_the_release_stays_hidden() {
+    let mut old = json(&read(RELEASE, "settings.json"));
+    let was = old["online"].as_object_mut().unwrap();
+    assert_eq!(
+        was.insert("hide_address".into(), true.into()),
+        Some(false.into())
+    );
+    let s = Settings::from_json(&old.to_string());
+    assert!(s.online.hide_hosting && s.online.hide_joining);
+    let again = Settings::from_json(&s.merge_into_json(&old.to_string()));
+    assert_eq!(again.online, s.online);
+}
+
 #[test]
 fn every_golden_settings_file_loads_without_loss() {
     for c in COMMITS {
@@ -496,7 +524,8 @@ fn every_golden_settings_file_loads_without_loss() {
         assert!(!s.gameplay.chat_bubbles, "{c}: chat bubbles setting lost");
         assert_eq!(s.play.world, "goldworld", "{c}");
         // Every binding of the old file is still bound the same way.
-        let old_s = json(&old);
+        let mut old_s = json(&old);
+        in_two_choices(&mut old_s);
         let new = s.merge_into_json("{}");
         let mut out = Vec::new();
         lost(&old_s, &json(&new), "", &mut out);

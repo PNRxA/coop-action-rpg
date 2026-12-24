@@ -974,6 +974,11 @@ impl Game {
                 gates: &gates,
                 span: (TILE, level.pixel_size().x - TILE),
             };
+            let bounds = crate::logic::enemy_ai::keep::Bounds {
+                ground: footing,
+                deepest: &level.deepest,
+                height: level.pixel_size().y,
+            };
             let hazards = if s.enemies.values().any(|e| e.bind().brain().def.is_rare()) {
                 crate::logic::enemy_ai::rare::spikes(s.zone.zone())
             } else {
@@ -1065,6 +1070,7 @@ impl Game {
                     footing: looks.then_some(footing),
                     hazards: &hazards,
                     water,
+                    bounds: Some(bounds),
                 };
                 // Chill slows everything the enemy does (haste quickens it).
                 let mut e = e.bind_mut();
@@ -1076,6 +1082,10 @@ impl Game {
                 }
             }
             for (id, t) in ticks {
+                if t.returned {
+                    let feet = s.enemies[&id].bind().feet();
+                    s.combat.fx.bind_mut().enemy_spawn(feet);
+                }
                 if t.respawned {
                     let feet = s.enemies[&id].bind().feet();
                     // Its next death is a new kill.
@@ -1113,6 +1123,9 @@ impl Game {
             };
             let t = e.bind_mut().apply_state(now, st);
             let feet = e.bind().feet();
+            if t.returned {
+                s.combat.fx.bind_mut().enemy_spawn(feet);
+            }
             if t.respawned {
                 self.forget_hits(s, Some(st.id));
                 audio::play_at(ev::ENEMY_SPAWNED, feet);
@@ -1781,6 +1794,14 @@ impl Game {
         );
     }
 
+    /// Test hook `--wait-for-party=N`: fewer than N players share our zone. The clocks of
+    /// `--hold-hits-after`, `--zone-hop-after` and `--pull-levers-after` stand still until then.
+    pub(super) fn party_missing(&self, s: &Session) -> bool {
+        self.opts
+            .wait_for_party
+            .is_some_and(|n| s.remotes.len() + 1 < n)
+    }
+
     /// Test hook `--hold-hits-after=T`: the authority sits on other players' hits (never
     /// resolving them) from T, and leaves the world 0.6 s after the first.
     fn combat_holding_hits(&mut self, s: &mut Session, from: PlayerId, seq: u32) -> bool {
@@ -1802,8 +1823,14 @@ impl Game {
 
     /// Test hook: leave the world soon after the first held hit (well inside the ledger's
     /// time-to-live, as when an authority quits or crashes between a hit and its ack).
-    pub(super) fn combat_hold_hits_tick(&mut self, s: &mut Session) {
+    pub(super) fn combat_hold_hits_tick(&mut self, s: &mut Session, dt: f32) {
         let first = HELD_FIRST.with(std::cell::Cell::get);
+        if first < 0.0
+            && self.party_missing(s)
+            && let Some(t) = &mut self.opts.hold_hits_after
+        {
+            *t += dt;
+        }
         if let Some(t) = self.opts.hold_hits_after
             && ((first >= 0.0 && s.time >= first + 0.6) || s.time >= t + 30.0)
             && s.net.is_some()

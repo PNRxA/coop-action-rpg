@@ -1,0 +1,14 @@
+# Smoke stage "hide-rejoin", Bryn: relayed, loses the way when the online server goes, and joins again
+# from the pause menu once the world is back (the stage makes @BACK@ then).
+waitfor , relayed
+log relayed
+waitfile @BACK@
+key Escape           # the pause menu
+waitfor Join again
+wait 0.3
+clickon Join again
+waitfor , relayed
+wait 0.5
+check again
+log relayed again
+wait 600

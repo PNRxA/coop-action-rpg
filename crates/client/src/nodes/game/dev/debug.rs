@@ -63,17 +63,23 @@ pub(super) const COMMANDS: &[Command] = &[
         },
     ),
     Command::game(
-        Spec::new("mood", Section::Debug, "Mock-up: switches the atmosphere (now, a, b, c, d)")
-            .args(&[crate::logic::dev::registry::req(
-                "name",
-                Kind::Word(&["now", "a", "b", "c", "d"]),
-            )])
+        Spec::new("atmosphere", Section::Debug, "Mist, shade and lamps: the level for this run, or their file read anew")
+            .args(&[opt("what", Kind::Word(&["off", "reduced", "full", "setting", "reload"]))])
             .harmless()
-            .anywhere(),
+            .anywhere()
+            .more("reload: `data/atmosphere.json` as it is on disk, for tuning while playing. setting: what the settings say again."),
         |_, a| {
-            let name = a.str("name").unwrap_or("now").to_owned();
-            crate::nodes::atmos::choose(&name);
-            say(format!("mood {name}"))
+            use crate::logic::prefs::Atmosphere;
+            use crate::nodes::atmosphere;
+            let what = a.str("what").unwrap_or("setting").to_owned();
+            match what.as_str() {
+                "reload" => atmosphere::reload().map_err(|e| format!("atmosphere: {e}"))?,
+                "off" => atmosphere::force(Some(Atmosphere::Off)),
+                "reduced" => atmosphere::force(Some(Atmosphere::Reduced)),
+                "full" => atmosphere::force(Some(Atmosphere::Full)),
+                _ => atmosphere::force(None),
+            }
+            say(format!("atmosphere: {what}"))
         },
     ),
     Command::session(

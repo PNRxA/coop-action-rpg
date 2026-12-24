@@ -58,8 +58,7 @@ impl Cheats {
             (self.no_cooldown, "no cooldown"),
             (self.noclip, "noclip"),
             (self.freeze_ai, "AI frozen"),
-            // (Mock-up branch: not said, so that paused pictures are clean.)
-            (false && self.paused, "paused"),
+            (self.paused, "paused"),
         ]
         .into_iter()
         .filter(|(on, _)| *on)

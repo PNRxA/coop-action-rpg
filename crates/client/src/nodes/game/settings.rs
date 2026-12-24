@@ -23,11 +23,11 @@ use crate::logic::audio::{Bus, ev};
 use crate::logic::bindings::{ACTIONS, Assigned, Device, KEY_SLOTS, PAD_SLOTS, Set, set_of};
 use crate::logic::online::Address;
 use crate::logic::prefs::{
-    FRAME_CAPS, FitFilter, Graphics, GraphicsPreset, LightingQuality, MAX_SCALE, ParallaxMode,
-    PromptStyle, TrackerMode, UI_SCALES, Video, WindowMode,
+    Atmosphere, FRAME_CAPS, FitFilter, Graphics, GraphicsPreset, LightingQuality, MAX_SCALE,
+    ParallaxMode, PromptStyle, TrackerMode, UI_SCALES, Video, WindowMode,
 };
 use crate::nodes::prefs::{self, CaptureResult};
-use crate::nodes::{audio, glyphs, theme, ui};
+use crate::nodes::{audio, glyphs, speech, theme, ui};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Hash)]
 pub(super) enum SettingsTab {
@@ -752,9 +752,35 @@ impl Game {
                 });
             },
         );
+        // (There is none without lights.)
+        let dark = s.video.lighting == LightingQuality::Off && g.atmosphere != Atmosphere::Off;
+        let value = if dark {
+            format!("{} (needs lighting)", g.atmosphere.label())
+        } else {
+            g.atmosphere.label().to_owned()
+        };
+        self.choice_row(body, "atmosphere", "Atmosphere", &value, |_, d| {
+            prefs::update(|s| {
+                let all = Atmosphere::ALL;
+                let i = all
+                    .iter()
+                    .position(|a| *a == s.graphics.atmosphere)
+                    .unwrap_or(2) as i32;
+                s.set_atmosphere(all[(i + d).rem_euclid(all.len() as i32) as usize]);
+            });
+        });
+        for k in ["prev", "val", "next"] {
+            if let Some(w) = self.settings.widgets.get_mut(&format!("atmosphere:{k}")) {
+                speech::explain(w, Atmosphere::HELP);
+            }
+        }
+        let mut help = label(Atmosphere::HELP, "DimLabel");
+        help.set_autowrap_mode(godot::classes::text_server::AutowrapMode::WORD_SMART);
+        help.set_custom_minimum_size(Vector2::new(540.0, 0.0));
+        body.add_child(&help);
         let mut note = label(
             "Low: no lights or darkening, a quarter of the particles, the far backdrop only, \
-             no ambient motes or flicker, plain rock. Lights cast no shadows and there are no \
+             no ambient motes or flicker, plain rock, no atmosphere. Lights cast no shadows and there are no \
              post effects in this game. Screen shake is on the Gameplay tab.",
             "DimLabel",
         );
@@ -863,19 +889,6 @@ impl Game {
         body.add_child(&label("Playing with friends", "HeaderLabel"));
         let mut hide = VBoxContainer::new_alloc();
         hide.add_theme_constant_override("separation", 4);
-        self.choice_row(
-            &mut hide,
-            "hide_address",
-            "Hide my IP address",
-            Self::on_off(o.hide_address),
-            |_, _| prefs::update(|s| s.online.hide_address = !s.online.hide_address),
-        );
-        hide.add_child(&sentence(
-            "Slower. Otherwise the friends you play with can see your internet address and the \
-             addresses in your home network. Counts from the next time you host or join.",
-            theme::dim(),
-            540.0,
-        ));
         self.choice_row(
             &mut hide,
             "hide_code",

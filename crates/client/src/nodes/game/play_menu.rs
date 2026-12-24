@@ -8,7 +8,7 @@
 use godot::classes::control::SizeFlags;
 use godot::classes::text_server::AutowrapMode;
 use godot::classes::{
-    Button, Control, DisplayServer, Label, LineEdit, PanelContainer, VBoxContainer,
+    Button, CheckBox, Control, DisplayServer, Label, LineEdit, PanelContainer, VBoxContainer,
 };
 use godot::prelude::*;
 
@@ -20,7 +20,7 @@ use super::{DEFAULT_SERVER, Game};
 use crate::logic::bindings::Device;
 use crate::logic::online::{self, LIKE_THIS, Target, Trip, Typed, read_code};
 use crate::logic::online_page as words;
-use crate::logic::prefs::random_world_code;
+use crate::logic::prefs::{OnlinePrefs, random_world_code};
 use crate::logic::world_page;
 use crate::nodes::{notices, prefs, speech, theme, ui};
 
@@ -53,6 +53,20 @@ pub(super) struct CodePage {
     note: Gd<Label>,
     /// "Go to the server address".
     to_address: Gd<Button>,
+    hide: HideBox,
+}
+
+/// *Hide my IP address*, and under it who can see whose.
+#[derive(Clone)]
+struct HideBox {
+    tick: Gd<CheckBox>,
+    note: Gd<Label>,
+}
+
+impl HideBox {
+    fn say(&self) {
+        speech::note(&self.note.get_text().to_string());
+    }
 }
 
 /// A sentence on a page, as wide as it.
@@ -108,6 +122,39 @@ impl Game {
         let gd = self.to_gd();
         b.signals().pressed().connect_other(&gd, f);
         col.add_child(&b);
+        b
+    }
+
+    /// The box to hide our address, with who can see whose under it (`note`); `keep` remembers it.
+    fn hide_box(
+        &self,
+        col: &mut Gd<VBoxContainer>,
+        on: bool,
+        note: fn(bool) -> &'static str,
+        keep: fn(&mut OnlinePrefs, bool),
+    ) -> HideBox {
+        let gd = self.to_gd();
+        let b = HideBox {
+            tick: ui::check(words::HIDE_ADDRESS, on),
+            note: sentence(note(on), theme::dim(), WIDTH),
+        };
+        let said = b.clone();
+        b.tick
+            .signals()
+            .focus_entered()
+            .connect_other(&gd, move |_: &mut Self| said.say());
+        let mut shown = b.clone();
+        b.tick
+            .signals()
+            .toggled()
+            .connect_other(&gd, move |g: &mut Self, on: bool| {
+                godot_print!("[frontend] {:?}: hide our address: {on}", g.fe.way);
+                prefs::update(|p| keep(&mut p.online, on));
+                shown.note.set_text(note(on));
+                shown.say();
+            });
+        col.add_child(&b.tick);
+        col.add_child(&b.note);
         b
     }
 
@@ -169,6 +216,7 @@ impl Game {
         self.fe.code.clear();
         self.fe.code_world.clear();
         self.fe.code_left = None;
+        self.fe.code_hides = None;
         self.fe.code_page = None;
         self.address_edit = None;
         self.world_edit = None;
@@ -186,9 +234,8 @@ impl Game {
         self.fe.way = way;
         match way {
             Way::Address => self.show_address_page(),
-            _ if !prefs::get().online.address_explained => self.show_explain(),
             Way::Code => self.show_code_page(),
-            Way::Host => self.fe_host_online(true),
+            Way::Host => self.show_host_page(),
         }
     }
 
@@ -203,35 +250,8 @@ impl Game {
             Way::Address => self.show_address_page(),
             Way::Code => self.show_code_page(),
             Way::Host if self.fe.join_error.is_some() => self.show_host_failed(),
-            Way::Host => self.play_menu_back(),
+            Way::Host => self.show_host_page(),
         }
-    }
-
-    // -- before the first time ----------------------------------------------------------------
-
-    pub(super) fn show_explain(&mut self) {
-        let (root, mut col) = page("Before you play with friends");
-        col.add_child(&sentence(words::ADDRESSES, theme::text(), WIDTH));
-        speech::say_as("dialog", words::ADDRESSES, speech::Priority::Normal);
-        let show = self.page_button(&mut col, words::SHOW_ADDRESS, |g| g.fe_explained(false));
-        let hide = self.page_button(&mut col, words::HIDE_ADDRESS, |g| g.fe_explained(true));
-        self.page_button(&mut col, "Back", Self::play_menu_back);
-        self.fe_set(FrontScreen::Explain, root);
-        let mut first = if prefs::get().online.hide_address {
-            hide
-        } else {
-            show
-        };
-        first.call_deferred("grab_focus", &[]);
-    }
-
-    fn fe_explained(&mut self, hide: bool) {
-        godot_print!("[frontend] hide the IP address: {hide}");
-        prefs::update(|s| {
-            s.online.hide_address = hide;
-            s.online.address_explained = true;
-        });
-        self.play_menu_go(self.fe.way);
     }
 
     // -- with a code --------------------------------------------------------------------------
@@ -299,6 +319,12 @@ impl Game {
         code.signals()
             .text_changed()
             .connect_other(&gd, |g: &mut Self, _t: GString| g.fe_code_note(false));
+        let hide = self.hide_box(
+            &mut col,
+            prefs::get().online.hide_joining,
+            |on| words::guest_address_note(on, false),
+            |p, on| p.hide_joining = on,
+        );
         let mut join = self.page_button(&mut col, "Join", Self::fe_join_code);
         if failed.is_some() {
             self.page_button(&mut col, "Play solo instead", Self::fe_solo);
@@ -320,8 +346,11 @@ impl Game {
             world,
             note,
             to_address,
+            hide: hide.clone(),
         });
         self.fe_code_note(false);
+        // (Enter in the field joins: whoever can't see the box has heard of it.)
+        hide.say();
     }
 
     /// What was typed, kept for when the page is shown again.
@@ -356,6 +385,26 @@ impl Game {
         p.note.set_text(&note.text);
         p.note.add_theme_color_override("font_color", color);
         p.to_address.set_visible(note.address.is_some());
+        self.fe_code_hide();
+    }
+
+    /// The box as it is for the code in the field: the player's own choice, or, if its host is
+    /// known to hide everybody's address, ticked and locked. (Their choice stays what it was.)
+    fn fe_code_hide(&mut self) {
+        let locked = match read_code(&self.fe.code) {
+            Typed::Code(c) => self.online_known_to_hide(&c),
+            _ => false,
+        };
+        let on = locked || prefs::get().online.hide_joining;
+        if let Some(CodePage { hide, .. }) = &mut self.fe.code_page {
+            hide.tick.set_pressed_no_signal(on);
+            let news = hide.tick.is_disabled() != locked;
+            hide.tick.set_disabled(locked);
+            hide.note.set_text(words::guest_address_note(on, locked));
+            if news {
+                hide.say();
+            }
+        }
     }
 
     fn fe_paste_code(&mut self) {
@@ -398,6 +447,22 @@ impl Game {
     }
 
     // -- our own world ------------------------------------------------------------------------
+
+    /// Before hosting: whether to hide our address, and the start.
+    pub(super) fn show_host_page(&mut self) {
+        let (root, mut col) = page("Host online");
+        let hide = self.hide_box(
+            &mut col,
+            prefs::get().online.hide_hosting,
+            words::host_address_note,
+            |p, on| p.hide_hosting = on,
+        );
+        let mut start = self.page_button(&mut col, "Start hosting", |g| g.fe_host_online(true));
+        self.page_button(&mut col, "Back", Self::play_menu_back);
+        self.fe_set(FrontScreen::Host, root);
+        hide.say();
+        start.call_deferred("grab_focus", &[]);
+    }
 
     /// It could not be opened: why, and what one can do.
     pub(super) fn show_host_failed(&mut self) {

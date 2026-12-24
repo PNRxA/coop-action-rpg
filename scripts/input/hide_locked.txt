@@ -1,0 +1,20 @@
+# Smoke stage "hide-address", Eli, who finds the world of a host who hides everyone full: on the page
+# the box is ticked and locked, and free again for another code.
+waitfor world is full
+waitfor This host hides everyone's IP address.
+wait 0.5
+check locked
+key Down
+wait 0.2
+focus                # Hide my IP address
+key Enter
+wait 0.3
+waitfor This host hides everyone's IP address.
+key Up
+wait 0.2
+focus                # the code
+key BackSpace
+waitfor The host can see your IP address
+check free
+log free again
+wait 600

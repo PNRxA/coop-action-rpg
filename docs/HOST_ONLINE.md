@@ -71,16 +71,27 @@ refusal, and nothing is made.
 ## Screens
 
 All from the kit ([UI.md](UI.md)). Every page and state is a step of the UI tour with made-up data (`front_play_online`,
-`front_explain`, `front_code*`, `front_host_failed`, `map_party_hosting`, `host_*`, `hud_friends_world`, `hud_host_silent`,
+`front_host*`, `front_code*`, `front_connecting_hidden`, `map_party_hosting`, `host_*`, `hud_friends_world`, `hud_host_silent`,
 `settings_friends`, `pause_help_friends`).
 
 **Play menu**: a chooser, with *Host online*, *Join with code* and *Join by server address* under *With friends*. The first two are
 only there if `online_address().offered()`. The form with server and world code is a page of its own. What fails comes back to
 the page one set out from (`fe.way`), with the reason on top, what was typed as it was, and *Play solo instead*.
 
-**Before the first time** of either way a page explains who can see whose internet address, with the choice: directly, or hidden and
-slower. It is asked once (`online.address_explained`); *Hide my IP address* in the settings changes it, from the next time of hosting or joining on (Lilypad
-fixes it for as long as a way stands), and says so.
+**Host online**: a page with *Start hosting* and the box below; the world opens from there.
+
+**Hide my IP address (slower)** is a box on that page, and another one on the page to type a code: two choices, each kept by itself (`online.hide_hosting`,
+`online.hide_joining`), both off at first. So it can be made anew for each game, and hiding as a guest does not change how one hosts. Under it stands who can
+see whose address as it is ticked now. There is no page before the first time and nothing in the settings: the box is where it counts, and says all there is
+to know. Whoever had the older single setting on (`hide_address`) hides in both ways (`prefs::online_section`).
+
+- A game keeps the choice it was begun with (`Trip::hide`, `Hosting::hide`): also for *Join again*, *Reconnect*, *Host again*, *Try again* and more friends than the code was made for.
+- **A host who hides covers everyone** (since Lilypad 0.1.5): "Your friends' addresses are hidden too." The guests' games hear of it from the online server
+  before they connect to anything, and go over it whatever they chose (`Joining::host_hides`). The wait shows the box ticked and locked then, with "This host
+  hides everyone's IP address."; the feed says it once more on coming in, and after a failed try the page is so for that code. It can't be known before *Join*
+  is pressed: the library only asks when it sets out. The guest's own choice stays as it was (`FrontState::code_hides`, `Trip::hide`).
+- A guest who hides hides their own address only, and still learns the host's.
+- An online server older than 0.1.5 could not tell the guests, so a host who hides gets no code there: the window says why, and that hosting without hiding works.
 
 **Join with code**: a wrong length or letter is said without asking anybody. Something with `.`, `:` or `/` is "a server address",
 and a button takes it to the other page. The code is not kept. A password typed for one world is not sent to another one that a code leads to (`password_for`), and what a failed try left in the
@@ -99,6 +110,7 @@ commands* is there only for a host who has the developer tools on. Going online 
 | `Starting` | "Going online..." | |
 | `Online` | the code | "Friends can join with 7K3M-QX9D" |
 | `Retrying` | the code, greyed, with the reason and "Trying again... Friends who are in play on." | "New friends can't join at the moment" |
+| ... `ServerCannotHide` | "The online server needs an update before it can hide everyone's IP address, so nobody new can join. Trying again... To host now, return to the title and untick "Hide my IP address" before you host again." | "Friends can't join: the online server can't hide everyone's IP address yet" |
 | `Failed` | the reason, *Try again* | the same reason |
 
 **New code** asks first ("Those who are in stay. The old code lets nobody in any more."), then `hosting::new_code`: `new_code()`, and every tunnel without a player
@@ -187,7 +199,8 @@ process ends, rather than making the player wait.
 | | |
 | --- | --- |
 | The Lilypad server's address | [below](#the-address-of-the-lilypad-server) |
-| Settings → Gameplay → *Hide my IP address* | Off. Lilypad's "relay only", for hosting and joining. "Slower. Otherwise the friends you play with can see your internet address and the addresses in your home network. Counts from the next time you host or join." It stands in Help too, and is shown with the choice before somebody hosts or joins by code for the first time |
+| *Host online* → *Hide my IP address (slower)* | Off. Lilypad's "relay only" for our world, guests included ([above](#screens)) |
+| *Join with code* → *Hide my IP address (slower)* | Off. The same for the way to a friend's world |
 | Settings → Gameplay → *Hide code* | Off. The same as the button in the host's window |
 | Friends at most | 7 at first, up to 31; in the host's window while nobody is in. More than the code was made for means going online again with a new code: the window says so before, and waits a moment after the last press. **Our server counts the seats**, by player key, and says "Ada's world is full." `max_guests` is 4 higher: a friend whose game crashed still has a dead tunnel for some 30 s, and must get back into a full party. The same character joining again closes its older connection, as today |
 | `play.address` | Never a `127.0.0.1` tunnel. The session gets a *target* (own world / address / code) in place of a URL, and every text, log and Reconnect goes by that |
@@ -225,7 +238,7 @@ relayed ones are lost after 30 s, and nobody new gets in; when it is back the ol
 
 | Who | |
 | --- | --- |
-| **Friends in the game** | Host and guest learn each other's internet address and **those of all network connections of the computer** (home network, VPN), however the game travels; the host's go to anybody who has had the code, from the moment they knock. Guests do not learn each other's. *Hide my IP address* keeps back one's own. Name, look, level as in every world |
+| **Friends in the game** | Host and guest learn each other's internet address and **those of all network connections of the computer** (home network, VPN), however the game travels; the host's go to anybody who has had the code, from the moment they knock. Guests do not learn each other's. A host who ticks *Hide my IP address* hides everyone's: nobody learns anybody's. A guest who does keeps back their own, and still learns the host's. Name, look, level as in every world |
 | **The Lilypad server** | Both internet addresses, the game's name and version, codes, who plays with whom, when and how much. Passing on, it sees no content. But whoever *runs* it could pose as host to the guest and as guest to the host, and then read and change everything, passwords included: the code is all the library checks, and the server knows it. With the host key in our login (above) nobody can stand *in between* any more, for everybody who joins with a player key. They can still *be* the other end: see below |
 | **Whoever answers to a code** | Gets what is said to a server there: name, look, the key for that world, and **a password typed with the code** (`code#password`), in the clear for them. A code says nothing about who that is; whoever runs the Lilypad server can answer to any code themselves, posing as your friend's dedicated server. So the game remembers the key of every server that it joined by a code and that did not name its only world, as a world hosted in the game does (`online.servers`; a hosted world that has moved there counts, whatever its name) and asks before it says anything to another one under the same code. The first time there is nothing to compare: use a password for that world only. (Worlds hosted from inside the game have a new code and key each time and need no password) |
 | **Programs on the host's computer** | Find the own door's port but not its secret, and at the guest door they are nobody's guest: refused at both. A program that can read the game's memory or files can do whatever the host can. One that holds all 8 places of the own door can keep the host from reconnecting |
@@ -241,7 +254,7 @@ relayed ones are lost after 30 s, and nobody new gets in; when it is back the ol
   worlds, limits, seats, removal, web pages, the own door's secret, signatures for another host's key, somebody in between, a server that says it can't give out codes, quick stops.
 - **Unit**: `logic/online.rs`, `logic/online_page.rs`, `tunnel.rs`, `host.rs`, `crates/server/src/guests.rs`.
 - **Smoke** (real clients, `examples/lily_server.rs` on 127.0.0.1): `host-online`, `join-code-fails`, `online-unset` on every push; `remove-guest`,
-  `host-quits`, `relayed`, `lily-away`, `lily-hangs`, `full-party`, `host-retry` (can't be saved, a wrong key put right, more friends) and `code-many-worlds` in the full suite. `scripts/smoke.sh --list` says what each covers. Clients hand on the code by
+  `host-quits`, `relayed`, `hide-address`, `hide-rejoin`, `hide-dusk`, `lily-away`, `lily-hangs`, `full-party`, `host-retry` (can't be saved, a wrong key put right, more friends) and `code-many-worlds` in the full suite. `scripts/smoke.sh --list` says what each covers. Clients hand on the code by
   `--host-code-file=` and `--join-code-file=` ([DEVELOPMENT.md](DEVELOPMENT.md#launch-flags)).
 - **Tour**: every page and state, in all runs of `ui-audit`.
 
@@ -256,8 +269,8 @@ joining, and whether macOS asks about the local network (the library looks for t
 
 ## The library
 
-Used at `rev = "763495e687a12f7cbc32eff968d8061d64d0e8d2"` (v0.1.4), the test server at the same. **Never 0.1.0**: there a guest that did not read the answer to its hello kept its
-place until hosting ended. Since 0.1.4 a tunnel no game ever uses ends after 5 minutes, and when the world is full, one unused for a minute makes room. Reviewed at 0.1.0, the differences since then read; sizes and builds were measured with 0.1.0. Look at a new version's changes before changing the revision, and at
+Used at `rev = "c61c6a784b52e1d5a5f39a6f9d58db87bb4e3362"` (v0.1.5), the test server at the same. **Never 0.1.0**: there a guest that did not read the answer to its hello kept its
+place until hosting ended. Since 0.1.4 a tunnel no game ever uses ends after 5 minutes, and when the world is full, one unused for a minute makes room. Since 0.1.5 a host who is relay only hides the guests' addresses too; that needs an online server of 0.1.5 or later, so **update the online server before releasing a game with this**. Reviewed at 0.1.0, the differences since then read; sizes and builds were measured with 0.1.0. Look at a new version's changes before changing the revision, and at
 `PROTOCOL_VERSION`: it is the version Lilypad compares.
 
 | | |

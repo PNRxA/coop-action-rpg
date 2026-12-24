@@ -40,10 +40,10 @@ pub(super) enum FrontScreen {
     Address,
     /// Joining a friend with a code.
     Code,
-    /// Our own world could not be opened.
+    /// Before hosting our own world.
+    Host,
+    /// It could not be opened.
     HostFailed,
-    /// Who can see whose internet address, before the first time.
-    Explain,
     /// Waiting for a server's answer.
     Connecting,
     Creator,
@@ -79,6 +79,8 @@ pub(super) struct FrontState {
     /// The code and the world of the last try, as the page showed them again.
     pub code_left: Option<(String, String)>,
     pub code_page: Option<super::play_menu::CodePage>,
+    /// The code whose host hides everybody's address, as the last try has heard.
+    pub code_hides: Option<String>,
     /// Rigs animated while a front-end screen is up.
     pub rigs: Vec<Gd<AppearanceRig>>,
 }
@@ -246,6 +248,7 @@ pub(super) fn modal_frame(title: &str) -> (Gd<Control>, Gd<VBoxContainer>) {
 impl Game {
     pub(super) fn fe_set(&mut self, screen: FrontScreen, root: Gd<Control>) {
         self.set_ui(root);
+        crate::nodes::speech::end_note();
         self.fe.screen = screen;
         godot_print!("[frontend] screen {screen:?}");
     }
@@ -281,8 +284,8 @@ impl Game {
             FrontScreen::Play => self.show_character_select(),
             FrontScreen::Address
             | FrontScreen::Code
-            | FrontScreen::HostFailed
-            | FrontScreen::Explain => self.play_menu_back(),
+            | FrontScreen::Host
+            | FrontScreen::HostFailed => self.play_menu_back(),
             FrontScreen::NewCharacter => self.fe_new_cancel(),
             FrontScreen::Connecting => self.cancel_join(),
             FrontScreen::Settings => self.settings_back(),

@@ -78,11 +78,11 @@ pub(super) const COMMANDS: &[Command] = &[
     Command::session(
         Spec::new("waitfor", Section::Console, "In a script: waits until something is so")
             .args(&[
-                req("what", Kind::Word(&["clear", "boss", "noboss", "mini", "nomini", "event", "noevent", "alive", "welcome", "friend", "bots", "reach"])),
+                req("what", Kind::Word(&["clear", "boss", "noboss", "mini", "nomini", "event", "noevent", "alive", "welcome", "friend", "bots", "reach", "go"])),
                 opt("seconds", Kind::Num(0.0, 600.0)),
             ])
             .harmless()
-            .more("clear: no enemy stands; boss / noboss: a boss fight runs / doesn't; mini / nomini: the same of a mini-boss near you; event / noevent: a world event runs here / doesn't; alive: you do; welcome: the server answered; friend: another player is in your zone; bots: every local bot is in your zone; reach: the reach check is done. Gives up after 30 s unless told otherwise."),
+            .more("clear: no enemy stands; boss / noboss: a boss fight runs / doesn't; mini / nomini: the same of a mini-boss near you; event / noevent: a world event runs here / doesn't; alive: you do; welcome: the server answered; friend: another player is in your zone; bots: every local bot is in your zone; reach: the reach check is done; go: the file named by `--go=FILE` is there. Gives up after 30 s unless told otherwise."),
         waitfor,
     ),
 ];
@@ -184,6 +184,10 @@ fn waitfor(g: &mut Game, _: &mut Session, a: &Args) -> Out {
         "nomini" => |_, s| s.enc.mini_seen.is_none(),
         "friend" => |_, s| s.remotes.values().any(|r| r.bind().has_state()),
         "bots" => |g, s| g.dev.net.bots_here(s),
+        "go" => |g, _| {
+            let file = g.opts.go.as_deref();
+            file.is_some_and(|f| std::path::Path::new(f).exists())
+        },
         "reach" => |g, _| !g.dev.debug.view.checking_reach(),
         "event" => |_, s| s.coop.wev.running_here(),
         "noevent" => |_, s| !s.coop.wev.running_here(),

@@ -53,13 +53,21 @@ view allows: the full-size ones stay at 100 %, small dialogs (pause, trial bell,
 | Parallax | far layer only | full | full |
 | Ambient effects (biome motes, light flicker) | off | on | on |
 | Rock detail (shading, buried features, back walls, floor accents) | off | on | on |
+| Atmosphere (mist, light shafts, shade between the lamps, drifting shapes, swaying plants) | Off | Reduced | Full |
 
 Changing any one makes the preset *Custom*. All apply live (lights and ambient particles on the
 next frame, the backdrop and rock detail by hiding their layers, particles on the next burst).
 Lights cast no shadows and there are no post effects (bloom, glow) in the game, so there is no
 option for them. Screen shake (0-150 %) stays on the Gameplay tab with the other comfort
 options; presets do not touch it. Costs per preset: [PERFORMANCE.md](PERFORMANCE.md#graphics-presets).
-`--graphics=low|medium|high` sets a preset for one run without saving (perf scenes).
+`--graphics=low|medium|high` sets a preset for one run without saving (perf scenes),
+`--atmosphere=off|reduced|full` the atmosphere alone.
+
+**Atmosphere.** Off: the look without it. Reduced: colours and lamps, no moving mist, dust or insects.
+In effect (`prefs::atmosphere()`) it is Off without lighting and at most Reduced with the calm picture;
+without ambient effects or with the calm picture all of it stands still (`prefs::atmosphere_moves()`).
+Its default is the value the presets have with the lighting in use. In a file from before it, it is that of the preset.
+The same setting is on the Access page.
 
 ## Gameplay (`gameplay`)
 
@@ -70,12 +78,11 @@ first-time hints (see [UI.md](UI.md)).
 
 | Option | Values | Notes |
 | --- | --- | --- |
-| Hide my IP address (`hide_address`) | Off / On | Everything goes through the online server, when hosting and when joining with a code. Slower. A change counts from the next time you host or join: what is online now stays as it is. Not there without an online server. |
 | Hide code (`hide_code`) | Off / On | The code of the world you host is shown as `****-****` everywhere; copying gives it all the same. Also a button in the host's window; here it can be set before there is a code. Not there without an online server. |
 | Online server (`server`) | text | Empty: the one the build was given. `off`: none, then hosting online and joining with a code are not offered. `LILYPAD_SERVER` in the environment comes first. |
 
-In the host's window: friends at most (`seats`, 7, 1 to 31). Not options: `address_explained`, `goods_told`, `servers` (codes of dedicated servers with the servers' keys, to notice another one; the last 50). The rows are on the
-Gameplay page and not in the table of the Access page, for they are not about access. Smoke stages `relayed`, `online-unset`.
+Elsewhere: *Hide my IP address (slower)*, a box on the page *Host online* (`hide_hosting`) and another one on *Join with code* (`hide_joining`), both off; a file with the older `hide_address` on counts for both. In the host's window: friends at most (`seats`, 7, 1 to 31). Not options: `goods_told`, `servers` (codes of dedicated servers with the servers' keys, to notice another one; the last 50). The rows are on the
+Gameplay page and not in the table of the Access page, for they are not about access. Smoke stages `relayed`, `hide-address`, `hide-rejoin`, `online-unset`.
 
 **Developer tools** (`dev.tools`, On / Off, default On): the developer menu (F1) and console (~),
 [DEVTOOLS.md](DEVTOOLS.md). Off: their keys do nothing, the pause menu has no entry for them and
@@ -102,14 +109,14 @@ once). All of it is body text. Seeing has a small scene (you, a foe, spikes) wit
 dimming and the marker, Hearing a caption, Reading a message that stays as long as messages do.
 
 Saved in `access`, but for: text size and UI scale (`video`), status colours, revive, shake, flashes
-and hit-stop (`gameplay`). Options that are on another page too (UI scale on Video; shake, flashes,
-hit-stop on Gameplay; the layouts on Controls) are the same setting shown twice.
+and hit-stop (`gameplay`), atmosphere (`graphics`). Options that are on another page too (UI scale on Video; shake, flashes,
+hit-stop on Gameplay; atmosphere on Graphics; the layouts on Controls) are the same setting shown twice.
 
 ### Quick start
 
 | Preset | Turns on |
 | --- | --- |
-| Easier to see | High contrast, text size Large, blue / orange, outlines (you white, foes orange, hazards magenta), background 50 % darker, the marker |
+| Easier to see | High contrast, text size Large, blue / orange, outlines (you white, foes orange, hazards magenta), background 50 % darker, atmosphere Off (its shade hides people and foes too), the marker |
 | Playing without sound | Captions for all, sounds as signs |
 | Easier to read | Text size Large, plain typeface, messages 200 % |
 | Read to me | Read aloud, messages 200 % |
@@ -133,6 +140,7 @@ what another preset that is on wants too. "Reset page" on Quick start puts back 
 | Status colours | Green / red, Blue / orange | Every good / bad state, the rims of foes winding up or stunned, the lodgings edit ghost and cursor. States always carry a word or shape too (`OK` / `NO`, `DOWN`). |
 | Outline: you, foes, hazards | Off / White / Yellow / Cyan / Magenta / Orange / Green | A line around each. |
 | Dim the background | 0 / 25 / 50 / 75 % | The scenery behind the ground. |
+| Atmosphere | Full / Reduced / Off | As on [Graphics](#graphics-graphics-plus-videolighting). Here because mist and shade cover what one looks for; what moves in it goes with *Calm picture*. |
 | Show where I am | Off / On | An arrow over your character. |
 | **Hearing** | | |
 | Sound captions | Off / Important / All | Up to three lines that say who, what and where from the player (`[Stonehorn: charge, left]`), 3 s times *Messages stay*. Important: bosses, bells, calls, events, low health. All: also ordinary foes' wind-ups, shots from out of sight, hazards, finds, doors, the checks of the trades, and one line when somebody near starts to play an instrument (`[music: a whistle, left]`; again only after 20 s of silence or with another instrument). The same cue counts up (`x2`); a full strip drops the least important. It goes where the HUD leaves room, never in the middle of the view, and over the menus in co-op. Which sounds: `logic/sounds.rs` ([ASSETS.md](ASSETS.md#what-sounds-tell)). |
@@ -174,7 +182,7 @@ but those of the stage `first-launch`.
 
 | Option | Values | Notes |
 | --- | --- | --- |
-| Calm picture (`calm`) | Off / On | Shake, hit-stop and hit flashes 0, no light pops, no ambient motes, lamp flicker, water ripple, drifting fog or title motes, the far backdrop only. Everything that blinks or pulses is steady: low-health edge, charge and status tints, the hurt character (half see-through instead of blinking), aim lines, wards, gust streaks, level-up lines, tethers. Slash arcs, hit stars and deaths are pale. Whatever a blink said is still said: by a tint, a line, a word. |
+| Calm picture (`calm`) | Off / On | Shake, hit-stop and hit flashes 0, no light pops, no ambient motes, lamp flicker, water ripple, drifting fog or title motes, the far backdrop only, atmosphere at most Reduced and still. Everything that blinks or pulses is steady: low-health edge, charge and status tints, the hurt character (half see-through instead of blinking), aim lines, wards, gust streaks, level-up lines, tethers. Slash arcs, hit stars and deaths are pale. Whatever a blink said is still said: by a tint, a line, a word. |
 | Limit flashing (`flash_limit`) | Off / On | Hit flashes, light pops and large bursts ask `logic/flash.rs`: two bursts in any second over the view, what lights up within 50 ms is one. Later ones keep 12 % of their strength (bursts of abilities and foes' blasts 35 %, so that their reach shows; an area that stays comes up to full strength in 0.6 s). |
 | Flashes at 0 %, Screen shake at 0 % | | The same steady marks as the calm picture for all that blinks, and for all that shivers. |
 | Outlines (`outline_me`, `outline_foes`, `outline_hazards`) | Off / six colours | One pixel of colour and a dark one around it (`nodes/outline.rs`, the rim shader); two of colour with high contrast. Foes: also bosses, summons, their shots and blasts, the edge of a beam. Hazards: spikes, thorns, steam vents and their steam. During a wind-up or a stun the red or gold rim takes the outline's place. Other players and townspeople get none. |

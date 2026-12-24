@@ -12,6 +12,7 @@ mod broken;
 mod combat;
 mod companions;
 mod companions_tab;
+mod contrast;
 mod coop;
 mod coop_event;
 mod coop_trade;
@@ -210,6 +211,7 @@ impl Session {
             target: self.online.target.clone()?,
             world: self.world_typed.clone(),
             told: self.online.told,
+            hide: self.online.hide,
         })
     }
 
@@ -286,6 +288,8 @@ pub struct Game {
     dress: Option<dressing::Dressing>,
     /// Group photo, cosmetic unlocks in play (see `game/cosmetics_play.rs`).
     cos: cosmetics_play::CosPlay,
+    /// `--contrast-shots` (see `game/contrast.rs`).
+    contrast: contrast::ContrastTour,
     /// `--ui-tour`: every screen, checked and captured (see `game/ui_tour.rs`).
     tour: Option<ui_tour::UiTour>,
     /// Sound captions of the session (Settings -> Access).
@@ -949,7 +953,8 @@ impl Game {
         }
         let t0 = godot::classes::Time::singleton().get_ticks_usec();
         let ticked = self.tick_safely(&mut s, |g, s| {
-            !quit && (paused || g.tick_session(s, delta as f32))
+            let still = g.contrast_tick(s);
+            !quit && (paused || still || g.tick_session(s, delta as f32))
         });
         let Some(keep) = ticked else {
             return self.session_broke(s);
@@ -1458,7 +1463,7 @@ impl Game {
             let hc = t.get_color("font_color", "DimLabel") == super::theme::HC_DIM;
             let dz = godot::classes::InputMap::singleton().action_get_deadzone("move_left");
             godot_print!(
-                "[options] in effect: max_fps={} ui_scale={:.2} integer={} filter={} vsync={} large_font={} high_contrast={} captions={} reel={:?} deadzone={:.2} vibration={:.2} preset={:?} lighting={:?} particles={:.2} parallax={:?} ambient={} detail={}",
+                "[options] in effect: max_fps={} ui_scale={:.2} integer={} filter={} vsync={} large_font={} high_contrast={} captions={} reel={:?} deadzone={:.2} vibration={:.2} preset={:?} lighting={:?} particles={:.2} parallax={:?} ambient={} detail={} atmosphere={:?} atmosphere_moves={}",
                 godot::classes::Engine::singleton().get_max_fps(),
                 l.ui_scale,
                 all.video.pixel_perfect,
@@ -1475,7 +1480,9 @@ impl Game {
                 p::particles(),
                 p::parallax(),
                 p::ambient(),
-                p::detail()
+                p::detail(),
+                p::atmosphere(),
+                p::atmosphere_moves()
             );
             godot_print!(
                 "[access] in effect: {}",
@@ -1592,9 +1599,10 @@ impl Game {
         let input = self.kit_input(s, input, dt);
         let input = self.quest_input(s, input);
         // Test hook `--wait-for-party=N`: hold still until N players share the zone.
-        let input = match self.opts.wait_for_party {
-            Some(n) if self.opts.bot && s.remotes.len() + 1 < n => MoveInput::default(),
-            _ => input,
+        let input = if self.opts.bot && self.party_missing(s) {
+            MoveInput::default()
+        } else {
+            input
         };
         // Lantern Trials: the lantern's bearer can't attack or dash.
         let input = self.trials_input(s, input);
@@ -1621,7 +1629,7 @@ impl Game {
         self.combat_after_player(s, &out, dt);
         self.ranged_after_player(s, &out, dt);
         self.magic_after_player(s, dt);
-        self.combat_hold_hits_tick(s);
+        self.combat_hold_hits_tick(s, dt);
         // Skill XP from moving/fighting, sprint, auras, toasts (`game/skills.rs`).
         self.skills_after_player(s, &out, dt);
         self.quests_after_player(s, &out);

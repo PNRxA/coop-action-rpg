@@ -33,6 +33,8 @@
 //!                         # that text (logs what it hit, or that nothing matched)
 //! waitfor Bryn joined     # wait until something visible has that in its text (60 s at most,
 //!                         # then an error in the log, and on)
+//! waitfile /tmp/go        # wait until this file is there (four minutes at most, then the same): the
+//!                         # test outside says when to go on
 //! typefile /tmp/code      # type what is in a file (a join code; it is not logged)
 //! wheel -1                # mouse wheel at the cursor (negative = up)
 //! check menu              # run the layout check (`nodes/ui_check.rs`) on what is on screen
@@ -78,6 +80,8 @@ pub enum Step {
     Wheel(i32),
     /// Wait until a visible control has this in its text, at most so many seconds.
     WaitFor(String, f32),
+    /// Wait until this file is there, at most so many seconds.
+    WaitFile(String, f32),
     /// Type what is in a file.
     TypeFile(String),
     /// Run the layout check on the current screen (logs `[ui-check] <name>: ...`).
@@ -87,6 +91,8 @@ pub enum Step {
 
 /// How long `waitfor` waits before it says that it was in vain and the script goes on.
 const WAIT_FOR_SECS: f32 = 60.0;
+/// The same for `waitfile`.
+const WAIT_FILE_SECS: f32 = 240.0;
 
 /// How long a "tap" keeps a key down: long enough for every physics tick and `_process`
 /// reader to see `is_action_just_pressed`.
@@ -129,6 +135,7 @@ pub fn parse(text: &str) -> Result<Vec<Step>, String> {
             "type" => Step::Type(rest.to_owned()),
             "typefile" => Step::TypeFile(rest.to_owned()),
             "waitfor" => Step::WaitFor(rest.to_owned(), WAIT_FOR_SECS),
+            "waitfile" => Step::WaitFile(rest.to_owned(), WAIT_FILE_SECS),
             "layout" => Step::Layout(rest.to_owned()),
             "option" => Step::Option(first()?),
             "shot" => Step::Shot(first()?),
@@ -182,7 +189,7 @@ mod tests {
             "# hi\nwait 1.5\nkey Enter\nkey D 1.2 # hold\ndown Space\nup Space\npad 0\npad 1 0.5\n\
              paddown 9\npadup 9\naxis 0 -1 0.8\naxis 1 1\naxisto 4 1.0\nlayout Left hand (keys)\noption wheel\ntype Hello there\nshot title screen\n\
              focus\nstate a b\nlog hi there\nmouse 10 20\nclick 1 2\nclick 3 4 2\nmousedown\nmouseup\nclickon Play now\nmouseon Play now\n\
-             waitfor Bryn is in\ntypefile /tmp/code\n\
+             waitfor Bryn is in\nwaitfile /tmp/go\ntypefile /tmp/code\n\
              wheel -2\ncheck pause\nquit\n",
         )
         .unwrap();
@@ -216,6 +223,7 @@ mod tests {
                 Step::ClickOn("Play now".into()),
                 Step::MouseOn("Play now".into()),
                 Step::WaitFor("Bryn is in".into(), WAIT_FOR_SECS),
+                Step::WaitFile("/tmp/go".into(), WAIT_FILE_SECS),
                 Step::TypeFile("/tmp/code".into()),
                 Step::Wheel(-2),
                 Step::Check("pause".into()),

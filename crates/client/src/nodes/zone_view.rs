@@ -374,6 +374,16 @@ pub struct SecretWalls {
 }
 
 impl SecretWalls {
+    /// The walls' cells, group by group.
+    pub fn cells(&self) -> Vec<Vec<(i32, i32)>> {
+        self.groups.iter().map(|(_, c, ..)| c.clone()).collect()
+    }
+
+    /// How solid each wall is drawn just now (1: like any rock).
+    pub fn solid(&self) -> impl Iterator<Item = f32> + '_ {
+        self.groups.iter().map(|(.., alpha)| *alpha)
+    }
+
     /// Marks group `index` as found before (a previous visit): it starts translucent.
     pub fn mark_found(&mut self, index: usize) {
         if let Some((layer, _, found, alpha)) = self.groups.get_mut(index) {
@@ -468,7 +478,8 @@ pub struct Backdrop {
     layers: Vec<(Gd<Sprite2D>, f32, f32)>,
     /// Light shafts (god rays): (sprite, x in the 700 px period).
     shafts: Vec<(Gd<Sprite2D>, f32)>,
-    own_shafts: bool,
+    /// The air it is seen through ([`Self::set_haze`]).
+    haze: ([f32; 3], f32, bool),
     size: Vector2,
     /// Settings -> Access -> Dim the background, applied last.
     dim: f32,
@@ -562,7 +573,7 @@ impl Backdrop {
             mode: None,
             layers,
             shafts,
-            own_shafts: false,
+            haze: ([0.0; 3], 0.0, false),
             size,
             dim: 0.0,
         }
@@ -580,6 +591,33 @@ impl Backdrop {
         });
     }
 
+    /// The region's air before the far scenery (`nodes/atmosphere.rs`): tone, amount, and whether its
+    /// own light shafts give way to that air's.
+    pub fn set_haze(&mut self, haze: ([f32; 3], f32, bool)) {
+        if haze == self.haze {
+            return;
+        }
+        self.haze = haze;
+        let (tone, amount, shafts_go) = haze;
+        for (s, scale, _) in self.layers.iter_mut().filter(|(_, scale, _)| *scale < 0.5) {
+            if amount <= 0.0 {
+                s.set_material(&super::lighting::unshaded_material());
+                continue;
+            }
+            let mut m = super::fx::shader_material("res://shaders/atmosphere_far.gdshader");
+            let tone = Vector3::new(tone[0], tone[1], tone[2]);
+            m.set_shader_parameter("tone", &tone.to_variant());
+            // (Nearer things stand in less of it.)
+            let k = if *scale < 0.3 { 1.0 } else { 0.6 };
+            m.set_shader_parameter("amount", &(amount * k).to_variant());
+            s.set_material(&m);
+        }
+        let shown = self.mode != Some(crate::logic::prefs::ParallaxMode::Simple) && !shafts_go;
+        for (s, _) in &mut self.shafts {
+            s.set_visible(shown);
+        }
+    }
+
     /// Mood / quality tint of every layer (see `Lighting::backdrop_tint`).
     pub fn set_tint(&mut self, c: Color) {
         if c != self.tint {
@@ -589,8 +627,7 @@ impl Backdrop {
     }
 
     /// Re-centres on the camera's view centre.
-    /// `breath`: pixels the layers are shifted besides (mock-up, `nodes/atmos.rs`).
-    pub fn follow(&mut self, view_centre: Vector2, breath: f32) {
+    pub fn follow(&mut self, view_centre: Vector2) {
         // Settings -> Graphics -> Parallax: "far layer only" hides the mid and near layers,
         // the fog band and the light shafts.
         let mode = super::prefs::parallax();
@@ -601,15 +638,7 @@ impl Backdrop {
                 s.set_visible(i == 0 || full);
             }
             for (s, _) in &mut self.shafts {
-                s.set_visible(full);
-            }
-        }
-        // (Mock-up: a mood with its own light shafts.)
-        let own = super::atmos::style().own_shafts();
-        if own != self.own_shafts {
-            self.own_shafts = own;
-            for (s, _) in &mut self.shafts {
-                s.set_visible(!own && mode == crate::logic::prefs::ParallaxMode::Full);
+                s.set_visible(full && !self.haze.2);
             }
         }
         // (Not the near layer: it hangs in front of the play, where darker means in the way.)
@@ -632,7 +661,7 @@ impl Backdrop {
             0.0,
         );
         for (s, scale, drift) in &mut self.layers {
-            let off = ((view_centre.x + breath) * *scale + t * *drift)
+            let off = (view_centre.x * *scale + t * *drift)
                 .rem_euclid(self.size.x)
                 .round();
             let r = s.get_region_rect();

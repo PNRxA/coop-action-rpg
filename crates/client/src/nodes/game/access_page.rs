@@ -181,7 +181,6 @@ impl Game {
     pub(super) fn settings_access(&mut self, page: &mut Gd<VBoxContainer>) {
         let now = prefs::get();
         let section = self.settings.access.section;
-        let base = Settings::default();
         let rows: Vec<Row> = if section == Group::Presets {
             PRESETS
                 .iter()
@@ -293,7 +292,11 @@ impl Game {
         for r in rows {
             let preset = PRESETS.iter().find(|p| preset_key(p) == r.key);
             let default = match (preset, access::option(&r.key)) {
-                (None, Some(o)) => format!("Default: {}", (o.value)(&base)),
+                (None, Some(o)) => {
+                    let mut base = now.clone();
+                    access::reset(o, &mut base);
+                    format!("Default: {}", (o.value)(&base))
+                }
                 _ => "Default: Off".to_owned(),
             };
             let key = r.key.clone();

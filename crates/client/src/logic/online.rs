@@ -175,6 +175,9 @@ pub struct Trip {
     /// how a world hosted from inside a game is known. (By their names alone they can't be told
     /// from one that has moved to a server for many.)
     pub told: bool,
+    /// Our internet address is kept from those at the other end of the tunnels, as chosen when this
+    /// game was begun: going there again keeps to it. (By address there is nothing to hide behind.)
+    pub hide: bool,
 }
 
 /// (Without the password.)
@@ -190,6 +193,27 @@ impl Trip {
             target: Target::Address(url),
             world,
             told: false,
+            hide: false,
+        }
+    }
+
+    /// Into the world we host ourselves.
+    pub fn to_our_own(hide: bool) -> Self {
+        Self {
+            target: Target::Own,
+            world: String::new(),
+            told: false,
+            hide,
+        }
+    }
+
+    /// With a friend's code, to the world as typed.
+    pub fn by_code(code: String, world: &str, hide: bool) -> Self {
+        Self {
+            target: Target::Code(code),
+            world: world.trim().to_owned(),
+            told: false,
+            hide,
         }
     }
 }
@@ -337,6 +361,8 @@ pub enum Trouble {
     CodeChanged,
     /// The Lilypad server can't give out a new code.
     ServerTooOld,
+    /// It can't tell guests that we hide everybody's address, so it is not told of our world.
+    CantHide,
     /// Something on this computer. The text is technical: for the log.
     Here(String),
 }
@@ -411,6 +437,11 @@ impl Trouble {
                 format!("{their} computer does not answer. Try again in a moment.")
             }
             Trouble::ServerTooOld => "The online server can't give out a new code yet.".into(),
+            Trouble::CantHide => {
+                "The online server needs an update before it can hide everyone's IP address, so \
+                 nobody new can join."
+                    .into()
+            }
             Trouble::Here(_) => {
                 "Online play has a problem on this computer. Try again, or restart the game.".into()
             }
@@ -430,7 +461,9 @@ pub fn friend_version(theirs: Option<u16>, ours: u16) -> String {
             "Your friend has an older version of the game {}. They need to update theirs.",
             both(t)
         ),
-        _ => "Your friend has another version of the game. Both of you need the same one.".into(),
+        _ => "Your friend has another version of the game. Update the game on both sides to play \
+              together."
+            .into(),
     }
 }
 
@@ -472,6 +505,12 @@ impl Line {
             Line::Retrying(Trouble::Unreachable) => "The online server can't be reached. Trying \
                                                      again... Friends who are in play on."
                 .into(),
+            // (The host can do something about it.)
+            Line::Retrying(t @ Trouble::CantHide) => format!(
+                "{} Trying again... To host now, return to the title and untick \"Hide my IP address\" \
+                 before you host again.",
+                t.text("")
+            ),
             Line::Retrying(t) => {
                 format!("{} Trying again... Friends who are in play on.", t.text(""))
             }
@@ -484,6 +523,9 @@ impl Line {
         match self {
             Line::Starting => None,
             Line::Online => code.map(|c| format!("Friends can join with {c}")),
+            Line::Retrying(Trouble::CantHide) => Some(
+                "Friends can't join: the online server can't hide everyone's IP address yet".into(),
+            ),
             Line::Retrying(_) => Some("New friends can't join at the moment".into()),
             Line::Failed(t) => Some(t.text("")),
         }
@@ -848,6 +890,7 @@ mod tests {
             target: Target::Code("7K3M-QX9D".into()),
             world: "home#hush".into(),
             told: false,
+            hide: false,
         };
         let all = format!("{t:?} {:?} {}", t.target, t.target.log());
         assert!(!all.contains("7K3M") && !all.contains("hush"), "{all}");
@@ -994,6 +1037,7 @@ mod tests {
             HostGone,
             TimedOut,
             ServerTooOld,
+            CantHide,
             Here("os error 5".into()),
         ];
         for t in all {
