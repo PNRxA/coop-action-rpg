@@ -141,6 +141,8 @@ pub struct LaunchOptions {
     pub stay: bool,
     /// Testing: always next to this player while they are in our zone (set down there if need be).
     pub beside: Option<String>,
+    /// Testing: the file `waitfor go` waits for (a test's word that the script may go on).
+    pub go: Option<String>,
     /// Testing: the solo world is this dark.
     pub dusk: Option<u8>,
     /// Testing: after `.1` seconds ask for the world to be this dark, story or not.
@@ -239,6 +241,7 @@ impl LaunchOptions {
                 "--named-luck" => o.named_luck = true,
                 "--stay" => o.stay = true,
                 "--beside" => o.beside = val,
+                "--go" => o.go = val,
                 "--dusk" => o.dusk = val.and_then(|v| v.parse().ok()),
                 "--dusk-ask" => {
                     o.dusk_ask = val.and_then(|v| {

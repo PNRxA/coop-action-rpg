@@ -1779,7 +1779,7 @@ impl Game {
     }
 
     /// Test hook `--wait-for-party=N`: fewer than N players share our zone. The clocks of
-    /// `--hold-hits-after` and `--zone-hop-after` stand still until then.
+    /// `--hold-hits-after`, `--zone-hop-after` and `--pull-levers-after` stand still until then.
     pub(super) fn party_missing(&self, s: &Session) -> bool {
         self.opts
             .wait_for_party

@@ -2112,10 +2112,9 @@ impl Game {
     /// `--zone-hop-after` / `--pull-levers-after` (smoke tests): change zone mid-fight through
     /// the first exit, and pull every lever (shared with the zone like a real pull).
     fn zone_test_hooks(&mut self, s: &mut Session, dt: f32) {
-        if self.party_missing(s)
-            && let Some(t) = &mut s.zone.hop_after
-        {
-            *t += dt;
+        if self.party_missing(s) {
+            let clocks = [&mut s.zone.hop_after, &mut s.zone.levers_after];
+            clocks.into_iter().flatten().for_each(|t| *t += dt);
         }
         if s.zone.hop_after.is_some_and(|t| s.time >= t)
             && s.player.bind().alive()
