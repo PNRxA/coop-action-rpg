@@ -15,6 +15,9 @@ pub struct Level {
     pub solids: Vec<Rect>,
     /// One-way platforms (horizontal runs merged).
     pub platforms: Vec<Rect>,
+    /// Per column of tiles, the top of the lowest one to stand on (none: `NEG_INFINITY`). Below that there is only
+    /// the way out of the zone.
+    pub deepest: Vec<f32>,
     /// Feet position of the zone's default player spawn.
     pub spawn: V2,
 }
@@ -27,6 +30,12 @@ impl Level {
             spawn: z.spawn,
             ..Default::default()
         };
+        lvl.deepest = (0..z.width)
+            .map(|x| {
+                let low = (0..z.height).rev().find(|y| z.standable(x, *y));
+                low.map_or(f32::NEG_INFINITY, |y| y as f32 * TILE)
+            })
+            .collect();
         for y in 0..z.height {
             let mut x = 0;
             while x < z.width {
@@ -127,6 +136,7 @@ mod tests {
         assert_eq!(l.spawn, V2::new(1.5 * TILE, 3.0 * TILE));
         // Row 0 one run, rows 1-2 two singles each, row 3 "##" twice.
         assert_eq!(l.solids.len(), 7);
+        assert_eq!(l.deepest, [48.0; 6]);
         assert!(l.ground_below(V2::new(24.0, 0.0)).is_some());
         assert_eq!(l.platforms, vec![Rect::new(32.0, 48.0, 32.0, 16.0)]);
     }

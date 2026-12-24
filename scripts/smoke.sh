@@ -184,6 +184,7 @@ mini-kept|300||a kept world whose server dies in the middle of a fight with a mi
 named|300|core|named gear solo: every weapon's and armour piece's effect goes off in real fights (blade, hammer, bow, dagger, staff, focuses), the mini-boss that is a source brings its piece, which is in the save and heard of in the compendium after a restart
 dusk|300|core|a darker world alone: strays, Smouldering and Warding elites and their fire, the dark that falls at a boss and the piece it brings, the three dark pieces at work, a fall that costs a weak character nothing
 dusk-coop|240|core|a darker world on a server: only its founder sets it, everyone inside hears, whoever is too weak is told before they are let in, and it is still dark after a restart
+foe-falls|180|core|foes stay in the zone: Stonehorns charging at the open shaft stop at its rim; one that falls in is brought back for both players, by the next authority too, and is no kill
 named-coop|300||named gear between friends: the Night Door's shell reaches a friend and its keeper takes a part of a friend's blow; both see each other's pieces at work and know them from then on
 mini-kill|300||a first win over a mini-boss whose reward is a title, the game killed before, between and after its two saves: a win that counts always has its title, and is paid once
 sounding|300||the Sounding solo: three fixed-seed dives (Pack Hunters, a shaft room, Squalls) from the well to a cleared fathom 6
@@ -210,7 +211,7 @@ lodge-deaf|180||lodgings in a kept world: the owner's client hangs without closi
 lodge-eight|300||lodgings co-op: eight players in one room (five knock at the door, two follow the owner in from the Party window); all seven end on the owner's layout after live edits
 lodge-input|420||lodgings through real input: decorating (palette by keys and the mouse wheel, place, flip, move, store, done) with keys, then a gamepad; nothing covers the room while decorating; a visitor signs the guest book by typing (keyboard) and with a ready-made note (gamepad); the hub door's list with keys, gamepad and mouse, to an owner who is away
 lodge-hostile|240||lodgings co-op: an owner's client sends hostile layouts (thousands of pieces, junk ids and text) and an oversized note: the visitor clamps them, keeps running, and follows the next real edit
-monkey|240|nightly|30 min of random input solo (keys, menus, dialogue, stations): no errors, no stuck player, no bad numbers, the save loads
+monkey|480|nightly|30 min of random input solo (keys, menus, dialogue, stations): no errors, no stuck player, no bad numbers, the save loads
 monkey-coop|300|nightly|four clients of random input in one world for 2.5 min: no errors, no stuck player, no bad numbers, saves load
 perf|1800|perf|release build: perf harness budget scenes (scripts/perf.sh --check budget, 3 runs each) within scripts/perf-budgets.txt
 dev-character|180|core|developer tools: levels, items, kit, unlocks and quests set by commands; a snapshot brings everything back, also after a restart; automatic backup, export / import, test characters; god mode and one-hit kills in a fight; noclip through a wall
@@ -1944,6 +1945,41 @@ stage_dusk-coop() {
   gd --quit-after 1500 -- "${C[@]}" --name=Bravo --bot --route= --profile=dusk-b >"$D/b2.log" 2>&1
   grep -q "\[dusk\] this world is at step 2\|\[dusk\] step 2 now" "$D/b2.log" || fail "the dark was forgotten"
   for l in a b c b2; do no_errors "$D/$l.log" || fail "errors in $l"; done
+}
+
+stage_foe-falls() {
+  start_server
+  # Rootwound Terrace: floor y=368, the shaft down to the Prism Chimney x=1152..1200, its gate open.
+  # A charge ends after 368 px in a skid of up to 57: from these places one of them ends at the rim.
+  local C=(--connect="$URL" --world=falls --zone=rootwound --stay --invulnerable --profile) RUN="open; goto 860 368" x
+  for x in 768 776 784 792 800; do RUN="$RUN; spawn stonehorn 1 normal here $x 368"; done
+  gd --quit-after 200000 -- --solo --stay --invulnerable --zone=rootwound --profile=falls-s --name=Solo \
+    --console="$RUN; wait 6; echo charged" >"$D/solo.log" 2>&1 &
+  local S=$!
+  wait_log "$D/solo.log" "^\[dev\] charged" || fail "the charges did not end"
+  stop_client "$S"
+  [ "$(grep -c "k=stonehorn authority charge" "$D/solo.log")" -ge 3 ] || fail "too few charges"
+  ! grep "\[foe\] .* brought home" "$D/solo.log" || fail "a charging Stonehorn fell out"
+  # One set down in the shaft falls out, and is back at its home, for both.
+  gd --quit-after 200000 -- "${C[@]}=falls-a" --name=Alpha \
+    --console="waitfor friend 60; open; wait 1; spawn stonehorn 1 normal here 1000 368; put 5000 1176 420; wait 5; spawn shellgrub 1 normal here 1000 368; freeze on; put 5001 1176 370; wait 1.5; quit" >"$D/a.log" 2>&1 &
+  local A=$!
+  wait_log "$D/a.log" "zone welcome: zone=rootwound" || fail "Alpha did not get in"
+  gd --quit-after 200000 -- "${C[@]}=falls-b" --name=Bravo >"$D/b.log" 2>&1 &
+  local B=$! E F
+  wait_log "$D/a.log" "\[foe\] e=[0-9]* brought home from .*Outside" || fail "$(apart "Alpha brought nobody back" "$D/a.log=Alpha" "$D/b.log=Bravo")"
+  E=$(grep -o "\[foe\] e=[0-9]* brought" "$D/a.log" | head -1 | grep -o "[0-9]*")
+  wait_count "$D/b.log" "combat-status.* e$E:([0-9]+)/\1:[A-Za-z]+@[0-9]+,368" 1 || fail "Bravo does not see e=$E back on its floor"
+  # Alpha leaves the next one hanging in the shaft (frozen): it falls in Bravo's game, and is brought
+  # back by it.
+  wait_log "$D/b.log" "\[foe\] e=[0-9]* brought home from .*Outside" || fail "the next authority brought nobody back"
+  F=$(grep -o "\[foe\] e=[0-9]* brought" "$D/b.log" | tail -1 | grep -o "[0-9]*")
+  [ "$F" != "$E" ] || fail "e=$E fell out again"
+  wait_count "$D/b.log" "combat-status.* auth=#$(wid "$D/b.log") .* e$F:([0-9]+)/\1:[A-Za-z]+@[0-9]+,368" 1 || fail "e=$F is not back on its floor"
+  stop_client "$B"; wait "$A" 2>/dev/null
+  ! grep "\[combat\] kill e=" "$D/a.log" "$D/b.log" || fail "it counted as a kill"
+  [ "$(cat "$D/a.log" "$D/b.log" | grep -c "\[foe\] .* brought home")" -eq 2 ] || fail "somebody was brought back more than once"
+  for x in solo a b; do no_errors "$D/$x.log" || fail "errors in $x"; done
 }
 
 stage_named-coop() {
