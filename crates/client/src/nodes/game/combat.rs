@@ -973,6 +973,10 @@ impl Game {
                 gates: &gates,
                 span: (TILE, level.pixel_size().x - TILE),
             };
+            let bounds = crate::logic::enemy_ai::keep::Bounds {
+                ground: footing,
+                height: level.pixel_size().y,
+            };
             let hazards = if s.enemies.values().any(|e| e.bind().brain().def.is_rare()) {
                 crate::logic::enemy_ai::rare::spikes(s.zone.zone())
             } else {
@@ -1064,6 +1068,7 @@ impl Game {
                     footing: looks.then_some(footing),
                     hazards: &hazards,
                     water,
+                    bounds: Some(bounds),
                 };
                 // Chill slows everything the enemy does (haste quickens it).
                 let mut e = e.bind_mut();
