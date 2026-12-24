@@ -90,7 +90,7 @@ that).
 | `--party-shots=DIR` | Screenshots of the party HUD, pings, Party window, trade window, travel channel. |
 | `--perf-log` | Session tick times every 5 s. Online sessions also log `[net] traffic` every 10 s. |
 | `--enter-zone-after=40:rootwound` | Bot changes to a zone after N seconds. |
-| `--zone-hop-after=12` | Walk out through the zone's first exit after N seconds (once); with `--wait-for-party` counted from when the party is there, as `--hold-hits-after` is. |
+| `--zone-hop-after=12` | Walk out through the zone's first exit after N seconds (once); with `--wait-for-party` counted from when the party is there, as `--hold-hits-after` and `--pull-levers-after` are. |
 | `--pull-levers-after=5` | Pull every lever in the zone after N seconds (once). |
 | `--kit-bot` | Bot casts its bar, Hearthmend and charged heavies. |
 | `--skill-bot` | Bot buys skill-tree nodes. |
@@ -127,7 +127,8 @@ that).
 | `--notice-log` | Log every message on screen with its game time (`[notice] 40.8 tip \| ...`). |
 | `--monkey=SECS` `--monkey-seed=N` | Soak test: random keys, menus, dialogue and stations through the real input map for SECS of game time, then save and quit; logs `[monkey] BAD ...` for a stuck player or a bad number (`logic/monkey.rs`). |
 | `--stay` `--beside=Alpha` | The player never leaves the zone, by no doorway and no fall; is always next to Alpha while they share it. For stages that need two bots together. |
-| `--wait-for-party=N` | The bot stands still until N players share its zone (boss co-op stages). |
+| `--go=FILE` | The console's `waitfor go` waits until this file is there: a stage tells a client's script when to go on. |
+| `--wait-for-party=N` | The bot stands still, and stays in a talk it began, until N players share its zone (boss co-op stages). |
 | `--soak-hop=SECS` | With `--monkey`: every SECS travel to the next zone of a fixed tour, every other time in a new outfit (`scripts/soak.sh`). |
 | `--perf-harness=NAME` `--perf-warmup=N` `--perf-frames=N` `--perf-out=FILE` `--perf-quit` | Perf harness: per-system timing on, after N warm-up frames record N frames, print `[perf-summary] {json}` ([PERFORMANCE.md](PERFORMANCE.md)). |
 | `--perf-overlay` (or F3 in game) `--perf-soak=SECS` `--perf-shot=FILE` | The debug overlay; `[perf-soak]` memory / node lines every SECS; a screenshot when the harness finishes. |

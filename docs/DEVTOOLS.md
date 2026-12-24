@@ -381,6 +381,6 @@ character gets up, a trial's lantern is set down.
 | `bind [key] [line]` | Runs a line of commands when a key is pressed in play. Keys by Godot name (F5, KP 1, H). `bind <key>` alone removes it, `bind` lists them. | local: only you |
 | `exec <file>` | Runs the commands of a file (one per line, # comments). A path, or a file in the game's user folder. Zone changes finish before the next command. | local: only you |
 | `wait <seconds>` | In a script: waits this many seconds of game time | local: only you |
-| `waitfor <what> [seconds]` | In a script: waits until something is so. clear: no enemy stands; boss / noboss: a boss fight runs / doesn't; mini / nomini: the same of a mini-boss near you; event / noevent: a world event runs here / doesn't; alive: you do; welcome: the server answered; friend: another player is in your zone; bots: every local bot is in your zone; reach: the reach check is done. Gives up after 30 s unless told otherwise. | local: only you |
+| `waitfor <what> [seconds]` | In a script: waits until something is so. clear: no enemy stands; boss / noboss: a boss fight runs / doesn't; mini / nomini: the same of a mini-boss near you; event / noevent: a world event runs here / doesn't; alive: you do; welcome: the server answered; friend: another player is in your zone; bots: every local bot is in your zone; reach: the reach check is done; go: the file named by `--go=FILE` is there. Gives up after 30 s unless told otherwise. | local: only you |
 
 <!-- /commands -->
