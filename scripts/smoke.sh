@@ -1908,7 +1908,8 @@ stage_named-coop() {
   wait_log "$D/a.log" "zone welcome: zone=rootwound" || fail "Alpha did not get in"
   gd --quit-after 200000 -- "${C[@]}" --name=Bravo --beside=Alpha --wear=1706,1716:40 --profile=named-b >"$D/b.log" 2>&1 &
   local B=$!
-  wait_log "$D/b.log" "\[named\] #[0-9]*: Cellar Door" 900 || fail "$(apart "Bravo never saw Alpha's hammer at work")"
+  # (Hammer or boots, whichever of her falls comes first.)
+  wait_log "$D/b.log" "\[named\] #[0-9]*: \(Cellar Door\|Heavy Welcome\)" 900 || fail "$(apart "Bravo never saw Alpha's gear at work")"
   wait_log "$D/a.log" "\[named\] #[0-9]*: Round Trip" 900 || fail "$(apart "Alpha never saw Bravo's axe fly")"
   wait_log "$D/b.log" "\[effect\] me +shielded from" 900 || fail "$(apart "Alpha's shell did not reach Bravo")"
   wait_log "$D/a.log" "\[named\] took [0-9]* for" 900 || fail "$(apart "Alpha took no part of Bravo's blows")"
