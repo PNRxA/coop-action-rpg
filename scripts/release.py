@@ -3,7 +3,9 @@
 
   scripts/release.py version         print the version (Cargo.toml, [workspace.package])
   scripts/release.py check           fail if a place that shows or packages it disagrees
-  scripts/release.py set 0.2.0       raise it everywhere
+  scripts/release.py set 0.2.0       raise it everywhere; what CHANGELOG.md has under "Unreleased"
+                                     becomes the section of that version
+  scripts/release.py changes         print that section; a version without one is not released
 
 In the Build workflow:
   scripts/release.py plan            what this run may publish; refuses what can't be released
@@ -110,6 +112,40 @@ def set_version(new):
         if not n:
             fail(f"found no version to set in {path}")
         (ROOT / path).write_text(text, encoding="utf-8")
+    text = unreleased(new, read("CHANGELOG.md"))
+    (ROOT / "CHANGELOG.md").write_text(text, encoding="utf-8")
+
+
+def unreleased(new, text):
+    """The text of CHANGELOG.md with what is under "Unreleased" as the section of version `new`,
+    unless it has one already or there is nothing to put in it."""
+    if changes(new, text) or not changes("Unreleased", text):
+        return text
+    return re.sub(r"^## Unreleased[ \t]*$", f"## Unreleased\n\n## {new}", text, count=1, flags=re.M)
+
+
+def changes(of=None, text=None):
+    """What CHANGELOG.md says about a version (this one), without its heading; "" if nothing.
+    Comments are left out: they are for whoever writes it, and the macOS block has to be the only one."""
+    text = read("CHANGELOG.md") if text is None else text
+    text = re.sub(r"<!--.*?-->", "", text, flags=re.S)
+    found = re.search(rf"^## {re.escape(of or version())}(?!\S).*\n((?:(?!## ).*\n?)*)", text, re.M)
+    return found[1].strip() if found else ""
+
+
+def warn_unreleased():
+    """After the version is raised, a late line may land under "Unreleased" though it ships now.
+    Not moved by itself: a version set again may be one that is out already."""
+    if changes("Unreleased"):
+        prefix = "::warning::" if os.environ.get("GITHUB_ACTIONS") else "warning: "
+        print(f"{prefix}CHANGELOG.md has lines under 'Unreleased' that the text of {version()} "
+              "won't have. If they are in it, move them there.", file=sys.stderr)
+
+
+def need_changes():
+    if not changes():
+        fail(f"CHANGELOG.md has no section '## {version()}' that says what is new. Write it (on main) "
+             "first: it goes to the top of the release page.")
 
 
 def gh(*args):
@@ -167,6 +203,9 @@ def plan():
         # Drafts are invisible to this job's read-only token; publish() looks again and sees them.
         refuse_existing(tag, releases())
         publish = True
+    if publish:
+        need_changes()
+        warn_unreleased()
     lines = f"version={v}\npublish={str(publish).lower()}\n"
     print(lines, end="")
     if out := os.environ.get("GITHUB_OUTPUT"):
@@ -175,7 +214,12 @@ def plan():
 
 
 def notes():
+    new = changes() or f"(CHANGELOG.md says nothing about {version()} yet.)"
     return f"""\
+## What's new
+
+{new}
+
 ## Which file
 
 | | The game | The server (only for whoever hosts) |
@@ -314,6 +358,7 @@ def is_newest(there):
 
 
 def publish(folder):
+    need_changes()
     files, tag, there = packages(folder), f"v{version()}", releases()
     if by_tag():
         if tag in there:  # made by hand: keep its text, add the files
@@ -345,6 +390,10 @@ def main(args):
         case ["set", new]:
             set_version(new)
             print(f"version {check()} everywhere")
+            warn_unreleased()
+        case ["changes"]:
+            need_changes()
+            print(changes())
         case ["plan"]:
             plan()
         case ["packages", folder]:

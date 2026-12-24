@@ -72,6 +72,7 @@ deploy/           Caddyfile for TLS; Dockerfile and docker-compose.yml are at th
 
 ## Docs
 
+- [CHANGELOG.md](CHANGELOG.md): what is new in each version.
 - [PLAYING.md](docs/PLAYING.md): installing, joining friends, menus, settings and save files.
 - [CONTROLS.md](docs/CONTROLS.md): default keyboard and gamepad bindings, rebinding.
 - [FIRST_HOUR.md](docs/FIRST_HOUR.md): the opening as a new player gets it: what is said when, how it is checked, open decisions.

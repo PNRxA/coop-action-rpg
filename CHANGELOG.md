@@ -1,0 +1,20 @@
+# What's new
+
+<!-- For players: one line for each thing they notice (GitHub breaks a release's text
+where the line breaks), no links to files: this text goes to the top of the release page.
+New things go under "Unreleased"; `scripts/release.py set X.Y.Z` turns that into the section of the new version. -->
+
+## Unreleased
+
+- On Linux, one more guard against the game closing when the online server goes away.
+
+## 0.2.0
+
+- **Darker worlds**: after the story, whoever made a world can let it get darker, in three steps. Foes are stronger there, stray from their homes and come as two new kinds of elite; named gear turns up more often, three pieces of it nowhere else.
+- **Named gear**: 32 pieces that each change how you fight, and five sets. Bosses, rare foes, whole zones, the Trials and the Sounding each keep some.
+- **Shooting with the mouse**: the left button looses at the pointer with bows, arbalests and slings too, not only with focuses.
+- **Hiding your IP address** is now a choice of its own for hosting and for joining, and a host who hides covers everyone.
+- A friend who revives you gets you up where you lay, not at the last shrine.
+- Foes stay in their zone: none falls out of it or walks off through a hole in the floor.
+- On Linux the host's game no longer closes when the online server goes away.
+- 0.1.0 and 0.2.0 can't play together, so everyone has to update. Characters and hosted worlds carry over.
