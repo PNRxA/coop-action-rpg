@@ -1071,9 +1071,10 @@ impl Game {
                 w.root.queue_free();
             }
             let feet = s.player.bind().feet();
-            let near = s.remotes.get(&who).is_some_and(|r| {
-                (r.bind().feet() - feet).length() <= crate::logic::trade::RANGE
-            });
+            let near = s
+                .remotes
+                .get(&who)
+                .is_some_and(|r| (r.bind().feet() - feet).length() <= crate::logic::trade::RANGE);
             if same && (near || s.coop.duel.on()) {
                 self.duel_menu_open(&mut s, who, false);
             } else if same {

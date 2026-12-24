@@ -81,8 +81,7 @@ impl Board {
             DuelMsg::Off { id, why } => {
                 let (a, b) = self.pair(*id)?;
                 self.said.retain(|_, x| x.snap.id != *id);
-                remember(&mut self.told, *id)
-                    .then(|| News::Off(a, b, Why::from_num(*why)))
+                remember(&mut self.told, *id).then(|| News::Off(a, b, Why::from_num(*why)))
             }
             DuelMsg::Met { id, light, .. } => {
                 if let Some(x) = self.said.get_mut(&from)

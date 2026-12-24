@@ -64,7 +64,9 @@ pub struct Asking(pub Option<Request>);
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Came {
     /// Show it. `withdraw`: tell this player that we ask them no longer.
-    Show { withdraw: Option<(PlayerId, u32)> },
+    Show {
+        withdraw: Option<(PlayerId, u32)>,
+    },
     /// We asked each other, and theirs counts: yes at once.
     Yes,
     /// We asked each other, and ours counts: their yes is on its way.

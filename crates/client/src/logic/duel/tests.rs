@@ -201,7 +201,11 @@ fn both_come_to_the_same_end_however_late_the_words_are() {
             assert!(mirrored(e), "seed {seed}: {e:?}");
             assert_eq!(
                 g.s[0].rounds,
-                g.s[1].rounds.iter().map(|o| o.reverse()).collect::<Vec<_>>()
+                g.s[1]
+                    .rounds
+                    .iter()
+                    .map(|o| o.reverse())
+                    .collect::<Vec<_>>()
             );
             let st = g.s[0].d.standing();
             seen[match e[0] {
@@ -465,7 +469,10 @@ fn asking() {
         Came::Show { withdraw: None }
     );
     assert_eq!(b.invited().unwrap().rules, r);
-    assert_eq!(b.came(B, PlayerId(9), 2, r, true, false), Came::No(No::Busy));
+    assert_eq!(
+        b.came(B, PlayerId(9), 2, r, true, false),
+        Came::No(No::Busy)
+    );
     assert!(!b.withdrawn(A, 7));
     assert!(b.withdrawn(A, 1));
     assert_eq!(b.came(B, A, 3, r, false, false), Came::No(No::Off));

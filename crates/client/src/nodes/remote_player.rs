@@ -353,23 +353,21 @@ impl RemotePlayer {
         let downed = s.anim == AnimState::Downed;
         if let Some(fill) = &mut self.bar_fill {
             fill.set_scale(Vector2::new(frac.max(0.001), 1.0));
-            fill.set_color(
-                if self.duel.is_some() {
-                    super::duel_hud::COL_LIGHT
-                } else if super::prefs::colorblind() && !(0.25..=0.5).contains(&frac) {
-                    if frac > 0.5 {
-                        super::theme::good()
-                    } else {
-                        super::theme::bad()
-                    }
-                } else if frac > 0.5 {
-                    super::theme::COL_HP_OK
-                } else if frac > 0.25 {
-                    super::theme::COL_HP_LOW
+            fill.set_color(if self.duel.is_some() {
+                super::duel_hud::COL_LIGHT
+            } else if super::prefs::colorblind() && !(0.25..=0.5).contains(&frac) {
+                if frac > 0.5 {
+                    super::theme::good()
                 } else {
-                    super::theme::COL_HP_CRIT
-                },
-            );
+                    super::theme::bad()
+                }
+            } else if frac > 0.5 {
+                super::theme::COL_HP_OK
+            } else if frac > 0.25 {
+                super::theme::COL_HP_LOW
+            } else {
+                super::theme::COL_HP_CRIT
+            });
         }
         let text = if downed && self.being_revived {
             format!("{} (reviving)", self.player_name)

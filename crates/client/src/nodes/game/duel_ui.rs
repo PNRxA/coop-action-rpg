@@ -4,9 +4,7 @@
 use coop_protocol::{DuelRules, PlayerId};
 use godot::classes::control::{FocusMode, LayoutPreset, MouseFilter, SizeFlags};
 use godot::classes::text_server::AutowrapMode;
-use godot::classes::{
-    Button, Control, HBoxContainer, Input, Label, PanelContainer, VBoxContainer,
-};
+use godot::classes::{Button, Control, HBoxContainer, Input, Label, PanelContainer, VBoxContainer};
 use godot::global::HorizontalAlignment;
 use godot::prelude::*;
 
@@ -170,7 +168,11 @@ impl Game {
             col.add_child(&wrapped(about(r), theme::dim()));
         }
         let hint = if rules {
-            hint_line(&[("leftright", "change"), ("confirm", "pick"), ("back", "back")])
+            hint_line(&[
+                ("leftright", "change"),
+                ("confirm", "pick"),
+                ("back", "back"),
+            ])
         } else {
             hint_line(&[("confirm", "pick"), ("back", "leave")])
         };
@@ -266,7 +268,12 @@ impl Game {
                 speech::value(b, now);
             }
         }
-        let note = m.root.find_children_ex("*").type_("Label").owned(false).done();
+        let note = m
+            .root
+            .find_children_ex("*")
+            .type_("Label")
+            .owned(false)
+            .done();
         for l in note.iter_shared() {
             if let Ok(mut l) = l.try_cast::<Label>()
                 && l.get_text().to_string().ends_with("gains anything.")
@@ -343,6 +350,17 @@ impl Game {
     /// Like a trade's: it waits while we are busy, and takes keys only once we stand still with
     /// nothing pressed.
     pub(super) fn duel_card_tick(&mut self, s: &mut Session, dt: f32) {
+        // (First of all: the press that answers is itself one that ends the standing still.)
+        if s.coop.duel.captures_input() && s.coop.duel.menu.is_none() {
+            let ok = just("ui_accept");
+            if (hands::back() || hands::just_pressed("dash")) && !ok {
+                self.duel_answer(s, false);
+                return;
+            } else if hands::just_pressed("jump") || ok {
+                self.duel_answer(s, true);
+                return;
+            }
+        }
         let hidden = self.duel_busy(s);
         let i = Input::singleton();
         let pressed = [
@@ -371,14 +389,6 @@ impl Game {
         if hidden != ui.hidden || armed != ui.armed || std::mem::take(&mut ui.dirty) {
             (ui.hidden, ui.armed) = (hidden, armed);
             self.duel_card(s);
-        }
-        if s.coop.duel.captures_input() && s.coop.duel.menu.is_none() {
-            let ok = just("ui_accept");
-            if (hands::back() || hands::just_pressed("dash")) && !ok {
-                self.duel_answer(s, false);
-            } else if hands::just_pressed("jump") || ok {
-                self.duel_answer(s, true);
-            }
         }
     }
 
@@ -562,7 +572,8 @@ impl Game {
             2 => {
                 s.coop.duel.with = name.into();
                 let rules = duel::default_rules();
-                s.coop.duel
+                s.coop
+                    .duel
                     .asking
                     .came(PlayerId(1), WHO, 7, rules, true, false);
                 s.coop.duel.dirty = true;

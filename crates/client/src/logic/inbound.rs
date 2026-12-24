@@ -17,10 +17,11 @@ use std::collections::BTreeMap;
 
 use coop_protocol::store::{MAX_GOODS_ITEMS, MAX_ITEM_BYTES, MAX_STORE_NOTE};
 use coop_protocol::{
-    ChestLine, DUEL_MAX_ROUNDS, DuelMsg, EnemyAi, EntityState, GameEvent, Goods, Held, LODGING_MAX_NOTE, LODGING_MAX_SHOWN,
-    LODGING_MAX_TEXT, LODGING_MAX_TROPHIES, LodgingLayout, LodgingMsg, MAX_NAME_LEN, MAX_WORLD_LEN,
-    MAX_ZONE_LEN, MUSIC_MAX_NOTES, MUSIC_MAX_TUNE, MarketSale, MusicMsg, PartyMember, PlayerId,
-    PlayerInfo, PlayerProfile, PlayerState, ServerMsg, TradeStep, ZoneMemo,
+    ChestLine, DUEL_MAX_ROUNDS, DuelMsg, EnemyAi, EntityState, GameEvent, Goods, Held,
+    LODGING_MAX_NOTE, LODGING_MAX_SHOWN, LODGING_MAX_TEXT, LODGING_MAX_TROPHIES, LodgingLayout,
+    LodgingMsg, MAX_NAME_LEN, MAX_WORLD_LEN, MAX_ZONE_LEN, MUSIC_MAX_NOTES, MUSIC_MAX_TUNE,
+    MarketSale, MusicMsg, PartyMember, PlayerId, PlayerInfo, PlayerProfile, PlayerState, ServerMsg,
+    TradeStep, ZoneMemo,
 };
 
 use super::duel;

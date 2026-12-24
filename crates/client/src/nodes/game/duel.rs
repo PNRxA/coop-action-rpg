@@ -173,10 +173,13 @@ impl Session {
     /// In a duel: what our blows can meet, in place of foes. `None`: no duel.
     pub(super) fn duel_bodies(&self) -> Option<Vec<(EntityId, Rect)>> {
         self.coop.duel.live.as_ref()?;
-        let body = |r: &Gd<RemotePlayer>| {
-            Rect::from_feet(r.bind().feet(), HURTBOX.x, HURTBOX.y)
-        };
-        Some(self.opponent().map(|r| (OPPONENT, body(r))).into_iter().collect())
+        let body = |r: &Gd<RemotePlayer>| Rect::from_feet(r.bind().feet(), HURTBOX.x, HURTBOX.y);
+        Some(
+            self.opponent()
+                .map(|r| (OPPONENT, body(r)))
+                .into_iter()
+                .collect(),
+        )
     }
 
     /// How the opponent moves, for shots that lead them.
@@ -271,10 +274,12 @@ impl Game {
             Some("Not while you are down")
         } else if is_run_zone(zone) {
             Some("No duels in a trial or the Sounding")
-        } else if s.enc.boss_active || s.enemies.values().any(|e| {
-            let e = e.bind();
-            e.is_boss() && e.alive()
-        }) {
+        } else if s.enc.boss_active
+            || s.enemies.values().any(|e| {
+                let e = e.bind();
+                e.is_boss() && e.alive()
+            })
+        {
             Some("Not under the eyes of a boss")
         } else if s.trade_wait().is_some() {
             Some("After the fight")
@@ -285,10 +290,7 @@ impl Game {
         } else if s.enemies.values().any(|e| {
             let e = e.bind();
             let b = e.brain();
-            e.alive()
-                && b.draws_aim()
-                && b.touchable()
-                && (e.feet() - feet).length() < FOE_NEAR
+            e.alive() && b.draws_aim() && b.touchable() && (e.feet() - feet).length() < FOE_NEAR
         }) {
             Some("Too close to a foe")
         } else {
@@ -411,7 +413,8 @@ impl Game {
             DuelMsg::Ask { id, rules } => self.duel_asked(s, from, id, rules),
             DuelMsg::Accept { id, ring } => {
                 let r = s.coop.duel.asking.answered(from, id);
-                let Some(r) = r.filter(|_| ring::sane(&ring) && s.remotes.contains_key(&from)) else {
+                let Some(r) = r.filter(|_| ring::sane(&ring) && s.remotes.contains_key(&from))
+                else {
                     // (Withdrawn while the yes was on its way.)
                     let why = Why::Stale.num();
                     send(s, None, DuelMsg::Off { id, why });
@@ -456,7 +459,14 @@ impl Game {
                     d.heard();
                 }
                 if ours && let Some(kind) = Kind::from_num(kind) {
-                    self.duel_blow(s, seq, kind, weight, V2::from_arr(at), f32::from(knock) / 100.0);
+                    self.duel_blow(
+                        s,
+                        seq,
+                        kind,
+                        weight,
+                        V2::from_arr(at),
+                        f32::from(knock) / 100.0,
+                    );
                 }
             }
             msg => self.duel_heard(s, from, msg),
@@ -784,7 +794,7 @@ impl Game {
             End::Won if st.over.is_none() => format!("{name} gave up: the duel is yours"),
             End::Lost if st.over.is_none() => format!("You gave up: the duel is {name}'s"),
             End::Won => format!("You beat {name} {score}"),
-            End::Lost => format!("{name} beat you {score}"),
+            End::Lost => format!("{name} beat you {}-{}", st.theirs, st.mine),
             End::Drawn => format!("You and {name} are even, {score}"),
             End::Off(why) => format!("The duel is off: {}. Nobody won", why.text()),
         };
@@ -847,6 +857,22 @@ impl Game {
         s.coop.duel.close_menu();
         s.coop.duel.board.clear();
         (s.coop.duel.tail, s.coop.duel.shout) = (None, None);
+    }
+
+    /// We fell into a shaft that leads out of the zone. In a duel we are set down at our place again,
+    /// without the round. False: no duel.
+    pub(super) fn duel_fell(&mut self, s: &mut Session) -> bool {
+        let place = s.coop.duel.place;
+        let Some(d) = s.coop.duel.live.as_mut() else {
+            return false;
+        };
+        godot_print!("[duel] fell out of the ring");
+        // (From a little above: the ring may rise there.)
+        let at = V2::new(place, d.ring.y - 40.0);
+        let evs = d.fell();
+        s.player.bind_mut().teleport(at);
+        self.duel_happens(s, evs, true);
+        true
     }
 
     pub(super) fn duel_give_up(&mut self, s: &mut Session, why: &str) {
@@ -1040,7 +1066,15 @@ impl Game {
     }
 
     /// Their blow arrives: what becomes of it is ours to say.
-    fn duel_blow(&mut self, s: &mut Session, seq: u32, kind: Kind, weight: u16, from: V2, knock: f32) {
+    fn duel_blow(
+        &mut self,
+        s: &mut Session,
+        seq: u32,
+        kind: Kind,
+        weight: u16,
+        from: V2,
+        knock: f32,
+    ) {
         let (stance, feet) = {
             let p = s.player.bind();
             let c = p.controller();
@@ -1056,7 +1090,12 @@ impl Game {
             };
             (stance, p.feet())
         };
-        let safe = s.coop.duel.live.as_ref().map_or(0.0, |d| duel::safe_secs(d.rules));
+        let safe = s
+            .coop
+            .duel
+            .live
+            .as_ref()
+            .map_or(0.0, |d| duel::safe_secs(d.rules));
         let window = s.combat.tuning.combat.parry_window * s.timing();
         let how = duel::judge(&stance, kind, from.x, window, safe);
         let d = s.coop.duel.live.as_mut().expect("a duel");
@@ -1099,9 +1138,7 @@ impl Game {
             How::Taken if !kind.small() => {
                 s.coop.duel.since_hurt = 0.0;
                 self.kit_break_mend(s, "a duel");
-                s.player
-                    .bind_mut()
-                    .duel_hurt(from.x, knock, safe);
+                s.player.bind_mut().duel_hurt(from.x, knock, safe);
                 let (stop, shake) = (s.combat.tuning.hitstop.hurt, s.combat.tuning.shake.hurt);
                 self.combat_shot_stop(s, stop);
                 s.combat.camera.bind_mut().add_trauma(shake * 0.7);
@@ -1124,7 +1161,8 @@ impl Game {
             // The arm feels it.
             let mut p = s.player.bind_mut();
             let back = -f32::from(p.facing());
-            p.controller_mut().impulse(V2::new(back * 170.0, -30.0), 0.12);
+            p.controller_mut()
+                .impulse(V2::new(back * 170.0, -30.0), 0.12);
         }
     }
 
@@ -1294,24 +1332,24 @@ impl Game {
             return;
         }
         let time = s.time;
+        let floor = |r: &DuelRing, x: f32| {
+            let near = |y: f32| (y - r.y).abs() <= 3.0 * crate::logic::level::TILE;
+            let ground = s.level.solids.iter().chain(&s.level.platforms);
+            ground
+                .filter(|b| b.pos.x <= x && x < b.pos.x + b.size.x && near(b.pos.y))
+                .map(|b| b.pos.y)
+                // (The top of what stands there, not what it stands on.)
+                .min_by(f32::total_cmp)
+                .unwrap_or(r.y)
+        };
         for (_, d) in ui.board.all() {
             let r = d.ring;
             if !ring::sane(&r) {
                 continue;
             }
-            let floor = |x: f32| {
-                let near = |y: f32| (y - r.y).abs() <= 3.0 * crate::logic::level::TILE;
-                let solid = s.level.solids.iter().chain(&s.level.platforms);
-                solid
-                    .filter(|b| b.pos.x <= x && x < b.pos.x + b.size.x && near(b.pos.y))
-                    .map(|b| b.pos.y)
-                    // (The top of what stands there, not what it stands on.)
-                    .min_by(f32::total_cmp)
-                    .unwrap_or(r.y)
-            };
             let put = |key, x: f32, left, frame| Loose {
                 key,
-                at: V2::new(x, floor(x)),
+                at: V2::new(x, floor(&r, x)),
                 left,
                 age: time,
                 frame,
@@ -1331,7 +1369,7 @@ impl Game {
         {
             out.push(Loose {
                 key: "duel_place",
-                at: V2::new(ui.place, d.ring.y),
+                at: V2::new(ui.place, floor(&d.ring, ui.place)),
                 left: false,
                 age: time,
                 frame: None,

@@ -541,7 +541,7 @@ impl Hud {
         }
         // (Pale lilac for a duel's light: the red of the bar turned round.)
         self.hp_bar.set_self_modulate(if d.duel.is_some() {
-            Color::from_rgb(0.95, 1.9, 4.2)
+            Color::from_rgb(0.95, 1.8, 3.4)
         } else {
             Color::WHITE
         });

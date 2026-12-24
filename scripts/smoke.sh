@@ -5416,7 +5416,7 @@ stage_duel-styles() {
     # What the one who was struck said is what the other heard.
     [ "$(grep -oE "their blow seq=[0-9]+ .*: (Taken|Dodged|Deflected) cost=[0-9]+ light=[0-9]+" "$D/$n-b.log" | sed 's/their blow \(seq=[0-9]*\) .*: /\1 /')" = \
       "$(grep -oE "our blow seq=[0-9]+: (Taken|Dodged|Deflected) cost=[0-9]+ light=[0-9]+" "$D/$n-a.log" | sed 's/our blow \(seq=[0-9]*\): /\1 /')" ] || fail "$n: the two don't agree on the blows"
-    echo "   $n: $(grep -o "over: .*" "$D/$n-a.log"), $(grep -c "their blow" "$D/$n-b.log") blows by Alpha, $(grep -c "their blow" "$D/$n-a.log") by Bravo"
+    echo "   $n: $(grep -o "\[duel\] over: .*" "$D/$n-a.log"), $(grep -c "their blow" "$D/$n-b.log") blows by Alpha, $(grep -c "their blow" "$D/$n-a.log") by Bravo"
   done
   grep -q "their blow seq=.* shot: Taken" "$D/bow-b.log" || fail "no arrow hit"
   grep -q "their blow seq=.* shot: Deflected" "$D/bow-b.log" || fail "no arrow was deflected"
@@ -5512,8 +5512,8 @@ stage_duel-leaves() {
   A=$!
   wait_log "$D/kill-b2.log" "\[duel\] before: " 600 || fail "Bravo did not come back"
   stop_client "$A"; stop_client "$B"
-  [ "$(grep -o "before: .*" "$D/kill-b.log" | grep -o "hp=.*glow=[0-9.]* \|potions=.*" | tr -d '\n')" = \
-    "$(grep -o "before: .*" "$D/kill-b2.log" | head -1 | grep -o "hp=.*glow=[0-9.]* \|potions=.*" | tr -d '\n')" ] ||
+  # (But for the XP: what the last seconds before any crash taught is not on disk yet.)
+  [ "$(grep -o "before: .*" "$D/kill-b.log" | sed 's/ xp=.*//')" = "$(grep -o "before: .*" "$D/kill-b2.log" | head -1 | sed 's/ xp=.*//')" ] ||
     fail "the killed one's character changed: $(grep -o "before: .*" "$D/kill-b.log") / $(grep -o "before: .*" "$D/kill-b2.log" | head -1)"
   # Frozen, then the server gone.
   pair ice ask accept,meek
@@ -5567,11 +5567,12 @@ stage_duel-authority() {
 
 stage_duel-input() {
   start_server
-  local L="$D/keys.log" A B
-  gd --quit-after 30000 -- --connect="$URL" --world=di --zone=hub --name=Pat --speech-log --input-script="$ROOT/scripts/input/duel_keys.txt" --profile=di-a >"$L" 2>&1 &
+  # (Between the still and the camp-fire: nothing else there wants Up.)
+  local L="$D/keys.log" A B AT=("--console=waitfor welcome; goto 1000 400")
+  gd --quit-after 30000 -- --connect="$URL" --world=di --zone=hub --name=Pat "${AT[@]}" --speech-log --input-script="$ROOT/scripts/input/duel_keys.txt" --profile=di-a >"$L" 2>&1 &
   A=$!
   wait_log "$L" "zone welcome: zone=hub" || fail "Pat did not get in"
-  duel_client "$D/b.log" Bravo di accept,meek
+  duel_client "$D/b.log" Bravo di accept,meek "${AT[@]}"
   B=$!
   wait_log "$L" "\[input\] done" 600 || fail "the keyboard's script did not finish"
   wait "$A"
@@ -5582,16 +5583,16 @@ stage_duel-input() {
   grep -q "\[duel\] rules: first to 5 hits" "$L" || fail "the goal did not change"
   grep -q "\[duel\] asking Bravo#[0-9]*: first to 5 hits, best of 3, even footing" "$L" || fail "not asked by the rules as they were left: $(grep "\[duel\] asking" "$L")"
   grep -q "No rummaging in a duel\|No tonics in a duel" "$L" || fail "the bag or a tonic was to be had in a duel"
-  ! grep -q "menu opened" "$L" || fail "the bag opened in a duel"
+  ! grep -q "\[ui\] menu opened" "$L" || fail "the bag opened in a duel"
   grep -q "\[duel\] over: Lost" "$L" || fail "giving up in the pause menu did not lose it"
   grep -q "\[speech\] .*Even footing" "$L" || fail "the rules were not read aloud"
   ! grep "unnamed focusable control" "$L" || fail "a control without a name"
   no_errors "$L" || fail "errors in Pat's keyboard run"
   L="$D/pad.log"
-  gd --quit-after 30000 -- --connect="$URL" --world=di --zone=hub --name=Pat --input-script="$ROOT/scripts/input/duel_pad.txt" --profile=di-a >"$L" 2>&1 &
+  gd --quit-after 30000 -- --connect="$URL" --world=di --zone=hub --name=Pat "${AT[@]}" --input-script="$ROOT/scripts/input/duel_pad.txt" --profile=di-a >"$L" 2>&1 &
   A=$!
   wait_log "$L" "zone welcome: zone=hub" || fail "Pat did not get in again"
-  duel_client "$D/b2.log" Bravo di ask,hits,one,meek
+  duel_client "$D/b2.log" Bravo di ask,hits,one,meek "${AT[@]}"
   B=$!
   wait_log "$L" "\[input\] done" 600 || fail "the gamepad's script did not finish"
   wait "$A"

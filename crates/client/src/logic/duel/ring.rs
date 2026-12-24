@@ -35,9 +35,7 @@ pub fn find(z: &ZoneDef, a: V2, b: V2) -> Result<DuelRing, &'static str> {
                 ObjKind::Updraft { .. } => (2, 1),
                 _ => return None,
             };
-            Some((0..w).flat_map(move |dx| {
-                (0..h).map(move |dy| (o.cell.0 + dx, o.cell.1 - dy))
-            }))
+            Some((0..w).flat_map(move |dx| (0..h).map(move |dy| (o.cell.0 + dx, o.cell.1 - dy))))
         })
         .flatten()
         .collect();
@@ -198,7 +196,10 @@ mod tests {
         ]);
         let not = |a, b| find(&z, a, b).unwrap_err();
         assert!(not(at(2, 7), at(4, 7)).contains("Not enough"));
-        assert!(not(at(15, 7), at(10, 7)).contains("firm") || not(at(15, 7), at(10, 7)).contains("same"));
+        assert!(
+            not(at(15, 7), at(10, 7)).contains("firm")
+                || not(at(15, 7), at(10, 7)).contains("same")
+        );
         assert!(not(at(17, 5), at(10, 7)).contains("same floor"));
     }
 
@@ -239,6 +240,9 @@ mod tests {
         // (The rest is roofs and ledges.)
         assert!(yes > 100, "{yes} of {all}");
         let w = z.waypoint().unwrap().feet();
-        assert!(find(&z, w, w + V2::new(24.0, 0.0)).is_ok(), "at the waypoint");
+        assert!(
+            find(&z, w, w + V2::new(24.0, 0.0)).is_ok(),
+            "at the waypoint"
+        );
     }
 }

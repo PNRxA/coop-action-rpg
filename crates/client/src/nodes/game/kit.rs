@@ -454,7 +454,11 @@ impl Game {
             attack: p.attack,
             max_hp: p.max_hp,
             defence: p.defence,
-            dash_pct: if even { 0 } else { stats.get(Stat::DashCooldown) },
+            dash_pct: if even {
+                0
+            } else {
+                stats.get(Stat::DashCooldown)
+            },
         };
         s.kit
             .kindle

@@ -5,8 +5,7 @@ The light of a duel is pale lilac here as on the HUD: it is nobody's health."""
 from __future__ import annotations
 
 import artkit as kit
-from artkit import BONE, GOLD, INK, WOOD
-from redraw import fx_kit as fx
+from artkit import GOLD, INK, WOOD
 from redraw.fx_ability_kit import curve, entry, stroke
 
 LILAC = kit.ramp("251c46", "4a3c78", "7c69b0", "ae9ad6", "d8c8ee", "f8f0ff")
@@ -51,15 +50,16 @@ def post(s, f):
 
 
 CHALK = (
-    ["................", ".55555.44444455.", "..44.....5554...", "................"],
-    ["................", "555544.....55555", "..54444..4554...", "................"],
-    ["................", "..5555555.4444..", "....45..55544...", "................"],
-    ["................", "5544..55555..455", "....4554...444..", "................"],
+    ["..55555555......", ".5555555555..555", "1111..1111..1111", "....1111........"],
+    ["55......55555555", "5555..5555555555", "1111..11111..111", "................"],
+    ["....5555....5555", "..555555555.5555", "..1111111...1111", ".......1111....."],
+    ["5555555....5555.", "55555555..555555", "11..1111..1111..", "................"],
 )
 
 
 def chalk(s, f):
-    s.stamp(CHALK[f], 0, 0, {"4": fx.a(BONE[3], fx.SMEAR), "5": BONE[4]})
+    """Two pixels of chalk with a shade under them, so the line stands out on bright moss and on black stone."""
+    s.stamp(CHALK[f], 0, 0, {"1": kit.STONE[1], "5": LILAC[5]})
 
 
 def place(s, f):
@@ -88,7 +88,7 @@ def dodge(s, f):
 VFX = {
     "duel_post": entry((24, 48), (10, 46), 4, 5, True,
                        "stands at each end of a duel's ring; anchor = its foot; mirrored on the right", post),
-    "duel_chalk": entry((16, 4), (8, 0), 4, 1, True, "one tile of the line between the posts: a frame is a variant", chalk),
+    "duel_chalk": entry((16, 4), (8, 1), 4, 1, True, "one tile of the line between the posts: a frame is a variant", chalk),
     "duel_place": entry((32, 40), (16, 33), 4, 6, True, "where a fighter is asked to stand", place),
     "duel_dodge": entry((32, 32), (16, 16), 4, 14, False, "a blow that met nobody", dodge),
 }

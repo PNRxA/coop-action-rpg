@@ -457,10 +457,7 @@ impl Game {
                 if gives_way(phase, s.coop.trade.age) {
                     self.trade_cancel(s);
                 }
-                if s.coop.trade.is_live() && !ours
-                    || s.coop.duel.on()
-                    || !prefs::trade_requests()
-                {
+                if s.coop.trade.is_live() && !ours || s.coop.duel.on() || !prefs::trade_requests() {
                     send_step(s, from, TradeStep::Decline);
                     return;
                 }

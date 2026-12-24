@@ -125,7 +125,12 @@ fn rules() -> coop_protocol::DuelRules {
 
 impl Game {
     /// The bot's hands while it is in a duel.
-    pub(super) fn duel_bot_input(&mut self, s: &mut Session, input: MoveInput, dt: f32) -> MoveInput {
+    pub(super) fn duel_bot_input(
+        &mut self,
+        s: &mut Session,
+        input: MoveInput,
+        dt: f32,
+    ) -> MoveInput {
         if !s.coop.duel.test.on() || !s.coop.duel.on() {
             return input;
         }

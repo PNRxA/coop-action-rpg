@@ -27,10 +27,10 @@ use std::time::{Duration, Instant};
 
 use coop_protocol::secure::{HostProof, Role, Transcript};
 use coop_protocol::{
-    Appearance, ClientMsg, DuelMsg, DuskRefusal, EnemyAi, EntityId, EntityState, GameEvent, LodgingLayout,
-    MarketSale, PartyMember, Place, PlayerId, PlayerInfo, PublicId, RejectReason, ServerMsg,
-    StoreInfo, StoreReq, StoreState, Welcome, WorldPage, ZoneMemo, ZoneWelcome, is_run_zone,
-    normalize_zone,
+    Appearance, ClientMsg, DuelMsg, DuskRefusal, EnemyAi, EntityId, EntityState, GameEvent,
+    LodgingLayout, MarketSale, PartyMember, Place, PlayerId, PlayerInfo, PublicId, RejectReason,
+    ServerMsg, StoreInfo, StoreReq, StoreState, Welcome, WorldPage, ZoneMemo, ZoneWelcome,
+    is_run_zone, normalize_zone,
 };
 use tokio_tungstenite::tungstenite::Bytes;
 use tracing::{debug, info, warn};

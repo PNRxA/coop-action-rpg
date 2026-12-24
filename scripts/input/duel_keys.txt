@@ -1,6 +1,7 @@
 # Smoke stage "duel-input": Pat asks Bravo (--duel-test=accept,meek) to a duel by the keyboard, changes the
 # rules, fights a round and gives the second one up in the pause menu.
-waitfor Up: Bravo
+waitfor Bravo (Combat
+wait 2
 key W
 waitfor Friendly duel
 focus

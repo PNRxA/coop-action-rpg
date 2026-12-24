@@ -330,14 +330,8 @@ impl Fighter {
                     while a.f.due() {
                         if a.f.rect().intersects(&foe) {
                             let (draw, fl) = (a.share % 10.0, a.share >= 10.0);
-                            let share = ranged::damage_pct(
-                                d,
-                                draw,
-                                fl,
-                                1.0,
-                                a.f.travelled,
-                                a.f.bounces,
-                            );
+                            let share =
+                                ranged::damage_pct(d, draw, fl, 1.0, a.f.travelled, a.f.bounces);
                             blows.push((a.kind, share as f32 / 100.0, a.f.pos.x - a.f.vel.x));
                             return false;
                         }
@@ -363,7 +357,8 @@ impl Fighter {
                     _ => wisp.is_some(),
                 };
                 let t = magic::Trigger {
-                    pressed: input.attack_pressed || (button && !was.attack_held && !was.attack_pressed),
+                    pressed: input.attack_pressed
+                        || (button && !was.attack_held && !was.attack_pressed),
                     held: button,
                     rapid: false,
                     free,
@@ -424,9 +419,7 @@ impl Fighter {
                             blows.push((Kind::Burst, share * (0.6 + 0.2 * n as f32), self.pos.x));
                         }
                         _ => {
-                            let under = lit
-                                .iter()
-                                .find(|s| (s.pos.x - foe.center().x).abs() < r);
+                            let under = lit.iter().find(|s| (s.pos.x - foe.center().x).abs() < r);
                             if let Some(s) = under {
                                 blows.push((Kind::Burst, share, s.pos.x));
                             }
@@ -728,7 +721,9 @@ fn play_all() -> (Vec<Row>, f32, f32, [u32; 3]) {
 #[test]
 fn all_classes_come_out_about_even() {
     let (rows, short, long, met) = play_all();
-    println!("| Weapon | Blow | Charged | Light a second in reach | Round | Rounds won | To 5 hits: round | won |");
+    println!(
+        "| Weapon | Blow | Charged | Light a second in reach | Round | Rounds won | To 5 hits: round | won |"
+    );
     println!("| --- | --- | --- | --- | --- | --- | --- | --- |");
     for r in &rows {
         let (l, h) = weights::table(r.class);

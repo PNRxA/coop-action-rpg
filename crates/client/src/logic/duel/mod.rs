@@ -83,7 +83,11 @@ pub fn rules_text(r: DuelRules) -> String {
         } else {
             "one round"
         },
-        if r.even { "even footing" } else { "gear counts" }
+        if r.even {
+            "even footing"
+        } else {
+            "gear counts"
+        }
     )
 }
 
@@ -107,7 +111,13 @@ impl Tally {
 
     /// "Duels: 4 won of 7"; nothing for somebody who never fought one.
     pub fn text(&self) -> Option<String> {
-        (self.fought > 0).then(|| format!("Duels: {} won of {}", self.won.min(self.fought), self.fought))
+        (self.fought > 0).then(|| {
+            format!(
+                "Duels: {} won of {}",
+                self.won.min(self.fought),
+                self.fought
+            )
+        })
     }
 }
 
@@ -164,7 +174,9 @@ pub fn standing(best_of: u8, mine: &[u16], theirs: &[u16]) -> Standing {
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub enum Phase {
     /// Walking to one's place; whether we are there (or have had long enough).
-    Places { ready: bool },
+    Places {
+        ready: bool,
+    },
     /// 3, 2, 1.
     Count,
     Fight,
@@ -521,6 +533,15 @@ impl Duel {
         out
     }
 
+    /// Down a hole beside the ring: the round is lost at once.
+    pub fn fell(&mut self) -> Vec<Ev> {
+        let mut out = Vec::new();
+        if self.fighting() {
+            self.give_word(0, &mut out);
+        }
+        out
+    }
+
     /// We give the whole duel up.
     pub fn give_up(&mut self) -> Vec<Ev> {
         let mut out = Vec::new();
@@ -604,7 +625,11 @@ const SAFE_SECS: f32 = 0.5;
 const SAFE_HITS_SECS: f32 = 1.0;
 
 pub fn safe_secs(rules: DuelRules) -> f32 {
-    if rules.hits { SAFE_HITS_SECS } else { SAFE_SECS }
+    if rules.hits {
+        SAFE_HITS_SECS
+    } else {
+        SAFE_SECS
+    }
 }
 /// A dash still counts this long after it ended: they struck at where they saw us.
 pub const DODGE_GRACE: f32 = 0.1;
