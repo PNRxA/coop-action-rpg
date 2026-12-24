@@ -126,6 +126,7 @@ that).
 | `--shop-day=N` | The shop and the bounty board show the stock and notices of this day (days since 1970). |
 | `--notice-log` | Log every message on screen with its game time (`[notice] 40.8 tip \| ...`). |
 | `--monkey=SECS` `--monkey-seed=N` | Soak test: random keys, menus, dialogue and stations through the real input map for SECS of game time, then save and quit; logs `[monkey] BAD ...` for a stuck player or a bad number (`logic/monkey.rs`). |
+| `--stay` `--beside=Alpha` | The player never leaves the zone, by no doorway and no fall; is always next to Alpha while they share it. For stages that need two bots together. |
 | `--wait-for-party=N` | The bot stands still until N players share its zone (boss co-op stages). |
 | `--soak-hop=SECS` | With `--monkey`: every SECS travel to the next zone of a fixed tour, every other time in a new outfit (`scripts/soak.sh`). |
 | `--perf-harness=NAME` `--perf-warmup=N` `--perf-frames=N` `--perf-out=FILE` `--perf-quit` | Perf harness: per-system timing on, after N warm-up frames record N frames, print `[perf-summary] {json}` ([PERFORMANCE.md](PERFORMANCE.md)). |

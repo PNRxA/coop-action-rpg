@@ -1800,7 +1800,7 @@ stage_mini-coop() {
 named_run() { # name "patterns, one a line" [flags...] -> plays until every pattern was logged, then stops
   local n="$1" pats="$2" l="$D/$1.log" p
   shift 2
-  gd --quit-after 200000 -- --solo --profile="named-$n" --respawn=8 --invulnerable "$@" >"$l" 2>&1 &
+  gd --quit-after 200000 -- --solo --stay --profile="named-$n" --respawn=8 --invulnerable "$@" >"$l" 2>&1 &
   local pid=$!
   while IFS= read -r p; do
     [ -z "$p" ] && continue
@@ -1831,7 +1831,7 @@ stage_named() {
   named_run spindle 'knots handed down' --bot --route= --fight --zone=rootwound --wear=1713:10 & pids+=($!)
   for p in "${pids[@]}"; do wait "$p" || bad=1; done
   # A source: the Snuffer brings its blanket, once the count says so.
-  local S=(--solo --zone=glimmer_hall --profile=named-src)
+  local S=(--solo --stay --zone=glimmer_hall --profile=named-src)
   gd --quit-after 60000 -- "${S[@]}" --bot --fight --mini=snuffer --hit-mul=3000 --invulnerable --named-luck >"$D/src.log" 2>&1 &
   p=$!
   wait_log "$D/src.log" "\[named\] found Nightwatch Blanket" 900 || fail "the Snuffer did not bring its piece"
@@ -1859,7 +1859,7 @@ stage_dusk() {
   named_run shadow $'\\[named\\] the long shadow e=' --pilot --pilot-level=30 --pilot-seed=3 --pilot-sweep=3000 --hit-mul=9 --zone=rootwound --wear=1731:30 & pids+=($!)
   for p in "${pids[@]}"; do wait "$p" || bad=1; done
   # Yesterday's Coat, and a fall that costs nothing. (Not with --invulnerable.)
-  gd --quit-after 200000 -- --solo --profile=dusk-weak --bot --route= --fight --respawn=8 --zone=rootwound --dusk=2 --wear=1732:20 >"$D/weak.log" 2>&1 &
+  gd --quit-after 200000 -- --solo --stay --profile=dusk-weak --bot --route= --fight --respawn=8 --zone=rootwound --dusk=2 --wear=1732:20 >"$D/weak.log" 2>&1 &
   p=$!
   wait_log "$D/weak.log" "\[named\] back to where we stood" 900 || fail "the coat never took a blow back"
   wait_log "$D/weak.log" "\[dusk\] a fall costs nothing here" 900 || fail "a weak character never fell for nothing"
@@ -1871,11 +1871,12 @@ stage_dusk() {
 
 stage_dusk-coop() {
   start_server
-  local C=(--connect="$URL" --world=dim --zone=rootwound)
+  # (In Lanternrest: no foe there to put Alpha in a fight, and nobody walks off.)
+  local C=(--connect="$URL" --world=dim --zone=hub --stay)
   # Alpha makes the world, Bravo is in it when it gets dark, Carol comes too late and is too weak.
   gd --quit-after 200000 -- "${C[@]}" --name=Alpha --profile=dusk-a --dusk-ask=2@14 >"$D/a.log" 2>&1 &
   local A=$!
-  wait_log "$D/a.log" "zone welcome: zone=rootwound" || fail "Alpha did not get in"
+  wait_log "$D/a.log" "zone welcome: zone=" || fail "Alpha did not get in"
   gd --quit-after 200000 -- "${C[@]}" --name=Bravo --bot --route= --wait-for-party=9 --profile=dusk-b --dusk-ask=1@2 >"$D/b.log" 2>&1 &
   local B=$!
   wait_log "$D/b.log" "Only whoever made this world" 300 || fail "Bravo was not refused"
@@ -1895,17 +1896,22 @@ stage_dusk-coop() {
 
 stage_named-coop() {
   start_server
-  local C=(--connect="$URL" --world=named --zone=rootwound --bot --route= --fight --respawn=6)
+  # They never leave the zone and Bravo is always next to Alpha: who isn't, is what failed.
+  apart() {
+    [ "$(grep -c "\[zone\] entered" "$D/a.log")" = 1 ] && [ "$(grep -c "\[zone\] entered" "$D/b.log")" = 1 ] || { echo "the bots are not in one zone: $1"; return; }
+    grep "^\[status\]" "$D/a.log" | tail -1 | grep -q "Bravo@" && echo "$1" || echo "Alpha does not see Bravo: $1"
+  }
+  local C=(--connect="$URL" --world=named --zone=rootwound --bot --stay --fight --respawn=6)
   # Alpha keeps the door, Bravo is the one who gets hit (and gets tired of it slowly).
   gd --quit-after 200000 -- "${C[@]}" --name=Alpha --wear=1703,1715,1716,1717:20 --invulnerable --profile=named-a >"$D/a.log" 2>&1 &
   local A=$!
   wait_log "$D/a.log" "zone welcome: zone=rootwound" || fail "Alpha did not get in"
-  gd --quit-after 200000 -- "${C[@]}" --name=Bravo --wear=1706,1716:40 --profile=named-b >"$D/b.log" 2>&1 &
+  gd --quit-after 200000 -- "${C[@]}" --name=Bravo --beside=Alpha --wear=1706,1716:40 --profile=named-b >"$D/b.log" 2>&1 &
   local B=$!
-  wait_log "$D/b.log" "\[named\] #[0-9]*: Cellar Door" 900 || fail "Bravo never saw Alpha's hammer at work"
-  wait_log "$D/a.log" "\[named\] #[0-9]*: Round Trip" 900 || fail "Alpha never saw Bravo's axe fly"
-  wait_log "$D/b.log" "\[effect\] me +shielded from" 900 || fail "Alpha's shell did not reach Bravo"
-  wait_log "$D/a.log" "\[named\] took [0-9]* for" 900 || fail "Alpha took no part of Bravo's blows"
+  wait_log "$D/b.log" "\[named\] #[0-9]*: Cellar Door" 900 || fail "$(apart "Bravo never saw Alpha's hammer at work")"
+  wait_log "$D/a.log" "\[named\] #[0-9]*: Round Trip" 900 || fail "$(apart "Alpha never saw Bravo's axe fly")"
+  wait_log "$D/b.log" "\[effect\] me +shielded from" 900 || fail "$(apart "Alpha's shell did not reach Bravo")"
+  wait_log "$D/a.log" "\[named\] took [0-9]* for" 900 || fail "$(apart "Alpha took no part of Bravo's blows")"
   sleep 2
   stop_client "$A"; stop_client "$B"
   local UD="$XDG_DATA_HOME/godot/app_userdata/coop-action-rpg"
