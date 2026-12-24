@@ -1972,6 +1972,27 @@ impl Game {
         }
     }
 
+    /// Test hook `--beside=<name>`: two bots that must meet do. Further from that player than this, we are
+    /// set down next to them.
+    fn stand_beside(&mut self, s: &mut Session) {
+        const FAR: f32 = 72.0;
+        let Some(name) = &self.opts.beside else {
+            return;
+        };
+        let friend = s.remotes.values().find_map(|r| {
+            let r = r.bind();
+            let up = r.last_state().is_some_and(|st| st.hp > 0);
+            (up && r.player_name == *name).then(|| r.feet())
+        });
+        let (me, alive) = {
+            let p = s.player.bind();
+            (p.feet(), p.alive())
+        };
+        if let Some(at) = friend.filter(|at| alive && (*at - me).length() > FAR) {
+            s.player.bind_mut().teleport(at);
+        }
+    }
+
     /// `--exit-tour` (smoke tests): for every exit of every zone, enter the zone, step into the
     /// exit, and check that we arrive in the zone the exit names (and that it loaded).
     fn exit_tour_hook(&mut self, s: &mut Session, dt: f32) {
@@ -2190,6 +2211,7 @@ impl Game {
     /// Per-tick zone update, right after the local player moved.
     pub(super) fn tick_zone(&mut self, s: &mut Session, dt: f32) {
         self.bot_travel_to_ally(s);
+        self.stand_beside(s);
         self.zone_test_hooks(s);
         self.waypoint_tour_hook(s, dt);
         self.exit_tour_hook(s, dt);
@@ -2315,6 +2337,7 @@ impl Game {
             && !s.zone.was_alive
             && let Some((z, p)) = s.zone.progress.checkpoint.clone()
             && z != s.zone.zone_id
+            && !self.opts.stay
             && !Self::trials_is_room(&s.zone.zone_id)
         {
             self.start_travel(s, &z, Arrival::Pos(V2::from_arr(p)));
@@ -2322,7 +2345,7 @@ impl Game {
         s.zone.was_alive = alive;
 
         // Exits (a downed player can't leave: `alive` is false while down).
-        if s.zone.fade.is_none() && alive && s.zone.tour.is_none() {
+        if s.zone.fade.is_none() && alive && s.zone.tour.is_none() && !self.opts.stay {
             let hit = s
                 .zone
                 .zone()
