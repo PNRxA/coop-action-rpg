@@ -23,6 +23,7 @@ use super::{gv, layers, lv, rect_points};
 use crate::logic::access::Outline;
 use crate::logic::enemy_ai::beacon::{self, Beam};
 use crate::logic::enemy_ai::cues;
+use crate::logic::enemy_ai::keep;
 use crate::logic::enemy_ai::pose::{self, Clip};
 use crate::logic::enemy_ai::{
     Archetype, Around, AttackId, BrainEvent, Elite, EnemyBrain, HitResult, Mode, Sense, blinker,
@@ -168,6 +169,8 @@ pub struct EnemyNode {
     pub known: bool,
     /// Horizontal limits (zone edges minus a tile): enemies never wander out through exits.
     bounds: Option<(f32, f32)>,
+    /// Authority: whether it has to be put back at its home.
+    keep: keep::Keep,
 }
 
 #[godot_api]
@@ -614,6 +617,7 @@ impl EnemyNode {
     /// Authority: where it patrols / converges (world events steer their creatures).
     pub fn set_home(&mut self, home: V2) {
         self.brain.home = home;
+        self.keep.led = true;
     }
 
     pub fn brain(&self) -> &EnemyBrain {
@@ -893,6 +897,7 @@ impl EnemyNode {
                 1.0
             };
             self.knockback = knockback * k;
+            self.keep.touched();
             self.bar_t = 3.0;
             self.refresh_bar();
         }
@@ -1070,6 +1075,27 @@ impl EnemyNode {
             hazards: around.hazards,
             water: around.water,
         };
+        if let Some(why) = around
+            .bounds
+            .and_then(|z| self.keep.tick(&self.brain, &z, &sense))
+        {
+            godot_print!(
+                "[foe] e={} brought home from ({:.0},{:.0}): {why:?}",
+                self.id.0,
+                pos.x,
+                pos.y
+            );
+            let home = self.brain.home;
+            let to = around.bounds.map_or(home, |z| {
+                z.settle(home, self.brain.size(), self.brain.def.flies())
+            });
+            self.brain.brought_home();
+            self.knockback = V2::ZERO;
+            self.wall = 0;
+            self.stand_at(to);
+            self.refresh_visual(dt);
+            return out;
+        }
         let drive = self.brain.tick(&sense);
         out.events = std::mem::take(&mut self.brain.events);
         if out.events.contains(&BrainEvent::Respawned) {
@@ -1094,12 +1120,21 @@ impl EnemyNode {
             if let Some(vy) = drive.vy {
                 vel.y = vy;
             }
-            if self.knockback != V2::ZERO {
+            let struck = self.knockback != V2::ZERO;
+            let legs = self.keep.legs(drive.vy, self.on_floor, struck);
+            if struck {
                 vel = self.knockback;
                 self.knockback = V2::ZERO;
             }
             if drive.gravity {
                 vel.y = (vel.y + GRAVITY * dt).min(400.0);
+                if let Some(z) = &around.bounds {
+                    let step = self.base().get_physics_process_delta_time() as f32;
+                    let size = self.brain.size();
+                    if let Some(vx) = keep::brink(z, pos, vel, size, legs, step) {
+                        vel.x = vx;
+                    }
+                }
             }
             let mut base = self.base_mut();
             base.set_velocity(gv(vel));
@@ -1126,6 +1161,22 @@ impl EnemyNode {
                     base.set_global_position(gv(p));
                     let v = base.get_velocity();
                     base.set_velocity(Vector2::new(0.0, v.y));
+                }
+            }
+            // What flies doesn't leave through an exit in the floor or the ceiling either. (Bosses and
+            // mini-bosses have moves of their own up there.)
+            let mut ceiling = ceiling;
+            let big = self.brain.def.is_boss() || self.brain.def.archetype == Archetype::Champion;
+            if let Some(z) = around.bounds.filter(|_| !drive.gravity && !big) {
+                let mut p = self.feet();
+                let y = between(p.y, self.brain.size().y, z.height);
+                if y != p.y {
+                    ceiling |= y > p.y;
+                    p.y = y;
+                    let mut base = self.base_mut();
+                    base.set_global_position(gv(p));
+                    let v = base.get_velocity();
+                    base.set_velocity(Vector2::new(v.x, 0.0));
                 }
             }
             self.wall = wall;

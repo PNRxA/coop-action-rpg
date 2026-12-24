@@ -210,7 +210,7 @@ at most 200 characters and 32 waiting. They don't wait for that client's own scr
 dropped if it has left the zone meanwhile. Anything else a friend's client sends is dropped with
 `[dev] ignored a line from #n`: no line touches your character's items, skills or save. With
 developer tools off (Settings -> Gameplay, or `--no-dev-tools`) all lines are dropped. So `spawn`,
-`freeze`, `phase` and events need the tools on where the enemies run.
+`freeze`, `put`, `phase` and events need the tools on where the enemies run.
 
 What each world command does with friends about:
 
@@ -319,6 +319,7 @@ character gets up, a trial's lantern is set down.
 | `rest` | Rests as at a shrine: heals you, the world's fallen enemies return. Regular enemies stay down until someone rests. Where other players are, those in anyone's sight wait until nobody can see them. | local: only you |
 | `rare [kind]` | A rare foe stands in for the zone's foe nearest to you. One of the biome's, or the one named; any other rare foe here is an ordinary one again. | the zone's authority runs it (sent there if that isn't you) |
 | `freeze [on\|off]` | Enemies stand still, or move again. Boss timers stop too; shots already in the air fly on, and touching an enemy still hurts. Ends when you change zones. | the zone's authority runs it (sent there if that isn't you) |
+| `put <id> <x> <y>` | Sets an enemy down exactly there, over a drop or outside the zone too; its home stays. `spawn` prints an enemy's number. |
 | `phase <n>` | Skips the zone's boss to a phase (1 starts the fight over) | the zone's authority runs it (sent there if that isn't you) |
 | `event <event> <start\|advance\|end> [zone] [at]` | Starts, advances or ends a world event. start: here, or in the zone named (you travel there), instead of the schedule until it is over; it pays like a real one. advance: a quarter of the goal, credited to everyone here. end: time is up. (at: the start second friends' clients are told.) | every client in the zone runs it |
 | `trialtime <seconds>` | Sets the running trial's clock | the zone's authority runs it (sent there if that isn't you) |

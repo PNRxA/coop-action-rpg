@@ -113,6 +113,27 @@ pub(super) const COMMANDS: &[Command] = &[
         },
     ),
     Command::session(
+        Spec::new("put", Section::World, "Sets an enemy down anywhere, over a drop too")
+            .args(&[
+                req("id", Kind::Int(0, 100_000)),
+                req("x", Kind::Num(-100_000.0, 100_000.0)),
+                req("y", Kind::Num(-100_000.0, 100_000.0)),
+            ])
+            .scope(Scope::Authority)
+            .more("Its feet go exactly there, in rock or out of the zone if you say so; its home stays where it was. `spawn` says an enemy's number.")
+            .examples(&["put 5000 1176 420"]),
+        |_, s, a| {
+            let id = a.int("id").unwrap_or(0) as u32;
+            let to = V2::new(a.num("x").unwrap_or(0.0), a.num("y").unwrap_or(0.0));
+            let e = s.enemies.get_mut(&EntityId(id));
+            let Some(mut e) = e.filter(|e| e.bind().alive()).cloned() else {
+                return Err(format!("put: no living enemy has the number {id}"));
+            };
+            e.bind_mut().stand_at(to);
+            say(format!("e{id} is at {:.0} {:.0}", to.x, to.y))
+        },
+    ),
+    Command::session(
         Spec::new("phase", Section::World, "Skips the zone's boss to a phase (1 starts the fight over)")
             .args(&[req("n", Kind::Int(1, 9))])
             .scope(Scope::Authority)

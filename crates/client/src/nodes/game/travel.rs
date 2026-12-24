@@ -3345,7 +3345,7 @@ pub(super) fn spawner_enemy(
 ) -> Gd<EnemyNode> {
     let def = crate::logic::enemy_ai::enemy_def(kind);
     let ceiling = (def.archetype == crate::logic::enemy_ai::Archetype::Dropper)
-        .then(|| ceiling_above(zone, home, def.ai.ceiling_search, def.size[1]))
+        .then(|| zone.ceiling_above(home, def.ai.ceiling_search, def.size[1]))
         .flatten();
     let mut e = EnemyNode::new_alloc();
     root.add_child(&e);
@@ -3359,20 +3359,6 @@ pub(super) fn spawner_enemy(
     e.bind_mut().setup(id, kind, home, info);
     e.bind_mut().set_bounds(16.0, zone.pixel_size().x - 16.0);
     e
-}
-
-/// Hanging position (feet) under the ceiling above a spawner, if there is one within `search`
-/// pixels (droppers): the body hangs from the ceiling's underside.
-fn ceiling_above(zone: &ZoneDef, feet: V2, search: f32, height: f32) -> Option<V2> {
-    let tile = crate::logic::zone::TILE;
-    let cx = (feet.x / tile).floor() as i32;
-    let cy = (feet.y / tile).floor() as i32 - 1;
-    let max = (search / tile).ceil() as i32;
-    (0..=max).find_map(|d| {
-        let y = cy - d;
-        zone.solid(cx, y - 1)
-            .then(|| V2::new(feet.x, y as f32 * tile + height))
-    })
 }
 
 #[cfg(test)]
