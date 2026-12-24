@@ -62,6 +62,20 @@ pub(super) const COMMANDS: &[Command] = &[
             say(state("hud", on))
         },
     ),
+    Command::game(
+        Spec::new("mood", Section::Debug, "Mock-up: switches the atmosphere (now, a, b, c, d)")
+            .args(&[crate::logic::dev::registry::req(
+                "name",
+                Kind::Word(&["now", "a", "b", "c", "d"]),
+            )])
+            .harmless()
+            .anywhere(),
+        |_, a| {
+            let name = a.str("name").unwrap_or("now").to_owned();
+            crate::nodes::atmos::choose(&name);
+            say(format!("mood {name}"))
+        },
+    ),
     Command::session(
         Spec::new("freecam", Section::Debug, "Flies the camera with the move keys; your character stands still")
             .args(&[ON])

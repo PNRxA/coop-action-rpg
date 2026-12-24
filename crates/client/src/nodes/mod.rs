@@ -3,6 +3,7 @@
 
 pub mod ability_hud;
 pub mod appearance_rig;
+pub mod atmos;
 pub mod audio;
 pub mod bead_line;
 pub mod boss_hud;

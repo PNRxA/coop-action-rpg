@@ -67,7 +67,7 @@ impl LightSize {
             LightSize::Large => 3,
         }
     }
-    fn radius(self) -> f32 {
+    pub(super) fn radius(self) -> f32 {
         match self {
             LightSize::Glint => 16.0,
             LightSize::Small => 48.0,
@@ -127,6 +127,14 @@ impl Source {
     pub fn flicker(mut self, f: f32) -> Self {
         self.flicker = f;
         self
+    }
+    /// Warm things that stand still and burn (mock-up, `nodes/atmos.rs`): insects come to them.
+    pub(super) fn draws_insects(&self) -> bool {
+        self.tier == 2
+            && self.flicker > 0.0
+            && self.halo > 0.15
+            && self.size != LightSize::Large
+            && self.size != LightSize::Glint
     }
     pub fn tier(mut self, t: u8) -> Self {
         self.tier = t;
@@ -542,6 +550,11 @@ pub struct Lighting {
     /// Somebody has put out the lights (the Snuffer): whether, and how far it has come, 0 to 1.
     dark: bool,
     darkness: f32,
+    /// Mock-up: a richer atmosphere (`--mood=`, `nodes/atmos.rs`), what it is told of the lights
+    /// and of who moves about.
+    atmos: Option<super::atmos::Atmos>,
+    shining: Vec<(Source, f32)>,
+    pub(super) bodies: Vec<(Vector2, Vector2)>,
 }
 
 /// The lights go out, and come back, over this long (no flash).
@@ -603,6 +616,9 @@ impl Lighting {
             dip: 0.0,
             dark: false,
             darkness: 0.0,
+            atmos: None,
+            shining: Vec::new(),
+            bodies: Vec::new(),
         }
     }
 
@@ -653,6 +669,7 @@ impl Lighting {
             LightingQuality::Off
         };
         self.ambience = Some(Ambience::new(zone.biome, zone_root, q));
+        self.atmos = Some(super::atmos::Atmos::new(zone, zone_root));
         self.apply_quality(true);
         godot_print!(
             "[light] zone {}: {} static lights, quality {:?}",
@@ -678,6 +695,26 @@ impl Lighting {
     /// Starts a frame's dynamic sources (players, bosses).
     pub fn begin(&mut self) {
         self.dynamics.clear();
+        self.bodies.clear();
+        if self.atmos.as_mut().is_some_and(super::atmos::Atmos::sync) {
+            self.ambient = self.target_ambient();
+        }
+        if super::atmos::style().ambient[0] < 1.0
+            && let Some(a) = &self.atmos
+        {
+            for at in &a.lamps {
+                self.dynamics
+                    .extend(deco_light(a.biome(), "lantern", *at).map(|mut s| {
+                        s.energy *= 0.65;
+                        s
+                    }));
+            }
+            for at in &a.doors {
+                let pale = Color::from_rgba(0.72, 0.82, 1.0, 1.0);
+                self.dynamics
+                    .push(Source::new(*at, pale, 0.5, LightSize::Medium).halo(0.0));
+            }
+        }
     }
 
     pub fn push(&mut self, s: Source) {
@@ -726,10 +763,11 @@ impl Lighting {
     fn target_ambient(&self) -> Color {
         let t = mood_tint(self.mood, self.time);
         let d = 1.0 - 0.3 * self.dip;
+        let m = super::atmos::style().ambient;
         Color::from_rgba(
-            self.base_ambient.r * t.r * d,
-            self.base_ambient.g * t.g * d,
-            self.base_ambient.b * t.b * d,
+            self.base_ambient.r * t.r * d * m[0],
+            self.base_ambient.g * t.g * d * m[1],
+            self.base_ambient.b * t.b * d * m[2],
             1.0,
         )
     }
@@ -836,6 +874,8 @@ impl Lighting {
         // Settings -> Graphics -> Ambient effects also turns the waver off.
         let flicker_on = self.quality == LightingQuality::High && super::prefs::ambient();
         let t = self.time;
+        let mood = super::atmos::style();
+        self.shining.clear();
         for slot in 0..self.pool.len() {
             let src = (slot < cap)
                 .then(|| self.order.get(slot))
@@ -864,7 +904,7 @@ impl Lighting {
             if flicker_on && s.flicker > 0.0 {
                 // Two incommensurate sines: an organic, subtle waver (no randomness per frame).
                 let w = (t * 7.3 + s.seed).sin() * 0.6 + (t * 12.9 + s.seed * 1.7).sin() * 0.4;
-                energy *= 1.0 + s.flicker * w;
+                energy *= 1.0 + s.flicker * mood.flicker * w;
             }
             // Players sort first: theirs is the light that is left.
             let mut reach = 1.0;
@@ -873,6 +913,7 @@ impl Lighting {
             } else {
                 energy *= 1.0 - self.darkness;
             }
+            self.shining.push((s, energy));
             let ti = s.size.index();
             if self.shown[slot] != Some(ti) {
                 if let Some(tex) = &self.textures[ti] {
@@ -888,7 +929,7 @@ impl Lighting {
             let at = s.pos.round();
             light.set_position(at);
             light.set_color(s.color);
-            light.set_energy(energy * ENERGY_SCALE);
+            light.set_energy(energy * ENERGY_SCALE * mood.energy);
             light.set_texture_scale(reach);
             let h = s.halo * energy;
             halo.set_visible(h > 0.01);
@@ -903,6 +944,14 @@ impl Lighting {
                 ));
             }
         }
+        if let Some(a) = &mut self.atmos {
+            a.tick(view, dt, &self.shining, &self.bodies);
+        }
+    }
+
+    /// Mock-up: how far the scenery drifts by itself just now.
+    pub fn breath(&self) -> f32 {
+        self.atmos.as_ref().map_or(0.0, super::atmos::Atmos::breath)
     }
 
     /// Removes the rig (session end).

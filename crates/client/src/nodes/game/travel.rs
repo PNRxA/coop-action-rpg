@@ -2304,7 +2304,7 @@ impl Game {
         self.tick_lighting(s, view, dt);
         let tint = s.zone.lighting.backdrop_tint();
         if let Some(b) = &mut s.zone.backdrop {
-            b.follow(view);
+            b.follow(view, s.zone.lighting.breath());
             b.set_tint(tint);
         }
         let own_feet = s.player.bind().feet();
@@ -2376,7 +2376,7 @@ impl Game {
         // The shared clock everything that cycles runs on. A bot playing alone uses the
         // session's own time instead: under `--fixed-fps` a frame budget then means the same
         // tides, platforms and gusts on any machine.
-        let clock = if self.opts.bot && s.net.is_none() {
+        let clock = if (self.opts.bot || crate::nodes::atmos::still_clock()) && s.net.is_none() {
             f64::from(s.time)
         } else {
             super::econ::cycle_clock()
@@ -2796,6 +2796,8 @@ impl Game {
                 lamp.energy *= 0.45;
             }
             l.push(lamp);
+            // (Mock-up: what brushes past plants, `nodes/atmos.rs`.)
+            l.bodies.push((gv(p.feet()), gv(p.velocity())));
         }
         for (id, r) in &s.remotes {
             let r = r.bind();
@@ -2853,6 +2855,7 @@ impl Game {
             if !e.alive() {
                 continue;
             }
+            l.bodies.push((gv(e.feet()), Vector2::ZERO));
             let b = e.brain();
             if e.is_boss() {
                 use crate::logic::enemy_ai::{beacon, scales};

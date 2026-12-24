@@ -468,6 +468,7 @@ pub struct Backdrop {
     layers: Vec<(Gd<Sprite2D>, f32, f32)>,
     /// Light shafts (god rays): (sprite, x in the 700 px period).
     shafts: Vec<(Gd<Sprite2D>, f32)>,
+    own_shafts: bool,
     size: Vector2,
     /// Settings -> Access -> Dim the background, applied last.
     dim: f32,
@@ -561,6 +562,7 @@ impl Backdrop {
             mode: None,
             layers,
             shafts,
+            own_shafts: false,
             size,
             dim: 0.0,
         }
@@ -587,7 +589,8 @@ impl Backdrop {
     }
 
     /// Re-centres on the camera's view centre.
-    pub fn follow(&mut self, view_centre: Vector2) {
+    /// `breath`: pixels the layers are shifted besides (mock-up, `nodes/atmos.rs`).
+    pub fn follow(&mut self, view_centre: Vector2, breath: f32) {
         // Settings -> Graphics -> Parallax: "far layer only" hides the mid and near layers,
         // the fog band and the light shafts.
         let mode = super::prefs::parallax();
@@ -599,6 +602,14 @@ impl Backdrop {
             }
             for (s, _) in &mut self.shafts {
                 s.set_visible(full);
+            }
+        }
+        // (Mock-up: a mood with its own light shafts.)
+        let own = super::atmos::style().own_shafts();
+        if own != self.own_shafts {
+            self.own_shafts = own;
+            for (s, _) in &mut self.shafts {
+                s.set_visible(!own && mode == crate::logic::prefs::ParallaxMode::Full);
             }
         }
         // (Not the near layer: it hangs in front of the play, where darker means in the way.)
@@ -621,7 +632,7 @@ impl Backdrop {
             0.0,
         );
         for (s, scale, drift) in &mut self.layers {
-            let off = (view_centre.x * *scale + t * *drift)
+            let off = ((view_centre.x + breath) * *scale + t * *drift)
                 .rem_euclid(self.size.x)
                 .round();
             let r = s.get_region_rect();
