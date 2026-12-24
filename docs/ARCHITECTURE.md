@@ -198,6 +198,7 @@ non-authority enemies are rendered ~100 ms in the past and interpolated
 | Lure decoys | whoever simulates the enemies honours them | from `AbilityCast` |
 | Ping wheel (here / help / loot / danger) | anyone | `Event::Ping { kind }` (kinds 3/4 in v13) |
 | Trades | in a world the server keeps: the server swaps both halves (v22, [COOP.md](COOP.md#trading)). Else each side moves only its own items: escrow in its saved journal when both are ready on the same offers, takes its half once the peer is prepared too; resolved after a dropped connection | `Event::Trade { to, step }` (v13; `Prepared` / `Sync` and delivery to `to` in any zone, v14; `ReadyByServer`, `StoreOp::Trade`, v22) |
+| Friendly duels ([DUELS.md](DUELS.md)) | each fighter's own light and what becomes of a blow: the victim; a round: both, from both sides' last word | `Event::Duel` (v30): asking and answers to the other one in any zone, `State` / `Blow` / `Met` / `Off` in the zone |
 | The market (listings, sales, coins waiting), the friends' chest and its log | the server ([MARKET.md](MARKET.md)) | requests `ClientMsg::Store`; `ServerMsg::{Market, MarketNews, Shelf, ChestLog}` (v23) |
 | World event schedule | nobody: a function of the server clock (`Welcome::server_time`) | — |
 | World event progress (waves, the hunt elite) | the zone's authority | `Event::WorldEventState` (v13), gatherers' `WorldEventPoints` |

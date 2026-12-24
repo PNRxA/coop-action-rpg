@@ -6,6 +6,7 @@ New things go under "Unreleased"; `scripts/release.py set X.Y.Z` turns that into
 
 ## Unreleased
 
+- **Friendly duels**: press Up next to a friend and ask. A ring, a countdown and up to three rounds; nobody loses or gains anything, and with even footing on neither gear nor levels count.
 - On Linux, one more guard against the game closing when the online server goes away.
 
 ## 0.2.0

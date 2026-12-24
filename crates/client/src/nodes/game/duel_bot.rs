@@ -1,7 +1,7 @@
 //! Test hook `--duel-test=WORD,WORD...`: two bots fight real duels (`logic/duel/bot.rs` moves them,
 //! by the presses a player makes).
 //!
-//! - `ask` asks whoever stands near, `accept` says yes, `no` says no, `mute` doesn't answer; `wait`
+//! - `ask` asks whoever stands near (`with:NAME`: only them), `accept` says yes, `no` says no, `mute` doesn't answer; `wait`
 //!   asks only once the file of `--go=` is there.
 //! - `hits` / `light`, `one` / `three`, `even` / `gear`: the rules asked for.
 //! - `deflect`, `dodge`: slashes at, or dashes from, whatever comes near; `meek`: strikes nobody.
@@ -35,6 +35,7 @@ pub(super) struct DuelTest {
     habit: Habit,
     meek: bool,
     wait: bool,
+    with: Option<String>,
     leave: Option<f32>,
     give_up: Option<f32>,
     times: u32,
@@ -48,6 +49,8 @@ pub(super) struct DuelTest {
     shot_t: f32,
     shot_n: u32,
     shot_of: &'static str,
+    /// Why it can't ask, once logged.
+    why: &'static str,
 }
 
 impl DuelTest {
@@ -84,6 +87,9 @@ impl DuelTest {
             },
             meek: has("meek"),
             wait: has("wait"),
+            with: list
+                .iter()
+                .find_map(|x| x.strip_prefix("with:").map(str::to_owned)),
             leave: num("leave"),
             give_up: num("giveup"),
             times: num("times").map_or(1, |n| n as u32),
@@ -96,6 +102,7 @@ impl DuelTest {
             shot_t: 0.0,
             shot_n: 0,
             shot_of: "",
+            why: "",
         }
     }
 
@@ -230,14 +237,23 @@ impl Game {
                 if !ready
                     || s.coop.duel.asking.0.is_some()
                     || s.coop.duel.test.asked >= s.coop.duel.test.times
-                    || self.duel_not_now(s).is_some()
+                    || s.remotes.is_empty()
                 {
                     return;
                 }
+                if let Some(why) = self.duel_not_now(s) {
+                    if s.coop.duel.test.why != why {
+                        s.coop.duel.test.why = why;
+                        godot_print!("[duel] test: not here: {why}");
+                    }
+                    return;
+                }
                 let feet = s.player.bind().feet();
+                let with = s.coop.duel.test.with.as_deref();
                 let near = s
                     .remotes
                     .iter()
+                    .filter(|(_, r)| with.is_none_or(|w| r.bind().player_name == w))
                     .filter(|(_, r)| r.bind().has_state() && r.bind().is_visible_now())
                     .map(|(id, r)| (*id, (r.bind().feet() - feet).length()))
                     .filter(|(_, d)| *d <= crate::logic::trade::RANGE)

@@ -10,6 +10,8 @@ use crate::logic::zone::{Cell, ObjKind, TILE, ZoneDef};
 pub const HALF: i32 = 9;
 /// The narrowest ring there is.
 pub const NARROWEST: i32 = 11;
+/// Tiles between the ring and a drop or a way out: a blow at the edge throws nobody into the next zone.
+const BRINK: i32 = 3;
 /// Rows a fighter needs above the floor.
 const HEADROOM: i32 = 3;
 /// How far above the floor one is still in the ring, and how far below.
@@ -76,11 +78,21 @@ pub fn find(z: &ZoneDef, a: V2, b: V2) -> Result<DuelRing, &'static str> {
     // From one's feet to a side, one step up or down at a time.
     let walk = |dir: i32, end: i32| {
         let (mut x, mut y) = (xa, ya);
+        let next = |x: i32, y: i32| [y, y - 1, y + 1].into_iter().find(|y| stand(x + dir, *y));
         while x != end {
-            let Some(next) = [y, y - 1, y + 1].into_iter().find(|y| stand(x + dir, *y)) else {
+            let Some(to) = next(x, y) else { break };
+            (x, y) = (x + dir, to);
+        }
+        // Not up to the brink of what lies beyond, unless that is a wall.
+        let (mut far, mut fy) = (x, y);
+        for room in 0..BRINK {
+            if let Some(to) = next(far, fy) {
+                (far, fy) = (far + dir, to);
+            } else if (1..=2).any(|k| z.cell(far + dir, fy - k) == Cell::Solid) {
                 break;
-            };
-            (x, y) = (x + dir, next);
+            } else {
+                return x - dir * (BRINK - room);
+            }
         }
         x
     };
@@ -146,6 +158,26 @@ mod tests {
         assert!(!inside(&r, V2::new(10.0, 80.0)));
         assert!(!inside(&r, V2::new(40.0, 140.0)));
         assert!(sane(&r));
+    }
+
+    #[test]
+    fn it_keeps_away_from_the_brink() {
+        let z = zone(&[
+            "##############################",
+            "#............................#",
+            "#............................#",
+            "#............................#",
+            "#.P..........................#",
+            "#####...######################",
+            "#####...######################",
+            "#####...######################",
+            "##############################",
+        ]);
+        let r = find(&z, at(14, 5), at(16, 5)).unwrap();
+        assert_eq!(r.x0, 11.0 * TILE, "the pit ends at column 8");
+        let r = find(&z, at(19, 5), at(21, 5)).unwrap();
+        assert_eq!((r.x0, r.x1), (11.0 * TILE, 29.0 * TILE), "up to the wall");
+        assert!(find(&z, at(2, 5), at(3, 5)).is_err());
     }
 
     #[test]

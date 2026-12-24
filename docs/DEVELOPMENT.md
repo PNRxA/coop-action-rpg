@@ -79,6 +79,7 @@ that).
 | `--travel-to-ally` | After its route, bot uses the shrine menu to travel to an ally in another zone. |
 | `--travel-to-player=N` | After N s, travel to a party member in another zone through the Party window's channel. |
 | `--ping-test` / `--trade-test` | Send every ping kind / trade with the nearest player (both bots pass it). |
+| `--duel-test=ask,...` `--duel-test=accept,...` `--duel-shots=DIR` | Two bots fight a friendly duel by the presses of a player. `ask` (`with:NAME`: only that one; `wait`: once the file of `--go=` is there; `times:N`), `accept`, `no`, `mute`; the rules asked for: `hits` / `light`, `one` / `three`, `even` / `gear`; `deflect`, `dodge`, `meek` (strikes nobody); `leave:SECS`, `giveup:SECS` into the fight. Screenshots of the card, countdown, fight and end, also of a client that only watches. Logs `[duel] ...` ([DUELS.md](DUELS.md#tests)). |
 | `--assist-log` | How long each foe's wind-up was set to be and took on this screen (`[assist] windup`, [GAMEPLAY.md](GAMEPLAY.md#assist-options)). |
 | `--world-page[=SECS]` `--world-page=sample` `--world-page-shots=DIR` | Open the World page N seconds after joining (default 1) and log what it says (`[world]`); 60 made-up players instead, also solo; a screenshot of it. |
 | `--trade-crash=prepared\|committed` | Exit right after saving that step of a trade: our half in the journal, or the goods we got ([COOP.md](COOP.md#trading)). |

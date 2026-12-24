@@ -15,7 +15,7 @@ any time, with no lobby and no player cap.
 - Forty zones across six biomes, five bosses, 31 [mini-bosses](docs/MINIBOSSES.md) and rare foes, waypoints, secrets, gusts, updrafts, tides and places where weight comes loose.
 - The Sounding: a weekly-seeded endgame dive through remixed rooms with voted modifiers, solo or with friends.
 - Lantern Trials: short co-op challenge rooms (carry a lantern, paired plates, tethered foes) with ranks, a weekly featured trial and a seal shop ([docs/TRIALS.md](docs/TRIALS.md)).
-- Drop-in co-op through a small server that keeps your world while nobody is online: shared combat, revives, trading, a player market and a shared chest, emotes and chat.
+- Drop-in co-op through a small server that keeps your world while nobody is online: shared combat, revives, trading, friendly duels, a player market and a shared chest, emotes and chat.
 - Co-op extras: party markers and a ping wheel, travel to a friend, face-to-face trading and timed world events anyone can join.
 - A dressing room with ~290 looks, dye channels, patterns, poses and shareable outfit codes, earned across the game.
 - Twenty-two [companions](docs/COMPANIONS.md) to find, name, dress and grow close to.
@@ -83,6 +83,7 @@ deploy/           Caddyfile for TLS; Dockerfile and docker-compose.yml are at th
 - [NAMED_GEAR.md](docs/NAMED_GEAR.md): named gear and sets: effects, sources, odds.
 - [DUSK.md](docs/DUSK.md): darker worlds: the steps, who sets them, what they change.
 - [MARKET.md](docs/MARKET.md): the market between players and the friends' chest: rules, limits, safety.
+- [DUELS.md](docs/DUELS.md): friendly duels: rules, weights of all weapons, netcode.
 - [TRIALS.md](docs/TRIALS.md): Lantern Trials, the co-op challenge rooms: mechanics, scaling, ranks, rewards, netcode.
 - [CHALLENGES.md](docs/CHALLENGES.md): daily and weekly challenges: the goals, how they are picked, pay, the glint shelf.
 - [INSTRUMENTS.md](docs/INSTRUMENTS.md): playing instruments: keys, playing together in time, tunes, adding one.

@@ -1,0 +1,60 @@
+# Smoke stage "duel-input": Pat asks Bravo (--duel-test=accept,meek) to a duel by the keyboard, changes the
+# rules, fights a round and gives the second one up in the pause menu.
+waitfor Up: Bravo
+key W
+waitfor Friendly duel
+focus
+shot menu
+check menu
+key S
+wait 0.3
+focus
+key Enter
+waitfor Ask for a duel
+focus
+log rules by keys
+key Up
+wait 0.2
+focus
+key D
+wait 0.2
+key D
+wait 0.2
+key Up
+wait 0.2
+key Up
+wait 0.2
+focus
+key Right
+wait 0.3
+shot rules
+check rules
+key Escape
+waitfor Friendly duel
+log back from the rules leads to the menu
+key Down
+wait 0.2
+key Enter
+waitfor Ask for a duel
+key Enter
+waitfor Go to your place
+log the bag stays shut, no tonic
+key I
+wait 0.4
+key Q
+wait 0.4
+waitfor Round 1
+wait 1
+shot fight
+log give up
+key Escape
+waitfor Give up the duel
+key Down
+wait 0.2
+focus
+key Enter
+wait 1.5
+state after
+shot over
+log done
+quit

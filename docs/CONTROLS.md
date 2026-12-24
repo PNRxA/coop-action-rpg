@@ -21,8 +21,8 @@ Default bindings. Every binding can be changed in **Settings -> Controls**.
 | Lantern Trials: the Trial Gate / a trial's bell; take, set down or deliver the lantern | Up | Up |
 | Revive a downed teammate (co-op) | hold E next to them (or tap, with Settings -> Access -> Revive: Tap to toggle) | B / Circle |
 | Ping: tap = "here" ("help" while downed); hold = ping wheel (here / help / loot / danger) | G | LB / L1 |
-| Party window (travel to a player, trade) | P | R3 (world map), then Y; or Pause menu -> Party |
-| Trade with the player next to you | Up (when nothing else is in reach) | D-Up |
+| Party window (travel to a player, trade, friendly duel) | P | R3 (world map), then Y; or Pause menu -> Party |
+| Trade with the player next to you, or ask them to a friendly duel | Up (when nothing else is in reach) | D-Up |
 | Trade window: coins by 100 | hold Ctrl with Left / Right | hold LT with D-pad Left / Right |
 | Pet your companion | stand still, Up (when nothing and nobody else is in reach) | D-Up |
 | Take out an instrument ([INSTRUMENTS.md](INSTRUMENTS.md#playing): its own keys) | N | emote wheel, then Y |

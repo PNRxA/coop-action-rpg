@@ -65,6 +65,8 @@ options; presets do not touch it. Costs per preset: [PERFORMANCE.md](PERFORMANCE
 
 Screen shake, hit-stop, flashes, damage numbers, chat bubbles, button prompts, quest tracker,
 first-time hints (see [UI.md](UI.md)).
+*Requests from players* (`trade_requests`, `duel_requests`; Trades and duels / Only trades / Only duels / None, default the first): what friends may ask you
+face to face. Who asks for something else reads that you don't want to, and nothing shows on your screen ([DUELS.md](DUELS.md)).
 
 **Playing with friends** (`online`, [HOST_ONLINE.md](HOST_ONLINE.md)):
 

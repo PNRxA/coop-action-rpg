@@ -93,7 +93,7 @@ over it and mouse clicks reach it. Its hint line follows the device you used las
 - What is said once must be said again to a newcomer (`*_on_player_joined`), and to a new
   authority (`*_on_new_authority`): events of the past are not kept by the server.
 - **Trade** with a member standing next to you (within 72 px). You can also walk up to a
-  player and press **Up** ("Up: trade with ..."): players are candidates of the interaction
+  player and press **Up** ("Up: Ada"), which opens a small menu (trade, or a [friendly duel](DUELS.md)): players are candidates of the interaction
   arbiter, but only win when no NPC, station, prop or node is in reach. Not during a running
   Lantern Trial, a boss encounter or within 5 s of a blow given or taken
   (`logic::party::trade_wait`): no prompt, Up does nothing to them, and the Party window's
@@ -101,7 +101,7 @@ over it and mouse clicks reach it. Its hint line follows the device you used las
 
 ## Trading
 
-Ask from the Party window or with Up next to them; the other player gets an invitation (a chime
+Ask from the Party window or with Up next to them, then *Trade*; the other player gets an invitation (a chime
 and a card for 20 s (longer with the Access options *Messages stay* and *Time to react*; meanwhile the one who asked can ask somebody else, which withdraws it): Jump accept, Dash decline, or click). The card never holds anybody up: it
 takes keys only once they stand still with nothing pressed, and waits while they are down, in a
 fight, a trial, a menu or a dialogue, or playing an instrument (which is put away when a trade you
@@ -182,6 +182,12 @@ your save (`custody.owed`) and goes into the bag when there is room.
 - Without a store, a peer who never comes back leaves your escrow pending (a toast says so once a
   session, resolved when they return); there is deliberately no time-out, since giving up
   unilaterally could duplicate.
+
+## Friendly duels (protocol v30)
+
+Up next to a player, *Friendly duel...*: a ring, a countdown, up to three rounds with a light of its own instead of health. It costs
+nobody anything and leaves only a tally. Everybody in the zone can watch; foes leave the two alone. Rules, weights, netcode:
+[DUELS.md](DUELS.md).
 
 ## The market and the friends' chest
 

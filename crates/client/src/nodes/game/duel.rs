@@ -85,6 +85,8 @@ pub(super) struct DuelUi {
     since_hurt: f32,
     /// A line over the ring for a moment ("Begin", whose round it was).
     pub(super) shout: Option<(String, f32)>,
+    /// The duel last logged as seen.
+    noticed: u32,
     /// One refusal said at a time.
     quiet: f32,
     pub(super) test: super::duel_bot::DuelTest,
@@ -116,6 +118,7 @@ impl DuelUi {
             since_dash: 9.0,
             since_hurt: 9.0,
             shout: None,
+            noticed: 0,
             quiet: 0.0,
             test: super::duel_bot::DuelTest::from_args(),
         }
@@ -499,6 +502,37 @@ impl Game {
         if let Some(n) = news {
             self.duel_news(s, n);
         }
+        Self::duel_notice(s, from);
+    }
+
+    /// Logs a duel once we know both sides of it (smoke stages: somebody who came late does too).
+    fn duel_notice(s: &mut Session, from: PlayerId) {
+        let ui = &s.coop.duel;
+        let Some(a) = ui.board.of(from).filter(|a| a.id != ui.noticed) else {
+            return;
+        };
+        let Some(b) = ui.board.of(a.foe).filter(|b| b.id == a.id) else {
+            return;
+        };
+        let (x, y) = ui.board.score_of(from);
+        let name = |id| {
+            if id == s.me() {
+                "us".to_owned()
+            } else {
+                s.remote_name(id)
+            }
+        };
+        godot_print!(
+            "[duel] seen: {} and {} ring={:.0}..{:.0} phase={} light={}/{} score={x}-{y}",
+            name(from),
+            name(a.foe),
+            a.ring.x0,
+            a.ring.x1,
+            a.phase,
+            a.light,
+            b.light
+        );
+        s.coop.duel.noticed = a.id;
     }
 
     fn duel_asked(&mut self, s: &mut Session, from: PlayerId, id: u32, rules: DuelRules) {
@@ -584,6 +618,7 @@ impl Game {
             hp,
             blows,
         };
+        godot_print!("[duel] before: {}", self.duel_ledger(s));
         let might = weights::might(&s.prof.buffs.apply(self.character.combat()));
         let ui = &mut s.coop.duel;
         ui.noted = Some(Box::new(noted));
@@ -605,13 +640,12 @@ impl Game {
         ));
         audio::play(ev::TRADE_READY);
         godot_print!(
-            "[duel] with {name}#{} id={id} rules=[{}] ring={:.0}..{:.0} y={:.0} hp={hp} kindle={:.1}",
+            "[duel] with {name}#{} id={id} rules=[{}] ring={:.0}..{:.0} y={:.0}",
             them.0,
             duel::rules_text(rules),
             ring.x0,
             ring.x1,
             ring.y,
-            s.kit.kindle.cur,
         );
     }
 
@@ -645,15 +679,26 @@ impl Game {
             p.controller_mut().rooted = false;
         }
         self.apply_character(s);
+        godot_print!("[duel] after: {}", self.duel_ledger(s));
+    }
+
+    /// Everything a duel must not change, for the log (the smoke stages compare the two lines).
+    fn duel_ledger(&self, s: &Session) -> String {
+        let c = &self.character;
+        let xp: u64 = c.skills.xp.values().map(|x| u64::from(*x)).sum();
         let p = s.player.bind();
-        godot_print!(
-            "[duel] put back: hp={}/{} kindle={:.1} potions={} coins={}",
+        format!(
+            "hp={}/{} kindle={:.2} status={:#x} quiver={} glow={:.1} potions={} items={} coins={} xp={xp}",
             p.hp,
             p.max_hp,
             s.kit.kindle.cur,
-            self.character.healing_potions(),
-            self.character.coins
-        );
+            s.kit.status.mask(),
+            s.ranged.shooter().quiver.cur,
+            s.magic.focus().glow.cur,
+            c.healing_potions(),
+            c.bag.iter().map(|(_, i)| u64::from(i.count)).sum::<u64>(),
+            c.coins
+        )
     }
 
     /// What our duel's rules brought about. `ours`: we noticed it (else they told us).

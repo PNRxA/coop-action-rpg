@@ -29,6 +29,9 @@ mouse 505 62
 wait 0.3
 focus
 click 505 62
+waitfor Friendly duel
+shot face_menu
+clickon Trade
 wait 1.4
 shot trade_window
 # (Quick: Bravo gets ready a few seconds after the window opened, and only once.)
@@ -57,10 +60,12 @@ shot ping_wheel
 key 3
 up G
 wait 1
-log up on a player: trade prompt
+log up on a player: the menu of two who face each other
 shot trade_prompt
 key W
-wait 2
+waitfor Friendly duel
+focus
+wait 0.5
 key Escape
 wait 0.5
 log done
