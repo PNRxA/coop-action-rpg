@@ -61,6 +61,7 @@ ally-late|180|core|travel to an ally who entered the zone just before and says w
 talk-quit|240|core|somebody leaves in the middle of a talk; whoever saw it changes zones after
 social|240||emotes, chat bubbles, profiles, inspect between two clients
 combat|300|core|shared combat: two bots agree on every hit and kill; downed + revived
+revive-far|180|core|a player whose last shrine is in another zone goes down beside a friend: revived, they get up where they lay; bled out, and dead alone, they get up at that shrine
 authority-quits|300|core|three bots; the authority quits mid-fight: replay, kill numbering
 authority-hops|300||three bots; the authority walks into another zone mid-fight
 hit-handover|300|core|the authority leaves between a hit and its acknowledgement: the next one replays it, once
@@ -241,6 +242,7 @@ ranged-bow|120|core|solo bot with a bow: arrows and Fantails loosed, hits, kills
 ranged-arbalest|120||solo bot with an arbalest: Throughbolts through more than one foe, kills
 ranged-sling|120||solo bot with a sling: hits off a bounce, Shatterstone splinters, kills
 ranged-gate|120||real keys: shots stop at a closed gate and fly through once it is open; they pass a sleeping boss and stop at its sealed gate
+ranged-mouse|120|core|real mouse with an arbalest, a sling and a bow: held and let go the shot goes to the pointer (the bow's special too), not where the player faces; a menu over a draw, or right after the click, lets it down, a button held through a menu or clicked on one looses nothing; the keys aim as ever, and what the right stick drew goes where it was pushed; with Hold to keep attacking it goes on shooting while held
 aim-up|90||real keys, then a gamepad: a bow and a blade beside a townsperson and a shrine; Up with an attack (before, with or after it) opens nothing, Up alone does
 ranged-coop|300|core|a bow and a blade in one zone: both screens agree on every hit and kill, the archer's shots are seen and ended on the other one
 ranged-pilot|150|core|the human-like pilot with a bow (real keys, real damage) clears foes in Rootwound: shots, hits, kills, no errors
@@ -1158,6 +1160,38 @@ stage_combat() {
   no_errors "$D/fa.log" && no_errors "$D/fb.log" || fail "errors in combat logs"
 }
 
+stage_revive-far() {
+  start_server
+  local C=(--connect="$URL" --world=far --invulnerable) L="$D/pat.log" W
+  # Alpha holds Interact beside the place where Pat goes down first; the second time Pat is out of reach.
+  printf 'wait 1\ndown E\n' >"$D/hold.txt"
+  gd --quit-after 90000 -- "${C[@]}" --zone=rootwound --name=Alpha --profile=far-a \
+    --console="waitfor welcome; wait 1; kill all; wait 1; goto 250 368; echo READY" --input-script="$D/hold.txt" >"$D/alpha.log" 2>&1 &
+  local A=$!
+  wait_log "$D/alpha.log" "^\[dev\] READY" || fail "Alpha is not in place"
+  gd --quit-after 90000 -- "${C[@]}" --zone=hub --quest-at=22,24 --name=Pat --profile=far-b \
+    --console="waitfor welcome; goto 440 400; wait 1; tp rootwound; wait 1; goto 240 368; waitfor friend; wait 1; echo FIRST; die; waitfor alive; wait 3; echo SECOND; goto 480 368; wait 1; die; waitfor alive 40; wait 3; echo THIRD; wait 2.5; echo END" >"$L" 2>&1 &
+  local B=$!
+  wait_log "$L" "^\[dev\] END" 400 || fail "Pat's script did not finish"
+  stop_client "$B"; stop_client "$A"
+  part() { sed -n "/^\[dev\] $1/,/^\[dev\] $2/p" "$L"; }
+  part FIRST SECOND | grep -q "\[combat\] revived by #$(wid "$D/alpha.log")" || fail "Alpha never revived Pat"
+  part FIRST SECOND | grep "entered " && fail "the revived player was taken to another zone"
+  W=$(part FIRST SECOND | grep "\[status\]" | tail -1)
+  echo "$W" | grep -qE "pos=\(2[34][0-9]," || fail "not where they lay after the revive: ${W:-no status}"
+  part SECOND THIRD | grep -q "\[combat\] died (bled out)" || fail "Pat did not bleed out"
+  part SECOND THIRD | grep -q "entered hub from rootwound" || fail "bled out: not back in the zone of the last shrine"
+  W=$(part THIRD END | grep "\[status\]" | tail -1)
+  echo "$W" | grep -qE "pos=\(4[234][0-9],400\)" || fail "bled out: not at the last shrine: ${W:-no status}"
+  no_errors "$L" && no_errors "$D/alpha.log" || fail "errors in the logs"
+  # Alone.
+  L="$D/solo.log"
+  URL="" gd --quit-after 1500 -- --solo --zone=hub --quest-at=22,24 --profile=far-s \
+    --console="wait 1; goto 440 400; wait 1; tp rootwound; wait 1; echo FIRST; die; waitfor alive; wait 3; echo END" >"$L" 2>&1
+  part FIRST END | grep -q "entered hub from rootwound" || fail "dead alone: not back in the zone of the last shrine"
+  no_errors "$L" || fail "errors alone"
+}
+
 # A fight bot with ranged weapon $1 in Rootwound.
 ranged_solo() { # weapon
   local L="$D/$1.log"
@@ -1210,6 +1244,53 @@ stage_aim-up() {
       done
       no_errors "$L" || fail "errors in $L"
     done
+  done
+}
+
+stage_ranged-mouse() {
+  local w L n X Y
+  part() { sed -n "/^\[input\] $1/,/^\[input\] $2/p" "$L" | grep "\[ranged\] loosed"; }
+  # Shots of a part that go up at the pointer (`to=`), which is $1 (-1 left, 1 right) and above the
+  # player: within 14 degrees (the Fantail's outer arrows are 11 off), a lobbed stone higher.
+  aimed() { # side
+    awk -v w="$w" -v s="$1" -v x="$X" -v y="$Y" '
+      { a = $0; sub(/.* aim=/, "", a); a += 0
+        t = $0; if (!sub(/.* to=\(/, "", t)) next
+        split(t, p, /[,)]/); dx = p[1] - x; dy = y - 17 - p[2]
+        want = atan2(dy, dx) * 57.29578; off = (a - want) * s
+        if (dx * s > 80 && dy > 50 && off > -14 && off < (w == "sling" ? 50 : 14)) n++ }
+      END { print n + 0 }'
+  }
+  for w in arbalest sling bow; do
+    L="$D/$w.log"
+    gd --quit-after 3000 -- --solo --zone=hub --weapon="$w" --input-script="$ROOT/scripts/input/ranged_mouse.txt" --profile="mouse-$w" >"$L" 2>&1
+    grep -q "\[input\] done" "$L" || fail "$w: the script did not finish"
+    read -r X Y < <(grep "state stands:" "$L" | grep -oE "pos=[0-9]+,[0-9]+" | tr '=,' '  ' | cut -d' ' -f2-)
+    part "at the pointer" "the pointer moves" >"$D/$w.at"
+    part "the pointer moves" "a menu over it" >"$D/$w.moved"
+    echo "   $w at $X,$Y: $(grep -ohE "aim=.*" "$D/$w.at" "$D/$w.moved" | paste -sd';')"
+    # (The bow shoots on the press, then three arrows as it is let go.)
+    n=$([ "$w" = bow ] && echo 4 || echo 1)
+    [ "$(wc -l <"$D/$w.at")" = "$n" ] && [ "$(aimed -1 <"$D/$w.at")" = "$n" ] || fail "$w: held and let go, not $n shot(s) at the pointer"
+    grep -q " full" "$D/$w.at" || fail "$w: a full draw was not the special"
+    if [ "$w" = bow ]; then n=1; else
+      n=0
+      [ "$(wc -l <"$D/$w.moved")" = 1 ] && [ "$(aimed 1 <"$D/$w.moved")" = 1 ] || fail "$w: not one shot to where the pointer was as the button came up"
+    fi
+    [ "$(part "a menu over it" "a menu at once" | wc -l)" = "$n" ] || fail "$w: a draw under a menu was loosed"
+    [ "$(part "a menu at once" "held through a menu" | wc -l)" = "$n" ] || fail "$w: a click just before a menu shot after it"
+    [ "$(part "held through a menu" "a click on a menu" | wc -l)" = "$n" ] || fail "$w: the button held through a menu shot after it"
+    [ "$(part "a click on a menu" "by keys" | wc -l)" = 0 ] || fail "$w: the click that closed the menu shot"
+    grep "state played on" "$L" | grep -q "screen=none" || fail "$w: the menu is still open"
+    part "by keys" "by stick" >"$D/$w.keys"
+    [ "$(wc -l <"$D/$w.keys")" = 1 ] && ! grep -q " to=" "$D/$w.keys" || fail "$w: the key did not shoot by the keys"
+    part "by stick" "on by itself" >"$D/$w.stick"
+    [ -s "$D/$w.stick" ] && ! grep -v " aim=90 " "$D/$w.stick" || fail "$w: what the stick drew did not go up where it was pushed"
+    # Settings -> Access -> Hold to keep attacking.
+    part "on by itself" "done" >"$D/$w.on"
+    n=$(wc -l <"$D/$w.on")
+    [ "$n" -ge 3 ] && [ "$(aimed -1 <"$D/$w.on")" = "$n" ] || fail "$w: holding the button does not go on shooting at the pointer ($n)"
+    no_errors "$L" || fail "$w: errors in the run"
   done
 }
 
