@@ -1773,6 +1773,14 @@ impl Game {
         );
     }
 
+    /// Test hook `--wait-for-party=N`: fewer than N players share our zone. The clocks of
+    /// `--hold-hits-after` and `--zone-hop-after` stand still until then.
+    pub(super) fn party_missing(&self, s: &Session) -> bool {
+        self.opts
+            .wait_for_party
+            .is_some_and(|n| s.remotes.len() + 1 < n)
+    }
+
     /// Test hook `--hold-hits-after=T`: the authority sits on other players' hits (never
     /// resolving them) from T, and leaves the world 0.6 s after the first.
     fn combat_holding_hits(&mut self, s: &mut Session, from: PlayerId, seq: u32) -> bool {
@@ -1794,8 +1802,14 @@ impl Game {
 
     /// Test hook: leave the world soon after the first held hit (well inside the ledger's
     /// time-to-live, as when an authority quits or crashes between a hit and its ack).
-    pub(super) fn combat_hold_hits_tick(&mut self, s: &mut Session) {
+    pub(super) fn combat_hold_hits_tick(&mut self, s: &mut Session, dt: f32) {
         let first = HELD_FIRST.with(std::cell::Cell::get);
+        if first < 0.0
+            && self.party_missing(s)
+            && let Some(t) = &mut self.opts.hold_hits_after
+        {
+            *t += dt;
+        }
         if let Some(t) = self.opts.hold_hits_after
             && ((first >= 0.0 && s.time >= first + 0.6) || s.time >= t + 30.0)
             && s.net.is_some()

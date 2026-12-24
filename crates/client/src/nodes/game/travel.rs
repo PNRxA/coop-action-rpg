@@ -2111,7 +2111,12 @@ impl Game {
 
     /// `--zone-hop-after` / `--pull-levers-after` (smoke tests): change zone mid-fight through
     /// the first exit, and pull every lever (shared with the zone like a real pull).
-    fn zone_test_hooks(&mut self, s: &mut Session) {
+    fn zone_test_hooks(&mut self, s: &mut Session, dt: f32) {
+        if self.party_missing(s)
+            && let Some(t) = &mut s.zone.hop_after
+        {
+            *t += dt;
+        }
         if s.zone.hop_after.is_some_and(|t| s.time >= t)
             && s.player.bind().alive()
             && s.zone.fade.is_none()
@@ -2212,7 +2217,7 @@ impl Game {
     pub(super) fn tick_zone(&mut self, s: &mut Session, dt: f32) {
         self.bot_travel_to_ally(s);
         self.stand_beside(s);
-        self.zone_test_hooks(s);
+        self.zone_test_hooks(s, dt);
         self.waypoint_tour_hook(s, dt);
         self.exit_tour_hook(s, dt);
         if s.zone

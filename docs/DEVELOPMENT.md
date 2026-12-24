@@ -90,7 +90,7 @@ that).
 | `--party-shots=DIR` | Screenshots of the party HUD, pings, Party window, trade window, travel channel. |
 | `--perf-log` | Session tick times every 5 s. Online sessions also log `[net] traffic` every 10 s. |
 | `--enter-zone-after=40:rootwound` | Bot changes to a zone after N seconds. |
-| `--zone-hop-after=12` | Walk out through the zone's first exit after N seconds (once). |
+| `--zone-hop-after=12` | Walk out through the zone's first exit after N seconds (once); with `--wait-for-party` counted from when the party is there, as `--hold-hits-after` is. |
 | `--pull-levers-after=5` | Pull every lever in the zone after N seconds (once). |
 | `--kit-bot` | Bot casts its bar, Hearthmend and charged heavies. |
 | `--skill-bot` | Bot buys skill-tree nodes. |
