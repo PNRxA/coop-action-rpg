@@ -239,7 +239,7 @@ ranged-bow|120|core|solo bot with a bow: arrows and Fantails loosed, hits, kills
 ranged-arbalest|120||solo bot with an arbalest: Throughbolts through more than one foe, kills
 ranged-sling|120||solo bot with a sling: hits off a bounce, Shatterstone splinters, kills
 ranged-gate|120||real keys: shots stop at a closed gate and fly through once it is open; they pass a sleeping boss and stop at its sealed gate
-ranged-mouse|120|core|real mouse with an arbalest, a sling and a bow: held and let go the shot goes to the pointer (the bow's special too), not where the player faces; a menu over a draw lets it down, a click on a menu looses nothing; the keys aim as ever, and what the right stick drew goes where it was pushed; with Hold to keep attacking it goes on shooting while held
+ranged-mouse|120|core|real mouse with an arbalest, a sling and a bow: held and let go the shot goes to the pointer (the bow's special too), not where the player faces; a menu over a draw, or right after the click, lets it down, a button held through a menu or clicked on one looses nothing; the keys aim as ever, and what the right stick drew goes where it was pushed; with Hold to keep attacking it goes on shooting while held
 aim-up|90||real keys, then a gamepad: a bow and a blade beside a townsperson and a shrine; Up with an attack (before, with or after it) opens nothing, Up alone does
 ranged-coop|180|core|a bow and a blade in one zone: both screens agree on every hit and kill, the archer's shots are seen and ended on the other one
 ranged-pilot|150|core|the human-like pilot with a bow (real keys, real damage) clears foes in Rootwound: shots, hits, kills, no errors
@@ -1252,7 +1252,9 @@ stage_ranged-mouse() {
       n=0
       [ "$(wc -l <"$D/$w.moved")" = 1 ] && [ "$(aimed 1 <"$D/$w.moved")" = 1 ] || fail "$w: not one shot to where the pointer was as the button came up"
     fi
-    [ "$(part "a menu over it" "a click on a menu" | wc -l)" = "$n" ] || fail "$w: a draw under a menu was loosed"
+    [ "$(part "a menu over it" "a menu at once" | wc -l)" = "$n" ] || fail "$w: a draw under a menu was loosed"
+    [ "$(part "a menu at once" "held through a menu" | wc -l)" = "$n" ] || fail "$w: a click just before a menu shot after it"
+    [ "$(part "held through a menu" "a click on a menu" | wc -l)" = "$n" ] || fail "$w: the button held through a menu shot after it"
     [ "$(part "a click on a menu" "by keys" | wc -l)" = 0 ] || fail "$w: the click that closed the menu shot"
     grep "state played on" "$L" | grep -q "screen=none" || fail "$w: the menu is still open"
     part "by keys" "by stick" >"$D/$w.keys"

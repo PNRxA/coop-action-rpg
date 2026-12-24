@@ -593,11 +593,6 @@ fn bind_text(action: &str) -> String {
     }
 }
 
-/// Prompts are for a gamepad and Aim has no button there: the right stick aims.
-pub fn stick_aims() -> bool {
-    prompt_how("aim") == Prompt::RightStick
-}
-
 /// How `action` is done, as text: `[E]`, `[B]`, `[LT+X]`, `-` when nothing does it on this device
 /// (for text-only prompts and toasts).
 pub fn key_label(action: &str) -> String {

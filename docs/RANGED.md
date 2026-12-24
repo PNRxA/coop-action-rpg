@@ -189,13 +189,14 @@ Straight down on the ground means down ahead. The aim leads a moving foe (the br
 above its target at the arc its power allows; without a target a level throw leaves `loft_deg` upwards.
 While anything of this is going on, Up is a direction: it opens nothing.
 
-- **Mouse**: the left button is Attack at the pointer, at any angle: a bow shoots on the press and looses its Fantail when
-  you let go, the other two draw while it is held and loose to where the pointer is as it comes up. The body turns to the
-  pointer and the flight line shows meanwhile. The line runs from the weapon, not the chest, and the shot leaves high enough to come
-  down on the pointer: a sling's stone in the flat arc of its power, or out of reach as far that way as it goes (so there is no
-  `loft_deg`). It still bends to a foe in the cone. The keys keep walking, and the options for the hands count for the
-  button as for Attack. Not in menus, on the developer tools or during a fade: a draw that one of them
-  cuts off is let down, and a button that went down for something else has to come up before it shoots.
+- **Mouse**: the left button is Attack at the pointer, at any angle: a bow shoots on the press and looses its Fantail
+  when you let go, the other two draw while it is held and loose to where the pointer is as it comes up. The body turns
+  to the pointer and the flight line shows meanwhile. The line runs from the weapon, not the chest, and the shot leaves
+  high enough to come down on the pointer: a sling's stone in the flat arc of its power, or, out of reach, as far along
+  the line to the pointer as its power throws (so there is no `loft_deg`). It still bends to a foe in the cone. The keys
+  keep walking, and the options for the hands count for the button as for Attack. Not in menus, on the developer tools
+  or during a fade: a draw that one of them cuts off is let down, a click still waiting for the weapon too, and a button
+  that went down for something else has to come up before it shoots.
 - **Right stick** (gamepad): aims freely at any angle and shoots while it is pushed (for draw weapons: push to draw, let go to
   loose, the way it was last pushed).
 

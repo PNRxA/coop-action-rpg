@@ -584,6 +584,12 @@ impl Shooter {
         self.cooldown <= 0.0 && self.quiver.cur > 0
     }
 
+    /// What was pressed is off, also a press that still waits.
+    pub fn let_down(&mut self) {
+        self.drop_draw();
+        self.buffer = 0.0;
+    }
+
     fn drop_draw(&mut self) -> bool {
         self.drawn = 0.0;
         std::mem::take(&mut self.drawing)

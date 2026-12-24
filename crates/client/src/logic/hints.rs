@@ -10,6 +10,7 @@ use std::collections::BTreeSet;
 
 use serde::{Deserialize, Serialize};
 
+use super::bindings::Prompt;
 use super::math::Rect;
 
 /// One hint / help page.
@@ -320,11 +321,13 @@ pub fn hint(id: &str) -> Option<&'static Hint> {
 }
 
 impl Hint {
-    /// Its text for the device in use (`pad`: a gamepad; `stick_aims`: one with no button on Aim,
-    /// where the right stick does it; `half`: all of it is on one half).
-    pub fn text_for(&self, pad: bool, stick_aims: bool, half: bool) -> &'static str {
+    /// Its text for the device in use (`pad`: a gamepad; `aim`: what aims there; `half`: all
+    /// of it is on one half).
+    pub fn text_for(&self, pad: bool, aim: Prompt, half: bool) -> &'static str {
         match self.id {
-            "ranged" if stick_aims => RANGED_ON_PAD,
+            "ranged" if aim == Prompt::RightStick => RANGED_ON_PAD,
+            "ranged" if aim == Prompt::None && pad => RANGED_NO_AIM_PAD,
+            "ranged" if aim == Prompt::None => RANGED_NO_AIM,
             "ranged" if pad => RANGED_ON_AIM_PAD,
             "magic" if pad => MAGIC_ON_PAD,
             "instrument" if pad && half => INSTRUMENT_ON_HALF,
@@ -335,6 +338,11 @@ impl Hint {
 }
 
 const RANGED_ON_PAD: &str = "{attack} shoots where you steer, eight ways; held, it draws the special. The right stick aims any way and shoots. The quiver refills by itself.";
+
+/// (With nothing on Aim: the half of a gamepad whose stick walks, or a cleared binding.)
+const RANGED_NO_AIM_PAD: &str = "{attack} shoots where you steer, eight ways; held, it draws the special. The quiver refills by itself.";
+
+const RANGED_NO_AIM: &str = "{attack} shoots where you steer, left click at the pointer; hold for the special. The quiver refills by itself.";
 
 /// (With a button on Aim.)
 const RANGED_ON_AIM_PAD: &str = "{attack} shoots where you steer, eight ways; held, it draws the special. {aim} plants your feet to aim. The quiver refills by itself.";
@@ -465,19 +473,42 @@ pub fn next_card<'a>(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::logic::bindings::ACTIONS;
+    use crate::logic::bindings::{ACTIONS, Bind, Bindings, Device, Layout};
+
+    const AIM: Prompt = Prompt::Press(Bind::Button { index: 4 });
+
+    #[test]
+    fn no_hint_names_an_aim_that_is_nowhere() {
+        let h = hint("ranged").unwrap();
+        let mut without = 0;
+        for l in Layout::ALL {
+            let mut c = Bindings::default();
+            l.apply(&mut c);
+            for (dev, pad) in [(Device::Keyboard, false), (Device::Gamepad, true)] {
+                let aim = c.how("aim", dev);
+                let text = h.text_for(pad, aim, c.pad_half().is_some());
+                let press = matches!(aim, Prompt::Press(_) | Prompt::Hold(..));
+                assert_eq!(text.contains("{aim}"), press, "{} {dev:?}", l.label());
+                assert_eq!(text.contains("right stick"), aim == Prompt::RightStick);
+                without += u32::from(aim == Prompt::None);
+            }
+        }
+        assert!(without > 0, "no layout leaves Aim out");
+    }
 
     #[test]
     fn ids_unique_and_placeholders_are_actions() {
         let mut ids = BTreeSet::new();
         let texts = HINTS.iter().flat_map(|h| {
             [
-                (false, false, false),
-                (true, false, false),
-                (true, true, false),
-                (true, false, true),
+                (false, AIM, false),
+                (false, Prompt::None, false),
+                (true, AIM, false),
+                (true, Prompt::RightStick, false),
+                (true, Prompt::None, false),
+                (true, Prompt::None, true),
             ]
-            .map(|(pad, stick, half)| (h, h.text_for(pad, stick, half)))
+            .map(|(pad, aim, half)| (h, h.text_for(pad, aim, half)))
         });
         for (h, text) in texts {
             ids.insert(h.id);

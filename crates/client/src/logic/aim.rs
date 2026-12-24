@@ -75,6 +75,11 @@ impl Aimer {
         self.last.unwrap_or(Aim::keys(s.keys))
     }
 
+    /// The mouse aims what is drawn, or a click that still waits.
+    pub fn pointed(&self) -> bool {
+        matches!(self.last, Some(a) if matches!(a.by, By::Pointer(_)))
+    }
+
     /// The draw is off: nothing of it aims a later shot.
     pub fn clear(&mut self) {
         self.last = None;
@@ -109,9 +114,10 @@ impl Click {
         self.held.then_some(!was)
     }
 
-    /// Something else has the mouse or the input now.
-    pub fn cut(&mut self) {
-        self.dropped |= self.held;
+    /// Something else has the mouse or the input now. `waits`: a click let go of is still to be
+    /// loosed ([`Aimer::pointed`]).
+    pub fn cut(&mut self, waits: bool) {
+        self.dropped |= self.held || waits;
         (self.held, self.wait) = (false, true);
     }
 
@@ -119,7 +125,7 @@ impl Click {
         self.held
     }
 
-    /// It was cut off while down: what it drew is let down, not loosed.
+    /// It was cut off: what it drew, or a click that waited, is let down (`Shooter::let_down`).
     pub fn take_dropped(&mut self) -> bool {
         std::mem::take(&mut self.dropped)
     }
@@ -133,13 +139,13 @@ pub fn sight(from: V2, at: V2, dir: V2) -> Option<V2> {
 }
 
 /// The launch that carries a shot from `from` through `at` (the flat arc); out of reach, the one
-/// that gets furthest that way.
+/// that gets furthest along the line to it: halfway between that line and straight up.
 pub fn arc(from: V2, at: V2, speed: f32, gravity: f32) -> V2 {
     if let Some([flat, _]) = ballistic(from, at, speed, gravity) {
         return flat;
     }
     let d = at - from;
-    let up = (speed * speed).atan2(gravity * d.x.abs());
+    let up = std::f32::consts::FRAC_PI_4 + (-d.y).atan2(d.x.abs()) / 2.0;
     V2::new(d.x.signum() * up.cos(), -up.sin())
 }
 
@@ -169,18 +175,25 @@ mod tests {
         aimer: Aimer,
         shooter: Shooter,
         stick: bool,
-        mouse: bool,
+        click: Click,
     }
 
     impl Archer {
         fn new(class: WeaponClass) -> Self {
+            let mut click = Click::default();
+            click.step(false);
             Self {
                 class,
                 aimer: Aimer::default(),
                 shooter: Shooter::new(class.params().combo),
                 stick: false,
-                mouse: false,
+                click,
             }
+        }
+
+        /// A menu or a fade.
+        fn cut(&mut self) {
+            self.click.cut(self.aimer.pointed());
         }
 
         /// `key`: Attack on the keyboard, `press`: it went down this tick.
@@ -194,9 +207,16 @@ mod tests {
                 reach: 1.0,
                 buffer: 0.15,
             };
-            let attack = key || s.mouse;
+            let click = self.click.step(s.mouse) == Some(true);
+            let dropped = self.click.take_dropped();
+            if dropped {
+                self.shooter.let_down();
+            }
+            let free = free && !dropped;
+            let attack = key || self.click.held();
             let aim = self.aimer.pick(&Sources {
                 attack,
+                mouse: self.click.held() && free,
                 due: self.shooter.due(),
                 ..s
             });
@@ -205,7 +225,6 @@ mod tests {
             }
             let pushed = s.stick.is_some();
             let push = !std::mem::replace(&mut self.stick, pushed) && pushed;
-            let click = !std::mem::replace(&mut self.mouse, s.mouse) && s.mouse;
             let t = Trigger {
                 pressed: press || click || push,
                 held: attack || pushed,
@@ -314,6 +333,44 @@ mod tests {
     }
 
     #[test]
+    fn a_click_cut_off_at_once_shoots_nothing_after() {
+        use WeaponClass::{Arbalest, Bow, Sling};
+        let (down, up) = (at(-90.0, 0.0, true), at(-90.0, 0.0, false));
+        for class in [Arbalest, Sling] {
+            // A menu stops the clock a tick after the click; the button comes up in it.
+            let mut a = Archer::new(class);
+            assert!(a.run(1, down).is_empty());
+            a.cut();
+            assert!(a.run(60, up).is_empty(), "{class:?}");
+            // The next click is a shot again.
+            assert!(a.run(5, down).is_empty());
+            assert_eq!(a.run(1, up).len(), 1);
+        }
+        // A click before the weapon is ready, still down or let go of when the menu opens.
+        for (class, held) in [(Bow, true), (Bow, false), (Sling, true), (Sling, false)] {
+            let mut a = Archer::new(class);
+            assert_eq!(a.run(1, down).len() + a.run(1, up).len(), 1, "{class:?}");
+            assert!(a.run(1, down).is_empty());
+            if !held {
+                assert!(a.run(1, up).is_empty());
+            }
+            assert!(a.shooter.due());
+            a.cut();
+            // (Down through the menu, it is no attack after it either.)
+            let after = a.run(60, if held { down } else { up });
+            assert!(after.is_empty() && a.run(60, up).is_empty(), "{class:?}");
+        }
+    }
+
+    #[test]
+    fn a_click_in_a_dash_waits_for_its_end() {
+        let mut a = Archer::new(WeaponClass::Bow);
+        assert_eq!(a.tick(false, false, at(-90.0, 0.0, true), false), None);
+        assert_eq!(a.tick(false, false, at(-90.0, 0.0, false), false), None);
+        assert_eq!(a.run(1, NONE).len(), 1);
+    }
+
+    #[test]
     fn attack_held_on_after_the_stick_or_the_mouse_is_the_keys() {
         for old in [stick(LEFT), at(-90.0, 0.0, true)] {
             let mut a = Archer::new(WeaponClass::Arbalest);
@@ -356,17 +413,19 @@ mod tests {
         assert_eq!(c.step(false), None);
         assert_eq!((c.step(true), c.step(true)), (Some(true), Some(false)));
         // A menu opens over a draw: it is let down, and the button is no attack until it was up.
-        c.cut();
+        c.cut(false);
         assert!(!c.held() && c.take_dropped() && !c.take_dropped());
         assert_eq!((c.step(true), c.step(true)), (None, None));
         // The click that closes the menu.
-        c.cut();
+        c.cut(false);
         assert_eq!(c.step(true), None);
         assert_eq!((c.step(false), c.step(true)), (None, Some(true)));
-        // Let go in play: nothing dropped.
+        // Let go in play: nothing dropped, unless it still waits.
         assert_eq!(c.step(false), None);
-        c.cut();
+        c.cut(false);
         assert!(!c.take_dropped());
+        c.cut(true);
+        assert!(c.take_dropped());
     }
 
     #[test]
@@ -394,11 +453,56 @@ mod tests {
                     }
                     if ballistic(from, to, speed, def.gravity).is_some() {
                         assert!(near < 4.0, "{class:?} {draw} to {x},{y}: off by {near}");
-                    } else {
-                        // As far as it goes: about 45 degrees up that way.
-                        assert!(dir.x * x > 0.0 && (0.3..0.95).contains(&-dir.y), "{dir:?}");
                     }
                 }
+            }
+        }
+    }
+
+    #[test]
+    fn a_pointer_out_of_reach_is_thrown_at_as_far_as_it_goes() {
+        let def = ranged(WeaponClass::Sling).unwrap();
+        let (v, g) = (launch_speed(def, 0.0, false), def.gravity);
+        let up = |d: V2| {
+            assert!(ballistic(V2::ZERO, d, v, g).is_none(), "{d:?} is in reach");
+            let a = arc(V2::ZERO, d, v, g);
+            assert!((a.length() - 1.0).abs() < 1e-3 && a.x * d.x >= -1e-3);
+            (-a.y).atan2(a.x.abs()).to_degrees()
+        };
+        assert!((up(V2::new(300.0, 0.0)) - 45.0).abs() < 0.1);
+        assert!((up(V2::new(-300.0, 0.0)) - 45.0).abs() < 0.1);
+        assert!((up(V2::new(100.0, -150.0)) - 73.15).abs() < 0.1);
+        assert!((up(V2::new(0.0, -500.0)) - 90.0).abs() < 0.1);
+        // (Straight down is always in reach.)
+        assert_eq!(arc(V2::ZERO, V2::new(0.0, 500.0), v, g), V2::new(0.0, 1.0));
+        // Where a throw comes back to the line of sight, along the line.
+        let lands = |line: V2, dir: V2| {
+            let mut f = Flight::new(WeaponClass::Sling, false, V2::ZERO, dir * v, 9.0).unwrap();
+            let below = |p: V2| line.x.signum() * (p.y * line.x - p.x * line.y);
+            while f.step(&[]) == Step::Fly && below(f.pos) <= 0.0 {}
+            f.pos.x * line.x + f.pos.y * line.y
+        };
+        for deg in [-60.0f32, -30.0, 0.0, 30.0, 60.0, 80.0] {
+            for side in [1.0, -1.0] {
+                let line = V2::new(side * deg.to_radians().cos(), -deg.to_radians().sin());
+                let (mut far, mut last, mut edge) = (0.0f32, None, false);
+                for i in 2..700 {
+                    let d = line * i as f32;
+                    let dir = arc(V2::ZERO, d, v, g);
+                    let out = ballistic(V2::ZERO, d, v, g).is_none();
+                    if out {
+                        let l = lands(line, dir);
+                        assert!(l > far - 3.0, "{deg}: {i} px away lands at {l}, not {far}");
+                        // Over the edge of reach nothing jumps.
+                        if !std::mem::replace(&mut edge, true) {
+                            let step = angle_between(dir, last.unwrap());
+                            assert!(step < 8.0, "{deg}: turns by {step}");
+                        }
+                    }
+                    far = far.max(if out { lands(line, dir) } else { i as f32 });
+                    last = Some(dir);
+                }
+                assert!(edge, "{deg}: all in reach");
             }
         }
     }

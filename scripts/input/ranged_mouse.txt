@@ -10,7 +10,7 @@ wait 0.9
 mouseup
 wait 1.5
 log the pointer moves
-mouse 600 200
+mouse 120 60
 mousedown
 wait 0.3
 mouse 500 40
@@ -25,6 +25,24 @@ wait 0.3
 mouseup
 wait 0.3
 key Tab
+wait 1.0
+log a menu at once
+mousedown
+wait 0.05
+key Tab
+wait 0.3
+mouseup
+wait 0.3
+key Tab
+wait 1.0
+log held through a menu
+mousedown
+wait 0.3
+key Tab
+wait 0.3
+key Tab
+wait 1.2
+mouseup
 wait 1.0
 log a click on a menu
 key Escape

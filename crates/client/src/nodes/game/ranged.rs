@@ -98,7 +98,7 @@ pub(super) struct RangedSession {
     aim: Aim,
     aimer: Aimer,
     /// The left mouse button, which is Attack at the pointer.
-    pub click: Click,
+    click: Click,
     /// Where the last shot went, if not by the keys: the pose follows it through.
     shown: Option<V2>,
     stance: bool,
@@ -168,6 +168,11 @@ impl RangedSession {
             bot_lost: 0.0,
             bot_skip: Vec::new(),
         }
+    }
+
+    /// Something else has the mouse or the input: what it drew and a click that waits are off.
+    pub(super) fn cut_click(&mut self) {
+        self.click.cut(self.aimer.pointed());
     }
 
     /// Shots loosed this session.
@@ -356,7 +361,7 @@ impl Game {
     /// The left mouse button with a ranged weapon in hand; whether it just went down.
     pub(super) fn ranged_click(&self, s: &mut Session) -> Option<bool> {
         if !s.ranged.wielded() || !self.mouse_free(s) || Self::trials_blocks_casts(s) {
-            s.ranged.click.cut();
+            s.ranged.cut_click();
             return None;
         }
         s.ranged.click.step(left_button())
@@ -367,6 +372,9 @@ impl Game {
         // (Friends' slings whirl on every screen, whatever we wield ourselves.)
         s.ranged.fx.bind_mut().frame.whirls.clear();
         let dropped = s.ranged.click.take_dropped();
+        if dropped {
+            s.ranged.shooter.let_down();
+        }
         let class = self.weapon_class().filter(|c| c.is_ranged());
         if class != s.ranged.class {
             self.ranged_wield(s, class);

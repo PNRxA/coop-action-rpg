@@ -780,7 +780,7 @@ impl Game {
         super::hands::tick(free, dt);
         let mouse = free && !self.dev_ui_open();
         if !mouse && let Some(s) = &mut self.session {
-            s.ranged.click.cut();
+            s.ranged.cut_click();
         }
         // (A menu alone stops the clock: the session's own tick, which rests them too, doesn't run.)
         if !free && let Some(s) = &mut self.session {
@@ -1575,7 +1575,7 @@ impl Game {
         if !by_hand {
             // Whatever has the input now, nothing goes on by itself after it.
             s.hands.rest();
-            s.ranged.click.cut();
+            s.ranged.cut_click();
         }
         let input = self.combat_input(s, input, dt);
         let input = self.kit_input(s, input, dt);
