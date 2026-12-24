@@ -29,12 +29,13 @@ use godot::classes::canvas_item_material::{BlendMode, LightMode};
 use godot::classes::cpu_particles_2d::{EmissionShape, Parameter};
 use godot::classes::light_2d::BlendMode as LightBlend;
 use godot::classes::{
-    CanvasItem, CanvasItemMaterial, CanvasModulate, CpuParticles2D, Gradient, Node, Node2D,
-    PointLight2D, RenderingServer, ShaderMaterial, Sprite2D, Texture2D,
+    CanvasItem, CanvasItemMaterial, CanvasModulate, CpuParticles2D, DisplayServer, Gradient, Node,
+    Node2D, PointLight2D, RenderingServer, ShaderMaterial, Sprite2D, Texture2D,
 };
 use godot::prelude::*;
 
 use super::props::PropLight;
+use crate::logic::math::V2;
 use crate::logic::prefs::LightingQuality;
 use crate::logic::zone::{Biome, ZoneDef, cell_feet};
 
@@ -67,7 +68,7 @@ impl LightSize {
             LightSize::Large => 3,
         }
     }
-    fn radius(self) -> f32 {
+    pub(super) fn radius(self) -> f32 {
         match self {
             LightSize::Glint => 16.0,
             LightSize::Small => 48.0,
@@ -530,6 +531,8 @@ pub struct Lighting {
     /// Candidate list, reused every frame: (sort key, index; dynamics are offset by `statics`).
     order: Vec<(f32, u32)>,
     base_ambient: Color,
+    /// The zone's light in the usual world.
+    usual: Color,
     ambient: Color,
     mood: Mood,
     time: f32,
@@ -542,6 +545,17 @@ pub struct Lighting {
     /// Somebody has put out the lights (the Snuffer): whether, and how far it has come, 0 to 1.
     dark: bool,
     darkness: f32,
+    /// Shade, mist and what lives in it (`nodes/atmosphere.rs`), and what it is told each frame: the
+    /// lights that burn, who moves about, and what has to be seen (with the room it wants).
+    air: Option<super::atmosphere::Air>,
+    glows: Vec<crate::logic::atmosphere::Glow>,
+    pub(super) bodies: Vec<(V2, V2)>,
+    pub(super) clear: Vec<(V2, f32)>,
+    /// What front shapes must not cover, besides that; how solid the secret walls are; whether the view
+    /// shows more than its 640x360 (zoomed out); the chests opened.
+    pub(super) seen: Vec<V2>,
+    pub(super) walls: Vec<f32>,
+    pub(super) whole: bool,
 }
 
 /// The lights go out, and come back, over this long (no flash).
@@ -594,6 +608,7 @@ impl Lighting {
             dynamics: Vec::with_capacity(32),
             order: Vec::with_capacity(96),
             base_ambient: Color::WHITE,
+            usual: Color::WHITE,
             ambient: Color::WHITE,
             mood: Mood::Calm,
             time: 0.0,
@@ -603,6 +618,13 @@ impl Lighting {
             dip: 0.0,
             dark: false,
             darkness: 0.0,
+            air: None,
+            glows: Vec::with_capacity(POOL_HIGH),
+            bodies: Vec::new(),
+            clear: Vec::new(),
+            seen: Vec::new(),
+            walls: Vec::new(),
+            whole: false,
         }
     }
 
@@ -653,6 +675,9 @@ impl Lighting {
             LightingQuality::Off
         };
         self.ambience = Some(Ambience::new(zone.biome, zone_root, q));
+        // (Without a window there is none.)
+        self.air = (DisplayServer::singleton().get_name() != "headless")
+            .then(|| super::atmosphere::Air::new(zone, zone_root));
         self.apply_quality(true);
         godot_print!(
             "[light] zone {}: {} static lights, quality {:?}",
@@ -676,8 +701,25 @@ impl Lighting {
     }
 
     /// Starts a frame's dynamic sources (players, bosses).
-    pub fn begin(&mut self) {
+    /// (`opened`: whether the chest of that id was.)
+    pub fn begin(&mut self, opened: impl Fn(&str) -> bool) {
         self.dynamics.clear();
+        self.bodies.clear();
+        self.clear.clear();
+        self.seen.clear();
+        self.walls.clear();
+        let Some(air) = &mut self.air else { return };
+        air.sync(self.whole);
+        for (at, tone) in air.lamps() {
+            self.dynamics
+                .push(Source::new(at, tone, 0.78, LightSize::Medium).flicker(0.05));
+        }
+        // (Chests glint, for the shade between the lamps must not hide them.)
+        for (_, at) in air.chests().filter(|(id, _)| !opened(id)) {
+            let gold = Color::from_rgba(1.0, 0.86, 0.6, 1.0);
+            self.dynamics
+                .push(Source::new(at, gold, 0.4, LightSize::Small).halo(0.0));
+        }
     }
 
     pub fn push(&mut self, s: Source) {
@@ -715,6 +757,7 @@ impl Lighting {
     /// The zone's own light, less in a darker world (docs/DUSK.md).
     pub fn set_ambient_of(&mut self, zone: &ZoneDef) {
         let c = biome_ambient(zone.biome, zone.start);
+        self.usual = c;
         let left = if crate::logic::dusk::reaches(&zone.id) {
             crate::logic::dusk::step(crate::logic::dusk::now()).light
         } else {
@@ -836,6 +879,7 @@ impl Lighting {
         // Settings -> Graphics -> Ambient effects also turns the waver off.
         let flicker_on = self.quality == LightingQuality::High && super::prefs::ambient();
         let t = self.time;
+        self.glows.clear();
         for slot in 0..self.pool.len() {
             let src = (slot < cap)
                 .then(|| self.order.get(slot))
@@ -873,6 +917,12 @@ impl Lighting {
             } else {
                 energy *= 1.0 - self.darkness;
             }
+            self.glows.push(crate::logic::atmosphere::Glow {
+                at: super::lv(s.pos),
+                reach: s.size.radius() * reach * 1.25,
+                strength: energy,
+                tone: [s.color.r, s.color.g, s.color.b],
+            });
             let ti = s.size.index();
             if self.shown[slot] != Some(ti) {
                 if let Some(tex) = &self.textures[ti] {
@@ -903,6 +953,43 @@ impl Lighting {
                 ));
             }
         }
+        self.breathe(view, dt);
+    }
+
+    fn breathe(&mut self, view: Vector2, dt: f32) {
+        // How much of the zone's usual light there is just now.
+        let (a, b) = (self.ambient, self.usual);
+        let dim = (a.r + a.g + a.b) / (b.r + b.g + b.b).max(0.1) * self.dimmed(DARK_AMBIENT);
+        let fight = matches!(self.mood, Mood::Boss { .. });
+        if let Some(air) = &mut self.air {
+            air.tick(&super::atmosphere::Moment {
+                view,
+                dt,
+                fight,
+                dim: dim.min(1.0),
+                dark: self.darkness,
+                lights: &self.glows,
+                bodies: &self.bodies,
+                clear: &self.clear,
+                seen: &self.seen,
+                walls: &self.walls,
+            });
+        }
+    }
+
+    /// The zone's secret walls, for the air to show them as the rock beside them.
+    pub fn set_walls(&mut self, walls: Vec<Vec<(i32, i32)>>) {
+        if let Some(a) = &mut self.air {
+            a.set_walls(walls);
+        }
+    }
+
+    /// How the far scenery looks through the air: its tone, how much of it there is,
+    /// and whether the backdrop's own light shafts go.
+    pub fn haze(&self) -> ([f32; 3], f32, bool) {
+        self.air
+            .as_ref()
+            .map_or(([0.0; 3], 0.0, false), super::atmosphere::Air::haze)
     }
 
     /// Removes the rig (session end).

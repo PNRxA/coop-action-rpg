@@ -29,6 +29,8 @@ use crate::logic::speech::{
 
 /// Meta of the box with the details of the item in focus ([`details_box`]).
 const DETAILS: &str = "speech_details";
+/// Meta of a control with an explanation of its own ([`explain`]).
+const EXPLAINED: &str = "speech_explained";
 /// Meta of a text field with a password behind a `#` ([`has_password`]).
 const PASSWORD: &str = "speech_password";
 /// Meta of a button that changes a value: what the value is now ([`value`]).
@@ -269,6 +271,11 @@ pub fn rebuilt() {
 /// Marks a label as its screen's title, said when the screen opens (large ones are found without).
 pub fn title(l: &mut Gd<Label>) {
     l.set_meta(TITLE, &true.to_variant());
+}
+
+/// What `c` does, said after its name in place of the screen's details box.
+pub fn explain(c: &mut Gd<Control>, text: &str) {
+    c.set_meta(EXPLAINED, &text.to_variant());
 }
 
 /// Marks the box that shows the details of whatever is in focus (a text, or a box of labels): its
@@ -699,7 +706,12 @@ impl Speech {
         }
         all.push_str(&text);
         if f.role == Role::Plain || f.role == Role::Button {
-            let lines: Vec<String> = details_of(&screen)
+            let details = if c.has_meta(EXPLAINED) {
+                c.get_meta(EXPLAINED).to_string()
+            } else {
+                details_of(&screen)
+            };
+            let lines: Vec<String> = details
                 .lines()
                 .map(|l| l.trim().to_owned())
                 .filter(|l| !l.is_empty() && !text.contains(l.as_str()))
