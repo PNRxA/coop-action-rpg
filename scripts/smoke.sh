@@ -60,11 +60,11 @@ multiplayer|420|core|two clients: drop-in, zone changes, party, travel to ally, 
 ally-late|60|core|travel to an ally who entered the zone just before and says where they stand only later
 talk-quit|60|core|somebody leaves in the middle of a talk; whoever saw it changes zones after
 social|120||emotes, chat bubbles, profiles, inspect between two clients
-combat|180|core|shared combat: two bots agree on every hit and kill; downed + revived
+combat|240|core|shared combat: two bots agree on every hit and kill; downed + revived
 revive-far|180|core|a player whose last shrine is in another zone goes down beside a friend: revived, they get up where they lay; bled out, and dead alone, they get up at that shrine
 authority-quits|180|core|three bots; the authority quits mid-fight: replay, kill numbering
-authority-hops|180||three bots; the authority walks into another zone mid-fight
-hit-handover|150|core|the authority leaves between a hit and its acknowledgement: the next one replays it, once
+authority-hops|240||three bots; the authority walks into another zone mid-fight
+hit-handover|180|core|the authority leaves between a hit and its acknowledgement: the next one replays it, once
 skills-coop|150||shared kill XP in each player's weapon skill; combat/total level seen
 gate|120||shared lever/gate, late joiner gets the prop state
 kind-shellgrub|120||solo bot fights shellgrubs
@@ -1104,13 +1104,17 @@ stage_combat() {
   # After 14 s Bravo walks to Alpha and goes down beside it (24 s at the latest): the
   # terrace has a pit both can cross now, and with a fixed time Bravo could go down a screen
   # away, behind a stonehorn, with 15 s to bleed out.
+  # Whoever enters a zone first runs its enemies, and the oldest one left inherits them, so here
+  # and below a client starts only once the one before it is in. Alpha stands still until then
+  # (--wait-for-party): what it hit alone is not for Bravo's log. Headless frames come at 145/s
+  # at most: Alpha stays 49 s, enough for 20 s of Bravo's start-up, and goes before Bravo.
   # (World events pinned to the hub: a scheduled vigil in Rootwound spawned mid-stage
   # depending on the wall clock.)
   local EV=--world-event=vigil@hub:100000:60
-  gd --quit-after 5700 -- --connect="$URL" --world=fight --zone=rootwound --name=Alpha --bot --fight --hit-mul=9 --invulnerable --respawn=6 "$EV" --profile=fight-a >"$D/fa.log" 2>&1 &
+  gd --quit-after 7200 -- --connect="$URL" --world=fight --zone=rootwound --name=Alpha --bot --fight --wait-for-party=2 --hit-mul=9 --invulnerable --respawn=6 "$EV" --profile=fight-a >"$D/fa.log" 2>&1 &
   local A=$!
-  sleep 1
-  gd --quit-after 6200 -- --connect="$URL" --world=fight --zone=rootwound --name=Bravo --bot --fight --hit-mul=9 --down-after=14 --respawn=6 "$EV" --profile=fight-b >"$D/fb.log" 2>&1 &
+  wait_log "$D/fa.log" "zone welcome: zone=rootwound" || fail "Alpha did not get in"
+  gd --quit-after 7700 -- --connect="$URL" --world=fight --zone=rootwound --name=Bravo --bot --fight --hit-mul=9 --down-after=14 --respawn=6 "$EV" --profile=fight-b >"$D/fb.log" 2>&1 &
   local B=$!
   wait "$A" "$B"
   local AID BID MAXES
@@ -1300,12 +1304,15 @@ stage_ranged-gate() {
 
 stage_ranged-coop() {
   start_server
-  gd --quit-after 4500 -- --connect="$URL" --world=ranged --zone=rootwound --name=Blade --bot --fight --hit-mul=9 --invulnerable --respawn=6 --profile=ranged-a >"$D/ra.log" 2>&1 &
+  # The blade stays until the other is gone, or shots would fly that nobody else sees.
+  gd --quit-after 90000 -- --connect="$URL" --world=ranged --zone=rootwound --name=Blade --bot --fight --wait-for-party=2 --hit-mul=9 --invulnerable --respawn=6 --profile=ranged-a >"$D/ra.log" 2>&1 &
   local A=$!
-  sleep 1
+  wait_log "$D/ra.log" "zone welcome: zone=rootwound" || fail "the blade did not get in"
   gd --quit-after 3600 -- --connect="$URL" --world=ranged --zone=rootwound --name=Archer --bot --fight --weapon=bow --hit-mul=9 --invulnerable --respawn=6 --profile=ranged-b >"$D/rb.log" 2>&1 &
   local B=$!
-  wait "$A" "$B"
+  wait "$B"
+  sleep 1
+  stop_client "$A"
   local AID BID MAXES
   AID=$(wid "$D/ra.log"); BID=$(wid "$D/rb.log")
   # The same hits and kills on both screens while both were there (as in `combat`).
@@ -1412,12 +1419,15 @@ stage_magic-gate() {
 
 stage_magic-coop() {
   start_server
-  gd --quit-after 6900 -- --connect="$URL" --world=magic --zone=rootwound --name=Blade --bot --fight --hit-mul=2 --invulnerable --respawn=6 --profile=magic-a >"$D/ma.log" 2>&1 &
+  # (The blade stays until the other is gone, as in `ranged-coop`.)
+  gd --quit-after 90000 -- --connect="$URL" --world=magic --zone=rootwound --name=Blade --bot --fight --wait-for-party=2 --hit-mul=2 --invulnerable --respawn=6 --profile=magic-a >"$D/ma.log" 2>&1 &
   local A=$!
-  sleep 1
+  wait_log "$D/ma.log" "zone welcome: zone=rootwound" || fail "the blade did not get in"
   gd --quit-after 6000 -- --connect="$URL" --world=magic --zone=rootwound --name=Caster --bot --fight --weapon=censer --hit-mul=2 --invulnerable --respawn=6 --profile=magic-b >"$D/mb.log" 2>&1 &
   local B=$!
-  wait "$A" "$B"
+  wait "$B"
+  sleep 1
+  stop_client "$A"
   local AID BID MAXES k
   AID=$(wid "$D/ma.log"); BID=$(wid "$D/mb.log")
   # The same hits and kills on both screens while both were there (as in `combat`).
@@ -1462,18 +1472,21 @@ stage_authority-quits() {
   start_server
   # Rootwound is a level-5 mixed group: level-1 test bots hit harder (--hit-mul) and, where only
   # the authority hand-over is under test, take no damage.
-  gd --quit-after 2500 -- --connect="$URL" --world=mig --zone=rootwound --name=Alpha --bot --fight --hit-mul=9 --invulnerable --respawn=12 --profile=mig-a >"$D/ma.log" 2>&1 &
+  gd --quit-after 90000 -- --connect="$URL" --world=mig --zone=rootwound --name=Alpha --bot --fight --hit-mul=9 --invulnerable --respawn=12 --profile=mig-a >"$D/ma.log" 2>&1 &
   local A=$!
-  sleep 1
+  wait_log "$D/ma.log" "zone welcome: zone=rootwound" || fail "Alpha did not get in"
   gd --quit-after 5000 -- --connect="$URL" --world=mig --zone=rootwound --name=Bravo --bot --fight --hit-mul=9 --invulnerable --respawn=12 --profile=mig-b >"$D/mb.log" 2>&1 &
   local B=$!
-  sleep 1  # Bravo must be older than Charlie (it inherits the zone)
+  wait_log "$D/mb.log" "zone welcome: zone=rootwound" || fail "Bravo did not get in"
   gd --quit-after 5000 -- --connect="$URL" --world=mig --zone=rootwound --name=Charlie --bot --fight --hit-mul=9 --invulnerable --respawn=12 --profile=mig-c >"$D/mc.log" 2>&1 &
   local C=$!
-  wait "$A" "$B" "$C"
+  # Alpha goes in the middle of the fight of three, however long the others took to start.
+  wait_log "$D/mc.log" "authority scaled enemies for 3 players" || fail "no 3-player scaling"
+  sleep 8
+  stop_client "$A"
+  wait "$B" "$C"
   local BID
   BID=$(wid "$D/mb.log")
-  grep -q "authority scaled enemies for 3 players" "$D/mc.log" || fail "no 3-player scaling"
   grep -q "took over authority: replaying" "$D/mb.log" || fail "Bravo did not take over"
   grep -q "authority scaled enemies for 2 players" "$D/mc.log" || fail "no re-scaling after the authority left"
   grep -q "\[combat\] kill e=.*auth=#$BID" "$D/mc.log" || fail "no kill under the new authority"
@@ -1488,13 +1501,14 @@ stage_authority-quits() {
 
 stage_authority-hops() {
   start_server
-  gd --quit-after 4500 -- --connect="$URL" --world=hop --zone=rootwound --name=Alpha --bot --fight --hit-mul=9 --invulnerable --zone-hop-after=12 --respawn=12 --profile=hop-a >"$D/ha.log" 2>&1 &
+  # Alpha leaves 25 s in: time for both others to start, one after the other, and fight along.
+  gd --quit-after 5500 -- --connect="$URL" --world=hop --zone=rootwound --name=Alpha --bot --fight --hit-mul=9 --invulnerable --zone-hop-after=25 --respawn=12 --profile=hop-a >"$D/ha.log" 2>&1 &
   local A=$!
-  sleep 1
-  gd --quit-after 4500 -- --connect="$URL" --world=hop --zone=rootwound --name=Bravo --bot --fight --hit-mul=9 --invulnerable --respawn=12 --profile=hop-b >"$D/hb.log" 2>&1 &
+  wait_log "$D/ha.log" "zone welcome: zone=rootwound" || fail "Alpha did not get in"
+  gd --quit-after 6500 -- --connect="$URL" --world=hop --zone=rootwound --name=Bravo --bot --fight --hit-mul=9 --invulnerable --respawn=12 --profile=hop-b >"$D/hb.log" 2>&1 &
   local B=$!
-  sleep 1  # Bravo must be older than Charlie (it inherits the zone)
-  gd --quit-after 4500 -- --connect="$URL" --world=hop --zone=rootwound --name=Charlie --bot --fight --hit-mul=9 --invulnerable --respawn=12 --profile=hop-c >"$D/hc.log" 2>&1 &
+  wait_log "$D/hb.log" "zone welcome: zone=rootwound" || fail "Bravo did not get in"
+  gd --quit-after 6500 -- --connect="$URL" --world=hop --zone=rootwound --name=Charlie --bot --fight --hit-mul=9 --invulnerable --respawn=12 --profile=hop-c >"$D/hc.log" 2>&1 &
   local C=$!
   wait "$A" "$B" "$C"
   local AID BID
@@ -1518,13 +1532,13 @@ stage_authority-hops() {
 
 stage_hit-handover() {
   start_server
-  # Alpha (authority) stops resolving Bravo's hits 12 s in and leaves 2.5 s later: those hits
-  # are in flight (sent, never acknowledged). Bravo inherits the zone and must apply each held
-  # hit exactly once.
-  gd --quit-after 4000 -- --connect="$URL" --world=handover --zone=rootwound --name=Alpha --bot --fight --hit-mul=9 --invulnerable --respawn=6 --hold-hits-after=8 --profile=ho-a >"$D/ha.log" 2>&1 &
+  # Alpha (authority) stops resolving Bravo's hits 15 s in and leaves 0.6 s after the
+  # first: those hits are in flight (sent, never acknowledged). Bravo inherits the zone and must
+  # apply each held hit exactly once.
+  gd --quit-after 5000 -- --connect="$URL" --world=handover --zone=rootwound --name=Alpha --bot --fight --hit-mul=9 --invulnerable --respawn=6 --hold-hits-after=15 --profile=ho-a >"$D/ha.log" 2>&1 &
   local A=$!
-  sleep 1
-  gd --quit-after 4000 -- --connect="$URL" --world=handover --zone=rootwound --name=Bravo --bot --fight --hit-mul=9 --invulnerable --respawn=6 --profile=ho-b >"$D/hb.log" 2>&1 &
+  wait_log "$D/ha.log" "zone welcome: zone=rootwound" || fail "Alpha did not get in"
+  gd --quit-after 5000 -- --connect="$URL" --world=handover --zone=rootwound --name=Bravo --bot --fight --hit-mul=9 --invulnerable --respawn=6 --profile=ho-b >"$D/hb.log" 2>&1 &
   local B=$!
   wait "$A" "$B"
   local BID held n
@@ -1704,8 +1718,9 @@ stage_elite-session() {
 
   # An authority that is gone before its first snapshot: the next one rolls.
   local CROWD; crowd_bin
-  CROWD_MUTE=1 "$CROWD" "$URL" 1 12 >"$D/crowd.txt" 2>&1 &
-  sleep 1
+  # (It says nothing itself: the server does. It stays 23 s, for Echo to come in meanwhile.)
+  CROWD_MUTE=1 "$CROWD" "$URL" 1 20 >"$D/crowd.txt" 2>&1 &
+  wait_log "$D/server.log" 'zone change.*"crowd".*"rootwound"' || fail "the mute authority did not get in"
   gd -- --connect="$URL" --world=crowd --zone=rootwound --invulnerable --name=Echo --elite-seed=11 --profile=es-echo >"$D/e.log" 2>&1 &
   P+=($!)
   # (Echo knows the zone's seed at once: it is the server's, whoever was there first.)
@@ -5524,10 +5539,11 @@ stage_trade-crash() {
   start_server --no-store
   grep -q "worlds are not kept" "$D/server.log" || fail "the server keeps worlds: this would test the other way"
   local C=(--connect="$URL" --world=tc --zone=hub --bot --route= --invulnerable)
+  # (Alpha has to be in first, here and in 2.: the lower id asks, and pays the 25 coins.)
   # 1. Alpha saves its escrow and dies before telling Bravo: on restart both abort.
   gd --quit-after 6000 -- "${C[@]}" --name=Alpha --trade-test --trade-crash=prepared --profile=tc-a >"$D/a1.log" 2>&1 &
   local A=$!
-  sleep 1
+  wait_log "$D/a1.log" "zone welcome: zone=hub" || fail "Alpha did not get in"
   gd --quit-after 9000 -- "${C[@]}" --name=Bravo --trade-test --profile=tc-b >"$D/b1.log" 2>&1 &
   local B=$!
   wait "$A"
@@ -5544,7 +5560,7 @@ stage_trade-crash() {
   # forget the trade once Alpha is back.
   gd --quit-after 6000 -- "${C[@]}" --world=tc2 --name=Alpha --trade-test --trade-crash=committed --profile=tc-c >"$D/a3.log" 2>&1 &
   A=$!
-  sleep 1
+  wait_log "$D/a3.log" "zone welcome: zone=hub" || fail "Alpha did not get in"
   gd --quit-after 9000 -- "${C[@]}" --world=tc2 --name=Bravo --trade-test --profile=tc-d >"$D/b3.log" 2>&1 &
   B=$!
   wait "$A"
@@ -6150,10 +6166,12 @@ stage_trade-server() {
   local C=(--connect="$URL" --zone=hub --bot --route= --invulnerable) A B l CA CB
   local OVER="\\[trade\\] \\(done with\\|aborted nonce=\\)"
   # Alpha asks and is ready first, so its word is out when it dies. 25 of its coins are in the trade.
+  # (The lower id asks: Alpha has to be in first.)
   pair_up() { # world, Alpha's crash point, profile prefix, log suffix
+    : >"$D/a$4.log"
     gd --quit-after 90000 -- "${C[@]}" --world="$1" --name=Alpha --trade-test --trade-crash="$2" --profile="$3-a" >"$D/a$4.log" 2>&1 &
     A=$!
-    sleep 1
+    wait_log "$D/a$4.log" "zone welcome: zone=hub" || fail "Alpha did not get in"
     gd --quit-after 90000 -- "${C[@]}" --world="$1" --name=Bravo --trade-test --profile="$3-b" >"$D/b$4.log" 2>&1 &
     B=$!
     wait "$A"
