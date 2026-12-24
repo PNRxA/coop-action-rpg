@@ -1561,6 +1561,103 @@ fn dressed(level: u16, class: WeaponClass, named: &[u16], kinds: &[String]) -> (
     (sum.0 / f64::from(ROLLS), sum.1 / f64::from(ROLLS))
 }
 
+/// Darker worlds (docs/DUSK.md): for somebody all forged every step is harder than the one before, the
+/// darkest one a good deal harder than the last zone of the usual world, and none out of reach; a boss stays
+/// a fight of minutes.
+#[test]
+fn darker_worlds_are_hard_not_hopeless() {
+    use super::dusk::{DARKEST, foe_level_at, muls};
+    let farms = farms();
+    let class = WeaponClass::ShortBlade;
+    let fight = |zone: &str, n: u8, kinds: &[String]| {
+        // (The best a forge makes, at the end of the story.)
+        let c = dressed_against(60, foe_level_at(balance(), zone, n), class, &[], kinds);
+        let (hp, harm) = muls(n);
+        (c.0 * f64::from(hp), c.1 / f64::from(harm))
+    };
+    let pick: Vec<&Farm> = farms.iter().filter(|f| f.level > 1).collect();
+    let mean = |n: u8| {
+        let rows: Vec<(f64, f64)> = pick.iter().map(|f| fight(&f.id, n, &f.kinds)).collect();
+        let k = rows.len() as f64;
+        (
+            rows.iter().map(|r| r.0).sum::<f64>() / k,
+            rows.iter().map(|r| r.1).sum::<f64>() / k,
+        )
+    };
+    let last = pick.last().unwrap();
+    let usual = fight(&last.id, 0, &last.kinds);
+    eprintln!(
+        "usual last zone: kill {:.2} s, hits {:.1}",
+        usual.0, usual.1
+    );
+    let mut before = mean(0);
+    for n in 1..=DARKEST {
+        let now = mean(n);
+        eprintln!("step {n}: kill {:.2} s, hits to die {:.1}", now.0, now.1);
+        assert!(now.0 > before.0 * 1.02 && now.1 < before.1, "step {n}");
+        assert!(now.0 < usual.0 * 1.5 && now.1 > 8.0, "step {n}: {now:?}");
+        before = now;
+    }
+    assert!(before.0 > usual.0 && before.1 < usual.1 * 0.8, "{before:?}");
+    for (key, _, _) in model::bosses() {
+        let hp = f64::from(super::enemy_ai::catalog().by_name(&key).unwrap().hp);
+        let zone = match key.as_str() {
+            "colossus" => "shardcrown_arena",
+            "kilnwraith" => "wraith_arena",
+            "soughmother" => "sough_arena",
+            "falselight" => "false_harbour",
+            _ => "great_balance",
+        };
+        for n in 0..=DARKEST {
+            let level = foe_level_at(balance(), zone, n);
+            let scaled = super::enemy_ai::catalog()
+                .level_scaling
+                .hp(hp as i32, level);
+            let c = model::geared(&best_for(60), class, 60, (58, 10), 1);
+            let worn = model::best_relics(&c);
+            let (weapon, kit) = model::dps(&c, &worn);
+            let secs = f64::from(scaled) * f64::from(super::dusk::step(n).boss)
+                / model::uptime(&key)
+                / (weapon + kit);
+            eprintln!("{key} step {n}: level {level}, {secs:.0} s");
+            if n > 0 {
+                assert!((30.0..480.0).contains(&secs), "{key} step {n}: {secs:.0} s");
+            }
+        }
+    }
+}
+
+/// The best forged set for `level`.
+fn best_for(level: u16) -> model::GearSet {
+    model::GearSet {
+        rarity: Rarity::Epic,
+        trinket: Some(603),
+        ..*model::forged_for(level).expect("a forged tier")
+    }
+}
+
+/// `(seconds to kill one, hits to die)` against `kinds` of level `foes`, for a character of `level` in the
+/// best forged set.
+fn dressed_against(
+    level: u16,
+    foes: u16,
+    class: WeaponClass,
+    named: &[u16],
+    kinds: &[String],
+) -> (f64, f64) {
+    let mut c = model::geared(&best_for(level), class, level, (58, 10), 1);
+    let mut rng = Rng::new(9);
+    for id in named {
+        model::wear_named(&mut c, *id, (58, 10), &mut rng);
+    }
+    let worn = model::best_relics(&c);
+    let (weapon, kit) = model::dps(&c, &worn);
+    (
+        model::enemy_hp(kinds, foes) / (weapon * model::named_factor(&c) + kit),
+        model::hits_to_die(&c, kinds, foes),
+    )
+}
+
 /// Named gear is a step sideways: with what it does, a named weapon comes to about what the forge's best
 /// one of the same level does; each piece of armour costs a little of the plain numbers; and nobody in four
 /// pieces of a set (or six named pieces) is ahead of somebody all forged in both hitting and holding out.

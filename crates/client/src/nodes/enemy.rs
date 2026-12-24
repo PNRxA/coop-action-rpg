@@ -329,6 +329,8 @@ pub fn elite_tint(e: Elite) -> Color {
         Elite::Shielded => Color::from_rgba8(170, 215, 255, 255),
         Elite::Fast => Color::from_rgba8(255, 235, 140, 255),
         Elite::Volatile => Color::from_rgba8(255, 150, 120, 255),
+        Elite::Smouldering => Color::from_rgba8(255, 190, 110, 255),
+        Elite::Warding => Color::from_rgba8(200, 170, 255, 255),
     }
 }
 
@@ -774,6 +776,11 @@ impl EnemyNode {
     /// Any client: a splicer's line holds on it (from the splicers' replicated state).
     pub fn set_tied(&mut self, tied: bool) {
         self.brain.tied = tied;
+    }
+
+    /// Any client: a Warding elite covers it, or no longer.
+    pub fn set_warded(&mut self, on: bool) {
+        self.brain.warded = on;
     }
 
     /// The sound of what it just did, since the last call (any client).

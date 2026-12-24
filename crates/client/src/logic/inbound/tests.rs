@@ -241,6 +241,7 @@ fn lists_and_texts_are_cut() {
         store: StoreInfo::default(),
         who: PublicId::NONE,
         proof: None,
+        dusk: 0,
     })) else {
         panic!();
     };

@@ -413,7 +413,7 @@ impl Game {
 
     /// Kill XP scaled by the zone's level (`balance.json` `zone_levels`).
     pub(super) fn scaled_kill_xp(&self, s: &Session, xp: u32, elite: bool) -> u32 {
-        balance().kill_xp_for(xp, balance().zone_level(&s.zone.zone_id), elite)
+        balance().kill_xp_for(xp, crate::logic::dusk::foe_level(&s.zone.zone_id), elite)
     }
 
     /// Enemy kind id (`enemies.json` key) of the enemy closest to `pos` (the one that just died).
@@ -436,7 +436,7 @@ impl Game {
             elite: false,
             kind: Self::kind_near(s, pos),
             biome: Some(s.zone.zone().biome.id()),
-            zone_level: balance().zone_level(&s.zone.zone_id),
+            zone_level: crate::logic::dusk::loot_level(&s.zone.zone_id),
         }
     }
 

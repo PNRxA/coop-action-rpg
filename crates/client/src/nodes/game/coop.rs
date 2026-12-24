@@ -856,7 +856,7 @@ impl Game {
             } else {
                 match party::can_travel(&self.travel_check(s, *id)) {
                     Ok(()) => {
-                        let foes = crate::logic::balance::balance().zone_level(zone);
+                        let foes = crate::logic::dusk::foe_level(zone);
                         let far = party::far_above(foes, self.character.combat_level());
                         warn = far;
                         if far {

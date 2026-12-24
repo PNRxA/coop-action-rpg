@@ -125,6 +125,7 @@ impl Client {
                 store: Default::default(),
                 who: PublicId::NONE,
                 proof: None,
+                dusk: 0,
             },
             channel: None,
         };
@@ -903,6 +904,72 @@ async fn a_password_keeps_strangers_out() {
     read_all(&dir.0, &mut text);
     let shown: String = secret(1).0.iter().map(|b| format!("{b:02x}")).collect();
     assert!(text.contains("key_hash") && !text.contains("sesame") && !text.contains(&shown));
+}
+
+/// Darker worlds (docs/DUSK.md): only the founder, not while anybody fights, kept over a restart, foes start
+/// over, and whoever hasn't said that they know stays outside.
+#[tokio::test]
+async fn the_founder_makes_the_world_darker() {
+    let dir = Dir::new("dusk");
+    let who = |n: u8, dusk: u8| Identity {
+        key: Some(secret(n).public()),
+        character: u64::from(n),
+        dusk,
+        ..Default::default()
+    };
+    let s = Server::start(Some(&dir.0)).await;
+    let mut a = Client::join(&s, 1).await;
+    let mut b = Client::join(&s, 2).await;
+    assert_eq!(a.welcome.dusk, 0);
+    a.enter("cave").await;
+    a.send(ClientMsg::EntityStates(vec![foe(1, 0), foe(2, 9)]))
+        .await;
+    a.enter("hall").await;
+    a.send(ClientMsg::EntityStates(vec![foe(1, 7)])).await;
+    let news = |m: ServerMsg| match m {
+        ServerMsg::Dusk { step, .. } => Some(Ok(step)),
+        ServerMsg::DuskRefused(why) => Some(Err(why)),
+        _ => None,
+    };
+    b.send(ClientMsg::SetDusk { step: 2 }).await;
+    assert_eq!(b.until(news).await, Err(DuskRefusal::NotYours));
+    b.send(ClientMsg::Fighting(true)).await;
+    // (In order for one connection only: until the server has heard it.)
+    b.page().await;
+    a.send(ClientMsg::SetDusk { step: 2 }).await;
+    let no = DuskRefusal::Fight { name: "P2".into() };
+    assert_eq!(a.until(news).await, Err(no));
+    b.send(ClientMsg::Fighting(false)).await;
+    b.page().await;
+    // (Nonsense is as dark as it gets.)
+    a.send(ClientMsg::SetDusk { step: 200 }).await;
+    assert_eq!(a.until(news).await, Ok(3));
+    assert_eq!(b.until(news).await, Ok(3));
+    a.send(ClientMsg::SetDusk { step: 2 }).await;
+    assert_eq!(a.until(news).await, Ok(2));
+    assert_eq!(b.until(news).await, Ok(2));
+    assert!(b.enter("cave").await.entities.is_empty());
+    assert!(b.enter("hall").await.entities.is_empty());
+    s.stop().await;
+    let s = Server::start(Some(&dir.0)).await;
+    for dares in [0, 1] {
+        let r = Client::try_join(&s.addr, hello("X", "w", who(3, dares))).await;
+        assert_eq!(r.err(), Some(RejectReason::Darker { step: 2 }));
+    }
+    let c = Client::try_join(&s.addr, hello("X", "w", who(3, 2)))
+        .await
+        .ok()
+        .unwrap();
+    assert_eq!(c.welcome.dusk, 2);
+    // And back.
+    let mut a = Client::try_join(&s.addr, hello("P1", "w", who(1, 3)))
+        .await
+        .ok()
+        .unwrap();
+    a.send(ClientMsg::SetDusk { step: 0 }).await;
+    assert_eq!(a.until(news).await, Ok(0));
+    assert_eq!(Client::join(&s, 4).await.welcome.dusk, 0);
+    s.stop().await;
 }
 
 fn read_all(dir: &Path, out: &mut String) {

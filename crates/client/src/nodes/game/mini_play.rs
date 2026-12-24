@@ -8,7 +8,6 @@ use godot::prelude::*;
 
 use super::{Game, Session};
 use crate::logic::audio::ev;
-use crate::logic::balance::balance;
 use crate::logic::enemy_ai::{Archetype, EnemyBrain, champion, enemy_def};
 use crate::logic::math::V2;
 use crate::logic::minis::{self, Spoils};
@@ -170,7 +169,7 @@ impl Game {
             return false;
         }
         let key = def.key.as_str();
-        let level = balance().zone_level(&s.zone.zone_id);
+        let level = crate::logic::dusk::loot_level(&s.zone.zone_id);
         // (One spawned by the developer tools is no win over the real one, like a spawned boss.)
         let real = !super::dev::is_dev_enemy(eid);
         let (spoils, xp) = if def.is_rare() {

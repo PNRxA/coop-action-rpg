@@ -36,6 +36,8 @@ pub const MAX_ITEM_BYTES: usize = 1024;
 pub const MAX_TAG: usize = 32;
 /// Longest note on a parcel, in characters.
 pub const MAX_STORE_NOTE: usize = 120;
+/// The darkest a world can be ([`Welcome::dusk`](crate::Welcome::dusk)); 0 is the usual one.
+pub const MAX_DUSK: u8 = 3;
 /// Longest key and value of a zone memo ([`ZoneMemo`]).
 pub const MAX_MEMO_KEY: usize = 48;
 pub const MAX_MEMO_BYTES: usize = 512;
@@ -177,6 +179,10 @@ pub struct Identity {
     pub session: [u8; 32],
     /// How the player reached this server.
     pub binding: Binding,
+    // ---- After protocol v28: darker worlds (docs/DUSK.md) ----
+    /// The darkest world ([`Welcome::dusk`](crate::Welcome::dusk)) this player walks into knowingly. A
+    /// darker one answers `RejectReason::Darker`, before anybody is told that they came.
+    pub dusk: u8,
 }
 
 /// A world's password on its way to the server; `Debug` doesn't show it.

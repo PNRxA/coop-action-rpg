@@ -80,6 +80,7 @@ deploy/           Caddyfile for TLS; Dockerfile and docker-compose.yml are at th
 - [QUESTS.md](docs/QUESTS.md): NPCs, dialogue and quests: story, data formats, co-op rules.
 - [COOP.md](docs/COOP.md): party HUD, pings, travel to player, trading, world events, co-op synergies, scaling.
 - [NAMED_GEAR.md](docs/NAMED_GEAR.md): named gear and sets: effects, sources, odds.
+- [DUSK.md](docs/DUSK.md): darker worlds: the steps, who sets them, what they change.
 - [MARKET.md](docs/MARKET.md): the market between players and the friends' chest: rules, limits, safety.
 - [TRIALS.md](docs/TRIALS.md): Lantern Trials, the co-op challenge rooms: mechanics, scaling, ranks, rewards, netcode.
 - [CHALLENGES.md](docs/CHALLENGES.md): daily and weekly challenges: the goals, how they are picked, pay, the glint shelf.

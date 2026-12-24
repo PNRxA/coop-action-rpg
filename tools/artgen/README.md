@@ -79,7 +79,7 @@ Write `def robe(sk, cv): ...` in the part's `redraw/doll_*.py` (garments: `doll_
 to the module's table: numbers are saved, so append only. In the layers `redraw/doll_tide.py` and then `doll_dusk.py` add to
 (cape, bottom, top, hip, face_acc, headgear) their `ROWS` come after the layers' own tables, and the `ROWS` of
 `redraw/doll_tally.py` (the challenges' shop) after those, then `redraw/doll_named.py` (named gear, weapons
-81-94 too): new rows go into the last module. Look at it with `doll_look.py`, run
+81-94 too; the pieces of a darkened world are the last rows of each layer): new rows go into the last module. Look at it with `doll_look.py`, run
 `doll_check.py <layer>`, regenerate. Add a matching icon if it is an item: its id at the end of
 `icon_names.py`, its stamp in `redraw/icons_*.py`.
 New animation: add to `rig.ANIMS` + its poses in `poses.py` (max 6 frames per row).

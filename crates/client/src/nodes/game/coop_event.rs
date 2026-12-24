@@ -74,7 +74,7 @@ pub(super) struct EventSession {
     layer: Gd<CanvasLayer>,
     /// Event ground of the current zone (beacon, spawns, the quarry's roam).
     pub(super) site: Option<we::Site>,
-    beacon: Option<(Gd<Node2D>, SheetSprite)>,
+    pub(super) beacon: Option<(Gd<Node2D>, SheetSprite)>,
     /// Pool id of the hunt's quarry (a mobile creature).
     quarry: Option<EntityId>,
     /// The quarry's current roam leg (server clock / `ROAM_SECS`), for the log.
@@ -347,7 +347,7 @@ impl Game {
             sp.play("lit");
             s.coop.wev.beacon = Some((node, sp));
         }
-        let level = crate::logic::balance::balance().zone_level(&zone.id);
+        let level = crate::logic::dusk::foe_level(&zone.id);
         // The zone's own ground / air creatures (not ceiling hangers, burrowers or minions).
         let homes: Vec<(u16, V2)> = zone
             .enemy_spawners()
@@ -1588,7 +1588,7 @@ impl Game {
             godot_print!("[event] finished slot={slot}: already paid");
             return;
         }
-        let level = crate::logic::balance::balance().zone_level(&s.zone.zone_id);
+        let level = crate::logic::dusk::foe_level(&s.zone.zone_id);
         let allies = !s.remotes.is_empty() || progress.participants > 1;
         let dur = s.coop.wev.cfg.duration(kind) as f32;
         let reward = we::reward(kind, &progress, &mine, level, dur);

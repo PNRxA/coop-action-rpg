@@ -116,6 +116,7 @@ fn every_piece_has_one_source_that_exists() {
             Source::Rare(k) => assert!(catalog().by_name(k).is_some_and(|d| d.is_rare()), "{k}"),
             Source::Zone(z) => assert!(balance().zone_levels.contains_key(z), "{z}"),
             Source::Trials | Source::Sounding => {}
+            Source::Dusk(n) => assert!((1..=crate::logic::dusk::DARKEST).contains(&n)),
         }
         // (The rumour gives neither the piece nor its name away.)
         assert!(!hint.contains(of(id).unwrap().def.name), "{hint}");
@@ -496,15 +497,20 @@ fn old_saves_and_the_market() {
 fn the_docs_list_them_all() {
     let doc = include_str!("../../../../../docs/NAMED_GEAR.md");
     let mut table = String::new();
-    for s in SetId::ALL {
-        let [two, four] = s.describe();
-        table += &format!(
-            "\n### {}\n\n*{}* Two pieces: {two} Four: {four}\n\n",
-            s.name(),
-            s.about()
-        );
+    for s in SetId::ALL.into_iter().map(Some).chain([None]) {
+        match s {
+            Some(s) => {
+                let [two, four] = s.describe();
+                table += &format!(
+                    "\n### {}\n\n*{}* Two pieces: {two} Four: {four}\n\n",
+                    s.name(),
+                    s.about()
+                );
+            }
+            None => table += "\n### Only in darker worlds\n\nThese belong to no set.\n\n",
+        }
         table += "| Id | Piece | | Effect | Source |\n| --- | --- | --- | --- | --- |\n";
-        for p in s.pieces() {
+        for p in pieces().iter().filter(|p| p.set == s) {
             let d = &p.def;
             let what = d.weapon_class().map_or(
                 crate::logic::items::equip_slot_name(d.equip_slot().unwrap()),
@@ -517,6 +523,12 @@ fn the_docs_list_them_all() {
                 Source::Zone(z) => format!("foes of `{z}`"),
                 Source::Trials => "Lantern Trials".into(),
                 Source::Sounding => "the Sounding".into(),
+                Source::Dusk(n) => {
+                    format!(
+                        "any act's boss, {} or darker",
+                        crate::logic::dusk::step(n).name
+                    )
+                }
             };
             table += &format!(
                 "| {} | {} | {} | {} | {} |\n",

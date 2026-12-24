@@ -118,6 +118,7 @@ impl Game {
         let master = self.player_key();
         let name = self.character.name.clone();
         let appearance = self.character.effective_appearance();
+        let dusk = self.dusk_dares();
         Box::new(move |code| {
             let key = master.map(|k| k.for_world(code));
             let hello = ClientMsg::Hello {
@@ -130,6 +131,7 @@ impl Game {
                     character,
                     password,
                     binding,
+                    dusk,
                     ..Default::default()
                 },
             };
@@ -241,6 +243,7 @@ impl Game {
                 s.store.page = Some(page);
                 self.lodging_page_arrived(s);
                 self.world_page_refresh(s);
+                self.dusk_look(s);
             }
             msg
             @ (ServerMsg::Market(_) | ServerMsg::MarketNews(_) | ServerMsg::ChestLog { .. }) => {

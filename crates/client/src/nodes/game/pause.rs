@@ -73,7 +73,8 @@ impl Game {
         center.set_size(Vector2::new(640.0, 360.0));
         let mut panel = PanelContainer::new_alloc();
         let mut col = VBoxContainer::new_alloc();
-        col.add_theme_constant_override("separation", 4);
+        // (Online there are more rows: they stand closer.)
+        col.add_theme_constant_override("separation", if solo { 4 } else { 2 });
         col.set_custom_minimum_size(Vector2::new(ROW_W, 0.0));
         let mut title = Label::new_alloc();
         title.set_text(if solo { "Paused" } else { "Menu" });
@@ -118,6 +119,12 @@ impl Game {
                 if let Some(s) = &mut g.session {
                     Self::open_chat(s);
                 }
+            }));
+        }
+        if !dropped && self.dusk_offered() {
+            items.push(("Darker worlds", |g| {
+                g.close_pause();
+                g.dusk_page_open();
             }));
         }
         // (One half of a gamepad has no button left for it either. With "Reconnect" there is no

@@ -1,0 +1,112 @@
+//! How `0.1.0/` was made: put into `crates/client/tests/` of the commit of that release (09079713,
+//! protocol v27) as `make_hosted.rs` and run with `OUT=<folder>`. The game's own server for a hosted
+//! world, its own client and savers. What it leaves is told in `tests/release.rs`.
+
+use std::path::PathBuf;
+use std::time::{Duration, Instant};
+
+use coop_client::host::{HostPlan, Hosted};
+use coop_client::logic::character::Character;
+use coop_client::logic::custody::pack;
+use coop_client::logic::items::{Item, RED_TONIC};
+use coop_client::net::{NetClient, NetEvent};
+use coop_protocol::*;
+
+const ADA: PlayerKey = PlayerKey([1; 32]);
+
+fn until<T>(c: &NetClient, mut f: impl FnMut(&ServerMsg) -> Option<T>) -> T {
+    let end = Instant::now() + Duration::from_secs(10);
+    while Instant::now() < end {
+        if let Some(NetEvent::Message(m)) = c.wait_event(Duration::from_millis(100))
+            && let Some(v) = f(&m)
+        {
+            return v;
+        }
+    }
+    panic!("nothing came");
+}
+
+fn goods(item: &Item, coins: u32) -> Goods {
+    Goods {
+        items: vec![pack(item).unwrap()],
+        coins,
+    }
+}
+
+fn foe(id: u32, hp: i32) -> EntityState {
+    EntityState {
+        id: EntityId(id),
+        kind: 1,
+        hp,
+        max_hp: 153,
+        ..Default::default()
+    }
+}
+
+#[test]
+fn make() {
+    let out = PathBuf::from(std::env::var("OUT").unwrap());
+    let mut c = Character::new("Ada");
+    c.coins = 500;
+    c.coop.id = 5;
+    c.record_boss_defeat("counterpoise");
+    let mut blade = Item::new(102, 1);
+    blade.ilvl = 58;
+    blade.rarity = Rarity::Legendary;
+    c.equipment.insert(EquipSlot::Weapon, blade.clone());
+    let hosted = Hosted::start(HostPlan {
+        folder: Some(out.join("world")),
+        host: "Ada".into(),
+        key: Some(ADA),
+        seats: 4,
+        keeper: Default::default(),
+    })
+    .unwrap();
+    let key = ADA.for_world(hosted.world());
+    let hello = ClientMsg::Hello {
+        version: PROTOCOL_VERSION,
+        name: "Ada".into(),
+        world: hosted.world().into(),
+        appearance: c.effective_appearance(),
+        who: Identity {
+            key: Some(key.public()),
+            character: 5,
+            binding: hosted.own_way(),
+            ..Default::default()
+        },
+    };
+    let net = NetClient::connect_as(hosted.own_url(), hello, Some(key));
+    until(&net, |m| matches!(m, ServerMsg::Welcome(_)).then_some(()));
+    net.send(ClientMsg::SetZone {
+        zone: "rootwound".into(),
+    });
+    until(&net, |m| matches!(m, ServerMsg::ZoneWelcome(_)).then_some(()));
+    net.send(ClientMsg::EntityStates(vec![foe(1, 0), foe(3, 153)]));
+    net.send(ClientMsg::Event(GameEvent::PropChanged {
+        id: "rootwound/lever0".into(),
+        state: 1,
+    }));
+    let tonics = Item::new(RED_TONIC, 3);
+    let asks = [
+        (1, goods(&tonics, 25), StoreOp::Put {
+            to: Place::Shared("chest".into()),
+            tag: "gift".into(),
+            note: "for whoever comes".into(),
+        }),
+        (2, goods(&blade, 0), StoreOp::MarketList { price: 900 }),
+    ];
+    for (id, give, op) in asks {
+        net.send(ClientMsg::Store(StoreReq { id, give, op }));
+        until(&net, |m| match m {
+            ServerMsg::StoreAnswer { id: i, answer } if *i == id => {
+                assert_eq!(*answer, StoreAnswer::Done);
+                Some(())
+            }
+            _ => None,
+        });
+    }
+    std::fs::write(out.join("character.json"), c.to_json()).unwrap();
+    drop(net);
+    std::thread::sleep(Duration::from_secs(2));
+    assert!(hosted.stop().wait(Duration::from_secs(10)));
+}

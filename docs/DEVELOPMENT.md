@@ -126,6 +126,7 @@ that).
 | `--shop-day=N` | The shop and the bounty board show the stock and notices of this day (days since 1970). |
 | `--notice-log` | Log every message on screen with its game time (`[notice] 40.8 tip \| ...`). |
 | `--monkey=SECS` `--monkey-seed=N` | Soak test: random keys, menus, dialogue and stations through the real input map for SECS of game time, then save and quit; logs `[monkey] BAD ...` for a stuck player or a bad number (`logic/monkey.rs`). |
+| `--stay` `--beside=Alpha` | The player never leaves the zone, by no doorway and no fall; is always next to Alpha while they share it. For stages that need two bots together. |
 | `--wait-for-party=N` | The bot stands still until N players share its zone (boss co-op stages). |
 | `--soak-hop=SECS` | With `--monkey`: every SECS travel to the next zone of a fixed tour, every other time in a new outfit (`scripts/soak.sh`). |
 | `--perf-harness=NAME` `--perf-warmup=N` `--perf-frames=N` `--perf-out=FILE` `--perf-quit` | Perf harness: per-system timing on, after N warm-up frames record N frames, print `[perf-summary] {json}` ([PERFORMANCE.md](PERFORMANCE.md)). |
@@ -154,8 +155,10 @@ in the editor while hosting: Lilypad keeps it loaded until the process ends.
 | Flag | Effect |
 | --- | --- |
 | `--hit-mul=6` | Multiply your damage. |
-| `--wear=1701,1727` | Wear these items (ids) from the start, `:N` for their item level (named gear: 1701-1729). |
+| `--wear=1701,1727` | Wear these items (ids) from the start, `:N` for their item level (named gear: 1701-1732). |
 | `--named-luck` | Every source of named gear brings a piece at the next try. |
+| `--dusk=2` | The solo world is this dark (0-3, [DUSK.md](DUSK.md)). |
+| `--dusk-ask=2@5` | After 5 seconds asks for the world to be this dark, as the page does, story or not. |
 | `--weapon=bow` | Wield the simplest weapon of a class (`bow`, `arbalest`, `sling`, `wisplamp`, `spindle`, `censer`, `hammer`...) or an item id, `:N` for its item level. |
 | `--companion=wickling:Pip:2:bow:7` | This companion is met and out from the start: id, then name, colour (0-3 or its name), accessory and bond level, each of which may be left out or empty (it stays as it was). A colour or accessory it isn't close enough for brings the bond it takes ([COMPANIONS.md](COMPANIONS.md)). |
 | `--shot-storm=96` | Keep about that many shots of all three ranged families in the air (perf scene `ranged-storm`). |
@@ -290,7 +293,7 @@ what is shared (`reach::tests::world`, `balance_sim::boss_shares`, `balance_mode
 To see which are slow: `RUSTC_BOOTSTRAP=1 cargo test -p coop-client --lib -- -Zunstable-options --report-time`.
 
 Save compatibility: `cargo test -p coop-client --test save_compat` loads the golden saves of
-six older builds (`crates/client/tests/fixtures/saves/`, how they were made in its README).
+seven older builds, release 0.1.0 among them (`crates/client/tests/fixtures/saves/`, how they were made in its README).
 
 Wind-ups: every client logs `[pose] e=<id> k=<kind> authority|puppet <attack>: row <row> <clip>`
 once per wind-up; the `boss*` and `kind-*` stages fail if one rests in an idle or walk row.

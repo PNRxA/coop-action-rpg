@@ -251,7 +251,7 @@ relayed ones are lost after 30 s, and nobody new gets in; when it is back the ol
   worlds, limits, seats, removal, web pages, the own door's secret, signatures for another host's key, somebody in between, a server that says it can't give out codes, quick stops.
 - **Unit**: `logic/online.rs`, `logic/online_page.rs`, `tunnel.rs`, `host.rs`, `crates/server/src/guests.rs`.
 - **Smoke** (real clients, `examples/lily_server.rs` on 127.0.0.1): `host-online`, `join-code-fails`, `online-unset` on every push; `remove-guest`,
-  `host-quits`, `relayed`, `hide-address`, `hide-rejoin`, `lily-away`, `lily-hangs`, `full-party`, `host-retry` (can't be saved, a wrong key put right, more friends) and `code-many-worlds` in the full suite. `scripts/smoke.sh --list` says what each covers. Clients hand on the code by
+  `host-quits`, `relayed`, `hide-address`, `hide-rejoin`, `hide-dusk`, `lily-away`, `lily-hangs`, `full-party`, `host-retry` (can't be saved, a wrong key put right, more friends) and `code-many-worlds` in the full suite. `scripts/smoke.sh --list` says what each covers. Clients hand on the code by
   `--host-code-file=` and `--join-code-file=` ([DEVELOPMENT.md](DEVELOPMENT.md#launch-flags)).
 - **Tour**: every page and state, in all runs of `ui-audit`.
 

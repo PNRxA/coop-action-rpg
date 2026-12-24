@@ -13,6 +13,8 @@ use super::{Game, Session};
 use crate::logic::audio::ev;
 use crate::logic::balance::balance;
 use crate::logic::coop::HitStatus;
+use crate::logic::dusk;
+use crate::logic::enemy_ai::Elite;
 use crate::logic::kit::ability::{Area, Decoy, HitInfo, Shot, StatusApply};
 use crate::logic::kit::data::StatusKind;
 use crate::logic::kit::kit;
@@ -61,6 +63,8 @@ pub(super) struct NamedSession {
     echo: Option<EntityId>,
     /// Foes our set lit, and when (session time).
     lit: std::collections::HashMap<EntityId, f32>,
+    /// Foes whose fall the Long Shadow has carried on, and when.
+    reached: std::collections::HashMap<EntityId, f32>,
     stays: Vec<Stays>,
     /// Standing at a hearth now.
     hearth: bool,
@@ -75,6 +79,7 @@ impl NamedSession {
             later: Vec::new(),
             echo: None,
             lit: Default::default(),
+            reached: Default::default(),
             stays: Vec::new(),
             hearth: false,
             was_braced: false,
@@ -86,6 +91,7 @@ impl NamedSession {
         self.later.clear();
         self.echo = None;
         self.lit.clear();
+        self.reached.clear();
         self.stays.clear();
     }
 
@@ -695,7 +701,7 @@ impl Game {
     pub(super) fn named_guarded(&self, s: &Session, raw: i32) -> i32 {
         let w = s.named.worn;
         let mut raw = raw;
-        if w.has(Power::Doorkeeper) && s.named.fight.stout_t > 0.0 {
+        if s.named.fight.stout_t > 0.0 {
             raw = raw * (100 - fight::STOUT_WARD) / 100;
         }
         if s.named.hearth {
@@ -788,6 +794,133 @@ impl Game {
                 Some(slow),
             );
         }
+    }
+
+    /// The Long Shadow: a blow that fells `eid` goes on to the nearest other foe.
+    /// (The blow is known to land: called past every guard.)
+    pub(super) fn named_goes_on(s: &mut Session, eid: EntityId, damage: i32) {
+        if !s.named.worn.has(Power::LongShadow) {
+            return;
+        }
+        // (Once for each that falls, though others' word for it takes a moment.)
+        let now = s.time;
+        s.named.reached.retain(|_, t| now - *t < 1.5);
+        if s.named.reached.contains_key(&eid) {
+            return;
+        }
+        let felled = s.enemies.get(&eid).and_then(|e| {
+            let e = e.bind();
+            let left = e.hp();
+            (e.alive()
+                && left > 0
+                && e.brain().shield == 0
+                && e.brain().worth(damage, V2::ZERO) >= left)
+                .then(|| e.feet())
+        });
+        let Some(at) = felled else { return };
+        s.named.reached.insert(eid, now);
+        let next = s
+            .enemies
+            .iter()
+            .filter(|(id, e)| **id != eid && e.bind().brain().touchable())
+            .map(|(id, e)| (*id, e.bind().feet()))
+            .filter(|(_, p)| (*p - at).length() <= fight::REACH)
+            .min_by(|a, b| (a.1 - at).length().total_cmp(&(b.1 - at).length()));
+        let Some((next, to)) = next else { return };
+        let way = if to.x >= at.x { 1.0 } else { -1.0 };
+        godot_print!("[named] the long shadow e={} -> e={}", eid.0, next.0);
+        s.combat
+            .fx
+            .bind_mut()
+            .play(sign::art(sign::REACH), "", at, way);
+        Self::named_say(s, sign::REACH, at, [way, 0.0]);
+        s.named.later.push(Later {
+            t: fight::ECHO_AFTER,
+            eid: next,
+            damage: (damage * fight::REACH_PCT / 100).max(1),
+            knock: V2::new(way * 60.0, -30.0),
+        });
+    }
+
+    /// Yesterday's Coat: a blow about to cost `cost` finds us somewhere else (true).
+    pub(super) fn named_rewinds(&mut self, s: &mut Session, cost: i32) -> bool {
+        let w = s.named.worn;
+        let (max, from, safe) = {
+            let p = s.player.bind();
+            (p.max_hp, p.feet(), p.controller().is_invulnerable())
+        };
+        // (Nor what a shell would take, or what doesn't land at all.)
+        let shell = s
+            .kit
+            .status
+            .get(StatusKind::Shielded)
+            .map_or(0, |x| x.power);
+        if safe {
+            return false;
+        }
+        let Some(to) = s.named.fight.rewinds(&w, cost - shell, max) else {
+            return false;
+        };
+        // (Never through the gate of a sealed arena.)
+        if Self::sealed_arena(s).is_some_and(|a| a.inside(from) != a.inside(to)) {
+            return false;
+        }
+        godot_print!("[named] back to where we stood ({cost} spared)");
+        // (Safe for the usual moment, like after any hit.)
+        if !s
+            .player
+            .bind_mut()
+            .shoved(from.x, crate::logic::movement::STANDS)
+        {
+            return false;
+        }
+        s.player.bind_mut().teleport(to);
+        for at in [from, to] {
+            s.combat
+                .fx
+                .bind_mut()
+                .play(sign::art(sign::REWIND), "", at, 1.0);
+            Self::named_say(s, sign::REWIND, at, [1.0, 0.0]);
+        }
+        audio::play("ability_blink");
+        true
+    }
+
+    /// The Candle Thief takes what made the elite that fell at `pos` one.
+    fn named_theft(&mut self, s: &mut Session, elite: Elite, pos: V2) {
+        if elite == Elite::None
+            || !s.named.worn.has(Power::CandleThief)
+            || !s.combat.vitals.is_alive()
+            || (s.player.bind().feet() - pos).length() > NEAR_FALL
+        {
+            return;
+        }
+        godot_print!("[named] stolen: {}", elite.label());
+        let me = s.player.bind().chest();
+        s.combat
+            .fx
+            .bind_mut()
+            .play(sign::art(sign::THEFT), "", me, 1.0);
+        Self::named_say(s, sign::THEFT, me, [1.0, 0.0]);
+        let secs = fight::THEFT_SECS as f32;
+        let gift = match elite {
+            Elite::Shielded => Some((StatusKind::Shielded, fight::THEFT_SHELL)),
+            Elite::Fast => Some((StatusKind::Haste, 30)),
+            _ => None,
+        };
+        if let Some((kind, power)) = gift {
+            if let Some(d) = kit().status_by_kind(kind) {
+                s.kit.status.apply(d, secs, power, false);
+                audio::play("ability_shell");
+            }
+        } else if elite == Elite::Warding {
+            s.named.fight.covered();
+            audio::play("ability_shell");
+        } else {
+            let at = pos - V2::new(0.0, 12.0);
+            self.named_burst(s, sign::FIRE, at, 60.0, fight::THEFT_BURST_PCT, 1.6, None);
+        }
+        s.toast(format!("Stolen: {}", elite.label()));
     }
 
     /// A foe's blow landed on us.
@@ -1163,8 +1296,9 @@ impl Game {
         }
     }
 
-    /// A foe fell at `pos`: the Apron's light.
-    pub(super) fn named_foe_fell(&mut self, s: &mut Session, pos: V2) {
+    /// A foe fell at `pos`: the Thief's prize, the Apron's light.
+    pub(super) fn named_foe_fell(&mut self, s: &mut Session, elite: Elite, pos: V2) {
+        self.named_theft(s, elite, pos);
         if !s.named.worn.has(Power::Apron) || !s.combat.vitals.is_alive() {
             return;
         }
@@ -1219,7 +1353,13 @@ impl Game {
                 .tries
                 .insert(src.key(), src.odds().sure);
         }
-        let got = source::drop_from(&mut self.character, src, tries, 100, level, &mut s.rng);
+        // (In a darker world oftener.)
+        let luck = if dusk::reaches(&s.zone.zone_id) {
+            dusk::step(dusk::now()).luck
+        } else {
+            100
+        };
+        let got = source::drop_from(&mut self.character, src, tries, luck, level, &mut s.rng);
         if !matches!(src, Source::Zone(_)) || got.is_some() {
             godot_print!(
                 "[named] try {} {before}+{tries}: {}",
@@ -1266,6 +1406,11 @@ impl Game {
     pub(super) fn named_after_kill(&mut self, s: &mut Session, kind: &str, elite: bool, pos: V2) {
         if let Some(src) = source::of_foe(kind) {
             self.named_try(s, src, 1, pos);
+            if matches!(src, Source::Boss(_)) && dusk::reaches(&s.zone.zone_id) {
+                for n in 1..=dusk::now() {
+                    self.named_try(s, Source::Dusk(n), 1, pos);
+                }
+            }
         } else if let Some(src) = source::of_zone(&s.zone.zone_id.clone()) {
             let n = if elite { source::ELITE_TRIES } else { 1 };
             self.named_try(s, src, n, pos);

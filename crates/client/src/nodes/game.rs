@@ -32,6 +32,7 @@ mod cosmetics_play;
 mod cosmetics_test;
 mod creator;
 mod dressing;
+mod dusk;
 mod econ;
 mod econ_selftest;
 mod frontend;
@@ -164,6 +165,8 @@ struct Session {
     magic: magic::MagicSession,
     /// Named gear at work (`game/named.rs`).
     named: named::NamedSession,
+    /// How dark the world is, in play (see `game/dusk.rs`).
+    dusk: dusk::DuskSession,
     /// Skill XP, toasts, sprint / zone haste, auras (see `game/skills.rs`).
     skills: skills::SkillSession,
     /// NPCs, dialogue, quests, the quest tracker (see `game/quests.rs`).
@@ -271,6 +274,10 @@ pub struct Game {
     /// Why the last server refused us (shown on the connect screen once the session ended).
     /// `true`: over the password, so the world field is where to go on.
     net_refusal: Option<(String, Option<online::Failed>)>,
+    /// The player goes into a world this dark knowingly (`game/dusk.rs`), for this one join.
+    dusk_agreed: Option<u8>,
+    /// Why we may not change how dark the world is, as far as we know.
+    dusk_no: Option<&'static str>,
     /// This player's private key, once read (`game/custody.rs`), and what to say about it.
     player_key: Option<coop_protocol::PlayerKey>,
     store_note: Option<String>,
@@ -845,6 +852,8 @@ fn refusal(reason: coop_protocol::RejectReason) -> String {
         }
         coop_protocol::RejectReason::ServerFull => "This server is full. Try again later".into(),
         coop_protocol::RejectReason::Removed => "The host has removed you from this world".into(),
+        // (With the player's own strength: `Game::dusk_refusal`.)
+        coop_protocol::RejectReason::Darker { .. } => "This world is dark now".into(),
         coop_protocol::RejectReason::WrongWay => {
             "This server can't be joined by its address. Ask its host how to get in".into()
         }
@@ -1233,6 +1242,7 @@ impl Game {
         // Local clock until a server's `Welcome` says otherwise.
         econ::set_server_time(None);
         self.challenges_begin();
+        self.dusk_begin(trip.is_some(), made.as_ref().map_or(&[], |m| &m.heard));
         let mut world_root = Node2D::new_alloc();
         world_root.set_name("World");
         self.base_mut().add_child(&world_root);
@@ -1361,6 +1371,7 @@ impl Game {
             ranged,
             magic,
             named: named::NamedSession::new(),
+            dusk: Default::default(),
             skills,
             quests,
             prof,
@@ -1629,6 +1640,7 @@ impl Game {
         // 5c. Abilities, statuses, Hearthmend, kit HUD.
         let span = perf::span(Sys::Kit);
         self.named_tick(s, dt);
+        self.dusk_tick(s, dt);
         self.kit_tick(s, dt);
         drop(span);
 
@@ -1909,6 +1921,7 @@ impl Game {
                 // This welcome describes the default zone ""; our zone's `ZoneWelcome` (answer
                 // to the `SetZone` sent right behind the `Hello`) carries the real snapshot.
                 self.online_on_welcome(s);
+                self.dusk_apply(s, w.dusk);
                 match &s.online.target {
                     Some(Target::Own | Target::Code(_)) => {
                         let name = s.online.world_name(&w.world);
@@ -1927,13 +1940,20 @@ impl Game {
             }
             ServerMsg::Rejected(reason) => {
                 godot_print!("[net] rejected: {reason:?}");
+                let dark = self.dusk_refusal(&reason);
                 let password = matches!(reason, coop_protocol::RejectReason::Password { .. });
                 // Back to the connect screen with the reason (not a session that carries on
                 // offline under a "connection lost" toast: the server closes the socket next).
-                let failed = s.trip().map(|t| online::Failed::refused(t, password));
+                let failed = s.trip().map(|t| online::Failed {
+                    dark: dark.as_ref().map(|(step, _)| *step),
+                    ..online::Failed::refused(t, password)
+                });
                 let target = s.online.target.take().unwrap_or(Target::Own);
                 s.net = None;
-                let text = online::refusal(reason, &target, &s.online.host);
+                let text = dark.map_or_else(
+                    || online::refusal(reason, &target, &s.online.host),
+                    |(_, text)| text,
+                );
                 self.net_refusal = Some((text, failed));
                 self.rpg.quit_requested = true;
             }
@@ -2031,6 +2051,7 @@ impl Game {
             | ServerMsg::Market(_)
             | ServerMsg::MarketNews(_)
             | ServerMsg::ChestLog { .. }) => self.store_on_msg(s, msg),
+            msg @ (ServerMsg::Dusk { .. } | ServerMsg::DuskRefused(_)) => self.dusk_on_msg(s, msg),
             // Answered by the network thread (`net.rs`).
             ServerMsg::Prove { .. } | ServerMsg::TheWorld { .. } => {}
             // Unpacked by the network thread (`net.rs`).

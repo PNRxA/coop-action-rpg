@@ -247,6 +247,7 @@ impl ProjectileLayer {
         // Area hits: a warning ring while the fuse burns, then the burst.
         let burst = match def.key.as_str() {
             "blast" => LoopSprite::new("hostile_blast", "fuse"),
+            "dusk_fall" => LoopSprite::new("dusk_fall", "fuse"),
             "slam" => LoopSprite::new("hostile_slam", "fuse"),
             _ => None,
         };

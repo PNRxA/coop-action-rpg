@@ -64,6 +64,8 @@ pub(crate) struct Fake {
     pub online: bool,
     /// An online server is known: hosting and joining with a code are offered.
     pub online_server: bool,
+    /// The story is over: the pause menu has "Darker worlds".
+    pub dusk: bool,
     /// Our world is online, as the Party window tells it.
     pub host: Option<super::host_window::Shown>,
     /// The World page is of a world hosted from inside a game.
@@ -137,6 +139,7 @@ fn close_all(g: &mut Game) {
         f.boss_top = false;
         f.online = false;
         f.online_server = false;
+        f.dusk = false;
         f.host = None;
         f.net = None;
     });
@@ -820,6 +823,17 @@ fn steps() -> Vec<Step> {
             front_code(g, "7K3M-QX9D", "", Some((Trouble::HostFull, false)));
             g.fe.code_hides = None;
         }),
+        ("front_code_dark", 30, |g| {
+            use crate::logic::dusk;
+            front_code(g, "7K3M-QX9D", "", None);
+            let trip = Trip::by_code("7K3M-QX9D".into(), "", false);
+            let failed = super::online::Failed {
+                dark: Some(2),
+                ..super::online::Failed::at(trip)
+            };
+            let me = dusk::Strength::of(&g.character);
+            hiding(|| g.join_failed(dusk::warning(2, me), Some(failed)));
+        }),
         ("front_code_world", 30, |g| {
             let world = "sunken-lantern-of-the-hollow-042#a password";
             front_code(g, "7K3M-QX9D", world, Some((Trouble::HostClosed, true)));
@@ -1116,6 +1130,11 @@ fn steps() -> Vec<Step> {
         ("station_compendium_gear_rumour", 20, |g| {
             g.station_tour_focus(8, "???")
         }),
+        ("station_dusk", 30, |g| {
+            close_all(g);
+            g.dusk_page_open();
+            g.station_tour_focus(0, "Moonless");
+        }),
         ("station_kitchen", 30, |g| {
             close_all(g);
             g.open_station_here(Screen::Kitchen);
@@ -1367,7 +1386,7 @@ fn steps() -> Vec<Step> {
         // The longer menu online (Party, World).
         ("pause_menu_online", 30, |g| {
             close_all(g);
-            fake(|f| f.online = true);
+            fake(|f| (f.online, f.dusk) = (true, true));
             g.open_pause();
         }),
         ("pause_help", 30, |g| {

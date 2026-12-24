@@ -854,6 +854,16 @@
       "strikable": false,
       "ground": true,
       "pierce": true
+    },
+    {
+      "id": 68,
+      "key": "dusk_fall",
+      "size": [60, 60],
+      "gravity": 0.0,
+      "damage": 3,
+      "life": 0.15,
+      "strikable": false,
+      "pierce": true
     }
   ],
   "kinds": [

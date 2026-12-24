@@ -1,5 +1,5 @@
 """Named gear on the paper doll (docs/NAMED_GEAR.md): one weapon for each of the fourteen classes
-(looks 81-94) and fifteen pieces of armour. Every one is an everyday thing of the lamplit world that
+(looks 81-94) and fifteen pieces of armour, then three more that only a darkened world gives up. Every one is an everyday thing of the lamplit world that
 took up fighting: a cellar door on a stick, a sickroom bell, a coat hanger with somebody's coat on it.
 
 `parts.py` appends this module after doll_tally's, so these rows have the highest numbers of their
@@ -692,15 +692,131 @@ def stand_in(sk, cv):
             (-4.0, 7.0), -4)
 
 
+# --- from a darkened world (items 1730-1732): ink, plum and moonlight, one small warm light on each -----
+THIEF = Art("""
+.....344455.........
+...3344444555.......
+..334444444455......
+.33444..3444455.....
+.3344....3444455....
+.334.....34444455...
+.334....3344444455..
+..34....3344444445..
+.......33444444444..
+......334444444444..
+.....bbbbbbccccccddd
+.....abbbbbbbccccccd
+......3334444.......
+......333444........
+......333444........
+......333444........
+......333444........
+......333344........
+.......33334........
+........3333........
+""", 12, 15)
+THIEF_WICK = Art("""
+a.
+aa
+""", 10, 7)
+THIEF_SMOKE = Art("""
+..d.
+.cd.
+cc..
+cc..
+.cc.
+..b.
+""", 15, 12)
+ENDS = Art("""
+......*....
+.....+*....
+.....++....
+de....b....
+de...de....
+ce...de..de
+ce.de.ce.ce
+""", 5, 11)
+
+
+def candle_thief(sk, cv):
+    """Every one of them was still good. One of them is still lit."""
+    H.hat(THIEF, [ENDS, (THIEF_WICK, H.bend(-7, 6.0, 0.5))], under=[(THIEF_SMOKE, H.bend(-6, 5.0, 0.8))])(sk, cv)
+
+
+MOON = Art("""
+.eff
+ef..
+ee..
+def.
+.dee
+....
+.*..
+""", 3, 2)
+
+
+def long_shadow(sk, cv):
+    """Longer than it should be at this hour, and it goes on along the floor by itself."""
+    c = Cloth(sk, length=15.6, top=5.2, spread=4.2, stiff=0.1,
+              hem=((0, 2.6), (0.1, 0.4), (0.2, -2.6), (0.34, 1.6), (0.46, -2.4), (0.6, 1.8), (0.74, -2.2), (0.88, 1.4), (1, 0)))
+    fingers = D.none()
+    for t, reach, lift in ((0.0, 8.0, 0.0), (0.3, 6.0, 1.6)):
+        x, y = c.q(t, 0.94)
+        fingers |= D.taper((x + 1.5, y), (max(2.6, x - reach), min(45.0, y + 1.4 - lift)), 1.5, 0.5)
+    fingers[46:] = False
+    m = C.cloak(cv, c, 2, [(c.strip(-0.2, 0.08), 4), (c.strip(0.08, 0.2, 0.1), 3), (c.strip(0.44, 0.56, 0.3), 3)], grow=fingers)
+    cv.tone(edge(m, -1, 0) & m, 4)
+    x, y = c.F.p(-5.6, -4.4)
+    with cv.channel(SECONDARY):
+        D.draw(cv, MOON, D.Frame((x, y), 0), C.BACK, soft=1)
+
+
+CLOCK = Art("""
+.D*D.
+DfffE
+CffeE
+DfeeE
+.CDC.
+""", 2, 2)
+
+
+def yesterdays_coat(sk, cv):
+    """Bought tomorrow, worn since yesterday. The clock on it has given up on both."""
+    g = T2.Gown(sk, 8.8, 1.6, cut=((0.0, 1.0), (0.14, -1.2), (0.3, 0.8), (0.46, -0.6), (0.5, 0.4), (1.0, 0.2)))
+    F = g.F
+    G.far_sleeve(sk, cv, 1.8, 2.1)
+    m = T2.coat(sk, cv, g, 0.9)
+    here = m & (cv.slot == 3)
+    old = here & (F.poly([(-14, -12), (0.4, -12), (0.4, -1.0), (-14, -1.0)]) | g.strip(-0.8, 0.5))
+    cv.tone(old, 4, ch=SECONDARY)
+    cv.tone(old & (g.strip(-0.8, 0.16) | F.poly([(-14, -12), (-2.8, -12), (-2.4, -1), (-14, -1)])), 3, ch=SECONDARY)
+    cv.tone(here & (F.line((0.6, -7.4), (0.6, -1.0)) | g.line(0.5, 0.0, 1.0)), 2)
+    for t0, t1, l0, l1 in ((0.14, 0.36, 0.55, 0.82),):
+        patch = here & D.poly([g.at(t0, l0), g.at(t1, l0), g.at(t1, l1), g.at(t0, l1)])
+        cv.tone(R.dilate(patch) & old, 2, ch=SECONDARY)
+        cv.tone(patch, 4)
+    cv.tone(g.rim(1, m) & ~old, 5)
+    G.belt(sk, cv, 2, D.PRIMARY, 0)
+    with cv.channel(TRIM):
+        D.draw(cv, CLOCK, D.Frame(g.at(0.6, 0.42), 0), 3)
+    with cv.channel(SECONDARY):
+        G.near_sleeve(sk, cv, 1.8, 2.1, cuff=3)
+    sh, el, hd = D.arm(sk, True)
+    cv.tone(D.disc(el, 1.3) & (cv.slot == 5), 5)
+    T2.stand_collar(sk, cv, D.PRIMARY, 2.0, 1.2, 5)
+
+
 # Appended to the tables of their layers in this order: the numbers are saved.
 ROWS = {
-    "cape": [("Nightwatch Blanket", nightwatch_blanket), ("Cue Cloak", cue_cloak), ("Paper Wings", paper_wings), ("Stand-In", stand_in)],
+    "cape": [("Nightwatch Blanket", nightwatch_blanket), ("Cue Cloak", cue_cloak), ("Paper Wings", paper_wings), ("Stand-In", stand_in),
+             ("Long Shadow", long_shadow)],
     "bottom": [("Heavy Welcome", heavy_welcome, ""), ("Stilt Breeches", stilt_breeches, ""), ("Quick Goodbyes", quick_goodbyes, "")],
     "top": [("Doorkeeper's Coat", doorkeeper_coat, 1.75), ("Lamplit Apron", lamplit_apron, 1.7),
-            ("Echo Waistcoat", echo_waistcoat, 1.55), ("Moth-Eaten Duster", moth_duster, 1.6)],
+            ("Echo Waistcoat", echo_waistcoat, 1.55), ("Moth-Eaten Duster", moth_duster, 1.6),
+            ("Yesterday's Coat", yesterdays_coat, 1.75)],
     "headgear": [("Keyhole Helm", H.hat(KEYHOLE), "tuck"),
                  ("Matron's Cap", H.hat(MATRON, [(MATRON_CANDLE, H.bend(-10))], under=[(MATRON_TAILS, H.fall(-1))]), "tuck"),
                  ("Prompter's Hat", H.hat(PROMPTER, [CUES])),
-                 ("Juggler's Cap", H.hat(JUGGLER, under=[(b, H.bend(-9, 6.0, 0.8)) for b in BALLS]))],
+                 ("Juggler's Cap", H.hat(JUGGLER, under=[(b, H.bend(-9, 6.0, 0.8)) for b in BALLS])),
+                 ("Candle Thief", candle_thief, "tuck")],
     "weapon": WEAPON,
 }
