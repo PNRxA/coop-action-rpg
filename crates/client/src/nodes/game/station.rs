@@ -34,6 +34,7 @@ use crate::logic::compendium::{self, ENEMY_KINDS, MILESTONES, TITLES};
 use crate::logic::cosmetic_catalog::{Extra, catalog, extra_unlocked};
 use crate::logic::cosmetics::{self, DYE_CATALOG, DyeSource};
 use crate::logic::crafting::{self, Crafted, Target, recipes};
+use crate::logic::deeds;
 use crate::logic::items::{DefId, ITEM_DB, Item, ItemKind, def_for_part, item_def, tooltip_with};
 use crate::logic::shop;
 use crate::logic::zone;
@@ -56,6 +57,8 @@ pub(crate) enum Screen {
     Compendium,
     /// Daily and weekly challenges and the glint shelf (`game/challenges.rs`).
     Challenges,
+    /// The deeds (`game/deeds.rs`).
+    Deeds,
     /// Professions (`game/prof_station.rs`): the hub kitchen, the still, a camp-fire.
     Kitchen,
     Still,
@@ -93,6 +96,7 @@ impl Screen {
             Screen::Board => "Bounty Board",
             Screen::Compendium => "Compendium",
             Screen::Challenges => "Challenges",
+            Screen::Deeds => "Deeds",
             Screen::Kitchen => "Hearth Kitchen",
             Screen::Still => "Copper Still",
             Screen::Camp => "Camp-fire",
@@ -110,6 +114,7 @@ impl Screen {
             Screen::Stash => &["Deposit", "Withdraw"],
             Screen::Board => &["Bounties", "Challenges", "Glint shelf"],
             Screen::Challenges => &["Challenges", "Glint shelf"],
+            Screen::Deeds => &["All", "Nearly there", "Done"],
             Screen::Compendium => &[
                 "Milestones",
                 "Items",
@@ -203,6 +208,8 @@ pub(crate) enum Key {
     Gift(DefId),
     /// A step of dusk.
     Dusk(u8),
+    /// A deed, by its number.
+    Deed(u16),
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -250,6 +257,8 @@ pub(crate) enum Act {
     Take,
     /// The world gets this dark.
     Dusk(u8),
+    /// Keep a deed in sight, or no longer.
+    Track,
 }
 
 /// A price in one press.
@@ -291,6 +300,8 @@ pub(super) struct Entry {
     color: Color,
     /// Its price is more than the player has (the price in red).
     poor: bool,
+    /// Shown over the details in place of the icon.
+    preview: Option<Gd<Texture2D>>,
 }
 
 impl Entry {
@@ -302,6 +313,7 @@ impl Entry {
             icon: Icon::None,
             color: theme::COL_ACCENT,
             poor: false,
+            preview: None,
         }
     }
 
@@ -313,11 +325,17 @@ impl Entry {
             icon: Icon::None,
             color: theme::text(),
             poor: false,
+            preview: None,
         }
     }
 
     pub(super) fn icon(mut self, icon: Icon) -> Self {
         self.icon = icon;
+        self
+    }
+
+    pub(super) fn preview(mut self, picture: Option<Gd<Texture2D>>) -> Self {
+        self.preview = picture;
         self
     }
 
@@ -351,7 +369,7 @@ pub(crate) struct Station {
     focus: SFocus,
     widgets: HashMap<SFocus, Gd<Control>>,
     details: Option<Gd<RichTextLabel>>,
-    /// What the row in focus looks like, over the details (the glint shelf).
+    /// What the row in focus looks like, over the details (the glint shelf, deeds).
     picture: Option<Gd<TextureRect>>,
     root: Option<Gd<Control>>,
     message: String,
@@ -377,9 +395,14 @@ impl Station {
             SFocus::Entry(i) => Some(i),
             _ => None,
         });
-        let icon = at.and_then(|i| self.entries.get(i)).map(|e| &e.icon);
+        let tex = at.and_then(|i| self.entries.get(i)).and_then(|e| {
+            e.preview.as_ref().or(match &e.icon {
+                Icon::Picture(t) => Some(t),
+                _ => None,
+            })
+        });
         let Some(p) = &mut self.picture else { return };
-        if let Some(Icon::Picture(t)) = icon {
+        if let Some(t) = tex {
             p.set_texture(t);
             // (Whole pixels: twice or three times its size, once if it is tall.)
             let h = t.get_height().max(1) as f32;
@@ -455,7 +478,7 @@ fn spacer() -> Gd<Control> {
     c
 }
 
-fn swatch(c: Rgba8) -> Option<Gd<Texture2D>> {
+pub(super) fn swatch(c: Rgba8) -> Option<Gd<Texture2D>> {
     let mut img = Image::create_empty(12, 12, false, Format::RGBA8)?;
     img.fill(theme::COL_PIT);
     img.fill_rect(
@@ -971,6 +994,14 @@ impl Game {
         if self.station_screen().is_some_and(Screen::is_market) {
             self.market_select(&key);
         }
+        // (One thing to do with a deed: no button in between.)
+        if matches!(key, Key::Deed(_)) {
+            if let Some(st) = &mut self.rpg.econ.station {
+                st.sel = Some(i);
+            }
+            self.station_act(Act::Track);
+            return;
+        }
         if let Some(st) = &mut self.rpg.econ.station {
             st.sel = Some(i);
             st.confirm = false;
@@ -1141,6 +1172,7 @@ impl Game {
                 vec![(format!("Take the {}", item_name(*d)), Act::Take)]
             }
             (Screen::Dusk, _, Key::Dusk(n)) => self.dusk_actions(*n),
+            (Screen::Deeds, _, Key::Deed(n)) => self.deeds_actions(*n),
             _ => Vec::new(),
         };
         if !v.is_empty() {
@@ -1248,6 +1280,14 @@ impl Game {
                     count: 1,
                 }),
                 ("bounty_complete", _) => Some(Deed::Bounty),
+                ("shop_buyback", _) => {
+                    deeds::notes::add("remorse", 1);
+                    None
+                }
+                ("shop_buy", _) if self.character.coins == 0 => {
+                    deeds::notes::add("last_coin", 1);
+                    None
+                }
                 _ => None,
             };
             if let Some(d) = deed {
@@ -1543,6 +1583,7 @@ impl Game {
             (Act::Abandon, Key::Active(i)) => bounties::abandon(&mut self.character, *i)
                 .map(|()| ("bounty_abandon", "Bounty abandoned".to_owned()))
                 .map_err(|x| e(&x)),
+            (Act::Track, Key::Deed(n)) => self.deeds_track(*n),
             (Act::UseTitle, Key::Title(id)) => {
                 if self.acct().titles.contains(*id) {
                     self.character.econ.title = Some((*id).to_owned());
@@ -1842,6 +1883,7 @@ impl Game {
                     );
                 }
             }
+            (Screen::Deeds, tab) => return self.deeds_entries(tab),
             (Screen::Compendium, 0) => {
                 for (i, m) in MILESTONES.iter().enumerate() {
                     let have = acct.compendium.value(m.metric);
@@ -2103,6 +2145,11 @@ impl Game {
                 "Everything you've found, across all your characters.\nMilestones grant dyes, titles and stash space."
             }
             Screen::Challenges => "",
+            Screen::Deeds => {
+                let mut out = self.deeds_hint();
+                out.extend(keys);
+                return out;
+            }
             Screen::Dusk => {
                 "Whoever made a world decides how dark it is.\nEveryone in it is told when that changes."
             }
@@ -2511,6 +2558,7 @@ impl Game {
             Key::Named(id) => out = self.named_lines(*id),
             Key::NamedGear(id) => out = self.named_gear_lines(*id),
             Key::Dusk(n) => out = self.dusk_lines(*n),
+            Key::Deed(n) => out = self.deeds_details(*n),
             Key::Title(id) => {
                 let have = acct.titles.contains(*id);
                 let how = MILESTONES
@@ -2529,6 +2577,9 @@ impl Game {
                 }
                 if let Some(h) = how {
                     out.push(dim(format!("Earned by: {h}")));
+                }
+                if let Some((d, i)) = deeds::source_of(deeds::Gift::Title(id)) {
+                    out.push(dim(format!("Earned by: {}", deeds::source_text(d, i))));
                 }
                 if shelf::TITLES.iter().any(|(t, _)| t == id) {
                     out.push(dim("On the glint shelf (Challenges).".into()));
@@ -2831,6 +2882,7 @@ impl Game {
         }
         header.add_child(&spacer());
         let purse = match challenges::page(screen, tab) {
+            _ if screen == Screen::Deeds => self.deeds_purse(),
             Some(_) => self.challenges_purse(),
             None => format!("{} coins", self.character.coins),
         };
@@ -3148,5 +3200,6 @@ fn dye_source(s: DyeSource) -> &'static str {
         DyeSource::Reward => "milestone",
         DyeSource::Quest => "quest",
         DyeSource::Challenge(_) => "challenges",
+        DyeSource::Deed => "deeds",
     }
 }

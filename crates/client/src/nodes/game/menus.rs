@@ -74,6 +74,7 @@ pub(super) enum Focus {
     Resume,
     Collection,
     Challenges,
+    Deeds,
     Bag(usize),
     Equip(EquipSlot),
     Action(usize),
@@ -996,6 +997,16 @@ impl Game {
         note.set_h_size_flags(SizeFlags::EXPAND_FILL);
         note.set_autowrap_mode(godot::classes::text_server::AutowrapMode::WORD_SMART);
         footer.add_child(&note);
+        let mut deeds = button("Deeds");
+        deeds.add_theme_font_size_override("font_size", theme::FONT_SMALL);
+        deeds
+            .signals()
+            .pressed()
+            .connect_other(&gd, |g: &mut Self| {
+                g.open_station_here(super::station::Screen::Deeds);
+            });
+        footer.add_child(&deeds);
+        m.widgets.insert(Focus::Deeds, deeds.upcast());
         let mut goals = button("Challenges");
         goals.add_theme_font_size_override("font_size", theme::FONT_SMALL);
         goals

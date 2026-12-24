@@ -291,11 +291,13 @@ pub const fn anim_name(state: AnimState) -> &'static str {
     }
 }
 
-/// Idle row for an idle stance (`Style::stance`): 0 steady, 1 hand on hip, 2 arms folded.
+/// Idle row for an idle stance (`Style::stance`): 0 steady, 1 hand on hip, 2 arms folded, 3 leaning on
+/// nothing.
 pub const fn stance_row(stance: u8) -> &'static str {
     match stance {
         1 => "idle_b",
         2 => "idle_c",
+        3 => "lean",
         _ => "idle",
     }
 }

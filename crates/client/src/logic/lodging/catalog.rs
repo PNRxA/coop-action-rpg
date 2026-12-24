@@ -104,6 +104,8 @@ pub enum Source {
     Sounding { depth: u16 },
     /// Owning the instrument (`logic::music`).
     Instrument { instrument: String },
+    /// A step of a deed, `<id>/<step>` (`logic::deeds`).
+    Deed { deed: String },
 }
 
 impl Source {
@@ -128,6 +130,13 @@ impl Source {
                 "Comes with your {}",
                 Instrument::from_key(instrument).map_or("instrument", |i| i.name())
             ),
+            Source::Deed { deed } => {
+                let of = crate::logic::deeds::read_marker(&format!("deed/{deed}"));
+                of.map_or_else(
+                    || "A deed".into(),
+                    |(d, i)| format!("From {}", crate::logic::deeds::source_text(d, i)),
+                )
+            }
         }
     }
 }
@@ -349,6 +358,7 @@ mod tests {
                 Source::Event { .. } => "event",
                 Source::Sounding { .. } => "sounding",
                 Source::Instrument { .. } => "instrument",
+                Source::Deed { .. } => "deed",
             };
             *count.entry(k).or_default() += 1;
         }

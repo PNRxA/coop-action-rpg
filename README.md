@@ -85,6 +85,7 @@ deploy/           Caddyfile for TLS; Dockerfile and docker-compose.yml are at th
 - [MARKET.md](docs/MARKET.md): the market between players and the friends' chest: rules, limits, safety.
 - [TRIALS.md](docs/TRIALS.md): Lantern Trials, the co-op challenge rooms: mechanics, scaling, ranks, rewards, netcode.
 - [CHALLENGES.md](docs/CHALLENGES.md): daily and weekly challenges: the goals, how they are picked, pay, the glint shelf.
+- [DEEDS.md](docs/DEEDS.md): the achievements: every deed, how it is counted, what it brings, how to add one.
 - [INSTRUMENTS.md](docs/INSTRUMENTS.md): playing instruments: keys, playing together in time, tunes, adding one.
 - [LODGINGS.md](docs/LODGINGS.md): every character's own decoratable room, furnishings, trophies and visiting friends.
 - [PROFESSIONS.md](docs/PROFESSIONS.md): gathering nodes, skill checks, stations, recipes and the economy loop.

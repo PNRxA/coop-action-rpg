@@ -52,6 +52,13 @@ def dye_table():
     return out
 
 
+def deed_names():
+    """Deed id -> name, read from the game's list (None: shuttered, its name is a secret)."""
+    src = open(os.path.join(REPO, "crates", "client", "src", "logic", "deeds", "list.rs")).read()
+    row = r'(shut\(\s*)?\bd\(\s*\d+,\s*"([a-z_]+)",\s*\w+,\s*"([^"]+)"'
+    return {m.group(2): None if m.group(1) else m.group(3) for m in re.finditer(row, src)}
+
+
 def by_name(layer, name):
     for i, e in enumerate(P.VARIANTS[layer]):
         if e[0] == name:
@@ -205,6 +212,11 @@ ITEM_DYES = {
     ("headgear", "Prompter's Hat"): ["plum", "shell_bone", "lantern_gold"],
     ("cape", "Cue Cloak"): ["crimson", "wine", "lantern_gold"],
     ("cape", "Paper Wings"): ["shell_bone", "sand", "brick"],
+    ("headgear", "Paper Boat"): ["chalk", "pewter", "slate"],
+    ("cape", "Lantern-Strung Cloak"): ["navy", "tanbark", "lantern_gold"],
+    ("cape", "Scarf for Two"): ["brick", "chalk", "straw"],
+    ("hip", "Tin Mug"): ["chalk", "pewter", "cornflower"],
+    ("face_acc", "Moonless Blindfold"): ["soot", "slate", "lavender"],
     ("headgear", "Juggler's Cap"): ["teal", "coral", "buttercup"],
     ("bottom", "Quick Goodbyes"): ["pine", "tanbark", "shell_bone"],
     ("cape", "Stand-In"): ["teal", "sand", "marigold"],
@@ -304,6 +316,12 @@ NAMED_GEAR = [*(("weapon", n) for n in range(81, 95)),
               ("bottom", "Stilt Breeches"), ("cape", "Paper Wings"), ("headgear", "Juggler's Cap"),
               ("top", "Moth-Eaten Duster"), ("bottom", "Quick Goodbyes"), ("cape", "Stand-In"),
               ("headgear", "Candle Thief"), ("cape", "Long Shadow"), ("top", "Yesterday's Coat")]
+DEED_REWARDS = {    # deeds (docs/DEEDS.md): the step that brings it, `<id>/<step>` of logic/deeds/list.rs
+    ("headgear", "Paper Boat"): "rising_tide/1", ("hip", "Tin Mug"): "larder/2", ("badge", "duet"): "in_time/1",
+    ("cape", "Scarf for Two"): "all_hands/2", ("face_acc", "Moonless Blindfold"): "nothing_to_see_by/1",
+    ("badge", "strung"): "windows/1", ("cape", "Lantern-Strung Cloak"): "windows/3",
+    ("plate", "shuttered"): "loose_shutters/1", ("stance", "off_duty"): "nowhere_to_be/1",
+}
 DUSK_NAMED = 1730       # from this item id on: only from bosses in a darkened world, and in no set
 QUEST_REWARDS = {
     "kindred_flames": [("headgear", "Lamplighter's Peaked Hat")],
@@ -413,20 +431,22 @@ PLATES = [   # nameplate / title styles: id, num, name, rgb, outline glow. Appen
     ("glintworked", 10, "Glintworked", (206, 250, 226), True),
     ("mothlit", 11, "Mothlit", (206, 255, 190), True), ("threadbound", 12, "Threadbound", (255, 112, 210), True),
     ("smouldering", 13, "Smouldering", (255, 104, 84), True),
+    ("shuttered", 14, "Shuttered", (240, 200, 164), True),
 ]
 STANCES = [("steady", 0, "Steady", "idle"), ("relaxed", 1, "Hand on Hip", "idle_b"),
-           ("proud", 2, "Arms Folded", "idle_c")]
+           ("proud", 2, "Arms Folded", "idle_c"), ("off_duty", 3, "Off Duty", "lean")]
 # Append only: the number (index + 1) is saved and sent, and outfit codes hold at most 31.
 BADGES = ["lantern", "blade", "hammer", "staff", "boot", "shield", "heart", "anvil", "key", "coin", "compass",
           "star", "crown", "flame", "moth", "camera", "leaf", "gale", "fathom", "seal", "beacon",
-          "bow", "arbalest", "sling", "tally", "wisplamp", "spindle", "censer"]
+          "bow", "arbalest", "sling", "tally", "wisplamp", "spindle", "censer", "strung", "duet"]
 BADGE_NAMES = {"lantern": "Lantern", "blade": "Crossed Blades", "hammer": "Hammer", "staff": "Staff",
                "boot": "Winged Boot", "shield": "Bark Shield", "heart": "Heart", "anvil": "Anvil", "key": "Key",
                "coin": "Coin", "compass": "Compass", "star": "Star", "crown": "Crown", "flame": "Flame",
                "moth": "Moth", "camera": "Snapshot", "leaf": "Leaf", "gale": "Gale Plume",
                "fathom": "Fathom Line", "seal": "Trial Seal", "beacon": "Falselight Beam",
                "bow": "Drawn Bow", "arbalest": "Arbalest", "sling": "Loaded Sling",
-               "tally": "Tally Lamp", "wisplamp": "Loosed Wisp", "spindle": "Wound Spindle", "censer": "Lit Censer"}
+               "tally": "Tally Lamp", "wisplamp": "Loosed Wisp", "spindle": "Wound Spindle", "censer": "Lit Censer",
+               "strung": "Strung Lanterns", "duet": "Two Notes"}
 
 COMPANION_HINTS = {   # where to find them, for the Companions tab (the rest: `hint`)
     "wickling": "Something is at Odile's candles in Lanternrest. Ask her",
@@ -503,6 +523,8 @@ def sources():
         put(ref, src("trial", price=price))
     for ref, price in CHALLENGE_SHOP.items():
         put(ref, src("challenge", price=price))
+    for ref, step in DEED_REWARDS.items():
+        put(ref, src("deed", deed=step))
     for k, ref in enumerate(NAMED_GEAR):
         put(ref, src("named", item=NAMED_FIRST + k))
     for (layer, name), price in SHOP.items():
@@ -545,6 +567,9 @@ def hint(s):
         return f"Lantern Trials: the trial shop at the Trial Gate, {s['price']} seals"
     if k == "challenge":
         return f"Challenges: the glint shelf, {s['price']} glints"
+    if k == "deed":
+        name = deed_names()[s["deed"].split("/")[0]]
+        return f"Deeds: {name}" if name else "Deeds: a shuttered one"
     if k == "named" and s["item"] >= DUSK_NAMED:
         return "Named gear: bosses in a darkened world"
     if k == "named":
@@ -583,6 +608,8 @@ def catalogue():
     items = []
     thumb, late = 0, sum(THUMB_BASE.values())
     last = sum(len(P.VARIANTS[layer]) for layer in P.LAYERS if layer != "hair_back") - len(NAMED_GEAR)
+    last -= sum(ref[0] in P.LAYERS for ref in DEED_REWARDS)
+    fresh = last + len(NAMED_GEAR)
     for layer in P.LAYERS:
         if layer == "hair_back":
             continue
@@ -601,6 +628,9 @@ def catalogue():
                   "category": CATEGORY[layer], "source": s, "hint": hint(s), "thumb": thumb if i < THUMB_BASE[layer] else late}
             if s["kind"] == "named":                        # after everything else, so no older cell moves
                 it["thumb"] = last + s["item"] - NAMED_FIRST
+            elif s["kind"] == "deed":                       # and these after those
+                it["thumb"] = fresh
+                fresh += 1
             elif i < THUMB_BASE[layer]:
                 thumb += 1
             else:
@@ -647,7 +677,7 @@ def catalogue():
         "_doc": ("Generated by tools/artgen/cos_catalog.py - edit the tables there and regenerate. "
                  "Every paper-doll part (item id <layer>_NN), dye pattern, companion, nameplate badge, "
                  "title style and idle stance, with how it is earned (source.kind: free, gear, shop, skill, "
-                 "boss, quest, bounty, compendium, craft, drop, catch, event, secret, sounding, trial, challenge, named). See "
+                 "boss, quest, bounty, compendium, craft, drop, catch, event, secret, sounding, trial, challenge, named, deed). See "
                  "docs/COSMETICS.md."),
         "version": 1,
         "thumb_cell": 32,

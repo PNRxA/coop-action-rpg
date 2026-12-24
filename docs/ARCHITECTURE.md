@@ -172,6 +172,7 @@ non-authority enemies are rendered ~100 ms in the past and interpolated
 | Pings | anyone | `Event::Ping` |
 | Emotes | anyone | `Event::Emote { id }` (v6, zone) |
 | Chat | anyone | `Event::Chat` (world-wide; bubbles over heads in the zone) |
+| A big [deed](DEEDS.md) done | the player whose account it is | `Event::DeedDone` (v30, world-wide; news only) |
 | Level, title, equipped gear (nameplates, inspect) | each player | `Event::Profile(PlayerProfile)` (v6, zone; re-sent on change, on zone entry and when someone joins the zone) |
 | Loot | each player rolls their own (instanced) on `EntityDied`, spawns local pickups | optional `Event::LootFound` toast |
 | Skill XP | every player splits the kill's XP on `EntityDied` over the skills it used in that fight (its own hit ledger; allies get a share in skills used recently); all other skill XP is local | `PlayerState::{level (Combat), total_level, aura}` (v8), `SkillLevelUp` (v8) |
@@ -529,7 +530,7 @@ Godot side is `game/econ.rs` (account, kill/chest/zone hooks, milestones, audio 
 ### Two files, one move
 
 Storing something changes the character's save and the account's, and so does buying a dye, a
-milestone that pays coins, a paid challenge or a piece from the glint shelf. A crash can come between the two writes, so both files keep a log (`ledger`) of
+milestone or a deed that pays coins, a paid challenge or a piece from the glint shelf. A crash can come between the two writes, so both files keep a log (`ledger`) of
 the last 32 such moves with both sides of each (`logic/ledger.rs`; the account's also keeps the last 16 of
 every character). `Game::with_account` does the change and writes the log, `save_both` saves,
 the character first. When the account is loaded, `Game::stash_settle` reads every character beside it, and

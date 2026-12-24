@@ -75,6 +75,17 @@ pub(super) const COMMANDS: &[Command] = &[
         unlock,
     ),
     Command::session(
+        spec("deed", "Brings a deed on, or finishes it")
+            .args(&[req("deed", Kind::Name(Domain::Deed)), opt("n", Kind::Int(1, 100_000))])
+            .more("n: how many more. It pays as if it had been done, once for the account.")
+            .examples(&["deed not_there 90", "deed long_way_down 1", "deed jack"]),
+        |g, _, a| {
+            let id = a.need("deed");
+            let d = crate::logic::deeds::deed(id).ok_or(format!("`{id}` is not a deed"))?;
+            say(g.deeds_dev(d, a.int("n").map(|n| n as u32)))
+        },
+    ),
+    Command::session(
         spec("kit", "Makes you a typical player of the zone's level: skills, gear, tonics")
             .args(&[opt("level", LEVEL)])
             .more("Name and look stay; skills and the weapon, head, body and leg slots are replaced. In town: your own level.")

@@ -25,7 +25,9 @@ key Down
 wait 0.15
 key Down
 wait 0.2
-focus                # the footer's 'Challenges'
+key Right
+wait 0.2
+focus                # the footer's 'Challenges', right of 'Deeds'
 key Enter
 wait 0.8
 shot page

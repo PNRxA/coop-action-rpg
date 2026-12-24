@@ -1,0 +1,45 @@
+# Smoke stage "deeds-input" on a gamepad only: character menu -> Deeds -> Nearly there -> track.
+wait 2.0
+pad 0                # Play
+wait 0.8
+pad 0
+wait 0.8
+pad 0                # Solo
+wait 5.0
+pad 4                # Back: the character menu
+wait 0.6
+pad 12
+wait 0.15
+pad 12
+wait 0.15
+pad 12
+wait 0.15
+pad 12
+wait 0.15
+pad 12
+wait 0.15
+pad 12
+wait 0.15
+pad 12
+wait 0.2
+focus                # the footer's 'Deeds'
+pad 0
+wait 0.8
+shot page
+check page
+pad 10               # RB: Nearly there
+wait 0.6
+pad 12
+wait 0.2
+focus
+pad 0                # track it
+wait 0.6
+shot near
+check near
+pad 1                # B: back to the game
+wait 1.0
+state closed
+shot hud
+check hud
+log end
+quit

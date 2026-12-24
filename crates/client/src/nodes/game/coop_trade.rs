@@ -329,7 +329,7 @@ fn peer_uid(s: &Session, id: PlayerId) -> u64 {
 }
 
 /// A party member's name (roster: they may be in another zone).
-fn member_name(s: &Session, id: PlayerId) -> String {
+pub(super) fn member_name(s: &Session, id: PlayerId) -> String {
     s.zone
         .party
         .get(&id)

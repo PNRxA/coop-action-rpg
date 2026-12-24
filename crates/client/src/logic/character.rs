@@ -155,6 +155,9 @@ pub struct Character {
     /// How dark this character's own world is, the one played alone (docs/DUSK.md).
     #[serde(skip_serializing_if = "usual")]
     pub dusk: u8,
+    /// The deed shown under the tracked quest (`logic/deeds`). A defaulted field within save v5.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub deed: Option<String>,
     /// The last moves between this save and the account's. A defaulted field within save v5
     /// (older saves load with none).
     #[serde(skip_serializing_if = "crate::logic::ledger::CharLog::is_empty")]
@@ -217,6 +220,7 @@ impl Character {
             toll_held: 0,
             named: crate::logic::named::source::NamedSave::default(),
             dusk: 0,
+            deed: None,
             ledger: crate::logic::ledger::CharLog::default(),
         };
         for def in [101, 301, 401] {

@@ -19,6 +19,7 @@ use godot::prelude::*;
 
 use super::{Game, Session};
 use crate::logic::assist;
+use crate::logic::deeds::notes;
 use crate::logic::interact::{Candidate, Source};
 use crate::logic::items::{DefId, Item, item_def};
 use crate::logic::loot::Drop;
@@ -1204,6 +1205,9 @@ impl Game {
             def.skill,
             h.xp
         );
+        if outcome.perfects > 0 {
+            notes::add("perfect_timing", outcome.perfects);
+        }
         self.skills_grant(s, &def.skill.clone(), h.xp);
         // Kinship: gathering side by side.
         let near_ally = s.remotes.values().any(|r| {

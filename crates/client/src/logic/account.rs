@@ -198,6 +198,11 @@ pub struct Account {
     /// (older files load with none).
     #[serde(skip_serializing_if = "super::ledger::AcctLog::is_empty")]
     pub ledger: super::ledger::AcctLog,
+    /// How far the deeds are (`logic/deeds`): a counter by deed, or by deed and thing. What is done is in
+    /// `milestones`. Added within account version 1 (older files load with none, and an older game drops
+    /// it: see there).
+    #[serde(skip_serializing_if = "BTreeMap::is_empty")]
+    pub deeds: BTreeMap<String, u32>,
     /// Glints and which challenge slots were paid. Added within account version 1 (older files
     /// load with none).
     pub challenges: super::challenges::AcctChallenges,
@@ -218,6 +223,7 @@ impl Default for Account {
             wishlist: Vec::new(),
             favourites: BTreeSet::new(),
             companions: BTreeMap::new(),
+            deeds: BTreeMap::new(),
             ledger: super::ledger::AcctLog::default(),
             challenges: super::challenges::AcctChallenges::default(),
         };

@@ -34,6 +34,7 @@ use crate::logic::challenges::{
 };
 use crate::logic::cosmetic_catalog::{Extra, catalog};
 use crate::logic::cosmetics;
+use crate::logic::deeds::notes;
 use crate::logic::items::item_def;
 use crate::logic::music::tunes;
 use crate::logic::quests::QuestEvent;
@@ -66,6 +67,9 @@ struct Arrival {
 struct Marks {
     styles: BTreeSet<String>,
     ability: bool,
+    /// The last thing that hit it: our bare hands; its own shot, sent back.
+    bare: bool,
+    own_shot: bool,
 }
 
 /// What a look at the pool depends on: asked again only when it changes.
@@ -473,6 +477,7 @@ impl Game {
 
     /// Something happened that may count.
     pub(super) fn challenges_deed(&mut self, s: &mut Session, d: &Deed) {
+        self.deeds_on(s, d);
         if !self.challenges_ready(s) {
             return;
         }
@@ -598,17 +603,27 @@ impl Game {
     /// Something of ours other than a weapon's blow or an ability hits a foe (a bomb, a shot sent
     /// back, thorns). Before the hit is sent: it may fell it.
     pub(super) fn challenges_mark_hit(&mut self, eid: EntityId) {
-        self.chal.marks.entry(eid).or_default();
+        let m = self.chal.marks.entry(eid).or_default();
+        (m.bare, m.own_shot) = (false, false);
+    }
+
+    /// A shot we sent back hits a foe (`own`: it is the one that shot it).
+    pub(super) fn challenges_mark_returned(&mut self, eid: EntityId, own: bool) {
+        self.challenges_mark_hit(eid);
+        self.chal.marks.entry(eid).or_default().own_shot = own;
     }
 
     /// Our weapon's hit landed on a foe (`skill`: the weapon's; none for bare hands).
     pub(super) fn challenges_mark_weapon(&mut self, eid: EntityId, skill: Option<&str>) {
         let m = self.chal.marks.entry(eid).or_default();
         m.styles.extend(skill.map(str::to_owned));
+        (m.bare, m.own_shot) = (skill.is_none(), false);
     }
 
     pub(super) fn challenges_mark_ability(&mut self, eid: EntityId) {
-        self.chal.marks.entry(eid).or_default().ability = true;
+        let m = self.chal.marks.entry(eid).or_default();
+        m.ability = true;
+        (m.bare, m.own_shot) = (false, false);
     }
 
     /// We left the zone, or the foe came back to life: nobody hit this one yet.
@@ -642,6 +657,9 @@ impl Game {
         let Some(e) = s.enemies.get(&eid) else {
             return;
         };
+        let (bare, own_shot) = marks
+            .as_ref()
+            .map_or((false, false), |m| (m.bare, m.own_shot));
         let k = {
             let e = e.bind();
             // World events wake theirs from a pool: they are as real as any. What the developer
@@ -659,6 +677,12 @@ impl Game {
                 styles: marks.map_or_else(Vec::new, |m| m.styles.into_iter().collect()),
             }
         };
+        if own_shot && !k.summoned {
+            notes::add("own_goal", 1);
+        }
+        if bare && !k.summoned {
+            notes::add("bare_hands", 1);
+        }
         self.challenges_deed(s, &Deed::Kill(k));
     }
 

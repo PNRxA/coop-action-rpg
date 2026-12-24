@@ -761,6 +761,7 @@ impl Game {
         {
             return;
         }
+        self.deeds_dodged();
         let w = s.named.worn;
         if !s.named.fight.shaved(&w) {
             return;

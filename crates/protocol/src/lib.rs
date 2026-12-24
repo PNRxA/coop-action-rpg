@@ -79,7 +79,8 @@ pub use store::{
 /// v29: darker worlds (docs/DUSK.md): `Identity::dusk`, `Welcome::dusk`, `RejectReason::Darker`,
 /// `ClientMsg::{SetDusk, Fighting}`, `ServerMsg::{Dusk, DuskRefused}`; items 1730-1732, elite kinds 4 and
 /// 5, projectile 68.
-pub const PROTOCOL_VERSION: u16 = 29;
+/// v30: deeds (docs/DEEDS.md): `GameEvent::DeedDone` (world-wide).
+pub const PROTOCOL_VERSION: u16 = 30;
 
 /// Default TCP port the relay server listens on.
 pub const DEFAULT_PORT: u16 = 7777;

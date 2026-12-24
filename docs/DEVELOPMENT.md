@@ -274,6 +274,9 @@ Boss measurements: `scripts/boss_measure.sh` does the same for the boss fights (
 win, length of the winning fight; `GEAR=forged` for forged sets (`GEAR=best`: Epic and +10; `WEAR=ids`: named gear in their place), `SETTINGS=<file>` for a player with those settings), `scripts/boss_report.py --table
 runs.tsv` makes the tables in [GAMEPLAY.md](GAMEPLAY.md#bosses-measured).
 
+Deeds log `[deed] ...`: `session` (nothing new) or `done <id>/<step> coins=N begun=false` for what the save showed when the
+session began, `count <id> N`, `done ... begun=true`, `told` (the feed's lines), `friend`, `tracker`. Smoke stages: `deeds*`.
+
 Challenges log `[challenge] ...`: `session` (day, glints, what is owed), `rolled`, `still open`
 (yesterday's or last week's), `step`, `run over`, `done`, `paid`, `refused` (the slot was paid to
 another character), `held` (the account can't be written), `bought`, `not bought`. Slots read

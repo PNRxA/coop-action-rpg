@@ -928,6 +928,7 @@ impl Game {
             godot_print!("[combat] deflected a projectile");
             let x = crate::logic::skills::skills().xp.deflect;
             s.skills.trainer.acrobatics(x);
+            self.deeds_deflected(s, seq, owner);
         }
         true
     }
@@ -1060,7 +1061,8 @@ impl Game {
                 drop(e);
                 s.combat.fx.bind_mut().hit_spark(center, knock, crit);
             }
-            self.challenges_mark_hit(eid);
+            let own = key.0 == s.me() && self.deeds_was_theirs(key.1, eid);
+            self.challenges_mark_returned(eid, own);
             self.send_enemy_hit(s, seq, eid, dmg, crit, knock);
             s.enc.shots.remove(&key);
             s.send(ClientMsg::Event(GameEvent::ProjectileGone {
@@ -1342,6 +1344,7 @@ impl Game {
     /// We left the zone: its projectiles and fight belong to it.
     pub(super) fn enc_zone_reset(&mut self, s: &mut Session) {
         s.enc.shots.clear();
+        self.deeds_zone_reset();
         self.minis_zone_reset(s);
         s.enc.gate_sent = None;
         s.enc.logged_state = false;

@@ -57,7 +57,7 @@ pub(crate) fn ui_event(name: &'static str) {
 /// Economy state that lives on `Game` (outside a session).
 #[derive(Default)]
 pub(super) struct EconState {
-    account: Option<Account>,
+    pub(super) account: Option<Account>,
     path: PathBuf,
     dirty: bool,
     save_t: f32,

@@ -84,6 +84,7 @@ when the mouse moves (the camera follows the cursor, so a resting mouse never pu
 | Crafted | 21 | `furn_<key>` recipes, category *Furnishings*: 10 Anvilwork (forge), 6 Hearthcraft (kitchen), 5 Stillwork (still), from existing materials |
 | The trial shop (seals) | 4 | sold at Bram's cart for trial seals (20-40) |
 | The challenges' shelf (glints) | 2 | the Almanac Board (90) and the Jar of Glints (70), bought with glints |
+| [Deeds](DEEDS.md) | 1 | Five Lantern Pegs, for 25 finished deeds |
 | Bosses | 5 | the first victory over the Lantern Colossus, the Kilnwraith, the Soughmother, the Falselight, the Counterpoise |
 | World events | 3 | the first Lantern Vigil, Elite Hunt and Glowfall completed |
 | The Sounding | 3 | fathoms 5, 10 and 15 |

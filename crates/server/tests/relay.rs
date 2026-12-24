@@ -1832,3 +1832,34 @@ async fn music_stays_in_the_zone_and_the_clock_is_answered() {
         _ => unreachable!(),
     }
 }
+
+/// v30: a big deed is told to the whole world, as it is; the relay knows no list of them.
+#[tokio::test]
+async fn deeds_are_told_in_every_zone() {
+    let (addr, _shutdown) = start_server().await;
+    let (mut a, wa) = TestClient::join(&addr, "Ada", "deeds").await;
+    set_zone(&mut a, "hub").await;
+    let (mut b, _) = TestClient::join(&addr, "Bo", "deeds").await;
+    set_zone(&mut b, "bell_deeps").await;
+    let (mut c, _) = TestClient::join(&addr, "Cleo", "elsewhere").await;
+    set_zone(&mut c, "hub").await;
+    let deed = GameEvent::DeedDone {
+        deed: 65_000,
+        step: 7,
+    };
+    a.send(ClientMsg::Event(ping(3))).await;
+    a.send(ClientMsg::Event(deed.clone())).await;
+    // Bo, in another zone, hears of the deed and not of the ping before it.
+    match b.recv_until(|m| matches!(m, ServerMsg::Event { .. })).await {
+        ServerMsg::Event { from, event } => assert_eq!((from, event), (wa.your_id, deed)),
+        _ => unreachable!(),
+    }
+    // Another world hears nothing: the next thing Cleo gets is a friend's own.
+    let (mut d, wd) = TestClient::join(&addr, "Dov", "elsewhere").await;
+    set_zone(&mut d, "hub").await;
+    d.send(ClientMsg::Event(ping(4))).await;
+    match c.recv_until(|m| matches!(m, ServerMsg::Event { .. })).await {
+        ServerMsg::Event { from, event } => assert_eq!((from, event), (wd.your_id, ping(4))),
+        _ => unreachable!(),
+    }
+}

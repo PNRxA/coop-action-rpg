@@ -34,7 +34,7 @@ CELL = 8
 #         music_box, stash, or None
 #   light: (r, g, b, size) size 1 small .. 3 large; costs budget like any piece
 #   source: starter | quest:<id> | vendor | seals | glints | craft:<skill>:<station>:<level>:[[item,n],...]:coins
-#           | boss:<kind> | event:<kind> | sounding:<depth>
+#           | boss:<kind> | event:<kind> | sounding:<depth> | deed:<id>/<step>
 V, S, G, Q = "vendor", "seals", "glints", "quest:a_place_of_your_own"
 
 
@@ -255,6 +255,9 @@ FURNISHINGS = [
      "Seven pegs to a week. A lit chip for every night somebody kept the lamp."),
     ("jar_of_glints", "Jar of Glints", "Lights", 2, 2, "small", 1, None, (110, 214, 198, 1), G, 70,
      "Loose change of the lamp keepers. It hums if you count it aloud."),
+    # Deeds (docs/DEEDS.md).
+    ("lantern_pegs", "Five Lantern Pegs", "Lights", 6, 3, "wall", 2, None, (255, 206, 120, 2), "deed:windows/2", 0,
+     "A lantern for every finished thing, or as many as there are pegs. The last one is still thinking about it."),
 ]
 
 WALL_STYLES = ["Lamplit Plaster", "Oak Panelling", "Blue Stripe Paper", "Old Stone", "Moss Damask", "Plum Velvet"]
@@ -299,6 +302,8 @@ def source_of(src):
         out["boss"] = rest
     elif kind == "event":
         out["event"] = rest
+    elif kind == "deed":
+        out["deed"] = rest
     elif kind == "sounding":
         out["depth"] = int(rest)
     return out

@@ -37,6 +37,7 @@ use godot::prelude::*;
 
 use super::travel::{Arrival, MenuOpt};
 use super::{Game, Session};
+use crate::logic::deeds::notes;
 use crate::logic::lodging::catalog::{self, Func, FurnDef, MOODS, MUSIC, Mount, catalog};
 use crate::logic::lodging::{self as lg, Owner, guest, trophies, visit, wire};
 use crate::logic::math::V2;
@@ -1088,7 +1089,11 @@ impl Game {
 
     fn lodging_claim(&mut self, s: &mut Session) {
         let kinds = lg::event_kinds_done(&self.character);
-        let got = lg::claim_earned(&mut self.character, &kinds);
+        let got = crate::logic::lend::lend(
+            self,
+            |g| &mut g.character,
+            |g, c| lg::claim_earned(g.acct(), c, &kinds),
+        );
         if got.is_empty() {
             return;
         }
@@ -2040,6 +2045,7 @@ impl Game {
                         ""
                     };
                     godot_print!("[lodge] signed the guest book{away}: {text}");
+                    notes::add("house_call", 1);
                     return;
                 }
                 Err(why) if online.is_none() => {
@@ -2057,6 +2063,7 @@ impl Game {
             msg: LodgingMsg::Note { text },
         }));
         s.toast("You signed the guest book");
+        notes::add("house_call", 1);
     }
 
     /// Leaves a note or an admire with the server for an owner who is away; the answer comes to

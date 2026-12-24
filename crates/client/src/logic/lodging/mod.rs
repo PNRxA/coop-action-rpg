@@ -248,9 +248,13 @@ impl LodgingSave {
 }
 
 /// Rule-based furnishings the character has earned but not been given yet (quests, first boss
-/// victories, the first world event of each kind, Sounding depths). Reads the save, so a
-/// character from before lodgings gets what it already earned. Grants each once.
-pub fn claim_earned(c: &mut Character, event_kinds_done: &BTreeSet<String>) -> Vec<String> {
+/// victories, the first world event of each kind, Sounding depths, the account's deeds). Reads the
+/// save, so a character from before lodgings gets what it already earned. Grants each once.
+pub fn claim_earned(
+    a: &Account,
+    c: &mut Character,
+    event_kinds_done: &BTreeSet<String>,
+) -> Vec<String> {
     let cat = catalog::catalog();
     let mut got = Vec::new();
     for d in cat.all() {
@@ -263,6 +267,7 @@ pub fn claim_earned(c: &mut Character, event_kinds_done: &BTreeSet<String>) -> V
             Source::Event { event } => event_kinds_done.contains(event),
             Source::Sounding { depth } => c.sounding.best >= *depth,
             Source::Instrument { instrument } => c.music.instruments.contains(instrument),
+            Source::Deed { deed } => crate::logic::deeds::step_done(a, deed),
             _ => false,
         };
         if earned {
@@ -489,10 +494,13 @@ mod tests {
     fn an_instrument_brings_its_stand() {
         let mut c = Character::new("Fiddler");
         let none = BTreeSet::new();
-        assert!(claim_earned(&mut c, &none).is_empty());
+        assert!(claim_earned(&Account::default(), &mut c, &none).is_empty());
         c.music.give(crate::logic::music::Instrument::Fiddle);
-        assert_eq!(claim_earned(&mut c, &none), ["stand_fiddle"]);
-        assert!(claim_earned(&mut c, &none).is_empty());
+        assert_eq!(
+            claim_earned(&Account::default(), &mut c, &none),
+            ["stand_fiddle"]
+        );
+        assert!(claim_earned(&Account::default(), &mut c, &none).is_empty());
     }
 
     #[test]
@@ -502,7 +510,7 @@ mod tests {
         c.sounding.best = 11;
         let mut kinds = BTreeSet::new();
         kinds.insert("hunt".to_owned());
-        let got = claim_earned(&mut c, &kinds);
+        let got = claim_earned(&Account::default(), &mut c, &kinds);
         assert_eq!(
             got,
             vec![
@@ -512,7 +520,7 @@ mod tests {
                 "deep_lantern"
             ]
         );
-        assert!(claim_earned(&mut c, &kinds).is_empty());
+        assert!(claim_earned(&Account::default(), &mut c, &kinds).is_empty());
         let cat = catalog::catalog();
         assert_eq!(c.lodging.owned_count(cat, "colossus_core"), 1);
         // Placing and storing it again changes nothing about what is owned.
@@ -522,7 +530,7 @@ mod tests {
             .place(cat, "colossus_core", 50, 0, 0, 1)
             .unwrap();
         c.lodging.room.remove(cat, i).unwrap();
-        assert!(claim_earned(&mut c, &kinds).is_empty());
+        assert!(claim_earned(&Account::default(), &mut c, &kinds).is_empty());
         assert_eq!(c.lodging.owned_count(cat, "colossus_core"), 1);
     }
 

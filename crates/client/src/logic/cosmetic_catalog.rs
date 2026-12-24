@@ -59,6 +59,8 @@ pub enum SourceKind {
     Event,
     /// The look of a named piece (`item`): found it, and it is yours to wear for good.
     Named,
+    /// A step of a deed (`deed`: `<id>/<step>`, `logic/deeds`).
+    Deed,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
@@ -92,6 +94,8 @@ pub struct Source {
     /// Named gear: the piece's item id.
     #[serde(default)]
     pub item: Option<u16>,
+    #[serde(default)]
+    pub deed: Option<String>,
 }
 
 /// One colour of a companion.
@@ -410,6 +414,10 @@ pub fn source_met(acct: &Account, c: &Character, s: &Source) -> bool {
         SourceKind::Named => s
             .item
             .is_some_and(|i| acct.compendium.items.contains(&i) || c.named.had.contains(&i)),
+        SourceKind::Deed => s
+            .deed
+            .as_ref()
+            .is_some_and(|d| super::deeds::step_done(acct, d)),
         SourceKind::Bounty => acct.compendium.bounties >= s.count.unwrap_or(u32::MAX),
         SourceKind::Compendium => {
             let m = match s.metric.as_deref() {

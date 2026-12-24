@@ -329,6 +329,13 @@ pub fn fill(n: &mut Names) {
             .collect(),
     );
     n.set(
+        Domain::Deed,
+        crate::logic::deeds::DEEDS
+            .iter()
+            .map(|d| Named::new(d.id, d.name).grouped(d.group.name()))
+            .collect(),
+    );
+    n.set(
         Domain::Npc,
         cat.npcs
             .values()

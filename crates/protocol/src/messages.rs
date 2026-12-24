@@ -560,6 +560,14 @@ pub enum GameEvent {
         entity: Option<EntityId>,
         how: u8,
     },
+    // ---- Deeds (protocol v30). Append new variants below; never reorder. ----
+    /// The sender finished a step of one of the game's big deeds (docs/DEEDS.md; `deed`: its number,
+    /// `step` from 0). Relayed world-wide, like chat. News only: the receiver has the name and says
+    /// nothing for a number it doesn't know, a small deed, or too many in a minute.
+    DeedDone {
+        deed: u16,
+        step: u8,
+    },
 }
 
 /// Most notes one [`MusicMsg::Notes`] carries.

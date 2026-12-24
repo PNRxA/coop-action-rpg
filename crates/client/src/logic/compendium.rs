@@ -257,6 +257,24 @@ pub const TITLES: &[(&str, &str)] = &[
     ("small_horn", "Small Horn"),
     ("called_to_supper", "Called to Supper"),
     ("hanging_by_a_thread", "Hanging by a Thread"),
+    // Deeds (`logic/deeds/list.rs`).
+    ("long_way_down", "of the Long Way Down"),
+    ("odd_jobber", "Odd-Jobber"),
+    ("wall_walker", "Wall-Walker"),
+    ("twice_shy", "Twice for Luck"),
+    ("return_to_sender", "Return to Sender"),
+    ("elsewhere", "Usually Elsewhere"),
+    ("jack_of_blades", "Jack of All Blades"),
+    ("well_rounded", "the Well-Rounded"),
+    ("odd_fish", "Odd Fish"),
+    ("no_fixed_floor", "of No Fixed Floor"),
+    ("footsore", "the Footsore"),
+    ("good_in_a_pinch", "Good in a Pinch"),
+    ("deep_sounded", "Deep-Sounded"),
+    ("gold_standard", "Gold Standard"),
+    ("needs_no_lamp", "Needs No Lamp"),
+    ("somebodys_person", "Somebody's Person"),
+    ("the_storied", "the Storied"),
 ];
 
 /// Title everyone starts with.
