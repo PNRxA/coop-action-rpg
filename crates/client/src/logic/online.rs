@@ -438,8 +438,8 @@ impl Trouble {
             }
             Trouble::ServerTooOld => "The online server can't give out a new code yet.".into(),
             Trouble::CantHide => {
-                "The online server needs an update before it can hide IP addresses, so nobody new \
-                 can join."
+                "The online server needs an update before it can hide everyone's IP address, so \
+                 nobody new can join."
                     .into()
             }
             Trouble::Here(_) => {
@@ -507,7 +507,8 @@ impl Line {
                 .into(),
             // (The host can do something about it.)
             Line::Retrying(t @ Trouble::CantHide) => format!(
-                "{} Trying again... To host now, stop hosting and start again without hiding yours.",
+                "{} Trying again... To host now, return to the title and untick \"Hide my IP address\" \
+                 before you host again.",
                 t.text("")
             ),
             Line::Retrying(t) => {
@@ -522,9 +523,9 @@ impl Line {
         match self {
             Line::Starting => None,
             Line::Online => code.map(|c| format!("Friends can join with {c}")),
-            Line::Retrying(Trouble::CantHide) => {
-                Some("Friends can't join: the online server can't hide IP addresses yet".into())
-            }
+            Line::Retrying(Trouble::CantHide) => Some(
+                "Friends can't join: the online server can't hide everyone's IP address yet".into(),
+            ),
             Line::Retrying(_) => Some("New friends can't join at the moment".into()),
             Line::Failed(t) => Some(t.text("")),
         }

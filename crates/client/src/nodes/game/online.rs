@@ -404,10 +404,9 @@ impl Game {
         Ok(())
     }
 
-    /// Whether the host of the world we are getting into hides everybody's address.
-    pub(super) fn online_host_hides(&self) -> bool {
-        let way = self.online.way.as_ref();
-        way.is_some_and(tunnel::Joining::host_hides)
+    /// Whether the host of the world we are getting into hides everybody's address, once known.
+    pub(super) fn online_host_hides(&self) -> Option<bool> {
+        self.online.way.as_ref()?.host_hides()
     }
 
     /// Whether the last try with this code has heard so.
@@ -556,7 +555,7 @@ impl Game {
         s.online.gone = None;
         if !s.online.been_in
             && matches!(s.online.target, Some(Target::Code(_)))
-            && self.online_host_hides()
+            && self.online_host_hides() == Some(true)
         {
             // (The wait, where the box said so, may have been over in a blink.)
             s.toast(words::HOST_HIDES);
@@ -735,7 +734,12 @@ impl Hosting {
             self.make_rows(now);
         }
         let state = self.state();
-        let same = std::mem::discriminant(&state) == std::mem::discriminant(&self.told);
+        // (That the online server can't hide everybody is news also after other trouble.)
+        let kind = |l: &Line| {
+            let cant_hide = *l == Line::Retrying(Trouble::CantHide);
+            (std::mem::discriminant(l), cant_hide)
+        };
+        let same = kind(&state) == kind(&self.told);
         let code = self.up().and_then(tunnel::Hosting::code);
         let new_code = state == Line::Online && code != self.told_code;
         if same && !new_code {

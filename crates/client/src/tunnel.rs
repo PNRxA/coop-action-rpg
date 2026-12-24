@@ -240,9 +240,9 @@ pub struct Joining(lilypad::Joining);
 impl Joining {
     /// Whether the host hides everybody's address: then this goes over the online server, whatever we
     /// asked for. Known once that server has answered, before anything goes to the host, and still
-    /// after the end. (`false`: not, or not known yet.)
-    pub fn host_hides(&self) -> bool {
-        self.0.relay_only() == Some(true)
+    /// after the end.
+    pub fn host_hides(&self) -> Option<bool> {
+        self.0.relay_only()
     }
 
     pub fn link(&self) -> Link {

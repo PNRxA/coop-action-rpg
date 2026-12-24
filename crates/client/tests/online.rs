@@ -909,18 +909,18 @@ fn a_host_who_hides_hides_everyone() {
     let line = line.unwrap();
     for _ in 0..2 {
         let friend = find(&pond, &code(&line)).unwrap();
-        assert!(friend.way.host_hides());
+        assert_eq!(friend.way.host_hides(), Some(true));
         answer(&friend.enter("Bryn", BRYN)).unwrap();
         stays_relayed(&friend.way);
     }
     let friend = find(&pond, &code(&line)).unwrap();
     drop(line);
     assert_eq!(friend.ended(), Trouble::HostGone);
-    assert!(friend.way.host_hides(), "still known, for the next try");
+    assert_eq!(friend.way.host_hides(), Some(true), "for the next try");
 
     let line = host.go_online(&pond);
     let friend = find(&pond, &code(&line)).unwrap();
-    assert!(!friend.way.host_hides());
+    assert_eq!(friend.way.host_hides(), Some(false));
 }
 
 /// An online server that can't tell the guests: a host who hides gets no code there, and reads why;

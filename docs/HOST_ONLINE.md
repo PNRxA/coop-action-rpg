@@ -110,7 +110,7 @@ commands* is there only for a host who has the developer tools on. Going online 
 | `Starting` | "Going online..." | |
 | `Online` | the code | "Friends can join with 7K3M-QX9D" |
 | `Retrying` | the code, greyed, with the reason and "Trying again... Friends who are in play on." | "New friends can't join at the moment" |
-| ... `ServerCannotHide` | "The online server needs an update before it can hide IP addresses, so nobody new can join. Trying again... To host now, stop hosting and start again without hiding yours." | "Friends can't join: the online server can't hide IP addresses yet" |
+| ... `ServerCannotHide` | "The online server needs an update before it can hide everyone's IP address, so nobody new can join. Trying again... To host now, return to the title and untick "Hide my IP address" before you host again." | "Friends can't join: the online server can't hide everyone's IP address yet" |
 | `Failed` | the reason, *Try again* | the same reason |
 
 **New code** asks first ("Those who are in stay. The old code lets nobody in any more."), then `hosting::new_code`: `new_code()`, and every tunnel without a player

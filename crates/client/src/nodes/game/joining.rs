@@ -257,9 +257,14 @@ impl Game {
         let Target::Code(code) = &j.trip.target else {
             return;
         };
-        if news {
-            j.trip.hide = true;
-            self.fe.code_hides = Some(code.clone());
+        match news {
+            Some(true) => {
+                j.trip.hide = true;
+                self.fe.code_hides = Some(code.clone());
+            }
+            // (A code that a host has kept who hid everybody before.)
+            Some(false) => self.fe.code_hides = None,
+            None => {}
         }
         if self.fe.code_hides.as_ref() == Some(code)
             && let Some(mut c) = j.hidden.take()

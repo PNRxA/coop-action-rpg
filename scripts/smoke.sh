@@ -4183,6 +4183,7 @@ stage_hide-address() {
   script_with hide_locked.txt "$D/code_dee"
   friend Eli --join-code-file="$D/code_dee" --input-script="$D/hide_locked.txt"
   wait_log "$D/Eli.log" "\[input\] free again" || fail "Eli's box was not locked for this code, or for others too: $(grep "never came" "$D/Eli.log")"
+  grep -q "focus: .*(CheckBox) 'Hide my IP address (slower)'" "$D/Eli.log" || fail "Eli did not get to the locked box"
   ! grep -q "hide our address" "$D/Eli.log" || fail "the locked box could be changed"
   ! grep "never came\|nothing visible" "$D/Bryn.log" "$D/Dee.log" "$D/Cass.log" "$D/Eli.log" || fail "something was not on the screen"
   online_logs_ok Ada Bryn Cass1 Cass Dee Eli

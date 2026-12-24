@@ -286,7 +286,8 @@ LILYPAD_SERVER=lily.example.net:5459/KEY target/release/coop-server
   under the same code. If you lost the key file, tell your friends the new code. The first time it can't tell, and a world's password goes to
   whoever answers to the code, so don't use one that opens anything else.
 - **Addresses**: friends connect to your machine directly where the networks allow it. So who has the code can learn its internet
-  address and those of all its network connections (home network, VPN), and the server learns theirs. The Lilypad server sees who
+  address and those of all its network connections (home network, VPN), and the server learns theirs, unless they tick *Hide my IP address* when they join (that
+  hides their own only; a server like this can't hide everyone's, as a player who hosts can). The Lilypad server sees who
   plays when, not what.
 - **If the Lilypad server is away**, the relay starts and runs all the same. The log says that nobody new can join by code, and
   again when they can. Friends with a direct connection play on. If the key in the address is not that server's, or the key file can't be used, the log says that
