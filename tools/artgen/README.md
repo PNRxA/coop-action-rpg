@@ -49,6 +49,7 @@ The art pass: rules in [docs/ART_STYLE.md](../../docs/ART_STYLE.md), what is lef
 | `props.py` | builds the prop sheets and `props.json`; the drawings are in `redraw/` |
 | `vfx.py` | lays out the effect sheets and `vfx.json`; drawings: `redraw/fx_*.py` (tables `VFX`) |
 | `font.py`, `redraw/ui_font.py` | ASCII pixel fonts (5x7 regular / bold / outline, 7x10 large): the letters as text, and their spacing and kerning, written into the sheets' `.import` files |
+| `redraw/atmosphere.py`, `atmosphere_front.py`, `atmosphere_lamps.py` | the air in front of the play (`assets/atmosphere/`): mist, light shafts, insects; the dark shapes close to the camera; the regions' lamps |
 | `ui.py` | packs the item icon atlas (`redraw/icons_*.py`) and writes `ui/ui.json` |
 | `ui_kit.py`, `frontend_art.py` | the manifests `ui/kit/kit.json` and `ui/frontend.json` |
 | `redraw/ui_*.py` | the interface (docs/art/UI_STYLE.md): `ui_frames` every nine-slice, bar and fitting, `ui_font` the letters, `ui_glyphs` gamepad buttons, `ui_icons` HUD icons and emotes, `ui_marks` quest marks and badges, `ui_small` cursor, bubbles and slot silhouettes, `ui_title` title screen and logo, `ui_map` the world map, `ui_quiver` the ranged weapons' quiver, `ui_glow` the focuses' glow meter, `ui_signs` the signs for sounds |
