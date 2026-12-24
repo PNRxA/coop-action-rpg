@@ -1902,11 +1902,12 @@ stage_named-coop() {
     grep "^\[status\]" "$D/a.log" | tail -1 | grep -q "Bravo@" && echo "$1" || echo "Alpha does not see Bravo: $1"
   }
   local C=(--connect="$URL" --world=named --zone=rootwound --bot --stay --fight --respawn=6)
-  # Alpha keeps the door, Bravo is the one who gets hit (and gets tired of it slowly).
+  # Alpha keeps the door, Bravo is the one who gets hit: lightly dressed, as Alpha's part of a blow
+  # of less than 4 is nothing.
   gd --quit-after 200000 -- "${C[@]}" --name=Alpha --wear=1703,1715,1716,1717:20 --invulnerable --profile=named-a >"$D/a.log" 2>&1 &
   local A=$!
   wait_log "$D/a.log" "zone welcome: zone=rootwound" || fail "Alpha did not get in"
-  gd --quit-after 200000 -- "${C[@]}" --name=Bravo --beside=Alpha --wear=1706,1716:40 --profile=named-b >"$D/b.log" 2>&1 &
+  gd --quit-after 200000 -- "${C[@]}" --name=Bravo --beside=Alpha --wear=1706:10 --profile=named-b >"$D/b.log" 2>&1 &
   local B=$!
   # (Hammer or boots, whichever of her falls comes first.)
   wait_log "$D/b.log" "\[named\] #[0-9]*: \(Cellar Door\|Heavy Welcome\)" 900 || fail "$(apart "Bravo never saw Alpha's gear at work")"
