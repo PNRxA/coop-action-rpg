@@ -29,6 +29,7 @@ mod grappler;
 mod ground;
 mod guard;
 mod jetter;
+pub mod keep;
 pub mod leaper;
 mod lobber;
 pub mod mender;
@@ -547,6 +548,8 @@ pub struct Around<'a> {
     pub footing: Option<Footing<'a>>,
     pub hazards: &'a [Rect],
     pub water: Option<f32>,
+    /// The terrain, for keeping it inside ([`keep`]).
+    pub bounds: Option<keep::Bounds<'a>>,
 }
 
 impl<'a> Sense<'a> {
@@ -1636,6 +1639,18 @@ impl EnemyBrain {
         if let Some(d) = rouse::tick(self, s) {
             return d;
         }
+        let mut d = self.act(s);
+        // What an attack leaves of its speed ends at a ledge, as the attack itself does: a charge that
+        // ran out of steam just before one skidded over it.
+        let out = self.mode == Mode::Recover && self.is_ordinary() && d.gravity && d.vy.is_none();
+        if out && s.on_floor && s.ledge && d.vx * f32::from(self.facing) > 0.0 {
+            d.vx = 0.0;
+        }
+        d
+    }
+
+    /// The archetype's own brain.
+    fn act(&mut self, s: &Sense) -> Drive {
         match self.def.archetype {
             Archetype::Crawler => ground::tick_crawler(self, s),
             Archetype::Brute => ground::tick_brute(self, s),
