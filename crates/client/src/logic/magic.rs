@@ -333,7 +333,7 @@ impl Focus {
     /// never goes dark.
     pub fn in_hand(&self, class: WeaponClass, d: &MagicDef, body: Body) -> Body {
         let lamp = class == WeaponClass::Wisplamp;
-        let draw = (lamp && self.wisp_out()).then(|| self.glow.cur / MAX_GLOW);
+        let draw = (lamp && self.wisp_out()).then_some(self.glow.cur / MAX_GLOW);
         Body {
             ready: self.ready(),
             charged: if lamp {
