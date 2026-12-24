@@ -61,6 +61,7 @@ ally-late|60|core|travel to an ally who entered the zone just before and says wh
 talk-quit|60|core|somebody leaves in the middle of a talk; whoever saw it changes zones after
 social|120||emotes, chat bubbles, profiles, inspect between two clients
 combat|180|core|shared combat: two bots agree on every hit and kill; downed + revived
+revive-far|180|core|a player whose last shrine is in another zone goes down beside a friend: revived, they get up where they lay; bled out, and dead alone, they get up at that shrine
 authority-quits|180|core|three bots; the authority quits mid-fight: replay, kill numbering
 authority-hops|180||three bots; the authority walks into another zone mid-fight
 hit-handover|150|core|the authority leaves between a hit and its acknowledgement: the next one replays it, once
@@ -1131,6 +1132,38 @@ stage_combat() {
   grep -q "revived by #$AID" "$D/fb.log" || fail "Alpha never revived Bravo"
   kills_consistent "$D/fa.log" && kills_consistent "$D/fb.log" || fail "kill numbering"
   no_errors "$D/fa.log" && no_errors "$D/fb.log" || fail "errors in combat logs"
+}
+
+stage_revive-far() {
+  start_server
+  local C=(--connect="$URL" --world=far --invulnerable) L="$D/pat.log" W
+  # Alpha holds Interact beside the place where Pat goes down first; the second time Pat is out of reach.
+  printf 'wait 1\ndown E\n' >"$D/hold.txt"
+  gd --quit-after 90000 -- "${C[@]}" --zone=rootwound --name=Alpha --profile=far-a \
+    --console="waitfor welcome; wait 1; kill all; wait 1; goto 250 368; echo READY" --input-script="$D/hold.txt" >"$D/alpha.log" 2>&1 &
+  local A=$!
+  wait_log "$D/alpha.log" "^\[dev\] READY" || fail "Alpha is not in place"
+  gd --quit-after 90000 -- "${C[@]}" --zone=hub --quest-at=22,24 --name=Pat --profile=far-b \
+    --console="waitfor welcome; goto 440 400; wait 1; tp rootwound; wait 1; goto 240 368; waitfor friend; wait 1; echo FIRST; die; waitfor alive; wait 3; echo SECOND; goto 480 368; wait 1; die; waitfor alive 40; wait 3; echo THIRD; wait 2.5; echo END" >"$L" 2>&1 &
+  local B=$!
+  wait_log "$L" "^\[dev\] END" 400 || fail "Pat's script did not finish"
+  stop_client "$B"; stop_client "$A"
+  part() { sed -n "/^\[dev\] $1/,/^\[dev\] $2/p" "$L"; }
+  part FIRST SECOND | grep -q "\[combat\] revived by #$(wid "$D/alpha.log")" || fail "Alpha never revived Pat"
+  part FIRST SECOND | grep "entered " && fail "the revived player was taken to another zone"
+  W=$(part FIRST SECOND | grep "\[status\]" | tail -1)
+  echo "$W" | grep -qE "pos=\(2[34][0-9]," || fail "not where they lay after the revive: ${W:-no status}"
+  part SECOND THIRD | grep -q "\[combat\] died (bled out)" || fail "Pat did not bleed out"
+  part SECOND THIRD | grep -q "entered hub from rootwound" || fail "bled out: not back in the zone of the last shrine"
+  W=$(part THIRD END | grep "\[status\]" | tail -1)
+  echo "$W" | grep -qE "pos=\(4[234][0-9],400\)" || fail "bled out: not at the last shrine: ${W:-no status}"
+  no_errors "$L" && no_errors "$D/alpha.log" || fail "errors in the logs"
+  # Alone.
+  L="$D/solo.log"
+  URL="" gd --quit-after 1500 -- --solo --zone=hub --quest-at=22,24 --profile=far-s \
+    --console="wait 1; goto 440 400; wait 1; tp rootwound; wait 1; echo FIRST; die; waitfor alive; wait 3; echo END" >"$L" 2>&1
+  part FIRST END | grep -q "entered hub from rootwound" || fail "dead alone: not back in the zone of the last shrine"
+  no_errors "$L" || fail "errors alone"
 }
 
 # A fight bot with ranged weapon $1 in Rootwound.

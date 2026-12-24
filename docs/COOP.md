@@ -423,6 +423,7 @@ in one zone.
   (trading mints nothing), `interest` and `hub` in the relay, relay tests for the hand-over
   snapshot, range entry and trades routed across zones.
 - Smoke stages: `coop-party` (pings, mid-dialogue late join, a saved trade), `coop-travel`,
+  `revive-far` (a revive never takes anyone to their last shrine, a bleed-out does),
   `ally-late` (the ally's position comes late), `talk-quit` (someone leaves mid-dialogue),
   `world-event` (a vigil to its goal with late joiners; a client killed mid-event resumes and is
   paid once; a paid client that restarts isn't paid again), `world-event-hunt` (the quarry
