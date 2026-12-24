@@ -3,6 +3,7 @@
 
 pub mod access;
 pub mod account;
+pub mod aim;
 pub mod assist;
 pub mod audio;
 pub mod autotile;

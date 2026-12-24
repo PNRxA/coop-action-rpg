@@ -14,7 +14,8 @@ use godot::classes::{CanvasLayer, Input, Node2D};
 use godot::global::JoyAxis;
 use godot::prelude::*;
 
-use super::{Game, Session};
+use super::{Game, Session, left_button};
+use crate::logic::aim::{self, Aim, Aimer, By, Click, Sources};
 use crate::logic::audio::ev;
 use crate::logic::coop::weapon_class;
 use crate::logic::kit::ability;
@@ -93,9 +94,13 @@ pub(super) struct RangedSession {
     tuned: Option<Rc<RangedDef>>,
     shooter: Shooter,
     trigger: Trigger,
-    /// Where the aim points (unit vector), and whether the keys chose it (a stick aims freely).
-    aim: V2,
-    by_keys: bool,
+    /// Where the aim points, and by what (a stick and the mouse aim freely).
+    aim: Aim,
+    aimer: Aimer,
+    /// The left mouse button, which is Attack at the pointer.
+    pub click: Click,
+    /// Where the last shot went, if not by the keys: the pose follows it through.
+    shown: Option<V2>,
     stance: bool,
     stick: bool,
     /// Seconds since the last shot left.
@@ -137,8 +142,10 @@ impl RangedSession {
             tuned: None,
             shooter: Shooter::default(),
             trigger: Trigger::default(),
-            aim: V2::new(1.0, 0.0),
-            by_keys: true,
+            aim: Aim::keys(V2::new(1.0, 0.0)),
+            aimer: Aimer::default(),
+            click: Click::default(),
+            shown: None,
             stance: false,
             stick: false,
             since: 100.0,
@@ -205,6 +212,7 @@ impl RangedSession {
         self.class.is_some()
             && (self.stance
                 || self.stick
+                || self.click.held()
                 || self.since < FOLLOW_SECS
                 || self.def().is_some_and(|d| self.shooter.draw(&d).is_some()))
     }
@@ -345,10 +353,20 @@ impl Game {
     // Input
     // -----------------------------------------------------------------------------------------
 
+    /// The left mouse button with a ranged weapon in hand; whether it just went down.
+    pub(super) fn ranged_click(&self, s: &mut Session) -> Option<bool> {
+        if !s.ranged.wielded() || !self.mouse_free(s) || Self::trials_blocks_casts(s) {
+            s.ranged.click.cut();
+            return None;
+        }
+        s.ranged.click.step(left_button())
+    }
+
     /// Before the player's tick: which weapon, where it points, what the feet may do meanwhile.
     pub(super) fn ranged_input(&mut self, s: &mut Session, mut input: MoveInput) -> MoveInput {
         // (Friends' slings whirl on every screen, whatever we wield ourselves.)
         s.ranged.fx.bind_mut().frame.whirls.clear();
+        let dropped = s.ranged.click.take_dropped();
         let class = self.weapon_class().filter(|c| c.is_ranged());
         if class != s.ranged.class {
             self.ranged_wield(s, class);
@@ -357,44 +375,49 @@ impl Game {
             return input;
         };
         let def = &*def;
-        let captured = self.menu_is_open()
-            || s.social.captures_input()
-            || s.quests.captures_input()
-            || s.coop.captures_input()
-            || s.lodging.captures_input()
-            || s.zone.overlay_open()
-            || self.prof_busy(s);
+        let captured = self.weapon_captured(s);
         let bearer = Self::trials_blocks_casts(s);
+        let free = !captured && !bearer && !dropped;
         // (A stick that walks doesn't aim: a layout for the right half of a gamepad.)
         if !self.opts.bot && !captured && !bearer && !crate::nodes::prefs::right_stick_moves() {
             input.stick = ranged::stick_aim(right_stick(), s.ranged.stick);
         }
-        let (on_floor, facing) = {
+        let pointer = lv(s.player.get_global_mouse_position());
+        let (on_floor, facing, chest) = {
             let p = s.player.bind();
-            (p.on_floor(), p.facing())
+            (p.on_floor(), p.facing(), p.chest())
         };
         let r = &mut s.ranged;
         let pushed = input.stick.is_some();
         let push = pushed && !r.stick;
         r.stick = pushed;
         r.stance = input.aim && !captured;
-        r.by_keys = !pushed;
-        r.aim = input
-            .stick
-            .unwrap_or_else(|| ranged::keys_aim(input.x, input.up, input.down, on_floor, facing));
         let button = input.attack_held || input.attack_pressed;
+        // (What is let go now is loosed after this: it goes where it was aimed.)
+        r.aim = r.aimer.pick(&Sources {
+            keys: ranged::keys_aim(input.x, input.up, input.down, on_floor, facing),
+            stick: input.stick,
+            pointer,
+            chest,
+            mouse: r.click.held() && free,
+            attack: button,
+            due: r.shooter.due(),
+        });
+        if !free {
+            r.aimer.clear();
+        }
         r.trigger = Trigger {
             pressed: input.attack_pressed || push,
             held: button || pushed,
             rapid: pushed && !button && !def.draw_to_loose,
-            free: !captured && !bearer,
+            free,
             ..Trigger::default()
         };
         let drawing = r.shooter.draw(def).is_some();
-        let face = (r.stance || pushed).then(|| {
-            if r.aim.x.abs() < 0.05 {
+        let face = (r.stance || r.aim.by != By::Keys).then(|| {
+            if r.aim.dir.x.abs() < 0.05 {
                 facing
-            } else if r.aim.x < 0.0 {
+            } else if r.aim.dir.x < 0.0 {
                 -1
             } else {
                 1
@@ -434,6 +457,7 @@ impl Game {
         let worn = self.character.named_worn();
         s.ranged.retune(class, &self.character.bonuses(), &worn);
         s.ranged.shooter = Shooter::new(self.character.combat().weapon.combo);
+        s.ranged.aimer.clear();
         audio::set_loop("sling_whirl_me", ev::SLING_WHIRL, None, true);
         let mut p = s.player.bind_mut();
         p.aim = 0;
@@ -555,9 +579,15 @@ impl Game {
             Some(phase::FOLLOW)
         } else {
             // (The sling hangs loose until it is wound up.)
-            ((r.stance || r.stick) && class != WeaponClass::Sling).then_some(phase::RAISE)
+            ((r.stance || r.stick || r.click.held()) && class != WeaponClass::Sling)
+                .then_some(phase::RAISE)
         };
-        let aim = phase.map_or(0, |p| ranged::pose(r.aim, p, class));
+        let dir = match phase {
+            Some(phase::LOOSE | phase::FOLLOW) if r.aim.by == By::Keys => r.shown,
+            _ => None,
+        };
+        let dir = dir.unwrap_or(r.aim.dir);
+        let aim = phase.map_or(0, |p| ranged::pose(dir, p, class));
         let mut p = s.player.bind_mut();
         p.aim = aim;
         if aim != 0 {
@@ -664,14 +694,13 @@ impl Game {
         class: WeaponClass,
         def: &RangedDef,
         scene: &Scene,
-        aim: V2,
-        by_keys: bool,
+        aim: Aim,
         (draw, full): (f32, bool),
         reach: f32,
     ) -> Option<(Flight, Option<Assist>)> {
         let speed = ranged::launch_speed(def, draw, full);
-        let grip = scene.feet + ranged::muzzle(aim, scene.facing);
-        let mut f = Flight::new(class, full, scene.chest, aim * speed, reach)?;
+        let grip = scene.feet + ranged::muzzle(aim.dir, scene.facing);
+        let mut f = Flight::new(class, full, scene.chest, aim.dir * speed, reach)?;
         f.max_bounces = def.bounces;
         // Against a wall: from the chest, never from inside the rock or beyond it.
         let blocked = [0.35, 0.7, 1.0].into_iter().any(|k| {
@@ -679,21 +708,28 @@ impl Game {
             f.touches(&scene.solids)
         });
         f.pos = if blocked { scene.chest } else { grip };
-        let bent = ranged::assist(&f, aim, &scene.targets, &scene.solids, prefs::aim_assist());
-        let dir = match bent {
-            Some(a) => a.dir,
+        // To the pointer from the weapon itself, high enough to come down on it.
+        let sight = match aim.by {
+            By::Pointer(at) => aim::sight(f.pos, at, aim.dir).map(|line| (at, line)),
+            _ => None,
+        };
+        let line = sight.map_or(aim.dir, |(_, line)| line);
+        let bent = ranged::assist(&f, line, &scene.targets, &scene.solids, prefs::aim_assist());
+        let dir = match (bent, sight) {
+            (Some(a), _) => a.dir,
+            (None, Some((at, _))) => aim::arc(f.pos, at, speed, def.gravity),
             // A level throw leaves a little upwards.
-            None if by_keys && aim.y.abs() < 0.1 => {
-                ranged::turned(aim, -def.loft_deg * aim.x.signum())
+            (None, None) if aim.by == By::Keys && line.y.abs() < 0.1 => {
+                ranged::turned(line, -def.loft_deg * line.x.signum())
             }
-            None => aim,
+            (None, None) => line,
         };
         f.vel = dir * speed;
         Some((f, bent))
     }
 
-    /// Dots along the flight: in the aiming stance, with the right stick, and always while a
-    /// sling is wound up (its arc is the hard part).
+    /// Dots along the flight: in the aiming stance, with the right stick or the mouse, and always
+    /// while a sling is wound up (its arc is the hard part).
     fn ranged_preview(
         &mut self,
         s: &mut Session,
@@ -703,8 +739,10 @@ impl Game {
     ) {
         s.ranged.fx.bind_mut().frame.dots.clear();
         let draw = s.ranged.shooter.draw(def);
-        let wanted =
-            s.ranged.stance || s.ranged.stick || (class == WeaponClass::Sling && draw.is_some());
+        let wanted = s.ranged.stance
+            || s.ranged.stick
+            || s.ranged.click.held()
+            || (class == WeaponClass::Sling && draw.is_some());
         if !wanted || !s.player.bind().alive() || !s.combat.vitals.is_alive() {
             return;
         }
@@ -714,9 +752,8 @@ impl Game {
             (1.0, false)
         };
         let scene = self.ranged_scene(s, def.range * tune.reach);
-        let (aim, keys) = (s.ranged.aim, s.ranged.by_keys);
-        let Some((mut f, bent)) =
-            Self::ranged_launch(class, def, &scene, aim, keys, power, tune.reach)
+        let aim = s.ranged.aim;
+        let Some((mut f, bent)) = Self::ranged_launch(class, def, &scene, aim, power, tune.reach)
         else {
             return;
         };
@@ -760,12 +797,19 @@ impl Game {
         fleet: bool,
     ) {
         let scene = self.ranged_scene(s, def.range * tune.reach);
-        let (aim, keys) = (s.ranged.aim, s.ranged.by_keys);
+        let aim = s.ranged.aim;
         let Some((f, bent)) =
-            Self::ranged_launch(class, def, &scene, aim, keys, (l.draw, l.full), tune.reach)
+            Self::ranged_launch(class, def, &scene, aim, (l.draw, l.full), tune.reach)
         else {
             return;
         };
+        let pointed = match aim.by {
+            By::Pointer(at) => format!(" to=({:.0},{:.0})", at.x, at.y),
+            _ => String::new(),
+        };
+        let by_keys = aim.by == By::Keys;
+        let aim = aim.dir;
+        s.ranged.shown = (!by_keys).then_some(aim);
         s.ranged.since = 0.0;
         let air = Self::in_the_air(s);
         let id = weapon_class(Some(class)) | if l.full { 0x80 } else { 0 };
@@ -785,7 +829,7 @@ impl Game {
                 aim: pose,
             }));
             godot_print!(
-                "[ranged] loosed seq={seq} shot={} aim={:.0} draw={:.2}{}{}",
+                "[ranged] loosed seq={seq} shot={} aim={:.0} draw={:.2}{}{}{pointed}",
                 class.name(),
                 deg(f.vel),
                 l.draw,
@@ -1461,8 +1505,8 @@ impl Game {
                 (0.0, true, false),
                 (0.0, false, true),
             ] {
-                let aim = ranged::keys_aim(x, up, down, on_floor, scene.facing);
-                let shot = Self::ranged_launch(class, def, &scene, aim, true, power, tune.reach);
+                let aim = Aim::keys(ranged::keys_aim(x, up, down, on_floor, scene.facing));
+                let shot = Self::ranged_launch(class, def, &scene, aim, power, tune.reach);
                 let Some((flight, bent)) = shot else { continue };
                 if bent.is_some() {
                     best = best.or(Some((x, up, down)));

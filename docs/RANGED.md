@@ -187,8 +187,20 @@ and in the air. The shot then bends to the nearest foe with a clear line inside 
 direction keys only aim, and shows the flight line (a sling shows its arc whenever it is wound up).
 Straight down on the ground means down ahead. The aim leads a moving foe (the bracket stays on the foe), and a lobbed stone is thrown
 above its target at the arc its power allows; without a target a level throw leaves `loft_deg` upwards.
-While anything of this is going on, Up is a direction: it opens nothing. On a gamepad the **right stick** aims freely
-at any angle and shoots while it is pushed (for draw weapons: push to draw, let go to loose).
+While anything of this is going on, Up is a direction: it opens nothing.
+
+- **Mouse**: the left button is Attack at the pointer, at any angle: a bow shoots on the press and looses its Fantail when
+  you let go, the other two draw while it is held and loose to where the pointer is as it comes up. The body turns to the
+  pointer and the flight line shows meanwhile. The line runs from the weapon, not the chest, and the shot leaves high enough to come
+  down on the pointer: a sling's stone in the flat arc of its power, or out of reach as far that way as it goes (so there is no
+  `loft_deg`). It still bends to a foe in the cone. The keys keep walking, and the options for the hands count for the
+  button as for Attack. Not in menus, on the developer tools or during a fade: a draw that one of them
+  cuts off is let down, and a button that went down for something else has to come up before it shoots.
+- **Right stick** (gamepad): aims freely at any angle and shoots while it is pushed (for draw weapons: push to draw, let go to
+  loose, the way it was last pushed).
+
+What aims a shot is decided in `logic/aim.rs`: a shot leaves on the tick its stick or button comes up, or a moment later if
+it was early, so the last direction counts until then, and no longer.
 
 ## Shots in the world
 
@@ -262,13 +274,13 @@ stone_skip stone_shatter shot_hit_flesh shot_hit_stone shot_hit_shield quiver_em
 
 ## Code and tests
 
-`logic/ranged.rs` (pure: aim, quiver, shooter, flight, damage), `nodes/game/ranged.rs` (input, hits,
+`logic/ranged.rs` (pure: aim, quiver, shooter, flight, damage), `logic/aim.rs` (pure: keys, stick or mouse, and the button), `nodes/game/ranged.rs` (input, hits,
 network, poses, sounds, the test bot), `nodes/ranged_fx.rs` (all world art in one canvas item),
 `nodes/quiver_hud.rs`. `--weapon=bow|arbalest|sling|<item id>[:item level]` wields one from the start;
-`--bot --fight` then fights with it. Log lines: `[ranged] loosed seq= shot= aim= draw= [full] [at e=]`,
+`--bot --fight` then fights with it. Log lines: `[ranged] loosed seq= shot= aim= draw= [full] [at e=] [to=]` (`to`: the pointer),
 `hit e= seq= dist= bounces= dmg=`, `ended seq= how= at=`, `remote shot by #`, `remote ended by #`. `--shot-storm=N` keeps N shots of every
 kind in the air (perf scene `ranged-storm`, [PERFORMANCE.md](PERFORMANCE.md#ranged-combat)). Smoke
-stages `ranged-bow`, `-arbalest`, `-sling`, `-gate`, `-coop`. The dev cheat `infinite` keeps the quiver
+stages `ranged-bow`, `-arbalest`, `-sling`, `-mouse` (real mouse, menus, keys and right stick), `-gate`, `-coop`. The dev cheat `infinite` keeps the quiver
 full; the debug view's hitbox layer shows shots. For the pilot: `View::ranged` (quiver, draw, ready) and
 `Keys::aim`.
 

@@ -778,10 +778,31 @@ impl Game {
                     && !self.prof_busy(s)
             });
         super::hands::tick(free, dt);
+        let mouse = free && !self.dev_ui_open();
+        if !mouse && let Some(s) = &mut self.session {
+            s.ranged.click.cut();
+        }
         // (A menu alone stops the clock: the session's own tick, which rests them too, doesn't run.)
         if !free && let Some(s) = &mut self.session {
             s.hands.rest();
         }
+    }
+
+    /// Something has the input that a weapon would act on.
+    fn weapon_captured(&self, s: &Session) -> bool {
+        self.menu_is_open()
+            || s.social.captures_input()
+            || s.quests.captures_input()
+            || s.coop.captures_input()
+            || s.lodging.captures_input()
+            || s.zone.overlay_open()
+            || self.prof_busy(s)
+    }
+
+    /// The mouse is the weapon's: not a bot's game, not a click on a developer tool, which leaves
+    /// the game running, nor during a fade.
+    fn mouse_free(&self, s: &Session) -> bool {
+        !self.opts.bot && !self.dev_ui_open() && !s.zone.fade_active()
     }
 
     /// The player's own input, through the options for taps in place of holds.
@@ -811,8 +832,9 @@ impl Game {
         let was = s.hands.running();
         let charge = super::hands::just_pressed("charge");
         let mut raw = read_input();
-        // (A focus is also cast with the left mouse button: the same options hold for it.)
-        if let Some(pressed) = self.magic_click(s) {
+        // (The left mouse button also casts with a focus and shoots with a ranged weapon: the same
+        // options hold for it.)
+        if let Some(pressed) = self.magic_click(s).or(self.ranged_click(s)) {
             raw.attack_held = true;
             raw.attack_pressed |= pressed;
         }
@@ -822,6 +844,12 @@ impl Game {
         }
         out
     }
+}
+
+/// The left mouse button is down.
+fn left_button() -> bool {
+    use godot::global::MouseButton;
+    Input::singleton().is_mouse_button_pressed(MouseButton::LEFT)
 }
 
 /// What the connect screen says about a server that refused us.
@@ -1547,6 +1575,7 @@ impl Game {
         if !by_hand {
             // Whatever has the input now, nothing goes on by itself after it.
             s.hands.rest();
+            s.ranged.click.cut();
         }
         let input = self.combat_input(s, input, dt);
         let input = self.kit_input(s, input, dt);

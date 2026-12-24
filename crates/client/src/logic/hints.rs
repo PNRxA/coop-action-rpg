@@ -54,14 +54,14 @@ pub const HINTS: &[Hint] = &[
         "ranged",
         "Basics",
         "Shooting",
-        "{attack} shoots where you steer, eight ways; held, it draws the special. {aim} plants your feet to aim. The quiver refills by itself.",
+        "{attack} shoots where you steer, left click at the pointer; hold for the special. {aim} plants your feet. The quiver refills by itself.",
         true,
     ),
     h(
         "magic",
         "Basics",
         "Magic",
-        "{attack} casts where you steer and heats the focus: gold hits harder, too hot goes dark. Hold and let go to pour the glow out.",
+        "{attack} casts where you steer, left click at the pointer. Gold glow hits harder, too hot goes dark. Hold and let go: it pours out.",
         true,
     ),
     h(
@@ -325,6 +325,8 @@ impl Hint {
     pub fn text_for(&self, pad: bool, stick_aims: bool, half: bool) -> &'static str {
         match self.id {
             "ranged" if stick_aims => RANGED_ON_PAD,
+            "ranged" if pad => RANGED_ON_AIM_PAD,
+            "magic" if pad => MAGIC_ON_PAD,
             "instrument" if pad && half => INSTRUMENT_ON_HALF,
             "instrument" if pad => INSTRUMENT_ON_PAD,
             _ => self.text,
@@ -333,6 +335,11 @@ impl Hint {
 }
 
 const RANGED_ON_PAD: &str = "{attack} shoots where you steer, eight ways; held, it draws the special. The right stick aims any way and shoots. The quiver refills by itself.";
+
+/// (With a button on Aim.)
+const RANGED_ON_AIM_PAD: &str = "{attack} shoots where you steer, eight ways; held, it draws the special. {aim} plants your feet to aim. The quiver refills by itself.";
+
+const MAGIC_ON_PAD: &str = "{attack} casts where you steer and heats the focus: gold hits harder, too hot goes dark. Hold and let go to pour the glow out.";
 
 const INSTRUMENT_ON_PAD: &str = "{emote}, then {use_potion} takes it out. The D-pad and face buttons are notes: in the easy scale all sound right. {music_book}: the tune book.";
 

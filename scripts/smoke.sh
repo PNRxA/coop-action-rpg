@@ -239,6 +239,7 @@ ranged-bow|120|core|solo bot with a bow: arrows and Fantails loosed, hits, kills
 ranged-arbalest|120||solo bot with an arbalest: Throughbolts through more than one foe, kills
 ranged-sling|120||solo bot with a sling: hits off a bounce, Shatterstone splinters, kills
 ranged-gate|120||real keys: shots stop at a closed gate and fly through once it is open; they pass a sleeping boss and stop at its sealed gate
+ranged-mouse|120|core|real mouse with an arbalest, a sling and a bow: held and let go the shot goes to the pointer (the bow's special too), not where the player faces; a menu over a draw lets it down, a click on a menu looses nothing; the keys aim as ever, and what the right stick drew goes where it was pushed; with Hold to keep attacking it goes on shooting while held
 aim-up|90||real keys, then a gamepad: a bow and a blade beside a townsperson and a shrine; Up with an attack (before, with or after it) opens nothing, Up alone does
 ranged-coop|180|core|a bow and a blade in one zone: both screens agree on every hit and kill, the archer's shots are seen and ended on the other one
 ranged-pilot|150|core|the human-like pilot with a bow (real keys, real damage) clears foes in Rootwound: shots, hits, kills, no errors
@@ -1218,6 +1219,51 @@ stage_aim-up() {
       done
       no_errors "$L" || fail "errors in $L"
     done
+  done
+}
+
+stage_ranged-mouse() {
+  local w L n X Y
+  part() { sed -n "/^\[input\] $1/,/^\[input\] $2/p" "$L" | grep "\[ranged\] loosed"; }
+  # Shots of a part that go up at the pointer (`to=`), which is $1 (-1 left, 1 right) and above the
+  # player: within 14 degrees (the Fantail's outer arrows are 11 off), a lobbed stone higher.
+  aimed() { # side
+    awk -v w="$w" -v s="$1" -v x="$X" -v y="$Y" '
+      { a = $0; sub(/.* aim=/, "", a); a += 0
+        t = $0; if (!sub(/.* to=\(/, "", t)) next
+        split(t, p, /[,)]/); dx = p[1] - x; dy = y - 17 - p[2]
+        want = atan2(dy, dx) * 57.29578; off = (a - want) * s
+        if (dx * s > 80 && dy > 50 && off > -14 && off < (w == "sling" ? 50 : 14)) n++ }
+      END { print n + 0 }'
+  }
+  for w in arbalest sling bow; do
+    L="$D/$w.log"
+    gd --quit-after 3000 -- --solo --zone=hub --weapon="$w" --input-script="$ROOT/scripts/input/ranged_mouse.txt" --profile="mouse-$w" >"$L" 2>&1
+    grep -q "\[input\] done" "$L" || fail "$w: the script did not finish"
+    read -r X Y < <(grep "state stands:" "$L" | grep -oE "pos=[0-9]+,[0-9]+" | tr '=,' '  ' | cut -d' ' -f2-)
+    part "at the pointer" "the pointer moves" >"$D/$w.at"
+    part "the pointer moves" "a menu over it" >"$D/$w.moved"
+    echo "   $w at $X,$Y: $(grep -ohE "aim=.*" "$D/$w.at" "$D/$w.moved" | paste -sd';')"
+    # (The bow shoots on the press, then three arrows as it is let go.)
+    n=$([ "$w" = bow ] && echo 4 || echo 1)
+    [ "$(wc -l <"$D/$w.at")" = "$n" ] && [ "$(aimed -1 <"$D/$w.at")" = "$n" ] || fail "$w: held and let go, not $n shot(s) at the pointer"
+    grep -q " full" "$D/$w.at" || fail "$w: a full draw was not the special"
+    if [ "$w" = bow ]; then n=1; else
+      n=0
+      [ "$(wc -l <"$D/$w.moved")" = 1 ] && [ "$(aimed 1 <"$D/$w.moved")" = 1 ] || fail "$w: not one shot to where the pointer was as the button came up"
+    fi
+    [ "$(part "a menu over it" "a click on a menu" | wc -l)" = "$n" ] || fail "$w: a draw under a menu was loosed"
+    [ "$(part "a click on a menu" "by keys" | wc -l)" = 0 ] || fail "$w: the click that closed the menu shot"
+    grep "state played on" "$L" | grep -q "screen=none" || fail "$w: the menu is still open"
+    part "by keys" "by stick" >"$D/$w.keys"
+    [ "$(wc -l <"$D/$w.keys")" = 1 ] && ! grep -q " to=" "$D/$w.keys" || fail "$w: the key did not shoot by the keys"
+    part "by stick" "on by itself" >"$D/$w.stick"
+    [ -s "$D/$w.stick" ] && ! grep -v " aim=90 " "$D/$w.stick" || fail "$w: what the stick drew did not go up where it was pushed"
+    # Settings -> Access -> Hold to keep attacking.
+    part "on by itself" "done" >"$D/$w.on"
+    n=$(wc -l <"$D/$w.on")
+    [ "$n" -ge 3 ] && [ "$(aimed -1 <"$D/$w.on")" = "$n" ] || fail "$w: holding the button does not go on shooting at the pointer ($n)"
+    no_errors "$L" || fail "$w: errors in the run"
   done
 }
 

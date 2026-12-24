@@ -11,12 +11,11 @@ use std::collections::HashMap;
 use std::rc::Rc;
 
 use coop_protocol::{ClientMsg, EntityId, GameEvent, PlayerId};
-use godot::classes::{CanvasLayer, Input, Node2D};
-use godot::global::MouseButton;
+use godot::classes::{CanvasLayer, Node2D};
 use godot::prelude::*;
 
 use super::ranged::{Scene, right_stick};
-use super::{Game, Session};
+use super::{Game, Session, left_button};
 use crate::logic::audio::ev;
 use crate::logic::coop::{HitStatus, weapon_class, weapon_from_id};
 use crate::logic::enemy_ai::{HitResult, footing::segment_hits};
@@ -317,13 +316,7 @@ impl Game {
         if class.is_none() {
             return input;
         }
-        let captured = self.menu_is_open()
-            || s.social.captures_input()
-            || s.quests.captures_input()
-            || s.coop.captures_input()
-            || s.lodging.captures_input()
-            || s.zone.overlay_open()
-            || self.prof_busy(s);
+        let captured = self.weapon_captured(s);
         let bearer = Self::trials_blocks_casts(s);
         let live = !self.opts.bot && !captured && !bearer;
         // (A stick that walks doesn't aim: a layout for the right half of a gamepad.)
@@ -392,12 +385,7 @@ impl Game {
     }
 
     fn magic_mouse(&self, s: &Session) -> bool {
-        // (Not a click on a developer tool, which leaves the game running, nor during a fade.)
-        s.magic.wielded()
-            && !self.opts.bot
-            && !self.dev_ui_open()
-            && !s.zone.fade_active()
-            && Input::singleton().is_mouse_button_pressed(MouseButton::LEFT)
+        s.magic.wielded() && self.mouse_free(s) && left_button()
     }
 
     /// The left mouse button is down with a focus in hand; whether it just went down.
