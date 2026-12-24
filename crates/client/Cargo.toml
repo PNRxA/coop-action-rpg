@@ -27,6 +27,10 @@ anyhow.workspace = true
 png.workspace = true
 getrandom.workspace = true
 
+[target.'cfg(unix)'.dependencies]
+# For one call (src/broken_pipe.rs).
+libc = "0.2"
+
 [dev-dependencies]
 lilypad-server.workspace = true
 # A Lilypad server of the first version is played by one of today behind a TLS proxy (tests/online.rs).

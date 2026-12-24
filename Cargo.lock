@@ -489,6 +489,7 @@ dependencies = [
  "futures-util",
  "getrandom 0.4.4",
  "godot",
+ "libc",
  "lilypad",
  "lilypad-server",
  "png",
