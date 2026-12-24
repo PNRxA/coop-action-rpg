@@ -1120,6 +1120,8 @@ stage_combat() {
   # After 14 s Bravo walks to Alpha and goes down beside it (24 s at the latest): the
   # terrace has a pit both can cross now, and with a fixed time Bravo could go down a screen
   # away, behind a stonehorn, with 15 s to bleed out.
+  # (Whoever enters a zone first runs its enemies, and the oldest one left inherits them, so here
+  # and below a client starts only once the one before it is in.)
   # (World events pinned to the hub: a scheduled vigil in Rootwound spawned mid-stage
   # depending on the wall clock.)
   local EV=--world-event=vigil@hub:100000:60
@@ -1760,8 +1762,9 @@ stage_elite-session() {
 
   # An authority that is gone before its first snapshot: the next one rolls.
   local CROWD; crowd_bin
-  CROWD_MUTE=1 "$CROWD" "$URL" 1 12 >"$D/crowd.txt" 2>&1 &
-  sleep 1
+  # (It says nothing itself: the server does. It stays 23 s, for Echo to come in meanwhile.)
+  CROWD_MUTE=1 "$CROWD" "$URL" 1 20 >"$D/crowd.txt" 2>&1 &
+  wait_log "$D/server.log" 'zone change.*"crowd".*"rootwound"' || fail "the mute authority did not get in"
   gd -- --connect="$URL" --world=crowd --zone=rootwound --invulnerable --name=Echo --elite-seed=11 --profile=es-echo >"$D/e.log" 2>&1 &
   P+=($!)
   # (Echo knows the zone's seed at once: it is the server's, whoever was there first.)
@@ -5753,10 +5756,11 @@ stage_trade-crash() {
   start_server --no-store
   grep -q "worlds are not kept" "$D/server.log" || fail "the server keeps worlds: this would test the other way"
   local C=(--connect="$URL" --world=tc --zone=hub --bot --route= --invulnerable)
+  # (Alpha has to be in first, here and in 2.: the lower id asks, and pays the 25 coins.)
   # 1. Alpha saves its escrow and dies before telling Bravo: on restart both abort.
   gd --quit-after 6000 -- "${C[@]}" --name=Alpha --trade-test --trade-crash=prepared --profile=tc-a >"$D/a1.log" 2>&1 &
   local A=$!
-  sleep 1
+  wait_log "$D/a1.log" "zone welcome: zone=hub" || fail "Alpha did not get in"
   gd --quit-after 9000 -- "${C[@]}" --name=Bravo --trade-test --profile=tc-b >"$D/b1.log" 2>&1 &
   local B=$!
   wait "$A"
@@ -5773,7 +5777,7 @@ stage_trade-crash() {
   # forget the trade once Alpha is back.
   gd --quit-after 6000 -- "${C[@]}" --world=tc2 --name=Alpha --trade-test --trade-crash=committed --profile=tc-c >"$D/a3.log" 2>&1 &
   A=$!
-  sleep 1
+  wait_log "$D/a3.log" "zone welcome: zone=hub" || fail "Alpha did not get in"
   gd --quit-after 9000 -- "${C[@]}" --world=tc2 --name=Bravo --trade-test --profile=tc-d >"$D/b3.log" 2>&1 &
   B=$!
   wait "$A"
@@ -6379,10 +6383,12 @@ stage_trade-server() {
   local C=(--connect="$URL" --zone=hub --bot --route= --invulnerable) A B l CA CB
   local OVER="\\[trade\\] \\(done with\\|aborted nonce=\\)"
   # Alpha asks and is ready first, so its word is out when it dies. 25 of its coins are in the trade.
+  # (The lower id asks: Alpha has to be in first.)
   pair_up() { # world, Alpha's crash point, profile prefix, log suffix
+    : >"$D/a$4.log"
     gd --quit-after 90000 -- "${C[@]}" --world="$1" --name=Alpha --trade-test --trade-crash="$2" --profile="$3-a" >"$D/a$4.log" 2>&1 &
     A=$!
-    sleep 1
+    wait_log "$D/a$4.log" "zone welcome: zone=hub" || fail "Alpha did not get in"
     gd --quit-after 90000 -- "${C[@]}" --world="$1" --name=Bravo --trade-test --profile="$3-b" >"$D/b$4.log" 2>&1 &
     B=$!
     wait "$A"
