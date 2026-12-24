@@ -378,7 +378,7 @@ fn whoever_cannot_walk_home_is_brought_there() {
         let mut at = Body::at(bounds(&l), from);
         (0..60 * 60).find_map(|n| {
             at.step(b, targets);
-            (!at.brought.is_empty()).then_some(n as f32 / 60.0)
+            (!at.brought.is_empty()).then_some((n + 1) as f32 / 60.0)
         })
     };
     let mut b = brain("stonehorn", home);
