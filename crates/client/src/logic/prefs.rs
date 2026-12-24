@@ -555,15 +555,15 @@ const GOODS_TOLD_MAX: usize = 50;
 pub struct OnlinePrefs {
     /// The player's own Lilypad server. Empty: the one the game was built with. `off`: none.
     pub server: String,
-    /// Friends don't see this computer's internet address, at the price of a slower way.
-    pub hide_address: bool,
+    /// Friends don't see this computer's internet address, at the price of a slower way: when we
+    /// host,
+    pub hide_hosting: bool,
+    /// and when we join with a code. Each is chosen on its own page.
+    pub hide_joining: bool,
     /// Friends at once in a world we host.
     pub seats: u8,
     /// The code of our world is shown as `****-****` (for pictures and streams); copying gives it.
     pub hide_code: bool,
-    /// What friends can see of each other's addresses has been explained (before the first time
-    /// of hosting or joining with a code).
-    pub address_explained: bool,
     /// Servers with worlds of their own that were joined by a code, by their keys.
     pub servers: Vec<super::online::KnownServer>,
     /// Hosted worlds whose chest or market has said with whom the things in it are (their codes,
@@ -575,10 +575,10 @@ impl Default for OnlinePrefs {
     fn default() -> Self {
         Self {
             server: String::new(),
-            hide_address: false,
+            hide_hosting: false,
+            hide_joining: false,
             seats: super::online::SEATS,
             hide_code: false,
-            address_explained: false,
             servers: Vec::new(),
             goods_told: Vec::new(),
         }
@@ -658,6 +658,19 @@ fn section<T: for<'de> Deserialize<'de> + Default>(root: &serde_json::Value, key
         .unwrap_or_default()
 }
 
+/// The `online` section. Whoever hid their address when there was one setting for both ways
+/// (`hide_address`) goes on hiding it in both, until they choose otherwise. (Read by themselves:
+/// a value nobody can read elsewhere in the section must not show anybody's address.)
+fn online_section(root: &serde_json::Value) -> OnlinePrefs {
+    let on = |key: &str| root.get("online")?.get(key)?.as_bool();
+    let before = on("hide_address").unwrap_or(false);
+    OnlinePrefs {
+        hide_hosting: on("hide_hosting").unwrap_or(before),
+        hide_joining: on("hide_joining").unwrap_or(before),
+        ..section(root, "online")
+    }
+}
+
 /// Whether a file without `access.asked` was written by an older version. The volume sliders write
 /// `audio` alone, and this version's do too, on the options page of a first launch: only the old
 /// ones know no volume for warnings.
@@ -693,7 +706,7 @@ impl Settings {
                 .map(Bindings::from_json)
                 .unwrap_or_default(),
             play: section(&root, "play"),
-            online: section(&root, "online"),
+            online: online_section(&root),
             dev: section(&root, "dev"),
             music: section(&root, "music"),
         };
@@ -809,7 +822,7 @@ mod tests {
         s.play.address = "example.org:7777".into();
         s.online.server = "lily.example.org".into();
         s.online.seats = 11;
-        s.online.address_explained = true;
+        s.online.hide_joining = true;
         s.play.world = "amber-moth-12".into();
         s.controls
             .assign("use_potion", 0, Bind::key(keys::ch('G')))
@@ -1029,6 +1042,34 @@ mod tests {
         assert_eq!(s.online.seats, crate::logic::online::MAX_SEATS);
         let s = Settings::from_json("{}");
         assert_eq!(s.online, OnlinePrefs::default());
-        assert_eq!((s.online.seats, s.online.hide_address), (7, false));
+        assert_eq!(s.online.seats, 7);
+        assert!(!s.online.hide_hosting && !s.online.hide_joining);
+    }
+
+    #[test]
+    fn whoever_hid_their_address_goes_on_hiding_it() {
+        let hides = |online: &str| {
+            let s = Settings::from_json(&format!(r#"{{"online": {online}}}"#));
+            (s.online.hide_hosting, s.online.hide_joining)
+        };
+        // One setting for both, as it was.
+        let old = r#"{"hide_address": true, "address_explained": true, "seats": 3}"#;
+        assert_eq!(hides(old), (true, true));
+        assert_eq!(hides(r#"{"hide_address": false}"#), (false, false));
+        assert_eq!(hides("{}"), (false, false));
+        // Also if something else there makes no sense.
+        let broken = r#"{"hide_address": true, "seats": "many"}"#;
+        assert_eq!(hides(broken), (true, true));
+        let broken = r#"{"hide_joining": true, "seats": "many"}"#;
+        assert_eq!(hides(broken), (false, true));
+        // What is chosen since then counts, each by itself, and the old one is gone from the file.
+        let file = format!(r#"{{"online": {old}}}"#);
+        let mut s = Settings::from_json(&file);
+        s.online.hide_hosting = false;
+        let file = s.merge_into_json(&file);
+        assert!(!file.contains("hide_address") && !file.contains("address_explained"));
+        let s = Settings::from_json(&file);
+        assert!(!s.online.hide_hosting && s.online.hide_joining);
+        assert_eq!(s.online.seats, 3);
     }
 }

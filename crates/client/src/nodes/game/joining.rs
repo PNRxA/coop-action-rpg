@@ -11,19 +11,21 @@
 use std::time::{Duration, Instant};
 
 use coop_protocol::{RejectReason, ServerMsg, normalize_world_code};
-use godot::classes::Label;
+use godot::classes::control::FocusMode;
+use godot::classes::{Control, Label};
 use godot::global::HorizontalAlignment;
 use godot::prelude::*;
 
 use super::Game;
-use super::frontend::{FrontScreen, backdrop, footer, modal_frame, outlined, wide_button};
+use super::frontend::{FrontScreen, backdrop, footer, modal_frame, outlined, vbox, wide_button};
 use super::online::{self, Failed};
-use super::play_menu::Way;
+use super::play_menu::{Way, sentence};
 use crate::host::HostError;
 use crate::logic::online::{ANOTHER_SERVER, Link, Target, Trip, Trouble, VERDICT};
+use crate::logic::online_page as words;
 use crate::logic::world_page::{code_of, password_of};
 use crate::net::{CONNECT_TIMEOUT, NetClient, NetEvent, code_failure, join_failure};
-use crate::nodes::{speech, theme};
+use crate::nodes::{speech, theme, ui};
 
 /// How long the way to a friend's computer may take (Lilypad gives up by itself about then).
 const WAY_TIMEOUT: Duration = Duration::from_secs(25);
@@ -42,6 +44,8 @@ pub(super) struct Joining {
     /// The connection through a tunnel broke then, for this reason: the tunnel may know a better one.
     lost: Option<(Instant, String)>,
     left: Option<Gd<Label>>,
+    /// That the host hides everybody's address, shown once that is known.
+    hidden: Option<Gd<Control>>,
 }
 
 enum Stage {
@@ -92,7 +96,7 @@ impl Game {
     /// Sets out for a world; the session starts with its server's welcome.
     pub(super) fn begin_join(&mut self, trip: Trip) {
         if trip.target == Target::Own && self.online_way_in(&Target::Own).is_none() {
-            return self.begin_host(true);
+            return self.begin_host(true, trip.hide);
         }
         self.online_note_agreed();
         self.ready_to_play();
@@ -109,7 +113,7 @@ impl Game {
             }
         );
         if let Target::Code(code) = &trip.target
-            && let Err(t) = self.online_seek(code)
+            && let Err(t) = self.online_seek(code, trip.hide)
         {
             return self.trip_failed(trip, &t, "");
         }
@@ -117,17 +121,13 @@ impl Game {
     }
 
     /// Opens our own world for friends, and goes in. (`keep`: see `Game::online_host`.)
-    pub(super) fn begin_host(&mut self, keep: bool) {
+    pub(super) fn begin_host(&mut self, keep: bool, hide: bool) {
         self.ready_to_play();
         self.fe.join_error = None;
         self.online_note_failed(None);
-        let trip = Trip {
-            target: Target::Own,
-            world: String::new(),
-            told: false,
-        };
+        let trip = Trip::to_our_own(hide);
         self.joining_way(&trip);
-        if let Err(t) = self.online_open(keep) {
+        if let Err(t) = self.online_open(keep, hide) {
             return self.trip_failed(trip, &t, "");
         }
         self.set_out(trip, Stage::Opening);
@@ -155,6 +155,7 @@ impl Game {
             since: Instant::now(),
             lost: None,
             left: None,
+            hidden: None,
         });
         self.joining_ask();
         // (Not if that has failed already.)
@@ -219,6 +220,15 @@ impl Game {
         let mut left = outlined("", theme::COL_DIM, 8);
         left.set_horizontal_alignment(HorizontalAlignment::LEFT);
         col.add_child(&left);
+        let mut hidden = vbox(2);
+        let mut locked = ui::check(words::HIDE_ADDRESS, true);
+        locked.set_disabled(true);
+        locked.set_focus_mode(FocusMode::NONE);
+        hidden.add_child(&locked);
+        let note = words::guest_address_note(true, true);
+        hidden.add_child(&sentence(note, theme::dim(), 240.0));
+        hidden.set_visible(false);
+        col.add_child(&hidden);
         let mut cancel = wide_button("Cancel", 240.0);
         cancel
             .signals()
@@ -231,8 +241,40 @@ impl Game {
         cancel.call_deferred("grab_focus", &[]);
         if let Some(j) = &mut self.fe.joining {
             j.left = Some(left);
+            j.hidden = Some(hidden.upcast());
         }
         self.joining_note();
+        self.joining_hidden();
+    }
+
+    /// The host hides everybody's address: said, and from here on it is our choice too, also for
+    /// joining again (never for another game: the box on the page keeps what the player chose).
+    fn joining_hidden(&mut self) {
+        let news = self.online_host_hides();
+        let Some(j) = &mut self.fe.joining else {
+            return;
+        };
+        let Target::Code(code) = &j.trip.target else {
+            return;
+        };
+        if news {
+            j.trip.hide = true;
+            self.fe.code_hides = Some(code.clone());
+        }
+        if self.fe.code_hides.as_ref() == Some(code)
+            && let Some(mut c) = j.hidden.take()
+            && c.is_instance_valid()
+        {
+            c.set_visible(true);
+            let note = words::guest_address_note(true, true);
+            speech::say_as("status", note, speech::Priority::Normal);
+        }
+    }
+
+    /// UI tour: the wait for a host who hides everybody's address, whom nobody asks for.
+    pub(super) fn joining_tour_hidden(&mut self, code: &str) {
+        self.fe.code_hides = Some(code.to_owned());
+        self.set_out(Trip::by_code(code.into(), "", false), Stage::Opening);
     }
 
     /// How long the wait can still take.
@@ -255,6 +297,7 @@ impl Game {
 
     /// Every frame: is the way open, has the server answered?
     pub(super) fn joining_tick(&mut self) {
+        self.joining_hidden();
         let Some(j) = &self.fe.joining else { return };
         // (Cheap: once a frame while the player waits.)
         let trip = j.trip.clone();

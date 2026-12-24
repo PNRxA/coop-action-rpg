@@ -2,7 +2,8 @@
 
 use godot::classes::control::{LayoutPreset, SizeFlags};
 use godot::classes::{
-    Button, CenterContainer, Control, HBoxContainer, Label, LineEdit, PanelContainer, VBoxContainer,
+    Button, CenterContainer, CheckBox, Control, HBoxContainer, Label, LineEdit, PanelContainer,
+    StyleBoxEmpty, VBoxContainer,
 };
 use godot::prelude::*;
 
@@ -21,6 +22,20 @@ pub fn button(text: &str) -> Gd<Button> {
     b.add_theme_font_size_override("font_size", FONT);
     add_sounds(&b);
     b
+}
+
+/// A box to tick: a line of text, not a button on a lip.
+pub fn check(text: &str, on: bool) -> Gd<CheckBox> {
+    let mut c = CheckBox::new_alloc();
+    c.set_text(text);
+    c.add_theme_font_size_override("font_size", FONT);
+    let bare = StyleBoxEmpty::new_gd();
+    for state in ["normal", "hover", "pressed", "hover_pressed", "disabled"] {
+        c.add_theme_stylebox_override(state, &bare);
+    }
+    c.set_pressed(on);
+    add_sounds(&c.clone().upcast());
+    c
 }
 
 /// UI sounds for a button: confirm on press, a tick when hovered/focused.

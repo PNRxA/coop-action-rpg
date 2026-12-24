@@ -10,10 +10,11 @@ key Down
 wait 0.2
 focus
 key Enter            # Host online
-waitfor Before you play with friends
+waitfor Whoever has the code can see your IP address
 wait 0.3
-check host_explain
-key Enter            # directly
+check host_page
+focus                # Start hosting
+key Enter
 waitfor Friends can join with
 key P                # the Party window
 waitfor Friends join with

@@ -70,6 +70,9 @@ struct Hosting {
     told: Line,
     /// The code the feed told last (to tell of a new one).
     told_code: Option<String>,
+    /// Our internet address is hidden: the choice this game was begun with, also for going online
+    /// once more.
+    hide: bool,
     seats: usize,
     /// As many as this code is good for: the tunnels' own limit, set on going online.
     code_seats: usize,
@@ -91,6 +94,7 @@ type Opened = Result<(Hosted, Doorkeeper), HostError>;
 struct Opening {
     result: mpsc::Receiver<Opened>,
     thread: JoinHandle<()>,
+    hide: bool,
     seats: usize,
     kept: bool,
 }
@@ -104,6 +108,8 @@ pub(super) struct Here {
     pub host: String,
     /// Its code came from the server ([`Trip::told`]).
     pub told: bool,
+    /// Our internet address is kept from the other side ([`Trip::hide`]).
+    pub hide: bool,
     /// Why we are not in it any more, once it is known.
     pub over: Option<Over>,
     /// We have been in with this connection (else it is a Reconnect that has not got there).
@@ -206,7 +212,7 @@ impl Game {
         if self.session.is_some() {
             return;
         }
-        self.begin_host(keep);
+        self.begin_host(keep, prefs::get().online.hide_hosting);
     }
 
     /// Joins with a code, as typed. `world`: which one (`code#password`), when a server with many
@@ -214,11 +220,10 @@ impl Game {
     pub(super) fn online_join(&mut self, typed: &str, world: &str) -> Result<(), String> {
         match online::read_code(typed) {
             Typed::Code(code) => {
-                self.begin_join(Trip {
-                    target: Target::Code(code),
-                    world: world.trim().to_owned(),
-                    told: false,
-                });
+                // (As the box on the page shows it: a host who hid everybody's address is taken at
+                // their word.)
+                let hide = prefs::get().online.hide_joining || self.online_known_to_hide(&code);
+                self.begin_join(Trip::by_code(code, world, hide));
                 Ok(())
             }
             Typed::Address(_) => Err("That is a server address.".into()),
@@ -281,7 +286,7 @@ impl Game {
 
 impl Game {
     /// Starts our server on a thread of its own ([`Self::online_opened`] says when it runs).
-    pub(super) fn online_open(&mut self, keep: bool) -> Result<(), Trouble> {
+    pub(super) fn online_open(&mut self, keep: bool, hide: bool) -> Result<(), Trouble> {
         // (First of all: it says if online play is not set up, and from then on our library stays
         // loaded until the program ends, whatever still runs in it.)
         let address = self.online_address();
@@ -327,6 +332,7 @@ impl Game {
         self.online.opening = Some(Opening {
             result,
             thread,
+            hide,
             seats,
             kept: keep,
         });
@@ -352,6 +358,7 @@ impl Game {
                 line: None,
                 told: Line::Starting,
                 told_code: None,
+                hide: o.hide,
                 seats: o.seats,
                 code_seats: o.seats,
                 open: true,
@@ -382,14 +389,25 @@ impl Game {
     }
 
     /// Asks for the way to a friend's game.
-    pub(super) fn online_seek(&mut self, code: &str) -> Result<(), Trouble> {
+    pub(super) fn online_seek(&mut self, code: &str, hide: bool) -> Result<(), Trouble> {
         let address = self.online_address();
-        let hide = prefs::get().online.hide_address;
+        godot_print!("[online] our address is hidden from the host: {hide}");
         // (The old way first: dropped, it is closed.)
         self.online.way = None;
         let way = self.online.tunnels.join(address.get()?, code, hide)?;
         self.online.way = Some(way);
         Ok(())
+    }
+
+    /// Whether the host of the world we are getting into hides everybody's address.
+    pub(super) fn online_host_hides(&self) -> bool {
+        let way = self.online.way.as_ref();
+        way.is_some_and(tunnel::Joining::host_hides)
+    }
+
+    /// Whether the last try with this code has heard so.
+    pub(super) fn online_known_to_hide(&self, code: &str) -> bool {
+        self.fe.code_hides.as_deref() == Some(code)
     }
 
     /// How it goes with that way.
@@ -505,6 +523,7 @@ impl Game {
             target: Some(trip.target.clone()),
             host: made.map(|m| m.host.clone()).unwrap_or_default(),
             told: made.map_or(trip.told, |m| m.only),
+            hide: trip.hide,
             ..Default::default()
         };
         (here, world)
@@ -548,7 +567,6 @@ impl Game {
     /// Puts our world online, unless it is.
     fn online_go_online(&mut self) {
         let address = self.online_address();
-        let hide = prefs::get().online.hide_address;
         let Some(h) = &mut self.online.hosting else {
             return;
         };
@@ -560,12 +578,12 @@ impl Game {
         let line = address
             .get()
             .map(str::to_owned)
-            .and_then(|a| tunnels.host(&a, door, h.seats, hide, &h.keeper));
+            .and_then(|a| tunnels.host(&a, door, h.seats, h.hide, &h.keeper));
         if let (false, Ok(l)) = (h.open, &line) {
             l.set_open(false);
         }
         h.code_seats = h.seats;
-        godot_print!("[online] going online");
+        godot_print!("[online] going online (our address is hidden: {})", h.hide);
         h.told = Line::Starting;
         h.told_code = None;
         h.line = Some(line);

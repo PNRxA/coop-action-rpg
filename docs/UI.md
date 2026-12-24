@@ -267,7 +267,7 @@ What a new screen, sound or effect owes to players who use the Access page ([SET
   non-modal screens such as HUD pieces). It compares where the text is drawn (alignment and
   font metrics), not the control boxes.
 - `--ui-tour[=DIR]` opens every screen reachable solo (the first-launch step, front end with the new character's
-  pages, the wait for a server and a failed join, the play menu's pages with an online server and what can go wrong there (`front_code*`, `front_explain`, `front_host_failed`), the host's window in every state (`host_*`), settings tabs, every section of Access, HUD, a bark, dialogue
+  pages, the wait for a server and a failed join, the play menu's pages with an online server and what can go wrong there (`front_host*`, `front_code*`, `front_connecting_hidden`), the host's window in every state (`host_*`), settings tabs, every section of Access, HUD, a bark, dialogue
   with the longest line and the longest choice list,
   every menu tab, the challenge pages with made-up challenges (`station_challenges*`, `station_shelf*`; the save is not touched), the Companions tab with made-up companions (`menu_companions*`: nobody met, some, an unmet one, a locked colour, a name being typed; the save is not touched), a skill tree, everything a focus shows in (`*magic*`: the glow calm, bright and dark, tip, world event, tooltip, trees, stations, looks), everything a ranged weapon shows in (`*ranged*`: quiver, world event, dialogue, tip, tooltip, trees, stations, looks), the dressing room, every station, the world map, a waypoint
   menu, both and the party window again with every zone known (`map_world_full`,

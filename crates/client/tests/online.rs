@@ -10,8 +10,9 @@ use std::time::{Duration, Instant};
 use coop_client::host::{HostPlan, Hosted};
 use coop_client::hosting;
 use coop_client::logic::online::{self, Line, Link, Over, Removal, Route, Row, Trouble};
+use coop_client::logic::prefs::Settings;
 use coop_client::net::{Greeting, NetClient, NetEvent};
-use coop_client::tunnel::{Doorkeeper, Hosting, Joining, PeerKey, Tunnels};
+use coop_client::tunnel::{Doorkeeper, HOST_HIDES_ALL, Hosting, Joining, PeerKey, Tunnels};
 use coop_protocol::*;
 use futures_util::{SinkExt, StreamExt};
 use tokio_tungstenite::tungstenite::{Message, client::IntoClientRequest};
@@ -864,6 +865,76 @@ fn hidden_addresses_go_over_the_server() {
         ),
         "{link:?}"
     );
+}
+
+/// Hiding is one choice for joining and another for hosting: who hides as a guest is relayed, and then
+/// hosts for a friend who reaches them directly, with the same settings and the same tunnels.
+#[test]
+fn a_guest_who_hides_hosts_as_they_chose_for_that() {
+    let mut mine = Settings::default();
+    mine.online.hide_joining = true;
+    let mine = Settings::from_json(&mine.merge_into_json("{}")).online;
+    let (pond, ada, bryn) = (pond(), Dir::new(), Dir::new());
+    let mut host = Host::new(&ada, 7);
+    let line = host.go_online(&pond);
+    let mut tunnels = Tunnels::default();
+    let hide = mine.hide_joining;
+    let way = tunnels.join(&pond.address, &code(&line), hide).unwrap();
+    stays_relayed(&way);
+
+    let mut own = Host::new(&bryn, 7);
+    own.tunnels = tunnels;
+    let door = own.hosted.guest_door();
+    let hide = mine.hide_hosting;
+    let line = own.tunnels.host(&pond.address, door, 7, hide, &own.keeper);
+    let line = line.unwrap();
+    let friend = find(&pond, &code(&line)).unwrap();
+    until("the direct way", || match friend.way.link() {
+        Link::Up { route, .. } => (route == Route::Direct).then_some(()),
+        l => panic!("{l:?}"),
+    });
+    drop(way);
+}
+
+/// Of the two ends it takes only one that hides; joining again with the same code is no other than the
+/// first time.
+#[test]
+fn a_host_who_hides_is_reached_over_the_server() {
+    let (pond, dir) = (pond(), Dir::new());
+    let mut host = Host::new(&dir, 7);
+    let door = host.hosted.guest_door();
+    let line = host
+        .tunnels
+        .host(&pond.address, door, 7, true, &host.keeper);
+    let line = line.unwrap();
+    for _ in 0..2 {
+        let friend = find(&pond, &code(&line)).unwrap();
+        stays_relayed(&friend.way);
+        // (Whether the guests' addresses are hidden too is for the library to say.)
+        assert_eq!(friend.way.host_hides(), HOST_HIDES_ALL);
+    }
+}
+
+/// A way that could be direct is so within a moment.
+fn stays_relayed(way: &Joining) {
+    until("the way", || {
+        matches!(way.link(), Link::Up { .. }).then_some(())
+    });
+    let end = Instant::now() + Duration::from_secs(2);
+    while Instant::now() < end {
+        let link = way.link();
+        assert!(
+            matches!(
+                link,
+                Link::Up {
+                    route: Route::Relayed,
+                    ..
+                }
+            ),
+            "{link:?}"
+        );
+        std::thread::sleep(Duration::from_millis(50));
+    }
 }
 
 // ---- The question which world is here, without a tunnel ----

@@ -32,7 +32,7 @@ use super::station::Screen;
 use crate::logic::access::Group;
 use crate::logic::companion::{Bond, bond};
 use crate::logic::items::Item;
-use crate::logic::online::{self, Line, Removal, Route, Row, Target, Trip, Trouble};
+use crate::logic::online::{self, Line, Removal, Route, Row, Trip, Trouble};
 use crate::logic::stats::WeaponClass;
 use crate::nodes::combat_hud::PartyEntry;
 
@@ -690,11 +690,7 @@ fn host_page(g: &mut Game, shown: host_window::Shown, page: host_window::Page) {
 /// A page of the play menu, as it is with an online server; `code`, `world`: in its fields.
 fn front_code(g: &mut Game, code: &str, world: &str, failed: Option<(Trouble, bool)>) {
     fake(|f| f.online_server = true);
-    let trip = Trip {
-        target: Target::Code(code.into()),
-        world: world.into(),
-        told: false,
-    };
+    let trip = Trip::by_code(code.into(), world, false);
     if let Some((why, asks_world)) = failed {
         let f = super::online::Failed {
             asks_world,
@@ -707,6 +703,18 @@ fn front_code(g: &mut Game, code: &str, world: &str, failed: Option<(Trouble, bo
         g.joining_way(&trip);
         g.show_code_page();
     }
+}
+
+/// `f` with the address hidden in both ways. (Not in the file.)
+fn hiding(f: impl FnOnce()) {
+    let set = |on: bool| {
+        crate::nodes::prefs::update_unsaved(|p| {
+            (p.online.hide_hosting, p.online.hide_joining) = (on, on);
+        });
+    };
+    set(true);
+    f();
+    set(false);
 }
 
 fn hud_net(g: &mut Game, silent: Option<String>) {
@@ -781,7 +789,10 @@ fn steps() -> Vec<Step> {
             fake(|f| f.online_server = true);
             g.show_play_menu();
         }),
-        ("front_explain", 30, |g| g.show_explain()),
+        ("front_host", 30, |g| g.show_host_page()),
+        ("front_host_hidden", 30, |g| {
+            hiding(|| g.show_host_page());
+        }),
         ("front_code", 30, |g| front_code(g, "", "", None)),
         ("front_code_wrong", 30, |g| {
             front_code(g, "7K3M-QX9D-7K3M", "", None);
@@ -796,17 +807,36 @@ fn steps() -> Vec<Step> {
             let why = Trouble::OtherVersion(Some(coop_protocol::PROTOCOL_VERSION + 1));
             front_code(g, "7K3M-QX9D", "", Some((why, false)));
         }),
+        ("front_code_hidden", 30, |g| {
+            hiding(|| front_code(g, "7K3M-QX9D", "", None));
+        }),
+        // A host who hides everybody's address: heard of on the way, and known on the page after it.
+        ("front_connecting_hidden", 30, |g| {
+            g.joining_tour_hidden("7K3M-QX9D");
+        }),
+        ("front_code_locked", 30, |g| {
+            g.cancel_join();
+            front_code(g, "7K3M-QX9D", "", Some((Trouble::HostFull, false)));
+            g.fe.code_hides = None;
+        }),
         ("front_code_world", 30, |g| {
             let world = "sunken-lantern-of-the-hollow-042#a password";
             front_code(g, "7K3M-QX9D", world, Some((Trouble::HostClosed, true)));
         }),
+        // The most there can be to read on it.
+        ("front_code_other_server", 30, |g| {
+            hiding(|| {
+                let trip = Trip::by_code("7K3M-QX9D".into(), "moth#hush", true);
+                let failed = super::online::Failed {
+                    new_key: Some(Vec::new()),
+                    ..super::online::Failed::at(trip)
+                };
+                g.join_failed(online::ANOTHER_SERVER.into(), Some(failed));
+            });
+        }),
         ("front_host_failed", 30, |g| {
             fake(|f| f.online_server = true);
-            let trip = Trip {
-                target: Target::Own,
-                world: String::new(),
-                told: false,
-            };
+            let trip = Trip::to_our_own(false);
             let failed = super::online::Failed {
                 cant_keep: true,
                 ..super::online::Failed::at(trip)

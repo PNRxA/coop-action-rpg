@@ -40,14 +40,38 @@ pub fn code_note(typed: &str, done: bool) -> Note {
     }
 }
 
-/// Before somebody hosts, or joins with a code, for the first time.
-pub const ADDRESSES: &str = "Friends' computers talk to each other directly where they can. That is \
-     the fastest way, but the host and each guest can then see each other's internet address, and \
-     the addresses in their home networks.\n\nYou can hide yours. Then everything you send goes \
-     through the online server, which is slower.\n\nSettings, Gameplay: Hide my IP address \
-     changes it later.";
-pub const SHOW_ADDRESS: &str = "Play directly (faster)";
+/// The box on the page where one starts hosting, and on the one where one types a code. Each is a
+/// choice of its own.
 pub const HIDE_ADDRESS: &str = "Hide my IP address (slower)";
+
+/// Under the box when hosting: who can see whose address. `all`: a host who hides covers the guests
+/// too (`tunnel::HOST_HIDES_ALL`).
+pub fn host_address_note(hide: bool, all: bool) -> &'static str {
+    match (hide, all) {
+        (false, _) => {
+            "Whoever has the code can see your IP address and the addresses in your home network."
+        }
+        (true, true) => {
+            "Only the online server can see your IP address. Your friends' addresses are hidden too."
+        }
+        (true, false) => {
+            "Only the online server can see your IP address. This does not hide your friends' \
+             addresses from you."
+        }
+    }
+}
+
+/// Under the box when joining with a code. `host_hides`: the host has decided it for everybody.
+pub fn guest_address_note(hide: bool, host_hides: bool) -> &'static str {
+    match (hide, host_hides) {
+        (_, true) => "This host hides everyone's IP address.",
+        (false, _) => "The host can see your IP address and the addresses in your home network.",
+        (true, _) => {
+            "Only the online server can see your IP address. This does not hide the host's address \
+             from you."
+        }
+    }
+}
 
 /// A host whose folder takes no files.
 pub const NOT_KEPT: &str = "You can host without keeping your world. Its chest and market don't \
@@ -166,6 +190,25 @@ mod tests {
         assert!(code_note("7K3M-QX9D-7K3M", false).wrong);
         let n = code_note(" play.example:7777 ", false);
         assert_eq!(n.address.as_deref(), Some("play.example:7777"));
+    }
+
+    #[test]
+    fn the_box_says_who_sees_whose_address() {
+        assert_eq!(HIDE_ADDRESS, "Hide my IP address (slower)");
+        let both = "Your friends' addresses are hidden too.";
+        assert!(host_address_note(true, true).ends_with(both));
+        // Not before it is so.
+        for (hide, all) in [(true, false), (false, false), (false, true)] {
+            assert!(!host_address_note(hide, all).contains(both));
+        }
+        assert!(host_address_note(false, true).starts_with("Whoever has the code can see your"));
+        // A guest hides their own and nobody else's; a host may hide everybody's.
+        assert!(guest_address_note(true, false).contains("does not hide the host's"));
+        assert!(guest_address_note(false, false).starts_with("The host can see your"));
+        for hide in [false, true] {
+            let note = guest_address_note(hide, true);
+            assert_eq!(note, "This host hides everyone's IP address.");
+        }
     }
 
     #[test]

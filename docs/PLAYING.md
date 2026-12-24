@@ -31,15 +31,16 @@ There are two ways.
 
 No server, no router settings. (Builds of the release page can do this; without an online server these entries aren't there.)
 
-1. One of you chooses **Play**, a character, **Play**, **Host online**. You are in your own world at once; a moment later the feed and the
+1. One of you chooses **Play**, a character, **Play**, **Host online**, **Start hosting**. You are in your own world at once; a moment later the feed and the
    last row of the **Party** window (P) say the code, like `7K3M-QX9D`. That row opens the hosting window: copy or hide the code or get a new one, see who is in, remove somebody,
    close the world to new guests, set how many friends may come (7 at first), stop hosting.
 2. The others choose **Join with code** and type or paste it. The host has to stay in the game: when they stop, everybody plays on alone where they are.
 3. Tomorrow it is the same world with a new code. Friends are recognised. What lies in its chest and market, and coins from sales, rest on the host's computer:
    nothing is lost, but you reach it only while they host.
 
-**Who sees your IP address**: host and guests can see each other's, and the addresses in their home networks, because the computers talk to each other directly where they can. The game asks before the first time;
-**Settings -> Gameplay -> Hide my IP address** sends everything through the online server instead, which is slower; it counts from the next time you host or join. **Whoever has the code can come in**, so give it to friends
+**Who sees your IP address**: host and guests can see each other's, and the addresses in their home networks, because the computers talk to each other directly where they can. Guests can't see each other's.
+Tick **Hide my IP address (slower)** where you start hosting or type the code, and only the online server can see yours: everything goes through it then. The two boxes are separate, and the game remembers both. Each of you hides your own address only.
+**Whoever has the code can come in**, so give it to friends
 only. *New code* makes the old one useless, and whoever is in stays; *Remove and change the code* keeps somebody out. Whoever was just removed can't come back as the same player while you host. For streams, *Hide code* (in that
 window, or in the settings before you host) shows `****-****`. If a server's code leads to another server than last time, the game says so before it joins: ask its owner.
 
@@ -136,7 +137,7 @@ kept and revert after 10 s). **Graphics**: Low / Medium / High presets, lighting
 parallax, ambient effects, rock detail. **Gameplay**: screen shake, hit-stop and flash
 intensity, damage numbers, chat bubbles, button prompt style, the quest tracker (Auto folds it
 to the next step after a while and hides it during boss fights, world events and windows;
-Always full; Off), first-time hints; for playing with friends, hiding your IP address and the online server. **Access**: high contrast, larger text, status colours
+Always full; Off), first-time hints; for playing with friends, hiding the code and the online server. **Access**: high contrast, larger text, status colours
 (green / red or the colour-blind-safe blue / orange; states always carry a word or a sign too),
 sound captions, revive and fishing reel by holding or by tapping to toggle. **Controls**: stick
 dead zone, vibration and key / gamepad bindings ([CONTROLS.md](CONTROLS.md)). Every option:

@@ -24,6 +24,11 @@ use crate::logic::online::{Line, Link, Peer, Route, SPARE_TUNNELS, Trouble};
 /// The game's name at the Lilypad server. Never to be changed: codes are good for one name only.
 const GAME: &str = "coop-action-rpg";
 
+/// Whether a host who hides covers the guests as well: they hear of it from the online server before
+/// they connect, and go over it whatever they chose. Not with this version of Lilypad: there
+/// everybody hides their own address only. (With [`Joining::host_hides`] all there is to change.)
+pub const HOST_HIDES_ALL: bool = false;
+
 /// Whether this can be the address of a Lilypad server (`HOST:PORT/KEY`).
 pub fn is_address(s: &str) -> bool {
     s.parse::<ServerAddr>().is_ok()
@@ -104,7 +109,8 @@ impl Tunnels {
     }
 
     /// Puts the guest door at `door` online. `keeper`: the one the server behind it asks.
-    /// `hide`: keep our internet address from the guests (slower).
+    /// `hide`: keep our internet address from the guests, and theirs from us if
+    /// [`HOST_HIDES_ALL`] (slower).
     pub fn host(
         &mut self,
         address: &str,
@@ -125,7 +131,7 @@ impl Tunnels {
         Ok(Hosting(hosting))
     }
 
-    /// The way to the game with this code.
+    /// The way to the game with this code. `hide`: keep our internet address from the host (slower).
     pub fn join(&mut self, address: &str, code: &str, hide: bool) -> Result<Joining, Trouble> {
         let options = JoinOptions { relay_only: hide };
         let lily = self.lily(address)?;
@@ -235,6 +241,12 @@ impl Doorkeeper {
 pub struct Joining(lilypad::Joining);
 
 impl Joining {
+    /// Whether the host hides everybody's address, once that is known: then this goes over the
+    /// online server, whatever we asked for. (See [`HOST_HIDES_ALL`].)
+    pub fn host_hides(&self) -> bool {
+        false
+    }
+
     pub fn link(&self) -> Link {
         match self.0.status() {
             JoinStatus::Connecting => Link::Connecting,

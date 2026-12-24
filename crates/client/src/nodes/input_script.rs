@@ -14,7 +14,7 @@ use godot::prelude::*;
 
 use crate::logic::input_script::{Step, TAP_SECS, parse, shot_file};
 
-/// Seconds between two looks of a `waitfor` step.
+/// Seconds between two looks of a `waitfor` or `waitfile` step.
 const WAIT_FOR_EVERY: f32 = 0.1;
 
 #[derive(GodotClass)]
@@ -201,17 +201,12 @@ impl InputScript {
                 self.typing = text.trim().chars().collect();
             }
             Step::WaitFor(text, secs) => {
-                if self.shows(&text) {
-                    godot_print!("[input] there: '{text}'");
-                } else if secs <= 0.0 {
-                    godot_error!("[input] '{text}' never came");
-                } else {
-                    // (Looked for again soon, as the same step.)
-                    let left = secs - WAIT_FOR_EVERY;
-                    self.next -= 1;
-                    self.steps[self.next] = Step::WaitFor(text, left);
-                    self.wait = f64::from(WAIT_FOR_EVERY);
-                }
+                let there = self.shows(&text);
+                self.wait_for(there, text, secs, Step::WaitFor);
+            }
+            Step::WaitFile(path, secs) => {
+                let there = std::path::Path::new(&path).exists();
+                self.wait_for(there, path, secs, Step::WaitFile);
             }
             Step::Type(text) => {
                 godot_print!("[input] type '{text}'");
@@ -391,6 +386,19 @@ impl InputScript {
     /// The middle (view coordinates) of the first visible control whose `text` is `text`.
     fn find_control(&self, text: &str) -> Option<(String, Vector2)> {
         self.find_shown(|t| t.trim() == text)
+    }
+
+    /// Looks again soon, as the same step (`step`), if `there` is not so yet.
+    fn wait_for(&mut self, there: bool, what: String, secs: f32, step: fn(String, f32) -> Step) {
+        if there {
+            godot_print!("[input] there: '{what}'");
+        } else if secs <= 0.0 {
+            godot_error!("[input] '{what}' never came");
+        } else {
+            self.next -= 1;
+            self.steps[self.next] = step(what, secs - WAIT_FOR_EVERY);
+            self.wait = f64::from(WAIT_FOR_EVERY);
+        }
     }
 
     /// Whether some visible control has `text` in its words.

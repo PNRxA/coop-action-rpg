@@ -1,0 +1,29 @@
+# Smoke stage "hide-address", Dee, with a gamepad: ticks the box on the page to host.
+waitfor Accessibility
+wait 0.5
+pad 0                # Play
+waitfor Choose your character
+wait 0.5
+pad 0                # the character -> play menu
+waitfor Host online
+wait 0.3
+pad 12
+wait 0.2
+pad 0                # Host online
+waitfor Whoever has the code can see your IP address
+wait 0.3
+focus                # Start hosting
+pad 11
+wait 0.2
+focus                # Hide my IP address
+pad 0
+waitfor Only the online server can see your IP address.
+wait 0.3
+check host_hidden
+pad 12
+wait 0.2
+focus                # Start hosting
+pad 0
+waitfor Friends can join with
+log hosts
+wait 600

@@ -175,6 +175,9 @@ pub struct Trip {
     /// how a world hosted from inside a game is known. (By their names alone they can't be told
     /// from one that has moved to a server for many.)
     pub told: bool,
+    /// Our internet address is kept from those at the other end of the tunnels, as chosen when this
+    /// game was begun: going there again keeps to it. (By address there is nothing to hide behind.)
+    pub hide: bool,
 }
 
 /// (Without the password.)
@@ -190,6 +193,27 @@ impl Trip {
             target: Target::Address(url),
             world,
             told: false,
+            hide: false,
+        }
+    }
+
+    /// Into the world we host ourselves.
+    pub fn to_our_own(hide: bool) -> Self {
+        Self {
+            target: Target::Own,
+            world: String::new(),
+            told: false,
+            hide,
+        }
+    }
+
+    /// With a friend's code, to the world as typed.
+    pub fn by_code(code: String, world: &str, hide: bool) -> Self {
+        Self {
+            target: Target::Code(code),
+            world: world.trim().to_owned(),
+            told: false,
+            hide,
         }
     }
 }
@@ -848,6 +872,7 @@ mod tests {
             target: Target::Code("7K3M-QX9D".into()),
             world: "home#hush".into(),
             told: false,
+            hide: false,
         };
         let all = format!("{t:?} {:?} {}", t.target, t.target.log());
         assert!(!all.contains("7K3M") && !all.contains("hush"), "{all}");

@@ -207,6 +207,7 @@ impl Session {
             target: self.online.target.clone()?,
             world: self.world_typed.clone(),
             told: self.online.told,
+            hide: self.online.hide,
         })
     }
 

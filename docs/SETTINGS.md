@@ -70,12 +70,11 @@ first-time hints (see [UI.md](UI.md)).
 
 | Option | Values | Notes |
 | --- | --- | --- |
-| Hide my IP address (`hide_address`) | Off / On | Everything goes through the online server, when hosting and when joining with a code. Slower. A change counts from the next time you host or join: what is online now stays as it is. Not there without an online server. |
 | Hide code (`hide_code`) | Off / On | The code of the world you host is shown as `****-****` everywhere; copying gives it all the same. Also a button in the host's window; here it can be set before there is a code. Not there without an online server. |
 | Online server (`server`) | text | Empty: the one the build was given. `off`: none, then hosting online and joining with a code are not offered. `LILYPAD_SERVER` in the environment comes first. |
 
-In the host's window: friends at most (`seats`, 7, 1 to 31). Not options: `address_explained`, `goods_told`, `servers` (codes of dedicated servers with the servers' keys, to notice another one; the last 50). The rows are on the
-Gameplay page and not in the table of the Access page, for they are not about access. Smoke stages `relayed`, `online-unset`.
+Elsewhere: *Hide my IP address (slower)*, a box on the page *Host online* (`hide_hosting`) and another one on *Join with code* (`hide_joining`), both off; a file with the older `hide_address` on counts for both. In the host's window: friends at most (`seats`, 7, 1 to 31). Not options: `goods_told`, `servers` (codes of dedicated servers with the servers' keys, to notice another one; the last 50). The rows are on the
+Gameplay page and not in the table of the Access page, for they are not about access. Smoke stages `relayed`, `hide-address`, `hide-rejoin`, `online-unset`.
 
 **Developer tools** (`dev.tools`, On / Off, default On): the developer menu (F1) and console (~),
 [DEVTOOLS.md](DEVTOOLS.md). Off: their keys do nothing, the pause menu has no entry for them and

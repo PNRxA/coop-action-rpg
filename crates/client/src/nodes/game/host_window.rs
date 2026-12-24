@@ -11,7 +11,7 @@ use godot::classes::control::{FocusMode, LayoutPreset, SizeFlags};
 use godot::classes::scroll_container::ScrollMode;
 use godot::classes::{
     Button, CenterContainer, CheckBox, ColorRect, Control, DisplayServer, HBoxContainer, Input,
-    Label, PanelContainer, ScrollContainer, StyleBoxEmpty, VBoxContainer,
+    Label, PanelContainer, ScrollContainer, VBoxContainer,
 };
 use godot::global::{HorizontalAlignment, MouseButton, VerticalAlignment};
 use godot::prelude::*;
@@ -583,17 +583,8 @@ impl Builder {
         on: bool,
         mut f: impl FnMut(&mut Game, bool) + 'static,
     ) -> Gd<CheckBox> {
-        let mut c = CheckBox::new_alloc();
-        c.set_text(text);
-        c.add_theme_font_size_override("font_size", ui::FONT);
-        // (A line of text, not a button on a lip.)
-        let bare = StyleBoxEmpty::new_gd();
-        for state in ["normal", "hover", "pressed", "hover_pressed", "disabled"] {
-            c.add_theme_stylebox_override(state, &bare);
-        }
-        // (Before the signal: only a press is to do something.)
-        c.set_pressed(on);
-        ui::add_sounds(&c.clone().upcast());
+        // (Ticked before the signal: only a press is to do something.)
+        let c = ui::check(text, on);
         c.signals()
             .toggled()
             .connect_other(&self.gd, move |g: &mut Game, on: bool| f(g, on));

@@ -86,12 +86,14 @@ conveyor|60||a conveyor belt carries a player standing still on it
 world-page|240|core|the World page: a player who left is listed with when they were last here, also after the server restarted; from the pause menu and the Party window with real keys; a --no-store server says it keeps nothing; a world locked by its maker: no or a wrong password leads back to the connect screen with the reason, typed right there it lets one in, the password in no log
 version-mismatch|90||a relay one network version older, then one newer: the connect screen says who must update (no hang, no offline session)
 join-fails|120|core|a server that can't be joined (refused, no address, silent, no such name) leads back to the connect screen with the address and world code kept: with keys Play solo instead, or the address put right and in; cancelled while connecting; the same with a gamepad; lost in play, a Reconnect that fails goes on solo
-host-online|240|core|a world hosted from the menus and joined with its code, all with keys: the explanation first, the code copied, hidden and shown, another one asked for, the guest in the window; both leave; the same world again under a new code, with both fighting; neither code nor a tunnel's address in any log
+host-online|240|core|a world hosted from the menus and joined with its code, all with keys: the code copied, hidden and shown, another one asked for, the guest in the window; both leave; the same world again under a new code, with both fighting; neither code nor a tunnel's address in any log
 join-code-fails|150|core|no code, an address in its place, a code nobody has, a full world, a dead online server: each says so on the page with the code still there, and solo is a way on
 online-unset|60|core|without an online server nothing of hosting and codes is in the play menu, the settings or Help
 remove-guest|240||the host removes a guest and changes the code: told why, no way back with the old code or their key, the friend who is in plays on, somebody else comes in with the new code; a closed world lets nobody new in
 host-quits|240||the host stops hosting, hosts again and quits, then a host is killed: each time the guest reads that the world is closed and plays on alone; Join again; the developer command title closes it too
 relayed|120||a guest who hides their address plays through the online server, and both see so
+hide-address|150||hiding one's address is one choice for joining and another for hosting: with keys a guest ticks the box, is relayed, and then hosts without hiding, connected directly to a friend; with a gamepad a host ticks theirs, and a guest who hides nothing is relayed
+hide-rejoin|240||settings from when it was one choice for both; the relayed guest loses the way with the online server, joins again with the same code from the pause menu, and is relayed again
 lily-away|240||the online server goes in the middle of a game: who is connected directly plays on, the host is told, also by the open Party window; when it is back the old code works again
 host-retry|150||the host's troubles: the world can't be saved, and is hosted without keeping it; the online server's key is wrong, is put right in the settings, and Try again brings the world online; more friends than before get a new code, and a closed world stays closed
 code-many-worlds|120||a dedicated server with many worlds, joined by its code: the page asks which world, a password missing or wrong comes back to that field, and in
@@ -3766,7 +3768,7 @@ stage_host-online() {
   grep -q "\[online\] window opened" "$D/Ada.log" || fail "no window"
   grep -q "\[game\] Bryn joined your world" "$D/Ada.log" || fail "the host was not told of the guest"
   ! grep -q "Bryn dropped in" "$D/Ada.log" || fail "told twice"
-  grep -q "\[ui\] return to title\|screen Explain" "$D/Bryn.log" || fail "the addresses were not explained"
+  grep -q "focus: .*'Start hosting'" "$D/Ada.log" || fail "the page to start hosting does not begin with it"
   online_logs_ok Ada Bryn
   # Again: the same world, another code; both fight.
   mv "$D/Ada.log" "$D/Ada1.log"; mv "$D/Bryn.log" "$D/Bryn1.log"
@@ -3792,7 +3794,6 @@ stage_join-code-fails() {
   grep -q "\[input\] quit" "$D/Ann.log" || fail "the script did not finish"
   ! grep "never came\|nothing visible" "$D/Ann.log" || fail "something was not on the screen"
   grep -q "focus: .*(LineEdit) '.*play.example:7777'" "$D/Ann.log" || fail "the address did not go to its page"
-  [ "$(grep -c "screen Explain" "$D/Ann.log")" = 1 ] || fail "the addresses were not explained once"
   [ "$(grep -c "a friend's world by code" "$D/Ann.log")" = 1 ] || fail "asked for something that is no code"
   grep -q "Session started (solo) as Ann" "$D/Ann.log" || fail "no solo game instead"
   # One seat, and it is taken.
@@ -3904,13 +3905,69 @@ stage_relayed() {
   local A
   # (The host with a gamepad: world map, Y, the last row, the first Remove and back.)
   start_lily
-  settings_for on-Bryn '{"access":{"asked":true},"online":{"hide_address":true,"address_explained":true}}'
+  settings_for on-Bryn '{"access":{"asked":true},"online":{"hide_joining":true}}'
   friend Ada --host-online --host-code-file="$D/code" --input-script="$(steps 'waitfor Friends can join with\npad 8\nwait 0.6\npad 3\nwaitfor Friends join with\npad 12\npad 12\nwait 0.2\nfocus\npad 0\nwaitfor Hosting online\nwaitfor relayed\npad 12\nwait 0.2\nfocus\npad 0\nwaitfor Remove Bryn?\nwait 0.3\ncheck question\npad 1\nwaitfor Close to new guests\nlog sees it\nwait 600\n')"; A=$FRIEND_PID
   friend Bryn --join-code-file="$D/code" --input-script="$(steps 'waitfor , relayed\nwait 1.5\ncheck relayed\nlog sees it\nwait 600\n')"
   wait_log "$D/Bryn.log" "\[input\] sees it" || fail "the guest does not see that it is relayed"
   wait_log "$D/Ada.log" "\[input\] sees it" || fail "the host does not see that Bryn is relayed"
   online_logs_ok Ada Bryn
   stop_client "$A"
+}
+
+stage_hide-address() {
+  local A B C D1 F
+  start_lily
+  friend Ada --host-online --host-code-file="$D/code" --bot --route=; A=$FRIEND_PID
+  wait_code "$D/code"
+  script_with hide_guest_hosts.txt "$D/code"
+  friend Bryn --host-code-file="$D/code_bryn" --input-script="$D/hide_guest_hosts.txt"; B=$FRIEND_PID
+  wait_log "$D/Bryn.log" "\[input\] relayed" || fail "Bryn, who hides, is not relayed: $(grep "never came" "$D/Bryn.log")"
+  wait_code "$D/code_bryn"
+  friend Cass --join-code-file="$D/code_bryn" --bot --route=; C=$FRIEND_PID
+  wait_log "$D/Bryn.log" "\[input\] direct" || fail "Bryn's own world is not reached directly: $(grep "never came" "$D/Bryn.log")"
+  [ "$(grep -c "focus: .*(CheckBox) 'Hide my IP address (slower)'" "$D/Bryn.log")" = 1 ] || fail "keys: the box was not reached"
+  grep -q "our address is hidden from the host: true" "$D/Bryn.log" || fail "Bryn did not hide as a guest"
+  grep -q "going online (our address is hidden: false)" "$D/Bryn.log" || fail "hiding as a guest changed how Bryn hosts"
+  F="$XDG_DATA_HOME/godot/app_userdata/coop-action-rpg/settings_on-Bryn.json"
+  grep -q '"hide_joining": true' "$F" && grep -q '"hide_hosting": false' "$F" || fail "the two choices were not kept"
+  stop_client "$C"; stop_client "$B"; stop_client "$A"
+  mv "$D/Cass.log" "$D/Cass1.log"
+  # The other way round, with a gamepad.
+  friend Dee --host-code-file="$D/code_dee" --input-script="$ROOT/scripts/input/hide_host_pad.txt"; D1=$FRIEND_PID
+  wait_code "$D/code_dee"
+  friend Cass --join-code-file="$D/code_dee" --input-script="$(steps 'waitfor , relayed\nlog relayed\nwait 600\n')"; C=$FRIEND_PID
+  wait_log "$D/Cass.log" "\[input\] relayed" || fail "Cass is not relayed by a host who hides"
+  grep -q "our address is hidden from the host: false" "$D/Cass.log" || fail "the test is not one: Cass hides too"
+  grep -q "going online (our address is hidden: true)" "$D/Dee.log" || fail "Dee does not hide as the host"
+  grep -q "focus: .*(CheckBox) 'Hide my IP address (slower)'" "$D/Dee.log" || fail "gamepad: the box was not reached"
+  ! grep "never came\|nothing visible" "$D/Bryn.log" "$D/Dee.log" "$D/Cass.log" || fail "something was not on the screen"
+  online_logs_ok Ada Bryn Cass1 Cass Dee
+  stop_client "$C"; stop_client "$D1"
+}
+
+stage_hide-rejoin() {
+  local A B
+  start_lily
+  settings_for on-Bryn '{"access":{"asked":true},"online":{"hide_address":true,"address_explained":true}}'
+  friend Ada --host-online --host-code-file="$D/code" --bot --route=; A=$FRIEND_PID
+  sed "s#@BACK@#$D/back#" "$ROOT/scripts/input/hide_rejoin.txt" >"$D/hide_rejoin.txt"
+  friend Bryn --join-code-file="$D/code" --input-script="$D/hide_rejoin.txt"; B=$FRIEND_PID
+  wait_log "$D/Bryn.log" "\[input\] relayed" || fail "Bryn, who hid in both ways before, is not relayed"
+  stop_lily
+  wait_log "$D/Bryn.log" "\[game\] .* -> Join again" 400 || fail "Bryn did not lose the way"
+  wait_log "$D/Ada.log" "\[online\] Retrying" || fail "Ada's world did not lose the online server"
+  start_lily
+  # (The second time that it is online.)
+  for _ in $(seq 500); do [ "$(grep -c "\[online\] Online" "$D/Ada.log")" -ge 2 ] && break; sleep 0.2; done
+  [ "$(grep -c "\[online\] Online" "$D/Ada.log")" -ge 2 ] || fail "the world did not come back online"
+  : >"$D/back"
+  wait_log "$D/Bryn.log" "\[input\] relayed again" || fail "Bryn is not relayed after joining again: $(grep "never came" "$D/Bryn.log")"
+  [ "$(grep -c "our address is hidden from the host: true" "$D/Bryn.log")" = 2 ] || fail "not hidden both times"
+  ! grep -q "our address is hidden from the host: false" "$D/Bryn.log" || fail "shown once"
+  [ "$(grep -c "\[net\] welcome: " "$D/Bryn.log")" = 2 ] || fail "Bryn did not come in twice"
+  ! grep "never came\|nothing visible" "$D/Bryn.log" || fail "something was not on the screen"
+  online_logs_ok Ada Bryn
+  stop_client "$B"; stop_client "$A"
 }
 
 stage_lily-away() {
@@ -3982,7 +4039,7 @@ stage_code-many-worlds() {
   # Bryn makes the world, with a password. Cass is asked which, and forgets that first.
   friend Bryn --join-code-file="$D/code" --world="moth#hush-7" --bot --route=
   wait_log "$D/Bryn.log" "\[net\] welcome: .*world='moth'" || fail "the world named at once: not in"
-  settings_for on-Cass '{"access":{"asked":true},"online":{"address_explained":true}}'
+  settings_for on-Cass '{"access":{"asked":true}}'
   friend Cass --join-code-file="$D/code" --speech-log --input-script="$ROOT/scripts/input/many_worlds.txt"
   wait "$FRIEND_PID"
   grep -q "\[input\] quit" "$D/Cass.log" || fail "the script did not finish"
@@ -3991,7 +4048,7 @@ stage_code-many-worlds() {
   ! grep "hush" "$D/Cass.log" "$D/Bryn.log" | grep -v "\[input\] type" || fail "the password is in a log"
   # Another server under the same code, as far as Dee's game remembers: said before anything is told it, and
   # joining once more goes on, over the questions for world and password.
-  settings_for on-Dee "{\"access\":{\"asked\":true},\"online\":{\"address_explained\":true,\"servers\":[{\"code\":\"$code\",\"key\":\"$(printf 'ab%.0s' $(seq 32))\"}]}}"
+  settings_for on-Dee "{\"access\":{\"asked\":true},\"online\":{\"servers\":[{\"code\":\"$code\",\"key\":\"$(printf 'ab%.0s' $(seq 32))\"}]}}"
   friend Dee --join-code-file="$D/code" --input-script="$ROOT/scripts/input/other_server.txt"
   wait "$FRIEND_PID"
   grep -q "\[input\] quit" "$D/Dee.log" || fail "another server: the script did not finish"

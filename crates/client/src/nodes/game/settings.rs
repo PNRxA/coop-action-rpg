@@ -865,19 +865,6 @@ impl Game {
         hide.add_theme_constant_override("separation", 4);
         self.choice_row(
             &mut hide,
-            "hide_address",
-            "Hide my IP address",
-            Self::on_off(o.hide_address),
-            |_, _| prefs::update(|s| s.online.hide_address = !s.online.hide_address),
-        );
-        hide.add_child(&sentence(
-            "Slower. Otherwise the friends you play with can see your internet address and the \
-             addresses in your home network. Counts from the next time you host or join.",
-            theme::dim(),
-            540.0,
-        ));
-        self.choice_row(
-            &mut hide,
             "hide_code",
             "Hide code",
             Self::on_off(o.hide_code),

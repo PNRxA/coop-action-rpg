@@ -306,7 +306,7 @@ pub const HINTS: &[Hint] = &[
         "ip_address",
         WITH_FRIENDS,
         "Your IP address",
-        "Host and guests can see each other's. Settings, Gameplay, Hide my IP address: all goes through the online server then, which is slower.",
+        "Host and guests can see each other's. Tick the box where you host or type the code, and only the online server sees yours. That is slower.",
         false,
     ),
 ];

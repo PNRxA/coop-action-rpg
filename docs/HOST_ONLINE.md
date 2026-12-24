@@ -71,16 +71,25 @@ refusal, and nothing is made.
 ## Screens
 
 All from the kit ([UI.md](UI.md)). Every page and state is a step of the UI tour with made-up data (`front_play_online`,
-`front_explain`, `front_code*`, `front_host_failed`, `map_party_hosting`, `host_*`, `hud_friends_world`, `hud_host_silent`,
+`front_host*`, `front_code*`, `front_connecting_hidden`, `map_party_hosting`, `host_*`, `hud_friends_world`, `hud_host_silent`,
 `settings_friends`, `pause_help_friends`).
 
 **Play menu**: a chooser, with *Host online*, *Join with code* and *Join by server address* under *With friends*. The first two are
 only there if `online_address().offered()`. The form with server and world code is a page of its own. What fails comes back to
 the page one set out from (`fe.way`), with the reason on top, what was typed as it was, and *Play solo instead*.
 
-**Before the first time** of either way a page explains who can see whose internet address, with the choice: directly, or hidden and
-slower. It is asked once (`online.address_explained`); *Hide my IP address* in the settings changes it, from the next time of hosting or joining on (Lilypad
-fixes it for as long as a way stands), and says so.
+**Host online**: a page with *Start hosting* and the box below; the world opens from there.
+
+**Hide my IP address (slower)** is a box on that page, and another one on the page to type a code: two choices, each kept by itself (`online.hide_hosting`,
+`online.hide_joining`), both off at first. So it can be made anew for each game, and hiding as a guest does not change how one hosts. Under it stands who can
+see whose address as it is ticked now. There is no page before the first time and nothing in the settings: the box is where it counts, and says all there is
+to know. Whoever had the older single setting on (`hide_address`) hides in both ways (`prefs::online_section`).
+
+- A game keeps the choice it was begun with (`Trip::hide`, `Hosting::hide`): also for *Join again*, *Reconnect*, *Host again*, *Try again* and more friends than the code was made for.
+- Each hides their own address only: Lilypad does not keep the other side from sending theirs.
+- **With a later Lilypad** a host who hides will cover the guests too, and their games will hear of it before they connect. Two things in `tunnel.rs` stand for
+  that, both `false` with the present version: `HOST_HIDES_ALL` (then the host's page says "Your friends' addresses are hidden too.") and `Joining::host_hides`
+  (then the wait and the page with that code show the box ticked and locked, with "This host hides everyone's IP address."; the guest's own choice stays as it was).
 
 **Join with code**: a wrong length or letter is said without asking anybody. Something with `.`, `:` or `/` is "a server address",
 and a button takes it to the other page. The code is not kept. A password typed for one world is not sent to another one that a code leads to (`password_for`), and what a failed try left in the
@@ -187,7 +196,8 @@ process ends, rather than making the player wait.
 | | |
 | --- | --- |
 | The Lilypad server's address | [below](#the-address-of-the-lilypad-server) |
-| Settings → Gameplay → *Hide my IP address* | Off. Lilypad's "relay only", for hosting and joining. "Slower. Otherwise the friends you play with can see your internet address and the addresses in your home network. Counts from the next time you host or join." It stands in Help too, and is shown with the choice before somebody hosts or joins by code for the first time |
+| *Host online* → *Hide my IP address (slower)* | Off. Lilypad's "relay only" for our world ([above](#screens)) |
+| *Join with code* → *Hide my IP address (slower)* | Off. The same for the way to a friend's world |
 | Settings → Gameplay → *Hide code* | Off. The same as the button in the host's window |
 | Friends at most | 7 at first, up to 31; in the host's window while nobody is in. More than the code was made for means going online again with a new code: the window says so before, and waits a moment after the last press. **Our server counts the seats**, by player key, and says "Ada's world is full." `max_guests` is 4 higher: a friend whose game crashed still has a dead tunnel for some 30 s, and must get back into a full party. The same character joining again closes its older connection, as today |
 | `play.address` | Never a `127.0.0.1` tunnel. The session gets a *target* (own world / address / code) in place of a URL, and every text, log and Reconnect goes by that |
@@ -225,7 +235,7 @@ relayed ones are lost after 30 s, and nobody new gets in; when it is back the ol
 
 | Who | |
 | --- | --- |
-| **Friends in the game** | Host and guest learn each other's internet address and **those of all network connections of the computer** (home network, VPN), however the game travels; the host's go to anybody who has had the code, from the moment they knock. Guests do not learn each other's. *Hide my IP address* keeps back one's own. Name, look, level as in every world |
+| **Friends in the game** | Host and guest learn each other's internet address and **those of all network connections of the computer** (home network, VPN), however the game travels; the host's go to anybody who has had the code, from the moment they knock. Guests do not learn each other's. *Hide my IP address* keeps back one's own, and only that: a host who hides still learns the guests', and a guest who hides still learns the host's. Name, look, level as in every world |
 | **The Lilypad server** | Both internet addresses, the game's name and version, codes, who plays with whom, when and how much. Passing on, it sees no content. But whoever *runs* it could pose as host to the guest and as guest to the host, and then read and change everything, passwords included: the code is all the library checks, and the server knows it. With the host key in our login (above) nobody can stand *in between* any more, for everybody who joins with a player key. They can still *be* the other end: see below |
 | **Whoever answers to a code** | Gets what is said to a server there: name, look, the key for that world, and **a password typed with the code** (`code#password`), in the clear for them. A code says nothing about who that is; whoever runs the Lilypad server can answer to any code themselves, posing as your friend's dedicated server. So the game remembers the key of every server that it joined by a code and that did not name its only world, as a world hosted in the game does (`online.servers`; a hosted world that has moved there counts, whatever its name) and asks before it says anything to another one under the same code. The first time there is nothing to compare: use a password for that world only. (Worlds hosted from inside the game have a new code and key each time and need no password) |
 | **Programs on the host's computer** | Find the own door's port but not its secret, and at the guest door they are nobody's guest: refused at both. A program that can read the game's memory or files can do whatever the host can. One that holds all 8 places of the own door can keep the host from reconnecting |
@@ -241,7 +251,7 @@ relayed ones are lost after 30 s, and nobody new gets in; when it is back the ol
   worlds, limits, seats, removal, web pages, the own door's secret, signatures for another host's key, somebody in between, a server that says it can't give out codes, quick stops.
 - **Unit**: `logic/online.rs`, `logic/online_page.rs`, `tunnel.rs`, `host.rs`, `crates/server/src/guests.rs`.
 - **Smoke** (real clients, `examples/lily_server.rs` on 127.0.0.1): `host-online`, `join-code-fails`, `online-unset` on every push; `remove-guest`,
-  `host-quits`, `relayed`, `lily-away`, `lily-hangs`, `full-party`, `host-retry` (can't be saved, a wrong key put right, more friends) and `code-many-worlds` in the full suite. `scripts/smoke.sh --list` says what each covers. Clients hand on the code by
+  `host-quits`, `relayed`, `hide-address`, `hide-rejoin`, `lily-away`, `lily-hangs`, `full-party`, `host-retry` (can't be saved, a wrong key put right, more friends) and `code-many-worlds` in the full suite. `scripts/smoke.sh --list` says what each covers. Clients hand on the code by
   `--host-code-file=` and `--join-code-file=` ([DEVELOPMENT.md](DEVELOPMENT.md#launch-flags)).
 - **Tour**: every page and state, in all runs of `ui-audit`.
 
