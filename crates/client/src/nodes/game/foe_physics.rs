@@ -757,6 +757,16 @@ impl Lab {
             k.ticks += 1;
             k.flags += u32::from(on != p.ours.on);
             k.way += (to - from).length();
+            if on != p.ours.on && k.flags == 1 {
+                godot_print!(
+                    "[physics] zone={} walk kind={} touches at tick {f}: {:?} {on:?}, ours {:?} {:?}",
+                    self.zone.id,
+                    e.brain().def.key,
+                    to.arr(),
+                    p.ours.body.feet.arr(),
+                    p.ours.on,
+                );
+            }
             if apart <= WALK_OFF {
                 k.worst = k.worst.max(apart);
                 continue;
