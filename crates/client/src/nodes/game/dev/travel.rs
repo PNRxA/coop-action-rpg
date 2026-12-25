@@ -3,7 +3,7 @@
 //! All of them end in `start_travel`, the way exits and waypoints work, so a script's next
 //! command waits for the zone. Rules (places, dive rooms): `logic/dev/places.rs`.
 
-use coop_protocol::{ClientMsg, GameEvent, LodgingItem, LodgingLayout};
+use coop_protocol::{LodgingItem, LodgingLayout};
 
 use godot::obj::WithBaseField;
 
@@ -61,7 +61,7 @@ pub(super) const COMMANDS: &[Command] = &[
     Command::game(
         Spec::new("boss", Section::Travel, "Travels into a boss's arena: the fight starts at once")
             .args(&[req("boss", Kind::Name(Domain::Boss))])
-            .more("A beaten boss gets up again (online: on whoever runs the arena)."),
+            .more("A beaten boss gets up again (online: for everybody)."),
         boss,
     ),
     Command::game(
@@ -71,7 +71,7 @@ pub(super) const COMMANDS: &[Command] = &[
                 opt("rules", Kind::Word(&["auto", "solo", "party"])),
                 opt("modifier", Kind::NameOr(Domain::Modifier, &["none", "featured"])),
             ])
-            .more("Rules: how long plates hold, tether size and window go by the number of players. auto: who is there; solo: as if alone; party: as if two (alone, most locks are then out of reach). They hold while you run the room's enemies.")
+            .more("Rules: how long plates hold, tether size and window go by the number of players. auto: who is there; solo: as if alone; party: as if two (alone, most locks are then out of reach). They hold for that run, as long as you are in it.")
             .examples(&["trial twinlock_vault", "trial tethered_hall party sharp_teeth", "trial featured"]),
         trial,
     ),
@@ -259,28 +259,13 @@ fn go(g: &mut Game, f: impl FnOnce(&mut Game, &mut Session) -> Out) -> Out {
     s.combat.hud.set_status("", None);
     s.trials.close_results();
     s.lodging.close_window();
-    get_up(&mut s);
+    s.gets_up();
     if s.trials.carrying(s.my_id) {
         g.trials_request(&mut s, crate::logic::trials::Act::Drop, 0);
     }
     let out = f(g, &mut s);
     g.session = Some(s);
     out
-}
-
-/// A downed or dead player stands up where they are.
-fn get_up(s: &mut Session) {
-    let fallen = !s.combat.vitals.is_alive() || !s.player.bind().alive();
-    if !fallen {
-        return;
-    }
-    s.combat.vitals.life = crate::logic::coop::Life::Alive;
-    {
-        let mut p = s.player.bind_mut();
-        let hp = p.max_hp;
-        p.revive_in_place(hp);
-    }
-    s.send(ClientMsg::Event(GameEvent::PlayerRespawned));
 }
 
 /// Moves the player within the zone.

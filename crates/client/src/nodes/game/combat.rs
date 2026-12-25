@@ -1415,6 +1415,22 @@ impl Game {
 // What the zone and the others say
 // ---------------------------------------------------------------------------------------------
 
+impl Session {
+    /// Whoever is down gets up where they are, whole: they are taken elsewhere.
+    pub(super) fn gets_up(&mut self) {
+        if self.combat.vitals.is_alive() && self.player.bind().alive() {
+            return;
+        }
+        self.combat.vitals.life = crate::logic::coop::Life::Alive;
+        {
+            let mut p = self.player.bind_mut();
+            let hp = p.max_hp;
+            p.revive_in_place(hp);
+        }
+        self.send(coop_protocol::ClientMsg::Event(GameEvent::PlayerRespawned));
+    }
+}
+
 impl Game {
     /// A blow of ours without a swing (self-test).
     pub(super) fn damage_enemy(&mut self, s: &mut Session, eid: EntityId, damage: i32, knock: V2) {

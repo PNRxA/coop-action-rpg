@@ -88,7 +88,7 @@ sim.states(full) -> Vec<EntityState> ; sim.kept() -> Kept   // snapshot; what th
 ## Looking into it
 
 - Every line a zone logs is at debug, target `zone`, on a server: `RUST_LOG=info,zone=debug`. Alone the game prints them as its own.
-- `--sim-flags` gives a server the test hooks the game takes as flags (`--enemies`, `--respawn`, `--mini`, `--rare`, `--elite-seed`, `--all-elite`, `--world-event`).
+- `--sim-flags` gives a server the test hooks the game takes as flags (`--enemies`, `--respawn`, `--mini`, `--rare`, `--elite-seed`, `--all-elite`, `--world-event`), and `--trip=<zone>:<secs>:<panics>`: that zone panics so often once it has run for so long (`trial-l-*`: the first whose name begins so).
 - `--interp-log` says how evenly the foes come to a screen, `--block-after=SECS:FOR` stops a game's main thread.
 - `scripts/feel.sh dodge|hits|downs` measures how a fight feels at a distance ([below](#how-a-fight-feels-at-a-distance)); `--feel-log` prints what it reads.
 - Smoke stages: who goes in the middle (`gone-fight`, `gone-boss`, `gone-trial`, `world-event-hunt`, `two-zones`, `host-stands`), who comes

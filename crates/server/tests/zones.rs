@@ -601,6 +601,29 @@ fn seqs(p: &Player) -> Vec<u32> {
     p.heard.iter().filter_map(of).collect()
 }
 
+/// Everybody leaves in the middle of a world event, somebody rests, and they come back: it goes on where it
+/// was. (Also in a zone with nothing in it that could be opened.)
+#[tokio::test(flavor = "multi_thread")]
+async fn a_world_event_goes_on_after_a_rest() {
+    for zone in ["echo_pools", FIELD] {
+        let s = Server::start(None, &format!("--world-event=vigil@{zone}:3000:2990")).await;
+        let (mut a, _) = Player::at(&s, "A", zone, [104.0, 368.0]).await;
+        let sent = |a: &Player| {
+            let mut up = a.foes.iter().filter(|(id, e)| **id >= 900 && e.hp > 0);
+            up.next().map(|(id, _)| *id)
+        };
+        a.until("its creatures", 15.0, |a| sent(a).is_some()).await;
+        let one = sent(&a).unwrap();
+        a.kills(one).await;
+        a.enter("hub").await;
+        tokio::time::sleep(Duration::from_millis(300)).await;
+        a.says(GameEvent::WorldRested).await;
+        let now = a.enter(zone).await.event.expect("it runs");
+        assert_eq!(now.progress, 1, "{zone}");
+        s.stop().await;
+    }
+}
+
 /// The same for a trial that has begun and an event under way. The rest of the world hears of the trial, in
 /// the name of somebody in it.
 #[tokio::test(flavor = "multi_thread")]

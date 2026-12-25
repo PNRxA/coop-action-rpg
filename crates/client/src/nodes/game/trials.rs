@@ -490,7 +490,7 @@ impl Game {
         );
     }
 
-    /// We are in a zone, and it may be a trial that everybody abandoned (`stale`). Run ids are never used
+    /// We are in a zone, and it may be a trial that everybody abandoned, or that broke with us in it (`stale`). Run ids are never used
     /// again, so it can't go on: we don't show a lobby with its old gates and foes, we go back to the Trial
     /// Gate. (A lone player whose connection breaks plays the run on, offline; Reconnect is a new session and
     /// gives it up.)
@@ -503,8 +503,15 @@ impl Game {
                 "[trial] abandoned run {}: back to the Trial Gate",
                 room.zone_id()
             );
-            s.toast("That trial run was abandoned. Open a new one at the Trial Gate");
+            s.toast(if s.trials.synced {
+                "This trial can't go on. Open a new one at the Trial Gate"
+            } else {
+                "That trial run was abandoned. Open a new one at the Trial Gate"
+            });
             s.trials.run = None;
+            // (Nobody falls for good in a run that is over.)
+            s.gets_up();
+            Self::zone_is_over(s);
             return self.trials_leave(s);
         }
         if let Some(rules) = s.trials.dev_next_rules.take() {

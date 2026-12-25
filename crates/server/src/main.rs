@@ -175,11 +175,13 @@ async fn main() -> anyhow::Result<()> {
              feature `lilypad` (docs/HOSTING.md)"
         );
     }
+    let control = dev_tools(args.allow_dev);
+    control.trip_by_flags(&args.sim_flags);
     let serving = Serving {
         entrances,
         limits,
         store,
-        control: dev_tools(args.allow_dev),
+        control,
         hooks: sim_flags(&args.sim_flags),
         ..Default::default()
     };

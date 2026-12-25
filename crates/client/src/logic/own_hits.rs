@@ -114,9 +114,9 @@ impl OwnHits {
         (self.wrong, self.downs)
     }
 
-    /// The unanswered hits, oldest first, for whoever settles them now.
+    /// The unanswered hits, oldest first, for whoever settles them now. (Whether the foes they brought down
+    /// stay so is still to be seen: [`Self::settles`].)
     pub fn take(&mut self) -> Vec<Hit> {
-        self.down.clear();
         let mut all = std::mem::take(&mut self.sent);
         all.sort_by_key(|s| s.hit.seq);
         all.into_iter().map(|s| s.hit).collect()
@@ -222,6 +222,10 @@ mod tests {
         assert!(o.fells(FOE, 2, 0.0));
         let seqs: Vec<u32> = o.take().iter().map(|h| h.seq).collect();
         assert_eq!(seqs, [2, 3]);
-        assert!(o.is_empty() && !o.is_down(FOE));
+        assert!(o.is_empty());
+        // It stands after all: up it gets.
+        assert_eq!(o.downed(), [(FOE, 0.0)]);
+        assert_eq!(o.settles(FOE, 1), Some(false));
+        assert!(!o.is_down(FOE));
     }
 }

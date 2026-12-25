@@ -1967,6 +1967,13 @@ impl Game {
         });
     }
 
+    /// Nobody can stay in this zone: a way back to a place in it is called off.
+    pub(super) fn zone_is_over(s: &mut Session) {
+        if (s.zone.fade.as_ref()).is_some_and(|f| f.to == s.zone.zone_id) {
+            s.zone.fade = None;
+        }
+    }
+
     /// The same for "I'm stuck": it earns nothing, and within a zone only the player moves.
     pub(super) fn start_return(&mut self, s: &mut Session, zone: &str, arrival: Arrival) {
         self.start_travel(s, zone, arrival);

@@ -5,7 +5,7 @@
 use std::collections::{HashSet, VecDeque};
 use std::net::SocketAddr;
 use std::sync::{Arc, Mutex};
-use std::time::Instant;
+use std::time::{Duration, Instant};
 
 use coop_protocol::{PlayerId, PublicId, RejectReason, ServerMsg};
 use tracing::info;
@@ -187,7 +187,23 @@ impl Control {
     /// message leads here.
     #[doc(hidden)]
     pub fn trip_zone(&self, zone: &str, trip: Trip) {
-        self.trips.set(zone, trip);
+        self.trips.set(zone, trip, Duration::ZERO);
+    }
+
+    /// The same for a server in a process of its own: `flags` may hold `--trip=<zone>:<secs>:<panics>`. The
+    /// zone (or the first whose name begins so, with a `*`) panics that often once it has run for so long.
+    #[doc(hidden)]
+    pub fn trip_by_flags(&self, flags: &str) {
+        let asked = flags.split_whitespace();
+        for t in asked.filter_map(|f| f.strip_prefix("--trip=")) {
+            let parts: Vec<&str> = t.split(':').collect();
+            if let [zone, secs, panics] = parts[..]
+                && let (Ok(secs), Ok(panics)) = (secs.parse(), panics.parse())
+            {
+                let after = Duration::from_secs(secs);
+                self.trips.set(zone, Trip::Panic(panics), after);
+            }
+        }
     }
 
     pub(crate) fn trips(&self) -> Arc<Trips> {

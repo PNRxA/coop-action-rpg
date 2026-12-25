@@ -95,7 +95,7 @@ impl ZoneSim {
                 Ok(format!("{levers} lever(s) pulled, {gates} gate(s) opened"))
             }
             "event" => self.event_dev(by, args),
-            "trial_rules" => self.trial_dev(args),
+            "trial_rules" => self.trial_dev(by, args),
             "trialtime" => match num(args, 0, 0.0, 3600.0) {
                 Ok(Some(secs)) => self.trial_time(secs),
                 Ok(None) => Err("trialtime: expected seconds".to_owned()),
@@ -247,12 +247,14 @@ impl ZoneSim {
         now.to_owned()
     }
 
-    /// Player `by` has left, or may not use the developer tools any more: the foes don't stand still for them.
+    /// Player `by` has left, or may not use the developer tools any more: the foes don't stand still for them,
+    /// nor does a trial go by their rules.
     pub fn dev_ends(&mut self, by: PlayerId) {
         if self.dev.frozen == Some(by) {
             self.dev.frozen = None;
             self.log("[dev] enemies move again: nobody holds them");
         }
+        self.trial_dev_ends(by);
     }
 
     /// `put <id> <x> <y>`

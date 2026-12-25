@@ -150,7 +150,7 @@ world-event|420||vigil to its goal: 3 clients (late joiners), one restarts mid-e
 world-event-hunt|780||elite hunt to its goal: the quarry roams, 2 clients + 2 late joiners, whoever came first quits mid-hunt and another freezes: the others notice nothing and are paid once
 world-event-left|120||the hunters leave the zone and come back, solo and online: the quarry is where it was left on the event's floor, not on a ledge
 world-event-rush|300||glowfall to its goal: gatherers on 2 clients + a late joiner, points relayed to the zone
-world-event-solo|240||each event kind completed solo (vigil, hunt, glowfall), paid once
+world-event-solo|300||each event kind completed solo (vigil, hunt, glowfall), paid once; the game begun again after a win doesn't have the vigil start over
 net-interest|240||interest management: a far client measures a fighter's motion at 5 Hz (no jumps), sees the zone right after teleporting to the fight, still has it right when the fighter has gone, and a late joiner gets the whole zone
 coop-eight|240||eight real clients fighting in one zone: everyone sees everyone, kills agree, smooth motion, traffic per client
 coop-input|150||real keyboard, mouse and gamepad events on the co-op screens: Party window (P, R3+Y, click), trade by mouse, ping wheel, Up on a player
@@ -212,6 +212,7 @@ trials-lantern-coop|240||Gloam Crossing with two: opened at the gate, joined fro
 trials-plates-coop|240||Twinlock Vault with two: every lock opened with a player on each plate (Kinship), both paid
 trials-linked-coop|240||Tethered Hall with two: tethers of two felled together over four waves (Kinship), both paid
 trials-latejoin|300||a third player joins a running Tethered Hall from the hub's trial board: the run's state on arrival, fights the last waves, paid with the others
+broken-trial|300||the zone of a running trial breaks for good, with two in it, one of them down: both are told and get back to the Trial Gate on their feet, unpaid, no foe is there twice; the next trial breaks another way, and the one after that is played to its end and paid once
 gone-trial|300||Gloam Crossing with three: the bearer's client dies (the lantern drops where it was last seen), then the next one's freezes while carrying, whoever is left takes it, delivers and is paid once
 trials-eight|300||eight players start the Tethered Hall together: tethers of four, all eight see it start and finish
 trials-pilot-lantern|420||Gloam Crossing with two human-like pilots (real keys, real damage, no teamwork): the gloom bites whoever leaves the light, hits on the bearer dim the flame on both clients, no trade prompt mid-run
@@ -475,18 +476,20 @@ same_fight() { # log log
   done
 }
 # Whoever stayed while others went (with --interp-log): the foes were never silent, none was set down
-# somewhere else, none came to itself again without falling first. $2: the foe the fight is about.
-nothing_happened() { # log id
-  local worst
+# somewhere else, none had more health again without falling first. $2: only this foe (else all of them).
+nothing_happened() { # log [id]
+  local worst e="${2:-[0-9]*}"
   worst=$(grep -o "longest silence [0-9.]*" "$1" | grep -o "[0-9.]*$" | sort -n | tail -1)
   echo "   $(basename "$1" .log): longest silence of the foes ${worst:-?} s"
   awk -v w="${worst:-99}" 'BEGIN { exit !(w < 1.5) }' || { echo "the foes stood still"; return 1; }
-  ! grep "\[foes\] e=$2 jumped" "$1" || { echo "e=$2 jumped"; return 1; }
+  ! grep "\[foes\] e=$e jumped" "$1" || { echo "a foe jumped"; return 1; }
   ! grep "\[boss\] reset" "$1" || return 1
-  grep "\[combat-status\]" "$1" | grep -o "scale=[0-9]*\|[[ ]e$2:[0-9]*/[0-9]*" | tr -d '[ ' |
-    awk -F'[:/=]' '/^scale/ { if ($2 != was) low = 0; was = $2; next }
-      { if (low && $2 > low) { print "it went from " low " to " $2; bad = 1 } low = $2 }
-      END { exit bad }'
+  # (Scaled for another number of players it keeps its share of health, to the nearest point.)
+  grep "\[combat-status\]" "$1" | grep -o "[[ ]e$e:[0-9]*/[0-9]*" | tr -d '[ ' |
+    awk -F'[:/]' '{ n++; more = $3 == max[$1] ? $2 > low[$1] : $2 - 1 > (low[$1] + 1) * $3 / (max[$1] + !max[$1])
+        if (low[$1] && more) { print $1 " went from " low[$1] "/" max[$1] " to " $2 "/" $3; bad = 1 }
+        low[$1] = $2; max[$1] = $3 }
+      END { if (!n) print "no foe was seen"; exit bad || !n }'
 }
 wid() { grep -o "welcome: id=[0-9]*" "$1" | head -1 | cut -d= -f2; }
 # The server simulates the zones: what a stage wants of their foes and events ($SIM: the game's own
@@ -1554,7 +1557,7 @@ stage_gone-fight() {
     kills_consistent "$D/$l.log" || fail "kill numbering in $l"
     no_errors "$D/$l.log" || fail "errors in $l"
   done
-  nothing_happened "$D/Delta.log" none || fail "Delta noticed"
+  nothing_happened "$D/Delta.log" || fail "Delta noticed"
 }
 
 stage_two-zones() {
@@ -1573,7 +1576,8 @@ stage_two-zones() {
   wait_log "$D/Charlie.log" "\[party\] Alpha is in hub" || fail "party roster did not follow Alpha"
   for n in Bravo Charlie Delta; do
     l=$(grep -c "\[combat\] kill e=" "$D/$n.log")
-    wait_count "$D/$n.log" "\[combat\] kill e=.*auth=zone" $((l + 2)) || fail "$n's fight came to a stop"
+    # (The worm of the galleries alone takes the two of them 50 s.)
+    wait_count "$D/$n.log" "\[combat\] kill e=.*auth=zone" $((l + 2)) 600 || fail "$n's fight came to a stop"
   done
   for n in "${P[@]}"; do stop_client "$n"; done
   [ "$(grep -c "\[zone\] entered" "$D/Alpha.log")" -eq 2 ] || fail "Alpha did not stay in the hub"
@@ -1584,7 +1588,7 @@ stage_two-zones() {
   # Each saw the fights of its own zone, and no other.
   for n in Bravo/rootwound Charlie/slag_galleries Delta/slag_galleries; do
     grep -oE "\[combat\] kill e=.* auth=zone" "$D/${n%/*}.log" | sort | comm -13 "$D/${n#*/}.kills" - | grep . && fail "${n%/*} saw a kill that was not in ${n#*/}"
-    nothing_happened "$D/${n%/*}.log" none || fail "${n%/*}'s zone faltered"
+    nothing_happened "$D/${n%/*}.log" || fail "${n%/*}'s zone faltered"
   done
   for l in Alpha Bravo Charlie Delta; do
     kills_consistent "$D/$l.log" || fail "kill numbering in $l"
@@ -1887,7 +1891,7 @@ stage_lost-trial() {
   [ "$(grep -c "\[trial\] reward " "$L")" = 1 ] || fail "paid more than once"
   awk '/\[trial\] status Running/ { match($0, /t=[0-9.]+/); t = substr($0, RSTART + 2, RLENGTH - 2) + 0
       if (t < last) { print "its clock went from " last " to " t; bad = 1 } last = t } END { exit bad }' "$L" || fail "the run's clock went back"
-  nothing_happened "$L" none || fail "the run did not simply go on"
+  nothing_happened "$L" || fail "the run did not simply go on"
   no_errors "$L" || fail "errors"
 }
 
@@ -1922,11 +1926,16 @@ stage_left-fight() {
 # What a latecomer sees first is the zone as it stands: the foes with their health, and the shots in the air.
 stage_first-frame() {
   start_server --allow-dev
-  local C=(--connect="$URL" --world=first --zone=rootwound --bot --stay --invulnerable) A B i e hp shots=0 bad=0
+  local C=(--connect="$URL" --world=first --zone=rootwound --bot --stay --invulnerable) A B i shots=0
   gd --quit-after 200000 -- "${C[@]}" --fight --name=Alpha --profile=ff-a --console="waitfor welcome; wait 1; spawn bloomspitter 8" >"$D/a.log" 2>&1 &
   A=$!
   wait_count "$D/a.log" "\[combat\] hit e=" 5 || fail "Alpha fights nobody"
-  for i in 1 2 3 4 5 6 7 8; do
+  # (Somebody has to be down, and somebody hurt.)
+  wait_log "$D/server.log" "\[combat\] kill e=" || fail "Alpha felled nobody"
+  for i in $(seq 16); do
+    # (They all fire at once every few seconds: not at the same moment of that each time.)
+    sleep "0.$((i * 3 % 10))"
+    cp "$D/server.log" "$D/before$i"
     gd --quit-after 200000 -- "${C[@]}" --route= --name=Bravo --profile=ff-b >"$D/b$i.log" 2>&1 &
     B=$!
     wait_log "$D/b$i.log" "\[combat-status\]" || fail "Bravo saw nothing"
@@ -1936,15 +1945,31 @@ stage_first-frame() {
     [ "$i" -ge 3 ] && [ "$shots" -ge 1 ] && break
   done
   stop_client "$A"
-  # Whoever was down for the zone just before Bravo came is not shown alive by a first status line, and none
-  # that Alpha had wounded is whole.
+  # Whoever was down before Bravo came doesn't fall again, nor stand in the first status line, and none that
+  # Alpha had wounded is whole. (Its share of health: there is one player more. Nobody comes back here.)
   for i in "$D"/b*.log; do
-    ! grep -q "\[combat\] kill e=.*auth=zone" <(sed '/zone welcome/q' "$i") || bad=1
-    [ "$(grep -c "\[mini\]\|\[boss\] intro" "$i")" = 0 ] || bad=1
+    [ "$(grep -c "\[mini\]\|\[boss\] intro" "$i")" = 0 ] || fail "$(basename "$i"): a boss woke for Bravo"
+    i="${i##*/b}"; i="${i%.log}"
+    awk -v n="$i" '
+      function of(key) { return match($0, " " key "=[0-9]+") ? substr($0, RSTART + length(key) + 2, RLENGTH - length(key) - 2) : "" }
+      NR == FNR && /\[combat\] kill e=/ { fell[of("e") " " of("n")] = 1; if (!(of("e") in down)) dead++; down[of("e")] = 1; next }
+      NR == FNR && /\[combat\] hit e=/ { match($0, / hp=[0-9]+\/[0-9]+/); split(substr($0, RSTART + 4, RLENGTH - 4), h, "/"); share[of("e")] = h[1] / h[2]; next }
+      NR == FNR { next }
+      /zone welcome: / { in_it = 1; next }
+      in_it && /\[combat\] kill e=/ && (of("e") " " of("n")) in fell { print "b" n ": fell again: " $0; bad = 1 }
+      in_it && /\[combat-status\]/ && !looked {
+        looked = 1; sub(/.*enemies=\[/, ""); sub(/\].*/, ""); m = split($0, foes, " ")
+        for (k = 1; k <= m; k++) {
+          split(foes[k], f, /[:\/]/); e = substr(f[1], 2); hp = f[2]; max = f[3]
+          if (e in down) { if (hp > 0) { print "b" n ": a fallen foe stands: " foes[k]; bad = 1 } }
+          else if (e in share) { hurt++; if (hp - 1 > (share[e] + 0.01) * max) { print "b" n ": a foe is well again: " foes[k] ", was at " share[e]; bad = 1 } }
+        }
+      }
+      END { print "   b" n ": " dead + 0 " fallen and " hurt + 0 " wounded before Bravo came"; exit bad || !looked || !dead }
+    ' "$D/before$i" "$D/b$i.log" || fail "something that had been over happened again for Bravo"
   done
-  [ "$bad" = 0 ] || fail "something that had been over happened again for Bravo"
   echo "   $shots shot(s) in the air as Bravo came in"
-  [ "$shots" -ge 1 ] || fail "no shot was in the air in eight arrivals"
+  [ "$shots" -ge 1 ] || fail "no shot was in the air in so many arrivals"
   no_errors "$D/a.log" || fail "errors in a"
 }
 
@@ -2013,7 +2038,7 @@ stage_host-stands() {
   sleep 3
   grep "\[status\]" "$D/Ada.log" | tail -1 | grep -q "online=true" || fail "the host lost its own world"
   stop_client "$B"; stop_client "$A"
-  nothing_happened "$D/Bryn.log" none || fail "Bryn noticed"
+  nothing_happened "$D/Bryn.log" || fail "Bryn noticed"
   online_logs_ok Ada Bryn
 }
 
@@ -2688,9 +2713,52 @@ stage_gone-trial() {
   sleep 2
   stop_client "$CC"; stop_client "$A" KILL
   [ "$(grep -c "\[trial\] reward " "$D/c.log")" = 1 ] || fail "Charlie was paid more than once"
-  nothing_happened "$D/c.log" none || fail "Charlie noticed"
+  nothing_happened "$D/c.log" || fail "Charlie noticed"
   for l in a b c; do no_errors "$D/$l.log" || fail "errors in $l"; done
   echo "   $(grep -o "the bearer #[0-9]* left: lantern dropped at ([0-9,]*)" "$D/server.log" | tr '\n' ' ')"
+}
+
+# (The server's test hook --trip: the first zone panics often enough to start over, the second so often that
+# nobody simulates it any more.)
+stage_broken-trial() {
+  local Z=trial-l-77-5-0 A B l n T
+  SIM="--trip=$Z:16:4 --trip=trial-p-*:7:5" start_server --allow-dev
+  local C=(--connect="$URL" --world=trbr --zone=$Z --bot --trial-bot)
+  gd --quit-after 40000 -- "${C[@]}" --fight --name=Alpha --invulnerable --hit-mul=20 --trial-open=p,k --profile=tbr-a >"$D/a.log" 2>&1 &
+  A=$!
+  wait_log "$D/a.log" "zone welcome: zone=$Z" 300 || fail "Alpha did not get in"
+  T=$(date +%s%N)
+  gd --quit-after 40000 -- "${C[@]}" --name=Bravo --stay --go="$D/go" --console="waitfor go 60; die" --profile=tbr-b >"$D/b.log" 2>&1 &
+  B=$!
+  wait_log "$D/server.log" "\[trial\] started: Gloam Crossing" 200 || fail "the crossing never started"
+  wait_log "$D/b.log" "zone welcome: zone=$Z" 100 || fail "Bravo did not get in"
+  # Just before it breaks, or Alpha has them on their feet again by then.
+  sleep "$(awk -v ms="$((14600 - ($(date +%s%N) - T) / 1000000))" 'BEGIN { print (ms > 0 ? ms / 1000 : 0) }')"
+  touch "$D/go"
+  wait_log "$D/b.log" "\[combat\] downed" 50 || fail "Bravo is not down"
+  for l in a b; do wait_log "$D/$l.log" "\[trial\] abandoned run $Z: back to the Trial Gate" 200 || fail "$l was not told that the trial is over"; done
+  for l in a b; do wait_log "$D/$l.log" "zone welcome: zone=hub" 50 || fail "$l did not get back"; done
+  wait_log "$D/a.log" "\[trial\] abandoned run trial-p-" 300 || fail "the second trial did not break, or nobody was told"
+  wait_log "$D/a.log" "\[trial\] entered trial-k-" 200 || fail "Alpha could not open another trial"
+  wait_log "$D/a.log" "\[trial\] reward " 900 || fail "the third trial did not come to its end"
+  sleep 3
+  stop_client "$A"; stop_client "$B"
+  [ "$(grep -c "a zone can't be taken up where it was" "$D/server.log")" = 2 ] || fail "the zones did not break as they should"
+  [ "$(grep -c "\[trial\] abandoned run" "$D/a.log")" = 2 ] || fail "Alpha was told more or less than once of each"
+  [ "$(grep -c "\[trial\] abandoned run" "$D/b.log")" = 1 ] || fail "Bravo was told more or less than once"
+  [ "$(grep -c "\[trial\] reward " "$D/a.log")" = 1 ] && ! grep -q "\[trial\] reward " "$D/b.log" || fail "paid for a trial that broke, or twice"
+  grep -q "\[trial\] result trial-k-" "$D/a.log" || fail "paid for another trial than the last"
+  for l in a b; do
+    # The two welcomes to the trial have as many foes, and none is listed twice.
+    n=$(grep -o "zone welcome: zone=$Z .* entities=[0-9]*" "$D/$l.log" | grep -o "[0-9]*$" | sort | uniq -c | awk '{ print $1 }')
+    [ "$n" = 2 ] || fail "$l: not two welcomes with the same foes"
+    ! grep "\[combat-status\]" "$D/$l.log" | awk '{ split("", seen); while (match($0, /[[ ]e[0-9]+:/)) { e = substr($0, RSTART + 1, RLENGTH - 1); if (e in seen) print "twice: " e; seen[e] = 1; $0 = substr($0, RSTART + RLENGTH) } }' | grep . || fail "$l saw a foe twice"
+    no_errors "$D/$l.log" || fail "errors in $l"
+  done
+  # Bravo stands at the gate, and lost nothing.
+  echo "   Bravo went down $(sed '/abandoned run/,$d' "$D/b.log" | grep -c "\[combat\] downed") time(s) before it broke, was revived $(sed '/abandoned run/,$d' "$D/b.log" | grep -c "\[combat\] revived by")"
+  grep "\[combat-status\]" "$D/b.log" | tail -1 | grep -q "life=Alive" || fail "Bravo is still down"
+  ! grep -q "\[combat\] died\|\[rpg\] dropped" "$D/b.log" || fail "Bravo died of a trial that broke"
 }
 
 stage_trials-eight() {
@@ -6231,13 +6299,24 @@ stage_world-event-rush() {
 
 stage_world-event-solo() {
   # Each kind alone (game time runs fast here; the schedule follows the wall clock).
-  gd --quit-after 40000 -- --solo --bot --fight --zone=mossgate_walk --hit-mul=9 --invulnerable --world-event=vigil@mossgate_walk:70:60 --profile=es-v >"$D/sv.log" 2>&1 &
+  local VIGIL
+  VIGIL=(--solo --bot --fight --zone=mossgate_walk --hit-mul=9 --invulnerable "--world-event=vigil@mossgate_walk:$(event_period 120 5):120" --profile=es-v)
+  gd --quit-after 40000 -- "${VIGIL[@]}" >"$D/sv.log" 2>&1 &
   local V=$!
   gd --quit-after 40000 -- --solo --bot --fight --zone=rootwound --hit-mul=20 --invulnerable --world-event=hunt@rootwound:100:90 --profile=es-h >"$D/sh.log" 2>&1 &
   local H=$!
   gd --quit-after 40000 -- --solo --bot --prof-test=gather --prof-bot --zone=ivy_cistern --invulnerable --world-event=rush@ivy_cistern:70:60 --skill-xp=delving:40000,foraging:40000,angling:40000,scrounging:40000 --profile=es-r >"$D/sr.log" 2>&1 &
   local R=$!
-  local ok=0
+  # Won and paid, and the game begun again before the vigil's time is up: it doesn't start over.
+  wait_log "$D/sv.log" "\[event\] reward coins=" 700 || fail "solo vigil: no reward"
+  sleep 1
+  stop_client "$V"
+  gd --quit-after 1200 -- "${VIGIL[@]}" >"$D/sv2.log" 2>&1
+  local SLOT ok=0
+  SLOT=$(grep -o "\[event\] finished slot=[0-9]*" "$D/sv.log" | grep -o "slot=[0-9]*" | head -1)
+  grep -q "\[event\] $SLOT already paid" "$D/sv2.log" || fail "the vigil's time was up before the game began again"
+  ! grep -q "\[event\] runs $SLOT " "$D/sv2.log" || fail "a vigil that was won and paid started over"
+  no_errors "$D/sv2.log" || fail "errors in sv2"
   for _ in $(seq 900); do
     ok=0
     grep -q "why=goal done=true" "$D/sv.log" && ok=$((ok + 1))
@@ -6247,7 +6326,7 @@ stage_world-event-solo() {
     sleep 0.2
   done
   sleep 1
-  kill "$V" "$H" "$R" 2>/dev/null; wait "$V" "$H" "$R" 2>/dev/null
+  kill "$H" "$R" 2>/dev/null; wait "$H" "$R" 2>/dev/null
   ev_ok "$D/sv.log" vigil || fail "solo vigil: $(grep "\[event\] finished" "$D/sv.log" | head -2 | tr '\n' ' ')"
   ev_ok "$D/sh.log" hunt || fail "solo hunt: $(grep "\[event\] finished" "$D/sh.log" | head -2 | tr '\n' ' ')"
   ev_ok "$D/sr.log" rush || fail "solo glowfall: $(grep "\[event\] finished" "$D/sr.log" | head -2 | tr '\n' ' ')"
