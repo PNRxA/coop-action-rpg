@@ -43,8 +43,8 @@ Lighting off there is none.
 
 `atmosphere reload` in the console reads the file anew while playing, `atmosphere off` / `full` / `reduced` compares
 ([DEVTOOLS.md](DEVTOOLS.md)). Strengths of a region are 0 to 1; a test holds them to gentle ones.
-What limits them is the contrast: the mood comes from where nobody plays. The heat of the Cinderworks stands at its limit
-(at 0.56 a Slagworm and crumbling ledges are lost in the glow).
+What limits them is the contrast: the mood comes from where nobody plays. In Cinder Gate and the Slag Galleries the heat
+stands at its limit (at 0.56 a Slagworm and crumbling ledges are lost in the glow); the rest of the Cinderworks takes more.
 Numbers don't see everything: look at the pictures as well, for dark holes round things in bright air above all.
 
 Lamps are `[x, y, "hang" | "stand"]` in cells: `hang` from what is above the cell, `stand` on what is below. They
