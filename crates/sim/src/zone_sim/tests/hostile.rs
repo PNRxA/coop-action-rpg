@@ -1,10 +1,11 @@
 use super::stage::*;
 use crate::enemy_ai::defs::mix;
 use crate::math::V2;
-use crate::zone_sim::{From, Kept, Out};
+use crate::trials::{RunId, TrialKind};
+use crate::zone_sim::{From, Hooks, Kept, Out, ScheduleCfg};
 use coop_protocol::{
-    AnimState, EnemyAi, EntityId, EntityState, GameEvent, Hit, HitStatus, Limn, PlayerId,
-    PlayerState, Shooter, Visitor,
+    AnimState, EnemyAi, EntityId, EntityState, EventSnap, GameEvent, Hit, HitStatus, Limn,
+    PlayerId, PlayerState, Shooter, TrialSnap, Visitor,
 };
 
 /// Numbers nobody honest sends, and some they do.
@@ -124,12 +125,12 @@ impl Dice {
             },
             9 => self.pick(&[0, 1, 2]).into_event(seq),
             10 => GameEvent::TrialAct {
-                act: self.b(),
+                act: self.b() % 7,
                 arg: self.u(),
                 pos: self.v(),
             },
             11 => GameEvent::WorldEventPoints {
-                slot: u64::from(self.u()),
+                slot: u64::from(self.pick(&[0, seq])),
                 amount: self.n() as u16,
             },
             12 => GameEvent::HazardTriggered {
@@ -143,6 +144,12 @@ impl Dice {
                     "phase",
                     "kill",
                     "freeze",
+                    "event vigil start",
+                    "event hunt start rootwound",
+                    "event vigil advance",
+                    "event vigil end",
+                    "trialtime",
+                    "trial_rules",
                     "\u{202e}",
                     "",
                 ];
@@ -174,12 +181,17 @@ impl IntoEvent for i32 {
 
 #[test]
 fn nothing_anybody_says_does_harm() {
-    for (n, zone) in ["rootwound", "sough_arena", "false_harbour"]
-        .iter()
-        .enumerate()
-    {
+    let trials = TrialKind::ALL.map(|k| RunId::new(k, 7, 30, 0).zone_id());
+    let levels = ["rootwound", "sough_arena", "false_harbour", "mossgate_walk"];
+    let levels = levels.map(str::to_owned);
+    for (n, zone) in levels.into_iter().chain(trials).enumerate() {
         let mut d = Dice(n as u32);
-        let mut s = Stage::of(setup(zone, From::Fresh, &Default::default()));
+        let kind = if n == 0 { "vigil" } else { "rush" };
+        let hooks = Hooks {
+            event: ScheduleCfg::from_flag(&format!("{kind}@{zone}:600")),
+            ..Default::default()
+        };
+        let mut s = Stage::of(setup(&zone, From::Fresh, &hooks));
         for i in 0..6000 {
             let id = PlayerId(d.pick(&[1, 2, 3, 4, u32::MAX]));
             match d.n() % 8 {
@@ -321,6 +333,30 @@ fn a_senseless_snapshot_makes_a_zone_all_the_same() {
             entities,
             props: [("rootwound/gate0".to_owned(), d.b())].into(),
             seed: 0,
+            event: Some(EventSnap {
+                slot: u64::from(d.u()),
+                kind: d.b() % 5,
+                progress: d.n() as u16,
+                goal: d.pick(&[0, 5, u16::MAX]),
+                participants: d.n() as u16,
+                done: d.b() > 200,
+            }),
+        };
+        let trial = TrialSnap {
+            kind: d.b() % 4,
+            phase: d.b() % 6,
+            secs: d.f(),
+            falls: d.b().into(),
+            party: d.b(),
+            carrier: Some(PlayerId(d.u())),
+            item: d.v(),
+            meter: d.b(),
+            open: d.n(),
+            timers: vec![d.n() as u16; d.n() as usize % 300],
+            stage: d.b(),
+            size: d.b(),
+            stage_at: d.f(),
+            misses: d.b().into(),
         };
         let from = if i % 2 == 0 {
             From::Memory {
@@ -330,14 +366,22 @@ fn a_senseless_snapshot_makes_a_zone_all_the_same() {
         } else {
             From::Going {
                 kept: &kept,
-                trial: None,
+                trial: Some(&trial),
                 event: None,
                 scale: d.b(),
             }
         };
         let hooks = Default::default();
-        let zone = ["rootwound", "sough_arena", "great_balance", "false_harbour"];
-        let mut s = Stage::of(setup(zone[i as usize / 2 % 4], from, &hooks));
+        let kind = TrialKind::ALL[i as usize / 10 % 3];
+        let run = RunId::new(kind, 7, 30, 0).zone_id();
+        let zone = [
+            "rootwound",
+            "sough_arena",
+            "great_balance",
+            "false_harbour",
+            &run,
+        ];
+        let mut s = Stage::of(setup(zone[i as usize / 2 % 5], from, &hooks));
         s.enters(1, V2::new(100.0, 100.0));
         s.plays(1.0);
     }

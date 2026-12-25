@@ -228,6 +228,39 @@ fn a_zone_made_again_goes_on_in_the_middle() {
     assert!(on.foe(boss).brain.fight_active());
 }
 
+/// Everybody leaves while an event runs: who comes back in time finds it where it was.
+#[test]
+fn a_world_event_waits_for_who_comes_back() {
+    let hooks = crate::zone_sim::Hooks {
+        event: crate::zone_sim::ScheduleCfg::from_flag("vigil@rootwound:600"),
+        ..plain()
+    };
+    let mut s = Stage::of(setup("rootwound", From::Fresh, &hooks));
+    s.enters(1, CORNER);
+    s.plays(10.0);
+    let up = |s: &Stage| -> Vec<u32> {
+        let pool = s.z.foes.range(EntityId(900)..EntityId(912));
+        pool.filter(|(_, f)| f.alive())
+            .map(|(id, _)| id.0)
+            .collect()
+    };
+    let one = up(&s)[0];
+    s.kills(1, one);
+    s.plays(0.1);
+    let (was, there) = (s.z.event().unwrap(), up(&s));
+    assert!(was.progress == 1 && !there.is_empty());
+    assert_eq!(s.kept().event, Some(was));
+    let mut l = s.later(5.0);
+    assert_eq!((l.z.event(), up(&l)), (Some(was), there));
+    l.enters(1, CORNER);
+    l.plays(1.0);
+    assert_eq!(l.z.event(), Some(was));
+    // Its time is up by then.
+    s.z.clock.unix = 599;
+    let l = s.later(300.0);
+    assert!(l.z.event().is_none());
+}
+
 #[test]
 fn whoever_takes_it_up_again_rolls_other_dice_after_a_rest() {
     let mut s = Stage::fresh("rootwound");

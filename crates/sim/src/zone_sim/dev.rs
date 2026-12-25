@@ -93,12 +93,22 @@ impl ZoneSim {
                 Ok(format!("{levers} lever(s) pulled, {gates} gate(s) opened"))
             }
             "event" => self.event_dev(by, args),
+            "trial_rules" => self.trial_dev(args),
+            "trialtime" => match num(args, 0, 0.0, 3600.0) {
+                Ok(Some(secs)) => self.trial_time(secs),
+                Ok(None) => Err("trialtime: expected seconds".to_owned()),
+                Err(e) => Err(e),
+            },
             _ => Err(format!(
                 "{}: the zone knows no such command",
                 name.escape_debug()
             )),
         };
-        self.out.push(Out::Tell(by, said.unwrap_or_else(|e| e)));
+        let said = said.unwrap_or_else(|e| e);
+        // (Nothing to say: heard before.)
+        if !said.is_empty() {
+            self.out.push(Out::Tell(by, said));
+        }
     }
 
     /// Where whoever gave a command stands.

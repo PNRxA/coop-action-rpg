@@ -1,7 +1,7 @@
 //! What stands in the zone to begin with, and what comes back: its foes, elites, mini-bosses and rare
 //! ones; and foes' life by the number of players.
 
-use super::foes::{SpawnInfo, is_events};
+use super::foes::SpawnInfo;
 use super::{Foe, ZoneSim};
 use crate::balance::zone_level;
 use crate::coop::scaled_max_hp;
@@ -10,6 +10,7 @@ use crate::enemy_ai::defs::{elite_roll, online_elite_seed};
 use crate::enemy_ai::{Archetype, Elite, EnemyDef, Rules, catalog, champion, enemy_def, kind_id};
 use crate::math::V2;
 use crate::minis::{MINI_ID, Spot, place_near, rare_roll, rare_seed, recast};
+use crate::world_events::is_pool;
 use coop_protocol::{EntityId, GameEvent, is_run_zone};
 
 /// Below this level a zone has rare foes only for players past the opening quests, which count kills
@@ -323,7 +324,7 @@ impl ZoneSim {
         self.foes.remove(&EntityId(MINI_ID));
         self.spawn_all();
         // World events have a pool of their own; one under way keeps its foes.
-        let mut pool = self.foes.iter().filter(|(id, _)| is_events(**id));
+        let mut pool = self.foes.iter().filter(|(id, _)| is_pool(**id));
         if pool.all(|(_, f)| !f.alive()) {
             let goes_on = self.event();
             self.event_new(goes_on.as_ref());

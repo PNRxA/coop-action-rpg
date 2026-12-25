@@ -201,6 +201,8 @@ mod tests {
             stands(&mut z, 2, inside);
             super::super::scene::falls(&mut z, 2);
             stands(&mut z, 3, V2::new(300.0, 100.0));
+            leaves(&mut z, 4);
+            enters(&mut z, 4, Default::default());
             stands(&mut z, 4, V2::new(f32::NAN, f32::NAN));
             for _ in 0..(16.0 / DT) as u32 {
                 z.dusk_tick(DT);

@@ -104,6 +104,8 @@ pub struct Kept {
     pub entities: Vec<EntityState>,
     pub props: BTreeMap<String, u8>,
     pub seed: u64,
+    /// The world event that ran in it. (Dropped when its time is up by then.)
+    pub event: Option<EventSnap>,
 }
 
 /// What a zone starts from.
@@ -210,9 +212,7 @@ pub struct ZoneSim {
     rests: u32,
     dev: dev::Dev,
     dark: dusk::Dark,
-    #[allow(dead_code)] // (Read by the trial's part.)
     trial: Option<trial::Trial>,
-    #[allow(dead_code)] // (Read by the event's part.)
     event: event::Events,
 }
 
@@ -223,10 +223,10 @@ impl ZoneSim {
         let dusk = s.dusk.min(DARKEST);
         let (kept, trial, event) = match s.from {
             From::Fresh => (None, None, None),
-            From::Memory { kept, .. } => (Some(kept), None, None),
+            From::Memory { kept, .. } => (Some(kept), None, kept.event.as_ref()),
             From::Going {
                 kept, trial, event, ..
-            } => (Some(kept), trial, event),
+            } => (Some(kept), trial, event.or(kept.event.as_ref())),
         };
         let seed = kept.map_or(s.seed, |k| k.seed);
         let room = RoomId::parse(&zone.id).map(|r| r.scaling());

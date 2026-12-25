@@ -455,6 +455,18 @@ impl ZoneSim {
         Ok(format!("the rules {what}"))
     }
 
+    /// Developer tools: the running trial's clock reads `to` (seconds).
+    pub(super) fn trial_time(&mut self, to: f32) -> Result<String, String> {
+        let run = self.trial.as_mut().map(|t| &mut t.run);
+        let run = run
+            .filter(|r| r.phase == Phase::Running)
+            .ok_or("trialtime: no trial is running")?;
+        // (The next wave is due at a run time: it keeps its distance.)
+        run.stage_at += to - run.secs;
+        run.secs = to;
+        Ok(format!("the trial's clock reads {}", tr::clock(to)))
+    }
+
     /// How the trial stands. (`None` too for one that was given up.)
     pub fn trial(&self) -> Option<TrialSnap> {
         let t = self.trial.as_ref().filter(|_| !self.stale)?;

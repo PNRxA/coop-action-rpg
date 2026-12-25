@@ -1,7 +1,7 @@
 //! How the zone stands, for snapshots and for later; and taking it up from there.
 
 use super::dev::{is_dev, room_for_one};
-use super::foes::{SpawnInfo, is_events};
+use super::foes::SpawnInfo;
 use super::people::place;
 use super::{Foe, Kept, ZoneSim};
 use crate::balance::zone_level;
@@ -12,6 +12,7 @@ use crate::enemy_ai::{Elite, catalog};
 use crate::math::V2;
 use crate::minis::starts_over;
 use crate::status::StatusSet;
+use crate::world_events::is_pool;
 use coop_protocol::{EntityId, EntityState};
 
 /// The longest a timer of a foe that was put down can be (s).
@@ -101,6 +102,7 @@ impl ZoneSim {
             entities: self.states(true),
             props: self.props.clone(),
             seed: self.seed_from_here(),
+            event: self.event(),
         }
     }
 
@@ -167,7 +169,7 @@ impl ZoneSim {
             let mut left = None;
             // An event's creature has no home: what it was built with is any spawner's place, a ledge
             // nobody can climb perhaps. It is where it was left.
-            if is_events(s.id) && f.alive() {
+            if is_pool(s.id) && f.alive() {
                 f.stand_at(V2::from_arr(s.pos));
                 left = Some(f.feet());
             }

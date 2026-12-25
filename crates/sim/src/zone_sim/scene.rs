@@ -1,85 +1,25 @@
 //! For tests: a zone with people in it, set up, played on and made again.
 
-use super::{Clock, From, Hooks, Out, Person, Setup, ZoneSim};
+use super::{Clock, From, Hooks, Out, Setup, ZoneSim};
 use crate::content::Content;
-use crate::enemy_ai::{Rules, kind_id};
 use crate::math::V2;
-use crate::terrain::Terrain;
 use crate::world_events::ScheduleCfg;
 use coop_protocol::{AnimState, EntityId, GameEvent, PlayerId, PlayerState, TrialSnap, Visitor};
 
 pub const DT: f32 = 1.0 / 60.0;
 
-/// A zone put down from `s`. (`From` gives foes what their states say, as far as these tests need it.)
-fn make(s: Setup) -> ZoneSim {
-    let content = Content::built_in();
-    let zone = content.zone(s.zone).expect(s.zone);
-    let (kept, trial, event) = match s.from {
-        From::Fresh => (None, None, None),
-        From::Memory { kept, .. } => (Some(kept), None, None),
-        From::Going {
-            kept, trial, event, ..
-        } => (Some(kept), trial, event),
-    };
-    let mut z = ZoneSim {
-        terrain: Terrain::new(&zone),
-        content,
-        hooks: s.hooks.clone(),
-        dusk: s.dusk,
-        seed: s.seed,
-        clock: s.clock,
-        rules: Rules::of_dusk(s.dusk),
-        people: Default::default(),
-        foes: Default::default(),
-        props: kept.map(|k| k.props.clone()).unwrap_or_default(),
-        scale: 0,
-        urgent: false,
-        stale: false,
-        out: Vec::new(),
-        hits: Default::default(),
-        shots: Default::default(),
-        gates: Default::default(),
-        spots: Default::default(),
-        rests: Default::default(),
-        dark: Default::default(),
-        trial: None,
-        event: Default::default(),
-        zone: zone.clone(),
-    };
-    for (i, (spawn, home)) in (0..).zip(zone.enemy_spawners()) {
-        let info = super::foes::SpawnInfo {
-            level: 10,
-            summon_only: spawn.summon,
-            ..Default::default()
-        };
-        let kind = kind_id(&spawn.kind).expect("a known kind");
-        z.foe_add(EntityId(i), kind, home, info, (0.0, 1e6));
+/// (Without rare foes and with the same elites every time.)
+fn hooks(event: Option<ScheduleCfg>) -> Hooks {
+    Hooks {
+        event,
+        elite_seed: Some(0),
+        no_rares: true,
+        ..Default::default()
     }
-    z.event_new(event);
-    for st in kept.iter().flat_map(|k| &k.entities) {
-        let f = z.foes.get_mut(&st.id).expect("the same foes");
-        f.stand_at(V2::from_arr(st.pos));
-        f.brain.elite = crate::enemy_ai::Elite::from_u8(st.elite);
-        (f.brain.hp, f.brain.max_hp) = (st.hp, st.max_hp);
-    }
-    z.trial_new(trial);
-    z
 }
 
-fn kept(z: &ZoneSim) -> super::Kept {
-    let state = |(id, f): (&EntityId, &super::Foe)| coop_protocol::EntityState {
-        id: *id,
-        pos: f.feet().arr(),
-        hp: f.brain.hp,
-        max_hp: f.brain.max_hp,
-        elite: f.brain.elite as u8,
-        ..Default::default()
-    };
-    super::Kept {
-        entities: z.foes.iter().map(state).collect(),
-        props: z.props.clone(),
-        seed: z.seed,
-    }
+fn make(s: Setup) -> ZoneSim {
+    ZoneSim::new(&Content::built_in(), s).expect(s.zone)
 }
 
 /// A zone nobody has been in.
@@ -90,10 +30,7 @@ pub fn fresh(zone: &str, dusk: u8, unix: u64, event: Option<ScheduleCfg>) -> Zon
         seed: 1,
         from: From::Fresh,
         clock: Clock { cycle: 0.0, unix },
-        hooks: &Hooks {
-            event,
-            ..Default::default()
-        },
+        hooks: &hooks(event),
         first: Visitor::default(),
     })
 }
@@ -114,7 +51,7 @@ pub fn going_with(
         dusk: z.dusk,
         seed: z.seed,
         from: From::Going {
-            kept: &kept(z),
+            kept: &z.kept(),
             trial,
             event,
             scale: z.scale,
@@ -132,7 +69,7 @@ pub fn left(z: &ZoneSim) -> ZoneSim {
         dusk: z.dusk,
         seed: z.seed,
         from: From::Memory {
-            kept: &kept(z),
+            kept: &z.kept(),
             empty_secs: 60.0,
         },
         clock: z.clock,
@@ -142,18 +79,11 @@ pub fn left(z: &ZoneSim) -> ZoneSim {
 }
 
 pub fn enters(z: &mut ZoneSim, id: u32, visitor: Visitor) {
-    let p = Person {
-        visitor,
-        ..Default::default()
-    };
-    z.people.insert(PlayerId(id), p);
-    z.trial_enters(PlayerId(id));
-    z.event_enters(PlayerId(id));
+    z.enters(PlayerId(id), visitor);
 }
 
 pub fn leaves(z: &mut ZoneSim, id: u32) {
-    let was = z.people.remove(&PlayerId(id)).expect("somebody here");
-    z.trial_leaves(PlayerId(id), was.st.map(|_| was.feet));
+    z.leaves(PlayerId(id));
 }
 
 pub fn stands(z: &mut ZoneSim, id: u32, at: V2) {
@@ -175,7 +105,7 @@ pub fn falls(z: &mut ZoneSim, id: u32) {
         ..was
     };
     z.state(PlayerId(id), &st);
-    z.trial_hears(PlayerId(id), &GameEvent::PlayerDowned { bleed_out: 30.0 });
+    z.hears(PlayerId(id), &GameEvent::PlayerDowned { bleed_out: 30.0 });
 }
 
 /// Everybody of `ids` comes in and stands at the zone's start.

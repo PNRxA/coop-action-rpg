@@ -16,7 +16,7 @@ use crate::lure::Decoy;
 use crate::math::V2;
 use crate::status::StatusSet;
 use crate::terrain::Terrain;
-use crate::world_events::{POOL_BASE, POOL_SIZE};
+use crate::world_events::is_pool;
 use crate::zone::{EnemySpawn, TILE, ZoneDef};
 use coop_protocol::{EntityId, GameEvent, PlayerId};
 
@@ -66,12 +66,7 @@ fn helper_harm(zone: &ZoneDef) -> i32 {
 /// Not one of the zone's own: a world event's creature, or one the developer tools put there. No boss and
 /// no summoner calls them.
 pub(super) fn is_guest(id: EntityId) -> bool {
-    is_events(id) || is_dev(id)
-}
-
-/// A world event's creature.
-pub(super) fn is_events(id: EntityId) -> bool {
-    (POOL_BASE..POOL_BASE + POOL_SIZE).contains(&id.0)
+    is_pool(id) || is_dev(id)
 }
 
 pub struct Foe {

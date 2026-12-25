@@ -39,7 +39,7 @@ sim.states(full) -> Vec<EntityState> ; sim.kept() -> Kept   // snapshot; what th
 - Randomness is seeded (zone seed, spawner, life), so a run can be repeated from its inputs. That is what the unit tests do.
 - What it says comes from `PlayerId::ZONE`. Everybody hears it, whoever caused it.
 - **Hits**: `GameEvent::Hit` carries what only the attacker knows: damage, knockback, how long the foe is held (hit-stop), where a
-  shooter stood, status, limning. Applied once for each (attacker, seq), at the next tick, answered by `HitResolved` to all.
+  shooter stood, status, limning. Applied once for each (attacker, seq), as soon as it is heard, answered by `HitResolved` to all.
 - **Its view of players**: `PlayerState` at 20 Hz with new flags (in the air, spared by a duel, wisp that lures), `GameEvent::Lure`
   when a decoy stands, downed and revived events. Alone: every tick.
 - **Terrain**: tiles are looked up by cell, so a foe costs the same in a large zone. `body::slide` has to give what the
