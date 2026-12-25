@@ -15,13 +15,15 @@ window. The duel's page has its rules, as they were last time, and *Ask for a du
 | Rounds | one, or best of 3 |
 | Even footing | on: gear, levels, crits, skill trees, named gear and assist options don't count, everybody has the plain moves (no double jump, no wall jump). Off: gear counts, softly |
 
-The other one gets a card at the right edge that names the rules: accept with Jump, no with Dash, or click, for 20 s (longer with
-*Messages stay* and *Time to react*). Like a trade's it takes keys only once they stand still, and waits while they are busy.
+The other one gets a card at the right edge that names the rules: hold Jump to accept, Dash for no, or click, for 20 s (longer with
+*Messages stay* and *Time to react*). Like a trade's ([COOP.md](COOP.md#trading)) it is
+answered by a hold that began standing still, never by jumping or dashing about, and waits while they are busy.
 After a no the same player has to wait for a minute before another card comes up. Asking each other is a yes; the rules are then those of whoever came into the world first. Settings -> Gameplay ->
 *Requests from players* turns duels, trades or both off: whoever asks reads "Ada doesn't take duels just now", and no card comes up.
 
 **The fight.** Two lantern posts and a line of chalk mark the ring: up to nine tiles to each side of the two, ending at walls and
-three tiles before a drop or a way out. Both go to their places (after 8 s it begins wherever they stand), 3, 2, 1, and a bell.
+three tiles before a drop or a way out. Both go to their places (after 8 s it begins wherever they stand), 3, 2, 1, Go, large over the middle of the ring
+for everybody who sees it, and a bell.
 The strip at the top shows both lights and the rounds won, as pale lilac bars with notches, or twelve flames in a duel to hits: a
 look of its own, so nobody takes it for health. (With a larger UI it stands between the player frame and
 the party list, the lights under the names.) The nameplates and the player frame show the light in place of health too, for

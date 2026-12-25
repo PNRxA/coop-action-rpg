@@ -37,7 +37,7 @@ use crate::logic::plausible;
 use crate::logic::trade::settle::{News, Settling, Settlings};
 use crate::logic::trade::{self, Out, Peer, Phase, Trade};
 use crate::logic::{custody, identity};
-use crate::nodes::{audio, hands, notices, prefs, speech};
+use crate::nodes::{audio, notices, prefs, speech};
 
 /// An unanswered invitation lapses after this long, longer with Settings -> Access -> Messages stay
 /// or Time to react ([`patience`]).
@@ -83,8 +83,6 @@ fn patience(phase: Phase, stay: f32, react: f32) -> f32 {
 /// The window waits this long for the server (which gives up on a trade after 30 s). The
 /// outcome is told whenever it comes.
 const SETTLE_SECS: f32 = 40.0;
-/// Standing still this long before an invitation takes keys.
-const ARM_SECS: f32 = 0.35;
 /// An open trade ends when the two are further apart than this (somebody was knocked away or
 /// fell).
 const FAR: f32 = trade::RANGE * 2.0;
@@ -94,8 +92,6 @@ const LOOK_SECS: f32 = 1.0;
 const COINS_EVERY: f32 = 0.3;
 /// What they offer is read aloud once it has stood this long (their coins run in small steps).
 const SETTLED_SECS: f32 = 0.8;
-/// Slower than this counts as standing (somebody may run on after a tap).
-const STILL_SPEED: f32 = 5.0;
 
 pub(super) struct TradeUi {
     pub(super) layer: Gd<CanvasLayer>,
@@ -116,10 +112,8 @@ pub(super) struct TradeUi {
     pub(super) mouse: Option<Vector2>,
     /// The invitation waits: we are in a menu, a fight...
     pub(super) hidden: bool,
-    /// The invitation takes keys (we stand still).
-    pub(super) armed: bool,
-    /// How long we have stood still.
-    still: f32,
+    /// The keys that answer it.
+    pub(super) keys: super::answer::CardKeys,
     hold: trade::CoinHold,
     /// One step of the coins (each press on their row changes it).
     pub(super) coin_step: u32,
@@ -172,8 +166,7 @@ impl TradeUi {
             msg: None,
             mouse: None,
             hidden: false,
-            armed: false,
-            still: 0.0,
+            keys: Default::default(),
             hold: Default::default(),
             coin_step: 10,
             card_said: String::new(),
@@ -213,15 +206,10 @@ impl TradeUi {
         self.trade.as_ref().map(|t| t.phase)
     }
 
-    /// The window is up, or an invitation we stand still for (not while just waiting for an
-    /// answer to our request, nor while the invitation leaves us be).
+    /// The window is up (not while just waiting for an answer to our request; an invitation leaves
+    /// the keys to play, `logic/answer.rs`).
     pub fn captures_input(&self) -> bool {
-        !self.test
-            && match self.phase() {
-                Some(Phase::Open | Phase::Settling) => true,
-                Some(Phase::Invited) => self.armed && !self.hidden,
-                _ => false,
-            }
+        !self.test && matches!(self.phase(), Some(Phase::Open | Phase::Settling))
     }
 
     /// The window waits for the server's word.
@@ -268,8 +256,7 @@ impl TradeUi {
         self.coins = 0;
         self.msg = None;
         self.hidden = false;
-        self.armed = false;
-        self.still = 0.0;
+        self.keys.reset();
         self.hold = Default::default();
         self.coin_step = 10;
         self.card_said.clear();
@@ -1185,22 +1172,11 @@ impl Game {
         s.toast(format!("Trade cancelled: {why}"));
     }
 
-    /// Keys while the window or an invitation has them.
+    /// Keys while the window has them.
     pub(super) fn trade_keys(&mut self, s: &mut Session) {
         let ok = just("ui_accept");
-        match s.coop.trade.phase() {
-            Some(Phase::Invited) => {
-                // (One button may do two of these things; the one that confirms menus says yes.)
-                // (Dash is also a direction of the menus on half a gamepad: here nothing moves.)
-                if (hands::back() || hands::just_pressed("dash")) && !ok {
-                    self.trade_answer(s, false);
-                } else if hands::just_pressed("jump") || ok {
-                    self.trade_answer(s, true);
-                }
-                return;
-            }
-            Some(Phase::Open | Phase::Settling) => {}
-            _ => return,
+        if !s.coop.trade.captures_input() {
+            return;
         }
         // (Dash is no way out of the window: it is Shift and RB, easily pressed in passing.)
         if (just("menu") || just("ui_cancel")) && !ok {
@@ -1314,35 +1290,19 @@ impl Game {
         }
     }
 
-    /// An invitation waits while we are busy, and takes keys only once we stand still with
-    /// nothing pressed (it came in mid-jump, and Jump is the yes).
+    /// An invitation waits while we are busy, and never holds us up: a tap of its keys is a jump
+    /// or a dash as ever.
     fn trade_invited(&mut self, s: &mut Session, dt: f32) {
         let hidden = self.trade_busy(s).is_some();
-        let i = Input::singleton();
-        let pressed = [
-            "move_left",
-            "move_right",
-            "move_up",
-            "move_down",
-            "jump",
-            "attack",
-            "dash",
-        ]
-        .iter()
-        .any(|a| i.is_action_pressed(*a));
-        // (The left mouse button and the right stick are no actions: the weapon is up.)
-        let pressed = pressed || s.ranged.aiming() || s.magic.aiming();
         let ui = &mut s.coop.trade;
-        let moves = s.player.bind().velocity().x.abs() > STILL_SPEED;
-        if hidden || pressed || moves || !s.player.bind().on_floor() {
-            ui.still = 0.0;
-        } else {
-            ui.still += dt;
-        }
-        let armed = ui.still >= ARM_SECS;
-        if hidden != ui.hidden || armed != ui.armed {
-            (ui.hidden, ui.armed) = (hidden, armed);
-            ui.dirty = true;
+        ui.dirty |= std::mem::replace(&mut ui.hidden, hidden) != hidden;
+        let mut keys = std::mem::take(&mut ui.keys);
+        let (answer, anew) = keys.tick(s, !hidden && !self.opts.bot, dt);
+        let ui = &mut s.coop.trade;
+        ui.keys = keys;
+        ui.dirty |= anew;
+        if let Some(yes) = answer {
+            self.trade_answer(s, yes);
         }
     }
 

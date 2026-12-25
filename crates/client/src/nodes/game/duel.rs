@@ -40,6 +40,8 @@ const FOE_NEAR: f32 = 320.0;
 const TAIL_SECS: f32 = 3.0;
 /// Watchers this near the ring see its strip on the HUD.
 const WATCH_RANGE: f32 = 420.0;
+/// The countdown's foot is this far above the floor of the ring: names, titles and the light end below.
+const OVER_HEADS: f32 = 84.0;
 /// At their place: this near it (px).
 const AT_PLACE: f32 = 14.0;
 
@@ -63,10 +65,10 @@ pub(super) struct DuelUi {
     pub(super) with: String,
     pub(super) card: Option<Gd<Control>>,
     pub(super) card_said: String,
-    /// The card waits: we are in a menu, a fight... / it takes keys (we stand still).
+    /// The card waits: we are in a menu, a fight...
     pub(super) hidden: bool,
-    pub(super) armed: bool,
-    pub(super) still: f32,
+    /// The keys that answer it.
+    pub(super) keys: super::answer::CardKeys,
     pub(super) dirty: bool,
     pub(super) menu: Option<super::duel_ui::Menu>,
     /// The rules chosen last.
@@ -102,8 +104,7 @@ impl DuelUi {
             card: None,
             card_said: String::new(),
             hidden: false,
-            armed: false,
-            still: 0.0,
+            keys: Default::default(),
             dirty: false,
             menu: None,
             rules: duel::default_rules(),
@@ -140,7 +141,6 @@ impl DuelUi {
 
     pub(super) fn captures_input(&self) -> bool {
         self.menu.is_some()
-            || !self.test.on() && self.asking.invited().is_some() && self.armed && !self.hidden
     }
 
     /// `who` fights a duel with somebody here.
@@ -158,7 +158,8 @@ impl DuelUi {
             c.queue_free();
         }
         self.card_said.clear();
-        (self.armed, self.hidden, self.still) = (false, false, 0.0);
+        self.hidden = false;
+        self.keys.reset();
     }
 
     pub(super) fn close_menu(&mut self) {
@@ -634,7 +635,10 @@ impl Game {
 
     /// The card can't be on screen now.
     pub(super) fn duel_busy(&self, s: &Session) -> bool {
-        self.trade_busy(s).is_some() || s.coop.duel.menu.is_some()
+        self.trade_busy(s).is_some()
+            || s.coop.duel.menu.is_some()
+            // (One card at a time: one hold must not answer two.)
+            || s.coop.trade.phase() == Some(crate::logic::trade::Phase::Invited)
     }
 
     // -----------------------------------------------------------------------------------------
@@ -1398,7 +1402,7 @@ impl Game {
                 .min_by(f32::total_cmp)
                 .unwrap_or(r.y)
         };
-        for (_, d) in ui.board.all() {
+        for (who, d) in ui.board.all() {
             let r = d.ring;
             if !ring::sane(&r) {
                 continue;
@@ -1419,6 +1423,20 @@ impl Game {
             }
             out.push(put("duel_post", r.x0 + 8.0, false, None));
             out.push(put("duel_post", r.x1 - 8.0, true, None));
+            // The countdown, over the heads and their names. (Off the screen it is not said twice.)
+            let (phase, left) = match &ui.live {
+                Some(l) if l.id == d.id => (l.phase.num(), l.left()),
+                _ => (d.phase, ui.board.left_of(who)),
+            };
+            if let Some((frame, alpha)) = duel::sign(phase, left) {
+                let mid = ((r.x0 + r.x1) / 2.0).round();
+                out.push(Loose {
+                    at: V2::new(mid, r.y - OVER_HEADS),
+                    alpha,
+                    back: false,
+                    ..put("duel_count", mid, false, Some(frame))
+                });
+            }
         }
         if let Some(d) = &ui.live
             && matches!(d.phase, duel::Phase::Places { .. } | duel::Phase::Count)

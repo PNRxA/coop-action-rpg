@@ -196,6 +196,13 @@ impl Board {
                 .is_some_and(|s| ring::near(&s.ring, feet, ring::FOES_KEEP))
     }
 
+    /// Seconds `who` has left in the phase they are in, as time goes by since they said so.
+    pub fn left_of(&self, who: PlayerId) -> f32 {
+        self.said
+            .get(&who)
+            .map_or(0.0, |x| (x.snap.left - x.age).max(0.0))
+    }
+
     pub fn any(&self) -> bool {
         !self.said.is_empty()
     }
