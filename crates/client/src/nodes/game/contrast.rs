@@ -268,6 +268,7 @@ impl Game {
             p.graphics.ambient = false;
             p.gameplay.flashes = 0.0;
         });
+        atmosphere::keep_fronts();
         // (From the project, not from the build: numbers can be tried without building anew.)
         if let Err(e) = atmosphere::reload() {
             godot_error!("[contrast] atmosphere.json: {e}");
@@ -590,7 +591,8 @@ impl Game {
         s.combat.camera.force_update_scroll();
         atmosphere::force(Some(PICTURES[0].0));
         self.contrast_show(PICTURES[0].2);
-        // (A whole second at once: the front shapes are where they want to be.)
+        atmosphere::anew();
+        // (Built anew: the shapes in front are where they want to be.)
         self.look_from(s, gv(at), 1.0, true);
         self.contrast_then(i, 0);
     }
@@ -664,6 +666,7 @@ impl Game {
             }
         }
         atmosphere::force(Some(Atmosphere::Full));
+        atmosphere::anew();
         self.look_from(s, gv(self.contrast.views[view].at), 1.0, false);
         let same = said(s) == with;
         s.zone.lighting.left.clear();

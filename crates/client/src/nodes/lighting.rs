@@ -104,7 +104,7 @@ pub struct Source {
     /// Strength of the additive glow sprite drawn around the source (the light in the air,
     /// which reads even where there is no surface to light). 0 = none.
     pub halo: f32,
-    /// A crystal's light: it may take a colour of the region's (`Air::facet`).
+    /// It takes one of the colours of the region's crystals, if the region has some (`Air::facet`).
     facet: bool,
 }
 
@@ -553,7 +553,7 @@ pub struct Lighting {
     air: Option<super::atmosphere::Air>,
     glows: Vec<crate::logic::atmosphere::Glow>,
     pub(super) bodies: Vec<(V2, V2)>,
-    pub(super) clear: Vec<(V2, f32, f32)>,
+    pub(super) clear: Vec<crate::logic::atmosphere::Clear>,
     /// What front shapes must not cover, besides that; how solid the secret walls are; whether the view
     /// shows more than its 640x360 (zoomed out); the chests opened.
     pub(super) seen: Vec<V2>,

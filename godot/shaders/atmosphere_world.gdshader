@@ -64,7 +64,9 @@ void fragment() {
 	vec2 far = abs(w - corner - vec2(320.0, 180.0)) / vec2(320.0, 180.0);
 	float rim = clamp(dot(far * far, vec2(0.62, 0.5)) - 0.22, 0.0, 1.0);
 	float away = 1.0 - (1.0 - depth * cell.b) * (1.0 - edges * rim);
-	c *= 1.0 - stepped(away * (1.0 - 0.85 * lit) * (1.0 - must), 14.0, w);
+	float deep = 1.0 - stepped(away * (1.0 - 0.85 * lit) * (1.0 - must), 14.0, w);
+	// (The rims and joints of the rock less than its faces: the shape of the room and the pattern stay.)
+	c *= mix(deep, sqrt(deep), smoothstep(0.03, 0.14, l));
 	// In lamplight: things glow with it. (Not right behind who is to be seen.)
 	c = c * (1.0 + glow * tone * lit * lit * (1.0 - map.a)) + tone * tone * (0.085 * glow * lit * lit * (1.0 - map.a));
 	// (Not on what is kept: thorns stand in this pass themselves, and are to be seen.)

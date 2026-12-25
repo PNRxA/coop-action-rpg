@@ -37,6 +37,18 @@ thread_local! {
     static DATA: RefCell<Option<Rc<air::Atmosphere>>> = const { RefCell::new(None) };
     /// Goes up with every reading: what stands is built anew.
     static READING: Cell<u32> = const { Cell::new(0) };
+    /// The shapes in front are there though nothing moves (`nodes/game/contrast.rs`).
+    static FRONTS: Cell<bool> = const { Cell::new(false) };
+}
+
+/// Has the air built anew: nothing of it is on its way in or out.
+pub fn anew() {
+    READING.set(READING.get() + 1);
+}
+
+/// Shows the shapes in front even while everything stands still.
+pub fn keep_fronts() {
+    FRONTS.set(true);
 }
 
 /// The level for this run instead of the setting's; `None`: the setting's again.
@@ -49,7 +61,7 @@ pub fn reload() -> Result<(), String> {
     let text = FileAccess::get_file_as_string("res://data/atmosphere.json").to_string();
     let a = air::Atmosphere::parse(&text)?;
     DATA.with(|d| *d.borrow_mut() = Some(Rc::new(a)));
-    READING.set(READING.get() + 1);
+    anew();
     Ok(())
 }
 
@@ -93,8 +105,8 @@ pub struct Moment<'a> {
     pub bodies: &'a [(V2, V2)],
     /// How far somebody has put out the lights, 0 to 1.
     pub dark: f32,
-    /// What has to be seen, how much room it wants (px), and how clear the air is there.
-    pub clear: &'a [(V2, f32, f32)],
+    /// What has to be seen.
+    pub clear: &'a [Clear],
     /// What only front shapes must not cover.
     pub seen: &'a [V2],
     /// How solid each secret wall is drawn (`SecretWalls::solid`).
@@ -521,6 +533,9 @@ struct Corner {
     free: f32,
 }
 
+/// Half of what a chest, a lever, a ledge, a piece of loot takes up, a little more than less.
+const THING: V2 = V2::new(9.0, 11.0);
+
 /// The size of a corner's shape, and its squares.
 const CORNER: Vector2 = Vector2::new(320.0, 200.0);
 const SQUARE: i32 = 16;
@@ -575,7 +590,9 @@ pub struct Air {
     walls: Vec<Vec<(i32, i32)>>,
     veil: Option<(Gd<AirWalls>, Gd<ShaderMaterial>)>,
     /// How far a boss fight has come up, 0 to 1.
-    fight: f32,
+    fight: Option<f32>,
+    /// What the shaders were last told: how calm it is, how far the fight has come up.
+    sent: Option<(f32, f32)>,
     /// Whether there are front shapes (not in the calm picture, which has no near scenery either).
     fronts: bool,
     /// Everything one uses, finds or fears: the air over it stays clear.
@@ -625,7 +642,8 @@ impl Air {
                 .collect(),
             walls: Vec::new(),
             veil: None,
-            fight: 0.0,
+            fight: None,
+            sent: None,
             fronts: false,
             things: things(zone)
                 .map(|o| {
@@ -637,10 +655,16 @@ impl Air {
                             | ObjKind::Crumble
                             | ObjKind::Platform { .. }
                     );
+                    let plain = matches!(o.kind, ObjKind::Sign(_) | ObjKind::Pot);
                     Clear {
                         at: at(o),
+                        half: THING,
                         room: if vital { 30.0 } else { 38.0 },
-                        most: if vital { 1.0 } else { 0.85 },
+                        most: match (vital, plain) {
+                            (true, _) => 1.0,
+                            (_, true) => 0.5,
+                            _ => 0.85,
+                        },
                     }
                 })
                 .collect(),
@@ -723,8 +747,9 @@ impl Air {
             Atmosphere::Off
         };
         self.moves = super::prefs::atmosphere_moves();
-        let fronts =
-            self.moves && super::prefs::parallax() == crate::logic::prefs::ParallaxMode::Full;
+        let fronts = (self.moves
+            && super::prefs::parallax() == crate::logic::prefs::ParallaxMode::Full)
+            || FRONTS.get();
         let reading = READING.get();
         if level == self.level && reading == self.reading && fronts == self.fronts {
             return;
@@ -742,6 +767,7 @@ impl Air {
 
     fn build(&mut self) {
         self.clear_away();
+        (self.fight, self.sent) = (None, None);
         let Some(l) = self.look.clone().filter(|_| !self.off()) else {
             return;
         };
@@ -762,10 +788,15 @@ impl Air {
             if let Some(t) = texture("res://assets/atmosphere/mist_banks.png") {
                 m.set_shader_parameter("bank_tex", &t.to_variant());
             }
-            m.set_shader_parameter("heat", &l.heat.to_variant());
             m.set_shader_parameter("heat_tone", &v3(l.heat_tone));
             m.set_shader_parameter("spot_tone", &v3(l.spot_tone));
-            let middle = self.zone.width as f32 * TILE / 2.0;
+            // (It falls where the boss is at home.)
+            let boss = self.zone.objects.iter().find(|o| match &o.kind {
+                ObjKind::Enemy(e) => !e.summon,
+                _ => false,
+            });
+            let middle =
+                boss.map_or(self.zone.width as f32 * 0.5, |o| o.cell.0 as f32 + 0.5) * TILE;
             m.set_shader_parameter("spot_x", &middle.to_variant());
             self.air = Some(m);
         }
@@ -788,7 +819,6 @@ impl Air {
             ("depth", l.depth.to_variant()),
             ("edges", l.edges.to_variant()),
             ("glow", l.glow.to_variant()),
-            ("heat", l.heat.to_variant()),
             ("heat_tone", v3(l.heat_tone)),
         ] {
             m.set_shader_parameter(k, &v);
@@ -1003,7 +1033,8 @@ impl Air {
             // (A slow drift against the camera, and never quite still.)
             let sway = 0.5 + 0.5 * (origin.x * 0.006 + self.time * 0.13).sin();
             let out = 10.0 + 34.0 * if c.left { sway } else { 1.0 - sway };
-            let up = 4.0 + 10.0 * (0.5 + 0.5 * (origin.y * 0.01 + self.time * 0.09).sin());
+            // (Enough above the view that a shaking camera doesn't show where it is cut off.)
+            let up = 14.0 + 8.0 * (0.5 + 0.5 * (origin.y * 0.01 + self.time * 0.09).sin());
             let place = |back: f32| {
                 let away = out + back * CORNER.x;
                 let x = if c.left {
@@ -1014,32 +1045,14 @@ impl Air {
                 Vector2::new(x.round(), -(up + back * 40.0).round())
             };
             // (Where it would be if it weren't drawn back.)
-            let at = origin + place(0.0);
+            let at = lv(origin + place(0.0));
             let cols = CORNER.x as i32 / SQUARE;
             let hides = self
                 .clear
                 .iter()
-                .map(|c| &c.at)
-                .chain(m.seen)
-                .chain(&self.kept)
-                .any(|p| {
-                    [
-                        (0.0, 0.0),
-                        (-9.0, 0.0),
-                        (9.0, 0.0),
-                        (0.0, -12.0),
-                        (0.0, 9.0),
-                    ]
-                    .iter()
-                    .any(|(dx, dy)| {
-                        let q = Vector2::new(p.x + dx, p.y + dy) - at;
-                        if q.x < 0.0 || q.y < 0.0 || q.x >= CORNER.x || q.y >= CORNER.y {
-                            return false;
-                        }
-                        let i = (q.y as i32 / SQUARE) * cols + q.x as i32 / SQUARE;
-                        c.mask.get(i as usize) == Some(&true)
-                    })
-                });
+                .map(|c| (c.at, c.half))
+                .chain(m.seen.iter().chain(&self.kept).map(|p| (*p, THING)))
+                .any(|(p, half)| air::hides(&c.mask, cols, SQUARE as f32, p - at, half));
             c.free = if hides { 0.0 } else { c.free + m.dt };
             let was = c.back.unwrap_or(f32::from(u8::from(hides)));
             let step = if hides {
@@ -1088,14 +1101,13 @@ impl Air {
             let hides = self
                 .clear
                 .iter()
-                .map(|c| &c.at)
-                .chain(m.seen)
-                .chain(&self.kept)
-                .any(|p| {
-                    p.x > at.x - room
-                        && p.x < at.x + f.size.x + room
-                        && p.y > at.y - room
-                        && p.y < at.y + f.size.y + room
+                .map(|c| (c.at, c.half))
+                .chain(m.seen.iter().chain(&self.kept).map(|p| (*p, V2::ZERO)))
+                .any(|(p, half)| {
+                    p.x + half.x > at.x - room
+                        && p.x - half.x < at.x + f.size.x + room
+                        && p.y + half.y > at.y - room
+                        && p.y - half.y < at.y + f.size.y + room
                 });
             let away = hides || (m.fight && !f.top);
             // It comes into the view or it doesn't: there is no fading in before one's eyes. Not every
@@ -1223,16 +1235,8 @@ impl Air {
         // (Who is in a secret passage doesn't show through its wall.)
         let zone = &self.zone;
         let open = |p: V2| !zone.hidden((p.x / TILE).floor() as i32, (p.y / TILE).floor() as i32);
-        self.clear.extend(
-            m.clear
-                .iter()
-                .filter(|(p, ..)| open(*p))
-                .map(|(at, room, most)| Clear {
-                    at: *at,
-                    room: *room,
-                    most: *most,
-                }),
-        );
+        self.clear
+            .extend(m.clear.iter().filter(|c| open(c.at)).copied());
         let view = m.view;
         self.clear
             .extend(self.things.iter().filter(|c| near(view, gv(c.at))).copied());
@@ -1248,41 +1252,51 @@ impl Air {
         let full = self.level == Atmosphere::Full;
         // ("Dim the background" is for this too; high contrast wants less of it.)
         let mut calm = 1.0 - super::prefs::dim_background();
-        if m.fight || super::prefs::high_contrast() {
+        if super::prefs::high_contrast() {
             calm = calm.min(0.5);
         }
+        // A fight comes up, and goes, over a second or two. (Newly built, the air is where it belongs.)
+        let to = f32::from(u8::from(m.fight));
+        let was = self.fight.unwrap_or(to);
+        let fight = was + (to - was).clamp(-m.dt / 2.5, m.dt / 1.6);
+        self.fight = Some(fight);
         for s in self.air.iter_mut().chain(&mut self.world) {
             s.set_shader_parameter("origin", &origin.to_variant());
         }
-        // (A fight comes up, and goes, over a second or two.)
-        let to = f32::from(u8::from(m.fight));
-        self.fight += (to - self.fight).clamp(-m.dt / 2.5, m.dt / 1.6);
-        let more = 1.0 + (l.fight - 1.0) * self.fight;
+        let veil = self.veil.as_mut().map(|(_, m)| m);
+        for s in self.world.iter_mut().chain(veil) {
+            s.set_shader_parameter("corner", &origin.to_variant());
+        }
         let veil = self.veil.as_mut().map(|(_, m)| m);
         for s in self.air.iter_mut().chain(&mut self.world).chain(veil) {
-            s.set_shader_parameter("corner", &origin.to_variant());
             s.set_shader_parameter("time", &self.time.to_variant());
             s.set_shader_parameter("dim", &m.dim.to_variant());
             s.set_shader_parameter("light_origin", &gv(self.map.origin).to_variant());
         }
-        if let Some(s) = &mut self.air {
-            s.set_shader_parameter("mist", &(l.mist * calm).to_variant());
-            let far = calm.sqrt().max(self.fight) * more;
-            for (k, v) in [
-                ("shafts", l.shafts * far),
-                ("banks", l.banks * far),
-                ("streaks", l.streaks * far),
-                ("spot", l.spot * self.fight),
-                ("heat", l.heat * far / more),
-                ("fight", self.fight),
-            ] {
-                s.set_shader_parameter(k, &v.to_variant());
+        if self.sent != Some((calm, fight)) {
+            self.sent = Some((calm, fight));
+            // Where one fights there is less mist; high up there is more of everything.
+            let low = calm * (1.0 - 0.5 * fight);
+            let far = calm.sqrt();
+            let more = far * (1.0 + (l.fight - 1.0) * fight);
+            if let Some(s) = &mut self.air {
+                for (k, v) in [
+                    ("mist", l.mist * low),
+                    ("shafts", l.shafts * more),
+                    ("banks", l.banks * more),
+                    ("streaks", l.streaks * more),
+                    ("spot", l.spot * far * fight),
+                    ("heat", l.heat * far),
+                    ("fight", fight),
+                ] {
+                    s.set_shader_parameter(k, &v.to_variant());
+                }
             }
-        }
-        let veil = self.veil.as_mut().map(|(_, m)| m);
-        for s in self.world.iter_mut().chain(veil) {
-            let ground = if full { l.ground * calm } else { 0.0 };
-            s.set_shader_parameter("ground", &ground.to_variant());
+            let veil = self.veil.as_mut().map(|(_, m)| m);
+            for s in self.world.iter_mut().chain(veil).filter(|_| full) {
+                s.set_shader_parameter("ground", &(l.ground * low).to_variant());
+                s.set_shader_parameter("heat", &(l.heat * far).to_variant());
+            }
         }
         if let Some((n, _)) = &mut self.veil
             && n.bind().solid != m.walls

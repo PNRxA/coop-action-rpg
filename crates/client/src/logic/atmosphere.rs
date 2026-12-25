@@ -64,7 +64,7 @@ pub struct Look {
     /// Ash that drifts down.
     #[serde(default)]
     pub ash: f32,
-    /// The colours the light of crystals takes, one or the other (none: their own).
+    /// The colours lamps and lit growth take, one or the other (none: their own).
     #[serde(default)]
     pub facets: Vec<Tone>,
     /// While a boss fight runs: this much more of what is high up, and light that falls on the arena.
@@ -264,16 +264,16 @@ fn depths(zone: &ZoneDef) -> Vec<f32> {
             };
         }
         let above: f32 = match (1..=4).find(|d| rock(x, y - d)) {
-            Some(1) => 0.6,
-            Some(2) => 0.42,
-            Some(3) => 0.26,
-            Some(4) => 0.12,
+            Some(1) => 0.4,
+            Some(2) => 0.3,
+            Some(3) => 0.2,
+            Some(4) => 0.1,
             _ => 0.0,
         };
         let beside: f32 = match (1..=3).find(|d| rock(x - d, y) || rock(x + d, y)) {
-            Some(1) => 0.34,
-            Some(2) => 0.2,
-            Some(3) => 0.08,
+            Some(1) => 0.26,
+            Some(2) => 0.16,
+            Some(3) => 0.07,
             _ => 0.0,
         };
         (above + beside).min(0.85)
@@ -456,12 +456,38 @@ pub struct Glow {
     pub tone: Tone,
 }
 
-/// Something to be seen: where, how much room it wants (px), and how clear the air gets there at most.
+/// Something to be seen: where, half its size, how much room it wants (px), and how clear the air gets
+/// there at most.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Clear {
     pub at: V2,
+    pub half: V2,
     pub room: f32,
     pub most: f32,
+}
+
+impl Clear {
+    pub fn new(at: V2, half: V2, room: f32) -> Self {
+        Self {
+            at,
+            half,
+            room,
+            most: 1.0,
+        }
+    }
+}
+
+/// Whether a shape hides any of a box: `mask` tells of its squares of `side` px, `cols` to a row, whether
+/// something is drawn there; `at` is the middle of the box, seen from the shape's upper left corner.
+pub fn hides(mask: &[bool], cols: i32, side: f32, at: V2, half: V2) -> bool {
+    let rows = mask.len() as i32 / cols.max(1);
+    let span = |a: f32, h: f32, n: i32| {
+        let from = ((a - h) / side).floor().max(0.0) as i32;
+        let to = ((a + h) / side).floor().min(n as f32 - 1.0) as i32;
+        from..=to
+    };
+    span(at.y, half.y, rows)
+        .any(|y| span(at.x, half.x, cols).any(|x| mask[(y * cols + x) as usize]))
 }
 
 impl LightMap {
@@ -500,8 +526,9 @@ impl LightMap {
             });
         }
         for c in clear {
-            self.each(c.at, c.room, |s, near| {
-                s[3] = s[3].max((near * 1.15).min(1.0) * c.most);
+            // (Out of a full middle into nothing without an edge: else bright air has a hole in it.)
+            self.each(c.at, c.room * 1.45, |s, near| {
+                s[3] = s[3].max((near * near * 1.3).min(1.0) * c.most);
             });
         }
         for (s, b) in self.sum.iter().zip(self.bytes.as_chunks_mut::<4>().0) {
@@ -721,6 +748,19 @@ mod tests {
     }
 
     #[test]
+    fn a_shape_hides_what_any_part_of_is_behind_it() {
+        // Two rows of three squares; only the lower right one is drawn.
+        let mask = [false, false, false, false, false, true];
+        let at =
+            |x: f32, y: f32, w: f32, h: f32| hides(&mask, 3, 16.0, V2::new(x, y), V2::new(w, h));
+        assert!(at(40.0, 24.0, 4.0, 4.0));
+        assert!(!at(8.0, 8.0, 7.0, 7.0));
+        assert!(at(20.0, 10.0, 26.0, 20.0), "a big one by its corner");
+        assert!(at(70.0, 24.0, 30.0, 4.0), "its middle beside the shape");
+        assert!(!at(90.0, 24.0, 10.0, 4.0) && !at(40.0, -30.0, 9.0, 9.0));
+    }
+
+    #[test]
     fn lamps_hang_and_stand_where_there_is_room() {
         let a = Atmosphere::parse(ATMOSPHERE_EMBEDDED).unwrap();
         let mut bad = Vec::new();
@@ -808,15 +848,7 @@ mod tests {
             strength: 1.3,
             tone: [1.0, 1.0, 1.0],
         };
-        m.fill(
-            V2::ZERO,
-            &[l; 20],
-            &[Clear {
-                at: V2::ZERO,
-                room: 30.0,
-                most: 1.0,
-            }],
-        );
+        m.fill(V2::ZERO, &[l; 20], &[Clear::new(V2::ZERO, V2::ZERO, 30.0)]);
         let c = m.at(V2::new(1.0, 1.0));
         assert!(c[0] >= 254 && c[3] == 255);
     }

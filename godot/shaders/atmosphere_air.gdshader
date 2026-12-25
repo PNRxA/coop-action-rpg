@@ -51,7 +51,7 @@ void fragment() {
 	a = max(a, banks * high * smoothstep(0.38, 0.86, texture(bank_tex, v + vec2(time * 0.012, 0.0)).r));
 	if (streaks > 0.0) {
 		vec2 t = v * vec2(1.0, 1.3) + vec2(time * 0.075, 0.03 * sin(time * 0.4));
-		a = max(a, streaks * high * smoothstep(0.55, 0.92, texture(bank_tex, t).g));
+		a = max(a, streaks * high * smoothstep(0.5, 1.0, texture(bank_tex, t).g));
 	}
 	a = stepped(a * (1.0 - 0.85 * clear), 10.0, w);
 	vec3 c = mist_tone * a;
@@ -77,11 +77,11 @@ void fragment() {
 	if (spot > 0.0) {
 		float wide = 46.0 + s.y * 0.42;
 		float d = abs(w.x - spot_x - (s.y - 180.0) * 0.12) / wide;
-		float b = (d < 0.62 ? 1.0 : (d < 1.0 ? 0.5 : 0.0)) * (1.0 - 0.6 * down);
+		float b = (1.0 - smoothstep(0.15, 1.15, d)) * (1.0 - 0.6 * down);
 		c += spot_tone * spot * stepped(b * (1.0 - 0.65 * clear), 8.0, w);
 	}
 	if (heat > 0.0) {
-		float up = clamp((s.y - 90.0) / 270.0, 0.0, 1.0) * (0.86 + 0.14 * sin(time * 0.7 + w.x * 0.013));
+		float up = clamp((s.y - 110.0) / 250.0, 0.0, 1.0) * (0.86 + 0.14 * sin(time * 0.7 + w.x * 0.013));
 		c += heat_tone * heat * stepped(up * up * (1.0 - 0.75 * clear), 9.0, w);
 	}
 	COLOR = vec4(c * dim, a);

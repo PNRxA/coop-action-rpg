@@ -546,7 +546,7 @@ info.append(f"lodgings: {len(fd['furnishings'])} furnishings, {len(fd['walls'])}
 # --- the air in front of the play (redraw/atmosphere*.py) ----------------------
 from redraw import atmosphere as AT, atmosphere_frame as AR, atmosphere_front as AF, atmosphere_lamps as AL  # noqa: E402
 sizes = {"mist": AT.MIST, "shafts": (AT.SHAFTS, 2), "insects": (32, 8), "lamps": (32, 32 * len(AL.ORDER)), "mist_banks": AT.BANKS_SIZE,
-         "ash": (24, 8), "ember": (8, 8), **{f"frame_{b}": (2 * AR.WIDTH, AR.HEIGHT) for b in TL.BIOMES},
+         "ash": (24, 8), **{f"frame_{b}": (2 * AR.WIDTH, AR.HEIGHT) for b in TL.BIOMES},
          **{f"front_{b}_{part}": (AF.W, h) for b in TL.BIOMES for part, h in (("top", AF.TOP), ("bottom", AF.BOTTOM))}}
 for name, size in sizes.items():
     a = load(f"atmosphere/{name}.png")
