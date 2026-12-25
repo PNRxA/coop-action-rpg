@@ -1727,7 +1727,9 @@ stage_elite-session() {
   stop_client "${P[3]}"
   join Delta d 14 "$Z"
   wait_log "$D/d.log" "elites in $Z: .*told" 300 || fail "Delta was told nothing"
-  same d "Delta in the emptied zone"
+  # (A zone put down after a rest gets a new seed in the rest's stead: what rises from then on.)
+  [ "$(elites_of "$D/d.log" "$Z")" = "$want" ] || fail "Delta in the emptied zone: $(elites_of "$D/d.log" "$Z") instead of $want"
+  seed="$(seed_of "$D/d.log")"
   stop_client "${P[4]}"
   # A rest in town with nobody in the zone: it starts fresh, with a seed of its own.
   join Foxtrot f 12 hub --rest-after=2
@@ -1811,8 +1813,10 @@ boss_coop() { # zone hit-mul boss-id label
 stage_gone-boss() {
   start_server
   local C=(--connect="$URL" --world=goneb --zone=shardcrown_arena --bot --fight --hit-mul=28 --invulnerable) P=() n
+  local W=--wait-for-party=4
   for n in Alpha Bravo Charlie Delta; do
-    gd --quit-after 200000 -- "${C[@]}" --name=$n --wait-for-party=4 --interp-log --profile="gb-$n" >"$D/$n.log" 2>&1 &
+    [ $n = Delta ] && W=--stay # (The bot would stop again as soon as somebody has gone.)
+    gd --quit-after 200000 -- "${C[@]}" --name=$n $W --interp-log --profile="gb-$n" >"$D/$n.log" 2>&1 &
     P+=($!)
     wait_log "$D/$n.log" "zone welcome: zone=shardcrown_arena" || fail "$n did not get in"
   done
