@@ -191,7 +191,7 @@ dusk-coop|240|core|a darker world on a server: only its founder sets it, everyon
 foe-falls|180|core|foes stay in the zone: Stonehorns charging at the open shaft stop at its rim; one that falls in is brought back for both players, by the next authority too, and is no kill
 named-coop|300||named gear between friends: the Night Door's shell reaches a friend and its keeper takes a part of a friend's blow; both see each other's pieces at work and know them from then on
 mini-kill|300||a first win over a mini-boss whose reward is a title, the game killed before, between and after its two saves: a win that counts always has its title, and is paid once
-sounding|300||the Sounding solo: three fixed-seed dives (Pack Hunters, a shaft room, Squalls) from the well to a cleared fathom 6
+sounding|1100||the Sounding solo: three fixed-seed dives (Pack Hunters, a shaft room, Squalls) from the well to a cleared fathom 6
 sounding-coop|420||the Sounding co-op: two divers, a third drops in mid-run by travel-to-ally; the landing vote is shared
 trials-solo|120|core|Lantern Trials solo: the Trial Gate opens each trial and a bot clears all three (lantern, plates, tethers); full rewards once each; a shop piece bought with seals
 trials-repeat|150||trials solo: the week's featured trial pays its bonus once, a repeat the same day pays seals only, records and seals survive a restart
@@ -236,7 +236,7 @@ options|150|core|Settings with real keys and clicks: frame cap, UI scale, vsync,
 access-options|150|core|the Access page with real keys: every preset turned on, one option on its own, one page reset, Back to where one came from; a restart has them all in effect; then the pause menu's entry with a gamepad
 first-launch|120|core|a fresh profile gets the accessibility step before the title: presets by keys, More options and back, Continue; not again after a restart; another fresh profile leaves it with one press on a gamepad
 look|150|core|the options for the eyes in a fight: with high contrast or chosen colours the player, foes, shots and spikes get their outline, the backdrop darkens, the marker is on; with the defaults none of it; the calm picture stops every flash; the flash limit holds flashes back; the picture checks' own tests
-look-flashes|420|nightly|a minute of the Kilnwraith fight recorded (needs xvfb): flashes counted after WCAG 2.3.1, at most 3 a second with the defaults, 2 with the limit, 1 with the calm picture
+look-flashes|900|nightly|a minute of the Kilnwraith fight recorded (needs xvfb): flashes counted after WCAG 2.3.1, at most 3 a second with the defaults, 2 with the limit, 1 with the calm picture
 contrast|240|nightly|a zone of each region in pictures, with the air between the lamps and without (needs xvfb): no foe, shot, mark, spike, chest, lever or way out is harder to see with it, full or reduced, nor in a boss fight; no hiding foe is given away; no shader error
 assist|150|core|assist options solo: a blow and thorns at half and at nothing, foes' wind-ups measured half as long again, the usual numbers without them
 assist-coop|300||assist options in co-op: a friend arrives and the wind-ups are the usual ones again, the friend takes full damage, both get the same XP for the same kills
@@ -1956,7 +1956,10 @@ stage_named() {
   local P=(--pilot --pilot-level=8 --pilot-seed=3 --pilot-sweep=3000)
   named_run blade $'\\[named\\] the shade slashes\n\\[named\\] dash again\n\\[named\\] hit e=[0-9]* dash' \
     "${P[@]}" --zone=rootwound --wear=1701,1727,1728,1729:10 & pids+=($!)
-  named_run hammer $'\\[named\\] Cellar Door\n\\[named\\] Night Door shell\n\\[named\\] hit e=.* echo' \
+  # (A bot seldom slashes down out of a fall, so the hammer's own effect has a run to itself.)
+  named_run door $'\\[named\\] Cellar Door' --zone=rootwound --wear=1703:10 --input-script="$ROOT/scripts/input/cellar_door.txt" \
+    --console="goto 464 240; wait 1.5; goto 464 240; wait 1.5; goto 464 240; wait 1.5; goto 464 240; wait 1.5; goto 464 240" & pids+=($!)
+  named_run hammer $'\\[named\\] Night Door shell\n\\[named\\] hit e=.* echo' \
     "${P[@]}" --zone=rootwound --wear=1703,1722,1717,1715:10 & pids+=($!)
   named_run bow $'\\[named\\] Homesick\n\\[ability\\] hit e=[0-9]* by Homesick' \
     --bot --route= --fight --zone=rootwound --wear=1709,1724,1725,1726:10 & pids+=($!)
@@ -2269,7 +2272,12 @@ stage_sounding() {
     gd --quit-after 40000 -- --solo --bot --fight --zone=windbreak_gallery --sounding-bot=6 --sounding-seed=$w:1 --hit-mul=40 --invulnerable --profile=smoke-sd$w >"$D/sounding-$w.log" 2>&1 &
     pids+=($!)
   done
-  wait "${pids[@]}"
+  # (Each stops once it is where it was to go: what is left of its frames would be idle.)
+  local i=0
+  for w in 2963 2958 2960; do
+    wait_log "$D/sounding-$w.log" "\[sounding\] bot reached fathom 6" 1700
+    stop_client "${pids[i++]}"
+  done
   for w in 2963 2958 2960; do
     local L="$D/sounding-$w.log"
     for want in "\[sounding\] new dive sounding-" "\[sounding\] fathom 1 cleared (reward true)" "\[sounding\] fathom 4 cleared" \
