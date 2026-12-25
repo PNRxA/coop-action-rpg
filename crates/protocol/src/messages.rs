@@ -568,6 +568,14 @@ pub enum GameEvent {
         deed: u16,
         step: u8,
     },
+    // ---- Duels (protocol v30). Append new variants below; never reorder. ----
+    /// A friendly duel (docs/DUELS.md). With `to` it is delivered to that player alone, in any zone
+    /// (asking, answering); without, to the sender's zone (the two fighters' state and blows, which
+    /// everybody watching sees).
+    Duel {
+        to: Option<PlayerId>,
+        msg: crate::duel::DuelMsg,
+    },
 }
 
 /// Most notes one [`MusicMsg::Notes`] carries.
@@ -786,6 +794,10 @@ pub struct PlayerProfile {
     pub total_level: u16,
     /// Highest skills: (client-side skill `num`, level), best first (a few).
     pub top_skills: Vec<(u8, u16)>,
+    // ---- Protocol v30: friendly duels ----
+    /// Duels fought to an end, and how many of them were won.
+    pub duels: u32,
+    pub duels_won: u32,
 }
 
 /// One equipped item as shown on the inspect panel.

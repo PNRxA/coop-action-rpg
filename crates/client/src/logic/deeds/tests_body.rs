@@ -627,3 +627,24 @@ fn soles_wear_by_running_and_not_by_the_wind() {
     }
     assert!(blown > 1.0, "the wind moved nobody");
 }
+
+/// What the body does in a friendly duel is nobody's deed, and the climb it broke off goes on after it.
+#[test]
+fn a_duel_neither_counts_nor_breaks_a_run() {
+    let z = zone(body::CHIMNEY);
+    let c = Collider::new(&z);
+    let low = |f: &V2| f.y / TILE >= 76.0;
+    let at = stands(&z).into_iter().find(low).unwrap();
+    let mut s = Sim::new(&z, &c, skilled(), at, 0.0);
+    s.play(0.5, |_| steer(0.0));
+    let was = s.body.lasting();
+    assert!(was.1, "not on the way up");
+    // (A long way in one tick would else be a journey, which ends a climb.)
+    for i in 0..600 {
+        s.body.pause(at + V2::new((i % 2) as f32 * 90.0, 0.0));
+    }
+    s.body.pause(at);
+    let said = s.said.len();
+    s.play(0.2, |_| steer(0.0));
+    assert_eq!((s.body.lasting(), s.said.len()), (was, said));
+}

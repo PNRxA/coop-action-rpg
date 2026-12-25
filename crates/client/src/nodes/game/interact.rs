@@ -25,7 +25,9 @@ impl Game {
             && !s.lodging.captures_input()
             // (Up in the trade window talked to the townsperson behind it.)
             && !s.coop.captures_input()
-            && !self.prof_busy(s);
+            && !self.prof_busy(s)
+            // (Up is a slash's direction, and nothing else.)
+            && !s.coop.duel.on();
         if !free {
             s.interact = Verdict::default();
             s.interact_up.drop_press();
@@ -39,7 +41,7 @@ impl Game {
         if let Some(props) = &s.zone.props {
             props.interact_candidates(feet, &mut cands);
         }
-        // Other players (Up: trade), only when nothing else is in reach (`logic::interact`).
+        // Other players (Up: face them, to trade or for a duel), only when nothing else is in reach (`logic::interact`).
         // Not during a Lantern Trial's countdown or run (there Up is the lantern and the bell),
         // a boss encounter or a fight: a trade window would stop a player mid-fight.
         if s.net.is_some() && s.trade_wait().is_none() {

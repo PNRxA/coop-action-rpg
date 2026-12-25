@@ -477,6 +477,10 @@ impl Game {
 
     /// Something happened that may count.
     pub(super) fn challenges_deed(&mut self, s: &mut Session, d: &Deed) {
+        // (In a friendly duel nothing counts. A real wound does, and ends the duel too.)
+        if s.coop.duel.on() && *d != Deed::Hurt {
+            return;
+        }
         self.deeds_on(s, d);
         if !self.challenges_ready(s) {
             return;

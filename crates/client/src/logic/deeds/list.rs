@@ -626,6 +626,24 @@ pub const DEEDS: &[Deed] = &[
         Live,
         &[s(1, &[Coins(20)])],
     ),
+    d(
+        148,
+        "no_hard_feelings",
+        Together,
+        "No Hard Feelings",
+        "Fight friendly duels with a friend to the end. Losing counts just as much.",
+        Live,
+        &[s(1, &[Coins(40)]), s(10, &[Title("good_sport")])],
+    ),
+    d(
+        149,
+        "nothing_personal",
+        Together,
+        "Nothing Personal",
+        "Fight a friendly duel to the end with three different friends.",
+        Set,
+        &[s(3, &[Coins(80)])],
+    ),
     // -- The deep --------------------------------------------------------------------------------
     d(
         150,

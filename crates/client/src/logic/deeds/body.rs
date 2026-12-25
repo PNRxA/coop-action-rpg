@@ -139,6 +139,19 @@ impl Body {
         self.climbing = false;
     }
 
+    /// A tick of a friendly duel, in which nothing counts and no run ends: it goes on from here.
+    pub fn pause(&mut self, feet: V2) {
+        self.feet = feet;
+        self.landed();
+        self.ledges.clear();
+        (self.risen, self.sat, self.sat_done) = (0.0, 0.0, false);
+    }
+
+    /// What lasts from one leap to the next: tiles run towards the next lot, and the climb.
+    pub fn lasting(&self) -> (f32, bool) {
+        (self.ran, self.climbing)
+    }
+
     /// A crumbling ledge at `at` began to shake under us.
     pub fn shook(&mut self, at: V2) {
         self.ledges.push((at, 0.0));

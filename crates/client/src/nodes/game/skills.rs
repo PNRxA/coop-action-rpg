@@ -142,7 +142,7 @@ impl Game {
     /// A flat source inside the session (accumulated with the other trickles).
     pub(super) fn skills_flat(&mut self, s: &mut Session, skill: &str, base: f32) {
         let lvl = self.character.skill_level(skill);
-        s.skills.trainer.flat(skill, base, lvl);
+        s.own_trainer().flat(skill, base, lvl);
     }
 
     fn skills_level_up(&mut self, s: &mut Session, up: &LevelUp) {
@@ -424,6 +424,12 @@ impl Game {
 
         // Grant whole points.
         let drained = s.skills.trainer.drain();
+        // (A duel teaches nothing: what gathers meanwhile goes with it, `game/duel.rs`.)
+        let drained = if s.coop.duel.on() {
+            Default::default()
+        } else {
+            drained
+        };
         for (skill, n) in drained {
             self.skills_grant(s, &skill, n);
         }

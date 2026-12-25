@@ -551,6 +551,9 @@ pub struct Gameplay {
     pub chat_bubbles: bool,
     /// Other players' companions are shown (and heard).
     pub others_companions: bool,
+    /// Friends may ask us to trade, and to a friendly duel. Off: they read that we don't want to.
+    pub trade_requests: bool,
+    pub duel_requests: bool,
     /// Hit flashes and light pops (0 = off, 1 = default).
     pub flashes: f32,
     /// The quest tracker on the HUD.
@@ -574,6 +577,8 @@ impl Default for Gameplay {
             prompts: PromptStyle::Auto,
             chat_bubbles: true,
             others_companions: true,
+            trade_requests: true,
+            duel_requests: true,
             flashes: 1.0,
             quest_tracker: TrackerMode::Auto,
             hints: true,

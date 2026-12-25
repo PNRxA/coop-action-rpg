@@ -6,8 +6,9 @@ New things go under "Unreleased"; `scripts/release.py set X.Y.Z` turns that into
 
 ## Unreleased
 
-- **Deeds**: 78 things worth doing, from finishing the story to sitting still for two minutes, for new looks, dyes, titles and a little coin. Open them from the character menu; what your old save can show is yours at once.
-- On Linux, one more guard against the game closing when the online server goes away.
+- **Deeds**: 80 things worth doing, from finishing the story to sitting still for two minutes, for new looks, dyes, titles and a little coin. Open them from the character menu; what your old save can show is yours at once.
+- **Friendly duels**: press Up next to a friend and ask. A ring, a countdown and up to three rounds; nobody loses or gains anything, and with even footing on neither gear nor levels count.
+- **Atmosphere**: mist, shafts of light and deep shade between the lamps, with a look of its own for every region. Settings, Graphics, Atmosphere: Off, Reduced or Full.
 
 ## 0.2.0
 

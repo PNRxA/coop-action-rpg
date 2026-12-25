@@ -29,6 +29,9 @@ mouse 505 62
 wait 0.3
 focus
 click 505 62
+waitfor Friendly duel
+shot face_menu
+clickon Trade
 wait 1.4
 shot trade_window
 # (Quick: Bravo gets ready a few seconds after the window opened, and only once.)

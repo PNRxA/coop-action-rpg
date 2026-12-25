@@ -74,6 +74,9 @@ pub(crate) struct Fake {
     pub hosted: bool,
     /// The connection line of the HUD.
     pub net: Option<crate::nodes::hud::NetLine>,
+    /// The strip of a duel; whether a duel's menu or card may stand without one to fight.
+    pub duel: Option<crate::nodes::duel_hud::View>,
+    pub duel_menu: bool,
     /// The real music, coins and lodging (it is given stands for instruments) while the tour
     /// shows made-up ones.
     pub music: Option<(
@@ -145,6 +148,7 @@ fn close_all(g: &mut Game) {
         f.host = None;
         f.net = None;
     });
+    with_session(g, |g, s| g.duel_tour(s, 9));
     g.dev_close();
     // (Closing a station saves the account: the real one.)
     companions_back(g);
@@ -636,6 +640,7 @@ fn needs(name: &str) -> &'static [&'static str] {
         n if n.contains("trade_") && !n.starts_with("map_") => {
             &["hud_hub", "trade_window", "hud_trade_invitation"]
         }
+        n if n.contains("duel_") => &["hud_hub", "duel_menu"],
         "pause_settings" => &["hud_hub", "pause_menu"],
         n if n.starts_with("pause_help_") => &["hud_hub", "pause_help"],
         // (The second one also closes it.)
@@ -1656,6 +1661,27 @@ fn steps() -> Vec<Step> {
                 g.character.bag = bag;
             }
             with_session(g, |g, s| g.trade_tour(s, 3));
+        }),
+        // Friendly duels: the menu of two who face each other, the rules, the card, the strip.
+        ("duel_menu", 30, |g| {
+            close_all(g);
+            fake(|f| *f = Fake::default());
+            with_session(g, |g, s| g.duel_tour(s, 0));
+        }),
+        ("duel_rules", 20, |g| {
+            with_session(g, |g, s| g.duel_tour(s, 1));
+        }),
+        ("duel_rules_hits", 20, |g| {
+            with_session(g, |g, s| g.duel_tour(s, 5));
+        }),
+        ("hud_duel_card", 60, |g| {
+            with_session(g, |g, s| g.duel_tour(s, 2));
+        }),
+        ("hud_duel", 20, |g| {
+            with_session(g, |g, s| g.duel_tour(s, 3));
+        }),
+        ("hud_duel_hits", 20, |g| {
+            with_session(g, |g, s| g.duel_tour(s, 4));
         }),
         // A character with a ranged weapon: the quiver and its hint, tooltip and comparison, the
         // skill list and trees, stations, looks.

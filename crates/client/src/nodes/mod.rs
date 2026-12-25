@@ -14,6 +14,7 @@ pub mod companion;
 pub mod dev_input;
 pub mod dialogue_box;
 pub mod display;
+pub mod duel_hud;
 pub mod enemy;
 pub mod fx;
 pub mod game;

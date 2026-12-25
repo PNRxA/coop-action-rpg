@@ -1,0 +1,39 @@
+# Smoke stage "duel-input", second part: Bravo (--duel-test=ask,hits,one,meek) asks; Pat says yes with a gamepad once
+# they stand still, wins or not, and asks by the pad themselves.
+waitfor asks you to a duel
+wait 1
+shot card
+check card
+pad 0
+waitfor Go to your place
+waitfor Round 1
+wait 1
+shot fight
+log pause, give up by the pad
+pad 6
+waitfor Give up the duel
+pad 12
+wait 0.3
+focus
+pad 0
+wait 3
+log ask by the pad
+pad 11
+waitfor Friendly duel
+pad 12
+wait 0.3
+pad 0
+waitfor Ask for a duel
+shot rules
+pad 11
+wait 0.3
+pad 14
+wait 0.3
+focus
+pad 1
+waitfor Friendly duel
+pad 1
+wait 0.5
+state after
+log done
+quit

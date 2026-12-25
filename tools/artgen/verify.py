@@ -213,7 +213,7 @@ for k, v in vx.items():
     ok = ("bottom",) if v["anchor"][1] >= v["cell"][1] - 1 or k in ("special_earthsplitter", "loot_drop") else ()
     if k == "loot_beam":
         ok = ("top", "bottom")
-    if k in ("status_marks", "tether_bead"):    # tiny marks that use their whole cell
+    if k in ("status_marks", "tether_bead", "duel_chalk"):    # tiny marks that use their whole cell
         ok = ("top", "bottom", "left", "right")
     a = check_cells(f"vfx/{k}.png", v["cell"], used, allow_alpha=True, edge_ok=ok)
     # No sheet can flash the screen, whatever the Flashes setting: few near-white pixels a frame.

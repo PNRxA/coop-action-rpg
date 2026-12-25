@@ -202,7 +202,73 @@ pub(super) struct KitSession {
     time: f32,
 }
 
+/// What a duel uses up, as it was before (`game/duel.rs`).
+pub(super) struct KitNote {
+    kindle: Kindle,
+    cds: Cooldowns,
+    status: StatusSet,
+    burn_from: Harm,
+    dot_part: DotPart,
+    shield_t: f32,
+    cheat_cd: f32,
+    regen_acc: f32,
+}
+
 impl KitSession {
+    pub(super) fn note(&self) -> KitNote {
+        KitNote {
+            kindle: self.kindle,
+            cds: self.cds.clone(),
+            status: self.status.clone(),
+            burn_from: self.burn_from,
+            dot_part: self.dot_part,
+            shield_t: self.shield_t,
+            cheat_cd: self.cheat_cd,
+            regen_acc: self.regen_acc,
+        }
+    }
+
+    pub(super) fn put_back(&mut self, n: KitNote) {
+        // What the world did to us meanwhile stays (a duel's blows bring no ailments).
+        let bad = |k: StatusKind| {
+            use StatusKind::{Burn, Chill, Poison, Stagger};
+            matches!(k, Burn | Chill | Poison | Stagger)
+        };
+        let real: Vec<_> = self
+            .status
+            .iter()
+            .filter(|s| bad(s.kind))
+            .copied()
+            .collect();
+        let burn_from = self.burn_from;
+        self.duel_fresh();
+        // (No chime for a kindle that was full before.)
+        self.kindle_was_full = true;
+        (self.kindle, self.cds, self.status) = (n.kindle, n.cds, n.status);
+        (self.burn_from, self.dot_part) = (n.burn_from, n.dot_part);
+        for r in real {
+            if r.kind == StatusKind::Burn {
+                self.burn_from = burn_from;
+            }
+            self.status.apply_num(r.num, r.secs, r.power, false);
+        }
+        (self.shield_t, self.cheat_cd, self.regen_acc) = (n.shield_t, n.cheat_cd, n.regen_acc);
+    }
+
+    /// A round of a duel begins: a full kindle, every ability ready, nothing of ours about.
+    pub(super) fn duel_fresh(&mut self) {
+        self.kindle.cur = self.kindle.max;
+        self.kindle_was_full = true;
+        self.cds = Cooldowns::default();
+        self.status.clear();
+        self.mend.interrupt();
+        self.shots.retain(|s| !s.mine);
+        self.areas.retain(|a| !a.mine);
+        self.decoys.retain(|d| !d.mine);
+        self.pending.retain(|p| p.who.is_some());
+        self.plunge_area = None;
+    }
+
     /// An area of ours made elsewhere (named gear).
     pub(super) fn add_area(&mut self, a: Area, facing: f32) {
         let id = art_id(a.hit.source);
@@ -393,22 +459,31 @@ impl Game {
     /// pushes it to the controller. Called whenever the character changes.
     pub(super) fn kit_refresh(&self, s: &mut Session) {
         let c = &self.character;
-        let p = c.combat();
+        let p = self.combat_now(s);
+        let even = s.coop.duel.even();
         // Relics and bought skill-tree nodes, one aggregate (`Character::bonuses`).
-        let relics = c.bonuses();
+        let relics = if even {
+            Default::default()
+        } else {
+            c.bonuses()
+        };
         let stats = c.stats();
         s.kit.caster = Caster {
             attack: p.attack,
             max_hp: p.max_hp,
             defence: p.defence,
-            dash_pct: stats.get(Stat::DashCooldown),
+            dash_pct: if even {
+                0
+            } else {
+                stats.get(Stat::DashCooldown)
+            },
         };
         s.kit
             .kindle
             .set_max(kit().kindle.max + relics.max_kindle as f32);
         let mv = &kit().movement;
         let combo = p.weapon.combo;
-        let (double, wall) = (c.has_double_jump(), c.has_wall_jump());
+        let (double, wall) = (!even && c.has_double_jump(), !even && c.has_wall_jump());
         let mut pl = s.player.bind_mut();
         let ctl = pl.controller_mut();
         ctl.params.air_jumps = u8::from(double);
@@ -420,7 +495,13 @@ impl Game {
         ctl.params.combo_len = combo;
         ctl.refresh_air();
         drop(pl);
-        s.ranged.retune(c.wielded(), &relics, &c.named_worn());
+        // (Named gear sleeps through a duel.)
+        let worn = if s.coop.duel.on() {
+            Default::default()
+        } else {
+            c.named_worn()
+        };
+        s.ranged.retune(c.wielded(), &relics, &worn);
         s.magic.retune(c.wielded(), &relics);
         s.kit.relics = relics;
         self.named_refresh(s);
@@ -585,6 +666,9 @@ impl Game {
         };
         let busy =
             s.player.bind().controller().busy() || s.kit.pending.iter().any(|p| p.who.is_none());
+        if def.kind == AbilityKind::Pulse && s.duel_forbids("No mending") {
+            return false;
+        }
         let k = &mut s.kit;
         let (caster, relics) = (k.caster, k.relics.clone());
         if let Err(e) = ability::begin_cast(def, &caster, &relics, &mut k.kindle, &mut k.cds, busy)
@@ -635,6 +719,9 @@ impl Game {
     }
 
     fn kit_start_mend(&mut self, s: &mut Session) {
+        if s.duel_forbids("No mending") {
+            return;
+        }
         let (busy, on_floor) = {
             let p = s.player.bind();
             (p.controller().busy(), p.on_floor())
@@ -670,7 +757,7 @@ impl Game {
     }
 
     /// Hearthmend broken (damage, stagger, death).
-    fn kit_break_mend(&mut self, s: &mut Session, why: &str) {
+    pub(super) fn kit_break_mend(&mut self, s: &mut Session, why: &str) {
         if s.kit.mend.interrupt() {
             s.player.bind_mut().controller_mut().rooted = false;
             s.send(ClientMsg::Event(GameEvent::AbilityCancelled {
@@ -1140,7 +1227,8 @@ impl Game {
         let (status, secs, power) = e
             .status
             .map_or((NO_STATUS, 0.0, 0), |st| (st.num, st.secs, st.power));
-        s.send(ClientMsg::Event(GameEvent::SupportPulse {
+        let alone = s.coop.duel.on();
+        let pulse = ClientMsg::Event(GameEvent::SupportPulse {
             ability: def.num,
             pos: feet.arr(),
             radius: e.radius,
@@ -1149,7 +1237,11 @@ impl Game {
             status,
             secs,
             power,
-        }));
+        });
+        // (Nobody who watches a duel gets anything out of it, nor does the other one.)
+        if !alone {
+            s.send(pulse);
+        }
         s.kit.rings.extend(Ring::wave(feet, &def.id));
         // Ourselves.
         if e.heal {
@@ -1250,6 +1342,9 @@ impl Game {
         amount: i32,
         by: Option<PlayerId>,
     ) -> i32 {
+        if s.coop.duel.on() {
+            return 0;
+        }
         // The Sounding: Thin Air.
         let amount = (amount * Self::sounding_heal_pct(s) / 100).max(1);
         let healed = s.player.bind_mut().heal(amount);
@@ -1294,6 +1389,7 @@ impl Game {
             .filter(|(_, e)| e.bind().brain().touchable())
             .map(|(id, e)| (*id, e.bind().hurtbox()))
             .collect();
+        let boxes = s.duel_bodies().unwrap_or(boxes);
         let solids = s.level.solids.clone();
         let mut hits: Vec<(EntityId, HitInfo, V2)> = Vec::new();
         // Shots.
@@ -1375,6 +1471,9 @@ impl Game {
 
     /// One of our ability/special hits on an enemy: damage from our stats, status, kindle.
     fn kit_ability_hit(&mut self, s: &mut Session, eid: EntityId, info: HitInfo, push: V2) {
+        if eid == super::duel::OPPONENT {
+            return self.kit_duel_hit(s, info, push);
+        }
         let Some(center) = s
             .enemies
             .get(&eid)
@@ -1484,6 +1583,25 @@ impl Game {
         }
         let seq = Self::next_hit_seq(s);
         self.send_enemy_hit_ex(s, seq, eid, damage, crit, knock, status);
+    }
+
+    /// An ability or a weapon's special meets the opponent of a duel.
+    fn kit_duel_hit(&mut self, s: &mut Session, info: HitInfo, push: V2) {
+        use crate::logic::duel::weights::{self, Kind};
+        let Some(at) = s.living(super::duel::OPPONENT) else {
+            return;
+        };
+        let from = at - push.normalized() * 20.0;
+        if info.source >= SPECIAL_NUM_BASE {
+            return self.duel_weapon(s, Kind::Special, 1.0, from, at);
+        }
+        let beats = kit()
+            .ability_by_num(info.source)
+            .is_some_and(|a| a.kind == AbilityKind::Cloud);
+        let kind = if beats { Kind::Beat } else { Kind::Ability };
+        let weight = weights::ability(info.power, beats);
+        let knock = weights::knock(None, kind) * info.knock.clamp(0.5, 1.6);
+        self.duel_strike(s, kind, weight, from, at, knock);
     }
 
     /// The local player's statuses: timers, damage over time, speed, stagger, relic shells
@@ -1878,7 +1996,7 @@ impl Game {
                 let me = s.player.bind().feet();
                 let close = (me - V2::from_arr(pos)).length() <= radius + 8.0;
                 let who = s.remote_name(from);
-                if !alive || !close {
+                if !alive || !close || s.coop.duel.on() {
                     godot_print!("[ability] {who}'s {} out of reach", ability_name(ability));
                     return;
                 }
@@ -1997,6 +2115,7 @@ impl Game {
             });
         }
         f.loose = std::mem::take(&mut s.kit.loose);
+        Self::duel_draw(s, &mut f.loose);
         for d in &s.kit.decoys {
             if d.ability == sign::STANDIN {
                 f.loose.push(kit_fx::Loose {

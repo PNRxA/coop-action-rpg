@@ -58,13 +58,16 @@ impl Game {
         boxes: &[(EntityId, Rect)],
     ) {
         let help = prefs::aim_assist();
+        // (On even footing in a duel the options for easier fights rest.)
+        let (timing, even) = (s.timing(), s.coop.duel.even());
         let mut p = s.player.bind_mut();
-        p.set_timing(prefs::timing());
+        p.set_timing(timing);
         // (Asked anew every tick until the swing starts: a press during a dash or a stagger turns
         // the slash that follows, never the dash.)
         p.controller_mut().turn_to = None;
         let level = !input.up && !input.down && input.x.abs() < 0.2;
         if help != AimAssist::Strong
+            || even
             || !(input.attack_pressed || p.controller().attack_waiting())
             || !level
             || p.controller().ranged

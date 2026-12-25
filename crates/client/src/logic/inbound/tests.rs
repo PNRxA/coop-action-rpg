@@ -203,6 +203,82 @@ fn numbers_that_would_spoil_a_save_are_cut() {
 }
 
 #[test]
+fn a_duel_hears_nothing_it_could_not_say_itself() {
+    use coop_protocol::{DuelMsg, DuelRing, DuelRules, DuelSnap};
+    let heard = |msg| match heard(GameEvent::Duel { to: None, msg }) {
+        GameEvent::Duel { msg, .. } => msg,
+        e => panic!("{e:?}"),
+    };
+    let rules = DuelRules {
+        hits: false,
+        best_of: 3,
+        even: true,
+    };
+    let honest = DuelSnap {
+        id: u32::MAX,
+        foe: PlayerId(4),
+        rules,
+        ring: DuelRing {
+            x0: 96.0,
+            x1: 400.0,
+            y: 320.0,
+        },
+        phase: 3,
+        left: 90.0,
+        light: 1000,
+        ends: vec![0, 1000, 1000, 0],
+        gave_up: false,
+        might: u32::MAX,
+    };
+    let as_it_was = DuelMsg::State(honest.clone());
+    assert_eq!(heard(as_it_was.clone()), as_it_was);
+    let DuelMsg::State(s) = heard(DuelMsg::State(DuelSnap {
+        rules: DuelRules {
+            best_of: 255,
+            ..rules
+        },
+        left: f32::NAN,
+        light: u16::MAX,
+        ends: vec![9; 5000],
+        ..honest
+    })) else {
+        panic!();
+    };
+    assert_eq!((s.rules.best_of, s.left, s.light), (3, 0.0, 1000));
+    assert_eq!(s.ends.len(), 4);
+    assert!(s.ends.capacity() < 100);
+    let blow = DuelMsg::Blow {
+        id: 1,
+        round: 0,
+        seq: 1,
+        kind: 0,
+        weight: u16::MAX,
+        from: [f32::INFINITY, 0.0],
+        knock: u16::MAX,
+    };
+    let DuelMsg::Blow {
+        weight,
+        from,
+        knock,
+        ..
+    } = heard(blow)
+    else {
+        panic!();
+    };
+    assert_eq!((weight, from, knock), (250, [0.0; 2], 300));
+    let DuelMsg::Met { cost, light, .. } = heard(DuelMsg::Met {
+        id: 1,
+        seq: 1,
+        how: 9,
+        cost: u16::MAX,
+        light: u16::MAX,
+    }) else {
+        panic!();
+    };
+    assert_eq!((cost, light), (1000, 1000));
+}
+
+#[test]
 fn lists_and_texts_are_cut() {
     let long = "x".repeat(100_000);
     let Some(ServerMsg::WorldPage(p)) = tidy(page(MAX_PEOPLE + 5)) else {

@@ -4,6 +4,8 @@ wait 6
 key P
 wait 0.6
 clickon Bravo
+wait 0.4
+key Enter
 wait 0.2
 key N
 wait 3

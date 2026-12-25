@@ -270,6 +270,7 @@ pub const TITLES: &[(&str, &str)] = &[
     ("no_fixed_floor", "of No Fixed Floor"),
     ("footsore", "the Footsore"),
     ("good_in_a_pinch", "Good in a Pinch"),
+    ("good_sport", "Good Sport"),
     ("deep_sounded", "Deep-Sounded"),
     ("gold_standard", "Gold Standard"),
     ("needs_no_lamp", "Needs No Lamp"),

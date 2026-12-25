@@ -44,6 +44,9 @@ pub struct RemotePlayer {
     last_shown_at: Option<f64>,
     /// Nameplate declutter (`logic/nameplates.rs`): shown, rows climbed, name / title widths.
     plate: Placed,
+    /// In a friendly duel: the light that is left, shown in place of health; counted in hits?
+    duel: Option<(u16, bool)>,
+    notches: Vec<Gd<Polygon2D>>,
     name_w: f32,
     title_w: f32,
 }
@@ -306,9 +309,44 @@ impl RemotePlayer {
         self.last.map_or(AnimState::Idle, |s| s.anim)
     }
 
+    /// Their light in a friendly duel, for as long as it lasts.
+    pub fn set_duel(&mut self, light: Option<(u16, bool)>) {
+        if self.duel == light {
+            return;
+        }
+        let was = self.duel.is_some();
+        self.duel = light;
+        if was != light.is_some() {
+            for mut n in std::mem::take(&mut self.notches) {
+                n.queue_free();
+            }
+            if let (Some(_), Some(root)) = (light, &mut self.bar_root) {
+                // (Notched, as on the strip: it is no health.)
+                // (Twelve flames are too many for a bar this small: a notch every three.)
+                let n = 4;
+                for i in 1..n {
+                    let x = (24.0 * i as f32 / n as f32).round() - 0.5;
+                    let mut p = Polygon2D::new_alloc();
+                    p.set_polygon(&rect_points([x, 0.0, 1.0, 3.0]));
+                    p.set_color(super::theme::COL_PIT);
+                    p.set_use_parent_material(true);
+                    root.add_child(&p);
+                    self.notches.push(p);
+                }
+            }
+        }
+    }
+
     fn refresh_plate(&mut self) {
         let Some(s) = self.last else { return };
-        let frac = if s.max_hp > 0 {
+        let frac = if let Some((light, hits)) = self.duel {
+            use crate::logic::duel::{FULL, HITS, hits_left};
+            if hits {
+                f32::from(hits_left(light)) / f32::from(HITS)
+            } else {
+                f32::from(light) / f32::from(FULL)
+            }
+        } else if s.max_hp > 0 {
             (s.hp as f32 / s.max_hp as f32).clamp(0.0, 1.0)
         } else {
             0.0
@@ -316,21 +354,21 @@ impl RemotePlayer {
         let downed = s.anim == AnimState::Downed;
         if let Some(fill) = &mut self.bar_fill {
             fill.set_scale(Vector2::new(frac.max(0.001), 1.0));
-            fill.set_color(
-                if super::prefs::colorblind() && !(0.25..=0.5).contains(&frac) {
-                    if frac > 0.5 {
-                        super::theme::good()
-                    } else {
-                        super::theme::bad()
-                    }
-                } else if frac > 0.5 {
-                    super::theme::COL_HP_OK
-                } else if frac > 0.25 {
-                    super::theme::COL_HP_LOW
+            fill.set_color(if self.duel.is_some() {
+                super::duel_hud::COL_LIGHT
+            } else if super::prefs::colorblind() && !(0.25..=0.5).contains(&frac) {
+                if frac > 0.5 {
+                    super::theme::good()
                 } else {
-                    super::theme::COL_HP_CRIT
-                },
-            );
+                    super::theme::bad()
+                }
+            } else if frac > 0.5 {
+                super::theme::COL_HP_OK
+            } else if frac > 0.25 {
+                super::theme::COL_HP_LOW
+            } else {
+                super::theme::COL_HP_CRIT
+            });
         }
         let text = if downed && self.being_revived {
             format!("{} (reviving)", self.player_name)

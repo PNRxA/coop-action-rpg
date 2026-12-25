@@ -430,6 +430,11 @@ impl Game {
         // Hits this tick.
         let mut landed_any = false;
         for (eid, dir) in out.hits.iter().copied() {
+            if eid == super::duel::OPPONENT {
+                landed_any = true;
+                self.duel_swing(s, dir);
+                continue;
+            }
             if eid.0 >= crate::nodes::projectiles::PROJ_ENTITY_BASE {
                 // A slash met a projectile: struck down (or deflected with good timing).
                 landed_any |= self.enc_strike(s, eid, dir);
@@ -903,15 +908,19 @@ impl Game {
             let mut targets = Vec::new();
             // Who is in the air (skimmers rake airborne players), same order as `targets`.
             let mut airborne = Vec::new();
-            if s.combat.vitals.is_alive() && s.player.bind().alive() {
+            // (Who fights a friendly duel is no foe's business.)
+            let feet = s.player.bind().feet();
+            let spared = s.my_id.is_some_and(|me| s.coop.duel.spared(me, feet));
+            if !spared && s.combat.vitals.is_alive() && s.player.bind().alive() {
                 targets.push(s.player.bind().feet());
                 airborne.push(s.player.bind().airborne());
             }
-            for r in s.remotes.values() {
+            for (id, r) in &s.remotes {
                 let r = r.bind();
                 if let Some(st) = r
                     .last_state()
                     .filter(|st| st.hp > 0 && st.anim != AnimState::Downed)
+                    .filter(|_| !s.coop.duel.spared(*id, r.feet()))
                 {
                     targets.push(r.feet());
                     airborne.push(matches!(
