@@ -170,6 +170,7 @@ in the editor while hosting: Lilypad keeps it loaded until the process ends.
 | `--hurt-self=6` | Drop to 40% HP N seconds in (tests heals, Hearthmend). |
 | `--enemies=stonehorn` | Every spawner spawns that kind. |
 | `--all-elite` | Every enemy is an elite. |
+| `--foe-physics[=zone,zone]` | Our own foe bodies (`crates/sim/src/body.rs`, `crates/sim/src/terrain.rs`) beside the engine's in every zone (or those with this in their id): single steps from the same state, and every foe chasing the same scripted player for 40 s on both sides. Logs `[physics]` lines, ends with `[physics] ok` or `[physics] FAILED n` and quits (smoke stage `foe-physics`). |
 | `--mini=tollbar` | That mini-boss sleeps near the start of every zone one enters (not the hub); the fight bot goes for it (it leaves sleeping ones alone otherwise). Every client of a test needs the flag. |
 | `--rare=cutpurse` | The first roll of every zone puts that rare foe in; the rolls after a rest are real ones. `--rare=off`: none at all, `--rare=any`: only real rolls. `--bot` games have none without the flag, and the smoke stages turn them off. |
 | `--respawn=12` | Regular enemies respawn after N seconds (without it: only when someone rests). |

@@ -381,10 +381,10 @@ fn motion(t: &Terrain, feet: V2, size: V2, way: V2, pushed: bool, but: Option<u1
     let skip = |p: &Part| but.is_some() && p.block == but;
 
     // 1: out of what it is stuck in.
+    let mut found: Few<(V2, V2), 32> = Few::new((V2::ZERO, V2::ZERO));
+    let mut inner: Few<(V2, V2), 8> = Few::new((V2::ZERO, V2::ZERO));
     for _ in 0..4 {
-        let mut found: Few<(V2, V2), 32> = Few::new((V2::ZERO, V2::ZERO));
-        let mut inner: Few<(V2, V2), 8> = Few::new((V2::ZERO, V2::ZERO));
-        open.n = 0;
+        (found.n, inner.n, open.n) = (0, 0, 0);
         t.near(s.lo() - margin, s.hi() + margin, |p| {
             if skip(p) {
                 return;
@@ -453,6 +453,10 @@ fn motion(t: &Terrain, feet: V2, size: V2, way: V2, pushed: bool, but: Option<u1
         if touches(&s, V2::ZERO, p) {
             // (Standing still has no direction: then it is stuck.)
             stuck = !(p.one_way && dir.y < 0.0);
+            return;
+        }
+        if safe < 1.0 && !touches(&s, way * safe, p) {
+            // (Something else is nearer.)
             return;
         }
         let (mut low, mut high, mut step) = (0.0f32, 1.0f32, 0.5f32);
@@ -709,5 +713,342 @@ impl Body {
                 self.feet += UP * dot(UP, m.travel);
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::super::math::Rect;
+    use super::super::zone::ZoneDef;
+    use super::*;
+
+    const DT: f32 = 1.0 / 60.0;
+    const S: V2 = V2::new(10.0, 20.0);
+    /// Gravity goes on instead.
+    const G: f32 = f32::INFINITY;
+
+    fn zone(legend: &str, grid: &str) -> Terrain {
+        let src = format!("{legend}zone t\nbiome ruins\nmap 0 0\ngrid\n{grid}end\n");
+        Terrain::new(&ZoneDef::parse(&src).unwrap())
+    }
+
+    /// The floor is at 96, a ledge at 48 over the pit between 64 and 96, a wall from 128 to 144.
+    fn room() -> Terrain {
+        zone(
+            "",
+            "############\n#P.........#\n#..........#\n#...==.....#\n#.......#..#\n#.......#..#\n\
+             ####..######\n#..........#\n############\n",
+        )
+    }
+
+    /// Slides a box of `size` from `feet` with one speed after the other. What the engine made of the
+    /// same: feet, speed, and what it touched (`f`loor, `c`eiling, wall on the `l`eft or `r`ight).
+    fn same(t: &Terrain, size: V2, feet: [f32; 2], steps: &[([f32; 2], [f32; 4], &str)]) {
+        let mut b = Body::new(V2::from_arr(feet), size);
+        for (i, (vel, want, on)) in steps.iter().enumerate() {
+            let vy = if vel[1] == G { b.vel.y + 15.0 } else { vel[1] };
+            b.vel = V2::new(vel[0], vy);
+            b.slide(t, DT);
+            let got = [b.feet.x, b.feet.y, b.vel.x, b.vel.y];
+            let near = got.iter().zip(want).all(|(a, b)| (a - b).abs() < 0.002);
+            assert!(near, "step {i}: {got:?}, the engine {want:?}");
+            let mut touched = String::new();
+            touched.push_str(if b.on_floor { "f" } else { "" });
+            touched.push_str(if b.on_ceiling { "c" } else { "" });
+            touched.push_str(["l", "", "r"][(b.wall + 1) as usize]);
+            assert_eq!(touched, *on, "step {i}");
+        }
+    }
+
+    #[test]
+    fn it_lands_and_stands() {
+        let t = room();
+        let still = ([0.0, G], [40.0, 95.9766, 0.0, 0.0], "f");
+        let fall = ([0.0, 400.0], [40.0, 95.9766, 0.0, 0.0], "f");
+        same(&t, S, [40.0, 90.0], &[fall, still, still, still]);
+    }
+
+    #[test]
+    fn it_walks_up_to_a_wall() {
+        let t = room();
+        same(
+            &t,
+            S,
+            [40.0, 95.9253],
+            &[
+                ([0.0, 15.0], [40.0, 95.9253, 0.0, 0.0], "f"),
+                ([60.0, G], [41.0, 95.9253, 60.0, 0.0], "f"),
+                ([60.0, G], [42.0, 95.9253, 60.0, 0.0], "f"),
+            ],
+        );
+        // (The speed goes in the step after the one that brings it there.)
+        same(
+            &t,
+            S,
+            [120.0, 95.9253],
+            &[
+                ([0.0, 15.0], [120.0, 95.9253, 0.0, 0.0], "f"),
+                ([120.0, G], [122.0, 95.9253, 120.0, 0.0], "f"),
+                ([120.0, G], [122.9998, 95.9335, 120.0, 0.0], "fr"),
+                ([120.0, G], [122.9998, 95.9984, 0.0, 0.0], "fr"),
+            ],
+        );
+    }
+
+    #[test]
+    fn walls_and_ceilings_take_the_speed_towards_them() {
+        let t = room();
+        same(
+            &t,
+            S,
+            [120.0, 80.0],
+            &[
+                ([300.0, 100.0], [122.9251, 81.6667, 0.0, 100.0], "r"),
+                ([300.0, G], [122.9252, 83.5833, 0.0, 115.0], "r"),
+            ],
+        );
+        same(
+            &t,
+            S,
+            [40.0, 40.0],
+            &[
+                ([50.0, -300.0], [40.8333, 36.0750, 50.0, 0.0], "c"),
+                ([50.0, -300.0], [41.6667, 36.0748, 50.0, 0.0], "c"),
+                ([50.0, G], [42.5003, 36.3249, 50.0, 15.0], ""),
+            ],
+        );
+        // Several slides in one step: down to the floor, along it, against the wall.
+        same(
+            &t,
+            S,
+            [120.0, 93.0],
+            &[
+                ([400.0, 400.0], [122.924, 95.9908, 400.0, 0.0], "fr"),
+                ([400.0, G], [122.924, 95.9908, 0.0, 0.0], "fr"),
+            ],
+        );
+    }
+
+    #[test]
+    fn off_the_rim_it_falls_once_nothing_is_under_it() {
+        let t = room();
+        same(
+            &t,
+            S,
+            [67.0, 95.9253],
+            &[
+                ([0.0, 15.0], [67.0, 95.9253, 0.0, 0.0], "f"),
+                ([60.0, G], [68.0, 95.9253, 60.0, 0.0], "f"),
+                ([60.0, G], [69.0, 95.9253, 60.0, 0.0], "f"),
+                ([60.0, G], [69.9997, 96.1752, 60.0, 15.0], ""),
+                ([60.0, G], [70.9997, 96.6752, 60.0, 30.0], ""),
+            ],
+        );
+        // Past the rim within the margin: no floor, a wall further down.
+        same(
+            &t,
+            S,
+            [69.03, 90.0],
+            &[
+                ([0.0, 360.0], [69.03, 96.0, 0.0, 360.0], ""),
+                ([0.0, G], [69.03, 102.25, 0.0, 375.0], "l"),
+            ],
+        );
+    }
+
+    #[test]
+    fn a_ledge_holds_from_above_only() {
+        let t = room();
+        let up = |y| ([0.0, -300.0], [80.0, y, 0.0, -300.0], "");
+        same(
+            &t,
+            S,
+            [80.0, 60.0],
+            &[
+                up(55.0),
+                up(50.0),
+                up(45.0),
+                up(40.0),
+                ([0.0, 300.0], [80.0, 45.0, 0.0, 300.0], ""),
+                ([0.0, 300.0], [80.0, 47.9883, 0.0, 0.0], "f"),
+            ],
+        );
+        // In it by more than a pixel it falls on; by less it is lifted onto it.
+        same(
+            &t,
+            S,
+            [80.0, 51.0],
+            &[
+                ([0.0, 15.0], [80.0, 51.25, 0.0, 15.0], ""),
+                ([0.0, G], [80.0, 51.75, 0.0, 30.0], ""),
+            ],
+        );
+        same(
+            &t,
+            S,
+            [80.0, 48.6],
+            &[
+                ([0.0, 15.0], [80.0, 47.9998, 0.0, 0.0], "f"),
+                ([0.0, G], [80.0, 47.9998, 0.0, 0.0], "f"),
+            ],
+        );
+    }
+
+    #[test]
+    fn it_is_pushed_out_of_rock() {
+        let t = room();
+        for (from, y) in [(96.5, 95.9991), (101.0, 96.0093)] {
+            let step = ([0.0, 15.0], [40.0, y, 0.0, 0.0], "f");
+            same(&t, S, [40.0, from], &[step, step]);
+        }
+        // Deep in it there is still a way out: up here, to the nearer side.
+        let mut b = Body::new(V2::new(20.0, 150.0), S);
+        for _ in 0..200 {
+            b.vel = V2::ZERO;
+            b.slide(&t, DT);
+        }
+        assert!(b.feet.x.is_finite() && b.feet.y.is_finite(), "{:?}", b.feet);
+    }
+
+    #[test]
+    fn a_way_as_high_as_itself_has_a_floor() {
+        // (112 to 128, and a box 16 high. The engine lifts it to either side; see `Terrain::near`.)
+        let mut b = Body::new(V2::new(40.0, 128.0), V2::new(10.0, 16.0));
+        b.vel = V2::new(0.0, 15.0);
+        b.slide(&room(), DT);
+        assert!(b.on_floor && (b.feet.y - 128.0).abs() < 0.05, "{b:?}");
+    }
+
+    #[test]
+    fn walls_have_no_seams() {
+        // Down a wall of many cells, pressed against it, and along a floor of many: nothing catches.
+        let t = room();
+        let mut b = Body::new(V2::new(122.9, 70.0), S);
+        for _ in 0..200 {
+            b.vel = V2::new(60.0, 30.0);
+            b.slide(&t, DT);
+            assert!(b.wall == 1 || b.on_floor, "{b:?}");
+        }
+        assert!(b.on_floor && b.feet.y > 95.9);
+        let mut b = Body::new(V2::new(101.1, 95.9253), S);
+        let mut x = b.feet.x;
+        while b.feet.x < 122.0 {
+            b.vel = V2::new(17.0, 15.0);
+            b.slide(&t, DT);
+            assert!(b.on_floor && b.wall == 0 && b.feet.x > x + 0.2, "{b:?}");
+            x = b.feet.x;
+        }
+    }
+
+    #[test]
+    fn a_gate_that_closes_pushes_aside() {
+        // The gate's body reaches from 45 to 67.
+        let mut t = zone(
+            "legend G gate clear\n",
+            "########\n#......#\n#......#\n#P.G...#\n########\n",
+        );
+        let rest = ([0.0, G], [39.9757, 63.9992, 0.0, 0.0], "f");
+        let beside = ([0.0, 15.0], [39.9757, 63.9992, 0.0, 0.0], "f");
+        same(&t, S, [43.0, 63.9253], &[beside, rest]);
+        // Open, it is no more there.
+        t.set_gate("t/gate0", false);
+        assert_eq!(t.closed_gate_rects(), []);
+        same(
+            &t,
+            S,
+            [43.0, 63.9253],
+            &[([0.0, 15.0], [43.0, 63.9253, 0.0, 0.0], "f")],
+        );
+        // Somebody in the middle of it when it shuts: out of it in the end, and on the floor.
+        t.set_gate("t/gate0", true);
+        assert_eq!(t.closed_gate_rects()[0], Rect::new(48.0, 48.0, 16.0, 16.0));
+        let mut b = Body::new(V2::new(50.0, 63.9253), S);
+        for _ in 0..60 {
+            b.vel = V2::new(0.0, b.vel.y + 15.0);
+            b.slide(&t, DT);
+        }
+        assert!(b.on_floor && b.feet.x < 40.0 && b.feet.y < 64.1, "{b:?}");
+    }
+
+    #[test]
+    fn a_belt_carries_what_stands_on_it() {
+        // Belts `>` run at 50 px/s; the top of theirs is at 41.
+        let t = zone("", "#########\n#P......#\n#>>>>>>>#\n#########\n");
+        let mut b = Body::new(V2::new(40.0, 40.9253), S);
+        for i in 0..60 {
+            b.vel = V2::new(0.0, b.vel.y + 15.0);
+            b.slide(&t, DT);
+            // (Known from the second step on, and never its own speed.)
+            let want = 40.0 + 50.0 * DT * i as f32;
+            assert!(b.on_floor && (b.feet.x - want).abs() < 0.02, "{i}: {b:?}");
+            assert_eq!(b.vel, V2::ZERO);
+        }
+    }
+
+    #[test]
+    fn a_platform_takes_its_rider_along() {
+        let mut t = zone(
+            "legend p platform 6 -3 60\n",
+            "################\n#..............#\n#..............#\n#..............#\n#...p..........#\n\
+             #..............#\n#P.............#\n################\n",
+        );
+        t.tick(DT, 0.0);
+        let at = |t: &Terrain| t.platforms().next().map(|(_, r, v)| (r, v)).unwrap();
+        let mut b = Body::new(at(&t).0.pos + V2::new(23.0, -0.0747), S);
+        let mut speed = V2::ZERO;
+        // (Later its head would meet the ceiling.)
+        for i in 0..60 {
+            b.vel = V2::new(0.0, b.vel.y + 15.0);
+            b.slide(&t, DT);
+            assert!(b.on_floor, "{i}: {b:?}");
+            // It is where the platform was when it was moved.
+            let (area, vel) = at(&t);
+            assert!(
+                (b.feet.x - area.pos.x - 23.0).abs() < 0.05,
+                "{i}: {b:?} {area:?}"
+            );
+            assert!((b.feet.y - area.pos.y).abs() < 0.1, "{i}: {b:?} {area:?}");
+            speed = vel;
+            t.tick(DT, f64::from(i) / 60.0);
+        }
+        assert!(speed.x > 0.0 && speed.y <= 0.0, "{speed:?}");
+        // Off it goes with the platform's speed on top of its own.
+        let carried = at(&t).1;
+        b.vel = V2::new(0.0, -200.0);
+        b.slide(&t, DT);
+        assert!(!b.on_floor);
+        assert!((b.vel.x - carried.x).abs() < 0.01, "{b:?}");
+        assert!((b.vel.y - (carried.y - 200.0)).abs() < 0.01, "{b:?}");
+    }
+
+    #[test]
+    fn test_move_looks_for_a_floor_ahead() {
+        let t = room();
+        let b = Body::new(V2::new(50.0, 95.9253), S);
+        let ahead = |x: f32| b.test_move(&t, V2::new(x, 93.9253), V2::new(0.0, 10.0));
+        assert!(ahead(58.0) && ahead(68.9));
+        assert!(!ahead(69.1) && !ahead(80.0), "over the pit");
+        // From above the ledge it is one; from below nothing.
+        assert!(b.test_move(&t, V2::new(80.0, 46.0), V2::new(0.0, 10.0)));
+        assert!(!b.test_move(&t, V2::new(80.0, 70.0), V2::new(0.0, -20.0)));
+    }
+
+    #[test]
+    fn odd_places_and_speeds_break_nothing() {
+        let t = room();
+        for at in [
+            V2::new(-5000.0, 90.0),
+            V2::new(50.0, 1e6),
+            V2::new(f32::NAN, 3.0),
+            V2::new(f32::INFINITY, f32::NEG_INFINITY),
+        ] {
+            let mut b = Body::new(at, S);
+            b.vel = V2::new(1e4, 15.0);
+            b.slide(&t, DT);
+            b.test_move(&t, at, V2::new(0.0, 10.0));
+        }
+        let mut b = Body::new(V2::new(40.0, 90.0), S);
+        b.vel = V2::new(f32::NAN, 0.0);
+        b.slide(&t, DT);
     }
 }

@@ -35,7 +35,7 @@ pub enum CrumbleStage {
 }
 
 /// Where a platform that leaves `start` for `start + delta` and comes back within `period` seconds
-/// is at `clock`. (Eased at the ends, on whole pixels.)
+/// is at `clock`. (Eased at the ends. Its body stands on whole pixels.)
 pub fn platform_at(start: V2, delta: V2, period: f64, clock: f64) -> V2 {
     let phase = (clock % period) / period;
     let tri = if phase < 0.5 {
@@ -44,10 +44,7 @@ pub fn platform_at(start: V2, delta: V2, period: f64, clock: f64) -> V2 {
         2.0 - phase * 2.0
     };
     let eased = (tri * tri * (3.0 - 2.0 * tri)) as f32;
-    V2::new(
-        (start.x + delta.x * eased).round(),
-        (start.y + delta.y * eased).round(),
-    )
+    V2::new(start.x + delta.x * eased, start.y + delta.y * eased)
 }
 
 /// Something a box can touch.
@@ -329,6 +326,7 @@ impl Terrain {
                     period,
                 } => {
                     let to = platform_at(*start, *delta, *period, clock);
+                    let to = V2::new(to.x.round(), to.y.round());
                     let way = if known { to - b.feet } else { V2::ZERO };
                     b.feet = to;
                     b.area = at(PLATFORM, to);
@@ -480,4 +478,189 @@ fn span(r: &Rect) -> ((i32, i32), (i32, i32)) {
         (cell_of(r.pos.x), cell_of(r.pos.y)),
         (cell_of(end.x), cell_of(end.y)),
     )
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn zone(legend: &str, grid: &str) -> ZoneDef {
+        ZoneDef::parse(&format!(
+            "{legend}zone t\nbiome ruins\nmap 0 0\ngrid\n{grid}end\n"
+        ))
+        .unwrap()
+    }
+
+    fn near(t: &Terrain, x: f32, y: f32, w: f32, h: f32) -> Vec<Part> {
+        let mut all = Vec::new();
+        t.near(V2::new(x, y), V2::new(x + w, y + h), |p| all.push(*p));
+        all
+    }
+
+    fn assets(path: &str) -> serde_json::Value {
+        let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../godot/assets");
+        serde_json::from_str(&std::fs::read_to_string(dir.join(path)).unwrap()).unwrap()
+    }
+
+    #[test]
+    fn rock_and_ledges_by_cell() {
+        // A ledge from cell 14 to 18: the engine joins tiles up to 16 and from there.
+        let row = |s: &str| format!("#{s:.<20}#\n");
+        let grid = format!(
+            "{}{}{}{}",
+            "#".repeat(22) + "\n",
+            row("P"),
+            row(".............====="),
+            "#".repeat(22) + "\n"
+        );
+        let t = Terrain::new(&zone("", &grid));
+        assert!(near(&t, 40.0, 20.0, 4.0, 4.0).is_empty(), "air");
+        // The floor's cells know how far the rock goes: to the rim beside and below the map.
+        let floor = near(&t, 40.0, 50.0, 4.0, 4.0);
+        assert_eq!(floor.len(), 1);
+        let p = floor[0];
+        assert_eq!((p.lo, p.hi), (V2::new(32.0, 48.0), V2::new(48.0, 64.0)));
+        assert_eq!(p.out_lo, V2::new(-32.0, 48.0));
+        assert_eq!(p.out_hi, V2::new(24.0 * TILE, 96.0));
+        assert!(!p.one_way && p.block.is_none());
+        let ledges = near(&t, 230.0, 30.0, 60.0, 6.0);
+        let mut areas: Vec<(f32, f32, f32)> = ledges
+            .iter()
+            .inspect(|p| assert!(p.one_way))
+            .map(|p| (p.lo.x, p.hi.x, p.hi.y - p.lo.y))
+            .collect();
+        areas.sort_by(|a, b| a.0.total_cmp(&b.0));
+        assert_eq!(areas, [(224.0, 256.0, LEDGE), (256.0, 304.0, LEDGE)]);
+        // Two cells of rim, then nothing.
+        assert_eq!(near(&t, -30.0, 20.0, 1.0, 1.0).len(), 1);
+        assert!(near(&t, -40.0, 20.0, 1.0, 1.0).is_empty());
+        assert!(near(&t, 1e9, -1e9, 10.0, 10.0).is_empty());
+    }
+
+    #[test]
+    fn gates_shut_and_open() {
+        let z = zone(
+            "legend G gate clear\nlegend B gate boss\n",
+            "##########\n#........#\n#........#\n#P.G...B.#\n##########\n",
+        );
+        let mut t = Terrain::new(&z);
+        let ids: Vec<&str> = (z.objects.iter())
+            .filter(|o| matches!(o.kind, ObjKind::Gate(_)))
+            .map(|o| o.id.as_str())
+            .collect();
+        // A boss's is open until the fight.
+        let cells = |x: f32| [48.0, 32.0, 16.0].map(|y| Rect::new(x, y, TILE, TILE));
+        assert_eq!(t.closed_gate_rects(), cells(48.0));
+        assert_eq!(near(&t, 50.0, 40.0, 2.0, 2.0).len(), 1);
+        assert!(near(&t, 118.0, 40.0, 2.0, 2.0).is_empty());
+        assert!(t.set_gate(ids[1], true) && !t.set_gate(ids[1], true));
+        assert_eq!(t.closed_gate_rects(), [cells(48.0), cells(112.0)].concat());
+        let p = near(&t, 118.0, 40.0, 2.0, 2.0)[0];
+        assert_eq!((p.lo, p.hi), (V2::new(109.0, 22.0), V2::new(131.0, 64.0)));
+        assert!(!p.one_way && p.block.is_some());
+        assert!(t.set_gate(ids[0], false) && t.set_gate(ids[1], false));
+        assert!(t.closed_gate_rects().is_empty());
+        assert!(!t.set_gate("t/nothing", true));
+    }
+
+    #[test]
+    fn a_crumbling_ledge_shakes_goes_and_comes_back() {
+        const DT: f32 = 1.0 / 60.0;
+        let z = zone(
+            "legend c crumble\n",
+            "######\n#P...#\n#.c..#\n#....#\n######\n",
+        );
+        let id = &z
+            .objects
+            .iter()
+            .find(|o| o.kind == ObjKind::Crumble)
+            .unwrap()
+            .id;
+        let mut t = Terrain::new(&z);
+        let there = |t: &Terrain| near(t, 36.0, 30.0, 4.0, 4.0).len() == 1;
+        let p = near(&t, 36.0, 30.0, 4.0, 4.0)[0];
+        assert_eq!((p.lo, p.hi), (V2::new(32.0, 32.0), V2::new(48.0, 38.0)));
+        assert!(p.one_way);
+        // Nobody on it: it stays.
+        t.tick(DT, 0.0);
+        assert!(there(&t));
+        assert!(t.trigger_hazard(id) && !t.trigger_hazard(id));
+        let mut turns = Vec::new();
+        let mut was = t.hazard(id);
+        for i in 1..=300 {
+            t.tick(DT, 0.0);
+            let now = t.hazard(id);
+            let holds = matches!(now, Some(CrumbleStage::Solid | CrumbleStage::Shaking));
+            assert_eq!(there(&t), holds);
+            if now != was {
+                turns.push(((i as f32 * DT * 20.0).round() / 20.0, now.unwrap()));
+                was = now;
+            }
+        }
+        use CrumbleStage::{Gone, Reforming, Solid};
+        assert_eq!(turns, [(0.5, Gone), (4.0, Reforming), (4.4, Solid)]);
+        assert!(t.trigger_hazard(id));
+        assert_eq!(t.hazard("t/nothing"), None);
+    }
+
+    #[test]
+    fn platforms_follow_the_clock() {
+        let z = zone(
+            "legend p platform 4 0 32\n",
+            "############\n#...p......#\n#P.........#\n############\n",
+        );
+        let mut t = Terrain::new(&z);
+        // 64 px at 32 px/s on average: there and back in 4 s.
+        let start = V2::new(72.0, 32.0);
+        let x = |c| platform_at(start, V2::new(64.0, 0.0), 4.0, c).x - start.x;
+        assert_eq!(
+            [0.0, 0.5, 1.0, 2.0, 3.0, 4.0].map(x),
+            [0.0, 10.0, 32.0, 64.0, 32.0, 0.0]
+        );
+        assert_eq!(x(1.0 + 4.0e8), 32.0, "any day");
+        // Its speed is the way of the last step: none known in the first.
+        t.tick(0.5, 1.0e8 + 0.5);
+        let at = |t: &Terrain| t.platforms().next().map(|(_, r, v)| (r, v)).unwrap();
+        assert_eq!(at(&t), (Rect::new(59.0, 32.0, 46.0, 6.0), V2::ZERO));
+        t.tick(0.5, 1.0e8 + 1.0);
+        assert_eq!(
+            at(&t),
+            (Rect::new(81.0, 32.0, 46.0, 6.0), V2::new(44.0, 0.0))
+        );
+        let p = near(&t, 90.0, 34.0, 1.0, 1.0)[0];
+        assert!(p.one_way && t.carries(p.block.unwrap()) == V2::new(44.0, 0.0));
+        assert!(near(&t, 60.0, 34.0, 1.0, 1.0).is_empty(), "gone from there");
+    }
+
+    #[test]
+    fn the_boxes_are_the_shipped_ones() {
+        let props = assets("props/props.json");
+        let find = |name: &str| {
+            let p = &props[name];
+            let nums = |k: &str| -> Vec<f32> {
+                let n = p[k].as_array().unwrap().iter();
+                n.map(|v| v.as_f64().unwrap() as f32).collect()
+            };
+            let (c, a) = (nums("collision"), nums("anchor"));
+            Rect::new(c[0] - a[0], c[1] - a[1], c[2], c[3])
+        };
+        for gate in [
+            "gate",
+            "gate_crystal",
+            "gate_foundry",
+            "gate_gale",
+            "gate_tide",
+            "gate_dusk",
+        ] {
+            assert_eq!(find(gate), GATE, "{gate}");
+        }
+        assert_eq!(find("moving_platform"), PLATFORM);
+        assert_eq!(find("crumble_ledge"), CRUMBLE);
+        assert_eq!(find("conveyor"), BELT);
+        for biome in ["foundry", "crystal", "dusk", "tide", "gale", "ruins"] {
+            let text = assets(&format!("tiles/{biome}_tiles.json"));
+            let cat = super::super::autotile::TileCatalog::from_json(&text.to_string()).unwrap();
+            assert_eq!(cat.oneway_rect, [0.0, 0.0, TILE, LEDGE], "{biome}");
+        }
+    }
 }

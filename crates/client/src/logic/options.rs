@@ -115,6 +115,9 @@ pub struct LaunchOptions {
     pub monkey: Option<f32>,
     /// Seed of the monkey's presses.
     pub monkey_seed: u32,
+    /// Testing: our own foe bodies beside the engine's (`nodes/game/foe_physics.rs`), in the zones whose
+    /// id has one of these in it (none: in all).
+    pub foe_physics: Option<Vec<String>>,
     /// Test hook: the bot stands still until this many players (itself included) are in its
     /// zone (a stage that needs a teammate present before the fight starts).
     pub wait_for_party: Option<usize>,
@@ -189,6 +192,7 @@ impl LaunchOptions {
             || self.cosmetics_test.is_some()
             || self.prof_test.is_some()
             || self.monkey.is_some()
+            || self.foe_physics.is_some()
             || self.shot_storm.is_some()
     }
 
@@ -285,6 +289,11 @@ impl LaunchOptions {
                     o.monkey = Some(val.and_then(|v| v.parse().ok()).unwrap_or(120.0));
                 }
                 "--monkey-seed" => o.monkey_seed = val.and_then(|v| v.parse().ok()).unwrap_or(0),
+                "--foe-physics" => {
+                    let list = val.unwrap_or_default();
+                    let zones = list.split(',').filter(|z| !z.is_empty());
+                    o.foe_physics = Some(zones.map(str::to_owned).collect());
+                }
                 "--soak-hop" => o.soak_hop = val.and_then(|v| v.parse().ok()),
                 "--wait-for-party" => o.wait_for_party = val.and_then(|v| v.parse().ok()),
                 "--prof-feast" => o.prof_feast = true,

@@ -41,6 +41,7 @@ mod duel_ui;
 mod dusk;
 mod econ;
 mod econ_selftest;
+mod foe_physics;
 mod frontend;
 mod frontend_selftest;
 mod hints;
@@ -295,6 +296,8 @@ pub struct Game {
     cos: cosmetics_play::CosPlay,
     /// `--contrast-shots` (see `game/contrast.rs`).
     contrast: contrast::ContrastTour,
+    /// `--foe-physics` (see `game/foe_physics.rs`).
+    foe_physics: Option<foe_physics::FoePhysics>,
     /// `--ui-tour`: every screen, checked and captured (see `game/ui_tour.rs`).
     tour: Option<ui_tour::UiTour>,
     /// Sound captions of the session (Settings -> Access).
@@ -402,7 +405,7 @@ impl INode for Game {
         } else if let Some(url) = self.opts.connect.clone() {
             let world = self.last_world.clone();
             self.begin_join(Trip::to_address(url, world));
-        } else if self.online_launch() {
+        } else if self.online_launch() || self.foe_physics_start() {
         } else if self.opts.solo {
             self.start_session(None);
         } else if self.opts.customise {
@@ -933,6 +936,7 @@ impl Game {
         super::appearance_rig::pump();
         self.dev_tick(delta as f32);
         self.ui_tour_tick();
+        self.foe_physics_tick();
         self.monkey_tick(delta as f32);
         self.selftest_tick(delta as f32);
         self.frontend_test_tick(delta as f32);

@@ -2,7 +2,7 @@
 //! on the zone's authority client; a replicated puppet everywhere else.
 //!
 //! The brain (`logic::enemy_ai`) decides; this node senses (floor/wall/ceiling contacts,
-//! targets), applies the brain's [`Drive`] with `move_and_slide`, and draws: sprite sheet
+//! targets), applies the brain's drive with `move_and_slide` ([`foe`]), and draws: sprite sheet
 //! aligned so the sheet's `sprite_feet` pixel sits on the hurtbox's bottom-centre, facing,
 //! telegraphs (the held wind-up pose in a red rim, `logic/telegraph_look.rs`, + a warning mark, the boss's ground warning), elite tint/scale/shield,
 //! the dropper's hidden ceiling pose (dim body, glinting eyes) and a health bar.
@@ -30,12 +30,12 @@ use crate::logic::enemy_ai::{
     champion, enemy_def, leaper, rare, scales, wraith,
 };
 use crate::logic::feel::HitStop;
+use crate::logic::foe::{self, Contacts, Slide};
 use crate::logic::interp::InterpBuffer;
-use crate::logic::math::{Rect, V2, between};
+use crate::logic::math::{Rect, V2};
 use crate::logic::rules;
 use crate::logic::telegraph_look::{self, Options, Tell, look};
 
-const GRAVITY: f32 = 900.0;
 /// After a reliable HP update, snapshot HP is ignored for this long (seconds).
 const HP_LOCK: f64 = 0.4;
 
@@ -327,6 +327,49 @@ pub fn elite_tint(e: Elite) -> Color {
         Elite::Volatile => Color::from_rgba8(255, 150, 120, 255),
         Elite::Smouldering => Color::from_rgba8(255, 190, 110, 255),
         Elite::Warding => Color::from_rgba8(200, 170, 255, 255),
+    }
+}
+
+/// A foe's box, slid by the engine.
+pub struct EngineBody(pub Gd<CharacterBody2D>);
+
+impl Slide for EngineBody {
+    fn feet(&self) -> V2 {
+        lv(self.0.get_global_position())
+    }
+
+    fn place(&mut self, feet: V2) {
+        self.0.set_global_position(gv(feet));
+    }
+
+    fn vel(&self) -> V2 {
+        lv(self.0.get_velocity())
+    }
+
+    fn set_vel(&mut self, vel: V2) {
+        self.0.set_velocity(gv(vel));
+    }
+
+    fn slide(&mut self) -> Contacts {
+        let b = &mut self.0;
+        b.move_and_slide();
+        let wall = match b.is_on_wall() {
+            true if b.get_wall_normal().x > 0.0 => -1,
+            true => 1,
+            false => 0,
+        };
+        Contacts {
+            wall,
+            floor: b.is_on_floor(),
+            ceiling: b.is_on_ceiling(),
+        }
+    }
+
+    fn blocked(&self, from: V2, way: V2) -> bool {
+        let mut b = self.0.clone();
+        let mut xf = b.get_global_transform();
+        xf.origin = gv(from);
+        b.test_move(xf, gv(way))
     }
 }
 
@@ -702,6 +745,20 @@ impl EnemyNode {
         self.brain.elite
     }
 
+    /// There is something of it to see: alive, or its death still plays.
+    pub fn shows(&self) -> bool {
+        self.brain.alive() || self.seen_alive
+    }
+
+    /// What it touched when it last moved.
+    pub fn contacts(&self) -> Contacts {
+        Contacts {
+            wall: self.wall,
+            floor: self.on_floor,
+            ceiling: self.on_ceiling,
+        }
+    }
+
     pub fn feet(&self) -> V2 {
         lv(self.base().get_global_position())
     }
@@ -882,18 +939,7 @@ impl EnemyNode {
             r,
             HitResult::Damaged | HitResult::Killed | HitResult::Shielded
         ) {
-            let def = self.brain.def;
-            let k = if def.is_boss()
-                || def.archetype == Archetype::Champion
-                || self.brain.hanging()
-                || def.archetype == crate::logic::enemy_ai::Archetype::Ambusher
-            {
-                0.0
-            } else if def.poise || steady {
-                0.25
-            } else {
-                1.0
-            };
+            let k = foe::sway(&self.brain, steady);
             self.knockback = knockback * k;
             self.keep.touched();
             self.bar_t = 3.0;
@@ -1054,7 +1100,9 @@ impl EnemyNode {
         let was_alive = self.brain.alive();
         let pos = self.feet();
         let mut vel = lv(self.base().get_velocity());
-        let ledge = self.on_floor && self.brain.alive() && self.ledge_ahead();
+        let ledge = self.on_floor
+            && self.brain.alive()
+            && foe::ledge_ahead(&self.engine_body(), &self.brain);
         let sense = Sense {
             dt,
             pos,
@@ -1118,72 +1166,25 @@ impl EnemyNode {
         }
         out.died = was_alive && !self.brain.alive();
         if self.brain.alive() {
-            vel.x = drive.vx;
-            if let Some(vy) = drive.vy {
-                vel.y = vy;
-            }
-            let struck = self.knockback != V2::ZERO;
-            let legs = self.keep.legs(drive.vy, self.on_floor, struck);
-            if struck {
-                vel = self.knockback;
-                self.knockback = V2::ZERO;
-            }
-            if drive.gravity {
-                vel.y = (vel.y + GRAVITY * dt).min(400.0);
-                if let Some(z) = &around.bounds {
-                    let step = self.base().get_physics_process_delta_time() as f32;
-                    let size = self.brain.size();
-                    if let Some(vx) = keep::brink(z, pos, vel, size, legs, step) {
-                        vel.x = vx;
-                    }
-                }
-            }
-            let mut base = self.base_mut();
-            base.set_velocity(gv(vel));
-            base.move_and_slide();
-            let wall = if base.is_on_wall() {
-                if base.get_wall_normal().x > 0.0 {
-                    -1
-                } else {
-                    1
-                }
-            } else {
-                0
+            let order = foe::Order {
+                drive,
+                pos,
+                vel,
+                dt,
+                step: self.base().get_physics_process_delta_time() as f32,
+                on_floor: self.on_floor,
+                bounds: around.bounds.as_ref(),
+                limits: self.bounds,
             };
-            let (floor, ceiling) = (base.is_on_floor(), base.is_on_ceiling());
-            drop(base);
-            let mut wall = wall;
-            if let Some((lo, hi)) = self.bounds {
-                let half = self.brain.size().x / 2.0;
-                let mut p = self.feet();
-                if p.x - half < lo || p.x + half > hi {
-                    wall = if p.x - half < lo { -1 } else { 1 };
-                    p.x = between(p.x, lo + half, (hi - half).max(lo + half));
-                    let mut base = self.base_mut();
-                    base.set_global_position(gv(p));
-                    let v = base.get_velocity();
-                    base.set_velocity(Vector2::new(0.0, v.y));
-                }
-            }
-            // What flies doesn't leave through an exit in the floor or the ceiling either. (Bosses and
-            // mini-bosses have moves of their own up there.)
-            let mut ceiling = ceiling;
-            let big = self.brain.def.is_boss() || self.brain.def.archetype == Archetype::Champion;
-            if let Some(z) = around.bounds.filter(|_| !drive.gravity && !big) {
-                let mut p = self.feet();
-                let y = between(p.y, self.brain.size().y, z.height);
-                if y != p.y {
-                    ceiling |= y > p.y;
-                    p.y = y;
-                    let mut base = self.base_mut();
-                    base.set_global_position(gv(p));
-                    let v = base.get_velocity();
-                    base.set_velocity(Vector2::new(v.x, 0.0));
-                }
-            }
-            self.wall = wall;
-            self.on_floor = floor;
-            self.on_ceiling = ceiling;
+            let mut body = self.engine_body();
+            let on = foe::go(
+                &mut body,
+                &self.brain,
+                &order,
+                &mut self.keep,
+                &mut self.knockback,
+            );
+            (self.wall, self.on_floor, self.on_ceiling) = (on.wall, on.floor, on.ceiling);
         } else if self.seen_alive && !self.on_floor {
             self.drop_body(vel.y, dt);
         }
@@ -1193,22 +1194,12 @@ impl EnemyNode {
 
     /// Killed in the air: the body drops while its death row plays.
     fn drop_body(&mut self, vy: f32, dt: f32) {
-        let mut base = self.base_mut();
-        base.set_velocity(Vector2::new(0.0, (vy + GRAVITY * dt).clamp(0.0, 400.0)));
-        base.move_and_slide();
-        let floor = base.is_on_floor();
-        drop(base);
-        self.on_floor = floor;
+        self.on_floor = foe::drop_body(&mut self.engine_body(), vy, dt);
     }
 
-    /// No floor just in front of the feet (a ledge or a pit), probed with a short test move.
-    fn ledge_ahead(&mut self) -> bool {
-        let half = self.brain.size().x / 2.0;
-        let facing = f32::from(self.brain.facing);
-        let mut base = self.base_mut();
-        let mut xf = base.get_global_transform();
-        xf.origin += Vector2::new(facing * (half + 3.0), -2.0);
-        !base.test_move(xf, Vector2::new(0.0, 10.0))
+    /// This body, as [`foe`] moves it. (No borrow of ours is held while the engine does.)
+    fn engine_body(&self) -> EngineBody {
+        EngineBody(self.base().clone().upcast())
     }
 
     /// Non-authority: follow replicated state.
