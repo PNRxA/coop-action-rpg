@@ -22,11 +22,12 @@ pub use codec::{CodecError, decode, encode, hello_version};
 pub use duel::{DUEL_MAX_ROUNDS, DuelMsg, DuelRing, DuelRules, DuelSnap};
 pub use items::{EquipSlot, ItemId, ItemInstance, Rarity, Stats};
 pub use messages::{
-    AnimState, ClientMsg, DuskRefusal, EnemyAi, EntityId, EntityState, GameEvent, GearInfo,
-    LODGING_MAX_ITEMS, LODGING_MAX_NOTE, LODGING_MAX_SHOWN, LODGING_MAX_TEXT, LODGING_MAX_TROPHIES,
-    LodgingItem, LodgingLayout, LodgingMsg, MUSIC_MAX_NOTES, MUSIC_MAX_TUNE, MusicMsg, MusicNote,
-    MusicTune, PartyMember, PlayerId, PlayerInfo, PlayerProfile, PlayerState, RejectReason,
-    ServerMsg, TradeStep, TrialSnap, Welcome, ZoneWelcome,
+    AnimState, ClientMsg, DuskRefusal, EnemyAi, EntityId, EntityState, EventSnap, GameEvent,
+    GearInfo, Hit, HitStatus, LODGING_MAX_ITEMS, LODGING_MAX_NOTE, LODGING_MAX_SHOWN,
+    LODGING_MAX_TEXT, LODGING_MAX_TROPHIES, Limn, LodgingItem, LodgingLayout, LodgingMsg,
+    MUSIC_MAX_NOTES, MUSIC_MAX_TUNE, MusicMsg, MusicNote, MusicTune, PartyMember, PlayerId,
+    PlayerInfo, PlayerProfile, PlayerState, RejectReason, ServerMsg, Shooter, ShotSnap, TradeStep,
+    TrialSnap, Visitor, Welcome, ZoneWelcome, state_flags,
 };
 
 pub use market::{ChestAct, ChestLine, MarketListing, MarketNews, MarketSale, MarketView};

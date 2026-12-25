@@ -6,10 +6,12 @@
 
 pub mod autotile;
 pub mod balance;
+pub mod body;
 pub mod content;
 pub mod coop;
 pub mod dusk;
 pub mod enemy_ai;
+pub mod foe;
 pub mod inbound;
 pub mod level;
 pub mod limn;
@@ -21,6 +23,7 @@ pub mod rest;
 pub mod sheet;
 pub mod sounding;
 pub mod status;
+pub mod terrain;
 pub mod tide;
 pub mod trials;
 pub mod tuning;
@@ -31,3 +34,4 @@ pub mod wind;
 pub mod world;
 pub mod world_events;
 pub mod zone;
+pub mod zone_sim;

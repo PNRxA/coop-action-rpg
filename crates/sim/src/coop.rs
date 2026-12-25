@@ -37,14 +37,7 @@ pub fn rescale_hp(hp: i32, old_max: i32, new_max: i32) -> i32 {
     (v as i32).clamp(1, new_max.max(1))
 }
 
-/// The status part of an `EntityHitStatus`.
-#[derive(Debug, Clone, Copy, PartialEq)]
-pub struct HitStatus {
-    pub status: u8,
-    pub secs: f32,
-    pub power: i32,
-    pub stacks: u8,
-}
+pub use coop_protocol::HitStatus;
 
 /// Kill numbering per entity. The authority numbers each death of an entity (1, 2, ...); every
 /// client records the numbers it has seen, so a kill is counted exactly once everywhere and a

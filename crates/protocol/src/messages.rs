@@ -20,6 +20,11 @@ use crate::store::{
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
 pub struct PlayerId(pub u32);
 
+impl PlayerId {
+    /// Whoever simulates the zone, as the sender of what its foes do. No player ever has this id.
+    pub const ZONE: PlayerId = PlayerId(u32::MAX);
+}
+
 /// Id of a world entity (enemy, pickup...). Allocated by the world's authority client.
 #[derive(
     Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Default, Serialize, Deserialize,
@@ -93,6 +98,40 @@ pub struct PlayerState {
     pub glow: u8,
     /// Where the sender's wisp flies, px from `pos` (none = it is in its lamp).
     pub wisp: Option<[i16; 2]>,
+    // ---- Protocol v31: the server simulates the zones ----
+    /// What foes have to know besides ([`state_flags`]).
+    pub flags: u8,
+}
+
+/// Bits of [`PlayerState::flags`].
+pub mod state_flags {
+    /// In the air (jumping, falling, dashing up there).
+    pub const AIR: u8 = 1;
+    /// Foes leave them alone (in a duel).
+    pub const SPARED: u8 = 2;
+    /// Small foes go for their wisp.
+    pub const LURES: u8 = 4;
+}
+
+/// What a zone has to know of a player's game besides their state.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+pub struct Visitor {
+    /// Still in the opening quests: no rare foes for them.
+    pub novice: bool,
+    /// No world event starts around them (they learn the game, alone).
+    pub spared: bool,
+    /// The assist option's factor on foes' wind-ups; heeded only while they are alone in the zone.
+    pub windups: f32,
+}
+
+impl Default for Visitor {
+    fn default() -> Self {
+        Self {
+            novice: false,
+            spared: false,
+            windups: 1.0,
+        }
+    }
 }
 
 /// State of one world entity, simulated by the world's authority client.
@@ -126,6 +165,9 @@ pub struct EntityState {
     pub status_secs: [u8; 8],
     /// Strength of each active status (damage per tick x stacks, or percent).
     pub status_power: [u16; 8],
+    // ---- Protocol v31 ----
+    /// It has noticed somebody.
+    pub aggro: bool,
 }
 
 /// Replicated AI state of one enemy (client-side meaning per AI archetype). Carries everything
@@ -576,6 +618,87 @@ pub enum GameEvent {
         to: Option<PlayerId>,
         msg: crate::duel::DuelMsg,
     },
+    // ---- The server simulates the zones (protocol v31). Append new variants below. ----
+    /// A blow of the sender's on a foe, for whoever simulates the zone.
+    Hit(Hit),
+    /// A decoy of the sender's stands now: foes within `radius` go for it.
+    Lure {
+        pos: [f32; 2],
+        radius: f32,
+        secs: f32,
+        /// Only ordinary foes heed it.
+        small: bool,
+    },
+    /// What the zone has to know of the sender's game has changed.
+    Visits(Visitor),
+}
+
+/// One blow on a foe: what only the attacker's game knows. Answered by `HitResolved`.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+pub struct Hit {
+    /// The attacker's count, from 1. (0 in a `HitResolved`: harm over time of a status they put there.)
+    pub seq: u32,
+    pub entity: EntityId,
+    pub damage: i32,
+    pub crit: bool,
+    pub knockback: [f32; 2],
+    /// Milliseconds the foe is held still (hit-stop).
+    pub hold_ms: u8,
+    /// Struck from afar.
+    pub shooter: Option<Shooter>,
+    pub status: Option<HitStatus>,
+    pub limn: Option<Limn>,
+    /// It takes a limning off the foe.
+    pub strikes: bool,
+}
+
+/// Where somebody stands who fights from afar.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+pub struct Shooter {
+    pub from: [f32; 2],
+    pub stagger_pct: u8,
+}
+
+/// A status a blow leaves.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+pub struct HitStatus {
+    pub status: u8,
+    pub secs: f32,
+    pub power: i32,
+    pub stacks: u8,
+}
+
+/// A blow leaves the foe limned.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+pub struct Limn {
+    pub secs: f32,
+    /// Percent more, from relics.
+    pub more: u8,
+}
+
+/// A foe's shot in the air, for whoever comes in.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+pub struct ShotSnap {
+    pub seq: u32,
+    pub owner: EntityId,
+    pub kind: u8,
+    /// As it was fired.
+    pub pos: [f32; 2],
+    pub vel: [f32; 2],
+    pub delay: f32,
+    /// Seconds since then.
+    pub age: f32,
+}
+
+/// How a world event stands (the fields of `GameEvent::WorldEventState`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct EventSnap {
+    pub slot: u64,
+    pub kind: u8,
+    pub progress: u16,
+    pub goal: u16,
+    pub participants: u16,
+    pub done: bool,
 }
 
 /// Most notes one [`MusicMsg::Notes`] carries.
