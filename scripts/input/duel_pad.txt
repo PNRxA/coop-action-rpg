@@ -38,7 +38,13 @@ focus
 pad 0
 wait 3
 log ask by the pad
-pad 11
+# (From the Party window, by way of the map: Up is the camp-fire's or theirs, wherever the duel left the two.)
+pad 8
+wait 0.8
+pad 3
+wait 0.8
+focus
+pad 0
 waitfor Friendly duel
 pad 12
 wait 0.3
