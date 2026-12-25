@@ -101,7 +101,7 @@ fn left_alone_it_goes_home_whole_and_sleeps() {
 }
 
 #[test]
-fn a_new_authority_goes_on_from_the_wire() {
+fn a_zone_made_again_goes_on_from_the_wire() {
     for d in champions() {
         let mut b = EnemyBrain::new(d, V2::ZERO, 10);
         let mut pos = V2::ZERO;

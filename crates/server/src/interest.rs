@@ -1,5 +1,5 @@
 //! Interest management (protocol v13): what each recipient in a zone needs of the zone's
-//! snapshots. Routing decisions only (the relay still never looks at gameplay):
+//! snapshots. Routing decisions only:
 //!
 //! - **Player states** are relayed at the full 20 Hz between players near each other. A player
 //!   far from the recipient (off their screen by a margin) is relayed at most every

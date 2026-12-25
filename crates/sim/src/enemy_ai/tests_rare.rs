@@ -203,7 +203,7 @@ fn chased_for_long_it_is_gone_without_a_trace() {
             let t = V2::new(w.pos.x - 90.0, 0.0);
             w.step(&mut b, &[t]);
             puffed += u32::from(rare::gone(&b));
-            // (And whoever takes over in the middle doesn't start counting again.)
+            // (And a zone made again in the middle doesn't start counting again.)
             if i == 600 {
                 let mut c = EnemyBrain::new(d, V2::ZERO, 5);
                 c.hp = b.hp;

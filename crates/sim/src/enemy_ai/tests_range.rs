@@ -304,7 +304,7 @@ fn who_can_leap_reaches_a_ledge_and_a_far_side() {
 }
 
 #[test]
-fn a_leap_is_telegraphed_and_survives_a_hand_over() {
+fn a_leap_is_telegraphed_and_goes_on_from_the_wire() {
     let mut w = World::new();
     w.ledges.push((150.0, 250.0, 64.0));
     let from = V2::new(200.0, -64.0);

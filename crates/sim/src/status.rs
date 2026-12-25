@@ -317,8 +317,8 @@ impl StatusSet {
         (((raw * (100 - pct)) + 50) / 100, true)
     }
 
-    /// Display-only set rebuilt from a replicated mask (puppets, icons). A client that takes
-    /// over an enemy's simulation also starts from this: short tails at a nominal strength.
+    /// Display-only set rebuilt from a replicated mask (puppets, icons): short tails at a
+    /// nominal strength.
     pub fn from_mask(mask: u16, tail_secs: f32, dot_power: i32) -> Self {
         let mut s = Self::default();
         for def in &statuses().statuses {
@@ -345,7 +345,7 @@ impl StatusSet {
         (secs, power)
     }
 
-    /// The set a client that takes over an enemy continues with: the replicated durations and
+    /// The set a zone made again continues with: the replicated durations and
     /// strengths (stacks folded into the power), or a short tail at `dot_power` for a status
     /// the snapshot has no duration for.
     pub fn from_wire(

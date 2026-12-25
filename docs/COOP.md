@@ -1,13 +1,13 @@
 # Co-op
 
 Everything that makes playing together more than playing side by side. Networking basics
-(relay, zones, who decides what, downed / revive) are in [ARCHITECTURE.md](ARCHITECTURE.md); quests'
+(server, zones, who decides what, downed / revive) are in [ARCHITECTURE.md](ARCHITECTURE.md); quests'
 co-op rules in [QUESTS.md](QUESTS.md#co-op-rules).
 
 Code: `crates/client/src/nodes/game/coop.rs` (party HUD extras, pings, Party window, travel,
 synergies), `coop_trade.rs` (trade window), `coop_event.rs` (world events), `trials.rs` (Lantern
 Trials); pure rules with unit tests in `logic/party.rs`, `logic/trade.rs`,
-`crates/sim/src/{world_events,trials}.rs`; relay side in `crates/server/src/interest.rs`.
+`crates/sim/src/{world_events,trials}.rs`; server side in `crates/server/src/{zones,interest}.rs`.
 Protocol v15 (v13 added the co-op layer; v14 hardened it: journaled trades, trades routed to
 their partner in any zone; v15 the trials' state, requests and world-wide notices).
 
@@ -326,7 +326,7 @@ beat the zone shares. Tunes can be recorded and given. [INSTRUMENTS.md](INSTRUME
 ## Ranged weapons (protocol v18)
 
 `ShotLoosed` starts the same flight on every screen in the zone; only the shooter tests it against
-foes (`EntityHit`, like a slash) and says with `ShotEnded` where it stopped. No friendly fire. Someone
+foes (`Hit`, like a slash) and says with `ShotEnded` where it stopped. No friendly fire. Someone
 shooting from afar rouses foes, someone in melee keeps a boss to its normal pattern. Limits, wire
 format: [RANGED.md](RANGED.md#network-protocol-v18).
 
@@ -378,8 +378,9 @@ more they are:
 
 **Fake players, one zone** (`cargo run --release -p coop-server --example crowd -- URL N 15
 PID`: everyone in Rootwound, two thirds running back and forth over 2400 px, one third idle,
-swings and hits twice a second, one of them sending 24 enemies at 15 Hz; payload bytes received
-per client, relay CPU of one core):
+swings and hits twice a second; payload bytes received per client, server CPU of one core. Measured when the server
+only passed messages on, 24 enemies at 15 Hz among them; what it costs now that it runs the zones:
+[HOSTING.md](HOSTING.md#what-it-costs)):
 
 | Players | Before (v12 relay) | After (v13) |
 | --- | --- | --- |
@@ -397,7 +398,7 @@ in per client): 2 players 9.9 -> 4.2 KB/s, 4 players 15.6 -> 6.7 KB/s, 8 players
 **Interest management, made safe (v14).** Nobody misses what happened out of their range: an enemy
 that **comes into a recipient's range** (it walked there, the enemy moved, or it teleported to a
 checkpoint) gets its remembered state at once, dead / dormant ones included; and a **late
-joiner** gets the merged zone memory. On the client, **remote players** use an adaptive
+joiner** gets the whole zone as it stands. On the client, **remote players** use an adaptive
 interpolation delay (the longest of the last few gaps between moving samples +10 % + 30 ms,
 0.1-0.4 s, changing at most 0.4 s per second), samples are spaced at the sender's 20 Hz even when
 they arrive together, and hit-stop pauses their clock instead of making it catch up.
@@ -407,7 +408,7 @@ Measured: a runner at 5 Hz with 30 ms jitter showed 24 visible jumps in 18 s wit
 Galleries): 0 jumps, worst 607 px/s on screen, 0.31 s delay while far; `coop-eight` (8 real
 clients fighting): at most 2 frames faster than real movement per run (pogo bounces).
 
-What changed: the relay's interest management and bundling (`crates/server/src/interest.rs`,
+What changed: the server's interest management and bundling (`crates/server/src/interest.rs`,
 see [ARCHITECTURE.md](ARCHITECTURE.md#co-op-layer-and-interest-management-protocol-v13)) and the
 lighter enemy snapshots. The smoke stage `coop-crowd` runs 30 fake players plus 2 game clients
 in one zone.
@@ -420,7 +421,7 @@ in one zone.
   sides choosing the same way), `logic::custody` (trades by the server, anyone killed at any step),
   `logic::party` (markers, travel rules, combos), `logic::interp` (5 Hz smoothness, bursts,
   hit-stop), `logic::interact` (players only when nothing else is in reach), `logic::exploits`
-  (trading mints nothing), `interest` and `hub` in the relay, server tests for range entry and trades routed across zones.
+  (trading mints nothing), `interest` and `hub` in the server, server tests for range entry and trades routed across zones.
 - Smoke stages: `coop-party` (pings, mid-dialogue late join, a saved trade), `coop-travel`,
   `revive-far` (a revive never takes anyone to their last shrine, a bleed-out does),
   `ally-late` (the ally's position comes late), `talk-quit` (someone leaves mid-dialogue),

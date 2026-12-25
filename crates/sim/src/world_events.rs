@@ -7,7 +7,7 @@
 //!   and the announcement ("in a minute", "now") is local.
 //! - **Running it**: only while players are in the event's zone; that zone's simulation
 //!   runs it (waves, the elite, progress) and shares its state (`GameEvent::WorldEventState`,
-//!   protocol v13). Everyone else, and a client that takes over, continues from that state.
+//!   protocol v13). The games show it; a zone taken up again continues from it.
 //! - **Progress only goes up** and nothing a player does can fail an event for others: it ends
 //!   when its goal is reached (success) or its time runs out (a smaller reward by progress).
 //! - **Contribution** is tracked by each player for themselves (kills they hit, items
