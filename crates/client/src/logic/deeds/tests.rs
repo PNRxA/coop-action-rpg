@@ -696,7 +696,7 @@ fn two_lines_and_then_one_for_the_rest() {
     assert_eq!(h.tick(7.0), None);
     assert_eq!(
         h.tick(16.0).as_deref(),
-        Some("3 more deeds done (+330 coins). See Deeds.")
+        Some("3 more steps done (+330 coins). See Deeds.")
     );
     assert_eq!(h.tick(40.0), None);
     assert_eq!(
@@ -714,8 +714,17 @@ fn an_old_save_is_one_line() {
     let line = herald::already(&done).unwrap();
     assert!(line.ends_with("See Deeds.") && line.len() < 70, "{line}");
     let n: usize = line.split(' ').next().unwrap().parse().unwrap();
-    let any = DEEDS.iter().filter(|d| d.done(&a) > 0).count();
-    assert_eq!(n, any, "deeds, not steps");
+    assert_eq!(n, total(&a).0, "what the page's header says");
+    let begun = DEEDS.iter().filter(|d| d.done(&a) > 0).count();
+    let part = begun - n;
+    assert!(
+        part == 0 || line.contains(&format!(", {part} more in part")),
+        "{line}"
+    );
+    assert_eq!(
+        herald::already(&[one("not_there", 0), one("not_there", 1)]).unwrap(),
+        "Yours already in part: Not There (+100 coins). See Deeds."
+    );
     assert_eq!(herald::already(&[]), None);
     assert_eq!(
         herald::already(&[one("master", 0)]).as_deref(),
@@ -751,7 +760,8 @@ fn at(x: f32, y: f32) -> Now<'static> {
         zone: "somewhere",
         biome: Biome::Ruins,
         feet: V2::new(x * TILE, y * TILE),
-        fall: 0.0,
+        vel: V2::ZERO,
+        steer: 0.0,
         on_floor: false,
         wall: false,
         swimming: false,
@@ -760,10 +770,11 @@ fn at(x: f32, y: f32) -> Now<'static> {
         lift: 0.0,
         facing: 1,
         jumped: false,
+        kicked: false,
         air_jumped: false,
         wall_jumped: false,
         dashed: false,
-        bounced: false,
+        bounced: None,
         sitting: false,
         alive: true,
     }
@@ -813,19 +824,20 @@ fn walls_and_tricks_count_until_one_lands() {
 #[test]
 fn bounces_need_a_second_one() {
     let mut b = Body::default();
-    let hop = |b: &mut Body| {
+    let hop = |b: &mut Body, swing: u32| {
         b.tick(&Now {
-            bounced: true,
+            bounced: Some(swing),
             ..at(0.0, 0.0)
         })
     };
-    assert!(hop(&mut b).is_empty());
-    assert_eq!(hop(&mut b), [Note::Best("bounce", 2)]);
+    assert!(hop(&mut b, 1).is_empty());
+    assert!(hop(&mut b, 1).is_empty(), "the same slash on a second foe");
+    assert_eq!(hop(&mut b, 2), [Note::Best("bounce", 2)]);
     b.tick(&Now {
         on_floor: true,
         ..at(0.0, 0.0)
     });
-    assert!(hop(&mut b).is_empty());
+    assert!(hop(&mut b, 3).is_empty());
 }
 
 #[test]
@@ -848,40 +860,11 @@ fn seconds_in_the_air_count_in_the_plumbless() {
     assert!(elsewhere.is_empty());
 }
 
-/// The first shaft of the Long Plumb, light for 36 tiles, is enough with one plain jump, played with
-/// the real movement: nobody needs a second jump, wings or luck.
-#[test]
-fn hang_time_needs_only_the_long_plumb() {
-    use crate::logic::movement::{Contacts, Controller, MoveInput, MoveParams};
-    let mut c = Controller::new(MoveParams::default());
-    c.set_weight(crate::logic::weight::LIGHT, 0);
-    let (mut y, mut vel, mut secs) = (0.0, V2::ZERO, 0.0);
-    let dt = 1.0 / 60.0;
-    let mut floor = true;
-    while y < 34.0 * TILE && secs < 20.0 {
-        let input = MoveInput {
-            jump_pressed: floor,
-            jump_held: true,
-            ..Default::default()
-        };
-        let on = Contacts {
-            on_floor: floor,
-            ..Default::default()
-        };
-        vel = c.step(dt, &input, on, vel).0;
-        floor = false;
-        y += vel.y * dt;
-        secs += dt;
-    }
-    let need = deed("hang_time").unwrap().most() as f32;
-    assert!(secs > need + 0.4, "{secs:.1} s in the air");
-}
-
 #[test]
 fn falls_are_measured_from_where_they_began() {
     // A third of a tile a tick.
     let fall = |i: usize| Now {
-        fall: 300.0,
+        vel: V2::new(0.0, 300.0),
         ..at(0.0, i as f32 * 0.3)
     };
     let mut b = Body::default();
@@ -911,27 +894,10 @@ fn falls_are_measured_from_where_they_began() {
     );
     // (Going through a door is no fall.)
     let far = |i: usize| Now {
-        fall: 300.0,
+        vel: V2::new(0.0, 300.0),
         ..at(0.0, i as f32 * 20.0)
     };
     assert!(play(&mut Body::default(), 10, far).is_empty());
-}
-
-#[test]
-fn the_tide_carries_only_who_lets_it() {
-    let rest = |i: usize| Now {
-        biome: Biome::Tide,
-        swimming: true,
-        depth: crate::logic::tide::FLOAT_DEPTH,
-        ..at(0.0, -0.05 * i as f32)
-    };
-    let got = play(&mut Body::default(), 165, rest);
-    assert_eq!(got, [Note::Add("rising_tide", 1)]);
-    let kicks = |i: usize| Now {
-        depth: 60.0,
-        ..rest(i)
-    };
-    assert!(play(&mut Body::default(), 400, kicks).is_empty());
 }
 
 #[test]
@@ -1004,10 +970,30 @@ fn soles_wear_and_sitting_takes_its_time() {
     let mut b = Body::default();
     let run = |i: usize| Now {
         on_floor: true,
+        steer: 1.0,
+        vel: V2::new(0.15 * TILE * 60.0, 0.0),
         ..at(i as f32 * 0.15, 0.0)
     };
     let got = play(&mut b, 700, run);
     assert_eq!(got, vec![Note::Add("worn_soles", body::LOT); 2]);
+    // Standing on a platform or a belt, or pushed along by the wind.
+    let carried = |i: usize| Now {
+        steer: 0.0,
+        vel: V2::ZERO,
+        ..run(i)
+    };
+    assert!(play(&mut Body::default(), 1400, carried).is_empty());
+    let blown = |i: usize| Now {
+        steer: 0.0,
+        ..run(i)
+    };
+    assert!(play(&mut Body::default(), 1400, blown).is_empty());
+    // Running along a belt that is as fast again: the half that is ours.
+    let helped = |i: usize| Now {
+        vel: V2::new(0.075 * TILE * 60.0, 0.0),
+        ..run(i)
+    };
+    assert_eq!(play(&mut Body::default(), 700, helped).len(), 1);
     let sit = |_| Now {
         sitting: true,
         on_floor: true,

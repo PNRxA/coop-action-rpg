@@ -19,6 +19,7 @@ use coop_protocol::{AnimState, ClientMsg, EntityId, GameEvent, PlayerId};
 use godot::classes::{AtlasTexture, Texture2D};
 use godot::prelude::*;
 
+use super::coop::hint_line;
 use super::econ::ui_event;
 use super::station::{Act, Entry, Icon, Key, Screen};
 use super::{Game, Session};
@@ -28,10 +29,11 @@ use crate::logic::cosmetics;
 use crate::logic::deeds::body::{Body, Now};
 use crate::logic::deeds::herald::{self, Heard, Herald};
 use crate::logic::deeds::{self as rules, Count, DEEDS, Deed, Gift, Group, notes};
-use crate::logic::movement::AttackDir;
+use crate::logic::movement::{AttackDir, Contacts, MoveInput};
 use crate::logic::quests::QuestEvent;
 use crate::logic::quests::data::MusicDeed;
 use crate::logic::zone::Biome;
+use crate::nodes::projectiles::PROJ_ENTITY_BASE;
 use crate::nodes::theme;
 
 /// Seconds between looks at the save.
@@ -56,6 +58,8 @@ pub(super) struct DeedState {
     look_t: f64,
     /// What the save showed when the session began has been credited.
     begun: bool,
+    /// The deed whose line the HUD shows; the line is made anew when a count moves.
+    tracked: Option<String>,
     herald: Herald,
     heard: HashMap<PlayerId, Heard>,
     body: Body,
@@ -93,20 +97,24 @@ impl Game {
             return;
         };
         self.account();
+        let mut moved = false;
         if !self.rpg.econ.readonly {
-            self.deeds_look(&mut s, noted, dt);
+            moved = self.deeds_look(&mut s, noted, dt);
         }
         if let Some(line) = self.deeds.herald.tick(self.deeds.clock) {
             godot_print!("[deed] told: {line}");
             s.rpg.hud.push(&line, theme::COL_ACCENT);
         }
-        s.quests
-            .hud
-            .set_deed(rules::tracked_line(self.acct(), &self.character));
+        if moved || self.deeds.tracked != self.character.deed {
+            self.deeds.tracked = self.character.deed.clone();
+            let line = rules::tracked_line(self.acct(), &self.character);
+            s.quests.hud.set_deed(line);
+        }
         self.session = Some(s);
     }
 
-    fn deeds_look(&mut self, s: &mut Session, noted: Vec<notes::Note>, dt: f64) {
+    /// Counts and pays. True if something moved.
+    fn deeds_look(&mut self, s: &mut Session, noted: Vec<notes::Note>, dt: f64) -> bool {
         let mut moved = false;
         if !noted.is_empty() {
             let was = self.acct().deeds.clone();
@@ -125,7 +133,7 @@ impl Game {
                 moved |= rules::look(a, c, w, world);
             }
         } else if !moved {
-            return;
+            return false;
         }
         if moved {
             self.econ_mark_dirty();
@@ -133,6 +141,7 @@ impl Game {
         let open = self.station_screen() == Some(Screen::Deeds);
         if rules::due(self.acct()) {
             self.deeds_claim(s);
+            moved = true;
             if open {
                 // (Another lantern is lit.)
                 self.station_refresh();
@@ -146,6 +155,7 @@ impl Game {
             let rows = self.deeds_rows_now();
             self.station_update(rows, &self.deeds_purse());
         }
+        moved
     }
 
     /// Pays every step that is reached and says so.
@@ -196,8 +206,8 @@ impl Game {
     /// A friend finished a big one, wherever they are.
     pub(super) fn deeds_on_event(&mut self, s: &mut Session, from: PlayerId, num: u16, step: u8) {
         let who = super::coop_trade::member_name(s, from);
+        // (No line, no log either: whatever somebody's game sends, it fills neither.)
         let Some(line) = herald::friend_line(&who, num, step) else {
-            godot_print!("[deed] #{}: {num}/{step} is no news", from.0);
             return;
         };
         let now = self.deeds.clock;
@@ -290,32 +300,27 @@ impl Game {
     pub(super) fn deeds_after_player(
         &mut self,
         s: &Session,
+        input: &MoveInput,
         out: &crate::nodes::player::TickOut,
         dt: f32,
     ) {
         let now = {
             let p = s.player.bind();
             let c = p.controller();
-            Now {
-                dt,
-                zone: &s.zone.zone_id,
-                biome: s.zone.zone().biome,
-                feet: p.feet(),
-                fall: p.velocity().y,
+            let on = Contacts {
                 on_floor: p.on_floor(),
-                wall: p.wall() != 0,
-                swimming: p.swimming(),
-                depth: c.water.depth,
-                push: c.air.push,
-                lift: c.air.lift,
-                facing: p.facing(),
-                jumped: out.events.jumped,
-                air_jumped: out.events.air_jumped,
-                wall_jumped: out.events.wall_jumped,
-                dashed: out.events.dashed,
-                bounced: out.hits.iter().any(|(_, dir)| *dir == AttackDir::Down),
+                wall: p.wall(),
+            };
+            let here = (s.zone.zone_id.as_str(), s.zone.zone().biome);
+            // (A shot is no foe's head.)
+            let foe = |(id, dir): &(EntityId, AttackDir)| {
+                *dir == AttackDir::Down && id.0 < PROJ_ENTITY_BASE
+            };
+            Now {
+                bounced: out.hits.iter().any(foe).then(|| c.swing_id()),
                 sitting: out.anim == AnimState::Sit,
                 alive: p.alive(),
+                ..Now::of(here, dt, c, input, &out.events, on, p.feet(), p.velocity())
             }
         };
         for n in self.deeds.body.tick(&now) {
@@ -571,7 +576,10 @@ impl Game {
     pub(super) fn deeds_hint(&self) -> Vec<Line> {
         vec![
             dim("Things worth doing, for all your characters together. Nothing here runs out."),
-            dim("Confirm on one to keep it in sight while you play."),
+            dim(hint_line(&[(
+                "confirm",
+                "on one: keep it in sight while you play",
+            )])),
         ]
     }
 
@@ -614,6 +622,15 @@ impl Game {
         }
         if d.group == Group::Together {
             out.push(dim("This one takes a friend."));
+        }
+        if !all {
+            let on = self.character.deed.as_deref() == Some(d.id);
+            let what = if on {
+                "stop tracking it"
+            } else {
+                "track it while you play"
+            };
+            out.push(dim(hint_line(&[("confirm", what)])));
         }
         if !all && !matches!(d.count, Count::Save(_)) {
             out.push(dim("Counted since version 0.3."));
@@ -691,6 +708,7 @@ impl Game {
         self.character.owned_looks = real.looks;
         self.character.deed = real.tracked;
         self.character.lodging = real.lodging;
+        self.deeds.tracked = None;
         if let Some(s) = &mut self.session {
             s.quests.hud.set_deed(None);
         }

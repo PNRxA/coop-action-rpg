@@ -1,6 +1,8 @@
 //! What is said when deeds are done: a line for each, but never a flood. Whoever comes with an old
 //! save reads one line for all of it.
 
+use std::collections::BTreeSet;
+
 use super::Done;
 
 /// Lines said at most within [`SPELL`] seconds; what comes on top is one line at its end.
@@ -39,7 +41,8 @@ pub fn friend_line(who: &str, num: u16, step: u8) -> Option<String> {
     })
 }
 
-/// The one line for everything the save showed already when the session began.
+/// The one line for everything the save showed already when the session began. It counts like the
+/// page does: a deed is done with its last step.
 pub fn already(done: &[Done]) -> Option<String> {
     let coins: u32 = done.iter().map(Done::coins).sum();
     let pay = if coins > 0 {
@@ -47,19 +50,20 @@ pub fn already(done: &[Done]) -> Option<String> {
     } else {
         String::new()
     };
-    match done {
-        [] => None,
-        [d] => Some(format!("Yours already: {}{pay}. See Deeds.", d.deed().name)),
-        _ => {
-            let mut nums: Vec<u16> = done.iter().map(|d| d.num).collect();
-            nums.dedup();
-            let n = nums.len();
-            Some(match n {
-                1 => format!("Yours already: {}{pay}. See Deeds.", done[0].deed().name),
-                _ => format!("{n} deeds were yours already{pay}. See Deeds."),
-            })
-        }
-    }
+    let nums: BTreeSet<u16> = done.iter().map(|d| d.num).collect();
+    let last = |d: &&Done| d.step + 1 == d.deed().steps.len();
+    let whole = done.iter().filter(last).count();
+    let part = nums.len() - whole;
+    let what = match (whole, part) {
+        (0, 0) => return None,
+        (1, 0) => format!("Yours already: {}", done[0].deed().name),
+        (0, 1) => format!("Yours already in part: {}", done[0].deed().name),
+        (n, 0) => format!("{n} deeds were yours already"),
+        (0, n) => format!("{n} deeds were yours in part already"),
+        (1, n) => format!("1 deed was yours already, {n} more in part"),
+        (n, m) => format!("{n} deeds were yours already, {m} more in part"),
+    };
+    Some(format!("{what}{pay}. See Deeds."))
 }
 
 /// Decides what is said and when.
@@ -108,7 +112,7 @@ impl Herald {
                 } else {
                     String::new()
                 };
-                Some(format!("{} more deeds done{pay}. See Deeds.", more.len()))
+                Some(format!("{} more steps done{pay}. See Deeds.", more.len()))
             }
         }
     }

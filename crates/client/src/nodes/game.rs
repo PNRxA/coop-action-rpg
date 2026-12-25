@@ -1631,7 +1631,7 @@ impl Game {
         // Skill XP from moving/fighting, sprint, auras, toasts (`game/skills.rs`).
         self.skills_after_player(s, &out, dt);
         self.quests_after_player(s, &out);
-        self.deeds_after_player(s, &out, dt);
+        self.deeds_after_player(s, &input, &out, dt);
         // One target for Up among NPCs, stations, props and resource nodes.
         self.interact_tick(s);
         drop(span);

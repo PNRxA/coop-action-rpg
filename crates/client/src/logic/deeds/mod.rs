@@ -23,6 +23,8 @@ pub mod measure;
 pub mod notes;
 #[cfg(test)]
 mod tests;
+#[cfg(test)]
+mod tests_body;
 
 use super::account::Account;
 use super::character::Character;

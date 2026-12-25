@@ -19,7 +19,7 @@ counting and paying), play and the page `crates/client/src/nodes/game/deeds.rs`,
   folded; Confirm again lets it go. Its progress never unfolds the quest list. It is the character's own choice and is gone when the deed is done.
 - **When one is done** the feed says so in one line with what it brought, with the sound of a coin. No popup, no
   banner. More than two within ten seconds: two lines, then one for the rest.
-- **An old save** gets everything it can show at the first start, in one line ("23 deeds were yours already."),
+- **An old save** gets everything it can show at the first start, in one line ("9 deeds were yours already, 14 more in part."),
   and nobody else hears of it. The same goes for whatever a session finds done when it begins.
 - **Friends** read a line for the big ones ("Ada: The Long Way Down"), wherever they are in the world. At most
   three a minute from the same friend, whatever their game sends.
@@ -170,9 +170,9 @@ What is credited from an old save is never sent.
 
 | No. | Deed | What to do | Steps and what they bring | Counted |
 | --- | --- | --- | --- | --- |
-| 110 | **No Floor Needed** `no_floor` | Jump from wall to wall six times before you land. (Wall jumps are taught in the Vaulting tree.) | 6: of No Fixed Floor (title) | in play, from version 0.3 |
+| 110 | **No Floor Needed** `no_floor` | Jump off walls six times before you land. (Wall jumps are taught in the Vaulting tree.) | 6: of No Fixed Floor (title) | in play, from version 0.3 |
 | 111 | **The Whole Repertoire** `repertoire` | Jump off a wall, jump again in mid-air and dash, all before you land. | 1: 60 coins | in play, from version 0.3 |
-| 112 | **Soft Landing** `soft_landing` | Fall twelve tiles or more and let deep water or an updraft catch you. | 1: 60 coins | in play, from version 0.3 |
+| 112 | **Soft Landing** `soft_landing` | Fall twelve tiles or more and let deep water catch you. The Slackwater is made for it. | 1: 60 coins | in play, from version 0.3 |
 | 113 | **Last One Off** `last_one_off` | Jump off a crumbling ledge at the very moment it goes. The Cinderworks have plenty. | 1: 50 coins | in play, from version 0.3 |
 | 114 | **Worn Soles** `worn_soles` | Cover ground on your own two feet. Counted in tiles. | 5000: 40 coins; 20000: 100 coins; 50000: the Footsore (title) | in play, from version 0.3 |
 
@@ -198,7 +198,7 @@ What is credited from an old save is never sent.
 | 150 | **A Long Line** `fathoms` | Clear fathoms of the Sounding. The well is in the Windbreak Gallery, and Corra holds the line. | 5: 80 coins; 10: Deep-Sounded (title); 20: 300 coins, friends hear | from the save, also what was before |
 | 151 | **All That Glitters** `glitters` | Clear the Lantern Trials at Gold, each of the three. | 1: 80 coins; 3: Gold Standard (title), friends hear | from the save, also what was before |
 | 152 | **Not One Foot Wrong** `surefooted` | Clear a Lantern Trial without anybody falling. | 1: 80 coins | in play, from version 0.3 |
-| 153 | **Who Needs Daylight** `daylight` | After the story a world can be made darker: set foot in Dusk, Nightfall and Moonless. | 1: 40 coins; 2: 80 coins; 3: Moonless Blue (dye) | from the save, also what was before |
+| 153 | **Who Needs Daylight** `daylight` | Set foot in a world made darker after the story: Dusk, Nightfall or Moonless. A darker one counts for those before it. | 1: 40 coins; 2: 80 coins; 3: Moonless Blue (dye) | from the save, also what was before |
 | 154 | **Nothing to See By** `nothing_to_see_by` | Defeat one of the great bosses in a Moonless world. | 1: Moonless Blindfold (face), Needs No Lamp (title), friends hear | in play, from version 0.3 |
 
 ### Belongings (7)
