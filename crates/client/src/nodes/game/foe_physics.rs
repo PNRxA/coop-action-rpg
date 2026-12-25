@@ -435,15 +435,13 @@ impl Lab {
             if info.harm_pct > 0 {
                 brain.harm_pct = info.harm_pct;
             }
+            let usual = brain.size();
             // (Some are elites, which are bigger; the fast ones faster too.)
             if n % 4 == 3 {
                 brain.set_elite(Elite::Fast);
             }
             let feet = info.ceiling.unwrap_or(*home);
             let size = brain.size();
-            if seen.insert(kind) {
-                self.boxes.push(Boxed::new(kind, size, &mut self.root));
-            }
             let walker = Walker {
                 brain,
                 keep: Keep::default(),
@@ -455,8 +453,18 @@ impl Lab {
                 limits: (TILE, self.zone.pixel_size().x - TILE),
                 dead_t: 0.0,
             };
-            let mut node = engine_box(size, &mut self.root);
+            // (In the order `EnemyNode` does it, an elite growing last: where the engine pushes out of two things
+            // at once, its tree has the last word, and the numbers of this test hang on that.)
+            let mut body = CharacterBody2D::new_alloc();
+            self.root.add_child(&body);
+            let (mut shape, mut col) = give_box(&mut body, usual);
+            let mut node = EngineBody(body);
             node.place(feet);
+            shape.set_size(gv(size));
+            col.set_position(Vector2::new(0.0, -size.y / 2.0));
+            if seen.insert(kind) {
+                self.boxes.push(Boxed::new(kind, size, &mut self.root));
+            }
             self.pairs.push(Pair {
                 kind,
                 engine: walker.clone(),
@@ -918,26 +926,30 @@ fn in_terrain<'a>(body: &'a mut Body, terrain: &'a Terrain) -> InTerrain<'a> {
     }
 }
 
-/// A foe's box for the engine, as `EnemyNode::setup` makes it.
-fn engine_box(size: V2, root: &mut Gd<Node2D>) -> EngineBody {
+/// A foe's box for the engine.
+fn give_box(
+    body: &mut Gd<CharacterBody2D>,
+    size: V2,
+) -> (Gd<RectangleShape2D>, Gd<CollisionShape2D>) {
     let mut shape = RectangleShape2D::new_gd();
     shape.set_size(gv(size));
     let mut col = CollisionShape2D::new_alloc();
     col.set_shape(&shape);
     col.set_position(Vector2::new(0.0, -size.y / 2.0));
-    let mut body = CharacterBody2D::new_alloc();
     body.set_collision_layer(layers::ENEMIES);
     body.set_collision_mask(layers::WORLD);
     body.add_child(&col);
-    root.add_child(&body);
-    EngineBody(body)
+    (shape, col)
 }
 
 impl Boxed {
     fn new(kind: u16, size: V2, root: &mut Gd<Node2D>) -> Self {
+        let mut body = CharacterBody2D::new_alloc();
+        give_box(&mut body, size);
+        root.add_child(&body);
         Self {
             kind,
-            engine: engine_box(size, root),
+            engine: EngineBody(body),
             size,
             fast: 600.0,
             tally: Tally::default(),
