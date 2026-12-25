@@ -88,6 +88,7 @@ pub struct EnemyNode {
     pub id: EntityId,
     #[init(val = EnemyBrain::new(enemy_def(1), V2::ZERO, 1))]
     brain: EnemyBrain,
+    #[init(val = InterpBuffer::steady())]
     interp: InterpBuffer,
     /// (Of a body that falls.)
     on_floor: bool,
@@ -1034,6 +1035,8 @@ impl EnemyNode {
         }
         self.brain.tick_puppet(dt);
         if held {
+            // (It goes on from there, and doesn't snap to where it would be.)
+            self.interp.pause(f64::from(dt));
             self.refresh_visual(dt);
             return;
         }
@@ -1113,7 +1116,7 @@ impl EnemyNode {
             Told::Late => self.interp.sample(now),
         };
         let leap = from.map_or(0.0, |p| (p - pos).length());
-        let jump = leap > 48.0;
+        let jump = self.interp.leaps(now, pos);
         // (The zone put it back: it is calm, at home, and came a long way at once.)
         out.returned = !out.respawned
             && self.brain.alive()
@@ -1126,6 +1129,8 @@ impl EnemyNode {
             self.base_mut().set_global_position(gv(pos));
         } else if out.respawned || self.interp.is_empty() || jump {
             self.interp.reset(now, pos);
+            // (At once: a blow of ours in this very frame would find it where its body lay.)
+            self.base_mut().set_global_position(gv(pos));
         } else {
             self.interp.push(now, pos, V2::from_arr(s.vel));
         }

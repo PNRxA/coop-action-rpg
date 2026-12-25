@@ -36,6 +36,8 @@ pub struct InterpBuffer {
     pub max_extrapolate: f64,
     /// Follow the sample rate (see the module docs).
     pub adaptive: bool,
+    /// Of samples that arrive together only the last one counts.
+    last_counts: bool,
     /// Smoothed gap between moving samples (s).
     gap: f64,
     /// The last few gaps between moving samples (s).
@@ -51,6 +53,7 @@ impl Default for InterpBuffer {
             delay: MIN_DELAY,
             max_extrapolate: 0.15,
             adaptive: false,
+            last_counts: false,
             gap: 0.05,
             gaps: VecDeque::with_capacity(12),
             last_push: None,
@@ -68,6 +71,26 @@ impl InterpBuffer {
         }
     }
 
+    /// For foes: as late as ever (but for a hit-stop), and what arrives late or all at once doesn't make them hop.
+    pub fn steady() -> Self {
+        Self {
+            last_counts: true,
+            ..Self::default()
+        }
+    }
+
+    /// Whether nothing that moves gets to `pos` from where it was last told to be: it was set down there.
+    /// (However long that took to arrive: a late snapshot makes no leap of a run.)
+    pub fn leaps(&self, now: f64, pos: V2) -> bool {
+        const NEAR: f32 = 48.0;
+        /// Faster than any foe runs or is thrown (px/s): [`NEAR`] between two snapshots.
+        const FASTEST: f32 = 720.0;
+        self.samples.back().is_some_and(|s| {
+            let secs = (now - s.t).max(0.0) as f32;
+            (pos - s.pos).length() > NEAR.max(FASTEST * secs)
+        })
+    }
+
     /// The delay the adaptive buffer is heading for.
     pub fn target_delay(&self) -> f64 {
         // The longest recent gap, not the average: one late sample is what makes a puppet run
@@ -80,6 +103,13 @@ impl InterpBuffer {
     pub fn push(&mut self, t: f64, pos: V2, vel: V2) {
         // Ignore out-of-order samples (shouldn't happen over TCP, but be safe).
         if self.samples.back().is_some_and(|s| s.t > t) {
+            return;
+        }
+        if self.last_counts
+            && let Some(s) = self.samples.back_mut()
+            && t < s.t + MIN_SAMPLE_GAP
+        {
+            (s.pos, s.vel) = (pos, vel);
             return;
         }
         // Samples are stamped on receipt: two that arrive close together (a hitch, a burst)
@@ -124,7 +154,7 @@ impl InterpBuffer {
     }
 
     /// The puppet's clock stands still for `dt` (hit-stop): it carries on from the same
-    /// moment afterwards, later by `dt` (the adaptive delay eases back).
+    /// moment afterwards, later by `dt` (the delay of a player's or a foe's eases back).
     pub fn pause(&mut self, dt: f64) {
         self.delay += dt;
         if let Some(l) = &mut self.last_sample_t {
@@ -152,12 +182,17 @@ impl InterpBuffer {
 
     /// Position to display at local time `now`.
     pub fn sample(&mut self, now: f64) -> Option<V2> {
-        if self.adaptive {
+        if self.adaptive || self.last_counts {
             let dt = self
                 .last_sample_t
                 .map_or(0.0, |l| (now - l).clamp(0.0, 0.25));
             let step = SLEW * dt;
-            self.delay += (self.target_delay() - self.delay).clamp(-step, step);
+            let target = if self.adaptive {
+                self.target_delay()
+            } else {
+                MIN_DELAY
+            };
+            self.delay += (target - self.delay).clamp(-step, step);
             // (A paused puppet may have pushed it up; never further behind than this.)
             self.delay = self.delay.min(MAX_DELAY + 0.3);
         }
@@ -324,6 +359,65 @@ mod tests {
             x += 10.0;
         }
         assert!(b.delay > 0.25);
+    }
+
+    /// A foe that charges at 300 px/s; every now and then its snapshots come late, all at once or only the
+    /// last of them.
+    #[test]
+    fn a_foe_doesnt_hop_after_a_silence() {
+        for only_last in [false, true] {
+            let mut b = InterpBuffer::steady();
+            let x = |t: f64| V2::new(300.0 * t as f32, 0.0);
+            let (mut was, mut worst) = (None, 0.0_f32);
+            for frame in 0..600 {
+                let now = f64::from(frame) / 60.0;
+                // (15 a second, and 0.25 s of silence in each second.)
+                let silent = |f: i32| f % 60 < 15;
+                let mut due: Vec<i32> = Vec::new();
+                if !silent(frame) {
+                    let first = (0..=frame).rev().take_while(|f| *f == frame || silent(*f));
+                    due = first.filter(|f| f % 4 == 0).collect();
+                    due.reverse();
+                }
+                if only_last {
+                    due.drain(..due.len().saturating_sub(1));
+                }
+                for f in due {
+                    let at = x(f64::from(f) / 60.0);
+                    assert!(!b.leaps(now, at), "{now}");
+                    b.push(now, at, V2::new(300.0, 0.0));
+                }
+                let Some(p) = b.sample(now) else { continue };
+                if let Some(q) = was.replace(p) {
+                    worst = worst.max((p - q).length());
+                }
+            }
+            assert!(worst < 25.0, "{worst} px in a frame");
+            // Set down somewhere else.
+            assert!(b.leaps(10.0, x(10.0) + V2::new(200.0, 0.0)));
+        }
+    }
+
+    #[test]
+    fn a_foe_goes_on_from_where_a_hit_stop_held_it() {
+        let mut b = InterpBuffer::steady();
+        let (mut was, mut worst, mut last) = (0.0, 0.0_f32, 0.0);
+        for frame in 0..240 {
+            let now = f64::from(frame) / 60.0;
+            let x = 300.0 * now as f32;
+            if frame % 4 == 0 {
+                b.push(now, V2::new(x, 0.0), V2::new(300.0, 0.0));
+            }
+            if (60..72).contains(&frame) {
+                b.pause(1.0 / 60.0);
+                continue;
+            }
+            let p = b.sample(now).unwrap().x;
+            worst = worst.max(p - was);
+            (was, last) = (p, x - p);
+        }
+        assert!(worst < 10.0, "{worst} px in a frame");
+        assert!((last - 30.0).abs() < 1.0, "in time again: {last}");
     }
 
     #[test]
