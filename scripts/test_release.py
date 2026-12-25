@@ -20,7 +20,7 @@ import release  # noqa: E402
 REPO = Path(__file__).resolve().parent.parent
 FILES = ("Cargo.toml", "Cargo.lock", "godot/project.godot", "godot/export_presets.cfg",
          "crates/client/Cargo.toml", "crates/protocol/Cargo.toml", "crates/server/Cargo.toml",
-         "crates/protocol/src/lib.rs")
+         "crates/protocol/src/lib.rs", "CHANGELOG.md")
 # A GitHub in the file $FAKE_GH: releases (newest first), tags, what breaks. Notes every call.
 FAKE_GH = f"""#!{sys.executable}
 import hashlib, json, os, sys
@@ -84,6 +84,9 @@ def rel(tag, body="", **kw):
 
 
 class Release(unittest.TestCase):
+    CHANGES = ("# New\n\n<!-- For us: ## 1.2.3 <!-- macos --> -->\n\n## Unreleased\n\n- **Kites**, at last.\n\n"
+               "### Small things\n\n- A knot.\n\n## 1.2.30\n\n- Not this.\n\n## 1.2.2 (May)\n\n- Old.\n")
+
     def setUp(self):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
@@ -92,6 +95,7 @@ class Release(unittest.TestCase):
         for f in FILES:
             (self.root / f).parent.mkdir(parents=True, exist_ok=True)
             shutil.copy(REPO / f, self.root / f)
+        (self.root / "CHANGELOG.md").write_text(self.CHANGES)
         self.ok("set", "1.2.3")
         (self.dir / "bin").mkdir()
         (self.dir / "bin/gh").write_text(FAKE_GH)
@@ -181,6 +185,40 @@ class Release(unittest.TestCase):
             with self.subTest(state):
                 self.refused(why, *args, state=state, **self.BUTTON)
 
+    def test_set_names_the_unreleased_section(self):
+        new = "- **Kites**, at last.\n\n### Small things\n\n- A knot."
+        self.assertEqual(self.ok("changes").strip(), new)
+        text = (self.root / "CHANGELOG.md").read_text()
+        self.assertIn("## Unreleased\n\n## 1.2.3\n\n- **Kites**", text)
+        self.edit("CHANGELOG.md", "## Unreleased\n", "## Unreleased\n\n- Later.\n")
+        text = (self.root / "CHANGELOG.md").read_text()
+        for v in ("1.2.3", "1.2.2"):
+            self.assertIn("lines under 'Unreleased'", self.run_it("set", v).stderr)
+            self.assertEqual((self.root / "CHANGELOG.md").read_text(), text, "has a section")
+        self.assertEqual(self.ok("changes").strip(), "- Old.")
+        self.ok("set", "1.3.0")
+        self.assertEqual(self.ok("changes").strip(), "- Later.")
+        self.assertEqual(self.run_it("set", "1.3.0").stderr, "")
+        text = (self.root / "CHANGELOG.md").read_text()
+        self.ok("set", "1.4.0")
+        self.assertEqual((self.root / "CHANGELOG.md").read_text(), text, "nothing to name")
+        self.refused("no section '## 1.4.0'", "changes")
+
+    def test_no_release_without_its_changes(self):
+        out = str(self.zips())
+        for old, new in (("## 1.2.3\n", "## 1.2.33\n"), ("## 1.2.3\n", "## 1.2.3\n\n## 1.2.1\n"),
+                         ("## 1.2.3\n", "## 1.2.3\n<!-- soon -->\n## 1.2.1\n")):
+            with self.subTest(new):
+                self.edit("CHANGELOG.md", old, new)
+                for env in (self.BUTTON, self.TAG):
+                    self.refused("no section '## 1.2.3'", "plan", **env)
+                    self.refused("no section '## 1.2.3'", "publish", out, **env)
+                # A trial build doesn't need it.
+                trial = self.BUTTON | {"INPUT_PUBLISH": "false"}
+                self.assertIn("publish=false", self.ok("plan", **trial))
+                self.assertIn("says nothing about 1.2.3", self.ok("packages", out, **trial))
+                self.edit("CHANGELOG.md", new, old)
+
     NOTICES = "GODOT ENGINE, RUST CRATES, RUST STANDARD LIBRARY"
 
     def zips(self, part="main", app_version="1.2.3", notices=NOTICES, places=(
@@ -237,7 +275,11 @@ class Release(unittest.TestCase):
         self.assertEqual(self.did(), ["create"], "everything in one command")
         self.assertEqual(create[create.index("--target") + 1], "abc123")
         self.check_sums("main")
-        self.assertIn(release.MACOS_LATER, self.there()["body"])
+        body = self.there()["body"]
+        self.assertTrue(body.startswith("## What's new\n\n- **Kites**, at last.\n\n### Small things"))
+        self.assertLess(body.index("- A knot."), body.index("## Which file"))
+        self.assertNotIn("Not this", body)
+        self.assertIn(release.MACOS_LATER, body)
         self.assertEqual(self.gh["latest"], "v1.2.3")
         r = self.run_it("publish", out, state={"broken": "create"}, **self.BUTTON)
         self.assertNotEqual(r.returncode, 0)
@@ -326,6 +368,20 @@ class Release(unittest.TestCase):
             self.refused(why, "publish", out, "macos", state=state, **self.BUTTON)
         self.refused("the .app says", "publish", str(self.zips("macos", "1.0")), "macos",
                      state=there, **self.BUTTON)
+
+
+class Changelog(unittest.TestCase):
+    def test_ours_can_be_released(self):
+        text = (REPO / "CHANGELOG.md").read_text(encoding="utf-8")
+        heads = re.findall(r"^## (.*)$", text, re.M)
+        self.assertEqual(heads[0], "Unreleased")
+        for head in heads[1:]:
+            self.assertTrue(release.VALID.fullmatch(head), head)
+            self.assertTrue(release.changes(head), f"{head} is empty")
+            self.assertNotIn("\n  ", release.changes(head), f"{head}: GitHub would break the line there")
+        self.assertEqual(len(heads), len(set(heads)))
+        for link in re.findall(r"\]\(([^)]*)\)", text):
+            self.assertTrue(link.startswith("https://"), f"{link} leads nowhere on a release page")
 
 
 class OnlineServer(unittest.TestCase):

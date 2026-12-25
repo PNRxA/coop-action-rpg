@@ -1380,11 +1380,14 @@ impl Hub {
                     }
                     return;
                 }
-                // Chat, rests, trial notices (v15) are party-wide; everything else stays
-                // in the zone.
+                // Chat, rests, trial notices (v15) and deeds (v30) are party-wide; everything
+                // else stays in the zone.
                 let world_wide = matches!(
                     event,
-                    GameEvent::Chat { .. } | GameEvent::WorldRested | GameEvent::TrialNotice { .. }
+                    GameEvent::Chat { .. }
+                        | GameEvent::WorldRested
+                        | GameEvent::TrialNotice { .. }
+                        | GameEvent::DeedDone { .. }
                 );
                 if let Some(b) = frame(&ServerMsg::Event { from, event }) {
                     if world_wide {

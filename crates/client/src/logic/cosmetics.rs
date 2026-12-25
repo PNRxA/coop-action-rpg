@@ -25,6 +25,8 @@ pub enum DyeSource {
     Quest,
     /// The challenges' glint shelf: price in glints.
     Challenge(u32),
+    /// A deed's step (`logic/deeds`).
+    Deed,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -51,7 +53,7 @@ const fn mk_dye(
     }
 }
 
-use DyeSource::{Challenge, Craft, Free, Quest, Reward, Shop};
+use DyeSource::{Challenge, Craft, Deed, Free, Quest, Reward, Shop};
 
 /// Every dye. Append only: ids are saved.
 pub const DYE_CATALOG: &[Dye] = &[
@@ -148,6 +150,15 @@ pub const DYE_CATALOG: &[Dye] = &[
     mk_dye("shrimp_brass", "Shrimp Brass", 196, 150, 74, Reward),
     mk_dye("stray_pewter", "Stray Pewter", 150, 154, 166, Reward),
     mk_dye("old_bell", "Old Bell", 126, 112, 58, Reward),
+    // Deeds: every place of a country, a full larder, a moonless night.
+    mk_dye("cistern_green", "Cistern Green", 46, 116, 98, Deed),
+    mk_dye("facet_violet", "Facet Violet", 126, 104, 222, Deed),
+    mk_dye("soot_plum", "Soot Plum", 74, 48, 72, Deed),
+    mk_dye("pennant_rose", "Pennant Rose", 214, 98, 112, Deed),
+    mk_dye("salt_crust", "Salt Crust", 206, 222, 208, Deed),
+    mk_dye("lilac_slate", "Lilac Slate", 134, 126, 172, Deed),
+    mk_dye("paprika", "Paprika", 212, 84, 30, Deed),
+    mk_dye("moonless_blue", "Moonless Blue", 20, 30, 66, Deed),
 ];
 
 pub fn dye(id: &str) -> Option<&'static Dye> {

@@ -142,6 +142,12 @@ place, new progress too; only other rows (a new day) rebuild the list, with the 
 finished challenge is one line in the feed and a coin's sound; nothing announces a new day. A row
 with a picture (`Icon::Picture`) shows it small in the list and large over the details.
 
+**Deeds** (`nodes/game/deeds.rs`, rules in `logic/deeds/`, [DEEDS.md](DEEDS.md)): a station screen of its own from the character
+menu's footer, tabs *All*, *Nearly there*, *Done*. A row's picture is a lantern (`ui/deeds.png`: dark, lit in quarters, shuttered), over
+the details stands what the next step brings if there is something to see (`Entry::preview`). Confirm on a row does the one thing
+there is to do (track, or no longer), without a button in between. The tracked deed is one dim line at the end of the quest
+tracker (`QuestHud::set_deed`): it stays when the list folds and never unfolds it.
+
 **World page** (`nodes/game/world_page.rs`, words in `logic/world_page.rs`): online only, from the pause
 menu and the last row of the Party window (closing it leads back there). Its list has seven row
 controls and writes other players into them when it scrolls. Names are strangers' text: every label of

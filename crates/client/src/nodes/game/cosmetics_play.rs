@@ -7,6 +7,7 @@ use godot::prelude::*;
 
 use super::{Game, Session};
 use crate::logic::cosmetic_catalog::{self, Earned};
+use crate::logic::deeds::notes;
 use crate::logic::math::V2;
 use crate::logic::social::{PHOTO_RADIUS, PHOTO_SECS};
 use crate::nodes::theme;
@@ -98,7 +99,8 @@ impl Game {
         got.iter()
             .inspect(|e| godot_print!("[cosmetics] unlocked {} ({})", e.key, e.name))
             // (A new companion has its own welcome, `game/companions.rs`.)
-            .filter(|e| !e.key.starts_with("companion/"))
+            // (What a deed brings is said with the deed.)
+            .filter(|e| !e.key.starts_with("companion/") && !crate::logic::deeds::brings(&e.key))
             .map(|e| format!("New look unlocked: {}", e.name))
             .collect()
     }
@@ -231,6 +233,7 @@ impl Game {
         godot_print!("[photo] group photo called ({others} others in frame)");
         self.cos.photo_in = Some(0.9);
         if others > 0 {
+            notes::add("hold_still", 1);
             self.cosmetic_secret(s, "group_photo");
         }
     }
@@ -257,6 +260,7 @@ impl Game {
             .set_pose(Some(AnimState::Cheer), Some(secs.clamp(0.5, 6.0)));
         s.toast(format!("{who}: group photo! Say cheese"));
         self.cos.photo_in = Some(0.9);
+        notes::add("hold_still", 1);
         self.cosmetic_secret(s, "group_photo");
     }
 

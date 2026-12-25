@@ -2636,6 +2636,35 @@
     16,
     16
    ]
+  },
+  {
+   "id": 95,
+   "key": "lantern_pegs",
+   "name": "Five Lantern Pegs",
+   "cat": "Lights",
+   "w": 6,
+   "h": 3,
+   "mount": "wall",
+   "cost": 2,
+   "func": null,
+   "light": [
+    255,
+    206,
+    120,
+    2
+   ],
+   "source": {
+    "kind": "deed",
+    "deed": "windows/2"
+   },
+   "price": 0,
+   "blurb": "A lantern for every finished thing, or as many as there are pegs. The last one is still thinking about it.",
+   "atlas": [
+    127,
+    230,
+    48,
+    24
+   ]
   }
  ]
 }

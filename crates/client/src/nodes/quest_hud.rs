@@ -47,6 +47,8 @@ pub struct QuestHud {
     /// Banners still to be shown.
     waiting: std::collections::VecDeque<(String, String, f32)>,
     shown: Option<Tracked>,
+    /// The tracked deed's line. It changes often and quietly: it never unfolds the list.
+    deed: Option<String>,
     visible: bool,
     /// Seconds since the tracked quest last changed.
     idle: f32,
@@ -120,6 +122,7 @@ impl QuestHud {
             settling: 0,
             waiting: Default::default(),
             shown: None,
+            deed: None,
             visible: true,
             idle: 0.0,
             folded: false,
@@ -148,7 +151,7 @@ impl QuestHud {
     }
 
     fn update_panel_visibility(&mut self) {
-        let on = self.shown.is_some()
+        let on = (self.shown.is_some() || self.deed.is_some())
             && !self.suppressed
             && self.mode != crate::logic::prefs::TrackerMode::Off;
         if on != self.panel.is_visible() {
@@ -177,7 +180,28 @@ impl QuestHud {
         self.rebuild();
     }
 
+    /// The line of the deed kept in sight, under the quest.
+    pub fn set_deed(&mut self, line: Option<String>) {
+        if self.deed != line {
+            if let Some(l) = &line {
+                godot_print!("[deed] tracker: {l}");
+            }
+            self.deed = line;
+            self.rebuild();
+        }
+    }
+
     fn rebuild(&mut self) {
+        self.rebuild_quest();
+        if let Some(line) = &self.deed {
+            let mut l = label(line, theme::dim());
+            l.set_autowrap_mode(godot::classes::text_server::AutowrapMode::WORD_SMART);
+            l.set_custom_minimum_size(Vector2::new(WIDTH, 0.0));
+            self.list.add_child(&l);
+        }
+    }
+
+    fn rebuild_quest(&mut self) {
         for mut c in self.list.get_children().iter_shared() {
             // Out of the box at once: rows still in it would keep it as tall as they were.
             self.list.remove_child(&c);

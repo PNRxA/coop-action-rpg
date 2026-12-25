@@ -28,6 +28,7 @@ use godot::prelude::*;
 
 use super::travel::{Arrival, MenuOpt};
 use super::{Game, Session};
+use crate::logic::deeds::notes;
 use crate::logic::math::V2;
 use crate::logic::movement::MoveInput;
 use crate::logic::trials::{
@@ -1800,6 +1801,9 @@ impl Game {
                     ));
                 }
                 Some(rec) => {
+                    if o.falls == 0 {
+                        notes::add("surefooted", 1);
+                    }
                     let clear = crate::logic::challenges::Deed::Trial {
                         trial: room.kind.key().to_owned(),
                         began: s.trials.day.see(Phase::Done, self.challenges_day()),

@@ -23,6 +23,7 @@ use crate::logic::coop::{
     life_travels, revive_candidate, revive_hp, scaled_damage, scaled_max_hp, threat_nearby,
     weapon_class,
 };
+use crate::logic::deeds::notes;
 use crate::logic::enemy_ai::{Archetype, Around, Footing, HitResult, splicer};
 use crate::logic::feel::HitStop;
 use crate::logic::inbound::Answers;
@@ -2216,6 +2217,7 @@ impl Game {
                     }));
                     let name = s.remote_name(from);
                     s.toast(format!("Revived by {name}"));
+                    notes::add("you_got_me", 1);
                     godot_print!("[combat] revived by #{} hp={hp}", from.0);
                 }
             }
@@ -2242,6 +2244,7 @@ impl Game {
                     self.skills_flat(s, crate::logic::skills::xp::ids::TENDING, base);
                     self.skills_flat(s, crate::logic::skills::xp::ids::KINSHIP, base);
                     self.wev_on_revive(s);
+                    notes::add("got_you", 1);
                 }
             }
             GameEvent::PropChanged { id, state } => {

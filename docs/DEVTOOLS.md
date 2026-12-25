@@ -307,6 +307,7 @@ character gets up, a trial's lantern is set down.
 | `drop_coins <n> [px]` | Lays coins on the floor beside you, yours alone like any drop. px: how far off, negative to the left (30 if left out). For fetching companions and the magnet's reach. | local: only you |
 | `empty_bag` | Empties your bag (what you wear stays) | local: only you |
 | `unlock <what\|all\|cosmetics\|recipes\|compendium\|map\|abilities\|titles>` | Unlocks a cosmetic, or everything of a kind. All but map and abilities are shared by every character of the account. The compendium pays its milestones. | local: only you |
+| `deed <deed> [n]` | Brings a deed on, or finishes it. n: how many more. It pays as if it had been done, once for the account. | local: only you |
 | `kit [level]` | Makes you a typical player of the zone's level: skills, gear, tonics. Name and look stay; skills and the weapon, head, body and leg slots are replaced. In town: your own level. | local: only you |
 
 ### World

@@ -32,6 +32,7 @@ mod characters;
 mod cosmetics_play;
 mod cosmetics_test;
 mod creator;
+mod deeds;
 mod dressing;
 mod dusk;
 mod econ;
@@ -303,6 +304,7 @@ pub struct Game {
     dev: dev::DevState,
     /// Daily and weekly challenges (see `game/challenges.rs`).
     chal: challenges::ChalState,
+    deeds: deeds::DeedState,
 }
 
 #[godot_api]
@@ -938,6 +940,7 @@ impl Game {
         self.companions_tab_tick(delta as f32);
         self.menu_hotkeys();
         self.challenges_frame(delta);
+        self.deeds_frame(delta);
         // Professions: the focus hit over a station screen (runs while paused).
         self.prof_frame(delta as f32);
         let paused = self.sim_paused();
@@ -1274,6 +1277,7 @@ impl Game {
         // Local clock until a server's `Welcome` says otherwise.
         econ::set_server_time(None);
         self.challenges_begin();
+        self.deeds_begin();
         self.dusk_begin(trip.is_some(), made.as_ref().map_or(&[], |m| &m.heard));
         let mut world_root = Node2D::new_alloc();
         world_root.set_name("World");
@@ -1633,6 +1637,7 @@ impl Game {
         // Skill XP from moving/fighting, sprint, auras, toasts (`game/skills.rs`).
         self.skills_after_player(s, &out, dt);
         self.quests_after_player(s, &out);
+        self.deeds_after_player(s, &input, &out, dt);
         // One target for Up among NPCs, stations, props and resource nodes.
         self.interact_tick(s);
         drop(span);
@@ -1924,6 +1929,7 @@ impl Game {
                 event,
                 GameEvent::Chat { .. }
                     | GameEvent::TrialNotice { .. }
+                    | GameEvent::DeedDone { .. }
                     | GameEvent::Lodging { to: Some(_), .. }
                     // (Their steps reach us in any zone: one lost on the way through a door
                     // left the other side waiting.)
@@ -2150,6 +2156,7 @@ impl Game {
                 s.toast(format!("{who} found {name}"));
             }
             GameEvent::Chat { text } => self.social_on_chat(s, from, &text),
+            GameEvent::DeedDone { deed, step } => self.deeds_on_event(s, from, deed, step),
             GameEvent::Emote { id } => self.social_on_emote(s, from, id),
             GameEvent::Profile(p) => self.social_on_profile(s, from, p),
             GameEvent::SkillLevelUp {

@@ -8,6 +8,28 @@ from npc_art import MARKS
 from redraw.ui_small import art, strip
 
 BADGE = {
+    "strung": [
+        "KK......KK",
+        "KdKKKKKKdK",
+        "KKdddddcKK",
+        "KKcKKKcKKK",
+        "KdddKKddcK",
+        "KlmlKKlmlK",
+        "KmljKKmljK",
+        "KjliKKjliK",
+        "KddcKKddcK",
+        "KKKKKKKKKK"],
+    "duet": [
+        "...KKKKKKK",
+        "...KZZZYYK",
+        "..KKYYYXXK",
+        "..KYKKKKXK",
+        "..KYK..KXK",
+        "KKKYKKKKXK",
+        "KlmlK.KEEK",
+        "KmljKKEFEK",
+        "KKjKKKEDKK",
+        ".KKK.KKKK."],
     "lantern": [
         "...KKKK...",
         "...KddK...",

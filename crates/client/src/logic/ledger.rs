@@ -395,7 +395,8 @@ fn on_account(a: &mut Account, m: &Move) -> Vec<String> {
             "title" => (super::compendium::title_name(id).is_some(), &mut a.titles),
             "cosmetic" => (super::cosmetic_catalog::key_is_valid(id), &mut a.cosmetics),
             "milestone" => (
-                super::compendium::MILESTONES.iter().any(|m| m.id == id),
+                super::compendium::MILESTONES.iter().any(|m| m.id == id)
+                    || super::deeds::read_marker(id).is_some(),
                 &mut a.milestones,
             ),
             "recipe" => (

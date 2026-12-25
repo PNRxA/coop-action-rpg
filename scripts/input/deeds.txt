@@ -1,0 +1,75 @@
+# Smoke stage "deeds-input": the deeds' page with real key events: character menu -> Deeds ->
+# Nearly there -> track the closest one -> its line under the quest; then let another go again.
+wait 2.0
+key Enter            # Play
+wait 0.8
+key Enter            # the character slot -> play menu
+wait 0.8
+key Enter            # Solo
+wait 5.0
+key I                # the character menu
+wait 0.6
+key Down
+wait 0.15
+key Down
+wait 0.15
+key Down
+wait 0.15
+key Down
+wait 0.15
+key Down
+wait 0.15
+key Down
+wait 0.15
+key Down
+wait 0.2
+focus                # the footer's 'Deeds'
+shot menu
+check menu
+key Enter
+wait 0.8
+shot page
+check page
+focus                # the first deed
+key Down
+wait 0.2
+key Down
+wait 0.2
+shot page_third
+check page_third
+key PageDown         # Nearly there
+wait 0.6
+key Down
+wait 0.2
+focus                # the closest one
+shot near
+check near
+key Enter            # track it
+wait 0.6
+focus
+shot near_tracked
+check near_tracked
+key Down
+wait 0.2
+key Enter            # another one in its place
+wait 0.6
+key Enter            # and let it go
+wait 0.6
+key Up
+wait 0.2
+key Enter            # the first again
+wait 0.6
+key PageDown         # Done
+wait 0.6
+key Down
+wait 0.2
+focus
+shot done
+check done
+key Escape
+wait 1.0
+state closed
+shot hud
+check hud
+log end
+quit

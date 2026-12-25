@@ -276,6 +276,9 @@ Boss measurements: `scripts/boss_measure.sh` does the same for the boss fights (
 win, length of the winning fight; `GEAR=forged` for forged sets (`GEAR=best`: Epic and +10; `WEAR=ids`: named gear in their place), `SETTINGS=<file>` for a player with those settings), `scripts/boss_report.py --table
 runs.tsv` makes the tables in [GAMEPLAY.md](GAMEPLAY.md#bosses-measured).
 
+Deeds log `[deed] ...`: `session` (nothing new) or `done <id>/<step> coins=N begun=false` for what the save showed when the
+session began, `count <id> N`, `done ... begun=true`, `told` (the feed's lines), `friend`, `tracker`. Smoke stages: `deeds*`.
+
 ### Does the air hide anything?
 
 Players, foes, shots, wind-up signs, loot, spikes, vents, chests, levers and ways out must be as easy to see with
@@ -386,14 +389,18 @@ The version is `version` under `[workspace.package]` in `Cargo.toml`. The title 
 `export_presets.cfg` stay empty). Every Build run fails if they disagree.
 
 1. Raise the version, on `main`: `scripts/release.py set 0.2.0` changes `Cargo.toml`, `Cargo.lock`
-   and `project.godot`; commit and push them. Only plain `X.Y.Z` works.
+   and `project.godot`, and what [CHANGELOG.md](../CHANGELOG.md) has under *Unreleased* becomes the section
+   of that version; read it over, commit and push them. Only plain `X.Y.Z` works.
 2. GitHub, *Actions*, *Build*, *Run workflow*: branch `main`, tick *Publish this version as a
    release*, *Run workflow*. Without the tick it is a trial: everything but the release.
 3. The release appears on the Releases page as soon as the tests and the Windows and Linux builds
    have passed, with their four zips and `SHA256SUMS`. The two macOS zips are added later in the same run, and the
    release's text then says so. A green run means that everything is there.
 
-It refuses at once if the run is not on `main`, or if the tag or the release exists already, and
+The section of the version stands at the top of the release's text (`scripts/release.py changes` prints it). So
+whatever players notice gets a line under *Unreleased* in the commit that makes it.
+
+It refuses at once if the run is not on `main`, if `CHANGELOG.md` says nothing about the version, or if the tag or the release exists already, and
 publishes nothing unless every test and the Windows and Linux builds succeeded.
 
 - **Only macOS failed**: the release is out and stays as it is, the run is red. *Re-run failed jobs*
@@ -406,7 +413,8 @@ publishes nothing unless every test and the Windows and Linux builds succeeded.
   commit that changes `.github/workflows/` once `main` has moved past it. Start a new run on the
   newer `main`, or push the tag by hand.
 - **By hand**: pushing a tag `vX.Y.Z`, or creating a release with a new one on GitHub, runs the same
-  tests and builds and then attaches the zips, macOS last. The tag has to match the version.
+  tests and builds and then attaches the zips, macOS last. The tag has to match the version, and `CHANGELOG.md`
+  needs its section (a release that has a text already keeps it).
 - A change of `PROTOCOL_VERSION` means that all players and the server update together; the
   release notes say which protocol a release speaks (`scripts/release.py`, `notes`).
 

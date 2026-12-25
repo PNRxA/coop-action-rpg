@@ -320,6 +320,9 @@ impl Game {
         if let Some(t) = &mut s.social.test {
             t.emotes_seen += 1;
         }
+        if e.key == "wave" {
+            self.deeds_waved_at(s);
+        }
         Self::show_emote(s, Owner::Remote(from), id);
     }
 
@@ -456,6 +459,9 @@ impl Game {
             name: e.key.to_owned(),
             near: Vec::new(),
         });
+        if e.key == "wave" {
+            self.deeds_waves(s);
+        }
         s.social.last_emote = Some(id);
         Self::show_emote(s, Owner::Me, id);
         s.send(ClientMsg::Event(GameEvent::Emote { id }));

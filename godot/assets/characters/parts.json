@@ -245,6 +245,18 @@
           "name": "Long Shadow",
           "path": "res://assets/characters/cape/cape_36.png",
           "slot": "back"
+        },
+        {
+          "id": "cape_37",
+          "name": "Lantern-Strung Cloak",
+          "path": "res://assets/characters/cape/cape_37.png",
+          "slot": "back"
+        },
+        {
+          "id": "cape_38",
+          "name": "Scarf for Two",
+          "path": "res://assets/characters/cape/cape_38.png",
+          "slot": "back"
         }
       ]
     },
@@ -1177,6 +1189,12 @@
           "name": "Pocket Almanac",
           "path": "res://assets/characters/hip/hip_18.png",
           "slot": "appearance"
+        },
+        {
+          "id": "hip_19",
+          "name": "Tin Mug",
+          "path": "res://assets/characters/hip/hip_19.png",
+          "slot": "appearance"
         }
       ]
     },
@@ -1624,6 +1642,12 @@
           "id": "face_acc_19",
           "name": "Level Mask",
           "path": "res://assets/characters/face_acc/face_acc_19.png",
+          "slot": "appearance"
+        },
+        {
+          "id": "face_acc_20",
+          "name": "Moonless Blindfold",
+          "path": "res://assets/characters/face_acc/face_acc_20.png",
           "slot": "appearance"
         }
       ]
@@ -2256,6 +2280,12 @@
           "id": "headgear_55",
           "name": "Candle Thief",
           "path": "res://assets/characters/headgear/headgear_55.png",
+          "slot": "head"
+        },
+        {
+          "id": "headgear_56",
+          "name": "Paper Boat",
+          "path": "res://assets/characters/headgear/headgear_56.png",
           "slot": "head"
         }
       ]

@@ -28,6 +28,7 @@ pub mod cosmetic_catalog;
 pub mod cosmetics;
 pub mod crafting;
 pub mod custody;
+pub mod deeds;
 pub mod detail;
 pub mod dev;
 pub mod display;

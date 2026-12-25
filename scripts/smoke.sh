@@ -125,6 +125,10 @@ challenges-coop|300||challenges with two: party kills count for both, each is pa
 challenges-input|240||challenges with real keys, then a gamepad: character menu -> Challenges -> glint shelf -> buy a dye, the Bounty Board's tabs, the page turning with the day; a restart keeps the dye and the glints
 challenges-mouse|180||challenges with the mouse: menu -> page -> a row, the shelf, Cancel, buy, Close, the Bounty Board's tabs; online every click lands while a friend's kills keep changing the open page
 challenges-kept|240||challenges in a kept world: the server dies and comes back in mid-challenge: progress goes on, foes that lie there and the zone one wakes up in count for nothing, a place gone to is paid once
+deeds|180|core|deeds: a fight bot's kills count and pay once; after a restart, with a second character and after what an older game leaves of the account nothing pays again; an account of a newer version counts nothing
+deeds-old-save|150|core|deeds: a save of 0.1.0 is credited with what it shows in one line, and with nothing the next time, also after 0.2.0 wrote it
+deeds-coop|240||deeds with two: a big one is read by a friend in another zone, a small one and an old save's are not, and of a flood only three lines show
+deeds-input|240||the deeds' page with real keys, then a gamepad: character menu -> Deeds -> track one, its line under the quest, Nearly there, Done; the tracked one after a restart
 comfort-settings|150||Settings -> Gameplay with real keys (flashes, quest tracker, hints, status colours, revive toggle); after a restart each is in effect and changes what it should
 wardrobe|120|core|real input events: character menu -> Wardrobe -> dressing room -> pick looks, tabs, Done keeps them
 companion-tab|120|core|the Companions tab with real keys, a gamepad and the mouse: focus, send home / take out, typing a name (menu keys are only letters), Esc drops only the edit, a colour not earned yet
@@ -2531,6 +2535,133 @@ stage_trials-input() {
 glints_of() { jq -r '.account.challenges.glints' "$XDG_DATA_HOME/godot/app_userdata/coop-action-rpg/characters_$1.account.json"; }
 coins_of() { jq -r '.character.coins' "$XDG_DATA_HOME/godot/app_userdata/coop-action-rpg/characters_$1/$2.json"; }
 
+# Whether step $2 of a deed (<id>/<n>) is marked in profile $1's account, once.
+deed_marked() { jq -e --arg m "deed/$2" '.account.milestones | map(select(. == $m)) | length == 1' "$XDG_DATA_HOME/godot/app_userdata/coop-action-rpg/characters_$1.account.json" >/dev/null; }
+
+# A character's coins in profile $1's save.
+purse_of() { jq -r '.character.coins' "$XDG_DATA_HOME/godot/app_userdata/coop-action-rpg/characters_$1/$2.json"; }
+
+stage_deeds() {
+  local UD="$XDG_DATA_HOME/godot/app_userdata/coop-action-rpg" L N
+  local RUN=(--solo --bot --fight --zone=rootwound --enemies=shellgrub --seed=7 --respawn=6 --hit-mul=9 --invulnerable)
+  L="$D/ada.log"
+  gd --quit-after 200000 -- "${RUN[@]}" --go="$D/go" --console="waitfor go 400; wait 1; quit" --name=Ada --profile=deeds >"$L" 2>&1 &
+  wait_log "$L" "\\[deed\\] done clean_room/1" 300 || fail "ten foes in a row unhurt were no deed"
+  touch "$D/go"
+  wait "$!"
+  grep -q "\[deed\] count jack/thornblade 1" "$L" || fail "a kill with the blade did not count"
+  [ "$(grep -c "\[deed\] done clean_room/1 coins=40 begun=true" "$L")" -eq 1 ] || fail "ten in a row unhurt were not done once"
+  grep -q "\[deed\] told: Deed: A Clean Room (1 of 2). 40 coins" "$L" || fail "nothing was said"
+  deed_marked deeds clean_room/1 || fail "the marker is not in the account"
+  [ "$(jq '.account.deeds.clean_room' "$UD/characters_deeds.account.json")" -ge 10 ] || fail "the counter is not in the account"
+  # The same again: it goes on, and nothing that was done is done again.
+  L="$D/again.log"
+  gd --quit-after 9000 -- "${RUN[@]}" --console="wait 3; deed return_to_sender 1; wait 2; quit" --profile=deeds >"$L" 2>&1
+  grep -q "\[deed\] session: .* nothing new" "$L" || fail "restart: something was credited: $(grep "\[deed\] done" "$L" | head -3)"
+  ! grep -q "\[deed\] done clean_room/1" "$L" || fail "restart: done twice"
+  grep -q "\[deed\] done return_to_sender/1 coins=20 begun=true" "$L" || fail "restart: a new one was not done"
+  # A second character has the same deeds and is paid for none of them.
+  echo '{"version": 5, "character": {"name": "Bea", "coins": 5, "equipment": {"Weapon": {"def": 101}}}}' >"$UD/characters_deeds/bea.json"
+  printf bea >"$UD/characters_deeds/last.txt"
+  L="$D/bea.log"
+  gd --quit-after 400 -- --solo --zone=hub --profile=deeds >"$L" 2>&1
+  grep -q "Session started (solo) as Bea" "$L" || fail "the second character did not play"
+  ! grep -q "\[deed\] done" "$L" || fail "the second character was paid: $(grep "\[deed\] done" "$L" | head -3)"
+  [ "$(purse_of deeds bea)" -eq 5 ] || fail "the second character has $(purse_of deeds bea) coins"
+  # An account of a newer version is never written, so nothing counts there.
+  gd --quit-after 200 -- --solo --zone=hub --name=Cleo --profile=deedn >"$D/new0.log" 2>&1
+  rm -f "$UD/characters_deedn.account.json.bak"
+  echo '{"version": 99, "account": {}}' >"$UD/characters_deedn.account.json"
+  N="$D/new.log"
+  gd --quit-after 200000 -- "${RUN[@]}" --go="$D/went" --console="waitfor go 400; wait 1; quit" --profile=deedn >"$N" 2>&1 &
+  for _ in $(seq 600); do [ "$(grep -c "\\[combat\\] kill e=" "$N")" -ge 11 ] && break; sleep 0.3; done
+  touch "$D/went"
+  wait "$!"
+  [ "$(grep -c "\[combat\] kill e=" "$N")" -ge 10 ] || fail "newer account: the bot fought nobody"
+  ! grep -q "\[deed\] \(count\|done\)" "$N" || fail "newer account: counted all the same"
+  for L in ada again bea new0 new; do no_errors "$D/$L.log" || fail "errors in $L"; done
+}
+
+stage_deeds-old-save() {
+  local UD="$XDG_DATA_HOME/godot/app_userdata/coop-action-rpg" F="$ROOT/crates/client/tests/fixtures/saves/0907971" L A before paid
+  A="$UD/characters_deedo.account.json"
+  mkdir -p "$UD/characters_deedo" "$UD/world_progress"
+  cp "$F/character.json" "$UD/characters_deedo/golden-hand.json"
+  cp "$F/account.json" "$A"
+  cp "$F/world.json" "$UD/world_progress/characters_deedo_golden-hand.json"
+  before=$(purse_of deedo golden-hand)
+  L="$D/first.log"
+  gd --quit-after 600 -- --solo --zone=hub --profile=deedo >"$L" 2>&1
+  grep -q "Session started (solo) as Golden Hand" "$L" || fail "the old save did not load"
+  [ "$(grep -c "\[deed\] told:" "$L")" -eq 1 ] || fail "not one line: $(grep "\[deed\] told:" "$L")"
+  grep -qE "\[deed\] told: [0-9]+ deeds were yours in part already \(\+[0-9]+ coins\)\. See Deeds\." "$L" || fail "the line is another: $(grep "\[deed\] told:" "$L")"
+  ! grep -q "begun=true" "$L" || fail "something was done in play by standing there"
+  paid=$(grep "\[deed\] done" "$L" | grep -oE "coins=[0-9]+" | cut -d= -f2 | paste -sd+ | bc)
+  grep -q "(+$paid coins)" "$L" || fail "said another sum than was paid ($paid)"
+  # (Compendium milestones may pay in the same start: at least.)
+  [ "$(purse_of deedo golden-hand)" -ge $((before + paid)) ] || fail "the coins are not in the purse"
+  local after
+  after=$(purse_of deedo golden-hand)
+  gd --quit-after 600 -- --solo --zone=hub --profile=deedo >"$D/second.log" 2>&1
+  ! grep -q "\[deed\] \(done\|told\)" "$D/second.log" || fail "credited again at the next start"
+  [ "$(purse_of deedo golden-hand)" -eq "$after" ] || fail "coins changed at the next start"
+  # What 0.2.0 leaves of the account: no counters, none of the new dyes, titles and looks.
+  jq '.account.deeds = null | del(.account.deeds) | .account.dyes = [] | .account.titles = ["newcomer"] | .account.cosmetics -= ["badge/strung"]' "$A" >"$D/old.json"
+  cp "$D/old.json" "$A"
+  gd --quit-after 600 -- --solo --zone=hub --profile=deedo >"$D/third.log" 2>&1
+  ! grep -q "\[deed\] \(done\|told\)" "$D/third.log" || fail "after an older game: credited again"
+  [ "$(purse_of deedo golden-hand)" -eq "$after" ] || fail "after an older game: coins changed"
+  for L in first second third; do no_errors "$D/$L.log" || fail "errors in $L"; done
+  echo "   $(grep "\[deed\] told:" "$D/first.log")"
+}
+
+stage_deeds-coop() {
+  start_server
+  local ALL=(--connect="$URL" --world=deeds) UD="$XDG_DATA_HOME/godot/app_userdata/coop-action-rpg" F="$ROOT/crates/client/tests/fixtures/saves/0907971"
+  # Ada comes with an old save, which is news to nobody.
+  mkdir -p "$UD/characters_deedc-a"
+  cp "$F/character.json" "$UD/characters_deedc-a/golden-hand.json"
+  cp "$F/account.json" "$UD/characters_deedc-a.account.json"
+  gd --quit-after 200000 -- "${ALL[@]}" --zone=mossgate_walk --name=Bea --go="$D/done" --console="waitfor go 400; wait 1; quit" --profile=deedc-b >"$D/b.log" 2>&1 &
+  local B=$!
+  wait_log "$D/b.log" "zone welcome" 200 || fail "Bea did not get in"
+  # Something small, something big, then more big ones than anybody wants to read.
+  gd --quit-after 200000 -- "${ALL[@]}" --zone=hub --go="$D/done" --profile=deedc-a \
+    --console="wait 4; deed remorse 1; wait 3; deed jack 14; wait 3; deed got_you 30; deed not_a_scratch 1; deed nothing_to_see_by 1; deed matching 4; waitfor go 400; quit" >"$D/a.log" 2>&1 &
+  local A=$!
+  wait_log "$D/a.log" "\[deed\] done matching/1 " 400 || fail "Ada's deeds were not done"
+  wait_log "$D/b.log" "\[deed\] friend: Golden Hand: Jack of All Blades$" 100 || fail "Bea did not hear of the big one in another zone"
+  wait_log "$D/a.log" "\[deed\] told: .* more steps done" 200 || fail "Ada's own were not folded"
+  touch "$D/done"
+  wait "$A" "$B"
+  grep -qiE "\[deed\] told: .*yours (in part )?already" "$D/a.log" || fail "the old save was not credited: this proves nothing"
+  [ "$(grep -c "\[deed\] friend:" "$D/b.log")" -eq 3 ] || fail "Bea read $(grep -c "\[deed\] friend:" "$D/b.log") lines, not 3"
+  ! grep -q "\[deed\] friend: .*Remorse" "$D/b.log" || fail "Bea heard of a small one"
+  ! grep -q "is no news" "$D/b.log" || fail "a small one was sent"
+  for l in a b; do no_errors "$D/$l.log" || fail "errors in $l"; done
+}
+
+stage_deeds-input() {
+  local K="$D/kb.log" P="$D/pad.log" R="$D/again.log" l
+  local GO=(--zone=hub --name=Ash --console="deed not_there 60; deed worn_soles 4900; deed fair_swap 1")
+  gd --quit-after 12000 -- --input-script="$ROOT/scripts/input/deeds.txt" "${GO[@]}" --speech-log --profile=dki >"$K" 2>&1
+  gd --quit-after 12000 -- --input-script="$ROOT/scripts/input/deeds_pad.txt" "${GO[@]}" --profile=dki-pad >"$P" 2>&1
+  for l in "$K" "$P"; do
+    grep -q "\[input\] end" "$l" || fail "$(basename "$l"): the script did not finish"
+    grep -q "\[ui\] station opened: Deeds" "$l" || fail "$(basename "$l"): the menu's button did not open the page"
+    grep -q "\[deed\] tracking Some(" "$l" || fail "$(basename "$l"): nothing was tracked"
+    grep -q "\[deed\] tracker: Deed: " "$l" || fail "$(basename "$l"): no line on the HUD"
+    ! grep "\[ui-check\]" "$l" | grep -qv " 0 issue" || fail "layout issues: $(grep "\[ui-check\]" "$l" | grep -v " 0 issue" | head -3)"
+    no_errors "$l" || fail "errors in $(basename "$l")"
+  done
+  grep -q "\[deed\] tracking None" "$K" || fail "keys: Confirm again did not let it go"
+  grep -qE "\[speech\] focus .*, [0-9]+ of [0-9]+" "$K" || fail "read aloud: a deed is said without how far it is"
+  # It is still in sight after a restart.
+  gd --quit-after 600 -- --solo --zone=hub --profile=dki >"$R" 2>&1
+  grep -q "\[deed\] tracker: Deed: " "$R" || fail "restart: the tracked deed is gone"
+  no_errors "$R" || fail "errors after the restart"
+}
+
 stage_challenges-solo() {
   local UD="$XDG_DATA_HOME/godot/app_userdata/coop-action-rpg" L
   local RUN=(--solo --bot --fight --zone=rootwound --enemies=shellgrub --seed=7 --respawn=12 --hit-mul=3 --invulnerable --challenge-day=20812)
@@ -2716,7 +2847,8 @@ stage_challenges-input() {
   grep -q "\[challenge\] not bought dye/.*: the account was not saved" "$N" || fail "unsaved account: the purchase was not refused"
   ! grep -q "\[challenge\] bought" "$N" || fail "unsaved account: bought all the same"
   grep -q "\[ui\] Challenges: Can't: your account could not be saved" "$N" || fail "unsaved account: the player was not told"
-  jq -se 'all(.character.ledger.last == 0)' "$UD/characters_chi-no/ash.json" "$UD/characters_chi-no/ash.json.bak" >/dev/null || fail "unsaved account: the purchase is still in the character's log"
+  # (The deeds of a known map are there, and wait for the account.)
+  jq -se 'all(.[].character.ledger.moves[]?.unlocks[]?; startswith("dye:tallow") or startswith("dye:wick") or startswith("dye:lamp") | not)' "$UD/characters_chi-no/ash.json" "$UD/characters_chi-no/ash.json.bak" >/dev/null || fail "unsaved account: the purchase is still in the character's log"
   for l in "$K" "$P"; do
     ! grep "\[ui-check\]" "$l" | grep -qv " 0 issue" || fail "layout issues: $(grep "\[ui-check\]" "$l" | grep -v " 0 issue" | head -3)"
   done
@@ -5364,10 +5496,9 @@ stage_coop-party() {
   echo "$TA" | grep -q "+25c got=" || fail "Alpha's coins were not in the trade"
   echo "$TB" | grep -q "+25c coins 100->125" || fail "Bravo did not get Alpha's coins"
   # Saved right away: the characters on disk hold the new coin counts.
-  local UD="$XDG_DATA_HOME/godot/app_userdata/coop-action-rpg"
   local CA
   CA=$(echo "$TA" | grep -o "coins [0-9]*->[0-9]*" | cut -d'>' -f2)
-  grep -rqs "\"coins\": $CA" "$UD/characters_party-a/" || fail "Alpha's save does not hold the traded coins ($CA)"
+  [ "$(coins_of party-a)" = "$CA" ] || fail "Alpha's save does not hold the traded coins ($CA, not $(coins_of party-a))"
   for l in pa pb; do no_errors "$D/$l.log" || fail "errors in $l"; done
 }
 
@@ -5788,9 +5919,11 @@ stage_trade-music() {
   no_errors "$D/bravo2.log" || fail "errors in Bravo (accepting)"
 }
 
-coins_of() { # profile: the coins in its character's save
-  grep -ho '"coins": [0-9]*' "$XDG_DATA_HOME/godot/app_userdata/coop-action-rpg/characters_$1/"*.json 2>/dev/null |
-    head -1 | grep -o '[0-9]*$'
+coins_of() { # profile: the coins in its character's save, without what the deed "A Fair Swap" paid
+  local U="$XDG_DATA_HOME/godot/app_userdata/coop-action-rpg" n
+  n=$(cat "$U/characters_$1"/*.json | jq -r '.character.coins')
+  if deed_marked "$1" fair_swap/1; then n=$((n - 40)); fi
+  echo "$n"
 }
 
 stage_trade-crash() {

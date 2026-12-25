@@ -114,7 +114,7 @@ never fights and nothing can hurt it. More: [COMPANIONS.md](COMPANIONS.md).
   "Tip" box shows at the right edge, once per character. It goes by itself, or when you do what it
   says, and never stops play; turn them off in Settings -> Gameplay.
 - **Character menu**: inventory, character, quests, skills, kit, wardrobe and companions tabs; the
-  Compendium button sits in its footer. Point at (or select) an item for its stats, the
+  Deeds, Challenges and Compendium buttons sit in its footer. Point at (or select) an item for its stats, the
   difference to what you wear and where to find it.
 
 ## Lantern Trials

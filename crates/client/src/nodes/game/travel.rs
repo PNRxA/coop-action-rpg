@@ -2604,6 +2604,7 @@ impl Game {
                 self.open_shrine_menu(s, true);
             }
             PropEvent::HazardTriggered { id } => {
+                self.deeds_ledge(s);
                 if s.net.is_some() {
                     s.send(ClientMsg::Event(GameEvent::HazardTriggered { id }));
                 }
@@ -2706,6 +2707,7 @@ impl Game {
                 self.quests_station(s, screen);
             }
             PropEvent::ReadSign(text) => {
+                crate::logic::deeds::notes::thing("small_print", &s.zone.zone_id);
                 crate::nodes::speech::say_as("sign", &text, crate::nodes::speech::Priority::Talk);
                 let feet = s.player.bind().feet();
                 let lines: Vec<(String, bool)> =

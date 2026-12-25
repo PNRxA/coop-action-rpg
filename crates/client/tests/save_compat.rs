@@ -637,3 +637,60 @@ fn challenges_default_and_round_trip() {
         }
     }
 }
+
+/// Deeds live in the account's milestones and one defaulted field: every old account and character
+/// loads with none counted, is credited once with what its save shows, and nothing of it is paid
+/// again after a reload or after an older game has written the file.
+#[test]
+fn deeds_default_and_are_credited_once() {
+    use coop_client::logic::account::ACCOUNT_VERSION;
+    use coop_client::logic::character::SAVE_VERSION;
+    use coop_client::logic::deeds::{self, DEEDS, herald};
+    use coop_client::logic::world::WorldDef;
+    assert_eq!((SAVE_VERSION, ACCOUNT_VERSION), (5, 1), "no version bump");
+    let levels = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../godot/levels");
+    let world = WorldDef::load_dir(&levels).unwrap();
+    for c in COMMITS {
+        let mut ch = Character::from_json(&read(c, "character.json")).unwrap();
+        let mut a = Account::from_json(&read(c, "account.json")).unwrap();
+        let w = WorldProgress::from_json(&read(c, "world.json"));
+        assert!(a.deeds.is_empty() && ch.deed.is_none(), "{c}");
+        // Nothing new is written while there is nothing to write.
+        assert!(!ch.to_json().contains("\"deed\""), "{c}");
+        assert!(!a.to_json().contains("\"deeds\""), "{c}");
+        let coins = ch.coins;
+        deeds::look(&mut a, &ch, &w, &world);
+        // (The boss of the golden files is noted under a name that the game never writes, so some
+        // of them show no whole step: one win is added as the game notes it.)
+        let mut done = deeds::claim(&mut a, &mut ch);
+        println!("{c}: {done:?}");
+        assert!(ch.record_boss_defeat("colossus"), "{c}");
+        deeds::look(&mut a, &ch, &w, &world);
+        let won = deeds::claim(&mut a, &mut ch);
+        assert_eq!(won.len(), 1, "{c}: the old win is credited");
+        assert_eq!(won[0].deed().id, "colossus", "{c}");
+        done.extend(won);
+        let paid: u32 = done.iter().map(|d| d.coins()).sum();
+        assert_eq!(ch.coins, coins + paid, "{c}");
+        assert!(herald::already(&done).is_some(), "{c}");
+        ch.deed = Some("not_there".into());
+        // Saved and loaded.
+        let (mut a2, mut ch2) = (
+            Account::from_json(&a.to_json()).unwrap(),
+            Character::from_json(&ch.to_json()).unwrap(),
+        );
+        assert_eq!((&a2, &ch2), (&a, &ch), "{c}");
+        deeds::look(&mut a2, &ch2, &w, &world);
+        assert!(!deeds::due(&a2), "{c}");
+        assert!(deeds::claim(&mut a2, &mut ch2).is_empty(), "{c}");
+        // Release 0.2.0 drops the field it doesn't know and keeps the milestones.
+        let mut v = json(&a.to_json());
+        v["account"].as_object_mut().unwrap().remove("deeds");
+        let mut a3 = Account::from_json(&v.to_string()).unwrap();
+        deeds::look(&mut a3, &ch2, &w, &world);
+        assert!(deeds::claim(&mut a3, &mut ch2).is_empty(), "{c}");
+        assert_eq!(ch2.coins, coins + paid, "{c}");
+        let done = |a: &Account| DEEDS.iter().map(|d| d.done(a)).sum::<usize>();
+        assert_eq!(done(&a3), done(&a), "{c}");
+    }
+}

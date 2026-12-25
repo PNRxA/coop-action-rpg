@@ -97,7 +97,7 @@ mod tests {
     fn the_handshake_changes_only_with_the_version() {
         use sha2::Digest;
         const PINNED: (u16, &str) = (
-            29,
+            30,
             "de92f2d8ec5b590e3b6fdd7ab9c857399590e916479df1da224fed76e7d77d04",
         );
         let key = PlayerKey([3; 32]);
@@ -251,6 +251,8 @@ mod tests {
             phase: 1,
             players: 4,
         });
+        // Deeds (v30).
+        roundtrip(GameEvent::DeedDone { deed: 1, step: 5 });
         // Developer tools (v17).
         roundtrip(GameEvent::Dev {
             line: "spawn crawler 3".into(),

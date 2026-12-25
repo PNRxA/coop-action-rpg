@@ -14,18 +14,18 @@ piece, dye, pose and companion live.
 | Brows (`brows`) | 10 | hair-dyed |
 | Body features (`body`) | 10 | ears, horns, antennae, tail, dappled and stoneborn skin; horn / antenna colour is the secondary dye |
 | Skin tones | 22 | 14 human tones, 8 non-human tints |
-| Headgear | 55 | |
+| Headgear | 56 | |
 | Tops | 54 | |
 | Bottoms | 35 | |
-| Back (`cape`) | 36 | cloaks, packs, a quiver, moth wings, a lantern on a pole, geode shards, a banner... |
-| Face accessories (`face_acc`) | 19 | glasses, masks, scarves, face paint |
-| Hip / held (`hip`) | 18 | pouches, a belt lantern, a tome, a creel, a bottle bandolier... |
+| Back (`cape`) | 38 | cloaks, packs, a quiver, moth wings, a lantern on a pole, geode shards, a banner... |
+| Face accessories (`face_acc`) | 20 | glasses, masks, scarves, face paint |
+| Hip / held (`hip`) | 19 | pouches, a belt lantern, a tome, a creel, a bottle bandolier... |
 | Weapon skins | 24 (+8 base) melee, 6 (+18 for the six tiers) ranged, 6 (+18) magic | 14 more are the looks of [named gear](NAMED_GEAR.md), one per class; themed skins per weapon class: Mossbound, Geode, and for melee Cinderforged (ranged and magic: the look of tier III) |
 | Dye patterns | 6 | stripes, checks, pinstripes, dots, diamonds, hem band |
 | Companions | 22 | 4 colours each, 6 accessories by bonding and 6 to find, bonding: [COMPANIONS.md](COMPANIONS.md) |
-| Idle stances | 3 | |
-| Nameplate badges | 28 | outfit codes hold numbers up to 31 |
-| Title styles | 13 (+ plain) | colours of the title under your name; outfit codes hold numbers up to 15 |
+| Idle stances | 4 | |
+| Nameplate badges | 30 | outfit codes hold numbers up to 31 |
+| Title styles | 14 (+ plain) | colours of the title under your name; outfit codes hold numbers up to 15 |
 | Emotes | 15 | wave, cheer, sit, lean, dance and the group photo move the whole body |
 
 Themed **sets** (18): one per biome (Mossbound, Geode, Cinderforged), boss (Lantern Colossus,
@@ -97,6 +97,7 @@ catalogue entry has a `source`.
 | `named` | a piece of [named gear](NAMED_GEAR.md): its look stays with the account once any character has had it |
 | `trial` | the Lantern Trials' shop: bought with trial seals at the Trial Gate (the Seal-Bearer set, a badge, a title style; [TRIALS.md](TRIALS.md)) |
 | `challenge` | the challenges' glint shelf: bought with glints, `price` 90-180 (the Tallykeeper set, the Tally Lamp badge, the Glintworked title style). Three dyes (Tallowlight, Wickblue, Lampblack Rose) are sold there too: `DyeSource::Challenge` |
+| `deed` | a step of a [deed](DEEDS.md) (`deed`: `<id>/<step>`): Paper Boat, Tin Mug, Scarf for Two, Lantern-Strung Cloak, Moonless Blindfold, two badges, the Shuttered title style, the Off Duty stance; eight dyes (`DyeSource::Deed`) |
 
 Rule-based unlocks are claimed with the compendium sync (every second in play) and announced in a
 toast. Code: `crates/client/src/logic/cosmetic_catalog.rs` (rules, keys such as `item/top_21`,

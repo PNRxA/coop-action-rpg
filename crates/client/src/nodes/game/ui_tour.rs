@@ -53,6 +53,8 @@ pub(crate) struct Fake {
     pub companions: Option<Real>,
     /// The real challenges and purse while the tour shows made-up ones.
     pub challenges: Option<super::challenges::Real>,
+    /// The real account and tracked deed while the tour shows made-up ones.
+    pub deeds: Option<super::deeds::Real>,
     /// A made-up world event tracker is on screen (the event tick leaves it alone).
     pub event: bool,
     /// The real bindings and the modifier's way, while a layout for one hand is shown.
@@ -332,9 +334,11 @@ fn companions_made_up(g: &mut Game, some: bool) {
     g.character.appearance.style = style;
 }
 
-/// Made-up companions, challenges or music are shown: nothing may be saved now.
+/// Made-up companions, challenges, deeds or music are shown: nothing may be saved now.
 pub(crate) fn made_up() -> bool {
-    fake(|f| f.companions.is_some() || f.challenges.is_some() || f.music.is_some())
+    fake(|f| {
+        f.companions.is_some() || f.challenges.is_some() || f.deeds.is_some() || f.music.is_some()
+    })
 }
 
 /// Made-up music: every instrument, most sheets, two tunes of our own, one given.
@@ -516,9 +520,21 @@ fn companions_back(g: &mut Game) {
         (acct.cosmetics, acct.companions) = (cosmetics, companions);
         g.character.appearance.style = style;
     }
+    if let Some(real) = fake(|f| f.deeds.take()) {
+        g.deeds_tour_end(real);
+    }
     if let Some(real) = fake(|f| f.challenges.take()) {
         g.challenges_tour_end(real);
     }
+}
+
+/// Opens the deeds' page with made-up ones, tab `tab`, the first row that says `row` in focus.
+fn deeds(g: &mut Game, tab: usize, row: &str) {
+    close_all(g);
+    let real = g.deeds_tour();
+    fake(|f| f.deeds = Some(real));
+    g.open_station_here(Screen::Deeds);
+    g.station_tour_focus(tab, row);
 }
 
 /// Opens the challenge pages (or the board's tabs of them) with made-up challenges, tab `tab`,
@@ -1148,6 +1164,25 @@ fn steps() -> Vec<Step> {
             g.open_station_here(Screen::Camp);
         }),
         // Challenges, made up: the longest words there are, rows of every kind.
+        ("station_deeds", 30, |g| deeds(g, 0, "The Long Way Down")),
+        ("station_deeds_steps", 30, |g| {
+            deeds(g, 0, "Let Sleeping Things Lie")
+        }),
+        ("station_deeds_long", 30, |g| deeds(g, 0, "Worn Soles")),
+        ("station_deeds_two", 30, |g| deeds(g, 0, "A Light in Every")),
+        ("station_deeds_look", 30, |g| deeds(g, 0, "A Rising Tide")),
+        ("station_deeds_plate", 30, |g| deeds(g, 0, "Loose Shutters")),
+        ("station_deeds_friend", 30, |g| deeds(g, 0, "After You")),
+        ("station_deeds_shut", 30, |g| deeds(g, 0, "???")),
+        ("station_deeds_near", 30, |g| deeds(g, 1, "tracked")),
+        ("station_deeds_done", 30, |g| deeds(g, 2, "done")),
+        // One kept in sight, under the quest.
+        ("hud_deed", 30, |g| {
+            close_all(g);
+            let real = g.deeds_tour();
+            fake(|f| f.deeds = Some(real));
+            g.deeds_tour_tracked();
+        }),
         ("station_challenges_soon", 30, |g| {
             close_all(g);
             let real = g.challenges_tour(false);

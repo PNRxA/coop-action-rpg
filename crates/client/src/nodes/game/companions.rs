@@ -343,6 +343,7 @@ impl Game {
         self.companion_act(s, Act::Petted);
         s.companions.pets += 1;
         godot_print!("[companion] petted");
+        self.deeds_petted();
         self.companion_deed(s, Deed::Pet);
     }
 
