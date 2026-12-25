@@ -113,9 +113,10 @@ boss2|360||Kilnwraith solo
 boss2-coop|420||Kilnwraith co-op: a late joiner, whoever came first quits mid-fight, phases agree
 gone-boss|420||a boss fight with four: one quits, one is killed, one freezes; the last one's fight goes on without a jump, a reset or a heal and is won once
 lost-boss|240|core|the server dies in the middle of a boss fight: it goes on in the game from where it stood, to the victory
+lost-trial|300||the server dies in the middle of a trial: the run goes on in the game, wave after wave, and pays once
 left-fight|300||everybody leaves a dedicated server in the middle of a boss fight; whoever returns finds the boss whole, no sealed arena, and can beat it
 first-frame|240||a latecomer sees the zone as it stands: shots in the air, nothing that is over happens again
-host-stands|240||the host goes to town and then its game stands still for 8 s: the guest's fight goes on without a pause
+host-stands|240||the host goes to town, opens the pause menu, and then its game stands still for 8 s: the guest's fight goes on without a pause
 dev-switch|300|core|who may use the developer tools online: nobody on a server that says nothing, also after losing it; in a hosted world everybody, then the host, then nobody, at once and remembered
 quest-open|300||quests: a bot plays the opening (tutorial) through dialogue until the main story
 first-play|60|core|a fresh install: only Enter (then a gamepad) from the title makes a character with a name and look of its own, two installs differ; backing out saves nothing; the next launch goes to the character select; an older install's untouched Wanderer still plays
@@ -1866,6 +1867,28 @@ stage_lost-boss() {
   no_errors "$L" || fail "errors"
 }
 
+# The same in a trial: the run goes on where it was, to its end, and pays once.
+stage_lost-trial() {
+  start_server
+  local L="$D/a.log" A Z=trial-k-99-9-0
+  gd --quit-after 200000 -- --connect="$URL" --world=lostt --zone=$Z --name=Alpha --bot --fight --hit-mul=8 --invulnerable --trial-bot --interp-log --profile=lostt-a >"$L" 2>&1 &
+  A=$!
+  wait_log "$D/server.log" "\[trial\] wave 2: " 600 || fail "no wave 2 while online"
+  sleep 1
+  kill -KILL "$SERVER_PID"; wait "$SERVER_PID" 2>/dev/null
+  wait_log "$L" "\[zone\] goes on here" 200 || fail "the zone did not go on"
+  wait_log "$L" "\[trial\] reward " 900 || fail "the run never came to its end"
+  sleep 2
+  stop_client "$A"
+  ! grep -q "\[trial\] wave 1: \|\[trial\] bell rung" "$L" || fail "the run began anew"
+  grep -q "\[trial\] wave 3: " "$L" || fail "the next wave did not come"
+  [ "$(grep -c "\[trial\] reward " "$L")" = 1 ] || fail "paid more than once"
+  awk '/\[trial\] status Running/ { match($0, /t=[0-9.]+/); t = substr($0, RSTART + 2, RLENGTH - 2) + 0
+      if (t < last) { print "its clock went from " last " to " t; bad = 1 } last = t } END { exit bad }' "$L" || fail "the run's clock went back"
+  nothing_happened "$L" none || fail "the run did not simply go on"
+  no_errors "$L" || fail "errors"
+}
+
 # Everybody leaves in the middle of a boss fight; whoever returns finds the boss whole and the arena open.
 stage_left-fight() {
   start_server
@@ -1929,11 +1952,13 @@ stage_host-stands() {
   local A B n
   start_lily
   friend Ada --host-online --host-dev=host --host-code-file="$D/code" --zone=rootwound --block-after=40:8 \
-    --console="waitfor friend 60; wait 4; tp hub; wait 2; echo in town" --respawn=6; A=$FRIEND_PID
+    --console="waitfor friend 60; wait 4; tp hub; wait 2; echo in town" --respawn=6 \
+    --input-script="$(steps 'wait 30\nkey Escape\nwait 1\nlog in the menu\nwait 600\n')"; A=$FRIEND_PID
   wait_code "$D/code"
-  friend Bryn --join-code-file="$D/code" --bot --stay --fight --zone=rootwound --hit-mul=9 --respawn=6 --interp-log; B=$FRIEND_PID
+  friend Bryn --join-code-file="$D/code" --bot --stay --fight --zone=rootwound --hit-mul=1.5 --respawn=6 --interp-log; B=$FRIEND_PID
   wait_log "$D/Bryn.log" "zone welcome: zone=rootwound" || fail "Bryn did not get in"
   wait_log "$D/Ada.log" "\[dev\] in town" || fail "the host did not go to town"
+  wait_log "$D/Ada.log" "\[input\] in the menu" 300 && grep -q "\[ui\] pause menu opened" "$D/Ada.log" || fail "the host did not open the pause menu"
   wait_log "$D/Ada.log" "test hook: standing still" 400 || fail "the host's game did not stand still"
   n=$(grep -c "\[combat\] hit e=" "$D/Bryn.log")
   sleep 7
