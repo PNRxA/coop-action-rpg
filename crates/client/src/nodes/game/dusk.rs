@@ -85,7 +85,11 @@ impl Game {
         dusk::set(step);
         godot_print!("[dusk] step {} now", dusk::now());
         if dusk::reaches(&s.zone.zone_id) {
-            dusk::rule(&s.zone.zone_id);
+            crate::logic::rules::enter(&s.zone.zone_id, None);
+            // (Most are built anew below; those of an event under way fight on by the new rules.)
+            for e in s.enemies.values_mut() {
+                e.bind_mut().heed_rules();
+            }
         }
         s.dusk = DuskSession {
             fighting: s.dusk.fighting,

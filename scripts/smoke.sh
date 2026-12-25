@@ -3369,7 +3369,7 @@ stage_trials-pilot-lantern() {
 }
 
 stage_critical-path() {
-  # zone:level (balance.json zone_levels), the story's order; arenas end at the boss's fall.
+  # zone:level (crates/sim/data/zone_levels.json), the story's order; arenas end at the boss's fall.
   local Z="mossgate_walk:3 rootwound:5 sunken_belfry:8 hollow_drop:14 prism_chimney:18 echo_pools:22 glimmer_hall:26 shardcrown_arena:30 cinder_gate:32 slag_galleries:34 bellows_shaft:36 crucible_hall:38 cinder_lift:40 wraith_arena:42 gale_stair:44 windbreak_gallery:45 chime_spires:46 banner_bridges:47 breathing_hall:48 sough_arena:50 weeping_steps:51 tidelocks:53 wreckers_row:54 bell_deeps:56 false_harbour:58 loose_stair:59 upside_row:61 slack_lines:62 long_plumb:64 great_balance:66"
   local zl z lv secs L bad=0
   echo "   zone level downs hits kills result"

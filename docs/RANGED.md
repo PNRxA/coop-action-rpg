@@ -287,7 +287,7 @@ full; the debug view's hitbox layer shows shots. For the pilot: `View::ranged` (
 
 ## Foes at range
 
-Code: `logic/enemy_ai/rouse.rs`; data: `ai.rouse` per kind in `enemies.json` (defaults:
+Code: `crates/sim/src/enemy_ai/rouse.rs`; data: `ai.rouse` per kind in `enemies.json` (defaults:
 `RouseParams` in `defs.rs`); tests: `enemy_ai/tests_range.rs`.
 
 ### The rule

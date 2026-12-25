@@ -42,7 +42,7 @@ slots, `#514a62` in the wardrobe. The feed box in `hud.rs` is 90 px high; captio
 y = 226 and are 260 px wide.
 
 **caverns, cinderworks, galewell**: enemies' wind-up poses are held by the engine
-(`logic/enemy_ai/pose.rs` lists which row and frames), so draw those frames as the strongest poses
+(`crates/sim/src/enemy_ai/pose.rs` lists which row and frames), so draw those frames as the strongest poses
 of the sheet. The Shellgrub, Gloam Moth, Bloomspitter, Driplurk and Stonehorn also appear in the
 caverns: they are done. The resource node sheets are done for every biome.
 

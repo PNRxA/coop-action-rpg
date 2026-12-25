@@ -5,7 +5,7 @@ Each trial has one cooperation mechanic that scales with the party and has a sol
 run takes a few minutes, scores time, falls and how well the party worked the mechanic, and
 pays seals for a shop of trial-only looks.
 
-Code: rules `crates/client/src/logic/trials.rs` (pure, unit-tested), play
+Code: rules `crates/sim/src/trials.rs` (pure, unit-tested), play
 `crates/client/src/nodes/game/trials.rs`, rooms `godot/levels/trials/*.zone`, art
 `tools/artgen/redraw/trial_props.py`, shop pieces in `tools/artgen/cos_catalog.py` (`TRIAL_SHOP`).
 
@@ -343,7 +343,7 @@ Every room has its spawn and bell left of a one-tile doorway with the start gate
 
 ## Tests
 
-- `cargo test -p coop-client trials`: run ids, the featured trial, party scaling, the rooms
+- `cargo test -p coop-sim trials` (what needs the movement controller or a save: `-p coop-client trial`): run ids, the featured trial, party scaling, the rooms
   (mechanics, reachable without movement unlocks, deterministic builds), state round trip and
   merge, the lantern (take, dim, drop, a vanished bearer, deliver), plates
   (latches, misses, solo timing, the last lock), tethers (rise, clear, every wave, a new

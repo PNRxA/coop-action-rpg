@@ -20,6 +20,7 @@ import release  # noqa: E402
 REPO = Path(__file__).resolve().parent.parent
 FILES = ("Cargo.toml", "Cargo.lock", "godot/project.godot", "godot/export_presets.cfg",
          "crates/client/Cargo.toml", "crates/protocol/Cargo.toml", "crates/server/Cargo.toml",
+         "crates/sim/Cargo.toml",
          "crates/protocol/src/lib.rs", "CHANGELOG.md")
 # A GitHub in the file $FAKE_GH: releases (newest first), tags, what breaks. Notes every call.
 FAKE_GH = f"""#!{sys.executable}

@@ -1363,4 +1363,51 @@ mod tests {
         assert!(back.kit.moves.double_jump && back.kit.moves.wall_jump);
         assert!(c.use_kit_item(c.bag.find(RED_TONIC).unwrap()).is_none());
     }
+
+    #[test]
+    fn sounding_records_are_a_defaulted_save_field() {
+        use crate::logic::sounding::{RoomId, SoundingSave};
+        // Old saves (no `sounding` field) load with empty records; a saved record survives.
+        let mut c = Character::new("Old");
+        let mut s = SoundingSave::default();
+        assert!(s.cleared(&RoomId::first(10, 1)));
+        c.sounding = s.clone();
+        let mut v: serde_json::Value = serde_json::from_str(&c.to_json()).unwrap();
+        assert_eq!(Character::from_json(&v.to_string()).unwrap().sounding, s);
+        v["character"].as_object_mut().unwrap().remove("sounding");
+        let old = Character::from_json(&v.to_string()).unwrap();
+        assert_eq!(old.sounding, SoundingSave::default());
+        assert_eq!(old.name, "Old");
+    }
+
+    #[test]
+    fn trial_records_are_a_defaulted_save_field() {
+        use crate::logic::trials::{Outcome, RunId, TrialKind, TrialSave};
+        let mut c = Character::new("Old");
+        let run = RunId::new(TrialKind::Linked, 1, 9, 0);
+        let o = Outcome {
+            kind: TrialKind::Linked,
+            secs: 321.0,
+            falls: 1,
+            bonus: 70,
+            party: 3,
+        };
+        c.trials.record(&run, &o, 5, 9).unwrap();
+        let mut v: serde_json::Value = serde_json::from_str(&c.to_json()).unwrap();
+        let back = Character::from_json(&v.to_string()).unwrap();
+        assert_eq!(back.trials, c.trials);
+        assert!(back.trials.seals > 0);
+        // A save from before trials (no `trials` field) loads with empty records.
+        v["character"].as_object_mut().unwrap().remove("trials");
+        let old = Character::from_json(&v.to_string()).unwrap();
+        assert_eq!(old.trials, TrialSave::default());
+        assert_eq!(old.name, "Old");
+        // Unknown fields inside it (a newer game) are ignored.
+        let mut v2: serde_json::Value = serde_json::from_str(&c.to_json()).unwrap();
+        v2["character"]["trials"]["future"] = serde_json::json!(1);
+        assert_eq!(
+            Character::from_json(&v2.to_string()).unwrap().trials,
+            c.trials
+        );
+    }
 }

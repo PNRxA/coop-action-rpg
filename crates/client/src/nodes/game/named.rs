@@ -590,7 +590,7 @@ impl Game {
         }
         s.named.lit.retain(|_, t| s.time - *t < fight::LIT_SAFE);
         s.named.lit.insert(eid, s.time);
-        Some(super::magic::limning(status, 0))
+        Some(crate::logic::magic::limning(status, 0))
     }
 
     /// Our own set lit this foe a moment ago: the rest of the same spin doesn't put it out again.

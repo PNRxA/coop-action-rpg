@@ -483,7 +483,7 @@ impl Game {
             return;
         };
         if let Some(rules) = s.trials.scaling() {
-            crate::logic::enemy_ai::set_room_rules(Some(&rules));
+            crate::logic::rules::enter(zone, Some(&rules));
         }
         let Some(z) = s.zone.world.zone(zone).cloned() else {
             return;

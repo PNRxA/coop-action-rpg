@@ -34,7 +34,7 @@ Never: green or teal (Galewell, Slackwater, ruins), cyan frost (caverns), brass 
 
 ## The mechanic: hollows
 
-A **hollow** is a rectangle in a zone where weight has come loose (`logic/weight.rs`). It moves nobody by itself; it
+A **hollow** is a rectangle in a zone where weight has come loose (`crates/sim/src/weight.rs`). It moves nobody by itself; it
 changes how heavy a *player* is. Foes, loot and shots don't care.
 
 | State | Gravity | A full jump | Falls | Feet |

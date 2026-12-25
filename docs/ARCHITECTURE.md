@@ -16,8 +16,9 @@
 | Crate | Kind | Role |
 | --- | --- | --- |
 | `coop-protocol` | lib | Message enums, ids, `Appearance`, items/stats, postcard codec, `PROTOCOL_VERSION` |
+| `coop-sim` | lib | What a zone is and does, without an engine, a network or a clock: `level`, `zone`, `world`, `enemy_ai`, `projectile`, `trials`, `sounding`, `world_events`, and the parts of `coop`, `dusk`, `minis`, `balance` a zone needs. Data of one zone is handed in (`enemy_ai::Rules`); levels and numbers are compiled in (`content`) |
 | `coop-server` | lib + bin | tokio + tokio-tungstenite relay; `serve(listener, shutdown)` is reusable in tests, `serve_entrances` in the game. What only the binary needs (`clap`, `tracing-subscriber`) is behind the default feature `cli` |
-| `coop-client` | cdylib + rlib | gdext extension. `logic/`, `net.rs`, `host.rs` and `tunnel.rs` are engine-free and unit-tested; `nodes/` are thin Godot classes |
+| `coop-client` | cdylib + rlib | gdext extension. `logic/`, `net.rs`, `host.rs` and `tunnel.rs` are engine-free and unit-tested (`logic/` re-exports `coop-sim`, so `logic::zone` and the like are its modules); `nodes/` are thin Godot classes |
 
 ## Transport and encoding
 
@@ -274,7 +275,7 @@ shrine (`PlayerRespawned`), travelling there if that is in another zone. A teamm
 downed player's own client applies it (if still downed) and broadcasts `PlayerRevived { by, hp }`:
 it gets up where it lay, wherever its last shrine is (`coop::life_travels`).
 
-**Foes stay in their zone** (`logic/enemy_ai/keep.rs`). Exits in the floor are open shafts. No foe on foot
+**Foes stay in their zone** (`crates/sim/src/enemy_ai/keep.rs`). Exits in the floor are open shafts. No foe on foot
 gets over one, by its legs or by a blow, unless its own leap comes down on a floor beyond. Whoever is outside
 all the same is put back at its home by the zone's authority at once (bosses after 2 s), and an ordinary foe
 that can't walk home and has nobody to fight after 20 s (40 s in sight). It keeps its health and is no kill,
@@ -288,7 +289,7 @@ clients freeze the remote attacker's puppet cosmetically.
 
 Enemy kinds are data (`godot/data/enemies.json`: stats, AI archetype + parameters, hurtbox,
 sprite feet, damage, XP, loot rolls, sounds; projectile kinds; elite and level scaling) and
-each archetype is a small state machine in `crates/client/src/logic/enemy_ai/` (crawler,
+each archetype is a small state machine in `crates/sim/src/enemy_ai/` (crawler,
 flyer, turret, brute, dropper, boss; unit-tested without Godot). Only the zone's authority
 ticks them; the **whole state machine is in the snapshot** (`EntityState::ai`: mode, time
 left, cooldown, locked aim, attack id, counters, boss phase/pattern position/stagger meter),
@@ -302,7 +303,7 @@ left; `enemy_ai/rouse.rs`, [RANGED.md](RANGED.md)).
   warning. `EnemyTelegraph` starts it at once on other screens.
 - **Projectiles** (glob, orb, shockwave, falling shard, blast, slam area): the authority sends
   `ProjectileFired { seq, owner, kind, pos, vel, delay }`; every client runs the same flight
-  (`logic/projectile.rs`). Each client checks only its own character (victim-authoritative,
+  (`crates/sim/src/projectile.rs`). Each client checks only its own character (victim-authoritative,
   like contact damage) and announces `ProjectileGone` when one hits it; any player can strike
   a strikable one down with a slash (down-slashes pogo off it), and a slash early in its swing
   (`tuning.json` `combat.parry_window`) deflects it: the deflected shot is the deflector's
@@ -410,7 +411,7 @@ drawing `nodes/kit_fx.rs`, the small HUD `nodes/ability_hud.rs`.
 - **Second boss** (`archetype: boss` with `ai.boss.style: "wraith"`): same framework (dormant,
   intro, phases at HP thresholds, stagger, wipe reset, player scaling, arena gate, `EnemyCue`s,
   replicated AI state so a hand-over mid-dash or mid-dive continues), its own move set in
-  `logic/enemy_ai/wraith.rs`; it flies during leaps/perches (`Drive::fly`).
+  `crates/sim/src/enemy_ai/wraith.rs`; it flies during leaps/perches (`Drive::fly`).
 - **New archetypes**: `guard` (blocks side hits from the front: `EnemyBrain::blocks(knock)`
   uses the hit's knockback direction, so the attacker's prediction and the authority's verdict
   agree; a blocked hit is `HitResolved { applied: true }` with unchanged HP), `burrower`
@@ -478,9 +479,9 @@ tick (60 Hz): network events → input → local player (`PlayerAvatar::tick`) �
 (simulate if authority, else puppet) → remote puppets → outgoing snapshots → HUD. Having a single
 driver avoids cross-node borrow conflicts in gdext and keeps ordering explicit.
 
-Pure logic lives in `crates/client/src/logic/` (movement state machine, combat rects, enemy brain,
-stats/items/inventory/save + migration, profiles, loot RNG, pickup physics, interpolation, level
-parsing, paper-doll layout) and is covered by `cargo test` without Godot.
+Pure logic lives in `crates/client/src/logic/` (movement state machine, combat rects,
+stats/items/inventory/save + migration, profiles, loot RNG, pickup physics, interpolation,
+paper-doll layout) and `crates/sim` (enemy brain, level parsing) and is covered by `cargo test` without Godot.
 
 Game feel and shared combat follow the same pattern: `game/combat.rs` (hooks called from the
 tick), `game/settings.rs` (volume screen), `nodes/audio.rs` (the `Audio` autoload),

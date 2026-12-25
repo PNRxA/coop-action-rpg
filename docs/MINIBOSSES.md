@@ -40,7 +40,7 @@ lodgings), and three rare creatures per biome.
 
 ## Rewards and upkeep
 
-The rules are in `logic/minis.rs` (tested without the engine), what a session does with them in
+The rules are in `crates/sim/src/minis.rs` (where and when they stand) and `logic/minis.rs` (what they are worth), tested without the engine, what a session does with them in
 `nodes/game/mini_play.rs` (bar, map mark, pay) and `nodes/game/rares.rs` (who stands in for whom).
 
 - **First win of a character** (`Character::minis_beaten`, so it is the character's, not the world's): the signature

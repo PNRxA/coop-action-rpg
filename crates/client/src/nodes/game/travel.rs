@@ -433,7 +433,7 @@ impl ZoneFlow {
     pub fn new(world_root: &mut Gd<Node2D>, code: &str, character_save: &std::path::Path) -> Self {
         let mut world = world_def();
         let args = zone_args();
-        crate::logic::enemy_ai::set_respawn_override(args.respawn);
+        crate::logic::rules::set_respawn_hook(args.respawn);
         let path = progress_path(character_save);
         let progress = std::fs::read_to_string(&path)
             .map(|s| WorldProgress::from_json(&s))

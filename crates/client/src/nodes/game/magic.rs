@@ -25,8 +25,8 @@ use crate::logic::kit::data::StatusKind;
 use crate::logic::kit::kit;
 use crate::logic::kit::relic::Bonuses;
 use crate::logic::magic::{
-    self, Bolt, BoltStep, Focus, Knot, LIMNS, Lit, MagicDef, NO_STATUS, STRIKES, Smoulder, THREAD,
-    Trigger, Tune, Wisp, split_status,
+    self, Bolt, BoltStep, Focus, Knot, Lit, MagicDef, STRIKES, Smoulder, THREAD, Trigger, Tune,
+    Wisp, brighter, limning, no_status, split_status, unpack,
 };
 use crate::logic::math::{Rect, V2};
 use crate::logic::movement::MoveInput;
@@ -307,15 +307,6 @@ impl MagicSession {
 /// (For who reads by ear; bright and dark also have a caption and a shape on the meter.)
 fn say_dark() {
     speech::say_as("glow", "The focus is dark", speech::Priority::Normal);
-}
-
-fn no_status() -> HitStatus {
-    HitStatus {
-        status: NO_STATUS,
-        secs: 0.0,
-        power: 0,
-        stacks: 0,
-    }
 }
 
 impl Game {
@@ -2157,29 +2148,6 @@ impl Game {
         }
         input.jump_held = s.combat.bot_hopping();
         Some(input)
-    }
-}
-
-/// A blow that strikes out a light worth `more` percent. (Bounded: it comes over the wire.)
-fn brighter(damage: i32, more: i32) -> i32 {
-    damage.saturating_mul(100 + more.clamp(0, 300)) / 100
-}
-
-/// A hit's status with the caster's mark on it; `more`: what the caster's relics add to the blow
-/// that strikes the light out (it rides in the high half of the stacks, in tens).
-pub(super) fn limning(status: Option<HitStatus>, more: i32) -> HitStatus {
-    let mut st = status.unwrap_or_else(no_status);
-    st.status |= LIMNS;
-    st.stacks = st.stacks.min(15) | ((more / 10).clamp(0, 15) as u8) << 4;
-    st
-}
-
-/// (stacks, the caster's extra) of a hit's stacks byte.
-fn unpack(stacks: u8, limns: bool) -> (u8, i32) {
-    if limns {
-        (stacks & 15, i32::from(stacks >> 4) * 10)
-    } else {
-        (stacks, 0)
     }
 }
 

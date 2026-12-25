@@ -178,7 +178,7 @@ row-major grid order (boss minions included), so keep spawners stable once a zon
 - **Bounties**: a kind in `balance.json` `bounties.kill_kinds` is posted for characters whose
   visited zones hold at least two spawners of it that aren't `summon`; every such kind needs that
   many in the world (a unit test checks).
-- **Level**: enemies are the zone's level (`crates/client/data/balance.json` `zone_levels`):
+- **Level**: enemies are the zone's level (`crates/sim/data/zone_levels.json`):
   HP, damage, XP and loot scale with it (`level_scaling` in `enemies.json`).
 - **Gates**: `gate clear` opens when every enemy in the zone is down at once; `gate room=N`
   when every enemy spawning within N tiles (N/2 vertically) is down - a "clear the room"
@@ -534,7 +534,7 @@ each zone, steps into each exit and checks it arrives in the named zone, standin
   strip for platforms, no collision for decorations, terrain peering bits (terrain set 0,
   "Match Corners and Sides") and centre-variant probabilities, so the TileSet also works with
   the editor's terrain painter.
-- Autotiling is our own resolver (`logic/autotile.rs`): blob-reduced 8-neighbour masks matched
+- Autotiling is our own resolver (`crates/sim/src/autotile.rs`): blob-reduced 8-neighbour masks matched
   against the JSON's `solid_neighbours`, weighted random among centre variants (seeded per
   cell, deterministic), closest-match fallback for shapes the minimal set doesn't cover.
 - A rock margin is drawn outside the map (open straight out of exits), and zones smaller than
@@ -584,7 +584,7 @@ each zone, steps into each exit and checks it arrives in the named zone, standin
   **rests** at a shrine or waypoint (dying, zone changes and empty zones don't count). A rest
   sends `GameEvent::WorldRested` to the whole world. The server forgets the snapshots of empty
   zones, so they start fresh. In an occupied zone every client marks the fallen as called back
-  and the zone's authority returns them (`logic/rest.rs`): if the player who rested is alone
+  and the zone's authority returns them (`crates/sim/src/rest.rs`): if the player who rested is alone
   there, all at once; else each one as soon as its home is outside every player's possible view
   (screen, camera look-ahead and 96 px around, clamped to the zone like the camera). Downed and
   dead players count as looking. Homes in sight from everywhere in a small zone (all of Ivy
@@ -649,4 +649,4 @@ Exploration moments — first visit to a zone, a secret wall found, a waypoint l
 pulled — each go through one call site, `Game::on_discovery(Discovery::…, id)` in
 `nodes/game/travel.rs` (it only logs `[zone] discovery …` today): the hook for exploration
 rewards. Nothing in the levels is gated on the player's level; enemies, bosses and loot use the
-zone's level (`balance.json` `zone_levels`).
+zone's level (`crates/sim/data/zone_levels.json`).

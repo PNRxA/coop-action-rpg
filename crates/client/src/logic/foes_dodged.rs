@@ -1,0 +1,478 @@
+//! Foes against what a player's body and weapons can do, with the real controller: that their moves can be
+//! avoided (also with heavy feet) and answered. (How foes behave by themselves is tested in `crates/sim`.)
+
+use super::enemy_ai::rouse::{FAR, RANGED_LOOKS};
+use super::enemy_ai::scales::{self, eye_box, eye_open, tilt, tipped};
+use super::enemy_ai::{
+    AttackId, BrainEvent, EnemyBrain, Footing, Mode, SNIPER_LOCK, Sense, catalog, crusher, defs,
+    footing, projectile_def, projectile_id,
+};
+use super::math::{Rect, V2};
+use super::movement::{Contacts, Controller, MoveInput, MoveParams};
+use super::projectile::{Projectile, Step};
+use super::ranged::ranged;
+use super::stats::WeaponClass;
+use super::weight::{HEAVY, LIGHT};
+
+#[path = "../../../sim/src/enemy_ai/tests_dusk/stage.rs"]
+mod stage;
+use stage::*;
+
+/// How late a person sees something.
+const LATE: f32 = 0.25;
+
+impl World {
+    /// Whether anything of the foe's touches a player at `feet`.
+    fn hurts(&self, b: &EnemyBrain, feet: V2) -> bool {
+        let me = player(feet);
+        self.shots.iter().any(|p| p.live() && p.touches(&me))
+            || (b.contact_damage().is_some() && b.contact_rect(self.pos).intersects(&me))
+            || b.strike(self.pos).is_some_and(|s| s.0.intersects(&me))
+    }
+}
+
+/// A player on flat ground, moved by the real controller with the weight the foe gives them.
+struct Hero {
+    feet: V2,
+    vel: V2,
+    c: Controller,
+    /// Weight whatever the foe says.
+    weight: Option<f32>,
+    jumped: bool,
+}
+
+impl Hero {
+    fn at(x: f32) -> Self {
+        Self {
+            feet: V2::new(x, 0.0),
+            vel: V2::ZERO,
+            c: Controller::default(),
+            weight: None,
+            jumped: false,
+        }
+    }
+
+    /// One frame: run (`x`), and whether jump is held.
+    fn step(&mut self, b: &EnemyBrain, w: &World, x: f32, jump: bool) {
+        self.c.weight =
+            self.weight
+                .unwrap_or_else(|| match crusher::weight_near(b, w.pos, self.feet) {
+                    heavy if heavy > 1.0 => heavy,
+                    _ => tilt(b, w.pos).map_or(1.0, |t| t.weight_at(self.feet.x)),
+                });
+        let input = MoveInput {
+            x,
+            jump_pressed: jump && !self.jumped,
+            jump_held: jump,
+            ..Default::default()
+        };
+        self.jumped = jump;
+        let on = Contacts {
+            on_floor: self.feet.y >= 0.0,
+            wall: 0,
+        };
+        self.vel = self.c.step(DT, &input, on, self.vel).0;
+        self.feet += self.vel * DT;
+        if self.feet.y >= 0.0 {
+            self.feet.y = 0.0;
+            self.vel.y = self.vel.y.min(0.0);
+        }
+        self.feet.x = self.feet.x.clamp(w.span.0 + 5.0, w.span.1 - 5.0);
+    }
+}
+
+#[test]
+fn a_bound_is_left_on_foot_and_its_wave_jumped() {
+    // (Off the mark, then a hop as the wave comes.)
+    let t = V2::new(80.0, 0.0);
+    let mut b = brain("thudkin");
+    let mut w = World::at(V2::ZERO);
+    w.until(&mut b, &[t], 2.0, |b| b.winding_up());
+    let (mut h, mut clock, mut hit) = (Hero::at(80.0), 0.0, false);
+    while b.mode != Mode::Idle {
+        w.step(&mut b, &[h.feet]);
+        clock += DT;
+        let near = w.shots.iter().any(|p| (p.pos.x - h.feet.x).abs() < 30.0);
+        let run = if clock > LATE && h.feet.x < 128.0 {
+            1.0
+        } else {
+            0.0
+        };
+        let up = near || h.vel.y < 0.0;
+        h.step(&b, &w, run, up);
+        hit |= w.hurts(&b, h.feet);
+    }
+    assert!(!hit);
+    // Standing still is a hit.
+    let mut b = brain("thudkin");
+    let mut w = World::at(V2::ZERO);
+    let mut hit = false;
+    for _ in 0..180 {
+        w.step(&mut b, &[t]);
+        hit |= w.hurts(&b, t);
+    }
+    assert!(hit);
+}
+
+#[test]
+fn its_line_follows_then_stands_still_and_stepping_off_it_is_enough() {
+    let t = V2::new(180.0, 0.0);
+    let mut b = brain("glintwing");
+    let mut w = World::at(V2::new(0.0, -70.0));
+    w.until(&mut b, &[t], 3.0, |b| b.winding_up());
+    let (mut h, mut hit, mut still) = (Hero::at(t.x), false, None);
+    for _ in 0..150 {
+        w.step(&mut b, &[h.feet]);
+        let locked = b.winding_up() && b.t <= SNIPER_LOCK;
+        if locked {
+            let at = *still.get_or_insert(b.aim);
+            assert_eq!(b.aim, at, "locked");
+        }
+        let go = still.is_some() && (b.t < SNIPER_LOCK - LATE || !b.winding_up());
+        let run = if go && h.feet.x > 110.0 { -1.0 } else { 0.0 };
+        h.step(&b, &w, run, false);
+        hit |= w.hurts(&b, h.feet);
+    }
+    assert!(still.is_some() && !hit);
+    // Standing on it: hit.
+    let mut b = brain("glintwing");
+    let mut w = World::at(V2::new(0.0, -70.0));
+    let mut hit = false;
+    for _ in 0..240 {
+        w.step(&mut b, &[t]);
+        hit |= w.hurts(&b, t);
+    }
+    assert!(hit);
+}
+
+#[test]
+fn a_press_is_stepped_out_of_with_heavy_feet_and_not_jumped() {
+    let near = [V2::new(26.0, 0.0)];
+    let start = || {
+        let mut b = brain("lodehulk");
+        let mut w = World::at(V2::ZERO);
+        w.until(&mut b, &near, 3.0, |b| b.winding_up());
+        (b, w)
+    };
+    let run = |x: f32, jump: bool| {
+        let (mut b, mut w) = start();
+        let (mut h, mut clock) = (Hero::at(26.0), 0.0);
+        while b.mode != Mode::Recover {
+            w.step(&mut b, &[h.feet]);
+            clock += DT;
+            let go = clock > LATE;
+            h.step(&b, &w, if go { x } else { 0.0 }, go && jump);
+            if w.hurts(&b, h.feet) {
+                return true;
+            }
+        }
+        false
+    };
+    assert!(!run(1.0, false), "step out");
+    assert!(run(0.0, false), "stay");
+    assert!(run(0.0, true), "in the air too");
+    // Poised.
+    let (mut b, _) = start();
+    b.take_hit_from(1, side(-1.0));
+    assert!(b.winding_up());
+}
+
+/// The frames (from now) on which pressing jump, held, gets a standing player past everything the
+/// boss does until it recovers and its shots are gone.
+fn good_jumps(b: &EnemyBrain, w: &World, x: f32, weight: f32) -> Vec<u32> {
+    let run = |press: Option<u32>| {
+        let (mut b, mut h) = (b.clone(), Hero::at(x));
+        let mut w = World {
+            shots: w.shots.clone(),
+            solids: w.solids.clone(),
+            platforms: Vec::new(),
+            gates: Vec::new(),
+            allies: Vec::new(),
+            ..*w
+        };
+        h.weight = Some(weight);
+        for i in 0..240u32 {
+            if b.mode == Mode::Idle {
+                b.cd = 9.0;
+            }
+            w.step(&mut b, &[V2::new(x, 0.0)]);
+            h.step(&b, &w, 0.0, press.is_some_and(|p| i >= p));
+            if w.hurts(&b, h.feet) {
+                return false;
+            }
+        }
+        true
+    };
+    assert!(!run(None), "standing still is a hit (x {x})");
+    (0..150).filter(|p| run(Some(*p))).collect()
+}
+
+/// The longest run of consecutive frames in `v`.
+fn window(v: &[u32]) -> usize {
+    let (mut best, mut n) = (0, 0);
+    let mut last = None;
+    for f in v {
+        n = if last == Some(f.wrapping_sub(1)) {
+            n + 1
+        } else {
+            1
+        };
+        best = best.max(n);
+        last = Some(*f);
+    }
+    best
+}
+
+/// The wind-up the boss itself gives an attack in `phase`.
+fn scales_windup(phase: u8, a: AttackId) -> f32 {
+    let bp = &catalog().by_name("counterpoise").unwrap().ai.boss;
+    let w = match a {
+        AttackId::Pan => bp.pan_windup,
+        AttackId::Swing => bp.swing_windup,
+        _ => bp.whirl_windup,
+    };
+    (w / bp.phase_speed[usize::from(phase) - 1].sqrt()).max(0.45)
+}
+
+#[test]
+fn a_heavy_jump_clears_the_waves_with_time_to_spare() {
+    // How high it is: the numbers the waves are fitted to.
+    let mut h = Hero::at(0.0);
+    h.weight = Some(HEAVY);
+    let (b, w) = (boss(), World::arena());
+    let mut top = 0.0f32;
+    for _ in 0..60 {
+        h.step(&b, &w, 0.0, true);
+        top = top.max(-h.feet.y);
+    }
+    assert!((29.0..37.0).contains(&top), "{top}");
+    for phase in 1..=3 {
+        for x in [180.0, 280.0] {
+            let (mut b, mut w) = boss_at(phase, AttackId::Pan, V2::new(x, 0.0));
+            w.until(&mut b, &[V2::new(x, 0.0)], 2.0, LIVE);
+            for (weight, need) in [(HEAVY, 7), (1.0, 12), (LIGHT, 20)] {
+                let n = window(&good_jumps(&b, &w, x, weight));
+                println!("phase {phase} at {x}, weight {weight}: {n} frames");
+                assert!(n >= need, "phase {phase} at {x}, weight {weight}: {n}");
+            }
+        }
+    }
+}
+
+#[test]
+fn a_pan_marks_where_it_drops_and_the_spot_is_left_in_time() {
+    for phase in 1..=3 {
+        for dir in [-1.0, 1.0] {
+            let (mut b, mut w) = boss_at(phase, AttackId::Pan, V2::new(60.0, 0.0));
+            b.t = scales_windup(phase, AttackId::Pan);
+            let mark = scales::marked(&b).unwrap();
+            assert_eq!(mark, V2::new(b.def.ai.boss.pan_at, 0.0));
+            let (mut h, mut clock) = (Hero::at(mark.x), 0.0);
+            let mut struck = false;
+            let mut still = false;
+            while b.mode != Mode::Recover {
+                w.step(&mut b, &[h.feet]);
+                clock += DT;
+                h.step(&b, &w, if clock > LATE { dir } else { 0.0 }, false);
+                if let Some((r, ..)) = b.strike(w.pos) {
+                    struck |= r.intersects(&player(h.feet));
+                    still |= r.intersects(&player(mark));
+                }
+            }
+            assert!(still, "it falls on the mark");
+            assert!(!struck, "phase {phase} to {dir}: {:?}", h.feet);
+        }
+    }
+    // Three times harder: it drops twice in phase 3, with a telegraph each.
+    let (mut b, mut w) = boss_at(3, AttackId::Pan, V2::new(60.0, 0.0));
+    b.k = 2;
+    let ev = w.until(&mut b, &[V2::new(60.0, 0.0)], 5.0, OVER);
+    assert_eq!(fired(&ev, "pan_wave").len(), 4);
+    assert!(telegraphs(&ev)[0].1 >= 0.45);
+}
+
+#[test]
+fn a_swing_is_jumped_or_stood_behind() {
+    for phase in 1..=3 {
+        for x in [30.0, 55.0, 85.0] {
+            let (mut b, w) = boss_at(phase, AttackId::Swing, V2::new(x, 0.0));
+            b.t = scales_windup(phase, AttackId::Swing);
+            // (Close by its body would touch us: only the sweep counts here.)
+            let mut c = b.clone();
+            let mut wc = World::arena();
+            let mut behind = false;
+            while c.mode != Mode::Recover {
+                wc.step(&mut c, &[V2::new(x, 0.0)]);
+                behind |= c
+                    .strike(wc.pos)
+                    .is_some_and(|s| s.0.intersects(&player(V2::new(-x, 0.0))));
+            }
+            assert!(!behind);
+            if x > 40.0 {
+                let n = window(&good_jumps(&b, &w, x, 1.0));
+                println!("swing phase {phase} at {x}: {n} frames");
+                assert!(n >= 8, "phase {phase} at {x}: {n}");
+            }
+        }
+    }
+}
+
+#[test]
+fn a_whirl_crosses_the_arena_low_enough_to_jump() {
+    let t = V2::new(-150.0, 0.0);
+    let (mut b, mut w) = boss_at(3, AttackId::Whirl, t);
+    w.pos.x = 200.0;
+    w.until(&mut b, &[t], 2.0, LIVE);
+    let body = b.contact_rect(w.pos);
+    assert!(body.size.y <= 40.0 && body.size.x >= 60.0, "{body:?}");
+    assert_eq!(b.contact_damage().unwrap().0, b.scale_damage(b.def.attack));
+    assert!(b.hurt_rect(w.pos).size.y < 60.0, "folded: hit it low");
+    let n = window(&good_jumps(&b, &w, t.x, 1.0));
+    println!("whirl: {n} frames");
+    assert!(n >= 8, "{n}");
+    w.until(&mut b, &[t], 4.0, OVER);
+    assert!(w.pos.x < -200.0, "to the far side: {}", w.pos.x);
+}
+
+#[test]
+fn weights_and_bobs_miss_whoever_moves() {
+    for phase in 1..=3 {
+        let t = V2::new(170.0, 0.0);
+        let (mut b, mut w) = boss_at(phase, AttackId::Weights, t);
+        let (mut h, mut hit, mut stood) = (Hero::at(t.x), false, false);
+        let ev = w.until(&mut b, &[t], 2.0, LIVE);
+        assert!(ev.is_empty());
+        for i in 0..200 {
+            w.step(&mut b, &[h.feet]);
+            // Strolling on, out from under each.
+            h.step(&b, &w, f32::from(u8::from(i > 14)), false);
+            hit |= w.hurts(&b, h.feet);
+            stood |= w.hurts(&b, t);
+        }
+        assert!(!hit && stood, "phase {phase}");
+    }
+    // Bobs: each has its mark for 0.9 s, and there is room between them.
+    let t = V2::new(100.0, 0.0);
+    let (mut b, mut w) = boss_at(3, AttackId::Plumbfall, t);
+    let ev = w.until(&mut b, &[t], 3.0, OVER);
+    let marks: Vec<(f32, f32)> = ev
+        .iter()
+        .filter_map(|e| match e {
+            BrainEvent::Fire { pos, delay, .. } => Some((pos.x, *delay)),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(marks.len(), 3);
+    assert!(marks.iter().any(|(x, _)| (x - t.x).abs() < 1.0));
+    assert!(marks.iter().all(|(_, d)| *d >= 0.9));
+    let half = projectile_def(projectile_id("plumb_fall")).unwrap().size[0] / 2.0 + 5.0;
+    let safe = (0..40).any(|i| {
+        marks
+            .iter()
+            .all(|(x, _)| (x - t.x - i as f32).abs() > half + 2.0)
+    });
+    assert!(safe, "{marks:?}");
+}
+
+#[test]
+fn only_a_light_jump_puts_a_blade_on_the_eye() {
+    let t = V2::new(60.0, 0.0);
+    let (mut b, mut w) = boss_at(1, AttackId::Tip, t);
+    assert!(b.weak_spot(w.pos).is_none());
+    w.until(&mut b, &[t], 5.0, |b| tipped(b).abs() >= 1.0);
+    let (eye, pct) = b.weak_spot(w.pos).unwrap();
+    // (Worth the jumps it takes: a blade on the ground lands about twice as often.)
+    assert!(pct[0] >= 250 && pct[1] > 130 && b.opening());
+    assert_eq!(eye_box(&b, w.pos), Some(eye));
+    assert!(b.hurt_rect(w.pos).contains(eye.center()), "it can be hit");
+    // The up-slash and the side slash (`movement.rs`) at the top of a jump from `x`.
+    let reaches = |x: f32| {
+        let mut h = Hero::at(x);
+        let mut frames = 0;
+        for i in 0..200 {
+            h.step(&b, &w, 0.0, true);
+            let up = Rect::new(h.feet.x - 15.0, h.feet.y - 58.0, 30.0, 30.0);
+            let aside = Rect::new(h.feet.x + 2.0, h.feet.y - 30.0, 30.0, 24.0);
+            let meets = up.intersects(&eye) || aside.intersects(&eye);
+            frames += u32::from(i > 0 && meets && h.feet.y < 0.0);
+        }
+        frames
+    };
+    let (light, heavy) = (reaches(-20.0), reaches(24.0));
+    // Standing under it no blade is long enough.
+    assert!(eye.pos.y + eye.size.y < -58.0 - 12.0);
+    println!("eye in reach: light {light} frames, heavy {heavy}");
+    assert!(light >= 30, "{light}");
+    assert!(heavy * 6 <= light, "{heavy} vs {light}");
+    // From afar a level or a climbing shot gets there.
+    let from = V2::new(180.0, -17.0);
+    let to = eye.center();
+    assert!(footing::segment_hits(from, to, 4.0, &eye));
+    // The hit itself is worth what the attacker's client says: no second bonus.
+    let hp = b.hp;
+    b.take_hit(100);
+    assert_eq!(hp - b.hp, 100);
+    // Nothing cuts the opening short: these blows don't count towards a stagger.
+    for _ in 0..100 {
+        b.take_hit(1);
+    }
+    assert!(eye_open(&b) && b.meter == 0);
+}
+
+#[test]
+fn no_slash_is_a_far_hit() {
+    // Longest side slash the controller allows, charged, from the feet's middle.
+    let reach = 2.0 + 30.0 * 2.0 * MoveParams::default().heavy_reach;
+    assert!(reach + 5.0 < FAR, "{reach}");
+    assert_eq!(RANGED_LOOKS.count(), 24);
+}
+
+/// Light shots stagger a boss by their share of a blow: two arrows are one.
+#[test]
+fn arrows_count_half_towards_a_stagger() {
+    let hits = |pct: u8| {
+        let mut b = brain("colossus");
+        let def = b.def;
+        b.phase = 1;
+        b.mode = Mode::Idle;
+        let mut n = 0;
+        while b.mode != Mode::Stunned {
+            b.blow_pct = pct;
+            b.take_hit_from(1, V2::ZERO);
+            n += 1;
+            assert!(n < 200);
+        }
+        (n, def.ai.boss.stagger_hits)
+    };
+    let (blows, need) = hits(100);
+    assert_eq!(blows, i32::from(need));
+    let bow = ranged(WeaponClass::Bow).unwrap();
+    let (arrows, _) = hits(bow.stagger_pct);
+    assert!(
+        (blows * 3 / 2..=blows * 5 / 2).contains(&arrows),
+        "{arrows}"
+    );
+}
+
+/// (Fleeing, it is faster than a run, and a dash gets there.)
+#[test]
+fn a_fleeing_rare_one_is_faster_than_a_run_and_slower_than_a_dash() {
+    let p = MoveParams::default();
+    let flees = |r: &defs::RareParams| r.way == defs::RareWay::Flee;
+    let mut n = 0;
+    for d in &catalog().kinds {
+        if d.ai.rare.as_ref().is_some_and(flees) {
+            n += 1;
+            assert!(d.chase_speed > p.run_speed * 1.1 && d.chase_speed < p.dash_speed * 0.7);
+        }
+    }
+    assert!(n > 0);
+}
+
+#[test]
+fn even_heavy_a_jump_clears_a_stairwrights_step() {
+    let p = MoveParams::default();
+    let jump = p.jump_velocity * p.jump_velocity / (2.0 * p.gravity * 1.5);
+    let step = projectile_def(projectile_id("stairwright_step")).unwrap();
+    assert!(jump > step.size[1] + 2.0, "{jump}");
+}

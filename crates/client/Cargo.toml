@@ -14,6 +14,7 @@ crate-type = ["cdylib", "rlib"]
 [dependencies]
 coop-protocol.workspace = true
 coop-server.workspace = true
+coop-sim.workspace = true
 lilypad.workspace = true
 godot.workspace = true
 serde.workspace = true

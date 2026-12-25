@@ -7,7 +7,7 @@ co-op rules in [QUESTS.md](QUESTS.md#co-op-rules).
 Code: `crates/client/src/nodes/game/coop.rs` (party HUD extras, pings, Party window, travel,
 synergies), `coop_trade.rs` (trade window), `coop_event.rs` (world events), `trials.rs` (Lantern
 Trials); pure rules with unit tests in `logic/party.rs`, `logic/trade.rs`,
-`logic/world_events.rs`, `logic/trials.rs`; relay side in `crates/server/src/interest.rs`.
+`crates/sim/src/{world_events,trials}.rs`; relay side in `crates/server/src/interest.rs`.
 Protocol v15 (v13 added the co-op layer; v14 hardened it: journaled trades, trades routed to
 their partner in any zone; v15 the trials' state, requests and world-wide notices).
 

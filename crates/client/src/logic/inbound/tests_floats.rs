@@ -560,20 +560,3 @@ fn a_cut_list_gives_its_memory_back() {
     };
     assert!(ids.capacity() < 2 * MAX_ENTRIES);
 }
-
-#[test]
-fn who_knocks_without_end_is_not_answered_without_end() {
-    let mut door = Answers::knocks();
-    // A minute of twenty knocks a second, and somebody else's in between.
-    let n = (0..1200).filter(|i| door.to(FROM, *i as f32 / 20.0));
-    assert!((60..=81).contains(&n.count()));
-    for i in 0..20 {
-        assert!(door.to(PlayerId(1), i as f32 * 3.0));
-    }
-    // Any number of players makes it no larger than a full world.
-    for id in 0..100_000 {
-        door.to(PlayerId(id), 60.0);
-    }
-    assert!(door.by.len() <= MAX_PEOPLE);
-    assert!(door.to(PlayerId(200_000), 90.0), "and the quiet make room");
-}

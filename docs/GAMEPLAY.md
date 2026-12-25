@@ -334,7 +334,7 @@ tables to the rule.
 
 ## Enemies and bosses
 
-- **Roster** (`godot/data/enemies.json`, AI in `crates/client/src/logic/enemy_ai/`):
+- **Roster** (`godot/data/enemies.json`, AI in `crates/sim/src/enemy_ai/`):
   - Shellgrub: crawler; patrols, chases, telegraphed lunge.
   - Gloam Moth: hovers, locks on and dives, rises back slowly.
   - Bloomspitter: rooted, lobs a glob onto where you stood (jump it, step out or slash it down).

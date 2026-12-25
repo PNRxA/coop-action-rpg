@@ -27,13 +27,13 @@ LINE = re.compile(r"\[mini\] (engaged|reset|unfinished|beaten) (.*)")
 
 
 def places():
-    data = json.loads((ROOT / "crates/client/data/balance.json").read_text())
+    levels = json.loads((ROOT / "crates/sim/data/zone_levels.json").read_text())
     out = []
     for f in sorted((ROOT / "godot/levels").glob("*.zone")):
         text = f.read_text()
         placed = re.findall(r"^place -?\d+ -?\d+ miniboss (\S+)", text, re.M)
         hosts = re.findall(r"^legend \S enemy (\S+)", text, re.M)
-        level = data["zone_levels"].get(f.stem, 1)
+        level = levels.get(f.stem, 1)
         for key in placed + [h for h in hosts if h in HOSTS]:
             out.append((level, key, f.stem))
     for level, key, zone in sorted(out):

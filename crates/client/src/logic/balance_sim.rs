@@ -76,7 +76,7 @@ fn coins_per_kill(b: &Balance, rng: &mut Rng, farm: &Farm, level: u16, kills: u3
     let mut total = 0u64;
     for n in 0..kills {
         let kind = &farm.kinds[n as usize % farm.kinds.len()];
-        // Enemies are the zone's level (`balance.json` `zone_levels`).
+        // Enemies are the zone's level (`coop_sim::balance`).
         let enemy_level = farm.level;
         let ctx = KillCtx {
             kind: Some(kind),
@@ -1571,7 +1571,7 @@ fn darker_worlds_are_hard_not_hopeless() {
     let class = WeaponClass::ShortBlade;
     let fight = |zone: &str, n: u8, kinds: &[String]| {
         // (The best a forge makes, at the end of the story.)
-        let c = dressed_against(60, foe_level_at(balance(), zone, n), class, &[], kinds);
+        let c = dressed_against(60, foe_level_at(zone, n), class, &[], kinds);
         let (hp, harm) = muls(n);
         (c.0 * f64::from(hp), c.1 / f64::from(harm))
     };
@@ -1609,7 +1609,7 @@ fn darker_worlds_are_hard_not_hopeless() {
             _ => "great_balance",
         };
         for n in 0..=DARKEST {
-            let level = foe_level_at(balance(), zone, n);
+            let level = foe_level_at(zone, n);
             let scaled = super::enemy_ai::catalog()
                 .level_scaling
                 .hp(hp as i32, level);

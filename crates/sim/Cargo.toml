@@ -1,0 +1,16 @@
+[package]
+name = "coop-sim"
+description = "What a zone of coop-action-rpg is and does, without an engine: levels, foes, trials"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+coop-protocol.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+
+[lints]
+workspace = true

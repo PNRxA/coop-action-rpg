@@ -16,6 +16,9 @@ WORKDIR /src
 COPY Cargo.toml Cargo.lock ./
 COPY .cargo .cargo
 COPY crates crates
+# (Compiled into crates/sim.)
+COPY godot/levels godot/levels
+COPY godot/data/enemies.json godot/data/statuses.json godot/data/tuning.json godot/data/
 RUN --mount=type=cache,target=/usr/local/cargo/registry \
     --mount=type=cache,target=/src/target \
     cargo build --release --locked -p coop-server \

@@ -411,7 +411,7 @@ impl Game {
         normalize_world_code(&s.zone.code)
     }
 
-    /// Kill XP scaled by the zone's level (`balance.json` `zone_levels`).
+    /// Kill XP scaled by the zone's level (`coop_sim::balance`).
     pub(super) fn scaled_kill_xp(&self, s: &Session, xp: u32, elite: bool) -> u32 {
         balance().kill_xp_for(xp, crate::logic::dusk::foe_level(&s.zone.zone_id), elite)
     }

@@ -19,7 +19,7 @@ PAR = {"l": 330.0, "p": 300.0, "k": 330.0}
 
 
 def rescore(kind, party, secs, falls, bonus):
-    """Score and rank under the current rules (logic/trials.rs `Outcome::score`)."""
+    """Score and rank under the current rules (crates/sim/src/trials.rs `Outcome::score`)."""
     par = PAR[kind] * (1.2 if party <= 1 else 1.0)
     over = max(secs - par, 0.0) / (1.5 * par)
     time = round(500.0 * min(max(1.0 - over, 0.0), 1.0))

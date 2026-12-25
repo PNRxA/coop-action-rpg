@@ -486,6 +486,7 @@ dependencies = [
  "anyhow",
  "coop-protocol",
  "coop-server",
+ "coop-sim",
  "futures-util",
  "getrandom 0.4.4",
  "godot",
@@ -536,6 +537,15 @@ dependencies = [
  "tokio-tungstenite",
  "tracing",
  "tracing-subscriber",
+]
+
+[[package]]
+name = "coop-sim"
+version = "0.2.0"
+dependencies = [
+ "coop-protocol",
+ "serde",
+ "serde_json",
 ]
 
 [[package]]

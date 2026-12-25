@@ -2,7 +2,7 @@
 
 The Galewell's wardens measured the deep with a lantern line. The **Sounding** is the game's
 repeatable endgame: a dive, fathom by fathom, into rooms remixed from the rest of the world, for
-one player or any number. Rules: `crates/client/src/logic/sounding.rs` (pure, unit-tested); play:
+one player or any number. Rules: `crates/sim/src/sounding.rs` (pure, unit-tested); play:
 `crates/client/src/nodes/game/sounding.rs`.
 
 ## Playing it
@@ -99,11 +99,11 @@ message changes: otherwise two builds in one dive stand in different rooms.
 
 ## Tests
 
-- `cargo test -p coop-client sounding`: id round trip and length, the week seed (same rooms and
+- `cargo test -p coop-sim sounding`: id round trip and length, the week seed (same rooms and
   offers for everyone in a week, a new dive next week, no repeats), landings, depth and
   modifier scaling, rewards bounded and paid once per run and depth, vote tallies, room
   building (walled exits, stripped objects, re-rolled roster, the line, squalls, deterministic).
-- `every_room_of_many_weeks_can_be_cleared`: a sweep over 360 weekly seeds, 20 fathoms each
+- `cargo test -p coop-client every_room_of_many_weeks_can_be_cleared`: a sweep over 360 weekly seeds, 20 fathoms each
   (the first offer voted at every landing): every room has foes and every walker, turret or
   warden lands on a floor a player without movement unlocks can reach from the room's entry.
 - Smoke `sounding` (solo: three dives with fixed weekly seeds, `--sounding-seed=<week>:<run>`,

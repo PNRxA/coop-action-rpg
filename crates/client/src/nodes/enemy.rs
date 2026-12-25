@@ -32,6 +32,7 @@ use crate::logic::enemy_ai::{
 use crate::logic::feel::HitStop;
 use crate::logic::interp::InterpBuffer;
 use crate::logic::math::{Rect, V2, between};
+use crate::logic::rules;
 use crate::logic::telegraph_look::{self, Options, Tell, look};
 
 const GRAVITY: f32 = 900.0;
@@ -343,7 +344,7 @@ impl EnemyNode {
     pub fn setup(&mut self, id: EntityId, kind: u16, home: V2, info: SpawnInfo) {
         self.id = id;
         let def = enemy_def(kind);
-        let mut brain = EnemyBrain::new(def, home, info.level);
+        let mut brain = EnemyBrain::with_rules(def, home, info.level, rules::current());
         brain.forced_elite = info.forced_elite;
         brain.set_ceiling(info.ceiling);
         if info.summon_only {
@@ -679,6 +680,12 @@ impl EnemyNode {
     }
 
     /// Unscaled max HP (kind x level x elite); callers apply player-count scaling.
+    /// The zone's rules have changed under it: its harm and what its health is worked out from follow; the
+    /// health it has stays until the next scaling.
+    pub fn heed_rules(&mut self) {
+        self.brain.rules = rules::current();
+    }
+
     pub fn base_max_hp(&self) -> i32 {
         self.brain.base_max_hp()
     }

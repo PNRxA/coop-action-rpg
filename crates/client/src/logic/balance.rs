@@ -218,7 +218,9 @@ pub struct Balance {
     pub kill_xp_per_zone_level_pct: u32,
     /// XP multiplier (percent) for elite enemies.
     pub elite_xp_pct: u32,
-    pub zone_levels: BTreeMap<String, u16>,
+    /// (`crates/sim/data/zone_levels.json`: the foes' levels are the simulation's.)
+    #[serde(skip, default = "coop_sim::balance::zone_levels")]
+    pub zone_levels: &'static BTreeMap<String, u16>,
     pub prices: Prices,
     pub shop: ShopCfg,
     pub upgrade: UpgradeCfg,
@@ -271,14 +273,7 @@ pub(crate) fn rarity_index(r: Rarity) -> usize {
 impl Balance {
     /// Level of a zone (drives kill XP and loot level). Unknown zones are level 1.
     pub fn zone_level(&self, zone: &str) -> u16 {
-        if super::sounding::is_room(zone) {
-            return super::sounding::LEVEL;
-        }
-        // A trial runs at the level its opener chose (their Combat level), carried in its id.
-        if let Some(r) = super::trials::RunId::parse(zone) {
-            return r.level;
-        }
-        self.zone_levels.get(zone).copied().unwrap_or(1).max(1)
+        coop_sim::balance::zone_level(zone)
     }
 
     /// Kill XP for an enemy worth `base` XP, killed in a zone of `zone_level`.

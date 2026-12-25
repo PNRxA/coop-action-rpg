@@ -1,49 +1,18 @@
-//! Shared co-op combat rules, engine-free: enemy scaling with player count, the hit ledger that
-//! makes authority migration lossless, kill numbering (no duplicated kills), the downed/revive
-//! life cycle and the revive channel.
+//! Shared co-op combat rules, engine-free: the hit ledger that makes authority migration lossless,
+//! the downed/revive life cycle and the revive channel. (What a zone needs of them, scaling and kill
+//! numbers, is in `coop_sim::coop`.)
 //!
 //! See docs/ARCHITECTURE.md ("Shared combat") for the message flow these support.
 
-use std::collections::{BTreeMap, HashMap, HashSet, VecDeque};
+use std::collections::{BTreeMap, HashSet, VecDeque};
 
 use coop_protocol::{EntityId, PlayerId};
 
+pub use coop_sim::coop::*;
+
 use super::inbound::Answers;
 use super::math::V2;
-use super::stats::WeaponClass;
 use super::tuning::CoopTuning;
-
-// ---------------------------------------------------------------------------------------------
-// Scaling
-// ---------------------------------------------------------------------------------------------
-
-fn effective_players(players: u32, t: &CoopTuning) -> f32 {
-    players.clamp(1, t.max_scaled_players.max(1)) as f32
-}
-
-/// Enemy max HP for `players` players in the world.
-pub fn scaled_max_hp(base: i32, players: u32, t: &CoopTuning) -> i32 {
-    let mul = 1.0 + t.hp_per_player * (effective_players(players, t) - 1.0);
-    ((base as f32 * mul).round() as i32).max(1)
-}
-
-/// Enemy damage for `players` players in the world.
-pub fn scaled_damage(base: i32, players: u32, t: &CoopTuning) -> i32 {
-    let mul = 1.0 + t.damage_per_player * (effective_players(players, t) - 1.0);
-    ((base as f32 * mul).round() as i32).max(1)
-}
-
-/// Keeps the HP *fraction* when max HP changes. Living enemies stay alive (≥ 1), dead stay dead.
-pub fn rescale_hp(hp: i32, old_max: i32, new_max: i32) -> i32 {
-    if hp <= 0 {
-        return 0;
-    }
-    if old_max <= 0 {
-        return new_max;
-    }
-    let v = (i64::from(hp) * i64::from(new_max) + i64::from(old_max) - 1) / i64::from(old_max);
-    (v as i32).clamp(1, new_max.max(1))
-}
 
 // ---------------------------------------------------------------------------------------------
 // Hits, acknowledgements and migration replay
@@ -64,15 +33,6 @@ pub struct PendingHit {
     pub status: Option<HitStatus>,
     /// Local time it was sent/received.
     pub t: f64,
-}
-
-/// The status part of an `EntityHitStatus`.
-#[derive(Debug, Clone, Copy, PartialEq)]
-pub struct HitStatus {
-    pub status: u8,
-    pub secs: f32,
-    pub power: i32,
-    pub stacks: u8,
 }
 
 /// Every non-authority client remembers each hit it has sent or seen until the authority
@@ -146,40 +106,6 @@ impl HitLedger {
                 }
             }
         }
-    }
-}
-
-/// Kill numbering per entity. The authority numbers each death of an entity (1, 2, ...); every
-/// client records the numbers it has seen, so a kill is counted exactly once everywhere and a
-/// new authority continues the sequence.
-#[derive(Debug, Clone, Default, PartialEq)]
-pub struct KillBook {
-    last: HashMap<EntityId, u32>,
-    pub total: u32,
-}
-
-impl KillBook {
-    /// Authority: number for a new kill of `entity`.
-    pub fn next(&mut self, entity: EntityId) -> u32 {
-        let n = self.last.get(&entity).copied().unwrap_or(0) + 1;
-        self.last.insert(entity, n);
-        self.total += 1;
-        n
-    }
-
-    /// Any client: records a kill reported by the authority. Returns false for a duplicate.
-    pub fn observe(&mut self, entity: EntityId, kill_no: u32) -> bool {
-        let last = self.last.entry(entity).or_insert(0);
-        if kill_no <= *last {
-            return false;
-        }
-        *last = kill_no;
-        self.total += 1;
-        true
-    }
-
-    pub fn kills_of(&self, entity: EntityId) -> u32 {
-        self.last.get(&entity).copied().unwrap_or(0)
     }
 }
 
@@ -384,148 +310,12 @@ pub fn threat_nearby(me: V2, enemies: impl IntoIterator<Item = V2>, radius: f32)
         .any(|e| (e.x - me.x).abs() <= radius && (e.y - me.y).abs() <= radius * 0.6)
 }
 
-/// Weapon class id sent with `AttackStarted`: 0 = unarmed, else 1 + index in
-/// [`WeaponClass::ALL`].
-pub fn weapon_class(class: Option<WeaponClass>) -> u8 {
-    class
-        .and_then(|c| WeaponClass::ALL.iter().position(|x| *x == c))
-        .map_or(0, |i| i as u8 + 1)
-}
-
-/// Inverse of [`weapon_class`].
-pub fn weapon_from_id(id: u8) -> Option<WeaponClass> {
-    WeaponClass::ALL
-        .get(usize::from(id).checked_sub(1)?)
-        .copied()
-}
-
-/// Every this many enemy snapshots (15 Hz) one is complete; the others carry only living
-/// enemies (protocol v13: the relay merges snapshots by id). Dead enemies change nothing
-/// puppets need between deaths (they count respawns down from the death they saw), and
-/// dormant event / boss minions are the bulk of many zones' rosters.
-pub const FULL_EVERY: u32 = 15;
-
-/// Whether an enemy goes into snapshot number `send_no`.
-pub fn in_snapshot(alive: bool, send_no: u32) -> bool {
-    alive || send_no.is_multiple_of(FULL_EVERY)
-}
-
-/// A boss arena behind its sealed gate: which side of the gate is inside (where the boss
-/// lives). Enemies inside it only see players inside (`Game::combat_enemies`).
-#[derive(Debug, Clone, Copy, PartialEq)]
-pub struct Arena {
-    pub gate_x: f32,
-    /// -1: the arena is west of the gate, 1: east.
-    pub side: f32,
-}
-
-impl Arena {
-    pub fn new(gate_x: f32, boss_home_x: f32) -> Self {
-        Self {
-            gate_x,
-            side: if boss_home_x < gate_x { -1.0 } else { 1.0 },
-        }
-    }
-
-    /// On the arena's side of the gate (standing on the gate's own column counts as inside:
-    /// the rock over a gate is part of the arena's wall).
-    pub fn inside(&self, p: V2) -> bool {
-        (p.x - self.gate_x) * self.side > -12.0
-    }
-}
-
 #[cfg(test)]
 mod tests {
-    /// Every boss arena is shut while its gate is (nothing gets over it), with the boss on one
-    /// side and the way in on the other.
-    #[test]
-    fn boss_gates_leave_no_gap() {
-        use crate::logic::world::WorldDef;
-        use crate::logic::zone::{GateTrigger, ObjKind, TILE};
-        let mut arenas = 0;
-        let dir = concat!(env!("CARGO_MANIFEST_DIR"), "/../../godot/levels");
-        let world = WorldDef::load_dir(std::path::Path::new(dir)).unwrap();
-        for z in world.zones.values() {
-            for g in &z.objects {
-                if !matches!(g.kind, ObjKind::Gate(GateTrigger::Boss)) {
-                    continue;
-                }
-                arenas += 1;
-                let (x, y) = g.cell;
-                let is_boss = |k: &str| {
-                    crate::nodes::sheet_sprite::enemy_kind_id(k)
-                        .is_some_and(|id| crate::logic::enemy_ai::enemy_def(id).is_boss())
-                };
-                let (_, boss) = z
-                    .enemy_spawners()
-                    .into_iter()
-                    .find(|(e, _)| is_boss(&e.kind))
-                    .expect("a boss behind the gate");
-                let a = super::Arena::new(g.feet().x, boss.x);
-                assert!(a.inside(boss) && !a.inside(z.spawn), "{}", z.id);
-                // Every cell open to the boss with the gate's three cells shut.
-                let cell = |p: V2| ((p.x / TILE) as i32, ((p.y - 1.0) / TILE) as i32);
-                let mut open = vec![cell(boss)];
-                let mut seen: std::collections::BTreeSet<_> = open.iter().copied().collect();
-                while let Some((cx, cy)) = open.pop() {
-                    for n in [(cx - 1, cy), (cx + 1, cy), (cx, cy - 1), (cx, cy + 1)] {
-                        let gate = n.0 == x && (y - 2..=y).contains(&n.1);
-                        if !gate && !z.solid(n.0, n.1) && seen.insert(n) {
-                            open.push(n);
-                        }
-                    }
-                }
-                assert!(
-                    !seen.contains(&cell(z.spawn)),
-                    "{}: a way round the gate",
-                    z.id
-                );
-            }
-        }
-        assert_eq!(arenas, 5);
-    }
-
-    #[test]
-    fn dead_enemies_only_in_full_snapshots() {
-        use super::{FULL_EVERY, in_snapshot};
-        assert!(in_snapshot(true, 3));
-        assert!(!in_snapshot(false, 3));
-        assert!(in_snapshot(false, 0) && in_snapshot(false, FULL_EVERY * 4));
-    }
-
     use super::*;
 
     fn t() -> CoopTuning {
         CoopTuning::default()
-    }
-
-    #[test]
-    fn scaling_grows_with_players_and_caps() {
-        let t = t();
-        assert_eq!(scaled_max_hp(24, 1, &t), 24);
-        assert_eq!(scaled_max_hp(24, 0, &t), 24, "0 players treated as 1");
-        assert_eq!(scaled_max_hp(24, 2, &t), 38);
-        assert_eq!(scaled_max_hp(24, 3, &t), 53);
-        assert_eq!(
-            scaled_max_hp(24, 100, &t),
-            scaled_max_hp(24, t.max_scaled_players, &t)
-        );
-        assert_eq!(scaled_damage(4, 1, &t), 4);
-        assert_eq!(scaled_damage(4, 2, &t), 5);
-        assert_eq!(scaled_damage(4, 4, &t), 6);
-        assert!(scaled_damage(1, 1, &t) >= 1);
-    }
-
-    #[test]
-    fn rescale_keeps_fraction_and_life() {
-        assert_eq!(rescale_hp(12, 24, 48), 24);
-        assert_eq!(rescale_hp(24, 24, 38), 38);
-        assert_eq!(rescale_hp(1, 53, 24), 1, "never kills");
-        assert_eq!(rescale_hp(0, 24, 48), 0, "never revives");
-        assert_eq!(rescale_hp(5, 0, 10), 10);
-        // Round trip up and down lands close to where it started.
-        let up = rescale_hp(17, 24, 38);
-        assert!((rescale_hp(up, 38, 24) - 17).abs() <= 1);
     }
 
     fn hit(attacker: u32, seq: u32, t: f64) -> PendingHit {
@@ -631,22 +421,6 @@ mod tests {
         assert_eq!((hp, killed), (0, 1), "exactly one kill, none lost");
         // C's hit #2 arriving again (it can't over TCP, but be safe) is not re-applied.
         assert!(!ledger_b.begin_apply((c, 2)));
-    }
-
-    #[test]
-    fn kill_book_counts_each_kill_once() {
-        let mut auth = KillBook::default();
-        let mut peer = KillBook::default();
-        let e = EntityId(3);
-        let n1 = auth.next(e);
-        let n2 = auth.next(e);
-        assert_eq!((n1, n2), (1, 2));
-        assert!(peer.observe(e, 1));
-        assert!(!peer.observe(e, 1), "duplicate");
-        assert!(peer.observe(e, 2));
-        assert_eq!(peer.total, 2);
-        // A peer that becomes authority continues the numbering.
-        assert_eq!(peer.next(e), 3);
     }
 
     #[test]
@@ -791,12 +565,6 @@ mod tests {
             !threat_nearby(me, [V2::new(0.0, 200.0)], 150.0),
             "other floor"
         );
-        assert_eq!(weapon_class(None), 0);
-        for c in WeaponClass::ALL {
-            assert_eq!(weapon_from_id(weapon_class(Some(c))), Some(c));
-        }
-        assert_eq!(weapon_from_id(0), None);
-        assert_eq!(weapon_from_id(200), None);
     }
 
     /// B hits without end while C fights as fast as anybody can; then the authority goes. Nothing

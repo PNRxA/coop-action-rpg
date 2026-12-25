@@ -61,6 +61,7 @@ Without `just`: `cargo build -p coop-client`, then `godot --path godot`; the ser
 
 ```
 crates/protocol/  shared wire protocol: messages, ids, item and stat types, codec
+crates/sim/       what a zone is and does, engine-free: levels, foes, shots, trials, world events
 crates/server/    tokio WebSocket relay (worlds, zones, authority hand-over)
 crates/client/    the GDExtension: engine-free logic/, net.rs, thin Godot nodes/
 godot/            the Godot project: scenes, assets, data/*.json, levels/*.zone

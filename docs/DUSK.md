@@ -1,7 +1,7 @@
 # Darker worlds
 
 After the story, whoever made a world may let it get darker, in three steps, and light it again. Rules and numbers:
-`crates/client/src/logic/dusk.rs` (tested without the engine); play and the page: `nodes/game/dusk.rs`; the server's
+`crates/sim/src/dusk.rs`, who is ready for which step and the words `crates/client/src/logic/dusk.rs` (tested without the engine); play and the page: `nodes/game/dusk.rs`; the server's
 part: `Hub::set_dusk` (`crates/server/src/hub.rs`).
 
 | Step | Foes | Health (bosses), harm on top | Meant for | Elites | Strays | Named gear | The dark falls |
