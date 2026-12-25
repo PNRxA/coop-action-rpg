@@ -48,7 +48,7 @@ use crate::store::{self, Doc, FileId, Loaded, NotKept, RoomRecord, Store, Writte
 use crate::zones::{self, For, In, Live, Pool};
 use live::{Arriving, Origin};
 
-/// Max shared prop states remembered per zone nobody simulates (ids are short level-defined strings).
+/// Max shared prop states remembered per zone nobody simulates, besides those of the level's own props.
 const MAX_PROPS_PER_ZONE: usize = 1024;
 const MAX_PROP_ID_LEN: usize = 64;
 /// Players named on one world page: everybody who is here, then those last here.
@@ -1429,7 +1429,7 @@ impl Hub {
             }
             GameEvent::PropChanged { id, state } => {
                 if let Some(z) = world.zones.get_mut(zone)
-                    && !Self::prop(z, id, *state)
+                    && !self.prop(z, zone, id, *state)
                 {
                     // (Nobody is in a zone that is still being made, but it has to know.)
                     if let Some(live) = live.filter(|_| z.owns.is_none()) {
@@ -1502,13 +1502,17 @@ impl Hub {
     }
 
     /// Somebody says how prop `id` of `z` stands. `false`: that is the zone's own to say.
-    fn prop(z: &mut Zone, id: &str, state: u8) -> bool {
+    fn prop(&self, z: &mut Zone, zone: &str, id: &str, state: u8) -> bool {
         if z.live.is_some() {
             return z.owns.as_ref().is_some_and(|own| !own.contains(id));
         }
-        // Remembered for newcomers (bounded; ids are level-defined).
+        // Remembered for newcomers (bounded: anybody can make up names).
+        let own = || {
+            let level = self.pool.content.zone(zone);
+            level.is_some_and(|l| l.objects.iter().any(|o| o.id == id))
+        };
         if id.len() <= MAX_PROP_ID_LEN
-            && (z.props.len() < MAX_PROPS_PER_ZONE || z.props.contains_key(id))
+            && (z.props.len() < MAX_PROPS_PER_ZONE || z.props.contains_key(id) || own())
         {
             z.props.insert(id.to_owned(), state);
         }

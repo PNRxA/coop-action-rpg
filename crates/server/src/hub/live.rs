@@ -331,11 +331,12 @@ pub(crate) fn taken_back(worlds: &Worlds, live: &Live) {
 
 #[cfg(test)]
 mod tests {
-    use super::super::{DoorKind, Hub, Newcomer};
+    use super::super::{DoorKind, Hub, MAX_PROPS_PER_ZONE, Newcomer};
     use super::*;
     use crate::outbox::Outbox;
     use crate::zones::Trip;
     use coop_protocol::{Appearance, ClientMsg, LEVELS};
+    use coop_sim::zone::ObjKind;
     use std::time::{Duration, Instant};
 
     const FIELD: &str = "rootwound";
@@ -483,6 +484,32 @@ mod tests {
             drop(hub);
             std::fs::remove_dir_all(&root).ok();
         }
+    }
+
+    /// Names somebody made up don't keep a zone that is only passed on from remembering its levers.
+    #[test]
+    fn invented_props_leave_room_for_the_levers() {
+        let hub = Hub::new(None);
+        let lever = |zone: &&&str| {
+            let z = hub.pool.content.zone(zone)?;
+            let o = z.objects.iter().find(|o| o.kind == ObjKind::Lever)?;
+            Some(o.id.clone())
+        };
+        let zone = LEVELS.iter().find(|z| lever(z).is_some()).unwrap();
+        let lever = lever(&zone).unwrap();
+        let (a, _) = join(&hub);
+        hub.control.trip_zone(zone, Trip::Panic(u32::MAX));
+        go(&hub, a, zone);
+        wait("it is let be", || see(&hub, zone, |z| z.only_relay));
+        for n in 0..2000 {
+            let id = format!("x{n}");
+            says(&hub, a, GameEvent::PropChanged { id, state: 1 });
+        }
+        let (id, state) = (lever.clone(), 1);
+        says(&hub, a, GameEvent::PropChanged { id, state });
+        let props = see(&hub, zone, |z| z.props.clone());
+        assert_eq!(props.len(), MAX_PROPS_PER_ZONE + 1);
+        assert_eq!(props.get(&lever), Some(&1));
     }
 
     /// However many threads hang for good: zones run and people get in.

@@ -208,6 +208,32 @@ fn a_lever_opens_its_gates_for_everybody() {
     assert!(!shut(&later, at));
 }
 
+/// Names somebody made up take no lever's place, nor in a world that was left full of them.
+#[test]
+fn invented_props_leave_room_for_the_levers() {
+    let lever = |t: &GateTrigger| matches!(t, GateTrigger::Lever(_));
+    let mut s = level_with(|s| gate(s, lever).is_some());
+    let (_, at) = gate(&s, lever).unwrap();
+    s.enters(1, V2::new(20.0, 20.0));
+    for n in 0..2000 {
+        let id = format!("x{n}");
+        s.hears(1, GameEvent::PropChanged { id, state: 1 });
+    }
+    assert_eq!(s.kept().props.len(), 1024);
+    let mut later = s.later(60.0);
+    later.enters(1, V2::new(20.0, 20.0));
+    for mut s in [s, later] {
+        assert!(shut(&s, at));
+        let levers = s.z.zone.clone();
+        for o in levers.objects.iter().filter(|o| o.kind == ObjKind::Lever) {
+            let id = o.id.clone();
+            s.hears(1, GameEvent::PropChanged { id, state: 1 });
+            assert_eq!(s.kept().props[&o.id], 1);
+        }
+        assert!(!shut(&s, at) && !shut(&s.later(60.0), at));
+    }
+}
+
 #[test]
 fn a_shut_gate_stops_foes_and_shots() {
     let mut s = level_with(|s| gate(s, |t| matches!(t, GateTrigger::Lever(_))).is_some());

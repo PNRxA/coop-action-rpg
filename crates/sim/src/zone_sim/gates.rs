@@ -13,7 +13,8 @@ use coop_protocol::GameEvent;
 /// State of a prop as everybody is told it: opened (pulled, lit...), and a boss's gate that is shut.
 const OPEN: u8 = 1;
 const SEALED: u8 = 2;
-/// What a zone remembers of its props (a landing's votes are among them), and the longest name of one.
+/// How many props a zone remembers besides those the level has (a landing's votes; names somebody made up),
+/// and the longest name of one.
 const MOST_PROPS: usize = 1024;
 const LONGEST_ID: usize = 64;
 
@@ -146,7 +147,8 @@ impl ZoneSim {
         if self.owns_prop(id) {
             return;
         }
-        let room = self.props.len() < MOST_PROPS || self.props.contains_key(id);
+        let own = || self.zone.objects.iter().any(|o| o.id == id);
+        let room = self.props.len() < MOST_PROPS || self.props.contains_key(id) || own();
         if id.len() > LONGEST_ID || !room {
             return;
         }
