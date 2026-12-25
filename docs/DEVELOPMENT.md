@@ -306,7 +306,7 @@ bodies. The Mosswink stands in no zone by itself; one is put into the first of t
 
 `data/atmosphere.json` and the shaders are read from the project, so numbers can be tried without building. Vents and water
 stand as the clock has them, so what is on the edge may pass once and fail once. The mist is seen at one moment of its
-drift. Not looked at: gusts, updrafts, tides, hollows, a trial's lamp and plates. What stands behind a
+drift, the shapes in front where they come to rest. Not looked at: gusts, updrafts, tides, hollows, a trial's lamp and plates. What stands behind a
 secret wall is listed as not seen. Smoke stage: `contrast` (a zone of each region and an arena).
 
 Challenges log `[challenge] ...`: `session` (day, glints, what is owed), `rolled`, `still open`
