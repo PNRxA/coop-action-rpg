@@ -354,13 +354,14 @@ impl ZoneSim {
         let dt = dt.min(LONGEST);
         self.clock = clock;
         self.time += f64::from(dt);
-        self.terrain.tick(dt, clock.cycle);
         self.people_tick(dt);
         self.trial_tick(dt);
         self.rest_tick();
         self.scale_tick();
         self.dev_tick(dt);
         self.foes_tick(dt);
+        // (Foes stand on platforms where they were: so does whoever the engine moves.)
+        self.terrain.tick(dt, clock.cycle);
         self.shots_tick(dt);
         self.gates_tick();
         self.spots_tick();

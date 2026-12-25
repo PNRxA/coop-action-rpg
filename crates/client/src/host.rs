@@ -424,7 +424,30 @@ mod tests {
             key: Some(PlayerKey([1; 32])),
             seats: 7,
             keeper: Doorkeeper::default(),
+            flags: Vec::new(),
         }
+    }
+
+    #[test]
+    fn a_world_remembers_who_may_use_the_developer_tools() {
+        let dir = std::env::temp_dir().join(format!("coop-dev-{}", std::process::id()));
+        std::fs::remove_dir_all(&dir).ok();
+        assert_eq!(dev_tools_in(&dir), DevTools::Off, "no world yet");
+        set_dev_tools_in(&dir, DevTools::Host).unwrap();
+        let code = world_code(&dir).unwrap();
+        assert_eq!(dev_tools_in(&dir), DevTools::Host);
+        let mut hosted = Hosted::start(plan(Some(dir.clone()))).unwrap();
+        assert_eq!(
+            (hosted.dev_tools(), hosted.world()),
+            (DevTools::Host, &*code)
+        );
+        hosted.set_dev_tools(DevTools::Everyone);
+        assert!(hosted.stop().wait(Duration::from_secs(10)));
+        assert_eq!(dev_tools_in(&dir), DevTools::Everyone);
+        assert_eq!(world_code(&dir).unwrap(), code, "the same world");
+        set_dev_tools_in(&dir, DevTools::Off).unwrap();
+        assert_eq!(dev_tools_in(&dir), DevTools::Off);
+        std::fs::remove_dir_all(&dir).ok();
     }
 
     #[test]

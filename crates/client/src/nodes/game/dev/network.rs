@@ -306,7 +306,7 @@ fn online_cmd(g: &mut Game, a: &Args) -> Out {
             }
         }
         "dev" => {
-            let who = DevTools::from_key(arg).ok_or("online: dev off, host or everyone?")?;
+            let who = DevTools::from_key(&arg).ok_or("online: dev off, host or everyone?")?;
             g.online_let_dev(who);
             say(format!("online: developer tools: {}", who.label()))
         }

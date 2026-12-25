@@ -34,15 +34,14 @@ use crate::logic::enemy_ai::{
     rare, scales, wraith,
 };
 use crate::logic::feel::HitStop;
+pub use crate::logic::foe::Blow;
+use crate::logic::foe::{self, Contacts, Slide};
 use crate::logic::interp::InterpBuffer;
 use crate::logic::magic::brighter;
 use crate::logic::math::{Rect, V2};
 use crate::logic::rules;
 use crate::logic::telegraph_look::{self, Options, Tell, look};
-pub use coop_sim::foe::Blow;
-use coop_sim::foe::struck;
 
-const GRAVITY: f32 = 900.0;
 /// After a reliable HP update, snapshot HP is ignored for this long (seconds).
 const HP_LOCK: f64 = 0.4;
 
@@ -329,6 +328,49 @@ pub fn elite_tint(e: Elite) -> Color {
         Elite::Volatile => Color::from_rgba8(255, 150, 120, 255),
         Elite::Smouldering => Color::from_rgba8(255, 190, 110, 255),
         Elite::Warding => Color::from_rgba8(200, 170, 255, 255),
+    }
+}
+
+/// A foe's box, slid by the engine.
+pub struct EngineBody(pub Gd<CharacterBody2D>);
+
+impl Slide for EngineBody {
+    fn feet(&self) -> V2 {
+        lv(self.0.get_global_position())
+    }
+
+    fn place(&mut self, feet: V2) {
+        self.0.set_global_position(gv(feet));
+    }
+
+    fn vel(&self) -> V2 {
+        lv(self.0.get_velocity())
+    }
+
+    fn set_vel(&mut self, vel: V2) {
+        self.0.set_velocity(gv(vel));
+    }
+
+    fn slide(&mut self) -> Contacts {
+        let b = &mut self.0;
+        b.move_and_slide();
+        let wall = match b.is_on_wall() {
+            true if b.get_wall_normal().x > 0.0 => -1,
+            true => 1,
+            false => 0,
+        };
+        Contacts {
+            wall,
+            floor: b.is_on_floor(),
+            ceiling: b.is_on_ceiling(),
+        }
+    }
+
+    fn blocked(&self, from: V2, way: V2) -> bool {
+        let mut b = self.0.clone();
+        let mut xf = b.get_global_transform();
+        xf.origin = gv(from);
+        b.test_move(xf, gv(way))
     }
 }
 
@@ -828,7 +870,7 @@ impl EnemyNode {
         let before = b.hp;
         let more = self.limned().filter(|_| strikes);
         let damage = more.map_or(blow.damage, |(_, more)| brighter(blow.damage, more));
-        let s = struck(&mut b, self.feet(), &Blow { damage, ..*blow });
+        let s = foe::struck(&mut b, self.feet(), &Blow { damage, ..*blow });
         let hurt = matches!(s.result, HitResult::Damaged | HitResult::Killed);
         let worth = if hurt { before - b.hp } else { 0 };
         (worth.max(0), s.push.unwrap_or(V2::ZERO))
@@ -915,12 +957,9 @@ impl EnemyNode {
 
     /// Killed in the air: the body drops while its death row plays.
     fn drop_body(&mut self, vy: f32, dt: f32) {
-        let mut base = self.base_mut();
-        base.set_velocity(Vector2::new(0.0, (vy + GRAVITY * dt).clamp(0.0, 400.0)));
-        base.move_and_slide();
-        let floor = base.is_on_floor();
-        drop(base);
-        self.on_floor = floor;
+        // (No borrow of ours is held while the engine moves it.)
+        let mut body = EngineBody(self.base().clone().upcast());
+        self.on_floor = foe::drop_body(&mut body, vy, dt);
     }
 
     /// One frame of it.
