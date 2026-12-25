@@ -191,8 +191,8 @@ impl Game {
             .connect_other(&gd, move |g: &mut Self| g.trade_hovered(f));
     }
 
-    /// The card of an invitation. It never holds the player up: it takes keys only once they
-    /// stand still (`TradeUi::armed`), and can be clicked at any time.
+    /// The card of an invitation. It never holds the player up (`game/answer.rs`), and can be clicked
+    /// at any time.
     pub(super) fn trade_card(&mut self, s: &mut Session) {
         let ui = &mut s.coop.trade;
         let mut root = full_view();
@@ -203,11 +203,7 @@ impl Game {
             &format!("{} wants to trade", ui.peer_name),
             theme::COL_ACCENT,
         ));
-        let hint = if ui.armed {
-            hint_line(&[("jump", "open the trade"), ("dash", "no")])
-        } else {
-            "Stand still to answer".to_owned()
-        };
+        let hint = ui.keys.hint("open the trade", "no");
         col.add_child(&label(&hint, theme::dim()));
         // (Its buttons take no focus: the voice reads the card. Each line once, however often the
         // player stops and goes.)
@@ -221,20 +217,9 @@ impl Game {
             );
             ui.card_said.push_str(&hint);
         }
-        let mut btns = hbox(4);
-        let gd = self.to_gd();
-        for (text, yes) in [("Trade", true), ("No", false)] {
-            let mut b = Button::new_alloc();
-            b.set_text(text);
-            // Keys and the gamepad have theirs in the line above: with the focus here, Space
-            // would press it in mid-jump.
-            b.set_focus_mode(FocusMode::NONE);
-            b.set_h_size_flags(SizeFlags::EXPAND_FILL);
-            b.signals()
-                .pressed()
-                .connect_other(&gd, move |g: &mut Self| g.trade_card_pressed(yes));
-            btns.add_child(&b);
-        }
+        let btns = ui
+            .keys
+            .buttons(&self.to_gd(), ["Trade", "No"], Self::trade_card_pressed);
         col.add_child(&btns);
         panel.add_child(&col);
         // (Under the player frame and the toasts, clear of both at 150 % too.)
@@ -665,7 +650,7 @@ impl Game {
         ui.peer_name = "Tamsin-the-Bold-II".to_owned();
         if step == 3 {
             ui.trade = Some(Trade::invited(9));
-            ui.armed = true;
+            ui.keys.posed = Some(0.6);
             ui.dirty = true;
             return;
         }
