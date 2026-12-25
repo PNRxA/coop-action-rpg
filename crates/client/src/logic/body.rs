@@ -996,7 +996,8 @@ mod tests {
         let at = |t: &Terrain| t.platforms().next().map(|(_, r, v)| (r, v)).unwrap();
         let mut b = Body::new(at(&t).0.pos + V2::new(23.0, -0.0747), S);
         let mut speed = V2::ZERO;
-        for i in 0..90 {
+        // (Later its head would meet the ceiling.)
+        for i in 0..60 {
             b.vel = V2::new(0.0, b.vel.y + 15.0);
             b.slide(&t, DT);
             assert!(b.on_floor, "{i}: {b:?}");
