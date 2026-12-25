@@ -46,8 +46,6 @@ use crate::nodes::theme;
 const RESULTS_SECS: f32 = 12.0;
 /// Runs of others heard of at once.
 const MAX_NOTICES: usize = 1024;
-/// The authority repeats its notice to the world this often while a run is open.
-const NOTICE_EVERY: f32 = 15.0;
 /// A request to the authority is repeated after this long if the state doesn't show it.
 const RETRY: f32 = 1.5;
 /// Kinship (flat base XP) for co-op moments: a lock opened together, a tether felled
@@ -1426,7 +1424,8 @@ impl Game {
         }
         s.trials.notice_t += dt;
         let phase = s.trials.run.as_ref().map(|r| r.phase);
-        if s.net.is_some() && (s.trials.notice_phase != phase || s.trials.notice_t >= NOTICE_EVERY)
+        if s.net.is_some()
+            && (s.trials.notice_phase != phase || s.trials.notice_t >= tr::NOTICE_EVERY)
         {
             Self::trials_send_notice(s);
         }
@@ -1438,13 +1437,7 @@ impl Game {
             return;
         };
         // Gates: the start gate once it runs, the vault's locks.
-        let mut mask = 0u32;
-        if run.phase >= Phase::Running {
-            mask |= 1;
-        }
-        if run.kind == TrialKind::Plates {
-            mask |= run.open & 0xfffe;
-        }
+        let mask = run.gates();
         if mask != s.trials.gates
             && let Some(p) = &mut s.zone.props
         {

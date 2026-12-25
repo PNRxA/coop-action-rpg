@@ -6,15 +6,13 @@
 //! Everybody builds the zone's foes anew at once; the zone's authority then rolls and sends them, as for a
 //! zone nobody had been in.
 
-use std::collections::HashMap;
-
 use coop_protocol::{ClientMsg, DuskRefusal, EntityId, RejectReason, ServerMsg};
 use godot::prelude::*;
 
 use super::station::{Act, Entry, Key, Screen};
 use super::{Game, Session};
 use crate::logic::audio::ev;
-use crate::logic::dusk::{self, Falls, Strength};
+use crate::logic::dusk::{self, Falls, Flames, Strength};
 use crate::logic::enemy_ai::{Elite, Mode, projectile_id};
 use crate::logic::math::V2;
 use crate::logic::party;
@@ -27,8 +25,7 @@ const STORY_ENDS: &str = "counterpoise";
 #[derive(Default)]
 pub(super) struct DuskSession {
     falls: Falls,
-    /// Smouldering elites: seconds to the next flame, and where the last one burns.
-    flames: HashMap<EntityId, (f32, V2)>,
+    flames: Flames,
     /// What we last told the server (`ClientMsg::Fighting`).
     fighting: bool,
     look_t: f32,
@@ -374,10 +371,7 @@ impl Game {
                 let d = e.brain().def;
                 (e.feet(), e.brain().warded, !d.is_boss() && !d.is_mini())
             };
-            let on = plain
-                && wards
-                    .iter()
-                    .any(|(w, p)| w != id && (*p - at).length() <= dusk::WARD_RADIUS);
+            let on = plain && dusk::covered(*id, at, &wards);
             if on != was {
                 e.bind_mut().set_warded(on);
             }
@@ -394,20 +388,10 @@ impl Game {
             })
             .map(|(id, e)| (*id, e.bind().feet()))
             .collect();
-        s.dusk
-            .flames
-            .retain(|id, _| hot.iter().any(|(h, _)| h == id));
-        let mut lit = Vec::new();
-        for (id, at) in hot {
-            if !s.dusk.flames.contains_key(&id) {
-                godot_print!("[dusk] e={} burns the floor", id.0);
-            }
-            let f = s.dusk.flames.entry(id).or_insert((0.0, V2::new(-1e6, 0.0)));
-            f.0 -= dt;
-            if f.0 <= 0.0 && (f.1 - at).length() >= dusk::FLAME_APART {
-                *f = (dusk::FLAME_EVERY, at);
-                lit.push((id, at));
-            }
+        let (mut lit, mut new) = (Vec::new(), Vec::new());
+        s.dusk.flames.tick(dt, &hot, &mut lit, &mut new);
+        for id in new {
+            godot_print!("[dusk] e={} burns the floor", id.0);
         }
         for (id, at) in lit {
             let at = at - V2::new(0.0, 6.0);

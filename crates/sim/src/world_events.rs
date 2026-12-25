@@ -15,6 +15,12 @@
 //!   fair share scaled to the time they were there, so late joiners and helpers are paid
 //!   fairly and nobody can be shut out.
 
+use coop_protocol::EntityId;
+
+use super::enemy_ai::{Archetype, enemy_def, kind_id};
+use super::math::V2;
+use super::zone::ZoneDef;
+
 /// Seconds between event starts (one event per slot).
 pub const PERIOD: u64 = 900;
 /// Announced this long before it starts.
@@ -26,6 +32,12 @@ pub const SCALE_CAP: u32 = 8;
 /// Event enemies are dormant extra copies of the zone's own creatures, with these ids.
 pub const POOL_BASE: u32 = 900;
 pub const POOL_SIZE: u32 = 12;
+/// Whoever runs an event repeats its state this often.
+pub const STATE_EVERY: f32 = 2.0;
+/// Seconds between two creatures it sends in.
+pub const SPAWN_EVERY: f32 = 1.2;
+/// Flyers appear and hover this far above the event's floor.
+const FLYER_LIFT: f32 = 40.0;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum EventKind {
@@ -184,19 +196,22 @@ pub fn news(own: bool, learning: bool, known: bool, here: bool, solo: bool) -> (
 
 impl Default for ScheduleCfg {
     fn default() -> Self {
-        Self {
-            period: PERIOD,
-            lead: LEAD,
-            max_offset: MAX_OFFSET,
-            forced_kind: None,
-            forced_zone: None,
-            duration: None,
-            once: None,
-        }
+        Self::USUAL
     }
 }
 
 impl ScheduleCfg {
+    /// The game's own.
+    pub const USUAL: Self = Self {
+        period: PERIOD,
+        lead: LEAD,
+        max_offset: MAX_OFFSET,
+        forced_kind: None,
+        forced_zone: None,
+        duration: None,
+        once: None,
+    };
+
     /// The test hook `--world-event=<kind>[@zone][:period[:duration]]`: that kind (and
     /// zone) every `period` seconds (default 300), starting right at the slot start,
     /// announced 10 s before, lasting `duration` seconds (default: the kind's). Every client
@@ -242,6 +257,12 @@ impl ScheduleCfg {
             duration: None,
             once: Some(start),
         }
+    }
+
+    /// Whether `e` is still the event that matters at `now` ([`current_or_next`] would say the same).
+    pub fn holds(&self, e: &Scheduled, now: u64) -> bool {
+        let slot = now / self.period.max(1);
+        e.slot == slot && now < e.end || e.slot == slot + 1 || self.once == Some(e.slot)
     }
 
     /// How long events of `kind` run under this schedule.
@@ -514,11 +535,11 @@ pub fn reward(
 #[derive(Debug, Clone, PartialEq)]
 pub struct Site {
     /// Feet position of the beacon.
-    pub beacon: super::math::V2,
+    pub beacon: V2,
     /// Where creatures appear (feet; flyers spawn a little above).
-    pub spawns: Vec<super::math::V2>,
+    pub spawns: Vec<V2>,
     /// The quarry's patrol points (feet), visited in turn.
-    pub roam: Vec<super::math::V2>,
+    pub roam: Vec<V2>,
     /// The open floor (pixels): x range and floor height.
     pub floor: (f32, f32, f32),
 }
@@ -528,7 +549,7 @@ pub struct Site {
 pub const ROAM_SECS: u64 = 18;
 
 /// The roam point the quarry heads for at server time `now`.
-pub fn roam_target(site: &Site, now: u64) -> super::math::V2 {
+pub fn roam_target(site: &Site, now: u64) -> V2 {
     if site.roam.is_empty() {
         return site.beacon;
     }
@@ -537,8 +558,7 @@ pub fn roam_target(site: &Site, now: u64) -> super::math::V2 {
 
 /// Computes the event ground of zone `z` (pure, the same on every client). `None` if the
 /// zone has no open floor of at least 8 tiles near a landmark.
-pub fn site(z: &super::zone::ZoneDef) -> Option<Site> {
-    use super::math::V2;
+pub fn site(z: &ZoneDef) -> Option<Site> {
     use super::zone::{Cell, ObjKind, TILE};
     // Cells the event ground must not run through: gates (several tiles tall), breakables and
     // anything else that blocks or hurts (crates stopped creatures behind them), hazards.
@@ -667,6 +687,95 @@ pub fn site(z: &super::zone::ZoneDef) -> Option<Site> {
         roam,
         floor: (x0, x1, y),
     })
+}
+
+// ---------------------------------------------------------------------------------------------
+// The creatures of an event
+// ---------------------------------------------------------------------------------------------
+
+/// One of an event's own creatures?
+pub fn is_pool(id: EntityId) -> bool {
+    (POOL_BASE..POOL_BASE + POOL_SIZE).contains(&id.0)
+}
+
+/// Where a creature of archetype `a` goes that is sent to `at` on the event's floor.
+pub fn over_floor(a: Archetype, at: V2) -> V2 {
+    let flies = matches!(
+        a,
+        Archetype::Flyer
+            | Archetype::Swarm
+            | Archetype::Pulser
+            | Archetype::Jetter
+            | Archetype::Sniper
+    );
+    if flies {
+        at - V2::new(0.0, FLYER_LIFT)
+    } else {
+        at
+    }
+}
+
+/// The creatures that sleep in zone `z` until an event wakes them: (kind, home), the first with id
+/// [`POOL_BASE`]. The first is the hunt's quarry: one that walks, if any does. Empty where no event
+/// has creatures.
+pub fn pool(z: &ZoneDef) -> Vec<(u16, V2)> {
+    let hosts = |k: EventKind| k.zones().contains(&z.id.as_str());
+    if !hosts(EventKind::Vigil) && !hosts(EventKind::Hunt) {
+        return Vec::new();
+    }
+    // The zone's own ground and air creatures (not ceiling hangers, burrowers or minions).
+    let mut homes: Vec<(u16, V2)> = z
+        .enemy_spawners()
+        .into_iter()
+        .filter(|(sp, _)| !sp.summon)
+        .filter_map(|(sp, home)| {
+            let id = kind_id(&sp.kind)?;
+            let def = enemy_def(id);
+            (!def.is_boss()
+                && !def.is_mini()
+                && !matches!(
+                    def.archetype,
+                    Archetype::Dropper
+                        | Archetype::Burrower
+                        | Archetype::Summoner
+                        // (A lantern doesn't walk to the beacon; a choir alone is no foe.)
+                        | Archetype::Ambusher
+                        | Archetype::Mender
+                        // (A splicer alone neither.)
+                        | Archetype::Splicer
+                ))
+            .then_some((id, home))
+        })
+        .collect();
+    let walks = |(id, _): &(u16, V2)| {
+        matches!(
+            enemy_def(*id).archetype,
+            Archetype::Crawler
+                | Archetype::Brute
+                | Archetype::Guard
+                | Archetype::Lobber
+                | Archetype::Roller
+                | Archetype::Duelist
+                | Archetype::Leaper
+                | Archetype::Blinker
+                | Archetype::Bearer
+                | Archetype::Crusher
+        )
+    };
+    if homes.is_empty() {
+        return homes;
+    }
+    if let Some(i) = homes.iter().position(walks) {
+        homes.swap(0, i);
+    }
+    let n = homes.len();
+    (0..POOL_SIZE as usize)
+        .map(|i| {
+            let (kind, home) = homes[i % n];
+            let aside = ((i / n) as f32 - 1.0) * 14.0;
+            (kind, home + V2::new(aside, 0.0))
+        })
+        .collect()
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -808,6 +917,43 @@ mod tests {
         // Elsewhere, or after the window: nothing.
         assert_eq!(part(running, false, true), Part::Outside);
         assert_eq!(part(false, true, true), Part::Outside);
+    }
+
+    #[test]
+    fn an_events_creatures_are_the_zones_own_and_the_quarry_walks() {
+        let c = crate::content::Content::built_in();
+        for k in [EventKind::Vigil, EventKind::Hunt] {
+            for id in k.zones() {
+                let z = c.zone(id).expect(id);
+                let p = pool(&z);
+                assert_eq!(p.len(), POOL_SIZE as usize, "{id}");
+                let own: Vec<u16> = (z.enemy_spawners().iter())
+                    .filter_map(|(s, _)| kind_id(&s.kind))
+                    .collect();
+                assert!(p.iter().all(|(k, _)| own.contains(k)), "{id}");
+                let quarry = enemy_def(p[0].0).archetype;
+                assert_eq!(over_floor(quarry, V2::ZERO), V2::ZERO, "{id}: it flies");
+                assert!(site(&z).is_some_and(|s| !s.spawns.is_empty()), "{id}");
+            }
+        }
+        assert!(pool(&c.zone("hub").unwrap()).is_empty());
+        assert!(is_pool(EntityId(POOL_BASE)) && is_pool(EntityId(POOL_BASE + POOL_SIZE - 1)));
+        assert!(!is_pool(EntityId(POOL_BASE - 1)) && !is_pool(EntityId(POOL_BASE + POOL_SIZE)));
+    }
+
+    #[test]
+    fn a_remembered_event_holds_as_long_as_it_matters() {
+        let short = ScheduleCfg::from_flag("hunt@glimmer_hall:60:45").unwrap();
+        let once = ScheduleCfg::dev(EventKind::Hunt, "rootwound", 5000);
+        for cfg in [ScheduleCfg::default(), short, once] {
+            let mut e = current_or_next(4000, &cfg);
+            for now in 4000..8000 {
+                if !cfg.holds(&e, now) {
+                    e = current_or_next(now, &cfg);
+                }
+                assert_eq!(e, current_or_next(now, &cfg), "{now}");
+            }
+        }
     }
 
     #[test]

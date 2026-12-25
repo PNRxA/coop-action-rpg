@@ -3,6 +3,10 @@
 //! The world's founder sets the step, the server keeps it. Everything here follows from that one number,
 //! so all who know it agree. Trials, dives and lodgings don't know it.
 
+use std::collections::BTreeMap;
+
+use coop_protocol::EntityId;
+
 use super::balance::zone_level;
 use super::enemy_ai::defs::mix;
 use super::enemy_ai::{EnemyDef, catalog};
@@ -180,6 +184,44 @@ pub const WARD_PCT: i32 = 50;
 /// A Smouldering elite leaves a flame this often while it moves, and so far from the last one.
 pub const FLAME_EVERY: f32 = 0.55;
 pub const FLAME_APART: f32 = 20.0;
+
+/// Whether foe `id` at `at` stands near one of `wards`, the Warding elites (not its own ward).
+pub fn covered(id: EntityId, at: V2, wards: &[(EntityId, V2)]) -> bool {
+    wards
+        .iter()
+        .any(|(w, p)| *w != id && (*p - at).length() <= WARD_RADIUS)
+}
+
+/// The flames Smouldering elites leave where they go: seconds to the next one of each, and where its
+/// last one burns.
+#[derive(Debug, Clone, Default)]
+pub struct Flames(BTreeMap<EntityId, (f32, V2)>);
+
+impl Flames {
+    /// `dt` later, with those that are awake at `hot`. Where new flames burn goes into `lit`, who has
+    /// just begun to leave them into `new`.
+    pub fn tick(
+        &mut self,
+        dt: f32,
+        hot: &[(EntityId, V2)],
+        lit: &mut Vec<(EntityId, V2)>,
+        new: &mut Vec<EntityId>,
+    ) {
+        self.0.retain(|id, _| hot.iter().any(|(h, _)| h == id));
+        for &(id, at) in hot {
+            let f = self.0.entry(id).or_insert_with(|| {
+                new.push(id);
+                (0.0, V2::new(-1e6, 0.0))
+            });
+            f.0 -= dt;
+            if f.0 <= 0.0 && (f.1 - at).length() >= FLAME_APART {
+                *f = (FLAME_EVERY, at);
+                lit.push((id, at));
+            }
+        }
+    }
+}
+
 /// How long the ground shows where the dark falls.
 pub const FALL_WARNS: f32 = 1.15;
 /// Between two falls in a row.
@@ -293,6 +335,40 @@ mod tests {
             stray(2, 7, 3, 1).map(|d| d.id),
             stray(2, 7, 3, 1).map(|d| d.id)
         );
+    }
+
+    #[test]
+    fn a_smouldering_foe_burns_the_floor_where_it_goes() {
+        let (mut f, id) = (Flames::default(), EntityId(4));
+        let run = |f: &mut Flames, speed: f32| {
+            let (mut lit, mut new) = (Vec::new(), Vec::new());
+            for i in 0..120 {
+                let at = V2::new(i as f32 * speed, 0.0);
+                f.tick(1.0 / 60.0, &[(id, at)], &mut lit, &mut new);
+            }
+            (lit, new)
+        };
+        let (lit, new) = run(&mut f, 1.0);
+        assert_eq!(new, [id]);
+        assert_eq!(lit.len(), 4, "{lit:?}");
+        assert!(lit.windows(2).all(|w| w[1].1.x - w[0].1.x >= FLAME_APART));
+        // It falls asleep and wakes again. Where it stands still, one is enough.
+        f.tick(0.1, &[], &mut Vec::new(), &mut Vec::new());
+        let (lit, new) = run(&mut f, 0.0);
+        assert_eq!((lit.len(), new.len()), (1, 1));
+    }
+
+    #[test]
+    fn a_ward_covers_others_nearby() {
+        let wards = [(EntityId(1), V2::ZERO)];
+        assert!(covered(EntityId(2), V2::new(WARD_RADIUS, 0.0), &wards));
+        assert!(!covered(
+            EntityId(2),
+            V2::new(WARD_RADIUS + 1.0, 0.0),
+            &wards
+        ));
+        assert!(!covered(EntityId(1), V2::ZERO, &wards));
+        assert!(!covered(EntityId(2), V2::ZERO, &[]));
     }
 
     #[test]

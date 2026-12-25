@@ -45,6 +45,8 @@ pub const COUNTDOWN: f32 = 4.0;
 pub const MAX_LEVEL: u16 = 50;
 /// The authority repeats the trial state this often (late joiners, a new authority).
 pub const STATE_EVERY: f32 = 2.0;
+/// The world hears again that a run is open this often.
+pub const NOTICE_EVERY: f32 = 15.0;
 /// To be paid, a player must have been in the run at least this long (or the whole run).
 pub const MIN_PRESENT: f32 = 45.0;
 /// No trial can be run in less than this (seconds): two bots that nothing hurts carry the lantern
@@ -657,6 +659,15 @@ impl Run {
             // care per lock that scored about 50 over four locks scored 0.)
             TrialKind::Plates => 100u16.saturating_sub(self.misses.saturating_mul(6)) as u8,
             TrialKind::Linked => 100u16.saturating_sub(self.misses.saturating_mul(15)) as u8,
+        }
+    }
+
+    /// The room's gates that stand open, one bit each: 0 the start gate, n lock n.
+    pub fn gates(&self) -> u32 {
+        let start = u32::from(self.phase >= Phase::Running);
+        match self.kind {
+            TrialKind::Plates => start | self.open & 0xfffe,
+            _ => start,
         }
     }
 

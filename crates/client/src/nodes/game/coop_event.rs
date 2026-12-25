@@ -18,10 +18,11 @@ use godot::classes::{CanvasLayer, ColorRect, Control, Label, Os, PanelContainer,
 use godot::prelude::*;
 
 use super::{Game, Session};
-use crate::logic::enemy_ai::{Archetype, Elite};
+use crate::logic::enemy_ai::Elite;
 use crate::logic::math::V2;
 use crate::logic::world_events::{
-    self as we, Contribution, EventKind, POOL_BASE, POOL_SIZE, Progress, ScheduleCfg, When,
+    self as we, Contribution, EventKind, POOL_BASE, POOL_SIZE, Progress, SPAWN_EVERY, STATE_EVERY,
+    ScheduleCfg, When,
 };
 use crate::nodes::audio;
 use crate::nodes::enemy::{EnemyNode, SpawnInfo};
@@ -32,13 +33,6 @@ use crate::nodes::theme;
 use crate::nodes::sheet_sprite::PROPS_MANIFEST;
 /// The results panel stays up this long (any confirm / back closes it sooner).
 const RESULTS_SECS: f32 = 9.0;
-/// Flyers spawn and hover this far above the event floor.
-const FLYER_LIFT: f32 = 40.0;
-
-/// The authority repeats the event state this often (late joiners, a new authority).
-const STATE_EVERY: f32 = 2.0;
-/// Between two vigil spawns.
-const SPAWN_EVERY: f32 = 1.2;
 
 struct Active {
     slot: u64,
@@ -284,21 +278,7 @@ fn fmt_secs(s: u64) -> String {
     format!("{}:{:02}", s / 60, s % 60)
 }
 
-pub(super) fn is_pool(eid: EntityId) -> bool {
-    (POOL_BASE..POOL_BASE + POOL_SIZE).contains(&eid.0)
-}
-
-/// Whether a creature is sent over the event ground instead of onto it.
-fn event_flyer(a: Archetype) -> bool {
-    matches!(
-        a,
-        Archetype::Flyer
-            | Archetype::Swarm
-            | Archetype::Pulser
-            | Archetype::Jetter
-            | Archetype::Sniper
-    )
-}
+pub(super) use we::is_pool;
 
 /// A world event's dormant pool creature, or one the developer tools spawned (summoners must
 /// never wake these).
@@ -348,56 +328,12 @@ impl Game {
             s.coop.wev.beacon = Some((node, sp));
         }
         let level = crate::logic::dusk::foe_level(&zone.id);
-        // The zone's own ground / air creatures (not ceiling hangers, burrowers or minions).
-        let homes: Vec<(u16, V2)> = zone
-            .enemy_spawners()
-            .into_iter()
-            .filter(|(sp, _)| !sp.summon)
-            .filter_map(|(sp, home)| {
-                let id = crate::nodes::sheet_sprite::enemy_kind_id(&sp.kind)?;
-                let def = crate::logic::enemy_ai::enemy_def(id);
-                (!def.is_boss()
-                    && !def.is_mini()
-                    && !matches!(
-                        def.archetype,
-                        Archetype::Dropper
-                            | Archetype::Burrower
-                            | Archetype::Summoner
-                            // (A lantern doesn't walk to the beacon; a choir alone is no foe.)
-                            | Archetype::Ambusher
-                            | Archetype::Mender
-                            // (A splicer alone neither.)
-                            | Archetype::Splicer
-                    ))
-                .then_some((id, home))
-            })
-            .collect();
-        if homes.is_empty() {
+        let pool = we::pool(&zone);
+        if pool.is_empty() {
             return;
         }
-        // The hunt's quarry is pool creature 0: put a creature that walks first.
-        let mut homes = homes;
-        if let Some(i) = homes.iter().position(|(id, _)| {
-            matches!(
-                crate::logic::enemy_ai::enemy_def(*id).archetype,
-                Archetype::Crawler
-                    | Archetype::Brute
-                    | Archetype::Guard
-                    | Archetype::Lobber
-                    | Archetype::Roller
-                    | Archetype::Duelist
-                    | Archetype::Leaper
-                    | Archetype::Blinker
-                    | Archetype::Bearer
-                    | Archetype::Crusher
-            )
-        }) {
-            homes.swap(0, i);
-        }
         let w = zone.pixel_size().x;
-        for i in 0..POOL_SIZE {
-            let (kind, home) = homes[i as usize % homes.len()];
-            let home = home + V2::new(((i / homes.len() as u32) as f32 - 1.0) * 14.0, 0.0);
+        for (i, (kind, home)) in (0..).zip(pool) {
             let mut e = EnemyNode::new_alloc();
             root.add_child(&e);
             let eid = EntityId(POOL_BASE + i);
@@ -424,12 +360,8 @@ impl Game {
     pub(super) fn wev_tick(&mut self, s: &mut Session, dt: f32) {
         let now = super::econ::server_now();
         // The schedule only changes at slot boundaries and an event's end: reuse it between.
-        let base = now / s.coop.wev.cfg.period.max(1);
-        let valid = s.coop.wev.sched.as_ref().is_some_and(|e| {
-            e.slot == base && now < e.end
-                || e.slot == base + 1
-                || s.coop.wev.cfg.once == Some(e.slot)
-        });
+        let cfg = &s.coop.wev.cfg;
+        let valid = (s.coop.wev.sched.as_ref()).is_some_and(|e| cfg.holds(e, now));
         if !valid {
             s.coop.wev.sched = Some(std::rc::Rc::new(we::current_or_next(now, &s.coop.wev.cfg)));
         }
@@ -1164,15 +1096,9 @@ impl Game {
                     }
                 });
                 if let Some(e) = s.enemies.get_mut(&id) {
-                    let flyer = event_flyer(e.bind().brain().def.archetype);
+                    let kind = e.bind().brain().def.archetype;
                     let home = e.bind().brain().home;
-                    let pos = at.map_or(home, |p| {
-                        if flyer {
-                            p - V2::new(0.0, FLYER_LIFT)
-                        } else {
-                            p
-                        }
-                    });
+                    let pos = at.map_or(home, |p| we::over_floor(kind, p));
                     e.bind_mut().activate(pos);
                     let feet = e.bind().feet();
                     s.combat.fx.bind_mut().enemy_spawn(feet);
@@ -1206,18 +1132,13 @@ impl Game {
                 if !e.bind().alive() {
                     continue;
                 }
-                let flyer = event_flyer(e.bind().brain().def.archetype);
+                let is = e.bind().brain().def.archetype;
                 let target = match kind {
                     EventKind::Hunt if Some(*id) == quarry => we::roam_target(&site, now),
                     EventKind::Hunt => quarry_feet.unwrap_or(site.beacon),
                     _ => site.beacon,
                 };
-                let target = if flyer {
-                    target - V2::new(0.0, FLYER_LIFT)
-                } else {
-                    target
-                };
-                e.bind_mut().set_home(target);
+                e.bind_mut().set_home(we::over_floor(is, target));
             }
         }
         // The hunt's quarry: a shielded elite five times as tough.
