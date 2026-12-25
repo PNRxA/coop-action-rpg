@@ -2742,7 +2742,7 @@ impl Game {
             }
             PropEvent::Broken { .. } => {
                 let x = crate::logic::skills::skills().xp.breakable;
-                s.skills.trainer.gleaned(x);
+                s.own_trainer().gleaned(x);
                 s.quests.push(crate::logic::quests::QuestEvent::Break);
             }
             PropEvent::Hazard { damage, from_x } => {

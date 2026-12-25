@@ -240,7 +240,7 @@ impl Game {
                 let ready = !s.coop.duel.test.wait
                     || arg_value("--go").is_some_and(|f| std::path::Path::new(&f).exists());
                 if !ready
-                    || s.coop.duel.asking.0.is_some()
+                    || s.coop.duel.asking.now.is_some()
                     || s.coop.duel.test.asked >= s.coop.duel.test.times
                     || s.remotes.is_empty()
                 {

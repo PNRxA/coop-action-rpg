@@ -323,8 +323,12 @@ impl Game {
                 ..Now::of(here, dt, c, input, &out.events, on, p.feet(), p.velocity())
             }
         };
-        for n in self.deeds.body.tick(&now) {
-            notes::note(n);
+        if s.coop.duel.on() {
+            self.deeds.body.pause(now.feet);
+        } else {
+            for n in self.deeds.body.tick(&now) {
+                notes::note(n);
+            }
         }
         let d = &mut self.deeds;
         d.dodge_t = (d.dodge_t - dt).max(0.0);
@@ -339,6 +343,27 @@ impl Game {
             });
             d.fair_fight |= fresh;
         }
+    }
+
+    /// A friendly duel was fought to the end with the character `friend` (0: unknown).
+    pub(super) fn deeds_dueled(&mut self, friend: u64) {
+        notes::add("no_hard_feelings", 1);
+        if friend != 0 {
+            notes::thing("nothing_personal", &format!("{friend:x}"));
+        }
+    }
+
+    /// Everything a duel must leave alone, in one word (`duel_ledger`).
+    pub(super) fn deeds_ledger(&self) -> String {
+        let mine = |k: &str| k == "no_hard_feelings" || k.starts_with("nothing_personal/");
+        let a = self.rpg.econ.account.as_ref();
+        let n: u64 = a.map_or(0, |a| {
+            let other = a.deeds.iter().filter(|(k, _)| !mine(k));
+            other.map(|(_, n)| u64::from(*n)).sum()
+        });
+        let d = &self.deeds;
+        let (ran, climbing) = d.body.lasting();
+        format!("{n}/{}/{}/{climbing}/{ran:.3}", d.clean, d.fair_fight)
     }
 
     /// We went into another zone: its foes are others.
@@ -471,7 +496,7 @@ fn picture(g: &Gift) -> Option<Gd<Texture2D>> {
 }
 
 impl Game {
-    /// "31 of 78", in the window's header.
+    /// "31 of 80", in the window's header.
     pub(super) fn deeds_purse(&self) -> String {
         let (n, of) = rules::total(self.acct());
         format!("{n} of {of} done")

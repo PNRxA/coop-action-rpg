@@ -344,7 +344,7 @@ impl Game {
                 let n = &crate::logic::balance::percent(*n, more);
                 self.character.earn(*n);
                 let per = crate::logic::skills::skills().xp.coins_per_xp.max(1.0);
-                s.skills.trainer.gleaned(*n as f32 / per);
+                s.own_trainer().gleaned(*n as f32 / per);
                 crate::nodes::audio::play(crate::logic::audio::ev::COIN);
                 s.rpg.hud.push(&format!("+{n} coins"), theme::COL_COIN);
                 godot_print!("[loot] +{n} coins, now {}", self.character.coins);
@@ -361,7 +361,7 @@ impl Game {
                             .is_some_and(|d| d.kind == crate::logic::items::ItemKind::Material)
                         {
                             let x = crate::logic::skills::skills().xp.material;
-                            s.skills.trainer.gleaned(x * f32::from(item.count));
+                            s.own_trainer().gleaned(x * f32::from(item.count));
                         }
                         crate::nodes::audio::play(if rarity >= Rarity::Rare {
                             crate::logic::audio::ev::RARE_ITEM

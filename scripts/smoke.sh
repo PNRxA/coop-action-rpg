@@ -5549,7 +5549,13 @@ stage_duel() {
   esac
   duel_whole "$D/a.log" Alpha
   duel_whole "$D/b.log" Bravo
-  # It left a tally and nothing else.
+  # It left a tally, and counts for the two deeds of duels alone (the ledger has the others).
+  for l in a b; do
+    grep -q "\[deed\] count no_hard_feelings 1" "$D/$l.log" || fail "$l: a duel to the end is no deed"
+    grep -q "\[deed\] count nothing_personal/[0-9a-f]* 1" "$D/$l.log" || fail "$l: the friend is not noted"
+    grep -q "\[deed\] done no_hard_feelings/1 coins=40" "$D/$l.log" || fail "$l: the deed is not paid"
+    awk '/\[duel\] before: /{d=1} /\[duel\] over: /{d=0} d && /\[deed\] count/' "$D/$l.log" | grep . && fail "$l: something counted during the duel"
+  done
   local UD="$XDG_DATA_HOME/godot/app_userdata/coop-action-rpg"
   for n in Alpha Bravo; do
     grep -rqs '"fought": 1' "$UD/characters_duel-$n/" || fail "$n's save has no tally"
@@ -5607,12 +5613,14 @@ stage_duel-refused() {
   stop_client "$A"; stop_client "$B"
   ! grep -q "\[duel\] card up" "$D/off-b.log" || fail "a card came up although requests are off"
   # Declined; and once more while the other one is in a duel.
-  duel_client "$D/no-a.log" Alpha ref-no ask
+  duel_client "$D/no-a.log" Alpha ref-no ask,times:2
   A=$!
   wait_log "$D/no-a.log" "zone welcome: zone=hub" || fail "Alpha did not get in again"
   duel_client "$D/no-b.log" Bravo ref-no no
   B=$!
   wait_log "$D/no-a.log" "Bravo doesn't want to duel now" || fail "Alpha did not read the no"
+  wait_log "$D/no-a.log" "Bravo said no just now" || fail "Alpha could ask again at once"
+  [ "$(grep -c "\[duel\] no to #.*: Declined" "$D/no-b.log")" = 1 ] || fail "a second card came up within the minute"
   grep -q "\[duel\] card up" "$D/no-b.log" || fail "no card came up"
   stop_client "$A"; stop_client "$B"
   duel_client "$D/busy-b.log" Bravo ref-busy accept,meek

@@ -909,8 +909,9 @@ impl Game {
             // Who is in the air (skimmers rake airborne players), same order as `targets`.
             let mut airborne = Vec::new();
             // (Who fights a friendly duel is no foe's business.)
-            let dueling = s.coop.duel.on();
-            if !dueling && s.combat.vitals.is_alive() && s.player.bind().alive() {
+            let feet = s.player.bind().feet();
+            let spared = s.my_id.is_some_and(|me| s.coop.duel.spared(me, feet));
+            if !spared && s.combat.vitals.is_alive() && s.player.bind().alive() {
                 targets.push(s.player.bind().feet());
                 airborne.push(s.player.bind().airborne());
             }
@@ -919,7 +920,7 @@ impl Game {
                 if let Some(st) = r
                     .last_state()
                     .filter(|st| st.hp > 0 && st.anim != AnimState::Downed)
-                    .filter(|_| !s.coop.duel.duels(*id))
+                    .filter(|_| !s.coop.duel.spared(*id, r.feet()))
                 {
                     targets.push(r.feet());
                     airborne.push(matches!(

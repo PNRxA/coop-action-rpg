@@ -143,9 +143,14 @@ impl DuelUi {
             || !self.test.on() && self.asking.invited().is_some() && self.armed && !self.hidden
     }
 
-    /// `who` fights a duel with somebody here: foes leave them alone.
+    /// `who` fights a duel with somebody here.
     pub(super) fn duels(&self, who: PlayerId) -> bool {
         self.board.duels(who)
+    }
+
+    /// Foes leave `who` alone, who stands at `feet`.
+    pub(super) fn spared(&self, who: PlayerId, feet: V2) -> bool {
+        self.board.spared(who, feet)
     }
 
     pub(super) fn close_card(&mut self) {
@@ -164,6 +169,14 @@ impl DuelUi {
 }
 
 impl Session {
+    /// What gathers XP for good: in a duel not the trainer that is thrown away after it.
+    pub(super) fn own_trainer(&mut self) -> &mut crate::logic::skills::xp::Trainer {
+        match &mut self.coop.duel.noted {
+            Some(n) => &mut n.trainer,
+            None => &mut self.skills.trainer,
+        }
+    }
+
     /// Who we may strike: nobody but the opponent, and only while a round is on.
     fn opponent(&self) -> Option<&Gd<RemotePlayer>> {
         let d = self.coop.duel.live.as_ref().filter(|d| d.fighting())?;
@@ -298,6 +311,18 @@ impl Game {
         }
     }
 
+    /// What we are in the middle of, when a yes comes to our question.
+    fn duel_tied(&self, s: &Session) -> bool {
+        s.quests.captures_input()
+            || s.quests.dialogue_open()
+            || s.social.captures_input()
+            || s.lodging.captures_input()
+            || s.zone.overlay_open()
+            || s.zone.fade_active()
+            || s.coop.trade.is_live()
+            || self.prof_busy(s)
+    }
+
     // -----------------------------------------------------------------------------------------
     // Asking
     // -----------------------------------------------------------------------------------------
@@ -369,17 +394,19 @@ impl Game {
         let Some(r) = s.coop.duel.asking.invited().copied() else {
             return;
         };
-        s.coop.duel.asking.0 = None;
+        s.coop.duel.asking.now = None;
         s.coop.duel.close_card();
         if !yes {
             self.duel_decline(s, r.who, r.id, No::Declined);
+            s.coop.duel.asking.refused(r.who);
             audio::play(ev::UI_CANCEL);
             return;
         }
         let feet = s.player.bind().feet();
         let at = s.remotes.get(&r.who).map(|p| p.bind().feet());
         let near = at.is_some_and(|p| (p - feet).length() <= trade::RANGE * 2.0);
-        let found = match (self.duel_not_now(s), at) {
+        let tied = self.duel_tied(s).then_some("You are busy");
+        let found = match (self.duel_not_now(s).or(tied), at) {
             (Some(why), _) => Err((why, No::Busy)),
             (None, Some(at)) if near => {
                 ring::find(s.zone.zone(), feet, at).map_err(|why| (why, No::Room))
@@ -409,18 +436,33 @@ impl Game {
         if to.is_some() && to != s.my_id {
             return;
         }
+        // (Questions and answers are for one alone.)
+        let private = matches!(
+            msg,
+            DuelMsg::Ask { .. }
+                | DuelMsg::Accept { .. }
+                | DuelMsg::Decline { .. }
+                | DuelMsg::Withdraw { .. }
+        );
+        if private && to.is_none() {
+            return;
+        }
         match msg {
             DuelMsg::Ask { id, rules } => self.duel_asked(s, from, id, rules),
             DuelMsg::Accept { id, ring } => {
                 let r = s.coop.duel.asking.answered(from, id);
-                let Some(r) = r.filter(|_| ring::sane(&ring) && s.remotes.contains_key(&from))
-                else {
-                    // (Withdrawn while the yes was on its way.)
+                let feet = s.player.bind().feet();
+                let good = ring::sane(&ring)
+                    && ring::near(&ring, feet, 2.0 * trade::RANGE)
+                    && s.remotes.contains_key(&from);
+                let Some(r) = r.filter(|_| good) else {
+                    // (Withdrawn while the yes was on its way. Nobody else's business.)
                     let why = Why::Stale.num();
-                    send(s, None, DuelMsg::Off { id, why });
+                    send(s, Some(from), DuelMsg::Off { id, why });
                     return;
                 };
-                if let Some(why) = self.duel_not_now(s) {
+                let tied = self.duel_tied(s).then_some("you are busy");
+                if let Some(why) = self.duel_not_now(s).or(tied) {
                     s.toast(format!("No duel now: {why}"));
                     let why = Why::Stale.num();
                     send(s, None, DuelMsg::Off { id, why });
@@ -556,12 +598,18 @@ impl Game {
             || is_run_zone(&s.zone.zone_id)
             || s.lodging.here.is_some();
         let takes = prefs::duel_requests();
+        let came = s.coop.duel.asking.came(me, from, id, rules, takes, busy);
+        // (A flood of them fills no log either.)
+        if came == Came::Nothing {
+            return;
+        }
         godot_print!(
             "[duel] {name}#{} asks: {}",
             from.0,
             duel::rules_text(duel::sane_rules(rules))
         );
-        match s.coop.duel.asking.came(me, from, id, rules, takes, busy) {
+        match came {
+            Came::Nothing => {}
             Came::No(why) => self.duel_decline(s, from, id, why),
             // (Theirs says yes to ours in a moment.)
             Came::Wait => godot_print!("[duel] we both asked: #{} says yes", from.0),
@@ -698,7 +746,7 @@ impl Game {
         let xp: u64 = c.skills.xp.values().map(|x| u64::from(*x)).sum();
         let p = s.player.bind();
         format!(
-            "hp={}/{} kindle={:.2} status={:#x} quiver={} glow={:.1} potions={} items={} coins={} xp={xp}",
+            "hp={}/{} kindle={:.2} status={:#x} quiver={} glow={:.1} potions={} items={} coins={} xp={xp} deeds={}",
             p.hp,
             p.max_hp,
             s.kit.kindle.cur,
@@ -707,7 +755,8 @@ impl Game {
             s.magic.focus().glow.cur,
             c.healing_potions(),
             c.bag.iter().map(|(_, i)| u64::from(i.count)).sum::<u64>(),
-            c.coins
+            c.coins,
+            self.deeds_ledger()
         )
     }
 
@@ -822,7 +871,7 @@ impl Game {
     }
 
     /// The one place where a duel fought to an end leaves something behind: the tally. (No XP, no
-    /// coins, nothing for quests or challenges.) `friend`: the other character's id, 0 = unknown.
+    /// coins, nothing for quests or challenges; two deeds.) `friend`: the other character's id, 0 = unknown.
     fn duel_finished(&mut self, s: &mut Session, won: bool, friend: u64) {
         self.character.duels.add(won);
         let t = self.character.duels;
@@ -831,6 +880,7 @@ impl Game {
             t.won,
             t.fought
         );
+        self.deeds_dueled(friend);
         self.save_character_soon();
         s.social.resend_profile();
     }
@@ -852,7 +902,7 @@ impl Game {
         } else if let Some(r) = s.coop.duel.asking.invited().copied() {
             self.duel_decline(s, r.who, r.id, No::Declined);
         }
-        s.coop.duel.asking.0 = None;
+        s.coop.duel.asking.now = None;
         s.coop.duel.close_card();
         s.coop.duel.close_menu();
         s.coop.duel.board.clear();
@@ -890,7 +940,7 @@ impl Game {
             let evs = d.off(Why::Gone);
             self.duel_happens(s, evs, true);
         }
-        s.coop.duel.asking.0 = None;
+        s.coop.duel.asking.now = None;
         s.coop.duel.close_card();
         s.coop.duel.close_menu();
         s.coop.duel.board.clear();
@@ -1196,7 +1246,7 @@ impl Game {
                 }
                 // (In a duel to hits: whole flames; the strip shows the halves.)
                 let n = if hits {
-                    i32::from(cost / duel::PER_HIT)
+                    i32::from((cost + duel::PER_HIT / 2) / duel::PER_HIT)
                 } else {
                     i32::from(cost.div_ceil(duel::FULL / 100))
                 };
@@ -1251,6 +1301,7 @@ impl Game {
                 Ground {
                     at_place: true,
                     inside: true,
+                    far: false,
                 },
             );
             self.duel_say(s, &mut d);
@@ -1273,6 +1324,7 @@ impl Game {
                 send(s, Some(r.who), DuelMsg::Withdraw { id: r.id });
             } else {
                 self.duel_decline(s, r.who, r.id, No::Declined);
+                s.coop.duel.asking.refused(r.who);
                 s.coop.duel.close_card();
             }
         }
@@ -1301,6 +1353,7 @@ impl Game {
             let ground = Ground {
                 at_place: (feet.x - ui.place).abs() < AT_PLACE,
                 inside: ring::inside(&d.ring, feet),
+                far: !ring::near(&d.ring, feet, ring::FAR),
             };
             d.tick(dt, ground)
         };
@@ -1313,9 +1366,7 @@ impl Game {
 
     /// The light of who duels in place of their health, on their nameplates.
     fn duel_plates(&mut self, s: &mut Session) {
-        if !s.coop.duel.board.any() && !s.coop.duel.hud.shown() {
-            return;
-        }
+        // (Also when there is no duel left: the last ones have to go.)
         for (id, r) in &mut s.remotes {
             let board = &s.coop.duel.board;
             let light = board

@@ -11,7 +11,7 @@ pub const DUEL_MAX_ROUNDS: usize = 4;
 /// What the two agreed on.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub struct DuelRules {
-    /// The first to land five blows, instead of putting the other's light out.
+    /// Blows are counted (twelve put a light out), instead of putting the other's light out.
     pub hits: bool,
     /// Rounds: best of this many (1 or 3).
     pub best_of: u8,

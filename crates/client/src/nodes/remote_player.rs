@@ -320,9 +320,10 @@ impl RemotePlayer {
             for mut n in std::mem::take(&mut self.notches) {
                 n.queue_free();
             }
-            if let (Some((_, hits)), Some(root)) = (light, &mut self.bar_root) {
+            if let (Some(_), Some(root)) = (light, &mut self.bar_root) {
                 // (Notched, as on the strip: it is no health.)
-                let n = if hits { 5 } else { 4 };
+                // (Twelve flames are too many for a bar this small: a notch every three.)
+                let n = 4;
                 for i in 1..n {
                     let x = (24.0 * i as f32 / n as f32).round() - 0.5;
                     let mut p = Polygon2D::new_alloc();

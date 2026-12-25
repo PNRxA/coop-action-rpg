@@ -42,8 +42,9 @@ pub(super) struct Menu {
     root: Gd<Control>,
     rows: Vec<(Row, Gd<Button>)>,
     sel: usize,
-    /// The page with the rules.
+    /// The page with the rules, and its line that explains them.
     pub(super) rules: bool,
+    about: Option<Gd<Label>>,
 }
 
 impl Menu {
@@ -168,8 +169,9 @@ impl Game {
             col.add_child(&b);
             buttons.push((row, b));
         }
-        if rules {
-            col.add_child(&wrapped(about(r), theme::dim()));
+        let about = rules.then(|| wrapped(about(r), theme::dim()));
+        if let Some(l) = &about {
+            col.add_child(l);
         }
         let hint = if rules {
             hint_line(&[
@@ -194,6 +196,7 @@ impl Game {
             rows: buttons,
             sel,
             rules,
+            about,
         });
         audio::play(ev::UI_CONFIRM);
         godot_print!(
@@ -272,18 +275,8 @@ impl Game {
                 speech::value(b, now);
             }
         }
-        let note = m
-            .root
-            .find_children_ex("*")
-            .type_("Label")
-            .owned(false)
-            .done();
-        for l in note.iter_shared() {
-            if let Ok(mut l) = l.try_cast::<Label>()
-                && l.get_text().to_string().ends_with("gains anything.")
-            {
-                l.set_text(about(r));
-            }
+        if let Some(l) = &mut m.about {
+            l.set_text(about(r));
         }
     }
 
@@ -530,7 +523,7 @@ impl Game {
         let name = "Bartholomew-the-Brave";
         s.coop.duel.close_menu();
         s.coop.duel.close_card();
-        s.coop.duel.asking.0 = None;
+        s.coop.duel.asking.now = None;
         let strip = |hits, line: &str, warn| View {
             left: Side {
                 name: "You".into(),

@@ -276,6 +276,8 @@ pub struct Ground {
     /// Standing at our place.
     pub at_place: bool,
     pub inside: bool,
+    /// So far from the ring that nobody can mean to come back ([`ring::FAR`]).
+    pub far: bool,
 }
 
 /// What a tick or a message brought about.
@@ -314,6 +316,8 @@ pub struct Duel {
     /// Seconds spent outside the ring.
     pub outside: f32,
     gave_up: bool,
+    /// The first round has begun, for us or for them.
+    began: bool,
     /// Something to say, and since when nothing was said.
     say: bool,
     said: f32,
@@ -336,6 +340,7 @@ impl Duel {
             silent: 0.0,
             outside: 0.0,
             gave_up: false,
+            began: false,
             say: true,
             said: 0.0,
         }
@@ -446,6 +451,9 @@ impl Duel {
             self.end(End::Off(Why::Silent), &mut out);
             return out;
         }
+        if ground.far {
+            return self.give_up();
+        }
         let left = self.left();
         match self.phase {
             Phase::Places { ready } => {
@@ -462,6 +470,7 @@ impl Duel {
                         out.push(Ev::Fresh);
                     }
                     self.outside = 0.0;
+                    self.began = true;
                     self.go(Phase::Fight);
                     out.push(Ev::Begin);
                 } else if left.ceil() < before.ceil() {
@@ -514,6 +523,7 @@ impl Duel {
             self.theirs.extend(more.map(|l| (*l).min(FULL)));
         }
         self.seen = Some(s.clone());
+        self.began |= s.phase >= FIGHTING;
         if self.over().is_some() {
             return out;
         }
@@ -547,9 +557,12 @@ impl Duel {
         out
     }
 
-    /// We give the whole duel up.
+    /// We give the whole duel up. Before the first round it never got going, and nobody wins it.
     pub fn give_up(&mut self) -> Vec<Ev> {
         let mut out = Vec::new();
+        if !self.began {
+            return self.off(Why::Stale);
+        }
         if self.over().is_none() {
             self.gave_up = true;
             self.end(End::Lost, &mut out);
@@ -559,6 +572,9 @@ impl Duel {
 
     /// They walked out of the zone.
     pub fn they_left(&mut self) -> Vec<Ev> {
+        if !self.began {
+            return self.off(Why::Stale);
+        }
         let mut out = Vec::new();
         self.end(End::Won, &mut out);
         out

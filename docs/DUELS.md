@@ -17,7 +17,7 @@ window. The duel's page has its rules, as they were last time, and *Ask for a du
 
 The other one gets a card at the right edge that names the rules: accept with Jump, no with Dash, or click, for 20 s (longer with
 *Messages stay* and *Time to react*). Like a trade's it takes keys only once they stand still, and waits while they are busy.
-Asking each other is a yes; the rules are then those of whoever came into the world first. Settings -> Gameplay ->
+After a no the same player has to wait for a minute before another card comes up. Asking each other is a yes; the rules are then those of whoever came into the world first. Settings -> Gameplay ->
 *Requests from players* turns duels, trades or both off: whoever asks reads "Ada doesn't take duels just now", and no card comes up.
 
 **The fight.** Two lantern posts and a line of chalk mark the ring: up to nine tiles to each side of the two, ending at walls and
@@ -37,10 +37,12 @@ everybody in the zone.
   Even, or both out at the same moment: the round is played again, once in a duel.
 - Kindle, cooldowns, quiver and glow are full, or cold, at the start of each round. Ailments don't take (a blow's weight has them
   in it). There is no mending, nothing from the bag, no trading, travelling or music until it is over.
-- *Give up the duel* is in the pause menu. Leaving the zone gives up too.
+- *Give up the duel* is in the pause menu. Leaving the zone gives up too, and so does going twenty tiles beyond the ring. Before the
+  first round has begun nobody wins by that: the duel is off.
 
 **Afterwards** everything is as it was: health, kindle, cooldowns, ailments, quiver, glow, meals, bag, coins. No XP, no coins,
-nothing for quests, challenges or the compendium. Only a tally is kept, which others see when they inspect you ("Duels: 4 won of 7").
+nothing for quests, challenges or the compendium, and no deed but two of its own ([DEEDS.md](DEEDS.md)): *No Hard Feelings* and
+*Nothing Personal*, won or lost. A tally is kept, which others see when they inspect you ("Duels: 4 won of 7").
 A lost connection, a closed or frozen game, or a foe that joins in breaks the duel off: it counts for nobody.
 
 **Where not**: in a trial or the Sounding, in the arena of a boss that lives, in a lodging, while a world event runs in the zone, within 5 s of a
@@ -102,7 +104,8 @@ crits times Max HP behind Defence: four times both make a blow worth twice as mu
 - Nothing heard for 6 s breaks a duel off.
 - One side can miss an end that the other one had (a connection that dies with the last word on it): then one tally has the duel and the other doesn't. Both winning
   is impossible, whatever is late, lost or cut off (`logic/duel/tests.rs`).
-- **Foes** don't look at duellists: the zone's authority leaves out whoever the board says is in a duel. If something real hurts one
+- **Foes** don't look at duellists: the zone's authority leaves out whoever is in a duel by the word of both, as long as they are at the
+  ring (three tiles around it): a duel is no way past them. If something real hurts one
   all the same, that is real and the duel is off.
 
 | Message (`GameEvent::Duel { to, msg }`, protocol v30) | To | |
@@ -116,9 +119,13 @@ crits times Max HP behind Defence: four times both make a blow worth twice as mu
 
 `logic/inbound.rs` cuts what arrives to size (weight, cost, light, rounds, rules); a ring that can't be one is refused.
 
+Questions and answers count only when addressed to one player, a yes only from who was asked, with a ring they stand at; a second
+question of the same player within a second, or while the card is up, is dropped without a word.
+
 **What is put back.** At the start `duel.rs` notes kindle, cooldowns, ailments, quiver, glow, meals, the tonic's pause and what the
 skills were about to learn, and puts it back however the duel ends. Health is never touched: nothing hurts or heals it meanwhile.
 None of that is in the save, and nothing that is can be used up in a duel, so a crash at any moment leaves the character as it was.
+What really happened meanwhile stays: a wound, an ailment of a foe's, XP for something found. A meal waits.
 The tally is `Character::duels`, a defaulted field. The one function that leaves anything behind is `Game::duel_finished`.
 
 ## Tests

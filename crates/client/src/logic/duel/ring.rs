@@ -23,6 +23,19 @@ pub fn inside(r: &DuelRing, feet: V2) -> bool {
     feet.x >= r.x0 && feet.x <= r.x1 && feet.y > r.y - HIGH && feet.y < r.y + DEEP
 }
 
+/// Around the ring foes still leave the two alone.
+pub const FOES_KEEP: f32 = 3.0 * TILE;
+/// Whoever is this far from it has left the duel for good.
+pub const FAR: f32 = 20.0 * TILE;
+
+/// Whether `feet` are no farther than `by` from being inside.
+pub fn near(r: &DuelRing, feet: V2, by: f32) -> bool {
+    feet.x >= r.x0 - by
+        && feet.x <= r.x1 + by
+        && feet.y > r.y - HIGH - by
+        && feet.y < r.y + DEEP + by
+}
+
 /// The ring for two who stand at `a` and `b`, or why there is none.
 pub fn find(z: &ZoneDef, a: V2, b: V2) -> Result<DuelRing, &'static str> {
     let bad: Vec<(i32, i32)> = z
@@ -156,6 +169,10 @@ mod tests {
         assert!(!inside(&r, V2::new(10.0, 80.0)));
         assert!(!inside(&r, V2::new(40.0, 140.0)));
         assert!(sane(&r));
+        assert!(near(&r, V2::new(1.0, 80.0), FOES_KEEP));
+        assert!(!near(&r, V2::new(r.x1 + 60.0, 80.0), FOES_KEEP));
+        assert!(near(&r, V2::new(r.x1 + 60.0, 80.0), FAR));
+        assert!(!near(&r, V2::new(f32::NAN, 80.0), FAR));
     }
 
     #[test]

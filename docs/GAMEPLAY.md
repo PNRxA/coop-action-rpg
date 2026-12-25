@@ -137,7 +137,7 @@ keyboard and gamepad navigable (Esc / B backs out), and pause the game only in s
 - **Challenges** (character menu -> Challenges, or the Bounty Board): three small goals a day and three
   bigger ones a week, picked to suit the character, for coins, a material and glints, which buy looks:
   [CHALLENGES.md](CHALLENGES.md).
-- **Deeds** (character menu -> Deeds): 78 things worth doing, some in steps, some shuttered until done, for looks,
+- **Deeds** (character menu -> Deeds): 80 things worth doing, some in steps, some shuttered until done, for looks,
   dyes, titles and a little coin, once per account: [DEEDS.md](DEEDS.md).
 - **Materials** drop by enemy kind (`enemies.json` ids, with tables for every kind including
   those not yet in the game), by zone biome, plus rare gems; zone levels scale kill XP and loot

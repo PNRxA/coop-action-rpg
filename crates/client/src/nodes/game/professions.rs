@@ -728,6 +728,10 @@ impl Game {
     }
 
     fn prof_buffs_tick(&mut self, s: &mut Session, dt: f32) {
+        // (A meal waits until the duel is over: its end would change our Max HP in the middle of it.)
+        if s.coop.duel.on() {
+            return;
+        }
         let had_meal = s.prof.buffs.meal.is_some();
         let heal_pct = s.prof.buffs.tick(dt);
         if heal_pct > 0 && s.player.bind().alive() {

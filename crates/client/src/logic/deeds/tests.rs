@@ -76,6 +76,8 @@ const PINNED: &[(u16, &str)] = &[
     (137, "all_hands"),
     (138, "after_you"),
     (139, "manners"),
+    (148, "no_hard_feelings"),
+    (149, "nothing_personal"),
     (150, "fathoms"),
     (151, "glitters"),
     (152, "surefooted"),
@@ -471,7 +473,7 @@ fn coins_stay_small() {
     assert_eq!(coins, done.iter().map(Done::coins).sum::<u32>());
     // An hour among the foes of level 10 brings about 6900 (docs/GAMEPLAY.md, "Coins in and out"),
     // and these take the whole game.
-    assert!((4000..=8000).contains(&coins), "{coins}");
+    assert!((4000..=8200).contains(&coins), "{coins}");
     // What a new character may finish in an evening buys no piece of gear.
     for d in DEEDS.iter().filter(|d| d.steps.len() > 1) {
         let first: u32 = Done {

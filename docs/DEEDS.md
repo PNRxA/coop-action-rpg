@@ -1,6 +1,6 @@
 # Deeds
 
-The game's achievements: 78 of them in ten groups. Each is something worth doing or a nudge towards something
+The game's achievements: 80 of them in ten groups. Each is something worth doing or a nudge towards something
 players miss. A deed is a small lantern on a string: dark until it is done, lit bit by bit when it has
 steps, behind a shutter while it is a secret.
 
@@ -34,13 +34,13 @@ anyone stronger.
 | | |
 | --- | --- |
 | Worn | Paper Boat (hat), Tin Mug (hip), Scarf for Two and Lantern-Strung Cloak (back), Moonless Blindfold (face) |
-| Name | badges Two Notes and Strung Lanterns, title style Shuttered, 17 titles |
+| Name | badges Two Notes and Strung Lanterns, title style Shuttered, 18 titles |
 | Stance | Off Duty: leaning on nothing (the row of the *lean* emote) |
 | Dyes | Cistern Green, Facet Violet, Soot Plum, Pennant Rose, Salt Crust, Lilac Slate, Paprika, Moonless Blue |
 | Furnishing | Five Lantern Pegs, for the room of every character |
 
-All coins together come to about 7700, over the whole game: a third of what the foes of a single hour leave at
-level 50 ([GAMEPLAY.md](GAMEPLAY.md#coins-in-and-out)). A test holds them under 8000, a single step under 400.
+All coins together come to about 8000, over the whole game: a third of what the foes of a single hour leave at
+level 50 ([GAMEPLAY.md](GAMEPLAY.md#coins-in-and-out)). A test holds them under 8200, a single step under 400.
 
 ## Counting
 
@@ -65,6 +65,8 @@ Details:
 - **Unhurt**: losing health to anything, poison too, ends the run. For *Not a Scratch* the fight begins when the
   mini-boss is at full health, so a second try after walking away counts afresh.
 - **Dodges**: a blow or a shot that meets you while you dash. One blow is one dodge.
+- **Friendly duels** ([DUELS.md](DUELS.md)) count for *No Hard Feelings* and *Nothing Personal*, when they were fought to the end, and for
+  nothing else: no dodge, bounce or tile run in one counts, and none ends a run. A real wound does as ever.
 - **Meals**: recipes of the kitchen and the camp-fire (`cook_...`), not feasts.
 - **Fish**: the eleven kinds, not what else a pool gives up.
 
@@ -176,7 +178,7 @@ What is credited from an old save is never sent.
 | 113 | **Last One Off** `last_one_off` | Jump off a crumbling ledge at the very moment it goes. The Cinderworks have plenty. | 1: 50 coins | in play, from version 0.3 |
 | 114 | **Worn Soles** `worn_soles` | Cover ground on your own two feet. Counted in tiles. | 5000: 40 coins; 20000: 100 coins; 50000: the Footsore (title) | in play, from version 0.3 |
 
-### Together (10)
+### Together (12)
 
 | No. | Deed | What to do | Steps and what they bring | Counted |
 | --- | --- | --- | --- | --- |
@@ -190,6 +192,8 @@ What is credited from an old save is never sent.
 | 137 | **All Hands** `all_hands` | See world events through to the end with other players. | 1: 40 coins; 10: Scarf for Two (back), friends hear | in play, from version 0.3 |
 | 138 | **After You** `after_you` | Strike Kindred Strikes: hit a foe that a friend has set alight, frozen or poisoned. | 10: 40 coins; 100: 150 coins | in play, from version 0.3 |
 | 139 | **Manners** `manners` | Wave back when a friend waves at you. | 1: 20 coins | in play, from version 0.3 |
+| 148 | **No Hard Feelings** `no_hard_feelings` | Fight friendly duels with a friend to the end. Losing counts just as much. | 1: 40 coins; 10: Good Sport (title) | in play, from version 0.3 |
+| 149 | **Nothing Personal** `nothing_personal` | Fight a friendly duel to the end with three different friends. | 3: 80 coins | in play, from version 0.3 (different ones) |
 
 ### The deep (5)
 
@@ -245,7 +249,6 @@ What is credited from an old save is never sent.
 
 Adding a zone, a waypoint, a hidden passage, a mini-boss, an instrument, a fish or a named person makes
 `needs_match_what_there_is` fail until the deed that wants all of them asks for the new number. Whoever had finished it keeps it.
-The numbers 148 and 149 are free for duels.
 
 ## Tests
 

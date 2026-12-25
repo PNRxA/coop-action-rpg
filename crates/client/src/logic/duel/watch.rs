@@ -6,7 +6,8 @@ use std::collections::BTreeMap;
 
 use coop_protocol::{DuelMsg, DuelSnap, PlayerId};
 
-use super::{DONE, FULL, SILENCE_SECS, Standing, Why, standing};
+use super::{DONE, FULL, SILENCE_SECS, Standing, Why, ring, standing};
+use crate::logic::math::V2;
 
 /// A fighter's last word is forgotten after this long without another.
 const FORGET: f32 = SILENCE_SECS + 2.0;
@@ -73,14 +74,26 @@ impl Board {
                         age: 0.0,
                     },
                 );
-                if s.phase < DONE && !self.told.contains(&s.id) && remember(&mut self.begun, s.id) {
-                    return Some(News::Began(from, s.foe));
+                // (Told once both have said so: one alone can claim anything.)
+                if s.phase < DONE
+                    && self.together(from).is_some()
+                    && !self.told.contains(&s.id)
+                    && remember(&mut self.begun, s.id)
+                {
+                    return Some(News::Began(s.foe, from));
                 }
                 self.result(s.id)
             }
             DuelMsg::Off { id, why } => {
                 let (a, b) = self.pair(*id)?;
-                self.said.retain(|_, x| x.snap.id != *id);
+                if from != a && from != b {
+                    return None;
+                }
+                for who in [a, b] {
+                    if self.said.get(&who).is_some_and(|x| x.snap.id == *id) {
+                        self.said.remove(&who);
+                    }
+                }
                 remember(&mut self.told, *id).then(|| News::Off(a, b, Why::from_num(*why)))
             }
             DuelMsg::Met { id, light, .. } => {
@@ -96,15 +109,26 @@ impl Board {
         }
     }
 
+    /// Whom `who` is in a duel with, by the word of both.
+    fn together(&self, who: PlayerId) -> Option<PlayerId> {
+        let mine = &self.said.get(&who)?.snap;
+        let theirs = &self.said.get(&mine.foe)?.snap;
+        (theirs.foe == who && theirs.id == mine.id).then_some(mine.foe)
+    }
+
+    /// The two of duel `id`: those who name each other before one who names somebody.
     fn pair(&self, id: u32) -> Option<(PlayerId, PlayerId)> {
-        let (who, x) = self.said.iter().find(|(_, x)| x.snap.id == id)?;
+        let all = || self.said.iter().filter(|(_, x)| x.snap.id == id);
+        let (who, x) = all()
+            .find(|(who, _)| self.together(**who).is_some())
+            .or_else(|| all().next())?;
         Some((*who, x.snap.foe))
     }
 
     fn result(&mut self, id: u32) -> Option<News> {
         let (a, b) = self.pair(id)?;
         let (sa, sb) = (&self.said.get(&a)?.snap, &self.said.get(&b)?.snap);
-        if sb.id != id {
+        if sb.id != id || sb.foe != a {
             return None;
         }
         let st = standing(sa.rules.best_of, &sa.ends, &sb.ends);
@@ -158,14 +182,18 @@ impl Board {
         self.said.clear();
     }
 
-    /// `who` is in a duel now.
+    /// `who` is in a duel now, by the word of both.
     pub fn duels(&self, who: PlayerId) -> bool {
-        self.said.get(&who).is_some_and(|x| x.snap.phase < DONE)
-            // (Their first word may still be on its way.)
-            || self
-                .said
-                .values()
-                .any(|x| x.snap.foe == who && x.snap.phase < DONE)
+        let on = |who| self.of(who).is_some_and(|s| s.phase < DONE);
+        self.together(who).is_some_and(|foe| on(who) && on(foe))
+    }
+
+    /// Foes leave `who`, at `feet`, alone: in a duel, and at its ring.
+    pub fn spared(&self, who: PlayerId, feet: V2) -> bool {
+        self.duels(who)
+            && self
+                .of(who)
+                .is_some_and(|s| ring::near(&s.ring, feet, ring::FOES_KEEP))
     }
 
     pub fn any(&self) -> bool {
@@ -177,14 +205,11 @@ impl Board {
         self.said.get(&who).map(|x| &x.snap)
     }
 
-    /// Every duel once: its two fighters, the first with their snapshot.
+    /// Every duel that both speak of, once: its first fighter with their snapshot.
     pub fn all(&self) -> impl Iterator<Item = (PlayerId, &DuelSnap)> {
         self.said.iter().filter_map(|(who, x)| {
-            let twin = self
-                .said
-                .get(&x.snap.foe)
-                .is_some_and(|o| o.snap.id == x.snap.id);
-            (!twin || *who < x.snap.foe).then_some((*who, &x.snap))
+            let foe = self.together(*who)?;
+            (*who < foe).then_some((*who, &x.snap))
         })
     }
 

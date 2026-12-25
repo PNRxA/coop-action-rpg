@@ -8,6 +8,7 @@ use super::watch::{Board, News};
 use super::weights::Kind;
 use super::*;
 use crate::logic::loot::Rng;
+use crate::logic::math::V2;
 use crate::logic::stats::WeaponClass;
 use coop_protocol::DuelMsg;
 
@@ -22,6 +23,7 @@ const RING: DuelRing = DuelRing {
 const IN: Ground = Ground {
     at_place: true,
     inside: true,
+    far: false,
 };
 
 fn rules(hits: bool, best_of: u8) -> DuelRules {
@@ -316,6 +318,7 @@ fn places_countdown_ring_and_time() {
     let away = Ground {
         at_place: false,
         inside: true,
+        far: false,
     };
     // One dawdles: the countdown waits, but not for ever.
     for _ in 0..240 {
@@ -335,6 +338,7 @@ fn places_countdown_ring_and_time() {
     let out = Ground {
         at_place: false,
         inside: false,
+        far: false,
     };
     for i in 0..60 * 5 {
         g.step([if (60..80).contains(&i) { IN } else { out }, IN]);
@@ -373,11 +377,24 @@ fn whoever_gives_up_or_walks_out_loses_and_nobody_wins_twice() {
         g.play(30.0, 40);
         let e = g.ends();
         assert_ne!(e, [End::Won, End::Won]);
+        if e.iter().all(|e| matches!(e, End::Off(_))) {
+            continue; // (Before it began.)
+        }
         if !both {
             assert!(mirrored(e) || e == [End::Lost, End::Lost], "{e:?}");
         }
     }
     let mut d = Duel::new(1, B, rules(true, 1), RING, 1);
+    // Whoever leaves before anything began has lost nothing, and nobody wins by it.
+    assert_eq!(d.clone().they_left(), [Ev::Ended(End::Off(Why::Stale))]);
+    assert_eq!(d.clone().give_up(), [Ev::Ended(End::Off(Why::Stale))]);
+    let away = Ground { far: true, ..IN };
+    assert_eq!(d.clone().tick(DT, away), [Ev::Ended(End::Off(Why::Stale))]);
+    // (It began for them already, says their word.)
+    let mut o = Duel::new(1, A, rules(true, 1), RING, 1);
+    o.phase = Phase::Fight;
+    d.on_snap(&o.snap());
+    assert_eq!(d.clone().tick(DT, away), [Ev::Ended(End::Lost)], "far away");
     assert_eq!(d.they_left(), [Ev::Ended(End::Won)]);
     assert!(d.they_left().is_empty());
 }
@@ -494,10 +511,40 @@ fn asking() {
         b.came(B, PlayerId(9), 2, r, true, false),
         Came::No(No::Busy)
     );
+    // The same one again changes nothing, late or in a flood.
+    for id in 1..50 {
+        assert_eq!(b.came(B, A, id, r, true, false), Came::Nothing);
+        b.tick(0.1, 1.0);
+    }
+    assert_eq!(b.invited().unwrap().id, 1);
+    b.tick(1.5, 1.0);
+    assert_eq!(b.came(B, A, 1, r, true, false), Came::Nothing);
     assert!(!b.withdrawn(A, 7));
     assert!(b.withdrawn(A, 1));
+    b.tick(1.5, 1.0);
     assert_eq!(b.came(B, A, 3, r, false, false), Came::No(No::Off));
+    b.tick(1.5, 1.0);
     assert_eq!(b.came(B, A, 3, r, true, true), Came::No(No::Busy));
+
+    // After a no there is quiet for a minute, for them alone, and until we ask them ourselves.
+    let mut b = Asking::default();
+    b.refused(A);
+    assert_eq!(b.came(B, A, 4, r, true, false), Came::No(No::Again));
+    let mut c = b.clone();
+    assert!(matches!(
+        c.came(B, PlayerId(9), 5, r, true, false),
+        Came::Show { .. }
+    ));
+    for _ in 0..60 {
+        c = b.clone();
+        b.tick(1.0, 1.0);
+    }
+    assert_eq!(c.came(B, A, 6, r, true, false), Came::No(No::Again));
+    assert!(matches!(b.came(B, A, 6, r, true, false), Came::Show { .. }));
+    let mut b = Asking::default();
+    b.refused(A);
+    b.ask(7, A, r);
+    assert_eq!(b.came(B, A, 6, r, true, false), Came::Yes);
 
     // Both ask at once, whichever way round it is heard: the lower id's rules, one yes.
     let (mut a, mut b) = (Asking::default(), Asking::default());
@@ -505,17 +552,18 @@ fn asking() {
     b.ask(20, A, rules(true, 1));
     assert_eq!(a.came(A, B, 20, rules(true, 1), true, false), Came::Wait);
     assert_eq!(b.came(B, A, 10, r, true, false), Came::Yes);
-    assert_eq!(b.0.unwrap().rules, r);
+    assert_eq!(b.now.unwrap().rules, r);
     assert_eq!(a.answered(B, 20), None);
     assert_eq!(a.answered(B, 10).unwrap().rules, r);
-    assert_eq!(a.0, None);
+    assert_eq!(a.now, None);
 
     // Asking somebody else takes the first question back; an old one of ours gives way.
     let mut a = Asking::default();
     assert_eq!(a.ask(1, B, r), None);
     assert_eq!(a.ask(2, PlayerId(9), r), Some((B, 1)));
     assert_eq!(a.answered(B, 1), None, "too late");
-    assert_eq!(a.came(A, B, 5, r, true, false), Came::No(No::Busy));
+    let mut early = a.clone();
+    assert_eq!(early.came(A, B, 5, r, true, false), Came::No(No::Busy));
     a.tick(ask::ASK_SECS + 1.0, 1.0);
     assert_eq!(
         a.came(A, B, 5, r, true, false),
@@ -526,7 +574,7 @@ fn asking() {
     // Nobody answers.
     assert_eq!(a.tick(ask::ASK_SECS - 1.0, 1.0), None);
     assert_eq!(a.tick(2.0, 1.0).unwrap().id, 5);
-    assert_eq!(a.0, None);
+    assert_eq!(a.now, None);
     a.ask(6, B, r);
     assert_eq!(a.left(A), None);
     assert_eq!(a.left(B).unwrap().id, 6);
@@ -548,12 +596,27 @@ fn watchers_know_whoever_comes_late_too() {
     };
     let say = |b: &mut Board, who, s| b.on_msg(who, &DuelMsg::State(s));
     let mut b = Board::default();
+    assert_eq!(say(&mut b, A, snap(B, FIGHTING, &[0])), None);
+    assert!(!b.duels(A) && !b.duels(B), "one alone can say anything");
+    assert_eq!(b.all().count(), 0);
     assert_eq!(
-        say(&mut b, A, snap(B, FIGHTING, &[0])),
+        say(&mut b, B, snap(A, FIGHTING, &[300])),
         Some(News::Began(A, B))
     );
-    assert!(b.duels(A) && b.duels(B), "the other's word may be late");
-    assert_eq!(say(&mut b, B, snap(A, FIGHTING, &[300])), None);
+    assert!(b.duels(A) && b.duels(B));
+    // Foes leave them alone at the ring, not on a walk through the zone.
+    assert!(b.spared(A, V2::new(RING.x0 + 30.0, RING.y)));
+    assert!(b.spared(A, V2::new(RING.x1 + 30.0, RING.y)));
+    assert!(!b.spared(A, V2::new(RING.x1 + 100.0, RING.y)));
+    // A third one can neither join in nor break it off.
+    let c = PlayerId(1);
+    let mut hoax = b.clone();
+    say(&mut hoax, c, snap(A, FIGHTING, &[]));
+    assert!(!hoax.duels(c) && hoax.duels(A) && hoax.duels(B));
+    assert_eq!(hoax.on_msg(c, &DuelMsg::Off { id: 5, why: 0 }), None);
+    assert!(hoax.duels(A) && hoax.duels(B));
+    let off = b.clone().on_msg(B, &DuelMsg::Off { id: 5, why: 2 });
+    assert_eq!(off, Some(News::Off(A, B, Why::Harm)));
     assert_eq!(b.score_of(B), (1, 0));
     assert_eq!(b.score_of(A), (0, 1));
     assert_eq!(b.all().count(), 1);

@@ -229,11 +229,29 @@ impl KitSession {
     }
 
     pub(super) fn put_back(&mut self, n: KitNote) {
+        // What the world did to us meanwhile stays (a duel's blows bring no ailments).
+        let bad = |k: StatusKind| {
+            use StatusKind::{Burn, Chill, Poison, Stagger};
+            matches!(k, Burn | Chill | Poison | Stagger)
+        };
+        let real: Vec<_> = self
+            .status
+            .iter()
+            .filter(|s| bad(s.kind))
+            .copied()
+            .collect();
+        let burn_from = self.burn_from;
         self.duel_fresh();
         // (No chime for a kindle that was full before.)
         self.kindle_was_full = true;
         (self.kindle, self.cds, self.status) = (n.kindle, n.cds, n.status);
         (self.burn_from, self.dot_part) = (n.burn_from, n.dot_part);
+        for r in real {
+            if r.kind == StatusKind::Burn {
+                self.burn_from = burn_from;
+            }
+            self.status.apply_num(r.num, r.secs, r.power, false);
+        }
         (self.shield_t, self.cheat_cd, self.regen_acc) = (n.shield_t, n.cheat_cd, n.regen_acc);
     }
 
