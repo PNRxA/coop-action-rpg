@@ -598,6 +598,7 @@ fn interp_log(s: &mut Session, dt: f32) {
     thread_local! {
         static T: std::cell::Cell<f32> = const { std::cell::Cell::new(0.0) };
     }
+    s.local.watch.frame(&s.zone.zone_id, &s.enemies, dt);
     let t = T.with(|c| {
         let t = c.get() + dt;
         c.set(if t >= 5.0 { 0.0 } else { t });
@@ -606,6 +607,12 @@ fn interp_log(s: &mut Session, dt: f32) {
     if t < 5.0 {
         return;
     }
+    let silence = s.local.watch.silence(crate::nodes::now_secs());
+    godot_print!(
+        "[foes] in={} {} here, longest silence {silence:.2} s",
+        s.zone.zone_id,
+        s.enemies.len()
+    );
     let me = s.player.bind().feet();
     for (id, r) in s.remotes.iter_mut() {
         let m = std::mem::take(&mut r.bind_mut().motion);

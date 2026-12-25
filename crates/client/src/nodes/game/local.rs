@@ -11,8 +11,8 @@ use std::collections::BTreeMap;
 use std::sync::Arc;
 
 use coop_protocol::{
-    ClientMsg, EntityState, EventSnap, GameEvent, Hit, PlayerId, PlayerState, TrialSnap, Visitor,
-    state_flags,
+    ClientMsg, EntityId, EntityState, EventSnap, GameEvent, Hit, PlayerId, PlayerState, TrialSnap,
+    Visitor, state_flags,
 };
 use coop_sim::content::Content;
 use coop_sim::zone_sim::{Clock, From, Hooks, Kept, Out, Setup, ZoneSim};
@@ -20,10 +20,11 @@ use godot::prelude::*;
 
 use super::{Game, Session};
 use crate::logic::enemy_ai::defs::draw_elite_seed;
+use crate::logic::math::V2;
 use crate::logic::named::Power;
 use crate::logic::quests::quests;
 use crate::logic::world_events as we;
-use crate::nodes::enemy::Told;
+use crate::nodes::enemy::{EnemyNode, Told};
 use crate::nodes::prefs;
 
 /// How we visit the zone is looked at this often (s).
@@ -51,6 +52,56 @@ pub(super) struct Local {
     look_t: f32,
     /// What the zone says is being dealt with. (What that leads to waits its turn.)
     settling: bool,
+    pub(super) watch: Watch,
+}
+
+/// `--interp-log`: how evenly the zone's foes come to the screen.
+#[derive(Default)]
+pub(super) struct Watch {
+    /// The last word of any foe, and the longest we waited for one (s).
+    heard: Option<f64>,
+    gap: f64,
+    /// Where the living of `zone` stood a frame ago.
+    zone: String,
+    feet: BTreeMap<u32, V2>,
+}
+
+/// Nothing alive runs or is thrown this fast (px/s): it was set down somewhere else.
+const JUMP: f32 = 1500.0;
+
+impl Watch {
+    fn hears(&mut self, now: f64) {
+        self.gap = self.heard.map_or(0.0, |t| self.gap.max(now - t));
+        self.heard = Some(now);
+    }
+
+    /// A frame later. Every jump is logged.
+    pub(super) fn frame(&mut self, zone: &str, foes: &BTreeMap<EntityId, Gd<EnemyNode>>, dt: f32) {
+        if self.zone != zone {
+            *self = Self {
+                zone: zone.to_owned(),
+                ..Self::default()
+            };
+        }
+        let alive = foes.iter().filter(|(_, e)| e.bind().stands());
+        let feet: BTreeMap<u32, V2> = alive.map(|(id, e)| (id.0, e.bind().feet())).collect();
+        for (id, to) in &feet {
+            let Some(from) = self.feet.get(id) else {
+                continue;
+            };
+            let far = (*to - *from).length();
+            if far > JUMP * dt + 8.0 {
+                godot_print!("[foes] e={id} jumped {far:.0} px in {dt:.3} s");
+            }
+        }
+        self.feet = feet;
+    }
+
+    /// The longest silence since this was asked last (s).
+    pub(super) fn silence(&mut self, now: f64) -> f64 {
+        let still = self.heard.map_or(0.0, |t| now - t);
+        std::mem::take(&mut self.gap).max(still)
+    }
 }
 
 impl Local {
@@ -191,6 +242,7 @@ impl Game {
     ) {
         use crate::logic::audio::ev;
         let told = if s.online() { Told::Late } else { Told::Now };
+        s.local.watch.hears(now);
         for st in states {
             self.dev_adopt_enemy(s, st);
             self.rare_adopt(s, st);
