@@ -679,13 +679,13 @@ impl EnemyNode {
         self.brain.max_hp
     }
 
-    /// Unscaled max HP (kind x level x elite); callers apply player-count scaling.
     /// The zone's rules have changed under it: its harm and what its health is worked out from follow; the
     /// health it has stays until the next scaling.
     pub fn heed_rules(&mut self) {
         self.brain.rules = rules::current();
     }
 
+    /// Unscaled max HP (kind x level x elite); callers apply player-count scaling.
     pub fn base_max_hp(&self) -> i32 {
         self.brain.base_max_hp()
     }
