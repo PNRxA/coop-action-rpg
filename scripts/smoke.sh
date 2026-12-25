@@ -5394,13 +5394,15 @@ stage_duel() {
 
 stage_duel-styles() {
   start_server
-  local w flags words n seen=""
+  local w flags words n rounds
   # (Each against a blade: "how the other one fights|what the first one wields".)
   for w in "bow|accept,one,deflect|--weapon=bow" "wisplamp|accept,one,dodge|--weapon=wisplamp" "censer|accept,one|--weapon=censer" \
            "arts|accept,one|--weapon=hammer --learn-all --bar=cinder_bolt,rootquake,gyre_cut"; do
     n=${w%%|*}; words=${w#*|}; flags=${words#*|}; words=${words%%|*}
+    # (An ability needs the time to come round and hit.)
+    rounds=one; [ "$n" = arts ] && rounds=three
     # shellcheck disable=SC2086
-    duel_client "$D/$n-a.log" Alpha "st-$n" ask,light,one $flags
+    duel_client "$D/$n-a.log" Alpha "st-$n" ask,light,$rounds $flags
     local A=$!
     wait_log "$D/$n-a.log" "zone welcome: zone=hub" || fail "$n: Alpha did not get in"
     duel_client "$D/$n-b.log" Bravo "st-$n" "$words" --weapon=short_blade

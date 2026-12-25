@@ -894,11 +894,14 @@ impl Game {
         body.add_child(&holder);
         let mut gear = VBoxContainer::new_alloc();
         gear.add_theme_constant_override("separation", 1);
+        // (One row for both: a taller panel would lie over the feed.)
+        let mut vitals = HBoxContainer::new_alloc();
+        vitals.add_theme_constant_override("separation", 8);
         if let Some(st) = state {
             let mut hp = Label::new_alloc();
             hp.set_text(&format!("HP {}/{}", st.hp.max(0), st.max_hp));
             hp.set_theme_type_variation("DimLabel");
-            gear.add_child(&hp);
+            vitals.add_child(&hp);
         }
         let duels = profile.as_ref().and_then(|p| {
             let (fought, won) = (p.duels, p.duels_won);
@@ -908,8 +911,9 @@ impl Game {
             let mut l = Label::new_alloc();
             l.set_text(&text);
             l.set_theme_type_variation("DimLabel");
-            gear.add_child(&l);
+            vitals.add_child(&l);
         }
+        gear.add_child(&vitals);
         let zone = s.zone.zone().name.clone();
         let mut z = Label::new_alloc();
         z.set_text(&zone);

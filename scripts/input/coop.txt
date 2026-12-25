@@ -60,12 +60,10 @@ shot ping_wheel
 key 3
 up G
 wait 1
-log up on a player: the menu of two who face each other
+log up on a player: trade prompt
 shot trade_prompt
 key W
-waitfor Friendly duel
-focus
-wait 0.5
+wait 2
 key Escape
 wait 0.5
 log done
