@@ -679,7 +679,7 @@ async fn the_developer_tools_are_off_until_the_host_switches_them_on() {
     };
     let users = |all: &[ServerMsg]| {
         let of = |m: &ServerMsg| match m {
-            ServerMsg::DevUsed { name, .. } => Some(name.clone()),
+            ServerMsg::DevUsed { id, .. } => Some(*id),
             _ => None,
         };
         all.iter().filter_map(of).collect::<Vec<_>>()
@@ -722,9 +722,9 @@ async fn the_developer_tools_are_off_until_the_host_switches_them_on() {
         third.send(ClientMsg::DevUsed).await;
     }
     let heard = third.settled().await.0;
-    assert_eq!(users(&heard), ["P3"]);
+    assert_eq!(users(&heard), [third.id]);
     let heard = host.settled().await.0;
-    assert_eq!(users(&heard), ["P3"], "the host was named before");
+    assert_eq!(users(&heard), [third.id], "the host was named before");
     s.end().await;
 }
 

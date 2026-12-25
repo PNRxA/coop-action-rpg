@@ -180,3 +180,43 @@ async fn a_build_without_codes_says_so() {
     }
     std::fs::remove_file(&log).ok();
 }
+
+/// Whoever reads the log sees whether the developer tools are on, and what a test asked for.
+#[tokio::test]
+async fn the_log_says_who_may_use_the_developer_tools() {
+    let log = std::env::temp_dir().join(format!("coop-ops-dev-{}", std::process::id()));
+    for (args, env, said) in [
+        (&[][..], "false", 0),
+        (&["--allow-dev"], "false", 1),
+        (
+            &["--sim-flags", "--all-elite --enemies=shellgrub"],
+            "true",
+            1,
+        ),
+    ] {
+        let mut server = std::process::Command::new(env!("CARGO_BIN_EXE_coop-server"))
+            .args(["--bind", "127.0.0.1", "--port", "0", "--no-store"])
+            .args(args)
+            .stdout(std::fs::File::create(&log).unwrap())
+            .env("RUST_LOG", "info")
+            .env("LILYPAD_SERVER", "off")
+            .env("COOP_ALLOW_DEV", env)
+            .spawn()
+            .unwrap();
+        let mut text = String::new();
+        for _ in 0..200 {
+            tokio::time::sleep(Duration::from_millis(50)).await;
+            text = std::fs::read_to_string(&log).unwrap();
+            if text.contains("relay listening") {
+                break;
+            }
+        }
+        server.kill().unwrap();
+        server.wait().unwrap();
+        assert!(text.contains("relay listening"), "{text}");
+        assert_eq!(text.matches("--allow-dev").count(), said, "{text}");
+        let asked = args.contains(&"--sim-flags");
+        assert_eq!(text.contains("all_elite: true"), asked, "{text}");
+    }
+    std::fs::remove_file(&log).ok();
+}

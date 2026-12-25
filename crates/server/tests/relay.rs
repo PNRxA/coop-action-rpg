@@ -293,42 +293,44 @@ async fn the_reason_arrives_though_the_client_goes_on_talking() {
     }
 }
 
-/// A client one version behind (v14 joining a v15 relay) is told the server's version and the
+/// A client one or two versions behind is told the server's version and the
 /// socket closes at once: its connect screen can say "update your game", it never hangs.
 #[tokio::test]
 async fn an_older_client_is_told_and_disconnected_not_left_hanging() {
     let (addr, _shutdown) = start_server().await;
-    let (ws, _) = connect_async(format!("ws://{addr}")).await.unwrap();
-    let mut c = TestClient {
-        ws,
-        pending: Default::default(),
-    };
-    c.send(ClientMsg::Hello {
-        version: PROTOCOL_VERSION - 1,
-        name: "old".into(),
-        world: "w".into(),
-        appearance: Appearance::default(),
-        who: Default::default(),
-    })
-    .await;
-    assert_eq!(
-        c.recv().await,
-        ServerMsg::Rejected(RejectReason::VersionMismatch {
-            server: PROTOCOL_VERSION
+    for older in [1, 2] {
+        let (ws, _) = connect_async(format!("ws://{addr}")).await.unwrap();
+        let mut c = TestClient {
+            ws,
+            pending: Default::default(),
+        };
+        c.send(ClientMsg::Hello {
+            version: PROTOCOL_VERSION - older,
+            name: "old".into(),
+            world: "w".into(),
+            appearance: Appearance::default(),
+            who: Default::default(),
         })
-    );
-    // Then the relay closes the connection (a close frame or the end of the stream), soon.
-    let end = tokio::time::timeout(Duration::from_secs(3), async {
-        loop {
-            match c.ws.next().await {
-                None | Some(Err(_)) => return true,
-                Some(Ok(m)) if m.is_close() => return true,
-                Some(Ok(_)) => continue,
+        .await;
+        assert_eq!(
+            c.recv().await,
+            ServerMsg::Rejected(RejectReason::VersionMismatch {
+                server: PROTOCOL_VERSION
+            })
+        );
+        // Then the relay closes the connection (a close frame or the end of the stream), soon.
+        let end = tokio::time::timeout(Duration::from_secs(3), async {
+            loop {
+                match c.ws.next().await {
+                    None | Some(Err(_)) => return true,
+                    Some(Ok(m)) if m.is_close() => return true,
+                    Some(Ok(_)) => continue,
+                }
             }
-        }
-    })
-    .await;
-    assert_eq!(end, Ok(true), "the refused client was left hanging");
+        })
+        .await;
+        assert_eq!(end, Ok(true), "the refused client was left hanging");
+    }
 }
 
 #[tokio::test]

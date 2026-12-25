@@ -294,14 +294,25 @@ impl Client {
     }
 }
 
-fn foe(id: u32, hp: i32) -> EntityState {
-    EntityState {
-        id: EntityId(id),
-        hp,
-        max_hp: 9,
-        elite: u8::from(id == 2),
-        ..Default::default()
-    }
+/// A blow nothing ordinary survives.
+fn fatal(seq: u32, id: u32) -> ClientMsg {
+    ClientMsg::Event(GameEvent::Hit(Hit {
+        seq,
+        entity: EntityId(id),
+        damage: 1_000_000,
+        crit: false,
+        knockback: [0.0; 2],
+        hold_ms: 0,
+        shooter: None,
+        status: None,
+        limn: None,
+        strikes: false,
+    }))
+}
+
+fn life(z: &ZoneWelcome, id: u32) -> (i32, i32) {
+    let e = z.entities.iter().find(|e| e.id.0 == id).unwrap();
+    (e.hp, e.max_hp)
 }
 
 fn prop(id: &str, state: u8) -> ClientMsg {
@@ -333,21 +344,9 @@ async fn a_world_is_as_it_was_left_after_a_restart() {
     let mut a = Client::join(&s, 1).await;
     assert_eq!(a.welcome.store.state, StoreState::Kept);
     let z = a.enter("cave").await;
-    assert!(z.entities.is_empty() && z.seed != 0);
-    a.send(ClientMsg::EntityStates(vec![
-        foe(1, 4),
-        foe(2, 9),
-        foe(3, 0),
-    ]))
-    .await;
+    assert!(z.seed != 0);
     a.send(prop("cave/lever0", 1)).await;
     a.send(prop("cave/bossgate", 2)).await;
-    a.send(ClientMsg::ZoneMemo(ZoneMemo {
-        key: "rare".into(),
-        value: vec![7],
-        until_rest: true,
-    }))
-    .await;
     a.settled().await;
     let world = a.welcome.store;
     s.stop().await;
@@ -356,9 +355,7 @@ async fn a_world_is_as_it_was_left_after_a_restart() {
     let mut a = Client::join(&s, 2).await;
     assert_eq!(a.welcome.store, world);
     let back = a.enter("cave").await;
-    assert_eq!(back.entities, vec![foe(1, 4), foe(2, 9), foe(3, 0)]);
     assert_eq!(back.seed, z.seed);
-    assert_eq!(back.memos[0].value, [7]);
     // The arena nobody is in any more is open again.
     assert_eq!(
         back.props,
@@ -367,7 +364,7 @@ async fn a_world_is_as_it_was_left_after_a_restart() {
             ("cave/lever0".to_owned(), 1)
         ]
     );
-    // A rest while the zone is empty: its foes are back, for good; the lever stays pulled.
+    // (Its foes: `zones.rs`.) A rest while the zone is empty: it is another one; the lever stays pulled.
     a.enter("hub").await;
     a.send(ClientMsg::Event(GameEvent::WorldRested)).await;
     a.settled().await;
@@ -375,7 +372,6 @@ async fn a_world_is_as_it_was_left_after_a_restart() {
     let s = Server::start(Some(&dir.0)).await;
     let mut a = Client::join(&s, 1).await;
     let fresh = a.enter("cave").await;
-    assert!(fresh.entities.is_empty() && fresh.memos.is_empty());
     assert!(fresh.seed != z.seed && fresh.props.len() == 2);
     s.stop().await;
 }
@@ -386,8 +382,10 @@ async fn the_world_outlives_its_players_and_a_cut_of_the_power() {
     let copy = Dir::new("cut-copy");
     let s = Server::start(Some(&dir.0)).await;
     let mut a = Client::join(&s, 1).await;
-    a.enter("cave").await;
-    a.send(ClientMsg::EntityStates(vec![foe(1, 0)])).await;
+    assert!(life(&a.enter("rootwound").await, 1).0 > 0);
+    a.send(fatal(1, 1)).await;
+    // (Zones are written about a second later, also while somebody is in them.)
+    tokio::time::sleep(Duration::from_millis(2500)).await;
     a.send(put(5, 40, Place::Shared("chest".into()))).await;
     assert_eq!(a.answer(5).await, StoreAnswer::Done);
     // The disk as it is this very moment: what a crash would leave.
@@ -409,6 +407,7 @@ async fn the_world_outlives_its_players_and_a_cut_of_the_power() {
         })
         .await;
     assert_eq!(held[0].goods.coins, 40, "answered means on the disk");
+    assert_eq!(life(&b.enter("rootwound").await, 1).0, 0);
     s2.stop().await;
 
     // Everybody leaves; somebody comes back later.
@@ -416,9 +415,8 @@ async fn the_world_outlives_its_players_and_a_cut_of_the_power() {
     drop(a);
     tokio::time::sleep(Duration::from_millis(2500)).await;
     let mut b = Client::join(&s, 2).await;
-    let z = b.enter("cave").await;
-    assert_eq!(z.entities, vec![foe(1, 0)], "the dead stay dead");
-    assert!(z.empty_secs >= 1.0);
+    let z = b.enter("rootwound").await;
+    assert_eq!(life(&z, 1).0, 0, "the dead stay dead");
     let page = b.page().await;
     let names: Vec<_> = page
         .players
@@ -926,11 +924,15 @@ async fn the_founder_makes_the_world_darker() {
     let mut a = Client::join(&s, 1).await;
     let mut b = Client::join(&s, 2).await;
     assert_eq!(a.welcome.dusk, 0);
-    a.enter("cave").await;
-    a.send(ClientMsg::EntityStates(vec![foe(1, 0), foe(2, 9)]))
-        .await;
-    a.enter("hall").await;
-    a.send(ClientMsg::EntityStates(vec![foe(1, 7)])).await;
+    let (left, stays) = ("mossgate_walk", "rootwound");
+    let was = [
+        life(&a.enter(left).await, 1).1,
+        life(&a.enter(stays).await, 1).1,
+    ];
+    a.enter(left).await;
+    a.send(fatal(1, 1)).await;
+    a.enter(stays).await;
+    a.send(fatal(2, 1)).await;
     let news = |m: ServerMsg| match m {
         ServerMsg::Dusk { step, .. } => Some(Ok(step)),
         ServerMsg::DuskRefused(why) => Some(Err(why)),
@@ -953,8 +955,11 @@ async fn the_founder_makes_the_world_darker() {
     a.send(ClientMsg::SetDusk { step: 2 }).await;
     assert_eq!(a.until(news).await, Ok(2));
     assert_eq!(b.until(news).await, Ok(2));
-    assert!(b.enter("cave").await.entities.is_empty());
-    assert!(b.enter("hall").await.entities.is_empty());
+    // Every foe stands again, and is stronger: where nobody was, and where somebody is.
+    for (zone, was) in [left, stays].into_iter().zip(was) {
+        let (hp, max) = life(&b.enter(zone).await, 1);
+        assert!(hp == max && max > was, "{zone}: {hp}/{max}, {was} before");
+    }
     s.stop().await;
     let s = Server::start(Some(&dir.0)).await;
     for dares in [0, 1] {
@@ -1048,7 +1053,7 @@ async fn without_a_store_it_is_the_plain_relay() {
     assert_eq!(a.welcome.proof, None);
     a.send(put(5, 1, Place::Shared("chest".into()))).await;
     a.enter("cave").await;
-    a.send(ClientMsg::EntityStates(vec![foe(1, 0)])).await;
+    a.send(prop("cave/lever0", 1)).await;
     a.send(ClientMsg::AskWorld).await;
     let page = a
         .until(|m| match m {
@@ -1061,7 +1066,7 @@ async fn without_a_store_it_is_the_plain_relay() {
     drop(a);
     tokio::time::sleep(Duration::from_millis(200)).await;
     let mut b = Client::join(&s, 2).await;
-    assert!(b.enter("cave").await.entities.is_empty());
+    assert!(b.enter("cave").await.props.is_empty());
     s.stop().await;
 }
 

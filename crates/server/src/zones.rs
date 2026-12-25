@@ -428,6 +428,9 @@ impl Run {
             live::only_relay(&pool.worlds, &self.live, self.turn_of);
             return None;
         };
+        if self.way == Way::AsItIs && origin == Origin::Going {
+            sim.resume_shots(&stands.shots);
+        }
         for p in people {
             sim.enters(p.id, p.visitor);
             if let Some(st) = &p.state {
