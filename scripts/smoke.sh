@@ -432,9 +432,15 @@ kills_consistent() {
          END { exit bad }'
 }
 wid() { grep -o "welcome: id=[0-9]*" "$1" | head -1 | cut -d= -f2; }
+# The server simulates the zones: what a stage wants of their foes and events ($SIM: the game's own
+# flags) is told to it, with the pins of `gd`, and what happens in them is in its log ("zone" lines).
 start_server() { # [server flags...]; again after stopping the first: the same worlds
   [ -n "$SERVER_BIN" ] || fail "no coop-server binary (build it or set SMOKE_SERVER)"
-  "$SERVER_BIN" --bind 127.0.0.1 --port "$PORT" --data "$D/worlds" "$@" >>"$D/server.log" 2>&1 &
+  local sim="${SIM:-}"
+  case "$sim" in *--world-event=*) ;; *) sim+=" --world-event=vigil@hub:100000:60" ;; esac
+  case "$sim" in *--rare=*) ;; *) sim+=" --rare=off" ;; esac
+  case "$sim" in *--elite-seed=*) ;; *) sim+=" --elite-seed=${SMOKE_ELITE_SEED:-0}" ;; esac
+  RUST_LOG="${RUST_LOG:-info,zone=debug}" "$SERVER_BIN" --bind 127.0.0.1 --port "$PORT" --data "$D/worlds" --sim-flags="$sim" "$@" >>"$D/server.log" 2>&1 &
   SERVER_PID=$!
   for _ in $(seq 50); do
     (exec 3<>"/dev/tcp/127.0.0.1/$PORT") 2>/dev/null && break
@@ -772,7 +778,7 @@ stage_bounty-board() {
     [ "$(board_of "$D/$n.log" | cut -d'|' -f2-)" = "$rest" ] || fail "$n: other notices than the new character"
   done
   # Online, in one world on one day: each sees their own hunt.
-  start_server
+  start_server --allow-dev
   gd -- --connect="$URL" --world=board21 --name=Alpha "${C[@]}" --profile=bb-a --console="waitfor welcome; unlock map; goto 584 368" >"$D/a.log" 2>&1 &
   local A=$!
   gd -- --connect="$URL" --world=board21 --name=Bravo "${C[@]}" --profile=bb-b \
@@ -995,7 +1001,7 @@ stage_ally-late() {
 }
 
 stage_talk-quit() {
-  start_server
+  start_server --allow-dev
   # Alpha never gets to the end of the talk (nine players don't come), and Bravo goes on to the next
   # zone when told to.
   gd --quit-after 200000 -- --connect="$URL" --world=talk --name=Alpha --bot --route= --invulnerable --zone=hub --quest-talk=wick@1 --wait-for-party=9 --profile=talk-a >"$D/a.log" 2>&1 &
@@ -1126,7 +1132,7 @@ stage_cosmetics-crowd() {
 }
 
 stage_combat() {
-  start_server
+  SIM="--respawn=6" start_server
   # Alpha is invulnerable so it is always up to revive Bravo (rootwound's stonehorn knocks
   # bots into the thorn pit); hits on players are covered by Bravo and the kind stages.
   # After 14 s Bravo walks to Alpha and goes down beside it (24 s at the latest): the
@@ -1178,7 +1184,7 @@ stage_combat() {
 }
 
 stage_revive-far() {
-  start_server
+  SIM="--respawn=12" start_server --allow-dev
   local C=(--connect="$URL" --world=far --invulnerable) L="$D/pat.log" W
   # Alpha holds Interact beside the place where Pat goes down first; the second time Pat is out of reach.
   printf 'wait 1\ndown E\n' >"$D/hold.txt"
@@ -1339,7 +1345,7 @@ stage_ranged-gate() {
 }
 
 stage_ranged-coop() {
-  start_server
+  SIM="--respawn=6" start_server
   gd --quit-after 200000 -- --connect="$URL" --world=ranged --zone=rootwound --name=Blade --bot --stay --fight --hit-mul=9 --invulnerable --respawn=6 --profile=ranged-a >"$D/ra.log" 2>&1 &
   local A=$!
   wait_log "$D/ra.log" "zone welcome: zone=rootwound" || fail "the blade did not get in"
@@ -1459,7 +1465,7 @@ stage_magic-gate() {
 }
 
 stage_magic-coop() {
-  start_server
+  SIM="--respawn=6" start_server
   gd --quit-after 200000 -- --connect="$URL" --world=magic --zone=rootwound --name=Blade --bot --stay --fight --hit-mul=2 --invulnerable --respawn=6 --profile=magic-a >"$D/ma.log" 2>&1 &
   local A=$!
   wait_log "$D/ma.log" "zone welcome: zone=rootwound" || fail "the blade did not get in"
@@ -1514,7 +1520,7 @@ stage_magic-coop() {
 }
 
 stage_authority-quits() {
-  start_server
+  SIM="--respawn=12" start_server
   # Rootwound is a level-5 mixed group: level-1 test bots hit harder (--hit-mul) and, where only
   # the authority hand-over is under test, take no damage.
   gd --quit-after 200000 -- --connect="$URL" --world=mig --zone=rootwound --name=Alpha --bot --stay --fight --hit-mul=9 --invulnerable --respawn=12 --profile=mig-a >"$D/ma.log" 2>&1 &
@@ -1548,7 +1554,7 @@ stage_authority-quits() {
 }
 
 stage_authority-hops() {
-  start_server
+  SIM="--respawn=12" start_server
   # Alpha's clock runs from when all three are there; it stays in the hub.
   gd --quit-after 200000 -- --connect="$URL" --world=hop --zone=rootwound --name=Alpha --bot --stay --fight --hit-mul=9 --invulnerable --wait-for-party=3 --zone-hop-after=8 --respawn=12 --profile=hop-a >"$D/ha.log" 2>&1 &
   local A=$!
@@ -1581,7 +1587,7 @@ stage_authority-hops() {
 }
 
 stage_hit-handover() {
-  start_server
+  SIM="--respawn=6" start_server
   # Alpha (authority) stops resolving Bravo's hits 5 s after Bravo came and leaves 0.6 s after the
   # first: those hits are in flight (sent, never acknowledged). Bravo, always next to Alpha,
   # inherits the zone and must apply each held hit exactly once.
@@ -1624,7 +1630,7 @@ stage_hit-handover() {
 }
 
 stage_skills-coop() {
-  start_server
+  SIM="--respawn=8" start_server
   # Alpha is trained to combat level 9; both fight in mossgate_walk. Bravo must see Alpha's
   # combat level, and kill XP must land in each player's own weapon skill.
   gd --quit-after 200000 -- --connect="$URL" --world=skills --zone=mossgate_walk --name=Alpha --bot --stay --fight --hit-mul=6 --invulnerable --respawn=8 --skill-xp=thornblade:6000,barkhide:6000,emberlore:6000 --profile=skills-a >"$D/ska.log" 2>&1 &
@@ -1724,7 +1730,7 @@ stage_elite-session() {
 
   # Online: every player has another number, but the zone has one seed, the server's, and
   # one set of elites. (Keeper stays in town, so the world is never empty.)
-  start_server
+  start_server --allow-dev
   local C=(--connect="$URL" --world=elites --invulnerable) want seed P=() l
   join() { # name log number zone flags...
     gd -- "${C[@]}" --name="$1" --elite-seed="$3" --zone="$4" --profile="es-$1" "${@:5}" >"$D/$2.log" 2>&1 &
@@ -1919,7 +1925,7 @@ stage_mini-solo() {
 
 # Alpha and Bravo wake it, Charlie comes in the middle, Alpha (the authority) goes: the others end it.
 stage_mini-coop() {
-  start_server
+  SIM="--mini=tollbar --respawn=8" start_server
   local C=(--connect="$URL" --world=mini --zone=mossgate_walk --mini=tollbar --bot --stay --fight --hit-mul=1.5 --invulnerable)
   gd --quit-after 90000 -- "${C[@]}" --name=Alpha --wait-for-party=2 --profile=mini-a >"$D/a.log" 2>&1 &
   local A=$!
@@ -2050,7 +2056,7 @@ stage_dusk-coop() {
 }
 
 stage_foe-falls() {
-  start_server
+  start_server --allow-dev
   # Rootwound Terrace: floor y=368, the shaft down to the Prism Chimney x=1152..1200, its gate open.
   # A charge ends after 368 px in a skid of up to 57: from these places one of them ends at the rim.
   local C=(--connect="$URL" --world=falls --zone=rootwound --stay --invulnerable --profile) RUN="open; goto 860 368" x
@@ -2093,7 +2099,7 @@ stage_foe-physics() {
 }
 
 stage_named-coop() {
-  start_server
+  SIM="--respawn=6" start_server
   # They never leave the zone and Bravo is always next to Alpha: who isn't, is what failed.
   local TWO=("$D/a.log=Alpha" "$D/b.log=Bravo")
   local C=(--connect="$URL" --world=named --zone=rootwound --bot --stay --fight --respawn=6)
@@ -2148,7 +2154,7 @@ PY
 
 stage_mini-kept() {
   local C=(--world=minikept --zone=rootwound --bot --invulnerable) A E HP
-  start_server
+  SIM="--rare=mosswink --mini=tangle" start_server --allow-dev
   gd --quit-after 40000 -- --connect="$URL" "${C[@]}" --rare=mosswink --pilot=competent --pilot-level=5 --pilot-mini --pilot-mini-near --name=Alpha --profile=mk-a >"$D/a1.log" 2>&1 &
   A=$!
   wait_log "$D/a1.log" "\[rare\] mosswink stands in at e=" 300 || fail "no rare foe was rolled"
@@ -2158,7 +2164,7 @@ stage_mini-kept() {
   kill -KILL "$SERVER_PID"; wait "$SERVER_PID" 2>/dev/null
   stop_client "$A"
   grep -q "\[mini\] beat" "$D/a1.log" && fail "it fell before the server did"
-  start_server
+  SIM="--rare=mosswink --mini=tangle" start_server --allow-dev
   gd --quit-after 900 -- --connect="$URL" "${C[@]}" --route= --name=Bravo --profile=mk-b >"$D/b1.log" 2>&1
   grep -q "\[zone\] memory: " "$D/b1.log" || fail "no zone memory after the restart"
   grep -q "\[rare\] e=$E is a mosswink (seen)" "$D/b1.log" || fail "the rare foe at e=$E is gone"
@@ -2171,7 +2177,7 @@ stage_mini-kept() {
   sleep 3
   kill -KILL "$SERVER_PID"; wait "$SERVER_PID" 2>/dev/null
   stop_client "$A"
-  start_server
+  SIM="--rare=mosswink --mini=tangle" start_server --allow-dev
   gd --quit-after 900 -- --connect="$URL" "${C[@]}" --route= --name=Alpha --profile=mk-a >"$D/a3.log" 2>&1
   ! grep -q "e920:[1-9][0-9]*/" "$D/a3.log" || fail "the beaten mini-boss came back with the restart"
   ! grep -q "\[mini\] beat" "$D/a3.log" || fail "paid twice"
@@ -2185,7 +2191,7 @@ rare_kinds_at() { # log -> every spawner that changed kind, with its last kind
 }
 
 stage_rare-coop() {
-  start_server
+  SIM="--rare=mosswink" start_server --allow-dev
   local C=(--connect="$URL" --world=rare --zone=rootwound --rare=mosswink --bot --route= --invulnerable)
   gd --quit-after 90000 -- "${C[@]}" --name=Alpha --profile=rare-a >"$D/a.log" 2>&1 &
   local A=$!
@@ -2631,7 +2637,7 @@ stage_deeds-old-save() {
 }
 
 stage_deeds-coop() {
-  start_server
+  start_server --allow-dev
   local ALL=(--connect="$URL" --world=deeds) UD="$XDG_DATA_HOME/godot/app_userdata/coop-action-rpg" F="$ROOT/crates/client/tests/fixtures/saves/0907971"
   # Ada comes with an old save, which is news to nobody.
   mkdir -p "$UD/characters_deedc-a"
@@ -2780,7 +2786,7 @@ stage_challenges-rollover() {
 }
 
 stage_challenges-coop() {
-  start_server
+  SIM="--enemies=shellgrub --respawn=6" start_server --allow-dev
   # Ada fights; Bea stands by, out of harm's way, and hits nothing.
   # (The authority, Bea, brings the fallen back.)
   local ALL=(--connect="$URL" --world=chal --zone=rootwound --bot --invulnerable --enemies=shellgrub --respawn=6 --challenge-day=20812
@@ -2882,7 +2888,7 @@ stage_challenges-mouse() {
   [ "$(grep -c "\[ui\] station closed: \(Challenges\|Bounty Board\)" "$L")" -eq 2 ] || fail "Close did not close both screens"
   # Online: a friend fells foes all the while. (Not the same one within 5 s: two reports of a death
   # that close are taken for one.)
-  start_server
+  SIM="--enemies=shellgrub --respawn=5.5" start_server --allow-dev
   local ALL=(--connect="$URL" --world=chm --zone=rootwound --invulnerable --enemies=shellgrub --challenge-day=20812 --challenge-set=kind/shellgrub:400,air:5)
   gd -- "${ALL[@]}" --name=Bea --bot --stay --fight --hit-mul=30 --respawn=5.5 --profile=chm-b >"$D/b.log" 2>&1 &
   local B=$!
@@ -2907,20 +2913,20 @@ stage_challenges-kept() {
   local C=(--world=chk --bot --invulnerable --name=Ada --enemies=shellgrub --hit-mul=9 --challenge-day=20812
     --challenge-set=kind/shellgrub:400,reach/rootwound,visit:3 --profile=chk) n
   # (Foes as ever: down until somebody rests.)
-  start_server
+  SIM="--enemies=shellgrub" start_server --allow-dev
   gd -- --connect="$URL" "${C[@]}" --zone=rootwound --fight --console="waitfor welcome; wait 14; quit" >"$D/1.log" 2>&1
   n=$(grep -oE "step daily 20812/0 kind/shellgrub [0-9]+" "$D/1.log" | tail -1 | grep -oE "[0-9]+$")
   [ "${n:-0}" -ge 1 ] || fail "nothing was felled"
   sleep 2
   kill -KILL "$SERVER_PID"; wait "$SERVER_PID" 2>/dev/null
-  start_server
+  SIM="--enemies=shellgrub" start_server --allow-dev
   # Back where one was: the dead lie there. Then the server dies again, and this time one is there:
   # one plays on alone and joins again.
   gd -- --connect="$URL" "${C[@]}" --zone=rootwound --route= --console="waitfor welcome; wait 7; echo ask; wait 12; reconnect; waitfor welcome; wait 7; quit" >"$D/2.log" 2>&1 &
   local A=$!
   wait_log "$D/2.log" "\[dev\] ask" 300 || fail "the second visit never got going"
   kill -KILL "$SERVER_PID"; wait "$SERVER_PID" 2>/dev/null
-  start_server
+  SIM="--enemies=shellgrub" start_server --allow-dev
   wait "$A"
   [ "$(still_down "$D/2.log")" -ge 1 ] || fail "nobody lies there any more"
   [ "$(grep -c "\[net\] zone welcome" "$D/2.log")" -eq 2 ] || fail "not joined again"
@@ -2934,7 +2940,7 @@ stage_challenges-kept() {
   grep -q "\[challenge\] step daily 20812/0 kind/shellgrub $((n + 1))/400" "$D/3.log" || fail "progress did not go on from $n"
   # Once more after the server's end: nothing is paid or counted again.
   kill -KILL "$SERVER_PID"; wait "$SERVER_PID" 2>/dev/null
-  start_server
+  SIM="--enemies=shellgrub" start_server --allow-dev
   gd -- --connect="$URL" "${C[@]}" --zone=rootwound --route= --console="waitfor welcome; wait 7; quit" >"$D/4.log" 2>&1
   grep -q "\[challenge\] session: day 20812 glints 10 owed 0 " "$D/4.log" || fail "the purse did not last"
   ! grep "\[challenge\] \(step\|rolled\|done\|paid\)" "$D/4.log" || fail "counted or paid again"
@@ -3293,7 +3299,7 @@ stage_assist() {
 }
 
 stage_assist-coop() {
-  start_server
+  SIM="--enemies=stonehorn --respawn=6" start_server
   # Ann has every assist on and simulates the zone; Bob, who has none, comes in later.
   access_settings asc-a '{"damage_taken":50,"hazards":0,"timing":300,"windups":150,"aim_assist":"strong"}'
   local C=(--connect="$URL" --world=asc --zone=rootwound --bot --stay --fight --enemies=stonehorn --respawn=6 --hit-mul=4 --assist-log)
@@ -4733,7 +4739,7 @@ stage_version-mismatch() {
 }
 
 stage_memory() {
-  start_server
+  start_server --allow-dev
   # Bravo waits in the hub (keeping the world alive). Alpha clears part of rootwound and leaves
   # the world; rootwound is now empty. Bravo walks in: it simulates the zone from Alpha's last
   # snapshot (the dead stay dead), then rests: the fallen come back.
@@ -5025,7 +5031,7 @@ stage_stuck() {
 }
 
 stage_stuck-coop() {
-  start_server
+  start_server --allow-dev
   local L="$D/a.log" C=(--connect="$URL" --world=stuckc)
   gd --quit-after 9000 -- "${C[@]}" --zone=rootwound --name=Bravo --bot --route= --invulnerable --profile=stuck-b >"$D/b.log" 2>&1 &
   local B=$!
@@ -5047,7 +5053,7 @@ stage_stuck-coop() {
 }
 
 stage_rest-coop() {
-  start_server
+  start_server --allow-dev
   # Slag Galleries, 1664 px wide. Alpha (the authority) clears it and stands at its east end,
   # Bravo at the west end; Bravo rests. Foes in the middle return at once, those near either of
   # them don't; when Alpha has left, Bravo's side still waits for Bravo to look away.
@@ -5161,7 +5167,7 @@ stage_dev-debug() {
 }
 
 stage_dev-net() {
-  start_server
+  SIM="--respawn=6" start_server --allow-dev
   local A="$D/ada.log" B="$D/bea.log" EV=--world-event=vigil@hub:100000:60 p i
   gd -- --connect="$URL" --world=dev --zone=rootwound --name=Ada --bot --stay --fight --hit-mul=9 --invulnerable --respawn=6 "$EV" --profile=dev-a >"$A" 2>&1 &
   local PA=$!
@@ -5268,7 +5274,7 @@ stage_weapon-gift() {
   gift_saved "$XDG_DATA_HOME" "characters_gift-old/*" 113 102 || fail "the old character's weapon is not saved"
   for L in keys again skip magic old; do no_errors "$D/$L.log" || fail "errors in $L"; done
   # Two friends at Wick's: Ann takes hers, Bea's is still there afterwards.
-  start_server
+  start_server --allow-dev
   local C=(--connect="$URL" --world=gift --zone=hub --quest-at=22,24 --quest-done=first_light) A B
   gd --quit-after 60000 -- "${C[@]}" --name=Bea --profile=gift-b >"$D/bea.log" 2>&1 &
   B=$!
@@ -5394,7 +5400,7 @@ stage_quest-ff() {
 }
 
 stage_quest-coop() {
-  start_server
+  SIM="--enemies=shellgrub --respawn=10" start_server
   local QC=(--connect="$URL" --world=quests --zone=rootwound --enemies=shellgrub --respawn=10 --invulnerable --quest-start=grub_cull,jorys_pack)
   # Under load a fixed run length left Ann too few kills (scale-2 shellgrubs at hit-mul 3): hit
   # harder, and run until both conditions are seen (or the stage times out), not a frame count.
@@ -5758,7 +5764,7 @@ stage_duel-authority() {
 }
 
 stage_duel-input() {
-  start_server
+  start_server --allow-dev
   # (Between the still and the camp-fire: nothing else there wants Up.)
   local L="$D/keys.log" A B AT=("--console=waitfor welcome; goto 1000 400")
   gd --quit-after 30000 -- --connect="$URL" --world=di --zone=hub --name=Pat "${AT[@]}" --speech-log --input-script="$ROOT/scripts/input/duel_keys.txt" --profile=di-a >"$L" 2>&1 &
@@ -5823,7 +5829,7 @@ ev_ok() { # log kind: the event reached its goal, the player was paid, no errors
 rewards() { grep -c "\[event\] reward coins=" "$@" 2>/dev/null | awk -F: '{s+=$NF} END {print s+0}'; }
 
 stage_world-event() {
-  start_server
+  SIM="--world-event=vigil@mossgate_walk:130:120" start_server
   # A vigil in Mossgate Walk every 130 s, lasting 120. Alpha is there first, Bravo and Charlie
   # join mid-event. Charlie is killed mid-event and restarts (resumes its contribution, paid
   # once); Bravo restarts after being paid (not paid again). Waits on log events, not time.
@@ -5910,7 +5916,7 @@ stage_world-event-left() {
   # then the relay's). It is on Rootwound's floor (y 368) again, and at once.
   local n k HOP="god; waitfor event 600; wait 3; tp hub; wait 2; tp rootwound; wait 1; echo done" L EV
   EV="--world-event=hunt@rootwound:$(event_period 300 5):300"
-  start_server
+  start_server --allow-dev
   gd -- --solo --zone=rootwound --bot --route= "$EV" --profile=el-a --console="$HOP" >"$D/solo.log" 2>&1 &
   local A=$!
   gd -- --connect="$URL" --world=left --zone=rootwound --bot --route= "$EV" --profile=el-b --name=Ada --console="waitfor welcome; $HOP" >"$D/online.log" 2>&1 &
@@ -5983,7 +5989,7 @@ stage_world-event-hunt() {
 }
 
 stage_world-event-rush() {
-  start_server
+  SIM="--world-event=rush@ivy_cistern:120:110" start_server
   # Glowfall in Ivy Cistern: Alpha and Bravo gather from their own (replenished, rich) node
   # copies; Bravo's items reach the authority as points; Charlie joins late.
   local EV=--world-event=rush@ivy_cistern:120:110
@@ -6101,7 +6107,7 @@ stage_net-interest() {
 }
 
 stage_coop-eight() {
-  start_server
+  SIM="--respawn=12" start_server
   local pids=() i
   local C=(--connect="$URL" --world=eight --zone=rootwound --bot --fight --hit-mul=9 --invulnerable --respawn=12 --perf-log)
   for i in 1 2 3 4 5 6 7 8; do
@@ -7061,7 +7067,7 @@ dev_client() { # name log flags... -> DEV_PID
   DEV_PID=$!
 }
 stage_dev-coop() {
-  start_server
+  start_server --allow-dev
   # Alpha is alone first: game speed is allowed, until somebody comes.
   dev_client Alpha "$D/a.log" --console="waitfor welcome; pause; timescale 2"
   local A=$DEV_PID
@@ -7282,7 +7288,7 @@ DEV
 }
 
 stage_dev-character-coop() {
-  start_server
+  start_server --allow-dev
   local C=(--connect="$URL" --world=devc --zone=hub)
   gd --quit-after 20000 -- "${C[@]}" --name=Watcher --profile=dcw >"$D/w.log" 2>&1 &
   local W=$!
@@ -7425,7 +7431,7 @@ comp_client() { # name log flags... -> COMP_PID
 }
 
 stage_companion-coop() {
-  start_server
+  start_server --allow-dev
   local a0="wickling name='Pip' colour=1 wears=bow bond=7" b0="potlid_crab name='Tub' colour=2 wears=bell bond=8"
   local a1="wickling name='Moss' colour=2 wears=bow bond=7" i l
   # Alpha changes its companion's look once both are known to be there, then pets and calls it now and then.
@@ -7462,7 +7468,7 @@ stage_companion-coop() {
 }
 
 stage_companion-fetch() {
-  start_server
+  start_server --allow-dev
   # Both stand on the same spot of the hub's east floor. Everyone's coins lie 90 px off on both
   # sides, on the same spots as the other's; one drop each lies 200 px away, too far even for the companion.
   local l i got

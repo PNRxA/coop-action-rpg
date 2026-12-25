@@ -57,6 +57,7 @@ fn host(folder: &Path) -> Hosted {
         key: Some(ADA),
         seats: 4,
         keeper: Default::default(),
+        flags: Vec::new(),
     })
     .unwrap()
 }

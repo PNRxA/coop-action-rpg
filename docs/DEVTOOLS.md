@@ -314,18 +314,18 @@ character gets up, a trial's lantern is set down.
 
 | Command | What it does | Co-op |
 | --- | --- | --- |
-| `spawn <enemy> [n] [normal\|elite] [here\|cursor] [x] [y]` | Spawns enemies next to you, or at the mouse cursor. At the zone's level; at most 200 at once. They drop loot and give XP to everyone here but stay down once beaten (a spawned boss doesn't count as beating the real one). x y: an exact position. | the zone's authority runs it (sent there if that isn't you) |
-| `kill [all\|near]` | Kills the zone's enemies, or those near you. Your own hits, big enough: loot, XP and quests count as for any kill. If a friend runs the zone's enemies, burrowed ones may get away. (also `killall`) | local: only you |
-| `respawn` | Wakes the zone's fallen enemies, its boss too. At once, in sight or not. In play only a rest brings regular enemies back: `rest` does what a shrine does. | the zone's authority runs it (sent there if that isn't you) |
+| `spawn <enemy> [n] [normal\|elite] [here\|cursor] [x] [y]` | Spawns enemies next to you, or at the mouse cursor. At the zone's level; at most 200 at once. They drop loot and give XP to everyone here but stay down once beaten (a spawned boss doesn't count as beating the real one). x y: an exact position. | for everybody in the zone |
+| `kill [all\|near]` | Kills the zone's enemies, or those near you. Hits of yours, big enough: loot, XP and quests count as for any kill. (also `killall`) | for everybody in the zone |
+| `respawn` | Wakes the zone's fallen enemies, its boss too. At once, in sight or not. In play only a rest brings regular enemies back: `rest` does what a shrine does. | for everybody in the zone |
 | `rest` | Rests as at a shrine: heals you, the world's fallen enemies return. Regular enemies stay down until someone rests. Where other players are, those in anyone's sight wait until nobody can see them. | local: only you |
-| `rare [kind]` | A rare foe stands in for the zone's foe nearest to you. One of the biome's, or the one named; any other rare foe here is an ordinary one again. | the zone's authority runs it (sent there if that isn't you) |
-| `freeze [on\|off]` | Enemies stand still, or move again. Boss timers stop too; shots already in the air fly on, and touching an enemy still hurts. Ends when you change zones. | the zone's authority runs it (sent there if that isn't you) |
-| `put <id> <x> <y>` | Sets an enemy down anywhere, over a drop too. Its feet go exactly there, in rock or out of the zone if you say so; its home stays where it was. `spawn` says an enemy's number. | the zone's authority runs it (sent there if that isn't you) |
-| `phase <n>` | Skips the zone's boss to a phase (1 starts the fight over) | the zone's authority runs it (sent there if that isn't you) |
-| `event <event> <start\|advance\|end> [zone] [at]` | Starts, advances or ends a world event. start: here, or in the zone named (you travel there), instead of the schedule until it is over; it pays like a real one. advance: a quarter of the goal, credited to everyone here. end: time is up. (at: the start second friends' clients are told.) | every client in the zone runs it |
-| `trialtime <seconds>` | Sets the running trial's clock | the zone's authority runs it (sent there if that isn't you) |
+| `rare [kind]` | A rare foe stands in for the zone's foe nearest to you. One of the biome's, or the one named; any other rare foe here is an ordinary one again. | for everybody in the zone |
+| `freeze [on\|off]` | Enemies stand still, or move again. Boss timers stop too; shots already in the air fly on, and touching an enemy still hurts. Ends when you change zones. | for everybody in the zone |
+| `put <id> <x> <y>` | Sets an enemy down anywhere, over a drop too. Its feet go exactly there, in rock or out of the zone if you say so; its home stays where it was. `spawn` says an enemy's number. | for everybody in the zone |
+| `phase <n>` | Skips the zone's boss to a phase (1 starts the fight over) | for everybody in the zone |
+| `event <event> <start\|advance\|end> [zone] [at]` | Starts, advances or ends a world event. start: here, or in the zone named (you travel there), instead of the schedule until it is over; it pays like a real one. advance: a quarter of the goal, credited to you. end: time is up. (at: the second it starts, which is its number.) | for everybody in the zone |
+| `trialtime <seconds>` | Sets the running trial's clock | for everybody in the zone |
 | `week [week]` | Plays another week: the featured trial, the Sounding's rooms. A week number, +1, -1, or now for the real one. Without one, says which it is. Only for you, until the game ends; records made meanwhile count for that week. | local: only you |
-| `open` | Pulls every lever and opens every gate of the zone. For everyone here, as if you had done it. Not a boss arena's gate or a trial's locks. | local: only you |
+| `open` | Pulls every lever and opens every gate of the zone. For everyone here, as if you had done it. Not a boss arena's gate or a trial's locks. | for everybody in the zone |
 | `timescale [speed]` | Game speed: 0.05 to 4 (1 = normal). Without a number: back to normal. Online it only holds while you are alone in the zone. What runs on the real clock (vents, gusts, world events) keeps its pace. | only while nobody else is in your zone |
 | `pause [on\|off]` | Stops the game, or lets it run on (solo only) | only while nobody else is in your zone |
 | `step [frames]` | Runs a paused game for some frames (solo only) | only while nobody else is in your zone |
@@ -350,7 +350,7 @@ character gets up, a trial's lantern is set down.
 | `atmosphere [off\|reduced\|full\|setting\|reload]` | Mist, shade and lamps: the level for this run, or their file read anew. reload: `data/atmosphere.json` as it is on disk, for tuning while playing. setting: what the settings say again. | local: only you |
 | `freecam [on\|off]` | Flies the camera with the move keys; your character stands still. Page Up / Page Down zoom, Dash flies faster. The world keeps running. Ends with a zone change. | local: only you |
 | `shot [name]` | Saves a picture of the window, without the menu and the console. Into the folder screenshots of the game's user folder; prints the full path. | local: only you |
-| `where` | Prints zone, position, tile, authority and build | local: only you |
+| `where` | Prints zone, position, tile, who runs the zone and build | local: only you |
 | `log [n]` | Lists the engine's last warnings and errors, and where the full log is | local: only you |
 
 ### Save
@@ -371,7 +371,7 @@ character gets up, a trial's lantern is set down.
 | `reconnect` | Drops the connection as if it broke and joins the same world again | local: only you |
 | `bots <n> [fight\|pilot\|monkey\|wander]` | Sets how many local bots play along in your zone (0: none). Each is another copy of the game without a window. fight: attacks and casts; pilot: plays like a person; monkey: random keys; wander: runs about. They need a server: solo, this prints how to start one. | local: only you |
 | `serve [port]` | Starts a server on this computer and joins it, if the server program is there | local: only you |
-| `online [do] [arg]` | Your world online for friends: how it stands, who is in, and what the hosting window can do. status; code: another one; remove NAME, ban NAME (and another code); close and open: for new guests; seats N; dev on\|off: whether the guests' developer commands count; retry; stop. It never prints the code. | local: only you |
+| `online [do] [arg]` | Your world online for friends: how it stands, who is in, and what the hosting window can do. status; code: another one; remove NAME, ban NAME (and another code); close and open: for new guests; seats N; dev off\|host\|everyone: who may use the developer tools; retry; stop. It never prints the code. | local: only you |
 
 ### Console
 

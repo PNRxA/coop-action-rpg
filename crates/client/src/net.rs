@@ -1078,7 +1078,7 @@ mod tests {
         let b = NetClient::connect(url, hello("B"));
         let wb = welcome(&b);
         assert_eq!(wb.players.len(), 1);
-        assert_eq!(wb.authority, wa.your_id);
+        assert_eq!(wb.authority, PlayerId::ZONE);
 
         wait_for(
             &a,
@@ -1096,13 +1096,6 @@ mod tests {
 
         drop(a);
         wait_for(&b, |m| *m == ServerMsg::PlayerLeft { id: wa.your_id });
-        let m = wait_for(&b, |m| matches!(m, ServerMsg::AuthorityChanged { .. }));
-        assert_eq!(
-            m,
-            ServerMsg::AuthorityChanged {
-                authority: PlayerId(wb.your_id.0)
-            }
-        );
     }
 
     /// A server that says `frames`, one after another, to whoever comes.
