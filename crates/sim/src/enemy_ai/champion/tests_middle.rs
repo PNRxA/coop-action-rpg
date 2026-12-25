@@ -153,7 +153,7 @@ fn shots(ev: &[(f32, BrainEvent)], key: &str) -> Vec<(f32, V2, V2, f32)> {
 }
 
 #[test]
-fn puppets_see_what_the_authority_does() {
+fn puppets_see_what_the_zone_does() {
     for (key, home) in [
         ("grist", FLOOR),
         ("slagwife", FLOOR),

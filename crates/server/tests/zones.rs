@@ -218,14 +218,12 @@ impl Player {
             }
         };
         match &m {
-            ServerMsg::EntityStates { from, states } => {
-                assert_eq!(*from, PlayerId::ZONE);
+            ServerMsg::EntityStates { states } => {
                 self.snapshots += 1;
                 self.foes.extend(states.iter().map(|e| (e.id.0, *e)));
             }
             ServerMsg::Event { from, event } => self.heard.push((*from, event.clone())),
             ServerMsg::ZoneWelcome(z) => {
-                assert_eq!(z.authority, PlayerId::ZONE);
                 self.foes = z.entities.iter().map(|e| (e.id.0, *e)).collect();
                 self.heard.clear();
             }
@@ -419,7 +417,7 @@ async fn a_fight_goes_on_whoever_quits_or_vanishes() {
         while Instant::now() < end {
             match last.recv().await {
                 ServerMsg::PlayerLeft { .. } => left = true,
-                ServerMsg::EntityStates { states, .. } if states.iter().any(|e| e.id.0 == id) => {
+                ServerMsg::EntityStates { states } if states.iter().any(|e| e.id.0 == id) => {
                     pause = pause.max(at_once.elapsed());
                     at_once = Instant::now();
                     let now = last.foes[&id];
@@ -525,7 +523,7 @@ async fn a_welcome_has_everything_for_the_first_frame() {
     let s = Server::start(None, "").await;
     let (mut a, z) = Player::at(&s, "A", ARENA, at).await;
     assert_eq!((z.scale, z.shots.len(), z.stale), (1, 0, false));
-    assert!(z.trial.is_none() && z.event.is_none() && z.memos.is_empty());
+    assert!(z.trial.is_none() && z.event.is_none());
     assert_eq!(z.entities.iter().filter(|e| e.hp > 0).count(), 1);
     let (mut b, z) = Player::at(&s, "B", ARENA, at).await;
     assert_eq!((z.scale, z.players.len()), (2, 1));

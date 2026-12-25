@@ -103,13 +103,9 @@ pub(crate) fn meant_for(ev: &GameEvent) -> For {
         | PlayerRespawned
         | PlayerRevived { .. }
         | WorldRested => For::Both,
-        HitEntity { .. }
-        | EntityHit { .. }
-        | EntityHitStatus { .. }
-        | HitResolved { .. }
+        HitResolved { .. }
         | EntityDied { .. }
         | EnemyScale { .. }
-        | EnemyAttack { .. }
         | EnemyTelegraph { .. }
         | EnemyCue { .. }
         | ProjectileFired { .. }

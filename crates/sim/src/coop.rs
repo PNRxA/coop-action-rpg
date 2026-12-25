@@ -49,7 +49,7 @@ pub struct KillBook {
 }
 
 impl KillBook {
-    /// Authority: number for a new kill of `entity`.
+    /// The zone: number for a new kill of `entity`.
     pub fn next(&mut self, entity: EntityId) -> u32 {
         let n = self.last.get(&entity).copied().unwrap_or(0) + 1;
         self.last.insert(entity, n);
@@ -89,7 +89,7 @@ pub fn weapon_from_id(id: u8) -> Option<WeaponClass> {
 }
 
 /// Every this many enemy snapshots (15 Hz) one is complete; the others carry only living
-/// enemies (protocol v13: the relay merges snapshots by id). Dead enemies change nothing
+/// enemies (protocol v13; snapshots are merged by id). Dead enemies change nothing
 /// puppets need between deaths (they count respawns down from the death they saw), and
 /// dormant event / boss minions are the bulk of many zones' rosters.
 pub const FULL_EVERY: u32 = 15;

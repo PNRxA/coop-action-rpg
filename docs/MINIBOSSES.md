@@ -58,7 +58,7 @@ The rules are in `crates/sim/src/minis.rs` (where and when they stand) and `logi
 - **State**: whether a mini-boss lives, and which foe a rare one stands in for, is nothing but the zone's snapshot (`EntityState::kind`, `hp`, `ai`).
   The only dice are `minis::rare_seed(elite seed, zone, rests)`; the elite seed is the zone's own (`Game::enc_zone_elite_seed`): online the server's (`ZoneWelcome::seed`), alone drawn from
   `--elite-seed` / `--seed` / the clock. A world the server keeps ([WORLD_STORE.md](WORLD_STORE.md)) has it all from the zone's record, after a restart too. The rests are those the session has heard of. A rest gives a fallen foe its new kind while it still lies there. In a zone picked up from memory with nobody in it a mini-boss sleeps at home, whole, and
-  a rare foe is calm (`minis::starts_over`); handed over in the middle of a fight, the fight goes on.
+  a rare foe is calm (`minis::starts_over`); in a zone that goes on after a lost connection, the fight goes on.
 - **For other code**: `QuestEvent::MiniBeaten { key, first }` and `QuestEvent::RareFound { kind }` are pushed to `s.quests` for everyone who is paid,
   next to the usual `Kill` (`elite: true, boss: false`).
   The mini-bosses are the named foes of the challenges (`NAMED` in `logic/challenges/mod.rs`, `Deed::Named`); rare foes are not, for one can look for them all week.

@@ -258,7 +258,7 @@ impl Hooks for Draught {
 // The Eavesdropper
 // ---------------------------------------------------------------------------------------------
 
-/// `spot`: where it heard the last sound; `meter` 1: it cups its ears. Authority only: `mini.a` the
+/// `spot`: where it heard the last sound; `meter` 1: it cups its ears. Only in the zone: `mini.a` the
 /// seconds of silence, `mini.b` the side a blow came from, `mini.spots` where everyone stood a tick
 /// ago, `mini.due` the sounds of the last half second (and how old they are).
 struct Listen;

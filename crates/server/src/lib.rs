@@ -1009,7 +1009,7 @@ async fn handle_connection(
                 }
             };
             let load = match &msg {
-                ClientMsg::State(_) | ClientMsg::EntityStates(_) => Load::State,
+                ClientMsg::State(_) => Load::State,
                 ClientMsg::SetZone { .. } => Load::Zone,
                 _ => Load::Event,
             };

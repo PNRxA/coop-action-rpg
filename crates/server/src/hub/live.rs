@@ -130,13 +130,10 @@ fn welcome(world: &World, zone: &str, id: PlayerId) -> Option<Bytes> {
     let z = world.zones.get(zone)?;
     frame(&ServerMsg::ZoneWelcome(ZoneWelcome {
         zone: zone.to_owned(),
-        authority: PlayerId::ZONE,
         players: world.others_in_zone(zone, id),
         entities: z.entities.clone(),
         props: z.props.iter().map(|(k, v)| (k.clone(), *v)).collect(),
-        empty_secs: 0.0,
         seed: z.seed,
-        memos: Vec::new(),
         scale: z.scale.max(1),
         shots: z.shots.clone(),
         trial: z.trial.clone(),
@@ -175,7 +172,6 @@ impl World {
         stored: &[EntityState],
         all: &mut Option<Bytes>,
     ) {
-        let from = PlayerId::ZONE;
         let viewer = m.info.state.map(|s| s.pos);
         let near = if crate::plain_relay() {
             None
@@ -186,12 +182,12 @@ impl World {
             None => {
                 if all.is_none() {
                     let states = states.to_vec();
-                    *all = frame(&ServerMsg::EntityStates { from, states });
+                    *all = frame(&ServerMsg::EntityStates { states });
                 }
                 all.clone()
             }
             Some(near) if near.is_empty() => None,
-            Some(states) => frame(&ServerMsg::EntityStates { from, states }),
+            Some(states) => frame(&ServerMsg::EntityStates { states }),
         };
         if let Some(b) = b {
             m.outbox.set_entity_states(b);
@@ -262,9 +258,8 @@ pub(crate) fn hand_out(worlds: &Worlds, live: &Arc<Live>, turn_of: u64, news: Ne
             if !risen.is_empty() && !crate::plain_relay() {
                 let viewer = m.info.state.map(|s| s.pos);
                 let states = interest::out_of_range(&risen, viewer);
-                let from = PlayerId::ZONE;
                 if !states.is_empty()
-                    && let Some(b) = frame(&ServerMsg::EntityStates { from, states })
+                    && let Some(b) = frame(&ServerMsg::EntityStates { states })
                 {
                     m.outbox.push_reliable(b);
                 }

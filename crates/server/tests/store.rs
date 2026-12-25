@@ -118,9 +118,7 @@ impl Client {
             welcome: Welcome {
                 your_id: PlayerId(0),
                 world: String::new(),
-                authority: PlayerId(0),
                 players: vec![],
-                entities: vec![],
                 server_time: 0,
                 store: Default::default(),
                 who: PublicId::NONE,

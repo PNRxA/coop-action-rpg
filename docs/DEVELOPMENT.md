@@ -23,7 +23,7 @@ godot --headless --path godot --import     # just import
 #     Join a world by code
 godot --path godot                         # just play
 
-# 3b. Run a relay server (defaults 0.0.0.0:7777; env COOP_BIND / COOP_PORT also work)
+# 3b. Run a server (defaults 0.0.0.0:7777; env COOP_BIND / COOP_PORT also work)
 cargo run -p coop-server -- --port 7777    # just server
 ```
 
@@ -226,7 +226,7 @@ binary with a real Lilypad server on 127.0.0.1. (`lilypad-tests` adds only that 
 be optional.) Afterwards `target/debug/coop-server` is the one with the feature, until the next `cargo build`.
 
 `scripts/smoke.sh` is a runner of named, independent end-to-end stages (headless Godot
-clients, against a real relay server where a stage needs one):
+clients, against a real server where a stage needs one):
 
 ```sh
 scripts/smoke.sh --list                 # every stage, its group(s), timeout and what it covers
@@ -239,7 +239,7 @@ scripts/smoke.sh --exported=dist/.../coop-action-rpg.x86_64 export   # a package
 ```
 
 Each stage runs in its own process group with its own user-data directory (`XDG_*`), log
-directory and relay server/port, so stages run in parallel (`-j`, default 3) and never share
+directory and server/port, so stages run in parallel (`-j`, default 3) and never share
 state with each other or with other runs on the machine; cleanup only signals the script's
 own process groups. A stage that overruns its timeout is stopped; a failing stage prints the
 reason and the tail of its logs. `--shard=I/N` splits a suite over runners (CI nightly);
@@ -442,7 +442,7 @@ that platform's library first (Windows: `coop_client.dll`; macOS: a universal
 `levels/*.zone`) are in the presets' include filter. Logs go to `dist/logs/`. The text files
 shipped next to the game are `scripts/dist-readme.txt` and `THIRD_PARTY.txt`.
 
-The relay server Docker image: `just docker`, or `docker compose up -d` ([HOSTING.md](HOSTING.md)).
+The server's Docker image: `just docker`, or `docker compose up -d` ([HOSTING.md](HOSTING.md)).
 
 ## Licences of others
 

@@ -3,8 +3,8 @@
 //! Everything that crosses the network lives here: ids, the message enums for both directions,
 //! the character appearance / equipment / stat types, and a compact binary codec (postcard).
 //!
-//! The server is a relay: it understands just enough of these messages to route them
-//! (world membership, snapshots, authority), and never validates gameplay.
+//! The server simulates the zones (docs/SIMULATION.md) and passes on what is between players; of
+//! that it understands just enough to route it.
 
 pub mod appearance;
 pub mod codec;
@@ -35,7 +35,6 @@ pub use secure::{Binding, HostKey, HostProof, HostPublic, Transcript};
 pub use store::{
     Delivery, Goods, Held, Identity, KnownPlayer, Place, PlayerKey, PlayerPublic, Proof, PublicId,
     StoreAnswer, StoreInfo, StoreOp, StoreRefusal, StoreReq, StoreState, WorldPage, WorldPassword,
-    ZoneMemo,
 };
 
 /// Bumped whenever the wire format changes incompatibly. The server rejects mismatched clients.
@@ -87,7 +86,9 @@ pub use store::{
 /// else the sender's zone), `PlayerProfile::{duels, duels_won}`.
 /// v31: zones are simulated by the server (docs/SIMULATION.md): `GameEvent::{Hit, Lure, Visits}` for the
 /// zone alone, `PlayerId::ZONE`, `PlayerState::flags`, `EntityState::aggro`; `HitResolved` with `seq` 0
-/// is harm over time.
+/// is harm over time. Gone, with the players' games that ran the zones: `GameEvent::{HitEntity, EntityHit,
+/// EntityHitStatus, EnemyAttack}`, `ClientMsg::{EntityStates, ZoneMemo}`, `ServerMsg::{AuthorityChanged, ZoneMemo}`,
+/// `ZoneWelcome::{authority, empty_secs, memos}`, `Welcome::{authority, entities}`, the sender of `EntityStates`.
 pub const PROTOCOL_VERSION: u16 = 31;
 
 /// Default TCP port the relay server listens on.

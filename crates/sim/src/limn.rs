@@ -31,8 +31,9 @@ pub fn limn_def() -> &'static LimnDef {
 /// `GameEvent::FocusLit::how` of a light that a blow struck out.
 pub const STRUCK: u8 = 5;
 
-/// Flags in the status byte of a hit (`EntityHitStatus::status`): it limns the foe / it strikes
-/// its light out. The low bits are the status it carries itself, [`NO_STATUS`] for none.
+/// Flags in the status byte of a [`HitStatus`] inside the game, before it becomes a `Hit`: it limns the
+/// foe / it strikes its light out (nobody sets that one: `Hit::strikes` says it). The low bits are the
+/// status it carries itself, [`NO_STATUS`] for none.
 pub const LIMNS: u8 = 0x80;
 pub const STRIKES: u8 = 0x40;
 pub const NO_STATUS: u8 = 0x3f;

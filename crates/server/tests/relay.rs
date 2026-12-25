@@ -51,7 +51,8 @@ impl TestClient {
         loop {
             let m = self.recv_any().await;
             let zones = PlayerId::ZONE;
-            if !matches!(m, ServerMsg::Event { from, .. } | ServerMsg::EntityStates { from, .. } if from == zones)
+            if !matches!(m, ServerMsg::EntityStates { .. })
+                && !matches!(m, ServerMsg::Event { from, .. } if from == zones)
             {
                 return m;
             }
@@ -121,7 +122,6 @@ async fn drop_in_relay() {
     // A creates the world.
     let (mut a, wa) = TestClient::join(&addr, "Alice", "Test World").await;
     assert_eq!(wa.world, "test-world");
-    assert_eq!(wa.authority, PlayerId::ZONE);
     assert!(wa.players.is_empty());
 
     // A reports a state before anyone else is there.
@@ -212,8 +212,6 @@ async fn drop_in_relay() {
         seed: 1,
         kind: 1,
     };
-    b.send(ClientMsg::EntityStates(vec![EntityState::default()]))
-        .await;
     b.send(ClientMsg::Event(dead)).await;
     b.send(ClientMsg::Event(ping(1))).await;
     match d
@@ -403,7 +401,6 @@ async fn zones_in_one_world() {
     let (mut a, wa) = TestClient::join(&addr, "A", "realm").await;
     let za = set_zone(&mut a, "Hub").await;
     assert_eq!(za.zone, "hub", "zone ids are normalised");
-    assert_eq!(za.authority, PlayerId::ZONE);
     assert!(za.players.is_empty());
 
     let (mut b, wb) = TestClient::join(&addr, "B", "realm").await;

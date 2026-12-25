@@ -62,7 +62,7 @@ Without `just`: `cargo build -p coop-client`, then `godot --path godot`; the ser
 ```
 crates/protocol/  shared wire protocol: messages, ids, item and stat types, codec
 crates/sim/       what a zone is and does, engine-free: levels, foes, shots, trials, world events
-crates/server/    tokio WebSocket relay (worlds, zones, authority hand-over)
+crates/server/    tokio WebSocket server (worlds, the zones that run, storage)
 crates/client/    the GDExtension: engine-free logic/, net.rs, thin Godot nodes/
 godot/            the Godot project: scenes, assets, data/*.json, levels/*.zone
 docs/             design and reference documentation
@@ -95,7 +95,7 @@ deploy/           Caddyfile for TLS; Dockerfile and docker-compose.yml are at th
 - [WORLD_STORE.md](docs/WORLD_STORE.md): what the server keeps of a world, and how nothing gets lost.
 - [DEVTOOLS.md](docs/DEVTOOLS.md): the dev menu (F1) and console (~): travel anywhere, spawn, set levels, snapshots; every command.
 - [DEVELOPMENT.md](docs/DEVELOPMENT.md): building, launch flags, tests, CI and packaging.
-- [ARCHITECTURE.md](docs/ARCHITECTURE.md): networking, authority model and client structure.
+- [ARCHITECTURE.md](docs/ARCHITECTURE.md): networking, who decides what, and client structure.
 - [LEVELS.md](docs/LEVELS.md): zone file format, world graph, props and adding a zone.
 - [ASSETS.md](docs/ASSETS.md): art and audio specification.
 - [COSMETICS.md](docs/COSMETICS.md): the dressing room, looks and how they are earned, the appearance format.
