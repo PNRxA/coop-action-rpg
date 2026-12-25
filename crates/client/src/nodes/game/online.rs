@@ -862,7 +862,11 @@ impl Game {
     pub(super) fn online_allow_dev(&mut self, on: bool) {
         if let Some(h) = &mut self.online.hosting {
             h.dev = on;
-            h.hosted.control().allow_dev(on);
+            h.hosted.control().set_dev_tools(if on {
+                coop_server::DevTools::Everyone
+            } else {
+                coop_server::DevTools::HostOnly
+            });
         }
     }
 

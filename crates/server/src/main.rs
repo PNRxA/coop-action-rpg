@@ -7,11 +7,11 @@ use std::path::PathBuf;
 use clap::Parser;
 use coop_server::store::core::Known;
 use coop_server::store::{Config, Store};
-use coop_server::{Control, Entrance, Limits, Serving, serve_entrances};
+use coop_server::{Control, DevTools, Entrance, Hooks, Limits, Serving, serve_entrances};
 use tracing::{info, warn};
 use tracing_subscriber::EnvFilter;
 
-/// WebSocket relay server for coop-action-rpg.
+/// Server for coop-action-rpg: runs the worlds and passes on what players do.
 ///
 /// Players connect with `ws://HOST:PORT` (or `wss://HOST` through a TLS reverse proxy).
 /// `GET /health` on the same port answers `200 ok` for health checks.
@@ -92,6 +92,20 @@ struct Args {
     #[cfg(feature = "lilypad")]
     #[arg(long, env = "LILYPAD_IDENTITY", value_name = "FILE")]
     lilypad_identity: Option<std::ffi::OsString>,
+    /// Let everybody in every world use the developer tools (spawn enemies, items, god mode...). Without
+    /// this nobody can.
+    #[arg(long, env = "COOP_ALLOW_DEV")]
+    allow_dev: bool,
+    /// For tests only: options of the simulation, as the game's own flags (`"--enemies=slime --all-elite"`).
+    #[arg(
+        long,
+        env = "COOP_SIM_FLAGS",
+        value_name = "FLAGS",
+        default_value = "",
+        hide_default_value = true,
+        allow_hyphen_values = true
+    )]
+    sim_flags: String,
     /// Test hook: answer the handshake as a relay of this network version.
     #[arg(long, hide = true)]
     test_protocol_version: Option<u16>,
@@ -165,8 +179,9 @@ async fn main() -> anyhow::Result<()> {
         entrances,
         limits,
         store,
-        only: None,
-        control: Control::default(),
+        control: dev_tools(args.allow_dev),
+        hooks: sim_flags(&args.sim_flags),
+        ..Default::default()
     };
     let serve = serve_entrances(serving, shutdown_signal());
     #[cfg(feature = "lilypad")]
@@ -174,6 +189,23 @@ async fn main() -> anyhow::Result<()> {
         return online.during(serve).await;
     }
     serve.await
+}
+
+fn dev_tools(allowed: bool) -> Control {
+    let control = Control::default();
+    if allowed {
+        warn!("--allow-dev: everybody may use the developer tools in every world here");
+        control.set_dev_tools(DevTools::Everyone);
+    }
+    control
+}
+
+fn sim_flags(flags: &str) -> Hooks {
+    let hooks = Hooks::parse(flags.split_whitespace());
+    if !flags.trim().is_empty() {
+        warn!("--sim-flags, for tests only: {hooks:?}");
+    }
+    hooks
 }
 
 /// The Lilypad server asked for, if any.

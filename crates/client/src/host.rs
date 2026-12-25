@@ -273,6 +273,7 @@ fn run(
                 host: plan.host,
             }),
             control,
+            ..Default::default()
         };
         tell.send(Ok((ready, world))).ok();
         let stop = async {

@@ -45,7 +45,20 @@ impl TestClient {
             .unwrap();
     }
 
+    /// The next message that isn't a zone's own word: this file is about what players say to each other
+    /// (`zones.rs` is about the rest).
     async fn recv(&mut self) -> ServerMsg {
+        loop {
+            let m = self.recv_any().await;
+            let zones = PlayerId::ZONE;
+            if !matches!(m, ServerMsg::Event { from, .. } | ServerMsg::EntityStates { from, .. } if from == zones)
+            {
+                return m;
+            }
+        }
+    }
+
+    async fn recv_any(&mut self) -> ServerMsg {
         if let Some(m) = self.pending.pop_front() {
             return m;
         }
@@ -102,36 +115,26 @@ fn state_at(x: f32) -> PlayerState {
 }
 
 #[tokio::test]
-async fn drop_in_relay_and_authority_migration() {
+async fn drop_in_relay() {
     let (addr, _shutdown) = start_server().await;
 
-    // A creates the world and becomes authority.
+    // A creates the world.
     let (mut a, wa) = TestClient::join(&addr, "Alice", "Test World").await;
     assert_eq!(wa.world, "test-world");
-    assert_eq!(wa.authority, wa.your_id);
+    assert_eq!(wa.authority, PlayerId::ZONE);
     assert!(wa.players.is_empty());
 
-    // A reports a state and some entities before anyone else is there.
+    // A reports a state before anyone else is there.
     a.send(ClientMsg::State(state_at(5.0))).await;
-    a.send(ClientMsg::EntityStates(vec![EntityState {
-        id: EntityId(1),
-        kind: 0,
-        hp: 9,
-        ..Default::default()
-    }]))
-    .await;
     // Give the server a moment to process before B joins (ordering across connections).
     tokio::time::sleep(Duration::from_millis(100)).await;
 
-    // B drops in: snapshot contains A with A's last state, and the entity snapshot.
+    // B drops in: the welcome has A with A's last state.
     let (mut b, wb) = TestClient::join(&addr, "Bob", "test-world").await;
-    assert_eq!(wb.authority, wa.your_id);
     assert_eq!(wb.players.len(), 1);
     assert_eq!(wb.players[0].id, wa.your_id);
     assert_eq!(wb.players[0].name, "Alice");
     assert_eq!(wb.players[0].state, Some(state_at(5.0)));
-    assert_eq!(wb.entities.len(), 1);
-    assert_eq!(wb.entities[0].hp, 9);
 
     // A is told about B (after its own party roster from joining).
     match a
@@ -145,7 +148,6 @@ async fn drop_in_relay_and_authority_migration() {
     // C joins a *different* world and must not see A/B traffic.
     let (mut c_other, wc_other) = TestClient::join(&addr, "Cleo", "elsewhere").await;
     assert!(wc_other.players.is_empty());
-    assert_eq!(wc_other.authority, wc_other.your_id);
     // Its party roster lists only itself.
     match c_other
         .recv_until(|m| matches!(m, ServerMsg::Party { .. }))
@@ -202,55 +204,33 @@ async fn drop_in_relay_and_authority_migration() {
         }
     }
 
-    // Non-authority entity states are not relayed; authority's are.
+    // What only a zone itself may say goes to nobody, whoever says it.
+    let dead = GameEvent::EntityDied {
+        entity: EntityId(1),
+        pos: [0.0; 2],
+        xp: 1000,
+        seed: 1,
+        kind: 1,
+    };
     b.send(ClientMsg::EntityStates(vec![EntityState::default()]))
         .await;
-    a.send(ClientMsg::EntityStates(vec![EntityState {
-        id: EntityId(7),
-        ..Default::default()
-    }]))
-    .await;
+    b.send(ClientMsg::Event(dead)).await;
+    b.send(ClientMsg::Event(ping(1))).await;
     match d
-        .recv_until(|m| matches!(m, ServerMsg::EntityStates { .. }))
+        .recv_until(|m| matches!(m, ServerMsg::Event { .. } | ServerMsg::EntityStates { .. }))
         .await
     {
-        ServerMsg::EntityStates { from, states } => {
-            assert_eq!(from, wa.your_id);
-            assert_eq!(states[0].id, EntityId(7));
-        }
-        _ => unreachable!(),
+        ServerMsg::Event { event, .. } => assert_eq!(event, ping(1)),
+        other => panic!("{other:?}"),
     }
 
-    // A (authority) drops: B and D get PlayerLeft, then authority migrates to B (oldest).
+    // A drops: B and D hear that they left, and nothing else changes.
     drop(a);
     for client in [&mut b, &mut d] {
         let left = client
             .recv_until(|m| matches!(m, ServerMsg::PlayerLeft { .. }))
             .await;
         assert_eq!(left, ServerMsg::PlayerLeft { id: wa.your_id });
-        let auth = client
-            .recv_until(|m| matches!(m, ServerMsg::AuthorityChanged { .. }))
-            .await;
-        assert_eq!(
-            auth,
-            ServerMsg::AuthorityChanged {
-                authority: wb.your_id
-            }
-        );
-    }
-
-    // New authority's entity states are now relayed.
-    b.send(ClientMsg::EntityStates(vec![EntityState {
-        id: EntityId(8),
-        ..Default::default()
-    }]))
-    .await;
-    match d
-        .recv_until(|m| matches!(m, ServerMsg::EntityStates { .. }))
-        .await
-    {
-        ServerMsg::EntityStates { from, .. } => assert_eq!(from, wb.your_id),
-        _ => unreachable!(),
     }
 
     // The other world saw none of this (only its own traffic, which is nothing).
@@ -379,157 +359,6 @@ async fn appearance_changes_are_broadcast_and_in_snapshots() {
     assert_eq!(b_info.appearance, look);
 }
 
-/// Shared-combat traffic (protocol v2): hits reach every client (the authority applies them),
-/// the authority's verdicts reach everyone, and — what lossless migration relies on — a leaving
-/// authority's last verdicts are delivered before `PlayerLeft`/`AuthorityChanged`.
-#[tokio::test]
-async fn combat_events_and_migration_ordering() {
-    let (addr, _shutdown) = start_server().await;
-    let (mut a, wa) = TestClient::join(&addr, "A", "arena").await;
-    let (mut b, wb) = TestClient::join(&addr, "B", "arena").await;
-    let (mut c, wc) = TestClient::join(&addr, "C", "arena").await;
-    assert_eq!(wc.authority, wa.your_id);
-    a.recv_until(|m| matches!(m, ServerMsg::PlayerJoined(p) if p.id == wc.your_id))
-        .await;
-    b.recv_until(|m| matches!(m, ServerMsg::PlayerJoined(p) if p.id == wc.your_id))
-        .await;
-
-    // C swings and hits entity 2: both A (authority) and B see it, from C.
-    c.send(ClientMsg::Event(GameEvent::AttackStarted {
-        dir: [1, 0],
-        weapon: 2,
-    }))
-    .await;
-    let hit = GameEvent::EntityHit {
-        seq: 1,
-        entity: EntityId(2),
-        damage: 7,
-        crit: false,
-        knockback: [150.0, -90.0],
-    };
-    c.send(ClientMsg::Event(hit.clone())).await;
-    for client in [&mut a, &mut b] {
-        let m = client
-            .recv_until(|m| {
-                matches!(
-                    m,
-                    ServerMsg::Event {
-                        event: GameEvent::EntityHit { .. },
-                        ..
-                    }
-                )
-            })
-            .await;
-        assert_eq!(
-            m,
-            ServerMsg::Event {
-                from: wc.your_id,
-                event: hit.clone()
-            }
-        );
-    }
-
-    // The authority resolves it, announces scaling, then leaves immediately.
-    let resolved = GameEvent::HitResolved {
-        attacker: wc.your_id,
-        seq: 1,
-        entity: EntityId(2),
-        applied: true,
-        damage: 7,
-        crit: false,
-        knockback: [150.0, -90.0],
-        hp: 0,
-        max_hp: 53,
-        killed: true,
-        kill_no: 1,
-    };
-    a.send(ClientMsg::Event(GameEvent::EnemyScale { players: 3 }))
-        .await;
-    a.send(ClientMsg::Event(resolved.clone())).await;
-    a.send(ClientMsg::Leave).await;
-
-    for client in [&mut b, &mut c] {
-        // Order: scale, verdict, PlayerLeft, AuthorityChanged (to B, the oldest remaining).
-        let m = client
-            .recv_until(|m| {
-                matches!(
-                    m,
-                    ServerMsg::Event {
-                        event: GameEvent::EnemyScale { .. },
-                        ..
-                    }
-                )
-            })
-            .await;
-        assert_eq!(
-            m,
-            ServerMsg::Event {
-                from: wa.your_id,
-                event: GameEvent::EnemyScale { players: 3 }
-            }
-        );
-        let mut seen_verdict = false;
-        loop {
-            match client.recv().await {
-                ServerMsg::Event { event, .. } if event == resolved => seen_verdict = true,
-                ServerMsg::PlayerLeft { id } => {
-                    assert_eq!(id, wa.your_id);
-                    assert!(
-                        seen_verdict,
-                        "verdict must arrive before the authority leaves"
-                    );
-                }
-                ServerMsg::AuthorityChanged { authority } => {
-                    assert!(seen_verdict);
-                    assert_eq!(authority, wb.your_id);
-                    break;
-                }
-                _ => {}
-            }
-        }
-    }
-
-    // Victim-authoritative player events and revive requests are relayed as-is.
-    c.send(ClientMsg::Event(GameEvent::PlayerDowned {
-        bleed_out: 15.0,
-    }))
-    .await;
-    b.send(ClientMsg::Event(GameEvent::ReviveRequest {
-        target: wc.your_id,
-    }))
-    .await;
-    let m = b
-        .recv_until(|m| {
-            matches!(
-                m,
-                ServerMsg::Event {
-                    event: GameEvent::PlayerDowned { .. },
-                    ..
-                }
-            )
-        })
-        .await;
-    assert!(matches!(m, ServerMsg::Event { from, .. } if from == wc.your_id));
-    let m = c
-        .recv_until(|m| {
-            matches!(
-                m,
-                ServerMsg::Event {
-                    event: GameEvent::ReviveRequest { .. },
-                    ..
-                }
-            )
-        })
-        .await;
-    assert_eq!(
-        m,
-        ServerMsg::Event {
-            from: wb.your_id,
-            event: GameEvent::ReviveRequest { target: wc.your_id }
-        }
-    );
-}
-
 fn ping(kind: u8) -> GameEvent {
     GameEvent::Ping {
         pos: [0.0, 0.0],
@@ -564,21 +393,19 @@ async fn party_zones(c: &mut TestClient, who: PlayerId, zone: &str) -> Vec<(Play
     }
 }
 
-/// Protocol v3 zones: in-place zone changes on one connection, per-zone traffic and authority,
-/// world-wide party roster, shared prop state for newcomers, and a clean authority hand-over
-/// when the authority walks into another zone mid-fight.
+/// Protocol v3 zones: in-place zone changes on one connection, per-zone traffic, world-wide party roster,
+/// shared prop state for newcomers.
 #[tokio::test]
 async fn zones_in_one_world() {
     let (addr, _shutdown) = start_server().await;
     let (mut a, wa) = TestClient::join(&addr, "A", "realm").await;
     let za = set_zone(&mut a, "Hub").await;
     assert_eq!(za.zone, "hub", "zone ids are normalised");
-    assert_eq!(za.authority, wa.your_id);
+    assert_eq!(za.authority, PlayerId::ZONE);
     assert!(za.players.is_empty());
 
     let (mut b, wb) = TestClient::join(&addr, "B", "realm").await;
     let zb = set_zone(&mut b, "hub").await;
-    assert_eq!(zb.authority, wa.your_id);
     assert_eq!(zb.players.len(), 1);
     assert_eq!(zb.players[0].id, wa.your_id);
     a.recv_until(|m| matches!(m, ServerMsg::PlayerJoined(p) if p.id == wb.your_id))
@@ -587,7 +414,6 @@ async fn zones_in_one_world() {
     // C goes to the cave: everyone's roster shows it, but A/B get no zone traffic from C.
     let (mut c, wc) = TestClient::join(&addr, "C", "realm").await;
     let zc = set_zone(&mut c, "cave").await;
-    assert_eq!(zc.authority, wc.your_id, "each zone has its own authority");
     assert!(zc.players.is_empty());
     let roster = party_zones(&mut a, wc.your_id, "cave").await;
     assert_eq!(roster.len(), 3);
@@ -615,55 +441,16 @@ async fn zones_in_one_world() {
         _ => unreachable!(),
     }
 
-    // Mid-fight: A (hub authority) resolves a hit, then walks into the cave.
-    let resolved = GameEvent::HitResolved {
-        attacker: wb.your_id,
-        seq: 4,
-        entity: EntityId(1),
-        applied: true,
-        damage: 5,
-        crit: false,
-        knockback: [0.0, 0.0],
-        hp: 10,
-        max_hp: 38,
-        killed: false,
-        kill_no: 0,
-    };
-    a.send(ClientMsg::Event(resolved.clone())).await;
-    a.send(ClientMsg::EntityStates(vec![EntityState {
-        id: EntityId(1),
-        hp: 10,
-        ..Default::default()
-    }]))
-    .await;
+    // A walks into the cave.
     let za2 = set_zone(&mut a, "cave").await;
-    assert_eq!(za2.authority, wc.your_id, "the cave keeps its authority");
     assert_eq!(za2.players.len(), 1);
-    // B: the verdict, then A leaves the hub, then B becomes the hub's authority.
-    let mut seen_verdict = false;
-    loop {
-        match b.recv().await {
-            ServerMsg::Event { event, .. } if event == resolved => seen_verdict = true,
-            ServerMsg::PlayerLeft { id } => {
-                assert_eq!(id, wa.your_id);
-                assert!(seen_verdict);
-            }
-            ServerMsg::AuthorityChanged { authority } => {
-                assert!(seen_verdict);
-                assert_eq!(authority, wb.your_id);
-                break;
-            }
-            _ => {}
-        }
-    }
+    b.recv_until(|m| matches!(m, ServerMsg::PlayerLeft { id } if *id == wa.your_id))
+        .await;
     // C sees A arrive in the cave.
     c.recv_until(|m| matches!(m, ServerMsg::PlayerJoined(p) if p.id == wa.your_id))
         .await;
 
-    // A's stale hub snapshots are no longer relayed (A is not the hub's authority any more),
-    // and zone events stay in their zone: A only hears the cave.
-    a.send(ClientMsg::EntityStates(vec![EntityState::default()]))
-        .await;
+    // Zone events stay in their zone: A only hears the cave.
     b.send(ClientMsg::Event(ping(2))).await;
     c.send(ClientMsg::Event(ping(1))).await;
     match a.recv_until(|m| matches!(m, ServerMsg::Event { .. })).await {
@@ -673,21 +460,11 @@ async fn zones_in_one_world() {
         }
         _ => unreachable!(),
     }
-    b.send(ClientMsg::EntityStates(vec![EntityState {
-        id: EntityId(9),
-        ..Default::default()
-    }]))
-    .await;
 
-    // A newcomer to the hub gets the shared gate state and B's (new authority) snapshot.
+    // A newcomer to the hub gets the shared gate state.
     let (mut d, _wd) = TestClient::join(&addr, "D", "realm").await;
-    tokio::time::sleep(Duration::from_millis(50)).await;
     let zd = set_zone(&mut d, "hub").await;
-    assert_eq!(zd.authority, wb.your_id);
-    assert_eq!(zd.props, vec![("hub/gate0".to_owned(), 1)]);
-    // (v13: snapshots merge into the zone memory by id, so A's old entity 0 is still there.)
-    assert!(zd.entities.iter().any(|e| e.id == EntityId(9)));
-    assert!(zd.entities.len() <= 2);
+    assert!(zd.props.contains(&("hub/gate0".to_owned(), 1)));
 
     // Chat is party-wide (all zones).
     d.send(ClientMsg::Event(GameEvent::Chat { text: "hi".into() }))
@@ -707,220 +484,8 @@ async fn zones_in_one_world() {
     }
 }
 
-/// Protocol v4 boss fight: the authority's AI state (phase), cues and projectiles reach the
-/// zone; the arena gate's shared state can close (2) and reopen (1); a late joiner gets the
-/// latest gate state and the boss mid-fight in its `ZoneWelcome`.
-#[tokio::test]
-async fn boss_fight_state_reaches_late_joiners() {
-    let (addr, _stop) = start_server().await;
-    let (mut a, wa) = TestClient::join(&addr, "A", "boss").await;
-    set_zone(&mut a, "arena").await;
-    let (mut b, _wb) = TestClient::join(&addr, "B", "boss").await;
-    set_zone(&mut b, "arena").await;
-    let gate = |state| GameEvent::PropChanged {
-        id: "arena/gate0".into(),
-        state,
-    };
-    let boss = |phase, hp| EntityState {
-        id: EntityId(4),
-        kind: 6,
-        hp,
-        max_hp: 1120,
-        ai: EnemyAi {
-            mode: 3,
-            phase,
-            n: 7,
-            ..Default::default()
-        },
-        ..Default::default()
-    };
-    a.send(ClientMsg::Event(gate(1))).await;
-    a.send(ClientMsg::Event(gate(2))).await;
-    let cue = GameEvent::EnemyCue {
-        entity: EntityId(4),
-        cue: 2,
-        arg: 2,
-    };
-    a.send(ClientMsg::Event(cue.clone())).await;
-    let shot = GameEvent::ProjectileFired {
-        seq: 1,
-        owner: EntityId(4),
-        kind: 2,
-        pos: [1.0, 2.0],
-        vel: [3.0, -4.0],
-        delay: 0.0,
-    };
-    a.send(ClientMsg::Event(shot.clone())).await;
-    a.send(ClientMsg::EntityStates(vec![boss(2, 600)])).await;
-    for want in [gate(1), gate(2), cue, shot] {
-        match b.recv_until(|m| matches!(m, ServerMsg::Event { .. })).await {
-            ServerMsg::Event { from, event } => {
-                assert_eq!(from, wa.your_id);
-                assert_eq!(event, want);
-            }
-            _ => unreachable!(),
-        }
-    }
-    match b
-        .recv_until(|m| matches!(m, ServerMsg::EntityStates { .. }))
-        .await
-    {
-        ServerMsg::EntityStates { states, .. } => assert_eq!(states[0].ai.phase, 2),
-        _ => unreachable!(),
-    }
-    // Late joiner: sealed gate + the boss in phase 2.
-    let (mut c, _wc) = TestClient::join(&addr, "C", "boss").await;
-    tokio::time::sleep(Duration::from_millis(50)).await;
-    let zc = set_zone(&mut c, "arena").await;
-    assert_eq!(zc.props, vec![("arena/gate0".to_owned(), 2)]);
-    assert_eq!(zc.entities, vec![boss(2, 600)]);
-    // Victory: the gate reopens for everyone, newcomers included.
-    a.send(ClientMsg::Event(gate(1))).await;
-    c.recv_until(|m| matches!(m, ServerMsg::Event { event, .. } if *event == gate(1)))
-        .await;
-    let (mut d, _wd) = TestClient::join(&addr, "D", "boss").await;
-    tokio::time::sleep(Duration::from_millis(50)).await;
-    let zd = set_zone(&mut d, "arena").await;
-    assert_eq!(zd.props, vec![("arena/gate0".to_owned(), 1)]);
-}
-
-/// Protocol v7 zone memory: an empty zone keeps its last snapshot; the next player in becomes
-/// its authority and gets it with how long the zone was empty. A rest anywhere in the world
-/// (`WorldRested`, relayed world-wide) makes empty zones start fresh.
-#[tokio::test]
-async fn zone_memory_survives_an_empty_zone_until_a_rest() {
-    let (addr, _stop) = start_server().await;
-    let (mut a, wa) = TestClient::join(&addr, "A", "memory").await;
-    let za = set_zone(&mut a, "pit").await;
-    assert_eq!(za.authority, wa.your_id);
-    assert_eq!(za.empty_secs, 0.0, "never visited");
-    let dead = EntityState {
-        id: EntityId(4),
-        hp: 0,
-        ai: EnemyAi {
-            t: 140.0,
-            ..Default::default()
-        },
-        ..Default::default()
-    };
-    a.send(ClientMsg::EntityStates(vec![dead])).await;
-    tokio::time::sleep(Duration::from_millis(100)).await;
-    // A leaves: the pit is empty but remembered.
-    set_zone(&mut a, "hub").await;
-    tokio::time::sleep(Duration::from_millis(300)).await;
-    let (mut b, wb) = TestClient::join(&addr, "B", "memory").await;
-    let zb = set_zone(&mut b, "pit").await;
-    assert_eq!(zb.authority, wb.your_id, "first one back simulates it");
-    assert_eq!(zb.entities, vec![dead], "the dead stay dead");
-    assert!(zb.empty_secs >= 0.25, "empty for {}", zb.empty_secs);
-    // A trial run someone left half cleared: a rest changes nothing in there.
-    set_zone(&mut b, "trial-l-1-5-0").await;
-    b.send(ClientMsg::EntityStates(vec![dead])).await;
-    // B leaves again; A rests in the hub: every empty zone forgets its snapshot.
-    set_zone(&mut b, "hub").await;
-    a.send(ClientMsg::Event(GameEvent::WorldRested)).await;
-    b.recv_until(|m| {
-        matches!(
-            m,
-            ServerMsg::Event {
-                event: GameEvent::WorldRested,
-                ..
-            }
-        )
-    })
-    .await;
-    let (mut c, _wc) = TestClient::join(&addr, "C", "memory").await;
-    let zc = set_zone(&mut c, "pit").await;
-    assert!(zc.entities.is_empty(), "fresh after a rest");
-    assert_eq!(zc.empty_secs, 0.0);
-    let zt = set_zone(&mut c, "trial-l-1-5-0").await;
-    assert_eq!(zt.entities, vec![dead], "a run keeps its fallen");
-    assert!(zt.empty_secs > 0.0);
-}
-
-/// The zone's seed (which foes are elites, and whatever else is rolled for them) is the same for
-/// everyone, kept while the zone is empty, and another once a rest makes the empty zone start
-/// fresh. In an occupied zone it stays.
-#[tokio::test]
-async fn a_zones_seed_lasts_until_a_rest_empties_the_zone() {
-    let (addr, _stop) = start_server().await;
-    let (mut a, _) = TestClient::join(&addr, "A", "seeds").await;
-    let (mut b, _) = TestClient::join(&addr, "B", "seeds").await;
-    let gate = vec![("pit/gate0".to_owned(), 1u8)];
-    let seed = set_zone(&mut a, "pit").await.seed;
-    assert_ne!(seed, 0);
-    a.send(ClientMsg::Event(GameEvent::PropChanged {
-        id: "pit/gate0".into(),
-        state: 1,
-    }))
-    .await;
-    tokio::time::sleep(Duration::from_millis(100)).await;
-    // Someone rests elsewhere while A is there, then the zone empties: B still gets the seed.
-    b.send(ClientMsg::Event(GameEvent::WorldRested)).await;
-    tokio::time::sleep(Duration::from_millis(100)).await;
-    // (Also while A is still in it.)
-    assert_eq!(set_zone(&mut b, "pit").await.seed, seed);
-    set_zone(&mut b, "hub").await;
-    set_zone(&mut a, "hub").await;
-    let zb = set_zone(&mut b, "pit").await;
-    assert_eq!((zb.seed, zb.props), (seed, gate.clone()));
-    set_zone(&mut b, "hub").await;
-    // A rest with nobody in the zone: the gate stays open, the seed is another.
-    b.send(ClientMsg::Event(GameEvent::WorldRested)).await;
-    tokio::time::sleep(Duration::from_millis(100)).await;
-    let za = set_zone(&mut a, "pit").await;
-    assert_eq!(za.props, gate);
-    assert!(za.seed != 0 && za.seed != seed);
-}
-
-/// A rest while a zone is occupied marks its remembered fallen as called back
-/// (`EnemyAi::RESTED`): if its authority drops out before acting on the rest, the next one
-/// still knows. The living and the snapshot itself stay.
-#[tokio::test]
-async fn a_rest_is_remembered_for_an_occupied_zone() {
-    let (addr, _stop) = start_server().await;
-    let (mut a, _wa) = TestClient::join(&addr, "A", "resting").await;
-    set_zone(&mut a, "pit").await;
-    let e = |id, hp, t, k| EntityState {
-        id: EntityId(id),
-        hp,
-        ai: EnemyAi {
-            t,
-            k,
-            ..Default::default()
-        },
-        ..Default::default()
-    };
-    a.send(ClientMsg::EntityStates(vec![
-        e(1, 0, -1.0, 0),
-        e(2, 30, 0.5, 2),
-    ]))
-    .await;
-    let (mut b, _wb) = TestClient::join(&addr, "B", "resting").await;
-    set_zone(&mut b, "hub").await;
-    tokio::time::sleep(Duration::from_millis(100)).await;
-    b.send(ClientMsg::Event(GameEvent::WorldRested)).await;
-    a.recv_until(|m| {
-        matches!(
-            m,
-            ServerMsg::Event {
-                event: GameEvent::WorldRested,
-                ..
-            }
-        )
-    })
-    .await;
-    // A leaves without another snapshot; B walks in.
-    set_zone(&mut a, "hub").await;
-    let zb = set_zone(&mut b, "pit").await;
-    assert_eq!(
-        zb.entities,
-        vec![e(1, 0, -1.0, EnemyAi::RESTED), e(2, 30, 0.5, 2)]
-    );
-}
-
-/// Protocol v5: ability casts, support pulses, heals and status hits are relayed in order
-/// within the zone, and player/entity status masks survive the snapshot path (late joiner).
+/// Protocol v5: ability casts, support pulses and heals are relayed in order within the zone, and players'
+/// status masks survive the snapshot path (late joiner).
 #[tokio::test]
 async fn abilities_and_statuses_are_relayed() {
     let (addr, _shutdown) = start_server().await;
@@ -971,24 +536,6 @@ async fn abilities_and_statuses_are_relayed() {
         other => panic!("{other:?}"),
     }
 
-    // B hits an enemy with a status; A (the authority) gets the whole hit.
-    let hit = GameEvent::EntityHitStatus {
-        seq: 1,
-        entity: EntityId(3),
-        damage: 9,
-        crit: false,
-        knockback: [1.0, 0.0],
-        status: 2,
-        secs: 5.0,
-        power: 3,
-        stacks: 2,
-    };
-    b.send(ClientMsg::Event(hit.clone())).await;
-    match a.recv_until(|m| matches!(m, ServerMsg::Event { .. })).await {
-        ServerMsg::Event { event, .. } => assert_eq!(event, hit),
-        other => panic!("{other:?}"),
-    }
-
     // Status masks (and v7 total level / auras) ride on the snapshots and reach a late joiner.
     a.send(ClientMsg::State(PlayerState {
         status: 0b10_0000,
@@ -997,13 +544,6 @@ async fn abilities_and_statuses_are_relayed() {
         ..state_at(3.0)
     }))
     .await;
-    a.send(ClientMsg::EntityStates(vec![EntityState {
-        id: EntityId(3),
-        hp: 4,
-        status: 0b100,
-        ..Default::default()
-    }]))
-    .await;
     tokio::time::sleep(Duration::from_millis(100)).await;
     let (mut c, _) = TestClient::join(&addr, "Cid", "kit").await;
     let zw = set_zone(&mut c, "rootwound").await;
@@ -1011,7 +551,6 @@ async fn abilities_and_statuses_are_relayed() {
     assert_eq!(alice.state.unwrap().status, 0b10_0000);
     assert_eq!(alice.state.unwrap().total_level, 77);
     assert_eq!(alice.state.unwrap().aura, 0b11);
-    assert_eq!(zw.entities[0].status, 0b100);
     // A skill level-up flourish is relayed like any event.
     a.send(ClientMsg::Event(GameEvent::SkillLevelUp {
         skill: 3,
@@ -1180,154 +719,6 @@ async fn connection_limit() {
         .await;
 }
 
-fn enemy(id: u32, x: f32, hp: i32) -> EntityState {
-    EntityState {
-        id: EntityId(id),
-        pos: [x, 0.0],
-        hp,
-        max_hp: 10,
-        ..Default::default()
-    }
-}
-
-/// A foe that returns to life far from a player who saw it fall: they are told, or they would
-/// take it for dead, and the room for cleared, until they come near it again.
-#[tokio::test]
-async fn a_foe_that_returns_far_away_is_told_to_everyone() {
-    let (addr, _shutdown) = start_server().await;
-    let (mut a, _) = TestClient::join(&addr, "Alice", "rise").await;
-    set_zone(&mut a, "big").await;
-    let (mut b, _) = TestClient::join(&addr, "Bob", "rise").await;
-    set_zone(&mut b, "big").await;
-    a.send(ClientMsg::State(state_at(0.0))).await;
-    b.send(ClientMsg::State(state_at(0.0))).await;
-    tokio::time::sleep(Duration::from_millis(100)).await;
-    // Both see it fall; Bob walks off.
-    a.send(ClientMsg::EntityStates(vec![
-        enemy(1, 0.0, 0),
-        enemy(2, 5100.0, 10),
-    ]))
-    .await;
-    let fell = b
-        .recv_until(|m| matches!(m, ServerMsg::EntityStates { .. }))
-        .await;
-    let ServerMsg::EntityStates { states, .. } = fell else {
-        unreachable!()
-    };
-    assert_eq!((states[0].id.0, states[0].hp), (1, 0));
-    b.send(ClientMsg::State(state_at(5000.0))).await;
-    tokio::time::sleep(Duration::from_millis(100)).await;
-    // It returns, and newer snapshots follow before Bob has read anything.
-    for hp in [10, 9, 8] {
-        a.send(ClientMsg::EntityStates(vec![
-            enemy(1, 0.0, hp),
-            enemy(2, 5100.0, 10),
-        ]))
-        .await;
-    }
-    a.send(ClientMsg::Event(GameEvent::Chat { text: "end".into() }))
-        .await;
-    let mut told = Vec::new();
-    loop {
-        match b.recv().await {
-            ServerMsg::EntityStates { states, .. } => {
-                told.extend(states.iter().filter(|e| e.id.0 == 1).map(|e| e.hp));
-            }
-            ServerMsg::Event { .. } => break,
-            _ => {}
-        }
-    }
-    assert_eq!(told, vec![10], "once, when it returned");
-}
-
-/// v14: the new authority of a zone first gets the whole remembered zone (interest management
-/// only sent it the enemies near it), then the hand-over; and an enemy coming into range gets
-/// its remembered state even between full snapshots.
-#[tokio::test]
-async fn hand_over_and_range_entry_use_the_whole_zone() {
-    let (addr, _shutdown) = start_server().await;
-    let (mut a, wa) = TestClient::join(&addr, "Alice", "far").await;
-    set_zone(&mut a, "big").await;
-    let (mut b, wb) = TestClient::join(&addr, "Bob", "far").await;
-    let zw = set_zone(&mut b, "big").await;
-    assert_eq!(zw.authority, wa.your_id);
-    // Bob stands far from the fight; Alice (authority) fights enemy 1 at x=0.
-    b.send(ClientMsg::State(state_at(5000.0))).await;
-    a.send(ClientMsg::State(state_at(0.0))).await;
-    tokio::time::sleep(Duration::from_millis(100)).await;
-    a.send(ClientMsg::EntityStates(vec![
-        enemy(1, 0.0, 3),
-        enemy(2, 5100.0, 10),
-        enemy(3, 40.0, 0),
-    ]))
-    .await;
-    // Bob only gets the enemy near him.
-    match b
-        .recv_until(|m| matches!(m, ServerMsg::EntityStates { .. }))
-        .await
-    {
-        ServerMsg::EntityStates { states, .. } => {
-            assert_eq!(states.iter().map(|e| e.id.0).collect::<Vec<_>>(), vec![2]);
-        }
-        _ => unreachable!(),
-    }
-    // A partial snapshot (enemy 3 is dead: only in full snapshots), then Bob teleports next
-    // to the fight: he gets the dead one's remembered state with the next snapshot.
-    a.send(ClientMsg::EntityStates(vec![
-        enemy(1, 0.0, 3),
-        enemy(2, 5100.0, 10),
-    ]))
-    .await;
-    tokio::time::sleep(Duration::from_millis(100)).await;
-    b.send(ClientMsg::State(state_at(20.0))).await;
-    tokio::time::sleep(Duration::from_millis(100)).await;
-    a.send(ClientMsg::EntityStates(vec![
-        enemy(1, 0.0, 2),
-        enemy(2, 5100.0, 10),
-    ]))
-    .await;
-    loop {
-        match b
-            .recv_until(|m| matches!(m, ServerMsg::EntityStates { .. }))
-            .await
-        {
-            ServerMsg::EntityStates { states, .. } if states.iter().any(|e| e.hp == 2) => {
-                assert!(
-                    states.iter().any(|e| e.id.0 == 3 && e.hp == 0),
-                    "dead enemy 3 missing on range entry: {states:?}"
-                );
-                break;
-            }
-            _ => {}
-        }
-    }
-    // Bob walks away again; Alice fights on (enemy 1 down to 1 HP), then leaves the zone.
-    b.send(ClientMsg::State(state_at(5000.0))).await;
-    tokio::time::sleep(Duration::from_millis(100)).await;
-    a.send(ClientMsg::EntityStates(vec![
-        enemy(1, 0.0, 1),
-        enemy(2, 5100.0, 10),
-    ]))
-    .await;
-    tokio::time::sleep(Duration::from_millis(100)).await;
-    set_zone(&mut a, "elsewhere").await;
-    // Before the hand-over Bob gets the whole zone, with enemy 1 as Alice last had it.
-    let mut whole = None;
-    loop {
-        match b.recv().await {
-            ServerMsg::EntityStates { states, .. } if states.len() == 3 => whole = Some(states),
-            ServerMsg::AuthorityChanged { authority } => {
-                assert_eq!(authority, wb.your_id);
-                break;
-            }
-            _ => {}
-        }
-    }
-    let whole = whole.expect("no full zone snapshot before the hand-over");
-    assert!(whole.iter().any(|e| e.id.0 == 1 && e.hp == 1), "{whole:?}");
-    assert!(whole.iter().any(|e| e.id.0 == 3 && e.hp == 0), "{whole:?}");
-}
-
 /// v14: trade steps go to their partner alone, in whichever zone they are.
 #[tokio::test]
 async fn trades_go_to_the_partner_in_any_zone() {
@@ -1424,74 +815,6 @@ async fn duels_ask_one_and_tell_the_zone() {
     }
 }
 
-/// v15: a trial's notice reaches the whole world (the hub lists open trials); its state and
-/// the players' requests stay inside the trial zone, like every zone event.
-#[tokio::test]
-async fn trial_notices_are_world_wide_and_trial_state_stays_in_the_zone() {
-    let (addr, _shutdown) = start_server().await;
-    let (mut a, wa) = TestClient::join(&addr, "Alice", "trials").await;
-    set_zone(&mut a, "trial-l-1-5-0").await;
-    let (mut b, _) = TestClient::join(&addr, "Bob", "trials").await;
-    set_zone(&mut b, "hub").await;
-    let (mut c, _) = TestClient::join(&addr, "Cleo", "trials").await;
-    set_zone(&mut c, "trial-l-1-5-0").await;
-    let state = GameEvent::TrialState(coop_protocol::TrialSnap {
-        kind: 0,
-        phase: 2,
-        secs: 12.0,
-        carrier: Some(wa.your_id),
-        meter: 90,
-        ..Default::default()
-    });
-    let notice = GameEvent::TrialNotice {
-        zone: "trial-l-1-5-0".into(),
-        kind: 0,
-        phase: 2,
-        players: 2,
-    };
-    a.send(ClientMsg::Event(state.clone())).await;
-    a.send(ClientMsg::Event(notice.clone())).await;
-    // Cleo (same zone) gets both, in order.
-    for want in [&state, &notice] {
-        match c.recv_until(|m| matches!(m, ServerMsg::Event { .. })).await {
-            ServerMsg::Event { from, event } => {
-                assert_eq!(from, wa.your_id);
-                assert_eq!(&event, want);
-            }
-            _ => unreachable!(),
-        }
-    }
-    // Bob (the hub) gets only the notice.
-    match b.recv_until(|m| matches!(m, ServerMsg::Event { .. })).await {
-        ServerMsg::Event { event, .. } => assert_eq!(event, notice),
-        _ => unreachable!(),
-    }
-    // A request goes to the zone only (Cleo sees it; Bob's next event is a later notice).
-    c.send(ClientMsg::Event(GameEvent::TrialAct {
-        act: 1,
-        arg: 0,
-        pos: [10.0, 20.0],
-    }))
-    .await;
-    match a.recv_until(|m| matches!(m, ServerMsg::Event { .. })).await {
-        ServerMsg::Event { event, .. } => {
-            assert!(matches!(event, GameEvent::TrialAct { act: 1, .. }))
-        }
-        _ => unreachable!(),
-    }
-    let later = GameEvent::TrialNotice {
-        zone: "trial-l-1-5-0".into(),
-        kind: 0,
-        phase: 3,
-        players: 2,
-    };
-    c.send(ClientMsg::Event(later.clone())).await;
-    match b.recv_until(|m| matches!(m, ServerMsg::Event { .. })).await {
-        ServerMsg::Event { event, .. } => assert_eq!(event, later),
-        _ => unreachable!(),
-    }
-}
-
 /// Lodgings (v16): a message with `to` goes to that player alone, in any zone (a knock from the
 /// hub reaches the owner in their room, the answer comes back to the hub); a layout without
 /// `to` stays in the sender's zone (the room).
@@ -1576,45 +899,6 @@ async fn lodging_messages_go_to_their_player_or_stay_in_the_room() {
         .await
     {
         ServerMsg::Event { event, .. } => assert_eq!(event, marker),
-        _ => unreachable!(),
-    }
-}
-
-/// A developer console's line (`GameEvent::Dev`, v17) reaches the sender's zone and nobody else:
-/// not other zones, not the sender. (What a client does with one: `nodes/game/dev/mod.rs`.)
-#[tokio::test]
-async fn dev_lines_stay_in_the_zone() {
-    let (addr, _shutdown) = start_server().await;
-    let (mut a, wa) = TestClient::join(&addr, "Alice", "dev").await;
-    set_zone(&mut a, "cave").await;
-    let (mut b, _) = TestClient::join(&addr, "Bob", "dev").await;
-    set_zone(&mut b, "cave").await;
-    let (mut far, wf) = TestClient::join(&addr, "Far", "dev").await;
-    set_zone(&mut far, "hub").await;
-    let dev = |line: &str| GameEvent::Dev { line: line.into() };
-    a.send(ClientMsg::Event(dev("spawn shellgrub 3"))).await;
-    match b.recv_until(|m| matches!(m, ServerMsg::Event { .. })).await {
-        ServerMsg::Event { from, event } => {
-            assert_eq!(from, wa.your_id);
-            assert_eq!(event, dev("spawn shellgrub 3"));
-        }
-        _ => unreachable!(),
-    }
-    // Once Far is in the cave, the next line is the first one it gets; the one it sends comes
-    // to Alice, who never heard her own.
-    set_zone(&mut far, "cave").await;
-    b.send(ClientMsg::Event(dev("freeze"))).await;
-    far.send(ClientMsg::Event(dev("respawn"))).await;
-    for (c, first) in [(&mut far, "freeze"), (&mut a, "freeze")] {
-        match c.recv_until(|m| matches!(m, ServerMsg::Event { .. })).await {
-            ServerMsg::Event { event, .. } => assert_eq!(event, dev(first)),
-            _ => unreachable!(),
-        }
-    }
-    match a.recv_until(|m| matches!(m, ServerMsg::Event { .. })).await {
-        ServerMsg::Event { from, event } => {
-            assert_eq!((from, event), (wf.your_id, dev("respawn")));
-        }
         _ => unreachable!(),
     }
 }

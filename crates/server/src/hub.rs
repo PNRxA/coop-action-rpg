@@ -1,14 +1,14 @@
-//! World membership, zones, snapshots, routing and authority migration.
+//! World membership, zones, snapshots and routing.
 //!
 //! A **world** (keyed by join code) is split into **zones**. Every member is in exactly one zone
 //! (`""` until its first `SetZone`). Zone-scoped traffic — player/entity snapshots, gameplay
-//! events, joins/leaves, enemy authority, shared prop state — only flows inside a zone; the
-//! party roster (who is in which zone) goes to the whole world. Each zone has its own enemy
-//! authority (the first player to enter it; on leave, the oldest remaining player in the zone).
-//! **Zone memory** (v7): an empty zone keeps its last enemy snapshot and when it emptied; the
-//! next player in gets both and continues from them. `GameEvent::WorldRested` (world-wide)
-//! makes every empty zone start fresh; the fallen of an occupied zone are marked as called back
-//! (`EnemyAi::RESTED`) and its authority returns them out of the players' sight.
+//! events, joins/leaves, shared prop state — only flows inside a zone; the
+//! party roster (who is in which zone) goes to the whole world.
+//! A zone of the game with players in it **runs** ([`crate::zones`]): it hears what they do and says
+//! what its foes, gates, trial and event do. How it stood when it last said something is here
+//! ([`Zone`]), which is what the disk gets and what it is taken up from when somebody comes back.
+//! `GameEvent::WorldRested` (world-wide) makes every empty zone start fresh; those that run hear of it.
+//! In all other zones (lodgings, names somebody made up) players are only passed on to each other.
 //!
 //! **Kept worlds** (v22, docs/WORLD_STORE.md): with a [`Store`], a world is read from the disk
 //! when somebody comes ([`Hub::open`]) and stays in memory until everyone has left and all of it
@@ -16,8 +16,10 @@
 //! depends on a record being on the disk (answers, deliveries) waits in [`Kept::waiting`].
 //!
 //! A single mutex guards all worlds. Critical sections only touch in-memory maps and push
-//! pre-encoded frames into outboxes (no I/O, no awaits), so this is fine for a relay. If it ever
-//! shows up in profiles, shard by world.
+//! encoded frames into outboxes (no I/O, no awaits, no simulation). If it ever shows up in profiles, shard
+//! by world.
+
+pub(crate) mod live;
 
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet, VecDeque};
 use std::net::{IpAddr, SocketAddr};
@@ -27,11 +29,13 @@ use std::time::{Duration, Instant};
 
 use coop_protocol::secure::{HostProof, Role, Transcript};
 use coop_protocol::{
-    Appearance, ClientMsg, DuelMsg, DuskRefusal, EnemyAi, EntityId, EntityState, GameEvent,
+    Appearance, ClientMsg, DuelMsg, DuskRefusal, EntityId, EntityState, EventSnap, GameEvent,
     LodgingLayout, MarketSale, PartyMember, Place, PlayerId, PlayerInfo, PublicId, RejectReason,
-    ServerMsg, StoreInfo, StoreReq, StoreState, Welcome, WorldPage, ZoneMemo, ZoneWelcome,
+    ServerMsg, ShotSnap, StoreInfo, StoreReq, StoreState, TrialSnap, Visitor, Welcome, WorldPage,
     is_run_zone, normalize_zone,
 };
+use coop_sim::content::Content;
+use coop_sim::zone_sim::Hooks;
 use tokio_tungstenite::tungstenite::Bytes;
 use tracing::{debug, info, warn};
 
@@ -41,14 +45,12 @@ use crate::limits::{Joins, Limits, NewWorlds};
 use crate::outbox::{Cause, Outbox, Sender, View};
 use crate::store::core::{Applied, Core, Effect, Who};
 use crate::store::{self, Doc, FileId, Loaded, NotKept, RoomRecord, Store, Written, ZoneRecord};
+use crate::zones::{self, For, In, Live, Pool};
+use live::{Arriving, Origin};
 
-/// Max shared prop states remembered per zone (ids are short level-defined strings).
+/// Max shared prop states remembered per zone nobody simulates (ids are short level-defined strings).
 const MAX_PROPS_PER_ZONE: usize = 1024;
 const MAX_PROP_ID_LEN: usize = 64;
-/// Enemies remembered per zone (a level has a few dozen; ids come from the authority).
-const MAX_ENTITIES_PER_ZONE: usize = 256;
-/// Memos remembered per zone.
-const MAX_MEMOS_PER_ZONE: usize = 64;
 /// Players named on one world page: everybody who is here, then those last here.
 const MAX_PAGE_PLAYERS: usize = 512;
 /// Places one member watches.
@@ -58,6 +60,14 @@ const REQUESTS: f32 = 64.0;
 const REQUESTS_PER_SEC: f32 = 16.0;
 /// Without a store, an empty zone's snapshot is kept this long; after that it starts fresh.
 const ZONE_MEMORY: Duration = Duration::from_secs(60 * 60);
+
+/// One player makes the server build a zone at most this often: who runs in and out of many waits for
+/// themselves.
+const ZONE_EVERY: Duration = Duration::from_millis(100);
+/// How often everybody is told that somebody uses the developer tools.
+const DEV_USED_EVERY: Duration = Duration::from_secs(5 * 60);
+/// Whoever's zone command is refused hears this.
+const DEV_REFUSED: &str = "the developer tools are off in this world";
 
 /// Shared places and the market are shown to their watchers at most this often.
 const VIEW_EVERY: Duration = Duration::from_millis(300);
@@ -69,8 +79,8 @@ struct Member {
     /// Interest management (v13): the last state of each zone mate relayed to this member.
     relayed: HashMap<PlayerId, Relayed>,
     /// Enemies that were within this member's range at the last snapshot (v14): one that
-    /// comes into range gets its remembered state at once, even dead / dormant ones the
-    /// authority only sends in its full snapshots.
+    /// comes into range gets its remembered state at once, even dead / dormant ones, which only
+    /// full snapshots have.
     in_range: HashSet<EntityId>,
     /// Who this is across visits (`NONE`: no key, or a stranger the world has no room for).
     who: Who,
@@ -83,8 +93,16 @@ struct Member {
     changed: bool,
     /// Store requests left, and when that was counted.
     budget: (f32, Instant),
-    /// Came in by an entrance for guests.
-    guest: bool,
+    /// By which entrance they came.
+    door: DoorKind,
+    /// May use the developer tools, as they were last told.
+    dev: bool,
+    /// What the zone has to know of their game besides their state.
+    visitor: Visitor,
+    /// On their way into their zone.
+    arriving: Option<Arriving>,
+    /// No zone is built for them before then.
+    next_zone: Instant,
     /// In a fight, as they say (`ClientMsg::Fighting`).
     fighting: bool,
 }
@@ -99,19 +117,40 @@ impl Member {
     }
 }
 
+/// Which of the server's entrances somebody came by.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum DoorKind {
+    /// By address, as at any server.
+    Open,
+    /// From the game this server runs in: the host.
+    Own,
+    /// For guests of a hosted world, from there.
+    Guest(SocketAddr),
+}
+
+/// A zone as it stood when it last said something (or was left, or read from the disk).
 #[derive(Default)]
 struct Zone {
-    authority: Option<PlayerId>,
-    /// Last entity snapshot from the zone's authority (handed to newcomers / a new authority).
-    /// Kept while the zone is empty (zone memory), with the time it emptied.
+    /// It runs.
+    live: Option<Arc<Live>>,
+    /// It should, but can't. Until everybody has left.
+    only_relay: bool,
+    origin: Origin,
     entities: Vec<EntityState>,
-    /// (Unix milliseconds: it counts on while the server is down.)
+    /// When its last player left. (Unix milliseconds: it counts on while the server is down.)
     emptied_at: Option<u64>,
     /// Shared prop states (`GameEvent::PropChanged`); kept for the world's lifetime.
     props: BTreeMap<String, u8>,
     /// See `ZoneWelcome::seed`.
     seed: u64,
-    memos: Vec<ZoneMemo>,
+    /// Not on the disk, like everything below.
+    event: Option<EventSnap>,
+    trial: Option<TrialSnap>,
+    shots: Vec<ShotSnap>,
+    scale: u8,
+    stale: bool,
+    /// Props only the zone itself speaks for. (`None`: it hasn't been made yet.)
+    owns: Option<HashSet<String>>,
     /// [`Self::essence`] of the version last given to the store, and about how large it was.
     stored: Option<u64>,
     bytes: usize,
@@ -138,7 +177,6 @@ impl Zone {
             } else {
                 r.seed
             },
-            memos: r.memos,
             ..Default::default()
         };
         z.stored = Some(z.essence());
@@ -152,7 +190,7 @@ impl Zone {
             seed: self.seed,
             entities: self.entities.clone(),
             props: self.props.clone(),
-            memos: self.memos.clone(),
+            memos: Vec::new(),
             // While somebody is in it: now, or a crash would count from their coming.
             emptied_ms: self.emptied_at.unwrap_or_else(store::now_ms),
         };
@@ -163,8 +201,7 @@ impl Zone {
     /// Bytes of its file, about.
     fn size(&self) -> usize {
         let props: usize = self.props.keys().map(|k| k.len() + 8).sum();
-        let memos: usize = self.memos.iter().map(|m| 100 + 4 * m.value.len()).sum();
-        200 + 450 * self.entities.len() + props + memos
+        200 + 450 * self.entities.len() + props
     }
 
     /// A number that changes with whatever is worth writing the zone for: not with foes merely
@@ -180,9 +217,6 @@ impl Zone {
             }
         }
         (&self.props, self.seed, self.emptied_at).hash(&mut h);
-        for m in &self.memos {
-            (&m.key, &m.value, m.until_rest).hash(&mut h);
-        }
         h.finish()
     }
 
@@ -191,8 +225,20 @@ impl Zone {
         self.entities.clear();
         self.emptied_at = None;
         self.seed = store::random_id();
-        self.memos.retain(|m| !m.until_rest);
         self.unsaved = true;
+    }
+
+    /// Nobody is in it any more, and nothing runs.
+    fn put_down(&mut self, name: &str) {
+        self.live = None;
+        self.only_relay = false;
+        self.owns = None;
+        self.shots.clear();
+        self.trial = None;
+        (self.scale, self.stale) = (0, false);
+        self.unsaved = true;
+        // Nobody is left in there to fight: a sealed arena opens.
+        store::unseal(name, &mut self.props);
     }
 }
 
@@ -220,7 +266,7 @@ enum Keeping {
 }
 
 #[derive(Default)]
-struct World {
+pub(crate) struct World {
     /// Ordered by id, i.e. by join order (ids are monotonically increasing).
     members: BTreeMap<PlayerId, Member>,
     zones: HashMap<String, Zone>,
@@ -230,6 +276,19 @@ struct World {
     stale_market: bool,
     stale_chest: bool,
     views_at: Option<Instant>,
+    /// When everybody was last told that somebody uses the developer tools.
+    dev_used: HashMap<(PublicId, PlayerId), Instant>,
+    /// Counts visits to zones.
+    visits: u64,
+}
+
+/// All worlds, behind the hub's lock.
+pub(crate) type Worlds = Mutex<HashMap<String, World>>;
+
+fn with<R>(worlds: &Worlds, f: impl FnOnce(&mut HashMap<String, World>) -> R) -> R {
+    // (A panic under the lock is one player's, or one zone's: the others' worlds are whole.)
+    let mut guard = worlds.lock().unwrap_or_else(|e| e.into_inner());
+    f(&mut guard)
 }
 
 impl World {
@@ -245,11 +304,6 @@ impl World {
             }
         };
         Self {
-            stale: BTreeSet::new(),
-            stale_market: false,
-            stale_chest: false,
-            views_at: None,
-            members: BTreeMap::new(),
             zones: loaded
                 .zones
                 .into_iter()
@@ -267,6 +321,7 @@ impl World {
                 on_disk: seq,
                 waiting: VecDeque::new(),
             })),
+            ..Default::default()
         }
     }
 
@@ -345,7 +400,9 @@ impl World {
         let oldest = self
             .zones
             .iter()
-            .filter(|(n, z)| z.authority.is_none() && extra(n))
+            .filter(|(n, z)| {
+                z.live.is_none() && extra(n) && !self.members.values().any(|m| m.zone == **n)
+            })
             .min_by_key(|(_, z)| z.emptied_at)
             .map(|(n, _)| n.clone());
         let Some(name) = oldest else { return };
@@ -536,9 +593,10 @@ impl World {
         self.members.iter().filter(move |(_, m)| m.zone == zone)
     }
 
+    /// Who came and went: not for those on their way in, whose welcome says who is there.
     fn broadcast_zone(&self, zone: &str, except: Option<PlayerId>, bytes: &Bytes) {
         for (id, m) in self.in_zone(zone) {
-            if Some(*id) != except {
+            if Some(*id) != except && m.arriving.is_none() {
                 m.outbox.push_reliable(bytes.clone());
             }
         }
@@ -550,15 +608,27 @@ impl World {
             from,
             cause,
             players: self.members.len(),
-            authority: self.zones.get(&to.zone).and_then(|z| z.authority),
         };
         self.kick(to.outbox.push_from(sender, bytes));
     }
 
-    /// [`Self::pass_on`] to everybody else in `zone`.
-    fn pass_on_in(&self, zone: &str, from: PlayerId, cause: Cause, bytes: &Bytes) {
+    /// [`Self::pass_on`] to everybody else in `zone`; those on their way in hear it after their welcome.
+    fn pass_on_in(&mut self, zone: &str, from: PlayerId, cause: Cause, bytes: &Bytes) {
+        let sender = Sender {
+            from,
+            cause,
+            players: self.members.len(),
+        };
+        let here = self.members.iter_mut();
+        for (_, m) in here.filter(|(id, m)| **id != from && m.zone == zone) {
+            if let Some(a) = &mut m.arriving {
+                a.hold(sender, bytes.clone());
+            }
+        }
         for (_, m) in self.in_zone(zone).filter(|(id, _)| **id != from) {
-            self.pass_on(from, cause, m, bytes.clone());
+            if m.arriving.is_none() {
+                self.pass_on(from, cause, m, bytes.clone());
+            }
         }
     }
 
@@ -574,6 +644,18 @@ impl World {
         }
     }
 
+    /// Tells whoever may use the developer tools from now on, or no longer.
+    fn tell_dev_tools(&mut self, control: &Control) {
+        for m in self.members.values_mut() {
+            let allowed = control.may_use_dev(m.door);
+            if std::mem::replace(&mut m.dev, allowed) != allowed
+                && let Some(b) = frame(&ServerMsg::DevTools { allowed })
+            {
+                m.outbox.push_reliable(b);
+            }
+        }
+    }
+
     /// Something of the server's own, to the whole world.
     fn broadcast_all(&self, bytes: &Bytes) {
         for m in self.members.values() {
@@ -584,6 +666,12 @@ impl World {
     /// Sends the party roster (everyone's zone) to the whole world. `mover`: who changed zone, if
     /// that is why.
     fn send_party(&self, mover: Option<PlayerId>) {
+        // (An open run says again that it is, for those who are new.)
+        for (_, z) in self.zones.iter().filter(|(n, _)| is_run_zone(n)) {
+            if let Some(live) = &z.live {
+                live.push(In::Roster);
+            }
+        }
         let members = self
             .members
             .values()
@@ -612,9 +700,9 @@ impl World {
         }
     }
 
-    /// `id` (already removed from the zone's member set, or moved elsewhere) left `zone`: tell
-    /// the zone, purge its pending snapshots, and migrate the zone's authority if it was `id`.
-    fn left_zone(&mut self, world_code: &str, zone: &str, id: PlayerId) {
+    /// `id` (already removed from the zone's member set, or moved elsewhere) left `zone`: tells the zone
+    /// and purges its pending snapshots.
+    fn left_zone(&mut self, zone: &str, id: PlayerId) {
         for m in self.members.values_mut().filter(|m| m.zone == zone) {
             m.outbox.forget_player(id);
             m.relayed.remove(&id);
@@ -622,64 +710,30 @@ impl World {
         if let Some(b) = frame(&ServerMsg::PlayerLeft { id }) {
             self.broadcast_zone(zone, None, &b);
         }
-        let next = self.in_zone(zone).map(|(id, _)| *id).next();
+        let empty = self.in_zone(zone).next().is_none();
         let Some(z) = self.zones.get_mut(zone) else {
             return;
         };
-        match next {
-            None => {
-                // Nobody left to simulate it: keep its last snapshot (zone memory) and when it
-                // emptied; the next authority continues from it. Prop state stays too.
-                z.authority = None;
-                z.emptied_at = Some(store::now_ms());
-                z.unsaved = true;
-                // Nobody is left in there to fight: a sealed arena opens.
-                store::unseal(zone, &mut z.props);
+        if let Some(live) = &z.live {
+            // (If they were the last, it settles what they did yet, and is then put down.)
+            live.push(In::Leaves(id));
+        }
+        if empty {
+            z.emptied_at = Some(store::now_ms());
+            z.unsaved = true;
+            if z.live.is_none() {
+                z.put_down(zone);
             }
-            Some(next) if z.authority == Some(id) || z.authority.is_none() => {
-                z.authority = Some(next);
-                // The new authority continues from what it displays, and interest management
-                // (v13) only sent it the enemies near it: first the whole remembered zone
-                // (reliable, so it is applied before the hand-over below), or far enemies
-                // would come back with stale HP / positions, dead ones alive.
-                if !z.entities.is_empty()
-                    && let Some(m) = self.members.get(&next)
-                    && let Some(b) = frame(&ServerMsg::EntityStates {
-                        from: id,
-                        states: z.entities.clone(),
-                    })
-                {
-                    m.outbox.push_reliable(b);
-                }
-                info!(
-                    world = world_code,
-                    zone,
-                    authority = next.0,
-                    "zone authority migrated"
-                );
-                if let Some(b) = frame(&ServerMsg::AuthorityChanged { authority: next }) {
-                    self.broadcast_zone(zone, None, &b);
-                }
-            }
-            Some(_) => {}
         }
     }
 
-    /// Puts `id` into `zone` (it must already be a member with `zone` set) and returns the
-    /// zone's authority. Announces it to the zone's other members.
-    fn entered_zone(&mut self, zone: &str, id: PlayerId) -> PlayerId {
-        let authority = *self
-            .zones
-            .entry(zone.to_owned())
-            .or_insert_with(Zone::unvisited)
-            .authority
-            .get_or_insert(id);
+    /// Tells `zone` that `id` is there now.
+    fn entered_zone(&mut self, zone: &str, id: PlayerId) {
         if let Some(m) = self.members.get(&id)
             && let Some(b) = frame(&ServerMsg::PlayerJoined(m.info.clone()))
         {
             self.broadcast_zone(zone, Some(id), &b);
         }
-        authority
     }
 
     fn others_in_zone(&self, zone: &str, me: PlayerId) -> Vec<PlayerInfo> {
@@ -690,35 +744,12 @@ impl World {
     }
 }
 
-/// Replaces the stored state of every entity in `states` (by id) and appends new ones.
-fn merge_entities(stored: &mut Vec<EntityState>, mut states: Vec<EntityState>) {
-    if stored.is_empty() {
-        states.truncate(MAX_ENTITIES_PER_ZONE);
-        *stored = states;
-        return;
-    }
-    for st in states {
-        match stored.iter_mut().find(|e| e.id == st.id) {
-            Some(e) => *e = st,
-            None => {
-                if stored.len() < MAX_ENTITIES_PER_ZONE {
-                    stored.push(st);
-                }
-            }
-        }
-    }
-}
-
 /// Whether others can make somebody's game send this, as often as they like. (What is sent to one
 /// player alone counts as an answer too, whatever it is.)
 fn cause_of(event: &GameEvent) -> Cause {
     match event {
-        // A blow, a healing pulse, a foe's shot, a request to who runs a trial or an event.
-        GameEvent::HitResolved { .. }
-        | GameEvent::PlayerHealed { .. }
-        | GameEvent::ProjectileGone { .. }
-        | GameEvent::TrialState(_)
-        | GameEvent::WorldEventState { .. } => Cause::Answer,
+        // A healing pulse, a foe's shot.
+        GameEvent::PlayerHealed { .. } | GameEvent::ProjectileGone { .. } => Cause::Answer,
         // What became of the other fighter's blow, and how a duel stands after it.
         GameEvent::Duel {
             msg: DuelMsg::Met { .. } | DuelMsg::State(_),
@@ -730,7 +761,9 @@ fn cause_of(event: &GameEvent) -> Cause {
 
 /// All worlds on this server.
 pub struct Hub {
-    worlds: Mutex<HashMap<String, World>>,
+    worlds: Arc<Worlds>,
+    /// The threads that run the zones.
+    pool: Arc<Pool>,
     next_id: AtomicU32,
     store: Option<Arc<Store>>,
     /// The store's disk refuses writes.
@@ -770,10 +803,15 @@ pub(crate) struct Newcomer {
     pub character: u64,
     /// The connection their key was proven for: server and world sign it too.
     pub transcript: Option<Transcript>,
-    /// Came in by an entrance for guests, from there.
-    pub guest: Option<SocketAddr>,
+    pub door: DoorKind,
     /// See `Identity::dusk`.
     pub dusk: u8,
+}
+
+impl Drop for Hub {
+    fn drop(&mut self) {
+        self.pool.close();
+    }
 }
 
 /// Why a join didn't happen.
@@ -795,13 +833,19 @@ fn frame(msg: &ServerMsg) -> Option<Bytes> {
 
 impl Hub {
     fn with_worlds<R>(&self, f: impl FnOnce(&mut HashMap<String, World>) -> R) -> R {
-        let mut guard = self.worlds.lock().unwrap_or_else(|e| e.into_inner());
-        f(&mut guard)
+        with(&self.worlds, f)
     }
 
     /// A hub that keeps its worlds in `store`, if given.
     pub fn new(store: Option<Arc<Store>>) -> Self {
-        Self::limited(store, &Limits::default(), None, Control::default())
+        let content = Content::built_in();
+        Self::limited(
+            store,
+            &Limits::default(),
+            None,
+            Control::default(),
+            (content, Hooks::default()),
+        )
     }
 
     pub(crate) fn limited(
@@ -809,8 +853,19 @@ impl Hub {
         limits: &Limits,
         only: Option<OnlyWorld>,
         control: Control,
+        (content, hooks): (Arc<Content>, Hooks),
     ) -> Self {
+        let worlds = Arc::new(Worlds::default());
+        let weak = Arc::downgrade(&worlds);
+        control.on_dev_tools(move |c| {
+            if let Some(worlds) = weak.upgrade() {
+                with(&worlds, |w| {
+                    w.values_mut().for_each(|w| w.tell_dev_tools(c))
+                });
+            }
+        });
         Self {
+            pool: Pool::new(content, hooks, worlds.clone(), control.trips()),
             // (As a code and a name from a `Hello` would be.)
             only: only.map(|o| OnlyWorld {
                 code: coop_protocol::normalize_world_code(&o.code),
@@ -821,7 +876,7 @@ impl Hub {
                 ..o
             }),
             control,
-            worlds: Mutex::new(HashMap::new()),
+            worlds,
             next_id: AtomicU32::new(1),
             store,
             trouble: false.into(),
@@ -993,7 +1048,7 @@ impl Hub {
                 character: who.character,
             };
             let mut ghosts = Vec::new();
-            if let Some(from) = who.guest {
+            if let DoorKind::Guest(from) = who.door {
                 let guest = Guest {
                     id,
                     who: me.player,
@@ -1019,7 +1074,7 @@ impl Hub {
                 if let Some(m) = world.members.remove(&ghost) {
                     m.outbox.close();
                     world.send_party(None);
-                    world.left_zone(world_code, &m.zone, ghost);
+                    world.left_zone(&m.zone, ghost);
                 }
             }
             let mut who_here = me;
@@ -1069,6 +1124,7 @@ impl Hub {
                 state: None,
             };
             let players = world.others_in_zone("", id);
+            let dev = self.control.may_use_dev(who.door);
             world.members.insert(
                 id,
                 Member {
@@ -1081,7 +1137,11 @@ impl Hub {
                     watching: Vec::new(),
                     watching_market: false,
                     budget: (REQUESTS, Instant::now()),
-                    guest: who.guest.is_some(),
+                    door: who.door,
+                    dev,
+                    visitor: Visitor::default(),
+                    arriving: None,
+                    next_zone: Instant::now(),
                     fighting: false,
                     level: None,
                     title: String::new(),
@@ -1089,24 +1149,18 @@ impl Hub {
                 },
             );
             let proof = self.host_proof(world, who.transcript.as_ref());
-            let authority = *world
-                .zones
-                .entry(String::new())
-                .or_insert_with(Zone::unvisited)
-                .authority
-                .get_or_insert(id);
             let welcome = ServerMsg::Welcome(Welcome {
                 your_id: id,
                 world: world_code.to_owned(),
-                authority,
+                authority: PlayerId::ZONE,
                 players,
-                entities: world.zones[""].entities.clone(),
+                entities: Vec::new(),
                 server_time: store::now(),
                 store: self.store_info(world),
                 who: who_here.player,
                 proof,
                 dusk,
-                dev: false,
+                dev,
             });
             if let Some(b) = frame(&welcome) {
                 outbox.push_reliable(b);
@@ -1144,55 +1198,68 @@ impl Hub {
         })
     }
 
-    /// Moves `id` to `zone` within its world (in place, same connection).
-    fn set_zone(&self, world: &mut World, world_code: &str, id: PlayerId, zone: &str) {
+    /// Moves `id` to `zone` within its world (in place, same connection). If the zone runs, or has to be
+    /// made first, their welcome comes from there ([`live::hand_out`]).
+    fn set_zone(
+        &self,
+        world: &mut World,
+        world_code: &str,
+        id: PlayerId,
+        zone: &str,
+        visitor: Visitor,
+    ) {
+        world.visits += 1;
+        let visit = world.visits;
         let Some(m) = world.members.get_mut(&id) else {
             return;
         };
         let old = std::mem::replace(&mut m.zone, zone.to_owned());
         // A position from the old zone means nothing in the new one.
         m.info.state = None;
+        m.visitor = visitor;
         m.relayed.clear();
         m.in_range.clear();
-        let outbox = m.outbox.clone();
+        m.outbox.reset_states();
+        m.arriving = Some(Arriving {
+            visit,
+            held: Vec::new(),
+        });
         // Party first: when the old zone hears `PlayerLeft`, the roster already says where they
         // went (so clients can tell "moved on" from "left the world").
         world.send_party(Some(id));
-        world.left_zone(world_code, &old, id);
+        world.left_zone(&old, id);
         if !world.zones.contains_key(zone) {
             world.make_room(self.store(), world_code);
         }
         let kept = matches!(world.keeping, Keeping::Kept(_));
-        let empty_secs = world.zones.get_mut(zone).map_or(0.0, |z| {
-            let secs = z.emptied_at.take().map_or(0.0, |t| {
-                store::now_ms().saturating_sub(t).max(1) as f32 / 1000.0
-            });
-            if !kept && secs > ZONE_MEMORY.as_secs_f32() {
+        let z = world
+            .zones
+            .entry(zone.to_owned())
+            .or_insert_with(Zone::unvisited);
+        let left = z.emptied_at.take();
+        if z.live.is_none() && !z.only_relay && zones::is_simulated(&self.pool.content, zone) {
+            let secs = left.map(|t| store::now_ms().saturating_sub(t).max(1) as f32 / 1000.0);
+            if !kept && secs.is_some_and(|s| s > ZONE_MEMORY.as_secs_f32()) {
                 z.entities.clear();
-                0.0
-            } else {
-                secs
             }
-        });
-        let authority = world.entered_zone(zone, id);
-        let z = &world.zones[zone];
-        let welcome = ServerMsg::ZoneWelcome(ZoneWelcome {
-            zone: zone.to_owned(),
-            authority,
-            players: world.others_in_zone(zone, id),
-            entities: z.entities.clone(),
-            props: z.props.iter().map(|(k, v)| (k.clone(), *v)).collect(),
-            empty_secs,
-            seed: z.seed,
-            memos: z.memos.clone(),
-            scale: 1,
-            shots: vec![],
-            trial: None,
-            event: None,
-            stale: false,
-        });
-        if let Some(b) = frame(&welcome) {
-            outbox.reset_states_then_push(b);
+            // (One that a rest made anew has no foes, but its gates stand as they did.)
+            z.origin = match secs {
+                None if z.entities.is_empty() && z.props.is_empty() => Origin::New,
+                secs => Origin::Left(secs.unwrap_or(0.0)),
+            };
+            if let Some(m) = world.members.get_mut(&id) {
+                // (One they have left by then is never built.)
+                let now = Instant::now();
+                let due = m.next_zone.clamp(now, now + 5 * ZONE_EVERY);
+                m.next_zone = due + ZONE_EVERY;
+                z.live = self.pool.start(world_code, zone, due);
+            }
+        }
+        let live = z.live.clone();
+        world.entered_zone(zone, id);
+        match live {
+            Some(live) => live.push(In::Enters(id, visitor, visit)),
+            None => world.let_in(zone, |v| v == visit),
         }
         self.note_company(world, world_code, id, zone);
         info!(world = world_code, player = id.0, from = %old, to = zone, "zone change");
@@ -1246,13 +1313,17 @@ impl Hub {
                 if let Some(m) = world.members.get_mut(&from) {
                     m.info.state = Some(state);
                 }
+                if let Some(live) = world.zones.get(&zone).and_then(|z| z.live.as_ref()) {
+                    live.push(In::State(from, state));
+                }
                 let Some(b) = frame(&ServerMsg::PlayerState { id: from, state }) else {
                     return;
                 };
                 // Interest management: full rate nearby, less for far / idle players.
                 let now = Instant::now();
                 for (id, m) in world.members.iter_mut() {
-                    if *id == from || m.zone != zone {
+                    // (Whoever is on their way in is told in their welcome.)
+                    if *id == from || m.zone != zone || m.arriving.is_some() {
                         continue;
                     }
                     let viewer = m.info.state.map(|s| s.pos);
@@ -1264,162 +1335,7 @@ impl Hub {
                     }
                 }
             }
-            ClientMsg::EntityStates(states) => {
-                // Routing, not validation: only the zone authority's view is relayed, so a
-                // client that just lost authority cannot fight the new one.
-                let Some(z) = world.zones.get_mut(&zone) else {
-                    return;
-                };
-                if z.authority != Some(from) {
-                    return;
-                }
-                // Merged by id (v13): snapshots between full ones leave out the dead /
-                // dormant, whose last state stays remembered.
-                let risen = interest::returned(&z.entities, &states);
-                merge_entities(&mut z.entities, states.clone());
-                let players = world.members.len();
-                let mut flooders = Vec::new();
-                let World { members, zones, .. } = world;
-                let stored = &zones[&zone].entities;
-                // Each recipient gets the enemies near it (v13), plus the remembered state
-                // of any that just came into its range (v14); the stored snapshot (zone
-                // memory, newcomers) stays complete.
-                let mut full = None;
-                for (id, m) in members.iter_mut() {
-                    if *id == from || m.zone != zone {
-                        continue;
-                    }
-                    let viewer = m.info.state.map(|s| s.pos);
-                    // A foe that came back to life out of their range: said once, and not
-                    // dropped for a newer snapshot (which doesn't have it).
-                    let far = interest::out_of_range(&risen, viewer);
-                    if !far.is_empty()
-                        && !crate::plain_relay()
-                        && let Some(b) = frame(&ServerMsg::EntityStates { from, states: far })
-                    {
-                        // (What a rest asks of them: an answer.)
-                        let sender = Sender {
-                            from,
-                            cause: Cause::Answer,
-                            players,
-                            authority: Some(from),
-                        };
-                        flooders.extend(m.outbox.push_from(sender, b));
-                    }
-                    let near = if crate::plain_relay() {
-                        None
-                    } else {
-                        interest::entities_for_member(&states, stored, viewer, &mut m.in_range)
-                    };
-                    let b = match near {
-                        None => full
-                            .get_or_insert_with(|| {
-                                frame(&ServerMsg::EntityStates {
-                                    from,
-                                    states: states.clone(),
-                                })
-                            })
-                            .clone(),
-                        Some(near) if near.is_empty() => continue,
-                        Some(near) => frame(&ServerMsg::EntityStates { from, states: near }),
-                    };
-                    if let Some(b) = b {
-                        m.outbox.set_entity_states(b);
-                    }
-                }
-                world.kick(flooders);
-            }
-            ClientMsg::Event(event) => {
-                if matches!(event, GameEvent::Dev { .. })
-                    && world.members.get(&from).is_some_and(|m| m.guest)
-                    && !self.control.dev_allowed()
-                {
-                    return;
-                }
-                // (For whoever simulates the zone, and nobody else.)
-                if matches!(
-                    event,
-                    GameEvent::Hit(_) | GameEvent::Lure { .. } | GameEvent::Visits(_)
-                ) {
-                    return;
-                }
-                if let GameEvent::PropChanged { id, state } = &event {
-                    // Remembered for newcomers (bounded; ids are level-defined).
-                    let z = world
-                        .zones
-                        .entry(zone.clone())
-                        .or_insert_with(Zone::unvisited);
-                    if id.len() <= MAX_PROP_ID_LEN
-                        && (z.props.len() < MAX_PROPS_PER_ZONE || z.props.contains_key(id))
-                    {
-                        z.props.insert(id.clone(), *state);
-                    }
-                }
-                if let GameEvent::Profile(p) = &event {
-                    Self::note_profile(world, from, p);
-                }
-                if matches!(event, GameEvent::WorldRested) {
-                    // Every empty zone starts fresh; in occupied ones the authority brings
-                    // the fallen back out of the players' sight when it hears this. The
-                    // remembered snapshot is marked too, so the rest isn't lost if that
-                    // authority drops out before it does.
-                    let occupied: std::collections::HashSet<String> =
-                        world.members.values().map(|m| m.zone.clone()).collect();
-                    for (name, z) in &mut world.zones {
-                        // (A dive's or a trial's fallen don't answer a rest.)
-                        if is_run_zone(name) {
-                            continue;
-                        }
-                        if !occupied.contains(name) {
-                            z.renew();
-                        } else {
-                            for e in z.entities.iter_mut().filter(|e| e.hp <= 0) {
-                                e.ai.k = EnemyAi::RESTED;
-                            }
-                        }
-                    }
-                }
-                let cause = cause_of(&event);
-                // Trades (v14) go to their partner alone, in any zone (a trade left
-                // half-done by a dropped connection is resolved wherever they meet).
-                // Lodging messages with a `to` (v16: knocks, answers, notes) likewise.
-                let direct = match &event {
-                    GameEvent::Trade { to, .. } => Some(*to),
-                    GameEvent::Lodging { to: Some(to), .. } => Some(*to),
-                    GameEvent::Music { to: Some(to), .. } => Some(*to),
-                    GameEvent::Duel { to: Some(to), .. } => Some(*to),
-                    _ => None,
-                };
-                if let Some(to) = direct {
-                    if to != from
-                        && let Some(m) = world.members.get(&to)
-                        && let Some(b) = frame(&ServerMsg::Event { from, event })
-                    {
-                        world.pass_on(from, Cause::Answer, m, b);
-                    }
-                    return;
-                }
-                // Chat, rests, trial notices (v15) and deeds (v30) are party-wide; everything
-                // else stays in the zone.
-                let world_wide = matches!(
-                    event,
-                    GameEvent::Chat { .. }
-                        | GameEvent::WorldRested
-                        | GameEvent::TrialNotice { .. }
-                        | GameEvent::DeedDone { .. }
-                );
-                if let Some(b) = frame(&ServerMsg::Event { from, event }) {
-                    if world_wide {
-                        for (id, m) in &world.members {
-                            if *id != from {
-                                world.pass_on(from, cause, m, b.clone());
-                            }
-                        }
-                    } else {
-                        world.pass_on_in(&zone, from, cause, &b);
-                    }
-                }
-            }
+            ClientMsg::Event(event) => self.event(world, from, &zone, event),
             ClientMsg::SetAppearance(mut appearance) => {
                 appearance.sanitize();
                 if let Some(m) = world.members.get_mut(&from) {
@@ -1433,12 +1349,9 @@ impl Hub {
                     world.pass_on_in(&zone, from, Cause::Own, &b);
                 }
             }
-            ClientMsg::SetZone {
-                zone: to,
-                visitor: _,
-            } => {
+            ClientMsg::SetZone { zone: to, visitor } => {
                 let to = normalize_zone(&to);
-                self.set_zone(world, world_code, from, &to);
+                self.set_zone(world, world_code, from, &to, visitor);
             }
             ClientMsg::Clock { sent } => {
                 let answer = ServerMsg::Clock {
@@ -1452,8 +1365,7 @@ impl Hub {
             ClientMsg::Store(req) => self.store_request(world, world_code, from, req),
             ClientMsg::StoreConfirm { ids } => self.store_confirm(world, world_code, from, ids),
             ClientMsg::StoreLook { place, watch } => Self::look(world, from, place, watch),
-            ClientMsg::DevUsed => {}
-            ClientMsg::ZoneMemo(memo) => Self::memo(world, from, &zone, memo),
+            ClientMsg::DevUsed => self.dev_used(world, from),
             ClientMsg::KeepLodging(layout) => self.keep_lodging(world, world_code, from, layout),
             ClientMsg::KnockStored { owner } => Self::knock_stored(world, from, owner),
             ClientMsg::AskWorld => self.world_page(world, world_code, from),
@@ -1482,6 +1394,162 @@ impl Hub {
             | ClientMsg::WhichWorld { .. }
             | ClientMsg::Proof(_)
             | ClientMsg::Leave => {}
+            // (What the zones know they know from themselves.)
+            ClientMsg::EntityStates(_) | ClientMsg::ZoneMemo(_) => {}
+        }
+    }
+
+    /// Something `from` says in `zone`: to others, to the zone, or both.
+    fn event(&self, world: &mut World, from: PlayerId, zone: &str, event: GameEvent) {
+        let to = zones::meant_for(&event);
+        if to == For::Nobody {
+            return;
+        }
+        let live = world.zones.get(zone).and_then(|z| z.live.clone());
+        match &event {
+            GameEvent::Dev { .. } => {
+                if !self.may_use_dev(world, from) {
+                    Self::answer_dev(world, from, DEV_REFUSED);
+                    return;
+                }
+                self.dev_used(world, from);
+                if live.is_none() {
+                    Self::answer_dev(world, from, "there is nothing to command here");
+                }
+            }
+            GameEvent::Visits(v) => {
+                if let Some(m) = world.members.get_mut(&from) {
+                    m.visitor = *v;
+                }
+            }
+            GameEvent::PropChanged { id, state } => {
+                if let Some(z) = world.zones.get_mut(zone)
+                    && !Self::prop(z, id, *state)
+                {
+                    // (Nobody is in a zone that is still being made, but it has to know.)
+                    if let Some(live) = live.filter(|_| z.owns.is_none()) {
+                        live.push(In::Hears(from, event));
+                    }
+                    return;
+                }
+            }
+            GameEvent::Profile(p) => Self::note_profile(world, from, p),
+            GameEvent::WorldRested => {
+                // Every zone nobody is in starts fresh; in the others the fallen come back out of the
+                // players' sight. (A dive's or a trial's don't answer a rest.)
+                for (_, z) in world.zones.iter_mut().filter(|(n, _)| !is_run_zone(n)) {
+                    match &z.live {
+                        Some(l) if live.as_ref().is_some_and(|own| Arc::ptr_eq(own, l)) => {
+                            l.push(In::Hears(from, GameEvent::WorldRested));
+                        }
+                        Some(l) => l.push(In::Rests),
+                        None => z.renew(),
+                    }
+                }
+            }
+            _ => {}
+        }
+        if let Some(live) = &live
+            && matches!(to, For::Zone | For::Both)
+            && !matches!(event, GameEvent::WorldRested)
+        {
+            live.push(In::Hears(from, event.clone()));
+        }
+        if to == For::Zone {
+            return;
+        }
+        let cause = cause_of(&event);
+        // Trades (v14) go to their partner alone, in any zone (a trade left
+        // half-done by a dropped connection is resolved wherever they meet).
+        // Lodging messages with a `to` (v16: knocks, answers, notes) likewise.
+        let direct = match &event {
+            GameEvent::Trade { to, .. } => Some(*to),
+            GameEvent::Lodging { to: Some(to), .. } => Some(*to),
+            GameEvent::Music { to: Some(to), .. } => Some(*to),
+            GameEvent::Duel { to: Some(to), .. } => Some(*to),
+            _ => None,
+        };
+        if let Some(to) = direct {
+            if to != from
+                && let Some(m) = world.members.get(&to)
+                && let Some(b) = frame(&ServerMsg::Event { from, event })
+            {
+                world.pass_on(from, Cause::Answer, m, b);
+            }
+            return;
+        }
+        // Chat, rests and deeds (v30) are party-wide; everything else stays in the zone.
+        let world_wide = matches!(
+            event,
+            GameEvent::Chat { .. } | GameEvent::WorldRested | GameEvent::DeedDone { .. }
+        );
+        if let Some(b) = frame(&ServerMsg::Event { from, event }) {
+            if world_wide {
+                for (id, m) in &world.members {
+                    if *id != from {
+                        world.pass_on(from, cause, m, b.clone());
+                    }
+                }
+            } else {
+                world.pass_on_in(zone, from, cause, &b);
+            }
+        }
+    }
+
+    /// Somebody says how prop `id` of `z` stands. `false`: that is the zone's own to say.
+    fn prop(z: &mut Zone, id: &str, state: u8) -> bool {
+        if z.live.is_some() {
+            return z.owns.as_ref().is_some_and(|own| !own.contains(id));
+        }
+        // Remembered for newcomers (bounded; ids are level-defined).
+        if id.len() <= MAX_PROP_ID_LEN
+            && (z.props.len() < MAX_PROPS_PER_ZONE || z.props.contains_key(id))
+        {
+            z.props.insert(id.to_owned(), state);
+        }
+        true
+    }
+
+    fn may_use_dev(&self, world: &World, id: PlayerId) -> bool {
+        let m = world.members.get(&id);
+        m.is_some_and(|m| self.control.may_use_dev(m.door))
+    }
+
+    fn answer_dev(world: &World, to: PlayerId, line: &str) {
+        let line = line.to_owned();
+        if let (Some(m), Some(b)) = (
+            world.members.get(&to),
+            zones::event_from(PlayerId::ZONE, GameEvent::Dev { line }),
+        ) {
+            world.pass_on(to, Cause::Answer, m, b);
+        }
+    }
+
+    /// Somebody uses the developer tools: everybody is told, once in a while.
+    fn dev_used(&self, world: &mut World, id: PlayerId) {
+        if !self.may_use_dev(world, id) {
+            return;
+        }
+        let Some(m) = world.members.get(&id) else {
+            return;
+        };
+        let (who, name) = (m.who.player, m.info.name.clone());
+        // (The same person after a lost connection; without a key they are nobody in particular.)
+        let key = if who.is_none() {
+            (who, id)
+        } else {
+            (who, PlayerId::ZONE)
+        };
+        let now = Instant::now();
+        let lately = |t: &Instant| now.saturating_duration_since(*t) < DEV_USED_EVERY;
+        if world.dev_used.get(&key).is_some_and(lately) {
+            return;
+        }
+        world.dev_used.retain(|_, t| lately(t));
+        world.dev_used.insert(key, now);
+        info!(player = id.0, %name, "uses the developer tools");
+        if let Some(b) = frame(&ServerMsg::DevUsed { id, name }) {
+            world.broadcast_all(&b);
         }
     }
 
@@ -1548,29 +1616,6 @@ impl Hub {
         let view = View::Shelf(place.clone());
         if let Some(b) = frame(&ServerMsg::Shelf { place, held }) {
             outbox.push_view(view, b);
-        }
-    }
-
-    fn memo(world: &mut World, from: PlayerId, zone: &str, memo: ZoneMemo) {
-        use coop_protocol::store::{MAX_MEMO_BYTES, MAX_MEMO_KEY, is_store_name};
-        let Some(z) = world.zones.get_mut(zone) else {
-            return;
-        };
-        if z.authority != Some(from)
-            || !is_store_name(&memo.key, MAX_MEMO_KEY)
-            || memo.value.len() > MAX_MEMO_BYTES
-        {
-            return;
-        }
-        z.memos.retain(|m| m.key != memo.key);
-        if !memo.value.is_empty() {
-            if z.memos.len() >= MAX_MEMOS_PER_ZONE {
-                return;
-            }
-            z.memos.push(memo.clone());
-        }
-        if let Some(b) = frame(&ServerMsg::ZoneMemo(memo)) {
-            world.pass_on_in(zone, from, Cause::Own, &b);
         }
     }
 
@@ -1725,17 +1770,11 @@ impl Hub {
         {
             Arc::make_mut(&mut k.core).dusk = step;
             world.keep_core(self.store(), world_code, Vec::new());
-            let occupied: HashSet<String> =
-                world.members.values().map(|m| m.zone.clone()).collect();
             for (name, z) in &mut world.zones {
-                if is_run_zone(name) {
-                    continue;
-                }
-                if occupied.contains(name) {
-                    // (Its authority sends the new ones. The rest of the zone is as it was.)
-                    z.entities.clear();
-                } else {
-                    z.renew();
+                match &z.live {
+                    Some(live) => live.push(In::Dusk(step)),
+                    None if !is_run_zone(name) => z.renew(),
+                    None => {}
                 }
             }
             info!(world = world_code, player = from.0, step, "dusk");
@@ -1830,10 +1869,11 @@ impl Hub {
         self.with_worlds(|worlds| {
             worlds.retain(|code, world| {
                 world.take_notes(Some(store), code);
+                let here: HashSet<&String> = world.members.values().map(|m| &m.zone).collect();
                 let zones: Vec<String> = world
                     .zones
                     .iter()
-                    .filter(|(_, z)| z.authority.is_some() || z.unsaved)
+                    .filter(|(n, z)| z.live.is_some() || z.unsaved || here.contains(n))
                     .map(|(name, _)| name.clone())
                     .collect();
                 for z in zones {
@@ -1859,13 +1899,39 @@ impl Hub {
                     let done = Arc::make_mut(&mut k.core).market_overdue(now);
                     world.settle(Some(store), code, done);
                 }
-                let done = world.members.is_empty() && !store.is_writing(code);
+                let runs = world.zones.values().any(|z| z.live.is_some());
+                let done = world.members.is_empty() && !runs && !store.is_writing(code);
                 if done {
                     debug!(world = %code, "world empty; put away");
                     store.forget(code);
                 }
                 !done
             });
+        });
+    }
+
+    /// Looks after the threads that run the zones, once a second.
+    pub(crate) fn watch(&self) {
+        self.pool.watch();
+    }
+
+    /// Before the last [`Self::upkeep`], when everybody has gone: waits until the zones have settled what was
+    /// still said to them, but not for one that hangs.
+    pub(crate) async fn put_zones_down(&self) {
+        let runs = |w: &World| w.zones.values().any(|z| z.live.is_some());
+        for _ in 0..100 {
+            if !self.with_worlds(|w| w.values().any(runs)) {
+                return;
+            }
+            tokio::time::sleep(Duration::from_millis(5)).await;
+        }
+        self.with_worlds(|worlds| {
+            for (name, z) in worlds.values_mut().flat_map(|w| &mut w.zones) {
+                if z.live.is_some() {
+                    warn!(zone = %name, "still busy at the end; kept as it last stood");
+                    z.put_down(name);
+                }
+            }
         });
     }
 
@@ -1884,7 +1950,7 @@ impl Hub {
         .ok();
     }
 
-    /// Removes a player, tells their zone and the world, and migrates the zone's authority.
+    /// Removes a player, and tells their zone and the world.
     pub(crate) fn leave(&self, world_code: &str, id: PlayerId) {
         self.control.left(id);
         self.with_worlds(|worlds| {
@@ -1901,7 +1967,7 @@ impl Hub {
                 return;
             }
             world.send_party(None);
-            world.left_zone(world_code, &m.zone, id);
+            world.left_zone(&m.zone, id);
             if let Some(k) = world.kept()
                 && k.core.players.contains_key(&m.who.player)
             {
@@ -1973,12 +2039,11 @@ mod tests {
         for n in 0..200 {
             let name = format!("z{n}");
             let mut z = Zone::unvisited();
-            let foes = (0..MAX_ENTITIES_PER_ZONE as u32 * 2).map(|id| EntityState {
+            let foes = (0..256).map(|id| EntityState {
                 id: EntityId(id),
                 ..Default::default()
             });
-            merge_entities(&mut z.entities, foes.collect());
-            assert_eq!(z.entities.len(), MAX_ENTITIES_PER_ZONE);
+            z.entities = foes.collect();
             w.zones.insert(name.clone(), z);
             w.keep_zone(Some(&store), "w", &name);
         }
@@ -2009,7 +2074,7 @@ mod tests {
                 key_hash: None,
                 character: 0,
                 transcript: None,
-                guest: None,
+                door: DoorKind::Open,
                 dusk: 0,
             };
             let outbox = Arc::new(Outbox::default());
@@ -2055,21 +2120,5 @@ mod tests {
         let want = [("hub", 41), ("cave", 41), ("left", 0), ("cave", 40)];
         assert_eq!(zones[zones.len() - 4..], want);
         assert!(zones.len() <= 6, "{zones:?}");
-    }
-
-    #[test]
-    fn partial_snapshots_merge_into_the_zone_memory() {
-        let e = |id: u32, hp: i32| EntityState {
-            id: EntityId(id),
-            hp,
-            ..Default::default()
-        };
-        let mut stored = Vec::new();
-        merge_entities(&mut stored, vec![e(0, 5), e(1, 0), e(2, 7)]);
-        // A partial snapshot (only the living) keeps the dead one's last state.
-        merge_entities(&mut stored, vec![e(0, 3), e(2, 7)]);
-        assert_eq!(stored, vec![e(0, 3), e(1, 0), e(2, 7)]);
-        merge_entities(&mut stored, vec![e(9, 1)]);
-        assert_eq!(stored.len(), 4);
     }
 }

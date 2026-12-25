@@ -9,7 +9,7 @@ use std::time::{Duration, Instant};
 use coop_protocol::secure::{Channel, Joining};
 use coop_protocol::*;
 use coop_server::store::{Config, InUse, Store};
-use coop_server::{Control, Entrance, Limits, OnlyWorld, Serving, serve_entrances};
+use coop_server::{Control, DevTools, Entrance, Limits, OnlyWorld, Serving, serve_entrances};
 use futures_util::{SinkExt, StreamExt};
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::{TcpListener, TcpStream};
@@ -98,6 +98,7 @@ impl Hosted {
                 host: "Ada".into(),
             }),
             control: control.clone(),
+            ..Default::default()
         };
         let (stop, stopped) = oneshot::channel();
         let task = tokio::spawn(serve_entrances(serving, async {
@@ -225,6 +226,8 @@ struct Client {
     channel: Option<Channel>,
     waiting: std::collections::VecDeque<ServerMsg>,
     id: PlayerId,
+    /// As the welcome said.
+    dev: bool,
 }
 
 impl Client {
@@ -254,9 +257,10 @@ impl Client {
             channel,
             waiting: Default::default(),
             id: PlayerId(0),
+            dev: false,
         };
         match c.recv().await.expect("ended") {
-            ServerMsg::Welcome(w) => c.id = w.your_id,
+            ServerMsg::Welcome(w) => (c.id, c.dev) = (w.your_id, w.dev),
             ServerMsg::Rejected(r) => return Err(r),
             other => panic!("{other:?}"),
         }
@@ -642,36 +646,85 @@ async fn a_code_is_all_a_guest_needs() {
     Client::join_on(ws, named).await.unwrap();
 }
 
+/// What the zone, or the server for it, answers to a line of `c`'s console.
+async fn answer(c: &mut Client, line: &str) -> String {
+    c.send(ClientMsg::Event(GameEvent::Dev { line: line.into() }))
+        .await;
+    loop {
+        match c.recv().await.expect("still there") {
+            ServerMsg::Event {
+                from: PlayerId::ZONE,
+                event: GameEvent::Dev { line },
+            } => return line,
+            _ => continue,
+        }
+    }
+}
+
+/// The developer tools are off for everybody, the host too, until whoever runs the server says otherwise;
+/// everybody whom a change concerns hears of it at once, and everybody hears who uses them.
 #[tokio::test]
-async fn developer_lines_of_guests_need_the_hosts_leave() {
+async fn the_developer_tools_are_off_until_the_host_switches_them_on() {
+    const NO: &str = "the developer tools are off in this world";
     let s = Hosted::new("dev").await;
     let mut host = s.host().await;
     let mut guest = s.guest(2).await.unwrap();
-    host.settled().await;
-    let dev = |m: &ServerMsg| {
-        let ServerMsg::Event { event, .. } = m else {
-            return false;
+    assert!(!host.dev && !guest.dev);
+    let told = |all: &[ServerMsg]| {
+        let of = |m: &ServerMsg| match m {
+            ServerMsg::DevTools { allowed } => Some(*allowed),
+            _ => None,
         };
-        matches!(event, GameEvent::Dev { .. })
+        all.iter().filter_map(of).collect::<Vec<_>>()
     };
-    let line = || {
-        ClientMsg::Event(GameEvent::Dev {
-            line: "spawn".into(),
+    let users = |all: &[ServerMsg]| {
+        let of = |m: &ServerMsg| match m {
+            ServerMsg::DevUsed { name, .. } => Some(name.clone()),
+            _ => None,
+        };
+        all.iter().filter_map(of).collect::<Vec<_>>()
+    };
+    for c in [&mut host, &mut guest] {
+        c.send(ClientMsg::SetZone {
+            zone: "rootwound".into(),
+            visitor: Default::default(),
         })
-    };
-    for (allowed, heard) in [(None, 0), (Some(true), 1), (Some(false), 0)] {
-        if let Some(on) = allowed {
-            s.control.allow_dev(on);
-        }
-        guest.send(line()).await;
-        guest.settled().await;
-        let got = host.settled().await.0;
-        assert_eq!(got.iter().filter(|m| dev(m)).count(), heard);
-        // The host's always.
-        host.send(line()).await;
-        host.settled().await;
-        assert!(guest.settled().await.0.iter().any(dev));
+        .await;
+        while !matches!(c.recv().await, Some(ServerMsg::ZoneWelcome(_))) {}
     }
+    for (who, says, host_may, guest_may) in [
+        (DevTools::Off, [None, None], false, false),
+        (DevTools::HostOnly, [Some(true), None], true, false),
+        (DevTools::Everyone, [None, Some(true)], true, true),
+        (DevTools::HostOnly, [None, Some(false)], true, false),
+        (DevTools::Off, [Some(false), None], false, false),
+    ] {
+        s.control.set_dev_tools(who);
+        let [h, g] = says;
+        assert_eq!(told(&host.settled().await.0), Vec::from_iter(h), "{who:?}");
+        assert_eq!(told(&guest.settled().await.0), Vec::from_iter(g), "{who:?}");
+        for (c, may) in [(&mut host, host_may), (&mut guest, guest_may)] {
+            let said = answer(c, "freeze off").await;
+            let want = if may { "enemies move again" } else { NO };
+            assert_eq!(said, want, "{who:?}");
+            // What only touches one's own character is known too, if it is allowed.
+            c.send(ClientMsg::DevUsed).await;
+            c.settled().await;
+        }
+    }
+    // Who comes later finds it as it is, and each is named once in a while.
+    s.control.set_dev_tools(DevTools::Everyone);
+    let mut third = s.guest(3).await.unwrap();
+    assert!(third.dev);
+    third.settled().await;
+    host.send(ClientMsg::DevUsed).await;
+    for _ in 0..3 {
+        third.send(ClientMsg::DevUsed).await;
+    }
+    let heard = third.settled().await.0;
+    assert_eq!(users(&heard), ["P3"]);
+    let heard = host.settled().await.0;
+    assert_eq!(users(&heard), ["P3"], "the host was named before");
     s.end().await;
 }
 
