@@ -138,6 +138,8 @@ pub(crate) enum In {
     },
     /// Who is in the world, and where, has changed.
     Roster,
+    /// They may not use the developer tools any more.
+    DevEnds(PlayerId),
 }
 
 #[derive(Default)]
@@ -194,7 +196,7 @@ impl Inbox {
             }
             In::Rests if std::mem::replace(&mut self.rests, true) => return,
             In::Roster if std::mem::replace(&mut self.roster, true) => return,
-            In::Rests | In::Roster | In::Dusk { .. } => {}
+            In::Rests | In::Roster | In::Dusk { .. } | In::DevEnds(_) => {}
         }
         self.list.push(what);
     }
@@ -525,6 +527,7 @@ impl Run {
                 In::Rests => sim.rests(None),
                 In::Dusk { now, .. } => sim.set_dusk(*now),
                 In::Roster => sim.trial_roster(),
+                In::DevEnds(id) => sim.dev_ends(*id),
             }
             if self.last.len() >= LAST_WORDS {
                 self.last.pop_front();

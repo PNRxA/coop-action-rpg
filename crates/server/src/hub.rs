@@ -645,12 +645,17 @@ impl World {
 
     /// Tells whoever may use the developer tools from now on, or no longer.
     fn tell_dev_tools(&mut self, control: &Control) {
-        for m in self.members.values_mut() {
+        for (id, m) in &mut self.members {
             let allowed = control.may_use_dev(m.door);
-            if std::mem::replace(&mut m.dev, allowed) != allowed
-                && let Some(b) = frame(&ServerMsg::DevTools { allowed })
-            {
+            if std::mem::replace(&mut m.dev, allowed) == allowed {
+                continue;
+            }
+            if let Some(b) = frame(&ServerMsg::DevTools { allowed }) {
                 m.outbox.push_reliable(b);
+            }
+            let live = self.zones.get(&m.zone).and_then(|z| z.live.as_ref());
+            if let Some(live) = live.filter(|_| !allowed) {
+                live.push(In::DevEnds(*id));
             }
         }
     }

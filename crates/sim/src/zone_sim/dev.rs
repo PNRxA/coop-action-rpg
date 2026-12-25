@@ -38,7 +38,8 @@ pub(super) fn room_for_one(foes: &BTreeMap<EntityId, Foe>) -> bool {
 
 #[derive(Default)]
 pub struct Dev {
-    frozen: bool,
+    /// Who wants the foes to stand still.
+    frozen: Option<PlayerId>,
     /// Ids given out so far (the next one gets a later one).
     used: u32,
 }
@@ -85,7 +86,7 @@ impl ZoneSim {
                 self.rare_here(at, args.first().copied())
                     .map(|name| format!("{name} is here"))
             }
-            "freeze" => Ok(self.dev_freeze(args)),
+            "freeze" => Ok(self.dev_freeze(by, args)),
             "put" => self.dev_put(args),
             "phase" => self.dev_phase(by, args),
             "helpers" => Ok(self.dev_helpers()),
@@ -231,18 +232,27 @@ impl ZoneSim {
         format!("{} helper(s) called", kinds.len())
     }
 
-    fn dev_freeze(&mut self, args: &[&str]) -> String {
+    fn dev_freeze(&mut self, by: PlayerId, args: &[&str]) -> String {
         self.dev.frozen = match args.first().copied() {
-            Some("on") => true,
-            Some("off") => false,
-            _ => !self.dev.frozen,
+            Some("on") => Some(by),
+            Some("off") => None,
+            _ if self.dev.frozen.is_some() => None,
+            _ => Some(by),
         };
-        let now = if self.dev.frozen {
+        let now = if self.dev.frozen.is_some() {
             "enemies stand still"
         } else {
             "enemies move again"
         };
         now.to_owned()
+    }
+
+    /// Player `by` has left, or may not use the developer tools any more: the foes don't stand still for them.
+    pub fn dev_ends(&mut self, by: PlayerId) {
+        if self.dev.frozen == Some(by) {
+            self.dev.frozen = None;
+            self.log("[dev] enemies move again: nobody holds them");
+        }
     }
 
     /// `put <id> <x> <y>`
@@ -279,7 +289,7 @@ impl ZoneSim {
 
     /// Before the foes move.
     pub(super) fn dev_tick(&mut self, dt: f32) {
-        if self.dev.frozen {
+        if self.dev.frozen.is_some() {
             for f in self.foes.values_mut() {
                 // (A fresh one needs its first tick: elite roll, scaling.)
                 if f.alive() && !f.brain.events.contains(&BrainEvent::Respawned) {

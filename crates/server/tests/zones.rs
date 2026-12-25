@@ -991,6 +991,40 @@ async fn a_dedicated_server_refuses_developer_commands() {
     s.stop().await;
 }
 
+/// Foes that a developer command holds move again when whoever gave it leaves, and when the tools are switched
+/// off: nobody who is there could end it then.
+#[tokio::test(flavor = "multi_thread")]
+async fn foes_dont_stand_still_for_somebody_who_is_gone() {
+    let s = Server::start(None, "").await;
+    s.control.set_dev_tools(DevTools::Everyone);
+    let (mut a, _) = Player::at(&s, "A", FIELD, [104.0, 368.0]).await;
+    let freeze = GameEvent::Dev {
+        line: "freeze on".into(),
+    };
+    let moved = async |p: &mut Player| {
+        let was = p.foes.clone();
+        p.plays(1.5).await;
+        p.foes.iter().any(|(id, e)| was[id].pos != e.pos)
+    };
+    for quits in [true, false] {
+        let (mut b, _) = Player::at(&s, "B", FIELD, [104.0, 368.0]).await;
+        b.says(freeze.clone()).await;
+        let told = |(_, e): &(PlayerId, GameEvent)| matches!(e, GameEvent::Dev { .. });
+        b.until("an answer", 5.0, |b| b.heard.iter().any(told))
+            .await;
+        a.plays(0.5).await;
+        assert!(!moved(&mut a).await);
+        if quits {
+            drop(b);
+        } else {
+            s.control.set_dev_tools(DevTools::Off);
+        }
+        a.plays(0.5).await;
+        assert!(moved(&mut a).await, "quits: {quits}");
+    }
+    s.stop().await;
+}
+
 // ---- Worlds of the released versions ------------------------------------------------------------------
 
 /// The versions whose worlds are in `fixtures/worlds/`, made there by their own servers.

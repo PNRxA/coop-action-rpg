@@ -294,6 +294,7 @@ impl ZoneSim {
             return;
         };
         self.trial_leaves(id, p.st.map(|_| p.feet));
+        self.dev_ends(id);
     }
 
     /// What player `from` does, as they say. Only of somebody who is here.

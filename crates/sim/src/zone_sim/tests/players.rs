@@ -261,6 +261,28 @@ fn developers_have_their_way_with_the_zone() {
     let now = s.z.states(false);
     assert!(was.iter().zip(&now).all(|(a, b)| a.pos == b.pos));
     dev(&mut s, "freeze");
+    // It ends with whoever asked for it, and with nobody else.
+    let moves = |s: &mut Stage| {
+        let was = s.z.states(false);
+        s.plays(1.0);
+        let now = s.z.states(false);
+        was.iter().zip(&now).any(|(a, b)| a.pos != b.pos)
+    };
+    s.enters(2, at);
+    s.hears(
+        2,
+        GameEvent::Dev {
+            line: "freeze on".into(),
+        },
+    );
+    s.z.dev_ends(PlayerId(1));
+    assert!(!moves(&mut s));
+    s.z.leaves(PlayerId(2));
+    assert!(moves(&mut s));
+    dev(&mut s, "freeze on");
+    assert!(!moves(&mut s));
+    s.z.dev_ends(PlayerId(1));
+    assert!(moves(&mut s));
     // Whoever comes later finds them; the fallen go after a while.
     assert_eq!(mine(&s.later(30.0)), 3);
     assert!(dev(&mut s, "kill all").ends_with("hit"));
