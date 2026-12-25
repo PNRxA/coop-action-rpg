@@ -498,6 +498,20 @@ fn the_victim_judges() {
 }
 
 #[test]
+fn the_countdown_over_the_ring() {
+    let at = |phase, left| sign(phase, left).map(|(f, _)| f);
+    assert_eq!(at(COUNTING, 3.0), Some(0));
+    assert_eq!(at(COUNTING, 2.01), Some(0));
+    assert_eq!(at(COUNTING, 2.0), Some(1));
+    assert_eq!(at(RESTING, 0.2), Some(2));
+    assert_eq!(at(COUNTING, 0.0), None);
+    assert_eq!(sign(FIGHTING, ROUND_SECS - 0.1), Some((3, 1.0)));
+    assert!(sign(FIGHTING, ROUND_SECS - 0.8).unwrap().1 < 1.0);
+    assert_eq!(at(FIGHTING, ROUND_SECS - 1.0), None);
+    assert_eq!((at(AT_PLACE, 3.0), at(DONE, 0.0)), (None, None));
+}
+
+#[test]
 fn asking() {
     let r = rules(false, 3);
     // A plain question.

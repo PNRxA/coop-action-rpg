@@ -418,6 +418,20 @@
     "loop": true,
     "note": "one tile of the line between the posts: a frame is a variant"
   },
+  "duel_count": {
+    "cell": [
+      60,
+      40
+    ],
+    "anchor": [
+      29,
+      38
+    ],
+    "frames": 4,
+    "fps": 1,
+    "loop": true,
+    "note": "the countdown over the middle of the ring: 3, 2, 1, Go (a frame is a sign, none moves)"
+  },
   "duel_dodge": {
     "cell": [
       32,

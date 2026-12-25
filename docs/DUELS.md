@@ -22,7 +22,8 @@ After a no the same player has to wait for a minute before another card comes up
 *Requests from players* turns duels, trades or both off: whoever asks reads "Ada doesn't take duels just now", and no card comes up.
 
 **The fight.** Two lantern posts and a line of chalk mark the ring: up to nine tiles to each side of the two, ending at walls and
-three tiles before a drop or a way out. Both go to their places (after 8 s it begins wherever they stand), 3, 2, 1, and a bell.
+three tiles before a drop or a way out. Both go to their places (after 8 s it begins wherever they stand), 3, 2, 1, Go, large over the middle of the ring
+for everybody who sees it, and a bell.
 The strip at the top shows both lights and the rounds won, as pale lilac bars with notches, or twelve flames in a duel to hits: a
 look of its own, so nobody takes it for health. (With a larger UI it stands between the player frame and
 the party list, the lights under the names.) The nameplates and the player frame show the light in place of health too, for
