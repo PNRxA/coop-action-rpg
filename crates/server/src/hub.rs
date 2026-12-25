@@ -2104,6 +2104,10 @@ mod tests {
         };
         let (friend, outbox) = join();
         go(friend, "hub");
+        // (Until the zone has let them in, what is said there waits.)
+        while hub.with_worlds(|w| w["w"].members[&friend].arriving.is_some()) {
+            tokio::time::sleep(Duration::from_millis(5)).await;
+        }
         let crowd: Vec<_> = (0..40).map(|_| join()).collect();
         for _ in 0..500 {
             let (id, _) = join();
