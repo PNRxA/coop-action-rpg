@@ -73,7 +73,7 @@ struct Args {
     /// The same in KB.
     #[arg(long, env = "COOP_EVENT_KB_PER_SEC", value_name = "KB", default_value_t = Limits::default().event_bytes_per_sec / 1024)]
     event_kb_per_sec: u32,
-    /// Snapshots (of players and foes) read from one connection each second, likewise.
+    /// Snapshots of the player read from one connection each second, likewise.
     #[arg(long, env = "COOP_STATES_PER_SEC", value_name = "COUNT", default_value_t = Limits::default().states_per_sec)]
     states_per_sec: u32,
     /// The same in KB.

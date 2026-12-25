@@ -13,6 +13,7 @@
 #   native, export      Linux and Windows: the Rust extension (release) and coop-server, one
 #                       runner per OS; then every game from Linux with Godot + export templates
 #                       (cached), and the exported Linux build headless as a smoke test
+#   image    the server's Docker image: built and run once, not published
 #   packages, release   check those four zips; publishing only: create the release with them
 #   macos-*             the same for macOS, on its own: nothing above waits for it. Its two zips
 #                       are added to the release when they are ready.
@@ -381,6 +382,34 @@ jobs:
           if-no-files-found: warn
           retention-days: 7
 
+  # Nothing is published: whoever runs a server builds it (docs/HOSTING.md), and it has to work then.
+  image:
+    name: server image
+    needs: plan
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - *checkout
+
+      - name: Build it
+        run: docker build -t coop-server .
+
+      - name: It runs, is healthy and stops
+        env:
+          VERSION: ${{ needs.plan.outputs.version }}
+        run: |
+          set -euxo pipefail
+          [[ "$(docker run --rm coop-server --version)" == "coop-server $VERSION" ]]
+          docker run -d --name relay -p 7777:7777 -v worlds:/data coop-server
+          for _ in $(seq 20); do
+            curl -fsS http://localhost:7777/health && break
+            sleep 0.5
+          done
+          docker exec relay /usr/local/bin/coop-server --healthcheck
+          docker stop -t 10 relay
+          docker logs relay
+          [[ "$(docker inspect -f '{{.State.ExitCode}}' relay)" == 0 ]]
+
   packages:
     name: check packages
     needs: [plan, native, export]
@@ -404,7 +433,7 @@ jobs:
 
   release:
     name: GitHub Release
-    needs: [plan, tests, packages]
+    needs: [plan, tests, packages, image]
     if: needs.plan.outputs.publish == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 15

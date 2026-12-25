@@ -19,10 +19,10 @@ pub struct Limits {
     pub connections_per_address: usize,
     /// Messages that must arrive (events and requests: everything but snapshots) one connection
     /// may send per second, and their bytes. For worlds of up to [`CROWD`] players; more in larger
-    /// ones, since whoever simulates the foes answers everybody's blows.
+    /// ones, where there are more to trade, duel and make music with.
     pub events_per_sec: u32,
     pub event_bytes_per_sec: u32,
-    /// The same for snapshots (its own state, the foes).
+    /// The same for snapshots of its own state.
     pub states_per_sec: u32,
     pub state_bytes_per_sec: u32,
     /// Worlds made within an hour, by everybody and from one public address. As many may come at
@@ -380,47 +380,42 @@ mod tests {
     fn honest_traffic_is_far_below_the_limits() {
         let l = Limits::default();
         let ev = |e: GameEvent| ClientMsg::Event(e);
-        // Whoever simulates the foes in a zone with 32 players answers every blow: three a
-        // second each, two foes struck on average; and says every shot of the foes.
-        let resolved = ev(GameEvent::HitResolved {
-            attacker: PlayerId(100_000),
+        // A whirl among forty foes, 400 blows of it every four seconds, and every other thing one does beside.
+        let hit = ev(GameEvent::Hit(Hit {
             seq: 100_000,
             entity: EntityId(300),
-            applied: true,
             damage: 20_000,
             crit: true,
             knockback: [1.0; 2],
-            hp: 1_000_000,
-            max_hp: 1_000_000,
-            killed: true,
-            kill_no: 100,
-        });
-        let fired = ev(GameEvent::ProjectileFired {
+            hold_ms: 200,
+            shooter: Some(Shooter {
+                from: [1.0; 2],
+                stagger_pct: 100,
+            }),
+            status: Some(HitStatus {
+                status: 1,
+                secs: 1.0,
+                power: 20_000,
+                stacks: 15,
+            }),
+            limn: Some(Limn {
+                secs: 1.0,
+                more: 150,
+            }),
+            strikes: true,
+        }));
+        let cast = ev(GameEvent::FocusCast {
             seq: 100_000,
-            owner: EntityId(300),
-            kind: 1,
+            cast: 200,
             pos: [1.0; 2],
             vel: [1.0; 2],
-            delay: 1.0,
         });
-        let (blows, shots) = (CROWD as f64 * 3.0 * 2.0, 60.0);
-        let bytes = blows * len(&resolved) + shots * len(&fired);
-        println!("events: {} a second, {bytes} bytes", blows + shots);
-        assert!((blows + shots) * 10.0 <= f64::from(l.events_per_sec));
+        let (blows, others) = (100.0, 30.0);
+        let bytes = blows * len(&hit) + others * len(&cast);
+        println!("events: {} a second, {bytes} bytes", blows + others);
+        assert!((blows + others) * 10.0 <= f64::from(l.events_per_sec));
         assert!(bytes * 10.0 <= f64::from(l.event_bytes_per_sec));
-        // Its snapshots: 15 a second of 24 foes (a level has 11 at most; boss rooms, waves and
-        // dives bring more), and its own state 20 times a second.
-        let foe = EntityState {
-            id: EntityId(300),
-            kind: 300,
-            hp: 1_000_000,
-            max_hp: 1_000_000,
-            status: 0xffff,
-            status_secs: [255; 8],
-            status_power: [300; 8],
-            ..Default::default()
-        };
-        let foes = ClientMsg::EntityStates(vec![foe; 24]);
+        // Its own state 20 times a second.
         let own = ClientMsg::State(PlayerState {
             hp: 100_000,
             max_hp: 100_000,
@@ -430,9 +425,9 @@ mod tests {
             wisp: Some([-3000; 2]),
             ..Default::default()
         });
-        let bytes = 15.0 * len(&foes) + 20.0 * len(&own);
-        println!("states: 35 a second, {bytes} bytes");
-        assert!(35.0 * 10.0 <= f64::from(l.states_per_sec));
+        let bytes = 20.0 * len(&own);
+        println!("states: 20 a second, {bytes} bytes");
+        assert!(20.0 * 10.0 <= f64::from(l.states_per_sec));
         assert!(bytes * 10.0 <= f64::from(l.state_bytes_per_sec));
         // A return with every request open, each as large as it may be, and the lodging.
         let goods = Goods {

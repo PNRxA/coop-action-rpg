@@ -8,7 +8,7 @@ friends' connections to it, directly or through a small online server.
 - What stays as it was: solo, joining by address, LAN play, dedicated servers. Without a configured online
   server the two new ways are not shown.
 - Who may play: whoever has the code, while the game is hosted. A new code every time.
-- What it is not: protection from cheats. A friend's machine still simulates foes and is trusted with its
+- What it is not: protection from cheats. A friend's machine is trusted with its
   own character ([ARCHITECTURE.md](ARCHITECTURE.md)).
 
 What players read about it: [PLAYING.md](PLAYING.md#play-with-friends). In texts for players the Lilypad server is
@@ -44,6 +44,16 @@ has rules of its own: the session's key in the login proof, limits per guest (4 
 bytes, made at every start and handed over in the process (`Hosted::own_way`, `Binding::OWN_GAME`; it is never shown, saved or logged). Without a player key
 nobody gets in either, and it tells nobody the world's code. It has 8 places, and nobody is dropped for being silent: on Windows the clock
 goes on while the computer sleeps. The developers' `bots` get the secret in an environment variable (`COOP_OWN_DOOR`), never on their command line.
+
+**The host's computer runs every zone somebody is in** ([SIMULATION.md](SIMULATION.md)), on up to four threads of the server's own: not on
+the game's, so nobody else's fight waits while the host's window is dragged, minimised or loading. That costs it little: under 1% of a core for a zone with
+one or two in it, 2% for one with eight. `Serving::content` gives the server the levels and numbers the host plays with (`None`: those compiled in),
+`Serving::hooks` the test options from the game's command line (`Hooks::parse`).
+
+**Developer tools** are off for everybody, the host too, until the game says otherwise: `Control::set_dev_tools(DevTools::Off | HostOnly | Everyone)`,
+at any time and from any thread. The host is whoever came by the own door (so the developers' `bots` count as the host). Whom a change concerns is told at once
+(`Welcome::dev`, `ServerMsg::DevTools`); the server refuses commands for a zone from everybody else, and tells everybody who uses the tools
+(`ServerMsg::DevUsed`, once in five minutes for each). It remembers nothing of this: the game does, with the world.
 
 **No door is for web pages.** A page in any browser may connect to ports of its own computer: to both doors at the host's, and at a guest's to the
 port their tunnel begins at. A browser always sends the header `Origin` with that, and our game never does. So both doors, and the one for codes of a dedicated

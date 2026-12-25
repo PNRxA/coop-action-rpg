@@ -1,6 +1,6 @@
 [package]
 name = "coop-server"
-description = "WebSocket relay server for coop-action-rpg"
+description = "Server for coop-action-rpg: runs the zones, passes on what players do, keeps the worlds"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true

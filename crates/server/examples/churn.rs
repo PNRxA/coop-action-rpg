@@ -9,11 +9,10 @@
 //!
 //! Arguments: server URL, connection cycles, cycles running at once, optionally the server's
 //! PID (its RSS and CPU are sampled from /proc). Each cycle joins one of a few worlds, enters
-//! a zone, sends states, a chat line, an enemy snapshot when it is the authority and a few
-//! zone hops, then leaves: one in three closes cleanly with `Leave`, one in three drops the
+//! a zone, sends states, blows, a chat line and a few zone hops, then leaves: one in three closes cleanly with `Leave`, one in three drops the
 //! TCP connection without a word, one in three disappears mid-frame (a truncated frame). Three
-//! long-lived players stay in the world the whole time, so worlds, zones and authority hand-over
-//! stay busy. Reports server RSS at the start, the peak, after all cycles and after a quiet
+//! long-lived players stay in the world the whole time; zones are put down and taken up again all
+//! the while. Reports server RSS at the start, the peak, after all cycles and after a quiet
 //! settle, and fails (exit 1) if the settled RSS is more than `CHURN_MAX_GROWTH_MB` (default
 //! 8) above the start.
 
@@ -85,17 +84,19 @@ async fn cycle(url: &str, i: u64, how: u64, linger: Duration, fails: &AtomicU64)
             ..Default::default()
         }));
         if n % 7 == 3 {
-            out.push(ClientMsg::EntityStates(
-                (0..12)
-                    .map(|e| EntityState {
-                        id: EntityId(e),
-                        hp: 100,
-                        max_hp: 100,
-                        pos: [e as f32 * 20.0, 200.0],
-                        ..Default::default()
-                    })
-                    .collect(),
-            ));
+            let hit = Hit {
+                seq: n as u32,
+                entity: EntityId(n as u32 % 5),
+                damage: 20,
+                crit: false,
+                knockback: [0.0; 2],
+                hold_ms: 0,
+                shooter: None,
+                status: None,
+                limn: None,
+                strikes: false,
+            };
+            out.push(ClientMsg::Event(GameEvent::Hit(hit)));
         }
         if n == 5 {
             out.push(ClientMsg::Event(GameEvent::Chat {
