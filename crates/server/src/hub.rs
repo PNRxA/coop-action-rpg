@@ -1765,14 +1765,15 @@ impl Hub {
             }
             return;
         }
-        if world.dusk() != step
+        let was = world.dusk();
+        if was != step
             && let Some(k) = world.kept()
         {
             Arc::make_mut(&mut k.core).dusk = step;
             world.keep_core(self.store(), world_code, Vec::new());
             for (name, z) in &mut world.zones {
                 match &z.live {
-                    Some(live) => live.push(In::Dusk(step)),
+                    Some(live) => live.push(In::Dusk { was, now: step }),
                     None if !is_run_zone(name) => z.renew(),
                     None => {}
                 }

@@ -5,7 +5,7 @@ use std::sync::Arc;
 use std::sync::atomic::Ordering;
 
 use coop_protocol::{
-    EntityState, GameEvent, PlayerId, PlayerState, ServerMsg, Visitor, ZoneWelcome,
+    EntityState, GameEvent, PlayerId, PlayerState, ServerMsg, Visitor, ZoneWelcome, is_run_zone,
 };
 use coop_sim::content::Content;
 use tokio_tungstenite::tungstenite::Bytes;
@@ -112,10 +112,14 @@ pub(crate) fn begin(worlds: &Worlds, live: &Arc<Live>, turn_of: u64) -> Option<B
                 visit: m.arriving.as_ref().map(|a| a.visit),
             })
             .collect();
-        let dusk = world.dusk();
+        // (Its foes are of the old darkness: then it hears of the new one like any zone that runs.)
+        let dusk = live.dusk_before().unwrap_or_else(|| world.dusk());
         let zone = find(world, live, turn_of)?;
         if people.is_empty() {
             zone.live = None;
+            if live.is_to_start_over() && !is_run_zone(&live.zone) {
+                zone.renew();
+            }
             return None;
         }
         live.forget_visits();
@@ -338,10 +342,14 @@ mod tests {
     const FOREVER: Trip = Trip::Hang(Duration::from_secs(3600));
 
     fn join(hub: &Hub) -> (PlayerId, Arc<Outbox>) {
+        join_as(hub, None)
+    }
+
+    fn join_as(hub: &Hub, key_hash: Option<[u8; 32]>) -> (PlayerId, Arc<Outbox>) {
         let who = Newcomer {
             name: "P".into(),
             appearance: Appearance::default(),
-            key_hash: None,
+            key_hash,
             character: 0,
             transcript: None,
             door: DoorKind::Open,
@@ -399,6 +407,82 @@ mod tests {
             hub.watch();
             hub.pool.hanging() >= threads
         });
+    }
+
+    fn fallen(z: &Zone) -> usize {
+        z.entities
+            .iter()
+            .filter(|e| e.id.0 < 7 && e.hp <= 0)
+            .count()
+    }
+
+    /// Everybody has left [`FIELD`], and seven lie there. `id` goes there, and it takes a moment to be made.
+    fn comes_back_to_the_fallen(hub: &Hub, id: PlayerId) {
+        go(hub, id, FIELD);
+        is_in(hub, id);
+        go(hub, id, "hub");
+        wait("it is put down", || see(hub, FIELD, |z| z.live.is_none()));
+        is_in(hub, id);
+        hub.with_worlds(|w| {
+            let w = w.get_mut("w").unwrap();
+            let z = w.zones.get_mut(FIELD).unwrap();
+            for e in z.entities.iter_mut().filter(|e| e.id.0 < 7) {
+                (e.hp, e.ai) = (0, Default::default());
+                e.ai.t = -1.0;
+            }
+            assert_eq!(fallen(z), 7);
+            w.members.get_mut(&id).unwrap().next_zone = Instant::now() + Duration::from_secs(1);
+        });
+        go(hub, id, FIELD);
+    }
+
+    /// Somebody rests while a zone is still to be made for one who has walked on by then.
+    #[test]
+    fn a_rest_reaches_a_zone_that_is_still_to_be_made() {
+        for elsewhere in [true, false] {
+            let hub = Hub::new(None);
+            let (a, _) = join(&hub);
+            let (b, _) = join(&hub);
+            comes_back_to_the_fallen(&hub, a);
+            says(&hub, if elsewhere { b } else { a }, GameEvent::WorldRested);
+            go(&hub, a, "hub");
+            assert_eq!(see(&hub, FIELD, fallen), 7, "it is made already");
+            wait("nobody waits for it", || {
+                see(&hub, FIELD, |z| z.live.is_none())
+            });
+            go(&hub, a, FIELD);
+            is_in(&hub, a);
+            assert_eq!(see(&hub, FIELD, fallen), 0);
+        }
+    }
+
+    /// The same for another darkness, whether or not they wait for the zone.
+    #[tokio::test(flavor = "multi_thread")]
+    async fn another_darkness_reaches_a_zone_that_is_still_to_be_made() {
+        for stays in [true, false] {
+            let root = crate::store::test_dir(&format!("dusk-{stays}"));
+            let store = crate::store::Store::open(crate::store::Config::new(&root)).unwrap();
+            let hub = Arc::new(Hub::new(Some(Arc::new(store))));
+            hub.open("w").await;
+            let (a, _) = join_as(&hub, Some([7; 32]));
+            comes_back_to_the_fallen(&hub, a);
+            hub.handle("w", a, ClientMsg::SetDusk { step: 2 });
+            if !stays {
+                go(&hub, a, "hub");
+            }
+            assert_eq!(see(&hub, FIELD, fallen), 7, "it is made already");
+            if !stays {
+                wait("nobody waits for it", || {
+                    see(&hub, FIELD, |z| z.live.is_none())
+                });
+                go(&hub, a, FIELD);
+            }
+            is_in(&hub, a);
+            assert_eq!(hub.with_worlds(|w| w.get_mut("w").unwrap().dusk()), 2);
+            assert_eq!(see(&hub, FIELD, fallen), 0, "stays: {stays}");
+            drop(hub);
+            std::fs::remove_dir_all(&root).ok();
+        }
     }
 
     /// However many threads hang for good: zones run and people get in.

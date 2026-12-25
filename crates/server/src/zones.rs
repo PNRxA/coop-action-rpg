@@ -131,7 +131,11 @@ pub(crate) enum In {
     Hears(PlayerId, GameEvent),
     /// Somebody rested elsewhere in the world.
     Rests,
-    Dusk(u8),
+    /// The world was as dark as `was`, and is as dark as `now`.
+    Dusk {
+        was: u8,
+        now: u8,
+    },
     /// Who is in the world, and where, has changed.
     Roster,
 }
@@ -190,7 +194,7 @@ impl Inbox {
             }
             In::Rests if std::mem::replace(&mut self.rests, true) => return,
             In::Roster if std::mem::replace(&mut self.roster, true) => return,
-            In::Rests | In::Roster | In::Dusk(_) => {}
+            In::Rests | In::Roster | In::Dusk { .. } => {}
         }
         self.list.push(what);
     }
@@ -258,11 +262,29 @@ impl Live {
     /// Leaves out who came and went and stood where: whoever makes the zone asks the hub who is there.
     pub fn forget_visits(&self) {
         let mut inbox = lock(&self.inbox);
-        let old = inbox.take();
-        let kept = old
-            .into_iter()
-            .filter(|w| matches!(w, In::Hears(..) | In::Rests | In::Roster));
+        let old = inbox.take().into_iter();
+        let kept = old.filter(|w| !matches!(w, In::Enters(..) | In::Leaves(_) | In::State(..)));
         kept.for_each(|w| inbox.push(w));
+    }
+
+    /// How dark the world was before the first change of that which the zone hasn't heard of yet.
+    pub fn dusk_before(&self) -> Option<u8> {
+        let inbox = lock(&self.inbox);
+        inbox.list.iter().find_map(|w| match w {
+            In::Dusk { was, .. } => Some(*was),
+            _ => None,
+        })
+    }
+
+    /// Something waits here that makes a zone nobody is in start over: a rest, or another darkness.
+    pub fn is_to_start_over(&self) -> bool {
+        let is = |w: &In| {
+            matches!(
+                w,
+                In::Rests | In::Dusk { .. } | In::Hears(_, GameEvent::WorldRested)
+            )
+        };
+        lock(&self.inbox).list.iter().any(is)
     }
 
     pub fn is_told_something(&self) -> bool {
@@ -501,7 +523,7 @@ impl Run {
                 In::State(id, st) => sim.state(*id, st),
                 In::Hears(id, ev) => sim.hears(*id, ev),
                 In::Rests => sim.rests(None),
-                In::Dusk(step) => sim.set_dusk(*step),
+                In::Dusk { now, .. } => sim.set_dusk(*now),
                 In::Roster => sim.trial_roster(),
             }
             if self.last.len() >= LAST_WORDS {
