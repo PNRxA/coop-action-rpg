@@ -15,6 +15,8 @@ mod hits;
 mod kept;
 mod people;
 mod rest;
+#[cfg(test)]
+mod scene;
 mod shots;
 mod spawn;
 #[cfg(test)]

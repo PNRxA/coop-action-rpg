@@ -568,3 +568,319 @@ impl ZoneSim {
         }
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::super::scene::*;
+    use super::*;
+    use crate::world_events::{POOL_SIZE, SCALE_CAP};
+    use crate::zone_sim::Out;
+    use coop_protocol::Visitor;
+
+    const START: u64 = 600_000;
+
+    /// A zone a second before `kind` begins in it, with `players`.
+    fn soon(kind: EventKind, players: u32) -> ZoneSim {
+        let zone = "rootwound";
+        let cfg = ScheduleCfg::from_flag(&format!("{}@{zone}:600", kind.id()));
+        assert!(cfg.is_some());
+        let mut z = fresh(zone, 0, START - 1, cfg);
+        party(&mut z, players);
+        z
+    }
+
+    fn begun(kind: EventKind, players: u32) -> ZoneSim {
+        let mut z = soon(kind, players);
+        assert!(
+            plays(&mut z, 0.9)
+                .iter()
+                .all(|o| !matches!(o, Out::Event(GameEvent::WorldEventState { .. })))
+        );
+        assert!(z.event().is_none() && up(&z).is_empty());
+        let out = plays(&mut z, 0.2);
+        assert_eq!(states(&out).len(), 1, "told at once");
+        let e = z.event().expect("it runs");
+        assert_eq!((e.slot, e.kind), (START / 600, kind.num()));
+        assert_eq!(u32::from(e.goal), kind.goal(players));
+        z
+    }
+
+    fn up(z: &ZoneSim) -> Vec<u32> {
+        let pool = z.foes.iter().filter(|(id, _)| we::is_pool(**id));
+        pool.filter(|(_, f)| f.alive())
+            .map(|(id, _)| id.0)
+            .collect()
+    }
+
+    fn states(out: &[Out]) -> Vec<(u16, bool)> {
+        heard(out)
+            .filter_map(|e| match e {
+                GameEvent::WorldEventState { progress, done, .. } => Some((*progress, *done)),
+                _ => None,
+            })
+            .collect()
+    }
+
+    #[test]
+    fn a_vigil_is_held_to_its_goal() {
+        for n in [1, 2, 4] {
+            let mut z = begun(EventKind::Vigil, n);
+            let beacon = z.event.site.as_ref().unwrap().beacon;
+            let (goal, most) = (EventKind::Vigil.goal(n), EventKind::Vigil.concurrent(n));
+            plays(&mut z, SPAWN_EVERY * most as f32);
+            for k in 0..goal {
+                plays(&mut z, SPAWN_EVERY + 0.1);
+                let left = goal - k;
+                assert_eq!(up(&z).len() as u32, most.min(left), "{k} of {goal}");
+                for id in up(&z) {
+                    let f = &z.foes[&EntityId(id)];
+                    let is = f.brain.def.archetype;
+                    assert_eq!(f.brain.home, we::over_floor(is, beacon));
+                }
+                let one = up(&z)[0];
+                fell(&mut z, one);
+                let said = states(&z.take_out());
+                assert_eq!(said, [((k + 1) as u16, k + 1 == goal)]);
+            }
+            let out = plays(&mut z, GRACE + 0.1);
+            assert_eq!(logged(&out, "why=goal done=true"), 1);
+            assert!(up(&z).is_empty());
+            // It is over for good, though its time isn't up: who comes hears so.
+            let out = plays(&mut z, 20.0);
+            assert!(states(&out).is_empty() && up(&z).is_empty());
+            enters(&mut z, 9, Visitor::default());
+            assert_eq!(states(&z.take_out()), [(goal as u16, true)]);
+        }
+    }
+
+    #[test]
+    fn the_quarry_is_an_elite_with_three_lives_and_ends_the_hunt() {
+        for n in [1, 2, 4] {
+            let mut z = begun(EventKind::Hunt, n);
+            assert_eq!(up(&z), [QUARRY.0]);
+            plays(&mut z, 0.2);
+            let whole = |z: &ZoneSim| {
+                let f = &z.foes[&QUARRY];
+                assert_eq!(f.brain.elite, Elite::Shielded);
+                let coop = &z.content.tuning.coop;
+                let usual = scaled_max_hp(f.brain.base_max_hp(), z.players(), coop);
+                assert_eq!(f.brain.max_hp, usual * 3);
+                f.brain.hp as f32 / f.brain.max_hp as f32
+            };
+            assert_eq!(whole(&z), 1.0);
+            // Half of it gone, one more comes: it stays half.
+            z.foes.get_mut(&QUARRY).unwrap().brain.hp /= 2;
+            enters(&mut z, 9, Visitor::default());
+            let out = plays(&mut z, 0.1);
+            assert!((whole(&z) - 0.5).abs() < 0.01);
+            assert_eq!(logged(&out, "[event] hunt quarry e=900"), 1);
+            // Its escort goes with it. They don't count.
+            let out = plays(&mut z, 30.0);
+            assert!(logged(&out, "[event] quarry roams leg=") >= 1);
+            let most = EventKind::Hunt.concurrent(n + 1);
+            assert_eq!(up(&z).len() as u32, most);
+            for id in up(&z).into_iter().skip(1) {
+                fell(&mut z, id);
+            }
+            assert_eq!(z.event().unwrap().progress, 0);
+            fell(&mut z, QUARRY.0);
+            assert!(z.event().unwrap().done);
+            plays(&mut z, 30.0);
+            assert!(up(&z).is_empty(), "it doesn't come back");
+        }
+    }
+
+    #[test]
+    fn a_glowfall_counts_what_everybody_gathers() {
+        let mut z = begun(EventKind::Rush, 2);
+        let slot = z.event().unwrap().slot;
+        z.event_hears(PlayerId(1), slot, 5);
+        z.event_hears(PlayerId(1), slot + 1, 5);
+        z.event_hears(PlayerId(7), slot, 5);
+        assert_eq!(z.event().unwrap().progress, 5);
+        z.event_hears(PlayerId(2), slot, u16::MAX);
+        let e = z.event().unwrap();
+        assert!(e.done && e.progress == e.goal);
+        let out = plays(&mut z, 1.0);
+        assert_eq!(logged(&out, "[event] +5 from #1"), 1);
+        assert_eq!(logged(&out, "why=goal"), 1);
+        assert!(up(&z).is_empty());
+        // Nobody gathers a vigil to its end.
+        let mut z = begun(EventKind::Vigil, 1);
+        z.event_hears(PlayerId(1), slot, u16::MAX);
+        assert_eq!(z.event().unwrap().progress, 0);
+    }
+
+    #[test]
+    fn time_ends_every_kind() {
+        for kind in EventKind::ALL {
+            let mut z = begun(kind, 1);
+            let out = plays(&mut z, kind.duration() as f32 - 1.0);
+            assert!(z.event().is_some());
+            // Every two seconds, as long as nothing happens.
+            let n = states(&out).len() as i64;
+            assert!((n - kind.duration() as i64 / 2).abs() <= 2, "{n}");
+            let out = plays(&mut z, 1.0);
+            assert_eq!(logged(&out, "why=time done=false"), 1);
+            assert!(z.event().is_none() && up(&z).is_empty());
+            assert_eq!(logged(&plays(&mut z, 5.0), "[event]"), 0);
+        }
+    }
+
+    #[test]
+    fn the_party_grows_and_the_pool_never_does() {
+        let mut z = begun(EventKind::Vigil, 1);
+        party(&mut z, 20);
+        plays(&mut z, 0.1);
+        let e = z.event().unwrap();
+        assert_eq!(e.participants, 20);
+        assert_eq!(u32::from(e.goal), EventKind::Vigil.goal(SCALE_CAP));
+        for _ in 0..60 {
+            plays(&mut z, 1.0);
+            let n = up(&z).len() as u32;
+            assert!(n <= EventKind::Vigil.concurrent(20) && n <= POOL_SIZE);
+        }
+        for id in 2..=20 {
+            leaves(&mut z, id);
+        }
+        plays(&mut z, 0.1);
+        let now = z.event().unwrap();
+        assert_eq!((now.goal, now.participants), (e.goal, 20));
+    }
+
+    #[test]
+    fn none_begins_around_who_learns_the_game_alone() {
+        let spared = Visitor {
+            spared: true,
+            ..Default::default()
+        };
+        let mut z = soon(EventKind::Vigil, 0);
+        plays(&mut z, 5.0);
+        assert!(z.event().is_none(), "nobody is here");
+        enters(&mut z, 1, spared);
+        plays(&mut z, 5.0);
+        assert!(z.event().is_none() && up(&z).is_empty());
+        enters(&mut z, 2, Visitor::default());
+        plays(&mut z, 0.1);
+        assert!(z.event().is_some());
+    }
+
+    #[test]
+    fn an_event_goes_on_from_its_snapshot() {
+        let mut z = begun(EventKind::Vigil, 3);
+        plays(&mut z, 10.0);
+        for id in up(&z) {
+            fell(&mut z, id);
+        }
+        plays(&mut z, 3.0);
+        let (was, there) = (z.event().unwrap(), up(&z));
+        assert!(was.progress > 0 && !there.is_empty());
+        let mut z = going(&z);
+        assert_eq!((z.event(), up(&z)), (Some(was), there));
+        party(&mut z, 1);
+        let out = plays(&mut z, 1.0);
+        assert_eq!(z.event(), Some(was));
+        assert_eq!(logged(&out, "[event] runs"), 0);
+
+        // The quarry is the one it was.
+        let mut z = begun(EventKind::Hunt, 2);
+        plays(&mut z, 5.0);
+        z.foes.get_mut(&QUARRY).unwrap().brain.hp /= 3;
+        z.foes.get_mut(&QUARRY).unwrap().brain.shield = 0;
+        let (hp, max) = (z.foes[&QUARRY].brain.hp, z.foes[&QUARRY].brain.max_hp);
+        let mut z = going(&z);
+        party(&mut z, 2);
+        plays(&mut z, 0.5);
+        let f = &z.foes[&QUARRY].brain;
+        assert_eq!((f.max_hp, f.shield), (max, 0));
+        assert!((f.hp - hp).abs() <= 3, "{} of {hp}", f.hp);
+
+        // One that was won isn't won again, and one whose time is up is gone.
+        fell(&mut z, QUARRY.0);
+        let won = z.event();
+        let mut z = going(&z);
+        party(&mut z, 2);
+        let out = plays(&mut z, 5.0);
+        assert_eq!((z.event(), logged(&out, "[event] over")), (won, 0));
+        assert!(up(&z).is_empty());
+        z.clock.unix += 300;
+        assert!(going(&z).event().is_none());
+    }
+
+    #[test]
+    fn a_developers_event_takes_the_schedules_place() {
+        let mut z = begun(EventKind::Vigil, 1);
+        plays(&mut z, 2.0);
+        let one = up(&z)[0];
+        fell(&mut z, one);
+        let was = z.event();
+        let me = PlayerId(1);
+        assert!(z.event_dev(me, &["hunt", "end"]).is_err());
+        z.event_dev(me, &["hunt", "start"]).unwrap();
+        plays(&mut z, 1.0);
+        let e = z.event().unwrap();
+        assert_eq!((e.kind, e.progress), (EventKind::Hunt.num(), 0));
+        // Heard again it doesn't begin again.
+        let (at, here) = (e.slot.to_string(), z.zone.id.clone());
+        let again = z.event_dev(me, &["hunt", "start", &here, &at]);
+        assert_eq!(again.as_deref(), Ok(""));
+        // It goes on in a zone made again, and ends when told to.
+        let mut z2 = going(&z);
+        assert_eq!(z2.event(), Some(e));
+        party(&mut z2, 1);
+        plays(&mut z2, 1.0);
+        assert!(z2.event_dev(me, &["vigil", "end"]).is_err());
+        z2.event_dev(me, &["hunt", "end"]).unwrap();
+        let out = plays(&mut z2, 1.0);
+        assert_eq!(logged(&out, "why=time"), 1);
+        // Won, it makes way for what it interrupted.
+        assert!(z.event_dev(me, &["vigil", "advance"]).is_err());
+        z.event_dev(me, &["hunt", "advance"]).unwrap();
+        assert!(z.event().unwrap().done);
+        let out = plays(&mut z, GRACE + DEV_REST + 0.2);
+        assert_eq!(logged(&out, "the schedule is back"), 1);
+        assert_eq!(z.event(), was);
+
+        for bad in [
+            &["vigil", "start", "hub"][..],
+            &["vigil", "start", "rootwound", "nan"],
+            &["vigil", "start", "rootwound", "0"],
+            &["vigil", "start", "rootwound", "18446744073709551615"],
+            &["party", "start"],
+            &["vigil"],
+            &["vigil", "dance"],
+            &[],
+        ] {
+            assert!(z.event_dev(me, bad).is_err(), "{bad:?}");
+        }
+        let mut hub = fresh("hub", 0, START, None);
+        assert!(hub.event_dev(me, &["vigil", "start"]).is_err());
+        plays(&mut hub, 1.0);
+    }
+
+    #[test]
+    fn a_senseless_snapshot_is_no_event() {
+        let z = begun(EventKind::Vigil, 1);
+        let was = z.event().unwrap();
+        for e in [
+            EventSnap { kind: 77, ..was },
+            EventSnap {
+                slot: u64::MAX,
+                ..was
+            },
+            EventSnap { slot: 0, ..was },
+        ] {
+            assert!(going_with(&z, None, Some(&e)).event().is_none(), "{e:?}");
+        }
+        let zero = EventSnap {
+            progress: u16::MAX,
+            goal: 0,
+            participants: 0,
+            ..was
+        };
+        let mut z = going_with(&z, None, Some(&zero));
+        party(&mut z, 1);
+        plays(&mut z, 1.0);
+        assert!(z.event().is_some());
+    }
+}

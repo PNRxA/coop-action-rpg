@@ -470,3 +470,419 @@ impl Trial {
         }
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::super::scene::*;
+    use super::*;
+    use crate::trials::{COUNTDOWN, FLAME_FALL, FLAME_HIT};
+    use crate::zone_sim::Out;
+
+    fn room(kind: TrialKind, players: u32) -> ZoneSim {
+        let mut z = fresh(&RunId::new(kind, 7, 20, 0).zone_id(), 0, 0, None);
+        party(&mut z, players);
+        z
+    }
+
+    fn act(z: &mut ZoneSim, id: u32, act: Act, pos: V2) {
+        let act = act.num();
+        let pos = pos.arr();
+        z.trial_hears(PlayerId(id), &GameEvent::TrialAct { act, arg: 0, pos });
+    }
+
+    fn run(z: &ZoneSim) -> &Run {
+        &z.trial.as_ref().expect("a trial").run
+    }
+
+    fn begun(kind: TrialKind, players: u32) -> ZoneSim {
+        let mut z = room(kind, players);
+        act(&mut z, 1, Act::Begin, V2::ZERO);
+        assert_eq!(run(&z).phase, Phase::Countdown);
+        let out = plays(&mut z, COUNTDOWN + 0.1);
+        assert_eq!(run(&z).phase, Phase::Running);
+        let line = format!("with {players} player(s)");
+        assert_eq!(logged(&out, &line), 1);
+        z
+    }
+
+    fn states(out: &[Out]) -> Vec<TrialSnap> {
+        heard(out)
+            .filter_map(|e| match e {
+                GameEvent::TrialState(s) => Some(s.clone()),
+                _ => None,
+            })
+            .collect()
+    }
+
+    /// Player `id` takes the lantern where it lies.
+    fn takes(z: &mut ZoneSim, id: u32) {
+        let at = run(z).item;
+        stands(z, id, at);
+        act(z, id, Act::Take, at);
+        assert_eq!(run(z).carrier, Some(PlayerId(id)));
+    }
+
+    fn altar(z: &ZoneSim) -> V2 {
+        z.trial.as_ref().unwrap().altar
+    }
+
+    #[test]
+    fn a_lantern_is_carried_to_its_altar() {
+        for n in [1, 2, 4] {
+            let mut z = begun(TrialKind::Lantern, n);
+            assert_eq!(z.trial.as_ref().unwrap().gates, 1);
+            takes(&mut z, n);
+            let start = run(&z).item;
+            // Not from afar, whatever they say, and not by who doesn't carry it.
+            let (at, there) = (start + V2::new(40.0, 0.0), altar(&z));
+            stands(&mut z, n, at);
+            act(&mut z, n, Act::Deliver, there);
+            if n > 1 {
+                stands(&mut z, 1, there);
+                act(&mut z, 1, Act::Deliver, there);
+            }
+            assert_eq!(run(&z).phase, Phase::Running);
+            act(&mut z, n, Act::BearerHit, at);
+            stands(&mut z, n, there);
+            z.take_out();
+            act(&mut z, n, Act::Deliver, there);
+            let out = plays(&mut z, 0.1);
+            assert_eq!(logged(&out, "[trial] finished: "), 1);
+            let last = states(&out).pop().expect("the state");
+            assert_eq!(last.phase, Phase::Done.num());
+            assert_eq!((last.party, last.meter), (n as u8, 100 - FLAME_HIT));
+            let told = |o: &Out| {
+                matches!(o, Out::World(PlayerId(1), GameEvent::TrialNotice { phase: 3, players, .. })
+                    if u32::from(*players) == n)
+            };
+            assert_eq!(out.iter().filter(|o| told(o)).count(), 1);
+            // Done stays done, and its clock stands.
+            let secs = run(&z).secs;
+            assert_eq!(logged(&plays(&mut z, 5.0), "[trial] finished"), 0);
+            assert_eq!(run(&z).secs, secs);
+        }
+    }
+
+    #[test]
+    fn a_bearer_who_falls_or_leaves_drops_the_lantern() {
+        let mut z = begun(TrialKind::Lantern, 2);
+        takes(&mut z, 1);
+        let at = run(&z).item + V2::new(200.0, 0.0);
+        stands(&mut z, 1, at);
+        falls(&mut z, 1);
+        assert_eq!((run(&z).carrier, run(&z).item), (None, at));
+        assert_eq!((run(&z).falls, run(&z).flame), (1, 100 - FLAME_FALL));
+        // Their own game asks for that too, and they bleed out: one fall.
+        let drop = GameEvent::TrialAct {
+            act: Act::Drop.num(),
+            arg: 1,
+            pos: at.arr(),
+        };
+        z.trial_hears(PlayerId(1), &drop);
+        z.trial_hears(PlayerId(1), &GameEvent::PlayerDied);
+        assert_eq!((run(&z).falls, run(&z).flame), (1, 100 - FLAME_FALL));
+        z.trial_hears(PlayerId(1), &GameEvent::PlayerRespawned);
+        falls(&mut z, 1);
+        assert_eq!(run(&z).falls, 2);
+
+        takes(&mut z, 2);
+        let at = at + V2::new(100.0, -20.0);
+        stands(&mut z, 2, at);
+        z.take_out();
+        leaves(&mut z, 2);
+        assert_eq!((run(&z).carrier, run(&z).item), (None, at));
+        let out = z.take_out();
+        assert_eq!(logged(&out, "the bearer #2 left: lantern dropped at"), 1);
+        assert_eq!(states(&out).len(), 1);
+    }
+
+    /// Players stand on every plate of a lock, or run from one to the next.
+    fn opens(z: &mut ZoneSim, lock: u8, players: u32) {
+        let t = z.trial.as_ref().unwrap();
+        let of: Vec<V2> = (t.plates.iter())
+            .filter(|p| p.lock == lock)
+            .map(|p| p.pos)
+            .collect();
+        for at in of.chunks(players as usize) {
+            for (id, at) in (1..).zip(at) {
+                stands(z, id, *at);
+            }
+            plays(z, 1.0);
+        }
+    }
+
+    #[test]
+    fn the_vault_opens_lock_by_lock() {
+        for n in [1, 2, 4] {
+            let mut z = begun(TrialKind::Plates, n);
+            let last = z.trial.as_ref().unwrap().plates.iter().map(|p| p.lock);
+            let last = last.max().unwrap();
+            for lock in 1..=last {
+                assert_eq!(run(&z).phase, Phase::Running);
+                opens(&mut z, lock, n);
+                assert_ne!(run(&z).open & (1 << lock), 0, "lock {lock} with {n}");
+                assert_eq!(z.trial.as_ref().unwrap().gates, run(&z).gates());
+            }
+            assert_eq!(run(&z).phase, Phase::Done);
+            assert_eq!(run(&z).misses, 0);
+        }
+    }
+
+    #[test]
+    fn a_plate_holds_a_moment_and_then_lets_go() {
+        let mut z = begun(TrialKind::Plates, 2);
+        let (one, away) = (z.trial.as_ref().unwrap().plates[0].pos, z.zone.spawn);
+        stands(&mut z, 1, one);
+        plays(&mut z, 0.5);
+        stands(&mut z, 1, away);
+        plays(&mut z, tr::plate_latch(2) - 0.2);
+        assert!(run(&z).timers[0] > 0.0);
+        let out = plays(&mut z, 0.4);
+        assert_eq!((run(&z).timers[0], run(&z).misses), (0.0, 1));
+        assert_eq!(logged(&out, "a plate's hold ran out (misses 1)"), 1);
+        // Nobody holds a plate lying down.
+        stands(&mut z, 1, one);
+        falls(&mut z, 1);
+        plays(&mut z, 0.5);
+        assert_eq!(run(&z).timers[0], 0.0);
+        // Alone one has the time to run, whatever number is there: a developer's rules.
+        z.trial_dev(&["solo"]).unwrap();
+        stands(&mut z, 2, one);
+        plays(&mut z, 0.1);
+        assert_eq!(run(&z).timers[0], tr::plate_latch(1));
+    }
+
+    fn wave(z: &ZoneSim) -> Vec<Vec<u32>> {
+        let t = z.trial.as_ref().unwrap();
+        tr::wave_tethers(&t.slots, t.run.stage, t.run.size.into())
+    }
+
+    #[test]
+    fn tethers_are_felled_wave_by_wave() {
+        for n in [1, 2, 4] {
+            let mut z = begun(TrialKind::Linked, n);
+            let waves = tr::link_waves(n as u8);
+            for w in 1..=waves {
+                assert_eq!((run(&z).phase, run(&z).stage), (Phase::Running, w));
+                let out = plays(&mut z, tr::WAVE_GAP + 0.1);
+                assert_eq!(logged(&out, &format!("[trial] wave {w}: ")), 1);
+                let all: BTreeSet<u32> = wave(&z).concat().into_iter().collect();
+                let up = z.foes.values().filter(|f| f.alive()).count();
+                assert_eq!(up, all.len(), "wave {w} with {n}");
+                for e in all {
+                    fell(&mut z, e);
+                }
+                plays(&mut z, 0.1);
+            }
+            assert_eq!(run(&z).phase, Phase::Done);
+            assert_eq!(run(&z).misses, 0);
+        }
+    }
+
+    #[test]
+    fn who_falls_alone_of_a_tether_rises_again() {
+        let mut z = begun(TrialKind::Linked, 2);
+        plays(&mut z, 1.1);
+        let one = wave(&z)[0][0];
+        fell(&mut z, one);
+        plays(&mut z, tr::link_window(2) - 0.1);
+        let foe = |z: &ZoneSim| z.foes[&EntityId(one)].alive();
+        assert!(!foe(&z));
+        let out = plays(&mut z, 0.3);
+        assert!(foe(&z));
+        assert_eq!(run(&z).misses, 1);
+        assert_eq!(logged(&out, "a tether's window ran out: 1 rose"), 1);
+    }
+
+    #[test]
+    fn a_run_goes_on_from_any_phase() {
+        // The lobby and the countdown.
+        let mut z = room(TrialKind::Lantern, 1);
+        let mut z2 = going(&z);
+        assert!(!z2.stale() && run(&z2).phase == Phase::Lobby);
+        assert_eq!(logged(&plays(&mut z2, 1.0), "[trial]"), 1, "nobody is here");
+        act(&mut z, 1, Act::Begin, V2::ZERO);
+        plays(&mut z, 1.0);
+        let mut z = going(&z);
+        party(&mut z, 1);
+        plays(&mut z, COUNTDOWN - 1.1);
+        assert_eq!(run(&z).phase, Phase::Countdown);
+        plays(&mut z, 0.2);
+        assert_eq!(run(&z).phase, Phase::Running);
+
+        // The lantern carried by somebody who doesn't come back lies where they were.
+        takes(&mut z, 1);
+        let at = run(&z).item + V2::new(300.0, -40.0);
+        stands(&mut z, 1, at);
+        falls(&mut z, 1);
+        z.trial_hears(PlayerId(1), &GameEvent::PlayerRespawned);
+        takes(&mut z, 1);
+        plays(&mut z, 0.1);
+        let was = run(&z).clone();
+        let mut same = going(&z);
+        party(&mut same, 1);
+        assert_eq!(same.trial.as_ref().unwrap().gates, 1);
+        assert_eq!(run(&same), &was);
+        let mut z = going(&z);
+        enters(&mut z, 9, Default::default());
+        let out = plays(&mut z, DT);
+        assert_eq!(logged(&out, "[trial] started"), 0);
+        assert_eq!((run(&z).carrier, run(&z).item), (None, at));
+        assert_eq!((run(&z).falls, run(&z).flame), (was.falls, was.flame));
+
+        // Who lay there already doesn't fall again.
+        let mut z = going(&z);
+        enters(&mut z, 9, Default::default());
+        let st = coop_protocol::PlayerState {
+            anim: coop_protocol::AnimState::Downed,
+            ..Default::default()
+        };
+        z.state(PlayerId(9), &st);
+        plays(&mut z, 0.1);
+        z.trial_hears(PlayerId(9), &GameEvent::PlayerDied);
+        assert_eq!(run(&z).falls, was.falls);
+
+        // Done: nobody finishes it twice.
+        takes(&mut z, 9);
+        let there = altar(&z);
+        stands(&mut z, 9, there);
+        act(&mut z, 9, Act::Deliver, there);
+        let secs = run(&z).secs;
+        let mut z = going(&z);
+        party(&mut z, 1);
+        assert_eq!(logged(&plays(&mut z, 3.0), "[trial] finished"), 0);
+        assert_eq!((run(&z).phase, run(&z).secs), (Phase::Done, secs));
+    }
+
+    #[test]
+    fn locks_and_waves_go_on_where_they_were() {
+        let mut z = begun(TrialKind::Plates, 1);
+        opens(&mut z, 1, 1);
+        let two = z.trial.as_ref().unwrap().plates.clone();
+        let two: Vec<V2> = two.iter().filter(|p| p.lock == 2).map(|p| p.pos).collect();
+        stands(&mut z, 1, two[0]);
+        plays(&mut z, 0.1);
+        let mut z = going(&z);
+        assert_eq!(z.trial.as_ref().unwrap().gates, 0b11);
+        party(&mut z, 1);
+        stands(&mut z, 1, two[1]);
+        let out = plays(&mut z, 0.1);
+        assert_eq!((run(&z).open, run(&z).misses), (0b110, 0));
+        assert_eq!(logged(&out, "[trial] lock"), 1);
+
+        let mut z = begun(TrialKind::Linked, 2);
+        plays(&mut z, 1.1);
+        let first = wave(&z);
+        fell(&mut z, first[0][0]);
+        plays(&mut z, 1.0);
+        let left = run(&z).timers[0];
+        let mut z = going(&z);
+        party(&mut z, 2);
+        let out = plays(&mut z, 0.1);
+        assert_eq!(logged(&out, "[trial] wave"), 0, "it is not woken again");
+        assert!((left - run(&z).timers[0] - 0.1).abs() < 0.02);
+        fell(&mut z, first[0][1]);
+        plays(&mut z, 0.1);
+        assert_eq!((run(&z).stage, run(&z).misses), (2, 0));
+    }
+
+    #[test]
+    fn a_run_everybody_left_cant_go_on() {
+        for kind in TrialKind::ALL {
+            // One that waits in its lobby can, and a new one.
+            let z = room(kind, 1);
+            assert!(!z.stale() && !left(&z).stale(), "{kind:?}");
+            let mut z = left(&begun(kind, 1));
+            assert!(z.stale() && z.trial().is_none(), "{kind:?}");
+            party(&mut z, 1);
+            act(&mut z, 1, Act::Begin, V2::ZERO);
+            falls(&mut z, 1);
+            let out = plays(&mut z, 20.0);
+            assert!(states(&out).is_empty());
+            assert!(!out.iter().any(|o| matches!(o, Out::World(..))));
+            assert_eq!(run(&z).phase, Phase::Lobby);
+            // Nor by way of a zone made again.
+            assert!(going(&z).stale());
+        }
+        // A foe felled in the lobby is enough.
+        let mut z = room(TrialKind::Lantern, 1);
+        fell(&mut z, 0);
+        assert!(left(&z).stale());
+    }
+
+    #[test]
+    fn states_and_notices_keep_their_rhythm() {
+        let mut z = room(TrialKind::Lantern, 2);
+        assert_eq!(states(&z.take_out()).len(), 2, "to everyone who comes");
+        let notices = |out: &[Out]| out.iter().filter(|o| matches!(o, Out::World(..))).count();
+        let out = plays(&mut z, 10.1);
+        assert_eq!((states(&out).len(), notices(&out)), (5, 1));
+        assert_eq!(notices(&plays(&mut z, 10.0)), 1);
+        z.trial_roster();
+        assert_eq!(notices(&plays(&mut z, 0.1)), 1);
+        act(&mut z, 2, Act::Begin, V2::ZERO);
+        let out = z.take_out();
+        assert!(
+            out.iter()
+                .any(|o| matches!(o, Out::Answer(PlayerId(2), GameEvent::TrialState(_))))
+        );
+        // Rung twice: once.
+        act(&mut z, 1, Act::Begin, V2::ZERO);
+        assert!(z.take_out().is_empty());
+        assert_eq!(notices(&plays(&mut z, 0.1)), 1);
+    }
+
+    #[test]
+    fn nonsense_changes_nothing() {
+        let mut z = begun(TrialKind::Lantern, 2);
+        takes(&mut z, 1);
+        let was = run(&z).clone();
+        let there = altar(&z);
+        z.take_out();
+        // Somebody who isn't here, and one who was never seen.
+        enters(&mut z, 5, Default::default());
+        z.take_out();
+        for id in [2, 5, 77, u32::MAX] {
+            for a in 0..=u8::MAX {
+                for pos in [there.arr(), [f32::NAN, 0.0], [f32::INFINITY, f32::MIN]] {
+                    let ev = GameEvent::TrialAct {
+                        act: a,
+                        arg: u32::MAX,
+                        pos,
+                    };
+                    z.trial_hears(PlayerId(id), &ev);
+                }
+            }
+        }
+        z.trial_hears(PlayerId(77), &GameEvent::PlayerDied);
+        assert!(z.take_out().is_empty());
+        assert_eq!(run(&z), &was);
+        // The bearer, from nowhere: they are where they were seen.
+        act(&mut z, 1, Act::Deliver, V2::new(f32::NAN, f32::NAN));
+        assert_eq!(run(&z).phase, Phase::Running);
+        act(&mut z, 1, Act::Drop, V2::new(f32::NAN, f32::NAN));
+        assert_eq!(run(&z).item, was.item);
+        takes(&mut z, 1);
+        stands(&mut z, 1, V2::new(f32::NAN, f32::INFINITY));
+        plays(&mut z, 0.1);
+        leaves(&mut z, 1);
+        assert_eq!(run(&z).item, was.item);
+
+        // A snapshot of another trial, and one that makes no sense.
+        let mut snap = begun(TrialKind::Linked, 1).trial().unwrap();
+        assert!(
+            going_with(&room(TrialKind::Lantern, 1), Some(&snap), None)
+                .trial()
+                .is_some()
+        );
+        snap.item = [f32::NAN; 2];
+        snap.secs = f32::NAN;
+        snap.stage_at = f32::INFINITY;
+        (snap.stage, snap.size, snap.open) = (255, 255, u32::MAX);
+        snap.timers = vec![u16::MAX; 300];
+        let mut z = going_with(&room(TrialKind::Linked, 1), Some(&snap), None);
+        party(&mut z, 1);
+        plays(&mut z, 1.0);
+        assert!(finite(run(&z).item));
+    }
+}
