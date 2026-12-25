@@ -1919,9 +1919,9 @@ stage_left-fight() {
 
 # What a latecomer sees first is the zone as it stands: the foes with their health, and the shots in the air.
 stage_first-frame() {
-  SIM="--enemies=bloomspitter --respawn=6" start_server
+  start_server --allow-dev
   local C=(--connect="$URL" --world=first --zone=rootwound --bot --stay --invulnerable) A B i e hp shots=0 bad=0
-  gd --quit-after 200000 -- "${C[@]}" --fight --hit-mul=2 --name=Alpha --profile=ff-a >"$D/a.log" 2>&1 &
+  gd --quit-after 200000 -- "${C[@]}" --fight --name=Alpha --profile=ff-a --console="waitfor welcome; wait 1; spawn bloomspitter 8" >"$D/a.log" 2>&1 &
   A=$!
   wait_count "$D/a.log" "\[combat\] hit e=" 5 || fail "Alpha fights nobody"
   for i in 1 2 3 4 5 6 7 8; do
@@ -2725,6 +2725,8 @@ stage_deeds() {
   L="$D/ada.log"
   gd --quit-after 200000 -- "${RUN[@]}" --go="$D/go" --console="waitfor go 400; wait 1; quit" --name=Ada --profile=deeds >"$L" 2>&1 &
   wait_log "$L" "\\[deed\\] done clean_room/1" 300 || fail "ten foes in a row unhurt were no deed"
+  # (It is said once the one before it has been read.)
+  wait_log "$L" "\\[deed\\] told: Deed: A Clean Room" 100
   touch "$D/go"
   wait "$!"
   grep -q "\[deed\] count jack/thornblade 1" "$L" || fail "a kill with the blade did not count"
