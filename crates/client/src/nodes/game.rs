@@ -2067,7 +2067,7 @@ impl Game {
                 }
                 Self::companion_seen(s, id);
             }
-            ServerMsg::EntityStates { states, .. } => {
+            ServerMsg::EntityStates { states } => {
                 self.zone_states(s, &states, now, false);
             }
             ServerMsg::Event { from, event } => self.handle_event(s, from, event),
@@ -2086,7 +2086,6 @@ impl Game {
             | ServerMsg::DeliveriesDone { .. }
             | ServerMsg::Shelf { .. }
             | ServerMsg::StoreChanged(_)
-            | ServerMsg::ZoneMemo(_)
             | ServerMsg::StoredLodging { .. }
             | ServerMsg::WorldPage(_)
             | ServerMsg::Market(_)
@@ -2099,8 +2098,7 @@ impl Game {
             ServerMsg::Bundle { .. } => {}
             ServerMsg::DevTools { allowed } => self.dev_on_let(s, allowed),
             ServerMsg::DevUsed { id, name } => self.dev_on_used(s, id, &name),
-            // (Of servers whose players ran the zones.)
-            ServerMsg::AuthorityChanged { .. } => {}
+            ServerMsg::Gone8 | ServerMsg::Gone18 => {}
         }
     }
 

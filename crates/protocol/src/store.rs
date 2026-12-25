@@ -38,9 +38,6 @@ pub const MAX_TAG: usize = 32;
 pub const MAX_STORE_NOTE: usize = 120;
 /// The darkest a world can be ([`Welcome::dusk`](crate::Welcome::dusk)); 0 is the usual one.
 pub const MAX_DUSK: u8 = 3;
-/// Longest key and value of a zone memo ([`ZoneMemo`]).
-pub const MAX_MEMO_KEY: usize = 48;
-pub const MAX_MEMO_BYTES: usize = 512;
 
 /// A player's private key (32 random bytes, or what [`Self::for_world`] makes of them). Never
 /// sent (it can't be: no `Serialize`) and never logged: `Debug` doesn't show it.
@@ -219,7 +216,7 @@ impl StoreInfo {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
 pub enum StoreState {
-    /// A plain relay: the world is gone when the last player leaves.
+    /// Nothing is kept: the world is gone when the last player leaves.
     #[default]
     Off,
     /// Kept on the server.
@@ -374,20 +371,6 @@ pub struct Delivery {
     pub at: u64,
 }
 
-/// Something about a zone the server keeps for whoever simulates it next
-/// (`ClientMsg::ZoneMemo`, `ZoneWelcome::memos`): a rare foe that is out, a seed. The server
-/// doesn't look into it.
-#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
-#[serde(default)]
-pub struct ZoneMemo {
-    /// `[a-z0-9_/-]`; the newest value of a key counts.
-    pub key: String,
-    /// Empty = forget the key.
-    pub value: Vec<u8>,
-    /// Gone when someone rests and nobody is in the zone (like its fallen foes).
-    pub until_rest: bool,
-}
-
 /// A player this world knows (`ServerMsg::WorldPage`).
 #[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[serde(default)]
@@ -419,7 +402,7 @@ pub struct WorldPage {
     pub founder: bool,
 }
 
-/// Whether `s` is usable as a tag, a shared container's or a memo's name.
+/// Whether `s` is usable as a tag, or a shared container's name.
 pub fn is_store_name(s: &str, max: usize) -> bool {
     !s.is_empty()
         && s.len() <= max

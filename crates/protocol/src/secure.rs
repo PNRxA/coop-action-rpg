@@ -638,9 +638,7 @@ mod tests {
         ServerMsg::Welcome(Welcome {
             your_id: crate::PlayerId(1),
             world: "w".into(),
-            authority: crate::PlayerId(1),
             players: vec![],
-            entities: vec![],
             server_time: 0,
             store: StoreInfo::default(),
             who: Default::default(),

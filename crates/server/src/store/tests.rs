@@ -795,6 +795,23 @@ fn foes_saved_before_mini_bosses_still_read() {
     assert_eq!(back, z);
 }
 
+/// Until v0.3.0 players' games had the server keep notes with a zone.
+#[test]
+fn a_zone_saved_with_memos_still_reads() {
+    let z = ZoneRecord {
+        zone: "rootwound".into(),
+        seed: 9,
+        ..Default::default()
+    };
+    let mut v: serde_json::Value = serde_json::from_slice(&to_json(&z).unwrap()).unwrap();
+    v["data"]["memos"] =
+        serde_json::json!([{ "key": "rare", "value": [5, 80], "until_rest": true }]);
+    let Parsed::Ok(back) = from_json::<ZoneRecord>(v.to_string().as_bytes()) else {
+        panic!("unreadable");
+    };
+    assert_eq!(back, z);
+}
+
 #[test]
 fn zones_come_back_settled() {
     let mut z = ZoneRecord {

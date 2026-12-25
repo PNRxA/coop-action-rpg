@@ -190,7 +190,6 @@ impl Zone {
             seed: self.seed,
             entities: self.entities.clone(),
             props: self.props.clone(),
-            memos: Vec::new(),
             // While somebody is in it: now, or a crash would count from their coming.
             emptied_ms: self.emptied_at.unwrap_or_else(store::now_ms),
         };
@@ -1152,9 +1151,7 @@ impl Hub {
             let welcome = ServerMsg::Welcome(Welcome {
                 your_id: id,
                 world: world_code.to_owned(),
-                authority: PlayerId::ZONE,
                 players,
-                entities: Vec::new(),
                 server_time: store::now(),
                 store: self.store_info(world),
                 who: who_here.player,
@@ -1393,9 +1390,9 @@ impl Hub {
             ClientMsg::Hello { .. }
             | ClientMsg::WhichWorld { .. }
             | ClientMsg::Proof(_)
-            | ClientMsg::Leave => {}
-            // (What the zones know they know from themselves.)
-            ClientMsg::EntityStates(_) | ClientMsg::ZoneMemo(_) => {}
+            | ClientMsg::Leave
+            | ClientMsg::Gone2
+            | ClientMsg::Gone11 => {}
         }
     }
 
