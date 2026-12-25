@@ -2594,7 +2594,7 @@ stage_deeds-old-save() {
   gd --quit-after 600 -- --solo --zone=hub --profile=deedo >"$L" 2>&1
   grep -q "Session started (solo) as Golden Hand" "$L" || fail "the old save did not load"
   [ "$(grep -c "\[deed\] told:" "$L")" -eq 1 ] || fail "not one line: $(grep "\[deed\] told:" "$L")"
-  grep -qE "\[deed\] told: [0-9]+ deeds were yours already \(\+[0-9]+ coins\)\. See Deeds\." "$L" || fail "the line is another: $(grep "\[deed\] told:" "$L")"
+  grep -qE "\[deed\] told: [0-9]+ deeds were yours in part already \(\+[0-9]+ coins\)\. See Deeds\." "$L" || fail "the line is another: $(grep "\[deed\] told:" "$L")"
   ! grep -q "begun=true" "$L" || fail "something was done in play by standing there"
   paid=$(grep "\[deed\] done" "$L" | grep -oE "coins=[0-9]+" | cut -d= -f2 | paste -sd+ | bc)
   grep -q "(+$paid coins)" "$L" || fail "said another sum than was paid ($paid)"
@@ -2631,10 +2631,10 @@ stage_deeds-coop() {
   local A=$!
   wait_log "$D/a.log" "\[deed\] done matching/1 " 400 || fail "Ada's deeds were not done"
   wait_log "$D/b.log" "\[deed\] friend: Golden Hand: Jack of All Blades$" 100 || fail "Bea did not hear of the big one in another zone"
-  wait_log "$D/a.log" "\[deed\] told: .* more deeds done" 200 || fail "Ada's own were not folded"
+  wait_log "$D/a.log" "\[deed\] told: .* more steps done" 200 || fail "Ada's own were not folded"
   touch "$D/done"
   wait "$A" "$B"
-  grep -qi "\[deed\] told: .*yours already" "$D/a.log" || fail "the old save was not credited: this proves nothing"
+  grep -qiE "\[deed\] told: .*yours (in part )?already" "$D/a.log" || fail "the old save was not credited: this proves nothing"
   [ "$(grep -c "\[deed\] friend:" "$D/b.log")" -eq 3 ] || fail "Bea read $(grep -c "\[deed\] friend:" "$D/b.log") lines, not 3"
   ! grep -q "\[deed\] friend: .*Remorse" "$D/b.log" || fail "Bea heard of a small one"
   ! grep -q "is no news" "$D/b.log" || fail "a small one was sent"
