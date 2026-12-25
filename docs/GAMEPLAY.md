@@ -68,8 +68,8 @@ conveyors, breakables and moving platforms.
   doesn't count as standing.)
 - **Dangerous ground**: arriving where the foes are more than 8 levels above your Combat level (foes past level 50 count as 50: nobody trains further), a red
   line says so, once a session for each zone; the Party window says it before you travel there.
-- **Zone memory**: an empty zone is remembered (the server keeps its last enemy snapshot for an
-  hour, a solo game for the session), so the next player in continues from it: the wounded stay
+- **Zone memory**: an empty zone is remembered (the server keeps it with the world, a solo
+  game for the session), so the next player in continues from it: the wounded stay
   wounded, the dead stay dead, gates and levers stay open.
 
 ## RPG layer

@@ -1,6 +1,6 @@
 //! State machine tests for the Slackwater kinds (ambusher, roller, pulser, jetter, duelist,
 //! mender) and the Falselight (beacon-style boss): telegraphs, reactions, the healing rules,
-//! the beam's geometry, the flood, the wire hand-over.
+//! the beam's geometry, the flood, going on from the wire.
 
 use super::beacon::{self, beam, flood};
 use super::defs::projectile_def;
@@ -730,7 +730,7 @@ fn an_open_lamp_takes_more_damage_and_can_be_reached_from_the_water() {
 }
 
 #[test]
-fn a_new_authority_continues_mid_beam_and_mid_surge() {
+fn a_zone_made_again_continues_mid_beam_and_mid_surge() {
     for attack in [AttackId::Beam, AttackId::Surge] {
         let t = V2::new(150.0, 0.0);
         let (mut b, mut w) = boss_at(2, attack, t);

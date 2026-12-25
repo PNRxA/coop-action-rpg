@@ -233,7 +233,7 @@ text; Reconnect sends it again (`Session::world_typed`). Smoke stage: `world-pag
   a rest nobody is there to see); elites and rare foes are rolled from it. What is written is
   `zone_sim::Kept`, put down when the last player leaves and once a second while somebody is there (`hub.rs`,
   `hub/live.rs`); the zone is made from it when somebody comes. Whatever else a zone has to know next time belongs into its
-  foes' states or its props. (Files have a field `memos`, from when players' games ran the zones; it is not read.)
+  foes' states or its props. (Files written up to 0.3.0 have a field `memos`, from when players' games ran the zones. It is ignored.)
 
 ## Files
 
@@ -250,12 +250,12 @@ text; Reconnect sends it again (`Session::world_typed`). Smoke stage: `world-pag
 - `server.json` and `core.json` hold private keys: on Unix only the server's user can read them (0600), where the
   file system stores modes (vfat and some network shares don't: the log says so, and the worlds are kept all the
   same). Neither key is ever sent or logged.
-- One writer thread; the relay hands it a new version and goes on. Of versions of one file that
+- One writer thread; the hub hands it a new version and goes on. Of versions of one file that
   pile up only the newest is written, at most every 50 ms. A write is: temporary file, flush to
   the disk, old version kept as `.prev` (and hourly in `.1`-`.3`), rename.
 - Answers and deliveries (custody) wait in memory until the version they rest on is on the disk.
 - A world is read when somebody comes and leaves memory when everyone has gone and all is written.
-- If the disk refuses, the server keeps relaying, tells the players (`StoreChanged`), takes no new
+- If the disk refuses, the server goes on, tells the players (`StoreChanged`), takes no new
   goods, and tries again every 5 s. Requests that come meanwhile get no answer; the client asks
   again when it hears that the server saves again (and on every join, and every 20 s).
 - Zones are looked at once a second and written if something but walking changed, so a crash
@@ -284,12 +284,13 @@ Hosting (where the folder is, backups, moving, deleting): [HOSTING.md](HOSTING.m
 - `cargo test -p coop-server`: files (torn, newer, backups, full disk, folder names from hostile codes),
   every custody rule, restarts, a copy of the disk taken in mid-game, ghosts, passwords, lodgings.
   `tests/hardening.rs`: floods, answers to somebody who doesn't read, made-up players, new worlds, silence, no file descriptors, a stop in
-  the middle of handshakes. `tests/zones.rs`: zones left in a fight, after a restart, and a world as 0.2.0 wrote it
-  (`tests/fixtures/worlds/`).
+  the middle of handshakes. `tests/zones.rs`: zones left in a fight, after a restart, and worlds as the
+  released 0.2.0 and 0.3.0 wrote them (`tests/fixtures/worlds/`): players, goods, lodgings, zones.
 - `cargo test -p coop-client custody`: either side killed after every step (above); impostors of a world.
 - `cargo test -p coop-protocol secure`: the handshake, with a test vector worked out by another
   implementation (`tools/handshake_vector.py`).
 - `cargo test -p coop-client --test handshake`: the game's network client, a real server, and a hostile host
   between them. `--test versions`: older and newer builds. `--test old_worlds`: worlds, characters and
-  a key as v23 and v24 wrote them (`tests/fixtures/worlds/`).
+  a key as v23 and v24 wrote them (`tests/fixtures/worlds/`, and characters as 0.2.0 and 0.3.0 saved them
+  (`tests/fixtures/characters/`).
 - Smoke: `kept-world`, `kept-boss`, `kept-off`, `kept-full-disk`, `old-client`, `trade-server`, `lodge-away`, `world-page`.

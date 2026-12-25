@@ -19,7 +19,7 @@ use coop_protocol::{
     LODGING_MAX_NOTE, LODGING_MAX_SHOWN, LODGING_MAX_TEXT, LODGING_MAX_TROPHIES, LodgingLayout,
     LodgingMsg, MAX_NAME_LEN, MAX_WORLD_LEN, MAX_ZONE_LEN, MUSIC_MAX_NOTES, MUSIC_MAX_TUNE,
     MarketSale, MusicMsg, PartyMember, PlayerInfo, PlayerProfile, PlayerState, ServerMsg, ShotSnap,
-    TradeStep, TrialSnap, ZoneMemo,
+    TradeStep, TrialSnap,
 };
 
 pub use coop_sim::inbound::{Allowance, Answers, MAX_PEOPLE};
@@ -172,11 +172,6 @@ fn member(m: &mut PartyMember) {
     text(&mut m.zone, MAX_ZONE_LEN);
 }
 
-fn memo(m: &mut ZoneMemo) {
-    text(&mut m.key, coop_protocol::store::MAX_MEMO_KEY);
-    cut(&mut m.value, coop_protocol::store::MAX_MEMO_BYTES);
-}
-
 fn layout(l: &mut LodgingLayout) {
     // (`lodging::wire` keeps `LODGING_MAX_ITEMS` of them, and counts what it drops.)
     cut(&mut l.items, MAX_ENTRIES);
@@ -210,25 +205,6 @@ pub fn foe_xp(said: u32, own: u32) -> u32 {
 
 fn event(e: &mut GameEvent) {
     match e {
-        GameEvent::HitEntity {
-            damage, knockback, ..
-        }
-        | GameEvent::EntityHit {
-            damage, knockback, ..
-        } => {
-            *damage = (*damage).clamp(0, MAX_DAMAGE);
-            push(knockback);
-        }
-        GameEvent::EntityHitStatus {
-            damage,
-            knockback,
-            secs,
-            ..
-        } => {
-            *damage = (*damage).clamp(0, MAX_DAMAGE);
-            push(knockback);
-            *secs = within(*secs, 600.0);
-        }
         // (The answer itself must arrive: whoever struck waits for it.)
         GameEvent::HitResolved { knockback, .. } => push(knockback),
         GameEvent::EntityDied { xp, pos, .. } => {
@@ -356,8 +332,6 @@ pub fn tidy(mut msg: ServerMsg) -> Option<ServerMsg> {
             text(&mut w.world, MAX_WORLD_LEN);
             cut(&mut w.players, MAX_PEOPLE);
             w.players.iter_mut().for_each(player);
-            foes(&mut w.entities);
-            most = PACKED;
             if w.server_time > MAX_CLOCK {
                 w.server_time = 0;
             }
@@ -365,7 +339,7 @@ pub fn tidy(mut msg: ServerMsg) -> Option<ServerMsg> {
         ServerMsg::PlayerJoined(p) => player(p),
         ServerMsg::PlayerState { state, .. } if !standing(state) => return None,
         ServerMsg::AppearanceChanged { appearance, .. } => appearance.sanitize(),
-        ServerMsg::EntityStates { states, .. } => {
+        ServerMsg::EntityStates { states } => {
             foes(states);
             most = PACKED;
         }
@@ -376,16 +350,12 @@ pub fn tidy(mut msg: ServerMsg) -> Option<ServerMsg> {
             z.players.iter_mut().for_each(player);
             foes(&mut z.entities);
             most = PACKED;
-            // (A kept world may stand empty for years; a day of it does what a year does.)
-            z.empty_secs = within(z.empty_secs, FAR);
             cut(&mut z.props, MAX_ENTRIES);
             z.props.iter_mut().for_each(|(id, _)| text(id, MAX_LABEL));
             shots(&mut z.shots);
             if let Some(t) = &mut z.trial {
                 run(t);
             }
-            cut(&mut z.memos, MAX_ENTRIES);
-            z.memos.iter_mut().for_each(memo);
         }
         ServerMsg::Party { members } => {
             cut(members, MAX_PEOPLE);
@@ -405,7 +375,6 @@ pub fn tidy(mut msg: ServerMsg) -> Option<ServerMsg> {
         ServerMsg::Dusk { by, .. } => name(by),
         ServerMsg::DevUsed { name: who, .. } => name(who),
         ServerMsg::DuskRefused(coop_protocol::DuskRefusal::Fight { name: who }) => name(who),
-        ServerMsg::ZoneMemo(m) => memo(m),
         ServerMsg::StoredLodging {
             name: n, layout: l, ..
         } => {

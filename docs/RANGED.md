@@ -216,7 +216,7 @@ do, and water doesn't slow them. They break what they fly through that breaks (a
   (`logic/ranged.rs`, deterministic: position, velocity, gravity, bounces against the same solids).
   `shot`: class id, top bit = full-draw special.
 - `GameEvent::ShotEnded { seq, pos, how }`: the shooter's client is the only one that tests its shots
-  against foes (as with slashes); its hits go through `EntityHit` -> `HitResolved`. This tells the
+  against foes (as with slashes); its hits go through `Hit` -> `HitResolved`. This tells the
   others where it stopped and on what (0 spent, 1 rock, 2 foe, 3 shield, 4 projectile). Sent for every
   shot; one the receiver doesn't know (it hit the wall there first, or was loosed before they came) is
   ignored.

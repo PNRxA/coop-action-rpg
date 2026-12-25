@@ -170,9 +170,8 @@ While anything of this is going on, Up is a direction and opens nothing.
 - `PlayerState::glow` (0-100, 255 = guttered) and `PlayerState::wisp` (px from the player, none = in its lamp): friends see the wisp
   glide after it. `PlayerState::aim` carries the pose, as for ranged weapons.
 - Only the caster's client tests its casts against foes; hits go through `Hit` -> `HitResolved`.
-- **Limned** rides in the hit's status byte: `0x80` it limns, `0x40` it strikes a light out, the low six bits the status it carries
-  itself (`0x3f` none). The caster's `limn_pct` is in the high half of the stacks, in tens. The zone
-  decides, multiplies the blow and replicates the status like any other.
+- **Limned** rides in the hit: `Hit::limn` (how long, and the caster's `limn_pct`) if it limns, `Hit::strikes` if it strikes a light
+  out, beside the status it carries itself. The zone decides, multiplies the blow and replicates the status like any other.
 - When a blow strikes a light out, the zone says so (`FocusLit` with `how` 5 and the foe): every client
   shows it, and the caster whose light it was cools.
 - Receivers refuse NaN, absurd positions and speeds, and keep at most 12 bolts and 6 lights per friend; a friend's

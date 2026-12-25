@@ -1,6 +1,6 @@
 //! State machine tests for the Plumbless kinds (leaper, sniper, blinker, bearer, crusher, splicer)
 //! and the Counterpoise (scales-style boss): telegraphs, reactions, the thread, the tip and its
-//! weight, and the wire hand-over. (That every move can be avoided: the game's `logic/foes_dodged.rs`.)
+//! weight, and going on from the wire. (That every move can be avoided: the game's `logic/foes_dodged.rs`.)
 
 use super::defs::projectile_def;
 use super::scales::{eye_open, tilt, tipped};
@@ -974,7 +974,7 @@ fn it_dies_tipped_on_a_puppet_too() {
 /// A zone made again every other tick, all the way through every attack: nothing gets stuck, the
 /// same shots leave.
 #[test]
-fn every_attack_survives_hand_overs() {
+fn every_attack_goes_on_from_the_wire() {
     let cases: [(&str, u8, AttackId); 14] = [
         ("thudkin", 0, AttackId::Bound),
         ("glintwing", 0, AttackId::Glint),

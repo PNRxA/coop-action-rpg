@@ -50,10 +50,15 @@ sim.states(full) -> Vec<EntityState> ; sim.kept() -> Kept   // snapshot; what th
   a zone: no thread wakes.
 - **Asleep**: the last player leaves, the zone is put down as `Kept` (what docs/WORLD_STORE.md writes to the disk, same format). Who
   comes next wakes it from there, after a restart too.
-- **A zone that panics** is made again from its last published snapshot; three times within a minute, and it starts afresh; the others
+- **A zone that panics** is made again from its last published snapshot; three times within a minute, and it starts afresh; if that
+  falls too, nobody simulates it until everybody has left (players still see each other there). The other zones
   never notice. **One that is slow** loses time (it catches up five steps at most) and holds one worker, not the server.
 - `ZoneWelcome` has everything for the first frame: foes, gates, shots in the air, the trial's and the event's state, the scaling.
-- Snapshots at 15 Hz, interest management and bundling: [ARCHITECTURE.md](ARCHITECTURE.md#co-op-layer-and-interest-management-protocol-v13).
+- What only a zone may say (`zones::meant_for`: hits' outcomes, deaths, telegraphs, shots of foes, trial and event states...) is passed on
+  from no player. Blows, decoys and requests to a trial go to the zone alone.
+- Snapshots (`ServerMsg::EntityStates`) at 15 Hz, interest management and bundling: [ARCHITECTURE.md](ARCHITECTURE.md#co-op-layer-and-interest-management-protocol-v13).
+- Protocol 31 is the first with this scheme; older games and servers are refused with a sentence, and refuse us with theirs
+  ([ARCHITECTURE.md](ARCHITECTURE.md#transport-and-encoding)).
 - Levels and data are compiled in. A game that hosts passes its own, so a changed level counts for host and guests alike.
 
 ## The game

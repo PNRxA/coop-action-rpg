@@ -3,11 +3,10 @@
 ## Goals that shape it
 
 - **Seamless drop-in/drop-out co-op**, no lobby, no player cap: join a running world at any time.
-- **Cheating is not a concern**: the server is a relay, not a referee. This keeps it tiny, cheap to
-  host, and free of game logic (gameplay changes hardly ever require server changes).
+- **Cheating is not a concern**: the server runs the zones, but it is no referee. Each game is trusted with its
+  own character and with what its blows do.
 - **The world stays while nobody is there**: the server keeps each world's shared state on its
-  disk ([WORLD_STORE.md](WORLD_STORE.md)). Fights are still simulated by the players' machines, and
-  characters stay in the players' own saves.
+  disk ([WORLD_STORE.md](WORLD_STORE.md)). Characters stay in the players' own saves.
 - **Combat feel first**: your own character must never wait on the network. Every client simulates
   its own character locally with zero input latency.
 
@@ -17,7 +16,7 @@
 | --- | --- | --- |
 | `coop-protocol` | lib | Message enums, ids, `Appearance`, items/stats, postcard codec, `PROTOCOL_VERSION` |
 | `coop-sim` | lib | What a zone is and does, without an engine, a network or a clock: `level`, `zone`, `world`, `enemy_ai`, `projectile`, `trials`, `sounding`, `world_events`, and the parts of `coop`, `dusk`, `minis`, `balance` a zone needs. Data of one zone is handed in (`enemy_ai::Rules`); levels and numbers are compiled in (`content`) |
-| `coop-server` | lib + bin | tokio + tokio-tungstenite relay; `serve(listener, shutdown)` is reusable in tests, `serve_entrances` in the game. What only the binary needs (`clap`, `tracing-subscriber`) is behind the default feature `cli` |
+| `coop-server` | lib + bin | tokio + tokio-tungstenite: runs the zones (`zones.rs`), passes on what is between players; `serve(listener, shutdown)` is reusable in tests, `serve_entrances` in the game. What only the binary needs (`clap`, `tracing-subscriber`) is behind the default feature `cli` |
 | `coop-client` | cdylib + rlib | gdext extension. `logic/`, `net.rs`, `host.rs` and `tunnel.rs` are engine-free and unit-tested (`logic/` re-exports `coop-sim`, so `logic::zone` and the like are its modules); `nodes/` are thin Godot classes |
 
 ## Transport and encoding
@@ -33,6 +32,9 @@
   (read before the rest, which another version may shape differently) gets `Rejected(VersionMismatch)` and the socket is closed. Bump `PROTOCOL_VERSION` on any
   incompatible wire change, and on a change of what every client works out for itself from an id
   (the Sounding's rooms: v20 was the sixth act's, with no message changed).
+- So that this works between any two versions, `Hello`, `WhichWorld`, `Proof`, `Welcome`, `Rejected`, `Prove` and `TheWorld` never
+  change their number among the messages. One before them that is no longer sent leaves a `GoneN` in its place, which means
+  nothing (`messages.rs`). `crates/client/tests/released.rs` has the first bytes of released games and servers.
 
 - Before the `Hello` a client that has only a join code may ask once `WhichWorld { version }`. The answer
   `TheWorld { code, host }` has no tag; an empty `code` means that there are many worlds: name one. The
@@ -165,7 +167,7 @@ server ([SIMULATION.md](SIMULATION.md)). What it says comes from `PlayerId::ZONE
 | Enemy attacks (telegraph) | the zone | `Event::EnemyTelegraph` |
 | Players' shots (bow, arbalest, sling) | the shooter alone tests them against foes; every client flies them | `Event::ShotLoosed`; `Event::ShotEnded` from the shooter; hits as `Hit` ([RANGED.md](RANGED.md)) |
 | Players' casts (wisplamp, spindle, censer) | the caster alone tests them against foes; every client flies needles and coals and sees friends' wisps | `Event::FocusCast`, `Event::FocusLit`, `PlayerState::{glow, wisp}`; hits as `Hit` ([MAGIC.md](MAGIC.md)) |
-| A limned foe's light | caster's and striker's hits say so (flags in the status byte), the zone decides | `Hit::status`, `EntityState::status` |
+| A limned foe's light | caster's and striker's hits say so, the zone decides | `Hit::{limn, strikes}`, `EntityState::status` |
 | Enemy projectiles | the zone fires, everybody flies them | `Event::ProjectileFired`, those in the air in `ZoneWelcome::shots`; `Event::ProjectileGone` from whoever struck/was hit by it |
 | Boss moments (intro, phase, stagger, summon, reset) | the zone | `Event::EnemyCue` |
 | Boss arena gate | the zone (follows the fight) | `Event::PropChanged` state 2 sealed / 1 open |
@@ -178,7 +180,7 @@ server ([SIMULATION.md](SIMULATION.md)). What it says comes from `PlayerId::ZONE
 | A big [deed](DEEDS.md) done | the player whose account it is | `Event::DeedDone` (v30, world-wide; news only) |
 | Level, title, equipped gear (nameplates, inspect) | each player | `Event::Profile(PlayerProfile)` (v6, zone; re-sent on change, on zone entry and when someone joins the zone) |
 | Loot | each player rolls their own (instanced) on `EntityDied`, spawns local pickups | optional `Event::LootFound` toast |
-| Skill XP | every player splits the kill's XP on `EntityDied` over the skills it used in that fight (its own hit ledger; allies get a share in skills used recently); all other skill XP is local | `PlayerState::{level (Combat), total_level, aura}` (v8), `SkillLevelUp` (v8) |
+| Skill XP | every player splits the kill's XP on `EntityDied` over the skills it used in that fight (its own account of its hits; allies get a share in skills used recently); all other skill XP is local | `PlayerState::{level (Combat), total_level, aura}` (v8), `SkillLevelUp` (v8) |
 | Skill auras | each player applies allies' aura bits to itself when near them | `PlayerState::aura` |
 | Resource nodes (harvest state, respawn, rich roll), gathering checks, crafting, buffs | each player, locally (every player has their own copy of each node) | `Gathering`, `Gathered` (v9, cosmetic: animation, loot pop) |
 | Camp-fire feasts | each player in range applies it to itself (victim-authoritative) | `CampFeast` (v9) |
@@ -554,7 +556,7 @@ elite })` and counts the kill for bounties and the compendium.
 
 Party HUD, pings, travel to player, trading, world events and synergies are client-side
 (`nodes/game/coop*.rs`, rules in `logic/{party,trade,world_events}.rs`); see
-[COOP.md](COOP.md). The relay changed in three routing-only ways (`crates/server/src/interest.rs`):
+[COOP.md](COOP.md). The server saves traffic in three ways (`crates/server/src/interest.rs`):
 player states go at full rate only between players near each other (far: 5 Hz, unchanged: 2 Hz
 keep-alive; vitals at once), each recipient gets only the enemies near it, and the snapshots of
 one flush go out as one `ServerMsg::Bundle`. The zone sends dead / dormant enemies only in
@@ -591,8 +593,8 @@ may use the tools (`Welcome::dev`, `ServerMsg::DevTools`), and says who uses the
 ## Magic (protocol v24)
 
 Two fields were appended to `PlayerState` (`glow`, `wisp`) and two events: `FocusCast { seq, cast, pos, vel }` and
-`FocusLit { seq, pos, entity, how }`, relayed in the zone like any zone event. The status byte of a hit got two flags on top
-(it limns, it strikes a light out). See [MAGIC.md](MAGIC.md#network-protocol-v24).
+`FocusLit { seq, pos, entity, how }`, relayed in the zone like any zone event. A hit says whether it limns and whether it strikes a
+light out (`Hit::{limn, strikes}`). See [MAGIC.md](MAGIC.md#network-protocol-v24).
 
 ## Companions (protocol v19)
 

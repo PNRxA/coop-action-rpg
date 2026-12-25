@@ -33,7 +33,7 @@ bounds.
 ```sh
 scripts/perf.sh                          # headless scenes, 3 runs each, median table
 scripts/perf.sh windowed                 # xvfb + software GL: draw calls, texture memory
-scripts/perf.sh net                      # 30 relayed players / 8 real clients (relay server)
+scripts/perf.sh net                      # 30 other players / 8 real clients (with a server)
 scripts/perf.sh hub-crowd30 --reps=5     # chosen scenes; --list shows them all
 scripts/perf.sh --check budget           # the budgets (smoke stage `perf`)
 PERF_LIB=/path/to/old/libcoop_client.so scripts/perf.sh ...   # compare another build
@@ -73,7 +73,7 @@ Release build, headless, median of 3 (before -> after):
 | the Sounding | 0.50 -> 0.52 | 2.2 -> 1.8 | 52 -> 40 | 0.26 -> 0.29 | 31 -> 44 |
 | zone hopping | 3.8 -> 2.7 | 55 -> 38 | 63 -> 50 | 1.06 -> 0.96 | 35 -> 43 |
 | 30 relayed players (real time) | - | 15.7 -> 11.0 | 20 -> 14 | 0.91 -> 0.65 | - |
-| 8 clients fighting, authority (real time) | - | 26 -> 19 | 52 -> 43 | 1.20 -> 0.76 | - |
+| 8 clients fighting, the one that ran the foes (real time) | - | 26 -> 19 | 52 -> 43 | 1.20 -> 0.76 | - |
 
 (Real-time scenes' frame intervals include the engine's idle time; compare the tick. Both
 crowd columns include the arrival frame. Hub idle's allocations were mostly the route test bot
@@ -139,7 +139,7 @@ Checked and found cheap (no change): enemy AI (21 foes: 0.2 ms; dormant world-ev
 are not ticked), lighting assignment (0.01 ms, allocation-free), HUD (change-detected; 0.01-0.14
 ms), network decode (on the network thread; 30 players: 0.04 ms to drain, 0.06 ms to
 interpolate), remote players at 30 (combat post 0.26 ms), JSON data (each file parsed once and
-cached), the relay server (below).
+cached), the server (below).
 
 ## Stability and leaks
 
@@ -344,7 +344,8 @@ makes of the two passes has not been measured; they cover 640x360 pixels at any 
 ## The server, keeping worlds
 
 Before and after worlds were kept ([WORLD_STORE.md](WORLD_STORE.md)), release builds on the same quiet
-4-core machine, every fight changing the zone so that it is written every second. "Goods": every player
+4-core machine, every fight changing the zone so that it is written every second. (From when the server only passed
+fights on; what running the zones costs: [HOSTING.md](HOSTING.md#what-it-costs).) "Goods": every player
 also hands the server a parcel each second, and waits until it is on the disk.
 
 | | before | kept | `--no-store` | kept, goods |
@@ -366,7 +367,7 @@ target/release/examples/soak ws://127.0.0.1:7791 400 8 10 $!       # many worlds
 
 All players of a benchmark run in one process and send at the same moments, so its p99 says how long
 their burst takes, not what one player on a network sees; compare columns only. Nothing the disk does
-happens under the relay's lock: the writer has its own thread.
+happens under the hub's lock: the writer has its own thread.
 
 **The tag on every frame** (`crates/protocol/src/secure.rs`) is 16 bytes. That is half of a lone
 position (33 -> 49 bytes) and little of a bundle (7 players: 240 -> 256, 29 players: 988 -> 1004).

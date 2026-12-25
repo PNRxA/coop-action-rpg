@@ -1054,7 +1054,6 @@ mod tests {
         let b = NetClient::connect(url, hello("B"));
         let wb = welcome(&b);
         assert_eq!(wb.players.len(), 1);
-        assert_eq!(wb.authority, PlayerId::ZONE);
 
         wait_for(
             &a,

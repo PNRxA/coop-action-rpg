@@ -48,7 +48,7 @@ impl Sees {
             ServerMsg::ZoneWelcome(z) => {
                 self.foes = z.entities.iter().map(|e| (e.id, *e)).collect();
             }
-            ServerMsg::EntityStates { states, .. } => {
+            ServerMsg::EntityStates { states } => {
                 self.foes.extend(states.iter().map(|e| (e.id, *e)));
             }
             ServerMsg::Event {

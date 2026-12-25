@@ -1,4 +1,4 @@
-//! State machine tests for every archetype, plus hand-over (wire round trip) and boss phases.
+//! State machine tests for every archetype, plus going on from the wire and boss phases.
 
 use super::boss::{pattern_attack, phase_for, stagger_hits};
 use super::*;
@@ -362,8 +362,8 @@ fn driplurk_knocked_off_its_ceiling_falls() {
 }
 
 #[test]
-fn wire_round_trip_continues_the_fight_on_a_new_authority() {
-    // Mid-windup hand-over: after it the lunge comes on the same schedule.
+fn wire_round_trip_continues_the_fight_in_a_zone_made_again() {
+    // Made again mid-windup: the lunge comes on the same schedule.
     let mut a = brain("shellgrub");
     let mut sim = Sim::at(V2::ZERO);
     let target = [V2::new(30.0, 0.0)];
@@ -1109,7 +1109,7 @@ fn adopt(key: &str, w: &EnemyAi) -> EnemyBrain {
 }
 
 #[test]
-fn dead_and_called_back_survive_hand_over_and_zone_memory() {
+fn dead_and_called_back_survive_the_wire_and_zone_memory() {
     let mut a = brain("anvilback");
     a.take_hit(10_000);
     assert!(!a.alive());
@@ -1125,7 +1125,7 @@ fn dead_and_called_back_survive_hand_over_and_zone_memory() {
     // A puppet counts nothing down either.
     b.tick_puppet(1000.0);
     assert!(b.respawn_in().is_infinite());
-    // Called back but not returned yet: the zone made again knows, through two hand-overs.
+    // Called back but not returned yet: the zone made again knows, twice over.
     b.rest();
     let w = b.wire();
     assert_eq!(w.k, EnemyAi::RESTED);

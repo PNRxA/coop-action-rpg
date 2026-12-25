@@ -1,5 +1,5 @@
 //! State machine tests for the Galewell kinds (skimmer, grappler, warden, summoner) and the
-//! Soughmother (gale-style boss): telegraphs, per-player scaling, the wire hand-over.
+//! Soughmother (gale-style boss): telegraphs, per-player scaling, going on from the wire.
 
 use super::defs::projectile_def;
 use super::summoner::summon_count;
@@ -354,7 +354,7 @@ fn soughmother_lances_target_every_player() {
 }
 
 #[test]
-fn soughmother_inhale_pulls_and_a_new_authority_continues_mid_move() {
+fn soughmother_inhale_pulls_and_a_zone_made_again_continues_mid_move() {
     let mut b = sough();
     let mut w = World::at(V2::ZERO);
     let t = [V2::new(150.0, 0.0)];
@@ -379,7 +379,7 @@ fn soughmother_inhale_pulls_and_a_new_authority_continues_mid_move() {
         pull.push * (mouth.x - t[0].x).signum() > 0.0,
         "toward her mouth"
     );
-    // Hand-over: a puppet restored from the wire is inhaling too (every client pulls its own
+    // A puppet restored from the wire is inhaling too (every client pulls its own
     // player), and goes on with the move in a zone made again.
     let mut p = sough();
     p.hp = b.hp;
@@ -394,7 +394,7 @@ fn soughmother_inhale_pulls_and_a_new_authority_continues_mid_move() {
             .iter()
             .any(|e| matches!(e, BrainEvent::Fire { .. }));
     }
-    assert!(fired, "the exhale's waves come from the new authority");
+    assert!(fired, "the exhale's waves come from the zone made again");
 }
 
 #[test]

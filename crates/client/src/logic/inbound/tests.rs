@@ -305,14 +305,12 @@ fn lists_and_texts_are_cut() {
     let Some(ServerMsg::Welcome(w)) = tidy(ServerMsg::Welcome(Welcome {
         your_id: FROM,
         world: long.clone(),
-        authority: FROM,
         players: vec![PlayerInfo {
             id: FROM,
             name: "ß".repeat(500),
             appearance: Appearance::default(),
             state: None,
         }],
-        entities: Vec::new(),
         server_time: u64::MAX,
         store: StoreInfo::default(),
         who: PublicId::NONE,

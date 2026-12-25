@@ -1460,7 +1460,7 @@ impl EnemyBrain {
         !self.alive() && self.rested
     }
 
-    /// Authority: a dead regular enemy returns on the next tick, whoever is looking (a
+    /// The zone: a dead regular enemy returns on the next tick, whoever is looking (a
     /// called-back one whose moment has come; the dev command `respawn`). True if it does.
     pub fn return_now(&mut self) -> bool {
         let back = !self.alive() && !self.summon_only && !self.def.is_boss();
@@ -1487,12 +1487,12 @@ impl EnemyBrain {
         self.reset_state();
     }
 
-    /// Authority: kill silently (boss minions when the fight ends). No rewards.
+    /// The zone: kill silently (boss minions when the fight ends). No rewards.
     pub fn despawn(&mut self) {
         self.mark_dead();
     }
 
-    /// Authority: wake a dormant minion at `pos`.
+    /// The zone: wake a dormant minion at `pos`.
     pub fn activate(&mut self, pos: V2) {
         self.hp = self.max_hp;
         self.reset_state();

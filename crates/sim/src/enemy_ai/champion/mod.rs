@@ -790,7 +790,7 @@ pub fn scale(b: &EnemyBrain) -> f32 {
     if is(b) { own::scale(b) } else { 1.0 }
 }
 
-/// Authority: somebody struck one of its shots (its key) out of the air.
+/// The zone: somebody struck one of its shots (its key) out of the air.
 pub fn struck(b: &mut EnemyBrain, shot: &str) {
     if engaged(b) {
         own::struck(b, shot);
