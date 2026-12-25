@@ -142,7 +142,7 @@ Layers combine. The nodes that draw them exist only while a layer is on
 | `hurtboxes` | you (green), other players (blue), enemies (yellow; orange: takes extra damage; grey: can't be touched) |
 | `tiles` | rock (blue), one-way and moving floors (green), secret walls (pink), spikes and vents (red), gates (orange), wind (yellow); hollow boxes are switched off right now |
 | `ai` | per enemy: id, kind, level, state, time left, cooldown, HP; bosses also phase and stagger hits; a red line to the point an attack is locked on, else a grey one home. Orange text: it hunts someone. Grey text where a fallen one returns: what it waits for (a rest, being out of sight, a timer) |
-| `net` | who runs the enemies and how often that changed, round trip, traffic, `netsim`, how late each player is shown |
+| `net` | your number, hits of yours the server hasn't answered yet, how many foes that fell by your own count got up again (of how many), round trip, traffic, `netsim`, how late each player is shown |
 | `reach` | where a character without unlocks can stand (`logic/reach.rs`), and exits and objects out of reach in red. Worked out in the background once per zone (1 to 10 s in a debug build); the result is also printed |
 | `scene` | nodes, draw calls, lights, particles, enemies, projectiles, orphan nodes |
 | `exits` | exits with where they lead, arrival points, the spawn point |
@@ -224,12 +224,12 @@ What each world command does with friends about:
 | `spawn` | The zone spawns them where *you* stand or point. Everyone sees them, tools on or off: they travel in the usual enemy snapshots. Late joiners and someone who leaves and comes back get the ones still alive. At most 200 at once; XP and loot for all, as for any kill. They never respawn (`respawn` doesn't wake them). A ceiling hanger has no ceiling and prowls. |
 | `spawn` a boss | Fights anywhere, without gate and minions. Beating it gives loot, but doesn't count as beating the boss (trophies, first-victory spoils). |
 | `kill` | Hits of yours, so everyone is credited as usual. Shields and burrows don't help them. |
-| `freeze` | Holds until somebody ends it, or everybody has left the zone. |
+| `freeze` | Holds until somebody ends it, or whoever gave it leaves the zone or may not use the tools any more. |
 | `phase`, `respawn` | Cues, banners and health bars follow for everyone. |
 | `boss` | You travel. A beaten boss is woken. |
 | `event` | All clients in the zone replace their schedule by one event with the same kind, zone and start second, so they share its progress. Whoever comes in is told with the zone. It is paid once per character, like a real one, then the schedule returns and the record of it goes: real events' records stay as they were, and a scheduled event you were in goes on with what you had done. Friends in other zones don't hear of it. |
 | `event ... advance` | A quarter of the goal, credited to you. |
-| `trial` | A new run, open to friends as always. Its rules (`solo`, `party`) hold for that run. |
+| `trial` | A new run, open to friends as always. Its rules (`solo`, `party`) hold for that run, as long as you are in it and may use the tools. |
 | `trialtime` | Everybody follows with the zone's next word (within 2 s). |
 | `week` | Only you see the other week. A trial or dive you open then can be joined as usual. |
 | `timescale` | Refused in company, and back to normal the moment somebody comes in, you meet somebody, or the game ends. |
@@ -263,8 +263,8 @@ character gets up, a trial's lantern is set down.
 | `tp <zone> [entry]` | Travels to a zone, or to a place in it. Entries: spawn, an exit's digit, shrine, waypoint, an NPC, a station, chest_1... In the zone you are in, you just move. Menus close, and the fallen get up first. (also `zone`) | local: only you |
 | `goto <x> <y>` | Moves you to a position in this zone (pixels). Inside a wall, you end up at the nearest free spot. `[status]` lines in the log show positions. | local: only you |
 | `shrine <zone>` | Travels to a zone's shrine | local: only you |
-| `boss <boss>` | Travels into a boss's arena: the fight starts at once. A beaten boss gets up again (online: on whoever runs the arena). | local: only you |
-| `trial <trial\|featured> [auto\|solo\|party] [modifier\|none\|featured]` | Opens a new Lantern Trial and walks in. Rules: how long plates hold, tether size and window go by the number of players. auto: who is there; solo: as if alone; party: as if two (alone, most locks are then out of reach). They hold while you run the room's enemies. | local: only you |
+| `boss <boss>` | Travels into a boss's arena: the fight starts at once. A beaten boss gets up again (online: for everybody). | local: only you |
+| `trial <trial\|featured> [auto\|solo\|party] [modifier\|none\|featured]` | Opens a new Lantern Trial and walks in. Rules: how long plates hold, tether size and window go by the number of players. auto: who is there; solo: as if alone; party: as if two (alone, most locks are then out of reach). They hold for that run, as long as you are in it. | local: only you |
 | `trial_begin` | Rings the trial's bell | local: only you |
 | `trial_leave` | Leaves the trial, back to the Trial Gate | local: only you |
 | `sounding <fathom> [seed]` | Dives to a fathom of the Sounding. The seed (week:run, or a run of this week) makes a dive repeatable. Each landing on the way adds the first modifier it offers. Clearing the fathom counts for your records. | local: only you |

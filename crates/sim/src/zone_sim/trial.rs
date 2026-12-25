@@ -34,8 +34,8 @@ pub struct Trial {
     notice_t: f32,
     notice_phase: Option<Phase>,
     log_t: f32,
-    /// Developer tools: it goes by the rules for so many players, however many are here.
-    rules: Option<u32>,
+    /// Developer tools: it goes by the rules for so many players, however many are here, and who wants that.
+    rules: Option<(PlayerId, u32)>,
     feet: Vec<V2>,
     pressed: Vec<bool>,
 }
@@ -263,7 +263,7 @@ impl ZoneSim {
         for (id, p) in &self.people {
             t.meet(*id, p.st.is_some(), p.stands());
         }
-        let players = t.rules.unwrap_or(here);
+        let players = t.rules.map_or(here, |r| r.1);
         let was = t.run.phase;
         t.run.see_players(players);
         let started = t.run.tick(dt);
@@ -443,7 +443,7 @@ impl ZoneSim {
 
     /// Developer tools: the run goes by the rules for one player (`solo`), for two (`party`), or for as
     /// many as are here (`none`).
-    pub(super) fn trial_dev(&mut self, args: &[&str]) -> Result<String, String> {
+    pub(super) fn trial_dev(&mut self, by: PlayerId, args: &[&str]) -> Result<String, String> {
         let t = (self.trial.as_mut()).ok_or("trial_rules: this is no trial")?;
         let (rules, what) = match args.first().copied() {
             Some("solo") => (Some(1), "for one player"),
@@ -451,8 +451,17 @@ impl ZoneSim {
             Some("none") => (None, "for as many as are here"),
             _ => return Err("trial_rules: expected solo, party or none".to_owned()),
         };
-        t.rules = rules;
+        t.rules = rules.map(|n| (by, n));
         Ok(format!("the rules {what}"))
+    }
+
+    /// Whoever wanted those rules has left, or may not use the developer tools any more.
+    pub(super) fn trial_dev_ends(&mut self, by: PlayerId) {
+        let wanted = |t: &&mut Trial| t.rules.is_some_and(|r| r.0 == by);
+        if let Some(t) = self.trial.as_mut().filter(wanted) {
+            t.rules = None;
+            self.log("[dev] the trial's rules are for as many as are here again");
+        }
     }
 
     /// Developer tools: the running trial's clock reads `to` (seconds).
@@ -658,10 +667,19 @@ mod tests {
         plays(&mut z, 0.5);
         assert_eq!(run(&z).timers[0], 0.0);
         // Alone one has the time to run, whatever number is there: a developer's rules.
-        z.trial_dev(&["solo"]).unwrap();
+        z.trial_dev(PlayerId(2), &["solo"]).unwrap();
         stands(&mut z, 2, one);
         plays(&mut z, 0.1);
         assert_eq!(run(&z).timers[0], tr::plate_latch(1));
+        // They end with whoever asked for them, and with nobody else.
+        let rules = |z: &ZoneSim| z.trial.as_ref().unwrap().rules;
+        z.dev_ends(PlayerId(1));
+        assert_eq!(rules(&z), Some((PlayerId(2), 1)));
+        z.dev_ends(PlayerId(2));
+        assert_eq!(rules(&z), None);
+        z.trial_dev(PlayerId(2), &["party"]).unwrap();
+        leaves(&mut z, 2);
+        assert_eq!(rules(&z), None);
     }
 
     fn wave(z: &ZoneSim) -> Vec<Vec<u32>> {
