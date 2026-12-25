@@ -15,9 +15,33 @@ state played
 key Escape
 wait 0.3
 state away
-# The card is there now, and Jump is a yes.
-wait 1.5
+# The card is there now, and its keys jump and dash as ever: taps answer nothing, however many.
+wait 1
+log mashing
 key Space
+wait 0.15
+state jumped
+wait 0.5
+key A 0.05
+key K
+key Space
+wait 1
+key D 0.05
+key K
+wait 1
+key Space 0.25
+wait 1.2
+state mashed
+# Held, Dash is a no; and when they ask again, Jump held a yes.
+# (It dashes too: back to them.)
+key A 0.05
+wait 0.6
+key K 0.9
+wait 0.2
+key D 0.35
+log refused
+wait 8
+key Space 0.9
 wait 2
 log done
 quit

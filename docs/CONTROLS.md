@@ -23,6 +23,7 @@ Default bindings. Every binding can be changed in **Settings -> Controls**.
 | Ping: tap = "here" ("help" while downed); hold = ping wheel (here / help / loot / danger) | G | LB / L1 |
 | Party window (travel to a player, trade, friendly duel) | P | R3 (world map), then Y; or Pause menu -> Party |
 | Trade with the player next to you, or ask them to a friendly duel | Up (when nothing else is in reach) | D-Up |
+| Answer an invitation to trade or duel (standing still) | hold Space: yes; hold K: no | hold A: yes; hold RB: no |
 | Trade window: coins by 100 | hold Ctrl with Left / Right | hold LT with D-pad Left / Right |
 | Pet your companion | stand still, Up (when nothing and nobody else is in reach) | D-Up |
 | Take out an instrument ([INSTRUMENTS.md](INSTRUMENTS.md#playing): its own keys) | N | emote wheel, then Y |
@@ -142,7 +143,7 @@ Settings -> Access -> Hands. All off by default; rules in `logic/hands.rs`.
 | Aim: tap | Tap Aim to plant the feet, again to stop. |
 | Ability modifier: tap | A tap arms it (gold frames around the abilities), the next button casts. Another tap or 3 s end it. Holding works too. On an instrument: Sharp and octave stay on until tapped again. |
 | Ping wheel: tap | A tap opens it: a direction, then Jump / Attack / select. Ping again or select without a direction: "here" ("help" when down). Back closes it. |
-| Revive, Fishing reel: tap | Tap to start, tap to stop. |
+| Revive, Fishing reel: tap | Tap to start, tap to stop. With Revive on tap, an invitation is answered by two taps. |
 
 **Charged attack** works without any option for whoever binds it: one press winds up and lets go
 when full; a second press lets go early (a melee swing is called off, a draw is loosed as it is).

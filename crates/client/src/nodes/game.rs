@@ -7,6 +7,7 @@
 //! Shared combat and game feel live in the child module `game/combat.rs` (hooks `combat_*`).
 
 mod access_page;
+mod answer;
 mod assist;
 mod broken;
 mod combat;

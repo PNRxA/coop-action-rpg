@@ -63,10 +63,10 @@ pub(super) struct DuelUi {
     pub(super) with: String,
     pub(super) card: Option<Gd<Control>>,
     pub(super) card_said: String,
-    /// The card waits: we are in a menu, a fight... / it takes keys (we stand still).
+    /// The card waits: we are in a menu, a fight...
     pub(super) hidden: bool,
-    pub(super) armed: bool,
-    pub(super) still: f32,
+    /// The keys that answer it.
+    pub(super) keys: super::answer::CardKeys,
     pub(super) dirty: bool,
     pub(super) menu: Option<super::duel_ui::Menu>,
     /// The rules chosen last.
@@ -102,8 +102,7 @@ impl DuelUi {
             card: None,
             card_said: String::new(),
             hidden: false,
-            armed: false,
-            still: 0.0,
+            keys: Default::default(),
             dirty: false,
             menu: None,
             rules: duel::default_rules(),
@@ -140,7 +139,6 @@ impl DuelUi {
 
     pub(super) fn captures_input(&self) -> bool {
         self.menu.is_some()
-            || !self.test.on() && self.asking.invited().is_some() && self.armed && !self.hidden
     }
 
     /// `who` fights a duel with somebody here.
@@ -158,7 +156,8 @@ impl DuelUi {
             c.queue_free();
         }
         self.card_said.clear();
-        (self.armed, self.hidden, self.still) = (false, false, 0.0);
+        self.hidden = false;
+        self.keys.reset();
     }
 
     pub(super) fn close_menu(&mut self) {
@@ -634,7 +633,10 @@ impl Game {
 
     /// The card can't be on screen now.
     pub(super) fn duel_busy(&self, s: &Session) -> bool {
-        self.trade_busy(s).is_some() || s.coop.duel.menu.is_some()
+        self.trade_busy(s).is_some()
+            || s.coop.duel.menu.is_some()
+            // (One card at a time: one hold must not answer two.)
+            || s.coop.trade.phase() == Some(crate::logic::trade::Phase::Invited)
     }
 
     // -----------------------------------------------------------------------------------------
