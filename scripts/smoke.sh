@@ -1576,7 +1576,8 @@ stage_two-zones() {
   wait_log "$D/Charlie.log" "\[party\] Alpha is in hub" || fail "party roster did not follow Alpha"
   for n in Bravo Charlie Delta; do
     l=$(grep -c "\[combat\] kill e=" "$D/$n.log")
-    wait_count "$D/$n.log" "\[combat\] kill e=.*auth=zone" $((l + 2)) || fail "$n's fight came to a stop"
+    # (The worm of the galleries alone takes the two of them 50 s.)
+    wait_count "$D/$n.log" "\[combat\] kill e=.*auth=zone" $((l + 2)) 600 || fail "$n's fight came to a stop"
   done
   for n in "${P[@]}"; do stop_client "$n"; done
   [ "$(grep -c "\[zone\] entered" "$D/Alpha.log")" -eq 2 ] || fail "Alpha did not stay in the hub"
