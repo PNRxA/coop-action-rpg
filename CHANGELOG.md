@@ -9,6 +9,7 @@ New things go under "Unreleased"; `scripts/release.py set X.Y.Z` turns that into
 - **Everyone needs this version to play together**: games and servers of 0.3.0 can't join it, nor it them. Update dedicated servers as well. Your characters and worlds stay.
 - **Playing together no longer hangs on one player's game**: foes, bosses, Trials and events run in the hosted world itself. Whoever leaves, freezes or crashes in the middle of a boss fight takes nothing with them, and nobody's fight waits for the host's window.
 - **Your blows land at once** when you play in a friend's world, too: a foe that has had enough goes down right then, not after a trip to the host and back.
+- **Time to dodge**: over a bad connection, too, no foe strikes sooner after its warning than it should.
 - If the connection breaks in the middle of a fight, the fight goes on alone from where it was.
 - **Developer tools** are off in every shared world. Whoever hosts can switch them on for themselves or for everyone, on the page to start hosting or in the hosting window; the world remembers it.
 
