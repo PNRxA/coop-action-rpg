@@ -1493,7 +1493,7 @@ stage_magic-coop() {
   wait_count "$D/mb.log" "\[magic\] cast seq=" 25 || fail "$(apart "too few casts" "${TWO[@]}")"
   wait_count "$D/mb.log" "\[combat\] hit e=.*by=#$BID:.*auth=zone" 8 || fail "$(apart "too few hits by the caster" "${TWO[@]}")"
   wait_log "$D/ma.log" "\[magic\] remote cast by #$BID seq=[0-9]* Censer special" 450 || fail "$(apart "no Flare-up seen on the other screen" "${TWO[@]}")"
-  wait_log "$D/ma.log" "\[magic\] light of e=.* struck out by #$AID" 450 || fail "$(apart "the blade struck out no light" "${TWO[@]}")"
+  wait_log "$D/server.log" "\[magic\] light of e=.* struck out by #$AID" 450 || fail "$(apart "the blade struck out no light" "${TWO[@]}")"
   wait_log "$D/mb.log" "\[magic\] our light on e=.* struck out" || fail "$(apart "the caster never noticed" "${TWO[@]}")"
   wait_count "$D/mb.log" "\[combat\] kill e=.*auth=zone" 3 450 || fail "$(apart "too few shared kills" "${TWO[@]}")"
   stop_client "$B"; sleep 1; stop_client "$A"
@@ -1512,10 +1512,10 @@ stage_magic-coop() {
   [ "$(comm -23 "$D/ended" "$D/seen_end" | wc -l)" -le 1 ] || fail "ends the other screen never saw"
   grep -q "\[magic\] remote cast by #$BID seq=[0-9]* Censer special" "$D/ma.log" || fail "no Flare-up seen on the other screen"
   # The caster limns, the blade strikes the light out, and the caster hears of it.
-  echo "   lights: limned $(grep -c "+limned by #$BID" "$D/ma.log"), struck out by the blade $(grep -c "\[magic\] light of e=.* struck out by #$AID" "$D/ma.log"), noticed by the caster $(grep -c "\[magic\] our light on e=" "$D/mb.log")"
-  grep -q "+limned by #$BID" "$D/ma.log" || fail "the caster limned nobody"
-  grep -q "\[magic\] light of e=.* struck out by #$AID" "$D/ma.log" || fail "the blade struck out no light"
-  ! grep -q "\[magic\] light of e=.* struck out by #$BID" "$D/ma.log" || fail "a cast struck out a light"
+  echo "   lights: limned $(grep -c "+limned by #$BID" "$D/server.log"), struck out by the blade $(grep -c "\[magic\] light of e=.* struck out by #$AID" "$D/server.log"), noticed by the caster $(grep -c "\[magic\] our light on e=" "$D/mb.log")"
+  grep -q "+limned by #$BID" "$D/server.log" || fail "the caster limned nobody"
+  grep -q "\[magic\] light of e=.* struck out by #$AID" "$D/server.log" || fail "the blade struck out no light"
+  ! grep -q "\[magic\] light of e=.* struck out by #$BID" "$D/server.log" || fail "a cast struck out a light"
   grep -q "\[magic\] our light on e=.* struck out" "$D/mb.log" || fail "the caster never noticed"
   kills_consistent "$D/ma.log" && kills_consistent "$D/mb.log" || fail "kill numbering"
   no_errors "$D/ma.log" && no_errors "$D/mb.log" || fail "errors in the logs"
@@ -4896,6 +4896,12 @@ stage_memory() {
 # Foes still down when the server last took up a zone nobody had been in.
 still_down() { grep -oE "\[zone\] memory: [0-9]+ enemies, [0-9]+ still down" "$D/server.log" | tail -1 | grep -oE "[0-9]+ still" | grep -oE "[0-9]+" || echo 0; }
 
+# The zone's own foes all stand when this player first looks.
+all_stand() { # log
+  local l; l=$(grep -m1 "\[combat-status\]" "$1")
+  echo "$l" | grep -qE "[[ ]e[0-9]:[1-9]" && ! echo "$l" | grep -E "[[ ]e[0-9]{1,2}:0/"
+}
+
 stage_kept-world() {
   local C=(--world=kept --bot --invulnerable) A N Z=mossgate_walk
   start_server
@@ -4940,7 +4946,8 @@ stage_kept-world() {
   kill -KILL "$SERVER_PID"; wait "$SERVER_PID" 2>/dev/null
   start_server
   gd --quit-after 900 -- --connect="$URL" "${C[@]}" --zone=$Z --name=Bravo --route= --profile=kept-b >"$D/b2.log" 2>&1
-  grep -q "zone welcome: zone=$Z .*entities=0 props=[1-9]" "$D/b2.log" || fail "the rest did not last, or the lever did not"
+  all_stand "$D/b2.log" || fail "the rest did not last"
+  grep -q "zone welcome: zone=$Z .* props=[1-9]" "$D/b2.log" || fail "the lever did not last"
   grep -q "gate opened: $Z/gate" "$D/b2.log" || fail "the rest shut the gate"
   for l in a1 a2 b1 b2 c1 c2; do no_errors "$D/$l.log" || fail "errors in $l"; done
   ! grep -q " ERROR \|panicked" "$D/server.log" || fail "errors in the server's log"
@@ -4975,7 +4982,7 @@ stage_kept-off() {
   grep -q "\[combat\] kill e=" "$D/a.log" || fail "Alpha felled nothing"
   grep -q "\[store\] world 0* on server 0*: Off" "$D/a.log" || fail "the server claims to keep the world"
   gd --quit-after 600 -- --connect="$URL" "${C[@]}" --name=Bravo --route= --profile=off-b >"$D/b.log" 2>&1
-  grep -q "zone welcome: zone=rootwound .*entities=0 props=0" "$D/b.log" || fail "something was left of the world"
+  all_stand "$D/b.log" && grep -q "zone welcome: zone=rootwound .* props=0" "$D/b.log" && ! grep "\[zone\] memory: " "$D/server.log" || fail "something was left of the world"
   [ ! -e "$D/worlds" ] || fail "--no-store wrote to the disk"
   for l in a b; do no_errors "$D/$l.log" || fail "errors in $l"; done
 }
