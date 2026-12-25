@@ -58,6 +58,7 @@ fn host(folder: &Path) -> Hosted {
         seats: 4,
         keeper: Default::default(),
         flags: Vec::new(),
+        content: None,
     })
     .unwrap()
 }

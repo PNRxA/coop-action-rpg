@@ -146,6 +146,16 @@ impl Local {
     }
 }
 
+/// The levels and numbers this game plays with, for whoever simulates its zones.
+pub(super) fn zone_content() -> Arc<Content> {
+    let world = (*super::travel::world_def()).clone();
+    let mut c = Content::new(world, super::combat::load_tuning());
+    for z in super::trials::base_rooms() {
+        c.trial_rooms.insert(z.id.clone(), z);
+    }
+    Arc::new(c)
+}
+
 impl Session {
     /// Tells the server, or the zone alone if there is none.
     pub(super) fn send(&self, msg: ClientMsg) {
@@ -333,14 +343,7 @@ impl Game {
     // -----------------------------------------------------------------------------------------
 
     fn zone_make(&mut self, s: &mut Session, id: &str, from: From) -> bool {
-        let content = s.local.content.get_or_insert_with(|| {
-            let world = (*s.zone.world).clone();
-            let mut c = Content::new(world, s.combat.tuning.clone());
-            for z in super::trials::base_rooms() {
-                c.trial_rooms.insert(z.id.clone(), z);
-            }
-            Arc::new(c)
-        });
+        let content = s.local.content.get_or_insert_with(zone_content);
         let hooks = s.local.hooks.get_or_insert_with(|| {
             let args = crate::nodes::args();
             Hooks::parse(args.iter().map(String::as_str))

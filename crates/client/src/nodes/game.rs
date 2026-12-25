@@ -1713,6 +1713,11 @@ impl Game {
             r.bind_mut().update(now, dt);
         }
         self.ranged_remote_whirl(s);
+        if let Some((_, secs)) = self.opts.block_after.take_if(|b| s.time >= b.0) {
+            godot_print!("[game] test hook: standing still for {secs} s");
+            std::thread::sleep(std::time::Duration::from_secs_f32(secs.clamp(0.0, 60.0)));
+            godot_print!("[game] test hook: going on");
+        }
         if self.opts.interp_log {
             interp_log(s, dt);
         }

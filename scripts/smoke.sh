@@ -111,6 +111,12 @@ stuck-coop|150||I'm stuck online: refused after a blow until calm, then to the r
 rest-coop|240||a rest with others in the zone: only the fallen off every screen return at once, the rest once nobody sees them, also when one of them has left
 boss2|360||Kilnwraith solo
 boss2-coop|420||Kilnwraith co-op: a late joiner, whoever came first quits mid-fight, phases agree
+gone-boss|420||a boss fight with four: one quits, one is killed, one freezes; the last one's fight goes on without a jump, a reset or a heal and is won once
+lost-boss|240|core|the server dies in the middle of a boss fight: it goes on in the game from where it stood, to the victory
+left-fight|300||everybody leaves a dedicated server in the middle of a boss fight; whoever returns finds the boss whole, no sealed arena, and can beat it
+first-frame|240||a latecomer sees the zone as it stands: shots in the air, nothing that is over happens again
+host-stands|240||the host goes to town and then its game stands still for 8 s: the guest's fight goes on without a pause
+dev-switch|300|core|who may use the developer tools online: nobody on a server that says nothing, also after losing it; in a hosted world everybody, then the host, then nobody, at once and remembered
 quest-open|300||quests: a bot plays the opening (tutorial) through dialogue until the main story
 first-play|60|core|a fresh install: only Enter (then a gamepad) from the title makes a character with a name and look of its own, two installs differ; backing out saves nothing; the next launch goes to the character select; an older install's untouched Wanderer still plays
 first-minutes|420||a fresh install played for ten minutes by the human-like pilot after real menu keys (new character, Wick, the tutorial, the first companion, the belfry), once with the blade (Wick's training weapon declined) and once with the bow taken from Wick: at most 2 tips and 10 notices in any minute, nothing said twice, no HUD piece on another, no key name that doesn't exist, the first kill quest done within two minutes, few falls
@@ -1198,7 +1204,7 @@ stage_combat() {
   wait_count "$D/fb.log" "\[combat\] hit e=[0-9]* by=#$AID:.*auth=zone" 3 || fail "$(apart "Bravo saw too few of Alpha's hits" "${TWO[@]}")"
   wait_count "$D/fb.log" "\[combat\] kill e=.*auth=zone" 3 || fail "$(apart "too few shared kills" "${TWO[@]}")"
   stop_client "$B"; sleep 1; stop_client "$A"
-  grep -q "the zone scaled enemies for 2 players" "$D/fb.log" || fail "Bravo never got the 2-player enemy scaling"
+  grep -q "zone welcome: .* scale=2" "$D/fb.log" || fail "Bravo never got the 2-player enemy scaling"
   same_fight "$D/fa.log" "$D/fb.log" || fail "the two saw different fights"
   grep -q "\[combat\] downed" "$D/fb.log" || fail "Bravo never went down"
   grep -q "revived by #$AID" "$D/fb.log" || fail "Alpha never revived Bravo"
@@ -1525,7 +1531,7 @@ stage_gone-fight() {
     P+=($!)
     wait_log "$D/$n.log" "zone welcome: zone=rootwound" || fail "$n did not get in"
   done
-  wait_log "$D/Delta.log" "the zone scaled enemies for 4 players" || fail "no 4-player scaling"
+  wait_log "$D/Delta.log" "zone welcome: .* scale=4" || fail "no 4-player scaling"
   # All are in the fight before anybody goes.
   for n in Alpha Bravo Charlie Delta; do
     wait_log "$D/Delta.log" "\[combat\] hit e=.*by=#$(wid "$D/$n.log"):.*auth=zone" || fail "$n hit nothing"
@@ -1551,7 +1557,7 @@ stage_two-zones() {
   SIM="--respawn=12" start_server
   # Two fights at once in one world, and Alpha walks out of the first in the middle of it.
   local C=(--connect="$URL" --world=two --bot --stay --fight --hit-mul=9 --invulnerable --respawn=12) P=() n l z
-  for n in Alpha/rootwound/--zone-hop-after=12 Bravo/rootwound/--interp-log Charlie/mossgate_walk/--interp-log Delta/mossgate_walk/--interp-log; do
+  for n in Alpha/rootwound/--zone-hop-after=12 Bravo/rootwound/--interp-log Charlie/slag_galleries/--interp-log Delta/slag_galleries/--interp-log; do
     IFS=/ read -r n z l <<<"$n"
     gd --quit-after 200000 -- "${C[@]}" --zone="$z" --name="$n" "$l" --profile="two-$n" >"$D/$n.log" 2>&1 &
     P+=($!)
@@ -1567,12 +1573,12 @@ stage_two-zones() {
   done
   for n in "${P[@]}"; do stop_client "$n"; done
   [ "$(grep -c "\[zone\] entered" "$D/Alpha.log")" -eq 2 ] || fail "Alpha did not stay in the hub"
-  for z in rootwound mossgate_walk; do
+  for z in rootwound slag_galleries; do
     grep "\[combat\] kill e=" "$D/server.log" | grep "zone=\"$z\"" | grep -oE "\[combat\] kill e=.* auth=zone" | sort >"$D/$z.kills"
     echo "   $z: $(wc -l <"$D/$z.kills") kills"
   done
   # Each saw the fights of its own zone, and no other.
-  for n in Bravo/rootwound Charlie/mossgate_walk Delta/mossgate_walk; do
+  for n in Bravo/rootwound Charlie/slag_galleries Delta/slag_galleries; do
     grep -oE "\[combat\] kill e=.* auth=zone" "$D/${n%/*}.log" | sort | comm -13 "$D/${n#*/}.kills" - | grep . && fail "${n%/*} saw a kill that was not in ${n#*/}"
     nothing_happened "$D/${n%/*}.log" none || fail "${n%/*}'s zone faltered"
   done
@@ -1684,7 +1690,7 @@ stage_elite-session() {
 
   # Online: every player has another number, but the zone has one seed, the server's, and
   # one set of elites. (Keeper stays in town, so the world is never empty.)
-  start_server --allow-dev
+  SIM="--elite-seed=clock" start_server --allow-dev
   local C=(--connect="$URL" --world=elites --invulnerable) want seed P=() l
   join() { # name log number zone flags...
     gd -- "${C[@]}" --name="$1" --elite-seed="$3" --zone="$4" --profile="es-$1" "${@:5}" >"$D/$2.log" 2>&1 &
@@ -1798,6 +1804,184 @@ boss_coop() { # zone hit-mul boss-id label
     kills_consistent "$D/$l.log" || fail "kill numbering in $l"
     no_errors "$D/$l.log" || fail "errors in $l"
   done
+}
+
+# The boss fight on, with four in it, three go one after another: a goodbye, a killed process, one that stands
+# still. Delta, who came last, ends it.
+stage_gone-boss() {
+  start_server
+  local C=(--connect="$URL" --world=goneb --zone=shardcrown_arena --bot --fight --hit-mul=28 --invulnerable) P=() n
+  for n in Alpha Bravo Charlie Delta; do
+    gd --quit-after 200000 -- "${C[@]}" --name=$n --wait-for-party=4 --interp-log --profile="gb-$n" >"$D/$n.log" 2>&1 &
+    P+=($!)
+    wait_log "$D/$n.log" "zone welcome: zone=shardcrown_arena" || fail "$n did not get in"
+  done
+  wait_log "$D/Delta.log" "\[boss\] intro 1" || fail "the boss never woke"
+  wait_log "$D/Delta.log" "\[combat\] hit e=3 by=.*auth=zone" || fail "nobody hit the boss"
+  stop_client "${P[0]}"
+  wait_log "$D/Delta.log" "player left: Alpha" 100 || fail "Alpha did not go"
+  stop_client "${P[1]}" KILL
+  wait_log "$D/Delta.log" "player left: Bravo" 100 || fail "Bravo did not go"
+  freeze_client "${P[2]}"
+  wait_log "$D/Delta.log" "\[boss\] phase 2" 900 || fail "no phase 2"
+  ! grep -q "\[boss\] victory" "$D/Delta.log" || fail "the boss fell too early"
+  wait_log "$D/Delta.log" "\[boss\] victory over colossus" 1200 || fail "Delta did not win"
+  wait_log "$D/Delta.log" "\[boss\] arena gate opened" 50 || fail "the gate stayed sealed"
+  sleep 3
+  stop_client "${P[2]}" KILL; stop_client "${P[3]}"
+  [ "$(grep -c "\[boss\] victory over" "$D/Delta.log")" = 1 ] || fail "won more than once"
+  [ "$(grep -c "\[boss\] arena gate sealed" "$D/Delta.log")" = 1 ] || fail "the arena was sealed more than once"
+  sed '/\[boss\] victory over/,$d' "$D/Delta.log" >"$D/fight.log"
+  nothing_happened "$D/fight.log" 3 || fail "Delta noticed"
+  for n in Alpha Bravo Charlie Delta; do
+    as_the_zone_says "$D/$n.log" || fail "$n saw another fight than the zone's"
+    no_errors "$D/$n.log" || fail "errors in $n"
+  done
+}
+
+# The server dies in the middle of a boss fight: it goes on in the game from what is on the screen, to its end.
+stage_lost-boss() {
+  start_server
+  local L="$D/a.log" A HP
+  gd --quit-after 200000 -- --connect="$URL" --world=lost --zone=shardcrown_arena --name=Alpha --bot --fight --hit-mul=40 --invulnerable --interp-log --profile=lost-a >"$L" 2>&1 &
+  A=$!
+  wait_log "$L" "\[boss\] phase 2" 600 || fail "no phase 2 while online"
+  sleep 2
+  kill -KILL "$SERVER_PID"; wait "$SERVER_PID" 2>/dev/null
+  wait_log "$L" "\[zone\] goes on here" 200 || fail "the zone did not go on"
+  wait_log "$L" "\[boss\] victory over colossus" 900 || fail "no victory alone"
+  wait_log "$L" "\[boss\] arena gate opened" 50 || fail "the gate stayed sealed"
+  sleep 2
+  stop_client "$A"
+  echo "   $(grep -o "\[zone\] goes on here.*" "$L")"
+  sed '/\[boss\] victory over/,$d' "$L" >"$D/fight.log"
+  nothing_happened "$D/fight.log" 3 || fail "the fight did not simply go on"
+  [ "$(grep -c "\[boss\] intro 1" "$L")" = 1 ] || fail "the boss woke again"
+  [ "$(grep -c "\[boss\] victory over" "$L")" = 1 ] || fail "won more than once"
+  no_errors "$L" || fail "errors"
+}
+
+# Everybody leaves in the middle of a boss fight; whoever returns finds the boss whole and the arena open.
+stage_left-fight() {
+  start_server
+  local C=(--connect="$URL" --world=left --zone=shardcrown_arena --bot --invulnerable) P=() n HP
+  for n in Alpha Bravo; do
+    gd --quit-after 200000 -- "${C[@]}" --name=$n --fight --hit-mul=40 --wait-for-party=2 --profile="lf-$n" >"$D/$n.log" 2>&1 &
+    P+=($!)
+    wait_log "$D/$n.log" "zone welcome: zone=shardcrown_arena" || fail "$n did not get in"
+  done
+  wait_log "$D/Bravo.log" "\[boss\] phase 2" 600 || fail "no phase 2"
+  stop_client "${P[0]}"; stop_client "${P[1]}" KILL
+  sleep 3
+  gd --quit-after 200000 -- "${C[@]}" --name=Alpha --route= --profile=lf-Alpha >"$D/back.log" 2>&1 &
+  P=($!)
+  wait_count "$D/back.log" "\[combat-status\]" 2 || fail "Alpha did not get back in"
+  HP=$(grep "\[combat-status\]" "$D/back.log" | tail -1 | grep -o "e3:[0-9]*/[0-9]*:[A-Za-z]*")
+  [[ "$HP" =~ ^e3:([0-9]+)/([0-9]+): ]] && [ "${BASH_REMATCH[1]}" = "${BASH_REMATCH[2]}" ] || fail "the boss is not whole: $HP"
+  ! grep -q "\[boss\] pulled into the arena" "$D/back.log" || fail "pulled into a fight that is over"
+  stop_client "${P[0]}"
+  grep -q "\[boss\] the fight nobody was left in is over" "$D/server.log" || fail "the fight is not over"
+  # And it can be fought again, to its end.
+  gd --quit-after 200000 -- "${C[@]}" --name=Alpha --fight --hit-mul=400 --profile=lf-Alpha >"$D/again.log" 2>&1 &
+  P=($!)
+  wait_log "$D/again.log" "\[boss\] victory over colossus" 600 || fail "the boss cannot be fought again"
+  stop_client "${P[0]}"
+  for n in Alpha back again; do no_errors "$D/$n.log" || fail "errors in $n"; done
+}
+
+# What a latecomer sees first is the zone as it stands: the foes with their health, and the shots in the air.
+stage_first-frame() {
+  SIM="--enemies=bloomspitter --respawn=6" start_server
+  local C=(--connect="$URL" --world=first --zone=rootwound --bot --stay --invulnerable) A B i e hp shots=0 bad=0
+  gd --quit-after 200000 -- "${C[@]}" --fight --hit-mul=2 --name=Alpha --profile=ff-a >"$D/a.log" 2>&1 &
+  A=$!
+  wait_count "$D/a.log" "\[combat\] hit e=" 5 || fail "Alpha fights nobody"
+  for i in 1 2 3 4 5 6 7 8; do
+    gd --quit-after 200000 -- "${C[@]}" --route= --name=Bravo --profile=ff-b >"$D/b$i.log" 2>&1 &
+    B=$!
+    wait_log "$D/b$i.log" "\[combat-status\]" || fail "Bravo saw nothing"
+    stop_client "$B"
+    no_errors "$D/b$i.log" || fail "errors in b$i"
+    shots=$((shots + $(grep -o "zone welcome: .* shots=[0-9]*" "$D/b$i.log" | head -1 | grep -o "[0-9]*$")))
+    [ "$i" -ge 3 ] && [ "$shots" -ge 1 ] && break
+  done
+  stop_client "$A"
+  # Whoever was down for the zone just before Bravo came is not shown alive by a first status line, and none
+  # that Alpha had wounded is whole.
+  for i in "$D"/b*.log; do
+    ! grep -q "\[combat\] kill e=.*auth=zone" <(sed '/zone welcome/q' "$i") || bad=1
+    [ "$(grep -c "\[mini\]\|\[boss\] intro" "$i")" = 0 ] || bad=1
+  done
+  [ "$bad" = 0 ] || fail "something that had been over happened again for Bravo"
+  echo "   $shots shot(s) in the air as Bravo came in"
+  [ "$shots" -ge 1 ] || fail "no shot was in the air in eight arrivals"
+  no_errors "$D/a.log" || fail "errors in a"
+}
+
+# The host's game may do what it likes: its guests' fights don't wait for it. It goes to town, sits in the
+# pause menu, and stands still for eight seconds.
+stage_host-stands() {
+  local A B n
+  start_lily
+  friend Ada --host-online --host-dev=host --host-code-file="$D/code" --zone=rootwound --block-after=40:8 \
+    --console="waitfor friend 60; wait 4; tp hub; wait 2; echo in town" --respawn=6; A=$FRIEND_PID
+  wait_code "$D/code"
+  friend Bryn --join-code-file="$D/code" --bot --stay --fight --zone=rootwound --hit-mul=9 --respawn=6 --interp-log; B=$FRIEND_PID
+  wait_log "$D/Bryn.log" "zone welcome: zone=rootwound" || fail "Bryn did not get in"
+  wait_log "$D/Ada.log" "\[dev\] in town" || fail "the host did not go to town"
+  wait_log "$D/Ada.log" "test hook: standing still" 400 || fail "the host's game did not stand still"
+  n=$(grep -c "\[combat\] hit e=" "$D/Bryn.log")
+  sleep 7
+  ! grep -q "test hook: going on" "$D/Ada.log" || fail "the host's game went on too early"
+  echo "   Bryn landed $(($(grep -c "\[combat\] hit e=" "$D/Bryn.log") - n)) blows meanwhile"
+  [ "$(grep -c "\[combat\] hit e=" "$D/Bryn.log")" -ge $((n + 3)) ] || fail "the fight waited for the host"
+  wait_log "$D/Ada.log" "test hook: going on" 60 || fail "the host's game did not go on"
+  sleep 3
+  grep "\[status\]" "$D/Ada.log" | tail -1 | grep -q "online=true" || fail "the host lost its own world"
+  stop_client "$B"; stop_client "$A"
+  nothing_happened "$D/Bryn.log" none || fail "Bryn noticed"
+  online_logs_ok Ada Bryn
+}
+
+# Who may use the developer tools in a world with others.
+stage_dev-switch() {
+  local A B L
+  # A server that says nothing of them: nobody. Not after it is gone, either.
+  start_server
+  L="$D/closed.log"
+  gd --quit-after 200000 -- --connect="$URL" --world=closed --zone=hub --name=Pat --profile=ds-p --console="waitfor welcome; god; echo in" \
+    --input-script="$(printf 'wait 3\nkey F1\nwait 1\nlog asked\nwait 8\nkey F1\nwait 1\nlog again\n' >"$D/f1.txt"; echo "$D/f1.txt")" >"$L" 2>&1 &
+  A=$!
+  wait_log "$L" "\[input\] asked" || fail "F1 was not pressed"
+  kill "$SERVER_PID"; wait "$SERVER_PID" 2>/dev/null
+  wait_log "$L" "connection to the server was lost" 100 || fail "no loss"
+  wait_log "$L" "\[input\] again" || fail "F1 was not pressed again"
+  stop_client "$A"
+  ! grep -q "^\[dev\] in$\|\[dev\] god" "$L" || fail "a command ran on a server without the tools"
+  [ "$(grep -c "^\[dev\] refused" "$L")" -ge 2 ] || fail "F1 was not refused: $(grep "\[dev\]" "$L")"
+  no_errors "$L" || fail "errors in closed"
+  # A hosted world: everybody's, then only the host's, then nobody's.
+  start_lily
+  friend Ada --host-online --host-dev=everyone --host-code-file="$D/code" --zone=rootwound --go="$D/go" \
+    --console="waitfor friend 60; waitfor go 400; online dev host; wait 3; spawn gloam_moth 1; wait 3; online dev off; wait 1; echo off"; A=$FRIEND_PID
+  wait_code "$D/code"
+  friend Bryn --join-code-file="$D/code" --zone=rootwound --console="waitfor welcome; god; spawn shellgrub 2; wait 3; echo done; wait 4; wait 4; wait 4; spawn shellgrub 5; echo still"; B=$FRIEND_PID
+  wait_log "$D/Bryn.log" "^\[dev\] done" || fail "the guest could not use the tools"
+  wait_log "$D/Ada.log" "^\[dev\] enemy e=5001 shellgrub seen" 100 || fail "the guest's foes are not there"
+  wait_log "$D/Ada.log" "Bryn .*developer tools" 50 || fail "the host is not told who uses them: $(grep "developer" "$D/Ada.log")"
+  touch "$D/go"
+  wait_log "$D/Bryn.log" "^\[dev\] switched off" 100 || fail "the guest's tools were not taken away"
+  wait_log "$D/Bryn.log" "^\[dev\] enemy e=5002 gloam_moth seen" 100 || fail "the host's own do not work"
+  wait_log "$D/Ada.log" "^\[dev\] switched off" 200 || fail "the host's tools did not go off"
+  sleep 12
+  ! grep -q "^\[dev\] still" "$D/Bryn.log" || fail "the guest's script ran on"
+  ! grep -q "^\[dev\] off$" "$D/Ada.log" || fail "the host's script ran on"
+  stop_client "$B"; stop_client "$A"
+  online_logs_ok Ada Bryn
+  # Remembered with the world.
+  friend Ada --host-online --host-code-file="$D/code2" --console="waitfor welcome; echo in"; A=$FRIEND_PID
+  wait_code "$D/code2"; sleep 3; stop_client "$A"
+  ! grep -q "^\[dev\] in$" "$D/Ada.log" || fail "the switch was not remembered"
 }
 
 # (Combo finishers made the party hit harder: --hit-mul keeps the fight longer than Alpha stays.)
@@ -2014,7 +2198,7 @@ stage_foe-falls() {
     --console="waitfor friend 60; open; wait 1; spawn stonehorn 1 normal here 1000 368; put 5000 1176 420; wait 5; spawn shellgrub 1 normal here 1000 368; freeze on; put 5001 1176 370; wait 1.5; quit" >"$D/a.log" 2>&1 &
   local A=$!
   wait_log "$D/a.log" "zone welcome: zone=rootwound" || fail "Alpha did not get in"
-  gd --quit-after 200000 -- "${C[@]}=falls-b" --name=Bravo --go="$D/go" --console="waitfor welcome; waitfor go 400; freeze off" >"$D/b.log" 2>&1 &
+  gd --quit-after 200000 -- "${C[@]}=falls-b" --name=Bravo --go="$D/go" --console="waitfor welcome; goto 700 368; waitfor go 400; freeze off" >"$D/b.log" 2>&1 &
   local B=$! E F
   wait_log "$D/server.log" "\[foe\] e=[0-9]* brought home from .*Outside" || fail "$(apart "nobody was brought back" "$D/a.log=Alpha" "$D/b.log=Bravo")"
   E=$(grep -o "\[foe\] e=[0-9]* brought" "$D/server.log" | head -1 | grep -o "[0-9]*")
@@ -4282,7 +4466,7 @@ stage_host-quits() {
   sleep 3
   grep "\[status\]" "$D/Bryn.log" | tail -1 | grep -q "online=false" || fail "killed: the guest does not play on"
   # The developer command `title` ends hosting as the menu's entry does.
-  friend Lou --host-online --host-code-file="$D/code4" --console="waitfor welcome; wait 3; title"; A=$FRIEND_PID
+  friend Lou --host-online --host-dev=host --host-code-file="$D/code4" --console="waitfor welcome; wait 3; title"; A=$FRIEND_PID
   wait_log "$D/Lou.log" "\[dev\] back on the title screen" || fail "title: not there"
   wait_log "$D/Lou.log" "\[online\] our server stops" 50 || fail "title: the world stays online"
   stop_client "$A"
@@ -7046,13 +7230,12 @@ stage_dev-coop() {
   cmp -s "$D/b.seen" "$D/d.seen" && cmp -s "$D/b.seen" "$D/c.seen" || fail "Bravo, Charlie and Delta see different enemies"
   # Echo sends lines no honest client sends: nobody is harmed, whatever their settings.
   local spawned
-  spawned=$(grep -c "^\[dev\] spawned e=" "$D/b.log")
+  spawned=$(grep -c "\[dev\] spawned e=" "$D/server.log")
   dev_client Echo "$D/e.log" --dev-hostile
   local H=$DEV_PID
   wait_log "$D/e.log" "hostile lines sent" 300 || fail "Echo sent nothing"
-  for l in b c d; do
-    wait_log "$D/$l.log" "^\[dev\] ignored a line from #" 300 || fail "$l did not refuse the hostile lines"
-  done
+  # (The last of them: more at once than anybody types.)
+  wait_log "$D/server.log" "\[dev\] #$(wid "$D/e.log"): .*" 50 || fail "Echo's lines did not come to the zone"
   # (Two more status lines each: they still run, in the same zone.)
   for l in b c d; do
     e=$(grep -c "\[zone\] in=rootwound" "$D/$l.log")
@@ -7061,10 +7244,11 @@ stage_dev-coop() {
     grep -q "\[game\] session ended" "$D/$l.log" && fail "a hostile line ended $l's game"
   done
   grep "^\[dev\] Echo:" "$D/c.log" && fail "a client with the tools off took a line"
-  [ "$(grep -c "^\[dev\] spawned e=" "$D/b.log")" = "$spawned" ] || fail "a hostile spawn went through"
+  [ "$(grep -c "\[dev\] spawned e=" "$D/server.log")" = "$spawned" ] || fail "a hostile spawn went through"
   for p in "$B" "$C" "$E" "$H"; do stop_client "$p"; done
   for l in a b c d e; do no_errors "$D/$l.log" || fail "errors in $l"; done
-  echo "   $(grep -c "ignored a line" "$D/b.log") hostile lines ignored by Bravo"
+  ! grep "panicked\| ERROR " "$D/server.log" || fail "errors in the server's log"
+  echo "   $(grep -c "\[dev\] #$(wid "$D/e.log"):" "$D/server.log") hostile lines heard by the zone"
 }
 
 # ---------------------------------------------------------------------------------------------

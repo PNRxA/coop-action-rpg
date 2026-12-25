@@ -183,7 +183,7 @@ impl Game {
         // Several foes down here: what brings them back (and what doesn't).
         let fallen = s.enemies.values().filter(|e| {
             let e = e.bind();
-            !e.alive() && !e.brain().summon_only && !e.is_boss()
+            !e.stands() && !e.brain().summon_only && !e.is_boss()
         });
         if s.sounding.room.is_none() && s.trials.room.is_none() && fallen.count() >= 4 {
             due.push("fallen");

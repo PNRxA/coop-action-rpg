@@ -125,6 +125,9 @@ pub struct LaunchOptions {
     pub soak_hop: Option<f32>,
     /// Testing: log how smoothly remote players move on screen every 5 s (`[interp]`).
     pub interp_log: bool,
+    /// Testing: `.0` seconds into the session the game stands still for `.1` (its main thread is blocked, as
+    /// when somebody drags the window).
+    pub block_after: Option<(f32, f32)>,
     /// Testing: after `.0` seconds the fight bot stops fighting and walks to x = `.1` (px).
     pub walk_to: Option<(f32, f32)>,
     /// Developer tools: commands to run at start (`--console="god; tp hub"`), a script file
@@ -260,6 +263,12 @@ impl LaunchOptions {
                 }
                 "--shot-storm" => o.shot_storm = val.and_then(|v| v.parse().ok()),
                 "--interp-log" => o.interp_log = true,
+                "--block-after" => {
+                    o.block_after = val.and_then(|v| {
+                        let (t, secs) = v.split_once(':')?;
+                        Some((t.parse().ok()?, secs.parse().ok()?))
+                    })
+                }
                 "--walk-to" => {
                     o.walk_to = val.and_then(|v| {
                         let (t, x) = v.split_once(':')?;

@@ -6,7 +6,7 @@
 //! - before a game: [`Game::online_address`] (are the two ways offered?), [`Game::online_host`],
 //!   [`Game::online_join`], and [`Game::online_failed`] with the reason in `fe.join_error`;
 //! - the host: [`Game::online_view`] for the hosting window, `online_new_code`, `online_remove`,
-//!   `online_set_open`, `online_set_seats`, `online_allow_dev`, `online_retry`, `online_stop`;
+//!   `online_set_open`, `online_set_seats`, `online_let_dev`, `online_retry`, `online_stop`;
 //! - in play: [`Game::online_again`] with `online_go_again` (pause menu), `online_silence`, and
 //!   `s.online` (how we got here, whose world it is, why it is over).
 //!
@@ -309,6 +309,7 @@ impl Game {
             seats,
             keeper: keeper.clone(),
             flags: crate::nodes::args(),
+            content: Some(super::local::zone_content()),
         };
         if plan.key.is_none() {
             // (Our own door asks for one, and nobody would be the founder.)

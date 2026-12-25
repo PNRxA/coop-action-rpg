@@ -14,7 +14,7 @@ use std::time::Duration;
 
 use coop_protocol::{Binding, PlayerKey};
 use coop_server::store::{self, InUse, Store};
-use coop_server::{Control, Entrance, Hooks, OnlyWorld, Serving, serve_entrances};
+use coop_server::{Content, Control, Entrance, Hooks, OnlyWorld, Serving, serve_entrances};
 use tokio::net::TcpListener;
 use tokio::sync::oneshot;
 
@@ -41,6 +41,8 @@ pub struct HostPlan {
     pub keeper: Doorkeeper,
     /// The flags of this game: the test hooks for the zones are among them.
     pub flags: Vec<String>,
+    /// The levels and numbers it plays with. `None`: those it was built with.
+    pub content: Option<Arc<Content>>,
 }
 
 /// Why there is no server.
@@ -329,7 +331,7 @@ fn run(
                 host: plan.host,
             }),
             control,
-            content: None,
+            content: plan.content,
             hooks: Hooks::parse(plan.flags.iter().map(String::as_str)),
         };
         tell.send(Ok((ready, world))).ok();
@@ -431,6 +433,7 @@ mod tests {
             seats: 7,
             keeper: Doorkeeper::default(),
             flags: Vec::new(),
+            content: None,
         }
     }
 

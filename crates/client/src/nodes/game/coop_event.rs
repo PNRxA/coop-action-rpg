@@ -1030,6 +1030,11 @@ impl Game {
     }
 
     /// How the event here stands, by the zone's word.
+    /// The zone has told us of the event that runs here.
+    pub(super) fn wev_told(s: &Session) -> bool {
+        s.coop.wev.active.as_ref().is_some_and(|a| a.synced)
+    }
+
     pub(super) fn wev_on_state(&mut self, s: &mut Session, e: &EventSnap) {
         let Some(kind) = EventKind::from_num(e.kind) else {
             return;

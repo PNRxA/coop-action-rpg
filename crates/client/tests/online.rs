@@ -186,6 +186,7 @@ impl Host {
             seats,
             keeper: keeper.clone(),
             flags: Vec::new(),
+            content: None,
         };
         Self {
             hosted: Hosted::start(plan).unwrap(),

@@ -259,7 +259,7 @@ impl Game {
             self.dev_hostile(s);
         }
         // The zone hasn't heard of the event we started for it.
-        if let Some(line) = running_event_line(s) {
+        if let Some(line) = running_event_line(s).filter(|_| !Game::wev_told(s)) {
             self.dev_asks_zone(s, line);
         }
     }

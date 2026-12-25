@@ -174,7 +174,7 @@ impl Game {
                 continue; // world-event pool (never runs here)
             }
             any = true;
-            if e.alive() {
+            if e.stands() {
                 left += 1;
             }
         }
@@ -514,7 +514,7 @@ impl Game {
                 .values()
                 .filter(|e| {
                     let e = e.bind();
-                    e.alive() && !e.brain().summon_only
+                    e.stands() && !e.brain().summon_only
                 })
                 .map(|e| e.bind().feet())
                 .min_by(|a, b| (*a - me).length().total_cmp(&(*b - me).length()));

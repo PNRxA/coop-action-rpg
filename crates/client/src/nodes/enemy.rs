@@ -855,9 +855,9 @@ impl EnemyNode {
         self.brain.level
     }
 
-    /// Max HP used for the health bar until the next snapshot has it.
+    /// Its health for another number of players, until the next snapshot has it.
     pub fn set_display_max(&mut self, max: i32) {
-        self.brain.max_hp = max.max(1);
+        self.brain.rescale(max);
         self.refresh_bar();
     }
 

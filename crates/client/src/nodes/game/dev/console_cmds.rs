@@ -177,7 +177,7 @@ fn bind(g: &mut Game, a: &Args) -> Out {
 fn waitfor(g: &mut Game, _: &mut Session, a: &Args) -> Out {
     let what = a.need("what").to_owned();
     let check: fn(&Game, &Session) -> bool = match what.as_str() {
-        "clear" => |_, s| !s.enemies.values().any(|e| e.bind().alive()),
+        "clear" => |_, s| !s.enemies.values().any(|e| e.bind().stands()),
         "boss" => |_, s| s.enc.boss_active,
         "noboss" => |_, s| !s.enc.boss_active,
         "mini" => |_, s| s.enc.mini_seen.is_some(),
