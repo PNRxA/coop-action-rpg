@@ -127,7 +127,7 @@ pub(super) struct Combat {
     status_t: f32,
     bot_attack_t: f32,
     bot_jump_t: f32,
-    /// Bot walking off a ledge to a downed ally under it (direction).
+    /// Bot walking off a ledge to a downed ally or a foe under it (direction).
     bot_step_off: Option<f32>,
     run_fps: f32,
     run_frames: u32,
@@ -2374,7 +2374,7 @@ impl Game {
             let close = (d - me).length() < near;
             return (input, close);
         }
-        s.combat.bot_step_off = None;
+        let was_off = s.combat.bot_step_off.take();
 
         // `--walk-to=SECS:X`: stop fighting and walk over there (network tests).
         if let Some((after, x)) = self.opts.walk_to
@@ -2447,6 +2447,13 @@ impl Game {
         };
         let dx = t.x - me.x;
         let dy = t.y - me.y;
+        // On a scaffold right over it: off the nearer end. (It stood there for good, as near as it could
+        // get by x alone, where nothing awake came to it: a bloomspitter rooted under Mossgate Walk's.)
+        s.combat.bot_step_off = s.level.down_to(me, on_floor, t, was_off);
+        if let Some(dir) = s.combat.bot_step_off {
+            input.x = dir;
+            return (input, false);
+        }
         // Shielded from this side: hop over it and pogo off its back.
         if shielded && dx.abs() < 44.0 && on_floor && s.combat.bot_jump_t <= 0.0 {
             s.combat.bot_jump_t = 0.9;
