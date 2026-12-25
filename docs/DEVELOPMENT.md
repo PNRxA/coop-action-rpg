@@ -189,6 +189,7 @@ in the editor while hosting: Lilypad keeps it loaded until the process ends.
 | `--world-shots=/tmp/w` | PNG of every zone and the world map, then quit (`just world-shots DIR`). |
 | `--world-shots-detail` | Also capture 1:1 tiles of every zone. |
 | `--world-shots-zones=a,b` | Only these zones. |
+| `--contrast-shots=/tmp/c` `--contrast-zones=a,b` | Everything one has to see (foes, shots, marks, spikes, chests, ways out...) in every zone or in these, with the air between the lamps and without, then quit; for `scripts/contrast_check.py` ([below](#does-the-air-hide-anything)). |
 | `--menu-shot=/tmp/m` | PNG of the Kit tab (use with `--learn-all`). |
 | `--skills-shot=/tmp/s` | PNGs of the skills list, trees, level-up toast and HUD. |
 | `--prof-shots=/tmp/p` | With `--prof-test`: PNGs of the skill checks, station screens and the focus hit. |
@@ -197,6 +198,7 @@ in the editor while hosting: Lilypad keeps it loaded until the process ends.
 | `--ui-tour-ui=125\|150` `--ui-tour-large-text` `--ui-tour-contrast` | With `--ui-tour`: the tour at that UI scale, with larger text, with high contrast ([SETTINGS.md](SETTINGS.md)). |
 | `--ui-tour-only=a,b` | With `--ui-tour`: only these screens (names as in `game/ui_tour.rs`, e.g. `map_world_full`), plus the steps they need. |
 | `--graphics=low\|medium\|high` | A graphics preset for this run, not saved (perf scenes). |
+| `--atmosphere=off\|reduced\|full` | The atmosphere for this run, not saved, over the preset's. None without lighting (`--graphics=low`), at most `reduced` with the calm picture. |
 
 Example ability bot, as the smoke test runs it:
 
@@ -276,6 +278,29 @@ runs.tsv` makes the tables in [GAMEPLAY.md](GAMEPLAY.md#bosses-measured).
 
 Deeds log `[deed] ...`: `session` (nothing new) or `done <id>/<step> coins=N begun=false` for what the save showed when the
 session began, `count <id> N`, `done ... begun=true`, `told` (the feed's lines), `friend`, `tracker`. Smoke stages: `deeds*`.
+
+### Does the air hide anything?
+
+Players, foes, shots, wind-up signs, loot, spikes, vents, chests, levers and ways out must be as easy to see with
+the mist and shade between the lamps as without. To measure it over all zones, arenas and trial rooms:
+
+```sh
+just contrast /tmp/contrast                              # or, with only some zones:
+xvfb-run -a -s "-screen 0 1280x720x24" godot --rendering-driver opengl3 --path godot --resolution 640x360 --fixed-fps 60 \
+  -- --solo --invulnerable --rare=off --elite-seed=0 --contrast-shots=/tmp/contrast --contrast-zones=hub,rootwound
+python3 scripts/contrast_check.py /tmp/contrast --csv=/tmp/contrast.csv --worst=40 --zones
+```
+
+The game stands still in every zone, puts a few shots, marks, wind-up signs and loot there and takes six pictures of
+every view: air full, reduced and off, with those things and without (`nodes/game/contrast.rs`). The script compares each
+thing with what is behind and around it, as ordinary and as colour-blind eyes see it, and fails if one lost more than its
+docstring allows. Its table also says why: the thing itself changed (`self`), what is behind it did (`behind`), or something
+in front hides it (`covered`). All zones take about a minute and a half.
+
+`data/atmosphere.json` and the shaders are read from the project, so numbers can be tried without building. Vents and water
+stand as the clock has them, so what is on the edge may pass once and fail once. The mist is seen at one moment of its
+drift. Not looked at: gusts, updrafts, tides, hollows, a trial's lamp and plates; bosses are asleep. What stands behind a
+secret wall is listed as not seen. Smoke stage: `contrast` (a zone of each region).
 
 Challenges log `[challenge] ...`: `session` (day, glints, what is owed), `rolled`, `still open`
 (yesterday's or last week's), `step`, `run over`, `done`, `paid`, `refused` (the slot was paid to

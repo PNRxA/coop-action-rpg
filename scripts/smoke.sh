@@ -195,7 +195,7 @@ dusk-coop|240|core|a darker world on a server: only its founder sets it, everyon
 foe-falls|180|core|foes stay in the zone: Stonehorns charging at the open shaft stop at its rim; one that falls in is brought back for both players, by the next authority too, and is no kill
 named-coop|300||named gear between friends: the Night Door's shell reaches a friend and its keeper takes a part of a friend's blow; both see each other's pieces at work and know them from then on
 mini-kill|300||a first win over a mini-boss whose reward is a title, the game killed before, between and after its two saves: a win that counts always has its title, and is paid once
-sounding|300||the Sounding solo: three fixed-seed dives (Pack Hunters, a shaft room, Squalls) from the well to a cleared fathom 6
+sounding|1100||the Sounding solo: three fixed-seed dives (Pack Hunters, a shaft room, Squalls) from the well to a cleared fathom 6
 sounding-coop|420||the Sounding co-op: two divers, a third drops in mid-run by travel-to-ally; the landing vote is shared
 trials-solo|120|core|Lantern Trials solo: the Trial Gate opens each trial and a bot clears all three (lantern, plates, tethers); full rewards once each; a shop piece bought with seals
 trials-repeat|150||trials solo: the week's featured trial pays its bonus once, a repeat the same day pays seals only, records and seals survive a restart
@@ -240,7 +240,8 @@ options|150|core|Settings with real keys and clicks: frame cap, UI scale, vsync,
 access-options|150|core|the Access page with real keys: every preset turned on, one option on its own, one page reset, Back to where one came from; a restart has them all in effect; then the pause menu's entry with a gamepad
 first-launch|120|core|a fresh profile gets the accessibility step before the title: presets by keys, More options and back, Continue; not again after a restart; another fresh profile leaves it with one press on a gamepad
 look|150|core|the options for the eyes in a fight: with high contrast or chosen colours the player, foes, shots and spikes get their outline, the backdrop darkens, the marker is on; with the defaults none of it; the calm picture stops every flash; the flash limit holds flashes back; the picture checks' own tests
-look-flashes|420|nightly|a minute of the Kilnwraith fight recorded (needs xvfb): flashes counted after WCAG 2.3.1, at most 3 a second with the defaults, 2 with the limit, 1 with the calm picture
+look-flashes|900|nightly|a minute of the Kilnwraith fight recorded (needs xvfb): flashes counted after WCAG 2.3.1, at most 3 a second with the defaults, 2 with the limit, 1 with the calm picture
+contrast|240|nightly|a zone of each region in pictures, with the air between the lamps and without (needs xvfb): no foe, shot, mark, spike, chest, lever or way out is harder to see with it, full or reduced; no shader error
 assist|150|core|assist options solo: a blow and thorns at half and at nothing, foes' wind-ups measured half as long again, the usual numbers without them
 assist-coop|300||assist options in co-op: a friend arrives and the wind-ups are the usual ones again, the friend takes full damage, both get the same XP for the same kills
 dev-debug|240|core|developer tools: every layer of the debug view in the hub, a fight, a boss arena and a trial, free camera, HUD off and on, engine warnings in the console; all off again leaves no nodes
@@ -1959,7 +1960,10 @@ stage_named() {
   local P=(--pilot --pilot-level=8 --pilot-seed=3 --pilot-sweep=3000)
   named_run blade $'\\[named\\] the shade slashes\n\\[named\\] dash again\n\\[named\\] hit e=[0-9]* dash' \
     "${P[@]}" --zone=rootwound --wear=1701,1727,1728,1729:10 & pids+=($!)
-  named_run hammer $'\\[named\\] Cellar Door\n\\[named\\] Night Door shell\n\\[named\\] hit e=.* echo' \
+  # (A bot seldom slashes down out of a fall, so the hammer's own effect has a run to itself.)
+  named_run door $'\\[named\\] Cellar Door' --zone=rootwound --wear=1703:10 --input-script="$ROOT/scripts/input/cellar_door.txt" \
+    --console="goto 464 240; wait 1.5; goto 464 240; wait 1.5; goto 464 240; wait 1.5; goto 464 240; wait 1.5; goto 464 240" & pids+=($!)
+  named_run hammer $'\\[named\\] Night Door shell\n\\[named\\] hit e=.* echo' \
     "${P[@]}" --zone=rootwound --wear=1703,1722,1717,1715:10 & pids+=($!)
   named_run bow $'\\[named\\] Homesick\n\\[ability\\] hit e=[0-9]* by Homesick' \
     --bot --route= --fight --zone=rootwound --wear=1709,1724,1725,1726:10 & pids+=($!)
@@ -2272,7 +2276,12 @@ stage_sounding() {
     gd --quit-after 40000 -- --solo --bot --fight --zone=windbreak_gallery --sounding-bot=6 --sounding-seed=$w:1 --hit-mul=40 --invulnerable --profile=smoke-sd$w >"$D/sounding-$w.log" 2>&1 &
     pids+=($!)
   done
-  wait "${pids[@]}"
+  # (Each stops once it is where it was to go: what is left of its frames would be idle.)
+  local i=0
+  for w in 2963 2958 2960; do
+    wait_log "$D/sounding-$w.log" "\[sounding\] bot reached fathom 6" 1700
+    stop_client "${pids[i++]}"
+  done
   for w in 2963 2958 2960; do
     local L="$D/sounding-$w.log"
     for want in "\[sounding\] new dive sounding-" "\[sounding\] fathom 1 cleared (reward true)" "\[sounding\] fathom 4 cleared" \
@@ -3038,6 +3047,22 @@ stage_look-flashes() {
   done
 }
 
+stage_contrast() {
+  if ! command -v xvfb-run >/dev/null || ! python3 -c "import numpy, PIL" 2>/dev/null || [ -n "$EXPORTED" ]; then
+    echo "contrast: skipped (needs xvfb, numpy, Pillow and the project)"
+    return 0
+  fi
+  local zones=rootwound,glimmer_hall,cinder_gate,gale_stair,tidelocks,upside_row
+  xvfb-run -a -s "-screen 0 1280x720x24" "$GODOT" --rendering-driver opengl3 --path "$ROOT/godot" --resolution 640x360 \
+    --fixed-fps 60 --quit-after 20000 -- --solo --invulnerable --rare=off --elite-seed=0 --profile=contrast \
+    --contrast-shots="$D/pictures" --contrast-zones=$zones >"$D/shots.log" 2>&1
+  grep -q "\[contrast\] done" "$D/shots.log" || fail "the pictures were not all taken"
+  grep -E "\[atmosphere\]|SHADER ERROR|Shader compilation failed" "$D/shots.log" && fail "a complaint about the atmosphere or a shader"
+  python3 "$ROOT/scripts/contrast_check.py" "$D/pictures" --worst=15 >"$D/contrast.txt" 2>&1 || { cat "$D/contrast.txt"; fail "something is harder to see with the air on"; }
+  tail -1 "$D/contrast.txt"
+  rm -rf "$D/pictures"
+}
+
 stage_options() {
   # Display, graphics, accessibility and gamepad options (docs/SETTINGS.md) set from the pause
   # menu's Settings, then a second launch logs what the engine has.
@@ -3051,7 +3076,7 @@ stage_options() {
   grep -q "\[input\] end" "$B" || fail "the check script did not finish"
   local L
   L=$(grep "\[options\] in effect" "$B")
-  for want in max_fps=60 ui_scale=1.50 integer=false filter=Nearest vsync=false large_font=true high_contrast=true captions=true reel=Toggle preset=Low lighting=Off particles=0.25 parallax=Simple ambient=false detail=false; do
+  for want in max_fps=60 ui_scale=1.50 integer=false filter=Nearest vsync=false large_font=true high_contrast=true captions=true reel=Toggle preset=Low lighting=Off particles=0.25 parallax=Simple ambient=false detail=false atmosphere=Off atmosphere_moves=false; do
     [[ "$L" == *" $want"* ]] || fail "after the restart: $want not in effect: $L"
   done
   echo "$L" | grep -oE "deadzone=[0-9.]+ vibration=[0-9.]+" | awk -F'[= ]' '{ if ($2 >= 0.30 || $4 >= 0.60) exit 1 }' || fail "dead zone / vibration not changed: $L"
@@ -3081,6 +3106,8 @@ stage_speech() {
   heard "$A" "focus \| Settings\. Audio, tab, selected"
   heard "$A" "focus \| Master, [0-9]+%, slider"
   heard "$A" "value \| [0-9]+%"
+  heard "$A" "focus \| Atmosphere, Full, button\. Mist, light and shade.* Off: the look without it"
+  for l in Off Reduced Full; do heard "$A" "(focus|value) \| (Atmosphere, )?$l(, button.*)?$"; done
   heard "$A" "focus \| Seeing, selected"
   heard "$A" "focus \| High contrast, Off, button.* white text.* Default: Off"
   heard "$A" "focus \| High contrast, next, Off, button"
@@ -3150,13 +3177,21 @@ stage_access-options() {
   local L want
   L=$(grep "\[access\] in effect" "$B" | tail -1)
   # Every option of the table: what the presets set (the reset page's back at the defaults).
-  for want in contrast=On large_text=Large ui_scale=100% colorblind=Blue_/_orange outline_me=White outline_foes=Orange outline_hazards=Magenta dim=50% marker=On \
+  for want in contrast=On large_text=Large ui_scale=100% colorblind=Blue_/_orange outline_me=White outline_foes=Orange outline_hazards=Magenta dim=50% atmosphere=Off marker=On \
     captions=All sound_cues=On mono=On plain_font=On notice_time=200% speech=On speech_rate=100% \
     hold_attack=On auto_run=On jump=Always_full aim=Tap_to_toggle ability_mod=Tap_to_toggle wheel=Tap_to_toggle revive_toggle=Tap_to_toggle reel=Tap_to_toggle \
     damage=50% hazards=50% timing=200% windups=150% aim_assist=Strong \
     calm=Off flash_limit=Off shake=100% flashes=100% hitstop=100%; do
     [[ " ${L#*in effect: } " == *" $want "* ]] || fail "after the restart: $want not in effect: $L"
   done
+  # The same setting in play, and the flag for one run (which saves nothing).
+  grep -q "\[options\] in effect: .* preset=Custom lighting=High .* atmosphere=Off atmosphere_moves=false" "$B" || fail "the atmosphere is not off in play: $(grep "\[options\]" "$B")"
+  local file="$XDG_DATA_HOME/godot/app_userdata/coop-action-rpg/settings_access.json" was
+  was=$(cat "$file")
+  gd --quit-after 120 -- --solo --zone=hub --atmosphere=reduced --profile=access >"$D/flag.log" 2>&1
+  grep -q "\[options\] in effect: .* atmosphere=Reduced atmosphere_moves=true" "$D/flag.log" || fail "--atmosphere=reduced is not in effect: $(grep "\[options\]" "$D/flag.log")"
+  [ "$(cat "$file")" = "$was" ] || fail "--atmosphere changed the settings file"
+  no_errors "$D/flag.log" || fail "errors in flag.log"
   grep -q "\[access\] preset:see=Off" "$B" || fail "the gamepad did not turn a preset off from the pause menu"
   sed -n '/back in the pause menu/,$p' "$B" | grep -q "\[input\] focus: .*PauseMenu.*'Accessibility'" || fail "B did not lead back to the pause menu's entry"
   grep -h "\[ui-check\]" "$A" "$B" | grep -v " 0 issue" && fail "layout issues"

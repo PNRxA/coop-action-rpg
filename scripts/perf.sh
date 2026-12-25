@@ -236,7 +236,7 @@ run_scene() { # scene rep
     *)
       PACE=(--fixed-fps 60)
       # shellcheck disable=SC2086
-      run_godot "$mode" "$d" "$d/game.log" -- $flags --profile=perf "${H[@]}"
+      run_godot "$mode" "$d" "$d/game.log" -- $flags ${PERF_EXTRA:-} --profile=perf "${H[@]}"
       ;;
   esac
   t1=$(date +%s%N)

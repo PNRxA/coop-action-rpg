@@ -1,0 +1,673 @@
+//! The air between the lamps (docs/ATMOSPHERE.md): what each region and zone looks like (from
+//! `data/atmosphere.json`), and the light map its shaders read. Rules only; `nodes/atmosphere.rs`
+//! draws. All of it is looks: nothing here is sent, saved or felt in play.
+
+use std::collections::BTreeMap;
+use std::sync::OnceLock;
+
+use serde::Deserialize;
+
+use super::math::V2;
+use super::zone::{Cell, ObjKind, TILE, ZoneDef};
+
+pub const ATMOSPHERE_EMBEDDED: &str = include_str!("../../../../godot/data/atmosphere.json");
+
+type Tone = [f32; 3];
+
+/// A region's air. Strengths are 0 to 1.
+#[derive(Debug, Clone, PartialEq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Look {
+    /// How far what no lamp reaches sinks towards `cold`.
+    pub shade: f32,
+    pub cold: Tone,
+    /// The region's own colours, dark tones and light ones.
+    pub grade: f32,
+    pub low: Tone,
+    pub high: Tone,
+    pub sat: f32,
+    /// Over the far scenery / drifting before the back walls / lying on floors.
+    pub haze: f32,
+    pub haze_tone: Tone,
+    pub mist: f32,
+    pub ground: f32,
+    pub mist_tone: Tone,
+    /// Slanted light with dust in it (0: the backdrop keeps its own).
+    pub shafts: f32,
+    pub shaft_tone: Tone,
+    pub motes: f32,
+    pub mote_tone: Tone,
+    pub rising: bool,
+    pub drips: f32,
+    pub drip_tone: Tone,
+    pub insects: f32,
+    /// Dark shapes before the camera, along the edges of the view.
+    pub front: bool,
+    /// How much the wind moves plants and hanging lamps.
+    pub sway: f32,
+    pub lamp_tone: Tone,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Mount {
+    Hang,
+    Stand,
+}
+
+/// A lamp: its cell, and what it is fixed to.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
+pub struct Lamp(pub i32, pub i32, pub Mount);
+
+impl Lamp {
+    /// Where the lamp touches what holds it (world px).
+    pub fn anchor(&self) -> V2 {
+        let x = (self.0 as f32 + 0.5) * TILE;
+        match self.2 {
+            Mount::Hang => V2::new(x, self.1 as f32 * TILE),
+            Mount::Stand => V2::new(x, (self.1 + 1) as f32 * TILE),
+        }
+    }
+}
+
+const fn one() -> f32 {
+    1.0
+}
+
+/// What one zone does differently: factors on its region's strengths, and its lamps.
+#[derive(Debug, Clone, PartialEq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ZoneLook {
+    #[serde(default = "one")]
+    pub shade: f32,
+    #[serde(default = "one")]
+    pub haze: f32,
+    #[serde(default = "one")]
+    pub mist: f32,
+    #[serde(default = "one")]
+    pub ground: f32,
+    #[serde(default = "one")]
+    pub shafts: f32,
+    #[serde(default = "one")]
+    pub motes: f32,
+    #[serde(default)]
+    pub front: Option<bool>,
+    #[serde(default)]
+    pub lamps: Vec<Lamp>,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+pub struct Atmosphere {
+    pub regions: BTreeMap<String, Look>,
+    pub zones: BTreeMap<String, ZoneLook>,
+}
+
+impl Atmosphere {
+    pub fn parse(text: &str) -> Result<Self, String> {
+        serde_json::from_str(text).map_err(|e| e.to_string())
+    }
+
+    /// The air of a zone: its region's, as the zone changes it. Rooms made up on the way (dives) have
+    /// their region's; a lodging has moods of its own and none of this.
+    pub fn of(&self, zone: &ZoneDef) -> Option<Look> {
+        if super::lodging::is_lodge(&zone.id) {
+            return None;
+        }
+        let mut l = self.regions.get(zone.biome.id())?.clone();
+        if let Some(z) = self.zones.get(file(&zone.id)) {
+            l.shade *= z.shade;
+            l.haze *= z.haze;
+            l.mist *= z.mist;
+            l.ground *= z.ground;
+            l.shafts *= z.shafts;
+            l.motes *= z.motes;
+            l.front = z.front.unwrap_or(l.front);
+        }
+        Some(l)
+    }
+
+    pub fn lamps(&self, zone: &str) -> &[Lamp] {
+        self.zones.get(file(zone)).map_or(&[], |z| &z.lamps)
+    }
+}
+
+/// The level file of a zone: a trial under way has an id of its own.
+fn file(zone: &str) -> &str {
+    super::trials::RunId::parse(zone).map_or(zone, |r| r.kind.base_zone())
+}
+
+/// The game's own file (it is checked by the tests).
+pub fn atmosphere() -> &'static Atmosphere {
+    static A: OnceLock<Atmosphere> = OnceLock::new();
+    A.get_or_init(|| {
+        Atmosphere::parse(ATMOSPHERE_EMBEDDED).unwrap_or_else(|e| {
+            eprintln!("[atmosphere] data/atmosphere.json: {e}");
+            Atmosphere {
+                regions: BTreeMap::new(),
+                zones: BTreeMap::new(),
+            }
+        })
+    })
+}
+
+/// What is wrong with a lamp in its zone, if anything.
+pub fn lamp_fault(zone: &ZoneDef, l: &Lamp) -> Option<&'static str> {
+    let Lamp(x, y, mount) = *l;
+    if x < 0 || y < 0 || x >= zone.width || y >= zone.height {
+        return Some("outside the zone");
+    }
+    if zone.cell(x, y) != Cell::Air || zone.hidden(x, y) {
+        return Some("in the rock");
+    }
+    let holds = |y: i32| zone.cell(x, y) != Cell::Air && !zone.hidden(x, y);
+    match mount {
+        Mount::Hang if !holds(y - 1) => return Some("hangs from nothing"),
+        Mount::Stand if !holds(y + 1) => return Some("stands on nothing"),
+        _ => {}
+    }
+    if zone.exit_at(x, y).is_some() {
+        return Some("in a way out");
+    }
+    // (Lamps are scenery: nothing one meets, uses or fears may stand in the same place.)
+    let near = |o: &super::zone::ZoneObject| {
+        let (dx, dy) = ((o.cell.0 - x).abs(), o.cell.1 - y);
+        match &o.kind {
+            ObjKind::Deco(_) => dx == 0 && dy == 0,
+            ObjKind::Enemy(_) | ObjKind::Hidden => false,
+            _ => dx <= 1 && (0..=1).contains(&dy) && (mount == Mount::Stand || dy == 0),
+        }
+    };
+    if zone.objects.iter().any(near) {
+        return Some("on top of something");
+    }
+    None
+}
+
+/// The cells along the edges of the zone's hollows (`logic/weight.rs`).
+pub fn hollow_edges(zone: &ZoneDef) -> Vec<(i32, i32)> {
+    let mut out = Vec::new();
+    for o in &zone.objects {
+        let ObjKind::Hollow { w, h, .. } = o.kind else {
+            continue;
+        };
+        let (w, h) = (w as i32, h as i32);
+        let (x0, y0) = (o.cell.0, o.cell.1 - h + 1);
+        let edge = |x: i32, y: i32| x == 0 || y == 0 || x == w - 1 || y == h - 1;
+        out.extend(
+            (0..h)
+                .flat_map(|y| (0..w).map(move |x| (x, y)))
+                .filter(|(x, y)| edge(*x, *y))
+                .map(|(x, y)| (x0 + x, y0 + y)),
+        );
+    }
+    out
+}
+
+/// Per cell of the zone, two bytes: how thick mist lies there, and how far the cell must stay out
+/// of mist and shade (what hurts, what one uses, the edge one walks on).
+pub fn ground_map(zone: &ZoneDef) -> Vec<u8> {
+    let (w, h) = (zone.width, zone.height);
+    let mut lie = vec![0.0f32; (w * h) as usize];
+    let mut keep = vec![0.0f32; (w * h) as usize];
+    let rock = |x: i32, y: i32| zone.looks_solid(x, y);
+    // Mist thins towards the open end of a floor (`y`: its rock), not towards a wall; on a short ledge it
+    // finds no hold at all.
+    let taper = |x: i32, y: i32| {
+        const SHORT: i32 = 6;
+        const THIN: i32 = 4;
+        let drop = |side: i32| {
+            (1..=SHORT.max(THIN))
+                .find(|d| !rock(x + side * d, y))
+                .filter(|d| (1..=*d).all(|d| !rock(x + side * d, y - 1)))
+        };
+        let (l, r) = (drop(-1), drop(1));
+        if let (Some(l), Some(r)) = (l, r)
+            && l + r - 1 < SHORT
+        {
+            return 0.0;
+        }
+        let end = l.unwrap_or(THIN).min(r.unwrap_or(THIN));
+        (end as f32 / THIN as f32).min(1.0)
+    };
+    for y in 0..h {
+        for x in 0..w {
+            let i = (y * w + x) as usize;
+            if rock(x, y) {
+                // (The lip of the floor itself, so that the mist hangs over its edge.)
+                if y > 0 && !rock(x, y - 1) {
+                    lie[i] = 0.2 * taper(x, y);
+                    keep[i] = 0.5;
+                }
+                continue;
+            }
+            if zone.cell(x, y) == Cell::OneWay {
+                keep[i] = 0.5;
+            }
+            let down = (1..=3).find(|d| rock(x, y + d));
+            let k: f32 = match down {
+                Some(1) => 0.8,
+                Some(2) => 0.42,
+                Some(3) => 0.12,
+                _ => 0.0,
+            };
+            // Walls close by on both sides: a pit holds more.
+            let pit = (1..=9).any(|d| rock(x - d, y)) && (1..=9).any(|d| rock(x + d, y));
+            let k = if pit { (k * 1.3 + 0.1).min(1.0) } else { k };
+            lie[i] = k * down.map_or(1.0, |d| taper(x, y + d));
+        }
+    }
+    // No mist where water stands or rises to.
+    for t in super::tide::tides(zone) {
+        let a = t.area();
+        for y in 0..h {
+            for x in 0..w {
+                let (cx, cy) = ((x as f32 + 0.5) * TILE, (y as f32 + 0.5) * TILE);
+                let floor = a.pos.y + a.size.y + TILE;
+                if (a.pos.x..a.pos.x + a.size.x).contains(&cx) && (a.pos.y..floor).contains(&cy) {
+                    lie[(y * w + x) as usize] = 0.0;
+                }
+            }
+        }
+    }
+    let mut put = |x: i32, y: i32, k: f32| {
+        if x >= 0 && y >= 0 && x < w && y < h {
+            let c = &mut keep[(y * w + x) as usize];
+            *c = c.max(k);
+        }
+    };
+    for o in &zone.objects {
+        let (x, y) = o.cell;
+        match &o.kind {
+            ObjKind::Deco(_)
+            | ObjKind::Enemy(_)
+            | ObjKind::Spawn
+            | ObjKind::Hidden
+            | ObjKind::Prop(_)
+            | ObjKind::Npc(_) => {}
+            // The way a platform goes. (It hangs from the foot of its cell, 48 px wide.)
+            ObjKind::Platform { dx, dy, .. } => {
+                let steps = dx.abs().max(dy.abs()).ceil().max(1.0);
+                for i in 0..=steps as i32 {
+                    let k = i as f32 / steps;
+                    let (cx, cy) = (x + (dx * k).round() as i32, y + (dy * k).round() as i32);
+                    for ox in -2..=2 {
+                        put(cx + ox, cy, 1.0);
+                        put(cx + ox, cy + 1, 1.0);
+                    }
+                }
+            }
+            // A gate is as tall as its opening.
+            ObjKind::Gate(_) => {
+                for up in 0..6 {
+                    if up > 0 && zone.solid(x, y - up) {
+                        break;
+                    }
+                    for ox in -1..=1 {
+                        put(x + ox, y - up, 1.0);
+                    }
+                }
+            }
+            _ => {
+                // (The neighbours too: the map is read smoothly.)
+                for (dx, dy) in [(0, 0), (-1, 0), (1, 0), (0, -1), (0, 1)] {
+                    put(x + dx, y + dy, 1.0);
+                }
+                put(x, y - 2, 0.7);
+            }
+        }
+    }
+    for e in &zone.exits {
+        for (x, y) in &e.cells {
+            for (dx, dy) in [(0, 0), (-1, 0), (1, 0), (0, -1), (0, 1)] {
+                put(x + dx, y + dy, 1.0);
+            }
+        }
+    }
+    // (Where one's weight changes is drawn as a line.)
+    for (x, y) in hollow_edges(zone) {
+        for (dx, dy) in [(0, 0), (-1, 0), (1, 0), (0, -1), (0, 1)] {
+            put(x + dx, y + dy, 1.0);
+        }
+    }
+    let byte = |k: f32| (k.clamp(0.0, 1.0) * 255.0).round() as u8;
+    lie.iter()
+        .zip(&keep)
+        .flat_map(|(a, b)| [byte(*a), byte(*b)])
+        .collect()
+}
+
+/// The light over the view on a coarse grid: how much lamplight of what colour reaches a point, and
+/// how clear the air must be there. Fixed to the world, so that it doesn't swim with the camera.
+pub struct LightMap {
+    /// World px of the first cell's corner.
+    pub origin: V2,
+    sum: Vec<[f32; 4]>,
+    /// RGBA, row by row: light (its strongest channel is how lit the point is), clearness.
+    pub bytes: Vec<u8>,
+}
+
+/// One light: where, how far, how strong, what colour.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Glow {
+    pub at: V2,
+    pub reach: f32,
+    pub strength: f32,
+    pub tone: Tone,
+}
+
+/// Something to be seen: where, how much room it wants (px), and how clear the air gets there at most.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Clear {
+    pub at: V2,
+    pub room: f32,
+    pub most: f32,
+}
+
+impl LightMap {
+    pub const CELL: f32 = 8.0;
+    pub const W: usize = 90;
+    pub const H: usize = 55;
+
+    pub fn new() -> Self {
+        let n = Self::W * Self::H;
+        Self {
+            origin: V2::ZERO,
+            sum: vec![[0.0; 4]; n],
+            bytes: vec![0; n * 4],
+        }
+    }
+
+    pub fn size() -> V2 {
+        V2::new(Self::W as f32 * Self::CELL, Self::H as f32 * Self::CELL)
+    }
+
+    /// Works it out for a view centred on `view`. `clear`: what is to be seen.
+    pub fn fill(&mut self, view: V2, lights: &[Glow], clear: &[Clear]) {
+        let c = Self::CELL;
+        let half = Self::size() * 0.5;
+        self.origin = V2::new(
+            ((view.x - half.x) / c).round() * c,
+            ((view.y - half.y) / c).round() * c,
+        );
+        self.sum.fill([0.0; 4]);
+        for l in lights {
+            self.each(l.at, l.reach, |s, near| {
+                let k = near * near * l.strength;
+                for (s, t) in s.iter_mut().zip(l.tone) {
+                    *s += t * k;
+                }
+            });
+        }
+        for c in clear {
+            self.each(c.at, c.room, |s, near| {
+                s[3] = s[3].max((near * 1.15).min(1.0) * c.most);
+            });
+        }
+        for (s, b) in self.sum.iter().zip(self.bytes.as_chunks_mut::<4>().0) {
+            let top = s[0].max(s[1]).max(s[2]);
+            let lit = 1.0 - (-1.9 * top).exp();
+            let k = if top > 0.0 { lit / top } else { 0.0 };
+            for (b, s) in b.iter_mut().zip([s[0] * k, s[1] * k, s[2] * k, s[3]]) {
+                *b = (s * 255.0 + 0.5) as u8;
+            }
+        }
+    }
+
+    /// Every cell within `r` of `at`, with 1 at its middle and 0 at its edge.
+    fn each(&mut self, at: V2, r: f32, mut f: impl FnMut(&mut [f32; 4], f32)) {
+        let c = Self::CELL;
+        let (px, py) = (at.x - self.origin.x, at.y - self.origin.y);
+        let span = |p: f32, n: usize| {
+            let a = ((p - r) / c).floor().clamp(0.0, n as f32) as usize;
+            let b = ((p + r) / c).ceil().clamp(0.0, n as f32) as usize;
+            a..b
+        };
+        for y in span(py, Self::H) {
+            for x in span(px, Self::W) {
+                let dx = (x as f32 + 0.5) * c - px;
+                let dy = (y as f32 + 0.5) * c - py;
+                let near = 1.0 - (dx * dx + dy * dy) / (r * r);
+                if near > 0.0 {
+                    f(&mut self.sum[y * Self::W + x], near);
+                }
+            }
+        }
+    }
+
+    /// How lit a place is, 0 to 1 (0 outside the map).
+    pub fn light_at(&self, p: V2) -> f32 {
+        let d = p - self.origin;
+        let (x, y) = ((d.x / Self::CELL).floor(), (d.y / Self::CELL).floor());
+        if x < 0.0 || y < 0.0 || x >= Self::W as f32 || y >= Self::H as f32 {
+            return 0.0;
+        }
+        let i = (y as usize * Self::W + x as usize) * 4;
+        let top = self.bytes[i..i + 3].iter().copied().max().unwrap_or(0);
+        f32::from(top) / 255.0
+    }
+
+    #[cfg(test)]
+    fn at(&self, p: V2) -> [u8; 4] {
+        let x = ((p.x - self.origin.x) / Self::CELL) as usize;
+        let y = ((p.y - self.origin.y) / Self::CELL) as usize;
+        let i = (y * Self::W + x) * 4;
+        self.bytes[i..i + 4].try_into().unwrap()
+    }
+}
+
+impl Default for LightMap {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+/// How plants swing: what pushes one (px at its free end), from the feet and speed of whoever is
+/// near. `x`: its middle, `top` and `bottom`: its span.
+pub fn brushed(x: f32, top: f32, bottom: f32, hangs: bool, bodies: &[(V2, V2)]) -> f32 {
+    let mut want = 0.0;
+    for (feet, vel) in bodies {
+        let d = x - feet.x;
+        if d.abs() < 15.0 && feet.y > top + 2.0 && feet.y - 26.0 < bottom {
+            // Pushed ahead of whoever comes, parted by whoever stands in it.
+            let side = if vel.x.abs() > 20.0 {
+                vel.x.signum()
+            } else if d < 0.0 {
+                -1.0
+            } else {
+                1.0
+            };
+            let reach = if hangs { 7.0 } else { 5.0 };
+            want = side * reach * (1.0 - d.abs() / 18.0);
+        }
+    }
+    want
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::logic::zone::Biome;
+    use std::path::{Path, PathBuf};
+
+    fn zones() -> Vec<ZoneDef> {
+        fn walk(dir: &Path, out: &mut Vec<PathBuf>) {
+            for e in std::fs::read_dir(dir).unwrap() {
+                let p = e.unwrap().path();
+                if p.is_dir() {
+                    walk(&p, out);
+                } else if p.extension().is_some_and(|e| e == "zone") {
+                    out.push(p);
+                }
+            }
+        }
+        let mut files = Vec::new();
+        let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../godot/levels");
+        walk(&root, &mut files);
+        files.sort();
+        files
+            .iter()
+            .map(|p| ZoneDef::parse(&std::fs::read_to_string(p).unwrap()).unwrap())
+            .collect()
+    }
+
+    #[test]
+    fn every_zone_has_its_air() {
+        let a = Atmosphere::parse(ATMOSPHERE_EMBEDDED).unwrap();
+        for b in Biome::ALL {
+            assert!(a.regions.contains_key(b.id()), "{}", b.id());
+        }
+        let zones = zones();
+        for z in &zones {
+            assert_eq!(
+                a.of(z).is_none(),
+                crate::logic::lodging::is_lodge(&z.id),
+                "{}",
+                z.id
+            );
+        }
+        for id in a.zones.keys() {
+            assert!(zones.iter().any(|z| z.id == *id), "no zone {id}");
+        }
+    }
+
+    #[test]
+    fn a_trial_under_way_keeps_its_gloom() {
+        let a = Atmosphere::parse(ATMOSPHERE_EMBEDDED).unwrap();
+        let zones = zones();
+        let base = zones.iter().find(|z| z.id == "gloam_crossing").unwrap();
+        let id = crate::logic::trials::RunId::parse("trial-l-1-5-0").unwrap();
+        let l = a.of(&crate::logic::trials::build_run(base, &id)).unwrap();
+        assert_eq!([l.mist, l.ground, l.shafts, l.haze], [0.0; 4]);
+    }
+
+    #[test]
+    fn strengths_are_gentle() {
+        let a = Atmosphere::parse(ATMOSPHERE_EMBEDDED).unwrap();
+        for z in &zones() {
+            let Some(l) = a.of(z) else { continue };
+            let all = [
+                ("shade", l.shade, 0.6),
+                ("grade", l.grade, 0.7),
+                ("haze", l.haze, 0.4),
+                ("mist", l.mist, 0.4),
+                ("ground", l.ground, 0.5),
+                ("shafts", l.shafts, 0.5),
+                ("motes", l.motes, 0.8),
+            ];
+            for (what, k, most) in all {
+                assert!((0.0..=most).contains(&k), "{}: {what} {k}", z.id);
+            }
+        }
+    }
+
+    #[test]
+    fn lamps_hang_and_stand_where_there_is_room() {
+        let a = Atmosphere::parse(ATMOSPHERE_EMBEDDED).unwrap();
+        let mut bad = Vec::new();
+        for z in &zones() {
+            let lamps = a.lamps(&z.id);
+            for (i, l) in lamps.iter().enumerate() {
+                if let Some(why) = lamp_fault(z, l) {
+                    bad.push(format!("{}: {l:?} {why}", z.id));
+                }
+                if lamps[..i]
+                    .iter()
+                    .any(|o| (o.0 - l.0).abs() < 3 && (o.1 - l.1).abs() < 3)
+                {
+                    bad.push(format!("{}: {l:?} beside another", z.id));
+                }
+            }
+        }
+        assert!(bad.is_empty(), "{}", bad.join("\n"));
+    }
+
+    #[test]
+    fn thorns_and_chests_stay_out_of_the_mist() {
+        for z in &zones() {
+            let m = ground_map(z);
+            for o in &z.objects {
+                if matches!(
+                    o.kind,
+                    ObjKind::Spikes { .. } | ObjKind::Chest { .. } | ObjKind::Gate(_)
+                ) {
+                    let i = (o.cell.1 * z.width + o.cell.0) as usize * 2;
+                    assert_eq!(m[i + 1], 255, "{} {:?}", z.id, o.cell);
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn mist_thins_at_open_ends_and_leaves_short_ledges() {
+        let z = ZoneDef::parse(
+            "zone t\nname T\nbiome ruins\nmap 0 0\ndecor none\ngrid\n\
+             ####################\n\
+             #..................#\n\
+             #.P................#\n\
+             #...............##.#\n\
+             ###########.....##.#\n\
+             ###########.....##.#\n\
+             ####################\nend\n",
+        )
+        .unwrap();
+        let m = ground_map(&z);
+        let lie = |x: i32, y: i32| m[((y * z.width + x) * 2) as usize];
+        assert!(lie(1, 3) > 150, "thick by the wall");
+        assert!(lie(10, 3) < lie(8, 3), "thin at the edge");
+        assert_eq!(lie(16, 2), 0, "none on a pillar");
+    }
+
+    #[test]
+    fn light_falls_off_and_stands_still_while_the_view_moves() {
+        let mut m = LightMap::new();
+        let lamp = Glow {
+            at: V2::new(500.0, 300.0),
+            reach: 100.0,
+            strength: 1.0,
+            tone: [1.0, 0.8, 0.5],
+        };
+        m.fill(V2::new(500.0, 300.0), &[lamp], &[]);
+        let (near, far) = (m.at(V2::new(502.0, 300.0)), m.at(V2::new(570.0, 300.0)));
+        assert!(near[0] > far[0] && far[0] > 0, "{near:?} {far:?}");
+        assert_eq!(m.at(V2::new(620.0, 300.0)), [0; 4]);
+        assert!(near[0] > near[2], "it keeps its colour");
+        m.fill(V2::new(533.7, 311.2), &[lamp], &[]);
+        assert_eq!(m.at(V2::new(502.0, 300.0)), near);
+        // The whole view is covered, wherever it is.
+        assert!(m.origin.x <= 533.7 - 336.0 && m.origin.y <= 311.2 - 196.0);
+        let end = m.origin + LightMap::size();
+        assert!(end.x >= 533.7 + 336.0 && end.y >= 311.2 + 196.0);
+    }
+
+    #[test]
+    fn many_lights_never_pass_full() {
+        let mut m = LightMap::new();
+        let l = Glow {
+            at: V2::ZERO,
+            reach: 128.0,
+            strength: 1.3,
+            tone: [1.0, 1.0, 1.0],
+        };
+        m.fill(
+            V2::ZERO,
+            &[l; 20],
+            &[Clear {
+                at: V2::ZERO,
+                room: 30.0,
+                most: 1.0,
+            }],
+        );
+        let c = m.at(V2::new(1.0, 1.0));
+        assert!(c[0] >= 254 && c[3] == 255);
+    }
+
+    #[test]
+    fn a_walker_pushes_the_grass_ahead() {
+        let v = |x, y| V2::new(x, y);
+        let walk =
+            |x: f32, vx: f32| brushed(100.0, 84.0, 100.0, false, &[(v(x, 100.0), v(vx, 0.0))]);
+        assert!(walk(95.0, 80.0) > 0.0 && walk(95.0, -80.0) < 0.0);
+        assert_eq!(walk(60.0, 80.0), 0.0);
+        assert!(walk(105.0, 0.0) < 0.0, "parted, not pulled in");
+    }
+}

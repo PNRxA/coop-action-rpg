@@ -8,7 +8,7 @@
 use std::collections::BTreeMap;
 
 use coop_protocol::{EntityId, PlayerId};
-use godot::classes::{Line2D, Node2D, Polygon2D};
+use godot::classes::{CanvasItem, Line2D, Node2D, Polygon2D};
 use godot::prelude::*;
 
 use super::fx::LoopSprite;
@@ -204,6 +204,19 @@ impl ProjectileLayer {
 
     pub fn get(&self, key: &ShotKey) -> Option<&Shot> {
         self.shots.get(key)
+    }
+
+    /// What is drawn of a shot, or of the mark on the floor below it (test hook `--contrast-shots`).
+    pub fn drawn(&self, key: &ShotKey, mark: bool) -> Vec<Gd<CanvasItem>> {
+        let Some(s) = self.shots.get(key) else {
+            return Vec::new();
+        };
+        let below = s.marker.as_ref().map(|m| m.sprite.clone().upcast());
+        if mark {
+            below.into_iter().collect()
+        } else {
+            vec![s.node.clone().upcast()]
+        }
     }
 
     pub fn get_mut(&mut self, key: &ShotKey) -> Option<&mut Shot> {

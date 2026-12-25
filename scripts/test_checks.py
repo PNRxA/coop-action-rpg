@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Unit tests of the picture checks (flash_check.py, ui_contrast.py) on made-up pictures.
+"""Unit tests of the picture checks (flash_check.py, ui_contrast.py, contrast_check.py) on made-up pictures.
 Run: python3 scripts/test_checks.py"""
 import os
 import sys
@@ -9,6 +9,7 @@ import numpy as np
 from PIL import Image, ImageDraw, ImageFont
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import contrast_check as cc  # noqa: E402
 import flash_check as fc  # noqa: E402
 import ui_contrast as uc  # noqa: E402
 
@@ -75,6 +76,93 @@ class Contrast(unittest.TestCase):
         want = uc.ratio(float(uc.lum(np.array(uc.COLOURS["text"]))), float(uc.lum(np.array(back))))
         got = uc.measure_image(page(uc.COLOURS["text"], back), smooth=True)["text"][0]
         self.assertAlmostEqual(got, want, delta=0.2)
+
+
+def scene(ground, body, box=(40, 30, 12, 16)):
+    """A flat ground and the same with a flat body in it (0-255 RGB)."""
+    hidden = np.full((90, 120, 3), ground, np.uint8)
+    shown = hidden.copy()
+    x, y, w, h = box
+    shown[y:y + h, x:x + w] = body
+    return {"shown": shown, "hidden": hidden}
+
+
+def looks(off, full, kind="foe", box=(40, 30, 12, 16)):
+    pics = {(a, k): v for a, p in (("off", off), ("full", full)) for k, v in p.items()}
+    return cc.judge(cc.measure(pics, [{"kind": kind, "name": "", "cell": [0, 0], "box": list(box)}])[0])
+
+
+class Air(unittest.TestCase):
+    GROUND, BODY = (40, 38, 52), (120, 100, 90)
+
+    def test_lab(self):
+        for rgb, want in (((255, 255, 255), (100, 0, 0)), ((0, 0, 0), (0, 0, 0)), ((255, 0, 0), (53.2, 80.1, 67.2))):
+            got = cc.lab(np.array(rgb)) / [1, cc.COLOUR, cc.COLOUR]
+            np.testing.assert_allclose(got, want, atol=0.3, err_msg=str(rgb))
+
+    def test_the_plain_limit_is_three_to_one_on_dark_ground(self):
+        lum = lambda v: cc.LINEAR[v]
+        for dark in (20, 38, 60):
+            light = next(v for v in range(256) if (lum(v) + .05) / (lum(dark) + .05) >= 3)
+            step = cc.lab(np.array([light] * 3))[0] - cc.lab(np.array([dark] * 3))[0]
+            self.assertAlmostEqual(step, cc.PLAIN, delta=4)
+
+    def test_the_same_twice_passes(self):
+        p = scene(self.GROUND, self.BODY)
+        r = looks(p, p)
+        self.assertTrue(r["ok"])
+        self.assertEqual(r["pixels"], 12 * 16)
+        self.assertAlmostEqual(cc.ratio(r["normal"]), 1)
+
+    def test_mist_behind_and_shade_over_it_are_told_apart(self):
+        off = scene(self.GROUND, self.BODY)
+        mist = looks(off, scene((80, 78, 88), self.BODY))
+        self.assertFalse(mist["ok"])
+        self.assertLess(mist["behind"], 0.75)
+        self.assertAlmostEqual(mist["self"], 1, delta=0.01)
+        shade = looks(off, scene(self.GROUND, (70, 60, 60)))
+        self.assertFalse(shade["ok"])
+        self.assertLess(shade["self"], 0.75)
+
+    def test_a_secret_wall_that_stays_bright_is_found(self):
+        off = np.full((90, 160, 3), (22, 21, 47), np.uint8)
+        on = np.full((90, 160, 3), (16, 15, 43), np.uint8)
+        pairs = [[[32, 32], [48, 32]], [[32, 32], [32, 48]]]
+        self.assertAlmostEqual(cc.wall_shows(off, on, pairs), 0)
+        on[32:48, 32:48] = off[0, 0]
+        self.assertGreater(cc.wall_shows(off, on, pairs), cc.WALL)
+        self.assertIsNone(cc.wall_shows(off, on, [[[-8, 0], [8, 0]]]))
+
+    def test_what_is_covered_counts_as_lost(self):
+        off = scene(self.GROUND, self.BODY)
+        full = {k: v.copy() for k, v in off.items()}
+        for v in full.values():
+            v[30:40, 40:52] = 10
+        r = looks(off, full)
+        self.assertAlmostEqual(r["covered"], 10 / 16, delta=0.01)
+        self.assertFalse(r["ok"])
+
+    def test_plain_things_and_tiny_losses_may_lose(self):
+        self.assertTrue(looks(scene((20, 20, 20), (255, 255, 255)), scene((20, 20, 20), (180, 180, 180)))["ok"])
+        self.assertTrue(cc.allowed((5.0, 3.5)))
+        self.assertFalse(cc.allowed((30.0, 25.0)))
+        self.assertTrue(cc.allowed((30.0, 25.0), "sign"))
+        self.assertFalse(cc.allowed((30.0, 23.0), "sign"))
+
+    def test_red_on_green_is_lost_on_the_colour_blind_only(self):
+        # (Both air pictures the same but for the hue of the ground.)
+        r = looks(scene((60, 60, 60), (150, 90, 60)), scene((62, 82, 30), (150, 90, 60)))
+        worst = min(cc.ratio(r[e]) for e in ("protan", "deutan"))
+        self.assertLess(worst, cc.ratio(r["normal"]) - 0.2)
+
+    def test_a_way_out_is_measured_against_the_rock_around_it(self):
+        p = scene((90, 85, 95), (12, 12, 20))
+        r = looks({"shown": p["shown"], "hidden": p["shown"]}, {"shown": p["shown"], "hidden": p["shown"]}, "exit")
+        self.assertGreater(r["normal"][0], 25)
+
+    def test_a_pixel_in_two_boxes_is_the_smaller_ones(self):
+        own = cc.owners([{"kind": "boss", "box": [0, 0, 80, 80]}, {"kind": "chest", "box": [20, 20, 16, 16]}], (90, 120))
+        self.assertEqual((own[5, 5], own[25, 25], own[89, 100]), (0, 1, -1))
 
 
 if __name__ == "__main__":

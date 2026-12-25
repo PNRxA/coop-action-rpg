@@ -18,7 +18,7 @@ use godot::prelude::*;
 
 use crate::logic::access::{AimAssist, Outline};
 use crate::logic::bindings::{ACTIONS, Bind, Device, Prompt};
-use crate::logic::prefs::{HoldMode, PromptStyle, Settings, WindowMode};
+use crate::logic::prefs::{Atmosphere, HoldMode, PromptStyle, Settings, WindowMode};
 
 pub const SETTINGS_PATH: &str = "user://settings.json";
 
@@ -125,6 +125,15 @@ pub fn load() {
             s.video.lighting = Graphics::preset_lighting(preset);
             godot_print!("[settings] graphics preset {preset:?} for this run (--graphics)");
         }
+    }
+    // `--atmosphere=off|reduced|full`: the same for the atmosphere alone, over the preset's.
+    if let Some(a) = args.as_slice().iter().find_map(|a| {
+        a.to_string()
+            .strip_prefix("--atmosphere=")
+            .and_then(Atmosphere::named)
+    }) {
+        s.set_atmosphere(a);
+        godot_print!("[settings] atmosphere {a:?} for this run (--atmosphere)");
     }
     SETTINGS.with(|c| *c.borrow_mut() = Some(s));
     apply_bindings();
@@ -318,6 +327,17 @@ pub fn ambient() -> bool {
 
 pub fn detail() -> bool {
     with(|s| s.graphics.detail)
+}
+
+/// The atmosphere in effect: Off without lighting, at most Reduced with the calm picture.
+pub fn atmosphere() -> Atmosphere {
+    with(Settings::atmosphere)
+}
+
+/// Whether what the atmosphere shows moves at all (plants, light, mist). Without ambient effects or
+/// with the calm picture everything stands still.
+pub fn atmosphere_moves() -> bool {
+    atmosphere() != Atmosphere::Off && ambient()
 }
 
 /// What the display layout depends on (read every frame by `nodes::display`; no allocation):
