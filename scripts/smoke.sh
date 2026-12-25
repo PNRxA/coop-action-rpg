@@ -117,6 +117,8 @@ lost-trial|300||the server dies in the middle of a trial: the run goes on in the
 left-fight|300||everybody leaves a dedicated server in the middle of a boss fight; whoever returns finds the boss whole, no sealed arena, and can beat it
 first-frame|240||a latecomer sees the zone as it stands: shots in the air, nothing that is over happens again
 host-stands|240||the host goes to town, opens the pause menu, and then its game stands still for 8 s: the guest's fight goes on without a pause
+dodge|240|core|two players amid foes, a boss and shooters, one over a connection that loses 4 %: no strike and no shot comes sooner after its warning than the wind-up takes
+wrong-downs|300||two players whose own count is far too high, over a bad connection: foes that went down by it get up at the zone's word, and only its kills pay
 dev-switch|300|core|who may use the developer tools online: nobody on a server that says nothing, also after losing it; in a hosted world everybody, then the host, then nobody, at once and remembered
 quest-open|300||quests: a bot plays the opening (tutorial) through dialogue until the main story
 first-play|60|core|a fresh install: only Enter (then a gamepad) from the title makes a character with a name and look of its own, two installs differ; backing out saves nothing; the next launch goes to the character select; an older install's untouched Wanderer still plays
@@ -1944,6 +1946,48 @@ stage_first-frame() {
   echo "   $shots shot(s) in the air as Bravo came in"
   [ "$shots" -ge 1 ] || fail "no shot was in the air in eight arrivals"
   no_errors "$D/a.log" || fail "errors in a"
+}
+
+# Over a connection that loses packets no strike comes sooner after its warning than the wind-up takes
+# (scripts/feel.sh measures it at length).
+stage_dodge() {
+  start_server --allow-dev
+  local C=(--connect="$URL" --world=dodge --zone=rootwound --invulnerable --feel-log) A B
+  gd --quit-after 200000 -- "${C[@]}" --name=Near --profile=dg-a --console="waitfor welcome; goto 300 368; waitfor friend 60; wait 1; spawn shellgrub 3; spawn stonehorn 2; spawn anvilback 2; spawn bloomspitter 3; spawn cinderpot 2; spawn colossus 3" >"$D/Near.log" 2>&1 &
+  A=$!
+  wait_log "$D/Near.log" "zone welcome" || fail "Near did not get in"
+  gd --quit-after 200000 -- "${C[@]}" --name=Far --profile=dg-b --console="waitfor welcome; netsim 75 0 4; goto 300 368" >"$D/Far.log" 2>&1 &
+  B=$!
+  wait_count "$D/Far.log" "\[feel\] dodge (strike|shot) .*k=colossus" 70 450 || fail "the boss hardly struck"
+  stop_client "$A"; stop_client "$B"
+  python3 "$ROOT/scripts/feel_report.py" dodge "$D" --check || fail "somebody had less time to dodge than the wind-up"
+  for l in Near Far; do no_errors "$D/$l.log" || fail "errors in $l"; done
+}
+
+# A foe that is down by our own count alone pays nothing, and gets up as soon as the zone says that it stands.
+# (Everybody counts three times what their blows do, or it hardly ever happened.)
+stage_wrong-downs() {
+  SIM="--respawn=4" start_server --allow-dev
+  local C=(--connect="$URL" --world=wrong --zone=rootwound --invulnerable --bot --fight --stay --hit-mul=2 --overcount=3 --feel-log) A B l
+  gd --quit-after 200000 -- "${C[@]}" --name=Ada --profile=wd-a --console="waitfor welcome; netsim 75 0 2" >"$D/a.log" 2>&1 &
+  A=$!
+  wait_log "$D/a.log" "zone welcome" || fail "Ada did not get in"
+  gd --quit-after 200000 -- "${C[@]}" --name=Bob --beside=Ada --profile=wd-b --console="waitfor welcome; netsim 75 0 2" >"$D/b.log" 2>&1 &
+  B=$!
+  for l in a b; do
+    wait_count "$D/$l.log" "\[feel\] wrong down" 8 600 || fail "$l: too few foes got up again"
+    wait_count "$D/$l.log" "\[combat\] kill e=" 4 600 || fail "$l: too few kills"
+  done
+  sleep 1
+  stop_client "$A"; stop_client "$B"
+  as_the_zone_says "$D/a.log" "$D/b.log" || fail "a player saw another fight than the zone's"
+  for l in a b; do
+    # Between going down and getting up again nothing of that foe's is paid: every pay-out follows a kill.
+    awk '/\[combat\] kill e=/ { k++ } /XP from a kill/ { p++; if (p > k) { print "paid without a kill: " $0; bad = 1 } }
+      END { print "   " k " kills, paid " p " times"; exit bad || p > k || p < k - 1 }' "$D/$l.log" || fail "$l was paid otherwise than for the zone's kills"
+    awk -v w="$(grep -oE "wrong down .* after [0-9.]+" "$D/$l.log" | grep -oE "[0-9.]+$" | sort -n | tail -1)" 'BEGIN { print "   wrongly down for " w " s at most"; exit !(w <= 1.0) }' || fail "$l: a foe lay there for longer than an answer takes"
+    kills_consistent "$D/$l.log" && no_errors "$D/$l.log" || fail "$l: kill numbering, or errors"
+  done
 }
 
 # The host's game may do what it likes: its guests' fights don't wait for it. It goes to town, sits in the

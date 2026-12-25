@@ -98,8 +98,9 @@ def downs(d):
 
 def main():
     what, d = sys.argv[1:3]
-    for line in open(os.path.join(d, "load.txt")):
-        print(line.strip())
+    load = os.path.join(d, "load.txt")
+    if os.path.exists(load):
+        print(open(load).read().strip())
     bad = {"dodge": dodge, "hits": hits, "downs": downs}[what](d)
     for b in bad:
         print("NOT GOOD:", b)
