@@ -7725,6 +7725,8 @@ run_stage() { # name index -> runs in the background in its own process group
     # Stop anything the stage left running (its server, late clients): only our group.
     trap "" TERM
     kill -TERM -- -$$ 2>/dev/null
+    # (A game that a stage froze and then failed before ending it hears that only once it goes on.)
+    kill -CONT -- -$$ 2>/dev/null
     exit $rc
   ' _ "$d" "$((BASE_PORT + i * 7))" "$t" "$s" < <(
     declare -f
