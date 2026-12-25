@@ -4,7 +4,7 @@
 
 use super::body::Body;
 use super::enemy_ai::keep::{self, Bounds, Keep};
-use super::enemy_ai::{Archetype, Drive, EnemyBrain};
+use super::enemy_ai::{Archetype, Drive, EnemyBrain, HitResult};
 use super::math::{V2, between};
 use super::terrain::Terrain;
 
@@ -163,5 +163,54 @@ pub fn sway(b: &EnemyBrain, steady: bool) -> f32 {
         0.25
     } else {
         1.0
+    }
+}
+
+/// A blow on a foe as the zone settles it.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Blow {
+    pub damage: i32,
+    pub knock: V2,
+    /// Where they stand who shot, and what the shot counts towards a stagger (percent).
+    pub shooter: Option<(V2, u8)>,
+}
+
+/// What came of a [`Blow`].
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Struck {
+    pub result: HitResult,
+    /// What it was worth (less behind a guard).
+    pub damage: i32,
+    /// How it is pushed.
+    pub push: Option<V2>,
+}
+
+/// `blow` meets the foe `b` whose feet are there. The zone does it for good; whoever struck does it with a
+/// copy, to know what to expect.
+pub fn struck(b: &mut EnemyBrain, feet: V2, blow: &Blow) -> Struck {
+    let (damage, knock) = (blow.damage, blow.knock);
+    // On its way to a far shooter: arrows don't push it back.
+    let steady = b.roused() && blow.shooter.is_some_and(|(p, _)| b.far_from(feet, p));
+    let (result, damage) = match blow.shooter {
+        Some((from, pct)) => {
+            b.blow_pct = pct;
+            let worth = b.worth(b.shot_damage(damage, feet, from), knock);
+            (b.take_shot(damage, knock, feet, from), worth)
+        }
+        None => {
+            // (What a splicer's line or a mini-boss's shell takes off it, as it stands now.)
+            let worth = b.worth(damage, knock);
+            (b.take_hit_from(damage, knock), worth)
+        }
+    };
+    let moved = matches!(
+        result,
+        HitResult::Damaged | HitResult::Killed | HitResult::Shielded
+    );
+    let push = moved.then(|| knock * sway(b, steady));
+    Struck {
+        result,
+        damage,
+        push,
     }
 }

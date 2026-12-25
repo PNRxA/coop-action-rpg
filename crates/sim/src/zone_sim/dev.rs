@@ -3,7 +3,7 @@
 
 use std::collections::BTreeMap;
 
-use super::foes::SpawnInfo;
+use super::foes::{SpawnInfo, is_guest};
 use super::{Foe, Out, ZoneSim};
 use crate::balance::zone_level;
 use crate::coop::scaled_max_hp;
@@ -88,6 +88,7 @@ impl ZoneSim {
             "freeze" => Ok(self.dev_freeze(args)),
             "put" => self.dev_put(args),
             "phase" => self.dev_phase(by, args),
+            "helpers" => Ok(self.dev_helpers()),
             "open" => {
                 let (levers, gates) = self.gates_open_all();
                 Ok(format!("{levers} lever(s) pulled, {gates} gate(s) opened"))
@@ -215,6 +216,19 @@ impl ZoneSim {
         }
         let boss = if boss { ", the boss too" } else { "" };
         format!("the fallen return{boss}")
+    }
+
+    /// One of each kind that a boss calls stands there at once, where it was placed.
+    fn dev_helpers(&mut self) -> String {
+        let mut kinds = Vec::new();
+        for (id, f) in &mut self.foes {
+            let kind = f.brain.def.id;
+            if f.brain.summon_only && !f.alive() && !is_guest(*id) && !kinds.contains(&kind) {
+                kinds.push(kind);
+                f.activate(f.brain.home);
+            }
+        }
+        format!("{} helper(s) called", kinds.len())
     }
 
     fn dev_freeze(&mut self, args: &[&str]) -> String {

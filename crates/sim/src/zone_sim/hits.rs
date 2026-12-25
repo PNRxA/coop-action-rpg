@@ -6,7 +6,7 @@ use super::people::place;
 use super::{Out, ZoneSim};
 use crate::enemy_ai::defs::mix;
 use crate::enemy_ai::{Elite, HitResult, catalog, projectile_id};
-use crate::foe::sway;
+use crate::foe;
 use crate::inbound::Answers;
 use crate::limn::{STRUCK, brighter, limn_def};
 use crate::math::V2;
@@ -414,32 +414,19 @@ impl ZoneSim {
 }
 
 impl super::Foe {
-    /// A blow lands: what came of it, and what it was worth (less behind a guard).
+    /// A blow lands: what came of it, and what it was worth.
     fn struck(&mut self, damage: i32, knock: V2, shooter: Option<(V2, u8)>) -> (HitResult, i32) {
-        let feet = self.feet();
-        let b = &mut self.brain;
-        // On its way to a far shooter: arrows don't push it back.
-        let steady = b.roused() && shooter.is_some_and(|(p, _)| b.far_from(feet, p));
-        let (result, worth) = match shooter {
-            Some((from, pct)) => {
-                b.blow_pct = pct;
-                let worth = b.worth(b.shot_damage(damage, feet, from), knock);
-                (b.take_shot(damage, knock, feet, from), worth)
-            }
-            None => {
-                // (What a splicer's line or a mini-boss's shell takes off it, as it stands now.)
-                let worth = b.worth(damage, knock);
-                (b.take_hit_from(damage, knock), worth)
-            }
+        let blow = foe::Blow {
+            damage,
+            knock,
+            shooter,
         };
-        if matches!(
-            result,
-            HitResult::Damaged | HitResult::Killed | HitResult::Shielded
-        ) {
-            let k = sway(&self.brain, steady);
-            self.pushed(knock * k);
+        let feet = self.feet();
+        let s = foe::struck(&mut self.brain, feet, &blow);
+        if let Some(push) = s.push {
+            self.pushed(push);
         }
-        (result, worth)
+        (s.result, s.damage)
     }
 }
 

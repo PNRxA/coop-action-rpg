@@ -483,3 +483,67 @@ fn pools_are_told_to_who_poured_them() {
     assert!(spots[0].x == at.x && spots[0].y > 0.5);
     assert!(s.until(60.0, |s| s.foe(id.0).brain.mini.spots.is_empty()));
 }
+
+/// Whoever runs the zone next is told what was in the air: it flies on, and ends when it would have.
+#[test]
+fn shots_go_on_in_a_zone_made_again() {
+    let (mut s, id) = duel();
+    let at = s.foe(id).center() - V2::new(0.0, 20.0);
+    let orb = crate::enemy_ai::projectile_id("orb");
+    s.z.fire(EntityId(id), orb, at, V2::new(5.0, 0.0), 0.2);
+    s.plays(0.5);
+    let mut told = s.z.shots();
+    assert_eq!(told.len(), 1);
+    // (Twice the same, one that is over, and what is none at all.)
+    told.push(told[0]);
+    let odd = |seq, age, x| coop_protocol::ShotSnap {
+        seq,
+        age,
+        pos: [x, 0.0],
+        ..told[0]
+    };
+    told.extend([
+        odd(1, 1e9, 0.0),
+        odd(2, f32::NAN, 0.0),
+        odd(3, 0.1, f32::NAN),
+    ]);
+    let mut on = s.goes_on();
+    on.z.resume_shots(&told);
+    assert_eq!(on.z.shots().len(), 1);
+    let ends = |s: &mut Stage| {
+        let mut n = 0i32;
+        while !s.z.shots().is_empty() && n < 6000 {
+            s.step();
+            n += 1;
+        }
+        n
+    };
+    let (a, b) = (ends(&mut s), ends(&mut on));
+    assert!(a.abs_diff(b) <= 1 && a > 0, "{a} and {b} steps");
+}
+
+/// Somebody far off by wire strikes a shot out of the air that has just ended here: it counts.
+#[test]
+fn a_blow_on_a_shot_may_come_a_little_late() {
+    for (secs, counts) in [(0.2, true), (1.0, false)] {
+        let (mut s, id) = duel();
+        let key = crate::enemy_ai::champion::own_deep::ANCHOR;
+        let kind = crate::enemy_ai::projectile_id(key);
+        let at = s.foe(id).center() - V2::new(0.0, 20.0);
+        s.z.fire(EntityId(id), kind, at, V2::new(5.0, 0.0), 0.0);
+        let seq = s.z.shots()[0].seq;
+        assert!(s.until(20.0, |s| s.z.shots().is_empty()));
+        s.plays(secs);
+        let by = PlayerId::ZONE;
+        assert_eq!(s.z.shot_waits(seq), counts, "{secs}");
+        s.hears(
+            1,
+            GameEvent::ProjectileGone {
+                by,
+                seq,
+                struck: true,
+            },
+        );
+        assert!(!s.z.shot_waits(seq));
+    }
+}
