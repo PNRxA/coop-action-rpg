@@ -262,7 +262,7 @@ fall back to the table above. Names must match the table.
     shapes close to the camera, in front of the play; wrap sideways.
   - `frame_<biome>.png` (640x200): two dark masses of 320x200, left the one for the upper left corner of
     the view, right the one for the upper right; gone 280 px along the top and 180 px down the side.
-  - `ash.png`: three 8x8 frames of a tumbling flake. `ember.png`: one 8x8 cell, a hot 2x2 grain and a dim cross.
+  - `ash.png`: three 8x8 frames of a tumbling flake.
   - `insects.png`: four 8x8 frames of a moth (wings up, half, down, half).
   - `lamps.png` (32x192): cells of 16x32, column 0 hanging (anchor top middle, flame 14 px below it),
     column 1 standing (foot at the bottom middle, flame 20 px above it); rows ruins, crystal, foundry,

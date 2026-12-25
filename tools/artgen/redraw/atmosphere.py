@@ -1,5 +1,5 @@
 """The textures of the air in front of the play (`assets/atmosphere/`): `mist.png`, `mist_banks.png`,
-`shafts.png`, the insects, ash and embers.
+`shafts.png`, the insects and ash.
 
 mist, banks and shafts are data, not pictures: the shader reads single channels and cuts them into flat tones itself.
 The dark shapes close to the camera are in atmosphere_front.py and atmosphere_frame.py, the lamps in atmosphere_lamps.py."""
@@ -161,19 +161,12 @@ def insects():
     return s
 
 
-# --- ash and embers --------------------------------------------------------------------------
+# --- ash -------------------------------------------------------------------------------------
 def ash():
     """Three 8x8 frames of a flake that turns over: flat, on edge, tilted."""
     s = kit.Spr(24, 8)
     for k, art in enumerate((("aab", ".b."), (".a.", ".b."), (".aa", "b.."))):
         s.stamp(art, 8 * k + 2, 3, {"a": hx("a4a8b8"), "b": hx("6c7088")})
-    return s
-
-
-def ember():
-    """One 8x8 cell: a hot 2x2 grain in a dimmer cross."""
-    s = kit.Spr(8, 8)
-    s.stamp((".oo.", "oyyo", "oyyo", ".oo."), 2, 2, {"y": kit.EMBER[4], "o": kit.EMBER[2]})
     return s
 
 
@@ -183,5 +176,4 @@ FILES = {
     "atmosphere/shafts.png": shafts,
     "atmosphere/insects.png": insects,
     "atmosphere/ash.png": ash,
-    "atmosphere/ember.png": ember,
 }
