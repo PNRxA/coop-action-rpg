@@ -27,6 +27,13 @@ What is allowed. A subject passes if, for each kind of eye, with the air on
 - it still has 32: on the dark ground of this game that is what 3:1 is, which WCAG 1.4.11 asks of anything
   one has to make out (from L 15 to L 47, from L 25 to L 55). More is plain to see either way.
 And no more than half of it may be hidden by something in front (what is hidden has no contrast).
+
+A foe that hides must not be given away: of its views there is one more picture with full air, for which it was taken
+out of the zone altogether. It must be the same as the one where only its drawing is missing, and the air must have
+been told the same (`told`: it matters only later, when grass bends round it).
+
+`difference` is how bold the look is: how far the pictures without subjects are from those without air, in plain Lab
+(about 2 is the least one sees), all together and in lightness and colour alone. Fights are not in it.
 Exit code 1 if any fails, 2 if there is nothing to measure.
 
 The CSV also says where a loss comes from: `self`, the contrast left if only the subject had changed;
@@ -51,6 +58,7 @@ AROUND = 10     # px: the ground a subject is seen against
 EDGE = 2        # px
 BEST = 1 / 3    # the share of its pixels it is seen by
 DIFFERS = 5     # of 255: more than this between shown and hidden is the subject
+SAME = 1        # of 255: rounding, not a difference
 LEAST = 6       # pixels; fewer are none
 
 # Machado, Oliveira, Fernandes 2009, full strength (linear RGB).
@@ -191,19 +199,54 @@ def wall_shows(off, on, pairs):
     return apart(on) - apart(off)
 
 
+def given_away(there, gone, told):
+    """Why a foe that hides is given away by the air, or None. `there`, `gone`: 0-255 RGB, itself undrawn."""
+    n = int((np.abs(there.astype(np.int16) - gone.astype(np.int16)).max(-1) > SAME).sum())
+    return f"{n} pixels of its surroundings differ" if n else "the air is told of it" if told else None
+
+
+def difference(off, on):
+    """Mean distance of two pictures in Lab: (all, lightness, colour). Every other pixel each way will do."""
+    d = (lab(on[::2, ::2]) - lab(off[::2, ::2])) / [1, COLOUR, COLOUR]
+    return (float(np.linalg.norm(d, axis=-1).mean()), float(np.abs(d[..., 0]).mean()),
+            float(np.linalg.norm(d[..., 1:], axis=-1).mean()))
+
+
+def differences(done, airs):
+    """The table of them, by region."""
+    names = sorted({v["biome"] for v in done})
+    for air in airs:
+        print(f"difference, air {air} against off (Lab: all, lightness, colour)")
+        for b in names + ["all"]:
+            some = [v["difference"][air] for v in done if v["difference"] and b in (v["biome"], "all")]
+            if some:
+                print("  %-8s %5.1f %5.1f %5.1f" % (b, *np.mean(some, 0)))
+
+
 def view_rows(job):
     folder, view, airs = job
     pics = {(a, s): np.asarray(Image.open(os.path.join(folder, f"{view['files']}_{a}_{s}.png")).convert("RGB"))
             for a in ("off", *airs) for s in ("shown", "hidden")}
-    out, walls = [], []
+    out, faults, bold = [], [], {}
+    fight = view.get("fight")
     for air in airs:
         two = {(n, s): pics[a, s] for n, a in (("off", "off"), ("full", air)) for s in ("shown", "hidden")}
-        more = {"air": air, "zone": view["zone"], "biome": view["biome"], "file": view["files"]}
+        more = {"air": air, "zone": view["zone"], "biome": view["biome"], "file": view["files"],
+                "fight": f"{view['zone']} phase {fight}" if fight else ""}
         out += [judge(r | more) for r in measure(two, view["subjects"])]
+        if not fight:
+            bold[air] = difference(pics["off", "hidden"], pics[air, "hidden"])
         shows = wall_shows(pics["off", "hidden"], pics[air, "hidden"], view.get("walls", []))
         if shows is not None and shows > WALL:
-            walls.append(f"{view['zone']}: a secret wall shows by {shows:.1f} with the air {air} ({view['files']}_{air}_hidden.png)")
-    return out, walls
+            faults.append(f"{view['zone']}: a secret wall shows by {shows:.1f} with the air {air} ({view['files']}_{air}_hidden.png)")
+    hiding = view.get("hiding", [])
+    if hiding and "full" in airs:
+        gone = np.asarray(Image.open(os.path.join(folder, f"{view['files']}_full_gone.png")).convert("RGB"))
+        why = given_away(pics["full", "hidden"], gone, view.get("told", True))
+        if why:
+            who = ", ".join(f"{h['name']} at {h['cell'][0]},{h['cell'][1]}" for h in hiding)
+            faults.append(f"{view['zone']}: a hiding foe is given away ({who}): {why} ({view['files']}_full_gone.png)")
+    return {"rows": out, "faults": faults, "difference": bold, "biome": view["biome"], "hiding": [h["name"] for h in hiding]}
 
 
 def lost(row):
@@ -242,7 +285,7 @@ def main(argv):
     airs = opts.get("air", "full,reduced").split(",")
     with ProcessPoolExecutor() as pool:
         done = list(pool.map(view_rows, [(dirs[0], v, airs) for v in views], chunksize=4))
-    rows, walls = [r for some, _ in done for r in some], [w for _, some in done for w in some]
+    rows, faults = [r for v in done for r in v["rows"]], [f for v in done for f in v["faults"]]
     if "kinds" in opts:
         rows = [r for r in rows if r["kind"] in opts["kinds"].split(",")]
     none = [r for r in rows if "ok" not in r]
@@ -265,16 +308,22 @@ def main(argv):
         print(f"\n== air {air} ==\n")
         table(some, "kind")
         table(some, "biome")
+        if any(r["fight"] for r in some):
+            table([r for r in some if r["fight"]], "fight")
         if "--zones" in argv:
             table(some, "zone")
         worst(some[:int(opts.get("worst", 25))])
     if none:
         print(f"\nnot seen in any picture ({len(none) // len(airs)}): "
               + ", ".join(sorted({f"{r['zone']} {r['kind']} {r['name']} {r['cell'][0]},{r['cell'][1]}" for r in none})))
-    for w in walls:
-        print(w)
-    bad = sum(not r["ok"] for r in rows) + len(walls)
-    print(f"\ncontrast: {bad} of {len(rows)} subjects are harder to see than allowed, or walls easier" if bad else "\ncontrast: ok")
+    print()
+    differences(done, airs)
+    hid = [h for v in done for h in v["hiding"]]
+    print("\nhiding foes looked at: " + (", ".join(f"{hid.count(k)} {k}" for k in sorted(set(hid))) or "none"))
+    for f in faults:
+        print(f)
+    bad = sum(not r["ok"] for r in rows) + len(faults)
+    print(f"\ncontrast: {bad} of {len(rows)} subjects are harder to see than allowed, or walls and hiding foes easier" if bad else "\ncontrast: ok")
     return 1 if bad else 0
 
 

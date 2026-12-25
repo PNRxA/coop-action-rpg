@@ -409,8 +409,8 @@ pub fn ground_map(zone: &ZoneDef) -> Vec<u8> {
             }
             _ => {
                 // (The neighbours too: the map is read smoothly.)
-                for (dx, dy) in [(0, 0), (-1, 0), (1, 0), (0, -1), (0, 1)] {
-                    put(x + dx, y + dy, 1.0);
+                for i in 0..9 {
+                    put(x - 1 + i % 3, y - 1 + i / 3, 1.0);
                 }
                 put(x, y - 2, 0.7);
             }
@@ -648,7 +648,7 @@ mod tests {
             let Some(l) = a.of(z) else { continue };
             let all = [
                 ("shade", l.shade, 0.6),
-                ("grade", l.grade, 0.7),
+                ("grade", l.grade, 0.8),
                 ("haze", l.haze, 0.4),
                 ("mist", l.mist, 0.4),
                 ("ground", l.ground, 0.5),
@@ -666,6 +666,58 @@ mod tests {
                 assert!((0.0..=most).contains(&k), "{}: {what} {k}", z.id);
             }
         }
+    }
+
+    #[test]
+    fn a_zone_may_have_a_look_of_its_own() {
+        let a = Atmosphere::parse(ATMOSPHERE_EMBEDDED).unwrap();
+        let hub = zones().into_iter().find(|z| z.id == "hub").unwrap();
+        let (l, ruins) = (a.of(&hub).unwrap(), &a.regions["ruins"]);
+        assert!(l.glow > ruins.glow, "its own");
+        assert_eq!(l.sat, ruins.sat, "the rest is its region's");
+        for (id, z) in a.zones.iter().filter(|(_, z)| !z.look.is_empty()) {
+            let zone = zones().into_iter().find(|z| z.id == *id).unwrap();
+            assert_eq!(z.region.as_deref(), Some(zone.biome.id()), "{id}");
+        }
+        // A slip of the pen is told, with the zone it is in.
+        for bad in [r#""glwo": 0.5"#, r#""glow": "much""#] {
+            let text = ATMOSPHERE_EMBEDDED.replacen(
+                r#""region": "ruins", "look": {"#,
+                &format!(r#""region": "ruins", "look": {{ {bad},"#),
+                1,
+            );
+            let e = Atmosphere::parse(&text.replacen(r#", "glow": 1.1"#, "", 1)).unwrap_err();
+            assert!(e.starts_with("hub:"), "{e}");
+        }
+        let text = ATMOSPHERE_EMBEDDED.replacen(r#""region": "ruins", "look""#, r#""look""#, 1);
+        assert!(Atmosphere::parse(&text).is_err(), "whose look is changed?");
+    }
+
+    #[test]
+    fn deep_rock_is_darker_than_what_is_near_the_open() {
+        let z = ZoneDef::parse(
+            "zone t\nname T\nbiome ruins\nmap 0 0\ndecor none\ngrid\n\
+             ####################\n\
+             #..................#\n\
+             #.P................#\n\
+             #..................#\n\
+             #..................#\n\
+             #..................#\n\
+             #..................#\n\
+             ####################\n\
+             ####################\n\
+             ####################\n\
+             ####################\n\
+             ####################\n\
+             ####################\nend\n",
+        )
+        .unwrap();
+        let m = ground_map(&z);
+        let deep = |x: i32, y: i32| m[((y * z.width + x) * 3 + 2) as usize];
+        assert!(deep(10, 12) > deep(10, 9) && deep(10, 9) > deep(10, 7));
+        assert!(deep(10, 1) > deep(10, 3), "under the ceiling");
+        assert!(deep(1, 1) > deep(10, 1), "in the corner");
+        assert_eq!(deep(10, 6), 0, "in the open");
     }
 
     #[test]

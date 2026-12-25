@@ -2807,7 +2807,13 @@ impl Game {
         l.walls.extend(s.zone.secrets.solid());
         l.seen.extend(s.rpg.pickups.iter().map(|p| p.body.pos));
         l.seen.extend(s.quests.light_spots());
-        l.seen.extend(s.enc.shots.iter().map(|shot| shot.p.pos));
+        for shot in s.enc.shots.iter() {
+            let p = &shot.p;
+            l.seen.push(p.pos);
+            // (Those still hanging in the air as well. Less than all: no black hole in bright air.)
+            l.clear
+                .push((p.pos, 34.0 + p.size.x.max(p.size.y) * 0.5, 0.9));
+        }
         for t in trial_lights.into_iter().chain(lodge_lights).chain(beacon) {
             l.push(t);
         }
@@ -2819,13 +2825,13 @@ impl Game {
             }
             l.push(lamp);
             l.bodies.push((p.feet(), p.velocity()));
-            l.clear.push((p.feet() - V2::new(0.0, 16.0), 46.0));
+            l.clear.push((p.feet() - V2::new(0.0, 16.0), 46.0, 1.0));
         }
         for (id, r) in &s.remotes {
             let r = r.bind();
             l.push(lighting::lantern(gv(r.feet()), id.0 as f32 * 3.7));
             l.bodies.push((r.feet(), V2::ZERO));
-            l.clear.push((r.feet() - V2::new(0.0, 16.0), 40.0));
+            l.clear.push((r.feet() - V2::new(0.0, 16.0), 40.0, 1.0));
         }
         // Glowing companions (cosmetic) carry a small light of their own colour.
         let pets = s.player.bind().companion_light().into_iter().chain(
@@ -2844,6 +2850,7 @@ impl Game {
         }
         // NPCs carry a small warm lamp, so the people you talk to read in the dark.
         for p in s.quests.light_spots() {
+            l.clear.push((p - V2::new(0.0, 16.0), 36.0, 1.0));
             l.push(
                 lighting::Source::new(
                     gv(p + V2::new(0.0, -16.0)),
@@ -2864,7 +2871,6 @@ impl Game {
         }
         // Projectiles glow (enemy fire warm, deflected shots green).
         for (pos, friendly) in s.enc.shots.glows() {
-            l.clear.push((pos, 30.0));
             let color = if friendly {
                 Color::from_rgba(0.6, 1.0, 0.7, 1.0)
             } else {
@@ -2885,8 +2891,8 @@ impl Game {
             if b.shows_itself() {
                 let body = e.hurtbox();
                 l.bodies.push((e.feet(), V2::ZERO));
-                let room = body.size.x.max(body.size.y) * 0.5 + 26.0;
-                l.clear.push((body.pos + body.size * 0.5, room));
+                let room = body.size.x.max(body.size.y) * 0.5 + 32.0;
+                l.clear.push((body.pos + body.size * 0.5, room, 1.0));
             }
             if e.is_boss() {
                 use crate::logic::enemy_ai::{beacon, scales};
@@ -2943,17 +2949,7 @@ impl Game {
                     }
                 }
             } else if matches!(e.kind_key(), "wicklure" | "knelljelly") {
-                // Drowned lights: the lure on its post, the bell as it swells.
-                let k = if b.winding_up() { 0.9 } else { 0.5 };
-                l.push(
-                    lighting::Source::new(
-                        gv(e.center()),
-                        Color::from_rgba(0.88, 1.0, 0.5, 1.0),
-                        k,
-                        lighting::LightSize::Small,
-                    )
-                    .flicker(0.05),
-                );
+                l.push(Self::drowned_light(&e));
             } else if e.kind_key() == "cinderpot" {
                 l.push(
                     lighting::Source::new(
@@ -2977,6 +2973,18 @@ impl Game {
         l.set_mood(mood);
         let props = s.zone.props.as_ref();
         l.update(view, dt, |i| props.is_some_and(|p| p.lit(i)));
+    }
+
+    /// Drowned lights: the lure on its post, the bell as it swells.
+    pub(super) fn drowned_light(e: &crate::nodes::enemy::EnemyNode) -> lighting::Source {
+        let k = if e.brain().winding_up() { 0.9 } else { 0.5 };
+        lighting::Source::new(
+            gv(e.center()),
+            Color::from_rgba(0.88, 1.0, 0.5, 1.0),
+            k,
+            lighting::LightSize::Small,
+        )
+        .flicker(0.05)
     }
 
     fn tick_tour(&mut self, s: &mut Session, dt: f32) {

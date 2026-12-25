@@ -237,7 +237,7 @@ access-options|150|core|the Access page with real keys: every preset turned on, 
 first-launch|120|core|a fresh profile gets the accessibility step before the title: presets by keys, More options and back, Continue; not again after a restart; another fresh profile leaves it with one press on a gamepad
 look|150|core|the options for the eyes in a fight: with high contrast or chosen colours the player, foes, shots and spikes get their outline, the backdrop darkens, the marker is on; with the defaults none of it; the calm picture stops every flash; the flash limit holds flashes back; the picture checks' own tests
 look-flashes|420|nightly|a minute of the Kilnwraith fight recorded (needs xvfb): flashes counted after WCAG 2.3.1, at most 3 a second with the defaults, 2 with the limit, 1 with the calm picture
-contrast|240|nightly|a zone of each region in pictures, with the air between the lamps and without (needs xvfb): no foe, shot, mark, spike, chest, lever or way out is harder to see with it, full or reduced; no shader error
+contrast|240|nightly|a zone of each region in pictures, with the air between the lamps and without (needs xvfb): no foe, shot, mark, spike, chest, lever or way out is harder to see with it, full or reduced, nor in a boss fight; no hiding foe is given away; no shader error
 assist|150|core|assist options solo: a blow and thorns at half and at nothing, foes' wind-ups measured half as long again, the usual numbers without them
 assist-coop|300||assist options in co-op: a friend arrives and the wind-ups are the usual ones again, the friend takes full damage, both get the same XP for the same kills
 dev-debug|240|core|developer tools: every layer of the debug view in the hub, a fight, a boss arena and a trial, free camera, HUD off and on, engine warnings in the console; all off again leaves no nodes
@@ -2912,13 +2912,20 @@ stage_contrast() {
     echo "contrast: skipped (needs xvfb, numpy, Pillow and the project)"
     return 0
   fi
-  local zones=rootwound,glimmer_hall,cinder_gate,gale_stair,tidelocks,upside_row
+  local zones=rootwound,glimmer_hall,crucible_hall,gale_stair,tidelocks,upside_row,wraith_arena
   xvfb-run -a -s "-screen 0 1280x720x24" "$GODOT" --rendering-driver opengl3 --path "$ROOT/godot" --resolution 640x360 \
     --fixed-fps 60 --quit-after 20000 -- --solo --invulnerable --rare=off --elite-seed=0 --profile=contrast \
     --contrast-shots="$D/pictures" --contrast-zones=$zones >"$D/shots.log" 2>&1
   grep -q "\[contrast\] done" "$D/shots.log" || fail "the pictures were not all taken"
   grep -E "\[atmosphere\]|SHADER ERROR|Shader compilation failed" "$D/shots.log" && fail "a complaint about the atmosphere or a shader"
   python3 "$ROOT/scripts/contrast_check.py" "$D/pictures" --worst=15 >"$D/contrast.txt" 2>&1 || { cat "$D/contrast.txt"; fail "something is harder to see with the air on"; }
+  local k
+  for k in driplurk mosswink slagworm wicklure; do
+    grep -q "^hiding foes looked at:.* $k" "$D/contrast.txt" || fail "no hiding $k was looked at"
+  done
+  for k in 1 3; do
+    grep -qE "\[contrast\] wraith_arena phase $k after .*: [0-9]+ shots" "$D/shots.log" || fail "the fight's phase $k was not pictured"
+  done
   tail -1 "$D/contrast.txt"
   rm -rf "$D/pictures"
 }

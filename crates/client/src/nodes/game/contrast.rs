@@ -6,6 +6,14 @@
 //! that show everything once (`logic/contrast.rs`), six pictures each: air full, reduced and off, with
 //! the subjects and without. Without them only their drawing is gone: their light, and the clear air round
 //! them, stay, so a pixel is the subject's where the two differ, and the other picture is what is behind it.
+//!
+//! In an arena the boss is woken then, and its fight pictured the same way in its first and in its last
+//! phase: the boss, whom it called, we, its shots and its marks, in the light of the fight.
+//!
+//! A foe that hides (a lantern that isn't one, what hangs from the ceiling, what lies under the floor) must not
+//! be given away by the air: a view with one gets a seventh picture, `<zone>_<view>_full_gone.png`, for
+//! which it is taken out of the zone. It must be the same as `full_hidden`.
+//!
 //! `DIR/<zone>_<view>_<full|reduced|off>_<shown|hidden>.png`, 640x360, and `DIR/contrast.json` with the boxes.
 
 use std::path::{Path, PathBuf};
@@ -13,7 +21,9 @@ use std::sync::mpsc::{SyncSender, sync_channel};
 use std::thread::JoinHandle;
 
 use godot::classes::image::Format;
-use godot::classes::{CanvasItem, DisplayServer, Engine, Node2D, RenderingServer, Sprite2D};
+use godot::classes::{
+    CanvasItem, DisplayServer, Engine, Line2D, Node2D, RenderingServer, Sprite2D,
+};
 use godot::prelude::*;
 use serde_json::{Value, json};
 
@@ -21,13 +31,15 @@ use coop_protocol::{EntityId, PlayerId, Rarity};
 
 use super::{Game, Session};
 use crate::logic::contrast::{self, Shown};
-use crate::logic::enemy_ai::{projectile_def, projectile_id};
+use crate::logic::dev::places;
+use crate::logic::enemy_ai::{Mode, kind_id, projectile_def, projectile_id};
 use crate::logic::items::{IRON_ORE, Item};
 use crate::logic::loot::{Drop, roll_equipment};
 use crate::logic::math::{Rect, V2};
 use crate::logic::prefs::Atmosphere;
 use crate::logic::trials::{RunId, TrialKind};
-use crate::logic::zone::TILE;
+use crate::logic::zone::{Biome, GateTrigger, ObjKind, TILE};
+use crate::nodes::enemy::{EnemyNode, SpawnInfo};
 use crate::nodes::fx::LoopSprite;
 use crate::nodes::lighting::unshaded_material;
 use crate::nodes::{arg_value, atmosphere, gv, loot_visuals, prefs};
@@ -52,6 +64,12 @@ const PICTURES: [(Atmosphere, &str, bool); 6] = [
     (Atmosphere::Off, "off", false),
 ];
 
+/// The picture after those, of a view with a foe that hides: it isn't there at all.
+const GONE: usize = PICTURES.len();
+
+/// A foe that hides and stands in no zone by itself: it is put into the first zone of its region.
+const RARE_HIDER: (&str, Biome) = ("mosswink", Biome::Ruins);
+
 /// The cells of secret walls that touch real rock, each with that rock: they must look alike.
 fn walls_beside_rock(z: &crate::logic::zone::ZoneDef) -> Vec<((i32, i32), (i32, i32))> {
     (0..z.width * z.height)
@@ -69,6 +87,8 @@ struct Seen {
     kind: &'static str,
     name: String,
     cell: (i32, i32),
+    /// Which foe it is, of those that stand in the zone.
+    foe: Option<EntityId>,
     drawn: Vec<Gd<CanvasItem>>,
     area: Rect,
 }
@@ -82,6 +102,8 @@ enum Phase {
     Over,
     Enter,
     Settle(u32),
+    /// The boss fights: ticks since it was woken, and since it began to attack.
+    Fight(u32, u32),
     /// The world stands still: view and picture.
     Look(usize, usize),
 }
@@ -93,12 +115,21 @@ pub(super) struct ContrastTour {
     zones: Vec<String>,
     /// The next one of `zones`.
     next: usize,
+    /// Phases of the zone's boss still to be pictured, the last one first; the one that is.
+    fights: Vec<u8>,
+    fight: Option<u8>,
+    /// Foes that hide in this zone, and in which view each is.
+    hiding: Vec<(EntityId, usize)>,
+    /// The rare one has been put somewhere.
+    hidden_rare: bool,
     seen: Vec<Seen>,
     views: Vec<Shown>,
     /// What was put into this zone.
     placed: Option<Gd<Node2D>>,
     /// Frames drawn when the last change was made.
     since: i32,
+    /// What the names of its pictures begin with.
+    files: String,
     report: Vec<Value>,
     writer: Option<Writer>,
 }
@@ -179,6 +210,7 @@ fn seen(kind: &'static str, name: &str, drawn: Vec<Gd<CanvasItem>>, or: Rect) ->
         kind,
         name: name.to_owned(),
         cell: ((at.x / TILE) as i32, (at.y / TILE) as i32),
+        foe: None,
         drawn,
         area,
     }
@@ -205,6 +237,7 @@ impl Game {
                 self.contrast_freeze(s);
                 true
             }
+            Phase::Fight(t, since) => self.contrast_fight(s, t, since),
             Phase::Look(view, step) => {
                 self.contrast_look(s, view, step);
                 true
@@ -230,8 +263,11 @@ impl Game {
         if let Err(e) = std::fs::create_dir_all(&dir) {
             godot_error!("[contrast] {dir}: {e}");
         }
-        // (No flicker, no drifting specks: two pictures differ only by what is asked.)
-        prefs::update_unsaved(|p| p.graphics.ambient = false);
+        // (No flicker, no drifting specks, no pulse of a fight: two pictures differ only by what is asked.)
+        prefs::update_unsaved(|p| {
+            p.graphics.ambient = false;
+            p.gameplay.flashes = 0.0;
+        });
         // (From the project, not from the build: numbers can be tried without building anew.)
         if let Err(e) = atmosphere::reload() {
             godot_error!("[contrast] atmosphere.json: {e}");
@@ -255,18 +291,68 @@ impl Game {
         s.combat.camera.bind_mut().set_free(None);
         self.enter_zone(s, &id, super::travel::Arrival::Spawn, false);
         s.zone.banner.set_visible(false);
+        self.contrast.fight = None;
+        // (The last phase after the first: it starts from there.)
+        self.contrast.fights = Self::contrast_boss(s)
+            .and_then(|id| Some(s.enemies.get(&id)?.bind().brain().phases()))
+            .map_or(Vec::new(), |n| vec![n, 1]);
         self.contrast.phase = Phase::Settle(0);
+    }
+
+    /// The boss of the arena we are in.
+    fn contrast_boss(s: &Session) -> Option<EntityId> {
+        let mut all = s.enemies.iter();
+        all.find(|(_, e)| e.bind().is_boss() && e.bind().alive())
+            .map(|(id, _)| *id)
     }
 
     fn contrast_freeze(&mut self, s: &mut Session) {
         let mut all = Self::contrast_standing(s);
         all.extend(self.contrast_place(s, &all));
+        self.contrast_hide_rare(s);
+        self.contrast_still(s, all);
+    }
+
+    /// Puts the hider no zone has by itself into this one, shut and undrawn (it is no subject).
+    fn contrast_hide_rare(&mut self, s: &mut Session) {
+        let (key, biome) = RARE_HIDER;
+        let zone = s.zone.zone().clone();
+        if self.contrast.hidden_rare || zone.biome != biome || Self::contrast_boss(s).is_some() {
+            return;
+        }
+        let taken: Vec<Rect> = s.enemies.values().map(|e| e.bind().hurtbox()).collect();
+        let place = contrast::free_places(&zone, &taken, 1).pop();
+        let (Some(at), Some(kind), Some(mut root)) = (place, kind_id(key), s.zone.root.clone())
+        else {
+            return;
+        };
+        let mut e = EnemyNode::new_alloc();
+        root.add_child(&e);
+        let id = EntityId(crate::logic::minis::MINI_ID + 1);
+        e.bind_mut().setup(id, kind, at, SpawnInfo::default());
+        e.set_visible(false);
+        s.enemies.insert(id, e);
+        self.contrast.hidden_rare = true;
+    }
+
+    /// The world stands still, `all` is there to be seen: the views, and the first picture.
+    fn contrast_still(&mut self, s: &mut Session, all: Vec<Seen>) {
         let zone = s.zone.zone();
         let size = zone.pixel_size();
         // (What lies beyond the zone's edge can't be seen.)
-        let boxes: Vec<Rect> = all
+        // (Of those that hide, one that is no subject gets a box as well.)
+        let hiders: Vec<(EntityId, &str, Rect)> = s
+            .enemies
             .iter()
-            .map(|s| contrast::viewable(s.area, size))
+            .filter(|(_, e)| e.bind().alive() && !e.bind().brain().shows_itself())
+            .filter(|_| self.contrast.fight.is_none())
+            .map(|(id, e)| (*id, e.bind().kind_key(), e.bind().hurtbox()))
+            .collect();
+        let (own, more): (Vec<_>, Vec<_>) =
+            (hiders.into_iter()).partition(|(id, ..)| all.iter().any(|s| s.foe == Some(*id)));
+        let boxes: Vec<Rect> = (all.iter().map(|s| s.area))
+            .chain(more.iter().map(|(_, _, b)| *b))
+            .map(|b| contrast::viewable(b, size))
             .collect();
         let views = contrast::views(&boxes, size);
         let list = |v: &Shown| -> Vec<Value> {
@@ -277,7 +363,16 @@ impl Game {
                 json!({"kind": s.kind, "name": s.name, "cell": [s.cell.0, s.cell.1],
                     "box": [at.x.round(), at.y.round(), b.size.x.round(), b.size.y.round()]})
             };
-            v.boxes.iter().map(one).collect()
+            v.boxes
+                .iter()
+                .filter(|i| **i < all.len())
+                .map(one)
+                .collect()
+        };
+        let mut hiding = Vec::new();
+        let files = match self.contrast.fight {
+            Some(n) => format!("{}_fight{n}", s.zone.zone_id),
+            None => s.zone.zone_id.clone(),
         };
         let pairs = walls_beside_rock(zone);
         for (i, v) in views.iter().enumerate() {
@@ -287,20 +382,39 @@ impl Game {
                 [at.x.round(), at.y.round()]
             };
             let walls: Vec<_> = pairs.iter().map(|(a, b)| [px(*a), px(*b)]).collect();
+            let mut here = Vec::new();
+            for i in &v.boxes {
+                let hider = match all.get(*i) {
+                    Some(s) => own.iter().find(|(id, ..)| s.foe == Some(*id)),
+                    None => more.get(*i - all.len()),
+                };
+                let Some(&(id, name, _)) = hider else {
+                    continue;
+                };
+                hiding.push((id, self.contrast.report.len()));
+                let at = boxes[*i].center();
+                here.push(
+                    json!({"name": name, "cell": [(at.x / TILE) as i32, (at.y / TILE) as i32]}),
+                );
+            }
             self.contrast.report.push(json!({
                 "zone": s.zone.zone_id, "biome": zone.biome.id(),
-                "files": format!("{}_{i}", s.zone.zone_id),
+                "files": format!("{files}_{i}"),
+                "fight": self.contrast.fight, "hiding": here,
                 "at": [v.at.x, v.at.y], "subjects": list(v), "walls": walls,
             }));
         }
         godot_print!(
-            "[contrast] {} of {}: {}, {} subjects, {} views",
+            "[contrast] {} of {}: {files}, {} subjects, {} views",
             self.contrast.next + 1,
             self.contrast.zones.len(),
-            s.zone.zone_id,
             all.len(),
             views.len()
         );
+        // (Counted from this zone's first view.)
+        let first = self.contrast.report.len() - views.len();
+        self.contrast.hiding = hiding.iter().map(|(id, v)| (*id, v - first)).collect();
+        self.contrast.files = files;
         self.contrast.seen = all;
         self.contrast.views = views;
         // (A swing or a spark that hangs in the air is nobody's ground.)
@@ -343,12 +457,14 @@ impl Game {
             one.cell = t.cell;
             all.push(one);
         }
-        for e in s.enemies.values() {
+        for (id, e) in &s.enemies {
             let b = e.bind();
             if b.alive() {
                 let kind = if b.is_boss() { "boss" } else { "foe" };
                 let node = e.clone().upcast::<CanvasItem>();
-                all.push(seen(kind, b.kind_key(), vec![node], b.hurtbox()));
+                let mut one = seen(kind, b.kind_key(), vec![node], b.hurtbox());
+                one.foe = Some(*id);
+                all.push(one);
             }
         }
         let feet = s.player.bind().feet();
@@ -489,14 +605,21 @@ impl Game {
         if frames() <= self.contrast.since {
             return;
         }
-        let (air, name, shown) = PICTURES[step];
-        let with = if shown { "shown" } else { "hidden" };
-        let file = format!("{}_{view}_{name}_{with}.png", s.zone.zone_id);
+        let what = match PICTURES.get(step) {
+            Some((_, air, true)) => format!("{air}_shown"),
+            Some((_, air, false)) => format!("{air}_hidden"),
+            None => "full_gone".to_owned(),
+        };
+        let file = format!("{}_{view}_{what}.png", self.contrast.files);
         match (picture(), &self.contrast.writer) {
             (Some(rgb), Some(w)) => {
                 w.to.send((self.contrast.dir.join(file), rgb)).ok();
             }
             _ => godot_error!("[contrast] no picture for {file}"),
+        }
+        if step + 1 == GONE && self.contrast.hiding.iter().any(|(_, v)| *v == view) {
+            self.contrast_without(s, view);
+            return self.contrast_then(view, GONE);
         }
         let Some(&(next, _, show)) = PICTURES.get(step + 1) else {
             if view + 1 < self.contrast.views.len() {
@@ -504,6 +627,7 @@ impl Game {
             }
             return self.contrast_leave(s);
         };
+        let (air, _, shown) = PICTURES[step];
         if show != shown {
             self.contrast_show(show);
         }
@@ -521,7 +645,161 @@ impl Game {
         }
     }
 
+    /// The air as it is without the foes that hide: they are taken out while it is worked out. (The light
+    /// of a false lantern stays: it is its disguise, and every other lantern has one.) The words said to
+    /// the air must be the same as well: some of them show only as time goes on.
+    fn contrast_without(&mut self, s: &mut Session, view: usize) {
+        let said = |s: &Session| {
+            let l = &s.zone.lighting;
+            (l.bodies.clone(), l.clear.clone(), l.seen.clone())
+        };
+        let with = said(s);
+        let mut out = Vec::new();
+        for (id, _) in &self.contrast.hiding {
+            if let Some(e) = s.enemies.remove(id) {
+                if e.bind().kind_key() == "wicklure" {
+                    s.zone.lighting.left.push(Self::drowned_light(&e.bind()));
+                }
+                out.push((*id, e));
+            }
+        }
+        atmosphere::force(Some(Atmosphere::Full));
+        self.look_from(s, gv(self.contrast.views[view].at), 1.0, false);
+        let same = said(s) == with;
+        s.zone.lighting.left.clear();
+        s.enemies.extend(out);
+        let at = self.contrast.report.len() - self.contrast.views.len() + view;
+        self.contrast.report[at]["told"] = (!same).into();
+    }
+
+    /// Wakes the arena's boss, or brings it into the next phase to be pictured, and stands us beside it.
+    fn contrast_wake(&mut self, s: &mut Session, phase: u8) {
+        let Some(id) = Self::contrast_boss(s) else {
+            self.contrast.next += 1;
+            self.contrast.phase = Phase::Enter;
+            return;
+        };
+        RenderingServer::singleton().set_render_loop_enabled(false);
+        atmosphere::force(Some(Atmosphere::Off));
+        s.combat.camera.bind_mut().set_free(None);
+        let zone = s.zone.zone();
+        let gate = zone
+            .objects_of(|k| *k == ObjKind::Gate(GateTrigger::Boss))
+            .next()
+            .map(|o| o.feet());
+        let home = s.enemies[&id].bind().brain().home;
+        let feet = places::beside_boss(zone, home, gate);
+        s.player.bind_mut().teleport(feet);
+        s.enemies[&id].clone().bind_mut().before_phase(phase);
+        self.damage_enemy(s, id, 1, V2::ZERO);
+        if phase > 1 {
+            // (It calls its helpers when it pleases: one of each kind is there at once.)
+            let mut kinds = Vec::new();
+            for e in s.enemies.values_mut() {
+                let mut e = e.bind_mut();
+                if e.brain().summon_only && !e.alive() && !kinds.contains(&e.kind()) {
+                    kinds.push(e.kind());
+                    let home = e.brain().home;
+                    e.activate(home);
+                }
+            }
+        }
+        self.contrast.fight = Some(phase);
+        self.contrast.phase = Phase::Fight(0, 0);
+    }
+
+    /// Whether the fight is far enough to stand still.
+    fn contrast_fight(&mut self, s: &mut Session, t: u32, since: u32) -> bool {
+        let Some(e) = Self::contrast_boss(s).and_then(|id| s.enemies.get(&id)) else {
+            self.contrast.next += 1;
+            self.contrast.phase = Phase::Enter;
+            return false;
+        };
+        let (begun, winds_up) = {
+            let e = e.bind();
+            let b = e.brain();
+            let waits = matches!(b.mode, Mode::Idle | Mode::Intro | Mode::PhaseShift);
+            (since > 0 || !waits, e.winding_up())
+        };
+        let shots = s.enc.shots.iter().filter(|x| !x.p.friendly);
+        let (live, marked): (Vec<_>, Vec<_>) = shots.partition(|x| x.p.live());
+        let secs = since as f32 / 60.0;
+        // (A boss that never comes to blows is pictured all the same.)
+        if contrast::enough(secs, live.len(), marked.len(), winds_up) || t > 60 * 30 {
+            godot_print!(
+                "[contrast] {} phase {} after {:.1} s: {} shots, {} marks",
+                s.zone.zone_id,
+                e.bind().brain().phase,
+                t as f32 / 60.0,
+                live.len(),
+                marked.len()
+            );
+            let all = Self::contrast_fighting(s);
+            self.contrast_still(s, all);
+            return true;
+        }
+        self.contrast.phase = Phase::Fight(t + 1, since + u32::from(begun));
+        false
+    }
+
+    /// Who and what fights: the boss, whom it called, we, what flies and what is marked.
+    fn contrast_fighting(s: &Session) -> Vec<Seen> {
+        let mut all = Vec::new();
+        for e in s.enemies.values() {
+            let b = e.bind();
+            if !b.alive() {
+                continue;
+            }
+            let kind = if b.is_boss() { "boss fight" } else { "helper" };
+            let node = e.clone().upcast::<CanvasItem>();
+            all.push(seen(kind, b.kind_key(), vec![node], b.hurtbox()));
+            // (Its beam is lines, not sprites.)
+            if let Some(beam) = b.beam() {
+                let (a, z) = (beam.origin, beam.end);
+                let (l, t) = (a.x.min(z.x) - 6.0, a.y.min(z.y) - 6.0);
+                let area = Rect::new(l, t, (a.x - z.x).abs() + 12.0, (a.y - z.y).abs() + 12.0);
+                let parts = e.get_children();
+                let lines = parts.iter_shared();
+                let lines = lines.filter_map(|c| c.try_cast::<Line2D>().ok());
+                let lines = lines.filter(|l| l.is_visible()).map(Gd::upcast).collect();
+                all.push(seen("mark", "beam", lines, area));
+            }
+        }
+        for key in s.enc.shots.keys() {
+            let Some(shot) = s.enc.shots.get(&key).filter(|x| !x.p.friendly) else {
+                continue;
+            };
+            let name = projectile_def(shot.p.kind).map_or("", |d| d.key.as_str());
+            let below = s.enc.shots.drawn(&key, true);
+            let what = if shot.p.live() { "shot" } else { "mark" };
+            let area = shot.p.rect();
+            if below.is_empty() || shot.p.live() {
+                all.push(seen(what, name, s.enc.shots.drawn(&key, false), area));
+                continue;
+            }
+            // (What hangs over its mark until it falls is to be seen as well; two on one place are one.)
+            let mark = seen(what, name, below, area);
+            let twin = |a: &&mut Seen| a.kind == what && a.area == mark.area;
+            if let Some(a) = all.iter_mut().find(twin) {
+                a.drawn.extend(mark.drawn);
+            } else {
+                all.push(mark);
+                all.push(seen("shot", name, s.enc.shots.drawn(&key, false), area));
+            }
+        }
+        let feet = s.player.bind().feet();
+        let node = s.player.clone().upcast::<CanvasItem>();
+        all.push(seen(
+            "player",
+            "",
+            vec![node],
+            Rect::from_feet(feet, 24.0, 36.0),
+        ));
+        all
+    }
+
     fn contrast_leave(&mut self, s: &mut Session) {
+        self.contrast_show(true);
         Engine::singleton().set_time_scale(1.0);
         self.contrast.seen.clear();
         if let Some(mut r) = self.contrast.placed.take() {
@@ -529,6 +807,9 @@ impl Game {
         }
         s.enc.shots.clear();
         s.combat.fx.set_visible(true);
+        if let Some(phase) = self.contrast.fights.pop() {
+            return self.contrast_wake(s, phase);
+        }
         self.contrast.next += 1;
         self.contrast.phase = Phase::Enter;
     }

@@ -93,8 +93,8 @@ pub struct Moment<'a> {
     pub bodies: &'a [(V2, V2)],
     /// How far somebody has put out the lights, 0 to 1.
     pub dark: f32,
-    /// What has to be seen, and how much room it wants (px).
-    pub clear: &'a [(V2, f32)],
+    /// What has to be seen, how much room it wants (px), and how clear the air is there.
+    pub clear: &'a [(V2, f32, f32)],
     /// What only front shapes must not cover.
     pub seen: &'a [V2],
     /// How solid each secret wall is drawn (`SecretWalls::solid`).
@@ -630,11 +630,17 @@ impl Air {
             things: things(zone)
                 .map(|o| {
                     // (Less for what is only useful: a black hole round every pot would be odd.)
-                    let deadly = matches!(o.kind, ObjKind::Spikes { .. } | ObjKind::Vent { .. });
+                    let vital = matches!(
+                        o.kind,
+                        ObjKind::Spikes { .. }
+                            | ObjKind::Vent { .. }
+                            | ObjKind::Crumble
+                            | ObjKind::Platform { .. }
+                    );
                     Clear {
                         at: at(o),
-                        room: 26.0,
-                        most: if deadly { 1.0 } else { 0.7 },
+                        room: if vital { 30.0 } else { 38.0 },
+                        most: if vital { 1.0 } else { 0.85 },
                     }
                 })
                 .collect(),
@@ -1220,11 +1226,11 @@ impl Air {
         self.clear.extend(
             m.clear
                 .iter()
-                .filter(|(p, _)| open(*p))
-                .map(|(at, room)| Clear {
+                .filter(|(p, ..)| open(*p))
+                .map(|(at, room, most)| Clear {
                     at: *at,
                     room: *room,
-                    most: 1.0,
+                    most: *most,
                 }),
         );
         let view = m.view;
@@ -1267,6 +1273,7 @@ impl Air {
                 ("banks", l.banks * far),
                 ("streaks", l.streaks * far),
                 ("spot", l.spot * self.fight),
+                ("heat", l.heat * far / more),
                 ("fight", self.fight),
             ] {
                 s.set_shader_parameter(k, &v.to_variant());

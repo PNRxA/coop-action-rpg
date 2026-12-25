@@ -81,8 +81,8 @@ void fragment() {
 		c += spot_tone * spot * stepped(b * (1.0 - 0.65 * clear), 8.0, w);
 	}
 	if (heat > 0.0) {
-		float up = clamp((s.y - 40.0) / 320.0, 0.0, 1.0) * (0.86 + 0.14 * sin(time * 0.7 + w.x * 0.013));
-		c += heat_tone * heat * stepped(up * up * (1.0 - 0.5 * clear), 9.0, w);
+		float up = clamp((s.y - 90.0) / 270.0, 0.0, 1.0) * (0.86 + 0.14 * sin(time * 0.7 + w.x * 0.013));
+		c += heat_tone * heat * stepped(up * up * (1.0 - 0.75 * clear), 9.0, w);
 	}
 	COLOR = vec4(c * dim, a);
 }
