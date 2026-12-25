@@ -6,13 +6,20 @@ New things go under "Unreleased"; `scripts/release.py set X.Y.Z` turns that into
 
 ## Unreleased
 
-- **Deeds**: 80 things worth doing, from finishing the story to sitting still for two minutes, for new looks, dyes, titles and a little coin. Open them from the character menu; what your old save can show is yours at once.
-- **Friendly duels**: press Up next to a friend and ask. A ring, a countdown and up to three rounds; nobody loses or gains anything, and with even footing on neither gear nor levels count.
-- **Atmosphere**: mist, shafts of light and deep shade between the lamps, with a look of its own for every region. Settings, Graphics, Atmosphere: Off, Reduced or Full.
+- **Everyone needs this version to play together**: games and servers of 0.3.0 can't join it, nor it them. Update dedicated servers as well. Your characters and worlds stay.
 - **Playing together no longer hangs on one player's game**: foes, bosses, Trials and events run in the hosted world itself. Whoever leaves, freezes or crashes in the middle of a boss fight takes nothing with them, and nobody's fight waits for the host's window.
 - **Your blows land at once** when you play in a friend's world, too: a foe that has had enough goes down right then, not after a trip to the host and back.
 - If the connection breaks in the middle of a fight, the fight goes on alone from where it was.
 - **Developer tools** are off in every shared world. Whoever hosts can switch them on for themselves or for everyone, on the page to start hosting or in the hosting window; the world remembers it.
+
+## 0.3.0
+
+- **Everyone needs this version to play together**: games and servers of 0.2.0 and 0.3.0 can't join each other. Update dedicated servers as well. Your characters and worlds stay.
+- **Deeds**: 80 things worth doing, from finishing the story to sitting still for two minutes, for new looks, dyes, titles and a little coin. Open them from the character menu; what your old save can show is yours at once.
+- **Friendly duels**: press Up next to a friend and ask. A ring, a countdown and up to three rounds; nobody loses or gains anything, and with even footing on neither gear nor levels count.
+- **Atmosphere**: mist, shafts of light and deep shade between the lamps, with a look of its own for every region. Settings, Graphics, Atmosphere: Off, Reduced or Full.
+- **Answering a trade or a duel** takes a short hold of jump (yes) or dash (no), or a click, so nobody agrees by accident in the middle of a jump.
+- **Hosting**: a game open for more than two days can still be joined after the online server restarts, and nobody learns a host's IP address without the join code.
 
 ## 0.2.0
 

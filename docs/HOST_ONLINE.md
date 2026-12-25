@@ -280,8 +280,8 @@ joining, and whether macOS asks about the local network (the library looks for t
 
 ## The library
 
-Used at `rev = "c61c6a784b52e1d5a5f39a6f9d58db87bb4e3362"` (v0.1.5), the test server at the same. **Never 0.1.0**: there a guest that did not read the answer to its hello kept its
-place until hosting ended. Since 0.1.4 a tunnel no game ever uses ends after 5 minutes, and when the world is full, one unused for a minute makes room. Since 0.1.5 a host who is relay only hides the guests' addresses too; that needs an online server of 0.1.5 or later, so **update the online server before releasing a game with this**. Reviewed at 0.1.0, the differences since then read; sizes and builds were measured with 0.1.0. Look at a new version's changes before changing the revision, and at
+Used at `rev = "cd98af81960bb9aa5da7bc7264d9fe97253bd765"` (v0.2.0), the test server at the same. **Never 0.1.0**: there a guest that did not read the answer to its hello kept its
+place until hosting ended. Since 0.1.4 a tunnel no game ever uses ends after 5 minutes, and when the world is full, one unused for a minute makes room. Since 0.1.5 a host who is relay only hides the guests' addresses too; that needs an online server of 0.1.5 or later, so **update the online server before releasing a game with this**. Since 0.2.0 nobody gets a host's addresses without the code, and a host open for more than 48 hours is found again after the online server restarts; guests with an older library can't join such a host and are told to update. Reviewed at 0.1.0, the differences since then read; sizes and builds were measured with 0.1.0. Look at a new version's changes before changing the revision, and at
 `PROTOCOL_VERSION`: it is the version Lilypad compares.
 
 | | |

@@ -6,8 +6,8 @@ players do ([ARCHITECTURE.md](ARCHITECTURE.md)) and keeps the worlds in a folder
 its disk, so they go on when nobody is online ([WORLD_STORE.md](WORLD_STORE.md)). Players need its
 address; there are no accounts.
 
-**From 0.3.0 on the server runs the fights** (network protocol 31). Before, a player's game did. So everybody updates at
-once: the server and every player, or the game says which side has to ([below](#updating-to-030)).
+**The server runs the fights** (network protocol 31). Up to 0.3.0 a player's game did. So everybody updates at
+once: the server and every player, or the game says which side has to ([below](#updating-from-030-or-older)).
 
 | Setting | Flag | Environment | Default |
 | --- | --- | --- | --- |
@@ -107,10 +107,10 @@ worlds had keys doesn't start on a folder that has them.
 **When the disk is full** everybody plays on. Players are told that the world isn't saved at the
 moment, trades and chests wait, and the server writes everything as soon as there is room.
 
-### Updating to 0.3.0
+### Updating from 0.3.0 or older
 
 - The server and all players update together: older and newer games are refused, with a sentence that says who has to update.
-- Worlds of 0.2.0 load as they are: the fallen, wounds, a rare foe that is out, gates, goods. Make a copy of the folder first, as always.
+- Worlds of 0.2.0 and 0.3.0 load as they are: the fallen, wounds, a rare foe that is out, gates, goods. Make a copy of the folder first, as always.
 - Reckon with more load than before ([numbers](#what-it-costs)): a server that was at its limit needs more CPU, a small one won't notice.
 - Docker: build the image anew (`docker compose build --pull && docker compose up -d`). The build needs `godot/levels`, `godot/data` and
   `godot/assets` of the repository besides `crates/`: with a `.dockerignore` of your own, let them through.

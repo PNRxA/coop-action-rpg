@@ -481,7 +481,7 @@ dependencies = [
 
 [[package]]
 name = "coop-client"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "anyhow",
  "coop-protocol",
@@ -506,7 +506,7 @@ dependencies = [
 
 [[package]]
 name = "coop-protocol"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "ed25519-dalek",
  "getrandom 0.4.4",
@@ -521,7 +521,7 @@ dependencies = [
 
 [[package]]
 name = "coop-server"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "anyhow",
  "clap",
@@ -706,7 +706,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "c54e03a951783e8b327515db3f2a2fd0e3bed362a96b066f341ce66ed49b4ead"
 dependencies = [
  "data-encoding",
- "syn 2.0.119",
+ "syn 3.0.10",
 ]
 
 [[package]]
@@ -1913,9 +1913,10 @@ checksum = "8cccbe505377e09edd634cc071be482879f2a2c6e8503a71693da34dba924308"
 
 [[package]]
 name = "lilypad"
-version = "0.1.6"
-source = "git+https://github.com/PNRxA/lilypad?rev=be4ecf196f2b780535e3db9b5c4e51215dd209d3#be4ecf196f2b780535e3db9b5c4e51215dd209d3"
+version = "0.2.0"
+source = "git+https://github.com/PNRxA/lilypad?rev=cd98af81960bb9aa5da7bc7264d9fe97253bd765#cd98af81960bb9aa5da7bc7264d9fe97253bd765"
 dependencies = [
+ "blake3",
  "data-encoding",
  "iroh",
  "iroh-relay",
@@ -1932,8 +1933,8 @@ dependencies = [
 
 [[package]]
 name = "lilypad-server"
-version = "0.1.6"
-source = "git+https://github.com/PNRxA/lilypad?rev=be4ecf196f2b780535e3db9b5c4e51215dd209d3#be4ecf196f2b780535e3db9b5c4e51215dd209d3"
+version = "0.2.0"
+source = "git+https://github.com/PNRxA/lilypad?rev=cd98af81960bb9aa5da7bc7264d9fe97253bd765#cd98af81960bb9aa5da7bc7264d9fe97253bd765"
 dependencies = [
  "anyhow",
  "blake3",
@@ -2995,7 +2996,7 @@ dependencies = [
  "errno",
  "libc",
  "linux-raw-sys",
- "windows-sys 0.52.0",
+ "windows-sys 0.101.0",
 ]
 
 [[package]]
@@ -3087,7 +3088,7 @@ dependencies = [
  "security-framework",
  "security-framework-sys",
  "webpki-root-certs",
- "windows-sys 0.52.0",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]
@@ -3568,7 +3569,7 @@ dependencies = [
  "fastrand",
  "once_cell",
  "rustix",
- "windows-sys 0.52.0",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]
@@ -4245,7 +4246,7 @@ version = "0.1.11"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "c2a7b1c03c876122aa43f3020e6c3c3ee5c05081c9a00739faf7503aeba10d22"
 dependencies = [
- "windows-sys 0.52.0",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]
