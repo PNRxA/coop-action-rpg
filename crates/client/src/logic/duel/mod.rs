@@ -25,10 +25,10 @@ pub mod weights;
 
 /// A whole light.
 pub const FULL: u16 = 1000;
-/// Blows to land in a duel to hits.
-pub const HITS: u16 = 5;
-/// What one of them takes.
-pub const PER_HIT: u16 = FULL / HITS;
+/// Blows to land in a duel to hits: the flames one has.
+pub const HITS: u16 = 12;
+/// What one of them takes (rounded up: twelve put any light out).
+pub const PER_HIT: u16 = FULL.div_ceil(HITS);
 /// A round lasts this long at most.
 pub const ROUND_SECS: f32 = 90.0;
 /// The countdown, and the pause between two rounds.
@@ -50,7 +50,12 @@ pub fn shown(light: u16) -> u16 {
 
 /// Blows that are still left of a light in a duel to hits.
 pub fn hits_left(light: u16) -> u16 {
-    light.min(FULL).div_ceil(PER_HIT)
+    halves_left(light).div_ceil(2)
+}
+
+/// The same in halves: a hard blow can take one flame and a half.
+pub fn halves_left(light: u16) -> u16 {
+    (u32::from(light.min(FULL)) * u32::from(HITS) * 2).div_ceil(u32::from(FULL)) as u16
 }
 
 pub fn default_rules() -> DuelRules {
@@ -69,12 +74,12 @@ pub fn sane_rules(r: DuelRules) -> DuelRules {
     }
 }
 
-/// The rules in words, for the card and the feed: "first to 5 hits, best of 3, even footing".
+/// The rules in words, for the card and the feed: "first to 12 hits, best of 3, even footing".
 pub fn rules_text(r: DuelRules) -> String {
     format!(
         "{}, {}, {}",
         if r.hits {
-            "first to 5 hits"
+            "first to 12 hits"
         } else {
             "to the last light"
         },
@@ -621,8 +626,8 @@ impl How {
 /// Untouchable for this long after a blow. (A foe's leaves one alone for a second: too long for two
 /// who only have each other.)
 const SAFE_SECS: f32 = 0.5;
-/// The same where every blow is one of five: time to part and begin anew.
-const SAFE_HITS_SECS: f32 = 1.0;
+/// The same where blows are counted: time to part and begin anew, whoever is the quicker.
+const SAFE_HITS_SECS: f32 = 1.75;
 
 pub fn safe_secs(rules: DuelRules) -> f32 {
     if rules.hits {
@@ -679,10 +684,9 @@ pub fn cost(rules: DuelRules, kind: weights::Kind, weight: u16, ratio: f32, shel
         if kind.small() {
             // (Several bites make a hit.)
             w * weights::SMALL_TO_HIT
-        } else if shell {
-            f32::from(PER_HIT) * 0.5
         } else {
-            f32::from(PER_HIT)
+            let one = weight.clamp(PER_HIT, weights::HARDEST_HIT);
+            f32::from(one) * if shell { 0.5 } else { 1.0 }
         }
     } else {
         w * ratio.clamp(weights::RATIO_MIN, weights::RATIO_MAX)

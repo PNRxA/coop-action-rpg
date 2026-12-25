@@ -8,6 +8,7 @@ use super::watch::{Board, News};
 use super::weights::Kind;
 use super::*;
 use crate::logic::loot::Rng;
+use crate::logic::stats::WeaponClass;
 use coop_protocol::DuelMsg;
 
 const DT: f32 = 1.0 / 60.0;
@@ -446,7 +447,8 @@ fn the_victim_judges() {
 
     let hits = rules(true, 1);
     let health = rules(false, 1);
-    assert_eq!(cost(hits, Kind::Heavy, 140, 1.7, false), PER_HIT);
+    assert_eq!(cost(hits, Kind::Swing, 10, 1.7, false), PER_HIT);
+    assert_eq!(cost(hits, Kind::Heavy, 999, 1.7, false), 2 * PER_HIT);
     assert_eq!(cost(hits, Kind::Swing, 64, 1.0, true), PER_HIT / 2);
     assert!(cost(hits, Kind::Ground, 10, 1.0, false) < PER_HIT / 2);
     assert_eq!(cost(health, Kind::Swing, 64, 1.0, false), 64);
@@ -456,7 +458,26 @@ fn the_victim_judges() {
         (shown(1000), shown(1), shown(0), shown(995)),
         (100, 1, 0, 100)
     );
-    assert_eq!((hits_left(1000), hits_left(1), hits_left(0)), (5, 1, 0));
+    assert_eq!((hits_left(1000), hits_left(1), hits_left(0)), (12, 1, 0));
+    // Twelve light blows, eight middling ones or six hard ones put a light out.
+    for (class, n) in [
+        (WeaponClass::Spear, 12),
+        (WeaponClass::Axe, 8),
+        (WeaponClass::Hammer, 6),
+    ] {
+        let one = cost(
+            hits,
+            Kind::Swing,
+            weights::hit(Some(class), Kind::Swing),
+            1.0,
+            false,
+        );
+        for i in 1..=n {
+            let light = FULL.saturating_sub(one * i);
+            assert_eq!(halves_left(light), 24 - 24 / n * i, "{class:?} {i}");
+        }
+        assert!(one * (n - 1) < FULL);
+    }
 }
 
 #[test]

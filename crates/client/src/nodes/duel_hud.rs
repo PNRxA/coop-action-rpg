@@ -1,6 +1,6 @@
 //! The strip of a friendly duel at the top of the view: both lights, the rounds won, and a line that
 //! says what is going on. A light has a look of its own (pale lilac, notched like a candle clock),
-//! so that nobody takes it for health; in a duel to hits it is five flames.
+//! so that nobody takes it for health; in a duel to hits it is twelve flames.
 
 use godot::classes::VBoxContainer;
 use godot::classes::box_container::AlignmentMode;
@@ -11,7 +11,7 @@ use godot::global::HorizontalAlignment;
 use godot::prelude::*;
 
 use super::{display, theme};
-use crate::logic::duel::{FULL, HITS, hits_left};
+use crate::logic::duel::{FULL, HITS, halves_left};
 
 /// Of a light that is left, and the place of one that is gone.
 pub const COL_LIGHT: Color = Color::from_rgb(0.80, 0.76, 1.0);
@@ -65,22 +65,39 @@ impl IControl for DuelLight {
                 .done();
         };
         if hits {
-            // Five flames; what is gone keeps its dark wick, so the count reads without colour.
-            let left = hits_left(light);
+            // A row of flames; one half gone burns low, one that is out leaves its dark wick, so the
+            // count reads without colour.
+            let left = halves_left(light);
             let step = ((full_w - 2.0) / f32::from(HITS)).floor();
-            let first = (step - 6.0) / 2.0;
+            let w = step - 1.0;
+            // (Two, three or four px wide: the tip stands left, in the middle, or is two wide.)
+            let (dx, tip) = match w {
+                ..3.0 => (0.0, 1.0),
+                ..4.0 => (1.0, 1.0),
+                _ => (1.0, 2.0),
+            };
+            rect(
+                0.0,
+                0.0,
+                step * f32::from(HITS) + 1.0,
+                BAR.y,
+                theme::COL_PIT,
+            );
             for i in 0..HITS {
-                let x = first.floor() + f32::from(i) * step;
-                if i < left {
-                    rect(x, 1.0, 8.0, 8.0, theme::COL_PIT);
-                    rect(x + 3.0, 0.0, 2.0, 1.0, COL_LIGHT);
-                    rect(x + 2.0, 1.0, 4.0, 2.0, COL_LIGHT);
-                    rect(x + 1.0, 3.0, 6.0, 4.0, COL_LIGHT);
-                    rect(x + 2.0, 7.0, 4.0, 1.0, COL_LIGHT);
-                    rect(x + 3.0, 4.0, 2.0, 3.0, theme::COL_HOT);
+                let x = 1.0 + f32::from(i) * step;
+                if i * 2 < left {
+                    let y = if i * 2 + 1 < left { 0.0 } else { 4.0 };
+                    rect(x + dx, y, tip, 2.0, COL_LIGHT);
+                    rect(x, y + 2.0, w, 6.0 - y, COL_LIGHT);
+                    rect(
+                        x + 1.0,
+                        y.max(1.0) + 3.0,
+                        tip,
+                        4.0 - y / 2.0,
+                        theme::COL_HOT,
+                    );
                 } else {
-                    rect(x + 1.0, 4.0, 6.0, 4.0, theme::COL_PIT);
-                    rect(x + 3.0, 5.0, 2.0, 2.0, COL_SPENT);
+                    rect(x + dx, 6.0, tip, 2.0, COL_SPENT);
                 }
             }
             return;

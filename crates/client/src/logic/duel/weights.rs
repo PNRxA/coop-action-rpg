@@ -2,6 +2,7 @@
 //! blow. Damage, crits, skill trees and Defence have no say in it. The numbers come from playing all
 //! pairs of classes against each other (`sim.rs`; the table is in docs/DUELS.md).
 
+use super::PER_HIT;
 use crate::logic::stats::{CombatProfile, WeaponClass};
 
 /// The heaviest blow there is.
@@ -9,9 +10,11 @@ pub const MOST: u16 = 250;
 /// How far gear can shift a blow when it counts.
 pub const RATIO_MIN: f32 = 0.6;
 pub const RATIO_MAX: f32 = 1.7;
-/// What a small blow's weight takes of a light counted in hits: about three bites of burning ground
-/// make one.
-pub const SMALL_TO_HIT: f32 = 6.0;
+/// What a small blow's weight takes of a light counted in hits: six or seven bites of burning
+/// ground make one.
+pub const SMALL_TO_HIT: f32 = 1.5;
+/// What the hardest blow takes there: two flames.
+pub const HARDEST_HIT: u16 = 2 * PER_HIT;
 
 /// Kinds of blows (`DuelMsg::Blow::kind`). Append only.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -129,6 +132,40 @@ pub fn blow(class: Option<WeaponClass>, kind: Kind, share: f32) -> u16 {
     };
     let share = if share.is_finite() { share } else { 1.0 };
     ((f32::from(base) * share.clamp(0.4, 1.5)).round() as u16).clamp(1, MOST)
+}
+
+/// Half flames an ordinary blow takes in a duel to hits: a hit is worth more where hits are harder to
+/// land (`sim.rs`). A charged one, a full draw or an ability always takes two flames.
+pub const fn halves(class: Option<WeaponClass>) -> u16 {
+    match class {
+        Some(
+            WeaponClass::LongBlade
+            | WeaponClass::Spear
+            | WeaponClass::Staff
+            | WeaponClass::Scythe
+            | WeaponClass::Censer,
+        ) => 2,
+        Some(
+            WeaponClass::ShortBlade
+            | WeaponClass::Axe
+            | WeaponClass::Bow
+            | WeaponClass::Wisplamp
+            | WeaponClass::Spindle,
+        )
+        | None => 3,
+        Some(
+            WeaponClass::Hammer | WeaponClass::Dagger | WeaponClass::Arbalest | WeaponClass::Sling,
+        ) => 4,
+    }
+}
+
+/// The weight of a blow in a duel to hits (not of a small one: that keeps its own).
+pub fn hit(class: Option<WeaponClass>, kind: Kind) -> u16 {
+    let halves = match kind {
+        Kind::Heavy | Kind::FullShot | Kind::Burst | Kind::Ability => 4,
+        _ => halves(class),
+    };
+    (halves * super::FULL).div_ceil(2 * super::HITS)
 }
 
 /// How far a blow throws somebody back, 1 = as any hit in the game. (A quick shot hardly does: who is

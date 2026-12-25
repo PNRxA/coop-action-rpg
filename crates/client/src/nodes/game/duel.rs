@@ -989,6 +989,12 @@ impl Game {
         else {
             return;
         };
+        let hits = s.coop.duel.live.as_ref().is_some_and(|d| d.rules.hits);
+        let weight = if hits && !kind.small() {
+            weights::hit(self.weapon_class(), kind)
+        } else {
+            weight
+        };
         let ui = &mut s.coop.duel;
         ui.seq = ui.seq.wrapping_add(1);
         let seq = ui.seq;
@@ -1188,9 +1194,9 @@ impl Game {
                 if let Some(r) = s.remotes.get_mut(&who) {
                     r.bind_mut().flash(fb.flash_time);
                 }
-                // (In a duel to hits the pips tell: every blow is one.)
+                // (In a duel to hits: whole flames; the strip shows the halves.)
                 let n = if hits {
-                    i32::from(!small)
+                    i32::from(cost / duel::PER_HIT)
                 } else {
                     i32::from(cost.div_ceil(duel::FULL / 100))
                 };

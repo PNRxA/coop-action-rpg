@@ -84,7 +84,7 @@ fn frame() -> (Gd<Control>, Gd<PanelContainer>, Gd<VBoxContainer>) {
 /// What a row of the rules says now.
 fn rule(r: DuelRules, row: Row) -> (&'static str, &'static str) {
     match row {
-        Row::Goal if r.hits => ("Until", "5 hits"),
+        Row::Goal if r.hits => ("Until", "12 hits"),
         Row::Goal => ("Until", "the last light"),
         Row::Rounds if r.best_of >= 3 => ("Rounds", "best of 3"),
         Row::Rounds => ("Rounds", "one"),
@@ -94,7 +94,11 @@ fn rule(r: DuelRules, row: Row) -> (&'static str, &'static str) {
 }
 
 fn about(r: DuelRules) -> &'static str {
-    if r.even {
+    if r.even && r.hits {
+        "A hard blow counts up to two. Gear, levels, skills and assists don't count."
+    } else if r.hits {
+        "A hard blow counts up to two. Speed, reach and moves from gear count too."
+    } else if r.even {
         "Gear, levels, skills and assists don't count. Nobody loses or gains anything."
     } else {
         "Better gear counts, within reason. Nobody loses or gains anything."

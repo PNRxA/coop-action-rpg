@@ -71,6 +71,8 @@ struct Blow {
 
 struct Fighter {
     class: WeaponClass,
+    /// The duel is to hits.
+    hits: bool,
     p: CombatProfile,
     c: Controller,
     contacts: Contacts,
@@ -125,6 +127,7 @@ impl Fighter {
         let pos = V2::new(x, 0.0);
         Self {
             class,
+            hits: false,
             p,
             c,
             contacts: Contacts {
@@ -211,7 +214,11 @@ impl Fighter {
     fn strike(&mut self, kind: Kind, share: f32, from: f32) {
         let i = WeaponClass::ALL.iter().position(|c| *c == self.class);
         let k = FACTORS.with_borrow(|f| f[i.unwrap()]);
-        let weight = f32::from(weights::blow(Some(self.class), kind, share)) * k;
+        let weight = if self.hits && !kind.small() {
+            f32::from(weights::hit(Some(self.class), kind))
+        } else {
+            f32::from(weights::blow(Some(self.class), kind, share)) * k
+        };
         self.out.push(Blow {
             kind,
             weight: weight.round().max(1.0) as u16,
@@ -565,6 +572,7 @@ fn round(a: WeaponClass, b: WeaponClass, seed: u32, hits: bool) -> (f32, u16, u1
         Fighter::new(a, -64.0, seed * 2 + 1),
         Fighter::new(b, 64.0, seed.wrapping_mul(7919) + 3),
     );
+    (x.hits, y.hits) = (hits, hits);
     let mut t = 0.0;
     while t < super::ROUND_SECS && x.light > 0 && y.light > 0 {
         t += DT;
@@ -667,7 +675,7 @@ struct Row {
     reach: f32,
     secs: f32,
     won: f32,
-    /// The same in rounds to five hits, and how long those last.
+    /// The same in rounds to hits, and how long those last.
     hits: (f32, f32),
 }
 
@@ -721,19 +729,20 @@ fn play_all() -> (Vec<Row>, f32, f32, [u32; 3]) {
 fn all_classes_come_out_about_even() {
     let (rows, short, long, met) = play_all();
     println!(
-        "| Weapon | Blow | Charged | Light a second in reach | Round | Rounds won | To 5 hits: round | won |"
+        "| Weapon | Blow | Charged | Light a second in reach | Round | Rounds won | To 12 hits: a hit | round | won |"
     );
-    println!("| --- | --- | --- | --- | --- | --- | --- | --- |");
+    println!("| --- | --- | --- | --- | --- | --- | --- | --- | --- |");
     for r in &rows {
         let (l, h) = weights::table(r.class);
         println!(
-            "| {} | {:.1} | {:.1} | {:.1} | {:.0} s | {:.0} % | {:.0} s | {:.0} % |",
+            "| {} | {:.1} | {:.1} | {:.1} | {:.0} s | {:.0} % | {} | {:.0} s | {:.0} % |",
             r.class.name(),
             f32::from(l) / 10.0,
             f32::from(h) / 10.0,
             r.reach / 10.0,
             r.secs,
             r.won,
+            f32::from(weights::halves(Some(r.class))) / 2.0,
             r.hits.1,
             r.hits.0
         );
@@ -747,6 +756,12 @@ fn all_classes_come_out_about_even() {
             r.won
         );
         assert!((15.0..=60.0).contains(&r.secs), "{}", r.class.name());
+        let (won, secs) = r.hits;
+        assert!(
+            (20.0..=80.0).contains(&won) && (14.0..=60.0).contains(&secs),
+            "{} to hits: {won:.0} % {secs:.0} s",
+            r.class.name()
+        );
     }
     assert!(short >= 12.0 && long <= 75.0, "{short} {long}");
     assert!(met[1] > 0 && met[2] > 0, "{met:?}");
