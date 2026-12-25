@@ -32,6 +32,7 @@ required-features = ["lilypad-tests"]
 
 [dependencies]
 coop-protocol.workspace = true
+coop-sim.workspace = true
 tokio.workspace = true
 tokio-tungstenite.workspace = true
 futures-util.workspace = true

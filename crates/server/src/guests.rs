@@ -10,7 +10,9 @@ use std::time::Instant;
 use coop_protocol::{PlayerId, PublicId, RejectReason, ServerMsg};
 use tracing::info;
 
+use crate::hub::DoorKind;
 use crate::outbox::Outbox;
+use crate::zones::{Trip, Trips};
 
 /// Somebody who came in by an entrance for guests (`Entrance::guests`).
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -53,8 +55,20 @@ struct Inner {
     removed: HashSet<[u8; 32]>,
     /// The keys (hashes) of those who came last: also of who has left, or come back since.
     came: VecDeque<(PlayerId, [u8; 32])>,
-    dev: bool,
+    dev: DevTools,
 }
+
+/// Who may use the developer tools (docs/DEVTOOLS.md), all of them, in the worlds of a server.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum DevTools {
+    #[default]
+    Off,
+    /// Only whoever comes from the game the server runs in ([`Entrance::own`](crate::Entrance::own)).
+    HostOnly,
+    Everyone,
+}
+
+type OnDevTools = Arc<dyn Fn(&Control) + Send + Sync>;
 
 impl Inner {
     /// Tells who sits there why, and closes their connection.
@@ -82,11 +96,16 @@ impl Inner {
 /// The host's hand on a running server (`Serving::control`). Clones are the same one. Make a new
 /// one for every server.
 #[derive(Clone, Default)]
-pub struct Control(Arc<Mutex<Inner>>);
+pub struct Control {
+    inner: Arc<Mutex<Inner>>,
+    /// Tells the players when that changes.
+    on_dev: Arc<Mutex<Option<OnDevTools>>>,
+    trips: Arc<Trips>,
+}
 
 impl Control {
     fn with<R>(&self, f: impl FnOnce(&mut Inner) -> R) -> R {
-        f(&mut self.0.lock().unwrap_or_else(|e| e.into_inner()))
+        f(&mut self.inner.lock().unwrap_or_else(|e| e.into_inner()))
     }
 
     /// Who is in, in the order they came.
@@ -131,13 +150,48 @@ impl Control {
         self.with(|i| i.max = Some(n));
     }
 
-    /// Whether developer lines (`GameEvent::Dev`) of guests are passed on; at first they aren't.
-    pub fn allow_dev(&self, on: bool) {
-        self.with(|i| i.dev = on);
+    /// Who may use the developer tools: at first nobody. May change at any time; whom it concerns is told
+    /// at once.
+    pub fn set_dev_tools(&self, who: DevTools) {
+        if self.with(|i| std::mem::replace(&mut i.dev, who)) == who {
+            return;
+        }
+        info!(?who, "developer tools");
+        let tell = {
+            let hook = self.on_dev.lock().unwrap_or_else(|e| e.into_inner());
+            hook.clone()
+        };
+        if let Some(tell) = tell {
+            tell(self);
+        }
     }
 
-    pub(crate) fn dev_allowed(&self) -> bool {
+    pub fn dev_tools(&self) -> DevTools {
         self.with(|i| i.dev)
+    }
+
+    pub(crate) fn may_use_dev(&self, door: DoorKind) -> bool {
+        match self.dev_tools() {
+            DevTools::Off => false,
+            DevTools::HostOnly => door == DoorKind::Own,
+            DevTools::Everyone => true,
+        }
+    }
+
+    /// `tell` is called whenever [`Self::set_dev_tools`] changed something.
+    pub(crate) fn on_dev_tools(&self, tell: impl Fn(&Control) + Send + Sync + 'static) {
+        *self.on_dev.lock().unwrap_or_else(|e| e.into_inner()) = Some(Arc::new(tell));
+    }
+
+    /// For tests: breaks zone `zone` (of every world). Whoever runs the server does this, in its process; no
+    /// message leads here.
+    #[doc(hidden)]
+    pub fn trip_zone(&self, zone: &str, trip: Trip) {
+        self.trips.set(zone, trip);
+    }
+
+    pub(crate) fn trips(&self) -> Arc<Trips> {
+        self.trips.clone()
     }
 
     /// Why a guest with this key can't come in right now.

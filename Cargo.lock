@@ -526,6 +526,7 @@ dependencies = [
  "anyhow",
  "clap",
  "coop-protocol",
+ "coop-sim",
  "futures-util",
  "getrandom 0.4.4",
  "lilypad",

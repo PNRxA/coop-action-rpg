@@ -1,0 +1,965 @@
+//! The zones run in the server, end to end: a real server and real connections, players who come, fight,
+//! vanish and return, and zones that break. Every promise here is one about what the others notice.
+
+use std::collections::{BTreeMap, VecDeque};
+use std::path::{Path, PathBuf};
+use std::time::{Duration, Instant};
+
+use coop_protocol::*;
+use coop_server::store::{Config, Store};
+use coop_server::{
+    Content, Control, DevTools, Entrance, Hooks, Limits, Serving, Trip, serve_entrances,
+};
+use coop_sim::enemy_ai::enemy_def;
+use coop_sim::trials::{Act, RunId, TrialKind};
+use coop_sim::zone::{GateTrigger, ObjKind};
+use futures_util::{SinkExt, StreamExt};
+use tokio::net::{TcpListener, TcpStream};
+use tokio_tungstenite::{MaybeTlsStream, WebSocketStream, connect_async, tungstenite::Message};
+
+const ARENA: &str = "shardcrown_arena";
+const FIELD: &str = "rootwound";
+
+struct Dir(PathBuf);
+
+impl Dir {
+    fn new(tag: &str) -> Self {
+        let d = std::env::temp_dir().join(format!("coop-zones-{tag}-{}", std::process::id()));
+        std::fs::remove_dir_all(&d).ok();
+        Self(d)
+    }
+}
+
+impl Drop for Dir {
+    fn drop(&mut self) {
+        std::fs::remove_dir_all(&self.0).ok();
+    }
+}
+
+struct Server {
+    addr: String,
+    control: Control,
+    stop: tokio::sync::oneshot::Sender<()>,
+    task: tokio::task::JoinHandle<anyhow::Result<()>>,
+}
+
+impl Server {
+    async fn start(dir: Option<&Path>, flags: &str) -> Self {
+        let l = TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let addr = l.local_addr().unwrap().to_string();
+        let (stop, stopped) = tokio::sync::oneshot::channel::<()>();
+        let control = Control::default();
+        let serving = Serving {
+            entrances: vec![Entrance::by_address(l)],
+            // (Tests say more in a moment than anybody plays.)
+            limits: Limits {
+                events_per_sec: 0,
+                event_bytes_per_sec: 0,
+                ..Default::default()
+            },
+            store: dir.map(|d| Store::open(Config::new(d)).unwrap()),
+            control: control.clone(),
+            hooks: Hooks::parse(flags.split_whitespace().chain(["--elite-seed=0", "--bot"])),
+            ..Default::default()
+        };
+        let task = tokio::spawn(serve_entrances(serving, async {
+            stopped.await.ok();
+        }));
+        Self {
+            addr,
+            control,
+            stop,
+            task,
+        }
+    }
+
+    async fn stop(self) {
+        self.stop.send(()).ok();
+        self.task.await.unwrap().unwrap();
+    }
+}
+
+struct Player {
+    ws: WebSocketStream<MaybeTlsStream<TcpStream>>,
+    waiting: VecDeque<ServerMsg>,
+    id: PlayerId,
+    seq: u32,
+    /// The zone's foes as their screen has them, and how often it got news of them.
+    foes: BTreeMap<u32, EntityState>,
+    snapshots: usize,
+    /// What the zone and the others in it said.
+    heard: Vec<(PlayerId, GameEvent)>,
+}
+
+impl Player {
+    async fn join(s: &Server, name: &str) -> Self {
+        let (ws, _) = connect_async(format!("ws://{}", s.addr)).await.unwrap();
+        let mut p = Self {
+            ws,
+            waiting: VecDeque::new(),
+            id: PlayerId(0),
+            seq: 0,
+            foes: BTreeMap::new(),
+            snapshots: 0,
+            heard: Vec::new(),
+        };
+        p.send(ClientMsg::Hello {
+            version: PROTOCOL_VERSION,
+            name: name.into(),
+            world: "old".into(),
+            appearance: Appearance::default(),
+            who: Identity::default(),
+        })
+        .await;
+        match p.recv().await {
+            ServerMsg::Welcome(w) => p.id = w.your_id,
+            other => panic!("{other:?}"),
+        }
+        p
+    }
+
+    /// In `zone` as their first one, standing at `at`.
+    async fn at(s: &Server, name: &str, zone: &str, at: [f32; 2]) -> (Self, ZoneWelcome) {
+        let mut p = Self::join(s, name).await;
+        let z = p.enter(zone).await;
+        p.stands(at).await;
+        (p, z)
+    }
+
+    async fn send(&mut self, m: ClientMsg) {
+        let b = encode(&m).unwrap();
+        self.ws.send(Message::Binary(b.into())).await.unwrap();
+    }
+
+    async fn says(&mut self, ev: GameEvent) {
+        self.send(ClientMsg::Event(ev)).await;
+    }
+
+    async fn stands(&mut self, pos: [f32; 2]) {
+        let st = PlayerState {
+            pos,
+            facing: 1,
+            hp: 100,
+            max_hp: 100,
+            ..Default::default()
+        };
+        self.send(ClientMsg::State(st)).await;
+    }
+
+    /// The next message, written down.
+    async fn recv(&mut self) -> ServerMsg {
+        let m = loop {
+            if let Some(m) = self.waiting.pop_front() {
+                break m;
+            }
+            let f = tokio::time::timeout(Duration::from_secs(20), self.ws.next())
+                .await
+                .expect("nothing comes any more")
+                .expect("ended")
+                .unwrap();
+            if let Message::Binary(b) = f {
+                match decode(&b).unwrap() {
+                    ServerMsg::Bundle { frames } => {
+                        let all = frames.iter().map(|f| decode::<ServerMsg>(f).unwrap());
+                        self.waiting.extend(all);
+                    }
+                    m => break m,
+                }
+            }
+        };
+        match &m {
+            ServerMsg::EntityStates { from, states } => {
+                assert_eq!(*from, PlayerId::ZONE);
+                self.snapshots += 1;
+                self.foes.extend(states.iter().map(|e| (e.id.0, *e)));
+            }
+            ServerMsg::Event { from, event } => self.heard.push((*from, event.clone())),
+            ServerMsg::ZoneWelcome(z) => {
+                assert_eq!(z.authority, PlayerId::ZONE);
+                self.foes = z.entities.iter().map(|e| (e.id.0, *e)).collect();
+                self.heard.clear();
+            }
+            _ => {}
+        }
+        m
+    }
+
+    async fn enter(&mut self, zone: &str) -> ZoneWelcome {
+        self.send(ClientMsg::SetZone {
+            zone: zone.into(),
+            visitor: Visitor::default(),
+        })
+        .await;
+        loop {
+            match self.recv().await {
+                ServerMsg::ZoneWelcome(z) => {
+                    assert_eq!(z.zone, zone);
+                    return z;
+                }
+                _ => continue,
+            }
+        }
+    }
+
+    /// Plays until `done`, `secs` at most.
+    async fn until(&mut self, what: &str, secs: f32, done: impl Fn(&Self) -> bool) {
+        let end = Instant::now() + Duration::from_secs_f32(secs);
+        while !done(self) {
+            assert!(Instant::now() < end, "never came: {what}");
+            tokio::time::timeout(Duration::from_millis(50), self.recv())
+                .await
+                .ok();
+        }
+    }
+
+    async fn plays(&mut self, secs: f32) {
+        let end = Instant::now() + Duration::from_secs_f32(secs);
+        while let Some(left) = end.checked_duration_since(Instant::now()) {
+            tokio::time::timeout(left, self.recv()).await.ok();
+        }
+    }
+
+    fn blow(&self, entity: u32, damage: i32) -> GameEvent {
+        GameEvent::Hit(Hit {
+            seq: self.seq,
+            entity: EntityId(entity),
+            damage,
+            crit: false,
+            knockback: [0.0; 2],
+            hold_ms: 0,
+            shooter: None,
+            status: None,
+            limn: None,
+            strikes: false,
+        })
+    }
+
+    async fn hit(&mut self, entity: u32, damage: i32) -> u32 {
+        self.seq += 1;
+        let ev = self.blow(entity, damage);
+        self.says(ev).await;
+        self.seq
+    }
+
+    /// Strikes foe `id` down, whatever it has up against blows.
+    async fn kills(&mut self, id: u32) {
+        for _ in 0..200 {
+            self.hit(id, 1_000_000).await;
+            self.plays(0.05).await;
+            if self.deaths(id) > 0 {
+                return;
+            }
+        }
+        panic!("e={id} doesn't fall");
+    }
+
+    fn deaths(&self, id: u32) -> usize {
+        let of =
+            |e: &GameEvent| matches!(e, GameEvent::EntityDied { entity, .. } if entity.0 == id);
+        self.heard.iter().filter(|(_, e)| of(e)).count()
+    }
+
+    /// The answers to blow `seq` of `by`: how much life was left.
+    fn answers(&self, by: PlayerId, seq: u32) -> Vec<i32> {
+        let of = |(_, e): &(PlayerId, GameEvent)| match e {
+            GameEvent::HitResolved {
+                attacker,
+                seq: s,
+                hp,
+                ..
+            } => (*attacker == by && *s == seq).then_some(*hp),
+            _ => None,
+        };
+        self.heard.iter().filter_map(of).collect()
+    }
+
+    /// Share of its life foe `id` has left.
+    fn share(&self, id: u32) -> f32 {
+        let e = &self.foes[&id];
+        e.hp as f32 / e.max_hp as f32
+    }
+
+    /// Of `n` and more people talking at once: everybody's line is read.
+    async fn all_play(all: &mut [Self], secs: f32) {
+        futures_util::future::join_all(all.iter_mut().map(|p| p.plays(secs))).await;
+    }
+}
+
+/// The boss of the arena, its gate, and a place beside it.
+fn boss() -> (u32, String, [f32; 2]) {
+    let z = Content::built_in().zone(ARENA).unwrap();
+    let foes = z.enemy_spawners();
+    let is = |k: &str| coop_sim::enemy_ai::kind_id(k).is_some_and(|k| enemy_def(k).is_boss());
+    let n = foes.iter().position(|(s, _)| is(&s.kind)).unwrap();
+    let gate = z.objects.iter();
+    let gate = gate.filter(|o| matches!(o.kind, ObjKind::Gate(GateTrigger::Boss)));
+    let at = foes[n].1;
+    let id = gate.map(|o| o.id.clone()).next().unwrap();
+    (n as u32, id, [at.x + 60.0, at.y])
+}
+
+/// Whoever leaves a boss fight, by the door or by a cut line, whoever was there first: for the others the same
+/// boss fights on without a gap, a jump or a healed wound, and dies once.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_fight_goes_on_whoever_quits_or_vanishes() {
+    let (id, _, at) = boss();
+    for (who, vanishes) in [(0, true), (0, false), (1, true)] {
+        let s = Server::start(None, "").await;
+        let mut all = Vec::new();
+        for name in ["A", "B", "C"] {
+            all.push(Player::at(&s, name, ARENA, at).await.0);
+        }
+        for p in &mut all {
+            p.hit(id, 900).await;
+        }
+        Player::all_play(&mut all, 2.0).await;
+        assert!(all[2].foes[&id].ai.phase > 0, "it fights");
+        let mut gone = all.remove(who);
+        if vanishes {
+            drop(gone);
+        } else {
+            gone.send(ClientMsg::Leave).await;
+        }
+        let last = &mut all[1];
+        let (mut was, mut share) = (last.foes[&id], last.share(id));
+        let (mut pause, mut at_once) = (Duration::ZERO, Instant::now());
+        let end = Instant::now() + Duration::from_secs(3);
+        let mut left = false;
+        while Instant::now() < end {
+            match last.recv().await {
+                ServerMsg::PlayerLeft { .. } => left = true,
+                ServerMsg::EntityStates { states, .. } if states.iter().any(|e| e.id.0 == id) => {
+                    pause = pause.max(at_once.elapsed());
+                    at_once = Instant::now();
+                    let now = last.foes[&id];
+                    let moved = (now.pos[0] - was.pos[0]).hypot(now.pos[1] - was.pos[1]);
+                    assert!(moved < 120.0, "it jumped {moved} px: {was:?} {now:?}");
+                    assert!(last.share(id) <= share + 0.001, "it healed");
+                    assert!(now.ai.phase >= was.ai.phase, "the fight began again");
+                    (was, share) = (now, last.share(id));
+                }
+                _ => {}
+            }
+        }
+        assert!(left && pause < Duration::from_millis(700), "{pause:?}");
+        // One death for one kill, for everybody who is there.
+        all[0].kills(id).await;
+        Player::all_play(&mut all, 0.5).await;
+        for p in &all {
+            assert_eq!(p.deaths(id), 1);
+        }
+        s.stop().await;
+    }
+}
+
+/// Everybody goes in the middle of it: wounds, the dead and what was opened are as they were left, also for
+/// somebody else, and after a restart of the server.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_zone_everybody_left_is_as_they_left_it() {
+    let dir = Dir::new("left");
+    let s = Server::start(Some(&dir.0), "").await;
+    let (mut a, first) = Player::at(&s, "A", FIELD, [104.0, 368.0]).await;
+    let (mut b, _) = Player::at(&s, "B", FIELD, [104.0, 368.0]).await;
+    let lever = GameEvent::PropChanged {
+        id: "rootwound/lever9".into(),
+        state: 1,
+    };
+    a.says(lever).await;
+    b.kills(1).await;
+    let seq = b.hit(4, 20).await;
+    let by = b.id;
+    a.until("the answer", 5.0, |a| !a.answers(by, seq).is_empty())
+        .await;
+    // The last blow, and out in the same breath: it counts.
+    let share = a.share(4);
+    a.hit(4, 100).await;
+    drop(b);
+    a.enter("hub").await;
+    let check = |z: &ZoneWelcome| {
+        let of = |id: u32| z.entities.iter().find(|e| e.id.0 == id).unwrap();
+        assert!(of(1).hp <= 0, "the dead stay dead");
+        let now = of(4).hp as f32 / of(4).max_hp as f32;
+        assert!(now < share - 0.05, "{now} of {share}");
+        assert_eq!(z.seed, first.seed);
+        assert!(z.props.contains(&("rootwound/lever9".into(), 1)));
+        now
+    };
+    let was = check(&a.enter(FIELD).await);
+    a.stands([104.0, 368.0]).await;
+    a.plays(1.5).await;
+    // In the middle of the next fight the server stops.
+    a.hit(3, 30).await;
+    a.plays(0.3).await;
+    let wounded = a.share(3);
+    assert!(wounded < 1.0);
+    s.stop().await;
+    let s = Server::start(Some(&dir.0), "").await;
+    let (c, z) = Player::at(&s, "C", FIELD, [104.0, 368.0]).await;
+    assert!((check(&z) - was).abs() < 0.02);
+    assert!((c.share(3) - wounded).abs() < 0.02);
+    // A rest with nobody there: all of them again, the lever as it was.
+    let (mut a, _) = Player::at(&s, "A", "hub", [0.0; 2]).await;
+    drop(c);
+    tokio::time::sleep(Duration::from_millis(300)).await;
+    a.says(GameEvent::WorldRested).await;
+    let z = a.enter(FIELD).await;
+    assert!(z.seed != first.seed && z.props.contains(&("rootwound/lever9".into(), 1)));
+    let up = |z: &ZoneWelcome| z.entities.iter().filter(|e| e.id.0 < 7 && e.hp > 0).count();
+    assert_eq!(up(&z), 7);
+    s.stop().await;
+}
+
+/// Somebody rests while others are in the zone: what fell there comes back as long as nobody sees it, and it
+/// comes back only once.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_rest_elsewhere_reaches_a_zone_that_runs() {
+    let s = Server::start(None, "").await;
+    let (mut a, _) = Player::at(&s, "A", FIELD, [500.0, 368.0]).await;
+    let (mut b, _) = Player::at(&s, "B", "hub", [0.0; 2]).await;
+    a.kills(6).await;
+    a.until("its body", 3.0, |a| a.foes[&6].hp <= 0).await;
+    a.stands([104.0, 368.0]).await;
+    a.plays(1.5).await;
+    assert!(a.foes[&6].hp <= 0);
+    b.says(GameEvent::WorldRested).await;
+    // (Far out of their range: they are told once, all the same.)
+    a.until("its return", 5.0, |a| a.foes[&6].hp > 0).await;
+    s.stop().await;
+}
+
+/// A late joiner has all of the fight in their welcome, and what they aren't told there they hear after it.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_welcome_has_everything_for_the_first_frame() {
+    let (id, gate, at) = boss();
+    let s = Server::start(None, "").await;
+    let (mut a, z) = Player::at(&s, "A", ARENA, at).await;
+    assert_eq!((z.scale, z.shots.len(), z.stale), (1, 0, false));
+    assert!(z.trial.is_none() && z.event.is_none() && z.memos.is_empty());
+    assert_eq!(z.entities.iter().filter(|e| e.hp > 0).count(), 1);
+    let (mut b, z) = Player::at(&s, "B", ARENA, at).await;
+    assert_eq!((z.scale, z.players.len()), (2, 1));
+    a.hit(id, 1000).await;
+    let before = z.props.contains(&(gate.clone(), 2));
+    let shut = |p: &Player| {
+        before
+            || p.heard
+                .iter()
+                .any(|(_, e)| matches!(e, GameEvent::PropChanged { id, state: 2 } if *id == gate))
+    };
+    b.until("the gate shuts", 10.0, shut).await;
+    // (A boss at one's feet only strikes; from a distance it throws.)
+    for p in [&mut a, &mut b] {
+        p.stands([at[0] + 200.0, at[1]]).await;
+    }
+    let mut attacks = 0;
+    let mut shots = 0;
+    for n in 0..40 {
+        let fired = |p: &Player| {
+            let is =
+                |(_, e): &(PlayerId, GameEvent)| matches!(e, GameEvent::ProjectileFired { .. });
+            p.heard.iter().any(is)
+        };
+        b.heard.clear();
+        b.until("a shot", 30.0, fired).await;
+        let known: Vec<u32> = seqs(&b);
+        let mut c = Player::join(&s, &format!("C{n}")).await;
+        let z = c.enter(ARENA).await;
+        assert!(z.props.contains(&(gate.clone(), 2)));
+        assert_eq!(z.scale, 3);
+        let foe = z.entities.iter().find(|e| e.id.0 == id).unwrap();
+        assert!(foe.ai.phase > 0 && foe.hp < foe.max_hp && foe.aggro);
+        attacks += usize::from(foe.ai.t > 0.0 && foe.ai.mode > 1);
+        shots += z.shots.len();
+        for shot in &z.shots {
+            assert!(shot.age >= 0.0 && shot.age < 10.0);
+        }
+        // Every shot fired is in the welcome or comes after it, and not twice.
+        c.plays(0.3).await;
+        b.plays(0.1).await;
+        let later = seqs(&c);
+        let there: Vec<u32> = z.shots.iter().map(|s| s.seq).collect();
+        assert!(
+            later.iter().all(|s| !there.contains(s)),
+            "{there:?} {later:?}"
+        );
+        let newest = there.iter().chain(&known).max().copied().unwrap_or(0);
+        for s in seqs(&b).into_iter().filter(|s| *s > newest) {
+            let last = later.iter().max().copied().unwrap_or(0);
+            assert!(s > last || later.contains(&s), "shot {s} was never said");
+        }
+        drop(c);
+        b.until("they are gone", 5.0, |b| {
+            let scaled = b.heard.iter().rev().find_map(|(_, e)| match e {
+                GameEvent::EnemyScale { players } => Some(*players),
+                _ => None,
+            });
+            scaled == Some(2)
+        })
+        .await;
+        if attacks > 0 && shots > 0 && n >= 2 {
+            s.stop().await;
+            return;
+        }
+    }
+    panic!("{attacks} attacks, {shots} shots seen in forty welcomes");
+}
+
+fn seqs(p: &Player) -> Vec<u32> {
+    let of = |(_, e): &(PlayerId, GameEvent)| match e {
+        GameEvent::ProjectileFired { seq, .. } => Some(*seq),
+        _ => None,
+    };
+    p.heard.iter().filter_map(of).collect()
+}
+
+/// The same for a trial that has begun and an event under way. The rest of the world hears of the trial, in
+/// the name of somebody in it.
+#[tokio::test(flavor = "multi_thread")]
+async fn trials_and_events_are_in_the_welcome() {
+    let s = Server::start(None, "--world-event=hunt@rootwound:3000:2990").await;
+    let zone = RunId::new(TrialKind::ALL[0], 7, 20, 0).zone_id();
+    let mut far = Player::join(&s, "Far").await;
+    far.enter("hub").await;
+    let (mut a, z) = Player::at(&s, "A", &zone, [100.0, 100.0]).await;
+    assert_eq!(z.trial.as_ref().map(|t| t.phase), Some(0));
+    let ring = GameEvent::TrialAct {
+        act: Act::Begin.num(),
+        arg: 0,
+        pos: [100.0, 100.0],
+    };
+    a.says(ring.clone()).await;
+    a.until("the bell", 5.0, |a| {
+        let is =
+            |(_, e): &(PlayerId, GameEvent)| matches!(e, GameEvent::TrialState(t) if t.phase == 1);
+        a.heard.iter().any(is)
+    })
+    .await;
+    let (b, z) = Player::at(&s, "B", &zone, [100.0, 100.0]).await;
+    assert_eq!(z.trial.map(|t| t.phase), Some(1));
+    // (What they ask of the zone is nobody else's to hear.)
+    assert!(b.heard.iter().all(|(_, e)| *e != ring));
+    let by = a.id;
+    far.until("the notice", 5.0, |f| {
+        let is = |(from, e): &(PlayerId, GameEvent)| {
+            *from == by
+                && matches!(e, GameEvent::TrialNotice { zone: z, phase: 1, .. } if *z == zone)
+        };
+        f.heard.iter().any(is)
+    })
+    .await;
+    let (mut a, _) = Player::at(&s, "E", FIELD, [104.0, 368.0]).await;
+    let runs = |a: &Player| {
+        let is = |(_, e): &(PlayerId, GameEvent)| matches!(e, GameEvent::WorldEventState { .. });
+        a.heard.iter().any(is)
+    };
+    a.until("the event", 15.0, runs).await;
+    let (_, z) = Player::at(&s, "F", FIELD, [104.0, 368.0]).await;
+    assert!(z.event.is_some_and(|e| !e.done && e.goal > 0));
+    s.stop().await;
+}
+
+/// Eight in one zone and eight in another, all of them fighting: everybody's blow counts once and everybody
+/// there hears of it; the other zone's fight is none of theirs.
+#[tokio::test(flavor = "multi_thread")]
+async fn two_full_zones_fight_at_once() {
+    let (id, _, at) = boss();
+    let s = Server::start(None, "").await;
+    let (mut one, mut two) = (Vec::new(), Vec::new());
+    for n in 0..8 {
+        one.push(Player::at(&s, &format!("A{n}"), ARENA, at).await.0);
+        two.push(
+            Player::at(&s, &format!("B{n}"), FIELD, [104.0, 368.0])
+                .await
+                .0,
+        );
+    }
+    for _ in 0..20 {
+        for p in &mut one {
+            p.hit(id, 7).await;
+        }
+        for p in &mut two {
+            p.hit(4, 1).await;
+        }
+        let (a, b) = (
+            Player::all_play(&mut one, 0.05),
+            Player::all_play(&mut two, 0.05),
+        );
+        tokio::join!(a, b);
+    }
+    let (a, b) = (
+        Player::all_play(&mut one, 0.5),
+        Player::all_play(&mut two, 0.5),
+    );
+    tokio::join!(a, b);
+    for all in [&one, &two] {
+        let ids: Vec<PlayerId> = all.iter().map(|p| p.id).collect();
+        for p in all {
+            for by in &ids {
+                for seq in 1..=20 {
+                    assert_eq!(p.answers(*by, seq).len(), 1, "{by:?} {seq}");
+                }
+            }
+            let of = |(_, e): &(PlayerId, GameEvent)| match e {
+                GameEvent::HitResolved { attacker, .. } => ids.contains(attacker),
+                _ => true,
+            };
+            assert!(p.heard.iter().all(of));
+        }
+    }
+    s.stop().await;
+}
+
+/// A blow sent twice (a line that hiccups) counts once, and everybody hears one answer.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_blow_counts_once() {
+    let s = Server::start(None, "").await;
+    let (mut a, _) = Player::at(&s, "A", FIELD, [104.0, 368.0]).await;
+    let (mut b, _) = Player::at(&s, "B", FIELD, [104.0, 368.0]).await;
+    let full = b.foes[&4].hp;
+    let seq = a.hit(4, 10).await;
+    let again = a.blow(4, 10);
+    for _ in 0..5 {
+        a.says(again.clone()).await;
+        a.plays(0.05).await;
+    }
+    b.plays(0.5).await;
+    let by = a.id;
+    for p in [&a, &b] {
+        assert_eq!(p.answers(by, seq).len(), 1);
+    }
+    assert_eq!(b.answers(by, seq)[0], b.foes[&4].hp);
+    assert!(b.foes[&4].hp > full - 40);
+    // What only the zone may say, said by a player, reaches nobody.
+    let died = GameEvent::EntityDied {
+        entity: EntityId(4),
+        pos: [0.0; 2],
+        xp: 1000,
+        seed: 1,
+        kind: 4,
+    };
+    a.says(died).await;
+    a.says(GameEvent::Ping {
+        pos: [0.0; 2],
+        kind: 1,
+    })
+    .await;
+    b.until("the ping", 5.0, |b| {
+        b.heard
+            .iter()
+            .any(|(_, e)| matches!(e, GameEvent::Ping { .. }))
+    })
+    .await;
+    assert_eq!(b.deaths(4), 0);
+    s.stop().await;
+}
+
+/// Somebody sends blows without end: another one's are answered as fast as ever, and nobody has to go.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_flood_of_blows_delays_nobody_elses() {
+    let s = Server::start(None, "").await;
+    let (mut evil, _) = Player::at(&s, "Evil", FIELD, [104.0, 368.0]).await;
+    let (mut a, _) = Player::at(&s, "A", FIELD, [104.0, 368.0]).await;
+    let stop = Instant::now() + Duration::from_secs(4);
+    let flood = tokio::spawn(async move {
+        let mut n = 0;
+        while Instant::now() < stop {
+            evil.hit(4, 0).await;
+            n += 1;
+        }
+        (evil, n)
+    });
+    a.plays(0.5).await;
+    let by = a.id;
+    let mut worst = Duration::ZERO;
+    for _ in 0..20 {
+        let t = Instant::now();
+        let seq = a.hit(6, 1).await;
+        a.until("the answer", 5.0, |a| !a.answers(by, seq).is_empty())
+            .await;
+        worst = worst.max(t.elapsed());
+        a.plays(0.1).await;
+    }
+    let (evil, n) = flood.await.unwrap();
+    println!("{n} blows, worst answer {worst:?}");
+    assert!(
+        n > 5000 && worst < Duration::from_millis(500),
+        "{n} {worst:?}"
+    );
+    a.send(ClientMsg::AskWorld).await;
+    loop {
+        match a.recv().await {
+            ServerMsg::PlayerLeft { .. } => panic!("somebody had to go"),
+            ServerMsg::WorldPage(_) => break,
+            _ => {}
+        }
+    }
+    drop(evil);
+    s.stop().await;
+}
+
+/// A zone that panics is made again where it was; the others in the server notice nothing. Again and again, and
+/// its foes start over; and if even that fails, players are still passed on to each other there.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_zone_that_panics_falls_alone() {
+    let (id, gate, at) = boss();
+    let s = Server::start(None, "").await;
+    let (mut a, _) = Player::at(&s, "A", ARENA, at).await;
+    let (mut b, _) = Player::at(&s, "B", ARENA, at).await;
+    let (mut c, _) = Player::at(&s, "C", FIELD, [104.0, 368.0]).await;
+    a.hit(id, 5000).await;
+    a.plays(1.5).await;
+    let share = a.share(id);
+    assert!(share < 1.0 && a.foes[&id].ai.phase > 0);
+    // Once.
+    s.control.trip_zone(ARENA, Trip::Panic(1));
+    b.plays(1.0).await;
+    let now = b.foes[&id];
+    assert!(
+        now.ai.phase > 0 && (b.share(id) - share).abs() < 0.01,
+        "{now:?}"
+    );
+    let (by, seq) = (b.id, b.hit(id, 100).await);
+    a.until("an answer", 5.0, |a| !a.answers(by, seq).is_empty())
+        .await;
+    let (d, z) = Player::at(&s, "D", ARENA, at).await;
+    assert!(z.players.len() == 2 && z.props.contains(&(gate.clone(), 2)));
+    drop(d);
+    // Four times in a row: whole and at home, and the gate is open for whoever was locked in.
+    c.snapshots = 0;
+    s.control.trip_zone(ARENA, Trip::Panic(3));
+    b.heard.clear();
+    b.until("a new beginning", 5.0, |b| b.share(id) > 0.999)
+        .await;
+    let open = |(from, e): &(PlayerId, GameEvent)| {
+        *from == PlayerId::ZONE
+            && matches!(e, GameEvent::PropChanged { id, state: 1 } if *id == gate)
+    };
+    assert!(b.heard.iter().any(open));
+    let (by, seq) = (b.id, b.hit(id, 100).await);
+    a.until("an answer", 5.0, |a| !a.answers(by, seq).is_empty())
+        .await;
+    // Not even so.
+    s.control.trip_zone(ARENA, Trip::Panic(5));
+    b.plays(0.5).await;
+    let ping = GameEvent::Ping {
+        pos: [0.0; 2],
+        kind: 2,
+    };
+    a.says(ping.clone()).await;
+    b.until("the ping", 5.0, |b| b.heard.iter().any(|(_, e)| *e == ping))
+        .await;
+    let (e, z) = Player::at(&s, "E", ARENA, at).await;
+    assert_eq!(z.players.len(), 2);
+    // The zone next door ran all the while.
+    c.plays(0.5).await;
+    let seq = c.hit(4, 5).await;
+    let by = c.id;
+    c.until("an answer", 5.0, |c| !c.answers(by, seq).is_empty())
+        .await;
+    assert!(c.snapshots > 15, "{}", c.snapshots);
+    // When all have left and somebody comes back, it runs again.
+    drop((a, b, e));
+    s.control.trip_zone(ARENA, Trip::Panic(0));
+    tokio::time::sleep(Duration::from_millis(300)).await;
+    c.enter(ARENA).await;
+    c.stands(at).await;
+    let seq = c.hit(id, 5).await;
+    c.until("an answer", 5.0, |c| !c.answers(by, seq).is_empty())
+        .await;
+    s.stop().await;
+}
+
+/// A zone that hangs, or takes ten times as long as it may, holds one thread: the others go on, people come and
+/// go, and what hung begins anew.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_zone_that_hangs_holds_nobody_else() {
+    let (id, _, at) = boss();
+    let s = Server::start(None, "").await;
+    let (mut a, _) = Player::at(&s, "A", ARENA, at).await;
+    let (mut c, _) = Player::at(&s, "C", FIELD, [104.0, 368.0]).await;
+    a.hit(id, 5000).await;
+    a.plays(0.5).await;
+    s.control
+        .trip_zone(ARENA, Trip::Hang(Duration::from_secs(12)));
+    c.plays(0.3).await;
+    let by = c.id;
+    let answered = async |c: &mut Player| {
+        let mut worst = Duration::ZERO;
+        for _ in 0..10 {
+            let t = Instant::now();
+            let seq = c.hit(4, 1).await;
+            c.until("the answer", 5.0, |c| !c.answers(by, seq).is_empty())
+                .await;
+            worst = worst.max(t.elapsed());
+        }
+        worst
+    };
+    let worst = answered(&mut c).await;
+    assert!(worst < Duration::from_millis(300), "{worst:?}");
+    // Somebody walks into the zone that hangs: they get in when it runs again, on another thread.
+    let t = Instant::now();
+    let (mut b, z) = Player::at(&s, "B", ARENA, at).await;
+    assert!(t.elapsed() < Duration::from_secs(8), "{:?}", t.elapsed());
+    assert_eq!(z.players.len(), 1);
+    let (by_b, seq) = (b.id, b.hit(id, 100).await);
+    a.until("an answer", 5.0, |a| !a.answers(by_b, seq).is_empty())
+        .await;
+    // A slow one loses time; whoever is next door doesn't.
+    s.control
+        .trip_zone(ARENA, Trip::Slow(Duration::from_millis(150)));
+    b.plays(0.5).await;
+    let worst = answered(&mut c).await;
+    assert!(worst < Duration::from_millis(300), "{worst:?}");
+    let seq = b.hit(id, 100).await;
+    a.until("a late answer", 5.0, |a| !a.answers(by_b, seq).is_empty())
+        .await;
+    let t = Instant::now();
+    s.stop().await;
+    assert!(t.elapsed() < Duration::from_secs(3), "{:?}", t.elapsed());
+}
+
+/// Two who walk through every zone there is get the right welcome each time, however fast they go.
+#[tokio::test(flavor = "multi_thread")]
+async fn players_run_through_many_zones() {
+    let s = Server::start(None, "").await;
+    let mut a = Player::join(&s, "A").await;
+    let mut b = Player::join(&s, "B").await;
+    // Through every level, a dive's rooms and names somebody made up: each welcome is the right one.
+    let mut zones: Vec<String> = LEVELS.iter().map(|z| (*z).to_owned()).collect();
+    zones.extend((0..5).map(|n| coop_sim::sounding::RoomId::first(n, 1).zone_id()));
+    zones.extend(["lodge-1".to_owned(), "nowhere".to_owned()]);
+    for zone in &zones {
+        let (x, y) = tokio::join!(a.enter(zone), b.enter(zone));
+        assert!(!x.players.is_empty() || !y.players.is_empty(), "{zone}");
+        let foes = coop_server::Content::built_in().zone(zone);
+        let foes = foes.map_or(0, |z| z.enemy_spawners().len());
+        assert!(x.entities.len() >= foes, "{zone}");
+    }
+    // In and out faster than anything is built: the last word counts.
+    for n in 0..60 {
+        a.send(ClientMsg::SetZone {
+            zone: LEVELS[n % LEVELS.len()].into(),
+            visitor: Visitor::default(),
+        })
+        .await;
+    }
+    a.send(ClientMsg::SetZone {
+        zone: FIELD.into(),
+        visitor: Visitor::default(),
+    })
+    .await;
+    loop {
+        if let ServerMsg::ZoneWelcome(z) = a.recv().await
+            && z.zone == FIELD
+        {
+            break;
+        }
+    }
+    // (Nobody waits for them.)
+    let t = Instant::now();
+    b.enter(ARENA).await;
+    assert!(t.elapsed() < Duration::from_secs(1), "{:?}", t.elapsed());
+    s.stop().await;
+}
+
+/// On a server that is nobody's game: nobody may use the developer tools unless it was started so.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_dedicated_server_refuses_developer_commands() {
+    let s = Server::start(None, "").await;
+    let (mut a, _) = Player::at(&s, "A", FIELD, [104.0, 368.0]).await;
+    let told = |a: &Player| {
+        let of = |(from, e): &(PlayerId, GameEvent)| match e {
+            GameEvent::Dev { line } if *from == PlayerId::ZONE => Some(line.clone()),
+            _ => None,
+        };
+        a.heard.iter().rev().find_map(of)
+    };
+    let kill = GameEvent::Dev {
+        line: "kill".into(),
+    };
+    // Alone in the zone, and in the world: all the same.
+    a.says(kill.clone()).await;
+    a.until("a refusal", 5.0, |a| told(a).is_some()).await;
+    assert!(told(&a).unwrap().contains("off in this world"));
+    a.plays(0.3).await;
+    assert!(a.foes.values().any(|e| e.id.0 < 7 && e.hp > 0));
+    s.control.set_dev_tools(DevTools::HostOnly);
+    a.says(kill.clone()).await;
+    a.plays(0.3).await;
+    assert!(told(&a).unwrap().contains("off in this world"));
+    s.control.set_dev_tools(DevTools::Everyone);
+    a.says(kill).await;
+    a.until("a massacre", 5.0, |a| {
+        told(a).is_some_and(|l| l.ends_with(" hit"))
+    })
+    .await;
+    s.stop().await;
+}
+
+/// A world as version 0.2.0 wrote it (`fixtures/worlds/`): wounds, the fallen, a rare foe that was out, gates.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_world_of_the_last_version_loads() {
+    let dir = Dir::new("old");
+    let from = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/worlds/v0.2.0");
+    copy_dir(&from, &dir.0);
+    let s = Server::start(Some(&dir.0), "").await;
+    let (mut a, z) = Player::at(&s, "A", FIELD, [104.0, 368.0]).await;
+    let of = |id: u32| z.entities.iter().find(|e| e.id.0 == id).unwrap();
+    assert_eq!((of(1).kind, of(1).hp), (1, 50));
+    assert!(of(3).hp <= 0);
+    let rare = of(5);
+    assert!(enemy_def(rare.kind).is_rare() && rare.hp > 0, "{rare:?}");
+    assert!(z.props.contains(&("rootwound/lever9".into(), 1)));
+    assert_eq!(z.seed, 17525561004462824645);
+    // The boss they had left in the middle of it has long gone back; its gate is open.
+    let (id, gate, _) = boss();
+    let z = a.enter(ARENA).await;
+    assert!(z.props.contains(&(gate, 1)));
+    let b = z.entities.iter().find(|e| e.id.0 == id).unwrap();
+    assert!(b.hp == b.max_hp && b.ai.phase == 0, "{b:?}");
+    let z = a.enter("old_hall").await;
+    assert_eq!(z.props, [("old_hall/door".to_owned(), 1)]);
+    a.enter(FIELD).await;
+    a.stands([104.0, 368.0]).await;
+    a.kills(5).await;
+    s.stop().await;
+    // What this version writes, it reads.
+    let s = Server::start(Some(&dir.0), "").await;
+    let (_, z) = Player::at(&s, "A", FIELD, [104.0, 368.0]).await;
+    let fallen = |id: u32| z.entities.iter().any(|e| e.id.0 == id && e.hp <= 0);
+    assert!(fallen(3) && fallen(5));
+    s.stop().await;
+}
+
+fn copy_dir(from: &Path, to: &Path) {
+    std::fs::create_dir_all(to).unwrap();
+    for e in std::fs::read_dir(from).unwrap().flatten() {
+        let t = to.join(e.file_name());
+        if e.path().is_dir() {
+            copy_dir(&e.path(), &t);
+        } else {
+            std::fs::copy(e.path(), t).unwrap();
+        }
+    }
+}
+
+/// Players come and go in every zone at once while it all runs: no thread is lost, nobody waits long.
+#[tokio::test(flavor = "multi_thread")]
+async fn every_level_runs_at_once() {
+    let s = Server::start(None, "").await;
+    let mut all = Vec::new();
+    for zone in LEVELS {
+        let mut p = Player::join(&s, zone).await;
+        p.enter(zone).await;
+        all.push(p);
+    }
+    Player::all_play(&mut all, 2.0).await;
+    let content = Content::built_in();
+    for (p, zone) in all.iter().zip(LEVELS) {
+        let foes = content.zone(zone).unwrap().enemy_spawners();
+        if foes.iter().any(|(s, _)| !s.summon) {
+            assert!(p.snapshots >= 10, "{zone}: {}", p.snapshots);
+        }
+    }
+    s.stop().await;
+}

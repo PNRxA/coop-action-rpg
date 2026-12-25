@@ -68,6 +68,12 @@ impl ZoneSim {
         self.gates.all.iter().any(|g| g.id == id && own(&g.trigger))
     }
 
+    /// The props [`Self::owns_prop`] is true for.
+    pub fn own_props(&self) -> impl Iterator<Item = &str> {
+        let ids = self.gates.all.iter().map(|g| g.id.as_str());
+        ids.filter(|id| self.owns_prop(id))
+    }
+
     /// Opens or shuts gate `i`. True if that changed anything.
     fn gate_set(&mut self, i: usize, open: bool) -> bool {
         let g = &mut self.gates.all[i];

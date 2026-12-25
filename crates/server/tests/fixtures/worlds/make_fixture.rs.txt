@@ -1,0 +1,77 @@
+//! How the files beside this were made: a program against the crates `coop-server` and `coop-protocol` of
+//! version 0.2.0 (protocol 30), run with the zones' foes (JSON lines) and the folder to write to. Real server,
+//! real client in the part of the zones' authority, the server's own writer.
+
+use coop_protocol::secure::Joining;
+use coop_protocol::*;
+use coop_server::store::{Config, Store};
+use futures_util::{SinkExt, StreamExt};
+use tokio_tungstenite::tungstenite::Message;
+
+#[tokio::main]
+async fn main() {
+    let mut args = std::env::args().skip(1);
+    let zones = std::fs::read_to_string(args.next().unwrap()).unwrap();
+    let store = Store::open(Config::new(args.next().unwrap())).unwrap();
+    let l = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let addr = l.local_addr().unwrap();
+    let (stop, stopped) = tokio::sync::oneshot::channel::<()>();
+    let stop_it = async {
+        stopped.await.ok();
+    };
+    let served = tokio::spawn(coop_server::serve_stored(l, stop_it, Default::default(), Some(store)));
+    let key = PlayerKey([7; 32]).for_world("old");
+    let hello = ClientMsg::Hello {
+        version: PROTOCOL_VERSION,
+        name: "Ada".into(),
+        world: "old".into(),
+        appearance: Appearance::default(),
+        who: Identity { key: Some(key.public()), character: 1, ..Default::default() },
+    };
+    let (mut ws, _) = tokio_tungstenite::connect_async(format!("ws://{addr}")).await.unwrap();
+    let joining = Joining::new(hello, key).unwrap();
+    ws.send(Message::Binary(joining.hello().to_vec().into())).await.unwrap();
+    let Some(Ok(Message::Binary(b))) = ws.next().await else { panic!() };
+    let (proof, ch) = joining.answer(&b).unwrap();
+    ws.send(Message::Binary(proof.into())).await.unwrap();
+    let mut seal = ch.seal;
+    let mut out = Vec::new();
+    for line in zones.lines() {
+        let v: serde_json::Value = serde_json::from_str(line).unwrap();
+        let zone = v["zone"].as_str().unwrap().to_owned();
+        let mut foes: Vec<EntityState> = serde_json::from_value(v["entities"].clone()).unwrap();
+        let foe = |foes: &mut Vec<EntityState>, id: u32, f: &dyn Fn(&mut EntityState)| {
+            f(foes.iter_mut().find(|e| e.id.0 == id).unwrap());
+        };
+        out.push(ClientMsg::SetZone { zone: zone.clone() });
+        let prop = |id: &str, state| ClientMsg::Event(GameEvent::PropChanged { id: id.into(), state });
+        match zone.as_str() {
+            "rootwound" => {
+                foe(&mut foes, 1, &|e| e.hp = 50);
+                foe(&mut foes, 3, &|e| (e.hp, e.ai.t) = (0, -1.0));
+                // A rare foe (`cutpurse`) stands in for a crawler, struck once.
+                foe(&mut foes, 5, &|e| (e.kind, e.hp, e.max_hp) = (80, 600, 900));
+                let memo = ZoneMemo { key: "rare".into(), value: vec![5, 80], until_rest: true };
+                out.push(ClientMsg::ZoneMemo(memo));
+                out.push(prop("rootwound/lever9", 1));
+            }
+            "shardcrown_arena" => {
+                foe(&mut foes, 3, &|e| (e.hp, e.ai.phase, e.ai.mode) = (40_000, 1, 1));
+                out.push(prop("shardcrown_arena/gate1", 2));
+            }
+            _ => continue,
+        }
+        out.push(ClientMsg::EntityStates(foes));
+        out.push(ClientMsg::Clock { sent: 1.0 });
+    }
+    out.push(ClientMsg::SetZone { zone: "old_hall".into() });
+    out.push(ClientMsg::Event(GameEvent::PropChanged { id: "old_hall/door".into(), state: 1 }));
+    for m in out {
+        ws.send(Message::Binary(seal.seal(&encode(&m).unwrap()).into())).await.unwrap();
+        tokio::time::sleep(std::time::Duration::from_millis(300)).await;
+    }
+    ws.send(Message::Binary(seal.seal(&encode(&ClientMsg::Leave).unwrap()).into())).await.unwrap();
+    tokio::time::sleep(std::time::Duration::from_secs(2)).await;
+    stop.send(()).unwrap();
+    served.await.unwrap().unwrap();
+}

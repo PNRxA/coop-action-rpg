@@ -14,7 +14,7 @@ use std::time::Duration;
 
 use coop_protocol::{Binding, PlayerKey};
 use coop_server::store::{self, InUse, Store};
-use coop_server::{Control, Entrance, OnlyWorld, Serving, serve_entrances};
+use coop_server::{Control, Entrance, Hooks, OnlyWorld, Serving, serve_entrances};
 use tokio::net::TcpListener;
 use tokio::sync::oneshot;
 
@@ -240,7 +240,11 @@ impl Drop for Ending {
 
 /// Tells the server who may use the developer tools.
 fn let_use(control: &Control, who: DevTools) {
-    control.allow_dev(who == DevTools::Everyone);
+    control.set_dev_tools(match who {
+        DevTools::Off => coop_server::DevTools::Off,
+        DevTools::Host => coop_server::DevTools::HostOnly,
+        DevTools::Everyone => coop_server::DevTools::Everyone,
+    });
 }
 
 /// Who may use the developer tools in the world of this folder, the next time it is opened.
@@ -325,6 +329,8 @@ fn run(
                 host: plan.host,
             }),
             control,
+            content: None,
+            hooks: Hooks::parse(plan.flags.iter().map(String::as_str)),
         };
         tell.send(Ok((ready, world))).ok();
         let stop = async {
