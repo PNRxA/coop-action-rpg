@@ -559,6 +559,8 @@ pub struct Lighting {
     pub(super) seen: Vec<V2>,
     pub(super) walls: Vec<f32>,
     pub(super) whole: bool,
+    /// Test hook `--contrast-shots`: lights that burn on though whoever carried them is taken away.
+    pub(super) left: Vec<Source>,
 }
 
 /// The lights go out, and come back, over this long (no flash).
@@ -627,6 +629,7 @@ impl Lighting {
             clear: Vec::new(),
             seen: Vec::new(),
             walls: Vec::new(),
+            left: Vec::new(),
             whole: false,
         }
     }
@@ -707,7 +710,7 @@ impl Lighting {
     /// Starts a frame's dynamic sources (players, bosses).
     /// (`opened`: whether the chest of that id was.)
     pub fn begin(&mut self, opened: impl Fn(&str) -> bool) {
-        self.dynamics.clear();
+        self.dynamics.clone_from(&self.left);
         self.bodies.clear();
         self.clear.clear();
         self.seen.clear();
