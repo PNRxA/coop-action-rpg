@@ -517,7 +517,8 @@ impl Game {
 }
 
 impl Game {
-    /// The UI tour's made-up duel: 0 the menu, 1 the rules, 2 the card, 3 and 4 the strip, 9 nothing.
+    /// The UI tour's made-up duel: 0 the menu, 1 the rules, 2 the card, 3 and 4 the strip, 5 the rules of a duel to hits,
+    /// 9 nothing.
     pub(super) fn duel_tour(&mut self, s: &mut Session, step: u8) {
         const WHO: PlayerId = PlayerId(9002);
         let name = "Bartholomew-the-Brave";
@@ -567,6 +568,12 @@ impl Game {
         self.spawn_remote(s, info, crate::nodes::now_secs());
         match step {
             0 | 1 => self.duel_menu_open(s, WHO, step == 1),
+            5 => {
+                let was = s.coop.duel.rules;
+                s.coop.duel.rules.hits = true;
+                self.duel_menu_open(s, WHO, true);
+                s.coop.duel.rules = was;
+            }
             2 => {
                 s.coop.duel.with = name.into();
                 let rules = duel::default_rules();

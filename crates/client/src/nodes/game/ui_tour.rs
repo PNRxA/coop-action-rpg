@@ -1671,6 +1671,9 @@ fn steps() -> Vec<Step> {
         ("duel_rules", 20, |g| {
             with_session(g, |g, s| g.duel_tour(s, 1));
         }),
+        ("duel_rules_hits", 20, |g| {
+            with_session(g, |g, s| g.duel_tour(s, 5));
+        }),
         ("hud_duel_card", 60, |g| {
             with_session(g, |g, s| g.duel_tour(s, 2));
         }),
